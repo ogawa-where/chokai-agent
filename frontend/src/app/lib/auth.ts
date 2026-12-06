@@ -3,7 +3,7 @@
 // 管理者は呼び名とパスワードでログインする。セッションは
 // サーバが HttpOnly Cookie に入れるので、ここでは全 fetch に credentials: "include" を付ける
 // だけで、トークンには触らない。応答の形は backend/app/schemas の auth が正。
-import { ApiError, API_BASE, detailMessage, safeJson } from "./api";
+import { ApiError, request } from "./api";
 import { getLang, t, type Lang } from "./i18n";
 import type { InterestTag } from "./plan";
 
@@ -41,31 +41,15 @@ async function call<T>(
   path: string,
   body?: unknown,
 ): Promise<T> {
-  let resp: Response;
-  try {
-    resp = await fetch(`${API_BASE}${path}`, {
-      method,
-      credentials: "include",
-      headers: { "Accept-Language": getLang(), ...(body === undefined ? {} : { "content-type": "application/json" }) },
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(AUTH_TIMEOUT_MS),
-    });
-  } catch (cause) {
-    // 通信断・TimeoutError・AbortError はどれも status 0。
-    throw new ApiError(0, cause, unavailableMessage());
-  }
-  if (resp.status === 401 && path !== "/auth/login") throw new AuthError();
-  let text: string;
-  try {
-    text = await resp.text();
-  } catch (cause) {
-    // 本文の途中でタイムアウトした場合も同じ扱い。
-    throw new ApiError(0, cause, unavailableMessage());
-  }
-  const payload: unknown = text ? safeJson(text) : undefined;
-  if (!resp.ok)
-    throw new ApiError(resp.status, payload, detailMessage(resp.status, payload));
-  return payload as T;
+  return request<T>(method, path, body, {
+    credentials: "include",
+    headers: { "Accept-Language": getLang(), ...(body === undefined ? {} : { "content-type": "application/json" }) },
+    timeoutMs: AUTH_TIMEOUT_MS,
+    unauthorized: path !== "/auth/login" ? () => { throw new AuthError(); } : undefined,
+    networkMessage: unavailableMessage,
+    wrapBodyError: true,
+    skip204: false,
+  });
 }
 
 /** POST /auth/register。呼び名を登録し、そのままログイン状態になる（Cookie）。 */
