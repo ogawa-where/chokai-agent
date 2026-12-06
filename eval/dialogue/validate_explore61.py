@@ -5,7 +5,6 @@
 import json
 from pathlib import Path
 
-
 CLARIFICATIONS = {'それって何が変わるの？', 'どういう意味？', '雨が心配',
                   'What does that change?', 'What do you mean?', "I'm worried about rain"}
 

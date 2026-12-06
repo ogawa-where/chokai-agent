@@ -7,13 +7,13 @@ from __future__ import annotations
 
 import argparse
 import ast
-from collections import Counter
 import json
-from pathlib import Path
 import re
 import string
-from statistics import median
 import unicodedata
+from collections import Counter
+from pathlib import Path
+from statistics import median
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SOURCES = [ROOT / 'backend/app/usecases' / p for p in (

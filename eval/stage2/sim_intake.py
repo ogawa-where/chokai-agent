@@ -2,19 +2,20 @@
 from __future__ import annotations
 
 import argparse
-from collections import Counter
-from datetime import date
 import json
 import multiprocessing as mp
-from pathlib import Path
 import random
 import statistics
 import sys
 import time
+from collections import Counter
+from datetime import date
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from value_coverage import D, DATES, now_for
-from app.schemas.plan import PlanAction, PlanState, VALUE_IDS
+from value_coverage import DATES, D, now_for
+
+from app.schemas.plan import VALUE_IDS, PlanAction, PlanState
 from app.usecases.planning import assemble, intake, voi
 from app.usecases.planning.context import PlanContext
 from app.usecases.planning.engine import plan
@@ -72,7 +73,7 @@ def personas(n=240, seed=35):
 
 
 def weather_for(person):
-    from app.schemas.weather import WeatherContext, DayForecast
+    from app.schemas.weather import DayForecast, WeatherContext
     day = date.fromisoformat(person['visit_date'])
     rainy = person.get('rainy', False)
     return WeatherContext(fetched_at=now_for(day), forecast_ok=True, warnings_ok=True, volcano_ok=True,
@@ -212,9 +213,9 @@ def fit(p, person):
     hits = [any(D.value_tags.get(a, {}).get(v) == 2 for a in acts) for v in person['values']]
     ceiling = [any(D.value_tags.get(a, {}).get(v) == 2 for a in usable) for v in person['values']]
     violations = len(blocked) + len(outside) + len(travel_outside) + int(missing_plan)
-    from app.usecases.planning.scoring import season_fit
-    from app.usecases.planning.gates import _bear_notices
     from app.usecases.planning.engine import _assemble
+    from app.usecases.planning.gates import _bear_notices
+    from app.usecases.planning.scoring import season_fit
     mismatch = []
     if person.get('rainy'):
         if not person['rain_ok'] and any(D.activities[a].weather >= 3 and D.activities[a].indoor_outdoor == 'outdoor' for a in acts):

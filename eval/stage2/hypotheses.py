@@ -18,11 +18,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sim  # noqa: E402  （backend・tests を sys.path に入れる）
+from planning_fakes import NOW, fair  # noqa: E402
 
 from app.schemas.plan import Interest, PlanState  # noqa: E402
 from app.usecases.planning import gates, scoring  # noqa: E402
 from app.usecases.planning.engine import plan  # noqa: E402
-from planning_fakes import NOW, fair  # noqa: E402
 
 OUT = Path(__file__).resolve().parent / "results" / "hypotheses.json"
 

@@ -243,10 +243,10 @@ def aggregate(rows: list[dict], key: str) -> dict:
 
 async def run_one(item: dict, llm_required, settings, data, now: datetime) -> dict:
     from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+    from planning_fakes import fair
 
     from app.usecases.plan_day import PlanDayArgs, apply_args, current_plan_block, evidence_ok
     from app.usecases.prompts.system import SYSTEM_PROMPT
-    from planning_fakes import fair
 
     today = now.date()
     prior = build_state(item.get("prior"))

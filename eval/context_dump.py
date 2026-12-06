@@ -8,22 +8,23 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-from contextlib import contextmanager, ExitStack
-from contextvars import ContextVar
 import importlib
-from functools import lru_cache
 import inspect
-import re
 import json
-from pathlib import Path
+import re
 import sys
 import time
+from contextlib import ExitStack, contextmanager
+from contextvars import ContextVar
+from functools import lru_cache
+from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / 'backend')]
-from eval.dialogue_runner import JST, load_cases, run_case
 from datetime import datetime
+
+from eval.dialogue_runner import JST, load_cases, run_case
 
 TURN = ContextVar('context_dump_turn', default=0)
 
@@ -90,6 +91,7 @@ def response_usage(raw):
 def local_tokenizer():
     """予算テストと同じモデルをローカルキャッシュだけから読む。"""
     from transformers import AutoTokenizer
+
     from app.core.settings import get_settings
     return AutoTokenizer.from_pretrained(get_settings().vllm_model, local_files_only=True)
 
@@ -302,11 +304,12 @@ async def main_async(argv=None):
         parser.error('1ケースを --ids または --case-file で指定してください')
     if Path(args.run_name).name != args.run_name or args.timeout <= 0:
         parser.error('run-name はファイル名、timeout は正数')
+    import httpx
+
     from app.core.settings import get_settings
     from app.core.startup import init_knowledge_store, init_planning_data, set_repos
     from app.crud.repos_memory import MemoryRepos
     from app.main import create_app
-    import httpx
     directory = ROOT / 'eval/e2e_results' / ('ctx-'+args.run_name)
     directory.mkdir(parents=True, exist_ok=False)
     calls, repos = [], MemoryRepos()

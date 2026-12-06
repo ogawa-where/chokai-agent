@@ -2,12 +2,13 @@
 使い方: python3 eval/live_qa/run.py eval/live_qa/questions.jsonl out.jsonl
 """
 import json
+import os
 import sys
 import time
 import uuid
+
 import httpx
 
-import os
 BASE = os.environ.get("EVAL_BASE", "http://127.0.0.1:8190")
 
 
