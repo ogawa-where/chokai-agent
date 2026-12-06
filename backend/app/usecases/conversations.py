@@ -59,6 +59,7 @@ HISTORY_MAX_TURNS = 20
 # 6,393 + max(6,000 + 3,500, 9,500) = 15,893、返信込みで極端な場合のみ約16kとなる。
 HISTORY_MAX_CHARS = 6_000
 TITLE_MAX_CHARS = 30  # 会話の title は最初の発話の先頭30字（§4.3）
+TITLE_SOURCE_MANUAL = "manual"  # 利用者が付けた題（自動の題で上書きしない）
 PLAN_NOTE_KIND = "plan_note"
 UNDO_TRIGGER = "undo"
 
@@ -289,7 +290,7 @@ async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None,
     else:
         conv = await get_own_conversation(repos, user, conversation_id)
         # 「新しい相談」で先に作った会話も、最初の利用者の発話を題にする。
-        if conv.title_source != "manual" and not any(row.role == "user" for row in await repos.list_messages(conv.id)):
+        if conv.title_source != TITLE_SOURCE_MANUAL and not any(row.role == "user" for row in await repos.list_messages(conv.id)):
             await repos.update_conversation(conv.id, title=text[:TITLE_MAX_CHARS], expected_source=("temporary",))
             conv = await get_own_conversation(repos, user, conv.id)
     previous_payload = await _snapshot_payload(repos, conv.id)
@@ -1097,7 +1098,7 @@ async def update_conversation(repos: Repos, user: UserRow, conversation_id: int,
         await _log_event(repos, user.id, conversation_id, 'conversation_restored')
     values = {}
     if title is not None:
-        values.update(title=title.strip(), title_source='manual')
+        values.update(title=title.strip(), title_source=TITLE_SOURCE_MANUAL)
     if pinned is not None:
         values['pinned'] = pinned
     if values:
