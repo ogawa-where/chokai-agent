@@ -6,8 +6,8 @@ import pytest
 from app.schemas.plan import PlanState
 from app.usecases.plan_day import PlanTurn
 from app.usecases.planning.dates import JST
+from tests.chat_fakes import ANSWER, SEARCH_STEP, ScriptedChatModel, collect, only, store  # noqa: F401
 from tests.planning_fakes import fair
-from tests.test_chat_turn import ANSWER, SEARCH_STEP, ScriptedChatModel, collect, only, store  # noqa: F401
 from tests.test_experience_step import run_sync_payload
 
 NOW = datetime(2026,10,24,20,tzinfo=JST)

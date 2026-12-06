@@ -8,7 +8,7 @@ from app.usecases.chat_turn import build_graph, edit_requested, initial_state
 from app.usecases.plan_day import PlanDayArgs, normal_plan_readers, recognized_plan_request, run_plan_day
 from app.usecases.planning.edit_ops import PlanEditOp, ops_from_text, run_plan_edit
 from app.usecases.planning.edits import activities
-from tests.test_chat_turn import ScriptedChatModel
+from tests.chat_fakes import ScriptedChatModel
 
 
 def turn(shown=None, text=''):

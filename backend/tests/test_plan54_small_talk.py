@@ -27,7 +27,7 @@ async def test_no_tools_or_plan(text):
 
     from app.core.settings import Settings
     from app.usecases.chat_turn import stream_chat_turn
-    from tests.test_chat_turn import ScriptedChatModel
+    from tests.chat_fakes import ScriptedChatModel
     model = ScriptedChatModel(script=[{'content': 'そうですね。' if text[0] not in 'CI' else 'Glad you like it.'}])
     from app.schemas.chat import ChatMessage
     history = [ChatMessage(role='user', content='元滝は？'), ChatMessage(role='assistant', content='苔の岩肌から水が湧きます。')]
@@ -48,7 +48,7 @@ async def test_pending_thanks_preserves_card(monkeypatch, status, text, lang):
     from app.usecases import plan_day
     from app.usecases.chat_turn import stream_chat_turn
     from app.usecases.plan_day import PlanTurn
-    from tests.test_chat_turn import ScriptedChatModel
+    from tests.chat_fakes import ScriptedChatModel
     shown = PlanPayload(status=status, plan_state=PlanState(), question=Question(key='origin', text='Where from?', options=[]))
     async def forbidden(*a, **kw):
         raise AssertionError('An acknowledgement must not answer pending intake')
@@ -116,7 +116,7 @@ async def test_c2_asides_never_call_plan_with_displayed_itinerary(text, lang):
 
     from app.core.settings import Settings
     from app.usecases.chat_turn import stream_chat_turn
-    from tests.test_chat_turn import ScriptedChatModel
+    from tests.chat_fakes import ScriptedChatModel
     t = turn(text=text, lang=lang)
     model = ScriptedChatModel(script=[{'content': 'Enjoy the scenery.' if lang == 'en' else '暖かくしてお過ごしください。'}])
     events = [e async for e in stream_chat_turn([HumanMessage(content=text)], llm=model,
@@ -132,7 +132,7 @@ async def test_ack_rejects_unsupported_or_empty_output(draft):
 
     from app.core.settings import Settings
     from app.usecases.chat_turn import stream_chat_turn
-    from tests.test_chat_turn import ScriptedChatModel
+    from tests.chat_fakes import ScriptedChatModel
     model = ScriptedChatModel(script=[{'content': draft}])
     events = [e async for e in stream_chat_turn([HumanMessage(content='なるほど')], llm=model,
         settings=Settings(answer_check_enabled=True, caveats_enabled=True))]
@@ -210,7 +210,7 @@ async def test_short_english_ack_uses_previous_language(monkeypatch, utterance, 
     from app.core.settings import Settings
     from app.usecases import chat_turn
     from app.usecases.plan_day import PlanTurn
-    from tests.test_chat_turn import ScriptedChatModel
+    from tests.chat_fakes import ScriptedChatModel
     seen = []
     original = chat_turn.small_talk_kind
     def classify(text, language):
@@ -231,7 +231,7 @@ async def test_short_closing_repeat_falls_back_after_retry():
     from app.core.settings import Settings
     from app.usecases.chat_turn import stream_chat_turn
     from app.usecases.conversation_memory import _MINIMAL, minimal_ack
-    from tests.test_chat_turn import ScriptedChatModel
+    from tests.chat_fakes import ScriptedChatModel
     previous = '良い旅を。'
     model = ScriptedChatModel(script=[{'content': previous}, {'content': previous}])
     events = [e async for e in stream_chat_turn([

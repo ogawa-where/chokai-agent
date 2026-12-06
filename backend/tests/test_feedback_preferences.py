@@ -151,7 +151,7 @@ async def test_llm_preference_threshold(monkeypatch,confidence,expected):
     from app.usecases import intent_router
     from app.usecases.chat_turn import stream_chat_turn
     from app.usecases.intent_router import Intent
-    from tests.test_chat_turn import ScriptedChatModel
+    from tests.chat_fakes import ScriptedChatModel
     async def classify(*args,**kwargs): return Intent(intent='feedback',preference='quiet',confidence=confidence)
     monkeypatch.setattr(intent_router,'classify_intent',classify)
     t=turn(text='I prefer somewhere away from the bustle',lang='en')
@@ -186,7 +186,7 @@ async def test_same_itinerary_is_honest(lang):
 async def test_stream_add_after_rejected_rebuild_has_fresh_reply():
     from app.core.settings import Settings
     from app.usecases.chat_turn import stream_chat_turn
-    from tests.test_chat_turn import ScriptedChatModel
+    from tests.chat_fakes import ScriptedChatModel
     shown=PlanPayload.model_validate(INCIDENTS['v4']);now=datetime(2026,11,10,10,tzinfo=JST)
     t=PlanTurn(plan_payload=shown,user_text='Please add one more stop in the afternoon.',lang='en',now=now,weather=fair(shown.date,now=now))
     model=ScriptedChatModel(script=[])

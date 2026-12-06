@@ -38,8 +38,8 @@ from app.usecases.answer_check import (
 from app.usecases.chat_turn import EN_NAME_RULES, english_turn_block, recheck_instruction
 from app.usecases.contact_check import fix_contacts, short_label
 from app.usecases.prompts import SYSTEM_PROMPT
+from tests.chat_fakes import ScriptedChatModel, collect, only
 from tests.test_answer_accuracy import S005_ANSWER, S005_Q, SEARCH_STEP
-from tests.test_chat_turn import ScriptedChatModel, collect, only
 from tests.test_tools import FakeStore, hit
 
 FIX = json.loads((Path(__file__).parent / "fixtures" / "fact_audit_r2.json").read_text(encoding="utf-8"))

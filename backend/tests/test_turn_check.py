@@ -31,8 +31,8 @@ from app.usecases.chat_turn import NO_GROUNDED_ANSWER, asks_fact_beyond_plan, re
 from app.usecases.plan_day import PlanTurn, plan_answer_text
 from app.usecases.planning.engine import plan
 from app.usecases.tools import ToolContext, focus_terms, promote_covering_hit, use_tool_context
+from tests.chat_fakes import ScriptedChatModel, collect, kinds, only
 from tests.planning_fakes import NOW, fair, state
-from tests.test_chat_turn import ScriptedChatModel, collect, kinds, only
 from tests.test_tools import FakeStore, hit, run_search
 
 DAY = date(2026, 10, 18)

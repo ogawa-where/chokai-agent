@@ -115,7 +115,7 @@ async def test_small_talk_regenerates_when_it_repeats():
     from app.core.settings import Settings
     from app.schemas.chat import ChatMessage
     from app.usecases.chat_turn import stream_chat_turn
-    from tests.test_chat_turn import ScriptedChatModel
+    from tests.chat_fakes import ScriptedChatModel
     same = '眺海の湯で温まる時間は、きっと心地よいものになりますね。'
     model = ScriptedChatModel(script=[{'content': same}, {'content': 'ええ、楽しみですね。'}])
     history = [ChatMessage(role='user', content='へえ'), ChatMessage(role='assistant', content=same),
