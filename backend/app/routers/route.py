@@ -8,13 +8,13 @@ GET  /route/origins  出発点の候補（道の駅・主な施設）[{id, label
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query
 
 from app.core.settings import get_settings
 from app.core.startup import get_repos
-from app.routers._deps import current_user
+from app.routers._deps import CurrentUser
 from app.schemas.route import RouteOriginItem, RoutePayload, RouteRequest
-from app.usecases import accounts, conversations, routes
+from app.usecases import conversations, routes
 
 router = APIRouter(prefix="/route", tags=["route"])
 
@@ -22,7 +22,7 @@ _NOT_FOUND = "プランが見つかりません"
 
 
 @router.post("", response_model=RoutePayload)
-async def post_route(req: RouteRequest, user: accounts.UserRow = Depends(current_user)) -> RoutePayload:
+async def post_route(req: RouteRequest, user: CurrentUser) -> RoutePayload:
     try:
         return await routes.route_for_snapshot(
             get_repos(), user, req.conversation_id, req.snapshot_id, req.origin, get_settings(),
@@ -34,12 +34,12 @@ async def post_route(req: RouteRequest, user: accounts.UserRow = Depends(current
 
 
 @router.get("/origins", response_model=list[RouteOriginItem])
-async def get_origins(user: accounts.UserRow = Depends(current_user)) -> list[RouteOriginItem]:
+async def get_origins(user: CurrentUser) -> list[RouteOriginItem]:
     return routes.origin_candidates(get_settings(), lang=user.lang)
 
 
 @router.get("/places")
-async def get_places(q: str = Query(default="", max_length=200), limit: int = Query(default=10, ge=1, le=50), user: accounts.UserRow = Depends(current_user)):
+async def get_places(user: CurrentUser, q: str = Query(default="", max_length=200), limit: int = Query(default=10, ge=1, le=50)):
     from app.usecases.places import search_places
     from app.usecases.planning.out_of_area import known_place
     outside = known_place(q)

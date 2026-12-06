@@ -14,17 +14,17 @@ from contextlib import aclosing
 from time import monotonic
 
 import anyio
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
 
 from app.core.errors import DB_ERRORS
 from app.core.settings import Settings, get_settings
 from app.core.startup import get_repos
-from app.routers._deps import current_user, db_unavailable, utcnow
+from app.routers._deps import CurrentUser, db_unavailable, utcnow
 from app.schemas.chat import ChatRequest, ErrorEvent
 from app.schemas.plan import PlanPayload
-from app.usecases import accounts, answer_cards, conversations, llm_profile, plan_day
+from app.usecases import answer_cards, conversations, llm_profile, plan_day
 from app.usecases.chat_limit import ChatBusy, ChatCapacity, chat_capacity, get_chat_limiter
 from app.usecases.chat_turn import ERROR_GENERIC, stream_chat_turn
 from app.usecases.conversation_titles import retitle
@@ -57,6 +57,13 @@ def validate_request(payload: ChatRequest, settings: Settings) -> None:
             detail=f"文字数の上限（{settings.max_request_chars}字）を超えています",
             headers={ERROR_CODE_HEADER: "too_long"},
         )
+
+
+def admission_error(exc: ChatBusy | ChatCapacity) -> HTTPException:
+    """生成枠に入れなかった（同じ利用者が生成中なら 409、待機期限超過なら 503）ときの HTTP 応答。SSE を開く前に返す。"""
+    code = "chat_busy" if isinstance(exc, ChatBusy) else "chat_capacity"
+    return HTTPException(status_code=409 if code == "chat_busy" else 503, detail=code,
+                         headers={ERROR_CODE_HEADER: code})
 
 
 def format_sse(event: dict) -> str:
@@ -228,7 +235,7 @@ class _ChatResponse(StreamingResponse):
 
 @router.post("/chat")
 async def chat(payload: ChatRequest,
-               user: accounts.UserRow = Depends(current_user)) -> StreamingResponse:
+               user: CurrentUser) -> StreamingResponse:
     """チャット1ターン。未ログイン・バリデーション失敗・他人の会話・保存先の停止は SSE を開く前に返す（04編 §5）。"""
     settings = get_settings()
     if llm_profile.state.switching:
@@ -238,12 +245,8 @@ async def chat(payload: ChatRequest,
         limiter = get_chat_limiter(0)
         limiter.capacity = chat_capacity(settings)
         lease = limiter.reserve(user.id)
-    except ChatBusy as e:
-        raise HTTPException(status_code=409, detail="chat_busy",
-                            headers={ERROR_CODE_HEADER: "chat_busy"}) from e
-    except ChatCapacity as e:
-        raise HTTPException(status_code=503, detail="chat_capacity",
-                            headers={ERROR_CODE_HEADER: "chat_capacity"}) from e
+    except (ChatBusy, ChatCapacity) as e:
+        raise admission_error(e) from e
     response_ready = False
     try:
         repos = get_repos()

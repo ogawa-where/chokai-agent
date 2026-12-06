@@ -1,15 +1,15 @@
 """Logged-in, read-only model information for the composer."""
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 
 from app.core.settings import get_settings
-from app.routers._deps import current_user
+from app.routers._deps import CurrentUser
 from app.usecases import llm_profile
 
 router = APIRouter(tags=["model"])
 
 
 @router.get("/model")
-async def model(user=Depends(current_user)):
+async def model(user: CurrentUser):
     settings = get_settings()
     return {
         "active": llm_profile.state.active,
