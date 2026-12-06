@@ -4,8 +4,8 @@
 （20往復／6,000字。HISTORY_MAX_TURNS・HISTORY_MAX_CHARS）と同じロールの結合をサーバ側で行う（今までフロントの trimHistory・mergeSameRole が
 していたこと）。状態は「最新 snapshot の state を土台に preferences を上書き」して作り、プランが組まれる
 たびに嗜好側は preferences へ、残りは新しい snapshot へ書く（state_merge.split_state）。
-stream_chat_turn・build_plan の既存の引数は変えない（保存は外側で行う。表示中のプランは既定値つきの
-plan_payload で渡す：§4.3「今のプラン」の要約は保存済み snapshot の payload から）。Web フレームワークは知らない。
+保存は stream_chat_turn・build_plan の外側で行い、表示中のプランは plan_payload として渡す
+（§4.3「今のプラン」の要約は保存済み snapshot の payload から作る）。Web フレームワークは知らない。
 """
 from __future__ import annotations
 
@@ -740,7 +740,8 @@ class PlanActionResult:
 
     request_message: str | None = None
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[PlanPayload | SnapshotRow]:
+        """テストが (payload, snapshot) に展開するための並び。アプリ側は項目で参照する。"""
         yield self.payload
         yield self.snapshot
 
