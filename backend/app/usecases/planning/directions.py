@@ -3,7 +3,7 @@ import re
 import unicodedata
 from collections import Counter
 
-from app.schemas.plan import PlanAction, Question, QuestionOption
+from app.schemas.plan import Dismissed, PlanAction, Question, QuestionOption
 from app.usecases.planning.preferences import tag_label
 
 REQUEST = re.compile(r'(?:別の|違う|他の|ほかの)(?:案|プラン)|もう\s*(?:1|一)案|\b(?:another plan|different plan|other options)\b', re.I)
@@ -57,7 +57,6 @@ def question(shown, data, lang):
 
 
 def rebuild(shown, key, now, weather, data, lang):
-    from app.schemas.plan import Dismissed
     from app.usecases.planning.engine import plan
     from app.usecases.planning.preferences import ActionError
     state = shown.plan_state.model_copy(deep=True)

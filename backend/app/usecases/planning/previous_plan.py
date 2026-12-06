@@ -4,6 +4,8 @@ import unicodedata
 from datetime import date
 
 from app.schemas.plan import PlanState
+from app.usecases.i18n import t
+from app.usecases.planning.context import PlanContext
 
 
 def reuse_requested(text):
@@ -59,7 +61,6 @@ def apply_repeat_note(payload, lang, now, weather, data):
                 else f'前回（{st.repeat_plan_label}）と同じ体験で組みました。')
         from app.crud.activity_store import get_planning_data
         from app.usecases.planning.assemble import Evaluator, _mode_for
-        from app.usecases.planning.context import PlanContext
         from app.usecases.planning.experience import unavailable_reason
         data = data or get_planning_data()
         placed = {s.activity_id for s in payload.slots if s.activity_id}
@@ -72,7 +73,6 @@ def apply_repeat_note(payload, lang, now, weather, data):
                 act = data.activities.get(aid)
                 if act:
                     ev = evaluator.all(_mode_for(ctx, data.site_of(act).area))[aid]
-                    from app.usecases.i18n import t
                     reasons.append(t('note.focus_unavailable', lang, title=act.name(lang),
                                      reason=unavailable_reason(ctx, act, ev, lang)))
         payload.change_note = note + (' ' if lang == 'en' else '') + ('; ' if lang == 'en' else '、').join(reasons)

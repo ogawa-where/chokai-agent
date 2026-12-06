@@ -19,7 +19,9 @@ from datetime import datetime, timedelta, timezone
 from app.schemas.plan import PlanPayload
 from app.usecases.i18n import english_rule_text
 from app.usecases.planning import gates
+from app.usecases.planning.dates import is_holiday, parse_hm
 from app.usecases.planning.origin import return_point
+from app.usecases.planning.travel import origin_minutes, round5, travel_minutes
 
 JST = timezone(timedelta(hours=9))
 _DEFAULT_MIN = {1: 60, 2: 180, 3: 360, 4: 360}
@@ -137,7 +139,6 @@ def _spot_ok(spot, ctx, begin, end):
     """Independent evidence checks, sharing only the published edge-day constant."""
     from types import SimpleNamespace
 
-    from app.usecases.planning.dates import is_holiday
     if spot.open_windows and not _window_ok(SimpleNamespace(raw={"open_windows": spot.open_windows}),ctx.day):
         return False
     rule, d = spot.closed_rule or {}, ctx.day
@@ -185,7 +186,6 @@ def verify_plan(plan, ctx) -> list[str]:
     if bounds[3] > ctx.end:
         v.append("終わりが指定された窓より後")
     seen, sites_seen, tag_count = set(), set(), {}
-    from app.usecases.planning.travel import round5, travel_minutes
     rows = sorted(plan.items, key=lambda it: (it.begin if it.begin is not None else -1, it.start))
     previous_end, located = ctx.start, None
     activities = [it for it in rows if it.act]
@@ -218,12 +218,10 @@ def verify_plan(plan, ctx) -> list[str]:
                 if it.begin < prev.end + round5(minutes):
                     v.append("missing travel time")
             elif ctx.origin:
-                from app.usecases.planning.travel import origin_minutes
                 minutes, _ = origin_minutes(ctx.data, ctx.origin, site)
                 if it.begin < ctx.start + round5(minutes):
                     v.append("missing origin travel time")
             if return_point(ctx):
-                from app.usecases.planning.travel import origin_minutes
                 minutes, _ = origin_minutes(ctx.data, return_point(ctx), site)
                 if it.end + round5(minutes) > ctx.end:
                     v.append("return exceeds day")
@@ -252,7 +250,6 @@ def verify_plan(plan, ctx) -> list[str]:
         end_slot = it.end if it.end is not None else bounds[it.start + it.span]
         need = a.dmax or _DEFAULT_MIN.get(a.band, 360)
         if end_slot > ctx.base_end:
-            from app.usecases.planning.dates import parse_hm
             rows = [r for r in a.raw.get("operating_hours") or []
                     if not r.get("months") or d.month in r["months"]]
             fits = False

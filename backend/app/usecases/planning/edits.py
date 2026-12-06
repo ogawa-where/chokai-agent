@@ -5,11 +5,14 @@ from dataclasses import dataclass
 from typing import Literal
 
 from app.schemas.plan import Dismissed, PlanAction, PlanPayload, Question, QuestionOption
-from app.usecases.i18n import t
+from app.usecases.i18n import msg_text, t
+from app.usecases.planning.context import PlanContext
 from app.usecases.planning.edit_parse import EditSpec
 from app.usecases.planning.engine import plan
+from app.usecases.planning.gates import evaluate
 from app.usecases.planning.origin import return_point
 from app.usecases.planning.preferences import apply_action
+from app.usecases.planning.travel import origin_minutes, round5
 
 
 @dataclass
@@ -268,7 +271,6 @@ def run_edit(spec, state, shown, now, weather, data, lang='ja'):
         status, payload, text = 'applied', result, describe_change(shown, result, data, lang, spec.op)
     else:
         start = clock(state.conditions.start_time.value or 540)
-        from app.usecases.planning.context import PlanContext
         end = clock(PlanContext.build(data, state, now, weather).end)
         if already:
             s = old[spec.target]
@@ -305,9 +307,6 @@ def run_edit(spec, state, shown, now, weather, data, lang='ja'):
             reason = 'not_found'
             text = t('edit.not_found', lang)
         elif spec.target and not already:
-            from app.usecases.i18n import msg_text
-            from app.usecases.planning.context import PlanContext
-            from app.usecases.planning.gates import evaluate
             ctx = PlanContext.build(data, st, now, weather)
             evaluated = evaluate(data.activities[spec.target], ctx, rain_mode=shown.mode == 'rain')
             if evaluated.block:
@@ -317,7 +316,6 @@ def run_edit(spec, state, shown, now, weather, data, lang='ja'):
                 from app.usecases.planning.render import rule_text
                 text = (msg_text(hit.what_key, hit.what_args, lang) if hit.what_key else hit.what if hit.what is not None else rule_text(hit.rule, lang)[0]).rstrip('。.') + ('.' if lang == 'en' else '。')
             elif state.origin:
-                from app.usecases.planning.travel import origin_minutes, round5
                 act = data.activities[spec.target]
                 travel = round5(origin_minutes(data, state.origin, act.first_site)[0])
                 window = ctx.end - (state.conditions.start_time.value or 540)

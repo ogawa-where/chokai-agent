@@ -10,6 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.schemas.plan import InterestTag
+from app.usecases.planning.dates import _kanji_to_int
 
 EditOp = Literal['add', 'add_one', 'remove', 'replace', 'move', 'extend', 'shorten', 'keep', 'lunch']
 When = Literal['any', 'morning', 'afternoon', 'evening']
@@ -254,7 +255,6 @@ def _target(t: str, ctx: EditContext, data) -> str | None:
         return ctx.shown_ids[len(ctx.shown_ids) // 2]
     ordinal = re.search(r'(\d+|[一二三四五六七八九十]+)(?:番目|つ目)', t)
     if ordinal:
-        from app.usecases.planning.dates import _kanji_to_int
         number = int(ordinal[1]) if ordinal[1].isdigit() else _kanji_to_int(ordinal[1])
         if 1 <= number <= len(ctx.shown_ids):
             return ctx.shown_ids[number - 1]
