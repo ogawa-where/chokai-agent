@@ -27,10 +27,10 @@ from app.crud import osrm_client
 from app.crud.activity_store import get_planning_data
 from app.crud.repos import Repos, UserRow
 from app.schemas.plan import PlanPayload
-from app.usecases.planning.origin import return_point
 from app.schemas.route import LatLon, RouteLeg, RouteOriginItem, RoutePayload
 from app.usecases.conversations import get_own_conversation
 from app.usecases.i18n import t
+from app.usecases.planning.origin import return_point
 
 logger = logging.getLogger(__name__)
 

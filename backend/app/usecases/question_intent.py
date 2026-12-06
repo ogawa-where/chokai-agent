@@ -60,8 +60,8 @@ def question_not_plan(text, lang='ja', *, include_place=True):
 
 def rain_change_request(text):
     """A desired weather adaptation is an edit even when phrased as a question."""
-    target = topic(text, 'indoor') or topic(text, 'rain') or topic(text, 'outdoor') and '減ら' in text
-    request = topic(text, 'change') or topic(text, 'indoor') and any(w in text for w in ('できる', 'できます'))
+    target = topic(text, 'indoor') or topic(text, 'rain') or (topic(text, 'outdoor') and '減ら' in text)
+    request = topic(text, 'change') or (topic(text, 'indoor') and any(w in text for w in ('できる', 'できます')))
     return bool(target and request and not any(w in text for w in ('しない', '変えない', '減らさない')))
 
 

@@ -1,19 +1,19 @@
 """計画52 task15：実機の行き止まりを実データと固定気象で再現する。"""
-from datetime import date
 from dataclasses import replace
+from datetime import date
 
 import pytest
+from planning_fakes import rain, state
+from test_planning_edit_engine import NOW, D
 
 from app.schemas.plan import Origin
 from app.usecases.plan_day import PlanTurn
 from app.usecases.planning.context import PlanContext
-from app.usecases.planning.edit_ops import run_plan_edit, _consent
+from app.usecases.planning.edit_ops import _consent, run_plan_edit
 from app.usecases.planning.edit_parse import EditSpec
 from app.usecases.planning.edits import activities, minutes, run_edit
 from app.usecases.planning.engine import plan
 from app.usecases.planning.lunch import on_route, spot_open
-from planning_fakes import rain, state
-from test_planning_edit_engine import D, NOW
 
 DAY = date(2026, 10, 31)
 FEWER = '行く場所をちょっと減らしてください'
@@ -59,7 +59,8 @@ def test_single_stop_fewer_shortens_same_activity(live, lang):
     assert minutes(slot.end) - minutes(slot.start) == 120
     assert D.activities['ACT-0907'].dmax == 360
     from test_planning_invariants import _Plan
-    from app.usecases.planning.verify import verify_plan, verify_payload
+
+    from app.usecases.planning.verify import verify_payload, verify_plan
     ctx = PlanContext.build(D, rebuilt.plan_state, NOW, wx)
     assert not verify_plan(_Plan(rebuilt, ctx), ctx)
     assert not verify_payload(rebuilt, ctx)
@@ -155,6 +156,7 @@ def test_lunch_alternatives_are_on_route_and_road_gated(live):
 
 def test_repeat_checks_third_last_assistant_and_changes_verified_option():
     from test_plan52_edit_ops import turn
+
     from app.usecases.planning.edit_ops import PlanEditOp
     t = turn()
     first = run_plan_edit([PlanEditOp(op='more')], t)

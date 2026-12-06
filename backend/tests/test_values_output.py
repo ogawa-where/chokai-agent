@@ -1,18 +1,18 @@
 """Plan 32 output: explicit values explain; feasibility remains authoritative."""
+import re
 from dataclasses import replace
 from datetime import date
-import re
 
 import pytest
+from planning_fakes import NOW, fair, rain, state
 
 from app.crud.activity_store import get_planning_data
 from app.schemas.plan import Interest, Theme
+from app.usecases.plan_day import plan_answer_text
 from app.usecases.planning import render
 from app.usecases.planning.assemble import Assembled, AssembleResult, Item
 from app.usecases.planning.context import PlanContext
 from app.usecases.planning.engine import plan
-from app.usecases.plan_day import plan_answer_text
-from planning_fakes import NOW, fair, rain, state
 
 D = get_planning_data()
 DAY = date(2027, 5, 15)
@@ -221,8 +221,8 @@ def test_specific_gate_blocks_even_unique_best_value_match(aid, day, rule):
 
 
 def test_sunset_gate_rejects_best_match_at_late_placement():
-    from app.usecases.planning.gates import time_check
     from app.usecases.planning.assemble import assemble
+    from app.usecases.planning.gates import time_check
     from app.usecases.planning.verify import verify_plan
     ctx = context(["move"])
     act = D.activities["ACT-0211"]

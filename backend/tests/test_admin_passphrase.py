@@ -18,7 +18,7 @@ def test_custom_and_empty_passphrases_unchanged(caplog):
 
 
 def test_cached_settings_warn_once(monkeypatch, caplog):
-    from app.core.settings import get_settings, KNOWN_EXAMPLE_ADMIN_PASSPHRASE
+    from app.core.settings import KNOWN_EXAMPLE_ADMIN_PASSPHRASE, get_settings
     monkeypatch.setenv('ADMIN_PASSPHRASE', KNOWN_EXAMPLE_ADMIN_PASSPHRASE)
     get_settings.cache_clear()
     with caplog.at_level(logging.WARNING):

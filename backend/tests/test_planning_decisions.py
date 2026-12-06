@@ -2,10 +2,10 @@
 from datetime import date, timedelta
 
 import pytest
+from planning_fakes import NOW, fair, rain, state
 
 from app.schemas.plan import Interest, PlanState
 from app.usecases.planning.engine import plan
-from planning_fakes import NOW, fair, rain, state
 
 DAY = date(2026, 10, 18)
 
@@ -98,6 +98,7 @@ def test_safety_unknown_and_future_and_warning():
 
 def test_bear_period_and_unknown_volcano_level():
     from copy import deepcopy
+
     from app.crud.activity_store import get_planning_data
     from app.schemas.weather import VolcanoStatus
 

@@ -1,5 +1,5 @@
 """集計用の共通データ（設計書 2026-10-18 §3.2）。"""
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 import pytest_asyncio
@@ -61,7 +61,7 @@ async def seed(repos):
 
 @pytest_asyncio.fixture
 async def seeded(repos, monkeypatch):
-    now = datetime(2026, 11, 3, 1, tzinfo=timezone.utc)
+    now = datetime(2026, 11, 3, 1, tzinfo=UTC)
     def clock():
         nonlocal now
         result = now

@@ -2,6 +2,7 @@
 from datetime import date, datetime
 
 import pytest
+from planning_fakes import fair, rain, state
 
 from app.crud.activity_store import get_planning_data
 from app.schemas.plan import HistoryEntry, PlanAction
@@ -10,7 +11,6 @@ from app.usecases.planning import engine, render, situational, voi
 from app.usecases.planning.assemble import Item, in_peak
 from app.usecases.planning.dates import JST
 from app.usecases.planning.peak import should_announce, signature
-from planning_fakes import state, fair, rain
 
 D = get_planning_data()
 DAY = date(2026, 10, 30)
@@ -134,6 +134,7 @@ def test_conversation_545_mototaki_peak(lang):
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_peak_rain_block_reason(lang):
     from dataclasses import replace
+
     from app.usecases.planning.assemble import Evaluator, _mode_for
     st = ready()
     ctx, _ = engine._assemble(st, NOW, rain(DAY), D)
@@ -153,8 +154,8 @@ def test_peak_rain_block_reason(lang):
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_chat_reply_announces_changed_peak_without_repeating(lang):
-    from app.usecases.plan_day import PlanTurn
     from app.usecases.chat_turn import _chat_plan_text
+    from app.usecases.plan_day import PlanTurn
     st = ready()
     st.focus = 'ACT-0106'
     p = engine.plan(st, NOW, rain(DAY), data=D, lang=lang)
@@ -170,11 +171,12 @@ def test_chat_reply_announces_changed_peak_without_repeating(lang):
 
 def test_peak_sentence_names_each_activity_under_one_season():
     """計画58 の再現：サケの遡上の見学（salmon_run・autumn_leaves）を「紅葉の見ごろは…」にも並べない。"""
-    from types import SimpleNamespace
     from datetime import date
+    from types import SimpleNamespace
+
+    from app.crud.activity_store import get_planning_data
     from app.usecases.planning.peak import result_text
     from app.usecases.planning.scoring import season_fit
-    from app.crud.activity_store import get_planning_data
     data = get_planning_data()
     day = date(2026, 10, 30)
     act = data.activities["ACT-0905"]
@@ -195,6 +197,7 @@ def test_named_reason_not_repeated_by_focus_note(lang):
     """計画58 実機（11/1、竜ヶ原湿原は期間外）：「「竜ヶ原…」は入れていません。…」のあとに
     「…はこの日は組めないため、ほかの体験で組みました」を重ねない。"""
     from datetime import date, datetime
+
     from app.crud.activity_store import get_planning_data
     from app.schemas.plan import HistoryEntry
     from app.usecases.i18n import t

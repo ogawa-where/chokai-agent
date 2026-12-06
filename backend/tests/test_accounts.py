@@ -5,7 +5,7 @@ DB は使わない：MemoryRepos を set_repos で差す。TestClient をコン�
 """
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 from fastapi.testclient import TestClient
@@ -45,7 +45,7 @@ def _register(client, name: str = "はるか") -> dict:
 @pytest.mark.asyncio
 @pytest.mark.parametrize("variant", ["ｔａｒｏ", "TARO", "  taro  "])
 async def test_duplicate_name_key(repos, variant):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     await accounts.register(repos, "Taro", "ja", now)
     with pytest.raises(ValueError):
         await accounts.register(repos, variant, "ja", now)
@@ -53,7 +53,7 @@ async def test_duplicate_name_key(repos, variant):
 
 @pytest.mark.asyncio
 async def test_name_login_normalization_and_legacy_fallback(repos):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     user, _ = await accounts.register(repos, "  Taro   山田  ", "ja", now)
     assert user.login_id == "taro 山田"
     assert user.display_name == "Taro   山田"
@@ -127,7 +127,7 @@ def test_logout_revokes_the_same_cookie(client, repos):
 
 @pytest.mark.asyncio
 async def test_logout_sets_revoked_at(repos):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     _, token = await accounts.register(repos, "はるか", "ja", now)
     await accounts.logout(repos, token, now)
     assert (await repos.get_session(token)).revoked_at is not None
@@ -137,14 +137,14 @@ async def test_logout_sets_revoked_at(repos):
 def test_expired_session_is_401(client, monkeypatch):
     _register(client)
     assert client.get("/auth/me").status_code == 200
-    later = datetime.now(timezone.utc) + timedelta(days=8)
+    later = datetime.now(UTC) + timedelta(days=8)
     monkeypatch.setattr(_deps, "utcnow", lambda: later)
     assert client.get("/auth/me").status_code == 401
 
 
 @pytest.mark.asyncio
 async def test_resolve_session_boundaries(repos):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     user, token = await accounts.register(repos, "はるか", "ja", now)
     assert (await accounts.resolve_session(repos, token, now)).id == user.id
     edge = now + accounts.SESSION_TTL
@@ -228,6 +228,7 @@ def test_put_interests_rejects_unknown_tag(client):
 async def test_name_auth_router_direct(repos, lang, taken, missing):
     """HTTPの境界を直接呼ぶ。TestClientやASGIスレッドは使わない。"""
     from fastapi import HTTPException, Request, Response
+
     from app.routers import accounts as router
     from app.schemas.accounts import LoginRequest, RegisterRequest
 
@@ -259,6 +260,7 @@ async def test_name_auth_router_direct(repos, lang, taken, missing):
 
 def test_name_request_validation():
     from pydantic import ValidationError
+
     from app.schemas.accounts import LoginRequest, RegisterRequest
 
     # NFKCで展開され、入力40文字以内でもキーは64文字を超えうる。

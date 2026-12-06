@@ -64,7 +64,7 @@ def _tags(text: str) -> list[str]:
         return list(NATURE_TAGS)
     return [tag for tag, (ja, en) in _INTEREST_WORDS.items()
             if re.search(ja + r'|\b(?:' + en + r')s?\b', t)
-            or tag == 'onsen' and '入浴' in t]
+            or (tag == 'onsen' and '入浴' in t)]
 
 
 def _matches(act, tags: list[str]) -> bool:
@@ -72,7 +72,7 @@ def _matches(act, tags: list[str]) -> bool:
 
 
 def _mentions(text: str, data, ctx: EditContext | None = None) -> list[str]:
-    from app.usecases.plan_day import _mention_terms, _place_aliases, _mention_fold, _kana
+    from app.usecases.plan_day import _kana, _mention_fold, _mention_terms, _place_aliases
     @cache
     def fold(value):
         return _kana(_mention_fold(value))
@@ -275,7 +275,7 @@ def _target(t: str, ctx: EditContext, data) -> str | None:
 
 def _until(t: str) -> int | None:
     # 日の入りを仮定せず、数値の時刻だけを既存の読み方へ渡す。
-    from app.usecases.planning.dates import parse_time_text, SunTimes, _kanji_to_int
+    from app.usecases.planning.dates import SunTimes, _kanji_to_int, parse_time_text
     # 時刻以外の数字（件数など）で、夜までを架空の日没に変換しない。
     clock = re.search(
         r'(?:午前|午後|朝|昼|夕方)?(?:\d{1,2}|[一二三四五六七八九十]+)時(?!間)(?:半|\d{1,2}分)?'

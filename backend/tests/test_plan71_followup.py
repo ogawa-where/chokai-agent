@@ -1,10 +1,12 @@
 """計画71-B：実機で見つかった直しの発話（ja/en）。"""
 import pytest
+from test_plan52_edit_ops import turn
+from test_planning_edit_engine import D, context, setup
+
 from app.usecases.planning.edit_ops import ops_from_text, run_plan_edit
 from app.usecases.planning.edits import activities
 from app.usecases.planning.followup import information_reply, proposal_reply
-from test_plan52_edit_ops import turn
-from test_planning_edit_engine import D, setup, context
+
 
 @pytest.mark.parametrize('text', ['もう少しゆっくりにして', 'もっとゆっくりめで', 'のんびりにして', '余裕を持って', '詰め込みすぎ', 'slower please', 'more relaxed', 'less packed'])
 def test_pace_really_removes_stop(text):
@@ -62,9 +64,10 @@ def test_alternative_clarifies_without_target(lang,text):
 @pytest.mark.parametrize('lang,text', [('ja','それでいい'),('ja','それで'),('ja','これでいい'),('ja','OK'),('ja','いいね'),('ja','決まり'),('en',"that's fine"),('en','sounds good'),('en','perfect')])
 @pytest.mark.asyncio
 async def test_acceptance_no_tools(lang,text):
-    from app.usecases.chat_turn import stream_chat_turn
-    from app.core.settings import Settings
     from langchain_core.messages import HumanMessage
+
+    from app.core.settings import Settings
+    from app.usecases.chat_turn import stream_chat_turn
     t=turn(lang=lang)
     events=[e async for e in stream_chat_turn([HumanMessage(content=text)],plan_turn=t,settings=Settings())]
     assert not any(e['event'] in ('tool_start','error') for e in events)

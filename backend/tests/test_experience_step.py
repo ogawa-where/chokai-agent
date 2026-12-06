@@ -4,16 +4,23 @@ import re
 from datetime import date, datetime
 
 import pytest
+from planning_fakes import fair, state
 
 from app.crud.activity_store import get_planning_data
 from app.schemas.plan import Interest, PlanAction, PlanState
-from app.usecases.plan_day import (PlanDayArgs, PlanTurn, apply_args, bare_recommendation,
-    run_plan_day, plan_answer_text, summarize_payload)
-from app.usecases.planning.experience import decide
-from app.usecases.planning.engine import plan
-from app.usecases.planning.preferences import ActionError, apply_action, _push_history
+from app.usecases.plan_day import (
+    PlanDayArgs,
+    PlanTurn,
+    apply_args,
+    bare_recommendation,
+    plan_answer_text,
+    run_plan_day,
+    summarize_payload,
+)
 from app.usecases.planning.dates import JST
-from planning_fakes import fair, state
+from app.usecases.planning.engine import plan
+from app.usecases.planning.experience import decide
+from app.usecases.planning.preferences import ActionError, _push_history, apply_action
 
 D = get_planning_data()
 NOW = datetime(2026, 10, 24, 20, tzinfo=JST)
@@ -154,8 +161,8 @@ def test_focus_pin_and_unavailable_are_pure():
     assert any(s.activity_id == aid and s.reason.code == 'pinned' for s in p.slots)
     assert plan(st, NOW, fair(DAY), data=D) == p and before == st.model_dump()
     # Find an actually season-blocked activity in the representative date.
-    from app.usecases.planning.context import PlanContext
     from app.usecases.planning.assemble import Evaluator
+    from app.usecases.planning.context import PlanContext
     ctx = PlanContext.build(D, st, NOW, None)
     bad = next(ev.act.id for ev in Evaluator(ctx).all('fair').values() if ev.block and ev.block.rule.id == 'PLAN-SEASON')
     st.focus = bad
@@ -331,9 +338,10 @@ def test_selected_title_is_observed_once_not_as_words_within_its_name():
 
 
 def test_focus_is_conversation_state_and_request_has_answer_limit():
-    from app.schemas.plan import PlanRequest
-    from app.usecases.state_merge import split_state,merge_state,PREFERENCE_KEYS
     from pydantic import ValidationError
+
+    from app.schemas.plan import PlanRequest
+    from app.usecases.state_merge import PREFERENCE_KEYS, merge_state, split_state
     st = PlanState(focus='ACT-0106')
     prefs,conv = split_state(st)
     assert 'focus' not in PREFERENCE_KEYS and 'focus' not in prefs and conv['focus'] == st.focus
@@ -356,8 +364,8 @@ def test_fewer_than_two_usable_candidates_skips_step():
 
 def test_clear_and_tap_omakase_events_and_logging_failure(monkeypatch):
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases import conversations
     from app.schemas.plan import PlanPayload
+    from app.usecases import conversations
     async def check():
         repos = MemoryRepos()
         user = await repos.create_user('clear-user','User','ja')
@@ -498,8 +506,8 @@ def test_not_more_experience_request(text):
 
 
 def test_more_cards_until_exhausted_and_single_remaining():
-    from app.usecases.planning.experience import more_payload
     from app.schemas.plan import PlanPayload
+    from app.usecases.planning.experience import more_payload
     st = liked('water')
     st.intake = True
     st.asked = ['values', 'experience']
@@ -653,7 +661,7 @@ def test_remember_only_positive_addition_clause(text):
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_remembered_exclusion_only_when_changed_or_named_again(lang):
-    from app.usecases.plan_day import remember_intake_names, named_excluded
+    from app.usecases.plan_day import named_excluded, remember_intake_names
     from tests.planning_fakes import rain
     st = state(DAY, start_time=540)
     st.focus = 'ACT-0106'
@@ -684,8 +692,8 @@ def test_remembered_exclusion_only_when_changed_or_named_again(lang):
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_chosen_exclusion_explained_again_after_being_in_plan(lang):
-    from tests.planning_fakes import rain
     from app.usecases.plan_day import named_excluded
+    from tests.planning_fakes import rain
     day = date(2026, 7, 15)
     now = datetime(2026, 7, 1, 12, tzinfo=JST)
     aid = 'ACT-0203'
@@ -720,10 +728,10 @@ def test_experience_question_ends_with_single_more_chip_and_no_free_text():
 
 @pytest.mark.asyncio
 async def test_experience_more_chip_flips_cards_and_records_answer(monkeypatch):
+    from app.crud import jma_client
     from app.crud.repos_memory import MemoryRepos
     from app.schemas.plan import PlanAction, PlanPayload
     from app.usecases import conversations
-    from app.crud import jma_client
 
     async def no_weather(settings=None):
         return None

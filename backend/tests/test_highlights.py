@@ -2,8 +2,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.usecases.highlights import compute_highlights
 from app.usecases.answer_display import clean_english_answer
+from app.usecases.highlights import compute_highlights
 
 
 def highlights(text, question, sources=(), **kwargs):

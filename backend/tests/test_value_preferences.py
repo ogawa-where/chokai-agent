@@ -7,12 +7,15 @@ import pytest
 from app.crud.activity_store import get_planning_data
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import PlanAction, PlanState
-from app.usecases.planning.preferences import (
-    ActionError, apply_action, observe_value, apply_value_words,
-)
+from app.usecases.planning import gates, scoring
 from app.usecases.planning.context import PlanContext
-from app.usecases.planning import scoring, gates
-from app.usecases.state_merge import split_state, merge_state
+from app.usecases.planning.preferences import (
+    ActionError,
+    apply_action,
+    apply_value_words,
+    observe_value,
+)
+from app.usecases.state_merge import merge_state, split_state
 from tests.planning_fakes import NOW, state
 
 DAY = date(2026, 10, 18)
@@ -96,7 +99,7 @@ def test_too_hard_only_observes_move(data):
     ("harder", "move", "rest", "しっかり歩きたい"),
 ])
 def test_refine_and_pace(data, chip, positive, negative, text):
-    from app.usecases.plan_day import apply_args, PlanDayArgs
+    from app.usecases.plan_day import PlanDayArgs, apply_args
     st = action(data, kind="chip", chip_id=chip)
     pace = apply_args(PlanDayArgs(), state(DAY), text, NOW.date(), data).state
     for s in (st, pace):
@@ -130,8 +133,8 @@ def test_rest_score_and_gates(data):
 
 @pytest.mark.asyncio
 async def test_onboarding_save_events(data, monkeypatch):
-    from app.usecases import accounts, conversations, saved_plans
     from app.crud import activity_store
+    from app.usecases import accounts, conversations, saved_plans
     monkeypatch.setattr(accounts, "get_planning_data", lambda: data)
     monkeypatch.setattr(activity_store, "get_planning_data", lambda: data)
     monkeypatch.setattr(saved_plans, "get_planning_data", lambda: data)
@@ -172,8 +175,9 @@ async def test_onboarding_save_events(data, monkeypatch):
 def test_optional_loaders(tmp_path, caplog):
     import json
     import shutil
+
     from app.core.settings import get_settings
-    from app.crud.activity_store import load_planning_data, DataIntegrityError
+    from app.crud.activity_store import DataIntegrityError, load_planning_data
     dest = tmp_path / "data"
     shutil.copytree(get_settings().knowledge_data_dir, dest)
     for name in ("experience_tags.json", "narratives.json"):

@@ -57,10 +57,10 @@ def apply_repeat_note(payload, lang, now, weather, data):
     if payload.status == 'ok':
         note = (f'Rebuilt with the experiences from last time ({st.repeat_plan_label}).' if lang == 'en'
                 else f'前回（{st.repeat_plan_label}）と同じ体験で組みました。')
-        from app.usecases.planning.context import PlanContext
-        from app.usecases.planning.assemble import Evaluator, _mode_for
-        from app.usecases.planning.experience import unavailable_reason
         from app.crud.activity_store import get_planning_data
+        from app.usecases.planning.assemble import Evaluator, _mode_for
+        from app.usecases.planning.context import PlanContext
+        from app.usecases.planning.experience import unavailable_reason
         data = data or get_planning_data()
         placed = {s.activity_id for s in payload.slots if s.activity_id}
         missing = [aid for aid in st.repeat_plan_ids if aid not in placed]

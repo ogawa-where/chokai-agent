@@ -1,13 +1,14 @@
 """Live QA round 3 regressions."""
 import asyncio
 from datetime import date, datetime
+
 import pytest
 
 from app.core.settings import Settings
 from app.crud.activity_store import get_planning_data
 from app.schemas.plan import Origin, PlanAction, PlanPayload, PlanState
 from app.usecases.plan_day import PlanTurn, answer_pending_intake
-from app.usecases.planning.condition_request import natural_condition_note, condition_reply_text
+from app.usecases.planning.condition_request import condition_reply_text, natural_condition_note
 from app.usecases.planning.dates import JST
 from app.usecases.planning.engine import plan
 from app.usecases.planning.why_plan import why_plan_answer

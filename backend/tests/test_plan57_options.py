@@ -1,6 +1,7 @@
 """選択肢の表示語と発話の意味を合わせる。"""
 import pytest
-from app.schemas.plan import Question, QuestionOption, PlanAction
+
+from app.schemas.plan import PlanAction, Question, QuestionOption
 from app.usecases.i18n import t
 from app.usecases.planning.intake import fill_answers, youngest_label
 

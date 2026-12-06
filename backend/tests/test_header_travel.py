@@ -33,11 +33,12 @@ def test_question_summary():
 @pytest.mark.asyncio
 @pytest.mark.parametrize('question', ['移動時間ってどうやって出してるの？', 'Are travel times accurate?'])
 async def test_chat_without_llm(question):
+    from langchain_core.messages import HumanMessage
+
+    from app.core.settings import Settings
     from app.schemas.plan import PlanPayload
     from app.usecases.chat_turn import stream_chat_turn
     from app.usecases.tools import PlanTurn
-    from app.core.settings import Settings
-    from langchain_core.messages import HumanMessage
     events = [event async for event in stream_chat_turn(
         [HumanMessage(content=question)],
         plan_turn=PlanTurn(plan_payload=PlanPayload(status='ok', plan_state={}), lang='en' if question.startswith('Are') else 'ja'), settings=Settings())]

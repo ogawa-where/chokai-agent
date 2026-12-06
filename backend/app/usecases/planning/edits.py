@@ -1,15 +1,14 @@
 """表示中のプランへの直し。試し組みで成立した案だけを返す。"""
-from dataclasses import dataclass
 import json
 import re
+from dataclasses import dataclass
 from typing import Literal
-from app.usecases.planning.origin import return_point
-from app.schemas.plan import PlanPayload
-from app.usecases.i18n import t
 
-from app.schemas.plan import Dismissed, PlanAction, Question, QuestionOption
+from app.schemas.plan import Dismissed, PlanAction, PlanPayload, Question, QuestionOption
+from app.usecases.i18n import t
 from app.usecases.planning.edit_parse import EditSpec
 from app.usecases.planning.engine import plan
+from app.usecases.planning.origin import return_point
 from app.usecases.planning.preferences import apply_action
 
 
@@ -182,7 +181,7 @@ def _prepare(spec, state, shown, data):
             st.dismissed = [x for x in st.dismissed if x.id != a] + [Dismissed(id=a)]
     if spec.op in ('add', 'move') and spec.target in data.activities:
         d.include[spec.target] = spec.when or 'any'
-    if spec.op == 'add_one' or spec.op == 'add' and spec.target not in old:
+    if spec.op == 'add_one' or (spec.op == 'add' and spec.target not in old):
         slots = {f'{s.slot}#{i}': s.activity_id for i, s in enumerate(old.values())}
         if spec.when in ('morning', 'afternoon'):
             d.counts = {p: sum(s.slot == p for s in old.values()) for p in ('morning', 'afternoon')}
@@ -221,7 +220,7 @@ def _prepare(spec, state, shown, data):
 
 def _satisfied(spec, before, after, data):
     old, new = activities(before), activities(after)
-    if spec.target and spec.target not in data.activities or after.status != 'ok':
+    if (spec.target and spec.target not in data.activities) or after.status != 'ok':
         return False
     if spec.op in ('add', 'add_one', 'move', 'extend', 'shorten') and not set(old) <= set(new):
         return False
@@ -307,9 +306,9 @@ def run_edit(spec, state, shown, now, weather, data, lang='ja'):
             reason = 'not_found'
             text = t('edit.not_found', lang)
         elif spec.target and not already:
+            from app.usecases.i18n import msg_text
             from app.usecases.planning.context import PlanContext
             from app.usecases.planning.gates import evaluate
-            from app.usecases.i18n import msg_text
             ctx = PlanContext.build(data, st, now, weather)
             evaluated = evaluate(data.activities[spec.target], ctx, rain_mode=shown.mode == 'rain')
             if evaluated.block:
@@ -327,7 +326,7 @@ def run_edit(spec, state, shown, now, weather, data, lang='ja'):
                 if duration <= window < duration + travel + (round5(origin_minutes(data, return_point(state), act.first_site)[0]) if return_point(state) else 0):
                     reason = 'travel'
                     text = t('edit.travel', lang, minutes=travel)
-        trial_spec = EditSpec(op='add_one', tags=spec.tags) if already or spec.op == 'extend' and spec.until is None else spec
+        trial_spec = EditSpec(op='add_one', tags=spec.tags) if already or (spec.op == 'extend' and spec.until is None) else spec
         trial = _prepare(trial_spec, state, shown, data)
         trial.day.evening_until = 1290
         trial.conditions.end_time.value = 1290

@@ -1,8 +1,9 @@
 """Pure, localized intake utterances and natural option answers."""
 import re
-from app.usecases.planning.origin import state_origin_label
+
 from app.usecases.i18n import t
 from app.usecases.planning.dates import weekday_ja
+from app.usecases.planning.origin import state_origin_label
 
 KEYS = {"visit_date", "start_time", "party", "party_size", "youngest", "has_car", "effort", "interest", "values"}
 
@@ -51,7 +52,7 @@ def clock(n, lang):
 
 def safety_prefix(user_text, now, data, lang="ja", *, solo_time=False, answer=""):
     """初回の注意は知識の文を使い、既出なら重ねない。"""
-    from app.usecases.caveats import required_caveats, is_present
+    from app.usecases.caveats import is_present, required_caveats
     if solo_time and not (
         re.search(r"一人|ひとり|1人|単独|\b(?:alone|solo|by myself)\b", user_text, re.I)
         and re.search(r"早朝|朝早く|夕方|夜|\b(?:early|dusk|evening)\b", user_text, re.I)
@@ -169,7 +170,7 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
         from app.usecases.planning.edit_parse import mentioned_activities
         chosen = choice.target if choice and choice.seq > max((h.seq for h in before.history), default=0) else None
         # 出発地を言った文の地名（「にかほ市の自宅から」）は、その市の名を持つ体験の名指しではない
-        origin_set = st.origin != before.origin and st.origin is not None or closed_origin or stated_origin(user_text, data, lang) is not None
+        origin_set = (st.origin != before.origin and st.origin is not None) or closed_origin or stated_origin(user_text, data, lang) is not None
         named_text = re.sub(r"[^、。,.!?]*?から(?:出発|行く)?|\bfrom\s+[^,.!?]+", "", user_text) if origin_set else user_text
         for aid in mentioned_activities(named_text, data):
             if aid == chosen:
@@ -315,7 +316,7 @@ def values_ack(before, state, data, lang="ja"):
 
 
 def values_question(state, data, lang="ja"):
-    from app.schemas.plan import Question, QuestionOption, PlanAction, VALUE_IDS
+    from app.schemas.plan import VALUE_IDS, PlanAction, Question, QuestionOption
     state.asked.append("values")
     opts = []
     text = t("question.values", lang)
@@ -368,7 +369,7 @@ def premise_line(state, data, lang="ja"):
 def first_premise(payload, before, data, lang="ja"):
     """Mark the first completed intake reply before its snapshot is saved."""
     st = payload.plan_state
-    if (payload.status == "ok" and ("voi" in st.asked or st.origin and st.origin.status == "device") and "intake_done" in st.asked
+    if (payload.status == "ok" and ("voi" in st.asked or (st.origin and st.origin.status == "device")) and "intake_done" in st.asked
             and "intake_done" not in before.asked and "premise_shown" not in st.asked):
         # 言葉で同行者（「子どもと」）が分かって「誰と」を聞かなかったとき、人数は既定か推した値のまま：前提に出す
         for cond, marker in (("party_size", "premise:party_count"), ("has_car", "premise:has_car"), ("effort", "premise:effort")):

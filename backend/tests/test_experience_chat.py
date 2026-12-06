@@ -53,8 +53,8 @@ async def test_chat_emits_experience_question_and_then_warm_reply(store):
 @pytest.mark.asyncio
 async def test_more_experiences_never_calls_llm(store):
     from app.schemas.plan import PlanPayload
-    from tests.test_experience_step import liked, decision, D
     from app.usecases.planning.preferences import _push_history
+    from tests.test_experience_step import D, decision, liked
     st = liked('water')
     st.intake = True
     st.asked = ['values','experience']

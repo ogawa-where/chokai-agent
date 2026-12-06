@@ -1,12 +1,12 @@
 """Dialogue runner auto answers use the public /plan contract."""
 import asyncio
+import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 import httpx
 import pytest
 
-import sys
-from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from eval import dialogue_runner as runner
 

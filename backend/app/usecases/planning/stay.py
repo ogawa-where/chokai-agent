@@ -1,9 +1,10 @@
 """Strict, pure stay answers. Full matches keep dates, places and questions out."""
-from dataclasses import dataclass
 import re
 import unicodedata
+from dataclasses import dataclass
+
 from app.schemas.plan import PlanAction, Question, QuestionOption
-from app.usecases.planning.context import PlanContext, DAY_START
+from app.usecases.planning.context import DAY_START, PlanContext
 from app.usecases.planning.intake import clock
 
 
@@ -29,7 +30,7 @@ def parse_stay(text: str, lang: str = 'ja', today: bool = False) -> StayParse | 
         english = re.fullmatch(r'from (9|1[0-5])(?: (am|pm))?', text)
         if english and start is None:
             hour = int(english[1])
-            if english[2] == 'am' and hour >= 12 or english[2] == 'pm' and hour < 12:
+            if (english[2] == 'am' and hour >= 12) or (english[2] == 'pm' and hour < 12):
                 return None
             return StayParse(f'stay:from{hour*60}')
         if start is not None and 540 <= start <= 900 and start % 60 == 0 and text in ('', '日の入りまで', '夕方まで'):

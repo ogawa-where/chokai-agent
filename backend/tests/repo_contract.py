@@ -12,7 +12,7 @@ import pytest
 
 from app.crud.repos import Repos
 
-T0 = dt.datetime(2026, 10, 17, 9, 0, tzinfo=dt.timezone.utc)
+T0 = dt.datetime(2026, 10, 17, 9, 0, tzinfo=dt.UTC)
 MISSING = 10**9  # どの実装でも使われない id
 
 
@@ -63,7 +63,7 @@ async def conversations_and_messages(r: Repos) -> None:
     assert c1.started_at == c1.last_at and c1.title == "一つ目"
     assert (await r.get_conversation(c1.id)) == c1
     assert await r.get_conversation(MISSING) is None
-    later = dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=1)
+    later = dt.datetime.now(dt.UTC) + dt.timedelta(days=1)
     await r.touch_conversation(c1.id, later)
     assert (await r.get_conversation(c1.id)).last_at == later
     assert (await r.latest_conversation(u.id)).id == c1.id
@@ -213,7 +213,7 @@ async def export_listing(r: Repos) -> None:
     await r.add_event(a.id, conv.id, "remove", {"snapshot_id": s2.id})
     await r.add_event(b.id, None, "route", {})
     saved = await r.save_plan(a.id, conv.id, s2.id, "title", "h1")
-    await r.delete_saved(saved.id, dt.datetime.now(dt.timezone.utc))
+    await r.delete_saved(saved.id, dt.datetime.now(dt.UTC))
 
     users = await r.list_users(None, None, None)
     assert [u.login_id for u in users][-2:] == ["EXPA0001", "EXPB0002"]
@@ -313,7 +313,7 @@ async def admin_roles_settings_and_activity(r: Repos) -> None:
     conv = await r.create_conversation(a.id, "発話あり")
     await r.create_conversation(a.id, "空の会話")
     await r.add_message(conv.id, "user", "こんにちは", {})
-    later = dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=1)
+    later = dt.datetime.now(dt.UTC) + dt.timedelta(days=1)
     await r.touch_conversation(conv.id, later)
     rows = await r.list_admin_users()
     assert [row.id for row in rows] == [b.id, a.id]

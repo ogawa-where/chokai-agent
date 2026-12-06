@@ -4,18 +4,18 @@ from datetime import date, datetime
 from types import SimpleNamespace
 
 import pytest
+from planning_fakes import fair, state
 
-from app.crud.activity_store import get_planning_data, _load_origins
+from app.crud.activity_store import _load_origins, get_planning_data
 from app.schemas.plan import PlanAction, PlanTraceRow
 from app.schemas.route import LatLon
 from app.usecases import routes
-from app.usecases.planning.origin import resolve_place, stated_destination, return_point
-from app.usecases.planning.preferences import apply_action, ActionError
-from app.usecases.planning.engine import plan
 from app.usecases.planning.dates import JST
+from app.usecases.planning.engine import plan
+from app.usecases.planning.origin import resolve_place, return_point, stated_destination
+from app.usecases.planning.preferences import ActionError, apply_action
 from app.usecases.planning.travel import origin_minutes, round5
 from app.usecases.thought import plan_thought
-from planning_fakes import state, fair
 
 D = get_planning_data()
 DAY = date(2026, 11, 5)
@@ -130,7 +130,7 @@ def test_destination_thought():
 
 @pytest.mark.parametrize('text,lang', [('帰りは象潟駅まで', 'ja'), ('最後は道の駅象潟に戻りたい', 'ja'), ('end at Kisakata Station', 'en')])
 def test_chat_rebuild_and_short_reply(text, lang):
-    from app.usecases.plan_day import PlanTurn, PlanDayArgs, run_plan_day, plan_answer_text
+    from app.usecases.plan_day import PlanDayArgs, PlanTurn, plan_answer_text, run_plan_day
     shown = plan(ready(), NOW, fair(DAY), data=D, lang=lang)
     turn = PlanTurn(plan_payload=shown, user_text=text, now=NOW, weather=fair(DAY), lang=lang)
     p = asyncio.run(run_plan_day(PlanDayArgs(), turn))
@@ -148,9 +148,9 @@ def test_chat_rebuild_and_short_reply(text, lang):
 
 
 def test_snapshot_route_and_point_events(monkeypatch):
+    from app.core.settings import Settings
     from app.crud.repos_memory import MemoryRepos
     from app.usecases import conversations
-    from app.core.settings import Settings
     seen = []
     async def fake(payload, origin, settings, **kwargs):
         seen.append((origin, kwargs.get('destination')))
@@ -207,7 +207,7 @@ def test_engine_rebuild_action(key, value):
     '由利本荘駅で終わりたい', '由利本荘駅まで送って', '帰りは由利本荘駅で解散',
 ])
 def test_natural_destination_rebuild(text):
-    from app.usecases.plan_day import PlanTurn, PlanDayArgs, run_plan_day, normal_plan_readers
+    from app.usecases.plan_day import PlanDayArgs, PlanTurn, normal_plan_readers, run_plan_day
     shown = plan(ready(), NOW, fair(DAY), data=D)
     turn = PlanTurn(plan_payload=shown, user_text=text, now=NOW, weather=fair(DAY))
     assert normal_plan_readers(turn)
@@ -229,7 +229,7 @@ def test_station_names(name):
 
 
 def test_unknown_arrival_reply():
-    from app.usecases.plan_day import PlanTurn, PlanDayArgs, run_plan_day
+    from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day
     shown = plan(ready(), NOW, fair(DAY), data=D)
     turn = PlanTurn(plan_payload=shown, user_text='到着を未知の駅にしたいです。', now=NOW, weather=fair(DAY))
     result = asyncio.run(run_plan_day(PlanDayArgs(), turn))

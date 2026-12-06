@@ -3,18 +3,18 @@ from copy import deepcopy
 from datetime import date, datetime
 
 import pytest
+from planning_fakes import fair, state
 from pydantic import ValidationError
 
 from app.crud.activity_store import get_planning_data
 from app.schemas.plan import DayShape, Dismissed, Origin
+from app.usecases.planning.assemble import assemble
 from app.usecases.planning.context import PlanContext
 from app.usecases.planning.dates import JST, parse_hm
 from app.usecases.planning.engine import plan
 from app.usecases.planning.gates import evening_ok
-from app.usecases.planning.assemble import assemble
-from app.usecases.planning.verify import verify_plan
 from app.usecases.planning.preferences import observe
-from planning_fakes import fair, state
+from app.usecases.planning.verify import verify_plan
 
 D = get_planning_data()
 DAY = date(2026, 10, 29)

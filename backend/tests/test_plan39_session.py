@@ -1,9 +1,10 @@
 """研究者の会話を固定データと天気で通す。"""
 import pytest
-from app.usecases.plan_day import PlanTurn, PlanDayArgs, run_plan_day, shown_activity_hint, plan_answer_text
-from app.usecases.planning.edits import run_edit, activities
-from test_planning_edit_engine import setup, run, D, DAY, NOW, NATURE
 from planning_fakes import fair
+from test_planning_edit_engine import DAY, NATURE, NOW, D, run, setup
+
+from app.usecases.plan_day import PlanDayArgs, PlanTurn, plan_answer_text, run_plan_day, shown_activity_hint
+from app.usecases.planning.edits import activities, run_edit
 
 
 @pytest.mark.asyncio
@@ -47,10 +48,10 @@ async def test_session():
 
 @pytest.mark.asyncio
 async def test_plan_action_and_events(monkeypatch):
-    from app.crud.repos_memory import MemoryRepos
-    from app.usecases import conversations
-    from app.schemas.plan import PlanAction
     import app.crud.jma_client as jma
+    from app.crud.repos_memory import MemoryRepos
+    from app.schemas.plan import PlanAction
+    from app.usecases import conversations
     async def weather(**kwargs):
         return fair(DAY, now=NOW)
     monkeypatch.setattr(jma, 'fetch_weather_context', weather)

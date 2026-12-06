@@ -3,6 +3,7 @@ import json
 import re
 import unicodedata
 from functools import lru_cache
+
 from app.core.settings import get_settings
 from app.crud.activity_store import get_planning_data
 from app.usecases.planning.travel import _km

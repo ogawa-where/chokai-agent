@@ -1,6 +1,8 @@
 """会話の題の出所・ピン留め・論理削除。"""
 import sqlalchemy as sa
+
 from alembic import op
+
 revision = '0003'
 down_revision = '0002'
 branch_labels = None

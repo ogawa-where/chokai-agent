@@ -6,9 +6,17 @@ from types import SimpleNamespace
 import pytest
 
 from app.core.settings import Settings, get_settings
-from app.schemas.plan import PlanPayload, PlanState, Question, QuestionCandidate, QuestionOption, PlanAction, PlanTraceRow
+from app.schemas.plan import (
+    PlanAction,
+    PlanPayload,
+    PlanState,
+    PlanTraceRow,
+    Question,
+    QuestionCandidate,
+    QuestionOption,
+)
+from app.usecases.plan_day import PlanTurn, answer_pending_intake, pending_intake_action, stop_questions_requested
 from app.usecases.question_writer import choose_and_phrase, finalize_question, verify, writer_prompt
-from app.usecases.plan_day import pending_intake_action, stop_questions_requested, PlanTurn, answer_pending_intake
 from app.usecases.thought import plan_thought
 
 
@@ -225,10 +233,10 @@ def test_question_sequence_never_repeats(monkeypatch):
 @pytest.mark.asyncio
 async def test_plan_action_finalizes_before_save(monkeypatch):
     from datetime import datetime
+
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases import conversations
+    from app.usecases import chat_turn, conversations
     from app.usecases.planning.dates import JST
-    from app.usecases import chat_turn
     repos=MemoryRepos()
     user=await repos.create_user('plan-writer','Writer','en')
     conv=await repos.create_conversation(user.id,'Trip')
@@ -250,8 +258,9 @@ async def test_plan_action_finalizes_before_save(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_chat_answers_finalize_final_payload(monkeypatch):
-    from app.usecases import plan_day as module, chat_turn
     from app.schemas.plan import QuestionOption
+    from app.usecases import chat_turn
+    from app.usecases import plan_day as module
     p=payload()
     c=candidate(id='next',key='peak')
     next_payload=payload(c)
@@ -308,11 +317,12 @@ async def test_run_plan_day_keeps_candidate_question_when_disabled(monkeypatch):
 @pytest.mark.asyncio
 async def test_chat_save_records_log_without_exposing_it(monkeypatch):
     from datetime import datetime
+
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases import conversations
-    from app.usecases.question_writer import plan_event_data
     from app.routers import chat as router
+    from app.usecases import conversations
     from app.usecases.planning.dates import JST
+    from app.usecases.question_writer import plan_event_data
     repos=MemoryRepos()
     user=await repos.create_user('chat-writer','Writer','ja')
     prep=await conversations.prepare_turn(repos,user,None,'組んでください',datetime(2026,10,27,8,tzinfo=JST))

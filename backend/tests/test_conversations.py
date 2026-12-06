@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta, timezone
 
 import pytest
 from fastapi.testclient import TestClient
@@ -26,7 +26,7 @@ from app.usecases.state_merge import split_state
 from tests.planning_fakes import NOW, fair, state
 
 DAY = date(2026, 10, 18)
-T0 = datetime(2026, 10, 17, 1, 0, tzinfo=timezone.utc)
+T0 = datetime(2026, 10, 17, 1, 0, tzinfo=UTC)
 
 
 # --- 道具 ----------------------------------------------------------------------
@@ -963,6 +963,7 @@ async def test_closed_stream_without_plan_saves_no_answer(repos, scripted):
 @pytest.mark.asyncio
 async def test_cancel_endpoint_targets_message_and_checks_ownership(repos):
     from fastapi import HTTPException
+
     from app.routers.conversations import cancel
     from app.schemas.conversations import CancelRequest
     user = await _user(repos)
@@ -1052,6 +1053,7 @@ async def test_chat_client_turn_id_reaches_storage_and_turn_event(repos, scripte
 @pytest.mark.parametrize('invalid', ['', 'not a uuid', 'a' * 65])
 def test_client_turn_id_validation(invalid):
     from pydantic import ValidationError
+
     from app.schemas.chat import ChatRequest
     from app.schemas.conversations import CancelByClientTurnRequest
     with pytest.raises(ValidationError):

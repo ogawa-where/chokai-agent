@@ -8,7 +8,6 @@ LLM は発話から条件・嗜好の差分を取り出して `plan_day` の引�
 カードの全体（PlanPayload）は `PlanTurn` に置き、chat_turn が SSE `plan` で直接クライアントへ送る。
 """
 from __future__ import annotations
-from app.usecases.question_intent import question_not_plan, explicit_plan_request, conditional_consultation
 
 import json
 import logging
@@ -22,27 +21,28 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.usecases.planning.edits import EditOutcome
 from app.core.settings import Settings, get_settings
 from app.crud.activity_store import get_planning_data
 from app.crud.jma_client import fetch_weather_context
 from app.schemas.plan import (
+    VALUE_IDS,
     Chip,
     DateCond,
     Effort,
     Interest,
     InterestTag,
     PlanAction,
-    Question,
-    QuestionOption,
     PlanPayload,
     PlanState,
-    Youngest, ValueId, VALUE_IDS,
+    Question,
+    QuestionOption,
+    ValueId,
+    Youngest,
 )
 from app.schemas.weather import WeatherContext
 from app.usecases.i18n import t as tr
-from app.usecases.planning.intake import active as intake_active
 from app.usecases.planning import render
+from app.usecases.planning.change_notes import join_notes, outcome_notes
 from app.usecases.planning.context import DAY_OVER_MARGIN_MIN, DAY_START, EARLIEST_START, PlanContext
 from app.usecases.planning.dates import (
     JST,
@@ -57,13 +57,23 @@ from app.usecases.planning.dates import (
     parse_time_text,
     sun_times,
 )
-from app.usecases.planning.change_notes import join_notes, outcome_notes
+from app.usecases.planning.edits import EditOutcome
 from app.usecases.planning.engine import DAY_OVER_NOTE_LATE, build_plan, join_diff, plan
+from app.usecases.planning.intake import active as intake_active
 from app.usecases.planning.preferences import (
-    observe_value, choose_values, apply_value_words,
-    W_CHIP, ActionError, _push_history, apply_action, day_end_of, observe, tag_label,
+    W_CHIP,
+    ActionError,
+    _push_history,
+    apply_action,
+    apply_value_words,
+    choose_values,
+    day_end_of,
+    observe,
+    observe_value,
+    tag_label,
 )
 from app.usecases.planning.restore import attach_dismissed
+from app.usecases.question_intent import conditional_consultation, explicit_plan_request, question_not_plan
 
 logger = logging.getLogger(__name__)
 
@@ -1729,13 +1739,13 @@ def normal_plan_readers(turn: PlanTurn) -> bool:
         return True
     if turn.ask_only or is_plan_question(text):
         return True
-    from app.usecases.planning.edit_ops import boundary_request, absent_kind_removal
+    from app.usecases.planning.edit_ops import absent_kind_removal, boundary_request
     # 計画71 第5周：種類を最後・最初へ置く依頼、プランに無い種類を外す依頼は、関心の語を含んでも好みの経路にしない
     if ((boundary_request(text, get_planning_data()) and any(o.op == 'move' for o in ops_from_text(text, turn)))
             or absent_kind_removal(text, turn.latest or turn.plan_payload, get_planning_data())):
         return False
-    if any(o.op == 'set_lunch' and o.target or o.kind in ('relaxed', 'one', 'scenic', 'short_walk', 'water_break', 'longer', 'earlier', 'local', 'indoor')
-           or o.op == 'fewer' and '詰め込みすぎ' in text
+    if any((o.op == 'set_lunch' and o.target) or o.kind in ('relaxed', 'one', 'scenic', 'short_walk', 'water_break', 'longer', 'earlier', 'local', 'indoor')
+           or (o.op == 'fewer' and '詰め込みすぎ' in text)
            for o in ops_from_text(text, turn)):
         return False
     if asks_fact_beyond_plan(text):
@@ -1743,7 +1753,7 @@ def normal_plan_readers(turn: PlanTurn) -> bool:
     if is_question(text):
         # 「自然体験を組み込めないですか」は問いの形の直し。
         from app.usecases.planning.edit_ops import ops_from_text
-        return not (edit_turn_requested(turn) or any(o.op in ('fewer', 'more', 'set_start', 'set_end') or o.op == 'set_lunch' and lunch_request(text)
+        return not (edit_turn_requested(turn) or any(o.op in ('fewer', 'more', 'set_start', 'set_end') or (o.op == 'set_lunch' and lunch_request(text))
                                                      for o in ops_from_text(text, turn)))
     if (find_date_phrases(text, today) or _proposes_date(text, today)
             or safety_mentions(text) or car_mention(text)
@@ -1800,7 +1810,7 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     from app.usecases.planning.feedback import eligible
     if (shown and shown.status == payload.status == 'ok' and not turn.ask_only
             and not turn.question and eligible(turn.user_text)
-            and (args.interest_changes or payload.change_note and ('More ' in payload.change_note or '多め' in payload.change_note))
+            and (args.interest_changes or (payload.change_note and ('More ' in payload.change_note or '多め' in payload.change_note)))
             and [(s.activity_id, s.start, s.end) for s in shown.slots] ==
                 [(s.activity_id, s.start, s.end) for s in payload.slots]
             and 'preference' not in [e.kind for e in payload.plan_state.history[len(shown.plan_state.history):]]):
@@ -1868,15 +1878,15 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
     asking = turn.plan_payload is not None and turn.plan_payload.status != "ok"
     lang = turn.lang
     shown = turn.latest if turn.latest is not None else turn.plan_payload
-    from app.usecases.question_intent import area_change_request
     from app.usecases.planning.origin import stated_destination
+    from app.usecases.question_intent import area_change_request
     selected_areas = None if stated_destination(turn.user_text, data, lang) else area_change_request(turn.user_text, data)
     if shown is not None and shown.status == 'ok' and selected_areas is not None:
         from app.usecases.consultation_answers import rebuild_areas
         return rebuild_areas(turn, selected_areas, data)
     from app.usecases.planning import directions
-    if shown is not None and (shown.status == 'ok' and directions.requested(turn.user_text)
-            or shown.question and shown.question.key == 'proposal_direction'):
+    if shown is not None and ((shown.status == 'ok' and directions.requested(turn.user_text))
+            or (shown.question and shown.question.key == 'proposal_direction')):
         selected = directions.direction(turn.user_text)
         if selected:
             weather = turn.weather if turn.weather is not None else await fetch_weather_context(settings=s)
@@ -1895,17 +1905,16 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
             turn.payloads.append(payload)
             return payload
     from app.usecases.planning.edit_parse import is_plan_question
-    if (turn.ask_only or is_plan_question(turn.user_text) or is_question(turn.user_text) and not recognized_plan_request(turn)) and shown is not None and shown.status == "ok":
+    if (turn.ask_only or is_plan_question(turn.user_text) or (is_question(turn.user_text) and not recognized_plan_request(turn))) and shown is not None and shown.status == "ok":
         turn.question = True
         if _DAY_TRIP_ONLY.search(unicodedata.normalize("NFKC", turn.user_text).lower()):
             turn.hints.append(tr("answer.day_trip_only", lang))
         return shown
     from app.usecases.planning.edit_parse import EditContext, parse_edit
-    from app.usecases.planning.edits import run_edit, activities
+    from app.usecases.planning.edits import activities, run_edit
     spec = None
-    from app.usecases.planning.edit_ops import ops_from_text
-    from app.usecases.planning.edit_ops import boundary_request, absent_kind_removal
     from app.usecases.planning.condition_phrases import condition_only
+    from app.usecases.planning.edit_ops import absent_kind_removal, boundary_request, ops_from_text
     from app.usecases.planning.origin import stated_destination
     condition_turn = bool(stated_destination(turn.user_text, data, lang)) or (condition_only(turn.user_text, now.date()) and not is_question(turn.user_text))
     direct_ops = [] if condition_turn else ops_from_text(turn.user_text, turn)
@@ -1913,12 +1922,12 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
     mixed_conditions = bool(direct_ops and read_conditions(turn.user_text))
     # 計画52：表示中の場所を名指しした入れ替え・移動（「温泉の代わりに滝や湧き水を」「温泉は最後にして」）は、
     # 関心の語を含んでも好みの経路にしない（好みとして組み直すと「多めにしました」の記録だけが残った）。
-    direct_edit = any(o.kind in ('sea', 'other', 'indoor', 'scenic', 'short_walk', 'water_break', 'relaxed', 'one', 'longer', 'earlier', 'local', 'none', 'shorter') or o.op == 'set_lunch' and '景色' in turn.user_text
-                      or o.op in ('replace', 'move') and o.target
-                      or o.op in ('add', 'remove') and o.kind and not o.target and (boundary_request(turn.user_text, data) or absent_kind_removal(turn.user_text, shown, data))
-                      or o.op == 'set_lunch' and (o.target or lunch_request(turn.user_text))
-                      or o.op == 'more' and o.when in ('morning', 'afternoon') and not o.kind
-                      or o.op == 'fewer' and re.search(r'ゆったり|詰まっている', turn.user_text) for o in direct_ops)
+    direct_edit = any(o.kind in ('sea', 'other', 'indoor', 'scenic', 'short_walk', 'water_break', 'relaxed', 'one', 'longer', 'earlier', 'local', 'none', 'shorter') or (o.op == 'set_lunch' and '景色' in turn.user_text)
+                      or (o.op in ('replace', 'move') and o.target)
+                      or (o.op in ('add', 'remove') and o.kind and not o.target and (boundary_request(turn.user_text, data) or absent_kind_removal(turn.user_text, shown, data)))
+                      or (o.op == 'set_lunch' and (o.target or lunch_request(turn.user_text)))
+                      or (o.op == 'more' and o.when in ('morning', 'afternoon') and not o.kind)
+                      or (o.op == 'fewer' and re.search(r'ゆったり|詰まっている', turn.user_text)) for o in direct_ops)
     # 別の日の語句（発話にあり、表示中と別の日に解ける）があるときだけ直しにしない。LLM が表示中の日付を
     # date_text に写しただけの回（実機の対話試験：「入浴の他に自然体験を…」）は直しのまま
     if not args.date_text and _proposes_date(turn.user_text, now.date()):
@@ -2030,7 +2039,7 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
             applied.state.day.include.update(dict.fromkeys(requested, 'any'))
             for aid in requested:
                 _push_history(applied.state, 'named', aid, 'text', None)
-    from app.usecases.planning.origin import stated_origin, stated_destination, destination_phrase, same_point
+    from app.usecases.planning.origin import destination_phrase, same_point, stated_destination, stated_origin
     origin = stated_origin(turn.user_text, data, lang)
     if origin:
         applied.state.origin = origin
@@ -2053,7 +2062,7 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
         _push_history(applied.state, 'destination', destination.ref, 'chat', None)
         if shown and shown.status in ('ok', 'no_plan'):
             # 表示中の行程への到着地変更は、直しと同じ短い返答にする。
-            from app.usecases.planning.edits import push_edit, EditOutcome
+            from app.usecases.planning.edits import EditOutcome, push_edit
             weather = turn.weather if turn.weather is not None else await fetch_weather_context(settings=s)
             # 計画59：到着地の専用経路でも表示中の体験だけを組み直す。
             stable = shown.status == 'ok' and shown.date == applied.state.conditions.visit_date.value
@@ -2084,7 +2093,7 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
         # 一日の形（件数・お昼）の言葉も直しの側で当てる（案を出すだけのターンで件数を変えない）
         applied.state.day = prev.day.model_copy(deep=True)
         edit_weather = turn.weather if turn.weather is not None else await fetch_weather_context(settings=s)
-        from app.usecases.planning.edit_ops import run_plan_edit, _from_spec
+        from app.usecases.planning.edit_ops import _from_spec, run_plan_edit
         turn.weather = edit_weather
         return run_plan_edit([_from_spec(spec)], turn, s, user_text=turn.user_text)
     if lunch_answer:
@@ -2134,8 +2143,8 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
         _push_history(applied.state, "choose", target, "text", None)
 
     # 計画61：別の条件を読んでも、まだ答えていないカードを勝手に進めない。
-    if shown and shown.status.startswith('need_') and ('voi' in applied.state.asked or rain_concern and shown.status in ('need_time', 'need_date')) and not applied.warnings and not applied.hints:
-        from app.usecases.pending_reply import with_pending_card, clarification_payload
+    if shown and shown.status.startswith('need_') and ('voi' in applied.state.asked or (rain_concern and shown.status in ('need_time', 'need_date'))) and not applied.warnings and not applied.hints:
+        from app.usecases.pending_reply import clarification_payload, with_pending_card
         current = with_pending_card(shown)
         key = current.question.key if current.question else None
         c = applied.state.conditions
@@ -2252,7 +2261,7 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
     # 変化の1行の基準：このターンで組んだプランがあればそれ、無ければ保存済み snapshot の payload
     # （§4.3：参加者が見たカードと比べる。天気・時刻で組み直さない）。どちらも無ければ表示中のプランは無い
     before = turn.latest if turn.latest is not None else turn.plan_payload
-    from app.usecases.planning.change_notes import logistics_only, logistics_note
+    from app.usecases.planning.change_notes import logistics_note, logistics_only
     stable = bool(shown and shown.status == 'ok' and shown.date == applied.state.conditions.visit_date.value
                   and logistics_only(prev, applied.state) and not added_tags
                   and not _day_shape_actions(request_text, data, prev))
@@ -2352,7 +2361,7 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
         if prev.origin and applied.state.origin and prev.origin.return_trip != applied.state.origin.return_trip:
             keys.append('return_trip')
         payload.change_note = logistics_note(shown, payload, keys, data, lang)
-    from app.usecases.planning.condition_phrases import read_conditions, condition_only
+    from app.usecases.planning.condition_phrases import condition_only, read_conditions
     if shown and shown.status == 'ok' and condition_only(turn.user_text, now.date()) and not is_question(turn.user_text):
         from app.usecases.planning.condition_request import natural_condition_note
         payload.change_note = natural_condition_note(payload, shown, read_conditions(turn.user_text, now.date()), data, lang)
@@ -2363,8 +2372,8 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
         payload.chips = [*applied.chips, *[c for c in payload.chips if c.id not in ids]][:4]
     payload.first_ok = payload.status == 'ok' and (turn.plan_payload is None or turn.plan_payload.status != 'ok')
     if shown and shown.status == 'ok' and added_tags and not args.date_text and not args.start_text and not args.end_text:
-        from app.usecases.planning.edits import describe_change, activities, title
         from app.usecases.planning.edit_parse import EditSpec
+        from app.usecases.planning.edits import activities, describe_change, title
         # 言った関心（LLM の interest_changes にあるもの）を先に。「hot springs」が滝・湧水（spring）にも当たる
         focus_tag = next((c.tag for c in args.interest_changes if c.tag in added_tags), added_tags[0])
         if [(x.activity_id, x.start) for x in shown.slots] != [(x.activity_id, x.start) for x in payload.slots]:
@@ -3059,7 +3068,7 @@ def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str 
     """plan_day が走ったターンの本文（基本1〜2文に、変更・名指しの除外・未解決の案内を足す）。"""
     if p.status == "ok" and _edit_turn(p):
         return p.change_note or ''
-    if p.status in ("need_experience", "need_question") or p.status in ("need_time", "need_date") and p.question:
+    if p.status in ("need_experience", "need_question") or (p.status in ("need_time", "need_date") and p.question):
         return p.question.text if p.question else ""
     if intake_active(p.plan_state) and p.status in ("need_date", "need_time") and p.notes:
         return p.notes[0]
@@ -3274,7 +3283,7 @@ def wants_plan_first(user_text: str) -> bool:
     placeless._PLAN_REQUEST の日付だけの語は旅行意図に含めず、事実・天気の問いを除く。
     日付解析の基準日は固定し、現在時刻や外部サービスに依存しない純粋判定とする。
     """
-    from app.usecases.pending_reply import _PLAN_REQUEST, _STRONG_PLAN, _DESTINATION_ONLY, _TRIP_REFLECTION, _text
+    from app.usecases.pending_reply import _DESTINATION_ONLY, _PLAN_REQUEST, _STRONG_PLAN, _TRIP_REFLECTION, _text
     if _TRIP_REFLECTION.fullmatch(_text(user_text)):
         return False
     if _PLAN_REQUEST.search(_text(user_text)) or _DESTINATION_ONLY.fullmatch(_text(user_text)):
@@ -3427,7 +3436,7 @@ def pending_intake_action(shown, text, lang='ja', today=None):
 
 def remember_intake_names(state, text, data):
     """計画58：問いの答えとは別に、明示された体験を覚える（会話545）。"""
-    from app.usecases.planning.edit_parse import _ADD, mentioned_activities, edit_clauses
+    from app.usecases.planning.edit_parse import _ADD, edit_clauses, mentioned_activities
     for clause in edit_clauses(text):
         # 日本語の読点も操作の境界。外す依頼は引き続き扱わない。
         for body in re.split(r"[、,]", clause):
@@ -3510,7 +3519,7 @@ async def answer_pending_intake(turn, settings):
             from app.usecases.planning.out_of_area import rejected_plan
             payload = rejected_plan(shown, outside, turn.lang)
         else:
-            from app.usecases.planning.origin import origin_question, origin_context
+            from app.usecases.planning.origin import origin_context, origin_question
             state = turn.current_state().model_copy(deep=True)
             payload = PlanPayload(status='need_question', plan_state=state,
                                   question=origin_question(state, data, turn.lang, unknown=outside,
@@ -3529,8 +3538,8 @@ async def answer_pending_intake(turn, settings):
                 turn.intake_reading = False
     if shown and shown.status == "need_experience" and shown.question and shown.question.kind == "experience":
         from app.usecases.pending_reply import more_experiences
-        from app.usecases.planning.experience import more_payload
         from app.usecases.planning.edit_parse import mentioned_activities
+        from app.usecases.planning.experience import more_payload
         if more_experiences(turn.user_text) and not mentioned_activities(turn.user_text, data):
             payload = more_payload(shown, now, turn.weather, data, turn.lang)
             turn.payloads.append(payload)
@@ -3550,7 +3559,7 @@ async def answer_pending_intake(turn, settings):
             state.asked.append('agentq_stop_requested')
         key = shown.question.key if shown.question else None
         candidate = next((c for c in shown.question_candidates if c.id == shown.question.candidate_id), None) if shown.question else None
-        action = PlanAction(kind='skip_question', key=key) if key in ('values', 'interest') or key in _SITUATIONAL_WORDS and candidate and candidate.kind == 'preference' else None
+        action = PlanAction(kind='skip_question', key=key) if key in ('values', 'interest') or (key in _SITUATIONAL_WORDS and candidate and candidate.kind == 'preference') else None
         if shown.status == 'need_experience':
             action = PlanAction(kind='chip', chip_id='omakase')
         if turn.weather is not None:
@@ -3561,7 +3570,14 @@ async def answer_pending_intake(turn, settings):
         payload = await finalize_turn_question(payload, turn, settings)
         turn.payloads.append(payload)
         return payload
-    from app.usecases.pending_reply import omakase_reply, omakase_action, proceed_reply, DELEGATION, with_pending_card, clarification_payload
+    from app.usecases.pending_reply import (
+        DELEGATION,
+        clarification_payload,
+        omakase_action,
+        omakase_reply,
+        proceed_reply,
+        with_pending_card,
+    )
     proceeding = bool(shown and shown.status.startswith("need_") and proceed_reply(turn.user_text))
     if proceeding:
         current = with_pending_card(shown)
@@ -3576,8 +3592,8 @@ async def answer_pending_intake(turn, settings):
         payload = await read_pending(turn, settings)
         if payload is None and shown and intake_active(shown.plan_state):
             # 質問と条件が別の句なら、読めた答えを優先して反映する。
-            from app.usecases.planning.intake_read import fully_read
             from app.usecases.planning.edit_parse import is_plan_question
+            from app.usecases.planning.intake_read import fully_read
             clauses = re.split(r'[?？。!！]', turn.user_text)
             # 句のどれかが質問のときだけ分ける（「写真を撮りたい。元滝伏流水へ」のような希望の文は従来どおり）
             asked = any(c.strip() and is_plan_question(c.strip(), intake=True) for c in clauses)
@@ -3590,8 +3606,8 @@ async def answer_pending_intake(turn, settings):
                 finally:
                     turn.user_text = original
         if payload is None and shown and shown.status in ('need_question', 'need_date', 'need_time', 'need_experience') and intake_active(shown.plan_state):
-            from app.usecases.planning.edit_parse import is_plan_question
             from app.usecases.pending_reply import pending_clarification
+            from app.usecases.planning.edit_parse import is_plan_question
             if pending_clarification(shown, turn.user_text) != 'explain' and is_plan_question(turn.user_text, intake=True):
                 turn.intake_question = True
         return payload
@@ -3653,7 +3669,7 @@ def edit_answer(shown, text):
     word = _short_reply(text)
     yes = word in _YES
     for i, option in enumerate(q.options):
-        if option.action.kind == 'edit' and (word == option.label.casefold() or yes and i == 0):
+        if option.action.kind == 'edit' and (word == option.label.casefold() or (yes and i == 0)):
             return EditSpec.loads(option.action.value)
     return None
 
@@ -3665,9 +3681,9 @@ def edit_turn_requested(turn):
 
 def shown_activity_hint(answer, user_text, shown, data, now=None, lang='ja'):
     """照合済みの質問への答えを、表示中の行程と照らす。"""
+    from app.usecases.planning.context import PlanContext
     from app.usecases.planning.edit_parse import mentioned_activities
     from app.usecases.planning.edits import activities, title
-    from app.usecases.planning.context import PlanContext
     from app.usecases.planning.gates import evening_ok
     if 'プランに入っています' in answer or 'already in your plan' in answer:
         return ''

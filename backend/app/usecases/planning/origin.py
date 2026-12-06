@@ -1,6 +1,7 @@
 """Offline place resolution and localized origin questions."""
 import re
 import unicodedata
+
 from app.schemas.plan import Origin, PlanAction, Question, QuestionOption
 
 EN_ORIGINS = {'ORG-0006':'Michi-no-Eki Ouchi', 'ORG-0001':'Michi-no-Eki Kisakata', 'ORG-0002':'Michi-no-Eki Chokai',

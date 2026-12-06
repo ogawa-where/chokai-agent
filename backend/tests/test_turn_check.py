@@ -15,6 +15,7 @@ import pytest
 from app.core.settings import Settings
 from app.crud.activity_store import get_planning_data
 from app.schemas.knowledge import SearchResult
+from app.schemas.plan import PlanPayload
 from app.usecases.answer_check import (
     ASSERTION_EXEMPT,
     ASSERTION_PATTERNS,
@@ -27,7 +28,6 @@ from app.usecases.answer_check import (
     repair_deterministic,
 )
 from app.usecases.chat_turn import NO_GROUNDED_ANSWER, asks_fact_beyond_plan, repair_turn_answer
-from app.schemas.plan import PlanPayload
 from app.usecases.plan_day import PlanTurn, plan_answer_text
 from app.usecases.planning.engine import plan
 from app.usecases.tools import ToolContext, focus_terms, promote_covering_hit, use_tool_context
@@ -901,6 +901,7 @@ async def test_name_repair_restores_body_instead_of_only_citation(data, monkeypa
 
 def _names(text, data, groups, user="おすすめのランチってどこ？"):
     from dataclasses import replace
+
     from app.usecases.answer_check import check_turn_answer, known_place_names
     s = replace(src(user=user), name_text=known_place_names(data))
     return [v for v in check_turn_answer(text, s, name_groups=groups).violations if v.kind == "name"]

@@ -1,11 +1,13 @@
 from datetime import date
+
 import pytest
-from app.crud.activity_store import get_planning_data
-from app.schemas.plan import PlanState, PlanAction
-from app.usecases.plan_day import area_mentions
-from app.usecases.planning.preferences import apply_action, ActionError
-from app.usecases.planning.engine import plan
 from planning_fakes import NOW, fair, state
+
+from app.crud.activity_store import get_planning_data
+from app.schemas.plan import PlanAction, PlanState
+from app.usecases.plan_day import area_mentions
+from app.usecases.planning.engine import plan
+from app.usecases.planning.preferences import ActionError, apply_action
 
 D = get_planning_data()
 DAY = date(2026, 10, 18)

@@ -6,22 +6,17 @@ user message を保存し、既存の stream_chat_turn（シグネチャは変�
 """
 from __future__ import annotations
 
-from app.usecases import llm_profile
-from app.usecases.i18n import t
-
 import asyncio
 import json
 import logging
-from time import monotonic
+from collections.abc import AsyncIterator
 from contextlib import aclosing
-from typing import AsyncIterator
+from time import monotonic
 
 import anyio
-
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
-from app.usecases.conversation_titles import retitle
 
 from app.core.errors import DB_ERRORS
 from app.core.settings import Settings, get_settings
@@ -29,10 +24,12 @@ from app.core.startup import get_repos
 from app.routers._deps import current_user, db_unavailable, utcnow
 from app.schemas.chat import ChatRequest, ErrorEvent
 from app.schemas.plan import PlanPayload
-from app.usecases import accounts, answer_cards, conversations, plan_day
-from app.usecases.chat_limit import ChatBusy, ChatCapacity, get_chat_limiter, chat_capacity
-from app.usecases.llm_pool import endpoint_turn
+from app.usecases import accounts, answer_cards, conversations, llm_profile, plan_day
+from app.usecases.chat_limit import ChatBusy, ChatCapacity, chat_capacity, get_chat_limiter
 from app.usecases.chat_turn import ERROR_GENERIC, stream_chat_turn
+from app.usecases.conversation_titles import retitle
+from app.usecases.i18n import t
+from app.usecases.llm_pool import endpoint_turn
 from app.usecases.plan_day import PlanTurn
 
 logger = logging.getLogger(__name__)

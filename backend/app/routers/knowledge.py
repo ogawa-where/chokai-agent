@@ -2,6 +2,7 @@
 import re
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+
 from app.core.startup import get_knowledge_store
 from app.routers._deps import current_user
 from app.schemas.knowledge import KnowledgeSection

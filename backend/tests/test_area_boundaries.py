@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+
 from app.routers.areas import router
 from app.usecases.area_boundaries import boundaries
 

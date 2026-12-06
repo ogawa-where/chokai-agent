@@ -7,19 +7,19 @@ from datetime import date
 import pytest
 from pydantic import ValidationError
 
-from app.schemas.accounts import RegisterRequest, LoginRequest
+from app.crud.activity_store import get_planning_data
+from app.crud.contact_book import normalize_number, phone_digits, phone_mentions
+from app.crud.repos_memory import MemoryRepos
+from app.schemas.accounts import LoginRequest, RegisterRequest
 from app.schemas.chat import ChatMessage, ChatRequest
-from app.schemas.plan import PlanAction, PlanRequest, Interest, Dismissed
+from app.schemas.plan import Dismissed, Interest, PlanAction, PlanRequest
 from app.schemas.route import RouteRequest
 from app.schemas.saved_plans import SaveRequest
-from app.crud.activity_store import get_planning_data
-from app.crud.contact_book import phone_mentions, normalize_number, phone_digits
-from app.crud.repos_memory import MemoryRepos
 from app.usecases import conversations
-from app.usecases.answer_check import check_turn_answer, TurnSources
+from app.usecases.answer_check import TurnSources, check_turn_answer
 from app.usecases.plan_day import PlanDayArgs, apply_args
-from app.usecases.planning.engine import plan
 from app.usecases.planning.context import PlanContext
+from app.usecases.planning.engine import plan
 from app.usecases.planning.gates import time_check
 from app.usecases.planning.verify import _hours_fit
 from tests.planning_fakes import NOW, fair, state
@@ -128,7 +128,7 @@ def test_phone_digits_canonical_and_ids_ignored():
 
 @pytest.mark.asyncio
 async def test_limiter_rejects_and_releases_on_cancel():
-    from app.usecases.chat_limit import ChatLimiter, ChatBusy, ChatCapacity
+    from app.usecases.chat_limit import ChatBusy, ChatCapacity, ChatLimiter
     limiter = ChatLimiter(1, timeout=0.01)
     lease = await limiter.acquire(1)
     with pytest.raises(ChatBusy):
@@ -167,8 +167,8 @@ def test_action_storage_is_canonical():
 
 @pytest.mark.asyncio
 async def test_english_fact_fallback(monkeypatch):
-    from app.usecases import chat_turn
     from app.core.settings import Settings
+    from app.usecases import chat_turn
     from app.usecases.i18n import t
     async def repair(*args, **kwargs):
         return kwargs['empty_text'], ['phone']
@@ -182,6 +182,7 @@ async def test_english_fact_fallback(monkeypatch):
 @pytest.mark.parametrize('number', [float('inf'), float('-inf'), float('nan')])
 async def test_nonfinite_validation_response_is_json(number):
     from fastapi.exceptions import RequestValidationError
+
     from app.main import app
     try:
         PlanAction(kind='set_condition', value=number)
@@ -226,8 +227,11 @@ def test_int64_id_boundaries_are_accepted(cls, kw):
 def test_path_ids_have_int64_bounds():
     import inspect
     from typing import Annotated
+
     from pydantic import TypeAdapter
-    from app.routers import conversations as cr, saved_plans as sr
+
+    from app.routers import conversations as cr
+    from app.routers import saved_plans as sr
     for fn, name in [(cr.get_one,'conversation_id'), (sr.get_one,'saved_id'), (sr.delete,'saved_id')]:
         bound = inspect.signature(fn).parameters[name].default
         adapter = TypeAdapter(Annotated[int, bound])
@@ -239,10 +243,11 @@ def test_path_ids_have_int64_bounds():
 
 @pytest.mark.asyncio
 async def test_chat_router_admission_before_saving_and_release(monkeypatch):
+    from fastapi import HTTPException
+
+    from app.core.settings import Settings
     from app.routers import chat as router
     from app.usecases.chat_limit import ChatLimiter
-    from app.core.settings import Settings
-    from fastapi import HTTPException
     repos = MemoryRepos()
     user = await repos.create_user('ABCDEFGH', '花子', 'ja')
     limiter = ChatLimiter(1, timeout=0.01)
@@ -317,7 +322,7 @@ def test_chat_capacity_setting_from_environment(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_capacity_allows_exactly_configured_users():
-    from app.usecases.chat_limit import ChatLimiter, ChatBusy, ChatCapacity
+    from app.usecases.chat_limit import ChatBusy, ChatCapacity, ChatLimiter
     limiter = ChatLimiter(2, timeout=0.01)
     first, second = await asyncio.gather(limiter.acquire(1), limiter.acquire(2))
     with pytest.raises(ChatBusy):
@@ -357,6 +362,7 @@ def test_default_history_limit_is_6000(lengths):
                                                          (200, 2000, 200)])
 async def test_starting_tool_budget_accounts_for_history(monkeypatch, base, history_chars, expected, message_shape):
     from langchain_core.messages import HumanMessage
+
     from app.core.settings import Settings
     from app.schemas.chat import ChatMessage
     from app.usecases import chat_turn

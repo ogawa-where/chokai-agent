@@ -1,6 +1,6 @@
 """管理 API の HTTP テスト。実行は統括側で行う。"""
 import asyncio
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
@@ -103,10 +103,11 @@ def test_switching_chat_rejects_before_stream_and_disabled(setup):
 async def test_model_202_completion_and_saved_meta(setup):
     # ASGI とバックグラウンドタスクを同じループで動かす。
     import httpx
+
     from app.usecases import conversations
     client, repos, settings, state = setup
-    user, _ = await accounts.register(repos, "haruka", "ja", datetime.now(timezone.utc))
-    _, token = await accounts.login(repos, "haruka", datetime.now(timezone.utc), "秘密")
+    user, _ = await accounts.register(repos, "haruka", "ja", datetime.now(UTC))
+    _, token = await accounts.login(repos, "haruka", datetime.now(UTC), "秘密")
     fake = FakeSwitcher()
     state.client_factory = fake.client
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app()), base_url="http://test", cookies={"session": token}) as http:
@@ -119,6 +120,6 @@ async def test_model_202_completion_and_saved_meta(setup):
         assert (await http.get("/admin/model")).json()["active"] == "fast"
         assert (await repos.get_setting("llm_profile"))["active"] == "fast"
         assert (await http.post("/admin/model", json={"target": "fast"})).status_code == 200
-        prep = await conversations.prepare_turn(repos, user, None, "こんにちは", datetime.now(timezone.utc))
+        prep = await conversations.prepare_turn(repos, user, None, "こんにちは", datetime.now(UTC))
         await conversations.record_answer(repos, prep, "回答", {})
         assert (await repos.list_messages(prep.conversation.id))[-1].meta["llm_model"] == settings.vllm_fast_model

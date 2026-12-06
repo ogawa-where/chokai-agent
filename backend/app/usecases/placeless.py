@@ -453,6 +453,13 @@ def asks_back(text: str) -> bool:
 
 
 __all__ = [
-    "PRESEARCH_TOP_K", "PlacelessHint", "associated_place", "asks_back", "candidate_places", "is_placeless_question", "placeless_hint",
-    "plan_places", "topic_of",
+    "PRESEARCH_TOP_K",
+    "PlacelessHint",
+    "asks_back",
+    "associated_place",
+    "candidate_places",
+    "is_placeless_question",
+    "placeless_hint",
+    "plan_places",
+    "topic_of",
 ]

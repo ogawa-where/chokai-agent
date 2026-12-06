@@ -1,7 +1,7 @@
 """設計書 §5.1 の述語を I/O なしで検証する。"""
 import json
 import sys
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -81,7 +81,7 @@ def test_dates():
     assert resolve_date('next:sat', today) == '2026-10-24'
     assert resolve_date('2027-01-01', today) == '2027-01-01'
     assert resolve_date('unset', today) is None
-    assert resolve_date('+0', datetime(2026, 10, 19, 23, tzinfo=timezone.utc)) == '2026-10-20'
+    assert resolve_date('+0', datetime(2026, 10, 19, 23, tzinfo=UTC)) == '2026-10-20'
 
 
 def test_refs(record):
@@ -217,6 +217,7 @@ def test_plan_status_accepts_a_list(record):
 def test_ambiguous_date_scripts_confirm_coming_day(today_wd):
     import json
     from datetime import timedelta
+
     from eval.dialogue_runner import resolve_placeholders
 
     today = date(2026, 10, 26) + timedelta(days=today_wd)
@@ -244,13 +245,14 @@ def test_ambiguous_date_scripts_confirm_coming_day(today_wd):
 
 
 def test_plan36_auto_intake_options():
-    from eval.dialogue_runner import intake_option
     from eval.dialogue.predicates import JST
-    from app.schemas.plan import PlanState
-    from app.usecases.planning.stay import stay_question
-    from app.usecases.planning.origin import origin_question
-    from app.usecases.planning.context import PlanContext
+    from eval.dialogue_runner import intake_option
+
     from app.crud.activity_store import get_planning_data
+    from app.schemas.plan import PlanState
+    from app.usecases.planning.context import PlanContext
+    from app.usecases.planning.origin import origin_question
+    from app.usecases.planning.stay import stay_question
     data = get_planning_data()
     state = PlanState()
     state.conditions.visit_date.value = date(2027, 7, 15)

@@ -387,8 +387,9 @@ def test_no_hit_returns_low_confidence_candidates():
 
 def test_store_keeps_low_hits_on_no_hit():
     """crud の search は no_hit のとき閾値未満の上位を low_hits に残す（hits は空のまま）。"""
-    from app.crud.knowledge_store import KnowledgeStore
     import inspect
+
+    from app.crud.knowledge_store import KnowledgeStore
     src = inspect.getsource(KnowledgeStore.search)
     assert "low_hits=hits" in src
 

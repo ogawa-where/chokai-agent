@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import httpx
 
@@ -78,7 +78,7 @@ class ProfileState:
                 if response.status_code != 200 or response.json().get("ok") is not True:
                     raise RuntimeError(f"切り替えに失敗しました (HTTP {response.status_code})")
             self.active = target
-            switched_at = datetime.now(timezone.utc).isoformat()
+            switched_at = datetime.now(UTC).isoformat()
             await repos.set_setting("llm_profile", {"active": target, "switched_at": switched_at})
             self.last_switched_at, self.last_error = switched_at, None
             status = "done"

@@ -1,4 +1,5 @@
 import pytest
+
 from app.usecases.planning.out_of_area import PLACES, known_place, outside_origin
 
 
@@ -35,7 +36,7 @@ def test_question_and_resolution(lang):
 async def test_reject_without_changing_plan(status, text):
     from app.core.settings import Settings
     from app.schemas.plan import PlanPayload, PlanState, Question
-    from app.usecases.plan_day import PlanTurn, PlanDayArgs, run_plan_day, plan_answer_text
+    from app.usecases.plan_day import PlanDayArgs, PlanTurn, plan_answer_text, run_plan_day
     shown = PlanPayload(status=status, plan_state=PlanState(), question=Question(key='origin' if status == 'need_question' else 'interest', text='?', options=[]))
     before = shown.model_dump()
     turn = PlanTurn(plan_payload=shown, user_text=text)
@@ -54,6 +55,7 @@ async def test_reject_without_changing_plan(status, text):
 @pytest.mark.asyncio
 async def test_search_api():
     from types import SimpleNamespace
+
     from app.routers.route import get_places
     user = SimpleNamespace(lang='ja')
     assert await get_places(q='秋田駅', limit=10, user=user) == {'out_of_area': '秋田駅'}
@@ -63,8 +65,8 @@ async def test_search_api():
 
 def test_condition_reply_keeps_refusal():
     from app.schemas.plan import PlanPayload, PlanState
-    from app.usecases.planning.out_of_area import rejected_plan, refusal
     from app.usecases.planning.condition_request import condition_reply_text
+    from app.usecases.planning.out_of_area import refusal, rejected_plan
     shown = PlanPayload(status='ok', plan_state=PlanState())
     result = rejected_plan(shown, '秋田駅')
     assert condition_reply_text(result, shown) == refusal('秋田駅')

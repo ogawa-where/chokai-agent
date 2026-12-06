@@ -1,12 +1,15 @@
 from unittest.mock import Mock
+
 import pytest
-from app.usecases.question_intent import question_not_plan
-from app.usecases.chat_turn import stream_chat_turn
+from test_plan52_edit_ops import turn
+
 from app.core.settings import Settings
 from app.crud.activity_store import get_planning_data
-from app.usecases.travel_estimate import known_route_answer
+from app.usecases.chat_turn import stream_chat_turn
 from app.usecases.planning.edit_ops import ops_from_text, run_plan_edit
-from test_plan52_edit_ops import turn
+from app.usecases.question_intent import question_not_plan
+from app.usecases.travel_estimate import known_route_answer
+
 
 @pytest.mark.parametrize('text', ['日帰り温泉はどこがいい？', '滝はどれがいい？', '湿原はどこ？', '食事は何がいい？'])
 def test_category_boundary(text):
