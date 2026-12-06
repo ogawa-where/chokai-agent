@@ -19,7 +19,7 @@ from app.usecases.i18n import t
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-def _me_response(user, is_admin: bool) -> MeResponse:  # noqa: ANN001  # UserRow.role は str・MeResponse.role は Literal で、型を付けると basedpyright が不整合を出す
+def _me_response(user, is_admin: bool) -> MeResponse:  # noqa: ANN001  # 引数 user は型を付けない（UserRow.role: str を MeResponse.role: Literal['admin','member'] に渡す所が型検査で不整合になるため。型の食い違いは判断待ち）
     return MeResponse(login_id=user.login_id, display_name=user.display_name, lang=user.lang,
                       role=user.role, is_admin=is_admin)
 
@@ -76,7 +76,7 @@ async def logout(request: Request, response: Response) -> dict:
 
 
 @router.get("/me", response_model=MeResponse)
-async def me(pair=Depends(current_session)) -> MeResponse:  # noqa: ANN001  # UserRow.role は str・MeResponse.role は Literal で、型を付けると basedpyright が不整合を出す
+async def me(pair=Depends(current_session)) -> MeResponse:  # noqa: ANN001  # 引数 pair は型を付けない（UserRow.role: str を MeResponse.role: Literal['admin','member'] に渡す所が型検査で不整合になるため。型の食い違いは判断待ち）
     user, session = pair
     return _me_response(user, accounts.session_is_admin(user, session))
 
