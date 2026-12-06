@@ -1,10 +1,7 @@
 """Pure output guards shared by ordinary and plan replies."""
 import re
-import unicodedata
 
-
-def reply_key(text):
-    return re.sub(r'[\W_]+', '', unicodedata.normalize('NFKC', text).casefold())
+from app.usecases.text import reply_key
 
 
 def _plain(old):

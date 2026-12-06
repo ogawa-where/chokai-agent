@@ -19,7 +19,7 @@ QUESTION_ORIGINS = ('ORG-0006', 'ORG-0001', 'ORG-0002')
 QUESTION_TRAILHEADS = ('ORG-0013', 'ORG-0014', 'ORG-0015', 'ORG-0016')
 
 
-def normalize(text):
+def fold_kana_drop_michinoeki(text):
     s = unicodedata.normalize('NFKC',text).lower()
     s = ''.join(chr(ord(c)-0x60) if 'ァ'<=c<='ヶ' else c for c in s)
     return re.sub(r'[\s「」『』（）()・-]', '', s).replace('道の駅','').replace('michinoeki','')
@@ -44,9 +44,9 @@ def resolve_place(text, data, lang='ja'):
     text = re.sub(r"^(?:starting |leaving )?from\s+", "", text, flags=re.I)
     text = re.sub(r"(?:から(?:出発|行く)?|より|発)[。.!！]*$", "", text).strip()
     text = re.sub(r"(?:の自宅|の家|\s+home)$", "", text, flags=re.I)
-    n = normalize(text)
+    n = fold_kana_drop_michinoeki(text)
     representative = {'鳥海山荘': 'ORG-0015', 'chokai sanso': 'ORG-0015', 'にかほ市': 'ORG-0010', 'nikaho': 'ORG-0010'}
-    representative = {normalize(k): v for k, v in representative.items()}
+    representative = {fold_kana_drop_michinoeki(k): v for k, v in representative.items()}
     if n in representative:
         o = next((o for o in data.origins if o.id == representative[n]), None)
         if o:
@@ -56,20 +56,20 @@ def resolve_place(text, data, lang='ja'):
         return None
     for o in data.origins:
         names = [o.label, re.split('「',o.label)[0], *re.findall('「([^」]+)」',o.label), EN_ORIGINS.get(o.id,''), o.name_en, *o.aliases]
-        if text == o.id or any(n == normalize(s) for s in names if s):
-            return Origin(kind='station',ref=o.id,label=((f'{text} ({origin_label(o,lang)})' if lang == 'en' else f'{text}（{origin_label(o,lang)}）') if n != normalize(origin_label(o,lang)) and n in {normalize('遊佐'), normalize('象潟'), normalize('にかほ市'), normalize('Sakata'), normalize('Yuza'), normalize('Kisakata')} else origin_label(o,lang)),lat=o.lat,lon=o.lon)
+        if text == o.id or any(n == fold_kana_drop_michinoeki(s) for s in names if s):
+            return Origin(kind='station',ref=o.id,label=((f'{text} ({origin_label(o,lang)})' if lang == 'en' else f'{text}（{origin_label(o,lang)}）') if n != fold_kana_drop_michinoeki(origin_label(o,lang)) and n in {fold_kana_drop_michinoeki('遊佐'), fold_kana_drop_michinoeki('象潟'), fold_kana_drop_michinoeki('にかほ市'), fold_kana_drop_michinoeki('Sakata'), fold_kana_drop_michinoeki('Yuza'), fold_kana_drop_michinoeki('Kisakata')} else origin_label(o,lang)),lat=o.lat,lon=o.lon)
     from app.usecases.planning.preferences import area_name
     sites = sorted(data.sites.values(),key=lambda site:site.id)
-    matches = [site for site in sites if text==site.id or n in {normalize(site.name), normalize(site.name_en)}]
+    matches = [site for site in sites if text==site.id or n in {fold_kana_drop_michinoeki(site.name), fold_kana_drop_michinoeki(site.name_en)}]
     if not matches:
-        matches = [site for site in sites if n in {normalize(site.municipality),normalize(area_name(data,site.area,lang))}]
+        matches = [site for site in sites if n in {fold_kana_drop_michinoeki(site.municipality),fold_kana_drop_michinoeki(area_name(data,site.area,lang))}]
     if matches:
         # Areas have no single address: use the known point nearest their centroid,
         # retaining its name so the user can see the exact departure selected.
         lat = sum(site.lat for site in matches)/len(matches)
         lon = sum(site.lon for site in matches)/len(matches)
         site = min(matches,key=lambda site:((site.lat-lat)**2+(site.lon-lon)**2,site.id))
-        return Origin(kind='place',ref=site.id,label=(f"{text} ({site.display_name(lang)})" if lang == "en" else f"{text}（{site.display_name(lang)}）") if n not in {normalize(site.name), normalize(site.name_en)} else site.display_name(lang),lat=site.lat,lon=site.lon)
+        return Origin(kind='place',ref=site.id,label=(f"{text} ({site.display_name(lang)})" if lang == "en" else f"{text}（{site.display_name(lang)}）") if n not in {fold_kana_drop_michinoeki(site.name), fold_kana_drop_michinoeki(site.name_en)} else site.display_name(lang),lat=site.lat,lon=site.lon)
     matches = search_places(text, 1, lang, data)
     if matches:
         place = matches[0]
@@ -164,9 +164,9 @@ def _origin_phrase(phrase, english, data, lang):
     from app.usecases.planning.preferences import area_name
     names = [name for o in data.origins for name in (o.label, re.split('「',o.label)[0], EN_ORIGINS.get(o.id,''))]
     names += [name for site in data.sites.values() for name in (site.name,site.municipality,area_name(data,site.area,lang))]
-    n = normalize(phrase)
-    for name in sorted(set(names),key=lambda name:(-len(normalize(name)),normalize(name),name)):
-        alias = normalize(name)
+    n = fold_kana_drop_michinoeki(phrase)
+    for name in sorted(set(names),key=lambda name:(-len(fold_kana_drop_michinoeki(name)),fold_kana_drop_michinoeki(name),name)):
+        alias = fold_kana_drop_michinoeki(name)
         if alias and (n.startswith(alias) if english else n.endswith(alias)):
             found = resolve_place(name,data,lang)
             if found:

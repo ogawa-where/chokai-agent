@@ -19,6 +19,7 @@ from astral import Observer
 from astral.sun import sun
 
 from app.usecases.i18n import t
+from app.usecases.text import nfkc
 
 JST = ZoneInfo("Asia/Tokyo")
 # 09編 10.3 の基準点（酒田）
@@ -237,7 +238,7 @@ _DATETIME_JA = re.compile(r"\d+時|\d+月\d+日|曜|\d+日")
 
 def looks_like_datetime(text: str | None) -> bool:
     """日付・時刻らしい目印の有無を正規表現で返す（設計書 2026-10-18 §4.1）。"""
-    normalized = unicodedata.normalize("NFKC", text or "").lower()
+    normalized = nfkc(text).lower()
     return bool(_DATETIME_EN.search(normalized) or _VAGUE_EN.search(normalized) or _DATETIME_JA.search(normalized))
 
 
