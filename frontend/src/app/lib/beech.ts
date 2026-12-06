@@ -75,8 +75,8 @@ export class BeechScene {
   private rand(a: number, b: number) { return a + this.random() * (b - a); }
   private spawnLeaf() {
     const anchors = [[19,36],[30,19],[42,15],[58,17],[73,24],[79,39],[64,45],[43,47],[30,48],[56,31]];
-    const [x, y] = anchors[Math.floor(this.rand(0, anchors.length))];
-    this.leaves.push({ x: x + this.rand(-5,5), y: y + this.rand(-4,4), vx: this.rand(2,12), vy: this.rand(-8,7),
+    const [x, y] = anchors[Math.floor(this.rand(0, anchors.length))]!;
+    this.leaves.push({ x: x! + this.rand(-5,5), y: y! + this.rand(-4,4), vx: this.rand(2,12), vy: this.rand(-8,7),
       angle: this.rand(0,TAU), spin: this.rand(-3.3,3.3), size: this.rand(2.4,4.2), seed: this.rand(0,TAU), age: 0,
       tone: Math.floor(this.rand(0, Math.max(1, this.palette.leaves.length))) });
   }
@@ -154,7 +154,7 @@ export class BeechScene {
       c.fillStyle = lobe % 2 ? p.crownHighlight : p.crown;
       c.globalAlpha = lobe++ % 2 ? .88 : .96;
       c.beginPath();
-      c.ellipse(x,y,rx,ry,0,0,TAU);
+      c.ellipse(x!,y!,rx!,ry!,0,0,TAU);
       c.fill();
     }
     if (this.detail.crownLobes !== "simple") {
@@ -162,7 +162,7 @@ export class BeechScene {
       c.fillStyle = p.crownHighlight;
       for (const [x,y,rx,ry] of [[27,30,8,4],[43,17,8,5],[68,25,8,4],[79,38,8,4],[39,42,8,5],[58,37,10,5]]) {
         c.beginPath();
-        c.ellipse(x,y,rx,ry,-.4,0,TAU);
+        c.ellipse(x!,y!,rx!,ry!,-.4,0,TAU);
         c.fill();
       }
     }

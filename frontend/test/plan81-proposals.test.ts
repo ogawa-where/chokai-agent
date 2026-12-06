@@ -21,7 +21,7 @@ it("入れ替え・削除・追加・出発帰着を比べる", () => {
 });
 it("昼食と帰着、共通する体験を区別する", () => {
   const left = structuredClone(a);
-  left.slots.push({ ...left.slots[0], no: 99, slot: "lunch", kind: "lunch", activity_id: null, title: "道の駅" });
+  left.slots.push({ ...left.slots[0]!, no: 99, slot: "lunch", kind: "lunch", activity_id: null, title: "道の駅" });
   const b = structuredClone(left);
   b.slots = left.slots.filter(s => !s.kind.startsWith("lunch"));
   b.return_leg = { label: "駅", time: "18:00", travel_minutes: 10, travel_estimated: false };

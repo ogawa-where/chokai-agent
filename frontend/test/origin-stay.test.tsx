@@ -16,7 +16,7 @@ it("rounds an explicit location and sends the condition", async () => {
   const getCurrentPosition = vi.fn((success: PositionCallback, _error: PositionErrorCallback, _options: PositionOptions) => success({ coords: { latitude: 39.126, longitude: 140.124 } } as GeolocationPosition));
   vi.stubGlobal("navigator", { geolocation: { getCurrentPosition } });
   expect(await originHereAction()).toEqual({ kind: "set_condition", key: "origin", value: "here:39.13,140.12" });
-  expect(getCurrentPosition.mock.calls[0][2]).toEqual({ timeout: 10000, maximumAge: 300000, enableHighAccuracy: false });
+  expect(getCurrentPosition.mock.calls[0]![2]).toEqual({ timeout: 10000, maximumAge: 300000, enableHighAccuracy: false });
 });
 it("falls back on errors and unsupported devices", async () => {
   vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: (_: unknown, error: () => void) => error() } });
@@ -85,7 +85,7 @@ it("automatically routes from the saved origin", async () => {
   vi.stubGlobal("fetch", fetch);
   const { result } = renderHook(() => useRouteSearch(12, 81, undefined, true, origin));
   await waitFor(() => expect(result.current.busy).toBe(false));
-  expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({ origin: null, origin_mode: "here", trigger: "auto" });
+  expect(JSON.parse(fetch.mock.calls[0]![1].body)).toMatchObject({ origin: null, origin_mode: "here", trigger: "auto" });
   expect(result.current.origin).toMatchObject({ lat: 39.12, lon: 140.12 });
 });
 

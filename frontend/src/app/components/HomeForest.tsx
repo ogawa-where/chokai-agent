@@ -20,10 +20,10 @@ export const RIDGE_PATH = "M" + RIDGE.map(([x, y]) => `${x} ${y}`).join(" L");
 
 function ridgeY(x: number): number {
   for (let i = 1; i < RIDGE.length; i++) {
-    const [x0, y0] = RIDGE[i - 1], [x1, y1] = RIDGE[i];
+    const [x0, y0] = RIDGE[i - 1]!, [x1, y1] = RIDGE[i]!;
     if (x <= x1) return y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
   }
-  return RIDGE[RIDGE.length - 1][1];
+  return RIDGE[RIDGE.length - 1]![1];
 }
 
 // 同じ番号の木は同じ場所に（並べ直しても動かない）

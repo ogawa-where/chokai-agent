@@ -86,7 +86,7 @@ describe("OnboardingScreen", () => {
     fireEvent.click(start);
     expect(start).toBeDisabled();
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0];
+    const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe("/auth/interests");
     expect(init.method).toBe("PUT");
     expect(init.credentials).toBe("include");
