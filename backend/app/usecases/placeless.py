@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import logging
 import re
-import unicodedata
 from collections import defaultdict
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -33,6 +32,7 @@ from app.crud.knowledge_store import corpus_files
 from app.schemas.plan import PlanPayload
 from app.usecases.answer_check import fact_name_groups
 from app.usecases.i18n import t
+from app.usecases.text import nfkc
 
 logger = logging.getLogger(__name__)
 
@@ -84,10 +84,6 @@ _NOT_FACILITY = re.compile(
 _TOWN_WORDS = {"象潟", "矢島", "遊佐", "酒田", "本荘", "仁賀保", "金浦", "吹浦", "鳥海", "鳥海山", "西目", "百宅"}
 # 使えない・休止の行（その場所の答えにならない）
 _CLOSED = re.compile(r"(?:使用|利用)(?:不可|できません)|営業を?中止|休止")
-
-
-def _nfkc(s: str) -> str:
-    return unicodedata.normalize("NFKC", s or "")
 
 
 @dataclass
@@ -146,7 +142,7 @@ class PlacelessHint:
 
 def topic_of(text: str) -> tuple[str, str] | None:
     """問いの語（表示名, ナレッジで探す語の正規表現）。場所が要る設備・きまりの問いでなければ None。"""
-    t = _nfkc(text)
+    t = nfkc(text)
     for label, pattern, kw in TOPICS:
         if pattern.search(t):
             return label, kw
@@ -157,7 +153,7 @@ def topic_of(text: str) -> tuple[str, str] | None:
 def _place_terms(names: tuple[str, ...], groups: tuple[tuple[str, ...], ...]) -> frozenset[str]:
     out: set[str] = {n for g in groups for n in g}
     for name in names:
-        for part in re.split(r"[・／/（）()「」\s]", _nfkc(name)):
+        for part in re.split(r"[・／/（）()「」\s]", nfkc(name)):
             part = re.sub(r"[0-9]+合目$", "", part)
             if len(part) >= 2:
                 out.add(part)
@@ -171,7 +167,7 @@ def known_place_terms(data) -> frozenset[str]:
 
 def names_place(text: str, data) -> bool:
     """発話・前の会話に場所の名前があるか（既知の名前、または地名らしい語）。公園全体の言い方は数えない。"""
-    t = _nfkc(text)
+    t = nfkc(text)
     for w in _PARK_WIDE:
         t = t.replace(w, "")
     if any(term in t for term in known_place_terms(data)):
@@ -181,7 +177,7 @@ def names_place(text: str, data) -> bool:
 
 def is_placeless_question(user_text: str, history: list[str], data) -> tuple[str, str] | None:
     """場所が要る設備・きまりの問いで、発話にも直前の会話にも場所が無いか。当たれば問いの語を返す。"""
-    t = _nfkc(user_text)
+    t = nfkc(user_text)
     if not user_text or _PLAN_REQUEST.search(t) or not _QUESTION.search(t) or _NOT_FACILITY.search(t):
         return None
     topic = topic_of(user_text)
@@ -197,7 +193,7 @@ def is_placeless_question(user_text: str, history: list[str], data) -> tuple[str
 
 
 def _site_terms(name: str, groups) -> set[str]:
-    parts = {p for p in re.split(r"[・／/（）()「」\s]", _nfkc(name)) if len(p) >= 2}
+    parts = {p for p in re.split(r"[・／/（）()「」\s]", nfkc(name)) if len(p) >= 2}
     parts = {re.sub(r"[0-9]+合目$", "", p) for p in parts}
     parts = {p for p in parts if len(p) >= 2 and p not in _TOWN_WORDS}
     out = set(parts)
@@ -209,7 +205,7 @@ def _site_terms(name: str, groups) -> set[str]:
 
 def _short_name(name: str) -> str:
     """表示・検索用の短い名前（括弧を外す。「中島台レクリエーションの森・獅子ヶ鼻湿原」→「獅子ヶ鼻湿原」）。"""
-    base = re.sub(r"[（(][^）)]*[）)]", "", _nfkc(name)).strip()
+    base = re.sub(r"[（(][^）)]*[）)]", "", nfkc(name)).strip()
     if "・" in base:
         parts = [p for p in base.split("・") if p]
         # 「◯◯の森・獅子ヶ鼻湿原」のように後ろが固有の名前のときは後ろ、それ以外は前
@@ -252,7 +248,7 @@ def _line_index(files: tuple[str, ...], site_names: tuple[tuple[str, str, int], 
         heads = ["", "", ""]  # #・##・### の見出し
         head_sites = [frozenset(), frozenset(), frozenset()]
         for raw in lines:
-            line = _nfkc(raw)
+            line = nfkc(raw)
             m = _HEADING.match(line)
             if m:
                 level = len(m.group(1)) - 1
@@ -354,7 +350,7 @@ def associated_place(user_text: str, data, *, topic_label: str | None = None,
     語の候補は発話の2〜10文字の部分（漢字かカタカナを含む）。問いの語（「何時から」「水場」など）や
     公園全体の言い方に重なる部分は使わない。長い語を先に見る。
     """
-    t = _nfkc(user_text)
+    t = nfkc(user_text)
     for w in _PARK_WIDE:
         t = t.replace(w, "　" * len(w))
     blocked = [False] * len(t)
@@ -448,7 +444,7 @@ _ASKS_BACK = re.compile(r"(?:どちら|どこ|どの)[^。\n]{0,30}(?:[？?]|で
 
 def asks_back(text: str) -> bool:
     """本文の最後のほうに聞き返しがあるか。"""
-    tail = _nfkc(text)[-160:]
+    tail = nfkc(text)[-160:]
     return bool(_ASKS_BACK.search(tail))
 
 

@@ -9,15 +9,15 @@
   好み・経験・感想だけの文（「旅行が好き」「写真が趣味」）では渡さない。
 """
 import re
-import unicodedata
 from datetime import date
 
 from app.schemas.plan import PlanAction, Question, QuestionOption
 from app.usecases.i18n import _RULES, t
+from app.usecases.text import nfkc
 
 
 def _text(text):
-    return unicodedata.normalize('NFKC', text or '').casefold().replace('’', "'").strip()
+    return nfkc(text).casefold().replace('’', "'").strip()
 
 
 # 「どこでもいい」「何時からでも」「なんでも」は疑問ではなく答え（おまかせ）

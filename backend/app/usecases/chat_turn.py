@@ -134,6 +134,7 @@ from app.usecases.prompts.answer import (
 )
 from app.usecases.proposals import comparison_answer
 from app.usecases.question_writer import plan_event_data
+from app.usecases.text import nfkc
 from app.usecases.tools import (
     SEARCH_TOOL_NAMES,
     TOOL_ERROR_MESSAGE,
@@ -1267,7 +1268,7 @@ def _site_term_map(data) -> list[tuple[Any, set[str]]]:
 
 def subject_sites(user_text: str, data, settings: Settings | None = None) -> list[Any]:
     """発話が名指しした場所（data.sites）。名前が無ければ、ほぼ1か所の話にしか出ない語の場所（associated_place）。"""
-    t = unicodedata.normalize("NFKC", user_text or "")
+    t = nfkc(user_text)
     found = [site for site, terms in _site_term_map(data) if any(term in t for term in terms)]
     if found:
         return found
@@ -1283,7 +1284,7 @@ def subject_sites(user_text: str, data, settings: Settings | None = None) -> lis
 
 def region_scope(user_text: str, data, settings: Settings | None = None) -> RegionScope | None:
     """問いの対象の場所の県（1つに決まるときだけ）。山頂など県をまたぐ場所・2県にまたがる問いは None。"""
-    t = unicodedata.normalize("NFKC", user_text or "")
+    t = nfkc(user_text)
     prefs: set[str] = {p for p in PREF_TOWNS if f"{p}側" in t}
     for pref, towns in PREF_TOWNS.items():
         if any(w in t for w in towns if w not in _BARE_PREF_WORDS):
@@ -1392,7 +1393,7 @@ def _topic_covered(raws: Sequence[str], place_terms: Sequence[str], terms: Seque
 
 
 def _nfkc_text(value: str) -> str:
-    return unicodedata.normalize("NFKC", value or "").casefold()
+    return nfkc(value).casefold()
 
 
 def run_recheck(user_text: str, absence: list[str], tool_texts: list[str], settings: Settings,

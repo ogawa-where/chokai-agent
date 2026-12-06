@@ -22,7 +22,6 @@ import json
 import logging
 import re
 import time
-import unicodedata
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -44,6 +43,7 @@ from app.usecases.plan_day import (
     summarize_payload,
 )
 from app.usecases.prompts.answer import SCOPE_NOTE_INSTRUCTION
+from app.usecases.text import nfkc
 
 logger = logging.getLogger(__name__)
 
@@ -221,21 +221,17 @@ _TERM_STOP = {
 }
 
 
-def _nfkc(s: str) -> str:
-    return unicodedata.normalize("NFKC", s or "")
-
-
 def focus_terms(query: str) -> list[str]:
     """クエリの名詞らしい語（2字以上の漢字・カタカナの連続。言い回しの語は除く）。"""
     out: list[str] = []
-    for t in _TERM.findall(_nfkc(query)):
+    for t in _TERM.findall(nfkc(query)):
         if len(t) >= 2 and t not in _TERM_STOP and t not in out:
             out.append(t)
     return out
 
 
 def _has_line_with_all(text: str, terms: list[str]) -> bool:
-    return any(all(t in line for t in terms) for line in _nfkc(text).splitlines())
+    return any(all(t in line for t in terms) for line in nfkc(text).splitlines())
 
 
 def _known_names() -> frozenset[str]:
@@ -315,7 +311,7 @@ _LISTING_HEADINGS = ("出典", "参考文献", "参考資料", "未確認・要�
 
 def _bigrams(text: str) -> set[str]:
     out: set[str] = set()
-    for run in _TERM.findall(_nfkc(text)):
+    for run in _TERM.findall(nfkc(text)):
         out |= {run[i:i + 2] for i in range(len(run) - 1)}
     return out
 
@@ -331,7 +327,7 @@ def rank_grep_matches(matches: list, pattern: str, question: str) -> list:
     def key(im):
         i, m = im
         listing = bool(m.heading_path) and m.heading_path[0].strip() in _LISTING_HEADINGS
-        line = _nfkc(m.line)
+        line = nfkc(m.line)
         return (listing, -sum(1 for t in terms if t in line), i)
 
     return [m for _, m in sorted(enumerate(matches), key=key)]
@@ -379,7 +375,7 @@ def _corpus_sections_cached(key: tuple[tuple[str, float], ...]) -> tuple[CorpusS
         for sec in sections:
             hp = tuple(x for x in (sec.h2, sec.h3) if x)
             out.append(CorpusSection(sec.doc, hp, first[2:].strip(), tuple(sec.lines),
-                                     _nfkc("\n".join(sec.lines))))
+                                     nfkc("\n".join(sec.lines))))
     return tuple(out)
 
 
@@ -401,8 +397,8 @@ def recheck_topic_terms(question: str, absence: list[str], place_terms: list[str
 
     戻り値は（行の照合に使う語, grep に使う語）。場所の名前は話題の語にしない。
     """
-    q = _nfkc(question)
-    a = _nfkc("\n".join(absence))
+    q = nfkc(question)
+    a = nfkc("\n".join(absence))
     groups = [g for g in TOPIC_SYNONYMS if any(w in a for w in g if w not in _WIDE_TERMS)]
     if not groups:
         groups = [g for g in TOPIC_SYNONYMS if any(w in q for w in g if w not in _WIDE_TERMS)]
@@ -445,7 +441,7 @@ def recheck_lines(settings: Settings, terms: list[str], place_terms: list[str], 
     if not terms:
         return []
     weights = (_bigrams("\n".join(absence)), _bigrams(question))
-    seen = _nfkc(already)
+    seen = nfkc(already)
     rows: list[tuple[int, int, dict[str, Any]]] = []
     for n, sec in enumerate(corpus_sections(settings)):
         if sec.heading_path and (sec.heading_path[0].strip() in _LISTING_HEADINGS
@@ -453,11 +449,11 @@ def recheck_lines(settings: Settings, terms: list[str], place_terms: list[str], 
             continue
         if not any(t in sec.text for t in terms):
             continue
-        if place_terms and not any(p in sec.text or p in sec.doc or p in _nfkc(sec.title)
+        if place_terms and not any(p in sec.text or p in sec.doc or p in nfkc(sec.title)
                                    for p in place_terms):
             continue
         for raw in sec.lines:
-            line = _nfkc(raw).strip()
+            line = nfkc(raw).strip()
             if not line or line.startswith("#") or not any(t in line for t in terms):
                 continue
             core = line.strip("|* ")[:60]
@@ -484,13 +480,13 @@ def recheck_search_hits(ctx: ToolContext, question: str, terms: list[str], place
     if not terms:
         return []
     result = ctx.get_store().search([question], top_k=ctx.settings.top_k_default)
-    seen = _nfkc(already)
+    seen = nfkc(already)
     out: list[dict[str, Any]] = []
     for h in result.hits:
-        text = _nfkc(h.chunk_text)
+        text = nfkc(h.chunk_text)
         if not any(t in text for t in terms):
             continue
-        where = text + _nfkc(h.section_context or "") + h.doc + "".join(h.heading_path)
+        where = text + nfkc(h.section_context or "") + h.doc + "".join(h.heading_path)
         if place_terms and not any(p in where for p in place_terms):
             continue
         core = re.sub(r"\s+", "", text)[:80]
@@ -619,7 +615,7 @@ def _doc_texts(settings: Settings) -> dict[str, str]:
 
 def doc_frequency(term: str, settings: Settings) -> int:
     """term を含む編の数。"""
-    t = _nfkc(term)
+    t = nfkc(term)
     return sum(1 for text in _doc_texts(settings).values() if t in text)
 
 
@@ -635,7 +631,7 @@ def rare_terms(texts: list[str], settings: Settings, max_docs: int | None = None
         return []
     out: list[str] = []
     for raw in texts:
-        t = _nfkc(raw)
+        t = nfkc(raw)
         taken = [False] * len(t)
         for length in range(min(10, len(t)), 1, -1):
             for i in range(len(t) - length + 1):
@@ -669,7 +665,7 @@ def rare_terms(texts: list[str], settings: Settings, max_docs: int | None = None
 
 def _place_terms_of(texts: list[str]) -> list[str]:
     names = _known_names()
-    joined = _nfkc("\n".join(texts))
+    joined = nfkc("\n".join(texts))
     return sorted({n for n in names if len(n) >= 3 and n in joined}, key=len, reverse=True)
 
 
@@ -682,12 +678,12 @@ def rare_term_hit(term: str, settings: Settings, place_terms: list[str]) -> Sear
             continue
         listing = bool(sec.heading_path) and (sec.heading_path[0].strip() in _LISTING_HEADINGS
                                               or any("未確認" in h for h in sec.heading_path))
-        head = sec.doc + _nfkc(sec.title) + _nfkc("".join(sec.heading_path))
+        head = sec.doc + nfkc(sec.title) + nfkc("".join(sec.heading_path))
         # 場所の順位: 0＝編の題・見出しがその場所（15編）、1＝節の本文が場所に触れる、2＝触れない
         place = 0 if not place_terms or any(p in head for p in place_terms) else (
             1 if any(p in sec.text for p in place_terms) else 2)
         lines = list(sec.lines)
-        norm = [_nfkc(l) for l in lines]
+        norm = [nfkc(l) for l in lines]
         idx = next((k for k, l in enumerate(norm) if term in l and not l.startswith("#")), None)
         if idx is None:
             continue
@@ -729,7 +725,7 @@ def add_rare_term_hits(hits: list[SearchHit], k: int, queries: list[str], questi
     out = list(hits)
     added: list[str] = []
     for term in terms:
-        if any(term in _nfkc(h.chunk_text) or term in _nfkc(h.section_context or "") for h in out):
+        if any(term in nfkc(h.chunk_text) or term in nfkc(h.section_context or "") for h in out):
             continue
         extra = rare_term_hit(term, settings, places)
         if extra is None or chunk_id(extra) in seen_ids:  # このターンですでに返した節は足さない
@@ -885,7 +881,7 @@ def search_knowledge(queries: list[str], top_k: int | None = None) -> str:
                                      seen_ids=ctx.seen_chunk_ids)
     hits = [_hit_item(hit, ctx) for hit in found]
     for item, h in zip(hits[len(hits) - len(rare):], found[len(found) - len(rare):]):
-        item["matched_term"] = next((t for t in rare if t in _nfkc(h.chunk_text)), rare[0])
+        item["matched_term"] = next((t for t in rare if t in nfkc(h.chunk_text)), rare[0])
     payload: dict[str, Any] = {
         "queries": list(queries),
         "hits": hits,

@@ -57,6 +57,7 @@ from app.usecases.planning.gates import _closed_rule_msg, rain_ok
 from app.usecases.planning.preferences import END_SUNSET, YOUNGEST_LABELS, area_name, day_end_of, tag_label
 from app.usecases.planning.scoring import interest_fit, season_fit
 from app.usecases.planning.templates import NOTE_WINTER_ROAD, TOZAN_NOTE, T  # noqa: F401
+from app.usecases.text import clip_words
 
 LEVEL_ORDER = {"stop": 0, "caution": 1, "check": 2}
 
@@ -174,17 +175,6 @@ def _liked(ctx: PlanContext) -> list[str]:
 _ONCE_PER_PLAN = {"child", "effort", "transit", "accessibility"}
 # 主句の長さの上限（日本語の全角 40 字、英語は半角 60 字でほぼ同じ幅）
 _MAIN_CLAUSE_MAX = (40, 60)
-
-
-def clip_words(text: str, limit: int) -> str:
-    """limit 字で切る。英語は語の途中で切らない（plan_day.clip_words と同じ。循環 import を避けて写す）。"""
-    if len(text) <= limit:
-        return text
-    cut = text[:limit]
-    if " " in text.strip():
-        head = cut.rsplit(" ", 1)[0]
-        cut = head if head.strip() else cut
-    return cut.rstrip(" ,;:")
 
 
 def _quotable(evidence: str, lang: str) -> bool:
