@@ -15,7 +15,7 @@ def join_notes(parts, lang='ja', separator=None):
 
 def outcome_notes(before, after, requests, targets, data, lang='ja', *, count_unavailable=False):
     notes = []
-    for key, value in requests:
+    for key, _value in requests:
         if not key:
             continue
         if key.startswith('count_'):

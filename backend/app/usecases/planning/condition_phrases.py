@@ -39,7 +39,7 @@ def read_conditions(text, today=None):
     if car:
         out['has_car'] = car[0]
     existing = set(out)
-    for m, key, value in sorted(phrase_matches(text), key=lambda x: x[0].start()):
+    for _m, key, value in sorted(phrase_matches(text), key=lambda x: x[0].start()):
         # 安全条件と車の否定は既存リーダーの結果を優先する。
         if key not in existing:
             out[key] = value

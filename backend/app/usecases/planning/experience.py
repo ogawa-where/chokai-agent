@@ -144,7 +144,7 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
         shorts = (" and " if lang == "en" else "と").join(data.value_labels[v]["short_en" if lang == "en" else "short_ja"] for v in state.chosen_values)
         text = t('experience.season', lang, tags=tags) + (' ' if lang == 'en' else '') + t('values.cards', lang, values=shorts)
     options = []
-    for _, ev, act_area, mode in picks:
+    for _, ev, act_area, _mode in picks:
         act = ev.act
         reason = card_reason(act, state, ctx, lang)
         options.append(QuestionOption(answer=t("answer.experience", lang, title=act.name(lang)), label=act.name(lang), action=PlanAction(kind='set_condition', key='focus', value=act.id),

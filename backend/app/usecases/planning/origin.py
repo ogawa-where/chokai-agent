@@ -147,7 +147,7 @@ def stated_origin(text, data, lang='ja'):
     candidates = [(m[1].strip(), False, bool(m[2])) for m in re.finditer(r'([^、。,.!?]{1,160}?)から(出発|行く)?', text)]
     candidates += [(m[1].strip(), True, False) for m in re.finditer(r'\bstaying at\s+([^,.!?]+)', text, re.I)]
     candidates += [(m[1].strip(), True, False) for m in re.finditer(r'\bfrom\s+((?:(?!\bfrom\b).){1,160}?)(?=\bfrom\b|[,.!?]|$)', text, re.I)]
-    for phrase, english, explicit in sorted(candidates, key=lambda item: not item[2]):
+    for phrase, english, _explicit in sorted(candidates, key=lambda item: not item[2]):
         if re.fullmatch(r'[\d\s:年月日時分半午前後apm.〜～-]+', phrase, re.I):
             continue
         found = _origin_phrase(phrase, english, data, lang)

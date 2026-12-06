@@ -261,7 +261,7 @@ def period_violations(text: str, sources: str) -> list[str]:
     days: dict[int, set[int]] = {}
     for mo, d in [*_MD.findall(src), *_SLASH_MD.findall(src)]:
         days.setdefault(int(mo), set()).add(int(d))
-    for y, mo, d in _ISO.findall(src):
+    for _y, mo, d in _ISO.findall(src):
         days.setdefault(int(mo), set()).add(int(d))
     def has(pattern: str) -> bool:
         return re.search(r"(?<!\d)" + pattern, src) is not None
@@ -1048,7 +1048,7 @@ def repair_deterministic(text: str, check: TurnCheck, sources: TurnSources, *,
         if "volcano" in kinds and sources.foothill_stop_level:
             level = sources.foothill_stop_level
             new = re.sub(r"レベル(\s*)([1-5１-５])",
-                          lambda m: f"レベル{m.group(1)}{level}" if int(_nfkc(m.group(2))) < level else m.group(0),
+                          lambda m: f"レベル{m.group(1)}{level}" if int(_nfkc(m.group(2))) < level else m.group(0),  # noqa: B023 - re.sub がその場で呼ぶので level は束縛済み
                           new)
             if "獅子ヶ鼻" in new and "即時退避" not in text and "即時退避" in _nfkc(sources.tools):
                 body = new.rstrip("\n")
@@ -1827,7 +1827,7 @@ BASE_ROMAJI = {
     "shishigahana", "mototaki", "kotaki", "hottai", "tamasudare", "ninotaki", "dewa", "tohoku", "shonai",
     "japan", "tokyo", "sendai", "niigata", "agariko", "detsubo", "marimo", "ottomo", "fujisato", "nishihama",
     "takinokoya", "ohira", "oomonoimi", "omonoimi", "jinja", "taki", "yama", "onsen", "hama", "ike",
-    "kumadas", "nikaho", "yurihonjo", "kuwanokidai", "chokaisan", "ugo", "yuzamachi", "fukiura", "warabioka",
+    "kumadas", "kuwanokidai", "chokaisan", "ugo", "yuzamachi", "fukiura", "warabioka",
 }
 _JA_FRAGMENT = re.compile(r"[ぁ-ゖ]")
 

@@ -107,7 +107,7 @@ def _mentions(text: str, data, ctx: EditContext | None = None) -> list[str]:
     covered = []
     # 関心は元の文から読む（「さいくりんぐ」ではタグの語に当たらない）。計画58
     tags = _tags(text) if hits else []
-    for pos, length, _, aid in sorted(hits):
+    for pos, length, _, _aid in sorted(hits):
         if any(lo <= pos < hi for lo, hi in covered):
             continue
         candidates = [h for h in hits if h[0] == pos and h[1] == length]

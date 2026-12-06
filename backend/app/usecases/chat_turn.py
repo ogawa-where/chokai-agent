@@ -1835,7 +1835,7 @@ async def stream_chat_turn(
         recent = [message_text(m) for m in previous_messages if message_role(m) == 'assistant']
         system_text = SYSTEM_PROMPT + "\n\n" + current_date_block(turn) + "\n\n" + small_talk_instruction(lang)
         text = ''
-        for attempt in range(2):
+        for _attempt in range(2):
             reply = await model.ainvoke([SystemMessage(content=system_text), *to_lc_messages(messages)])
             text = re.sub(r'<think>.*?(?:</think>|$)', '', str(reply.content or ''), flags=re.S).strip()
             text = strip_history_markers(text, lang)

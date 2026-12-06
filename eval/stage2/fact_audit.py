@@ -387,7 +387,7 @@ def final(write_jsonl: str):
                     for h in hs or []:
                         secs += find_sections(sections, doc, h)
                 secs = list(dict.fromkeys(secs))
-                for kind, value, span in claims_in(sent):
+                for kind, value, _span in claims_in(sent):
                     auto, _ = audit_claim(kind, value, sent, secs, docs)
                     cls = "SUPPORTED"
                     if auto == "UNSUPPORTED?" and kind in NON_CLAIM_KINDS:
