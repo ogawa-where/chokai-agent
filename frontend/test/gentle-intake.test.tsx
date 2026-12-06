@@ -60,9 +60,9 @@ it.each([QuestionCard, ExperienceOptions])("uses option answer with a legacy lab
   ] };
   render(<Component question={question} disabled={false} onAction={onAction} />);
   fireEvent.click(screen.getByRole("button", { name: "Two" }));
-  expect(onAction).toHaveBeenLastCalledWith(question.options[0].action, "Two adults");
+  expect(onAction).toHaveBeenLastCalledWith(question.options[0]!.action, "Two adults");
   fireEvent.click(screen.getByRole("button", { name: "One" }));
-  expect(onAction).toHaveBeenLastCalledWith(question.options[1].action, "One");
+  expect(onAction).toHaveBeenLastCalledWith(question.options[1]!.action, "One");
 });
 it("restores a condition question once, immediately, without plan controls or undo", async () => {
   const text = "何人で行きますか？";
@@ -135,7 +135,7 @@ it.each(["need_date", "need_time"] as const)("hides undo for %s even if an older
   const plan = { ...fixture, status, notes: ["Please tell me when."], slots: [], can_undo: true } as PlanPayload;
   render(<ChatScreen onSend={vi.fn()} loadLatest={async () => ({
     conversation: { id: 12, title: "Trip", started_at: "", last_at: "" }, plan, snapshot_id: 1,
-    messages: [{ id: 1, role: "assistant", content: plan.notes[0], meta: { plan: true }, created_at: "" }],
+    messages: [{ id: 1, role: "assistant", content: plan.notes[0]!, meta: { plan: true }, created_at: "" }],
   })} />);
   await screen.findByTestId("inline-answer");
   expect(screen.queryByTestId("plan-undo")).toBeNull();
@@ -216,7 +216,7 @@ it.each(["need_question", "need_experience", "need_date", "need_time", "day_over
       await waitFor(() => expect(screen.queryByTestId("chat-thinking")).toBeNull());
       const blocks = screen.getAllByTestId("chat-plan-block");
       expect(blocks).toHaveLength(1);
-      expect(latest.compareDocumentPosition(blocks[0]) & (status === "ok" ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
+      expect(latest.compareDocumentPosition(blocks[0]!) & (status === "ok" ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
       const cardId = status === "need_experience" ? "experience-options" : status === "need_date" || status === "need_time" ? "inline-answer" : "chat-question";
       if (status === "ok") {
         expect(screen.getByTestId("plan-summary")).toBeInTheDocument();
@@ -224,7 +224,7 @@ it.each(["need_question", "need_experience", "need_date", "need_time", "day_over
       } else if (status !== "day_over") {
         const cards = screen.getAllByTestId(cardId);
         expect(cards).toHaveLength(1);
-        expect(latest.compareDocumentPosition(cards[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(latest.compareDocumentPosition(cards[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       }
       view.unmount();
     }

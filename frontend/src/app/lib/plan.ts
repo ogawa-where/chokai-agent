@@ -482,7 +482,7 @@ export interface SlotGroup {
 /** 開始時刻で並べて、続く同じ時間帯を1つの見出しにまとめる。 */
 export function timeMinutes(time: string): number {
   const [hours, minutes] = time.split(":").map(Number);
-  return hours * 60 + minutes;
+  return hours! * 60 + minutes!;
 }
 export function freeDuration(raw: number): string {
   // 30分単位に丸める（「約221分」ではなく「約3時間半」。60分未満は分のまま）
@@ -516,7 +516,7 @@ function slotHeading(s: Slot): string {
   const i = SLOT_ORDER.indexOf(s.slot);
   if (i < 0) return s.slot;
   if (s.span <= 1) return slotLabel(s.slot);
-  const last = SLOT_ORDER[Math.min(SLOT_ORDER.length - 1, i + s.span - 1)];
+  const last = SLOT_ORDER[Math.min(SLOT_ORDER.length - 1, i + s.span - 1)]!;
   return t("plan.range", { a: slotLabel(s.slot), b: slotLabel(last) });
 }
 
@@ -533,10 +533,10 @@ export function dateLabel(plan: Pick<PlanPayload, "date" | "weekday_ja">): strin
   if (!plan.date) return null;
   const [y, m, d] = plan.date.split("-").map(Number);
   if (getLang() === "en") {
-    const wd = EN_WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
-    return t("plan.date", { m: EN_MONTHS[m - 1] ?? m, d, wd: t("plan.date_wd", { wd }) });
+    const wd = EN_WEEKDAYS[new Date(Date.UTC(y!, m! - 1, d)).getUTCDay()];
+    return t("plan.date", { m: EN_MONTHS[m! - 1] ?? m!, d: d!, wd: t("plan.date_wd", { wd: wd! }) });
   }
-  return t("plan.date", { m, d, wd: plan.weekday_ja ? t("plan.date_wd", { wd: plan.weekday_ja }) : "" });
+  return t("plan.date", { m: m!, d: d!, wd: plan.weekday_ja ? t("plan.date_wd", { wd: plan.weekday_ja }) : "" });
 }
 
 /** 注意（stop・caution）の件数。要約カードの「注意 n件」に使う。確認（check）は数えない。 */
@@ -605,5 +605,5 @@ export function forecastLabel(weather: WeatherSummary, lang: "ja" | "en"): strin
   if (!category) return (lang === "en" && /[ぁ-ゖァ-ヺ一-龯]/.test(raw) ? "Forecast details unavailable" : raw) || (lang === "ja" ? "天気の詳細は確認できません" : "Forecast details unavailable");
   const key = category.startsWith("晴") ? "晴れ" : category.startsWith("曇") ? "くもり" : category;
   const en: Record<string, string> = { "晴れ": "Clear skies", "くもり": "Cloudy skies", "雨": "Rain", "雪": "Snow" };
-  return lang === "ja" ? key : en[key];
+  return lang === "ja" ? key : en[key]!;
 }

@@ -17,7 +17,7 @@ it("実際の行を1200msずつ保ち、最大3行残す", () => {
   act(() => vi.advanceTimersByTime(1));
   expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(2);
   expect(screen.getAllByTestId("chat-thinking-line")[0]).toHaveClass("chat-thinking-previous");
-  expect(screen.getAllByTestId("chat-thinking-line")[0].style.opacity).toBe("");
+  expect(screen.getAllByTestId("chat-thinking-line")[0]!.style.opacity).toBe("");
   expect(screen.getAllByTestId("chat-thinking-line")[1]).toHaveTextContent("天気と季節");
   act(() => vi.advanceTimersByTime(2400));
   expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(3);

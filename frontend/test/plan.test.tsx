@@ -251,8 +251,8 @@ describe("SSE の plan イベントと /plan", () => {
       reason: "visited",
     };
     const got = await postPlan(CONV_ID, action);
-    expect(fetchMock.mock.calls[0][0]).toBe("/plan");
-    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(fetchMock.mock.calls[0]![0]).toBe("/plan");
+    const init = fetchMock.mock.calls[0]![1] as RequestInit;
     expect(init.credentials).toBe("include");
     expect(JSON.parse(String(init.body))).toEqual({ conversation_id: CONV_ID, action });
     expect(got.change_note).toBe(REMOVED.change_note);
@@ -278,12 +278,12 @@ describe("SSE の plan イベントと /plan", () => {
 
 describe("枠のまとめ方", () => {
   it("同じ枠に2件（order_in_slot）入っても1つの見出しの下に並べる", () => {
-    const a = OK.slots[0];
+    const a = OK.slots[0]!;
     const slots = [
       { ...a, no: 1, order_in_slot: 1 },
       { ...a, no: 2, order_in_slot: 2, activity_id: "ACT-X", title: "二つ目" },
-      { ...OK.slots[1], no: 3 },
-      { ...OK.slots[2], no: 4 },
+      { ...OK.slots[1]!, no: 3 },
+      { ...OK.slots[2]!, no: 4 },
     ];
     const g = groupSlots(slots);
     expect(g.map((x) => [x.heading, x.items.map((i) => i.no)])).toEqual([
@@ -294,7 +294,7 @@ describe("枠のまとめ方", () => {
   });
 
   it("3枠を使う体験は「午前〜午後」", () => {
-    expect(groupSlots(TOZAN.slots)[0].heading).toBe("午前〜午後");
+    expect(groupSlots(TOZAN.slots)[0]!.heading).toBe("午前〜午後");
   });
 });
 
@@ -316,8 +316,8 @@ describe("PlanPanel（パソコン）", () => {
     expect(screen.queryByText("この日のテーマ")).toBeNull();
     const cards = screen.getAllByTestId("plan-slot-card");
     expect(cards.map((c) => c.getAttribute("data-no"))).toEqual(["1", "2", "3", "4"]);
-    expect(cards[0]).toHaveTextContent(OK.slots[0].reason!.clauses![0]);
-    expect(within(cards[0]).queryByRole("link")).toBeNull();
+    expect(cards[0]).toHaveTextContent(OK.slots[0]!.reason!.clauses![0]!);
+    expect(within(cards[0]!).queryByRole("link")).toBeNull();
     expect(screen.getByTestId("plan-notices-line")).toHaveTextContent(`当日の注意 ${OK.day_checks.length} 件`);
     expect(screen.queryByTestId("plan-map-caption")).toBeNull();
 
@@ -325,17 +325,17 @@ describe("PlanPanel（パソコン）", () => {
     expect(
       screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent),
     ).toEqual(["午前", "昼", "午後"]);
-    const afternoon = screen.getAllByRole("heading", { level: 3 })[2].parentElement!;
+    const afternoon = screen.getAllByRole("heading", { level: 3 })[2]!.parentElement!;
     expect(
       within(afternoon)
         .getAllByTestId("plan-slot-card")
         .map((c) => c.getAttribute("data-no")),
     ).toEqual(["3", "4"]);
     // 設計書 2026-10-20 計画11：公式・地図リンクは詳細へ移る。
-    fireEvent.click(within(cards[0]).getByRole("button"));
+    fireEvent.click(within(cards[0]!).getByRole("button"));
     fireEvent.click(screen.getByRole("button", { name: "詳しく見る" }));
     expect(within(screen.getByRole("dialog")).getByRole("link", { name: /Google マップで開く/ }))
-      .toHaveAttribute("href", OK.slots[0].maps_url!);
+      .toHaveAttribute("href", OK.slots[0]!.maps_url!);
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "閉じる" }));
     // 地図（遅延読み込み）: 番号ピン・直線・範囲合わせ・地理院と OSM の出典。
     // ①（サケの採捕場）と③（丸池様）は約60m なので1つのピン「1・3」にまとめる。
@@ -347,7 +347,7 @@ describe("PlanPanel（パソコン）", () => {
     ]);
     expect(leaflet.calls.polylines).toBe(0);
     expect(leaflet.calls.fitBounds).toBe(1);
-    const tile = leaflet.api.tileLayer.mock.calls[0];
+    const tile = leaflet.api.tileLayer.mock.calls[0]!;
     expect(tile[0]).toBe("https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png");
     expect(tile[1].attribution).toContain("地理院タイル");
     expect(tile[1].attribution).toContain(
@@ -391,7 +391,7 @@ describe("PlanPanel（パソコン）", () => {
       slots: OK.slots.map((s, i) => (i === 2 ? { ...s, pinned: true } : s)),
     };
     render(<PlanPanel controls={controls(pinned, { onAction })} onClose={vi.fn()} />);
-    fireEvent.click(within(screen.getAllByTestId("plan-slot-card")[0]).getByRole("button"));
+    fireEvent.click(within(screen.getAllByTestId("plan-slot-card")[0]!).getByRole("button"));
     fireEvent.click(screen.getByRole("button", { name: "詳しく見る" }));
     for (const button of screen.getAllByRole("button", { name: /を固定する$|を外す$/ })) {
       expect(button.querySelector("svg")).toBeNull();
@@ -406,7 +406,7 @@ describe("PlanPanel（パソコン）", () => {
       slot: "morning",
       activity_id: "ACT-0905",
     });
-    fireEvent.click(within(screen.getAllByTestId("plan-slot-card")[2]).getByRole("button"));
+    fireEvent.click(within(screen.getAllByTestId("plan-slot-card")[2]!).getByRole("button"));
     fireEvent.click(screen.getByRole("button", { name: "詳しく見る" }));
     const unpin = screen.getByRole("button", {
       name: "「丸池様・牛渡川 周辺散策」の固定を外す",
@@ -424,9 +424,9 @@ describe("PlanPanel（パソコン）", () => {
     const cards = screen.getAllByTestId("plan-slot-card");
     expect(scroll.mock.instances.at(-1)).toBe(cards[1]);
     expect(cards[1]).toHaveClass("is-active");
-    expect(screen.getByRole("dialog", { name: OK.slots[1].title })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: OK.slots[1]!.title })).toBeInTheDocument();
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
-    fireEvent.click(within(cards[0]).getByRole("button"));
+    fireEvent.click(within(cards[0]!).getByRole("button"));
     fireEvent.click(screen.getByRole("button", { name: "詳しく見る" }));
     expect(leaflet.map.setView).toHaveBeenCalled();
     scroll.mockRestore();
@@ -474,7 +474,7 @@ describe("会話の画面とプラン", () => {
     const postPlanMock = vi.fn().mockResolvedValue(REMOVED);
     const { onSend } = await startPlan(OK, postPlanMock);
     const panel = screen.getByTestId("plan-panel");
-    fireEvent.click(within(within(panel).getAllByTestId("plan-slot-card")[0]).getByRole("button"));
+    fireEvent.click(within(within(panel).getAllByTestId("plan-slot-card")[0]!).getByRole("button"));
     fireEvent.click(screen.getByRole("button", { name: "詳しく見る" }));
     fireEvent.click(
       screen.getByRole("button", {
@@ -500,7 +500,7 @@ describe("会話の画面とプラン", () => {
     expect(screen.queryByTestId("plan-change-note")).toBeNull();
     expect(
       within(screen.getByTestId("plan-panel")).getAllByTestId("plan-slot-card")[0],
-    ).toHaveTextContent(REMOVED.slots[0].title);
+    ).toHaveTextContent(REMOVED.slots[0]!.title);
 
     // 会話の1行はサーバが保存する。次の /chat には今回の発話だけを送る。
     fireEvent.change(getChatInput(), {
@@ -699,7 +699,7 @@ describe("会話の画面とプラン", () => {
     await startPlan(DAY_OVER);
     expect(DAY_OVER.status).toBe("day_over");
     expect(screen.queryByTestId("plan-panel")).toBeNull();
-    expect(screen.getByTestId("chat-plan-notes")).toHaveTextContent(DAY_OVER.notes[0]);
+    expect(screen.getByTestId("chat-plan-notes")).toHaveTextContent(DAY_OVER.notes[0]!);
     expect(screen.queryByTestId("condition-summary")).toBeNull();
     expect(screen.queryByTestId("conditions-rebuild")).toBeNull();
   });
@@ -727,16 +727,16 @@ describe("会話の画面とプラン", () => {
     expect(await within(overlay).findByTestId("plan-map")).toBeInTheDocument();
     act(() => leaflet.handlers.get(2)!());
     expect(within(overlay).getAllByTestId("plan-slot-card")[1]).toHaveClass("is-active");
-    expect(screen.getByRole("dialog", { name: OK.slots[1].title })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: OK.slots[1]!.title })).toBeInTheDocument();
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     // 設計書 2026-10-20 計画11：詳細を閉じても行程は開いたまま、カードへフォーカスを戻す。
-    const activity = within(within(overlay).getAllByTestId("plan-slot-card")[0]).getByRole("button");
+    const activity = within(within(overlay).getAllByTestId("plan-slot-card")[0]!).getByRole("button");
     activity.focus();
     fireEvent.click(activity);
     fireEvent.click(screen.getByRole("button", { name: "詳しく見る" }));
-    const detail = screen.getByRole("dialog", { name: OK.slots[0].title });
+    const detail = screen.getByRole("dialog", { name: OK.slots[0]!.title });
     fireEvent.keyDown(detail, { key: "Escape" });
-    expect(screen.queryByRole("dialog", { name: OK.slots[0].title })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: OK.slots[0]!.title })).toBeNull();
     expect(overlay).toBeInTheDocument();
     expect(activity).toHaveFocus();
     fireEvent.click(within(overlay).getByTestId("plan-overlay-back"));
@@ -781,7 +781,7 @@ describe("会話の復元とプラン", () => {
     await screen.findByTestId("chat-plan-block");
     const panel = await screen.findByTestId("plan-panel");
     expect(within(panel).getAllByTestId("plan-slot-card")[0]).toHaveTextContent(
-      OK.slots[0].title,
+      OK.slots[0]!.title,
     );
     rebuildTomorrow();
     expect(postPlanMock).toHaveBeenCalledWith(31, expect.objectContaining({ kind: "set_conditions" }));
@@ -810,7 +810,7 @@ it("要約は体験を順番に箇条書きにし、枠と開始時刻を出さ�
   const summary = screen.getByTestId("plan-summary");
   const rows = summary.querySelectorAll("li");
   expect(rows).toHaveLength(OK.slots.length);
-  rows.forEach((row, i) => expect(row).toHaveTextContent(OK.slots[i].title));
+  rows.forEach((row, i) => expect(row).toHaveTextContent(OK.slots[i]!.title));
   expect(summary.querySelector(".slot-time, .summary-group")).toBeNull();
   expect(screen.getByTestId("plan-summary-open")).toHaveClass("self-start");
   expect(screen.getByTestId("plan-summary-open")).not.toHaveClass("w-full");
@@ -884,7 +884,7 @@ it.each([0, 1])("直しの案のボタン%dは /plan に action と answer を�
   const plan: PlanPayload = { ...OK, first_ok: false, question: { kind: "edit", key: "edit", text: "", free_text: false, options } };
   const postPlanMock = vi.fn().mockResolvedValue({ ...OK, first_ok: false });
   const { onSend } = await startPlan(plan, postPlanMock);
-  const option = options[index];
+  const option = options[index]!;
   fireEvent.click(within(screen.getByTestId("chat-question")).getByRole("button", { name: option.label }));
   expect(postPlanMock).toHaveBeenCalledWith(CONV_ID, option.action, option.label);
   expect(screen.getAllByTestId("chat-message-user").at(-1)).toHaveTextContent(option.label);
@@ -906,7 +906,7 @@ it("/plan の SSE は分割された待機通知と結果を読み取る", async
   const got = await postPlan(1, { kind: "recompute" }, undefined, undefined, onQueue);
   expect(got.status).toBe(okFixture.status);
   expect(onQueue.mock.calls).toEqual([[2], [null]]);
-  expect(fetchMock.mock.calls[0][1].headers.accept).toBe("text/event-stream");
+  expect(fetchMock.mock.calls[0]![1].headers.accept).toBe("text/event-stream");
 });
 
 it("/plan の待機期限超過は chat_capacity の文を出す", async () => {

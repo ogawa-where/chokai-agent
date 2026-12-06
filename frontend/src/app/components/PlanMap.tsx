@@ -128,13 +128,13 @@ export function groupPixelPoints(
   const groups = groupPoints(points);
   const pixels = groups.map(project);
   const parents = groups.map((_, i) => i);
-  const root = (i: number): number => parents[i] === i ? i : (parents[i] = root(parents[i]));
+  const root = (i: number): number => parents[i] === i ? i : (parents[i] = root(parents[i]!));
   for (let i = 0; i < groups.length; i++) {
     for (let j = i + 1; j < groups.length; j++) {
       // 重ねて並んだ札は、増えた幅の半分ずつも判定に含める。
-      const extraWidth = (groups[i].nos.length + groups[j].nos.length - 2) * ((PIN_SIZE - PIN_OVERLAP) / 2);
-      const dx = Math.max(0, Math.abs(pixels[i].x - pixels[j].x) - extraWidth);
-      if (Math.hypot(dx, pixels[i].y - pixels[j].y) <= 32)
+      const extraWidth = (groups[i]!.nos.length + groups[j]!.nos.length - 2) * ((PIN_SIZE - PIN_OVERLAP) / 2);
+      const dx = Math.max(0, Math.abs(pixels[i]!.x - pixels[j]!.x) - extraWidth);
+      if (Math.hypot(dx, pixels[i]!.y - pixels[j]!.y) <= 32)
         parents[root(j)] = root(i);
     }
   }
@@ -149,7 +149,7 @@ export function groupPixelPoints(
     } else merged.set(id, { ...g, nos: [...g.nos], titles: [...g.titles] });
   });
   return [...merged.values()].map((g) => {
-    const entries = g.nos.map((no, i) => ({ no, title: g.titles[i] })).sort((a, b) => a.no - b.no);
+    const entries = g.nos.map((no, i) => ({ no, title: g.titles[i]! })).sort((a, b) => a.no - b.no);
     return { ...g, nos: entries.map((p) => p.no), titles: entries.map((p) => p.title) };
   });
 }
@@ -529,8 +529,8 @@ export default function PlanMap({
       ).addTo(layer);
     for (let i = 1; showRoute && i < stops.length; i++) {
       if (!selectedLeg && routeLegs.length === 0) break;
-      const a = stops[i - 1],
-        b = stops[i];
+      const a = stops[i - 1]!,
+        b = stops[i]!;
       if (routeLegs.some((l) => l.from_no === a.no && l.to_no === b.no)) continue;
       const chosen = selectedLeg?.from_no === a.no && selectedLeg.to_no === b.no;
       const line = L.polyline([L.latLng(a.lat, a.lon), L.latLng(b.lat, b.lon)], {
@@ -550,7 +550,7 @@ export default function PlanMap({
     // ボタンの下の行（出発点の選択・「道順を出しています…」）の出し入れで地図の高さが変わった直後でも
     // 正しく収まるよう、Leaflet が覚えている大きさを測り直してから合わせる。
     map.invalidateSize();
-    if (allBounds.length === 1) map.setView(allBounds[0], 14);
+    if (allBounds.length === 1) map.setView(allBounds[0]!, 14);
     else {
       // 遠い出発点で広域（縮尺 10 未満）になるなら、行程のピンが読める範囲だけに合わせる。
       // fitBounds は動きつきで次のフレームに反映されるので、合わせたあとの getZoom は当てにならない
@@ -703,7 +703,7 @@ export default function PlanMap({
           // 重なった札のうち押した札の番号を選ぶ（キーボードなど札以外からは先頭の番号）。
           const target = event?.originalEvent?.target as HTMLElement | null;
           const no = Number(target?.closest?.(".plan-pin-number")?.getAttribute("data-no"));
-          onSelectRef.current?.(g.nos.includes(no) ? no : g.nos[0]);
+          onSelectRef.current?.(g.nos.includes(no) ? no : g.nos[0]!);
         });
         marker.addTo(pins);
         marker.getElement()?.setAttribute("aria-label", name);

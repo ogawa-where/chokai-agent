@@ -143,7 +143,7 @@ it("推定のままの人数・同行者も、確定すれば送る", () => {
   open("party");
   apply();
   expect(action).toHaveBeenCalledTimes(1);
-  const items = action.mock.calls[0][0].items as { key: string }[];
+  const items = action.mock.calls[0]![0].items as { key: string }[];
   expect(items.map((i) => i.key)).toEqual(["party_size", "youngest"]);
 });
 it("人数のチップは同行者の印を名前で出す", () => {
@@ -175,7 +175,7 @@ it("関心の追加と中立への解除、苦手をふつうに戻す", () => {
   fireEvent.click(screen.getByRole("button", { name: "温泉・ひと休み" }));
   fireEvent.click(screen.getByRole("button", { name: "滝・湧水・海" }));
   apply();
-  expect(action.mock.calls[0][0]).toEqual({
+  expect(action.mock.calls[0]![0]).toEqual({
     kind: "set_conditions",
     items: expect.arrayContaining([
       { key: "interest", value: "onsen" },
@@ -242,7 +242,7 @@ it("fetchはset_conditionsを一回の要求にする", async () => {
   };
   await postPlan(12, action);
   expect(fetch).toHaveBeenCalledTimes(1);
-  expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
+  expect(JSON.parse(fetch.mock.calls[0]![1].body)).toEqual({
     conversation_id: 12,
     action,
   });
@@ -428,7 +428,7 @@ it("組み直しのあいだは「組み直しています」を出し、終わ�
   // 移動したプラン本体の先頭をヘッダー下へ送る。
   expect(scrolled).toHaveBeenCalledTimes(1);
   expect(scrolled.mock.instances[0]).toBe(block);
-  expect(scrolled.mock.calls[0][0]).toMatchObject({ behavior: "smooth", block: "start" });
+  expect(scrolled.mock.calls[0]![0]).toMatchObject({ behavior: "smooth", block: "start" });
   expect(block.style.scrollMarginTop).not.toBe("");
   expect(block.style.scrollMarginBottom).not.toBe("");
   scrolled.mockRestore();
@@ -777,8 +777,8 @@ it("エリア未選択で payload.areas がなくても8チップを表示し、
   const chips = screen.getAllByRole("button", { pressed: false });
   expect(chips.map(chip => chip.textContent)).toEqual(AREA_IDS.map(id => t(`area.${id}`)));
   expect(chips).toHaveLength(8);
-  fireEvent.click(chips[0]);
-  fireEvent.click(chips[1]);
+  fireEvent.click(chips[0]!);
+  fireEvent.click(chips[1]!);
   expect(screen.getAllByRole("button", { pressed: true })).toHaveLength(2);
   done();
   expect(action).toHaveBeenCalledWith({ kind: "set_condition", key: "areas", value: ["kisakata_nakajimadai", "nikaho_north"] });

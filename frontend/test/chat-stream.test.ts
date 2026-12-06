@@ -41,7 +41,7 @@ describe("sendChatStream", () => {
     const fetchMock = vi.fn().mockResolvedValue(eventStream([DONE_FRAME]));
     vi.stubGlobal("fetch", fetchMock);
     await sendChatStream("q", 3, { askOnly });
-    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    const body = JSON.parse(fetchMock.mock.calls[0]![1].body);
     expect(body).toMatchObject({ conversation_id: 3, message: "q" });
     if (askOnly) expect(body.ask_only).toBe(true);
     else expect(body).not.toHaveProperty("ask_only");
@@ -72,14 +72,14 @@ describe("sendChatStream", () => {
     const done = await sendChatStream(USER, null, { onToken, onToolStart, onToolEnd });
 
     expect(onToken.mock.calls.map(([t]) => t).join("")).toBe("丸池様は神秘的な湧水池です。");
-    const start = onToolStart.mock.calls[0][0] as ToolStartPayload;
+    const start = onToolStart.mock.calls[0]![0] as ToolStartPayload;
     expect(start).toMatchObject({ id: "run-1", tool: "search_knowledge", queries: ["丸池様"] });
-    const end = onToolEnd.mock.calls[0][0] as ToolEndPayload;
+    const end = onToolEnd.mock.calls[0]![0] as ToolEndPayload;
     // start/end の対応付けは id（= astream_events の run_id。04編 §4.5-2）で行う。
     expect(end.id).toBe(start.id);
     expect(end).toMatchObject({ hit_count: 5, no_hit: false });
     expect(done).toMatchObject({ finish_reason: "stop", tool_calls: 1 });
-    expect(done.citations[0].heading_path).toEqual(["4. 主要湧水地", "4.3 丸池様"]);
+    expect(done.citations[0]!.heading_path).toEqual(["4. 主要湧水地", "4.3 丸池様"]);
   });
 
   it("同じツールが複数回呼ばれても id ごとに tool_start と tool_end が対応する", async () => {
@@ -192,8 +192,8 @@ describe("sendChatStream", () => {
 
     await sendChatStream(USER, 7);
 
-    expect(fetchMock.mock.calls[0][0]).toBe("/chat");
-    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(fetchMock.mock.calls[0]![0]).toBe("/chat");
+    const init = fetchMock.mock.calls[0]![1] as RequestInit;
     expect(init.method).toBe("POST");
     expect(init.credentials).toBe("include");
     // 履歴・plan_state はサーバが会話から組み立てる（spec §4）。
@@ -210,7 +210,7 @@ describe("sendChatStream", () => {
 
     await sendChatStream(USER, null, { onConversation });
 
-    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    const init = fetchMock.mock.calls[0]![1] as RequestInit;
     expect(JSON.parse(String(init.body))).toEqual({ conversation_id: null, message: USER, client_turn_id: expect.any(String) });
     expect(onConversation).toHaveBeenCalledExactlyOnceWith(42);
   });

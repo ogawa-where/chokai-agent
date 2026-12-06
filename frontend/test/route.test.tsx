@@ -179,7 +179,7 @@ describe("lib/route", () => {
       origin_mode: "station",
       origin_ref: "ORG-0002",
     });
-    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    const init = fetchMock.mock.calls[0]![1] as RequestInit;
     expect(init.credentials).toBe("include");
     expect(init.signal).toBeDefined();
   });
@@ -232,7 +232,7 @@ describe("lib/route", () => {
     };
     setGeolocation(geo);
     expect(await getCurrentPosition()).toEqual({ lat: 39.21, lon: 139.9 });
-    expect(geo.getCurrentPosition.mock.calls[0][2]).toMatchObject({ enableHighAccuracy: false });
+    expect(geo.getCurrentPosition.mock.calls[0]![2]).toMatchObject({ enableHighAccuracy: false });
   });
 
   it("getCurrentPosition: 返事が来なければ 10 秒で null", async () => {
@@ -253,7 +253,7 @@ describe("PlanPanel の自動経路", () => {
     const { posts } = stubFetch(LEGS, LEGS);
     render(<PlanPanel controls={controls(OK)} onClose={() => {}} conversationId={5} snapshotId={42} />);
     await waitFor(() => expect(routeLines().length).toBeGreaterThan(0));
-    expect(posts).toHaveLength(1); expect(posts[0].trigger).toBe("auto");
+    expect(posts).toHaveLength(1); expect(posts[0]!.trigger).toBe("auto");
     expect(screen.queryByRole("combobox")).toBeNull();
     expect(screen.queryByRole("button", { name: "この道の駅から出す" })).toBeNull();
   });

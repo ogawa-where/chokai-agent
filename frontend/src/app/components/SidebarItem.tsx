@@ -52,7 +52,7 @@ export function SidebarItem({ title, busy, active, pinned, testId, children, onO
     {menu && createPortal(<div ref={popup} role="menu" aria-label={t("side.item_menu", { name: title })} className="fixed z-[100] w-48 max-h-[calc(100dvh-16px)] overflow-y-auto rounded-lg border border-border bg-card p-1" style={menu}
       onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setMenu(null); trigger.current?.focus(); } if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Home" || e.key === "End") {
         e.preventDefault(); const items = Array.from(popup.current!.querySelectorAll("button")); const index = items.indexOf(document.activeElement as HTMLButtonElement);
-        items[e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : (index + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length].focus();
+        items[e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : (index + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]!.focus();
       } if (e.key === "Tab") setMenu(null); }}>
       {onPin && <button role="menuitem" className="block min-h-11 w-full px-3 text-left" onClick={() => { setMenu(null); void run(onPin); }}>{t(pinned ? "side.unpin" : "side.pin")}</button>}
       <button role="menuitem" className="block min-h-11 w-full px-3 text-left" onClick={() => { setMenu(null); setDraft(title); cancelled.current = false; setEditing(true); }}>{t("side.rename")}</button>

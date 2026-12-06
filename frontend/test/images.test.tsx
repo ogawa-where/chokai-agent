@@ -5,7 +5,7 @@ import fixture from "./fixtures/plan_ok.json";
 import type { PlanPayload } from "../src/app/lib/plan";
 
 const plan = fixture as unknown as PlanPayload;
-const id = plan.slots[2].activity_id!;
+const id = plan.slots[2]!.activity_id!;
 const manifest = {
   [id]: {
     alt: "景色",
@@ -55,20 +55,20 @@ it.each(["ja", "en"] as const)(
       await images.loadImageManifest();
     });
     const alt =
-      plan.slots[2].title;
+      plan.slots[2]!.title;
     expect(screen.getAllByRole("img", { name: alt })).toHaveLength(2);
     expect(within(screen.getByTestId("plan-summary")).getByRole("img")).toHaveAttribute(
       "src",
       `/images/activities/${id}.jpg`,
     );
     const cards = screen.getAllByTestId("plan-slot-card");
-    expect(within(cards[0]).queryByRole("img")).toBeNull();
-    const thumbnail = within(cards[2]).getByRole("img");
+    expect(within(cards[0]!).queryByRole("img")).toBeNull();
+    const thumbnail = within(cards[2]!).getByRole("img");
     expect(thumbnail).toHaveAttribute("width", "64");
     expect(thumbnail).toHaveAttribute("height", "48");
-    fireEvent.click(within(cards[2]).getByRole("button"));
+    fireEvent.click(within(cards[2]!).getByRole("button"));
     fireEvent.click(screen.getByRole("button", { name: /詳しく見る|View details/ }));
-    const sheet = screen.getByRole("dialog", { name: plan.slots[2].title });
+    const sheet = screen.getByRole("dialog", { name: plan.slots[2]!.title });
     expect(within(sheet).getByRole("img", { name: alt })).toHaveAttribute(
       "loading",
       "lazy",
@@ -98,10 +98,10 @@ it.each(["empty", "network", "http", "invalid"])(
     const images = await setup();
     await act(() => images.loadImageManifest());
     fireEvent.click(
-      within(screen.getAllByTestId("plan-slot-card")[2]).getByRole("button"),
+      within(screen.getAllByTestId("plan-slot-card")[2]!).getByRole("button"),
     );
     fireEvent.click(screen.getByRole("button", { name: /詳しく見る|View details/ }));
-    expect(screen.getByRole("dialog", { name: plan.slots[2].title })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: plan.slots[2]!.title })).toBeInTheDocument();
     expect(screen.queryByRole("img", { name: /イメージ|Illustrative/ })).toBeNull();
     expect(screen.queryByText("イメージ（AI 生成）")).toBeNull();
   },
@@ -114,7 +114,7 @@ it.each(["ja", "en"] as const)("%s: lunch illustrations load on card and sheet",
   const { PlanItinerary } = await import("../src/app/components/PlanItinerary");
   const { LangProvider } = await import("../src/app/lib/i18n");
   const lunchPlan = structuredClone(plan);
-  lunchPlan.slots = [{ ...plan.slots[2], kind: "lunch", title: "Farm", lunch: {
+  lunchPlan.slots = [{ ...plan.slots[2]!, kind: "lunch", title: "Farm", lunch: {
     spot_id: "LUNCH-0001", name: "Farm", food: null, hours: null, checks: [], experience: null, position: "between", near_label: null, packed: false, options: [],
   }}];
   render(<LangProvider initial={lang}><PlanItinerary plan={lunchPlan} onAction={vi.fn()} /></LangProvider>);

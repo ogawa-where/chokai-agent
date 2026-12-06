@@ -119,8 +119,8 @@ describe("TopScreen", () => {
         new Response(null, { status: 401 }),
       );
       render(<App />);
-      fireEvent.click((await screen.findAllByRole("button", { name: label }))[0]);
-      expect(await screen.findByLabelText(field)).toBeVisible();
+      fireEvent.click((await screen.findAllByRole("button", { name: label }))[0]!);
+      expect(await screen.findByLabelText(field!)).toBeVisible();
       expect(window.location.pathname).toBe(path);
     });
   }

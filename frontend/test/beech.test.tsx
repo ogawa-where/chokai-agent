@@ -98,7 +98,7 @@ describe("BeechScene", () => {
       return scene.leafCount;
     });
     expect(Math.max(...counts)).toBeLessThanOrEqual(8);
-    expect(counts.some((n, i) => i > 0 && n < counts[i - 1])).toBe(true);
+    expect(counts.some((n, i) => i > 0 && n < counts[i - 1]!)).toBe(true);
   });
 });
 describe("BeechThinking", () => {
@@ -143,7 +143,7 @@ describe("BeechThinking", () => {
     const draw = vi.spyOn(BeechScene.prototype, "draw");
     const { rerender } = render(<BeechThinking status="searching" size="md" palette={{ ...DEFAULT_BEECH_PALETTE }} />);
     const scenes = draw.mock.contexts as unknown as BeechScene[];
-    const tree = scenes[0];
+    const tree = scenes[0]!;
     act(() => advance(tree, 2000));
     const count = tree.leafCount;
     expect(count).toBeGreaterThan(0);
@@ -167,7 +167,7 @@ describe("BeechThinking", () => {
     const { unmount } = render(<BeechThinking status="thinking" reducedMotion />);
     expect(context.fillStyle).toBe(DARK_BEECH_PALETTE.leaves[2]);
     const tree = draw.mock.contexts[0];
-    const change = theme.addEventListener.mock.calls[0][1];
+    const change = theme.addEventListener.mock.calls[0]![1];
     theme.matches = false;
     void act(() => change());
     expect(setPalette).toHaveBeenLastCalledWith(DEFAULT_BEECH_PALETTE);

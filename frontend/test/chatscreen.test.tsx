@@ -131,13 +131,13 @@ describe("挨拶と入力バー", () => {
       expect(button.className).not.toMatch(/rounded|bg-card/);
       expect(button).toBeEnabled();
     }
-    fireEvent.click(starters[1]);
+    fireEvent.click(starters[1]!);
     expect(getChatInput()).toHaveFocus();
     expect(getChatInput()).toHaveAttribute("placeholder", "例：元滝伏流水までどれくらい歩く？");
     const examples = container.querySelectorAll<HTMLButtonElement>(".question-examples > button");
     expect(examples).toHaveLength(3);
-    const question = examples[0].textContent;
-    fireEvent.click(examples[0]);
+    const question = examples[0]!.textContent;
+    fireEvent.click(examples[0]!);
     expect(d.onSend).toHaveBeenCalledWith(question, expect.any(Object));
     await act(async () => d.resolve());
   });
@@ -289,7 +289,7 @@ describe("送信と応答", () => {
     type("次に聞くこと");
     fireEvent.click(retry);
     await waitFor(() => expect(onSend).toHaveBeenCalledTimes(2));
-    expect(onSend.mock.calls[1][0]).toBe("鳥海山の天気は？");
+    expect(onSend.mock.calls[1]![0]).toBe("鳥海山の天気は？");
     expect(screen.getAllByTestId("chat-message-user")).toHaveLength(1);
     expect(getChatInput()).toHaveValue("次に聞くこと");
   });
@@ -715,7 +715,7 @@ describe("会話の復元", () => {
     await waitFor(() => expect(onConversation).toHaveBeenCalledWith(detail().conversation.id));
     expect(loadConversation).toHaveBeenCalledWith(7);
     expect(loadLatest).not.toHaveBeenCalled();
-    expect(screen.getByTestId("chat-message-user")).toHaveTextContent(detail().messages[0].content);
+    expect(screen.getByTestId("chat-message-user")).toHaveTextContent(detail().messages[0]!.content);
   });
 
   it("falls back to latest when the initial conversation returns null", async () => {
@@ -740,7 +740,7 @@ describe("会話の復元", () => {
       method: "GET", credentials: "include",
     });
     expect(loadLatest).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId("chat-message-user")).toHaveTextContent(detail().messages[0].content);
+    expect(screen.getByTestId("chat-message-user")).toHaveTextContent(detail().messages[0]!.content);
   });
 
   it("起動時に最新の会話を読み、発話・応答を復元してプランの更新記録を隠す", async () => {
@@ -1277,7 +1277,7 @@ it("再照合に失敗した後の会話切替で前の再照合を再実行し�
     return new Response(JSON.stringify(url === "/conversations" ? [{ id: 99, title: "切替先", last_at: "", has_plan: false }] : []));
   }));
   const d = deferredSend();
-  const next = detail({ conversation: { ...detail().conversation, id: 99, title: "切替先" }, messages: [{ ...detail().messages[0], content: "新しい履歴" }] });
+  const next = detail({ conversation: { ...detail().conversation, id: 99, title: "切替先" }, messages: [{ ...detail().messages[0]!, content: "新しい履歴" }] });
   render(<ChatScreen onSend={d.onSend} loadConversation={async () => next} />);
   type("古い発話");
   fireEvent.click(getChatSend());
@@ -1363,7 +1363,7 @@ describe("思考中のブナ", () => {
     expect(screen.getByTestId("chat-thinking")).toHaveTextContent("ご要望を読んでいます…");
     expect(screen.getByTestId("beech-thinking")).toHaveAttribute("data-status", "thinking");
     for (const [tool, status] of [["search_knowledge", "searching", "鳥海の情報を探しています…"], ["grep_knowledge", "searching", "鳥海の情報を探しています…"], ["plan_day", "organizing", "プランを組み立てています…"], ["other", "thinking", "ご要望を読んでいます…"]]) {
-      act(() => d.handlers?.onToolStart?.({ id: tool, tool, label: "" }));
+      act(() => d.handlers?.onToolStart?.({ id: tool!, tool: tool!, label: "" }));
       expect(screen.getByTestId("beech-thinking")).toHaveAttribute("data-status", status);
       expect(screen.getByTestId("chat-thinking").querySelector('[role="status"]')).toHaveAttribute("aria-live", "polite");
     }

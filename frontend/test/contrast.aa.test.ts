@@ -16,7 +16,7 @@ function channel(v: number): number {
 function luminance(hex: string): number {
   const m = /^#([0-9a-f]{6})$/i.exec(hex.trim());
   if (!m) throw new Error(`hex 6桁のみ対応: ${hex}`);
-  const n = parseInt(m[1], 16);
+  const n = parseInt(m[1]!, 16);
   return (
     0.2126 * channel((n >> 16) & 0xff) +
     0.7152 * channel((n >> 8) & 0xff) +
@@ -36,8 +36,8 @@ function rootTokens(): Record<string, string> {
   const root = /:root\s*\{([\s\S]*?)\n\}/.exec(css);
   if (!root) throw new Error("theme.css に :root が見つからない");
   const tokens: Record<string, string> = {};
-  for (const m of root[1].matchAll(/(--[\w-]+)\s*:\s*(#[0-9a-f]{6})\s*;/gi)) {
-    tokens[m[1]] = m[2];
+  for (const m of root[1]!.matchAll(/(--[\w-]+)\s*:\s*(#[0-9a-f]{6})\s*;/gi)) {
+    tokens[m[1]!] = m[2]!;
   }
   return tokens;
 }
@@ -59,24 +59,24 @@ describe("本文・見出しインクは明色面すべてで AA(4.5:1) を満�
     "--foreground × %s (%s)",
     (_name, surface) => {
       expect(surface).toBeDefined();
-      expect(contrast(t["--foreground"], surface)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(t["--foreground"]!, surface!)).toBeGreaterThanOrEqual(4.5);
     },
   );
 
   it("テキストリンク色 --primary-active は canvas 上で AA を満たす", () => {
-    expect(contrast(t["--primary-active"], t["--background"])).toBeGreaterThanOrEqual(
+    expect(contrast(t["--primary-active"]!, t["--background"]!)).toBeGreaterThanOrEqual(
       4.5,
     );
   });
 
   it("無効ボタンのラベルと面は 3:1 以上", () => {
-    expect(contrast(t["--muted-foreground"], t["--primary-disabled"])).toBeGreaterThanOrEqual(3);
+    expect(contrast(t["--muted-foreground"]!, t["--primary-disabled"]!)).toBeGreaterThanOrEqual(3);
   });
 
   it("現在行の文字は濃い面上で4.5:1、時間軸は地に対して3:1以上", () => {
-    expect(contrast(t["--foreground"], t["--surface-cream-strong"])).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t["--foreground"]!, t["--surface-cream-strong"]!)).toBeGreaterThanOrEqual(4.5);
     for (const surface of ["--background", "--card"])
-      expect(contrast(t["--muted-soft"], t[surface])).toBeGreaterThanOrEqual(3);
+      expect(contrast(t["--muted-soft"]!, t[surface]!)).toBeGreaterThanOrEqual(3);
     expect(t["--surface-cream-strong"]).not.toBe(t["--surface-soft"]);
   });
 
@@ -99,7 +99,7 @@ describe("本文・見出しインクは明色面すべてで AA(4.5:1) を満�
     ["--accent-amber-text", "--background"],
   ];
   it.each(pairs)("%s × %s が AA を満たす", (fg, bg) => {
-    expect(contrast(t[fg], t[bg])).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t[fg]!, t[bg]!)).toBeGreaterThanOrEqual(4.5);
   });
 });
 

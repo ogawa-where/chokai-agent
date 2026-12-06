@@ -31,7 +31,7 @@ it("renders cards with image attribution and metadata and passes action and labe
   expect(screen.queryByText("写真はイメージ（AI 生成）")).toBeNull();
   expect(screen.getByRole("button", { name: "ほかの候補を見る" })).toHaveClass("experience-pill");
   fireEvent.click(screen.getByRole("button", { name: /土田牧場/ }));
-  expect(onAction).toHaveBeenCalledWith(question.options[0].action, "土田牧場");
+  expect(onAction).toHaveBeenCalledWith(question.options[0]!.action, "土田牧場");
 });
 it("shows no free-text button on experience cards even if free_text is set", () => {
   render(<ExperienceOptions question={{ ...question, free_text: true }} disabled={false} onAction={vi.fn()} />);
@@ -46,7 +46,7 @@ it("renders interest pills without images or duplicate question", () => {
   expect(document.querySelector("img")).toBeNull();
   expect(screen.queryByText(question.text)).toBeNull();
   fireEvent.click(button);
-  expect(onAction).toHaveBeenCalledWith(question.options[0].action, "土田牧場");
+  expect(onAction).toHaveBeenCalledWith(question.options[0]!.action, "土田牧場");
 });
 it("places options after assistant, hides conditions and posts an optimistic answer", async () => {
   let resolve!: (v: Response) => void;
@@ -63,10 +63,10 @@ it("places options after assistant, hides conditions and posts an optimistic ans
   expect(screen.getAllByTestId("chat-message-user").slice(-1)[0]).toHaveTextContent("土田牧場");
   await waitFor(() => expect(fetch.mock.calls.some(([url]) => url.endsWith("/plan"))).toBe(true));
   const call = fetch.mock.calls.find(([url]) => url.endsWith("/plan"))!;
-  expect(JSON.parse(call[1]!.body as string)).toEqual({ conversation_id: 12, action: question.options[0].action, answer: "土田牧場" });
+  expect(JSON.parse(call[1]!.body as string)).toEqual({ conversation_id: 12, action: question.options[0]!.action, answer: "土田牧場" });
   resolve(new Response(JSON.stringify({ plan: { ...plan(), status: "need_date", question: null, notes: ["いつ行きますか？"] } })));
   const next = await screen.findByTestId("inline-answer", {}, { timeout: 3000 });
-  expect(screen.getAllByTestId("chat-message-user").slice(-1)[0].compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getAllByTestId("chat-message-user").slice(-1)[0]!.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 it("removes a failed optimistic answer", async () => {
   render(<ChatScreen onSend={vi.fn()} loadLatest={async () => detail()} postPlan={vi.fn().mockRejectedValue(new Error("offline"))} />);
@@ -88,7 +88,7 @@ it("question answers send labels while condition rebuilds omit answer", async ()
   const postPlan = vi.fn().mockResolvedValue(payload);
   render(<ChatScreen onSend={vi.fn()} loadLatest={async () => detail(payload)} postPlan={postPlan} />);
   fireEvent.click(await screen.findByRole("button", { name: "車あり" }));
-  await waitFor(() => expect(postPlan).toHaveBeenCalledWith(12, payload.question!.options[0].action, "車あり"));
+  await waitFor(() => expect(postPlan).toHaveBeenCalledWith(12, payload.question!.options[0]!.action, "車あり"));
   expect(screen.getAllByTestId("chat-message-user").slice(-1)[0]).toHaveTextContent("車あり");
   await waitFor(() => expect(screen.getByTestId("condition-summary")).toBeEnabled());
   openConditionRow("car");
@@ -207,7 +207,7 @@ it("shows no photo credit even with multiple cards", async () => {
   const { setCurrentLang } = await import("../src/app/lib/i18n");
   setCurrentLang("ja");
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ "ACT-0001": {} }) }));
-  render(<ExperienceOptions question={{ ...question, options: [question.options[0], { ...question.options[0], label: "別の体験" }] }} disabled={false} onAction={vi.fn()} />);
+  render(<ExperienceOptions question={{ ...question, options: [question.options[0]!, { ...question.options[0]!, label: "別の体験" }] }} disabled={false} onAction={vi.fn()} />);
   await vi.waitFor(() => expect(document.querySelectorAll("img")).toHaveLength(2));
   expect(screen.queryByText("写真はイメージ（AI 生成）")).toBeNull();
 });
