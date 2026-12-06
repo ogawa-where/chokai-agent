@@ -39,17 +39,17 @@ export function interiorPoint(geometry: Geometry): [number, number] {
     geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
   let best = { x: 0, y: 0, distance: -Infinity };
   for (const rings of polygons) {
-    const scale = Math.cos((rings[0][0][1] * Math.PI) / 180);
-    const projected = rings.map((ring) => ring.map((p) => [p[0] * scale, p[1]]));
-    const xs = projected[0].map((p) => p[0]),
-      ys = projected[0].map((p) => p[1]);
+    const scale = Math.cos((rings[0]![0]![1]! * Math.PI) / 180);
+    const projected = rings.map((ring) => ring.map<[number, number]>((p) => [p[0]! * scale, p[1]!]));
+    const xs = projected[0]!.map((p) => p[0]),
+      ys = projected[0]!.map((p) => p[1]);
     const distance = (x: number, y: number) => {
       let inside = false,
         nearest = Infinity;
       for (const ring of projected)
         for (let i = 0; i < ring.length; i++) {
-          const a = ring[i],
-            b = ring[(i + 1) % ring.length];
+          const a = ring[i]!,
+            b = ring[(i + 1) % ring.length]!;
           if (
             a[1] > y !== b[1] > y &&
             x < a[0] + ((y - a[1]) * (b[0] - a[0])) / (b[1] - a[1])

@@ -10,7 +10,7 @@ export function splitInlineSources(text: string): { body: string; sources: strin
   const collect = (value: string) => {
     for (const entry of value.split(/[、，;；／]/)) {
       const path = entry.replace(/\*\*/g, "").trim().split(/\s*>\s*/);
-      const doc = path[0].replace(/\.md$/i, "").replace(/^(\d+)_(.*)$/, "$1編 $2");
+      const doc = path[0]!.replace(/\.md$/i, "").replace(/^(\d+)_(.*)$/, "$1編 $2");
       const label = [doc, ...(path.length > 1 ? [path[path.length - 1]] : [])].filter(Boolean).join(" > ");
       if (label && !sources.includes(label)) sources.push(label);
     }
@@ -40,6 +40,6 @@ export function splitInlineSources(text: string): { body: string; sources: strin
     body = body.replace(/[ \t]{2,}/g, " ").replace(/[ \t]+([。、，,.!?！？])/g, "$1")
       .replace(/[（(][ \t]*[）)]/g, "").replace(/[ \t]+$/gm, "").replace(/\n+$/, "");
   }
-  body = body.replace(/\uE000(\d+)\uE000/g, (_, index: string) => code[Number(index)]);
+  body = body.replace(/\uE000(\d+)\uE000/g, (_, index: string) => code[Number(index)]!);
   return { body, sources };
 }

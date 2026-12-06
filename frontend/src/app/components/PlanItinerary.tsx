@@ -154,7 +154,7 @@ export function PlanItinerary({
             </div>
           )}
           {periods.map((g) => (
-            <div key={`${g.slot}-${g.items[0].start}`}>
+            <div key={`${g.slot}-${g.items[0]!.start}`}>
               <h3 className="slot-heading timeline-heading">{g.heading}</h3>
               <div className="flex flex-col">
                 {g.items.map((s) => {
@@ -463,11 +463,11 @@ function LunchDetails({
   const lunch = slot.lunch;
   if (!lunch) return null;
   const choose = (index: number) => {
-    if (!busy && !lunch.options[index].selected)
+    if (!busy && !lunch.options[index]!.selected)
       onAction({
         kind: "set_condition",
         key: "lunch_position",
-        value: lunch.options[index].position,
+        value: lunch.options[index]!.position,
       });
   };
   return (

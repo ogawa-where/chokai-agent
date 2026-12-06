@@ -13,7 +13,7 @@ const rule = (css: string, selector: string) => {
 
 it("注意行には左の色線を付けず、案の比較差分だけで使う", () => {
   const stripes = [...plan.matchAll(/([^{}]+)\{[^{}]*border-left:\s*3px[^{}]*\}/g)];
-  expect(stripes.map(m => m[1].replace(/\/\*[\s\S]*?\*\//g, "").trim())).toEqual([".proposal-comparison .proposal-line", ".proposal-comparison .proposal-changed"]);
+  expect(stripes.map(m => m[1]!.replace(/\/\*[\s\S]*?\*\//g, "").trim())).toEqual([".proposal-comparison .proposal-line", ".proposal-comparison .proposal-changed"]);
   expect(plan).not.toContain('data-slot="lunch"');
   expect(rule(plan, ".slot-layout, .summary-row")).toContain("grid-template-columns: 3.5em minmax(0, 1fr)");
 });
@@ -102,7 +102,7 @@ it("ズームは枠なしの縦並びと44px・四隅12pxのボタンにする",
     }
     expect(block(selector + " a.leaflet-disabled")).toContain("color: var(--muted-foreground);");
   }
-  expect(plan.indexOf(selectors[0])).toBeLessThan(plan.indexOf("@layer"));
+  expect(plan.indexOf(selectors[0]!)).toBeLessThan(plan.indexOf("@layer"));
   const focus = rule(plan, ".composer:has(:focus-visible)");
   expect(focus).toContain("outline: 2px solid var(--ring);");
   expect(focus).toContain("outline-offset: 2px;");

@@ -60,7 +60,7 @@ async function start(onFailure = vi.fn(), signal?: AbortSignal) {
 it("描画成功時に worker と出典を設定し、破棄時に取り除く", async () => {
   const { pending } = await start();
   expect(fake.container.style.opacity).toBe("0");
-  fake.handlers.load();
+  fake.handlers.load!();
   const result = await pending;
   expect(fake.setWorkerUrl).toHaveBeenCalledWith("/worker.mjs");
   expect(fake.create).toHaveBeenCalledWith(expect.objectContaining({ interactive: false, attributionControl: false }));
@@ -71,7 +71,7 @@ it("描画成功時に worker と出典を設定し、破棄時に取り除く",
 });
 it.each(["error", "webglcontextlost"])("初回描画前の %s で層を外す", async event => {
   const { pending } = await start();
-  fake.handlers[event]();
+  fake.handlers[event]!();
   expect(await pending).toBeNull();
   expect(fake.layer.remove).toHaveBeenCalledOnce();
 });
@@ -84,9 +84,9 @@ it("初回描画が8秒以内に来なければ層を外す", async () => {
 });
 it("描画後の context lost も呼び手に伝える", async () => {
   const { pending, onFailure } = await start();
-  fake.handlers.load();
+  fake.handlers.load!();
   await pending;
-  fake.handlers.webglcontextlost();
+  fake.handlers.webglcontextlost!();
   expect(fake.layer.remove).toHaveBeenCalledOnce();
   expect(onFailure).toHaveBeenCalledOnce();
 });

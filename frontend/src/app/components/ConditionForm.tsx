@@ -91,15 +91,15 @@ export function ConditionForm({
     const result: string[] = [...liked];
     for (const item of pending.filter(i => i.key === "interest")) {
       const [id, mode] = String(item.value).split(":");
-      const index = result.indexOf(id);
+      const index = result.indexOf(id!);
       if (mode === "neutral") { if (index >= 0) result.splice(index, 1); }
-      else if (index < 0) result.push(id);
+      else if (index < 0) result.push(id!);
     }
     return result;
   });
   const [clearedAvoid, setClearedAvoid] = useState<string[]>(() => pending
     .filter(i => i.key === "interest" && String(i.value).endsWith(":neutral"))
-    .map(i => String(i.value).split(":")[0]).filter(id => INTEREST_TAGS.some(tag => tag.id === id && plan.plan_state.interests[tag.id]?.avoid)));
+    .map(i => String(i.value).split(":")[0]!).filter(id => INTEREST_TAGS.some(tag => tag.id === id && plan.plan_state.interests[tag.id]?.avoid)));
   const set = (key: string, value: Value) =>
     setValues((old) => ({ ...old, [key]: value }));
   const option = (key: string, value: Value, label: string) => (
@@ -129,7 +129,7 @@ export function ConditionForm({
       onChange={(e) => {
         if (e.target.value) {
           const [h, m] = e.target.value.split(":").map(Number);
-          set(key, h * 60 + m);
+          set(key, h! * 60 + m!);
         }
       }}
     />
@@ -137,10 +137,10 @@ export function ConditionForm({
   const apply = () => {
     let action: PlanAction;
     if (kind === "areas") {
-      action = { kind: "set_condition", key: "areas", value: values.areas };
+      action = { kind: "set_condition", key: "areas", value: values.areas! };
     } else if (kind === "date" || kind === "car" || kind === "effort") {
       const key = kind === "date" ? "visit_date" : kind === "car" ? "has_car" : "effort";
-      action = { kind: "set_condition", key, value: values[key] };
+      action = { kind: "set_condition", key, value: values[key]! };
     } else {
       const keys =
         kind === "origin" ? ["origin", "return_trip"] : kind === "time"
@@ -177,7 +177,7 @@ export function ConditionForm({
                 value:
                   key === "start_time" && values[key] === "now"
                     ? new Date().getHours() * 60 + new Date().getMinutes()
-                    : values[key],
+                    : values[key]!,
               }));
       if (!items.length && !pending.some(i => i.key === "interest")) {
         onClose();

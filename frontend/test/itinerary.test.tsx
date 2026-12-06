@@ -16,25 +16,25 @@ describe("行程だけのプラン", () => {
     );
     expect(screen.queryByTestId("plan-assumptions")).toBeNull();
     expect(screen.queryByRole("link")).toBeNull();
-    const card = screen.getAllByTestId("plan-slot-card")[2];
-    expect(card).toHaveTextContent(plan.slots[2].title);
-    expect(card.closest('[data-testid="timeline-row"]')).toHaveTextContent(plan.slots[2].start);
-    expect(card).toHaveTextContent(plan.slots[2].reason!.clauses![0]);
+    const card = screen.getAllByTestId("plan-slot-card")[2]!;
+    expect(card).toHaveTextContent(plan.slots[2]!.title);
+    expect(card.closest('[data-testid="timeline-row"]')).toHaveTextContent(plan.slots[2]!.start);
+    expect(card).toHaveTextContent(plan.slots[2]!.reason!.clauses![0]!);
     expect(within(card).getByTestId("plan-verdict")).toBeInTheDocument();
     expect(within(card).queryByTestId("plan-notice")).toBeNull();
     fireEvent.click(within(card).getByRole("button"));
     fireEvent.click(screen.getByRole("button", { name: /詳しく見る|View details/ }));
-    const sheet = screen.getByRole("dialog", { name: plan.slots[2].title });
+    const sheet = screen.getByRole("dialog", { name: plan.slots[2]!.title });
     expect(within(sheet).getAllByTestId("plan-notice").length).toBeGreaterThan(0);
     expect(within(sheet).getAllByRole("link").length).toBeGreaterThan(0);
     fireEvent.click(
       within(sheet).getByRole("button", { name: lang === "ja" ? /を外す$/ : /Remove/ }),
     );
     const reasons = screen.getByTestId("plan-remove-reasons");
-    fireEvent.click(within(reasons).getAllByRole("button")[0]);
+    fireEvent.click(within(reasons).getAllByRole("button")[0]!);
     expect(onAction).toHaveBeenCalledWith({
       kind: "remove",
-      activity_id: plan.slots[2].activity_id,
+      activity_id: plan.slots[2]!.activity_id,
       reason: "not_interested",
     });
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -42,7 +42,7 @@ describe("行程だけのプラン", () => {
   it("中止を強調し、件数の行から全文を読む", () => {
     const p = {
       ...plan,
-      day_checks: [{ ...plan.day_checks[0], level: "stop" as const }],
+      day_checks: [{ ...plan.day_checks[0]!, level: "stop" as const }],
     };
     render(
       <LangProvider initial="ja">
@@ -54,15 +54,15 @@ describe("行程だけのプラン", () => {
     expect(line).not.toHaveTextContent("入れなかった体験");
     expect(line).toHaveAttribute("data-level", "stop");
     fireEvent.click(line);
-    expect(screen.getByRole("dialog")).toHaveTextContent(p.day_checks[0].what);
+    expect(screen.getByRole("dialog")).toHaveTextContent(p.day_checks[0]!.what);
     // 入れなかった体験は画面に出さない（データは残し、聞かれたら答える）
     expect(screen.queryByTestId("plan-excluded")).toBeNull();
-    expect(screen.getByRole("dialog")).not.toHaveTextContent(p.excluded[0].title);
+    expect(screen.getByRole("dialog")).not.toHaveTextContent(p.excluded[0]!.title);
   });
   it("入れなかった体験の中止だけでは赤くせず、当日の注意だけを開いて出す", () => {
     const p = {
       ...plan,
-      day_checks: [{ ...plan.day_checks[0], level: "check" as const }],
+      day_checks: [{ ...plan.day_checks[0]!, level: "check" as const }],
       excluded: plan.excluded.map((x) => ({
         ...x,
         reason: { ...x.reason, level: "stop" as const },
@@ -81,7 +81,7 @@ describe("行程だけのプラン", () => {
   });
   it("個別の注意が0件でも当日の確認を残し、昼食は時刻付きの行", () => {
     const lunch = {
-      ...plan.slots[0],
+      ...plan.slots[0]!,
       no: 0,
       kind: "lunch_placeholder" as const,
       activity_id: null,
@@ -109,7 +109,7 @@ describe("行程だけのプラン", () => {
       lang === "ja" ? "雨" : "Rain"),
     );
     fireEvent.click(
-      within(screen.getAllByTestId("plan-slot-card")[2]).getByRole("button"),
+      within(screen.getAllByTestId("plan-slot-card")[2]!).getByRole("button"),
     );
     fireEvent.click(screen.getByRole("button", { name: /詳しく見る|View details/ }));
     const sheet = screen.getByRole("dialog");
@@ -133,13 +133,13 @@ it("地図の注記以外の注意（冬の通行止めなど）は行程に残�
 it("要確認の判定は、詳細にも理由の1行を出す", () => {
   const plan = structuredClone(fixture) as unknown as PlanPayload;
   const i = plan.slots.findIndex((s) => s.kind === "activity");
-  plan.slots[i] = { ...plan.slots[i], verdict: "check", notices: [], access_notes: [] };
+  plan.slots[i] = { ...plan.slots[i]!, verdict: "check", notices: [], access_notes: [] };
   render(
     <LangProvider initial="ja">
       <PlanItinerary plan={plan} onAction={vi.fn()} />
     </LangProvider>,
   );
-  const card = screen.getAllByTestId("plan-slot-card")[i];
+  const card = screen.getAllByTestId("plan-slot-card")[i]!;
   fireEvent.click(within(card).getByRole("button"));
     fireEvent.click(screen.getByRole("button", { name: /詳しく見る|View details/ }));
   expect(screen.getByTestId("plan-verdict-detail")).toHaveTextContent("当日の確認が必要です");
@@ -147,13 +147,13 @@ it("要確認の判定は、詳細にも理由の1行を出す", () => {
 it("英語の要確認の理由はコロンを半角にする", () => {
   const plan = structuredClone(fixture) as unknown as PlanPayload;
   const i = plan.slots.findIndex((s) => s.kind === "activity");
-  plan.slots[i] = { ...plan.slots[i], verdict: "check", notices: [], access_notes: [] };
+  plan.slots[i] = { ...plan.slots[i]!, verdict: "check", notices: [], access_notes: [] };
   render(
     <LangProvider initial="en">
       <PlanItinerary plan={plan} onAction={vi.fn()} />
     </LangProvider>,
   );
-  fireEvent.click(within(screen.getAllByTestId("plan-slot-card")[i]).getByRole("button"));
+  fireEvent.click(within(screen.getAllByTestId("plan-slot-card")[i]!).getByRole("button"));
     fireEvent.click(screen.getByRole("button", { name: /詳しく見る|View details/ }));
   expect(screen.getByTestId("plan-verdict-detail")).toHaveTextContent(
     "Check: Needs checking on the day",
@@ -171,11 +171,11 @@ describe("嗜好に結びついた理由", () => {
       ? [{ key: "interest", label: "滝・湧水" }, { key: "effort", label: "らく" }]
       : [{ key: "interest", label: "Waterfalls & springs" }, { key: "effort", label: "Easy" }];
     const text = clauses.join(lang === "ja" ? "。" : ". ");
-    p.slots[0].reason = { code: "interest", text, clauses, fits, codes: ["interest", "effort"] };
+    p.slots[0]!.reason = { code: "interest", text, clauses, fits, codes: ["interest", "effort"] };
     render(<LangProvider initial={lang}><PlanItinerary plan={p} onAction={vi.fn()} /></LangProvider>);
-    const card = screen.getAllByTestId("plan-slot-card")[0];
-    expect(within(card).getByText(clauses[0])).toHaveClass("line-clamp-2");
-    expect(card).not.toHaveTextContent(clauses[1]);
+    const card = screen.getAllByTestId("plan-slot-card")[0]!;
+    expect(within(card).getByText(clauses[0]!)).toHaveClass("line-clamp-2");
+    expect(card).not.toHaveTextContent(clauses[1]!);
     expect(within(card).queryByTestId("plan-reason-fits")).toBeNull();
     fireEvent.click(within(card).getByRole("button"));
     fireEvent.click(screen.getByRole("button", { name: /詳しく見る|View details/ }));
@@ -191,8 +191,8 @@ describe("嗜好に結びついた理由", () => {
   it.each(["ja", "en"] as const)("%s: 古い理由と空の句・条件でも表示できる", (lang) => {
     const p = structuredClone(plan);
     const text = lang === "ja" ? "所要時間が行程に収まるので" : "Fits the time available";
-    p.slots[0].reason = { code: "none", text };
-    p.slots[1].reason = { code: "none", text, clauses: [], fits: [], codes: [] };
+    p.slots[0]!.reason = { code: "none", text };
+    p.slots[1]!.reason = { code: "none", text, clauses: [], fits: [], codes: [] };
     render(<LangProvider initial={lang}><PlanItinerary plan={p} onAction={vi.fn()} /></LangProvider>);
     for (const card of screen.getAllByTestId("plan-slot-card").slice(0, 2)) {
       expect(card).toHaveTextContent(text);
@@ -226,8 +226,8 @@ it("活動・移動・昼食の全行に開始時刻の列がある", () => {
   const rows = screen.getAllByTestId("plan-slot-card");
   expect(rows).toHaveLength(plan.slots.length);
   rows.forEach((row, i) => {
-    expect(row.closest('[data-testid="timeline-row"]')?.querySelector("time")?.textContent).toBe(plan.slots[i].start);
-    expect(row).toHaveTextContent(plan.slots[i].title);
+    expect(row.closest('[data-testid="timeline-row"]')?.querySelector("time")?.textContent).toBe(plan.slots[i]!.start);
+    expect(row).toHaveTextContent(plan.slots[i]!.title);
     const no = row.querySelector(".slot-no");
     if (no) expect(no).toHaveAttribute("aria-hidden", "true");
   });
@@ -235,8 +235,8 @@ it("活動・移動・昼食の全行に開始時刻の列がある", () => {
 
 it("長い題名も全文を残し、注意札とは別の行に置く", () => {
   render(<LangProvider initial="ja"><PlanItinerary plan={plan} onAction={vi.fn()} /></LangProvider>);
-  const title = screen.getByText(plan.slots[0].title, { selector: ".slot-title" });
-  expect(title.textContent).toBe(plan.slots[0].title);
+  const title = screen.getByText(plan.slots[0]!.title, { selector: ".slot-title" });
+  expect(title.textContent).toBe(plan.slots[0]!.title);
   expect(title.parentElement).toHaveClass("slot-title-row");
   expect(title.className).not.toMatch(/line-clamp|truncate/);
 });

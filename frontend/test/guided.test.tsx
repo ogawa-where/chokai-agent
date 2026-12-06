@@ -30,7 +30,7 @@ it.each(["ja", "en"] as const)("%s: inline date/time and question send structure
   expect(onAction).toHaveBeenLastCalledWith({ kind: "set_conditions", items: [{ key: "start_time", value: 780 }, { key: "end_time", value: 960 }] }, lang === "ja" ? "13時から16時まで" : "From 13:00 to 16:00");
   rerender(<QuestionCard question={question} disabled={false} onAction={onAction} />);
   fireEvent.click(screen.getByRole("button", { name: "車なし" }));
-  expect(onAction).toHaveBeenLastCalledWith(question.options[0].action, "車なし");
+  expect(onAction).toHaveBeenLastCalledWith(question.options[0]!.action, "車なし");
   expect(screen.getByTestId("chat-question")).toHaveTextContent(lang === "ja" ? "自由に書く" : "Write my own");
 });
 
@@ -90,7 +90,7 @@ it("keeps inline answers after the latest text-only reply during intake", async 
   await waitFor(() => expect(screen.getAllByTestId("chat-message-assistant")).toHaveLength(2));
   const cards = screen.getAllByTestId("inline-answer");
   expect(cards).toHaveLength(1);
-  expect(screen.getAllByTestId("chat-message-assistant")[1].compareDocumentPosition(cards[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getAllByTestId("chat-message-assistant")[1]!.compareDocumentPosition(cards[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 it.each(["ja", "en"] as const)("%s: forecast heading and no weather switch chips", (lang) => {
@@ -119,7 +119,7 @@ it("question selections post the exact supplied action and show the next questio
   await waitFor(() => expect(within(screen.getByTestId("chat-question")).getByRole("button", { name: "車なし" })).toBeEnabled());
   fireEvent.click(within(screen.getByTestId("chat-question")).getByRole("button", { name: "車なし" }));
   await screen.findByText("山歩きは？");
-  expect(postPlan).toHaveBeenCalledWith(8, question.options[0].action, "車なし");
+  expect(postPlan).toHaveBeenCalledWith(8, question.options[0]!.action, "車なし");
   expect(screen.getAllByTestId("chat-question")).toHaveLength(1);
   expect(screen.getAllByTestId("chat-message-user").slice(-1)[0]).toHaveTextContent("車なし");
   expect(screen.queryByTestId("chat-plan-anchor")).toBeNull();
@@ -267,7 +267,7 @@ it("dispatches turn identity and server done before the SSE transport closes", a
   expect(onTurn).toHaveBeenCalledWith({ user_message_id: 42 });
   stream.close();
   await expect(result).resolves.toEqual(done);
-  expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body))).toEqual({ conversation_id: 8, message: "相談", client_turn_id: expect.any(String) });
+  expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0]![1]?.body))).toEqual({ conversation_id: 8, message: "相談", client_turn_id: expect.any(String) });
 });
 
 it("stop after the done event but before transport close keeps the answered turn", async () => {
@@ -319,7 +319,7 @@ it("sends the same client turn id supplied by the composer", async () => {
   )));
   vi.stubGlobal("fetch", fetchMock);
   await sendChatStream("相談", null, { clientTurnId: "client-known-turn" });
-  expect(JSON.parse(String(fetchMock.mock.calls[0][1].body))).toEqual({
+  expect(JSON.parse(String(fetchMock.mock.calls[0]![1].body))).toEqual({
     conversation_id: null, message: "相談", client_turn_id: "client-known-turn",
   });
 });
@@ -413,9 +413,9 @@ it("直しの案は空の吹き出しと自由入力の案内を出さず、acti
   expect(card.querySelector("p")).toBeNull();
   expect(within(card).getAllByRole("button")).toHaveLength(2);
   fireEvent.click(within(card).getByRole("button", { name: "延ばす" }));
-  expect(onAction).toHaveBeenLastCalledWith(edit.options[0].action, "延ばす");
+  expect(onAction).toHaveBeenLastCalledWith(edit.options[0]!.action, "延ばす");
   fireEvent.click(within(card).getByRole("button", { name: "このままで" }));
-  expect(onAction).toHaveBeenLastCalledWith(edit.options[1].action, "このままで");
+  expect(onAction).toHaveBeenLastCalledWith(edit.options[1]!.action, "このままで");
   expect(screen.getByTestId("plan-chips").querySelectorAll(".plan-correction-link")).toHaveLength(0);
   expect(screen.getByRole("button", { name: "質問だけ" })).toBeVisible();
 });

@@ -38,15 +38,15 @@ it("主要CSSに旧パレットを残さない", () => {
 });
 
 const tokens = (text: string) => Object.fromEntries([...text.matchAll(/(--[\w-]+):\s*(#[a-f\d]{6});/gi)].map(m => [m[1], m[2]]));
-const luminance = (hex: string) => hex.slice(1).match(/../g)!.map(v => parseInt(v, 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
+const luminance = (hex: string) => hex.slice(1).match(/../g)!.map(v => parseInt(v, 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i]!, 0);
 const contrast = (a: string, b: string) => {
   const values = [luminance(a), luminance(b)].sort((a, b) => b - a);
-  return (values[0] + .05) / (values[1] + .05);
+  return (values[0]! + .05) / (values[1]! + .05);
 };
 const theme = read(path.join(src, "styles/theme.css"));
 const variants = [theme.match(/:root\s*\{([\s\S]*?)\n\}/)![1], theme.match(/\.dark\s*\{([\s\S]*?)\n\}/)![1], read(path.join(src, "styles/dark.css"))];
 it.each(variants.map((value, i) => [i, value] as const))("明暗の文字と入力枠のAA (%s)", (_i, value) => {
-  const t = tokens(value);
+  const t = tokens(value!);
   for (const ink of ["--foreground", "--body", "--body-strong", "--muted-foreground", "--muted-soft", "--primary"]) {
     for (const surface of ["--background", "--surface-soft", "--card"]) {
       expect(contrast(t[ink], t[surface]), `${ink} / ${surface}`).toBeGreaterThanOrEqual(4.5);
@@ -57,7 +57,7 @@ it.each(variants.map((value, i) => [i, value] as const))("明暗の文字と入�
 });
 
 it.each(variants.map((value, i) => [i, value] as const))("条件と番号の文字・選択枠は明暗でAA (%s)", (_i, value) => {
-  const t = tokens(value);
+  const t = tokens(value!);
   for (const surface of ["--accent-soft", "--condition-hover"]) expect(contrast(t["--accent-soft-foreground"], t[surface])).toBeGreaterThanOrEqual(4.5);
   for (const surface of ["--card", "--accent-soft", "--condition-hover"]) expect(contrast(t["--primary"], t[surface])).toBeGreaterThanOrEqual(3);
 });

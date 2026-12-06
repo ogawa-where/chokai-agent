@@ -169,7 +169,7 @@ describe("短い枠の注記", () => {
     const notes = screen.getAllByTestId("plan-free-note");
     expect(notes).toHaveLength(1);
     expect(notes[0]).toHaveTextContent(FREE_NOTE);
-    const firstCard = screen.getAllByTestId("plan-slot-card")[0];
+    const firstCard = screen.getAllByTestId("plan-slot-card")[0]!;
     expect(within(firstCard).getByTestId("plan-free-note")).toBeInTheDocument();
   });
 
