@@ -22,7 +22,7 @@ from app.usecases.chat_turn import (
     stream_chat_turn,
     summarize_tool_output,
 )
-from tests.chat_fakes import ANSWER, SEARCH_STEP, ScriptedChatModel, collect, kinds, only, store  # noqa: F401
+from tests.chat_fakes import ANSWER, SEARCH_STEP, ScriptedChatModel, collect, kinds, only, store
 from tests.test_tools import FakeStore, hit
 
 # --- SSE イベント列（04編 §2.2）----------------------------------------------

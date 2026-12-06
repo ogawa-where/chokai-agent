@@ -2,6 +2,8 @@
 import re
 from datetime import datetime
 
+from app.usecases.planning.dates import JST
+
 PATTERNS = {
     'quiet': r'人が多い.*苦手|混(?:んで|雑).*避けたい|人混み.*苦手|静かに過ごしたい|静かな.*(?:好き|いい)|quieter day|less touristy|avoid (?:the )?crowds|prefer quiet|(?:not (?:very )?comfortable|uncomfortable) in crowded places',
     'less_walking': r'歩く.*少なめ|あまり歩きたくない|歩き.*(?:少なめ|控えめ)|長く歩く.*避けたい|rather not walk (?:too )?much|not too much walking|prefer less walking|keep walking to a minimum',
@@ -77,7 +79,6 @@ def duration_text(minutes, en):
 
 
 def rebuild_preferences(turn, keys, data):
-    from app.usecases.planning.dates import JST
     from app.usecases.planning.edits import activities, describe_change, push_edit, title
     from app.usecases.planning.engine import plan
     shown = turn.latest or turn.plan_payload
@@ -104,7 +105,7 @@ def rebuild_preferences(turn, keys, data):
             data.value_tags.get(aid, {}).get('rest', 0), aid))
         removed.update(optional[:len(retained) - max(2, len(protected))])
         retained = set(current) - removed
-    st.day.include = {a: 'any' for a in sorted(retained)}
+    st.day.include = dict.fromkeys(sorted(retained), 'any')
     st.day.edit_protected = sorted(protected)
     st.day.keep_only = sorted(retained)
     st.day.counts = {period: sum(slot.slot.split('#')[0] == period for aid, slot in current.items() if aid in retained)

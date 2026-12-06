@@ -41,7 +41,7 @@ class ProfileState:
                 response = await client.get(settings.model_switcher_url.rstrip("/") + "/status")
                 response.raise_for_status()
                 return response.json()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - 切替機の状態取得に失敗したらエラー内容を返す
             return {"error": f"{type(exc).__name__}: {exc}"}
 
     async def status(self, settings):
@@ -83,7 +83,7 @@ class ProfileState:
             await repos.set_setting("llm_profile", {"active": target, "switched_at": switched_at})
             self.last_switched_at, self.last_error = switched_at, None
             status = "done"
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - 切替の失敗は元のモデルへ戻してエラーを記録する
             self.active = original
             error = f"{type(exc).__name__}: {exc}"[:500]
             self.last_error = error

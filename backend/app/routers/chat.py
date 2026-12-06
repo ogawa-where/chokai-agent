@@ -31,6 +31,8 @@ from app.usecases.conversation_titles import retitle
 from app.usecases.i18n import t
 from app.usecases.llm_pool import endpoint_turn
 from app.usecases.plan_day import PlanTurn
+from app.usecases.planning.progress import with_progress
+from app.usecases.thought import chat_turn_thought
 
 logger = logging.getLogger(__name__)
 
@@ -126,7 +128,6 @@ async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings,
         user_text=user_text)
     stream = stream_chat_turn(prep.messages, settings=settings, plan_state=prep.plan_state,
                               plan_payload=prep.plan_payload, plan_turn=plan_turn)
-    from app.usecases.planning.progress import with_progress
     stream = with_progress(stream)
     try:
         turn_data = {"user_message_id": prep.user_message_id}
@@ -160,7 +161,6 @@ async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings,
                         data = payload.model_dump(mode="json")
                         event = {**event, "data": data}
                     elif name == "done":
-                        from app.usecases.thought import chat_turn_thought
                         thought = chat_turn_thought(record.tools, record.payload, prep.plan_payload,
                                                     settings, prep.lang, avoid=avoid, user_text=user_text)
                         data = {**data, "thought": thought, "elapsed_ms": max(0, int((monotonic() - started) * 1000))}
@@ -172,7 +172,7 @@ async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings,
                         event = {**event, "data": data}
                         await conversations.record_answer(repos, prep, "".join(record.parts), record.meta(data))
                         record.answer_saved = True
-                except Exception:  # noqa: BLE001 - 保存の失敗は既存の error イベントで返す
+                except Exception:  # 保存の失敗は既存の error イベントで返す
                     logger.exception("会話の保存に失敗したためターンを打ち切った")
                     yield format_sse({"event": "error",
                                       "data": ErrorEvent(message=ERROR_GENERIC, recoverable=True,

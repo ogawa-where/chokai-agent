@@ -32,16 +32,16 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "backend"))
 sys.path.insert(0, str(REPO / "backend" / "tests"))
 
-from planning_fakes import NOW, fair, rain  # noqa: E402
+from planning_fakes import NOW, fair, rain
 
-from app.crud.activity_store import get_planning_data  # noqa: E402
-from app.schemas.plan import Interest, PlanAction, PlanState  # noqa: E402
-from app.usecases.planning import assemble as asm  # noqa: E402
-from app.usecases.planning import preferences as prefs  # noqa: E402
-from app.usecases.planning import scoring  # noqa: E402
-from app.usecases.planning.context import PlanContext  # noqa: E402
-from app.usecases.planning.engine import plan  # noqa: E402
-from app.usecases.planning.gates import evaluate  # noqa: E402
+from app.crud.activity_store import get_planning_data
+from app.schemas.plan import Interest, PlanAction, PlanState
+from app.usecases.planning import assemble as asm
+from app.usecases.planning import preferences as prefs
+from app.usecases.planning import scoring
+from app.usecases.planning.context import PlanContext
+from app.usecases.planning.engine import plan
+from app.usecases.planning.gates import evaluate
 
 TAGS = ("mountain", "wetland_forest", "water", "faith_history", "food", "onsen", "snow", "drive_cycle")
 CAP = 10

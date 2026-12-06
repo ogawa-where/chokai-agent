@@ -32,7 +32,9 @@ from langchain_core.tools import tool
 from pydantic import BaseModel, Field, ValidationError
 
 from app.core.settings import Settings, get_settings
+from app.crud.knowledge_store import block_ranges, corpus_files, parse_sections
 from app.schemas.knowledge import SearchHit
+from app.usecases.lang import EN, answer_language
 from app.usecases.plan_day import (
     PLAN_DAY_SCHEMA,
     PlanDayArgs,
@@ -185,7 +187,6 @@ def _fit(payload: dict, items_key: str, limit: int) -> str:
 def _finalize(payload: dict, items_key: str, ctx: ToolContext) -> str:
     """上限に収めたうえで budget_remaining を実値に差し替える（03編 §3）。"""
     limit = max(600, min(ctx.settings.tool_result_max_chars, ctx.budget_remaining))
-    from app.usecases.lang import EN, answer_language
     if ctx.plan_turn and (ctx.plan_turn.lang == "en" or (ctx.plan_turn.user_text and answer_language(ctx.plan_turn.user_text) == EN)):
         from app.crud.activity_store import get_planning_data
         data = get_planning_data(ctx.settings)
@@ -246,7 +247,7 @@ def _known_names() -> frozenset[str]:
             from app.usecases.answer_check import fact_name_groups
 
             _NAMES = frozenset(n for g in fact_name_groups(get_planning_data()) for n in g)
-        except Exception:  # noqa: BLE001 - 名前が読めなければ繰り上げをしない
+        except Exception:  # 名前が読めなければ繰り上げをしない
             logger.exception("場所・施設の名前を読めなかった（検索の繰り上げをしない）")
             _NAMES = frozenset()
     return _NAMES
@@ -366,7 +367,6 @@ class CorpusSection:
 def _corpus_sections_cached(key: tuple[tuple[str, float], ...]) -> tuple[CorpusSection, ...]:
     from pathlib import Path
 
-    from app.crud.knowledge_store import parse_sections
 
     out: list[CorpusSection] = []
     for path, _mtime in key:
@@ -388,7 +388,6 @@ _corpus_cache: dict[tuple, tuple[CorpusSection, ...]] = {}
 
 def corpus_sections(settings: Settings) -> tuple[CorpusSection, ...]:
     """ナレッジの節（###・## 単位。検索と同じ編の範囲）。ファイルの更新時刻が変われば読み直す。"""
-    from app.crud.knowledge_store import corpus_files
 
     key = tuple((str(p), p.stat().st_mtime) for p in corpus_files(settings))
     if key not in _corpus_cache:
@@ -676,7 +675,6 @@ def _place_terms_of(texts: list[str]) -> list[str]:
 
 def rare_term_hit(term: str, settings: Settings, place_terms: list[str]) -> SearchHit | None:
     """term を含む節の、その語のまわり（表なら見出し行＋その行）を1件。問いの場所に触れた節を優先する。"""
-    from app.crud.knowledge_store import block_ranges
 
     best: tuple[tuple[int, int, int], SearchHit] | None = None
     for n, sec in enumerate(corpus_sections(settings)):
@@ -722,7 +720,7 @@ def add_rare_term_hits(hits: list[SearchHit], k: int, queries: list[str], questi
     texts = [q for q in [question, *queries] if q]
     try:
         terms = rare_terms(texts, settings)
-    except Exception:  # noqa: BLE001 - ナレッジが読めなければ補わない
+    except Exception:  # ナレッジが読めなければ補わない
         logger.exception("search_knowledge: 珍しい語を調べられなかった")
         return hits, []
     if not terms:
@@ -789,7 +787,7 @@ def _search_each(ctx: ToolContext, queries: list[str], k: int) -> str:
     for q in queries:
         try:
             ranked.append(list(_retrieve(ctx, [q], k).hits)[:k])
-        except Exception:  # noqa: BLE001 - 1本の失敗で全体を止めない
+        except Exception:  # 1本の失敗で全体を止めない
             logger.exception("search_knowledge(per query) が失敗した: %s", q)
             failed += 1
             ranked.append([])
@@ -866,7 +864,7 @@ def search_knowledge(queries: list[str], top_k: int | None = None) -> str:
         return _search_each(ctx, list(queries), ctx.per_query_top_k)
     try:
         result = _retrieve(ctx, list(queries), top_k)
-    except Exception:  # noqa: BLE001 - 04編 §5: LLM には失敗として返し、ループは継続する
+    except Exception:  # 04編 §5: LLM には失敗として返し、ループは継続する
         logger.exception("search_knowledge が失敗した")
         ctx.errors.append("search_knowledge")
         return _finalize(
@@ -947,7 +945,7 @@ def grep_knowledge(pattern: str, max_matches: int | None = None) -> str:
                 "matches": rank_grep_matches(list(result.matches), pattern, question)[:max_matches]})
         else:
             result = ctx.get_store().grep(pattern, max_matches=max_matches)
-    except Exception:  # noqa: BLE001 - 04編 §5: LLM には失敗として返し、ループは継続する
+    except Exception:  # 04編 §5: LLM には失敗として返し、ループは継続する
         logger.exception("grep_knowledge が失敗した")
         ctx.errors.append("grep_knowledge")
         return _finalize(
@@ -1059,7 +1057,7 @@ async def plan_day(
         if payload.edit_result:
             from app.usecases.plan_edit_tool import record_edit
             record_edit(payload, text_ops, source='text', started=started)
-    except Exception:  # noqa: BLE001 - 04編 §5: LLM には失敗として返し、ループは継続する
+    except Exception:  # 04編 §5: LLM には失敗として返し、ループは継続する
         logger.exception("plan_day が失敗した")
         ctx.errors.append("plan_day")
         return _encode({"status": "error", "error": PLAN_ERROR_MESSAGE})

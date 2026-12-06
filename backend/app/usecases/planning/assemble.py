@@ -7,10 +7,12 @@ from typing import Literal
 
 from app.crud.activity_store import PREF_CODE, Activity, LunchSpot
 from app.usecases.planning.context import DAY_START, Evaluated, Hit, PlanContext
-from app.usecases.planning.gates import evaluate, evening_ok, required_minutes, time_check
+from app.usecases.planning.dates import parse_hm
+from app.usecases.planning.gates import blueline_closed, evaluate, evening_ok, hours_rows, required_minutes, time_check
 from app.usecases.planning.origin import return_point
 from app.usecases.planning.progress import stage
-from app.usecases.planning.scoring import base_score, penalty, season_fit, weighted
+from app.usecases.planning.scoring import W_NARRATIVE, base_score, penalty, season_fit, weighted
+from app.usecases.planning.travel import origin_minutes, round5, travel_minutes
 
 PEAK_TAGS = {"autumn_leaves", "fresh_green", "alpine_flower", "salmon_run", "snow"}
 
@@ -128,7 +130,6 @@ def _includes_fit(items, includes, ctx):
 
 
 def _finalize(items, ctx, mode):
-    from app.usecases.planning.scoring import W_NARRATIVE
     acts = [it for it in items if it.act]
     parts = []
     for it in acts:
@@ -248,13 +249,10 @@ def pace_for(ctx):
 
 def _leg(ctx, a, b):
     stage("travel")
-    from app.usecases.planning.travel import round5, travel_minutes
     if not a and b and ctx.origin:
-        from app.usecases.planning.travel import origin_minutes
         m, est = origin_minutes(ctx.data, ctx.origin, b)
         return round5(m), est
     if a and not b and return_point(ctx):
-        from app.usecases.planning.travel import origin_minutes
         m, est = origin_minutes(ctx.data, return_point(ctx), a)
         return round5(m), est
     if not a or not b:
@@ -499,7 +497,6 @@ def fill_afternoon(plan, ctx, evaluator, verify_fn, cap, excluded):
 
 
 def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[str], verify_fn) -> AssembleResult:
-    from app.usecases.planning.gates import blueline_closed
     evaluator = Evaluator(ctx)
     areas = list(ctx.data.areas)
     rain_by_area = {a: _mode_for(ctx, a) == "rain" for a in areas}
@@ -555,8 +552,6 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
         cands.sort(key=lambda ev: (-weighted(factors[ev.act.id], 0), ev.act.id))
         cands = cands[:CANDIDATE_LIMIT] + [ev for ev in cands[CANDIDATE_LIMIT:]
                   if ev.act.id in required_ids or (ctx.peak_first is True and in_peak(ev.act, ctx))]
-        from app.usecases.planning.dates import parse_hm
-        from app.usecases.planning.gates import hours_rows
         opens_by_id = {ev.act.id: [parse_hm(r.get("open")) for r in hours_rows(ev.act, ctx.day)] for ev in cands}
         duration = {ev.act.id: required_minutes(ev.act) for ev in cands}
         leg_cache, penalty_cache = {}, {}

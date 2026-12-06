@@ -171,7 +171,7 @@ async def save(repos: Repos, user: UserRow, conversation_id: int, snapshot_id: i
             await repos.add_event(user.id, row.conversation_id, "value_observed", {
                 "value": value, "v": 2, "w": W_VALUE_SAVE, "status": "inferred",
                 "source": "save", "snapshot_id": snap.id})
-        except Exception as e:  # Events are best effort, as for save/unsave.
+        except Exception as e:  # noqa: BLE001 - Events are best effort, as for save/unsave.
             logger.warning("value event write failed: %s", e)
     await _record_event(repos, user.id, row.conversation_id, "save", row)
     return SaveResult(row, False)

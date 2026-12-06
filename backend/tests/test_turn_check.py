@@ -636,7 +636,7 @@ def test_dedupe_repeated_answer():
 
 # --- 位置の関係の言い方（「管理棟付近の」）-------------------------------------------
 
-from app.usecases.answer_check import drop_relation_phrase, relation_violations  # noqa: E402
+from app.usecases.answer_check import drop_relation_phrase, relation_violations
 
 FACILITY_TEXT = json.dumps({"hits": [
     {"doc": "04_主要景勝地.md", "heading_path": ["獅子ヶ鼻湿原", "現地の設備"],
@@ -735,7 +735,7 @@ async def test_relation_never_drops_the_whole_sentence(data, groups):
 
 # --- 出典の接地（46問 H02: 10編の本文の「正本は 05_歴史文化観光.md」を出典のように書き写した）------
 
-from app.usecases.answer_check import citation_violations, doc_mentions, fix_citations, retrieved_sources  # noqa: E402
+from app.usecases.answer_check import citation_violations, doc_mentions, fix_citations, retrieved_sources
 
 H02_TOOLS = [json.dumps({"hits": [
     {"doc": "10_事業者ガイド受入体制.md", "heading_path": ["3. 拠点施設"],

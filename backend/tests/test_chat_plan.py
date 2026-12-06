@@ -11,7 +11,7 @@ from app.schemas.knowledge import SearchResult
 from app.schemas.plan import PlanPayload
 from app.usecases.plan_day import PlanTurn, plan_answer_text
 from app.usecases.planning.engine import plan
-from tests.chat_fakes import ANSWER, SEARCH_STEP, ScriptedChatModel, collect, kinds, only, store  # noqa: F401
+from tests.chat_fakes import ANSWER, SEARCH_STEP, ScriptedChatModel, collect, kinds, only, store
 from tests.planning_fakes import NOW, fair, state
 from tests.test_tools import FakeStore, hit
 
@@ -623,7 +623,7 @@ def test_router_question_and_other_date_turns_add_no_snapshot(chat_client, store
     res = client.post("/chat", json={"message": MSG})
     conv = int(res.headers["x-conversation-id"])
     assert [n for n, _ in _sse(res.text)].count("plan") == 1
-    snaps = lambda: asyncio.run(repos.list_snapshots(conv))  # noqa: E731
+    snaps = lambda: asyncio.run(repos.list_snapshots(conv))
     assert len(snaps()) == 1
 
     res = client.post("/chat", json={"conversation_id": conv, "message": Q_MSG})

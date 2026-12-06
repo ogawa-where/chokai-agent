@@ -1,6 +1,8 @@
 """Deterministic explanation of route-time estimates, only when asked about their basis."""
 import re
 
+from app.usecases.planning.travel import round5
+
 
 def travel_estimate_answer(text: str, lang: str = 'ja') -> str | None:
     ja = re.search(r'移動時間.{0,15}(どうやって|どう.{0,4}(出|計算)|計算方法|算出|正確|目安|根拠)', text)
@@ -18,7 +20,6 @@ def travel_estimate_answer(text: str, lang: str = 'ja') -> str | None:
 def known_route_answer(text, data):
     """前計算済みの道路経路がある2地点に限り回答する。直線からは補わない。"""
     from app.usecases.planning.origin import resolve_place
-    from app.usecases.planning.travel import round5
     match = re.fullmatch(r'\s*(.+?)から(.+?)まで(?:は)?車(?:で|だと)(?:約)?(?:何分|どのくらい|どれくらい)(?:くらい|ぐらい)?[？?。\s]*', text)
     if not match:
         return None
@@ -38,7 +39,6 @@ async def live_route_answer(text, data, settings):
         return None
     from app.crud.osrm_client import route
     from app.usecases.planning.origin import resolve_place
-    from app.usecases.planning.travel import round5
     match = re.fullmatch(r'\s*(.+?)から(.+?)まで(?:は)?車(?:で|だと)(?:約)?(?:何分|どのくらい|どれくらい)(?:くらい|ぐらい)?[？?。\s]*', text)
     if not match:
         return None

@@ -33,7 +33,7 @@ async def with_progress(stream):
             async with aclosing(stream):
                 async for event in stream:
                     queue.put_nowait(event)
-        except (Exception, asyncio.CancelledError) as exc:
+        except (Exception, asyncio.CancelledError) as exc:  # noqa: BLE001 - 例外はキューへ流して呼び出し側で扱う
             queue.put_nowait(exc)
         finally:
             _observer.reset(token)

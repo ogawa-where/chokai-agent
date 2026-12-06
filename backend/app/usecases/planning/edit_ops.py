@@ -10,7 +10,11 @@ from typing import TYPE_CHECKING, Literal
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.json_schema import SkipJsonSchema
 
-from app.schemas.plan import PlanAction, PlanPayload, PlanState, Question, QuestionOption
+from app.schemas.plan import Dismissed, Notice, PlanAction, PlanPayload, PlanState, Question, QuestionOption
+from app.schemas.weather import WeatherContext
+from app.usecases.i18n import t
+from app.usecases.planning.context import PlanContext
+from app.usecases.planning.dates import JST, parse_time_text, sun_times
 from app.usecases.planning.edit_parse import (
     EditContext,
     EditSpec,
@@ -33,6 +37,9 @@ from app.usecases.planning.edits import (
     run_edit,
     title,
 )
+from app.usecases.planning.gates import evaluate, evening_ok, required_minutes
+from app.usecases.planning.scoring import base_score, penalty, weighted
+from app.usecases.planning.travel import _km
 
 if TYPE_CHECKING:
     from app.core.settings import Settings
@@ -63,7 +70,6 @@ class PlanEditResult(BaseModel):
 
 def unchanged_time_reply(before, after, ops, lang='ja'):
     """行程が既に時刻の条件を満たす場合は、好みや変更不能として返さない。"""
-    from app.usecases.planning.dates import parse_time_text, sun_times
     if (not before or before.status != 'ok' or after.status != 'ok'
             or before.date != after.date or before.slots != after.slots
             or not ops or any(o.op not in ('set_start', 'set_end') for o in ops)):
@@ -165,7 +171,6 @@ def _consent(text):
 def near_sea(activity, data) -> bool:
     """海の近くの場所：海沿いの区分、海沿いの場所のすぐそば（0.6km 以内：あぽん西浜）、または 2km 以内で
     データの説明が海に触れる場所（日本海を望むねむの丘）。距離だけだと内陸の事務所の体験まで入る。"""
-    from app.usecases.planning.travel import _km
     site = data.site_of(activity)
     if site.zone == 'coast':
         return True
@@ -176,7 +181,6 @@ def near_sea(activity, data) -> bool:
 
 def _failure_text(failures, shown, data, now, weather, lang):
     """変えられなかった理由を一節で（計画52：理由の無い「この直しを入れられません」を出さない）。"""
-    from app.usecases.planning.context import PlanContext
     reasons = [f.get('reason') for f in failures]
     en = lang == 'en'
     if 'missing_pair' in reasons:
@@ -222,7 +226,6 @@ _NO_LUNCH = re.compile(
 
 def ops_from_text(user_text: str, turn: PlanTurn) -> list[PlanEditOp]:
     from app.crud.activity_store import get_planning_data
-    from app.usecases.planning.dates import parse_time_text, sun_times
     shown = turn.latest or turn.plan_payload
     if not shown or shown.status != 'ok':
         return []
@@ -437,11 +440,11 @@ def _skip_lunch(ops, turn, shown, st, old, data, now, weather, lang, read_ops, p
         reply = 'There is already no lunch slot in the plan.' if en else 'お昼の枠はもう入っていません。'
         return _record(turn, shown, shown.model_copy(deep=True), reply, False, ops, read_ops, [])
     trial = st.model_copy(deep=True)
-    trial.day.lunch_skip = False if packed else True
+    trial.day.lunch_skip = not packed
     trial.day.lunch_spot = None
     trial.day.lunch_packed = packed
     trial.day.lunch_near = None
-    trial.day.include = {a: 'any' for a in old}
+    trial.day.include = dict.fromkeys(old, 'any')
     candidate = plan(trial, now, weather, data=data, lang=lang)
     got = next((s for s in candidate.slots if s.lunch), None)
     if packed and (candidate.status == 'ok' and set(old) <= set(activities(candidate)) and got is not None and got.lunch.packed):
@@ -476,10 +479,7 @@ def _skip_lunch(ops, turn, shown, st, old, data, now, weather, lang, read_ops, p
 
 def _run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | None = None, *, user_text: str = '') -> PlanPayload:
     from app.crud.activity_store import get_planning_data
-    from app.schemas.weather import WeatherContext
     from app.usecases.plan_day import Applied, PlanDayArgs, _apply_time_texts
-    from app.usecases.planning.context import PlanContext
-    from app.usecases.planning.dates import JST, parse_time_text, sun_times
     from app.usecases.planning.engine import plan
     from app.usecases.planning.preferences import apply_action
 
@@ -601,7 +601,6 @@ def _run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | N
             anchor = next((data.activities[a].first_site for a in old), None)
             candidates = sorted(data.activities.values(), key=lambda a: travel_minutes(data, anchor, a.first_site)[0] if anchor else 0)
             if st.preferences:
-                from app.usecases.planning.scoring import base_score, penalty, weighted
                 pref_ctx = PlanContext.build(data, st, now, weather)
                 candidates.sort(key=lambda a: -weighted(base_score(a, pref_ctx), 0) * penalty(a, pref_ctx, [], shown.mode == 'rain'))
             matching = []
@@ -624,7 +623,6 @@ def _run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | N
                     if not {activity.primary_tag, activity.secondary_tag} & {'water'} or not activity.dmax or activity.dmax > 60:
                         continue
                 elif op.kind == 'shorter':
-                    from app.usecases.planning.gates import required_minutes
                     if not target or target not in data.activities or required_minutes(activity) >= required_minutes(data.activities[target]):
                         continue
                 elif op.kind != 'other' and activity.indoor_outdoor != 'indoor':
@@ -708,7 +706,7 @@ def _run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | N
                     st = apply_action(st, PlanAction(kind='set_condition', key=k, value=value), today=now.date(), data=data, current_area=shown.area.id if shown.area else None, current_slots={}).state
                     if k == 'end_time' and consent:
                         st.conditions.end_time.value = min(value, 1290)
-                    applied.state = st
+                    applied.state = st  # noqa: B023 - act はこの分岐の中だけで呼ぶ
                     return True
                 except ValueError:
                     return False
@@ -769,12 +767,11 @@ def _run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | N
             keep = [resolve(v.strip(), allow_kind=True) for v in (op.target or '').split(',')]
             keep = [a for a in keep if a]
             if keep:
-                included = {a: 'any' for a in keep}
+                included = dict.fromkeys(keep, 'any')
                 spec = EditSpec(op='keep', keep=keep)
         elif op.op == 'more' or (op.op == 'add' and not target and tags):
             spec = EditSpec(op='add_one', tags=tags, when=op.when)
         elif op.op == 'remove' and target and target not in old:
-            from app.schemas.plan import Dismissed
             st.dismissed = [x for x in st.dismissed if x.id != target] + [Dismissed(id=target)]
             name = title(_Named(target, data.activities[target].title), data, lang)
             already_notes.append(f'{name} is not in the current plan. I will leave it out in this conversation.' if lang == 'en'
@@ -1150,7 +1147,6 @@ def _run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | N
     repeated = any(_reply_key(reply) == _reply_key(p) for p in recent if p)
     concrete = result.question and any(o.action.kind == 'edit' for o in result.question.options)
     if single_fewer or (wants_more and not changed and (not concrete or repeated) and not any(o.kind == 'sea' for o in ops)):
-        from app.usecases.planning.gates import required_minutes
         candidates = sorted(data.activities.values(), key=lambda a: (
             bool(shown.area and data.site_of(a).area != shown.area.id), required_minutes(a), a.id))
         proposals = []
@@ -1293,11 +1289,8 @@ def _run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | N
     # 帰路だけが日の入りを越える場合も同じ注意を一度だけ表示する。
     context = PlanContext.build(data, result.plan_state, now, weather)
     if result.return_leg and int(result.return_leg.time.split(':')[0]) * 60 + int(result.return_leg.time.split(':')[1]) > context.sun.sunset and not any(n.rule_id == 'PLAN-EVENING' for n in result.day_checks):
-        from app.schemas.plan import Notice
-        from app.usecases.i18n import t
         result.day_checks.append(Notice(rule_id='PLAN-EVENING', level='check', what=t('note.evening', lang, sunset=clock(context.sun.sunset)), do=''))
     if any(f['reason'] == 'start_early' for f in failures):
-        from app.usecases.i18n import t
         reply = t('err.start_early', lang)
         result.question = None
     if not changed:
@@ -1334,11 +1327,7 @@ def _run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | N
 
 
 def plan_context_block(payload: PlanPayload, state: PlanState, data, *, now, weather, lang: str = 'ja') -> str:
-    from app.usecases.i18n import t
-    from app.usecases.planning.context import PlanContext
-    from app.usecases.planning.gates import evaluate, evening_ok
     from app.usecases.planning.preferences import area_name
-    from app.usecases.planning.scoring import base_score, weighted
     ctx = PlanContext.build(data, state, now, weather)
     en = lang == 'en'
     lines = ['## Current plan (edit_plan)' if en else '## 表示中のプラン（edit_plan）']
@@ -1423,11 +1412,8 @@ def run_plan_edit(ops, turn, settings=None, *, user_text=''):
     result = _run_plan_edit(ops, turn, settings, user_text=user_text)
     if (any(o.op == 'more' and o.when in ('morning', 'afternoon') for o in ops)
             and result.edit_result and not result.edit_result['changed']):
-        from app.usecases.planning.context import PlanContext
-        from app.usecases.planning.dates import JST
         ctx = PlanContext.build(get_planning_data(settings), result.plan_state, turn.now or datetime.now(JST), turn.weather)
         window = f'{clock(ctx.start)}–{clock(ctx.end)}'
-        from app.usecases.i18n import t
         rain_note = t('edit.rain', turn.lang, target='Another experience' if turn.lang == 'en' else 'もう1つ')
         needs_rain = shown.mode == 'rain' and not (result.change_note or '').startswith(rain_note)
         if needs_rain or (shown.mode != 'rain' and window not in (result.change_note or '')):

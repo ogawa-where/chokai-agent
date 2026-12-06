@@ -11,6 +11,7 @@ from app.schemas.plan import DayShape, Interest, Origin, PlanState
 from app.schemas.weather import DayForecast, WeatherContext
 from app.usecases.i18n import t
 from app.usecases.planning.dates import JST, SunTimes, is_holiday, sun_times
+from app.usecases.planning.progress import stage
 
 
 def duration_data(data: PlanningData, state: PlanState) -> PlanningData:
@@ -140,7 +141,6 @@ class PlanContext:
         c = state.conditions
         day = c.visit_date.value
         assert day is not None
-        from app.usecases.planning.progress import stage
         if weather is not None:
             stage("weather")
         return cls(

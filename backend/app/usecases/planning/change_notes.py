@@ -1,5 +1,6 @@
 """Describe requested day changes using the assembled result."""
 from app.usecases.i18n import t
+from app.usecases.planning.dates import sun_times
 from app.usecases.planning.travel import round5, travel_minutes
 
 
@@ -15,7 +16,7 @@ def join_notes(parts, lang='ja', separator=None):
 
 def outcome_notes(before, after, requests, targets, data, lang='ja', *, count_unavailable=False):
     notes = []
-    for key, value in requests:
+    for key, _value in requests:
         if not key:
             continue
         if key.startswith('count_'):
@@ -86,7 +87,6 @@ def logistics_note(before, after, keys, data, lang='ja'):
     st = after.plan_state
     end = st.conditions.end_time.value
     if end is None:
-        from app.usecases.planning.dates import sun_times
         finish = clock(min(1020, sun_times(after.date).sunset)) + (' (sunset)' if en else '（日の入り）')
     else:
         finish = clock(end)

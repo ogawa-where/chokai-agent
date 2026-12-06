@@ -141,7 +141,7 @@ def action(st, a):
 
 
 def test_focus_omakase_and_invalid_action():
-    aid = next(a.id for a in D.activities.values() if '元滝伏流水 散策' == a.title)
+    aid = next(a.id for a in D.activities.values() if a.title == '元滝伏流水 散策')
     st = action(PlanState(), PlanAction(kind='set_condition', key='focus', value=aid)).state
     assert st.focus == aid and st.interests['water'].mean == 2
     assert st.history[-1].kind == 'choose' and st.history[-1].reason == 'tap'

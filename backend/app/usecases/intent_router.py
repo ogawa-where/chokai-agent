@@ -9,6 +9,7 @@ from typing import Literal
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.usecases.llm_pool import build_endpoint_model
 from app.usecases.prompts.intent import SYSTEM
 
 logger = logging.getLogger(__name__)
@@ -26,7 +27,6 @@ class Intent(BaseModel):
 
 
 def build_intent_llm(settings):
-    from app.usecases.llm_pool import build_endpoint_model
     schema = Intent.model_json_schema()
     schema["required"] = list(schema["properties"])
     return build_endpoint_model(
@@ -55,7 +55,7 @@ async def classify_intent(text: str, context: dict, *, llm=None, settings=None) 
         return Intent.model_validate_json(reply.content)
     try:
         return await asyncio.wait_for(invoke(), timeout=3)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - 意図判定の失敗・時間切れは記録して None で続ける
         logger.warning("意図判定を省略: %s", type(exc).__name__)
         return None
 

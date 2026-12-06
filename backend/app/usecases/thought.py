@@ -8,6 +8,10 @@ import re
 from app.schemas.plan import PlanPayload, PlanTraceRow
 from app.usecases.i18n import t
 from app.usecases.planning import edits
+from app.usecases.planning.context import PlanContext
+from app.usecases.planning.dates import JST
+from app.usecases.planning.gates import evening_ok
+from app.usecases.planning.origin import same_point, state_origin_label
 
 _JAPANESE = re.compile(r'[\u3040-\u30ff\u4e00-\u9fff]')
 _MONTHS = ('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec')
@@ -139,7 +143,6 @@ def plan_thought(payload: PlanPayload, previous: PlanPayload | None, trace: list
             for why, topic in answered_topics(p.plan_state)[:2]:
                 add([f'{_why_ja(why, past=True)}、{topic}を伺いました。'], [f'Since {_why_en(why)}, I asked {topic}.'])
         _weather(p, lang, add)
-        from app.usecases.planning.origin import same_point
         if p.return_leg and p.plan_state.destination and not same_point(p.plan_state.destination, p.plan_state.origin):
             label = p.return_leg.label
             add([f'帰りは{label}までにして、終わりの時刻を合わせました。'], [f'I set the return destination to {label} and adjusted the finishing time.'])
@@ -161,9 +164,6 @@ def plan_thought(payload: PlanPayload, previous: PlanPayload | None, trace: list
         if p.date:
             from datetime import datetime
 
-            from app.usecases.planning.context import PlanContext
-            from app.usecases.planning.dates import JST
-            from app.usecases.planning.gates import evening_ok
             ctx = PlanContext.build(data, p.plan_state, datetime.combine(p.date, datetime.min.time(), JST), None)
             evening = next((s for s in p.slots if s.after_sunset and s.activity_id in data.activities
                             and evening_ok(data.activities[s.activity_id], ctx, edits.minutes(s.start), edits.minutes(s.end))), None)
@@ -220,7 +220,6 @@ def plan_thought(payload: PlanPayload, previous: PlanPayload | None, trace: list
                 facts_en.append(f'setting off at {tm}')
         origin = p.plan_state.origin
         if origin and origin.status == 'confirmed' and (not previous or previous.plan_state.origin != origin):
-            from app.usecases.planning.origin import state_origin_label
             label = state_origin_label(origin, data, lang)
             facts_ja.append(f'{label}から出発')
             facts_en.append(f'setting off from {label}')

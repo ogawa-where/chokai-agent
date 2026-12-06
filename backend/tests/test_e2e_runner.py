@@ -18,7 +18,7 @@ EVAL_DIR = Path(__file__).resolve().parents[2] / "eval"
 if str(EVAL_DIR) not in sys.path:
     sys.path.insert(0, str(EVAL_DIR))
 
-import e2e_runner as R  # noqa: E402
+import e2e_runner as R
 
 # ---------------------------------------------------------------------------
 # ヘルパ

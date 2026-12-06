@@ -2,6 +2,11 @@
 import re
 import unicodedata
 
+from app.schemas.plan import PlanAction, Question, QuestionOption
+from app.schemas.weather import WeatherContext
+from app.usecases.planning.context import PlanContext
+from app.usecases.planning.dates import JST, hm, sun_times
+
 
 def information_reply(text, shown, data, lang):
     if not shown or shown.status != 'ok':
@@ -38,7 +43,6 @@ def information_reply(text, shown, data, lang):
 def proposal_reply(turn, settings=None):
     """代わりを尋ねたときは試し組みを提示し、同意前の行程を保持する。"""
     from app.crud.activity_store import get_planning_data
-    from app.schemas.plan import PlanAction, Question, QuestionOption
     from app.usecases.planning.edit_ops import PlanEditOp, run_plan_edit
     from app.usecases.planning.edit_parse import EditContext, EditSpec, resolve_reference
     from app.usecases.planning.edits import activities, push_edit, title
@@ -68,8 +72,6 @@ def proposal_reply(turn, settings=None):
             replay = run_plan_edit([_from_spec(spec)], check, settings, user_text='proposal')
             from datetime import datetime
 
-            from app.schemas.weather import WeatherContext
-            from app.usecases.planning.dates import JST
             from app.usecases.planning.edits import run_edit
             now = turn.now or datetime.now(JST)
             clicked = run_edit(spec, turn.current_state(), shown, now, turn.weather or WeatherContext(fetched_at=now), data, turn.lang).payload
@@ -167,9 +169,6 @@ def sunset_reply(turn, settings=None):
     from datetime import datetime
 
     from app.crud.activity_store import get_planning_data
-    from app.schemas.plan import PlanAction, Question, QuestionOption
-    from app.schemas.weather import WeatherContext
-    from app.usecases.planning.dates import JST, sun_times
     from app.usecases.planning.edit_ops import _from_spec, run_plan_edit
     from app.usecases.planning.edit_parse import EditSpec
     from app.usecases.planning.edits import _prepare, activities, clock, minutes, push_edit, title
@@ -245,7 +244,6 @@ def sun_note(turn, lang='ja'):
     from datetime import date as Date
     from datetime import datetime
 
-    from app.usecases.planning.dates import JST, hm, sun_times
     text = unicodedata.normalize('NFKC', turn.user_text or '')
     if not _DARK_QUESTION.search(text):
         return None
@@ -274,7 +272,6 @@ _CHILD = re.compile(r'子ども|子供|こども|\b(?:kids?|children|child)\b', 
 
 
 def _offer(shown, reply, choices, lang):
-    from app.schemas.plan import PlanAction, Question, QuestionOption
     result = shown.model_copy(deep=True)
     result.first_ok = False
     result.addon_offer = None
@@ -307,8 +304,6 @@ def contextual_reply(turn, settings=None):
         result = run_plan_edit([_from_spec(spec)], t, settings, user_text='proposal')
         from datetime import datetime
 
-        from app.schemas.weather import WeatherContext
-        from app.usecases.planning.dates import JST
         from app.usecases.planning.edits import run_edit
         now = turn.now or datetime.now(JST)
         clicked = run_edit(spec, turn.current_state(), shown, now, turn.weather or WeatherContext(fetched_at=now), data, lang).payload
@@ -322,7 +317,6 @@ def contextual_reply(turn, settings=None):
             return food if relevant else ('The materials do not confirm child-friendly meals or seating.' if child and en else '子ども向けの食事や席は資料では確認できません。' if child else 'Prices are not confirmed in the materials.' if en else '値段は資料では確認できません。')
         choices, details = [], []
         spots = sorted(data.lunch_spots.values(), key=lambda s: (not bool(re.search(r'子ども|子供|お子様|座敷|kids?|children|child|tatami' if child else r'安い|円|cheap|yen|affordable', s.food.get(lang, ''), re.I)), s.id))
-        from app.usecases.planning.context import PlanContext
         from app.usecases.planning.lunch import on_route, spot_open
         for spot in spots:
             if spot.named_only:
@@ -334,8 +328,6 @@ def contextual_reply(turn, settings=None):
                 continue
             from datetime import datetime
 
-            from app.schemas.weather import WeatherContext
-            from app.usecases.planning.dates import JST
             now = turn.now or datetime.now(JST)
             ctx = PlanContext.build(data, candidate.plan_state, now, turn.weather or WeatherContext(fetched_at=now))
             if not on_route(candidate, spot, ctx) or not spot_open(spot, ctx, minutes(row.start), minutes(row.end))[0]:
@@ -369,8 +361,6 @@ def contextual_reply(turn, settings=None):
                     result.plan_state.weather_mode = 'rain'
                     from datetime import datetime
 
-                    from app.schemas.weather import WeatherContext
-                    from app.usecases.planning.dates import JST
                     from app.usecases.planning.edits import run_edit
                     now = turn.now or datetime.now(JST)
                     clicked = run_edit(spec, result.plan_state, result, now, turn.weather or WeatherContext(fetched_at=now), data, lang).payload

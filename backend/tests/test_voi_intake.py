@@ -100,7 +100,7 @@ def test_children_and_accessibility(lang):
     assert p.question is None or p.question.key != 'effort'
     assert 'skip:effort:weakest_member' in p.plan_state.asked
     assert ('らく（小さなお子さんに合わせて）' if lang == 'ja' else 'easy walking (to suit young children)') in premise_line(p.plan_state,D,lang)
-    for label,key in [('older','has_75plus'),('wheelchair','wheelchair')]:
+    for _label,key in [('older','has_75plus'),('wheelchair','wheelchair')]:
         option = next(o for o in q.question.options if any(i.key == key for i in o.action.items or []))
         p = call(q.plan_state,option.action,lang)
         cond = getattr(p.plan_state.conditions,key)

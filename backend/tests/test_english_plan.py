@@ -19,14 +19,14 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from planning_fakes import NOW, fair, rain, state  # noqa: E402
+from planning_fakes import NOW, fair, rain, state
 
-from app.crud.activity_store import get_planning_data  # noqa: E402
-from app.usecases import caveats  # noqa: E402
-from app.usecases.caveats import render_caveats, required_caveats  # noqa: E402
-from app.usecases.planning import render  # noqa: E402
-from app.usecases.planning.context import Hit, PlanContext  # noqa: E402
-from app.usecases.planning.engine import build_plan, plan  # noqa: E402
+from app.crud.activity_store import get_planning_data
+from app.usecases import caveats
+from app.usecases.caveats import render_caveats, required_caveats
+from app.usecases.planning import render
+from app.usecases.planning.context import Hit, PlanContext
+from app.usecases.planning.engine import build_plan, plan
 
 D = get_planning_data()
 OCT18 = Date(2026, 10, 18)
@@ -175,7 +175,7 @@ def test_same_japanese_merges_in_english_too():
     ctx = PlanContext.build(D, state(OCT18), NOW, fair(OCT18))
     ns = [render.notice_of(Hit(D.rules[i]), ctx, None, "en") for i in ("SAFE-13", "GATE-FAC-4")]
     merged = render.merge_notices(ns)
-    assert len(merged) == 1 and set([merged[0].rule_id, *merged[0].merged_rule_ids]) == {"SAFE-13", "GATE-FAC-4"}
+    assert len(merged) == 1 and {merged[0].rule_id, *merged[0].merged_rule_ids} == {"SAFE-13", "GATE-FAC-4"}
 
 
 def test_day5_notice_is_english():
@@ -298,13 +298,13 @@ def test_english_plan_keeps_required_notices(day):
 # 体験名・場所名・気象庁の天気の文はデータのまま（日本語）。それ以外の枠組みの文は英語
 
 
-from datetime import datetime  # noqa: E402
+from datetime import datetime
 
-from app.schemas.plan import Area, PlanAction, PlanPayload, PlanState  # noqa: E402
-from app.usecases.i18n import english_rule_text  # noqa: E402
+from app.schemas.plan import Area, PlanAction, PlanPayload, PlanState
+from app.usecases.i18n import english_rule_text
 from app.usecases.i18n import t as tr
-from app.usecases.plan_day import plan_answer_text  # noqa: E402
-from app.usecases.planning.dates import JST  # noqa: E402
+from app.usecases.plan_day import plan_answer_text
+from app.usecases.planning.dates import JST
 
 _QUOTED = re.compile(r'"[^"]*"|「[^」]*」')
 
@@ -519,7 +519,7 @@ def test_plan_note_text_english():
 
 
 def test_placeless_clarification_from_dictionary():
-    from app.usecases.placeless import PlacelessHint  # noqa: F401
+    from app.usecases.placeless import PlacelessHint
 
     assert tr("clarify.from_plan", "en") == "If you mean another place, please tell me its name."
     assert tr("clarify.from_plan") == "ほかの場所のことでしたら、場所の名前を教えてください。"
@@ -528,9 +528,9 @@ def test_placeless_clarification_from_dictionary():
 def test_chat_fallbacks_from_dictionary():
     from app.usecases import chat_turn
 
-    assert chat_turn.NO_GROUNDED_ANSWER == tr("answer.no_grounded")
-    assert chat_turn.NO_GROUNDED_ANSWER_EN == tr("answer.no_grounded", "en")
-    assert chat_turn.EMPTY_ANSWER_EN == tr("answer.empty", "en")
+    assert tr("answer.no_grounded") == chat_turn.NO_GROUNDED_ANSWER
+    assert tr("answer.no_grounded", "en") == chat_turn.NO_GROUNDED_ANSWER_EN
+    assert tr("answer.empty", "en") == chat_turn.EMPTY_ANSWER_EN
 
 
 
@@ -604,8 +604,8 @@ def test_closed_and_season_texts_have_english_versions():
 
 # --- 計画6 Task 4：天気の語の英訳・残っていた判定の文の key -----------------------------------
 
-from app.usecases.i18n import weather_text  # noqa: E402
-from app.usecases.planning import gates as G  # noqa: E402
+from app.usecases.i18n import weather_text
+from app.usecases.planning import gates as G
 
 
 @pytest.mark.parametrize("ja,en", [

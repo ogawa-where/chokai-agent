@@ -2,6 +2,8 @@
 import re
 import unicodedata
 
+from app.schemas.plan import PlanAction
+
 # 否定を含む表現は句全体で照合し、さらに後続の打ち消しを除く。
 PHRASES = (
     ('effort', 'easy', r"体力[にはが]*自信[がはも]*ない|体力[がは]*ない|自信[がは]*ない|疲れやすい|あまり歩けない|歩くの[はが]苦手|ゆるめ|無理なく|年配なので|膝が悪い|疲れない|\beasy\b|\bnot confident\b|\bcan'?t walk much\b"),
@@ -39,7 +41,7 @@ def read_conditions(text, today=None):
     if car:
         out['has_car'] = car[0]
     existing = set(out)
-    for m, key, value in sorted(phrase_matches(text), key=lambda x: x[0].start()):
+    for _m, key, value in sorted(phrase_matches(text), key=lambda x: x[0].start()):
         # 安全条件と車の否定は既存リーダーの結果を優先する。
         if key not in existing:
             out[key] = value
@@ -86,7 +88,6 @@ def condition_only(text, today=None):
 
 
 def apply_conditions(state, text, today, data, lang='ja'):
-    from app.schemas.plan import PlanAction
     from app.usecases.planning.preferences import apply_action
     for key, value in read_conditions(text).items():
         # 日付・時刻は today を渡さず、既存の経路に任せる。

@@ -1,7 +1,8 @@
 """会話状態と表示済みの根拠から答えられる質問。"""
 import re
 
-from app.schemas.plan import PlanState
+from app.schemas.plan import PlanAction, PlanState, Question, QuestionOption
+from app.usecases.planning.dates import JST
 from app.usecases.question_intent import rain_change_request, topic
 
 
@@ -94,7 +95,6 @@ def area_help_answer(text):
 def rebuild_areas(turn, areas, data):
     from datetime import datetime
 
-    from app.usecases.planning.dates import JST
     from app.usecases.planning.engine import plan
     shown = turn.plan_payload
     state = shown.plan_state.model_copy(deep=True)
@@ -129,7 +129,6 @@ def shown_plan_answer(turn, data, settings=None):
         rows += [f'{x.title}：{x.reason_label or "利用者の希望で外しています"}' for x in shown.dismissed_items]
         return '。'.join(rows) or 'このプランには、外した体験や入れなかった理由の記録はありません。', None
     if re.fullmatch(r'(?:ちょっと)?詰め込みすぎかな[。？?]?|疲れそう[。？?]?', text.strip()):
-        from app.schemas.plan import PlanAction, Question, QuestionOption
         from app.usecases.planning.edit_parse import EditSpec
         protected = set(shown.plan_state.pinned.values()) | set(shown.plan_state.day.edit_protected if shown.plan_state.day.edit_protected is not None else shown.plan_state.day.include)
         removable = [s for s in shown.slots if s.kind == 'activity' and not s.pinned and s.activity_id not in protected]

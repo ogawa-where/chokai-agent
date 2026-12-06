@@ -161,7 +161,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.limit:
         qa = qa[: args.limit]
 
-    import e2e_runner  # noqa: E402  backend の app を import 可能にする副作用あり
+    import e2e_runner  # backend の app を import 可能にする副作用あり
 
     from app.core.settings import get_settings
     from app.core.startup import init_knowledge_store
