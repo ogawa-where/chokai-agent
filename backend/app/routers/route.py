@@ -9,17 +9,16 @@ GET  /route/places   場所の検索 ?q=&limit=。圏外の地名なら {out_of_
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Query
 
 from app.core.settings import get_settings
 from app.core.startup import get_repos
 from app.routers._deps import CurrentUser
+from app.routers._errors import SNAPSHOT_NOT_FOUND, ApiError
 from app.schemas.route import RouteOriginItem, RoutePayload, RouteRequest
 from app.usecases import conversations, place_lookup, routes
 
 router = APIRouter(prefix="/route", tags=["route"])
-
-_NOT_FOUND = "プランが見つかりません"
 
 
 @router.post("", response_model=RoutePayload)
@@ -31,7 +30,8 @@ async def post_route(req: RouteRequest, user: CurrentUser) -> RoutePayload:
             destination=req.destination, destination_mode=req.destination_mode, destination_ref=req.destination_ref,
             profile=req.profile, trigger=req.trigger, origin_mode=req.origin_mode, origin_ref=req.origin_ref, lang=user.lang)
     except (conversations.ConversationNotFound, conversations.SnapshotNotFound) as e:
-        raise HTTPException(status_code=404, detail=_NOT_FOUND) from e
+        # 会話が無いときも文面は「プランが見つかりません」（今までどおり。対応表の「会話が見つかりません」にしない）
+        raise ApiError(404, SNAPSHOT_NOT_FOUND, "snapshot_not_found") from e
 
 
 @router.get("/origins", response_model=list[RouteOriginItem])

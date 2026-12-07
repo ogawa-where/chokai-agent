@@ -15,7 +15,7 @@ from time import monotonic
 from typing import Any
 
 import anyio
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
 from starlette.types import Receive, Scope, Send
@@ -23,12 +23,13 @@ from starlette.types import Receive, Scope, Send
 from app.core.errors import DB_ERRORS
 from app.core.settings import Settings, get_settings
 from app.core.startup import get_repos
-from app.routers._deps import CurrentUser, db_unavailable, utcnow
-from app.routers._sse import ERROR_CODE_HEADER, SSE_HEADERS, admission_error, format_sse
-from app.schemas.chat import ChatRequest, ErrorEvent
+from app.routers._deps import CurrentUser, utcnow
+from app.routers._errors import ApiError, db_unavailable
+from app.routers._sse import SSE_HEADERS, format_sse, sse_error
+from app.schemas.chat import ChatRequest
 from app.schemas.plan import PlanPayload
 from app.usecases import answer_cards, conversations, llm_profile, plan_day
-from app.usecases.chat_limit import ChatBusy, ChatCapacity, ChatLease, chat_capacity, get_chat_limiter
+from app.usecases.chat_limit import ChatCapacity, ChatLease, chat_capacity, get_chat_limiter
 from app.usecases.chat_turn import ERROR_GENERIC, stream_chat_turn
 from app.usecases.conversation_titles import retitle
 from app.usecases.conversations import Repos
@@ -50,11 +51,8 @@ CONVERSATION_HEADER = "X-Conversation-Id"
 def validate_request(payload: ChatRequest, settings: Settings) -> None:
     """04編 §2.1 の上限（1発話の文字数）。履歴の上限は prepare_turn の切り詰めで守る。"""
     if len(payload.message) > settings.max_request_chars:
-        raise HTTPException(
-            status_code=413,  # Content Too Large
-            detail=f"文字数の上限（{settings.max_request_chars}字）を超えています",
-            headers={ERROR_CODE_HEADER: "too_long"},
-        )
+        raise ApiError(413,  # Content Too Large
+                       f"文字数の上限（{settings.max_request_chars}字）を超えています", "too_long")
 
 
 @endpoint_turn(stream=True, settings_arg=2)
@@ -120,9 +118,7 @@ async def _sse_stream(repos: Repos, prep: conversations.TurnPrep, settings: Sett
                         record.answer_saved = True
                 except Exception:  # 保存の失敗は既存の error イベントで返す
                     logger.exception("会話の保存に失敗したためターンを打ち切った")
-                    yield format_sse({"event": "error",
-                                      "data": ErrorEvent(message=ERROR_GENERIC, recoverable=True,
-                                                        code="generic").model_dump()})
+                    yield format_sse(sse_error("generic", ERROR_GENERIC, recoverable=True))
                     return
                 record.observe(name, data)
                 yield format_sse(event)
@@ -156,7 +152,7 @@ async def _queued_stream(lease: ChatLease, repos: Repos, prep: conversations.Tur
             async for event in stream:
                 yield event
     except ChatCapacity:
-        yield format_sse({"event": "error", "data": {"code": "chat_capacity", "message": "chat_capacity", "recoverable": True}})
+        yield format_sse(sse_error("chat_capacity", "chat_capacity", recoverable=True))
     finally:
         lease.release()
 
@@ -186,14 +182,11 @@ async def chat(payload: ChatRequest,
     """チャット1ターン。未ログイン・バリデーション失敗・他人の会話・保存先の停止は SSE を開く前に返す（04編 §5）。"""
     settings = get_settings()
     if llm_profile.state.switching:
-        raise HTTPException(status_code=503, detail=t("model.switching", user.lang))
+        raise ApiError(503, t("model.switching", user.lang), "model_switching")
     validate_request(payload, settings)
-    try:
-        limiter = get_chat_limiter(0)
-        limiter.capacity = chat_capacity(settings)
-        lease = limiter.reserve(user.id)
-    except (ChatBusy, ChatCapacity) as e:
-        raise admission_error(e) from e
+    limiter = get_chat_limiter(0)  # 生成枠に入れなければ ChatBusy・ChatCapacity（routers/_errors.py が 409・503 にする）
+    limiter.capacity = chat_capacity(settings)
+    lease = limiter.reserve(user.id)
     response_ready = False
     try:
         repos = get_repos()
@@ -206,12 +199,6 @@ async def chat(payload: ChatRequest,
             headers={**SSE_HEADERS, CONVERSATION_HEADER: str(prep.conversation.id)},
         )
         response_ready = True
-    except conversations.TurnCancelled as e:
-        raise HTTPException(status_code=409, detail={"code": "cancelled"},
-                            headers={ERROR_CODE_HEADER: "cancelled"}) from e
-    except conversations.ConversationNotFound as e:
-        raise HTTPException(status_code=404, detail="会話が見つかりません",
-                            headers={ERROR_CODE_HEADER: "conversation_not_found"}) from e
     except DB_ERRORS as e:  # DB の停止は 503（SSE を開く前）。プログラムの誤りは 500 のまま
         logger.exception("会話を用意できなかった（保存先の停止）")
         raise db_unavailable() from e

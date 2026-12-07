@@ -12,16 +12,17 @@ import logging
 from collections.abc import AsyncIterator
 from time import monotonic
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Request
 from fastapi.responses import StreamingResponse
 
 from app.core.settings import get_settings
 from app.core.startup import get_repos
 from app.routers._deps import CurrentUser, utcnow
-from app.routers._sse import SSE_HEADERS, admission_error, format_sse
+from app.routers._errors import ApiError
+from app.routers._sse import SSE_HEADERS, format_sse, sse_error, sse_error_for
 from app.schemas.plan import PlanRequest, PlanResponse
 from app.usecases import accounts, conversation_titles, conversations, llm_profile
-from app.usecases.chat_limit import ChatBusy, ChatCapacity, configured_limiter, plan_admission
+from app.usecases.chat_limit import ChatCapacity, configured_limiter, plan_admission
 from app.usecases.i18n import t
 from app.usecases.llm_pool import pick_llm_endpoint
 from app.usecases.planning.preferences import ActionError
@@ -41,9 +42,7 @@ async def post_plan(payload: PlanRequest, background_tasks: BackgroundTasks, use
             lease = await configured_limiter(get_settings()).acquire(user.id)
     token = plan_admission.set(admit)
     try:
-        return await _post_plan(payload, background_tasks, user)
-    except (ChatBusy, ChatCapacity) as exc:
-        raise admission_error(exc) from exc
+        return await _post_plan(payload, background_tasks, user)  # 生成枠に入れなければ ChatBusy・ChatCapacity（routers/_errors.py が 409・503 にする）
     finally:
         plan_admission.reset(token)
         if lease is not None:
@@ -71,14 +70,13 @@ async def _plan_stream(payload: PlanRequest, background_tasks: BackgroundTasks, 
         try:
             result = await _post_plan(payload, background_tasks, user)
             events.put_nowait({"event": "result", "data": result.model_dump(mode="json")})
-        except (ChatBusy, ChatCapacity) as exc:
-            code = "chat_busy" if isinstance(exc, ChatBusy) else "chat_capacity"
-            events.put_nowait({"event": "error", "data": {"code": code, "message": code}})
-        except HTTPException as exc:
-            events.put_nowait({"event": "error", "data": {"message": str(exc.detail)}})
-        except Exception:
-            logger.exception("プランのストリーム処理に失敗した")
-            events.put_nowait({"event": "error", "data": {"code": "generic", "message": "プランを更新できませんでした"}})
+        except Exception as exc:
+            # 対応表（routers/_errors.py）にある例外は HTTP と同じ code・文面、無ければ generic
+            event = sse_error_for(exc)
+            if event is None:
+                logger.exception("プランのストリーム処理に失敗した")
+                event = sse_error("generic", "プランを更新できませんでした")
+            events.put_nowait(event)
         finally:
             plan_admission.reset(token)
             if lease is not None:
@@ -95,18 +93,16 @@ async def _plan_stream(payload: PlanRequest, background_tasks: BackgroundTasks, 
 
 async def _post_plan(payload: PlanRequest, background_tasks: BackgroundTasks, user: accounts.UserRow) -> PlanResponse:
     if get_settings().question_writer and llm_profile.state.switching:
-        raise HTTPException(status_code=503, detail=t("model.switching", user.lang))
+        raise ApiError(503, t("model.switching", user.lang), "model_switching")
     try:
         with pick_llm_endpoint(get_settings(), payload.conversation_id):
             result = await conversations.apply_plan_action(
                 get_repos(), user, payload.conversation_id, payload.action, utcnow(), get_settings(),
                 lang=user.lang, answer=payload.answer, here=payload.here)
-    except conversations.ConversationNotFound as e:
-        raise HTTPException(status_code=404, detail="会話が見つかりません") from e
     except ActionError as e:
         # 設計書 2026-10-20 計画11：複数条件の意味的な不正は400。既存操作の422は維持。
         status = 400 if payload.action is not None and payload.action.kind == "set_conditions" else 422
-        raise HTTPException(status_code=status, detail=str(e)) from e
+        raise ApiError(status, str(e), "invalid_action") from e
     plan, snap = result.payload, result.snapshot  # PlanActionResult の __iter__ は型が付かないので、項目で受ける
     conversation_id = snap.conversation_id
     background_tasks.add_task(conversation_titles.retitle, get_repos(), user, conversation_id, get_settings())

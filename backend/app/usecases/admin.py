@@ -8,8 +8,11 @@ _role_lock = asyncio.Lock()
 
 
 class RoleError(ChokaiError):
-    def __init__(self, status: int, message: str):
-        self.status, self.message = status, message
+    """役割の変更を拒否した（code は user_not_found・last_admin。HTTP の状態への対応は routers/_errors.py）。"""
+
+    def __init__(self, code: str, message: str):
+        self.code, self.message = code, message
+        super().__init__(message)
 
 
 async def users(repos, me: int):
@@ -21,10 +24,10 @@ async def change_role(repos, actor: int, target: int, role: str):
     async with _role_lock:
         user = await repos.get_user(target)
         if user is None:
-            raise RoleError(404, "利用者が見つかりません")
+            raise RoleError("user_not_found", "利用者が見つかりません")
         if user.role != role:
             if user.role == "admin" and role == "member" and await repos.count_admins() <= 1:
-                raise RoleError(409, "管理者が1人もいなくなるため変更できません")
+                raise RoleError("last_admin", "管理者が1人もいなくなるため変更できません")
             await repos.set_user_role(target, role)
             await repos.add_event(actor, None, "role_changed", {"target_user_id": target, "from": user.role, "to": role})
         return next(asdict(row) for row in await repos.list_admin_users() if row.id == target)

@@ -9,7 +9,7 @@ PATCH  /plans/saved/{id}   題の変更・復元（204。同名の別プラン�
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, Response
 
 from app.core.startup import get_repos
 from app.routers._deps import CurrentUser, SavedPlanId, utcnow
@@ -18,9 +18,6 @@ from app.usecases import saved_plans
 
 router = APIRouter(prefix="/plans/saved", tags=["saved_plans"])
 alias_router = APIRouter(prefix="/saved-plans", tags=["saved_plans"])
-
-_NOT_FOUND = "登録したプランが見つかりません"
-_SNAPSHOT_NOT_FOUND = "プランが見つかりません"
 
 
 def _item(view: saved_plans.SavedView, lang: str = "ja") -> SavedPlanItem:
@@ -35,13 +32,8 @@ def _item(view: saved_plans.SavedView, lang: str = "ja") -> SavedPlanItem:
 @router.post("", response_model=SaveResponse, response_model_exclude_none=True, status_code=201)
 async def save(req: SaveRequest, response: Response,
                user: CurrentUser) -> SaveResponse:
-    try:
-        result = await saved_plans.save(get_repos(), user, req.conversation_id, req.snapshot_id, utcnow(),
-                                        lang=user.lang)
-    except saved_plans.SnapshotNotFound as e:
-        raise HTTPException(status_code=404, detail=_SNAPSHOT_NOT_FOUND) from e
-    except saved_plans.NotSavable as e:
-        raise HTTPException(status_code=422, detail=str(e)) from e
+    result = await saved_plans.save(get_repos(), user, req.conversation_id, req.snapshot_id, utcnow(),
+                                    lang=user.lang)
     if result.duplicate:
         response.status_code = 200
         return SaveResponse(id=result.row.id, duplicate=True)
@@ -57,7 +49,7 @@ async def list_saved(user: CurrentUser) -> list[SavedPlanItem]:
 async def get_one(saved_id: SavedPlanId, user: CurrentUser) -> SavedPlanDetail:
     view = await saved_plans.get_saved(get_repos(), user, saved_id)
     if view is None:
-        raise HTTPException(status_code=404, detail=_NOT_FOUND)
+        raise saved_plans.SavedNotFound
     return SavedPlanDetail(id=view.row.id, title=view.row.title, saved_at=view.row.saved_at,
                            conversation_id=view.row.conversation_id, snapshot_id=view.row.snapshot_id,
                            payload=view.payload)
@@ -66,17 +58,12 @@ async def get_one(saved_id: SavedPlanId, user: CurrentUser) -> SavedPlanDetail:
 @router.delete("/{saved_id}", status_code=204)
 async def delete(saved_id: SavedPlanId, user: CurrentUser) -> Response:
     if await saved_plans.delete(get_repos(), user, saved_id, utcnow()) is None:
-        raise HTTPException(status_code=404, detail=_NOT_FOUND)
+        raise saved_plans.SavedNotFound
     return Response(status_code=204)
 
 
 @alias_router.patch("/{saved_id}", status_code=204)
 @router.patch("/{saved_id}", status_code=204)
 async def rename(payload: SavedPlanPatch, saved_id: SavedPlanId, user: CurrentUser) -> Response:
-    try:
-        await saved_plans.rename(get_repos(), user, saved_id, title=payload.title, restore=payload.restore)
-    except saved_plans.SavedNotFound as e:
-        raise HTTPException(404, _NOT_FOUND) from e
-    except saved_plans.DuplicateSaved as e:
-        raise HTTPException(409, "同じ内容のプランが登録済みです") from e
+    await saved_plans.rename(get_repos(), user, saved_id, title=payload.title, restore=payload.restore)
     return Response(status_code=204)
