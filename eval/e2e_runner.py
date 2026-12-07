@@ -1,6 +1,6 @@
 """Stage 1 エージェントの E2E 評価器（docs/03_tools_and_eval.md §4 の E1〜E5）。
 
-`backend/app/usecases/chat_turn.py` の `stream_chat_turn` を **in-process で直接呼ぶ**
+`backend/app/usecases/chat_turn/`（entry.py）の `stream_chat_turn` を **in-process で直接呼ぶ**
 （HTTP を介さない）。44問の検索評価セット＋型H 2問を **1問=1会話** で逐次実行し、
 全 SSE イベント・最終応答・ツール呼び出し列・**そのツールが返した生テキスト**を
 `transcripts.jsonl` に、機械判定メトリクスを `metrics.json` に書き出す。

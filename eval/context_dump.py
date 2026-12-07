@@ -66,7 +66,7 @@ def purpose(body, stack):
         return 'question writer'
     if '_llm_rewrite' in stack or 'REWRITE' in text or '校正係' in text or '書き直し' in text:
         return 'rewrite'
-    if body.get('tools') or 'chat_turn.py:agent' in stack or 'あなたは秋田・山形県境' in text:
+    if body.get('tools') or 'agent_graph.py:agent' in stack or 'あなたは秋田・山形県境' in text:
         return 'main agent'
     if 'writer' in stack:
         return 'writer'

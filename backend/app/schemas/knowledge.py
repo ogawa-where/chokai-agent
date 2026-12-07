@@ -40,7 +40,7 @@ class SearchResult(BaseModel):
         default=None,
         description=(
             "同一ターンのツール結果の残り文字数（03編 §3）。"
-            "ターン状態を持つのは usecases 層のため、crud 層は None のまま返す"
+            "ターン状態を持つのは usecases 層のため、catalog 層は None のまま返す"
         ),
     )
 
