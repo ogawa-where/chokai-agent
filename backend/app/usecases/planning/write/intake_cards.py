@@ -1,6 +1,8 @@
 """Pure, localized intake utterances and natural option answers."""
 import re
 from collections import Counter
+from dataclasses import dataclass, field
+from typing import Any
 
 from app.schemas.plan import VALUE_IDS, PlanAction, PlanState, Question, QuestionOption
 from app.usecases.caveats import is_present, required_caveats
@@ -78,12 +80,41 @@ def safety_prefix(user_text, now, data, lang="ja", *, solo_time=False, answer=""
     return sentence if sentence.endswith(("。", ".", "?", "？")) else sentence + ("." if lang == "en" else "。")
 
 
-def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), question_text=None, user_text=""):
-    """Compose a single question; never include a change note. Mutate only result state."""
-    st, c, old = p.plan_state, p.plan_state.conditions, before.conditions
-    index = len(KEYS.intersection(before.asked)) % 3
-    values = []
-    date_changed = c.visit_date != old.visit_date and c.visit_date.value is not None
+@dataclass
+class _Say:
+    """utterance の各段が共有する入力と、積み上げていく受け止めの文。"""
+
+    p: Any
+    before: Any
+    now: Any
+    weather: Any
+    data: Any
+    lang: str
+    action: Any
+    hints: Any
+    question_text: str | None
+    user_text: str
+    ack: str = ""
+    prefix: str = ""
+    touch: str = ""
+    value_ack: str = ""
+    choice: Any = None
+    named: list = field(default_factory=list)
+    closed_origin: bool = False
+    stay_answer: Any = False
+    children_added: bool = False
+    kid_remark: bool = False
+
+    def __post_init__(self) -> None:
+        self.st, self.c, self.old = self.p.plan_state, self.p.plan_state.conditions, self.before.conditions
+        self.index = len(KEYS.intersection(self.before.asked)) % 3
+        self.values: list[str] = []
+        self.date_changed = self.c.visit_date != self.old.visit_date and self.c.visit_date.value is not None
+
+
+def _say_values(u: _Say) -> None:
+    """受け止める値（日付・時刻・人数・年齢・車・出発地・体力）を集め、基本の一文を決める。"""
+    ack, action, before, c, children_added, data, date_changed, index, kid_remark, lang, now, old, st, stay_answer, user_text, values, weather = u.ack, u.action, u.before, u.c, u.children_added, u.data, u.date_changed, u.index, u.kid_remark, u.lang, u.now, u.old, u.st, u.stay_answer, u.user_text, u.values, u.weather
     if date_changed:
         values.append(date_label(c.visit_date.value, lang))
     stay_answer = action and ((action.chip_id or "").startswith("stay:") or action.key == "stay")
@@ -140,6 +171,16 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
         ack = situational_ack[1 if lang == "en" else 0]
     if action and action.kind == "skip_question":
         ack = t(f"intake.skip{index}", lang)
+    u.ack = ack
+    u.children_added = children_added
+    u.kid_remark = kid_remark
+    u.stay_answer = stay_answer
+    u.values = values
+
+
+def _say_choice(u: _Say) -> None:
+    """札で選んだ体験・価値の受け止め。"""
+    ack, before, choice, data, lang, st = u.ack, u.before, u.choice, u.data, u.lang, u.st
     choice = next((h for h in reversed(st.history) if h.kind == "choose"), None)
     if choice and choice.seq > max((h.seq for h in before.history), default=0):
         if choice.target == "omakase":
@@ -148,6 +189,13 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
             ack = t("intake.good_choice", lang, title=data.activities[choice.target].name(lang))
         elif choice.target in data.tag_labels:
             ack = t("note.choice", lang, what=render.tag_label(data, choice.target, lang))
+    u.ack = ack
+    u.choice = choice
+
+
+def _say_skip_and_values(u: _Say) -> None:
+    """何も受け止めなかったときの「承知しました」と、価値の文の受け止め。"""
+    ack, before, closed_origin, data, index, lang, question_text, st, stay_answer, value_ack = u.ack, u.before, u.closed_origin, u.data, u.index, u.lang, u.question_text, u.st, u.stay_answer, u.value_ack
     closed_origin = is_closed_origin_question(question_text)
     if not ack and not stay_answer and not closed_origin and KEYS.intersection(before.asked):
         ack = t(f"intake.skip{index}", lang)
@@ -159,6 +207,15 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
         if ack in {t(f"intake.skip{i}", lang) for i in range(3)}:
             ack = ""  # 受け止めのあとに「承知しました。」を重ねない
         ack = value_ack + (" " if lang == "en" and ack else "") + ack
+    u.ack = ack
+    u.closed_origin = closed_origin
+    u.question_text = question_text
+    u.value_ack = value_ack
+
+
+def _say_names_and_topics(u: _Say) -> None:
+    """名指しの体験・場所と話題の語を1文で受ける。"""
+    ack, before, choice, closed_origin, data, kid_remark, lang, named, st, user_text, value_ack, values = u.ack, u.before, u.choice, u.closed_origin, u.data, u.kid_remark, u.lang, u.named, u.st, u.user_text, u.value_ack, u.values
     named = [h.target for h in st.history if h.kind == "named" and h.seq > max((x.seq for x in before.history), default=0)]
     named_site_ids = {sid for aid in named if aid in data.activities for sid in data.activities[aid].site_ids}
     if choice and choice.seq > max((h.seq for h in before.history), default=0) and choice.target in data.activities:
@@ -206,6 +263,14 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
                    else joined + " — got it." if lang == "en" else joined.removesuffix("ですね") + "ですね。")
         if re.search(r"温泉|hot springs?", user_text, re.I) and not any(re.search(r"温泉|hot springs?", a.name(lang), re.I) for a in data.activities.values()):
             ack += "温泉に入る体験は候補にありません。" if lang != "en" else " There are no hot spring bathing experiences in the options."
+    u.ack = ack
+    u.named = named
+    u.values = values
+
+
+def _say_interest_word(u: _Say) -> None:
+    """発話の関心語（「温泉」「自然」など）の受け止め。"""
+    ack, lang, user_text = u.ack, u.lang, u.user_text
     interest = read_topic(user_text)
     word = {"のぼりたい": "山に登りたい", "登りたい": "山に登りたい"}.get(interest[0], interest[0]) if interest else ""
     if re.search(r'nature', user_text, re.I):
@@ -220,6 +285,12 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
         if ack in {t(f"intake.skip{i}", lang) for i in range(3)}:
             ack = ""
         ack = (word + " — got it. " if lang == "en" else word + "ですね。") + ack
+    u.ack = ack
+
+
+def _say_remarks(u: _Say) -> None:
+    """名指しの追加・条件つきの相談・安全の一言・圏外・希望の一文。"""
+    ack, before, data, lang, named, now, prefix, user_text = u.ack, u.before, u.data, u.lang, u.named, u.now, u.prefix, u.user_text
     for aid in dict.fromkeys(named):
         if aid in data.activities:
             ack += (" " if lang == "en" and ack else "") + t("intake.named_add", lang, title=data.activities[aid].name(lang))
@@ -238,6 +309,13 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
         if ack in {t(f"intake.skip{i}", lang) for i in range(3)}:
             ack = ""
         ack = ack + (" " if lang == "en" and ack else "") + rem_ack
+    u.ack = ack
+    u.prefix = prefix
+
+
+def _say_touch(u: _Say) -> None:
+    """天気・中心の体験の所要時間の一言。"""
+    data, date_changed, lang, now, p, st, touch, weather = u.data, u.date_changed, u.lang, u.now, u.p, u.st, u.touch, u.weather
     touch = ""
     if date_changed and weather and weather.forecast_ok:
         forecast_ctx, res = verify.assemble_day(st, now, weather, data)
@@ -261,6 +339,12 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
             dur = duration.removeprefix("about ").removeprefix("約")
             touch = t("intake.duration", lang, title=act.name(lang), duration=dur)
             st.asked.append("focus_duration")
+    u.touch = touch
+
+
+def _say_compose(u: _Say) -> None:
+    """問いの文を決め、文をつないで p に書く。"""
+    ack, c, hints, lang, now, p, prefix, question_text, st, touch = u.ack, u.c, u.hints, u.lang, u.now, u.p, u.prefix, u.question_text, u.st, u.touch
     key = p.question.key if p.question else "start_time" if p.status == "need_time" else "visit_date"
     question = question_text or (t("voi.party", lang) if key == "party" and "voi" in st.asked else None) or t("intake.time" if key == "start_time" else "note.need_date" if key == "visit_date" else "intake.effort" if key == "effort" else f"question.{key}", lang)
     if key == "visit_date" and c.visit_date.value and c.visit_date.value < now.date():
@@ -283,6 +367,17 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
     else:
         p.notes = [text]
     p.change_note = None
+
+
+def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), question_text=None, user_text=""):
+    """Compose a single question; never include a change note. Mutate only result state.
+
+    段（_say_*）が受け止めの文 ack を順に作り直し、最後の _say_compose が問いの文とつなげて p に書く。
+    """
+    u = _Say(p, before, now, weather, data, lang, action, hints, question_text, user_text)
+    for stage in (_say_values, _say_choice, _say_skip_and_values, _say_names_and_topics, _say_interest_word,
+                  _say_remarks, _say_touch, _say_compose):
+        stage(u)
 
 
 _SITUATIONAL_ACK = {

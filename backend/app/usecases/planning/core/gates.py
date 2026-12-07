@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass, field
 from datetime import date as Date
 from datetime import datetime, time, timedelta
 
@@ -657,64 +658,82 @@ def bear_notices(act: Activity, ctx: PlanContext, outdoor: bool) -> tuple[Hit | 
     return None, notices
 
 
-def evaluate(act: Activity, ctx: PlanContext, rain_mode: bool) -> Evaluated:
-    """1件を12編3.1の順に判定する（候補の抽出 → ①〜⑧）。"""
-    ev = Evaluated(act=act)
-    data = ctx.data
-    R = data.rules
-    sites = _sites(act, ctx)
-    zones = {s.zone for s in sites}
-    site = data.site_of(act)
-    outdoor = act.indoor_outdoor != "indoor"
-    notices: list[Hit] = []
+@dataclass
+class _Gate:
+    """evaluate の各ゲートが共有する 1 件分の入力と、ここまでに集めた注意（notices）。"""
 
-    def block(h: Hit) -> Evaluated:
-        ev.block = h
-        return ev
+    act: Activity
+    ctx: PlanContext
+    rain_mode: bool
+    ev: Evaluated
+    notices: list[Hit] = field(default_factory=list)
+    attached: list = field(default_factory=list)
+    placements: dict[tuple[int, int], list[Hit]] = field(default_factory=dict)
 
-    # --- 候補の抽出（§3.2 #3）: 宿泊、有効期限切れ ---
+    def __post_init__(self) -> None:
+        self.data = self.ctx.data
+        self.R = self.data.rules
+        self.sites = _sites(self.act, self.ctx)
+        self.zones = {s.zone for s in self.sites}
+        self.site = self.data.site_of(self.act)
+        self.outdoor = self.act.indoor_outdoor != "indoor"
+
+    def stage_attached(self, stage: int) -> None:
+        """体験に添える規則のうち、この段（①〜⑧）のものを注意に足す。"""
+        self.notices.extend(Hit(r) for r in self.attached if r.stage == stage)
+
+
+def _gate_candidate(g: _Gate) -> Hit | None:
+    """候補の抽出（§3.2 #3）：宿泊、有効期限切れ。"""
+    act, ctx = g.act, g.ctx
     if act.band >= 5:
-        return block(Hit(T["PLAN-STAY"], block=True))
+        return Hit(T["PLAN-STAY"], block=True)
     if act.valid_until and ctx.day > Date.fromisoformat(act.valid_until):
-        return block(Hit(T["PLAN-EXPIRED"], block=True, why=f"有効期限は{act.valid_until}です",
-                         why_key="why.expired", why_args=(("d", act.valid_until),)))
+        return Hit(T["PLAN-EXPIRED"], block=True, why=f"有効期限は{act.valid_until}です",
+                         why_key="why.expired", why_args=(("d", act.valid_until),))
+    return None
 
-    attached = attached_rules(act, ctx)
 
-    def stage_attached(stage: int) -> None:
-        notices.extend(Hit(r) for r in attached if r.stage == stage)
+def _gate_attached_1_2(g: _Gate) -> Hit | None:
+    """① 事業者適格性・② 法規制（添える規則のみ）。"""
+    g.stage_attached(1)
+    g.stage_attached(2)
+    return None
 
-    # --- ① 事業者適格性・② 法規制（添える規則のみ） ---
-    stage_attached(1)
-    stage_attached(2)
 
-    # --- ③ 火山 ---
+def _gate_volcano(g: _Gate) -> Hit | None:
+    """③ 火山。"""
+    act, ctx, R, zones, notices = g.act, g.ctx, g.R, g.zones, g.notices
     level = ctx.volcano_level()
     if level is not None and level >= 2:
         high = bool(zones & {"summit", "mountain"}) or act.category == "hiking_mountaineering"
         if level >= 4:
-            return block(Hit(R["GATE-VOL-4"], block=True))
+            return Hit(R["GATE-VOL-4"], block=True)
         if level >= 3 and high:
-            return block(Hit(R["GATE-VOL-3"], block=True))
+            return Hit(R["GATE-VOL-3"], block=True)
         if high:
-            return block(Hit(R["GATE-VOL-2"], block=True))
+            return Hit(R["GATE-VOL-2"], block=True)
     if level is None and zones & {"summit", "mountain"}:
         notices.append(Hit(T["PLAN-VOL-UNKNOWN"]))
-    stage_attached(3)
+    g.stage_attached(3)
+    return None
 
-    # --- ④ 気象・積雪・クマ ---
+
+def _gate_weather(g: _Gate) -> Hit | None:
+    """④ 気象・積雪・クマ。"""
+    act, ctx, R, sites, zones, site, outdoor, rain_mode, notices = g.act, g.ctx, g.R, g.sites, g.zones, g.site, g.outdoor, g.rain_mode, g.notices
     if ctx.warnings_apply and ctx.weather is not None:
         ws = [w for s in {x.municipality for x in sites} for w in warnings_for(ctx.weather, s)]
         if any(w.level == "special" for w in ws):
-            return block(Hit(R["GATE-WX-1"], block=True))
+            return Hit(R["GATE-WX-1"], block=True)
         p2 = R["GATE-WX-2"].params
         if any(w.level == "warning" and w.kind in p2["types"] for w in ws) and outdoor and (
             act.difficulty >= 2 or act.weather >= 3 or act.category == "water"
         ):
-            return block(Hit(R["GATE-WX-2"], block=True))
+            return Hit(R["GATE-WX-2"], block=True)
         adv = any(w.level in ("advisory", "warning") and w.kind in R["GATE-WX-3"].params["types"] for w in ws)
         if adv and act.difficulty >= 4:
-            return block(Hit(R["GATE-WX-3"], block=True))
+            return Hit(R["GATE-WX-3"], block=True)
         if adv and 2 <= act.difficulty <= 3:
             notices.append(Hit(R["GATE-WX-4"]))
     if ctx.warnings_apply and not ctx.warnings_known and (
@@ -723,66 +742,74 @@ def evaluate(act: Activity, ctx: PlanContext, rain_mode: bool) -> Evaluated:
         notices.append(Hit(T["PLAN-WX-UNKNOWN"], link_id=f"jma_warning_{PREF_KEY.get(site.prefecture, '')}"))
     if rain_mode:
         if not rain_ok(act):
-            return block(Hit(T["PLAN-RAIN-MODE"], block=True))
+            return Hit(T["PLAN-RAIN-MODE"], block=True)
         if act.weather == 2:
             notices.append(Hit(T["PLAN-RAIN"]))
     if "GATE-SNOW-5" in act.rule_ids and ctx.day.month in R["GATE-SNOW-5"].params.get("months", []):
-        return block(Hit(R["GATE-SNOW-5"], block=True))
+        return Hit(R["GATE-SNOW-5"], block=True)
     if "GATE-SNOW-7" in act.rule_ids and act.self_guided and ctx.day.month in R["GATE-SNOW-7"].params.get("months", []):
-        return block(Hit(R["GATE-SNOW-7"], block=True))
+        return Hit(R["GATE-SNOW-7"], block=True)
     bear_block, bear_notes = bear_notices(act, ctx, outdoor)
     if bear_block:
-        return block(bear_block)
+        return bear_block
     notices.extend(bear_notes)
-    stage_attached(4)
+    g.stage_attached(4)
+    return None
 
-    # --- ⑤ 道路・航路・施設 ---
+
+def _gate_road_facility(g: _Gate) -> Hit | None:
+    """⑤ 道路・航路・施設。"""
+    act, ctx, R, data, notices = g.act, g.ctx, g.R, g.data, g.notices
     if road1_applies(act, ctx) and blueline_closed(ctx):
-        return block(Hit(R["GATE-ROAD-1"], block=True))
+        return Hit(R["GATE-ROAD-1"], block=True)
     if on_island(act, ctx):
         # 飛島は船でしか行けない。体験の gating_rule_ids に関係なく航路の規則を当てる（§13.5）
         if ctx.day.month in R["GATE-FERRY-2"].params.get("months", []):
-            return block(Hit(R["GATE-FERRY-2"], block=True))
+            return Hit(R["GATE-FERRY-2"], block=True)
         if not ferry_operating(act, ctx):
-            return block(Hit(T["PLAN-FERRY-UNCONFIRMED"], block=True))
+            return Hit(T["PLAN-FERRY-UNCONFIRMED"], block=True)
         if "GATE-FERRY-1" not in act.rule_ids:
             notices.append(Hit(R["GATE-FERRY-1"]))
     elif "GATE-FERRY-2" in act.rule_ids and ctx.day.month in R["GATE-FERRY-2"].params.get("months", []):
-        return block(Hit(R["GATE-FERRY-2"], block=True))
+        return Hit(R["GATE-FERRY-2"], block=True)
     if act.status == "suspended" or any(
         facility_closed(f) and act.id in (f.get("affects_activity_ids") or []) for f in data.facilities
     ):
-        return block(Hit(R["GATE-FAC-1"], block=True))
+        return Hit(R["GATE-FAC-1"], block=True)
     if "GATE-FAC-2" in act.rule_ids and R["GATE-FAC-2"].params.get("facility", "") in act.title:
         for c in R["GATE-FAC-2"].params.get("closed", []):
             if "months" in c and ctx.day.month in c["months"] and (
                 ctx.day.weekday() >= 5 or ctx.holiday):
-                return block(Hit(R["GATE-FAC-2"], block=True))
+                return Hit(R["GATE-FAC-2"], block=True)
             if "from" in c and _md_range_contains(_md(c["from"]), _md(c["to"]), ctx.day) and ctx.day.weekday() == 1:
-                return block(Hit(R["GATE-FAC-2"], block=True))
-    stage_attached(5)
+                return Hit(R["GATE-FAC-2"], block=True)
+    g.stage_attached(5)
+    return None
 
-    # --- ⑥ 時間: 期間・休業日・時刻 ---
+
+def _gate_time(g: _Gate) -> Hit | None:
+    """⑥ 時間：期間・休業日・時刻。置ける枠は g.placements に残す。"""
+    act, ctx, notices = g.act, g.ctx, g.notices
     season, edge = season_check_msg(act, ctx.day)
     if season == "out":
         wmsg = season_out_msg(act, ctx.day)
         wtxt = msg_text(*wmsg) if wmsg else None
-        return block(Hit(T["PLAN-SEASON"], block=True, what=wtxt,
+        return Hit(T["PLAN-SEASON"], block=True, what=wtxt,
                          do=msg_text("do.season_days") if wtxt else None,
                          what_key=wmsg[0] if wmsg else None, what_args=wmsg[1] if wmsg else (),
-                         do_key="do.season_days" if wtxt else None))
+                         do_key="do.season_days" if wtxt else None)
     if season == "unknown":
-        return block(Hit(T["PLAN-SEASON-UNKNOWN"], block=True))
+        return Hit(T["PLAN-SEASON-UNKNOWN"], block=True)
     if season == "edge":
-        return block(Hit(T["PLAN-SEASON-EDGE"], block=True, what=msg_text(*edge), what_key=edge[0],
-                         what_args=edge[1]))
+        return Hit(T["PLAN-SEASON-EDGE"], block=True, what=msg_text(*edge), what_key=edge[0],
+                         what_args=edge[1])
     if season == "typical_short":
         notices.append(Hit(T["PLAN-SEASON-TYPICAL"]))
     closed, unparsed = hours_check(act, ctx.day)
     if closed:
         cmsg = closed_msg(act, ctx.day)
-        return block(Hit(T["PLAN-HOURS-CLOSED"], block=True, what=arg_text(cmsg) if cmsg else None,
-                         what_key="what.closed" if cmsg else None, what_args=(("text", cmsg),) if cmsg else ()))
+        return Hit(T["PLAN-HOURS-CLOSED"], block=True, what=arg_text(cmsg) if cmsg else None,
+                         what_key="what.closed" if cmsg else None, what_args=(("text", cmsg),) if cmsg else ())
     if unparsed:
         rows = hours_rows(act, ctx.day)
         txt = "／".join(dict.fromkeys(
@@ -793,20 +820,25 @@ def evaluate(act: Activity, ctx: PlanContext, rain_mode: bool) -> Evaluated:
                            why_args=(("text", ("q", txt)),)))
     placements = _time_placements(act, ctx)
     if isinstance(placements, Hit):
-        return block(placements)
-    stage_attached(6)
+        return placements
+    g.placements = placements
+    g.stage_attached(6)
+    return None
 
-    # --- ⑦ 予約・定員 ---
+
+def _gate_booking(g: _Gate) -> Hit | None:
+    """⑦ 予約・定員。"""
+    act, ctx, R, notices = g.act, g.ctx, g.R, g.notices
     b = act.raw.get("booking") or {}
     dl = booking_deadline(act, ctx.day)
     if dl is not None and ctx.now > dl:
-        return block(Hit(R["GATE-LEAD-1"], block=True, why=f"{R['GATE-LEAD-1'].why}（締切 {_dt_label(dl)}）",
-                         why_key="why.deadline", why_args=(("d", ("dt", dl)),)))
+        return Hit(R["GATE-LEAD-1"], block=True, why=f"{R['GATE-LEAD-1'].why}（締切 {_dt_label(dl)}）",
+                         why_key="why.deadline", why_args=(("d", ("dt", dl)),))
     cap = act.raw.get("capacity") or {}
     if cap.get("max_participants") and ctx.party > int(cap["max_participants"]):
-        return block(Hit(R["GATE-CAP-1"], block=True))
+        return Hit(R["GATE-CAP-1"], block=True)
     if cap.get("min_participants_to_run") and ctx.party < int(cap["min_participants_to_run"]):
-        return block(Hit(R["GATE-SOLO-4"], block=True))
+        return Hit(R["GATE-SOLO-4"], block=True)
     opens = booking_opens(act, ctx.day)
     if opens is not None and ctx.now < opens:
         notices.append(Hit(R["GATE-LEAD-2"], what=f"予約の受付は{_dt_label(opens)}からです",
@@ -822,32 +854,36 @@ def evaluate(act: Activity, ctx: PlanContext, rain_mode: bool) -> Evaluated:
             why=bnote, why_key="text.plain" if bnote else None,
             why_args=(("text", ("q", bnote)),) if bnote else (),
         ))
-    stage_attached(7)
+    g.stage_attached(7)
+    return None
 
-    # --- ⑧ 参加者・体力・車なし ---
+
+def _gate_party(g: _Gate) -> Hit | None:
+    """⑧ 参加者・体力・車なし。"""
+    act, ctx, R, sites, site, outdoor, notices, ev = g.act, g.ctx, g.R, g.sites, g.site, g.outdoor, g.notices, g.ev
     if act.difficulty >= 5 and ctx.party == 1:
-        return block(Hit(R["GATE-SOLO-2"], block=True))
+        return Hit(R["GATE-SOLO-2"], block=True)
     if ctx.party == 1 and outdoor and (ctx.day.month in WINTER_MONTHS or act.category == "snow"):
-        return block(Hit(R["GATE-SOLO-3"], block=True))
+        return Hit(R["GATE-SOLO-3"], block=True)
     age = act.raw.get("age_policy") or {}
     if age.get("min_school_grade") in MIN_GRADE and GRADE_RANK[ctx.youngest] < MIN_GRADE[age["min_school_grade"]]:
-        return block(Hit(R["GATE-AGE-1"], block=True))
+        return Hit(R["GATE-AGE-1"], block=True)
     if "kids" in ctx.preferences and ctx.youngest == "none" and age:
-        return block(Hit(R["GATE-AGE-3"], block=True))
+        return Hit(R["GATE-AGE-3"], block=True)
     if age.get("min_age") and age["min_age"] >= 20 and ctx.youngest != "none":
-        return block(Hit(R["GATE-AGE-3"], block=True))
+        return Hit(R["GATE-AGE-3"], block=True)
     if age.get("max_age") and age["max_age"] <= 75 and ctx.has_75plus:
-        return block(Hit(R["GATE-AGE-7"], block=True))
+        return Hit(R["GATE-AGE-7"], block=True)
     if "GATE-AGE-4" in act.rule_ids and ctx.has_car:
         notices.append(Hit(R["GATE-AGE-4"]))
     wc = (act.raw.get("accessibility") or {}).get("wheelchair", "unknown")
     if ctx.wheelchair and wc == "not_accessible":
-        return block(Hit(R["GATE-MOBILITY-1"], block=True))
+        return Hit(R["GATE-MOBILITY-1"], block=True)
     if ctx.wheelchair and wc == "unknown":
         # 12編 GATE-MOBILITY-2 は WARN だが、屋外・半屋外は除外する（§13.5。確認できない体験だけの
         # プランは誤解を生み、LLM が「車椅子で回れる」と言い切ってしまうため）。屋内は注意のまま
         if act.indoor_outdoor != "indoor":
-            return block(Hit(T["PLAN-WHEELCHAIR-UNKNOWN"], block=True))
+            return Hit(T["PLAN-WHEELCHAIR-UNKNOWN"], block=True)
         notices.append(Hit(R["GATE-MOBILITY-2"]))
     if ctx.wheelchair and wc == "partial":
         # 車椅子の注記はデータの原文。英語では引用符に入れる（最終レビュー I1・§7.1）
@@ -858,28 +894,56 @@ def evaluate(act: Activity, ctx: PlanContext, rain_mode: bool) -> Evaluated:
     if ctx.pets and pets == "prohibited":
         r3 = R["GATE-MOBILITY-3"]
         if any(w in site.name for w in r3.params.get("sites", [])):
-            return block(Hit(r3, block=True))
-        return block(Hit(T["PLAN-PETS"], block=True))
+            return Hit(r3, block=True)
+        return Hit(T["PLAN-PETS"], block=True)
     if ctx.pets and pets not in ("allowed", "leashed_only"):
-        return block(Hit(R["GATE-MOBILITY-4"], block=True))
+        return Hit(R["GATE-MOBILITY-4"], block=True)
     if act.difficulty >= 5:
-        return block(Hit(T["PLAN-L5"], block=True))
+        return Hit(T["PLAN-L5"], block=True)
     fcap, lcap = EFFORT_CAPS[ctx.effort]
     chosen_preference = bool(ctx.preferences) and act.id in (set(ctx.day_shape.edit_protected or []))
     if (act.fitness > fcap or act.difficulty > lcap) and not chosen_preference:
-        return block(Hit(T["PLAN-EFFORT"], block=True, why=f"今の目安は「{EFFORT_LABELS[ctx.effort]}」です",
-                         why_key="why.effort_now", why_args=(("label", ("t", f"effort.{ctx.effort}")),)))
+        return Hit(T["PLAN-EFFORT"], block=True, why=f"今の目安は「{EFFORT_LABELS[ctx.effort]}」です",
+                         why_key="why.effort_now", why_args=(("label", ("t", f"effort.{ctx.effort}")),))
     if ctx.difficulty_cap is not None and act.difficulty > ctx.difficulty_cap:
-        return block(Hit(T["PLAN-STEEP"], block=True))
+        return Hit(T["PLAN-STEEP"], block=True)
     if not ctx.has_car:
         acc = access_without_car(act, ctx)
         if acc is None:
-            return block(Hit(T["PLAN-NOCAR"], block=True))
+            return Hit(T["PLAN-NOCAR"], block=True)
         ev.access = acc
-    stage_attached(8)
+    g.stage_attached(8)
+    return None
 
-    ev.notices = notices
-    ev.placements = placements
+
+# ①〜⑧ の順。上の段で除外したら、下の段は評価しない（最初に Hit を返したゲートで止まる）
+_GATES = (
+    _gate_attached_1_2,
+    _gate_volcano,
+    _gate_weather,
+    _gate_road_facility,
+    _gate_time,
+    _gate_booking,
+    _gate_party,
+)
+
+
+def evaluate(act: Activity, ctx: PlanContext, rain_mode: bool) -> Evaluated:
+    """1件を12編3.1の順に判定する（候補の抽出 → ①〜⑧）。上の段で除外したら下の段は評価しない。"""
+    ev = Evaluated(act=act)
+    g = _Gate(act, ctx, rain_mode, ev)
+    block = _gate_candidate(g)
+    if block is None:
+        g.attached = attached_rules(act, ctx)
+        for gate in _GATES:
+            block = gate(g)
+            if block is not None:
+                break
+    if block is not None:
+        ev.block = block
+        return ev
+    ev.notices = g.notices
+    ev.placements = g.placements
     return ev
 
 
