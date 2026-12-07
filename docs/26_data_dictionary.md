@@ -121,6 +121,20 @@
 制約・索引の名前は `naming_convention`（`models.py`）で決まります。主キーは `<表>_pkey`、外部キーは `<表>_<列>_fkey`（どちらも PostgreSQL の自動名と同じ）、索引は `ix_<表>_<列>`、一意制約は `uq_<表>_<列>`、CHECK は `ck_<表>_<名前>` です。`uq_plan_snapshots_conversation_seq` のように明示の名前を持つものは、その名前のままです。
 
 会話内の seq は `(conversation_id, seq)` で一意です。保存プランは `deleted_at IS NULL` の行だけ `(user_id, content_hash)` が一意です。会話・保存プランの削除は論理削除ですが、取り消し経路では messages の物理削除もあります。完全な追記専用ログとは解釈しないでください。
+
+索引は、主キーと外部キーの索引のほかに次があります。`ix_sessions_user_id`、`ix_conversations_user_id`、`ix_messages_conversation_id`、`ix_events_user_id`、`uq_plan_snapshots_conversation_seq`、`uq_saved_plans_user_hash_active`（部分一意）、移行 0007 の `uq_messages_client_turn`（利用者の発話のうち `meta.turn_scope` と `meta.client_turn_id` が両方ある行だけの部分一意。再送の二重保存を止める）と `ix_messages_client_turn`（`meta->>'client_turn_id'` の検索用）。`turn_scope` を書く処理は、`audit/idempotency` ブランチの usecases 側にあり、このブランチではまだ誰も書かないため、0007 の一意索引は現在の行を 1 件も対象にしません。
+
+### messages の物理削除（論理削除にしない判断、2026-12-07）
+
+物理削除されるのは、`cancel_turn`（画面の取り消し）と `cancel_client_turn`（取り消しが先に届いた場合の後始末、および `prepare_turn` の先取り取消）が消す「会話の最後の、答えの付いていない利用者の発話」1 件だけです（`delete_unanswered_user_message`。plan_note は対象外）。論理削除にしなかった理由は次のとおりです。
+- 消える行は、利用者が自分で取り下げた発話で、答え（assistant の発話）・プランの履歴・events が付く前のものです。研究で読む嗜好・プラン・操作の記録（plan_snapshots、events）は変わりません。残らないのは「入力して取り下げた」という事実だけです。
+- 論理化すると、messages を読む全クエリが取り下げ済みを除く必要があります（`list_messages` の 8 か所の呼び出し、`list_conversation_items` と `list_admin_users` の「発話のある会話」の判定、`find_message_by_client_turn_id`、「最後の 1 件」の判定、書き出し）。1 か所の書き忘れで、取り下げた発話が LLM の履歴や書き出しに混ざります。`uq_messages_client_turn` も `deleted_at IS NULL` を条件に足さないと、同じ client_turn_id の再送が拒否されます。
+- 取り下げの事実を残したいなら、内容を持たない events の 1 行（例 `turn_cancelled`）を `cancel_turn` と `cancel_client_turn` で足すのが小さい方法です（usecases の変更が要るため、この整理では行っていません）。発話の内容まで残すなら、`messages.deleted_at`（NULL 可・既定値なし）を足し、上の全クエリに条件を足して、テストで固定します。
+
+### 保存の単位（トランザクション）
+
+`Repos.transaction()` の中の書き込みは 1 つにまとめて確定され、例外で終われば全部取り消されます。現在これを使うのは、プランの保存（`usecases/conversations.py` の `_save_snapshot`：snapshot と嗜好）と、マイプラン登録（`usecases/saved_plans.py` の `save`：登録と嗜好）です。events の記録は「失敗しても止めない」書き込みなので、トランザクションの外に置いています（記録が書けなくても、履歴と嗜好は確定します）。それ以外の書き込みは 1 メソッド 1 トランザクションです。
+
 created_at・started_at・last_at・updated_at・saved_at の既定値は now()、meta と data は空オブジェクト、role は member、lang は ja、is_admin と pinned は false、title_source は temporary、proposal_no は1です。その他の値は呼び出し側が渡します。updated_at と last_at はリポジトリの更新処理で進めます。
 
 ## messages.meta
