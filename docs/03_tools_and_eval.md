@@ -219,9 +219,11 @@ backend/app/
   │                             （規約文=03§2.1.1 を docstring に、既出チャンク置換もここ）
   │               prompts/:     システムプロンプト・定型文（原則4・禁止表現）
   ▼
-  crud/         # データアクセス（本システムは読み取り専用リポジトリ）
+  catalog/      # 静的な知識（ファイル由来）の読み取り
   │               knowledge_store.py: 密+疎インデックス検索・RRF・再ランク・閾値・
   │                                   親セクション逆引き・grep走査・エイリアス展開
+  clients/      # 外部 API のクライアント（jma_client.py・osrm_client.py）
+  crud/         # DB の読み書き（repos・models）
   │               ※ spike/ 実証済みロジックの移植先。LangChain抽象は使わない（R10）
   ▼
   schemas/      # Pydantic モデル（全層から参照可・依存の終点）
