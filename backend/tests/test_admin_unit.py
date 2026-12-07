@@ -9,7 +9,7 @@ import pytest
 from app.core.settings import Settings
 from app.crud.repos_memory import MemoryRepos
 from app.routers._errors import problem_of
-from app.usecases import accounts, admin, conversations, llm_profile
+from app.usecases import accounts, admin, conversations, llm_profile, turn_prep
 from app.usecases.experiment_export import TURN_COLUMNS, load_participant, turn_rows
 
 NOW = datetime.now(UTC)
@@ -159,7 +159,7 @@ async def test_switch_success_restore_meta_and_export(configured, monkeypatch):
     conv = await repos.create_conversation(user.id, "相談")
     await repos.add_message(conv.id, "user", "こんにちは", {})
     prep = SimpleNamespace(conversation=conv)
-    await conversations.record_answer(repos, prep, "回答", {})
+    await turn_prep.record_answer(repos, prep, "回答", {})
     message = (await repos.list_messages(conv.id))[-1]
     assert message.meta == {"llm_profile": "fast", "llm_model": configured.vllm_fast_model}
     row = turn_rows(await load_participant(repos, user))[0]

@@ -150,7 +150,7 @@ def test_chat_rebuild_and_short_reply(text, lang):
 def test_snapshot_route_and_point_events(monkeypatch):
     from app.core.settings import Settings
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases import conversations
+    from app.usecases import conversations, snapshot_store
     seen = []
     async def fake(payload, origin, settings, **kwargs):
         seen.append((origin, kwargs.get('destination')))
@@ -163,13 +163,13 @@ def test_snapshot_route_and_point_events(monkeypatch):
         conv = await repos.create_conversation(user.id, '試験')
         st = ready()
         p = plan(st, NOW, fair(DAY), data=D)
-        await conversations._save_snapshot(repos, user.id, conv.id, p, 'chat', None, None)
+        await snapshot_store.save_snapshot(repos, user.id, conv.id, p, 'chat', None, None)
         first = (await repos.list_snapshots(conv.id))[-1]
         await routes.route_for_snapshot(repos, user, conv.id, first.id, None, Settings())
         assert seen[-1][1].lat == st.origin.lat
         st.destination = resolve_place('象潟駅', D)
         p = plan(st, NOW, fair(DAY), data=D)
-        snap = await conversations._save_snapshot(repos, user.id, conv.id, p, 'chat', None, None)
+        snap = await snapshot_store.save_snapshot(repos, user.id, conv.id, p, 'chat', None, None)
         await routes.route_for_snapshot(repos, user, conv.id, snap.id, None, Settings())
         assert seen[-1][0].lat == st.origin.lat
         assert seen[-1][1].lat == st.destination.lat

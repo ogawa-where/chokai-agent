@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
 from app.crud.repos import (
+    PLAN_NOTE_KIND,
     ConversationRow,
     EventRow,
     MessageRow,
@@ -16,7 +17,6 @@ from app.crud.repos import (
     SnapshotRow,
     UserRow,
 )
-from app.usecases.conversations import PLAN_NOTE_KIND
 
 JST = ZoneInfo('Asia/Tokyo')
 EVENT_KINDS = ('origin_set', 'destination_set', 'plan', 'chip', 'remove', 'set_condition', 'recompute', 'pin', 'unpin', 'restore', 'undo', 'save', 'unsave', 'route', 'lunch_chosen', 'activity_count', 'timeline_tap')

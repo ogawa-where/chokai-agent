@@ -47,7 +47,7 @@ def route_error(code: str, lang: str = "ja") -> str:
     return t(f"route.{code}", lang)
 
 
-def _err(legs: list, origin, code: str, lang: str) -> RoutePayload:
+def _err(legs: list[RouteLeg], origin: LatLon | None, code: str, lang: str) -> RoutePayload:
     return RoutePayload(legs=legs, origin=origin, error=route_error(code, lang), error_code=code)
 
 

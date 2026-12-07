@@ -8,7 +8,7 @@ from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import PlanAction, PlanPayload, Question, QuestionOption
-from app.usecases import accounts, conversations
+from app.usecases import accounts, conversations, plan_action
 from app.usecases import plan_day as p
 from app.usecases.planning.dates import JST
 from app.usecases.planning.engine import plan
@@ -80,7 +80,7 @@ async def test_plan_action_origin(monkeypatch, lang, origin, label, via):
     async def build(st, action=None, **kwargs):
         return plan(st, NOW, fair(NOW.date()), action, data=DATA, lang=lang)
 
-    monkeypatch.setattr(conversations, 'build_plan', build)
+    monkeypatch.setattr(plan_action, 'build_plan', build)
     if via == 'history':
         await repos.add_message(conv.id, 'user', origin, {})
     action = PlanAction(kind='chip', chip_id='stay:full') if via != 'answer' else None
@@ -88,7 +88,7 @@ async def test_plan_action_origin(monkeypatch, lang, origin, label, via):
         action = PlanAction(kind='set_condition', key='origin', value=('車で、' if lang == 'ja' else 'by car, ') + origin)
     if via == 'conditions':
         action = PlanAction(kind='set_conditions', items=[{'key': 'origin', 'value': origin}])
-    result = await conversations.apply_plan_action(repos, user, conv.id, action, NOW,
+    result = await plan_action.apply_plan_action(repos, user, conv.id, action, NOW,
         settings=SETTINGS, lang=lang, answer=('一日、' if lang == 'ja' else 'all day, ') + origin if via != 'history' else 'all day')
     check(result.payload, label)
 
@@ -185,8 +185,8 @@ async def test_old_history_does_not_replace_selected_origin(monkeypatch, lang, o
     async def build(st, action=None, **kwargs):
         return plan(st, NOW, fair(NOW.date()), action, data=DATA, lang=lang)
 
-    monkeypatch.setattr(conversations, 'build_plan', build)
-    result = await conversations.apply_plan_action(repos, user, conv.id,
+    monkeypatch.setattr(plan_action, 'build_plan', build)
+    result = await plan_action.apply_plan_action(repos, user, conv.id,
         PlanAction(kind='chip', chip_id='stay:full'), NOW, settings=SETTINGS, lang=lang, answer='all day')
     assert result.payload.plan_state.origin.ref == 'ORG-0002'
 

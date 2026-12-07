@@ -97,21 +97,21 @@ def test_lunch_options_require_different_results():
 async def test_day_snapshot_events_and_sources():
     from app.crud.repos_memory import MemoryRepos
     from app.schemas.plan import PlanAction, Question, QuestionOption
-    from app.usecases.conversations import _save_snapshot
+    from app.usecases.snapshot_store import save_snapshot
     repos=MemoryRepos();user=await repos.create_user('DAYTEST1','Day','ja');conv=await repos.create_conversation(user.id,'Day')
     st=state(DAY)
     first=plan(st,NOW,fair(DAY))
     action=PlanAction(kind='set_condition',key='lunch_position',value='morning')
     first.question=Question(kind='lunch',key='lunch',text='Lunch?',options=[QuestionOption(label='Morning',action=action)])
-    await _save_snapshot(repos,user.id,conv.id,first,'chat',None,None)
+    await save_snapshot(repos,user.id,conv.id,first,'chat',None,None)
     second=plan(first.plan_state,NOW,fair(DAY),action)
-    await _save_snapshot(repos,user.id,conv.id,second,'plan',action,None,answer_via='tap')
+    await save_snapshot(repos,user.id,conv.id,second,'plan',action,None,answer_via='tap')
     assert second.plan_state.history[-1].reason=='question'
     third=plan(second.plan_state,NOW,fair(DAY),PlanAction(kind='set_condition',key='lunch_position',value='afternoon'))
-    await _save_snapshot(repos,user.id,conv.id,third,'plan',None,None)
+    await save_snapshot(repos,user.id,conv.id,third,'plan',None,None)
     applied=apply_args(PlanDayArgs(),third.plan_state,'お昼は途中で',DAY,D,shown_status='ok')
     fourth=plan(applied.state,NOW,fair(DAY))
-    await _save_snapshot(repos,user.id,conv.id,fourth,'chat',None,None)
+    await save_snapshot(repos,user.id,conv.id,fourth,'chat',None,None)
     events=await repos.list_events(user.id)
     assert [e.data['source'] for e in events if e.kind=='lunch_chosen']==['question','control','text']
     counts=[e.data for e in events if e.kind=='activity_count']

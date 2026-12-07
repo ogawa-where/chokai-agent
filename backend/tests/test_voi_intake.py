@@ -10,7 +10,7 @@ from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import PlanAction, PlanState
-from app.usecases import conversations
+from app.usecases import conversations, plan_action, snapshot_store
 from app.usecases.chat_turn.plan_narration import chat_plan_text
 from app.usecases.plan_day import PlanTurn
 from app.usecases.planning import voi
@@ -124,8 +124,8 @@ def test_chat_premise_before_snapshot_and_events():
         repos = MemoryRepos()
         user = await repos.create_user('voi','User','en')
         conv = await repos.create_conversation(user.id,'Trip')
-        await conversations._save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
-        await conversations._save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
+        await snapshot_store.save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
+        await snapshot_store.save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
         events = [e for e in repos._events if e.kind == 'premise_shown']
         assert len(events) == 1 and events[0].data['keys'] == ['has_car','effort']
         skips = [e.data for e in repos._events if e.kind == 'question_skipped']
@@ -200,13 +200,13 @@ def test_no_plan_does_not_claim_premises():
 def test_production_switch_and_first_reply(monkeypatch,enabled):
     async def build(st,action=None,**kwargs):
         return call(st,action,kwargs.get('lang','ja'))
-    monkeypatch.setattr(conversations,'build_plan',build)
+    monkeypatch.setattr(plan_action,'build_plan',build)
     async def run():
         repos = MemoryRepos()
         user = await repos.create_user('production','User','ja')
         conv = await repos.create_conversation(user.id,'Trip')
         settings = Settings(intake_questions=True,intake_voi=enabled)
-        result = await conversations.apply_plan_action(repos,user,conv.id,None,NOW,settings)
+        result = await plan_action.apply_plan_action(repos,user,conv.id,None,NOW,settings)
         assert ('voi' in result.payload.plan_state.asked) is enabled
         if not enabled:
             return
@@ -222,7 +222,7 @@ def test_production_switch_and_first_reply(monkeypatch,enabled):
                 action,answer = PlanAction(kind='set_condition',key='visit_date',value=DAY.isoformat()),'10月28日に行きます'
             else:
                 action,answer = PlanAction(kind='set_condition',key='start_time',value=540),'9時から行きます'
-            result = await conversations.apply_plan_action(repos,user,conv.id,action,NOW,settings,answer=answer)
+            result = await plan_action.apply_plan_action(repos,user,conv.id,action,NOW,settings,answer=answer)
             p = result.payload
         assert p.status == 'ok'
         assert result.reply_message.startswith(premise_line(p.plan_state,D))

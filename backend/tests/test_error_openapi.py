@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 import uuid
 from collections.abc import Callable
+from contextlib import asynccontextmanager
 
 import pytest
 from fastapi.testclient import TestClient
@@ -17,7 +18,7 @@ from app.core.settings import Settings
 from app.core.startup import set_repos
 from app.crud.repos_memory import MemoryRepos
 from app.main import create_app
-from app.usecases import accounts, conversations, llm_profile, saved_plans, voice
+from app.usecases import accounts, conversations, llm_profile, plan_action, saved_plans, voice
 from app.usecases.chat_limit import ChatBusy
 from app.usecases.planning.preferences import ActionError
 
@@ -33,6 +34,13 @@ class _BrokenRepos:
         async def fail(*args, **kwargs):
             raise ConnectionError("db down")
 
+        if name == "transaction":  # transaction() は非同期のコンテキストマネージャ：入る時点で接続できない
+            @asynccontextmanager
+            async def broken_tx():
+                await fail()
+                yield
+
+            return broken_tx
         return fail
 
 
@@ -180,7 +188,7 @@ def test_openapi_declares_exactly_what_the_routes_return(env):
         async def apply(*args, **kwargs):
             raise exc
 
-        monkeypatch.setattr(conversations, "apply_plan_action", apply)
+        monkeypatch.setattr(plan_action, "apply_plan_action", apply)
 
     raising(ChatBusy())
     send(member, "POST", "/plan", 409, json={"conversation_id": 1})
@@ -194,7 +202,7 @@ def test_openapi_declares_exactly_what_the_routes_return(env):
         raise saved_plans.NotSavable("x")
 
     async def duplicate(*args, **kwargs):
-        raise saved_plans.DuplicateSaved(1)
+        raise saved_plans.DuplicateSavedPlan(1)
 
     monkeypatch.setattr(saved_plans, "save", not_savable)
     send(member, "POST", "/plans/saved", 422, json={"conversation_id": 1, "snapshot_id": 1})

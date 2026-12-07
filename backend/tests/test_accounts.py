@@ -14,7 +14,7 @@ from app.core.startup import set_repos
 from app.crud.repos_memory import MemoryRepos
 from app.main import create_app
 from app.routers import _deps
-from app.usecases import accounts
+from app.usecases import accounts, user_preferences
 
 
 @pytest.fixture
@@ -172,9 +172,9 @@ def test_cookie_is_secure_when_cookie_secure(client, monkeypatch):
 @pytest.mark.asyncio
 async def test_set_onboarding_interests_observes_selected_tags(repos):
     user = await repos.create_user("AAAAAAAA", "はるか", "ja")
-    assert await accounts.get_preferences(repos, user.id) == {}
-    await accounts.set_onboarding_interests(repos, user.id, ["water", "onsen"])
-    prefs = await accounts.get_preferences(repos, user.id)
+    assert await user_preferences.get_preferences(repos, user.id) == {}
+    await user_preferences.set_onboarding_interests(repos, user.id, ["water", "onsen"])
+    prefs = await user_preferences.get_preferences(repos, user.id)
     for tag in ("water", "onsen"):
         assert prefs["interests"][tag]["n"] == 1.0
         assert prefs["interests"][tag]["mean"] == 2.0
@@ -190,8 +190,8 @@ async def test_set_onboarding_interests_keeps_existing_preferences(repos):
     await repos.set_preferences(user.id, {
         "interests": {"mountain": {"mean": -1.0, "n": 1.0, "status": "confirmed", "avoid": True}},
         "dismissed": [{"id": "a1", "reason": "visited"}], "prompted_avoid": ["snow"]})
-    await accounts.set_onboarding_interests(repos, user.id, ["water"])
-    prefs = await accounts.get_preferences(repos, user.id)
+    await user_preferences.set_onboarding_interests(repos, user.id, ["water"])
+    prefs = await user_preferences.get_preferences(repos, user.id)
     assert prefs["interests"]["mountain"] == {"mean": -1.0, "n": 1.0, "status": "confirmed", "avoid": True, "evidence": None}  # evidence は計画15で足した項目
     assert prefs["interests"]["water"]["mean"] == 2.0
     assert prefs["dismissed"] == [{"id": "a1", "reason": "visited"}]
@@ -210,7 +210,7 @@ async def test_put_interests_with_login_is_204_and_saved(client, repos):
     assert res.status_code == 204
     assert res.content == b""
     user = await repos.get_user_by_login(login_id)
-    prefs = await accounts.get_preferences(repos, user.id)
+    prefs = await user_preferences.get_preferences(repos, user.id)
     assert set(prefs["interests"]) == {"water", "onsen"}
     assert prefs["interests"]["water"] == {"mean": 2.0, "n": 1.0, "status": "inferred", "avoid": False, "evidence": None, "registered": True}
 
