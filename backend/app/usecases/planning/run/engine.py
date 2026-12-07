@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timedelta
+from typing import Any
 
 from app.catalog.activity_store import PlanningData, get_planning_data
 from app.clients.jma_client import fetch_weather_context
@@ -218,9 +219,54 @@ def _no_plan_advice(payload: PlanPayload, st: PlanState, res, now: datetime, wea
         payload.decisions.append(Decision(key='no_plan_recovery', text=sentence))
 
 
-def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
-          action: PlanAction | None = None, data: PlanningData | None = None, lang: str = "ja") -> PlanPayload:
-    """状態（と操作）からプランを組む。lang は出力の文（規則の文・確認先）の言語だけを選ぶ（判定には使わない）。"""
+_CONTINUE = object()  # 段が結果を返さずに次の段へ進むときの印（None も正当な結果なので別に持つ）
+
+
+class _PlanRun:
+    """_plan の各段が共有する入力と途中の値。段が書いた値を、あとの段が読む。"""
+
+    def __init__(self, state: PlanState, now: datetime, weather: WeatherContext | None, action: PlanAction | None,
+                 data: Any, lang: str) -> None:
+        self.state = state
+        self.now = now
+        self.weather = weather
+        self.action = action
+        self.data = data
+        self.lang = lang
+        self._: Any = None
+        self.a: Any = None
+        self.act: Any = None
+        self.adding: Any = None
+        self.alternative: Any = None
+        self.before: Any = None
+        self.choice: Any = None
+        self.ctx: Any = None
+        self.cur_slots: Any = None
+        self.ev: Any = None
+        self.focus_notes: Any = None
+        self.h: Any = None
+        self.note: Any = None
+        self.original_action: Any = None
+        self.parsed_stay: Any = None
+        self.payload: Any = None
+        self.previous_payload: Any = None
+        self.repick: Any = None
+        self.requests: Any = None
+        self.res: Any = None
+        self.result: Any = None
+        self.slots: Any = None
+        self.special: Any = None
+        self.st: Any = None
+        self.stable: Any = None
+        self.stay_ack: Any = None
+        self.today: Any = None
+        self.warm: Any = None
+        self.wnote: Any = None
+
+
+def _plan_start(r: _PlanRun) -> Any:
+    """このターンの今・データ・出発の準備（操作の種類の判定）。"""
+    action, cur_slots, data, lang, now, original_action, parsed_stay, previous_payload, repick, requests, result, special, stable, state, stay_ack, today, weather = r.action, r.cur_slots, r.data, r.lang, r.now, r.original_action, r.parsed_stay, r.previous_payload, r.repick, r.requests, r.result, r.special, r.stable, r.state, r.stay_ack, r.today, r.weather
     data = data or get_planning_data()
     data = duration_data(data, state)
     now = now.astimezone(JST)
@@ -245,6 +291,26 @@ def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
     if stable and not _needs_date(state, today):
         previous_payload = plan(state, now, weather, data=data, lang=lang)
     cur_slots: dict[str, str] = {}
+    r.action = action
+    r.cur_slots = cur_slots
+    r.data = data
+    r.now = now
+    r.original_action = original_action
+    r.parsed_stay = parsed_stay
+    r.previous_payload = previous_payload
+    r.repick = repick
+    r.requests = requests
+    r.result = result
+    r.special = special
+    r.stable = stable
+    r.stay_ack = stay_ack
+    r.today = today
+    return _CONTINUE
+
+
+def _plan_apply_action(r: _PlanRun) -> Any:
+    """操作（action）を状態へ当てる。"""
+    _, action, before, choice, cur_slots, data, lang, now, original_action, parsed_stay, repick, result, special, st, state, stay_ack, today, weather = r._, r.action, r.before, r.choice, r.cur_slots, r.data, r.lang, r.now, r.original_action, r.parsed_stay, r.repick, r.result, r.special, r.st, r.state, r.stay_ack, r.today, r.weather
     if action is not None and action.kind != "undo":
         cur_area = None
         # 時刻のチップは need_time の問いへの答え（表示中のプランは無いので、比べない）
@@ -308,6 +374,21 @@ def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
                     question=origin_question(st,data,lang,unavailable=value in ('here','here_unavailable'),
                                              unknown=None if value in ('here','here_unavailable') else value,
                                              ctx=origin_context(data, st, now, weather)))
+    r._ = _
+    r.action = action
+    r.before = before
+    r.choice = choice
+    r.cur_slots = cur_slots
+    r.parsed_stay = parsed_stay
+    r.result = result
+    r.st = st
+    r.stay_ack = stay_ack
+    return _CONTINUE
+
+
+def _plan_intake_questions(r: _PlanRun) -> Any:
+    """聞き取りの途中の問い（日付が要る・価値・体験・出発地など）。聞き返す場合は payload を返す。"""
+    action, choice, data, h, lang, now, payload, result, st, state, today, warm, weather = r.action, r.choice, r.data, r.h, r.lang, r.now, r.payload, r.result, r.st, r.state, r.today, r.warm, r.weather
     if active(st) and "voi" in st.asked and action and action.kind == "set_conditions" and "party" in state.asked:
         keys = {i.key for i in action.items or []}
         if (keys & {"has_75plus", "wheelchair"} and "party_size" not in keys
@@ -373,8 +454,15 @@ def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             if payload.question:
                 payload.question.text = payload.notes[0]
         return payload
+    r.choice = choice
+    r.payload = payload
+    r.warm = warm
+    return _CONTINUE
 
-    # A stated departure must be confirmed before the safety clamp can move it.
+
+def _plan_time_questions(r: _PlanRun) -> Any:
+    """出発時刻・日の入りの聞き返し、聞き取りの問い。聞き返す場合は payload を返す。"""
+    action, ctx, data, lang, now, original_action, payload, repick, result, special, st, state, stay_ack, today, warm, weather = r.action, r.ctx, r.data, r.lang, r.now, r.original_action, r.payload, r.repick, r.result, r.special, r.st, r.state, r.stay_ack, r.today, r.warm, r.weather
     stated = st.conditions.start_time
     earliest = PlanContext.earliest_for(st.conditions.visit_date.value, now) or EARLIEST_START
     marker = f'start_past:{stated.value}'
@@ -448,7 +536,14 @@ def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             utterance(payload, state, now, weather, data, lang, action,
                       question_text=q.text if q.key == "values" or q.candidate_id else None, hints=(stay_ack,) if stay_ack else ())
             return payload
+    r.ctx = ctx
+    r.payload = payload
+    return _CONTINUE
 
+
+def _plan_focus(r: _PlanRun) -> Any:
+    """中心の体験が組めないときの案内。返す場合は payload。"""
+    a, act, action, alternative, ctx, data, ev, focus_notes, lang, now, st, state, weather = r.a, r.act, r.action, r.alternative, r.ctx, r.data, r.ev, r.focus_notes, r.lang, r.now, r.st, r.state, r.weather
     focus_notes = []
     if st.focus:
         aid = st.focus
@@ -468,6 +563,17 @@ def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
                     return alternative
                 focus_notes.append(t("note.focus_unavailable", lang, title=act.name(lang), reason=unavailable_reason(ctx, act, ev, lang)))
         st.focus = None
+    r.act = act
+    r.alternative = alternative
+    r.ctx = ctx
+    r.ev = ev
+    r.focus_notes = focus_notes
+    return _CONTINUE
+
+
+def _plan_assemble(r: _PlanRun) -> Any:
+    """組み立て（assemble_day）と天気の変化・変化の1行の準備。"""
+    a, act, action, adding, alternative, before, ctx, cur_slots, data, ev, focus_notes, h, lang, note, now, previous_payload, res, result, st, stable, state, weather, wnote = r.a, r.act, r.action, r.adding, r.alternative, r.before, r.ctx, r.cur_slots, r.data, r.ev, r.focus_notes, r.h, r.lang, r.note, r.now, r.previous_payload, r.res, r.result, r.st, r.stable, r.state, r.weather, r.wnote
     if stable and previous_payload and previous_payload.status == 'ok' and previous_payload.date == st.conditions.visit_date.value:
         st.day.keep_only = [s.activity_id for s in previous_payload.slots if s.activity_id]
     keeping = st.day.keep_only is not None
@@ -511,7 +617,22 @@ def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             and state.conditions.visit_date.value == st.conditions.visit_date.value:
         diff = slot_diff_note(cur_slots, res, data, lang, before_times={s.activity_id: s.start for s in render.build_slots(before, PlanContext.build(data, state, now, weather), lang) if s.activity_id})
         note = join_diff(note, diff, lang)
+    r.act = act
+    r.adding = adding
+    r.alternative = alternative
+    r.ctx = ctx
+    r.ev = ev
+    r.h = h
+    r.note = note
+    r.res = res
+    r.st = st
+    r.wnote = wnote
+    return _CONTINUE
 
+
+def _plan_payload(r: _PlanRun) -> Any:
+    """PlanPayload を作り、組めなかった案内を足す。"""
+    action, ctx, data, focus_notes, lang, note, now, payload, res, result, slots, st, today, weather = r.action, r.ctx, r.data, r.focus_notes, r.lang, r.note, r.now, r.payload, r.res, r.result, r.slots, r.st, r.today, r.weather
     slots, checks, excluded = [], [], []
     if res.plan is not None:
         slots = render.build_slots(res, ctx, lang)
@@ -542,6 +663,14 @@ def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
     if res.plan and st.day.addon and st.day.addon not in {it.act.id for it in res.plan.items if it.act}:
         payload.change_note = t("addon.unavailable", lang)
         st.day.addon = None
+    r.payload = payload
+    r.slots = slots
+    return _CONTINUE
+
+
+def _plan_decorate(r: _PlanRun) -> Any:
+    """余り時間・同行者・出発地・件数などを足して payload を返す。"""
+    _, a, action, adding, before, ctx, cur_slots, data, lang, now, payload, previous_payload, requests, res, result, slots, st, stable, state, stay_ack, weather, wnote = r._, r.a, r.action, r.adding, r.before, r.ctx, r.cur_slots, r.data, r.lang, r.now, r.payload, r.previous_payload, r.requests, r.res, r.result, r.slots, r.st, r.stable, r.state, r.stay_ack, r.weather, r.wnote
     if res.plan and ctx.end-ctx.start >= 360 and spare_minutes(res.plan, ctx) >= 90:
         options = []
         for candidate, extra, travel in extensions(res.plan, ctx, Evaluator(ctx), offer=True):
@@ -625,6 +754,23 @@ def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
     if stable and previous_payload and previous_payload.status == 'ok' and payload.status == 'ok':
         payload.change_note = logistics_note(previous_payload, payload, [k for k, _ in requests], data, lang)
     return payload
+    r._ = _
+    r.a = a
+    r.requests = requests
+    return _CONTINUE
+
+
+def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
+          action: PlanAction | None = None, data: PlanningData | None = None, lang: str = "ja") -> PlanPayload:
+    """状態（と操作）からプランを組む。lang は出力の文（規則の文・確認先）の言語だけを選ぶ（判定には使わない）。"""
+    r = _PlanRun(state, now, weather, action, data, lang)
+    # 段を順に走らせる。聞き返し・案内で終わる段は PlanPayload を返し、そこで打ち切る（_CONTINUE なら次の段へ）
+    for step in (_plan_start, _plan_apply_action, _plan_intake_questions, _plan_time_questions, _plan_focus,
+                 _plan_assemble, _plan_payload, _plan_decorate):
+        result = step(r)
+        if result is not _CONTINUE:
+            return result
+    raise AssertionError("最後の段（_plan_decorate）は必ず payload を返す")
 
 
 async def build_plan(state: PlanState, action: PlanAction | None = None, *, now: datetime | None = None,

@@ -99,7 +99,7 @@ def mentioned_activities(text: str, data) -> list[str]:
 
 
 def resolve_reference(text: str, ctx: EditContext, data,
-                      tags: list[str] | None = None) -> str | None:
+                      tags: Sequence[str] | None = None) -> str | None:
     """直前の案内を優先して指示語を解く。候補が無ければ前の発話を読む。"""
     wanted = tags if tags is not None else mentioned_tags(text)
     for previous in (ctx.prev_assistant, ctx.prev_user):

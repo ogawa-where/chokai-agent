@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from datetime import date as Date
 from datetime import timedelta
+from typing import Any
 from urllib.parse import urlsplit
 
 from app.catalog.activity_store import PREF_KEY, Activity, Rule
@@ -872,10 +873,34 @@ def area_of(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> Area | N
     return Area(id=res.plan.area, name=area_name(ctx.data, res.plan.area, lang))
 
 
-def decisions(res: AssembleResult, ctx: PlanContext, state: PlanState,
-              weather: WeatherSummary, excluded: list[Excluded], slots: list[Slot],
-              lang: str = "ja") -> list[Decision]:
-    """Describe the actual result without changing planning or gate decisions."""
+_CONTINUE = object()  # 段が結果を返さずに次の段へ進むときの印（None も正当な結果なので別に持つ）
+
+
+class _DecisionsRun:
+    """decisions の各段が共有する入力と途中の値。段が書いた値を、あとの段が読む。"""
+
+    def __init__(self, res: AssembleResult, ctx: PlanContext, state: PlanState, weather: WeatherSummary,
+                 excluded: list[Excluded], slots: list[Slot], lang: str) -> None:
+        self.res = res
+        self.ctx = ctx
+        self.state = state
+        self.weather = weather
+        self.excluded = excluded
+        self.slots = slots
+        self.lang = lang
+        self.area_line: Any = None
+        self.conditions: Any = None
+        self.focus: Any = None
+        self.out: Any = None
+        self.safety: Any = None
+        self.tr: Any = None
+        self.uncombined: Any = None
+        self.weather_line: Any = None
+
+
+def _decisions_weather_and_safety(r: _DecisionsRun) -> Any:
+    """地域・好み・天気・安全の判断の文を集める。"""
+    area_line, conditions, ctx, focus, lang, res, safety, state, uncombined, weather, weather_line = r.area_line, r.conditions, r.ctx, r.focus, r.lang, r.res, r.safety, r.state, r.uncombined, r.weather, r.weather_line
     def tr(key: str, **args) -> str:
         return t("decision." + key, lang, **args)
 
@@ -955,6 +980,19 @@ def decisions(res: AssembleResult, ctx: PlanContext, state: PlanState,
     liked = _liked(ctx)
     area_line = tr("interests", tags=t("sep.list", lang).join(
         tag_label(ctx.data, tag, lang) for tag in liked)) if liked else tr("no_interests")
+    r.area_line = area_line
+    r.conditions = conditions
+    r.focus = focus
+    r.safety = safety
+    r.tr = tr
+    r.uncombined = uncombined
+    r.weather_line = weather_line
+    return _CONTINUE
+
+
+def _decisions_conditions(r: _DecisionsRun) -> Any:
+    """条件（体力・年齢・車・同行者）の判断の文。"""
+    area_line, conditions, ctx, excluded, focus, lang, out, res, safety, slots, tr, weather_line = r.area_line, r.conditions, r.ctx, r.excluded, r.focus, r.lang, r.out, r.res, r.safety, r.slots, r.tr, r.weather_line
     if res.plan is None:
         area_line += tr("no_area")
     else:
@@ -1002,9 +1040,31 @@ def decisions(res: AssembleResult, ctx: PlanContext, state: PlanState,
         placed = tr("placed", count=len(activities), start=min(slots, key=lambda s: parse_hm(s.start)).start,
                     end=max(slots, key=lambda s: parse_hm(s.end)).end, lunch=tr("lunch", time=lunch.start) if lunch else "")
     out.append(Decision(key="placed", text=placed))
+    r.area_line = area_line
+    r.focus = focus
+    r.out = out
+    return _CONTINUE
+
+
+def _decisions_result(r: _DecisionsRun) -> Any:
+    """結果（置いた体験・除外・組み合わせられなかった好み）の判断の文を足して返す。"""
+    out, uncombined = r.out, r.uncombined
     if uncombined:
         out.append(uncombined)
     return out
+    return _CONTINUE
+
+
+def decisions(res: AssembleResult, ctx: PlanContext, state: PlanState,
+              weather: WeatherSummary, excluded: list[Excluded], slots: list[Slot],
+              lang: str = "ja") -> list[Decision]:
+    """Describe the actual result without changing planning or gate decisions."""
+    r = _DecisionsRun(res, ctx, state, weather, excluded, slots, lang)
+    for step in (_decisions_weather_and_safety, _decisions_conditions, _decisions_result,):
+        result = step(r)
+        if result is not _CONTINUE:
+            return result
+    raise AssertionError("最後の段（_decisions_result）は必ず結果を返す")
 
 
 def travel_note(ctx, lang='ja'):
