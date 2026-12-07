@@ -1093,6 +1093,36 @@ async def test_prepare_turn_concurrent_duplicate_is_turn_already_sent(repos, mon
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize('existing', [True, False])
+async def test_concurrent_duplicate_leaves_nothing_behind(repos, monkeypatch, existing):
+    """事前の確認の後に先発が保存した場合、後発が作った会話・確認の問いは残らない（会話・発話・イベントの数が増えない）。"""
+    user = await _user(repos)
+    first_conv = await repos.create_conversation(user.id, 'Trip')
+    if existing:  # 確認の問いが立つ会話（直前のプランが日付を聞いたまま）
+        from app.schemas.plan import PlanPayload, PlanState
+        from app.usecases import snapshot_store
+        await snapshot_store.save_snapshot(repos, user.id, first_conv.id, PlanPayload(
+            status='need_date', plan_state=PlanState(), notes=['行く日を教えてください']), 'chat', None, None)
+    first = await turn_prep.prepare_turn(repos, user, first_conv.id, 'first', T0, client_turn_id=CLIENT_TURN_ID)
+    real_find = repos.find_message_by_client_turn_id
+
+    async def blind(user_id, client_turn_id):
+        return None
+
+    monkeypatch.setattr(repos, 'find_message_by_client_turn_id', blind)
+    def counts():
+        return len(repos._convs), len(repos._messages), len(repos._events)
+
+    before = counts()
+    with pytest.raises(conversations.TurnAlreadySent):
+        await turn_prep.prepare_turn(repos, user, first_conv.id if existing else None, 'second', T0,
+                                     client_turn_id=CLIENT_TURN_ID)
+    assert counts() == before
+    assert [m.content for m in await repos.list_messages(first.conversation.id) if m.role == 'user'] == ['first']
+    assert await real_find(user.id, CLIENT_TURN_ID) is not None
+
+
+@pytest.mark.asyncio
 async def test_prepare_turn_without_client_turn_id_is_never_a_duplicate(repos):
     user = await _user(repos)
     conv = await repos.create_conversation(user.id, 'Trip')
