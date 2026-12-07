@@ -217,7 +217,7 @@ def _intake_events(payload: PlanPayload, previous: SnapshotRow | None, trigger: 
             yield 'stay_length_set', {
                 'choice': h.target, 'start': payload.plan_state.conditions.start_time.value,
                 'end': payload.plan_state.conditions.end_time.value, 'capped': h.reason == 'capped'}
-    for marker in set(payload.plan_state.asked) - old_asked:
+    for marker in dict.fromkeys(m for m in payload.plan_state.asked if m not in old_asked):  # 問いを出した順（set の反復順にしない）
         if marker.startswith('start_past:'):
             stated = int(marker.split(':')[1])
             # Capture the engine's answer-time clock, without consulting a clock here.
