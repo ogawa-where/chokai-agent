@@ -8,6 +8,7 @@ import pytest
 
 from app.core.settings import Settings
 from app.crud.repos_memory import MemoryRepos
+from app.routers._errors import problem_of
 from app.usecases import accounts, admin, conversations, llm_profile
 from app.usecases.experiment_export import TURN_COLUMNS, load_participant, turn_rows
 
@@ -49,7 +50,7 @@ async def test_passwords_unicode_and_revoked_authority(configured):
     for password, code in [(None, "password_required"), ("", "password_required"), ("違う", "password_wrong")]:
         with pytest.raises(accounts.LoginFailure) as caught:
             await accounts.login(repos, "ＨＡＲＵＫＡ", NOW, password, "ip")
-        assert caught.value.status == 401 and caught.value.detail["code"] == code
+        assert problem_of(caught.value).status == 401 and caught.value.detail["code"] == code
     _, token = await accounts.login(repos, "haruka", NOW, configured.admin_passphrase, "ip")
     session = await repos.get_session(token)
     assert session.is_admin and accounts.session_is_admin(user, session)
@@ -84,10 +85,10 @@ async def test_login_limited_on_sixth_attempt(configured):
     for _ in range(5):
         with pytest.raises(accounts.LoginFailure) as caught:
             await accounts.login(repos, "haruka", NOW, "wrong", "one")
-        assert caught.value.status == 401
+        assert problem_of(caught.value).status == 401
     with pytest.raises(accounts.LoginFailure) as caught:
         await accounts.login(repos, "haruka", NOW, configured.admin_passphrase, "two")
-    assert caught.value.status == 429
+    assert problem_of(caught.value).status == 429
 
 
 @pytest.mark.asyncio
@@ -97,7 +98,7 @@ async def test_role_changes_last_admin_noop_and_events(configured):
     b, _ = await accounts.register(repos, "member", "ja", NOW)
     with pytest.raises(admin.RoleError) as caught:
         await admin.change_role(repos, a.id, a.id, "member")
-    assert caught.value.status == 409
+    assert problem_of(caught.value).status == 409
     assert (await admin.change_role(repos, a.id, a.id, "admin"))["role"] == "admin"
     assert await repos.list_events(a.id) == []
     await admin.change_role(repos, a.id, b.id, "admin")
@@ -106,7 +107,7 @@ async def test_role_changes_last_admin_noop_and_events(configured):
     assert event.kind == "role_changed" and event.data == {"target_user_id": a.id, "from": "admin", "to": "member"}
     with pytest.raises(admin.RoleError) as caught:
         await admin.change_role(repos, b.id, 99999, "admin")
-    assert caught.value.status == 404
+    assert problem_of(caught.value).status == 404
 
 
 class FakeSwitcher:

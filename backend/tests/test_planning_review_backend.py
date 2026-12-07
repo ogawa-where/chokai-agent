@@ -246,11 +246,11 @@ def test_path_ids_have_int64_bounds():
 
 @pytest.mark.asyncio
 async def test_chat_router_admission_before_saving_and_release(monkeypatch):
-    from fastapi import HTTPException
-
     from app.core.settings import Settings
     from app.routers import chat as router
-    from app.usecases.chat_limit import ChatLimiter
+    from app.routers._errors import problem_of
+    from app.usecases.chat_limit import ChatBusy, ChatLimiter
+    from app.usecases.conversations import ConversationNotFound
     repos = MemoryRepos()
     user = await repos.create_user('ABCDEFGH', '花子', 'ja')
     limiter = ChatLimiter(1, timeout=0.01)
@@ -258,9 +258,9 @@ async def test_chat_router_admission_before_saving_and_release(monkeypatch):
     monkeypatch.setattr(router, 'get_repos', lambda: repos)
     monkeypatch.setattr(router, 'get_settings', lambda: Settings(chat_max_concurrent=1))
     lease = await limiter.acquire(user.id)
-    with pytest.raises(HTTPException) as error:
+    with pytest.raises(ChatBusy) as error:  # 409・chat_busy への対応は routers/_errors.py の表
         await router.chat(ChatRequest(message='予定'), user)
-    assert (error.value.status_code, error.value.headers['X-Error-Code']) == (409,'chat_busy')
+    assert (problem_of(error.value).status, problem_of(error.value).code) == (409, 'chat_busy')
     assert not await repos.list_conversations(user.id)
     lease.release()
     lease = await limiter.acquire(user.id+1)
@@ -269,9 +269,9 @@ async def test_chat_router_admission_before_saving_and_release(monkeypatch):
     assert 'event: queue' in events[0]
     assert 'chat_capacity' in events[-1]
     lease.release()
-    with pytest.raises(HTTPException) as error:
+    with pytest.raises(ConversationNotFound) as error:
         await router.chat(ChatRequest(message='予定', conversation_id=100), user)
-    assert error.value.status_code == 404
+    assert problem_of(error.value).status == 404
     (await limiter.acquire(user.id)).release()
 
 

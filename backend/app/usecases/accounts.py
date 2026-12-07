@@ -64,10 +64,10 @@ async def initialize_admins(repos: Repos) -> None:
 
 
 class LoginFailure(ChokaiError):
-    """ログインの拒否（status は HTTP の状態、detail は {code, message}。routers がそのまま返す）。"""
+    """ログインの拒否（code は password_required・password_wrong・too_many_attempts。HTTP の状態への対応は routers/_errors.py）。"""
 
-    def __init__(self, status: int, code: str, lang: str):
-        self.status = status
+    def __init__(self, code: str, lang: str):
+        self.code = code
         self.detail = {"code": code, "message": t("auth." + code, lang)}
         super().__init__(self.detail["message"])
 
@@ -121,13 +121,13 @@ async def login(repos: Repos, name: str, now: datetime, password: str | None = N
     privileged = user.role == "admin" and admin_enabled()
     if privileged:
         if not password:
-            raise LoginFailure(401, "password_required", lang)
+            raise LoginFailure("password_required", lang)
         if attempts.blocked(ip, user.login_id):
-            raise LoginFailure(429, "too_many_attempts", lang)
+            raise LoginFailure("too_many_attempts", lang)
         if not hmac.compare_digest(password.encode("utf-8"), get_settings().admin_passphrase.encode("utf-8")):
             attempts.fail(ip, user.login_id)
             await repos.add_event(user.id, None, "admin_login_failed", {"ip": ip})
-            raise LoginFailure(401, "password_wrong", lang)
+            raise LoginFailure("password_wrong", lang)
         attempts.success(user.login_id)
         await repos.add_event(user.id, None, "admin_login", {"ip": ip})
     return user, await _start_session(repos, user, now, is_admin=privileged)

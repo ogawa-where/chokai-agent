@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, Response
 
 from app.core.startup import get_repos
 from app.routers._deps import ConversationId, CurrentUser, utcnow
@@ -33,8 +33,6 @@ from app.usecases import accounts, conversations
 
 router = APIRouter(prefix="/conversations", tags=["conversations"])
 
-_NOT_FOUND = "会話が見つかりません"
-
 
 def _detail(conv: conversations.ConversationRow, messages: Sequence[conversations.MessageRow] = (),
             snap: conversations.SnapshotRow | None = None) -> ConversationDetail:
@@ -51,10 +49,7 @@ def _detail(conv: conversations.ConversationRow, messages: Sequence[conversation
 
 
 async def _load(user: accounts.UserRow, conversation_id: int) -> ConversationDetail:
-    try:
-        conv, messages, snap = await conversations.conversation_detail(get_repos(), user, conversation_id)
-    except conversations.ConversationNotFound as e:
-        raise HTTPException(status_code=404, detail=_NOT_FOUND) from e
+    conv, messages, snap = await conversations.conversation_detail(get_repos(), user, conversation_id)
     return _detail(conv, messages, snap)
 
 
@@ -72,7 +67,7 @@ async def list_items(user: CurrentUser) -> list[conversations.ConversationItemRo
 async def latest(user: CurrentUser) -> ConversationDetail:
     conv = await conversations.latest_conversation(get_repos(), user)
     if conv is None:
-        raise HTTPException(status_code=404, detail=_NOT_FOUND)
+        raise conversations.ConversationNotFound
     return await _load(user, conv.id)
 
 
@@ -84,10 +79,7 @@ async def get_one(conversation_id: ConversationId, user: CurrentUser) -> Convers
 @router.post("/{conversation_id}/cancel", response_model=CancelResponse)
 async def cancel(payload: CancelRequest, conversation_id: ConversationId,
                  user: CurrentUser) -> CancelResponse:
-    try:
-        return CancelResponse(deleted=await conversations.cancel_turn(get_repos(), user, conversation_id, payload.message_id))
-    except conversations.ConversationNotFound as e:
-        raise HTTPException(status_code=404, detail=_NOT_FOUND) from e
+    return CancelResponse(deleted=await conversations.cancel_turn(get_repos(), user, conversation_id, payload.message_id))
 
 
 @router.post("/cancel", response_model=CancelResponse)
@@ -100,27 +92,18 @@ async def cancel_by_client_turn(payload: CancelByClientTurnRequest,
 @router.patch('/{conversation_id}', status_code=204)
 async def update(payload: ConversationPatch, conversation_id: ConversationId,
                  user: CurrentUser) -> Response:
-    try:
-        await conversations.update_conversation(get_repos(), user, conversation_id, title=payload.title,
-                                                pinned=payload.pinned, restore=payload.restore)
-    except conversations.ConversationNotFound as e:
-        raise HTTPException(404, _NOT_FOUND) from e
+    await conversations.update_conversation(get_repos(), user, conversation_id, title=payload.title,
+                                            pinned=payload.pinned, restore=payload.restore)
     return Response(status_code=204)
 
 
 @router.delete('/{conversation_id}', status_code=204)
 async def delete(conversation_id: ConversationId, user: CurrentUser) -> Response:
-    try:
-        await conversations.delete_conversation(get_repos(), user, conversation_id, utcnow())
-    except conversations.ConversationNotFound as e:
-        raise HTTPException(404, _NOT_FOUND) from e
+    await conversations.delete_conversation(get_repos(), user, conversation_id, utcnow())
     return Response(status_code=204)
 
 
 @router.get("/{conversation_id}/proposals", response_model=list[ProposalOut])
 async def proposals(conversation_id: ConversationId,  # noqa: ANN201  # ルートの戻り値は注釈にしない（FastAPI が応答モデルとして扱う）
                     user: CurrentUser):
-    try:
-        return await conversations.list_proposals(get_repos(), user, conversation_id)
-    except conversations.ConversationNotFound as e:
-        raise HTTPException(404, _NOT_FOUND) from e
+    return await conversations.list_proposals(get_repos(), user, conversation_id)
