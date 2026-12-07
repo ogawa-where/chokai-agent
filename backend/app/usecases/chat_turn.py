@@ -53,10 +53,10 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 
+from app.catalog.activity_store import get_planning_data
+from app.catalog.knowledge_store import load_aliases
 from app.core.errors import ChokaiError
 from app.core.settings import Settings, get_settings
-from app.crud.activity_store import get_planning_data
-from app.crud.knowledge_store import load_aliases
 from app.schemas.chat import (
     AnswerReplaceEvent,
     Citation,
@@ -1775,7 +1775,7 @@ async def stream_chat_turn(
         accepted_spec = None
     if accepted_spec is not None:
         # 計画71 第2周：案（替える・延ばす・足す）が出ているときの「それで」は、最初の案を選んだのと同じ
-        from app.crud.jma_client import fetch_weather_context
+        from app.clients.jma_client import fetch_weather_context
         from app.usecases.planning.edit_ops import _from_spec, run_plan_edit
         if turn.weather is None:
             turn.weather = await fetch_weather_context(settings=settings)

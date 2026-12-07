@@ -133,7 +133,7 @@ def test_0904_hours_settled_in_08_09():
 def test_1002_open_on_third_monday_in_july_august():
     from datetime import date
 
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.usecases.planning.gates import hours_check
 
     for book, needles in (("08", ("眺海の湯", "7・8月は営業")), ("09", ("ねむの丘", "7・8月を除く毎月第3月曜")),

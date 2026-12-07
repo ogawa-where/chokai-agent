@@ -59,7 +59,7 @@ def run_grep(ctx: ToolContext, **kwargs) -> dict:
 
 @pytest.fixture(scope="module")
 def corpus_grep_store():
-    from app.crud.knowledge_store import KnowledgeStore
+    from app.catalog.knowledge_store import KnowledgeStore
 
     return KnowledgeStore()
 

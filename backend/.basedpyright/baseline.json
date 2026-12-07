@@ -10,7 +10,7 @@
                 }
             }
         ],
-        "./app/crud/activity_store.py": [
+        "./app/catalog/activity_store.py": [
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
@@ -20,7 +20,7 @@
                 }
             }
         ],
-        "./app/crud/knowledge_store.py": [
+        "./app/catalog/knowledge_store.py": [
             {
                 "code": "reportArgumentType",
                 "range": {

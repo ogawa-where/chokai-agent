@@ -81,12 +81,12 @@ site,SITE-0003,七高山,Shichikosan,official,chokai_knowledge/data/experience_t
 site,SITE-0004,中島台レクリエーションの森・獅子ヶ鼻湿原,Nakajimadai Forest and Shishigahana Wetland,composed,chokai_knowledge/03_動植物生態系.md:429,Proper noun evidence: Shishigahana; remaining name composed from Japanese.
 site,SITE-0005,御浜,Ohama,official,chokai_knowledge/data/experience_tags.json:88,Existing English name in knowledge data.
 site,SITE-0006,元滝伏流水,Mototaki Spring Water,composed,chokai_knowledge/04_主要景勝地.md:346,Proper noun evidence: Mototaki; remaining name composed from Japanese.
-site,SITE-0007,奈曽の白滝・金峰神社,Naso no Shirataki Falls and Kinpo Shrine,composed,backend/app/crud/aliases.json:21,Proper noun evidence: Shirataki; remaining name composed from Japanese.
+site,SITE-0007,奈曽の白滝・金峰神社,Naso no Shirataki Falls and Kinpo Shrine,composed,backend/app/catalog/aliases.json:21,Proper noun evidence: Shirataki; remaining name composed from Japanese.
 site,SITE-0008,象潟・九十九島,Kisakata and Kujukushima,composed,chokai_knowledge/data/experience_tags.json:647,Proper noun evidence: Kujukushima; remaining name composed from Japanese.
 site,SITE-0009,桑ノ木台湿原,Kuwanokidai Wetland,official,chokai_knowledge/data/check_links.json:338,Existing English name in knowledge data.
 site,SITE-0010,竜ヶ原湿原,Ryugahara Wetland,official,chokai_knowledge/data/experience_tags.json:1013,Existing English name in knowledge data.
 site,SITE-0011,法体の滝・玉田渓谷,Hottai Falls and Tamada Gorge,composed,chokai_knowledge/04_主要景勝地.md:375,Proper noun evidence: Hottai; remaining name composed from Japanese.
-site,SITE-0013,丸池様,Maruike-sama Pond,official,backend/app/crud/aliases.json:19,Existing English name in knowledge data.
+site,SITE-0013,丸池様,Maruike-sama Pond,official,backend/app/catalog/aliases.json:19,Existing English name in knowledge data.
 site,SITE-0014,牛渡川,Ushiwatari River,official,chokai_knowledge/data/experience_tags.json:611,Existing English name in knowledge data.
 site,SITE-0015,胴腹滝,Dohara Falls,composed,chokai_knowledge/data/site_geo.json:494,No English spelling found; Hepburn romanisation and descriptor composed from Japanese.
 site,SITE-0016,釜磯海岸,Kamaiso Coast,composed,chokai_knowledge/data/experience_tags.json:2517,Proper noun evidence: Coast; remaining name composed from Japanese.
@@ -134,7 +134,7 @@ site,SITE-0059,農林漁業体験実習館さんゆう（遊佐町吉出）,"San
 site,SITE-0060,鳥海山荘,Chokai Sanso,official,chokai_knowledge/data/lunch_spots.json:370,Existing English name in knowledge data.
 site,SITE-0061,フォレスタ鳥海,Foresta Chokai,official,chokai_knowledge/data/lunch_spots.json:428,Existing English name in knowledge data.
 site,SITE-0062,サンセット十六羅漢,Sunset Juroku Rakan,official,chokai_knowledge/data/lunch_spots.json:533,Existing English name in knowledge data.
-origin,ORG-0006,道の駅おおうち「ぽぽろっこ」,Roadside Station Ouchi Poporokko,composed,backend/app/crud/aliases.json:31,Proper noun evidence: Ouchi; remaining name composed from Japanese.
+origin,ORG-0006,道の駅おおうち「ぽぽろっこ」,Roadside Station Ouchi Poporokko,composed,backend/app/catalog/aliases.json:31,Proper noun evidence: Ouchi; remaining name composed from Japanese.
 origin,ORG-0001,道の駅象潟「ねむの丘」,Roadside Station Kisakata Nemu-no-Oka,official,chokai_knowledge/data/lunch_spots.json:10,Existing English name in knowledge data.
 origin,ORG-0002,道の駅鳥海「ふらっと」,Roadside Station Chokai Furatto,composed,chokai_knowledge/02_地形地質.md:65,Proper noun evidence: Chokai; remaining name composed from Japanese.
 origin,ORG-0003,鉾立ビジターセンター（象潟口5合目）,Hokodate Visitor Center (Kisakata Fifth Station),composed,chokai_knowledge/data/experience_tags.json:88,Proper noun evidence: Hokodate; remaining name composed from Japanese.

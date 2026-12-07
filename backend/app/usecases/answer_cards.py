@@ -125,7 +125,7 @@ def turn_cards(turn, text: str, shown, lang: str, *, planned: bool, settings=Non
     if planned or cards:
         return cards  # 天気の答えに体験を重ねない（1枚を静かに）
     try:
-        from app.crud.activity_store import get_planning_data
+        from app.catalog.activity_store import get_planning_data
         return activity_cards(text, shown, lang, get_planning_data(settings))
     except Exception:  # カードが作れなければ文だけ
         logger.exception("answer cards: activity cards failed")

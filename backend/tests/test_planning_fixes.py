@@ -15,7 +15,7 @@ from datetime import timedelta
 
 from planning_fakes import NOW, fair, rain, state
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import Interest, PlanAction
 from app.usecases.planning.assemble import assemble
 from app.usecases.planning.context import PlanContext

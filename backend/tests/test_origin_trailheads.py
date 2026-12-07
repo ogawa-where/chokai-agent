@@ -1,7 +1,7 @@
 """出発地の問いに登山口を並べる（研究者 2026-11-01：現在地 → 登山口 → 道の駅の順。冬期閉鎖の登山口は出さない）。"""
 from datetime import date, datetime
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanState
 from app.usecases.planning.context import PlanContext
 from app.usecases.planning.origin import origin_question

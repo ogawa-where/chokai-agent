@@ -3,7 +3,7 @@ from datetime import date, datetime
 
 import pytest
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import VALUE_IDS, Interest, PlanState
 from app.usecases.planning.dates import JST
 from app.usecases.planning.engine import plan

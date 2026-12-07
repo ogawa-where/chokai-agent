@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 from planning_fakes import NOW, fair, rain, state
 
+from app.catalog.activity_store import DataIntegrityError, get_planning_data, load_planning_data
 from app.core.settings import get_settings
-from app.crud.activity_store import DataIntegrityError, get_planning_data, load_planning_data
 from app.schemas.plan import HistoryEntry, Interest, PlanAction, PlanPayload, Question
 from app.usecases.answer_check import check_answer, fact_name_groups, grounding_violations
 from app.usecases.plan_day import PlanTurn, _mask_value_names, summarize_payload

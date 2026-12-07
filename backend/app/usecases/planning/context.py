@@ -5,8 +5,8 @@ from dataclasses import dataclass, field
 from datetime import date as Date
 from datetime import datetime, timedelta
 
-from app.crud.activity_store import Activity, PlanningData, Rule
-from app.crud.jma_client import forecast_for, is_rainy
+from app.catalog.activity_store import Activity, PlanningData, Rule
+from app.clients.jma_client import forecast_for, is_rainy
 from app.schemas.plan import DayShape, Interest, Origin, PlanState
 from app.schemas.weather import DayForecast, WeatherContext
 from app.usecases.i18n import t

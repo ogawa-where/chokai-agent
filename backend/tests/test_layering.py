@@ -6,11 +6,13 @@ from pathlib import Path
 
 APP = Path(__file__).resolve().parents[1] / "app"
 
-FORBIDDEN_IN_CRUD = ("langchain", "langgraph", "openai", "app.usecases", "app.routers", "fastapi")
+FORBIDDEN_IN_LOWER = ("langchain", "langgraph", "openai", "app.usecases", "app.routers", "fastapi")
+# DB（crud）・静的な知識（catalog）・外部 API（clients）は互いに import しない（いまの実際の依存どおり）
+LOWER_LAYERS = ("crud", "catalog", "clients")
 # usecases は LLM を持つが Web フレームワークは知らない（03編 §5）
 FORBIDDEN_IN_USECASES = ("fastapi", "starlette", "app.routers")
-# routers は薄く保つ。crud への直接アクセスは usecases を飛ばすことになる
-FORBIDDEN_IN_ROUTERS = ("langchain", "langgraph", "openai", "app.crud")
+# routers は薄く保つ。crud・catalog・clients への直接アクセスは usecases を飛ばすことになる
+FORBIDDEN_IN_ROUTERS = ("langchain", "langgraph", "openai", "app.crud", "app.catalog", "app.clients")
 # core は横断だが上位層は知らない
 FORBIDDEN_IN_CORE = ("langchain", "langgraph", "openai", "app.usecases", "app.routers", "fastapi")
 
@@ -26,10 +28,19 @@ def _imports(path: Path) -> list[str]:
     return out
 
 
-def test_crud_knows_nothing_about_llm_or_upper_layers():
-    for path in (APP / "crud").rglob("*.py"):
-        for mod in _imports(path):
-            assert not mod.startswith(FORBIDDEN_IN_CRUD), f"{path.name}: {mod}"
+def test_lower_layers_know_nothing_about_llm_or_upper_layers():
+    for layer in LOWER_LAYERS:
+        for path in (APP / layer).rglob("*.py"):
+            for mod in _imports(path):
+                assert not mod.startswith(FORBIDDEN_IN_LOWER), f"{layer}/{path.name}: {mod}"
+
+
+def test_lower_layers_do_not_import_each_other():
+    for layer in LOWER_LAYERS:
+        others = tuple(f"app.{o}" for o in LOWER_LAYERS if o != layer)
+        for path in (APP / layer).rglob("*.py"):
+            for mod in _imports(path):
+                assert not mod.startswith(others), f"{layer}/{path.name}: {mod}"
 
 
 def _assert_layer(layer: str, forbidden: tuple[str, ...]):

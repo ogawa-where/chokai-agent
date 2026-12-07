@@ -171,7 +171,7 @@ def test_s8_short_name():
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_s10_no_car_first_reply_says_taxi_once(lang):
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.usecases.plan_day import plan_answer_text
     t = turn(lang=lang)
     p = t.plan_payload.model_copy(deep=True)

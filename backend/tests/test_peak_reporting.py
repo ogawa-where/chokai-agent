@@ -4,7 +4,7 @@ from datetime import date, datetime
 import pytest
 from planning_fakes import fair, rain, state
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import HistoryEntry, PlanAction
 from app.usecases.plan_day import plan_answer_text
 from app.usecases.planning import engine, render, situational, voi
@@ -174,7 +174,7 @@ def test_peak_sentence_names_each_activity_under_one_season():
     from datetime import date
     from types import SimpleNamespace
 
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.usecases.planning.peak import result_text
     from app.usecases.planning.scoring import season_fit
     data = get_planning_data()
@@ -198,7 +198,7 @@ def test_named_reason_not_repeated_by_focus_note(lang):
     「…はこの日は組めないため、ほかの体験で組みました」を重ねない。"""
     from datetime import date, datetime
 
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.schemas.plan import HistoryEntry
     from app.usecases.i18n import t
     from app.usecases.plan_day import plan_answer_text

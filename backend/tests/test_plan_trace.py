@@ -31,7 +31,7 @@ def test_intake_transitions_and_persisted_trace(monkeypatch):
         previous = plan(st, NOW, fair(DAY))
         await conversations._save_snapshot(repos, user.id, conv.id, previous, 'chat', None, None)
         # Experience selection does not re-score experience candidates.
-        from app.crud.activity_store import get_planning_data
+        from app.catalog.activity_store import get_planning_data
         aid = "ACT-0106"  # A feasible focus keeps this test about the ordinary intake trace.
         actions = [PlanAction(kind='set_condition', key='focus', value=aid),
                    PlanAction(kind='set_condition', key='visit_date', value=DAY.isoformat()),
@@ -81,7 +81,7 @@ def test_skipping_without_date_and_expired_plan_do_not_claim_availability():
 
 @pytest.mark.parametrize('kind', ['chip', 'pin', 'remove', 'set_condition', 'undo'])
 def test_existing_plan_actions_return_trace_and_condition_reply(monkeypatch, kind):
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     data = get_planning_data()
 
     async def build(st, action=None, **kwargs):
@@ -121,7 +121,7 @@ def test_existing_plan_actions_return_trace_and_condition_reply(monkeypatch, kin
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 @pytest.mark.parametrize('step', ['experience', 'date', 'time', 'party'])
 def test_natural_tapped_answers_are_saved_verbatim(monkeypatch, lang, step):
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.usecases.planning.experience import decide
     data = get_planning_data()
 

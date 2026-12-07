@@ -248,7 +248,7 @@ def test_plan36_auto_intake_options():
     from eval.dialogue.predicates import JST
     from eval.dialogue_runner import intake_option
 
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.schemas.plan import PlanState
     from app.usecases.planning.context import PlanContext
     from app.usecases.planning.origin import origin_question

@@ -7,8 +7,8 @@ from datetime import date
 import pytest
 from pydantic import ValidationError
 
-from app.crud.activity_store import get_planning_data
-from app.crud.contact_book import normalize_number, phone_digits, phone_mentions
+from app.catalog.activity_store import get_planning_data
+from app.catalog.contact_book import normalize_number, phone_digits, phone_mentions
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.accounts import LoginRequest, RegisterRequest
 from app.schemas.chat import ChatMessage, ChatRequest
@@ -207,7 +207,7 @@ async def test_snapshot_stores_only_relevant_action_fields():
 
 
 def test_labelled_phone_owner_uses_canonical_digits():
-    from app.crud.contact_book import get_contact_book
+    from app.catalog.contact_book import get_contact_book
     from app.usecases.contact_check import contact_violations
     book = get_contact_book()
     assert book.owners_of('0234725886') is book.owners_of('0234-72-5886')

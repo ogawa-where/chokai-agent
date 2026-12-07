@@ -275,5 +275,5 @@ def chat_thought(tools: list[dict], payload: PlanPayload | None, previous: PlanP
 
 def chat_turn_thought(tools, payload, previous, settings, lang='ja', *, avoid=None, user_text=None):
     """routers から呼ぶ入口（routers は crud を直接 import しない。test_layering）。"""
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     return chat_thought(tools, payload, previous, get_planning_data(settings), lang, avoid=avoid, user_text=user_text)

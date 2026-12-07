@@ -166,7 +166,7 @@ async def choose_and_phrase(payload: PlanPayload, llm, lang: str, *, timeout: fl
 async def finalize_question(payload: PlanPayload, *, settings, lang, replan, llm=None):
     if not (payload.status == 'need_question' and payload.question_candidates and payload.question and payload.question.candidate_id):
         return payload, None
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.usecases.planning import situational
     candidates = payload.question_candidates
     current = next(c for c in candidates if c.id == payload.question.candidate_id)

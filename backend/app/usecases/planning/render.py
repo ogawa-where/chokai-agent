@@ -13,8 +13,8 @@ from datetime import date as Date
 from datetime import timedelta
 from urllib.parse import urlsplit
 
-from app.crud.activity_store import PREF_KEY, Activity, Rule
-from app.crud.jma_client import warnings_for
+from app.catalog.activity_store import PREF_KEY, Activity, Rule
+from app.clients.jma_client import warnings_for
 from app.schemas.plan import (
     Alternative,
     Area,

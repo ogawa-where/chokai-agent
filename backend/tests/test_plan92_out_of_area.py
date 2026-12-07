@@ -18,7 +18,7 @@ def test_bbox_and_local_names():
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_question_and_resolution(lang):
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.schemas.plan import PlanState
     from app.usecases.planning.origin import origin_question, resolve_place, stated_origin
     from app.usecases.planning.out_of_area import refusal

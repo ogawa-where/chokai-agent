@@ -48,7 +48,7 @@ async def test_session():
 
 @pytest.mark.asyncio
 async def test_plan_action_and_events(monkeypatch):
-    import app.crud.jma_client as jma
+    import app.clients.jma_client as jma
     from app.crud.repos_memory import MemoryRepos
     from app.schemas.plan import PlanAction
     from app.usecases import conversations

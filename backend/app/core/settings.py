@@ -158,7 +158,7 @@ class Settings(BaseSettings):
     # fact_audit 3章: 通常の答えの末尾に、問いの場所・行為に合う安全上の注意（gate_rules の文。最大2件）を足す
     caveats_enabled: bool = True
 
-    # --- 気象庁（21編 §5.3。crud/jma_client.py が使う） ---
+    # --- 気象庁（21編 §5.3。clients/jma_client.py が使う） ---
     # False にすると取得せず「不明」として計画する（オフライン開発・評価用）
     jma_enabled: bool = True
     jma_timeout_s: float = 5.0
@@ -172,7 +172,7 @@ class Settings(BaseSettings):
     # False にすると問い合わせず「ルートは出せない」として扱う（OSRM を立てない開発・評価用）
     osrm_enabled: bool = True
 
-    # --- 計画エンジン（21編 §3〜§6。crud/activity_store.py・usecases/planning が使う） ---
+    # --- 計画エンジン（21編 §3〜§6。catalog/activity_store.py・usecases/planning が使う） ---
     # 体験・場所・判定規則・二次交通・確認先の JSON の置き場所
     knowledge_data_dir: Path = _REPO_ROOT / "chokai_knowledge" / "data"
 

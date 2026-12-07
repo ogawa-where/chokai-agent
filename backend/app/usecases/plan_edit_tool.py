@@ -43,7 +43,7 @@ async def shown_plan_block(turn, settings):
     """表示済み payload を渡し、再計画せずに構造化する。"""
     from datetime import datetime
 
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.usecases.plan_day import fetch_weather_context
     now = (turn.now or datetime.now(JST)).astimezone(JST)
     if turn.weather is None:

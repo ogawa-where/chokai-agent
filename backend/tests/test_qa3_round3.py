@@ -4,8 +4,8 @@ from datetime import date, datetime
 
 import pytest
 
+from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
-from app.crud.activity_store import get_planning_data
 from app.schemas.plan import Origin, PlanAction, PlanPayload, PlanState
 from app.usecases.plan_day import PlanTurn, answer_pending_intake
 from app.usecases.planning.condition_request import condition_reply_text, natural_condition_note

@@ -346,7 +346,7 @@ def _violates(exc: IntegrityError, constraint: str) -> bool:
 - いま：関数内 import が 648 文（`from app...` は 605）。多いのは plan_day.py 116、chat_turn.py 77、edit_ops.py 54。局所だけにある依存のうち、先頭へ出しても循環しないものが約 114 組、循環の内側が 150 組で、強連結成分は 44 モジュールです。
 - 直すなら：循環の外側の約 114 組から先頭へ出し、`pyproject.toml` の `per-file-ignores` で PLC0415 を段階的に外します。`langchain_openai` の読み込み（約 1.7 秒、計測は調査時のもの）が理由の遅延は `llm_pool.py` 側に残します。
 - 手間：中。
-- 挙動・テストへの影響：「変わらない」とは言えません。`edit_ops.py` の `_run_plan_edit` は `from app.crud.activity_store import get_planning_data` を関数の中で実行し、`tests/test_plan52_edit_ops.py:159-161` は元のモジュール側（`app.crud.activity_store`）を `monkeypatch.setattr` で差し替えています。先頭へ戻すと `edit_ops` が import 時に元の関数への参照を固定し、この差し替えが効かなくなります。テストの `monkeypatch.setattr` は 306 回あり、同種が他にもある可能性があります（全件は未確認）。戻したあとに全テストを流して、差し替え先を直す作業が含まれます。
+- 挙動・テストへの影響：「変わらない」とは言えません。`edit_ops.py` の `_run_plan_edit` は `from app.catalog.activity_store import get_planning_data` を関数の中で実行し、`tests/test_plan52_edit_ops.py:159-161` は元のモジュール側（`app.catalog.activity_store`）を `monkeypatch.setattr` で差し替えています。先頭へ戻すと `edit_ops` が import 時に元の関数への参照を固定し、この差し替えが効かなくなります。テストの `monkeypatch.setattr` は 306 回あり、同種が他にもある可能性があります（全件は未確認）。戻したあとに全テストを流して、差し替え先を直す作業が含まれます。
 
 #### P-4 注釈の追加は境界の層から
 - いま：注釈の欠けた関数は 1577 個中 615 個（`*args`・`__init__` の戻り値を除く定義。含めると 633）。ruff の ANN は 1,732 件のうち usecases に 1,624 件が集中します。basedpyright の baseline は 535 件で、`reportOptionalMemberAccess` など「None の確認漏れ」が約 140 件あります（実行時に `AttributeError` になりうる本物の穴が混じっている可能性があるが、個別には未確認）。

@@ -37,7 +37,7 @@ async def live_route_answer(text, data, settings):
     """Use the existing road router only for a resolved, uncached pair."""
     if not settings.osrm_enabled:
         return None
-    from app.crud.osrm_client import route
+    from app.clients.osrm_client import route
     from app.usecases.planning.origin import resolve_place
     match = re.fullmatch(r'\s*(.+?)から(.+?)まで(?:は)?車(?:で|だと)(?:約)?(?:何分|どのくらい|どれくらい)(?:くらい|ぐらい)?[？?。\s]*', text)
     if not match:

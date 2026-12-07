@@ -5,8 +5,8 @@ from datetime import date, datetime
 import pytest
 from langchain_core.messages import HumanMessage, ToolMessage
 
+from app.clients import jma_client
 from app.core.settings import Settings
-from app.crud import jma_client
 from app.schemas.weather import DayForecast, WeatherContext
 from app.usecases.chat_turn import build_graph, initial_state, stream_chat_turn
 from app.usecases.forecast import forecast_question

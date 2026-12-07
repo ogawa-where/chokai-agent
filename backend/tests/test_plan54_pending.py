@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanPayload, PlanState, Question, QuestionOption
 from app.usecases.pending_reply import pending_answer, pending_plan_allowed, plan_intent, question
 

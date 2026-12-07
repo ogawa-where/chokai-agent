@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.usecases.plan_day import area_mention
 
 SET = Path(__file__).resolve().parents[2] / "eval" / "stage2" / "area_mention_set.jsonl"

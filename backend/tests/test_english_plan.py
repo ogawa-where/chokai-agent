@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 from planning_fakes import NOW, fair, rain, state
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.usecases import caveats
 from app.usecases.caveats import render_caveats, required_caveats
 from app.usecases.planning import render

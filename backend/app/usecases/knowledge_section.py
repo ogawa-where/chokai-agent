@@ -4,7 +4,7 @@ routers は app.crud を直接 import しない決まり（tests/test_layering.p
 """
 from __future__ import annotations
 
-from app.crud.knowledge_store import KnowledgeStore, Section, find_section_indices
+from app.catalog.knowledge_store import KnowledgeStore, Section, find_section_indices
 
 
 def find_section(store: KnowledgeStore, path: str, heading: str) -> Section | None:  # store は KnowledgeStore（テストは chunks・sections だけの代役を渡す）

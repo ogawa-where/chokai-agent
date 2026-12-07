@@ -12,8 +12,8 @@ import argparse
 import sys
 import time
 
+from app.catalog.knowledge_store import KnowledgeStore
 from app.core.settings import get_settings
-from app.crud.knowledge_store import KnowledgeStore
 
 
 def main() -> int:

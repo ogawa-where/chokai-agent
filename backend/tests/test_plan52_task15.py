@@ -67,7 +67,7 @@ def test_single_stop_fewer_shortens_same_activity(live, lang):
 
 
 def test_fixed_duration_single_stop_only_offers_verified_replacement(live, monkeypatch):
-    from app.crud import activity_store
+    from app.catalog import activity_store
     shown, wx = live
     fixed = replace(D.activities['ACT-0907'], dmin=360)
     data = replace(D, activities={**D.activities, fixed.id: fixed})
