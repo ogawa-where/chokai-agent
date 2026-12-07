@@ -7,7 +7,9 @@ from langchain_core.tools import tool
 from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
 from app.schemas.plan import Interest, PlanPayload, PlanState, Slot, WeatherSummary
-from app.usecases.chat_turn import build_graph, initial_state, stream_chat_turn
+from app.usecases.chat_turn import stream_chat_turn
+from app.usecases.chat_turn.agent_graph import build_graph
+from app.usecases.chat_turn.graph_state import initial_state
 from app.usecases.consultation_answers import rain_plan_answer
 from app.usecases.plan_day import PlanTurn, recognized_plan_request
 from app.usecases.planning.dates import JST

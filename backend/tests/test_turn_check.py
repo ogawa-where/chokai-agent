@@ -27,8 +27,9 @@ from app.usecases.answer_check import (
     out_of_scope_terms,
     repair_deterministic,
 )
-from app.usecases.chat_turn import NO_GROUNDED_ANSWER, asks_fact_beyond_plan, repair_turn_answer
-from app.usecases.plan_day import PlanTurn, plan_answer_text
+from app.usecases.chat_turn.answer_repair import repair_turn_answer
+from app.usecases.chat_turn.constants import NO_GROUNDED_ANSWER
+from app.usecases.plan_day import PlanTurn, asks_fact_beyond_plan, plan_answer_text
 from app.usecases.planning.engine import plan
 from app.usecases.tools import ToolContext, focus_terms, promote_covering_hit, use_tool_context
 from tests.chat_fakes import ScriptedChatModel, collect, kinds, only
@@ -404,7 +405,7 @@ def test_fact_question_rule():
 
 def test_strip_plan_narration_keeps_english_fact_sentences_and_japanese_is_unchanged():
     """FACT_WORDS に英語の語が増えても日本語の整形は同じ。英語の事実の文は残る（設計書 2026-10-18 §4.3）。"""
-    from app.usecases.chat_turn import strip_plan_narration
+    from app.usecases.chat_turn.answer_repair import strip_plan_narration
 
     ja = ("10月18日のプランを組みました。カードの注意をご確認ください。"
           "獅子ヶ鼻湿原の駐車場は100台（無料）と記載されています。午前は滝を見ます。")
@@ -625,7 +626,7 @@ def test_second_declaration_with_a_guess_is_dropped_not_repeated(groups):
 
 
 def test_dedupe_repeated_answer():
-    from app.usecases.chat_turn import dedupe_repeated_answer
+    from app.usecases.chat_turn.answer_repair import dedupe_repeated_answer
 
     a = "万助小屋の定員は約30名と記載されています（出典: 05_歴史文化観光.md > 山小屋）。"
     assert dedupe_repeated_answer(a + "\n\n" + a) == a
@@ -878,7 +879,7 @@ async def test_j1_place_answer_keeps_body(data, text, query):
     ('Sources: 04_landmarks.md', 'I could not confirm this in the available materials.'),
 ])
 async def test_citation_only_repair_returns_nonempty_fallback(data, text, empty):
-    from app.usecases.chat_turn import _repair_turn_answer
+    from app.usecases.chat_turn.answer_repair import _repair_turn_answer
     # A citation-only response also needs a body when no factual violation is found.
     result = await _repair_turn_answer(text, TurnSources(), data=data, empty_text=empty)
     assert result is not None and result[0] == empty
@@ -890,9 +891,10 @@ async def test_citation_only_repair_returns_nonempty_fallback(data, text, empty)
 ])
 async def test_name_repair_restores_body_instead_of_only_citation(data, monkeypatch, body, citation):
     from app.usecases import chat_turn
-    monkeypatch.setattr(chat_turn, 'fix_citations', lambda text, tools: (text, []))
+    from app.usecases.chat_turn import answer_repair
+    monkeypatch.setattr(answer_repair, 'fix_citations', lambda text, tools: (text, []))
     original = body + '\n' + citation
-    result = await chat_turn._repair_turn_answer(original, TurnSources(), data=data)
+    result = await answer_repair._repair_turn_answer(original, TurnSources(), data=data)
     assert result is not None and result[0] == original
     assert result[1] == ['name']
 

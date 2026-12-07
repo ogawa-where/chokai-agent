@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import datetime
 
 import pytest
 from langchain_core.messages import HumanMessage
@@ -19,10 +20,12 @@ from test_planning_edit_engine import run, setup
 from app.core.settings import Settings
 from app.schemas.plan import PlanAction, PlanPayload, PlanState, Question, QuestionOption
 from app.usecases.chat_turn import stream_chat_turn
+from app.usecases.planning.dates import JST
 from app.usecases.tools import PlanTurn
 from tests.chat_fakes import ScriptedChatModel
 
 QUIET = Settings(osrm_enabled=False)
+CATALOG_NOW = datetime(2026, 12, 7, 10, tzinfo=JST)
 
 
 def summary(events: list[dict]) -> list:
@@ -98,7 +101,8 @@ async def direct_sources():
 
 
 async def catalog():
-    t = PlanTurn(user_text="雨の日に行けるところは？")
+    # 候補は実行日の営業・休業で変わるので、日付を固定する（固定しないと日によって並びが変わる）
+    t = PlanTurn(user_text="雨の日に行けるところは？", now=CATALOG_NOW)
     return await _run(t.user_text, t)
 
 
@@ -205,14 +209,14 @@ async def delegated_edit_unchanged():  # ツールの途中で返る経路（too
     async def no_hint(*a):
         return None
 
-    import app.usecases.chat_turn as chat_turn
     import app.usecases.plan_edit_tool as plan_edit_tool
-    saved = plan_edit_tool.shown_plan_block, chat_turn._placeless_hint
-    plan_edit_tool.shown_plan_block, chat_turn._placeless_hint = block, no_hint
+    from app.usecases.chat_turn import sources
+    saved = plan_edit_tool.shown_plan_block, sources.placeless_hint_for_turn
+    plan_edit_tool.shown_plan_block, sources.placeless_hint_for_turn = block, no_hint
     try:
         return await _run(t.user_text, t, Settings(), graph=Graph())
     finally:
-        plan_edit_tool.shown_plan_block, chat_turn._placeless_hint = saved
+        plan_edit_tool.shown_plan_block, sources.placeless_hint_for_turn = saved
 
 
 CASES = {f.__name__: f for f in [

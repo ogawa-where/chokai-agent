@@ -154,19 +154,19 @@ def test_peak_rain_block_reason(lang):
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_chat_reply_announces_changed_peak_without_repeating(lang):
-    from app.usecases.chat_turn import _chat_plan_text
+    from app.usecases.chat_turn.plan_narration import chat_plan_text
     from app.usecases.plan_day import PlanTurn
     st = ready()
     st.focus = 'ACT-0106'
     p = engine.plan(st, NOW, rain(DAY), data=D, lang=lang)
     sentence = next(d.text for d in p.decisions if d.key == 'peak')
     first = PlanTurn(now=NOW, weather=rain(DAY), lang=lang)
-    assert sentence in _chat_plan_text(p, first, None)
+    assert sentence in chat_plan_text(p, first, None)
     previous = p.model_copy(deep=True)
     repeat = PlanTurn(now=NOW, weather=rain(DAY), lang=lang, plan_payload=previous)
-    assert sentence not in _chat_plan_text(p, repeat, None)
+    assert sentence not in chat_plan_text(p, repeat, None)
     previous.slots = [s for s in previous.slots if s.activity_id not in {aid for aid, _ in signature(p, D)}]
-    assert sentence in _chat_plan_text(p, repeat, None)
+    assert sentence in chat_plan_text(p, repeat, None)
 
 
 def test_peak_sentence_names_each_activity_under_one_season():

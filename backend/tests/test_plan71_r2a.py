@@ -8,7 +8,7 @@ from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
 from app.schemas.plan import PlanState
 from app.usecases import plan_day as p
-from app.usecases.chat_turn import _chat_plan_text
+from app.usecases.chat_turn.plan_narration import chat_plan_text
 from app.usecases.planning.dates import JST, parse_time_text, sun_times
 from app.usecases.planning.intake_read import fully_read, remarks, topic
 from app.usecases.planning.origin import stated_origin
@@ -36,7 +36,7 @@ class Talk:
         if out is None:
             out = await p.run_plan_day(args or p.PlanDayArgs(), turn, SETTINGS)
         self.shown = out
-        self.bubbles.append(_chat_plan_text(out, turn, SETTINGS))
+        self.bubbles.append(chat_plan_text(out, turn, SETTINGS))
         self.users.append(text)
         return out
 
