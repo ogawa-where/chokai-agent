@@ -2,18 +2,19 @@
 
 dict と連番で持つ。プロセスを閉じると消える。期限切れの判定はここではしない（セッションは持つだけ）。
 PgRepos と同じく、login_id の重複と削除していない登録の内容（ハッシュ）の重複は ValueError、返す dict（meta・payload・state・action）は毎回の複製。
-外部キー（利用者・会話・スナップショットの存在）と sessions の token の重複も PgRepos と同じ種類（sqlalchemy の IntegrityError）で
-失敗させる。メソッドの並びは repos.py の Protocol と同じ。
+外部キー（利用者・会話・スナップショットの存在）、sessions の token の重複、CHECK 制約（role・title_source・trigger・proposal_no）も
+PgRepos と同じ種類（sqlalchemy の IntegrityError）で失敗させる。メソッドの並びは repos.py の Protocol と同じ。
 """
 from __future__ import annotations
 
+import asyncio
 import copy
 import dataclasses
 import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime
-from typing import Any, NoReturn
+from typing import Any, NoReturn, cast, get_args
 
 from sqlalchemy.exc import IntegrityError
 
@@ -26,6 +27,7 @@ from app.crud.repos import (
     DuplicateTurn,
     EventRow,
     MessageRow,
+    Repos,
     Role,
     SavedPlanRow,
     SessionRow,
@@ -33,10 +35,17 @@ from app.crud.repos import (
     UserRow,
 )
 
+TITLE_SOURCES = ("temporary", "answer", "plan", "manual")  # ck_conversations_title_source_valid と同じ
+
 
 def _foreign_key_violation(constraint: str) -> NoReturn:
     """PgRepos が参照先の無い id で出す IntegrityError と同じ種類の失敗（制約名は models.py の規則どおり）。"""
     raise IntegrityError("(memory)", None, Exception(f'insert or update violates foreign key constraint "{constraint}"'))
+
+
+def _check_violation(table: str, constraint: str) -> NoReturn:
+    """PgRepos が CHECK 制約（alembic 0005）に違反する値で出す IntegrityError と同じ種類の失敗。"""
+    raise IntegrityError("(memory)", None, Exception(f'new row for relation "{table}" violates check constraint "{constraint}"'))
 
 
 def _meta_text(meta: dict, key: str) -> str | None:
@@ -61,6 +70,29 @@ def _snap_out(row: SnapshotRow) -> SnapshotRow:
     )
 
 
+class _MemoryTx:
+    """transaction() が渡す tx。MemoryRepos の公開メソッドをそのまま呼ぶが、外側の repos 経由の呼び出しとは区別される。"""
+
+    def __init__(self, repos: MemoryRepos) -> None:
+        self._repos = repos
+
+    def __getattr__(self, name: str) -> Any:
+        method = object.__getattribute__(self._repos, name)
+        if not callable(method):
+            return method
+        if name == "transaction":
+            return method
+
+        async def call(*args: Any, **kwargs: Any) -> Any:
+            self._repos._via_tx += 1
+            try:
+                return await method(*args, **kwargs)
+            finally:
+                self._repos._via_tx -= 1
+
+        return call
+
+
 class MemoryRepos:
     def __init__(self) -> None:
         self._users: dict[int, UserRow] = {}
@@ -73,20 +105,41 @@ class MemoryRepos:
         self._events: list[EventRow] = []
         self._settings: dict[str, dict] = {}
         self._next: dict[str, int] = {}
+        self._tx_owners: list[asyncio.Task | None] = []  # 開いている transaction() を使っているタスク
+        self._via_tx = 0  # tx 経由の呼び出しの最中は 0 でない
+
+    def __getattribute__(self, name: str) -> Any:
+        """transaction() のブロックの中で、外側の repos（self）を直接使ったら失敗させる。
+
+        PgRepos ではブロックの外側の repos は別の接続になり、書き込みがトランザクションの外に出る。MemoryRepos でも
+        同じ誤りに気づけるようにする。ブロックの中のタスクが、tx を通さず self の公開メソッドを呼ぶと RuntimeError。
+        """
+        value = object.__getattribute__(self, name)
+        if not name.startswith("_") and name != "transaction" and callable(value):
+            owners = object.__getattribute__(self, "_tx_owners")
+            if owners and asyncio.current_task() in owners and not object.__getattribute__(self, "_via_tx"):
+                raise RuntimeError(f"transaction() の中で外側の repos.{name} を呼んだ（tx を使う）")
+        return value
 
     @asynccontextmanager
-    async def transaction(self) -> AsyncIterator[MemoryRepos]:
-        """ブロックが例外で終わったら、中の書き込みを元に戻す（連番の id は PostgreSQL と同じく戻さない）。"""
+    async def transaction(self) -> AsyncIterator[Repos]:
+        """ブロックが例外で終わったら、中の書き込みを元に戻す（連番の id は PostgreSQL と同じく戻さない）。
+
+        ブロックには self そのものではなく _MemoryTx を渡す（外側の repos の誤用を __getattribute__ が検出する）。
+        """
         saved = (
             dict(self._users), dict(self._sessions), dict(self._prefs), dict(self._convs), dict(self._messages),
             dict(self._snapshots), dict(self._saved), list(self._events), dict(self._settings),
         )
+        self._tx_owners.append(asyncio.current_task())
         try:
-            yield self
+            yield cast("Repos", _MemoryTx(self))
         except BaseException:
             (self._users, self._sessions, self._prefs, self._convs, self._messages,
              self._snapshots, self._saved, self._events, self._settings) = saved
             raise
+        finally:
+            self._tx_owners.pop()
 
     def _id(self, kind: str) -> int:
         self._next[kind] = self._next.get(kind, 0) + 1
@@ -114,8 +167,11 @@ class MemoryRepos:
         self._users[user_id] = dataclasses.replace(self._users[user_id], lang=lang)
 
     async def set_user_role(self, user_id: int, role: Role) -> None:
-        """利用者の role を変える。id が無ければ KeyError。"""
-        self._users[user_id] = dataclasses.replace(self._users[user_id], role=role)
+        """利用者の role を変える。id が無ければ KeyError。admin・member 以外なら IntegrityError（ck_users_role_valid）。"""
+        user = self._users[user_id]
+        if role not in get_args(Role):
+            _check_violation("users", "ck_users_role_valid")
+        self._users[user_id] = dataclasses.replace(user, role=role)
 
     async def set_roles_for_login_ids(self, login_ids: list[str], role: Role) -> None:
         """login_ids に当たる利用者すべての role を変える。当たらない login_id は無視する。"""
@@ -215,6 +271,8 @@ class MemoryRepos:
         expected = values.pop("expected_source", None)
         row = self._convs.get(conversation_id)
         if row is not None and row.deleted_at is None and (expected is None or row.title_source in expected):
+            if "title_source" in values and values["title_source"] not in TITLE_SOURCES:
+                _check_violation("conversations", "ck_conversations_title_source_valid")
             self._convs[conversation_id] = dataclasses.replace(row, **values)
 
     async def restore_conversation(self, conversation_id: int) -> None:
@@ -234,6 +292,8 @@ class MemoryRepos:
         """発話を追加して返す（meta は複製して保存する）。利用者の発話で meta に turn_scope と client_turn_id があり、同じ組の発話が保存済みなら DuplicateTurn。会話が無ければ IntegrityError。"""
         if conversation_id not in self._convs:
             _foreign_key_violation("messages_conversation_id_fkey")
+        if role not in ("user", "assistant"):
+            _check_violation("messages", "ck_messages_role_valid")
         turn = (_meta_text(meta, "turn_scope"), _meta_text(meta, "client_turn_id"))
         if role == "user" and None not in turn and any(
             m.role == "user" and (_meta_text(m.meta, "turn_scope"), _meta_text(m.meta, "client_turn_id")) == turn
@@ -293,6 +353,10 @@ class MemoryRepos:
             _foreign_key_violation("plan_snapshots_conversation_id_fkey")
         if undo_of is not None and undo_of not in self._snapshots:
             _foreign_key_violation("plan_snapshots_undo_of_fkey")
+        if trigger not in ("chat", "plan", "undo"):
+            _check_violation("plan_snapshots", "ck_plan_snapshots_trigger_valid")
+        if payload.get("proposal_no", 1) < 1:
+            _check_violation("plan_snapshots", "ck_plan_snapshots_proposal_no_positive")
         last = await self.latest_snapshot(conversation_id)
         row = SnapshotRow(
             self._id("snap"),
