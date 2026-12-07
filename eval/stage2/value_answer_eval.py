@@ -13,7 +13,8 @@ for path in (ROOT / 'backend', ROOT / 'backend/tests'):
 from value_keyword_eval import metrics
 
 from app.core.settings import get_settings
-from app.usecases.plan_day import PlanTurn, pending_values_action, pending_values_answer_guard, value_mentions
+from app.usecases.plan_day import PlanTurn, pending_values_answer_guard, value_mentions
+from app.usecases.planning.value_answers import pending_values_action
 from app.usecases.value_answer import classify_values_answer
 
 

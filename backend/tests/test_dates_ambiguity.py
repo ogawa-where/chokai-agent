@@ -5,7 +5,8 @@ import pytest
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanAction, PlanState
-from app.usecases.plan_day import PlanDayArgs, apply_args, resolve_date
+from app.usecases.plan_day import PlanDayArgs, resolve_date
+from app.usecases.planning.apply_args import apply_args
 from app.usecases.planning.dates import (
     JST,
     ambiguous_date_choices,

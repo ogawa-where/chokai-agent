@@ -99,7 +99,8 @@ def test_too_hard_only_observes_move(data):
     ("harder", "move", "rest", "しっかり歩きたい"),
 ])
 def test_refine_and_pace(data, chip, positive, negative, text):
-    from app.usecases.plan_day import PlanDayArgs, apply_args
+    from app.usecases.plan_day import PlanDayArgs
+    from app.usecases.planning.apply_args import apply_args
     st = action(data, kind="chip", chip_id=chip)
     pace = apply_args(PlanDayArgs(), state(DAY), text, NOW.date(), data).state
     for s in (st, pace):

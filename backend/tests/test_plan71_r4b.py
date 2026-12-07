@@ -9,9 +9,11 @@ from test_planning_edit_engine import NOW, D, run, setup
 
 from app.usecases import plan_day as p
 from app.usecases.i18n import t
+from app.usecases.planning.apply_args import apply_args
 from app.usecases.planning.edit_ops import ops_from_text, run_plan_edit
 from app.usecases.planning.engine import plan
 from app.usecases.planning.followup import acceptance_edit_spec
+from app.usecases.planning.turn_args import InterestChange
 
 
 @pytest.mark.parametrize('text', ['6時に鉾立から', 'from Hokodate', '酒田から飛島へ'])
@@ -89,7 +91,7 @@ async def test_keep_only_offer_acceptance(lang,text,detour):
 @pytest.mark.parametrize('lang,text', [('ja','おまかせ'),('en','up to you')])
 def test_delegation_cannot_invent_hiking_interest(lang,text):
     from app.schemas.plan import PlanState
-    applied=p.apply_args(p.PlanDayArgs(interest_changes=[p.InterestChange(tag='mountain', direction='like', strength='strong', evidence=text)]),PlanState(),text,NOW.date(),D,lang=lang)
+    applied=apply_args(p.PlanDayArgs(interest_changes=[InterestChange(tag='mountain', direction='like', strength='strong', evidence=text)]),PlanState(),text,NOW.date(),D,lang=lang)
     assert 'mountain' not in applied.state.interests
 
 @pytest.mark.asyncio

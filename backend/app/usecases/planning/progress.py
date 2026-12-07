@@ -2,6 +2,7 @@
 import asyncio
 from contextlib import aclosing, suppress
 from contextvars import ContextVar
+from functools import wraps
 
 _observer = ContextVar('planning_progress', default=None)
 
@@ -53,7 +54,6 @@ async def with_progress(stream):
 
 def capture_actions(fn):
     """Observe /plan work using the same hooks as /chat, scoped to the request."""
-    from functools import wraps
 
     @wraps(fn)
     async def wrapped(*args, **kwargs):

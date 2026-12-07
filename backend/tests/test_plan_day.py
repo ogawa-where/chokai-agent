@@ -9,18 +9,11 @@ import pytest
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import Interest
-from app.usecases.plan_day import (
-    SUMMARY_MAX_CHARS,
-    PlanDayArgs,
-    PlanTurn,
-    apply_args,
-    evidence_ok,
-    plan_block_text,
-    resolve_date,
-    run_plan_day,
-    summarize_payload,
-)
+from app.usecases.plan_day import PlanDayArgs, PlanTurn, resolve_date, run_plan_day, summarize_payload
+from app.usecases.planning.apply_args import apply_args
 from app.usecases.planning.engine import plan
+from app.usecases.planning.evidence import evidence_ok
+from app.usecases.planning.plan_summary import SUMMARY_MAX_CHARS, plan_block_text
 from app.usecases.tools import ToolContext, plan_day, use_tool_context
 from tests.planning_fakes import NOW, fair, state
 
@@ -133,7 +126,7 @@ def test_area_hint_ignored_and_weather_mode_rain_only(data):
 
 
 def test_pet_left_at_home_is_not_a_pet(data):
-    from app.usecases.plan_day import safety_mentions
+    from app.usecases.planning.condition_mentions import safety_mentions
 
     assert safety_mentions("犬は留守番させます")["pets"][0] is False
     assert safety_mentions("犬を預けて行きます")["pets"][0] is False
@@ -228,7 +221,7 @@ def test_day_over_is_summarized_like_need_date(data):
 
 
 def test_slots_with_two_items_are_all_listed(data):
-    from app.usecases.plan_day import _slot_titles
+    from app.usecases.planning.change_notes import _slot_titles
 
     for offset in range(0, 120, 7):
         d = date.fromordinal(TODAY.toordinal() + offset)
@@ -452,7 +445,8 @@ def test_day_over_wording_is_date_aware(data):
     from datetime import datetime
 
     from app.usecases.answer_check import fallback_text
-    from app.usecases.plan_day import DAY_OVER_TEXT, plan_answer_text
+    from app.usecases.plan_day import plan_answer_text
+    from app.usecases.planning.answer_text import DAY_OVER_TEXT
     from app.usecases.planning.dates import JST
 
     late = datetime(2026, 10, 11, 18, 30, tzinfo=JST)
@@ -536,7 +530,7 @@ def test_english_request_is_not_a_fact_question(msg):
     ("A plan for Sunday as well", True, True),
 ])
 def test_english_wants_another_plan(msg, date_changed, expected):
-    from app.usecases.plan_day import wants_another_plan
+    from app.usecases.planning.request_kind import wants_another_plan
 
     assert wants_another_plan(msg, date_changed) is expected
 
@@ -545,7 +539,7 @@ def test_english_wants_another_plan(msg, date_changed, expected):
     ("What time does it close?", True), ("Make the afternoon an onsen.", False), ("Is tomorrow sunny?", True),
 ])
 def test_english_asks_about_shown_plan(msg, expected):
-    from app.usecases.plan_day import asks_about_shown_plan
+    from app.usecases.planning.request_kind import asks_about_shown_plan
 
     assert asks_about_shown_plan(msg, TODAY) is expected
 
@@ -561,7 +555,7 @@ def test_english_asks_about_shown_plan(msg, expected):
 ])
 def test_english_proposes_date(msg, expected):
     """英語の日付の提案の合図と、日付の語句だけの発話（設計書 2026-10-18 §4.4）。天気の問いは提案ではない。"""
-    from app.usecases.plan_day import _proposes_date
+    from app.usecases.planning.date_proposals import _proposes_date
 
     assert _proposes_date(msg, TODAY) is expected
 
@@ -708,7 +702,7 @@ def test_unparsed_datetime_without_multi_day_cue(data):
     ('123', 'need_time', False), ('go 2', 'need_date', False),
 ])
 def test_unparsed_datetime_bare_number_only_while_asking(text, status, expected):
-    from app.usecases.plan_day import _bare_number_while_asking
+    from app.usecases.planning.request_kind import _bare_number_while_asking
 
     assert _bare_number_while_asking(text, status) is expected
 
@@ -730,14 +724,15 @@ def test_final_review_need_time_notes_order(data, monkeypatch, lang, hint, warni
     """警告・問い・ヒントの順を守る（設計書 2026-10-18 §4.6）。"""
     import app.usecases.plan_day as module
 
-    original = module.apply_args
+    original = apply_args
 
     def with_warnings(*a, **kw):
         applied = original(*a, **kw)
         applied.warnings.extend(warnings)
         return applied
 
-    monkeypatch.setattr(module, 'apply_args', with_warnings)
+    for name in ('plan_build_stages', 'plan_readers', 'intake_turn'):
+        monkeypatch.setattr(f'app.usecases.planning.{name}.apply_args', with_warnings)
     shown = plan(state(date(2026, 10, 12)), NOW, fair(TODAY), data=data, lang=lang)
     turn = PlanTurn(plan_state=shown.plan_state, plan_payload=shown, user_text='2',
                     now=NOW, weather=fair(TODAY), lang=lang)
@@ -763,7 +758,7 @@ def test_final_review_need_time_notes_order(data, monkeypatch, lang, hint, warni
 ])
 def test_round1_safety_word_parity(data, text, expected):
     """21編 §17.3・英語設計 §4：安全条件は空の LLM 引数でも語から決める。"""
-    from app.usecases.plan_day import safety_mentions
+    from app.usecases.planning.condition_mentions import safety_mentions
     assert {k: v[0] for k, v in safety_mentions(text).items()} == expected
     out = apply_args(args(), state(DAY), text, TODAY, data)
     for key, value in expected.items():
@@ -776,7 +771,7 @@ def test_round1_safety_word_parity(data, text, expected):
 ])
 def test_round1_additional_day(text, expected):
     """21編 §21.4：曜日・週も追加の合図にし、質問は優先する。"""
-    from app.usecases.plan_day import wants_another_plan
+    from app.usecases.planning.request_kind import wants_another_plan
     assert wants_another_plan(text, date_changed=True) is expected
 
 
@@ -850,7 +845,7 @@ def test_round2_hint_does_not_restart_time_question(data):
 ])
 def test_review_safety_compounds(data, text):
     """対話試験 2026-10-19：観光対象を確認済みの同行条件にしない。"""
-    from app.usecases.plan_day import safety_mentions
+    from app.usecases.planning.condition_mentions import safety_mentions
     assert safety_mentions(text) == {}
     previous = state(DAY, party_size=3, pets=False)
     out = apply_args(args(), previous, text, TODAY, data)
@@ -861,7 +856,7 @@ def test_review_safety_compounds(data, text):
 
 @pytest.mark.parametrize('text', ['climbing solo', 'hike alone'])
 def test_review_solo_safety_positive(text):
-    from app.usecases.plan_day import safety_mentions
+    from app.usecases.planning.condition_mentions import safety_mentions
     assert safety_mentions(text)['party_size'][0] == 1
 
 

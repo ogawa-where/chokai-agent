@@ -3,6 +3,10 @@ import re
 from datetime import datetime
 
 from app.usecases.planning.dates import JST
+from app.usecases.planning.edit_parse import explicit_operation, is_plan_question
+from app.usecases.planning.edits import activities, describe_change, push_edit, title
+from app.usecases.planning.lunch import local_food
+from app.usecases.planning.preferences import _push_history, apply_value_words, observe
 
 PATTERNS = {
     'quiet': r'人が多い.*苦手|混(?:んで|雑).*避けたい|人混み.*苦手|静かに過ごしたい|静かな.*(?:好き|いい)|quieter day|less touristy|avoid (?:the )?crowds|prefer quiet|(?:not (?:very )?comfortable|uncomfortable) in crowded places',
@@ -15,7 +19,6 @@ PATTERNS = {
 
 def eligible(text):
     text = re.sub(r"what locals (?:actually )?eat", "local food", text, flags=re.I)
-    from app.usecases.planning.edit_parse import explicit_operation, is_plan_question
     # Quotes, information questions and rejected preferences are not disclosures.
     if re.search(r'景色.*(?:眺め|楽し).*(?:たくない|たくありません)|(?:静か|地元).*(?:たくない|たくありません)', text):
         return False
@@ -33,7 +36,6 @@ def read_preferences(text):
 
 
 def apply_preferences(state, keys):
-    from app.usecases.planning.preferences import _push_history, apply_value_words, observe
     for key in keys:
         if key not in state.preferences:
             state.preferences.append(key)
@@ -79,7 +81,6 @@ def duration_text(minutes, en):
 
 
 def rebuild_preferences(turn, keys, data):
-    from app.usecases.planning.edits import activities, describe_change, push_edit, title
     from app.usecases.planning.engine import plan
     shown = turn.latest or turn.plan_payload
     st = turn.current_state().model_copy(deep=True)
@@ -129,7 +130,6 @@ def rebuild_preferences(turn, keys, data):
         return [(s.activity_id, s.start, s.end, s.lunch.spot_id if s.lunch else None) for s in p.slots]
     same = signature(shown) == signature(candidate)
     if same and 'local_food' in fresh:
-        from app.usecases.planning.lunch import local_food
         spot = data.lunch_spots.get(lunch.lunch.spot_id) if lunch else None
         usable = usable and bool(spot and local_food(spot))
     en = turn.lang == 'en'
@@ -165,7 +165,6 @@ def rebuild_preferences(turn, keys, data):
         detail += (f' Lunch is at {new_lunch.title} ({new_lunch.start}–{new_lunch.end}).' if en
                    else f'昼食は{new_lunch.title}（{new_lunch.start}〜{new_lunch.end}）にしました。')
     if 'local_food' in st.preferences:
-        from app.usecases.planning.lunch import local_food
         spot = data.lunch_spots.get(new_lunch.lunch.spot_id) if new_lunch else None
         if not spot or not local_food(spot):
             detail += (' I could not find a confirmed local-food lunch that fits this route and opening hours.' if en

@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from app.schemas.plan import PlanAction, Question, QuestionOption
 from app.usecases.planning.context import DAY_START, PlanContext
 from app.usecases.planning.intake import clock
+from app.usecases.planning.preferences import ActionError, _push_history
 
 
 @dataclass(frozen=True)
@@ -80,12 +81,10 @@ def apply_stay(st, choice, now, data, weather, lang, parsed=None):
     if from_start is not None and not 540 <= from_start <= 900:
         from_start = None
     if from_start is None and choice not in ('custom', 'full', 'am', 'pm') and not (choice.isdigit() and 0 < int(choice) <= 1440):
-        from app.usecases.planning.preferences import ActionError
         raise ActionError('Invalid stay length' if lang=='en' else '滞在時間が読み取れません')
     if choice == 'custom':
         st.asked = list(dict.fromkeys([*st.asked, 'stay_custom']))
         st.prompted_time = False
-        from app.usecases.planning.preferences import _push_history
         _push_history(st, 'stay', 'custom', None, None)
         return ''
     ctx = PlanContext.build(data, st, now, weather)
@@ -112,7 +111,6 @@ def apply_stay(st, choice, now, data, weather, lang, parsed=None):
         cond.value, cond.status = value, 'confirmed'
     st.asked = list(dict.fromkeys([*st.asked,'start_time','stay']))
     st.prompted_time = True
-    from app.usecases.planning.preferences import _push_history
     _push_history(st, 'stay', 'text' if parsed and from_start is None else choice, 'capped' if capped else None, None)
     if capped:
         return f"I've kept it until sunset ({clock(ctx.day_end,lang)})." if lang=='en' else f'日の入り（{clock(ctx.day_end,lang)}）までにしました。'

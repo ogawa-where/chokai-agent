@@ -1,7 +1,7 @@
 """計画1回分の文脈（条件・天気・日の入り）と、判定の結果の型（docs/21 §3〜§5）。"""
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date as Date
 from datetime import datetime, timedelta
 
@@ -18,7 +18,6 @@ def duration_data(data: PlanningData, state: PlanState) -> PlanningData:
     """短縮版は共有データを変えず、組み立てと独立検査の両方に適用する。"""
     if not state.day.short_activities:
         return data
-    from dataclasses import replace
     acts = dict(data.activities)
     for aid in state.day.short_activities:
         a = acts.get(aid)

@@ -10,7 +10,12 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.schemas.plan import InterestTag
-from app.usecases.planning.dates import _kanji_to_int
+from app.usecases.caveats import EN_PLACE_ALIASES
+from app.usecases.pending_reply import question
+from app.usecases.planning.dates import SunTimes, _kanji_to_int, parse_time_text
+from app.usecases.planning.evidence import evidence_ok
+from app.usecases.planning.name_match import _kana, _mention_fold, _mention_terms, _place_aliases
+from app.usecases.planning.preference_mentions import _INTEREST_WORDS, mask_place_names
 
 EditOp = Literal['add', 'add_one', 'remove', 'replace', 'move', 'extend', 'shorten', 'keep', 'lunch']
 When = Literal['any', 'morning', 'afternoon', 'evening']
@@ -59,7 +64,6 @@ def _norm(text: str) -> str:
 
 
 def _tags(text: str) -> list[str]:
-    from app.usecases.plan_day import _INTEREST_WORDS, mask_place_names
     t = mask_place_names(_norm(text))
     if re.search(r'自然|アウトドア|\b(?:nature|outdoors?)\b', t):
         return list(NATURE_TAGS)
@@ -73,11 +77,9 @@ def _matches(act, tags: list[str]) -> bool:
 
 
 def _mentions(text: str, data, ctx: EditContext | None = None) -> list[str]:
-    from app.usecases.plan_day import _kana, _mention_fold, _mention_terms, _place_aliases
     @cache
     def fold(value):
         return _kana(_mention_fold(value))
-    from app.usecases.caveats import EN_PLACE_ALIASES
     t = fold(text)
     hits = []
     excluded = {'鳥海山', '遊佐', '遊佐町', 'chokai', 'mount chokai', 'mt. chokai', 'yuza'}
@@ -190,7 +192,6 @@ def is_plan_question(text: str, *, intake: bool = False) -> bool:
     if explicit_operation(t):
         return False
     if intake:
-        from app.usecases.pending_reply import question
         # 「どれでもよいですか？」「何でもいいです」は問いへの答え（こだわり無し）であって情報の質問ではない
         if re.search(r'どれでも|何でも|なんでも|どっちでも|どちらでも|お任せ|おまかせ|\b(?:any(?:thing)? is fine|either is fine|whichever)\b', t):
             return False
@@ -275,7 +276,6 @@ def _target(t: str, ctx: EditContext, data) -> str | None:
 
 def _until(t: str) -> int | None:
     # 日の入りを仮定せず、数値の時刻だけを既存の読み方へ渡す。
-    from app.usecases.planning.dates import SunTimes, _kanji_to_int, parse_time_text
     # 時刻以外の数字（件数など）で、夜までを架空の日没に変換しない。
     clock = re.search(
         r'(?:午前|午後|朝|昼|夕方)?(?:\d{1,2}|[一二三四五六七八九十]+)時(?!間)(?:半|\d{1,2}分)?'
@@ -361,7 +361,6 @@ def parse_edit(text: str, ctx: EditContext, data, lang: str = 'ja',
         return None
     if not isinstance(llm, dict):
         return parsed
-    from app.usecases.plan_day import evidence_ok
     phrase = llm.get('target')
     if not isinstance(phrase, str) or not evidence_ok(phrase, text):
         return parsed

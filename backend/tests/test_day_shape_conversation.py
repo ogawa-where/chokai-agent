@@ -3,7 +3,10 @@ from datetime import date
 import pytest
 
 from app.catalog.activity_store import get_planning_data
-from app.usecases.plan_day import PlanDayArgs, _day_shape_actions, _slot_sentences, apply_args, day_shape_request
+from app.usecases.plan_day import PlanDayArgs, day_shape_request
+from app.usecases.planning.answer_text import _slot_sentences
+from app.usecases.planning.apply_args import apply_args
+from app.usecases.planning.day_shape import _day_shape_actions
 from app.usecases.planning.engine import plan
 from tests.planning_fakes import NOW, fair, state
 
@@ -187,7 +190,8 @@ def test_english_summary_is_bounded_json_without_japanese():
     import json
     import re
 
-    from app.usecases.plan_day import plan_block_text, summarize_payload
+    from app.usecases.plan_day import summarize_payload
+    from app.usecases.planning.plan_summary import plan_block_text
     st=state(DAY,effort='normal',has_car=True);st.day.pace='full'
     p=plan(st,NOW,fair(DAY),lang='en')
     summary=summarize_payload(p,limit=600,lang='en')
@@ -264,7 +268,7 @@ def test_result_notes_titles_and_lunch(lang, mode, scope):
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_lunch_evidence_does_not_reaim_plan(lang):
-    from app.usecases.plan_day import AreaArg, InterestChange, ValueArg
+    from app.usecases.planning.turn_args import AreaArg, InterestChange, ValueArg
     text = 'お昼は九十九島の近くで' if lang == 'ja' else 'lunch near Kujukushima'
     args = PlanDayArgs(area_hint=AreaArg(value='kisakata_nakajimadai', evidence=text), interest_changes=[InterestChange(tag='drive_cycle',direction='like',strength='strong',evidence=text)], values=[ValueArg(value='move',direction='like',evidence=text)])
     st = state(DAY)
@@ -346,7 +350,9 @@ def test_count_request_ignores_llm_interest_without_interest_words():
 
     from app.catalog.activity_store import get_planning_data
     from app.schemas.plan import PlanState
-    from app.usecases.plan_day import InterestChange, PlanDayArgs, apply_args
+    from app.usecases.plan_day import PlanDayArgs
+    from app.usecases.planning.apply_args import apply_args
+    from app.usecases.planning.turn_args import InterestChange
     st = PlanState()
     st.conditions.visit_date.value = date(2027, 5, 15)
     args = PlanDayArgs(interest_changes=[InterestChange(tag="wetland_forest", direction="like", strength="strong", evidence="morning")])
@@ -365,7 +371,7 @@ def test_count_request_ignores_llm_interest_without_interest_words():
     ('お昼は中間で', 'between'),
 ])
 def test_plan69_lunch_phrases(text, position):
-    from app.usecases.plan_day import _day_shape_actions
+    from app.usecases.planning.day_shape import _day_shape_actions
     assert _day_shape_actions(text) == [('lunch_position', position)]
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])

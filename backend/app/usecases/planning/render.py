@@ -43,7 +43,7 @@ from app.schemas.plan import (
     number_stays,
 )
 from app.usecases.i18n import arg_text, english_rule_text, msg_text, t, weather_text
-from app.usecases.planning.assemble import LIKED_MIN, AssembleResult, Item, area_pref, in_peak
+from app.usecases.planning.assemble import LIKED_MIN, AssembleResult, Evaluator, Item, _mode_for, area_pref, in_peak
 from app.usecases.planning.context import (
     DAY_END_MAX,
     DAY_START,
@@ -54,6 +54,8 @@ from app.usecases.planning.context import (
 )
 from app.usecases.planning.dates import Period, date_chip_candidates, hm, md_label, parse_hm, period_chip_candidates
 from app.usecases.planning.gates import _closed_rule_msg, rain_ok
+from app.usecases.planning.lunch import food_line, lunch_areas
+from app.usecases.planning.peak import result_text
 from app.usecases.planning.preferences import END_SUNSET, YOUNGEST_LABELS, area_name, day_end_of, tag_label
 from app.usecases.planning.scoring import interest_fit, season_fit
 from app.usecases.planning.templates import NOTE_WINTER_ROAD, TOZAN_NOTE, T  # noqa: F401
@@ -397,7 +399,6 @@ def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list
                             if nearby.site_id in owner.site_ids:
                                 checks.append(f"{nearby.name['en']} has {nearby.food['en']} (check opening hours)." if lang == "en" else f"{nearby.name['ja']}に{nearby.food['ja']}があります（営業は要確認）")
                 pos = ctx.day_shape.lunch_position or "between"
-                from app.usecases.planning.lunch import food_line
                 # Keep the original five lunch cards compatible with saved payloads.
                 info = LunchInfo(links=_lunch_links(spot, lang) if spot else [],
                     kind_label=t("lunch.kind." + spot.kind, lang) if spot else None,
@@ -854,7 +855,6 @@ def notes(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list[str]:
         out.append(t("note.winter_road", lang))
     for aid in res.dropped_pins:
         a = ctx.data.activities.get(aid)
-        from app.usecases.planning.assemble import Evaluator, _mode_for
         from app.usecases.planning.experience import unavailable_reason
         ev = Evaluator(ctx).all(_mode_for(ctx, ctx.data.site_of(a).area))[aid] if a else None
         reason = unavailable_reason(ctx, a, ev, lang) if ev else t("experience.reason.conditions", lang)
@@ -973,7 +973,6 @@ def decisions(res: AssembleResult, ctx: PlanContext, state: PlanState,
            Decision(key="conditions", text=conditions), Decision(key="area", text=area_line)]
     if res.plan:
         from app.usecases.planning.assemble import _leg
-        from app.usecases.planning.lunch import lunch_areas
         focus = lunch_areas(res.plan.items, ctx, res.search_areas)
         meal = next((it for it in res.plan.items if it.spot), None)
         if meal and ctx.data.sites[meal.spot.site_id].area not in focus:
@@ -991,7 +990,6 @@ def decisions(res: AssembleResult, ctx: PlanContext, state: PlanState,
                 text = f'{reason}、{meal.spot.name[lang]}まで出ます（車 約{minutes}分）。'
             out.append(Decision(key='lunch_area', text=text))
     if ctx.peak_first is True:
-        from app.usecases.planning.peak import result_text
         out.append(Decision(key="peak", text=result_text(res, ctx, slots, lang)))
     if excluded:
         reasons = list(dict.fromkeys(e.reason.text for e in excluded))[:2]

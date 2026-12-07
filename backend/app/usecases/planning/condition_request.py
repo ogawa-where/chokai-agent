@@ -1,17 +1,19 @@
 """計画57：条件シートの依頼と組み直した結果を会話に残す。"""
 import re
 from datetime import date
+from types import SimpleNamespace
 
 from app.usecases.i18n import t
-from app.usecases.planning.change_notes import join_en
+from app.usecases.planning.change_notes import LOGISTICS_KEYS, join_en
 from app.usecases.planning.intake import date_label
+from app.usecases.planning.origin import resolve_place
+from app.usecases.planning.preferences import _coerce_bool, _parse_minutes
 
 SHEET_KEYS = {"visit_date", "start_time", "end_time", "party_size", "youngest", "has_75plus",
               "wheelchair", "pets", "has_car", "effort", "interest", "origin", "return_trip", "destination", "destination_same"}
 
 
 def condition_request_text(items, plan_state_before, data, lang="ja", plan_state_after=None):
-    from app.usecases.planning.preferences import _coerce_bool, _parse_minutes
     phrases = []
     for item in items:
         key, value = item.key, item.value
@@ -50,7 +52,6 @@ def condition_request_text(items, plan_state_before, data, lang="ja", plan_state
         elif key in ("has_car", "has_75plus", "wheelchair", "pets"):
             shown = t("req.available" if _coerce_bool(value, lang) else "req.no_car" if key == "has_car" else "req.unavailable", lang)
         elif key in ("origin", "destination"):
-            from app.usecases.planning.origin import resolve_place
             origin = resolve_place(value, data, lang)
             shown = origin.label if origin else str(value)
             label = ("starting from" if key == "origin" else "finishing at") if lang == "en" else ("出発地" if key == "origin" else "到着地")
@@ -92,7 +93,6 @@ def condition_reply_text(payload, previous, lang="ja", request_message=None, key
     if outside:
         return outside
     note = (payload.change_note or '').strip()
-    from app.usecases.planning.change_notes import LOGISTICS_KEYS
     if keys and set(keys) <= LOGISTICS_KEYS and note:
         return note
     unchanged = ([(s.activity_id, s.start) for s in previous.slots] == [(s.activity_id, s.start) for s in payload.slots])
@@ -180,7 +180,6 @@ def kept_condition_reason(payload, keys=None, lang='ja'):
 
 def natural_condition_note(payload, previous, values, data, lang='ja'):
     """自由文でも、実際に変えた条件を先頭の一文で伝える。"""
-    from types import SimpleNamespace
     changed = {key: value for key, value in values.items()
                if key != 'interest' and
                (getattr(previous.plan_state, key) != getattr(payload.plan_state, key)
@@ -188,7 +187,6 @@ def natural_condition_note(payload, previous, values, data, lang='ja'):
                 getattr(previous.plan_state.conditions, key).value != getattr(payload.plan_state.conditions, key).value)}
     if not changed:
         return payload.change_note
-    from app.usecases.planning.change_notes import LOGISTICS_KEYS
     if set(changed) <= LOGISTICS_KEYS and payload.change_note:
         return payload.change_note
     items = [SimpleNamespace(key=k, value=v) for k, v in changed.items()]

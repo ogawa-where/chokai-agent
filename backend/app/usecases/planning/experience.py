@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from dataclasses import dataclass, field
+from datetime import date as _date
 from datetime import datetime, timedelta
 from typing import Literal
 
@@ -14,7 +15,8 @@ from app.usecases.i18n import t
 from app.usecases.planning import assemble, render, scoring
 from app.usecases.planning.context import PlanContext
 from app.usecases.planning.dates import JST, weekday_ja
-from app.usecases.planning.preferences import area_name
+from app.usecases.planning.preference_mentions import mask_place_names
+from app.usecases.planning.preferences import _push_history, area_name
 
 
 @dataclass
@@ -72,7 +74,6 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
     # 「多くが季節外」と出た。2026-10-24）
     counts = Counter(c[1].act.primary_tag for c in candidates)
     usable = Counter(tag for c in candidates for tag in {c[1].act.primary_tag, c[1].act.secondary_tag} if tag)
-    from app.usecases.plan_day import mask_place_names
     season = [tag for tag in liked if blocked[tag] >= 2 and usable[tag] <= 1
               and (tag != 'mountain'
                    or (state.interests[tag].status == 'confirmed' and not state.interests[tag].evidence)
@@ -188,7 +189,6 @@ def allowed(state, *, offer_options, first, added_tags, named, fact, warnings, h
 def payload(state, before, now, weather, data, lang="ja", *, area=None, place_label=None):
     """Pure card selection shared by chat and /plan; no weather fetch here."""
     from app.usecases.planning.intake import values_ack
-    from app.usecases.planning.preferences import _push_history
     if area is None:
         remaining = [a for a in (state.conditions.areas.value or data.areas) if a not in state.excluded_areas]
         area = remaining[0] if len(remaining) == 1 else None
@@ -222,7 +222,6 @@ _MONTHS = ("January", "February", "March", "April", "May", "June", "July", "Augu
 
 
 def _iso_date(value):
-    from datetime import date as _date
     if isinstance(value, _date):
         return value
     try:
@@ -372,7 +371,6 @@ def more_option(lang="ja"):
 
 def more_payload(shown, now, weather, data, lang="ja"):
     """計画58：既出の札を除いてめくる。尽きたら直前の札を残す。"""
-    from app.usecases.planning.preferences import _push_history
     state = shown.plan_state.model_copy(deep=True)
     seen = {aid for h in state.history if h.kind == "experience" and h.target == "options"
             for aid in (h.change or "").split(",") if aid}

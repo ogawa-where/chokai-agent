@@ -130,8 +130,8 @@ def test_return_permission_does_not_add():
 def test_diff_entry_points(lang, mode, word):
     from types import SimpleNamespace
 
-    from app.usecases.plan_day import _diff_note
     from app.usecases.planning.assemble import Item
+    from app.usecases.planning.change_notes import _diff_note
     from app.usecases.planning.engine import _assemble, slot_diff_note
     st = state(date(2026,10,30))
     before = plan(st, NOW, fair(st.conditions.visit_date.value), lang=lang)
@@ -257,7 +257,8 @@ async def test_chat_destination_preserves_stops(text, monkeypatch):
         payload = plan(*args, **kwargs)
         payload.addon_offer = offer
         return payload
-    monkeypatch.setattr('app.usecases.plan_day.plan', with_offer)
+    for module in ('shown_plan_stages', 'plan_build_stages'):
+        monkeypatch.setattr(f'app.usecases.planning.{module}.plan', with_offer)
     after = await run_plan_day(PlanDayArgs(), PlanTurn(
         plan_payload=before, user_text=text, now=NOW, weather=w, lang='ja'))
     assert after.status == 'ok'
