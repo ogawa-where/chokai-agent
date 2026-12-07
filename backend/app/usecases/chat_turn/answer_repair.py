@@ -234,7 +234,9 @@ async def _repair_turn_answer(text: str, sources: TurnSources, *, data, rewrite_
     pre = (["duplicate"] if deduped != text else []) + (["citation"] if cited != deduped else [])
     if check.ok:
         if cited.strip() and not has_answer_body(cited):
-            return empty_text, sorted(set(pre + ["empty_body"]))
+            # 本文が「ご確認ください」だけ。理由は schema の AnswerReplaceReason にある値だけを返す（無い値は SSE の検証で落ちる）
+            logger.info("answer_check(turn): 本文が確認の案内だけだったので定型文にした")
+            return empty_text, sorted(set(pre))
         if pre:
             if deduped != text:
                 logger.info("answer_check(turn): 同じ本文の繰り返しを1回分にした")
