@@ -177,7 +177,7 @@ def _skip_question(env: _ActionEnv) -> ActionResult:
 
 
 def _undo(env: _ActionEnv) -> ActionResult:
-    """元に戻すは usecase（conversations.apply_plan_action）が snapshot から組み直す（§4.3）。"""
+    """元に戻すは usecase（plan_action.apply_plan_action）が snapshot から組み直す（§4.3）。"""
     lang = env.lang
     raise ActionError(t("err.undo_here", lang))
 

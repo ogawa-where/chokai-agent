@@ -100,7 +100,7 @@ async def _sse_stream(repos: Repos, prep: turn_prep.TurnPrep, settings: Settings
                         if turn_prep.should_record_plan(prep, payload):
                             snap = await turn_prep.record_plan(repos, prep, payload, trigger="chat")
                             record.payload = payload
-                            record.snapshot_id = snap.id  # payload.can_undo / snapshot_id は _save_snapshot が立てる
+                            record.snapshot_id = snap.id  # payload.can_undo / snapshot_id は snapshot_store.save_snapshot が立てる
                         # 保存しないとき: payload は prep.plan_payload の写しで、最新の snapshot_id（prepare_turn が
                         # 入れる）と保存済みの can_undo をそのまま持つ。record.snapshot_id は None のまま
                         data = payload.model_dump(mode="json")

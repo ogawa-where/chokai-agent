@@ -241,7 +241,7 @@ async def keep_shown_plan(ctx: RunContext) -> PlanPayload | None:
         if (shown.status == "ok" and shown.date is not None
                 and wants_another_plan(turn.user_text, date_changed=other_day)):
             # 新しい相談（§5.3「別の日のプランも作って」）：組み直さず、新しい相談を勧める。プランは変えない
-            # （router は変わっていない payload を保存しない：conversations.same_plan）。追加の合図の無い
+            # （router は変わっていない payload を保存しない：turn_prep.same_plan）。追加の合図の無い
             # 日付の変更（「やっぱり明日にする」）は下の通常の経路で組み直す
             payload = shown.model_copy(deep=True, update={"suggest_new_conversation": True, "change_note": None})
             turn.payloads.append(payload)
