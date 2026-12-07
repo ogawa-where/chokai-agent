@@ -11,6 +11,7 @@ import secrets
 import time
 import unicodedata
 from datetime import datetime, timedelta
+from typing import Literal
 
 from app.catalog.activity_store import get_planning_data
 from app.core.errors import ChokaiError
@@ -63,11 +64,14 @@ async def initialize_admins(repos: Repos) -> None:
         logger.warning("ADMIN_PASSPHRASE が未設定のため管理機能は無効")
 
 
+LoginCode = Literal["password_required", "password_wrong", "too_many_attempts"]
+
+
 class LoginFailure(ChokaiError):
     """ログインの拒否（code は password_required・password_wrong・too_many_attempts。HTTP の状態への対応は routers/_errors.py）。"""
 
-    def __init__(self, code: str, lang: str):
-        self.code = code
+    def __init__(self, code: LoginCode, lang: str):
+        self.code: LoginCode = code
         self.detail = {"code": code, "message": t("auth." + code, lang)}
         super().__init__(self.detail["message"])
 

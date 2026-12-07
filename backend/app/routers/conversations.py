@@ -18,6 +18,7 @@ from fastapi import APIRouter, Response
 
 from app.core.startup import get_repos
 from app.routers._deps import ConversationId, CurrentUser, utcnow
+from app.routers._errors import errors
 from app.schemas.conversations import (
     CancelByClientTurnRequest,
     CancelRequest,
@@ -31,7 +32,7 @@ from app.schemas.conversations import (
 )
 from app.usecases import accounts, conversations
 
-router = APIRouter(prefix="/conversations", tags=["conversations"])
+router = APIRouter(prefix="/conversations", tags=["conversations"], responses=errors(401, 503))
 
 
 def _detail(conv: conversations.ConversationRow, messages: Sequence[conversations.MessageRow] = (),
@@ -63,7 +64,7 @@ async def list_items(user: CurrentUser) -> list[conversations.ConversationItemRo
     return await conversations.list_conversation_items(get_repos(), user)
 
 
-@router.get("/latest", response_model=ConversationDetail)
+@router.get("/latest", response_model=ConversationDetail, responses=errors(404))
 async def latest(user: CurrentUser) -> ConversationDetail:
     conv = await conversations.latest_conversation(get_repos(), user)
     if conv is None:
@@ -71,25 +72,25 @@ async def latest(user: CurrentUser) -> ConversationDetail:
     return await _load(user, conv.id)
 
 
-@router.get("/{conversation_id}", response_model=ConversationDetail)
+@router.get("/{conversation_id}", response_model=ConversationDetail, responses=errors(404, 422))
 async def get_one(conversation_id: ConversationId, user: CurrentUser) -> ConversationDetail:
     return await _load(user, conversation_id)
 
 
-@router.post("/{conversation_id}/cancel", response_model=CancelResponse)
+@router.post("/{conversation_id}/cancel", response_model=CancelResponse, responses=errors(404, 422))
 async def cancel(payload: CancelRequest, conversation_id: ConversationId,
                  user: CurrentUser) -> CancelResponse:
     return CancelResponse(deleted=await conversations.cancel_turn(get_repos(), user, conversation_id, payload.message_id))
 
 
-@router.post("/cancel", response_model=CancelResponse)
+@router.post("/cancel", response_model=CancelResponse, responses=errors(422))
 async def cancel_by_client_turn(payload: CancelByClientTurnRequest,
                                 user: CurrentUser) -> CancelResponse:
     deleted, pending = await conversations.cancel_client_turn(get_repos(), user, payload.client_turn_id)
     return CancelResponse(deleted=deleted, pending=pending)
 
 
-@router.patch('/{conversation_id}', status_code=204)
+@router.patch('/{conversation_id}', status_code=204, responses=errors(404, 422))
 async def update(payload: ConversationPatch, conversation_id: ConversationId,
                  user: CurrentUser) -> Response:
     await conversations.update_conversation(get_repos(), user, conversation_id, title=payload.title,
@@ -97,13 +98,13 @@ async def update(payload: ConversationPatch, conversation_id: ConversationId,
     return Response(status_code=204)
 
 
-@router.delete('/{conversation_id}', status_code=204)
+@router.delete('/{conversation_id}', status_code=204, responses=errors(404, 422))
 async def delete(conversation_id: ConversationId, user: CurrentUser) -> Response:
     await conversations.delete_conversation(get_repos(), user, conversation_id, utcnow())
     return Response(status_code=204)
 
 
-@router.get("/{conversation_id}/proposals", response_model=list[ProposalOut])
+@router.get("/{conversation_id}/proposals", response_model=list[ProposalOut], responses=errors(404, 422))
 async def proposals(conversation_id: ConversationId,  # noqa: ANN201  # ルートの戻り値は注釈にしない（FastAPI が応答モデルとして扱う）
                     user: CurrentUser):
     return await conversations.list_proposals(get_repos(), user, conversation_id)

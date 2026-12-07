@@ -7,11 +7,11 @@ from fastapi import APIRouter, Request, Response
 from app.core.settings import get_settings
 from app.core.startup import get_repos
 from app.routers._deps import CurrentUser
-from app.routers._errors import VOICE_PROBLEMS, ApiError
+from app.routers._errors import VOICE_PROBLEMS, ApiError, errors
 from app.usecases import voice
 from app.usecases.i18n import t
 
-router = APIRouter(tags=['stt'])
+router = APIRouter(tags=['stt'], responses=errors(401, 503))
 TYPES = {'audio/webm', 'audio/ogg', 'audio/mp4', 'audio/aac', 'audio/x-m4a',
          'audio/wav', 'audio/x-wav', 'audio/wave', 'video/webm', 'video/mp4'}
 
@@ -23,7 +23,7 @@ def get_limiter(request: Request) -> voice.VoiceLimiter:
     return request.app.state.voice_limiter
 
 
-@router.post('/stt')
+@router.post('/stt', responses=errors(400, 413, 415, 422, 429, plain_422=True))
 async def post_stt(request: Request, response: Response, user: CurrentUser,  # noqa: ANN201  # ルートの戻り値は注釈にしない（FastAPI が応答モデルとして扱う）
                    lang: Literal['ja', 'en', 'auto'] = 'ja'):
     started = time.monotonic()

@@ -1,17 +1,22 @@
 """管理画面の利用者一覧と役割変更。"""
 import asyncio
 from dataclasses import asdict
+from typing import Literal
 
 from app.core.errors import ChokaiError
 
 _role_lock = asyncio.Lock()
 
 
+RoleCode = Literal["user_not_found", "last_admin"]
+
+
 class RoleError(ChokaiError):
     """役割の変更を拒否した（code は user_not_found・last_admin。HTTP の状態への対応は routers/_errors.py）。"""
 
-    def __init__(self, code: str, message: str):
-        self.code, self.message = code, message
+    def __init__(self, code: RoleCode, message: str):
+        self.code: RoleCode = code
+        self.message = message
         super().__init__(message)
 
 
