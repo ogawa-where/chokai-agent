@@ -11,8 +11,9 @@ from app.usecases.plan_day import (
     day_shape_request,
     has_question_clause_after_request,
 )
+from app.usecases.planning import edit_ops
 from app.usecases.planning.condition_phrases import condition_only
-from app.usecases.planning.edit_ops import absent_kind_removal, boundary_request, ops_from_text
+from app.usecases.planning.edit_ops import absent_kind_removal, boundary_request
 from app.usecases.planning.edit_parse import _operation_text, is_plan_question, is_plan_reflection
 
 logger = logging.getLogger(__name__)
@@ -35,16 +36,16 @@ def edit_requested(turn):
     if plan_day_module._named_effort(turn.user_text):
         return False
     data = get_planning_data()
-    if not turn.ask_only and ((boundary_request(turn.user_text, data) and any(o.op == 'move' for o in ops_from_text(turn.user_text, turn)))
+    if not turn.ask_only and ((boundary_request(turn.user_text, data) and any(o.op == 'move' for o in edit_ops.ops_from_text(turn.user_text, turn)))
                               or absent_kind_removal(turn.user_text, turn.latest or turn.plan_payload, data)):
         return True
     if not turn.ask_only and any(
             o.kind in ('longer', 'earlier', 'local', 'scenic', 'short_walk', 'water_break') or o.op == 'move'
-            for o in ops_from_text(turn.user_text, turn)):
+            for o in edit_ops.ops_from_text(turn.user_text, turn)):
         return True
     if not turn.ask_only and not asks_fact_beyond_plan(turn.user_text) and any(
             o.op in ('fewer', 'more', 'set_start', 'set_end') or (o.op == 'set_lunch' and plan_day_module.lunch_request(turn.user_text))
-            for o in ops_from_text(turn.user_text, turn)):
+            for o in edit_ops.ops_from_text(turn.user_text, turn)):
         return True
     if turn.ask_only or plan_day_module.is_question(turn.user_text) or asks_fact_beyond_plan(turn.user_text) or has_question_clause_after_request(turn.user_text):
         return False

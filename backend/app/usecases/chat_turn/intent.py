@@ -7,8 +7,8 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 
+from app.usecases import intent_router
 from app.usecases.chat_turn.context import TurnContext
-from app.usecases.intent_router import classify_intent, resolve_intent, rule_intent
 from app.usecases.planning.edit_parse import quoted_question
 from app.usecases.planning.feedback import eligible, read_preferences
 
@@ -21,14 +21,14 @@ async def read_intent(ctx: TurnContext) -> AsyncIterator[dict]:
     preference_keys = read_preferences(turn.user_text) if feedback_available else []
     llm_question = False
     if settings.intent_llm_enabled and not preference_keys:
-        rule = rule_intent(turn)
+        rule = intent_router.rule_intent(turn)
         shown_intent = turn.plan_payload
         context = {
             'state': ('shown_plan' if shown_intent.status == 'ok' else 'intake') if shown_intent else 'empty',
             'question': shown_intent.question.text if shown_intent and shown_intent.question else None,
         }
-        result = await classify_intent(turn.user_text, context, settings=settings)
-        selected, disagreement = resolve_intent(rule, result)
+        result = await intent_router.classify_intent(turn.user_text, context, settings=settings)
+        selected, disagreement = intent_router.resolve_intent(rule, result)
         if disagreement:
             yield {'event': 'intent_disagreement', 'data': disagreement}
         llm_question = selected == 'question' and rule != selected

@@ -21,9 +21,10 @@ from app.usecases.plan_day import (
     strip_change_log,
     unchanged_preference_text,
 )
-from app.usecases.planning.edit_ops import compact_edit_reply, ops_from_text, unchanged_time_reply
+from app.usecases.planning import edit_ops, intake
+from app.usecases.planning.edit_ops import compact_edit_reply
 from app.usecases.planning.edits import describe_change
-from app.usecases.planning.intake import first_premise, values_ack
+from app.usecases.planning.intake import first_premise
 from app.usecases.planning.peak import append_answer
 
 logger = logging.getLogger(__name__)
@@ -38,7 +39,7 @@ def chat_plan_text(payload, turn, settings):
 
 
 def base_chat_plan_text(payload, turn, settings):
-    time_ack = unchanged_time_reply(turn.plan_payload, payload, ops_from_text(turn.user_text, turn), turn.lang)
+    time_ack = edit_ops.unchanged_time_reply(turn.plan_payload, payload, edit_ops.ops_from_text(turn.user_text, turn), turn.lang)
     if time_ack:
         return time_ack
     text = raw_chat_plan_text(payload, turn, settings)
@@ -114,7 +115,7 @@ def raw_chat_plan_text(payload, turn, settings):
         return distinct_edit_reply(text, turn.prev_assistant, turn.lang)  # 直しのターンは直しの文だけ（価値の受け答え・前提の1行を重ねない）
     if payload.status == "ok" and payload.plan_state.intake:
         before = turn.plan_payload.plan_state if turn.plan_payload else turn.plan_state or PlanState()
-        ack = values_ack(before, payload.plan_state, data, turn.lang)
+        ack = intake.values_ack(before, payload.plan_state, data, turn.lang)
         if ack and reply_key(ack) not in reply_key(text):
             text = ack + (" " if turn.lang == "en" else "") + text
     before = turn.plan_payload.plan_state if turn.plan_payload else turn.plan_state or PlanState()

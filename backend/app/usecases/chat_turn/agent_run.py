@@ -17,6 +17,7 @@ from typing import Any
 from langchain_core.runnables import RunnableConfig
 
 from app.schemas.chat import ErrorEvent, TokenEvent
+from app.usecases import plan_edit_tool
 from app.usecases.chat_turn import agent_graph, plan_narration, sources
 from app.usecases.chat_turn.answer_stream import AnswerStreamer
 from app.usecases.chat_turn.constants import ERROR_GENERIC, ERROR_UNREACHABLE, PLAN_TOOL_NAMES
@@ -29,7 +30,6 @@ from app.usecases.chat_turn.tool_trace import ToolTrace, grounding_text, summari
 from app.usecases.lang import EN, answer_language
 from app.usecases.placeless import PlacelessHint
 from app.usecases.plan_day import asks_fact_beyond_plan, current_plan_block
-from app.usecases.plan_edit_tool import shown_plan_block
 from app.usecases.planning.followup import sun_note
 from app.usecases.question_writer import plan_event_data
 
@@ -111,7 +111,7 @@ async def start_agent_run(ctx: TurnContext) -> AgentRun:
     if turn.plan_payload is not None:  # 表示中のプランがあるときだけ（§4.3。保存済み payload の要約）
         try:
             if turn.plan_payload.status == 'ok':
-                plan_block = await shown_plan_block(turn, settings)
+                plan_block = await plan_edit_tool.shown_plan_block(turn, settings)
             else:
                 plan_block = await current_plan_block(turn.plan_payload.plan_state, payload=turn.plan_payload,
                                                       now=turn.now, weather=turn.weather, settings=settings, lang=turn.lang)
