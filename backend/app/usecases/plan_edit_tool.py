@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 try:
     from app.usecases.planning.read.edit_request import PlanEditOp
 except ModuleNotFoundError as exc:
-    if exc.name != 'app.usecases.planning.run.plan_edit':
+    if exc.name != 'app.usecases.planning.read.edit_request':
         raise
     # 並行実装のエンジンがまだ無い場合にも、検索・新規プランは利用できる。
     class PlanEditOp(BaseModel):
