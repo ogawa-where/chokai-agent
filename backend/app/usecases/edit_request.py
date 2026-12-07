@@ -9,6 +9,7 @@ import re
 
 from app.catalog.activity_store import get_planning_data
 from app.usecases.planning.apply.condition_phrases import condition_only
+from app.usecases.planning.read import edit_request as edit_read
 from app.usecases.planning.read.day_shape import day_shape_request
 from app.usecases.planning.read.edit_parse import (
     _operation_text,
@@ -16,7 +17,7 @@ from app.usecases.planning.read.edit_parse import (
     is_plan_question,
     is_plan_reflection,
 )
-from app.usecases.planning.read.edit_request import absent_kind_removal, boundary_request, ops_from_text
+from app.usecases.planning.read.edit_request import absent_kind_removal, boundary_request
 from app.usecases.planning.read.preference_mentions import named_effort
 from app.usecases.planning.read.request_kind import (
     asks_fact_beyond_plan,
@@ -41,16 +42,16 @@ def edit_requested(turn):
     if named_effort(turn.user_text):
         return False
     data = get_planning_data()
-    if not turn.ask_only and ((boundary_request(turn.user_text, data) and any(o.op == 'move' for o in ops_from_text(turn.user_text, turn)))
+    if not turn.ask_only and ((boundary_request(turn.user_text, data) and any(o.op == 'move' for o in edit_read.ops_from_text(turn.user_text, turn)))
                               or absent_kind_removal(turn.user_text, turn.latest or turn.plan_payload, data)):
         return True
     if not turn.ask_only and any(
             o.kind in ('longer', 'earlier', 'local', 'scenic', 'short_walk', 'water_break') or o.op == 'move'
-            for o in ops_from_text(turn.user_text, turn)):
+            for o in edit_read.ops_from_text(turn.user_text, turn)):
         return True
     if not turn.ask_only and not asks_fact_beyond_plan(turn.user_text) and any(
             o.op in ('fewer', 'more', 'set_start', 'set_end') or (o.op == 'set_lunch' and lunch_request(turn.user_text))
-            for o in ops_from_text(turn.user_text, turn)):
+            for o in edit_read.ops_from_text(turn.user_text, turn)):
         return True
     if turn.ask_only or is_question(turn.user_text) or asks_fact_beyond_plan(turn.user_text) or has_question_clause_after_request(turn.user_text):
         return False

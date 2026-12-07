@@ -17,15 +17,17 @@ from app.usecases.conversation_memory import (
 )
 from app.usecases.planning.core.peak import append_answer
 from app.usecases.planning.core.plan_view import describe_change
-from app.usecases.planning.read.edit_request import ops_from_text
-from app.usecases.planning.run.plan_edit import compact_edit_reply, unchanged_time_reply
+from app.usecases.planning.read import edit_request as edit_read
+from app.usecases.planning.run import plan_edit
+from app.usecases.planning.run.plan_edit import compact_edit_reply
+from app.usecases.planning.write import intake_cards
 from app.usecases.planning.write.answer_text import (
     kept_reason,
     plan_answer_text,
     strip_change_log,
     unchanged_preference_text,
 )
-from app.usecases.planning.write.intake_cards import first_premise, values_ack
+from app.usecases.planning.write.intake_cards import first_premise
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +41,7 @@ def chat_plan_text(payload, turn, settings):
 
 
 def base_chat_plan_text(payload, turn, settings):
-    time_ack = unchanged_time_reply(turn.plan_payload, payload, ops_from_text(turn.user_text, turn), turn.lang)
+    time_ack = plan_edit.unchanged_time_reply(turn.plan_payload, payload, edit_read.ops_from_text(turn.user_text, turn), turn.lang)
     if time_ack:
         return time_ack
     text = raw_chat_plan_text(payload, turn, settings)
@@ -115,7 +117,7 @@ def raw_chat_plan_text(payload, turn, settings):
         return distinct_edit_reply(text, turn.prev_assistant, turn.lang)  # 直しのターンは直しの文だけ（価値の受け答え・前提の1行を重ねない）
     if payload.status == "ok" and payload.plan_state.intake:
         before = turn.plan_payload.plan_state if turn.plan_payload else turn.plan_state or PlanState()
-        ack = values_ack(before, payload.plan_state, data, turn.lang)
+        ack = intake_cards.values_ack(before, payload.plan_state, data, turn.lang)
         if ack and reply_key(ack) not in reply_key(text):
             text = ack + (" " if turn.lang == "en" else "") + text
     before = turn.plan_payload.plan_state if turn.plan_payload else turn.plan_state or PlanState()

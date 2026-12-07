@@ -27,9 +27,10 @@ from app.usecases.consultation_answers import (
 from app.usecases.highlights import compute_highlights
 from app.usecases.lang import answer_language
 from app.usecases.planning.core.dates import JST
+from app.usecases.planning.read import edit_request as edit_read
 from app.usecases.planning.read.area_mentions import area_mentions
-from app.usecases.planning.read.edit_request import ops_from_text
-from app.usecases.planning.run.engine import build_plan, plan, rebuild_for_direction
+from app.usecases.planning.run import engine
+from app.usecases.planning.run.engine import rebuild_for_direction
 from app.usecases.planning.run.plan_edit import run_plan_edit
 from app.usecases.planning.run.preference_feedback import read_preferences, rebuild_preferences
 from app.usecases.planning.run.shown_plan_replies import strip_filler
@@ -120,7 +121,7 @@ async def apply_light_meal(ctx: TurnContext) -> AsyncIterator[dict]:
     """「お昼は軽めに」だけの依頼を、昼食の編集としてそのまま適用する。"""
     turn, settings = ctx.turn, ctx.settings
     if not ctx.force_question and turn.plan_payload and turn.plan_payload.status == 'ok' and topic(turn.user_text, 'light_meal'):
-        ops = ops_from_text(turn.user_text, turn)
+        ops = edit_read.ops_from_text(turn.user_text, turn)
         if len(ops) == 1 and ops[0].op == 'set_lunch' and ops[0].kind == 'light':
             payload = run_plan_edit(ops, turn, settings=settings)
             turn.payloads.append(payload)
@@ -189,9 +190,9 @@ async def reuse_previous_plan(ctx: TurnContext) -> AsyncIterator[dict]:
             state = reuse_state(turn.previous_plan, state, turn.user_text, now.date(), turn.lang)
         else:
             state.intake = settings.intake_questions
-        payload = (plan(state, now, turn.weather, data=get_planning_data(settings), lang=turn.lang)
+        payload = (engine.plan(state, now, turn.weather, data=get_planning_data(settings), lang=turn.lang)
                    if turn.weather is not None else
-                   await build_plan(state, now=now, settings=settings, lang=turn.lang))
+                   await engine.build_plan(state, now=now, settings=settings, lang=turn.lang))
         if not turn.previous_plan:
             payload.change_note = ('I couldn’t find your last plan. Let’s make a plan as usual.' if turn.lang == 'en'
                                    else '前回のプランが見つかりません。ふつうに組みますね')
