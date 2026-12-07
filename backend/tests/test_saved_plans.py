@@ -233,7 +233,8 @@ def test_undo_notes_a_weather_update(client, repos, chat_plan, weather):
 def test_previous_state_skips_undo_rows(repos):
     """previous_state は (state, snapshot_id)。undo の行は undo_of の1つ前と同じものとして数える。"""
     async def go():
-        conv = await repos.create_conversation(1, "t")
+        user = await repos.create_user("prev-state", "A", "ja")
+        conv = await repos.create_conversation(user.id, "t")
         p = PlanPayload(status="ok", plan_state=state(DAY))
         d = p.model_dump(mode="json")
         a = await repos.add_snapshot(conv.id, d, {"tag": "a"}, None, "chat", None)
@@ -492,7 +493,8 @@ def test_written_payloads_carry_their_snapshot_id(client, repos, chat_plan):
 
 def test_previous_state_skips_need_date_between_ok_rows(repos):
     async def go():
-        conv = await repos.create_conversation(1, "t")
+        user = await repos.create_user("prev-state", "A", "ja")
+        conv = await repos.create_conversation(user.id, "t")
         ok = PlanPayload(status="ok", plan_state=state(DAY)).model_dump(mode="json")
         pending = PlanPayload(status="need_date", plan_state=state(None)).model_dump(mode="json")
         first = await repos.add_snapshot(conv.id, ok, {"tag": "first"}, None, "chat", None)
