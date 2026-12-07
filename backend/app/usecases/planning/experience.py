@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Literal
 
-from app.crud.activity_store import PlanningData
+from app.catalog.activity_store import PlanningData
 from app.schemas.plan import HistoryEntry, PlanAction, PlanPayload, PlanState, Question, QuestionOption
 from app.schemas.weather import WeatherContext
 from app.usecases.i18n import t

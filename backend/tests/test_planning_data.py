@@ -9,8 +9,8 @@ import shutil
 
 import pytest
 
+from app.catalog.activity_store import DataIntegrityError, get_planning_data, load_planning_data
 from app.core.settings import get_settings
-from app.crud.activity_store import DataIntegrityError, get_planning_data, load_planning_data
 
 
 def _km(a, b) -> float:
@@ -171,7 +171,7 @@ def test_gate_fac_1_blocks_only_listed_activities():
 
     from planning_fakes import NOW, fair, state
 
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.usecases.planning.context import PlanContext
     from app.usecases.planning.gates import _facility_closed, evaluate
 
@@ -325,7 +325,7 @@ def test_kisakata_beach_is_out_after_the_season_ended():
 def test_data_freshness_lists_expired_and_expiring_items():
     from datetime import date
 
-    from app.crud.activity_store import data_freshness
+    from app.catalog.activity_store import data_freshness
 
     d = get_planning_data()
     f = data_freshness(d, date(2026, 10, 12))
@@ -353,9 +353,9 @@ def test_data_freshness_is_logged_at_startup(caplog):
     import logging
     from datetime import date
 
-    from app.crud.activity_store import log_data_freshness
+    from app.catalog.activity_store import log_data_freshness
 
-    with caplog.at_level(logging.WARNING, logger="app.crud.activity_store"):
+    with caplog.at_level(logging.WARNING, logger="app.catalog.activity_store"):
         log_data_freshness(get_planning_data(), date(2026, 10, 12))
     text = caplog.text
     assert "切れている" in text and "60日以内に切れる" in text
@@ -459,7 +459,7 @@ def test_en_leads_are_the_rules_english_what_and_do():
 
 def test_english_keeps_every_number_of_the_rule():
     """原文の数（14時・16時・2,236m・7,700円…）が英訳のどこかに、認めた書き方で全部ある。"""
-    from app.crud.activity_store import text_en_errors
+    from app.catalog.activity_store import text_en_errors
 
     for r in _raw("gate_rules.json")["rules"]:
         assert text_en_errors(r) == [], r["id"]
@@ -526,7 +526,7 @@ def test_english_keeps_every_number_of_the_rule():
     ("30分前", "30 days before", False),
 ])
 def test_number_check_normalises_units(ja, en, ok):
-    from app.crud.activity_store import en_number_gaps
+    from app.catalog.activity_store import en_number_gaps
 
     gaps = en_number_gaps({"what": ja, "do": "", "why": ""}, {"what": en, "do": "", "why": ""})
     assert (gaps == []) is ok, gaps

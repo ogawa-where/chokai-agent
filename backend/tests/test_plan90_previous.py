@@ -3,8 +3,8 @@ from datetime import date, datetime
 import pytest
 from langchain_core.messages import HumanMessage
 
+from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
-from app.crud.activity_store import get_planning_data
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import PlanState
 from app.usecases.chat_turn import stream_chat_turn

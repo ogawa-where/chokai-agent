@@ -26,9 +26,9 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
+from app.catalog.activity_store import get_planning_data
+from app.catalog.knowledge_store import corpus_files
 from app.core.settings import Settings, get_settings
-from app.crud.activity_store import get_planning_data
-from app.crud.knowledge_store import corpus_files
 from app.schemas.plan import PlanPayload
 from app.usecases.answer_check import fact_name_groups
 from app.usecases.i18n import t

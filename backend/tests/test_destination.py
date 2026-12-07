@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 from planning_fakes import fair, state
 
-from app.crud.activity_store import _load_origins, get_planning_data
+from app.catalog.activity_store import _load_origins, get_planning_data
 from app.schemas.plan import PlanAction, PlanTraceRow
 from app.schemas.route import LatLon
 from app.usecases import routes

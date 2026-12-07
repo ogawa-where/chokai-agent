@@ -50,7 +50,7 @@ def test_explicit_replace(shown):
         assert 'ACT-0214' not in result.plan_state.pinned.values()
     else:
         assert result.change_note == '移動時間・営業時間・帰着時刻の条件に収まらないため、差し替えられません。'
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.usecases.planning.edit_parse import EditSpec
     from app.usecases.planning.edits import _prepare
     state = _prepare(EditSpec(op='replace', target='ACT-0214', with_id='ACT-0106'), shown.plan_state, shown, get_planning_data())

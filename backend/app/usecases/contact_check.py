@@ -8,7 +8,7 @@
   name_form    市町村名・部署名の字の誤り
                S033「かほ市」→ にかほ市、S054「由利本荘市矢島産業課」→ 矢島産業建設課
 
-台帳・語彙は crud/contact_book.py（get_contact_book()）。ここは純粋な関数だけ。
+台帳・語彙は catalog/contact_book.py（get_contact_book()）。ここは純粋な関数だけ。
 answer_check への組み込みは呼び出し側で行う: `contact_violations(answer, get_contact_book())`。
 """
 from __future__ import annotations
@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from app.crud.contact_book import (
+from app.catalog.contact_book import (
     ContactBook,
     area_only,
     dept_units,

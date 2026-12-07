@@ -9,8 +9,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sim_intake as si
 
+from app.clients.jma_client import fetch_weather_context
 from app.core.settings import get_settings
-from app.crud.jma_client import fetch_weather_context
 from app.schemas.plan import PlanState
 from app.usecases.planning.dates import JST
 from app.usecases.planning.engine import plan

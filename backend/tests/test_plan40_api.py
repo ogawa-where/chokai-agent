@@ -33,7 +33,7 @@ def api(monkeypatch):
     async def build(st, action=None, **kwargs):
         return plan(st, NOW, fair(DAY, now=NOW), action, data=D, lang=kwargs.get('lang', 'ja'))
 
-    monkeypatch.setattr('app.crud.jma_client.fetch_weather_context', weather)
+    monkeypatch.setattr('app.clients.jma_client.fetch_weather_context', weather)
     monkeypatch.setattr(conversations, 'build_plan', build)
     monkeypatch.setattr(chat_router, 'utcnow', lambda: NOW)
     monkeypatch.setattr('app.routers.plan.utcnow', lambda: NOW)

@@ -6,8 +6,8 @@ import pytest
 from test_forecast import weather
 from test_plan52_edit_ops import turn as edit_turn
 
+from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
-from app.crud.activity_store import get_planning_data
 from app.usecases.catalog_answers import catalog_answer
 from app.usecases.chat_turn import stream_chat_turn
 from app.usecases.consultation_answers import rain_plan_answer
@@ -144,7 +144,7 @@ async def test_about(text):
 def test_open_now_does_not_swallow_plan_requests():
     from types import SimpleNamespace
 
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.schemas.plan import PlanState
     from app.usecases.catalog_answers import access_answer
     turn = SimpleNamespace(user_text='今日元滝に行けるプランを組んで', now=None, weather=None, current_state=lambda: PlanState())

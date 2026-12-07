@@ -12,9 +12,9 @@ import time
 import unicodedata
 from datetime import datetime, timedelta
 
+from app.catalog.activity_store import get_planning_data
 from app.core.errors import ChokaiError
 from app.core.settings import get_settings
-from app.crud.activity_store import get_planning_data
 from app.crud.repos import Repos, SessionRow, UserRow
 from app.schemas.plan import VALUE_IDS
 from app.usecases.event_log import add_event_quietly

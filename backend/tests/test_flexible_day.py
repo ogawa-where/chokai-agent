@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from planning_fakes import NOW, fair, rain, state
 
-from app.crud.activity_store import LunchSpot, get_planning_data, load_planning_data
+from app.catalog.activity_store import LunchSpot, get_planning_data, load_planning_data
 from app.schemas.plan import DayShape, PlanAction, PlanPayload, PlanState
 from app.usecases.planning.assemble import Assembled, Item, assemble
 from app.usecases.planning.context import PlanContext
@@ -65,10 +65,9 @@ def test_spot_open_unknown_closed_hours_season_food():
 
 
 def test_real_data_if_present_loads():
-    from app.core.settings import get_settings
-
     # Use the loader's configured data directory, without creating the optional file.
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
+    from app.core.settings import get_settings
     data=load_planning_data(get_settings().knowledge_data_dir)
     assert all(s.site_id in data.sites for s in data.lunch_spots.values())
 
@@ -253,8 +252,8 @@ def test_old_payload_still_validates():
 def test_optional_loaders_use_injected_rows_and_reject_bad_ids(monkeypatch):
     from dataclasses import asdict
 
+    from app.catalog import activity_store as store
     from app.core.settings import get_settings
-    from app.crud import activity_store as store
     original=store._optional_read
     a,b=list(D.sites)[:2]
     row=asdict(spot(a))

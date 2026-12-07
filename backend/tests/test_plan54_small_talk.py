@@ -144,7 +144,7 @@ async def test_ack_rejects_unsupported_or_empty_output(draft):
 
 @pytest.mark.parametrize('draft', ['料金は450円。', '元滝伏流水も楽しそうですね。'])
 def test_ack_new_numbers_and_names(draft):
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.usecases.small_talk import grounded_ack
     assert not grounded_ack(draft, 'なるほど', [], get_planning_data())
     assert grounded_ack(draft, draft, [], get_planning_data())

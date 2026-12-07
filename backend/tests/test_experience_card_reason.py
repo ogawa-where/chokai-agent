@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanState
 from app.usecases.planning.experience import card_reason
 

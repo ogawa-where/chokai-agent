@@ -8,7 +8,7 @@ from datetime import date
 
 import pytest
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.schemas.knowledge import SearchResult
 from app.usecases.placeless import (
     PlacelessHint,

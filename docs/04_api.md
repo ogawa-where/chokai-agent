@@ -359,7 +359,7 @@ GET  /route/origins → [ { "id": "ORG-0001", "label": "道の駅象潟「ねむ
 usecases（LangGraphループ・ツール）
    │  KnowledgeStorePort（Pythonプロトコル）
    ▼
-crud/knowledge_store.py          ← Stage 1 実装: 同一プロセス（in-process）
+catalog/knowledge_store.py          ← Stage 1 実装: 同一プロセス（in-process）
    （将来: RETRIEVER_BASE_URL 設定時は HTTP クライアント実装に差し替え。
      search/grep と同シグネチャの薄い FastAPI を検索サーバー側に立てる）
 ```

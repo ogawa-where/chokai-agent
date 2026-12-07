@@ -34,7 +34,7 @@ sys.path.insert(0, str(REPO / "backend" / "tests"))
 
 from planning_fakes import NOW, fair, rain
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import Interest, PlanAction, PlanState
 from app.usecases.planning import assemble as asm
 from app.usecases.planning import preferences as prefs

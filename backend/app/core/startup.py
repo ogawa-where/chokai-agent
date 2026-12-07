@@ -17,15 +17,15 @@ import logging
 import time
 from pathlib import Path
 
-from app.core.settings import Settings, get_settings
-from app.crud.activity_store import (
+from app.catalog.activity_store import (
     DataFreshness,
     PlanningData,
     get_data_freshness,
     get_planning_data,
     log_data_freshness,
 )
-from app.crud.knowledge_store import KnowledgeStore
+from app.catalog.knowledge_store import KnowledgeStore
+from app.core.settings import Settings, get_settings
 from app.crud.repos import Repos
 
 logger = logging.getLogger(__name__)

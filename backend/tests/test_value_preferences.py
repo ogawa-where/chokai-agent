@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import PlanAction, PlanState
 from app.usecases.planning import gates, scoring
@@ -133,7 +133,7 @@ def test_rest_score_and_gates(data):
 
 @pytest.mark.asyncio
 async def test_onboarding_save_events(data, monkeypatch):
-    from app.crud import activity_store
+    from app.catalog import activity_store
     from app.usecases import accounts, conversations, saved_plans
     monkeypatch.setattr(accounts, "get_planning_data", lambda: data)
     monkeypatch.setattr(activity_store, "get_planning_data", lambda: data)
@@ -176,8 +176,8 @@ def test_optional_loaders(tmp_path, caplog):
     import json
     import shutil
 
+    from app.catalog.activity_store import DataIntegrityError, load_planning_data
     from app.core.settings import get_settings
-    from app.crud.activity_store import DataIntegrityError, load_planning_data
     dest = tmp_path / "data"
     shutil.copytree(get_settings().knowledge_data_dir, dest)
     for name in ("experience_tags.json", "narratives.json"):

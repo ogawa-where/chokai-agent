@@ -5,7 +5,7 @@ import unicodedata
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import VALUE_IDS, ValueId
 
 GLOSSES = {

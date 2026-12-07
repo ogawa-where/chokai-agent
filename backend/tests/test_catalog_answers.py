@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.usecases.catalog_answers import available, catalog_answer
 from app.usecases.plan_day import PlanTurn
 from app.usecases.planning.dates import JST

@@ -67,7 +67,7 @@ def read_conditions(text, today=None):
 
 
 def condition_only(text, today=None):
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.usecases.plan_day import looks_like_datetime, lunch_request
     from app.usecases.planning.edit_parse import mentioned_activities
     if lunch_request(text) or looks_like_datetime(text):

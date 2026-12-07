@@ -21,10 +21,10 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.catalog.activity_store import get_planning_data
+from app.catalog.knowledge_store import load_aliases
+from app.clients.jma_client import fetch_weather_context
 from app.core.settings import Settings, get_settings
-from app.crud.activity_store import get_planning_data
-from app.crud.jma_client import fetch_weather_context
-from app.crud.knowledge_store import load_aliases
 from app.schemas.plan import (
     VALUE_IDS,
     Chip,

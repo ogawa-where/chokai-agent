@@ -12,7 +12,7 @@ import pytest
 from planning_fakes import NOW, fair, state
 from test_planning_invariants import _Plan
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanAction
 from app.usecases.planning.assemble import Assembled, Item
 from app.usecases.planning.context import PlanContext

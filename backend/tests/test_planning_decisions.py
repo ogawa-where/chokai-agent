@@ -71,7 +71,7 @@ def test_english_and_followups():
 
 
 def test_no_plan_and_no_exclusions(monkeypatch):
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.usecases.planning import engine
     from app.usecases.planning.assemble import AssembleResult
 
@@ -99,7 +99,7 @@ def test_safety_unknown_and_future_and_warning():
 def test_bear_period_and_unknown_volcano_level():
     from copy import deepcopy
 
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.schemas.weather import VolcanoStatus
 
     data = deepcopy(get_planning_data())
@@ -121,7 +121,7 @@ def test_bear_period_and_unknown_volcano_level():
     ('en', 'Main reasons some experiences were left out: first; second'),
 ])
 def test_excluded_reasons_keep_order_and_deduplicate(lang, expected):
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.schemas.plan import Excluded, ExcludedReason
     from app.usecases.planning import render
     from app.usecases.planning.assemble import assemble
@@ -155,7 +155,7 @@ def test_chronological_times_and_non_meal_lunch_band(lang, expected):
 
 
 def decision_context(st):
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.usecases.planning.assemble import assemble
     from app.usecases.planning.context import PlanContext
     from app.usecases.planning.verify import verify_plan
@@ -228,7 +228,7 @@ def test_no_car_policy(lang, expected):
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_area_text_uses_actual_search_restriction_and_fallback(lang):
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.usecases.planning.preferences import area_name
 
     data = get_planning_data()

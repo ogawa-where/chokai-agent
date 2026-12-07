@@ -14,8 +14,8 @@ import re
 from datetime import date as Date
 from datetime import datetime, time, timedelta
 
-from app.crud.activity_store import PREF_CODE, PREF_KEY, Activity, Rule
-from app.crud.jma_client import warnings_for
+from app.catalog.activity_store import PREF_CODE, PREF_KEY, Activity, Rule
+from app.clients.jma_client import warnings_for
 from app.usecases.i18n import arg_text, msg_text
 from app.usecases.planning.context import (
     BAND_DEFAULT_MINUTES,

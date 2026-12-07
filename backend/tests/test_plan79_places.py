@@ -1,7 +1,7 @@
 """Selected places share coordinates with the existing origin/travel flow."""
 import pytest
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.usecases.places import search_places
 from app.usecases.planning.origin import resolve_place, stated_origin
 from app.usecases.planning.travel import origin_minutes

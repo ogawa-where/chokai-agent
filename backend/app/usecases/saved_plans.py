@@ -12,8 +12,8 @@ import re
 from dataclasses import dataclass
 from datetime import datetime
 
+from app.catalog.activity_store import get_planning_data
 from app.core.errors import ChokaiError
-from app.crud.activity_store import get_planning_data
 from app.crud.repos import Repos, SavedPlanRow, SnapshotRow, UserRow
 from app.schemas.plan import PlanPayload
 from app.usecases.conversations import ConversationNotFound, SnapshotNotFound, get_own_snapshot

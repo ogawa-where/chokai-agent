@@ -3,8 +3,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
-from app.crud.activity_store import get_planning_data
 from app.usecases.catalog_answers import catalog_answer
 from app.usecases.plan_day import PlanTurn, answer_pending_intake, normal_plan_readers, recognized_plan_request
 from app.usecases.planning.dates import JST, weekend_choices
@@ -56,7 +56,7 @@ def test_saturday_sunday():
 
 @pytest.mark.asyncio
 async def test_live_route(monkeypatch):
-    from app.crud import osrm_client
+    from app.clients import osrm_client
     from app.usecases.travel_estimate import live_route_answer
     call = AsyncMock(return_value={'routes':[{'duration':1800}]})
     monkeypatch.setattr(osrm_client, 'route', call)
@@ -117,7 +117,7 @@ async def test_pending_catalog_answer_then_original_question():
 
 @pytest.mark.asyncio
 async def test_disabled_live_route_never_calls_router(monkeypatch):
-    from app.crud import osrm_client
+    from app.clients import osrm_client
     from app.usecases.travel_estimate import live_route_answer
     call = AsyncMock(side_effect=AssertionError('disabled router must not be called'))
     monkeypatch.setattr(osrm_client, 'route', call)

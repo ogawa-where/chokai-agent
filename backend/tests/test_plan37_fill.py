@@ -6,7 +6,7 @@ from datetime import date, datetime
 import pytest
 from planning_fakes import state
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanAction
 from app.usecases.plan_day import plan_answer_text
 from app.usecases.planning.assemble import (

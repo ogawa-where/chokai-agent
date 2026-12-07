@@ -7,7 +7,7 @@ from datetime import date
 
 import pytest
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import Interest
 from app.usecases.plan_day import (
     SUMMARY_MAX_CHARS,

@@ -1,4 +1,4 @@
-"""連絡先・固有名の照合（usecases/contact_check.py・crud/contact_book.py）。
+"""連絡先・固有名の照合（usecases/contact_check.py・catalog/contact_book.py）。
 
 事実監査 eval/stage2/fact_audit.md §2・§4 の実例（D03・E06・S012・B03・S033・S054）と、
 ナレッジにある正しい組み合わせで確かめる。台帳は実ナレッジ（chokai_knowledge/）から作る。
@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from app.crud.contact_book import (
+from app.catalog.contact_book import (
     get_contact_book,
     normalize_number,
     phone_mentions,
@@ -82,9 +82,9 @@ def test_alias_matching():
     assert not same_org("遊佐鳥海観光協会", "鳥海観光")  # 途中に含まれるだけ
 
 
-def test_contact_book_is_crud_only():
+def test_contact_book_is_catalog_only():
     """台帳は crud 層（LLM・上位層を知らない）。test_layering と同じ規則を個別にも確かめる。"""
-    src = (REPO / "backend/app/crud/contact_book.py").read_text(encoding="utf-8")
+    src = (REPO / "backend/app/catalog/contact_book.py").read_text(encoding="utf-8")
     for bad in ("langchain", "openai", "app.usecases", "fastapi"):
         assert bad not in src
 
@@ -266,7 +266,7 @@ def test_audited_answers(book):
 
 def test_place_prefixed_owner_name_is_not_flagged():
     """「獅子ヶ鼻湿原の中島台管理棟」は台帳の「にかほ市 中島台管理棟」と同じ（場所を前に付けた呼び方）。S019。"""
-    from app.crud.contact_book import get_contact_book
+    from app.catalog.contact_book import get_contact_book
     from app.usecases.contact_check import contact_violations
 
     t = "獅子ヶ鼻湿原の中島台管理棟（090-8202-2787）に問い合わせてください。"

@@ -255,7 +255,7 @@ def test_effort_hard_then_easy(api):
 
 
 def test_three_conditions_and_mixed_interest():
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.schemas.plan import ConditionItem
     from app.usecases.planning.condition_request import condition_request_text
     items = [ConditionItem(key=k,value=v) for k,v in [('effort','hard'),('party_size',3),('interest','onsen:neutral')]]
@@ -273,7 +273,7 @@ def test_three_conditions_and_mixed_interest():
 ])
 def test_named_effort_in_text_sets_effort(text, expected):
     """計画57：画面の体力の値を名指しした文は、LLM が体力を渡さなくても当てる。"""
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.usecases.plan_day import PlanDayArgs, apply_args
     st = state(DAY, effort='normal' if expected != 'normal' else 'hard')
     out = apply_args(PlanDayArgs(), st, text, NOW.date(), get_planning_data())
@@ -282,7 +282,7 @@ def test_named_effort_in_text_sets_effort(text, expected):
 
 @pytest.mark.parametrize('text', ['体力に自信がありません', 'How active is the hike?', '体力はどのくらい要りますか？'])
 def test_no_named_effort(text):
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.usecases.plan_day import PlanDayArgs, apply_args
     st = state(DAY, effort='normal')
     out = apply_args(PlanDayArgs(), st, text, NOW.date(), get_planning_data())
