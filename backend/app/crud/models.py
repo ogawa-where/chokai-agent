@@ -17,6 +17,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    MetaData,
     String,
     Text,
     UniqueConstraint,
@@ -29,8 +30,21 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 TZ = DateTime(timezone=True)
 
 
+# 制約・索引の名前の規則。主キーと外部キーは PostgreSQL が自動で付ける名前（users_pkey、
+# conversations_user_id_fkey）と同じ形にして、既存の DB の名前と食い違わないようにしている。
+# CHECK は name に短い名前（例 role_valid）を渡すと ck_<表>_<name> になる。
+# 明示の名前（uq_users_login_id など）は、この規則を通さずそのまま使われる。
+NAMING_CONVENTION = {
+    "ix": "ix_%(column_0_label)s",
+    "uq": "uq_%(table_name)s_%(column_0_name)s",
+    "ck": "ck_%(table_name)s_%(constraint_name)s",
+    "fk": "%(table_name)s_%(column_0_name)s_fkey",
+    "pk": "%(table_name)s_pkey",
+}
+
+
 class Base(DeclarativeBase):
-    pass
+    metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
 
 class User(Base):
