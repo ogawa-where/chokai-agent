@@ -81,7 +81,7 @@ def logistics_only(before, after):
 
 def logistics_note(before, after, keys, data, lang='ja'):
     """計画59：条件の変更を先に言い、表示中の行程との差を続ける。"""
-    from app.usecases.planning.edits import title
+    from app.usecases.planning.plan_view import title
     en = lang == 'en'
     notes = []
     clock = lambda n: f'{n//60}:{n%60:02}'

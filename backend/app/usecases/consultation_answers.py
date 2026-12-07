@@ -152,7 +152,8 @@ def shown_plan_answer(turn, data, settings=None):
     if re.search(r'もし温泉を入れたら.*何時.*帰', text):
         from copy import copy
 
-        from app.usecases.planning.edit_ops import PlanEditOp, run_plan_edit
+        from app.usecases.planning.edit_ops import run_plan_edit
+        from app.usecases.planning.edit_read import PlanEditOp
         trial = copy(turn)
         trial.plan_payload = shown.model_copy(deep=True)
         trial.payloads = []

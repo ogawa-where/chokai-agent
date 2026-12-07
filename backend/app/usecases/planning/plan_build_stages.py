@@ -23,21 +23,14 @@ from app.usecases.planning.date_proposals import _looks_like_time_proposal, appl
 from app.usecases.planning.dates import parse_time_text, sun_times
 from app.usecases.planning.day_shape import _day_shape_actions
 from app.usecases.planning.edit_parse import EditSpec, _mentions, mentioned_activities
-from app.usecases.planning.edits import (
-    EditOutcome,
-    activities,
-    describe_change,
-    guard_rebuild,
-    push_edit,
-    run_edit,
-    title,
-)
+from app.usecases.planning.edits import EditOutcome, guard_rebuild, push_edit, run_edit
 from app.usecases.planning.engine import build_plan, join_diff, plan
 from app.usecases.planning.intake import active as intake_active
 from app.usecases.planning.intake import utterance, values_question
 from app.usecases.planning.intake_read import remarks
 from app.usecases.planning.intake_turn import remember_intake_names
 from app.usecases.planning.name_match import _mention_terms
+from app.usecases.planning.plan_view import activities, describe_change, title
 from app.usecases.planning.preference_mentions import _INTEREST_WORDS, _en_word, mask_place_names
 from app.usecases.planning.preferences import W_CHIP, _push_history, observe, tag_label
 from app.usecases.planning.question_turn import finalize_turn_question

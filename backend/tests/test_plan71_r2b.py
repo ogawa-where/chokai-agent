@@ -6,8 +6,8 @@ import pytest
 from test_plan52_edit_ops import turn
 from test_planning_edit_engine import run, setup
 
-from app.usecases.planning.edit_ops import _short_name, ops_from_text, run_plan_edit
-from app.usecases.planning.edits import activities
+from app.usecases.planning.edit_ops import _short_name, run_plan_edit
+from app.usecases.planning.edit_read import ops_from_text
 from app.usecases.planning.followup import (
     acceptance_edit_spec,
     proposal_reply,
@@ -17,6 +17,7 @@ from app.usecases.planning.followup import (
     sunset_reply,
     sunset_request,
 )
+from app.usecases.planning.plan_view import activities
 
 
 def _offered(lang='ja'):

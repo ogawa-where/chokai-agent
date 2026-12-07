@@ -75,7 +75,7 @@ def test_return_leg_and_default():
     _, res = _assemble(new.plan_state, NOW, fair(DAY), D)
     site = [_site(it) for it in res.plan.items if _site(it)][-1]
     assert new.return_leg.travel_minutes == round5(origin_minutes(D, st.destination, site)[0])
-    from app.usecases.planning.edits import minutes
+    from app.usecases.planning.plan_view import minutes
     assert minutes(new.return_leg.time) == minutes(last.end) + new.return_leg.travel_minutes
     assert minutes(new.return_leg.time) <= ctx.end
     st.origin.return_trip = False

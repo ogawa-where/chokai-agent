@@ -3,9 +3,10 @@ import pytest
 from test_plan52_edit_ops import turn
 from test_planning_edit_engine import D, context, setup
 
-from app.usecases.planning.edit_ops import ops_from_text, run_plan_edit
-from app.usecases.planning.edits import activities
+from app.usecases.planning.edit_ops import run_plan_edit
+from app.usecases.planning.edit_read import ops_from_text
 from app.usecases.planning.followup import information_reply, proposal_reply
+from app.usecases.planning.plan_view import activities
 
 
 @pytest.mark.parametrize('text', ['もう少しゆっくりにして', 'もっとゆっくりめで', 'のんびりにして', '余裕を持って', '詰め込みすぎ', 'slower please', 'more relaxed', 'less packed'])

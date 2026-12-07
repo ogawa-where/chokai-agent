@@ -8,8 +8,9 @@ from app.usecases.chat_turn import edit_requested
 from app.usecases.chat_turn.agent_graph import build_graph
 from app.usecases.chat_turn.graph_state import initial_state
 from app.usecases.plan_day import PlanDayArgs, normal_plan_readers, recognized_plan_request, run_plan_day
-from app.usecases.planning.edit_ops import PlanEditOp, ops_from_text, run_plan_edit
-from app.usecases.planning.edits import activities
+from app.usecases.planning.edit_ops import run_plan_edit
+from app.usecases.planning.edit_read import PlanEditOp, ops_from_text
+from app.usecases.planning.plan_view import activities
 from tests.chat_fakes import ScriptedChatModel
 
 
@@ -271,7 +272,7 @@ async def test_unchanged_time_acknowledges_the_condition(lang, op, route):
     from test_planning_edit_engine import run, setup
 
     from app.usecases.chat_turn.plan_narration import chat_plan_text
-    from app.usecases.planning.edits import clock
+    from app.usecases.planning.plan_view import clock
     t = base_turn(shown=run(setup(540), lang=lang), lang=lang)
     before = t.plan_payload
     value = getattr(before.plan_state.conditions, 'start_time' if op == 'set_start' else 'end_time').value

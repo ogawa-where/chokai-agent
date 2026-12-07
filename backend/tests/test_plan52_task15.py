@@ -9,11 +9,13 @@ from test_planning_edit_engine import NOW, D
 from app.schemas.plan import Origin
 from app.usecases.plan_day import PlanTurn
 from app.usecases.planning.context import PlanContext
-from app.usecases.planning.edit_ops import _consent, run_plan_edit
+from app.usecases.planning.edit_ops import run_plan_edit
 from app.usecases.planning.edit_parse import EditSpec
-from app.usecases.planning.edits import activities, minutes, run_edit
+from app.usecases.planning.edit_read import _consent
+from app.usecases.planning.edits import run_edit
 from app.usecases.planning.engine import plan
 from app.usecases.planning.lunch import on_route, spot_open
+from app.usecases.planning.plan_view import activities, minutes
 
 DAY = date(2026, 10, 31)
 FEWER = '行く場所をちょっと減らしてください'
@@ -157,7 +159,7 @@ def test_lunch_alternatives_are_on_route_and_road_gated(live):
 def test_repeat_checks_third_last_assistant_and_changes_verified_option():
     from test_plan52_edit_ops import turn
 
-    from app.usecases.planning.edit_ops import PlanEditOp
+    from app.usecases.planning.edit_read import PlanEditOp
     t = turn()
     first = run_plan_edit([PlanEditOp(op='more')], t)
     t = turn()

@@ -4,7 +4,8 @@ from planning_fakes import fair
 from test_planning_edit_engine import DAY, NATURE, NOW, D, run, setup
 
 from app.usecases.planning.edit_parse import EditSpec
-from app.usecases.planning.edits import activities, run_edit
+from app.usecases.planning.edits import run_edit
+from app.usecases.planning.plan_view import activities
 
 
 def edit(spec, shown=None):
@@ -159,7 +160,7 @@ def test_bare_wish_is_a_preference_not_an_edit():
 
 def test_short_title_comes_from_the_row_title():
     """場所が駅のとき「JR遊佐駅を…に替えました」になった。短い名前は行の題の中の語だけ。"""
-    from app.usecases.planning.edits import _Named, title
+    from app.usecases.planning.plan_view import _Named, title
     assert title(_Named("ACT-0601", D.activities["ACT-0601"].title), D) != "JR遊佐駅"
     assert title(_Named("ACT-1001", D.activities["ACT-1001"].title), D) == "あぽん西浜"
 

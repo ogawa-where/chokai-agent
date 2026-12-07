@@ -104,7 +104,8 @@ async def test_edit_origin(lang, origin, label, entry):
     turn = p.PlanTurn(plan_payload=shown, now=NOW, weather=fair(NOW.date()), lang=lang,
                       user_text=('もっとゆったり、' if lang == 'ja' else 'Make it more relaxed, ') + origin)
     if entry == 'edit_plan':
-        from app.usecases.planning.edit_ops import PlanEditOp, run_plan_edit
+        from app.usecases.planning.edit_ops import run_plan_edit
+        from app.usecases.planning.edit_read import PlanEditOp
         payload = run_plan_edit([PlanEditOp(op='fewer')], turn, SETTINGS)
     else:
         payload = await p.run_plan_day(p.PlanDayArgs(), turn, SETTINGS)

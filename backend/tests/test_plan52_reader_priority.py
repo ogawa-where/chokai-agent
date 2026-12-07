@@ -6,7 +6,8 @@ import pytest
 
 from app.schemas.plan import PlanPayload, PlanState
 from app.usecases.plan_day import PlanDayArgs, PlanTurn, normal_plan_readers, recognized_plan_request, run_plan_day
-from app.usecases.planning.edit_ops import PlanEditOp, run_plan_edit
+from app.usecases.planning.edit_ops import run_plan_edit
+from app.usecases.planning.edit_read import PlanEditOp
 from app.usecases.planning.engine import plan
 from tests.planning_fakes import NOW, fair, state
 

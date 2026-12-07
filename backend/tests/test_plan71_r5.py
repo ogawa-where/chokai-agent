@@ -5,7 +5,8 @@ from test_planning_edit_engine import NOW, D, run, setup
 
 from app.usecases import plan_day as p
 from app.usecases.i18n import t
-from app.usecases.planning.edit_ops import absent_kind_removal, boundary_request, ops_from_text, run_plan_edit
+from app.usecases.planning.edit_ops import run_plan_edit
+from app.usecases.planning.edit_read import absent_kind_removal, boundary_request, ops_from_text
 
 
 def with_second_bath(lang):

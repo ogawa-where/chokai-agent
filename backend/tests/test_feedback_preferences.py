@@ -8,7 +8,7 @@ from planning_fakes import fair
 from app.schemas.plan import PlanPayload
 from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day
 from app.usecases.planning.dates import JST
-from app.usecases.planning.edits import activities
+from app.usecases.planning.plan_view import activities
 
 INCIDENTS = json.loads((Path(__file__).parent / 'fixtures/preference_incidents.json').read_text())
 

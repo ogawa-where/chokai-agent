@@ -103,7 +103,8 @@ async def test_chat_time_only_preserves_stops(field, text, value):
 @pytest.mark.parametrize('op,value', [('set_start','9時'), ('set_end','17時')])
 def test_edit_time_only_preserves_stops(op, value):
     from app.usecases.plan_day import PlanTurn
-    from app.usecases.planning.edit_ops import PlanEditOp, run_plan_edit
+    from app.usecases.planning.edit_ops import run_plan_edit
+    from app.usecases.planning.edit_read import PlanEditOp
     st = PlanState.model_validate(json.loads((Path(__file__).parent / 'fixtures/plan59_545.json').read_text())['plan_state'])
     st.conditions.start_time.value = 560
     w = rain(st.conditions.visit_date.value)
