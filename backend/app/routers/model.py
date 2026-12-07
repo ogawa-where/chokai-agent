@@ -3,9 +3,10 @@ from fastapi import APIRouter
 
 from app.core.settings import get_settings
 from app.routers._deps import CurrentUser
+from app.routers._errors import errors
 from app.usecases import llm_profile
 
-router = APIRouter(tags=["model"])
+router = APIRouter(tags=["model"], responses=errors(401, 503))
 
 
 @router.get("/model")

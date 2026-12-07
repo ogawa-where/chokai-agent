@@ -6,10 +6,11 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.startup import get_repos
 from app.routers._deps import CurrentUser
+from app.routers._errors import errors
 from app.schemas.limits import INT64_MAX
 from app.usecases import ui_events
 
-router = APIRouter(tags=['events'])
+router = APIRouter(tags=['events'], responses=errors(401, 503))
 
 
 class TimelineTap(BaseModel):
@@ -28,7 +29,7 @@ class EventRequest(BaseModel):
     data: TimelineTap
 
 
-@router.post('/events', status_code=204)
+@router.post('/events', status_code=204, responses=errors(404, 422))
 async def post_event(payload: EventRequest, user: CurrentUser) -> Response:
     await ui_events.record_ui_event(get_repos(), user, payload.conversation_id, payload.kind,
                                     payload.data.model_dump(mode='json'))

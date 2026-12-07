@@ -425,8 +425,17 @@ catalog/knowledge_store.py          ← Stage 1 実装: 同一プロセス（in-
 HTTP のエラーはすべて `{"detail": <文面>, "code": <code>}` で返し、同じ値を `X-Error-Code` ヘッダーにも載せる。
 `detail` は今までの文面・形のまま（多くは文字列。ログイン失敗は `{code, message}`、`/chat` の取消は `{code: "cancelled"}`、
 422 は FastAPI の検証エラーの配列）。画面は `code` を優先して読み、`code` が無い古い API では今までの判定（ステータス・
-ヘッダー・文面）に落ちる。例外とステータスの対応は `backend/app/routers/_errors.py` の表 1 か所で、OpenAPI には
-各ルートの `default` 応答として `ErrorResponse`（`detail`・`code`）を出す。`code` の定義は `backend/app/schemas/errors.py` の `ErrorCode`。
+ヘッダー・文面）に落ちる。例外とステータスの対応は `backend/app/routers/_errors.py` の表 1 か所（例外 → `Problem`。
+ログイン失敗・役割の変更・音声入力のように例外の code・key から引くものは、例外側の `Literal` の全値が表にあることを
+起動時に確かめる）。OpenAPI には、各ルートが**実際に返しうるステータスだけ**を `responses=errors(401, 404)` の形で宣言し
+（認証が要るルーターは router 全体で 401・503）、本文は `ErrorResponse`（`detail`・`code`）。422 は検証エラーの配列と
+`code: "validation_error"` の `ValidationErrorResponse`（文字列の detail も返すルートだけ `ErrorResponse`）に差し替えてあり、
+宣言と実際の応答は `backend/tests/test_error_openapi.py` が全操作で突き合わせる。`/health`（503 は別の本文）と
+`/areas/boundaries` はエラーを宣言しない。`code` の定義は `backend/app/schemas/errors.py` の `ErrorCode`。
+SSE の `error` イベントに載せる code はその部分集合 `SseErrorCode`（`generic`・`llm_unreachable`・`llm_timeout`・
+`chat_busy`・`chat_capacity`・`model_switching`・`invalid_action`・`conversation_not_found`）だけで、表にあってもこれに
+無い例外は SSE では `generic` にする。フロントの `ErrorCode`（`frontend/src/app/lib/api.ts`）は `ErrorCode` と同じ一覧で、
+一致をテストで固定している。
 
 | code | ステータス | 意味・出どころ |
 |---|---|---|

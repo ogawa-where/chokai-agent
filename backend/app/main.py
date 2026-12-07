@@ -26,7 +26,7 @@ from app.routers import (
     saved_plans,
     stt,
 )
-from app.routers._errors import ERROR_RESPONSES, install_error_handlers
+from app.routers._errors import install_error_handlers
 from app.usecases.accounts import initialize_admins
 from app.usecases.llm_pool import pool
 from app.usecases.llm_profile import state
@@ -83,7 +83,7 @@ def create_app() -> FastAPI:
                chat.router, plan.router, accounts.router, conversations.router, saved_plans.router,
                saved_plans.alias_router, route.router)
     for router in routers:  # 先に入れたルートが優先される（順序を変えない）
-        app.include_router(router, responses=ERROR_RESPONSES)
+        app.include_router(router)
     return app
 
 

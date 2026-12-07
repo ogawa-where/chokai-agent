@@ -14,14 +14,14 @@ from fastapi import APIRouter, Query
 from app.core.settings import get_settings
 from app.core.startup import get_repos
 from app.routers._deps import CurrentUser
-from app.routers._errors import SNAPSHOT_NOT_FOUND, ApiError
+from app.routers._errors import SNAPSHOT_NOT_FOUND, ApiError, errors
 from app.schemas.route import RouteOriginItem, RoutePayload, RouteRequest
 from app.usecases import conversations, place_lookup, routes
 
-router = APIRouter(prefix="/route", tags=["route"])
+router = APIRouter(prefix="/route", tags=["route"], responses=errors(401, 503))
 
 
-@router.post("", response_model=RoutePayload)
+@router.post("", response_model=RoutePayload, responses=errors(404, 422))
 async def post_route(req: RouteRequest, user: CurrentUser) -> RoutePayload:
     try:
         return await routes.route_for_snapshot(
@@ -39,6 +39,6 @@ async def get_origins(user: CurrentUser) -> list[RouteOriginItem]:
     return routes.origin_candidates(get_settings(), lang=user.lang)
 
 
-@router.get("/places")
+@router.get("/places", responses=errors(422))
 async def get_places(user: CurrentUser, q: str = Query(default="", max_length=200), limit: int = Query(default=10, ge=1, le=50)):  # noqa: ANN201  # ルートの戻り値は注釈にしない（FastAPI が応答モデルとして扱う）
     return place_lookup.lookup_places(q, limit, user.lang)

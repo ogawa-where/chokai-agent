@@ -13,11 +13,13 @@ from fastapi import APIRouter, Response
 
 from app.core.startup import get_repos
 from app.routers._deps import CurrentUser, SavedPlanId, utcnow
+from app.routers._errors import errors
 from app.schemas.saved_plans import SavedArea, SavedPlanDetail, SavedPlanItem, SavedPlanPatch, SaveRequest, SaveResponse
 from app.usecases import saved_plans
 
-router = APIRouter(prefix="/plans/saved", tags=["saved_plans"])
-alias_router = APIRouter(prefix="/saved-plans", tags=["saved_plans"])
+router = APIRouter(prefix="/plans/saved", tags=["saved_plans"], responses=errors(401, 503))
+alias_router = APIRouter(prefix="/saved-plans", tags=["saved_plans"], responses=errors(401, 503))
+_RENAME_ERRORS = errors(404, 409, 422)  # 409 は復元で同じ内容の登録が既にあるとき
 
 
 def _item(view: saved_plans.SavedView, lang: str = "ja") -> SavedPlanItem:
@@ -29,7 +31,8 @@ def _item(view: saved_plans.SavedView, lang: str = "ja") -> SavedPlanItem:
     )
 
 
-@router.post("", response_model=SaveResponse, response_model_exclude_none=True, status_code=201)
+@router.post("", response_model=SaveResponse, response_model_exclude_none=True, status_code=201,
+             responses=errors(404, 422, plain_422=True))
 async def save(req: SaveRequest, response: Response,
                user: CurrentUser) -> SaveResponse:
     result = await saved_plans.save(get_repos(), user, req.conversation_id, req.snapshot_id, utcnow(),
@@ -45,7 +48,7 @@ async def list_saved(user: CurrentUser) -> list[SavedPlanItem]:
     return [_item(v, user.lang) for v in await saved_plans.list_saved(get_repos(), user)]
 
 
-@router.get("/{saved_id}", response_model=SavedPlanDetail)
+@router.get("/{saved_id}", response_model=SavedPlanDetail, responses=errors(404, 422))
 async def get_one(saved_id: SavedPlanId, user: CurrentUser) -> SavedPlanDetail:
     view = await saved_plans.get_saved(get_repos(), user, saved_id)
     if view is None:
@@ -55,15 +58,15 @@ async def get_one(saved_id: SavedPlanId, user: CurrentUser) -> SavedPlanDetail:
                            payload=view.payload)
 
 
-@router.delete("/{saved_id}", status_code=204)
+@router.delete("/{saved_id}", status_code=204, responses=errors(404, 422))
 async def delete(saved_id: SavedPlanId, user: CurrentUser) -> Response:
     if await saved_plans.delete(get_repos(), user, saved_id, utcnow()) is None:
         raise saved_plans.SavedNotFound
     return Response(status_code=204)
 
 
-@alias_router.patch("/{saved_id}", status_code=204)
-@router.patch("/{saved_id}", status_code=204)
+@alias_router.patch("/{saved_id}", status_code=204, responses=_RENAME_ERRORS)
+@router.patch("/{saved_id}", status_code=204, responses=_RENAME_ERRORS)
 async def rename(payload: SavedPlanPatch, saved_id: SavedPlanId, user: CurrentUser) -> Response:
     await saved_plans.rename(get_repos(), user, saved_id, title=payload.title, restore=payload.restore)
     return Response(status_code=204)
