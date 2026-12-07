@@ -20,7 +20,7 @@ from app.crud.repos import Repos, SessionRow, UserRow
 from app.schemas.plan import VALUE_IDS
 from app.usecases.event_log import add_event_quietly
 from app.usecases.i18n import t
-from app.usecases.planning.preferences import W_CHIP, W_VALUE_IMPLICIT, observe, observe_value
+from app.usecases.planning.apply.preferences import W_CHIP, W_VALUE_IMPLICIT, observe, observe_value
 from app.usecases.state_merge import merge_state, split_state
 
 logger = logging.getLogger(__name__)

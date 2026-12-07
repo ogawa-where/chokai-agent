@@ -95,7 +95,7 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Path", "f
 # future annotations による文字列化と、実行時に評価する型注釈の表現を維持する
 "app/catalog/contact_book.py" = ["UP037"]
 "app/schemas/plan.py" = ["UP037"]
-"app/usecases/planning/context.py" = ["UP037"]
+"app/usecases/planning/core/plan_context.py" = ["UP037"]
 # asyncio 側の例外参照を維持し、置換による実行時の参照先の変更を避ける
 "app/usecases/question_writer.py" = ["UP041"]
 # 実験スクリプトの既知の未束縛名（初回ループで last が未定義になりうる）。挙動を変えないため残す
@@ -109,3 +109,5 @@ pythonVersion = "3.12"
 venvPath = "."
 venv = ".venv"
 typeCheckingMode = "standard"
+# 暫定: planning/*.pyi（旧モジュール名のスタブ。legacy.py と一緒に消す）にソースが無い旨の警告を出さない
+reportMissingModuleSource = "none"

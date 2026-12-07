@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 
 from app.schemas.plan import PlanState
 from app.schemas.weather import DayForecast, VolcanoStatus, WarningItem, WeatherContext
-from app.usecases.planning.dates import JST
+from app.usecases.planning.core.dates import JST
 
 NOW = datetime(2026, 10, 11, 10, 0, tzinfo=JST)
 MUNICIPALITIES = ("にかほ市", "由利本荘市", "遊佐町", "酒田市")

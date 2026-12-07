@@ -11,11 +11,11 @@ from planning_fakes import NOW, fair, rain, state, unknown
 from app.catalog.activity_store import get_planning_data
 from app.main import create_app
 from app.schemas.plan import PlanAction, PlanState
-from app.usecases.planning import engine as engine_mod
-from app.usecases.planning.assemble import Assembled, Item
-from app.usecases.planning.context import Hit, PlanContext
-from app.usecases.planning.engine import plan
-from app.usecases.planning.verify import verify_plan
+from app.usecases.planning.core.assemble import Assembled, Item
+from app.usecases.planning.core.plan_context import Hit, PlanContext
+from app.usecases.planning.core.verify import verify_plan
+from app.usecases.planning.run import engine as engine_mod
+from app.usecases.planning.run.engine import plan
 
 D = get_planning_data()
 OCT18 = Date(2026, 10, 18)
@@ -188,7 +188,7 @@ def test_pinned_activity_that_becomes_invalid_is_dropped_with_note():
 
 def test_preference_update_formula_example():
     """チップで湿原（+2, w=W_CHIP=1。E3 で決めた）→「興味がない」を2回 → (2×1 −1 −1)/3 = 0。"""
-    from app.usecases.planning.preferences import W_CHIP
+    from app.usecases.planning.apply.preferences import W_CHIP
 
     assert W_CHIP == 1.0
     w = fair(OCT18)
@@ -246,7 +246,7 @@ def test_other_area_chip():
 
 
 def test_invalid_action_raises():
-    from app.usecases.planning.preferences import ActionError
+    from app.usecases.planning.apply.preferences import ActionError
 
     with pytest.raises(ActionError):
         plan(state(OCT18), NOW, fair(OCT18), PlanAction(kind="chip", chip_id="nope"))
@@ -260,7 +260,7 @@ def _ctx(day, **cond):
 
 
 def _plan_with(aid, start, span, ctx, hits=None, mode="fair"):
-    from app.usecases.planning.gates import required_minutes
+    from app.usecases.planning.core.gates import required_minutes
     activity=act(aid); begin=ctx.bounds[start]; end=begin+required_minutes(activity)
     items=[Item(start=start,span=span,act=activity,hits=hits or [],begin=begin,end=end)]
     if ctx.start<720 and ctx.end>=810:

@@ -5,16 +5,17 @@ import pytest
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanAction, PlanState
-from app.usecases.plan_day import PlanDayArgs, resolve_date
-from app.usecases.planning.apply_args import apply_args
-from app.usecases.planning.dates import (
+from app.usecases.planning.apply.apply_args import apply_args
+from app.usecases.planning.core.dates import (
     JST,
     ambiguous_date_choices,
     date_choice_question,
     md_label,
     parse_date_text,
 )
-from app.usecases.planning.engine import plan
+from app.usecases.planning.core.turn_args import PlanDayArgs
+from app.usecases.planning.read.date_proposals import resolve_date
+from app.usecases.planning.run.engine import plan
 
 EN = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 JA = ("月", "火", "水", "木", "金", "土", "日")
@@ -81,7 +82,8 @@ def test_existing_plan_change_and_confirmation(lang, text, question):
 def test_chat_path_keeps_two_choices_and_one_line(intake, with_args):
     import asyncio
 
-    from app.usecases.plan_day import PlanTurn, run_plan_day
+    from app.usecases.planning.core.turn_args import PlanTurn
+    from app.usecases.planning.run.run_plan_day import run_plan_day
     from tests.planning_fakes import fair
 
     now = datetime(2026, 10, 26, 10, tzinfo=JST)

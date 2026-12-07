@@ -3,9 +3,9 @@ import re
 from datetime import datetime
 
 from app.usecases.i18n import msg_text
-from app.usecases.planning.context import PlanContext
-from app.usecases.planning.dates import JST
-from app.usecases.planning.gates import blueline_closed, closed_msg, road1_applies, season_check
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.gates import blueline_closed, closed_msg, road1_applies, season_check
+from app.usecases.planning.core.plan_context import PlanContext
 from app.usecases.question_intent import (
     conditional_consultation,
     current_visit_question,
@@ -30,7 +30,7 @@ def catalog_answer(turn, data):
     direct = access_answer(turn, data)
     if direct:
         return direct
-    from app.usecases.planning.origin import OUTSIDE_PLACES
+    from app.usecases.planning.core.origin import OUTSIDE_PLACES
     if any(name in text for names in OUTSIDE_PLACES for name in names if not name.isascii()):
         return None
     children = children_answer(turn, data)
@@ -80,11 +80,11 @@ def lunch_answer(turn, data):
         return None
     if re.search(r'組んで|替えて|変えて|外して|\b(?:pick|choose|select)\b', text, re.I):
         return None
-    from app.usecases.planning.lunch import MUNICIPALITIES_EN, spot_open
+    from app.usecases.planning.core.lunch import MUNICIPALITIES_EN, spot_open
     day = (turn.plan_payload.date if turn.plan_payload and turn.plan_payload.date else
            (turn.now or datetime.now(JST)).astimezone(JST).date())
     # 道路の閉鎖判定も既存の昼食チェックに委ねる。
-    from app.usecases.planning.context import PlanContext
+    from app.usecases.planning.core.plan_context import PlanContext
     state = turn.current_state().model_copy(deep=True)
     state.conditions.visit_date.value = day
     ctx = PlanContext.build(data, state, turn.now or datetime.now(JST), turn.weather)
@@ -144,7 +144,7 @@ def access_answer(turn, data):
     if explicit_plan_request(text) or (conditional_consultation(text) and not re.search(r'場所|ところ|どこ|\b(?:where|options|places)\b', text, re.I)):
         return None
     day = (turn.now or datetime.now(JST)).astimezone(JST).date()
-    from app.usecases.planning.origin import OUTSIDE_PLACES, resolve_place
+    from app.usecases.planning.core.origin import OUTSIDE_PLACES, resolve_place
     departure = re.search(r'([^。？?]+?)から', text)
     outside = departure and (any(name in departure[1] for names in OUTSIDE_PLACES for name in names)
                              or resolve_place(departure[1], data) is None)
@@ -155,7 +155,7 @@ def access_answer(turn, data):
                 '現地では酒田・遊佐・吹浦・象潟などの駅や空港から、レンタカーや公共交通を利用します。時刻・乗り継ぎは交通機関にご確認ください。'
                 '\n日帰りプランの出発地は鳥海山周辺から選べます。')
     if current_visit_question(text):
-        from app.usecases.planning.edit_parse import mentioned_activities
+        from app.usecases.planning.read.edit_parse import mentioned_activities
         ids = mentioned_activities(text, data)
         if not ids:
             return None

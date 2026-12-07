@@ -6,9 +6,10 @@ import pytest
 from planning_fakes import fair
 
 from app.schemas.plan import PlanPayload
-from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day
-from app.usecases.planning.dates import JST
-from app.usecases.planning.plan_view import activities
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.plan_view import activities
+from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+from app.usecases.planning.run.run_plan_day import run_plan_day
 
 INCIDENTS = json.loads((Path(__file__).parent / 'fixtures/preference_incidents.json').read_text())
 
@@ -44,7 +45,7 @@ async def test_incident_add_keeps_existing_stops(name):
     ('「歩くのは少なめがいい」と言われました', []), ('Add a stop with views', []),
 ])
 def test_rules(text, expected):
-    from app.usecases.planning.feedback import read_preferences
+    from app.usecases.planning.run.preference_feedback import read_preferences
     assert read_preferences(text) == expected
 
 @pytest.mark.asyncio
@@ -75,7 +76,7 @@ async def test_feedback_then_add(lang,text,keys):
 
     from test_plan52_edit_ops import turn
 
-    from app.usecases.planning.feedback import LABELS
+    from app.usecases.planning.run.preference_feedback import LABELS
     t=turn(text=text,lang=lang)
     chosen=next(iter(activities(t.plan_payload)))
     t.plan_payload.plan_state.day.edit_protected=[chosen]
@@ -202,8 +203,8 @@ def test_preference_factors_use_existing_penalties():
     from test_planning_edit_engine import DAY, NOW, D
 
     from app.schemas.plan import PlanState
-    from app.usecases.planning.context import PlanContext
-    from app.usecases.planning.scoring import penalty
+    from app.usecases.planning.core.plan_context import PlanContext
+    from app.usecases.planning.core.scoring import penalty
     st=PlanState();st.conditions.visit_date.value=DAY
     act=next(iter(D.activities.values()))
     crowd=replace(act, raw={**act.raw,'crowding':[{'level':'C4_peak','period':'お盆'}]})
@@ -223,14 +224,14 @@ async def test_local_food_selects_local_lunch():
     p=await run_plan_day(PlanDayArgs(),t)
     lunches=[s for s in p.slots if s.lunch and s.lunch.spot_id]
     assert lunches
-    from app.usecases.planning.lunch import local_food
+    from app.usecases.planning.core.lunch import local_food
     assert set(activities(t.plan_payload)) == set(activities(p))
     if not all(local_food(D.lunch_spots[s.lunch.spot_id]) for s in lunches):
         assert '地元の料理を確認できた昼食先は見つかりませんでした' in p.change_note
 
 @pytest.mark.parametrize('text', ["I don't need a quieter day", '静かな所ではなく賑やかな所が好き', "Someone said 'I prefer quiet places'.", '静かな場所が好きではありません', '景色を眺めたくない', "I wouldn't like local food"])
 def test_negative_or_quoted_feedback(text):
-    from app.usecases.planning.feedback import read_preferences
+    from app.usecases.planning.run.preference_feedback import read_preferences
     assert read_preferences(text)==[]
 
 @pytest.mark.asyncio
@@ -274,7 +275,7 @@ async def test_preference_adoption_event_is_saved(monkeypatch):
 
 
 def test_reviews_are_not_scenery_feedback():
-    from app.usecases.planning.feedback import read_preferences
+    from app.usecases.planning.run.preference_feedback import read_preferences
     assert read_preferences('I like reading reviews')==[]
 
 LIVE = json.loads((Path(__file__).parent / 'fixtures/preference_live.json').read_text())
@@ -304,7 +305,7 @@ async def test_live_quiet_add_walking(name):
             from test_planning_edit_engine import D
             for aid in activities(before):
                 a = D.activities[aid]
-                from app.usecases.planning.feedback import walk_reason
+                from app.usecases.planning.run.preference_feedback import walk_reason
                 if walk_reason(a) is None:
                     assert aid in activities(shown)
             if set(activities(before)) - set(activities(shown)):
@@ -332,7 +333,7 @@ async def test_interest_no_change_uses_intent_fallback(monkeypatch, confidence):
 
 
 def test_live_local_food_wording():
-    from app.usecases.planning.feedback import read_preferences
+    from app.usecases.planning.run.preference_feedback import read_preferences
     assert read_preferences(LIVE['en3'][5]['user']) == ['local_food']
 
 @pytest.mark.asyncio
@@ -353,7 +354,7 @@ async def test_recorded_added_stop_conflict_is_explained(name):
 def test_walking_criterion_is_on_foot_only():
     from test_planning_edit_engine import D
 
-    from app.usecases.planning.feedback import duration_text, kids_conflict, walk_reason
+    from app.usecases.planning.run.preference_feedback import duration_text, kids_conflict, walk_reason
     assert walk_reason(D.activities['ACT-0311']) is None      # oyster experience: farm_food, 120 min
     assert walk_reason(D.activities['ACT-0604']) is None      # bicycle rental: cycling_drive
     assert walk_reason(D.activities['ACT-0901']) == 'duration'  # nature_observation, L1, F2, 120 min
@@ -373,7 +374,7 @@ async def test_chosen_oyster_experience_is_not_a_walking_conflict(lang):
     turn = PlanTurn(plan_payload=shown, user_text='x', lang=lang, now=now, weather=fair(shown.date, now=now))
     from test_planning_edit_engine import D
 
-    from app.usecases.planning.feedback import rebuild_preferences
+    from app.usecases.planning.run.preference_feedback import rebuild_preferences
     result = rebuild_preferences(turn, ['less_walking'], D)
     assert 'ACT-0311' in activities(result)
     assert 'ACT-0604' in activities(result) and 'ACT-0901' not in activities(result)

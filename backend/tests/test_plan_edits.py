@@ -3,9 +3,9 @@ import pytest
 from planning_fakes import fair
 from test_planning_edit_engine import DAY, NATURE, NOW, D, run, setup
 
-from app.usecases.planning.edit_ops import run_edit
-from app.usecases.planning.edit_parse import EditSpec
-from app.usecases.planning.plan_view import activities
+from app.usecases.planning.core.plan_view import activities
+from app.usecases.planning.core.turn_args import EditSpec
+from app.usecases.planning.run.plan_edit import run_edit
 
 
 def edit(spec, shown=None):
@@ -93,7 +93,7 @@ def test_plan_day_tool_accepts_every_schema_property():
     """計画39 の実機：schema に edit を足したのにツールの関数が受けず、plan_day が毎回失敗した。"""
     import inspect
 
-    from app.usecases.plan_day import PLAN_DAY_SCHEMA
+    from app.usecases.planning.core.turn_args import PLAN_DAY_SCHEMA
     from app.usecases.tools import plan_day
     params = set(inspect.signature(plan_day.coroutine).parameters)
     assert set(PLAN_DAY_SCHEMA["properties"]) <= params
@@ -104,22 +104,22 @@ def test_plan_day_tool_accepts_every_schema_property():
 # --- 計画39 の対話試験で見つかった3点 ----------------------------------------------------------
 
 def test_short_replies_accept_and_decline():
-    from app.usecases.plan_day import _NO, _YES, _short_reply
+    from app.usecases.planning.read.request_kind import NO, YES, short_reply
     for text in ("延ばしてください", "はい、お願いします", "お願いします。", "Yes, please", "そうしてください"):
-        assert _short_reply(text) in _YES, text
+        assert short_reply(text) in YES, text
     for text in ("このままでいいです", "いいえ", "No thanks"):
-        assert _short_reply(text) in _NO, text
+        assert short_reply(text) in NO, text
 
 
 def test_change_log_phrases_never_reach_replies():
-    from app.usecases.plan_day import strip_change_log
+    from app.usecases.planning.write.answer_text import strip_change_log
     assert strip_change_log("プランは変わりませんでした。10月28日（木）に組みました。") == "10月28日（木）に組みました。"
     assert strip_change_log("湿原・森・花を多めにしました（プランは変わりませんでした）。午後は丸池様。") == "午後は丸池様。"
     assert strip_change_log("More onsen (The plan did not change). On Oct 28 I planned 1.", "en") == "On Oct 28 I planned 1."
 
 
 def test_another_day_is_not_an_edit():
-    from app.usecases.planning.edit_parse import is_edit_request
+    from app.usecases.planning.read.edit_parse import is_edit_request
     assert not is_edit_request("Make a plan for another day too")
     assert not is_edit_request("別の日のプランも作って")
     assert is_edit_request("Can you add one more stop?")
@@ -128,7 +128,8 @@ def test_another_day_is_not_an_edit():
 @pytest.mark.asyncio
 async def test_llm_echoing_shown_date_still_edits():
     """実機：LLM が表示中の日付を date_text に写しても、「自然体験も」は直しのまま。"""
-    from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day
+    from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+    from app.usecases.planning.run.run_plan_day import run_plan_day
     shown = run(setup())
     t = PlanTurn(plan_payload=shown, user_text="10月29日、入浴の他に自然体験を組み込めないですか？", now=NOW,
                  weather=fair(DAY, now=NOW))
@@ -138,7 +139,8 @@ async def test_llm_echoing_shown_date_still_edits():
 
 @pytest.mark.asyncio
 async def test_typed_polite_extend_accepts_offer():
-    from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day
+    from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+    from app.usecases.planning.run.run_plan_day import run_plan_day
     shown = run(setup())
     w = fair(DAY, now=NOW)
     offer = await run_plan_day(PlanDayArgs(), PlanTurn(plan_payload=shown, user_text="入浴の他に自然体験を組み込めないですか？", now=NOW, weather=w))
@@ -150,7 +152,7 @@ async def test_typed_polite_extend_accepts_offer():
 
 def test_bare_wish_is_a_preference_not_an_edit():
     """「もっと温泉に行きたい」は関心の経路（対話試験 L2-JA-PREF-001）。「温泉にも行きたい」「あぽん西浜に寄りたい」は直し。"""
-    from app.usecases.planning.edit_parse import EditContext, parse_edit
+    from app.usecases.planning.read.edit_parse import EditContext, parse_edit
     ctx = EditContext(shown_ids=[], shown_titles={})
     assert parse_edit("もっと温泉に行きたい", ctx, D) is None
     assert parse_edit("滝を見に行きたい", ctx, D) is None
@@ -160,9 +162,9 @@ def test_bare_wish_is_a_preference_not_an_edit():
 
 def test_short_title_comes_from_the_row_title():
     """場所が駅のとき「JR遊佐駅を…に替えました」になった。短い名前は行の題の中の語だけ。"""
-    from app.usecases.planning.plan_view import _Named, title
-    assert title(_Named("ACT-0601", D.activities["ACT-0601"].title), D) != "JR遊佐駅"
-    assert title(_Named("ACT-1001", D.activities["ACT-1001"].title), D) == "あぽん西浜"
+    from app.usecases.planning.core.plan_view import Named, title
+    assert title(Named("ACT-0601", D.activities["ACT-0601"].title), D) != "JR遊佐駅"
+    assert title(Named("ACT-1001", D.activities["ACT-1001"].title), D) == "あぽん西浜"
 
 
 @pytest.mark.asyncio
@@ -173,9 +175,10 @@ async def test_period_add_one_keeps_existing_stops():
     from planning_fakes import state
 
     from app.schemas.plan import Origin
-    from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day
-    from app.usecases.planning.engine import plan
-    from app.usecases.planning.preferences import observe
+    from app.usecases.planning.apply.preferences import observe
+    from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+    from app.usecases.planning.run.engine import plan
+    from app.usecases.planning.run.run_plan_day import run_plan_day
     day = datetime.date(2027, 5, 15)
     st = state(day, start_time=540, end_time=1020)
     observe(st, "onsen", 2.0, 1.0)
@@ -198,8 +201,9 @@ async def test_start_change_read_from_text_when_llm_omits_it():
     """「Let's start early afternoon」で LLM が start_text を入れなかった（L2-EN-TIME-003）。"""
     from planning_fakes import state
 
-    from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day
-    from app.usecases.planning.engine import plan
+    from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+    from app.usecases.planning.run.engine import plan
+    from app.usecases.planning.run.run_plan_day import run_plan_day
     st = state(DAY)
     shown = plan(st, NOW, fair(DAY))
     for text, start in (("Let's start early afternoon", 780), ("やっぱり10時から", 600)):

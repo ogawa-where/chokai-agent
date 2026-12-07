@@ -20,7 +20,7 @@ from app.usecases.caveats import (
     subject_sites,
 )
 from app.usecases.lang import EN
-from app.usecases.planning.dates import JST
+from app.usecases.planning.core.dates import JST
 
 OCT = datetime(2026, 10, 12, 10, 0, tzinfo=JST)
 JAN = datetime(2027, 1, 15, 10, 0, tzinfo=JST)

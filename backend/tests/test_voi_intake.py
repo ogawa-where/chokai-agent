@@ -12,11 +12,11 @@ from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import PlanAction, PlanState
 from app.usecases import conversations
 from app.usecases.chat_turn.plan_narration import chat_plan_text
-from app.usecases.plan_day import PlanTurn
-from app.usecases.planning import voi
-from app.usecases.planning.dates import JST
-from app.usecases.planning.engine import plan
-from app.usecases.planning.intake import first_premise, premise_line
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.turn_args import PlanTurn
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.write import voi
+from app.usecases.planning.write.intake_cards import first_premise, premise_line
 
 D = get_planning_data()
 NOW = datetime(2026, 1, 1, 8, tzinfo=JST)
@@ -145,9 +145,9 @@ def test_car_only_default_and_winter_solo_gate():
     solo = st.model_copy(deep=True)
     solo.conditions.party_size.value = 1
     solo.conditions.youngest.value = 'none'
-    from app.usecases.planning.assemble import Evaluator, _mode_for
+    from app.usecases.planning.core.assemble import Evaluator, mode_for
     alt_ctx,_ = voi.verify.assemble_day(solo,NOW,weather,D)
-    assert any((ev := Evaluator(alt_ctx).all(_mode_for(alt_ctx,D.site_of(it.act).area))[it.act.id]).block
+    assert any((ev := Evaluator(alt_ctx).all(mode_for(alt_ctx,D.site_of(it.act).area))[it.act.id]).block
                and ev.block.rule.family == 'GATE-SOLO' for it in res.plan.items if it.act)
 
 
@@ -232,7 +232,8 @@ def test_production_switch_and_first_reply(monkeypatch,enabled):
 
 
 def test_chat_switch_off():
-    from app.usecases.plan_day import PlanDayArgs, run_plan_day
+    from app.usecases.planning.core.turn_args import PlanDayArgs
+    from app.usecases.planning.run.run_plan_day import run_plan_day
     turn = PlanTurn(user_text='おまかせで',now=NOW,weather=rain(DAY),intake_questions=True,intake_voi=False)
     p = asyncio.run(run_plan_day(PlanDayArgs(),turn,Settings(intake_voi=False)))
     assert p.plan_state.intake and 'voi' not in p.plan_state.asked
@@ -296,7 +297,7 @@ def test_explicit_counts_have_no_party_premise(lang, index, monkeypatch):
 
 def test_premise_names_default_party_size_when_companions_came_from_words():
     from app.schemas.plan import PlanPayload, PlanState
-    from app.usecases.planning.intake import first_premise
+    from app.usecases.planning.write.intake_cards import first_premise
     st = PlanState(intake=True, asked=["voi", "intake_done"])
     st.conditions.youngest.value, st.conditions.youngest.status = "elementary_low", "confirmed"
     st.conditions.effort.status = "default"
@@ -313,7 +314,7 @@ def test_premise_names_default_party_size_when_companions_came_from_words():
 
 def test_premise_names_inferred_party_size():
     from app.schemas.plan import PlanPayload, PlanState
-    from app.usecases.planning.intake import first_premise
+    from app.usecases.planning.write.intake_cards import first_premise
     st = PlanState(intake=True, asked=["voi", "intake_done"])
     st.conditions.party_size.status = "inferred"
     st.conditions.youngest.value, st.conditions.youngest.status = "elementary_low", "confirmed"

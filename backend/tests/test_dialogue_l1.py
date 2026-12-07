@@ -17,10 +17,11 @@ from eval.dialogue.predicates import JST, evaluate, resolve_date
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanAction, PlanPayload, PlanState
-from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day
-from app.usecases.planning.apply_args import apply_args
-from app.usecases.planning.date_proposals import _proposes_date
-from app.usecases.planning.engine import plan
+from app.usecases.planning.apply.apply_args import apply_args
+from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+from app.usecases.planning.read.date_proposals import proposes_date
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.run.run_plan_day import run_plan_day
 from tests import planning_fakes as fake
 from tests.chat_fakes import ScriptedChatModel, collect, store
 
@@ -117,13 +118,13 @@ def _run_case(case, store):
                   'question': turn.question, 'wants_another': payload.suggest_new_conversation,
                   'warnings': len(applied.warnings),
                   'condition_status': {key: value['status'] for key, value in c.items()},
-                  'proposes_date': _proposes_date(turn.user_text, today),
+                  'proposes_date': proposes_date(turn.user_text, today),
                   'condition': {key: value['value'] for key, value in c.items()}}
         for key, value in expected.items():
             if key == 'date':
                 value = resolve_date(value, today)
             if key in ('start', 'end') and value == 'sunset':
-                from app.usecases.planning.dates import sun_times
+                from app.usecases.planning.core.dates import sun_times
                 sunset = sun_times(applied.state.conditions.visit_date.value or today).sunset
                 ok = actual[key] in (sunset, min(1020, sunset))
             elif key == 'dropped':

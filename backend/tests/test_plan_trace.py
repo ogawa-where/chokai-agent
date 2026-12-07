@@ -8,8 +8,8 @@ from planning_fakes import fair, state
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import Interest, PlanAction, PlanResponse
 from app.usecases import conversations
-from app.usecases.planning.dates import JST
-from app.usecases.planning.engine import plan
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.run.engine import plan
 
 NOW = datetime(2026, 10, 25, 8, tzinfo=JST)
 DAY = date(2026, 10, 26)
@@ -122,7 +122,7 @@ def test_existing_plan_actions_return_trace_and_condition_reply(monkeypatch, kin
 @pytest.mark.parametrize('step', ['experience', 'date', 'time', 'party'])
 def test_natural_tapped_answers_are_saved_verbatim(monkeypatch, lang, step):
     from app.catalog.activity_store import get_planning_data
-    from app.usecases.planning.experience import decide
+    from app.usecases.planning.write.experience import decide
     data = get_planning_data()
 
     async def build(st, action=None, **kwargs):

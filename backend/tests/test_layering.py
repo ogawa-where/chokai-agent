@@ -96,3 +96,71 @@ def test_settings_defaults_match_design_docs():
 def test_cli_goes_through_usecases():
     """CLI も薄い入口に保つ（設計書 2026-10-18 §3.3）。"""
     _assert_layer("cli", FORBIDDEN_IN_ROUTERS)
+
+
+# --- planning/ の向き：core → read → apply → write → run（上は下を import してよい。下は上を import しない） ---
+PLANNING = APP / "usecases" / "planning"
+PLANNING_LAYERS = ("core", "read", "apply", "write", "run")
+PLANNING_PKG = "app.usecases.planning"
+
+
+def _planning_edges() -> dict[str, set[str]]:
+    """planning の各モジュール -> import している planning のモジュール（関数の中の import も含む）。"""
+    modules = {
+        ".".join(p.relative_to(PLANNING).with_suffix("").parts): p
+        for p in PLANNING.rglob("*.py")
+        if p.name != "__init__.py"
+    }
+    edges: dict[str, set[str]] = {m: set() for m in modules}
+    for name, path in modules.items():
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            targets: list[str] = []
+            if isinstance(node, ast.ImportFrom) and node.module:
+                targets.append(node.module)
+                targets += [f"{node.module}.{a.name}" for a in node.names]
+            elif isinstance(node, ast.Import):
+                targets += [a.name for a in node.names]
+            for target in targets:
+                if not target.startswith(PLANNING_PKG + "."):
+                    continue
+                rel = target[len(PLANNING_PKG) + 1:]
+                while rel and rel not in modules:
+                    rel = rel.rpartition(".")[0]
+                if rel and rel != name:
+                    edges[name].add(rel)
+    return edges
+
+
+def test_planning_subpackages_point_one_way():
+    for name, deps in _planning_edges().items():
+        layer = name.split(".")[0]
+        if layer not in PLANNING_LAYERS:
+            continue  # legacy.py（暫定の別名表）
+        for dep in deps:
+            dep_layer = dep.split(".")[0]
+            assert dep_layer in PLANNING_LAYERS and PLANNING_LAYERS.index(dep_layer) <= PLANNING_LAYERS.index(layer), (
+                f"{name} -> {dep}: 下の層（{layer}）が上の層（{dep_layer}）を import している")
+
+
+def test_planning_every_module_is_in_a_subpackage():
+    flat = [p.name for p in PLANNING.glob("*.py") if p.name not in ("__init__.py", "legacy.py")]
+    assert flat == []
+
+
+def test_planning_has_no_import_cycles():
+    """関数の中の import を含めて、planning のモジュール同士の import に循環が無い。"""
+    edges = _planning_edges()
+    state: dict[str, int] = {}
+
+    def visit(node: str, path: list[str]) -> None:
+        state[node] = 1
+        for dep in sorted(edges[node]):
+            assert state.get(dep) != 1, "循環: " + " -> ".join([*path, node, dep])
+            if dep not in state:
+                visit(dep, [*path, node])
+        state[node] = 2
+
+    for module in sorted(edges):
+        if module not in state:
+            visit(module, [])

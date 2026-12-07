@@ -3,7 +3,7 @@ import pytest
 
 from app.usecases.conversation_memory import drop_scope_intake
 from app.usecases.pending_reply import pending_plan_allowed, plan_intent
-from app.usecases.plan_day import wants_plan_first
+from app.usecases.planning.read.request_kind import wants_plan_first
 from app.usecases.small_talk import small_talk_kind
 from tests.test_plan54_pending import _graph_tools, card
 
@@ -82,7 +82,8 @@ async def test_scope_guard_replaces_saved_answer(lang, text):
                                       ('Tomorrow, overnight, alone, nature observation.', 'en')])
 async def test_conversation532_overnight_uses_existing_hint(text, lang):
     from app.usecases.i18n import t as tr
-    from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day
+    from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+    from app.usecases.planning.run.run_plan_day import run_plan_day
     from tests.planning_fakes import NOW, fair
     turn = PlanTurn(user_text=text, now=NOW, weather=fair(NOW.date()), lang=lang)
     payload = await run_plan_day(PlanDayArgs(), turn)

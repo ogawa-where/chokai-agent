@@ -42,7 +42,7 @@ from datetime import datetime
 
 from app.catalog.knowledge_store import load_aliases
 from app.usecases.lang import english_names
-from app.usecases.planning.render import rule_text  # 規則の文の選び方は計画と同じ（1か所）
+from app.usecases.planning.write.render import rule_text  # 規則の文の選び方は計画と同じ（1か所）
 from app.usecases.text import nfkc
 
 logger = logging.getLogger(__name__)
@@ -438,14 +438,15 @@ def _site_terms(data) -> dict[str, str]:
     hit = _TERMS_CACHE.get(id(data))
     if hit is not None and hit[0] is data:
         return hit[1]
-    from app.usecases import plan_day as pd
+    from app.usecases.planning.read.area_mentions import AREA_GENERIC, AREA_LANDMARKS, AREA_READINGS
+    from app.usecases.planning.read.matching import fold
 
-    generic = {pd._fold(w) for w in pd._AREA_GENERIC} | {pd._fold(w) for w in (
+    generic = {fold(w) for w in AREA_GENERIC} | {fold(w) for w in (
         "象潟", "矢島", "遊佐", "酒田", "本荘", "仁賀保", "金浦", "吹浦", "鳥海", "西目", "百宅", "にかほ", "由利本荘")}
     seen: dict[str, set[str]] = {}
 
     def add(word: str, sid: str) -> None:
-        w = pd._fold(word)
+        w = fold(word)
         if len(w) >= 2 and w not in generic:
             seen.setdefault(w, set()).add(sid)
 
@@ -456,7 +457,7 @@ def _site_terms(data) -> dict[str, str]:
             short = _SHORT_SUFFIX.sub("", w)
             if short != w:
                 add(short, s.id)
-    for word, sid in pd._AREA_LANDMARKS.items():
+    for word, sid in AREA_LANDMARKS.items():
         if sid in data.sites:
             add(word, sid)
     terms = {w: next(iter(ids)) for w, ids in seen.items() if len(ids) == 1}
@@ -466,16 +467,16 @@ def _site_terms(data) -> dict[str, str]:
     except Exception:  # noqa: BLE001
         aliases = {}
     for canon, alts in aliases.items():
-        c = pd._fold(canon)
-        ids = {sid for sid, s in data.sites.items() if c in pd._fold(s.name)} | ({terms[c]} if c in terms else set())
+        c = fold(canon)
+        ids = {sid for sid, s in data.sites.items() if c in fold(s.name)} | ({terms[c]} if c in terms else set())
         if len(ids) != 1 or c in generic:
             continue
         sid = next(iter(ids))
-        for w in (c, *map(pd._fold, alts)):
+        for w in (c, *map(fold, alts)):
             if len(w) >= 2 and w not in generic:
                 terms.setdefault(w, sid)
-    for reading, word in pd._AREA_READINGS.items():
-        sid = terms.get(pd._fold(word))
+    for reading, word in AREA_READINGS.items():
+        sid = terms.get(fold(word))
         if sid:
             terms.setdefault(reading, sid)
     _TERMS_CACHE.clear()
@@ -560,12 +561,13 @@ def subject_sites(question: str, data) -> list:
 
 def _subject_sites(question: str, data) -> tuple[list, bool]:
     """（問いの場所, 問いの地名で決まったか）。地名が無く placeless.associated_place で推した場所は False。"""
-    from app.usecases import plan_day as pd
+    from app.usecases.planning.read.area_mentions import area_mention
+    from app.usecases.planning.read.matching import fold
 
     en_words = english_place_words(question)
     if en_words:
         question = f"{question} {' '.join(en_words)}"
-    t = pd._fold(question)
+    t = fold(question)
     found: list[tuple[int, int, str]] = []
     for w, sid in _site_terms(data).items():
         i = t.find(w)
@@ -583,7 +585,7 @@ def _subject_sites(question: str, data) -> tuple[list, bool]:
     if not ids:
         # 地域が1つに決まり、その地域の場所が1か所なら（「とびしま」）
         try:
-            area = pd.area_mention(question, data)
+            area = area_mention(question, data)
         except Exception:  # noqa: BLE001
             area = None
         if area:

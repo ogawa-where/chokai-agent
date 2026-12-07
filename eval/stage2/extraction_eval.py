@@ -77,7 +77,7 @@ def build_state(prior: dict | None):
 
 
 def before_values(args, today: Date) -> dict:
-    from app.usecases.planning.dates import parse_date_text
+    from app.usecases.planning.core.dates import parse_date_text
 
     out: dict = {}
     if args is None:
@@ -245,9 +245,10 @@ async def run_one(item: dict, llm_required, settings, data, now: datetime) -> di
     from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
     from planning_fakes import fair
 
-    from app.usecases.plan_day import PlanDayArgs, current_plan_block
-    from app.usecases.planning.apply_args import apply_args
-    from app.usecases.planning.evidence import evidence_ok
+    from app.usecases.planning.apply.apply_args import apply_args
+    from app.usecases.planning.core.turn_args import PlanDayArgs
+    from app.usecases.planning.read.matching import evidence_ok
+    from app.usecases.planning.run.run_plan_day import current_plan_block
     from app.usecases.prompts.system import SYSTEM_PROMPT
 
     today = now.date()

@@ -11,14 +11,15 @@ from typing import Literal
 from langchain_core.tools import StructuredTool, tool
 from pydantic import BaseModel, Field, ValidationError
 
-from app.usecases.planning.dates import JST
+from app.clients.jma_client import fetch_weather_context
+from app.usecases.planning.core.dates import JST
 
 logger = logging.getLogger(__name__)
 
 try:
-    from app.usecases.planning.edit_read import PlanEditOp
+    from app.usecases.planning.read.edit_request import PlanEditOp
 except ModuleNotFoundError as exc:
-    if exc.name != 'app.usecases.planning.edit_ops':
+    if exc.name != 'app.usecases.planning.run.plan_edit':
         raise
     # 並行実装のエンジンがまだ無い場合にも、検索・新規プランは利用できる。
     class PlanEditOp(BaseModel):
@@ -36,7 +37,7 @@ class EditPlanArgs(BaseModel):
 
 
 def engine():
-    return importlib.import_module('app.usecases.planning.edit_ops')
+    return importlib.import_module('app.usecases.planning.run.plan_edit')
 
 
 async def shown_plan_block(turn, settings):
@@ -44,7 +45,6 @@ async def shown_plan_block(turn, settings):
     from datetime import datetime
 
     from app.catalog.activity_store import get_planning_data
-    from app.usecases.plan_day import fetch_weather_context
     now = (turn.now or datetime.now(JST)).astimezone(JST)
     if turn.weather is None:
         turn.weather = await fetch_weather_context(settings=settings)
@@ -54,7 +54,7 @@ async def shown_plan_block(turn, settings):
 
 
 async def execute_edit(ops):
-    from app.usecases.plan_day import INSTRUCTION_OK
+    from app.usecases.prompts.plan import INSTRUCTION_OK
     from app.usecases.tools import _plain, current_context, ensure_plan_turn
     ctx = current_context()
     turn = ensure_plan_turn(ctx)
@@ -65,14 +65,16 @@ async def execute_edit(ops):
         parsed = [edit_ops.PlanEditOp.model_validate(_plain(op)) for op in parsed]
     except (ValidationError, TypeError, ValueError):
         parsed = []
-    from app.usecases.plan_day import PlanDayArgs, normal_plan_readers, run_plan_day
+    from app.usecases.planning.core.turn_args import PlanDayArgs
+    from app.usecases.planning.run.plan_readers import normal_plan_readers
+    from app.usecases.planning.run.run_plan_day import run_plan_day
     if normal_plan_readers(turn):
         payload = await run_plan_day(PlanDayArgs(), turn, ctx.settings)
         request = {'source': 'llm', 'ops': [op.model_dump(mode='json', by_alias=True, exclude_none=True) for op in parsed], 'delegated': 'plan_day'}
         summary = {'status': payload.status, 'applied': [], 'not_applied': []}
         payload.__pydantic_private__ = dict(payload.__pydantic_private__ or {}, _edit_tool_log={'request': request, 'result': summary})
         logger.info('edit_plan delegated=plan_day ops=%s status=%s', json.dumps(request, ensure_ascii=False), payload.status)
-        from app.usecases.plan_day import question_summary, summarize_payload
+        from app.usecases.planning.write.plan_summary import question_summary, summarize_payload
         if turn.plan_payload:
             payload.other_proposals = turn.plan_payload.other_proposals
         text = question_summary(turn.plan_payload or payload, lang=turn.lang, user_text=turn.user_text) if turn.question else summarize_payload(payload, lang=turn.lang, previous=next((p for p in reversed(turn.payloads) if p is not payload), turn.plan_payload))

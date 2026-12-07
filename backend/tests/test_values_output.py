@@ -8,11 +8,11 @@ from planning_fakes import NOW, fair, rain, state
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import Interest, Theme
-from app.usecases.plan_day import plan_answer_text
-from app.usecases.planning import render
-from app.usecases.planning.assemble import Assembled, AssembleResult, Item
-from app.usecases.planning.context import PlanContext
-from app.usecases.planning.engine import plan
+from app.usecases.planning.core.assemble import Assembled, AssembleResult, Item
+from app.usecases.planning.core.plan_context import PlanContext
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.write import render
+from app.usecases.planning.write.answer_text import plan_answer_text
 
 D = get_planning_data()
 DAY = date(2027, 5, 15)
@@ -153,12 +153,12 @@ def test_pillar_one_unchanged_for_same_slots(weather):
     (date(2027, 5, 15), {"start_time": 15 * 60}),
 ])
 def test_best_value_match_never_overrides_gates(day, cond):
-    from app.usecases.planning.assemble import assemble
+    from app.usecases.planning.core.assemble import assemble
     st = state(day, effort="hard", has_car=True, **cond)
     st.chosen_values = ["move", "unique"]
     st.values = {v: Interest(mean=2, n=2, status="confirmed") for v in st.chosen_values}
     ctx = PlanContext.build(D, st, NOW, fair(day))
-    from app.usecases.planning.verify import verify_plan
+    from app.usecases.planning.core.verify import verify_plan
     res = assemble(ctx, dict(st.pinned), list(st.excluded_areas), verify_plan)
     blocked = {aid for aid, ev in res.evals.items() if ev.block}
     assert blocked
@@ -207,7 +207,7 @@ def test_theme_ties_prefer_coverage_then_matching_members_then_id():
     ("ACT-0101", date(2027, 8, 20), "GATE-DAY-3"),
 ])
 def test_specific_gate_blocks_even_unique_best_value_match(aid, day, rule):
-    from app.usecases.planning.gates import evaluate
+    from app.usecases.planning.core.gates import evaluate
     tags = {key: {"move": 2 if key == aid else 0} for key in D.activities}
     data = replace(D, value_tags=tags)
     st = state(day, effort="hard", has_car=True)
@@ -221,9 +221,9 @@ def test_specific_gate_blocks_even_unique_best_value_match(aid, day, rule):
 
 
 def test_sunset_gate_rejects_best_match_at_late_placement():
-    from app.usecases.planning.assemble import assemble
-    from app.usecases.planning.gates import time_check
-    from app.usecases.planning.verify import verify_plan
+    from app.usecases.planning.core.assemble import assemble
+    from app.usecases.planning.core.gates import time_check
+    from app.usecases.planning.core.verify import verify_plan
     ctx = context(["move"])
     act = D.activities["ACT-0211"]
     assert act.difficulty >= 2

@@ -9,10 +9,10 @@ from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
 from app.schemas.plan import PlanAction
 from app.usecases.chat_turn import stream_chat_turn
-from app.usecases.plan_day import PlanTurn
-from app.usecases.planning.context import PlanContext
-from app.usecases.planning.engine import plan
-from app.usecases.planning.origin import winter_closed_origin
+from app.usecases.planning.core.origin import winter_closed_origin
+from app.usecases.planning.core.plan_context import PlanContext
+from app.usecases.planning.core.turn_args import PlanTurn
+from app.usecases.planning.run.engine import plan
 from tests.planning_fakes import NOW, fair, state
 
 D = get_planning_data()
@@ -48,7 +48,7 @@ def test_origin_options_use_travel_date(day, path):
 
 @pytest.mark.parametrize('lang,text', [('ja', 'もっと早く帰りたい'), ('en', 'can we finish earlier')])
 def test_earlier_return_while_waiting_for_origin(lang, text):
-    from app.usecases.plan_day import answer_pending_intake
+    from app.usecases.planning.run.run_plan_day import answer_pending_intake
     shown = pending(lang=lang)
     assert shown.question.key == 'origin'
     turn = PlanTurn(plan_payload=shown, user_text=text, now=NOW, weather=fair(shown.plan_state.conditions.visit_date.value), lang=lang)

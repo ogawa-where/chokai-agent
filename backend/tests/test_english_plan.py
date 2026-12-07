@@ -24,9 +24,10 @@ from planning_fakes import NOW, fair, rain, state
 from app.catalog.activity_store import get_planning_data
 from app.usecases import caveats
 from app.usecases.caveats import render_caveats, required_caveats
-from app.usecases.planning import date_proposals, render
-from app.usecases.planning.context import Hit, PlanContext
-from app.usecases.planning.engine import build_plan, plan
+from app.usecases.planning.core.plan_context import Hit, PlanContext
+from app.usecases.planning.read import date_proposals
+from app.usecases.planning.run.engine import build_plan, plan
+from app.usecases.planning.write import render
 
 D = get_planning_data()
 OCT18 = Date(2026, 10, 18)
@@ -240,7 +241,7 @@ def test_dynamic_text_stays_japanese_but_not_empty():
 
 @pytest.mark.asyncio
 async def test_build_plan_passes_lang(monkeypatch):
-    from app.usecases.planning import engine
+    from app.usecases.planning.run import engine
 
     async def no_weather(settings=None):
         return fair(OCT18)
@@ -283,7 +284,7 @@ def test_english_caveat_without_text_en_is_japanese(monkeypatch):
 
 @pytest.mark.parametrize("day", [OCT18, Date(2027, 5, 15), Date(2027, 7, 24)])
 def test_english_plan_keeps_required_notices(day):
-    from app.usecases.planning.verify import verify_payload
+    from app.usecases.planning.core.verify import verify_payload
 
     for effort in ("easy", "normal", "hard"):
         st = state(day, effort=effort)
@@ -303,8 +304,8 @@ from datetime import datetime
 from app.schemas.plan import Area, PlanAction, PlanPayload, PlanState
 from app.usecases.i18n import english_rule_text
 from app.usecases.i18n import t as tr
-from app.usecases.plan_day import plan_answer_text
-from app.usecases.planning.dates import JST
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.write.answer_text import plan_answer_text
 
 _QUOTED = re.compile(r'"[^"]*"|「[^」]*」')
 
@@ -365,7 +366,7 @@ def test_english_date_chips_are_weekday_and_md():
 
 
 def test_english_period_chips():
-    from app.usecases.planning.dates import find_period
+    from app.usecases.planning.core.dates import find_period
 
     period = find_period("1月中旬", OCT18)
     labels = [c.label for c in date_proposals.period_date_chips(period, OCT18, lang="en")]
@@ -401,7 +402,7 @@ def test_english_change_note_for_date_and_time():
 
 
 def test_english_action_errors():
-    from app.usecases.planning.preferences import ActionError
+    from app.usecases.planning.apply.preferences import ActionError
 
     with pytest.raises(ActionError, match="Start is too late"):
         plan(state(OCT18), NOW, fair(OCT18), PlanAction(kind="set_condition", key="start_time", value="16:50"),
@@ -419,7 +420,7 @@ def test_english_dismissed_items_and_restore():
     p = plan(st, NOW, fair(day), lang="en")
     aid = next(s.activity_id for s in p.slots if s.activity_id)
     p = plan(p.plan_state, NOW, fair(day), PlanAction(kind="remove", activity_id=aid, reason="too_hard"), lang="en")
-    from app.usecases.planning.restore import attach_dismissed
+    from app.usecases.planning.apply.restore import attach_dismissed
 
     attach_dismissed(p, D, "en")
     assert p.dismissed_items[0].reason_label == "Too hard"
@@ -463,13 +464,13 @@ def test_plan_answer_text_english_need_date_time_day_over():
     p = plan(state(Date(2026, 10, 13), start_time=16 * 60 + 30), NOW, fair(Date(2026, 10, 13)), lang="en")
     assert p.status == "day_over"
     assert plan_answer_text(p, "", D, lang="en").startswith("A plan cannot be made from that start time")
-    from app.usecases.planning.date_proposals import day_over_is_today
+    from app.usecases.planning.read.date_proposals import day_over_is_today
 
     assert not day_over_is_today(p)
 
 
 def test_new_conversation_text_english():
-    from app.usecases.planning.answer_text import new_conversation_text
+    from app.usecases.planning.write.answer_text import new_conversation_text
 
     p = PlanPayload(status="ok", plan_state=PlanState(), date=OCT18, suggest_new_conversation=True)
     assert new_conversation_text(p, "en").startswith("I kept the plan for Sun, Oct 18 on screen as is.")
@@ -478,8 +479,8 @@ def test_new_conversation_text_english():
 
 
 def test_late_start_warning_english():
-    from app.usecases.plan_day import PlanDayArgs
-    from app.usecases.planning.apply_args import apply_args
+    from app.usecases.planning.apply.apply_args import apply_args
+    from app.usecases.planning.core.turn_args import PlanDayArgs
 
     out = apply_args(PlanDayArgs(start_text="18時"), state(OCT18), "18時から", OCT18, D, lang="en")
     assert out.warnings and out.warnings[0].startswith("A start at 18:00")
@@ -554,7 +555,7 @@ def test_excluded_reasons_and_answer_have_no_japanese(kw, wname):
 def test_dynamic_why_keys_round_trip_in_japanese():
     from datetime import datetime as DT
 
-    from app.usecases.planning.context import Hit as H
+    from app.usecases.planning.core.plan_context import Hit as H
 
     r = D.rules["GATE-LEAD-1"]
     dl = DT(2026, 10, 10, 23, 59)
@@ -563,7 +564,7 @@ def test_dynamic_why_keys_round_trip_in_japanese():
     en = render.why_text(h, "en")
     assert en.startswith(r.text_en["why"]) and en.endswith("(Deadline: 10/10.)")
     h = H(D.rules["PLAN-HOURS-TIME"] if "PLAN-HOURS-TIME" in D.rules else __import__(
-        "app.usecases.planning.templates", fromlist=["T"]).T["PLAN-HOURS-TIME"], block=True,
+        "app.usecases.planning.core.templates", fromlist=["T"]).T["PLAN-HOURS-TIME"], block=True,
           why="営業時間は9:00〜16:00、10:00〜15:00です", why_key="why.hours",
           why_args=(("hrs", ("hours", (("9:00", "16:00"), ("10:00", "15:00")))),))
     assert render.why_text(h) == h.why
@@ -579,8 +580,8 @@ def test_effort_exclusion_reason_is_english():
 def test_not_found_prefix_matches_the_dictionary():
     from app.usecases import plan_day as PD
 
-    assert tr("note.none_found", "en").startswith(_NOT_FOUND_EN)
-    assert tr("note.none_in_areas", "en", names="X").startswith(_NOT_FOUND_EN)
+    assert tr("note.none_found", "en").startswith(NOT_FOUND_EN)
+    assert tr("note.none_in_areas", "en", names="X").startswith(NOT_FOUND_EN)
 
 
 def test_closed_and_season_texts_have_english_versions():
@@ -588,7 +589,7 @@ def test_closed_and_season_texts_have_english_versions():
     from datetime import timedelta
 
     from app.usecases.i18n import arg_text, msg_text
-    from app.usecases.planning import gates
+    from app.usecases.planning.core import gates
 
     seen = 0
     for i in range(0, 366, 3):
@@ -607,8 +608,8 @@ def test_closed_and_season_texts_have_english_versions():
 # --- 計画6 Task 4：天気の語の英訳・残っていた判定の文の key -----------------------------------
 
 from app.usecases.i18n import weather_text
-from app.usecases.planning import gates as G
-from app.usecases.planning.answer_text import _NOT_FOUND_EN
+from app.usecases.planning.core import gates as G
+from app.usecases.planning.write.answer_text import NOT_FOUND_EN
 
 
 @pytest.mark.parametrize("ja,en", [

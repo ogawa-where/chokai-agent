@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import Interest
 from app.schemas.weather import WarningItem, WeatherContext
-from app.usecases.planning.engine import plan
+from app.usecases.planning.run.engine import plan
 from tests.planning_fakes import MUNICIPALITIES, _fc, fair, state
 
 NOW = datetime(2026, 10, 19, 9, 30, tzinfo=ZoneInfo("Asia/Tokyo"))
@@ -37,8 +37,8 @@ def test_split_forecast_makes_the_spring_tour_fill_the_day():
     p = plan(_state(), NOW, _split_forecast(DAY), data=get_planning_data())
     assert p.status == "ok" and p.mode == "fair"
     assert [(s.slot, s.activity_id) for s in p.slots if s.activity_id] == [("morning", "ACT-0907")]
-    from app.usecases.planning.dates import parse_hm
-    from app.usecases.planning.gates import required_minutes
+    from app.usecases.planning.core.dates import parse_hm
+    from app.usecases.planning.core.gates import required_minutes
     assert parse_hm(p.slots[0].end)-parse_hm(p.slots[0].start)==required_minutes(get_planning_data().activities['ACT-0907'])
     assert any(s.lunch and s.lunch.packed for s in p.slots)
 
@@ -48,7 +48,7 @@ def test_fair_on_both_sides_the_same_day_has_three_or_more_slots():
     assert p.status == "ok" and any(s.activity_id for s in p.slots)
     from test_planning_invariants import _Plan
 
-    from app.usecases.planning.context import PlanContext
-    from app.usecases.planning.verify import verify_plan
+    from app.usecases.planning.core.plan_context import PlanContext
+    from app.usecases.planning.core.verify import verify_plan
     ctx=PlanContext.build(get_planning_data(),p.plan_state,NOW,fair(DAY,now=NOW))
     assert not verify_plan(_Plan(p,ctx),ctx)

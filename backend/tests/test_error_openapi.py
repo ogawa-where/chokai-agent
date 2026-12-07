@@ -19,7 +19,7 @@ from app.crud.repos_memory import MemoryRepos
 from app.main import create_app
 from app.usecases import accounts, conversations, llm_profile, saved_plans, voice
 from app.usecases.chat_limit import ChatBusy
-from app.usecases.planning.preferences import ActionError
+from app.usecases.planning.apply.preferences import ActionError
 
 # FastAPI が既定で出す検証エラーの型（code が無く、実際の本文と合わない）。どの操作にも残さない
 _AUTO_422 = "#/components/schemas/HTTPValidationError"

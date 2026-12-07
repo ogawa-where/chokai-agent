@@ -2,8 +2,8 @@ from datetime import datetime
 
 from app.catalog.activity_store import get_planning_data
 from app.usecases.catalog_answers import available, catalog_answer
-from app.usecases.plan_day import PlanTurn
-from app.usecases.planning.dates import JST
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.turn_args import PlanTurn
 
 
 def turn(text):
@@ -60,7 +60,7 @@ def test_values_ack_is_not_added_twice(monkeypatch):
     payload = PlanPayload(status='ok', plan_state=st)
     ack = 'のんびりを大事にしますね。'
     monkeypatch.setattr(plan_narration, 'plan_answer_text', lambda *a, **kw: ack + '明日のプランです。')
-    import app.usecases.planning.intake as intake
+    import app.usecases.planning.write.intake_cards as intake
     monkeypatch.setattr(intake, 'values_ack', lambda *a, **kw: ack)
     result = plan_narration.raw_chat_plan_text(payload, turn('明日、ひとりでのんびりしたい'), None)
     assert result.count(ack) == 1

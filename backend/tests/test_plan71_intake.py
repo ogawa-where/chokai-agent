@@ -9,10 +9,12 @@ from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
 from app.schemas.plan import DateChip, PlanAction, PlanPayload, PlanState, Question, QuestionOption
 from app.usecases import plan_day as p
-from app.usecases.planning.apply_args import apply_args
-from app.usecases.planning.dates import JST, parse_time_text, sun_times
-from app.usecases.planning.intake_read import fully_read
-from app.usecases.planning.origin import stated_origin
+from app.usecases.planning.apply.apply_args import apply_args
+from app.usecases.planning.apply.intake_answer import fully_read
+from app.usecases.planning.core.dates import JST, parse_time_text, sun_times
+from app.usecases.planning.core.origin import stated_origin
+from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+from app.usecases.planning.run.run_plan_day import answer_pending_intake, run_plan_day
 
 DAY = date(2026, 10, 31)
 NOW = datetime(2026, 10, 30, 8, tzinfo=JST)
@@ -53,7 +55,7 @@ def test_time_direction(text,start,end):
     ('ともだち3にん',4,'none',False),
 ])
 def test_party(text,size,youngest,senior):
-    result = apply_args(p.PlanDayArgs(),PlanState(intake=True),text,DAY,DATA)
+    result = apply_args(PlanDayArgs(),PlanState(intake=True),text,DAY,DATA)
     c = result.state.conditions
     if size:
         assert c.party_size.value == size and c.party_size.status == 'confirmed'
@@ -72,7 +74,7 @@ def test_origin_mapping_is_visible(text,label):
     origin = stated_origin(text,DATA,'en' if text.isascii() else 'ja')
     assert origin and label.lower() in origin.label.lower()
     assert '（' in origin.label or '(' in origin.label
-    result = apply_args(p.PlanDayArgs(),PlanState(intake=True),text,DAY,DATA)
+    result = apply_args(PlanDayArgs(),PlanState(intake=True),text,DAY,DATA)
     assert not any('日帰りのプランだけ' in hint for hint in result.hints)
 
 
@@ -81,8 +83,8 @@ def test_origin_mapping_is_visible(text,label):
     'waterfalls','sea','hot springs','scenery','photos','sunset','mountains','walking','relax','animals'])
 async def test_interest_advances(text):
     shown = card()
-    turn = p.PlanTurn(plan_payload=shown,user_text=text,now=NOW,weather=fair(DAY),lang='en' if text.isascii() else 'ja')
-    result = await p.run_plan_day(p.PlanDayArgs(),turn,SETTINGS)
+    turn = PlanTurn(plan_payload=shown,user_text=text,now=NOW,weather=fair(DAY),lang='en' if text.isascii() else 'ja')
+    result = await run_plan_day(PlanDayArgs(),turn,SETTINGS)
     assert result.question is None or result.question.key != 'values'
     assert result.question or result.status == 'ok' or result.date_chips
 
@@ -91,8 +93,8 @@ async def test_interest_advances(text):
 async def test_two_other_answers_delegate_values():
     shown = card()
     for text in ['明日','車です']:
-        turn = p.PlanTurn(plan_payload=shown,user_text=text,now=NOW,weather=fair(DAY))
-        shown = await p.answer_pending_intake(turn,SETTINGS)
+        turn = PlanTurn(plan_payload=shown,user_text=text,now=NOW,weather=fair(DAY))
+        shown = await answer_pending_intake(turn,SETTINGS)
         assert shown
     assert not shown.question or shown.question.key != 'values'
     assert '過ごし方はおまかせ' in (shown.question.text if shown.question else ''.join(shown.notes))
@@ -107,7 +109,7 @@ async def test_two_other_answers_delegate_values():
 async def test_intake_edits_and_delegation_keep_flow(text,key):
     from app.usecases.chat_turn import stream_chat_turn
     shown = card(key)
-    turn = p.PlanTurn(plan_payload=shown,user_text=text,now=NOW,weather=fair(DAY),lang='en' if text.isascii() else 'ja')
+    turn = PlanTurn(plan_payload=shown,user_text=text,now=NOW,weather=fair(DAY),lang='en' if text.isascii() else 'ja')
     events = [e async for e in stream_chat_turn([],plan_turn=turn,llm=object(),settings=SETTINGS)]
     result = turn.latest
     assert result and (result.question or result.date_chips or result.status == 'ok')
@@ -135,7 +137,7 @@ def test_unknown_or_question_falls_back(text):
 @pytest.mark.parametrize('text', ['景色を見たい。車なし','車です','ふたり','2人','明日','象潟から','I have a car','2 of us','tomorrow','from Sakata'])
 async def test_fast_chat_never_calls_main_model(text):
     from app.usecases.chat_turn import stream_chat_turn
-    turn = p.PlanTurn(plan_payload=card(),user_text=text,now=NOW,weather=fair(DAY),lang='en' if text.isascii() else 'ja')
+    turn = PlanTurn(plan_payload=card(),user_text=text,now=NOW,weather=fair(DAY),lang='en' if text.isascii() else 'ja')
     start = time.perf_counter()
     events = [e async for e in stream_chat_turn([],plan_turn=turn,llm=object(),settings=SETTINGS)]
     assert turn.latest and events[-1]['data']['tool_calls'] == 0

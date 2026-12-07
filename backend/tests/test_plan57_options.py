@@ -3,7 +3,7 @@ import pytest
 
 from app.schemas.plan import PlanAction, Question, QuestionOption
 from app.usecases.i18n import t
-from app.usecases.planning.intake import fill_answers, youngest_label
+from app.usecases.planning.write.intake_cards import fill_answers, youngest_label
 
 # 表記が違っても同じ意味の対応。全生成箇所は plan57_options.md に記載。
 PAIRS = [

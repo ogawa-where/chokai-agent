@@ -8,19 +8,16 @@ from planning_fakes import fair, state
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import Interest, PlanAction, PlanState
-from app.usecases.plan_day import (
-    PlanDayArgs,
-    PlanTurn,
-    bare_recommendation,
-    plan_answer_text,
-    run_plan_day,
-    summarize_payload,
-)
-from app.usecases.planning.apply_args import apply_args
-from app.usecases.planning.dates import JST
-from app.usecases.planning.engine import plan
-from app.usecases.planning.experience import decide
-from app.usecases.planning.preferences import ActionError, _push_history, apply_action
+from app.usecases.planning.apply.apply_args import apply_args
+from app.usecases.planning.apply.preferences import ActionError, apply_action, push_history
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+from app.usecases.planning.read.request_kind import bare_recommendation
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.run.run_plan_day import run_plan_day
+from app.usecases.planning.write.answer_text import plan_answer_text
+from app.usecases.planning.write.experience import decide
+from app.usecases.planning.write.plan_summary import summarize_payload
 
 D = get_planning_data()
 NOW = datetime(2026, 10, 24, 20, tzinfo=JST)
@@ -161,8 +158,8 @@ def test_focus_pin_and_unavailable_are_pure():
     assert any(s.activity_id == aid and s.reason.code == 'pinned' for s in p.slots)
     assert plan(st, NOW, fair(DAY), data=D) == p and before == st.model_dump()
     # Find an actually season-blocked activity in the representative date.
-    from app.usecases.planning.assemble import Evaluator
-    from app.usecases.planning.context import PlanContext
+    from app.usecases.planning.core.assemble import Evaluator
+    from app.usecases.planning.core.plan_context import PlanContext
     ctx = PlanContext.build(D, st, NOW, None)
     bad = next(ev.act.id for ev in Evaluator(ctx).all('fair').values() if ev.block and ev.block.rule.id == 'PLAN-SEASON')
     st.focus = bad
@@ -221,7 +218,7 @@ def test_follow_more_uses_liked_missing_tag_and_existing_chip(lang):
 
 def test_interest_tap_records_choice_once():
     st = PlanState()
-    _push_history(st, 'experience', 'ask', None, 'water,onsen')
+    push_history(st, 'experience', 'ask', None, 'water,onsen')
     a = PlanAction(kind='set_condition', key='interest', value='onsen')
     st = action(st,a).state
     assert [(h.target,h.reason) for h in st.history if h.kind == 'choose'] == [('onsen','tap')]
@@ -239,7 +236,7 @@ def test_text_choice_events_are_saved_once(target,kind):
         conv = await repos.create_conversation(user.id,'Trip')
         p, _ = run_sync_payload()
         await conversations._save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
-        _push_history(p.plan_state, 'choose', target, 'text', None)
+        push_history(p.plan_state, 'choose', target, 'text', None)
         await conversations._save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
         await conversations._save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
         evs = await repos.list_events(user.id)
@@ -253,7 +250,7 @@ def run_sync_payload():
     from app.schemas.plan import PlanPayload
     st = PlanState()
     d = decision()
-    _push_history(st, 'experience', 'ask', None, ','.join(d.option_ids))
+    push_history(st, 'experience', 'ask', None, ','.join(d.option_ids))
     st.asked = ['experience','interest']
     return PlanPayload(status='need_experience',question=d.question,plan_state=st), st
 
@@ -299,7 +296,7 @@ def test_unknown_date_does_not_fetch_weather(monkeypatch):
     from app.usecases import plan_day
     async def unexpected(**kwargs):
         raise AssertionError('Unknown visit date must not fetch weather before offering experiences')
-    for name in ('shown_plan_stages', 'plan_build_stages'):
+    for name in ('run.shown_plan_stages', 'run.plan_build_stages'):
         monkeypatch.setattr(f'app.usecases.planning.{name}.fetch_weather_context',unexpected)
     t = PlanTurn(offer_options=True,now=NOW,user_text='鳥海山に行きたい')
     p = asyncio.run(run_plan_day(PlanDayArgs(),t))
@@ -308,7 +305,7 @@ def test_unknown_date_does_not_fetch_weather(monkeypatch):
 
 def test_known_date_passes_fetched_weather_to_decision(monkeypatch):
     from app.usecases import plan_day
-    from app.usecases.planning import experience
+    from app.usecases.planning.write import experience
     weather = fair(DAY)
     calls = []
     original = experience.decide
@@ -318,7 +315,7 @@ def test_known_date_passes_fetched_weather_to_decision(monkeypatch):
     def spy(st,now,w,*args,**kwargs):
         assert w is weather and st.conditions.visit_date.value == DAY
         return original(st,now,w,*args,**kwargs)
-    for name in ('shown_plan_stages', 'plan_build_stages'):
+    for name in ('run.shown_plan_stages', 'run.plan_build_stages'):
         monkeypatch.setattr(f'app.usecases.planning.{name}.fetch_weather_context',fetch)
     monkeypatch.setattr(experience,'decide',spy)
     p = asyncio.run(run_plan_day(PlanDayArgs(),PlanTurn(offer_options=True,now=NOW,user_text='明日、鳥海山に行きたい')))
@@ -373,7 +370,7 @@ def test_clear_and_tap_omakase_events_and_logging_failure(monkeypatch):
         user = await repos.create_user('clear-user','User','ja')
         conv = await repos.create_conversation(user.id,'Trip')
         st = liked('onsen')
-        _push_history(st,'experience','clear',None,'onsen')
+        push_history(st,'experience','clear',None,'onsen')
         p = PlanPayload(status='need_date',plan_state=st)
         await conversations._save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
         p.plan_state = action(p.plan_state,PlanAction(kind='chip',chip_id='omakase')).state
@@ -384,7 +381,7 @@ def test_clear_and_tap_omakase_events_and_logging_failure(monkeypatch):
         async def fail(*args):
             raise RuntimeError('event store unavailable')
         monkeypatch.setattr(repos,'add_event',fail)
-        _push_history(p.plan_state,'choose','skip','text',None)
+        push_history(p.plan_state,'choose','skip','text',None)
         snap = await conversations._save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
         assert (await repos.latest_snapshot(conv.id)).id == snap.id
     asyncio.run(check())
@@ -395,7 +392,7 @@ def test_focus_and_interest_taps_warm_need_time_once(lang):
     from app.usecases.i18n import t
     aid = next(a.id for a in D.activities.values() if a.title == '元滝伏流水 散策')
     st = state(DAY)
-    _push_history(st,'experience','ask',None,'water,onsen')
+    push_history(st,'experience','ask',None,'water,onsen')
     st.asked = ['experience','interest']
     for a in [PlanAction(kind='set_condition',key='focus',value=aid),
               PlanAction(kind='set_condition',key='interest',value='onsen'),
@@ -484,7 +481,7 @@ def test_period_survives_tap(monkeypatch):
 
 def test_period_survives_intake_omakase_tap():
     """計画31：聞き取りの文（句点つき）でも「来月上旬」の期間と候補日を引き継ぐ（対話の台本 L2-JA-DATE-003）。"""
-    from app.usecases.plan_day import carry_period
+    from app.usecases.planning.read.date_proposals import carry_period
     shown = _period_options()
     st = shown.plan_state.model_copy(deep=True)
     st.intake = True
@@ -509,14 +506,14 @@ def test_not_more_experience_request(text):
 
 def test_more_cards_until_exhausted_and_single_remaining():
     from app.schemas.plan import PlanPayload
-    from app.usecases.planning.experience import more_payload
+    from app.usecases.planning.write.experience import more_payload
     st = liked('water')
     st.intake = True
     st.asked = ['values', 'experience']
     initial = decision(st)
     p = PlanPayload(status='need_experience', plan_state=st, question=initial.question)
     seen = set(initial.option_ids)
-    _push_history(st, 'experience', 'options', None, ','.join(initial.option_ids))
+    push_history(st, 'experience', 'options', None, ','.join(initial.option_ids))
     for _ in range(60):
         old = p.model_copy(deep=True)
         p = more_payload(p, NOW, None, D)
@@ -545,7 +542,7 @@ def test_more_cards_until_exhausted_and_single_remaining():
 
 @pytest.mark.parametrize('text,aid', [('龍が原湿原を入れましょう', 'ACT-0407'), ('竜ヶ原湿原', 'ACT-0407'), ('獅子ケ鼻湿原', 'ACT-0203'), ('獅子が鼻湿原', 'ACT-0203')])
 def test_variant_mentions(text, aid):
-    from app.usecases.planning.edit_parse import mentioned_activities
+    from app.usecases.planning.read.edit_parse import mentioned_activities
     assert mentioned_activities(text, D) == [aid]
 
 
@@ -593,7 +590,7 @@ def test_named_add_while_date_pending_routes_to_plan():
 
 @pytest.mark.parametrize('fixed', [False, True])
 def test_second_named_experience_preserves_focus_and_explains_exclusion(fixed):
-    from app.usecases.planning.intake_turn import remember_intake_names
+    from app.usecases.planning.run.pending_answers import remember_intake_names
     from tests.planning_fakes import rain
     st = state(DAY, start_time=540)
     st.focus = 'ACT-0106'
@@ -614,7 +611,7 @@ async def test_more_cards_snapshot_restores_same_options():
     from app.crud.repos_memory import MemoryRepos
     from app.schemas.plan import PlanPayload
     from app.usecases import conversations
-    from app.usecases.planning.experience import more_payload
+    from app.usecases.planning.write.experience import more_payload
     repos = MemoryRepos()
     user = await repos.create_user('plan58', 'User', 'ja')
     conv = await repos.create_conversation(user.id, 'Trip')
@@ -633,7 +630,7 @@ async def test_more_cards_snapshot_restores_same_options():
 @pytest.mark.asyncio
 async def test_named_add_during_origin_question_is_not_an_origin():
     from app.schemas.plan import PlanPayload
-    from app.usecases.planning.origin import origin_question
+    from app.usecases.planning.core.origin import origin_question
     st = state(DAY, start_time=540)
     st.intake = True
     st.asked = ['values','experience','voi']
@@ -653,7 +650,7 @@ async def test_named_add_during_origin_question_is_not_an_origin():
     'Without Ryugahara Marsh and include Mototaki Spring Water.',
 ])
 def test_remember_only_positive_addition_clause(text):
-    from app.usecases.planning.intake_turn import remember_intake_names
+    from app.usecases.planning.run.pending_answers import remember_intake_names
     st = PlanState(intake=True)
     remember_intake_names(st, text, D)
     assert st.focus == 'ACT-0106'
@@ -663,8 +660,8 @@ def test_remember_only_positive_addition_clause(text):
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_remembered_exclusion_only_when_changed_or_named_again(lang):
-    from app.usecases.planning.answer_text import named_excluded
-    from app.usecases.planning.intake_turn import remember_intake_names
+    from app.usecases.planning.run.pending_answers import remember_intake_names
+    from app.usecases.planning.write.answer_text import named_excluded
     from tests.planning_fakes import rain
     st = state(DAY, start_time=540)
     st.focus = 'ACT-0106'
@@ -695,7 +692,7 @@ def test_remembered_exclusion_only_when_changed_or_named_again(lang):
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_chosen_exclusion_explained_again_after_being_in_plan(lang):
-    from app.usecases.planning.answer_text import named_excluded
+    from app.usecases.planning.write.answer_text import named_excluded
     from tests.planning_fakes import rain
     day = date(2026, 7, 15)
     now = datetime(2026, 7, 1, 12, tzinfo=JST)
@@ -703,7 +700,7 @@ def test_chosen_exclusion_explained_again_after_being_in_plan(lang):
     st = state(day, start_time=540)
     st.focus = aid
     st.interests = {D.activities[aid].primary_tag: Interest(mean=2, n=1, status='confirmed')}
-    _push_history(st, 'choose', aid, None, None)
+    push_history(st, 'choose', aid, None, None)
     included = plan(st, now, fair(day), data=D, lang=lang)
     assert aid in [s.activity_id for s in included.slots]
     excluded = plan(included.plan_state, now, rain(day), data=D, lang=lang)

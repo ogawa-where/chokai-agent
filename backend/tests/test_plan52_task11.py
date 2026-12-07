@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from app.core.settings import Settings
-from app.usecases.plan_day import PlanTurn
+from app.usecases.planning.core.turn_args import PlanTurn
 from tests.chat_fakes import SEARCH_STEP, ScriptedChatModel, collect, only, store
 from tests.test_chat_plan import _shown_turn, turn
 
@@ -48,7 +48,7 @@ async def test_shown_question_never_forces_or_rebuilds(store, monkeypatch, case_
                            plan_state=st, plan_payload=shown, plan_turn=t)
     import re
 
-    from app.usecases.planning.why_plan import why_plan_answer
+    from app.usecases.planning.write.why_plan import why_plan_answer
     lunch = case_id.startswith('L2-JA') and re.search(r'(?:お昼|昼食|ランチ).*?(?:どこ|場所|おすすめ|何)', text)
     if why_plan_answer(text, shown, 'en' if case_id.startswith('L2-EN') else 'ja') or lunch:
         # 「なぜこのプラン？」とお昼の候補はコードが表示中のプランと資料から答える（LLM は呼ばない。2026-11-08）。組み直さないことだけ確かめる
@@ -77,8 +77,8 @@ async def test_shown_question_never_forces_or_rebuilds(store, monkeypatch, case_
     '暗くなっても大丈夫', '暗くなってもいい', '夜までいい', '夜まで大丈夫', '遅くなっても',
 ])
 def test_evening_consent_phrasings(text):
-    from app.usecases.planning.edit_read import _consent
-    assert _consent(text)
+    from app.usecases.planning.read.edit_request import late_consent
+    assert late_consent(text)
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('tool', ['plan_day', 'edit_plan'])
@@ -112,7 +112,8 @@ def test_origin_answer_outside_chips_is_preserved():
 
 @pytest.mark.asyncio
 async def test_first_named_main_activities_survive_origin_question():
-    from app.usecases.plan_day import PlanDayArgs, run_plan_day
+    from app.usecases.planning.core.turn_args import PlanDayArgs
+    from app.usecases.planning.run.run_plan_day import run_plan_day
     from tests.planning_fakes import fair, state
     from tests.test_planning_edit_engine import DAY, NOW
     st = state(DAY, start_time=540, end_time=990)
@@ -125,7 +126,7 @@ async def test_first_named_main_activities_survive_origin_question():
     assert p.status == 'need_question' and p.question.key == 'origin'
     assert set(p.plan_state.day.include) == {'ACT-0901', 'ACT-1002'}
     from app.schemas.plan import PlanAction
-    from app.usecases.planning.engine import plan
+    from app.usecases.planning.run.engine import plan
     q = plan(p.plan_state, NOW, fair(DAY), PlanAction(kind='set_condition', key='origin', value='ORG-0018'))
     assert q.plan_state.origin.ref == 'ORG-0018'
     assert set(q.plan_state.day.include) == {'ACT-0901', 'ACT-1002'}
@@ -140,9 +141,10 @@ async def test_first_named_main_activities_survive_origin_question():
 ])
 async def test_modification_phrasings_use_short_verified_reply(text, op):
     from app.usecases.chat_turn.plan_narration import chat_plan_text
-    from app.usecases.plan_day import PlanDayArgs, run_plan_day
-    from app.usecases.planning.edit_read import ops_from_text
-    from app.usecases.planning.plan_view import activities
+    from app.usecases.planning.core.plan_view import activities
+    from app.usecases.planning.core.turn_args import PlanDayArgs
+    from app.usecases.planning.read.edit_request import ops_from_text
+    from app.usecases.planning.run.run_plan_day import run_plan_day
     from tests.planning_fakes import fair
     from tests.test_planning_edit_engine import NOW, D, run, setup
     shown = run(setup(540))
@@ -163,7 +165,7 @@ async def test_modification_phrasings_use_short_verified_reply(text, op):
         assert added and all(D.activities[a].indoor_outdoor == 'indoor' for a in added)
     if op == 'add':
         added = set(activities(p)) - set(activities(shown))
-        from app.usecases.planning.edit_ops import near_sea
+        from app.usecases.planning.run.plan_edit import near_sea
         # 海辺の町の区分の場所（あぽん西浜・ねむの丘）も海の近く（計画52 の実機の直し）。
         assert all(near_sea(D.activities[a], D) for a in added)
         assert added or any(x in reply for x in ('移動が合いません', 'travel time', '入りません', 'does not fit'))
@@ -171,7 +173,7 @@ async def test_modification_phrasings_use_short_verified_reply(text, op):
         spot = next(s.lunch.spot_id for s in p.slots if s.lunch and s.lunch.spot_id)
         if not (D.lunch_spots[spot].value_tags.get('view') or '海' in str(D.lunch_spots[spot].experience)):
             # 景色の良い代案も、移動上限に収まらなければ現在のお昼を残す。
-            from app.usecases.planning.edit_parse import EditSpec
+            from app.usecases.planning.core.turn_args import EditSpec
             assert spot == next(s.lunch.spot_id for s in shown.slots if s.lunch and s.lunch.spot_id)
             assert p.question and all(EditSpec.loads(o.action.value).target == 'packed' for o in p.question.options)
             assert '見つかりませんでした' in reply
@@ -182,8 +184,9 @@ async def test_modification_phrasings_use_short_verified_reply(text, op):
 
 @pytest.mark.asyncio
 async def test_skip_horse_replaces_the_horse():
-    from app.usecases.plan_day import PlanDayArgs, run_plan_day
-    from app.usecases.planning.plan_view import activities
+    from app.usecases.planning.core.plan_view import activities
+    from app.usecases.planning.core.turn_args import PlanDayArgs
+    from app.usecases.planning.run.run_plan_day import run_plan_day
     from tests.planning_fakes import fair
     from tests.test_planning_edit_engine import NOW, run, setup
     st = setup(540)
@@ -203,10 +206,10 @@ def test_stay_out_late_extends_rain_plan_without_another_consent():
     from datetime import date
 
     from app.schemas.plan import Interest
-    from app.usecases.planning.edit_ops import run_plan_edit
-    from app.usecases.planning.edit_read import ops_from_text
-    from app.usecases.planning.engine import plan
-    from app.usecases.planning.plan_view import activities
+    from app.usecases.planning.core.plan_view import activities
+    from app.usecases.planning.read.edit_request import ops_from_text
+    from app.usecases.planning.run.engine import plan
+    from app.usecases.planning.run.plan_edit import run_plan_edit
     from tests.planning_fakes import rain
     from tests.test_planning_edit_engine import NOW, D, setup
     st = setup(540)

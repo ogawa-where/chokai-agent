@@ -8,10 +8,12 @@ from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import PlanAction, PlanPayload
 from app.usecases import conversations
 from app.usecases.chat_turn import stream_chat_turn
-from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day, value_mentions
-from app.usecases.planning.engine import plan
-from app.usecases.planning.preferences import apply_value_words
-from app.usecases.planning.value_answers import pending_values_action
+from app.usecases.planning.apply.preferences import apply_value_words
+from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+from app.usecases.planning.read.value_mentions import value_mentions
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.run.pending_answers import pending_values_action
+from app.usecases.planning.run.run_plan_day import run_plan_day
 from tests.planning_fakes import fair
 from tests.test_values_flow import DAY, NOW, D, chat
 
@@ -173,5 +175,5 @@ def test_broad_topic_negation(text, value):
     ('元滝伏流水に行きたい', False), ('明日2人で', False), ('What does scenery mean?', False),
 ])
 def test_values_answer_guard_treats_wishes_as_answers(text, ok):
-    from app.usecases.plan_day import pending_values_answer_guard
+    from app.usecases.planning.run.pending_answers import pending_values_answer_guard
     assert pending_values_answer_guard(PlanTurn(plan_payload=chat(), user_text=text)) is ok

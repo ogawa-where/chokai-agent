@@ -8,7 +8,7 @@
     → chokai_knowledge/data/travel_times.json
 
 plan() はネットワークを使わない（純粋）。このファイルを読み、無い組は直線距離から見積もる
-（backend/app/usecases/planning/travel.py）。site_geo.json と lunch_spots.json の場所が増えたら作り直す。
+（backend/app/usecases/planning/core/travel.py）。site_geo.json と lunch_spots.json の場所が増えたら作り直す。
 """
 from __future__ import annotations
 

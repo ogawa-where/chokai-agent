@@ -9,11 +9,13 @@ import pytest
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import Interest
-from app.usecases.plan_day import PlanDayArgs, PlanTurn, resolve_date, run_plan_day, summarize_payload
-from app.usecases.planning.apply_args import apply_args
-from app.usecases.planning.engine import plan
-from app.usecases.planning.evidence import evidence_ok
-from app.usecases.planning.plan_summary import SUMMARY_MAX_CHARS, plan_block_text
+from app.usecases.planning.apply.apply_args import apply_args
+from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+from app.usecases.planning.read.date_proposals import resolve_date
+from app.usecases.planning.read.matching import evidence_ok
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.run.run_plan_day import run_plan_day
+from app.usecases.planning.write.plan_summary import SUMMARY_MAX_CHARS, plan_block_text, summarize_payload
 from app.usecases.tools import ToolContext, plan_day, use_tool_context
 from tests.planning_fakes import NOW, fair, state
 
@@ -126,7 +128,7 @@ def test_area_hint_ignored_and_weather_mode_rain_only(data):
 
 
 def test_pet_left_at_home_is_not_a_pet(data):
-    from app.usecases.planning.condition_mentions import safety_mentions
+    from app.usecases.planning.read.condition_mentions import safety_mentions
 
     assert safety_mentions("犬は留守番させます")["pets"][0] is False
     assert safety_mentions("犬を預けて行きます")["pets"][0] is False
@@ -208,7 +210,7 @@ def test_day_over_is_summarized_like_need_date(data):
     from datetime import datetime
 
     from app.usecases.answer_check import fallback_text
-    from app.usecases.planning.dates import JST
+    from app.usecases.planning.core.dates import JST
 
     late = datetime(2026, 10, 11, 18, 30, tzinfo=JST)
     p = plan(state(late.date()), late, fair(late.date()), data=data)
@@ -221,12 +223,12 @@ def test_day_over_is_summarized_like_need_date(data):
 
 
 def test_slots_with_two_items_are_all_listed(data):
-    from app.usecases.planning.change_notes import _slot_titles
+    from app.usecases.planning.write.change_notes import slot_titles
 
     for offset in range(0, 120, 7):
         d = date.fromordinal(TODAY.toordinal() + offset)
         p = plan(state(d), NOW, fair(d), data=data)
-        titles = _slot_titles(p)
+        titles = slot_titles(p)
         assert sum(len(v) for v in titles.values()) == sum(1 for s in p.slots if s.activity_id)
         block = plan_block_text(p, p.plan_state, data)
         for s in p.slots:
@@ -335,7 +337,7 @@ def test_pet_mention_keeps_pet_prohibited_places_out_of_the_plan():
 
 def test_area_from_place_names(data):
     """地域は LLM でなく発話の地名で決める（E1' で LLM の地域の指定は適合率 0.60）。"""
-    from app.usecases.plan_day import area_mention
+    from app.usecases.planning.read.area_mentions import area_mention
 
     assert area_mention("10月20日に飛島へ日帰りで行きたい", data) == "tobishima"
     assert area_mention("犬を連れて獅子ヶ鼻湿原に行きたい", data) == "kisakata_nakajimadai"
@@ -381,7 +383,7 @@ def test_area_from_place_names(data):
     ("鉾立と丸池さま", None),
 ])
 def test_area_mention_phrasings(data, text, area):
-    from app.usecases.plan_day import area_mention
+    from app.usecases.planning.read.area_mentions import area_mention
 
     assert area_mention(text, data) == area
 
@@ -397,7 +399,7 @@ def test_start_text_afternoon_sets_confirmed_start(data):
 
 
 def test_end_text_sets_end_and_start_text_may_carry_both(data):
-    from app.usecases.planning.dates import sun_times
+    from app.usecases.planning.core.dates import sun_times
 
     out = apply_args(args(start_text="14時に出て夕方まで"), state(DAY), "14時に出て夕方まで", TODAY, data)
     c = out.state.conditions
@@ -433,7 +435,7 @@ def test_too_late_start_is_dropped_without_exception(data):
 def test_run_plan_day_passes_now_minutes():
     from datetime import datetime
 
-    from app.usecases.planning.dates import JST
+    from app.usecases.planning.core.dates import JST
 
     turn = PlanTurn(plan_state=state(TODAY), user_text="今から行きたい",
                     now=datetime(2026, 10, 11, 10, 40, tzinfo=JST), weather=fair(TODAY))
@@ -445,9 +447,8 @@ def test_day_over_wording_is_date_aware(data):
     from datetime import datetime
 
     from app.usecases.answer_check import fallback_text
-    from app.usecases.plan_day import plan_answer_text
-    from app.usecases.planning.answer_text import DAY_OVER_TEXT
-    from app.usecases.planning.dates import JST
+    from app.usecases.planning.core.dates import JST
+    from app.usecases.planning.write.answer_text import DAY_OVER_TEXT, plan_answer_text
 
     late = datetime(2026, 10, 11, 18, 30, tzinfo=JST)
     p = plan(state(late.date()), late, fair(late.date()), data=data)
@@ -469,7 +470,7 @@ TOO_LATE_NOTE = "18:00 の出発ではその日の行程は組めません（終
 
 
 def test_too_late_start_is_told_in_notes_and_text(data):
-    from app.usecases.plan_day import plan_answer_text
+    from app.usecases.planning.write.answer_text import plan_answer_text
 
     out = apply_args(args(start_text="18時から"), state(DAY), "18時から", TODAY, data)
     assert out.warnings == [TOO_LATE_NOTE]
@@ -480,7 +481,7 @@ def test_too_late_start_is_told_in_notes_and_text(data):
 
 
 def test_too_late_start_keeps_the_earlier_confirmed_start(data):
-    from app.usecases.plan_day import plan_answer_text
+    from app.usecases.planning.write.answer_text import plan_answer_text
 
     st = state(DAY)
     st.conditions.start_time.value, st.conditions.start_time.status = 600, "confirmed"
@@ -501,7 +502,7 @@ def test_too_late_start_keeps_the_earlier_confirmed_start(data):
     "When does the visitor center open", "Do they have a restroom?", "Could you tell me the phone number?",
 ])
 def test_english_fact_question_asks_fact_beyond_plan(msg):
-    from app.usecases.plan_day import asks_fact_beyond_plan
+    from app.usecases.planning.read.request_kind import asks_fact_beyond_plan
 
     assert asks_fact_beyond_plan(msg) is True
 
@@ -511,7 +512,7 @@ def test_english_fact_question_asks_fact_beyond_plan(msg):
     "I'd prefer something easier", "Replace the morning with Shishigahana",
 ])
 def test_english_request_is_not_a_fact_question(msg):
-    from app.usecases.plan_day import asks_fact_beyond_plan
+    from app.usecases.planning.read.request_kind import asks_fact_beyond_plan
 
     assert asks_fact_beyond_plan(msg) is False
 
@@ -530,7 +531,7 @@ def test_english_request_is_not_a_fact_question(msg):
     ("A plan for Sunday as well", True, True),
 ])
 def test_english_wants_another_plan(msg, date_changed, expected):
-    from app.usecases.planning.request_kind import wants_another_plan
+    from app.usecases.planning.read.request_kind import wants_another_plan
 
     assert wants_another_plan(msg, date_changed) is expected
 
@@ -539,7 +540,7 @@ def test_english_wants_another_plan(msg, date_changed, expected):
     ("What time does it close?", True), ("Make the afternoon an onsen.", False), ("Is tomorrow sunny?", True),
 ])
 def test_english_asks_about_shown_plan(msg, expected):
-    from app.usecases.planning.request_kind import asks_about_shown_plan
+    from app.usecases.planning.read.request_kind import asks_about_shown_plan
 
     assert asks_about_shown_plan(msg, TODAY) is expected
 
@@ -555,9 +556,9 @@ def test_english_asks_about_shown_plan(msg, expected):
 ])
 def test_english_proposes_date(msg, expected):
     """英語の日付の提案の合図と、日付の語句だけの発話（設計書 2026-10-18 §4.4）。天気の問いは提案ではない。"""
-    from app.usecases.planning.date_proposals import _proposes_date
+    from app.usecases.planning.read.date_proposals import proposes_date
 
-    assert _proposes_date(msg, TODAY) is expected
+    assert proposes_date(msg, TODAY) is expected
 
 
 UNPARSED_EN = "I couldn't read the date or time in your message. Choose a suggested date or write it like 'tomorrow' or 'from 2 pm'."
@@ -570,7 +571,7 @@ UNPARSED_JA = "日付や時刻の語句を読み取れませんでした。日�
 ])
 def test_unparsed_datetime_without_shown_plan(data, text, lang, hint):
     """未解決の語句は既存の答えに一行足す（設計書 2026-10-18 §4.6）。"""
-    from app.usecases.plan_day import plan_answer_text
+    from app.usecases.planning.write.answer_text import plan_answer_text
 
     turn = PlanTurn(user_text=text, now=NOW, weather=fair(DAY), lang=lang)
     p = asyncio.run(run_plan_day(args(), turn))
@@ -589,7 +590,7 @@ def test_unparsed_datetime_without_shown_plan(data, text, lang, hint):
     ('18:00', False, None),
 ])
 def test_unparsed_datetime_need_time(data, text, has_hint, start):
-    from app.usecases.plan_day import plan_answer_text
+    from app.usecases.planning.write.answer_text import plan_answer_text
 
     st = state(date(2026, 10, 12))
     shown = plan(st, NOW, fair(TODAY), data=data, lang='en')
@@ -623,7 +624,7 @@ def test_bare_number_answer_ignores_llm_start_text(data, lang, status, time_args
 
     実機（計画7 Task 6）で、need_time への "2" に LLM が start_text を入れ、14:00 で組んでいた。
     """
-    from app.usecases.plan_day import plan_answer_text
+    from app.usecases.planning.write.answer_text import plan_answer_text
 
     st = state(date(2026, 10, 12)) if status == 'need_time' else state(None)
     shown = plan(st, NOW, fair(TODAY), data=data, lang=lang)
@@ -668,7 +669,7 @@ def test_unparsed_datetime_period_chips_have_no_hint():
 
 @pytest.mark.parametrize('lang,hint', [('en', UNPARSED_EN), ('ja', UNPARSED_JA)])
 def test_unparsed_datetime_keeps_existing_answer(data, lang, hint):
-    from app.usecases.plan_day import plan_answer_text
+    from app.usecases.planning.write.answer_text import plan_answer_text
 
     p = plan(state(DAY), NOW, fair(DAY), data=data, lang=lang)
     p.change_note = '(The plan did not change)' if lang == 'en' else '（プランは変わりませんでした）'
@@ -702,9 +703,9 @@ def test_unparsed_datetime_without_multi_day_cue(data):
     ('123', 'need_time', False), ('go 2', 'need_date', False),
 ])
 def test_unparsed_datetime_bare_number_only_while_asking(text, status, expected):
-    from app.usecases.planning.request_kind import _bare_number_while_asking
+    from app.usecases.planning.read.request_kind import bare_number_while_asking
 
-    assert _bare_number_while_asking(text, status) is expected
+    assert bare_number_while_asking(text, status) is expected
 
 
 @pytest.mark.parametrize('text', ['25/10', '13/10'])
@@ -731,7 +732,7 @@ def test_final_review_need_time_notes_order(data, monkeypatch, lang, hint, warni
         applied.warnings.extend(warnings)
         return applied
 
-    for name in ('plan_build_stages', 'plan_readers', 'intake_turn'):
+    for name in ('run.plan_build_stages', 'run.plan_readers', 'run.pending_answers'):
         monkeypatch.setattr(f'app.usecases.planning.{name}.apply_args', with_warnings)
     shown = plan(state(date(2026, 10, 12)), NOW, fair(TODAY), data=data, lang=lang)
     turn = PlanTurn(plan_state=shown.plan_state, plan_payload=shown, user_text='2',
@@ -758,7 +759,7 @@ def test_final_review_need_time_notes_order(data, monkeypatch, lang, hint, warni
 ])
 def test_round1_safety_word_parity(data, text, expected):
     """21編 §17.3・英語設計 §4：安全条件は空の LLM 引数でも語から決める。"""
-    from app.usecases.planning.condition_mentions import safety_mentions
+    from app.usecases.planning.read.condition_mentions import safety_mentions
     assert {k: v[0] for k, v in safety_mentions(text).items()} == expected
     out = apply_args(args(), state(DAY), text, TODAY, data)
     for key, value in expected.items():
@@ -771,7 +772,7 @@ def test_round1_safety_word_parity(data, text, expected):
 ])
 def test_round1_additional_day(text, expected):
     """21編 §21.4：曜日・週も追加の合図にし、質問は優先する。"""
-    from app.usecases.planning.request_kind import wants_another_plan
+    from app.usecases.planning.read.request_kind import wants_another_plan
     assert wants_another_plan(text, date_changed=True) is expected
 
 
@@ -845,7 +846,7 @@ def test_round2_hint_does_not_restart_time_question(data):
 ])
 def test_review_safety_compounds(data, text):
     """対話試験 2026-10-19：観光対象を確認済みの同行条件にしない。"""
-    from app.usecases.planning.condition_mentions import safety_mentions
+    from app.usecases.planning.read.condition_mentions import safety_mentions
     assert safety_mentions(text) == {}
     previous = state(DAY, party_size=3, pets=False)
     out = apply_args(args(), previous, text, TODAY, data)
@@ -856,7 +857,7 @@ def test_review_safety_compounds(data, text):
 
 @pytest.mark.parametrize('text', ['climbing solo', 'hike alone'])
 def test_review_solo_safety_positive(text):
-    from app.usecases.planning.condition_mentions import safety_mentions
+    from app.usecases.planning.read.condition_mentions import safety_mentions
     assert safety_mentions(text)['party_size'][0] == 1
 
 
@@ -885,7 +886,7 @@ def test_review_question_keeps_day_trip_hint(data, text, lang, hint):
 def test_explicit_preference_without_llm_matches_chip(data, text, lang, tag, direction):
     """対話試験 2026-10-19 追加ラウンド：空引数でも明示の好みはチップと同じ。"""
     from app.schemas.plan import PlanAction
-    from app.usecases.planning.preferences import apply_action
+    from app.usecases.planning.apply.preferences import apply_action
     st = state(DAY)
     out = apply_args(args(), st, text, TODAY, data, lang=lang)
     chip = apply_action(st, PlanAction(kind='chip', chip_id=f"{'more' if direction == 'like' else 'avoid'}:{tag}"),
@@ -942,7 +943,7 @@ def test_explicit_preference_ignores_words_only_in_shown_activity_name(data):
 ])
 def test_question_clause_after_request(text, expected):
     """対話試験 2026-10-19 追加ラウンド：単節の疑問形要望は別節に数えない。"""
-    from app.usecases.plan_day import has_question_clause_after_request
+    from app.usecases.planning.read.request_kind import has_question_clause_after_request
     assert has_question_clause_after_request(text) is expected
 
 
@@ -958,7 +959,7 @@ def test_question_clause_after_request(text, expected):
     ("without a car", False), ("We don't have a car", False), ("by train and bus", False),
 ])
 def test_car_is_read_from_words_when_llm_omits_it(data, text, value):
-    from app.usecases.plan_day import car_mention
+    from app.usecases.planning.read.condition_mentions import car_mention
     assert car_mention(text)[0] is value
     out = apply_args(args(), state(DAY), text, TODAY, data)
     assert out.state.conditions.has_car.value is value
@@ -967,7 +968,7 @@ def test_car_is_read_from_words_when_llm_omits_it(data, text, value):
 
 @pytest.mark.parametrize("text", ["電車で行きます", "駐車場はありますか", "車椅子で行きます", "自転車で回る", "明日、子どもと滝を見たい"])
 def test_car_words_do_not_fire_on_other_vehicles(text):
-    from app.usecases.plan_day import car_mention
+    from app.usecases.planning.read.condition_mentions import car_mention
     assert car_mention(text) in (None, (False, "電車で"))
 
 

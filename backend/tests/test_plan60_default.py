@@ -99,7 +99,7 @@ async def test_first_request_emits_question(text):
     'whatever you recommend', 'surprise me', 'up to you', 'your pick', 'Just recommend something'])
 @pytest.mark.parametrize('suffix', ['', '．', '。', '！', '…'])
 def test_addendum_recommendations(text, suffix):
-    from app.usecases.plan_day import bare_recommendation
+    from app.usecases.planning.read.request_kind import bare_recommendation
     assert bare_recommendation(text + suffix)
 
 
