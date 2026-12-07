@@ -12,6 +12,7 @@ import pytest
 from sqlalchemy.exc import IntegrityError
 
 from app.crud.repos import DuplicateTurn, Repos
+from app.usecases.event_log import add_event_quietly
 
 T0 = dt.datetime(2026, 10, 17, 9, 0, tzinfo=dt.UTC)
 MISSING = 10**9  # どの実装でも使われない id
@@ -439,7 +440,73 @@ async def client_turn_id_is_compared_as_text(r: Repos) -> None:
     assert await r.find_message_by_client_turn_id(u.id, "null") is None
 
 
+async def transaction_commits_all_writes(r: Repos) -> None:
+    u = await r.create_user("tx01", "A", "ja")
+    c = await r.create_conversation(u.id, "t")
+    async with r.transaction() as tx:
+        snap = await tx.add_snapshot(c.id, {"status": "ok"}, {}, None, "chat", None)
+        await tx.set_preferences(u.id, {"x": 1})
+        await tx.add_event(u.id, c.id, "plan", {"snapshot_id": snap.id})
+        # ブロックの中では、自分の書き込みが tx から読める
+        assert (await tx.latest_snapshot(c.id)) == snap
+    assert [s.id for s in await r.list_snapshots(c.id)] == [snap.id]
+    assert await r.get_preferences(u.id) == {"x": 1}
+    assert [e.kind for e in await r.list_events(u.id)] == ["plan"]
+
+
+async def transaction_rolls_back_all_writes_on_error(r: Repos) -> None:
+    u = await r.create_user("tx02", "A", "ja")
+    c = await r.create_conversation(u.id, "t")
+    await r.set_preferences(u.id, {"x": 0})
+    with pytest.raises(RuntimeError, match="途中で失敗"):
+        async with r.transaction() as tx:
+            await tx.add_snapshot(c.id, {"status": "ok"}, {}, None, "chat", None)
+            await tx.set_preferences(u.id, {"x": 1})
+            await tx.add_message(c.id, "user", "x", {})
+            await tx.add_event(u.id, c.id, "plan", {})
+            raise RuntimeError("途中で失敗")
+    # 中の書き込みは 1 つも残らない（履歴だけ入って嗜好が古い、という状態にならない）
+    assert await r.list_snapshots(c.id) == []
+    assert await r.get_preferences(u.id) == {"x": 0}
+    assert await r.list_messages(c.id) == []
+    assert await r.list_events(u.id) == []
+    # 失敗のあとも続けて使える（seq は 1 から）
+    assert (await r.add_snapshot(c.id, {}, {}, None, "chat", None)).seq == 1
+
+
+async def transaction_survives_a_failed_quiet_write(r: Repos) -> None:
+    """add_event_quietly が握った失敗は、その 1 回の書き込みだけが取り消され、トランザクションは続く。"""
+    import logging
+
+    u = await r.create_user("tx03", "A", "ja")
+    c = await r.create_conversation(u.id, "t")
+    async with r.transaction() as tx:
+        await tx.add_snapshot(c.id, {"status": "ok"}, {}, None, "chat", None)
+        await add_event_quietly(tx, logging.getLogger(__name__), "握った: %s", MISSING, c.id, "bad", {})  # 外部キー違反
+        await tx.set_preferences(u.id, {"x": 1})
+        await add_event_quietly(tx, logging.getLogger(__name__), "握った: %s", u.id, c.id, "good", {})
+    assert len(await r.list_snapshots(c.id)) == 1
+    assert await r.get_preferences(u.id) == {"x": 1}
+    assert [e.kind for e in await r.list_events(u.id)] == ["good"]
+
+
+async def transaction_can_be_nested(r: Repos) -> None:
+    u = await r.create_user("tx04", "A", "ja")
+    async with r.transaction() as outer:
+        await outer.set_preferences(u.id, {"x": 1})
+        with pytest.raises(RuntimeError):
+            async with outer.transaction() as inner:
+                await inner.set_preferences(u.id, {"x": 2})
+                raise RuntimeError("内側だけ失敗")
+        assert await outer.get_preferences(u.id) == {"x": 1}  # 内側の分だけ戻る
+    assert await r.get_preferences(u.id) == {"x": 1}
+
+
 CONTRACT = [
+    transaction_commits_all_writes,
+    transaction_rolls_back_all_writes_on_error,
+    transaction_survives_a_failed_quiet_write,
+    transaction_can_be_nested,
     missing_references_are_rejected,
     duplicate_session_token_is_rejected,
     update_conversation_of_missing_id_does_nothing,

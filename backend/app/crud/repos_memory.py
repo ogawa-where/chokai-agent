@@ -10,6 +10,8 @@ from __future__ import annotations
 import copy
 import dataclasses
 import json
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Any, NoReturn
 
@@ -71,6 +73,20 @@ class MemoryRepos:
         self._events: list[EventRow] = []
         self._settings: dict[str, dict] = {}
         self._next: dict[str, int] = {}
+
+    @asynccontextmanager
+    async def transaction(self) -> AsyncIterator[MemoryRepos]:
+        """ブロックが例外で終わったら、中の書き込みを元に戻す（連番の id は PostgreSQL と同じく戻さない）。"""
+        saved = (
+            dict(self._users), dict(self._sessions), dict(self._prefs), dict(self._convs), dict(self._messages),
+            dict(self._snapshots), dict(self._saved), list(self._events), dict(self._settings),
+        )
+        try:
+            yield self
+        except BaseException:
+            (self._users, self._sessions, self._prefs, self._convs, self._messages,
+             self._snapshots, self._saved, self._events, self._settings) = saved
+            raise
 
     def _id(self, kind: str) -> int:
         self._next[kind] = self._next.get(kind, 0) + 1

@@ -9,6 +9,7 @@ events・settings・実験データの書き出しの順に同じ節で並べる
 """
 from __future__ import annotations
 
+from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal, Protocol
@@ -130,6 +131,18 @@ class EventRow:
 
 
 class Repos(Protocol):
+    # --- transaction（まとまった保存） ---
+    def transaction(self) -> AbstractAsyncContextManager[Repos]:
+        """`async with repos.transaction() as tx:` の中の tx の書き込みを 1 つにまとめる。
+
+        ブロックが例外で終わると、中の書き込みはすべて取り消される（PgRepos は実際のトランザクション、
+        MemoryRepos は元の状態へ戻す）。中の個々のメソッドが失敗して呼び出し側が except で握ったとき、
+        その 1 回の書き込みだけが取り消され、残りは続けられる（event_log.add_event_quietly が巻き添えにしない）。
+        ブロックの中で LLM の呼び出しなど長い待ちをしない（トランザクションが開いたままになる）。
+        ブロックの中の並行実行（asyncio.gather）はしない。ブロックの中では必ず tx を使い、外側の repos は使わない。
+        """
+        ...
+
     # --- users（利用者） ---
     async def create_user(self, login_id: str, display_name: str, lang: str) -> UserRow:
         """利用者を作って返す。login_id が重複していれば ValueError。"""
