@@ -93,7 +93,7 @@ async def test_failed_plan_save_leaves_neither_snapshot_nor_answer(repos, script
 @pytest.mark.asyncio
 async def test_cancel_after_the_plan_but_before_any_text_saves_only_the_anchor(repos, scripted):
     """plan を流した後のキャンセル（本文なし）は、プランの要約文を「途中の答え」として 1 件だけ保存する。"""
-    from app.usecases.plan_day import plan_answer_text
+    from app.usecases.planning.write.answer_text import plan_answer_text
     user = await _user(repos)
     prep = await turn_prep.prepare_turn(repos, user, None, "plan", T0)
     payload = _payload()

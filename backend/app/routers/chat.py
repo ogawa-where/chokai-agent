@@ -28,15 +28,16 @@ from app.routers._errors import ApiError, db_unavailable, errors
 from app.routers._sse import SSE_HEADERS, format_sse, sse_error
 from app.schemas.chat import ChatRequest
 from app.schemas.plan import PlanPayload
-from app.usecases import answer_cards, llm_profile, plan_day, turn_prep
+from app.usecases import answer_cards, llm_profile, turn_prep
 from app.usecases.chat_limit import ChatCapacity, ChatLease, chat_capacity, get_chat_limiter
 from app.usecases.chat_turn import ERROR_GENERIC, stream_chat_turn
 from app.usecases.conversation_titles import retitle
 from app.usecases.conversations import Repos
 from app.usecases.i18n import t
 from app.usecases.llm_pool import endpoint_turn
-from app.usecases.plan_day import PlanTurn
-from app.usecases.planning.progress import with_progress
+from app.usecases.planning.core.progress import with_progress
+from app.usecases.planning.core.turn_args import PlanTurn
+from app.usecases.planning.write.answer_text import plan_answer_text
 from app.usecases.thought import chat_turn_thought
 from app.usecases.turn_record import TurnRecord
 
@@ -124,7 +125,7 @@ async def _sse_stream(repos: Repos, prep: turn_prep.TurnPrep, settings: Settings
                 yield format_sse(event)
     except (asyncio.CancelledError, GeneratorExit):
         if record.snapshot_id is not None and not record.answer_saved:
-            text = "".join(record.parts) or plan_day.plan_answer_text(record.payload, lang=prep.lang)
+            text = "".join(record.parts) or plan_answer_text(record.payload, lang=prep.lang)
             with anyio.CancelScope(shield=True):
                 await turn_prep.record_answer(
                     repos, prep, text, {**record.meta({}), "plan": True,

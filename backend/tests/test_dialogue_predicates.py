@@ -250,9 +250,9 @@ def test_plan36_auto_intake_options():
 
     from app.catalog.activity_store import get_planning_data
     from app.schemas.plan import PlanState
-    from app.usecases.planning.context import PlanContext
-    from app.usecases.planning.origin import origin_question
-    from app.usecases.planning.stay import stay_question
+    from app.usecases.planning.apply.stay import stay_question
+    from app.usecases.planning.core.origin import origin_question
+    from app.usecases.planning.core.plan_context import PlanContext
     data = get_planning_data()
     state = PlanState()
     state.conditions.visit_date.value = date(2027, 7, 15)

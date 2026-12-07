@@ -17,10 +17,10 @@ from statistics import median
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SOURCES = [ROOT / 'backend/app/usecases' / p for p in (
-    'i18n.py', 'planning/gates.py', 'question_writer.py', 'planning/situational.py',
-    'answer_check.py', 'caveats.py', 'planning/render.py', 'chat_turn/rule_answers.py', 'chat_turn/dialogue_replies.py', 'chat_turn/plan_narration.py',
+    'i18n.py', 'planning/core/gates.py', 'question_writer.py', 'planning/write/situational.py',
+    'answer_check.py', 'caveats.py', 'planning/write/render.py', 'chat_turn/rule_answers.py', 'chat_turn/dialogue_replies.py', 'chat_turn/plan_narration.py',
     'chat_turn/finalize.py', 'chat_turn/answer_repair.py', 'chat_turn/caveat_notes.py', 'chat_turn/agent_run.py',
-    'plan_day.py')]
+    'planning/write/answer_text.py', 'planning/write/intake_cards.py', 'planning/write/condition_text.py', 'planning/run/pending_answers.py')]
 
 
 def body_text(text):

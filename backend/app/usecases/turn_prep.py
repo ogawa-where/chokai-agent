@@ -31,9 +31,9 @@ from app.usecases.conversations import (
 )
 from app.usecases.i18n import norm_lang
 from app.usecases.llm_profile import message_meta
-from app.usecases.plan_day import pending_question_text
-from app.usecases.planning.origin import device_origin
-from app.usecases.planning.previous_plan import recall_requested, reuse_requested
+from app.usecases.planning.core.origin import device_origin
+from app.usecases.planning.write.answer_text import pending_question_text
+from app.usecases.planning.write.previous_plan import recall_requested, reuse_requested
 from app.usecases.snapshot_store import current_state, latest_payload, save_snapshot
 from app.usecases.state_merge import split_state
 

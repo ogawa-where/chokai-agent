@@ -12,7 +12,7 @@ from app.usecases.chat_turn import agent_run, finalize
 from app.usecases.chat_turn.answer_stream import AnswerStreamer
 from app.usecases.chat_turn.context import TurnContext
 from app.usecases.chat_turn.entry import run_stages
-from app.usecases.plan_day import PlanTurn
+from app.usecases.planning.core.turn_args import PlanTurn
 
 
 def make_run(turn: PlanTurn | None = None, *, plan_mode: bool = False, held: dict | None = None,

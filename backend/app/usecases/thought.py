@@ -7,11 +7,12 @@ import re
 
 from app.schemas.plan import PlanPayload, PlanTraceRow
 from app.usecases.i18n import t
-from app.usecases.planning import edits
-from app.usecases.planning.context import PlanContext
-from app.usecases.planning.dates import JST
-from app.usecases.planning.gates import evening_ok
-from app.usecases.planning.origin import same_point, state_origin_label
+from app.usecases.planning.apply import preferences
+from app.usecases.planning.core import plan_view
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.gates import evening_ok
+from app.usecases.planning.core.origin import same_point, state_origin_label
+from app.usecases.planning.core.plan_context import PlanContext
 
 _JAPANESE = re.compile(r'[\u3040-\u30ff\u4e00-\u9fff]')
 _MONTHS = ('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec')
@@ -94,14 +95,14 @@ def _edit(p, previous, data, lang, add):
         intent = {'add': ('体験を入れる', 'include the experience'), 'add_one': ('寄り道を増やす', 'add a stop'), 'remove': ('体験を外す', 'remove the experience'), 'move': ('時間帯を変える', 'change the timing'), 'extend': ('日の終わりを延ばす', 'extend the day'), 'shorten': ('早く帰る', 'finish earlier'), 'replace': ('体験を入れ替える', 'change the experiences'), 'keep': ('希望の体験を残す', 'keep the requested experiences')}.get(op, ('希望に合わせる', 'follow the request'))
         if previous:
             # change_note と同じ文は使わず、差分を目的に続ける。
-            before, after = edits.activities(previous), edits.activities(p)
+            before, after = plan_view.activities(previous), plan_view.activities(p)
             added = [x for a, x in after.items() if a not in before]
             moved = [x for a, x in after.items() if a in before and x.start != before[a].start]
             removed = [x for a, x in before.items() if a not in after]
-            changes = [f'{edits.title(x, data, lang)}を{edits.period(x, lang)}に配置' for x in moved + added]
-            changes += [f'{edits.title(x, data, lang)}を行程から除外' for x in removed]
-            en_changes = [f'placed {edits.title(x, data, lang)} in the {edits.period(x, lang)}' for x in moved + added]
-            en_changes += [f'left {edits.title(x, data, lang)} out of the itinerary' for x in removed]
+            changes = [f'{plan_view.title(x, data, lang)}を{plan_view.period(x, lang)}に配置' for x in moved + added]
+            changes += [f'{plan_view.title(x, data, lang)}を行程から除外' for x in removed]
+            en_changes = [f'placed {plan_view.title(x, data, lang)} in the {plan_view.period(x, lang)}' for x in moved + added]
+            en_changes += [f'left {plan_view.title(x, data, lang)} out of the itinerary' for x in removed]
             if changes:
                 ja, en = 'し、'.join(changes), ' and '.join(en_changes)
                 add([f'{intent[0]}ため、{ja}しました。', f'{intent[0]}という希望を受けて、{ja}しました。'], [f'To {intent[1]}, I {en}.', f'I {en} to {intent[1]}.'])
@@ -135,24 +136,24 @@ def plan_thought(payload: PlanPayload, previous: PlanPayload | None, trace: list
         return None
     p = payload
     rows, add = _writer(p, lang, avoid)
-    if edits.is_edit_turn(p):
+    if preferences.is_edit_turn(p):
         _edit(p, previous, data, lang, add)
     elif p.status == 'ok':
         if p.first_ok or previous is None or previous.status != 'ok':
-            from app.usecases.planning.situational import answered_topics
+            from app.usecases.planning.write.situational import answered_topics
             for why, topic in answered_topics(p.plan_state)[:2]:
                 add([f'{_why_ja(why, past=True)}、{topic}を伺いました。'], [f'Since {_why_en(why)}, I asked {topic}.'])
         _weather(p, lang, add)
         if p.return_leg and p.plan_state.destination and not same_point(p.plan_state.destination, p.plan_state.origin):
             label = p.return_leg.label
             add([f'帰りは{label}までにして、終わりの時刻を合わせました。'], [f'I set the return destination to {label} and adjusted the finishing time.'])
-        excluded = [edits.title(x, data, lang) for x in p.excluded if 'SEASON' in x.reason.rule_id][:2]
+        excluded = [plan_view.title(x, data, lang) for x in p.excluded if 'SEASON' in x.reason.rule_id][:2]
         if excluded:
             names = (', ' if lang == 'en' else 'と').join(excluded)
             add([f'この時期は{names}が季節外なので外しました。', f'{names}は季節が合わないため、候補から外しました。'], [f'I left out {names} because ' + ('they were' if len(excluded) > 1 else 'it was') + ' out of season.', f'Because of the season, I excluded {names}.'])
         focus = next((s for s in p.slots if s.activity_id and s.activity_id == p.plan_state.focus), None)
         values = (' and ' if lang == 'en' else '・').join(t(f'value.wish.{v}', lang) for v in p.plan_state.chosen_values)
-        center = edits.title(focus, data, lang) if focus else None
+        center = plan_view.title(focus, data, lang) if focus else None
         theme_text = p.theme.text if (p.theme and not focus) else None
         if values and not center:
             add([f'{values}という希望を大事にして組みました。', f'{values}とのことだったので、その希望を軸にしました。'], [f'I planned the day around your wish to {values}.', f'I used your wish to {values} to guide the itinerary.'])
@@ -166,9 +167,9 @@ def plan_thought(payload: PlanPayload, previous: PlanPayload | None, trace: list
 
             ctx = PlanContext.build(data, p.plan_state, datetime.combine(p.date, datetime.min.time(), JST), None)
             evening = next((s for s in p.slots if s.after_sunset and s.activity_id in data.activities
-                            and evening_ok(data.activities[s.activity_id], ctx, edits.minutes(s.start), edits.minutes(s.end))), None)
+                            and evening_ok(data.activities[s.activity_id], ctx, plan_view.minutes(s.start), plan_view.minutes(s.end))), None)
             if evening:
-                name = edits.title(evening, data, lang)
+                name = plan_view.title(evening, data, lang)
                 add([f'{name}は夜も営業しているので夕方に回しました。', f'夕方にも営業している{name}を、遅い時間に配置しました。'],
                     [f'I placed {name} later because its opening hours covered the evening visit.', f'Since its opening hours allowed it, I scheduled {name} in the evening.'])
         lunch = next((s.lunch for s in p.slots if s.lunch), None)
@@ -180,7 +181,7 @@ def plan_thought(payload: PlanPayload, previous: PlanPayload | None, trace: list
             car = '車で' if p.plan_state.conditions.has_car.value else ''
             add([f'{d.label}からの移動は{car}約{d.travel_minutes}分と見込みました。', f'{d.label}からの移動を{car}約{d.travel_minutes}分として組みました。'], [f'I allowed about {d.travel_minutes} minutes from {d.label}' + (' by car.' if car else '.'), f'I planned around a journey of about {d.travel_minutes} minutes from {d.label}' + (' by car.' if car else '.')])
         if len(rows) < 2:
-            names = (', ' if lang == 'en' else 'と').join(edits.title(s, data, lang) for s in p.slots if s.activity_id)
+            names = (', ' if lang == 'en' else 'と').join(plan_view.title(s, data, lang) for s in p.slots if s.activity_id)
             if names:
                 add([f'体験には{names}を選びました。', f'{names}を行程に入れました。'], [f'I selected {names} for the itinerary.', f'I included {names} in the day.'])
         if len(rows) < 2:

@@ -6,7 +6,7 @@ from functools import lru_cache
 
 from app.catalog.activity_store import get_planning_data
 from app.core.settings import get_settings
-from app.usecases.planning.travel import _km
+from app.usecases.planning.core.travel import distance_km
 
 
 def fold_kana_drop_symbols(value):
@@ -82,11 +82,11 @@ def search_places(q, limit=10, lang='ja', data=None):
         if row['priority'] == 1:
             label = fold_kana_drop_symbols(row['label'])
             if any((label in fold_kana_drop_symbols(o['label']) or fold_kana_drop_symbols(o['label']) in label)
-                   and _km(row['lat'], row['lon'], o['lat'], o['lon']) <= 1
+                   and distance_km(row['lat'], row['lon'], o['lat'], o['lon']) <= 1
                    for o in origins):
                 continue
             if any(r['id'].startswith('osm:') and label == fold_kana_drop_symbols(r['label'])
-                   and _km(row['lat'], row['lon'], r['lat'], r['lon']) <= .5
+                   and distance_km(row['lat'], row['lon'], r['lat'], r['lon']) <= .5
                    for r in result):
                 continue
         result.append({k: row[k] for k in ('id', 'label', 'kind', 'lat', 'lon')} | {

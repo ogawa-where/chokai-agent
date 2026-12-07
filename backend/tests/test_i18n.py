@@ -71,7 +71,7 @@ def test_tag_and_area_japanese_match_the_data():
 
 
 def test_template_rules_take_text_from_the_dictionary():
-    from app.usecases.planning.templates import T as RULES
+    from app.usecases.planning.core.templates import T as RULES
 
     for rid, r in RULES.items():
         assert r.what == T[f"rule.{rid}.what"]["ja"] and r.do == T[f"rule.{rid}.do"]["ja"]

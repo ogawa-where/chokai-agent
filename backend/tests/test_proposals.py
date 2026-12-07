@@ -8,7 +8,7 @@ from app.core.startup import set_repos
 from app.crud.repos_memory import MemoryRepos
 from app.main import create_app
 from app.usecases import conversations, snapshot_store, turn_prep
-from app.usecases.plan_day import summarize_payload
+from app.usecases.planning.write.plan_summary import summarize_payload
 from tests.test_conversations import _payload, _user
 
 

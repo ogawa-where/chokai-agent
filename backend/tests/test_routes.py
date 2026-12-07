@@ -913,7 +913,7 @@ def test_plan79_places_api(api, mrepos, osrm_calls):
 
 def test_plan79_osm_snapshot_routes_by_coordinates(api, mrepos, osrm_calls):
     from app.catalog.activity_store import get_planning_data
-    from app.usecases.planning.origin import stated_origin
+    from app.usecases.planning.core.origin import stated_origin
     _login(api)
     origin = stated_origin('秋田県立大学本荘キャンパスから', get_planning_data())
     payload = _three_stops()

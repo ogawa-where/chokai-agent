@@ -22,9 +22,7 @@ from app.usecases.placeless import (
     placeless_hint,
     topic_of,
 )
-from app.usecases.plan_day import (
-    PlanTurn,
-)
+from app.usecases.planning.core.turn_args import PlanTurn
 from app.usecases.text import nfkc
 
 logger = logging.getLogger(__name__)

@@ -11,10 +11,12 @@ from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import VALUE_IDS, PlanAction, PlanPayload, PlanState
 from app.usecases import conversations, plan_action, snapshot_store
 from app.usecases import experiment_export as export
-from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day, value_mentions
-from app.usecases.planning.apply_args import apply_args
-from app.usecases.planning.dates import JST
-from app.usecases.planning.engine import plan
+from app.usecases.planning.apply.apply_args import apply_args
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+from app.usecases.planning.read.value_mentions import value_mentions
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.run.run_plan_day import run_plan_day
 from tests.planning_fakes import fair, state
 
 D = get_planning_data()
@@ -187,7 +189,7 @@ def test_values_argument_reaches_tool():
     ('地元の食や祭りにふれたい', ['local'], []),
 ])
 def test_value_mentions_negation_and_local(text, likes, dislikes):
-    from app.usecases.plan_day import value_mentions
+    from app.usecases.planning.read.value_mentions import value_mentions
     assert value_mentions(text) == (likes, dislikes)
 
 
@@ -197,13 +199,13 @@ def test_values_question_keeps_hints_and_omakase_is_not_a_value():
     assert p.status == 'need_date' and '読み取れ' in ' '.join(p.notes)
     assert 'values' not in p.plan_state.asked and 'experience' in p.plan_state.asked
     # 「おまかせで」を根拠にした LLM の価値は捨てる（L2-JA-EXP-003）
-    from app.usecases.planning.turn_args import ValueArg
+    from app.usecases.planning.core.turn_args import ValueArg
     q = chat('おまかせで', args=PlanDayArgs(values=[ValueArg(value='view', direction='like', evidence='おまかせ')]))
     assert 'view' not in q.plan_state.chosen_values
 
 
 def test_pace_wish_shifts_values_even_when_llm_gives_effort():
-    from app.usecases.planning.turn_args import EffortArg
+    from app.usecases.planning.core.turn_args import EffortArg
     first = chat()
     st = first.plan_state
     st.asked += ['values', 'experience', 'intake_done']

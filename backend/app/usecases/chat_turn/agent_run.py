@@ -37,8 +37,9 @@ from app.usecases.chat_turn.prompt_blocks import english_turn_block
 from app.usecases.chat_turn.tool_trace import ToolTrace, grounding_text, summarize_tool_output, tool_output_text
 from app.usecases.lang import EN, answer_language
 from app.usecases.placeless import PlacelessHint
-from app.usecases.plan_day import asks_fact_beyond_plan, current_plan_block
-from app.usecases.planning.followup import sun_note
+from app.usecases.planning.read.request_kind import asks_fact_beyond_plan
+from app.usecases.planning.run.run_plan_day import current_plan_block
+from app.usecases.planning.run.shown_plan_replies import sun_note
 from app.usecases.question_writer import plan_event_data
 
 logger = logging.getLogger(__name__)

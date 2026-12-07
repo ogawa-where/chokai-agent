@@ -69,7 +69,7 @@ async def test_edit_delegated_as_question_has_code_reply(monkeypatch):
     from app.core.settings import Settings
     from app.schemas.plan import PlanPayload, PlanState
     from app.usecases.chat_turn import stream_chat_turn
-    from app.usecases.plan_day import PlanTurn
+    from app.usecases.planning.core.turn_args import PlanTurn
     shown = PlanPayload(status='ok', plan_state=PlanState())
     turn = PlanTurn(plan_payload=shown, lang='en', user_text='Back to our plan, can you give us longer for lunch?')
     async def block(*a):
@@ -187,7 +187,7 @@ def test_edit_offer_reply_is_kept_even_if_repeated(monkeypatch):
     before = NS(question=None, status='ok', date='2027-10-28', slots=[], edit_result=None)
     turn = NS(plan_payload=before, lang='ja', user_text='入浴の他に自然体験を組み込めないですか？', prev_assistant=offer,
               recent_assistant=[offer], edit=None)
-    import app.usecases.planning.edit_ops as E
+    import app.usecases.planning.run.plan_edit as E
     monkeypatch.setattr(E, 'unchanged_time_reply', lambda *a, **k: '')
     monkeypatch.setattr(E, 'ops_from_text', lambda *a, **k: [])
     monkeypatch.setattr(plan_narration, 'raw_chat_plan_text', lambda *a, **k: offer)

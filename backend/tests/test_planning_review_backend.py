@@ -17,12 +17,12 @@ from app.schemas.route import RouteRequest
 from app.schemas.saved_plans import SaveRequest
 from app.usecases import conversations, turn_prep
 from app.usecases.answer_check import TurnSources, check_turn_answer
-from app.usecases.plan_day import PlanDayArgs
-from app.usecases.planning.apply_args import apply_args
-from app.usecases.planning.context import PlanContext
-from app.usecases.planning.engine import plan
-from app.usecases.planning.gates import time_check
-from app.usecases.planning.verify import _hours_fit
+from app.usecases.planning.apply.apply_args import apply_args
+from app.usecases.planning.core.gates import time_check
+from app.usecases.planning.core.plan_context import PlanContext
+from app.usecases.planning.core.turn_args import PlanDayArgs
+from app.usecases.planning.core.verify import hours_fit
+from app.usecases.planning.run.engine import plan
 from tests.planning_fakes import NOW, fair, state
 
 DAY = date(2026, 10, 18)
@@ -107,7 +107,7 @@ def test_short_opening_window_rejected():
     day = date(2026,10,19)
     ctx = PlanContext.build(data, state(day, party_size=4), NOW, fair(day))
     assert time_check(act, ctx, 540, 720).block
-    assert not _hours_fit(act, day, 540, 720, 60)
+    assert not hours_fit(act, day, 540, 720, 60)
 
 
 @pytest.mark.parametrize('label', ['電話は', 'TEL: ', 'tel ', '☎ ', 'TEL'])

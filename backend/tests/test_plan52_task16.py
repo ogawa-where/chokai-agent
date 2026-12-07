@@ -18,12 +18,15 @@ from test_planning_edit_engine import NOW, D
 from app.core.settings import Settings
 from app.schemas.plan import Interest, Origin
 from app.usecases.chat_turn.plan_narration import chat_plan_text
-from app.usecases.plan_day import PlanDayArgs, PlanTurn, lunch_request, run_plan_day, strip_change_log
-from app.usecases.planning.edit_ops import near_sea, ops_from_text, run_plan_edit
-from app.usecases.planning.edit_parse import EditSpec
-from app.usecases.planning.edits import activities, minutes, run_edit
-from app.usecases.planning.engine import plan
-from app.usecases.planning.preferences import observe
+from app.usecases.planning.apply.preferences import observe
+from app.usecases.planning.core.plan_view import activities, minutes
+from app.usecases.planning.core.turn_args import EditSpec, PlanDayArgs, PlanTurn
+from app.usecases.planning.read.edit_request import ops_from_text
+from app.usecases.planning.read.request_kind import lunch_request
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.run.plan_edit import near_sea, run_edit, run_plan_edit
+from app.usecases.planning.run.run_plan_day import run_plan_day
+from app.usecases.planning.write.answer_text import strip_change_log
 
 CASE_DAY = date(2027, 10, 28)  # 台本の日付（予報の無い日。晴れの前提で組む）
 GENERIC = '今の時間と条件では、この直しを入れられません'
@@ -214,7 +217,7 @@ def test_lunch_request_needs_a_request_verb(text, expected):
 
 @pytest.mark.asyncio
 async def test_en_edit008_pick_lunch_is_set_lunch_and_repeat_differs():
-    from app.usecases.plan_day import normal_plan_readers
+    from app.usecases.planning.run.plan_readers import normal_plan_readers
     day = date(2026, 10, 28)
     st = state(day, party_size=2, start_time=540, end_time=990, has_car=True)
     _origin(st, 'ORG-0011')
@@ -318,7 +321,7 @@ def test_near_sea_includes_seaside_town_venues_only():
 
 # --- 7. 日本語の時刻の範囲は「〜」 -----------------------------------------------------------------
 
-@pytest.mark.parametrize('module', ['app/usecases/planning/edit_ops.py', 'app/usecases/planning/edits.py', 'app/usecases/i18n.py'])
+@pytest.mark.parametrize('module', ['app/usecases/planning/run/plan_edit.py', 'app/usecases/planning/run/edit_check.py', 'app/usecases/i18n.py'])
 def test_japanese_strings_never_use_en_dash(module):
     source = (Path(__file__).resolve().parents[1] / module).read_text()
     bad = []

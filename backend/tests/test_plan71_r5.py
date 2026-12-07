@@ -3,9 +3,11 @@ import pytest
 from test_plan52_edit_ops import turn
 from test_planning_edit_engine import NOW, D, run, setup
 
-from app.usecases import plan_day as p
 from app.usecases.i18n import t
-from app.usecases.planning.edit_ops import absent_kind_removal, boundary_request, ops_from_text, run_plan_edit
+from app.usecases.planning.core.turn_args import PlanDayArgs
+from app.usecases.planning.read.edit_request import absent_kind_removal, boundary_request, ops_from_text
+from app.usecases.planning.run.plan_edit import run_plan_edit
+from app.usecases.planning.run.run_plan_day import run_plan_day
 
 
 def with_second_bath(lang):
@@ -100,7 +102,7 @@ async def test_bubble_through_plan_day(lang, text):
     from app.usecases.chat_turn.plan_narration import chat_plan_text
     shown = with_second_bath(lang)
     tr = turn(shown, text, lang)
-    out = await p.run_plan_day(p.PlanDayArgs(), tr, Settings())
+    out = await run_plan_day(PlanDayArgs(), tr, Settings())
     assert tr.latest is out and out.slots == shown.slots
     bubble = chat_plan_text(out, tr, Settings())
     assert ('最後はもう' if lang == 'ja' else 'already') in bubble
@@ -116,7 +118,7 @@ async def test_absent_removal_through_plan_day(lang, text):
     shown = run(setup(540), lang)
     shown.slots = [s for s in shown.slots if not (s.activity_id and D.activities[s.activity_id].primary_tag == 'onsen')]
     tr = turn(shown, text, lang)
-    out = await p.run_plan_day(p.PlanDayArgs(), tr, Settings())
+    out = await run_plan_day(PlanDayArgs(), tr, Settings())
     assert tr.latest is out and out.slots == shown.slots and out.question is None
     bubble = chat_plan_text(out, tr, Settings())
     assert ('温泉はもう入っていません' if lang == 'ja' else 'no hot spring') in bubble
@@ -127,7 +129,7 @@ async def test_absent_removal_through_plan_day(lang, text):
 def test_omakase_card_without_place_has_no_mountain_name(lang):
     from planning_fakes import fair
 
-    from app.usecases.planning.experience import decide
+    from app.usecases.planning.write.experience import decide
     st = setup(540)
     d = decide(st, NOW, fair(st.conditions.visit_date.value, now=NOW), D, lang, area=None, place_label=None)
     if d.question is None:
@@ -163,7 +165,7 @@ def _registered_state(tags, lang_day=None):
     from test_plan71_r2a import DAY
 
     from app.schemas.plan import PlanState
-    from app.usecases.planning.preferences import observe
+    from app.usecases.planning.apply.preferences import observe
     st = PlanState(intake=True)
     st.conditions.visit_date.value = DAY
     st.conditions.visit_date.status = 'confirmed'
@@ -179,7 +181,7 @@ def test_registered_interests_are_quoted(lang):
     from test_plan71_r2a import DAY
     from test_plan71_r2a import NOW as N
 
-    from app.usecases.planning.experience import decide
+    from app.usecases.planning.write.experience import decide
     st = _registered_state(['food', 'onsen'])
     d = decide(st, N, fair(DAY, now=N), D, lang, area=None, place_label=None)
     assert d.question is not None
@@ -193,7 +195,7 @@ def test_registered_mountain_out_of_season_is_said(lang):
     from test_plan71_r2a import DAY
     from test_plan71_r2a import NOW as N
 
-    from app.usecases.planning.experience import decide
+    from app.usecases.planning.write.experience import decide
     st = _registered_state(['mountain'])
     d = decide(st, N, fair(DAY, now=N), D, lang, area=None, place_label=None)
     assert d.question is not None
@@ -207,9 +209,9 @@ def test_unregistered_unspoken_interest_is_not_quoted(lang):
     from test_plan71_r2a import DAY
     from test_plan71_r2a import NOW as N
 
-    from app.usecases.planning.experience import decide
+    from app.usecases.planning.write.experience import decide
     st = _registered_state(['water'])
-    from app.usecases.planning.preferences import observe
+    from app.usecases.planning.apply.preferences import observe
     observe(st, 'mountain', 2.0, 1.0, status='inferred')   # 推測：evidence も registered も無い
     d = decide(st, N, fair(DAY, now=N), D, lang, area=None, place_label=None)
     if d.question is not None:

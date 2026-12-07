@@ -3,8 +3,8 @@ from datetime import date, datetime
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanState
-from app.usecases.planning.context import PlanContext
-from app.usecases.planning.origin import origin_question
+from app.usecases.planning.core.origin import origin_question
+from app.usecases.planning.core.plan_context import PlanContext
 
 
 def labels(day):

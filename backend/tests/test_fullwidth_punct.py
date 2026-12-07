@@ -10,10 +10,11 @@ from test_planning_edit_engine import run, setup
 
 from app.crud.repos_memory import MemoryRepos
 from app.usecases import conversations, turn_prep
-from app.usecases.plan_day import PlanDayArgs, PlanTurn, is_question, run_plan_day
-from app.usecases.planning.edit_ops import ops_from_text
-from app.usecases.planning.origin import destination_phrase, stated_destination, stated_origin
-from app.usecases.planning.turn_args import normalize_punctuation
+from app.usecases.planning.core.origin import destination_phrase, stated_destination, stated_origin
+from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn, normalize_punctuation
+from app.usecases.planning.read.edit_request import ops_from_text
+from app.usecases.planning.read.request_kind import is_question
+from app.usecases.planning.run.run_plan_day import run_plan_day
 
 
 @pytest.mark.parametrize('text', ['到着を羽後本荘駅にしてください．', '到着を由利本荘駅にしたいです．'])
@@ -56,7 +57,7 @@ def test_departure_statement_sets_no_area(text, mark):
 @pytest.mark.parametrize('mark', ['。', '．'])
 @pytest.mark.parametrize('text', ['本荘のあたりで回りたい', '由利本荘で組んでください'])
 def test_area_sentences_still_set_area(text, mark):
-    from app.usecases.plan_day import area_mentions
+    from app.usecases.planning.read.area_mentions import area_mentions
     assert area_mentions(PlanTurn(user_text=text + mark).user_text, D)
     fresh = asyncio.run(run_plan_day(PlanDayArgs(), PlanTurn(user_text=text + mark, now=NOW, weather=fair(DAY))))
     assert 'honjo_yurihara' in fresh.plan_state.conditions.areas.value

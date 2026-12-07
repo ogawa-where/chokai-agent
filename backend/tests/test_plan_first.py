@@ -3,7 +3,7 @@ import pytest
 from langchain_openai import ChatOpenAI
 
 from app.usecases.chat_turn.model_choice import bind_plan_first
-from app.usecases.plan_day import wants_plan_first
+from app.usecases.planning.read.request_kind import wants_plan_first
 from app.usecases.tools import TOOLS
 
 

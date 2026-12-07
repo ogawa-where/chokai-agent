@@ -15,7 +15,10 @@ from app.schemas.plan import (
     QuestionCandidate,
     QuestionOption,
 )
-from app.usecases.plan_day import PlanTurn, answer_pending_intake, pending_intake_action, stop_questions_requested
+from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+from app.usecases.planning.read.request_kind import stop_questions_requested
+from app.usecases.planning.run.pending_answers import pending_intake_action
+from app.usecases.planning.run.run_plan_day import answer_pending_intake, run_plan_day
 from app.usecases.question_writer import choose_and_phrase, finalize_question, verify, writer_prompt
 from app.usecases.thought import plan_thought
 
@@ -92,7 +95,7 @@ async def test_timeout():
 
 @pytest.mark.asyncio
 async def test_switch(monkeypatch):
-    from app.usecases.planning import situational
+    from app.usecases.planning.write import situational
     p = payload(candidate(), candidate(id='rain2'))
     called = []
     original = situational.apply_choice
@@ -144,7 +147,6 @@ def test_stop_regex(text,expected):
 @pytest.mark.asyncio
 @pytest.mark.parametrize('status,key,kind', [('need_date',None,None),('need_time',None,None),('need_question','stay',None),('need_question','origin',None),('need_question','party',None),('need_question','booking','feasibility')])
 async def test_stop_keeps_prerequisites(monkeypatch,status,key,kind):
-    import app.usecases.plan_day as module
     p = payload(candidate(key=key or 'rain',kind=kind or 'preference'))
     p.status = status
     if not key:
@@ -154,7 +156,7 @@ async def test_stop_keeps_prerequisites(monkeypatch,status,key,kind):
         calls.append(action)
         assert 'q:stop' in st.asked
         return p.model_copy(update={'plan_state':st})
-    for name in ('intake_turn', 'question_turn', 'value_answers', 'plan_build_stages'):
+    for name in ('run.pending_answers', 'run.plan_build_stages'):
         monkeypatch.setattr(f'app.usecases.planning.{name}.build_plan',build)
     result=await answer_pending_intake(PlanTurn(plan_payload=p,user_text='もう組んで'),Settings(question_writer=False))
     assert result.status == status and calls == [None]
@@ -162,7 +164,7 @@ async def test_stop_keeps_prerequisites(monkeypatch,status,key,kind):
 
 @pytest.mark.parametrize('lang', ['ja','en'])
 def test_thought(lang,monkeypatch):
-    from app.usecases.planning import situational
+    from app.usecases.planning.write import situational
     c = candidate(lang)
     p = payload(c)
     trace = [PlanTraceRow(key='plan')]
@@ -217,7 +219,7 @@ async def test_previous_conversation_activities_and_events():
 
 
 def test_question_sequence_never_repeats(monkeypatch):
-    from app.usecases.planning import situational
+    from app.usecases.planning.write import situational
     state=PlanState(intake=True,asked=['voi','agentq'])
     candidates=[candidate(id='booking:first',key='booking',kind='feasibility'),candidate(id='booking:second',key='booking',kind='feasibility')]
     monkeypatch.setattr(situational, 'build_candidates', lambda st, ctx, lang: [c for c in candidates if f'q:{c.id}' not in st.asked])
@@ -237,7 +239,7 @@ async def test_plan_action_finalizes_before_save(monkeypatch):
 
     from app.crud.repos_memory import MemoryRepos
     from app.usecases import llm_pool, plan_action
-    from app.usecases.planning.dates import JST
+    from app.usecases.planning.core.dates import JST
     repos=MemoryRepos()
     user=await repos.create_user('plan-writer','Writer','en')
     conv=await repos.create_conversation(user.id,'Trip')
@@ -261,13 +263,12 @@ async def test_plan_action_finalizes_before_save(monkeypatch):
 async def test_chat_answers_finalize_final_payload(monkeypatch):
     from app.schemas.plan import QuestionOption
     from app.usecases import llm_pool
-    from app.usecases import plan_day as module
     p=payload()
     c=candidate(id='next',key='peak')
     next_payload=payload(c)
     async def build(st, action=None, **kwargs):
         return next_payload
-    for name in ('intake_turn', 'question_turn', 'value_answers', 'plan_build_stages'):
+    for name in ('run.pending_answers', 'run.plan_build_stages'):
         monkeypatch.setattr(f'app.usecases.planning.{name}.build_plan',build)
     monkeypatch.setattr(llm_pool,'build_writer_llm',lambda s:Fake({'id':'next','question':'雨の予報なので、屋内中心にしますか？'}))
     turn=PlanTurn(plan_payload=p,user_text='はい')
@@ -298,7 +299,6 @@ async def test_lead_has_one_space():
 
 @pytest.mark.asyncio
 async def test_run_plan_day_keeps_candidate_question_when_disabled(monkeypatch):
-    from app.usecases import plan_day as module
     from tests.planning_fakes import NOW, fair, state
     st=state(NOW.date(),start_time=600,end_time=1000)
     st.intake=True
@@ -309,10 +309,10 @@ async def test_run_plan_day_keeps_candidate_question_when_disabled(monkeypatch):
     def engine(state, *args, **kwargs):
         p.plan_state=state
         return p
-    for name in ('intake_turn', 'question_turn', 'value_answers', 'shown_plan_stages', 'plan_build_stages'):
+    for name in ('run.pending_answers', 'run.shown_plan_stages', 'run.plan_build_stages'):
         monkeypatch.setattr(f'app.usecases.planning.{name}.plan',engine)
     turn=PlanTurn(plan_state=st,weather=fair(NOW.date()),now=NOW,user_text='組んでください',intake_questions=True)
-    result=await module.run_plan_day(module.PlanDayArgs(),turn,Settings(question_writer=False))
+    result=await run_plan_day(PlanDayArgs(),turn,Settings(question_writer=False))
     assert result.question.text.endswith(c.text)
     assert result is turn.payloads[-1]
 
@@ -324,7 +324,7 @@ async def test_chat_save_records_log_without_exposing_it(monkeypatch):
     from app.crud.repos_memory import MemoryRepos
     from app.routers import chat as router
     from app.usecases import conversations, plan_action, snapshot_store, turn_prep
-    from app.usecases.planning.dates import JST
+    from app.usecases.planning.core.dates import JST
     from app.usecases.question_writer import plan_event_data
     repos=MemoryRepos()
     user=await repos.create_user('chat-writer','Writer','ja')

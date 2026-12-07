@@ -6,9 +6,12 @@ import pytest
 from planning_fakes import fair
 from test_planning_edit_engine import DAY, NOW, D, run, setup
 
-from app.usecases.plan_day import PlanDayArgs, PlanTurn, plan_answer_text, run_plan_day, strip_change_log
-from app.usecases.planning.edit_ops import PlanEditOp, ops_from_text, plan_context_block, run_plan_edit
-from app.usecases.planning.edits import activities
+from app.usecases.planning.core.plan_view import activities
+from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+from app.usecases.planning.read.edit_request import PlanEditOp, ops_from_text
+from app.usecases.planning.run.plan_edit import plan_context_block, run_plan_edit
+from app.usecases.planning.run.run_plan_day import run_plan_day
+from app.usecases.planning.write.answer_text import plan_answer_text, strip_change_log
 
 
 def turn(shown=None, text='', lang='ja', previous=''):
@@ -137,8 +140,8 @@ def test_combined_fallback_and_pinned_reduction():
 
 
 def test_lunch_search_and_alternative_replay():
-    from app.usecases.planning.edit_parse import EditSpec
-    from app.usecases.planning.edits import run_edit
+    from app.usecases.planning.core.turn_args import EditSpec
+    from app.usecases.planning.run.plan_edit import run_edit
     t = turn()
     for s in t.plan_payload.slots:
         if s.lunch:
@@ -188,7 +191,7 @@ def test_researcher_rainy_saturday_keeps_shrine_horse_and_farm_lunch():
     from planning_fakes import rain, state
 
     from app.schemas.plan import Origin
-    from app.usecases.planning.engine import plan
+    from app.usecases.planning.run.engine import plan
     day = date(2026, 10, 31)
     st = state(day, start_time=540)
     st.weather_mode = 'fair'
@@ -295,7 +298,7 @@ async def test_more_with_consent_repeated_preserves_plan(lang, text):
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_change_description_period_and_order(lang):
-    from app.usecases.planning.edits import describe_change
+    from app.usecases.planning.core.plan_view import describe_change
     before = run(setup(540), lang=lang)
     after = before.model_copy(deep=True)
     for s in after.slots:
@@ -312,7 +315,7 @@ def test_change_description_period_and_order(lang):
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 @pytest.mark.parametrize('failure', ['no_plan', 'day_over', 'unpinned'])
 def test_failed_rebuild_guard_keeps_shown_and_verified_options(monkeypatch, lang, failure):
-    from app.usecases.planning.edits import guard_rebuild, run_edit
+    from app.usecases.planning.run.plan_edit import guard_rebuild, run_edit
     before = run(setup(540), lang=lang)
     aid = next(iter(activities(before)))
     before.plan_state.pinned['morning'] = aid
@@ -354,7 +357,7 @@ def replay_shown(lang):
     st.day.lunch_spot = 'LUNCH-0002'
     st.day.evening_until = 1070
     st.day.edit_area = 'honjo_yurihara'
-    from app.usecases.planning.engine import plan
+    from app.usecases.planning.run.engine import plan
     p = plan(st, NOW, fair(st.conditions.visit_date.value, now=NOW), data=D, lang=lang)
     assert p.status == 'ok'
     p.plan_state.day.edit_area = None
@@ -367,7 +370,7 @@ def replay_shown(lang):
 ])
 @pytest.mark.asyncio
 async def test_exact_cross_area_replay_is_edit_not_broken_rebuild(lang, text):
-    from app.usecases.planning.engine import plan
+    from app.usecases.planning.run.engine import plan
     shown = replay_shown(lang)
     wx = fair(shown.date, now=NOW)
     # 旧経路は同一の状態でも、地域をまたぐincludeを満たせず固定を外す。
@@ -386,12 +389,11 @@ async def test_exact_cross_area_replay_is_edit_not_broken_rebuild(lang, text):
 @pytest.mark.parametrize('lang,text', [('en', 'More history please'), ('ja', 'もっと歴史のある所がいい')])
 @pytest.mark.asyncio
 async def test_condition_change_guard_on_exact_cross_area_shape(monkeypatch, lang, text):
-    import app.usecases.plan_day as day
-    from app.usecases.planning.engine import plan
+    from app.usecases.planning.run.engine import plan
     shown = replay_shown(lang)
     wx = fair(shown.date, now=NOW)
     broken = plan(shown.plan_state, NOW, wx, data=D, lang=lang)
-    for name in ('intake_turn', 'question_turn', 'value_answers', 'shown_plan_stages', 'plan_build_stages'):
+    for name in ('run.pending_answers', 'run.shown_plan_stages', 'run.plan_build_stages'):
         monkeypatch.setattr(f'app.usecases.planning.{name}.plan', lambda *a, **kw: broken.model_copy(deep=True))
     t = turn(shown, text, lang)
     t.weather = wx
@@ -405,7 +407,7 @@ async def test_condition_change_guard_on_exact_cross_area_shape(monkeypatch, lan
 
 @pytest.mark.parametrize('lang,text', [('en', "I'd like to leave later, around 11."), ('ja', '出発を11時にして')])
 def test_later_departure_reply_focuses_on_stop_that_no_longer_fits(lang, text):
-    from app.usecases.planning.engine import plan
+    from app.usecases.planning.run.engine import plan
     shown = replay_shown(lang)
     st = shown.plan_state.model_copy(deep=True)
     st.conditions.start_time.value = 540
@@ -429,7 +431,7 @@ def test_later_departure_reply_focuses_on_stop_that_no_longer_fits(lang, text):
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_move_description_only_for_period_or_order_change(lang):
-    from app.usecases.planning.edits import describe_change
+    from app.usecases.planning.core.plan_view import describe_change
     before = replay_shown(lang)
     after = before.model_copy(deep=True)
     rows = [s for s in after.slots if s.activity_id]
@@ -441,7 +443,7 @@ def test_move_description_only_for_period_or_order_change(lang):
 
 
 def test_partial_reason_stays_a_sentence():
-    from app.usecases.planning.edit_ops import compact_edit_reply
+    from app.usecases.planning.run.plan_edit import compact_edit_reply
     assert compact_edit_reply('帰りを19:10ごろまで延ばしました。夕方に眺海の湯（屋内・日の入り後）を入れました。日の入り（16:42）後に利用できる屋内施設がこの近くにほかに無いため、足せたのは1か所です。', 'ja') == '帰りを19:10ごろまで延ばして、夕方に眺海の湯（屋内・日の入り後）を入れました。日の入り（16:42）後に利用できる屋内施設がこの近くにほかに無いため、足せたのは1か所です。'
     assert compact_edit_reply('Extended your return to around 19:10. Added Chokai no Yu (indoors, after sunset) in the evening. Only 1 stop could be added: no other nearby indoor venue is open after sunset (16:42).', 'en') == 'Extended your return to around 19:10 and added Chokai no Yu (indoors, after sunset) in the evening. Only 1 stop could be added: no other nearby indoor venue is open after sunset (16:42).'
     assert compact_edit_reply('Updated the plan. Lunch stays. Only 1 stop could be added.', 'en') == 'Updated the plan. Lunch stays. Only 1 stop could be added.'

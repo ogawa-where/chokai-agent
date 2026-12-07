@@ -86,7 +86,7 @@ def _names(data):
                     values = value.values() if isinstance(value, dict) else [value]
                     result.extend(v for v in values if isinstance(v, str) and len(v) >= 3)
     if hasattr(data, 'areas'):
-        from app.usecases.planning.preferences import area_name
+        from app.usecases.planning.core.plan_context import area_name
         for area in data.areas:
             for lang in ('ja', 'en'):
                 name = area_name(data, area, lang)
@@ -168,7 +168,7 @@ async def finalize_question(payload: PlanPayload, *, settings, lang, replan, llm
     if not (payload.status == 'need_question' and payload.question_candidates and payload.question and payload.question.candidate_id):
         return payload, None
     from app.catalog.activity_store import get_planning_data
-    from app.usecases.planning import situational
+    from app.usecases.planning.write.situational import apply_choice, stop_asking
     candidates = payload.question_candidates
     current = next(c for c in candidates if c.id == payload.question.candidate_id)
     result = WriterResult(current.id, 'fallback', current.text, 'disabled')
@@ -177,7 +177,7 @@ async def finalize_question(payload: PlanPayload, *, settings, lang, replan, llm
             result = await choose_and_phrase(payload, llm, lang, timeout=settings.question_writer_timeout_s,
                                              temperature=settings.question_writer_temperature, data=get_planning_data(settings))
     if result.id is None:
-        situational.stop_asking(payload.plan_state)
+        stop_asking(payload.plan_state)
         payload = await replan(payload.plan_state)
     else:
         lead = payload.question.lead.rstrip()
@@ -186,7 +186,7 @@ async def finalize_question(payload: PlanPayload, *, settings, lang, replan, llm
         if len(lead) > (160 if lang == 'en' else 80) and not re.search(r'\d', lead):
             lead = ''
         if result.id != current.id:
-            situational.apply_choice(payload, result.id)
+            apply_choice(payload, result.id)
             payload.question.lead = lead
         chosen = next(c for c in candidates if c.id == result.id)
         body = result.text if result.by == 'llm' else chosen.text

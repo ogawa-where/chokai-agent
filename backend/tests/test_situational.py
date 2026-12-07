@@ -7,11 +7,14 @@ from planning_fakes import fair, rain, state
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanAction, PlanPayload
-from app.usecases.planning import engine, voi
-from app.usecases.planning import situational as sq
-from app.usecases.planning.context import PlanContext
-from app.usecases.planning.dates import JST
-from app.usecases.planning.intake import premise_line
+from app.usecases.planning.apply import preferences
+from app.usecases.planning.core import verify
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.plan_context import PlanContext
+from app.usecases.planning.run import engine
+from app.usecases.planning.write import situational as sq
+from app.usecases.planning.write import voi
+from app.usecases.planning.write.intake_cards import premise_line
 from app.usecases.state_merge import merge_state, split_state
 
 D = get_planning_data()
@@ -42,11 +45,11 @@ def test_real_candidates_grounded_pure_and_bounded(monkeypatch, lang, day, rainy
     st = initial(day)
     before = st.model_copy(deep=True)
     calls = []
-    original = engine._assemble
+    original = verify.assemble_day
     def counted(*args):
         calls.append(1)
         return original(*args)
-    monkeypatch.setattr(engine, '_assemble', counted)
+    monkeypatch.setattr(verify, 'assemble_day', counted)
     candidates = offered(st, rain(day) if rainy else fair(day), lang)
     assert st == before
     assert len(calls) <= 8
@@ -148,12 +151,12 @@ def test_learned_confirmation(monkeypatch, lang):
 
 
 def test_walk_normal_preserves_age_and_accessibility():
-    from app.usecases.planning.assemble import Evaluator, _mode_for
+    from app.usecases.planning.core.assemble import Evaluator, mode_for
     st = initial()
     st.conditions.youngest.value = 'preschool'
     st.conditions.wheelchair.value = True
     st.conditions.wheelchair.status = 'confirmed'
-    engine.apply_weakest_member(st)
+    preferences.apply_weakest_member(st)
     easy = context(st)
     normal = st.model_copy(deep=True)
     normal.conditions.effort.value = 'normal'
@@ -161,8 +164,8 @@ def test_walk_normal_preserves_age_and_accessibility():
     normal = context(normal)
     checks = []
     for a in D.activities.values():
-        first = Evaluator(easy).all(_mode_for(easy, D.site_of(a).area))[a.id]
-        second = Evaluator(normal).all(_mode_for(normal, D.site_of(a).area))[a.id]
+        first = Evaluator(easy).all(mode_for(easy, D.site_of(a).area))[a.id]
+        second = Evaluator(normal).all(mode_for(normal, D.site_of(a).area))[a.id]
         if first.block and any(x in first.block.rule.id for x in ('AGE', 'ACCESS', 'CHILD', 'WHEEL')):
             checks.append(a.id)
             assert second.block and second.block.rule.id == first.block.rule.id
@@ -192,25 +195,25 @@ def test_catalog_context_and_facts(monkeypatch, lang, key):
     if key == 'booking':
         st.focus = next(a.id for a in D.activities.values() if (a.raw.get('booking') or {}).get('required'))
     if key == 'bear':
-        from app.usecases.planning.gates import _bear_notices
+        from app.usecases.planning.core.gates import bear_notices
         ctx = context(st)
-        st.focus = next(a.id for a in D.activities.values() if not _bear_notices(a, ctx, a.indoor_outdoor != 'indoor')[0] and _bear_notices(a, ctx, a.indoor_outdoor != 'indoor')[1])
+        st.focus = next(a.id for a in D.activities.values() if not bear_notices(a, ctx, a.indoor_outdoor != 'indoor')[0] and bear_notices(a, ctx, a.indoor_outdoor != 'indoor')[1])
     if key == 'rain':
         weather = rain(st.conditions.visit_date.value)
     if key == 'walk':
         st.conditions.youngest.value = 'preschool'
-        engine.apply_weakest_member(st)
+        preferences.apply_weakest_member(st)
     if key == 'interest':
         st.asked.remove('experience')
     if key == 'repeat':
-        _, res = engine._assemble(st, NOW, weather, D)
+        _, res = verify.assemble_day(st, NOW, weather, D)
         st.previous_activities = [it.act.id for it in res.plan.items if it.act]
     candidates = offered(st, weather, lang)
     candidate = next(c for c in candidates if c.key == key)
     # 計画58-D：ボタンに出る発話を文で送っても同じ操作になる。
     if key not in sq.LEGACY:
         from app.schemas.plan import Question
-        from app.usecases.plan_day import pending_intake_action
+        from app.usecases.planning.run.pending_answers import pending_intake_action
         shown = PlanPayload(status="need_question", plan_state=st,
                             question=Question(key=key, text=candidate.text, options=candidate.options),
                             question_candidates=[candidate])
@@ -235,7 +238,7 @@ def test_preference_threshold_does_not_weaken_feasibility(monkeypatch):
 
 
 def test_scoring_preferences_are_soft():
-    from app.usecases.planning.scoring import base_score, penalty
+    from app.usecases.planning.core.scoring import base_score, penalty
     st = initial()
     ctx = context(st)
     act = next(a for a in D.activities.values() if a.season_tags)
@@ -252,14 +255,14 @@ def test_scoring_preferences_are_soft():
 def test_rain_fair_keeps_weather_and_volcano_gates():
     from planning_fakes import volcano, warning_all
 
-    from app.usecases.planning.assemble import Evaluator, _mode_for
+    from app.usecases.planning.core.assemble import Evaluator, mode_for
     st = initial(date(2026, 7, 1))
     st.weather_mode = 'fair'
     st.conditions.effort.value = 'hard'
     st.conditions.effort.status = 'confirmed'
     for weather in (warning_all(st.conditions.visit_date.value), volcano(st.conditions.visit_date.value)):
         ctx = PlanContext.build(D, st, NOW.replace(month=7, day=1), weather)
-        blocked = [Evaluator(ctx).all(_mode_for(ctx, D.site_of(a).area))[a.id].block for a in D.activities.values()]
+        blocked = [Evaluator(ctx).all(mode_for(ctx, D.site_of(a).area))[a.id].block for a in D.activities.values()]
         assert any(h and ('WX' in h.rule.id or 'VOL' in h.rule.id) for h in blocked)
 
 
@@ -268,7 +271,7 @@ def activity_ids(result):
 
 
 def test_explicit_fair_removes_only_rain_preference_penalty():
-    from app.usecases.planning.scoring import penalty
+    from app.usecases.planning.core.scoring import penalty
     st = initial()
     wet = rain(DAY)
     act = next(a for a in D.activities.values() if a.weather >= 3)
@@ -288,27 +291,27 @@ def test_rain_candidate_answers_change_real_plan():
     wet = rain(DAY)
     candidate = next(c for c in offered(st, wet) if c.key == 'rain')
     results = [engine.plan(st, NOW, wet, o.action, D) for o in candidate.options[:2]]
-    assembled = [engine._assemble(p.plan_state, NOW, wet, D)[1] for p in results]
+    assembled = [verify.assemble_day(p.plan_state, NOW, wet, D)[1] for p in results]
     assert activity_ids(assembled[0]) != activity_ids(assembled[1])
     assert [p.plan_state.weather_mode for p in results] == ['rain', 'fair']
 
 
 def test_peak_prefers_usable_season_over_value_cover_and_falls_back(monkeypatch):
-    from app.usecases.planning import assemble
+    from app.usecases.planning.core import assemble
     day = date(2026, 11, 5)
     st = initial(day)
     st.conditions.youngest.value = 'preschool'
-    engine.apply_weakest_member(st)
+    preferences.apply_weakest_member(st)
     wet = rain(day)
-    ctx, base = engine._assemble(st, NOW, wet, D)
+    ctx, base = verify.assemble_day(st, NOW, wet, D)
     assert not any(assemble.in_peak(it.act, ctx) for it in base.plan.items if it.act)
     candidate = next(c for c in offered(st, wet) if c.key == 'peak')
     accepted = engine.plan(st, NOW, wet, candidate.options[0].action, D).plan_state
-    ctx, peak = engine._assemble(accepted, NOW, wet, D)
+    ctx, peak = verify.assemble_day(accepted, NOW, wet, D)
     assert any(assemble.in_peak(it.act, ctx) for it in peak.plan.items if it.act)
     assert activity_ids(peak) != activity_ids(base)
     st.peak_first = False
-    assert engine._assemble(st, NOW, wet, D)[1] == base
+    assert verify.assemble_day(st, NOW, wet, D)[1] == base
     # 見ごろ入りが最終検証で成立しない場合も、通常のプランに戻る。
     original_verify = engine.verify_plan
     rejected = []
@@ -318,7 +321,8 @@ def test_peak_prefers_usable_season_over_value_cover_and_falls_back(monkeypatch)
             return ['見ごろ入りは成立しない']
         return original_verify(plan, ctx)
     monkeypatch.setattr(engine, 'verify_plan', reject_peak)
-    fallback = engine._assemble(accepted, NOW, wet, D)[1]
+    monkeypatch.setattr(verify, 'verify_plan', reject_peak)  # assemble_day（旧 engine._assemble）が使う側
+    fallback = verify.assemble_day(accepted, NOW, wet, D)[1]
     assert rejected
     assert fallback.plan
     assert activity_ids(fallback) == activity_ids(base)
@@ -331,15 +335,15 @@ def test_walk_answer_normal_sticks_and_changes_plan(member):
         st.conditions.youngest.value = 'preschool'
     else:
         st.conditions.has_75plus.value = True
-    engine.apply_weakest_member(st)
+    preferences.apply_weakest_member(st)
     assert (st.conditions.effort.value, st.conditions.effort.status) == ('easy', 'inferred')
     weather = fair(st.conditions.visit_date.value)
     candidate = next(c for c in offered(st, weather) if c.key == 'walk')
     answered = engine.plan(st, NOW, weather, candidate.options[1].action, D).plan_state
-    engine.apply_weakest_member(answered, st)
+    preferences.apply_weakest_member(answered, st)
     assert (answered.conditions.effort.value, answered.conditions.effort.status) == ('normal', 'confirmed')
-    assert engine.has_weak_member(answered)
-    assert activity_ids(engine._assemble(st, NOW, weather, D)[1]) != activity_ids(engine._assemble(answered, NOW, weather, D)[1])
+    assert preferences.has_weak_member(answered)
+    assert activity_ids(verify.assemble_day(st, NOW, weather, D)[1]) != activity_ids(verify.assemble_day(answered, NOW, weather, D)[1])
 
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
@@ -365,7 +369,7 @@ def test_answer_to_situational_question_gets_its_own_ack(lang):
 ])
 def test_booking_negative_precedes_booking_word(monkeypatch, lang, text):
     from app.schemas.plan import Question
-    from app.usecases.plan_day import pending_intake_action
+    from app.usecases.planning.run.pending_answers import pending_intake_action
     st = initial(date(2026, 7, 1))
     st.focus = next(a.id for a in D.activities.values() if (a.raw.get('booking') or {}).get('required'))
     monkeypatch.setattr(voi, 'material', lambda *args: 'changed')

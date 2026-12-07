@@ -13,11 +13,11 @@ import re
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
 from dataclasses import dataclass, replace
+from datetime import datetime
 from typing import Any, NamedTuple
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.chat import AnswerReplaceEvent, DoneEvent, TokenEvent
-from app.usecases import plan_day as plan_day_module
 from app.usecases.answer_check import repair_absence
 from app.usecases.answer_display import (
     clean_english_answer,
@@ -52,9 +52,13 @@ from app.usecases.lang import EN
 from app.usecases.one_question import keep_first_question
 from app.usecases.pending_reply import condition_change, default_plan_request, question, with_pending_card
 from app.usecases.placeless import asks_back
-from app.usecases.plan_day import asks_fact_beyond_plan, has_question_clause_after_request
-from app.usecases.planning.edits import activities, title
-from app.usecases.planning.origin import stated_origin
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.origin import stated_origin
+from app.usecases.planning.core.plan_view import activities, title
+from app.usecases.planning.core.turn_args import PlanDayArgs
+from app.usecases.planning.read.request_kind import asks_fact_beyond_plan, has_question_clause_after_request
+from app.usecases.planning.run.run_plan_day import run_plan_day
+from app.usecases.planning.write.answer_text import shown_activity_hint
 from app.usecases.question_writer import plan_event_data
 from app.usecases.tools import SEARCH_TOOL_NAMES
 
@@ -298,7 +302,7 @@ async def append_shown_activity_hint(run: AgentRun, body: FinalBody) -> Staged:
     turn, settings, lang = ctx.turn, ctx.settings, run.inputs.lang
     if not run.hold.plan_mode and turn.plan_payload and turn.plan_payload.status == 'ok':
         current = body.text(run.answer)
-        addition = plan_day_module.shown_activity_hint(current, turn.user_text, turn.plan_payload,
+        addition = shown_activity_hint(current, turn.user_text, turn.plan_payload,
                                                      get_planning_data(settings), turn.now, lang)
         if addition:
             names = [title(slot, get_planning_data(settings), lang) for slot in activities(turn.plan_payload).values()]
@@ -364,14 +368,14 @@ async def rescue_dead_end(run: AgentRun, body: FinalBody) -> Staged:
     state = run.final_state or {}
     events: list[dict] = []
     origin_without_plan = bool(stated_origin(turn.user_text, get_planning_data(settings), turn.lang)
-        and default_plan_request(turn.user_text, turn.lang, (turn.now or plan_day_module.datetime.now(plan_day_module.JST)).date()))
+        and default_plan_request(turn.user_text, turn.lang, (turn.now or datetime.now(JST)).date()))
     if (not shown and not turn.latest and 'plan_day' not in run.tools_used and not ctx.talk
             and not run.notes.extra_calls and not any(name in SEARCH_TOOL_NAMES for name in run.tools_used)
             and not state.get('forced')
             and int(state.get('tool_call_count', run.tool_calls_seen)) < settings.loop_max_tool_calls
             and int(state.get('context_chars_used', 0)) < settings.turn_budget_chars
             and (answer_repair.empty_intake_promise(current) or origin_without_plan)):
-        payload = await plan_day_module.run_plan_day(plan_day_module.PlanDayArgs(), turn, settings)
+        payload = await run_plan_day(PlanDayArgs(), turn, settings)
         if (payload.status.startswith('need_') and payload.question) or origin_without_plan:
             events.append({"event": "plan", "data": plan_event_data(payload)})
             body = replace(body.replaced_by(plan_narration.chat_plan_text(payload, turn, settings), ['plan_updated']),

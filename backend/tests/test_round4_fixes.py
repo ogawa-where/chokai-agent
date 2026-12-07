@@ -11,8 +11,9 @@ from app.usecases.chat_turn import stream_chat_turn
 from app.usecases.chat_turn.agent_graph import build_graph
 from app.usecases.chat_turn.graph_state import initial_state
 from app.usecases.consultation_answers import rain_plan_answer
-from app.usecases.plan_day import PlanTurn, recognized_plan_request
-from app.usecases.planning.dates import JST
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.turn_args import PlanTurn
+from app.usecases.planning.run.plan_readers import recognized_plan_request
 from app.usecases.travel_estimate import known_route_answer
 from tests.chat_fakes import ANSWER, SEARCH_STEP, ScriptedChatModel
 
@@ -113,8 +114,8 @@ async def test_known_road_route_without_llm():
 
 
 def test_family_parser_does_not_confirm_adults():
-    from app.usecases.plan_day import PlanDayArgs
-    from app.usecases.planning.apply_args import apply_args
+    from app.usecases.planning.apply.apply_args import apply_args
+    from app.usecases.planning.core.turn_args import PlanDayArgs
     st = PlanState(intake=True)
     result = apply_args(PlanDayArgs(), st, '家族4人で', date(2026, 11, 8), get_planning_data())
     assert result.state.conditions.party_size.value == 4

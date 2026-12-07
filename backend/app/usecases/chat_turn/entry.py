@@ -16,7 +16,7 @@ from app.usecases.chat_turn import dialogue_replies, intent, rule_answers
 from app.usecases.chat_turn.agent_run import start_agent_run, stream_agent_events
 from app.usecases.chat_turn.context import TurnContext, history_char_count, last_user_text
 from app.usecases.chat_turn.finalize import finish_turn
-from app.usecases.plan_day import PlanTurn
+from app.usecases.planning.core.turn_args import PlanTurn
 
 Stage = Callable[[TurnContext], AsyncIterator[dict]]
 

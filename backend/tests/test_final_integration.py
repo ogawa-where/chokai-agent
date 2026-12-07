@@ -33,8 +33,8 @@ from app.usecases.chat_turn.events import EMPTY_ANSWER, EMPTY_ANSWER_EN, NO_GROU
 from app.usecases.contact_check import fix_contacts
 from app.usecases.lang import EN, JA, answer_language, language_block, text_language
 from app.usecases.placeless import PlacelessHint, asks_back
-from app.usecases.plan_day import PlanTurn
-from app.usecases.planning.dates import JST
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.turn_args import PlanTurn
 from app.usecases.prompts import SYSTEM_PROMPT
 from app.usecases.prompts.answer import BUDGET_INSTRUCTION_EN
 from app.usecases.tools import ToolContext, rare_terms

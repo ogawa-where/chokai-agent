@@ -23,7 +23,7 @@ def test_unrelated(question):
 
 def test_question_summary():
     from app.schemas.plan import PlanPayload
-    from app.usecases.plan_day import question_summary
+    from app.usecases.planning.write.plan_summary import question_summary
     shown = PlanPayload(status='ok', plan_state={})
     for lang, question in [('ja', '移動時間は正確？'), ('en', 'Are travel times accurate?')]:
         assert json.loads(question_summary(shown, lang=lang, user_text=question)) == {

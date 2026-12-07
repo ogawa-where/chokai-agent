@@ -20,7 +20,7 @@ from test_planning_edit_engine import run, setup
 from app.core.settings import Settings
 from app.schemas.plan import PlanAction, PlanPayload, PlanState, Question, QuestionOption
 from app.usecases.chat_turn import stream_chat_turn
-from app.usecases.planning.dates import JST
+from app.usecases.planning.core.dates import JST
 from app.usecases.tools import PlanTurn
 from tests.chat_fakes import ScriptedChatModel
 
@@ -179,12 +179,12 @@ async def small_talk():
 async def more_experiences_payload():  # payload が出る経路（highlights を計算して返す）
     from test_experience_step import DAY, NOW, decision, liked
 
-    from app.usecases.planning.preferences import _push_history
+    from app.usecases.planning.apply.preferences import push_history
     st = liked("water")
     st.intake = True
     st.asked = ["values", "experience"]
     d = decision(st)
-    _push_history(st, "experience", "options", None, ",".join(d.option_ids))
+    push_history(st, "experience", "options", None, ",".join(d.option_ids))
     shown = PlanPayload(status="need_experience", plan_state=st, question=d.question)
     t = PlanTurn(now=NOW, weather=fair(DAY), offer_options=True)
     return [e async for e in stream_chat_turn(

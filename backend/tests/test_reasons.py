@@ -7,13 +7,12 @@ from planning_fakes import NOW, fair, rain, state
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import Interest, PlanAction
-from app.usecases.plan_day import PlanDayArgs
-from app.usecases.planning.apply_args import apply_args
-from app.usecases.planning.assemble import Item
-from app.usecases.planning.context import PlanContext
-from app.usecases.planning.engine import plan
-from app.usecases.planning.render import reason_for
-from app.usecases.planning.turn_args import InterestChange
+from app.usecases.planning.apply.apply_args import apply_args
+from app.usecases.planning.core.assemble import Item
+from app.usecases.planning.core.plan_context import PlanContext
+from app.usecases.planning.core.turn_args import InterestChange, PlanDayArgs
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.write.render import reason_for
 
 D = get_planning_data()
 DAY = date(2026, 10, 18)
@@ -292,6 +291,6 @@ def test_english_evidence_is_clipped_at_a_word_boundary():
     ev = out.state.interests['water'].evidence
     assert ev == 'we would like to see a waterfall with' and len(ev) <= 40
     assert out.state.interests['water'].status == 'inferred'
-    from app.usecases.planning.render import clip_words
+    from app.usecases.planning.write.render import clip_words
     assert clip_words('I really love the waterfalls and the quiet forest walks', 40) == 'I really love the waterfalls and the'
     assert clip_words('あ' * 45, 40) == 'あ' * 40  # 分かち書きの無い言語はそのまま 40 字

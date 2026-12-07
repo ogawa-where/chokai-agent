@@ -13,7 +13,7 @@ from app.core.settings import Settings
 from app.schemas.plan import PlanPayload
 from app.usecases.lang import JA
 from app.usecases.pending_reply import with_pending_card
-from app.usecases.plan_day import PlanTurn
+from app.usecases.planning.core.turn_args import PlanTurn
 
 
 def last_user_text(messages: Iterable[Any]) -> str:

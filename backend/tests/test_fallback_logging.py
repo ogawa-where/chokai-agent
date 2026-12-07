@@ -5,8 +5,8 @@ import pytest
 
 from app.core.settings import Settings
 from app.usecases import forecast, intent_router
-from app.usecases.plan_day import PlanTurn
-from app.usecases.planning.dates import JST
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.turn_args import PlanTurn
 
 
 @pytest.mark.asyncio
