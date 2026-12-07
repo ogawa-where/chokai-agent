@@ -1,0 +1,48 @@
+"""発話の意図を読む（ルーティングの最初）。
+
+好みの発話か（規則と LLM の判定）、質問として扱うか（UI の ask_only・注記の引用・LLM の判定）を決めて
+TurnContext に置く。規則と LLM が食い違ったときは intent_disagreement を流す（ターンは続く）。
+"""
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+
+from app.usecases.chat_turn.context import TurnContext
+from app.usecases.intent_router import classify_intent, resolve_intent, rule_intent
+from app.usecases.planning.edit_parse import quoted_question
+from app.usecases.planning.feedback import eligible, read_preferences
+
+
+async def read_intent(ctx: TurnContext) -> AsyncIterator[dict]:
+    """好みの発話か・質問かの判定（ctx.preference_keys・ctx.llm_question）。食い違いは intent_disagreement で流す。"""
+    turn, settings = ctx.turn, ctx.settings
+    shown_feedback = turn.latest or turn.plan_payload
+    feedback_available = bool(shown_feedback and shown_feedback.status == 'ok' and not turn.ask_only and eligible(turn.user_text))
+    preference_keys = read_preferences(turn.user_text) if feedback_available else []
+    llm_question = False
+    if settings.intent_llm_enabled and not preference_keys:
+        rule = rule_intent(turn)
+        shown_intent = turn.plan_payload
+        context = {
+            'state': ('shown_plan' if shown_intent.status == 'ok' else 'intake') if shown_intent else 'empty',
+            'question': shown_intent.question.text if shown_intent and shown_intent.question else None,
+        }
+        result = await classify_intent(turn.user_text, context, settings=settings)
+        selected, disagreement = resolve_intent(rule, result)
+        if disagreement:
+            yield {'event': 'intent_disagreement', 'data': disagreement}
+        llm_question = selected == 'question' and rule != selected
+        if feedback_available and result and result.intent == 'feedback' and result.preference != 'none' and result.confidence >= .7:
+            preference_keys = [result.preference]
+            yield {'event': 'intent_disagreement', 'data': dict(rule='none', llm=result.preference, confidence=result.confidence, selected=result.preference, adopted='llm')}
+    ctx.preference_keys = preference_keys
+    ctx.llm_question = llm_question
+
+
+def settle_question_mode(ctx: TurnContext) -> None:
+    """UI の ask_only と注記引用は、LLM の失敗・無効時も質問経路を保つ。"""
+    turn = ctx.turn
+    ctx.force_question = bool(turn.ask_only or quoted_question(turn.user_text) or ctx.llm_question)
+    if ctx.force_question:
+        turn.ask_only = True
+        turn.intake_question = bool(turn.plan_payload and turn.plan_payload.status.startswith('need_'))

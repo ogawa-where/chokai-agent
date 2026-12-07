@@ -1,0 +1,255 @@
+"""LLM のグラフに入る前の経路の後半（履歴を読んだあと）と、雑談・聞き取りの返事。
+
+直前のやり取りを踏まえた提案・日没・文脈の返事、「それで」による編集の採用、聞き取りカードへの答え、
+雑談（LLM を1回だけ呼ぶ）、プランを組む返事。各段は `async def stage(ctx) -> AsyncIterator[dict]` で、
+イベントを返した段でターンが終わる。値を決めるだけの前処理は普通の関数（None を返す）。
+"""
+from __future__ import annotations
+
+import logging
+import re
+from collections.abc import AsyncIterator
+from typing import Any
+
+from langchain_core.messages import SystemMessage
+
+from app.catalog.activity_store import get_planning_data
+from app.clients.jma_client import fetch_weather_context
+from app.schemas.chat import TokenEvent
+from app.usecases import plan_day as plan_day_module
+from app.usecases.chat_turn import answer_repair, models, plan_narration
+from app.usecases.chat_turn.constants import NO_GROUNDED_ANSWER, NO_GROUNDED_ANSWER_EN
+from app.usecases.chat_turn.context import TurnContext, assistant_texts, message_role, message_text
+from app.usecases.chat_turn.events import done_event, sse_event
+from app.usecases.chat_turn.graph_state import to_lc_messages
+from app.usecases.chat_turn.prompt_blocks import current_date_block
+from app.usecases.chat_turn.sources import turn_sources
+from app.usecases.conversation_memory import (
+    dedupe_confirmation,
+    drop_recent_sentences,
+    minimal_ack,
+    omit_repeated_pending_question,
+    repeats_recent,
+    reply_key,
+    small_talk_retry_instruction,
+    strip_history_markers,
+)
+from app.usecases.highlights import compute_highlights
+from app.usecases.lang import EN, answer_language
+from app.usecases.pending_reply import clarification_payload, omakase_reply, proceed_reply, resume_plan_request
+from app.usecases.planning.edit_ops import _from_spec, ops_from_text, run_plan_edit
+from app.usecases.planning.edit_parse import is_plan_reflection
+from app.usecases.planning.followup import (
+    acceptance_edit_spec,
+    contextual_reply,
+    information_reply,
+    proposal_reply,
+    pure_acceptance,
+    sunset_reply,
+)
+from app.usecases.planning.origin import remember_origin
+from app.usecases.prompts import SYSTEM_PROMPT
+from app.usecases.question_writer import plan_event_data
+from app.usecases.small_talk import grounded_ack, small_talk_instruction, small_talk_kind
+from app.usecases.value_answer import classify_values_answer
+
+logger = logging.getLogger(__name__)
+
+
+def read_history(ctx: TurnContext) -> None:
+    """直前までの assistant・user の発話を turn に写し、出発地を欠く旧 snapshot では発話から拾う。"""
+    turn, settings = ctx.turn, ctx.settings
+    previous_messages = list(ctx.messages)
+    if previous_messages and message_role(previous_messages[-1]) == 'user':
+        previous_messages = previous_messages[:-1]
+    ctx.previous_messages = previous_messages
+    turn.recent_assistant = [message_text(m) for m in previous_messages if message_role(m) == 'assistant'][-3:]
+    turn.prev_assistant = next((message_text(m) for m in reversed(previous_messages) if message_role(m) == 'assistant'), '')
+    turn.prev_user = next((message_text(m) for m in reversed(previous_messages) if message_role(m) == 'user'), '')
+    # 出発地を欠く旧 snapshot でも、ツールを呼ばなかった発話から拾う。
+    origin = turn.current_state().origin
+    if origin is None or origin.status == "device":
+        turn.plan_state = remember_origin(turn.current_state(),
+            [message_text(m) for m in previous_messages if message_role(m) == 'user'],
+            get_planning_data(settings), turn.lang)
+    ctx.shown = turn.plan_payload
+    ctx.lang = answer_language(turn.user_text)
+
+
+async def reply_with_followup_plan(ctx: TurnContext) -> AsyncIterator[dict]:
+    """直前の案への返事（提案・日没・文脈）や、情報の問いへの答えを返す。"""
+    turn, settings = ctx.turn, ctx.settings
+    for reply in (proposal_reply, sunset_reply, contextual_reply):
+        payload = None if ctx.force_question else reply(turn, settings)
+        if payload:
+            turn.payloads.append(payload)
+            yield {"event": "plan", "data": plan_event_data(payload)}
+            yield sse_event('token', TokenEvent(text=payload.change_note))
+            yield done_event()
+            return
+    followup = information_reply(turn.user_text, ctx.shown, get_planning_data(settings), turn.lang)
+    if followup:
+        yield sse_event('token', TokenEvent(text=followup))
+        yield done_event()
+
+
+async def accept_offered_edit(ctx: TurnContext) -> AsyncIterator[dict]:
+    """案（替える・延ばす・足す）が出ているときの「それで」は、最初の案を選んだのと同じに扱う。"""
+    turn, settings, shown = ctx.turn, ctx.settings, ctx.shown
+    accepted_spec = None if ctx.force_question else acceptance_edit_spec(turn.latest or shown, turn.user_text)
+    if shown and shown.change_note and turn.prev_assistant and shown.change_note.strip() not in turn.prev_assistant:
+        accepted_spec = None
+    ctx.accepted_spec = accepted_spec
+    if accepted_spec is not None:
+        # 計画71 第2周：案（替える・延ばす・足す）が出ているときの「それで」は、最初の案を選んだのと同じ
+        if turn.weather is None:
+            turn.weather = await fetch_weather_context(settings=settings)
+        accepted = run_plan_edit([_from_spec(accepted_spec)], turn, settings, user_text=turn.user_text)
+        yield {"event": "plan", "data": plan_event_data(accepted)}
+        accepted_text = plan_narration.chat_plan_text(accepted, turn, settings)
+        if accepted_text:
+            yield sse_event("token", TokenEvent(text=accepted_text))
+        accepted_highlights: list[Any] = []
+        try:
+            accepted_highlights = compute_highlights(accepted_text, turn.user_text, lang=turn.lang,
+                                                     plan_mode=True, plan_payload=accepted)
+        except Exception:
+            logger.exception("highlights: computation failed")
+        yield done_event(highlights=accepted_highlights)
+
+
+def read_reply_shape(ctx: TurnContext) -> None:
+    """雑談か・はい／いいえの選択か・編集への同意かを読む（聞き取りと雑談の振り分けに使う）。"""
+    turn, shown = ctx.turn, ctx.shown
+    talk = None if ctx.force_question else small_talk_kind(turn.user_text, ctx.lang)
+    if not talk and not ctx.force_question:
+        talk = 'feeling' if is_plan_reflection(turn.user_text) else None  # 感想（ツール無しの生成が空になることがあった）
+    ctx.talk = talk
+    # Preserve meaningful yes/no choices and consent to an edit/evening offer.
+    short = plan_day_module._short_reply(turn.user_text)
+    ctx.choice = bool(shown and shown.question
+                      and short in (*plan_day_module._YES, *plan_day_module._NO, 'ok', 'okay')
+                      and (shown.question.key in plan_day_module._SITUATIONAL_WORDS
+                           or shown.question.kind == 'edit'
+                           or any(plan_day_module._short_reply(o.label) == short for o in shown.question.options)))
+    ctx.consent = bool(plan_day_module.edit_turn_requested(turn))
+
+
+async def answer_pure_acceptance(ctx: TurnContext) -> AsyncIterator[dict]:
+    """プランへの「それで」「OK」に、登録の案内で返す。"""
+    turn, shown = ctx.turn, ctx.shown
+    if shown and shown.status == 'ok' and ctx.accepted_spec is None and pure_acceptance(turn.user_text):
+        yield sse_event('token', TokenEvent(text=(
+            'Then this is your plan. You can save it with “Save this plan” in the sheet.' if turn.lang == 'en'
+            else 'では、このプランで。シートの「このプランを登録」で残せます。')))
+        yield done_event()
+
+
+async def read_pending_intake(ctx: TurnContext) -> None:
+    """聞き取りカードへの答え（ctx.intake_payload）と、保留していたプラン依頼の再開（ctx.resume）を読む。"""
+    turn, settings, talk = ctx.turn, ctx.settings, ctx.talk
+    ctx.resume = bool(not ctx.shown and resume_plan_request(turn.user_text, turn.prev_assistant, ctx.lang))
+    # 感想・お礼は聞き取りの答えではない。「それで」「OK」「いつでも」などの進める返事だけは先に読む
+    ctx.intake_payload = None if ctx.force_question or (talk and not (proceed_reply(turn.user_text) or omakase_reply(turn.user_text))) \
+        else await plan_day_module.answer_pending_intake(turn, settings)
+
+
+async def answer_clarification(ctx: TurnContext) -> AsyncIterator[dict]:
+    """聞き取りの途中の説明の返事は、カードを維持して問いを返す（新しいプランは発行しない）。"""
+    turn = ctx.turn
+    clarified = None if ctx.force_question or ctx.intake_payload or turn.intake_question else clarification_payload(ctx.shown, turn.user_text, turn.lang)
+    if clarified is not None:
+        turn.payloads.append(clarified)
+        # 計画60のカードを維持する。説明だけでは新しいプランを発行しない。
+        # 直前の返事で言った問いの文（カードの見出し）は繰り返さない（計画62：「はい」で二重に見えた）
+        said = omit_repeated_pending_question(clarified.question.text, clarified, turn.prev_assistant, turn.lang)
+        yield sse_event('token', TokenEvent(text=said or clarified.question.text))
+        yield done_event()
+
+
+async def reply_to_small_talk(ctx: TurnContext) -> AsyncIterator[dict]:
+    """雑談・相づち・感想に、LLM を1回（重なったら言い換えで1回追加）呼んで返す。"""
+    turn, settings, shown, messages = ctx.turn, ctx.settings, ctx.shown, ctx.messages
+    talk, lang = ctx.talk, ctx.lang
+    delegated = bool(shown and shown.status.startswith('need_') and omakase_reply(turn.user_text))
+    if talk and not ctx.intake_payload and not ctx.choice and not ctx.consent and not ctx.resume and not delegated:
+        if re.fullmatch(r'[A-Za-z]+(?:\s+[A-Za-z]+){0,2}', turn.user_text.strip()):
+            lang = answer_language(turn.prev_assistant) if turn.prev_assistant else turn.lang
+            talk = small_talk_kind(turn.user_text, lang) or talk
+        model = ctx.llm if ctx.llm is not None else models.build_llm(settings)
+        if hasattr(model, 'bind'):
+            model = model.bind(max_tokens=200)
+        recent = assistant_texts(ctx.previous_messages)
+        system_text = SYSTEM_PROMPT + "\n\n" + current_date_block(turn) + "\n\n" + small_talk_instruction(lang)
+        text = ''
+        for _attempt in range(2):
+            reply = await model.ainvoke([SystemMessage(content=system_text), *to_lc_messages(messages)])
+            text = re.sub(r'<think>.*?(?:</think>|$)', '', str(reply.content or ''), flags=re.S).strip()
+            text = strip_history_markers(text, lang)
+            text = grounded_ack(text, turn.user_text, recent, get_planning_data(settings))
+            if text and not repeats_recent(text, recent):
+                break
+            # 計画54：相づちが続くと同じ返事・同じ締めになりやすい。1回だけ言い換えさせ、だめなら重なる文を落とす
+            system_text = (SYSTEM_PROMPT + "\n\n" + small_talk_instruction(lang) + "\n\n"
+                           + small_talk_retry_instruction(recent[-1] if recent else '', lang))
+        if repeats_recent(text, recent):
+            text = drop_recent_sentences(text, recent)
+            if not text or any(reply_key(text) == reply_key(old) for old in recent[-3:]):
+                text = minimal_ack(recent, lang, talk)
+        if settings.answer_check_enabled:
+            checked = await answer_repair.repair_turn_answer(text, turn_sources([], turn.user_text, messages, settings),
+                data=get_planning_data(settings), rewrite_llm=ctx.rewrite_llm or ctx.llm, settings=settings,
+                empty_text=NO_GROUNDED_ANSWER_EN if lang == EN else NO_GROUNDED_ANSWER)
+            if checked is not None:
+                text = checked[0]
+        text = grounded_ack(text, turn.user_text, recent, get_planning_data(settings))
+        text = dedupe_confirmation(answer_repair.dedupe_repeated_answer(text)).strip() or minimal_ack(recent, lang, talk)
+        yield sse_event('token', TokenEvent(text=text))
+        yield done_event()
+
+
+async def read_pending_values(ctx: TurnContext) -> None:
+    """「価値観」の質問への答え、または保留中の聞き取りの答えを読み、プランの payload（ctx.payload）を決める。
+
+    LLM が分類した価値観の答えや、対象を解けた「別のにして」もここで plan_day の検証に通す。
+    """
+    turn, settings, shown = ctx.turn, ctx.settings, ctx.shown
+    force_question = ctx.force_question
+    pending_values = bool(shown and shown.status == "need_question" and shown.question and shown.question.key == "values")
+    if ctx.intake_payload is None and ctx.talk:
+        ctx.intake_payload = await plan_day_module.answer_pending_intake(turn, settings)
+    payload = ctx.intake_payload or (await plan_day_module.answer_pending_values(turn, settings) if pending_values and not force_question else None)
+    if not force_question and payload is None and pending_values and plan_day_module.pending_values_answer_guard(turn):
+
+        model = ctx.llm if ctx.llm is not None else models.build_llm(settings)
+        classified = await classify_values_answer(model, turn.user_text, turn.lang)
+        if classified is not None and classified[0]:
+            likes, dislikes = classified
+            payload = await plan_day_module.apply_pending_values_answer(
+                turn, settings,
+                plan_day_module.PlanAction(kind="set_condition", key="values", value=",".join(likes)), dislikes)
+    # 対象を解けた「別のにして」は LLM に操作を再解釈させず、同じ plan_day の検証を通す。
+    if not force_question and payload is None and shown and shown.status == 'ok':
+        edits = ops_from_text(turn.user_text, turn)
+        if edits and (all(op.op == 'replace' and op.target and op.kind == 'other' for op in edits)
+                      or (len(edits) == 1 and edits[0].op == 'more' and edits[0].when in ('morning', 'afternoon') and not edits[0].kind)):
+            payload = await plan_day_module.run_plan_day(plan_day_module.PlanDayArgs(), turn, settings)
+    ctx.payload = payload
+
+
+async def answer_with_plan(ctx: TurnContext) -> AsyncIterator[dict]:
+    """ここまでの段でプラン（ctx.payload）が決まったときの返事。カード→説明文→done の順。"""
+    payload, turn, settings = ctx.payload, ctx.turn, ctx.settings
+    if payload is not None:
+        yield {"event": "plan", "data": plan_event_data(payload)}
+        text = plan_narration.chat_plan_text(payload, turn, settings)
+        if text:
+            yield sse_event("token", TokenEvent(text=text))
+        highlights: list[Any] = []
+        try:
+            highlights = compute_highlights(text, turn.user_text, lang=turn.lang,
+                                            plan_mode=True, plan_payload=payload)
+        except Exception:
+            logger.exception("highlights: computation failed")
+        logger.info("highlights: %d", len(highlights))
+        yield done_event(highlights=highlights)
