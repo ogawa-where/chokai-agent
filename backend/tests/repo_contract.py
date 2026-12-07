@@ -502,7 +502,33 @@ async def transaction_can_be_nested(r: Repos) -> None:
     assert await r.get_preferences(u.id) == {"x": 1}
 
 
+async def check_constraints_are_enforced(r: Repos) -> None:
+    """models.py の CHECK 制約（users.role・messages.role・conversations.title_source・plan_snapshots.trigger/proposal_no）。"""
+    u = await r.create_user("chk01", "A", "ja")
+    c = await r.create_conversation(u.id, "t")
+    with pytest.raises(IntegrityError, match="ck_users_role_valid"):
+        await r.set_user_role(u.id, "guest")  # type: ignore[arg-type]
+    with pytest.raises(IntegrityError, match="ck_messages_role_valid"):
+        await r.add_message(c.id, "system", "x", {})
+    with pytest.raises(IntegrityError, match="ck_conversations_title_source_valid"):
+        await r.update_conversation(c.id, title_source="bogus")
+    with pytest.raises(IntegrityError, match="ck_plan_snapshots_trigger_valid"):
+        await r.add_snapshot(c.id, {}, {}, None, "bogus", None)
+    with pytest.raises(IntegrityError, match="ck_plan_snapshots_proposal_no_positive"):
+        await r.add_snapshot(c.id, {"proposal_no": 0}, {}, None, "chat", None)
+    # 失敗のあとも続けて使える。違反した書き込みは何も残さない。条件に合わず更新されない行は検査されない
+    assert (await r.get_user(u.id)).role == "member"
+    assert await r.list_messages(c.id) == [] and await r.list_snapshots(c.id) == []
+    assert (await r.get_conversation(c.id)).title_source == "temporary"
+    await r.update_conversation(c.id, title_source="bogus", expected_source=("manual",))  # 当たらない更新
+    await r.update_conversation(MISSING, title_source="bogus")  # 無い会話
+    await r.set_user_role(u.id, "admin")
+    await r.add_message(c.id, "assistant", "x", {})
+    await r.add_snapshot(c.id, {"proposal_no": 2}, {}, None, "undo", None)
+
+
 CONTRACT = [
+    check_constraints_are_enforced,
     transaction_commits_all_writes,
     transaction_rolls_back_all_writes_on_error,
     transaction_survives_a_failed_quiet_write,

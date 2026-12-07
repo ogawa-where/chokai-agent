@@ -53,12 +53,6 @@ def test_model_check_constraints_match_migration_0005():
     assert _model_checks() == expected
 
 
-def test_validate_migration_covers_the_same_checks_as_0005():
-    added = {(t, n, c) for t, n, c in _migration("0005_check_constraints").CHECKS}
-    validated = {(t, n, c) for t, n, c in _migration("0006_validate_checks").VALIDATED}
-    assert validated == added
-
-
 def test_users_role_check_matches_role_type():
     values = set(typing.get_args(Role))
     table, cond = _model_checks()["ck_users_role_valid"]
@@ -74,8 +68,8 @@ def test_every_constraint_and_index_in_models_has_a_name():
             assert i.name is not None, (table.name, i)
 
 
-def test_client_turn_indexes_in_models_match_migration_0007():
-    text = (VERSIONS / "0007_client_turn_indexes.py").read_text(encoding="utf-8")
+def test_client_turn_indexes_in_models_match_migration_0006():
+    text = (VERSIONS / "0006_client_turn_indexes.py").read_text(encoding="utf-8")
     names = {i.name for t in Base.metadata.sorted_tables for i in t.indexes}
     for name in ("uq_messages_client_turn", "ix_messages_client_turn"):
         assert name in names

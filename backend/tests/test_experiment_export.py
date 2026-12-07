@@ -94,7 +94,7 @@ async def test_filters(repos, seeded):
 async def test_undo_and_restore_count_as_operations(repos, seeded):
     a, conv, s3 = seeded['a'], seeded['conv'], seeded['snaps'][-1]
     for kind in ('undo', 'restore'):
-        s = await repos.add_snapshot(conv.id, s3.payload, s3.state, {'kind': kind}, kind, s3.id if kind == 'undo' else None)
+        s = await repos.add_snapshot(conv.id, s3.payload, s3.state, {'kind': kind}, 'undo' if kind == 'undo' else 'plan', s3.id if kind == 'undo' else None)
         await repos.add_event(a.id, conv.id, kind, {'snapshot_id': s.id})
     d = await load_participant(repos, a)
     row = participant_row(d)

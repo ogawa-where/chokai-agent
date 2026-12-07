@@ -142,7 +142,7 @@ def test_snapshot_events_export_and_csv(tmp_path):
         await conversations._save_snapshot(repos, user.id, conv.id, p, 'chat', None, None)
         action = PlanAction(kind='set_condition', key='values', value='view,rest')
         cards = plan(p.plan_state, NOW, fair(DAY), action, data=D)
-        await conversations._save_snapshot(repos, user.id, conv.id, cards, 'action', action, None, answer_via='tap')
+        await conversations._save_snapshot(repos, user.id, conv.id, cards, 'plan', action, None, answer_via='tap')
         st = cards.plan_state.model_copy(deep=True)
         st.conditions.visit_date.value = DAY
         st.conditions.start_time.value = 600

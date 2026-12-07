@@ -1,8 +1,9 @@
-"""値が決まっている列に CHECK 制約を足す（NOT VALID。既存行の検証は 0006）。
+"""値が決まっている列に CHECK 制約を足す（既存行も検証する）。
 
 対象: users.role、messages.role、conversations.title_source、plan_snapshots.trigger・proposal_no。
 追加前に本番 DB の実データを集計し（users 63 行・messages 768 行・conversations 81 行・
 plan_snapshots 324 行）、すべて許す値の中にあることを確かめた。events.kind は増える列なので付けない。
+違反する既存行があると失敗して起動が止まる（研究データは直さない。制約の側を見直す）。
 制約名は models.py の naming_convention（ck_<表>_<名前>）と同じ。op.f() で名前をそのまま使う。
 
 Revision ID: 0005
@@ -34,8 +35,10 @@ CHECKS = [
 def upgrade() -> None:
     op.execute("SET LOCAL lock_timeout = '5s'")
     for table, name, condition in CHECKS:
-        # NOT VALID でも新しい書き込みはすぐ検査される。既存行の検証は 0006
-        op.create_check_constraint(op.f(name), table, condition, postgresql_not_valid=True)
+        # 追加と既存行の検査は 1 文（その間は表への読み書きを待たせる）。env.py は 1 本のトランザクションで
+        # upgrade head を流すので、NOT VALID で足して別の移行で VALIDATE しても、ロックはコミットまで残り得る。
+        # 小さい表（本番で最大 768 行）なので 1 文で足す。大きい表の手順は docs/27 を参照。
+        op.create_check_constraint(op.f(name), table, condition)
 
 
 def downgrade() -> None:
