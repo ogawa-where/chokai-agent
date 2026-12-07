@@ -5,9 +5,10 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from typing import Literal, cast
 
 from app.clients.jma_client import fetch_weather_context
-from app.schemas.plan import Interest, PlanAction, PlanPayload, Question, QuestionOption
+from app.schemas.plan import Interest, InterestTag, PlanAction, PlanPayload, Question, QuestionOption
 from app.usecases.i18n import t as tr
 from app.usecases.pending_reply import clarification_payload, with_pending_card
 from app.usecases.planning.apply.apply_args import apply_args, without_area
@@ -26,6 +27,7 @@ from app.usecases.planning.read.area_mentions import area_mention
 from app.usecases.planning.read.date_proposals import apply_period_chips, carry_period, looks_like_time_proposal
 from app.usecases.planning.read.day_shape import day_shape_actions
 from app.usecases.planning.read.edit_parse import mentioned_activities, mentions
+from app.usecases.planning.read.edit_request import COUNT_PERIODS
 from app.usecases.planning.read.matching import mention_terms
 from app.usecases.planning.read.preference_mentions import INTEREST_WORDS, en_word, mask_place_names
 from app.usecases.planning.read.request_kind import FACT_WORDS, asks_fact_beyond_plan, bare_recommendation, is_question
@@ -54,13 +56,13 @@ async def prepare_shown_names_and_time(ctx: RunContext) -> None:
     # 対話試験 2026-10-19 追加ラウンド：表示名・別名・場所名の中だけのタグ語は好みにしない。
     shown_names: list[str] = []
     for slot in shown.slots if shown else ():
-        activity = data.activities.get(slot.activity_id)  # pyright: ignore[reportArgumentType]
+        activity = data.activities.get(slot.activity_id or '')
         if activity is not None:
             shown_names.extend([slot.title, activity.title, activity.name("en"), *(activity.raw.get("aliases") or [])])
             shown_names.extend(data.sites[sid].name for sid in activity.site_ids if sid in data.sites)
     if shown is not None and shown.status == "need_experience" and shown.question:
         for option in shown.question.options:
-            activity = data.activities.get(option.activity_id)  # pyright: ignore[reportArgumentType]
+            activity = data.activities.get(option.activity_id or '')
             if activity is not None:
                 title_terms, site_terms = mention_terms(activity, data)
                 shown_names.extend(title_terms | site_terms)
@@ -147,7 +149,7 @@ async def prepare_diff_from_prev(ctx: RunContext) -> None:
     normalized = unicodedata.normalize("NFKC", turn.user_text).casefold()
     masked = mask_place_names(normalized)
     # 発話に関心の語がある関心だけを「この発話で言った体験」と数える（LLM が「おすすめ」から滝を推した回を除く。計画30 の実機）
-    added_tags = [tag for tag, i in applied.state.interests.items()
+    added_tags: list[InterestTag] = [tag for tag, i in applied.state.interests.items()
                   if (i.mean > prev.interests.get(tag, Interest()).mean or i.n > prev.interests.get(tag, Interest()).n)
                   and re.search(INTEREST_WORDS[tag][0] + "|" + en_word(INTEREST_WORDS[tag][1]), masked, re.I)]
     ctx.added_tags = added_tags
@@ -171,7 +173,7 @@ async def prepare_experience_choice(ctx: RunContext) -> None:
         if choice is not None:
             applied.state.focus = choice.id
             observe(applied.state, choice.primary_tag, 2.0, W_CHIP)
-            applied.state.interests[choice.primary_tag].avoid = False  # pyright: ignore[reportArgumentType]
+            applied.state.interests[cast(InterestTag, choice.primary_tag)].avoid = False  # observe が同じ鍵で作った直後
             target = choice.id
         elif re.search(r"おまかせ|お任せ|任せ|どれでも|なんでも|何でも|\b(?:surprise me|you choose|up to you|anything|whatever)\b", normalized, re.I):
             target = "omakase"
@@ -190,7 +192,7 @@ async def hold_pending_card(ctx: RunContext) -> PlanPayload | None:
         current = with_pending_card(shown)
         key = current.question.key if current.question else None
         c = applied.state.conditions
-        unresolved = {  # pyright: ignore[reportCallIssue]
+        unresolved = {
             'values': 'values' not in applied.state.asked and not applied.state.chosen_values and not any(h.kind == 'choose' and h.reason == 'values' and h.seq > max((x.seq for x in prev.history), default=0) for h in applied.state.history),
             'visit_date': c.visit_date.value is None,
             'start_time': c.start_time.status in ('default', 'unknown'),
@@ -199,7 +201,7 @@ async def hold_pending_card(ctx: RunContext) -> PlanPayload | None:
             'party': c.party_size.status in ('default', 'unknown'),
             'youngest': c.youngest.status in ('default', 'unknown', 'inferred'),
             'has_car': c.has_car.status in ('default', 'unknown'),
-        }.get(key, False)  # pyright: ignore[reportArgumentType]
+        }.get(key or '', False)
         child_age_due = key != 'youngest' and c.youngest.status == 'inferred' and c.youngest != prev.conditions.youngest
         if unresolved and not child_age_due and not is_question(turn.user_text) and not asks_fact_beyond_plan(turn.user_text):
             payload = current.model_copy(deep=True)
@@ -209,7 +211,8 @@ async def hold_pending_card(ctx: RunContext) -> PlanPayload | None:
                 utterance(payload, prev, now, turn.weather, data, lang, question_text=body, user_text=turn.user_text)
             else:
                 payload = clarification_payload(payload, turn.user_text, lang, kind='choose')
-            turn.payloads.append(payload)  # pyright: ignore[reportArgumentType]
+                assert payload is not None  # kind を渡すので None は返らない
+            turn.payloads.append(payload)
             return payload
     return None
 
@@ -231,14 +234,14 @@ async def ask_experience_or_values(ctx: RunContext) -> PlanPayload | None:
         # 読み取れない語句・日帰りだけ等の案内があるターンは、先にその問い（日付など）へ。価値は条件の前に聞く（安全網）
         # （計画32 の対話の台本 DATE-005・ROB-001：案内が価値の問いのあとで消えた）
         if "values" not in applied.state.asked and not applied.warnings and not applied.hints:
-            payload = PlanPayload(status="need_question", plan_state=applied.state,
-                                  question=values_question(applied.state, data, lang))
+            question = values_question(applied.state, data, lang)
+            payload = PlanPayload(status="need_question", plan_state=applied.state, question=question)
             probe = PlanPayload(status="need_date", plan_state=applied.state, notes=[tr("note.need_date", lang)],
                                 date_chips=render.date_chips(now.date(), from_tomorrow=True, lang=lang))
             apply_period_chips(probe, turn.user_text, args.date_text, now.date(), lang)
             if probe.notes != [tr("note.need_date", lang)]:
                 payload.notes, payload.date_chips = probe.notes, probe.date_chips
-            utterance(payload, prev, now, decision_weather, data, lang, question_text=payload.question.text, user_text=turn.user_text)  # pyright: ignore[reportOptionalMemberAccess]
+            utterance(payload, prev, now, decision_weather, data, lang, question_text=question.text, user_text=turn.user_text)
             turn.payloads.append(payload)
             return payload
     if eligible or (answering_values and intake_active(applied.state) and "experience" not in applied.state.asked):
@@ -259,9 +262,11 @@ async def ask_experience_or_values(ctx: RunContext) -> PlanPayload | None:
                 apply_period_chips(probe, turn.user_text, args.date_text, now.date(), lang)
                 if probe.notes != [tr("note.need_date", lang)]:
                     payload.date_chips, payload.notes = probe.date_chips, probe.notes
-            if answering_values and shown.notes and not payload.notes:  # pyright: ignore[reportOptionalMemberAccess]
-                payload.notes, payload.date_chips = list(shown.notes), list(shown.date_chips)  # pyright: ignore[reportOptionalMemberAccess]
-            utterance(payload, prev, now, decision_weather, data, lang, question_text=payload.question.text, user_text=turn.user_text)  # pyright: ignore[reportOptionalMemberAccess]
+            if answering_values and shown is not None and shown.notes and not payload.notes:
+                payload.notes, payload.date_chips = list(shown.notes), list(shown.date_chips)
+            question = payload.question
+            assert question is not None  # experience.payload は問いを付けて返す
+            utterance(payload, prev, now, decision_weather, data, lang, question_text=question.text, user_text=turn.user_text)
             turn.payloads.append(payload)
             return payload
     ctx.decision_weather = decision_weather
@@ -287,8 +292,8 @@ async def rebuild_plan(ctx: RunContext) -> PlanPayload | None:
     stable = bool(shown and shown.status == 'ok' and shown.date == applied.state.conditions.visit_date.value
                   and logistics_only(prev, applied.state) and not added_tags
                   and not day_shape_actions(request_text, data, prev))
-    if stable:
-        applied.state.day.keep_only = [s.activity_id for s in shown.slots if s.activity_id]  # pyright: ignore[reportOptionalMemberAccess]
+    if stable and shown is not None:  # stable は表示中のプランがあるときだけ真
+        applied.state.day.keep_only = [s.activity_id for s in shown.slots if s.activity_id]
     if weather is not None:
         payload = attach_dismissed(plan(applied.state, now, weather, data=data, lang=lang), data, lang)
     else:
@@ -317,14 +322,16 @@ async def add_one_for_count(ctx: RunContext) -> PlanPayload | None:
     prev, request_text, shown, turn = ctx.prev, ctx.request_text, ctx.shown, ctx.turn
     weather = ctx.weather
     # 時間帯の件数を先に試し、入らないときだけ従来の検証済み代案を返す。
-    count_period = next((key[6:] for key, value in day_shape_actions(request_text)
+    count_period: Literal['morning', 'afternoon'] | None = next((COUNT_PERIODS[key[6:]] for key, value in day_shape_actions(request_text)
                          if key in ('count_morning', 'count_afternoon') and value == '+1'), None)
     if shown and shown.status == 'ok' and count_period and (
             payload.status != 'ok' or sum(x.slot == count_period for x in activities(payload).values())
             <= sum(x.slot == count_period for x in activities(shown).values())):
-        turn.edit = run_edit(EditSpec(op='add_one', when=count_period), prev, shown, now, weather, data, lang)  # pyright: ignore[reportArgumentType]
-        turn.payloads.append(turn.edit.payload)  # pyright: ignore[reportOptionalMemberAccess]
-        return turn.edit.payload  # pyright: ignore[reportOptionalMemberAccess]
+        edit = run_edit(EditSpec(op='add_one', when=count_period), prev, shown, now, weather, data, lang)
+        assert edit is not None  # run_edit は直しの結果を必ず返す
+        turn.edit = edit
+        turn.payloads.append(edit.payload)
+        return edit.payload
     return None
 
 
@@ -426,7 +433,7 @@ async def describe_priority(ctx: RunContext) -> PlanPayload | None:
     requests, shown, turn, weather = ctx.requests, ctx.shown, ctx.turn, ctx.weather
     if shown and shown.status == 'ok' and added_tags and not args.date_text and not args.start_text and not args.end_text:
         # 言った関心（LLM の interest_changes にあるもの）を先に。「hot springs」が滝・湧水（spring）にも当たる
-        focus_tag = next((c.tag for c in args.interest_changes if c.tag in added_tags), added_tags[0])
+        focus_tag = cast(InterestTag, next((c.tag for c in args.interest_changes if c.tag in added_tags), added_tags[0]))
         if [(x.activity_id, x.start) for x in shown.slots] != [(x.activity_id, x.start) for x in payload.slots]:
             # 何を優先して何が変わったか（「温泉・ひと休みを優先して、元滝伏流水をあぽん西浜に替えました（帰着 16:40）。」）
             label = tag_label(data, focus_tag, lang)
@@ -434,9 +441,11 @@ async def describe_priority(ctx: RunContext) -> PlanPayload | None:
         else:
             matched = [x for a, x in activities(payload).items() if focus_tag in {data.activities[a].primary_tag, data.activities[a].secondary_tag}]
             if not matched:
-                turn.edit = run_edit(EditSpec(op='add_one', tags=[focus_tag]), applied.state, shown, now, weather, data, lang)  # pyright: ignore[reportArgumentType]
-                turn.payloads.append(turn.edit.payload)  # pyright: ignore[reportOptionalMemberAccess]
-                return turn.edit.payload  # pyright: ignore[reportOptionalMemberAccess]
+                edit = run_edit(EditSpec(op='add_one', tags=[focus_tag]), applied.state, shown, now, weather, data, lang)
+                assert edit is not None  # run_edit は直しの結果を必ず返す
+                turn.edit = edit
+                turn.payloads.append(edit.payload)
+                return edit.payload
             names = (', ' if lang == 'en' else '、').join(title(x, data, lang) for x in matched)
             label = tag_label(data, focus_tag, lang)
             text = f'{label[:1].upper() + label[1:]} is already in your plan ({names}).' if lang == 'en' else f'{label}の体験はもうプランに入っています（{names}）。'

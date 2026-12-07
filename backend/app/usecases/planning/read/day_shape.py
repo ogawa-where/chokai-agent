@@ -19,7 +19,7 @@ def day_shape_request(text: str) -> bool:
 
 
 def day_shape_actions(text: str, data: PlanningData | None = None, state: PlanState | None = None,
-                       current_slots: dict | None = None) -> list[tuple[str, object]]:
+                       current_slots: dict | None = None) -> list[tuple[str, str | int | bool | list[str] | None]]:
     text = unicodedata.normalize("NFKC", text).lower()
     if is_question(text) or re.search(r"しなくていい|なくていい|入れない|追加しない|増やさない|減らさない|don't|do not|\bnot\b", text):
         return []

@@ -25,17 +25,20 @@ from app.usecases.planning.read.edit_parse import (
 from app.usecases.planning.read.request_kind import lunch_request
 from app.usecases.question_intent import topic
 
+# count_morning / count_afternoon の「morning」「afternoon」部分（一日の形の件数の指定）
+COUNT_PERIODS: dict[str, Literal['morning', 'afternoon']] = {'morning': 'morning', 'afternoon': 'afternoon'}
+
 OpName = Literal['add', 'remove', 'replace', 'move', 'set_start', 'set_end', 'extend_evening', 'more', 'fewer', 'set_lunch', 'keep_only']
 
 
 class PlanEditOp(BaseModel):
     op: OpName
     target: str | None = None
-    with_: str | None = Field(None, alias='with')
+    with_: str | None = Field(default=None, alias='with')
     kind: str | None = None
     when: Literal['morning', 'afternoon', 'evening'] | None = None
     time: str | None = None
-    count: int | None = Field(None, ge=1, le=3)
+    count: int | None = Field(default=None, ge=1, le=3)
     proposal: SkipJsonSchema[EditSpec | None] = None
     model_config = ConfigDict(populate_by_name=True)
 
@@ -243,7 +246,7 @@ def ops_from_text(user_text: str, turn: PlanTurn) -> list[PlanEditOp]:
             out.append(PlanEditOp(op='set_start' if parsed[0] is not None else 'set_end', time=user_text))
         for key, value in day_shape_actions(user_text, data, shown.plan_state, {f'{s.slot}#{i}': a for i, (a, s) in enumerate(activities(shown).items())}):
             if key.startswith('count_'):
-                when = key[6:] if key[6:] in ('morning', 'afternoon') else None
+                when = COUNT_PERIODS.get(key[6:])
                 current = sum(not when or s.slot == when for s in activities(shown).values())
                 delta = 1 if value == '+1' else -1 if value == '-1' else int(value) - current
                 if delta:

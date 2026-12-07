@@ -142,8 +142,8 @@ def remember_intake_names(state: PlanState, text: str, data: PlanningData) -> No
 
 def _ack_intake_names(payload: PlanPayload, before_names: int, data: PlanningData, lang: str) -> None:
     """決定的な回答経路でも、名指しを覚えたことを一文で返す。計画58"""
-    names = [h.target for h in payload.plan_state.history if h.kind == "named" and h.seq > before_names]
-    ack = (" " if lang == "en" else "").join(tr("intake.named_add", lang, title=data.activities[aid].name(lang)) for aid in dict.fromkeys(names))  # pyright: ignore[reportArgumentType]
+    names = [h.target for h in payload.plan_state.history if h.kind == "named" and h.seq > before_names and h.target is not None]
+    ack = (" " if lang == "en" else "").join(tr("intake.named_add", lang, title=data.activities[aid].name(lang)) for aid in dict.fromkeys(names))
     if ack:
         if payload.question:
             prefix = ack + (" " if lang == "en" else "")
@@ -198,10 +198,13 @@ async def answer_intake(turn: PlanTurn, settings: Settings | None, replan: Repla
         return payload
     proceeding = bool(shown and shown.status.startswith("need_") and proceed_reply(turn.user_text))
     if proceeding:
+        assert shown is not None  # proceeding は shown があるときだけ真
         current = with_pending_card(shown)
-        if current.question and DELEGATION.get(current.question.key) == "skip":  # pyright: ignore[reportOptionalMemberAccess]
+        question = current.question
+        if question and DELEGATION.get(question.key) == "skip":
             payload = clarification_payload(shown, turn.user_text, turn.lang, kind="choose")
-            turn.payloads.append(payload)  # pyright: ignore[reportArgumentType]
+            assert payload is not None  # shown があれば確認の payload を返す
+            turn.payloads.append(payload)
             return payload
     delegated = bool(shown and intake_active(shown.plan_state) and shown.status.startswith('need_') and (omakase_reply(turn.user_text) or proceeding))
     action = omakase_action(shown) if delegated else pending_intake_action(turn.plan_payload,turn.user_text,turn.lang,now.date())
@@ -322,7 +325,7 @@ async def _read_pending_answer(turn: PlanTurn, settings: Settings | None, shown:
             original = turn.user_text
             turn.user_text = '、'.join(answers)
             try:
-                payload = await read_pending(turn, settings)
+                payload = await read_pending(turn, settings, replan)
             finally:
                 turn.user_text = original
     if payload is None and shown and shown.status in ('need_question', 'need_date', 'need_time', 'need_experience') and intake_active(shown.plan_state):
@@ -344,13 +347,14 @@ async def _apply_pending_action(turn: PlanTurn, settings: Settings | None, shown
         payload = await build_plan(state,action,now=now,settings=settings,lang=turn.lang)
     _ack_intake_names(payload, before_names, data, turn.lang)
     if delegated:
+        assert shown is not None  # delegated は shown があるときだけ真
         if payload.status == 'need_experience':
-            payload.notes, payload.date_chips = list(shown.notes), list(shown.date_chips)  # pyright: ignore[reportOptionalMemberAccess]
+            payload.notes, payload.date_chips = list(shown.notes), list(shown.date_chips)
         else:
-            carry_period(shown, payload, turn.lang)  # pyright: ignore[reportArgumentType]
-        chosen = next((o.label for o in shown.question.options if o.action == action), '') if shown.question else ''  # pyright: ignore[reportOptionalMemberAccess]
+            carry_period(shown, payload, turn.lang)
+        chosen = next((o.label for o in shown.question.options if o.action == action), '') if shown.question else ''
         if action.key == 'visit_date':
-            chosen = next((c.label for c in shown.date_chips if c.date.isoformat() == action.value), str(action.value))  # pyright: ignore[reportOptionalMemberAccess]
+            chosen = next((c.label for c in shown.date_chips if c.date.isoformat() == action.value), str(action.value))
             if turn.lang == 'en' and action.value == now.date().isoformat():
                 chosen = f"today, {now.strftime('%b')} {now.day}"
         if chosen and action.kind != "skip_question" and action.value != "omakase" and action.chip_id != "omakase":
@@ -433,10 +437,11 @@ async def apply_pending_values_answer(
             payload.question.text = payload.question.lead + tr('values.cards_after_ack', turn.lang)
     payload = await finalize_turn_question(payload, turn, settings)
     shown = turn.plan_payload
+    assert shown is not None  # 聞き取りの答えは表示中のカードがあるときだけ読む
     if payload.status == "need_experience":
-        payload.notes, payload.date_chips = list(shown.notes), list(shown.date_chips)  # pyright: ignore[reportOptionalMemberAccess]
+        payload.notes, payload.date_chips = list(shown.notes), list(shown.date_chips)
     else:
-        carry_period(shown, payload, turn.lang)  # pyright: ignore[reportArgumentType]
+        carry_period(shown, payload, turn.lang)
     turn.payloads.append(payload)
     return payload
 

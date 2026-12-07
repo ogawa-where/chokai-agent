@@ -3,7 +3,7 @@ import re
 import unicodedata
 from datetime import datetime
 
-from app.schemas.plan import PlanAction
+from app.schemas.plan import Effort, PlanAction
 from app.usecases.i18n import t
 from app.usecases.pending_reply import clarification_payload, question, with_pending_card
 from app.usecases.planning.apply.condition_phrases import earlier_end, phrase_matches
@@ -197,7 +197,8 @@ async def read_pending(turn, settings, replan: Replan):
         args = PlanDayArgs()
         effort = re.fullmatch(r"(easy|normal|active)(?: walking)?(?:,? please)?[.!]*", text.strip(), re.I)
         if effort:
-            args.effort = EffortArg(value={'active':'hard', 'normal':'normal', 'easy':'easy'}[effort[1].lower()], evidence=text)  # pyright: ignore[reportArgumentType]
+            efforts: dict[str, Effort] = {'active': 'hard', 'normal': 'normal', 'easy': 'easy'}
+            args.effort = EffortArg(value=efforts[effort[1].lower()], evidence=text)
         if end is not None:
             # 条件だけ更新し、まだ答えていない問いを保つ（B2 と同じカード）。
             payload = with_pending_card(shown).model_copy(deep=True)

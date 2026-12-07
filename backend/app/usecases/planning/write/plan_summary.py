@@ -146,13 +146,15 @@ def plan_block_text(p: PlanPayload, state: PlanState, data: PlanningData, lang: 
     if p.status == "day_over" and day_over_is_today(p):
         lines.append("- 日付: 今日（行程の時間は過ぎた。プランは無い。別の日が要る）")
     elif p.status == "day_over":
-        lines.append(f"- 日付: {md_label(p.date)}（その日は出発が遅く組めない。プランは無い。出発を早めるか別の日が要る）")  # pyright: ignore[reportArgumentType]
+        assert p.date is not None  # day_over・ok のプランには日付がある
+        lines.append(f"- 日付: {md_label(p.date)}（その日は出発が遅く組めない。プランは無い。出発を早めるか別の日が要る）")
     elif p.status == "need_time" and p.date is not None:
         lines.append(f"- 日付: {md_label(p.date)}（出発時刻を聞いている。プランはまだ無い）")
     elif p.status != "ok":
         lines.append("- 日付: 未定（プランはまだ無い）")
     else:
-        lines.append(f"- 日付: {md_label(p.date)}／地域: {p.area.name if p.area else 'なし'}")  # pyright: ignore[reportArgumentType]
+        assert p.date is not None
+        lines.append(f"- 日付: {md_label(p.date)}／地域: {p.area.name if p.area else 'なし'}")
     pre = [f"{a.label}:{a.value_label}{'(仮)' if a.inferred else ''}"
            for a in p.assumptions if a.key not in ("visit_date", "weather")]
     if pre:

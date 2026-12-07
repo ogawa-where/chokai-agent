@@ -5,12 +5,13 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from app.schemas.plan import InterestTag
 from app.usecases.planning.read.condition_mentions import DAY_TRIP_ONLY
 from app.usecases.planning.read.matching import has_negative_cue
 from app.usecases.planning.read.request_kind import QUESTION
 from app.usecases.text import nfkc
 
-INTEREST_WORDS = {
+INTEREST_WORDS: dict[InterestTag, tuple[str, str]] = {
     "mountain": ("山|登山|山歩き|登[りるれろ]|のぼ[りるれろ]", r"hik(?:e|ing)|mountain|summit"),
     "wetland_forest": ("森|湿原|ブナ|林|紅葉", "forest|wetland|beech|woods|autumn leaves|fall colors"),
     "water": ("水|湧水|滝|海|川|池", "water|spring|waterfall|sea|coast|lake"),
@@ -45,7 +46,7 @@ _WISH_CUE = (r"見たい|行きたい|入りたい|食べたい|歩きたい|楽
              r"\b(?:would like|'d like|hoping|hope to|looking forward|keen on|interested in)\b")
 
 
-def explicit_preference_phrase(tag: str, user_text: str, lang: str = "ja", wish: bool = False) -> str:
+def explicit_preference_phrase(tag: InterestTag, user_text: str, lang: str = "ja", wish: bool = False) -> str:
     """明示の好みの語句（「もっと滝を」「温泉が好き」）を発話の文の部分から取る（計画15）。
 
     タグの語と好みの合図（もっと・好き…。wish=True なら「見たい・行きたい」も）が同じ文の部分にあるものだけ。
@@ -61,7 +62,7 @@ def explicit_preference_phrase(tag: str, user_text: str, lang: str = "ja", wish:
     return ""
 
 
-def explicit_interest_mentions(user_text: str, lang: str = "ja") -> list[tuple[str, str]]:
+def explicit_interest_mentions(user_text: str, lang: str = "ja") -> list[tuple[InterestTag, str]]:
     """対話試験 2026-10-19 追加ラウンド：明示の好みだけをチップ相当で拾う。
 
     日本語は体験名を除いた文の部分一致、英語は空白を保ち語境界で照合する。
@@ -77,7 +78,7 @@ def explicit_interest_mentions(user_text: str, lang: str = "ja") -> list[tuple[s
             if (lang != "en" and re.search(ja, text)) or re.search(en_word(en), text)]
 
 
-def wish_interest_mentions(user_text: str, lang: str = "ja") -> list[str]:
+def wish_interest_mentions(user_text: str, lang: str = "ja") -> list[InterestTag]:
     """「〜を見たい・行きたい」の願望だけの関心（明示の好みの合図が無いもの）。推定の重みで観測する。"""
     text = mask_place_names(nfkc(user_text).lower()).strip()
     if QUESTION.search(text) or DAY_TRIP_ONLY.search(text) or "日帰り" in text:

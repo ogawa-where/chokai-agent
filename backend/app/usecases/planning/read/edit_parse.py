@@ -3,11 +3,12 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Sequence
 from functools import cache
 
 from pydantic import BaseModel, Field
 
-from app.schemas.plan import PlanPayload
+from app.schemas.plan import InterestTag, PlanPayload
 from app.usecases.caveats import EN_PLACE_ALIASES
 from app.usecases.pending_reply import question
 from app.usecases.planning.core.dates import SunTimes, kanji_to_int, parse_time_text
@@ -16,7 +17,7 @@ from app.usecases.planning.read.matching import evidence_ok, kana, mention_fold,
 from app.usecases.planning.read.preference_mentions import INTEREST_WORDS, mask_place_names
 from app.usecases.planning.read.request_kind import NO, YES, short_reply
 
-NATURE_TAGS = ('wetland_forest', 'water', 'mountain')
+NATURE_TAGS: tuple[InterestTag, ...] = ('wetland_forest', 'water', 'mountain')
 class EditContext(BaseModel):
     shown_ids: list[str]
     shown_titles: dict[str, str]
@@ -30,7 +31,7 @@ def _norm(text: str) -> str:
     return unicodedata.normalize('NFKC', text).casefold()
 
 
-def mentioned_tags(text: str) -> list[str]:
+def mentioned_tags(text: str) -> list[InterestTag]:
     t = mask_place_names(_norm(text))
     if re.search(r'自然|アウトドア|\b(?:nature|outdoors?)\b', t):
         return list(NATURE_TAGS)
@@ -39,7 +40,7 @@ def mentioned_tags(text: str) -> list[str]:
             or (tag == 'onsen' and '入浴' in t)]
 
 
-def _matches(act, tags: list[str]) -> bool:
+def _matches(act, tags: Sequence[str]) -> bool:
     return not tags or bool({act.primary_tag, act.secondary_tag} & set(tags))
 
 
@@ -357,7 +358,9 @@ def edit_answer(shown: PlanPayload, text: str) -> EditSpec | None:
     yes = word in YES
     for i, option in enumerate(q.options):
         if option.action.kind == 'edit' and (word == option.label.casefold() or (yes and i == 0)):
-            return EditSpec.loads(option.action.value)  # pyright: ignore[reportArgumentType]
+            value = option.action.value
+            assert isinstance(value, str)  # edit の選択肢は EditSpec.dumps() の文字列を持つ
+            return EditSpec.loads(value)
     return None
 
 
