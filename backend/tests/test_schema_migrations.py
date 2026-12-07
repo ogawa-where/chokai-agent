@@ -72,3 +72,11 @@ def test_every_constraint_and_index_in_models_has_a_name():
             assert c.name is not None, (table.name, c)
         for i in table.indexes:
             assert i.name is not None, (table.name, i)
+
+
+def test_client_turn_indexes_in_models_match_migration_0007():
+    text = (VERSIONS / "0007_client_turn_indexes.py").read_text(encoding="utf-8")
+    names = {i.name for t in Base.metadata.sorted_tables for i in t.indexes}
+    for name in ("uq_messages_client_turn", "ix_messages_client_turn"):
+        assert name in names
+        assert f'"{name}"' in text

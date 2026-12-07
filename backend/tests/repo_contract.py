@@ -10,7 +10,7 @@ import datetime as dt
 
 import pytest
 
-from app.crud.repos import Repos
+from app.crud.repos import DuplicateTurn, Repos
 
 T0 = dt.datetime(2026, 10, 17, 9, 0, tzinfo=dt.UTC)
 MISSING = 10**9  # どの実装でも使われない id
@@ -354,8 +354,24 @@ async def conversation_titles_and_deletion(r: Repos) -> None:
     assert {s.id for s in await r.list_user_snapshots(user.id)} == {snap.id, deleted_snap.id}
 
 
+async def duplicate_turn_is_rejected(r: Repos) -> None:
+    u = await r.create_user("turn-contract", "A", "ja")
+    c = await r.create_conversation(u.id, "turn")
+    meta = {"client_turn_id": "same", "turn_scope": f"{u.id}:new"}
+    await r.add_message(c.id, "user", "hello", meta)
+    with pytest.raises(DuplicateTurn):
+        await r.add_message(c.id, "user", "hello", meta)
+    assert len(await r.list_messages(c.id)) == 1
+    # 失敗のあとも続けて使える。turn_scope の無い発話、assistant の発話、別の client_turn_id は対象外
+    await r.add_message(c.id, "user", "legacy", {"client_turn_id": "same"})
+    await r.add_message(c.id, "user", "legacy", {"client_turn_id": "same"})
+    await r.add_message(c.id, "assistant", "answer", meta)
+    await r.add_message(c.id, "user", "other", {**meta, "client_turn_id": "other"})
+    assert len(await r.list_messages(c.id)) == 5
+
 
 CONTRACT = [
+    duplicate_turn_is_rejected,
     conversation_titles_and_deletion,
     admin_roles_settings_and_activity,
     client_turn_lookup_is_owned_and_cross_conversation,

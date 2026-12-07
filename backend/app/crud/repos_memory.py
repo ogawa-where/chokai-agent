@@ -17,6 +17,7 @@ from app.crud.repos import (
     AdminUserRow,
     ConversationItemRow,
     ConversationRow,
+    DuplicateTurn,
     EventRow,
     MessageRow,
     Role,
@@ -195,7 +196,13 @@ class MemoryRepos:
     async def add_message(
         self, conversation_id: int, role: str, content: str, meta: dict
     ) -> MessageRow:
-        """発話を追加して返す（meta は複製して保存する）。"""
+        """発話を追加して返す（meta は複製して保存する）。利用者の発話で meta に turn_scope と client_turn_id があり、同じ組の発話が保存済みなら DuplicateTurn。"""
+        turn = (meta.get("turn_scope"), meta.get("client_turn_id"))
+        if role == "user" and None not in turn and any(
+            m.role == "user" and (m.meta.get("turn_scope"), m.meta.get("client_turn_id")) == turn
+            for m in self._messages.values()
+        ):
+            raise DuplicateTurn(f"同じ発話を保存済み: {turn[1]}")
         row = MessageRow(
             self._id("msg"), conversation_id, role, content, _now(), copy.deepcopy(meta)
         )

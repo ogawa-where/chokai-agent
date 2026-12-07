@@ -98,7 +98,26 @@ class Conversation(Base):
 
 class Message(Base):
     __tablename__ = "messages"
-    __table_args__ = (CheckConstraint("role IN ('user', 'assistant')", name="role_valid"),)
+    __table_args__ = (
+        CheckConstraint("role IN ('user', 'assistant')", name="role_valid"),
+        # 同じ client_turn_id・同じ turn_scope の利用者の発話は 1 件だけ（再送の二重保存を DB で止める）。
+        # turn_scope を meta に書くのは再送対策の呼び出し側。書かない発話（過去の行を含む）は対象外
+        Index(
+            "uq_messages_client_turn",
+            text("(meta->>'turn_scope')"),
+            text("(meta->>'client_turn_id')"),
+            unique=True,
+            postgresql_where=text(
+                "role = 'user' AND meta->>'turn_scope' IS NOT NULL AND meta->>'client_turn_id' IS NOT NULL"
+            ),
+        ),
+        # find_message_by_client_turn_id の検索用
+        Index(
+            "ix_messages_client_turn",
+            text("(meta->>'client_turn_id')"),
+            postgresql_where=text("meta->>'client_turn_id' IS NOT NULL"),
+        ),
+    )
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id"), index=True)
     role: Mapped[str] = mapped_column(String(16))
