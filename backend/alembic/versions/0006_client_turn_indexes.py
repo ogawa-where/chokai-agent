@@ -6,8 +6,8 @@ ix_messages_client_turn は find_message_by_client_turn_id（meta->>'client_turn
 messages は小さい表（本番で 768 行）なので通常の CREATE INDEX（書き込みを数ミリ秒止める）。
 大きくなった表で作り直すときは docs/27 の CONCURRENTLY の手順に従う。
 
-Revision ID: 0007
-Revises: 0006
+Revision ID: 0006
+Revises: 0005
 """
 from __future__ import annotations
 
@@ -15,8 +15,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision = "0007"
-down_revision = "0006"
+revision = "0006"
+down_revision = "0005"
 branch_labels = None
 depends_on = None
 
