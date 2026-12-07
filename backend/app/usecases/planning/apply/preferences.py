@@ -435,6 +435,7 @@ def _day_shape(env: _ActionEnv) -> ActionResult:
     st, res, action, data, lang, current_slots = env.st, env.res, env.action, env.data, env.lang, env.current_slots
     k = env.action.kind
     key, value = action.key, action.value
+    assert key is not None  # _set_condition_action の振り分けで key は決まっている
     d = st.day
     if key == "pace":
         if value not in (None, "slow", "normal", "full"):
@@ -494,7 +495,7 @@ def _day_shape(env: _ActionEnv) -> ActionResult:
         d.lunch_spot = None
     res.change_note = t("change.day." + key, lang)
     if key == "lunch_position":
-        res.change_note = t("change.day.lunch_position_to", lang, position=t("lunch.position."+(value or "between"),lang))
+        res.change_note = t("change.day.lunch_position_to", lang, position=t("lunch.position." + str(value or "between"), lang))
     elif key in ("count_morning", "count_afternoon"):
         period=key[6:]
         res.change_note = t("change.day.count",lang,period=t("slot."+period,lang),count=d.counts[period])
@@ -590,30 +591,72 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
 
 
 
+def _set_toggle_condition(st: PlanState, res: ActionResult, key: str, value, lang: str) -> ActionResult:
+    """天気・見ごろ優先・前と同じ場所・予約・クマの答え（条件の値は動かさず、履歴だけ残す）。"""
+    if key == "weather_mode":
+        if value not in ("rain", "fair", "auto"):
+            raise ActionError("invalid weather mode")
+        st.weather_mode = value
+        if value != "auto":
+            st.learned["rain_outdoor"] = value == "fair"
+    elif key in ("peak_first", "avoid_previous"):
+        setattr(st, key, coerce_bool(value, lang))
+        st.learned[key] = getattr(st, key)
+    else:
+        aid = st.focus or next(iter(st.pinned.values()), None)
+        if value == "drop" and aid:
+            st.dismissed = [d for d in st.dismissed if d.id != aid] + [Dismissed(id=aid, reason="booking" if key == "booking" else "none")]
+            st.pinned = {slot: a for slot, a in st.pinned.items() if a != aid}
+            if st.focus == aid:
+                st.focus = None
+        elif value not in ("keep", "drop"):
+            raise ActionError("invalid focus answer")
+    push_history(st, "set_condition", key, None, str(value))
+    res.change_note = None
+    return res
+
+
+def _set_visit_date(st: PlanState, res: ActionResult, value, today: Date, lang: str) -> bool:
+    """訪問日を決める。日付が曖昧で候補を出すときは True（履歴は積まない）。"""
+    c = st.conditions
+    choices = ambiguous_date_choices(value, today) if isinstance(value, str) else []
+    if choices:
+        st.pending_date_choices = choices
+        return True
+    d = None
+    if isinstance(value, str):
+        try:
+            d = Date.fromisoformat(value)
+        except ValueError:
+            d = parse_date_text(value, today)
+    if d is None:
+        raise ActionError(t("err.date", lang, v=repr(value)))
+    st.pending_date_choices = []
+    changed = d != c.visit_date.value
+    c.visit_date.value, c.visit_date.status = d, "confirmed"
+    st.excluded_areas = []
+    res.change_note = t("change.date", lang, date=md_label(d, lang))
+    if changed:
+        # 設計書 2026-10-17 §5.3：日付が変わったら固定は前の日のもの。外し、出発時刻の聞き返しも新しい日でやり直す
+        had_pins = bool(st.pinned)
+        st.pinned = {}
+        st.prompted_time = False
+        if "stay" in st.asked:
+            # 計画36：滞在の札で決めた出発・終わりは前の日のもの（今日の「今から」など）。新しい日で聞き直す
+            # （聞き取りの間は滞在の問い、そのあとは今までの出発の選び方）。黙って前の日の時刻を残さない
+            # 計画71 R7：滞在の札で決めたときだけ。「13時になりそう」と言った時刻は前の日のものではない
+            if any(h.kind == "stay" for h in st.history):
+                c.start_time, c.end_time = type(c.start_time)(), type(c.end_time)()
+            st.asked = [k for k in st.asked if k not in ("stay", "start_time")]
+        if had_pins:
+            res.change_note += t("change.pins_removed", lang)
+    return False
+
+
 def set_condition(st: PlanState, res: ActionResult, key: str, value, today: Date, lang: str = "ja") -> ActionResult:
     c = st.conditions
     if key in ("weather_mode", "peak_first", "avoid_previous", "booking", "bear"):
-        if key == "weather_mode":
-            if value not in ("rain", "fair", "auto"):
-                raise ActionError("invalid weather mode")
-            st.weather_mode = value
-            if value != "auto":
-                st.learned["rain_outdoor"] = value == "fair"
-        elif key in ("peak_first", "avoid_previous"):
-            setattr(st, key, coerce_bool(value, lang))
-            st.learned[key] = getattr(st, key)
-        else:
-            aid = st.focus or next(iter(st.pinned.values()), None)
-            if value == "drop" and aid:
-                st.dismissed = [d for d in st.dismissed if d.id != aid] + [Dismissed(id=aid, reason="booking" if key == "booking" else "none")]
-                st.pinned = {slot: a for slot, a in st.pinned.items() if a != aid}
-                if st.focus == aid:
-                    st.focus = None
-            elif value not in ("keep", "drop"):
-                raise ActionError("invalid focus answer")
-        push_history(st, "set_condition", key, None, str(value))
-        res.change_note = None
-        return res
+        return _set_toggle_condition(st, res, key, value, lang)
     if key == "values":
         if value == "omakase":
             st.chosen_values = []
@@ -626,37 +669,8 @@ def set_condition(st: PlanState, res: ActionResult, key: str, value, today: Date
         push_history(st, "choose", "omakase" if value == "omakase" else str(value), "values", None)
         res.change_note = None
     elif key == "visit_date":
-        choices = ambiguous_date_choices(value, today) if isinstance(value, str) else []
-        if choices:
-            st.pending_date_choices = choices
+        if _set_visit_date(st, res, value, today, lang):
             return res
-        d = None
-        if isinstance(value, str):
-            try:
-                d = Date.fromisoformat(value)
-            except ValueError:
-                d = parse_date_text(value, today)
-        if d is None:
-            raise ActionError(t("err.date", lang, v=repr(value)))
-        st.pending_date_choices = []
-        changed = d != c.visit_date.value
-        c.visit_date.value, c.visit_date.status = d, "confirmed"
-        st.excluded_areas = []
-        res.change_note = t("change.date", lang, date=md_label(d, lang))
-        if changed:
-            # 設計書 2026-10-17 §5.3：日付が変わったら固定は前の日のもの。外し、出発時刻の聞き返しも新しい日でやり直す
-            had_pins = bool(st.pinned)
-            st.pinned = {}
-            st.prompted_time = False
-            if "stay" in st.asked:
-                # 計画36：滞在の札で決めた出発・終わりは前の日のもの（今日の「今から」など）。新しい日で聞き直す
-                # （聞き取りの間は滞在の問い、そのあとは今までの出発の選び方）。黙って前の日の時刻を残さない
-                # 計画71 R7：滞在の札で決めたときだけ。「13時になりそう」と言った時刻は前の日のものではない
-                if any(h.kind == "stay" for h in st.history):
-                    c.start_time, c.end_time = type(c.start_time)(), type(c.end_time)()
-                st.asked = [k for k in st.asked if k not in ("stay", "start_time")]
-            if had_pins:
-                res.change_note += t("change.pins_removed", lang)
     elif key == "party_children":
         if c.youngest.value == "none":
             c.youngest.status = "default"

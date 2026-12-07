@@ -1,7 +1,7 @@
 """編集の依頼を発話から読む（操作の型と、文から操作を取り出す関数）。実行は run/plan_edit.py。"""
 import re
 import unicodedata
-from typing import Literal
+from typing import Any, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.json_schema import SkipJsonSchema
@@ -104,8 +104,29 @@ _NO_LUNCH = re.compile(
     r'|\b(?:no lunch|skip (?:the |a )?lunch|skipping lunch|without (?:a )?lunch|(?:don.t|do not) need (?:a )?lunch|no need for lunch|(?:drop|remove|cut) (?:the )?lunch)\b')
 
 
-def ops_from_text(user_text: str, turn: PlanTurn) -> list[PlanEditOp]:
+_CONTINUE = object()  # 段が結果を返さずに次の段へ進むときの印（None も正当な結果なので別に持つ）
+
+
+class _OpsRun:
+    """ops_from_text の各段が共有する入力と途中の値。段が書いた値を、あとの段が読む。"""
+
+    def __init__(self, user_text: str, turn: PlanTurn) -> None:
+        self.user_text = user_text
+        self.turn = turn
+        self.clause: Any = None
+        self.current: Any = None
+        self.data: Any = None
+        self.op: Any = None
+        self.shown: Any = None
+        self.target: Any = None
+        self.text: Any = None
+        self.when: Any = None
+
+
+def _ops_clauses_and_special(r: _OpsRun) -> Any:
+    """文を句に分けて別々に読む再帰、境目・無い種類・昼・時間帯などの決まった言い回しを読む。"""
     from app.catalog.activity_store import get_planning_data
+    clause, current, data, op, shown, target, text, turn, user_text, when = r.clause, r.current, r.data, r.op, r.shown, r.target, r.text, r.turn, r.user_text, r.when
     shown = turn.latest or turn.plan_payload
     if not shown or shown.status != 'ok':
         return []
@@ -187,6 +208,20 @@ def ops_from_text(user_text: str, turn: PlanTurn) -> list[PlanEditOp]:
         return [PlanEditOp(op='add', kind='short_walk', when='afternoon' if re.search(r'午後|afternoon', text) else None)]
     if re.search(r'水辺.*(?:休む|休憩).*足せ|\badd\b.*relax by the water', text):
         return [PlanEditOp(op='add', kind='water_break')]
+    r.clause = clause
+    r.current = current
+    r.data = data
+    r.op = op
+    r.shown = shown
+    r.target = target
+    r.text = text
+    r.when = when
+    return _CONTINUE
+
+
+def _ops_conditions(r: _OpsRun) -> Any:
+    """昼・ゆっくり・件数・入れ替えなど、言い回しごとの操作を読む。"""
+    clause, current, data, op, shown, target, text, turn, user_text, when = r.clause, r.current, r.data, r.op, r.shown, r.target, r.text, r.turn, r.user_text, r.when
     out = []
     if re.search(r'減ら|少なく|絞って|多すぎる|ゆとりを|ゆったりにしたい|詰まっている|詰め込みすぎ|\bfewer\b|cut (?:down )?(?:the number of (?:places|stops)|a bit|back)|a bit less|drop one|trim the plan|make it (?:lighter|less packed)|too many places|scale back|remove one stop|remove the last detour', text):
         out.append(PlanEditOp(op='fewer'))
@@ -248,10 +283,26 @@ def ops_from_text(user_text: str, turn: PlanTurn) -> list[PlanEditOp]:
             if key.startswith('count_'):
                 when = COUNT_PERIODS.get(key[6:])
                 current = sum(not when or s.slot == when for s in activities(shown).values())
-                delta = 1 if value == '+1' else -1 if value == '-1' else int(value) - current
+                delta = 1 if value == '+1' else -1 if value == '-1' else int(cast(str | int, value)) - current
                 if delta:
                     out.append(PlanEditOp(op='more' if delta > 0 else 'fewer', count=min(3, abs(delta)), when=when))
     return out
+    r.clause = clause
+    r.current = current
+    r.op = op
+    r.target = target
+    r.when = when
+    return _CONTINUE
+
+
+def ops_from_text(user_text: str, turn: PlanTurn) -> list[PlanEditOp]:
+
+    r = _OpsRun(user_text, turn)
+    for step in (_ops_clauses_and_special, _ops_conditions,):
+        result = step(r)
+        if result is not _CONTINUE:
+            return result
+    raise AssertionError("最後の段（_ops_conditions）は必ず結果を返す")
 
 
 def edit_context(shown, turn):
