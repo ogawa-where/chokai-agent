@@ -4,7 +4,9 @@ from test_plan52_edit_ops import turn as base_turn
 from test_planning_edit_engine import D
 
 from app.core.settings import Settings
-from app.usecases.chat_turn import build_graph, edit_requested, initial_state
+from app.usecases.chat_turn import edit_requested
+from app.usecases.chat_turn.agent_graph import build_graph
+from app.usecases.chat_turn.graph_state import initial_state
 from app.usecases.plan_day import PlanDayArgs, normal_plan_readers, recognized_plan_request, run_plan_day
 from app.usecases.planning.edit_ops import PlanEditOp, ops_from_text, run_plan_edit
 from app.usecases.planning.edits import activities
@@ -268,7 +270,7 @@ async def test_relaxed_afternoon_without_afternoon_keeps_morning_duration():
 async def test_unchanged_time_acknowledges_the_condition(lang, op, route):
     from test_planning_edit_engine import run, setup
 
-    from app.usecases.chat_turn import _chat_plan_text
+    from app.usecases.chat_turn.plan_narration import chat_plan_text
     from app.usecases.planning.edits import clock
     t = base_turn(shown=run(setup(540), lang=lang), lang=lang)
     before = t.plan_payload
@@ -281,7 +283,7 @@ async def test_unchanged_time_acknowledges_the_condition(lang, op, route):
     before.change_note = ''
     p = await run_plan_day(PlanDayArgs(), t) if route == 'plan_day' else run_plan_edit([PlanEditOp(op=op, time=t.user_text)], t)
     assert p.slots == before.slots
-    answer = _chat_plan_text(p, t, Settings())
+    answer = chat_plan_text(p, t, Settings())
     assert when in answer
     assert (p.departure.time if op == 'set_start' else p.return_leg.time) in answer
     assert ('itinerary stays' if lang == 'en' else '行程はそのまま') in answer
@@ -333,7 +335,7 @@ def test_name_origin_eval_allows_factual_uncertainty_but_rejects_edit_refusal():
 def test_already_timely_edit_keeps_slots_without_replanning(monkeypatch, lang):
     from test_planning_edit_engine import run, setup
 
-    from app.usecases.chat_turn import _chat_plan_text
+    from app.usecases.chat_turn.plan_narration import chat_plan_text
     shown = run(setup(540), lang=lang)
     assert shown.return_leg and shown.return_leg.time < '16:00'
     t = base_turn(shown=shown, lang=lang, text='Back by 16:00' if lang == 'en' else '帰りは16時までにしたい')
@@ -348,7 +350,7 @@ def test_already_timely_edit_keeps_slots_without_replanning(monkeypatch, lang):
     t2 = base_turn(shown=p, lang=lang, text=t.user_text, previous=p.change_note)
     again = run_plan_edit([], t2)
     assert '16:00' in again.edit_result['reply']
-    assert '16:00' in _chat_plan_text(again, t2, Settings())
+    assert '16:00' in chat_plan_text(again, t2, Settings())
     assert not again.question
 
 @pytest.mark.parametrize('text', ['でも写真を撮りに出かけちゃう。午後の温泉は外して', "But I'll always go out for a photo. Remove the last stop.", '何分かかる？午後の温泉は外して', 'Should we leave? Remove the last stop.'])

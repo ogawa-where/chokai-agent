@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from app.usecases.chat_turn import tool_combo_hint
+from app.usecases.chat_turn.prompt_blocks import tool_combo_hint
 
 JA_SEARCH = "※ 雰囲気・景色などの説明は search_knowledge で補えます。"
 JA_GREP = "※ 予約・料金・電話などの諸元は grep_knowledge で確かめられます。"

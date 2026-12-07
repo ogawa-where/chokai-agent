@@ -17,7 +17,7 @@ from test_planning_edit_engine import NOW, D
 
 from app.core.settings import Settings
 from app.schemas.plan import Interest, Origin
-from app.usecases.chat_turn import _chat_plan_text
+from app.usecases.chat_turn.plan_narration import chat_plan_text
 from app.usecases.plan_day import PlanDayArgs, PlanTurn, lunch_request, run_plan_day, strip_change_log
 from app.usecases.planning.edit_ops import near_sea, ops_from_text, run_plan_edit
 from app.usecases.planning.edit_parse import EditSpec
@@ -42,7 +42,7 @@ def _sentences(text):
 async def _say(shown, wx, text, lang='ja', prev=''):
     t = PlanTurn(plan_payload=shown, user_text=text, now=NOW, weather=wx, lang=lang, prev_assistant=prev)
     p = await run_plan_day(PlanDayArgs(), t)
-    return p, _chat_plan_text(p, t, Settings())
+    return p, chat_plan_text(p, t, Settings())
 
 
 @pytest.fixture
@@ -130,10 +130,10 @@ def test_change_log_never_reaches_the_reply(two_named):
     payload = shown.model_copy(deep=True)
     payload.change_note = '温泉・ひと休みを多めにしました（プランは変わりませんでした）'
     t = PlanTurn(plan_payload=shown, user_text='温泉がいいな', now=NOW, weather=wx)
-    reply = _chat_plan_text(payload, t, Settings())
+    reply = chat_plan_text(payload, t, Settings())
     assert reply and not LOG.search(reply)
     payload.edit_result = {'reply': '滝・湧水・海を多めにしました、温泉・ひと休みを多めにしました（プランは変わりませんでした）。眺海の湯を外しました。'}
-    assert _chat_plan_text(payload, t, Settings()) == '眺海の湯を外しました。'
+    assert chat_plan_text(payload, t, Settings()) == '眺海の湯を外しました。'
 
 
 # --- 2. 名指しの追加は名前と理由・その場所への入れ替え ------------------------------------------

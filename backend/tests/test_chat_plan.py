@@ -497,7 +497,7 @@ async def test_request_and_question_rebuild_once_then_at_most_two_searches(store
     assert len(store_mototaki.search_calls) + len(store_mototaki.grep_calls) == 2
     assert len(store_mototaki.grep_calls) == 1  # grep もプランのあとに使える
     # 2回目の検索のあとは POST_PLAN_INSTRUCTION（検索は終わり）。3回目は実行せず同じ指示を返す
-    from app.usecases.chat_turn import POST_PLAN_INSTRUCTION
+    from app.usecases.prompts.answer import POST_PLAN_INSTRUCTION
 
     last = llm.seen_messages[-1]
     blocked = [m for m in last if getattr(m, "tool_call_id", None) == "call_s3"]
@@ -1079,19 +1079,19 @@ async def test_ok_plan_discards_llm_text_even_after_search(store):
 @pytest.mark.asyncio
 async def test_not_grounded_fact_is_dropped(store, monkeypatch):
     """根拠のない事実は残さない（設計書 2026-10-18 §4.2）。"""
-    from app.usecases import chat_turn as ct
+    from app.usecases.chat_turn import answer_repair, constants
 
     async def not_grounded(text, sources, **kw):
-        return ct.FACT_NOT_GROUNDED, ["not_grounded"]
+        return constants.FACT_NOT_GROUNDED, ["not_grounded"]
 
-    monkeypatch.setattr(ct, "repair_turn_answer", not_grounded)
+    monkeypatch.setattr(answer_repair, "repair_turn_answer", not_grounded)
     t = turn()
     llm = ScriptedChatModel(script=[SEARCH_STEP, {"preamble": FACT, **NEED_DATE_STEP}, {"content": " "}])
     events = await collect(messages=[{"role": "user", "content": S044}], llm=llm, store=store, plan_turn=t,
                            settings=Settings(answer_check_enabled=True))
     (rep,) = only(events, "answer_replace")
     assert rep["text"] == plan_answer_text(t.latest, S044) and rep["reasons"] == ["plan_updated"]
-    assert ct.FACT_NOT_GROUNDED not in rep["text"]
+    assert constants.FACT_NOT_GROUNDED not in rep["text"]
 
 
 @pytest.mark.asyncio
@@ -1108,7 +1108,7 @@ async def test_fact_before_need_date_english(store):
 
 def test_keeps_fact_before_question_rules():
     """聞き返しの前に事実を残す条件を検証する（設計書 2026-10-18 §4.2）。"""
-    from app.usecases.chat_turn import keeps_fact_before_question
+    from app.usecases.chat_turn.answer_repair import keeps_fact_before_question
 
     need = PlanPayload(status="need_date", plan_state=state(DAY))
     ok = shown(state(DAY))
@@ -1136,13 +1136,14 @@ def test_keeps_fact_before_question_rules():
 async def test_review_question_appends_day_trip_hint(store, monkeypatch, replace, msg, lang, hint):
     """対話試験 2026-10-19：照合後の最終回答にも説明を一度だけ付ける。"""
     from app.usecases import chat_turn
+    from app.usecases.chat_turn import answer_repair, caveat_notes
 
     async def repair(*args, **kwargs):
         return ('Checked fact.', ['assertion']) if replace else None
 
-    monkeypatch.setattr(chat_turn, 'repair_turn_answer', repair)
-    monkeypatch.setattr(chat_turn, '_caveats_apply', lambda *args: True)
-    monkeypatch.setattr(chat_turn, 'caveat_block', lambda *args: 'Safety caveat.')
+    monkeypatch.setattr(answer_repair, 'repair_turn_answer', repair)
+    monkeypatch.setattr(caveat_notes, 'caveats_apply', lambda *args: True)
+    monkeypatch.setattr(caveat_notes, 'caveat_block', lambda *args: 'Safety caveat.')
     st, p = _shown_turn()
     t = turn(lang=lang)
     llm = ScriptedChatModel(script=[Q_STEP, {'content': 'Original fact.'}])
@@ -1179,7 +1180,7 @@ async def test_shown_plan_does_not_consult_plan_first_detector(store, monkeypatc
     def unexpected(_):
         raise AssertionError("表示済みプランでは日時付き旅行判定を呼ばない")
 
-    monkeypatch.setattr("app.usecases.chat_turn.wants_plan_first", unexpected)
+    monkeypatch.setattr("app.usecases.chat_turn.model_choice.wants_plan_first", unexpected)
     llm = ScriptedChatModel(script=[SEARCH_STEP, {"content": ANSWER}])
     await collect(messages=[{"role": "user", "content": "Can we go on the 25th?"}],
                   llm=llm, store=store, plan_turn=turn(plan_payload=shown(state(DAY))))

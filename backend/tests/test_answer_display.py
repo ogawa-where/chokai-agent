@@ -9,6 +9,7 @@ from app.crud.repos_memory import MemoryRepos
 from app.routers import chat as chat_router
 from app.usecases import accounts, chat_turn, conversations
 from app.usecases.answer_display import clean_english_answer
+from app.usecases.chat_turn import answer_repair
 
 
 @pytest.mark.parametrize(('text', 'expected'), [
@@ -41,7 +42,7 @@ async def test_final_display_and_saved_answer_cleaned_after_checks(monkeypatch, 
         checked.append(text)
         return (repaired, ['place_name']) if repair else None
 
-    monkeypatch.setattr(chat_turn, 'repair_turn_answer', check)
+    monkeypatch.setattr(answer_repair, 'repair_turn_answer', check)
     class Graph:
         async def astream_events(self, *args, **kwargs):
             yield {'event': 'on_chat_model_stream', 'run_id': 'answer',

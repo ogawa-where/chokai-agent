@@ -160,7 +160,7 @@ async def test_change_line_compares_with_the_saved_payload():
 
 
 def test_current_date_uses_jst_and_keeps_fixed_prompt():
-    from app.usecases.chat_turn import current_date_block
+    from app.usecases.chat_turn.prompt_blocks import current_date_block
     from app.usecases.prompts.system import SYSTEM_PROMPT, build_system_prompt
     turn = PlanTurn(now=datetime(2026, 11, 7, 15, tzinfo=UTC))
     assert current_date_block(turn) == '今日は2026年11月8日（日）（日本時間）'

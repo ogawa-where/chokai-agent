@@ -11,7 +11,7 @@ from app.core.settings import Settings
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import PlanAction, PlanState
 from app.usecases import conversations
-from app.usecases.chat_turn import _chat_plan_text
+from app.usecases.chat_turn.plan_narration import chat_plan_text
 from app.usecases.plan_day import PlanTurn
 from app.usecases.planning import voi
 from app.usecases.planning.dates import JST
@@ -118,7 +118,7 @@ def test_chat_premise_before_snapshot_and_events():
         before = initial()
         p,_ = finish(before)
         turn = PlanTurn(plan_state=before,now=NOW,lang='en')
-        text = _chat_plan_text(p,turn,Settings())
+        text = chat_plan_text(p,turn,Settings())
         assert text.startswith('I planned this for traveling by car')
         assert 'premise_shown' in p.plan_state.asked
         repos = MemoryRepos()

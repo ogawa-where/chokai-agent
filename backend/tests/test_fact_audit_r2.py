@@ -35,7 +35,8 @@ from app.usecases.answer_check import (
     replace_internal_ids,
     split_sentences,
 )
-from app.usecases.chat_turn import EN_NAME_RULES, english_turn_block, recheck_instruction
+from app.usecases.chat_turn.prompt_blocks import EN_NAME_RULES, english_turn_block
+from app.usecases.chat_turn.recheck import recheck_instruction
 from app.usecases.contact_check import fix_contacts, short_label
 from app.usecases.prompts import SYSTEM_PROMPT
 from tests.chat_fakes import ScriptedChatModel, collect, only

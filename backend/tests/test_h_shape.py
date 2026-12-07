@@ -1,7 +1,7 @@
 """対話試験 2026-10-19 E5: H型の事前 grep 判定を純粋テストで固定する。"""
 import pytest
 
-from app.usecases.chat_turn import h_shape_head
+from app.usecases.chat_turn.prompt_blocks import h_shape_head
 
 
 @pytest.mark.parametrize("text,expected", [

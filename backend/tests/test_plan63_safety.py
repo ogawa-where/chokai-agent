@@ -61,7 +61,7 @@ async def test_pending_turn_is_unchanged():
 @pytest.mark.parametrize('status', ['need_date', 'ok'])
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 async def test_non_question_result_starts_with_safety(monkeypatch, status, lang):
-    from app.usecases.chat_turn import _chat_plan_text
+    from app.usecases.chat_turn.plan_narration import chat_plan_text
     text = '獅子ヶ鼻湿原を一人で早朝に散策したい'
     payload = PlanPayload(status=status, plan_state=PlanState(intake=True),
                           question=Question(key='party', text='何人ですか？', options=[]) if status == 'ok' else None)
@@ -76,7 +76,7 @@ async def test_non_question_result_starts_with_safety(monkeypatch, status, lang)
     result = await p.run_plan_day(p.PlanDayArgs(), turn, settings)
     expected = safety_prefix(text, NOW, DATA, lang, solo_time=True)
     assert result.notes[0] == expected
-    answer = _chat_plan_text(result, turn, settings)
+    answer = chat_plan_text(result, turn, settings)
     assert answer.startswith(expected)
     assert answer.count(expected) == 1
 
