@@ -3,8 +3,8 @@ import pytest
 from planning_fakes import fair
 from test_planning_edit_engine import DAY, NATURE, NOW, D, run, setup
 
+from app.usecases.planning.edit_ops import run_edit
 from app.usecases.planning.edit_parse import EditSpec
-from app.usecases.planning.edits import run_edit
 from app.usecases.planning.plan_view import activities
 
 

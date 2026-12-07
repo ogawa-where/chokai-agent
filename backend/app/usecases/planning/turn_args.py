@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Literal
@@ -14,6 +15,7 @@ from app.schemas.plan import VALUE_IDS, Chip, Effort, InterestTag, PlanPayload, 
 from app.schemas.weather import WeatherContext
 
 if TYPE_CHECKING:
+    from app.core.settings import Settings
     from app.usecases.planning.edits import EditOutcome
 
 
@@ -156,6 +158,11 @@ def normalize_punctuation(text: Any) -> Any:
     if not isinstance(text, str):
         return text
     return _FULLWIDTH_PUNCT.sub(lambda m: '。' if (m[1] or m[2]) == '．' else '、', text)
+
+
+# run_plan_day と同じ形の呼び出し。聞き取りの答えの後処理が、条件を当てた turn で組み直しを呼び戻すために受け取る
+# （intake_turn が run_plan_day を import しないで済むように、run_plan_day 側から渡す）
+Replan = Callable[[PlanDayArgs, 'PlanTurn', 'Settings | None'], Awaitable[PlanPayload]]
 
 
 @dataclass

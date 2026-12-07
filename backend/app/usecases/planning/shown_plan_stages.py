@@ -10,7 +10,7 @@ from app.clients.jma_client import fetch_weather_context
 from app.schemas.plan import PlanAction, PlanPayload
 from app.usecases.consultation_answers import rebuild_areas
 from app.usecases.i18n import t as tr
-from app.usecases.planning import directions
+from app.usecases.planning import directions, engine
 from app.usecases.planning.change_notes import logistics_note
 from app.usecases.planning.condition_mentions import _DAY_TRIP_ONLY, car_mention
 from app.usecases.planning.condition_phrases import condition_only, read_conditions
@@ -26,17 +26,17 @@ from app.usecases.planning.edit_parse import (
     parse_edit,
     resolve_reference,
 )
-from app.usecases.planning.edit_read import PlanEditOp, _from_spec
+from app.usecases.planning.edit_read import PlanEditOp, _from_spec, absent_kind_removal, boundary_request, ops_from_text
 from app.usecases.planning.edit_read import _context as edit_context
 from app.usecases.planning.edit_reply import edit_answer
-from app.usecases.planning.edits import EditOutcome, push_edit
+from app.usecases.planning.edits import EditOutcome
 from app.usecases.planning.engine import plan
 from app.usecases.planning.evidence import evidence_ok
 from app.usecases.planning.origin import destination_phrase, same_point, stated_destination, stated_origin
 from app.usecases.planning.plan_readers import _only_date_changed, normal_plan_readers, recognized_plan_request
 from app.usecases.planning.plan_view import activities
 from app.usecases.planning.preference_mentions import _named_effort
-from app.usecases.planning.preferences import _push_history
+from app.usecases.planning.preferences import _push_history, push_edit
 from app.usecases.planning.request_kind import (
     _NO,
     _YES,
@@ -60,7 +60,7 @@ async def redirect_shown_plan(ctx: RunContext) -> PlanPayload | None:
         selected = directions.direction(turn.user_text)
         if selected:
             weather = turn.weather if turn.weather is not None else await fetch_weather_context(settings=s)
-            payload = directions.rebuild(shown, selected, now, weather, data, lang)
+            payload = engine.rebuild_for_direction(shown, selected, now, weather, data, lang)
             turn.payloads.append(payload)
             return payload
         if (not directions.direction(turn.user_text) and not mentioned_activities(turn.user_text, data)
@@ -92,7 +92,6 @@ async def edit_shown_plan(ctx: RunContext) -> PlanPayload | None:
     args, data, lang, now = ctx.args, ctx.data, ctx.lang, ctx.now
     prev, s, shown, turn = ctx.prev, ctx.s, ctx.shown, ctx.turn
     spec = None
-    from app.usecases.planning.edit_read import absent_kind_removal, boundary_request, ops_from_text
     condition_turn = bool(stated_destination(turn.user_text, data, lang)) or (condition_only(turn.user_text, now.date()) and not is_question(turn.user_text))
     direct_ops = [] if condition_turn else ops_from_text(turn.user_text, turn)
     mixed_conditions = bool(direct_ops and read_conditions(turn.user_text))
@@ -116,8 +115,6 @@ async def edit_shown_plan(ctx: RunContext) -> PlanPayload | None:
             and not condition_turn
             and (mixed_conditions or direct_edit or not normal_plan_readers(turn))):
         # 計画52：表示中の行程への操作は同じ検証・返答の入口を通す。
-        from app.usecases.planning.edit_ops import run_plan_edit
-        from app.usecases.planning.edit_read import ops_from_text
         edit_ops = ops_from_text(turn.user_text, turn)
         if not edit_ops:
             for name in ('start', 'end'):

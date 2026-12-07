@@ -5,9 +5,9 @@ from __future__ import annotations
 import re
 from datetime import datetime
 
-from app.catalog.activity_store import PlanningData, get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
-from app.schemas.plan import PlanAction, PlanPayload, PlanState, ValueId
+from app.schemas.plan import PlanAction, PlanPayload, ValueId
 from app.usecases.i18n import t as tr
 from app.usecases.pending_reply import pending_answer
 from app.usecases.planning.condition_mentions import (
@@ -20,11 +20,10 @@ from app.usecases.planning.condition_mentions import (
 from app.usecases.planning.date_proposals import carry_period
 from app.usecases.planning.dates import JST, find_date_phrases
 from app.usecases.planning.engine import build_plan, plan
-from app.usecases.planning.evidence import evidence_ok
 from app.usecases.planning.origin import stated_origin
-from app.usecases.planning.preferences import _push_history, apply_value_words, choose_values
+from app.usecases.planning.preferences import apply_value_words
 from app.usecases.planning.question_turn import finalize_turn_question
-from app.usecases.planning.turn_args import Applied, PlanDayArgs, PlanTurn
+from app.usecases.planning.turn_args import PlanTurn
 from app.usecases.planning.value_mentions import _OMAKASE_VALUES, _mask_value_names, value_mentions
 from app.usecases.text import nfkc
 
@@ -102,36 +101,3 @@ async def apply_pending_values_answer(
     turn.payloads.append(payload)
     return payload
 
-
-def _apply_values(args: PlanDayArgs, out: Applied, state: PlanState, text: str, lang: str, data: PlanningData, *,
-                  explicit: bool) -> None:
-    likes, dislikes = value_mentions(text, lang)
-    for item in args.values:
-        evidence = _mask_value_names(item.evidence, data).strip()
-        if _OMAKASE_VALUES.search(item.evidence or ""):
-            # 「おまかせで」から価値を推さない（計画32 の対話の台本 EXP-003：「景色を大事にしますね」と出た）
-            out.dropped.append("values:" + item.value)
-            continue
-        if (item.value in (likes if item.direction == "like" else dislikes) or item.value in value_mentions(item.evidence, lang)[item.direction != "like"]) and evidence_ok(item.evidence, text) and evidence and evidence_ok(evidence, _mask_value_names(text, data)):
-            dest = likes if item.direction == "like" else dislikes
-            if item.value not in dest:
-                dest.append(item.value)
-        else:
-            out.dropped.append("values:" + item.value)
-    if explicit and (likes or _OMAKASE_VALUES.search(text)):
-        out.state.chosen_values = []
-        if likes:
-            choose_values(out.state, likes[:2], source="text")
-        if "values" not in out.state.asked:
-            out.state.asked.append("values")
-        _push_history(out.state, "choose", ",".join(likes[:2]) or "omakase", "values", None)
-        if dislikes:
-            apply_value_words(out.state, [], dislikes, source="text")
-    else:
-        recent = [h for h in out.state.history if h.seq > max((h.seq for h in state.history), default=0) and h.kind == "value" and h.reason == "refine"]
-        observed = {h.target for h in recent}
-        apply_value_words(out.state, [v for v in likes if v not in observed],
-                          [v for v in dislikes if v not in observed], source="refine")
-        for value in likes:
-            if value not in out.state.chosen_values and len(out.state.chosen_values) < 2:
-                out.state.chosen_values.append(value)

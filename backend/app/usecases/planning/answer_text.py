@@ -12,16 +12,16 @@ from app.usecases.answer_display import clean_english_answer
 from app.usecases.i18n import t as tr
 from app.usecases.planning.condition_request import kept_condition_reason
 from app.usecases.planning.context import PlanContext
+from app.usecases.planning.context import active as intake_active
 from app.usecases.planning.date_proposals import _ASK_DATE_NOTES, _ASK_TIME_NOTES, day_over_is_today
 from app.usecases.planning.dates import JST, md_label
 from app.usecases.planning.edit_parse import mentioned_activities
-from app.usecases.planning.edits import is_edit_turn
 from app.usecases.planning.gates import evening_ok
-from app.usecases.planning.intake import active as intake_active
 from app.usecases.planning.intake_read import has_interest_words
 from app.usecases.planning.name_match import _kana, _mention_fold, _mention_terms
 from app.usecases.planning.peak import append_answer
 from app.usecases.planning.plan_view import activities, title
+from app.usecases.planning.preferences import is_edit_turn
 
 SLOT_JA = {"morning": "午前", "lunch": "昼", "afternoon": "午後"}  # LLM 向けの要約（日本語のまま）
 

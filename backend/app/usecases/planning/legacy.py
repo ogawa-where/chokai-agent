@@ -17,10 +17,30 @@ MOVED_MODULES = {}
 
 # 旧モジュール名 -> {旧い名前: (いまのモジュール, いまの名前)}（モジュールごと移ったうえで、名前だけ別の所へ行ったもの）
 ALIASES = {
+    "directions": {
+        "rebuild": [
+            "engine",
+            "rebuild_for_direction"
+        ]
+    },
     "edit_ops": {
         "_from_spec": [
             "edit_read",
             "_from_spec"
+        ]
+    },
+    "edits": {
+        "describe_change": [
+            "plan_view",
+            "describe_change"
+        ],
+        "run_edit": [
+            "edit_ops",
+            "run_edit"
+        ],
+        "title": [
+            "plan_view",
+            "title"
         ]
     }
 }

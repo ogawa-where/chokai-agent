@@ -7,7 +7,7 @@ import re
 
 from app.schemas.plan import PlanPayload, PlanTraceRow
 from app.usecases.i18n import t
-from app.usecases.planning import edits, plan_view
+from app.usecases.planning import plan_view, preferences
 from app.usecases.planning.context import PlanContext
 from app.usecases.planning.dates import JST
 from app.usecases.planning.gates import evening_ok
@@ -135,7 +135,7 @@ def plan_thought(payload: PlanPayload, previous: PlanPayload | None, trace: list
         return None
     p = payload
     rows, add = _writer(p, lang, avoid)
-    if edits.is_edit_turn(p):
+    if preferences.is_edit_turn(p):
         _edit(p, previous, data, lang, add)
     elif p.status == 'ok':
         if p.first_ok or previous is None or previous.status != 'ok':

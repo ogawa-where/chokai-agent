@@ -12,8 +12,8 @@ from app.usecases.planning.apply_args import apply_args
 from app.usecases.planning.context import Hit, PlanContext
 from app.usecases.planning.dates import JST
 from app.usecases.planning.engine import plan
-from app.usecases.planning.experience import unavailable_reason
 from app.usecases.planning.preferences import apply_action
+from app.usecases.planning.render import unavailable_reason
 
 DATA = get_planning_data()
 NOW = datetime(2026, 10, 31, 8, tzinfo=JST)

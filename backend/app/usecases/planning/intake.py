@@ -1,27 +1,29 @@
 """Pure, localized intake utterances and natural option answers."""
 import re
+from collections import Counter
 
-from app.schemas.plan import VALUE_IDS, PlanAction, Question, QuestionOption
+from app.schemas.plan import VALUE_IDS, PlanAction, PlanState, Question, QuestionOption
 from app.usecases.caveats import is_present, required_caveats
 from app.usecases.i18n import t
 from app.usecases.pending_reply import conditional_consultation
 from app.usecases.planning import render, verify
-from app.usecases.planning.context import PlanContext
-from app.usecases.planning.dates import hm, weekday_ja
+from app.usecases.planning.assemble import AssembleResult
+from app.usecases.planning.context import PlanContext, active, tag_label
+from app.usecases.planning.dates import clock_label, weekday_ja
 from app.usecases.planning.edit_parse import mentioned_activities
 from app.usecases.planning.intake_read import remark_ack, remarks
+from app.usecases.planning.intake_read import topic as read_topic
 from app.usecases.planning.origin import (
     is_closed_origin_question,
     outside_destination,
     state_origin_label,
     stated_origin,
 )
+from app.usecases.planning.preferences import has_weak_member
+from app.usecases.planning.render import build_slots
+from app.usecases.planning.voi import matters
 
 KEYS = {"visit_date", "start_time", "party", "party_size", "youngest", "has_car", "effort", "interest", "values"}
-
-
-def active(state):
-    return state.intake and "intake_done" not in state.asked
 
 
 def fill_answers(q, lang):
@@ -53,12 +55,6 @@ def date_label(d, lang):
     if lang == "en":
         return f"{('Mon','Tue','Wed','Thu','Fri','Sat','Sun')[d.weekday()]}, {('Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec')[d.month-1]} {d.day}"
     return f"{d.month}月{d.day}日（{weekday_ja(d)}）"
-
-
-def clock(n, lang):
-    if lang == "en":
-        return hm(n)
-    return f"{n//60}時" + ("半" if n%60 == 30 else f"{n%60}分" if n%60 else "")
 
 
 def safety_prefix(user_text, now, data, lang="ja", *, solo_time=False, answer=""):
@@ -93,7 +89,7 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
     for key in (() if stay_answer else ("start_time", "end_time")):
         v, prev = getattr(c, key), getattr(old, key)
         if v != prev and v.value is not None:
-            value = clock(v.value, lang)
+            value = clock_label(v.value, lang)
             if key == "end_time" and c.visit_date.value:
                 ctx = PlanContext.build(data, st, now, weather)
                 if v.value == ctx.sun.sunset:
@@ -209,8 +205,7 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
                    else joined + " — got it." if lang == "en" else joined.removesuffix("ですね") + "ですね。")
         if re.search(r"温泉|hot springs?", user_text, re.I) and not any(re.search(r"温泉|hot springs?", a.name(lang), re.I) for a in data.activities.values()):
             ack += "温泉に入る体験は候補にありません。" if lang != "en" else " There are no hot spring bathing experiences in the options."
-    from app.usecases.planning.intake_read import topic  # 上の topic（ループの変数）と同名のため、ここで束縛し直す
-    interest = topic(user_text)
+    interest = read_topic(user_text)
     word = {"のぼりたい": "山に登りたい", "登りたい": "山に登りたい"}.get(interest[0], interest[0]) if interest else ""
     if re.search(r'nature', user_text, re.I):
         word = 'Nature and quiet places' if re.search(r'quiet', user_text, re.I) else 'Nature'
@@ -388,3 +383,99 @@ def first_premise(payload, before, data, lang="ja"):
 
 def skip_requested(text):
     return bool(re.fullmatch(r"(?:決めずに進め(?:る|てください)|skip(?: this)? for now)[。.!！]*", text.strip(), re.I))
+
+
+def question(state: PlanState, res: AssembleResult | None, ctx: PlanContext, lang: str = "ja") -> Question | None:
+    """Ask one useful, previously unasked condition; persist its key in this conversation."""
+    c = state.conditions
+    mountain = state.interests.get("mountain")
+    # 計画67：子どもの同行は人数・年齢を確定しない。
+    party_options = []
+    for size, label_key, adults_only in (
+        (1, "solo", True), (2, "two", True), (3, "group", True), (None, "children", False),
+    ):
+        items = ([{"key": "party_size", "value": size}] if size is not None
+                 else [{"key": "party_children", "value": True}])
+        if adults_only:
+            items.append({"key": "youngest", "value": "none"})
+        party_options.append((PlanAction(kind="set_conditions", items=items),
+                              t(f"question.party_{label_key}", lang)))
+    voi = state.intake and "voi" in state.asked
+    if voi:
+        party_options[3] = (party_options[3][0], t("voi.children", lang))
+        for key in ("older", "wheelchair"):
+            items = [{"key": "has_75plus" if key == "older" else "wheelchair", "value": True},
+                     {"key": "youngest", "value": "none"}]
+            party_options.append((PlanAction(kind="set_conditions", items=items), t("voi." + key, lang)))
+    agentq = voi and "agentq" in state.asked
+    if voi and not agentq and c.effort.status == "inferred" and c.effort.value == "easy":
+        if has_weak_member(state):
+            for marker in ("effort", "premise:effort", "skip:effort:weakest_member"):
+                if marker not in state.asked:
+                    state.asked.append(marker)
+    candidates = [
+        ("party", c.party_size.status == "default" and c.youngest.status == "default", party_options),
+        ("youngest", c.youngest.status == "inferred" or (
+            c.youngest.status == "default" and (c.party_size.status == "confirmed" or "party_children" in state.asked) and "party" in state.asked
+            and (not state.intake or "party_children" in state.asked)),
+         [(v, t(f"youngest.{v}", lang)) for v in ("preschool", "elementary_low", "elementary_high", "junior_high_plus")]),
+        ("party_size", "party_children" in state.asked and c.youngest.status == "confirmed"
+         and c.party_size.status == "default",
+         [(n, t("val.people", lang, n=n)) for n in (1, 2, 3, 4, 5)]),
+        ("has_car", c.has_car.status == "default",
+         [(True, t("question.car_yes", lang)), (False, t("question.car_no", lang))]),
+        ("effort", c.effort.status == "default" and (state.intake or (mountain is not None and mountain.mean > 0 and not mountain.avoid)),
+         [(v, t(f"effort.{v}", lang)) for v in ("easy", "normal", "hard")]),
+    ]
+    counts = Counter(tag for a in ctx.data.activities.values()
+                     if res is None or res.plan is None or ctx.data.site_of(a).area == res.plan.area
+                     for tag in (a.primary_tag, a.secondary_tag) if tag is not None)
+    tags = sorted(counts, key=lambda tag: (-counts[tag], tag))[:4]
+    candidates.append(("interest", (not state.intake or "experience" not in state.asked) and not any(i.n > 0 or i.mean != 0 or i.avoid for i in state.interests.values()),
+                       [(tag, tag_label(ctx.data, tag, lang)) for tag in tags]))
+    for key, needed, options in candidates:
+        if agentq and key in ("has_car", "effort", "interest"):
+            continue
+        if needed and key not in state.asked and options:
+            if voi and key in ("has_car", "effort", "interest"):
+                ask, reason = matters(state, key, ctx.now, ctx.weather, ctx.data)
+                if not ask:
+                    state.asked.append(key)
+                    if key != "interest":
+                        state.asked.append("premise:" + key)
+                    state.asked.append(f"skip:{key}:{reason}")
+                    continue
+            state.asked.append(key)
+            q = Question(key=key, text=t(f"question.{key}", lang), options=[
+                QuestionOption(label=label, action=(value if isinstance(value, PlanAction)
+                    else PlanAction(kind="set_condition", key=key, value=value)))
+                for value, label in options])
+            from app.usecases.planning.intake import fill_answers
+            fill_answers(q, lang)
+            if voi and key == "party":
+                q.text = t("voi.party", lang)
+                for option, name in zip(q.options[4:], ("older", "wheelchair")):
+                    option.answer = t("voi.answer_" + name, lang)
+            if state.intake and key in ("effort", "interest"):
+                q.options.append(QuestionOption(label=t("intake.skip", lang), answer=t("answer.skip", lang), skip=True,
+                    action=PlanAction(kind="skip_question", key=key)))
+            if state.intake and key == "effort":
+                q.text = t("intake.effort", lang)
+            return q
+    if not active(state) and res and res.plan and "lunch" not in state.asked:
+        row = next((x for x in build_slots(res, ctx, lang) if x.lunch), None)
+        options = row.lunch.options if row else []
+        if len({o.spot_name for o in options if o.spot_name}) >= 2:
+            return Question(kind="lunch", key="lunch",
+                text="Where would you like to have lunch?" if lang == "en" else "お昼はどのあたりがいいですか？",
+                options=[QuestionOption(label=o.label + (f" ({o.spot_name})" if lang == "en" else f"（{o.spot_name}）") if o.spot_name else o.label,
+                    action=PlanAction(kind="set_condition", key="lunch_position", value=o.position)) for o in options])
+    return None
+
+
+def intake_question(state: PlanState, ctx: PlanContext, lang: str = "ja") -> Question | None:
+    """Ask before assembly, counting interests over all activities."""
+    if state.intake and "values" not in state.asked:
+        from app.usecases.planning.intake import values_question
+        return values_question(state, ctx.data, lang)
+    return question(state, None, ctx, lang)

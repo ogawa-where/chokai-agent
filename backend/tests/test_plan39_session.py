@@ -4,7 +4,7 @@ from planning_fakes import fair
 from test_planning_edit_engine import DAY, NATURE, NOW, D, run, setup
 
 from app.usecases.plan_day import PlanDayArgs, PlanTurn, plan_answer_text, run_plan_day, shown_activity_hint
-from app.usecases.planning.edits import run_edit
+from app.usecases.planning.edit_ops import run_edit
 from app.usecases.planning.plan_view import activities
 
 

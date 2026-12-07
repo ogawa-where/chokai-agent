@@ -4,7 +4,7 @@ import unicodedata
 
 from app.schemas.plan import Origin, PlanAction, Question, QuestionOption
 from app.usecases.places import search_places
-from app.usecases.planning.context import PlanContext
+from app.usecases.planning.context import PlanContext, active, area_name
 from app.usecases.planning.dates import JST
 from app.usecases.planning.gates import blueline_closed
 from app.usecases.planning.out_of_area import known_place, outside_origin, refusal
@@ -58,7 +58,6 @@ def resolve_place(text, data, lang='ja'):
         names = [o.label, re.split('「',o.label)[0], *re.findall('「([^」]+)」',o.label), EN_ORIGINS.get(o.id,''), o.name_en, *o.aliases]
         if text == o.id or any(n == fold_kana_drop_michinoeki(s) for s in names if s):
             return Origin(kind='station',ref=o.id,label=((f'{text} ({origin_label(o,lang)})' if lang == 'en' else f'{text}（{origin_label(o,lang)}）') if n != fold_kana_drop_michinoeki(origin_label(o,lang)) and n in {fold_kana_drop_michinoeki('遊佐'), fold_kana_drop_michinoeki('象潟'), fold_kana_drop_michinoeki('にかほ市'), fold_kana_drop_michinoeki('Sakata'), fold_kana_drop_michinoeki('Yuza'), fold_kana_drop_michinoeki('Kisakata')} else origin_label(o,lang)),lat=o.lat,lon=o.lon)
-    from app.usecases.planning.preferences import area_name
     sites = sorted(data.sites.values(),key=lambda site:site.id)
     matches = [site for site in sites if text==site.id or n in {fold_kana_drop_michinoeki(site.name), fold_kana_drop_michinoeki(site.name_en)}]
     if not matches:
@@ -161,7 +160,6 @@ def _origin_phrase(phrase, english, data, lang):
     found = resolve_place(phrase, data, lang)
     if found:
         return found
-    from app.usecases.planning.preferences import area_name
     names = [name for o in data.origins for name in (o.label, re.split('「',o.label)[0], EN_ORIGINS.get(o.id,''))]
     names += [name for site in data.sites.values() for name in (site.name,site.municipality,area_name(data,site.area,lang))]
     n = fold_kana_drop_michinoeki(phrase)
@@ -175,7 +173,6 @@ def _origin_phrase(phrase, english, data, lang):
 
 
 def device_origin(st, here, lang):
-    from app.usecases.planning.intake import active
     if active(st) and st.origin is None and here and 37.5<=here.lat<=41.5 and 138.5<=here.lon<=142.5:
         st.origin = Origin(kind='here', label='your current location' if lang=='en' else '現在地',lat=here.lat,lon=here.lon,status='device')
 

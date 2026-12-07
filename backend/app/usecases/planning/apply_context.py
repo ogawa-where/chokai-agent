@@ -9,7 +9,8 @@ from typing import Any
 
 from app.catalog.activity_store import PlanningData
 from app.schemas.plan import PlanAction, PlanState
-from app.usecases.planning.preferences import ActionError, apply_action, tag_label
+from app.usecases.planning.context import tag_label
+from app.usecases.planning.preferences import ActionError, apply_action
 from app.usecases.planning.turn_args import Applied, PlanDayArgs
 
 logger = logging.getLogger("app.usecases.plan_day")  # ログの名前は分割前のまま

@@ -7,11 +7,14 @@ from app.schemas.plan import PlanAction, Question, QuestionOption
 from app.schemas.weather import WeatherContext
 from app.usecases.planning.context import PlanContext
 from app.usecases.planning.dates import JST, hm, sun_times
-from app.usecases.planning.edit_ops import near_sea, run_plan_edit
+from app.usecases.planning.edit_ops import near_sea, on_route, run_edit, run_plan_edit
 from app.usecases.planning.edit_parse import EditContext, EditSpec, resolve_reference
 from app.usecases.planning.edit_read import PlanEditOp, _from_spec
-from app.usecases.planning.edits import _prepare, push_edit, run_edit
+from app.usecases.planning.edits import _prepare
+from app.usecases.planning.engine import plan
+from app.usecases.planning.lunch import spot_open
 from app.usecases.planning.plan_view import activities, clock, minutes, title
+from app.usecases.planning.preferences import push_edit
 from app.usecases.text import nfkc
 
 
@@ -167,7 +170,6 @@ def sunset_reply(turn, settings=None):
     """夕日を見たい依頼：その日の日の入りに合わせて、日の入りが見える体験を入れる案（延ばす・替える）にする。"""
 
     from app.catalog.activity_store import get_planning_data
-    from app.usecases.planning.engine import plan
     shown = turn.latest or turn.plan_payload
     if not shown or shown.status != 'ok' or not sunset_request(turn.user_text):
         return None
@@ -304,7 +306,6 @@ def contextual_reply(turn, settings=None):
             return food if relevant else ('The materials do not confirm child-friendly meals or seating.' if child and en else '子ども向けの食事や席は資料では確認できません。' if child else 'Prices are not confirmed in the materials.' if en else '値段は資料では確認できません。')
         choices, details = [], []
         spots = sorted(data.lunch_spots.values(), key=lambda s: (not bool(re.search(r'子ども|子供|お子様|座敷|kids?|children|child|tatami' if child else r'安い|円|cheap|yen|affordable', s.food.get(lang, ''), re.I)), s.id))
-        from app.usecases.planning.lunch import on_route, spot_open
         for spot in spots:
             if spot.named_only:
                 continue

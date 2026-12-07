@@ -6,15 +6,18 @@ from __future__ import annotations
 from datetime import datetime
 
 from app.catalog.activity_store import get_planning_data
+from app.clients.jma_client import fetch_weather_context
 from app.core.settings import Settings, get_settings
-from app.schemas.plan import PlanPayload
+from app.schemas.plan import PlanPayload, PlanState
+from app.schemas.weather import WeatherContext
+from app.usecases.planning import intake_turn
 from app.usecases.planning.answer_text import plan_answer_text
 from app.usecases.planning.dates import JST
 from app.usecases.planning.edit_parse import _tags
+from app.usecases.planning.engine import plan
 from app.usecases.planning.evidence import has_negative_cue
 from app.usecases.planning.feedback import eligible, read_preferences, rebuild_preferences
 from app.usecases.planning.intake import safety_prefix
-from app.usecases.planning.intake_turn import answer_pending_intake
 from app.usecases.planning.origin import stated_destination
 from app.usecases.planning.plan_build_stages import (
     add_one_for_count,
@@ -29,6 +32,7 @@ from app.usecases.planning.plan_build_stages import (
     rebuild_plan,
     shown_names_and_time,
 )
+from app.usecases.planning.plan_summary import plan_block_text
 from app.usecases.planning.request_kind import _aversion_request, is_question
 from app.usecases.planning.run_context import RunContext
 from app.usecases.planning.shown_plan_stages import (
@@ -76,6 +80,11 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
                 payload.safety_lead = prefix
                 payload.notes.insert(0, prefix)
     return payload
+
+
+async def answer_pending_intake(turn: PlanTurn, settings: Settings | None = None) -> PlanPayload | None:
+    """聞き取りの途中の答えを読む（読めなければ None）。組み直しが要るときは run_plan_day を呼び戻す。"""
+    return await intake_turn.answer_intake(turn, settings, run_plan_day)
 
 
 async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | None = None) -> PlanPayload:
@@ -172,3 +181,23 @@ _STAGES = (
     compose_change_note,
     describe_priority,
 )
+
+
+async def current_plan_block(state: PlanState, *, now: datetime | None = None,
+                             weather: WeatherContext | None = None,
+                             settings: Settings | None = None,
+                             payload: PlanPayload | None = None, lang: str = "ja") -> str:
+    """今のプランの要約。payload（保存済み snapshot の payload）があればそれを要約し、組み直さない
+    （§4.3：参加者が見たものと一致させる。天気の再取得で変わらない）。
+
+    payload が無いときだけ state から組み直す（eval の stage2 の抽出評価が使う。/chat は payload を渡す）。
+    """
+    s = settings or get_settings()
+    data = get_planning_data(s)
+    if payload is not None:
+        return plan_block_text(payload, payload.plan_state, data, lang)
+    now = (now or datetime.now(JST)).astimezone(JST)
+    if weather is None:
+        weather = await fetch_weather_context(settings=s)
+    p = plan(state, now, weather, data=data)
+    return plan_block_text(p, state, data)

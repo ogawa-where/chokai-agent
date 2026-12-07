@@ -138,8 +138,8 @@ def test_combined_fallback_and_pinned_reduction():
 
 
 def test_lunch_search_and_alternative_replay():
+    from app.usecases.planning.edit_ops import run_edit
     from app.usecases.planning.edit_parse import EditSpec
-    from app.usecases.planning.edits import run_edit
     t = turn()
     for s in t.plan_payload.slots:
         if s.lunch:
@@ -313,7 +313,7 @@ def test_change_description_period_and_order(lang):
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 @pytest.mark.parametrize('failure', ['no_plan', 'day_over', 'unpinned'])
 def test_failed_rebuild_guard_keeps_shown_and_verified_options(monkeypatch, lang, failure):
-    from app.usecases.planning.edits import guard_rebuild, run_edit
+    from app.usecases.planning.edit_ops import guard_rebuild, run_edit
     before = run(setup(540), lang=lang)
     aid = next(iter(activities(before)))
     before.plan_state.pinned['morning'] = aid

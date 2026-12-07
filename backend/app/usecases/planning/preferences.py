@@ -10,15 +10,15 @@
 """
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from datetime import date as Date
 
 from app.core.errors import ChokaiError
 from app.schemas.plan import VALUE_IDS, Dismissed, HistoryEntry, Interest, PlanAction, PlanState, ValueId
-from app.usecases.i18n import T as I18N
 from app.usecases.i18n import t
 from app.usecases.planning.assemble import LIKED_MIN
-from app.usecases.planning.context import DAY_END_MAX, DAY_OVER_MARGIN_MIN, EARLIEST_START
+from app.usecases.planning.context import DAY_END_MAX, DAY_OVER_MARGIN_MIN, EARLIEST_START, area_name, tag_label
 from app.usecases.planning.dates import ambiguous_date_choices, hm, md_label, parse_date_text, parse_hm, sun_times
 from app.usecases.planning.origin import resolve_place, same_point, stated_origin
 
@@ -42,18 +42,6 @@ YOUNGEST_LABELS = {k: t(f"youngest.{k}") for k in
 CONDITION_LABELS = {k: t(f"label.{k}") for k in (
     "visit_date", "party_size", "youngest", "has_75plus", "has_car", "pets", "wheelchair", "effort",
     "start_time", "end_time")}
-
-
-def tag_label(data, tag: str, lang: str = "ja") -> str:
-    """関心の表示名。日本語はデータ（interest_tags.json）、英語は辞書（tag.<id>）。"""
-    return data.tag_labels[tag] if lang != "en" else t(f"tag.{tag}", "en")
-
-
-def area_name(data, area: str, lang: str = "ja") -> str:
-    """地域の表示名。日本語はデータ（site_geo.json）、英語は辞書（area.<id>）。知らない id はそのまま。"""
-    if lang == "en" and f"area.{area}" in I18N:
-        return t(f"area.{area}", "en")
-    return data.areas.get(area, area)
 
 
 # 終了時刻の「日の入りまで」（前提の1行の選択肢）。値は None（17:00 と日の入りの早い方）にする
@@ -689,3 +677,18 @@ def apply_weakest_member(st: PlanState, before: PlanState | None = None) -> None
             and before.conditions.effort.status in ("default", "inferred") \
             and before.conditions.effort.value in ("easy", "normal"):
         e.value, e.status = "normal", "default"
+
+
+def push_edit(state, target, status, change, text):
+    """直しの記録（events の edit_requested・edit_result の元）。text はこのターンの返答の文（古い記録と見分ける）。"""
+    _push_history(state, 'edit', target, status, json.dumps({**change, 'text': text}, ensure_ascii=False))
+
+
+def is_edit_turn(p) -> bool:
+    """payload がこのターンの直しの結果か（返答は直しの文だけ）。前のターンの記録が残っているだけなら False。"""
+    if not (p.plan_state.history and p.plan_state.history[-1].kind == 'edit' and p.change_note) or p.suggest_new_conversation:
+        return False
+    try:
+        return json.loads(p.plan_state.history[-1].change or '{}').get('text') == p.change_note
+    except ValueError:
+        return False

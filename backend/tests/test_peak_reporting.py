@@ -70,6 +70,7 @@ def test_no_peak_explains_time_constraints(monkeypatch, lang):
             return ['見ごろの行程は時間が足りない']
         return original(plan, ctx)
     monkeypatch.setattr(engine, 'verify_plan', reject_peak)
+    monkeypatch.setattr(verify, 'verify_plan', reject_peak)  # assemble_day（旧 engine._assemble）が使う側
     p = engine.plan(st, NOW, fair(DAY), data=D, lang=lang)
     assert not signature(p, D)
     sentence = next(d.text for d in p.decisions if d.key == 'peak')
@@ -98,20 +99,21 @@ def test_announce_once_then_when_peak_places_change():
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 @pytest.mark.parametrize('wet', [False, True])
 def test_peak_question_examples_survive_writer(monkeypatch, lang, wet):
-    from app.usecases.question_writer import verify
+    from app.usecases.question_writer import verify as verify_question
     st = ready(None)
     st.intake = True
     st.asked = ['voi', 'agentq', 'values', 'experience', 'origin', 'party']
     monkeypatch.setattr(voi, 'material', lambda *args: 'changed')
     monkeypatch.setattr(situational, 'PREF_MIN_CHANGED', 0)
     weather = rain(DAY) if wet else fair(DAY)
-    ctx, _ = verify.assemble_day(st, NOW, weather, D)
+    from app.usecases.planning import verify as plan_verify
+    ctx, _ = plan_verify.assemble_day(st, NOW, weather, D)
     candidates = situational.build_candidates(st, ctx, lang)
     c = next(c for c in candidates if c.key == 'peak')
     names = c.facts[2:]
     assert 1 <= len(names) <= 2
     assert all(name in c.text for name in names)
-    assert verify(c, c.text.replace(names[0], ''), lang, D, []) == 'missing_fact'
+    assert verify_question(c, c.text.replace(names[0], ''), lang, D, []) == 'missing_fact'
     acts = [next(a for a in D.activities.values() if a.name(lang) == name) for name in names]
     assert len({a.first_site for a in acts}) == len(acts)
     from app.usecases.planning.assemble import Evaluator, _mode_for, _usable

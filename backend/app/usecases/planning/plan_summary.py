@@ -4,18 +4,13 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import datetime
 
 from app.catalog.activity_store import PlanningData, get_planning_data
-from app.clients.jma_client import fetch_weather_context
-from app.core.settings import Settings, get_settings
 from app.schemas.plan import PlanPayload, PlanState
-from app.schemas.weather import WeatherContext
 from app.usecases.i18n import t as tr
 from app.usecases.planning.answer_text import SLOT_JA, _slot_sentences
 from app.usecases.planning.date_proposals import day_over_is_today
-from app.usecases.planning.dates import JST, md_label
-from app.usecases.planning.engine import plan
+from app.usecases.planning.dates import md_label
 from app.usecases.planning.why_plan import why_plan_answer
 from app.usecases.prompts.plan import (
     INSTRUCTION_DAY_OVER,
@@ -173,22 +168,3 @@ def plan_block_text(p: PlanPayload, state: PlanState, data: PlanningData, lang: 
         text = text[: PLAN_BLOCK_MAX_CHARS - 1] + "…"
     return text
 
-
-async def current_plan_block(state: PlanState, *, now: datetime | None = None,
-                             weather: WeatherContext | None = None,
-                             settings: Settings | None = None,
-                             payload: PlanPayload | None = None, lang: str = "ja") -> str:
-    """今のプランの要約。payload（保存済み snapshot の payload）があればそれを要約し、組み直さない
-    （§4.3：参加者が見たものと一致させる。天気の再取得で変わらない）。
-
-    payload が無いときだけ state から組み直す（eval の stage2 の抽出評価が使う。/chat は payload を渡す）。
-    """
-    s = settings or get_settings()
-    data = get_planning_data(s)
-    if payload is not None:
-        return plan_block_text(payload, payload.plan_state, data, lang)
-    now = (now or datetime.now(JST)).astimezone(JST)
-    if weather is None:
-        weather = await fetch_weather_context(settings=s)
-    p = plan(state, now, weather, data=data)
-    return plan_block_text(p, state, data)

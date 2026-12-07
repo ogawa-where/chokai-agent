@@ -4,10 +4,10 @@ from datetime import datetime
 
 from app.usecases.planning.dates import JST
 from app.usecases.planning.edit_parse import explicit_operation, is_plan_question
-from app.usecases.planning.edits import push_edit
+from app.usecases.planning.engine import plan
 from app.usecases.planning.lunch import local_food
 from app.usecases.planning.plan_view import activities, describe_change, title
-from app.usecases.planning.preferences import _push_history, apply_value_words, observe
+from app.usecases.planning.preferences import _push_history, apply_value_words, observe, push_edit
 
 PATTERNS = {
     'quiet': r'人が多い.*苦手|混(?:んで|雑).*避けたい|人混み.*苦手|静かに過ごしたい|静かな.*(?:好き|いい)|quieter day|less touristy|avoid (?:the )?crowds|prefer quiet|(?:not (?:very )?comfortable|uncomfortable) in crowded places',
@@ -82,7 +82,6 @@ def duration_text(minutes, en):
 
 
 def rebuild_preferences(turn, keys, data):
-    from app.usecases.planning.engine import plan
     shown = turn.latest or turn.plan_payload
     st = turn.current_state().model_copy(deep=True)
     fresh = set(keys) - set(st.preferences)

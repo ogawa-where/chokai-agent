@@ -8,7 +8,6 @@
 from __future__ import annotations
 
 import re
-from collections import Counter
 from datetime import date as Date
 from datetime import timedelta
 from urllib.parse import urlsplit
@@ -29,11 +28,8 @@ from app.schemas.plan import (
     LunchOption,
     Notice,
     OptionItem,
-    PlanAction,
     PlanState,
     Point,
-    Question,
-    QuestionOption,
     Reason,
     Slot,
     Theme,
@@ -43,7 +39,16 @@ from app.schemas.plan import (
     number_stays,
 )
 from app.usecases.i18n import arg_text, english_rule_text, msg_text, t, weather_text
-from app.usecases.planning.assemble import LIKED_MIN, AssembleResult, Evaluator, Item, _mode_for, area_pref, in_peak
+from app.usecases.planning.assemble import (
+    LIKED_MIN,
+    AssembleResult,
+    Evaluator,
+    Item,
+    _leg,
+    _mode_for,
+    area_pref,
+    in_peak,
+)
 from app.usecases.planning.context import (
     DAY_END_MAX,
     DAY_START,
@@ -51,12 +56,14 @@ from app.usecases.planning.context import (
     SLOT_NAMES,
     Hit,
     PlanContext,
+    area_name,
+    tag_label,
 )
 from app.usecases.planning.dates import date_chip_candidates, hm, md_label, parse_hm
 from app.usecases.planning.gates import _closed_rule_msg, rain_ok
 from app.usecases.planning.lunch import food_line, lunch_areas
 from app.usecases.planning.peak import result_text
-from app.usecases.planning.preferences import END_SUNSET, YOUNGEST_LABELS, area_name, day_end_of, tag_label
+from app.usecases.planning.preferences import END_SUNSET, YOUNGEST_LABELS, day_end_of
 from app.usecases.planning.scoring import interest_fit, season_fit
 from app.usecases.planning.templates import NOTE_WINTER_ROAD, TOZAN_NOTE, T  # noqa: F401
 from app.usecases.text import clip_words
@@ -837,7 +844,6 @@ def notes(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list[str]:
     if res.plan:
         first = next((it for it in res.plan.items if it.act), None)
         if first and ctx.start < DAY_START:
-            from app.usecases.planning.assemble import _leg
             travel = _leg(ctx, None, first.act.first_site)[0]
             if first.begin - ctx.start - travel >= 30:
                 out.append(t("note.early_wait", lang, t=hm(first.begin)))
@@ -848,7 +854,6 @@ def notes(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list[str]:
         out.append(t("note.winter_road", lang))
     for aid in res.dropped_pins:
         a = ctx.data.activities.get(aid)
-        from app.usecases.planning.experience import unavailable_reason
         ev = Evaluator(ctx).all(_mode_for(ctx, ctx.data.site_of(a).area))[aid] if a else None
         reason = unavailable_reason(ctx, a, ev, lang) if ev else t("experience.reason.conditions", lang)
         out.append(t("note.pin_dropped", lang, title=a.name(lang) if a else aid, reason=reason))
@@ -965,7 +970,6 @@ def decisions(res: AssembleResult, ctx: PlanContext, state: PlanState,
            Decision(key="safety", text=tr("safety", parts=t("sep.list", lang).join(safety))),
            Decision(key="conditions", text=conditions), Decision(key="area", text=area_line)]
     if res.plan:
-        from app.usecases.planning.assemble import _leg
         focus = lunch_areas(res.plan.items, ctx, res.search_areas)
         meal = next((it for it in res.plan.items if it.spot), None)
         if meal and ctx.data.sites[meal.spot.site_id].area not in focus:
@@ -1003,105 +1007,6 @@ def decisions(res: AssembleResult, ctx: PlanContext, state: PlanState,
     return out
 
 
-def question(state: PlanState, res: AssembleResult | None, ctx: PlanContext, lang: str = "ja") -> Question | None:
-    """Ask one useful, previously unasked condition; persist its key in this conversation."""
-    c = state.conditions
-    mountain = state.interests.get("mountain")
-    # 計画67：子どもの同行は人数・年齢を確定しない。
-    party_options = []
-    for size, label_key, adults_only in (
-        (1, "solo", True), (2, "two", True), (3, "group", True), (None, "children", False),
-    ):
-        items = ([{"key": "party_size", "value": size}] if size is not None
-                 else [{"key": "party_children", "value": True}])
-        if adults_only:
-            items.append({"key": "youngest", "value": "none"})
-        party_options.append((PlanAction(kind="set_conditions", items=items),
-                              t(f"question.party_{label_key}", lang)))
-    voi = state.intake and "voi" in state.asked
-    if voi:
-        party_options[3] = (party_options[3][0], t("voi.children", lang))
-        for key in ("older", "wheelchair"):
-            items = [{"key": "has_75plus" if key == "older" else "wheelchair", "value": True},
-                     {"key": "youngest", "value": "none"}]
-            party_options.append((PlanAction(kind="set_conditions", items=items), t("voi." + key, lang)))
-    agentq = voi and "agentq" in state.asked
-    if voi and not agentq and c.effort.status == "inferred" and c.effort.value == "easy":
-        from app.usecases.planning.preferences import has_weak_member
-        if has_weak_member(state):
-            for marker in ("effort", "premise:effort", "skip:effort:weakest_member"):
-                if marker not in state.asked:
-                    state.asked.append(marker)
-    candidates = [
-        ("party", c.party_size.status == "default" and c.youngest.status == "default", party_options),
-        ("youngest", c.youngest.status == "inferred" or (
-            c.youngest.status == "default" and (c.party_size.status == "confirmed" or "party_children" in state.asked) and "party" in state.asked
-            and (not state.intake or "party_children" in state.asked)),
-         [(v, t(f"youngest.{v}", lang)) for v in ("preschool", "elementary_low", "elementary_high", "junior_high_plus")]),
-        ("party_size", "party_children" in state.asked and c.youngest.status == "confirmed"
-         and c.party_size.status == "default",
-         [(n, t("val.people", lang, n=n)) for n in (1, 2, 3, 4, 5)]),
-        ("has_car", c.has_car.status == "default",
-         [(True, t("question.car_yes", lang)), (False, t("question.car_no", lang))]),
-        ("effort", c.effort.status == "default" and (state.intake or (mountain is not None and mountain.mean > 0 and not mountain.avoid)),
-         [(v, t(f"effort.{v}", lang)) for v in ("easy", "normal", "hard")]),
-    ]
-    counts = Counter(tag for a in ctx.data.activities.values()
-                     if res is None or res.plan is None or ctx.data.site_of(a).area == res.plan.area
-                     for tag in (a.primary_tag, a.secondary_tag) if tag is not None)
-    tags = sorted(counts, key=lambda tag: (-counts[tag], tag))[:4]
-    candidates.append(("interest", (not state.intake or "experience" not in state.asked) and not any(i.n > 0 or i.mean != 0 or i.avoid for i in state.interests.values()),
-                       [(tag, tag_label(ctx.data, tag, lang)) for tag in tags]))
-    for key, needed, options in candidates:
-        if agentq and key in ("has_car", "effort", "interest"):
-            continue
-        if needed and key not in state.asked and options:
-            if voi and key in ("has_car", "effort", "interest"):
-                from app.usecases.planning.voi import matters
-                ask, reason = matters(state, key, ctx.now, ctx.weather, ctx.data)
-                if not ask:
-                    state.asked.append(key)
-                    if key != "interest":
-                        state.asked.append("premise:" + key)
-                    state.asked.append(f"skip:{key}:{reason}")
-                    continue
-            state.asked.append(key)
-            q = Question(key=key, text=t(f"question.{key}", lang), options=[
-                QuestionOption(label=label, action=(value if isinstance(value, PlanAction)
-                    else PlanAction(kind="set_condition", key=key, value=value)))
-                for value, label in options])
-            from app.usecases.planning.intake import fill_answers
-            fill_answers(q, lang)
-            if voi and key == "party":
-                q.text = t("voi.party", lang)
-                for option, name in zip(q.options[4:], ("older", "wheelchair")):
-                    option.answer = t("voi.answer_" + name, lang)
-            if state.intake and key in ("effort", "interest"):
-                q.options.append(QuestionOption(label=t("intake.skip", lang), answer=t("answer.skip", lang), skip=True,
-                    action=PlanAction(kind="skip_question", key=key)))
-            if state.intake and key == "effort":
-                q.text = t("intake.effort", lang)
-            return q
-    from app.usecases.planning.intake import active
-    if not active(state) and res and res.plan and "lunch" not in state.asked:
-        row = next((x for x in build_slots(res, ctx, lang) if x.lunch), None)
-        options = row.lunch.options if row else []
-        if len({o.spot_name for o in options if o.spot_name}) >= 2:
-            return Question(kind="lunch", key="lunch",
-                text="Where would you like to have lunch?" if lang == "en" else "お昼はどのあたりがいいですか？",
-                options=[QuestionOption(label=o.label + (f" ({o.spot_name})" if lang == "en" else f"（{o.spot_name}）") if o.spot_name else o.label,
-                    action=PlanAction(kind="set_condition", key="lunch_position", value=o.position)) for o in options])
-    return None
-
-
-def intake_question(state: PlanState, ctx: PlanContext, lang: str = "ja") -> Question | None:
-    """Ask before assembly, counting interests over all activities."""
-    if state.intake and "values" not in state.asked:
-        from app.usecases.planning.intake import values_question
-        return values_question(state, ctx.data, lang)
-    return question(state, None, ctx, lang)
-
-
 def travel_note(ctx, lang='ja'):
     text = ('Travel times are estimates from road distances. Check road closures, seasonal closures and bear sightings on the day.' if lang=='en' else
             '移動時間は道路の距離からの目安です。通行止め・季節閉鎖・クマの出没は当日に確認してください。')
@@ -1109,3 +1014,117 @@ def travel_note(ctx, lang='ja'):
         text += (' Without a car, driving times are still used (bus and taxi waits are not included).' if lang=='en' else
                  '車なしでも車の所要時間で組んでいます（バス・タクシーの待ち時間は含みません）。')
     return text
+
+
+def unavailable_reason(ctx, act, ev, lang="ja"):
+    """計画67：判定の Hit を根拠に、札・固定解除・返答で同じ理由を使う。"""
+    hit = ev.block
+    if hit is None:
+        return t("experience.reason.time", lang)
+    rid = hit.rule.id
+    key = None
+    if rid == "GATE-ROAD-1":
+        # 開通の実績日は、訪問日がその前（春の閉鎖中）のときだけ添える。11月の閉鎖に春の開通日は要らない。
+        road = ctx.data.activities.get("ACT-0605")
+        for w in (road.raw.get("open_windows") or []) if road else []:
+            s = _iso_date(w.get("start"))
+            if w.get("basis") == "actual" and s and s.year == ctx.day.year and ctx.day < s:
+                return t("experience.reason.actual_open", lang, date=_md_label(s, lang))
+        return t("experience.reason.road", lang)
+    if rid == "GATE-LEAD-1":
+        dl = next((v[1] for k, v in (hit.why_args or ()) if k == "d" and isinstance(v, tuple) and v[0] == "dt"), None)
+        if dl is not None:
+            return t("experience.reason.deadline", lang, date=_md_label(dl, lang))
+    if "SEASON" in rid:
+        key = "season_unknown" if "UNKNOWN" in rid else "season"
+    elif "RAIN" in rid:
+        key = "rain"
+    elif "WX" in rid:
+        key = "weather"
+    elif "HOURS-CLOSED" in rid or "FAC" in rid:
+        key = "closed"
+    elif "EFFORT" in rid or "STEEP" in rid or rid == "PLAN-L5":
+        return t("experience.reason.effort", lang, effort=t("effort." + ctx.effort, lang))
+    elif "NOCAR" in rid or "ACCESS" in rid:
+        key = "access"
+    elif "BOOKING" in rid or "LEAD" in rid:
+        key = "booking"
+    elif "FERRY" in rid:
+        key = "ferry"
+    elif "VOL" in rid:
+        key = "volcano"
+    elif "DAY" in rid or "HOURS-TIME" in rid:
+        key = "time"
+    elif "STAY" in rid:
+        key = "stay"
+    elif "EXPIRED" in rid:
+        key = "expired"
+    elif "SNOW" in rid:
+        key = "snow"
+    elif "BEAR" in rid:
+        key = "bear"
+    elif "AGE" in rid:
+        key = "age"
+    elif "SOLO" in rid or "CAP" in rid:
+        key = "party"
+    elif rid in ("GATE-MOBILITY-3", "GATE-MOBILITY-4"):
+        key = "pets"
+    elif "MOBILITY" in rid or "WHEELCHAIR" in rid:
+        key = "mobility"
+    elif "PETS" in rid:
+        key = "pets"
+    reason = t("experience.reason." + (key or "conditions"), lang)
+    # 曜日・営業時間・締切など、判定で得た具体的な文を翻訳済みの形で添える。
+    detail = what_text(hit, lang) or why_text(hit, lang)
+    if not detail and key in ("weather", "volcano", "booking", "ferry", "closed", "snow", "bear", "age", "party", "mobility", "pets"):
+        what, _, why = rule_text(hit.rule, lang)
+        detail = what or why
+    if key == "season" and not detail:
+        windows = act.raw.get("open_windows") or []
+        dated = [w for w in windows if str(w.get("start", "")).startswith(str(ctx.day.year))]
+        selected = dated or [w for w in windows if w.get("year") is None]
+        spans = []
+        for w in selected:
+            if not (w.get("start") and w.get("end")):
+                continue
+            a, b = _md_label(w["start"], lang), _md_label(w["end"], lang)
+            spans.append(a if a == b else (f"{a}〜{b}" if lang != "en" else f"{a} to {b}"))
+        if spans:
+            detail = t("experience.reason.range", lang, dates=("・" if lang != "en" else ", ").join(dict.fromkeys(spans)))
+    if detail:
+        detail = detail.rstrip("。.")
+        if lang != "en" and reason.endswith("の"):
+            # 「期間外の（…）ため」でなく「期間外（…）のため」
+            reason = f"{reason[:-1]}（{detail}）の"
+        else:
+            reason = t("experience.reason.detail", lang, reason=reason, detail=detail)
+    elif key is None:
+        what, _, why = rule_text(hit.rule, lang)
+        if what or why:
+            reason = t("experience.reason.rule", lang, detail=(why or what).rstrip("。."))
+    return reason
+
+
+_MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September",
+           "October", "November", "December")
+
+
+def _iso_date(value):
+    if isinstance(value, Date):
+        return value
+    try:
+        return Date.fromisoformat(str(value)[:10])
+    except ValueError:
+        return None
+
+
+def _md_label(value, lang):
+    """日付（date・datetime・YYYY-MM-DD・MM-DD）を「6月1日」／“June 1”に。"""
+    if hasattr(value, "month"):
+        m, d = value.month, value.day
+    else:
+        parts = str(value)[:10].split("-")
+        if len(parts) not in (2, 3) or not all(p.isdigit() for p in parts):
+            return str(value)
+        m, d = int(parts[-2]), int(parts[-1])
+    return f"{_MONTHS[m - 1]} {d}" if lang == "en" else f"{m}月{d}日"

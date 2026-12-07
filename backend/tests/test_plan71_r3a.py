@@ -22,7 +22,7 @@ def accept(offered, lang, spec=None):
     # UI のボタンは conversations.apply_plan_action から run_edit を使う。
     from test_planning_edit_engine import D
 
-    from app.usecases.planning.edits import run_edit
+    from app.usecases.planning.edit_ops import run_edit
     clicked = run_edit(spec, offered.plan_state, offered, t.now, t.weather, D, lang).payload
     assert clicked.status == result.status
     assert clicked.slots == result.slots
