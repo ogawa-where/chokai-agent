@@ -141,21 +141,23 @@ async def save(repos: Repos, user: UserRow, conversation_id: int, snapshot_id: i
     existing = await repos.find_saved_by_hash(user.id, digest)
     if existing is not None:
         return SaveResult(existing, True)
-    try:
-        row = await repos.save_plan(user.id, snap.conversation_id, snap.id, title_of(payload, lang), digest)
-    except ValueError:  # 同時に同じ内容を登録した（一意制約）：先に入った行を返す
-        existing = await repos.find_saved_by_hash(user.id, digest)
-        if existing is None:
-            raise
-        return SaveResult(existing, True)
-    state = merge_state(None, await repos.get_preferences(user.id))
-    data = get_planning_data()
-    observations = []
-    for slot in _activities(payload):
-        for value in central_values(data, slot.activity_id):
-            observe_value(state, value, 2, W_VALUE_SAVE, "inferred", "save", record=False)
-            observations.append(value)
-    await repos.set_preferences(user.id, split_state(state)[0])
+    # 登録と嗜好の更新は 1 つのトランザクション（登録だけ入って嗜好が古い状態を残さない）
+    async with repos.transaction() as tx:
+        try:
+            row = await tx.save_plan(user.id, snap.conversation_id, snap.id, title_of(payload, lang), digest)
+        except ValueError:  # 同時に同じ内容を登録した（一意制約）：先に入った行を返す
+            existing = await tx.find_saved_by_hash(user.id, digest)
+            if existing is None:
+                raise
+            return SaveResult(existing, True)
+        state = merge_state(None, await tx.get_preferences(user.id))
+        data = get_planning_data()
+        observations = []
+        for slot in _activities(payload):
+            for value in central_values(data, slot.activity_id or ""):
+                observe_value(state, value, 2, W_VALUE_SAVE, "inferred", "save", record=False)
+                observations.append(value)
+        await tx.set_preferences(user.id, split_state(state)[0])
     for value in observations:
         await add_event_quietly(repos, logger, "value event write failed: %s", user.id, row.conversation_id, "value_observed", {
             "value": value, "v": 2, "w": W_VALUE_SAVE, "status": "inferred",

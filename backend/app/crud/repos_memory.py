@@ -2,14 +2,20 @@
 
 dict と連番で持つ。プロセスを閉じると消える。期限切れの判定はここではしない（セッションは持つだけ）。
 PgRepos と同じく、login_id の重複と削除していない登録の内容（ハッシュ）の重複は ValueError、返す dict（meta・payload・state・action）は毎回の複製。
-外部キー（会話・利用者・スナップショットの存在）は検査しない。メソッドの並びは repos.py の Protocol と同じ。
+外部キー（利用者・会話・スナップショットの存在）と sessions の token の重複も PgRepos と同じ種類（sqlalchemy の IntegrityError）で
+失敗させる。メソッドの並びは repos.py の Protocol と同じ。
 """
 from __future__ import annotations
 
 import copy
 import dataclasses
+import json
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import datetime
-from typing import Any
+from typing import Any, NoReturn
+
+from sqlalchemy.exc import IntegrityError
 
 from app.core.clock import utcnow as _now  # テストが app.crud.repos_memory._now を差し替える
 from app.crud.repos import (
@@ -17,13 +23,28 @@ from app.crud.repos import (
     AdminUserRow,
     ConversationItemRow,
     ConversationRow,
+    DuplicateTurn,
     EventRow,
     MessageRow,
+    Role,
     SavedPlanRow,
     SessionRow,
     SnapshotRow,
     UserRow,
 )
+
+
+def _foreign_key_violation(constraint: str) -> NoReturn:
+    """PgRepos が参照先の無い id で出す IntegrityError と同じ種類の失敗（制約名は models.py の規則どおり）。"""
+    raise IntegrityError("(memory)", None, Exception(f'insert or update violates foreign key constraint "{constraint}"'))
+
+
+def _meta_text(meta: dict, key: str) -> str | None:
+    """PostgreSQL の meta->>'key' と同じ文字列（文字列はそのまま、数値などは JSON の表記、無い・null は None）。"""
+    value = meta.get(key)
+    if value is None:
+        return None
+    return value if isinstance(value, str) else json.dumps(value)
 
 
 def _msg_out(row: MessageRow) -> MessageRow:
@@ -53,6 +74,20 @@ class MemoryRepos:
         self._settings: dict[str, dict] = {}
         self._next: dict[str, int] = {}
 
+    @asynccontextmanager
+    async def transaction(self) -> AsyncIterator[MemoryRepos]:
+        """ブロックが例外で終わったら、中の書き込みを元に戻す（連番の id は PostgreSQL と同じく戻さない）。"""
+        saved = (
+            dict(self._users), dict(self._sessions), dict(self._prefs), dict(self._convs), dict(self._messages),
+            dict(self._snapshots), dict(self._saved), list(self._events), dict(self._settings),
+        )
+        try:
+            yield self
+        except BaseException:
+            (self._users, self._sessions, self._prefs, self._convs, self._messages,
+             self._snapshots, self._saved, self._events, self._settings) = saved
+            raise
+
     def _id(self, kind: str) -> int:
         self._next[kind] = self._next.get(kind, 0) + 1
         return self._next[kind]
@@ -78,11 +113,11 @@ class MemoryRepos:
         """利用者の表示言語を変える。id が無ければ KeyError。"""
         self._users[user_id] = dataclasses.replace(self._users[user_id], lang=lang)
 
-    async def set_user_role(self, user_id: int, role: str) -> None:
+    async def set_user_role(self, user_id: int, role: Role) -> None:
         """利用者の role を変える。id が無ければ KeyError。"""
         self._users[user_id] = dataclasses.replace(self._users[user_id], role=role)
 
-    async def set_roles_for_login_ids(self, login_ids: list[str], role: str) -> None:
+    async def set_roles_for_login_ids(self, login_ids: list[str], role: Role) -> None:
         """login_ids に当たる利用者すべての role を変える。当たらない login_id は無視する。"""
         for user in list(self._users.values()):
             if user.login_id in login_ids:
@@ -104,7 +139,11 @@ class MemoryRepos:
 
     # --- sessions（ログインのセッション） ---
     async def create_session(self, token: str, user_id: int, expires_at: datetime, is_admin: bool = False) -> SessionRow:
-        """セッションを作って返す（expires_at は呼び出し側が決める）。"""
+        """セッションを作って返す（expires_at は呼び出し側が決める）。同じ token があれば、利用者が無ければ IntegrityError（PgRepos と同じ）。"""
+        if user_id not in self._users:
+            _foreign_key_violation("sessions_user_id_fkey")
+        if token in self._sessions:
+            raise IntegrityError("(memory)", None, Exception('duplicate key value violates unique constraint "sessions_pkey"'))
         row = SessionRow(token, user_id, _now(), expires_at, None, is_admin)
         self._sessions[token] = row
         return row
@@ -125,12 +164,16 @@ class MemoryRepos:
         return None if state is None else copy.deepcopy(state)
 
     async def set_preferences(self, user_id: int, state: dict) -> None:
-        """利用者の嗜好の状態を上書きする（未保存なら作る）。"""
+        """利用者の嗜好の状態を上書きする（未保存なら作る）。利用者が無ければ IntegrityError。"""
+        if user_id not in self._users:
+            _foreign_key_violation("preferences_user_id_fkey")
         self._prefs[user_id] = copy.deepcopy(state)
 
     # --- conversations（会話） ---
     async def create_conversation(self, user_id: int, title: str) -> ConversationRow:
-        """空の会話を作って返す（started_at と last_at は作成時刻）。"""
+        """空の会話を作って返す（started_at と last_at は作成時刻）。利用者が無ければ IntegrityError。"""
+        if user_id not in self._users:
+            _foreign_key_violation("conversations_user_id_fkey")
         now = _now()
         row = ConversationRow(self._id("conv"), user_id, now, now, title)
         self._convs[row.id] = row
@@ -167,17 +210,11 @@ class MemoryRepos:
             for c in rows[:limit]
         ]
 
-    async def set_conversation_title(self, conversation_id: int, title: str) -> None:
-        """会話の題を変える（title_source は変えない）。id が無ければ KeyError。"""
-        self._convs[conversation_id] = dataclasses.replace(
-            self._convs[conversation_id], title=title
-        )
-
     async def update_conversation(self, conversation_id: int, **values: Any) -> None:
-        """削除していない会話の列を values で更新する。expected_source（title_source の候補の並び）を渡したときは、現在の title_source がその中のときだけ更新する。条件に合わなければ何もしない。id が無いときは KeyError（PgRepos は何もしない）。"""
+        """削除していない会話の列を values で更新する。expected_source（title_source の候補の並び）を渡したときは、現在の title_source がその中のときだけ更新する。条件に合わなければ何もしない（id が無いときも、削除済みと同じく何もしない）。"""
         expected = values.pop("expected_source", None)
-        row = self._convs[conversation_id]
-        if row.deleted_at is None and (expected is None or row.title_source in expected):
+        row = self._convs.get(conversation_id)
+        if row is not None and row.deleted_at is None and (expected is None or row.title_source in expected):
             self._convs[conversation_id] = dataclasses.replace(row, **values)
 
     async def restore_conversation(self, conversation_id: int) -> None:
@@ -194,7 +231,15 @@ class MemoryRepos:
     async def add_message(
         self, conversation_id: int, role: str, content: str, meta: dict
     ) -> MessageRow:
-        """発話を追加して返す（meta は複製して保存する）。"""
+        """発話を追加して返す（meta は複製して保存する）。利用者の発話で meta に turn_scope と client_turn_id があり、同じ組の発話が保存済みなら DuplicateTurn。会話が無ければ IntegrityError。"""
+        if conversation_id not in self._convs:
+            _foreign_key_violation("messages_conversation_id_fkey")
+        turn = (_meta_text(meta, "turn_scope"), _meta_text(meta, "client_turn_id"))
+        if role == "user" and None not in turn and any(
+            m.role == "user" and (_meta_text(m.meta, "turn_scope"), _meta_text(m.meta, "client_turn_id")) == turn
+            for m in self._messages.values()
+        ):
+            raise DuplicateTurn(f"同じ発話を保存済み: {turn[1]}")
         row = MessageRow(
             self._id("msg"), conversation_id, role, content, _now(), copy.deepcopy(meta)
         )
@@ -205,7 +250,7 @@ class MemoryRepos:
         """利用者の会話の発話のうち meta.client_turn_id が一致する最も古いものを返す。無ければ None。"""
         for msg in sorted(self._messages.values(), key=lambda m: m.id):
             conv = self._convs.get(msg.conversation_id)
-            if conv is not None and conv.user_id == user_id and msg.meta.get("client_turn_id") == client_turn_id:
+            if conv is not None and conv.user_id == user_id and _meta_text(msg.meta, "client_turn_id") == client_turn_id:
                 return _msg_out(msg)
         return None
 
@@ -243,7 +288,11 @@ class MemoryRepos:
         trigger: str,
         undo_of: int | None,
     ) -> SnapshotRow:
-        """スナップショットを追加して返す。seq は同じ会話の前の最大+1、proposal_no は payload の proposal_no（無ければ 1）。"""
+        """スナップショットを追加して返す。seq は同じ会話の前の最大+1、proposal_no は payload の proposal_no（無ければ 1）。会話・undo_of のスナップショットが無ければ IntegrityError。"""
+        if conversation_id not in self._convs:
+            _foreign_key_violation("plan_snapshots_conversation_id_fkey")
+        if undo_of is not None and undo_of not in self._snapshots:
+            _foreign_key_violation("plan_snapshots_undo_of_fkey")
         last = await self.latest_snapshot(conversation_id)
         row = SnapshotRow(
             self._id("snap"),
@@ -284,7 +333,13 @@ class MemoryRepos:
     async def save_plan(
         self, user_id: int, conversation_id: int, snapshot_id: int, title: str, content_hash: str
     ) -> SavedPlanRow:
-        """プランを登録して返す。同じ利用者・同じ content_hash の削除していない登録があれば ValueError。"""
+        """プランを登録して返す。同じ利用者・同じ content_hash の削除していない登録があれば ValueError。利用者・会話・スナップショットが無ければ IntegrityError。"""
+        if user_id not in self._users:
+            _foreign_key_violation("saved_plans_user_id_fkey")
+        if conversation_id not in self._convs:
+            _foreign_key_violation("saved_plans_conversation_id_fkey")
+        if snapshot_id not in self._snapshots:
+            _foreign_key_violation("saved_plans_snapshot_id_fkey")
         if await self.find_saved_by_hash(user_id, content_hash) is not None:
             raise ValueError(f"同じ内容のプランが登録済み: {content_hash}")
         row = SavedPlanRow(
@@ -336,7 +391,11 @@ class MemoryRepos:
     async def add_event(
         self, user_id: int, conversation_id: int | None, kind: str, data: dict
     ) -> None:
-        """実験のイベントを 1 行足す（時刻は書き込み時）。"""
+        """実験のイベントを 1 行足す（時刻は書き込み時）。利用者・会話が無ければ IntegrityError。"""
+        if user_id not in self._users:
+            _foreign_key_violation("events_user_id_fkey")
+        if conversation_id is not None and conversation_id not in self._convs:
+            _foreign_key_violation("events_conversation_id_fkey")
         self._events.append(
             EventRow(
                 self._id("event"), user_id, conversation_id, kind, copy.deepcopy(data), _now()

@@ -21,7 +21,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 def _me_response(user: accounts.UserRow, is_admin: bool) -> MeResponse:
     return MeResponse(login_id=user.login_id, display_name=user.display_name, lang=user.lang,
-                      role=user.role, is_admin=is_admin)  # pyright: ignore[reportArgumentType] - UserRow.role は str、MeResponse.role は Literal['admin','member']（食い違いは判断待ち）
+                      role=user.role, is_admin=is_admin)
 
 
 def _set_session_cookie(response: Response, token: str) -> None:
@@ -46,7 +46,7 @@ async def register(payload: RegisterRequest, response: Response,
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=t("auth.name_taken", lang)) from exc
     _set_session_cookie(response, token)
-    return RegisterResponse(login_id=user.login_id, display_name=user.display_name, role=user.role)  # pyright: ignore[reportArgumentType] - UserRow.role は str、RegisterResponse.role は Literal（同上）
+    return RegisterResponse(login_id=user.login_id, display_name=user.display_name, role=user.role)
 
 
 @router.post("/login", response_model=MeResponse)
