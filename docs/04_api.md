@@ -173,6 +173,8 @@ data: {"message": "AIサーバーに接続できませんでした。しばら�
 
 `error` の `code`（2026-10-18 追加）：`llm_unreachable`（vLLM 不達）・`llm_timeout`（vLLM の時間切れ）・`generic`（そのほか）。
 順番待ちで枠が取れなかったときは `chat_capacity`（`/chat` の SSE。`/plan` の SSE は利用者の重複なら `chat_busy`）。
+`error` の形は `/chat`・`/plan` とも `{message, recoverable, code}` の 1 つ（`schemas/chat.py` の `ErrorEvent`。2026-12-08 に `/plan` の `{code, message}` と `{message}` を揃えた）。
+`/plan` の SSE の業務エラー（会話が無い・操作が不正・モデル切り替え中など）は、HTTP と同じ `code`・文面で流す（§5.1）。
 `message` は日本語の文のまま。画面は `code` から利用者の言語の文を選び、知らない `code` なら `message` を出す（設計書
 2026-10-17 §7.1）
 
@@ -417,6 +419,56 @@ catalog/knowledge_store.py          ← Stage 1 実装: 同一プロセス（in-
   （ログインが必要なすべてのエンドポイント）と、`/chat` が会話を用意するとき（SSE 開始前）に返す。
   SSE を開いたあとの保存の失敗は `error`（recoverable: true）
 - G1 の記録（`events`）の書き込みに失敗しても、ターン・`/plan` は失敗にしない（警告のログだけ）
+
+### 5.1 エラー応答の形と code 一覧（2026-12-08）
+
+HTTP のエラーはすべて `{"detail": <文面>, "code": <code>}` で返し、同じ値を `X-Error-Code` ヘッダーにも載せる。
+`detail` は今までの文面・形のまま（多くは文字列。ログイン失敗は `{code, message}`、`/chat` の取消は `{code: "cancelled"}`、
+422 は FastAPI の検証エラーの配列）。画面は `code` を優先して読み、`code` が無い古い API では今までの判定（ステータス・
+ヘッダー・文面）に落ちる。例外とステータスの対応は `backend/app/routers/_errors.py` の表 1 か所で、OpenAPI には
+各ルートの `default` 応答として `ErrorResponse`（`detail`・`code`）を出す。`code` の定義は `backend/app/schemas/errors.py` の `ErrorCode`。
+
+| code | ステータス | 意味・出どころ |
+|---|---|---|
+| `unauthenticated` | 401 | Cookie `session` が無い・無効・期限切れ |
+| `admin_required` | 403 | 管理者だけの API |
+| `password_required` | 401 | 管理者の呼び名でパスワード無しのログイン（`detail` は `{code, message}`） |
+| `password_wrong` | 401 | パスワードが違う（同上） |
+| `too_many_attempts` | 429 | ログインの失敗が多い（同上） |
+| `name_taken` | 409 | 登録の呼び名が使用済み |
+| `name_not_found` | 404 | ログインの呼び名が未登録 |
+| `validation_error` | 422 | 入力の形式違反（`detail` は検証エラーの配列） |
+| `invalid_action` | 400・422 | `/plan` の操作が不正（`set_conditions` は 400、ほかは 422） |
+| `too_long` | 413 | `/chat` の発話が上限超え |
+| `not_savable` | 422 | プランの登録で、`status` が ok でない |
+| `unsupported_media_type` | 415 | `/stt` の音声形式 |
+| `empty_body` | 400 | `/stt` の本文が空 |
+| `invalid_content_length` | 400 | `/stt` の Content-Length が不正 |
+| `stt_too_many` | 429 | 音声入力の回数・同時実行の上限 |
+| `stt_unavailable` | 503 | 音声入力の中継先が使えない |
+| `stt_failed` | 422 | 聞き取れなかった |
+| `stt_too_long` | 413 | 音声が長すぎる（中継先の判定） |
+| `stt_too_large` | 413 | 音声のサイズが上限超え |
+| `not_found` | 404 | 存在しないパス |
+| `conversation_not_found` | 404 | 会話が無い・他人の会話 |
+| `snapshot_not_found` | 404 | プラン（snapshot）が無い。`/route` は会話が無いときもこの code |
+| `saved_plan_not_found` | 404 | 登録したプランが無い |
+| `source_not_found` | 404 | `/knowledge/section` の出典が無い |
+| `user_not_found` | 404 | 管理者の役割変更で、利用者が無い |
+| `last_admin` | 409 | 最後の管理者は外せない |
+| `duplicate_saved_plan` | 409 | 復元しようとした登録と同じ内容が登録済み |
+| `profile_conflict` | 409 | モデルの切り替え中に別の切り替えを求めた |
+| `cancelled` | 409 | `/chat` の発話が準備の前に取り消された（`detail` は `{code: "cancelled"}`） |
+| `chat_busy` | 409 | 同じ利用者の生成・待機が進行中（`detail` も `chat_busy`） |
+| `chat_capacity` | 503 | 生成枠の待機期限を超えた（`detail` も `chat_capacity`。SSE では recoverable） |
+| `model_switching` | 503 | モデル切り替え中 |
+| `db_unavailable` | 503 | 保存先（PostgreSQL）の停止 |
+| `llm_unreachable` | SSE のみ | vLLM に届かない |
+| `llm_timeout` | SSE のみ | vLLM の時間切れ |
+| `method_not_allowed` | 405 | 許していないメソッド |
+| `http_error` | 各種 | 上のどれにも当たらない HTTP エラー |
+| `internal_error` | 500 | 想定外の例外（`detail` は `Internal Server Error`） |
+| `generic` | SSE のみ | そのほか |
 
 
 ### 複数条件の更新（設計書 2026-10-20 計画11）

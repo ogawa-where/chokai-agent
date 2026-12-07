@@ -398,7 +398,7 @@ def test_plan_is_503_when_repos_fail(scripted):
         r.fail = True
         res = c.post("/plan", json={"conversation_id": 1})
         assert res.status_code == 503
-        assert res.json() == {"detail": "保存先に接続できません。しばらくしてからもう一度お試しください。"}
+        assert res.json() == {"detail": "保存先に接続できません。しばらくしてからもう一度お試しください。", "code": "db_unavailable"}
     finally:
         set_repos(None)
 
@@ -962,7 +962,6 @@ async def test_closed_stream_without_plan_saves_no_answer(repos, scripted):
 
 @pytest.mark.asyncio
 async def test_cancel_endpoint_targets_message_and_checks_ownership(repos):
-    from fastapi import HTTPException
 
     from app.routers.conversations import cancel
     from app.schemas.conversations import CancelRequest
@@ -972,14 +971,12 @@ async def test_cancel_endpoint_targets_message_and_checks_ownership(repos):
     foreign = await repos.create_conversation(other.id, 'Other trip')
     msg = await repos.add_message(conv.id, 'user', 'hello', {})
     body = CancelRequest(message_id=msg.id)
-    with pytest.raises(HTTPException) as error:
+    with pytest.raises(conversations.ConversationNotFound):  # 404 への対応は routers/_errors.py の表（tests/test_error_shape.py）
         await cancel(body, foreign.id, user)
-    assert error.value.status_code == 404
     assert (await cancel(body, conv.id, user)).deleted is True
     assert (await cancel(body, conv.id, user)).deleted is False
-    with pytest.raises(HTTPException) as error:
+    with pytest.raises(conversations.ConversationNotFound):
         await cancel(body, 999999, user)
-    assert error.value.status_code == 404
 
 
 CLIENT_TURN_ID = '12345678-1234-1234-1234-123456789abc'
@@ -1088,7 +1085,7 @@ async def test_cancel_before_insert_aborts_chat(repos, scripted, monkeypatch):
         release.set()
         response = await task
         assert response.status_code == 409
-        assert response.json() == {'detail': {'code': 'cancelled'}}
+        assert response.json() == {'detail': {'code': 'cancelled'}, 'code': 'cancelled'}
         assert await repos.list_messages(conv) == []
         assert scripted[0] == []
         assert not conversations._cancelled_turns
@@ -1125,7 +1122,7 @@ async def test_cancel_that_consumes_the_marker_after_insert_still_aborts_chat(re
         release.set()
         response = await task
         assert response.status_code == 409
-        assert response.json() == {'detail': {'code': 'cancelled'}}
+        assert response.json() == {'detail': {'code': 'cancelled'}, 'code': 'cancelled'}
         assert await repos.list_messages(conv) == []
         assert scripted[0] == []  # モデルは呼ばれない
 
