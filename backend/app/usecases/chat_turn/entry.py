@@ -1,46 +1,82 @@
 """1 ターンの入口 `stream_chat_turn`（SSE イベントを順に返す async generator）。
 
-流れ: 文脈を作る（prepare_context）→ コードだけで返せる経路（shortcuts・followups の段。イベントを返した
-段でターンが終わる）→ LLM のエージェントを走らせる（agent_run）→ 流し終えた本文の整形（finalize）。
+流れ: 文脈を作る（prepare_context）→ コードだけで返せる経路（ROUTE の表。イベントを返した段でターンが
+終わる）→ LLM のエージェントを走らせる（agent_run）→ 流し終えた本文の整形（finalize）。
+コードだけの経路の順序は `ROUTE` の 1 か所に書く。
 """
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Callable, Iterable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
+from dataclasses import dataclass
 from typing import Any
 
 from app.core.settings import Settings, get_settings
 from app.schemas.plan import PlanPayload, PlanState
-from app.usecases.chat_turn import followups, intent, shortcuts
+from app.usecases.chat_turn import dialogue_replies, intent, rule_answers
 from app.usecases.chat_turn.agent_run import start_agent_run, stream_agent_events
 from app.usecases.chat_turn.context import TurnContext, history_char_count, last_user_text
-from app.usecases.chat_turn.events import sse_event  # noqa: F401
 from app.usecases.chat_turn.finalize import finish_turn
 from app.usecases.plan_day import PlanTurn
 
 Stage = Callable[[TurnContext], AsyncIterator[dict]]
 
-# 履歴を読む前の段（好みの採用のあと、質問か否かが決まってから走る）
-SHORTCUT_STAGES: tuple[Stage, ...] = (
-    shortcuts.answer_from_shown_plan,
-    shortcuts.rebuild_for_area_change,
-    shortcuts.answer_area_help,
-    shortcuts.answer_about_agent,
-    shortcuts.rebuild_for_rain,
-    shortcuts.apply_light_meal,
-    shortcuts.answer_direct_question,
-)
-# 先頭の相づちを外したあとの段
-LOOKUP_STAGES: tuple[Stage, ...] = (
-    shortcuts.answer_from_catalog,
-    shortcuts.recall_previous_plan,
-    shortcuts.reuse_previous_plan,
-    shortcuts.answer_travel_time,
-    shortcuts.explain_shown_plan,
-)
-# 履歴を読んだあとの段
-FOLLOWUP_STAGES: tuple[Stage, ...] = (
-    followups.reply_with_followup_plan,
-    followups.accept_offered_edit,
+
+@dataclass(frozen=True)
+class Prepare:
+    """下ごしらえ。ctx に値を書くだけで、イベントは返さない（`read_*`・`settle_*`・`strip_*`）。"""
+
+    fn: Callable[[TurnContext], Awaitable[None] | None]
+
+
+@dataclass(frozen=True)
+class Notice:
+    """イベントを流すが、ターンは終わらない判定（意図の食い違いの通知）。"""
+
+    stage: Stage
+
+
+@dataclass(frozen=True)
+class Reply:
+    """答える段の組。順に試し、最初にイベントを返した段でターンが終わる（ctx.answered）。"""
+
+    stages: tuple[Stage, ...]
+
+
+Step = Prepare | Notice | Reply
+
+# コードだけで返せる経路の順序（上から順に走る。Reply が答えたらそこで終わる）
+ROUTE: tuple[Step, ...] = (
+    Notice(intent.judge_intent),
+    Reply((rule_answers.adopt_preferences,)),
+    Prepare(intent.settle_question_mode),
+    # 履歴を読む前の段（好みの採用のあと、質問か否かが決まってから走る）
+    Reply((
+        rule_answers.answer_from_shown_plan,
+        rule_answers.apply_area_request,
+        rule_answers.answer_area_help,
+        rule_answers.answer_about_agent,
+        rule_answers.rebuild_for_rain,
+        rule_answers.apply_light_meal,
+        rule_answers.answer_direct_question,
+    )),
+    Prepare(rule_answers.strip_leading_filler),
+    # 先頭の相づちを外したあとの段
+    Reply((
+        rule_answers.answer_from_catalog,
+        rule_answers.recall_previous_plan,
+        rule_answers.reuse_previous_plan,
+        rule_answers.answer_travel_time,
+        rule_answers.explain_shown_plan,
+    )),
+    # 履歴を読んだあとの段（ctx.shown・ctx.lang・ctx.previous_messages はここから有効）
+    Prepare(dialogue_replies.read_history),
+    Reply((dialogue_replies.reply_with_followup_plan, dialogue_replies.accept_offered_edit)),
+    Prepare(dialogue_replies.read_reply_shape),
+    Reply((dialogue_replies.answer_pure_acceptance,)),
+    Prepare(dialogue_replies.read_pending_intake),
+    Reply((dialogue_replies.answer_clarification, dialogue_replies.reply_to_small_talk)),
+    Prepare(dialogue_replies.read_pending_values),
+    Reply((dialogue_replies.answer_with_plan,)),
 )
 
 
@@ -81,41 +117,20 @@ def prepare_context(messages: Iterable[Any], *, llm: Any, settings: Settings | N
 
 
 async def route_turn(ctx: TurnContext) -> AsyncIterator[dict]:
-    """コードだけで返せる経路を順に試す。どれかが返したら ctx.answered が立つ。"""
-    async for event in intent.read_intent(ctx):
-        yield event
-    async for event in run_stages(ctx, (shortcuts.adopt_preferences,)):
-        yield event
-    if ctx.answered:
-        return
-    intent.settle_question_mode(ctx)
-    async for event in run_stages(ctx, SHORTCUT_STAGES):
-        yield event
-    if ctx.answered:
-        return
-    shortcuts.strip_leading_filler(ctx)
-    async for event in run_stages(ctx, LOOKUP_STAGES):
-        yield event
-    if ctx.answered:
-        return
-    followups.read_history(ctx)
-    async for event in run_stages(ctx, FOLLOWUP_STAGES):
-        yield event
-    if ctx.answered:
-        return
-    followups.read_reply_shape(ctx)
-    async for event in run_stages(ctx, (followups.answer_pure_acceptance,)):
-        yield event
-    if ctx.answered:
-        return
-    await followups.read_pending_intake(ctx)
-    async for event in run_stages(ctx, (followups.answer_clarification, followups.reply_to_small_talk)):
-        yield event
-    if ctx.answered:
-        return
-    await followups.read_pending_values(ctx)
-    async for event in run_stages(ctx, (followups.answer_with_plan,)):
-        yield event
+    """ROUTE を上から走らせる。どれかが答えたら ctx.answered が立ち、そこで終わる。"""
+    for step in ROUTE:
+        if isinstance(step, Prepare):
+            pending = step.fn(ctx)
+            if pending is not None:
+                await pending
+        elif isinstance(step, Notice):
+            async for event in step.stage(ctx):
+                yield event
+        else:
+            async for event in run_stages(ctx, step.stages):
+                yield event
+            if ctx.answered:
+                return
 
 
 async def stream_chat_turn(

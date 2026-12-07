@@ -4,9 +4,9 @@ from test_plan52_edit_ops import turn as base_turn
 from test_planning_edit_engine import D
 
 from app.core.settings import Settings
-from app.usecases.chat_turn import edit_requested
 from app.usecases.chat_turn.agent_graph import build_graph
 from app.usecases.chat_turn.graph_state import initial_state
+from app.usecases.edit_request import edit_requested
 from app.usecases.plan_day import PlanDayArgs, normal_plan_readers, recognized_plan_request, run_plan_day
 from app.usecases.planning.edit_ops import PlanEditOp, ops_from_text, run_plan_edit
 from app.usecases.planning.edits import activities

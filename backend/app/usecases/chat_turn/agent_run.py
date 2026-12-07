@@ -20,10 +20,18 @@ from app.schemas.chat import ErrorEvent, TokenEvent
 from app.usecases import plan_edit_tool
 from app.usecases.chat_turn import agent_graph, plan_narration, sources
 from app.usecases.chat_turn.answer_stream import AnswerStreamer
-from app.usecases.chat_turn.constants import ERROR_GENERIC, ERROR_UNREACHABLE, PLAN_TOOL_NAMES
 from app.usecases.chat_turn.context import TurnContext, last_user_text
-from app.usecases.chat_turn.errors import error_code, looks_unreachable
-from app.usecases.chat_turn.events import done_event, plan_tool_end, sse_event, tool_start_event
+from app.usecases.chat_turn.events import (
+    ERROR_GENERIC,
+    ERROR_UNREACHABLE,
+    PLAN_TOOL_NAMES,
+    done_event,
+    error_code,
+    looks_unreachable,
+    plan_tool_end,
+    sse_event,
+    tool_start_event,
+)
 from app.usecases.chat_turn.graph_state import ToolFailure, initial_state
 from app.usecases.chat_turn.prompt_blocks import english_turn_block
 from app.usecases.chat_turn.tool_trace import ToolTrace, grounding_text, summarize_tool_output, tool_output_text
@@ -36,30 +44,30 @@ from app.usecases.question_writer import plan_event_data
 logger = logging.getLogger(__name__)
 
 
-@dataclass
-class AgentRun:
-    """エージェントを走らせている間と、そのあとの整形（finalize）が共有する状態。"""
+@dataclass(frozen=True)
+class RunInputs:
+    """`start_agent_run` が走らせる前に用意する、変わらない入力（言語・プランの要約・場所の書かれていない問いの指示）。"""
 
-    ctx: TurnContext
     graph: Any
     lang: str
     lang_block: str | None
     plan_block: str | None
     sun_text: str | None
     hint: PlacelessHint | None
-    streamer: AnswerStreamer
-    trace: ToolTrace = field(default_factory=ToolTrace)
-    started_at: dict[str, float] = field(default_factory=dict)
-    answer: list[str] = field(default_factory=list)
-    # plan_day のあとの本文（照合してから流す：21編 §7.4）。生成ごとに分けて持ち、
-    # ツール呼び出しを含んだ生成の本文（前置き）は捨てて、最後の生成だけを使う
+
+
+@dataclass
+class PlanHold:
+    """plan_day・edit_plan が走ったターンの本文の扱い（照合してから流す：21編 §7.4）。
+
+    agent_run の `on_*` が書き、finalize の `settle_plan_turn` が読む。
+    """
+
+    plan_mode: bool = False
+    # plan_day のあとの本文。生成ごとに分けて持ち、ツール呼び出しを含んだ生成の本文（前置き）は捨てて、
+    # 最後の生成だけを使う
     held: dict[str, list[str]] = field(default_factory=dict)
     held_order: list[str] = field(default_factory=list)
-    tool_texts: list[str] = field(default_factory=list)
-    search_outputs: list[str] = field(default_factory=list)  # Query metadata stays out of factual grounding.
-    plan_mode: bool = False
-    final_state: dict | None = None
-    tool_calls_seen: int = 0
     # コードが書いたプランの説明文を流したときの payload（同じターンで plan_day が2回走ったら差し替える）
     plan_text_for: Any = None
     plan_text: str = ""
@@ -69,26 +77,51 @@ class AgentRun:
     # このターンで最初に plan_day を呼んだ生成の本文（流れた前置き＋猶予窓に残っていた文。設計書 2026-10-18 §4.2）
     run_text: dict[str, list[str]] = field(default_factory=dict)
     text_before_plan: str = ""
-    tools_used: list[str] = field(default_factory=list)  # このターンで走ったツール（安全の注意を足すかの判定）
-    finished: bool = False  # ターンをここで終える（エラー・変更なしの返事）。finalize へ進まない
-    # finalize が使う
+
+
+@dataclass
+class FinishNotes:
+    """流し終えたあとの整形（finalize）が書き留める、本文以外の結果（done・answer_replace に効く）。"""
+
     extra_calls: int = 0
     recheck_reasons: list[str] = field(default_factory=list)
-    exclude_from: int | None = None
-    final: tuple[str, list[str]] | None = None  # answer_replace で送る（本文, 理由）
     fallback: bool = False
     answer_check_failed: bool | None = None
 
+
+@dataclass
+class AgentRun:
+    """エージェントを走らせている間と、そのあとの整形（finalize）が共有する状態。
+
+    変わらない入力は `inputs`、plan_day のあとの本文の扱いは `hold`、整形の結果の記録は `notes`。
+    最終本文そのもの（差し替えと強調の除外位置）はここに持たず、finalize の `FinalBody` が段から段へ渡る。
+    """
+
+    ctx: TurnContext
+    inputs: RunInputs
+    streamer: AnswerStreamer
+    hold: PlanHold = field(default_factory=PlanHold)
+    notes: FinishNotes = field(default_factory=FinishNotes)
+    trace: ToolTrace = field(default_factory=ToolTrace)
+    started_at: dict[str, float] = field(default_factory=dict)
+    answer: list[str] = field(default_factory=list)  # ここまでに流した本文
+    tool_texts: list[str] = field(default_factory=list)
+    search_outputs: list[str] = field(default_factory=list)  # Query metadata stays out of factual grounding.
+    final_state: dict | None = None
+    tool_calls_seen: int = 0
+    tools_used: list[str] = field(default_factory=list)  # このターンで走ったツール（安全の注意を足すかの判定）
+    finished: bool = False  # ターンをここで終える（エラー・変更なしの返事）。finalize へ進まない
+
     def emit(self, text: str, run_id: str) -> dict | None:
         """本文の断片を流す。plan_day のあとは流さず held に溜める（照合してから流す）。"""
-        self.streamed_runs.add(run_id)
-        if self.plan_mode:
-            if run_id not in self.held:
-                self.held[run_id] = []
-                self.held_order.append(run_id)
-            self.held[run_id].append(text)
+        self.hold.streamed_runs.add(run_id)
+        if self.hold.plan_mode:
+            if run_id not in self.hold.held:
+                self.hold.held[run_id] = []
+                self.hold.held_order.append(run_id)
+            self.hold.held[run_id].append(text)
             return None
-        self.run_text.setdefault(run_id, []).append(text)
+        self.hold.run_text.setdefault(run_id, []).append(text)
         self.answer.append(text)
         return sse_event("token", TokenEvent(text=text))
 
@@ -125,8 +158,8 @@ async def start_agent_run(ctx: TurnContext) -> AgentRun:
     hint = await sources.placeless_hint_for_turn(turn, messages, settings)
     if hint is not None:
         logger.info("placeless: topic=%s places=%s from_plan=%s", hint.topic, hint.places, hint.from_plan)
-    return AgentRun(ctx=ctx, graph=graph, lang=lang, lang_block=lang_block, plan_block=plan_block,
-                    sun_text=sun_text, hint=hint, streamer=AnswerStreamer(settings.stream_token_grace_chars))
+    inputs = RunInputs(graph=graph, lang=lang, lang_block=lang_block, plan_block=plan_block, sun_text=sun_text, hint=hint)
+    return AgentRun(ctx=ctx, inputs=inputs, streamer=AnswerStreamer(settings.stream_token_grace_chars))
 
 
 def on_model_stream(run: AgentRun, run_id: str, event: dict) -> list[dict]:
@@ -146,16 +179,16 @@ def on_model_end(run: AgentRun, run_id: str, event: dict) -> list[dict]:
             out.append(ev)
     out_msg = (event.get("data") or {}).get("output")
     withheld = run.streamer.withheld(run_id)
-    streamed_text = "".join(run.run_text.pop(run_id, []))
-    if not run.plan_mode and any(
+    streamed_text = "".join(run.hold.run_text.pop(run_id, []))
+    if not run.hold.plan_mode and any(
             c.get("name") in PLAN_TOOL_NAMES for c in getattr(out_msg, "tool_calls", None) or []):
         # plan_day を呼んだ生成が書いた本文（この直後の on_tool_start で plan_mode になる）
-        run.text_before_plan = streamed_text + withheld
-    if run.plan_mode and run_id in run.held and getattr(out_msg, "tool_calls", None):
-        run.held.pop(run_id)  # ツールを呼んだ生成の前置き（最終応答ではない）
-    if not run.plan_mode and run_id in run.streamed_runs and any(
+        run.hold.text_before_plan = streamed_text + withheld
+    if run.hold.plan_mode and run_id in run.hold.held and getattr(out_msg, "tool_calls", None):
+        run.hold.held.pop(run_id)  # ツールを呼んだ生成の前置き（最終応答ではない）
+    if not run.hold.plan_mode and run_id in run.hold.streamed_runs and any(
             c.get("name") in PLAN_TOOL_NAMES for c in getattr(out_msg, "tool_calls", None) or []):
-        run.preamble_leaked = True  # 猶予窓より長い前置きを流してから plan_day を呼んだ
+        run.hold.preamble_leaked = True  # 猶予窓より長い前置きを流してから plan_day を呼んだ
     return out
 
 
@@ -165,7 +198,7 @@ def on_tool_start(run: AgentRun, run_id: str, event: dict) -> dict:
     run.tool_calls_seen += 1
     run.tools_used.append(event["name"])
     if event["name"] in PLAN_TOOL_NAMES:
-        run.plan_mode = True
+        run.hold.plan_mode = True
     return sse_event(
         "tool_start",
         tool_start_event(
@@ -212,30 +245,30 @@ def _on_plan_tool_end(run: AgentRun, run_id: str, event: dict, elapsed: int) -> 
                 and turn.plan_payload is not None and turn.plan_payload.status == 'ok'):
             # Delegation returned the shown plan as a question, without an edit payload.
             # There is no edit narration for the model to write: don't let it echo history.
-            text = 'The plan remains unchanged.' if run.lang == EN else 'プランは変えていません。'
+            text = 'The plan remains unchanged.' if run.inputs.lang == EN else 'プランは変えていません。'
             out.append(sse_event("tool_end", plan_tool_end(run_id, turn.plan_payload, elapsed).model_copy(update={"tool": event["name"]})))
             out.append(sse_event('token', TokenEvent(text=text)))
             out.append(done_event(tool_calls=run.tool_calls_seen))
             run.finished = True
             return out
-        run.plan_mode = False
-        run.held.clear()
-        run.held_order.clear()
+        run.hold.plan_mode = False
+        run.hold.held.clear()
+        run.hold.held_order.clear()
         out.append(sse_event("tool_end", plan_tool_end(run_id, turn.plan_payload, elapsed).model_copy(update={"tool": event["name"]})))
         return out
     if payload is not None:
         # Compose before persistence so premise_shown is in the plan event.
-        run.prepared_plan_text = plan_narration.chat_plan_text(payload, turn, settings)
+        run.hold.prepared_plan_text = plan_narration.chat_plan_text(payload, turn, settings)
         # カードは本文より先に（21編 §7.1）
         out.extend(_edit_log_events(payload))
         out.append({"event": "plan", "data": plan_event_data(payload)})
     out.append(sse_event("tool_end", plan_tool_end(run_id, payload, elapsed).model_copy(update={"tool": event["name"]})))
-    if payload is not None and run.plan_text_for is None:
+    if payload is not None and run.hold.plan_text_for is None:
         # 説明文はコードが payload から組む（LLM を待たない）
-        run.plan_text = run.prepared_plan_text
-        run.plan_text_for = payload
-        run.answer.append(run.plan_text)
-        out.append(sse_event("token", TokenEvent(text=run.plan_text)))
+        run.hold.plan_text = run.hold.prepared_plan_text
+        run.hold.plan_text_for = payload
+        run.answer.append(run.hold.plan_text)
+        out.append(sse_event("token", TokenEvent(text=run.hold.plan_text)))
     return out
 
 
@@ -247,11 +280,11 @@ async def stream_agent_events(run: AgentRun) -> AsyncIterator[dict]:
         # 予算6回ぶんのノード遷移（agent→budget_check→tools）＋強制回答が収まる上限
         config: RunnableConfig = {
             "recursion_limit": 4 * settings.loop_max_tool_calls + 10,
-            "configurable": {"plan_turn": turn, "plan_block": run.plan_block, "placeless": run.hint,
-                             "lang": run.lang, "lang_block": run.lang_block},
+            "configurable": {"plan_turn": turn, "plan_block": run.inputs.plan_block, "placeless": run.inputs.hint,
+                             "lang": run.inputs.lang, "lang_block": run.inputs.lang_block},
         }
-        start = initial_state(ctx.messages, run.hint.queries() if run.hint is not None else ())
-        async for event in run.graph.astream_events(start, config, version="v2"):
+        start = initial_state(ctx.messages, run.inputs.hint.queries() if run.inputs.hint is not None else ())
+        async for event in run.inputs.graph.astream_events(start, config, version="v2"):
             kind = event["event"]
             run_id = str(event.get("run_id", ""))
 

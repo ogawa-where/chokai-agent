@@ -236,7 +236,7 @@ async def test_plan_action_finalizes_before_save(monkeypatch):
     from datetime import datetime
 
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases import chat_turn, conversations
+    from app.usecases import conversations, llm_pool
     from app.usecases.planning.dates import JST
     repos=MemoryRepos()
     user=await repos.create_user('plan-writer','Writer','en')
@@ -249,7 +249,7 @@ async def test_plan_action_finalizes_before_save(monkeypatch):
         p.plan_state=st
         return p
     monkeypatch.setattr(conversations,'build_plan',build)
-    monkeypatch.setattr(chat_turn,'build_writer_llm',lambda s:Fake({'id':c.id,'question':'Rain is forecast, so shall we stay indoors?'}))
+    monkeypatch.setattr(llm_pool,'build_writer_llm',lambda s:Fake({'id':c.id,'question':'Rain is forecast, so shall we stay indoors?'}))
     await conversations.apply_plan_action(repos,user,conv.id,None,now=datetime(2026,10,27,8,tzinfo=JST),settings=Settings(question_writer=True),lang="en")
     snap=await repos.latest_snapshot(conv.id)
     assert snap.payload['question']['text']=='Rain is forecast, so shall we stay indoors?'
@@ -260,7 +260,7 @@ async def test_plan_action_finalizes_before_save(monkeypatch):
 @pytest.mark.asyncio
 async def test_chat_answers_finalize_final_payload(monkeypatch):
     from app.schemas.plan import QuestionOption
-    from app.usecases import chat_turn
+    from app.usecases import llm_pool
     from app.usecases import plan_day as module
     p=payload()
     c=candidate(id='next',key='peak')
@@ -269,7 +269,7 @@ async def test_chat_answers_finalize_final_payload(monkeypatch):
         return next_payload
     for name in ('intake_turn', 'question_turn', 'value_answers', 'plan_build_stages'):
         monkeypatch.setattr(f'app.usecases.planning.{name}.build_plan',build)
-    monkeypatch.setattr(chat_turn,'build_writer_llm',lambda s:Fake({'id':'next','question':'雨の予報なので、屋内中心にしますか？'}))
+    monkeypatch.setattr(llm_pool,'build_writer_llm',lambda s:Fake({'id':'next','question':'雨の予報なので、屋内中心にしますか？'}))
     turn=PlanTurn(plan_payload=p,user_text='はい')
     result=await answer_pending_intake(turn,Settings(question_writer=True))
     assert result is turn.payloads[-1]

@@ -17,7 +17,7 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
 
 from app.core.settings import Settings, get_settings
-from app.usecases.chat_turn import models
+from app.usecases.chat_turn import llm_factory
 from app.usecases.chat_turn.answer_stream import unanswered
 from app.usecases.chat_turn.graph_state import (
     GraphDeps,
@@ -166,7 +166,7 @@ def make_deps(llm: Any, settings: Settings, tools: Sequence[Any] | None, store: 
     tools_by_name = {t.name: t for t in tools} if tools is not None else TOOLS_BY_NAME
     if "plan_day" in tools_by_name or any(t.name == "edit_plan" for t in supplied_tools):
         tools_by_name["edit_plan"] = edit_plan
-    llm = llm if llm is not None else models.build_llm(settings)
+    llm = llm if llm is not None else llm_factory.build_llm(settings)
     bound = llm.bind_tools(tools) if tools else llm
     # ターン最初の1回だけツール呼び出しを強制する（05編 §7.1-1）。
     # 「検索せずに事前知識で答え、それらしい出典を書く」失敗をプロンプトでは塞げなかったため、

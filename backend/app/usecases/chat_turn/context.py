@@ -1,6 +1,6 @@
 """1 ターンの文脈（TurnContext）と、会話履歴の読み取り。
 
-stream_chat_turn が段から段へ渡す状態を 1 つの dataclass にまとめる。段（shortcuts・followups・
+stream_chat_turn が段から段へ渡す状態を 1 つの dataclass にまとめる。段（rule_answers・dialogue_replies・
 agent_run・finalize）は引数でこれを受け取り、外側の変数を直接は読まない。
 """
 from __future__ import annotations

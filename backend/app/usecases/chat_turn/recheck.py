@@ -25,7 +25,7 @@ from app.usecases.answer_check import (
     out_of_scope_terms,
     plain_tool_strings,
 )
-from app.usecases.chat_turn import models
+from app.usecases.chat_turn import llm_factory
 from app.usecases.chat_turn.answer_stream import unanswered
 from app.usecases.chat_turn.sources import subject_sites
 from app.usecases.placeless import (
@@ -204,7 +204,7 @@ async def regenerate_with(state_messages: Sequence[Any], rc: Recheck, llm, setti
     msgs.append(HumanMessage(content=recheck_instruction(absence)))
     system = "\n\n".join([SYSTEM_PROMPT, *[b for b in (plan_block, lang_block) if b]])
     try:
-        model = llm if llm is not None else models.build_llm(settings)
+        model = llm if llm is not None else llm_factory.build_llm(settings)
         reply = await model.ainvoke([SystemMessage(content=system), *msgs])
     except asyncio.CancelledError:
         raise
