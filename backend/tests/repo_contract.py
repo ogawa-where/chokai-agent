@@ -9,6 +9,7 @@ from __future__ import annotations
 import datetime as dt
 
 import pytest
+from sqlalchemy.exc import IntegrityError
 
 from app.crud.repos import DuplicateTurn, Repos
 
@@ -95,6 +96,15 @@ async def set_conversation_title(r: Repos) -> None:
     assert updated.started_at == conv.started_at and updated.last_at == conv.last_at
     with pytest.raises(KeyError):
         await r.set_conversation_title(MISSING, "存在しない")
+
+
+async def update_conversation_title_keeps_times(r: Repos) -> None:
+    user = await r.create_user("title", "A", "ja")
+    conv = await r.create_conversation(user.id, "新しい相談")
+    await r.update_conversation(conv.id, title="最初の発話")
+    updated = await r.get_conversation(conv.id)
+    assert updated.title == "最初の発話" and updated.title_source == conv.title_source
+    assert updated.started_at == conv.started_at and updated.last_at == conv.last_at
 
 
 async def list_conversation_items(r: Repos) -> None:
@@ -370,7 +380,81 @@ async def duplicate_turn_is_rejected(r: Repos) -> None:
     assert len(await r.list_messages(c.id)) == 5
 
 
+async def missing_references_are_rejected(r: Repos) -> None:
+    """参照先（利用者・会話・スナップショット）の無い id は、どの実装でも IntegrityError で失敗する。"""
+    u = await r.create_user("fk01", "A", "ja")
+    c = await r.create_conversation(u.id, "t")
+    snap = await r.add_snapshot(c.id, {}, {}, None, "chat", None)
+    with pytest.raises(IntegrityError):
+        await r.create_conversation(MISSING, "t")
+    with pytest.raises(IntegrityError):
+        await r.create_session("fk-tok", MISSING, T0)
+    with pytest.raises(IntegrityError):
+        await r.set_preferences(MISSING, {"x": 1})
+    with pytest.raises(IntegrityError):
+        await r.add_message(MISSING, "user", "x", {})
+    with pytest.raises(IntegrityError):
+        await r.add_snapshot(MISSING, {}, {}, None, "chat", None)
+    with pytest.raises(IntegrityError):
+        await r.add_snapshot(c.id, {}, {}, None, "undo", MISSING)
+    with pytest.raises(IntegrityError):
+        await r.save_plan(MISSING, c.id, snap.id, "t", "h")
+    with pytest.raises(IntegrityError):
+        await r.save_plan(u.id, MISSING, snap.id, "t", "h")
+    with pytest.raises(IntegrityError):
+        await r.save_plan(u.id, c.id, MISSING, "t", "h")
+    with pytest.raises(IntegrityError):
+        await r.add_event(MISSING, None, "x", {})
+    with pytest.raises(IntegrityError):
+        await r.add_event(u.id, MISSING, "x", {})
+    await r.add_event(u.id, None, "x", {})  # 会話の無いイベントは許す
+    # 失敗した書き込みは何も残さず、続けて使える
+    assert await r.get_preferences(MISSING) is None
+    assert await r.list_messages(c.id) == []
+    assert [s.seq for s in await r.list_snapshots(c.id)] == [1]
+    assert await r.list_user_saved(u.id) == []
+    assert [e.kind for e in await r.list_events(u.id)] == ["x"]
+
+
+async def duplicate_session_token_is_rejected(r: Repos) -> None:
+    u = await r.create_user("tok01", "A", "ja")
+    first = await r.create_session("same-token", u.id, T0)
+    with pytest.raises(IntegrityError):
+        await r.create_session("same-token", u.id, T0 + dt.timedelta(days=1), True)
+    assert await r.get_session("same-token") == first  # 先の行は変わらない
+
+
+async def update_conversation_of_missing_id_does_nothing(r: Repos) -> None:
+    """無い会話・削除済みの会話・expected_source に合わない会話への update_conversation は、黙って何もしない。"""
+    await r.update_conversation(MISSING, title="x")
+    u = await r.create_user("upd01", "A", "ja")
+    c = await r.create_conversation(u.id, "元の題")
+    await r.update_conversation(c.id, title="新しい題", expected_source=("manual",))
+    assert (await r.get_conversation(c.id)).title == "元の題"
+    await r.update_conversation(c.id, title="新しい題", expected_source=("temporary",))
+    assert (await r.get_conversation(c.id)).title == "新しい題"
+    await r.update_conversation(c.id, deleted_at=T0)
+    await r.update_conversation(c.id, title="削除後")
+    assert (await r.get_conversation(c.id)).title == "新しい題"
+
+
+async def client_turn_id_is_compared_as_text(r: Repos) -> None:
+    """meta の client_turn_id は PostgreSQL の meta->>'client_turn_id' と同じく文字列で比べる（数値の 5 は "5"）。"""
+    u = await r.create_user("txt01", "A", "ja")
+    c = await r.create_conversation(u.id, "t")
+    m = await r.add_message(c.id, "user", "x", {"client_turn_id": 5})
+    assert (await r.find_message_by_client_turn_id(u.id, "5")) == m
+    assert await r.find_message_by_client_turn_id(u.id, "6") is None
+    await r.add_message(c.id, "user", "y", {"client_turn_id": None})
+    assert await r.find_message_by_client_turn_id(u.id, "None") is None
+    assert await r.find_message_by_client_turn_id(u.id, "null") is None
+
+
 CONTRACT = [
+    missing_references_are_rejected,
+    duplicate_session_token_is_rejected,
+    update_conversation_of_missing_id_does_nothing,
+    client_turn_id_is_compared_as_text,
     duplicate_turn_is_rejected,
     conversation_titles_and_deletion,
     admin_roles_settings_and_activity,
@@ -380,6 +464,7 @@ CONTRACT = [
     preferences_roundtrip,
     conversations_and_messages,
     set_conversation_title,
+    update_conversation_title_keeps_times,
     list_conversation_items,
     snapshots_seq_and_latest,
     saved_plans_and_events,
