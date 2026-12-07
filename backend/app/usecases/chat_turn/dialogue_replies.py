@@ -39,8 +39,9 @@ from app.usecases.lang import EN, answer_language
 from app.usecases.pending_reply import clarification_payload, omakase_reply, proceed_reply, resume_plan_request
 from app.usecases.planning.core.origin import remember_origin
 from app.usecases.planning.core.turn_args import PlanDayArgs
+from app.usecases.planning.read import edit_request as edit_read
 from app.usecases.planning.read.edit_parse import edit_turn_requested, is_plan_reflection
-from app.usecases.planning.read.edit_request import from_spec, ops_from_text
+from app.usecases.planning.read.edit_request import from_spec
 from app.usecases.planning.read.request_kind import NO, YES, short_reply
 from app.usecases.planning.run.pending_answers import (
     SITUATIONAL_WORDS,
@@ -239,7 +240,7 @@ async def read_pending_values(ctx: TurnContext) -> None:
                 PlanAction(kind="set_condition", key="values", value=",".join(likes)), dislikes)
     # 対象を解けた「別のにして」は LLM に操作を再解釈させず、同じ plan_day の検証を通す。
     if not force_question and payload is None and shown and shown.status == 'ok':
-        edits = ops_from_text(turn.user_text, turn)
+        edits = edit_read.ops_from_text(turn.user_text, turn)
         if edits and (all(op.op == 'replace' and op.target and op.kind == 'other' for op in edits)
                       or (len(edits) == 1 and edits[0].op == 'more' and edits[0].when in ('morning', 'afternoon') and not edits[0].kind)):
             payload = await run_plan_day(PlanDayArgs(), turn, settings)
