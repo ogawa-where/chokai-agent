@@ -154,7 +154,8 @@ async def test_stop_keeps_prerequisites(monkeypatch,status,key,kind):
         calls.append(action)
         assert 'q:stop' in st.asked
         return p.model_copy(update={'plan_state':st})
-    monkeypatch.setattr(module,'build_plan',build)
+    for name in ('intake_turn', 'question_turn', 'value_answers', 'plan_build_stages'):
+        monkeypatch.setattr(f'app.usecases.planning.{name}.build_plan',build)
     result=await answer_pending_intake(PlanTurn(plan_payload=p,user_text='もう組んで'),Settings(question_writer=False))
     assert result.status == status and calls == [None]
 
@@ -266,7 +267,8 @@ async def test_chat_answers_finalize_final_payload(monkeypatch):
     next_payload=payload(c)
     async def build(st, action=None, **kwargs):
         return next_payload
-    monkeypatch.setattr(module,'build_plan',build)
+    for name in ('intake_turn', 'question_turn', 'value_answers', 'plan_build_stages'):
+        monkeypatch.setattr(f'app.usecases.planning.{name}.build_plan',build)
     monkeypatch.setattr(chat_turn,'build_writer_llm',lambda s:Fake({'id':'next','question':'雨の予報なので、屋内中心にしますか？'}))
     turn=PlanTurn(plan_payload=p,user_text='はい')
     result=await answer_pending_intake(turn,Settings(question_writer=True))
@@ -307,7 +309,8 @@ async def test_run_plan_day_keeps_candidate_question_when_disabled(monkeypatch):
     def engine(state, *args, **kwargs):
         p.plan_state=state
         return p
-    monkeypatch.setattr(module,'plan',engine)
+    for name in ('intake_turn', 'question_turn', 'value_answers', 'shown_plan_stages', 'plan_build_stages'):
+        monkeypatch.setattr(f'app.usecases.planning.{name}.plan',engine)
     turn=PlanTurn(plan_state=st,weather=fair(NOW.date()),now=NOW,user_text='組んでください',intake_questions=True)
     result=await module.run_plan_day(module.PlanDayArgs(),turn,Settings(question_writer=False))
     assert result.question.text.endswith(c.text)

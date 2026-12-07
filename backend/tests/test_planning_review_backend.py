@@ -17,7 +17,8 @@ from app.schemas.route import RouteRequest
 from app.schemas.saved_plans import SaveRequest
 from app.usecases import conversations
 from app.usecases.answer_check import TurnSources, check_turn_answer
-from app.usecases.plan_day import PlanDayArgs, apply_args
+from app.usecases.plan_day import PlanDayArgs
+from app.usecases.planning.apply_args import apply_args
 from app.usecases.planning.context import PlanContext
 from app.usecases.planning.engine import plan
 from app.usecases.planning.gates import time_check

@@ -70,7 +70,7 @@ def test_undated_origin_uses_today(month, lang, path):
 
 
 def test_japanese_afternoon_uses_twelve_hour_clock():
-    from app.usecases.plan_day import _slot_sentences
+    from app.usecases.planning.answer_text import _slot_sentences
     p = shown()
     assert '午後1:00は「旧青山本邸の見学」。' in _slot_sentences(p)
     p.slots[1].start = '12:05'

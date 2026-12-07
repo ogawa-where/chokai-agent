@@ -9,6 +9,7 @@ from app.core.settings import Settings
 from app.schemas.plan import PlanState
 from app.usecases import plan_day as p
 from app.usecases.chat_turn import _chat_plan_text
+from app.usecases.planning.apply_args import apply_args
 from app.usecases.planning.dates import JST, parse_time_text, sun_times
 from app.usecases.planning.intake_read import fully_read, remarks, topic
 from app.usecases.planning.origin import stated_origin
@@ -73,7 +74,7 @@ async def test_solo_early_is_six_not_nine():
 @pytest.mark.parametrize('text', ['鳥海山のぼりたい', '鳥海山に登りたい', '鳥海ブルーラインを走りたい', '鳥海山に行きたい'])
 def test_place_name_is_not_sea(text):
     assert not topic(text) or topic(text)[0] not in ('海', '山')
-    state = p.apply_args(p.PlanDayArgs(), PlanState(intake=True), text, DAY, DATA).state
+    state = apply_args(p.PlanDayArgs(), PlanState(intake=True), text, DAY, DATA).state
     assert 'water' not in state.interests
 
 
@@ -92,7 +93,7 @@ async def test_climb_is_mountain(text):
                                            ('ともだち3にん、くるまなし', 4, False), ('2 of us', 2, None), ('car yes', None, True),
                                            ('the two of us, car no', 2, False)])
 def test_party_and_car_readers(text, size, car):
-    c = p.apply_args(p.PlanDayArgs(), PlanState(intake=True), text, DAY, DATA).state.conditions
+    c = apply_args(p.PlanDayArgs(), PlanState(intake=True), text, DAY, DATA).state.conditions
     if size:
         assert c.party_size.value == size and c.party_size.status == 'confirmed'
     if car is not None:

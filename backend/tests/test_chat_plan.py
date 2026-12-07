@@ -320,7 +320,8 @@ def test_text_explicit_excluded_mention_is_verbatim(data):
 def test_text_need_date_and_day_over(data):
     from datetime import datetime
 
-    from app.usecases.plan_day import DAY_OVER_TEXT, NEED_DATE_TEXT
+    from app.usecases.plan_day import NEED_DATE_TEXT
+    from app.usecases.planning.answer_text import DAY_OVER_TEXT
     from app.usecases.planning.dates import JST
     from app.usecases.planning.engine import plan
 
@@ -360,7 +361,9 @@ def test_text_and_summary_need_time(data):
     import json
 
     from app.usecases.answer_check import fallback_text
-    from app.usecases.plan_day import INSTRUCTION_NEED_TIME, plan_block_text, summarize_payload
+    from app.usecases.plan_day import summarize_payload
+    from app.usecases.planning.plan_summary import plan_block_text
+    from app.usecases.prompts.plan import INSTRUCTION_NEED_TIME
 
     p = _payload(state(TOMORROW), fair(TOMORROW), data)
     assert p.status == "need_time"
@@ -556,7 +559,8 @@ def test_run_plan_day_date_and_start_in_one_call():
 
 
 def test_applied_changed():
-    from app.usecases.plan_day import PlanDayArgs, apply_args
+    from app.usecases.plan_day import PlanDayArgs
+    from app.usecases.planning.apply_args import apply_args
 
     data = get_planning_data()
     st = state(DAY)
@@ -852,13 +856,13 @@ async def test_additive_cue_suggests_a_new_conversation(store, msg, args):
     ("温泉も見たい", False),
 ])
 def test_additive_cue_words(msg, expected):
-    from app.usecases.plan_day import wants_another_plan
+    from app.usecases.planning.request_kind import wants_another_plan
 
     assert wants_another_plan(msg, date_changed=True) is expected
 
 
 def test_additive_cue_without_another_day_needs_the_other_day_words():
-    from app.usecases.plan_day import wants_another_plan
+    from app.usecases.planning.request_kind import wants_another_plan
 
     assert wants_another_plan("別の日のプランも作って", date_changed=False) is True
     assert wants_another_plan("温泉も見たい", date_changed=False) is False
@@ -1243,7 +1247,7 @@ async def test_vague_period_with_additive_cue_suggests_a_new_conversation(store)
     ("14時に着く電車で行きたい", False), ("2時間歩きたい", False), ("温泉に行きたい", False),
 ])
 def test_looks_like_time_proposal(text, expected):
-    from app.usecases.plan_day import _looks_like_time_proposal
+    from app.usecases.planning.date_proposals import _looks_like_time_proposal
     from app.usecases.planning.dates import sun_times
     assert _looks_like_time_proposal(text, sun_times(DAY)) is expected
 
@@ -1275,7 +1279,8 @@ async def test_time_proposal_without_start_text_sets_the_start(store):
 ])
 def test_japanese_child_words_infer_the_youngest(text, expected):
     from app.schemas.plan import PlanState
-    from app.usecases.plan_day import PlanDayArgs, apply_args
+    from app.usecases.plan_day import PlanDayArgs
+    from app.usecases.planning.apply_args import apply_args
     a = apply_args(PlanDayArgs(), PlanState(), text, DAY, get_planning_data(), now_minutes=600,
                    date_from_text=True, time_from_text=True, lang="ja")
     c = a.state.conditions
@@ -1298,7 +1303,8 @@ async def test_first_plan_reads_the_time_phrase_when_the_llm_omits_start_text(st
 
 @pytest.mark.asyncio
 async def test_ask_only_returns_shown_plan_and_changes_nothing():
-    from app.usecases.plan_day import InterestChange, PlanDayArgs, run_plan_day
+    from app.usecases.plan_day import PlanDayArgs, run_plan_day
+    from app.usecases.planning.turn_args import InterestChange
 
     t = PlanTurn(user_text="明日18時から", now=NOW, weather=fair(TOMORROW))
     await run_plan_day(PlanDayArgs(date_text="明日"), t)

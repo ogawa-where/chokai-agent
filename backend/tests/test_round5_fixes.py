@@ -6,7 +6,8 @@ import pytest
 from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
 from app.schemas.plan import PlanState
-from app.usecases.plan_day import PlanDayArgs, PlanTurn, _kept_reason, answer_pending_intake, apply_args
+from app.usecases.plan_day import PlanDayArgs, PlanTurn, _kept_reason, answer_pending_intake
+from app.usecases.planning.apply_args import apply_args
 from app.usecases.planning.condition_request import condition_reply_text, natural_condition_note
 from app.usecases.planning.dates import JST, parse_time_text, sun_times
 from app.usecases.planning.edit_parse import EditContext, explicit_operation, parse_edit

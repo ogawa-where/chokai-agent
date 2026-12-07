@@ -111,7 +111,8 @@ async def test_known_road_route_without_llm():
 
 
 def test_family_parser_does_not_confirm_adults():
-    from app.usecases.plan_day import PlanDayArgs, apply_args
+    from app.usecases.plan_day import PlanDayArgs
+    from app.usecases.planning.apply_args import apply_args
     st = PlanState(intake=True)
     result = apply_args(PlanDayArgs(), st, '家族4人で', date(2026, 11, 8), get_planning_data())
     assert result.state.conditions.party_size.value == 4

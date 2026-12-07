@@ -8,7 +8,9 @@ from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import Interest, PlanAction
 from app.usecases.conversations import ConversationNotFound, cancel_turn
 from app.usecases.i18n import t
-from app.usecases.plan_day import PlanDayArgs, apply_args, apply_period_chips, plan_answer_text
+from app.usecases.plan_day import PlanDayArgs, plan_answer_text
+from app.usecases.planning.apply_args import apply_args
+from app.usecases.planning.date_proposals import apply_period_chips
 from app.usecases.planning.engine import plan
 from app.usecases.state_merge import merge_state, split_state
 from tests.planning_fakes import NOW, fair, rain, state

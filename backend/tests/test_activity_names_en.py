@@ -13,7 +13,7 @@ from app.catalog.activity_store import DataIntegrityError, get_planning_data, lo
 from app.core.settings import get_settings
 from app.schemas.plan import HistoryEntry, Interest, PlanAction, PlanPayload, Question
 from app.usecases.answer_check import check_answer, fact_name_groups, grounding_violations
-from app.usecases.plan_day import PlanTurn, _mask_value_names, summarize_payload
+from app.usecases.plan_day import PlanTurn, summarize_payload
 from app.usecases.planning.change_notes import outcome_notes
 from app.usecases.planning.engine import plan
 from app.usecases.planning.experience import decide
@@ -21,6 +21,7 @@ from app.usecases.planning.intake import utterance
 from app.usecases.planning.origin import resolve_place
 from app.usecases.planning.preferences import apply_action
 from app.usecases.planning.restore import apply_restore, dismissed_items
+from app.usecases.planning.value_mentions import _mask_value_names
 from app.usecases.routes import origin_candidates
 from app.usecases.tools import ToolContext, _finalize
 
