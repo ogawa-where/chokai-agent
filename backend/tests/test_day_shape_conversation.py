@@ -281,8 +281,7 @@ def test_lunch_evidence_does_not_reaim_plan(lang):
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 @pytest.mark.parametrize('mask', range(16))
 def test_all_note_join_combinations(lang, mask):
-    from app.usecases.planning.change_notes import join_notes
-    from app.usecases.planning.engine import join_diff
+    from app.usecases.planning.change_notes import join_diff, join_notes
     parts = ['お昼を変えました。', '象潟で組みました', '温泉を多めにしました。', '（プランは変わりませんでした）'] if lang == 'ja' else ['Lunch updated.', 'Area updated.', 'Interests updated.', '(Plan unchanged.)']
     chosen = [p if mask & (1 << i) else '' for i,p in enumerate(parts)]
     note = join_diff(join_notes([join_notes(chosen[:3],lang)],lang), chosen[3],lang) or ''

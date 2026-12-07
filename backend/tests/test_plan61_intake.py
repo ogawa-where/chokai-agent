@@ -244,12 +244,12 @@ def test_rain_concern_is_saved_without_deciding_indoors():
 
 
 def test_rain_concern_can_offer_existing_rain_question_in_fair_weather():
-    from app.usecases.planning import engine, situational
+    from app.usecases.planning import engine, situational, verify
     from tests.test_peak_reporting import ready
     st = ready(None)
     st.intake = True
     st.asked = ['voi','agentq','values','experience','origin','party','rain_concern']
-    ctx, _ = engine._assemble(st, NOW, fair(st.conditions.visit_date.value), DATA)
+    ctx, _ = verify.assemble_day(st, NOW, fair(st.conditions.visit_date.value), DATA)
     candidates = situational.build_candidates(st, ctx)
     rain = next(c for c in candidates if c.key == 'rain')
     assert '雨が心配' in rain.text

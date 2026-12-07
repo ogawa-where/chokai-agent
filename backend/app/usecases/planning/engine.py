@@ -5,7 +5,6 @@ build_plan は気象庁の取得（10分キャッシュ）を挟む非同期の�
 """
 from __future__ import annotations
 
-import hashlib
 import json
 from datetime import datetime, timedelta
 
@@ -29,84 +28,31 @@ from app.schemas.plan import (
 )
 from app.schemas.weather import WeatherContext
 from app.usecases.i18n import t
-from app.usecases.planning import render
-from app.usecases.planning.assemble import AssembleResult, Evaluator, _mode_for, _usable, assemble
-from app.usecases.planning.change_notes import join_notes, outcome_notes
+from app.usecases.planning import render, verify
+from app.usecases.planning.assemble import Evaluator, _mode_for, _usable
+from app.usecases.planning.change_notes import (
+    join_diff,
+    join_notes,
+    outcome_notes,
+    slot_diff_note,
+    slot_map,
+    weather_signature,
+)
 from app.usecases.planning.context import DAY_START, EARLIEST_START, SLOT_NAMES, PlanContext, duration_data
 from app.usecases.planning.dates import JST, date_choice_question, md_label, weekday_ja
 from app.usecases.planning.intake import active
 from app.usecases.planning.origin import return_point, state_origin_label
-from app.usecases.planning.preferences import ActionResult, apply_action, area_name, weather_changed_note
+from app.usecases.planning.preferences import (
+    ActionResult,
+    apply_action,
+    apply_weakest_member,
+    area_name,
+    weather_changed_note,
+)
 from app.usecases.planning.progress import stage
 from app.usecases.planning.restore import apply_restore, attach_dismissed
 from app.usecases.planning.travel import round5
 from app.usecases.planning.verify import verify_plan
-
-
-def weather_signature(w: WeatherContext | None, day) -> str:
-    """変化の1行のための気象の要約（訪問日の予報・警報・火山）。"""
-    if w is None:
-        return "none"
-    parts = [
-        [(p, f.weather_code, f.pop) for p, fs in sorted(w.forecasts.items()) for f in fs if f.date == day],
-        sorted((x.municipality, x.kind, x.level) for x in w.warnings),
-        (w.volcano.level, w.volcano.has_warning), w.forecast_ok, w.warnings_ok, w.volcano_ok,
-    ]
-    return hashlib.sha1(json.dumps(parts, default=str).encode()).hexdigest()[:12]
-
-
-def _assemble(state: PlanState, now: datetime, weather: WeatherContext | None,
-              data: PlanningData) -> tuple[PlanContext, AssembleResult]:
-    ctx = PlanContext.build(data, state, now, weather)
-    pins = dict(state.pinned)
-    # 聞き取りの試し組みでも、札で選んだ中心の体験を本番と同じように固定する。
-    if state.focus and state.focus in data.activities:
-        act = data.activities[state.focus]
-        ev = Evaluator(ctx).all(_mode_for(ctx, data.site_of(act).area))[act.id]
-        slot = next((s for s in (0, 2, 1) if any(k[0] == s for k in ev.placements)), None)
-        if _usable(ev, ctx) and slot is not None:
-            pins[SLOT_NAMES[slot]] = act.id
-    res = assemble(ctx, pins, list(state.excluded_areas), verify_plan)
-    return ctx, res
-
-
-def slot_map(items) -> dict[str, str]:
-    """枠 → 体験 ID。1枠に2件なら2件目は「morning#2」のキー（固定には1件目の「morning」を使う）。"""
-    out, counts = {}, {}
-    for it in sorted(items,key=lambda it: (it.begin if it.begin is not None else it.start*720,it.order)):
-        if it.act:
-            period=SLOT_NAMES[it.start]
-            counts[period]=counts.get(period,0)+1
-            key=period+(f"#{counts[period]}" if counts[period]>1 else "")
-            out[key]=it.act.id
-    return out
-
-
-def slot_diff_note(before: dict[str, str], res: AssembleResult, data: PlanningData, lang: str = "ja", *, before_times=None) -> str:
-    """計画59：変化の1行の後半（どの枠が何に替わったか）。変わらなければそう書く。"""
-    from app.usecases.planning.change_notes import classified_diff
-    def titles(mapping):
-        out = {}
-        for key, aid in mapping.items():
-            out.setdefault(key.split('#')[0], []).append(data.activities[aid].name(lang))
-        return out
-    after = slot_map(res.plan.items)
-    if list(before.values()) == list(after.values()) and before_times is not None:
-        times = {it.act.id: render.hm(it.begin) for it in res.plan.items if it.act}
-        if before_times != times:
-            return '(Updated the times)' if lang == 'en' else '（時刻を調整しました）'
-        return t('diff.unchanged_area', lang)
-    note = classified_diff(titles(before), titles(after), lang)
-    return t('diff.unchanged_area', lang) if note == t('diff.unchanged', lang) else note
-
-
-def join_diff(note: str | None, diff: str, lang: str = "ja") -> str | None:
-    """変化の1行に、枠の差分（「（午前を「A」に替えました）」）を続ける。差分だけなら括弧を外す。"""
-    if not diff:
-        return note
-    if note:
-        return f"{note}{diff}" if lang != "en" else f"{note} {diff}"
-    return diff.strip("（）") if lang != "en" else diff.strip("()")
 
 
 def _needs_date(state: PlanState, today) -> bool:
@@ -155,29 +101,6 @@ def _today_over(now: datetime, data: PlanningData) -> bool:
     probe = PlanState()
     probe.conditions.visit_date.value = now.date()
     return _day_over(probe, now, data)
-
-
-def has_weak_member(st: PlanState) -> bool:
-    """75歳以上の方か、未就学の子どもがいる（要件 §7.4「一番弱い人に合わせる」）。"""
-    c = st.conditions
-    return bool(c.has_75plus.value) or c.youngest.value == "preschool"
-
-
-def apply_weakest_member(st: PlanState, before: PlanState | None = None) -> None:
-    """体力が既定値（default）のままなら、一番弱い人に合わせて「らく」を推定（inferred）にする。
-
-    利用者が選んだ体力（confirmed）・LLM が推定した体力は上書きしない。同行者の条件を外して弱い人が
-    いなくなったら、この規則で付けた「らく（推定）」を既定の「ふつう」に戻す（前の状態で弱い人がいて、
-    体力が「らく（推定）」のままのときだけ）。
-    """
-    e = st.conditions.effort
-    if has_weak_member(st):
-        if e.status == "default":
-            e.value, e.status = "easy", "inferred"
-    elif before is not None and has_weak_member(before) and e.status == "inferred" and e.value == "easy" \
-            and before.conditions.effort.status in ("default", "inferred") \
-            and before.conditions.effort.value in ("easy", "normal"):
-        e.value, e.status = "normal", "default"
 
 
 def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
@@ -238,7 +161,7 @@ def _no_plan_advice(payload: PlanPayload, st: PlanState, res, now: datetime, wea
     if start.value is not None and start.value < 540 and start.status in ("confirmed", "inferred"):
         alt = st.model_copy(deep=True)
         alt.conditions.start_time.value = 540
-        _, retry = _assemble(alt, now, weather, data)
+        _, retry = verify.assemble_day(alt, now, weather, data)
         if retry.plan is not None and any(it.act for it in retry.plan.items):
             if lang == "en":
                 sentence = f"No experience fits a {clock(start.value, lang)} departure with these conditions, but starting at 9:00 works."
@@ -250,7 +173,7 @@ def _no_plan_advice(payload: PlanPayload, st: PlanState, res, now: datetime, wea
     if not sentence and res.other_area_ok:
         alt = st.model_copy(deep=True)
         alt.excluded_areas = []
-        _, retry = _assemble(alt, now, weather, data)
+        _, retry = verify.assemble_day(alt, now, weather, data)
         if retry.plan is not None and any(it.act for it in retry.plan.items):
             area = render.area_of(retry, PlanContext.build(data, alt, now, weather), lang).name
             reason = ("The selected mountain area is closed for winter." if lang == 'en' else '指定された山上の地域は冬期閉鎖で体験を組めません。') if res.winter_road_closed and set(res.search_areas) == {'hokodate_blueline'} else ("No experience fits the selected area and time." if lang == 'en' else '指定された地域と時間では体験が組めません。')
@@ -298,7 +221,7 @@ def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             # 固定・「ほかの地域で」・変化の1行は、操作の前のプランの枠・地域を見る
             prev = state.model_copy(deep=True)
             apply_weakest_member(prev)  # 前の応答と同じ条件で組む（前の応答で推定した体力）
-            _, before = _assemble(prev, now, weather, data)
+            _, before = verify.assemble_day(prev, now, weather, data)
             if before.plan:
                 cur_area = before.plan.area
                 cur_slots = slot_map(before.plan.items)
@@ -530,19 +453,19 @@ def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
     if stable and previous_payload and previous_payload.status == 'ok' and previous_payload.date == st.conditions.visit_date.value:
         st.day.keep_only = [s.activity_id for s in previous_payload.slots if s.activity_id]
     keeping = st.day.keep_only is not None
-    ctx, res = _assemble(st, now, weather, data)
+    ctx, res = verify.assemble_day(st, now, weather, data)
     if keeping and (res.plan is None or not any(it.act for it in res.plan.items)):
         st.day.keep_only = None
-        ctx, res = _assemble(st, now, weather, data)
+        ctx, res = verify.assemble_day(st, now, weather, data)
     if res.plan is None and st.pinned:
         dropped = list(st.pinned.values())
         st.pinned = {}
-        ctx, res = _assemble(st, now, weather, data)
+        ctx, res = verify.assemble_day(st, now, weather, data)
         res.dropped_pins = list(dict.fromkeys([*res.dropped_pins, *dropped]))
     if (res.plan is None or not any(it.act for it in res.plan.items)) and res.winter_road_closed and set(res.search_areas) == {'hokodate_blueline'}:
         alternative = st.model_copy(deep=True)
         alternative.excluded_areas = []
-        alt_ctx, alt_res = _assemble(alternative, now, weather, data)
+        alt_ctx, alt_res = verify.assemble_day(alternative, now, weather, data)
         if alt_res.plan and any(it.act for it in alt_res.plan.items):
             st, ctx, res = alternative, alt_ctx, alt_res
             area = render.area_of(res, ctx, lang).name

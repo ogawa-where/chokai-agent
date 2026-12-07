@@ -52,7 +52,7 @@ from app.usecases.planning.context import (
     Hit,
     PlanContext,
 )
-from app.usecases.planning.dates import Period, date_chip_candidates, hm, md_label, parse_hm, period_chip_candidates
+from app.usecases.planning.dates import date_chip_candidates, hm, md_label, parse_hm
 from app.usecases.planning.gates import _closed_rule_msg, rain_ok
 from app.usecases.planning.lunch import food_line, lunch_areas
 from app.usecases.planning.peak import result_text
@@ -814,13 +814,6 @@ def time_chips(is_today: bool, lang: str = "ja") -> list[TimeChip]:
     return [first, *(TimeChip(id=f"time:{m}", label=t(k, lang), minutes=m) for k, m in TIME_CHOICES)]
 
 
-def period_date_chips(period: Period, today, from_tomorrow: bool = False, lang: str = "ja") -> list[DateChip]:
-    """幅のある日付の語句（「1月中旬」）の期間の候補日（土日・祝日を先に4つまで）。"""
-    first = today + timedelta(days=1) if from_tomorrow else today
-    return [DateChip(id=f"date:{d.isoformat()}", label=lab, date=d)
-            for lab, d in period_chip_candidates(period, first, lang)]
-
-
 def weather_summary(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> WeatherSummary:
     w = ctx.weather
     pref = area_pref(ctx, res.plan.area) if res.plan else "050000"
@@ -1034,7 +1027,7 @@ def question(state: PlanState, res: AssembleResult | None, ctx: PlanContext, lan
             party_options.append((PlanAction(kind="set_conditions", items=items), t("voi." + key, lang)))
     agentq = voi and "agentq" in state.asked
     if voi and not agentq and c.effort.status == "inferred" and c.effort.value == "easy":
-        from app.usecases.planning.engine import has_weak_member
+        from app.usecases.planning.preferences import has_weak_member
         if has_weak_member(state):
             for marker in ("effort", "premise:effort", "skip:effort:weakest_member"):
                 if marker not in state.asked:

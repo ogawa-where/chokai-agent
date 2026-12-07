@@ -19,9 +19,9 @@ from app.usecases.planning.assemble import (
     spare_minutes,
 )
 from app.usecases.planning.dates import JST
-from app.usecases.planning.engine import _assemble, plan
+from app.usecases.planning.engine import plan
 from app.usecases.planning.origin import resolve_place
-from app.usecases.planning.verify import verify_payload, verify_plan
+from app.usecases.planning.verify import assemble_day, verify_payload, verify_plan
 
 D = get_planning_data()
 NOW = datetime(2026, 10, 26, 20, tzinfo=JST)
@@ -55,14 +55,14 @@ def test_ouchi_mototaki_full_day_reproducer():
     assert rows(p) == [('ACT-0106', '9:45', '10:45'), ('ACT-0216', '12:55', '15:55')]
     assert p.addon_offer is None and p.slots[-1].kind != 'free'
     assert st == before and call(st) == p
-    ctx, res = _assemble(p.plan_state, NOW, None, D)
+    ctx, res = assemble_day(p.plan_state, NOW, None, D)
     assert not verify_plan(res.plan, ctx) and not verify_payload(p, ctx)
 
 
 def test_second_area_only_after_lunch_keeps_main_area_and_pins():
     st = initial(focus='ACT-0903')
     p = call(st)
-    ctx, res = _assemble(p.plan_state, NOW, None, D)
+    ctx, res = assemble_day(p.plan_state, NOW, None, D)
     acts = [it for it in res.plan.items if it.act]
     main = D.site_of(D.activities['ACT-0903']).area
     assert res.plan.area == main
@@ -94,7 +94,7 @@ def test_slow_offer_tap_preserves_rows_and_verifies(lang, has_car):
     added = call(p.plan_state, offer.action, lang)
     assert rows(added)[:-1] == rows(p)
     assert rows(added)[-1][0] == offer.activity_id
-    ctx, res = _assemble(added.plan_state, NOW, None, D)
+    ctx, res = assemble_day(added.plan_state, NOW, None, D)
     assert not verify_plan(res.plan, ctx) and not verify_payload(added, ctx)
     assert call(p.plan_state, offer.action, lang) == added
 
@@ -110,7 +110,7 @@ def test_offer_disappears_if_no_real_candidate_and_short_days():
     assert result.status == 'ok' and result.plan_state.day.addon is None
     assert '寄り道' in result.change_note
     assert call(initial(['rest', 'view'], end=840)).addon_offer is None
-    ctx, res = _assemble(p.plan_state, NOW, None, D)
+    ctx, res = assemble_day(p.plan_state, NOW, None, D)
     used = {it.act.id for it in res.plan.items if it.act}
     from app.schemas.plan import Dismissed
     st = p.plan_state.model_copy(deep=True)
@@ -120,7 +120,7 @@ def test_offer_disappears_if_no_real_candidate_and_short_days():
 
 def test_extension_constraints_and_preference_acceptance():
     p = call(initial(focus='ACT-0903'))
-    ctx, res = _assemble(p.plan_state, NOW, None, D)
+    ctx, res = assemble_day(p.plan_state, NOW, None, D)
     base = replace(res.plan, items=[it for it in res.plan.items if not it.act or it.act.id == 'ACT-0903'])
     for candidate, _, _ in extensions(base, ctx, Evaluator(ctx)):
         assert candidate.items[-1].begin >= 720
@@ -177,7 +177,7 @@ def test_no_return_spare_ignores_free_rows_and_can_offer():
     st = initial(['rest'])
     st.origin.return_trip = False
     p = call(st)
-    ctx, res = _assemble(p.plan_state, NOW, None, D)
+    ctx, res = assemble_day(p.plan_state, NOW, None, D)
     last = max(it.end for it in res.plan.items if it.act or it.kind == 'lunch')
     assert spare_minutes(res.plan, ctx) == ctx.end-last
     if p.addon_offer:
@@ -190,7 +190,7 @@ def test_no_return_spare_ignores_free_rows_and_can_offer():
 def test_focus_is_respected_in_intake_probe():
     st = initial(['learn'], focus='ACT-0903')
     st.conditions.visit_date.value = date(2027, 2, 15)
-    ctx, res = _assemble(st, NOW, None, D)
+    ctx, res = assemble_day(st, NOW, None, D)
     assert 'ACT-0903' in {it.act.id for it in res.plan.items if it.act}
     shown = call(st)
     assert [(it.act.id, it.begin, it.end) for it in res.plan.items if it.act] == [

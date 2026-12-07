@@ -2,7 +2,7 @@
 from collections import Counter, OrderedDict
 
 from app.schemas.plan import Interest
-from app.usecases.planning import engine
+from app.usecases.planning import change_notes, preferences, verify
 from app.usecases.planning.assemble import Evaluator, _mode_for, _usable
 
 VOI_MIN_CHANGED = 1
@@ -38,7 +38,7 @@ def material(base_ctx, base_res, alt_ctx, alt_res):
 
 def matters(state, key, now, weather, data):
     cache_key = (state.model_dump_json(exclude={"history"}), key, now.date(),
-                 engine.weather_signature(weather, state.conditions.visit_date.value or now.date()),
+                 change_notes.weather_signature(weather, state.conditions.visit_date.value or now.date()),
                  weather.model_dump_json() if weather else None, id(data), VOI_MODE, VOI_MIN_CHANGED, VOI_MAX_CALLS,
                  # Today's available time changes within the day.
                  now.hour, now.minute, now.second, now.microsecond)
@@ -52,8 +52,8 @@ def matters(state, key, now, weather, data):
     base = state.model_copy(deep=True)
     if key == "party_count":
         base.conditions.youngest.value = "none"
-    engine.apply_weakest_member(base)
-    base_ctx, base_res = engine._assemble(base, now, weather, data)
+    preferences.apply_weakest_member(base)
+    base_ctx, base_res = verify.assemble_day(base, now, weather, data)
     result = (False, "same_plan")
     for value in values:
         alt = state.model_copy(deep=True)
@@ -64,8 +64,8 @@ def matters(state, key, now, weather, data):
             cond.value, cond.status = value, "confirmed"
             if key == "party_count":
                 alt.conditions.youngest.value = "none"
-        engine.apply_weakest_member(alt)
-        alt_ctx, alt_res = engine._assemble(alt, now, weather, data)
+        preferences.apply_weakest_member(alt)
+        alt_ctx, alt_res = verify.assemble_day(alt, now, weather, data)
         reason = material(base_ctx, base_res, alt_ctx, alt_res)
         if reason:
             result = True, reason

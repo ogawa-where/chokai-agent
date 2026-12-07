@@ -69,10 +69,10 @@ def test_return_leg_and_default():
     last = located[-1]
     # 体験または昼食の最後の点から到着地への移動。
     from app.usecases.planning.context import PlanContext
-    from app.usecases.planning.engine import _assemble
+    from app.usecases.planning.verify import assemble_day
     ctx = PlanContext.build(D, new.plan_state, NOW, fair(DAY))
     from app.usecases.planning.assemble import _site
-    _, res = _assemble(new.plan_state, NOW, fair(DAY), D)
+    _, res = assemble_day(new.plan_state, NOW, fair(DAY), D)
     site = [_site(it) for it in res.plan.items if _site(it)][-1]
     assert new.return_leg.travel_minutes == round5(origin_minutes(D, st.destination, site)[0])
     from app.usecases.planning.plan_view import minutes

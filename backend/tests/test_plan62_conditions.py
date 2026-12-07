@@ -116,8 +116,8 @@ def test_typed_kept_reason_uses_updated_effort(lang):
 def test_diff_callers_share_list_join(lang, count):
     from types import SimpleNamespace
 
-    from app.usecases.planning.change_notes import _diff_note
-    from app.usecases.planning.engine import plan, slot_diff_note
+    from app.usecases.planning.change_notes import _diff_note, slot_diff_note
+    from app.usecases.planning.engine import plan
     from tests.planning_fakes import fair
     data = get_planning_data()
     activities = list(data.activities.values())[:count]

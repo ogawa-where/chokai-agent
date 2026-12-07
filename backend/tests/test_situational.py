@@ -7,7 +7,7 @@ from planning_fakes import fair, rain, state
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanAction, PlanPayload
-from app.usecases.planning import engine, voi
+from app.usecases.planning import engine, preferences, verify, voi
 from app.usecases.planning import situational as sq
 from app.usecases.planning.context import PlanContext
 from app.usecases.planning.dates import JST
@@ -42,11 +42,11 @@ def test_real_candidates_grounded_pure_and_bounded(monkeypatch, lang, day, rainy
     st = initial(day)
     before = st.model_copy(deep=True)
     calls = []
-    original = engine._assemble
+    original = verify.assemble_day
     def counted(*args):
         calls.append(1)
         return original(*args)
-    monkeypatch.setattr(engine, '_assemble', counted)
+    monkeypatch.setattr(verify, 'assemble_day', counted)
     candidates = offered(st, rain(day) if rainy else fair(day), lang)
     assert st == before
     assert len(calls) <= 8
@@ -153,7 +153,7 @@ def test_walk_normal_preserves_age_and_accessibility():
     st.conditions.youngest.value = 'preschool'
     st.conditions.wheelchair.value = True
     st.conditions.wheelchair.status = 'confirmed'
-    engine.apply_weakest_member(st)
+    preferences.apply_weakest_member(st)
     easy = context(st)
     normal = st.model_copy(deep=True)
     normal.conditions.effort.value = 'normal'
@@ -199,11 +199,11 @@ def test_catalog_context_and_facts(monkeypatch, lang, key):
         weather = rain(st.conditions.visit_date.value)
     if key == 'walk':
         st.conditions.youngest.value = 'preschool'
-        engine.apply_weakest_member(st)
+        preferences.apply_weakest_member(st)
     if key == 'interest':
         st.asked.remove('experience')
     if key == 'repeat':
-        _, res = engine._assemble(st, NOW, weather, D)
+        _, res = verify.assemble_day(st, NOW, weather, D)
         st.previous_activities = [it.act.id for it in res.plan.items if it.act]
     candidates = offered(st, weather, lang)
     candidate = next(c for c in candidates if c.key == key)
@@ -288,7 +288,7 @@ def test_rain_candidate_answers_change_real_plan():
     wet = rain(DAY)
     candidate = next(c for c in offered(st, wet) if c.key == 'rain')
     results = [engine.plan(st, NOW, wet, o.action, D) for o in candidate.options[:2]]
-    assembled = [engine._assemble(p.plan_state, NOW, wet, D)[1] for p in results]
+    assembled = [verify.assemble_day(p.plan_state, NOW, wet, D)[1] for p in results]
     assert activity_ids(assembled[0]) != activity_ids(assembled[1])
     assert [p.plan_state.weather_mode for p in results] == ['rain', 'fair']
 
@@ -298,17 +298,17 @@ def test_peak_prefers_usable_season_over_value_cover_and_falls_back(monkeypatch)
     day = date(2026, 11, 5)
     st = initial(day)
     st.conditions.youngest.value = 'preschool'
-    engine.apply_weakest_member(st)
+    preferences.apply_weakest_member(st)
     wet = rain(day)
-    ctx, base = engine._assemble(st, NOW, wet, D)
+    ctx, base = verify.assemble_day(st, NOW, wet, D)
     assert not any(assemble.in_peak(it.act, ctx) for it in base.plan.items if it.act)
     candidate = next(c for c in offered(st, wet) if c.key == 'peak')
     accepted = engine.plan(st, NOW, wet, candidate.options[0].action, D).plan_state
-    ctx, peak = engine._assemble(accepted, NOW, wet, D)
+    ctx, peak = verify.assemble_day(accepted, NOW, wet, D)
     assert any(assemble.in_peak(it.act, ctx) for it in peak.plan.items if it.act)
     assert activity_ids(peak) != activity_ids(base)
     st.peak_first = False
-    assert engine._assemble(st, NOW, wet, D)[1] == base
+    assert verify.assemble_day(st, NOW, wet, D)[1] == base
     # 見ごろ入りが最終検証で成立しない場合も、通常のプランに戻る。
     original_verify = engine.verify_plan
     rejected = []
@@ -318,7 +318,7 @@ def test_peak_prefers_usable_season_over_value_cover_and_falls_back(monkeypatch)
             return ['見ごろ入りは成立しない']
         return original_verify(plan, ctx)
     monkeypatch.setattr(engine, 'verify_plan', reject_peak)
-    fallback = engine._assemble(accepted, NOW, wet, D)[1]
+    fallback = verify.assemble_day(accepted, NOW, wet, D)[1]
     assert rejected
     assert fallback.plan
     assert activity_ids(fallback) == activity_ids(base)
@@ -331,15 +331,15 @@ def test_walk_answer_normal_sticks_and_changes_plan(member):
         st.conditions.youngest.value = 'preschool'
     else:
         st.conditions.has_75plus.value = True
-    engine.apply_weakest_member(st)
+    preferences.apply_weakest_member(st)
     assert (st.conditions.effort.value, st.conditions.effort.status) == ('easy', 'inferred')
     weather = fair(st.conditions.visit_date.value)
     candidate = next(c for c in offered(st, weather) if c.key == 'walk')
     answered = engine.plan(st, NOW, weather, candidate.options[1].action, D).plan_state
-    engine.apply_weakest_member(answered, st)
+    preferences.apply_weakest_member(answered, st)
     assert (answered.conditions.effort.value, answered.conditions.effort.status) == ('normal', 'confirmed')
-    assert engine.has_weak_member(answered)
-    assert activity_ids(engine._assemble(st, NOW, weather, D)[1]) != activity_ids(engine._assemble(answered, NOW, weather, D)[1])
+    assert preferences.has_weak_member(answered)
+    assert activity_ids(verify.assemble_day(st, NOW, weather, D)[1]) != activity_ids(verify.assemble_day(answered, NOW, weather, D)[1])
 
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
