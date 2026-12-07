@@ -1318,14 +1318,6 @@
                     "endColumn": 127,
                     "lineCount": 1
                 }
-            },
-            {
-                "code": "reportGeneralTypeIssues",
-                "range": {
-                    "startColumn": 4,
-                    "endColumn": 18,
-                    "lineCount": 1
-                }
             }
         ],
         "./app/usecases/planning/run/preference_feedback.py": [
