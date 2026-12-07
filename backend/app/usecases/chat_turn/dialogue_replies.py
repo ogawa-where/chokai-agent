@@ -16,7 +16,7 @@ from langchain_core.messages import SystemMessage
 from app.catalog.activity_store import get_planning_data
 from app.clients import jma_client
 from app.schemas.chat import TokenEvent
-from app.usecases import plan_day as plan_day_module
+from app.schemas.plan import PlanAction
 from app.usecases import value_answer
 from app.usecases.chat_turn import answer_repair, llm_factory, plan_narration
 from app.usecases.chat_turn.context import TurnContext, assistant_texts, message_role, message_text
@@ -37,10 +37,20 @@ from app.usecases.conversation_memory import (
 from app.usecases.highlights import compute_highlights
 from app.usecases.lang import EN, answer_language
 from app.usecases.pending_reply import clarification_payload, omakase_reply, proceed_reply, resume_plan_request
-from app.usecases.planning import edit_ops
-from app.usecases.planning.edit_ops import _from_spec, run_plan_edit
-from app.usecases.planning.edit_parse import is_plan_reflection
-from app.usecases.planning.followup import (
+from app.usecases.planning.core.origin import remember_origin
+from app.usecases.planning.core.turn_args import PlanDayArgs
+from app.usecases.planning.read.edit_parse import edit_turn_requested, is_plan_reflection
+from app.usecases.planning.read.edit_request import from_spec, ops_from_text
+from app.usecases.planning.read.request_kind import NO, YES, short_reply
+from app.usecases.planning.run.pending_answers import (
+    SITUATIONAL_WORDS,
+    answer_pending_values,
+    apply_pending_values_answer,
+    pending_values_answer_guard,
+)
+from app.usecases.planning.run.plan_edit import run_plan_edit
+from app.usecases.planning.run.run_plan_day import answer_pending_intake, run_plan_day
+from app.usecases.planning.run.shown_plan_replies import (
     acceptance_edit_spec,
     contextual_reply,
     information_reply,
@@ -48,7 +58,6 @@ from app.usecases.planning.followup import (
     pure_acceptance,
     sunset_reply,
 )
-from app.usecases.planning.origin import remember_origin
 from app.usecases.prompts import SYSTEM_PROMPT
 from app.usecases.question_writer import plan_event_data
 from app.usecases.small_talk import grounded_ack, small_talk_instruction, small_talk_kind
@@ -104,7 +113,7 @@ async def accept_offered_edit(ctx: TurnContext) -> AsyncIterator[dict]:
         # 計画71 第2周：案（替える・延ばす・足す）が出ているときの「それで」は、最初の案を選んだのと同じ
         if turn.weather is None:
             turn.weather = await jma_client.fetch_weather_context(settings=settings)
-        accepted = run_plan_edit([_from_spec(accepted_spec)], turn, settings, user_text=turn.user_text)
+        accepted = run_plan_edit([from_spec(accepted_spec)], turn, settings, user_text=turn.user_text)
         yield {"event": "plan", "data": plan_event_data(accepted)}
         accepted_text = plan_narration.chat_plan_text(accepted, turn, settings)
         if accepted_text:
@@ -126,13 +135,13 @@ def read_reply_shape(ctx: TurnContext) -> None:
         talk = 'feeling' if is_plan_reflection(turn.user_text) else None  # 感想（ツール無しの生成が空になることがあった）
     ctx.talk = talk
     # Preserve meaningful yes/no choices and consent to an edit/evening offer.
-    short = plan_day_module._short_reply(turn.user_text)
+    short = short_reply(turn.user_text)
     ctx.choice = bool(shown and shown.question
-                      and short in (*plan_day_module._YES, *plan_day_module._NO, 'ok', 'okay')
-                      and (shown.question.key in plan_day_module._SITUATIONAL_WORDS
+                      and short in (*YES, *NO, 'ok', 'okay')
+                      and (shown.question.key in SITUATIONAL_WORDS
                            or shown.question.kind == 'edit'
-                           or any(plan_day_module._short_reply(o.label) == short for o in shown.question.options)))
-    ctx.consent = bool(plan_day_module.edit_turn_requested(turn))
+                           or any(short_reply(o.label) == short for o in shown.question.options)))
+    ctx.consent = bool(edit_turn_requested(turn))
 
 
 async def answer_pure_acceptance(ctx: TurnContext) -> AsyncIterator[dict]:
@@ -151,7 +160,7 @@ async def read_pending_intake(ctx: TurnContext) -> None:
     ctx.resume = bool(not ctx.shown and resume_plan_request(turn.user_text, turn.prev_assistant, ctx.lang))
     # 感想・お礼は聞き取りの答えではない。「それで」「OK」「いつでも」などの進める返事だけは先に読む
     ctx.intake_payload = None if ctx.force_question or (talk and not (proceed_reply(turn.user_text) or omakase_reply(turn.user_text))) \
-        else await plan_day_module.answer_pending_intake(turn, settings)
+        else await answer_pending_intake(turn, settings)
 
 
 async def answer_clarification(ctx: TurnContext) -> AsyncIterator[dict]:
@@ -217,23 +226,23 @@ async def read_pending_values(ctx: TurnContext) -> None:
     force_question = ctx.force_question
     pending_values = bool(shown and shown.status == "need_question" and shown.question and shown.question.key == "values")
     if ctx.intake_payload is None and ctx.talk:
-        ctx.intake_payload = await plan_day_module.answer_pending_intake(turn, settings)
-    payload = ctx.intake_payload or (await plan_day_module.answer_pending_values(turn, settings) if pending_values and not force_question else None)
-    if not force_question and payload is None and pending_values and plan_day_module.pending_values_answer_guard(turn):
+        ctx.intake_payload = await answer_pending_intake(turn, settings)
+    payload = ctx.intake_payload or (await answer_pending_values(turn, settings) if pending_values and not force_question else None)
+    if not force_question and payload is None and pending_values and pending_values_answer_guard(turn):
 
         model = ctx.llm if ctx.llm is not None else llm_factory.build_llm(settings)
         classified = await value_answer.classify_values_answer(model, turn.user_text, turn.lang)
         if classified is not None and classified[0]:
             likes, dislikes = classified
-            payload = await plan_day_module.apply_pending_values_answer(
+            payload = await apply_pending_values_answer(
                 turn, settings,
-                plan_day_module.PlanAction(kind="set_condition", key="values", value=",".join(likes)), dislikes)
+                PlanAction(kind="set_condition", key="values", value=",".join(likes)), dislikes)
     # 対象を解けた「別のにして」は LLM に操作を再解釈させず、同じ plan_day の検証を通す。
     if not force_question and payload is None and shown and shown.status == 'ok':
-        edits = edit_ops.ops_from_text(turn.user_text, turn)
+        edits = ops_from_text(turn.user_text, turn)
         if edits and (all(op.op == 'replace' and op.target and op.kind == 'other' for op in edits)
                       or (len(edits) == 1 and edits[0].op == 'more' and edits[0].when in ('morning', 'afternoon') and not edits[0].kind)):
-            payload = await plan_day_module.run_plan_day(plan_day_module.PlanDayArgs(), turn, settings)
+            payload = await run_plan_day(PlanDayArgs(), turn, settings)
     ctx.payload = payload
 
 

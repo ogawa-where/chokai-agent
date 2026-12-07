@@ -25,8 +25,8 @@
 - chat_limit.py     利用者ごとの重複防止と生成枠の FIFO 待ち行列
 - voice.py          音声入力の中継と利用制限
 
-プランを組む（plan_day.py が入口。中身は planning/）
-- plan_day.py       /chat からプランを組む経路の入口　- plan_edit_tool.py  表示中のプランの操作をエンジンへ渡す
+プランを組む（中身は planning/。入口は planning/run/run_plan_day.py）
+- plan_edit_tool.py  表示中のプランの操作をエンジンへ渡す
 - pending_reply.py  質問待ちのとき plan_day へ回すかの判定　- one_question.py  自由文の聞き取りは最初の 1 問だけ
 - question_writer.py  問いの候補の選択と言い方の検証　- thought.py  記録にある材料だけで作る考えの要約
 - routes.py         体験の地点から区間ごとの道順と移動時間　- travel_estimate.py  移動時間の根拠の説明

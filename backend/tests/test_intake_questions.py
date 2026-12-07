@@ -12,9 +12,11 @@ from app.core.settings import Settings
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import Interest, PlanAction, PlanState
 from app.usecases import accounts, conversations, plan_action, snapshot_store, turn_prep
-from app.usecases.plan_day import PlanDayArgs, PlanTurn, pending_question_text, plan_answer_text, run_plan_day
-from app.usecases.planning.dates import JST
-from app.usecases.planning.engine import plan
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.run.run_plan_day import run_plan_day
+from app.usecases.planning.write.answer_text import pending_question_text, plan_answer_text
 
 NOW = datetime(2026, 10, 25, 8, tzinfo=JST)
 DAY = date(2026, 10, 26)
@@ -170,8 +172,8 @@ def test_events_and_undo_past_questions(monkeypatch):
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_focus_duration_once_and_experience_answers(lang):
-    from app.usecases.planning.experience import decide
-    from app.usecases.planning.preferences import apply_action
+    from app.usecases.planning.apply.preferences import apply_action
+    from app.usecases.planning.write.experience import decide
     st = intake(None)
     st.interests = {'water': Interest(mean=2, n=1)}
     q = decide(st, NOW, None, D, lang, area=None, place_label=None).question
@@ -331,7 +333,7 @@ def test_entire_chosen_experience_intake_language_and_punctuation(lang):
     ('Can we take it easy?', None),
 ])
 def test_explicit_pace_cues_without_model_effort(text, expected):
-    from app.usecases.planning.apply_args import apply_args
+    from app.usecases.planning.apply.apply_args import apply_args
     st = state(DAY, effort='normal')
     result = apply_args(PlanDayArgs(), st, text, DAY, D)
     assert result.state.conditions.effort.value == (expected or 'normal')
@@ -340,7 +342,7 @@ def test_explicit_pace_cues_without_model_effort(text, expected):
 
 
 def test_model_effort_takes_precedence_over_pace_cue():
-    from app.usecases.planning.apply_args import apply_args
+    from app.usecases.planning.apply.apply_args import apply_args
     args = PlanDayArgs(effort={'value':'hard', 'evidence':'しっかり歩きたい'})
     result = apply_args(args, state(DAY), 'ゆっくりしたいけどしっかり歩きたい', DAY, D)
     assert result.state.conditions.effort.value == 'hard'
@@ -398,7 +400,7 @@ def test_intake_warning_and_period_survive_composition(lang):
             assert ('日帰り' if lang == 'ja' else 'day trip') in text
             assert text.endswith(('。', '？') if lang == 'ja' else ('.', '?'))
         from app.schemas.plan import PlanPayload
-        from app.usecases.planning.date_proposals import apply_period_chips
+        from app.usecases.planning.read.date_proposals import apply_period_chips
         st = intake(None)
         st.asked = ['values', 'experience']
         experience = PlanPayload(status='need_experience', plan_state=st, notes=[''])
@@ -432,6 +434,6 @@ def test_rain_judgement_spacing_and_clock_style(lang):
     assert ('  ' not in text) and (lang == 'en' or ' ' not in text)
     p = call(intake(), PlanAction(kind='set_condition', key='start_time', value=840), lang)
     if lang == 'en':
-        from app.usecases.planning.dates import hm
+        from app.usecases.planning.core.dates import hm
         assert f'From {hm(840)}' in p.question.text
         assert 'From 09:' not in p.question.text

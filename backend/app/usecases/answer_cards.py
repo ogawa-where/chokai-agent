@@ -81,9 +81,9 @@ def _line(act, data, lang: str) -> str | None:
 
 
 def activity_card(act, data, lang: str) -> dict:
-    from app.usecases.planning.edit_parse import EditSpec
-    from app.usecases.planning.preferences import tag_label
-    from app.usecases.planning.render import MAPS_URL, _source_links, duration_label
+    from app.usecases.planning.core.plan_context import tag_label
+    from app.usecases.planning.core.turn_args import EditSpec
+    from app.usecases.planning.write.render import MAPS_URL, duration_label, source_links
     site = data.sites.get(act.first_site) if act.site_ids else None
     area = None
     if site is not None:
@@ -95,14 +95,14 @@ def activity_card(act, data, lang: str) -> dict:
         "interest_label": tag_label(data, act.primary_tag, lang) or None,
         "point": {"lat": site.lat, "lon": site.lon, "label": site.display_name(lang)} if site else None,
         "maps_url": MAPS_URL.format(lat=site.lat, lon=site.lon) if site else None,
-        "links": [link.model_dump() for link in _source_links(act)],
+        "links": [link.model_dump() for link in source_links(act)],
         "action": {"kind": "edit", "value": EditSpec(op="add", target=act.id).dumps()},
     }
 
 
 def activity_cards(text: str, shown, lang: str, data) -> list[dict]:
     """本文に名指しされた体験（体験名・別名・場所名。計画58 の照合と同じ規則）。表示中のプランの体験は除く。"""
-    from app.usecases.planning.edit_parse import mentioned_activities
+    from app.usecases.planning.read.edit_parse import mentioned_activities
     placed = {s.activity_id for s in (shown.slots if shown is not None else []) if s.activity_id}
     out, sites = [], set()
     for aid in mentioned_activities(text or "", data):

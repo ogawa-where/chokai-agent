@@ -8,8 +8,10 @@ from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import PlanAction, PlanPayload, Question
 from app.usecases import conversations, plan_action, snapshot_store, turn_prep
 from app.usecases.llm_profile import message_meta
-from app.usecases.plan_day import PlanDayArgs, PlanTurn, pending_question_text, plan_answer_text, run_plan_day
-from app.usecases.planning.engine import plan
+from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.run.run_plan_day import run_plan_day
+from app.usecases.planning.write.answer_text import pending_question_text, plan_answer_text
 from tests.planning_fakes import fair, state
 from tests.test_experience_step import DAY, NOW, D, decision, liked
 
@@ -77,7 +79,7 @@ def test_natural_first_sentence(lang, kind):
         st.interests['water'].evidence = '滝を見に行きたい' if lang == 'ja' else 'I want to see waterfalls'
     if kind == 'focus':
         aid = next(a.id for a in D.activities.values() if a.title == '元滝伏流水 散策')
-        from app.usecases.planning.preferences import apply_action
+        from app.usecases.planning.apply.preferences import apply_action
         st = apply_action(st, PlanAction(kind='set_condition', key='focus', value=aid), today=NOW.date(), data=D, current_area=None, current_slots={}).state
     p = plan(st, NOW, fair(DAY), data=D, lang=lang)
     text = plan_answer_text(p, data=D, lang=lang)

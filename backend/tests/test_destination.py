@@ -10,11 +10,11 @@ from app.catalog.activity_store import _load_origins, get_planning_data
 from app.schemas.plan import PlanAction, PlanTraceRow
 from app.schemas.route import LatLon
 from app.usecases import routes
-from app.usecases.planning.dates import JST
-from app.usecases.planning.engine import plan
-from app.usecases.planning.origin import resolve_place, return_point, stated_destination
-from app.usecases.planning.preferences import ActionError, apply_action
-from app.usecases.planning.travel import origin_minutes, round5
+from app.usecases.planning.apply.preferences import ActionError, apply_action
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.origin import resolve_place, return_point, stated_destination
+from app.usecases.planning.core.travel import origin_minutes, round5
+from app.usecases.planning.run.engine import plan
 from app.usecases.thought import plan_thought
 
 D = get_planning_data()
@@ -68,14 +68,14 @@ def test_return_leg_and_default():
     located = [s for s in new.slots if s.point]
     last = located[-1]
     # 体験または昼食の最後の点から到着地への移動。
-    from app.usecases.planning.context import PlanContext
-    from app.usecases.planning.engine import _assemble
+    from app.usecases.planning.core.plan_context import PlanContext
+    from app.usecases.planning.core.verify import assemble_day
     ctx = PlanContext.build(D, new.plan_state, NOW, fair(DAY))
-    from app.usecases.planning.assemble import _site
-    _, res = _assemble(new.plan_state, NOW, fair(DAY), D)
-    site = [_site(it) for it in res.plan.items if _site(it)][-1]
+    from app.usecases.planning.core.assemble import item_site
+    _, res = assemble_day(new.plan_state, NOW, fair(DAY), D)
+    site = [item_site(it) for it in res.plan.items if item_site(it)][-1]
     assert new.return_leg.travel_minutes == round5(origin_minutes(D, st.destination, site)[0])
-    from app.usecases.planning.edits import minutes
+    from app.usecases.planning.core.plan_view import minutes
     assert minutes(new.return_leg.time) == minutes(last.end) + new.return_leg.travel_minutes
     assert minutes(new.return_leg.time) <= ctx.end
     st.origin.return_trip = False
@@ -130,7 +130,9 @@ def test_destination_thought():
 
 @pytest.mark.parametrize('text,lang', [('帰りは象潟駅まで', 'ja'), ('最後は道の駅象潟に戻りたい', 'ja'), ('end at Kisakata Station', 'en')])
 def test_chat_rebuild_and_short_reply(text, lang):
-    from app.usecases.plan_day import PlanDayArgs, PlanTurn, plan_answer_text, run_plan_day
+    from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+    from app.usecases.planning.run.run_plan_day import run_plan_day
+    from app.usecases.planning.write.answer_text import plan_answer_text
     shown = plan(ready(), NOW, fair(DAY), data=D, lang=lang)
     turn = PlanTurn(plan_payload=shown, user_text=text, now=NOW, weather=fair(DAY), lang=lang)
     p = asyncio.run(run_plan_day(PlanDayArgs(), turn))
@@ -207,7 +209,9 @@ def test_engine_rebuild_action(key, value):
     '由利本荘駅で終わりたい', '由利本荘駅まで送って', '帰りは由利本荘駅で解散',
 ])
 def test_natural_destination_rebuild(text):
-    from app.usecases.plan_day import PlanDayArgs, PlanTurn, normal_plan_readers, run_plan_day
+    from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+    from app.usecases.planning.run.plan_readers import normal_plan_readers
+    from app.usecases.planning.run.run_plan_day import run_plan_day
     shown = plan(ready(), NOW, fair(DAY), data=D)
     turn = PlanTurn(plan_payload=shown, user_text=text, now=NOW, weather=fair(DAY))
     assert normal_plan_readers(turn)
@@ -229,7 +233,8 @@ def test_station_names(name):
 
 
 def test_unknown_arrival_reply():
-    from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day
+    from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+    from app.usecases.planning.run.run_plan_day import run_plan_day
     shown = plan(ready(), NOW, fair(DAY), data=D)
     turn = PlanTurn(plan_payload=shown, user_text='到着を未知の駅にしたいです。', now=NOW, weather=fair(DAY))
     result = asyncio.run(run_plan_day(PlanDayArgs(), turn))
@@ -250,6 +255,6 @@ def test_arrival_questions_and_departures_excluded(text):
     "end at three o'clock", '最後は１５時に', '最後は午後三時に',
 ])
 def test_time_and_pace_are_not_destination_candidates(text):
-    from app.usecases.planning.origin import destination_phrase
+    from app.usecases.planning.core.origin import destination_phrase
     assert destination_phrase(text) is None
     assert stated_destination(text, D) is None

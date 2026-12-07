@@ -13,10 +13,10 @@ from planning_fakes import NOW, fair, state
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import Interest, PlanAction
-from app.usecases.planning.assemble import Item, pref_coverage
-from app.usecases.planning.context import PlanContext
-from app.usecases.planning.engine import plan
-from app.usecases.planning.gates import evaluate
+from app.usecases.planning.core.assemble import Item, pref_coverage
+from app.usecases.planning.core.gates import evaluate
+from app.usecases.planning.core.plan_context import PlanContext
+from app.usecases.planning.run.engine import plan
 
 D = get_planning_data()
 WET, FAITH = "wetland_forest", "faith_history"
@@ -92,7 +92,7 @@ def test_note_when_liked_tags_cannot_be_combined():
     from planning_fakes import state as _state
 
     from app.schemas.plan import Interest
-    from app.usecases.planning.engine import plan as _plan
+    from app.usecases.planning.run.engine import plan as _plan
 
     d = _D(2026, 10, 17)
     st = _state(d)
@@ -114,8 +114,8 @@ def _uncombinable(tags, d=None):
     from planning_fakes import fair as _fair
     from planning_fakes import state as _state
 
-    from app.usecases.planning.engine import plan as _plan
-    from app.usecases.planning.preferences import observe
+    from app.usecases.planning.apply.preferences import observe
+    from app.usecases.planning.run.engine import plan as _plan
 
     d = d or _D(2026, 10, 17)
     st = _state(d)
@@ -163,8 +163,8 @@ def test_focus_chip_makes_the_tag_dominant_and_lowers_the_other():
     from planning_fakes import fair as _fair
 
     from app.schemas.plan import PlanAction
-    from app.usecases.planning.assemble import LIKED_MIN
-    from app.usecases.planning.engine import plan as _plan
+    from app.usecases.planning.core.assemble import LIKED_MIN
+    from app.usecases.planning.run.engine import plan as _plan
 
     d, p = _uncombinable(("wetland_forest", "faith_history"))
     p2 = _plan(p.plan_state, _NOW, _fair(d), PlanAction(kind="chip", chip_id="focus:faith_history"))
@@ -186,7 +186,7 @@ def test_focus_chip_rejects_unknown_tag_and_clears_avoid():
 
     from app.catalog.activity_store import get_planning_data
     from app.schemas.plan import Interest, PlanAction
-    from app.usecases.planning.preferences import ActionError, apply_action
+    from app.usecases.planning.apply.preferences import ActionError, apply_action
 
     data = get_planning_data()
     st = _state(_D(2026, 10, 17))

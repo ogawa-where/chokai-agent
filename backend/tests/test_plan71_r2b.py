@@ -6,9 +6,10 @@ import pytest
 from test_plan52_edit_ops import turn
 from test_planning_edit_engine import run, setup
 
-from app.usecases.planning.edit_ops import _short_name, ops_from_text, run_plan_edit
-from app.usecases.planning.edits import activities
-from app.usecases.planning.followup import (
+from app.usecases.planning.core.plan_view import activities
+from app.usecases.planning.read.edit_request import ops_from_text
+from app.usecases.planning.run.plan_edit import run_plan_edit, short_name
+from app.usecases.planning.run.shown_plan_replies import (
     acceptance_edit_spec,
     proposal_reply,
     pure_acceptance,
@@ -165,14 +166,14 @@ def test_s8_proposal_sentence_and_short_button():
 
 
 def test_s8_short_name():
-    assert _short_name('遊佐町の無料レンタサイクル') == '無料レンタサイクル'
-    assert _short_name('丸池様') == '丸池様'
+    assert short_name('遊佐町の無料レンタサイクル') == '無料レンタサイクル'
+    assert short_name('丸池様') == '丸池様'
 
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_s10_no_car_first_reply_says_taxi_once(lang):
     from app.catalog.activity_store import get_planning_data
-    from app.usecases.plan_day import plan_answer_text
+    from app.usecases.planning.write.answer_text import plan_answer_text
     t = turn(lang=lang)
     p = t.plan_payload.model_copy(deep=True)
     p.plan_state.conditions.has_car.value = False

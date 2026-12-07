@@ -33,7 +33,7 @@ def conditional_consultation(text):
 
 def question_not_plan(text, lang='ja', *, include_place=True):
     text = nfkc(text).strip()
-    from app.usecases.planning.edit_parse import quoted_question
+    from app.usecases.planning.read.edit_parse import quoted_question
     if quoted_question(text):
         return True
     if explicit_plan_request(text) or rain_change_request(text):
@@ -56,7 +56,7 @@ def question_not_plan(text, lang='ja', *, include_place=True):
     if not include_place:
         return False
     from app.catalog.activity_store import get_planning_data
-    from app.usecases.planning.edit_parse import mentioned_activities
+    from app.usecases.planning.read.edit_parse import mentioned_activities
     return bool(mentioned_activities(text, get_planning_data()))
 
 
@@ -71,7 +71,7 @@ def place_category(text):
     if explicit_plan_request(text) or topic(text, 'change') or not re.search(r'どこ|どれ|何|\b(?:where|which|what)\b', text, re.I):
         return None
     from app.catalog.activity_store import get_planning_data
-    from app.usecases.planning.edit_parse import mentioned_activities
+    from app.usecases.planning.read.edit_parse import mentioned_activities
     if mentioned_activities(text, get_planning_data()):
         return None
     return next((tag for word, tag in (('温泉', 'onsen'), ('滝', 'water'), ('湿原', 'wetland_forest'), ('食事', 'food')) if word in text), None)
@@ -85,10 +85,10 @@ def current_visit_question(text):
 
 
 def area_change_request(text, data):
-    from app.usecases.plan_day import area_mentions
+    from app.usecases.planning.read.area_mentions import area_mentions
     if re.search(r'エリア(?:は|を)?(?:外して|解除)|どこでもいい|anywhere|(?:clear|remove|reset).{0,15}areas?', text, re.I):
         return []
-    from app.usecases.planning.edit_parse import mentioned_activities
+    from app.usecases.planning.read.edit_parse import mentioned_activities
     for clause in re.split(r'[。！？!?\n]', text):
         areas = area_mentions(clause, data)
         if (areas and re.search(r'だけ(?:に|で|$)|にして|絞|限定|only|restrict', clause, re.I)

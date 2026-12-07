@@ -26,7 +26,7 @@ from app.catalog.contact_book import phone_digits, phone_matches
 from app.schemas.plan import PlanPayload
 from app.usecases.contact_check import short_label
 from app.usecases.lang import EN, JA, english_names, text_language
-from app.usecases.planning.dates import md_label, weekday_ja
+from app.usecases.planning.core.dates import md_label, weekday_ja
 from app.usecases.prompts.system import KNOWLEDGE_INDEX
 from app.usecases.text import nfkc
 
@@ -211,8 +211,8 @@ def check_answer(text: str, payload: PlanPayload, *, data, tool_texts: list[str]
 
 
 def fallback_text(payload: PlanPayload) -> str:
-    """短い定型の説明文（プランのターンの本文は plan_day.plan_answer_text がコードで書く）。"""
-    from app.usecases.plan_day import NEED_DATE_TEXT, day_over_text, need_time_text
+    """短い定型の説明文（プランのターンの本文は planning/write/answer_text.py の plan_answer_text がコードで書く）。"""
+    from app.usecases.planning.write.answer_text import NEED_DATE_TEXT, day_over_text, need_time_text
     if payload.status in ("need_question", "need_experience") and payload.question:
         return payload.question.text
     if payload.status == "day_over":

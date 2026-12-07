@@ -6,8 +6,10 @@ import pytest
 from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
 from app.usecases.catalog_answers import catalog_answer
-from app.usecases.plan_day import PlanTurn, answer_pending_intake, normal_plan_readers, recognized_plan_request
-from app.usecases.planning.dates import JST, weekend_choices
+from app.usecases.planning.core.dates import JST, weekend_choices
+from app.usecases.planning.core.turn_args import PlanTurn
+from app.usecases.planning.run.plan_readers import normal_plan_readers, recognized_plan_request
+from app.usecases.planning.run.run_plan_day import answer_pending_intake
 from app.usecases.question_intent import question_not_plan
 
 QUESTIONS = [
@@ -66,7 +68,8 @@ async def test_live_route(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_defensive_plan_tool_does_not_start_intake():
-    from app.usecases.plan_day import PlanDayArgs, run_plan_day
+    from app.usecases.planning.core.turn_args import PlanDayArgs
+    from app.usecases.planning.run.run_plan_day import run_plan_day
     turn = PlanTurn(user_text='元滝ってまだ行ける？')
     result = await run_plan_day(PlanDayArgs(), turn, Settings())
     assert turn.question and not turn.payloads and result.question is None
@@ -86,7 +89,7 @@ def test_shown_rain_question_and_pinned_failure():
     from test_plan52_edit_ops import turn as edit_turn
 
     from app.usecases.consultation_answers import rain_plan_answer
-    from app.usecases.planning.edit_ops import _failure_text
+    from app.usecases.planning.run.plan_edit import failure_text
     turn = edit_turn(text='雨降ったらどうしよう')
     shown = turn.plan_payload
     data = get_planning_data()
@@ -94,13 +97,13 @@ def test_shown_rain_question_and_pinned_failure():
     slot = next(s for s in shown.slots if s.activity_id)
     slot.pinned = True
     failures = [{'reason':'no_matching_place', 'target':slot.activity_id}]
-    answer = _failure_text(failures, shown, data, turn.now, turn.weather, 'ja')
+    answer = failure_text(failures, shown, data, turn.now, turn.weather, 'ja')
     assert '丸池様' in answer and '選んでいただいた体験' in answer and 'を外して' in answer
     slot.pinned = False
     shown.plan_state.pinned = {}
     shown.plan_state.day.include = {}
     shown.plan_state.day.edit_protected = []
-    answer = _failure_text(failures, shown, data, turn.now, turn.weather, 'ja')
+    answer = failure_text(failures, shown, data, turn.now, turn.weather, 'ja')
     assert '代わりに入る体験' in answer
 
 @pytest.mark.asyncio

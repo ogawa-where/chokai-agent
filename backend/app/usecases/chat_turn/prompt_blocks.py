@@ -13,7 +13,7 @@ from app.usecases.lang import EN, language_block
 from app.usecases.placeless import (
     _PLAN_REQUEST,
 )
-from app.usecases.planning.dates import JST, weekday_ja
+from app.usecases.planning.core.dates import JST, weekday_ja
 
 logger = logging.getLogger(__name__)
 

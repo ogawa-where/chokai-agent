@@ -7,9 +7,15 @@ from test_planning_edit_engine import run, setup
 
 from app.schemas.plan import Dismissed
 from app.usecases.answer_display import clean_user_wording, preserve_answer_body
-from app.usecases.planning.edit_ops import _from_spec, run_plan_edit
-from app.usecases.planning.edits import activities, minutes
-from app.usecases.planning.followup import acceptance_edit_spec, contextual_reply, proposal_reply, sunset_reply
+from app.usecases.planning.core.plan_view import activities, minutes
+from app.usecases.planning.read.edit_request import from_spec
+from app.usecases.planning.run.plan_edit import run_plan_edit
+from app.usecases.planning.run.shown_plan_replies import (
+    acceptance_edit_spec,
+    contextual_reply,
+    proposal_reply,
+    sunset_reply,
+)
 
 
 def accept(offered, lang, spec=None):
@@ -17,11 +23,11 @@ def accept(offered, lang, spec=None):
     spec = spec or acceptance_edit_spec(offered, text)
     assert spec is not None
     t = turn(shown=offered, text=text, lang=lang)
-    result = run_plan_edit([_from_spec(spec)], t, user_text=text)
+    result = run_plan_edit([from_spec(spec)], t, user_text=text)
     # UI のボタンは plan_action.apply_plan_action から run_edit を使う。
     from test_planning_edit_engine import D
 
-    from app.usecases.planning.edits import run_edit
+    from app.usecases.planning.run.plan_edit import run_edit
     clicked = run_edit(spec, offered.plan_state, offered, t.now, t.weather, D, lang).payload
     assert clicked.status == result.status
     assert clicked.slots == result.slots
@@ -72,7 +78,7 @@ def test_lunch_options_are_reachable_and_replay(lang, text):
     for option in p.question.options:
         if option.action.kind != 'edit':
             continue
-        from app.usecases.planning.edit_parse import EditSpec
+        from app.usecases.planning.core.turn_args import EditSpec
         spec = EditSpec.loads(option.action.value)
         result = accept(p, lang, spec)
         assert result.status == 'ok'

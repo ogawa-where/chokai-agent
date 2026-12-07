@@ -1,0 +1,369 @@
+"""会話からプランの直しを読む（EditSpec）。直しの案への短い返事（はい・このまま）を保存された操作へ戻す関数もここ。
+プランやデータは変更しない。"""
+from __future__ import annotations
+
+import re
+import unicodedata
+from collections.abc import Sequence
+from functools import cache
+
+from pydantic import BaseModel, Field
+
+from app.schemas.plan import InterestTag, PlanPayload
+from app.usecases.caveats import EN_PLACE_ALIASES
+from app.usecases.pending_reply import question
+from app.usecases.planning.core.dates import SunTimes, kanji_to_int, parse_time_text
+from app.usecases.planning.core.turn_args import EditSpec, PlanTurn, When
+from app.usecases.planning.read.matching import evidence_ok, kana, mention_fold, mention_terms, place_aliases
+from app.usecases.planning.read.preference_mentions import INTEREST_WORDS, mask_place_names
+from app.usecases.planning.read.request_kind import NO, YES, short_reply
+
+NATURE_TAGS: tuple[InterestTag, ...] = ('wetland_forest', 'water', 'mountain')
+class EditContext(BaseModel):
+    shown_ids: list[str]
+    shown_titles: dict[str, str]
+    prev_assistant: str = ''
+    prev_user: str = ''
+    # 計画71 第2周：体験ごとの時間帯（「午前のを替えて」「the morning one」の特定に使う）
+    periods: dict[str, str] = Field(default_factory=dict)
+
+
+def _norm(text: str) -> str:
+    return unicodedata.normalize('NFKC', text).casefold()
+
+
+def mentioned_tags(text: str) -> list[InterestTag]:
+    t = mask_place_names(_norm(text))
+    if re.search(r'自然|アウトドア|\b(?:nature|outdoors?)\b', t):
+        return list(NATURE_TAGS)
+    return [tag for tag, (ja, en) in INTEREST_WORDS.items()
+            if re.search(ja + r'|\b(?:' + en + r')s?\b', t)
+            or (tag == 'onsen' and '入浴' in t)]
+
+
+def _matches(act, tags: Sequence[str]) -> bool:
+    return not tags or bool({act.primary_tag, act.secondary_tag} & set(tags))
+
+
+def mentions(text: str, data, ctx: EditContext | None = None) -> list[str]:
+    @cache
+    def fold(value):
+        return kana(mention_fold(value))
+    t = fold(text)
+    hits = []
+    excluded = {'鳥海山', '遊佐', '遊佐町', 'chokai', 'mount chokai', 'mt. chokai', 'yuza'}
+    excluded.update(fold(en) for en, ja in EN_PLACE_ALIASES.items() if ja in excluded)
+    excluded = {fold(term) for term in excluded}
+    for index, act in enumerate(data.activities.values()):
+        titles, sites = mention_terms(act, data)
+        terms = titles | sites
+        # データの正式名には施設の接頭辞があるため、別名辞書の短い見出しも照合する。
+        for name, aliases in place_aliases().items():
+            if any(fold(name) in fold(term) for term in terms):
+                terms.update([name, *aliases])
+        for en, ja in EN_PLACE_ALIASES.items():
+            if any(fold(ja) == fold(term) for term in terms):
+                terms.add(en)
+        for term in terms:
+            term = fold(term).strip()
+            if len(term) < 2 or term in excluded:
+                continue
+            pattern = re.escape(term)
+            if term.isascii() and term[0].isalnum():
+                pattern = r'(?<!\w)' + pattern + r'(?!\w)'
+            m = re.search(pattern, t)
+            if m:
+                hits.append((m.start(), -len(term), index, act.id))
+    # 同じ場所の候補は、表示中・種類・データ順で1つにする。
+    out = []
+    covered = []
+    # 関心は元の文から読む（「さいくりんぐ」ではタグの語に当たらない）。計画58
+    tags = mentioned_tags(text) if hits else []
+    for pos, length, _, _aid in sorted(hits):
+        if any(lo <= pos < hi for lo, hi in covered):
+            continue
+        candidates = [h for h in hits if h[0] == pos and h[1] == length]
+        candidates.sort(key=lambda h: (
+            not (ctx and h[3] in ctx.shown_ids),
+            not _matches(data.activities[h[3]], tags), h[2]))
+        chosen = candidates[0][3]
+        covered.append((pos, pos - length))
+        if chosen not in out:
+            out.append(chosen)
+    return out
+
+
+def mentioned_activities(text: str, data) -> list[str]:
+    """体験名・場所名・別名の出現順。地名だけは対象にしない。"""
+    return mentions(text, data)
+
+
+def resolve_reference(text: str, ctx: EditContext, data,
+                      tags: Sequence[str] | None = None) -> str | None:
+    """直前の案内を優先して指示語を解く。候補が無ければ前の発話を読む。"""
+    wanted = tags if tags is not None else mentioned_tags(text)
+    for previous in (ctx.prev_assistant, ctx.prev_user):
+        priority = re.findall(
+            r'([^。!?！？\n]+?)(?:はもうプランに入っています|を(?:夜|夕方|午前|午後|朝)に移しましょうか)', previous)
+        for passage in [*priority, previous]:
+            for aid in mentions(passage, data, ctx):
+                if _matches(data.activities[aid], wanted):
+                    return aid
+    return None
+
+
+ADD = r'入れ(?:て(?!いません|いない|ない)|たい|られ|ません(?=か)|ましょう)|組み込(?:んで|みたい|め)|追加(?:して|したい|でき)|加え(?:て|たい|られ)|足し(?:て|たい)|足せ(?:る|ます)|寄りたい|行きたい|増やして|増やしてください'
+# 計画52：「温泉は最後にして、午後に入れるようにしてね」は移す依頼（関心の表明ではない）。
+_MOVE = r'移して|(?:夜|夕方|午後|午前|朝)にして|最後に(?:して|回して)|後回しに|(?:夜|夕方|午後|午前|朝)に(?:入れる|回して|回す|行ける|寄れる)'
+_OTHER = r'入れなくて(?:いい|よい)|別のに(?:して|変更|$)|外して|なしで|やめて|替えて|換えて|変えて|入れ替え|代わりに|' + _MOVE + r'|残して|延ばして|伸ばして|遅くまで|帰りたい|早めに終わりたい|早(?:め|く)(?:に)?(?:終わ|帰|切り上げ)'
+_EN = r'\b(?:finish|end|wrap up|get back|be back|head back)\s+(?:a bit |a little |much )?(?:earlier|sooner)\b|\b(?:add|include|put|fit\s+in|one\s+more|another|remove|drop|skip|take\s+out|replace|swap|switch|move|stay\s+until|extend|shorten|keep)\b'
+_MORE = r'もう\s*(?:1つ|一つ|ひとつ|いっこ|1こ|1個|一個|一か所|1か所|一箇所)|もっと入れて|\b(?:one more|another)\b'
+
+
+def edit_clauses(text):
+    return [c.strip() for c in re.split(r'[。．!?！？;；]|(?<=\.)(?=\s)|\b(?:but|and)\b', _norm(text)) if c.strip()]
+
+
+def quoted_question(text: str) -> bool:
+    """注記ボタン由来の説明依頼は、引用内の動詞を操作として読まない。"""
+    t = _norm(text).strip()
+    return t.startswith('※') or bool(re.search(
+        r'(?:について詳しく教えて(?:ください)?|ってどういうこと|とは|って何)[?？。!！]*$', t))
+
+
+def _operation_text(text: str) -> str:
+    return re.sub(
+        r'入れて(?:いません|いない|ない)|入れ(?:ません(?!か)|ない)|入らない|'
+        r'組み込まれて(?:いない|いません)|組み込まない|追加しない', '', text)
+
+
+def explicit_operation(text):
+    if quoted_question(text):
+        return False
+    text = _operation_text(text)
+    # An advice question in one clause must not mask an imperative in another.
+    return any(re.search(ADD + '|' + _OTHER + '|' + _EN + '|早めて|にして', re.sub(r'季節を変えて', '', c))
+               and not re.search(r'何|どう|[?？]|\b(?:should|how|what|why)\b', c)
+               for c in edit_clauses(text))
+
+
+def is_plan_reflection(text: str) -> bool:
+    t = _norm(text).replace('’', "'")
+    if explicit_operation(t) or re.search(r'[?？]|何|どう|\b(?:what|how|should|can|could)\b', t):
+        return False
+    return bool(re.search(r'楽しそう|しちゃう|出かけちゃう|it.d be fun to|i.ll always', t))
+
+
+def is_plan_question(text: str, *, intake: bool = False) -> bool:
+    t = _norm(text)
+    if quoted_question(t):
+        return True
+    if explicit_operation(t):
+        return False
+    if intake:
+        # 「どれでもよいですか？」「何でもいいです」は問いへの答え（こだわり無し）であって情報の質問ではない
+        if re.search(r'どれでも|何でも|なんでも|どっちでも|どちらでも|お任せ|おまかせ|\b(?:any(?:thing)? is fine|either is fine|whichever)\b', t):
+            return False
+        if question(t) or re.search(
+                r'大丈夫|天気|降水|気温|時間|営業|料金|駐車|トイレ|行き方|'
+                r'\b(?:weather|forecast|temperature|rainfall|opening hours|fees|parking|toilets?|directions)\b', t):
+            return True
+    return bool(re.search(
+        r'由来|名前.*(?:何|なに|不思議)|何分|何時間|どのくらいかかる|'
+        r'(?:雨|雷|暗|天気).*(?:方がいい|ほうがいい|どうする|どうしたら)|'
+        r'\bshould (?:we|i)\b|\b(?:how long|how much time)\b|'
+        r"\b(?:where(?:'s| does)|what).*(?:name|come from)|\bname\b.*\bwhere\b", t))
+
+
+def is_edit_request(text: str, lang: str = 'ja') -> bool:
+    """場所を探す問いや好みの表明と、操作の依頼を区別する。"""
+    t = _norm(text)
+    if is_plan_question(t) or is_plan_reflection(t):
+        return False
+    if re.search(r'どうですか|営業時間|(?:場所|ところ|温泉|滝).*はありませんか|どこか寄れる', t):
+        return False
+    # 別の日・別のプランの相談（「another day」「別の日も」）は直しではなく新しい相談（§5.3）
+    if re.search(r'別の日|ほかの日|他の日|\banother\s+(?:day|date|plan|trip|weekend)\b|\b(?:a|one)\s+more\s+(?:day|plan|trip)\b', t):
+        return False
+    if re.search(r'入れないで|追加しないで|組み込まないで|\b(?:do not|don.t)\s+(?:add|include|remove|move)', t):
+        return False
+    return bool(re.search(ADD + '|' + _OTHER + '|' + _EN + '|' + _MORE + '|反映して|反映してください', _operation_text(t)))
+
+
+def _when(t: str) -> When | None:
+    for pattern, value in ((r'夕方|夜|\b(?:evening|night)\b', 'evening'),
+                           (r'午後|昼から|\bafternoon\b', 'afternoon'),
+                           (r'朝|午前|\bmorning\b', 'morning')):
+        if re.search(pattern, t):
+            return value
+    return None
+
+
+def _slot_reference(t: str, ctx: EditContext) -> str | None:
+    """「午前の」「最初の」「the morning one」「the last one」のような枠での指し方。"""
+    if not ctx.shown_ids:
+        return None
+    if re.search(r'最後の(?:場所|体験|立ち寄り|もの|やつ|を|は)?|\b(?:the )?last (?:stop|one|activity|experience)\b', t):
+        return ctx.shown_ids[-1]
+    if re.search(r'最初の(?:場所|体験|立ち寄り|もの|やつ|を|は)?|\b(?:the )?first (?:stop|one|activity|experience)\b', t):
+        return ctx.shown_ids[0]
+    word = re.search(r'(午前|朝|午後|昼から|夕方|夜)の(?:体験|もの|やつ|立ち寄り|場所|スポット|ほう|方)?(?=を|は|が|も|$|[、,\s])'
+                     r'|\b(?:the )?(morning|afternoon|evening)\s+(?:one|stop|activity|experience)\b', t)
+    if word:
+        label = word.group(1) or word.group(2)
+        period = {'午前': 'morning', '朝': 'morning', '午後': 'afternoon', '昼から': 'afternoon', '夕方': 'evening', '夜': 'evening'}.get(label, label)
+        for aid in ctx.shown_ids:
+            if ctx.periods.get(aid) == period:
+                return aid
+    return None
+
+
+def edit_target(t: str, ctx: EditContext, data) -> str | None:
+    if ctx.shown_ids and re.search(r'最後の(?:場所|体験|立ち寄り)|\blast stop\b', t):
+        return ctx.shown_ids[-1]
+    if '真ん中' in t and len(ctx.shown_ids) % 2 == 1:
+        return ctx.shown_ids[len(ctx.shown_ids) // 2]
+    ordinal = re.search(r'(\d+|[一二三四五六七八九十]+)(?:番目|つ目)', t)
+    if ordinal:
+        number = int(ordinal[1]) if ordinal[1].isdigit() else kanji_to_int(ordinal[1])
+        if 1 <= number <= len(ctx.shown_ids):
+            return ctx.shown_ids[number - 1]
+    if re.search(r'次の', t) and len(ctx.shown_ids) > 1:
+        return ctx.shown_ids[1]
+    named = mentions(t, data, ctx)
+    if named:
+        return named[0]
+    slot = _slot_reference(t, ctx)
+    if slot:
+        return slot
+    tags = mentioned_tags(t)
+    if re.search(r'そこ|そちら|さっきの|その|あの場所|\b(?:there|that place|that onsen|it)\b', t):
+        return resolve_reference(t, ctx, data, tags)
+    return next((aid for aid in ctx.shown_ids if aid in data.activities
+                 and tags and _matches(data.activities[aid], tags)), None)
+
+
+def _until(t: str) -> int | None:
+    # 日の入りを仮定せず、数値の時刻だけを既存の読み方へ渡す。
+    # 時刻以外の数字（件数など）で、夜までを架空の日没に変換しない。
+    clock = re.search(
+        r'(?:午前|午後|朝|昼|夕方)?(?:\d{1,2}|[一二三四五六七八九十]+)時(?!間)(?:半|\d{1,2}分)?'
+        r'|\d{1,2}:\d{2}(?:\s*[ap]\.?m\.?)?'
+        r'|\b\d{1,2}\s*[ap]\.?m\.?'
+        r'|\b(?:until|till|by|at)\s+\d{1,2}(?::\d{2})?(?:\s*[ap]\.?m\.?)?\b', t)
+    if clock is None:
+        return None
+    literal = re.sub(r'[一二三四五六七八九十]+(?=時)',
+                     lambda m: str(kanji_to_int(m.group())), clock.group())
+    result = parse_time_text(literal, SunTimes(0, 0, 0, 0))
+    if result:
+        value = result[1] if result[1] is not None else result[0]
+        return value if value is not None and 0 <= value <= 1440 else None
+    return None
+
+
+def _text_edit(t: str, ctx: EditContext, data) -> EditSpec | None:
+    when = _when(t)
+    target = edit_target(t, ctx, data)
+    if re.search(r'残して.*(?:ほか|他)|\bkeep\b.*\b(?:rest|change)\b', t):
+        kept = [a for a in mentions(t, data, ctx) if a in ctx.shown_ids]
+        if not kept and target in ctx.shown_ids:
+            kept = [target]
+        return EditSpec(op='keep', keep=kept) if kept else None
+    if re.search(r'延ば|伸ば|遅くまで|\b(?:extend|stay until)\b', t):
+        return EditSpec(op='extend', until=_until(t))
+    if re.search(r'帰りたい|早めに終わりたい|早(?:め|く)(?:に)?(?:終わ|帰|切り上げ)|\bshorten\b|\b(?:finish|end|wrap up|get back|be back|head back)\s+(?:a bit |a little |much )?(?:earlier|sooner)\b', t):
+        return EditSpec(op='shorten', until=_until(t))
+    if re.search(r'別のに(?:して|変更|$)|(?:を|は)(?:替えて|換えて|変えて)$', t) and target in ctx.shown_ids:
+        return EditSpec(op='replace', target=target)
+    replacement = re.search(r'(.+?)(?:を)(.+?)(?:に(?:替えて|換えて|変えて))', t)
+    alternative = re.search(r'(.+?)(?:の代わりに)(.+)', t)
+    english = re.search(r'\b(?:replace|swap)\s+(.+?)\s+(?:with|for)\s+(.+)', t)
+    parts = replacement or alternative or english
+    if parts:
+        old, new = parts.group(1), parts.group(2)
+        old_id = edit_target(old, ctx, data)
+        if old_id not in ctx.shown_ids:
+            return None
+        names = mentions(new, data, ctx)
+        return EditSpec(op='replace', target=old_id, with_id=names[0] if names else None,
+                        tags=[] if names else mentioned_tags(new))
+    if re.search(r'外して|なしで|やめて|入れなくて(?:いい|よい)|\b(?:remove|drop|skip|take out)\b', t):
+        return EditSpec(op='remove', target=target) if target in ctx.shown_ids else None
+    if re.search(_MOVE + r'|\bmove\b', t):
+        # 「最後に」だけで時間帯の語が無ければ午後（日の終わりの側）に移す。
+        when = when or ('afternoon' if re.search(r'最後|後回し', t) else None)
+        return EditSpec(op='move', target=target, when=when) if target in ctx.shown_ids and when else None
+    # 「他に」の前の体験は追加対象ではなく、残すもの。
+    addition = re.search(r'(.+?)(?:の他に|に加えて|はそのままで)(.+)', t)
+    en_addition = re.search(r'(.+?)\bas well as\s+(.+)', t)
+    keep = []
+    body = t
+    if addition or en_addition:
+        old, body = addition.groups() if addition else (en_addition.group(2), en_addition.group(1))
+        old_id = edit_target(old, ctx, data)
+        keep = [old_id] if old_id in ctx.shown_ids else []
+    target = edit_target(body, ctx, data)
+    tags = mentioned_tags(body)
+    if re.search(_MORE, body):
+        return EditSpec(op='add_one', tags=tags, when=when, keep=keep)
+    if re.search(ADD + r'|\b(?:add|include|put|fit in)\b', body):
+        if target and (not tags or mentions(body, data, ctx) or re.search(r'そこ|そちら|\b(?:that|there|it)\b', body)):
+            return EditSpec(op='add', target=target, when=when, keep=keep)
+        if tags:
+            return EditSpec(op='add_one', tags=tags, when=when, keep=keep)
+    return None
+
+
+def parse_edit(text: str, ctx: EditContext, data, lang: str = 'ja',
+               llm: dict | None = None) -> EditSpec | None:
+    """発話を優先し、根拠のある LLM の操作指定だけを補助として採る。"""
+    t = _norm(text)
+    if not is_edit_request(t, lang):
+        return None
+    parsed = _text_edit(_operation_text(t), ctx, data)
+    # 「もっと温泉に行きたい」「滝を見に行きたい」は好みの表明（関心の経路で組み直し、変わらなければ
+    # add_one の案になる）。名指しが無く、足す動詞・「も」「もう1つ」が無い願望は直しにしない
+    if (parsed is not None and parsed.op == 'add_one' and not parsed.target
+            and re.search(r'行きたい|寄りたい', t)
+            and not re.search(_MORE + r'|入れ|組み込|追加|加え|足し|増や|にも|も(?:行き|寄り|見)', t)):
+        return None
+    if not isinstance(llm, dict):
+        return parsed
+    phrase = llm.get('target')
+    if not isinstance(phrase, str) or not evidence_ok(phrase, text):
+        return parsed
+    target = edit_target(_norm(phrase), ctx, data)
+    if not target:
+        return parsed
+    try:
+        candidate = EditSpec(op=llm.get('op'), target=target, when=llm.get('when'), source='llm')
+    except ValueError:
+        return parsed
+    if candidate.op in ('remove', 'replace', 'move', 'keep') and target not in ctx.shown_ids:
+        return parsed
+    if parsed:
+        if (parsed.op == candidate.op and parsed.target == target
+                and (candidate.when is None or candidate.when == parsed.when)):
+            return parsed.model_copy(update={'source': 'both'})
+        return parsed
+    return candidate
+
+
+def edit_answer(shown: PlanPayload, text: str) -> EditSpec | None:
+    """表示中の案への短い返事を、保存された操作へ戻す。"""
+    q = shown.question
+    if not q or q.kind != 'edit':
+        return None
+    word = short_reply(text)
+    yes = word in YES
+    for i, option in enumerate(q.options):
+        if option.action.kind == 'edit' and (word == option.label.casefold() or (yes and i == 0)):
+            value = option.action.value
+            assert isinstance(value, str)  # edit の選択肢は EditSpec.dumps() の文字列を持つ
+            return EditSpec.loads(value)
+    return None
+
+
+def edit_turn_requested(turn: PlanTurn) -> bool:
+    return is_edit_request(turn.user_text) or bool(turn.plan_payload and turn.plan_payload.question and turn.plan_payload.question.kind == 'edit' and (edit_answer(turn.plan_payload, turn.user_text) is not None or short_reply(turn.user_text) in NO)) or bool(('移しましょうか？' in turn.prev_assistant or 'Shall I move it to the evening?' in turn.prev_assistant) and short_reply(turn.user_text) in YES)

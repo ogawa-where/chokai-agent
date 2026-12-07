@@ -14,8 +14,8 @@ from app.routers import chat as chat_router
 from app.routers._deps import current_user
 from app.schemas.plan import Chip, PlanAction
 from app.usecases import conversations, plan_action
-from app.usecases.planning.edit_parse import EditSpec
-from app.usecases.planning.engine import plan
+from app.usecases.planning.core.turn_args import EditSpec
+from app.usecases.planning.run.engine import plan
 
 
 @pytest.fixture

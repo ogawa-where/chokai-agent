@@ -240,12 +240,12 @@ comparison_proposals と other_proposals はモデルにあってもJSON出力�
 | experience_clear | snapshot_id、liked。体験選択の解除です | `usecases/snapshot_store.py` |
 | option_omakase, option_skipped | snapshot_id、via。おまかせ・選択省略です | `usecases/snapshot_store.py` |
 | option_chosen | snapshot_id、choice、via。またはlabel、spec（編集指定またはnull）。体験や編集案の選択です | `usecases/snapshot_store.py、plan_action.py` |
-| lunch_chosen | snapshot_id、position、spot_id、near、source。昼食の選択です | `usecases/snapshot_store.py、plan_day.py` |
+| lunch_chosen | snapshot_id、position、spot_id、near、source。昼食の選択です | `usecases/snapshot_store.py、planning/apply/preferences.py` |
 | value_observed | value、v、w、status、source、任意のsnapshot_id。価値の評価・重み・根拠です | `usecases/snapshot_store.py、user_preferences.py、saved_plans.py` |
 | activity_count | snapshot_id、total、morning、afternoon、pace、lunch_spot_id、packed。成立したプランの件数です | `usecases/snapshot_store.py` |
 | addon_offered | activity_id、spare_minutes。追加体験の提示です | `usecases/snapshot_store.py` |
 | addon_added | activity_id。追加した体験です | `usecases/snapshot_store.py` |
-| edit_requested | source、ops（op、target、with、kind、when、time、count、proposal）。履歴由来ではintent、targetもあります | `usecases/planning/edit_ops.py → snapshot_store.py` |
+| edit_requested | source、ops（op、target、with、kind、when、time、count、proposal）。履歴由来ではintent、targetもあります | `usecases/planning/run/plan_edit.py → snapshot_store.py` |
 | edit_result | status、applied、not_applied（op、reason、target等）。履歴由来ではreason、optionsもあります。適用・不適用の結果です | `usecases/snapshot_store.py` |
 | intent_disagreement | rule、llm、confidence、selected、adopted。規則とLLMの判断の比較です | `usecases/intent_router.py、chat_turn/intent.py → routers/chat.py` |
 | preference_adopted | keys、source。取り込んだ好みです | `usecases/chat_turn/rule_answers.py → routers/chat.py` |

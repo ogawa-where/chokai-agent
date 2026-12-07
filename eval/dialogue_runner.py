@@ -71,8 +71,8 @@ def intake_option(question, answers, plan, expect=None):
     # Use the same pure implementation as the engine, including today's start.
     from app.catalog.activity_store import get_planning_data
     from app.schemas.plan import PlanState
-    from app.usecases.planning.context import PlanContext
-    from app.usecases.planning.stay import apply_stay
+    from app.usecases.planning.apply.stay import apply_stay
+    from app.usecases.planning.core.plan_context import PlanContext
     state = PlanState.model_validate(plan['plan_state'])
     data = get_planning_data()
     now = datetime.now(JST)

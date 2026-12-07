@@ -8,13 +8,13 @@ from __future__ import annotations
 
 import re
 from collections.abc import AsyncIterator, Mapping
+from datetime import datetime
 
 from langchain_core.messages import HumanMessage
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.chat import TokenEvent
 from app.usecases import catalog_answers
-from app.usecases import plan_day as plan_day_module
 from app.usecases.chat_turn.context import TurnContext
 from app.usecases.chat_turn.events import done_event, sse_event
 from app.usecases.consultation_answers import (
@@ -26,13 +26,16 @@ from app.usecases.consultation_answers import (
 )
 from app.usecases.highlights import compute_highlights
 from app.usecases.lang import answer_language
-from app.usecases.planning import edit_ops, engine
-from app.usecases.planning.directions import rebuild
-from app.usecases.planning.edit_ops import run_plan_edit
-from app.usecases.planning.feedback import read_preferences, rebuild_preferences
-from app.usecases.planning.followup import strip_filler
-from app.usecases.planning.previous_plan import recall_answer, reuse_requested, reuse_state
-from app.usecases.planning.why_plan import why_plan_answer
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.read.area_mentions import area_mentions
+from app.usecases.planning.read.edit_request import ops_from_text
+from app.usecases.planning.run.engine import build_plan, plan, rebuild_for_direction
+from app.usecases.planning.run.plan_edit import run_plan_edit
+from app.usecases.planning.run.preference_feedback import read_preferences, rebuild_preferences
+from app.usecases.planning.run.shown_plan_replies import strip_filler
+from app.usecases.planning.write.answer_text import plan_answer_text
+from app.usecases.planning.write.previous_plan import recall_answer, reuse_requested, reuse_state
+from app.usecases.planning.write.why_plan import why_plan_answer
 from app.usecases.proposals import comparison_answer
 from app.usecases.question_intent import area_change_request, explicit_plan_request, rain_change_request, topic
 from app.usecases.question_writer import plan_event_data
@@ -76,7 +79,7 @@ async def apply_area_request(ctx: TurnContext) -> AsyncIterator[dict]:
         yield done_event()
         return
     if not ctx.force_question and turn.plan_payload is None and explicit_plan_request(turn.user_text):
-        areas = plan_day_module.area_mentions(turn.user_text, area_data)
+        areas = area_mentions(turn.user_text, area_data)
         if areas:
             turn.plan_state = turn.current_state()
             turn.plan_state.conditions.areas.value = areas
@@ -106,10 +109,10 @@ async def rebuild_for_rain(ctx: TurnContext) -> AsyncIterator[dict]:
     """「雨なら？」で、表示中のプランを雨の日向けに組み直す。"""
     turn, settings = ctx.turn, ctx.settings
     if not ctx.force_question and turn.plan_payload and turn.plan_payload.status == 'ok' and rain_change_request(turn.user_text):
-        payload = rebuild(turn.plan_payload, 'rain', turn.now or plan_day_module.datetime.now(plan_day_module.JST), turn.weather, get_planning_data(settings), turn.lang)
+        payload = rebuild_for_direction(turn.plan_payload, 'rain', turn.now or datetime.now(JST), turn.weather, get_planning_data(settings), turn.lang)
         turn.payloads.append(payload)
         yield {'event': 'plan', 'data': plan_event_data(payload)}
-        yield sse_event('token', TokenEvent(text=payload.change_note or plan_day_module.plan_answer_text(payload, lang=turn.lang)))
+        yield sse_event('token', TokenEvent(text=payload.change_note or plan_answer_text(payload, lang=turn.lang)))
         yield done_event()
 
 
@@ -117,7 +120,7 @@ async def apply_light_meal(ctx: TurnContext) -> AsyncIterator[dict]:
     """「お昼は軽めに」だけの依頼を、昼食の編集としてそのまま適用する。"""
     turn, settings = ctx.turn, ctx.settings
     if not ctx.force_question and turn.plan_payload and turn.plan_payload.status == 'ok' and topic(turn.user_text, 'light_meal'):
-        ops = edit_ops.ops_from_text(turn.user_text, turn)
+        ops = ops_from_text(turn.user_text, turn)
         if len(ops) == 1 and ops[0].op == 'set_lunch' and ops[0].kind == 'light':
             payload = run_plan_edit(ops, turn, settings=settings)
             turn.payloads.append(payload)
@@ -180,21 +183,21 @@ async def reuse_previous_plan(ctx: TurnContext) -> AsyncIterator[dict]:
     """「前と同じで」で、前回のプランを元に組み直す（前回が無ければふつうに組む）。"""
     turn, settings = ctx.turn, ctx.settings
     if not ctx.force_question and reuse_requested(turn.user_text):
-        now = turn.now or plan_day_module.datetime.now(plan_day_module.JST)
+        now = turn.now or datetime.now(JST)
         state = turn.current_state().model_copy(deep=True)
         if turn.previous_plan:
             state = reuse_state(turn.previous_plan, state, turn.user_text, now.date(), turn.lang)
         else:
             state.intake = settings.intake_questions
-        payload = (engine.plan(state, now, turn.weather, data=get_planning_data(settings), lang=turn.lang)
+        payload = (plan(state, now, turn.weather, data=get_planning_data(settings), lang=turn.lang)
                    if turn.weather is not None else
-                   await engine.build_plan(state, now=now, settings=settings, lang=turn.lang))
+                   await build_plan(state, now=now, settings=settings, lang=turn.lang))
         if not turn.previous_plan:
             payload.change_note = ('I couldn’t find your last plan. Let’s make a plan as usual.' if turn.lang == 'en'
                                    else '前回のプランが見つかりません。ふつうに組みますね')
         turn.payloads.append(payload)
         yield {"event": "plan", "data": plan_event_data(payload)}
-        yield sse_event('token', TokenEvent(text=payload.change_note or plan_day_module.plan_answer_text(payload, lang=turn.lang)))
+        yield sse_event('token', TokenEvent(text=payload.change_note or plan_answer_text(payload, lang=turn.lang)))
         yield done_event()
 
 

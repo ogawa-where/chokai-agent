@@ -5,7 +5,7 @@ import pytest
 from planning_fakes import NOW, fair, rain, state
 
 from app.schemas.plan import Interest, PlanState
-from app.usecases.planning.engine import plan
+from app.usecases.planning.run.engine import plan
 
 DAY = date(2026, 10, 18)
 
@@ -72,11 +72,12 @@ def test_english_and_followups():
 
 def test_no_plan_and_no_exclusions(monkeypatch):
     from app.catalog.activity_store import get_planning_data
-    from app.usecases.planning import engine
-    from app.usecases.planning.assemble import AssembleResult
+    from app.usecases.planning.core import verify
+    from app.usecases.planning.core.assemble import AssembleResult
+    from app.usecases.planning.run import engine
 
     empty = AssembleResult(None, {}, False, [], {}, False)
-    monkeypatch.setattr(engine, 'assemble', lambda *args: empty)
+    monkeypatch.setattr(verify, 'assemble', lambda *args: empty)
     p = plan(state(DAY), NOW, fair(DAY), data=get_planning_data())
     assert '見つかりませんでした' in rows(p)['placed']
     assert 'excluded' not in rows(p)
@@ -123,10 +124,10 @@ def test_bear_period_and_unknown_volcano_level():
 def test_excluded_reasons_keep_order_and_deduplicate(lang, expected):
     from app.catalog.activity_store import get_planning_data
     from app.schemas.plan import Excluded, ExcludedReason
-    from app.usecases.planning import render
-    from app.usecases.planning.assemble import assemble
-    from app.usecases.planning.context import PlanContext
-    from app.usecases.planning.verify import verify_plan
+    from app.usecases.planning.core.assemble import assemble
+    from app.usecases.planning.core.plan_context import PlanContext
+    from app.usecases.planning.core.verify import verify_plan
+    from app.usecases.planning.write import render
 
     st = state(DAY)
     ctx = PlanContext.build(get_planning_data(), st, NOW, fair(DAY))
@@ -156,9 +157,9 @@ def test_chronological_times_and_non_meal_lunch_band(lang, expected):
 
 def decision_context(st):
     from app.catalog.activity_store import get_planning_data
-    from app.usecases.planning.assemble import assemble
-    from app.usecases.planning.context import PlanContext
-    from app.usecases.planning.verify import verify_plan
+    from app.usecases.planning.core.assemble import assemble
+    from app.usecases.planning.core.plan_context import PlanContext
+    from app.usecases.planning.core.verify import verify_plan
 
     ctx = PlanContext.build(get_planning_data(), st, NOW, fair(DAY))
     return ctx, assemble(ctx, {}, [], verify_plan)
@@ -168,7 +169,7 @@ def decision_context(st):
     ('ja', '。昼食を 12:00 に入れました'), ('en', '; lunch at 12:00'),
 ])
 def test_lunch_placeholder_clause(lang, lunch_text):
-    from app.usecases.planning import render
+    from app.usecases.planning.write import render
 
     st = state(DAY)
     ctx, res = decision_context(st)
@@ -188,7 +189,7 @@ def test_lunch_placeholder_clause(lang, lunch_text):
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 @pytest.mark.parametrize('limit', [None, 3])
 def test_exclusion_total_before_display_limit(lang, limit):
-    from app.usecases.planning import render
+    from app.usecases.planning.write import render
 
     st = state(DAY, has_car=False)
     ctx, res = decision_context(st)
@@ -219,7 +220,7 @@ def test_exclusion_total_before_display_limit(lang, limit):
 def test_no_car_policy(lang, expected):
     p = plan(state(DAY, has_car=False), NOW, fair(DAY), lang=lang)
     assert expected in rows(p)['conditions']
-    from app.usecases.planning.gates import access_without_car
+    from app.usecases.planning.core.gates import access_without_car
 
     ctx, _ = decision_context(state(DAY, has_car=False))
     assert all(access_without_car(ctx.data.activities[s.activity_id], ctx) for s in p.slots if s.activity_id)
@@ -229,7 +230,7 @@ def test_no_car_policy(lang, expected):
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_area_text_uses_actual_search_restriction_and_fallback(lang):
     from app.catalog.activity_store import get_planning_data
-    from app.usecases.planning.preferences import area_name
+    from app.usecases.planning.core.plan_context import area_name
 
     data = get_planning_data()
     ordinary = plan(state(DAY), NOW, fair(DAY), lang=lang)

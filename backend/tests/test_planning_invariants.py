@@ -14,10 +14,10 @@ import pytest
 from planning_fakes import fair, rain, state, unknown, volcano, warning_all
 
 from app.catalog.activity_store import get_planning_data
-from app.usecases.planning.context import PlanContext
-from app.usecases.planning.dates import JST
-from app.usecases.planning.engine import plan
-from app.usecases.planning.verify import verify_payload, verify_plan
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.plan_context import PlanContext
+from app.usecases.planning.core.verify import verify_payload, verify_plan
+from app.usecases.planning.run.engine import plan
 
 START = Date(2026, 10, 12)
 DAYS = 365
@@ -34,10 +34,10 @@ class _Plan:
     """payload の枠から verify_plan 用の組を作り直す（出力そのものを検査する）。"""
 
     def __init__(self, payload, ctx):
-        from app.usecases.planning.assemble import Item
-        from app.usecases.planning.context import Hit
-        from app.usecases.planning.dates import parse_hm
-        from app.usecases.planning.templates import T
+        from app.usecases.planning.core.assemble import Item
+        from app.usecases.planning.core.dates import parse_hm
+        from app.usecases.planning.core.plan_context import Hit
+        from app.usecases.planning.core.templates import T
 
         self.mode = payload.mode
         self.items = []

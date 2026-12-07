@@ -172,11 +172,11 @@ def test_gate_fac_1_blocks_only_listed_activities():
     from planning_fakes import NOW, fair, state
 
     from app.catalog.activity_store import get_planning_data
-    from app.usecases.planning.context import PlanContext
-    from app.usecases.planning.gates import _facility_closed, evaluate
+    from app.usecases.planning.core.gates import evaluate, facility_closed
+    from app.usecases.planning.core.plan_context import PlanContext
 
     data = get_planning_data()
-    closed = {a for f in data.facilities if _facility_closed(f) for a in (f.get("affects_activity_ids") or [])}
+    closed = {a for f in data.facilities if facility_closed(f) for a in (f.get("affects_activity_ids") or [])}
     assert "ACT-1013" in closed
     d = date(2026, 10, 18)
     ctx = PlanContext.build(data, state(d), NOW, fair(d))
@@ -239,7 +239,7 @@ def test_pets_plan_uses_only_confirmed_activities():
 
     from planning_fakes import NOW, fair, state
 
-    from app.usecases.planning import engine
+    from app.usecases.planning.run import engine
 
     data = get_planning_data()
     for d in (date(2026, 10, 17), date(2027, 1, 16), date(2027, 7, 17)):
@@ -311,7 +311,7 @@ def test_beach_swimming_windows_match_official_pages():
 def test_kisakata_beach_is_out_after_the_season_ended():
     from datetime import date
 
-    from app.usecases.planning.gates import season_check
+    from app.usecases.planning.core.gates import season_check
 
     a = get_planning_data().activities["ACT-0307"]
     assert season_check(a, date(2026, 8, 16))[0] == "ok"

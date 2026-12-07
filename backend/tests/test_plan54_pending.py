@@ -176,7 +176,7 @@ async def _graph_tools(text, shown):
 
     from app.core.settings import Settings
     from app.usecases.chat_turn.agent_graph import build_graph
-    from app.usecases.plan_day import PlanTurn
+    from app.usecases.planning.core.turn_args import PlanTurn
     from app.usecases.tools import TOOLS
     from tests.chat_fakes import ScriptedChatModel
     model = ScriptedChatModel(script=[{'content': 'A response.'}])

@@ -7,14 +7,14 @@ import pytest
 from app.catalog.activity_store import get_planning_data
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import PlanAction, PlanState
-from app.usecases.planning import gates, scoring
-from app.usecases.planning.context import PlanContext
-from app.usecases.planning.preferences import (
+from app.usecases.planning.apply.preferences import (
     ActionError,
     apply_action,
     apply_value_words,
     observe_value,
 )
+from app.usecases.planning.core import gates, scoring
+from app.usecases.planning.core.plan_context import PlanContext
 from app.usecases.state_merge import merge_state, split_state
 from tests.planning_fakes import NOW, state
 
@@ -99,8 +99,8 @@ def test_too_hard_only_observes_move(data):
     ("harder", "move", "rest", "しっかり歩きたい"),
 ])
 def test_refine_and_pace(data, chip, positive, negative, text):
-    from app.usecases.plan_day import PlanDayArgs
-    from app.usecases.planning.apply_args import apply_args
+    from app.usecases.planning.apply.apply_args import apply_args
+    from app.usecases.planning.core.turn_args import PlanDayArgs
     st = action(data, kind="chip", chip_id=chip)
     pace = apply_args(PlanDayArgs(), state(DAY), text, NOW.date(), data).state
     for s in (st, pace):
@@ -145,7 +145,7 @@ async def test_onboarding_save_events(data, monkeypatch):
     st = merge_state(None, await repos.get_preferences(user.id))
     assert st.values["rest"].n == .5 and not st.history
     conv = await repos.create_conversation(user.id, "test")
-    from app.usecases.planning.engine import plan
+    from app.usecases.planning.run.engine import plan
     payload = plan(state(DAY), NOW, None, data=data)
     aid = next(a.id for a in data.activities.values() if a.primary_tag == "onsen")
     next(s for s in payload.slots if s.kind == "activity").activity_id = aid

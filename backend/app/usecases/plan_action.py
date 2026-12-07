@@ -22,21 +22,22 @@ from app.usecases.conversations import get_own_conversation
 from app.usecases.highlights import compute_highlights
 from app.usecases.i18n import t
 from app.usecases.llm_profile import message_meta
-from app.usecases.plan_day import carry_period, pending_intake_action, pending_question_text
-from app.usecases.planning.condition_request import SHEET_KEYS, condition_reply_text, condition_request_text
-from app.usecases.planning.dates import JST
-from app.usecases.planning.directions import rebuild
-from app.usecases.planning.edit_parse import EditSpec
-from app.usecases.planning.edits import run_edit
-from app.usecases.planning.engine import _day_over, _needs_date, build_plan
-from app.usecases.planning.experience import more_payload
-from app.usecases.planning.intake import first_premise
-from app.usecases.planning.origin import device_origin, remember_origin
-from app.usecases.planning.out_of_area import outside_origin, rejected_plan
-from app.usecases.planning.peak import append_answer
-from app.usecases.planning.preferences import ActionError
-from app.usecases.planning.progress import capture_actions, recorded_keys, stage
-from app.usecases.planning.render import TIME_NOW_CHIP
+from app.usecases.planning.apply.preferences import ActionError
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.origin import device_origin, remember_origin
+from app.usecases.planning.core.out_of_area import outside_origin, rejected_plan
+from app.usecases.planning.core.peak import append_answer
+from app.usecases.planning.core.progress import capture_actions, recorded_keys, stage
+from app.usecases.planning.core.turn_args import EditSpec
+from app.usecases.planning.read.date_proposals import carry_period
+from app.usecases.planning.run.engine import _day_over, _needs_date, build_plan, rebuild_for_direction
+from app.usecases.planning.run.pending_answers import pending_intake_action
+from app.usecases.planning.run.plan_edit import run_edit
+from app.usecases.planning.write.answer_text import pending_question_text
+from app.usecases.planning.write.condition_text import SHEET_KEYS, condition_reply_text, condition_request_text
+from app.usecases.planning.write.experience import more_payload
+from app.usecases.planning.write.intake_cards import first_premise
+from app.usecases.planning.write.render import TIME_NOW_CHIP
 from app.usecases.question_writer import write_question
 from app.usecases.snapshot_store import (
     UNDO_TRIGGER,
@@ -195,7 +196,7 @@ async def _rebuild_direction(state: PlanState, action: PlanAction, previous_payl
     weather = await fetch_weather_context(settings=settings or get_settings())
     base = previous_payload.model_copy(deep=True)
     base.plan_state = state
-    payload = rebuild(base, (action.chip_id or '')[len('direction:'):], now.astimezone(JST), weather, data, lang)
+    payload = rebuild_for_direction(base, (action.chip_id or '')[len('direction:'):], now.astimezone(JST), weather, data, lang)
     payload.first_ok = False
     return payload
 
@@ -411,8 +412,8 @@ async def _write_replies(tx: Repos, turn: _Turn, data: PlanningData, request_mes
         return await _add_plan_reply(tx, conv_id, text, payload, lang, **kwargs)
 
     if not request_message and (answer or premise) and (payload.status == "ok" or premise) and (previous_payload is None or previous_payload.status != "ok"):
-        from app.usecases.plan_day import plan_answer_text
-        from app.usecases.planning.intake import values_ack
+        from app.usecases.planning.write.answer_text import plan_answer_text
+        from app.usecases.planning.write.intake_cards import values_ack
         reply_message = plan_answer_text(payload, lang=lang, first_ok=True, previous=previous_payload)
         ack = values_ack(previous_payload.plan_state if previous_payload else PlanState(), payload.plan_state, data, lang)
         if ack:

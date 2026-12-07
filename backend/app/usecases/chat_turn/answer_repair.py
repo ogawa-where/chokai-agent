@@ -49,9 +49,7 @@ from app.usecases.lang import EN, JA
 from app.usecases.placeless import (
     PlacelessHint,
 )
-from app.usecases.plan_day import (
-    FACT_WORDS,
-)
+from app.usecases.planning.read.request_kind import FACT_WORDS
 from app.usecases.prompts import SYSTEM_PROMPT
 from app.usecases.prompts.answer import (
     REWRITE_INSTRUCTION,

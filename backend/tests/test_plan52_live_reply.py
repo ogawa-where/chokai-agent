@@ -8,11 +8,11 @@ from planning_fakes import rain, state
 from test_planning_edit_engine import NOW, D
 
 from app.schemas.plan import Origin
-from app.usecases.plan_day import PlanTurn
-from app.usecases.planning.edit_ops import PlanEditOp, plan_context_block, run_plan_edit
-from app.usecases.planning.edit_parse import EditSpec
-from app.usecases.planning.edits import activities, run_edit
-from app.usecases.planning.engine import plan
+from app.usecases.planning.core.plan_view import activities
+from app.usecases.planning.core.turn_args import EditSpec, PlanTurn
+from app.usecases.planning.read.edit_request import PlanEditOp
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.run.plan_edit import plan_context_block, run_edit, run_plan_edit
 
 
 @pytest.fixture
@@ -101,8 +101,8 @@ def test_extend_more_two_then_repeat_twice(researcher, lang):
     assert not re.search(r'\.[A-Z]', second.change_note)
     assert '下の候補' not in second.change_note
     assert '16:42）では' not in second.change_note
-    from app.usecases.planning.context import PlanContext
-    from app.usecases.planning.edits import clock
+    from app.usecases.planning.core.plan_context import PlanContext
+    from app.usecases.planning.core.plan_view import clock
     effective = PlanContext.build(D, third.plan_state, NOW, wx)
     assert clock(effective.end) in third.change_note
     for p in (first, second, third):
@@ -152,7 +152,7 @@ def test_context_restorable_evening_stop(researcher):
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_final_chat_pipeline_guards_offered_and_unchanged(monkeypatch, researcher, lang):
     from app.usecases.chat_turn import plan_narration
-    from app.usecases.planning.edit_ops import distinct_edit_reply
+    from app.usecases.planning.run.plan_edit import distinct_edit_reply
     monkeypatch.setattr(plan_narration, 'get_planning_data', lambda settings: D)
     shown, wx = researcher
     p = edit(shown, wx, [PlanEditOp(op='set_lunch')], lang=lang)
@@ -184,7 +184,7 @@ def test_english_second_stop_case_setup_is_reachable(wet):
     from planning_fakes import fair
 
     from app.schemas.plan import PlanAction
-    from app.usecases.planning.preferences import apply_action
+    from app.usecases.planning.apply.preferences import apply_action
     st = state(date(2027, 10, 28), start_time=540, end_time=990)
     origin = next(o for o in D.origins if o.id == 'ORG-0011')
     st.origin = Origin(kind='station', ref=origin.id, label=origin.label, lat=origin.lat, lon=origin.lon)

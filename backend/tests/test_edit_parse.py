@@ -2,10 +2,10 @@
 import pytest
 
 from app.catalog.activity_store import get_planning_data
-from app.usecases.planning.edit_parse import (
+from app.usecases.planning.core.turn_args import EditSpec
+from app.usecases.planning.read.edit_parse import (
     NATURE_TAGS,
     EditContext,
-    EditSpec,
     is_edit_request,
     mentioned_activities,
     parse_edit,

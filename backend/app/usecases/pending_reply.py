@@ -103,7 +103,8 @@ def plan_intent(text, today=date(2000, 1, 1)):
     from app.usecases.question_intent import question_not_plan
     if question_not_plan(text):
         return False
-    from app.usecases.plan_day import bare_recommendation, find_date_phrases, wants_plan_first
+    from app.usecases.planning.core.dates import find_date_phrases
+    from app.usecases.planning.read.request_kind import bare_recommendation, wants_plan_first
     t = _text(text)
     if _TRIP_REFLECTION.fullmatch(t):
         return False
@@ -169,25 +170,29 @@ _REQUEST = re.compile(r"\b(?:can|could|shall) (?:we|you)\b|\blet's\b|\bplease\b|
 
 def pending_answer(shown, text, lang='ja', today=date(2000, 1, 1), data=None):
     """表示中の問い（need_*）への答えらしいか（値が正しいかではない）。"""
-    from app.usecases import plan_day as p
+    from app.usecases.planning.core.dates import find_date_phrases
+    from app.usecases.planning.read.preference_mentions import INTEREST_WORDS
+    from app.usecases.planning.read.request_kind import FACT_WORDS, NO, YES, short_reply
+    from app.usecases.planning.read.value_mentions import OMAKASE_VALUES, value_mentions
+    from app.usecases.planning.run.pending_answers import SITUATIONAL_WORDS
     from app.usecases.small_talk import small_talk_kind
     t = _text(text)
     if not shown or not shown.status.startswith('need_') or not t:
         return False
     q = shown.question
-    from app.usecases.planning.intake import skip_requested
+    from app.usecases.planning.write.intake_cards import skip_requested
     if q and any(o.skip for o in q.options) and skip_requested(text):
         return True
     key = q.key if q else {'need_date': 'visit_date', 'need_time': 'start_time', 'need_experience': 'experience'}.get(shown.status)
-    if q and key in p._SITUATIONAL_WORDS and p._short_reply(t) in (*p._YES, *p._NO):
+    if q and key in SITUATIONAL_WORDS and short_reply(t) in (*YES, *NO):
         return True
     if small_talk_kind(t, lang):
         return False
     asks = question(t)
     if key == 'visit_date':
         # 「明後日はどう？」は日付の答え。「明日の天気は？」は問い
-        dated = bool(p.find_date_phrases(t, today) or _DAY_WORDS.search(t) or re.fullmatch(r'\d{1,2}(?:日)?[。.!]*', t))
-        return dated and not (asks and (_SMALL_TALK_DATE.search(t) or p.FACT_WORDS.search(text)))
+        dated = bool(find_date_phrases(t, today) or _DAY_WORDS.search(t) or re.fullmatch(r'\d{1,2}(?:日)?[。.!]*', t))
+        return dated and not (asks and (_SMALL_TALK_DATE.search(t) or FACT_WORDS.search(text)))
     if asks:
         return False
     if q and any(o.label.casefold() in t or (o.answer and o.answer.casefold() in t) for o in q.options if o.label):
@@ -195,10 +200,10 @@ def pending_answer(shown, text, lang='ja', today=date(2000, 1, 1), data=None):
     if q and re.fullmatch(r'(?:第)?\d+(?:番|つ目)?(?:目)?(?:で|です|がいいです)?[。.!]*|(?:the )?(?:first|second|third|1st|2nd|3rd)(?: one)?[.!]*', t):
         return True
     if key in ('start_time', 'end_time', 'start_past', 'stay'):
-        from app.usecases.planning.stay import parse_stay
-        return bool(parse_stay(t, lang) or _TIME_WORDS.search(t) or _ANY_ANSWER.search(t) or p._OMAKASE_VALUES.search(t))
+        from app.usecases.planning.apply.stay import parse_stay
+        return bool(parse_stay(t, lang) or _TIME_WORDS.search(t) or _ANY_ANSWER.search(t) or OMAKASE_VALUES.search(t))
     if key == 'origin':
-        from app.usecases.planning.origin import resolve_place, stated_origin
+        from app.usecases.planning.core.origin import resolve_place, stated_origin
         return bool((data and (resolve_place(t.rstrip('。.'), data, lang) or stated_origin(t, data, lang)))
                     or _ORIGIN_WORDS.search(text.strip()))
     if key in ('values', 'interest'):
@@ -206,36 +211,38 @@ def pending_answer(shown, text, lang='ja', today=date(2000, 1, 1), data=None):
         # 分類（value_answer）に回る。疑問・相づちでなければ答えとして読む（従来の pending_values_answer_guard）
         return True
     if key in ('experience', 'focus'):
-        from app.usecases.planning.edit_parse import mentioned_activities
-        return bool(p._OMAKASE_VALUES.search(t) or _ANY_ANSWER.search(t)
-                    or any(p.value_mentions(t, lang, broad=True))
-                    or any(re.search(ja + r"|\b(?:" + en + r")s?\b", t) for ja, en in p._INTEREST_WORDS.values())
+        from app.usecases.planning.read.edit_parse import mentioned_activities
+        return bool(OMAKASE_VALUES.search(t) or _ANY_ANSWER.search(t)
+                    or any(value_mentions(t, lang, broad=True))
+                    or any(re.search(ja + r"|\b(?:" + en + r")s?\b", t) for ja, en in INTEREST_WORDS.values())
                     or re.search(r'人が多い|混雑|静か|歴史|\b(?:crowds?|quiet|history)\b', t)
                     or (data and mentioned_activities(t, data)))
-    if key in p._SITUATIONAL_WORDS:
-        return any(w in t for words in p._SITUATIONAL_WORDS[key] for w in words)
+    if key in SITUATIONAL_WORDS:
+        return any(w in t for words in SITUATIONAL_WORDS[key] for w in words)
     # そのほかの問い（人数・同行者・食事など）：疑問・相づちでなければ答えとして読む（従来どおり）
     return True
 
 
 def condition_change(text, today=date(2000, 1, 1)):
     """プランの依頼・条件の変更（日付・時刻・人数・車・行き先）を含むか。"""
-    from app.usecases import plan_day as p
+    from app.usecases.planning.read.condition_mentions import car_mention
+    from app.usecases.planning.read.request_kind import stop_questions_requested
     t = _text(text)
-    return bool(plan_intent(text, today) or p.stop_questions_requested(text) or p.car_mention(text)
+    return bool(plan_intent(text, today) or stop_questions_requested(text) or car_mention(text)
                 or _CONDITION.search(t) or _ORIGIN_WORDS.search(t)
                 or re.search(r'雨が心配|体力|\bworried about (?:rain|walking)\b', t))
 
 
 def pending_plan_allowed(shown, text, lang='ja', today=date(2000, 1, 1), data=None):
     """質問待ちのとき plan_day に回してよいか。疑問文は、依頼の形で条件・プランを含むときだけ回す。"""
-    from app.usecases import plan_day as p
+    from app.usecases.planning.core.dates import find_date_phrases
+    from app.usecases.planning.read.request_kind import wants_plan_first
     if shown and shown.status.startswith("need_") and proceed_reply(text):
         return True
     if info_request(text):
         return False
     if shown and shown.status.startswith('need_') and data:
-        from app.usecases.planning.edit_parse import is_edit_request, mentioned_activities
+        from app.usecases.planning.read.edit_parse import is_edit_request, mentioned_activities
         if mentioned_activities(text, data) and (is_edit_request(text) or not question(text)):
             return True
     if pending_answer(shown, text, lang, today, data):
@@ -243,7 +250,7 @@ def pending_plan_allowed(shown, text, lang='ja', today=date(2000, 1, 1), data=No
     t = _text(text)
     if question(text):
         return bool(_PLAN_REQUEST.search(t) or (re.search(r"組んで|作って|にして|変えて|して(?:ください|ほしい|もらえ)|お願い|\b(?:can|could|would) (?:you|we) (?:plan|make|change|switch to)\b|^(?:please )?(?:plan|make|change|switch to)\b|\blet's\b", t)
-                    and (_STRONG_PLAN.search(t) or condition_change(text, today) or p.find_date_phrases(t, today) or p.wants_plan_first(text))))
+                    and (_STRONG_PLAN.search(t) or condition_change(text, today) or find_date_phrases(t, today) or wants_plan_first(text))))
     return condition_change(text, today)
 
 
@@ -293,16 +300,16 @@ def pending_clarification(shown, text):
     t = _text(text).strip('。.!！?？ ')
     if re.fullmatch(r"どういう意味(?:ですか)?|何が変わる(?:の|んですか)?|(?:なぜ|なんで)(?:聞くの|必要なの|ですか)?|希望|価値|軸|what do you mean|why(?: do you (?:ask|need (?:this|that)))?|what does that change|preferences?", t) or (not t and '?' in _text(text)):
         return 'explain'
-    from app.usecases.plan_day import _SITUATIONAL_WORDS
+    from app.usecases.planning.run.pending_answers import SITUATIONAL_WORDS
     key = shown.question.key
     # はい/いいえで答える設問（状況の確認・車）だけ肯定を答えとして読む。歩く量は選択式。
-    if (key not in _SITUATIONAL_WORDS or key == 'effort') and key != 'has_car' and shown.question.kind != 'edit' and re.fullmatch(r'はい|うん|ええ|了解|ok|okay|yes|sure|yeah', t):
+    if (key not in SITUATIONAL_WORDS or key == 'effort') and key != 'has_car' and shown.question.kind != 'edit' and re.fullmatch(r'はい|うん|ええ|了解|ok|okay|yes|sure|yeah', t):
         return 'choose'
     return None
 
 
 def p_fact(text):
-    from app.usecases.plan_day import FACT_WORDS
+    from app.usecases.planning.read.request_kind import FACT_WORDS
     return bool(FACT_WORDS.search(text) or re.search(r'とは|何メートル|何時|料金', text))
 
 

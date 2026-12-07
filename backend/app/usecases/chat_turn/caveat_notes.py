@@ -7,7 +7,6 @@ from datetime import datetime
 
 from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
-from app.usecases import plan_day as plan_day_module
 from app.usecases.answer_check import (
     TurnSources,
     fact_name_groups,
@@ -21,6 +20,7 @@ from app.usecases.lang import JA
 from app.usecases.placeless import (
     PlacelessHint,
 )
+from app.usecases.planning.core.dates import JST
 from app.usecases.tools import (
     SEARCH_TOOL_NAMES,
 )
@@ -50,7 +50,7 @@ def caveat_block(user_text: str, answer_text: str, now, settings: Settings, lang
     """答えに足す安全上の注意（caveats.py）。足すものが無い・失敗したときは空文字。"""
 
     try:
-        when = (now or datetime.now(plan_day_module.JST)).astimezone(plan_day_module.JST)
+        when = (now or datetime.now(JST)).astimezone(JST)
         cav = required_caveats(user_text, answer_text, when, get_planning_data(settings))
         return render_caveats(novel_caveats(cav, history, user_text, lang, render_caveats), lang=lang)
     except Exception:  # 注意が作れなくても答えは返す

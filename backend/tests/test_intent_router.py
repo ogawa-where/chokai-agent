@@ -8,7 +8,7 @@ import pytest
 
 from app.core.settings import Settings
 from app.usecases.intent_router import Intent, build_intent_llm, classify_intent, resolve_intent
-from app.usecases.planning.edit_parse import explicit_operation, is_edit_request
+from app.usecases.planning.read.edit_parse import explicit_operation, is_edit_request
 from tests.chat_fakes import ScriptedChatModel
 
 INCIDENT = '※ 冬期閉鎖のため、鉾立・大平（5合目）方面の体験は入れていませんについて詳しく教えて'
@@ -21,7 +21,7 @@ def test_no_operation(text):
     assert not is_edit_request(text)
     assert not explicit_operation(text)
     from app.usecases.edit_request import edit_requested
-    from app.usecases.plan_day import PlanTurn
+    from app.usecases.planning.core.turn_args import PlanTurn
     assert not edit_requested(PlanTurn(user_text=text))
 
 
@@ -183,7 +183,7 @@ async def test_new_plan_question_override_in_every_context(state, monkeypatch):
 
 def test_polite_request_and_mixed_negation():
     from app.catalog.activity_store import get_planning_data
-    from app.usecases.planning.edit_parse import EditContext, parse_edit
+    from app.usecases.planning.read.edit_parse import EditContext, parse_edit
     data = get_planning_data()
     ctx = EditContext(shown_ids=['ACT-1001'], shown_titles={'ACT-1001': 'あぽん西浜'})
     assert is_edit_request('丸池様を入れませんか')

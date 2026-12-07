@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from app.catalog.activity_store import get_planning_data
-from app.usecases.plan_day import area_mention
+from app.usecases.planning.read.area_mentions import area_mention
 
 SET = Path(__file__).resolve().parents[2] / "eval" / "stage2" / "area_mention_set.jsonl"
 ROWS = [json.loads(x) for x in SET.read_text(encoding="utf-8").splitlines() if x.strip()] if SET.exists() else []

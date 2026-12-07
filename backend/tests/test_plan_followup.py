@@ -9,13 +9,14 @@ import pytest
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanAction, PlanPayload
-from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day
-from app.usecases.planning.date_proposals import apply_period_chips
-from app.usecases.planning.dates import find_period, parse_date_text, period_chip_candidates, short_label
-from app.usecases.planning.engine import plan
-from app.usecases.planning.preferences import ActionError
-from app.usecases.planning.render import free_label
-from app.usecases.planning.restore import apply_restore, dismissed_items
+from app.usecases.planning.apply.preferences import ActionError
+from app.usecases.planning.apply.restore import apply_restore, dismissed_items
+from app.usecases.planning.core.dates import find_period, parse_date_text, period_chip_candidates, short_label
+from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+from app.usecases.planning.read.date_proposals import apply_period_chips
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.run.run_plan_day import run_plan_day
+from app.usecases.planning.write.render import free_label
 from tests.planning_fakes import NOW, fair, state
 
 TODAY = Date(2026, 10, 12)  # 月曜
@@ -59,7 +60,7 @@ def test_no_period_for_single_days_or_nothing(text):
 
 def test_next_weekend_is_not_this_weekend():
     """「来週末」の中の「週末」を今週末として拾わない。週末は土日のどちらか聞く（2026-11-08）。"""
-    from app.usecases.planning.dates import ambiguous_date_choices
+    from app.usecases.planning.core.dates import ambiguous_date_choices
     assert parse_date_text("来週末", TODAY) is None
     assert ambiguous_date_choices("来週末", TODAY) == [Date(2026, 10, 24), Date(2026, 10, 25)]
     assert ambiguous_date_choices("今週末", TODAY) == [Date(2026, 10, 17), Date(2026, 10, 18)]
@@ -81,7 +82,7 @@ def test_period_chips_fill_with_weekdays_when_few_weekends():
     chips = period_chip_candidates(p, Date(2026, 10, 12))
     assert [d for _, d in chips] == [Date(2026, 10, 24), Date(2026, 10, 25)]
     # 平日だけの短い期間（来週の木曜から日曜を、日曜しか無い形にする）は早い日で埋める
-    from app.usecases.planning.dates import Period
+    from app.usecases.planning.core.dates import Period
     short = Period("x", Date(2026, 10, 19), Date(2026, 10, 22))  # 月〜木
     assert [d for _, d in period_chip_candidates(short, TODAY)] == [
         Date(2026, 10, 19), Date(2026, 10, 20), Date(2026, 10, 21), Date(2026, 10, 22)]
@@ -146,7 +147,7 @@ def test_short_single_item_slot_gets_free_note(data):
 
 def test_free_note_only_on_single_short_items(data):
     """Free time is a timed row, rather than a note on a short activity."""
-    from app.usecases.planning.dates import parse_hm
+    from app.usecases.planning.core.dates import parse_hm
     for i in range(0,60,4):
         d=TODAY+timedelta(days=i)
         for eff in ("easy","normal","hard"):
@@ -203,7 +204,7 @@ def test_plan_api_returns_dismissed_items_and_accepts_restore(data, monkeypatch)
     from fastapi.testclient import TestClient
 
     import app.routers.plan as plan_router
-    import app.usecases.planning.engine as engine
+    import app.usecases.planning.run.engine as engine
     from app.core.startup import get_repos, set_repos
     from app.crud.repos_memory import MemoryRepos
     from app.main import create_app

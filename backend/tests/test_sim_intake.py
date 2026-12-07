@@ -56,7 +56,7 @@ def test_mismatch_counts_usable_defaults_and_batch_fix():
 
 
 def test_stay_chips_custom_and_today():
-    from app.usecases.planning.stay import stay_question
+    from app.usecases.planning.apply.stay import stay_question
     person = si.personas(1)[0]
     state = si.true_state(si.PlanState(), person)
     now = si.now_for(si.date.fromisoformat(person['visit_date']))

@@ -7,9 +7,12 @@ from app.core.settings import Settings
 from app.usecases.chat_turn.agent_graph import build_graph
 from app.usecases.chat_turn.graph_state import initial_state
 from app.usecases.edit_request import edit_requested
-from app.usecases.plan_day import PlanDayArgs, normal_plan_readers, recognized_plan_request, run_plan_day
-from app.usecases.planning.edit_ops import PlanEditOp, ops_from_text, run_plan_edit
-from app.usecases.planning.edits import activities
+from app.usecases.planning.core.plan_view import activities
+from app.usecases.planning.core.turn_args import PlanDayArgs
+from app.usecases.planning.read.edit_request import PlanEditOp, ops_from_text
+from app.usecases.planning.run.plan_edit import run_plan_edit
+from app.usecases.planning.run.plan_readers import normal_plan_readers, recognized_plan_request
+from app.usecases.planning.run.run_plan_day import run_plan_day
 from tests.chat_fakes import ScriptedChatModel
 
 
@@ -271,7 +274,7 @@ async def test_unchanged_time_acknowledges_the_condition(lang, op, route):
     from test_planning_edit_engine import run, setup
 
     from app.usecases.chat_turn.plan_narration import chat_plan_text
-    from app.usecases.planning.edits import clock
+    from app.usecases.planning.core.plan_view import clock
     t = base_turn(shown=run(setup(540), lang=lang), lang=lang)
     before = t.plan_payload
     value = getattr(before.plan_state.conditions, 'start_time' if op == 'set_start' else 'end_time').value
@@ -296,7 +299,7 @@ async def test_unchanged_time_acknowledges_the_condition(lang, op, route):
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_time_ack_never_claims_unmet_or_changed_itinerary(lang):
-    from app.usecases.planning.edit_ops import unchanged_time_reply
+    from app.usecases.planning.run.plan_edit import unchanged_time_reply
     t = base_turn(lang=lang)
     before = t.plan_payload
     assert unchanged_time_reply(before, before, [PlanEditOp(op='set_end', time='until 9:00')], lang) is None
@@ -341,7 +344,7 @@ def test_already_timely_edit_keeps_slots_without_replanning(monkeypatch, lang):
     t = base_turn(shown=shown, lang=lang, text='Back by 16:00' if lang == 'en' else '帰りは16時までにしたい')
     def no_rebuild(*a, **kw):
         raise AssertionError('An already timely itinerary must keep its durations and order')
-    monkeypatch.setattr('app.usecases.planning.engine.plan', no_rebuild)
+    monkeypatch.setattr('app.usecases.planning.run.engine.plan', no_rebuild)
     p = run_plan_edit([], t)
     assert p.slots == shown.slots and p.return_leg == shown.return_leg
     assert p.plan_state.conditions.end_time.value == 960
@@ -355,14 +358,14 @@ def test_already_timely_edit_keeps_slots_without_replanning(monkeypatch, lang):
 
 @pytest.mark.parametrize('text', ['でも写真を撮りに出かけちゃう。午後の温泉は外して', "But I'll always go out for a photo. Remove the last stop.", '何分かかる？午後の温泉は外して', 'Should we leave? Remove the last stop.'])
 def test_reflection_or_question_does_not_mask_edit(text):
-    from app.usecases.planning.edit_parse import is_plan_question, is_plan_reflection
+    from app.usecases.planning.read.edit_parse import is_plan_question, is_plan_reflection
     assert not is_plan_reflection(text)
     assert not is_plan_question(text)
     assert any(o.op == 'remove' for o in ops_from_text(text, turn(text=text)))
 
 @pytest.mark.parametrize('text', ['別の季節も楽しそう', 'つい散歩しちゃう', "It'd be fun to explore", "I'll always enjoy the view"])
 def test_general_reflections(text):
-    from app.usecases.planning.edit_parse import is_plan_reflection
+    from app.usecases.planning.read.edit_parse import is_plan_reflection
     assert is_plan_reflection(text)
 
 @pytest.mark.parametrize('text,required', [('午前と午後を入れ替えて、帰りは16時までにして', {'move', 'set_end'}), ('昼食を早めて、温泉を外して', {'set_lunch', 'remove'})])

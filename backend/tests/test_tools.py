@@ -334,7 +334,7 @@ def test_rank_grep_matches_puts_lines_with_the_question_terms_first():
 
 
 def test_grep_tool_reranks_with_the_users_question():
-    from app.usecases.plan_day import PlanTurn
+    from app.usecases.planning.core.turn_args import PlanTurn
 
     store = FakeStore(grep_result=H02_GREP)
     ctx = ToolContext(settings=Settings(), store=store,

@@ -3,8 +3,11 @@ import pytest
 from planning_fakes import fair
 from test_planning_edit_engine import DAY, NATURE, NOW, D, run, setup
 
-from app.usecases.plan_day import PlanDayArgs, PlanTurn, plan_answer_text, run_plan_day, shown_activity_hint
-from app.usecases.planning.edits import activities, run_edit
+from app.usecases.planning.core.plan_view import activities
+from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+from app.usecases.planning.run.plan_edit import run_edit
+from app.usecases.planning.run.run_plan_day import run_plan_day
+from app.usecases.planning.write.answer_text import plan_answer_text, shown_activity_hint
 
 
 @pytest.mark.asyncio
@@ -28,7 +31,7 @@ async def test_session():
     already = await request('そこをプランに組み込んでください。', hint)
     assert 'もうプランに入っています' in already.change_note
     nature = await request('入浴の他に自然体験を組み込めないですか？')
-    from app.usecases.planning.edit_parse import EditSpec
+    from app.usecases.planning.core.turn_args import EditSpec
     selected = EditSpec.loads(nature.question.options[0].action.value)
     accepted = run_edit(selected, nature.plan_state, nature, NOW, weather, D)
     assert accepted.status == 'applied'
@@ -60,7 +63,7 @@ async def test_plan_action_and_events(monkeypatch):
     prep = await turn_prep.prepare_turn(repos, user, None, 'プランを作って', NOW)
     shown = run(setup())
     await snapshot_store.save_snapshot(repos, user.id, prep.conversation.id, shown, 'chat', None, None)
-    from app.usecases.planning.edit_parse import EditSpec
+    from app.usecases.planning.core.turn_args import EditSpec
     offer = run_edit(EditSpec(op='add_one', tags=NATURE), shown.plan_state, shown, NOW, fair(DAY, now=NOW), D)
     await snapshot_store.save_snapshot(repos, user.id, prep.conversation.id, offer.payload, 'chat', None, None)
     result = await plan_action.apply_plan_action(repos, user, prep.conversation.id, offer.payload.question.options[0].action, NOW, answer='延ばす')
@@ -89,7 +92,7 @@ async def test_accept_night_hint(lang, answer):
     previous = ('あぽん西浜はもうプランに入っています（13:50〜）。夜に移しましょうか？' if lang == 'ja' else
                 'Apon Nishihama is already in your plan (from 13:50). Shall I move it to the evening?')
     turn = PlanTurn(plan_payload=shown, user_text=answer, prev_assistant=previous, now=NOW, weather=fair(DAY, now=NOW), lang=lang)
-    from app.usecases.plan_day import edit_turn_requested
+    from app.usecases.planning.read.edit_parse import edit_turn_requested
     assert edit_turn_requested(turn)
     result = await run_plan_day(PlanDayArgs(), turn)
     assert turn.edit.status == 'applied'
@@ -99,7 +102,7 @@ async def test_accept_night_hint(lang, answer):
 @pytest.mark.asyncio
 async def test_typed_decline_preserves_rows():
     shown = run(setup())
-    from app.usecases.planning.edit_parse import EditSpec
+    from app.usecases.planning.core.turn_args import EditSpec
     offered = run_edit(EditSpec(op='add_one'), shown.plan_state, shown, NOW, fair(DAY, now=NOW), D).payload
     turn = PlanTurn(plan_payload=offered, user_text='このままで', now=NOW, weather=fair(DAY, now=NOW))
     result = await run_plan_day(PlanDayArgs(), turn)

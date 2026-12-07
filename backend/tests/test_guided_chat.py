@@ -8,10 +8,11 @@ from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import Interest, PlanAction
 from app.usecases.conversations import ConversationNotFound, cancel_turn
 from app.usecases.i18n import t
-from app.usecases.plan_day import PlanDayArgs, plan_answer_text
-from app.usecases.planning.apply_args import apply_args
-from app.usecases.planning.date_proposals import apply_period_chips
-from app.usecases.planning.engine import plan
+from app.usecases.planning.apply.apply_args import apply_args
+from app.usecases.planning.core.turn_args import PlanDayArgs
+from app.usecases.planning.read.date_proposals import apply_period_chips
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.write.answer_text import plan_answer_text
 from app.usecases.state_merge import merge_state, split_state
 from tests.planning_fakes import NOW, fair, rain, state
 
@@ -211,7 +212,7 @@ def test_restored_plan_preserves_asked_without_asking(kind):
 async def test_intake_undo_only_after_plans_and_does_not_repeat_questions(monkeypatch):
     from app.core.settings import Settings
     from app.usecases import conversations, plan_action
-    from app.usecases.planning.preferences import ActionError
+    from app.usecases.planning.apply.preferences import ActionError
 
     async def build(st, action=None, **kw):
         return plan(st, NOW, fair(DAY), action)

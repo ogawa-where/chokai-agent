@@ -16,9 +16,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from value_coverage import DATES, D, now_for
 
 from app.schemas.plan import VALUE_IDS, PlanAction, PlanState
-from app.usecases.planning import assemble, intake, voi
-from app.usecases.planning.context import PlanContext
-from app.usecases.planning.engine import plan
+from app.usecases.planning.core import assemble
+from app.usecases.planning.core.plan_context import PlanContext
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.write import intake_cards, voi
 
 OUT = Path(__file__).resolve().parent / 'results' / 'sim_intake'
 FLOWS = ['A', 'B40', 'B41', 'C']
@@ -64,7 +65,7 @@ def personas(n=240, seed=35):
             st = true_state(PlanState(), row)
             ctx = PlanContext.build(D, st, now_for(st.conditions.visit_date.value), weather_for(row))
             ev = assemble.Evaluator(ctx)
-            usable = [a for a in D.activities.values() if assemble._usable(ev.all(assemble._mode_for(ctx, D.site_of(a).area))[a.id], ctx)]
+            usable = [a for a in D.activities.values() if assemble.is_usable(ev.all(assemble.mode_for(ctx, D.site_of(a).area))[a.id], ctx)]
             matched = [a for a in usable if {a.primary_tag, a.secondary_tag} & set(row['interests'])]
             pool = matched if len(matched) >= 2 else usable
             row['previous_activities'] = [a.id for a in attitudes.sample(pool, min(2, len(pool)))]
@@ -83,7 +84,7 @@ def weather_for(person):
 
 
 def stay_answer(p, person, now):
-    from app.usecases.planning.stay import apply_stay
+    from app.usecases.planning.apply.stay import apply_stay
     truth = PlanContext.build(D, true_state(p.plan_state, person), now, weather_for(person))
     candidates = []
     for option in p.question.options:
@@ -169,7 +170,7 @@ def true_state(st, person):
         c = getattr(st.conditions, key)
         c.value = date.fromisoformat(person[key]) if key == 'visit_date' else person[key]
         c.status = 'confirmed'
-    from app.usecases.planning.origin import resolve_place
+    from app.usecases.planning.core.origin import resolve_place
     st.origin = resolve_place(person['origin'], D)
     return st
 
@@ -179,13 +180,13 @@ def fit(p, person):
     now = now_for(date.fromisoformat(person['visit_date']))
     ctx = PlanContext.build(D, truth, now, weather_for(person))
     ev = assemble.Evaluator(ctx)
-    usable = {a.id for a in D.activities.values() if assemble._usable(ev.all(assemble._mode_for(ctx, D.site_of(a).area))[a.id], ctx)}
+    usable = {a.id for a in D.activities.values() if assemble.is_usable(ev.all(assemble.mode_for(ctx, D.site_of(a).area))[a.id], ctx)}
     acts = ids(p)
     blocked = [a for a in acts if a not in usable]
     minutes = lambda s: int(s.split(':')[0])*60 + int(s.split(':')[1])
     outside = [s.activity_id for s in p.slots if s.activity_id and (minutes(s.start) < person['start_time'] or minutes(s.end) > ctx.end)]
     # 出発地を聞かない A/C も、実際の出発地からの往復で判定する。
-    from app.usecases.planning.travel import origin_minutes, round5
+    from app.usecases.planning.core.travel import origin_minutes, round5
     def site_id(slot):
         if slot.activity_id:
             return D.site_of(D.activities[slot.activity_id]).id
@@ -213,9 +214,9 @@ def fit(p, person):
     hits = [any(D.value_tags.get(a, {}).get(v) == 2 for a in acts) for v in person['values']]
     ceiling = [any(D.value_tags.get(a, {}).get(v) == 2 for a in usable) for v in person['values']]
     violations = len(blocked) + len(outside) + len(travel_outside) + int(missing_plan)
-    from app.usecases.planning.engine import _assemble
-    from app.usecases.planning.gates import _bear_notices
-    from app.usecases.planning.scoring import season_fit
+    from app.usecases.planning.core.gates import bear_notices
+    from app.usecases.planning.core.scoring import season_fit
+    from app.usecases.planning.core.verify import assemble_day
     mismatch = []
     if person.get('rainy'):
         if not person['rain_ok'] and any(D.activities[a].weather >= 3 and D.activities[a].indoor_outdoor == 'outdoor' for a in acts):
@@ -223,7 +224,7 @@ def fit(p, person):
         if person['rain_ok'] and getattr(p, 'mode', 'fair') == 'rain':
             alt = p.plan_state.model_copy(deep=True)
             alt.weather_mode = 'fair'
-            _, result = _assemble(alt, now, weather_for(person), D)
+            _, result = assemble_day(alt, now, weather_for(person), D)
             if result.plan and any(it.act and it.act.indoor_outdoor == 'outdoor' for it in result.plan.items):
                 mismatch.append('rain_outdoor')
     if person.get('prefers_peak') and not any(season_fit(D.activities[a], ctx.day)[0] == 1 for a in acts) and any(season_fit(D.activities[a], ctx.day)[0] == 1 for a in usable):
@@ -236,7 +237,7 @@ def fit(p, person):
         if not person.get('booking_ok', True) and (act.raw.get('booking') or {}).get('required'):
             mismatch.append('booking')
             violations += 1
-        if not person.get('bear_ok', True) and _bear_notices(act, ctx, act.indoor_outdoor != 'indoor')[1]:
+        if not person.get('bear_ok', True) and bear_notices(act, ctx, act.indoor_outdoor != 'indoor')[1]:
             mismatch.append('bear')
     satisfied = not violations and (any(hits) or not any(ceiling))
     return dict(situational_mismatch=mismatch, fit_all=satisfied and not mismatch, violations=violations, blocked=blocked, outside=outside, travel_outside=travel_outside, missing_plan=missing_plan,
@@ -267,7 +268,7 @@ def premise_mismatch(p, person, questions, now):
         if k not in asked and used != actual:
             wrong[k] = dict(used=used, truth=actual)
     shown_keys = set()
-    if 'voi' in p.plan_state.asked and intake.premise_line(p.plan_state, D, 'ja'):
+    if 'voi' in p.plan_state.asked and intake_cards.premise_line(p.plan_state, D, 'ja'):
         for marker, keys in [('party_count', ('party_size', 'youngest', 'has_75plus', 'wheelchair')),
                              ('has_car', ('has_car',)), ('effort', ('effort',))]:
             if 'premise:'+marker in p.plan_state.asked:
@@ -303,7 +304,7 @@ def correct(p, person, now):
                 getattr(probe.conditions, k).value = getattr(p.plan_state.conditions, k).value
                 ctx = PlanContext.build(D, probe, now, weather_for(person))
                 ev = assemble.Evaluator(ctx)
-                if any(assemble._usable(ev.all(assemble._mode_for(ctx, D.site_of(D.activities[a]).area))[a], ctx) for a in current['blocked']):
+                if any(assemble.is_usable(ev.all(assemble.mode_for(ctx, D.site_of(D.activities[a]).area))[a], ctx) for a in current['blocked']):
                     explaining.append(k)
         if current['travel_outside'] and p.plan_state.origin is None:
             k, act = 'origin', action('origin', person['origin'])

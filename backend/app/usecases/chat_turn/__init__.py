@@ -31,7 +31,7 @@ LLM はツール無しで1回だけ書く。結果が空なら従来どおり LL
 残量は各ツール結果に `budget_remaining` として併記する（tools.py）。
 
 プラン（21編 §7.1・§7.4）: `plan_day` が走ったターンは、組んだプランを SSE `plan` で
-`tool_end` より先に送り、続けて**コードが組んだ説明文**（planning/answer_text.py の `plan_answer_text`）を流す。
+`tool_end` より先に送り、続けて**コードが組んだ説明文**（planning/write/answer_text.py の `plan_answer_text`）を流す。
 LLM にはプランの説明を書かせない（入れなかった理由の言い換えで誤った。17編 §3.5）。プランだけの
 ターンは plan_day のあとに LLM を呼ばずに終える（グラフの tools → END）。
 クライアントが `plan_state` を送ったときは、今のプランの要約をシステムプロンプトに足す。

@@ -1,8 +1,15 @@
-"""計画エンジン（docs/21_stage2_design.md §3〜§6）。LLM を使わない、決定的な1日プランの組み立て。
+"""計画エンジンと plan_day（docs/21_stage2_design.md §3〜§7）。LLM を使わない決定的な 1 日プランの組み立てと、
+その前後で発話を読み・状態へ当て・文章にする部分。
 
-plan_day（`/chat` からプランを組む経路）の部分は、依存の向きを 下 → 中 → 上 に揃えてある（下が上を import しない）。
-  下: turn_args・evidence・*_mentions・name_match・request_kind・day_shape・date_proposals（データの型と、発話を読む純粋な関数）
-  中: apply_args・apply_party・value_answers・intake_turn・answer_text・plan_summary・edit_reply（状態への適用と文章化）
-  上: plan_readers・run_plan_day・shown_plan_stages・plan_build_stages（組み立て。入口は usecases/plan_day.py）
-上を呼び戻す箇所（intake_turn → run_plan_day など）は、循環を避けるため関数の中で import している。
+下から上へ、5 つのサブパッケージが一方向に積み重なる（上は下を import してよいが、下は上を import しない。
+planning 内の循環は 0。tests/test_layering.py が向きを検査する）:
+
+  core/   データの型・暦・候補の組み立て・検証（assemble・gates・verify）。発話も状態の書き換えも知らない。
+  read/   発話を読む純粋な関数（地名・関心・日付・直しの依頼など）。状態を書き換えない。
+  apply/  読んだ結果を状態へ当てる（条件・好み・出発地・聞き取りの答え）。
+  write/  状態から文章・カード・問いを作る（render・答えの文・聞き取りの問い）。
+  run/    プランを組んで返す段と入口（engine.plan・直しの実行・plan_day の本体 run_plan_day）。
+
+読む順: まず run/run_plan_day.py（段の一覧）→ 各段が呼ぶ run/ の他のファイル → 下のサブパッケージ。
+外のモジュールは、使う名前を各モジュールから直接 import する（再公開の入口は置かない）。
 """

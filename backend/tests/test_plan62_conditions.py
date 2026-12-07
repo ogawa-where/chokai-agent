@@ -3,10 +3,10 @@ import pytest
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanPayload
-from app.usecases.plan_day import PlanDayArgs
-from app.usecases.planning.apply_args import apply_args
-from app.usecases.planning.change_notes import join_en, logistics_note
-from app.usecases.planning.condition_request import SHEET_KEYS, condition_reply_text
+from app.usecases.planning.apply.apply_args import apply_args
+from app.usecases.planning.core.turn_args import PlanDayArgs
+from app.usecases.planning.write.change_notes import join_en, logistics_note
+from app.usecases.planning.write.condition_text import SHEET_KEYS, condition_reply_text
 from tests.planning_fakes import NOW, state
 
 
@@ -62,7 +62,7 @@ def test_kept_condition_check(key, lang):
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 @pytest.mark.parametrize('count', [2, 3])
 def test_logistics_time_list(lang, count):
-    from app.usecases.planning.engine import plan
+    from app.usecases.planning.run.engine import plan
     from tests.planning_fakes import fair
     before = plan(state(NOW.date()), NOW, fair(NOW.date()))
     after = before.model_copy(deep=True)
@@ -80,7 +80,7 @@ def test_logistics_time_list(lang, count):
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_kept_multiple_conditions(lang):
-    from app.usecases.planning.condition_request import kept_condition_reason
+    from app.usecases.planning.write.condition_text import kept_condition_reason
     payload = PlanPayload(status='ok', plan_state=state(NOW.date(), effort='hard', party_size=3))
     reply = kept_condition_reason(payload, ['party_size', 'effort', 'pets'], lang)
     for phrase in (['人数を3人にしても', '定員や参加の条件', '体力を「しっかり」にしても', 'プランはそのままにしました'] if lang == 'ja'
@@ -98,7 +98,7 @@ def test_logistics_unchanged_reason(lang):
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_typed_kept_reason_uses_updated_effort(lang):
-    from app.usecases.plan_day import _kept_reason
+    from app.usecases.planning.write.answer_text import kept_reason
     payload = PlanPayload(status='ok', plan_state=state(NOW.date(), effort='hard'))
     if lang == 'ja':
         text = '体力の目安を「しっかり」にしました'
@@ -106,7 +106,7 @@ def test_typed_kept_reason_uses_updated_effort(lang):
     else:
         text = 'Activity level set to "Active"'
         payload.change_note = text + ' (The plan did not change)'
-    reply = _kept_reason(text, payload, lang)
+    reply = kept_reason(text, payload, lang)
     assert ('歩きごたえのある組み合わせは見つかりませんでした' if lang == 'ja' else 'no more demanding combination') in reply
     assert ('しっかり' if lang == 'ja' else 'Active') in reply
 
@@ -116,8 +116,8 @@ def test_typed_kept_reason_uses_updated_effort(lang):
 def test_diff_callers_share_list_join(lang, count):
     from types import SimpleNamespace
 
-    from app.usecases.planning.change_notes import _diff_note
-    from app.usecases.planning.engine import plan, slot_diff_note
+    from app.usecases.planning.run.engine import plan
+    from app.usecases.planning.write.change_notes import diff_note, slot_diff_note
     from tests.planning_fakes import fair
     data = get_planning_data()
     activities = list(data.activities.values())[:count]
@@ -129,7 +129,7 @@ def test_diff_callers_share_list_join(lang, count):
     template = next(s for s in after.slots if s.activity_id)
     before.slots = []
     after.slots = [template.model_copy(update={'activity_id': a.id, 'title': a.name(lang), 'slot': 'morning'}) for a in activities]
-    for result in (note, _diff_note(before, after, lang)):
+    for result in (note, diff_note(before, after, lang)):
         names = ['"' + a.name(lang) + '"' for a in activities]
         expected = (names[0] + ' and ' + names[1] if count == 2 else names[0] + ', ' + names[1] + ' and ' + names[2]) if lang == 'en' else '、'.join('「' + a.name(lang) + '」' for a in activities)
         assert expected in result
@@ -144,5 +144,5 @@ def test_diff_callers_share_list_join(lang, count):
     ('I am not sure, a normal day', None), ('Change the activity level to Active', 'hard'), ('体力をしっかりに', 'hard'),
 ])
 def test_named_effort_negation_review(text, expected):
-    from app.usecases.plan_day import _named_effort
-    assert _named_effort(text) == expected
+    from app.usecases.planning.read.preference_mentions import named_effort
+    assert named_effort(text) == expected

@@ -45,15 +45,14 @@ async def test_pending_thanks_preserves_card(monkeypatch, status, text, lang):
 
     from app.core.settings import Settings
     from app.schemas.plan import PlanPayload, PlanState, Question
-    from app.usecases import plan_day
     from app.usecases.chat_turn import stream_chat_turn
-    from app.usecases.plan_day import PlanTurn
+    from app.usecases.planning.core.turn_args import PlanTurn
     from tests.chat_fakes import ScriptedChatModel
     shown = PlanPayload(status=status, plan_state=PlanState(), question=Question(key='origin', text='Where from?', options=[]))
     async def forbidden(*a, **kw):
         raise AssertionError('An acknowledgement must not answer pending intake')
-    monkeypatch.setattr(plan_day, 'answer_pending_intake', forbidden)
-    monkeypatch.setattr(plan_day, 'answer_pending_values', forbidden)
+    monkeypatch.setattr('app.usecases.chat_turn.dialogue_replies.answer_pending_intake', forbidden)
+    monkeypatch.setattr('app.usecases.chat_turn.dialogue_replies.answer_pending_values', forbidden)
     model = ScriptedChatModel(script=[{'content':'どういたしまして。' if lang == 'ja' else "You're welcome."}])
     turn = PlanTurn(plan_payload=shown, lang=lang)
     events = [e async for e in stream_chat_turn([HumanMessage(content=text)], llm=model,
@@ -69,16 +68,15 @@ async def test_yes_no_choice_takes_existing_intake_path(monkeypatch, text):
 
     from app.core.settings import Settings
     from app.schemas.plan import PlanPayload, PlanState, Question
-    from app.usecases import plan_day
     from app.usecases.chat_turn import stream_chat_turn
-    from app.usecases.plan_day import PlanTurn
+    from app.usecases.planning.core.turn_args import PlanTurn
     shown = PlanPayload(status='need_question', plan_state=PlanState(),
         question=Question(key='rain', text='屋内に絞りますか？', options=[]))
     calls = []
     async def intake(turn, settings):
         calls.append(turn.user_text)
         return shown
-    monkeypatch.setattr(plan_day, 'answer_pending_intake', intake)
+    monkeypatch.setattr('app.usecases.chat_turn.dialogue_replies.answer_pending_intake', intake)
     monkeypatch.setattr('app.usecases.chat_turn.plan_narration.chat_plan_text', lambda *a: '条件を確認しました。')
     events = [e async for e in stream_chat_turn([HumanMessage(content=text)],
         plan_turn=PlanTurn(plan_payload=shown), settings=Settings())]
@@ -210,7 +208,7 @@ async def test_short_english_ack_uses_previous_language(monkeypatch, utterance, 
     from app.core.settings import Settings
     from app.usecases import chat_turn
     from app.usecases.chat_turn import dialogue_replies
-    from app.usecases.plan_day import PlanTurn
+    from app.usecases.planning.core.turn_args import PlanTurn
     from tests.chat_fakes import ScriptedChatModel
     seen = []
     original = dialogue_replies.small_talk_kind

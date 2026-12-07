@@ -5,12 +5,12 @@
 """
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from langchain_core.runnables import RunnableConfig
 
 from app.catalog.activity_store import get_planning_data
-from app.usecases import plan_day as plan_day_module
 from app.usecases.chat_turn.events import POST_PLAN_SEARCH_MAX
 from app.usecases.chat_turn.graph_state import GraphDeps, TurnState, config_turn, config_user_text, is_question_turn
 from app.usecases.edit_request import edit_requested
@@ -23,15 +23,20 @@ from app.usecases.pending_reply import (
     plan_intent,
     resume_plan_request,
 )
-from app.usecases.plan_day import (
+from app.usecases.plan_edit_tool import edit_plan
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.read.day_shape import day_shape_request
+from app.usecases.planning.read.edit_parse import is_plan_question, is_plan_reflection
+from app.usecases.planning.read.request_kind import (
     asks_fact_beyond_plan,
     bare_recommendation,
-    day_shape_request,
     has_question_clause_after_request,
+    is_question,
+    safety_question,
     wants_plan_first,
 )
-from app.usecases.plan_edit_tool import edit_plan
-from app.usecases.planning.edit_parse import is_plan_question, is_plan_reflection
+from app.usecases.planning.run.plan_readers import normal_plan_readers, recognized_plan_request
+from app.usecases.question_intent import conditional_consultation, question_not_plan
 
 
 def bind_plan_first(llm: Any, tools: Any, name: str = "plan_day") -> Any:
@@ -79,7 +84,7 @@ def _question_model(deps: GraphDeps, state: TurnState, turn: Any) -> Any | None:
         if not state.get('tool_call_count', 0) and search_tools and settings.force_first_tool_call:
             return llm.bind_tools(search_tools, tool_choice='required')
         return deps.post_plan
-    if turn and plan_day_module.safety_question(turn.user_text):
+    if turn and safety_question(turn.user_text):
         if not state.get('tool_call_count', 0) and search_tools:
             return llm.bind_tools(search_tools, tool_choice='required')
         return deps.post_plan
@@ -100,13 +105,13 @@ def _intake_gate(deps: GraphDeps, state: TurnState, turn: Any, pending: bool) ->
     # 問いへの答え・条件の変更だけを通し、雑談・検索の間もカードを残す
     if not (turn and (pending or not turn.plan_payload)):
         return None, None
-    today = (turn.now or plan_day_module.datetime.now(plan_day_module.JST)).date()
+    today = (turn.now or datetime.now(JST)).date()
     allowed = (pending_plan_allowed(turn.plan_payload, turn.user_text, turn.lang, today, get_planning_data(settings))
                if pending else (plan_intent(turn.user_text, today)
                                 or default_plan_request(turn.user_text, turn.lang, today)
                                 or resume_plan_request(turn.user_text, turn.prev_assistant, turn.lang)))
-    if (plan_day_module.question_not_plan(turn.user_text, turn.lang)
-            and not plan_day_module.conditional_consultation(turn.user_text)):
+    if (question_not_plan(turn.user_text, turn.lang)
+            and not conditional_consultation(turn.user_text)):
         allowed = False
     if not allowed:
         ordinary = [tool for tool in tools if tool.name != 'plan_day']
@@ -140,7 +145,7 @@ def _plan_tool_model(deps: GraphDeps, state: TurnState, turn: Any) -> Any:
         return bind_plan_first(llm, tools)  # 問いへの答え・条件の変更（plan_day が読む）
     if turn and turn.plan_payload and not pending and not new_plan_request(turn.user_text) and (
             is_plan_question(turn.user_text) or info_request(turn.user_text)
-            or (plan_day_module.is_question(turn.user_text) and not plan_day_module.recognized_plan_request(turn))):
+            or (is_question(turn.user_text) and not recognized_plan_request(turn))):
         # 表示中のプランへの問いは検索だけを渡す。最初の1回は検索を強制する（計画54：強制が無いと
         # 検索せずに「確認できませんでした」と答えた）
         if not state.get("tool_call_count", 0) and search_tools and settings.force_first_tool_call:
@@ -148,11 +153,11 @@ def _plan_tool_model(deps: GraphDeps, state: TurnState, turn: Any) -> Any:
         return post_plan
     if not state.get("tool_call_count", 0):
         if (shown and 'edit_plan' in tools_by_name and edit_requested(turn)
-                and not plan_day_module.normal_plan_readers(turn)):
+                and not normal_plan_readers(turn)):
             return bind_plan_first(llm, active_tools, 'edit_plan')
         if (turn is not None and turn.plan_payload is not None
                 and turn.plan_payload.status in ("ok", "no_plan")
-                and (plan_day_module.recognized_plan_request(turn) or (
+                and (recognized_plan_request(turn) or (
                     turn.plan_payload.question and turn.plan_payload.question.kind == "lunch"
                     and day_shape_request("lunch " + turn.user_text))) and "plan_day" in tools_by_name):
             return bind_plan_first(llm, tools)

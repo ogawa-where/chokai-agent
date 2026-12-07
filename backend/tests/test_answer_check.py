@@ -7,7 +7,7 @@ import pytest
 
 from app.catalog.activity_store import get_planning_data
 from app.usecases.answer_check import check_answer, fallback_text
-from app.usecases.planning.engine import plan
+from app.usecases.planning.run.engine import plan
 from tests.planning_fakes import NOW, fair, state
 
 DAY = date(2026, 10, 18)  # 日曜

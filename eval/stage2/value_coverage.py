@@ -29,12 +29,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sim  # （backend・tests を sys.path に入れる）
 
 from app.schemas.plan import VALUE_IDS, PlanAction, PlanState
-from app.usecases.planning import assemble
-from app.usecases.planning import preferences as prefs
-from app.usecases.planning.context import PlanContext
-from app.usecases.planning.dates import JST
-from app.usecases.planning.engine import plan
-from app.usecases.planning.experience import decide
+from app.usecases.planning.apply import preferences as prefs
+from app.usecases.planning.core import assemble
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.plan_context import PlanContext
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.write.experience import decide
 
 OUT = Path(__file__).resolve().parent / "results" / "value_coverage"
 
@@ -77,8 +77,8 @@ def _usable_ids(st: PlanState, day: Date) -> tuple[set[str], object, object]:
     ev = assemble.Evaluator(ctx)
     ok = set()
     for act in D.activities.values():
-        e = ev.all(assemble._mode_for(ctx, D.site_of(act).area))[act.id]
-        if assemble._usable(e, ctx) and e.placements:
+        e = ev.all(assemble.mode_for(ctx, D.site_of(act).area))[act.id]
+        if assemble.is_usable(e, ctx) and e.placements:
             ok.add(act.id)
     return ok, ctx, ev
 
@@ -91,7 +91,7 @@ def _plan_row(st: PlanState, day: Date) -> dict:
         ctx = PlanContext.build(D, p.plan_state or st, now_for(day), None)
         ev = assemble.Evaluator(ctx)
         for aid in ids:
-            e = ev.all(assemble._mode_for(ctx, D.site_of(D.activities[aid]).area))[aid]
+            e = ev.all(assemble.mode_for(ctx, D.site_of(D.activities[aid]).area))[aid]
             blocked += e.block is not None
     lunch = next((s for s in p.slots if s.kind in ("lunch", "lunch_placeholder")), None) if p.status == "ok" else None
     return {"status": p.status, "ids": ids, "blocked": blocked,

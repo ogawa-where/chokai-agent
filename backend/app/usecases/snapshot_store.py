@@ -21,7 +21,7 @@ from pydantic import ValidationError
 from app.crud.repos import Repos, SnapshotRow
 from app.schemas.plan import Origin, PlanAction, PlanPayload, PlanState
 from app.usecases.event_log import add_event_quietly
-from app.usecases.planning.assemble import pace_for
+from app.usecases.planning.core.assemble import pace_for
 from app.usecases.state_merge import merge_state, split_state
 from app.usecases.user_preferences import get_preferences
 

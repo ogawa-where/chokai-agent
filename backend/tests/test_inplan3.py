@@ -7,7 +7,8 @@ from test_plan54_edits import turn
 from app.core.settings import Settings
 from app.schemas.plan import PlanPayload
 from app.usecases.chat_turn import stream_chat_turn
-from app.usecases.planning.edit_ops import ops_from_text, run_plan_edit
+from app.usecases.planning.read.edit_request import ops_from_text
+from app.usecases.planning.run.plan_edit import run_plan_edit
 from tests.chat_fakes import ScriptedChatModel, store
 
 
@@ -51,9 +52,9 @@ def test_explicit_replace(shown):
     else:
         assert result.change_note == '移動時間・営業時間・帰着時刻の条件に収まらないため、差し替えられません。'
     from app.catalog.activity_store import get_planning_data
-    from app.usecases.planning.edit_parse import EditSpec
-    from app.usecases.planning.edits import _prepare
-    state = _prepare(EditSpec(op='replace', target='ACT-0214', with_id='ACT-0106'), shown.plan_state, shown, get_planning_data())
+    from app.usecases.planning.core.turn_args import EditSpec
+    from app.usecases.planning.run.edit_check import prepare
+    state = prepare(EditSpec(op='replace', target='ACT-0214', with_id='ACT-0106'), shown.plan_state, shown, get_planning_data())
     assert 'ACT-0214' not in state.pinned.values()
     assert 'ACT-0106' in state.day.include
 

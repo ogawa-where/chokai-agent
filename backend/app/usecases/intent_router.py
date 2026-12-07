@@ -62,21 +62,22 @@ async def classify_intent(text: str, context: dict, *, llm=None, settings=None) 
 
 def rule_intent(turn) -> IntentName:
     """既存の規則が選ぶ経路を要約する（経路自体は置き換えない）。"""
-    from app.usecases import plan_day
     from app.usecases.edit_request import edit_requested
     from app.usecases.pending_reply import info_request, new_plan_request, plan_intent
-    from app.usecases.planning.edit_parse import is_plan_question, is_plan_reflection
+    from app.usecases.planning.read.edit_parse import is_plan_question, is_plan_reflection
+    from app.usecases.planning.run.plan_readers import recognized_plan_request
+    from app.usecases.question_intent import question_not_plan
     from app.usecases.small_talk import small_talk_kind
     shown = turn.plan_payload
     if turn.ask_only or is_plan_question(turn.user_text):
         return 'question'
     if new_plan_request(turn.user_text):
         return 'new_plan'
-    if shown and shown.status == 'ok' and (edit_requested(turn) or plan_day.recognized_plan_request(turn)):
+    if shown and shown.status == 'ok' and (edit_requested(turn) or recognized_plan_request(turn)):
         return 'edit'
     if plan_intent(turn.user_text):
         return 'new_plan'
-    if info_request(turn.user_text) or plan_day.question_not_plan(turn.user_text, turn.lang):
+    if info_request(turn.user_text) or question_not_plan(turn.user_text, turn.lang):
         return 'question'
     if small_talk_kind(turn.user_text, turn.lang):
         return 'chat'

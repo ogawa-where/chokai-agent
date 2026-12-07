@@ -20,8 +20,8 @@ from app.usecases.conversations import ConversationNotFound, SnapshotNotFound, g
 from app.usecases.event_log import add_event_quietly
 from app.usecases.i18n import T as I18N
 from app.usecases.i18n import t
-from app.usecases.planning.dates import md_label
-from app.usecases.planning.preferences import W_VALUE_SAVE, central_values, observe_value
+from app.usecases.planning.apply.preferences import W_VALUE_SAVE, central_values, observe_value
+from app.usecases.planning.core.dates import md_label
 from app.usecases.state_merge import merge_state, split_state
 
 logger = logging.getLogger(__name__)

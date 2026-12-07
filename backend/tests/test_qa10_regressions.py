@@ -12,11 +12,12 @@ from app.schemas.plan import PlanState
 from app.usecases.catalog_answers import access_answer, seasonal_food_answer
 from app.usecases.chat_turn import stream_chat_turn
 from app.usecases.chat_turn.graph_state import budget_instruction
-from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day
-from app.usecases.planning import experience
-from app.usecases.planning.apply_args import apply_args
-from app.usecases.planning.dates import JST
-from app.usecases.planning.engine import plan
+from app.usecases.planning.apply.apply_args import apply_args
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.run.run_plan_day import run_plan_day
+from app.usecases.planning.write import experience
 
 D = get_planning_data()
 NOW = datetime(2026, 11, 9, 10, tzinfo=JST)
@@ -84,7 +85,7 @@ def test_food_prefecture_filter():
     assert '庄内柿' in yamagata and '平田赤ねぎ' in yamagata
 
 def test_time_edit_uses_actual_return():
-    from app.usecases.planning.edits import describe_change
+    from app.usecases.planning.core.plan_view import describe_change
     before = run(setup(540))
     after = before.model_copy(deep=True)
     after.plan_state.conditions.end_time.value = 991

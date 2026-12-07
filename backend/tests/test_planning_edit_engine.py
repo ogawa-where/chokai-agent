@@ -8,13 +8,13 @@ from pydantic import ValidationError
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import DayShape, Dismissed, Origin
-from app.usecases.planning.assemble import assemble
-from app.usecases.planning.context import PlanContext
-from app.usecases.planning.dates import JST, parse_hm
-from app.usecases.planning.engine import plan
-from app.usecases.planning.gates import evening_ok
-from app.usecases.planning.preferences import observe
-from app.usecases.planning.verify import verify_plan
+from app.usecases.planning.apply.preferences import observe
+from app.usecases.planning.core.assemble import assemble
+from app.usecases.planning.core.dates import JST, parse_hm
+from app.usecases.planning.core.gates import evening_ok
+from app.usecases.planning.core.plan_context import PlanContext
+from app.usecases.planning.core.verify import verify_plan
+from app.usecases.planning.run.engine import plan
 
 D = get_planning_data()
 DAY = date(2026, 10, 29)
@@ -140,7 +140,7 @@ def test_evening_include_can_wait():
 
 def test_includes_in_two_areas_do_not_form_a_plan():
     st = setup(540)
-    from app.usecases.planning.gates import evaluate
+    from app.usecases.planning.core.gates import evaluate
     ctx = context(st)
     other = next(a for a in D.activities.values()
                  if D.site_of(a).area != D.site_of(D.activities["ACT-1001"]).area
@@ -159,7 +159,7 @@ def test_include_does_not_satisfy_wanted_tag_by_itself():
 
 
 def test_include_survives_candidate_limit(monkeypatch):
-    from app.usecases.planning import assemble as assembly
+    from app.usecases.planning.core import assemble as assembly
     monkeypatch.setattr(assembly, "CANDIDATE_LIMIT", 0)
     st = setup()
     st.day.include = {"ACT-1001": "any"}
@@ -178,7 +178,7 @@ def test_blocked_include_is_dropped():
 
 
 def test_extension_candidates_obey_evening_gate():
-    from app.usecases.planning.assemble import Evaluator, extensions
+    from app.usecases.planning.core.assemble import Evaluator, extensions
     st = setup()
     st.day.evening_until = 1260
     ctx = context(st)
@@ -191,7 +191,7 @@ def test_extension_candidates_obey_evening_gate():
 
 def test_edit_action_is_typed_but_not_applied_here():
     from app.schemas.plan import PlanAction, Question
-    from app.usecases.planning.preferences import ActionError, apply_action
+    from app.usecases.planning.apply.preferences import ActionError, apply_action
     action = PlanAction(kind="edit", value='{"op":"add_one"}')
     assert action.storage_fields() == {"kind": "edit", "value": '{"op":"add_one"}'}
     assert Question(kind="edit", key="edit", text="", options=[]).kind == "edit"

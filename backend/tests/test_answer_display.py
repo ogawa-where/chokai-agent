@@ -10,6 +10,7 @@ from app.routers import chat as chat_router
 from app.usecases import accounts, chat_turn, conversations, turn_prep
 from app.usecases.answer_display import clean_english_answer
 from app.usecases.chat_turn import answer_repair
+from app.usecases.planning.write.answer_text import plan_answer_text
 
 
 @pytest.mark.parametrize(('text', 'expected'), [
@@ -77,14 +78,13 @@ async def test_final_display_and_saved_answer_cleaned_after_checks(monkeypatch, 
 
 def test_plan_narration_cleaned_without_changing_japanese(monkeypatch):
     from app.schemas.plan import PlanPayload
-    from app.usecases import plan_day
-    from app.usecases.planning import answer_text
+    from app.usecases.planning.write import answer_text
 
     text = 'Visit Maruike Shrine (丸池神社).'
     monkeypatch.setattr(answer_text, '_plan_answer_text', lambda *args, **kwargs: text)
     payload = PlanPayload(status='need_date', plan_state={})
-    assert plan_day.plan_answer_text(payload, lang='en') == 'Visit Maruike Shrine.'
-    assert plan_day.plan_answer_text(payload, lang='ja') == text
+    assert plan_answer_text(payload, lang='en') == 'Visit Maruike Shrine.'
+    assert plan_answer_text(payload, lang='ja') == text
 
 
 def test_gloss_inside_a_japanese_name_is_kept():

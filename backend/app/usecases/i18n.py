@@ -102,7 +102,7 @@ _RULES: dict[str, dict[str, str]] = {
                         "en": "That name is already in use. Please choose another."},
     "auth.name_not_found": {"ja": "その名前は見つかりませんでした",
                             "en": "No one is registered with that name."},
-    # --- planning/templates.py の定型文（規則の表に無い、計画の仕組みから出る文） ---
+    # --- planning/core/templates.py の定型文（規則の表に無い、計画の仕組みから出る文） ---
     **_rule("PLAN-STAY",
             ("宿泊を伴う体験のため、1日プランには入れていません",
              "This experience involves an overnight stay, so it is not in a day plan."),
@@ -675,7 +675,7 @@ T: dict[str, dict[str, str]] = {
         "err.nothing_to_undo": ("戻せるプランがありません", "There is no plan to go back to"),
         "err.not_savable": ("このプランは登録できません（日付の決まったプランだけ登録できます）",
                             "This plan cannot be saved (only plans with a set date can be saved)"),
-        # --- 本文（plan_day.plan_answer_text など。コードが書く） ---
+        # --- 本文（planning/write/answer_text.py の plan_answer_text など。コードが書く） ---
         "answer.day_trip_only": (
             "このシステムは日帰りのプランだけを組みます。宿泊は含めず、1日分としてご案内します",
             "This assistant plans a single day trip. I'll plan one day and leave the overnight stay out."),
