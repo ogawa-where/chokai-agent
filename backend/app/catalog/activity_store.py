@@ -487,7 +487,8 @@ def load_planning_data(data_dir: Path) -> PlanningData:
     experience = _optional_read(data_dir / "experience_tags.json")
     narratives = _optional_read(data_dir / "narratives.json").get("narratives", {})
     activity_ids = {a["id"] for a in acts_raw}
-    value_tags = {aid: dict.fromkeys(VALUE_IDS, 0) for aid in activity_ids} if experience else {}
+    # 体験の並びのまま（activity_ids は set なので、それで作ると value_tags の並びが PYTHONHASHSEED で変わる）
+    value_tags = {a["id"]: dict.fromkeys(VALUE_IDS, 0) for a in acts_raw} if experience else {}
     value_why, experience_lines = {}, {}
     for aid, row in experience.get("activities", {}).items():
         if aid not in activity_ids:
