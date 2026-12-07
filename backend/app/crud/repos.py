@@ -11,11 +11,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 # プランの案内として会話に入れる発話の meta["kind"]。usecases/conversations.py はここから import する
 # （層の向きは usecases → crud）。利用者の質問ではないため、取り下げの対象にしない
 PLAN_NOTE_KIND = "plan_note"
+
+# users.role の取りうる値（DB の CHECK 制約 ck_users_role_valid と同じ）
+Role = Literal["admin", "member"]
 
 
 @dataclass(frozen=True)
@@ -25,7 +28,7 @@ class UserRow:
     display_name: str
     lang: str
     created_at: datetime
-    role: str = "member"
+    role: Role = "member"
 
 
 @dataclass(frozen=True)
@@ -33,7 +36,7 @@ class AdminUserRow:
     id: int
     login_id: str
     display_name: str
-    role: str
+    role: Role
     created_at: datetime
     last_active_at: datetime | None
     conversation_count: int
@@ -138,11 +141,11 @@ class Repos(Protocol):
         """利用者の表示言語を変える。id が無ければ KeyError。"""
         ...
 
-    async def set_user_role(self, user_id: int, role: str) -> None:
+    async def set_user_role(self, user_id: int, role: Role) -> None:
         """利用者の role を変える。id が無ければ KeyError。"""
         ...
 
-    async def set_roles_for_login_ids(self, login_ids: list[str], role: str) -> None:
+    async def set_roles_for_login_ids(self, login_ids: list[str], role: Role) -> None:
         """login_ids に当たる利用者すべての role を変える。当たらない login_id は無視する。"""
         ...
 

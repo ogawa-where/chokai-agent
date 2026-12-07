@@ -38,6 +38,7 @@ from app.crud.repos import (
     ConversationRow,
     EventRow,
     MessageRow,
+    Role,
     SavedPlanRow,
     SessionRow,
     SnapshotRow,
@@ -130,11 +131,11 @@ class PgRepos:
             user_id,
         )
 
-    async def set_user_role(self, user_id: int, role: str) -> None:
+    async def set_user_role(self, user_id: int, role: Role) -> None:
         """利用者の role を変える。id が無ければ KeyError。"""
         await self._update_existing(update(_users).where(_users.c.id == user_id).values(role=role).returning(_users.c.id), user_id)
 
-    async def set_roles_for_login_ids(self, login_ids: list[str], role: str) -> None:
+    async def set_roles_for_login_ids(self, login_ids: list[str], role: Role) -> None:
         """login_ids に当たる利用者すべての role を変える。当たらない login_id は無視する。"""
         async with self._sm.begin() as s:
             await s.execute(update(_users).where(_users.c.login_id.in_(login_ids)).values(role=role))
