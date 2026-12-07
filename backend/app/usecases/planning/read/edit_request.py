@@ -296,13 +296,13 @@ def _ops_conditions(r: _OpsRun) -> Any:
 
 
 def ops_from_text(user_text: str, turn: PlanTurn) -> list[PlanEditOp]:
+    """ユーザーの文から、表示中のプランへの編集操作（PlanEditOp）の並びを取り出す。"""
 
     r = _OpsRun(user_text, turn)
-    for step in (_ops_clauses_and_special, _ops_conditions,):
-        result = step(r)
-        if result is not _CONTINUE:
-            return result
-    raise AssertionError("最後の段（_ops_conditions）は必ず結果を返す")
+    result = _ops_clauses_and_special(r)
+    if result is not _CONTINUE:
+        return result
+    return _ops_conditions(r)
 
 
 def edit_context(shown, turn):

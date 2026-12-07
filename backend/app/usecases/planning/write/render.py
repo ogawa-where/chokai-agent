@@ -1052,7 +1052,6 @@ def _decisions_result(r: _DecisionsRun) -> Any:
     if uncombined:
         out.append(uncombined)
     return out
-    return _CONTINUE
 
 
 def decisions(res: AssembleResult, ctx: PlanContext, state: PlanState,
@@ -1060,11 +1059,11 @@ def decisions(res: AssembleResult, ctx: PlanContext, state: PlanState,
               lang: str = "ja") -> list[Decision]:
     """Describe the actual result without changing planning or gate decisions."""
     r = _DecisionsRun(res, ctx, state, weather, excluded, slots, lang)
-    for step in (_decisions_weather_and_safety, _decisions_conditions, _decisions_result,):
+    for step in (_decisions_weather_and_safety, _decisions_conditions):
         result = step(r)
         if result is not _CONTINUE:
             return result
-    raise AssertionError("最後の段（_decisions_result）は必ず結果を返す")
+    return _decisions_result(r)
 
 
 def travel_note(ctx, lang='ja'):

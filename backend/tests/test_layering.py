@@ -163,3 +163,18 @@ def test_planning_has_no_import_cycles():
     for module in sorted(edges):
         if module not in state:
             visit(module, [])
+
+
+def test_planning_does_not_know_its_callers():
+    """planning は呼ばれる側。chat_turn・plan_action・conversations・turn_prep・snapshot_store・routers を import しない。"""
+    callers = tuple(f"app.usecases.{n}" for n in ("chat_turn", "plan_action", "conversations", "turn_prep", "snapshot_store")) + ("app.routers",)
+    for path in (APP / "usecases" / "planning").rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Import):
+                names = [a.name for a in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                names = [node.module] + [f"{node.module}.{a.name}" for a in node.names]
+            else:
+                continue
+            for mod in names:
+                assert not any(mod == c or mod.startswith(c + ".") for c in callers), f"{path.name}: {mod}"
