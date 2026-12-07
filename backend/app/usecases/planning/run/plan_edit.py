@@ -255,44 +255,46 @@ class _EditRun:
     """edit_plan 1 回分の作業状態。段の関数（_STAGES）が順に読み書きする。
     st・included・result・reply・options は段をまたいで作り直されるので、必ず run の属性として読む。
     included は st.day.include と同じ dict を指すことがある（コピーせず共有する）。"""
+    # --- 入力（_start_run で決まり、以後は読むだけ。ops・st は _start_run のあとも段が書き換える）---
     turn: PlanTurn
     settings: Settings | None
     text: str
     shown: PlanPayload
-    data: Any
+    data: Any                             # PlanningData。dmin・dmax・op.target が Optional で、型を付けると検査が要る
     now: datetime
     weather: WeatherContext
     lang: str
     read_ops: list[PlanEditOp]
     ops: list[PlanEditOp]
-    st: Any  # PlanState（段をまたいで作り直される）
-    old: dict[str, Any]
-    ctx: Any = None
-    lunch: Any = None
-    scoped_replace: bool = False
-    included: dict[str, Any] = field(default_factory=dict)
-    consent: bool = False
-    specs: list[tuple[PlanEditOp, EditSpec]] = field(default_factory=list)
-    valid: list[PlanEditOp] = field(default_factory=list)
-    failures: list[dict[str, Any]] = field(default_factory=list)
-    time_notes: list[str] = field(default_factory=list)
-    already_notes: list[str] = field(default_factory=list)
-    requested_removals: set[str] = field(default_factory=set)
-    time_removals: set[str] = field(default_factory=set)
-    stable: bool = False
-    result: Any = None
-    options: list[Any] = field(default_factory=list)
+    old: dict[str, Any]                   # activities(shown)
+    lunch: Any                            # LunchInfo | None（表示中のお昼）。spot_id が Optional で、型を付けると辞書引きに None の検査が要る
+    scoped_replace: bool
+    consent: bool                         # 延長への同意（文・直前の返答・操作から）
+    # --- 作業状態（段が順に書く。書く段は各フィールドの右に）---
+    st: Any                               # PlanState。_start_run で作り、_apply_ops・_commit_spec が作り直す。day.edit_protected が Optional で、型を付けると None の検査が要る
+    included: dict[str, Any]              # 残す体験の表。_start_run で作り、_apply_ops が書き換える
+    result: Any                           # PlanPayload。_first_build まで shown の写し。以後、段が差し替える。question・return_leg などが Optional で、型を付けると検査が要る
+    baseline: PlanPayload                 # _make_baseline まで shown（外す体験を除いた行程は、そこで作る）
+    ctx: Any = None                       # _read_context（edit_context の結果）
+    specs: list[tuple[PlanEditOp, EditSpec]] = field(default_factory=list)   # _apply_ops
+    valid: list[PlanEditOp] = field(default_factory=list)                    # _apply_ops
+    failures: list[dict[str, Any]] = field(default_factory=list)             # _apply_ops 以降
+    time_notes: list[str] = field(default_factory=list)                      # _apply_ops
+    already_notes: list[str] = field(default_factory=list)                   # _apply_ops
+    requested_removals: set[str] = field(default_factory=set)                # _first_build
+    time_removals: set[str] = field(default_factory=set)                     # _fit_time_change
+    stable: bool = False                  # _first_build
+    lunch_requested: bool = False         # _decide_flags
+    scenic_lunch: bool = False            # _decide_flags
+    wants_more: bool = False              # _decide_flags
+    options: list[Any] = field(default_factory=list)                         # _lunch_options 以降
     refusal_text: str = ''
-    lunch_requested: bool = False
-    scenic_lunch: bool = False
-    baseline: Any = None
-    guarded: Any = None
-    changed: bool = False
-    reply: str = ''
-    wants_more: bool = False
-    recent: list[str] = field(default_factory=list)
-    lunch_failure: str | None = None
-    time_ack: str | None = None
+    guarded: EditOutcome | None = None    # _guard_result
+    changed: bool = False                 # _compose_reply（_offer_proposal が書き換えることがある）
+    reply: str = ''                       # _compose_reply 以降
+    recent: list[str] = field(default_factory=list)   # _propose_addition
+    lunch_failure: str | None = None      # _lunch_failure_reply
+    time_ack: str | None = None           # _time_ack_reply
 
 
 @dataclass
@@ -335,8 +337,15 @@ def _start_run(ops, turn, settings, user_text) -> _EditRun:
         st.origin = found
     if shown.mode == 'rain' and st.weather_mode == 'auto':
         st.weather_mode = 'rain'
+    old = activities(shown)
+    scoped_replace = any(o.op == 'replace' and o.when for o in ops)
+    prev = turn.prev_assistant
+    consent = (('移しましょうか？' in prev or 'Shall I move it to the evening?' in prev) and bool(re.search(r'はい|yes', text, re.I))) or late_consent(text) or any(o.op in ('extend_evening', 'set_end') for o in ops)
     return _EditRun(turn=turn, settings=settings, text=text, shown=shown, data=data, now=now, weather=weather, lang=turn.lang,
-                    read_ops=read_ops, ops=ops, st=st, old=activities(shown))
+                    read_ops=read_ops, ops=ops, old=old, lunch=next((s.lunch for s in shown.slots if s.lunch and s.lunch.spot_id), None),
+                    scoped_replace=scoped_replace, consent=consent, st=st,
+                    included={a: row.slot if scoped_replace and row.slot in ('morning', 'afternoon') else 'any' for a, row in old.items()},
+                    result=shown.model_copy(deep=True), baseline=shown)
 
 
 def _unchanged_record(run: _EditRun, note: str) -> PlanPayload:
@@ -390,18 +399,13 @@ def _lunch_shortcuts(run: _EditRun) -> PlanPayload | None:
 
 
 def _init_edit_state(run: _EditRun) -> None:
-    """今のお昼・保護する体験・残す体験の表・延長への同意を決める。"""
-    st, old, ops, text = run.st, run.old, run.ops, run.text
-    run.lunch = next((s.lunch for s in run.shown.slots if s.lunch and s.lunch.spot_id), None)
+    """状態（st）へ、表示中のお昼の希望と、保護する体験（edit_protected）を書く。お昼の組み直しの段より後に行う。"""
+    st, old = run.st, run.old
     if run.lunch:
         st.day.lunch_spot = run.lunch.spot_id
     if st.day.edit_protected is None:
         # 追加済み→固定→表示中の固定の順（重複は最初の位置）。set で作ると並びが PYTHONHASHSEED で変わる
         st.day.edit_protected = list(dict.fromkeys([*st.day.include, *st.pinned.values(), *(a for a, s in old.items() if s.pinned)]))
-    run.scoped_replace = any(o.op == 'replace' and o.when for o in ops)
-    run.included = {a: row.slot if run.scoped_replace and row.slot in ('morning', 'afternoon') else 'any' for a, row in old.items()}
-    prev = run.turn.prev_assistant
-    run.consent = (('移しましょうか？' in prev or 'Shall I move it to the evening?' in prev) and bool(re.search(r'はい|yes', text, re.I))) or late_consent(text) or any(o.op in ('extend_evening', 'set_end') for o in ops)
 
 
 def _resolve(run: _EditRun, value, allow_kind=False):
@@ -781,6 +785,13 @@ def _retry_with_readers(run: _EditRun) -> PlanPayload | None:
     return None
 
 
+def _decide_flags(run: _EditRun) -> None:
+    """成立した操作（valid）から、お昼の依頼・景色のお昼・「もっと」を決める。_apply_ops のあと、以降の段より前に行う。"""
+    run.lunch_requested = any(o.op == 'set_lunch' for o in run.valid)
+    run.scenic_lunch = run.lunch_requested and bool(re.search(r'景色|scenic|view', run.text, re.I))
+    run.wants_more = any(o.op in ('more', 'add') for o in run.valid)
+
+
 def _first_build(run: _EditRun) -> None:
     """成立した操作をまとめて 1 回組み、最初の result を作る（時刻だけの変更は条件だけを更新する）。"""
     st, old, shown, ops, lang = run.st, run.old, run.shown, run.ops, run.lang
@@ -846,10 +857,9 @@ def _fit_time_change(run: _EditRun) -> None:
 
 
 def _lunch_options(run: _EditRun) -> None:
-    """お昼の依頼で、行程の途中で寄れるお昼の場所を最大 2 つ試して、選べる案（options）にする。"""
-    st, data, lunch, lang, text = run.st, run.data, run.lunch, run.lang, run.text
-    run.lunch_requested = any(o.op == 'set_lunch' for o in run.valid)
-    run.scenic_lunch = run.lunch_requested and bool(re.search(r'景色|scenic|view', text, re.I))
+    """お昼の依頼（lunch_requested）で、行程の途中で寄れるお昼の場所を最大 2 つ試して、選べる案（options）にする。
+    先頭の案で result を差し替えることがある。"""
+    st, data, lunch, lang = run.st, run.data, run.lunch, run.lang
     if not run.lunch_requested:
         return
     anchor = next((data.activities[a].first_site for a in run.old), None)
@@ -891,11 +901,15 @@ def _satisfied(run: _EditRun, spec, after) -> bool:
     return edit_satisfied(spec, _base_for(run, spec), after, run.data)
 
 
+def _make_baseline(run: _EditRun) -> None:
+    """外す体験を除いた表示中の行程（baseline）を作る。included が確定した（_fit_time_change のあと）で行う。"""
+    run.baseline = run.shown.model_copy(deep=True)
+    run.baseline.slots = [s for s in run.baseline.slots if not s.activity_id or s.activity_id in run.included]
+
+
 def _more_with_consent(run: _EditRun) -> None:
     """複数追加は、昼に一つ入っただけでも残りを同意済みの夕方まで試す。"""
-    shown, st, data, lang = run.shown, run.st, run.data, run.lang
-    run.baseline = shown.model_copy(deep=True)
-    run.baseline.slots = [s for s in run.baseline.slots if not s.activity_id or s.activity_id in run.included]
+    st, data, lang = run.st, run.data, run.lang
     baseline = run.baseline
     requested_more = sum(o.count or 1 for o in run.valid if o.op == 'more')
     if run.consent and requested_more and len(activities(run.result)) < len(activities(baseline)) + requested_more:
@@ -1058,7 +1072,7 @@ def _reply_for_change(run: _EditRun) -> None:
 
 
 def _reply_for_refusal(run: _EditRun) -> None:
-    """行程が変わらなかったときの reply と、選べる案の質問。表示中の行程のまま返す。"""
+    """行程が変わらなかったときの reply と、選べる案の質問を作る。result は表示中の行程の写しに差し替える。"""
     shown, data, lang, lunch, options = run.shown, run.data, run.lang, run.lunch, run.options
     run.reply = failure_text(run.failures, shown, data, run.now, run.weather, lang)
     if run.refusal_text:
@@ -1133,7 +1147,6 @@ def _offer_removal(run: _EditRun) -> None:
 def _only_additions(run: _EditRun) -> None:
     """「もっと」だけの依頼には、足す案だけを残す（外す・替える案は出さない）。"""
     result, lang = run.result, run.lang
-    run.wants_more = any(o.op in ('more', 'add') for o in run.valid)
     if run.wants_more and not any(o.kind or o.target for o in run.ops):
         run.options = [(label, spec) for label, spec in run.options if spec and spec.op not in ('remove', 'keep', 'replace')]
         if result.question:
@@ -1295,7 +1308,7 @@ def _search_proposal(run: _EditRun, single_fewer: bool, wanted_tags: list[str]) 
 
 
 def _offer_proposal(run: _EditRun, proposal: _Proposal, single_fewer: bool, wanted_tags: list[str]) -> None:
-    """見つけた案を、ボタンの質問と reply にする。同意があり 1 か所だけなら、そのまま入れる。"""
+    """見つけた案を、options・質問・reply にする。同意があり 1 か所だけなら result を案の行程に替え、changed も True にする。"""
     lang, old = run.lang, run.old
     label, spec, button, lead, candidate = proposal.label, proposal.spec, proposal.button, proposal.lead, proposal.candidate
     run.options = [(button, spec)]
@@ -1386,7 +1399,7 @@ def _lunch_failure_reply(run: _EditRun) -> None:
 
 
 def _time_ack_reply(run: _EditRun) -> None:
-    """時刻がもう満たされているときの返答と、時刻だけの変更の返答を決める。それ以外は最大三文に収める。"""
+    """時刻がもう満たされている返答、時刻だけの変更（stable）の返答を決める。それ以外は最大三文に収める。いずれも reply を書き換える。"""
     lang, result = run.lang, run.result
     run.time_ack = unchanged_time_reply(run.shown, result, run.ops, lang)
     if run.time_ack:
@@ -1478,23 +1491,35 @@ def _record_result(run: _EditRun) -> PlanPayload:
     return result
 
 
+# 段の並び。「返す」と書いた段（-> PlanPayload | None）は、結果が決まれば PlanPayload を返してそこで終わる。
+# ほかの段（-> None）は run の状態を書くだけ。順序に依存するもの:
+#   _init_edit_state は _lunch_shortcuts のあと（お昼の組み直しは、お昼の希望を書く前の st を使う）
+#   _decide_flags は _apply_ops のあと（valid から決める。以降の段が lunch_requested・wants_more を読む）
+#   _make_baseline は _fit_time_change のあと（included の確定後に作る。_more_with_consent 以降が読む）
+#   _compose_reply が changed・reply を作る。それ以降の段は reply を書き換える
 _STAGES = (
-    _confirmed_proposal,   # 確認済みの案がそのまま成立するなら、ここで終わる
+    # 読む：状態と文脈を用意し、直さず答えられる場合は返す
+    _confirmed_proposal,   # 返す：確認済みの案がそのまま成立するなら、その行程
     _read_context,
-    _already_in_plan,      # 入っている場所をまた入れてと言われた
-    _lunch_shortcuts,      # お昼いらない・お弁当
+    _already_in_plan,      # 返す：入っている場所をまた入れてと言われた
+    _lunch_shortcuts,      # 返す：お昼いらない・お弁当
     _init_edit_state,
-    _absent_kind_note,     # 端に寄せる種類がもう入っていない
-    _boundary_note,        # 端がもうその種類
+    _absent_kind_note,     # 返す：端に寄せる種類がもう入っていない
+    _boundary_note,        # 返す：端がもうその種類
+    # 組む：操作を読み、まとめて一度だけ組む
     _apply_ops,            # 操作を 1 つずつ読む（specs・valid・failures・時刻の条件）
-    _retry_with_readers,   # 成立した操作が無ければ、文から読んだ操作でやり直す
+    _retry_with_readers,   # 返す：成立した操作が無ければ、文から読んだ操作でやり直した結果
+    _decide_flags,
     _first_build,
     _fit_time_change,
     _lunch_options,
+    _make_baseline,
     _more_with_consent,
+    # 検証：組んだ行程が頼まれた形か確かめ、成立済みの行程を守る
     _verify_specs,
     _guard_result,
     _keep_lunch_nearby,
+    # 返答：changed と reply を決め、質問・案・言い直しを整える
     _compose_reply,
     _explicit_lunch_note,
     _question_for_lunch,
@@ -1512,6 +1537,7 @@ _STAGES = (
     _avoid_repeat,
     _evening_notice,
     _refusal_reasons,
+    # 記録は表のあと（_record_result が result を返す）
 )
 
 
