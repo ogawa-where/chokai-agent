@@ -14,8 +14,8 @@ from langchain_core.messages import HumanMessage
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.chat import TokenEvent
+from app.usecases import catalog_answers
 from app.usecases import plan_day as plan_day_module
-from app.usecases.catalog_answers import catalog_answer
 from app.usecases.chat_turn.context import TurnContext
 from app.usecases.chat_turn.events import done_event, sse_event
 from app.usecases.consultation_answers import (
@@ -27,9 +27,9 @@ from app.usecases.consultation_answers import (
 )
 from app.usecases.highlights import compute_highlights
 from app.usecases.lang import answer_language
+from app.usecases.planning import edit_ops, engine
 from app.usecases.planning.directions import rebuild
-from app.usecases.planning.edit_ops import ops_from_text, run_plan_edit
-from app.usecases.planning.engine import build_plan, plan
+from app.usecases.planning.edit_ops import run_plan_edit
 from app.usecases.planning.feedback import read_preferences, rebuild_preferences
 from app.usecases.planning.followup import strip_filler
 from app.usecases.planning.previous_plan import recall_answer, reuse_requested, reuse_state
@@ -117,7 +117,7 @@ async def apply_light_meal(ctx: TurnContext) -> AsyncIterator[dict]:
     """「お昼は軽めに」だけの依頼を、昼食の編集としてそのまま適用する。"""
     turn, settings = ctx.turn, ctx.settings
     if not ctx.force_question and turn.plan_payload and turn.plan_payload.status == 'ok' and topic(turn.user_text, 'light_meal'):
-        ops = ops_from_text(turn.user_text, turn)
+        ops = edit_ops.ops_from_text(turn.user_text, turn)
         if len(ops) == 1 and ops[0].op == 'set_lunch' and ops[0].kind == 'light':
             payload = run_plan_edit(ops, turn, settings=settings)
             turn.payloads.append(payload)
@@ -161,7 +161,7 @@ def strip_leading_filler(ctx: TurnContext) -> None:
 
 async def answer_from_catalog(ctx: TurnContext) -> AsyncIterator[dict]:
     """施設のカタログ（種類・営業）から答える。"""
-    catalog = catalog_answer(ctx.turn, get_planning_data(ctx.settings))
+    catalog = catalog_answers.catalog_answer(ctx.turn, get_planning_data(ctx.settings))
     if catalog:
         yield sse_event('token', TokenEvent(text=ctx.pending_answer_text(catalog)))
         yield done_event()
@@ -186,9 +186,9 @@ async def reuse_previous_plan(ctx: TurnContext) -> AsyncIterator[dict]:
             state = reuse_state(turn.previous_plan, state, turn.user_text, now.date(), turn.lang)
         else:
             state.intake = settings.intake_questions
-        payload = (plan(state, now, turn.weather, data=get_planning_data(settings), lang=turn.lang)
+        payload = (engine.plan(state, now, turn.weather, data=get_planning_data(settings), lang=turn.lang)
                    if turn.weather is not None else
-                   await build_plan(state, now=now, settings=settings, lang=turn.lang))
+                   await engine.build_plan(state, now=now, settings=settings, lang=turn.lang))
         if not turn.previous_plan:
             payload.change_note = ('I couldn’t find your last plan. Let’s make a plan as usual.' if turn.lang == 'en'
                                    else '前回のプランが見つかりません。ふつうに組みますね')

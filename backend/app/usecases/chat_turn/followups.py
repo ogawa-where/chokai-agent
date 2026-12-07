@@ -14,9 +14,10 @@ from typing import Any
 from langchain_core.messages import SystemMessage
 
 from app.catalog.activity_store import get_planning_data
-from app.clients.jma_client import fetch_weather_context
+from app.clients import jma_client
 from app.schemas.chat import TokenEvent
 from app.usecases import plan_day as plan_day_module
+from app.usecases import value_answer
 from app.usecases.chat_turn import answer_repair, models, plan_narration
 from app.usecases.chat_turn.constants import NO_GROUNDED_ANSWER, NO_GROUNDED_ANSWER_EN
 from app.usecases.chat_turn.context import TurnContext, assistant_texts, message_role, message_text
@@ -37,7 +38,8 @@ from app.usecases.conversation_memory import (
 from app.usecases.highlights import compute_highlights
 from app.usecases.lang import EN, answer_language
 from app.usecases.pending_reply import clarification_payload, omakase_reply, proceed_reply, resume_plan_request
-from app.usecases.planning.edit_ops import _from_spec, ops_from_text, run_plan_edit
+from app.usecases.planning import edit_ops
+from app.usecases.planning.edit_ops import _from_spec, run_plan_edit
 from app.usecases.planning.edit_parse import is_plan_reflection
 from app.usecases.planning.followup import (
     acceptance_edit_spec,
@@ -51,7 +53,6 @@ from app.usecases.planning.origin import remember_origin
 from app.usecases.prompts import SYSTEM_PROMPT
 from app.usecases.question_writer import plan_event_data
 from app.usecases.small_talk import grounded_ack, small_talk_instruction, small_talk_kind
-from app.usecases.value_answer import classify_values_answer
 
 logger = logging.getLogger(__name__)
 
@@ -103,7 +104,7 @@ async def accept_offered_edit(ctx: TurnContext) -> AsyncIterator[dict]:
     if accepted_spec is not None:
         # 計画71 第2周：案（替える・延ばす・足す）が出ているときの「それで」は、最初の案を選んだのと同じ
         if turn.weather is None:
-            turn.weather = await fetch_weather_context(settings=settings)
+            turn.weather = await jma_client.fetch_weather_context(settings=settings)
         accepted = run_plan_edit([_from_spec(accepted_spec)], turn, settings, user_text=turn.user_text)
         yield {"event": "plan", "data": plan_event_data(accepted)}
         accepted_text = plan_narration.chat_plan_text(accepted, turn, settings)
@@ -222,7 +223,7 @@ async def read_pending_values(ctx: TurnContext) -> None:
     if not force_question and payload is None and pending_values and plan_day_module.pending_values_answer_guard(turn):
 
         model = ctx.llm if ctx.llm is not None else models.build_llm(settings)
-        classified = await classify_values_answer(model, turn.user_text, turn.lang)
+        classified = await value_answer.classify_values_answer(model, turn.user_text, turn.lang)
         if classified is not None and classified[0]:
             likes, dislikes = classified
             payload = await plan_day_module.apply_pending_values_answer(
@@ -230,7 +231,7 @@ async def read_pending_values(ctx: TurnContext) -> None:
                 plan_day_module.PlanAction(kind="set_condition", key="values", value=",".join(likes)), dislikes)
     # 対象を解けた「別のにして」は LLM に操作を再解釈させず、同じ plan_day の検証を通す。
     if not force_question and payload is None and shown and shown.status == 'ok':
-        edits = ops_from_text(turn.user_text, turn)
+        edits = edit_ops.ops_from_text(turn.user_text, turn)
         if edits and (all(op.op == 'replace' and op.target and op.kind == 'other' for op in edits)
                       or (len(edits) == 1 and edits[0].op == 'more' and edits[0].when in ('morning', 'afternoon') and not edits[0].kind)):
             payload = await plan_day_module.run_plan_day(plan_day_module.PlanDayArgs(), turn, settings)
