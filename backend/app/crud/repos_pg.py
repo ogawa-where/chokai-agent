@@ -267,14 +267,6 @@ class PgRepos:
         )
         return await self._all(stmt, ConversationItemRow)
 
-    async def set_conversation_title(self, conversation_id: int, title: str) -> None:
-        """会話の題を変える（title_source は変えない）。id が無ければ KeyError。"""
-        await self._update_existing(
-            update(_convs).where(_convs.c.id == conversation_id)
-            .values(title=title).returning(_convs.c.id),
-            conversation_id,
-        )
-
     async def update_conversation(self, conversation_id: int, **values: Any) -> None:
         """削除していない会話の列を values で更新する。expected_source（title_source の候補の並び）を渡したときは、現在の title_source がその中のときだけ更新する。条件に合わなければ何もしない（id が無いときも、削除済みと同じく何もしない。無い会話の扱いは呼び出し側が先に決める）。"""
         expected = values.pop("expected_source", None)

@@ -206,10 +206,6 @@ class Repos(Protocol):
         """一覧用。発話のある削除していない会話を、固定・last_at・id の新しい順に limit 件返す。has_plan は payload.status が ok のスナップショットがあるか。"""
         ...
 
-    async def set_conversation_title(self, conversation_id: int, title: str) -> None:
-        """会話の題を変える（title_source は変えない）。id が無ければ KeyError。"""
-        ...
-
     async def update_conversation(self, conversation_id: int, **values: Any) -> None:
         """削除していない会話の列を values で更新する。expected_source（title_source の候補の並び）を渡したときは、現在の title_source がその中のときだけ更新する。条件に合わなければ何もしない。"""
         ...

@@ -194,12 +194,6 @@ class MemoryRepos:
             for c in rows[:limit]
         ]
 
-    async def set_conversation_title(self, conversation_id: int, title: str) -> None:
-        """会話の題を変える（title_source は変えない）。id が無ければ KeyError。"""
-        self._convs[conversation_id] = dataclasses.replace(
-            self._convs[conversation_id], title=title
-        )
-
     async def update_conversation(self, conversation_id: int, **values: Any) -> None:
         """削除していない会話の列を values で更新する。expected_source（title_source の候補の並び）を渡したときは、現在の title_source がその中のときだけ更新する。条件に合わなければ何もしない（id が無いときも、削除済みと同じく何もしない）。"""
         expected = values.pop("expected_source", None)

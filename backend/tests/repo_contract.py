@@ -87,17 +87,6 @@ async def conversations_and_messages(r: Repos) -> None:
     assert (await r.list_messages(c1.id))[1].meta == {"k": 1}
 
 
-async def set_conversation_title(r: Repos) -> None:
-    user = await r.create_user("title", "A", "ja")
-    conv = await r.create_conversation(user.id, "新しい相談")
-    await r.set_conversation_title(conv.id, "最初の発話")
-    updated = await r.get_conversation(conv.id)
-    assert updated.title == "最初の発話"
-    assert updated.started_at == conv.started_at and updated.last_at == conv.last_at
-    with pytest.raises(KeyError):
-        await r.set_conversation_title(MISSING, "存在しない")
-
-
 async def update_conversation_title_keeps_times(r: Repos) -> None:
     user = await r.create_user("title", "A", "ja")
     conv = await r.create_conversation(user.id, "新しい相談")
@@ -463,7 +452,6 @@ CONTRACT = [
     duplicate_login_is_rejected,
     preferences_roundtrip,
     conversations_and_messages,
-    set_conversation_title,
     update_conversation_title_keeps_times,
     list_conversation_items,
     snapshots_seq_and_latest,
