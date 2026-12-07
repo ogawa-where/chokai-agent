@@ -996,7 +996,7 @@ async def test_prepare_turn_stores_optional_client_turn_id(repos):
     prep = await turn_prep.prepare_turn(repos, user, None, 'hello', T0,
                                             client_turn_id=CLIENT_TURN_ID)
     rows = await repos.list_messages(prep.conversation.id)
-    assert rows[0].meta == {'client_turn_id': CLIENT_TURN_ID}
+    assert rows[0].meta == {'client_turn_id': CLIENT_TURN_ID, 'turn_scope': str(user.id)}
 
 
 @pytest.mark.asyncio
@@ -1053,6 +1053,53 @@ async def test_chat_client_turn_id_reaches_storage_and_turn_event(repos, scripte
         rows = await repos.list_messages(int(response.headers['X-Conversation-Id']))
         assert rows[0].id == turn[1]['user_message_id']
         assert rows[0].meta['client_turn_id'] == CLIENT_TURN_ID
+
+
+@pytest.mark.asyncio
+async def test_chat_same_client_turn_id_twice_is_409_without_saving_or_calling_the_model(repos, scripted):
+    from httpx import ASGITransport, AsyncClient
+    async with AsyncClient(transport=ASGITransport(app=create_app()), base_url="http://test") as client:
+        assert (await client.post('/auth/register', json={'display_name': 'Test'})).status_code == 200
+        body = {'message': 'hello', 'client_turn_id': CLIENT_TURN_ID}
+        first = await client.post('/chat', json=body)
+        conv = int(first.headers['X-Conversation-Id'])
+        calls = len(scripted[0])
+        before = await repos.list_messages(conv)
+        for conversation_id in (conv, None):  # 同じ会話へも、会話を指さない（新規扱い）送信でも止まる
+            second = await client.post('/chat', json={**body, 'conversation_id': conversation_id})
+            assert second.status_code == 409
+            assert second.json()['code'] == 'turn_already_sent'
+            assert second.headers['X-Error-Code'] == 'turn_already_sent'
+        assert await repos.list_messages(conv) == before
+        assert len(scripted[0]) == calls  # モデルは呼ばれない
+        assert len(await repos.list_conversations((await repos.get_user_by_login(
+            (await client.get('/auth/me')).json()['login_id'])).id)) == 1
+
+
+@pytest.mark.asyncio
+async def test_prepare_turn_concurrent_duplicate_is_turn_already_sent(repos, monkeypatch):
+    """事前の確認をすり抜けた同時の 2 本目は、保存で DuplicateTurn になり、同じ TurnAlreadySent で止まる。"""
+    user = await _user(repos)
+    conv = await repos.create_conversation(user.id, 'Trip')
+    await turn_prep.prepare_turn(repos, user, conv.id, 'first', T0, client_turn_id=CLIENT_TURN_ID)
+
+    async def not_found(user_id, client_turn_id):
+        return None
+
+    monkeypatch.setattr(repos, 'find_message_by_client_turn_id', not_found)
+    with pytest.raises(conversations.TurnAlreadySent):
+        await turn_prep.prepare_turn(repos, user, conv.id, 'second', T0, client_turn_id=CLIENT_TURN_ID)
+    assert [m.content for m in await repos.list_messages(conv.id)] == ['first']
+
+
+@pytest.mark.asyncio
+async def test_prepare_turn_without_client_turn_id_is_never_a_duplicate(repos):
+    user = await _user(repos)
+    conv = await repos.create_conversation(user.id, 'Trip')
+    for _ in range(2):
+        await turn_prep.prepare_turn(repos, user, conv.id, 'same', T0)
+    rows = await repos.list_messages(conv.id)
+    assert [m.meta for m in rows if m.role == 'user'] == [{}, {}]
 
 
 @pytest.mark.parametrize('invalid', ['', 'not a uuid', 'a' * 65])

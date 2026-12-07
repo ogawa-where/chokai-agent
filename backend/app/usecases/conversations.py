@@ -35,6 +35,10 @@ class TurnCancelled(ChokaiError):
     """ターンの準備が終わる前に、利用者が取り消した（routers は 409 cancelled にする）。"""
 
 
+class TurnAlreadySent(ChokaiError):
+    """同じ client_turn_id の発話がもう保存されている（二重送信。routers は 409 turn_already_sent にする）。"""
+
+
 # ── 取消の予約表（/chat の取消。単一プロセス） ──
 # Single-process backend only: multiple workers need a shared cancellation store.
 # Pending IDs and completed-deletion tombstones both expire after ten minutes.

@@ -17,6 +17,7 @@ export type ErrorCode =
   | "stt_too_many" | "stt_unavailable" | "stt_failed" | "stt_too_long" | "stt_too_large"
   | "not_found" | "conversation_not_found" | "snapshot_not_found" | "saved_plan_not_found" | "source_not_found"
   | "user_not_found" | "last_admin" | "duplicate_saved_plan" | "profile_conflict" | "cancelled"
+  | "turn_already_sent"
   | "chat_busy" | "chat_capacity" | "model_switching" | "db_unavailable"
   | "llm_unreachable" | "llm_timeout"
   | "method_not_allowed" | "http_error" | "internal_error" | "generic";

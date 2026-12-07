@@ -122,7 +122,7 @@
 
 会話内の seq は `(conversation_id, seq)` で一意です。保存プランは `deleted_at IS NULL` の行だけ `(user_id, content_hash)` が一意です。会話・保存プランの削除は論理削除ですが、取り消し経路では messages の物理削除もあります。完全な追記専用ログとは解釈しないでください。
 
-索引は、主キーに付く索引（PostgreSQL が自動で作る）のほかに次があります。PostgreSQL は外部キーの列に索引を自動では作りません。`ix_sessions_user_id`、`ix_conversations_user_id`、`ix_messages_conversation_id`、`ix_events_user_id`、`uq_plan_snapshots_conversation_seq`（`conversation_id` 先頭なのでその外部キーの検索も兼ねる）、`uq_saved_plans_user_hash_active`（部分一意。`user_id` 先頭）、移行 0006 の `uq_messages_client_turn`（利用者の発話のうち `meta.turn_scope` と `meta.client_turn_id` が両方ある行だけの部分一意。再送の二重保存を止める）と `ix_messages_client_turn`（`meta->>'client_turn_id'` の検索用）。`turn_scope` を書く処理は、`audit/idempotency` ブランチの usecases 側にあり、このブランチではまだ誰も書かないため、0006 の一意索引は現在の行を 1 件も対象にしません。
+索引は、主キーに付く索引（PostgreSQL が自動で作る）のほかに次があります。PostgreSQL は外部キーの列に索引を自動では作りません。`ix_sessions_user_id`、`ix_conversations_user_id`、`ix_messages_conversation_id`、`ix_events_user_id`、`uq_plan_snapshots_conversation_seq`（`conversation_id` 先頭なのでその外部キーの検索も兼ねる）、`uq_saved_plans_user_hash_active`（部分一意。`user_id` 先頭）、移行 0006 の `uq_messages_client_turn`（利用者の発話のうち `meta.turn_scope` と `meta.client_turn_id` が両方ある行だけの部分一意。再送の二重保存を止める）と `ix_messages_client_turn`（`meta->>'client_turn_id'` の検索用）。`turn_scope`（利用者の id）は `client_turn_id` つきの発話を保存するとき `usecases/turn_prep.py` が書きます。それ以前の行と `client_turn_id` を送らない発話は書かないので、一意索引の対象外です。
 外部キーの列のうち索引が無いのは `events.conversation_id`、`plan_snapshots.undo_of`、`saved_plans.conversation_id`、`saved_plans.snapshot_id` です。どれも、その列で検索する問い合わせがなく（親行の物理削除もしない）、行数は本番で数百行なので、索引は足しません。
 
 ### messages の物理削除（論理削除にしない判断、2026-12-07）

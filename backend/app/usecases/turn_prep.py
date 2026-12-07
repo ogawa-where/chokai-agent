@@ -16,13 +16,14 @@ from datetime import datetime
 from pydantic import ValidationError
 
 from app.core.settings import get_settings
-from app.crud.repos import ConversationRow, MessageRow, Repos, SnapshotRow, UserRow
+from app.crud.repos import ConversationRow, DuplicateTurn, MessageRow, Repos, SnapshotRow, UserRow
 from app.schemas.chat import ChatMessage
 from app.schemas.coordinates import LatLon
 from app.schemas.plan import PlanAction, PlanPayload, PlanState, PlanTraceRow
 from app.usecases.conversations import (
     TITLE_MAX_CHARS,
     TITLE_SOURCE_MANUAL,
+    TurnAlreadySent,
     TurnCancelled,
     cancellation_requested,
     complete_cancellation,
@@ -189,8 +190,13 @@ async def _store_user_message(repos: Repos, user: UserRow, conv: ConversationRow
     消し、予約を消費してしまう順序があり、それを見逃すとモデルを呼んで宙に浮いた assistant を保存する（再レビュー 2026-10-21）。
     発話の保存は取消の確認より前に確定させる（cancel_client_turn が見つけられるように。1 つのトランザクションにまとめない）。
     """
-    meta = {"client_turn_id": client_turn_id} if client_turn_id is not None else {}
-    msg = await repos.add_message(conv.id, "user", text, meta)
+    # turn_scope は一意索引（uq_messages_client_turn）の範囲。利用者単位にして、会話を作る前の二重送信も止める。
+    # 同時に 2 本届いて事前の確認をすり抜けたものは、索引の違反（DuplicateTurn）で止まる
+    meta = {"client_turn_id": client_turn_id, "turn_scope": str(user.id)} if client_turn_id is not None else {}
+    try:
+        msg = await repos.add_message(conv.id, "user", text, meta)
+    except DuplicateTurn as e:
+        raise TurnAlreadySent(client_turn_id) from e
     if client_turn_id is not None and cancellation_requested(user.id, client_turn_id):
         await repos.delete_unanswered_user_message(conv.id, msg.id)  # 消えていれば False が返るだけ
         complete_cancellation(user.id, client_turn_id)
@@ -237,6 +243,8 @@ async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None,
     conversation_id が無ければ会話を作る（title=text の先頭30字。発話そのものなので利用者の言語に訳さない）。
     他人の会話なら ConversationNotFound。TurnPrep.lang は利用者の言語（§7。プランと説明文の言語）。
     """
+    if client_turn_id is not None and await repos.find_message_by_client_turn_id(user.id, client_turn_id) is not None:
+        raise TurnAlreadySent(client_turn_id)  # 保存も生成もしない
     conv = await _open_conversation(repos, user, conversation_id, text)
     previous_payload = await latest_payload(repos, conv.id)
     question_message = await persist_pending_question(repos, conv.id, previous_payload, user.lang) if previous_payload else None

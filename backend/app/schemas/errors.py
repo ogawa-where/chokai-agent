@@ -20,6 +20,7 @@ ErrorCode = Literal[
     "user_not_found", "name_not_found",
     # 競合（409）
     "name_taken", "last_admin", "duplicate_saved_plan", "profile_conflict", "cancelled", "chat_busy",
+    "turn_already_sent",
     # 混雑・停止（429・503）
     "stt_too_many", "stt_unavailable", "chat_capacity", "model_switching", "db_unavailable",
     # LLM（SSE の error イベントだけ）

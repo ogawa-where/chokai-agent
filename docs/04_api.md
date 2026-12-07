@@ -137,6 +137,9 @@ role=user・`meta.kind == "plan_note"` の1行（「（プランを更新しま�
 削除をしてターンを中止する（モデル呼び出し・assistant の保存はしない）。この確認は StreamingResponse を作る前なので、`POST /chat` は
 SSE ではなく HTTP 409（`{"detail": {"code": "cancelled"}}`、`X-Error-Code: cancelled`）を返す。取消の記録は利用者単位のプロセス内の
 レジストリで 10 分で失効する（単一プロセスの構成でのみ有効。複数 worker にするなら共有ストアが要る）。client_turn_id は発話ごとに新しく作る。
+同じ `client_turn_id` の発話が（利用者単位で）すでに保存されているときの `POST /chat` は、SSE を開く前に HTTP 409
+（`code: "turn_already_sent"`）を返し、発話を保存せずモデルも呼ばない。保存するとき `meta.turn_scope`（利用者の id）も書き、
+同時に 2 本届いた場合は一意索引で 1 本だけが通る。`client_turn_id` を送らない呼び出しは対象外（従来どおり）。
 どちらの cancel も `{deleted: false, pending: false}` は削除の成功ではないので、クライアントは会話を読み直して履歴と照合する。
 
 ストリームの最初のイベントは必ず `turn`。`user_message_id` は、このターンの開始前に保存した user message の整数 ID。
@@ -468,6 +471,7 @@ SSE の `error` イベントに載せる code はその部分集合 `SseErrorCod
 | `duplicate_saved_plan` | 409 | 復元しようとした登録と同じ内容が登録済み |
 | `profile_conflict` | 409 | モデルの切り替え中に別の切り替えを求めた |
 | `cancelled` | 409 | `/chat` の発話が準備の前に取り消された（`detail` は `{code: "cancelled"}`） |
+| `turn_already_sent` | 409 | `/chat` の `client_turn_id` の発話がもう保存されている（二重送信）。発話の保存もモデルの呼び出しもしない。同時に 2 本届いた場合も、索引（`uq_messages_client_turn`）の違反を同じ code にする。`detail` は `同じ発話はもう送ってあります`。画面はエラーも再送も出さない |
 | `chat_busy` | 409 | 同じ利用者の生成・待機が進行中（`detail` も `chat_busy`） |
 | `chat_capacity` | 503 | 生成枠の待機期限を超えた（`detail` も `chat_capacity`。SSE では recoverable） |
 | `model_switching` | 503 | モデル切り替え中 |

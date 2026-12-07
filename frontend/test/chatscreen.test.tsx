@@ -279,6 +279,19 @@ describe("送信と応答", () => {
     expect(getChatInput()).not.toBeDisabled();
   });
 
+  it("409 turn_already_sent（もう送ってある）は、エラーの吹き出しも再送の導線も出さない", async () => {
+    const onSend = vi.fn().mockRejectedValue(new ApiError(409, undefined, "同じ発話はもう送ってあります", "turn_already_sent"));
+    render(<ChatScreen onSend={onSend} />);
+    type("鳥海山の天気は？");
+    fireEvent.click(getChatSend());
+    await waitFor(() => expect(getChatInput()).not.toBeDisabled());
+    expect(screen.queryByText("同じ発話はもう送ってあります")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "もう一度送る" })).not.toBeInTheDocument();
+    expect(screen.getAllByTestId("chat-message-user")).toHaveLength(1);
+    expect(screen.queryByTestId("chat-message-assistant")).not.toBeInTheDocument();
+    expect(onSend).toHaveBeenCalledTimes(1);
+  });
+
   it("失敗した発話の再送は同じ文を送り、入力中の文を残す", async () => {
     const onSend = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ ...DONE, text: "答え" });
     render(<ChatScreen onSend={onSend} />);

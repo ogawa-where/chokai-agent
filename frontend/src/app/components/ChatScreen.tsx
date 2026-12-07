@@ -670,6 +670,12 @@ export function ChatScreen({
     } catch (e) {
       if (!mountedRef.current || controller.signal.aborted || (e instanceof Error && e.name === "AbortError")) return;
       if (!isCurrentTurn()) return;
+      if (e instanceof ApiError && e.code === "turn_already_sent") {
+        // 同じ発話はもうサーバに届いている（二重送信）。エラーも再送もしない。進行中の表示だけ畳む
+        setThinkingStatus("done");
+        setStreamingText(null);
+        return;
+      }
       if (e instanceof ApiError && e.code === "model_switching") {
         setModelRefresh(k => k + 1);
       }
