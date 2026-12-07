@@ -529,7 +529,8 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
             includes[aid] = when
         else:
             dropped.append(aid)
-    required_ids = set(pins.values()) | set(includes)
+    required_order = list(dict.fromkeys([*pins.values(), *includes]))  # 固定→追加済みの順（set の反復順は seed で変わる）
+    required_ids = set(required_order)
     pin_areas = {ctx.data.site_of(ctx.data.activities[aid]).area for aid in required_ids}
     search_areas = sorted(pin_areas) if required_ids else ([a for a in areas if a not in excluded_areas] or areas)
     if ctx.day_shape.edit_area in ctx.data.areas:
@@ -698,7 +699,7 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
         # 計画59：時間に入らなかった固定・追加済み体験は既存の解除経路へ渡す。
         if keep is not None:
             present = {it.act.id for it in chosen.items if it.act}
-            dropped.extend(aid for aid in required_ids if aid in keep and aid not in present)
+            dropped.extend(aid for aid in required_order if aid in keep and aid not in present)
         orders = {}
         for it in chosen.items:
             orders[it.start] = orders.get(it.start, 0) + 1
