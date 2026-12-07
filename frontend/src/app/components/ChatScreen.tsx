@@ -671,9 +671,26 @@ export function ChatScreen({
       if (!mountedRef.current || controller.signal.aborted || (e instanceof Error && e.name === "AbortError")) return;
       if (!isCurrentTurn()) return;
       if (e instanceof ApiError && e.code === "turn_already_sent") {
-        // 同じ発話はもうサーバに届いている（二重送信）。エラーも再送もしない。進行中の表示だけ畳む
+        // 同じ発話はもうサーバに届いている（二重送信）。エラーも再送もしない。進行中の表示を畳み、
+        // 1 本目の応答を受け取れていなかった場合に備えて、会話をサーバから読み直して履歴を表示し直す。
+        // 会話 id がまだ無い（新規会話の 1 通目）なら、できたばかりの最新の会話を読む（停止の読み直しと同じ）
+        const stale = turnRef.current;
+        turnRef.current = null;
         setThinkingStatus("done");
         setStreamingText(null);
+        try {
+          const detail = await (stale?.conversationId == null ? loadLatest() : loadConversation(stale.conversationId));
+          if (mountedRef.current && !controller.signal.aborted && detail) {
+            setMessages(restoredMessages(detail));
+            setConversationId(detail.conversation.id);
+            setConversationTitle(detail.conversation.title);
+            onConversation?.(detail.conversation.id);
+            if (detail.plan) planner.receive(detail.plan);
+            setRefreshKey((k) => k + 1);
+          }
+        } catch (reload) {
+          if (reload instanceof AuthError) onAuthError?.();
+        }
         return;
       }
       if (e instanceof ApiError && e.code === "model_switching") {

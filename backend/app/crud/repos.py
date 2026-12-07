@@ -245,6 +245,14 @@ class Repos(Protocol):
         """利用者の会話の発話のうち meta.client_turn_id が一致する最も古いものを返す。無ければ None。"""
         ...
 
+    async def find_sent_turn(self, turn_scope: str, client_turn_id: str) -> MessageRow | None:
+        """二重送信の判定用：利用者の発話で meta.turn_scope と meta.client_turn_id が一致するものを返す。無ければ None。
+
+        一意索引 uq_messages_client_turn と同じ条件（turn_scope を書いていない旧い行は対象外）。取消の検索には
+        旧い行も引ける find_message_by_client_turn_id を使う。
+        """
+        ...
+
     async def delete_unanswered_user_message(self, conversation_id: int, message_id: int) -> bool:
         """会話の最後の 1 件が message_id の user 発話（plan_note 以外）なら消して True、そうでなければ何もせず False。"""
         ...

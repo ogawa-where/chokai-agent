@@ -1083,10 +1083,10 @@ async def test_prepare_turn_concurrent_duplicate_is_turn_already_sent(repos, mon
     conv = await repos.create_conversation(user.id, 'Trip')
     await turn_prep.prepare_turn(repos, user, conv.id, 'first', T0, client_turn_id=CLIENT_TURN_ID)
 
-    async def not_found(user_id, client_turn_id):
+    async def not_found(turn_scope, client_turn_id):
         return None
 
-    monkeypatch.setattr(repos, 'find_message_by_client_turn_id', not_found)
+    monkeypatch.setattr(repos, 'find_sent_turn', not_found)
     with pytest.raises(conversations.TurnAlreadySent):
         await turn_prep.prepare_turn(repos, user, conv.id, 'second', T0, client_turn_id=CLIENT_TURN_ID)
     assert [m.content for m in await repos.list_messages(conv.id)] == ['first']
@@ -1104,12 +1104,12 @@ async def test_concurrent_duplicate_leaves_nothing_behind(repos, monkeypatch, ex
         await snapshot_store.save_snapshot(repos, user.id, first_conv.id, PlanPayload(
             status='need_date', plan_state=PlanState(), notes=['行く日を教えてください']), 'chat', None, None)
     first = await turn_prep.prepare_turn(repos, user, first_conv.id, 'first', T0, client_turn_id=CLIENT_TURN_ID)
-    real_find = repos.find_message_by_client_turn_id
+    real_find = repos.find_sent_turn
 
-    async def blind(user_id, client_turn_id):
+    async def blind(turn_scope, client_turn_id):
         return None
 
-    monkeypatch.setattr(repos, 'find_message_by_client_turn_id', blind)
+    monkeypatch.setattr(repos, 'find_sent_turn', blind)
     def counts():
         return len(repos._convs), len(repos._messages), len(repos._events)
 
@@ -1119,7 +1119,7 @@ async def test_concurrent_duplicate_leaves_nothing_behind(repos, monkeypatch, ex
                                      client_turn_id=CLIENT_TURN_ID)
     assert counts() == before
     assert [m.content for m in await repos.list_messages(first.conversation.id) if m.role == 'user'] == ['first']
-    assert await real_find(user.id, CLIENT_TURN_ID) is not None
+    assert await real_find(str(user.id), CLIENT_TURN_ID) is not None
 
 
 @pytest.mark.asyncio

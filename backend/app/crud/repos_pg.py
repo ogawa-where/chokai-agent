@@ -352,6 +352,15 @@ class PgRepos:
                 .order_by(_messages.c.id).limit(1))
         return await self._one(stmt, MessageRow)
 
+    async def find_sent_turn(self, turn_scope: str, client_turn_id: str) -> MessageRow | None:
+        """利用者の発話で meta.turn_scope と meta.client_turn_id が一致するものを返す。無ければ None。"""
+        # 一意索引 uq_messages_client_turn の式・条件に合わせる（キーはリテラル。bind 変数だと索引が使われない）
+        scope = _messages.c.meta.op("->>")(literal_column("'turn_scope'"))
+        turn_id = _messages.c.meta.op("->>")(literal_column("'client_turn_id'"))
+        stmt = (select(_messages).where(_messages.c.role == "user", scope == turn_scope, turn_id == client_turn_id)
+                .order_by(_messages.c.id).limit(1))
+        return await self._one(stmt, MessageRow)
+
     async def delete_unanswered_user_message(self, conversation_id: int, message_id: int) -> bool:
         """会話の最後の 1 件が message_id の利用者の発話で、プランの案内（plan_note）でなければ消して True、それ以外は False。
 
