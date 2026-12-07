@@ -6,7 +6,8 @@ from test_plan52_edit_ops import turn
 from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
 from app.usecases.chat_turn import stream_chat_turn
-from app.usecases.planning.edit_ops import ops_from_text, run_plan_edit
+from app.usecases.planning.edit_ops import run_plan_edit
+from app.usecases.planning.edit_read import ops_from_text
 from app.usecases.question_intent import question_not_plan
 from app.usecases.travel_estimate import known_route_answer
 

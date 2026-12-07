@@ -84,7 +84,7 @@ def test_food_prefecture_filter():
     assert '庄内柿' in yamagata and '平田赤ねぎ' in yamagata
 
 def test_time_edit_uses_actual_return():
-    from app.usecases.planning.edits import describe_change
+    from app.usecases.planning.plan_view import describe_change
     before = run(setup(540))
     after = before.model_copy(deep=True)
     after.plan_state.conditions.end_time.value = 991

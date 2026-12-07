@@ -77,7 +77,7 @@ async def test_shown_question_never_forces_or_rebuilds(store, monkeypatch, case_
     '暗くなっても大丈夫', '暗くなってもいい', '夜までいい', '夜まで大丈夫', '遅くなっても',
 ])
 def test_evening_consent_phrasings(text):
-    from app.usecases.planning.edit_ops import _consent
+    from app.usecases.planning.edit_read import _consent
     assert _consent(text)
 
 @pytest.mark.asyncio
@@ -141,8 +141,8 @@ async def test_first_named_main_activities_survive_origin_question():
 async def test_modification_phrasings_use_short_verified_reply(text, op):
     from app.usecases.chat_turn.plan_narration import chat_plan_text
     from app.usecases.plan_day import PlanDayArgs, run_plan_day
-    from app.usecases.planning.edit_ops import ops_from_text
-    from app.usecases.planning.edits import activities
+    from app.usecases.planning.edit_read import ops_from_text
+    from app.usecases.planning.plan_view import activities
     from tests.planning_fakes import fair
     from tests.test_planning_edit_engine import NOW, D, run, setup
     shown = run(setup(540))
@@ -183,7 +183,7 @@ async def test_modification_phrasings_use_short_verified_reply(text, op):
 @pytest.mark.asyncio
 async def test_skip_horse_replaces_the_horse():
     from app.usecases.plan_day import PlanDayArgs, run_plan_day
-    from app.usecases.planning.edits import activities
+    from app.usecases.planning.plan_view import activities
     from tests.planning_fakes import fair
     from tests.test_planning_edit_engine import NOW, run, setup
     st = setup(540)
@@ -203,9 +203,10 @@ def test_stay_out_late_extends_rain_plan_without_another_consent():
     from datetime import date
 
     from app.schemas.plan import Interest
-    from app.usecases.planning.edit_ops import ops_from_text, run_plan_edit
-    from app.usecases.planning.edits import activities
+    from app.usecases.planning.edit_ops import run_plan_edit
+    from app.usecases.planning.edit_read import ops_from_text
     from app.usecases.planning.engine import plan
+    from app.usecases.planning.plan_view import activities
     from tests.planning_fakes import rain
     from tests.test_planning_edit_engine import NOW, D, setup
     st = setup(540)

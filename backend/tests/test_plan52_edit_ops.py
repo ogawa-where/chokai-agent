@@ -7,8 +7,9 @@ from planning_fakes import fair
 from test_planning_edit_engine import DAY, NOW, D, run, setup
 
 from app.usecases.plan_day import PlanDayArgs, PlanTurn, plan_answer_text, run_plan_day, strip_change_log
-from app.usecases.planning.edit_ops import PlanEditOp, ops_from_text, plan_context_block, run_plan_edit
-from app.usecases.planning.edits import activities
+from app.usecases.planning.edit_ops import plan_context_block, run_plan_edit
+from app.usecases.planning.edit_read import PlanEditOp, ops_from_text
+from app.usecases.planning.plan_view import activities
 
 
 def turn(shown=None, text='', lang='ja', previous=''):
@@ -295,7 +296,7 @@ async def test_more_with_consent_repeated_preserves_plan(lang, text):
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_change_description_period_and_order(lang):
-    from app.usecases.planning.edits import describe_change
+    from app.usecases.planning.plan_view import describe_change
     before = run(setup(540), lang=lang)
     after = before.model_copy(deep=True)
     for s in after.slots:
@@ -429,7 +430,7 @@ def test_later_departure_reply_focuses_on_stop_that_no_longer_fits(lang, text):
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_move_description_only_for_period_or_order_change(lang):
-    from app.usecases.planning.edits import describe_change
+    from app.usecases.planning.plan_view import describe_change
     before = replay_shown(lang)
     after = before.model_copy(deep=True)
     rows = [s for s in after.slots if s.activity_id]

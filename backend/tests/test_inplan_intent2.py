@@ -10,7 +10,8 @@ from app.core.settings import Settings
 from app.schemas.plan import PlanPayload
 from app.usecases.chat_turn import stream_chat_turn
 from app.usecases.consultation_answers import rain_plan_answer, shown_plan_answer
-from app.usecases.planning.edit_ops import ops_from_text, run_plan_edit
+from app.usecases.planning.edit_ops import run_plan_edit
+from app.usecases.planning.edit_read import ops_from_text
 from tests.chat_fakes import ScriptedChatModel, store
 
 

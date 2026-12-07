@@ -60,7 +60,8 @@ def test_real_phrase_rebuilds():
 
 
 def test_combined_remove():
-    from app.usecases.planning.edit_ops import PlanEditOp, run_plan_edit
+    from app.usecases.planning.edit_ops import run_plan_edit
+    from app.usecases.planning.edit_read import PlanEditOp
     turn = shown_turn('')
     slot = next(s for s in turn.plan_payload.slots if s.activity_id)
     turn.user_text = f'体力に自信がないので{slot.title}は外して'
@@ -107,7 +108,8 @@ async def test_model_remove_is_delegated():
 
 
 def test_named_activity_keeps_edit():
-    from app.usecases.planning.edit_ops import PlanEditOp, run_plan_edit
+    from app.usecases.planning.edit_ops import run_plan_edit
+    from app.usecases.planning.edit_read import PlanEditOp
     turn = shown_turn('')
     slot = next(s for s in turn.plan_payload.slots if s.activity_id)
     turn.user_text = slot.title + 'は外して'

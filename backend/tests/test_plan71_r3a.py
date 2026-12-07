@@ -7,9 +7,10 @@ from test_planning_edit_engine import run, setup
 
 from app.schemas.plan import Dismissed
 from app.usecases.answer_display import clean_user_wording, preserve_answer_body
-from app.usecases.planning.edit_ops import _from_spec, run_plan_edit
-from app.usecases.planning.edits import activities, minutes
+from app.usecases.planning.edit_ops import run_plan_edit
+from app.usecases.planning.edit_read import _from_spec
 from app.usecases.planning.followup import acceptance_edit_spec, contextual_reply, proposal_reply, sunset_reply
+from app.usecases.planning.plan_view import activities, minutes
 
 
 def accept(offered, lang, spec=None):

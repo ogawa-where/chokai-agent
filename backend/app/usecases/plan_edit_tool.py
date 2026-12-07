@@ -16,7 +16,7 @@ from app.usecases.planning.dates import JST
 logger = logging.getLogger(__name__)
 
 try:
-    from app.usecases.planning.edit_ops import PlanEditOp
+    from app.usecases.planning.edit_read import PlanEditOp
 except ModuleNotFoundError as exc:
     if exc.name != 'app.usecases.planning.edit_ops':
         raise

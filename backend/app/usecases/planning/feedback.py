@@ -4,8 +4,9 @@ from datetime import datetime
 
 from app.usecases.planning.dates import JST
 from app.usecases.planning.edit_parse import explicit_operation, is_plan_question
-from app.usecases.planning.edits import activities, describe_change, push_edit, title
+from app.usecases.planning.edits import push_edit
 from app.usecases.planning.lunch import local_food
+from app.usecases.planning.plan_view import activities, describe_change, title
 from app.usecases.planning.preferences import _push_history, apply_value_words, observe
 
 PATTERNS = {

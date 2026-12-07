@@ -19,10 +19,12 @@ from app.core.settings import Settings
 from app.schemas.plan import Interest, Origin
 from app.usecases.chat_turn.plan_narration import chat_plan_text
 from app.usecases.plan_day import PlanDayArgs, PlanTurn, lunch_request, run_plan_day, strip_change_log
-from app.usecases.planning.edit_ops import near_sea, ops_from_text, run_plan_edit
+from app.usecases.planning.edit_ops import near_sea, run_plan_edit
 from app.usecases.planning.edit_parse import EditSpec
-from app.usecases.planning.edits import activities, minutes, run_edit
+from app.usecases.planning.edit_read import ops_from_text
+from app.usecases.planning.edits import run_edit
 from app.usecases.planning.engine import plan
+from app.usecases.planning.plan_view import activities, minutes
 from app.usecases.planning.preferences import observe
 
 CASE_DAY = date(2027, 10, 28)  # 台本の日付（予報の無い日。晴れの前提で組む）

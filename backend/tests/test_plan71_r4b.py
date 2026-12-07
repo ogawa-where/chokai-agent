@@ -10,7 +10,8 @@ from test_planning_edit_engine import NOW, D, run, setup
 from app.usecases import plan_day as p
 from app.usecases.i18n import t
 from app.usecases.planning.apply_args import apply_args
-from app.usecases.planning.edit_ops import ops_from_text, run_plan_edit
+from app.usecases.planning.edit_ops import run_plan_edit
+from app.usecases.planning.edit_read import ops_from_text
 from app.usecases.planning.engine import plan
 from app.usecases.planning.followup import acceptance_edit_spec
 from app.usecases.planning.turn_args import InterestChange

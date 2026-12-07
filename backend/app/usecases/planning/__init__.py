@@ -6,3 +6,7 @@ plan_day（`/chat` からプランを組む経路）の部分は、依存の向�
   上: plan_readers・run_plan_day・shown_plan_stages・plan_build_stages（組み立て。入口は usecases/plan_day.py）
 上を呼び戻す箇所（intake_turn → run_plan_day など）は、循環を避けるため関数の中で import している。
 """
+
+from app.usecases.planning import legacy
+
+legacy.install()  # 暫定：旧モジュール名の import を、いまの場所へ向ける（legacy.py の先頭に理由）

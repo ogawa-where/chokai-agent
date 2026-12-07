@@ -9,10 +9,12 @@ from test_planning_edit_engine import NOW, D
 
 from app.schemas.plan import Origin
 from app.usecases.plan_day import PlanTurn
-from app.usecases.planning.edit_ops import PlanEditOp, plan_context_block, run_plan_edit
+from app.usecases.planning.edit_ops import plan_context_block, run_plan_edit
 from app.usecases.planning.edit_parse import EditSpec
-from app.usecases.planning.edits import activities, run_edit
+from app.usecases.planning.edit_read import PlanEditOp
+from app.usecases.planning.edits import run_edit
 from app.usecases.planning.engine import plan
+from app.usecases.planning.plan_view import activities
 
 
 @pytest.fixture
@@ -102,7 +104,7 @@ def test_extend_more_two_then_repeat_twice(researcher, lang):
     assert '下の候補' not in second.change_note
     assert '16:42）では' not in second.change_note
     from app.usecases.planning.context import PlanContext
-    from app.usecases.planning.edits import clock
+    from app.usecases.planning.plan_view import clock
     effective = PlanContext.build(D, third.plan_state, NOW, wx)
     assert clock(effective.end) in third.change_note
     for p in (first, second, third):

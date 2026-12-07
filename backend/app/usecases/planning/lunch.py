@@ -31,7 +31,7 @@ def spot_open(spot: LunchSpot, ctx: PlanContext, begin: int, end: int) -> tuple[
 def on_route(payload, spot, ctx, limit=30):
     """代案は名指しによる移動上限の緩和を使わず、往路と帰路も確かめる。"""
     from app.usecases.planning.assemble import _leg
-    from app.usecases.planning.edits import minutes
+    from app.usecases.planning.plan_view import minutes
     rows = sorted(payload.slots, key=lambda s: minutes(s.start))
     lunch = next((s for s in rows if s.lunch and s.lunch.spot_id == spot.id), None)
     if not lunch:

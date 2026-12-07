@@ -13,8 +13,8 @@ from app.usecases.chat_turn import stream_chat_turn
 from app.usecases.consultation_answers import rain_plan_answer
 from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day
 from app.usecases.planning.dates import JST, parse_time_text, sun_times, weekend_choices
-from app.usecases.planning.edit_ops import ops_from_text
-from app.usecases.planning.edits import activities
+from app.usecases.planning.edit_read import ops_from_text
+from app.usecases.planning.plan_view import activities
 
 D = get_planning_data()
 NOW = datetime(2026, 11, 8, 12, tzinfo=JST)
