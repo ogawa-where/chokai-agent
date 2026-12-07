@@ -201,7 +201,7 @@ async def test_snapshot_stores_only_relevant_action_fields():
     user = await repos.create_user('ABCDEFGH', '花子', 'ja')
     prep = await conversations.prepare_turn(repos, user, None, '予定', NOW)
     payload = plan(state(DAY), NOW, fair(DAY))
-    snap = await conversations.record_plan(repos, prep, payload, trigger='recompute',
+    snap = await conversations.record_plan(repos, prep, payload, trigger='plan',
                 action=PlanAction(kind='recompute', value='unused', chip_id='unused'))
     assert snap.action == {'kind':'recompute'}
 
