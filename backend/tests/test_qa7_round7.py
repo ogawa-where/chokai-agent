@@ -132,10 +132,10 @@ async def test_round7_answers_do_not_call_external_services(monkeypatch, text):
     import httpx
 
     from app.usecases import chat_turn
-    from app.usecases.chat_turn import models
+    from app.usecases.chat_turn import llm_factory
     def forbidden(*args, **kwargs):
         raise AssertionError('Round 7 information answer must stay offline')
-    monkeypatch.setattr(models, 'build_llm', forbidden)
+    monkeypatch.setattr(llm_factory, 'build_llm', forbidden)
     monkeypatch.setattr(httpx.AsyncClient, 'send', forbidden)
     t = PlanTurn(user_text=text, now=datetime(2026, 11, 8, 12, tzinfo=JST), lang='en' if text.isascii() else 'ja')
     events = [e async for e in chat_turn.stream_chat_turn([{'role':'user','content':text}], plan_turn=t, settings=Settings(osrm_enabled=False))]

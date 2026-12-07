@@ -363,13 +363,13 @@ async def test_empty_answer_falls_back_to_fixed_message(store):
     llm = ScriptedChatModel(script=[{"content": "\n"}])  # 空白だけの本文＝実質空
     events = await collect(messages=[{"role": "user", "content": "15時に着いたけど入れる？"}],
                            llm=llm, settings=Settings(force_first_tool_call=False), store=store)
-    from app.usecases.chat_turn.constants import EMPTY_ANSWER
+    from app.usecases.chat_turn.events import EMPTY_ANSWER
     assert kinds(events)[-1] == "done"
     assert only(events, "token")[-1]["text"] == EMPTY_ANSWER
 
 
 def test_llm_extra_body_disables_thinking_by_default():
-    from app.usecases.chat_turn.models import llm_extra_body
+    from app.usecases.chat_turn.llm_factory import llm_extra_body
     body = llm_extra_body(Settings())
     assert body["chat_template_kwargs"] == {"enable_thinking": False}
     assert body["top_k"] == 20 and "reasoning_effort" not in body

@@ -64,7 +64,7 @@ async def answer_from_shown_plan(ctx: TurnContext) -> AsyncIterator[dict]:
         yield done_event()
 
 
-async def rebuild_for_area_change(ctx: TurnContext) -> AsyncIterator[dict]:
+async def apply_area_request(ctx: TurnContext) -> AsyncIterator[dict]:
     """「〇〇エリアにして」でプランを組み直す。プランが無いときは、言われた地域を条件に入れるだけ。"""
     turn, settings = ctx.turn, ctx.settings
     area_data = get_planning_data(settings)

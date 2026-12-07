@@ -11,6 +11,7 @@ from typing import Literal
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from app.schemas.plan import PlanPayload, QuestionCandidate
+from app.usecases import llm_pool
 from app.usecases.chat_limit import llm_slot
 from app.usecases.i18n import t
 from app.usecases.one_question import keep_first_question
@@ -209,8 +210,7 @@ async def finalize_question(payload: PlanPayload, *, settings, lang, replan, llm
 
 
 async def write_question(payload, settings, lang, replan):
-    from app.usecases.chat_turn import build_writer_llm
-    llm = build_writer_llm(settings) if settings.question_writer and payload.question_candidates else None
+    llm = llm_pool.build_writer_llm(settings) if settings.question_writer and payload.question_candidates else None
     return (await finalize_question(payload, settings=settings, lang=lang, replan=replan, llm=llm))[0]
 
 

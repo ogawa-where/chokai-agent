@@ -13,8 +13,8 @@ from app.usecases.planning.edit_parse import quoted_question
 from app.usecases.planning.feedback import eligible, read_preferences
 
 
-async def read_intent(ctx: TurnContext) -> AsyncIterator[dict]:
-    """好みの発話か・質問かの判定（ctx.preference_keys・ctx.llm_question）。食い違いは intent_disagreement で流す。"""
+async def judge_intent(ctx: TurnContext) -> AsyncIterator[dict]:
+    """好みの発話か・質問かを判定する（ctx.preference_keys・ctx.llm_question）。食い違いは intent_disagreement で流す。"""
     turn, settings = ctx.turn, ctx.settings
     shown_feedback = turn.latest or turn.plan_payload
     feedback_available = bool(shown_feedback and shown_feedback.status == 'ok' and not turn.ask_only and eligible(turn.user_text))

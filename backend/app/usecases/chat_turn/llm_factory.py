@@ -36,15 +36,6 @@ def build_rewrite_llm(settings: Settings):
     )
 
 
-def build_writer_llm(settings: Settings):
-    """問いを選び言う短い呼び出し。思考とストリーミングは使わない。"""
-    return build_endpoint_model(settings,
-        temperature=settings.question_writer_temperature,
-        max_tokens=200, timeout=settings.question_writer_timeout_s, streaming=False,
-        extra_body={"chat_template_kwargs": {"enable_thinking": False}},
-    )
-
-
 def llm_extra_body(settings: Settings) -> dict:
     """vLLM 固有の生成パラメータ（OpenAI 標準にないもの）。
 

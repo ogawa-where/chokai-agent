@@ -1,4 +1,7 @@
-"""発話がプランの編集の依頼か（edit_requested）と、「変えました」と言う文の判定。"""
+"""発話がプランの編集の依頼か（edit_requested）の判定。
+
+チャットのルーティング（chat_turn）と意図の規則判定（intent_router）の両方が使うため、どちらにも属さない置き場所に置く。
+"""
 from __future__ import annotations
 
 import logging
@@ -22,12 +25,8 @@ logger = logging.getLogger(__name__)
 _EDIT_CUES = re.compile(r'増や|減ら|少なく|多く|もっと|いっぱい|たくさん|遅く|早く|出発|帰り|帰着|お昼|昼食|ランチ|外し|入れ|替え|変え|移し|延ば|縮め|\b(?:more|fewer|less|later|earlier|leave|start|back|lunch|add|remove|drop|swap|replace|move|extend)\b', re.I)
 
 
-CLAIMS_CHANGE = re.compile(
-    r'(?:並べ直|入れ替え|入れ直|組み直|移(?:し|動)|替え|換え|変え|外し|入れ|足し|追加|更新|直し)(?:ます|ました|ますね|ておきます|ておきました)'
-    r"|\b(?:I(?:'ll| will|'ve| have)?|Let me)\s+(?:re-?order|re-?arrange|move|swap|replace|remove|add|update|change|put)\b", re.I)
-
-
 def edit_requested(turn):
+    """発話がプランの編集の依頼か（質問・条件の言い直し・プランへの感想は除く）。"""
     if condition_only(turn.user_text) and not plan_day_module.is_question(turn.user_text):
         return False
     if is_plan_question(turn.user_text) or is_plan_reflection(turn.user_text):

@@ -528,11 +528,11 @@ def test_placeless_clarification_from_dictionary():
 
 def test_chat_fallbacks_from_dictionary():
     from app.usecases import chat_turn
-    from app.usecases.chat_turn import constants
+    from app.usecases.chat_turn import events
 
-    assert tr("answer.no_grounded") == constants.NO_GROUNDED_ANSWER
-    assert tr("answer.no_grounded", "en") == constants.NO_GROUNDED_ANSWER_EN
-    assert tr("answer.empty", "en") == constants.EMPTY_ANSWER_EN
+    assert tr("answer.no_grounded") == events.NO_GROUNDED_ANSWER
+    assert tr("answer.no_grounded", "en") == events.NO_GROUNDED_ANSWER_EN
+    assert tr("answer.empty", "en") == events.EMPTY_ANSWER_EN
 
 
 

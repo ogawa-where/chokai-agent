@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import time
 from collections.abc import AsyncIterator
 from typing import Any, cast
@@ -24,10 +25,15 @@ from app.usecases.answer_display import (
 )
 from app.usecases.chat_turn import answer_repair, caveat_notes, plan_narration, recheck, sources
 from app.usecases.chat_turn.agent_run import AgentRun
-from app.usecases.chat_turn.constants import EMPTY_ANSWER, EMPTY_ANSWER_EN, NO_GROUNDED_ANSWER, NO_GROUNDED_ANSWER_EN
 from app.usecases.chat_turn.context import assistant_texts
-from app.usecases.chat_turn.edit_cues import CLAIMS_CHANGE
-from app.usecases.chat_turn.events import sse_event, tool_start_event
+from app.usecases.chat_turn.events import (
+    EMPTY_ANSWER,
+    EMPTY_ANSWER_EN,
+    NO_GROUNDED_ANSWER,
+    NO_GROUNDED_ANSWER_EN,
+    sse_event,
+    tool_start_event,
+)
 from app.usecases.chat_turn.tool_trace import extract_citations, grounding_text, summarize_tool_output
 from app.usecases.conversation_memory import (
     activity_hint_known,
@@ -51,6 +57,11 @@ from app.usecases.question_writer import plan_event_data
 from app.usecases.tools import SEARCH_TOOL_NAMES
 
 logger = logging.getLogger(__name__)
+
+# プランを変えていないのに「並べ直します」のように変えたと言う文（settle_plan_turn が止める）
+CLAIMS_CHANGE = re.compile(
+    r'(?:並べ直|入れ替え|入れ直|組み直|移(?:し|動)|替え|換え|変え|外し|入れ|足し|追加|更新|直し)(?:ます|ました|ますね|ておきます|ておきました)'
+    r"|\b(?:I(?:'ll| will|'ve| have)?|Let me)\s+(?:re-?order|re-?arrange|move|swap|replace|remove|add|update|change|put)\b", re.I)
 
 
 async def settle_plan_turn(run: AgentRun) -> AsyncIterator[dict]:

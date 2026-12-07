@@ -28,7 +28,7 @@ from app.usecases.answer_check import (
     repair_deterministic,
 )
 from app.usecases.chat_turn.answer_repair import repair_turn_answer
-from app.usecases.chat_turn.constants import NO_GROUNDED_ANSWER
+from app.usecases.chat_turn.events import NO_GROUNDED_ANSWER
 from app.usecases.plan_day import PlanTurn, asks_fact_beyond_plan, plan_answer_text
 from app.usecases.planning.engine import plan
 from app.usecases.tools import ToolContext, focus_terms, promote_covering_hit, use_tool_context

@@ -166,7 +166,8 @@ async def test_cancel_releases_turn():
 async def test_langchain_bound_model_uses_selected_client(monkeypatch):
     from openai import AsyncOpenAI
 
-    from app.usecases.chat_turn import build_llm, build_writer_llm
+    from app.usecases.chat_turn import build_llm
+    from app.usecases.llm_pool import build_writer_llm
     hosts = []
     def respond(request):
         hosts.append(request.url.host)

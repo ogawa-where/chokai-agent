@@ -18,7 +18,7 @@ import sim_intake as si
 from app.core.settings import get_settings
 from app.schemas.plan import PlanState
 from app.usecases import question_writer as qw
-from app.usecases.chat_turn import build_writer_llm
+from app.usecases.llm_pool import build_writer_llm
 from app.usecases.planning.engine import plan
 
 
