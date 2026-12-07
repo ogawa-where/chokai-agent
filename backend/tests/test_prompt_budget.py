@@ -92,7 +92,7 @@ def test_plan_shown_prompt_budget():
 
 def test_worst_case_total_budget():
     from app.schemas.chat import ChatMessage
-    from app.usecases.conversations import HISTORY_MAX_CHARS, trim_history
+    from app.usecases.turn_prep import HISTORY_MAX_CHARS, trim_history
     tok = _tokenizer()
     settings = get_settings()
     def tokens(text):

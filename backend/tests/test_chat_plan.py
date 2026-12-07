@@ -875,7 +875,7 @@ async def _english_script(*, without_llm_args: bool):
     from datetime import datetime
 
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases import accounts, conversations
+    from app.usecases import accounts, conversations, turn_prep
     from app.usecases.planning.dates import JST
 
     now = datetime(2026, 10, 18, 10, 0, tzinfo=JST)
@@ -901,7 +901,7 @@ async def _english_script(*, without_llm_args: bool):
     ]
     conv_id = None
     for index, (utterance, args) in enumerate(zip(utterances, arguments, strict=True), 1):
-        prep = await conversations.prepare_turn(repos, user, conv_id, utterance, now)
+        prep = await turn_prep.prepare_turn(repos, user, conv_id, utterance, now)
         conv_id = prep.conversation.id
         before = prep.plan_payload.model_dump(mode="json") if prep.plan_payload else None
         snapshots_before = await repos.list_snapshots(conv_id)
@@ -963,9 +963,9 @@ async def _english_script(*, without_llm_args: bool):
         # router と同じ保存判定を使う。質問と別日の勧めでは snapshot・嗜好を増やさない。
         for p in plans:
             payload = PlanPayload.model_validate(p)
-            if conversations.should_record_plan(prep, payload):
-                await conversations.record_plan(repos, prep, payload, trigger="chat")
-        await conversations.record_answer(repos, prep, text, only(events, "done")[0])
+            if turn_prep.should_record_plan(prep, payload):
+                await turn_prep.record_plan(repos, prep, payload, trigger="chat")
+        await turn_prep.record_answer(repos, prep, text, only(events, "done")[0])
         snapshots_after = await repos.list_snapshots(conv_id)
         if index <= 3:
             assert len(snapshots_after) == len(snapshots_before) + 1

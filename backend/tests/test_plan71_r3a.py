@@ -18,7 +18,7 @@ def accept(offered, lang, spec=None):
     assert spec is not None
     t = turn(shown=offered, text=text, lang=lang)
     result = run_plan_edit([_from_spec(spec)], t, user_text=text)
-    # UI のボタンは conversations.apply_plan_action から run_edit を使う。
+    # UI のボタンは plan_action.apply_plan_action から run_edit を使う。
     from test_planning_edit_engine import D
 
     from app.usecases.planning.edits import run_edit

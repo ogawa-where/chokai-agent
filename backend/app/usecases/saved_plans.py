@@ -15,7 +15,7 @@ from datetime import datetime
 from app.catalog.activity_store import get_planning_data
 from app.core.errors import ChokaiError
 from app.crud.repos import Repos, SavedPlanRow, SnapshotRow, UserRow
-from app.schemas.plan import PlanPayload
+from app.schemas.plan import PlanPayload, Slot
 from app.usecases.conversations import ConversationNotFound, SnapshotNotFound, get_own_snapshot
 from app.usecases.event_log import add_event_quietly
 from app.usecases.i18n import T as I18N
@@ -33,11 +33,11 @@ class NotSavable(ChokaiError, ValueError):
     """status が ok でない（need_date・day_over）プランは登録できない（routers は 422）。"""
 
 
-class SavedNotFound(LookupError):
+class SavedPlanNotFound(ChokaiError, LookupError):
     """登録が無い・他人のもの（routers は 404。削除済みは復元のときだけ通す）。"""
 
 
-class DuplicateSaved(Exception):
+class DuplicateSavedPlan(ChokaiError):
     """復元しようとした登録と同じ内容が、すでに登録されている（routers は 409）。"""
 
 
@@ -55,7 +55,7 @@ class SavedView:
     payload: dict
 
 
-def _activities(payload: PlanPayload):
+def _activities(payload: PlanPayload) -> list[Slot]:
     """体験の枠を slot 順（午前→昼→午後）、同じ枠では order_in_slot 順に。"""
     acts = [s for s in payload.slots if s.kind == "activity"]
     return sorted(acts, key=lambda s: (SLOT_ORDER[s.slot], s.order_in_slot))
@@ -201,14 +201,17 @@ async def delete(repos: Repos, user: UserRow, saved_id: int, now: datetime) -> S
 
 
 async def rename(repos: Repos, user: UserRow, saved_id: int, *, title: str | None, restore: bool) -> None:
-    """題の変更・復元。他人・無い id は SavedNotFound（削除済みは復元のときだけ通す）。同じ内容の登録があれば復元は DuplicateSaved。"""
+    """題の変更・復元。他人・無い id は SavedPlanNotFound（削除済みは復元のときだけ通す）。同じ内容の登録があれば復元は DuplicateSavedPlan。"""
     row = await repos.get_saved(saved_id)
     if row is None or row.user_id != user.id or (row.deleted_at is not None and not restore):
-        raise SavedNotFound(saved_id)
+        raise SavedPlanNotFound(saved_id)
     if restore:
         existing = await repos.find_saved_by_hash(user.id, row.content_hash)
         if existing is not None and existing.id != saved_id:
-            raise DuplicateSaved(saved_id)
-        await repos.restore_saved(saved_id)
-    if title is not None:
-        await repos.rename_saved(saved_id, title.strip())
+            raise DuplicateSavedPlan(saved_id)
+    # 復元と題の変更は 1 つのトランザクション（復元だけ入って題が古いままの状態を残さない）
+    async with repos.transaction() as tx:
+        if restore:
+            await tx.restore_saved(saved_id)
+        if title is not None:
+            await tx.rename_saved(saved_id, title.strip())

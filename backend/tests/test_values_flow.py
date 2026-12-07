@@ -9,7 +9,7 @@ import pytest
 from app.catalog.activity_store import get_planning_data
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import VALUE_IDS, PlanAction, PlanPayload, PlanState
-from app.usecases import conversations
+from app.usecases import conversations, plan_action, snapshot_store
 from app.usecases import experiment_export as export
 from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day, value_mentions
 from app.usecases.planning.apply_args import apply_args
@@ -127,7 +127,7 @@ def test_period_carry_through_values_and_cards():
 
 def test_trace_values_does_not_search():
     p = chat()
-    rows = conversations.plan_action_trace(p, None, None, True, now=NOW)
+    rows = plan_action.plan_action_trace(p, None, None, True, now=NOW)
     assert 'experience' not in [r.key for r in rows]
     assert 'next_question' in [r.key for r in rows]
 
@@ -139,10 +139,10 @@ def test_snapshot_events_export_and_csv(tmp_path):
         repos = MemoryRepos()
         user = await repos.create_user('032', '032', 'ja')
         conv = await repos.create_conversation(user.id, 'Trip')
-        await conversations._save_snapshot(repos, user.id, conv.id, p, 'chat', None, None)
+        await snapshot_store.save_snapshot(repos, user.id, conv.id, p, 'chat', None, None)
         action = PlanAction(kind='set_condition', key='values', value='view,rest')
         cards = plan(p.plan_state, NOW, fair(DAY), action, data=D)
-        await conversations._save_snapshot(repos, user.id, conv.id, cards, 'plan', action, None, answer_via='tap')
+        await snapshot_store.save_snapshot(repos, user.id, conv.id, cards, 'plan', action, None, answer_via='tap')
         st = cards.plan_state.model_copy(deep=True)
         st.conditions.visit_date.value = DAY
         st.conditions.start_time.value = 600
@@ -154,7 +154,7 @@ def test_snapshot_events_export_and_csv(tmp_path):
         for slot in ok.slots:
             if slot.activity_id:
                 slot.value_tags = D.value_tags[slot.activity_id]
-        await conversations._save_snapshot(repos, user.id, conv.id, ok, 'chat', None, None)
+        await snapshot_store.save_snapshot(repos, user.id, conv.id, ok, 'chat', None, None)
         d = await export.load_participant(repos, user)
         row = export.participant_row(d)
         assert row['values_selected'] == 'view;rest' and row['values_selected_via'] == 'tap'

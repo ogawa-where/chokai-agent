@@ -13,8 +13,8 @@ import pytest
 
 from app.core.settings import get_settings
 from app.routers import chat as chat_router
-from app.usecases import conversations
-from tests.test_conversations import (  # noqa: F401 - fixture
+from app.usecases import conversations, turn_prep
+from tests.test_conversations import (
     DONE,
     T0,
     _payload,
@@ -34,7 +34,7 @@ async def _roles(repos, prep) -> list[str]:
 async def test_close_after_done_saves_the_answer_once_and_no_cancelled_anchor(repos, scripted):
     """答えを保存して done を流した後に切断しても、「途中の答え」を足さない（assistant は 1 件）。"""
     user = await _user(repos)
-    prep = await conversations.prepare_turn(repos, user, None, "plan", T0)
+    prep = await turn_prep.prepare_turn(repos, user, None, "plan", T0)
     payload = _payload()
     _, script = scripted
     script.append([{"event": "plan", "data": payload.model_dump(mode="json")},
@@ -57,14 +57,14 @@ async def test_close_after_done_saves_the_answer_once_and_no_cancelled_anchor(re
 async def test_failed_answer_save_keeps_the_snapshot_and_reports_an_error(repos, scripted):
     """答えの保存が失敗すると error イベントで打ち切る。plan で確定した snapshot はそのまま残り、assistant は残らない。"""
     user = await _user(repos)
-    prep = await conversations.prepare_turn(repos, user, None, "plan", T0)
+    prep = await turn_prep.prepare_turn(repos, user, None, "plan", T0)
     _, script = scripted
     script.append([{"event": "plan", "data": _payload().model_dump(mode="json")}, DONE])
 
     async def broken(*args, **kwargs):
         raise RuntimeError("db down")
 
-    with patch.object(conversations, "record_answer", broken):
+    with patch.object(turn_prep, "record_answer", broken):
         chunks = [parse_sse(c)[0] async for c in chat_router._sse_stream(repos, prep, get_settings())]
     assert [name for name, _ in chunks] == ["turn", "plan", "error"]
     assert chunks[-1][1]["code"] == "generic" and chunks[-1][1]["recoverable"] is True
@@ -76,14 +76,14 @@ async def test_failed_answer_save_keeps_the_snapshot_and_reports_an_error(repos,
 async def test_failed_plan_save_leaves_neither_snapshot_nor_answer(repos, scripted):
     """プランの保存が失敗すると、その plan イベントを流さずに打ち切る。snapshot も assistant も残らない。"""
     user = await _user(repos)
-    prep = await conversations.prepare_turn(repos, user, None, "plan", T0)
+    prep = await turn_prep.prepare_turn(repos, user, None, "plan", T0)
     _, script = scripted
     script.append([{"event": "plan", "data": _payload().model_dump(mode="json")}, DONE])
 
     async def broken(*args, **kwargs):
         raise RuntimeError("db down")
 
-    with patch.object(conversations, "record_plan", broken):
+    with patch.object(turn_prep, "record_plan", broken):
         chunks = [parse_sse(c)[0] async for c in chat_router._sse_stream(repos, prep, get_settings())]
     assert [name for name, _ in chunks] == ["turn", "error"]
     assert await repos.list_snapshots(prep.conversation.id) == []
@@ -95,7 +95,7 @@ async def test_cancel_after_the_plan_but_before_any_text_saves_only_the_anchor(r
     """plan を流した後のキャンセル（本文なし）は、プランの要約文を「途中の答え」として 1 件だけ保存する。"""
     from app.usecases.plan_day import plan_answer_text
     user = await _user(repos)
-    prep = await conversations.prepare_turn(repos, user, None, "plan", T0)
+    prep = await turn_prep.prepare_turn(repos, user, None, "plan", T0)
     payload = _payload()
 
     async def events(*args, **kwargs):

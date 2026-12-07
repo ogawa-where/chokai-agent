@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime, timedelta, timezone
 
 import pytest
@@ -20,7 +21,7 @@ from app.crud.repos_memory import MemoryRepos
 from app.main import create_app
 from app.routers import chat as chat_router
 from app.schemas.plan import PlanPayload, PlanState
-from app.usecases import accounts, conversations
+from app.usecases import accounts, conversations, plan_action, turn_prep, user_preferences
 from app.usecases.planning.engine import attach_dismissed, plan
 from app.usecases.state_merge import split_state
 from tests.planning_fakes import NOW, fair, state
@@ -55,7 +56,7 @@ def fixed_build_plan(monkeypatch):
     async def fake_build_plan(st, action=None, *, now=None, settings=None, lang="ja"):
         return attach_dismissed(plan(st, NOW, fair(DAY), action, data=data, lang=lang), data, lang)
 
-    monkeypatch.setattr(conversations, "build_plan", fake_build_plan)
+    monkeypatch.setattr(plan_action, "build_plan", fake_build_plan)
 
 
 def _register(client, name: str = "はるか") -> dict:
@@ -127,7 +128,7 @@ def _plan_turn_events(payload: PlanPayload) -> list[dict]:
 async def test_prepare_turn_creates_a_conversation_with_title_and_one_user_message(repos):
     user = await _user(repos)
     text = "鳥海山の近くで子どもと楽しめるところを教えてください。できれば水辺がいいです"
-    prep = await conversations.prepare_turn(repos, user, None, text, T0)
+    prep = await turn_prep.prepare_turn(repos, user, None, text, T0)
     assert prep.conversation.user_id == user.id
     assert prep.conversation.title == text[:30]
     assert [(m.role, m.content) for m in prep.messages] == [("user", text)]
@@ -140,8 +141,8 @@ async def test_prepare_turn_creates_a_conversation_with_title_and_one_user_messa
 @pytest.mark.asyncio
 async def test_prepare_turn_plan_state_carries_preferences(repos):
     user = await _user(repos)
-    await accounts.set_onboarding_interests(repos, user.id, ["water"])
-    prep = await conversations.prepare_turn(repos, user, None, "どこがいい？", T0)
+    await user_preferences.set_onboarding_interests(repos, user.id, ["water"])
+    prep = await turn_prep.prepare_turn(repos, user, None, "どこがいい？", T0)
     assert prep.plan_state is not None
     assert "water" in prep.plan_state.interests
 
@@ -150,10 +151,10 @@ async def test_prepare_turn_plan_state_carries_preferences(repos):
 async def test_prepare_turn_merges_latest_snapshot_and_preferences(repos):
     """旧 test_plan_state_is_passed_through の移し替え：会話の最新 snapshot の state が usecase へ渡る。"""
     user = await _user(repos)
-    first = await conversations.prepare_turn(repos, user, None, "10月18日に", T0)
-    await conversations.record_plan(repos, first, _payload(state(DAY, has_car=False)), trigger="chat")
-    await accounts.set_onboarding_interests(repos, user.id, ["food"])
-    prep = await conversations.prepare_turn(repos, user, first.conversation.id, "もっと楽にして", T0)
+    first = await turn_prep.prepare_turn(repos, user, None, "10月18日に", T0)
+    await turn_prep.record_plan(repos, first, _payload(state(DAY, has_car=False)), trigger="chat")
+    await user_preferences.set_onboarding_interests(repos, user.id, ["food"])
+    prep = await turn_prep.prepare_turn(repos, user, first.conversation.id, "もっと楽にして", T0)
     assert prep.conversation.id == first.conversation.id
     assert prep.plan_state.conditions.visit_date.value == DAY
     assert prep.plan_state.conditions.has_car.value is False
@@ -167,8 +168,8 @@ async def test_prepare_turn_trims_to_20_turns_and_starts_with_user(repos):
     for i in range(21):
         await repos.add_message(conv.id, "user", f"質問{i}", {})
         await repos.add_message(conv.id, "assistant", f"答え{i}", {})
-    prep = await conversations.prepare_turn(repos, user, conv.id, "新しい質問", T0)
-    assert len(prep.messages) <= 2 * conversations.HISTORY_MAX_TURNS
+    prep = await turn_prep.prepare_turn(repos, user, conv.id, "新しい質問", T0)
+    assert len(prep.messages) <= 2 * turn_prep.HISTORY_MAX_TURNS
     assert prep.messages[0].role == "user"
     assert prep.messages[-1].content == "新しい質問"
     assert "質問0" not in [m.content for m in prep.messages]
@@ -182,8 +183,8 @@ async def test_prepare_turn_trims_by_chars(repos):
     for _ in range(3):
         await repos.add_message(conv.id, "user", "あ" * 10_000, {})
         await repos.add_message(conv.id, "assistant", "い" * 10_000, {})
-    prep = await conversations.prepare_turn(repos, user, conv.id, "最後", T0)
-    assert sum(len(m.content) for m in prep.messages) <= conversations.HISTORY_MAX_CHARS
+    prep = await turn_prep.prepare_turn(repos, user, conv.id, "最後", T0)
+    assert sum(len(m.content) for m in prep.messages) <= turn_prep.HISTORY_MAX_CHARS
     assert prep.messages[0].role == "user" and prep.messages[-1].content == "最後"
 
 
@@ -194,7 +195,7 @@ async def test_prepare_turn_merges_consecutive_same_role(repos):
     await repos.add_message(conv.id, "user", "10月18日に", {})
     await repos.add_message(conv.id, "assistant", "組みました", {})
     await repos.add_message(conv.id, "user", "（プランを更新しました：水辺を多めにしました）", {"kind": "plan_note"})
-    prep = await conversations.prepare_turn(repos, user, conv.id, "駐車場は？", T0)
+    prep = await turn_prep.prepare_turn(repos, user, conv.id, "駐車場は？", T0)
     assert [m.role for m in prep.messages] == ["user", "assistant", "user"]
     assert prep.messages[-1].content == "（プランを更新しました：水辺を多めにしました）\n駐車場は？"
 
@@ -205,7 +206,7 @@ async def test_prepare_turn_rejects_another_users_conversation(repos):
     other = await _user(repos, "B")
     conv = await repos.create_conversation(owner.id, "t")
     with pytest.raises(conversations.ConversationNotFound):
-        await conversations.prepare_turn(repos, other, conv.id, "x", T0)
+        await turn_prep.prepare_turn(repos, other, conv.id, "x", T0)
     assert await repos.list_messages(conv.id) == []
 
 
@@ -381,6 +382,12 @@ def _failing_client(exc: Exception):
         def __getattribute__(self, name):
             attr = super().__getattribute__(name)
             if not name.startswith("_") and callable(attr) and super().__getattribute__("fail"):
+                if name == "transaction":  # transaction() は非同期のコンテキストマネージャ：入る時点で失敗する（接続できない）
+                    @asynccontextmanager
+                    async def broken_tx():
+                        raise exc
+                        yield
+                    return broken_tx
                 async def broken(*a, **kw):
                     raise exc
                 return broken
@@ -473,9 +480,9 @@ def test_plan_note_without_change_note(client, repos, scripted):
 
 
 def test_plan_note_text_trims_and_skips_blank():
-    assert conversations.plan_note_text(None) is None
-    assert conversations.plan_note_text("  \n") is None
-    assert conversations.plan_note_text(" 水辺を増やしました ") == "（プランを更新しました：水辺を増やしました）"
+    assert plan_action.plan_note_text(None) is None
+    assert plan_action.plan_note_text("  \n") is None
+    assert plan_action.plan_note_text(" 水辺を増やしました ") == "（プランを更新しました：水辺を増やしました）"
 
 
 def test_preferences_carry_over_to_another_conversation(client, repos, scripted):
@@ -619,7 +626,7 @@ async def test_prepare_turn_ignores_a_snapshot_payload_it_cannot_read(repos):
     user = await _user(repos)
     conv = await repos.create_conversation(user.id, "t")
     await repos.add_snapshot(conv.id, {"broken": True}, {}, None, "chat", None)
-    prep = await conversations.prepare_turn(repos, user, conv.id, "こんにちは", T0)
+    prep = await turn_prep.prepare_turn(repos, user, conv.id, "こんにちは", T0)
     assert prep.plan_payload is None
     assert prep.messages[-1].content == "こんにちは"
 
@@ -874,21 +881,21 @@ async def test_set_conditions_usecase_atomic_save(repos, monkeypatch):
     user = await _user(repos)
     conv = await repos.create_conversation(user.id, "条件のテスト")
     from app.core.settings import Settings
-    await conversations.apply_plan_action(repos, user, conv.id, None, T0,
+    await plan_action.apply_plan_action(repos, user, conv.id, None, T0,
                                          settings=Settings(intake_questions=False))
     before = await repos.list_snapshots(conv.id)
     repos._events.clear()
-    build = conversations.build_plan
+    build = plan_action.build_plan
     calls = []
 
     async def counted(*args, **kwargs):
         calls.append(True)
         return await build(*args, **kwargs)
 
-    monkeypatch.setattr(conversations, "build_plan", counted)
+    monkeypatch.setattr(plan_action, "build_plan", counted)
     action = PlanAction(kind="set_conditions", items=[
         {"key": "party_size", "value": 4}, {"key": "youngest", "value": "preschool"}])
-    payload, snap = await conversations.apply_plan_action(repos, user, conv.id, action, T0)
+    payload, snap = await plan_action.apply_plan_action(repos, user, conv.id, action, T0)
     assert len(calls) == 1
     assert len(await repos.list_snapshots(conv.id)) == len(before) + 1
     assert len(repos._events) == 1
@@ -903,7 +910,7 @@ async def test_set_conditions_usecase_atomic_save(repos, monkeypatch):
     prefs = await repos.get_preferences(user.id)
     events = list(repos._events)
     with pytest.raises(ActionError):
-        await conversations.apply_plan_action(repos, user, conv.id, PlanAction(kind="set_conditions", items=[
+        await plan_action.apply_plan_action(repos, user, conv.id, PlanAction(kind="set_conditions", items=[
             {"key": "party_size", "value": 5}, {"key": "invalid", "value": True}]), T0)
     assert await repos.list_snapshots(conv.id) == snapshots
     assert await repos.get_preferences(user.id) == prefs
@@ -917,7 +924,7 @@ async def test_cancelled_plan_stream_keeps_durable_anchor(repos, scripted, endin
     from app.core.settings import get_settings
     from app.usecases.plan_day import plan_answer_text
     user = await _user(repos)
-    prep = await conversations.prepare_turn(repos, user, None, 'plan', T0)
+    prep = await turn_prep.prepare_turn(repos, user, None, 'plan', T0)
     payload = _payload()
 
     async def events(*args, **kwargs):
@@ -952,7 +959,7 @@ async def test_cancelled_plan_stream_keeps_durable_anchor(repos, scripted, endin
 async def test_closed_stream_without_plan_saves_no_answer(repos, scripted):
     from app.core.settings import get_settings
     user = await _user(repos)
-    prep = await conversations.prepare_turn(repos, user, None, 'hello', T0)
+    prep = await turn_prep.prepare_turn(repos, user, None, 'hello', T0)
     stream = chat_router._sse_stream(repos, prep, get_settings())
     await anext(stream)
     await anext(stream)
@@ -985,7 +992,7 @@ CLIENT_TURN_ID = '12345678-1234-1234-1234-123456789abc'
 @pytest.mark.asyncio
 async def test_prepare_turn_stores_optional_client_turn_id(repos):
     user = await _user(repos)
-    prep = await conversations.prepare_turn(repos, user, None, 'hello', T0,
+    prep = await turn_prep.prepare_turn(repos, user, None, 'hello', T0,
                                             client_turn_id=CLIENT_TURN_ID)
     rows = await repos.list_messages(prep.conversation.id)
     assert rows[0].meta == {'client_turn_id': CLIENT_TURN_ID}
@@ -1025,7 +1032,7 @@ async def test_client_cancel_http_auth_and_idempotence(repos):
         response = await client.post('/auth/register', json={'display_name': 'Test'})
         assert response.status_code == 200
         user = await repos.get_user_by_login(response.json()['login_id'])
-        prep = await conversations.prepare_turn(repos, user, None, 'hello', T0,
+        prep = await turn_prep.prepare_turn(repos, user, None, 'hello', T0,
                                                 client_turn_id=CLIENT_TURN_ID)
         assert (await client.post('/conversations/cancel', json=body)).json() == {'deleted': True, 'pending': False}
         assert await repos.list_messages(prep.conversation.id) == []
@@ -1134,11 +1141,11 @@ async def test_pending_cancel_expiry_and_user_scope(repos, monkeypatch):
     user = await _user(repos)
     other = await _user(repos, 'Other')
     assert await conversations.cancel_client_turn(repos, user, CLIENT_TURN_ID) == (False, True)
-    prep = await conversations.prepare_turn(repos, other, None, 'other', T0,
+    prep = await turn_prep.prepare_turn(repos, other, None, 'other', T0,
                                             client_turn_id=CLIENT_TURN_ID)
     assert len(await repos.list_messages(prep.conversation.id)) == 1
     clock[0] += 600
-    prep = await conversations.prepare_turn(repos, user, None, 'normal', T0,
+    prep = await turn_prep.prepare_turn(repos, user, None, 'normal', T0,
                                             client_turn_id=CLIENT_TURN_ID)
     assert len(await repos.list_messages(prep.conversation.id)) == 1
     assert not conversations._cancelled_turns
@@ -1150,7 +1157,7 @@ async def test_prepare_turn_consumes_early_cancel(repos):
     conv = await repos.create_conversation(user.id, 'Trip')
     assert await conversations.cancel_client_turn(repos, user, CLIENT_TURN_ID) == (False, True)
     with pytest.raises(conversations.TurnCancelled):
-        await conversations.prepare_turn(repos, user, conv.id, 'original', T0,
+        await turn_prep.prepare_turn(repos, user, conv.id, 'original', T0,
                                          client_turn_id=CLIENT_TURN_ID)
     assert await repos.list_messages(conv.id) == []
     assert not conversations._cancelled_turns
@@ -1261,9 +1268,9 @@ async def test_prepare_precreated_title_only_changes_before_first_user_message(r
     # assistant だけの履歴でも、最初の利用者の発話を題にする。
     await repos.add_message(conv.id, "assistant", "こんにちは", {})
     text = "鳥海山の近くで子どもと楽しめるところを教えてください。水辺がいいです"
-    prep = await conversations.prepare_turn(repos, user, conv.id, text, T0)
+    prep = await turn_prep.prepare_turn(repos, user, conv.id, text, T0)
     assert prep.conversation.title == text[:30]
-    prep = await conversations.prepare_turn(repos, user, conv.id, "次の質問", T0)
+    prep = await turn_prep.prepare_turn(repos, user, conv.id, "次の質問", T0)
     assert prep.conversation.title == text[:30]
     assert (await repos.get_conversation(conv.id)).title == text[:30]
 
@@ -1275,7 +1282,7 @@ def test_plan_history_compression_preserves_storage(lang):
     content = ('午後の温泉を外しました。長い行程の説明。' + 'あ' * 240 if lang == 'ja'
                else 'Removed the afternoon hot spring. A long itinerary narrative. ' + 'x' * 240)
     row = SimpleNamespace(role='assistant', content=content, meta={'plan':True, 'change_note':content})
-    result = conversations.history_message(row, lang)
+    result = turn_prep.history_message(row, lang)
     assert ('［前のプラン：' if lang == 'ja' else '[Previous plan:') in result.content
     assert ('午後の温泉を外しました。' if lang == 'ja' else 'Removed the afternoon hot spring.') in result.content
     assert ('長い行程' if lang == 'ja' else 'long itinerary') not in result.content
@@ -1286,7 +1293,7 @@ def test_plan_history_compression_preserves_storage(lang):
 def test_non_plan_history_unchanged(role, meta):
     from types import SimpleNamespace
     row = SimpleNamespace(role=role, content='料金の説明です。', meta=meta)
-    assert conversations.history_message(row, 'ja').content == row.content
+    assert turn_prep.history_message(row, 'ja').content == row.content
 
 
 def test_edit_events_persist_without_internal_log_leaking(client, repos, scripted):
@@ -1320,7 +1327,7 @@ def test_short_plan_reply_kept_whole_in_history(lang):
     content = ('今のプランでは昼食の長さが固定のため、昼食だけは延ばせません。午後の立ち寄りを減らして食事に余裕を作る案があります。'
                if lang == 'ja' else 'Lunch duration is fixed. You could reduce an afternoon stop to leave more time for your meal.')
     row = SimpleNamespace(role='assistant', content=content, meta={'plan': True})
-    out = conversations.history_message(row, lang).content
+    out = turn_prep.history_message(row, lang).content
     assert content in out and out.startswith('［前のプラン：' if lang == 'ja' else '[Previous plan:')
 
 @pytest.mark.parametrize("lang", ["ja", "en"])

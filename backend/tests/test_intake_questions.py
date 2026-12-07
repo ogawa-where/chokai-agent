@@ -11,7 +11,7 @@ from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import Interest, PlanAction, PlanState
-from app.usecases import accounts, conversations
+from app.usecases import accounts, conversations, plan_action, snapshot_store, turn_prep
 from app.usecases.plan_day import PlanDayArgs, PlanTurn, pending_question_text, plan_answer_text, run_plan_day
 from app.usecases.planning.dates import JST
 from app.usecases.planning.engine import plan
@@ -132,33 +132,33 @@ def test_chat_typed_conditions_and_first_reply():
 def test_events_and_undo_past_questions(monkeypatch):
     async def build(st, action=None, **kwargs):
         return call(st, action)
-    monkeypatch.setattr(conversations, 'build_plan', build)
+    monkeypatch.setattr(plan_action, 'build_plan', build)
     async def run():
         repos = MemoryRepos()
         user, _ = await accounts.register(repos, 'intake', 'ja', NOW)
         conv = await repos.create_conversation(user.id, 'test')
         p = call(intake(None))
-        await conversations._save_snapshot(repos, user.id, conv.id, p, 'chat', None, None)
+        await snapshot_store.save_snapshot(repos, user.id, conv.id, p, 'chat', None, None)
         assert not p.can_undo
         for action in [PlanAction(kind='set_condition', key='visit_date', value=DAY.isoformat()), PlanAction(kind='skip_question', key='start_time')]:
-            result = await conversations.apply_plan_action(repos, user, conv.id, action, NOW, answer='答え')
+            result = await plan_action.apply_plan_action(repos, user, conv.id, action, NOW, answer='答え')
             p = result.payload
             assert not p.can_undo
         while p.status != 'ok':
             option = p.question.options[-1] if p.question.key in ('effort','interest') else p.question.options[1 if p.question.key == 'party' else 0]
-            result = await conversations.apply_plan_action(repos, user, conv.id, option.action, NOW, answer=option.answer)
+            result = await plan_action.apply_plan_action(repos, user, conv.id, option.action, NOW, answer=option.answer)
             p = result.payload
         assert not p.can_undo and result.reply_message
         first_id = result.snapshot.id
-        assert await conversations.previous_state(repos, conv.id) is None
+        assert await snapshot_store.previous_state(repos, conv.id) is None
         # A question row between two complete plans must never become an undo target.
         q = call(intake(None))
-        await conversations._save_snapshot(repos, user.id, conv.id, q, 'chat', None, None)
+        await snapshot_store.save_snapshot(repos, user.id, conv.id, q, 'chat', None, None)
         p2 = call(p.plan_state)
-        await conversations._save_snapshot(repos, user.id, conv.id, p2, 'chat', None, None)
+        await snapshot_store.save_snapshot(repos, user.id, conv.id, p2, 'chat', None, None)
         assert p2.can_undo
-        assert (await conversations.previous_state(repos, conv.id))[1] == first_id
-        result = await conversations.apply_plan_action(repos, user, conv.id, PlanAction(kind='undo'), NOW)
+        assert (await snapshot_store.previous_state(repos, conv.id))[1] == first_id
+        result = await plan_action.apply_plan_action(repos, user, conv.id, PlanAction(kind='undo'), NOW)
         assert result.payload.status == 'ok' and not result.payload.can_undo
         events = [(e.kind, e.data) for e in repos._events]
         asked = [d['key'] for k,d in events if k == 'question_asked']
@@ -210,14 +210,14 @@ def test_typed_reply_skips_question_and_persists_question_message():
         user = await repos.create_user('typed', 'User', 'ja')
         conv = await repos.create_conversation(user.id, 'Trip')
         shown = call(intake(start_time=600))
-        await conversations._save_snapshot(repos, user.id, conv.id, shown, 'chat', None, None)
-        prep = await conversations.prepare_turn(repos, user, conv.id, '車で行きます', NOW)
+        await snapshot_store.save_snapshot(repos, user.id, conv.id, shown, 'chat', None, None)
+        prep = await turn_prep.prepare_turn(repos, user, conv.id, '車で行きます', NOW)
         assert prep.question_message == shown.question.text
         turn = PlanTurn(plan_state=prep.plan_state, plan_payload=prep.plan_payload,
                         user_text='車で行きます', now=NOW, weather=fair(DAY))
         p = await run_plan_day(PlanDayArgs(), turn)
         assert p.question.key == 'effort' and p.plan_state.conditions.party_size.status == 'default'
-        await conversations._save_snapshot(repos, user.id, conv.id, p, 'chat', None, None)
+        await snapshot_store.save_snapshot(repos, user.id, conv.id, p, 'chat', None, None)
         assert any(e.kind == 'question_answered' and e.data == {'key':'party','via':'text'} for e in repos._events)
         rows = await repos.list_messages(conv.id)
         assert rows[-2].meta['kind'] == 'plan_question'
@@ -230,9 +230,9 @@ def test_undo_of_undo_ignores_interleaved_questions():
     def row(id, status='ok', trigger='chat', undo_of=None):
         return SimpleNamespace(id=id, payload={'status':status}, trigger=trigger, undo_of=undo_of)
     rows = [row(1,'need_date'), row(2), row(3,'need_time'), row(4), row(5), row(6,trigger='undo',undo_of=5)]
-    assert conversations._previous_index(rows, 5) == 1
+    assert snapshot_store._previous_index(rows, 5) == 1
     rows.append(row(7, trigger='undo', undo_of=6))
-    assert conversations._previous_index(rows, 6) is None
+    assert snapshot_store._previous_index(rows, 6) is None
 
 
 def test_unanswered_question_advances_even_for_question_wording():

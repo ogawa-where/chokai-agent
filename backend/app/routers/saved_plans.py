@@ -52,7 +52,7 @@ async def list_saved(user: CurrentUser) -> list[SavedPlanItem]:
 async def get_one(saved_id: SavedPlanId, user: CurrentUser) -> SavedPlanDetail:
     view = await saved_plans.get_saved(get_repos(), user, saved_id)
     if view is None:
-        raise saved_plans.SavedNotFound
+        raise saved_plans.SavedPlanNotFound
     return SavedPlanDetail(id=view.row.id, title=view.row.title, saved_at=view.row.saved_at,
                            conversation_id=view.row.conversation_id, snapshot_id=view.row.snapshot_id,
                            payload=view.payload)
@@ -61,7 +61,7 @@ async def get_one(saved_id: SavedPlanId, user: CurrentUser) -> SavedPlanDetail:
 @router.delete("/{saved_id}", status_code=204, responses=errors(404, 422))
 async def delete(saved_id: SavedPlanId, user: CurrentUser) -> Response:
     if await saved_plans.delete(get_repos(), user, saved_id, utcnow()) is None:
-        raise saved_plans.SavedNotFound
+        raise saved_plans.SavedPlanNotFound
     return Response(status_code=204)
 
 

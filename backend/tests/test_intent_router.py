@@ -124,7 +124,7 @@ async def test_disagreement_persisted(monkeypatch):
 
     from app.crud.repos_memory import MemoryRepos
     from app.routers import chat
-    from app.usecases import accounts, conversations
+    from app.usecases import accounts, conversations, turn_prep
     detail = dict(rule='edit', llm='question', confidence=.9, selected='question', adopted='llm')
     async def stream(*args, **kwargs):
         yield {'event': 'intent_disagreement', 'data': detail}
@@ -134,7 +134,7 @@ async def test_disagreement_persisted(monkeypatch):
     repos = MemoryRepos()
     now = datetime.now(UTC)
     user, _ = await accounts.register(repos, 'Researcher', 'ja', now)
-    prep = await conversations.prepare_turn(repos, user, None, '説明して', now)
+    prep = await turn_prep.prepare_turn(repos, user, None, '説明して', now)
     chunks = [c async for c in chat._sse_stream(repos, prep, Settings())]
     assert all('intent_disagreement' not in c for c in chunks)
     logs = await repos.list_events(user.id)

@@ -192,14 +192,14 @@ def test_prompt_budget():
 @pytest.mark.asyncio
 async def test_previous_conversation_activities_and_events():
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases import conversations
+    from app.usecases import conversations, plan_action, snapshot_store, turn_prep
     from app.usecases.question_writer import plan_event_data
     repos=MemoryRepos()
     user=await repos.create_user('writer-test','Writer','ja')
     other=await repos.create_conversation(user.id,'前回')
     await repos.add_snapshot(other.id, {'status':'ok', 'slots':[{'activity_id':f'a{i}'} for i in range(15)]}, {}, None, 'plan', None)
     current=await repos.create_conversation(user.id,'今回')
-    assert await conversations.previous_activities(repos,user.id,current.id) == [f'a{i}' for i in range(12)]
+    assert await turn_prep.previous_activities(repos,user.id,current.id) == [f'a{i}' for i in range(12)]
     p=payload()
     async def replan(st):
         return p
@@ -208,7 +208,7 @@ async def test_previous_conversation_activities_and_events():
     private=data.pop('_question_writer_log')
     restored=PlanPayload.model_validate(data)
     restored.__pydantic_private__={'_question_writer_log':private}
-    await conversations._save_snapshot(repos,user.id,current.id,restored,'chat',None,None)
+    await snapshot_store.save_snapshot(repos,user.id,current.id,restored,'chat',None,None)
     events={e.kind:e.data for e in repos._events}
     assert events['question_candidates']=={'ids':['rain'],'kinds':['preference']}
     assert events['question_chosen']=={'id':'rain','by':'fallback'}
@@ -236,7 +236,7 @@ async def test_plan_action_finalizes_before_save(monkeypatch):
     from datetime import datetime
 
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases import chat_turn, conversations
+    from app.usecases import chat_turn, conversations, plan_action, snapshot_store, turn_prep
     from app.usecases.planning.dates import JST
     repos=MemoryRepos()
     user=await repos.create_user('plan-writer','Writer','en')
@@ -248,9 +248,9 @@ async def test_plan_action_finalizes_before_save(monkeypatch):
         calls.append(st)
         p.plan_state=st
         return p
-    monkeypatch.setattr(conversations,'build_plan',build)
+    monkeypatch.setattr(plan_action,'build_plan',build)
     monkeypatch.setattr(chat_turn,'build_writer_llm',lambda s:Fake({'id':c.id,'question':'Rain is forecast, so shall we stay indoors?'}))
-    await conversations.apply_plan_action(repos,user,conv.id,None,now=datetime(2026,10,27,8,tzinfo=JST),settings=Settings(question_writer=True),lang="en")
+    await plan_action.apply_plan_action(repos,user,conv.id,None,now=datetime(2026,10,27,8,tzinfo=JST),settings=Settings(question_writer=True),lang="en")
     snap=await repos.latest_snapshot(conv.id)
     assert snap.payload['question']['text']=='Rain is forecast, so shall we stay indoors?'
     assert 'agentq' in snap.payload['plan_state']['asked']
@@ -323,12 +323,12 @@ async def test_chat_save_records_log_without_exposing_it(monkeypatch):
 
     from app.crud.repos_memory import MemoryRepos
     from app.routers import chat as router
-    from app.usecases import conversations
+    from app.usecases import conversations, plan_action, snapshot_store, turn_prep
     from app.usecases.planning.dates import JST
     from app.usecases.question_writer import plan_event_data
     repos=MemoryRepos()
     user=await repos.create_user('chat-writer','Writer','ja')
-    prep=await conversations.prepare_turn(repos,user,None,'組んでください',datetime(2026,10,27,8,tzinfo=JST))
+    prep=await turn_prep.prepare_turn(repos,user,None,'組んでください',datetime(2026,10,27,8,tzinfo=JST))
     p=payload()
     async def replan(st):
         return p
@@ -359,14 +359,14 @@ def test_explicit_key_words(key,text,index):
 @pytest.mark.asyncio
 async def test_stop_event_is_recorded_once():
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases.conversations import _save_snapshot
+    from app.usecases.snapshot_store import save_snapshot
     repos=MemoryRepos()
     user=await repos.create_user('stop-writer','Writer','ja')
     conv=await repos.create_conversation(user.id,'旅')
     p=payload()
     p.plan_state.asked=['agentq_stop_requested','q:stop']
-    await _save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
-    await _save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
+    await save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
+    await save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
     assert [e.data for e in repos._events if e.kind=='question_stop']==[{}]
 
 

@@ -2,6 +2,7 @@
 import logging
 import time
 from collections import deque
+from collections.abc import Iterator
 from contextlib import contextmanager
 from threading import Lock
 from typing import Literal
@@ -9,6 +10,7 @@ from typing import Literal
 import httpx
 
 from app.core.errors import ChokaiError
+from app.crud.repos import Repos, UserRow
 
 logger = logging.getLogger(__name__)
 MAX_BYTES = 2 * 1024 * 1024
@@ -20,20 +22,20 @@ VoiceKey = Literal["too_many", "unavailable", "failed", "too_long", "too_large"]
 class VoiceError(ChokaiError):
     """音声入力の失敗（key は too_many・unavailable・failed・too_long・too_large。HTTP の状態への対応は routers/_errors.py）。"""
 
-    def __init__(self, key: VoiceKey):
+    def __init__(self, key: VoiceKey) -> None:
         self.key: VoiceKey = key
         super().__init__(key)
 
 
 class VoiceLimiter:
     """利用者ごとの直近60秒・同時実行を、本文を持たずに管理する。"""
-    def __init__(self):
-        self.history = {}
-        self.active = set()
+    def __init__(self) -> None:
+        self.history: dict[int, deque[float]] = {}
+        self.active: set[int] = set()
         self.lock = Lock()
 
     @contextmanager
-    def acquire(self, user_id):
+    def acquire(self, user_id: int) -> Iterator[None]:
         with self.lock:
             now = time.monotonic()
             # 長く使われていない利用者の情報も破棄する。
@@ -55,14 +57,15 @@ class VoiceLimiter:
                 self.active.discard(user_id)
 
 
-async def forward_audio(url, body, content_type, lang):
+async def forward_audio(url: str, body: bytes, content_type: str, lang: str) -> httpx.Response:
     """信頼したローカルサービスへ、ディスクを介さず中継する。"""
     async with httpx.AsyncClient(timeout=60, trust_env=False) as client:
         return await client.post(url.rstrip('/') + '/transcribe', params={'lang': lang},
                                  content=body, headers={'Content-Type': content_type})
 
 
-async def transcribe(repos, user, url, body, content_type, lang, started):
+async def transcribe(repos: Repos, user: UserRow, url: str | None, body: bytes, content_type: str, lang: str,
+                     started: float) -> dict:
     if not url:
         raise VoiceError('unavailable')
     try:

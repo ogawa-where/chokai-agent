@@ -516,7 +516,7 @@ def test_apply_plan_action_resolves_time_now(monkeypatch):
 
     from app.crud.repos_memory import MemoryRepos
     from app.schemas.plan import PlanPayload
-    from app.usecases import conversations
+    from app.usecases import conversations, plan_action
     from app.usecases.state_merge import split_state
 
     at = datetime(2026, 10, 18, 10, 25, tzinfo=JST)
@@ -526,7 +526,7 @@ def test_apply_plan_action_resolves_time_now(monkeypatch):
         seen.append(action)
         return _plan_at(st, now, action)
 
-    monkeypatch.setattr(conversations, "build_plan", fake_build_plan)
+    monkeypatch.setattr(plan_action, "build_plan", fake_build_plan)
 
     async def go():
         repos = MemoryRepos()
@@ -535,7 +535,7 @@ def test_apply_plan_action_resolves_time_now(monkeypatch):
         st = state(T_DAY)
         st.prompted_time = True
         await repos.add_snapshot(conv.id, {}, split_state(st)[1], None, "chat", None)
-        return await conversations.apply_plan_action(
+        return await plan_action.apply_plan_action(
             repos, user, conv.id, PlanAction(kind="chip", chip_id="time:now"), at.astimezone(JST))
 
     payload, _ = asyncio.run(go())

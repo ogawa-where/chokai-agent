@@ -51,26 +51,26 @@ async def test_plan_action_and_events(monkeypatch):
     import app.clients.jma_client as jma
     from app.crud.repos_memory import MemoryRepos
     from app.schemas.plan import PlanAction
-    from app.usecases import conversations
+    from app.usecases import conversations, plan_action, snapshot_store, turn_prep
     async def weather(**kwargs):
         return fair(DAY, now=NOW)
     monkeypatch.setattr(jma, 'fetch_weather_context', weather)
     repos = MemoryRepos()
     user = await repos.create_user('EDIT0039', '直しの試験', 'ja')
-    prep = await conversations.prepare_turn(repos, user, None, 'プランを作って', NOW)
+    prep = await turn_prep.prepare_turn(repos, user, None, 'プランを作って', NOW)
     shown = run(setup())
-    await conversations._save_snapshot(repos, user.id, prep.conversation.id, shown, 'chat', None, None)
+    await snapshot_store.save_snapshot(repos, user.id, prep.conversation.id, shown, 'chat', None, None)
     from app.usecases.planning.edit_parse import EditSpec
     offer = run_edit(EditSpec(op='add_one', tags=NATURE), shown.plan_state, shown, NOW, fair(DAY, now=NOW), D)
-    await conversations._save_snapshot(repos, user.id, prep.conversation.id, offer.payload, 'chat', None, None)
-    result = await conversations.apply_plan_action(repos, user, prep.conversation.id, offer.payload.question.options[0].action, NOW, answer='延ばす')
+    await snapshot_store.save_snapshot(repos, user.id, prep.conversation.id, offer.payload, 'chat', None, None)
+    result = await plan_action.apply_plan_action(repos, user, prep.conversation.id, offer.payload.question.options[0].action, NOW, answer='延ばす')
     assert result.reply_message == result.payload.change_note
     rows = await repos.list_messages(prep.conversation.id)
     assert result.reply_highlights
     assert [h.model_dump() for h in result.reply_highlights] == rows[-1].meta["highlights"]
     assert activities(result.payload)['ACT-1001'].after_sunset
     assert result.payload.first_ok is False
-    skipped = await conversations.apply_plan_action(repos, user, prep.conversation.id, PlanAction(kind='skip_question', key='edit'), NOW, answer='このままで')
+    skipped = await plan_action.apply_plan_action(repos, user, prep.conversation.id, PlanAction(kind='skip_question', key='edit'), NOW, answer='このままで')
     assert skipped.payload.slots == result.payload.slots
     assert skipped.payload.question is None
     assert skipped.reply_message == 'では、このままにします。'

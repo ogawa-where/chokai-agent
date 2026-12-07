@@ -513,7 +513,7 @@ def test_saved_title_english():
 
 
 def test_plan_note_text_english():
-    from app.usecases.conversations import plan_note_text
+    from app.usecases.plan_action import plan_note_text
 
     assert plan_note_text("Start set to 14:00", "en") == "(Plan updated: Start set to 14:00)"
     assert plan_note_text("出発を14:00にしました") == "（プランを更新しました：出発を14:00にしました）"

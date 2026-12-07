@@ -142,7 +142,7 @@ def test_intake_then_rebuild(api, monkeypatch):
 @pytest.mark.parametrize('text,lang', [('決めずに進めてください','ja'),('決めずに進める','ja'),('Skip this for now.','en')])
 def test_skip_reading_and_tap(api, text, lang):
     from app.schemas.plan import PlanAction, PlanPayload, Question, QuestionOption
-    from app.usecases import conversations
+    from app.usecases import conversations, plan_action, snapshot_store
     from app.usecases.pending_reply import pending_answer
     from app.usecases.plan_day import PlanTurn, answer_pending_intake, pending_intake_action
     from app.usecases.planning.intake import skip_requested
@@ -158,7 +158,7 @@ def test_skip_reading_and_tap(api, text, lang):
     advanced = asyncio.run(answer_pending_intake(turn, get_settings()))
     assert advanced is not None and 'effort' in advanced.plan_state.asked
     user = next(iter(repos._users.values()))
-    asyncio.run(conversations._save_snapshot(repos,user.id,cid,shown,'chat',None,None))
+    asyncio.run(snapshot_store.save_snapshot(repos,user.id,cid,shown,'chat',None,None))
     answer = t('answer.skip',lang)
     result = client.post('/plan',json={'conversation_id':cid,'action':action.model_dump(),'answer':answer})
     assert result.status_code == 200
@@ -172,7 +172,7 @@ def test_skip_reading_and_tap(api, text, lang):
 @pytest.mark.parametrize('status', ['need_question','need_date','need_time','no_plan'])
 def test_rebuild_non_ok(api, monkeypatch, status):
     from app.schemas.plan import PlanPayload, Question
-    from app.usecases import conversations
+    from app.usecases import conversations, plan_action, snapshot_store
     client, repos, cid = api
     before = PlanPayload.model_validate(initial(api)['plan'])
     payload = before.model_copy(deep=True)
@@ -181,7 +181,7 @@ def test_rebuild_non_ok(api, monkeypatch, status):
     payload.question = Question(key='effort',text='どのくらい歩きますか？',options=[]) if status == 'need_question' else None
     async def build(*args, **kwargs):
         return payload
-    monkeypatch.setattr(conversations,'build_plan',build)
+    monkeypatch.setattr(plan_action,'build_plan',build)
     result = client.post('/plan',json={'conversation_id':cid,'action':{'kind':'set_condition','key':'effort','value':'hard'}})
     assert result.status_code == 200
     rows = asyncio.run(repos.list_messages(cid))

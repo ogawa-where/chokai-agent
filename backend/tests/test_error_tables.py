@@ -17,7 +17,7 @@ from app.routers import _errors
 from app.routers._sse import sse_error_for
 from app.schemas.chat import ErrorEvent
 from app.schemas.errors import SSE_ERROR_CODES, ErrorCode, SseErrorCode
-from app.usecases import accounts, admin, conversations, llm_profile, voice
+from app.usecases import accounts, admin, conversations, llm_profile, plan_action, voice
 from app.usecases.chat_limit import ChatBusy
 from app.usecases.planning.preferences import ActionError
 
@@ -105,7 +105,7 @@ def test_plan_stream_logs_an_unexpected_exception_and_sends_generic(repos, monke
     async def apply(*args, **kwargs):
         raise RuntimeError("想定外")
 
-    monkeypatch.setattr(conversations, "apply_plan_action", apply)
+    monkeypatch.setattr(plan_action, "apply_plan_action", apply)
     client = TestClient(create_app(), raise_server_exceptions=False)
     _login(client)
     with caplog.at_level(logging.ERROR):
@@ -119,7 +119,7 @@ def test_plan_stream_sends_an_action_error_as_invalid_action(repos, monkeypatch)
     async def apply(*args, **kwargs):
         raise ActionError("x")  # ルートが ApiError(invalid_action) にする（HTTP と同じ code）
 
-    monkeypatch.setattr(conversations, "apply_plan_action", apply)
+    monkeypatch.setattr(plan_action, "apply_plan_action", apply)
     client = TestClient(create_app(), raise_server_exceptions=False)
     _login(client)
     res = client.post("/plan", json={"conversation_id": 1}, headers={"accept": "text/event-stream"})
