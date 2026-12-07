@@ -4,7 +4,7 @@
 
 ## 表と列
 
-根拠は `backend/app/crud/models.py`、`backend/alembic/versions/0001_initial.py`〜`0004_proposals.py`、読み書きは `backend/app/crud/repos_pg.py` です。時刻型はすべて時刻帯付きの `timestamptz` です。IDの連番は時刻や実験の順序そのものではありません。
+根拠は `backend/app/crud/models.py`、`backend/alembic/versions/` の 0001〜0006、読み書きは `backend/app/crud/repos_pg.py` です。時刻型はすべて時刻帯付きの `timestamptz` です。IDの連番は時刻や実験の順序そのものではありません。
 
 ### users
 
@@ -107,7 +107,19 @@
 | `value` | jsonb | 不可 | 設定内容（後述） |
 | `updated_at` | timestamptz | 不可 | 最終更新日時 |
 
-6表の id だけが連番です。sessions.token、preferences.user_id、app_settings.key は別の形の主キーです。外部キーは11本・7表にあり、ON DELETEの指定はありません。CHECK制約はありません。
+6表の id だけが連番です。sessions.token、preferences.user_id、app_settings.key は別の形の主キーです。外部キーは11本・7表にあり、ON DELETEの指定はありません。
+取りうる値が決まっている列には CHECK 制約があります（移行 0005 で NOT VALID として足し、0006 で既存行を検証）。実データの確認は 2026-12-07 に本番で行い、違反する行は 0 件でした。`events.kind` は種類が増えるため制約を付けていません。
+
+| 制約名 | 表 | 条件 |
+|---|---|---|
+| `ck_users_role_valid` | users | `role IN ('admin', 'member')` |
+| `ck_messages_role_valid` | messages | `role IN ('user', 'assistant')` |
+| `ck_conversations_title_source_valid` | conversations | `title_source IN ('temporary', 'answer', 'plan', 'manual')` |
+| `ck_plan_snapshots_trigger_valid` | plan_snapshots | `trigger IN ('chat', 'plan', 'undo')` |
+| `ck_plan_snapshots_proposal_no_positive` | plan_snapshots | `proposal_no >= 1` |
+
+制約・索引の名前は `naming_convention`（`models.py`）で決まります。主キーは `<表>_pkey`、外部キーは `<表>_<列>_fkey`（どちらも PostgreSQL の自動名と同じ）、索引は `ix_<表>_<列>`、一意制約は `uq_<表>_<列>`、CHECK は `ck_<表>_<名前>` です。`uq_plan_snapshots_conversation_seq` のように明示の名前を持つものは、その名前のままです。
+
 会話内の seq は `(conversation_id, seq)` で一意です。保存プランは `deleted_at IS NULL` の行だけ `(user_id, content_hash)` が一意です。会話・保存プランの削除は論理削除ですが、取り消し経路では messages の物理削除もあります。完全な追記専用ログとは解釈しないでください。
 created_at・started_at・last_at・updated_at・saved_at の既定値は now()、meta と data は空オブジェクト、role は member、lang は ja、is_admin と pinned は false、title_source は temporary、proposal_no は1です。その他の値は呼び出し側が渡します。updated_at と last_at はリポジトリの更新処理で進めます。
 

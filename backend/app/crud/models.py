@@ -13,6 +13,7 @@ from datetime import datetime
 from sqlalchemy import (
     BigInteger,
     Boolean,
+    CheckConstraint,
     DateTime,
     ForeignKey,
     Index,
@@ -49,7 +50,10 @@ class Base(DeclarativeBase):
 
 class User(Base):
     __tablename__ = "users"
-    __table_args__ = (UniqueConstraint("login_id", name="uq_users_login_id"),)
+    __table_args__ = (
+        UniqueConstraint("login_id", name="uq_users_login_id"),
+        CheckConstraint("role IN ('admin', 'member')", name="role_valid"),
+    )
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     login_id: Mapped[str] = mapped_column(String(64))
     display_name: Mapped[str] = mapped_column(Text)
@@ -77,6 +81,10 @@ class Preference(Base):
 
 class Conversation(Base):
     __tablename__ = "conversations"
+    __table_args__ = (
+        # temporary=最初の発話の仮題、answer=回答から付けた題、plan=プランから付けた題、manual=利用者が付けた題
+        CheckConstraint("title_source IN ('temporary', 'answer', 'plan', 'manual')", name="title_source_valid"),
+    )
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     started_at: Mapped[datetime] = mapped_column(TZ, server_default=func.now())
@@ -90,6 +98,7 @@ class Conversation(Base):
 
 class Message(Base):
     __tablename__ = "messages"
+    __table_args__ = (CheckConstraint("role IN ('user', 'assistant')", name="role_valid"),)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id"), index=True)
     role: Mapped[str] = mapped_column(String(16))
@@ -103,6 +112,9 @@ class PlanSnapshot(Base):
     __table_args__ = (
         # add_snapshot の seq はこの制約が最後の砦（同時に書いたら片方がやり直す）
         UniqueConstraint("conversation_id", "seq", name="uq_plan_snapshots_conversation_seq"),
+        # chat=自由入力の回答、plan=画面の操作、undo=元に戻す
+        CheckConstraint("trigger IN ('chat', 'plan', 'undo')", name="trigger_valid"),
+        CheckConstraint("proposal_no >= 1", name="proposal_no_positive"),
     )
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id"))
