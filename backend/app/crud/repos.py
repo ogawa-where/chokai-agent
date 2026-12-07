@@ -17,6 +17,12 @@ from typing import Any, Literal, Protocol
 # （層の向きは usecases → crud）。利用者の質問ではないため、取り下げの対象にしない
 PLAN_NOTE_KIND = "plan_note"
 
+
+
+class DuplicateTurn(Exception):
+    """同じ client_turn_id・turn_scope の利用者の発話がすでに保存されている（add_message が出す）。"""
+
+
 # users.role の取りうる値（DB の CHECK 制約 ck_users_role_valid と同じ）
 Role = Literal["admin", "member"]
 
@@ -220,7 +226,7 @@ class Repos(Protocol):
     async def add_message(
         self, conversation_id: int, role: str, content: str, meta: dict
     ) -> MessageRow:
-        """発話を追加して返す（meta は複製して保存する）。"""
+        """発話を追加して返す（meta は複製して保存する）。利用者の発話で meta の turn_scope と client_turn_id が両方あり、同じ組の発話がすでにあれば DuplicateTurn。会話が無ければ ForeignKeyViolation 相当の ValueError。"""
         ...
 
     async def find_message_by_client_turn_id(self, user_id: int, client_turn_id: str) -> MessageRow | None:

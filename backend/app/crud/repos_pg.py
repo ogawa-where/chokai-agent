@@ -36,6 +36,7 @@ from app.crud.repos import (
     AdminUserRow,
     ConversationItemRow,
     ConversationRow,
+    DuplicateTurn,
     EventRow,
     MessageRow,
     Role,
@@ -69,6 +70,7 @@ _app_settings = _table(AppSetting)
 _SEQ_CONSTRAINT = "uq_plan_snapshots_conversation_seq"
 _LOGIN_CONSTRAINT = "uq_users_login_id"
 _SAVED_HASH_CONSTRAINT = "uq_saved_plans_user_hash_active"
+_CLIENT_TURN_CONSTRAINT = "uq_messages_client_turn"
 # 同時に add_snapshot した数だけやり直しが起こりうる（毎回少なくとも1本は通る）
 _SEQ_MAX_ATTEMPTS = 50
 
@@ -300,13 +302,18 @@ class PgRepos:
     async def add_message(
         self, conversation_id: int, role: str, content: str, meta: dict
     ) -> MessageRow:
-        """発話を追加して返す（meta は複製して保存する）。"""
+        """発話を追加して返す（meta は複製して保存する）。利用者の発話で meta に turn_scope と client_turn_id があり、同じ組の発話が保存済みなら DuplicateTurn。"""
         stmt = (
             insert(_messages)
             .values(conversation_id=conversation_id, role=role, content=content, meta=meta)
             .returning(*_messages.c)
         )
-        return await self._one(stmt, MessageRow)
+        try:
+            return await self._one(stmt, MessageRow)
+        except IntegrityError as e:
+            if _violates(e, _CLIENT_TURN_CONSTRAINT):
+                raise DuplicateTurn(f"同じ発話を保存済み: {meta.get('client_turn_id')}") from e
+            raise
 
     async def find_message_by_client_turn_id(self, user_id: int, client_turn_id: str) -> MessageRow | None:
         """利用者の会話の発話のうち meta.client_turn_id が一致する最も古いものを返す。無ければ None。"""
