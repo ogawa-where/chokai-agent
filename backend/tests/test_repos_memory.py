@@ -29,3 +29,28 @@ def test_list_conversation_item_is_frozen():
             item.title = "changed"
 
     asyncio.run(check())
+
+
+def test_outer_repos_inside_transaction_is_detected():
+    """transaction() のブロックの中で外側の repos を使うと RuntimeError（PgRepos では別の接続になり、書き込みが外に出る）。"""
+    async def check():
+        repos = MemoryRepos()
+        user = await repos.create_user("a", "A", "ja")
+        async with repos.transaction() as tx:
+            await tx.set_preferences(user.id, {"x": 1})
+            with pytest.raises(RuntimeError, match="外側の repos.set_preferences"):
+                await repos.set_preferences(user.id, {"x": 2})
+            async with tx.transaction() as inner:
+                with pytest.raises(RuntimeError):
+                    await repos.get_preferences(user.id)
+                await inner.set_preferences(user.id, {"x": 3})
+        assert await repos.get_preferences(user.id) == {"x": 3}  # ブロックを出れば外側も使える
+        # 別のタスクがブロックの外で使うのは妨げない
+        async with repos.transaction() as tx:
+            async def other():
+                return await repos.get_user(user.id)
+
+            assert await asyncio.create_task(other()) is not None
+            await tx.get_user(user.id)
+
+    asyncio.run(check())

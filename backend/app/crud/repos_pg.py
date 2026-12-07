@@ -15,7 +15,7 @@ from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Protocol, cast
 
-from sqlalchemy import Table, delete, func, insert, literal, select, update
+from sqlalchemy import Table, delete, func, insert, literal, literal_column, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.exc import IntegrityError
@@ -345,9 +345,10 @@ class PgRepos:
 
     async def find_message_by_client_turn_id(self, user_id: int, client_turn_id: str) -> MessageRow | None:
         """利用者の会話の発話のうち meta.client_turn_id が一致する最も古いものを返す。無ければ None。"""
+        # キーを bind 変数にすると部分索引 ix_messages_client_turn（meta->>'client_turn_id'）が使われない。式にリテラルで書く
+        turn_id = _messages.c.meta.op("->>")(literal_column("'client_turn_id'"))
         stmt = (select(_messages).join(_convs, _messages.c.conversation_id == _convs.c.id)
-                .where(_convs.c.user_id == user_id,
-                       _messages.c.meta["client_turn_id"].astext == client_turn_id)
+                .where(_convs.c.user_id == user_id, turn_id == client_turn_id)
                 .order_by(_messages.c.id).limit(1))
         return await self._one(stmt, MessageRow)
 

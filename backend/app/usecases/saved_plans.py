@@ -154,7 +154,9 @@ async def save(repos: Repos, user: UserRow, conversation_id: int, snapshot_id: i
         data = get_planning_data()
         observations = []
         for slot in _activities(payload):
-            for value in central_values(data, slot.activity_id or ""):
+            if slot.activity_id is None:  # 体験の枠では起きない。None だと value_tags に当たらず、価値は 1 つも観測されない
+                continue
+            for value in central_values(data, slot.activity_id):
                 observe_value(state, value, 2, W_VALUE_SAVE, "inferred", "save", record=False)
                 observations.append(value)
         await tx.set_preferences(user.id, split_state(state)[0])
