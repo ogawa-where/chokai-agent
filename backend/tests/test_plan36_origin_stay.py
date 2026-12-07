@@ -169,25 +169,25 @@ def test_shortcuts_and_reply_language(lang):
 def test_snapshot_events_and_post_answer(monkeypatch):
     from app.core.settings import Settings
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases import conversations
+    from app.usecases import conversations, plan_action, snapshot_store
     async def build(st,action=None,**kwargs):
         return call(st,action,now=kwargs.get('now',NOW),lang=kwargs.get('lang','ja'))
-    monkeypatch.setattr(conversations,'build_plan',build)
+    monkeypatch.setattr(plan_action,'build_plan',build)
     async def run():
         repos=MemoryRepos()
         user=await repos.create_user('plan36','User','ja')
         conv=await repos.create_conversation(user.id,'Trip')
         shown=call(initial())
-        await conversations._save_snapshot(repos,user.id,conv.id,shown,'chat',None,None)
-        result=await conversations.apply_plan_action(repos,user,conv.id,None,NOW,Settings(),answer='3時間くらい')
+        await snapshot_store.save_snapshot(repos,user.id,conv.id,shown,'chat',None,None)
+        result=await plan_action.apply_plan_action(repos,user,conv.id,None,NOW,Settings(),answer='3時間くらい')
         assert result.payload.question.key=='origin'
         event=next(e for e in repos._events if e.kind=='stay_length_set')
         assert event.data=={'choice':'text','start':730,'end':910,'capped':False}
-        result=await conversations.apply_plan_action(repos,user,conv.id,PlanAction(kind='set_condition',key='origin',value='here:39.12345,139.98765'),NOW,Settings())
+        result=await plan_action.apply_plan_action(repos,user,conv.id,PlanAction(kind='set_condition',key='origin',value='here:39.12345,139.98765'),NOW,Settings())
         event=next(e for e in repos._events if e.kind=='origin_set')
         assert event.data['lat']==39.12 and event.data['lon']==139.99 and event.data['via']=='tap'
         p=call(state(DAY,start_time=540))
-        await conversations._save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
+        await snapshot_store.save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
         event=next(e for e in repos._events if e.kind=='start_time_past_asked')
         assert event.data=={'stated':540,'now':730}
     asyncio.run(run())
@@ -239,16 +239,16 @@ def test_final_reply_ack_and_custom_after_a_stay_answer():
 def test_device_event_and_premise_are_durable(monkeypatch):
     from app.core.settings import Settings
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases import conversations
+    from app.usecases import conversations, plan_action, snapshot_store
     async def build(st,action=None,**kwargs):
         return call(st,action)
-    monkeypatch.setattr(conversations,'build_plan',build)
+    monkeypatch.setattr(plan_action,'build_plan',build)
     async def run():
         repos=MemoryRepos();user=await repos.create_user('device36','User','ja')
         conv=await repos.create_conversation(user.id,'Trip')
         st=initial();st.asked+=['party','has_car','effort','interest']
-        await conversations._save_snapshot(repos,user.id,conv.id,call(st),'chat',None,None)
-        result=await conversations.apply_plan_action(repos,user,conv.id,chip('stay:180'),NOW,Settings(),here=LatLon(lat=39.12345,lon=139.98765))
+        await snapshot_store.save_snapshot(repos,user.id,conv.id,call(st),'chat',None,None)
+        result=await plan_action.apply_plan_action(repos,user,conv.id,chip('stay:180'),NOW,Settings(),here=LatLon(lat=39.12345,lon=139.98765))
         assert result.payload.status=='ok'
         assert '現在地から出発' in result.reply_message
         assert 'premise:origin' in result.snapshot.state['asked']
@@ -378,17 +378,17 @@ def test_from600_event_and_export(monkeypatch,typed):
 
     from app.core.settings import Settings
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases import conversations
+    from app.usecases import conversations, plan_action, snapshot_store
     from app.usecases.experiment_export import event_rows
     async def build(st,action=None,**kwargs):
         return call(st,action)
-    monkeypatch.setattr(conversations,'build_plan',build)
+    monkeypatch.setattr(plan_action,'build_plan',build)
     async def run():
         repos=MemoryRepos();user=await repos.create_user('from37','User','ja')
         conv=await repos.create_conversation(user.id,'Trip')
         shown=call(initial(DAY+timedelta(days=1)))
-        await conversations._save_snapshot(repos,user.id,conv.id,shown,'chat',None,None)
-        result=await conversations.apply_plan_action(repos,user,conv.id,None if typed else chip('stay:from600'),NOW,Settings(),answer='10時から' if typed else None)
+        await snapshot_store.save_snapshot(repos,user.id,conv.id,shown,'chat',None,None)
+        result=await plan_action.apply_plan_action(repos,user,conv.id,None if typed else chip('stay:from600'),NOW,Settings(),answer='10時から' if typed else None)
         assert result.payload.plan_state.conditions.start_time.value==600
         event=next(e for e in repos._events if e.kind=='stay_length_set')
         assert event.data=={'choice':'from600','start':600,'end':None,'capped':False}

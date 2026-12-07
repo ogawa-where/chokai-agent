@@ -134,13 +134,27 @@
 
 ### 保存の単位（トランザクション）
 
-`Repos.transaction()` の中の書き込みは 1 つにまとめて確定され、例外で終われば全部取り消されます。現在これを使うのは、プランの保存（`usecases/conversations.py` の `_save_snapshot`：snapshot と嗜好）と、マイプラン登録（`usecases/saved_plans.py` の `save`：登録と嗜好）です。events の記録は「失敗しても止めない」書き込みなので、トランザクションの外に置いています（記録が書けなくても、履歴と嗜好は確定します）。それ以外の書き込みは 1 メソッド 1 トランザクションです。
+`Repos.transaction()` の中の書き込みは 1 つにまとめて確定され、例外で終われば全部取り消されます。現在これを使うのは次の 6 か所です。
+- プランの保存（`usecases/snapshot_store.py` の `save_snapshot`：snapshot と嗜好）。
+- `/plan`（`usecases/plan_action.py` の `apply_plan_action`）：snapshot・嗜好・会話の行（plan_note・返信・保留中の問い）・touch・その間の events を 1 つにします。LLM・天気を待つ組み立ては先に済ませ、トランザクションの中は DB と純粋な計算だけです。`save_snapshot` はその中で入れ子（savepoint）になります。
+- マイプラン登録（`usecases/saved_plans.py` の `save`：登録と嗜好）と、復元＋題の変更（`rename`）。
+- 会話の復元＋題・ピンの変更（`usecases/conversations.py` の `update_conversation`）。
+- 登録（`usecases/accounts.py` の `register`：利用者・管理者の役割・セッション。セッションが作れなければ利用者も残りません）。
+
+events の記録は「失敗しても止めない」書き込みなので、`/chat` の `save_snapshot` ではトランザクションの外に置いています（記録が書けなくても、履歴と嗜好は確定します）。`/plan` では入れ子の savepoint の中で同じ関数を使うため、events も `/plan` 全体が失敗したときは一緒に取り消されます（events 単体の失敗では止めません）。
+
+使っていない書き込みの組と、その理由です。
+- `prepare_turn` の「user 発話の保存＋会話の touch」：取消の確認（`cancellation_requested`）を発話の保存の後・touch の前に置き、取消が先に届いた場合は発話を消して touch しません。発話の保存を取消の確認より後（トランザクションの終わり）に回すと、`cancel_client_turn` が発話を見つけられず取消を取りこぼす順序ができます。touch だけ失敗した場合の「答えの付かない発話が 1 件残る」は、LLM の失敗でも起きる通常の状態です。
+- `/chat` の SSE（`routers/chat.py` の `_sse_stream`）：snapshot は `plan` イベントの時点で確定します（画面へ snapshot_id を渡すため）。ストリームの最後の保存（答え 1 件）は 1 回の書き込みで、まとめる相手がありません。切断・キャンセル時の保存は `tests/test_sse_save_units.py` と `tests/test_conversations.py` で固定しています。
+- `login`・`set_onboarding_interests`・`saved_plans.delete` など：本体の書き込みが 1 件で、あとは失敗しても止めない events だけです。
+
+それ以外の書き込みは 1 メソッド 1 トランザクションです。
 
 created_at・started_at・last_at・updated_at・saved_at の既定値は now()、meta と data は空オブジェクト、role は member、lang は ja、is_admin と pinned は false、title_source は temporary、proposal_no は1です。その他の値は呼び出し側が渡します。updated_at と last_at はリポジトリの更新処理で進めます。
 
 ## messages.meta
 
-根拠は `backend/app/routers/chat.py` の `_TurnRecord` と中断処理、`backend/app/usecases/conversations.py` の発話保存、`backend/app/usecases/llm_profile.py`、`backend/app/schemas/chat.py` の DoneEvent です。キーは発話経路によって異なり、全行にあるわけではありません。
+根拠は `backend/app/routers/chat.py` の中断処理、`backend/app/usecases/turn_record.py`、`backend/app/usecases/turn_prep.py` の発話保存、`backend/app/usecases/llm_profile.py`、`backend/app/schemas/chat.py` の DoneEvent です。キーは発話経路によって異なり、全行にあるわけではありません。
 
 | キー | 型・意味 |
 |---|---|
@@ -206,33 +220,33 @@ comparison_proposals と other_proposals はモデルにあってもJSON出力�
 
 | kind | dataのキー・意味 | 書き込み元（backend/app 内） |
 |---|---|---|
-| plan, edit, chip, remove, pin, unpin, set_condition, set_conditions, recompute, restore, undo, skip_question | snapshot_id、trigger、action_kind、undo_of。操作の詳細はsnapshot.actionを参照します | `usecases/conversations.py: _record_event` |
-| start_plan | kind=chip、key=start_plan、任意のareas。開始の操作です | `usecases/conversations.py` |
+| plan, edit, chip, remove, pin, unpin, set_condition, set_conditions, recompute, restore, undo, skip_question | snapshot_id、trigger、action_kind、undo_of。操作の詳細はsnapshot.actionを参照します | `usecases/snapshot_store.py: _record_event` |
+| start_plan | kind=chip、key=start_plan、任意のareas。開始の操作です | `usecases/plan_action.py` |
 | save, unsave | saved_id、snapshot_id。登録・解除です | `usecases/saved_plans.py` |
 | route | snapshot_id、profile、trigger、origin（lat、lonまたはnull）、origin_mode、origin_ref、legs、任意のdestination（lat、lon）・destination_mode・destination_ref、error、error_code。座標は小数2桁です | `usecases/routes.py` |
-| origin_set | kind、ref、lat、lon、mode、via。出発点の指定です（座標は小数2桁） | `usecases/conversations.py` |
-| destination_set | mode、same、任意のref・lat・lon。same=trueは出発点と同じ帰着先です | `usecases/conversations.py` |
-| stay_length_set | choice、start、end、capped。滞在時間の選択です | `usecases/conversations.py` |
-| start_time_past_asked | stated、now。過去の出発時刻に対して確かめた時刻（分）です | `usecases/conversations.py` |
-| question_candidates | ids、kinds。問い候補の配列です | `usecases/conversations.py` |
-| question_chosen | id、by。選んだ問いと選択者です | `usecases/question_writer.py → conversations.py` |
-| question_text | text、reason。問いの文と理由です | `usecases/conversations.py` |
-| question_stop | 空オブジェクト。問いの停止要求です | `usecases/conversations.py` |
-| question_skipped | key、reason。省略した問いです | `usecases/conversations.py` |
-| premise_shown | keys。提示した仮定のキー配列です | `usecases/conversations.py` |
-| question_asked | key、index。問いの種類と初出順です | `usecases/conversations.py` |
-| question_answered | key、via。価値の問いではsnapshot_id、chosen_valuesもあります | `usecases/conversations.py` |
-| options_shown | snapshot_id、liked、decision、options。体験候補の提示です | `usecases/conversations.py` |
-| experience_clear | snapshot_id、liked。体験選択の解除です | `usecases/conversations.py` |
-| option_omakase, option_skipped | snapshot_id、via。おまかせ・選択省略です | `usecases/conversations.py` |
-| option_chosen | snapshot_id、choice、via。またはlabel、spec（編集指定またはnull）。体験や編集案の選択です | `usecases/conversations.py` |
-| lunch_chosen | snapshot_id、position、spot_id、near、source。昼食の選択です | `usecases/conversations.py、plan_day.py` |
-| value_observed | value、v、w、status、source、任意のsnapshot_id。価値の評価・重み・根拠です | `usecases/conversations.py、accounts.py、saved_plans.py` |
-| activity_count | snapshot_id、total、morning、afternoon、pace、lunch_spot_id、packed。成立したプランの件数です | `usecases/conversations.py` |
-| addon_offered | activity_id、spare_minutes。追加体験の提示です | `usecases/conversations.py` |
-| addon_added | activity_id。追加した体験です | `usecases/conversations.py` |
-| edit_requested | source、ops（op、target、with、kind、when、time、count、proposal）。履歴由来ではintent、targetもあります | `usecases/planning/edit_ops.py → conversations.py` |
-| edit_result | status、applied、not_applied（op、reason、target等）。履歴由来ではreason、optionsもあります。適用・不適用の結果です | `usecases/conversations.py` |
+| origin_set | kind、ref、lat、lon、mode、via。出発点の指定です（座標は小数2桁） | `usecases/snapshot_store.py` |
+| destination_set | mode、same、任意のref・lat・lon。same=trueは出発点と同じ帰着先です | `usecases/snapshot_store.py` |
+| stay_length_set | choice、start、end、capped。滞在時間の選択です | `usecases/snapshot_store.py` |
+| start_time_past_asked | stated、now。過去の出発時刻に対して確かめた時刻（分）です | `usecases/snapshot_store.py` |
+| question_candidates | ids、kinds。問い候補の配列です | `usecases/snapshot_store.py` |
+| question_chosen | id、by。選んだ問いと選択者です | `usecases/question_writer.py → snapshot_store.py` |
+| question_text | text、reason。問いの文と理由です | `usecases/snapshot_store.py` |
+| question_stop | 空オブジェクト。問いの停止要求です | `usecases/snapshot_store.py` |
+| question_skipped | key、reason。省略した問いです | `usecases/snapshot_store.py` |
+| premise_shown | keys。提示した仮定のキー配列です | `usecases/snapshot_store.py` |
+| question_asked | key、index。問いの種類と初出順です | `usecases/snapshot_store.py` |
+| question_answered | key、via。価値の問いではsnapshot_id、chosen_valuesもあります | `usecases/snapshot_store.py` |
+| options_shown | snapshot_id、liked、decision、options。体験候補の提示です | `usecases/snapshot_store.py` |
+| experience_clear | snapshot_id、liked。体験選択の解除です | `usecases/snapshot_store.py` |
+| option_omakase, option_skipped | snapshot_id、via。おまかせ・選択省略です | `usecases/snapshot_store.py` |
+| option_chosen | snapshot_id、choice、via。またはlabel、spec（編集指定またはnull）。体験や編集案の選択です | `usecases/snapshot_store.py、plan_action.py` |
+| lunch_chosen | snapshot_id、position、spot_id、near、source。昼食の選択です | `usecases/snapshot_store.py、plan_day.py` |
+| value_observed | value、v、w、status、source、任意のsnapshot_id。価値の評価・重み・根拠です | `usecases/snapshot_store.py、user_preferences.py、saved_plans.py` |
+| activity_count | snapshot_id、total、morning、afternoon、pace、lunch_spot_id、packed。成立したプランの件数です | `usecases/snapshot_store.py` |
+| addon_offered | activity_id、spare_minutes。追加体験の提示です | `usecases/snapshot_store.py` |
+| addon_added | activity_id。追加した体験です | `usecases/snapshot_store.py` |
+| edit_requested | source、ops（op、target、with、kind、when、time、count、proposal）。履歴由来ではintent、targetもあります | `usecases/planning/edit_ops.py → snapshot_store.py` |
+| edit_result | status、applied、not_applied（op、reason、target等）。履歴由来ではreason、optionsもあります。適用・不適用の結果です | `usecases/snapshot_store.py` |
 | intent_disagreement | rule、llm、confidence、selected、adopted。規則とLLMの判断の比較です | `usecases/intent_router.py、chat_turn/intent.py → routers/chat.py` |
 | preference_adopted | keys、source。取り込んだ好みです | `usecases/chat_turn/rule_answers.py → routers/chat.py` |
 | timeline_tap | kind（activity / leg / pin）、no、from_no、to_no。行程のタップで、0は出発、100は帰着です | `routers/events.py` |
@@ -240,7 +254,7 @@ comparison_proposals と other_proposals はモデルにあってもJSON出力�
 | admin_login, admin_login_failed | ip。管理者認証の成否です | `usecases/accounts.py` |
 | role_changed | target_user_id、from、to。権限変更です | `usecases/admin.py` |
 | model_changed | from、to、status。完了時にはelapsed_s、errorもあります | `usecases/llm_profile.py` |
-| conversation_renamed, conversation_deleted, conversation_restored | 空オブジェクト。会話の題名変更・削除・復元です | `routers/conversations.py` |
+| conversation_renamed, conversation_deleted, conversation_restored | 空オブジェクト。会話の題名変更・削除・復元です | `usecases/conversations.py` |
 
 記録の失敗を握って利用者の操作を続ける経路があります。イベントがないことだけで操作がなかったとは断定できません。SSEのtokenやdoneなどは配信の種類であり、この表のDBイベントとは別です。
 

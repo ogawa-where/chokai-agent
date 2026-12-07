@@ -15,7 +15,7 @@ from app.schemas.chat import ChatMessage, ChatRequest
 from app.schemas.plan import Dismissed, Interest, PlanAction, PlanRequest
 from app.schemas.route import RouteRequest
 from app.schemas.saved_plans import SaveRequest
-from app.usecases import conversations
+from app.usecases import conversations, turn_prep
 from app.usecases.answer_check import TurnSources, check_turn_answer
 from app.usecases.plan_day import PlanDayArgs
 from app.usecases.planning.apply_args import apply_args
@@ -58,15 +58,15 @@ def test_account_normalization():
 
 
 def test_final_history_is_shortened():
-    assert conversations.trim_history([ChatMessage(role='user',content='古'*20+'新')], max_chars=10)[0].content == '古'*9+'新'
+    assert turn_prep.trim_history([ChatMessage(role='user',content='古'*20+'新')], max_chars=10)[0].content == '古'*9+'新'
 
 
 @pytest.mark.asyncio
 async def test_unanswered_history_keeps_latest():
     repos = MemoryRepos()
     user = await repos.create_user('ABCDEFGH', '花子', 'ja')
-    prep = await conversations.prepare_turn(repos, user, None, '古'*2000, NOW)
-    prep = await conversations.prepare_turn(repos, user, prep.conversation.id, '新'*1500, NOW)
+    prep = await turn_prep.prepare_turn(repos, user, None, '古'*2000, NOW)
+    prep = await turn_prep.prepare_turn(repos, user, prep.conversation.id, '新'*1500, NOW)
     assert len(prep.messages[-1].content) == 2000
     assert prep.messages[-1].content.endswith('新'*1500)
 
@@ -201,9 +201,9 @@ async def test_nonfinite_validation_response_is_json(number):
 async def test_snapshot_stores_only_relevant_action_fields():
     repos = MemoryRepos()
     user = await repos.create_user('ABCDEFGH', '花子', 'ja')
-    prep = await conversations.prepare_turn(repos, user, None, '予定', NOW)
+    prep = await turn_prep.prepare_turn(repos, user, None, '予定', NOW)
     payload = plan(state(DAY), NOW, fair(DAY))
-    snap = await conversations.record_plan(repos, prep, payload, trigger='plan',
+    snap = await turn_prep.record_plan(repos, prep, payload, trigger='plan',
                 action=PlanAction(kind='recompute', value='unused', chip_id='unused'))
     assert snap.action == {'kind':'recompute'}
 
@@ -349,7 +349,7 @@ def test_phone_label_does_not_include_ids_dates_or_distant_numbers(text):
 @pytest.mark.parametrize("lengths", [(2000, 2, 2000, 2, 2000, 2, 2000), (7000,)])
 def test_default_history_limit_is_6000(lengths):
     from app.schemas.chat import ChatMessage
-    from app.usecases.conversations import HISTORY_MAX_CHARS, trim_history
+    from app.usecases.turn_prep import HISTORY_MAX_CHARS, trim_history
 
     messages = [ChatMessage(role="user" if i % 2 == 0 else "assistant", content="観" * n)
                 for i, n in enumerate(lengths)]

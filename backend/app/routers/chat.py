@@ -1,6 +1,6 @@
 """POST /chat — SSE 配信と会話の保存（routers層 / 04編 §2、設計書 2026-10-17 §4.3）。
 
-ログイン必須（Cookie が無ければ SSE を開く前に 401）。conversations.prepare_turn で会話を用意して
+ログイン必須（Cookie が無ければ SSE を開く前に 401）。turn_prep.prepare_turn で会話を用意して
 user message を保存し、既存の stream_chat_turn（シグネチャは変えない）のイベントをそのまま流しながら、
 生成枠を予約し、順番待ちの間は `queue` イベントを流す（枠が無ければ 409/503）。
 `plan` で snapshot を、`done` の直前に assistant の最終の文（answer_replace 後）を保存する。
@@ -28,7 +28,7 @@ from app.routers._errors import ApiError, db_unavailable, errors
 from app.routers._sse import SSE_HEADERS, format_sse, sse_error
 from app.schemas.chat import ChatRequest
 from app.schemas.plan import PlanPayload
-from app.usecases import answer_cards, conversations, llm_profile, plan_day
+from app.usecases import answer_cards, llm_profile, plan_day, turn_prep
 from app.usecases.chat_limit import ChatCapacity, ChatLease, chat_capacity, get_chat_limiter
 from app.usecases.chat_turn import ERROR_GENERIC, stream_chat_turn
 from app.usecases.conversation_titles import retitle
@@ -56,11 +56,11 @@ def validate_request(payload: ChatRequest, settings: Settings) -> None:
 
 
 @endpoint_turn(stream=True, settings_arg=2)
-async def _sse_stream(repos: Repos, prep: conversations.TurnPrep, settings: Settings,
+async def _sse_stream(repos: Repos, prep: turn_prep.TurnPrep, settings: Settings,
                       ask_only: bool = False, user_text: str = "") -> AsyncIterator[str]:
     started = monotonic()
     record = TurnRecord()
-    avoid = await conversations.last_thought(repos, prep.conversation.id)
+    avoid = await turn_prep.last_thought(repos, prep.conversation.id)
     # コードが書く文（プラン・説明文）は利用者の言語（users.lang）。LLM の答えは発話の言語のまま（設計書 §7）
     plan_turn = PlanTurn(
         previous_plan=prep.previous_plan, lang=prep.lang, ask_only=ask_only, offer_options=settings.experience_options,
@@ -96,8 +96,8 @@ async def _sse_stream(repos: Repos, prep: conversations.TurnPrep, settings: Sett
                             payload.__pydantic_private__['_edit_tool_log'] = edit_log
                         # 別の日を言われて組み直さなかったターン（新しい相談の勧め）は、表示中のプランと
                         # 同じ payload なので保存しない（snapshot を増やさない。設計書 2026-10-17 §5.3）
-                        if conversations.should_record_plan(prep, payload):
-                            snap = await conversations.record_plan(repos, prep, payload, trigger="chat")
+                        if turn_prep.should_record_plan(prep, payload):
+                            snap = await turn_prep.record_plan(repos, prep, payload, trigger="chat")
                             record.payload = payload
                             record.snapshot_id = snap.id  # payload.can_undo / snapshot_id は _save_snapshot が立てる
                         # 保存しないとき: payload は prep.plan_payload の写しで、最新の snapshot_id（prepare_turn が
@@ -114,7 +114,7 @@ async def _sse_stream(repos: Repos, prep: conversations.TurnPrep, settings: Sett
                         if cards:
                             data["cards"] = cards
                         event = {**event, "data": data}
-                        await conversations.record_answer(repos, prep, "".join(record.parts), record.meta(data))
+                        await turn_prep.record_answer(repos, prep, "".join(record.parts), record.meta(data))
                         record.answer_saved = True
                 except Exception:  # 保存の失敗は既存の error イベントで返す
                     logger.exception("会話の保存に失敗したためターンを打ち切った")
@@ -126,26 +126,19 @@ async def _sse_stream(repos: Repos, prep: conversations.TurnPrep, settings: Sett
         if record.snapshot_id is not None and not record.answer_saved:
             text = "".join(record.parts) or plan_day.plan_answer_text(record.payload, lang=prep.lang)
             with anyio.CancelScope(shield=True):
-                await conversations.record_answer(
+                await turn_prep.record_answer(
                     repos, prep, text, {**record.meta({}), "plan": True,
                                         "snapshot_id": record.snapshot_id, "cancelled": True})
         raise
 
 
-async def _queued_stream(lease: ChatLease, repos: Repos, prep: conversations.TurnPrep, settings: Settings,
+async def _queued_stream(lease: ChatLease, repos: Repos, prep: turn_prep.TurnPrep, settings: Settings,
                          payload: ChatRequest) -> AsyncIterator[str]:
     queued = not lease.active
     try:
-        while not lease.active:
-            lease.changed.clear()
-            position = lease.position
-            yield format_sse({"event": "queue", "data": {"position": position}})
-            if lease.active:
-                break
-            try:
-                await asyncio.wait_for(lease.changed.wait(), max(0, lease.deadline - monotonic()))
-            except TimeoutError:
-                raise ChatCapacity() from None
+        async with aclosing(lease.queue_positions()) as positions:
+            async for position in positions:
+                yield format_sse({"event": "queue", "data": {"position": position}})
         if queued:
             yield format_sse({"event": "queue", "data": {"position": None}})
         async with aclosing(_sse_stream(repos, prep, settings, ask_only=payload.ask_only, user_text=payload.message)) as stream:
@@ -190,7 +183,7 @@ async def chat(payload: ChatRequest,
     response_ready = False
     try:
         repos = get_repos()
-        prep = await conversations.prepare_turn(repos, user, payload.conversation_id, payload.message, utcnow(),
+        prep = await turn_prep.prepare_turn(repos, user, payload.conversation_id, payload.message, utcnow(),
                                                 client_turn_id=payload.client_turn_id, here=payload.here)
         response = _ChatResponse(
             _queued_stream(lease, repos, prep, settings, payload), lease=lease,

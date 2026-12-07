@@ -354,8 +354,8 @@ def test_post_plan_reply_highlights_match_saved_message(client, monkeypatch):
         payload.theme = Theme(kind="narrative", text="鳥海山の自然を楽しむ一日です。")
         return payload
 
-    from app.usecases import conversations
-    monkeypatch.setattr(conversations, "build_plan", themed_plan)
+    from app.usecases import conversations, plan_action
+    monkeypatch.setattr(plan_action, "build_plan", themed_plan)
     conv_id = _conversation(client, state(OCT18))
     res = client.post("/plan", json={"conversation_id": conv_id, "answer": "お願いします"})
     assert res.status_code == 200

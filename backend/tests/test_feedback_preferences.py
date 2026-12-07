@@ -240,14 +240,14 @@ async def test_preferences_survive_repository_save_and_reload():
     from test_plan52_edit_ops import turn
 
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases import accounts, conversations
+    from app.usecases import accounts, conversations, snapshot_store, turn_prep
     repos=MemoryRepos();now=datetime.now(UTC)
     user,_=await accounts.register(repos,'Preference regression','en',now)
     conv=await conversations.create_conversation(repos,user)
     t=turn(text="I'd rather not walk much. I want to take my time enjoying the views.",lang='en')
     payload=await run_plan_day(PlanDayArgs(),t)
-    await conversations._save_snapshot(repos,user.id,conv.id,payload,'chat',None,None)
-    restored,snapshot=await conversations.current_state(repos,user.id,conv.id)
+    await snapshot_store.save_snapshot(repos,user.id,conv.id,payload,'chat',None,None)
+    restored,snapshot=await snapshot_store.current_state(repos,user.id,conv.id)
     assert restored.preferences==['less_walking','scenery']
     assert PlanPayload.model_validate(snapshot.payload).plan_state.preferences==restored.preferences
 
@@ -258,7 +258,7 @@ async def test_preference_adoption_event_is_saved(monkeypatch):
     from app.core.settings import Settings
     from app.crud.repos_memory import MemoryRepos
     from app.routers import chat
-    from app.usecases import accounts, conversations
+    from app.usecases import accounts, conversations, snapshot_store, turn_prep
     detail={'keys':['quiet'],'source':'rule'}
     async def stream(*args,**kwargs):
         yield {'event':'preference_adopted','data':detail}
@@ -267,7 +267,7 @@ async def test_preference_adoption_event_is_saved(monkeypatch):
     monkeypatch.setattr(chat,'stream_chat_turn',stream)
     repos=MemoryRepos();now=datetime.now(UTC)
     user,_=await accounts.register(repos,'Event regression','en',now)
-    prep=await conversations.prepare_turn(repos,user,None,'somewhere less touristy',now)
+    prep=await turn_prep.prepare_turn(repos,user,None,'somewhere less touristy',now)
     chunks=[c async for c in chat._sse_stream(repos,prep,Settings())]
     assert all('preference_adopted' not in c for c in chunks)
     assert [e.data for e in await repos.list_events(user.id) if e.kind=='preference_adopted']==[detail]

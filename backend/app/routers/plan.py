@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import AsyncIterator
-from time import monotonic
+from contextlib import aclosing
 
 from fastapi import APIRouter, BackgroundTasks, Request
 from fastapi.responses import StreamingResponse
@@ -21,8 +21,8 @@ from app.routers._deps import CurrentUser, utcnow
 from app.routers._errors import ApiError, errors
 from app.routers._sse import SSE_HEADERS, format_sse, sse_error, sse_error_for
 from app.schemas.plan import PlanRequest, PlanResponse
-from app.usecases import accounts, conversation_titles, conversations, llm_profile
-from app.usecases.chat_limit import ChatCapacity, configured_limiter, plan_admission
+from app.usecases import accounts, conversation_titles, llm_profile, plan_action
+from app.usecases.chat_limit import configured_limiter, plan_admission
 from app.usecases.i18n import t
 from app.usecases.llm_pool import pick_llm_endpoint
 from app.usecases.planning.preferences import ActionError
@@ -57,13 +57,10 @@ async def _plan_stream(payload: PlanRequest, background_tasks: BackgroundTasks, 
         if lease is not None:
             return
         lease = configured_limiter(get_settings()).reserve(user.id)
-        while not lease.active:
-            events.put_nowait({"event": "queue", "data": {"position": lease.position}})
-            lease.changed.clear()
-            try:
-                await asyncio.wait_for(lease.changed.wait(), max(0, lease.deadline - monotonic()))
-            except TimeoutError:
-                raise ChatCapacity() from None
+        async with aclosing(lease.queue_positions()) as positions:
+            async for position in positions:
+                events.put_nowait({"event": "queue", "data": {"position": position}})
+        # /chat は待たされたときだけ「待ち終わり」を流すが、/plan は待たずに入れたときも 1 件流す（SSE の外から見える挙動を変えない）
         events.put_nowait({"event": "queue", "data": {"position": None}})
     async def run() -> None:
         token = plan_admission.set(admit)
@@ -96,7 +93,7 @@ async def _post_plan(payload: PlanRequest, background_tasks: BackgroundTasks, us
         raise ApiError(503, t("model.switching", user.lang), "model_switching")
     try:
         with pick_llm_endpoint(get_settings(), payload.conversation_id):
-            result = await conversations.apply_plan_action(
+            result = await plan_action.apply_plan_action(
                 get_repos(), user, payload.conversation_id, payload.action, utcnow(), get_settings(),
                 lang=user.lang, answer=payload.answer, here=payload.here)
     except ActionError as e:

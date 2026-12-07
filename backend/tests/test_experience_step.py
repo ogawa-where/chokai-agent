@@ -232,16 +232,16 @@ def test_interest_tap_records_choice_once():
 @pytest.mark.parametrize('target,kind', [('omakase','option_omakase'), ('skip','option_skipped')])
 def test_text_choice_events_are_saved_once(target,kind):
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases import conversations
+    from app.usecases import conversations, plan_action, snapshot_store
     async def check():
         repos = MemoryRepos()
         user = await repos.create_user('experience-user', 'User', 'ja')
         conv = await repos.create_conversation(user.id,'Trip')
         p, _ = run_sync_payload()
-        await conversations._save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
+        await snapshot_store.save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
         _push_history(p.plan_state, 'choose', target, 'text', None)
-        await conversations._save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
-        await conversations._save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
+        await snapshot_store.save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
+        await snapshot_store.save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
         evs = await repos.list_events(user.id)
         assert len([e for e in evs if e.kind == 'options_shown']) == 1
         choices = [e for e in evs if e.kind == kind]
@@ -261,18 +261,18 @@ def run_sync_payload():
 @pytest.mark.parametrize('lang', ['ja','en'])
 def test_tap_events_and_answer_plan_note(monkeypatch,lang):
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases import conversations
+    from app.usecases import conversations, plan_action, snapshot_store
     async def build(st, action=None, *, now=None, settings=None, lang='ja'):
         return plan(st,NOW,fair(DAY),action,data=D,lang=lang)
-    monkeypatch.setattr(conversations,'build_plan',build)
+    monkeypatch.setattr(plan_action,'build_plan',build)
     async def check():
         repos = MemoryRepos()
         user = await repos.create_user('tap-user', 'User', lang)
         conv = await repos.create_conversation(user.id,'Trip')
         p, st = run_sync_payload()
-        await conversations._save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
+        await snapshot_store.save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
         aid = next(a.id for a in D.activities.values() if a.title == '元滝伏流水 散策')
-        p, _ = await conversations.apply_plan_action(repos,user,conv.id,
+        p, _ = await plan_action.apply_plan_action(repos,user,conv.id,
             PlanAction(kind='set_condition',key='focus',value=aid), NOW,lang=lang,answer='  元滝  ')
         messages = await repos.list_messages(conv.id)
         note = next(m for m in messages if m.meta and m.meta.get('kind') == 'plan_note')
@@ -286,7 +286,7 @@ def test_tap_events_and_answer_plan_note(monkeypatch,lang):
         assert chosen[0].data['choice'] == aid and chosen[0].data['via'] == 'tap'
         assert p.plan_state.focus == aid
         # answer is also retained when there is an existing change note.
-        await conversations.apply_plan_action(repos,user,conv.id,
+        await plan_action.apply_plan_action(repos,user,conv.id,
             PlanAction(kind='set_condition',key='party_size',value=3),NOW,lang=lang,answer='3人')
         messages = await repos.list_messages(conv.id)
         note = next(m for m in reversed(messages) if m.meta and m.meta.get('kind') == 'plan_note')
@@ -367,7 +367,7 @@ def test_fewer_than_two_usable_candidates_skips_step():
 def test_clear_and_tap_omakase_events_and_logging_failure(monkeypatch):
     from app.crud.repos_memory import MemoryRepos
     from app.schemas.plan import PlanPayload
-    from app.usecases import conversations
+    from app.usecases import conversations, plan_action, snapshot_store
     async def check():
         repos = MemoryRepos()
         user = await repos.create_user('clear-user','User','ja')
@@ -375,9 +375,9 @@ def test_clear_and_tap_omakase_events_and_logging_failure(monkeypatch):
         st = liked('onsen')
         _push_history(st,'experience','clear',None,'onsen')
         p = PlanPayload(status='need_date',plan_state=st)
-        await conversations._save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
+        await snapshot_store.save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
         p.plan_state = action(p.plan_state,PlanAction(kind='chip',chip_id='omakase')).state
-        await conversations._save_snapshot(repos,user.id,conv.id,p,'plan',None,None)
+        await snapshot_store.save_snapshot(repos,user.id,conv.id,p,'plan',None,None)
         evs = await repos.list_events(user.id)
         assert [e.data['liked'] for e in evs if e.kind == 'experience_clear'] == [['onsen']]
         assert [e.data['via'] for e in evs if e.kind == 'option_omakase'] == ['tap']
@@ -385,7 +385,7 @@ def test_clear_and_tap_omakase_events_and_logging_failure(monkeypatch):
             raise RuntimeError('event store unavailable')
         monkeypatch.setattr(repos,'add_event',fail)
         _push_history(p.plan_state,'choose','skip','text',None)
-        snap = await conversations._save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
+        snap = await snapshot_store.save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
         assert (await repos.latest_snapshot(conv.id)).id == snap.id
     asyncio.run(check())
 
@@ -462,11 +462,11 @@ def test_period_survives_text_choice():
 
 def test_period_survives_tap(monkeypatch):
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases import conversations
+    from app.usecases import conversations, plan_action, snapshot_store
 
     async def build(st, action=None, *, now=None, settings=None, lang='ja'):
         return plan(st, NOW, fair(DAY), action, data=D, lang=lang)
-    monkeypatch.setattr(conversations, 'build_plan', build)
+    monkeypatch.setattr(plan_action, 'build_plan', build)
 
     shown = _period_options()
 
@@ -474,8 +474,8 @@ def test_period_survives_tap(monkeypatch):
         repos = MemoryRepos()
         user = await repos.create_user('period-user', 'User', 'ja')
         conv = await repos.create_conversation(user.id, 'Trip')
-        await conversations._save_snapshot(repos, user.id, conv.id, shown, 'chat', None, None)
-        p, _ = await conversations.apply_plan_action(repos, user, conv.id, PlanAction(kind='chip', chip_id='omakase'),
+        await snapshot_store.save_snapshot(repos, user.id, conv.id, shown, 'chat', None, None)
+        p, _ = await plan_action.apply_plan_action(repos, user, conv.id, PlanAction(kind='chip', chip_id='omakase'),
                                                      NOW, lang='ja', answer='おまかせで組む')
         assert p.status == 'need_date' and '上旬' in p.notes[0]
         assert [c.date for c in p.date_chips] == [c.date for c in shown.date_chips]
@@ -613,7 +613,7 @@ def test_second_named_experience_preserves_focus_and_explains_exclusion(fixed):
 async def test_more_cards_snapshot_restores_same_options():
     from app.crud.repos_memory import MemoryRepos
     from app.schemas.plan import PlanPayload
-    from app.usecases import conversations
+    from app.usecases import conversations, plan_action, snapshot_store
     from app.usecases.planning.experience import more_payload
     repos = MemoryRepos()
     user = await repos.create_user('plan58', 'User', 'ja')
@@ -622,8 +622,8 @@ async def test_more_cards_snapshot_restores_same_options():
     initial = decision(st)
     shown = PlanPayload(status='need_experience',plan_state=st,question=initial.question)
     p = more_payload(shown, NOW, None, D)
-    await conversations._save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
-    restored = await conversations._snapshot_payload(repos,conv.id)
+    await snapshot_store.save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
+    restored = await snapshot_store.latest_payload(repos,conv.id)
     assert restored.question == p.question
     assert restored.plan_state.history == p.plan_state.history
     again = more_payload(restored,NOW,None,D)
@@ -734,7 +734,7 @@ async def test_experience_more_chip_flips_cards_and_records_answer(monkeypatch):
     from app.clients import jma_client
     from app.crud.repos_memory import MemoryRepos
     from app.schemas.plan import PlanAction, PlanPayload
-    from app.usecases import conversations
+    from app.usecases import conversations, plan_action, snapshot_store
 
     async def no_weather(settings=None):
         return None
@@ -745,9 +745,9 @@ async def test_experience_more_chip_flips_cards_and_records_answer(monkeypatch):
     st = liked('water')
     initial = decision(st)
     shown = PlanPayload(status='need_experience', plan_state=st, question=initial.question)
-    await conversations._save_snapshot(repos, user.id, conv.id, shown, 'chat', None, None)
+    await snapshot_store.save_snapshot(repos, user.id, conv.id, shown, 'chat', None, None)
     chip = initial.question.options[-1]
-    p, _ = await conversations.apply_plan_action(repos, user, conv.id, chip.action, NOW, lang='ja', answer=chip.answer)
+    p, _ = await plan_action.apply_plan_action(repos, user, conv.id, chip.action, NOW, lang='ja', answer=chip.answer)
     old = {o.activity_id for o in initial.question.options if o.activity_id}
     new = {o.activity_id for o in p.question.options if o.activity_id}
     assert p.status == 'need_experience' and new and not new & old

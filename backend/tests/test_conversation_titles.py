@@ -11,7 +11,7 @@ from app.core.startup import set_repos
 from app.crud.repos_memory import MemoryRepos
 from app.main import create_app
 from app.usecases import conversation_titles as titles
-from app.usecases import conversations
+from app.usecases import conversations, turn_prep
 
 
 def run(task):
@@ -59,7 +59,7 @@ def test_rename_pin_delete_and_export_data(setup):
     assert [e.kind for e in events][-2:] == ['conversation_renamed', 'conversation_deleted']
     assert all(e.data == {} for e in events[-2:])
     with pytest.raises(conversations.ConversationNotFound):
-        run(conversations.prepare_turn(repos, user, conv.id, '続き', datetime.now(UTC)))
+        run(turn_prep.prepare_turn(repos, user, conv.id, '続き', datetime.now(UTC)))
 
 
 def test_auto_stages_and_manual_race(setup, monkeypatch):
@@ -179,7 +179,7 @@ def test_first_message_preserves_concurrent_manual_title(setup, monkeypatch):
         await repos.update_conversation(conversation_id, title='手動名', title_source='manual')
         return await original(conversation_id)
     monkeypatch.setattr(repos, 'list_messages', racing_list)
-    run(conversations.prepare_turn(repos, user, conv.id, '新しい発話', datetime.now(UTC)))
+    run(turn_prep.prepare_turn(repos, user, conv.id, '新しい発話', datetime.now(UTC)))
     assert run(repos.get_conversation(conv.id)).title == '手動名'
 
 

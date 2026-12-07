@@ -10,24 +10,18 @@ import logging
 import secrets
 import time
 import unicodedata
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Literal
 
-from app.catalog.activity_store import get_planning_data
 from app.core.errors import ChokaiError
 from app.core.settings import get_settings
 from app.crud.repos import Repos, SessionRow, UserRow
-from app.schemas.plan import VALUE_IDS
-from app.usecases.event_log import add_event_quietly
 from app.usecases.i18n import t
-from app.usecases.planning.preferences import W_CHIP, W_VALUE_IMPLICIT, observe, observe_value
-from app.usecases.state_merge import merge_state, split_state
 
 logger = logging.getLogger(__name__)
 
 SESSION_TTL = timedelta(days=7)
-# オンボーディングで選んだ関心の観測値（チップ「もっと◯◯を」と同じ v=+2。ただし status は inferred）
-ONBOARDING_V = 2.0
 
 
 def name_key(name: str) -> str:
@@ -70,7 +64,7 @@ LoginCode = Literal["password_required", "password_wrong", "too_many_attempts"]
 class LoginFailure(ChokaiError):
     """ログインの拒否（code は password_required・password_wrong・too_many_attempts。HTTP の状態への対応は routers/_errors.py）。"""
 
-    def __init__(self, code: LoginCode, lang: str):
+    def __init__(self, code: LoginCode, lang: str) -> None:
         self.code: LoginCode = code
         self.detail = {"code": code, "message": t("auth." + code, lang)}
         super().__init__(self.detail["message"])
@@ -78,7 +72,7 @@ class LoginFailure(ChokaiError):
 
 class LoginAttempts:
     """IP と呼び名それぞれの直近15分の失敗を数える。時計はテストで差し替える。"""
-    def __init__(self, clock=time.monotonic):
+    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
         self.clock = clock
         self.failures: dict[tuple[str, str], list[float]] = {}
 
@@ -101,13 +95,17 @@ attempts = LoginAttempts()
 async def register(repos: Repos, display_name: str, lang: str, now: datetime) -> tuple[UserRow, str]:
     """利用者とセッションを作る。名前の重複は Repos の ValueError をそのまま上げる（routers が 409 にする）。
 
+    ValueError を出すのは create_user の login_id の重複だけ（ほかの Repos 呼び出しは KeyError・IntegrityError。
+    空・NUL・長すぎる名前は routers の入力検査 RegisterRequest が先に 422 にする）。
     呼び名の照合キーが ADMIN_NAMES に入っていれば、作った利用者を管理者（role="admin"）にする。
+    利用者・役割・セッションは 1 つのトランザクション（セッションが作れずに、登録だけ残って「名前が使われています」になる状態を残さない）。
     """
-    user = await repos.create_user(name_key(display_name), display_name.strip(), lang)
-    if user.login_id in admin_keys():
-        await repos.set_user_role(user.id, "admin")
-        user = await repos.get_user(user.id)
-    return user, await _start_session(repos, user, now)
+    async with repos.transaction() as tx:
+        user = await tx.create_user(name_key(display_name), display_name.strip(), lang)
+        if user.login_id in admin_keys():
+            await tx.set_user_role(user.id, "admin")
+            user = await tx.get_user(user.id) or user
+        return user, await _start_session(tx, user, now)
 
 
 async def login(repos: Repos, name: str, now: datetime, password: str | None = None, ip: str = "", lang: str = "ja") -> tuple[UserRow, str] | None:
@@ -180,31 +178,3 @@ def lang_from_accept_language(header: str | None) -> str:
     if not first:
         return "ja"
     return "ja" if first.startswith("ja") else "en"
-
-
-async def get_preferences(repos: Repos, user_id: int) -> dict:
-    """保存した嗜好（§4.3 の preferences の dict）。まだ無ければ {}。"""
-    return await repos.get_preferences(user_id) or {}
-
-
-async def set_onboarding_interests(repos: Repos, user_id: int, tags: list[str]) -> None:
-    """オンボーディングで選んだ関心を嗜好に入れる（§3.2）。
-
-    既存の嗜好から状態を組み直し、各タグに observe(v=+2, w=W_CHIP, status="inferred") を適用して保存する。
-    タグの妥当性は routers の入力（InterestTag）で検査済み。
-    """
-    state = merge_state(None, await repos.get_preferences(user_id))
-    data = get_planning_data()
-    observations = []
-    for tag in tags:
-        observe(state, tag, ONBOARDING_V, W_CHIP, status="inferred")
-        state.interests[tag] = state.interests[tag].model_copy(update={"registered": True})
-        activities = [a for a in data.activities.values() if a.primary_tag == tag]
-        for value in VALUE_IDS:
-            if activities and sum(data.value_tags.get(a.id, {}).get(value) == 2 for a in activities) * 2 >= len(activities):
-                observe_value(state, value, 2, W_VALUE_IMPLICIT, "inferred", "onboarding", record=False)
-                observations.append(value)
-    await repos.set_preferences(user_id, split_state(state)[0])
-    for value in observations:
-        await add_event_quietly(repos, logger, "value event write failed: %s", user_id, None, "value_observed", {
-            "value": value, "v": 2, "w": W_VALUE_IMPLICIT, "status": "inferred", "source": "onboarding"})

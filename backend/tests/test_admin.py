@@ -104,7 +104,7 @@ async def test_model_202_completion_and_saved_meta(setup):
     # ASGI とバックグラウンドタスクを同じループで動かす。
     import httpx
 
-    from app.usecases import conversations
+    from app.usecases import conversations, turn_prep
     client, repos, settings, state = setup
     user, _ = await accounts.register(repos, "haruka", "ja", datetime.now(UTC))
     _, token = await accounts.login(repos, "haruka", datetime.now(UTC), "秘密")
@@ -120,6 +120,6 @@ async def test_model_202_completion_and_saved_meta(setup):
         assert (await http.get("/admin/model")).json()["active"] == "fast"
         assert (await repos.get_setting("llm_profile"))["active"] == "fast"
         assert (await http.post("/admin/model", json={"target": "fast"})).status_code == 200
-        prep = await conversations.prepare_turn(repos, user, None, "こんにちは", datetime.now(UTC))
-        await conversations.record_answer(repos, prep, "回答", {})
+        prep = await turn_prep.prepare_turn(repos, user, None, "こんにちは", datetime.now(UTC))
+        await turn_prep.record_answer(repos, prep, "回答", {})
         assert (await repos.list_messages(prep.conversation.id))[-1].meta["llm_model"] == settings.vllm_fast_model
