@@ -6,11 +6,12 @@ POST /auth/register・/login・/logout、GET /auth/me、PUT /auth/interests・/a
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request, Response
+from fastapi import APIRouter, Body, Depends, Header, Request, Response
 
 from app.core.settings import get_settings
 from app.core.startup import get_repos
 from app.routers._deps import SESSION_COOKIE, CurrentUser, current_session, utcnow
+from app.routers._errors import ApiError
 from app.schemas.accounts import LangRequest, LoginRequest, MeResponse, RegisterRequest, RegisterResponse
 from app.schemas.plan import InterestTag
 from app.usecases import accounts
@@ -44,7 +45,7 @@ async def register(payload: RegisterRequest, response: Response,
     try:
         user, token = await accounts.register(get_repos(), payload.display_name, lang, utcnow())
     except ValueError as exc:
-        raise HTTPException(status_code=409, detail=t("auth.name_taken", lang)) from exc
+        raise ApiError(409, t("auth.name_taken", lang), "name_taken") from exc
     _set_session_cookie(response, token)
     return RegisterResponse(login_id=user.login_id, display_name=user.display_name, role=user.role)
 
@@ -54,12 +55,9 @@ async def login(payload: LoginRequest, response: Response, request: Request,
                 accept_language: str | None = Header(default=None)) -> MeResponse:
     lang = accounts.lang_from_accept_language(accept_language)
     ip = request.headers.get("X-Real-IP") or (request.client.host if request.client else "")
-    try:
-        result = await accounts.login(get_repos(), payload.name, utcnow(), payload.password, ip, lang)
-    except accounts.LoginFailure as exc:
-        raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
+    result = await accounts.login(get_repos(), payload.name, utcnow(), payload.password, ip, lang)  # 拒否は LoginFailure（対応表が 401・429 にする）
     if result is None:
-        raise HTTPException(status_code=404, detail=t("auth.name_not_found", lang))
+        raise ApiError(404, t("auth.name_not_found", lang), "name_not_found")
     user, token = result
     _set_session_cookie(response, token)
     return _me_response(user, await accounts.token_is_admin(get_repos(), user, token))

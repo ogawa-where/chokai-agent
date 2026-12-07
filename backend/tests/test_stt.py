@@ -99,7 +99,7 @@ def test_in_flight_limit_and_release():
         with pytest.raises(voice.VoiceError) as exc:
             with limiter.acquire(1):
                 pass
-        assert exc.value.status == 429
+        assert exc.value.key == 'too_many'
     with limiter.acquire(1):
         pass
 

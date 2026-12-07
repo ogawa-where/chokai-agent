@@ -8,22 +8,18 @@ from __future__ import annotations
 import logging
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, Path, Request
+from fastapi import Depends, Path, Request
 
 from app.core.clock import utcnow
-from app.core.errors import DB_ERRORS, DB_UNAVAILABLE
+from app.core.errors import DB_ERRORS
 from app.core.startup import get_repos
+from app.routers._errors import NOT_LOGGED_IN, ApiError, db_unavailable
 from app.schemas.limits import INT64_MAX  # id の入力は 1〜この値（超えると 422）
 from app.usecases import accounts
 
 logger = logging.getLogger(__name__)
 
 SESSION_COOKIE = "session"
-
-
-def db_unavailable() -> HTTPException:
-    """保存先（Repos）が例外を投げたときの 503（§4.4。SSE を開く前に JSON で返す）。"""
-    return HTTPException(status_code=503, detail=DB_UNAVAILABLE)
 
 
 async def current_user(request: Request) -> accounts.UserRow:
@@ -36,7 +32,7 @@ async def current_user(request: Request) -> accounts.UserRow:
         logger.exception("セッションを引けなかった（保存先の停止）")
         raise db_unavailable() from e
     if user is None:
-        raise HTTPException(status_code=401, detail="ログインしていません")
+        raise ApiError(401, NOT_LOGGED_IN, "unauthenticated")
     return user
 
 
@@ -46,14 +42,14 @@ async def current_session(request: Request) -> tuple[accounts.UserRow, accounts.
     except DB_ERRORS as e:
         raise db_unavailable() from e
     if result is None:
-        raise HTTPException(status_code=401, detail="ログインしていません")
+        raise ApiError(401, NOT_LOGGED_IN, "unauthenticated")
     return result
 
 
 async def require_admin(pair: tuple[accounts.UserRow, accounts.SessionRow] = Depends(current_session)) -> accounts.UserRow:
     user, session = pair
     if not accounts.session_is_admin(user, session):
-        raise HTTPException(status_code=403, detail="管理者のみ使えます")
+        raise ApiError(403, "管理者のみ使えます", "admin_required")
     return user
 
 

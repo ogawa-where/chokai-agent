@@ -670,7 +670,7 @@ export function ChatScreen({
     } catch (e) {
       if (!mountedRef.current || controller.signal.aborted || (e instanceof Error && e.name === "AbortError")) return;
       if (!isCurrentTurn()) return;
-      if (e instanceof ApiError && e.status === 503 && /モデルを切り替え|switching.*model|model.*switch/i.test(e.message)) {
+      if (e instanceof ApiError && e.code === "model_switching") {
         setModelRefresh(k => k + 1);
       }
       setThinkingStatus("done");

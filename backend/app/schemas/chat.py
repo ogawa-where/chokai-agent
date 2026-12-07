@@ -9,6 +9,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 from app.schemas.coordinates import LatLon
+from app.schemas.errors import ErrorCode
 from app.schemas.limits import INT64_MAX, UUID_PATTERN
 
 # --- SSE イベント種別（04編 §2.2。`plan` は 21編 §7.1、`answer_replace` は 21編 §17 で追加） ---
@@ -152,5 +153,5 @@ class ErrorEvent(BaseModel):
 
     message: str
     recoverable: bool = False
-    # chat_capacity・chat_busy は生成枠まわり（待ち時間切れ。/plan の SSE は chat_busy も流す。routers/chat.py・plan.py）
-    code: Literal["llm_unreachable", "llm_timeout", "generic", "chat_capacity", "chat_busy"] = "generic"
+    # SSE の error はこの 1 つの形（{message, recoverable, code}）。code の一覧は schemas/errors.py
+    code: ErrorCode = "generic"

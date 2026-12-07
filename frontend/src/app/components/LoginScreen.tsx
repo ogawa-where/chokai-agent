@@ -37,10 +37,7 @@ export function LoginScreen({
       const user = await login(name, passwordRequired ? password : undefined);
       onLoggedIn(user);
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) {
-        const detail = e.detail as { detail?: { code?: string } };
-        if (detail?.detail?.code === "password_required") setPasswordRequired(true);
-      }
+      if (e instanceof ApiError && e.code === "password_required") setPasswordRequired(true);
       setError(
         e instanceof ApiError && e.status === 404 ? t("login.not_found") : authErrorMessage(e),
       );

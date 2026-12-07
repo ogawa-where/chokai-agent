@@ -14,9 +14,11 @@ MAX_BYTES = 2 * 1024 * 1024
 
 
 class VoiceError(ChokaiError):
-    def __init__(self, status, key):
-        self.status = status
+    """音声入力の失敗（key は too_many・unavailable・failed・too_long・too_large。HTTP の状態への対応は routers/_errors.py）。"""
+
+    def __init__(self, key: str):
         self.key = key
+        super().__init__(key)
 
 
 class VoiceLimiter:
@@ -39,7 +41,7 @@ class VoiceLimiter:
                     del self.history[uid]
             q = self.history.setdefault(user_id, deque())
             if user_id in self.active or len(q) >= 10:
-                raise VoiceError(429, 'too_many')
+                raise VoiceError('too_many')
             q.append(now)
             self.active.add(user_id)
         try:
@@ -58,24 +60,24 @@ async def forward_audio(url, body, content_type, lang):
 
 async def transcribe(repos, user, url, body, content_type, lang, started):
     if not url:
-        raise VoiceError(503, 'unavailable')
+        raise VoiceError('unavailable')
     try:
         response = await forward_audio(url, body, content_type, lang)
     except httpx.RequestError:
-        raise VoiceError(503, 'unavailable') from None
+        raise VoiceError('unavailable') from None
     if response.status_code == 400:
-        raise VoiceError(422, 'failed')
+        raise VoiceError('failed')
     if response.status_code == 413:
-        raise VoiceError(413, 'too_long')
+        raise VoiceError('too_long')
     if response.status_code != 200:
-        raise VoiceError(503, 'unavailable')
+        raise VoiceError('unavailable')
     try:
         data = response.json()
         text, language, duration = data['text'], data['language'], data['duration_ms']
         if not isinstance(text, str) or not isinstance(language, str) or not isinstance(duration, int) or duration < 0:
             raise ValueError()
     except (ValueError, KeyError, TypeError):
-        raise VoiceError(503, 'unavailable') from None
+        raise VoiceError('unavailable') from None
     try:
         await repos.add_event(user.id, None, 'voice_input', {
             'duration_s': round(duration / 1000, 1), 'chars': len(text), 'lang': language,

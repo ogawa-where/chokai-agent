@@ -1,8 +1,9 @@
 """既知の資料だけから出典の本文を返す。パスをファイル操作に使わない。"""
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Query
 
 from app.core.startup import get_knowledge_store
 from app.routers._deps import CurrentUser
+from app.routers._errors import ApiError
 from app.schemas.knowledge import KnowledgeSection
 from app.usecases.knowledge_section import find_section
 
@@ -14,5 +15,5 @@ async def section(user: CurrentUser, path: str = Query(max_length=300), heading:
     store = get_knowledge_store()
     source = find_section(store, path, heading)
     if source is None:
-        raise HTTPException(status_code=404, detail="出典が見つかりません")
+        raise ApiError(404, "出典が見つかりません", "source_not_found")
     return KnowledgeSection(path=source.doc, heading=" > ".join(source.heading_path), text=source.text)
