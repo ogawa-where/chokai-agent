@@ -806,7 +806,7 @@ def date_chips(today, from_tomorrow: bool = False, lang: str = "ja") -> list[Dat
             for lab, d in date_chip_candidates(today, lang) if not (from_tomorrow and d <= today)]
 
 
-TIME_NOW_CHIP = "time:now"  # 「今から」。/plan（conversations.apply_plan_action）が今の時刻の「time:<分>」に直す
+TIME_NOW_CHIP = "time:now"  # 「今から」。/plan（plan_action.apply_plan_action）が今の時刻の「time:<分>」に直す
 # (辞書の key, 分)。ラベルは 午後から・14時・15時（英語は From 1 pm・From 2 pm・From 3 pm）
 TIME_CHOICES = (("time.afternoon", 13 * 60), ("time.14", 14 * 60), ("time.15", 15 * 60))
 TIME_MORNING = ("time.morning", 9 * 60)  # 朝から（9時）

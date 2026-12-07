@@ -170,7 +170,7 @@ docker run --rm --network chokai-agent_default --user "$(id -u):$(id -g)" \
 | 値 | 前 | 後 | 根拠 |
 | --- | --- | --- | --- |
 | W_CHIP（チップ・前提の1行の関心） | 2 | **1** | §3.1 規則1 |
-| 推定の重み（強い／弱い） | 1 / 0.5 | **0.5 / 0.25（提案。plan_day.py）** | §3.1 規則1（同点の M2）。差は誤差の範囲 |
+| 推定の重み（強い／弱い） | 1 / 0.5 | **0.5 / 0.25（提案。planning/apply/apply_args.py）** | §3.1 規則1（同点の M2）。差は誤差の範囲 |
 | SECONDARY_MATCH・PAIR_MIN_SCORE・PAIR_WEIGHT・LIKED_MIN | 0.3・0.35・0.5・1.0 | 同じ | §3.2 規則2 |
 | RAIN_OUTDOOR | 0.7 | **0.5** | §3.3 規則3 |
 | MORNING_TOLERANCE | 0.02 | **0** | §3.4 規則4 |

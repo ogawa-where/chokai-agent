@@ -594,7 +594,7 @@ T: dict[str, dict[str, str]] = {
                             "A start at {start} leaves no time for a plan that day (the day ends at {end}). "
                             "Start earlier or choose another day"),
         "note.plan_updated": ("（プランを更新しました：{note}）", "(Plan updated: {note})"),
-        # --- 変化の1行（preferences・engine・restore・conversations） ---
+        # --- 変化の1行（preferences・engine・restore・plan_action） ---
         "diff.unchanged_area": ("（この日の地域の候補では、プランは変わりませんでした）",
                                 "(The plan did not change with this area's candidates for the day)"),
         "diff.unchanged": ("（プランは変わりませんでした）", "(The plan did not change)"),
