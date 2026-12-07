@@ -18,7 +18,7 @@ from fastapi.responses import StreamingResponse
 from app.core.settings import get_settings
 from app.core.startup import get_repos
 from app.routers._deps import CurrentUser, utcnow
-from app.routers._errors import ApiError
+from app.routers._errors import ApiError, errors
 from app.routers._sse import SSE_HEADERS, format_sse, sse_error, sse_error_for
 from app.schemas.plan import PlanRequest, PlanResponse
 from app.usecases import accounts, conversation_titles, conversations, llm_profile
@@ -28,10 +28,10 @@ from app.usecases.llm_pool import pick_llm_endpoint
 from app.usecases.planning.preferences import ActionError
 
 logger = logging.getLogger(__name__)
-router = APIRouter(tags=["plan"])
+router = APIRouter(tags=["plan"], responses=errors(401, 503))
 
 
-@router.post("/plan", response_model=PlanResponse)
+@router.post("/plan", response_model=PlanResponse, responses=errors(400, 404, 409, 422, plain_422=True))
 async def post_plan(payload: PlanRequest, background_tasks: BackgroundTasks, user: CurrentUser, request: Request = None):
     if request is not None and "text/event-stream" in request.headers.get("accept", ""):
         return StreamingResponse(_plan_stream(payload, background_tasks, user), media_type="text/event-stream", headers=SSE_HEADERS)

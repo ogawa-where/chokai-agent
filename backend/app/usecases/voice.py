@@ -4,6 +4,7 @@ import time
 from collections import deque
 from contextlib import contextmanager
 from threading import Lock
+from typing import Literal
 
 import httpx
 
@@ -13,11 +14,14 @@ logger = logging.getLogger(__name__)
 MAX_BYTES = 2 * 1024 * 1024
 
 
+VoiceKey = Literal["too_many", "unavailable", "failed", "too_long", "too_large"]
+
+
 class VoiceError(ChokaiError):
     """音声入力の失敗（key は too_many・unavailable・failed・too_long・too_large。HTTP の状態への対応は routers/_errors.py）。"""
 
-    def __init__(self, key: str):
-        self.key = key
+    def __init__(self, key: VoiceKey):
+        self.key: VoiceKey = key
         super().__init__(key)
 
 
