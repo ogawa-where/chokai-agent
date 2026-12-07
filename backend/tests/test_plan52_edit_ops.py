@@ -157,7 +157,7 @@ def test_lunch_search_and_alternative_replay():
 def test_no_lunch_and_repeat(monkeypatch):
     from dataclasses import replace
 
-    import app.crud.activity_store as store
+    import app.catalog.activity_store as store
     data = replace(D, lunch_spots={})
     monkeypatch.setattr(store, 'get_planning_data', lambda *args: data)
     t = turn()

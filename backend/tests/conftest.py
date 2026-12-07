@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 import pytest_asyncio
 
+from app.catalog.knowledge_store import KnowledgeStore
 from app.core.settings import get_settings
-from app.crud.knowledge_store import KnowledgeStore
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 EVAL_SET = REPO_ROOT / "eval" / "retrieval_eval_set.jsonl"

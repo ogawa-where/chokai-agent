@@ -300,8 +300,8 @@ async def main() -> None:
     ap.add_argument("--now", default="2026-10-12T10:00:00+09:00")
     a = ap.parse_args()
 
+    from app.catalog.activity_store import get_planning_data
     from app.core.settings import get_settings
-    from app.crud.activity_store import get_planning_data
     from app.usecases.chat_turn import build_llm
     from app.usecases.tools import TOOLS
 

@@ -4,9 +4,9 @@ from datetime import UTC, date, datetime, timezone
 
 import pytest
 
+from app.catalog.activity_store import get_planning_data
+from app.clients import jma_client
 from app.core.settings import Settings
-from app.crud import jma_client
-from app.crud.activity_store import get_planning_data
 from app.crud.repos_memory import MemoryRepos
 from app.routers import chat as chat_router
 from app.schemas.weather import DayForecast, WarningItem, WeatherContext

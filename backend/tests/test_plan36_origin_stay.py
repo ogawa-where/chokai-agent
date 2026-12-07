@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 import pytest
 from planning_fakes import fair, state
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import LatLon, Origin, PlanAction, PlanState
 from app.usecases.planning.dates import JST
 from app.usecases.planning.engine import _assemble, plan

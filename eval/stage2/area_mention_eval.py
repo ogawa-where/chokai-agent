@@ -13,7 +13,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "backend"))
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.usecases.plan_day import area_mention
 
 if os.environ.get("AREA_MENTION_MODULE"):  # 比較用: 別のファイルの area_mention（例: 変更前の plan_day.py）

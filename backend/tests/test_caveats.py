@@ -8,7 +8,7 @@ from datetime import datetime
 
 import pytest
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.usecases.caveats import MAX_CAVEATS, is_doing_question, render_caveats, required_caveats
 from app.usecases.planning.dates import JST
 

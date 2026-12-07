@@ -70,7 +70,7 @@ def test_combined_remove():
 
 
 def test_intake_reader():
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.usecases.planning.intake_read import fully_read
     assert fully_read('体力に自信がないです。', NOW.date(), get_planning_data(), 'ja')
 

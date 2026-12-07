@@ -3,8 +3,8 @@ from unittest.mock import Mock
 import pytest
 from test_plan52_edit_ops import turn
 
+from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
-from app.crud.activity_store import get_planning_data
 from app.usecases.chat_turn import stream_chat_turn
 from app.usecases.planning.edit_ops import ops_from_text, run_plan_edit
 from app.usecases.question_intent import question_not_plan

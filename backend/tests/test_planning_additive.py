@@ -11,7 +11,7 @@ from datetime import date as Date
 import pytest
 from planning_fakes import NOW, fair, state
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import Interest, PlanAction
 from app.usecases.planning.assemble import Item, pref_coverage
 from app.usecases.planning.context import PlanContext
@@ -184,7 +184,7 @@ def test_focus_chip_rejects_unknown_tag_and_clears_avoid():
 
     from planning_fakes import state as _state
 
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.schemas.plan import Interest, PlanAction
     from app.usecases.planning.preferences import ActionError, apply_action
 

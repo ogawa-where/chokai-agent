@@ -23,8 +23,8 @@ from typing import Any, Literal
 
 from pydantic import ValidationError
 
-from app.crud import osrm_client
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
+from app.clients import osrm_client
 from app.crud.repos import Repos, UserRow
 from app.schemas.plan import PlanPayload
 from app.schemas.route import LatLon, RouteLeg, RouteOriginItem, RoutePayload

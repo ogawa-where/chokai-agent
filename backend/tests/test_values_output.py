@@ -6,7 +6,7 @@ from datetime import date
 import pytest
 from planning_fakes import NOW, fair, rain, state
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import Interest, Theme
 from app.usecases.plan_day import plan_answer_text
 from app.usecases.planning import render

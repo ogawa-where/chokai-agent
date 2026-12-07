@@ -5,8 +5,8 @@ from datetime import date
 
 import pytest
 
+from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
-from app.crud.activity_store import get_planning_data
 from app.schemas.knowledge import SearchResult
 from app.schemas.plan import PlanPayload
 from app.usecases.plan_day import PlanTurn, plan_answer_text

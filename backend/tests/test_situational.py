@@ -5,7 +5,7 @@ from datetime import date, datetime
 import pytest
 from planning_fakes import fair, rain, state
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanAction, PlanPayload
 from app.usecases.planning import engine, voi
 from app.usecases.planning import situational as sq

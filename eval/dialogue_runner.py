@@ -69,7 +69,7 @@ def intake_option(question, answers, plan, expect=None):
     if start is None and end is None:
         return chip('stay:full')
     # Use the same pure implementation as the engine, including today's start.
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.schemas.plan import PlanState
     from app.usecases.planning.context import PlanContext
     from app.usecases.planning.stay import apply_stay
@@ -296,7 +296,7 @@ async def run_case(client, repos, case, run, timeout=120, *, turn_observer=None)
     if interests:
         (await asyncio.wait_for(client.put('/auth/interests', json={'tags': interests}), timeout)).raise_for_status()
     conversation_id, previous, prev_ref = None, None, None
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     activity_tags = {a.id: [t for t in (a.primary_tag, a.secondary_tag) if t]
                      for a in get_planning_data().activities.values()}
     previous_answer = None

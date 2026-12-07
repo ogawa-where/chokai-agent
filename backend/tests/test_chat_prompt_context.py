@@ -9,7 +9,7 @@ from datetime import UTC, date, datetime, timezone
 
 import pytest
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import PlanPayload
 from app.usecases import accounts, conversations

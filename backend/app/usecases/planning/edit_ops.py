@@ -222,7 +222,7 @@ _NO_LUNCH = re.compile(
 
 
 def ops_from_text(user_text: str, turn: PlanTurn) -> list[PlanEditOp]:
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     shown = turn.latest or turn.plan_payload
     if not shown or shown.status != 'ok':
         return []
@@ -475,7 +475,7 @@ def _skip_lunch(ops, turn, shown, st, old, data, now, weather, lang, read_ops, p
 
 
 def _run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | None = None, *, user_text: str = '') -> PlanPayload:
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.usecases.plan_day import Applied, PlanDayArgs, _apply_time_texts
     from app.usecases.planning.engine import plan
     from app.usecases.planning.preferences import apply_action
@@ -1402,7 +1402,7 @@ def plan_context_block(payload: PlanPayload, state: PlanState, data, *, now, wea
 
 def run_plan_edit(ops, turn, settings=None, *, user_text=''):
     """条件と直しが同時に言われた場合も、両方の結果を返す。"""
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.usecases.planning.condition_phrases import read_conditions
     from app.usecases.planning.condition_request import natural_condition_note
     shown = turn.latest or turn.plan_payload

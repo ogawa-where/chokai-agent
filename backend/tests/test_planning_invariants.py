@@ -13,7 +13,7 @@ from datetime import datetime, time, timedelta
 import pytest
 from planning_fakes import fair, rain, state, unknown, volcano, warning_all
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.usecases.planning.context import PlanContext
 from app.usecases.planning.dates import JST
 from app.usecases.planning.engine import plan

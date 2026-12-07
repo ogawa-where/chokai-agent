@@ -5,8 +5,8 @@ from datetime import date, datetime
 import pytest
 from planning_fakes import fair
 
+from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
-from app.crud.activity_store import get_planning_data
 from app.schemas.plan import DateChip, PlanAction, PlanPayload, PlanState, Question, QuestionOption
 from app.usecases import plan_day as p
 from app.usecases.planning.dates import JST, parse_time_text, sun_times

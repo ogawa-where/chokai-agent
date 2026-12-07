@@ -17,8 +17,8 @@ from datetime import datetime
 import pytest
 from langchain_core.messages import HumanMessage, SystemMessage
 
+from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
-from app.crud.activity_store import get_planning_data
 from app.schemas.knowledge import SearchResult
 from app.usecases.answer_check import (
     TurnSources,
@@ -389,7 +389,7 @@ def test_store_keeps_low_hits_on_no_hit():
     """crud の search は no_hit のとき閾値未満の上位を low_hits に残す（hits は空のまま）。"""
     import inspect
 
-    from app.crud.knowledge_store import KnowledgeStore
+    from app.catalog.knowledge_store import KnowledgeStore
     src = inspect.getsource(KnowledgeStore.search)
     assert "low_hits=hits" in src
 

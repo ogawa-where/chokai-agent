@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 
 from planning_fakes import NOW, fair, rain, state, unknown, volcano, warning_all
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.usecases.planning.context import PlanContext
 from app.usecases.planning.dates import JST
 from app.usecases.planning.gates import evaluate, season_check

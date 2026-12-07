@@ -1,7 +1,7 @@
 """計画62-C：列挙・否定・維持理由。"""
 import pytest
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanPayload
 from app.usecases.plan_day import PlanDayArgs, apply_args
 from app.usecases.planning.change_notes import join_en, logistics_note

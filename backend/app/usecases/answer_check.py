@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from datetime import date as Date
 from functools import lru_cache
 
-from app.crud.contact_book import phone_digits, phone_matches
+from app.catalog.contact_book import phone_digits, phone_matches
 from app.schemas.plan import PlanPayload
 from app.usecases.contact_check import short_label
 from app.usecases.lang import EN, JA, english_names, text_language
@@ -300,10 +300,10 @@ def _phone_norm(s: str) -> str:
 def _fact_name_groups(site_names: tuple[str, ...]) -> tuple[tuple[str, ...], ...]:
     """施設・山小屋・神社などの名前の組（同じ組の別称はどれが根拠にあってもよい）。
 
-    出典: crud/aliases.json（grep の表記ゆれ辞書）の見出しと別称、data/site_geo.json の場所名
+    出典: catalog/aliases.json（grep の表記ゆれ辞書）の見出しと別称、data/site_geo.json の場所名
     （「・」「（）」「／」で区切った各部分）。3字未満と地名・区域の言い方は除く。
     """
-    from app.crud.knowledge_store import load_aliases  # crud の辞書を読むだけ（LLM には触れない）
+    from app.catalog.knowledge_store import load_aliases  # crud の辞書を読むだけ（LLM には触れない）
 
     groups: list[set[str]] = []
     for head, alts in load_aliases().items():

@@ -6,7 +6,7 @@ from datetime import date, datetime
 import pytest
 from planning_fakes import fair, state
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import Interest, PlanAction, PlanState
 from app.usecases.plan_day import (
     PlanDayArgs,
@@ -728,7 +728,7 @@ def test_experience_question_ends_with_single_more_chip_and_no_free_text():
 
 @pytest.mark.asyncio
 async def test_experience_more_chip_flips_cards_and_records_answer(monkeypatch):
-    from app.crud import jma_client
+    from app.clients import jma_client
     from app.crud.repos_memory import MemoryRepos
     from app.schemas.plan import PlanAction, PlanPayload
     from app.usecases import conversations

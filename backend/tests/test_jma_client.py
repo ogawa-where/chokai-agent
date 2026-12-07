@@ -1,4 +1,4 @@
-"""気象庁クライアント（crud/jma_client.py。21編 §5.3）のテスト。ネットワークは使わない。
+"""気象庁クライアント（clients/jma_client.py。21編 §5.3）のテスト。ネットワークは使わない。
 
 見本は tests/fixtures/jma/ の実データ（2026-10-11 取得）。*_synthetic.xml だけは合成で、
 対象市町村に警報が出ている場合・鳥海山に噴火警報が出ている場合を作ったもの。
@@ -13,8 +13,8 @@ from pathlib import Path
 import httpx
 import pytest
 
+from app.clients import jma_client as jma
 from app.core.settings import Settings
-from app.crud import jma_client as jma
 from app.schemas.weather import DayForecast, WarningItem, WeatherContext
 
 FIX = Path(__file__).resolve().parent / "fixtures" / "jma"

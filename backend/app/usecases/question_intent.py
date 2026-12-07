@@ -55,7 +55,7 @@ def question_not_plan(text, lang='ja', *, include_place=True):
         return True
     if not include_place:
         return False
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.usecases.planning.edit_parse import mentioned_activities
     return bool(mentioned_activities(text, get_planning_data()))
 
@@ -70,7 +70,7 @@ def rain_change_request(text):
 def place_category(text):
     if explicit_plan_request(text) or topic(text, 'change') or not re.search(r'どこ|どれ|何|\b(?:where|which|what)\b', text, re.I):
         return None
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.usecases.planning.edit_parse import mentioned_activities
     if mentioned_activities(text, get_planning_data()):
         return None

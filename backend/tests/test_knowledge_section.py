@@ -4,7 +4,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from app.crud.knowledge_store import Chunk, Section
+from app.catalog.knowledge_store import Chunk, Section
 from app.routers import knowledge
 from app.routers._deps import current_user
 

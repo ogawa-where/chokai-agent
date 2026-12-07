@@ -5,7 +5,7 @@ import logging
 import re
 from datetime import datetime
 
-from app.crud import jma_client
+from app.clients import jma_client
 from app.usecases.answer_cards import add_weather_cards, weather_card
 from app.usecases.plan_day import resolve_date
 from app.usecases.planning.dates import JST, weekend_choices

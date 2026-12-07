@@ -5,7 +5,7 @@ from copy import copy
 from dataclasses import dataclass, field
 from typing import Literal
 
-from app.crud.activity_store import PREF_CODE, Activity, LunchSpot
+from app.catalog.activity_store import PREF_CODE, Activity, LunchSpot
 from app.usecases.planning.context import DAY_START, Evaluated, Hit, PlanContext
 from app.usecases.planning.dates import parse_hm
 from app.usecases.planning.gates import blueline_closed, evaluate, evening_ok, hours_rows, required_minutes, time_check

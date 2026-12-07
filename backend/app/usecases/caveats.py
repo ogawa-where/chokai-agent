@@ -40,7 +40,7 @@ from dataclasses import dataclass, field
 from datetime import date as Date
 from datetime import datetime
 
-from app.crud.knowledge_store import load_aliases
+from app.catalog.knowledge_store import load_aliases
 from app.usecases.lang import english_names
 from app.usecases.planning.render import rule_text  # 規則の文の選び方は計画と同じ（1か所）
 from app.usecases.text import nfkc

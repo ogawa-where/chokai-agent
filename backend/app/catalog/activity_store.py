@@ -1,4 +1,4 @@
-"""計画エンジンが使うデータの読み込みと起動時の検査（crud層。docs/21_stage2_design.md §4.1・§7.5）。
+"""計画エンジンが使うデータの読み込みと起動時の検査（catalog層。docs/21_stage2_design.md §4.1・§7.5）。
 
 読むもの（chokai_knowledge/data/）:
   activities_seed.json  体験76件         site_geo.json     場所の代表点・地域・標高帯・市町村

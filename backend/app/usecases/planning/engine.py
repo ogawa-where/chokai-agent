@@ -9,9 +9,9 @@ import hashlib
 import json
 from datetime import datetime, timedelta
 
+from app.catalog.activity_store import PlanningData, get_planning_data
+from app.clients.jma_client import fetch_weather_context
 from app.core.settings import Settings, get_settings
-from app.crud.activity_store import PlanningData, get_planning_data
-from app.crud.jma_client import fetch_weather_context
 from app.schemas.plan import (
     AddonOffer,
     Area,
