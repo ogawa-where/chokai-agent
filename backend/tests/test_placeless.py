@@ -303,7 +303,7 @@ async def test_empty_writing_after_the_presearch_falls_back_to_the_agent_with_to
     assert "足りないときだけ" in llm.seen_messages[1][0].content
     text = "".join(t["text"] for t in only(events, "token"))
     assert text.strip() == answer
-    from app.usecases.chat_turn import EMPTY_ANSWER
+    from app.usecases.chat_turn.constants import EMPTY_ANSWER
     assert EMPTY_ANSWER not in text
 
 
@@ -324,7 +324,8 @@ async def test_never_ends_with_the_empty_template_when_tool_results_exist(store_
     llm = ScriptedChatModel(script=[{"content": " "}, {"content": "<think>…</think>"}, {"content": answer}])
     events = await collect(messages=[{"role": "user", "content": "トイレはどこにありますか"}],
                            llm=llm, store=store_toilet)
-    from app.usecases.chat_turn import BUDGET_INSTRUCTION, EMPTY_ANSWER
+    from app.usecases.chat_turn.constants import EMPTY_ANSWER
+    from app.usecases.prompts.answer import BUDGET_INSTRUCTION
     text = "".join(t["text"] for t in only(events, "token"))
     assert text.strip() == answer and EMPTY_ANSWER not in text
     last = llm.seen_messages[-1]

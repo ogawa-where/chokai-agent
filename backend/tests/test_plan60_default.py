@@ -125,8 +125,8 @@ async def test_dead_end_emits_question(reply):
     '安全のため現在地を教えてください。', 'This is dangerous. Tell me your location.',
     '楽しいですね。', 'Tell me: today or tomorrow'])
 def test_dead_end_boundaries(reply):
-    from app.usecases.chat_turn import _empty_intake_promise
-    assert not _empty_intake_promise(reply)
+    from app.usecases.chat_turn.answer_repair import empty_intake_promise
+    assert not empty_intake_promise(reply)
 
 
 @pytest.mark.asyncio

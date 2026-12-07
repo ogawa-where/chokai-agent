@@ -54,14 +54,15 @@ def test_lunch_and_local_food_use_actual_spots():
 def test_values_ack_is_not_added_twice(monkeypatch):
     from app.schemas.plan import PlanPayload, PlanState
     from app.usecases import chat_turn
+    from app.usecases.chat_turn import plan_narration
     st = PlanState(intake=True)
     st.chosen_values = ['rest']
     payload = PlanPayload(status='ok', plan_state=st)
     ack = 'のんびりを大事にしますね。'
-    monkeypatch.setattr(chat_turn, 'plan_answer_text', lambda *a, **kw: ack + '明日のプランです。')
+    monkeypatch.setattr(plan_narration, 'plan_answer_text', lambda *a, **kw: ack + '明日のプランです。')
     import app.usecases.planning.intake as intake
     monkeypatch.setattr(intake, 'values_ack', lambda *a, **kw: ack)
-    result = chat_turn._raw_chat_plan_text(payload, turn('明日、ひとりでのんびりしたい'), None)
+    result = plan_narration.raw_chat_plan_text(payload, turn('明日、ひとりでのんびりしたい'), None)
     assert result.count(ack) == 1
 
 

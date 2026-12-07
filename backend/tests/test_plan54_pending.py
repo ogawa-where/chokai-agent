@@ -175,8 +175,9 @@ async def _graph_tools(text, shown):
     from langchain_core.messages import HumanMessage
 
     from app.core.settings import Settings
-    from app.usecases.chat_turn import TOOLS, build_graph
+    from app.usecases.chat_turn.agent_graph import build_graph
     from app.usecases.plan_day import PlanTurn
+    from app.usecases.tools import TOOLS
     from tests.chat_fakes import ScriptedChatModel
     model = ScriptedChatModel(script=[{'content': 'A response.'}])
     turn = PlanTurn(plan_payload=shown, user_text=text, lang=lang(text))

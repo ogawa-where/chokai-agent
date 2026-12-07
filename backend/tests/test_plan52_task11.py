@@ -34,8 +34,9 @@ QUESTIONS = [('L2-EN-FIRST-001:4', 'What time does Apon Nishihama close?'),
 @pytest.mark.parametrize('model_calls_plan', [False, True])
 async def test_shown_question_never_forces_or_rebuilds(store, monkeypatch, case_id, text, model_calls_plan):
     from app.usecases import chat_turn
+    from app.usecases.chat_turn import sources
     # 質問の検索をモデルが選ぶ場合と、誤って計画ツールを選ぶ場合を同じ条件で確認する。
-    monkeypatch.setattr(chat_turn, 'placeless_hint', lambda *a, **k: None)
+    monkeypatch.setattr(sources, 'placeless_hint', lambda *a, **k: None)
     st, shown = _shown_turn()
     original = shown.model_dump()
     script = ([{'tool_calls': [{'name': 'plan_day', 'id': 'p', 'args': {}}]}] if model_calls_plan else [])
@@ -138,7 +139,7 @@ async def test_first_named_main_activities_survive_origin_question():
     ('せっかくだから海の近くも寄りたいな', 'add'),
 ])
 async def test_modification_phrasings_use_short_verified_reply(text, op):
-    from app.usecases.chat_turn import _chat_plan_text
+    from app.usecases.chat_turn.plan_narration import chat_plan_text
     from app.usecases.plan_day import PlanDayArgs, run_plan_day
     from app.usecases.planning.edit_ops import ops_from_text
     from app.usecases.planning.edits import activities
@@ -148,7 +149,7 @@ async def test_modification_phrasings_use_short_verified_reply(text, op):
     t = PlanTurn(plan_payload=shown, user_text=text, now=NOW, weather=fair(shown.date), lang='en' if text.isascii() else 'ja')
     assert op in [o.op for o in ops_from_text(text, t)]
     p = await run_plan_day(PlanDayArgs(), t)
-    reply = _chat_plan_text(p, t, Settings())
+    reply = chat_plan_text(p, t, Settings())
     assert p.edit_result
     assert len(re.findall(r'[。.!?](?:\s|$)|。', reply)) <= 3
     assert not any(x in reply for x in ('件組みました', '件のプラン', '10月', 'forecast', 'もう全部'))
@@ -176,7 +177,7 @@ async def test_modification_phrasings_use_short_verified_reply(text, op):
             assert '見つかりませんでした' in reply
         repeated = PlanTurn(plan_payload=p, user_text=text, now=NOW, weather=t.weather, prev_assistant=reply)
         q = await run_plan_day(PlanDayArgs(), repeated)
-        assert _chat_plan_text(q, repeated, Settings()) != reply
+        assert chat_plan_text(q, repeated, Settings()) != reply
         assert next(s.lunch.spot_id for s in q.slots if s.lunch and s.lunch.spot_id) == spot
 
 @pytest.mark.asyncio

@@ -79,7 +79,7 @@ async def test_yes_no_choice_takes_existing_intake_path(monkeypatch, text):
         calls.append(turn.user_text)
         return shown
     monkeypatch.setattr(plan_day, 'answer_pending_intake', intake)
-    monkeypatch.setattr('app.usecases.chat_turn._chat_plan_text', lambda *a: '条件を確認しました。')
+    monkeypatch.setattr('app.usecases.chat_turn.plan_narration.chat_plan_text', lambda *a: '条件を確認しました。')
     events = [e async for e in stream_chat_turn([HumanMessage(content=text)],
         plan_turn=PlanTurn(plan_payload=shown), settings=Settings())]
     assert calls == [text]
@@ -209,14 +209,15 @@ async def test_stream_final_cleanup_keeps_notes(body, previous, question):
 async def test_short_english_ack_uses_previous_language(monkeypatch, utterance, previous, lang):
     from app.core.settings import Settings
     from app.usecases import chat_turn
+    from app.usecases.chat_turn import followups
     from app.usecases.plan_day import PlanTurn
     from tests.chat_fakes import ScriptedChatModel
     seen = []
-    original = chat_turn.small_talk_kind
+    original = followups.small_talk_kind
     def classify(text, language):
         seen.append(language)
         return original(text, language)
-    monkeypatch.setattr(chat_turn, 'small_talk_kind', classify)
+    monkeypatch.setattr(followups, 'small_talk_kind', classify)
     model = ScriptedChatModel(script=[{'content': 'ええ。' if lang == 'ja' else 'Indeed.'}])
     history = [{'role': 'assistant', 'content': previous}] if previous else []
     events = [e async for e in chat_turn.stream_chat_turn(

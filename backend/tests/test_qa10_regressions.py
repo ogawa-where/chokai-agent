@@ -10,7 +10,8 @@ from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
 from app.schemas.plan import PlanState
 from app.usecases.catalog_answers import access_answer, seasonal_food_answer
-from app.usecases.chat_turn import budget_instruction, stream_chat_turn
+from app.usecases.chat_turn import stream_chat_turn
+from app.usecases.chat_turn.graph_state import budget_instruction
 from app.usecases.plan_day import PlanDayArgs, PlanTurn, apply_args, run_plan_day
 from app.usecases.planning import experience
 from app.usecases.planning.dates import JST

@@ -191,7 +191,7 @@ VLLM_HOST_IP=127.0.0.1 VLLM_USE_FLASHINFER_SAMPLER=0 \
   差はそのまま推論トークン量の差
 - **捏造を防がなかった。** ①だけが G02 で電話番号と料金を捏造した。thinking は接地の担保にならない
 
-実装側は**どちらの形式でも安全**である。`backend/app/usecases/chat_turn.py` の `AnswerStreamer` は
+実装側は**どちらの形式でも安全**である。`backend/app/usecases/chat_turn/answer_stream.py` の `AnswerStreamer` は
 (a) `--reasoning-parser` が分離する `reasoning_content` は `chunk.text` に現れないため自然に無視し、
 (b) 本文に `<think>…</think>` が混ざる構成でもタグ内を落とす、の二重で対応済み。
 したがって**将来 thinking モデルに差し替えてもストリーム実装の変更は不要**。
