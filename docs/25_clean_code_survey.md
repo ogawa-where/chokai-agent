@@ -256,6 +256,7 @@ class PgRepos:
   - 同じ AsyncSession は並行に使えないので、中で `asyncio.gather` を使わないこと（今の対象箇所は直列です）。
   - 同一トランザクション内の `created_at` は同じ時刻になります（書き出しは `(created_at, id)` で並べるので壊れません）。
   - 「失敗でトランザクションが中止状態になる」PostgreSQL の挙動は sqlite では再現できず、実測で示せていません。
+- 適用状況（2026-12-08）：`save_snapshot`・`saved_plans.save` に加え、`/plan`（`plan_action.apply_plan_action`）・`accounts.register`・`saved_plans.rename`・`conversations.update_conversation` に適用しました。見送った箇所と理由は docs/26「保存の単位」にあります（MemoryRepos での「途中で失敗したら何も残らない」テストは `tests/test_atomic_saves.py`）。この節の行番号は適用前のものです。
 
 #### D-2 制約違反の見分け方を文字列検索から制約名へ
 - 手本：Polar は `orig.__cause__.sqlstate` を見ています（server/polar/kit/db/locking.py）。
