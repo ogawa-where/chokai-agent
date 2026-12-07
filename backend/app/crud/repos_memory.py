@@ -19,6 +19,7 @@ from app.crud.repos import (
     ConversationRow,
     EventRow,
     MessageRow,
+    Role,
     SavedPlanRow,
     SessionRow,
     SnapshotRow,
@@ -78,11 +79,11 @@ class MemoryRepos:
         """利用者の表示言語を変える。id が無ければ KeyError。"""
         self._users[user_id] = dataclasses.replace(self._users[user_id], lang=lang)
 
-    async def set_user_role(self, user_id: int, role: str) -> None:
+    async def set_user_role(self, user_id: int, role: Role) -> None:
         """利用者の role を変える。id が無ければ KeyError。"""
         self._users[user_id] = dataclasses.replace(self._users[user_id], role=role)
 
-    async def set_roles_for_login_ids(self, login_ids: list[str], role: str) -> None:
+    async def set_roles_for_login_ids(self, login_ids: list[str], role: Role) -> None:
         """login_ids に当たる利用者すべての role を変える。当たらない login_id は無視する。"""
         for user in list(self._users.values()):
             if user.login_id in login_ids:
