@@ -54,11 +54,11 @@ def test_polarity_and_pace(text, expected):
 ])
 async def test_typed_answer_no_llm_and_transcript(monkeypatch, lang, text, choice):
     from app.usecases import chat_turn
-    from app.usecases.chat_turn import agent_graph, models
+    from app.usecases.chat_turn import agent_graph, llm_factory
     def forbidden(*args, **kwargs):
         raise AssertionError('Recognized answer must not construct or call an LLM')
     monkeypatch.setattr(agent_graph, 'build_graph', forbidden)
-    monkeypatch.setattr(models, 'build_llm', forbidden)
+    monkeypatch.setattr(llm_factory, 'build_llm', forbidden)
     repos = MemoryRepos()
     user = await repos.create_user('typed-values', 'Test', lang)
     conv = await repos.create_conversation(user.id, 'Test')
@@ -107,7 +107,7 @@ def test_unrecognized_or_dislike_only_does_not_skip_question(text):
 @pytest.mark.asyncio
 async def test_mixed_value_answer_reaches_llm_path(monkeypatch, text):
     from app.usecases import chat_turn
-    from app.usecases.chat_turn import agent_graph, models
+    from app.usecases.chat_turn import agent_graph, llm_factory
     class ReachedGraph(Exception):
         pass
     def reached(*args, **kwargs):

@@ -18,10 +18,9 @@ from app.clients import jma_client
 from app.schemas.chat import TokenEvent
 from app.usecases import plan_day as plan_day_module
 from app.usecases import value_answer
-from app.usecases.chat_turn import answer_repair, models, plan_narration
-from app.usecases.chat_turn.constants import NO_GROUNDED_ANSWER, NO_GROUNDED_ANSWER_EN
+from app.usecases.chat_turn import answer_repair, llm_factory, plan_narration
 from app.usecases.chat_turn.context import TurnContext, assistant_texts, message_role, message_text
-from app.usecases.chat_turn.events import done_event, sse_event
+from app.usecases.chat_turn.events import NO_GROUNDED_ANSWER, NO_GROUNDED_ANSWER_EN, done_event, sse_event
 from app.usecases.chat_turn.graph_state import to_lc_messages
 from app.usecases.chat_turn.prompt_blocks import current_date_block
 from app.usecases.chat_turn.sources import turn_sources
@@ -177,7 +176,7 @@ async def reply_to_small_talk(ctx: TurnContext) -> AsyncIterator[dict]:
         if re.fullmatch(r'[A-Za-z]+(?:\s+[A-Za-z]+){0,2}', turn.user_text.strip()):
             lang = answer_language(turn.prev_assistant) if turn.prev_assistant else turn.lang
             talk = small_talk_kind(turn.user_text, lang) or talk
-        model = ctx.llm if ctx.llm is not None else models.build_llm(settings)
+        model = ctx.llm if ctx.llm is not None else llm_factory.build_llm(settings)
         if hasattr(model, 'bind'):
             model = model.bind(max_tokens=200)
         recent = assistant_texts(ctx.previous_messages)
@@ -222,7 +221,7 @@ async def read_pending_values(ctx: TurnContext) -> None:
     payload = ctx.intake_payload or (await plan_day_module.answer_pending_values(turn, settings) if pending_values and not force_question else None)
     if not force_question and payload is None and pending_values and plan_day_module.pending_values_answer_guard(turn):
 
-        model = ctx.llm if ctx.llm is not None else models.build_llm(settings)
+        model = ctx.llm if ctx.llm is not None else llm_factory.build_llm(settings)
         classified = await value_answer.classify_values_answer(model, turn.user_text, turn.lang)
         if classified is not None and classified[0]:
             likes, dislikes = classified

@@ -29,7 +29,7 @@ from app.usecases.answer_check import (
 )
 from app.usecases.caveats import render_caveats, required_caveats
 from app.usecases.chat_turn.answer_repair import repair_turn_answer
-from app.usecases.chat_turn.constants import EMPTY_ANSWER, EMPTY_ANSWER_EN, NO_GROUNDED_ANSWER_EN
+from app.usecases.chat_turn.events import EMPTY_ANSWER, EMPTY_ANSWER_EN, NO_GROUNDED_ANSWER_EN
 from app.usecases.contact_check import fix_contacts
 from app.usecases.lang import EN, JA, answer_language, language_block, text_language
 from app.usecases.placeless import PlacelessHint, asks_back
