@@ -15,7 +15,7 @@ import { deviceHere } from "./geo";
 // 会話の履歴とプランの状態はサーバが持つ（spec
 // docs/superpowers/specs/2026-10-17-field-experiment-design.md §4）。送るのは
 // {conversation_id, message, client_turn_id} で、履歴の切り詰めもサーバが行う。
-import { ApiError, API_BASE, detailMessage, safeJson } from "./api";
+import { ApiError, API_BASE, detailMessage, errorCodeOf, safeJson, type ErrorCode } from "./api";
 import { AuthError } from "./auth";
 import { DICTIONARY, getLang, t, type TKey } from "./i18n";
 import type { PlanPayload, PlanResponse } from "./plan";
@@ -144,8 +144,8 @@ export interface AnswerReplacePayload {
 export interface ErrorPayload {
   message: string;
   recoverable: boolean;
-  /** 変わらない識別子（llm_unreachable・llm_timeout・generic・chat_capacity）。古いサーバには無い。 */
-  code?: "llm_unreachable" | "llm_timeout" | "generic" | "chat_capacity";
+  /** 変わらない識別子（llm_unreachable・llm_timeout・generic・chat_capacity など）。古いサーバには無い。 */
+  code?: ErrorCode;
 }
 
 /** SSE を開く前のエラーの code（too_long・conversation_not_found・chat_busy・chat_capacity）を載せる応答ヘッダ。 */
@@ -183,7 +183,7 @@ export type ChatStreamEvent =
 export type PlanStreamEvent =
   | ({ type: "queue" } & QueuePayload)
   | ({ type: "result" } & PlanResponse)
-  | ({ type: "error" } & { message: string; code?: "chat_busy" | "chat_capacity" | "generic" });
+  | ({ type: "error" } & { message: string; recoverable?: boolean; code?: ErrorCode });
 
 export type SSEEventType = ChatStreamEvent["type"] | PlanStreamEvent["type"];
 
@@ -281,12 +281,9 @@ export async function sendChatStream(
   if (!response.ok) {
     const text = await response.text();
     const payload = text ? safeJson(text) : undefined;
-    const code = response.headers.get(ERROR_CODE_HEADER);
-    throw new ApiError(
-      response.status,
-      payload,
-      chatErrorText(code, detailMessage(response.status, payload)),
-    );
+    const serverText = detailMessage(response.status, payload);
+    const code = errorCodeOf(response.status, payload, serverText, response.headers.get(ERROR_CODE_HEADER));
+    throw new ApiError(response.status, payload, chatErrorText(code, serverText), code);
   }
   const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
   if (!contentType.includes("text/event-stream")) {

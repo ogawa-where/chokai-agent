@@ -8,15 +8,45 @@ import { t } from "./i18n";
 
 export const API_BASE = (import.meta.env.VITE_API_BASE ?? "").replace(/\/$/, "");
 
-/** バックエンドが返す {detail} エラーを保持する例外。UI はこれを捕捉して表示する。 */
+/** バックエンドのエラーの code（backend/app/schemas/errors.py の ErrorCode）。HTTP の本文・X-Error-Code・SSE の error で共通。 */
+export type ErrorCode =
+  | "unauthenticated" | "admin_required"
+  | "password_required" | "password_wrong" | "too_many_attempts" | "name_taken" | "name_not_found"
+  | "validation_error" | "invalid_action" | "too_long" | "not_savable"
+  | "unsupported_media_type" | "empty_body" | "invalid_content_length"
+  | "stt_too_many" | "stt_unavailable" | "stt_failed" | "stt_too_long" | "stt_too_large"
+  | "not_found" | "conversation_not_found" | "snapshot_not_found" | "saved_plan_not_found" | "source_not_found"
+  | "user_not_found" | "last_admin" | "duplicate_saved_plan" | "profile_conflict" | "cancelled"
+  | "chat_busy" | "chat_capacity" | "model_switching" | "db_unavailable"
+  | "llm_unreachable" | "llm_timeout"
+  | "method_not_allowed" | "http_error" | "internal_error" | "generic";
+
+/**
+ * エラー応答から code を読む。新しいサーバは本文の `code`（と X-Error-Code）に載せる。code が無い古いサーバ向けに、
+ * 今までの判定（ヘッダー・入れ子の detail.code・503 のモデル切り替え中の文面）へ落ちる。正規表現はここだけに置く。
+ */
+export function errorCodeOf(status: number, payload: unknown, message: string, header?: string | null): ErrorCode | undefined {
+  const body = payload && typeof payload === "object" ? (payload as { code?: unknown; detail?: unknown }) : undefined;
+  if (typeof body?.code === "string") return body.code as ErrorCode;
+  if (status === 503 && /モデルを切り替え|switching.*model|model.*switch/i.test(message)) return "model_switching";
+  if (header) return header as ErrorCode;
+  const nested = body?.detail && typeof body.detail === "object" ? (body.detail as { code?: unknown }).code : undefined;
+  if (typeof nested === "string") return nested as ErrorCode;
+  return undefined;
+}
+
+/** バックエンドが返す {detail, code} エラーを保持する例外。UI はこれを捕捉して表示し、分岐は code で読む。 */
 export class ApiError extends Error {
   readonly status: number;
   readonly detail: unknown;
-  constructor(status: number, detail: unknown, message: string) {
+  /** 機械が読む名前。古いサーバ（本文に code が無い）でも、分かる範囲で補う。分からなければ undefined。 */
+  readonly code: ErrorCode | undefined;
+  constructor(status: number, detail: unknown, message: string, code?: ErrorCode) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.detail = detail;
+    this.code = code ?? errorCodeOf(status, detail, message);
   }
 }
 
