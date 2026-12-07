@@ -21,7 +21,7 @@
 - 現行の 0005 は CHECK を既存行の検査つきで足します（NOT VALID と VALIDATE に分けていません）。起動時の `upgrade head` は 1 本のトランザクションで流すので、分けても ADD CONSTRAINT が取る強いロックはコミットまで残り、VALIDATE の間も表への読み書きは待たされるためです。表が小さいこと（本番で最大 768 行）と、追加前に実データで違反が 0 件であることを確かめたことが前提です。大きな表や違反の恐れがある制約では、NOT VALID で足す移行だけを先に配備し、別の機会に VALIDATE の移行を配備します（そのときは `transaction_per_migration` を指定するか、別々の `upgrade` として流します）。
 - 失敗の仕方（使い捨て PostgreSQL 16 で確認、2026-12-08）: 違反する行があると `check constraint "ck_..." of relation "..." is violated by some row` で `alembic upgrade head` が失敗し、1 本のトランザクションなので 0005 以降が全部巻き戻って DB は 0004 のまま（`alembic_version` も 0004、制約も索引も残らない）。backend は起動しません。ロック待ちが 5 秒を超えると `canceling statement due to lock timeout` で同じように巻き戻ります。
 - `audit/idempotency` ブランチ（ローカル）には自前の 0005 があり、これを取り込むと移行の番号が現在の 0005・0006 と重複します。取り込むときに番号と `down_revision` を付け替えます（0006 の索引は、そのブランチの索引移行を取り込んだものです）。
-- `DuplicateTurn`（0006 の一意索引 `uq_messages_client_turn` の違反を `add_message` が変換する例外）は、turn_scope を書く処理を取り込むまで到達しません。取り込むときに routers の例外の対応表へ 409 を割り当てます（割り当てが無いと 500 になります）。
+- `DuplicateTurn`（0006 の一意索引 `uq_messages_client_turn` の違反を `add_message` が変換する例外）は、`usecases/turn_prep.py` が `meta.turn_scope`（利用者の id）を書くので到達します。`TurnAlreadySent` に変え、routers の対応表で 409 `turn_already_sent` にします。移行は 0006 のままで、0007 は要りません。
 - 列は原則としてNULL可・既定値なしで追加します。必須化する場合は、別段階で既存行を少量ずつ埋め、`CHECK (列 IS NOT NULL) NOT VALID`、VALIDATE、SET NOT NULLの順で進めます。有効なCHECKによってSET NOT NULL時の走査を省けます。CHECKの削除は同じALTER TABLEにまとめません。
 - PostgreSQL 16では非揮発の既定値つきの列追加で表全体の書き換えを避けられますが、ロックは必要です。揮発する既定値や型変更は別に検討します。新旧のコードが共存できる形で列を足し、名前変更・型変更・大量の書き換えを一度に行いません。[PostgreSQL 16のALTER TABLE](https://www.postgresql.org/docs/16/sql-altertable.html)を参照します。
 

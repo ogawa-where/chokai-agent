@@ -23,8 +23,7 @@ PLAN_NOTE_KIND = "plan_note"
 class DuplicateTurn(Exception):
     """同じ client_turn_id・turn_scope の利用者の発話がすでに保存されている（add_message が出す）。
 
-    turn_scope を書く処理は audit/idempotency ブランチにあり、取り込むまで到達しない。取り込むときに
-    routers の例外の対応表へ 409 を割り当てる（無いと 500 になる）。docs/27 を参照。
+    usecases/turn_prep.py が TurnAlreadySent（409 turn_already_sent）に変える。docs/27 を参照。
     """
 
 

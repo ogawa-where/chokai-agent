@@ -186,6 +186,20 @@ describe("sendChatStream", () => {
     await expect(sendChatStream(USER, null)).rejects.toBeInstanceOf(ApiError);
   });
 
+  it("409 turn_already_sent は code つきの ApiError で届く（ヘッダだけでも code を読む）", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ detail: "同じ発話はもう送ってあります", code: "turn_already_sent" }), {
+            status: 409,
+            headers: { "content-type": "application/json", "X-Error-Code": "turn_already_sent" },
+          }),
+      ),
+    );
+    await expect(sendChatStream(USER, null)).rejects.toMatchObject({ status: 409, code: "turn_already_sent" });
+  });
+
   it("POST /chat に {conversation_id, message} を Cookie 付きで送り、履歴は送らない", async () => {
     const fetchMock = vi.fn().mockResolvedValue(eventStream([DONE_FRAME]));
     vi.stubGlobal("fetch", fetchMock);

@@ -81,6 +81,7 @@ CONVERSATION_NOT_FOUND = "会話が見つかりません"
 SNAPSHOT_NOT_FOUND = "プランが見つかりません"
 SAVED_PLAN_NOT_FOUND = "登録したプランが見つかりません"
 DUPLICATE_SAVED_PLAN = "同じ内容のプランが登録済みです"
+TURN_ALREADY_SENT = "同じ発話はもう送ってあります"
 
 # 例外が持つ code・key から (ステータス, code) を引く 3 つの表（形は同じ）。キーは例外側の Literal で、
 # 全値が表にあることを取り込み時に確かめる（足し忘れは 500 でなく起動の失敗で気づく）
@@ -103,6 +104,7 @@ _PROBLEMS: Mapping[type[Exception], Callable[[Any], Problem]] = {
     conversations.ConversationNotFound: lambda e: Problem(404, "conversation_not_found", CONVERSATION_NOT_FOUND),
     conversations.SnapshotNotFound: lambda e: Problem(404, "snapshot_not_found", SNAPSHOT_NOT_FOUND),
     conversations.TurnCancelled: lambda e: Problem(409, "cancelled", {"code": "cancelled"}),
+    conversations.TurnAlreadySent: lambda e: Problem(409, "turn_already_sent", TURN_ALREADY_SENT),
     saved_plans.SavedPlanNotFound: lambda e: Problem(404, "saved_plan_not_found", SAVED_PLAN_NOT_FOUND),
     saved_plans.DuplicateSavedPlan: lambda e: Problem(409, "duplicate_saved_plan", DUPLICATE_SAVED_PLAN),
     saved_plans.NotSavable: lambda e: Problem(422, "not_savable", str(e)),
