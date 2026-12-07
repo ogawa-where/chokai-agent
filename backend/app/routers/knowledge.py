@@ -3,14 +3,14 @@ from fastapi import APIRouter, Query
 
 from app.core.startup import get_knowledge_store
 from app.routers._deps import CurrentUser
-from app.routers._errors import ApiError
+from app.routers._errors import ApiError, errors
 from app.schemas.knowledge import KnowledgeSection
 from app.usecases.knowledge_section import find_section
 
-router = APIRouter(tags=["knowledge"])
+router = APIRouter(tags=["knowledge"], responses=errors(401, 503))
 
 
-@router.get("/knowledge/section", response_model=KnowledgeSection)
+@router.get("/knowledge/section", response_model=KnowledgeSection, responses=errors(404, 422))
 async def section(user: CurrentUser, path: str = Query(max_length=300), heading: str = Query(max_length=500)):  # noqa: ANN201  # ルートの戻り値は注釈にしない（FastAPI が応答モデルとして扱い、OpenAPI と応答が変わる）
     store = get_knowledge_store()
     source = find_section(store, path, heading)

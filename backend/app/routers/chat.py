@@ -24,7 +24,7 @@ from app.core.errors import DB_ERRORS
 from app.core.settings import Settings, get_settings
 from app.core.startup import get_repos
 from app.routers._deps import CurrentUser, utcnow
-from app.routers._errors import ApiError, db_unavailable
+from app.routers._errors import ApiError, db_unavailable, errors
 from app.routers._sse import SSE_HEADERS, format_sse, sse_error
 from app.schemas.chat import ChatRequest
 from app.schemas.plan import PlanPayload
@@ -42,7 +42,7 @@ from app.usecases.turn_record import TurnRecord
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(tags=["chat"])
+router = APIRouter(tags=["chat"], responses=errors(401, 503))
 
 # サーバが作った（または続けた）会話の id を返すヘッダ。発話の id は最初の turn イベントで返す。
 CONVERSATION_HEADER = "X-Conversation-Id"
@@ -176,7 +176,7 @@ class _ChatResponse(StreamingResponse):
             await background()
 
 
-@router.post("/chat")
+@router.post("/chat", responses=errors(404, 409, 413, 422))
 async def chat(payload: ChatRequest,
                user: CurrentUser) -> StreamingResponse:
     """チャット1ターン。未ログイン・バリデーション失敗・他人の会話・保存先の停止は SSE を開く前に返す（04編 §5）。"""

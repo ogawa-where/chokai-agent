@@ -11,7 +11,7 @@ import logging
 import math
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, get_args
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.encoders import jsonable_encoder
@@ -21,9 +21,12 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import JSONResponse, Response
 
 from app.core.errors import DB_ERRORS, DB_UNAVAILABLE
-from app.schemas.errors import ErrorCode, ErrorResponse
+from app.schemas.errors import ErrorCode, ErrorResponse, ValidationErrorResponse
 from app.usecases import accounts, admin, conversations, llm_profile, saved_plans
+from app.usecases.accounts import LoginCode
+from app.usecases.admin import RoleCode
 from app.usecases.chat_limit import ChatBusy, ChatCapacity
+from app.usecases.voice import VoiceKey
 
 logger = logging.getLogger(__name__)
 
@@ -31,13 +34,27 @@ logger = logging.getLogger(__name__)
 ERROR_CODE_HEADER = "X-Error-Code"
 
 
-# OpenAPI に出すエラー応答（どのステータスでも本文はこの形）。422 は FastAPI が検証エラーの形で自動で足すので含めない
-# （"default" や "4XX" を使うと、その自動の 422 が消える）
-_ERROR_STATUSES = (400, 401, 403, 404, 409, 413, 415, 429, 500, 503)
-ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
-    status: {"model": ErrorResponse, "description": "エラー。detail は利用者に見せる文、code は機械が読む名前"}
-    for status in _ERROR_STATUSES
+# OpenAPI に出すエラー応答。ルート（認証が要るルーターは router 全体）が実際に返しうるステータスだけを
+# `responses=errors(401, 404)` のように宣言する（tests/test_error_openapi.py が実際の応答と突き合わせる）。
+# 422 は FastAPI が検証エラーの形で自動で足すが、本文に code が無いので、ここで {detail の配列, code} の形に差し替える。
+# "default" や "4XX" は使わない（自動の 422 が消えるだけで、返らない状態も並ぶ）
+_STATUS_TEXT = {
+    400: "リクエストが不正", 401: "ログインしていない", 403: "管理者のみ", 404: "見つからない", 409: "競合・実行中",
+    413: "大きすぎる", 415: "対応していない形式", 422: "入力の誤り", 429: "回数の上限", 503: "一時的に使えない",
 }
+
+
+def errors(*statuses: int, plain_422: bool = False) -> dict[int | str, dict[str, Any]]:
+    """ルートの `responses=` に渡す、そのルートが返しうるエラーの宣言。
+
+    plain_422 は、422 が検証エラーの配列のほかに文字列の detail（invalid_action・not_savable・stt_failed）でも
+    返るルート。本文は汎用の ErrorResponse になる。
+    """
+    out: dict[int | str, dict[str, Any]] = {}
+    for status in statuses:
+        model = ValidationErrorResponse if status == 422 and not plain_422 else ErrorResponse
+        out[status] = {"model": model, "description": _STATUS_TEXT[status]}
+    return out
 
 
 @dataclass(frozen=True)
@@ -65,13 +82,21 @@ SNAPSHOT_NOT_FOUND = "プランが見つかりません"
 SAVED_PLAN_NOT_FOUND = "登録したプランが見つかりません"
 DUPLICATE_SAVED_PLAN = "同じ内容のプランが登録済みです"
 
-# ログイン失敗・役割の変更・音声入力は、例外が持つ code・key からステータスを引く
-_LOGIN_STATUS: Mapping[str, int] = {"password_required": 401, "password_wrong": 401, "too_many_attempts": 429}
-_ROLE_STATUS: Mapping[str, int] = {"user_not_found": 404, "last_admin": 409}
-VOICE_PROBLEMS: Mapping[str, tuple[int, ErrorCode]] = {
+# 例外が持つ code・key から (ステータス, code) を引く 3 つの表（形は同じ）。キーは例外側の Literal で、
+# 全値が表にあることを取り込み時に確かめる（足し忘れは 500 でなく起動の失敗で気づく）
+_Row = tuple[int, ErrorCode]
+_LOGIN_PROBLEMS: Mapping[LoginCode, _Row] = {
+    "password_required": (401, "password_required"), "password_wrong": (401, "password_wrong"),
+    "too_many_attempts": (429, "too_many_attempts"),
+}
+_ROLE_PROBLEMS: Mapping[RoleCode, _Row] = {"user_not_found": (404, "user_not_found"), "last_admin": (409, "last_admin")}
+# 音声入力は文面が呼び出し側の言語に依るので、ルートが ApiError にする（例外の表 _PROBLEMS には載せない）
+VOICE_PROBLEMS: Mapping[VoiceKey, _Row] = {
     "too_many": (429, "stt_too_many"), "unavailable": (503, "stt_unavailable"), "failed": (422, "stt_failed"),
     "too_long": (413, "stt_too_long"), "too_large": (413, "stt_too_large"),
 }
+for _table, _keys in ((_LOGIN_PROBLEMS, LoginCode), (_ROLE_PROBLEMS, RoleCode), (VOICE_PROBLEMS, VoiceKey)):
+    assert set(_table) == set(get_args(_keys)), (_keys, set(get_args(_keys)) ^ set(_table))
 
 # usecases の例外 → 応答。文面が呼び出し側の言語に依るもの（登録の重複・音声入力）はルートが ApiError にする
 _PROBLEMS: Mapping[type[Exception], Callable[[Any], Problem]] = {
@@ -82,8 +107,8 @@ _PROBLEMS: Mapping[type[Exception], Callable[[Any], Problem]] = {
     saved_plans.DuplicateSaved: lambda e: Problem(409, "duplicate_saved_plan", DUPLICATE_SAVED_PLAN),
     saved_plans.NotSavable: lambda e: Problem(422, "not_savable", str(e)),
     llm_profile.ProfileConflict: lambda e: Problem(409, "profile_conflict", str(e)),
-    admin.RoleError: lambda e: Problem(_ROLE_STATUS[e.code], e.code, e.message),
-    accounts.LoginFailure: lambda e: Problem(_LOGIN_STATUS[e.code], e.code, e.detail),
+    admin.RoleError: lambda e: Problem(*_ROLE_PROBLEMS[e.code], e.message),
+    accounts.LoginFailure: lambda e: Problem(*_LOGIN_PROBLEMS[e.code], e.detail),
     ChatBusy: lambda e: Problem(409, "chat_busy", "chat_busy"),
     ChatCapacity: lambda e: Problem(503, "chat_capacity", "chat_capacity", recoverable=True),
 }

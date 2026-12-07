@@ -1,0 +1,216 @@
+"""OpenAPI が宣言するエラーのステータスと、各ルートが実際に返すステータスが一致していること。
+
+全 36 操作に、認証・管理者・保存先の停止・入力の誤り・業務の失敗を実際に起こし、返った 4xx・5xx の集合が
+宣言（responses=errors(...)）と等しいことを見る。宣言に無い状態が返れば「宣言漏れ」、宣言したのにどの入力でも
+返らなければ「返らない宣言」で、どちらも失敗する。
+"""
+from __future__ import annotations
+
+import re
+import uuid
+from collections.abc import Callable
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.core.settings import Settings
+from app.core.startup import set_repos
+from app.crud.repos_memory import MemoryRepos
+from app.main import create_app
+from app.usecases import accounts, conversations, llm_profile, saved_plans, voice
+from app.usecases.chat_limit import ChatBusy
+from app.usecases.planning.preferences import ActionError
+
+# FastAPI が既定で出す検証エラーの型（code が無く、実際の本文と合わない）。どの操作にも残さない
+_AUTO_422 = "#/components/schemas/HTTPValidationError"
+_NO_ERRORS = {("GET", "/health"), ("GET", "/areas/boundaries")}  # /health の 503 は別の本文。境界は 304 だけ
+
+
+class _BrokenRepos:
+    """どの呼び出しも保存先の停止（接続エラー）にする。"""
+
+    def __getattr__(self, name: str) -> Callable:
+        async def fail(*args, **kwargs):
+            raise ConnectionError("db down")
+
+        return fail
+
+
+@pytest.fixture
+def env(monkeypatch):
+    settings = Settings(admin_names="boss", admin_passphrase="secret", model_switcher_url="http://fake")
+    monkeypatch.setattr(accounts, "get_settings", lambda: settings)
+    monkeypatch.setattr("app.routers.admin.get_settings", lambda: settings)
+    monkeypatch.setattr(accounts, "attempts", accounts.LoginAttempts())
+    monkeypatch.setattr(llm_profile, "state", llm_profile.ProfileState())
+    repos = MemoryRepos()
+    set_repos(repos)
+    app = create_app()
+
+    def client() -> TestClient:
+        return TestClient(app, raise_server_exceptions=False)
+
+    yield app, client, monkeypatch
+    set_repos(None)
+
+
+def _operations(spec: dict):
+    for path, item in spec["paths"].items():
+        for method, op in item.items():
+            yield method.upper(), path, op
+
+
+def _declared(op: dict) -> set[int]:
+    return {int(code) for code in op["responses"] if code[0] in "45"}
+
+
+def test_openapi_declares_exactly_what_the_routes_return(env):
+    app, new_client, monkeypatch = env
+    spec = app.openapi()
+    ops = {(m, p): op for m, p, op in _operations(spec)}
+    assert len(ops) == 36
+    observed: dict[tuple[str, str], set[int]] = {key: set() for key in ops}
+
+    def send(who: TestClient, method: str, tmpl: str, expect: int | None = None, ident: object = 999, **kw):
+        """OpenAPI のパス（{...} は ident に置き換える）に送り、4xx・5xx を記録する。expect があればそのステータスも見る。"""
+        res = who.request(method, re.sub(r"\{[^}]+\}", str(ident), tmpl), **kw)
+        if res.status_code >= 400:
+            observed[(method, tmpl)].add(res.status_code)
+        if expect is not None:
+            assert res.status_code == expect, (method, tmpl, res.status_code, res.text)
+        return res
+
+    # 認証済みの利用者・管理者
+    member = new_client()
+    assert member.post("/auth/register", json={"display_name": "member"}).status_code == 200
+    boss = new_client()
+    assert boss.post("/auth/register", json={"display_name": "boss"}).status_code == 200
+    assert boss.post("/auth/login", json={"name": "boss", "password": "secret"}).status_code == 200
+    me = boss.get("/admin/users").json()["me"]
+
+    # --- どの操作にも、未ログイン・一般の利用者・管理者・保存先の停止で「入力が誤り」の要求を送る ---
+    bodies = {("POST", "/auth/register"): {"display_name": "x" * 500}}
+    queries = {("GET", "/route/places"): {"limit": 0}, ("POST", "/stt"): {"lang": "zz"}}
+
+    def generic(who: TestClient, tmpl: str, method: str, op: dict, *, valid_auth_body: bool = False):
+        kw: dict = {}
+        if "requestBody" in op:
+            kw["json"] = bodies.get((method, tmpl), [])
+        if (method, tmpl) in queries:
+            kw["params"] = queries[(method, tmpl)]
+        if (method, tmpl) == ("GET", "/knowledge/section"):
+            kw["params"] = {}
+        if valid_auth_body and tmpl == "/auth/register":
+            kw["json"] = {"display_name": "dbdown"}
+        if valid_auth_body and tmpl == "/auth/login":
+            kw["json"] = {"name": "dbdown"}
+        if method == "POST" and tmpl == "/stt":
+            kw["headers"] = {"content-type": "audio/webm"}
+            kw["content"] = b"x"
+        return send(who, method, tmpl, ident=0, **kw)
+
+    for (method, tmpl), op in ops.items():
+        if (method, tmpl) in _NO_ERRORS:
+            continue
+        for who in (new_client(), member, boss):  # 未ログイン・一般・管理者
+            if (method, tmpl) != ("POST", "/auth/logout") or who not in (member, boss):  # ログアウトは Cookie を消す
+                generic(who, tmpl, method, op)
+    set_repos(_BrokenRepos())
+    for (method, tmpl), op in ops.items():
+        if (method, tmpl) not in _NO_ERRORS:
+            generic(member, tmpl, method, op, valid_auth_body=True)
+    set_repos(MemoryRepos())  # 利用者は消えるので、以降は作り直す
+    member, boss = new_client(), new_client()
+    member.post("/auth/register", json={"display_name": "member"})
+    boss.post("/auth/register", json={"display_name": "boss"})
+    boss.post("/auth/login", json={"name": "boss", "password": "secret"})
+    me = boss.get("/admin/users").json()["me"]
+
+    # --- 業務の失敗 ---
+    anon = new_client()
+    send(anon, "POST", "/auth/register", 409, json={"display_name": "member"})
+    send(anon, "POST", "/auth/login", 404, json={"name": "nobody"})
+    send(anon, "POST", "/auth/login", 401, json={"name": "boss"})  # パスワード無し
+    for _ in range(30):  # 失敗が続けば 429
+        if send(anon, "POST", "/auth/login", json={"name": "boss", "password": "wrong"}).status_code == 429:
+            break
+    else:
+        pytest.fail("ログインの失敗が続いても 429 にならない")
+
+    send(boss, "PUT", "/admin/users/{user_id}/role", 404, json={"role": "member"})
+    send(boss, "PUT", "/admin/users/{user_id}/role", 409, ident=me, json={"role": "member"})  # 最後の管理者
+    llm_profile.state.switching = True
+    send(boss, "POST", "/admin/model", 409, json={"target": "fast"})
+    llm_profile.state.switching = False
+
+    send(member, "GET", "/knowledge/section", 404, params={"path": "x", "heading": "y"})
+    send(member, "POST", "/events", 404, json={"conversation_id": 999, "kind": "timeline_tap", "data": {"kind": "pin"}})
+    send(member, "GET", "/conversations/latest", 404)
+    for method, path, kw in [("GET", "/conversations/{conversation_id}", {}), ("PATCH", "/conversations/{conversation_id}", {"json": {"title": "x"}}),
+                             ("DELETE", "/conversations/{conversation_id}", {}), ("POST", "/conversations/{conversation_id}/cancel", {"json": {"message_id": 1}}),
+                             ("GET", "/conversations/{conversation_id}/proposals", {})]:
+        send(member, method, path, 404, **kw)
+    for method, path, kw in [("GET", "/plans/saved/{saved_id}", {}), ("DELETE", "/plans/saved/{saved_id}", {}),
+                             ("PATCH", "/plans/saved/{saved_id}", {"json": {"title": "x"}}),
+                             ("PATCH", "/saved-plans/{saved_id}", {"json": {"title": "x"}}),
+                             ("POST", "/plans/saved", {"json": {"conversation_id": 999, "snapshot_id": 1}})]:
+        send(member, method, path, 404, **kw)
+    send(member, "POST", "/route", 404, json={"conversation_id": 999, "snapshot_id": 1})
+
+    # 音声入力
+    send(member, "POST", "/stt", 415, content=b"x", headers={"content-type": "text/plain"})
+    send(member, "POST", "/stt", 400, content=b"", headers={"content-type": "audio/webm"})
+    send(member, "POST", "/stt", 413, content=b"x" * (voice.MAX_BYTES + 1), headers={"content-type": "audio/webm"})
+    for key, status in (("too_many", 429), ("failed", 422)):
+        async def transcribe(*args, _key=key, **kwargs):
+            raise voice.VoiceError(_key)
+
+        monkeypatch.setattr(voice, "transcribe", transcribe)
+        send(member, "POST", "/stt", status, content=b"x", headers={"content-type": "audio/webm"})
+
+    # チャット・プラン
+    send(member, "POST", "/chat", 404, json={"message": "a", "conversation_id": 999})
+    send(member, "POST", "/chat", 413, json={"message": "a" * 5000})
+    turn = str(uuid.uuid4())
+    send(member, "POST", "/conversations/cancel", 200, json={"client_turn_id": turn})
+    send(member, "POST", "/chat", 409, json={"message": "a", "client_turn_id": turn})  # 準備の前に取り消された
+    send(member, "POST", "/plan", 404, json={"conversation_id": 999})
+
+    def raising(exc: Exception):
+        async def apply(*args, **kwargs):
+            raise exc
+
+        monkeypatch.setattr(conversations, "apply_plan_action", apply)
+
+    raising(ChatBusy())
+    send(member, "POST", "/plan", 409, json={"conversation_id": 1})
+    raising(ActionError("x"))
+    send(member, "POST", "/plan", 422, json={"conversation_id": 1})
+    send(member, "POST", "/plan", 400, json={"conversation_id": 1, "action": {
+        "kind": "set_conditions", "items": [{"key": "party_size", "value": 4}]}})
+
+    # 登録プラン（登録できない状態・復元の重複は usecase の例外を起こして、ルートの対応づけを見る）
+    async def not_savable(*args, **kwargs):
+        raise saved_plans.NotSavable("x")
+
+    async def duplicate(*args, **kwargs):
+        raise saved_plans.DuplicateSaved(1)
+
+    monkeypatch.setattr(saved_plans, "save", not_savable)
+    send(member, "POST", "/plans/saved", 422, json={"conversation_id": 1, "snapshot_id": 1})
+    monkeypatch.setattr(saved_plans, "rename", duplicate)
+    send(member, "PATCH", "/plans/saved/{saved_id}", 409, ident=1, json={"restore": True})
+    send(member, "PATCH", "/saved-plans/{saved_id}", 409, ident=1, json={"restore": True})
+
+    # --- 突き合わせ ---
+    problems = []
+    for key, op in ops.items():
+        declared = _declared(op)
+        if key in _NO_ERRORS:
+            if declared:
+                problems.append((key, "エラーを宣言しない", declared))
+            continue
+        if declared != observed[key]:
+            problems.append((key, "宣言", sorted(declared), "実際", sorted(observed[key])))
+    assert not problems, "\n".join(map(str, problems))
+    assert _AUTO_422 not in str(spec["paths"])
