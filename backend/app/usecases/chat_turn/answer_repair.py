@@ -37,9 +37,9 @@ from app.usecases.answer_check import (
     tidy,
 )
 from app.usecases.answer_display import has_answer_body
-from app.usecases.chat_turn import models
+from app.usecases.chat_turn import llm_factory
 from app.usecases.chat_turn.answer_stream import unanswered
-from app.usecases.chat_turn.constants import NO_GROUNDED_ANSWER
+from app.usecases.chat_turn.events import NO_GROUNDED_ANSWER
 from app.usecases.chat_turn.graph_state import budget_instruction
 from app.usecases.chat_turn.prompt_blocks import english_turn_block
 from app.usecases.chat_turn.sources import turn_sources
@@ -95,7 +95,7 @@ async def salvage_answer(state_messages: Sequence[Any], hint: PlacelessHint | No
                          english_turn_block(settings) if lang == EN else None) if b]
     system = "\n\n".join([SYSTEM_PROMPT, *extra])
     try:
-        model = llm if llm is not None else models.build_llm(settings)
+        model = llm if llm is not None else llm_factory.build_llm(settings)
         reply = await model.ainvoke([SystemMessage(content=system), *msgs,
                                      HumanMessage(content=budget_instruction(lang))])
     except asyncio.CancelledError:
@@ -269,7 +269,7 @@ async def _llm_rewrite(text: str, check: TurnCheck, llm, settings: Settings) -> 
     """指摘を並べて1回だけ書き直させる（温度0・短い出力枠）。失敗・打ち切りは None。"""
     if llm is None:
         try:
-            llm = models.build_rewrite_llm(settings)
+            llm = llm_factory.build_rewrite_llm(settings)
         except Exception:
             logger.exception("書き直し用の LLM を作れなかった")
             return None

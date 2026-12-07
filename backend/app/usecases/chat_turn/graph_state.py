@@ -7,9 +7,9 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from typing import Annotated, Any, Required, TypedDict, cast
+from typing import Annotated, Any, Required, TypedDict
 
-from langchain_core.messages import AIMessage, AnyMessage, BaseMessage, HumanMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph.message import add_messages
 
@@ -22,7 +22,7 @@ from app.usecases.prompts.answer import BUDGET_INSTRUCTION, BUDGET_INSTRUCTION_E
 class TurnState(TypedDict, total=False):
     """1ユーザーターンの状態（R10 で確定した4項目＋制御用フラグ）。"""
 
-    messages: Required[Annotated[list[AnyMessage], add_messages]]
+    messages: Required[Annotated[list[BaseMessage], add_messages]]
     tool_call_count: int
     context_chars_used: int
     seen_chunk_ids: list[str]
@@ -79,7 +79,7 @@ def initial_state(messages: Iterable[Any], presearch_queries: Sequence[str] = ()
     return TurnState(
         presearch_queries=list(presearch_queries),
         presearched=False,
-        messages=cast(list[AnyMessage], to_lc_messages(messages)),
+        messages=to_lc_messages(messages),
         tool_call_count=0,
         context_chars_used=0,
         seen_chunk_ids=[],

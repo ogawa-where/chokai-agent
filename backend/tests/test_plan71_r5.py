@@ -86,7 +86,7 @@ def test_not_boundary(text):
 
 
 def test_claim_without_change_is_replaced():
-    from app.usecases.chat_turn.edit_cues import CLAIMS_CHANGE
+    from app.usecases.chat_turn.finalize import CLAIMS_CHANGE
     assert CLAIMS_CHANGE.search('温泉を最後に並べ直します。')
     assert CLAIMS_CHANGE.search("I'll move the hot spring to the end.")
     assert not CLAIMS_CHANGE.search('最後はもう眺海の湯（温泉）です。')

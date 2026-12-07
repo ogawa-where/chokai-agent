@@ -1083,10 +1083,11 @@ async def test_ok_plan_discards_llm_text_even_after_search(store):
 @pytest.mark.asyncio
 async def test_not_grounded_fact_is_dropped(store, monkeypatch):
     """根拠のない事実は残さない（設計書 2026-10-18 §4.2）。"""
-    from app.usecases.chat_turn import answer_repair, constants
+    from app.usecases.chat_turn import answer_repair
+    from app.usecases.chat_turn import events as turn_events
 
     async def not_grounded(text, sources, **kw):
-        return constants.FACT_NOT_GROUNDED, ["not_grounded"]
+        return turn_events.FACT_NOT_GROUNDED, ["not_grounded"]
 
     monkeypatch.setattr(answer_repair, "repair_turn_answer", not_grounded)
     t = turn()
@@ -1095,7 +1096,7 @@ async def test_not_grounded_fact_is_dropped(store, monkeypatch):
                            settings=Settings(answer_check_enabled=True))
     (rep,) = only(events, "answer_replace")
     assert rep["text"] == plan_answer_text(t.latest, S044) and rep["reasons"] == ["plan_updated"]
-    assert constants.FACT_NOT_GROUNDED not in rep["text"]
+    assert turn_events.FACT_NOT_GROUNDED not in rep["text"]
 
 
 @pytest.mark.asyncio

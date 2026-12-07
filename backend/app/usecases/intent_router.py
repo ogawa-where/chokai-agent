@@ -63,7 +63,7 @@ async def classify_intent(text: str, context: dict, *, llm=None, settings=None) 
 def rule_intent(turn) -> IntentName:
     """既存の規則が選ぶ経路を要約する（経路自体は置き換えない）。"""
     from app.usecases import plan_day
-    from app.usecases.chat_turn import edit_requested
+    from app.usecases.edit_request import edit_requested
     from app.usecases.pending_reply import info_request, new_plan_request, plan_intent
     from app.usecases.planning.edit_parse import is_plan_question, is_plan_reflection
     from app.usecases.small_talk import small_talk_kind

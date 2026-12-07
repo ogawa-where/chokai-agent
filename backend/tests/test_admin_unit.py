@@ -210,8 +210,9 @@ async def test_failed_switch_recovers_remote_active(configured):
 
 
 def test_all_llm_builders_use_active_profile(configured, monkeypatch):
-    from app.usecases.chat_turn import build_llm, build_writer_llm
-    from app.usecases.chat_turn.models import build_rewrite_llm
+    from app.usecases.chat_turn import build_llm
+    from app.usecases.chat_turn.llm_factory import build_rewrite_llm
+    from app.usecases.llm_pool import build_writer_llm
     state = llm_profile.ProfileState()
     state.active = "fast"
     monkeypatch.setattr(llm_profile, "state", state)
