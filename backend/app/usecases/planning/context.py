@@ -9,6 +9,7 @@ from app.catalog.activity_store import Activity, PlanningData, Rule
 from app.clients.jma_client import forecast_for, is_rainy
 from app.schemas.plan import DayShape, Interest, Origin, PlanState
 from app.schemas.weather import DayForecast, WeatherContext
+from app.usecases.i18n import T as I18N
 from app.usecases.i18n import t
 from app.usecases.planning.dates import JST, SunTimes, is_holiday, sun_times
 from app.usecases.planning.progress import stage
@@ -254,3 +255,19 @@ class PlanContext:
         if v.level is None:
             return 2 if v.has_warning else None
         return v.level
+
+
+def tag_label(data, tag: str, lang: str = "ja") -> str:
+    """関心の表示名。日本語はデータ（interest_tags.json）、英語は辞書（tag.<id>）。"""
+    return data.tag_labels[tag] if lang != "en" else t(f"tag.{tag}", "en")
+
+
+def area_name(data, area: str, lang: str = "ja") -> str:
+    """地域の表示名。日本語はデータ（site_geo.json）、英語は辞書（area.<id>）。知らない id はそのまま。"""
+    if lang == "en" and f"area.{area}" in I18N:
+        return t(f"area.{area}", "en")
+    return data.areas.get(area, area)
+
+
+def active(state):
+    return state.intake and "intake_done" not in state.asked

@@ -4,7 +4,6 @@ from __future__ import annotations
 import re
 from collections import Counter
 from dataclasses import dataclass, field
-from datetime import date as _date
 from datetime import datetime, timedelta
 from typing import Literal
 
@@ -13,10 +12,12 @@ from app.schemas.plan import HistoryEntry, PlanAction, PlanPayload, PlanState, Q
 from app.schemas.weather import WeatherContext
 from app.usecases.i18n import t
 from app.usecases.planning import assemble, render, scoring
-from app.usecases.planning.context import PlanContext
+from app.usecases.planning.context import PlanContext, area_name
 from app.usecases.planning.dates import JST, weekday_ja
+from app.usecases.planning.intake import values_ack
 from app.usecases.planning.preference_mentions import mask_place_names
-from app.usecases.planning.preferences import _push_history, area_name
+from app.usecases.planning.preferences import _push_history
+from app.usecases.planning.render import unavailable_reason
 
 
 @dataclass
@@ -188,7 +189,6 @@ def allowed(state, *, offer_options, first, added_tags, named, fact, warnings, h
 
 def payload(state, before, now, weather, data, lang="ja", *, area=None, place_label=None):
     """Pure card selection shared by chat and /plan; no weather fetch here."""
-    from app.usecases.planning.intake import values_ack
     if area is None:
         remaining = [a for a in (state.conditions.areas.value or data.areas) if a not in state.excluded_areas]
         area = remaining[0] if len(remaining) == 1 else None
@@ -215,152 +215,6 @@ def payload(state, before, now, weather, data, lang="ja", *, area=None, place_la
     return PlanPayload(status="need_experience", date=day, weekday_ja=weekday_ja(day) if day else None,
                        plan_state=state, assumptions=render.assumptions(state, now.date(), data, lang),
                        question=decision.question)
-
-
-_MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September",
-           "October", "November", "December")
-
-
-def _iso_date(value):
-    if isinstance(value, _date):
-        return value
-    try:
-        return _date.fromisoformat(str(value)[:10])
-    except ValueError:
-        return None
-
-
-def _md_label(value, lang):
-    """日付（date・datetime・YYYY-MM-DD・MM-DD）を「6月1日」／“June 1”に。"""
-    if hasattr(value, "month"):
-        m, d = value.month, value.day
-    else:
-        parts = str(value)[:10].split("-")
-        if len(parts) not in (2, 3) or not all(p.isdigit() for p in parts):
-            return str(value)
-        m, d = int(parts[-2]), int(parts[-1])
-    return f"{_MONTHS[m - 1]} {d}" if lang == "en" else f"{m}月{d}日"
-
-
-def unavailable_reason(ctx, act, ev, lang="ja"):
-    """計画67：判定の Hit を根拠に、札・固定解除・返答で同じ理由を使う。"""
-    hit = ev.block
-    if hit is None:
-        return t("experience.reason.time", lang)
-    rid = hit.rule.id
-    key = None
-    if rid == "GATE-ROAD-1":
-        # 開通の実績日は、訪問日がその前（春の閉鎖中）のときだけ添える。11月の閉鎖に春の開通日は要らない。
-        road = ctx.data.activities.get("ACT-0605")
-        for w in (road.raw.get("open_windows") or []) if road else []:
-            s = _iso_date(w.get("start"))
-            if w.get("basis") == "actual" and s and s.year == ctx.day.year and ctx.day < s:
-                return t("experience.reason.actual_open", lang, date=_md_label(s, lang))
-        return t("experience.reason.road", lang)
-    if rid == "GATE-LEAD-1":
-        dl = next((v[1] for k, v in (hit.why_args or ()) if k == "d" and isinstance(v, tuple) and v[0] == "dt"), None)
-        if dl is not None:
-            return t("experience.reason.deadline", lang, date=_md_label(dl, lang))
-    if "SEASON" in rid:
-        key = "season_unknown" if "UNKNOWN" in rid else "season"
-    elif "RAIN" in rid:
-        key = "rain"
-    elif "WX" in rid:
-        key = "weather"
-    elif "HOURS-CLOSED" in rid or "FAC" in rid:
-        key = "closed"
-    elif "EFFORT" in rid or "STEEP" in rid or rid == "PLAN-L5":
-        return t("experience.reason.effort", lang, effort=t("effort." + ctx.effort, lang))
-    elif "NOCAR" in rid or "ACCESS" in rid:
-        key = "access"
-    elif "BOOKING" in rid or "LEAD" in rid:
-        key = "booking"
-    elif "FERRY" in rid:
-        key = "ferry"
-    elif "VOL" in rid:
-        key = "volcano"
-    elif "DAY" in rid or "HOURS-TIME" in rid:
-        key = "time"
-    elif "STAY" in rid:
-        key = "stay"
-    elif "EXPIRED" in rid:
-        key = "expired"
-    elif "SNOW" in rid:
-        key = "snow"
-    elif "BEAR" in rid:
-        key = "bear"
-    elif "AGE" in rid:
-        key = "age"
-    elif "SOLO" in rid or "CAP" in rid:
-        key = "party"
-    elif rid in ("GATE-MOBILITY-3", "GATE-MOBILITY-4"):
-        key = "pets"
-    elif "MOBILITY" in rid or "WHEELCHAIR" in rid:
-        key = "mobility"
-    elif "PETS" in rid:
-        key = "pets"
-    reason = t("experience.reason." + (key or "conditions"), lang)
-    # 曜日・営業時間・締切など、判定で得た具体的な文を翻訳済みの形で添える。
-    detail = render.what_text(hit, lang) or render.why_text(hit, lang)
-    if not detail and key in ("weather", "volcano", "booking", "ferry", "closed", "snow", "bear", "age", "party", "mobility", "pets"):
-        what, _, why = render.rule_text(hit.rule, lang)
-        detail = what or why
-    if key == "season" and not detail:
-        windows = act.raw.get("open_windows") or []
-        dated = [w for w in windows if str(w.get("start", "")).startswith(str(ctx.day.year))]
-        selected = dated or [w for w in windows if w.get("year") is None]
-        spans = []
-        for w in selected:
-            if not (w.get("start") and w.get("end")):
-                continue
-            a, b = _md_label(w["start"], lang), _md_label(w["end"], lang)
-            spans.append(a if a == b else (f"{a}〜{b}" if lang != "en" else f"{a} to {b}"))
-        if spans:
-            detail = t("experience.reason.range", lang, dates=("・" if lang != "en" else ", ").join(dict.fromkeys(spans)))
-    if detail:
-        detail = detail.rstrip("。.")
-        if lang != "en" and reason.endswith("の"):
-            # 「期間外の（…）ため」でなく「期間外（…）のため」
-            reason = f"{reason[:-1]}（{detail}）の"
-        else:
-            reason = t("experience.reason.detail", lang, reason=reason, detail=detail)
-    elif key is None:
-        what, _, why = render.rule_text(hit.rule, lang)
-        if what or why:
-            reason = t("experience.reason.rule", lang, detail=(why or what).rstrip("。."))
-    return reason
-
-
-def unavailable(state, ctx, act, ev, lang="ja"):
-    """Offer nearby usable experiences once for a blocked focus."""
-    if any(h.kind == "experience" and h.target == "unavailable" and h.reason == act.id for h in state.history):
-        return None
-    evaluator = assemble.Evaluator(ctx)
-    pool = []
-    original = ctx.data.value_tags.get(act.id, {})
-    area = ctx.data.site_of(act).area
-    for other in ctx.data.activities.values():
-        mode = assemble._mode_for(ctx, ctx.data.site_of(other).area)
-        candidate = evaluator.all(mode)[other.id]
-        if other.id == act.id or not assemble._usable(candidate, ctx) or not candidate.placements:
-            continue
-        shared = sum(min(v, ctx.data.value_tags.get(other.id, {}).get(k, 0)) for k, v in original.items())
-        score = scoring.weighted(scoring.base_score(other, ctx), 0) * scoring.penalty(other, ctx, candidate.notices, rain_mode=mode == "rain", access=candidate.access)
-        pool.append(((-shared, other.primary_tag != act.primary_tag, ctx.data.site_of(other).area != area, -score, other.id), other))
-    if not pool:
-        return None
-    pool.sort(key=lambda x: x[0])
-    reason = unavailable_reason(ctx, act, ev, lang)
-    options = [QuestionOption(label=a.name(lang), activity_id=a.id, action=PlanAction(kind="set_condition", key="focus", value=a.id),
-                reason=card_reason(a, state, ctx, lang),
-                area=area_name(ctx.data, ctx.data.site_of(a).area, lang), duration=render.duration_label(a, lang)) for _, a in pool[:3]]
-    options.append(more_option(lang))
-    state.history = [*state.history, HistoryEntry(seq=state.history[-1].seq+1 if state.history else 1,
-                                                kind="experience", target="unavailable", reason=act.id)][-40:]
-    state.focus = None
-    return PlanPayload(status="need_experience", date=ctx.day, plan_state=state,
-        question=Question(kind="experience", key="experience", text=t("experience.unavailable", lang, title=act.name(lang),
-                          reason=reason), options=options, free_text=False))
 
 
 def more_option(lang="ja"):
@@ -393,3 +247,35 @@ def more_payload(shown, now, weather, data, lang="ja"):
         payload.question.options = [o for o in payload.question.options
                                     if not (o.action.kind == "chip" and o.action.chip_id == "experience_more")]
     return payload
+
+
+def unavailable(state, ctx, act, ev, lang="ja"):
+    """Offer nearby usable experiences once for a blocked focus."""
+    if any(h.kind == "experience" and h.target == "unavailable" and h.reason == act.id for h in state.history):
+        return None
+    evaluator = assemble.Evaluator(ctx)
+    pool = []
+    original = ctx.data.value_tags.get(act.id, {})
+    area = ctx.data.site_of(act).area
+    for other in ctx.data.activities.values():
+        mode = assemble._mode_for(ctx, ctx.data.site_of(other).area)
+        candidate = evaluator.all(mode)[other.id]
+        if other.id == act.id or not assemble._usable(candidate, ctx) or not candidate.placements:
+            continue
+        shared = sum(min(v, ctx.data.value_tags.get(other.id, {}).get(k, 0)) for k, v in original.items())
+        score = scoring.weighted(scoring.base_score(other, ctx), 0) * scoring.penalty(other, ctx, candidate.notices, rain_mode=mode == "rain", access=candidate.access)
+        pool.append(((-shared, other.primary_tag != act.primary_tag, ctx.data.site_of(other).area != area, -score, other.id), other))
+    if not pool:
+        return None
+    pool.sort(key=lambda x: x[0])
+    reason = unavailable_reason(ctx, act, ev, lang)
+    options = [QuestionOption(label=a.name(lang), activity_id=a.id, action=PlanAction(kind="set_condition", key="focus", value=a.id),
+                reason=card_reason(a, state, ctx, lang),
+                area=area_name(ctx.data, ctx.data.site_of(a).area, lang), duration=render.duration_label(a, lang)) for _, a in pool[:3]]
+    options.append(more_option(lang))
+    state.history = [*state.history, HistoryEntry(seq=state.history[-1].seq+1 if state.history else 1,
+                                                kind="experience", target="unavailable", reason=act.id)][-40:]
+    state.focus = None
+    return PlanPayload(status="need_experience", date=ctx.day, plan_state=state,
+        question=Question(kind="experience", key="experience", text=t("experience.unavailable", lang, title=act.name(lang),
+                          reason=reason), options=options, free_text=False))

@@ -703,3 +703,9 @@ def parse_time_text(text: str | None, sun: SunTimes) -> tuple[int | None, int | 
     if start is None and end is None:
         return None
     return start, end
+
+
+def clock_label(n, lang):
+    if lang == "en":
+        return hm(n)
+    return f"{n//60}時" + ("半" if n%60 == 30 else f"{n%60}分" if n%60 else "")

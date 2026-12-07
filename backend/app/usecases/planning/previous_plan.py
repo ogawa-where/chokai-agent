@@ -6,9 +6,10 @@ from datetime import date
 from app.schemas.plan import PlanState
 from app.usecases.i18n import t
 from app.usecases.planning.assemble import Evaluator, _mode_for
+from app.usecases.planning.condition_phrases import read_conditions
 from app.usecases.planning.context import PlanContext
-from app.usecases.planning.experience import unavailable_reason
 from app.usecases.planning.preferences import _push_history
+from app.usecases.planning.render import unavailable_reason
 
 
 def reuse_requested(text):
@@ -23,7 +24,6 @@ def label(payload, lang='ja'):
 
 
 def reuse_state(previous, current, text, today, lang='ja'):
-    from app.usecases.planning.condition_phrases import read_conditions
     state = PlanState.model_validate(previous.get('plan_state') or {})
     current = current or PlanState()
     # 日付と時間は過去のプランから引き継がない。

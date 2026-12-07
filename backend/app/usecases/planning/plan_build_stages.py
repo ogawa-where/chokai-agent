@@ -25,21 +25,22 @@ from app.usecases.planning.change_notes import (
 )
 from app.usecases.planning.condition_phrases import condition_only, read_conditions
 from app.usecases.planning.condition_request import natural_condition_note
-from app.usecases.planning.context import PlanContext
+from app.usecases.planning.context import PlanContext, tag_label
+from app.usecases.planning.context import active as intake_active
 from app.usecases.planning.date_proposals import _looks_like_time_proposal, apply_period_chips, carry_period
 from app.usecases.planning.dates import parse_time_text, sun_times
 from app.usecases.planning.day_shape import _day_shape_actions
+from app.usecases.planning.edit_ops import guard_rebuild, run_edit
 from app.usecases.planning.edit_parse import EditSpec, _mentions, mentioned_activities
-from app.usecases.planning.edits import EditOutcome, guard_rebuild, push_edit, run_edit
+from app.usecases.planning.edits import EditOutcome
 from app.usecases.planning.engine import build_plan, plan
-from app.usecases.planning.intake import active as intake_active
 from app.usecases.planning.intake import utterance, values_question
 from app.usecases.planning.intake_read import remarks
 from app.usecases.planning.intake_turn import remember_intake_names
 from app.usecases.planning.name_match import _mention_terms
 from app.usecases.planning.plan_view import activities, describe_change, title
 from app.usecases.planning.preference_mentions import _INTEREST_WORDS, _en_word, mask_place_names
-from app.usecases.planning.preferences import W_CHIP, _push_history, observe, tag_label
+from app.usecases.planning.preferences import W_CHIP, _push_history, observe, push_edit
 from app.usecases.planning.question_turn import finalize_turn_question
 from app.usecases.planning.request_kind import FACT_WORDS, asks_fact_beyond_plan, bare_recommendation, is_question
 from app.usecases.planning.restore import attach_dismissed

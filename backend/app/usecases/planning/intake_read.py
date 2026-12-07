@@ -7,12 +7,15 @@ from app.schemas.plan import PlanAction
 from app.usecases.i18n import t
 from app.usecases.pending_reply import clarification_payload, question, with_pending_card
 from app.usecases.planning.condition_mentions import car_mention, safety_mentions
+from app.usecases.planning.condition_phrases import earlier_end, phrase_matches
+from app.usecases.planning.context import active
+from app.usecases.planning.date_proposals import resolve_date
 from app.usecases.planning.dates import JST, parse_time_text, sun_times
 from app.usecases.planning.origin import resolve_place, stated_origin
 from app.usecases.planning.preference_mentions import _INTEREST_WORDS, _en_word, mask_place_names
 from app.usecases.planning.preferences import apply_action
 from app.usecases.planning.preferences import observe as interest_observe
-from app.usecases.planning.turn_args import EffortArg, PlanDayArgs
+from app.usecases.planning.turn_args import EffortArg, PlanDayArgs, Replan
 
 TOPICS = r"紅葉|滝|海|温泉|景色|写真|夕日|山|登山|登りたい|のぼりたい|歩きたい|のんびり|動物|子どもが楽しめる|autumn leaves|foliage|waterfalls?|sea|ocean|hot springs?|scenery|photos?|photography|sunset|mountains?|walking|relax|animals?|kids like|nature|quiet places|自然|静かな場所"
 
@@ -43,7 +46,6 @@ def correction(text):
 
 def observe(state, text):
     """A stated interest answers the purpose question without inventing a value."""
-    from app.usecases.planning.intake import active
     if active(state) and '日帰り' not in text and topic(mask_place_names(text)) and 'values' not in state.asked:
         state.asked.append('values')
     if active(state) and topic(text):
@@ -96,11 +98,9 @@ def remark_ack(text, lang):
 
 
 def fully_read(text, today, data, lang):
-    from app.usecases.planning.date_proposals import resolve_date
     if question(text) or len(text) > 120 or re.fullmatch(r'\s*\d+\s*', text):
         return False
     t = unicodedata.normalize('NFKC', text).lower()
-    from app.usecases.planning.condition_phrases import phrase_matches
     matches = phrase_matches(t)
     if not (matches or topic(t) or stated_origin(text, data, lang) or car_mention(t) or safety_mentions(t) or remarks(t) or resolve_date(None, t, today) or parse_time_text(t, sun_times(today)) or re.search(r'人|にん|ふたり|二人|さい|歳|小[1-6]|\b(?:people|adults?|kids?|children|of us|easy|normal|active)\b', t)):
         return False
@@ -136,11 +136,9 @@ def no_plan_change(text, today, data, lang):
         r"|(?:I (?:will |want to )?)?(?:bring|take|pack) (?:a |my )?(?:packed )?lunch|(?:I want )?more hiking|(?:add )?(?:a )?hot spring(?: on the way back)?|(?:actually,? )?no hot springs?", text.strip(), re.I))
 
 
-async def read_pending(turn, settings):
+async def read_pending(turn, settings, replan: Replan):
 
     from app.catalog.activity_store import get_planning_data
-    from app.usecases.planning.intake import active
-    from app.usecases.planning.run_plan_day import run_plan_day
     shown = turn.plan_payload
     if not shown or not shown.status.startswith('need_') or not active(shown.plan_state):
         return None
@@ -149,7 +147,6 @@ async def read_pending(turn, settings):
     text = turn.user_text
     unknown_time = bool(re.search(r'(?:(?:時|着く|時間).*(?:わからない|わかんない|未定)|(?:arrival|time).*(?:unknown|not sure)|don.t know.*(?:arrive|time))', text, re.I))
     lunch = bool(re.fullmatch(r'(?:お昼いらない|昼は弁当持ってく|お昼は持っていく|ok and lunch somewhere kids like)', text, re.I))
-    from app.usecases.planning.condition_phrases import earlier_end
     end = earlier_end(text, turn.current_state().conditions.end_time.value)
     readable = end is not None or fully_read(text, now.date(), data, turn.lang)
     edit = bool(re.search(r'戻して|ちがう|swap .*shorter|finish earlier', text, re.I))
@@ -210,7 +207,7 @@ async def read_pending(turn, settings):
                 payload.question.lead = ''
             turn.payloads.append(payload)
         else:
-            payload = await run_plan_day(args, turn, settings)
+            payload = await replan(args, turn, settings)
     finally:
         turn.intake_reading = False
         turn.plan_payload = saved

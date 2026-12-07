@@ -26,12 +26,12 @@ from app.usecases.pending_reply import (
 from app.usecases.planning import situational
 from app.usecases.planning.apply_args import apply_args
 from app.usecases.planning.condition_mentions import safety_mentions
+from app.usecases.planning.context import active as intake_active
 from app.usecases.planning.date_proposals import carry_period
 from app.usecases.planning.dates import JST, find_date_phrases
 from app.usecases.planning.edit_parse import _ADD, edit_clauses, is_edit_request, is_plan_question, mentioned_activities
 from app.usecases.planning.engine import build_plan, plan
 from app.usecases.planning.experience import more_payload
-from app.usecases.planning.intake import active as intake_active
 from app.usecases.planning.intake import skip_requested
 from app.usecases.planning.intake_read import fully_read, no_plan_change, read_pending
 from app.usecases.planning.origin import origin_context, origin_question, remember_origin, resolve_place, stated_origin
@@ -40,7 +40,7 @@ from app.usecases.planning.preferences import _push_history
 from app.usecases.planning.question_turn import finalize_turn_question
 from app.usecases.planning.request_kind import _NO, _YES, _short_reply, safety_question, stop_questions_requested
 from app.usecases.planning.stay import parse_stay
-from app.usecases.planning.turn_args import PlanDayArgs, PlanTurn
+from app.usecases.planning.turn_args import PlanDayArgs, PlanTurn, Replan
 from app.usecases.question_intent import question_not_plan
 
 _SITUATIONAL_WORDS = {
@@ -145,8 +145,10 @@ def _drop_intake_ack(text: str, lang: str) -> str:
     return text
 
 
-async def answer_pending_intake(turn: PlanTurn, settings: Settings | None) -> PlanPayload | None:
-    """聞き取りの途中の答えを LLM なしで読んで状態に当て、次の問いを返す（読めなければ None）。"""
+async def answer_intake(turn: PlanTurn, settings: Settings | None, replan: Replan) -> PlanPayload | None:
+    """聞き取りの途中の答えを LLM なしで読んで状態に当て、次の問いを返す（読めなければ None）。
+
+    replan は組み直し（run_plan_day）。条件だけ当てて組み直すときに呼び戻す。"""
     if safety_question(turn.user_text):
         shown = turn.plan_payload
         if shown and shown.status in ("need_question", "need_date", "need_time", "need_experience") and intake_active(shown.plan_state):
@@ -165,7 +167,7 @@ async def answer_pending_intake(turn: PlanTurn, settings: Settings | None) -> Pl
         return payload
     if shown and shown.question and shown.question.key == 'proposal_direction':
         return None
-    payload = await _no_plan_change_reply(turn, settings, shown, now, data)
+    payload = await _no_plan_change_reply(turn, settings, shown, now, data, replan)
     if payload is not None:
         return payload
     payload = _more_experiences_reply(turn, shown, now, data)
@@ -184,7 +186,7 @@ async def answer_pending_intake(turn: PlanTurn, settings: Settings | None) -> Pl
     delegated = bool(shown and intake_active(shown.plan_state) and shown.status.startswith('need_') and (omakase_reply(turn.user_text) or proceeding))
     action = omakase_action(shown) if delegated else pending_intake_action(turn.plan_payload,turn.user_text,turn.lang,now.date())
     if action is None:
-        return await _read_pending_answer(turn, settings, shown, now, data)
+        return await _read_pending_answer(turn, settings, shown, now, data, replan)
     return await _apply_pending_action(turn, settings, shown, now, data, action, delegated)
 
 
@@ -234,15 +236,13 @@ def _outside_origin_reply(turn: PlanTurn, shown: PlanPayload | None, now: dateti
 
 
 async def _no_plan_change_reply(turn: PlanTurn, settings: Settings | None, shown: PlanPayload | None, now: datetime,
-                                data: PlanningData) -> PlanPayload | None:
+                                data: PlanningData, replan: Replan) -> PlanPayload | None:
     """行程が組めなかった（no_plan）あとの条件の変更は、通常の組み直しへ渡す。"""
     if shown and shown.status == 'no_plan':
         if no_plan_change(turn.user_text, now.date(), data, turn.lang):
             turn.intake_reading = True
-            # run_plan_day は answer_pending_intake を呼ぶ側。循環を避けるため、ここだけ実行時に読む
-            from app.usecases.planning.run_plan_day import run_plan_day
             try:
-                return await run_plan_day(PlanDayArgs(), turn, settings)
+                return await replan(PlanDayArgs(), turn, settings)
             finally:
                 turn.intake_reading = False
     return None
@@ -289,9 +289,9 @@ async def _stop_asking_reply(turn: PlanTurn, settings: Settings | None, shown: P
 
 
 async def _read_pending_answer(turn: PlanTurn, settings: Settings | None, shown: PlanPayload | None, now: datetime,
-                               data: PlanningData) -> PlanPayload | None:
+                               data: PlanningData, replan: Replan) -> PlanPayload | None:
     """カードの選択肢に当たらない答えを、自由な文として読む（読めなければ None）。"""
-    payload = await read_pending(turn, settings)
+    payload = await read_pending(turn, settings, replan)
     if payload is None and shown and intake_active(shown.plan_state):
         # 質問と条件が別の句なら、読めた答えを優先して反映する。
         clauses = re.split(r'[?？。!！]', turn.user_text)

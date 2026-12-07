@@ -61,9 +61,9 @@ def lunch_context():
 
 @pytest.mark.parametrize('lang',['ja','en'])
 def test_lunch_question_lowest_priority_once_after_plan(lang):
-    from app.usecases.planning import render
+    from app.usecases.planning import intake, render
     st,ctx,res,row=lunch_context()
-    q=render.question(st,res,ctx,lang)
+    q=intake.question(st,res,ctx,lang)
     assert q and q.kind == q.key == 'lunch'
     assert len(q.options)==3
     assert q.options[1].action.key=='lunch_position'
@@ -71,18 +71,18 @@ def test_lunch_question_lowest_priority_once_after_plan(lang):
     p=plan(st,NOW,fair(DAY),q.options[1].action,lang=lang)
     assert 'lunch' in p.plan_state.asked
     st.asked.append('lunch')
-    assert render.question(st,res,ctx,lang) is None
+    assert intake.question(st,res,ctx,lang) is None
     st.asked.remove('lunch');st.intake=True
-    assert render.question(st,res,ctx,lang) is None
+    assert intake.question(st,res,ctx,lang) is None
     st.asked.append("intake_done")
-    assert render.question(st,res,ctx,lang).kind == "lunch"
+    assert intake.question(st,res,ctx,lang).kind == "lunch"
     st.intake=False;st.asked.remove('party')
     st.conditions.party_size.status='default';st.conditions.youngest.status='default'
-    assert render.question(st,res,ctx,lang).key=='party'
+    assert intake.question(st,res,ctx,lang).key=='party'
 
 
 def test_lunch_options_require_different_results():
-    from app.usecases.planning import render
+    from app.usecases.planning import intake, render
     st,ctx,res,row=lunch_context()
     spot=next(iter(D.lunch_spots.values()))
     for result in (spot,None):
@@ -90,7 +90,7 @@ def test_lunch_options_require_different_results():
         assert next(s.lunch for s in render.build_slots(res,ctx) if s.lunch).options==[]
     row.lunch_options={'between':spot,'morning':None,'afternoon':spot}
     assert len(next(s.lunch for s in render.build_slots(res,ctx) if s.lunch).options)==3
-    assert render.question(st,res,ctx) is None
+    assert intake.question(st,res,ctx) is None
 
 
 @pytest.mark.asyncio

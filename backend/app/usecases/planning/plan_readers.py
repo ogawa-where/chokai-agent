@@ -16,7 +16,7 @@ from app.usecases.planning.dates import JST, find_date_phrases
 from app.usecases.planning.day_shape import _day_shape_actions, day_shape_request
 from app.usecases.planning.directions import requested
 from app.usecases.planning.edit_parse import is_plan_question
-from app.usecases.planning.edit_read import absent_kind_removal, boundary_request
+from app.usecases.planning.edit_read import absent_kind_removal, boundary_request, ops_from_text
 from app.usecases.planning.edit_reply import edit_turn_requested
 from app.usecases.planning.origin import explicit_origin, stated_destination
 from app.usecases.planning.preference_mentions import _named_effort, explicit_interest_mentions, wish_interest_mentions
@@ -56,7 +56,6 @@ def normal_plan_readers(turn: PlanTurn) -> bool:
     today = (turn.now or datetime.now(JST)).date()
     if condition_only(text, today) and not is_question(text):
         return True
-    from app.usecases.planning.edit_read import ops_from_text
     if stated_destination(text, get_planning_data(), turn.lang):
         return True
     if explicit_origin(text, get_planning_data(), turn.lang):
@@ -75,7 +74,6 @@ def normal_plan_readers(turn: PlanTurn) -> bool:
         return True
     if is_question(text):
         # 「自然体験を組み込めないですか」は問いの形の直し。
-        from app.usecases.planning.edit_read import ops_from_text
         return not (edit_turn_requested(turn) or any(o.op in ('fewer', 'more', 'set_start', 'set_end') or (o.op == 'set_lunch' and lunch_request(text))
                                                      for o in ops_from_text(text, turn)))
     if (find_date_phrases(text, today) or _proposes_date(text, today)
@@ -102,7 +100,6 @@ def recognized_plan_request(turn: PlanTurn) -> bool:
         return True
     if requested(turn.user_text):
         return True
-    from app.usecases.planning.edit_read import ops_from_text
     if turn.ask_only or is_plan_question(turn.user_text):
         return False
     if is_question(turn.user_text) and not (edit_turn_requested(turn)

@@ -21,8 +21,8 @@ from app.schemas.plan import (
     ReturnLeg,
     Slot,
 )
+from app.usecases.planning.edit_ops import run_edit
 from app.usecases.planning.edit_parse import EditSpec
-from app.usecases.planning.edits import run_edit
 from app.usecases.thought import chat_thought, plan_thought
 
 TRACE = [PlanTraceRow(key='weather'), PlanTraceRow(key='plan')]

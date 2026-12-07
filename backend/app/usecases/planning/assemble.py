@@ -9,7 +9,7 @@ from app.catalog.activity_store import PREF_CODE, Activity, LunchSpot
 from app.usecases.planning.context import DAY_START, Evaluated, Hit, PlanContext
 from app.usecases.planning.dates import parse_hm
 from app.usecases.planning.gates import blueline_closed, evaluate, evening_ok, hours_rows, required_minutes, time_check
-from app.usecases.planning.lunch import local_food
+from app.usecases.planning.lunch import area_rank, local_food, lunch_areas, spot_open
 from app.usecases.planning.origin import return_point
 from app.usecases.planning.progress import stage
 from app.usecases.planning.scoring import W_NARRATIVE, base_score, penalty, season_fit, weighted
@@ -267,7 +267,6 @@ def _site(it):
 
 
 def _lunch_choice(items, ctx, position, named=None, search_areas=None):
-    from app.usecases.planning.lunch import area_rank, lunch_areas, spot_open
     focus = lunch_areas(items, ctx, search_areas)
     lunch = next((it for it in items if it.kind == "lunch"), None)
     if lunch is None or lunch.packed:

@@ -81,8 +81,8 @@ def _line(act, data, lang: str) -> str | None:
 
 
 def activity_card(act, data, lang: str) -> dict:
+    from app.usecases.planning.context import tag_label
     from app.usecases.planning.edit_parse import EditSpec
-    from app.usecases.planning.preferences import tag_label
     from app.usecases.planning.render import MAPS_URL, _source_links, duration_label
     site = data.sites.get(act.first_site) if act.site_ids else None
     area = None

@@ -17,8 +17,8 @@ from app.usecases.planning.condition_mentions import (
     car_mention,
     safety_mentions,
 )
+from app.usecases.planning.context import active as intake_active
 from app.usecases.planning.evidence import _AGE_WORDS, evidence_ok, strip_punct_lower
-from app.usecases.planning.intake import active as intake_active
 from app.usecases.text import nfkc
 
 

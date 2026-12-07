@@ -11,6 +11,7 @@ from app.usecases.planning.assemble import AssembleResult
 from app.usecases.planning.context import SLOT_NAMES
 from app.usecases.planning.dates import sun_times
 from app.usecases.planning.origin import state_origin_label
+from app.usecases.planning.plan_view import title
 from app.usecases.planning.travel import round5, travel_minutes
 
 
@@ -89,7 +90,6 @@ def logistics_only(before, after):
 
 def logistics_note(before, after, keys, data, lang='ja'):
     """計画59：条件の変更を先に言い、表示中の行程との差を続ける。"""
-    from app.usecases.planning.plan_view import title
     en = lang == 'en'
     notes = []
     clock = lambda n: f'{n//60}:{n%60:02}'

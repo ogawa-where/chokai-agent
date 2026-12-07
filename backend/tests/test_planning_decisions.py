@@ -72,11 +72,11 @@ def test_english_and_followups():
 
 def test_no_plan_and_no_exclusions(monkeypatch):
     from app.catalog.activity_store import get_planning_data
-    from app.usecases.planning import engine
+    from app.usecases.planning import engine, verify
     from app.usecases.planning.assemble import AssembleResult
 
     empty = AssembleResult(None, {}, False, [], {}, False)
-    monkeypatch.setattr(engine, 'assemble', lambda *args: empty)
+    monkeypatch.setattr(verify, 'assemble', lambda *args: empty)
     p = plan(state(DAY), NOW, fair(DAY), data=get_planning_data())
     assert '見つかりませんでした' in rows(p)['placed']
     assert 'excluded' not in rows(p)
@@ -229,7 +229,7 @@ def test_no_car_policy(lang, expected):
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_area_text_uses_actual_search_restriction_and_fallback(lang):
     from app.catalog.activity_store import get_planning_data
-    from app.usecases.planning.preferences import area_name
+    from app.usecases.planning.context import area_name
 
     data = get_planning_data()
     ordinary = plan(state(DAY), NOW, fair(DAY), lang=lang)

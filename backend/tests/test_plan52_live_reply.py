@@ -9,10 +9,9 @@ from test_planning_edit_engine import NOW, D
 
 from app.schemas.plan import Origin
 from app.usecases.plan_day import PlanTurn
-from app.usecases.planning.edit_ops import plan_context_block, run_plan_edit
+from app.usecases.planning.edit_ops import plan_context_block, run_edit, run_plan_edit
 from app.usecases.planning.edit_parse import EditSpec
 from app.usecases.planning.edit_read import PlanEditOp
-from app.usecases.planning.edits import run_edit
 from app.usecases.planning.engine import plan
 from app.usecases.planning.plan_view import activities
 

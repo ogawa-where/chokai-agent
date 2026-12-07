@@ -318,6 +318,7 @@ def test_peak_prefers_usable_season_over_value_cover_and_falls_back(monkeypatch)
             return ['見ごろ入りは成立しない']
         return original_verify(plan, ctx)
     monkeypatch.setattr(engine, 'verify_plan', reject_peak)
+    monkeypatch.setattr(verify, 'verify_plan', reject_peak)  # assemble_day（旧 engine._assemble）が使う側
     fallback = verify.assemble_day(accepted, NOW, wet, D)[1]
     assert rejected
     assert fallback.plan

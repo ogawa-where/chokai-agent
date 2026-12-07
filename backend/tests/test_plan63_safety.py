@@ -8,11 +8,11 @@ from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
 from app.schemas.plan import PlanPayload, PlanState, Question
 from app.usecases import plan_day as p
+from app.usecases.planning.apply_args import _apply_values
 from app.usecases.planning.dates import JST
 from app.usecases.planning.intake import safety_prefix, utterance
 from app.usecases.planning.preferences import choose_values
 from app.usecases.planning.turn_args import ValueArg
-from app.usecases.planning.value_answers import _apply_values
 
 NOW = datetime(2026, 10, 30, 8, tzinfo=JST)
 

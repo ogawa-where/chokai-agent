@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from app.schemas.plan import PlanAction, Question, QuestionOption
 from app.usecases.planning.context import DAY_START, PlanContext
-from app.usecases.planning.intake import clock
+from app.usecases.planning.dates import clock_label
 from app.usecases.planning.preferences import ActionError, _push_history
 
 
@@ -66,8 +66,8 @@ def stay_question(st, ctx, lang='ja'):
     today = ctx.day == ctx.now.date()
     plain = 'How long would you like to stay?' if lang == 'en' else 'どのくらい過ごしますか？'
     if today and _kept_start(st, ctx) is None:
-        text = (f"I'll plan it starting now (around {clock(ctx.earliest or DAY_START, lang)}). How long would you like to stay?" if lang == 'en' else
-                f'今から（{clock(ctx.earliest or DAY_START, lang)}ごろ）出発で組みます。どのくらい過ごしますか？')
+        text = (f"I'll plan it starting now (around {clock_label(ctx.earliest or DAY_START, lang)}). How long would you like to stay?" if lang == 'en' else
+                f'今から（{clock_label(ctx.earliest or DAY_START, lang)}ごろ）出発で組みます。どのくらい過ごしますか？')
     else:
         text = plain  # 開始時刻が決まっているときに「今から」と言わない
     options = [('180','2〜3時間','2–3 hours'),('240','半日（4時間ほど）','Half a day (about 4 hours)'),('full','日の入りまで','Until sunset')] if today else [
@@ -113,17 +113,17 @@ def apply_stay(st, choice, now, data, weather, lang, parsed=None):
     st.prompted_time = True
     _push_history(st, 'stay', 'text' if parsed and from_start is None else choice, 'capped' if capped else None, None)
     if capped:
-        return f"I've kept it until sunset ({clock(ctx.day_end,lang)})." if lang=='en' else f'日の入り（{clock(ctx.day_end,lang)}）までにしました。'
+        return f"I've kept it until sunset ({clock_label(ctx.day_end,lang)})." if lang=='en' else f'日の入り（{clock_label(ctx.day_end,lang)}）までにしました。'
     if from_start is not None:
         if lang == 'en':
             hour, minute = divmod(start, 60)
             time = f'{hour if hour <= 12 else hour-12}' + (f':{minute:02d}' if minute else '')
             return f'From {time} {"am" if hour < 12 else "pm"}, then.'
-        return f'{clock(start,lang)}からですね。'
+        return f'{clock_label(start,lang)}からですね。'
     if choice.isdigit():
         hours = int(choice)/60
         duration = f'{hours:g} hours' if lang=='en' else f'{hours:g}時間'
-        return f'From {clock(start,lang)} for {duration}.' if lang=='en' else f'{clock(start,lang)}から{duration}ですね。'
+        return f'From {clock_label(start,lang)} for {duration}.' if lang=='en' else f'{clock_label(start,lang)}から{duration}ですね。'
     if choice == 'full' and ctx.day == now.date():
         return 'Until sunset, then.' if lang=='en' else '日の入りまでですね。'
     labels = {'full':('一日ですね。','All day, then.'),'am':('午前だけですね。','Morning only, then.'),'pm':('午後だけですね。','Afternoon only, then.')}
