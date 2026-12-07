@@ -11,7 +11,7 @@ import asyncio
 import copy
 import dataclasses
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Any, NoReturn, cast, get_args
@@ -77,16 +77,15 @@ class _MemoryTx:
         self._repos = repos
 
     def __getattr__(self, name: str) -> Any:
-        method = object.__getattribute__(self._repos, name)
-        if not callable(method):
+        method: Any = object.__getattribute__(self._repos, name)
+        if name == "transaction" or not callable(method):
             return method
-        if name == "transaction":
-            return method
+        target = cast("Callable[..., Awaitable[Any]]", method)
 
         async def call(*args: Any, **kwargs: Any) -> Any:
             self._repos._via_tx += 1
             try:
-                return await method(*args, **kwargs)
+                return await target(*args, **kwargs)
             finally:
                 self._repos._via_tx -= 1
 
