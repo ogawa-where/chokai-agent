@@ -843,7 +843,7 @@ def notes(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list[str]:
     out = []
     if res.plan:
         first = next((it for it in res.plan.items if it.act), None)
-        if first and ctx.start < DAY_START:
+        if first is not None and first.act is not None and ctx.start < DAY_START:
             travel = assemble.travel_leg(ctx, None, first.act.first_site)[0]
             if first.begin - ctx.start - travel >= 30:
                 out.append(t("note.early_wait", lang, t=hm(first.begin)))
@@ -972,12 +972,12 @@ def decisions(res: AssembleResult, ctx: PlanContext, state: PlanState,
     if res.plan:
         focus = lunch_areas(res.plan.items, ctx, res.search_areas)
         meal = next((it for it in res.plan.items if it.spot), None)
-        if meal and ctx.data.sites[meal.spot.site_id].area not in focus:
+        if meal is not None and meal.spot is not None and ctx.data.sites[meal.spot.site_id].area not in focus:
             site = ctx.data.sites[meal.spot.site_id]
             previous = next((it for it in reversed(res.plan.items[:res.plan.items.index(meal)]) if it.act), None)
             following = next((it for it in res.plan.items[res.plan.items.index(meal)+1:] if it.act), None)
             anchor = previous or following
-            minutes, estimated = assemble.travel_leg(ctx, anchor.act.first_site if anchor else None, meal.spot.site_id)
+            minutes, estimated = assemble.travel_leg(ctx, anchor.act.first_site if anchor and anchor.act else None, meal.spot.site_id)
             explicit = bool(ctx.day_shape.lunch_spot or ctx.day_shape.lunch_near)
             if lang == 'en':
                 reason = 'For your requested lunch location' if explicit else 'No documented lunch option fits this itinerary in this area'

@@ -8,7 +8,7 @@ from datetime import datetime
 
 from app.catalog.activity_store import Activity, PlanningData
 from app.core.settings import Settings
-from app.schemas.plan import PlanPayload, PlanState
+from app.schemas.plan import InterestTag, PlanPayload, PlanState
 from app.schemas.weather import WeatherContext
 from app.usecases.planning.core.turn_args import Applied, EditSpec, PlanDayArgs, PlanTurn
 from app.usecases.planning.read.matching import kana, mention_fold, mention_terms
@@ -41,7 +41,7 @@ class RunContext:
     lunch_answer: bool = field(init=False)
     rain_concern: bool = field(init=False)
     request_text: str = field(init=False)
-    added_tags: list[str] = field(init=False)
+    added_tags: list[InterestTag] = field(init=False)
     answering_values: bool = field(init=False)
     first: bool = field(init=False)
     normalized: str = field(init=False)
@@ -51,7 +51,7 @@ class RunContext:
     stable: bool = field(init=False)
     weather: WeatherContext | None = field(init=False)
     outcome: str = field(init=False)
-    requests: list[tuple[str, object]] = field(init=False)
+    requests: list[tuple[str, str | int | bool | list[str] | None]] = field(init=False)
 
     def mentioned(self, act: Activity) -> bool:
         """発話がこの体験（名前・場所名）を名指ししているか。"""

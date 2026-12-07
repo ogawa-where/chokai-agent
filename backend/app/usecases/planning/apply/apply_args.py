@@ -276,7 +276,7 @@ def _apply_day_shape(ctx: ApplyContext) -> None:
             out.state = res.state
     if shown_status in ("ok", "no_plan"):
         for key, value in day_shape_actions(user_text, data, out.state, current_slots):
-            result = apply_action(out.state, PlanAction(kind="set_condition", key=key, value=value),  # pyright: ignore[reportArgumentType]
+            result = apply_action(out.state, PlanAction(kind="set_condition", key=key, value=value),
                 today=today, data=data, current_area=None, current_slots=current_slots or {}, lang=lang)
             out.state = result.state
             for h in out.state.history[-1:]:
@@ -389,9 +389,9 @@ def _apply_explicit_interests(ctx: ApplyContext) -> None:
             # LLM が同じ関心を推定で入れた回でも、明示の好み（「温泉が好き」）は確定にして本人の言葉を残す
             # （観測は二重にしない。実機の指摘 2026-10-21：引用が出ず「関心がありそう」になっていた）
             phrase = explicit_preference_phrase(tag, user_text, lang) if direction == "like" else ""
-            cur = out.state.interests.get(tag)  # pyright: ignore[reportArgumentType]
+            cur = out.state.interests.get(tag)
             if phrase and cur is not None and not cur.avoid:
-                out.state.interests[tag] = cur.model_copy(  # pyright: ignore[reportArgumentType]
+                out.state.interests[tag] = cur.model_copy(
                     update={"status": "confirmed", "evidence": interest_evidence(phrase, user_text)})
             continue
         if len(applied_tags) >= MAX_INTEREST_CHANGES:
@@ -402,7 +402,7 @@ def _apply_explicit_interests(ctx: ApplyContext) -> None:
         if direction == "like":
             phrase = explicit_preference_phrase(tag, user_text, lang)
             if phrase:
-                out.state.interests[tag].evidence = interest_evidence(phrase, user_text)  # pyright: ignore[reportArgumentType]
+                out.state.interests[tag].evidence = interest_evidence(phrase, user_text)
         if res.change_note:
             out.notes.append(res.change_note)
         applied_tags.append(tag)
@@ -414,7 +414,7 @@ def _apply_explicit_interests(ctx: ApplyContext) -> None:
             observe(out.state, tag, V_LIKE, W_STRONG, status="inferred")
             applied_tags.append(tag)
             out.notes.append(tr("change.more", lang, tag=lab(tag)))
-        cur = out.state.interests.get(tag)  # pyright: ignore[reportArgumentType]
+        cur = out.state.interests.get(tag)
         if phrase and cur is not None and not cur.avoid and not cur.evidence:
             cur.evidence = interest_evidence(phrase, user_text)
 

@@ -28,6 +28,7 @@ from app.usecases.planning.read.edit_parse import (
     resolve_reference,
 )
 from app.usecases.planning.read.edit_request import (
+    COUNT_PERIODS,
     PlanEditOp,
     absent_kind_removal,
     boundary_request,
@@ -126,7 +127,7 @@ async def edit_shown_plan(ctx: RunContext) -> PlanPayload | None:
             for name in ('start', 'end'):
                 phrase = getattr(args, name + '_text')
                 if phrase and evidence_ok(phrase, turn.user_text):
-                    edit_ops.append(PlanEditOp(op='set_' + name, time=phrase))  # pyright: ignore[reportCallIssue]
+                    edit_ops.append(PlanEditOp(op='set_start' if name == 'start' else 'set_end', time=phrase))
         if edit_ops and edit_answer(shown, turn.user_text) is None:
             if turn.weather is None:
                 turn.weather = await fetch_weather_context(settings=s)
@@ -152,7 +153,7 @@ async def edit_shown_plan(ctx: RunContext) -> PlanPayload | None:
             counts = day_shape_actions(turn.user_text, data, prev, {f'{x.slot}#{i}': x.activity_id for i, x in enumerate(shown.slots) if x.activity_id})
             more = next((key for key, value in counts if key.startswith('count_') and value == '+1'), None)
             if more:
-                spec = EditSpec(op='add_one', when=more[6:] if more[6:] in ('morning', 'afternoon') else None)  # pyright: ignore[reportArgumentType]
+                spec = EditSpec(op='add_one', when=COUNT_PERIODS.get(more[6:]))
         if spec is not None:
             args = args.model_copy(update={'interest_changes': []})
     ctx.args = args

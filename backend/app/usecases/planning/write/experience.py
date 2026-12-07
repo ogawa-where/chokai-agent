@@ -239,8 +239,10 @@ def more_payload(shown, now, weather, data, lang="ja"):
     payload = shown.model_copy(deep=True)
     payload.plan_state = state
     if decision.kind == "options":
-        decision.question.text = t("experience.more", lang)
-        payload.question = decision.question
+        question = decision.question
+        assert question is not None  # kind == "options" の決定は問いを持つ
+        question.text = t("experience.more", lang)
+        payload.question = question
         push_history(state, "experience", "options", None, ",".join(decision.option_ids))
     else:
         payload.question.text = t("experience.exhausted", lang)

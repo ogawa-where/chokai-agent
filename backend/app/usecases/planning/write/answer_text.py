@@ -7,7 +7,7 @@ import unicodedata
 from datetime import datetime
 
 from app.catalog.activity_store import PlanningData, get_planning_data
-from app.schemas.plan import PlanPayload
+from app.schemas.plan import InterestTag, PlanPayload
 from app.usecases.answer_display import clean_english_answer
 from app.usecases.i18n import t as tr
 from app.usecases.planning.apply.intake_answer import has_interest_words
@@ -330,7 +330,8 @@ def _plan_answer_text(p: PlanPayload, user_text: str = "", data: PlanningData | 
     if answer is not None:
         return answer
     data = data if data is not None else get_planning_data()
-    day = md_label(p.date, lang)  # pyright: ignore[reportArgumentType]
+    assert p.date is not None  # ok のプランには日付がある
+    day = md_label(p.date, lang)
     out: list[str] = []
     stay_just_answered = bool(p.plan_state.history and p.plan_state.history[-1].kind == "stay")
     if p.change_note and (stay_just_answered or not (first_ok and p.plan_state.intake)):
@@ -362,8 +363,8 @@ def _plan_answer_text(p: PlanPayload, user_text: str = "", data: PlanningData | 
     if n and p.question is None:
         present = {tag for s in p.slots if s.activity_id in data.activities
                    for tag in (data.activities[s.activity_id].primary_tag, data.activities[s.activity_id].secondary_tag)}
-        liked = sorted((tag for tag, i in p.plan_state.interests.items() if i.mean >= 1.0 and not i.avoid),
-                       key=lambda tag: (-p.plan_state.interests[tag].mean, tag))  # pyright: ignore[reportArgumentType]
+        liked: list[InterestTag] = sorted((tag for tag, i in p.plan_state.interests.items() if i.mean >= 1.0 and not i.avoid),
+                       key=lambda tag: (-p.plan_state.interests[tag].mean, tag))
         follow = next((tag for tag in liked if tag not in present and any(c.id == f"more:{tag}" for c in p.chips)), None)
         if follow:
             out.append(tr("answer.follow_more", lang, word=tr(f"follow.{follow}", lang)))
@@ -431,8 +432,8 @@ def _made_sentence(p: PlanPayload, data: PlanningData, day: str, n: int, lang: s
     focused = next((s for s in p.slots if s.activity_id in choices and s.reason and s.reason.code == "pinned"), None)
     reasoned = [s for s in p.slots if s.reason and s.reason.code in ("interest", "interest_inferred") and s.reason.clauses]
     # 主タグが好みに合う体験を先に（「おいしいもの」で副タグだけ食のサケの遡上を挙げない）
-    interested = next((s for s in reasoned if s.activity_id in data.activities and s.reason.fits  # pyright: ignore[reportOptionalMemberAccess]
-                       and data.activities[s.activity_id].primary_tag == s.reason.fits[0].key),  # pyright: ignore[reportOptionalMemberAccess]
+    interested = next((s for s in reasoned if s.activity_id in data.activities and s.reason is not None and s.reason.fits
+                       and data.activities[s.activity_id].primary_tag == s.reason.fits[0].key),
                       reasoned[0] if reasoned else None)
     unavailable = any(n.endswith(tr("note.focus_unavailable", lang, title="", reason=tr("experience.reason.conditions", lang))[-8:]) for n in p.notes)
     slot = None if unavailable else focused or interested
@@ -444,8 +445,10 @@ def _made_sentence(p: PlanPayload, data: PlanningData, day: str, n: int, lang: s
     area = p.area.name if p.area else ""
     why = ""
     if slot is not None and slot is interested and not focused:
-        clause = slot.reason.clauses[0]  # pyright: ignore[reportOptionalMemberAccess]
-        tag = slot.reason.fits[0].label if slot.reason.fits else ""  # pyright: ignore[reportOptionalMemberAccess]
+        reason = slot.reason
+        assert reason is not None  # interested は reason のある行から選ぶ
+        clause = reason.clauses[0]
+        tag = reason.fits[0].label if reason.fits else ""
         if lang == "en":
             quote = re.search('“(.+?)”', clause)
             if quote and not has_interest_words(quote[1]):

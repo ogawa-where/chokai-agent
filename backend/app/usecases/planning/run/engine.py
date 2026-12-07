@@ -148,7 +148,7 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
     if action and action.kind == 'chip' and (action.chip_id or '').startswith('direction:'):
         data = data or get_planning_data()
         shown = plan(state, now, weather, data=data, lang=lang)
-        return rebuild_for_direction(shown, action.chip_id[len('direction:'):], now, weather, data, lang)
+        return rebuild_for_direction(shown, (action.chip_id or '')[len('direction:'):], now, weather, data, lang)
     stage("read")
     if state.repeat_plan_ids:
         state = state.model_copy(deep=True)
@@ -271,6 +271,7 @@ def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         st.asked = list(dict.fromkeys([*st.asked, 'stay_custom']))
         st.prompted_time = False
     if special:
+        assert original_action is not None  # special は元の action があるときだけ真
         action = original_action
         cid = action.chip_id or ''
         if cid.startswith('stay:') or action.key == 'stay':

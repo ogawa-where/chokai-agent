@@ -149,7 +149,7 @@ async def _early_shortcuts(ctx: RunContext) -> PlanPayload | None:
         turn.question = True
         return turn.latest or turn.plan_payload or PlanPayload(status='no_plan', plan_state=turn.current_state().model_copy(deep=True))
     if not args.avoid and aversion_request(turn.user_text) and has_negative_cue(turn.user_text) and not is_question(turn.user_text):
-        args = args.model_copy(update={'avoid': [AvoidArg(tag=tag, evidence=turn.user_text) for tag in mentioned_tags(turn.user_text)]})  # pyright: ignore[reportArgumentType]
+        args = args.model_copy(update={'avoid': [AvoidArg(tag=tag, evidence=turn.user_text) for tag in mentioned_tags(turn.user_text)]})
     shortcut = await answer_pending_intake(turn, s)
     if shortcut is not None:
         return shortcut
