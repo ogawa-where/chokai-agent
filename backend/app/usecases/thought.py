@@ -7,11 +7,12 @@ import re
 
 from app.schemas.plan import PlanPayload, PlanTraceRow
 from app.usecases.i18n import t
-from app.usecases.planning import plan_view, preferences
-from app.usecases.planning.context import PlanContext
-from app.usecases.planning.dates import JST
-from app.usecases.planning.gates import evening_ok
-from app.usecases.planning.origin import same_point, state_origin_label
+from app.usecases.planning.apply import preferences
+from app.usecases.planning.core import plan_view
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.gates import evening_ok
+from app.usecases.planning.core.origin import same_point, state_origin_label
+from app.usecases.planning.core.plan_context import PlanContext
 
 _JAPANESE = re.compile(r'[\u3040-\u30ff\u4e00-\u9fff]')
 _MONTHS = ('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec')
@@ -139,7 +140,7 @@ def plan_thought(payload: PlanPayload, previous: PlanPayload | None, trace: list
         _edit(p, previous, data, lang, add)
     elif p.status == 'ok':
         if p.first_ok or previous is None or previous.status != 'ok':
-            from app.usecases.planning.situational import answered_topics
+            from app.usecases.planning.write.situational import answered_topics
             for why, topic in answered_topics(p.plan_state)[:2]:
                 add([f'{_why_ja(why, past=True)}、{topic}を伺いました。'], [f'Since {_why_en(why)}, I asked {topic}.'])
         _weather(p, lang, add)

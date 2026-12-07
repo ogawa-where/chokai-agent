@@ -25,7 +25,7 @@ from app.usecases import accounts, conversation_titles, conversations, llm_profi
 from app.usecases.chat_limit import ChatCapacity, configured_limiter, plan_admission
 from app.usecases.i18n import t
 from app.usecases.llm_pool import pick_llm_endpoint
-from app.usecases.planning.preferences import ActionError
+from app.usecases.planning.apply.preferences import ActionError
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["plan"], responses=errors(401, 503))

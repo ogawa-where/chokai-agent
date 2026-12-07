@@ -47,7 +47,7 @@ async def test_pending_thanks_preserves_card(monkeypatch, status, text, lang):
     from app.schemas.plan import PlanPayload, PlanState, Question
     from app.usecases import plan_day
     from app.usecases.chat_turn import stream_chat_turn
-    from app.usecases.plan_day import PlanTurn
+    from app.usecases.planning.core.turn_args import PlanTurn
     from tests.chat_fakes import ScriptedChatModel
     shown = PlanPayload(status=status, plan_state=PlanState(), question=Question(key='origin', text='Where from?', options=[]))
     async def forbidden(*a, **kw):
@@ -71,7 +71,7 @@ async def test_yes_no_choice_takes_existing_intake_path(monkeypatch, text):
     from app.schemas.plan import PlanPayload, PlanState, Question
     from app.usecases import plan_day
     from app.usecases.chat_turn import stream_chat_turn
-    from app.usecases.plan_day import PlanTurn
+    from app.usecases.planning.core.turn_args import PlanTurn
     shown = PlanPayload(status='need_question', plan_state=PlanState(),
         question=Question(key='rain', text='屋内に絞りますか？', options=[]))
     calls = []
@@ -210,7 +210,7 @@ async def test_short_english_ack_uses_previous_language(monkeypatch, utterance, 
     from app.core.settings import Settings
     from app.usecases import chat_turn
     from app.usecases.chat_turn import followups
-    from app.usecases.plan_day import PlanTurn
+    from app.usecases.planning.core.turn_args import PlanTurn
     from tests.chat_fakes import ScriptedChatModel
     seen = []
     original = followups.small_talk_kind

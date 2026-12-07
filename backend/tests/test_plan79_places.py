@@ -3,8 +3,10 @@ import pytest
 
 from app.catalog.activity_store import get_planning_data
 from app.usecases.places import search_places
-from app.usecases.planning.origin import resolve_place, stated_origin
-from app.usecases.planning.travel import origin_minutes
+from app.usecases.planning.core.origin import resolve_place, stated_origin
+from app.usecases.planning.core.travel import origin_minutes
+from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+from app.usecases.planning.run.run_plan_day import run_plan_day
 
 
 @pytest.mark.parametrize('query,label', [
@@ -68,13 +70,13 @@ async def test_chat_origin_is_saved_in_plan_state():
     from app.core.settings import Settings
     from app.schemas.plan import PlanPayload, Question
     from app.usecases import plan_day
-    from app.usecases.planning.dates import JST
+    from app.usecases.planning.core.dates import JST
     now = datetime(2026, 11, 3, 8, tzinfo=JST)
     st = state(now.date(), party_size=2, has_car=True, start_time=600, end_time=960, effort='normal')
     st.intake = True
     st.asked = ['values', 'experience', 'stay', 'agentq_stop_requested']
     shown = PlanPayload(status='need_question', plan_state=st, question=Question(key='origin', text='?', options=[]))
-    result = await plan_day.run_plan_day(plan_day.PlanDayArgs(), plan_day.PlanTurn(
+    result = await run_plan_day(PlanDayArgs(), PlanTurn(
         plan_payload=shown, user_text='秋田県立大学本荘キャンパスから', now=now,
         weather=fair(now.date()), lang='ja', intake_questions=True),
         Settings(question_writer=False, intake_questions=True))

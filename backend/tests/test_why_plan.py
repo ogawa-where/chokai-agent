@@ -2,7 +2,7 @@ import pytest
 from langchain_core.messages import HumanMessage
 
 from app.schemas.plan import PlanPayload
-from app.usecases.planning.why_plan import why_plan_answer
+from app.usecases.planning.write.why_plan import why_plan_answer
 
 
 def shown(en=False):

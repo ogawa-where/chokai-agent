@@ -8,20 +8,20 @@ from planning_fakes import state
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanAction
-from app.usecases.plan_day import plan_answer_text
-from app.usecases.planning.assemble import (
+from app.usecases.planning.core.assemble import (
     FILL_TRAVEL_CAP,
     PACE_TABLE,
     Evaluator,
-    _leg,
     extensions,
     preference_key,
     spare_minutes,
+    travel_leg,
 )
-from app.usecases.planning.dates import JST
-from app.usecases.planning.engine import plan
-from app.usecases.planning.origin import resolve_place
-from app.usecases.planning.verify import assemble_day, verify_payload, verify_plan
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.origin import resolve_place
+from app.usecases.planning.core.verify import assemble_day, verify_payload, verify_plan
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.write.answer_text import plan_answer_text
 
 D = get_planning_data()
 NOW = datetime(2026, 10, 26, 20, tzinfo=JST)
@@ -73,7 +73,7 @@ def test_second_area_only_after_lunch_keeps_main_area_and_pins():
         if D.site_of(it.act).area != main:
             assert it.begin >= lunch.end
         if D.site_of(it.act).area != D.site_of(previous.act).area:
-            assert _leg(ctx, previous.act.first_site, it.act.first_site)[0] <= FILL_TRAVEL_CAP
+            assert travel_leg(ctx, previous.act.first_site, it.act.first_site)[0] <= FILL_TRAVEL_CAP
         previous = it
     assert len(acts) <= PACE_TABLE['normal'][0]
     assert not verify_plan(res.plan, ctx)

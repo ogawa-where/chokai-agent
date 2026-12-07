@@ -10,7 +10,7 @@ import pytest
 
 from app.catalog.activity_store import get_planning_data
 from app.usecases.caveats import MAX_CAVEATS, is_doing_question, render_caveats, required_caveats
-from app.usecases.planning.dates import JST
+from app.usecases.planning.core.dates import JST
 
 OCT = datetime(2026, 10, 12, 10, 0, tzinfo=JST)
 JAN = datetime(2027, 1, 15, 10, 0, tzinfo=JST)

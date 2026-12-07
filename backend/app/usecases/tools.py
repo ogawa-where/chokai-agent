@@ -34,14 +34,9 @@ from app.catalog.knowledge_store import block_ranges, corpus_files, parse_sectio
 from app.core.settings import Settings, get_settings
 from app.schemas.knowledge import SearchHit
 from app.usecases.lang import EN, answer_language
-from app.usecases.plan_day import (
-    PLAN_DAY_SCHEMA,
-    PlanDayArgs,
-    PlanTurn,
-    question_summary,
-    run_plan_day,
-    summarize_payload,
-)
+from app.usecases.planning.core.turn_args import PLAN_DAY_SCHEMA, PlanDayArgs, PlanTurn
+from app.usecases.planning.run.run_plan_day import run_plan_day
+from app.usecases.planning.write.plan_summary import question_summary, summarize_payload
 from app.usecases.prompts.answer import SCOPE_NOTE_INSTRUCTION
 from app.usecases.text import nfkc
 
@@ -1034,7 +1029,7 @@ async def plan_day(
     raw = {k: _plain(v) for k, v in raw.items()}
     # 計画39：直しの引数は補助（発話の読み取りが先）。形が崩れていても plan_day 全体は落とさない
     try:
-        from app.usecases.plan_day import EditArg
+        from app.usecases.planning.core.turn_args import EditArg
         raw["edit"] = EditArg.model_validate(_plain(edit)).model_dump() if edit else None
     except Exception:  # noqa: BLE001
         logger.info("plan_day: 形の崩れた edit を捨てた %r", edit)

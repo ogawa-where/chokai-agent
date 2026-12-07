@@ -10,17 +10,17 @@ from test_planning_invariants import _Plan
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanAction, PlanState
-from app.usecases.planning.assemble import (
+from app.usecases.planning.core.assemble import (
     Assembled,
     Item,
     assemble,
 )
-from app.usecases.planning.context import PlanContext
-from app.usecases.planning.dates import JST, parse_hm
-from app.usecases.planning.engine import plan
-from app.usecases.planning.gates import required_minutes
-from app.usecases.planning.scoring import penalty, weighted
-from app.usecases.planning.verify import verify_payload, verify_plan
+from app.usecases.planning.core.dates import JST, parse_hm
+from app.usecases.planning.core.gates import required_minutes
+from app.usecases.planning.core.plan_context import PlanContext
+from app.usecases.planning.core.scoring import penalty, weighted
+from app.usecases.planning.core.verify import verify_payload, verify_plan
+from app.usecases.planning.run.engine import plan
 
 D = get_planning_data()
 OCT18 = Date(2026, 10, 18)
@@ -189,8 +189,8 @@ def test_need_date_chips_skip_today_after_day_end():
 
     from planning_fakes import unknown
 
-    from app.usecases.planning.dates import JST
-    from app.usecases.planning.engine import plan as plan_fn
+    from app.usecases.planning.core.dates import JST
+    from app.usecases.planning.run.engine import plan as plan_fn
 
     night = datetime(2026, 10, 11, 21, 0, tzinfo=JST)
     p = plan_fn(PlanState(), night, unknown(now=night))

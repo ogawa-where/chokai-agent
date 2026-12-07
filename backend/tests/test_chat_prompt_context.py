@@ -12,12 +12,12 @@ import pytest
 from app.catalog.activity_store import get_planning_data
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import PlanPayload
-from app.usecases import accounts, conversations
-from app.usecases import plan_day as plan_day_module
+from app.usecases import accounts, conversations, plan_edit_tool
 from app.usecases.chat_turn import stream_chat_turn
-from app.usecases.plan_day import PlanTurn
-from app.usecases.planning.dates import md_label
-from app.usecases.planning.engine import attach_dismissed, plan
+from app.usecases.plan_day import PlanDayArgs, PlanTurn
+from app.usecases.planning.core.dates import md_label
+from app.usecases.planning.run.engine import attach_dismissed, plan
+from app.usecases.planning.run.run_plan_day import run_plan_day
 from tests.chat_fakes import ANSWER, SEARCH_STEP, ScriptedChatModel, only, store
 from tests.planning_fakes import NOW, fair, state
 from tests.test_chat_plan import MSG, PLAN_STEP
@@ -42,7 +42,7 @@ def weather_calls(monkeypatch):
         calls.append(1)
         return fair(DAY)
 
-    monkeypatch.setattr(plan_day_module, "fetch_weather_context", fake_fetch)
+    monkeypatch.setattr(plan_edit_tool, "fetch_weather_context", fake_fetch)
     return calls
 
 
@@ -155,7 +155,7 @@ async def test_change_line_compares_with_the_saved_payload():
     slot = next(s for s in shown.slots if s.activity_id)
     slot.title = SHOWN_TITLE  # 画面のカードにだけある体験（組み直すと出ない）
     turn = PlanTurn(plan_state=st, plan_payload=shown, user_text="もう一度組んで", now=NOW, weather=fair(DAY))
-    p = await plan_day_module.run_plan_day(plan_day_module.PlanDayArgs(), turn)
+    p = await run_plan_day(PlanDayArgs(), turn)
     assert p.change_note and "替えました" in p.change_note  # 組み直しと比べると「変わりませんでした」になる
 
 

@@ -7,14 +7,13 @@ from planning_fakes import rain, state
 from test_planning_edit_engine import NOW, D
 
 from app.schemas.plan import Origin
-from app.usecases.plan_day import PlanTurn
-from app.usecases.planning.context import PlanContext
-from app.usecases.planning.edit_ops import on_route, run_edit, run_plan_edit
-from app.usecases.planning.edit_parse import EditSpec
-from app.usecases.planning.edit_read import _consent
-from app.usecases.planning.engine import plan
-from app.usecases.planning.lunch import spot_open
-from app.usecases.planning.plan_view import activities, minutes
+from app.usecases.planning.core.lunch import spot_open
+from app.usecases.planning.core.plan_context import PlanContext
+from app.usecases.planning.core.plan_view import activities, minutes
+from app.usecases.planning.core.turn_args import EditSpec, PlanTurn
+from app.usecases.planning.read.edit_request import late_consent
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.run.plan_edit import on_route, run_edit, run_plan_edit
 
 DAY = date(2026, 10, 31)
 FEWER = '行く場所をちょっと減らしてください'
@@ -61,7 +60,7 @@ def test_single_stop_fewer_shortens_same_activity(live, lang):
     assert D.activities['ACT-0907'].dmax == 360
     from test_planning_invariants import _Plan
 
-    from app.usecases.planning.verify import verify_payload, verify_plan
+    from app.usecases.planning.core.verify import verify_payload, verify_plan
     ctx = PlanContext.build(D, rebuilt.plan_state, NOW, wx)
     assert not verify_plan(_Plan(rebuilt, ctx), ctx)
     assert not verify_payload(rebuilt, ctx)
@@ -96,7 +95,7 @@ def test_time_change_rebuilds_instead_of_empty_and_does_not_dismiss(live):
 
 
 def test_no_stop_fits_keeps_previous_plan(live, monkeypatch):
-    import app.usecases.planning.engine as engine
+    import app.usecases.planning.run.engine as engine
     shown, wx = live
     real = engine.plan
     def no_fit(st, *args, **kwargs):
@@ -104,7 +103,6 @@ def test_no_stop_fits_keeps_previous_plan(live, monkeypatch):
         result.slots = [s for s in result.slots if not s.activity_id]
         return result
     monkeypatch.setattr(engine, 'plan', no_fit)
-    monkeypatch.setattr('app.usecases.planning.edits.plan', no_fit)
     result = edit(shown, wx, LATER)
     assert result.slots == shown.slots
     assert result.plan_state.conditions == shown.plan_state.conditions
@@ -113,7 +111,7 @@ def test_no_stop_fits_keeps_previous_plan(live, monkeypatch):
 
 def test_exact_consent_and_empty_plan_recovery_three_requests(live):
     shown, wx = live
-    assert _consent(MORE)
+    assert late_consent(MORE)
     shown = edit(shown, wx, LATER)
     # 旧実装が作った「お昼だけ」の状態も復旧できる。
     shown.slots = [s for s in shown.slots if not s.activity_id]
@@ -158,7 +156,7 @@ def test_lunch_alternatives_are_on_route_and_road_gated(live):
 def test_repeat_checks_third_last_assistant_and_changes_verified_option():
     from test_plan52_edit_ops import turn
 
-    from app.usecases.planning.edit_read import PlanEditOp
+    from app.usecases.planning.read.edit_request import PlanEditOp
     t = turn()
     first = run_plan_edit([PlanEditOp(op='more')], t)
     t = turn()
@@ -192,7 +190,7 @@ def test_time_rebuild_prefers_fitting_user_choice_over_two_automatic_stops(live,
         candidate.plan_state = st.model_copy(deep=True)
         candidate.slots = [s for s in candidate.slots if s.activity_id in selected]
         return candidate
-    monkeypatch.setattr('app.usecases.planning.engine.plan', fit)
+    monkeypatch.setattr('app.usecases.planning.run.engine.plan', fit)
     result = edit(shown, wx, LATER)
     assert set(activities(result)) == {chosen}
     assert result.plan_state.pinned == {'morning': chosen}

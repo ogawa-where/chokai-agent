@@ -19,8 +19,8 @@ from app.usecases.placeless import (
     plan_places,
     topic_of,
 )
-from app.usecases.plan_day import PlanTurn
-from app.usecases.planning.engine import plan
+from app.usecases.planning.core.turn_args import PlanTurn
+from app.usecases.planning.run.engine import plan
 from tests.chat_fakes import ScriptedChatModel, collect, only
 from tests.planning_fakes import NOW, fair, state
 from tests.test_tools import FakeStore, hit

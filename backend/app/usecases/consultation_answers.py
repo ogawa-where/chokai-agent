@@ -2,7 +2,7 @@
 import re
 
 from app.schemas.plan import PlanAction, PlanState, Question, QuestionOption
-from app.usecases.planning.dates import JST
+from app.usecases.planning.core.dates import JST
 from app.usecases.question_intent import rain_change_request, topic
 
 
@@ -48,7 +48,7 @@ def rain_plan_answer(text, shown, data, lang='ja'):
     if rain_change_request(text) or not (topic(text, 'concern') or re.search(r'雨だとどうなる', text)):
         return None
     # 別の日や組み直しの依頼は、通常の経路で処理する。
-    from app.usecases.planning.dates import find_date_phrases
+    from app.usecases.planning.core.dates import find_date_phrases
     if find_date_phrases(text, shown.date) or re.search(r'替え|変え|組み|して|にして', text):
         return None
     if lang == 'en':
@@ -95,7 +95,7 @@ def area_help_answer(text):
 def rebuild_areas(turn, areas, data):
     from datetime import datetime
 
-    from app.usecases.planning.engine import plan
+    from app.usecases.planning.run.engine import plan
     shown = turn.plan_payload
     state = shown.plan_state.model_copy(deep=True)
     state.conditions.areas.value = areas
@@ -129,7 +129,7 @@ def shown_plan_answer(turn, data, settings=None):
         rows += [f'{x.title}：{x.reason_label or "利用者の希望で外しています"}' for x in shown.dismissed_items]
         return '。'.join(rows) or 'このプランには、外した体験や入れなかった理由の記録はありません。', None
     if re.fullmatch(r'(?:ちょっと)?詰め込みすぎかな[。？?]?|疲れそう[。？?]?', text.strip()):
-        from app.usecases.planning.edit_parse import EditSpec
+        from app.usecases.planning.core.turn_args import EditSpec
         protected = set(shown.plan_state.pinned.values()) | set(shown.plan_state.day.edit_protected if shown.plan_state.day.edit_protected is not None else shown.plan_state.day.include)
         removable = [s for s in shown.slots if s.kind == 'activity' and not s.pinned and s.activity_id not in protected]
         if not removable:
@@ -152,8 +152,8 @@ def shown_plan_answer(turn, data, settings=None):
     if re.search(r'もし温泉を入れたら.*何時.*帰', text):
         from copy import copy
 
-        from app.usecases.planning.edit_ops import run_plan_edit
-        from app.usecases.planning.edit_read import PlanEditOp
+        from app.usecases.planning.read.edit_request import PlanEditOp
+        from app.usecases.planning.run.plan_edit import run_plan_edit
         trial = copy(turn)
         trial.plan_payload = shown.model_copy(deep=True)
         trial.payloads = []

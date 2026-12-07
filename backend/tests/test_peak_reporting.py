@@ -6,11 +6,13 @@ from planning_fakes import fair, rain, state
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import HistoryEntry, PlanAction
-from app.usecases.plan_day import plan_answer_text
-from app.usecases.planning import engine, render, situational, verify, voi
-from app.usecases.planning.assemble import Item, in_peak
-from app.usecases.planning.dates import JST
-from app.usecases.planning.peak import should_announce, signature
+from app.usecases.planning.core import verify
+from app.usecases.planning.core.assemble import Item, in_peak
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.peak import should_announce, signature
+from app.usecases.planning.run import engine
+from app.usecases.planning.write import render, situational, voi
+from app.usecases.planning.write.answer_text import plan_answer_text
 
 D = get_planning_data()
 DAY = date(2026, 10, 30)
@@ -106,7 +108,7 @@ def test_peak_question_examples_survive_writer(monkeypatch, lang, wet):
     monkeypatch.setattr(voi, 'material', lambda *args: 'changed')
     monkeypatch.setattr(situational, 'PREF_MIN_CHANGED', 0)
     weather = rain(DAY) if wet else fair(DAY)
-    from app.usecases.planning import verify as plan_verify
+    from app.usecases.planning.core import verify as plan_verify
     ctx, _ = plan_verify.assemble_day(st, NOW, weather, D)
     candidates = situational.build_candidates(st, ctx, lang)
     c = next(c for c in candidates if c.key == 'peak')
@@ -116,11 +118,11 @@ def test_peak_question_examples_survive_writer(monkeypatch, lang, wet):
     assert verify_question(c, c.text.replace(names[0], ''), lang, D, []) == 'missing_fact'
     acts = [next(a for a in D.activities.values() if a.name(lang) == name) for name in names]
     assert len({a.first_site for a in acts}) == len(acts)
-    from app.usecases.planning.assemble import Evaluator, _mode_for, _usable
+    from app.usecases.planning.core.assemble import Evaluator, is_usable, mode_for
     ev = Evaluator(ctx)
     for a in acts:
-        evaluated = ev.all(_mode_for(ctx, D.site_of(a).area))[a.id]
-        assert in_peak(a, ctx) and _usable(evaluated, ctx) and evaluated.placements
+        evaluated = ev.all(mode_for(ctx, D.site_of(a).area))[a.id]
+        assert in_peak(a, ctx) and is_usable(evaluated, ctx) and evaluated.placements
 
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
@@ -137,12 +139,12 @@ def test_conversation_545_mototaki_peak(lang):
 def test_peak_rain_block_reason(lang):
     from dataclasses import replace
 
-    from app.usecases.planning.assemble import Evaluator, _mode_for
+    from app.usecases.planning.core.assemble import Evaluator, mode_for
     st = ready()
     ctx, _ = verify.assemble_day(st, NOW, rain(DAY), D)
     evaluator = Evaluator(ctx)
     blocked = [a for a in D.activities.values() if in_peak(a, ctx)
-               and (ev := evaluator.all(_mode_for(ctx, D.site_of(a).area))[a.id]).block
+               and (ev := evaluator.all(mode_for(ctx, D.site_of(a).area))[a.id]).block
                and 'RAIN' in ev.block.rule.id]
     assert blocked
     # 雨で外れる見ごろの体験だけがある地域を再現する。
@@ -157,7 +159,7 @@ def test_peak_rain_block_reason(lang):
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_chat_reply_announces_changed_peak_without_repeating(lang):
     from app.usecases.chat_turn.plan_narration import chat_plan_text
-    from app.usecases.plan_day import PlanTurn
+    from app.usecases.planning.core.turn_args import PlanTurn
     st = ready()
     st.focus = 'ACT-0106'
     p = engine.plan(st, NOW, rain(DAY), data=D, lang=lang)
@@ -177,14 +179,14 @@ def test_peak_sentence_names_each_activity_under_one_season():
     from types import SimpleNamespace
 
     from app.catalog.activity_store import get_planning_data
-    from app.usecases.planning.peak import result_text
-    from app.usecases.planning.scoring import season_fit
+    from app.usecases.planning.core.peak import result_text
+    from app.usecases.planning.core.scoring import season_fit
     data = get_planning_data()
     day = date(2026, 10, 30)
     act = data.activities["ACT-0905"]
     tag = season_fit(act, day)[1]
     ctx = SimpleNamespace(data=data, day=day, peak_first=True)
-    import app.usecases.planning.peak as peak
+    import app.usecases.planning.core.peak as peak
     original = peak.in_peak
     peak.in_peak = lambda a, c: True
     try:
@@ -203,9 +205,9 @@ def test_named_reason_not_repeated_by_focus_note(lang):
     from app.catalog.activity_store import get_planning_data
     from app.schemas.plan import HistoryEntry
     from app.usecases.i18n import t
-    from app.usecases.plan_day import plan_answer_text
-    from app.usecases.planning.dates import JST
-    from app.usecases.planning.engine import plan
+    from app.usecases.planning.core.dates import JST
+    from app.usecases.planning.run.engine import plan
+    from app.usecases.planning.write.answer_text import plan_answer_text
     from tests.planning_fakes import fair, state
     data = get_planning_data()
     day = date(2026, 11, 1)

@@ -13,8 +13,9 @@ for path in (ROOT / 'backend', ROOT / 'backend/tests'):
 from value_keyword_eval import metrics
 
 from app.core.settings import get_settings
-from app.usecases.plan_day import PlanTurn, pending_values_answer_guard, value_mentions
-from app.usecases.planning.value_answers import pending_values_action
+from app.usecases.planning.core.turn_args import PlanTurn
+from app.usecases.planning.read.value_mentions import value_mentions
+from app.usecases.planning.run.pending_answers import pending_values_action, pending_values_answer_guard
 from app.usecases.value_answer import classify_values_answer
 
 
@@ -52,7 +53,8 @@ async def main():
         from app.usecases.chat_turn import build_llm
         llm = build_llm(get_settings())
     # Use the actual production values payload rather than a synthetic question.
-    from app.usecases.plan_day import PlanDayArgs, run_plan_day
+    from app.usecases.planning.core.turn_args import PlanDayArgs
+    from app.usecases.planning.run.run_plan_day import run_plan_day
     shown = await run_plan_day(PlanDayArgs(), PlanTurn(user_text='鳥海山に行きたい',
                                 intake_questions=True, offer_options=True))
     rows = []

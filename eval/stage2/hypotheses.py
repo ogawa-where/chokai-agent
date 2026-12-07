@@ -21,8 +21,8 @@ import sim  # （backend・tests を sys.path に入れる）
 from planning_fakes import NOW, fair
 
 from app.schemas.plan import Interest, PlanState
-from app.usecases.planning import gates, scoring
-from app.usecases.planning.engine import plan
+from app.usecases.planning.core import gates, scoring
+from app.usecases.planning.run.engine import plan
 
 OUT = Path(__file__).resolve().parent / "results" / "hypotheses.json"
 

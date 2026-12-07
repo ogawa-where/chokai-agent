@@ -13,33 +13,56 @@ import sys
 _PKG = "app.usecases.planning"
 
 # 旧モジュール名 -> いまのモジュール（planning からの相対）
-MOVED_MODULES = {}
+MOVED_MODULES = {
+    "assemble": "core.assemble",
+    "condition_phrases": "apply.condition_phrases",
+    "condition_request": "write.condition_text",
+    "dates": "core.dates",
+    "directions": "write.directions",
+    "edit_ops": "run.plan_edit",
+    "edit_parse": "read.edit_parse",
+    "edits": "run.edit_check",
+    "engine": "run.engine",
+    "experience": "write.experience",
+    "feedback": "run.preference_feedback",
+    "followup": "run.shown_plan_replies",
+    "intake": "write.intake_cards",
+    "origin": "core.origin",
+    "out_of_area": "core.out_of_area",
+    "peak": "core.peak",
+    "preferences": "apply.preferences",
+    "previous_plan": "write.previous_plan",
+    "progress": "core.progress",
+    "render": "write.render",
+    "situational": "write.situational",
+    "why_plan": "write.why_plan"
+}
 
 # 旧モジュール名 -> {旧い名前: (いまのモジュール, いまの名前)}（モジュールごと移ったうえで、名前だけ別の所へ行ったもの）
 ALIASES = {
     "directions": {
         "rebuild": [
-            "engine",
+            "run.engine",
             "rebuild_for_direction"
         ]
     },
     "edit_ops": {
         "_from_spec": [
-            "edit_read",
-            "_from_spec"
+            "read.edit_request",
+            "from_spec"
         ]
     },
     "edits": {
         "describe_change": [
-            "plan_view",
+            "core.plan_view",
             "describe_change"
         ],
         "run_edit": [
-            "edit_ops",
+            "run.plan_edit",
             "run_edit"
         ],
         "title": [
-            "plan_view",
+            "core.plan_view",
             "title"
         ]
     }

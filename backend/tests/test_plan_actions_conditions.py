@@ -5,7 +5,7 @@ from pydantic import ValidationError
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import Interest, PlanAction
-from app.usecases.planning.preferences import ActionError, apply_action
+from app.usecases.planning.apply.preferences import ActionError, apply_action
 
 
 def apply(st, action, lang="ja"):

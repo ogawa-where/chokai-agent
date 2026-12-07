@@ -20,8 +20,8 @@ from app.main import create_app
 from app.routers import chat as chat_router
 from app.schemas.plan import PlanAction, PlanPayload
 from app.usecases import conversations, saved_plans
-from app.usecases.planning.engine import attach_dismissed, plan
-from app.usecases.planning.preferences import ActionError, apply_action
+from app.usecases.planning.apply.preferences import ActionError, apply_action
+from app.usecases.planning.run.engine import attach_dismissed, plan
 from tests.planning_fakes import NOW, fair, rain, state
 
 DAY = date(2026, 10, 18)

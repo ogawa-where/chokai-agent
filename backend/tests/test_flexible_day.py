@@ -9,14 +9,14 @@ from planning_fakes import NOW, fair, rain, state
 
 from app.catalog.activity_store import LunchSpot, get_planning_data, load_planning_data
 from app.schemas.plan import DayShape, PlanAction, PlanPayload, PlanState
-from app.usecases.planning.assemble import Assembled, Item, assemble
-from app.usecases.planning.change_notes import slot_map
-from app.usecases.planning.context import PlanContext
-from app.usecases.planning.engine import plan
-from app.usecases.planning.lunch import spot_open
-from app.usecases.planning.preferences import ActionError, apply_action
-from app.usecases.planning.travel import round5, travel_minutes
-from app.usecases.planning.verify import verify_plan
+from app.usecases.planning.apply.preferences import ActionError, apply_action
+from app.usecases.planning.core.assemble import Assembled, Item, assemble
+from app.usecases.planning.core.lunch import spot_open
+from app.usecases.planning.core.plan_context import PlanContext
+from app.usecases.planning.core.travel import round5, travel_minutes
+from app.usecases.planning.core.verify import verify_plan
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.write.change_notes import slot_map
 
 D = get_planning_data()
 DAY = date(2027, 5, 15)
@@ -50,7 +50,7 @@ def test_travel_symmetry_matrix_fallback_and_rounding():
 def test_planning_has_no_network_imports(monkeypatch):
     import socket
     monkeypatch.setattr(socket,"create_connection",lambda *a,**k: pytest.fail("network during plan"))
-    for p in Path('app/usecases/planning').glob('*.py'):
+    for p in Path('app/usecases/planning').rglob('*.py'):
         tree = ast.parse(p.read_text())
         assert not any('osrm_client' in ast.unparse(n) for n in ast.walk(tree) if isinstance(n,(ast.Import,ast.ImportFrom)))
     assert plan(state(DAY),NOW,None,data=D).status == 'ok'
@@ -200,7 +200,7 @@ def test_pace_shapes_and_count_period_constraints(small_data):
 
 
 def test_lunch_positions_near_and_no_spot_in_range(small_data):
-    from app.usecases.planning.assemble import _lunch_choice
+    from app.usecases.planning.core.assemble import lunch_choice
     acts=list(small_data.activities.values())
     a,b=acts[:2]; spots=list(small_data.lunch_spots.values()); travel=dict(small_data.travel)
     # between detours: 10, 10, 0; morning costs: 0, 20, 5; afternoon: 20, 0, 5.
@@ -210,10 +210,10 @@ def test_lunch_positions_near_and_no_spot_in_range(small_data):
     data=replace(small_data,travel=travel)
     st=state(DAY,has_car=True);ctx=context(data,st)
     items=[Item(0,1,a,begin=540,end=600),Item(1,1,kind='lunch',begin=720,end=780),Item(2,1,b,begin=840,end=900)]
-    chosen={p:_lunch_choice(items,ctx,p)[1].id for p in ('morning','afternoon','between')}
+    chosen={p:lunch_choice(items,ctx,p)[1].id for p in ('morning','afternoon','between')}
     assert len(set(chosen.values()))==3
     st.day.lunch_near=spots[0].site_id
-    assert _lunch_choice(items,context(data,st),'afternoon')[1].id==spots[0].id
+    assert lunch_choice(items,context(data,st),'afternoon')[1].id==spots[0].id
     far={(a,b):100 for a in data.sites for b in data.sites if a!=b}
     data=replace(data,travel=far)
     st=state(DAY,has_car=True);st.day.pace='slow'
@@ -272,7 +272,7 @@ def test_optional_loaders_use_injected_rows_and_reject_bad_ids(monkeypatch):
 
 def test_day_survives_snapshot_split_merge_and_restore(small_data):
     from app.schemas.plan import Dismissed
-    from app.usecases.planning.restore import apply_restore
+    from app.usecases.planning.apply.restore import apply_restore
     from app.usecases.state_merge import merge_state, split_state
     st=state(DAY);st.day=DayShape(pace='slow',counts={'morning':1},lunch_position='afternoon')
     aid=next(iter(small_data.activities));st.dismissed=[Dismissed(id=aid,reason='visited')]
@@ -366,7 +366,7 @@ def test_lunch_wish_prefers_a_plan_with_a_lunch_spot_over_a_packed_lunch():
 
 
 def test_render_numbers_all_stays_after_time_ordering():
-    from app.usecases.planning.render import build_slots
+    from app.usecases.planning.write.render import build_slots
     from app.usecases.routes import stops_from_payload
     ctx = context()
     res = assemble(ctx, {}, [], verify_plan)

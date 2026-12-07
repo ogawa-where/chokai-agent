@@ -21,7 +21,7 @@ from app.main import create_app
 from app.routers import chat as chat_router
 from app.schemas.plan import PlanPayload, PlanState
 from app.usecases import accounts, conversations
-from app.usecases.planning.engine import attach_dismissed, plan
+from app.usecases.planning.run.engine import attach_dismissed, plan
 from app.usecases.state_merge import split_state
 from tests.planning_fakes import NOW, fair, state
 
@@ -225,7 +225,7 @@ def test_chat_plan_turn_saves_snapshot_prefs_and_final_answer(client, repos, scr
     _register(client)
     st = state(DAY)
     st.interests = {}
-    from app.usecases.planning.preferences import W_CHIP, observe
+    from app.usecases.planning.apply.preferences import W_CHIP, observe
     observe(st, "water", 2.0, W_CHIP)
     payload = _payload(st)
     script.append(_plan_turn_events(payload))
@@ -869,7 +869,7 @@ def test_plan_set_conditions_invalid_saves_nothing(client, repos, scripted, item
 async def test_set_conditions_usecase_atomic_save(repos, monkeypatch):
     """設計書 2026-10-20 計画11：TestClientなしでも組み直し・保存の回数を検証する。"""
     from app.schemas.plan import PlanAction
-    from app.usecases.planning.preferences import ActionError
+    from app.usecases.planning.apply.preferences import ActionError
 
     user = await _user(repos)
     conv = await repos.create_conversation(user.id, "条件のテスト")
@@ -915,7 +915,7 @@ async def test_set_conditions_usecase_atomic_save(repos, monkeypatch):
 @pytest.mark.parametrize('text', ['', 'partial answer'])
 async def test_cancelled_plan_stream_keeps_durable_anchor(repos, scripted, ending, text):
     from app.core.settings import get_settings
-    from app.usecases.plan_day import plan_answer_text
+    from app.usecases.planning.write.answer_text import plan_answer_text
     user = await _user(repos)
     prep = await conversations.prepare_turn(repos, user, None, 'plan', T0)
     payload = _payload()

@@ -6,7 +6,8 @@ from planning_fakes import fair
 from test_plan71_r2a import DATA, Talk
 
 from app.usecases import plan_day as p
-from app.usecases.planning.dates import JST
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.write.answer_text import plan_answer_text
 
 NOW = datetime(2026, 10, 31, 8, tzinfo=JST)
 
@@ -71,7 +72,7 @@ def test_chat_no_plan_dialogue(monkeypatch, store, lang, model_calls_plan):
     from app.routers import chat as router
     from app.schemas.plan import PlanAction, PlanPayload
     from app.usecases.chat_turn import stream_chat_turn
-    from app.usecases.planning.engine import plan
+    from app.usecases.planning.run.engine import plan
     repos=MemoryRepos()
     set_repos(repos)
     box={}
@@ -157,8 +158,8 @@ def test_chat_no_plan_dialogue(monkeypatch, store, lang, model_calls_plan):
 def test_sparse_plan_explains_and_offers_free_time(lang,weather_kind,car,youngest):
     from planning_fakes import rain, state
 
-    from app.usecases.planning.engine import plan
-    from app.usecases.planning.origin import stated_origin
+    from app.usecases.planning.core.origin import stated_origin
+    from app.usecases.planning.run.engine import plan
     st=state(date(2026,11,1),start_time=540,end_time=1000,has_car=car,youngest=youngest,effort='easy')
     if not car: st.conditions.has_75plus.value=True
     st.intake=True
@@ -169,7 +170,7 @@ def test_sparse_plan_explains_and_offers_free_time(lang,weather_kind,car,younges
     out=plan(st,NOW,w,lang=lang)
     assert out.status=='ok'
     assert sum(bool(s.activity_id) for s in out.slots)==1
-    text=p.plan_answer_text(out,lang=lang)
+    text=plan_answer_text(out,lang=lang)
     assert ('1件です' in text if lang=='ja' else 'one experience' in text or 'Rain limits' in text)
     assert (out.addon_offer and out.addon_offer.sentence in text) or ('空いています' in text if lang=='ja' else 'is free' in text)
 
@@ -189,7 +190,7 @@ def test_vague_interest_evidence_is_not_quoted(lang,text):
     for slot in shown.slots:
         if slot.reason and slot.reason.code in ('interest','interest_inferred'):
             slot.reason.clauses=[f'You mentioned “{text}”' if lang=='en' else f'『{text}』とのこと']
-    answer=p.plan_answer_text(shown,lang=lang)
+    answer=plan_answer_text(shown,lang=lang)
     assert text not in answer
 
 
@@ -197,8 +198,8 @@ def test_vague_interest_evidence_is_not_quoted(lang,text):
 def test_e3_rain_three_hours_explains_single_experience(lang):
     from planning_fakes import rain, state
 
-    from app.usecases.planning.engine import plan
-    from app.usecases.planning.origin import stated_origin
+    from app.usecases.planning.core.origin import stated_origin
+    from app.usecases.planning.run.engine import plan
     st = state(NOW.date(), start_time=540, end_time=720, has_car=True)
     st.intake = True
     st.asked = ['intake_done']
@@ -206,7 +207,7 @@ def test_e3_rain_three_hours_explains_single_experience(lang):
     out = plan(st, NOW, rain(NOW.date(), now=NOW), lang=lang)
     assert out.status == 'ok'
     assert sum(bool(s.activity_id) for s in out.slots) == 1
-    text = p.plan_answer_text(out, lang=lang)
+    text = plan_answer_text(out, lang=lang)
     assert ('雨の日に入れられる体験' if lang == 'ja' else 'Rain limits') in text
     assert ('空いています' if lang == 'ja' else 'is free') in text
 
@@ -250,7 +251,7 @@ def test_inferred_mountain_without_climbing_words_has_no_season_warning(lang, ev
     from planning_fakes import state
 
     from app.schemas.plan import Interest
-    from app.usecases.planning.experience import decide
+    from app.usecases.planning.write.experience import decide
     st = state(date(2026, 11, 1))
     st.interests['mountain'] = Interest(mean=2, n=1, status='inferred', evidence=evidence)
     out = decide(st, NOW, None, DATA, lang, area=None, place_label=None)
@@ -263,7 +264,7 @@ def test_going_to_chokai_reads_as_mountain_intent_for_season_warning(evidence):
     from planning_fakes import state
 
     from app.schemas.plan import Interest
-    from app.usecases.planning.experience import decide
+    from app.usecases.planning.write.experience import decide
     NOW24 = datetime(2026, 10, 24, 20, tzinfo=JST)
     st = state(date(2026, 10, 25))
     st.interests['mountain'] = Interest(mean=2, n=1, status='inferred', evidence=evidence)

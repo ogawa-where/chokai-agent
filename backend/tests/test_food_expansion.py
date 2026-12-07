@@ -10,11 +10,12 @@ from planning_fakes import NOW, fair, state
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import WeatherSummary
 from app.usecases.catalog_answers import catalog_answer
-from app.usecases.plan_day import PlanTurn
-from app.usecases.planning import assemble, render
-from app.usecases.planning.context import PlanContext
-from app.usecases.planning.dates import JST
-from app.usecases.planning.lunch import area_rank, food_line, spot_open
+from app.usecases.planning.core import assemble
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.lunch import area_rank, food_line, spot_open
+from app.usecases.planning.core.plan_context import PlanContext
+from app.usecases.planning.core.turn_args import PlanTurn
+from app.usecases.planning.write import render
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / 'chokai_knowledge/data'
@@ -93,14 +94,14 @@ def lunch_context(monkeypatch, local=True):
     ctx = PlanContext.build(data, st, NOW, fair(day))
     activity = next(a for a in data.activities.values() if data.site_of(a).area == 'sakata_yunodai')
     items = [assemble.Item(0, 1, act=activity, begin=600, end=660), assemble.Item(1, 1, kind='lunch', begin=720, end=780)]
-    monkeypatch.setattr('app.usecases.planning.lunch.spot_open', lambda *args: (True, []))
-    monkeypatch.setattr(assemble, '_leg', lambda ctx, a, b: (15 if 'SITE-0060' in (a, b) else 5, True))
+    monkeypatch.setattr('app.usecases.planning.core.lunch.spot_open', lambda *args: (True, []))
+    monkeypatch.setattr(assemble, 'travel_leg', lambda ctx, a, b: (15 if 'SITE-0060' in (a, b) else 5, True))
     return data, st, ctx, items
 
 
 def test_same_area_beats_cheaper_adjacent_lunch(monkeypatch):
     data, st, ctx, items = lunch_context(monkeypatch)
-    result = assemble._lunch_choice(items, ctx, 'between', search_areas=['sakata_yunodai'])
+    result = assemble.lunch_choice(items, ctx, 'between', search_areas=['sakata_yunodai'])
     assert result[1].id == 'LUNCH-0006'
     assert area_rank('tobishima', {'yuza'}) == 2
     assert area_rank('yuza', {'tobishima'}) == 2
@@ -109,7 +110,7 @@ def test_same_area_beats_cheaper_adjacent_lunch(monkeypatch):
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_adjacent_lunch_has_reason_and_travel_minutes(monkeypatch, lang):
     data, st, ctx, items = lunch_context(monkeypatch, local=False)
-    result = assemble._lunch_choice(items, ctx, 'between', search_areas=['sakata_yunodai'])
+    result = assemble.lunch_choice(items, ctx, 'between', search_areas=['sakata_yunodai'])
     assert result[1].id == 'LUNCH-0010'
     items[-1].spot = result[1]
     res = assemble.AssembleResult(assemble.Assembled('sakata_yunodai', 'fair', items, 0, 0), {}, False, [], {}, False, ['sakata_yunodai'])
@@ -133,9 +134,9 @@ def test_rendered_lunch_payload_keeps_food_visible(monkeypatch):
 
 def test_no_nonadjacent_lunch_detour(monkeypatch):
     data, st, ctx, items = lunch_context(monkeypatch)
-    assert assemble._lunch_choice(items, ctx, 'between', search_areas=['tobishima']) is None
+    assert assemble.lunch_choice(items, ctx, 'between', search_areas=['tobishima']) is None
     # An explicit restaurant request can override automatic area ranking.
-    chosen = assemble._lunch_choice(items, ctx, 'between', 'LUNCH-0006', ['tobishima'])
+    chosen = assemble.lunch_choice(items, ctx, 'between', 'LUNCH-0006', ['tobishima'])
     assert chosen[1].id == 'LUNCH-0006'
 
 
