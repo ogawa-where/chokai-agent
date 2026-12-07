@@ -276,7 +276,7 @@ class PgRepos:
         )
 
     async def update_conversation(self, conversation_id: int, **values: Any) -> None:
-        """削除していない会話の列を values で更新する。expected_source（title_source の候補の並び）を渡したときは、現在の title_source がその中のときだけ更新する。条件に合わなければ何もしない。id が無いときは何もしない（MemoryRepos は KeyError）。"""
+        """削除していない会話の列を values で更新する。expected_source（title_source の候補の並び）を渡したときは、現在の title_source がその中のときだけ更新する。条件に合わなければ何もしない（id が無いときも、削除済みと同じく何もしない。無い会話の扱いは呼び出し側が先に決める）。"""
         expected = values.pop("expected_source", None)
         stmt = update(_convs).where(_convs.c.id == conversation_id, _convs.c.deleted_at.is_(None))
         if expected is not None:
