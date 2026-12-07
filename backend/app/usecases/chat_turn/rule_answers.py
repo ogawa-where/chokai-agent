@@ -1,14 +1,13 @@
-"""LLM を呼ばずにコードだけで返す経路の前半（履歴を読む前）。
+"""LLM を呼ばずに、規則と定型でコードだけで返す段（履歴を読む前）。
 
 好みの採用・表示中プランへの答え・地域や雨の組み直し・定型の案内・カタログ・移動時間・プランの理由など。
 各段は `async def stage(ctx) -> AsyncIterator[dict]` で、イベントを返した段でターンが終わる
-（pipeline.run_stages が止める）。何も返さなければ次の段へ進む。
+（entry.run_stages が止める）。何も返さなければ次の段へ進む。
 """
 from __future__ import annotations
 
 import re
 from collections.abc import AsyncIterator, Mapping
-from typing import cast
 
 from langchain_core.messages import HumanMessage
 
@@ -72,7 +71,8 @@ async def apply_area_request(ctx: TurnContext) -> AsyncIterator[dict]:
     if not ctx.force_question and turn.plan_payload and turn.plan_payload.status == 'ok' and selected_areas is not None:
         payload = rebuild_areas(turn, selected_areas, area_data)
         yield {'event': 'plan', 'data': plan_event_data(payload)}
-        yield sse_event('token', TokenEvent(text=cast(str, payload.change_note)))
+        # rebuild_areas は change_note を必ず付ける。万一 None なら、元と同じく TokenEvent の検証で落とす
+        yield sse_event('token', TokenEvent.model_validate({'text': payload.change_note}))
         yield done_event()
         return
     if not ctx.force_question and turn.plan_payload is None and explicit_plan_request(turn.user_text):

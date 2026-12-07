@@ -1,14 +1,19 @@
 """LangGraph によるエージェントループと SSE イベントへの変換（usecases層 / 03編 §3・04編 §2.2）。
 
-外から使うのは `stream_chat_turn`（1ターンを流す入口）と、LLM を組み立てる `build_llm`・`build_writer_llm`、
-プラン編集の依頼かを判定する `edit_requested`、エラー文 `ERROR_GENERIC`。中身は役割ごとのモジュールに分かれる:
+外から使うのは `stream_chat_turn`（1ターンを流す入口）、LLM を組み立てる `build_llm`、エラー文 `ERROR_GENERIC`。
+プラン編集の依頼かの判定 `edit_requested` は usecases/edit_request.py、問いを言う短い LLM `build_writer_llm` は
+usecases/llm_pool.py にある（どちらも intent_router・question_writer と共有するため、このパッケージの外に置く）。
 
-- entry: 入口 `stream_chat_turn` とルーティングの順序
-- intent・shortcuts・followups: LLM を呼ばずにコードだけで返す経路（意図の判定・定型の答え・聞き取り・雑談）
-- agent_graph・model_choice・tool_node・graph_state: LangGraph のエージェントループ（presearch・agent・tools）
-- agent_run・answer_stream・tool_trace・events: グラフのイベントを SSE（token・tool_start・tool_end・plan）にする
-- finalize・answer_repair・recheck・caveat_notes・sources: 流し終えた本文の照合・裏取り・整形と done
-- plan_narration・prompt_blocks・edit_cues・models・constants・errors・context: 補助
+モジュールは平らに 21 個。ターンの時間順（文脈 → コードだけの経路 → グラフ → 整形）に 5 グループで並べる:
+
+- 入口: entry（`stream_chat_turn` と、コードだけの経路の順序表 `ROUTE`）・context（段が共有する `TurnContext`）
+- コードだけで返す経路: intent（意図の判定）・rule_answers（規則と定型の答え。履歴を読む前の段）・
+  dialogue_replies（直前のやり取りへの返事・聞き取り・雑談。履歴を読んだあとの段）
+- LangGraph のエージェントループ: agent_graph・model_choice・tool_node・graph_state・prompt_blocks・llm_factory
+- グラフのイベントを SSE（token・tool_start・tool_end・plan）にする: agent_run（`AgentRun`）・answer_stream・
+  tool_trace・events（SSE の組み立て・定型文・エラーの分類）
+- 流し終えた本文の整形: finalize（段の順序表 `FINAL_STAGES`）・answer_repair・recheck・caveat_notes・sources
+- 補助: plan_narration（プランの説明文）
 
 グラフ:
 
@@ -26,7 +31,7 @@ LLM はツール無しで1回だけ書く。結果が空なら従来どおり LL
 残量は各ツール結果に `budget_remaining` として併記する（tools.py）。
 
 プラン（21編 §7.1・§7.4）: `plan_day` が走ったターンは、組んだプランを SSE `plan` で
-`tool_end` より先に送り、続けて**コードが組んだ説明文**（plan_day.plan_answer_text）を流す。
+`tool_end` より先に送り、続けて**コードが組んだ説明文**（planning/answer_text.py の `plan_answer_text`）を流す。
 LLM にはプランの説明を書かせない（入れなかった理由の言い換えで誤った。17編 §3.5）。プランだけの
 ターンは plan_day のあとに LLM を呼ばずに終える（グラフの tools → END）。
 クライアントが `plan_state` を送ったときは、今のプランの要約をシステムプロンプトに足す。
