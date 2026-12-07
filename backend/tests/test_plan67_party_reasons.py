@@ -8,6 +8,7 @@ from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanAction, PlanState
 from app.usecases import plan_day
 from app.usecases.i18n import t
+from app.usecases.planning.apply_args import apply_args
 from app.usecases.planning.context import Hit, PlanContext
 from app.usecases.planning.dates import JST
 from app.usecases.planning.engine import plan
@@ -77,7 +78,7 @@ def test_children_text_preserves_adult_count(lang, text, count, confirmed, model
     before = st.conditions.party_size.model_copy()
     # モデルが子どもの語を根拠に人数を補っても採用しない。
     args = plan_day.PlanDayArgs(party_size={'value': 3, 'evidence': text}) if model_count else plan_day.PlanDayArgs()
-    result = plan_day.apply_args(args, st, text, DAY, DATA, lang=lang)
+    result = apply_args(args, st, text, DAY, DATA, lang=lang)
     assert result.state.conditions.party_size == before
     assert result.state.child_count == count
     assert 'party_children' in result.state.asked
@@ -85,7 +86,7 @@ def test_children_text_preserves_adult_count(lang, text, count, confirmed, model
 
 @pytest.mark.parametrize('lang,text', [('ja', '大人2人で、子どもも一緒'), ('en', '2 adults with my kids')])
 def test_explicit_adults_and_children(lang, text):
-    result = plan_day.apply_args(plan_day.PlanDayArgs(), PlanState(intake=True), text, DAY, DATA, lang=lang)
+    result = apply_args(plan_day.PlanDayArgs(), PlanState(intake=True), text, DAY, DATA, lang=lang)
     assert result.state.conditions.party_size.value == 2
     assert result.state.conditions.party_size.status == 'confirmed'
 

@@ -27,7 +27,8 @@ from planning_fakes import NOW, fair, rain
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import Interest, PlanAction, PlanState
-from app.usecases.plan_day import PlanDayArgs, apply_args
+from app.usecases.plan_day import PlanDayArgs
+from app.usecases.planning.apply_args import apply_args
 from app.usecases.planning.context import PlanContext
 from app.usecases.planning.engine import plan
 from app.usecases.planning.gates import evaluate

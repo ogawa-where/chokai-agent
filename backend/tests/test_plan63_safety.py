@@ -10,6 +10,9 @@ from app.schemas.plan import PlanPayload, PlanState, Question
 from app.usecases import plan_day as p
 from app.usecases.planning.dates import JST
 from app.usecases.planning.intake import safety_prefix, utterance
+from app.usecases.planning.preferences import choose_values
+from app.usecases.planning.turn_args import ValueArg
+from app.usecases.planning.value_answers import _apply_values
 
 NOW = datetime(2026, 10, 30, 8, tzinfo=JST)
 
@@ -27,7 +30,7 @@ JA = 'にかほ市観光協会は、獅子ヶ鼻湿原への早朝深夜・単�
 @pytest.mark.parametrize('with_values', [False, True])
 async def test_first_turn_safety(lang, text, with_values):
     turn = p.PlanTurn(user_text=text, now=NOW, weather=fair(NOW.date()), intake_questions=True, offer_options=True, lang=lang)
-    args = p.PlanDayArgs(values=[p.ValueArg(value='view', direction='like', evidence=text)] if with_values else [])
+    args = p.PlanDayArgs(values=[ValueArg(value='view', direction='like', evidence=text)] if with_values else [])
     result = await p.run_plan_day(args, turn, Settings(question_writer=False))
     expected = safety_prefix(text, NOW, DATA, lang, solo_time=True)
     assert expected
@@ -70,7 +73,7 @@ async def test_non_question_result_starts_with_safety(monkeypatch, status, lang)
         turn.payloads.append(payload)
         return payload
 
-    monkeypatch.setattr(p, '_run_plan_day', result)
+    monkeypatch.setattr('app.usecases.planning.run_plan_day._run_plan_day', result)
     turn = p.PlanTurn(user_text=text, now=NOW, lang=lang)
     settings = Settings(question_writer=False)
     result = await p.run_plan_day(p.PlanDayArgs(), turn, settings)
@@ -87,18 +90,18 @@ async def test_non_question_result_starts_with_safety(monkeypatch, status, lang)
     ('en', "I'd like to walk Shishigahana marsh alone early in the morning", 'rest'),
 ])
 async def test_accepted_model_values_skip_values_question(monkeypatch, lang, text, value):
-    original = p._apply_values
+    original = _apply_values
 
     def accept(args, out, state, text, lang, data, *, explicit):
         original(args, out, state, text, lang, data, explicit=explicit)
         # 現在の根拠照合では落ちる値も、受理済みとして不具合の分岐を通す。
-        p.choose_values(out.state, [args.values[0].value], source='text')
+        choose_values(out.state, [args.values[0].value], source='text')
         out.state.asked.append('values')
 
-    monkeypatch.setattr(p, '_apply_values', accept)
+    monkeypatch.setattr('app.usecases.planning.apply_args._apply_values', accept)
     turn = p.PlanTurn(user_text=text, now=NOW, weather=fair(NOW.date()),
                       intake_questions=True, offer_options=False, lang=lang)
-    args = p.PlanDayArgs(values=[p.ValueArg(value=value, direction='like', evidence=text)])
+    args = p.PlanDayArgs(values=[ValueArg(value=value, direction='like', evidence=text)])
     result = await p.run_plan_day(args, turn, Settings(question_writer=False))
     assert result.plan_state.chosen_values == [value]
     assert result.status == 'need_date'

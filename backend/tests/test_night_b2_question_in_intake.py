@@ -5,6 +5,7 @@ import pytest
 from langchain_core.messages import AIMessageChunk
 from planning_fakes import fair
 
+from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
 from app.schemas.plan import PlanPayload, PlanState
 from app.usecases import plan_day as p
@@ -19,7 +20,7 @@ SETTINGS = Settings(question_writer=False, answer_check_enabled=False)
 def turn_for(text, lang='ja'):
     state = PlanState(intake=True)
     shown = PlanPayload(status='need_question', plan_state=state,
-                        question=origin_question(state, p.get_planning_data(), lang))
+                        question=origin_question(state, get_planning_data(), lang))
     return p.PlanTurn(plan_payload=shown, user_text=text, lang=lang, now=NOW,
                       weather=fair(NOW.date()))
 

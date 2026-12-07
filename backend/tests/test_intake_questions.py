@@ -331,7 +331,7 @@ def test_entire_chosen_experience_intake_language_and_punctuation(lang):
     ('Can we take it easy?', None),
 ])
 def test_explicit_pace_cues_without_model_effort(text, expected):
-    from app.usecases.plan_day import apply_args
+    from app.usecases.planning.apply_args import apply_args
     st = state(DAY, effort='normal')
     result = apply_args(PlanDayArgs(), st, text, DAY, D)
     assert result.state.conditions.effort.value == (expected or 'normal')
@@ -340,7 +340,7 @@ def test_explicit_pace_cues_without_model_effort(text, expected):
 
 
 def test_model_effort_takes_precedence_over_pace_cue():
-    from app.usecases.plan_day import apply_args
+    from app.usecases.planning.apply_args import apply_args
     args = PlanDayArgs(effort={'value':'hard', 'evidence':'しっかり歩きたい'})
     result = apply_args(args, state(DAY), 'ゆっくりしたいけどしっかり歩きたい', DAY, D)
     assert result.state.conditions.effort.value == 'hard'
@@ -398,7 +398,7 @@ def test_intake_warning_and_period_survive_composition(lang):
             assert ('日帰り' if lang == 'ja' else 'day trip') in text
             assert text.endswith(('。', '？') if lang == 'ja' else ('.', '?'))
         from app.schemas.plan import PlanPayload
-        from app.usecases.plan_day import apply_period_chips
+        from app.usecases.planning.date_proposals import apply_period_chips
         st = intake(None)
         st.asked = ['values', 'experience']
         experience = PlanPayload(status='need_experience', plan_state=st, notes=[''])

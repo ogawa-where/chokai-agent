@@ -11,12 +11,12 @@ from app.schemas.plan import Interest, PlanAction, PlanState
 from app.usecases.plan_day import (
     PlanDayArgs,
     PlanTurn,
-    apply_args,
     bare_recommendation,
     plan_answer_text,
     run_plan_day,
     summarize_payload,
 )
+from app.usecases.planning.apply_args import apply_args
 from app.usecases.planning.dates import JST
 from app.usecases.planning.engine import plan
 from app.usecases.planning.experience import decide
@@ -299,7 +299,8 @@ def test_unknown_date_does_not_fetch_weather(monkeypatch):
     from app.usecases import plan_day
     async def unexpected(**kwargs):
         raise AssertionError('Unknown visit date must not fetch weather before offering experiences')
-    monkeypatch.setattr(plan_day,'fetch_weather_context',unexpected)
+    for name in ('shown_plan_stages', 'plan_build_stages'):
+        monkeypatch.setattr(f'app.usecases.planning.{name}.fetch_weather_context',unexpected)
     t = PlanTurn(offer_options=True,now=NOW,user_text='鳥海山に行きたい')
     p = asyncio.run(run_plan_day(PlanDayArgs(),t))
     assert p.status == 'need_experience' and p.date is None
@@ -317,7 +318,8 @@ def test_known_date_passes_fetched_weather_to_decision(monkeypatch):
     def spy(st,now,w,*args,**kwargs):
         assert w is weather and st.conditions.visit_date.value == DAY
         return original(st,now,w,*args,**kwargs)
-    monkeypatch.setattr(plan_day,'fetch_weather_context',fetch)
+    for name in ('shown_plan_stages', 'plan_build_stages'):
+        monkeypatch.setattr(f'app.usecases.planning.{name}.fetch_weather_context',fetch)
     monkeypatch.setattr(experience,'decide',spy)
     p = asyncio.run(run_plan_day(PlanDayArgs(),PlanTurn(offer_options=True,now=NOW,user_text='明日、鳥海山に行きたい')))
     assert p.status == 'need_experience' and p.date == DAY and calls == ['fetch']
@@ -591,7 +593,7 @@ def test_named_add_while_date_pending_routes_to_plan():
 
 @pytest.mark.parametrize('fixed', [False, True])
 def test_second_named_experience_preserves_focus_and_explains_exclusion(fixed):
-    from app.usecases.plan_day import remember_intake_names
+    from app.usecases.planning.intake_turn import remember_intake_names
     from tests.planning_fakes import rain
     st = state(DAY, start_time=540)
     st.focus = 'ACT-0106'
@@ -651,7 +653,7 @@ async def test_named_add_during_origin_question_is_not_an_origin():
     'Without Ryugahara Marsh and include Mototaki Spring Water.',
 ])
 def test_remember_only_positive_addition_clause(text):
-    from app.usecases.plan_day import remember_intake_names
+    from app.usecases.planning.intake_turn import remember_intake_names
     st = PlanState(intake=True)
     remember_intake_names(st, text, D)
     assert st.focus == 'ACT-0106'
@@ -661,7 +663,8 @@ def test_remember_only_positive_addition_clause(text):
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_remembered_exclusion_only_when_changed_or_named_again(lang):
-    from app.usecases.plan_day import named_excluded, remember_intake_names
+    from app.usecases.planning.answer_text import named_excluded
+    from app.usecases.planning.intake_turn import remember_intake_names
     from tests.planning_fakes import rain
     st = state(DAY, start_time=540)
     st.focus = 'ACT-0106'
@@ -692,7 +695,7 @@ def test_remembered_exclusion_only_when_changed_or_named_again(lang):
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_chosen_exclusion_explained_again_after_being_in_plan(lang):
-    from app.usecases.plan_day import named_excluded
+    from app.usecases.planning.answer_text import named_excluded
     from tests.planning_fakes import rain
     day = date(2026, 7, 15)
     now = datetime(2026, 7, 1, 12, tzinfo=JST)

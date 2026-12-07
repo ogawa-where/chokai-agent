@@ -3,6 +3,13 @@ import re
 import unicodedata
 
 from app.schemas.plan import PlanAction
+from app.usecases.planning.condition_mentions import _NEG_AFTER, car_mention, safety_mentions
+from app.usecases.planning.date_proposals import resolve_date
+from app.usecases.planning.dates import looks_like_datetime, parse_time_text, sun_times
+from app.usecases.planning.edit_parse import mentioned_activities
+from app.usecases.planning.preference_mentions import _named_effort
+from app.usecases.planning.preferences import apply_action
+from app.usecases.planning.request_kind import lunch_request
 
 # 否定を含む表現は句全体で照合し、さらに後続の打ち消しを除く。
 PHRASES = (
@@ -24,7 +31,6 @@ NEG_AFTER = re.compile(r'^(?:ではない|じゃない|ではなく|じゃなく
 
 
 def phrase_matches(text):
-    from app.usecases.plan_day import _NEG_AFTER
     text = unicodedata.normalize('NFKC', text).lower().replace('’', "'")
     return [(m, key, value) for key, value, pattern in PHRASES
             for m in re.finditer(pattern, text, re.I)
@@ -34,10 +40,9 @@ def phrase_matches(text):
 
 
 def read_conditions(text, today=None):
-    from app.usecases import plan_day as p
     text = unicodedata.normalize('NFKC', text).lower()
-    out = {k: v for k, (v, _) in p.safety_mentions(text).items()}
-    car = p.car_mention(text)
+    out = {k: v for k, (v, _) in safety_mentions(text).items()}
+    car = car_mention(text)
     if car:
         out['has_car'] = car[0]
     existing = set(out)
@@ -45,7 +50,7 @@ def read_conditions(text, today=None):
         # 安全条件と車の否定は既存リーダーの結果を優先する。
         if key not in existing:
             out[key] = value
-    named = p._named_effort(text)
+    named = _named_effort(text)
     if named:
         out['effort'] = named
     # 子どもだけの人数、友達の人数から総人数を推測しない。
@@ -55,10 +60,10 @@ def read_conditions(text, today=None):
     if re.search(r'子ども|子供', text):
         out.pop('party_size', None)
     if today:
-        day = p.resolve_date(None, text, today)
+        day = resolve_date(None, text, today)
         if day:
             out['visit_date'] = day.isoformat()
-        times = p.parse_time_text(text, p.sun_times(day or today))
+        times = parse_time_text(text, sun_times(day or today))
         if times:
             for key, value in zip(('start_time', 'end_time'), times):
                 if value is not None:
@@ -68,8 +73,6 @@ def read_conditions(text, today=None):
 
 def condition_only(text, today=None):
     from app.catalog.activity_store import get_planning_data
-    from app.usecases.plan_day import looks_like_datetime, lunch_request
-    from app.usecases.planning.edit_parse import mentioned_activities
     if lunch_request(text) or looks_like_datetime(text):
         return False
     remainder = unicodedata.normalize('NFKC', text).lower().replace('’', "'")
@@ -88,7 +91,6 @@ def condition_only(text, today=None):
 
 
 def apply_conditions(state, text, today, data, lang='ja'):
-    from app.usecases.planning.preferences import apply_action
     for key, value in read_conditions(text).items():
         # 日付・時刻は today を渡さず、既存の経路に任せる。
         current = state.weather_mode if key == 'weather_mode' else getattr(state.conditions, key).value

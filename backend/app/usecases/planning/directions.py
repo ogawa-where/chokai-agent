@@ -4,7 +4,8 @@ import unicodedata
 from collections import Counter
 
 from app.schemas.plan import Dismissed, PlanAction, Question, QuestionOption
-from app.usecases.planning.preferences import tag_label
+from app.usecases.planning.edit_parse import _tags
+from app.usecases.planning.preferences import ActionError, tag_label
 
 REQUEST = re.compile(r'(?:別の|違う|他の|ほかの)(?:案|プラン)|もう\s*(?:1|一)案|\b(?:another plan|different plan|other options)\b', re.I)
 
@@ -24,7 +25,6 @@ def direction(text):
         return 'rain'
     if re.search(r'おまかせ|surprise me|different combination', text, re.I):
         return 'surprise'
-    from app.usecases.planning.edit_parse import _tags
     tags = _tags(text)
     return 'interest:' + tags[0] if tags else None
 
@@ -58,7 +58,6 @@ def question(shown, data, lang):
 
 def rebuild(shown, key, now, weather, data, lang):
     from app.usecases.planning.engine import plan
-    from app.usecases.planning.preferences import ActionError
     state = shown.plan_state.model_copy(deep=True)
     ids = list(dict.fromkeys(s.activity_id for s in shown.slots if s.activity_id))
     levels = ['easy', 'normal', 'hard']

@@ -2,10 +2,20 @@
 import re
 
 from app.schemas.plan import VALUE_IDS, PlanAction, Question, QuestionOption
+from app.usecases.caveats import is_present, required_caveats
 from app.usecases.i18n import t
+from app.usecases.pending_reply import conditional_consultation
+from app.usecases.planning import render
 from app.usecases.planning.context import PlanContext
 from app.usecases.planning.dates import hm, weekday_ja
-from app.usecases.planning.origin import state_origin_label
+from app.usecases.planning.edit_parse import mentioned_activities
+from app.usecases.planning.intake_read import remark_ack, remarks
+from app.usecases.planning.origin import (
+    is_closed_origin_question,
+    outside_destination,
+    state_origin_label,
+    stated_origin,
+)
 
 KEYS = {"visit_date", "start_time", "party", "party_size", "youngest", "has_car", "effort", "interest", "values"}
 
@@ -53,7 +63,6 @@ def clock(n, lang):
 
 def safety_prefix(user_text, now, data, lang="ja", *, solo_time=False, answer=""):
     """初回の注意は知識の文を使い、既出なら重ねない。"""
-    from app.usecases.caveats import is_present, required_caveats
     if solo_time and not (
         re.search(r"一人|ひとり|1人|単独|\b(?:alone|solo|by myself)\b", user_text, re.I)
         and re.search(r"早朝|朝早く|夕方|夜|\b(?:early|dusk|evening)\b", user_text, re.I)
@@ -74,7 +83,6 @@ def safety_prefix(user_text, now, data, lang="ja", *, solo_time=False, answer=""
 
 def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), question_text=None, user_text=""):
     """Compose a single question; never include a change note. Mutate only result state."""
-    from app.usecases.planning import render
     st, c, old = p.plan_state, p.plan_state.conditions, before.conditions
     index = len(KEYS.intersection(before.asked)) % 3
     values = []
@@ -102,7 +110,6 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
         values.append(f"お友だち{friends[1]}人とあなたの{c.party_size.value}人")
     children_added = "party_children" in st.asked and "party_children" not in before.asked
     # 計画71 R8：「雨でも子どもが飽きないとこ」は希望の一文（read_pending）で受ける。「お子さんも一緒」を重ねない
-    from app.usecases.planning.intake_read import remarks
     kid_remark = bool({"kids", "lunch"} & set(remarks(user_text or "")))
     if children_added and not kid_remark:
         values.append("coming with children" if lang == "en" else "お子さんも一緒")
@@ -144,7 +151,6 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
             ack = t("intake.good_choice", lang, title=data.activities[choice.target].name(lang))
         elif choice.target in data.tag_labels:
             ack = t("note.choice", lang, what=render.tag_label(data, choice.target, lang))
-    from app.usecases.planning.origin import is_closed_origin_question, stated_origin
     closed_origin = is_closed_origin_question(question_text)
     if not ack and not stay_answer and not closed_origin and KEYS.intersection(before.asked):
         ack = t(f"intake.skip{index}", lang)
@@ -167,7 +173,6 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
                        and any(name and len(name) >= 2 and name.casefold() in user_text.casefold()
                                for name in (site.name, site.name_en))]
         # 計画61：かな書きの名指し（「りゅうがはら」）や英語の別名（Mototaki Underflow）も、その場所の正式名で受け止める。
-        from app.usecases.planning.edit_parse import mentioned_activities
         chosen = choice.target if choice and choice.seq > max((h.seq for h in before.history), default=0) else None
         # 出発地を言った文の地名（「にかほ市の自宅から」）は、その市の名を持つ体験の名指しではない
         origin_set = (st.origin != before.origin and st.origin is not None) or closed_origin or stated_origin(user_text, data, lang) is not None
@@ -204,7 +209,7 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
                    else joined + " — got it." if lang == "en" else joined.removesuffix("ですね") + "ですね。")
         if re.search(r"温泉|hot springs?", user_text, re.I) and not any(re.search(r"温泉|hot springs?", a.name(lang), re.I) for a in data.activities.values()):
             ack += "温泉に入る体験は候補にありません。" if lang != "en" else " There are no hot spring bathing experiences in the options."
-    from app.usecases.planning.intake_read import topic
+    from app.usecases.planning.intake_read import topic  # 上の topic（ループの変数）と同名のため、ここで束縛し直す
     interest = topic(user_text)
     word = {"のぼりたい": "山に登りたい", "登りたい": "山に登りたい"}.get(interest[0], interest[0]) if interest else ""
     if re.search(r'nature', user_text, re.I):
@@ -223,17 +228,14 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
         if aid in data.activities:
             ack += (" " if lang == "en" and ack else "") + t("intake.named_add", lang, title=data.activities[aid].name(lang))
     prefix = ""
-    from app.usecases.pending_reply import conditional_consultation
     if conditional_consultation(user_text):
         ack = "I can plan a day that works for those conditions." if lang == "en" else "その条件でも楽しめるように組めます。"
     if user_text and not (set(before.asked) - {"voi", "agentq"}) and re.search(r"一人|ひとり|単独|早朝|夕方|夜|熊|クマ|\b(?:alone|solo|early|evening|night|bear)\b", user_text, re.I):
         prefix = safety_prefix(user_text, now, data, lang)
-    from app.usecases.planning.origin import outside_destination
     outside = not (set(before.asked) - {"voi", "agentq"}) and outside_destination(user_text, data)
     if outside:
         prefix = ("This app plans day trips in Chokai Quasi-National Park; I'll plan your day there." if lang == "en" else "このアプリは鳥海国定公園の日帰りプランです。鳥海国定公園で組みますね。")
         ack = ""
-    from app.usecases.planning.intake_read import remark_ack
     rem_ack = remark_ack(user_text, lang).strip() if user_text and not outside else ""
     if rem_ack:
         # 計画71 R8：雨・子ども向け・お昼の希望は、言ったとおりに受け止める

@@ -78,9 +78,10 @@ async def test_final_display_and_saved_answer_cleaned_after_checks(monkeypatch, 
 def test_plan_narration_cleaned_without_changing_japanese(monkeypatch):
     from app.schemas.plan import PlanPayload
     from app.usecases import plan_day
+    from app.usecases.planning import answer_text
 
     text = 'Visit Maruike Shrine (丸池神社).'
-    monkeypatch.setattr(plan_day, '_plan_answer_text', lambda *args, **kwargs: text)
+    monkeypatch.setattr(answer_text, '_plan_answer_text', lambda *args, **kwargs: text)
     payload = PlanPayload(status='need_date', plan_state={})
     assert plan_day.plan_answer_text(payload, lang='en') == 'Visit Maruike Shrine.'
     assert plan_day.plan_answer_text(payload, lang='ja') == text

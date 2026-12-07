@@ -3,7 +3,8 @@ import pytest
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanPayload
-from app.usecases.plan_day import PlanDayArgs, apply_args
+from app.usecases.plan_day import PlanDayArgs
+from app.usecases.planning.apply_args import apply_args
 from app.usecases.planning.change_notes import join_en, logistics_note
 from app.usecases.planning.condition_request import SHEET_KEYS, condition_reply_text
 from tests.planning_fakes import NOW, state
@@ -115,7 +116,7 @@ def test_typed_kept_reason_uses_updated_effort(lang):
 def test_diff_callers_share_list_join(lang, count):
     from types import SimpleNamespace
 
-    from app.usecases.plan_day import _diff_note
+    from app.usecases.planning.change_notes import _diff_note
     from app.usecases.planning.engine import plan, slot_diff_note
     from tests.planning_fakes import fair
     data = get_planning_data()
