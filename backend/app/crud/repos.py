@@ -9,13 +9,23 @@ events・settings・実験データの書き出しの順に同じ節で並べる
 """
 from __future__ import annotations
 
+from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 # プランの案内として会話に入れる発話の meta["kind"]。usecases/conversations.py はここから import する
 # （層の向きは usecases → crud）。利用者の質問ではないため、取り下げの対象にしない
 PLAN_NOTE_KIND = "plan_note"
+
+
+
+class DuplicateTurn(Exception):
+    """同じ client_turn_id・turn_scope の利用者の発話がすでに保存されている（add_message が出す）。"""
+
+
+# users.role の取りうる値（DB の CHECK 制約 ck_users_role_valid と同じ）
+Role = Literal["admin", "member"]
 
 
 @dataclass(frozen=True)
@@ -25,7 +35,7 @@ class UserRow:
     display_name: str
     lang: str
     created_at: datetime
-    role: str = "member"
+    role: Role = "member"
 
 
 @dataclass(frozen=True)
@@ -33,7 +43,7 @@ class AdminUserRow:
     id: int
     login_id: str
     display_name: str
-    role: str
+    role: Role
     created_at: datetime
     last_active_at: datetime | None
     conversation_count: int
@@ -121,6 +131,18 @@ class EventRow:
 
 
 class Repos(Protocol):
+    # --- transaction（まとまった保存） ---
+    def transaction(self) -> AbstractAsyncContextManager[Repos]:
+        """`async with repos.transaction() as tx:` の中の tx の書き込みを 1 つにまとめる。
+
+        ブロックが例外で終わると、中の書き込みはすべて取り消される（PgRepos は実際のトランザクション、
+        MemoryRepos は元の状態へ戻す）。中の個々のメソッドが失敗して呼び出し側が except で握ったとき、
+        その 1 回の書き込みだけが取り消され、残りは続けられる（event_log.add_event_quietly が巻き添えにしない）。
+        ブロックの中で LLM の呼び出しなど長い待ちをしない（トランザクションが開いたままになる）。
+        ブロックの中の並行実行（asyncio.gather）はしない。ブロックの中では必ず tx を使い、外側の repos は使わない。
+        """
+        ...
+
     # --- users（利用者） ---
     async def create_user(self, login_id: str, display_name: str, lang: str) -> UserRow:
         """利用者を作って返す。login_id が重複していれば ValueError。"""
@@ -138,11 +160,11 @@ class Repos(Protocol):
         """利用者の表示言語を変える。id が無ければ KeyError。"""
         ...
 
-    async def set_user_role(self, user_id: int, role: str) -> None:
+    async def set_user_role(self, user_id: int, role: Role) -> None:
         """利用者の role を変える。id が無ければ KeyError。"""
         ...
 
-    async def set_roles_for_login_ids(self, login_ids: list[str], role: str) -> None:
+    async def set_roles_for_login_ids(self, login_ids: list[str], role: Role) -> None:
         """login_ids に当たる利用者すべての role を変える。当たらない login_id は無視する。"""
         ...
 
@@ -197,10 +219,6 @@ class Repos(Protocol):
         """一覧用。発話のある削除していない会話を、固定・last_at・id の新しい順に limit 件返す。has_plan は payload.status が ok のスナップショットがあるか。"""
         ...
 
-    async def set_conversation_title(self, conversation_id: int, title: str) -> None:
-        """会話の題を変える（title_source は変えない）。id が無ければ KeyError。"""
-        ...
-
     async def update_conversation(self, conversation_id: int, **values: Any) -> None:
         """削除していない会話の列を values で更新する。expected_source（title_source の候補の並び）を渡したときは、現在の title_source がその中のときだけ更新する。条件に合わなければ何もしない。"""
         ...
@@ -217,7 +235,7 @@ class Repos(Protocol):
     async def add_message(
         self, conversation_id: int, role: str, content: str, meta: dict
     ) -> MessageRow:
-        """発話を追加して返す（meta は複製して保存する）。"""
+        """発話を追加して返す（meta は複製して保存する）。利用者の発話で meta の turn_scope と client_turn_id が両方あり、同じ組の発話がすでにあれば DuplicateTurn。会話が無ければ ForeignKeyViolation 相当の ValueError。"""
         ...
 
     async def find_message_by_client_turn_id(self, user_id: int, client_turn_id: str) -> MessageRow | None:

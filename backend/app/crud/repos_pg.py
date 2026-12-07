@@ -10,14 +10,16 @@ from __future__ import annotations
 import asyncio
 import logging
 import random
+from collections.abc import AsyncIterator
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from datetime import datetime
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Protocol, cast
 
 from sqlalchemy import Table, delete, func, insert, literal, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.base import Executable
 
 from app.crud.models import (
@@ -36,8 +38,10 @@ from app.crud.repos import (
     AdminUserRow,
     ConversationItemRow,
     ConversationRow,
+    DuplicateTurn,
     EventRow,
     MessageRow,
+    Role,
     SavedPlanRow,
     SessionRow,
     SnapshotRow,
@@ -68,6 +72,7 @@ _app_settings = _table(AppSetting)
 _SEQ_CONSTRAINT = "uq_plan_snapshots_conversation_seq"
 _LOGIN_CONSTRAINT = "uq_users_login_id"
 _SAVED_HASH_CONSTRAINT = "uq_saved_plans_user_hash_active"
+_CLIENT_TURN_CONSTRAINT = "uq_messages_client_turn"
 # 同時に add_snapshot した数だけやり直しが起こりうる（毎回少なくとも1本は通る）
 _SEQ_MAX_ATTEMPTS = 50
 
@@ -80,15 +85,49 @@ def _violates(exc: IntegrityError, constraint: str) -> bool:
     return constraint in str(exc.orig)
 
 
+class _SessionSource(Protocol):
+    """PgRepos が接続を得る口。普通は async_sessionmaker、transaction() の中では _JoinedSession。"""
+
+    def begin(self) -> AbstractAsyncContextManager[AsyncSession]: ...
+
+
+class _JoinedSession:
+    """begin() が、開いているセッションの上に savepoint を張るだけの接続元（transaction() の中で使う）。
+
+    PgRepos の各メソッドは `self._sm.begin()` を 1 回通るので、これを渡せばメソッドを書き換えずに
+    同じトランザクションへ参加できる。失敗した文だけ savepoint まで戻り、外側のトランザクションは続けられる。
+    """
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    @asynccontextmanager
+    async def begin(self) -> AsyncIterator[AsyncSession]:
+        async with self._session.begin_nested():
+            yield self._session
+
+
 class PgRepos:
-    def __init__(self, sessionmaker: async_sessionmaker[AsyncSession]) -> None:
+    def __init__(self, sessionmaker: _SessionSource) -> None:
         self._sm = sessionmaker
+
+    @asynccontextmanager
+    async def transaction(self) -> AsyncIterator[PgRepos]:
+        """ブロックの中の書き込みを 1 つのトランザクションにまとめる（例外で終われば全部戻る）。入れ子は savepoint。"""
+        async with self._sm.begin() as session:
+            yield PgRepos(_JoinedSession(session))
 
     async def _one[T: DataclassInstance](self, stmt: Executable, cls: type[T]) -> T | None:
         """1文を流して、1行（無ければ None）を cls で返す。"""
         async with self._sm.begin() as s:
             m = (await s.execute(stmt)).mappings().first()
         return None if m is None else _row(cls, m)
+
+    async def _insert_one[T: DataclassInstance](self, stmt: Executable, cls: type[T]) -> T:
+        """INSERT ... RETURNING の 1 行を cls で返す（必ず 1 行返る）。"""
+        row = await self._one(stmt, cls)
+        assert row is not None
+        return row
 
     async def _all[T: DataclassInstance](self, stmt: Executable, cls: type[T]) -> list[T]:
         async with self._sm.begin() as s:
@@ -130,11 +169,11 @@ class PgRepos:
             user_id,
         )
 
-    async def set_user_role(self, user_id: int, role: str) -> None:
+    async def set_user_role(self, user_id: int, role: Role) -> None:
         """利用者の role を変える。id が無ければ KeyError。"""
         await self._update_existing(update(_users).where(_users.c.id == user_id).values(role=role).returning(_users.c.id), user_id)
 
-    async def set_roles_for_login_ids(self, login_ids: list[str], role: str) -> None:
+    async def set_roles_for_login_ids(self, login_ids: list[str], role: Role) -> None:
         """login_ids に当たる利用者すべての role を変える。当たらない login_id は無視する。"""
         async with self._sm.begin() as s:
             await s.execute(update(_users).where(_users.c.login_id.in_(login_ids)).values(role=role))
@@ -264,16 +303,8 @@ class PgRepos:
         )
         return await self._all(stmt, ConversationItemRow)
 
-    async def set_conversation_title(self, conversation_id: int, title: str) -> None:
-        """会話の題を変える（title_source は変えない）。id が無ければ KeyError。"""
-        await self._update_existing(
-            update(_convs).where(_convs.c.id == conversation_id)
-            .values(title=title).returning(_convs.c.id),
-            conversation_id,
-        )
-
     async def update_conversation(self, conversation_id: int, **values: Any) -> None:
-        """削除していない会話の列を values で更新する。expected_source（title_source の候補の並び）を渡したときは、現在の title_source がその中のときだけ更新する。条件に合わなければ何もしない。id が無いときは何もしない（MemoryRepos は KeyError）。"""
+        """削除していない会話の列を values で更新する。expected_source（title_source の候補の並び）を渡したときは、現在の title_source がその中のときだけ更新する。条件に合わなければ何もしない（id が無いときも、削除済みと同じく何もしない。無い会話の扱いは呼び出し側が先に決める）。"""
         expected = values.pop("expected_source", None)
         stmt = update(_convs).where(_convs.c.id == conversation_id, _convs.c.deleted_at.is_(None))
         if expected is not None:
@@ -299,13 +330,18 @@ class PgRepos:
     async def add_message(
         self, conversation_id: int, role: str, content: str, meta: dict
     ) -> MessageRow:
-        """発話を追加して返す（meta は複製して保存する）。"""
+        """発話を追加して返す（meta は複製して保存する）。利用者の発話で meta に turn_scope と client_turn_id があり、同じ組の発話が保存済みなら DuplicateTurn。"""
         stmt = (
             insert(_messages)
             .values(conversation_id=conversation_id, role=role, content=content, meta=meta)
             .returning(*_messages.c)
         )
-        return await self._one(stmt, MessageRow)
+        try:
+            return await self._insert_one(stmt, MessageRow)
+        except IntegrityError as e:
+            if _violates(e, _CLIENT_TURN_CONSTRAINT):
+                raise DuplicateTurn(f"同じ発話を保存済み: {meta.get('client_turn_id')}") from e
+            raise
 
     async def find_message_by_client_turn_id(self, user_id: int, client_turn_id: str) -> MessageRow | None:
         """利用者の会話の発話のうち meta.client_turn_id が一致する最も古いものを返す。無ければ None。"""
