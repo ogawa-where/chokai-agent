@@ -41,8 +41,9 @@ def test_keyed_tables_cover_every_key_of_their_exception():
 def test_sse_codes_are_a_subset_of_error_codes_and_cover_what_is_emitted():
     assert set(get_args(SseErrorCode)) <= set(get_args(ErrorCode))
     emitted = set()
-    # chat_turn.py（読むだけ）が流す code、chat・plan が直接作る code
-    chat_turn = (APP / "usecases" / "chat_turn.py").read_text(encoding="utf-8")
+    # usecases/chat_turn/（読むだけ）が流す code、chat・plan が直接作る code
+    chat_turn = "\n".join(f.read_text(encoding="utf-8") for f in sorted((APP / "usecases" / "chat_turn").glob("*.py")))
+    assert re.search(r'code="\w+"', chat_turn), "chat_turn パッケージから code を 1 件も拾えていない"
     emitted |= set(re.findall(r'code="(\w+)"', chat_turn))
     emitted |= set(re.findall(r'"(llm_\w+)"', chat_turn))
     for name in ("chat.py", "plan.py"):

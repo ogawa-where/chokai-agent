@@ -42,7 +42,7 @@ async def health(response: Response) -> dict:
 def data_section() -> dict:
     """体験データの鮮度（有効期限・年の期間が切れた／60日以内に切れる体験の ID）。死活には影響させない。
 
-    計算は1日1回（crud 層が日付ごとにキャッシュ）なので /health は軽いまま。
+    計算は1日1回（catalog 層が日付ごとにキャッシュ）なので /health は軽いまま。
     """
     try:
         f = startup.data_freshness()
