@@ -3,7 +3,7 @@ from datetime import timedelta
 
 import pytest
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import Interest, PlanAction
 from app.usecases.conversations import ConversationNotFound, cancel_turn

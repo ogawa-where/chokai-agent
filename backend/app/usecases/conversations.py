@@ -769,7 +769,7 @@ def plan_action_trace(payload: PlanPayload, previous: PlanPayload | None,
                 and action.kind != "undo"
                 and not (action.kind == "chip" and (action.chip_id or "").startswith("time:")))
     if compared and now is not None:
-        from app.crud.activity_store import get_planning_data
+        from app.catalog.activity_store import get_planning_data
         before = previous.plan_state
         local_now = now.astimezone(JST)
         compared = (not _needs_date(before, local_now.date())
@@ -851,7 +851,7 @@ async def _plan_for_action(repos: Repos, user_id: int, conv_id: int, state: Plan
 async def _rebuild_direction(state: PlanState, action: PlanAction, previous_payload: PlanPayload, now: datetime,
                              settings: Settings | None, lang: str, data) -> PlanPayload:
     """道順の向き（direction:…）を変えて、前のプランを組み直す。"""
-    from app.crud.jma_client import fetch_weather_context
+    from app.clients.jma_client import fetch_weather_context
     weather = await fetch_weather_context(settings=settings or get_settings())
     base = previous_payload.model_copy(deep=True)
     base.plan_state = state
@@ -863,7 +863,7 @@ async def _rebuild_direction(state: PlanState, action: PlanAction, previous_payl
 async def _more_experience(state: PlanState, previous_payload: PlanPayload, now: datetime,
                            settings: Settings | None, lang: str, data) -> PlanPayload:
     """体験の問いで「もっと見る」（experience_more）：候補を足した問いを返す。"""
-    from app.crud.jma_client import fetch_weather_context
+    from app.clients.jma_client import fetch_weather_context
     weather = await fetch_weather_context(settings=settings or get_settings())
     base = previous_payload.model_copy(deep=True)
     base.plan_state = state
@@ -876,8 +876,8 @@ async def _edited_plan(repos: Repos, user_id: int, conv_id: int, state: PlanStat
                        answer: str | None, previous_payload: PlanPayload, now: datetime,
                        settings: Settings | None, lang: str) -> PlanPayload:
     """編集の操作：edit は run_edit で前のプランを直し、「編集」の質問の見送りは前のプランのまま。option_chosen を1件書く。"""
-    from app.crud.activity_store import get_planning_data
-    from app.crud.jma_client import fetch_weather_context
+    from app.catalog.activity_store import get_planning_data
+    from app.clients.jma_client import fetch_weather_context
     if action.kind == 'edit':
         try:
             spec = EditSpec.loads(action.value)  # pyright: ignore[reportArgumentType] - str 以外は下の TypeError で ActionError にする
@@ -935,7 +935,7 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
             if (settings or get_settings()).intake_voi and "voi" not in state.asked:
                 state.asked.append("voi")  # Flow marker, like intake_done.
         device_origin(state,here,lang)
-        from app.crud.activity_store import get_planning_data
+        from app.catalog.activity_store import get_planning_data
         data = get_planning_data(settings)
         if start_plan and action.areas:
             if any(area not in data.areas for area in action.areas):
@@ -957,7 +957,7 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
                 payload.notes, payload.date_chips = list(prior.notes), list(prior.date_chips)
             else:
                 carry_period(prior, payload, lang)
-        from app.crud.activity_store import get_planning_data
+        from app.catalog.activity_store import get_planning_data
         premise = first_premise(payload, previous_payload.plan_state if previous_payload else PlanState(),
                                 get_planning_data(settings), lang)
         snap = await _save_snapshot(repos, user.id, conv.id, payload, "plan", action, None, answer_via="text" if text_shortcut else "tap" if answer else None)
@@ -978,7 +978,7 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
         and previous_payload.status in ("need_experience", "need_date", "need_time", "need_question"))
     stage("compose")
     trace = [PlanTraceRow(key=key) for key in (recorded_keys() or [])]
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     thought = plan_thought(payload, previous_payload, trace, get_planning_data(settings), lang, avoid=avoid, user_text=answer)
     elapsed_ms = max(0, int((monotonic() - started) * 1000))
     reply_message = None
@@ -1006,7 +1006,7 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
     if not request_message and (answer or premise) and (payload.status == "ok" or premise) and (previous_payload is None or previous_payload.status != "ok"):
         from app.usecases.plan_day import plan_answer_text
         reply_message = plan_answer_text(payload, lang=lang, first_ok=True, previous=previous_payload)
-        from app.crud.activity_store import get_planning_data
+        from app.catalog.activity_store import get_planning_data
         from app.usecases.planning.intake import values_ack
         ack = values_ack(previous_payload.plan_state if previous_payload else PlanState(), payload.plan_state,
                          get_planning_data(settings), lang)

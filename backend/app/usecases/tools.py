@@ -30,8 +30,8 @@ from typing import Any
 from langchain_core.tools import tool
 from pydantic import BaseModel, Field, ValidationError
 
+from app.catalog.knowledge_store import block_ranges, corpus_files, parse_sections
 from app.core.settings import Settings, get_settings
-from app.crud.knowledge_store import block_ranges, corpus_files, parse_sections
 from app.schemas.knowledge import SearchHit
 from app.usecases.lang import EN, answer_language
 from app.usecases.plan_day import (
@@ -188,7 +188,7 @@ def _finalize(payload: dict, items_key: str, ctx: ToolContext) -> str:
     """上限に収めたうえで budget_remaining を実値に差し替える（03編 §3）。"""
     limit = max(600, min(ctx.settings.tool_result_max_chars, ctx.budget_remaining))
     if ctx.plan_turn and (ctx.plan_turn.lang == "en" or (ctx.plan_turn.user_text and answer_language(ctx.plan_turn.user_text) == EN)):
-        from app.crud.activity_store import get_planning_data
+        from app.catalog.activity_store import get_planning_data
         data = get_planning_data(ctx.settings)
         # 引用本文を保ち、同じヒットにある名前の英訳を添える。予算内で送る。
         for item in payload.get(items_key, []):
@@ -239,7 +239,7 @@ def _known_names() -> frozenset[str]:
     global _NAMES
     if _NAMES is None:
         try:
-            from app.crud.activity_store import get_planning_data
+            from app.catalog.activity_store import get_planning_data
             from app.usecases.answer_check import fact_name_groups
 
             _NAMES = frozenset(n for g in fact_name_groups(get_planning_data()) for n in g)

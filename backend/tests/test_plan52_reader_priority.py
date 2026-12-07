@@ -90,7 +90,7 @@ def test_text_ops_win_over_conflicting_model_ops():
 @pytest.mark.asyncio
 @pytest.mark.parametrize('text,lang', [('午前にもう1つ入れたい', 'ja'), ('add one more stop in the morning', 'en')])
 async def test_morning_count_stays_in_morning(text, lang):
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.schemas.plan import Origin
     data = get_planning_data()
     st = state(date(2027, 5, 15), start_time=540, end_time=1020)

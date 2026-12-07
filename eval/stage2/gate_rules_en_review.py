@@ -2,7 +2,7 @@
 
 使い方: backend/.venv/bin/python eval/stage2/gate_rules_en_review.py
 出力: eval/stage2/gate_rules_en_review.md（データを直したら作り直す）
-数・月・時刻の一致は機械で検査済み（backend の起動時の検査 app.crud.activity_store.text_en_errors と make validate）。
+数・月・時刻の一致は機械で検査済み（backend の起動時の検査 app.catalog.activity_store.text_en_errors と make validate）。
 この表は、意味・言い回し・固有名詞の英語表記を人が確かめるためのもの。
 """
 from __future__ import annotations

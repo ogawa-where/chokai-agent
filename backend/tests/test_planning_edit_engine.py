@@ -6,7 +6,7 @@ import pytest
 from planning_fakes import fair, state
 from pydantic import ValidationError
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import DayShape, Dismissed, Origin
 from app.usecases.planning.assemble import assemble
 from app.usecases.planning.context import PlanContext

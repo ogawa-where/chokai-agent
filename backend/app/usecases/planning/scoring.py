@@ -9,7 +9,7 @@ import re
 from datetime import date as Date
 from datetime import timedelta
 
-from app.crud.activity_store import PREF_CODE, Activity
+from app.catalog.activity_store import PREF_CODE, Activity
 from app.usecases.i18n import t as _t
 from app.usecases.planning.context import EFFORT_CAPS, Hit, PlanContext
 

@@ -534,8 +534,8 @@ LLM の説明文は**ためてから照合し、通ったら流す**（カード
 | 層 | 追加するもの |
 | --- | --- |
 | `schemas/plan.py` | `PlanState`、`PlanPayload`、`PlanRequest`、`PlanAction` |
-| `crud/activity_store.py` | 体験・場所・規則・交通・確認先の読み込みと起動時の検査（定型文の欠け、座標の欠け） |
-| `crud/jma_client.py` | 気象庁の取得・解析・キャッシュ |
+| `catalog/activity_store.py` | 体験・場所・規則・交通・確認先の読み込みと起動時の検査（定型文の欠け、座標の欠け） |
+| `clients/jma_client.py` | 気象庁の取得・解析・キャッシュ |
 | `usecases/planning/` | `gates.py`（判定）、`scoring.py`、`assemble.py`（割り当て）、`verify.py`（再判定）、`preferences.py`（更新の式と規則表）、`dates.py`（日付の解釈・日の入り）、`render.py`（定型文・理由・チップ） |
 | `usecases/tools.py` | `plan_day` |
 | `usecases/answer_check.py` | §7.4 の照合 |
@@ -664,7 +664,7 @@ LLM の説明文は**ためてから照合し、通ったら流す**（カード
 ## 13. 実装メモ（D1）
 
 - 実装日: 2026-10-11。計画エンジン（LLM なし）と `POST /plan` まで。`plan_day`・`/chat` の `plan` イベント・照合（§7.3〜§7.4）は D3
-- 置き場所（§7.5 のとおり）: `schemas/plan.py`、`crud/activity_store.py`、`usecases/planning/`（`context.py`・`dates.py`・`gates.py`・`scoring.py`・`assemble.py`・`verify.py`・`preferences.py`・`render.py`・`templates.py`・`engine.py`）、`routers/plan.py`。設定 `knowledge_data_dir`・`plan_log_path`（G1、既定オフ）
+- 置き場所（§7.5 のとおり）: `schemas/plan.py`、`catalog/activity_store.py`、`usecases/planning/`（`context.py`・`dates.py`・`gates.py`・`scoring.py`・`assemble.py`・`verify.py`・`preferences.py`・`render.py`・`templates.py`・`engine.py`）、`routers/plan.py`。設定 `knowledge_data_dir`・`plan_log_path`（G1、既定オフ）
 - 依存: `astral` 3.2（Apache-2.0）、`jpholiday` 1.0.3（MIT）。日の出・日の入り・市民薄明は 09編 10.3 の4日とも ±1分以内
 - 速さ: 1回 3〜8ms（地域ごとの総当たり＋再判定）。`/plan` は操作の前のプランも組む（変化の1行・固定のため）ので約2倍
 - テスト: `tests/test_planning_*.py`（T1 判定35・T2 不変条件・T3 決定的・T4 固定と元に戻す・T5 日付・T6 データ・API）。T2 は既定で3日おき（14,600プラン・約30秒）、`-m slow` で365日（43,800プラン・約90秒）。**違反0件、空のプラン0件**（全月）
@@ -1138,7 +1138,7 @@ LLM の説明文は**ためてから照合し、通ったら流す**（カード
 
 | 型 | 例 | 対応 |
 | --- | --- | --- |
-| 電話番号の持ち主の取り違え | 遊佐町役場の番号を観光協会として案内 | 電話番号の持ち主表と照合（`crud/contact_book.py`・`usecases/contact_check.py`） |
+| 電話番号の持ち主の取り違え | 遊佐町役場の番号を観光協会として案内 | 電話番号の持ち主表と照合（`catalog/contact_book.py`・`usecases/contact_check.py`） |
 | 本文が古い | クマ警報「7/31まで延長中」、飛島航路「運休中」 | 本文をデータに合わせて更新（確認日つき） |
 | 「ナレッジに無い」の誤り | 15編の「森の中は禁煙」を見落とし | 無いと答える前に1回だけ追加の検索 |
 | 地域の取り違え | 秋田側のけがに山形側の消防・警察 | 表の各行に県を明記、県の違う連絡先を照合で止める |

@@ -1,4 +1,4 @@
-"""電話番号→持ち主の台帳と、組織名・部署名の語彙（crud層。読み取り専用）。
+"""電話番号→持ち主の台帳と、組織名・部署名の語彙（catalog層。読み取り専用）。
 
 事実監査（eval/stage2/fact_audit.md §4）でくり返し出た誤り
   - 電話番号の持ち主の取り違え（D03・E06・S012・B03）
@@ -627,7 +627,7 @@ def write_report(book: ContactBook, path: Path) -> None:
     lines = [
         "# 電話番号→持ち主の台帳：持ち主が割れる番号",
         "",
-        "生成: `backend/app/crud/contact_book.py`（`python -m app.crud.contact_book --report`）。",
+        "生成: `backend/app/catalog/contact_book.py`（`python -m app.catalog.contact_book --report`）。",
         f"台帳の番号 {len(book.entries)} 件のうち、別名としてまとめられない持ち主が2つ以上ある番号 {len(conf)} 件。",
         "同じ建物・委託先・取り次ぎで正しく複数の名前が付くもの（例：象潟合同交通内の協議会事務局）も含む。"
         "抽出の切れ端による見かけの割れもあるため、各行の出典を読んで判断すること。",

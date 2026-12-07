@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from planning_fakes import NOW, fair, state
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import WeatherSummary
 from app.usecases.catalog_answers import catalog_answer
 from app.usecases.plan_day import PlanTurn

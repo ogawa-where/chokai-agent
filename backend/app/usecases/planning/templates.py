@@ -7,7 +7,7 @@ gate_rules.json は12編3章・11編6章の規則の表。ここにあるのは�
 """
 from __future__ import annotations
 
-from app.crud.activity_store import Rule
+from app.catalog.activity_store import Rule
 from app.usecases.i18n import T as I18N
 from app.usecases.i18n import t
 

@@ -5,8 +5,8 @@ from datetime import date
 import pytest
 from langchain_core.messages import HumanMessage
 
+from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
-from app.crud.activity_store import get_planning_data
 from app.schemas.plan import PlanAction
 from app.usecases.chat_turn import stream_chat_turn
 from app.usecases.plan_day import PlanTurn

@@ -77,7 +77,7 @@ def test_plan59_cases():
 
 def test_run_case_missing_experience_can_write_transcript(monkeypatch, tmp_path):
     """A free-text auto-answer must not insert its containing record as prev_plan."""
-    from app.crud import activity_store
+    from app.catalog import activity_store
 
     monkeypatch.setattr(activity_store, 'get_planning_data',
                         lambda: SimpleNamespace(activities={}))

@@ -10,7 +10,7 @@ import string
 
 import pytest
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.usecases import i18n
 from app.usecases.i18n import LANGS, T, t
 

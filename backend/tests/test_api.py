@@ -164,7 +164,7 @@ def test_health_includes_data_freshness(monkeypatch):
     """data: 有効期限・年の期間が切れた／60日以内に切れる体験の ID。死活（status）には影響しない。"""
     from datetime import date
 
-    from app.crud import activity_store
+    from app.catalog import activity_store
 
     async def fake_probe(base_url, model, timeout=3.0):
         return {"reachable": True, "model": model, "served_models": [model], "model_available": True}

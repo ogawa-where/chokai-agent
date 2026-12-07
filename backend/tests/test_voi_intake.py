@@ -6,8 +6,8 @@ from datetime import date, datetime
 import pytest
 from planning_fakes import fair, rain, state
 
+from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
-from app.crud.activity_store import get_planning_data
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import PlanAction, PlanState
 from app.usecases import conversations

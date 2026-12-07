@@ -177,7 +177,7 @@ def test_english_experience_card_uses_requested_id(monkeypatch):
 
     import eval.dialogue_runner as runner
 
-    import app.crud.activity_store as store
+    import app.catalog.activity_store as store
     monkeypatch.setattr(store, 'get_planning_data', lambda: SimpleNamespace(activities={}))
     action = dict(kind='set_condition', key='focus', value='ACT-0802')
     offered = dict(status='need_experience', question=dict(key='experience', options=[

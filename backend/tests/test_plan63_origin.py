@@ -4,8 +4,8 @@ from datetime import datetime
 import pytest
 from planning_fakes import fair, state
 
+from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
-from app.crud.activity_store import get_planning_data
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import PlanAction, PlanPayload, Question, QuestionOption
 from app.usecases import accounts, conversations

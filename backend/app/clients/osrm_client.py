@@ -1,4 +1,4 @@
-"""OSRM（車・徒歩プロファイル）への経路の問い合わせ（crud層。設計書 §6.2）。
+"""OSRM（車・徒歩プロファイル）への経路の問い合わせ（clients層。設計書 §6.2）。
 
 `route()` は (lat, lon) の列を OSRM の `/route/v1/driving/{lon},{lat};…` に投げ、
 `code == "Ok"` の JSON をそのまま返す。経路なし（`code != "Ok"`）・タイムアウト・

@@ -10,8 +10,8 @@ from pathlib import Path
 import httpx
 import pytest
 
+from app.clients import osrm_client
 from app.core.settings import Settings
-from app.crud import osrm_client
 from app.schemas.plan import PlanPayload, PlanState, Point, Slot
 from app.schemas.route import LatLon, RouteLeg, RoutePayload, RouteRequest
 from app.usecases import routes
@@ -74,7 +74,7 @@ def _payload(slots: list[Slot]) -> PlanPayload:
 
 
 # ---------------------------------------------------------------------------
-# crud/osrm_client.route
+# clients/osrm_client.route
 # ---------------------------------------------------------------------------
 
 
@@ -311,9 +311,9 @@ import shutil
 
 from fastapi.testclient import TestClient
 
+from app.catalog.activity_store import DataIntegrityError, load_planning_data
 from app.core.settings import get_settings
 from app.core.startup import set_repos
-from app.crud.activity_store import DataIntegrityError, load_planning_data
 from app.crud.repos_memory import MemoryRepos
 from app.main import create_app
 from app.routers import route as route_router
@@ -912,7 +912,7 @@ def test_plan79_places_api(api, mrepos, osrm_calls):
 
 
 def test_plan79_osm_snapshot_routes_by_coordinates(api, mrepos, osrm_calls):
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.usecases.planning.origin import stated_origin
     _login(api)
     origin = stated_origin('秋田県立大学本荘キャンパスから', get_planning_data())

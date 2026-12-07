@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import re
 
-from app.crud.knowledge_store import corpus_files, parse_sections
+from app.catalog.knowledge_store import corpus_files, parse_sections
 from app.usecases.text import nfkc
 
 JA = "ja"

@@ -7,7 +7,7 @@ from datetime import timedelta
 
 import pytest
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanAction, PlanPayload
 from app.usecases.plan_day import PlanDayArgs, PlanTurn, apply_period_chips, run_plan_day
 from app.usecases.planning.dates import find_period, parse_date_text, period_chip_candidates, short_label

@@ -42,7 +42,7 @@ def information_reply(text, shown, data, lang):
 
 def proposal_reply(turn, settings=None):
     """代わりを尋ねたときは試し組みを提示し、同意前の行程を保持する。"""
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.usecases.planning.edit_ops import PlanEditOp, run_plan_edit
     from app.usecases.planning.edit_parse import EditContext, EditSpec, resolve_reference
     from app.usecases.planning.edits import activities, push_edit, title
@@ -168,7 +168,7 @@ def sunset_reply(turn, settings=None):
     """夕日を見たい依頼：その日の日の入りに合わせて、日の入りが見える体験を入れる案（延ばす・替える）にする。"""
     from datetime import datetime
 
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.usecases.planning.edit_ops import _from_spec, run_plan_edit
     from app.usecases.planning.edit_parse import EditSpec
     from app.usecases.planning.edits import _prepare, activities, clock, minutes, push_edit, title
@@ -286,7 +286,7 @@ def contextual_reply(turn, settings=None):
     """依頼の観点を保持し、受け入れ経路で成立した選択肢だけを返す。"""
     from copy import deepcopy
 
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.usecases.planning.edit_ops import _from_spec, run_plan_edit
     from app.usecases.planning.edit_parse import EditSpec
     from app.usecases.planning.edits import activities, minutes, title

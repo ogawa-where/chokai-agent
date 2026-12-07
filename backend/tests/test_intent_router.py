@@ -182,7 +182,7 @@ async def test_new_plan_question_override_in_every_context(state, monkeypatch):
 
 
 def test_polite_request_and_mixed_negation():
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.usecases.planning.edit_parse import EditContext, parse_edit
     data = get_planning_data()
     ctx = EditContext(shown_ids=['ACT-1001'], shown_titles={'ACT-1001': 'あぽん西浜'})

@@ -3,7 +3,7 @@ import pytest
 from planning_fakes import NOW, state
 from pydantic import ValidationError
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import Interest, PlanAction
 from app.usecases.planning.preferences import ActionError, apply_action
 

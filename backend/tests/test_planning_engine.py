@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 from planning_fakes import NOW, fair, rain, state, unknown
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.main import create_app
 from app.schemas.plan import PlanAction, PlanState
 from app.usecases.planning import engine as engine_mod

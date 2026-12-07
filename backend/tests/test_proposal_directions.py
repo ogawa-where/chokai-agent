@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 from planning_fakes import NOW, fair, state
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanAction
 from app.usecases.plan_day import PlanDayArgs, PlanTurn, recognized_plan_request, run_plan_day
 from app.usecases.planning.directions import question, requested

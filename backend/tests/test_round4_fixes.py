@@ -4,8 +4,8 @@ from datetime import date, datetime
 import pytest
 from langchain_core.tools import tool
 
+from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
-from app.crud.activity_store import get_planning_data
 from app.schemas.plan import Interest, PlanPayload, PlanState, Slot, WeatherSummary
 from app.usecases.chat_turn import build_graph, initial_state, stream_chat_turn
 from app.usecases.consultation_answers import rain_plan_answer

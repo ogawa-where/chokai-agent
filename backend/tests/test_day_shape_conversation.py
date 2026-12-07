@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.usecases.plan_day import PlanDayArgs, _day_shape_actions, _slot_sentences, apply_args, day_shape_request
 from app.usecases.planning.engine import plan
 from tests.planning_fakes import NOW, fair, state
@@ -344,7 +344,7 @@ def test_count_request_ignores_llm_interest_without_interest_words():
     """実機（計画33）: "Add one more stop in the morning" で LLM が wetland を付け「More wetlands…」が出た。"""
     from datetime import date
 
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.schemas.plan import PlanState
     from app.usecases.plan_day import InterestChange, PlanDayArgs, apply_args
     st = PlanState()
