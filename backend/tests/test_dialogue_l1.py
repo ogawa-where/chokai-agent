@@ -17,13 +17,9 @@ from eval.dialogue.predicates import JST, evaluate, resolve_date
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanAction, PlanPayload, PlanState
-from app.usecases.plan_day import (
-    PlanDayArgs,
-    PlanTurn,
-    _proposes_date,
-    apply_args,
-    run_plan_day,
-)
+from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day
+from app.usecases.planning.apply_args import apply_args
+from app.usecases.planning.date_proposals import _proposes_date
 from app.usecases.planning.engine import plan
 from tests import planning_fakes as fake
 from tests.chat_fakes import ScriptedChatModel, collect, store

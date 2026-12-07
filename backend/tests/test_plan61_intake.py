@@ -9,6 +9,7 @@ from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
 from app.schemas.plan import PlanAction, PlanPayload, PlanState, Question, QuestionOption
 from app.usecases import plan_day as p
+from app.usecases.i18n import t as tr
 from app.usecases.pending_reply import (
     clarification_payload,
     omakase_action,
@@ -16,8 +17,12 @@ from app.usecases.pending_reply import (
     pending_plan_allowed,
     plan_intent,
 )
+from app.usecases.planning.apply_args import apply_args
 from app.usecases.planning.dates import JST, parse_time_text, sun_times
+from app.usecases.planning.engine import plan
+from app.usecases.planning.name_match import _mention_fold
 from app.usecases.planning.origin import OUTSIDE_PLACES, resolve_place, stated_origin
+from app.usecases.planning.turn_args import ValueArg
 
 DATA = get_planning_data()
 DAY = date(2026, 10, 31)
@@ -49,7 +54,7 @@ def test_approximate_end_time():
     ('1年生','elementary_low'), ('小学四年生','elementary_high'), ('年長','preschool'),
     ('3歳','preschool'), ('中学生','junior_high_plus')])
 def test_child_grade(text, value):
-    result = p.apply_args(p.PlanDayArgs(), PlanState(intake=True), text, DAY, DATA)
+    result = apply_args(p.PlanDayArgs(), PlanState(intake=True), text, DAY, DATA)
     assert result.state.conditions.youngest.value == value
     assert result.state.conditions.youngest.status == 'confirmed'
 
@@ -105,7 +110,7 @@ def test_other_condition_is_plan(text):
 @pytest.mark.parametrize('text', ['紅葉を見たい','元滝伏流水に行きたい','温泉だけ入りたい'])
 def test_topic_does_not_become_value(text):
     args = p.PlanDayArgs(values=[dict(value='view', evidence=text, direction='like')])
-    result = p.apply_args(args, PlanState(intake=True), text, DAY, DATA)
+    result = apply_args(args, PlanState(intake=True), text, DAY, DATA)
     assert 'view' not in result.state.chosen_values
 
 
@@ -152,7 +157,7 @@ def test_retraction_still_works(text):
     st = PlanState(intake=True)
     st.conditions.party_size.value = 4
     st.conditions.has_car.value = True
-    result = p.apply_args(p.PlanDayArgs(), st, text, DAY, DATA).state
+    result = apply_args(p.PlanDayArgs(), st, text, DAY, DATA).state
     if '一人' in text:
         assert result.conditions.party_size.value == 1
     else:
@@ -200,7 +205,7 @@ def test_named_answer_during_time_card_is_plan(text):
 
 def test_strong_value_is_retained():
     args = p.PlanDayArgs(values=[dict(value='rest', evidence='のんびり', direction='like')])
-    result = p.apply_args(args, PlanState(intake=True), 'のんびりしたい', DAY, DATA)
+    result = apply_args(args, PlanState(intake=True), 'のんびりしたい', DAY, DATA)
     assert 'rest' in result.state.chosen_values
 
 
@@ -268,7 +273,7 @@ def test_b2_fact_delegation_skips(key, text):
     assert omakase_reply(text)
     action = omakase_action(shown)
     assert (action.kind, action.key) == ('skip_question', key)
-    result = p.plan(shown.plan_state, NOW, fair(DAY), action, data=DATA)
+    result = plan(shown.plan_state, NOW, fair(DAY), action, data=DATA)
     for name in ('party_size', 'youngest', 'has_car'):
         assert getattr(result.plan_state.conditions, name).status != 'confirmed'
     assert result.plan_state.origin is None
@@ -284,7 +289,7 @@ def test_b2_fact_delegation_skips(key, text):
     ('My youngest is aged 3', 'preschool'),
 ])
 def test_b2_youngest(text, value):
-    result = p.apply_args(p.PlanDayArgs(), PlanState(intake=True), text, DAY, DATA)
+    result = apply_args(p.PlanDayArgs(), PlanState(intake=True), text, DAY, DATA)
     assert result.state.conditions.youngest.value == value
     assert result.state.conditions.youngest.status == 'confirmed'
 
@@ -297,7 +302,7 @@ def test_b2_youngest(text, value):
 def test_b2_free_party(text, size):
     from app.usecases.pending_reply import pending_clarification
     assert pending_clarification(card('party'), text) is None
-    result = p.apply_args(p.PlanDayArgs(), PlanState(intake=True), text, DAY, DATA)
+    result = apply_args(p.PlanDayArgs(), PlanState(intake=True), text, DAY, DATA)
     assert result.state.conditions.party_size.value == size
     assert result.state.conditions.party_size.status == 'confirmed'
 
@@ -311,7 +316,7 @@ def test_b2_origin_after_time(text):
 @pytest.mark.parametrize('text', ['10時から15時、象潟駅から。', '10am to 3pm from Sakata Station'])
 @pytest.mark.parametrize('args', [p.PlanDayArgs(), p.PlanDayArgs(start_text='15時', end_text='15時まで')])
 def test_b2_range_precedes_fragments(text, args):
-    result = p.apply_args(args, PlanState(intake=True), text, DAY, DATA, time_from_text=True)
+    result = apply_args(args, PlanState(intake=True), text, DAY, DATA, time_from_text=True)
     assert result.state.conditions.start_time.value == 600
     assert result.state.conditions.end_time.value == 900
 
@@ -433,15 +438,15 @@ def test_b2_question_regex_excludes_ack():
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 @pytest.mark.parametrize("has_cards", [False, True])
 def test_b2_no_plan_single_card_direction(lang, has_cards):
-    note = p.tr('note.none_in_areas', lang, names='X')
+    note = tr('note.none_in_areas', lang, names='X')
     payload = PlanPayload(status='no_plan', plan_state=PlanState(), date=DAY, notes=[note])
     if has_cards:
         from app.schemas.plan import Chip, Excluded, ExcludedReason
         payload.excluded = [Excluded(activity_id='ACT-0101', title='登山', reason=ExcludedReason(rule_id='winter', level='stop', text='冬期閉鎖'))]
         payload.chips = [Chip(id='other_area', label='ほかの地域')]
     text = p.plan_answer_text(payload, lang=lang)
-    assert text.count(p.tr('answer.empty_closing', lang)) == int(has_cards)
-    direction = p.tr('note.none_in_areas', lang, names='').split('。' if lang == 'ja' else '. ')[-1]
+    assert text.count(tr('answer.empty_closing', lang)) == int(has_cards)
+    direction = tr('note.none_in_areas', lang, names='').split('。' if lang == 'ja' else '. ')[-1]
     assert direction not in text
 
 
@@ -483,7 +488,7 @@ def test_b2_consultation_returns_card(lang, text):
 @pytest.mark.parametrize('text', ['子ども2人と行きます', 'With 2 children'])
 def test_b2_child_count_is_not_age_evidence(text):
     args = p.PlanDayArgs(youngest={'value':'elementary_low', 'evidence':text})
-    result = p.apply_args(args, PlanState(intake=True), text, DAY, DATA)
+    result = apply_args(args, PlanState(intake=True), text, DAY, DATA)
     assert result.state.conditions.youngest.status == 'inferred'
 
 
@@ -495,7 +500,7 @@ def test_b2_range_requires_start_clock(text, expected):
 
 @pytest.mark.parametrize('text', ['妻と二人で、一人で運転します', 'My wife and I will go; I drive alone'])
 def test_b2_solo_driver_keeps_companions(text):
-    result = p.apply_args(p.PlanDayArgs(), PlanState(intake=True), text, DAY, DATA)
+    result = apply_args(p.PlanDayArgs(), PlanState(intake=True), text, DAY, DATA)
     assert result.state.conditions.party_size.value == 2
 
 
@@ -568,7 +573,7 @@ def values_card(lang):
 def test_b2_value_ack_without_generic_ack(lang):
     first = values_card(lang)
     assert first.question.key == 'values'
-    result = p.plan(first.plan_state, NOW, fair(DAY), first.question.options[0].action, data=DATA, lang=lang)
+    result = plan(first.plan_state, NOW, fair(DAY), first.question.options[0].action, data=DATA, lang=lang)
     text = result.question.text if result.question else ''.join(result.notes)
     assert '承知しました' not in text and 'Understood.' not in text
 
@@ -577,7 +582,7 @@ def test_b2_value_ack_without_generic_ack(lang):
 def test_b2_delegated_date_single_ack(lang):
     first = values_card(lang)
     async def run():
-        shown = p.plan(first.plan_state, NOW, fair(DAY), first.question.options[0].action, data=DATA, lang=lang)
+        shown = plan(first.plan_state, NOW, fair(DAY), first.question.options[0].action, data=DATA, lang=lang)
         assert shown.status == 'need_date'
         result = await p.answer_pending_intake(p.PlanTurn(plan_payload=shown,
             user_text='任せる' if lang == 'ja' else 'up to you', now=NOW, weather=fair(DAY), lang=lang),
@@ -667,7 +672,7 @@ def test_clarification_on_date_card_drops_previous_ack():
     assert q.text.endswith('行く日を教えてください。')
 
 
-@pytest.mark.parametrize('values', [[], [p.ValueArg(value='learn', direction='like', evidence='Former Aoyama Residence')]])
+@pytest.mark.parametrize('values', [[], [ValueArg(value='learn', direction='like', evidence='Former Aoyama Residence')]])
 def test_b4_first_turn_keeps_named_activities_without_inferred_values(values):
     text = ('Please plan a full day on October 28, 2027, from 9 am to 4:30 pm for two adults by car. '
             'Include Maruike Pond and the Former Aoyama Residence as the two main activities, plus a lunch stop.')
@@ -682,7 +687,7 @@ def test_b4_first_turn_keeps_named_activities_without_inferred_values(values):
         # 聞き取りを終えても、モデルの価値推測なしで両方を行程に残す。
         state.origin = resolve_place('ORG-0011', DATA, 'en')
         state.asked.extend(['values', 'experience', 'intake_done'])
-        payload = p.plan(state, NOW, fair(date(2027, 10, 28)), data=DATA, lang='en')
+        payload = plan(state, NOW, fair(date(2027, 10, 28)), data=DATA, lang='en')
         assert {'ACT-0214', 'ACT-0809'} <= {s.activity_id for s in payload.slots}
     asyncio.run(run())
 
@@ -710,7 +715,7 @@ def test_b4_unparsed_datetime_hint_once(lang, text):
         turn = p.PlanTurn(user_text=text, now=NOW, weather=fair(DAY), lang=lang)
         payload = await p.run_plan_day(p.PlanDayArgs(), turn, Settings(question_writer=False))
         answer = p.plan_answer_text(payload, text, DATA, lang=lang)
-        assert answer.count(p.tr('answer.unparsed_datetime', lang)) == 1
+        assert answer.count(tr('answer.unparsed_datetime', lang)) == 1
     asyncio.run(run())
 
 
@@ -772,9 +777,9 @@ def test_b4_kana_generic_words_are_not_names(text):
 
 def test_b4_katakana_ke_is_not_ga():
     """カタカナ語の中の「ケ」は「が」にしない（「マルイケサマ」）。漢字のあとの「ケ」は今までどおり。"""
-    assert p._mention_fold('マルイケサマ') == 'まるいけさま'
-    assert p._mention_fold('獅子ケ鼻') == '獅子が鼻'
-    assert p._mention_fold('竜ヶ原') == '竜が原'
+    assert _mention_fold('マルイケサマ') == 'まるいけさま'
+    assert _mention_fold('獅子ケ鼻') == '獅子が鼻'
+    assert _mention_fold('竜ヶ原') == '竜が原'
 
 
 @pytest.mark.parametrize('text', ['違うのは？', '別のは？', 'もう少し見せて', '他のも見たい', 'まだある？',
@@ -837,7 +842,7 @@ def test_b4_day002_first_turn_keeps_model_view_without_values_card():
     async def run():
         turn = p.PlanTurn(user_text=text, now=NOW, weather=fair(date(2027, 5, 15)),
                           intake_questions=True, offer_options=True)
-        args = p.PlanDayArgs(values=[p.ValueArg(value='view', direction='like', evidence='象潟の景色を見に行きたい')])
+        args = p.PlanDayArgs(values=[ValueArg(value='view', direction='like', evidence='象潟の景色を見に行きたい')])
         result = await p.run_plan_day(args, turn, Settings(question_writer=False))
         assert result.plan_state.chosen_values == ['view'] or 'view' in result.plan_state.values
         assert not (result.question and result.question.key == 'values')
@@ -926,7 +931,7 @@ def test_b5_rain_question_keeps_selected_shrine():
     assert any(q.key == 'rain' for q in candidates)
     state.weather_mode = 'fair'
     state.asked.extend(['rain', 'effort', 'intake_done'])
-    result = p.plan(state, NOW, weather, data=DATA, lang='en')
+    result = plan(state, NOW, weather, data=DATA, lang='en')
     assert 'ACT-0802' in {s.activity_id for s in result.slots}
 
 

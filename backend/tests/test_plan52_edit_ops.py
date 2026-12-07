@@ -391,7 +391,8 @@ async def test_condition_change_guard_on_exact_cross_area_shape(monkeypatch, lan
     shown = replay_shown(lang)
     wx = fair(shown.date, now=NOW)
     broken = plan(shown.plan_state, NOW, wx, data=D, lang=lang)
-    monkeypatch.setattr(day, 'plan', lambda *a, **kw: broken.model_copy(deep=True))
+    for name in ('intake_turn', 'question_turn', 'value_answers', 'shown_plan_stages', 'plan_build_stages'):
+        monkeypatch.setattr(f'app.usecases.planning.{name}.plan', lambda *a, **kw: broken.model_copy(deep=True))
     t = turn(shown, text, lang)
     t.weather = wx
     p = await run_plan_day(PlanDayArgs(), t)

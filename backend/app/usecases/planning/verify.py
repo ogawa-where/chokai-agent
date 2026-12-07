@@ -15,10 +15,12 @@ from __future__ import annotations
 
 from datetime import date as Date
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 from app.schemas.plan import PlanPayload
 from app.usecases.i18n import english_rule_text
 from app.usecases.planning import gates
+from app.usecases.planning.assemble import _mode_for
 from app.usecases.planning.dates import is_holiday, parse_hm
 from app.usecases.planning.origin import return_point
 from app.usecases.planning.travel import origin_minutes, round5, travel_minutes
@@ -137,7 +139,6 @@ def _hours_fit(act, d: Date, start: int, end_limit: int, need: int) -> bool:
 
 def _spot_ok(spot, ctx, begin, end):
     """Independent evidence checks, sharing only the published edge-day constant."""
-    from types import SimpleNamespace
 
     if spot.open_windows and not _window_ok(SimpleNamespace(raw={"open_windows": spot.open_windows}),ctx.day):
         return False
@@ -298,7 +299,6 @@ def verify_plan(plan, ctx) -> list[str]:
                 v.append(f"{tag}: 警報の中の屋外の山歩き・水上")
             if a.difficulty >= 4 and any(x.kind in _WARN_TYPES for x in mine):
                 v.append(f"{tag}: 注意報の中の高山帯")
-        from app.usecases.planning.assemble import _mode_for
         if (plan.mode if getattr(plan, "area", None) not in ctx.data.areas or ctx.data.site_of(a).area == plan.area else _mode_for(ctx, ctx.data.site_of(a).area)) == "rain" and not (a.weather <= 1 or (a.weather == 2 and a.difficulty <= 1 and a.band <= 2)):
             v.append(f"{tag}: 雨の日版に天気の影響の大きい体験")
         island = any(s.zone == "island" or s.area == "tobishima" for s in sites)

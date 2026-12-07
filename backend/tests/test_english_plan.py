@@ -463,13 +463,13 @@ def test_plan_answer_text_english_need_date_time_day_over():
     p = plan(state(Date(2026, 10, 13), start_time=16 * 60 + 30), NOW, fair(Date(2026, 10, 13)), lang="en")
     assert p.status == "day_over"
     assert plan_answer_text(p, "", D, lang="en").startswith("A plan cannot be made from that start time")
-    from app.usecases.plan_day import day_over_is_today
+    from app.usecases.planning.date_proposals import day_over_is_today
 
     assert not day_over_is_today(p)
 
 
 def test_new_conversation_text_english():
-    from app.usecases.plan_day import new_conversation_text
+    from app.usecases.planning.answer_text import new_conversation_text
 
     p = PlanPayload(status="ok", plan_state=PlanState(), date=OCT18, suggest_new_conversation=True)
     assert new_conversation_text(p, "en").startswith("I kept the plan for Sun, Oct 18 on screen as is.")
@@ -478,7 +478,8 @@ def test_new_conversation_text_english():
 
 
 def test_late_start_warning_english():
-    from app.usecases.plan_day import PlanDayArgs, apply_args
+    from app.usecases.plan_day import PlanDayArgs
+    from app.usecases.planning.apply_args import apply_args
 
     out = apply_args(PlanDayArgs(start_text="18時"), state(OCT18), "18時から", OCT18, D, lang="en")
     assert out.warnings and out.warnings[0].startswith("A start at 18:00")
@@ -577,8 +578,8 @@ def test_effort_exclusion_reason_is_english():
 def test_not_found_prefix_matches_the_dictionary():
     from app.usecases import plan_day as PD
 
-    assert tr("note.none_found", "en").startswith(PD._NOT_FOUND_EN)
-    assert tr("note.none_in_areas", "en", names="X").startswith(PD._NOT_FOUND_EN)
+    assert tr("note.none_found", "en").startswith(_NOT_FOUND_EN)
+    assert tr("note.none_in_areas", "en", names="X").startswith(_NOT_FOUND_EN)
 
 
 def test_closed_and_season_texts_have_english_versions():
@@ -606,6 +607,7 @@ def test_closed_and_season_texts_have_english_versions():
 
 from app.usecases.i18n import weather_text
 from app.usecases.planning import gates as G
+from app.usecases.planning.answer_text import _NOT_FOUND_EN
 
 
 @pytest.mark.parametrize("ja,en", [

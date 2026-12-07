@@ -17,6 +17,7 @@ from app.usecases.planning.assemble import PEAK_TAGS, Evaluator, _mode_for, _usa
 from app.usecases.planning.context import PlanContext
 from app.usecases.planning.dates import md_label
 from app.usecases.planning.gates import _bear_notices, booking_deadline
+from app.usecases.planning.intake import fill_answers
 from app.usecases.planning.preferences import _push_history
 from app.usecases.planning.scoring import SEASON_RANGES, _days_to_range, base_score, weighted
 
@@ -101,7 +102,6 @@ def build_candidates(state: PlanState, ctx: PlanContext, lang: str = "ja") -> li
         options = [QuestionOption(label=label, answer=answers[key][en][i] if key in answers else label,
                                   action=action) for i, (label, action) in enumerate(choices)]
         if key in LEGACY:
-            from app.usecases.planning.intake import fill_answers
             question = Question(key=key, text=text, options=options)
             fill_answers(question, lang)
         options.append(QuestionOption(label=t("intake.skip", lang), answer=t("answer.skip", lang), skip=True,

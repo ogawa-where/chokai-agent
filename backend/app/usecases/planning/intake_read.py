@@ -1,9 +1,18 @@
 """Offline intake answers. Unknown clauses and factual questions stay with the agent."""
 import re
 import unicodedata
+from datetime import datetime
 
 from app.schemas.plan import PlanAction
 from app.usecases.i18n import t
+from app.usecases.pending_reply import clarification_payload, question, with_pending_card
+from app.usecases.planning.condition_mentions import car_mention, safety_mentions
+from app.usecases.planning.dates import JST, parse_time_text, sun_times
+from app.usecases.planning.origin import resolve_place, stated_origin
+from app.usecases.planning.preference_mentions import _INTEREST_WORDS, _en_word, mask_place_names
+from app.usecases.planning.preferences import apply_action
+from app.usecases.planning.preferences import observe as interest_observe
+from app.usecases.planning.turn_args import EffortArg, PlanDayArgs
 
 TOPICS = r"紅葉|滝|海|温泉|景色|写真|夕日|山|登山|登りたい|のぼりたい|歩きたい|のんびり|動物|子どもが楽しめる|autumn leaves|foliage|waterfalls?|sea|ocean|hot springs?|scenery|photos?|photography|sunset|mountains?|walking|relax|animals?|kids like|nature|quiet places|自然|静かな場所"
 
@@ -15,14 +24,11 @@ def interest_text(text):
 
 
 def topic(text):
-    from app.usecases.pending_reply import question
-    from app.usecases.plan_day import mask_place_names
     # 地名（鳥海山・鳥海・鳥海ブルーライン）の中の字は関心の語にしない（計画71 R4：「鳥海山のぼりたい」→「海ですね」）
     return None if question(text) else re.search(TOPICS, mask_place_names(interest_text(text)), re.I)
 
 
 def has_interest_words(text):
-    from app.usecases.plan_day import _INTEREST_WORDS, _en_word, mask_place_names
     masked = mask_place_names(interest_text(text))
     return bool(topic(text) or any(re.search(ja + '|' + _en_word(en), masked, re.I)
                                  for ja, en in _INTEREST_WORDS.values()))
@@ -37,13 +43,10 @@ def correction(text):
 
 def observe(state, text):
     """A stated interest answers the purpose question without inventing a value."""
-    from app.usecases.plan_day import mask_place_names
     from app.usecases.planning.intake import active
     if active(state) and '日帰り' not in text and topic(mask_place_names(text)) and 'values' not in state.asked:
         state.asked.append('values')
     if active(state) and topic(text):
-        from app.usecases.plan_day import _INTEREST_WORDS
-        from app.usecases.planning.preferences import observe as interest_observe
         masked = mask_place_names(interest_text(text))
         if re.search(r'自然|nature', text, re.I):
             for tag in ('wetland_forest', 'water'):
@@ -93,16 +96,13 @@ def remark_ack(text, lang):
 
 
 def fully_read(text, today, data, lang):
-    from app.usecases import plan_day as p
-    from app.usecases.pending_reply import question
-    from app.usecases.plan_day import mask_place_names
-    from app.usecases.planning.origin import resolve_place, stated_origin
+    from app.usecases.planning.date_proposals import resolve_date
     if question(text) or len(text) > 120 or re.fullmatch(r'\s*\d+\s*', text):
         return False
     t = unicodedata.normalize('NFKC', text).lower()
     from app.usecases.planning.condition_phrases import phrase_matches
     matches = phrase_matches(t)
-    if not (matches or topic(t) or stated_origin(text, data, lang) or p.car_mention(t) or p.safety_mentions(t) or remarks(t) or p.resolve_date(None, t, today) or p.parse_time_text(t, p.sun_times(today)) or re.search(r'人|にん|ふたり|二人|さい|歳|小[1-6]|\b(?:people|adults?|kids?|children|of us|easy|normal|active)\b', t)):
+    if not (matches or topic(t) or stated_origin(text, data, lang) or car_mention(t) or safety_mentions(t) or remarks(t) or resolve_date(None, t, today) or parse_time_text(t, sun_times(today)) or re.search(r'人|にん|ふたり|二人|さい|歳|小[1-6]|\b(?:people|adults?|kids?|children|of us|easy|normal|active)\b', t)):
         return False
     # Remove whole recognized clauses first; never accept an arbitrary suffix.
     for part in re.split(r'[、。,;！!]', t):
@@ -111,7 +111,7 @@ def fully_read(text, today, data, lang):
             continue
         if resolve_place(part, data, lang) or stated_origin(part, data, lang):
             continue
-        if p.resolve_date(None, part, today):
+        if resolve_date(None, part, today):
             # Date reader locates dates in prose: check the remainder as well.
             part = re.sub(r'(?:来週の?|今週の?)?[月火水木金土日]曜(?:日)?|明後日|あさって|明日|あした|あす|今日|きょう|tomorrow|today|(?:next )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|\d{4}-\d{2}-\d{2}|\d{1,2}月\d{1,2}日', '', part)
         part = re.sub(r'早朝|朝早く|朝イチ|朝いち|朝一|朝から|午前中から|午前から|午後から', '', mask_place_names(part))
@@ -129,7 +129,6 @@ def fully_read(text, today, data, lang):
 
 
 def no_plan_change(text, today, data, lang):
-    from app.usecases.pending_reply import question
     if question(text):
         return False
     return fully_read(text, today, data, lang) or bool(re.fullmatch(
@@ -138,14 +137,15 @@ def no_plan_change(text, today, data, lang):
 
 
 async def read_pending(turn, settings):
-    from app.usecases import plan_day as p
-    from app.usecases.pending_reply import clarification_payload, with_pending_card
+
+    from app.catalog.activity_store import get_planning_data
     from app.usecases.planning.intake import active
+    from app.usecases.planning.run_plan_day import run_plan_day
     shown = turn.plan_payload
     if not shown or not shown.status.startswith('need_') or not active(shown.plan_state):
         return None
-    now = turn.now or p.datetime.now(p.JST)
-    data = p.get_planning_data(settings)
+    now = turn.now or datetime.now(JST)
+    data = get_planning_data(settings)
     text = turn.user_text
     unknown_time = bool(re.search(r'(?:(?:時|着く|時間).*(?:わからない|わかんない|未定)|(?:arrival|time).*(?:unknown|not sure)|don.t know.*(?:arrive|time))', text, re.I))
     lunch = bool(re.fullmatch(r'(?:お昼いらない|昼は弁当持ってく|お昼は持っていく|ok and lunch somewhere kids like)', text, re.I))
@@ -166,7 +166,6 @@ async def read_pending(turn, settings):
     state = before.model_copy(deep=True)
     auto = False
     if end is not None:
-        from app.usecases.planning.preferences import apply_action
         state = apply_action(state, PlanAction(kind='set_condition', key='end_time', value=end),
                              today=now.date(), data=data, current_area=None, current_slots={}, lang=turn.lang).state
     if shown.question and shown.question.key == 'values' and not topic(text):
@@ -198,10 +197,10 @@ async def read_pending(turn, settings):
     turn.plan_payload = shown.model_copy(update={'plan_state': state})
     turn.intake_reading = True
     try:
-        args = p.PlanDayArgs()
+        args = PlanDayArgs()
         effort = re.fullmatch(r"(easy|normal|active)(?: walking)?(?:,? please)?[.!]*", text.strip(), re.I)
         if effort:
-            args.effort = p.EffortArg(value={'active':'hard', 'normal':'normal', 'easy':'easy'}[effort[1].lower()], evidence=text)
+            args.effort = EffortArg(value={'active':'hard', 'normal':'normal', 'easy':'easy'}[effort[1].lower()], evidence=text)  # pyright: ignore[reportArgumentType]
         if end is not None:
             # 条件だけ更新し、まだ答えていない問いを保つ（B2 と同じカード）。
             payload = with_pending_card(shown).model_copy(deep=True)
@@ -211,7 +210,7 @@ async def read_pending(turn, settings):
                 payload.question.lead = ''
             turn.payloads.append(payload)
         else:
-            payload = await p.run_plan_day(args, turn, settings)
+            payload = await run_plan_day(args, turn, settings)
     finally:
         turn.intake_reading = False
         turn.plan_payload = saved

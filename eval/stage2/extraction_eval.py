@@ -245,7 +245,9 @@ async def run_one(item: dict, llm_required, settings, data, now: datetime) -> di
     from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
     from planning_fakes import fair
 
-    from app.usecases.plan_day import PlanDayArgs, apply_args, current_plan_block, evidence_ok
+    from app.usecases.plan_day import PlanDayArgs, current_plan_block
+    from app.usecases.planning.apply_args import apply_args
+    from app.usecases.planning.evidence import evidence_ok
     from app.usecases.prompts.system import SYSTEM_PROMPT
 
     today = now.date()

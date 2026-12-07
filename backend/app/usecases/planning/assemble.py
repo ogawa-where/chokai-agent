@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 from copy import copy
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from app.catalog.activity_store import PREF_CODE, Activity, LunchSpot
 from app.usecases.planning.context import DAY_START, Evaluated, Hit, PlanContext
 from app.usecases.planning.dates import parse_hm
 from app.usecases.planning.gates import blueline_closed, evaluate, evening_ok, hours_rows, required_minutes, time_check
+from app.usecases.planning.lunch import local_food
 from app.usecases.planning.origin import return_point
 from app.usecases.planning.progress import stage
 from app.usecases.planning.scoring import W_NARRATIVE, base_score, penalty, season_fit, weighted
@@ -300,7 +301,6 @@ def _lunch_choice(items, ctx, position, named=None, search_areas=None):
         for it in items[items.index(lunch)+1:]:
             if not it.act:
                 continue
-            from dataclasses import replace
             m, est = _leg(ctx, last, it.act.first_site)
             start = max(it.begin, clock + m + (PACE_TABLE[pace_for(ctx)][1] if suffix else 0))
             need = required_minutes(it.act)
@@ -319,7 +319,6 @@ def _lunch_choice(items, ctx, position, named=None, search_areas=None):
             continue
         value = sum(spot.value_tags.get(v, 0) for v in ctx.chosen_values)
         outside_selected = int(bool(ctx.selected_areas) and ctx.data.sites[spot.site_id].area not in ctx.selected_areas)
-        from app.usecases.planning.lunch import local_food
         local_miss = int("local_food" in ctx.preferences and not local_food(spot))
         choices.append(((outside_selected, local_miss, rank, cost, -value, spot.id), spot, begin, checks, suffix))
     return min(choices, key=lambda x: x[0]) if choices else None
@@ -416,7 +415,6 @@ def preference_key(plan, ctx):
 
 def extensions(plan, ctx, evaluator, *, offer=False, only=None, excluded=()):
     """確定済みの行の後ろに置ける実在の体験。成立判定と時刻の検査は地域ごと。"""
-    from dataclasses import replace
     rows = [it for it in plan.items if not it.is_free]
     acts = [it for it in rows if it.act]
     if not acts:
@@ -652,7 +650,6 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
         candidate.items = _finish(candidate.items, ctx, search_areas)
         if ctx.end-ctx.start >= 360:
             key = (*key[:4], unused_minutes(candidate.items, ctx) >= 90, *key[5:])
-        from app.usecases.planning.lunch import local_food
         bonus = W_LUNCH_SPOT if any(it.kind == "lunch" and it.spot and ("local_food" not in ctx.preferences or local_food(it.spot)) for it in candidate.items) else 0.0
         candidate.total += bonus
         # 本人がお昼の場所・位置・近くを言ったら、お昼の場所が入る組を先に（行程の途中のお昼の組に「見つかりません」と

@@ -5,7 +5,10 @@ from datetime import date
 
 from app.schemas.plan import PlanState
 from app.usecases.i18n import t
+from app.usecases.planning.assemble import Evaluator, _mode_for
 from app.usecases.planning.context import PlanContext
+from app.usecases.planning.experience import unavailable_reason
+from app.usecases.planning.preferences import _push_history
 
 
 def reuse_requested(text):
@@ -21,7 +24,6 @@ def label(payload, lang='ja'):
 
 def reuse_state(previous, current, text, today, lang='ja'):
     from app.usecases.planning.condition_phrases import read_conditions
-    from app.usecases.planning.preferences import _push_history
     state = PlanState.model_validate(previous.get('plan_state') or {})
     current = current or PlanState()
     # 日付と時間は過去のプランから引き継がない。
@@ -60,8 +62,6 @@ def apply_repeat_note(payload, lang, now, weather, data):
         note = (f'Rebuilt with the experiences from last time ({st.repeat_plan_label}).' if lang == 'en'
                 else f'前回（{st.repeat_plan_label}）と同じ体験で組みました。')
         from app.catalog.activity_store import get_planning_data
-        from app.usecases.planning.assemble import Evaluator, _mode_for
-        from app.usecases.planning.experience import unavailable_reason
         data = data or get_planning_data()
         placed = {s.activity_id for s in payload.slots if s.activity_id}
         missing = [aid for aid in st.repeat_plan_ids if aid not in placed]

@@ -89,7 +89,8 @@ def test_municipality_area_selection(text, ids):
     ('遊佐町で半日', ['yuza']),
 ])
 def test_municipality_applies_all_local_areas(text, ids):
-    from app.usecases.plan_day import PlanDayArgs, apply_args
+    from app.usecases.plan_day import PlanDayArgs
+    from app.usecases.planning.apply_args import apply_args
     applied = apply_args(PlanDayArgs(), state(DAY), text, DAY, D)
     assert set(applied.state.conditions.areas.value) == set(ids)
     p = plan(applied.state, NOW, fair(DAY), data=D)

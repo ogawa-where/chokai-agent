@@ -20,6 +20,7 @@ from app.usecases.i18n import t
 from app.usecases.planning.assemble import LIKED_MIN
 from app.usecases.planning.context import DAY_END_MAX, DAY_OVER_MARGIN_MIN, EARLIEST_START
 from app.usecases.planning.dates import ambiguous_date_choices, hm, md_label, parse_date_text, parse_hm, sun_times
+from app.usecases.planning.origin import resolve_place, same_point, stated_origin
 
 # E3（eval/stage2・規則の模擬利用者 18型×365日）で {1,2,4} から決めた。往復数 1 は 1.31〜1.32、2 は 1.37〜1.38、
 # 4 は 1.40。「チップでは湿原を選んだが実際は神社」型が早く直る分が、好きな関心の中で1件ずつ外す人の遅れを上回った
@@ -345,10 +346,8 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
                 if st.origin:
                     st.origin.return_trip = True
         else:
-            from app.usecases.planning.origin import resolve_place, same_point
             found = resolve_place(str(action.value),data,lang)
             if found is None and action.key == "origin":
-                from app.usecases.planning.origin import stated_origin
                 found = stated_origin(str(action.value), data, lang)
             if found is None:
                 raise ActionError(('Unknown destination' if lang == 'en' else '到着地が分かりません') if action.key == 'destination' else ('Unknown departure point' if lang == 'en' else '出発地が分かりません'))

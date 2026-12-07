@@ -9,7 +9,8 @@ import pytest
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanAction, PlanPayload
-from app.usecases.plan_day import PlanDayArgs, PlanTurn, apply_period_chips, run_plan_day
+from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day
+from app.usecases.planning.date_proposals import apply_period_chips
 from app.usecases.planning.dates import find_period, parse_date_text, period_chip_candidates, short_label
 from app.usecases.planning.engine import plan
 from app.usecases.planning.preferences import ActionError

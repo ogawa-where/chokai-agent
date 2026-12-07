@@ -9,6 +9,7 @@ from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
 from app.schemas.plan import DateChip, PlanAction, PlanPayload, PlanState, Question, QuestionOption
 from app.usecases import plan_day as p
+from app.usecases.planning.apply_args import apply_args
 from app.usecases.planning.dates import JST, parse_time_text, sun_times
 from app.usecases.planning.intake_read import fully_read
 from app.usecases.planning.origin import stated_origin
@@ -52,7 +53,7 @@ def test_time_direction(text,start,end):
     ('ともだち3にん',4,'none',False),
 ])
 def test_party(text,size,youngest,senior):
-    result = p.apply_args(p.PlanDayArgs(),PlanState(intake=True),text,DAY,DATA)
+    result = apply_args(p.PlanDayArgs(),PlanState(intake=True),text,DAY,DATA)
     c = result.state.conditions
     if size:
         assert c.party_size.value == size and c.party_size.status == 'confirmed'
@@ -71,7 +72,7 @@ def test_origin_mapping_is_visible(text,label):
     origin = stated_origin(text,DATA,'en' if text.isascii() else 'ja')
     assert origin and label.lower() in origin.label.lower()
     assert '（' in origin.label or '(' in origin.label
-    result = p.apply_args(p.PlanDayArgs(),PlanState(intake=True),text,DAY,DATA)
+    result = apply_args(p.PlanDayArgs(),PlanState(intake=True),text,DAY,DATA)
     assert not any('日帰りのプランだけ' in hint for hint in result.hints)
 
 

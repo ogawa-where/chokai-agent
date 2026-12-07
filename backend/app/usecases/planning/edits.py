@@ -11,8 +11,10 @@ from app.usecases.planning.edit_parse import EditSpec
 from app.usecases.planning.engine import plan
 from app.usecases.planning.gates import evaluate
 from app.usecases.planning.origin import return_point
-from app.usecases.planning.preferences import apply_action
+from app.usecases.planning.preferences import _push_history, apply_action
+from app.usecases.planning.render import rule_text
 from app.usecases.planning.travel import origin_minutes, round5
+from app.usecases.planning.turn_args import PlanTurn
 
 
 @dataclass
@@ -26,7 +28,6 @@ class EditOutcome:
 
 def push_edit(state, target, status, change, text):
     """直しの記録（events の edit_requested・edit_result の元）。text はこのターンの返答の文（古い記録と見分ける）。"""
-    from app.usecases.planning.preferences import _push_history
     _push_history(state, 'edit', target, status, json.dumps({**change, 'text': text}, ensure_ascii=False))
 
 
@@ -254,7 +255,6 @@ def _satisfied(spec, before, after, data):
 def run_edit(spec, state, shown, now, weather, data, lang='ja'):
     if spec.op == 'lunch':
         # 計画52：従来のボタン適用側からも昼食の操作を再生する。
-        from app.usecases.plan_day import PlanTurn
         from app.usecases.planning.edit_ops import PlanEditOp, run_plan_edit
         turn = PlanTurn(plan_payload=shown, plan_state=state, now=now, weather=weather, lang=lang)
         run_plan_edit([PlanEditOp(op='set_lunch', target=spec.target)], turn)
@@ -313,7 +313,6 @@ def run_edit(spec, state, shown, now, weather, data, lang='ja'):
                 hit = evaluated.block
                 rule = hit.rule.id
                 reason = 'rain' if 'WX' in rule else 'closed' if any(k in rule for k in ('FAC', 'HOUR', 'CLOSE')) else 'season'
-                from app.usecases.planning.render import rule_text
                 text = (msg_text(hit.what_key, hit.what_args, lang) if hit.what_key else hit.what if hit.what is not None else rule_text(hit.rule, lang)[0]).rstrip('。.') + ('.' if lang == 'en' else '。')
             elif state.origin:
                 act = data.activities[spec.target]
