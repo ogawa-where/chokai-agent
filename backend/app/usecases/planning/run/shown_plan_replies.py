@@ -39,10 +39,10 @@ def information_reply(text, shown, data, lang):
         return ('No resting facility is documented at the current stops. Which stop would you like to replace with an indoor venue?' if en
                 else '今の立ち寄り先には休憩設備の記載がありません。どの立ち寄りを屋内施設に替えますか？')
     if re.search(r'お昼|昼食|ごはん|\b(?:lunch|meal)\b', text, re.I) and re.search(r'座って|店で|安い|やすい|子ども.*食べ|\b(?:sit|seated|cheap|children.*eat)\b', text, re.I):
-        lunch = next((s.lunch for s in shown.slots if s.lunch and s.lunch.spot_id in data.lunch_spots), None)
-        if lunch:
-            spot = data.lunch_spots[lunch.spot_id]
-            name = spot.name.get(lang, lunch.name)
+        shown_lunch = next((s.lunch for s in shown.slots if s.lunch and s.lunch.spot_id in data.lunch_spots), None)
+        if shown_lunch:
+            spot = data.lunch_spots[shown_lunch.spot_id]
+            name = spot.name.get(lang, shown_lunch.name)
             food = spot.food.get(lang, '')
             return (f'Lunch is at {name}: {food}. Seating, prices and child portions are only confirmed where stated in this description.' if en
                     else f'今のお昼は{name}です。資料の食事の記載は「{food}」です。席・値段・子ども向けの食事は、この記載で分かる範囲に限られます。')

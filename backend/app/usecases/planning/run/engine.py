@@ -75,7 +75,7 @@ from app.usecases.planning.core.plan_context import (
 from app.usecases.planning.core.progress import stage
 from app.usecases.planning.core.travel import round5
 from app.usecases.planning.core.verify import verify_plan
-from app.usecases.planning.write import intake_cards, render
+from app.usecases.planning.write import intake_cards, render, situational
 from app.usecases.planning.write.change_notes import (
     LOGISTICS_KEYS,
     join_diff,
@@ -91,7 +91,6 @@ from app.usecases.planning.write.experience import unavailable
 from app.usecases.planning.write.intake_cards import utterance, values_question
 from app.usecases.planning.write.previous_plan import apply_repeat_note
 from app.usecases.planning.write.render import unavailable_reason
-from app.usecases.planning.write.situational import next_question
 
 
 def _needs_date(state: PlanState, today) -> bool:
@@ -527,7 +526,7 @@ def _plan_time_questions(r: _PlanRun) -> Any:
         q = intake_cards.intake_question(st, ctx, lang)
         offered = []
         if q is None and "voi" in st.asked and "agentq" in st.asked:
-            selected = next_question(st, ctx, lang)
+            selected = situational.next_question(st, ctx, lang)
             if selected:
                 q, offered = selected
         if q:
