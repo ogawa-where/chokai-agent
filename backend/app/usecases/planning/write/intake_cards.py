@@ -1,4 +1,4 @@
-"""Pure, localized intake utterances and natural option answers."""
+"""聞き取り（intake）の文と問い：受け止めの一文（utterance）、問いのカード（question・values_question）、選択肢の答えの文。"""
 import re
 from collections import Counter
 from dataclasses import dataclass, field

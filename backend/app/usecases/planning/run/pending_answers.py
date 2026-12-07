@@ -1,4 +1,5 @@
-"""聞き取り（intake）の途中の答えを、LLM を使わずに状態へ当てて次の問いを返す。
+"""聞き返しへの答えを、LLM を使わずに状態へ当てて次の問いを返す。聞き取り（intake）の途中の答え（answer_intake）、
+価値の問いへの答え（answer_pending_values）、聞き返しの文を問いの書き手で仕上げる finalize_turn_question。
 """
 from __future__ import annotations
 

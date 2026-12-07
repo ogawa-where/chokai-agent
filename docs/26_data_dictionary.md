@@ -231,7 +231,7 @@ comparison_proposals と other_proposals はモデルにあってもJSON出力�
 | activity_count | snapshot_id、total、morning、afternoon、pace、lunch_spot_id、packed。成立したプランの件数です | `usecases/conversations.py` |
 | addon_offered | activity_id、spare_minutes。追加体験の提示です | `usecases/conversations.py` |
 | addon_added | activity_id。追加した体験です | `usecases/conversations.py` |
-| edit_requested | source、ops（op、target、with、kind、when、time、count、proposal）。履歴由来ではintent、targetもあります | `usecases/planning/edit_ops.py → conversations.py` |
+| edit_requested | source、ops（op、target、with、kind、when、time、count、proposal）。履歴由来ではintent、targetもあります | `usecases/planning/run/plan_edit.py → conversations.py` |
 | edit_result | status、applied、not_applied（op、reason、target等）。履歴由来ではreason、optionsもあります。適用・不適用の結果です | `usecases/conversations.py` |
 | intent_disagreement | rule、llm、confidence、selected、adopted。規則とLLMの判断の比較です | `usecases/intent_router.py、chat_turn/intent.py → routers/chat.py` |
 | preference_adopted | keys、source。取り込んだ好みです | `usecases/chat_turn/shortcuts.py → routers/chat.py` |

@@ -3,7 +3,7 @@
 - `search_knowledge`: 意味検索（密＋疎ハイブリッド）
 - `grep_knowledge`: 完全一致検索
 - `scope_note`: 検索しないことの申告（実体なし。05編 §7.1 の tool_choice 強制の逃げ道）
-- `plan_day`: 1日プランを組む（21編 §7.3。引数の照合と計画は usecases/plan_day.py）
+- `plan_day`: 1日プランを組む（21編 §7.3。引数の照合と計画は usecases/planning/run/run_plan_day.py）
 
 **この2つの docstring は本システムで最も重要なテキスト**である。LLM のツール選択と
 引数生成はここだけを読んで行われる（03編 §2.1.1「規約の各条項の根拠」および

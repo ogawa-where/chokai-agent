@@ -1,4 +1,5 @@
-"""計画52：表示中の行程をコードで検証して直す共通の入口。"""
+"""計画52：表示中の行程をコードで検証して直す共通の入口（edit_plan ツールの run_plan_edit と、ボタン適用側の run_edit）。
+操作の型と文からの読み取りは read/edit_request.py、EditSpec の検査は run/edit_check.py。"""
 from __future__ import annotations
 
 import logging
