@@ -370,6 +370,20 @@ async def duplicate_turn_is_rejected(r: Repos) -> None:
     assert len(await r.list_messages(c.id)) == 5
 
 
+async def sent_turn_lookup_matches_the_unique_index(r: Repos) -> None:
+    """find_sent_turn は索引と同じ条件：user の発話で turn_scope・client_turn_id が両方一致するものだけ（旧い行は対象外）。"""
+    u = await r.create_user("sent01", "A", "ja")
+    c = await r.create_conversation(u.id, "t")
+    await r.add_message(c.id, "user", "old", {"client_turn_id": "t1"})
+    await r.add_message(c.id, "assistant", "a", {"client_turn_id": "t1", "turn_scope": "s"})
+    assert await r.find_sent_turn("s", "t1") is None
+    sent = await r.add_message(c.id, "user", "new", {"client_turn_id": "t1", "turn_scope": "s"})
+    assert await r.find_sent_turn("s", "t1") == sent
+    assert await r.find_sent_turn("other", "t1") is None
+    assert await r.find_sent_turn("s", "t2") is None
+    assert (await r.find_message_by_client_turn_id(u.id, "t1")).content == "old"  # 取消の検索は旧い行も引く
+
+
 async def missing_references_are_rejected(r: Repos) -> None:
     """参照先（利用者・会話・スナップショット）の無い id は、どの実装でも IntegrityError で失敗する。"""
     u = await r.create_user("fk01", "A", "ja")
@@ -528,6 +542,7 @@ async def check_constraints_are_enforced(r: Repos) -> None:
 
 
 CONTRACT = [
+    sent_turn_lookup_matches_the_unique_index,
     check_constraints_are_enforced,
     transaction_commits_all_writes,
     transaction_rolls_back_all_writes_on_error,

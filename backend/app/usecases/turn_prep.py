@@ -182,12 +182,17 @@ async def _open_conversation(repos: Repos, user: UserRow, conversation_id: int |
     return conv
 
 
+def turn_scope(user: UserRow) -> str:
+    """二重送信の判定の範囲（一意索引 uq_messages_client_turn の turn_scope）。利用者単位。"""
+    return str(user.id)
+
+
 async def _add_user_message(repos: Repos, user: UserRow, conv: ConversationRow, text: str,
                             client_turn_id: str | None) -> MessageRow:
     """user 発話を保存する（取消の確認は呼び出し側の _drop_if_cancelled）。同じ client_turn_id が保存済みなら TurnAlreadySent。"""
     # turn_scope は一意索引（uq_messages_client_turn）の範囲。利用者単位にして、会話を作る前の二重送信も止める。
     # 同時に 2 本届いて事前の確認をすり抜けたものは、索引の違反（DuplicateTurn）で止まる
-    meta = {"client_turn_id": client_turn_id, "turn_scope": str(user.id)} if client_turn_id is not None else {}
+    meta = {"client_turn_id": client_turn_id, "turn_scope": turn_scope(user)} if client_turn_id is not None else {}
     try:
         return await repos.add_message(conv.id, "user", text, meta)
     except DuplicateTurn as e:
@@ -247,7 +252,7 @@ async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None,
     conversation_id が無ければ会話を作る（title=text の先頭30字。発話そのものなので利用者の言語に訳さない）。
     他人の会話なら ConversationNotFound。TurnPrep.lang は利用者の言語（§7。プランと説明文の言語）。
     """
-    if client_turn_id is not None and await repos.find_message_by_client_turn_id(user.id, client_turn_id) is not None:
+    if client_turn_id is not None and await repos.find_sent_turn(turn_scope(user), client_turn_id) is not None:
         raise TurnAlreadySent(client_turn_id)  # 保存も生成もしない
     # 会話の作成・確認の問い・発話の保存は 1 つのトランザクションにまとめる：同時の 2 本目が発話の保存で
     # TurnAlreadySent になったとき、2 本目の作った会話や問いが残らない。取消の確認はこの外（保存の確定後）

@@ -313,6 +313,14 @@ class MemoryRepos:
                 return _msg_out(msg)
         return None
 
+    async def find_sent_turn(self, turn_scope: str, client_turn_id: str) -> MessageRow | None:
+        """利用者の発話で meta.turn_scope と meta.client_turn_id が一致するものを返す。無ければ None。"""
+        for msg in sorted(self._messages.values(), key=lambda m: m.id):
+            if (msg.role == "user" and _meta_text(msg.meta, "turn_scope") == turn_scope
+                    and _meta_text(msg.meta, "client_turn_id") == client_turn_id):
+                return _msg_out(msg)
+        return None
+
     async def delete_unanswered_user_message(self, conversation_id: int, message_id: int) -> bool:
         """会話の最後の 1 件が message_id の利用者の発話で、プランの案内（plan_note）でなければ消して True、それ以外は False。
 

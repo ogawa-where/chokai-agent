@@ -279,16 +279,29 @@ describe("送信と応答", () => {
     expect(getChatInput()).not.toBeDisabled();
   });
 
-  it("409 turn_already_sent（もう送ってある）は、エラーの吹き出しも再送の導線も出さない", async () => {
+  it("409 turn_already_sent（もう送ってある）は、エラーも再送の導線も出さず、会話を読み直して保存済みの応答を表示する", async () => {
     const onSend = vi.fn().mockRejectedValue(new ApiError(409, undefined, "同じ発話はもう送ってあります", "turn_already_sent"));
-    render(<ChatScreen onSend={onSend} />);
+    // 1 本目の応答は画面に届かなかった。サーバには発話も応答も保存されている
+    const saved = detail({
+      conversation: { id: 31, title: "鳥海山の天気は？", started_at: "", last_at: "" },
+      messages: [
+        { id: 1, role: "user", content: "鳥海山の天気は？", created_at: "", meta: {} },
+        { id: 2, role: "assistant", content: "保存済みの応答です。", created_at: "", meta: {} },
+      ],
+    });
+    const loadLatest = vi.fn().mockResolvedValueOnce(null).mockResolvedValue(saved);
+    const onConversation = vi.fn();
+    render(<ChatScreen onSend={onSend} loadLatest={loadLatest} onConversation={onConversation} />);
+    await waitFor(() => expect(loadLatest).toHaveBeenCalledTimes(1));
     type("鳥海山の天気は？");
     fireEvent.click(getChatSend());
-    await waitFor(() => expect(getChatInput()).not.toBeDisabled());
+    expect(await screen.findByText("保存済みの応答です。")).toBeInTheDocument();
+    expect(loadLatest).toHaveBeenCalledTimes(2);
+    expect(onConversation).toHaveBeenCalledWith(31);
     expect(screen.queryByText("同じ発話はもう送ってあります")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "もう一度送る" })).not.toBeInTheDocument();
     expect(screen.getAllByTestId("chat-message-user")).toHaveLength(1);
-    expect(screen.queryByTestId("chat-message-assistant")).not.toBeInTheDocument();
+    expect(getChatInput()).not.toBeDisabled();
     expect(onSend).toHaveBeenCalledTimes(1);
   });
 

@@ -471,7 +471,7 @@ SSE の `error` イベントに載せる code はその部分集合 `SseErrorCod
 | `duplicate_saved_plan` | 409 | 復元しようとした登録と同じ内容が登録済み |
 | `profile_conflict` | 409 | モデルの切り替え中に別の切り替えを求めた |
 | `cancelled` | 409 | `/chat` の発話が準備の前に取り消された（`detail` は `{code: "cancelled"}`） |
-| `turn_already_sent` | 409 | `/chat` の `client_turn_id` の発話がもう保存されている（二重送信）。発話の保存もモデルの呼び出しもしない。同時に 2 本届いた場合も、索引（`uq_messages_client_turn`）の違反を同じ code にする。`detail` は `同じ発話はもう送ってあります`。画面はエラーも再送も出さない |
+| `turn_already_sent` | 409 | `/chat` の `client_turn_id` の発話がもう保存されている（二重送信）。発話の保存もモデルの呼び出しもしない。同時に 2 本届いた場合も、索引（`uq_messages_client_turn`）の違反を同じ code にする。`detail` は `同じ発話はもう送ってあります`。画面はエラーも再送も出さず、会話を読み直して保存済みの履歴を表示し直す。判定は `meta.turn_scope` を書いた発話だけが対象（それ以前の行は対象外） |
 | `chat_busy` | 409 | 同じ利用者の生成・待機が進行中（`detail` も `chat_busy`） |
 | `chat_capacity` | 503 | 生成枠の待機期限を超えた（`detail` も `chat_capacity`。SSE では recoverable） |
 | `model_switching` | 503 | モデル切り替え中 |
