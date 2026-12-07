@@ -265,12 +265,12 @@ class _EditRun:
     lang: str
     read_ops: list[PlanEditOp]
     ops: list[PlanEditOp]
-    st: PlanState
+    st: Any  # PlanState（段をまたいで作り直される）
     old: dict[str, Any]
     ctx: Any = None
     lunch: Any = None
     scoped_replace: bool = False
-    included: dict[str, str] = field(default_factory=dict)
+    included: dict[str, Any] = field(default_factory=dict)
     consent: bool = False
     specs: list[tuple[PlanEditOp, EditSpec]] = field(default_factory=list)
     valid: list[PlanEditOp] = field(default_factory=list)
@@ -597,7 +597,8 @@ def _time_condition(run: _EditRun, op) -> bool:
     resolved_time = parse_time_text(time_phrase, sun_times(run.st.conditions.visit_date.value or now.date()))
     if key == 'end' and resolved_time and resolved_time[1] is None and resolved_time[0] is not None:
         time_phrase = 'until ' + clock(resolved_time[0])
-    apply_time_texts(PlanDayArgs(**{key + '_text': time_phrase}), applied, now.date(), now.hour*60+now.minute, lambda k, value: _set_condition(run, applied, k, value), lang=lang)
+    day_args: dict[str, Any] = {key + '_text': time_phrase}
+    apply_time_texts(PlanDayArgs(**day_args), applied, now.date(), now.hour*60+now.minute, lambda k, value: _set_condition(run, applied, k, value), lang=lang)
     if applied.warnings and any(x.startswith('start_time:') for x in applied.dropped):
         run.failures.append({'op': op.op, 'reason': 'start_early'})
         return False
