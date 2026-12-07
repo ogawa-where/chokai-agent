@@ -9,7 +9,7 @@ from test_destination import DAY, NOW, D, plan, ready
 from test_planning_edit_engine import run, setup
 
 from app.crud.repos_memory import MemoryRepos
-from app.usecases import conversations
+from app.usecases import conversations, turn_prep
 from app.usecases.plan_day import PlanDayArgs, PlanTurn, is_question, run_plan_day
 from app.usecases.planning.edit_ops import ops_from_text
 from app.usecases.planning.origin import destination_phrase, stated_destination, stated_origin
@@ -105,7 +105,7 @@ def test_stored_message_stays_raw():
         repos = MemoryRepos()
         user = await repos.create_user('punct', '試験', 'ja')
         raw = '到着を羽後本荘駅にしてください．'
-        prep = await conversations.prepare_turn(repos, user, None, raw, datetime.now(UTC))
+        prep = await turn_prep.prepare_turn(repos, user, None, raw, datetime.now(UTC))
         saved = await repos.list_messages(prep.conversation.id)
         assert saved[-1].content == raw
     asyncio.run(go())

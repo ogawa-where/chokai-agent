@@ -19,7 +19,7 @@ from app.crud.repos_memory import MemoryRepos
 from app.main import create_app
 from app.routers import chat as chat_router
 from app.schemas.plan import PlanAction, PlanPayload
-from app.usecases import conversations, saved_plans
+from app.usecases import conversations, plan_action, saved_plans, snapshot_store
 from app.usecases.planning.engine import attach_dismissed, plan
 from app.usecases.planning.preferences import ActionError, apply_action
 from tests.planning_fakes import NOW, fair, rain, state
@@ -56,7 +56,7 @@ def weather(monkeypatch):
     async def fake_build_plan(st, action=None, *, now=None, settings=None, lang="ja"):
         return attach_dismissed(plan(st, NOW, box["w"], action, data=data), data)
 
-    monkeypatch.setattr(conversations, "build_plan", fake_build_plan)
+    monkeypatch.setattr(plan_action, "build_plan", fake_build_plan)
     return box
 
 
@@ -185,7 +185,7 @@ def test_undo_without_any_snapshot_is_422(client, repos, weather):
 
 
 def test_apply_action_rejects_undo():
-    """undo は usecase（conversations.apply_plan_action）で先に捌く。apply_action まで来たら不正。"""
+    """undo は usecase（plan_action.apply_plan_action）で先に捌く。apply_action まで来たら不正。"""
     with pytest.raises(ActionError):
         apply_action(state(DAY), PlanAction(kind="undo"), today=DAY, data=get_planning_data(),
                      current_area=None, current_slots={})
@@ -238,14 +238,14 @@ def test_previous_state_skips_undo_rows(repos):
         p = PlanPayload(status="ok", plan_state=state(DAY))
         d = p.model_dump(mode="json")
         a = await repos.add_snapshot(conv.id, d, {"tag": "a"}, None, "chat", None)
-        assert await conversations.previous_state(repos, conv.id) is None
+        assert await snapshot_store.previous_state(repos, conv.id) is None
         b = await repos.add_snapshot(conv.id, d, {"tag": "b"}, None, "plan", None)
-        got = await conversations.previous_state(repos, conv.id)
+        got = await snapshot_store.previous_state(repos, conv.id)
         assert got is not None and got[1] == a.id
         u = await repos.add_snapshot(conv.id, d, {"tag": "a"}, None, "undo", b.id)
-        assert await conversations.previous_state(repos, conv.id) is None
+        assert await snapshot_store.previous_state(repos, conv.id) is None
         c = await repos.add_snapshot(conv.id, d, {"tag": "c"}, None, "plan", None)
-        got = await conversations.previous_state(repos, conv.id)
+        got = await snapshot_store.previous_state(repos, conv.id)
         assert got is not None and got[1] == a.id  # u は a と同じもの（b を戻した）
         assert c.seq == 4
     run(go())
@@ -499,7 +499,7 @@ def test_previous_state_skips_need_date_between_ok_rows(repos):
         first = await repos.add_snapshot(conv.id, ok, {"tag": "first"}, None, "chat", None)
         await repos.add_snapshot(conv.id, pending, {"tag": "question"}, None, "chat", None)
         await repos.add_snapshot(conv.id, ok, {"tag": "second"}, None, "plan", None)
-        assert await conversations.previous_state(repos, conv.id) == (ok["plan_state"], first.id)
+        assert await snapshot_store.previous_state(repos, conv.id) == (ok["plan_state"], first.id)
     run(go())
 
 

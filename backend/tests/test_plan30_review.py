@@ -6,7 +6,7 @@ import pytest
 
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import PlanAction, PlanPayload, Question
-from app.usecases import conversations
+from app.usecases import conversations, plan_action, snapshot_store, turn_prep
 from app.usecases.llm_profile import message_meta
 from app.usecases.plan_day import PlanDayArgs, PlanTurn, pending_question_text, plan_answer_text, run_plan_day
 from app.usecases.planning.engine import plan
@@ -29,14 +29,14 @@ def test_question_dedupe_and_prepare_order():
         u = await r.create_user('review', 'User', 'ja')
         c = await r.create_conversation(u.id, 'Trip')
         p = PlanPayload(status='need_date', plan_state=state(None), notes=['元滝ですね。行く日を教えてください'])
-        await conversations._save_snapshot(r, u.id, c.id, p, 'chat', None, None)
-        prep = await conversations.prepare_turn(r, u, c.id, '明日', NOW)
+        await snapshot_store.save_snapshot(r, u.id, c.id, p, 'chat', None, None)
+        prep = await turn_prep.prepare_turn(r, u, c.id, '明日', NOW)
         rows = await r.list_messages(c.id)
         assert [m.role for m in rows] == ['assistant', 'user']
         assert prep.question_message == rows[0].content
         assert rows[0].meta == {'kind': 'plan_question', **message_meta()}
         await r.add_message(c.id, 'assistant', plan_answer_text(p).rstrip('。.'), {})
-        assert await conversations.persist_pending_question(r, c.id, p, 'ja') is None
+        assert await turn_prep.persist_pending_question(r, c.id, p, 'ja') is None
     asyncio.run(check())
 
 
@@ -44,15 +44,15 @@ def test_question_dedupe_and_prepare_order():
 def test_action_messages_and_order(monkeypatch, lang):
     async def build(st, action=None, **kwargs):
         return plan(st, NOW, fair(DAY), action, data=D, lang=lang)
-    monkeypatch.setattr(conversations, 'build_plan', build)
+    monkeypatch.setattr(plan_action, 'build_plan', build)
     async def check():
         r = MemoryRepos()
         u = await r.create_user('review', 'User', lang)
         c = await r.create_conversation(u.id, 'Trip')
         st = state(DAY, start_time=600)
         p = PlanPayload(status='need_time', plan_state=st)
-        await conversations._save_snapshot(r, u.id, c.id, p, 'chat', None, None)
-        result = await conversations.apply_plan_action(r, u, c.id, None, NOW, lang=lang, answer='10:00')
+        await snapshot_store.save_snapshot(r, u.id, c.id, p, 'chat', None, None)
+        result = await plan_action.apply_plan_action(r, u, c.id, None, NOW, lang=lang, answer='10:00')
         assert result.question_message == pending_question_text(p, lang)
         assert result.reply_message == plan_answer_text(result.payload, lang=lang)
         rows = await r.list_messages(c.id)
@@ -127,7 +127,7 @@ def test_turn_event_carries_inserted_question(monkeypatch, text):
     async def check():
         r = MemoryRepos()
         u = await r.create_user('sse-review', 'User', 'ja')
-        prep = await conversations.prepare_turn(r, u, None, '明日', NOW)
+        prep = await turn_prep.prepare_turn(r, u, None, '明日', NOW)
         prep.question_message = text
         stream = chat._sse_stream(r, prep, Settings())
         import json
@@ -143,14 +143,14 @@ def test_turn_event_carries_inserted_question(monkeypatch, text):
 def test_no_answer_action_does_not_persist_question_or_reply(monkeypatch):
     async def build(st, action=None, **kwargs):
         return plan(st, NOW, fair(DAY), action, data=D)
-    monkeypatch.setattr(conversations, 'build_plan', build)
+    monkeypatch.setattr(plan_action, 'build_plan', build)
     async def check():
         r = MemoryRepos()
         u = await r.create_user('no-answer', 'User', 'ja')
         c = await r.create_conversation(u.id, 'Trip')
         p = PlanPayload(status='need_time', plan_state=state(DAY, start_time=600))
-        await conversations._save_snapshot(r, u.id, c.id, p, 'chat', None, None)
-        result = await conversations.apply_plan_action(r, u, c.id, None, NOW)
+        await snapshot_store.save_snapshot(r, u.id, c.id, p, 'chat', None, None)
+        result = await plan_action.apply_plan_action(r, u, c.id, None, NOW)
         assert result.question_message is None and result.reply_message is None
         assert not any(m.meta.get('kind') in ('plan_question', 'plan_reply') for m in await r.list_messages(c.id))
     asyncio.run(check())

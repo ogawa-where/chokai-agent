@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from functools import lru_cache
@@ -38,6 +39,23 @@ class ChatLease:
                 await asyncio.wait_for(self.changed.wait(), max(0, self.deadline - monotonic()))
             except TimeoutError:
                 self.release()
+                raise ChatCapacity() from None
+
+    async def queue_positions(self) -> AsyncGenerator[int, None]:
+        """順番待ちの間、位置が変わるたびにその位置（前に何人いるか）を返す。枠が取れたら終わる。
+
+        /chat・/plan の SSE が `queue` イベントにするための待ち方（wait は位置を返さない）。待つ前に changed を落として
+        から位置を返し、返した後（受け取る側が処理する間に枠が取れうる）にもう一度 active を見てから待つ。
+        期限（deadline）を超えたら ChatCapacity。枠は解放しない（呼び出し側が release する）。
+        """
+        while not self.active:
+            self.changed.clear()
+            yield self.position
+            if self.active:
+                break
+            try:
+                await asyncio.wait_for(self.changed.wait(), max(0, self.deadline - monotonic()))
+            except TimeoutError:
                 raise ChatCapacity() from None
 
     def release(self):

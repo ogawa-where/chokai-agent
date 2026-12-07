@@ -133,20 +133,20 @@ def test_addon_snapshot_events_once_and_roundtrip():
     import asyncio
 
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases.conversations import _save_snapshot
+    from app.usecases.snapshot_store import save_snapshot
     async def run():
         repos = MemoryRepos()
         user = await repos.create_user('plan37', 'User', 'ja')
         conv = await repos.create_conversation(user.id, 'Trip')
         p = call(initial(['rest', 'view']))
-        await _save_snapshot(repos, user.id, conv.id, p, 'chat', None, None)
+        await save_snapshot(repos, user.id, conv.id, p, 'chat', None, None)
         event = next(e for e in repos._events if e.kind == 'addon_offered')
         assert event.data == {'activity_id': p.addon_offer.activity_id, 'spare_minutes': p.addon_offer.spare_minutes}
         added = call(p.plan_state, p.addon_offer.action)
-        saved = await _save_snapshot(repos, user.id, conv.id, added, 'plan', p.addon_offer.action, None)
+        saved = await save_snapshot(repos, user.id, conv.id, added, 'plan', p.addon_offer.action, None)
         from app.schemas.plan import PlanPayload
         assert PlanPayload.model_validate(saved.payload).plan_state.day.addon == p.addon_offer.activity_id
-        await _save_snapshot(repos, user.id, conv.id, call(added.plan_state), 'plan', PlanAction(kind='recompute'), None)
+        await save_snapshot(repos, user.id, conv.id, call(added.plan_state), 'plan', PlanAction(kind='recompute'), None)
         events = [e for e in repos._events if e.kind == 'addon_added']
         assert len(events) == 1 and events[0].data == {'activity_id': p.addon_offer.activity_id}
     asyncio.run(run())
@@ -155,18 +155,18 @@ def test_addon_snapshot_events_once_and_roundtrip():
 def test_broken_previous_slots_only_warn_when_saving_addon_events(caplog):
     """前の snapshot の slots が壊れていても、回数・追加のイベントの組み立ての例外は warning で捕まえて保存は成功する。"""
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases.conversations import _save_snapshot
+    from app.usecases.snapshot_store import save_snapshot
 
     async def run():
         repos = MemoryRepos()
         user = await repos.create_user('plan37b', 'User', 'ja')
         conv = await repos.create_conversation(user.id, 'Trip')
         p = call(initial(['rest', 'view']))
-        first = await _save_snapshot(repos, user.id, conv.id, p, 'chat', None, None)
+        first = await save_snapshot(repos, user.id, conv.id, p, 'chat', None, None)
         repos._snapshots[first.id].payload.update(status='need_date', slots=[None])
         added = call(p.plan_state, p.addon_offer.action)
         with caplog.at_level('WARNING'):
-            saved = await _save_snapshot(repos, user.id, conv.id, added, 'plan', p.addon_offer.action, None)
+            saved = await save_snapshot(repos, user.id, conv.id, added, 'plan', p.addon_offer.action, None)
         assert saved.id != first.id
         assert any('activity count event write failed' in r.message for r in caplog.records)
         assert [e.kind for e in repos._events if e.kind == 'addon_added'] == []

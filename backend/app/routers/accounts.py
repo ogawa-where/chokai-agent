@@ -14,7 +14,7 @@ from app.routers._deps import SESSION_COOKIE, CurrentUser, current_session, utcn
 from app.routers._errors import ApiError, errors
 from app.schemas.accounts import LangRequest, LoginRequest, MeResponse, RegisterRequest, RegisterResponse
 from app.schemas.plan import InterestTag
-from app.usecases import accounts
+from app.usecases import accounts, user_preferences
 from app.usecases.i18n import t
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -86,7 +86,7 @@ async def put_interests(user: CurrentUser,
 
     本文は {tags: list[InterestTag]}。知らないタグは 422。
     """
-    await accounts.set_onboarding_interests(get_repos(), user.id, list(tags))
+    await user_preferences.set_onboarding_interests(get_repos(), user.id, list(tags))
     return Response(status_code=204)
 
 

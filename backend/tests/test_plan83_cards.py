@@ -10,7 +10,7 @@ from app.core.settings import Settings
 from app.crud.repos_memory import MemoryRepos
 from app.routers import chat as chat_router
 from app.schemas.weather import DayForecast, WarningItem, WeatherContext
-from app.usecases import accounts, conversations
+from app.usecases import accounts, conversations, turn_prep
 from app.usecases.answer_cards import activity_cards, turn_cards
 from app.usecases.forecast import forecast_result
 from app.usecases.plan_day import PlanTurn
@@ -106,7 +106,7 @@ async def test_cards_in_done_and_saved_meta(monkeypatch):
     repos = MemoryRepos()
     now = datetime.now(UTC)
     user, _ = await accounts.register(repos, 'Researcher', 'ja', now)
-    prep = await conversations.prepare_turn(repos, user, None, '今日の天気は？', now)
+    prep = await turn_prep.prepare_turn(repos, user, None, '今日の天気は？', now)
     chunks = [c async for c in chat_router._sse_stream(repos, prep, Settings())]
     done = json.loads(chunks[-1].split('data: ', 1)[1])
     assert done['cards'][0]['weather'] == '晴れ'
@@ -124,7 +124,7 @@ async def test_activity_card_saved_for_question_turn(monkeypatch):
     repos = MemoryRepos()
     now = datetime.now(UTC)
     user, _ = await accounts.register(repos, 'Researcher', 'ja', now)
-    prep = await conversations.prepare_turn(repos, user, None, '元滝ってどんなところ？', now)
+    prep = await turn_prep.prepare_turn(repos, user, None, '元滝ってどんなところ？', now)
     [c async for c in chat_router._sse_stream(repos, prep, Settings())]
     saved = await repos.list_messages(prep.conversation.id)
     [card] = saved[-1].meta['cards']

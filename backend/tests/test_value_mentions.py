@@ -6,7 +6,7 @@ import pytest
 
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import PlanAction, PlanPayload
-from app.usecases import conversations
+from app.usecases import conversations, snapshot_store, turn_prep
 from app.usecases.chat_turn import stream_chat_turn
 from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day, value_mentions
 from app.usecases.planning.engine import plan
@@ -64,8 +64,8 @@ async def test_typed_answer_no_llm_and_transcript(monkeypatch, lang, text, choic
     conv = await repos.create_conversation(user.id, 'Test')
     shown = await run_plan_day(PlanDayArgs(), PlanTurn(user_text="鳥海山に行きたい",
         now=NOW, weather=fair(DAY), intake_questions=True, offer_options=True, lang=lang))
-    await conversations._save_snapshot(repos, user.id, conv.id, shown, 'chat', None, None)
-    prep = await conversations.prepare_turn(repos, user, conv.id, text, NOW)
+    await snapshot_store.save_snapshot(repos, user.id, conv.id, shown, 'chat', None, None)
+    prep = await turn_prep.prepare_turn(repos, user, conv.id, text, NOW)
     turn = PlanTurn(plan_payload=prep.plan_payload, plan_state=prep.plan_state,
                     user_text=text, lang=lang, now=NOW, weather=fair(DAY))
     expected_state = prep.plan_state.model_copy(deep=True)
@@ -80,8 +80,8 @@ async def test_typed_answer_no_llm_and_transcript(monkeypatch, lang, text, choic
     assert payload.plan_state.chosen_values == expected.plan_state.chosen_values
     if '嫌' in text:
         assert payload.plan_state.values['rest'].mean < 0
-    await conversations.record_plan(repos, prep, payload, 'chat')
-    await conversations.record_answer(repos, prep, events[1]['data']['text'], {})
+    await turn_prep.record_plan(repos, prep, payload, 'chat')
+    await turn_prep.record_answer(repos, prep, events[1]['data']['text'], {})
     messages = await repos.list_messages(conv.id)
     assert [m.role for m in messages] == ['assistant', 'user', 'assistant']
     assert messages[1].content == text

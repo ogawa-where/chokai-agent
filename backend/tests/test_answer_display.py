@@ -7,7 +7,7 @@ from langchain_core.messages import AIMessageChunk
 from app.core.settings import Settings
 from app.crud.repos_memory import MemoryRepos
 from app.routers import chat as chat_router
-from app.usecases import accounts, chat_turn, conversations
+from app.usecases import accounts, chat_turn, conversations, turn_prep
 from app.usecases.answer_display import clean_english_answer
 from app.usecases.chat_turn import answer_repair
 
@@ -58,7 +58,7 @@ async def test_final_display_and_saved_answer_cleaned_after_checks(monkeypatch, 
     repos = MemoryRepos()
     now = datetime.now(UTC)
     user, _ = await accounts.register(repos, 'Researcher', user_lang, now)
-    prep = await conversations.prepare_turn(repos, user, None, 'What is Maruike-sama like?', now)
+    prep = await turn_prep.prepare_turn(repos, user, None, 'What is Maruike-sama like?', now)
     chunks = [chunk async for chunk in chat_router._sse_stream(
         repos, prep, Settings(caveats_enabled=False))]
     events = [json.loads(chunk.split('data: ', 1)[1]) for chunk in chunks]
