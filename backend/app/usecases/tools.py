@@ -11,7 +11,7 @@
 実文と同期させること。
 
 ターン状態（既出チャンク・呼び出し回数・残り予算）は `ToolContext` を
-contextvar で渡す。crud 層はターンを知らず（ステートレス）、LangGraph の
+contextvar で渡す。catalog 層（知識の検索）はターンを知らず（ステートレス）、LangGraph の
 ノードがコンテキストを張る（03編 §3）。
 """
 from __future__ import annotations
@@ -127,7 +127,7 @@ def current_context() -> ToolContext:
 
 
 def chunk_id(hit: SearchHit) -> str:
-    """チャンクの同一性キー（既出判定用）。crud 層は id を持たないのでここで導出する。"""
+    """チャンクの同一性キー（既出判定用）。catalog 層は id を持たないのでここで導出する。"""
     raw = f"{hit.doc}|{'>'.join(hit.heading_path)}|{hit.chunk_text}"
     return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:12]
 
@@ -854,7 +854,7 @@ def search_knowledge(queries: list[str], top_k: int | None = None) -> str:
     settings = ctx.settings
     default_k = settings.top_k_retry if ctx.is_retry else settings.top_k_default
     # 既定より小さい値は無視する（モデルが top_k=1 のような値を入れて必要なヒットを
-    # 落とすことがある。上限側は crud 層が丸める）
+    # 落とすことがある。上限側は catalog 層が丸める）
     top_k = max(top_k, default_k) if top_k else default_k
     if ctx.per_query_top_k:
         return _search_each(ctx, list(queries), ctx.per_query_top_k)

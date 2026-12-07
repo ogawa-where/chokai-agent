@@ -1,8 +1,8 @@
 """起動時初期化（core層）。インデックス構築・モデルロード・DB 移行を1プロセス1回に固定し、共有物を配る。
 
-core 層は名目上は crud・usecases の下だが、この module は実質「組み立て役」で、crud の
-KnowledgeStore・activity_store・Repos（と db.get_repos）を import して、プロセスで1つの
-インスタンスを持つ（core→crud の向きはここと build_index.py に集まる）。移動はしていない。
+core 層は名目上は crud・usecases の下だが、この module は実質「組み立て役」で、catalog の
+KnowledgeStore・activity_store と crud の Repos（と db.get_repos）を import して、プロセスで1つの
+インスタンスを持つ（core→catalog・crud の向きはここと build_index.py に集まる）。移動はしていない。
 
 - 検索ナレッジ: init_knowledge_store / get_knowledge_store（usecases 層のツールが使う）
 - 計画データ: init_planning_data / data_freshness
@@ -85,7 +85,7 @@ def init_planning_data(settings: Settings | None = None) -> PlanningData:
 
 
 def data_freshness() -> DataFreshness:
-    """/health の data。日付ごとに1回だけ計算する（crud 層のキャッシュ）。"""
+    """/health の data。日付ごとに1回だけ計算する（catalog 層のキャッシュ）。"""
     return get_data_freshness()
 
 
