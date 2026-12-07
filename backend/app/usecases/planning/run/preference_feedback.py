@@ -1,4 +1,4 @@
-"""Conversational preferences: deterministic recognition, state mapping and reply."""
+"""会話での好みの言い直し：決定的な認識・状態への反映・返答と、条件の言い直しで組み直す（rebuild_preferences）。"""
 import re
 from datetime import datetime
 

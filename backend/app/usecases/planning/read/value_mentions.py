@@ -1,4 +1,4 @@
-"""発話から「何を大切にしたいか」（価値）の語を読む。聞き返し・状態への反映は value_answers。
+"""発話から「何を大切にしたいか」（価値）の語を読む。聞き返し・状態への反映は run/pending_answers.py。
 """
 from __future__ import annotations
 

@@ -161,7 +161,7 @@ def normalize_punctuation(text: Any) -> Any:
 
 
 # run_plan_day と同じ形の呼び出し。聞き取りの答えの後処理が、条件を当てた turn で組み直しを呼び戻すために受け取る
-# （intake_turn が run_plan_day を import しないで済むように、run_plan_day 側から渡す）
+# （run/pending_answers.py が run_plan_day を import しないで済むように、run_plan_day 側から渡す）
 Replan = Callable[[PlanDayArgs, 'PlanTurn', 'Settings | None'], Awaitable[PlanPayload]]
 
 

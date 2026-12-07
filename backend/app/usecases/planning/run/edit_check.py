@@ -1,4 +1,5 @@
-"""表示中のプランへの直し。試し組みで成立した案だけを返す。"""
+"""表示中のプランへの直しの検査：EditSpec から試し組みの状態を作り（_prepare）、直しが成立したかを確かめる（edit_satisfied）。
+実行は run/plan_edit.py。"""
 
 from app.schemas.plan import Dismissed, PlanAction
 from app.usecases.planning.apply.preferences import apply_action

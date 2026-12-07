@@ -8,9 +8,9 @@
   E06 あがりこ大王を訪ねる → 中島台はクマの出る時期（15編 9.1、GATE-BEAR-2）
 
 選び方（LLM は使わない。文は gate_rules.json の what・do をそのまま使い、言い換えない）:
-  1. 問いの場所: 場所名・別称（aliases.json）・見どころ（plan_day._AREA_LANDMARKS）・読みで場所を引く。
+  1. 問いの場所: 場所名・別称（aliases.json）・見どころ（planning/read/area_mentions.py の AREA_LANDMARKS）・読みで場所を引く。
      英語の問いは、15編 12章の英語表記と EN_PLACE_ALIASES（ローマ字表記）で日本語の語にしてから引く。
-     無ければ plan_day.area_mention（場所が1つの地域だけ）、placeless.associated_place の順に見る
+     無ければ planning の area_mention（read/area_mentions.py。場所が1つの地域だけ）、placeless.associated_place の順に見る
   2. 問いの行為・話題: 一人・早朝・子ども・カヌー・日帰り・登山・湿原や森・雪・クマ・電波の語（英語の語は *_EN）
   3. その場所の体験の gating_rule_ids（添える規則）と、行為の語・場所の zone・今の月で規則を選ぶ（CATALOG）
   4. 行く・する話でなければ（歴史・由来・数値だけの問い）出さない
@@ -434,7 +434,7 @@ _TERMS_CACHE: dict[int, tuple[object, dict[str, str]]] = {}
 
 
 def _site_terms(data) -> dict[str, str]:
-    """照合用の語（plan_day._fold 済み）→ 場所 id。2か所以上に出る語・一般的すぎる語は使わない。"""
+    """照合用の語（planning/read/matching.py の fold 済み）→ 場所 id。2か所以上に出る語・一般的すぎる語は使わない。"""
     hit = _TERMS_CACHE.get(id(data))
     if hit is not None and hit[0] is data:
         return hit[1]

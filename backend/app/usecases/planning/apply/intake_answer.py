@@ -1,4 +1,5 @@
-"""Offline intake answers. Unknown clauses and factual questions stay with the agent."""
+"""聞き取りの自由な答え（LLM なし）を読んで状態へ当てる。読めない句・事実の問いはエージェントへ回す。
+組み直しは run_plan_day を replan として受け取って呼ぶ（run/pending_answers.py が渡す）。"""
 import re
 import unicodedata
 from datetime import datetime
