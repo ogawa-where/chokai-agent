@@ -52,11 +52,14 @@ def test_polarity_and_pace(text, expected):
     ('ja', 'のんびりは嫌、歴史を学びたい', 'learn'),
 ])
 async def test_typed_answer_no_llm_and_transcript(monkeypatch, lang, text, choice):
+    from app.usecases.chat_turn import models
+
     from app.usecases import chat_turn
+    from app.usecases.chat_turn import agent_graph
     def forbidden(*args, **kwargs):
         raise AssertionError('Recognized answer must not construct or call an LLM')
-    monkeypatch.setattr(chat_turn, 'build_graph', forbidden)
-    monkeypatch.setattr(chat_turn, 'build_llm', forbidden)
+    monkeypatch.setattr(agent_graph, 'build_graph', forbidden)
+    monkeypatch.setattr(models, 'build_llm', forbidden)
     repos = MemoryRepos()
     user = await repos.create_user('typed-values', 'Test', lang)
     conv = await repos.create_conversation(user.id, 'Test')
@@ -104,12 +107,15 @@ def test_unrecognized_or_dislike_only_does_not_skip_question(text):
 ])
 @pytest.mark.asyncio
 async def test_mixed_value_answer_reaches_llm_path(monkeypatch, text):
+    from app.usecases.chat_turn import models
+
     from app.usecases import chat_turn
+    from app.usecases.chat_turn import agent_graph
     class ReachedGraph(Exception):
         pass
     def reached(*args, **kwargs):
         raise ReachedGraph
-    monkeypatch.setattr(chat_turn, 'build_graph', reached)
+    monkeypatch.setattr(agent_graph, 'build_graph', reached)
     shown = await run_plan_day(PlanDayArgs(), PlanTurn(user_text='鳥海山に行きたい',
         now=NOW, weather=fair(DAY), intake_questions=True, offer_options=True))
     turn = PlanTurn(plan_payload=shown, user_text=text, now=NOW)

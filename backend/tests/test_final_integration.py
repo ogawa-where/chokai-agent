@@ -28,19 +28,15 @@ from app.usecases.answer_check import (
     split_sentences,
 )
 from app.usecases.caveats import render_caveats, required_caveats
-from app.usecases.chat_turn import (
-    BUDGET_INSTRUCTION_EN,
-    EMPTY_ANSWER,
-    EMPTY_ANSWER_EN,
-    NO_GROUNDED_ANSWER_EN,
-    repair_turn_answer,
-)
+from app.usecases.chat_turn.answer_repair import repair_turn_answer
+from app.usecases.chat_turn.constants import EMPTY_ANSWER, EMPTY_ANSWER_EN, NO_GROUNDED_ANSWER_EN
 from app.usecases.contact_check import fix_contacts
 from app.usecases.lang import EN, JA, answer_language, language_block, text_language
 from app.usecases.placeless import PlacelessHint, asks_back
 from app.usecases.plan_day import PlanTurn
 from app.usecases.planning.dates import JST
 from app.usecases.prompts import SYSTEM_PROMPT
+from app.usecases.prompts.answer import BUDGET_INSTRUCTION_EN
 from app.usecases.tools import ToolContext, rare_terms
 from tests.chat_fakes import ScriptedChatModel, collect, kinds, only
 from tests.planning_fakes import NOW, fair
@@ -210,10 +206,10 @@ async def test_no_caveat_without_a_search():
 
 @pytest.mark.asyncio
 async def test_no_caveat_on_the_placeless_clarification_turn():
-    from app.usecases.chat_turn import _caveats_apply
+    from app.usecases.chat_turn.caveat_notes import caveats_apply
     hint = PlacelessHint(topic="トイレ", places=["獅子ヶ鼻湿原", "鉾立"])
-    assert not _caveats_apply("一人で散策するけどトイレはどこ？", ["search_knowledge"], hint, [], Settings())
-    assert _caveats_apply(S044, ["search_knowledge"], None, [], Settings())
+    assert not caveats_apply("一人で散策するけどトイレはどこ？", ["search_knowledge"], hint, [], Settings())
+    assert caveats_apply(S044, ["search_knowledge"], None, [], Settings())
 
 
 def test_caveats_render_in_english(data):
@@ -395,6 +391,6 @@ def test_store_keeps_low_hits_on_no_hit():
 
 
 def test_english_turn_block_uses_materials_wording():
-    from app.usecases.chat_turn import english_turn_block
+    from app.usecases.chat_turn.prompt_blocks import english_turn_block
 
     assert "I couldn't confirm this in the materials I have" in english_turn_block()

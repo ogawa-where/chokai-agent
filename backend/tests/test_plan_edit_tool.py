@@ -7,7 +7,9 @@ import pytest
 from app.core.settings import Settings
 from app.schemas.plan import PlanPayload, PlanState
 from app.usecases import plan_edit_tool as edits
-from app.usecases.chat_turn import build_graph, edit_requested, initial_state, stream_chat_turn
+from app.usecases.chat_turn import edit_requested, stream_chat_turn
+from app.usecases.chat_turn.agent_graph import build_graph
+from app.usecases.chat_turn.graph_state import initial_state
 from app.usecases.plan_day import PlanTurn
 from app.usecases.tools import TOOLS, ToolContext, use_tool_context
 from tests.chat_fakes import ScriptedChatModel

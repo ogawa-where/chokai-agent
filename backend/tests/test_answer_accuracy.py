@@ -27,7 +27,7 @@ from app.usecases.answer_check import (
     repair_deterministic,
     scoped_phones,
 )
-from app.usecases.chat_turn import foothill_stop_level, region_scope, subject_sites
+from app.usecases.chat_turn.sources import foothill_stop_level, region_scope, subject_sites
 from app.usecases.tools import recheck_lines, recheck_topic_terms
 from tests.chat_fakes import ScriptedChatModel, collect, kinds, only
 from tests.test_tools import FakeStore, hit
@@ -269,7 +269,7 @@ def test_s043_foothill_level_is_corrected(groups):
 
 
 def test_recheck_needed_respects_the_call_budget_and_the_char_slack():
-    from app.usecases.chat_turn import RECHECK_CHAR_SLACK, recheck_needed
+    from app.usecases.chat_turn.recheck import RECHECK_CHAR_SLACK, recheck_needed
 
     settings = Settings()
     budget = settings.turn_budget_chars
@@ -300,20 +300,21 @@ def test_recheck_terms_exclude_materials_wording():
 @pytest.mark.parametrize('question', [S005_Q, 'Are there toilets at Mototaki?'])
 def test_recheck_reuses_identical_search_but_still_checks_original_lines(monkeypatch, question):
     from app.usecases import chat_turn
+    from app.usecases.chat_turn import recheck
     settings = Settings()
     calls = []
-    monkeypatch.setattr(chat_turn, 'recheck_lines', lambda *a, **kw: calls.append('lines') or [{'line': 'new evidence'}])
-    monkeypatch.setattr(chat_turn, 'recheck_topic_terms', lambda *a, **kw: (['トイレ'], ['トイレ']))
-    monkeypatch.setattr(chat_turn, 'recheck_search_hits', lambda *a, **kw: calls.append('search') or [])
+    monkeypatch.setattr(recheck, 'recheck_lines', lambda *a, **kw: calls.append('lines') or [{'line': 'new evidence'}])
+    monkeypatch.setattr(recheck, 'recheck_topic_terms', lambda *a, **kw: (['トイレ'], ['トイレ']))
+    monkeypatch.setattr(recheck, 'recheck_search_hits', lambda *a, **kw: calls.append('search') or [])
     sources = [json.dumps({'queries': [question], 'hits': [{'chunk_text': 'old evidence'}]})]
-    rc = chat_turn.run_recheck(question, ['確認できませんでした。'], sources, settings, None)
+    rc = recheck.run_recheck(question, ['確認できませんでした。'], sources, settings, None)
     assert calls == ['lines']
     assert rc.new_items == 1
     assert [c['name'] for c in rc.calls] == ['grep_knowledge']
     # Failed retrieval must be retried; a differently phrased query remains useful.
     for source in [{'queries': [question], 'hits': [], 'error': 'failed'}, {'queries': ['other query'], 'hits': []}]:
         calls.clear()
-        rc = chat_turn.run_recheck(question, ['確認できませんでした。'], [json.dumps(source)], settings, None)
+        rc = recheck.run_recheck(question, ['確認できませんでした。'], [json.dumps(source)], settings, None)
         assert calls == ['lines', 'search']
 
 @pytest.mark.asyncio

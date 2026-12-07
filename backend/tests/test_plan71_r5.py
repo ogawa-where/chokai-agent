@@ -86,10 +86,10 @@ def test_not_boundary(text):
 
 
 def test_claim_without_change_is_replaced():
-    from app.usecases.chat_turn import _CLAIMS_CHANGE
-    assert _CLAIMS_CHANGE.search('温泉を最後に並べ直します。')
-    assert _CLAIMS_CHANGE.search("I'll move the hot spring to the end.")
-    assert not _CLAIMS_CHANGE.search('最後はもう眺海の湯（温泉）です。')
+    from app.usecases.chat_turn.edit_cues import CLAIMS_CHANGE
+    assert CLAIMS_CHANGE.search('温泉を最後に並べ直します。')
+    assert CLAIMS_CHANGE.search("I'll move the hot spring to the end.")
+    assert not CLAIMS_CHANGE.search('最後はもう眺海の湯（温泉）です。')
 
 
 @pytest.mark.asyncio
@@ -97,12 +97,12 @@ def test_claim_without_change_is_replaced():
 async def test_bubble_through_plan_day(lang, text):
     """実機の入口（plan_day）でも、記録された「もう最後です」の文が返事になり、外す・並べ直すと言わない。"""
     from app.core.settings import Settings
-    from app.usecases.chat_turn import _chat_plan_text
+    from app.usecases.chat_turn.plan_narration import chat_plan_text
     shown = with_second_bath(lang)
     tr = turn(shown, text, lang)
     out = await p.run_plan_day(p.PlanDayArgs(), tr, Settings())
     assert tr.latest is out and out.slots == shown.slots
-    bubble = _chat_plan_text(out, tr, Settings())
+    bubble = chat_plan_text(out, tr, Settings())
     assert ('最後はもう' if lang == 'ja' else 'already') in bubble
     for bad in ('外しました', '並べ直', 'Removed', 'reorder'):
         assert bad not in bubble
@@ -112,13 +112,13 @@ async def test_bubble_through_plan_day(lang, text):
 @pytest.mark.parametrize('lang,text', [('ja', 'やっぱ温泉なしで'), ('en', 'no hot springs, please skip them')])
 async def test_absent_removal_through_plan_day(lang, text):
     from app.core.settings import Settings
-    from app.usecases.chat_turn import _chat_plan_text
+    from app.usecases.chat_turn.plan_narration import chat_plan_text
     shown = run(setup(540), lang)
     shown.slots = [s for s in shown.slots if not (s.activity_id and D.activities[s.activity_id].primary_tag == 'onsen')]
     tr = turn(shown, text, lang)
     out = await p.run_plan_day(p.PlanDayArgs(), tr, Settings())
     assert tr.latest is out and out.slots == shown.slots and out.question is None
-    bubble = _chat_plan_text(out, tr, Settings())
+    bubble = chat_plan_text(out, tr, Settings())
     assert ('温泉はもう入っていません' if lang == 'ja' else 'no hot spring') in bubble
     assert '替える' not in bubble and 'Swap' not in bubble
 

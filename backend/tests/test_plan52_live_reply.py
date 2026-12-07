@@ -151,13 +151,13 @@ def test_context_restorable_evening_stop(researcher):
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_final_chat_pipeline_guards_offered_and_unchanged(monkeypatch, researcher, lang):
-    import app.usecases.chat_turn as chat
+    from app.usecases.chat_turn import plan_narration
     from app.usecases.planning.edit_ops import distinct_edit_reply
-    monkeypatch.setattr(chat, 'get_planning_data', lambda settings: D)
+    monkeypatch.setattr(plan_narration, 'get_planning_data', lambda settings: D)
     shown, wx = researcher
     p = edit(shown, wx, [PlanEditOp(op='set_lunch')], lang=lang)
     t = PlanTurn(plan_payload=shown, now=NOW, weather=wx, lang=lang, prev_assistant=p.change_note)
-    answer = chat._chat_plan_text(p, t, None)
+    answer = plan_narration.chat_plan_text(p, t, None)
     assert answer != p.change_note
     assert answer != ('Still, ' + p.change_note[:1].lower() + p.change_note[1:] if lang == 'en' else 'やはり、' + p.change_note)
     assert distinct_edit_reply('Ａ！', 'A', lang) != 'Ａ！'

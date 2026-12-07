@@ -169,11 +169,12 @@ def test_action_storage_is_canonical():
 async def test_english_fact_fallback(monkeypatch):
     from app.core.settings import Settings
     from app.usecases import chat_turn
+    from app.usecases.chat_turn import agent_graph, answer_repair
     from app.usecases.i18n import t
     async def repair(*args, **kwargs):
         return kwargs['empty_text'], ['phone']
-    monkeypatch.setattr(chat_turn, 'repair_turn_answer', repair)
-    text = await chat_turn._fact_paragraph('Phone: 0184-99-9999.', [], 'Phone?', [], None,
+    monkeypatch.setattr(answer_repair, 'repair_turn_answer', repair)
+    text = await answer_repair.fact_paragraph('Phone: 0184-99-9999.', [], 'Phone?', [], None,
                                            Settings(), lang='en')
     assert text == 'About Phone: ' + t('answer.fact_not_grounded', 'en')
 
@@ -369,6 +370,7 @@ async def test_starting_tool_budget_accounts_for_history(monkeypatch, base, hist
     from app.core.settings import Settings
     from app.schemas.chat import ChatMessage
     from app.usecases import chat_turn
+    from app.usecases.chat_turn import agent_graph, answer_repair
 
     class BudgetCaptured(Exception):
         pass
@@ -379,7 +381,7 @@ async def test_starting_tool_budget_accounts_for_history(monkeypatch, base, hist
         assert settings.turn_budget_chars == expected
         raise BudgetCaptured
 
-    monkeypatch.setattr(chat_turn, "build_graph", capture_graph)
+    monkeypatch.setattr(agent_graph, "build_graph", capture_graph)
     # 複数の履歴メッセージをすべて数え、共有設定自体は変更しない。
     messages = [ChatMessage(role="user", content="観" * (history_chars // 2)),
                 ChatMessage(role="assistant", content="答" * (history_chars - history_chars // 2))]

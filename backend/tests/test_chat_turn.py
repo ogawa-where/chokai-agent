@@ -15,13 +15,9 @@ from pydantic import Field, PrivateAttr
 
 from app.core.settings import Settings
 from app.schemas.knowledge import GrepMatch, GrepResult, SearchResult
-from app.usecases.chat_turn import (
-    AnswerStreamer,
-    _ToolTrace,
-    extract_citations,
-    stream_chat_turn,
-    summarize_tool_output,
-)
+from app.usecases.chat_turn import stream_chat_turn
+from app.usecases.chat_turn.answer_stream import AnswerStreamer
+from app.usecases.chat_turn.tool_trace import ToolTrace, extract_citations, summarize_tool_output
 from tests.chat_fakes import ANSWER, SEARCH_STEP, ScriptedChatModel, collect, kinds, only, store
 from tests.test_tools import FakeStore, hit
 
@@ -333,7 +329,7 @@ async def test_error_events_carry_a_stable_code(store):
 
 
 def test_citations_are_the_intersection_of_hits_and_the_answer():
-    trace = _ToolTrace()
+    trace = ToolTrace()
     trace.add("06_水環境と湧水.md", ["4. 主要湧水地", "4.3 丸池様"])
     trace.add("09_年間カレンダーと運行営業期間.md", ["5. 山小屋の開設期間"])
     cites = extract_citations("出典: 06_水環境と湧水.md > 4.3 丸池様 をご覧ください", trace)
@@ -346,7 +342,7 @@ def test_citations_are_the_intersection_of_hits_and_the_answer():
         "09_年間カレンダーと運行営業期間.md"]
 
     # 編名だけの言及なら、その編の最上位ヒット1件に絞る（無関係な見出しを並べない）
-    many = _ToolTrace()
+    many = ToolTrace()
     many.add("02_地形地質.md", ["1. 山体の規模と構造"])
     many.add("02_地形地質.md", ["未確認・要検証事項"])
     assert [c.heading_path for c in extract_citations("02_地形地質.md に記載", many)] == [
@@ -367,13 +363,13 @@ async def test_empty_answer_falls_back_to_fixed_message(store):
     llm = ScriptedChatModel(script=[{"content": "\n"}])  # 空白だけの本文＝実質空
     events = await collect(messages=[{"role": "user", "content": "15時に着いたけど入れる？"}],
                            llm=llm, settings=Settings(force_first_tool_call=False), store=store)
-    from app.usecases.chat_turn import EMPTY_ANSWER
+    from app.usecases.chat_turn.constants import EMPTY_ANSWER
     assert kinds(events)[-1] == "done"
     assert only(events, "token")[-1]["text"] == EMPTY_ANSWER
 
 
 def test_llm_extra_body_disables_thinking_by_default():
-    from app.usecases.chat_turn import llm_extra_body
+    from app.usecases.chat_turn.models import llm_extra_body
     body = llm_extra_body(Settings())
     assert body["chat_template_kwargs"] == {"enable_thinking": False}
     assert body["top_k"] == 20 and "reasoning_effort" not in body
@@ -457,7 +453,7 @@ def test_filter_tool_args(schema_kind, caplog):
 
     from pydantic import BaseModel
 
-    from app.usecases.chat_turn import _filter_tool_args
+    from app.usecases.chat_turn.tool_node import filter_tool_args
 
     class Args(BaseModel):
         date: str
@@ -466,7 +462,7 @@ def test_filter_tool_args(schema_kind, caplog):
               'pydantic': Args, 'missing': None}[schema_kind]
     call = {'name': 'plan_day', 'args': {'date': '2026-10-28', 'focus': 'nature'}}
     with caplog.at_level('INFO', logger='app.usecases.chat_turn'):
-        result = _filter_tool_args(SimpleNamespace(args_schema=schema), call)
+        result = filter_tool_args(SimpleNamespace(args_schema=schema), call)
     assert result['args']['date'] == '2026-10-28'
     if schema_kind == 'missing':
         assert result is call
@@ -479,13 +475,14 @@ def test_filter_tool_args(schema_kind, caplog):
 @pytest.mark.parametrize('with_caveat', [False, True])
 async def test_answer_check_failure_marks_done_and_preserves_body(store, monkeypatch, caplog, with_caveat):
     from app.usecases import chat_turn
+    from app.usecases.chat_turn import answer_repair, caveat_notes
 
     async def repair(*args, **kwargs):
         raise RuntimeError('本文や内部情報を含むかもしれない例外')
 
-    monkeypatch.setattr(chat_turn, 'repair_turn_answer', repair)
-    monkeypatch.setattr(chat_turn, '_caveats_apply', lambda *args: with_caveat)
-    monkeypatch.setattr(chat_turn, 'caveat_block', lambda *args, **kwargs: '既存の安全注意。')
+    monkeypatch.setattr(answer_repair, 'repair_turn_answer', repair)
+    monkeypatch.setattr(caveat_notes, 'caveats_apply', lambda *args: with_caveat)
+    monkeypatch.setattr(caveat_notes, 'caveat_block', lambda *args, **kwargs: '既存の安全注意。')
     body = '資料に記載された案内です。'
     class Graph:
         async def astream_events(self, *args, **kwargs):

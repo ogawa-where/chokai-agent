@@ -200,7 +200,7 @@ def test_s11_summary_uses_forecast_word(lang, forecast, word):
 def test_s13_recheck_skips_a_second_search_on_a_covered_topic():
     import json
 
-    from app.usecases.chat_turn import _topic_covered
+    from app.usecases.chat_turn.recheck import _topic_covered
     first = json.dumps({'queries': ['元滝伏流水 トイレ 駐車場'], 'hits': [{'doc': 'x'}]})
     assert _topic_covered([first], ['元滝伏流水'], ['トイレ', '便所'])
     assert not _topic_covered([first], ['法体の滝'], ['トイレ'])
@@ -208,7 +208,7 @@ def test_s13_recheck_skips_a_second_search_on_a_covered_topic():
 
 
 def test_s9_only_out_of_scope_notes_are_flagged():
-    from app.usecases.chat_turn import _tool_start_event
-    assert _tool_start_event('1', 'scope_note', {'reason': '鳥海国定公園と無関係な話題'}).out_of_scope
-    assert not _tool_start_event('2', 'scope_note', {'reason': '聞き取りの答え'}).out_of_scope
-    assert not _tool_start_event('3', 'scope_note', {'reason': '挨拶'}).out_of_scope
+    from app.usecases.chat_turn.events import tool_start_event
+    assert tool_start_event('1', 'scope_note', {'reason': '鳥海国定公園と無関係な話題'}).out_of_scope
+    assert not tool_start_event('2', 'scope_note', {'reason': '聞き取りの答え'}).out_of_scope
+    assert not tool_start_event('3', 'scope_note', {'reason': '挨拶'}).out_of_scope

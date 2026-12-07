@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from app.usecases.chat_turn import dedupe_repeated_answer
+from app.usecases.chat_turn.answer_repair import dedupe_repeated_answer
 from app.usecases.conversation_memory import *
 
 
@@ -77,7 +77,7 @@ async def test_edit_delegated_as_question_has_code_reply(monkeypatch):
     async def no_hint(*a):
         return None
     monkeypatch.setattr('app.usecases.plan_edit_tool.shown_plan_block', block)
-    monkeypatch.setattr('app.usecases.chat_turn._placeless_hint', no_hint)
+    monkeypatch.setattr('app.usecases.chat_turn.sources.placeless_hint_for_turn', no_hint)
     class Graph:
         async def astream_events(self, *a, **kw):
             yield {'event':'on_tool_start', 'name':'edit_plan', 'run_id':'edit', 'data':{'input':{}}}
@@ -180,7 +180,8 @@ def test_plan_day_drops_out_of_range_llm_args():
 def test_edit_offer_reply_is_kept_even_if_repeated(monkeypatch):
     from types import SimpleNamespace as NS
 
-    from app.usecases import chat_turn as C
+    from app.core.settings import get_settings
+    from app.usecases.chat_turn import plan_narration
     offer = '今の時間（13:00〜16:45）では、もう1つは入りません。終わりを17:50まで延ばせば入れられます。「延ばす」なら選べます。'
     payload = NS(question=NS(kind='edit'), status='ok', date='2027-10-28', slots=[], edit_result={'reply': offer}, change_note=None)
     before = NS(question=None, status='ok', date='2027-10-28', slots=[], edit_result=None)
@@ -189,8 +190,8 @@ def test_edit_offer_reply_is_kept_even_if_repeated(monkeypatch):
     import app.usecases.planning.edit_ops as E
     monkeypatch.setattr(E, 'unchanged_time_reply', lambda *a, **k: '')
     monkeypatch.setattr(E, 'ops_from_text', lambda *a, **k: [])
-    monkeypatch.setattr(C, '_raw_chat_plan_text', lambda *a, **k: offer)
-    out = C._chat_plan_text(payload, turn, C.get_settings())
+    monkeypatch.setattr(plan_narration, 'raw_chat_plan_text', lambda *a, **k: offer)
+    out = plan_narration.chat_plan_text(payload, turn, get_settings())
     assert '延ば' in out and out.startswith('さきほどと同じで')
 
 

@@ -209,14 +209,14 @@ async def delegated_edit_unchanged():  # ツールの途中で返る経路（too
     async def no_hint(*a):
         return None
 
-    import app.usecases.chat_turn as chat_turn
     import app.usecases.plan_edit_tool as plan_edit_tool
-    saved = plan_edit_tool.shown_plan_block, chat_turn._placeless_hint
-    plan_edit_tool.shown_plan_block, chat_turn._placeless_hint = block, no_hint
+    from app.usecases.chat_turn import sources
+    saved = plan_edit_tool.shown_plan_block, sources.placeless_hint_for_turn
+    plan_edit_tool.shown_plan_block, sources.placeless_hint_for_turn = block, no_hint
     try:
         return await _run(t.user_text, t, Settings(), graph=Graph())
     finally:
-        plan_edit_tool.shown_plan_block, chat_turn._placeless_hint = saved
+        plan_edit_tool.shown_plan_block, sources.placeless_hint_for_turn = saved
 
 
 CASES = {f.__name__: f for f in [
