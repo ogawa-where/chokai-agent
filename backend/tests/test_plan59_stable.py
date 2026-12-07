@@ -184,7 +184,7 @@ def test_shorter_window_keeps_fitting_part_of_previous_include():
     w = rain(st.conditions.visit_date.value)
     before = plan(st, NOW, w)
     old = {s.activity_id for s in before.slots if s.activity_id}
-    before.plan_state.day.include = dict.fromkeys(old, 'any')
+    before.plan_state.day.include = dict.fromkeys((s.activity_id for s in before.slots if s.activity_id), 'any')  # 枠の並び順（set だと seed で入れ物の順が変わる）
     after = plan(before.plan_state, NOW, w, PlanAction(kind='set_condition', key='end_time', value=720))
     assert after.status == 'ok'
     new = {s.activity_id for s in after.slots if s.activity_id}
@@ -277,7 +277,7 @@ async def test_chat_destination_preserves_stops(text, monkeypatch):
 def test_shortened_include_keeps_fitting_subset(end, pinned):
     before, w = _shown_545()
     old = {s.activity_id for s in before.slots if s.activity_id}
-    before.plan_state.day.include = dict.fromkeys(old, 'any')
+    before.plan_state.day.include = dict.fromkeys((s.activity_id for s in before.slots if s.activity_id), 'any')  # 枠の並び順（set だと seed で入れ物の順が変わる）
     if pinned:
         before.plan_state.pinned = {s.slot:s.activity_id for s in before.slots if s.activity_id}
     after = plan(before.plan_state, NOW, w, PlanAction(kind='set_condition', key='end_time', value=end))

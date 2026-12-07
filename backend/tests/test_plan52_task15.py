@@ -178,7 +178,7 @@ def test_time_rebuild_prefers_fitting_user_choice_over_two_automatic_stops(live,
     chosen = 'ACT-0907'
     automatic = {'ACT-0106', 'ACT-1002'}
     original = next(iter(activities(shown).values()))
-    for aid in automatic:
+    for aid in sorted(automatic):  # 並びを固定（set のままだと seed で入れる順が変わる）
         slot = original.model_copy(deep=True)
         slot.activity_id, slot.title, slot.pinned = aid, D.activities[aid].title, False
         shown.slots.append(slot)
