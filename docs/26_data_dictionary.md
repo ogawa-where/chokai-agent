@@ -144,6 +144,7 @@
 events の記録は「失敗しても止めない」書き込みなので、`/chat` の `save_snapshot` ではトランザクションの外に置いています（記録が書けなくても、履歴と嗜好は確定します）。`/plan` では入れ子の savepoint の中で同じ関数を使うため、events も `/plan` 全体が失敗したときは一緒に取り消されます（events 単体の失敗では止めません）。
 
 使っていない書き込みの組と、その理由です。
+- `prepare_turn` の「会話の作成・確認の問い・user 発話の保存」：同じ `client_turn_id` の同時の 2 本目が `TurnAlreadySent` になったとき、2 本目の作った会話や問いを残さないために 1 つにまとめます。取消の確認と touch はこの外（発話の確定後）です。
 - `prepare_turn` の「user 発話の保存＋会話の touch」：取消の確認（`cancellation_requested`）を発話の保存の後・touch の前に置き、取消が先に届いた場合は発話を消して touch しません。発話の保存を取消の確認より後（トランザクションの終わり）に回すと、`cancel_client_turn` が発話を見つけられず取消を取りこぼす順序ができます。touch だけ失敗した場合の「答えの付かない発話が 1 件残る」は、LLM の失敗でも起きる通常の状態です。
 - `/chat` の SSE（`routers/chat.py` の `_sse_stream`）：snapshot は `plan` イベントの時点で確定します（画面へ snapshot_id を渡すため）。ストリームの最後の保存（答え 1 件）は 1 回の書き込みで、まとめる相手がありません。切断・キャンセル時の保存は `tests/test_sse_save_units.py` と `tests/test_conversations.py` で固定しています。
 - `login`・`set_onboarding_interests`・`saved_plans.delete` など：本体の書き込みが 1 件で、あとは失敗しても止めない events だけです。

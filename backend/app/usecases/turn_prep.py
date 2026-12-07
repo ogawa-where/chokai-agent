@@ -182,26 +182,30 @@ async def _open_conversation(repos: Repos, user: UserRow, conversation_id: int |
     return conv
 
 
-async def _store_user_message(repos: Repos, user: UserRow, conv: ConversationRow, text: str,
-                              client_turn_id: str | None) -> MessageRow:
-    """user 発話を保存する。保存の前に取消が届いていれば（cancellation_requested）その発話を消して TurnCancelled。
-
-    取消の予約（pending）だけでなく、取消済みの記録（tombstone）も見る：保存の直後に cancel が先に発話を見つけて
-    消し、予約を消費してしまう順序があり、それを見逃すとモデルを呼んで宙に浮いた assistant を保存する（再レビュー 2026-10-21）。
-    発話の保存は取消の確認より前に確定させる（cancel_client_turn が見つけられるように。1 つのトランザクションにまとめない）。
-    """
+async def _add_user_message(repos: Repos, user: UserRow, conv: ConversationRow, text: str,
+                            client_turn_id: str | None) -> MessageRow:
+    """user 発話を保存する（取消の確認は呼び出し側の _drop_if_cancelled）。同じ client_turn_id が保存済みなら TurnAlreadySent。"""
     # turn_scope は一意索引（uq_messages_client_turn）の範囲。利用者単位にして、会話を作る前の二重送信も止める。
     # 同時に 2 本届いて事前の確認をすり抜けたものは、索引の違反（DuplicateTurn）で止まる
     meta = {"client_turn_id": client_turn_id, "turn_scope": str(user.id)} if client_turn_id is not None else {}
     try:
-        msg = await repos.add_message(conv.id, "user", text, meta)
+        return await repos.add_message(conv.id, "user", text, meta)
     except DuplicateTurn as e:
         raise TurnAlreadySent(client_turn_id) from e
+
+
+async def _drop_if_cancelled(repos: Repos, user: UserRow, conv: ConversationRow, msg: MessageRow,
+                             client_turn_id: str | None) -> None:
+    """保存の前に取消が届いていれば（cancellation_requested）その発話を消して TurnCancelled。
+
+    取消の予約（pending）だけでなく、取消済みの記録（tombstone）も見る：保存の直後に cancel が先に発話を見つけて
+    消し、予約を消費してしまう順序があり、それを見逃すとモデルを呼んで宙に浮いた assistant を保存する（再レビュー 2026-10-21）。
+    発話の保存は取消の確認より前に確定させる（cancel_client_turn が見つけられるように。確認までを 1 つのトランザクションにまとめない）。
+    """
     if client_turn_id is not None and cancellation_requested(user.id, client_turn_id):
         await repos.delete_unanswered_user_message(conv.id, msg.id)  # 消えていれば False が返るだけ
         complete_cancellation(user.id, client_turn_id)
         raise TurnCancelled(client_turn_id)
-    return msg
 
 
 async def _plan_state_for_turn(repos: Repos, user: UserRow, conv: ConversationRow, here: LatLon | None
@@ -245,10 +249,14 @@ async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None,
     """
     if client_turn_id is not None and await repos.find_message_by_client_turn_id(user.id, client_turn_id) is not None:
         raise TurnAlreadySent(client_turn_id)  # 保存も生成もしない
-    conv = await _open_conversation(repos, user, conversation_id, text)
-    previous_payload = await latest_payload(repos, conv.id)
-    question_message = await persist_pending_question(repos, conv.id, previous_payload, user.lang) if previous_payload else None
-    msg = await _store_user_message(repos, user, conv, text, client_turn_id)
+    # 会話の作成・確認の問い・発話の保存は 1 つのトランザクションにまとめる：同時の 2 本目が発話の保存で
+    # TurnAlreadySent になったとき、2 本目の作った会話や問いが残らない。取消の確認はこの外（保存の確定後）
+    async with repos.transaction() as tx:
+        conv = await _open_conversation(tx, user, conversation_id, text)
+        previous_payload = await latest_payload(tx, conv.id)
+        question_message = await persist_pending_question(tx, conv.id, previous_payload, user.lang) if previous_payload else None
+        msg = await _add_user_message(tx, user, conv, text, client_turn_id)
+    await _drop_if_cancelled(repos, user, conv, msg, client_turn_id)
     await repos.touch_conversation(conv.id, now)
     rows = await repos.list_messages(conv.id)
     # 答えが付かなかった user 発話が続いても、merge_same_role が次の発話へ改行でつなぐ（意図した動作）

@@ -42,3 +42,21 @@ async def test_outer_repos_inside_transaction_is_outside_the_transaction(pg_repo
             raise RuntimeError("失敗")
     assert await r.get_preferences(u.id) is None
     assert (await r.get_user(u.id)).lang == "en"
+
+
+async def test_prepare_turn_concurrent_same_client_turn_id_keeps_one_turn(pg_repos_committing: PgRepos):
+    """同じ client_turn_id の prepare_turn を同時に 2 本（新しい会話）：1 本だけ通り、もう 1 本は TurnAlreadySent で何も残さない。"""
+    from datetime import UTC, datetime
+
+    from app.usecases import conversations, turn_prep
+
+    r = pg_repos_committing
+    u = await r.create_user("dup01", "D", "ja")
+    turn_id = "12345678-1234-1234-1234-123456789abc"
+    results = await asyncio.gather(
+        *(turn_prep.prepare_turn(r, u, None, "hello", datetime.now(UTC), client_turn_id=turn_id) for _ in range(2)),
+        return_exceptions=True,
+    )
+    assert sorted(type(x).__name__ for x in results) == ["TurnAlreadySent", "TurnPrep"], results
+    assert isinstance(next(x for x in results if isinstance(x, Exception)), conversations.TurnAlreadySent)
+    assert len(await r.list_conversations(u.id)) == 1
