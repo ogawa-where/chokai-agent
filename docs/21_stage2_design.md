@@ -790,7 +790,7 @@ LLM の説明文は**ためてから照合し、通ったら流す**（カード
 ## 14. 実装メモ（D3）
 
 - 実装日: 2026-10-11。`/chat` の `plan_state`・ツール `plan_day`・SSE `plan`・照合（§7.1・§7.3・§7.4）
-- 置き場所: `usecases/plan_day.py`（引数・evidence の照合・状態への適用・要約・「現在のプラン」）、`usecases/tools.py`（ツール本体。`ToolContext.plan_turn`）、`usecases/answer_check.py`（§7.4）、`usecases/chat_turn.py`（`plan` イベント・本文をためて照合）、`usecases/prompts/system.py`（「プラン」節）、`schemas/chat.py`（`ChatRequest.plan_state`・`SSEEventType` に `plan`）、`routers/chat.py`
+- 置き場所: `usecases/plan_day.py`（入口。外から使う名前を再公開するだけ）と `usecases/planning/` の役割別のモジュール（引数・evidence の照合・状態への適用 = `turn_args`・`evidence`・`apply_args`・`apply_party`、要約・「現在のプラン」= `plan_summary`、答えの文 = `answer_text`、本体 = `run_plan_day`）、`usecases/tools.py`（ツール本体。`ToolContext.plan_turn`）、`usecases/answer_check.py`（§7.4）、`usecases/chat_turn.py`（`plan` イベント・本文をためて照合）、`usecases/prompts/system.py`（「プラン」節）、`schemas/chat.py`（`ChatRequest.plan_state`・`SSEEventType` に `plan`）、`routers/chat.py`
 - テスト: `tests/test_plan_day.py`（evidence・日付・関心の検査・要約の大きさ・day_over・1枠2件）、`tests/test_answer_check.py`、`tests/test_chat_plan.py`（イベントの順・差し替え・need_date・現在のプラン・追質問）、`tests/test_api.py`（plan_state の受け渡し）。全体 316 件通過
 - 配備: `compose.yaml` に `KNOWLEDGE_DATA_DIR=/knowledge/data` を足した（既定のリポジトリ相対のパスはコンテナに無く、D1 の `/plan` もコンテナでは動かなかった）。`frontend/nginx.conf` に `/plan` の中継を足した（動いているコンテナへは conf を差し替えて reload しただけ。フロントのイメージは作り直していない）
 
@@ -1493,7 +1493,7 @@ API の契約は 04編 §1・§2.1・§2.4（2026-10-17 改訂）。
   （am/pm、`:MM`、o'clock、手がかり語 from・at・by・until・before など）があるときだけ時刻。手がかり語だけの 1〜6 は午後
   （"from 2" → 14:00）。by・until・before は終了。this morning・early → 9:00、this afternoon・after lunch → 13:00、
   noon・from noon → 12:00、until sunset・before dark → 日の入り、now → 今から。範囲（9 am - 3 pm、between 1 and 4 pm）
-- 質問・別の日（`plan_day.py`）：`FACT_WORDS` に英語の事実語（parking・toilet・open・close・fee・bus など。単語境界）、
+- 質問・別の日（`planning/request_kind.py`）：`FACT_WORDS` に英語の事実語（parking・toilet・open・close・fee・bus など。単語境界）、
   `_QUESTION` は「文頭か句の先頭の疑問語」か `?`（"I want to…" は含めない。"Make the afternoon an onsen" は要望のまま）、
   別の日の合図（another day・one more day・a plan for Sunday as well・also … for Sunday）、日付の提案（how about tomorrow?・
   can we change it to Sunday?・is tomorrow OK?・Sunday then）
