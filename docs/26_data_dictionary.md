@@ -206,8 +206,8 @@ comparison_proposals と other_proposals はモデルにあってもJSON出力�
 | addon_added | activity_id。追加した体験です | `usecases/conversations.py` |
 | edit_requested | source、ops（op、target、with、kind、when、time、count、proposal）。履歴由来ではintent、targetもあります | `usecases/planning/edit_ops.py → conversations.py` |
 | edit_result | status、applied、not_applied（op、reason、target等）。履歴由来ではreason、optionsもあります。適用・不適用の結果です | `usecases/conversations.py` |
-| intent_disagreement | rule、llm、confidence、selected、adopted。規則とLLMの判断の比較です | `usecases/intent_router.py、chat_turn.py → routers/chat.py` |
-| preference_adopted | keys、source。取り込んだ好みです | `usecases/chat_turn.py → routers/chat.py` |
+| intent_disagreement | rule、llm、confidence、selected、adopted。規則とLLMの判断の比較です | `usecases/intent_router.py、chat_turn/intent.py → routers/chat.py` |
+| preference_adopted | keys、source。取り込んだ好みです | `usecases/chat_turn/shortcuts.py → routers/chat.py` |
 | timeline_tap | kind（activity / leg / pin）、no、from_no、to_no。行程のタップで、0は出発、100は帰着です | `routers/events.py` |
 | voice_input | duration_s、chars、lang、latency_ms。音声入力の統計のみです。音声・文字起こし本文は含みません | `usecases/voice.py` |
 | admin_login, admin_login_failed | ip。管理者認証の成否です | `usecases/accounts.py` |
