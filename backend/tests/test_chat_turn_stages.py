@@ -15,10 +15,14 @@ from app.usecases.chat_turn.entry import run_stages
 from app.usecases.plan_day import PlanTurn
 
 
-def make_run(turn: PlanTurn | None = None, **fields) -> agent_run.AgentRun:
+def make_run(turn: PlanTurn | None = None, *, plan_mode: bool = False, held: dict | None = None,
+             held_order: list | None = None, **fields) -> agent_run.AgentRun:
     ctx = TurnContext(messages=[], settings=Settings(), turn=turn or PlanTurn())
-    run = agent_run.AgentRun(ctx=ctx, graph=None, lang="ja", lang_block=None, plan_block=None, sun_text=None,
-                             hint=None, streamer=AnswerStreamer(48))
+    inputs = agent_run.RunInputs(graph=None, lang="ja", lang_block=None, plan_block=None, sun_text=None, hint=None)
+    run = agent_run.AgentRun(ctx=ctx, inputs=inputs, streamer=AnswerStreamer(48))
+    run.hold.plan_mode = plan_mode
+    run.hold.held = held or {}
+    run.hold.held_order = held_order or []
     for key, value in fields.items():
         setattr(run, key, value)
     return run
@@ -32,22 +36,23 @@ async def collect(gen) -> list[dict]:
 async def test_question_hints_are_streamed_when_the_answer_is_not_replaced():
     turn = PlanTurn(question=True, hints=["補足A", "補足B"])
     run = make_run(turn, answer=["本文"])
-    events = await collect(finalize.append_question_hints(run))
+    body, events = await finalize.append_question_hints(run, finalize.FinalBody())
     assert [e["event"] for e in events] == ["token"]
     assert events[0]["data"]["text"] == "\n\n補足A\n\n補足B"
     assert run.answer == ["本文", "\n\n補足A\n\n補足B"]
-    assert run.exclude_from == len("本文")
-    assert run.final is None
+    assert body.exclude_from == len("本文")
+    assert body.replacement is None
 
 
 @pytest.mark.asyncio
 async def test_question_hints_are_appended_to_the_replacement_text():
     turn = PlanTurn(question=True, hints=["補足"])
-    run = make_run(turn, answer=["元の本文"], final=("直した本文", ["assertion"]))
-    events = await collect(finalize.append_question_hints(run))
+    run = make_run(turn, answer=["元の本文"])
+    body, events = await finalize.append_question_hints(
+        run, finalize.FinalBody().replaced_by("直した本文", ["assertion"]))
     assert events == []
-    assert run.final == ("直した本文\n\n補足", ["assertion"])
-    assert run.exclude_from == len("直した本文")
+    assert body.replacement == finalize.Replacement("直した本文\n\n補足", ("assertion",))
+    assert body.exclude_from == len("直した本文")
 
 
 @pytest.mark.asyncio
@@ -68,7 +73,7 @@ def test_model_end_drops_the_preamble_of_a_tool_calling_generation_in_plan_mode(
     run = make_run(plan_mode=True, held={"r1": ["前置き"]}, held_order=["r1"])
     out = AIMessage(content="", tool_calls=[{"name": "search_knowledge", "args": {}, "id": "c1"}])
     assert agent_run.on_model_end(run, "r1", {"data": {"output": out}}) == []
-    assert "r1" not in run.held
+    assert "r1" not in run.hold.held
 
 
 def test_plan_tool_end_for_a_question_turn_emits_the_edit_log_and_leaves_plan_mode():
@@ -80,7 +85,7 @@ def test_plan_tool_end_for_a_question_turn_emits_the_edit_log_and_leaves_plan_mo
     run = make_run(turn, plan_mode=True, held={"r1": ["x"]}, held_order=["r1"], tool_calls_seen=1)
     events = agent_run.on_tool_end(run, "t1", {"name": "plan_day", "data": {"output": None}})
     assert [e["event"] for e in events] == ["edit_requested", "edit_result", "tool_end"]
-    assert run.plan_mode is False and run.held == {} and run.held_order == []
+    assert run.hold.plan_mode is False and run.hold.held == {} and run.hold.held_order == []
     assert run.finished is False
 
 
