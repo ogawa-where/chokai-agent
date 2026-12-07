@@ -1,0 +1,126 @@
+"""コードが組んだプランの説明文（chat_plan_text）。LLM にはプランの説明を書かせない（17編 §3.5）。"""
+from __future__ import annotations
+
+import logging
+import re
+
+from app.catalog.activity_store import get_planning_data
+from app.schemas.plan import PlanState
+from app.usecases.conversation_memory import (
+    _plain,
+    already_said,
+    distinct_plan_reply,
+    drop_consecutive_repeats,
+    omit_repeated_pending_question,
+    reply_key,
+    strip_history_markers,
+)
+from app.usecases.plan_day import (
+    _kept_reason,
+    plan_answer_text,
+    strip_change_log,
+    unchanged_preference_text,
+)
+from app.usecases.planning.edit_ops import compact_edit_reply, ops_from_text, unchanged_time_reply
+from app.usecases.planning.edits import describe_change
+from app.usecases.planning.intake import first_premise, values_ack
+from app.usecases.planning.peak import append_answer
+
+logger = logging.getLogger(__name__)
+
+
+def chat_plan_text(payload, turn, settings):
+    outside = next((d.text for d in (getattr(payload, 'decisions', None) or []) if d.key == 'out_of_area_origin'), None)
+    if outside:
+        return outside
+    text = base_chat_plan_text(payload, turn, settings)
+    return append_answer(text, payload, turn.plan_payload, get_planning_data(settings), turn.lang)
+
+
+def base_chat_plan_text(payload, turn, settings):
+    time_ack = unchanged_time_reply(turn.plan_payload, payload, ops_from_text(turn.user_text, turn), turn.lang)
+    if time_ack:
+        return time_ack
+    text = raw_chat_plan_text(payload, turn, settings)
+    if payload.status == 'no_plan':
+        # Keep the actual failure and verified recovery visible on every turn.
+        # A previous question or an edit record must not replace this narration.
+        if turn.user_text and turn.plan_payload and turn.plan_payload.status == 'no_plan':
+            recovery = next((d.text for d in payload.decisions if d.key == 'no_plan_recovery'), '')
+            if recovery:
+                # Tie the failure to this request instead of repeating the previous
+                # full narration and the unrelated winter-road footnote.
+                if turn.lang == 'en':
+                    text = f'With “{turn.user_text}”, ' + recovery[:1].lower() + recovery[1:]
+                else:
+                    text = f'「{turn.user_text}」で考えても、' + recovery.replace('。ほかの地域なら', 'が、ほかの地域なら', 1)
+            else:
+                text = (f'With “{turn.user_text}”: ' if turn.lang == 'en' else f'「{turn.user_text}」というご希望ですね。') + text
+        return text
+
+    text = omit_repeated_pending_question(text, payload, turn.prev_assistant, turn.lang)
+    before = turn.plan_payload
+    changed = bool(before and (before.date != payload.date or before.slots != payload.slots))
+    text = strip_history_markers(text, turn.lang, changed=changed)
+    if payload.question is not None and payload.question.kind == 'edit':
+        # 計画54：延ばす・替えるの案（ボタン）を添えた返事は、同じ文でも消さない（案の説明が要る）。
+        # 直前と同じなら「さきほどと同じで、」と前置きして、同じ返事の繰り返しに見えないようにする
+        if reply_key(text) and reply_key(text) == reply_key(_plain(turn.prev_assistant or '')):
+            text = ('As before, ' + text[:1].lower() + text[1:]) if turn.lang == 'en' else 'さきほどと同じで、' + text
+        return text
+    if payload.status == 'ok':
+        # 計画71：行程が無い（組めなかった・聞き返し）ときに「行程はこのままです」と言わない
+        text = distinct_plan_reply(text, getattr(turn, 'recent_assistant', []), turn.lang, changed=changed)
+    if before is not None and before.status == 'ok' and payload.status == 'ok':
+        # 計画54：直しの返事で直前と同じ一文（「お昼は…のままです」・同じ断りの並べ替え）を繰り返さない
+        trimmed = drop_consecutive_repeats(text, _plain(turn.prev_assistant or ''))
+        text = trimmed or (text if changed else already_said(turn.lang))
+    return text
+
+
+def raw_chat_plan_text(payload, turn, settings):
+    """Add the values acknowledgement to a completed plan's first reply."""
+    data = get_planning_data(settings)
+    def distinct_edit_reply(text, previous, lang):
+        before = turn.plan_payload
+        changed = bool(before and (before.date != payload.date or before.slots != payload.slots))
+        return distinct_plan_reply(text, getattr(turn, 'recent_assistant', []) or [previous], lang, changed=changed)
+    stale = bool(turn.plan_payload is not None and turn.plan_payload.edit_result == payload.edit_result)
+    if payload.status == 'ok' and payload.edit_result and payload.edit_result.get('reply') and not stale:
+        # 計画54：前のターンの直しの記録が残ったままのプラン（組み直さずに返った）では、前の返事を繰り返さない
+        return distinct_edit_reply(strip_change_log(payload.edit_result['reply'], turn.lang) or payload.edit_result['reply'], turn.prev_assistant, turn.lang)
+    before = turn.plan_payload
+    if (before and before.status == payload.status == 'ok'
+            and before.date == payload.date
+            and before.plan_state.conditions.party_size.value == payload.plan_state.conditions.party_size.value
+            and before.plan_state.origin == payload.plan_state.origin
+            and not payload.suggest_new_conversation):
+        # 計画52：好みの経路の変更の記録（「温泉・ひと休みを多めにしました（プランは変わりませんでした）」）は
+        # 会話に出さない。消して何も残らなければ、行程の差分か、変わらなかったことを短く言う
+        text = strip_change_log(payload.change_note or '', turn.lang)
+        if text:
+            # 計画57：条件の文のあとに、替えた点を括弧なしの文で、同じだったときは理由を続ける
+            text = re.sub(r"、(?=[（(])", "", text)
+            text = re.sub(r"[（]((?:午前|午後|昼食|お昼|プラン|「|順番|時刻).*(?:替えました|入れました|外しました|調整しました))[）]$", r"。\1。", text)
+            text = re.sub(r" \(((?:Changed|Replaced|Added|Removed|Updated) .*)\)$", r". \1.", text)
+            text = _kept_reason(text, payload, turn.lang)
+        if not text:
+            same = [(s.activity_id, s.start) for s in before.slots] == [(s.activity_id, s.start) for s in payload.slots]
+            text = unchanged_preference_text(before, data, turn.lang) if same else describe_change(before, payload, data, turn.lang)
+        return distinct_edit_reply(compact_edit_reply(text, turn.lang), turn.prev_assistant, turn.lang)
+    text = plan_answer_text(payload, turn.user_text, data, turn.lang,
+                            first_ok=turn.plan_payload is None or turn.plan_payload.status != "ok", previous=turn.plan_payload)
+    if turn.edit is not None and turn.edit.payload is payload:
+        return distinct_edit_reply(text, turn.prev_assistant, turn.lang)  # 直しのターンは直しの文だけ（価値の受け答え・前提の1行を重ねない）
+    if payload.status == "ok" and payload.plan_state.intake:
+        before = turn.plan_payload.plan_state if turn.plan_payload else turn.plan_state or PlanState()
+        ack = values_ack(before, payload.plan_state, data, turn.lang)
+        if ack and reply_key(ack) not in reply_key(text):
+            text = ack + (" " if turn.lang == "en" else "") + text
+    before = turn.plan_payload.plan_state if turn.plan_payload else turn.plan_state or PlanState()
+    premise = first_premise(payload, before, data, turn.lang)
+    if premise:
+        text = premise + (" " if turn.lang == "en" else "") + text
+    if payload.safety_lead:
+        text = payload.safety_lead + (" " if turn.lang == "en" else "") + text.replace(payload.safety_lead, "").lstrip()
+    return text
