@@ -667,3 +667,25 @@ def weather_changed_note(prev_sig: str | None, sig: str, lang: str = "ja") -> st
         return t("note.weather_updated", lang)
     return None
 
+
+def has_weak_member(st: PlanState) -> bool:
+    """75歳以上の方か、未就学の子どもがいる（要件 §7.4「一番弱い人に合わせる」）。"""
+    c = st.conditions
+    return bool(c.has_75plus.value) or c.youngest.value == "preschool"
+
+
+def apply_weakest_member(st: PlanState, before: PlanState | None = None) -> None:
+    """体力が既定値（default）のままなら、一番弱い人に合わせて「らく」を推定（inferred）にする。
+
+    利用者が選んだ体力（confirmed）・LLM が推定した体力は上書きしない。同行者の条件を外して弱い人が
+    いなくなったら、この規則で付けた「らく（推定）」を既定の「ふつう」に戻す（前の状態で弱い人がいて、
+    体力が「らく（推定）」のままのときだけ）。
+    """
+    e = st.conditions.effort
+    if has_weak_member(st):
+        if e.status == "default":
+            e.value, e.status = "easy", "inferred"
+    elif before is not None and has_weak_member(before) and e.status == "inferred" and e.value == "easy" \
+            and before.conditions.effort.status in ("default", "inferred") \
+            and before.conditions.effort.value in ("easy", "normal"):
+        e.value, e.status = "normal", "default"

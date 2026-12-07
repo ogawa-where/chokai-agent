@@ -4,19 +4,20 @@ from __future__ import annotations
 
 import re
 from datetime import date as Date
+from datetime import timedelta
 
-from app.schemas.plan import PlanPayload
+from app.schemas.plan import DateChip, PlanPayload
 from app.usecases.i18n import t as tr
-from app.usecases.planning import render
 from app.usecases.planning.dates import (
+    Period,
     SunTimes,
     ambiguous_date_choices,
     find_date_phrases,
     find_period,
     parse_date_text,
     parse_time_text,
+    period_chip_candidates,
 )
-from app.usecases.planning.engine import DAY_OVER_NOTE_LATE
 from app.usecases.planning.evidence import strip_punct_lower
 from app.usecases.planning.request_kind import is_question
 from app.usecases.text import nfkc
@@ -138,7 +139,7 @@ def apply_period_chips(payload: PlanPayload, user_text: str, date_text: str | No
         return
     # 既定のチップに今日が無い＝今日の行程の時間は過ぎた（engine と同じ判断を、結果から読む）
     from_tomorrow = payload.status == "day_over" or all(c.date != today for c in payload.date_chips)
-    chips = render.period_date_chips(period, today, from_tomorrow=from_tomorrow, lang=lang)
+    chips = period_date_chips(period, today, from_tomorrow=from_tomorrow, lang=lang)
     if not chips:
         return
     payload.date_chips = chips
@@ -162,4 +163,11 @@ def carry_period(prev: PlanPayload, payload: PlanPayload, lang: str = "ja") -> N
 
 def day_over_is_today(p: PlanPayload) -> bool:
     """day_over が今日の時間切れか（今日でない日は出発が遅すぎる。engine の注記で見分ける。どちらの言語でも）。"""
-    return DAY_OVER_NOTE_LATE not in p.notes and tr("note.day_over_late", "en") not in p.notes
+    return not any(tr("note.day_over_late", lang) in p.notes for lang in ("ja", "en"))
+
+
+def period_date_chips(period: Period, today, from_tomorrow: bool = False, lang: str = "ja") -> list[DateChip]:
+    """幅のある日付の語句（「1月中旬」）の期間の候補日（土日・祝日を先に4つまで）。"""
+    first = today + timedelta(days=1) if from_tomorrow else today
+    return [DateChip(id=f"date:{d.isoformat()}", label=lab, date=d)
+            for lab, d in period_chip_candidates(period, first, lang)]

@@ -9,12 +9,12 @@ from planning_fakes import fair, state
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import LatLon, Origin, PlanAction, PlanState
 from app.usecases.planning.dates import JST
-from app.usecases.planning.engine import _assemble, plan
+from app.usecases.planning.engine import plan
 from app.usecases.planning.intake import first_premise, premise_line
 from app.usecases.planning.origin import device_origin, resolve_place
 from app.usecases.planning.stay import parse_stay
 from app.usecases.planning.travel import origin_minutes, round5
-from app.usecases.planning.verify import verify_plan
+from app.usecases.planning.verify import assemble_day, verify_plan
 
 D = get_planning_data()
 NOW = datetime(2026,10,26,12,1,tzinfo=JST)
@@ -127,7 +127,7 @@ def test_origin_schedule_and_travel_note(return_trip):
     h,minute=map(int,first.start.split(':'))
     assert h*60+minute>=540+m and first.travel_minutes==m
     assert bool(p.return_leg)==return_trip
-    ctx,res=_assemble(st,NOW,fair(st.conditions.visit_date.value),D)
+    ctx,res=assemble_day(st,NOW,fair(st.conditions.visit_date.value),D)
     assert verify_plan(res.plan,ctx)==[]
     if return_trip:
         h,m=map(int,p.return_leg.time.split(':')); assert h*60+m<=ctx.end

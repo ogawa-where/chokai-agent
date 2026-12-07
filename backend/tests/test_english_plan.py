@@ -24,7 +24,7 @@ from planning_fakes import NOW, fair, rain, state
 from app.catalog.activity_store import get_planning_data
 from app.usecases import caveats
 from app.usecases.caveats import render_caveats, required_caveats
-from app.usecases.planning import render
+from app.usecases.planning import date_proposals, render
 from app.usecases.planning.context import Hit, PlanContext
 from app.usecases.planning.engine import build_plan, plan
 
@@ -368,9 +368,9 @@ def test_english_period_chips():
     from app.usecases.planning.dates import find_period
 
     period = find_period("1月中旬", OCT18)
-    labels = [c.label for c in render.period_date_chips(period, OCT18, lang="en")]
+    labels = [c.label for c in date_proposals.period_date_chips(period, OCT18, lang="en")]
     assert labels and all(re.fullmatch(r"(Mon|Tue|Wed|Thu|Fri|Sat|Sun) 1/\d+( \(holiday\))?", x) for x in labels)
-    assert all("（" in c.label for c in render.period_date_chips(period, OCT18))
+    assert all("（" in c.label for c in date_proposals.period_date_chips(period, OCT18))
 
 
 def test_english_time_chips():

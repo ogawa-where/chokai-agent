@@ -213,9 +213,9 @@ def fit(p, person):
     hits = [any(D.value_tags.get(a, {}).get(v) == 2 for a in acts) for v in person['values']]
     ceiling = [any(D.value_tags.get(a, {}).get(v) == 2 for a in usable) for v in person['values']]
     violations = len(blocked) + len(outside) + len(travel_outside) + int(missing_plan)
-    from app.usecases.planning.engine import _assemble
     from app.usecases.planning.gates import _bear_notices
     from app.usecases.planning.scoring import season_fit
+    from app.usecases.planning.verify import assemble_day
     mismatch = []
     if person.get('rainy'):
         if not person['rain_ok'] and any(D.activities[a].weather >= 3 and D.activities[a].indoor_outdoor == 'outdoor' for a in acts):
@@ -223,7 +223,7 @@ def fit(p, person):
         if person['rain_ok'] and getattr(p, 'mode', 'fair') == 'rain':
             alt = p.plan_state.model_copy(deep=True)
             alt.weather_mode = 'fair'
-            _, result = _assemble(alt, now, weather_for(person), D)
+            _, result = assemble_day(alt, now, weather_for(person), D)
             if result.plan and any(it.act and it.act.indoor_outdoor == 'outdoor' for it in result.plan.items):
                 mismatch.append('rain_outdoor')
     if person.get('prefers_peak') and not any(season_fit(D.activities[a], ctx.day)[0] == 1 for a in acts) and any(season_fit(D.activities[a], ctx.day)[0] == 1 for a in usable):

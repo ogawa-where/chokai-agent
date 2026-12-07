@@ -10,8 +10,9 @@ from planning_fakes import NOW, fair, rain, state
 from app.catalog.activity_store import LunchSpot, get_planning_data, load_planning_data
 from app.schemas.plan import DayShape, PlanAction, PlanPayload, PlanState
 from app.usecases.planning.assemble import Assembled, Item, assemble
+from app.usecases.planning.change_notes import slot_map
 from app.usecases.planning.context import PlanContext
-from app.usecases.planning.engine import plan, slot_map
+from app.usecases.planning.engine import plan
 from app.usecases.planning.lunch import spot_open
 from app.usecases.planning.preferences import ActionError, apply_action
 from app.usecases.planning.travel import round5, travel_minutes

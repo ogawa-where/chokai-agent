@@ -1,6 +1,14 @@
 """Describe requested day changes using the assembled result."""
+import hashlib
+import json
+
+from app.catalog.activity_store import PlanningData
 from app.schemas.plan import PlanPayload
+from app.schemas.weather import WeatherContext
 from app.usecases.i18n import t
+from app.usecases.planning import render
+from app.usecases.planning.assemble import AssembleResult
+from app.usecases.planning.context import SLOT_NAMES
 from app.usecases.planning.dates import sun_times
 from app.usecases.planning.origin import state_origin_label
 from app.usecases.planning.travel import round5, travel_minutes
@@ -190,3 +198,54 @@ def _diff_note(before: PlanPayload | None, after: PlanPayload, lang: str = "ja")
     if note == t('diff.unchanged', lang) and [(s.activity_id, s.start) for s in before.slots] != [(s.activity_id, s.start) for s in after.slots]:
         return '(Updated the times)' if lang == 'en' else '（時刻を調整しました）'
     return note
+
+
+def weather_signature(w: WeatherContext | None, day) -> str:
+    """変化の1行のための気象の要約（訪問日の予報・警報・火山）。"""
+    if w is None:
+        return "none"
+    parts = [
+        [(p, f.weather_code, f.pop) for p, fs in sorted(w.forecasts.items()) for f in fs if f.date == day],
+        sorted((x.municipality, x.kind, x.level) for x in w.warnings),
+        (w.volcano.level, w.volcano.has_warning), w.forecast_ok, w.warnings_ok, w.volcano_ok,
+    ]
+    return hashlib.sha1(json.dumps(parts, default=str).encode()).hexdigest()[:12]
+
+
+def slot_map(items) -> dict[str, str]:
+    """枠 → 体験 ID。1枠に2件なら2件目は「morning#2」のキー（固定には1件目の「morning」を使う）。"""
+    out, counts = {}, {}
+    for it in sorted(items,key=lambda it: (it.begin if it.begin is not None else it.start*720,it.order)):
+        if it.act:
+            period=SLOT_NAMES[it.start]
+            counts[period]=counts.get(period,0)+1
+            key=period+(f"#{counts[period]}" if counts[period]>1 else "")
+            out[key]=it.act.id
+    return out
+
+
+def slot_diff_note(before: dict[str, str], res: AssembleResult, data: PlanningData, lang: str = "ja", *, before_times=None) -> str:
+    """計画59：変化の1行の後半（どの枠が何に替わったか）。変わらなければそう書く。"""
+    from app.usecases.planning.change_notes import classified_diff
+    def titles(mapping):
+        out = {}
+        for key, aid in mapping.items():
+            out.setdefault(key.split('#')[0], []).append(data.activities[aid].name(lang))
+        return out
+    after = slot_map(res.plan.items)
+    if list(before.values()) == list(after.values()) and before_times is not None:
+        times = {it.act.id: render.hm(it.begin) for it in res.plan.items if it.act}
+        if before_times != times:
+            return '(Updated the times)' if lang == 'en' else '（時刻を調整しました）'
+        return t('diff.unchanged_area', lang)
+    note = classified_diff(titles(before), titles(after), lang)
+    return t('diff.unchanged_area', lang) if note == t('diff.unchanged', lang) else note
+
+
+def join_diff(note: str | None, diff: str, lang: str = "ja") -> str | None:
+    """変化の1行に、枠の差分（「（午前を「A」に替えました）」）を続ける。差分だけなら括弧を外す。"""
+    if not diff:
+        return note
+    if note:
+        return f"{note}{diff}" if lang != "en" else f"{note} {diff}"
+    return diff.strip("（）") if lang != "en" else diff.strip("()")

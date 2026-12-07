@@ -15,7 +15,14 @@ from app.usecases.planning.answer_text import _bare_question, plan_answer_text
 from app.usecases.planning.apply_args import _without_area, apply_args
 from app.usecases.planning.apply_context import logger
 from app.usecases.planning.area_mentions import area_mention
-from app.usecases.planning.change_notes import _diff_note, join_notes, logistics_note, logistics_only, outcome_notes
+from app.usecases.planning.change_notes import (
+    _diff_note,
+    join_diff,
+    join_notes,
+    logistics_note,
+    logistics_only,
+    outcome_notes,
+)
 from app.usecases.planning.condition_phrases import condition_only, read_conditions
 from app.usecases.planning.condition_request import natural_condition_note
 from app.usecases.planning.context import PlanContext
@@ -24,7 +31,7 @@ from app.usecases.planning.dates import parse_time_text, sun_times
 from app.usecases.planning.day_shape import _day_shape_actions
 from app.usecases.planning.edit_parse import EditSpec, _mentions, mentioned_activities
 from app.usecases.planning.edits import EditOutcome, guard_rebuild, push_edit, run_edit
-from app.usecases.planning.engine import build_plan, join_diff, plan
+from app.usecases.planning.engine import build_plan, plan
 from app.usecases.planning.intake import active as intake_active
 from app.usecases.planning.intake import utterance, values_question
 from app.usecases.planning.intake_read import remarks

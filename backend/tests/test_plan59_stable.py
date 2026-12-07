@@ -132,8 +132,8 @@ def test_diff_entry_points(lang, mode, word):
     from types import SimpleNamespace
 
     from app.usecases.planning.assemble import Item
-    from app.usecases.planning.change_notes import _diff_note
-    from app.usecases.planning.engine import _assemble, slot_diff_note
+    from app.usecases.planning.change_notes import _diff_note, slot_diff_note
+    from app.usecases.planning.verify import assemble_day
     st = state(date(2026,10,30))
     before = plan(st, NOW, fair(st.conditions.visit_date.value), lang=lang)
     after = before.model_copy(deep=True)

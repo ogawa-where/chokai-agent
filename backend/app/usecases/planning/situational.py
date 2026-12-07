@@ -12,7 +12,7 @@ from app.schemas.plan import (
     QuestionOption,
 )
 from app.usecases.i18n import t
-from app.usecases.planning import engine, render, voi
+from app.usecases.planning import preferences, render, verify, voi
 from app.usecases.planning.assemble import PEAK_TAGS, Evaluator, _mode_for, _usable, in_peak
 from app.usecases.planning.context import PlanContext
 from app.usecases.planning.dates import md_label
@@ -51,7 +51,7 @@ def build_candidates(state: PlanState, ctx: PlanContext, lang: str = "ja") -> li
         if key not in cache:
             if len(cache) >= MAX_ASSEMBLIES:
                 return None
-            cache[key] = engine._assemble(st, ctx.now, ctx.weather, ctx.data)
+            cache[key] = verify.assemble_day(st, ctx.now, ctx.weather, ctx.data)
         return cache[key]
 
     base = probe(state)
@@ -195,7 +195,7 @@ def build_candidates(state: PlanState, ctx: PlanContext, lang: str = "ja") -> li
             text = f"Last time {previous}; {reason[0].lower()+reason[1:]}{examples_text}. Shall I use the same preference?" if en else f"前回は{previous}。{day}ごろは{label}の見ごろ{examples_text}ですが、今回も同じ方針で組みますか？"
         add("peak", "peak", .7, reason, "whether to prioritize seasonal spots" if en else "見ごろを優先するか", text,
             opts("peak_first", [("Prioritize seasonal spots" if en else "見ごろを優先", True), ("No preference" if en else "こだわらない", False)]), [day, label, *representatives])
-    weak = engine.has_weak_member(state) and state.conditions.effort.status == "inferred" and state.conditions.effort.value == "easy"
+    weak = preferences.has_weak_member(state) and state.conditions.effort.status == "inferred" and state.conditions.effort.value == "easy"
     if weak and changes([changed("effort", "normal")], preference=True):
         reason = ("Since you'll have young children with you" if ctx.youngest == "preschool" else "Since someone aged 75 or over is joining you") if en else ("小さなお子さんと一緒なので" if ctx.youngest == "preschool" else "75歳以上の方と一緒なので")
         add("walk", "walk", .65, reason, "how much walking to include" if en else "歩く量", f"{reason}, shall I keep to easy walks only, or include some longer walking?" if en else f"{reason}、歩くのは らく な体験だけにしますか？少し歩く体験も入れてよいですか？",
@@ -254,7 +254,7 @@ def next_question(state: PlanState, ctx: PlanContext, lang: str = "ja") -> tuple
     if not offered:
         for c in candidates:
             _premise(state, c.key, "budget")
-        if engine.has_weak_member(state) and state.conditions.effort.status == "inferred":
+        if preferences.has_weak_member(state) and state.conditions.effort.status == "inferred":
             _premise(state, "effort", "weakest_member")
         return None
     chosen = offered[0]

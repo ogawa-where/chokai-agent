@@ -7,7 +7,7 @@ from planning_fakes import fair, rain, state
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import HistoryEntry, PlanAction
 from app.usecases.plan_day import plan_answer_text
-from app.usecases.planning import engine, render, situational, voi
+from app.usecases.planning import engine, render, situational, verify, voi
 from app.usecases.planning.assemble import Item, in_peak
 from app.usecases.planning.dates import JST
 from app.usecases.planning.peak import should_announce, signature
@@ -31,7 +31,7 @@ def test_peak_cards_and_answer_name_real_places(lang, wet):
     weather = rain(DAY) if wet else fair(DAY)
     payload = engine.plan(st, NOW, weather, data=D, lang=lang)
     assert payload.status == 'ok'
-    ctx, result = engine._assemble(st, NOW, weather, D)
+    ctx, result = verify.assemble_day(st, NOW, weather, D)
     placed = [s for s in payload.slots if s.activity_id and in_peak(D.activities[s.activity_id], ctx)]
     assert placed
     sentence = next(d.text for d in payload.decisions if d.key == 'peak')
@@ -54,7 +54,7 @@ def test_peak_disabled_preserves_reasons(lang):
 @pytest.mark.parametrize('pinned', [False, True])
 def test_peak_reason_precedes_other_secondary_clauses(lang, pinned):
     st = ready()
-    ctx, _ = engine._assemble(st, NOW, rain(DAY), D)
+    ctx, _ = verify.assemble_day(st, NOW, rain(DAY), D)
     act = D.activities['ACT-0106']
     reason = render.reason_for(Item(start=0, span=1, act=act, pinned=pinned), ctx, 'rain', lang=lang)
     assert ('紅葉の見ごろです' if lang == 'ja' else 'The autumn leaves are at their best') == reason.clauses[1]
@@ -105,7 +105,7 @@ def test_peak_question_examples_survive_writer(monkeypatch, lang, wet):
     monkeypatch.setattr(voi, 'material', lambda *args: 'changed')
     monkeypatch.setattr(situational, 'PREF_MIN_CHANGED', 0)
     weather = rain(DAY) if wet else fair(DAY)
-    ctx, _ = engine._assemble(st, NOW, weather, D)
+    ctx, _ = verify.assemble_day(st, NOW, weather, D)
     candidates = situational.build_candidates(st, ctx, lang)
     c = next(c for c in candidates if c.key == 'peak')
     names = c.facts[2:]
@@ -137,7 +137,7 @@ def test_peak_rain_block_reason(lang):
 
     from app.usecases.planning.assemble import Evaluator, _mode_for
     st = ready()
-    ctx, _ = engine._assemble(st, NOW, rain(DAY), D)
+    ctx, _ = verify.assemble_day(st, NOW, rain(DAY), D)
     evaluator = Evaluator(ctx)
     blocked = [a for a in D.activities.values() if in_peak(a, ctx)
                and (ev := evaluator.all(_mode_for(ctx, D.site_of(a).area))[a.id]).block

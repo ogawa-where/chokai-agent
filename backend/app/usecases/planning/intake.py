@@ -5,7 +5,7 @@ from app.schemas.plan import VALUE_IDS, PlanAction, Question, QuestionOption
 from app.usecases.caveats import is_present, required_caveats
 from app.usecases.i18n import t
 from app.usecases.pending_reply import conditional_consultation
-from app.usecases.planning import render
+from app.usecases.planning import render, verify
 from app.usecases.planning.context import PlanContext
 from app.usecases.planning.dates import hm, weekday_ja
 from app.usecases.planning.edit_parse import mentioned_activities
@@ -244,8 +244,7 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
         ack = ack + (" " if lang == "en" and ack else "") + rem_ack
     touch = ""
     if date_changed and weather and weather.forecast_ok:
-        from app.usecases.planning.engine import _assemble
-        forecast_ctx, res = _assemble(st, now, weather, data)
+        forecast_ctx, res = verify.assemble_day(st, now, weather, data)
         summary = render.weather_summary(res, forecast_ctx, lang)
         if summary.available:
             # Match the selected plan's prefecture and rain mode, not the first forecast.

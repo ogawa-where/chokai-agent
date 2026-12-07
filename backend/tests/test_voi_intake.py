@@ -139,14 +139,14 @@ def test_car_only_default_and_winter_solo_gate():
     # 同じ形（車でしか行けないスキー場だけの日）の 12/31 で確かめる
     st = initial(date(2026,12,31))
     weather = fair(date(2026,12,31))
-    ctx,res = voi.engine._assemble(st,NOW,weather,D)
+    ctx,res = voi.verify.assemble_day(st,NOW,weather,D)
     assert any(set(it.act.access_modes) <= {'car','rental_car'} for it in res.plan.items if it.act)
     assert voi.matters(st,'has_car',NOW,weather,D) == (True,'count')
     solo = st.model_copy(deep=True)
     solo.conditions.party_size.value = 1
     solo.conditions.youngest.value = 'none'
     from app.usecases.planning.assemble import Evaluator, _mode_for
-    alt_ctx,_ = voi.engine._assemble(solo,NOW,weather,D)
+    alt_ctx,_ = voi.verify.assemble_day(solo,NOW,weather,D)
     assert any((ev := Evaluator(alt_ctx).all(_mode_for(alt_ctx,D.site_of(it.act).area))[it.act.id]).block
                and ev.block.rule.family == 'GATE-SOLO' for it in res.plan.items if it.act)
 
@@ -241,12 +241,12 @@ def test_chat_switch_off():
 def test_cache_avoids_assembly_and_feasibility_variant(monkeypatch):
     st = initial(date(2026,1,15))
     weather = fair(date(2026,1,15))
-    original = voi.engine._assemble
+    original = voi.verify.assemble_day
     calls = []
     def assemble(*args):
         calls.append(1)
         return original(*args)
-    monkeypatch.setattr(voi.engine,'_assemble',assemble)
+    monkeypatch.setattr(voi.verify,'assemble_day',assemble)
     voi._CACHE.clear()
     expected = voi.matters(st,'has_car',NOW,weather,D)
     count = len(calls)

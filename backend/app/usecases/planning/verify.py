@@ -17,10 +17,13 @@ from datetime import date as Date
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
-from app.schemas.plan import PlanPayload
+from app.catalog.activity_store import PlanningData
+from app.schemas.plan import PlanPayload, PlanState
+from app.schemas.weather import WeatherContext
 from app.usecases.i18n import english_rule_text
 from app.usecases.planning import gates
-from app.usecases.planning.assemble import _mode_for
+from app.usecases.planning.assemble import AssembleResult, Evaluator, _mode_for, _usable, assemble
+from app.usecases.planning.context import SLOT_NAMES, PlanContext
 from app.usecases.planning.dates import is_holiday, parse_hm
 from app.usecases.planning.origin import return_point
 from app.usecases.planning.travel import origin_minutes, round5, travel_minutes
@@ -409,3 +412,18 @@ def verify_payload(payload: PlanPayload, ctx) -> list[str]:
         if not ctx.has_car and not s.access_notes:
             v.append(f"{act.id}: 車なしの手段がカードに無い")
     return v
+
+
+def assemble_day(state: PlanState, now: datetime, weather: WeatherContext | None,
+              data: PlanningData) -> tuple[PlanContext, AssembleResult]:
+    ctx = PlanContext.build(data, state, now, weather)
+    pins = dict(state.pinned)
+    # 聞き取りの試し組みでも、札で選んだ中心の体験を本番と同じように固定する。
+    if state.focus and state.focus in data.activities:
+        act = data.activities[state.focus]
+        ev = Evaluator(ctx).all(_mode_for(ctx, data.site_of(act).area))[act.id]
+        slot = next((s for s in (0, 2, 1) if any(k[0] == s for k in ev.placements)), None)
+        if _usable(ev, ctx) and slot is not None:
+            pins[SLOT_NAMES[slot]] = act.id
+    res = assemble(ctx, pins, list(state.excluded_areas), verify_plan)
+    return ctx, res
