@@ -71,7 +71,7 @@ def proposal_reply(turn, settings=None):
         candidate = run_plan_edit([op], trial_turn, settings, user_text='替えて' if target in old else '追加して')
         added = set(activities(candidate)) - set(old)
         if candidate.status == 'ok' and added:
-            aid = next(iter(added))
+            aid = next(a for a in activities(candidate) if a in added)  # 増えた体験のうち、プランの並びで先のもの
             name = title(activities(candidate)[aid], data, turn.lang)
             spec = EditSpec(op='replace' if target in old else 'add', target=target if target in old else aid, with_id=aid if target in old else None)
             check = __import__('copy').deepcopy(turn)

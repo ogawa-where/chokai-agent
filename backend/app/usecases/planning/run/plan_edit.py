@@ -300,7 +300,8 @@ def _run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | N
     if lunch:
         st.day.lunch_spot = lunch.spot_id
     if st.day.edit_protected is None:
-        st.day.edit_protected = list(set(st.day.include) | set(st.pinned.values()) | {a for a, s in old.items() if s.pinned})
+        # 追加済み→固定→表示中の固定の順（重複は最初の位置）。set で作ると並びが PYTHONHASHSEED で変わる
+        st.day.edit_protected = list(dict.fromkeys([*st.day.include, *st.pinned.values(), *(a for a, s in old.items() if s.pinned)]))
     scoped_replace = any(o.op == 'replace' and o.when for o in ops)
     included = {a: row.slot if scoped_replace and row.slot in ('morning', 'afternoon') else 'any' for a, row in old.items()}
     specs, valid, failures, time_notes, already_notes = [], [], [], [], []
@@ -1301,7 +1302,7 @@ def run_edit(spec, state, shown, now, weather, data, lang='ja'):
                 added = set(activities(alternative)) - set(old)
                 if not added:
                     continue
-                new_id = next(iter(added))
+                new_id = next(a for a in activities(alternative) if a in added)  # 増えた体験のうち、プランの並びで先のもの
                 replacement.with_id = new_id
                 verified = build(prepare(replacement, state, shown, data))
                 if not edit_satisfied(replacement, shown, verified, data):
@@ -1313,7 +1314,7 @@ def run_edit(spec, state, shown, now, weather, data, lang='ja'):
             alternate = prepare(spec, state, shown, data)
             # 現在の体験を固定すると別地域の探索を妨げるため、地域案だけは保持を解除する。
             alternate.day.include = {spec.target: spec.when or 'any'} if spec.target else {}
-            alternate.excluded_areas = list(set(alternate.excluded_areas + ([shown.area.id] if shown.area else [])))
+            alternate.excluded_areas = list(dict.fromkeys(alternate.excluded_areas + ([shown.area.id] if shown.area else [])))
             alternative = build(alternate)
             if edit_satisfied(spec, shown, alternative, data) and alternative.area:
                 # 選択時は keep で確かめた体験を保持し、旧行程を外す。
