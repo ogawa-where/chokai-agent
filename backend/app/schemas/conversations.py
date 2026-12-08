@@ -8,7 +8,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.schemas.limits import UUID_PATTERN
+from app.schemas.limits import INT64_MAX, UUID_PATTERN
 
 
 class ConversationOut(BaseModel):
@@ -49,7 +49,7 @@ class ConversationDetail(BaseModel):
 
 class CancelRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    message_id: int
+    message_id: int = Field(ge=1, le=INT64_MAX)
 
 
 class CancelByClientTurnRequest(BaseModel):

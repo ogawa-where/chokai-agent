@@ -1,13 +1,14 @@
 """管理者の利用者管理とモデル切り替え API。"""
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Path, Response
 from pydantic import BaseModel, ConfigDict
 
 from app.core.settings import get_settings
 from app.core.startup import get_repos
 from app.routers._deps import require_admin
 from app.routers._errors import errors
+from app.schemas.limits import INT64_MAX
 from app.usecases import accounts, admin, llm_profile
 
 router = APIRouter(prefix="/admin", tags=["admin"], responses=errors(401, 403, 503))
@@ -29,7 +30,7 @@ async def users(user: accounts.UserRow = Depends(require_admin)):  # noqa: ANN20
 
 
 @router.put("/users/{user_id}/role", responses=errors(404, 409, 422))
-async def role(user_id: int, payload: RoleRequest, user: accounts.UserRow = Depends(require_admin)):  # noqa: ANN201  # ルートの戻り値は注釈にしない（FastAPI が応答モデルとして扱い、OpenAPI と応答が変わる）
+async def role(user_id: Annotated[int, Path(ge=1, le=INT64_MAX)], payload: RoleRequest, user: accounts.UserRow = Depends(require_admin)):  # noqa: ANN201  # ルートの戻り値は注釈にしない（FastAPI が応答モデルとして扱い、OpenAPI と応答が変わる）
     return await admin.change_role(get_repos(), user.id, user_id, payload.role)
 
 

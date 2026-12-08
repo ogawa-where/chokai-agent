@@ -149,3 +149,12 @@ def test_register_admin_name_over_http_needs_the_passphrase(setup):
     assert (r.status_code, r.json()["role"]) == (201, "admin")
     other = TestClient(client.app)
     assert other.post("/auth/register", json={"display_name": "ふつう"}).status_code == 201
+
+
+def test_huge_ids_are_422_not_a_db_error(setup):
+    """bigint を超える id は DB に届く前に 422（DataError を起こさない）。"""
+    client, repos, settings, state = setup
+    register(client)
+    assert login(client).status_code == 200
+    assert client.put(f"/admin/users/{10**30}/role", json={"role": "member"}).status_code == 422
+    assert client.post("/conversations/1/cancel", json={"message_id": 10**30}).status_code == 422

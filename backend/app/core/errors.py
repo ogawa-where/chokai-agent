@@ -4,12 +4,18 @@ fastapi を import しない（core 層）。HTTP への対応づけ（503）は
 """
 from __future__ import annotations
 
-from sqlalchemy.exc import DBAPIError
+import socket
+
+from sqlalchemy.exc import DisconnectionError, InterfaceError, OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
 DB_UNAVAILABLE = "保存先に接続できません。しばらくしてからもう一度お試しください。"
 
-# 保存先の停止とみなす例外。プログラムの誤り（RuntimeError など）は含めず 500 のまま見せる
-DB_ERRORS: tuple[type[Exception], ...] = (DBAPIError, OSError, ConnectionError)
+# 保存先の停止とみなす例外（接続できない・切れた・時間切れ）だけ。制約違反（IntegrityError）・データの誤り（DataError）・
+# 一般の OSError・プログラムの誤りは含めず 500 のまま見せる（バグを「保存先に接続できません」で隠さない）
+DB_ERRORS: tuple[type[Exception], ...] = (
+    OperationalError, InterfaceError, DisconnectionError, PoolTimeoutError, ConnectionError, TimeoutError, socket.gaierror,
+)
 
 
 class ChokaiError(Exception):

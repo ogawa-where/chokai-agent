@@ -497,7 +497,7 @@ SSE の `error` イベントに載せる code はその部分集合 `SseErrorCod
 | `chat_busy` | 409 | 同じ利用者の生成・待機が進行中（`detail` も `chat_busy`） |
 | `chat_capacity` | 503 | 生成枠の待機期限を超えた（`detail` も `chat_capacity`。SSE では recoverable） |
 | `model_switching` | 503 | モデル切り替え中 |
-| `db_unavailable` | 503 | 保存先（PostgreSQL）の停止 |
+| `db_unavailable` | 503 | 保存先（PostgreSQL）に接続できない・切れた・時間切れ（制約違反・データの誤りは 503 にせず 500 `internal_error`） |
 | `llm_unreachable` | SSE のみ | vLLM に届かない |
 | `llm_timeout` | SSE のみ | vLLM の時間切れ |
 | `method_not_allowed` | 405 | 許していないメソッド |
