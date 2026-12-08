@@ -37,9 +37,9 @@ function DeleteToast({ deletion }: { deletion: Deletion }) {
 }
 export function DeleteToasts() {
   const items = useSyncExternalStore(fn => { listeners.add(fn); return () => { listeners.delete(fn); }; }, () => deletions);
-  // 外枠は左右 16px を残して全幅（PC はサイドバー 240px の右側）。中身が最大幅 md で中央に並ぶ。
+  // 外枠は左右 16px を残して全幅（PC はサイドバー 240px の右側）。中身が最大幅 28rem で中央に並ぶ。
   // 入力欄に重ならないよう、下端から 7rem 上げる。
   return createPortal(<div className="pointer-events-none fixed inset-x-4 bottom-28 z-[150] flex flex-col items-center gap-2 lg:left-[calc(240px+1rem)]">
-    {items.map(item => <div key={item.id} className="pointer-events-auto w-full max-w-md"><DeleteToast deletion={item} /></div>)}
+    {items.map(item => <div key={item.id} className="pointer-events-auto w-full max-w-[28rem]"><DeleteToast deletion={item} /></div>)}
   </div>, document.body);
 }
