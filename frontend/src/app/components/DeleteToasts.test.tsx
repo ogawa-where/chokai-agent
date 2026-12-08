@@ -34,3 +34,16 @@ it("復元に失敗しても再試行できる", async () => {
   expect(undo).toHaveBeenCalledTimes(2);
   expect(screen.queryByRole("status")).toBeNull();
 });
+it("外枠は左右16pxを残した全幅で、中身が最大幅md・横1行で並び、入力欄の上に出る", () => {
+  setCurrentLang("ja");
+  const { baseElement } = render(<DeleteToasts />);
+  act(() => showDeleted(vi.fn().mockResolvedValue(undefined)));
+  const toast = screen.getByRole("status");
+  expect(toast).toHaveClass("w-full", "justify-between");
+  const slot = toast.parentElement!;
+  expect(slot).toHaveClass("w-full", "max-w-md");
+  const frame = slot.parentElement!;
+  expect(frame).toHaveClass("fixed", "inset-x-4", "bottom-28");
+  expect(frame.className).not.toMatch(/\bw-auto\b|\bmx-auto\b/);
+  expect(baseElement.contains(frame)).toBe(true);
+});

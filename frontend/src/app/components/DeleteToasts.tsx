@@ -22,7 +22,7 @@ function DeleteToast({ deletion }: { deletion: Deletion }) {
     const timer = window.setTimeout(() => dismiss(deletion.id), 8000);
     return () => window.clearTimeout(timer);
   }, [deletion.id, pending, error]);
-  return <div role="status" className="flex min-h-11 flex-wrap items-center gap-x-4 rounded-xl border border-border bg-card px-4 text-sm text-foreground">
+  return <div role="status" className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-4 rounded-xl border border-border bg-card px-4 text-sm text-foreground">
     <span>{t(error ? "side.load_failed" : "delete.done")}</span>
     <button type="button" disabled={pending} className="min-h-11 min-w-11 text-primary underline" onClick={async () => {
       if (running.current) return;
@@ -37,7 +37,9 @@ function DeleteToast({ deletion }: { deletion: Deletion }) {
 }
 export function DeleteToasts() {
   const items = useSyncExternalStore(fn => { listeners.add(fn); return () => { listeners.delete(fn); }; }, () => deletions);
-  return createPortal(<div className="fixed inset-x-4 bottom-4 z-[150] mx-auto flex w-auto max-w-md flex-col gap-2">
-    {items.map(item => <DeleteToast key={item.id} deletion={item} />)}
+  // 外枠は左右 16px を残して全幅（PC はサイドバー 240px の右側）。中身が最大幅 md で中央に並ぶ。
+  // 入力欄に重ならないよう、下端から 7rem 上げる。
+  return createPortal(<div className="pointer-events-none fixed inset-x-4 bottom-28 z-[150] flex flex-col items-center gap-2 lg:left-[calc(240px+1rem)]">
+    {items.map(item => <div key={item.id} className="pointer-events-auto w-full max-w-md"><DeleteToast deletion={item} /></div>)}
   </div>, document.body);
 }
