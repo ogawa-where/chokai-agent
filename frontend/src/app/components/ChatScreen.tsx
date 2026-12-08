@@ -46,8 +46,10 @@ import { useChatSession, type ChatIo } from "./chat/useChatSession";
 import { useChatTurn } from "./chat/useChatTurn";
 import { useComposer, useRefocusWhenIdle } from "./chat/useComposer";
 import { useConversationFlow } from "./chat/useConversationFlow";
+import { useConversationLoader } from "./chat/useConversationLoader";
 import { useOverlay } from "./chat/useOverlay";
 import { usePlanActions } from "./chat/usePlanActions";
+import { useStartPlan } from "./chat/useStartPlan";
 import { usePlanPanel } from "./chat/usePlanPanel";
 import { usePlanReveal } from "./chat/usePlanReveal";
 import { usePlanView } from "./chat/usePlanView";
@@ -140,6 +142,7 @@ export function ChatScreen({
     loadState, desktopEmptyLayout, plan, revealRequest: reveal.revealRequest, revealing: view.revealing,
   });
 
+  useConversationLoader({ session, planner, anchor, io });
   const flow = useConversationFlow({
     session, planner, anchor, io, busy,
     resetForNew: () => {
@@ -160,7 +163,8 @@ export function ChatScreen({
     },
     closeDrawer: () => setDrawerOpen(false),
   });
-  const actions = usePlanActions({ session, planner, reveal, anchor, composer, io, postPlan, busy, inputLocked, setPending: turn.setPending });
+  const actions = usePlanActions({ session, planner, reveal, anchor, composer, io, busy });
+  const startPlan = useStartPlan({ session, planner, anchor, io, postPlan, inputLocked, setPending: turn.setPending });
 
   const planControls: PlanControls | null = plan
     ? { plan, busy: busy || view.revealing, error: planner.error, onAction: actions.handlePlanAction, onNewConversation: () => void flow.startNewConversation() }
@@ -220,7 +224,7 @@ export function ChatScreen({
     // スクロール領域が内容高さのまま＝スクロールせず、はみ出しは親の
     // overflow-hidden に切られて下端が読めなくなる）。
     <div className="h-full flex overflow-hidden bg-background" data-testid="chat-layout">
-      <AreaMapSheet open={areaMapOpen} onClose={() => setAreaMapOpen(false)} onApply={areas => { setAreaMapOpen(false); void actions.startPlan(areas); }} />
+      <AreaMapSheet open={areaMapOpen} onClose={() => setAreaMapOpen(false)} onApply={areas => { setAreaMapOpen(false); void startPlan(areas); }} />
       {desktop && sidebar}
       {!desktop && drawerOpen && <div data-testid="sidebar-drawer" className="fixed inset-0 z-50 bg-black/30" onClick={() => setDrawerOpen(false)}>
         <div ref={drawerRef} role="dialog" aria-modal="true" aria-label={t("side.menu")} className="h-full w-[min(78%,320px)] overflow-hidden bg-card border-r border-border [&>nav]:w-full" onClick={(event) => event.stopPropagation()}>{sidebar}</div>
