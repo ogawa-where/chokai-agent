@@ -67,6 +67,8 @@ class TurnPrep:
     lang: str = "ja"
     question_message: str | None = None
     previous_plan: dict | None = None
+    # ターンの始めに読んだ嗜好（split_state の prefs）。LLM を待つ間に別の保存が嗜好を変えても消さないよう、保存で「このターンが変えた項目」を求める基準
+    base_preferences: dict | None = None
 
 
 def merge_same_role(messages: list[ChatMessage]) -> list[ChatMessage]:
@@ -270,7 +272,8 @@ async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None,
     plan_state, plan_payload = await _plan_state_for_turn(repos, user, conv, here)
     previous = await previous_plan(repos, user.id, conv.id) if reuse_requested(text) or recall_requested(text) else None
     return TurnPrep(previous_plan=previous, conversation=conv, messages=history, plan_state=plan_state, user_message_id=msg.id,
-                    plan_payload=plan_payload, lang=norm_lang(user.lang), question_message=question_message)
+                    plan_payload=plan_payload, lang=norm_lang(user.lang), question_message=question_message,
+                    base_preferences=split_state(plan_state or PlanState())[0])
 
 
 # ── /chat のプラン・答えの保存 ──
@@ -280,7 +283,7 @@ async def record_plan(repos: Repos, prep: TurnPrep, payload: PlanPayload, trigge
                       undo_of: int | None = None, action: PlanAction | None = None) -> SnapshotRow:
     """組まれたプランを保存する：嗜好側は preferences へ、残りは新しい snapshot へ（§4.3）。events にも1件。"""
     return await save_snapshot(repos, prep.conversation.user_id, prep.conversation.id, payload, trigger,
-                                action, undo_of)
+                                action, undo_of, base_preferences=prep.base_preferences)
 
 
 def same_plan(a: PlanPayload, b: PlanPayload) -> bool:

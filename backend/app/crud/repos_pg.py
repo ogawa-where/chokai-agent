@@ -247,6 +247,11 @@ class PgRepos:
         async with self._sm.begin() as s:
             return await s.scalar(select(_prefs.c.state).where(_prefs.c.user_id == user_id))
 
+    async def lock_preferences(self, user_id: int) -> None:
+        """利用者の行を SELECT ... FOR NO KEY UPDATE でトランザクションの終わりまでロックする（transaction() の中で使う）。外部キーの確認（FOR KEY SHARE）とは衝突しない。"""
+        async with self._sm.begin() as session:
+            await session.execute(select(_users.c.id).where(_users.c.id == user_id).with_for_update(key_share=True))
+
     async def set_preferences(self, user_id: int, state: dict) -> None:
         """利用者の嗜好の状態を上書きする（未保存なら作る）。"""
         stmt = pg_insert(_prefs).values(user_id=user_id, state=state)
