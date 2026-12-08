@@ -38,7 +38,7 @@ export function WeatherCardView({ card }: { card: WeatherCard }) {
             {` ${t("sep")} `}
             {card.area}
           </p>
-          <p className="text-foreground font-bold" style={{ fontSize: "18px" }}>{card.weather}</p>
+          <p className="text-foreground font-bold" style={{ fontSize: "1.125rem" }}>{card.weather}</p>
           {temps.length > 0 && <p className="text-body">{temps.join(" / ")}</p>}
         </div>
         <WeatherIcon code={card.weather_code} />

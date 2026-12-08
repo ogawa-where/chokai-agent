@@ -1162,7 +1162,7 @@ export function ChatScreen({
           aria-label={t("chat.placeholder")}
           data-testid="chat-input"
           className="composer-input disabled:opacity-60"
-          style={{ fontSize: "16px", lineHeight: 1.6 }}
+          style={{ fontSize: "1rem", lineHeight: 1.6 }}
         />
         <div className="composer-actions">
           {/* 実験では参加者のモデルを固定するので、選択肢は管理者にだけ見せる */}
@@ -1179,9 +1179,9 @@ export function ChatScreen({
           </button>
         </div>
       </div>
-      {tooLong && <p data-testid="chat-too-long" role="alert" className="text-destructive" style={{ fontSize: "14px" }}>{t("chat.too_long", { max: MAX_MESSAGE_CHARS })}</p>}
+      {tooLong && <p data-testid="chat-too-long" role="alert" className="text-destructive" style={{ fontSize: "0.875rem" }}>{t("chat.too_long", { max: MAX_MESSAGE_CHARS })}</p>}
       {inputChars >= COUNT_SHOWN_FROM && (
-        <p data-testid="chat-count" aria-live="polite" className={inputChars > MAX_MESSAGE_CHARS ? "text-destructive" : "text-muted-foreground"} style={{ fontSize: "14px" }}>
+        <p data-testid="chat-count" aria-live="polite" className={inputChars > MAX_MESSAGE_CHARS ? "text-destructive" : "text-muted-foreground"} style={{ fontSize: "0.875rem" }}>
           {inputChars > MAX_MESSAGE_CHARS ? t("chat.count_over", { n: inputChars - MAX_MESSAGE_CHARS, max: MAX_MESSAGE_CHARS }) : t("chat.count_left", { n: MAX_MESSAGE_CHARS - inputChars })}
         </p>
       )}
@@ -1369,7 +1369,7 @@ export function ChatScreen({
         {guidedVisible && (plan.status === "ok" || plan.status === "need_question") && plan.question && <QuestionCard question={cardQuestion ?? plan.question} disabled={busy} onAction={handlePlanAction} onFreeAnswer={handleFreeAnswer} />}
         {!historical && !showPanel && <NewConversationSuggest controls={planControls} />}
         {planner.error && !showPanel && !overlayOpen && (
-          <p role="alert" className="text-destructive" style={{ fontSize: "14px" }}>
+          <p role="alert" className="text-destructive" style={{ fontSize: "0.875rem" }}>
             {planner.error}
           </p>
         )}
@@ -1425,7 +1425,7 @@ export function ChatScreen({
       >
         <header className="absolute top-0 left-0 right-0 z-20 h-14 flex items-center gap-2 px-2 bg-background">
           {desktop ? <span className="w-11 shrink-0" aria-hidden="true" /> : <button ref={menuRef} type="button" data-testid="sidebar-menu" aria-label={t("side.menu")} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)} className="shrink-0 min-h-[44px] min-w-[44px] rounded-full hover:bg-surface-soft text-xl">≡</button>}
-          <span className="flex-1 min-w-0 chat-header-title truncate whitespace-nowrap text-foreground text-center font-bold font-sans" style={{ fontSize: "16px" }}>
+          <span className="flex-1 min-w-0 chat-header-title truncate whitespace-nowrap text-foreground text-center font-bold font-sans" style={{ fontSize: "1rem" }}>
             {desktop ? conversationTitle || t("app.name_short") : t("app.name_short")}
           </span>
           <div
@@ -1521,7 +1521,7 @@ export function ChatScreen({
                             m.role === "user" ? "bubble-user" : "bubble-assistant"
                           }
                           style={{
-                            fontSize: "16px",
+                            fontSize: "1rem",
                             lineHeight: 1.75,
                             scrollMarginTop: `${TOP_OFFSET}px`,
                           }}
@@ -1537,12 +1537,12 @@ export function ChatScreen({
                           )}
                         </div>
                       )}
-                      {m.stopped && <p data-testid="chat-stopped-note" role="status" className="text-muted-foreground" style={{ fontSize: "14px" }}>{t("chat.stopped_unsaved")}</p>}
+                      {m.stopped && <p data-testid="chat-stopped-note" role="status" className="text-muted-foreground" style={{ fontSize: "0.875rem" }}>{t("chat.stopped_unsaved")}</p>}
                       {m.finishReason === "budget" && (
                         <p
                           data-testid="chat-budget-note"
                           className="text-muted-foreground"
-                          style={{ fontSize: "14px" }}
+                          style={{ fontSize: "0.875rem" }}
                         >
                           {t("chat.budget")}
                         </p>
@@ -1592,7 +1592,7 @@ export function ChatScreen({
                 {started && (
                   <p
                     className="chat-disclaimer text-muted-foreground pt-1.5"
-                    style={{ fontSize: "14px" }}
+                    style={{ fontSize: "0.875rem" }}
                   >
                     {t("chat.disclaimer")}
                   </p>

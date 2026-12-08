@@ -20,8 +20,8 @@ function AppCrash() {
   };
   return (
     <div role="alert" className="flex h-full flex-col items-center justify-center gap-4 bg-background px-5 text-center">
-      <p className="text-foreground font-bold" style={{ fontSize: "20px" }}>{t("crash.title")}</p>
-      <p className="text-muted-foreground" style={{ fontSize: "14px" }}>{t("crash.hint")}</p>
+      <p className="text-foreground font-bold" style={{ fontSize: "1.25rem" }}>{t("crash.title")}</p>
+      <p className="text-muted-foreground" style={{ fontSize: "0.875rem" }}>{t("crash.hint")}</p>
       <button type="button" onClick={reload} className="min-h-11 rounded-full bg-primary px-6 py-3 text-primary-foreground">{t("crash.reload")}</button>
       <button type="button" onClick={() => void leave()} className="plan-chip inline-flex items-center px-4">{t("chat.logout")}</button>
     </div>
@@ -30,7 +30,7 @@ function AppCrash() {
 
 function PartCrash() {
   const { t } = useLang();
-  return <p role="status" className="text-muted-foreground" style={{ fontSize: "14px" }}>{t("crash.part")}</p>;
+  return <p role="status" className="text-muted-foreground" style={{ fontSize: "0.875rem" }}>{t("crash.part")}</p>;
 }
 
 export function AppErrorBoundary({ children }: { children: ReactNode }) {

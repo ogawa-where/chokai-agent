@@ -90,11 +90,11 @@ afterEach(() => {
 });
 
 describe("挨拶と入力バー", () => {
-  it("挨拶の下に、できることと対象外を1行で出す（14px）", async () => {
+  it("挨拶の下に、できることと対象外を1行で出す（0.875rem = 14px）", async () => {
     render(<ChatScreen onSend={vi.fn()} />);
     const scope = await screen.findByTestId("empty-scope");
     expect(scope).toHaveTextContent("宿泊・ほかの地域は対象外です");
-    expect(scope.style.fontSize).toBe("14px");
+    expect(scope.style.fontSize).toBe("0.875rem");
   });
 
   it("会話が無いときシステム名の挨拶とスターターと入力バーを出す", async () => {
