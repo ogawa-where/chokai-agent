@@ -19,9 +19,9 @@ from tests.test_conversations import (
     T0,
     _payload,
     _user,
+    client,
     fixed_build_plan,
     parse_sse,
-    client,
     repos,
     scripted,
 )
