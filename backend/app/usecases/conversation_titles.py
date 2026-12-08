@@ -135,7 +135,10 @@ async def retitle(repos, user, conversation_id: int, settings, *, force=False, d
             ])
             title = clean_title(str(result.content), user.lang) or title
         except Exception as exc:
-            if looks_unreachable(exc) or isinstance(exc, (TimeoutError, openai.APIError)):  # 想定内（LLM の不通・時間切れ・応答の失敗）は 1 行
+            if isinstance(exc, (openai.AuthenticationError, openai.PermissionDeniedError, openai.NotFoundError)):
+                # 認証・権限・モデル名の誤りは設定の誤り：Traceback は要らないが、見落とさない水準（ERROR）で 1 行
+                logger.error('conversation title generation failed (LLM の設定の誤り): %s', describe_failure(exc))
+            elif looks_unreachable(exc) or isinstance(exc, (TimeoutError, openai.APIError)):  # 想定内（LLM の不通・時間切れ・応答の失敗）は 1 行
                 logger.warning('conversation title generation failed: %s', describe_failure(exc))
             else:
                 logger.exception('conversation title generation failed')
