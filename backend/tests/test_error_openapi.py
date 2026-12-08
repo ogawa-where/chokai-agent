@@ -147,11 +147,13 @@ def test_openapi_declares_exactly_what_the_routes_return(env):
     send(anon, "POST", "/auth/register", 409, json={"display_name": "member"})
     send(anon, "POST", "/auth/login", 404, json={"name": "nobody"})
     send(anon, "POST", "/auth/login", 401, json={"name": "boss"})  # パスワード無し
+    send(anon, "POST", "/auth/register", 401, json={"display_name": "boss"})  # 管理者の呼び名は合言葉が要る
     for _ in range(30):  # 失敗が続けば 429
         if send(anon, "POST", "/auth/login", json={"name": "boss", "password": "wrong"}).status_code == 429:
             break
     else:
         pytest.fail("ログインの失敗が続いても 429 にならない")
+    send(anon, "POST", "/auth/register", 429, json={"display_name": "boss", "password": "wrong"})  # 失敗の数はログインと共通
 
     send(boss, "PUT", "/admin/users/{user_id}/role", 404, json={"role": "member"})
     send(boss, "PUT", "/admin/users/{user_id}/role", 409, ident=me, json={"role": "member"})  # 最後の管理者
