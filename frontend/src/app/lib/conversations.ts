@@ -82,6 +82,15 @@ export function getConversationOrNull(id: number): Promise<ConversationDetail | 
   return call("GET", `/conversations/${id}`, true);
 }
 
+/** POST /conversations/{id}/cancel。会話の最後の「返事のない自分の発話」を取り消す（消せたら true）。 */
+export async function cancelUnansweredMessage(conversationId: number, messageId: number): Promise<boolean> {
+  const out = await request<{ deleted: boolean }>("POST", `/conversations/${conversationId}/cancel`, { message_id: messageId }, {
+    credentials: "include",
+    unauthorized: () => { throw new AuthError(); },
+  });
+  return out.deleted;
+}
+
 /** GET /conversations。発話のある会話を更新日時の新しい順に最大50件。 */
 export async function listConversations(): Promise<ConversationItem[]> {
   return (await call<ConversationItem[]>("GET", "/conversations", false)) as ConversationItem[];

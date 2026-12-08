@@ -66,6 +66,7 @@ import type {
 import { AuthError, setLangApi, type User } from "../lib/auth";
 import { useLang, type Lang } from "../lib/i18n";
 import {
+  cancelUnansweredMessage,
   createConversation,
   getLatestConversation,
   getConversation,
@@ -307,7 +308,7 @@ export function ChatScreen({
         setLoadState("ready");
         if (!detail || hasSubmittedRef.current) return;
         setConversationTitle(detail.conversation.title);
-        setMessages(restoredMessages(detail));
+        setMessages(restoredMessages(detail, { offerResend: true }));
         setConversationId(detail.conversation.id);
         onConversation?.(detail.conversation.id);
         // plan.snapshot_id はサーバが会話の最新 snapshot の id を載せている（§5.1・M1）。
@@ -505,6 +506,12 @@ export function ChatScreen({
     abortRef.current = controller;
     const isCurrentTurn = () => !controller.signal.aborted && turnRef.current?.clientTurnId === clientTurnId;
     try {
+      // 再読み込みで戻した発話の再送：サーバに返事のない古い発話が残っているので、先に取り消す
+      // （再送は新しい発話になるため、そのままだと同じ文が 2 つ並ぶ）。取り消せなくても送信は続ける。
+      if (retry?.serverId != null && conversationId != null) {
+        try { await cancelUnansweredMessage(conversationId, retry.serverId); }
+        catch (e) { if (e instanceof AuthError) throw e; }
+      }
       const done = await onSend(
         text,
         {
