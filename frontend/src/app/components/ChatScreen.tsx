@@ -942,7 +942,7 @@ export function ChatScreen({
         },
       );
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 依存は意図して絞っている（planner 全体を入れると描画のたびに関数が変わり、子へ渡す onAction も毎回変わる）
     [busy, planner.apply, planner.plan, onAuthError],
   );
   // 子には「結果を待たない」関数として渡す（Promise を返す関数をイベントの props に渡さない）
