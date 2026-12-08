@@ -44,6 +44,7 @@ const DICT = {
 
   "chat.resend": { ja: "もう一度送る", en: "Send again" },
   "delete.done": { ja: "削除しました", en: "Deleted" },
+  "chat.conversation_missing": { ja: "その相談は見つかりませんでした。最新の相談を開きました", en: "That conversation wasn't found. Opened your latest one." },
   "delete.undo": { ja: "元に戻す", en: "Undo" },
   "compare.title": { ja: "比べる", en: "Compare" },
   "compare.differences": { ja: "何が違う", en: "What differs" },

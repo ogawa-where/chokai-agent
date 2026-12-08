@@ -1,8 +1,10 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
-import { DeleteToasts, showDeleted } from "./DeleteToasts";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { DeleteToasts } from "./DeleteToasts";
+import { clearToasts, showDeleted, showNotice } from "../lib/toasts";
 import { setCurrentLang } from "../lib/i18n";
 
+beforeEach(clearToasts);
 afterEach(() => vi.useRealTimers());
 it("削除通知は8秒間表示し、元に戻す操作で復元する", async () => {
   vi.useFakeTimers();
@@ -46,4 +48,14 @@ it("外枠は左右16pxを残した全幅で、中身が最大幅28rem・横1行
   expect(frame).toHaveClass("fixed", "inset-x-4", "bottom-28");
   expect(frame.className).not.toMatch(/\bw-auto\b|\bmx-auto\b/);
   expect(baseElement.contains(frame)).toBe(true);
+});
+it("お知らせは元に戻す操作なしで、8秒で消える", () => {
+  vi.useFakeTimers();
+  setCurrentLang("ja");
+  render(<DeleteToasts />);
+  act(() => showNotice("chat.conversation_missing"));
+  expect(screen.getByRole("status")).toHaveTextContent("その相談は見つかりませんでした。最新の相談を開きました");
+  expect(screen.queryByRole("button", { name: "元に戻す" })).toBeNull();
+  act(() => vi.advanceTimersByTime(8000));
+  expect(screen.queryByRole("status")).toBeNull();
 });
