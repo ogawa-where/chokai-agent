@@ -777,7 +777,7 @@ describe("会話の復元", () => {
     const fetchMock = vi.fn(async (url: string) => { order.push(`fetch ${url}`); return new Response(JSON.stringify({ deleted: true }), { status: 200 }); });
     vi.stubGlobal("fetch", fetchMock);
     const onSend = vi.fn(async () => { order.push("send"); return { ...DONE, text: "答え" }; });
-    render(<ChatScreen onSend={onSend} loadLatest={vi.fn().mockResolvedValue(unanswered)} />);
+    render(<ChatScreen onSend={onSend} loadLatest={vi.fn().mockResolvedValue(unanswered)} loadConversation={vi.fn().mockResolvedValue(unanswered)} />);
     const retry = await screen.findByRole("button", { name: "もう一度送る" });
     expect(screen.getByText("答えを受け取れませんでした。通信が不安定な可能性があります。もう一度送れます。")).toBeInTheDocument();
     expect(retry.closest('[data-testid="chat-message-user"]')).toHaveTextContent("ご飯はどこで食べる？");
@@ -786,6 +786,19 @@ describe("会話の復元", () => {
     expect(order).toEqual(["fetch /conversations/12/cancel", "send"]);
     expect(JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body))).toEqual({ message_id: 3 });
     expect(screen.getAllByTestId("chat-message-user").filter(e => e.textContent?.includes("ご飯はどこで食べる？"))).toHaveLength(1);
+  });
+
+  it("再送を押した時点でサーバが生成中なら、取り消さず送らず、「返答を作っています」に戻す（生成中の発話を消さない）", async () => {
+    const unanswered = detail({ messages: [{ id: 3, role: "user", content: "ご飯はどこで食べる？", created_at: "", meta: {} }] });
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ deleted: true }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const onSend = vi.fn();
+    const loadConversation = vi.fn().mockResolvedValue({ ...unanswered, generating: true });
+    render(<ChatScreen onSend={onSend} loadLatest={vi.fn().mockResolvedValue(unanswered)} loadConversation={loadConversation} />);
+    fireEvent.click(await screen.findByRole("button", { name: "もう一度送る" }));
+    expect(await screen.findByText("返答を作っています")).toBeInTheDocument();
+    expect(onSend).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("最後が応答・プランの更新記録の会話では、再送の導線を出さない", async () => {
