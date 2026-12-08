@@ -4,7 +4,7 @@
 //
 // dev は Vite の proxy 経由で同一オリジン（VITE_API_BASE 未設定＝空文字）。
 // 別オリジンのバックエンドを叩くときだけ VITE_API_BASE を設定する。
-import { t } from "./i18n";
+import { errorText, t } from "./i18n";
 
 export const API_BASE = (import.meta.env.VITE_API_BASE ?? "").replace(/\/$/, "");
 
@@ -59,7 +59,17 @@ export function safeJson(text: string): unknown {
   }
 }
 
+/**
+ * エラー応答の本文から利用者に見せる 1 行を作る。code があれば画面の辞書の文（errorText。英語は常に辞書、
+ * 日本語はサーバの文を優先）、辞書に無い code・code が無い応答は最後の手段としてサーバの detail。
+ */
 export function detailMessage(status: number, payload: unknown): string {
+  const code = payload && typeof payload === "object" && typeof (payload as { code?: unknown }).code === "string"
+    ? (payload as { code: string }).code : undefined;
+  return errorText(code, serverDetail(status, payload));
+}
+
+function serverDetail(status: number, payload: unknown): string {
   if (payload && typeof payload === "object" && "detail" in payload) {
     const detail = payload.detail;
     if (typeof detail === "string") return detail;

@@ -1275,14 +1275,14 @@ EXPECTED = {'preferences_sort_facility_candidates': {'note': '鳥海温泉 遊�
                                                                              '17:15）。入れますか？", "changed": false, "text": "丸池様・牛渡川 '
                                                                              '周辺散策はもうプランに入っています（9:50〜10:35）。旧青山本邸（1時間）を足せます（帰着 '
                                                                              '17:15）。入れますか？"}'}]}},
- 'time_failure_falls_back_to_reader_ops': {'note': '行程も時刻もそのままです。',
+ 'time_failure_falls_back_to_reader_ops': {'note': '帰りを21:30までにしました。行程も時刻もそのままです。',
                                            'status': 'applied',
                                            'changed': True,
                                            'applied': ['extend_evening'],
                                            'not_applied': [],
                                            'options': None,
                                            'acts': ['ACT-0214', 'ACT-0905', 'ACT-1001'],
-                                           'edit': ('applied', 'ops', '行程も時刻もそのままです。', []),
+                                           'edit': ('applied', 'ops', '帰りを21:30までにしました。行程も時刻もそのままです。', []),
                                            'slots': [('ACT-0214', '9:50', '10:35', None),
                                                      ('ACT-0905', '10:45', '11:45', None),
                                                      (None, '11:50', '12:50', ('LUNCH-0005', False)),
@@ -1350,7 +1350,7 @@ EXPECTED = {'preferences_sort_facility_candidates': {'note': '鳥海温泉 遊�
                                                      'edits': [{'status': 'applied',
                                                                 'applied': ['extend_evening'],
                                                                 'not_applied': [],
-                                                                'reply': '行程も時刻もそのままです。',
+                                                                'reply': '帰りを21:30までにしました。行程も時刻もそのままです。',
                                                                 'changed': True}],
                                                      'history': [{'seq': 1,
                                                                   'kind': 'edit',
@@ -1358,8 +1358,8 @@ EXPECTED = {'preferences_sort_facility_candidates': {'note': '鳥海温泉 遊�
                                                                   'reason': 'applied',
                                                                   'change': '{"status": "applied", "applied": '
                                                                             '["extend_evening"], "not_applied": [], "reply": '
-                                                                            '"行程も時刻もそのままです。", "changed": true, "text": '
-                                                                            '"行程も時刻もそのままです。"}'}]}},
+                                                                            '"帰りを21:30までにしました。行程も時刻もそのままです。", "changed": true, "text": '
+                                                                            '"帰りを21:30までにしました。行程も時刻もそのままです。"}'}]}},
  'start_time_rejected_by_condition': {'note': '新しい時刻が読み取れないか、今と同じ時刻でした。',
                                       'status': 'offered',
                                       'changed': False,
@@ -3294,6 +3294,40 @@ EXPECTED = {'preferences_sort_facility_candidates': {'note': '鳥海温泉 遊�
                                                                       'change': '{"reason": "time_window", "options": ["このままで"], '
                                                                                 '"text": "今の時間（8:00〜16:44）では、元滝伏流水は入りません。"}'}]}}}
 # END EXPECTED
+
+
+# --- 条件だけ受け取り、行程が変わらなかったとき、返答がそれを言う ------------------------------------
+
+EVENING_OPS = [[op('extend_evening')], [op('more'), op('extend_evening')], [op('fewer')], [op('set_lunch')], [op('add', kind='sea')]]
+
+
+@pytest.mark.parametrize('ops, text', [([op('extend_evening')], ''), *((ops, '遅くなってもいい') for ops in EVENING_OPS)])
+def test_evening_condition_without_plan_change_is_stated(d, ops, text):
+    """行程が同じで夕方まで可だけが変わる直しは、applied のまま、受け取った条件と「行程はそのまま」を両方言い、次の「もっと」に使える。"""
+    t = turn(d, text=text)
+    result = pe.run_plan_edit(ops, t)
+    same = [(s.activity_id, s.start, s.end) for s in result.slots] == [(s.activity_id, s.start, s.end) for s in d.slots]
+    evening = result.plan_state.day.evening_until
+    assert same and result.edit_result['changed'] and evening
+    assert result.edit_result['status'] == 'applied'
+    assert f'帰りを{evening // 60}:{evening % 60:02}までにしました。' in result.change_note
+    assert 'そのままです' in result.change_note
+    assert t.edit.text == result.change_note
+
+
+def test_evening_condition_without_plan_change_in_english(d):
+    t = turn(d, lang='en')
+    result = pe.run_plan_edit([op('extend_evening')], t)
+    assert result.edit_result['status'] == 'applied'
+    assert result.change_note.startswith('Set return to 21:30. The itinerary and times stay the same.')
+
+
+def test_evening_condition_is_used_by_the_next_more(a):
+    first = pe.run_plan_edit([op('extend_evening')], turn(a, text='遅くなってもいい'))
+    assert first.plan_state.day.evening_until == 1290
+    after = pe.run_plan_edit([op('more')], turn(first, text='もっと'))
+    plain = pe.run_plan_edit([op('more')], turn(a, text='もっと'))
+    assert len(activities(after)) > len(activities(plain))
 
 
 @pytest.mark.parametrize('name', sorted(CASES))

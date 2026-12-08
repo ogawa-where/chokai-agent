@@ -11,7 +11,7 @@ from typing import Annotated
 from fastapi import Depends, Path, Request
 
 from app.core.clock import utcnow
-from app.core.errors import DB_ERRORS
+from app.core.errors import is_db_unavailable
 from app.core.startup import get_repos
 from app.routers._errors import NOT_LOGGED_IN, ApiError, db_unavailable
 from app.schemas.limits import INT64_MAX  # id の入力は 1〜この値（超えると 422）
@@ -28,7 +28,9 @@ async def current_user(request: Request) -> accounts.UserRow:
         user = await accounts.resolve_session(
             get_repos(), request.cookies.get(SESSION_COOKIE), utcnow()
         )
-    except DB_ERRORS as e:  # DB の停止は 500 でなく 503 にする
+    except Exception as e:  # DB の停止は 500 でなく 503 にする
+        if not is_db_unavailable(e):
+            raise
         logger.exception("セッションを引けなかった（保存先の停止）")
         raise db_unavailable() from e
     if user is None:
@@ -39,7 +41,9 @@ async def current_user(request: Request) -> accounts.UserRow:
 async def current_session(request: Request) -> tuple[accounts.UserRow, accounts.SessionRow]:
     try:
         result = await accounts.resolve_current_session(get_repos(), request.cookies.get(SESSION_COOKIE), utcnow())
-    except DB_ERRORS as e:
+    except Exception as e:
+        if not is_db_unavailable(e):
+            raise
         raise db_unavailable() from e
     if result is None:
         raise ApiError(401, NOT_LOGGED_IN, "unauthenticated")

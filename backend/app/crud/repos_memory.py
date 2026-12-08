@@ -274,6 +274,9 @@ class MemoryRepos:
                 _check_violation("conversations", "ck_conversations_title_source_valid")
             self._convs[conversation_id] = dataclasses.replace(row, **values)
 
+    async def lock_conversation(self, conversation_id: int) -> None:
+        """何もしない。単一のイベントループで、履歴の読みから書きの間に await で割り込まれないので、PgRepos のようなロックは要らない。"""
+
     async def restore_conversation(self, conversation_id: int) -> None:
         """会話の削除を取り消す（deleted_at を None に）。id が無ければ KeyError。"""
         self._convs[conversation_id] = dataclasses.replace(self._convs[conversation_id], deleted_at=None)

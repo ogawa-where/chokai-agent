@@ -24,7 +24,7 @@ from app.usecases.planning.apply.preferences import ActionError
 
 # FastAPI が既定で出す検証エラーの型（code が無く、実際の本文と合わない）。どの操作にも残さない
 _AUTO_422 = "#/components/schemas/HTTPValidationError"
-_NO_ERRORS = {("GET", "/health"), ("GET", "/areas/boundaries")}  # /health の 503 は別の本文。境界は 304 だけ
+_NO_ERRORS = {("GET", "/areas/boundaries")}  # 境界は 304 だけ
 
 
 class _BrokenRepos:
@@ -42,6 +42,14 @@ class _BrokenRepos:
 
             return broken_tx
         return fail
+
+
+def _register_admin(name: str) -> None:
+    import asyncio
+    from datetime import UTC, datetime
+
+    from app.core.startup import get_repos
+    asyncio.run(accounts.register(get_repos(), name, "ja", datetime.now(UTC), "secret"))
 
 
 @pytest.fixture
@@ -90,9 +98,9 @@ def test_openapi_declares_exactly_what_the_routes_return(env):
 
     # 認証済みの利用者・管理者
     member = new_client()
-    assert member.post("/auth/register", json={"display_name": "member"}).status_code == 200
+    assert member.post("/auth/register", json={"display_name": "member"}).status_code == 201
     boss = new_client()
-    assert boss.post("/auth/register", json={"display_name": "boss"}).status_code == 200
+    _register_admin("boss")  # 管理者の呼び名は合言葉が要るので、API ではなく usecase で作る
     assert boss.post("/auth/login", json={"name": "boss", "password": "secret"}).status_code == 200
     me = boss.get("/admin/users").json()["me"]
 
@@ -130,20 +138,28 @@ def test_openapi_declares_exactly_what_the_routes_return(env):
     set_repos(MemoryRepos())  # 利用者は消えるので、以降は作り直す
     member, boss = new_client(), new_client()
     member.post("/auth/register", json={"display_name": "member"})
-    boss.post("/auth/register", json={"display_name": "boss"})
+    _register_admin("boss")
     boss.post("/auth/login", json={"name": "boss", "password": "secret"})
     me = boss.get("/admin/users").json()["me"]
 
     # --- 業務の失敗 ---
     anon = new_client()
+
+    async def dead_probe(*args, **kwargs):
+        return {"reachable": False, "model": "x"}
+
+    monkeypatch.setattr("app.routers.health.probe_vllm", dead_probe)
+    send(anon, "GET", "/health", 503)  # vLLM に届かないとき（本文は 200 と同じ形）
     send(anon, "POST", "/auth/register", 409, json={"display_name": "member"})
     send(anon, "POST", "/auth/login", 404, json={"name": "nobody"})
     send(anon, "POST", "/auth/login", 401, json={"name": "boss"})  # パスワード無し
+    send(anon, "POST", "/auth/register", 401, json={"display_name": "boss"})  # 管理者の呼び名は合言葉が要る
     for _ in range(30):  # 失敗が続けば 429
         if send(anon, "POST", "/auth/login", json={"name": "boss", "password": "wrong"}).status_code == 429:
             break
     else:
         pytest.fail("ログインの失敗が続いても 429 にならない")
+    send(anon, "POST", "/auth/register", 429, json={"display_name": "boss", "password": "wrong"})  # 失敗の数はログインと共通
 
     send(boss, "PUT", "/admin/users/{user_id}/role", 404, json={"role": "member"})
     send(boss, "PUT", "/admin/users/{user_id}/role", 409, ident=me, json={"role": "member"})  # 最後の管理者
@@ -222,3 +238,12 @@ def test_openapi_declares_exactly_what_the_routes_return(env):
             problems.append((key, "宣言", sorted(declared), "実際", sorted(observed[key])))
     assert not problems, "\n".join(map(str, problems))
     assert _AUTO_422 not in str(spec["paths"])
+
+
+def test_openapi_declares_the_non_error_statuses_that_routes_really_return(env):
+    """/admin/model は切り替えを始めたとき 202、/health は届かないとき 503（本文あり）を宣言している。"""
+    app, _, _ = env
+    paths = app.openapi()["paths"]
+    assert {"200", "202"} <= set(paths["/admin/model"]["post"]["responses"])
+    assert "503" in paths["/health"]["get"]["responses"]
+    assert "chat_busy" in paths["/chat"]["post"]["responses"]["409"]["description"]

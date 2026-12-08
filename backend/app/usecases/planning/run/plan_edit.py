@@ -1407,7 +1407,12 @@ def _time_ack_reply(run: _EditRun) -> None:
         result.question = None
         run.failures = [f for f in run.failures if f['reason'] != 'unresolved_or_unchanged_time']
     if run.stable and not run.guarded and not run.time_ack:
-        run.reply = (' '.join(run.time_notes) + (' ' if run.time_notes else '') if lang == 'en' else ''.join(run.time_notes)) + logistics_note(run.shown, result, [], run.data, lang)
+        notes = list(run.time_notes)
+        until = result.plan_state.day.evening_until
+        if not notes and until and until != run.shown.plan_state.day.evening_until:
+            # 時刻のない「遅くなってもいい」：夕方まで可という条件を受け取ったことを先に言う（行程が変わらなくても、次の「もっと」で使われる）
+            notes.append(f'Set return to {clock(until)}.' if lang == 'en' else f'帰りを{clock(until)}までにしました。')
+        run.reply = (' '.join(notes) + (' ' if notes else '') if lang == 'en' else ''.join(notes)) + logistics_note(run.shown, result, [], run.data, lang)
         result.question = None
         result.plan_state.day.keep_only = None
     elif not run.stable:

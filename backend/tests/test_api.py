@@ -53,7 +53,7 @@ def chat_client():
     """MemoryRepos を差し、登録して Cookie を持ったクライアント（/chat はログイン必須：設計書 2026-10-17 §4.3）。"""
     set_repos(MemoryRepos())
     c = TestClient(create_app())
-    assert c.post("/auth/register", json={"display_name": "はるか"}).status_code == 200
+    assert c.post("/auth/register", json={"display_name": "はるか"}).status_code == 201
     yield c
     set_repos(None)
 

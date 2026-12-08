@@ -28,7 +28,7 @@ from app.clients import osrm_client
 from app.crud.repos import Repos, UserRow
 from app.schemas.plan import PlanPayload
 from app.schemas.route import LatLon, RouteLeg, RouteOriginItem, RoutePayload
-from app.usecases.conversations import get_own_snapshot
+from app.usecases.conversations import ConversationNotFound, SnapshotNotFound, get_own_snapshot
 from app.usecases.i18n import t
 from app.usecases.planning.core.origin import return_point
 
@@ -165,6 +165,22 @@ def _leg(from_no: int, to_no: int, body: dict, *, profile: Literal["driving", "f
     )
 
 
+async def _snapshot_for_route(repos: Repos, user: UserRow, conversation_id: int, snapshot_id: int):
+    """道順の元の snapshot。本人の会話のものに加え、会話を削除したあとも、本人の（削除していない）マイプランに載る snapshot は通す。"""
+    try:
+        return await get_own_snapshot(repos, user, conversation_id, snapshot_id)
+    except ConversationNotFound:
+        conv = await repos.get_conversation(conversation_id)
+        if conv is None or conv.user_id != user.id or conv.deleted_at is None:
+            raise
+        snap = await repos.get_snapshot(snapshot_id)
+        if snap is None or snap.conversation_id != conv.id:
+            raise SnapshotNotFound(snapshot_id) from None
+        if not any(row.snapshot_id == snapshot_id for row in await repos.list_saved(user.id)):
+            raise
+        return snap
+
+
 async def route_for_snapshot(
     repos: Repos,
     user: UserRow,
@@ -191,7 +207,7 @@ async def route_for_snapshot(
     - events に kind="route" を1件（出発点の座標・選び方 origin_mode（here|tap|station）・候補の id
       origin_ref・error_code を残す。§4.2・§6.3）。書けなくても道順は返す
     """
-    snap = await get_own_snapshot(repos, user, conversation_id, snapshot_id)
+    snap = await _snapshot_for_route(repos, user, conversation_id, snapshot_id)
     try:
         payload: PlanPayload | None = PlanPayload.model_validate(snap.payload)
     except ValidationError as e:

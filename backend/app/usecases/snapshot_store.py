@@ -24,6 +24,7 @@ from app.usecases.event_log import add_event_quietly
 from app.usecases.planning.core.assemble import pace_for
 from app.usecases.state_merge import merge_state, split_state
 from app.usecases.user_preferences import get_preferences
+from app.usecases.visit_date import reset_unusable
 
 UNDO_TRIGGER = "undo"
 
@@ -35,9 +36,11 @@ async def latest_payload(repos: Repos, conv_id: int) -> PlanPayload | None:
     snap = await repos.latest_snapshot(conv_id)
     if snap is not None:
         try:
-            return PlanPayload.model_validate(snap.payload)
+            payload = PlanPayload.model_validate(snap.payload)
+            reset_unusable(payload.plan_state)  # 扱えない訪問日（保存済み）は未定へ
+            return payload
         except ValidationError:
-            pass
+            logger.warning("snapshot %s の payload が今のスキーマで読めない（表示中のプランなしとして進める）", snap.id)
     return None
 
 
@@ -50,7 +53,7 @@ async def current_state(repos: Repos, user_id: int, conversation_id: int) -> tup
     prefs = await get_preferences(repos, user_id)
     if snap is None and not prefs:
         return None, None
-    return merge_state(snap.state if snap else None, prefs or None), snap
+    return reset_unusable(merge_state(snap.state if snap else None, prefs or None)), snap
 
 
 # ── undo の行き先の計算 ──
@@ -127,11 +130,12 @@ async def previous_state(repos: Repos, conversation_id: int) -> tuple[dict, int]
     return (row.payload.get("plan_state") or row.state), row.id
 
 
-async def _can_undo_after(repos: Repos, conversation_id: int, trigger: str, undo_of: int | None, payload: PlanPayload) -> bool:
-    """これから書く行が最新になったとき、元に戻せるか（previous_state と同じ数え方）。"""
-    rows: list[_HistoryRow] = list(await repos.list_snapshots(conversation_id))
-    rows.append(_Pending(id=-1, trigger=trigger, undo_of=undo_of, payload={"status": payload.status}))
-    return _previous_index(rows, len(rows) - 1) is not None
+async def _can_undo_after(repos: Repos, conversation_id: int, trigger: str, undo_of: int | None, payload: PlanPayload,
+                          rows: Sequence[_HistoryRow] | None = None) -> bool:
+    """これから書く行が最新になったとき、元に戻せるか（previous_state と同じ数え方）。履歴を読んだ rows があれば読み直さない。"""
+    history: list[_HistoryRow] = list(rows if rows is not None else await repos.list_snapshots(conversation_id))
+    history.append(_Pending(id=-1, trigger=trigger, undo_of=undo_of, payload={"status": payload.status}))
+    return _previous_index(history, len(history) - 1) is not None
 
 
 # ── snapshot の保存（保存と、前後の payload の差から作る events） ──
@@ -305,12 +309,12 @@ def _addon_events(payload: PlanPayload, previous: SnapshotRow | None) -> Iterato
         yield "addon_added", {"activity_id": st.day.addon}
 
 
-async def save_snapshot(repos: Repos, user_id: int, conversation_id: int, payload: PlanPayload, trigger: str,
-                         action: PlanAction | None, undo_of: int | None, *, answer_via: str | None = None) -> SnapshotRow:
-    """snapshot と嗜好を 1 つのトランザクションで書く（どちらかが書けなければ両方書かない）。
+async def _decide_and_add(repos: Repos, user_id: int, conversation_id: int, payload: PlanPayload, trigger: str,
+                          action: PlanAction | None, undo_of: int | None, answer_via: str | None
+                          ) -> tuple[SnapshotRow, SnapshotRow | None, int]:
+    """会話の履歴を読んで proposal_no・can_undo を決め、snapshot と嗜好を書く。(書いた行, 書く前の最新, その履歴の最大 seq) を返す。
 
-    payload.can_undo は、この行が最新になったときに元に戻せるか（§4.3）。書く前に求めて payload に立てる。
-    payload.snapshot_id は書いた後に立てる（保存した payload には入らない：行の id は書くまで決まらない）。
+    読みから書きまでが 1 つのトランザクションの中で、会話の行を先にロックしている前提（save_snapshot）。
     """
     previous = await repos.latest_snapshot(conversation_id)
     rows = await repos.list_snapshots(conversation_id)
@@ -336,24 +340,38 @@ async def save_snapshot(repos: Repos, user_id: int, conversation_id: int, payloa
     payload.undo_proposal_no = rows[k].proposal_no if k is not None else None
     previous_history = ((previous.payload.get("plan_state") or {}).get("history") or []) if previous else []
     previous_seq = max((h["seq"] for h in previous_history), default=0)
-    payload.can_undo = payload.status == "ok" and await _can_undo_after(repos, conversation_id, trigger, undo_of, payload)
+    payload.can_undo = payload.status == "ok" and await _can_undo_after(repos, conversation_id, trigger, undo_of, payload, rows)
     payload.snapshot_id = None  # 写した payload の古い id を保存しない（計画3 最終レビュー M1）
     if answer_via and previous and (previous.payload.get("question") or {}).get("key") == "lunch":
         for h in payload.plan_state.history:
             if h.seq > previous_seq and h.kind == "lunch":
                 h.reason = "question"
     prefs, conv_state = split_state(payload.plan_state)
-    # 履歴（snapshot）と嗜好は 1 つのトランザクション。どちらかが書けなければ両方書かない
+    snap = await repos.add_snapshot(
+        conversation_id,
+        payload.model_dump(mode="json"),
+        conv_state,
+        action.storage_fields() if action is not None else None,
+        trigger,
+        undo_of,
+    )
+    await repos.set_preferences(user_id, prefs)
+    return snap, previous, previous_seq
+
+
+async def save_snapshot(repos: Repos, user_id: int, conversation_id: int, payload: PlanPayload, trigger: str,
+                         action: PlanAction | None, undo_of: int | None, *, answer_via: str | None = None) -> SnapshotRow:
+    """snapshot と嗜好を 1 つのトランザクションで書く（どちらかが書けなければ両方書かない）。
+
+    payload.can_undo は、この行が最新になったときに元に戻せるか（§4.3）。書く前に求めて payload に立てる。
+    payload.snapshot_id は書いた後に立てる（保存した payload には入らない：行の id は書くまで決まらない）。
+    """
+    # 履歴の読みから snapshot と嗜好の書き込みまでを 1 つのトランザクションにし、会話の行を先にロックする。
+    # 同じ会話への同時の保存が同じ履歴を読んで同じ proposal_no を取らないように順番に通す（どちらかが書けなければ両方書かない）
     async with repos.transaction() as tx:
-        snap = await tx.add_snapshot(
-            conversation_id,
-            payload.model_dump(mode="json"),
-            conv_state,
-            action.storage_fields() if action is not None else None,
-            trigger,
-            undo_of,
-        )
-        await tx.set_preferences(user_id, prefs)
+        await tx.lock_conversation(conversation_id)
+        snap, previous, previous_seq = await _decide_and_add(
+            tx, user_id, conversation_id, payload, trigger, action, undo_of, answer_via)
     payload.snapshot_id = snap.id  # 応答（/plan・/chat の plan）に載せる。登録はこの id を送る（§5.1 C）
     await _record_event(repos, user_id, conversation_id, snap, trigger, action, undo_of)
     for kind, data in _edit_events(payload, previous_seq):

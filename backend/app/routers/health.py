@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["health"])
 
 
-@router.get("/health")
+@router.get("/health", responses={503: {"description": "vLLM に届かない・インデックス未構築。本文は 200 と同じ形（status は degraded）"}})
 async def health(response: Response) -> dict:
     settings = get_settings()
     ready = startup.is_knowledge_store_ready()

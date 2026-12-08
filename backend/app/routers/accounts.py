@@ -37,13 +37,19 @@ def _set_session_cookie(response: Response, token: str) -> None:
     )
 
 
-@router.post("/register", response_model=RegisterResponse, responses=errors(409, 422, 503))
-async def register(payload: RegisterRequest, response: Response,
+def _client_ip(request: Request) -> str:
+    """ログイン・登録の失敗回数を数える相手の IP（nginx が付ける X-Real-IP を優先）。"""
+    return request.headers.get("X-Real-IP") or (request.client.host if request.client else "")
+
+
+@router.post("/register", response_model=RegisterResponse, status_code=201, responses=errors(401, 409, 422, 429, 503))
+async def register(payload: RegisterRequest, response: Response, request: Request,
                    accept_language: str | None = Header(default=None)) -> RegisterResponse:
     """登録。言語は Accept-Language の先頭のタグが ja なら ja、ほかは en（無指定は ja）（設計書 2026-10-17 §7）。"""
     lang = accounts.lang_from_accept_language(accept_language)
     try:
-        user, token = await accounts.register(get_repos(), payload.display_name, lang, utcnow())
+        user, token = await accounts.register(get_repos(), payload.display_name, lang, utcnow(), payload.password,
+                                              _client_ip(request))
     except ValueError as exc:
         raise ApiError(409, t("auth.name_taken", lang), "name_taken") from exc
     _set_session_cookie(response, token)
@@ -54,7 +60,7 @@ async def register(payload: RegisterRequest, response: Response,
 async def login(payload: LoginRequest, response: Response, request: Request,
                 accept_language: str | None = Header(default=None)) -> MeResponse:
     lang = accounts.lang_from_accept_language(accept_language)
-    ip = request.headers.get("X-Real-IP") or (request.client.host if request.client else "")
+    ip = _client_ip(request)
     result = await accounts.login(get_repos(), payload.name, utcnow(), payload.password, ip, lang)  # 拒否は LoginFailure（対応表が 401・429 にする）
     if result is None:
         raise ApiError(404, t("auth.name_not_found", lang), "name_not_found")
@@ -63,14 +69,15 @@ async def login(payload: LoginRequest, response: Response, request: Request,
     return _me_response(user, await accounts.token_is_admin(get_repos(), user, token))
 
 
-@router.post("/logout", responses=errors(503))
-async def logout(request: Request, response: Response) -> dict:
+@router.post("/logout", status_code=204, responses=errors(503))
+async def logout(request: Request) -> Response:
     token = request.cookies.get(SESSION_COOKIE)
     if token:
         await accounts.logout(get_repos(), token, utcnow())
+    response = Response(status_code=204)
     response.delete_cookie(SESSION_COOKIE, path="/", httponly=True, samesite="lax",
                            secure=get_settings().cookie_secure)
-    return {"ok": True}
+    return response
 
 
 @router.get("/me", response_model=MeResponse, responses=errors(401, 503))

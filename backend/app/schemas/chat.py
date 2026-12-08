@@ -6,11 +6,11 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas.coordinates import LatLon
 from app.schemas.errors import SseErrorCode
-from app.schemas.limits import INT64_MAX, UUID_PATTERN
+from app.schemas.limits import INT64_MAX, UUID_PATTERN, ensure_utf8
 
 # --- SSE イベント種別（04編 §2.2。`plan` は 21編 §7.1、`answer_replace` は 21編 §17 で追加） ---
 # `turn`（最初に1回）・`queue`（生成枠の順番待ち）は /chat と /plan の SSE、`result` は /plan の SSE だけ（routers/chat.py・plan.py）
@@ -40,6 +40,8 @@ class ChatRequest(BaseModel):
     応答ヘッダ `X-Conversation-Id` で返す。
     """
 
+    model_config = ConfigDict(extra="forbid")
+
     conversation_id: int | None = Field(default=None, ge=1, le=INT64_MAX)
     message: str = Field(min_length=1)
     ask_only: bool = False
@@ -55,7 +57,9 @@ class ChatRequest(BaseModel):
         """DB に保存できない NUL を拒否する。"""
         if "\x00" in value:
             raise ValueError("NUL is not allowed")
-        return value
+        if not value.strip():
+            raise ValueError("a blank message is not allowed")  # 空白だけの発話は保存も LLM 呼び出しもしない
+        return ensure_utf8(value)
 
 
 class Citation(BaseModel):

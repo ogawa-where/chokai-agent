@@ -307,7 +307,7 @@ def client(monkeypatch):
     repos = MemoryRepos()
     set_repos(repos)
     c = TestClient(create_app())
-    assert c.post("/auth/register", json={"display_name": "t"}).status_code == 200
+    assert c.post("/auth/register", json={"display_name": "t"}).status_code == 201
     c.repos = repos
     yield c
     set_repos(None)
