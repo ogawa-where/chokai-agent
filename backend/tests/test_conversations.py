@@ -1366,14 +1366,14 @@ def test_list_conversations_requires_login(client):
     assert client.get("/conversations").status_code == 401
 
 
-def test_list_conversations_limit_50(client, repos):
+def test_list_conversations_limit_200(client, repos):
     user = _register(client)
     assert client.get("/conversations").json() == []
 
     async def seed():
         owner = await repos.get_user_by_login(user["login_id"])
         ids = []
-        for _ in range(51):
+        for _ in range(201):
             conv = await repos.create_conversation(owner.id, "相談")
             await repos.add_message(conv.id, "user", "相談", {})
             await repos.touch_conversation(conv.id, T0)
@@ -1384,7 +1384,7 @@ def test_list_conversations_limit_50(client, repos):
     response = client.get("/conversations")
     assert response.status_code == 200
     # 同じ last_at は id 降順。
-    assert [row["id"] for row in response.json()] == list(reversed(ids))[:50]
+    assert [row["id"] for row in response.json()] == list(reversed(ids))[:200]
 
 
 @pytest.mark.asyncio
