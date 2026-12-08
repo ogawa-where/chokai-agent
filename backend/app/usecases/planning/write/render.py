@@ -191,118 +191,145 @@ def _quotable(evidence: str, lang: str) -> bool:
     return (len(evidence.split()) >= 2 and not re.search(r"[ぁ-ゖァ-ヺ一-龯]", evidence)) if lang == "en" else len(evidence) >= 4
 
 
-def reason_for(it: Item, ctx: PlanContext, mode: str, allow_variety: bool = True, lang: str = "ja",
-               used: set[str] | None = None) -> Reason:
-    a = it.act
-    codes, fits, clauses = [], [], []
+class _ReasonParts:
+    """1 つの体験の理由の句を集める。add は句の文を返しながら、コードと「合う点」の札を記録する。"""
 
-    def add(code, key, label=None, fit_key=None, **args):
-        codes.append(code)
+    def __init__(self, it: Item, ctx: PlanContext, lang: str, used: set[str] | None):
+        self.it, self.a, self.ctx, self.lang, self.used = it, it.act, ctx, lang, used
+        self.codes: list = []
+        self.fits: list = []
+        self.sub: list = []  # 副句（最大 2 つ）
+
+    def add(self, code, key, label=None, fit_key=None, **args):
+        self.codes.append(code)
         if label:
-            fits.append({"key": fit_key or code, "label": label})
-        return t(key, lang, **args)
+            self.fits.append({"key": fit_key or code, "label": label})
+        return t(key, self.lang, **args)
 
-    def peak_clause():
-        tag = season_fit(a, ctx.day)[1]
-        season = t("season." + tag, lang)
+    def peak_clause(self):
+        tag = season_fit(self.a, self.ctx.day)[1]
+        season = t("season." + tag, self.lang)
         plural = tag in ("autumn_leaves", "alpine_flower")
-        return add("season", "reason.peak" if plural else "reason.peak_single",
-                   t("fit.peak", lang, season=season), season=season)
+        return self.add("season", "reason.peak" if plural else "reason.peak_single",
+                        t("fit.peak", self.lang, season=season), season=season)
 
-    if it.pinned:
+    def value_clause(self, value):
+        ctx, lang = self.ctx, self.lang
+        return self.add("value", "reason.value", ctx.data.value_labels[value][f"short_{lang}"],
+                        fit_key=f"value:{value}", wish=t(f"value.wish.{value}", lang))
+
+    def secondary(self, code, key, label=None, **args):
+        if len(self.sub) >= 2:
+            return
+        if code in _ONCE_PER_PLAN and self.used is not None:
+            if code in self.used:
+                return
+            self.used.add(code)
+        self.sub.append(self.add(code, key, label, **args))
+
+    def pinned(self) -> Reason:
+        """体験カードで選んだ・ピン留めした体験の理由。"""
+        a, ctx, lang = self.a, self.ctx, self.lang
         # 体験カードで選んだ体験は、利用者がピン留めしたのではないので「あなたが選んだ体験」と書く。
         chose = a.id not in ctx.explicit_pins
-        text = add("pinned", "reason.chosen" if chose else "reason.pinned", t("fit.chosen" if chose else "fit.pinned", lang))
+        text = self.add("pinned", "reason.chosen" if chose else "reason.pinned", t("fit.chosen" if chose else "fit.pinned", lang))
         clauses = [text]
         # 選んだ価値が中心の体験を固定したときは、その価値にも触れる（計画32 の実機：札で選んだ体験が「固定した予定です」だけだった）
         pinned_value = next((v for v in ctx.chosen_values if ctx.data.value_tags.get(a.id, {}).get(v) == 2), None)
         if pinned_value:
-            clauses.append(add("value", "reason.value", ctx.data.value_labels[pinned_value][f"short_{lang}"],
-                               fit_key=f"value:{pinned_value}", wish=t(f"value.wish.{pinned_value}", lang)))
+            clauses.append(self.value_clause(pinned_value))
         if ctx.peak_first is True and in_peak(a, ctx):
-            clauses.insert(1, peak_clause())
-        return Reason(code="pinned", text=(". " if lang == "en" else "。").join(clauses), codes=codes,
-                      clauses=clauses, fits=fits)
-    liked = _liked(ctx)
-    tag_hit = next((tag for tag in (a.primary_tag, a.secondary_tag) if tag in liked), None)
-    _, season_tag = season_fit(a, ctx.day)
-    value_hit = next((v for v in ctx.chosen_values if ctx.data.value_tags.get(a.id, {}).get(v) == 2), None)
-    if value_hit:
-        clauses.append(add("value", "reason.value", ctx.data.value_labels[value_hit][f"short_{lang}"],
-                           fit_key=f"value:{value_hit}", wish=t(f"value.wish.{value_hit}", lang)))
-    if tag_hit:
-        interest = ctx.interests[tag_hit]
-        code = "interest" if interest.status == "confirmed" else "interest_inferred"
-        label = tag_label(ctx.data, tag_hit, lang)
-        # 本人の言葉は発話に実在する語句（evidence_ok 済み）なので、推定の関心でも引く（研究者の指示 2026-10-21）。
-        # ただし一語だけ（『滝』）は引かずタグで言う。主句は日本語 40 字・英語 60 字まで（引用は枠の分を引いて切る）
-        if interest.evidence and _quotable(interest.evidence, lang):
-            budget = _MAIN_CLAUSE_MAX[lang == "en"] - len(t("reason.quote", lang, evidence=""))
-            evidence = clip_words(interest.evidence, budget)
-            clauses.append(add(code, "reason.quote", label, fit_key=tag_hit, evidence=evidence))
-        else:
-            clauses.append(add(code, f"reason.{code}", label, fit_key=tag_hit, tag=label))
-    elif not value_hit and season_tag:
-        season = t(f"season.{season_tag}", lang)
-        peak = ctx.peak_first is True and in_peak(a, ctx)
-        clauses.append(peak_clause() if peak else add("season", "reason.season", season, season=season))
-    elif not value_hit and liked and allow_variety:
-        clauses.append(add("variety", "reason.variety", tag=tag_label(ctx.data, liked[0], lang)))
-    main_code = codes[0] if codes else None
+            clauses.insert(1, self.peak_clause())
+        return Reason(code="pinned", text=(". " if lang == "en" else "。").join(clauses), codes=self.codes,
+                      clauses=clauses, fits=self.fits)
+
+    def main(self, allow_variety):
+        """主句（価値・関心・季節・ばらつきのいずれか）。戻りは（句, 価値で選ばれたか）。"""
+        a, ctx, lang = self.a, self.ctx, self.lang
+        clauses = []
+        liked = _liked(ctx)
+        tag_hit = next((tag for tag in (a.primary_tag, a.secondary_tag) if tag in liked), None)
+        _, season_tag = season_fit(a, ctx.day)
+        value_hit = next((v for v in ctx.chosen_values if ctx.data.value_tags.get(a.id, {}).get(v) == 2), None)
+        if value_hit:
+            clauses.append(self.value_clause(value_hit))
+        if tag_hit:
+            interest = ctx.interests[tag_hit]
+            code = "interest" if interest.status == "confirmed" else "interest_inferred"
+            label = tag_label(ctx.data, tag_hit, lang)
+            # 本人の言葉は発話に実在する語句（evidence_ok 済み）なので、推定の関心でも引く（研究者の指示 2026-10-21）。
+            # ただし一語だけ（『滝』）は引かずタグで言う。主句は日本語 40 字・英語 60 字まで（引用は枠の分を引いて切る）
+            if interest.evidence and _quotable(interest.evidence, lang):
+                budget = _MAIN_CLAUSE_MAX[lang == "en"] - len(t("reason.quote", lang, evidence=""))
+                evidence = clip_words(interest.evidence, budget)
+                clauses.append(self.add(code, "reason.quote", label, fit_key=tag_hit, evidence=evidence))
+            else:
+                clauses.append(self.add(code, f"reason.{code}", label, fit_key=tag_hit, tag=label))
+        elif not value_hit and season_tag:
+            season = t(f"season.{season_tag}", lang)
+            peak = ctx.peak_first is True and in_peak(a, ctx)
+            clauses.append(self.peak_clause() if peak else self.add("season", "reason.season", season, season=season))
+        elif not value_hit and liked and allow_variety:
+            clauses.append(self.add("variety", "reason.variety", tag=tag_label(ctx.data, liked[0], lang)))
+        return clauses, value_hit
+
+    def add_secondary_clauses(self, mode):
+        """副句：見ごろ・雨・子ども・体力・公共交通・時間帯・バリアフリーを、最大 2 つまで。"""
+        a, it, ctx, lang, secondary = self.a, self.it, self.ctx, self.lang, self.secondary
+        # 計画58-C：会話545。価値の主句でも見ごろを副句の先頭に残す。
+        if ctx.peak_first is True and in_peak(a, ctx) and "season" not in self.codes:
+            self.sub.insert(0, self.peak_clause())
+            self.sub = self.sub[:2]
+        if mode == "rain":
+            if a.indoor_outdoor == "indoor" or a.weather <= 1:
+                secondary("rain", "reason.rain", t("fit.rain", lang))
+            elif a.weather == 2 and rain_ok(a):
+                secondary("rain", "reason.rain_walk", t("fit.rain", lang))
+        if ctx.youngest != "none" and a.difficulty == 1:
+            suffix = "_inferred" if ctx.youngest_status != "confirmed" else ""
+            secondary("child", "reason.child" + suffix, t("fit.child" + suffix, lang), duration=duration_label(a, lang))
+        # 体力の句は歩く体験にだけ（入浴・ひと休みに「平らな道」は合わない）。推定の体力は言い切らない（実機の指摘 2026-10-21）
+        walk = a.category != "rest" and "onsen" not in (a.primary_tag, a.secondary_tag)
+        inferred = "" if ctx.effort_status == "confirmed" else "_inferred"
+        if walk and ctx.effort == "easy" and a.difficulty == 1:
+            secondary("effort", "reason.easy" + inferred, t("fit.easy" + inferred, lang))
+        elif walk and ctx.effort == "hard" and a.difficulty >= 3:
+            secondary("effort", "reason.hard" + inferred, t("fit.hard" + inferred, lang))
+        if not ctx.has_car and set(a.access_modes) & {"train", "route_bus", "shuttle_bus", "shared_taxi", "ferry"}:
+            secondary("transit", "reason.transit", t("fit.transit", lang))
+        if it.start == 1 and it.span == 1:
+            secondary("lunch", "reason.lunch")
+        elif it.start == 2 and ("onsen" in (a.primary_tag, a.secondary_tag) or a.category == "rest"):
+            secondary("afternoon", "reason.afternoon")
+        elif it.start == 0 and a.indoor_outdoor == "outdoor":
+            secondary("morning", "reason.morning")
+        accessibility = a.raw.get("accessibility") or {}
+        if (ctx.has_75plus or ctx.wheelchair) and accessibility.get("wheelchair") == "accessible":
+            confirmed = ((ctx.has_75plus and ctx.has_75plus_status == "confirmed") or
+                         (ctx.wheelchair and ctx.wheelchair_status == "confirmed"))
+            suffix = "" if confirmed else "_inferred"
+            secondary("accessibility", "reason.accessibility" + suffix, t("fit.accessibility" + suffix, lang))
+
+
+def reason_for(it: Item, ctx: PlanContext, mode: str, allow_variety: bool = True, lang: str = "ja",
+               used: set[str] | None = None) -> Reason:
+    parts = _ReasonParts(it, ctx, lang, used)
+    if it.pinned:
+        return parts.pinned()
+    clauses, value_hit = parts.main(allow_variety)
+    main_code = parts.codes[0] if parts.codes else None
     # Interest becomes the first secondary clause when an explicit value leads.
-    sub = clauses[1:] if value_hit else []
+    parts.sub = clauses[1:] if value_hit else []
     if value_hit:
         clauses = clauses[:1]
-
-    def secondary(code, key, label=None, **args):
-        if len(sub) >= 2:
-            return
-        if code in _ONCE_PER_PLAN and used is not None:
-            if code in used:
-                return
-            used.add(code)
-        sub.append(add(code, key, label, **args))
-
-    # 計画58-C：会話545。価値の主句でも見ごろを副句の先頭に残す。
-    if ctx.peak_first is True and in_peak(a, ctx) and "season" not in codes:
-        sub.insert(0, peak_clause())
-        sub = sub[:2]
-    if mode == "rain":
-        if a.indoor_outdoor == "indoor" or a.weather <= 1:
-            secondary("rain", "reason.rain", t("fit.rain", lang))
-        elif a.weather == 2 and rain_ok(a):
-            secondary("rain", "reason.rain_walk", t("fit.rain", lang))
-    if ctx.youngest != "none" and a.difficulty == 1:
-        suffix = "_inferred" if ctx.youngest_status != "confirmed" else ""
-        secondary("child", "reason.child" + suffix, t("fit.child" + suffix, lang), duration=duration_label(a, lang))
-    # 体力の句は歩く体験にだけ（入浴・ひと休みに「平らな道」は合わない）。推定の体力は言い切らない（実機の指摘 2026-10-21）
-    walk = a.category != "rest" and "onsen" not in (a.primary_tag, a.secondary_tag)
-    inferred = "" if ctx.effort_status == "confirmed" else "_inferred"
-    if walk and ctx.effort == "easy" and a.difficulty == 1:
-        secondary("effort", "reason.easy" + inferred, t("fit.easy" + inferred, lang))
-    elif walk and ctx.effort == "hard" and a.difficulty >= 3:
-        secondary("effort", "reason.hard" + inferred, t("fit.hard" + inferred, lang))
-    if not ctx.has_car and set(a.access_modes) & {"train", "route_bus", "shuttle_bus", "shared_taxi", "ferry"}:
-        secondary("transit", "reason.transit", t("fit.transit", lang))
-    if it.start == 1 and it.span == 1:
-        secondary("lunch", "reason.lunch")
-    elif it.start == 2 and ("onsen" in (a.primary_tag, a.secondary_tag) or a.category == "rest"):
-        secondary("afternoon", "reason.afternoon")
-    elif it.start == 0 and a.indoor_outdoor == "outdoor":
-        secondary("morning", "reason.morning")
-    accessibility = a.raw.get("accessibility") or {}
-    if (ctx.has_75plus or ctx.wheelchair) and accessibility.get("wheelchair") == "accessible":
-        confirmed = ((ctx.has_75plus and ctx.has_75plus_status == "confirmed") or
-                     (ctx.wheelchair and ctx.wheelchair_status == "confirmed"))
-        suffix = "" if confirmed else "_inferred"
-        secondary("accessibility", "reason.accessibility" + suffix, t("fit.accessibility" + suffix, lang))
+    parts.add_secondary_clauses(mode)
     # 副句は別々の文にする（「、」でつなぐと読みにくい）。主句が無ければ最初の副句がカードの 1 行になる
-    clauses.extend(sub)
+    clauses.extend(parts.sub)
     if not clauses:
-        clauses.append(add("duration", "reason.duration", duration=duration_label(a, lang)))
+        clauses.append(parts.add("duration", "reason.duration", duration=duration_label(it.act, lang)))
     code = main_code or "none"
     return Reason(code=code, text=(". " if lang == "en" else "。").join(clauses),
-                  codes=codes, clauses=clauses, fits=fits)
+                  codes=parts.codes, clauses=clauses, fits=parts.fits)
 
 
 def duration_label(a: Activity, lang: str = "ja") -> str:
