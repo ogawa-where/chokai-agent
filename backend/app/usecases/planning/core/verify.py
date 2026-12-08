@@ -16,13 +16,22 @@ from __future__ import annotations
 from datetime import date as Date
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
+from typing import cast
 
-from app.catalog.activity_store import PlanningData
+from app.catalog.activity_store import Activity, PlanningData, Site
 from app.schemas.plan import PlanPayload, PlanState
 from app.schemas.weather import WeatherContext
 from app.usecases.i18n import english_rule_text
 from app.usecases.planning.core import gates
-from app.usecases.planning.core.assemble import AssembleResult, Evaluator, assemble, is_usable, mode_for
+from app.usecases.planning.core.assemble import (
+    Assembled,
+    AssembleResult,
+    Evaluator,
+    Item,
+    assemble,
+    is_usable,
+    mode_for,
+)
 from app.usecases.planning.core.dates import is_holiday, parse_hm
 from app.usecases.planning.core.origin import return_point
 from app.usecases.planning.core.plan_context import SLOT_NAMES, PlanContext
@@ -177,14 +186,14 @@ def _spot_ok(spot, ctx, begin, end):
     return True
 
 
-def _check_timeline(plan, ctx, v: list[str]) -> None:
+def _check_timeline(plan: Assembled, ctx: PlanContext, v: list[str]) -> None:
     """時刻の検査：件数・お昼の数、行ごとの重なり・移動の間隔・お昼の窓（違反は v に足す）。"""
     rows = sorted(plan.items, key=lambda it: (it.begin if it.begin is not None else -1, it.start))
     previous_end, located = ctx.start, None
     activities = [it for it in rows if it.act]
-    if not 1 <= len(activities) <= 4 + int(bool(ctx.day_shape.addon and any(it.act.id == ctx.day_shape.addon for it in activities))):
+    if not 1 <= len(activities) <= 4 + int(bool(ctx.day_shape.addon and any(it.act is not None and it.act.id == ctx.day_shape.addon for it in activities))):
         v.append("activity count must be 1..4")
-    packed_owner = any(it.act.band in (3, 4) and it.begin is not None and it.end is not None and it.begin <= 720 and it.end >= 780 for it in activities)
+    packed_owner = any(it.act is not None and it.act.band in (3, 4) and it.begin is not None and it.end is not None and it.begin <= 720 and it.end >= 780 for it in activities)
     lunch_rows = [it for it in rows if getattr(it, "kind", None) == "lunch"]
     if ctx.start < 720 and ctx.end >= 810 and not ctx.day_shape.lunch_skip and len(lunch_rows) != 1:
         v.append("lunch required")
@@ -203,12 +212,13 @@ def _check_timeline(plan, ctx, v: list[str]) -> None:
         if it.begin < previous_end or it.begin < ctx.start or it.end > ctx.end or it.end <= it.begin:
             v.append("overlap or outside day")
         previous_end = it.end
-        site = it.act.first_site if it.act else it.spot.site_id if getattr(it, "spot", None) else None
+        spot = getattr(it, "spot", None)
+        site = it.act.first_site if it.act else spot.site_id if spot else None
         if site:
             if located:
                 prev, prev_site = located
                 minutes, _ = travel_minutes(ctx.data, prev_site, site)
-                if it.begin < prev.end + round5(minutes):
+                if it.begin < cast(int, prev.end) + round5(minutes):  # prev は上で end が None でないと確かめた行
                     v.append("missing travel time")
             elif ctx.origin:
                 minutes, _ = origin_minutes(ctx.data, ctx.origin, site)
@@ -224,7 +234,7 @@ def _check_timeline(plan, ctx, v: list[str]) -> None:
                 v.append("lunch outside 11:30–14:30")
 
 
-def _evening_violation(a, ctx, start, end_slot) -> bool:
+def _evening_violation(a: Activity, ctx: PlanContext, start: int, end_slot: int) -> bool:
     """ベースの終わり（延長前）より後に及ぶ体験が、夕方以後の条件を満たさないか。"""
     d = ctx.day
     rows = [r for r in a.raw.get("operating_hours") or []
@@ -242,7 +252,7 @@ def _evening_violation(a, ctx, start, end_slot) -> bool:
             not a.site_ids or any(ctx.data.sites[s].zone not in ("town", "coast") for s in a.site_ids) or not fits)
 
 
-def _check_time_fit(a, ctx, tag, start, end_slot, need, v: list[str]) -> None:
+def _check_time_fit(a: Activity, ctx: PlanContext, tag: str, start: int, end_slot: int, need: int, v: list[str]) -> None:
     """体験の時間：夕方以後・所要・営業時間。"""
     if end_slot > ctx.base_end and _evening_violation(a, ctx, start, end_slot):
         v.append(f"{tag}: 夕方以後の条件を満たさない")
@@ -252,7 +262,7 @@ def _check_time_fit(a, ctx, tag, start, end_slot, need, v: list[str]) -> None:
         v.append(f"{tag}: 営業時間の外")
 
 
-def _check_status(a, ctx, tag, v: list[str]) -> None:
+def _check_status(a: Activity, ctx: PlanContext, tag: str, v: list[str]) -> None:
     """体験そのものの状態：宿泊・外した・苦手・休止・有効期限・期間・休業日。"""
     d = ctx.day
     if a.band >= 5:
@@ -271,7 +281,8 @@ def _check_status(a, ctx, tag, v: list[str]) -> None:
         v.append(f"{tag}: 休業日")
 
 
-def _check_hazards(plan, a, ctx, tag, sites, outdoor, level, warnings_apply, v: list[str]) -> None:
+def _check_hazards(plan: Assembled, a: Activity, ctx: PlanContext, tag: str, sites: list[Site], outdoor: bool,
+                   level: int | None, warnings_apply: bool, v: list[str]) -> None:
     """火山・警報・雨の日版・島の船と冬の島（level は噴火警戒レベル、warnings_apply は警報を見る日か）。"""
     d, w = ctx.day, ctx.weather
     zones = {s.zone for s in sites}
@@ -279,7 +290,7 @@ def _check_hazards(plan, a, ctx, tag, sites, outdoor, level, warnings_apply, v: 
         v.append(f"{tag}: 噴火警戒レベル{level}で山上・登山")
     if level is not None and level >= 4:
         v.append(f"{tag}: 噴火警戒レベル{level}")
-    if warnings_apply:
+    if warnings_apply and w is not None:
         mine = [x for x in w.warnings if x.municipality in {s.municipality for s in sites}]
         if any(x.level == "special" for x in mine):
             v.append(f"{tag}: 特別警報")
@@ -301,7 +312,7 @@ def _check_hazards(plan, a, ctx, tag, sites, outdoor, level, warnings_apply, v: 
         v.append(f"{tag}: 冬の飛島日帰り（島の体験）")
 
 
-def _check_party(it, a, ctx, tag, outdoor, v: list[str]) -> None:
+def _check_party(it: Item, a: Activity, ctx: PlanContext, tag: str, outdoor: bool, v: list[str]) -> None:
     """同行者・本人の条件：体力・急な道・L5・1人の雪・年齢・ペット・車椅子・車なし。"""
     d = ctx.day
     fcap, lcap = _EFFORT[ctx.effort]
@@ -332,7 +343,8 @@ def _check_party(it, a, ctx, tag, outdoor, v: list[str]) -> None:
         v.append(f"{tag}: 車なしの手段が無い")
 
 
-def _check_booking_and_rules(it, a, ctx, tag, sites, start, need, v: list[str]) -> None:
+def _check_booking_and_rules(it: Item, a: Activity, ctx: PlanContext, tag: str, sites: list[Site], start: int, need: int,
+                             v: list[str]) -> None:
     """予約の締切・定員・ブルーライン・規則（GATE-*）・必須の注意。"""
     d = ctx.day
     b = a.raw.get("booking") or {}
@@ -366,7 +378,7 @@ def _check_booking_and_rules(it, a, ctx, tag, sites, start, need, v: list[str]) 
         v.append(f"{tag}: 必須の注意が無い {sorted(missing)}")
 
 
-def _check_activities(plan, ctx, v: list[str]) -> None:
+def _check_activities(plan: Assembled, ctx: PlanContext, v: list[str]) -> None:
     """体験ごとの検査。重複・同じ代表点・主タグの数を数えながら、各グループの検査を順に呼ぶ。"""
     d = ctx.day
     bounds = ctx.bounds

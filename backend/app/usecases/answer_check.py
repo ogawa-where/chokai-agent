@@ -21,6 +21,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import date as Date
 from functools import lru_cache
+from typing import cast
 
 from app.catalog.contact_book import phone_digits, phone_matches
 from app.schemas.plan import PlanPayload
@@ -952,7 +953,7 @@ def _rewrite_assertion(sentence: str, match: re.Match) -> str | None:
 class _Repair:
     """repair_deterministic の作業状態。文を 1 つずつ feed して out に積み、finish で全体を整える。"""
 
-    def __init__(self, text, check, sources, name_groups):
+    def __init__(self, text: str, check: TurnCheck, sources: TurnSources, name_groups: tuple[tuple[str, ...], ...]):
         self.text, self.check, self.sources = text, check, sources
         self.sents = split_sentences(text)
         self.by_sent: dict[int, list[TurnViolation]] = {}
@@ -970,11 +971,11 @@ class _Repair:
         self.scoped = (scoped_phones(sources.tool_texts, _other_pref(sources.region.prefecture))
                        if sources.region is not None else frozenset())
 
-    def _keep_paragraph_break(self, s):
+    def _keep_paragraph_break(self, s: str) -> None:
         if s.endswith("\n") and self.out and not self.out[-1].endswith("\n"):
             self.out[-1] += "\n"  # 段落の区切りは残す
 
-    def feed(self, i, s):
+    def feed(self, i: int, s: str) -> None:
         out, sents = self.out, self.sents
         vs = self.by_sent.get(i)
         if not vs:
@@ -1009,7 +1010,7 @@ class _Repair:
         self.prev_gone = False
         out.append(new)
 
-    def _fix_sentence(self, s, vs):
+    def _fix_sentence(self, s: str, vs: list[TurnViolation]) -> str | None:
         """電話・位置の関係・言い切りを直す。文ごと落とすなら None。"""
         sources = self.sources
         new = s
@@ -1039,7 +1040,7 @@ class _Repair:
                 new = fixed
         return None if drop else new
 
-    def _fix_region(self, s, new, vs, kinds):
+    def _fix_region(self, s: str, new: str, vs: list[TurnViolation], kinds: set[str]) -> str | None:
         """別の県の連絡先を直す。文ごと落とすなら None。"""
         sources = self.sources
         if "region" in kinds and sources.region is not None:
@@ -1056,10 +1057,10 @@ class _Repair:
                 return None
         return new
 
-    def _fix_volcano(self, new):
+    def _fix_volcano(self, new: str) -> str:
         """噴火警戒レベルを、麓で止める水準まで引き上げ、獅子ヶ鼻の一言を添える。"""
         sources = self.sources
-        level = sources.foothill_stop_level
+        level = cast(int, sources.foothill_stop_level)  # 呼び出し側が None でないと確かめている
         new = re.sub(r"レベル(\s*)([1-5１-５])",
                       lambda m: f"レベル{m.group(1)}{level}" if int(nfkc(m.group(2))) < level else m.group(0),
                       new)
@@ -1069,7 +1070,7 @@ class _Repair:
             new = stem + VOLCANO_SHISHIGAHANA_NOTE + body[len(stem):] + new[len(body):]
         return new
 
-    def finish(self):
+    def finish(self) -> str:
         out = self.out
         if self.pointer_added:
             rest = "".join(o for o in out if not o.startswith(REGION_EMERGENCY_POINTER))

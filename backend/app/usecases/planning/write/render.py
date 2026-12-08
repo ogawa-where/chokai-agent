@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from datetime import date as Date
 from datetime import timedelta
-from typing import Any
+from typing import Any, cast
 from urllib.parse import urlsplit
 
 from app.catalog.activity_store import PREF_KEY, Activity, Rule
@@ -32,6 +32,7 @@ from app.schemas.plan import (
     PlanState,
     Point,
     Reason,
+    ReasonFit,
     Slot,
     Theme,
     TimeChip,
@@ -195,30 +196,31 @@ class _ReasonParts:
     """1 つの体験の理由の句を集める。add は句の文を返しながら、コードと「合う点」の札を記録する。"""
 
     def __init__(self, it: Item, ctx: PlanContext, lang: str, used: set[str] | None):
-        self.it, self.a, self.ctx, self.lang, self.used = it, it.act, ctx, lang, used
-        self.codes: list = []
-        self.fits: list = []
-        self.sub: list = []  # 副句（最大 2 つ）
+        self.it, self.ctx, self.lang, self.used = it, ctx, lang, used
+        self.a = cast(Activity, it.act)  # 呼ぶのは体験の入った行だけ
+        self.codes: list[Any] = []  # Reason.code が取る決まった語のどれか（先頭が主句の code）
+        self.fits: list[ReasonFit] = []
+        self.sub: list[str] = []  # 副句（最大 2 つ）
 
-    def add(self, code, key, label=None, fit_key=None, **args):
+    def add(self, code: str, key: str, label: str | None = None, fit_key: str | None = None, **args: Any) -> str:
         self.codes.append(code)
         if label:
-            self.fits.append({"key": fit_key or code, "label": label})
+            self.fits.append(ReasonFit(key=fit_key or code, label=label))
         return t(key, self.lang, **args)
 
-    def peak_clause(self):
+    def peak_clause(self) -> str:
         tag = season_fit(self.a, self.ctx.day)[1]
         season = t("season." + tag, self.lang)
         plural = tag in ("autumn_leaves", "alpine_flower")
         return self.add("season", "reason.peak" if plural else "reason.peak_single",
                         t("fit.peak", self.lang, season=season), season=season)
 
-    def value_clause(self, value):
+    def value_clause(self, value: str) -> str:
         ctx, lang = self.ctx, self.lang
         return self.add("value", "reason.value", ctx.data.value_labels[value][f"short_{lang}"],
                         fit_key=f"value:{value}", wish=t(f"value.wish.{value}", lang))
 
-    def secondary(self, code, key, label=None, **args):
+    def secondary(self, code: str, key: str, label: str | None = None, **args: Any) -> None:
         if len(self.sub) >= 2:
             return
         if code in _ONCE_PER_PLAN and self.used is not None:
@@ -243,7 +245,7 @@ class _ReasonParts:
         return Reason(code="pinned", text=(". " if lang == "en" else "。").join(clauses), codes=self.codes,
                       clauses=clauses, fits=self.fits)
 
-    def main(self, allow_variety):
+    def main(self, allow_variety: bool) -> tuple[list[str], str | None]:
         """主句（価値・関心・季節・ばらつきのいずれか）。戻りは（句, 価値で選ばれたか）。"""
         a, ctx, lang = self.a, self.ctx, self.lang
         clauses = []
@@ -273,7 +275,7 @@ class _ReasonParts:
             clauses.append(self.add("variety", "reason.variety", tag=tag_label(ctx.data, liked[0], lang)))
         return clauses, value_hit
 
-    def add_secondary_clauses(self, mode):
+    def add_secondary_clauses(self, mode: str) -> None:
         """副句：見ごろ・雨・子ども・体力・公共交通・時間帯・バリアフリーを、最大 2 つまで。"""
         a, it, ctx, lang, secondary = self.a, self.it, self.ctx, self.lang, self.secondary
         # 計画58-C：会話545。価値の主句でも見ごろを副句の先頭に残す。

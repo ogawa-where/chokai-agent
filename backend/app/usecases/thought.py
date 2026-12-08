@@ -4,7 +4,9 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from collections.abc import Callable
 
+from app.catalog.activity_store import PlanningData
 from app.schemas.plan import PlanPayload, PlanTraceRow
 from app.usecases.i18n import t
 from app.usecases.planning.apply import preferences
@@ -16,6 +18,10 @@ from app.usecases.planning.core.plan_context import PlanContext
 
 _JAPANESE = re.compile(r'[\u3040-\u30ff\u4e00-\u9fff]')
 _MONTHS = ('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec')
+
+
+# 考えの文を足す関数：（日本語の言い方の候補, 英語の言い方の候補）
+_Add = Callable[[list[str], list[str]], None]
 
 
 def _writer(payload, lang, avoid):
@@ -131,7 +137,7 @@ def _edit(p, previous, data, lang, add):
         add(['成立する変更は残せませんでした。', '今の行程を保つことにしました。'], ['I could not retain a feasible change.', 'I kept the existing itinerary.'])
 
 
-def _ok_opening(p, previous, data, lang, add):
+def _ok_opening(p: PlanPayload, previous: PlanPayload | None, data: PlanningData, lang: str, add: _Add) -> None:
     """体験を入れたプランの考えの前半：問いの理由・天気・帰りの行き先・季節外で外した体験。"""
     if p.first_ok or previous is None or previous.status != 'ok':
         from app.usecases.planning.write.situational import answered_topics
@@ -147,7 +153,7 @@ def _ok_opening(p, previous, data, lang, add):
         add([f'この時期は{names}が季節外なので外しました。', f'{names}は季節が合わないため、候補から外しました。'], [f'I left out {names} because ' + ('they were' if len(excluded) > 1 else 'it was') + ' out of season.', f'Because of the season, I excluded {names}.'])
 
 
-def _ok_focus(p, data, lang, add):
+def _ok_focus(p: PlanPayload, data: PlanningData, lang: str, add: _Add) -> None:
     """中心の体験・希望・テーマ・夕方に回した体験。"""
     focus = next((s for s in p.slots if s.activity_id and s.activity_id == p.plan_state.focus), None)
     values = (' and ' if lang == 'en' else '・').join(t(f'value.wish.{v}', lang) for v in p.plan_state.chosen_values)
@@ -172,7 +178,7 @@ def _ok_focus(p, data, lang, add):
                 [f'I placed {name} later because its opening hours covered the evening visit.', f'Since its opening hours allowed it, I scheduled {name} in the evening.'])
 
 
-def _ok_details(p, data, lang, add, rows):
+def _ok_details(p: PlanPayload, data: PlanningData, lang: str, add: _Add, rows: list[str]) -> None:
     """お昼・出発地からの移動と、文が足りないときの補い。rows は今までに足した文。"""
     lunch = next((s.lunch for s in p.slots if s.lunch), None)
     if lunch and (lunch.packed or lunch.name):
@@ -205,7 +211,7 @@ _ASK_REASONS = {
 }
 
 
-def _need_facts(p, previous, data, lang, add):
+def _need_facts(p: PlanPayload, previous: PlanPayload | None, data: PlanningData, lang: str, add: _Add) -> None:
     """伺った条件（人数・車・日付・出発時刻・出発地）を受け止める文。"""
     c = p.plan_state.conditions
     before = previous.plan_state.conditions if previous else None
@@ -240,7 +246,8 @@ def _need_facts(p, previous, data, lang, add):
             [f'You told me {en}, so I am considering places that fit.', f'I am considering places that work with {en}.'])
 
 
-def _need_input(p, previous, trace, data, lang, add, rows):
+def _need_input(p: PlanPayload, previous: PlanPayload | None, trace: list[PlanTraceRow], data: PlanningData, lang: str,
+                add: _Add, rows: list[str]) -> None:
     """問い・日付・時刻・体験が必要な返答の考え。"""
     chosen = next((c for c in p.question_candidates if p.question and c.id == p.question.candidate_id), None)
     if p.date and any(r.key == 'weather' for r in trace) and not chosen:
