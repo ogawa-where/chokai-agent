@@ -395,6 +395,8 @@ const DICT = {
     en: "Where are the trailheads for Mt. Chokai?",
   },
   "chat.placeholder": { ja: "質問や、行きたい日の相談をどうぞ", en: "Ask a question or plan your day" },
+  // 狭い画面（320〜430px）で 1 行に収まる短い案内文
+  "chat.placeholder_short": { ja: "質問や相談をどうぞ", en: "Ask or plan your day" },
   "chat.examples": { ja: "たとえば", en: "For example" },
   "model.switching": { ja: "切り替え中…", en: "Switching…" },
   "model.note": { ja: "モデルは管理者が切り替えます", en: "The administrator sets the model" },

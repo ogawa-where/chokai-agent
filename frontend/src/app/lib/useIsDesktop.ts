@@ -39,3 +39,19 @@ export function useIsWide(): boolean {
 
   return wide;
 }
+
+// 狭い画面（スマホ幅）。入力欄の案内文を短くするために使う。jsdom は false。
+export function useIsNarrow(): boolean {
+  const query = "(max-width: 640px)";
+  const [narrow, setNarrow] = useState(() => typeof window.matchMedia === "function" && window.matchMedia(query).matches);
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const mql = window.matchMedia(query);
+    const onChange = () => setNarrow(mql.matches);
+    mql.addEventListener("change", onChange);
+    return () => mql.removeEventListener("change", onChange);
+  }, []);
+
+  return narrow;
+}
