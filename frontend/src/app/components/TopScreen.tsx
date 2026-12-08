@@ -22,7 +22,8 @@ export function TopScreen({
               sizes="100vw"
               width={topIllustration.width}
               height={topIllustration.height}
-              fetchPriority="high"
+              // React 18 は fetchPriority を DOM 属性として知らず警告する。小文字で渡す（19 で camelCase に戻す）。
+              {...{ fetchpriority: "high" }}
               decoding="async"
               alt={t("top.hero_alt")}
             />
