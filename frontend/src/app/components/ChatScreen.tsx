@@ -1158,7 +1158,7 @@ export function ChatScreen({
             void submit(input);
           }}
           disabled={inputLocked}
-          placeholder={t(freeAnswer ? "chat.free_answer_placeholder" : askMode ? "chat.ask_placeholder" : narrow ? "chat.placeholder_short" : "chat.placeholder")}
+          placeholder={t(freeAnswer ? (narrow ? "chat.free_answer_placeholder_short" : "chat.free_answer_placeholder") : askMode ? (narrow ? "chat.ask_placeholder_short" : "chat.ask_placeholder") : narrow ? "chat.placeholder_short" : "chat.placeholder")}
           aria-label={t("chat.placeholder")}
           data-testid="chat-input"
           className="composer-input disabled:opacity-60"
@@ -1425,7 +1425,7 @@ export function ChatScreen({
       >
         <header className="absolute top-0 left-0 right-0 z-20 h-14 flex items-center gap-2 px-2 bg-background">
           {desktop ? <span className="w-11 shrink-0" aria-hidden="true" /> : <button ref={menuRef} type="button" data-testid="sidebar-menu" aria-label={t("side.menu")} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)} className="shrink-0 min-h-[44px] min-w-[44px] rounded-full hover:bg-surface-soft text-xl">≡</button>}
-          <span className="flex-1 min-w-0 chat-header-title truncate whitespace-nowrap text-foreground text-center font-bold font-sans" style={{ fontSize: "1rem" }}>
+          <span className="flex-1 min-w-0 chat-header-title truncate whitespace-nowrap text-foreground text-center font-bold font-sans text-[0.875rem] min-[360px]:text-[1rem]">
             {desktop ? conversationTitle || t("app.name_short") : t("app.name_short")}
           </span>
           <div

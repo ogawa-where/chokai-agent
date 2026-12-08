@@ -1655,6 +1655,24 @@ it("タッチ端末（pointer: coarse）では、ソフトキーボードが開�
   }
 });
 
+it.each([["ja", "例：元滝まで何分？", "例：元滝伏流水までどれくらい歩く？"], ["en", "e.g. Mototaki walk?", "For example: How long is the walk to Mototaki Falls?"]] as const)("狭い幅では、聞く入口の案内文も 1 行に収まる短い文にする（%s）", async (lang, short, long) => {
+  setCurrentLang(lang);
+  const original = window.matchMedia;
+  const asNarrow = (narrow: boolean) => { window.matchMedia = ((query: string) => ({ ...original(query), matches: narrow && query === "(max-width: 640px)" })); };
+  try {
+    for (const [narrow, expected] of [[true, short], [false, long]] as const) {
+      asNarrow(narrow);
+      const { unmount } = render(<ChatScreen onSend={vi.fn()} />);
+      fireEvent.click(await screen.findByRole("button", { name: lang === "ja" ? /鳥海国定公園について聞く/ : /Ask about the park/ }));
+      await waitFor(() => expect(getChatInput()).toHaveAttribute("placeholder", expected));
+      unmount();
+    }
+  } finally {
+    window.matchMedia = original;
+    setCurrentLang("ja");
+  }
+});
+
 it.each(["ja", "en"] as const)("keeps the streamed no_plan reply instead of the first note (%s)", async lang => {
   setCurrentLang(lang);
   const send = deferredSend();
