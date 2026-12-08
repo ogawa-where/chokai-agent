@@ -108,6 +108,8 @@ docker compose up -d --build model-switcher backend frontend
 # 以下の2行は http コンテキスト内（server の外）に置く。
 limit_req_zone $binary_remote_addr zone=auth:10m rate=10r/m;
 limit_req_zone $binary_remote_addr zone=chat:10m rate=30r/m;
+# 注意：入口の後ろで全参加者が同じ接続元に見えると、chat の 30r/m は全員で共有になる（/plan・/route・/events は cookie の値で数える。chokai-limits.conf）
+# /plan・/route・/events の枠と 429 の JSON 応答は deploy/nginx/chokai-limits.conf・chokai-agent-https.conf を見る
 
 server {
     listen 443 ssl http2;

@@ -9,6 +9,9 @@ from __future__ import annotations
 import re
 from typing import Any, Literal
 
+import httpx
+import openai
+
 from app.schemas.chat import (
     DoneEvent,
     ToolEndEvent,
@@ -56,28 +59,24 @@ PLAN_TOOL_NAMES = frozenset({'plan_day', 'edit_plan'})
 # ---------------------------------------------------------------------------
 
 
+def _network_failures(exc: BaseException) -> list[BaseException]:
+    """vLLM との通信の失敗とみなす例外：例外そのもの、または openai の例外の直接の原因（httpx の接続・時間切れ）。
+    原因の連鎖を奥までたどらない（DB の接続リセットや、通信エラーの処理中に出た別の誤りまで「不達」にしない）。"""
+    found = [exc]
+    if isinstance(exc, openai.APIError) and exc.__cause__ is not None:
+        found.append(exc.__cause__)
+    return [e for e in found if isinstance(e, (openai.APIConnectionError, httpx.ConnectError, httpx.TimeoutException))]
+
+
 def looks_unreachable(exc: BaseException) -> bool:
-    """vLLM 不達か（04編 §5: recoverable: false で返す）。"""
-    names = {type(e).__name__ for e in _causes(exc)}
-    return bool(names & {"APIConnectionError", "APITimeoutError", "ConnectError",
-                         "ConnectTimeout", "ConnectionError"})
+    """vLLM 不達か（04編 §5: recoverable: false で返す）。openai の APIConnectionError・APITimeoutError と httpx の接続・時間切れだけ。"""
+    return bool(_network_failures(exc))
 
 
 def error_code(exc: BaseException) -> Literal["llm_timeout", "llm_unreachable"]:
     """不達のうち、時間切れは llm_timeout、ほかは llm_unreachable（ErrorEvent.code。最終レビュー I3）。"""
-    names = {type(e).__name__ for e in _causes(exc)}
-    return "llm_timeout" if names & {"APITimeoutError", "ConnectTimeout"} else "llm_unreachable"
-
-
-def _causes(exc: BaseException) -> list[BaseException]:
-    out: list[BaseException] = []
-    seen: set[int] = set()
-    cur: BaseException | None = exc
-    while cur is not None and id(cur) not in seen:
-        seen.add(id(cur))
-        out.append(cur)
-        cur = cur.__cause__ or cur.__context__
-    return out
+    timed_out = any(isinstance(e, (openai.APITimeoutError, httpx.TimeoutException)) for e in _network_failures(exc))
+    return "llm_timeout" if timed_out else "llm_unreachable"
 
 
 # SSE イベント

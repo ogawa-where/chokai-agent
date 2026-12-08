@@ -218,6 +218,9 @@ class MemoryRepos:
         state = self._prefs.get(user_id)
         return None if state is None else copy.deepcopy(state)
 
+    async def lock_preferences(self, user_id: int) -> None:
+        """何もしない（lock_conversation と同じ。単一のイベントループで、読みから書きの間に割り込まれない）。"""
+
     async def set_preferences(self, user_id: int, state: dict) -> None:
         """利用者の嗜好の状態を上書きする（未保存なら作る）。利用者が無ければ IntegrityError。"""
         if user_id not in self._users:

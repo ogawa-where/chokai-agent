@@ -189,8 +189,11 @@ async def delete_conversation(repos: Repos, user: UserRow, conversation_id: int,
     await _log_event(repos, user.id, conversation_id, 'conversation_deleted')
 
 
+CONVERSATION_LIST_LIMIT = 200  # 一覧の最大件数（ページ送りは作らない。docs/04 §1.3）
+
+
 async def list_conversation_items(repos: Repos, user: UserRow) -> list[ConversationItemRow]:
-    return await repos.list_conversation_items(user.id)
+    return await repos.list_conversation_items(user.id, limit=CONVERSATION_LIST_LIMIT)
 
 
 async def list_proposals(repos: Repos, user: UserRow, conversation_id: int) -> list[dict]:
