@@ -160,6 +160,7 @@ export function ChatScreen({
   const [conversationId, setConversationId] = useState<number | null>(null);
   // 最新の会話の読み込み。読み終えるまで入力欄・スターターは押せない（読み込みと
   // 競って新しい会話を作らせない）。失敗したら空の会話ではなく「再読み込み」を出す。
+  const [retrying, setRetrying] = useState(false);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "failed">("loading");
   const [loadEpoch, setLoadEpoch] = useState(0);
   const selectedIdRef = useRef(initialConversationId);
@@ -474,6 +475,7 @@ export function ChatScreen({
     const userMessage: ChatMessage = { role: "user", text };
     const clientTurnId = createClientTurnId();
     setCancelNote(false);
+    setRetrying(retry !== undefined);
     turnRef.current = { text: raw, clientTurnId, user: userMessage, conversationId, messageId: null, serverDone: false };
     setMessages((m) => retry ? m.filter((item, index) => !(item.role === "assistant" && item.failed && m[index - 1] === retry))
       .map(item => item === retry ? userMessage : item) : [...m, userMessage]);
@@ -726,6 +728,7 @@ export function ChatScreen({
       if (abortRef.current === controller && mountedRef.current) {
         abortRef.current = null;
         setPending(false);
+        setRetrying(false);
         setToolTrace([]);
         setPlanThisTurn(false);
       }
@@ -1410,7 +1413,8 @@ export function ChatScreen({
 
                 <div className="flex flex-col gap-4">
                   {(pending ? [...messages, { role: "assistant" as const, text: streamingText ?? "" }] : messages).map((m, i) => (
-                    <div key={i} className="contents" ref={i === latestUser ? latestUserRef : undefined}>
+                    // 再送中の進行中の行は key を分ける。失敗した応答と同じ位置に来るため、そのままだと失敗側の状態（経過秒）を引き継ぐ。
+                    <div key={retrying && i === messages.length ? "retrying" : i} className="contents" ref={i === latestUser ? latestUserRef : undefined}>
                       {/* 過去ターンのトレースも畳んだまま残す（事後に辿れて価値がある）。 */}
                       {m.role === "assistant" && (i === messages.length || (m.toolTrace?.length ?? 0) > 0 || !!m.thought || m.replayThought) && (
                         <ToolTrace key={m.revealId} entries={i === messages.length ? toolTrace : m.toolTrace ?? []} queuePosition={i === messages.length ? queuePosition : null} answerStarted={i === messages.length && streamingText !== null} status={i === messages.length ? thinkingStatus : undefined} thought={i === messages.length ? liveThought.thought : m.thought} elapsed_ms={i === messages.length ? liveThought.elapsed_ms : m.elapsed_ms} collapsed={i !== messages.length} replay={m.replayThought} immediate={forceTrace && (i === messages.length || (!pending && i === messages.length - 1 && !m.revealId))} onSettled={() => {
