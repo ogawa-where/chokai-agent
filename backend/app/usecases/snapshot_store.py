@@ -22,8 +22,8 @@ from app.crud.repos import Repos, SnapshotRow
 from app.schemas.plan import Origin, PlanAction, PlanPayload, PlanState
 from app.usecases.event_log import add_event_quietly
 from app.usecases.planning.core.assemble import pace_for
-from app.usecases.state_merge import merge_state, rebase_preferences, split_state
-from app.usecases.user_preferences import get_preferences
+from app.usecases.state_merge import merge_state, split_state
+from app.usecases.user_preferences import get_preferences, save_preferences
 from app.usecases.visit_date import reset_unusable
 
 UNDO_TRIGGER = "undo"
@@ -349,9 +349,7 @@ async def _decide_and_add(repos: Repos, user_id: int, conversation_id: int, payl
     prefs, conv_state = split_state(payload.plan_state)
     # 嗜好は利用者単位。読み直して書くまでの間、別の保存（別の会話の /plan など）を待たせる。/chat はターンの始めの嗜好
     # （base_preferences）と比べて、このターンが変えた項目だけを最新の嗜好へ当てる（LLM を待つ間の更新を消さない）
-    await repos.lock_preferences(user_id)
-    if base_preferences is not None:
-        prefs = rebase_preferences(base_preferences, prefs, await repos.get_preferences(user_id) or {})
+    await save_preferences(repos, user_id, base_preferences, prefs)
     snap = await repos.add_snapshot(
         conversation_id,
         payload.model_dump(mode="json"),
@@ -360,7 +358,6 @@ async def _decide_and_add(repos: Repos, user_id: int, conversation_id: int, payl
         trigger,
         undo_of,
     )
-    await repos.set_preferences(user_id, prefs)
     return snap, previous, previous_seq
 
 

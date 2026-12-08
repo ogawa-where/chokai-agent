@@ -178,3 +178,14 @@ def test_planning_does_not_know_its_callers():
                 continue
             for mod in names:
                 assert not any(mod == c or mod.startswith(c + ".") for c in callers), f"{path.name}: {mod}"
+
+
+def test_preferences_are_written_only_through_save_preferences():
+    """嗜好の書き込み（set_preferences）は user_preferences.save_preferences だけが呼ぶ（読んだ値と比べて最新へ当てる入口。丸ごと上書きを増やさない）。"""
+    callers = []
+    for path in (APP / "usecases").rglob("*.py"):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "set_preferences":
+                callers.append(str(path.relative_to(APP)))
+    assert callers == ["usecases/user_preferences.py"], callers

@@ -52,7 +52,7 @@ from app.usecases.snapshot_store import (
 from app.usecases.state_merge import merge_state
 from app.usecases.thought import plan_thought
 from app.usecases.turn_prep import last_thought, persist_pending_question, previous_activities, thought_meta
-from app.usecases.user_preferences import get_preferences
+from app.usecases.user_preferences import get_preferences, preferences_of
 from app.usecases.visit_date import in_range, reset_unusable, today_jst
 
 logger = logging.getLogger(__name__)
@@ -523,6 +523,7 @@ async def _apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, 
                              now: datetime, settings: Settings | None, lang: str, answer: str | None,
                              here: LatLon | None) -> PlanActionResult:
     started = monotonic()
+    base_preferences = preferences_of(await get_preferences(repos, user.id) or None)  # 組み立ての前の嗜好（保存で、この操作が変えた項目だけを最新へ当てる基準）
     start_plan = bool(action and action.kind == "chip" and action.key == "start_plan")
     if start_plan and answer:
         raise ActionError("start_plan does not accept an answer")
@@ -538,5 +539,5 @@ async def _apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, 
     turn = _Turn(user, conv.id, built, previous_payload, answer, start_plan, now, settings, lang, avoid, started)
     async with repos.transaction() as tx:
         snap = await save_snapshot(tx, user.id, conv.id, built.payload, built.trigger, built.action, built.undo_of,
-                                   answer_via=built.answer_via)
+                                   answer_via=built.answer_via, base_preferences=base_preferences)
         return await _write_turn(tx, turn, snap)

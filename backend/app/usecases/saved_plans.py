@@ -25,6 +25,7 @@ from app.usecases.i18n import t
 from app.usecases.planning.apply.preferences import W_VALUE_SAVE, central_values, observe_value
 from app.usecases.planning.core.dates import md_label
 from app.usecases.state_merge import merge_state, split_state
+from app.usecases.user_preferences import save_preferences
 
 logger = logging.getLogger(__name__)
 
@@ -152,7 +153,9 @@ async def save(repos: Repos, user: UserRow, conversation_id: int, snapshot_id: i
             if existing is None:
                 raise
             return SaveResult(existing, True)
+        await tx.lock_preferences(user.id)  # 読む前に取る
         state = merge_state(None, await tx.get_preferences(user.id))
+        base = split_state(state)[0]
         data = get_planning_data()
         observations = []
         for slot in _activities(payload):
@@ -161,7 +164,7 @@ async def save(repos: Repos, user: UserRow, conversation_id: int, snapshot_id: i
             for value in central_values(data, slot.activity_id):
                 observe_value(state, value, 2, W_VALUE_SAVE, "inferred", "save", record=False)
                 observations.append(value)
-        await tx.set_preferences(user.id, split_state(state)[0])
+        await save_preferences(tx, user.id, base, split_state(state)[0])
     for value in observations:
         await add_event_quietly(repos, logger, "value event write failed: %s", user.id, row.conversation_id, "value_observed", {
             "value": value, "v": 2, "w": W_VALUE_SAVE, "status": "inferred",

@@ -53,6 +53,9 @@ def rebase_preferences(base: dict, mine: dict, latest: dict) -> dict:
     base はターンの始めに読んだ嗜好、mine は終わりの嗜好（どちらも split_state の prefs）。項目の単位は、
     interests・values・learned がキー、prompted_avoid が値、dismissed（visited）が id。base と mine で違う項目だけを
     latest に写し（消した項目は消す）、ほかは latest のまま残す。同じ項目を別の保存も変えていたら、このターンの値が勝つ。
+    interests・values の mean と n は加算的な学習値に見えるが、足し算の差分にはしない：observe の式は mean を
+    [-1, 2] に丸め、ほかにも mean を直接 0 や FOCUS_LOWERED に置く操作・avoid や status の旗の変更があり、
+    「差を足す」と、置き直した値や旗を壊すため。項目ごとに片方が勝つ（観測が同じ項目への同時の 2 件で 1 件落ちる可能性は残る）。
     """
     def entries(prefs: dict, key: str) -> dict:
         raw = prefs.get(key) or ([] if key in _LIST_KEYS else {})
