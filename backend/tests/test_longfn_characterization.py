@@ -25,7 +25,8 @@ from planning_fakes import fair, state, warning_all
 from test_plan52_edit_ops import turn
 from test_planning_edit_engine import DAY, NOW, D, context, run, setup
 
-from app.schemas.plan import PlanPayload
+from app.schemas.plan import HistoryEntry, PlanPayload, PlanTraceRow
+from app.usecases import thought
 from app.usecases.answer_check import (
     RegionScope,
     TurnSources,
@@ -47,6 +48,11 @@ from app.usecases.planning.run.shown_plan_replies import contextual_reply
 
 # plan（assemble・verify・reason_for を通る）・verify_plan（壊した組）・decide・build_candidates・plan_thought
 CASES = {
+    263: ["cands", "8e8ef153f5e26424"],
+    271: ["verify", "6ddb706dd47947f9"],
+    361: ["decide", "9c44707545b7f698"],
+    763: ["decide", "8a7899baf8e47194"],
+    2449: ["plan", "3ce42496c5d8f34a"],
     0: ["thought", "1e211ce97dcdc066"],
     1: ["plan", "fc97954b5dc2afbd"],
     2: ["thought", "f8db1cb55ffd939a"],
@@ -182,6 +188,7 @@ TEXT_CASES = {
 
 # contextual_reply（お昼・雨と子ども・早く帰る）・rebuild_preferences（好みで組み直す）
 REPLY_CASES = {
+    301: ["ctx", "7575491fe3fe7c8e"],
     1: ["ctx", "33f386efb078f64d"],
     4: ["pref", "43a79d14c0431105"],
     5: ["pref", "444c329f8bb54744"],
@@ -305,6 +312,31 @@ def test_thought_names_the_focus_experience():
         "I used Breeding Cow Farming Program (Rondo) as the focus of the itinerary.")
 
 
+def test_thought_mentions_at_most_two_answered_questions():
+    shown = run(setup(540)).model_copy(deep=True)
+    shown.first_ok = True
+    shown.plan_state.history = [
+        HistoryEntry(seq=1, kind="question", target="has_car", reason="車の有無で行ける場所が変わるため", change="車で移動するか"),
+        HistoryEntry(seq=2, kind="question", target="party_size", reason="人数で入る体験が変わるため", change="人数"),
+        HistoryEntry(seq=3, kind="question", target="start_time", reason="出発の時刻で行ける所が変わるため", change="出発の時刻"),
+    ]
+    trace = [PlanTraceRow(key="plan")]
+    assert thought.plan_thought(shown, None, trace, D, "ja") == (
+        "車の有無で行ける場所が変わるためので、車で移動するかを伺いました。人数で入る体験が変わるためので、人数を伺いました。"
+        "10月29日は晴れの予報なので、その天気に合わせて行程を考えました。"
+        "この時期は湯ノ台口と鳥海登山プログラム（株式会社ロンド）が季節外なので外しました。")
+    shown.plan_state.history = [
+        HistoryEntry(seq=1, kind="question", target="has_car", reason="whether you drive changes which places you can reach", change="whether to drive"),
+        HistoryEntry(seq=2, kind="question", target="party_size", reason="group size changes the experiences", change="your group size"),
+        HistoryEntry(seq=3, kind="question", target="start_time", reason="the start time changes what fits", change="the start time"),
+    ]
+    assert thought.plan_thought(shown, None, trace, D, "en") == (
+        "Since whether you drive changes which places you can reach, I asked whether to drive. "
+        "Since group size changes the experiences, I asked your group size. "
+        "I planned the itinerary around the forecast of clear skies for Oct 29. "
+        "I left out Mount Chokai Outer Rim Day Hike from Yunodai, Mount Chokai Hiking Program (Rondo) because they were out of season.")
+
+
 # --- compute_highlights：長い節・括弧・直接の答え ---------------------------------------------------------------
 
 TOOLS = ["入場料 大人500円 営業時間 9:00〜17:00"]
@@ -316,6 +348,11 @@ TOOLS = ["入場料 大人500円 営業時間 9:00〜17:00"]
     ("はい、あります" + "あ" * 70 + "。", "ありますか？", "ja", []),
     ("The admission fee is " + "very " * 30 + "500 yen for adults.", "How much is it?", "en",
      [{"start": 171, "end": 178, "kind": "fact", "text": "500 yen"}]),
+    ("The admission fee for adults visiting this facility on a weekday is 500 yen including tax and all fees.", "How much is it?", "en",
+     [{"start": 0, "end": 102, "kind": "fact", "text": "The admission fee for adults visiting this facility on a weekday is 500 yen including tax and all fees"}]),
+    ("営業時間は9:00〜17:00です※詳細は不明", "営業時間は？", "ja", []),
+    ("料金" + "あ" * 54 + "500円をお支払いください。", "料金は？", "ja",
+     [{"start": 0, "end": 60, "kind": "fact", "text": "料金" + "あ" * 54 + "500円"}]),
 ])
 def test_highlights_for_long_clauses(text, user, lang, expected):
     assert compute_highlights(text, user, lang=lang, tool_texts=TOOLS) == expected
@@ -343,6 +380,10 @@ _REGION_TOOL = "| 山形県 | 酒田警察署 0234-72-5882 | 119番 酒田地区
      _REGION_TOOL, RegionScope("秋田県"), "山形県では110番、119番どちらでも通報できます。", []),
     ("緊急時は酒田警察署へ連絡してください。\n110番や119番にも通報できます。", "園内で怪我をしたら？秋田県", _REGION_TOOL,
      RegionScope("秋田県"), "110番や119番にも通報できます。", []),
+    ("遭難したら酒田警察署（0234-72-5882）へ連絡してください。山形県では110番に通報できます。", "鳥海山で遭難したら？",
+     _REGION_TOOL, RegionScope("秋田県"), "緊急時は110番・119番へ通報してください。山形県では110番に通報できます。", []),
+    ("滝の小屋の定員は30名です。例年11月末まで営業しています。", "滝の小屋に泊まりたい", _TOOL + "紅葉の見ごろは10月下旬。花は7〜9月。", None,
+     "滝の小屋の定員は30名です。", []),
 ])
 def test_repair_deterministic_edge_cases(text, user, tools, region, fixed, unresolved):
     groups = fact_name_groups(D)
