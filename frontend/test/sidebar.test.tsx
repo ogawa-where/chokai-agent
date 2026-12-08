@@ -209,3 +209,26 @@ it("読込失敗から両一覧を再取得できる", async () => {
   expect(await screen.findByText("題")).toBeInTheDocument();
   expect(screen.queryByRole("alert")).toBeNull();
 });
+
+it("F8: セッション切れ（401）で削除・改名・ピンに失敗したら、リストを読み込めませんとは出さず、ログイン画面へ戻す", async () => {
+  setCurrentLang("ja");
+  const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("", { status: 401 }));
+  const onAuthError = vi.fn();
+  render(<Sidebar {...props()} onAuthError={onAuthError} />);
+  fireEvent.click(await screen.findByRole("button", { name: "昨日の相談 のメニュー" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "削除" }));
+  await waitFor(() => expect(onAuthError).toHaveBeenCalledTimes(1));
+  expect(screen.queryByText("リストを読み込めません")).toBeNull();
+  fetcher.mockRestore();
+});
+
+it("F7: 登録したプランを削除（と元に戻す）したら、画面へ知らせる（登録済みの表示を戻すため）", async () => {
+  setCurrentLang("ja");
+  const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 204 }));
+  const onSavedChanged = vi.fn();
+  render(<Sidebar {...props()} onSavedChanged={onSavedChanged} />);
+  fireEvent.click(await screen.findByRole("button", { name: "題 のメニュー" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "削除" }));
+  await waitFor(() => expect(onSavedChanged).toHaveBeenCalledTimes(1));
+  fetcher.mockRestore();
+});

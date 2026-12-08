@@ -48,5 +48,7 @@ export function useSavePlan(
       },
     );
   }, [conversationId, currentSnapshotId, savePlan, onAuthError, mountedRef, setRefreshKey]);
-  return { saveState, handleSave };
+  // 登録したプランを削除したときなど、登録の状態を最初に戻す（「登録済みです」を残さない）
+  const reset = useCallback(() => { savingRef.current = null; setSave({ snapshotId: null, state: "idle" }); }, []);
+  return { saveState, handleSave, reset };
 }

@@ -11,13 +11,17 @@ import { useLang } from "../lib/i18n";
 const jstDay = (value: string | number) => Math.floor((new Date(value).getTime() + 9 * 3600_000) / 86400_000);
 
 export function Sidebar({
-  isAdmin = false, onAdmin, currentId, busy, refreshKey, onNew, onOpenConversation, onOpenSaved, onCurrentTitle,
+  isAdmin = false, onAdmin, currentId, busy, refreshKey, onNew, onOpenConversation, onOpenSaved, onCurrentTitle, onAuthError, onSavedChanged,
   listConversations = defaultListConversations, listSaved = defaultListSaved,
 }: {
   isAdmin?: boolean; onAdmin?: () => void;
   currentId: number | null; busy: boolean; refreshKey: number;
   onNew: () => void; onOpenConversation: (id: number) => void; onOpenSaved: (id: number) => void;
   onCurrentTitle?: (title: string) => void;
+  /** セッション切れ（401）。ログイン画面へ戻す。 */
+  onAuthError?: () => void;
+  /** 登録したプランを削除・元に戻した（プランの「登録済み」の表示を戻すため）。 */
+  onSavedChanged?: () => void;
   listConversations?: () => Promise<ConversationItem[]>;
   listSaved?: () => Promise<SavedSummary[]>;
 }): JSX.Element {
@@ -68,17 +72,17 @@ export function Sidebar({
       </div>}
       <h2 className="mt-[18px] px-3 text-[14px] tracking-[0] font-bold font-[family-name:var(--font-sans)]">{t("side.saved")}</h2>
       {loaded && !failed && saved.length === 0 && <p className="p-3 text-sm text-muted-foreground">{t("side.saved_empty")}</p>}
-      {saved.map((item) => <SidebarItem key={item.id} title={item.title} busy={busy} saved
+      {saved.map((item) => <SidebarItem key={item.id} title={item.title} busy={busy} saved onAuthError={onAuthError}
         testId="sidebar-saved-row" onOpen={() => onOpenSaved(item.id)}
         onRename={async (title) => { await changeSidebarItem(`/plans/saved/${item.id}`, "PATCH", { title }); changed(); }}
-        onDelete={async () => { await changeSidebarItem(`/plans/saved/${item.id}`, "DELETE"); showDeleted(async () => { await changeSidebarItem(`/plans/saved/${item.id}`, "PATCH", { restore: true }); changed(); }); changed(); }}>
+        onDelete={async () => { await changeSidebarItem(`/plans/saved/${item.id}`, "DELETE"); onSavedChanged?.(); showDeleted(async () => { await changeSidebarItem(`/plans/saved/${item.id}`, "PATCH", { restore: true }); onSavedChanged?.(); changed(); }); changed(); }}>
         {item.slots_summary.join(" → ")}
       </SidebarItem>)}
       {[true, false].map((pinned) => <div key={String(pinned)}>
       {(!pinned || conversations.some((item) => item.pinned)) && <h2 className="mt-[18px] px-3 text-[14px] tracking-[0] font-bold font-[family-name:var(--font-sans)]">{t(pinned ? "side.pinned" : "side.past")}</h2>}
       {!pinned && loaded && !failed && conversations.length === 0 && <p className="p-3 text-sm text-muted-foreground">{t("side.past_empty")}</p>}
       {conversations.filter((item) => !!item.pinned === pinned).map((item) => <SidebarItem key={item.id}
-        testId="sidebar-conv-row" title={item.title} busy={busy} active={item.id === currentId} pinned={item.pinned}
+        testId="sidebar-conv-row" onAuthError={onAuthError} title={item.title} busy={busy} active={item.id === currentId} pinned={item.pinned}
         onOpen={() => onOpenConversation(item.id)}
         onRename={async (title) => { await changeSidebarItem(`/conversations/${item.id}`, "PATCH", { title }); changed(); }}
         onPin={async () => { await changeSidebarItem(`/conversations/${item.id}`, "PATCH", { pinned: !item.pinned }); changed(); }}

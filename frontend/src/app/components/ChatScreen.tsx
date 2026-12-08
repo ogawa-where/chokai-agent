@@ -1068,7 +1068,7 @@ export function ChatScreen({
   // --- 「このプランを登録」（§5.1。POST /plans/saved） ---------------------------
   // 今のプランの snapshot の id（サーバが送る plan はどれも snapshot_id を持つ。M1）。
   const currentSnapshotId = displayedPlan?.snapshot_id ?? null;
-  const { saveState, handleSave } = useSavePlan(conversationId, currentSnapshotId, savePlan, onAuthError, mountedRef, setRefreshKey);
+  const { saveState, handleSave, reset: resetSave } = useSavePlan(conversationId, currentSnapshotId, savePlan, onAuthError, mountedRef, setRefreshKey);
 
   const traceWaiting = revealRequest?.payload === plan && !settledPlan.has(revealRequest.id);
   const chatTraceWaiting = pending ? planThisTurn && !settledRows.has(messages.length) : messages.at(-1)?.hasPlan && messages.at(-1)?.replayThought && !settledRows.has(messages.length - 1);
@@ -1405,7 +1405,7 @@ export function ChatScreen({
     setLoadState("loading");
     setLoadEpoch((k) => k + 1);
   };
-  const sidebar = <Sidebar isAdmin={user?.is_admin} onAdmin={() => navigate("/admin")} currentId={conversationId} busy={busy || loadState === "loading"} refreshKey={refreshKey} onCurrentTitle={setConversationTitle}
+  const sidebar = <Sidebar isAdmin={user?.is_admin} onAdmin={() => navigate("/admin")} currentId={conversationId} busy={busy || loadState === "loading"} refreshKey={refreshKey} onCurrentTitle={setConversationTitle} onAuthError={onAuthError} onSavedChanged={resetSave}
     onNew={() => void handleNewConversation()} onOpenConversation={openConversation}
     onOpenSaved={(id) => { if (busy || loadState === "loading") return; setDrawerOpen(false); onOpenPlans?.(id); }} />;
 
