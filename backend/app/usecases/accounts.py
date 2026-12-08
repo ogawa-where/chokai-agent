@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import hmac
+import ipaddress
 import logging
 import secrets
 import time
@@ -74,6 +75,15 @@ IP_FAILURE_LIMIT = 5      # 同じ接続元の失敗がこの回数で、その�
 NAME_FAILURE_LIMIT = 20   # 接続元を散らした総当たり用。誰かが 5 回失敗しただけでは、本人（別の接続元）を止めない
 
 
+def _is_internal(ip: str) -> bool:
+    """接続元が内部のアドレス（プロキシ・docker の橋・ループバック）か。この値は全利用者で同じになりうる。"""
+    try:
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    return addr.is_private or addr.is_loopback or addr.is_link_local
+
+
 class LoginAttempts:
     """接続元ごと・呼び名ごとの直近15分の失敗を数える。時計はテストで差し替える。
 
@@ -91,7 +101,8 @@ class LoginAttempts:
                 or len(self.failures.get(("name", name), [])) >= NAME_FAILURE_LIMIT)
 
     def fail(self, ip: str, name: str) -> None:
-        for key in [("ip", ip), ("name", name)]:
+        # 内部のアドレスにしか見えない接続元は全員が同じ値なので、接続元の枠には数えない（呼び名の枠だけ）
+        for key in ([] if _is_internal(ip) else [("ip", ip)]) + [("name", name)]:
             self.failures.setdefault(key, []).append(self.clock())
 
     def success(self, name: str) -> None:
