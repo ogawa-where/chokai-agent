@@ -131,6 +131,138 @@ def _edit(p, previous, data, lang, add):
         add(['成立する変更は残せませんでした。', '今の行程を保つことにしました。'], ['I could not retain a feasible change.', 'I kept the existing itinerary.'])
 
 
+def _ok_opening(p, previous, data, lang, add):
+    """体験を入れたプランの考えの前半：問いの理由・天気・帰りの行き先・季節外で外した体験。"""
+    if p.first_ok or previous is None or previous.status != 'ok':
+        from app.usecases.planning.write.situational import answered_topics
+        for why, topic in answered_topics(p.plan_state)[:2]:
+            add([f'{_why_ja(why, past=True)}、{topic}を伺いました。'], [f'Since {_why_en(why)}, I asked {topic}.'])
+    _weather(p, lang, add)
+    if p.return_leg and p.plan_state.destination and not same_point(p.plan_state.destination, p.plan_state.origin):
+        label = p.return_leg.label
+        add([f'帰りは{label}までにして、終わりの時刻を合わせました。'], [f'I set the return destination to {label} and adjusted the finishing time.'])
+    excluded = [plan_view.title(x, data, lang) for x in p.excluded if 'SEASON' in x.reason.rule_id][:2]
+    if excluded:
+        names = (', ' if lang == 'en' else 'と').join(excluded)
+        add([f'この時期は{names}が季節外なので外しました。', f'{names}は季節が合わないため、候補から外しました。'], [f'I left out {names} because ' + ('they were' if len(excluded) > 1 else 'it was') + ' out of season.', f'Because of the season, I excluded {names}.'])
+
+
+def _ok_focus(p, data, lang, add):
+    """中心の体験・希望・テーマ・夕方に回した体験。"""
+    focus = next((s for s in p.slots if s.activity_id and s.activity_id == p.plan_state.focus), None)
+    values = (' and ' if lang == 'en' else '・').join(t(f'value.wish.{v}', lang) for v in p.plan_state.chosen_values)
+    center = plan_view.title(focus, data, lang) if focus else None
+    theme_text = p.theme.text if (p.theme and not focus) else None
+    if values and not center:
+        add([f'{values}という希望を大事にして組みました。', f'{values}とのことだったので、その希望を軸にしました。'], [f'I planned the day around your wish to {values}.', f'I used your wish to {values} to guide the itinerary.'])
+    if center:
+        add([f'{values}という希望から、{center}を中心にしました。' if values else f'{center}を中心に組みました。', f'{center}を軸に、希望に合う行程を考えました。'], [f'I built the day around {center}' + (f' to {values}.' if values else '.'), f'I used {center} as the focus of the itinerary.'])
+    elif theme_text:
+        add([f'テーマは「{theme_text}」です。', f'「{theme_text}」を軸に行程を考えました。'],
+            [f'The theme I chose is "{theme_text}".', f'I shaped the itinerary around the theme "{theme_text}".'])
+    if p.date:
+        from datetime import datetime
+
+        ctx = PlanContext.build(data, p.plan_state, datetime.combine(p.date, datetime.min.time(), JST), None)
+        evening = next((s for s in p.slots if s.after_sunset and s.activity_id in data.activities
+                        and evening_ok(data.activities[s.activity_id], ctx, plan_view.minutes(s.start), plan_view.minutes(s.end))), None)
+        if evening:
+            name = plan_view.title(evening, data, lang)
+            add([f'{name}は夜も営業しているので夕方に回しました。', f'夕方にも営業している{name}を、遅い時間に配置しました。'],
+                [f'I placed {name} later because its opening hours covered the evening visit.', f'Since its opening hours allowed it, I scheduled {name} in the evening.'])
+
+
+def _ok_details(p, data, lang, add, rows):
+    """お昼・出発地からの移動と、文が足りないときの補い。rows は今までに足した文。"""
+    lunch = next((s.lunch for s in p.slots if s.lunch), None)
+    if lunch and (lunch.packed or lunch.name):
+        name = lunch.name
+        add(['お昼は持参の前提にしました。', '昼食を持参する形で組みました。'] if lunch.packed else [f'お昼は{name}にしました。', f'昼食には{name}を選びました。'], ['I planned for a packed lunch.', 'I assumed you would bring lunch.'] if lunch.packed else [f'I chose {name} for lunch.', f'For lunch, I selected {name}.'])
+    if p.departure and p.departure.travel_minutes is not None:
+        d = p.departure
+        car = '車で' if p.plan_state.conditions.has_car.value else ''
+        add([f'{d.label}からの移動は{car}約{d.travel_minutes}分と見込みました。', f'{d.label}からの移動を{car}約{d.travel_minutes}分として組みました。'], [f'I allowed about {d.travel_minutes} minutes from {d.label}' + (' by car.' if car else '.'), f'I planned around a journey of about {d.travel_minutes} minutes from {d.label}' + (' by car.' if car else '.')])
+    if len(rows) < 2:
+        names = (', ' if lang == 'en' else 'と').join(plan_view.title(s, data, lang) for s in p.slots if s.activity_id)
+        if names:
+            add([f'体験には{names}を選びました。', f'{names}を行程に入れました。'], [f'I selected {names} for the itinerary.', f'I included {names} in the day.'])
+    if len(rows) < 2:
+        add(['指定された条件で行程を組みました。', 'いただいた条件に沿って行程をまとめました。'], ['I assembled the itinerary within the supplied conditions.', 'I put together the itinerary using the conditions provided.'])
+
+
+_ASK_REASONS = {
+    'party': ('一緒に行く人数に合う体験を選ぶため、人数を伺います。', 'I am asking your party size to choose suitable experiences.'),
+    'has_car': ('移動できる範囲を確かめるため、車を使うか伺います。', 'I am asking whether you will use a car to work out how far you can travel.'),
+    'visit_date': ('その日に行ける場所と季節を確かめるため、訪問日を伺います。', 'I am asking your visit date to check the season and which places are available.'),
+    'start_time': ('無理なく回れる行程にするため、出発の時刻を伺います。', 'I am asking your start time to allow enough time for the itinerary.'),
+    'start_past': ('伺った出発時刻は過ぎているため、今から出発するか時刻を選び直すか伺います。', 'Your stated start time has passed, so I am asking whether to start now or choose times again.'),
+    'stay': ('時間内に回れる場所を選ぶため、過ごす時間を伺います。', 'I am asking how long you will stay to choose places that fit the available time.'),
+    'origin': ('最初の場所までの移動時間を考えるため、出発地を伺います。', 'I am asking where you will set off to allow time to reach the first stop.'),
+    'effort': ('無理のない散策を選ぶため、歩く量の希望を伺います。', 'I am asking how much walking you prefer to choose comfortable walks.'),
+    'youngest': ('お子さんも参加できる体験を選ぶため、年齢を伺います。', 'I am asking the children’s ages to choose experiences they can join.'),
+    'lunch': ('お昼も行程に収めるため、昼食の希望を伺います。', 'I am asking about lunch to fit it into the day.'),
+    'experience': ('行程の中心を決めるため、気になる体験を伺います。', 'I am asking which experience interests you to choose the focus of the day.'),
+}
+
+
+def _need_facts(p, previous, data, lang, add):
+    """伺った条件（人数・車・日付・出発時刻・出発地）を受け止める文。"""
+    c = p.plan_state.conditions
+    before = previous.plan_state.conditions if previous else None
+    facts_ja, facts_en = [], []
+    for name in ('party_size', 'has_car', 'visit_date', 'start_time'):
+        value = getattr(c, name)
+        if value.status in ('default', 'unknown') or value.value is None:
+            continue
+        if before and getattr(before, name) == value:
+            continue
+        if name == 'party_size':
+            facts_ja.append(f'{value.value}人')
+            facts_en.append(f'a party of {value.value}')
+        elif name == 'has_car':
+            facts_ja.append('車あり' if value.value else '車なし')
+            facts_en.append('traveling by car' if value.value else 'traveling without a car')
+        elif name == 'visit_date':
+            facts_ja.append(f'{value.value.month}月{value.value.day}日')
+            facts_en.append(f'{_MONTHS[value.value.month-1]} {value.value.day}')
+        else:
+            tm = f'{value.value//60:02d}:{value.value%60:02d}'
+            facts_ja.append(f'{tm}出発')
+            facts_en.append(f'setting off at {tm}')
+    origin = p.plan_state.origin
+    if origin and origin.status == 'confirmed' and (not previous or previous.plan_state.origin != origin):
+        label = state_origin_label(origin, data, lang)
+        facts_ja.append(f'{label}から出発')
+        facts_en.append(f'setting off from {label}')
+    if facts_ja:
+        ja, en = '・'.join(facts_ja), ', '.join(facts_en)
+        add([f'{ja}と伺ったので、その条件で行ける場所を考えています。', f'{ja}という条件に合う行き先を考えています。'],
+            [f'You told me {en}, so I am considering places that fit.', f'I am considering places that work with {en}.'])
+
+
+def _need_input(p, previous, trace, data, lang, add, rows):
+    """問い・日付・時刻・体験が必要な返答の考え。"""
+    chosen = next((c for c in p.question_candidates if p.question and c.id == p.question.candidate_id), None)
+    if p.date and any(r.key == 'weather' for r in trace) and not chosen:
+        day = _day(p, lang)
+        if p.weather.available:
+            forecast = '雨の予報' if p.mode == 'rain' else '晴れの予報'
+            en = 'rain' if p.mode == 'rain' else 'fair weather'
+            add([f'{day}の天気を確かめました（{forecast}）。', f'{day}について天気を確認しました（{forecast}）。'], [f'I checked the weather for {day}: {en}.', f'My weather check for {day} showed {en}.'])
+        else:
+            # 計画41：問いのターンの payload は予報の要約を持たない。「予報はまだありません」と言わない（実機で雨の問いと食い違った）
+            add([f'{day}の天気と季節を確かめました。', f'{day}について天気と季節を確認しました。'], [f'I checked the weather and season for {day}.', f'I looked at the weather and season for {day}.'])
+    _need_facts(p, previous, data, lang, add)
+    key = p.question.key if p.question else 'visit_date' if p.status == 'need_date' else 'start_time'
+    if chosen:
+        add([f'{_why_ja(chosen.why)}、{chosen.topic}を伺います。'], [f'Since {_why_en(chosen.why)}, I am asking {chosen.topic}.'])
+    else:
+        ja, en = _ASK_REASONS.get(key, ('希望に合う体験を選ぶため、楽しみたいことを伺います。', 'I am asking what you would enjoy to choose experiences that match your interests.'))
+        add([ja, ja.replace('伺います', 'お聞きします')], [en, en.replace('I am asking', 'I would like to know')])
+    if len(rows) < 2:
+        add(['まだ行程を決めるための条件がそろっていません。', '行き先を決めるには、もう少し条件が必要です。'], ['I still need more details to choose the itinerary.', 'I need a few more details to choose the places for your day.'])
+
+
 def plan_thought(payload: PlanPayload, previous: PlanPayload | None, trace: list[PlanTraceRow], data, lang: str = 'ja', *, avoid: str | None = None, user_text: str | None = None) -> str | None:
     if not trace or payload.suggest_new_conversation:
         return None
@@ -139,116 +271,11 @@ def plan_thought(payload: PlanPayload, previous: PlanPayload | None, trace: list
     if preferences.is_edit_turn(p):
         _edit(p, previous, data, lang, add)
     elif p.status == 'ok':
-        if p.first_ok or previous is None or previous.status != 'ok':
-            from app.usecases.planning.write.situational import answered_topics
-            for why, topic in answered_topics(p.plan_state)[:2]:
-                add([f'{_why_ja(why, past=True)}、{topic}を伺いました。'], [f'Since {_why_en(why)}, I asked {topic}.'])
-        _weather(p, lang, add)
-        if p.return_leg and p.plan_state.destination and not same_point(p.plan_state.destination, p.plan_state.origin):
-            label = p.return_leg.label
-            add([f'帰りは{label}までにして、終わりの時刻を合わせました。'], [f'I set the return destination to {label} and adjusted the finishing time.'])
-        excluded = [plan_view.title(x, data, lang) for x in p.excluded if 'SEASON' in x.reason.rule_id][:2]
-        if excluded:
-            names = (', ' if lang == 'en' else 'と').join(excluded)
-            add([f'この時期は{names}が季節外なので外しました。', f'{names}は季節が合わないため、候補から外しました。'], [f'I left out {names} because ' + ('they were' if len(excluded) > 1 else 'it was') + ' out of season.', f'Because of the season, I excluded {names}.'])
-        focus = next((s for s in p.slots if s.activity_id and s.activity_id == p.plan_state.focus), None)
-        values = (' and ' if lang == 'en' else '・').join(t(f'value.wish.{v}', lang) for v in p.plan_state.chosen_values)
-        center = plan_view.title(focus, data, lang) if focus else None
-        theme_text = p.theme.text if (p.theme and not focus) else None
-        if values and not center:
-            add([f'{values}という希望を大事にして組みました。', f'{values}とのことだったので、その希望を軸にしました。'], [f'I planned the day around your wish to {values}.', f'I used your wish to {values} to guide the itinerary.'])
-        if center:
-            add([f'{values}という希望から、{center}を中心にしました。' if values else f'{center}を中心に組みました。', f'{center}を軸に、希望に合う行程を考えました。'], [f'I built the day around {center}' + (f' to {values}.' if values else '.'), f'I used {center} as the focus of the itinerary.'])
-        elif theme_text:
-            add([f'テーマは「{theme_text}」です。', f'「{theme_text}」を軸に行程を考えました。'],
-                [f'The theme I chose is "{theme_text}".', f'I shaped the itinerary around the theme "{theme_text}".'])
-        if p.date:
-            from datetime import datetime
-
-            ctx = PlanContext.build(data, p.plan_state, datetime.combine(p.date, datetime.min.time(), JST), None)
-            evening = next((s for s in p.slots if s.after_sunset and s.activity_id in data.activities
-                            and evening_ok(data.activities[s.activity_id], ctx, plan_view.minutes(s.start), plan_view.minutes(s.end))), None)
-            if evening:
-                name = plan_view.title(evening, data, lang)
-                add([f'{name}は夜も営業しているので夕方に回しました。', f'夕方にも営業している{name}を、遅い時間に配置しました。'],
-                    [f'I placed {name} later because its opening hours covered the evening visit.', f'Since its opening hours allowed it, I scheduled {name} in the evening.'])
-        lunch = next((s.lunch for s in p.slots if s.lunch), None)
-        if lunch and (lunch.packed or lunch.name):
-            name = lunch.name
-            add(['お昼は持参の前提にしました。', '昼食を持参する形で組みました。'] if lunch.packed else [f'お昼は{name}にしました。', f'昼食には{name}を選びました。'], ['I planned for a packed lunch.', 'I assumed you would bring lunch.'] if lunch.packed else [f'I chose {name} for lunch.', f'For lunch, I selected {name}.'])
-        if p.departure and p.departure.travel_minutes is not None:
-            d = p.departure
-            car = '車で' if p.plan_state.conditions.has_car.value else ''
-            add([f'{d.label}からの移動は{car}約{d.travel_minutes}分と見込みました。', f'{d.label}からの移動を{car}約{d.travel_minutes}分として組みました。'], [f'I allowed about {d.travel_minutes} minutes from {d.label}' + (' by car.' if car else '.'), f'I planned around a journey of about {d.travel_minutes} minutes from {d.label}' + (' by car.' if car else '.')])
-        if len(rows) < 2:
-            names = (', ' if lang == 'en' else 'と').join(plan_view.title(s, data, lang) for s in p.slots if s.activity_id)
-            if names:
-                add([f'体験には{names}を選びました。', f'{names}を行程に入れました。'], [f'I selected {names} for the itinerary.', f'I included {names} in the day.'])
-        if len(rows) < 2:
-            add(['指定された条件で行程を組みました。', 'いただいた条件に沿って行程をまとめました。'], ['I assembled the itinerary within the supplied conditions.', 'I put together the itinerary using the conditions provided.'])
+        _ok_opening(p, previous, data, lang, add)
+        _ok_focus(p, data, lang, add)
+        _ok_details(p, data, lang, add, rows)
     elif p.status in ('need_question', 'need_date', 'need_time', 'need_experience'):
-        chosen = next((c for c in p.question_candidates if p.question and c.id == p.question.candidate_id), None)
-        if p.date and any(r.key == 'weather' for r in trace) and not chosen:
-            day = _day(p, lang)
-            if p.weather.available:
-                forecast = '雨の予報' if p.mode == 'rain' else '晴れの予報'
-                en = 'rain' if p.mode == 'rain' else 'fair weather'
-                add([f'{day}の天気を確かめました（{forecast}）。', f'{day}について天気を確認しました（{forecast}）。'], [f'I checked the weather for {day}: {en}.', f'My weather check for {day} showed {en}.'])
-            else:
-                # 計画41：問いのターンの payload は予報の要約を持たない。「予報はまだありません」と言わない（実機で雨の問いと食い違った）
-                add([f'{day}の天気と季節を確かめました。', f'{day}について天気と季節を確認しました。'], [f'I checked the weather and season for {day}.', f'I looked at the weather and season for {day}.'])
-        c = p.plan_state.conditions
-        before = previous.plan_state.conditions if previous else None
-        facts_ja, facts_en = [], []
-        for name in ('party_size', 'has_car', 'visit_date', 'start_time'):
-            value = getattr(c, name)
-            if value.status in ('default', 'unknown') or value.value is None:
-                continue
-            if before and getattr(before, name) == value:
-                continue
-            if name == 'party_size':
-                facts_ja.append(f'{value.value}人')
-                facts_en.append(f'a party of {value.value}')
-            elif name == 'has_car':
-                facts_ja.append('車あり' if value.value else '車なし')
-                facts_en.append('traveling by car' if value.value else 'traveling without a car')
-            elif name == 'visit_date':
-                facts_ja.append(f'{value.value.month}月{value.value.day}日')
-                facts_en.append(f'{_MONTHS[value.value.month-1]} {value.value.day}')
-            else:
-                tm = f'{value.value//60:02d}:{value.value%60:02d}'
-                facts_ja.append(f'{tm}出発')
-                facts_en.append(f'setting off at {tm}')
-        origin = p.plan_state.origin
-        if origin and origin.status == 'confirmed' and (not previous or previous.plan_state.origin != origin):
-            label = state_origin_label(origin, data, lang)
-            facts_ja.append(f'{label}から出発')
-            facts_en.append(f'setting off from {label}')
-        if facts_ja:
-            ja, en = '・'.join(facts_ja), ', '.join(facts_en)
-            add([f'{ja}と伺ったので、その条件で行ける場所を考えています。', f'{ja}という条件に合う行き先を考えています。'],
-                [f'You told me {en}, so I am considering places that fit.', f'I am considering places that work with {en}.'])
-        key = p.question.key if p.question else 'visit_date' if p.status == 'need_date' else 'start_time'
-        reasons = {
-            'party': ('一緒に行く人数に合う体験を選ぶため、人数を伺います。', 'I am asking your party size to choose suitable experiences.'),
-            'has_car': ('移動できる範囲を確かめるため、車を使うか伺います。', 'I am asking whether you will use a car to work out how far you can travel.'),
-            'visit_date': ('その日に行ける場所と季節を確かめるため、訪問日を伺います。', 'I am asking your visit date to check the season and which places are available.'),
-            'start_time': ('無理なく回れる行程にするため、出発の時刻を伺います。', 'I am asking your start time to allow enough time for the itinerary.'),
-            'start_past': ('伺った出発時刻は過ぎているため、今から出発するか時刻を選び直すか伺います。', 'Your stated start time has passed, so I am asking whether to start now or choose times again.'),
-            'stay': ('時間内に回れる場所を選ぶため、過ごす時間を伺います。', 'I am asking how long you will stay to choose places that fit the available time.'),
-            'origin': ('最初の場所までの移動時間を考えるため、出発地を伺います。', 'I am asking where you will set off to allow time to reach the first stop.'),
-            'effort': ('無理のない散策を選ぶため、歩く量の希望を伺います。', 'I am asking how much walking you prefer to choose comfortable walks.'),
-            'youngest': ('お子さんも参加できる体験を選ぶため、年齢を伺います。', 'I am asking the children’s ages to choose experiences they can join.'),
-            'lunch': ('お昼も行程に収めるため、昼食の希望を伺います。', 'I am asking about lunch to fit it into the day.'),
-            'experience': ('行程の中心を決めるため、気になる体験を伺います。', 'I am asking which experience interests you to choose the focus of the day.'),
-        }
-        if chosen:
-            add([f'{_why_ja(chosen.why)}、{chosen.topic}を伺います。'], [f'Since {_why_en(chosen.why)}, I am asking {chosen.topic}.'])
-        else:
-            ja, en = reasons.get(key, ('希望に合う体験を選ぶため、楽しみたいことを伺います。', 'I am asking what you would enjoy to choose experiences that match your interests.'))
-            add([ja, ja.replace('伺います', 'お聞きします')], [en, en.replace('I am asking', 'I would like to know')])
-        if len(rows) < 2:
-            add(['まだ行程を決めるための条件がそろっていません。', '行き先を決めるには、もう少し条件が必要です。'], ['I still need more details to choose the itinerary.', 'I need a few more details to choose the places for your day.'])
+        _need_input(p, previous, trace, data, lang, add, rows)
     return (' ' if lang == 'en' else '').join(rows[:4]) or None
 
 
