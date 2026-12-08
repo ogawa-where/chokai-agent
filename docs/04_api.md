@@ -66,7 +66,7 @@ Stage 1 は `/chat`・`/health` の2つのみ。認証なし（非スコープ�
 role=user・`meta.kind == "plan_note"` の1行（「（プランを更新しました：…）」）が入る。
 
 リクエスト本文のモデルは未知の項目を受け付けない（`extra="forbid"`。余計な項目は 422 `validation_error`）。
-ただし `PUT /auth/interests` の本文（`{tags}` の埋め込み）と、`POST /plan` の `action` の中身は対象外。
+ただし `POST /auth/login`（`name` と旧名 `login_id` の両方を許す）、`PUT /auth/interests` の本文（`{tags}` の埋め込み）、`POST /plan` の `action` の中身は対象外。
 成功のステータスは、資源を作る `POST /auth/register`・`POST /conversations`・`POST /plans/saved` が 201、
 本文の無い PUT・PATCH・DELETE・`POST /auth/logout`・`POST /events` が 204、ほかは 200
 （`POST /admin/model` は切り替えを始めたときだけ 202）。CORS の許可メソッドは GET・POST・PUT・PATCH・DELETE・OPTIONS
