@@ -37,7 +37,7 @@ async def latest_payload(repos: Repos, conv_id: int) -> PlanPayload | None:
         try:
             return PlanPayload.model_validate(snap.payload)
         except ValidationError:
-            pass
+            logger.warning("snapshot %s の payload が今のスキーマで読めない（表示中のプランなしとして進める）", snap.id)
     return None
 
 
@@ -127,11 +127,12 @@ async def previous_state(repos: Repos, conversation_id: int) -> tuple[dict, int]
     return (row.payload.get("plan_state") or row.state), row.id
 
 
-async def _can_undo_after(repos: Repos, conversation_id: int, trigger: str, undo_of: int | None, payload: PlanPayload) -> bool:
-    """これから書く行が最新になったとき、元に戻せるか（previous_state と同じ数え方）。"""
-    rows: list[_HistoryRow] = list(await repos.list_snapshots(conversation_id))
-    rows.append(_Pending(id=-1, trigger=trigger, undo_of=undo_of, payload={"status": payload.status}))
-    return _previous_index(rows, len(rows) - 1) is not None
+async def _can_undo_after(repos: Repos, conversation_id: int, trigger: str, undo_of: int | None, payload: PlanPayload,
+                          rows: Sequence[_HistoryRow] | None = None) -> bool:
+    """これから書く行が最新になったとき、元に戻せるか（previous_state と同じ数え方）。履歴を読んだ rows があれば読み直さない。"""
+    history: list[_HistoryRow] = list(rows if rows is not None else await repos.list_snapshots(conversation_id))
+    history.append(_Pending(id=-1, trigger=trigger, undo_of=undo_of, payload={"status": payload.status}))
+    return _previous_index(history, len(history) - 1) is not None
 
 
 # ── snapshot の保存（保存と、前後の payload の差から作る events） ──
@@ -336,7 +337,7 @@ async def _decide_and_add(repos: Repos, user_id: int, conversation_id: int, payl
     payload.undo_proposal_no = rows[k].proposal_no if k is not None else None
     previous_history = ((previous.payload.get("plan_state") or {}).get("history") or []) if previous else []
     previous_seq = max((h["seq"] for h in previous_history), default=0)
-    payload.can_undo = payload.status == "ok" and await _can_undo_after(repos, conversation_id, trigger, undo_of, payload)
+    payload.can_undo = payload.status == "ok" and await _can_undo_after(repos, conversation_id, trigger, undo_of, payload, rows)
     payload.snapshot_id = None  # 写した payload の古い id を保存しない（計画3 最終レビュー M1）
     if answer_via and previous and (previous.payload.get("question") or {}).get("key") == "lunch":
         for h in payload.plan_state.history:

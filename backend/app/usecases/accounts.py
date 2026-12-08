@@ -107,7 +107,7 @@ def _check_admin_password(password: str | None, ip: str, key: str, lang: str) ->
         raise LoginFailure("password_required", lang)
     if attempts.blocked(ip, key):
         raise LoginFailure("too_many_attempts", lang)
-    if not hmac.compare_digest(password.encode("utf-8"), get_settings().admin_passphrase.encode("utf-8")):
+    if not hmac.compare_digest(password.encode("utf-8"), (get_settings().admin_passphrase or "").encode("utf-8")):
         attempts.fail(ip, key)
         raise LoginFailure("password_wrong", lang)
 
