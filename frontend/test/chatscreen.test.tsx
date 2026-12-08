@@ -1629,8 +1629,8 @@ it("発話の上限（2000字）: 近づくと残り字数を出し、超えた�
   expect(getChatSend()).toBeDisabled();
 });
 
-it.each([413, 422])("サーバーが長すぎる発話を %s で断ったら、失敗の吹き出しにせず、文を入力欄に戻して「長すぎます」を出す", async (status) => {
-  const onSend = vi.fn().mockRejectedValue(new ApiError(status, undefined, "サーバの文", status === 413 ? "too_long" : "validation_error"));
+it("サーバーが長すぎる発話を 413 で断ったら、失敗の吹き出しにせず、文を入力欄に戻して「長すぎます」を出す", async () => {
+  const onSend = vi.fn().mockRejectedValue(new ApiError(413, undefined, "サーバの文", "too_long"));
   render(<ChatScreen onSend={onSend} />);
   type("長い相談");
   fireEvent.click(getChatSend());
@@ -1638,6 +1638,17 @@ it.each([413, 422])("サーバーが長すぎる発話を %s で断ったら、�
   expect(getChatInput()).toHaveValue("長い相談");
   expect(screen.queryByTestId("chat-message-user")).toBeNull();
   expect(screen.queryByRole("button", { name: "もう一度送る" })).toBeNull();
+});
+
+it("長さが原因でない 422（NUL・孤立サロゲートなど）は「長すぎます」にせず、サーバの文を出して、文は入力欄に戻す", async () => {
+  const onSend = vi.fn().mockRejectedValue(new ApiError(422, undefined, "入力に使えない文字が含まれています", "validation_error"));
+  render(<ChatScreen onSend={onSend} />);
+  type("相談");
+  fireEvent.click(getChatSend());
+  expect(await screen.findByTestId("chat-rejected")).toHaveTextContent("入力に使えない文字が含まれています");
+  expect(screen.queryByTestId("chat-too-long")).toBeNull();
+  expect(getChatInput()).toHaveValue("相談");
+  expect(screen.queryByTestId("chat-message-user")).toBeNull();
 });
 
 it.each([["完了", false], ["エラー", true]] as const)("応答の%s後、入力欄へフォーカスが戻る", async (_label, fail) => {

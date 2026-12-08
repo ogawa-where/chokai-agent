@@ -226,9 +226,11 @@ it("F7: 登録したプランを削除（と元に戻す）したら、画面へ
   setCurrentLang("ja");
   const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 204 }));
   const onSavedChanged = vi.fn();
-  render(<Sidebar {...props()} onSavedChanged={onSavedChanged} />);
+  const getSaved = vi.fn().mockResolvedValue({ id: 4, snapshot_id: 77 });
+  render(<Sidebar {...props()} onSavedChanged={onSavedChanged} getSaved={getSaved} />);
   fireEvent.click(await screen.findByRole("button", { name: "題 のメニュー" }));
   fireEvent.click(screen.getByRole("menuitem", { name: "削除" }));
   await waitFor(() => expect(onSavedChanged).toHaveBeenCalledTimes(1));
+  expect(onSavedChanged).toHaveBeenCalledWith(77); // 消した登録の snapshot を知らせる
   fetcher.mockRestore();
 });

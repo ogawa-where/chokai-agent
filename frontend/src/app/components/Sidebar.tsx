@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { listConversations as defaultListConversations, type ConversationItem } from "../lib/conversations";
-import { listSaved as defaultListSaved, type SavedSummary } from "../lib/savedPlans";
+import { getSaved as defaultGetSaved, listSaved as defaultListSaved, type SavedDetail, type SavedSummary } from "../lib/savedPlans";
 import { changeSidebarItem } from "../lib/conversations";
 import { showDeleted } from "../lib/toasts";
 import { SidebarItem } from "./SidebarItem";
@@ -11,7 +11,7 @@ import { useLang } from "../lib/i18n";
 const jstDay = (value: string | number) => Math.floor((new Date(value).getTime() + 9 * 3600_000) / 86400_000);
 
 export function Sidebar({
-  isAdmin = false, onAdmin, currentId, busy, refreshKey, onNew, onOpenConversation, onOpenSaved, onCurrentTitle, onAuthError, onSavedChanged,
+  isAdmin = false, onAdmin, currentId, busy, refreshKey, onNew, onOpenConversation, onOpenSaved, onCurrentTitle, onAuthError, onSavedChanged, getSaved = defaultGetSaved,
   listConversations = defaultListConversations, listSaved = defaultListSaved,
 }: {
   isAdmin?: boolean; onAdmin?: () => void;
@@ -21,7 +21,8 @@ export function Sidebar({
   /** セッション切れ（401）。ログイン画面へ戻す。 */
   onAuthError?: () => void;
   /** 登録したプランを削除・元に戻した（プランの「登録済み」の表示を戻すため）。 */
-  onSavedChanged?: () => void;
+  onSavedChanged?: (snapshotId: number | null) => void;
+  getSaved?: (id: number) => Promise<SavedDetail>;
   listConversations?: () => Promise<ConversationItem[]>;
   listSaved?: () => Promise<SavedSummary[]>;
 }): JSX.Element {
@@ -75,7 +76,11 @@ export function Sidebar({
       {saved.map((item) => <SidebarItem key={item.id} title={item.title} busy={busy} saved onAuthError={onAuthError}
         testId="sidebar-saved-row" onOpen={() => onOpenSaved(item.id)}
         onRename={async (title) => { await changeSidebarItem(`/plans/saved/${item.id}`, "PATCH", { title }); changed(); }}
-        onDelete={async () => { await changeSidebarItem(`/plans/saved/${item.id}`, "DELETE"); onSavedChanged?.(); showDeleted(async () => { await changeSidebarItem(`/plans/saved/${item.id}`, "PATCH", { restore: true }); onSavedChanged?.(); changed(); }); changed(); }}>
+        onDelete={async () => {
+          // 消す前に、どの snapshot の登録かを控える（消したあとは読めない。分からなければ null）
+          const snapshotId = await getSaved(item.id).then((d) => d.snapshot_id ?? null).catch(() => null);
+          await changeSidebarItem(`/plans/saved/${item.id}`, "DELETE"); onSavedChanged?.(snapshotId);
+          showDeleted(async () => { await changeSidebarItem(`/plans/saved/${item.id}`, "PATCH", { restore: true }); onSavedChanged?.(snapshotId); changed(); }); changed(); }}>
         {item.slots_summary.join(" → ")}
       </SidebarItem>)}
       {[true, false].map((pinned) => <div key={String(pinned)}>

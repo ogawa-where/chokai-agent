@@ -48,7 +48,11 @@ export function useSavePlan(
       },
     );
   }, [conversationId, currentSnapshotId, savePlan, onAuthError, mountedRef, setRefreshKey]);
-  // 登録したプランを削除したときなど、登録の状態を最初に戻す（「登録済みです」を残さない）
-  const reset = useCallback(() => { savingRef.current = null; setSave({ snapshotId: null, state: "idle" }); }, []);
+  // 登録したプランを削除したとき、消したものが登録の状態を持つ snapshot（snapshotId）なら最初に戻す（「登録済みです」を残さない）。
+  // 別のプランを消したときは触らない。消したものの snapshot が分からない（null）ときは戻す
+  const reset = useCallback((snapshotId: number | null = null) => {
+    if (snapshotId === null || savingRef.current === snapshotId) savingRef.current = null;
+    setSave((cur) => (snapshotId === null || cur.snapshotId === snapshotId ? { snapshotId: null, state: "idle" } : cur));
+  }, []);
   return { saveState, handleSave, reset };
 }
