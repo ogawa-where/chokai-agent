@@ -81,3 +81,42 @@ async def test_concurrent_saves_from_different_conversations_keep_every_preferen
 
     await asyncio.gather(*(one(i) for i in range(12)))
     assert set((await r.get_preferences(u.id))["learned"]) == {f"k{i}" for i in range(12)}
+
+
+async def test_every_preference_writer_mixed_concurrently_loses_nothing(pg_repos_committing: PgRepos):
+    """同じ利用者で、/chat の保存・/plan・登録・興味の設定を同時に流しても、各自が変えた嗜好が 1 つも消えない。"""
+    from datetime import UTC, datetime
+
+    from app.core.settings import Settings
+    from app.schemas.plan import PlanAction
+    from app.usecases import plan_action, saved_plans, user_preferences
+    from app.usecases.snapshot_store import save_snapshot
+    from app.usecases.state_merge import split_state
+    from tests.test_conversations import _payload
+
+    r = pg_repos_committing
+    u = await r.create_user("mix01", "M", "ja")
+    n = 10
+    convs = [await r.create_conversation(u.id, str(i)) for i in range(n * 2)]
+    ok = await save_snapshot(r, u.id, convs[0].id, _payload(), "chat", None, None)  # 登録する snapshot（登録は価値の嗜好を足す）
+    base = split_state(_payload().plan_state)[0]
+    tags = ["water", "food", "snow", "onsen"]
+
+    async def chat(i: int):
+        payload = _payload()
+        payload.plan_state.learned[f"c{i}"] = True
+        await save_snapshot(r, u.id, convs[i].id, payload, "chat", None, None, base_preferences=base)
+
+    async def plan(i: int):
+        action = PlanAction(kind="chip", chip_id=f"more:{tags[i % len(tags)]}")
+        await plan_action.apply_plan_action(r, u, convs[n + i].id, action, datetime.now(UTC), settings=Settings(intake_questions=False))
+
+    jobs = [chat(i) for i in range(n)] + [plan(i) for i in range(n)]
+    jobs += [saved_plans.save(r, u, convs[0].id, ok.id, datetime.now(UTC)),
+             user_preferences.set_onboarding_interests(r, u.id, ["mountain", "faith_history"])]
+    results = await asyncio.gather(*jobs, return_exceptions=True)
+    assert not [x for x in results if isinstance(x, Exception)], results
+    prefs = await r.get_preferences(u.id)
+    assert {f"c{i}" for i in range(n)} <= set(prefs["learned"])
+    assert set(tags) | {"mountain", "faith_history"} <= set(prefs["interests"])
+    assert prefs["values"], "登録（保存プラン）が足した価値の嗜好が消えた"
