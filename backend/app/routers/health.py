@@ -68,7 +68,7 @@ async def health(response: Response) -> dict:
             device=settings.embed_device,
             rerank=settings.rerank_enabled,
         )
-    llm = await probe_cached(pool.pick(settings), endpoint_profile(settings)[2])
+    llm = await probe_cached(str(pool.pick(settings)), endpoint_profile(settings)[2])
     ok = ready and llm["reachable"]
     if not ok:  # 04編 §5: vLLM 不達ならヘルスは 503
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
