@@ -110,10 +110,25 @@ async def latest_conversation(repos: Repos, user: UserRow) -> ConversationRow | 
     return await repos.latest_conversation(user.id)
 
 
+async def drop_unanswered_turn(repos: Repos, user_id: int, conversation_id: int, message_id: int,
+                               client_turn_id: str | None) -> bool:
+    """会話の最後の答えのない利用者の発話を消し、その事実を本文なしの events（turn_cancelled）に 1 件残す。
+
+    発話の削除とイベントは 1 つのトランザクション（片方だけ残らない）。イベントには発話の本文・表示名・位置を入れず、
+    client_turn_id（無ければ null）と、実際に消せたか（deleted）だけを持つ。消せなかった取消の試みも記録する。
+    """
+    async with repos.transaction() as tx:
+        deleted = await tx.delete_unanswered_user_message(conversation_id, message_id)
+        await tx.add_event(user_id, conversation_id, 'turn_cancelled', {'client_turn_id': client_turn_id, 'deleted': deleted})
+    return deleted
+
+
 async def cancel_turn(repos: Repos, user: UserRow, conversation_id: int, message_id: int) -> bool:
     """Remove the final unanswered user message from an owned conversation."""
     conv = await get_own_conversation(repos, user, conversation_id)
-    return await repos.delete_unanswered_user_message(conv.id, message_id)
+    sent = next((m for m in await repos.list_messages(conv.id) if m.id == message_id), None)
+    client_turn_id = sent.meta.get('client_turn_id') if sent is not None else None
+    return await drop_unanswered_turn(repos, user.id, conv.id, message_id, client_turn_id)
 
 
 async def cancel_client_turn(repos: Repos, user: UserRow, client_turn_id: str) -> tuple[bool, bool]:
@@ -130,7 +145,7 @@ async def cancel_client_turn(repos: Repos, user: UserRow, client_turn_id: str) -
     if conv is None or conv.deleted_at is not None:
         complete_cancellation(user.id, client_turn_id)
         return False, False
-    deleted = await repos.delete_unanswered_user_message(msg.conversation_id, msg.id)
+    deleted = await drop_unanswered_turn(repos, user.id, msg.conversation_id, msg.id, client_turn_id)
     complete_cancellation(user.id, client_turn_id)
     return deleted, False
 

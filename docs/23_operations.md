@@ -63,7 +63,7 @@ make doctor          # 「osrm (/nearest …)」「osrm-foot (/nearest …)」�
 
 | 変数 | 既定 | 内容 |
 |---|---|---|
-| `ADMIN_NAMES` | `haruka` | 起動時と登録時に Admin にする呼び名（カンマ区切り）。降格はしない |
+| `ADMIN_NAMES` | `haruka` | 起動時に Admin にする呼び名（カンマ区切り）。降格はしない。登録時は `ADMIN_PASSPHRASE` が設定されていれば合言葉が要る（usecase の `register(password=)`。`/auth/register` はまだ合言葉を受けないので、新しい環境では管理者名を API からは登録できない） |
 | `ADMIN_PASSPHRASE` | （空） | 管理者のパスワード（全管理者で共通）。**空なら管理機能は無効**（backend のログに1行）で、Admin の人も一般の利用者として入る |
 
 - ログイン：呼び名だけで入れるのは今までどおり。**Admin のアカウントの呼び名を入れるとパスワード欄が出て、正しいパスワードが無いと入れない**（研究者の決定）。失敗は IP ごと・呼び名ごとに 15 分で 5 回まで（超えると 429）。`admin_login`・`role_changed`・`model_changed` を events に記録
