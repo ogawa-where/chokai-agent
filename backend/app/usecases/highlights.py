@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Sequence
+from typing import Any
 
 from app.usecases.i18n import t
 
@@ -65,11 +66,11 @@ def compute_highlights(text: str, user_text: str, *, lang: str,
 class _Spans:
     """強調の範囲の入れ物。add は本文の記号・出典・括弧を整えてから、重ならなければ result に足す。"""
 
-    def __init__(self, text, blocked, limit):
+    def __init__(self, text: str, blocked: list[tuple[int, int]], limit: int):
         self.text, self.blocked, self.limit = text, blocked, limit
-        self.result = []
+        self.result: list[dict] = []
 
-    def add(self, start, end, kind):
+    def add(self, start: int, end: int, kind: str) -> None:
         text, blocked, limit, result = self.text, self.blocked, self.limit, self.result
         for a, b in blocked:
             if start < b and end > a:
@@ -115,11 +116,11 @@ class _Spans:
         result.append(dict(start=start, end=end, kind=kind, text=text[start:end]))
 
 
-def _get(obj, key, default=None):
+def _get(obj: Any, key: str, default: Any = None) -> Any:
     return obj.get(key, default) if isinstance(obj, dict) else getattr(obj, key, default)
 
 
-def _plan_target(payload, body):
+def _plan_target(payload: Any, body: str) -> str | None:
     """プランを変えた返答で、強調したい「変えた内容の文」（なければ None）。"""
     note = _get(payload, 'change_note')
     theme = _get(_get(payload, 'theme'), 'text')
@@ -133,7 +134,7 @@ def _plan_target(payload, body):
     return target
 
 
-def _plan_spans(spans, text, body, sentences, payload, limit):
+def _plan_spans(spans: _Spans, text: str, body: str, sentences: list[re.Match[str]], payload: Any, limit: int) -> list[dict]:
     """プランを組んだ・変えた返答の、変えた内容を述べる文に 1 つ付ける。"""
     # 表示中のプランが取れない返答（好みの感想など）でも、本文の「変えた内容の文」には付ける
     if payload is not None and (_get(payload, 'status') != 'ok' or _get(payload, 'suggest_new_conversation', False)):
@@ -158,7 +159,8 @@ def _plan_spans(spans, text, body, sentences, payload, limit):
     return spans.result
 
 
-def _clause_matches(clause, s, intents, grounded, tool_texts, blocked):
+def _clause_matches(clause: re.Match[str], s: re.Match[str], intents: set[str], grounded: str, tool_texts: Sequence[str],
+                    blocked: list[tuple[int, int]]) -> list[re.Match[str]]:
     """節の中の、聞かれた種類の語（料金・時刻など）のうち、ツールの本文に裏づくもの。"""
     value = clause.group()
     matches = []
@@ -180,7 +182,7 @@ def _clause_matches(clause, s, intents, grounded, tool_texts, blocked):
     return matches
 
 
-def _attached_paren_end(text, token_end, end):
+def _attached_paren_end(text: str, token_end: int, end: int) -> int:
     """語の直後に付いた括弧（入れ子も）の終わり。付いていなければ token_end のまま。"""
     attached = re.match(r'\*{0,2}([（(])', text[token_end:end])
     if attached:
@@ -201,7 +203,7 @@ def _attached_paren_end(text, token_end, end):
     return token_end
 
 
-def _add_fact(spans, s, clause, matches, limit):
+def _add_fact(spans: _Spans, s: re.Match[str], clause: re.Match[str], matches: list[re.Match[str]], limit: int) -> None:
     """裏づく語を含む節を（長ければ語の周りだけに縮めて）事実の強調に足す。"""
     text, blocked = spans.text, spans.blocked
     a = s.start() + clause.start()
@@ -228,7 +230,8 @@ def _add_fact(spans, s, clause, matches, limit):
         spans.add(token_start, s.start() + clause.start() + token.end(), 'fact')
 
 
-def _fact_spans(spans, sentences, intents, grounded, tool_texts, limit) -> bool:
+def _fact_spans(spans: _Spans, sentences: list[re.Match[str]], intents: set[str], grounded: str, tool_texts: Sequence[str],
+                limit: int) -> bool:
     """聞かれた種類の事実（ツールの本文に裏づくもの）を最大 3 つ足す。3 つ揃ったら True。"""
     for s in sentences:
         # Check the whole sentence before extracting clauses or tokens: quoted
@@ -247,7 +250,7 @@ def _fact_spans(spans, sentences, intents, grounded, tool_texts, limit) -> bool:
     return False
 
 
-def _answer_span(spans, body, sentences, intents, limit):
+def _answer_span(spans: _Spans, sentences: list[re.Match[str]], intents: set[str], limit: int) -> None:
     """事実が取れなかったとき、答えを直接述べる最初の文を 1 つ付ける。"""
     for s in sentences:
         if _BAD.search(s.group()):
@@ -292,5 +295,5 @@ def _compute(text, user_text, lang, tool_texts, exclude_from, payload, plan_mode
     if _fact_spans(spans, sentences, intents, grounded, tool_texts, limit):
         return sorted(result, key=lambda x: x['start'])
     if not result and not _UNCERTAIN.search(body) and intents & {'reservation', 'yesno', 'description'}:
-        _answer_span(spans, body, sentences, intents, limit)
+        _answer_span(spans, sentences, intents, limit)
     return sorted(result, key=lambda x: x['start'])[:3]

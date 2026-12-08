@@ -50,7 +50,7 @@ async def adopt_preferences(ctx: TurnContext) -> AsyncIterator[dict]:
         payload = rebuild_preferences(turn, ctx.preference_keys, get_planning_data(settings))
         yield {'event': 'preference_adopted', 'data': dict(keys=ctx.preference_keys, source='rule' if read_preferences(turn.user_text) else 'llm')}
         yield {'event': 'plan', 'data': plan_event_data(payload)}
-        yield sse_event('token', TokenEvent(text=payload.change_note))
+        yield sse_event('token', TokenEvent(text=payload.change_note or ''))
         # 好みへの返答も、変えた内容の文に黄色の強調を付ける（ほかの返答と同じ規則）
         yield done_event(highlights=compute_highlights(payload.change_note or '', turn.user_text, lang=turn.lang, plan_mode=True, plan_payload=payload))
 

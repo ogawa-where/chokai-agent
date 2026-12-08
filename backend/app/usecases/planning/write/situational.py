@@ -1,6 +1,9 @@
 """計画41：状況の事実と試し組みから、聞く価値のある問いを作る。I/O は行わない。"""
 from collections import Counter
+from collections.abc import Sequence
+from typing import Any, cast
 
+from app.catalog.activity_store import Activity
 from app.schemas.plan import (
     Dismissed,
     Interest,
@@ -15,7 +18,7 @@ from app.usecases.i18n import t
 from app.usecases.planning.apply import preferences
 from app.usecases.planning.apply.preferences import push_history
 from app.usecases.planning.core import verify
-from app.usecases.planning.core.assemble import PEAK_TAGS, Evaluator, in_peak, is_usable, mode_for
+from app.usecases.planning.core.assemble import PEAK_TAGS, AssembleResult, Evaluator, in_peak, is_usable, mode_for
 from app.usecases.planning.core.dates import md_label
 from app.usecases.planning.core.gates import bear_notices, booking_deadline
 from app.usecases.planning.core.plan_context import PlanContext
@@ -63,8 +66,12 @@ _EFFECTS = {
 }
 
 
-def _opts(key, pairs):
+def _opts(key: str, pairs: list[tuple[str, Any]]) -> list[tuple[str, PlanAction]]:
     return [(label, PlanAction(kind="set_condition", key=key, value=value)) for label, value in pairs]
+
+
+# 試し組みの結果：（状況, 組んだ結果）
+_Probe = tuple[PlanContext, AssembleResult]
 
 
 class _Candidates:
@@ -73,10 +80,10 @@ class _Candidates:
     def __init__(self, state: PlanState, ctx: PlanContext, lang: str):
         self.state, self.ctx, self.lang, self.en = state, ctx, lang, lang == "en"
         self.candidates: list[QuestionCandidate] = []
-        self.cache: dict = {}
-        self.base = self.probe(state)
+        self.cache: dict[str, _Probe] = {}
+        self.base = cast(_Probe, self.probe(state))  # 空の試し組みの入れ物への最初の呼びなので None にならない
 
-    def probe(self, st):
+    def probe(self, st: PlanState) -> _Probe | None:
         key = st.model_dump_json(exclude={"history", "asked", "learned"})
         if key not in self.cache:
             if len(self.cache) >= MAX_ASSEMBLIES:
@@ -84,7 +91,7 @@ class _Candidates:
             self.cache[key] = verify.assemble_day(st, self.ctx.now, self.ctx.weather, self.ctx.data)
         return self.cache[key]
 
-    def preference_material(self, left, right, minimum=None):
+    def preference_material(self, left: _Probe, right: _Probe, minimum: int | None = None) -> str | None:
         reason = voi.material(*left, *right)
         if reason == "status":
             return reason
@@ -92,7 +99,7 @@ class _Candidates:
         after = {it.act.id for it in right[1].plan.items if it.act} if right[1].plan else set()
         return reason if max(len(before-after), len(after-before)) >= (PREF_MIN_CHANGED if minimum is None else minimum) else None
 
-    def changes(self, alternatives, preference=False, minimum=None):
+    def changes(self, alternatives: list[PlanState], preference: bool = False, minimum: int | None = None) -> str | None:
         for alt in alternatives:
             result = self.probe(alt)
             if result is None:
@@ -102,7 +109,7 @@ class _Candidates:
                 return reason
         return None
 
-    def changed(self, key, value):
+    def changed(self, key: str, value: Any) -> PlanState:
         alt = self.state.model_copy(deep=True)
         if key in ("weather_mode", "peak_first", "avoid_previous"):
             setattr(alt, key, value)
@@ -113,7 +120,8 @@ class _Candidates:
             cond.value, cond.status = value, "confirmed"
         return alt
 
-    def add(self, id, key, value, why, topic, text, choices, facts=(), kind="preference", effect=None):
+    def add(self, id: str, key: str, value: float, why: str, topic: str, text: str, choices: list[tuple[str, PlanAction]],
+            facts: Sequence[str] = (), kind: str = "preference", effect: str | None = None) -> None:
         state, lang, en = self.state, self.lang, self.en
         answered = key in ("booking", "bear") and any(
             h.kind == "set_condition" and h.target == key for h in state.history)
@@ -129,7 +137,7 @@ class _Candidates:
         self.candidates.append(QuestionCandidate(id=id, key=key, kind=kind, value=value, why=why, topic=topic,
                                                  effect=effect or _EFFECTS[key][0 if en else 1], text=text, facts=list(facts), options=options))
 
-    def booking_and_bear(self, aid, act):
+    def booking_and_bear(self, aid: str, act: Activity) -> None:
         """中心の体験の予約（締切前なら）とクマの注意を、聞く価値があれば候補にする。"""
         state, ctx, lang, en = self.state, self.ctx, self.lang, self.en
         name = act.name(lang)
@@ -153,7 +161,7 @@ class _Candidates:
                      f"{reason}. Would you still like to include it?" if en else f"{reason}。それでも入れますか？",
                      _opts("bear", [("Include it" if en else "入れる", "keep"), ("Choose another experience" if en else "ほかの体験にする", "drop")]), [name, "bear" if en else "クマ"])
 
-    def rain(self, day):
+    def rain(self, day: str) -> None:
         """天気が自動のとき、雨の日版にするか（屋内中心か雨でも外か）を、プランが変わるなら候補にする。"""
         state, ctx, lang, en, base = self.state, self.ctx, self.lang, self.en, self.base
         concern = "rain_concern" in state.asked
@@ -177,7 +185,7 @@ class _Candidates:
                 self.add("rain", "rain", .8, reason, "whether to keep it indoors" if en else "屋内中心にするか", text,
                          _opts("weather_mode", [("Mostly indoors" if en else "屋内中心で", "rain"), ("Walk outside even in rain" if en else "雨でも外を歩きたい", "fair")]), [day, ("rain" if "rain_outdoor" in state.learned else "Rain") if en else "雨"] if base[1].plan.mode == "rain" else [])
 
-    def peak(self, day):
+    def peak(self, day: str) -> None:
         """見ごろの体験があるとき、見ごろを優先するかを、プランが変わるなら候補にする。"""
         state, ctx, lang, en = self.state, self.ctx, self.lang, self.en
         ev = Evaluator(ctx)
@@ -209,7 +217,7 @@ class _Candidates:
             self.add("peak", "peak", .7, reason, "whether to prioritize seasonal spots" if en else "見ごろを優先するか", text,
                      _opts("peak_first", [("Prioritize seasonal spots" if en else "見ごろを優先", True), ("No preference" if en else "こだわらない", False)]), [day, label, *representatives])
 
-    def walk(self):
+    def walk(self) -> None:
         """小さな子や 75 歳以上と一緒で歩く量を控えめにしているとき、上げてよいかを候補にする。"""
         state, ctx, en = self.state, self.ctx, self.en
         weak = preferences.has_weak_member(state) and state.conditions.effort.status == "inferred" and state.conditions.effort.value == "easy"
@@ -218,7 +226,7 @@ class _Candidates:
             self.add("walk", "walk", .65, reason, "how much walking to include" if en else "歩く量", f"{reason}, shall I keep to easy walks only, or include some longer walking?" if en else f"{reason}、歩くのは らく な体験だけにしますか？少し歩く体験も入れてよいですか？",
                      _opts("effort", [("Easy walks only" if en else "らくな体験だけ", "easy"), ("Some longer walking" if en else "少し歩いてもよい", "normal")]))
 
-    def conditions(self):
+    def conditions(self) -> None:
         """まだ既定のままの条件（車・歩く量・関心）が、変えるとプランに効くなら候補にする。"""
         state, ctx, lang, en = self.state, self.ctx, self.lang, self.en
         for key, values, weight in (("has_car", [False], .45), ("effort", ["easy", "hard"], .5), ("interest", voi.interest_tags(ctx.data), .4)):
@@ -242,7 +250,7 @@ class _Candidates:
                      {"has_car": ("whether to drive" if en else "車で移動するか"), "effort": ("how much walking to include" if en else "歩く量"), "interest": ("which interests to prioritize" if en else "優先する関心")}[key], (why[:1].upper()+why[1:]+". " if en else why+"、")+text,
                      _opts(key, pairs), kind="feasibility" if feasibility else "preference")
 
-    def repeat(self):
+    def repeat(self) -> None:
         """前回のプランの体験が今回も入るとき、別の場所を中心にするかを候補にする。"""
         state, lang, en, base = self.state, self.lang, self.en, self.base
         previous = next((it.act for it in base[1].plan.items if it.act and it.act.id in state.previous_activities), None) if base[1].plan else None
@@ -264,7 +272,7 @@ def build_candidates(state: PlanState, ctx: PlanContext, lang: str = "ja") -> li
     work = _Candidates(state, ctx, lang)
     aid = state.focus or next(iter(state.pinned.values()), None)
     act = ctx.data.activities.get(aid)
-    if act:
+    if act and aid is not None:
         work.booking_and_bear(aid, act)
     day = md_label(ctx.day, lang)
     work.rain(day)

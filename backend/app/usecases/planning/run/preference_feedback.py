@@ -1,12 +1,14 @@
 """会話での好みの言い直し：決定的な認識・状態への反映・返答と、条件の言い直しで組み直す（rebuild_preferences）。"""
 import re
 from datetime import datetime
-from typing import Any
 
+from app.catalog.activity_store import PlanningData
+from app.schemas.plan import PlanPayload, PlanState, Slot
 from app.usecases.planning.apply.preferences import apply_value_words, observe, push_edit, push_history
 from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.lunch import local_food
 from app.usecases.planning.core.plan_view import activities, describe_change, title
+from app.usecases.planning.core.turn_args import PlanTurn
 from app.usecases.planning.read.edit_parse import explicit_operation, is_plan_question
 from app.usecases.planning.run import engine
 
@@ -82,12 +84,12 @@ def duration_text(minutes, en):
     return f'{minutes} minutes' if en else f'{minutes}分'
 
 
-def _walk_conflict(data, aid, prefs):
+def _walk_conflict(data: PlanningData, aid: str, prefs: list[str]) -> bool:
     a = data.activities[aid]
     return ('less_walking' in prefs and walk_reason(a) is not None) or ('kids' in prefs and kids_conflict(a))
 
 
-def _plan_removals(st, fresh, shown, data):
+def _plan_removals(st: PlanState, fresh: set[str], shown: PlanPayload, data: PlanningData) -> tuple[set[str], dict, set[str], set[str], bool]:
     """好みに合わない体験を外す候補を決める。選んだ・固定した体験は外さない。
     戻りは（守る体験, 今の体験, 外す体験, 残す体験, 静かな好みで件数を絞ったか）。"""
     protected = set(st.pinned.values()) | set(st.day.edit_protected or []) | {a for a, s in activities(shown).items() if s.pinned}
@@ -110,7 +112,7 @@ def _plan_removals(st, fresh, shown, data):
     return protected, current, removed, retained, slowed
 
 
-def _pin_day(st, shown, current, retained, protected, fresh):
+def _pin_day(st: PlanState, shown: PlanPayload, current: dict, retained: set[str], protected: set[str], fresh: set[str]) -> Slot | None:
     """残す体験・件数・地域・お昼を状態に書いて、組み直しで動かないようにする。戻りは今のお昼の行。"""
     st.day.include = dict.fromkeys(sorted(retained), 'any')
     st.day.edit_protected = sorted(protected)
@@ -120,13 +122,14 @@ def _pin_day(st, shown, current, retained, protected, fresh):
     st.day.edit_area = shown.area.id if shown.area else None
     lunch = next((s for s in shown.slots if s.lunch), None)
     if lunch and 'local_food' not in fresh:
-        st.day.lunch_spot = lunch.lunch.spot_id
+        st.day.lunch_spot = _spot_id(lunch)
     if 'local_food' in fresh:
         st.day.lunch_spot = None
     return lunch
 
 
-def _candidate_plan(turn, st, shown, data, fresh, removed, retained) -> tuple[Any, bool]:  # turn・shown が型を持たないので、分ける前と同じく戻りの型は決めない
+def _candidate_plan(turn: PlanTurn, st: PlanState, shown: PlanPayload, data: PlanningData, fresh: set[str],
+                    removed: set[str], retained: set[str]) -> tuple[PlanPayload, bool]:
     """好みを入れて組み直す。組めなければ（外す体験もなければ）今のプランに状態だけ移す。戻りは（案, 組めたか）。"""
     candidate = engine.plan(st, turn.now or datetime.now(JST), turn.weather, data=data, lang=turn.lang)
     usable = candidate.status == 'ok' and retained <= set(activities(candidate))
@@ -140,11 +143,17 @@ def _candidate_plan(turn, st, shown, data, fresh, removed, retained) -> tuple[An
     return candidate, usable
 
 
-def _signature(p):
+def _spot_id(slot: Slot | None) -> str | None:
+    """お昼の行（s.lunch がある行）の店の ID。行が無ければ None。"""
+    return slot.lunch.spot_id if slot and slot.lunch else None
+
+
+def _signature(p: PlanPayload) -> list[tuple]:
     return [(s.activity_id, s.start, s.end, s.lunch.spot_id if s.lunch else None) for s in p.slots]
 
 
-def _removal_notes(shown, candidate, data, lang, fresh, current, slowed):
+def _removal_notes(shown: PlanPayload, candidate: PlanPayload, data: PlanningData, lang: str, fresh: set[str],
+                   current: dict, slowed: bool) -> str:
     """行程が変わったときの説明：変えた内容・絞った件数・外した理由ごとの一言・帰着。"""
     en = lang == 'en'
     detail = describe_change(shown, candidate, data, lang)
@@ -171,16 +180,17 @@ def _removal_notes(shown, candidate, data, lang, fresh, current, slowed):
     return detail
 
 
-def _lunch_notes(candidate, lunch, same, st, data, en):
+def _lunch_notes(candidate: PlanPayload, lunch: Slot | None, same: bool, st: PlanState, data: PlanningData, en: bool) -> str:
     """お昼の店が替わったとき・地元の料理の好みが叶わなかったときの一言。"""
     detail = ''
     new_lunch = next((s for s in candidate.slots if s.lunch), None)
-    if (not same and new_lunch and new_lunch.lunch.spot_id
-            and (not lunch or lunch.lunch.spot_id != new_lunch.lunch.spot_id)):
+    if (not same and new_lunch and _spot_id(new_lunch)
+            and (not lunch or _spot_id(lunch) != _spot_id(new_lunch))):
         detail += (f' Lunch is at {new_lunch.title} ({new_lunch.start}–{new_lunch.end}).' if en
                    else f'昼食は{new_lunch.title}（{new_lunch.start}〜{new_lunch.end}）にしました。')
     if 'local_food' in st.preferences:
-        spot = data.lunch_spots.get(new_lunch.lunch.spot_id) if new_lunch else None
+        spot_id = _spot_id(new_lunch)
+        spot = data.lunch_spots.get(spot_id) if spot_id else None
         if not spot or not local_food(spot):
             detail += (' I could not find a confirmed local-food lunch that fits this route and opening hours.' if en
                        else 'この経路と営業時間に合う、地元の料理を確認できた昼食先は見つかりませんでした。')
@@ -197,7 +207,8 @@ def rebuild_preferences(turn, keys, data):
     candidate, usable = _candidate_plan(turn, st, shown, data, fresh, removed, retained)
     same = _signature(shown) == _signature(candidate)
     if same and 'local_food' in fresh:
-        spot = data.lunch_spots.get(lunch.lunch.spot_id) if lunch else None
+        spot_id = _spot_id(lunch)
+        spot = data.lunch_spots.get(spot_id) if spot_id else None
         usable = usable and bool(spot and local_food(spot))
     en = turn.lang == 'en'
     labels = (', ' if en else '・').join(LABELS[turn.lang][k] for k in keys)

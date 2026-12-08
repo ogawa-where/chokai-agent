@@ -3,15 +3,18 @@ import re
 from copy import deepcopy
 from datetime import date as Date
 from datetime import datetime
+from typing import cast
 
-from app.schemas.plan import PlanAction, Question, QuestionOption
+from app.catalog.activity_store import PlanningData
+from app.core.settings import Settings
+from app.schemas.plan import PlanAction, PlanPayload, Question, QuestionOption, ReturnLeg
 from app.schemas.weather import WeatherContext
 from app.usecases.planning.apply.preferences import push_edit
 from app.usecases.planning.core import lunch
 from app.usecases.planning.core.dates import JST, hm, sun_times
 from app.usecases.planning.core.plan_context import PlanContext
 from app.usecases.planning.core.plan_view import activities, clock, minutes, title
-from app.usecases.planning.core.turn_args import EditSpec
+from app.usecases.planning.core.turn_args import EditSpec, PlanTurn
 from app.usecases.planning.read.edit_parse import EditContext, resolve_reference
 from app.usecases.planning.read.edit_request import PlanEditOp, from_spec
 from app.usecases.planning.run import engine
@@ -278,7 +281,7 @@ def _offer(shown, reply, choices, lang):
     return result
 
 
-def _trial(turn, settings, shown, data, lang, spec):
+def _trial(turn: PlanTurn, settings: Settings | None, shown: PlanPayload, data: PlanningData, lang: str, spec: EditSpec) -> PlanPayload:
     """編集の案を、依頼の実行経路とクリックの経路の両方で試す。2 つの結果が一致したときだけ案を採り、違えば今のプランのまま。"""
     t = deepcopy(turn)
     t.user_text = ''
@@ -289,7 +292,8 @@ def _trial(turn, settings, shown, data, lang, spec):
     return result if result.slots == clicked.slots and result.return_leg == clicked.return_leg else shown.model_copy(deep=True)
 
 
-def _lunch_options(turn, shown, data, old, text, lang, en, settings):
+def _lunch_options(turn: PlanTurn, shown: PlanPayload, data: PlanningData, old: dict, text: str, lang: str, en: bool,
+                   settings: Settings | None) -> PlanPayload:
     """お昼の希望（子ども・安い・座れる）に、行程に入る店を最大 3 つ並べる。入る店がなければお弁当を勧める。"""
     child = bool(_CHILD.search(text))
     def evidence(spot):
@@ -324,7 +328,8 @@ def _lunch_options(turn, shown, data, old, text, lang, en, settings):
     return _offer(shown, reply, choices, lang)
 
 
-def _rain_child_offer(turn, shown, data, old, lang, en, settings):
+def _rain_child_offer(turn: PlanTurn, shown: PlanPayload, data: PlanningData, old: dict, lang: str, en: bool,
+                      settings: Settings | None) -> PlanPayload:
     """雨で子ども連れのとき、屋内で子ども向けと資料で分かる体験への入れ替えを、2 つの経路で成立したものだけ案にする。"""
     t = deepcopy(turn)
     t.plan_state = turn.current_state().model_copy(deep=True)
@@ -348,20 +353,21 @@ def _rain_child_offer(turn, shown, data, old, lang, en, settings):
     return _offer(shown, ('I looked for indoor activities with documented child suitability, but none fit the ages, opening hours and travel in this plan. The plan stays as it is.' if en else '雨でも子どもが飽きない場所として、屋内で子ども向けと資料で分かる体験を探しましたが、対象年齢・営業・移動の条件に合うものがありませんでした。今のプランは変えていません。'), [], lang)
 
 
-def _earlier_return(turn, shown, data, old, lang, en, settings):
+def _earlier_return(turn: PlanTurn, shown: PlanPayload, data: PlanningData, old: dict, lang: str, en: bool,
+                    settings: Settings | None) -> PlanPayload:
     """時刻のない「早く」：滞在を縮める→最後の体験を外す→短い体験に替える、の順に帰着が早まる案を探す。"""
     # 時刻のない「早く」は、1時間削れなくても実際に削れる滞在を先に試す。
     for aid in reversed(old):
         spec = EditSpec(op='shorten', target=aid)
         candidate = _trial(turn, settings, shown, data, lang, spec)
-        if candidate.return_leg and minutes(candidate.return_leg.time) < minutes(shown.return_leg.time):
+        if candidate.return_leg and minutes(candidate.return_leg.time) < minutes(cast(ReturnLeg, shown.return_leg).time):
             name = title(old[aid], data, lang)
             candidate.change_note = (f'I shortened the visit to {name}. You would be back at {candidate.return_leg.time}.' if en else f'{name}の滞在を短くしました。帰着は{candidate.return_leg.time}です。')
             return candidate
     for aid in reversed(old):
         spec = EditSpec(op='remove', target=aid)
         candidate = _trial(turn, settings, shown, data, lang, spec)
-        if candidate.status == 'ok' and candidate.return_leg and aid not in activities(candidate) and minutes(candidate.return_leg.time) < minutes(shown.return_leg.time):
+        if candidate.status == 'ok' and candidate.return_leg and aid not in activities(candidate) and minutes(candidate.return_leg.time) < minutes(cast(ReturnLeg, shown.return_leg).time):
             name = title(old[aid], data, lang)
             reply = (f"I couldn't find a way to finish earlier without dropping {name}. Drop it? You would be back at {candidate.return_leg.time}." if en else f'早く帰るなら{name}を外すと、帰着は{candidate.return_leg.time}になります。外しますか？')
             return _offer(shown, reply, [('Drop it' if en else '外す', spec)], lang)
@@ -373,7 +379,7 @@ def _earlier_return(turn, shown, data, old, lang, en, settings):
                 continue
             spec = EditSpec(op='replace', target=aid, with_id=act.id, counts={p: int(old[aid].slot == p) for p in ('morning', 'afternoon')})
             candidate = _trial(turn, settings, shown, data, lang, spec)
-            if candidate.status == 'ok' and act.id in activities(candidate) and aid not in activities(candidate) and candidate.return_leg and minutes(candidate.return_leg.time) < minutes(shown.return_leg.time):
+            if candidate.status == 'ok' and act.id in activities(candidate) and aid not in activities(candidate) and candidate.return_leg and minutes(candidate.return_leg.time) < minutes(cast(ReturnLeg, shown.return_leg).time):
                 name = title(old[aid], data, lang)
                 reply = (f"I couldn't find a way to finish earlier while keeping {name}. Replace it with {act.name(lang)}? You would be back at {candidate.return_leg.time}." if en else f'{name}をそのまま残すと早められません。{act.name(lang)}に替えると、帰着は{candidate.return_leg.time}になります。替えますか？')
                 return _offer(shown, reply, [('Replace' if en else '替える', spec)], lang)

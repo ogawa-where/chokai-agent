@@ -14,7 +14,7 @@ from app.usecases.i18n import t
 from app.usecases.planning.apply.preferences import push_history
 from app.usecases.planning.core import assemble, scoring
 from app.usecases.planning.core.dates import JST, weekday_ja
-from app.usecases.planning.core.plan_context import PlanContext, area_name
+from app.usecases.planning.core.plan_context import Evaluated, PlanContext, area_name
 from app.usecases.planning.read.preference_mentions import mask_place_names
 from app.usecases.planning.write import intake_cards, render
 from app.usecases.planning.write.render import unavailable_reason
@@ -34,7 +34,11 @@ _GO_TO_CHOKAI = (r'鳥海山\s*へ|鳥海(?:山)?\s*(?:に|へ|を|まで)\s*(?:
                  r'|\b(?:go(?:ing)? to|climb(?:ing)?|hik(?:e|ing)|walk(?:ing)? (?:up|on|in)|head(?:ing)? (?:to|up))\s+(?:mt\.?\s*|mount\s+)?chokai\b')
 
 
-def _probe_context(state, now, weather, data):
+# 札の候補：（点, 判定, 地域, モード）
+_Candidate = tuple[float, Evaluated, str, str]
+
+
+def _probe_context(state: PlanState, now: datetime, weather: WeatherContext | None, data: PlanningData) -> PlanContext:
     """訪問日（決まっていなければ今日、過ぎていれば明日）で状況を作り直す。"""
     today = now.date()
     known = state.conditions.visit_date.value
@@ -49,7 +53,8 @@ def _probe_context(state, now, weather, data):
     return PlanContext.build(data, probe, now, weather if known is not None else None)
 
 
-def _score_candidates(state, data, ctx, area, exclude):
+def _score_candidates(state: PlanState, data: PlanningData, ctx: PlanContext, area: str | None,
+                      exclude: set[str] | None) -> tuple[list[_Candidate], Counter[str]]:
     """組める体験を点の高い順に並べる。戻りは（候補 (点, 判定, 地域, モード), 季節外で外れた数をタグごとに）。"""
     evaluator = assemble.Evaluator(ctx)
     candidates = []
@@ -74,7 +79,7 @@ def _score_candidates(state, data, ctx, area, exclude):
     return candidates, blocked
 
 
-def _season_out_tags(state, liked, candidates, blocked):
+def _season_out_tags(state: PlanState, liked: list[str], candidates: list[_Candidate], blocked: Counter[str]) -> list[str]:
     # 季節外：その関心が主タグの体験が期間外で2件以上外れ、組める体験（主・副タグ）が1件以下（実機：滝が5件組めるのに
     # 「多くが季節外」と出た。2026-10-24）
     usable = Counter(tag for c in candidates for tag in {c[1].act.primary_tag, c[1].act.secondary_tag} if tag)
@@ -86,7 +91,7 @@ def _season_out_tags(state, liked, candidates, blocked):
                  or re.search(_GO_TO_CHOKAI, state.interests[tag].evidence or '', re.I))]
 
 
-def _interest_question(counts, data, lang, place_label):
+def _interest_question(counts: Counter[str], data: PlanningData, lang: str, place_label: str | None) -> tuple[Question, list[str]]:
     """関心がまだ分からないとき、組める体験の多いタグから選ぶ問い。戻りは（問い, 選択肢に出したタグ）。"""
     omakase = QuestionOption(answer=t('answer.omakase', lang), label=t('option.omakase', lang), action=PlanAction(kind='chip', chip_id='omakase'))
     tags = sorted(counts, key=lambda tag: (-counts[tag], tag))[:6]
@@ -96,7 +101,7 @@ def _interest_question(counts, data, lang, place_label):
     return question, tags
 
 
-def _pick_cards(state, data, candidates, liked):
+def _pick_cards(state: PlanState, data: PlanningData, candidates: list[_Candidate], liked: list[str]) -> list[_Candidate]:
     """札に出す体験を最大 3 つ：関心の主タグ→選んだ価値→関心の副タグ→点の順に埋める。"""
     picks = []
     def pick(pool, fill=False, also=()):
@@ -131,7 +136,7 @@ def _pick_cards(state, data, candidates, liked):
     return picks
 
 
-def _cards_text(state, data, liked, season, lang, place_label):
+def _cards_text(state: PlanState, data: PlanningData, liked: list[str], season: list[str], lang: str, place_label: str | None) -> str:
     """札の上に出す問いの文：季節外・選んだ価値・言った関心・地域のどれを引くか。"""
     # 会話で言った関心か、登録で利用者が選んだ関心だけ引用する（LLM の推測や既定値は言わない）
     spoken = [tag for tag in liked if state.interests[tag].evidence or state.interests[tag].registered]
