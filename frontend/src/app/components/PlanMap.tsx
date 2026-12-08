@@ -72,6 +72,10 @@ const OSM_ATTRIBUTION =
 const BESIDE_ORIGIN_METERS = 300;
 const BESIDE_GAP = 4;
 
+function besideOriginOf(origin: { lat: number; lon: number } | null | undefined, p?: { lat: number; lon: number }) {
+  return !!(p && origin && distanceMeters(p, origin) <= BESIDE_ORIGIN_METERS);
+}
+
 function originIcon(beside = false) {
   return L.divIcon({
     className: "plan-pin plan-pin-origin",
@@ -155,6 +159,11 @@ export default function PlanMap({
   const markersRef = useRef(new Map<number, LeafletNS.Marker>());
   const pinNosRef = useRef(new Map<LeafletNS.Marker, number[]>());
   const onSelectRef = useRef(onSelect);
+  // 地図を作る effect（1 回だけ）が使う、最新の onMapReady と t（言語が変わると t は変わる）
+  const onMapReadyRef = useRef(onMapReady);
+  onMapReadyRef.current = onMapReady;
+  const tRef = useRef(t);
+  tRef.current = t;
   const clearRef = useRef(onClear);
   clearRef.current = onClear;
 
@@ -211,11 +220,11 @@ export default function PlanMap({
     // 地点の一部は OSM から取った座標（21編 §2.2）なので、ODbL の出典も常に出す。
     map.attributionControl.addAttribution(OSM_ATTRIBUTION);
     const removeAttribution = installMapAttribution(map, () =>
-      t("map.show_attribution"),
+      tRef.current("map.show_attribution"),
     );
     layerRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
-    const removeOverlay = onMapReady?.(map);
+    const removeOverlay = onMapReadyRef.current?.(map);
     setZoomContainer(map.zoomControl?.getContainer() ?? null);
     // 出発点を選んでいる間だけ、タップした点を返す（§6.3「地図をタップして選ぶ」）。
     map.on("click", (e: LeafletNS.LeafletMouseEvent) => {
@@ -312,7 +321,7 @@ export default function PlanMap({
     };
     basemapCleanupRef.current = cleanup;
     return cleanup;
-  }, [lang]);
+  }, [lang, t]); // t は lang が変わるときだけ変わる（useLang の useCallback）
 
   // 出発点を選んでいる間の印（十字のカーソル）。className に混ぜると React が class 属性を
   // 書き直して Leaflet の leaflet-container などを消し、タイルが出なくなるので、節に直接付け外しする。
@@ -331,6 +340,8 @@ export default function PlanMap({
     [legs],
   );
   const originKey = origin ? `${origin.lat},${origin.lon}` : "";
+  const originLat = origin?.lat;
+  const originLon = origin?.lon;
   const key =
     points.map((p) => `${p.no}:${p.lunch}:${p.lat},${p.lon}:${p.title}:${p.label}`).join("|") +
     `#${planLegs.map((l) => `${l.from_no}>${l.to_no}:${l.minutes}`).join("|")}#${showRoute}#${legsKey}#${originKey}#${lang}#${selectedLeg?.from_no}:${selectedLeg?.to_no}#${destination?.lat},${destination?.lon}`;
@@ -339,7 +350,8 @@ export default function PlanMap({
     obstaclesRef.current = [...points, ...(origin ? [origin] : []), ...(destination ? [destination] : [])]
       .map((p) => ({ lat: p.lat, lon: p.lon }));
     basemapRef.current?.setObstacles?.(obstaclesRef.current);
-  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- 点・出発・到着の中身は key が代表する
+  }, [key]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -496,7 +508,10 @@ export default function PlanMap({
   // 位置はこの地図の層だけに保持し、プランや通信には渡さない。
   const locationBoundsRef = useRef({ points, origin, destination, legs });
   locationBoundsRef.current = { points, origin, destination, legs };
-  const besideOrigin = (p?: { lat: number; lon: number }) => !!(p && origin && distanceMeters(p, origin) <= BESIDE_ORIGIN_METERS);
+  const besideOrigin = (p?: { lat: number; lon: number }) => besideOriginOf(origin, p);
+  // 点の中身を key が代表する effect（強調・フォーカス）が、依存に入れずに最新の値を読むための ref
+  const latestRef = useRef({ points, origin, destination, selectedLeg, activeNo });
+  latestRef.current = { points, origin, destination, selectedLeg, activeNo };
   useEffect(() => {
     const map = mapRef.current;
     if (!locating || !map) return;
@@ -556,16 +571,16 @@ export default function PlanMap({
   // B3：出発点が見えるところまで動かしたら、「全体を表示」は出さない。
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !originOutside || !origin) return;
+    if (!map || !originOutside || originLat === undefined || originLon === undefined) return;
     const check = () => {
       const bounds = map.getBounds?.();
-      if (bounds?.contains([origin.lat, origin.lon])) setOriginOutside(false);
+      if (bounds?.contains([originLat, originLon])) setOriginOutside(false);
     };
     map.on("moveend", check);
     return () => {
       map.off("moveend", check);
     };
-  }, [originOutside, originKey]);
+  }, [originOutside, originLat, originLon]);
 
   const showWhole = () => {
     const bounds = wholeBoundsRef.current;
@@ -588,6 +603,10 @@ export default function PlanMap({
     const map = mapRef.current;
     if (!map || points.length === 0) return;
     const pins = L.layerGroup().addTo(map);
+    // 後始末で使う要素・Map は、この effect の間は入れ替わらないのでここで控える
+    const container = containerRef.current;
+    const markers = markersRef.current;
+    const pinNos = pinNosRef.current;
     const titleOf = (no: number) => points.find((p) => p.no === no)?.title ?? "";
     const redraw = () => {
       // 作り直すとフォーカスのある札が消えるので、番号を控えて同じ札へ戻す（B9）。
@@ -637,16 +656,17 @@ export default function PlanMap({
     return () => {
       map.off("zoomend resize", redraw);
       // 選択の変化などで作り直すときも、フォーカスのある札を次の描き直しに引き継ぐ。
-      pendingFocusRef.current = focusedPinNo(containerRef.current) ?? pendingFocusRef.current;
+      pendingFocusRef.current = focusedPinNo(container) ?? pendingFocusRef.current;
       pins.remove();
-      markersRef.current.clear();
-      pinNosRef.current.clear();
+      markers.clear();
+      pinNos.clear();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 点の中身は key が代表する
   }, [key, selectedNo]);
 
   // 強調するピン。
   useEffect(() => {
+    const { points, origin, selectedLeg, activeNo } = latestRef.current;
     for (const [no, marker] of terminalMarkersRef.current)
       marker.setOpacity?.(
         activeNo != null ||
@@ -665,7 +685,7 @@ export default function PlanMap({
           points.filter((p) => p.lunch).map((p) => p.no),
           focus?.seq,
           (no) => points.find((p) => p.no === no)?.title ?? "",
-          besideOrigin(points.find((p) => p.no === nos[0])),
+          besideOriginOf(origin, points.find((p) => p.no === nos[0])),
         ),
       );
       marker.setZIndexOffset(active ? 1000 : 0);
@@ -681,6 +701,7 @@ export default function PlanMap({
 
   // カードを押したら、そのピンを中央へ。
   useEffect(() => {
+    const { points, origin, destination, selectedLeg } = latestRef.current;
     const hadFocus = previousFocus.current;
     previousFocus.current = focus;
     if (!focus) {
