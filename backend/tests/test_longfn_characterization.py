@@ -351,6 +351,7 @@ TOOLS = ["入場料 大人500円 営業時間 9:00〜17:00"]
     ("The admission fee for adults visiting this facility on a weekday is 500 yen including tax and all fees.", "How much is it?", "en",
      [{"start": 0, "end": 102, "kind": "fact", "text": "The admission fee for adults visiting this facility on a weekday is 500 yen including tax and all fees"}]),
     ("営業時間は9:00〜17:00です※詳細は不明", "営業時間は？", "ja", []),
+    ("鳥海山は有名です、" + "あ" * 70 + "。", "どんなところ？", "ja", [{"start": 0, "end": 8, "kind": "answer", "text": "鳥海山は有名です"}]),
     ("料金" + "あ" * 54 + "500円をお支払いください。", "料金は？", "ja",
      [{"start": 0, "end": 60, "kind": "fact", "text": "料金" + "あ" * 54 + "500円"}]),
 ])
