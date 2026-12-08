@@ -479,7 +479,8 @@ it("行の値は短く（日の入りの但し書きと体力の説明を外す�
     options: [],
   });
   setup();
-  expect(chip("effort")).toHaveTextContent(/^体力Moderate$/);
+  // サーバーが組んだ言語の語（Moderate）ではなく、条件の値から画面の言語の語を出す（F12）
+  expect(chip("effort")).toHaveTextContent(/^体力ふつう$/);
   expect(chip("time")).toHaveTextContent(/16:49$/);
   expect(chip("time")).not.toHaveTextContent("日の入り");
   const { PlanChips } = await import("../src/app/components/PlanPanel");
