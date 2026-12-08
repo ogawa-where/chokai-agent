@@ -352,20 +352,21 @@ export function ChatScreen({
     if (!working || conversationId === null) return;
     let polls = 0;
     let reading = false;
+    let stale = false; // 会話の切り替え・完了・アンマウントのあとに届いた古い応答で、今の画面を上書きしない
     const timer = setInterval(() => {
       if (document.hidden || reading) return;
       reading = true;
       polls += 1;
       const latest = pollLatestRef.current;
       void latest.loadConversation(conversationId).then((detail) => {
-        if (!mountedRef.current || !detail) return;
+        if (stale || !mountedRef.current || !detail) return;
         setMessages(restoredMessages(polls >= 40 ? { ...detail, generating: false } : detail, { offerResend: true }));
         if (detail.plan) latest.planner.receive(detail.plan);
       }).catch((e: unknown) => {
-        if (e instanceof AuthError) latest.onAuthError?.();
+        if (!stale && e instanceof AuthError) latest.onAuthError?.();
       }).finally(() => { reading = false; });
     }, 3000);
-    return () => clearInterval(timer);
+    return () => { stale = true; clearInterval(timer); };
   }, [working, conversationId]);
 
   // 入力欄は打った分だけ伸びる（composer-input の max-height で頭打ち）。
@@ -1332,7 +1333,7 @@ export function ChatScreen({
         {plan.status === "ok" ? (
           <>
             {(!wide || plan.proposal_no) && !messages.some(m => m.proposalPlan && m.proposalPlan.snapshot_id === plan.snapshot_id) && (
-              <PartErrorBoundary><PlanSummaryCard animateRows={revealRequest?.payload === plan && revealRequest.kind === "plan" && !revealing} plan={plan} onOpen={() => openProposal(plan)} onAction={historical ? undefined : handlePlanAction} busy={planControls.busy} /></PartErrorBoundary>
+              <PartErrorBoundary resetKey={`${conversationId}:${plan.snapshot_id}`}><PlanSummaryCard animateRows={revealRequest?.payload === plan && revealRequest.kind === "plan" && !revealing} plan={plan} onOpen={() => openProposal(plan)} onAction={historical ? undefined : handlePlanAction} busy={planControls.busy} /></PartErrorBoundary>
             )}
             {/* 案のカード（「プランを見る」）が出るプランでは、同じ意味の「プランを開く」は出さない（研究者 2026-11-06） */}
             {wide && !panelOpen && !plan.proposal_no && (
@@ -1495,7 +1496,7 @@ export function ChatScreen({
                 <div className="flex flex-col gap-4">
                   {(pending ? [...messages, { role: "assistant" as const, text: streamingText ?? "" }] : messages).map((m, i) => (
                     // 再送中の進行中の行は key を分ける。失敗した応答と同じ位置に来るため、そのままだと失敗側の状態（経過秒）を引き継ぐ。
-                    <PartErrorBoundary key={retrying && i === messages.length ? "retrying" : i}><div className="contents" ref={i === latestUser ? latestUserRef : undefined}>
+                    <PartErrorBoundary key={retrying && i === messages.length ? "retrying" : i} resetKey={`${conversationId}:${m.text.length}:${m.role}`}><div className="contents" ref={i === latestUser ? latestUserRef : undefined}>
                       {/* 過去ターンのトレースも畳んだまま残す（事後に辿れて価値がある）。 */}
                       {m.role === "assistant" && (i === messages.length || (m.toolTrace?.length ?? 0) > 0 || !!m.thought || m.replayThought) && (
                         <ToolTrace key={m.revealId} entries={i === messages.length ? toolTrace : m.toolTrace ?? []} queuePosition={i === messages.length ? queuePosition : null} answerStarted={i === messages.length && streamingText !== null} status={i === messages.length ? thinkingStatus : undefined} thought={i === messages.length ? liveThought.thought : m.thought} elapsed_ms={i === messages.length ? liveThought.elapsed_ms : m.elapsed_ms} collapsed={i !== messages.length} replay={m.replayThought} immediate={forceTrace && (i === messages.length || (!pending && i === messages.length - 1 && !m.revealId))} onSettled={() => {
@@ -1603,7 +1604,7 @@ export function ChatScreen({
         )}
       </div>
       {showPanel && (
-        <PartErrorBoundary><PlanPanel
+        <PartErrorBoundary resetKey={`${conversationId}:${currentSnapshotId}`}><PlanPanel
           controls={panelControls!}
           onClose={() => { setPanelOpen(false); setSelectedProposal(null); }}
           onSave={handleSave}
@@ -1614,7 +1615,7 @@ export function ChatScreen({
         /></PartErrorBoundary>
       )}
       {!wide && overlayOpen && panelReady && planControls && (
-        <PartErrorBoundary><PlanOverlay
+        <PartErrorBoundary resetKey={`${conversationId}:${currentSnapshotId}`}><PlanOverlay
           controls={panelControls!}
           onClose={() => { closeOverlay(); setSelectedProposal(null); }}
           onSave={handleSave}

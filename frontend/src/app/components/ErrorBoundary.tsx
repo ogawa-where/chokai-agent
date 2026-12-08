@@ -4,9 +4,15 @@ import { Component, type ReactNode } from "react";
 import { logout } from "../lib/auth";
 import { useLang } from "../lib/i18n";
 
-class Boundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
-  override state = { failed: false };
+type BoundaryProps = { children: ReactNode; fallback: ReactNode; resetKey?: string | number | null };
+
+class Boundary extends Component<BoundaryProps, { failed: boolean; resetKey: BoundaryProps["resetKey"] }> {
+  override state = { failed: false, resetKey: this.props.resetKey };
   static getDerivedStateFromError() { return { failed: true }; }
+  // resetKey が変わったら（会話の切り替え・吹き出しの本文の更新）もう一度描く。壊れたままを引きずらない
+  static getDerivedStateFromProps(props: BoundaryProps, state: { failed: boolean; resetKey: BoundaryProps["resetKey"] }) {
+    return props.resetKey === state.resetKey ? null : { failed: false, resetKey: props.resetKey };
+  }
   override componentDidCatch(error: unknown) { console.error("render failed", error); }
   override render() { return this.state.failed ? this.props.fallback : this.props.children; }
 }
@@ -37,6 +43,6 @@ export function AppErrorBoundary({ children }: { children: ReactNode }) {
   return <Boundary fallback={<AppCrash />}>{children}</Boundary>;
 }
 
-export function PartErrorBoundary({ children }: { children: ReactNode }) {
-  return <Boundary fallback={<PartCrash />}>{children}</Boundary>;
+export function PartErrorBoundary({ children, resetKey }: { children: ReactNode; resetKey?: string | number | null }) {
+  return <Boundary fallback={<PartCrash />} resetKey={resetKey}>{children}</Boundary>;
 }
