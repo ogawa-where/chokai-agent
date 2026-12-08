@@ -37,7 +37,7 @@ def client(repos):
 
 
 def _login(client) -> None:
-    assert client.post("/auth/register", json={"display_name": "はるか"}).status_code == 200
+    assert client.post("/auth/register", json={"display_name": "はるか"}).status_code == 201
 
 
 def _check(res, status: int, detail, code: str) -> None:

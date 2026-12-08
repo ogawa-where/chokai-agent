@@ -30,7 +30,7 @@ def setup(monkeypatch):
 
 def register(client, name="haruka"):
     response = client.post("/auth/register", json={"display_name": name})
-    assert response.status_code == 200
+    assert response.status_code == 201
     return response.json()
 
 

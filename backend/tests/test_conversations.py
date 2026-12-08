@@ -62,7 +62,7 @@ def fixed_build_plan(monkeypatch):
 
 def _register(client, name: str = "はるか") -> dict:
     res = client.post("/auth/register", json={"display_name": name})
-    assert res.status_code == 200, res.text
+    assert res.status_code == 201, res.text
     return res.json()
 
 
@@ -588,7 +588,7 @@ def test_conversations_endpoints(client, repos, scripted):
     _register(client)
     assert client.get("/conversations/latest").status_code == 404
     created = client.post("/conversations")
-    assert created.status_code == 200
+    assert created.status_code == 201
     conv = created.json()["conversation"]
     assert conv["title"] == "新しい相談"
     assert created.json()["messages"] == [] and created.json()["plan"] is None
@@ -655,7 +655,7 @@ def _no_ja(s: str, titles=()) -> bool:
 
 def _register_en(client, name: str = "Haruka") -> dict:
     res = client.post("/auth/register", json={"display_name": name}, headers=EN_HEADERS)
-    assert res.status_code == 200, res.text
+    assert res.status_code == 201, res.text
     return res.json()
 
 
@@ -667,7 +667,7 @@ def _register_en(client, name: str = "Haruka") -> dict:
 ])
 def test_register_lang_follows_the_first_accept_language_tag(client, header, lang):
     headers = {"Accept-Language": header} if header is not None else {}
-    assert client.post("/auth/register", json={"display_name": "x"}, headers=headers).status_code == 200
+    assert client.post("/auth/register", json={"display_name": "x"}, headers=headers).status_code == 201
     assert client.get("/auth/me").json()["lang"] == lang
 
 
@@ -1031,7 +1031,7 @@ async def test_client_cancel_http_auth_and_idempotence(repos):
         body = {'client_turn_id': CLIENT_TURN_ID}
         assert (await client.post('/conversations/cancel', json=body)).status_code == 401
         response = await client.post('/auth/register', json={'display_name': 'Test'})
-        assert response.status_code == 200
+        assert response.status_code == 201
         user = await repos.get_user_by_login(response.json()['login_id'])
         prep = await turn_prep.prepare_turn(repos, user, None, 'hello', T0,
                                                 client_turn_id=CLIENT_TURN_ID)
@@ -1044,7 +1044,7 @@ async def test_client_cancel_http_auth_and_idempotence(repos):
 async def test_chat_client_turn_id_reaches_storage_and_turn_event(repos, scripted):
     from httpx import ASGITransport, AsyncClient
     async with AsyncClient(transport=ASGITransport(app=create_app()), base_url="http://test") as client:
-        assert (await client.post('/auth/register', json={'display_name': 'Test'})).status_code == 200
+        assert (await client.post('/auth/register', json={'display_name': 'Test'})).status_code == 201
         response = await client.post('/chat', json={'message': 'hello', 'client_turn_id': CLIENT_TURN_ID})
         assert response.status_code == 200
         events = parse_sse(response.text)
@@ -1059,7 +1059,7 @@ async def test_chat_client_turn_id_reaches_storage_and_turn_event(repos, scripte
 async def test_chat_same_client_turn_id_twice_is_409_without_saving_or_calling_the_model(repos, scripted):
     from httpx import ASGITransport, AsyncClient
     async with AsyncClient(transport=ASGITransport(app=create_app()), base_url="http://test") as client:
-        assert (await client.post('/auth/register', json={'display_name': 'Test'})).status_code == 200
+        assert (await client.post('/auth/register', json={'display_name': 'Test'})).status_code == 201
         body = {'message': 'hello', 'client_turn_id': CLIENT_TURN_ID}
         first = await client.post('/chat', json=body)
         conv = int(first.headers['X-Conversation-Id'])
@@ -1326,7 +1326,7 @@ async def test_precreated_conversation_title_uses_first_chat(repos, scripted, la
     async with AsyncClient(transport=ASGITransport(app=create_app()), base_url="http://test") as client:
         response = await client.post("/auth/register", json={"display_name": "Title"},
                                      headers={"Accept-Language": lang})
-        assert response.status_code == 200
+        assert response.status_code == 201
         conv = (await client.post("/conversations")).json()["conversation"]
         assert conv["title"] == ("新しい相談" if lang == "ja" else "New conversation")
         text = "最初の相談として鳥海山周辺の観光について詳しく教えてください。"
