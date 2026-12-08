@@ -34,10 +34,8 @@ _GO_TO_CHOKAI = (r'鳥海山\s*へ|鳥海(?:山)?\s*(?:に|へ|を|まで)\s*(?:
                  r'|\b(?:go(?:ing)? to|climb(?:ing)?|hik(?:e|ing)|walk(?:ing)? (?:up|on|in)|head(?:ing)? (?:to|up))\s+(?:mt\.?\s*|mount\s+)?chokai\b')
 
 
-def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
-           data: PlanningData, lang: str, *, area: str | None,
-           place_label: str | None, exclude: set[str] | None = None) -> ExperienceDecision:
-    now = now.astimezone(JST)
+def _probe_context(state, now, weather, data):
+    """訪問日（決まっていなければ今日、過ぎていれば明日）で状況を作り直す。"""
     today = now.date()
     known = state.conditions.visit_date.value
     probe = state.model_copy(deep=True)
@@ -48,7 +46,11 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
         day = today + timedelta(days=1) if PlanContext.build(data, probe, now, None).day_over else today
     probe.conditions.visit_date.value = day
     probe.conditions.visit_date.status = 'confirmed'
-    ctx = PlanContext.build(data, probe, now, weather if known is not None else None)
+    return PlanContext.build(data, probe, now, weather if known is not None else None)
+
+
+def _score_candidates(state, data, ctx, area, exclude):
+    """組める体験を点の高い順に並べる。戻りは（候補 (点, 判定, 地域, モード), 季節外で外れた数をタグごとに）。"""
     evaluator = assemble.Evaluator(ctx)
     candidates = []
     blocked = Counter()
@@ -69,34 +71,33 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
                 act, ctx, list(ev.notices), rain_mode=mode == 'rain', access=ev.access)
             candidates.append((score, ev, act_area, mode))
     candidates.sort(key=lambda c: (-c[0], c[1].act.id))
-    liked = sorted((tag for tag, i in state.interests.items() if i.mean >= assemble.LIKED_MIN and not i.avoid),
-                   key=lambda tag: (-state.interests[tag].mean, tag))
+    return candidates, blocked
+
+
+def _season_out_tags(state, liked, candidates, blocked):
     # 季節外：その関心が主タグの体験が期間外で2件以上外れ、組める体験（主・副タグ）が1件以下（実機：滝が5件組めるのに
     # 「多くが季節外」と出た。2026-10-24）
-    counts = Counter(c[1].act.primary_tag for c in candidates)
     usable = Counter(tag for c in candidates for tag in {c[1].act.primary_tag, c[1].act.secondary_tag} if tag)
-    season = [tag for tag in liked if blocked[tag] >= 2 and usable[tag] <= 1
-              and (tag != 'mountain'
-                   or (state.interests[tag].status == 'confirmed' and not state.interests[tag].evidence)
-                   or state.interests[tag].registered
-                   or re.search(r'山|登|のぼ|hiking|hike|mountain|climbing', mask_place_names(state.interests[tag].evidence or ''), re.I)
-                   or re.search(_GO_TO_CHOKAI, state.interests[tag].evidence or '', re.I))]
-    result = ExperienceDecision('none', liked=liked, season_out=season)
-    if len(candidates) < (1 if exclude is not None else 2):
-        return result
-    matching = [c for c in candidates if {c[1].act.primary_tag, c[1].act.secondary_tag} & set(liked)]
-    if exclude is None and not (state.intake and "values" in state.asked) and liked and not season and (len(matching) == 1 or len({c[2] for c in matching}) == 1):
-        result.kind = 'clear'
-        return result
+    return [tag for tag in liked if blocked[tag] >= 2 and usable[tag] <= 1
+            and (tag != 'mountain'
+                 or (state.interests[tag].status == 'confirmed' and not state.interests[tag].evidence)
+                 or state.interests[tag].registered
+                 or re.search(r'山|登|のぼ|hiking|hike|mountain|climbing', mask_place_names(state.interests[tag].evidence or ''), re.I)
+                 or re.search(_GO_TO_CHOKAI, state.interests[tag].evidence or '', re.I))]
+
+
+def _interest_question(counts, data, lang, place_label):
+    """関心がまだ分からないとき、組める体験の多いタグから選ぶ問い。戻りは（問い, 選択肢に出したタグ）。"""
     omakase = QuestionOption(answer=t('answer.omakase', lang), label=t('option.omakase', lang), action=PlanAction(kind='chip', chip_id='omakase'))
-    if exclude is None and not liked and area is None and not state.conditions.areas.value and not (state.intake and "values" in state.asked):
-        tags = sorted(counts, key=lambda tag: (-counts[tag], tag))[:6]
-        result.kind = 'ask'
-        result.option_ids = tags
-        result.question = Question(kind='interest', key='interest', text=t('experience.ask', lang, place=place_label) if place_label else t('experience.ask_any', lang),
-            options=[*[QuestionOption(answer=t('answer.interest', lang, tag=render.tag_label(data, tag, lang)), label=render.tag_label(data, tag, lang),
-                      action=PlanAction(kind='set_condition', key='interest', value=tag)) for tag in tags], omakase])
-        return result
+    tags = sorted(counts, key=lambda tag: (-counts[tag], tag))[:6]
+    question = Question(kind='interest', key='interest', text=t('experience.ask', lang, place=place_label) if place_label else t('experience.ask_any', lang),
+        options=[*[QuestionOption(answer=t('answer.interest', lang, tag=render.tag_label(data, tag, lang)), label=render.tag_label(data, tag, lang),
+                  action=PlanAction(kind='set_condition', key='interest', value=tag)) for tag in tags], omakase])
+    return question, tags
+
+
+def _pick_cards(state, data, candidates, liked):
+    """札に出す体験を最大 3 つ：関心の主タグ→選んだ価値→関心の副タグ→点の順に埋める。"""
     picks = []
     def pick(pool, fill=False, also=()):
         pool = [c for c in pool if c not in picks]
@@ -127,9 +128,11 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
         pick([c for c in candidates if tag in (c[1].act.primary_tag, c[1].act.secondary_tag)])
     while len(picks) < min(3, len(candidates)):
         pick(candidates, fill=True)
-    if len(picks) < (1 if exclude is not None else 2):
-        result.kind = 'clear'
-        return result
+    return picks
+
+
+def _cards_text(state, data, liked, season, lang, place_label):
+    """札の上に出す問いの文：季節外・選んだ価値・言った関心・地域のどれを引くか。"""
     # 会話で言った関心か、登録で利用者が選んだ関心だけ引用する（LLM の推測や既定値は言わない）
     spoken = [tag for tag in liked if state.interests[tag].evidence or state.interests[tag].registered]
     tags = t('experience.and', lang).join(render.tag_label(data, tag, lang) for tag in (season or spoken)[:2])
@@ -145,6 +148,35 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
     if season and state.chosen_values:
         shorts = (" and " if lang == "en" else "と").join(data.value_labels[v]["short_en" if lang == "en" else "short_ja"] for v in state.chosen_values)
         text = t('experience.season', lang, tags=tags) + (' ' if lang == 'en' else '') + t('values.cards', lang, values=shorts)
+    return text
+
+
+def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
+           data: PlanningData, lang: str, *, area: str | None,
+           place_label: str | None, exclude: set[str] | None = None) -> ExperienceDecision:
+    now = now.astimezone(JST)
+    ctx = _probe_context(state, now, weather, data)
+    candidates, blocked = _score_candidates(state, data, ctx, area, exclude)
+    liked = sorted((tag for tag, i in state.interests.items() if i.mean >= assemble.LIKED_MIN and not i.avoid),
+                   key=lambda tag: (-state.interests[tag].mean, tag))
+    counts = Counter(c[1].act.primary_tag for c in candidates)
+    season = _season_out_tags(state, liked, candidates, blocked)
+    result = ExperienceDecision('none', liked=liked, season_out=season)
+    if len(candidates) < (1 if exclude is not None else 2):
+        return result
+    matching = [c for c in candidates if {c[1].act.primary_tag, c[1].act.secondary_tag} & set(liked)]
+    if exclude is None and not (state.intake and "values" in state.asked) and liked and not season and (len(matching) == 1 or len({c[2] for c in matching}) == 1):
+        result.kind = 'clear'
+        return result
+    if exclude is None and not liked and area is None and not state.conditions.areas.value and not (state.intake and "values" in state.asked):
+        result.kind = 'ask'
+        result.question, result.option_ids = _interest_question(counts, data, lang, place_label)
+        return result
+    picks = _pick_cards(state, data, candidates, liked)
+    if len(picks) < (1 if exclude is not None else 2):
+        result.kind = 'clear'
+        return result
+    text = _cards_text(state, data, liked, season, lang, place_label)
     options = []
     for _, ev, act_area, _mode in picks:
         act = ev.act
