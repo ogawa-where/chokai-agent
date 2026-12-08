@@ -147,6 +147,9 @@ async def _queued_stream(lease: ChatLease, repos: Repos, prep: turn_prep.TurnPre
                 yield event
     except ChatCapacity:
         yield format_sse(sse_error("chat_capacity", "chat_capacity", recoverable=True))
+    except Exception:  # 想定外の例外でも、画面が通信断に見えないよう error を 1 つ流して閉じる（取消・切断の CancelledError は通す）
+        logger.exception("チャットの生成中に想定外の例外が出たためターンを打ち切った")
+        yield format_sse(sse_error("generic", ERROR_GENERIC, recoverable=True))
     finally:
         lease.release()
 

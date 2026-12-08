@@ -21,6 +21,7 @@ from tests.test_conversations import (
     _user,
     fixed_build_plan,
     parse_sse,
+    client,
     repos,
     scripted,
 )
@@ -113,3 +114,69 @@ async def test_cancel_after_the_plan_but_before_any_text_saves_only_the_anchor(r
     assert rows[-1].content == plan_answer_text(payload, lang=prep.lang)
     assert rows[-1].meta["cancelled"] is True
     assert len(await repos.list_snapshots(prep.conversation.id)) == 1
+
+
+def _failing_stream(monkeypatch, events, exc):
+    async def fake_stream(messages, **kwargs):
+        for ev in events:
+            yield ev
+        raise exc
+
+    monkeypatch.setattr(chat_router, "stream_chat_turn", fake_stream)
+
+
+def test_unexpected_exception_mid_stream_ends_with_one_error_event_and_frees_the_lease(client, repos, monkeypatch, caplog):
+    """/chat の途中で予期しない例外が出ても、error イベント（generic）を 1 つ流してから閉じる。枠は戻り、保存済みの分は今のまま。"""
+    from tests.test_conversations import _register
+
+    _register(client)
+    payload = _payload()
+    _failing_stream(monkeypatch, [{"event": "plan", "data": payload.model_dump(mode="json")},
+                                  {"event": "token", "data": {"text": "途中"}}], RuntimeError("boom"))
+    res = client.post("/chat", json={"message": "プランを"})
+    assert res.status_code == 200
+    events = parse_sse(res.text)
+    assert [e for e, _ in events][-1] == "error"
+    assert [e for e, _ in events].count("error") == 1
+    err = events[-1][1]
+    assert err["code"] == "generic" and err["recoverable"] is True and "boom" not in err["message"]
+    assert any("boom" in r.getMessage() or r.exc_info for r in caplog.records)
+    conv = int(res.headers["x-conversation-id"])
+    # 今と同じ：発話と plan の snapshot は残り、答え（assistant）は残らない
+    assert [m["role"] for m in client.get(f"/conversations/{conv}").json()["messages"]] == ["user"]
+    assert len(asyncio.run(repos.list_snapshots(conv))) == 1
+    # 枠は戻っている：続けて送れる（chat_busy の 409 にならない）
+    monkeypatch.undo()
+    assert client.post("/chat", json={"message": "もう一度", "conversation_id": conv}).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_cancellation_is_not_swallowed_by_the_outer_error_guard(repos, scripted, monkeypatch):
+    """取消・切断（CancelledError）は握りつぶさず、error イベントも流さない。枠は戻る。"""
+    from app.usecases.chat_limit import ChatLimiter
+
+    user = await _user(repos)
+    prep = await turn_prep.prepare_turn(repos, user, None, "plan", T0)
+    started = asyncio.Event()
+
+    async def hang(messages, **kwargs):
+        started.set()
+        await asyncio.sleep(3600)
+        yield {"event": "token", "data": {"text": "x"}}
+
+    monkeypatch.setattr(chat_router, "stream_chat_turn", hang)
+    lease = ChatLimiter(4, 5).reserve(user.id)
+    await lease.wait()
+    seen: list[str] = []
+
+    async def consume():
+        async for chunk in chat_router._queued_stream(lease, repos, prep, get_settings(), chat_router.ChatRequest(message="x")):
+            seen.append(chunk)
+
+    task = asyncio.create_task(consume())
+    await started.wait()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert not any("event: error" in c for c in seen)
+    assert lease.released

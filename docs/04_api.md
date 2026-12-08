@@ -438,6 +438,7 @@ catalog/knowledge_store.py          ← Stage 1 実装: 同一プロセス（in-
 
 - vLLM 不達: SSE を開いてから `error`（recoverable: false）。ヘルスは 503
 - ツール内部例外: そのツール呼び出しを失敗としてLLMに返し（「検索が一時的に失敗した」）、ループは継続。同一ツールが2連続で例外なら `error` で打ち切り
+- `/chat` の SSE の途中で想定外の例外が出たら、`error`（`generic`・recoverable: true）を 1 つ流して閉じる（ログに残す）。保存済みの発話・plan の snapshot はそのまま、答えは保存しない。取消・切断は error を流さない
 - 入力バリデーション: SSE 開始前に 422
 - 未ログイン（Cookie `session` が無い・無効・期限切れ）: 401。`/chat` は SSE 開始前に返す
 - 他人の会話・存在しない会話: 404（`/chat` は SSE 開始前）
