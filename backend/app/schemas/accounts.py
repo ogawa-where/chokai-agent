@@ -37,7 +37,6 @@ class RegisterResponse(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
     password: str | None = None
     name: str = Field(validation_alias=AliasChoices("name", "login_id"), min_length=1)
 

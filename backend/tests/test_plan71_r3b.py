@@ -99,7 +99,7 @@ def test_chat_no_plan_dialogue(monkeypatch, store, lang, model_calls_plan):
     app.dependency_overrides[get_settings]=lambda:settings
     try:
         client=TestClient(app)
-        assert client.post('/auth/register',json={'display_name':'test'},headers={'Accept-Language':lang}).status_code==200
+        assert client.post('/auth/register',json={'display_name':'test'},headers={'Accept-Language':lang}).status_code==201
         cid=None
         def say(text, factual=False):
             nonlocal cid
