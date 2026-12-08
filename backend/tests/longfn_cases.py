@@ -599,12 +599,13 @@ def three_liked_tags_case(i, lang):
 
 
 def thought_with_focus_case(i, lang):
-    """中心の体験（focus）が決まっているプランの考えの文。"""
+    """体験カードで中心の体験を選んで組んだプランの考えの文（実際の流れ：選んだ体験は pinned に移る）。"""
     r = random.Random(i)
     st, day = mkstate(r)
     w = mkweather(r, day)
     shown = plan(st, NOW, w, lang="ja", data=D)
     acts = [s.activity_id for s in shown.slots if s.activity_id]
-    shown = shown.model_copy(deep=True)
-    shown.plan_state.focus = acts[0]
-    return thought.plan_thought(shown, None, [PlanTraceRow(key="plan")], D, lang)
+    st = shown.plan_state.model_copy(deep=True)
+    st.focus = acts[0]
+    chosen = plan(st, NOW, w, lang=lang, data=D)
+    return thought.plan_thought(chosen, None, [PlanTraceRow(key="plan")], D, lang)

@@ -155,7 +155,9 @@ def _ok_opening(p: PlanPayload, previous: PlanPayload | None, data: PlanningData
 
 def _ok_focus(p: PlanPayload, data: PlanningData, lang: str, add: _Add) -> None:
     """中心の体験・希望・テーマ・夕方に回した体験。"""
-    focus = next((s for s in p.slots if s.activity_id and s.activity_id == p.plan_state.focus), None)
+    # engine は体験カードで選んだ体験を plan_state.pinned に移して focus を空にする。ピン留め（履歴の pin）で固定した体験は含めない
+    chosen = set(p.plan_state.pinned.values()) - {h.target for h in p.plan_state.history if h.kind == 'pin'}
+    focus = next((s for s in p.slots if s.activity_id and (s.activity_id == p.plan_state.focus or s.activity_id in chosen)), None)
     values = (' and ' if lang == 'en' else '・').join(t(f'value.wish.{v}', lang) for v in p.plan_state.chosen_values)
     center = plan_view.title(focus, data, lang) if focus else None
     theme_text = p.theme.text if (p.theme and not focus) else None

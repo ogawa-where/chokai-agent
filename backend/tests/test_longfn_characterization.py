@@ -142,7 +142,8 @@ def test_thought_names_the_focus_experience():
         "昼食には道の駅象潟「ねむの丘」を選びました。矢島口（祓川・5合目）からの移動を車で約40分として組みました。")
     assert thought_with_focus_case(2, "en") == (
         "With rain forecast for Jun 28, I built the day around indoor visits and short walks. "
-        "I used Breeding Cow Farming Program (Rondo) as the focus of the itinerary.")
+        "I used Breeding Cow Farming Program (Rondo) as the focus of the itinerary. "
+        "For lunch, I selected Roadside Station Kisakata Nemu-no-Oka.")
 
 
 def test_thought_mentions_at_most_two_answered_questions():
