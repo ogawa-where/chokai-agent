@@ -23,9 +23,9 @@ export interface SavedDetail {
   id: number;
   title: string;
   saved_at: string;
-  /** 登録の元の会話と snapshot（マイプランから POST /route を呼ぶため。§6.3）。古いサーバは返さない。 */
-  conversation_id?: number;
-  snapshot_id?: number;
+  /** 登録の元の会話と snapshot（マイプランから POST /route を呼ぶため。§6.3）。backend は常に返す（null にならない）。 */
+  conversation_id: number;
+  snapshot_id: number;
   /** 登録時の snapshot の payload（再計算しない）。 */
   payload: PlanPayload;
 }
