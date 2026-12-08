@@ -92,6 +92,7 @@ import {
   type PlanControls,
 } from "./PlanPanel";
 import { ToolTrace } from "./ToolTrace";
+import { PartErrorBoundary } from "./ErrorBoundary";
 import { planTraceEntries, type ToolTraceEntry } from "../lib/toolTrace";
 import { UserMenu } from "./UserMenu";
 import { GreetingBlock, LoadFailedBlock, ScrollBottomButton, StartersBlock } from "./ChatBlocks";
@@ -906,7 +907,7 @@ export function ChatScreen({
         if (!mountedRef.current || (quiet && !payload.request_message)) return;
         const text = payload.status === "ok" ? payload.reply_message
           : payload.status === "need_question" || payload.status === "need_experience" ? payload.question?.text
-          : payload.reply_message ?? payload.notes[0];
+          : payload.reply_message ?? payload.notes?.[0];
         const reply = payload.reply_message ?? (payload.status === "ok" && payload.proposal_no && payload.change_note ? "" : undefined);
         const revealId = createClientTurnId();
         // /chat のストリーミングと保存された会話は、この /plan の間合いに入れない。
@@ -1073,7 +1074,7 @@ export function ChatScreen({
   // 聞き返し（日付・出発時刻など）は、プランの区画が問いの文とチップを出す。同じ問いで始まる吹き出しは、
   // その問いの段落を除いた残り（同じターンの事実の段落。chat_turn は「説明文\n\n事実」でつなぐ）だけを出し、
   // 何も残らなければ吹き出しを出さない（スマホで同じ文が2回並ぶのを避ける。履歴の本文はそのまま。計画6 Task 6）。
-  const askInBlock = plan !== null && plan.status !== "ok" ? (plan.status === "need_question" ? plan.question?.text ?? "" : plan.notes[0] ?? "") : "";
+  const askInBlock = plan !== null && plan.status !== "ok" ? (plan.status === "need_question" ? plan.question?.text ?? "" : plan.notes?.[0] ?? "") : "";
   const cardQuestion = plan?.question && intake && messages[latestReply]?.text
     ? { ...plan.question, text: questionBody(plan.question), lead: "" } : plan?.question;
   const withoutAsk = (text: string): string => {
@@ -1154,7 +1155,7 @@ export function ChatScreen({
       planner.receive(payload);
       setRefreshKey(k => k + 1);
       hasSubmittedRef.current = true;
-      const text = payload.reply_message ?? payload.question?.text ?? payload.notes[0] ?? "";
+      const text = payload.reply_message ?? payload.question?.text ?? payload.notes?.[0] ?? "";
       setMessages([{ role: "assistant", text, hasPlan: true }]);
     } catch (e) {
       if (e instanceof AuthError) onAuthError?.();
@@ -1262,7 +1263,7 @@ export function ChatScreen({
       >
         {revealRequest && !messages.some(m => m.role === "assistant" && (m.toolTrace?.length || m.thought) && m.revealId === revealRequest.id) && <ToolTrace key={revealRequest.id} entries={planTrace} thought={plan.thought} elapsed_ms={plan.elapsed_ms} collapsed replay onSettled={() => setSettledPlan(ids => ids.has(revealRequest.id) ? ids : new Set([...ids, revealRequest.id]))} />}
         {!revealing && !chatTraceWaiting && <div className="contents">
-        {!revealRequest && !messages.some(m => m.role === "assistant" && (m.toolTrace?.length || m.thought) && (m.text === plan.question?.text || m.text === plan.reply_message || m.text === plan.notes[0])) && <ToolTrace entries={planTraceEntries(plan.trace)} thought={plan.thought} elapsed_ms={plan.elapsed_ms} collapsed />}
+        {!revealRequest && !messages.some(m => m.role === "assistant" && (m.toolTrace?.length || m.thought) && (m.text === plan.question?.text || m.text === plan.reply_message || m.text === plan.notes?.[0])) && <ToolTrace entries={planTraceEntries(plan.trace)} thought={plan.thought} elapsed_ms={plan.elapsed_ms} collapsed />}
         {/* 待たせるときは、チップが薄くなるだけでは分からない（実機の確認 2026-10-20）。 */}
         {planner.queuePosition != null && !pending && <ToolTrace entries={[]} queuePosition={planner.queuePosition} />}
         {showRebuilding && !pending && planner.queuePosition == null && (
@@ -1277,7 +1278,7 @@ export function ChatScreen({
         {plan.status === "ok" ? (
           <>
             {(!wide || plan.proposal_no) && !messages.some(m => m.proposalPlan && m.proposalPlan.snapshot_id === plan.snapshot_id) && (
-              <PlanSummaryCard animateRows={revealRequest?.payload === plan && revealRequest.kind === "plan" && !revealing} plan={plan} onOpen={() => openProposal(plan)} onAction={historical ? undefined : handlePlanAction} busy={planControls.busy} />
+              <PartErrorBoundary><PlanSummaryCard animateRows={revealRequest?.payload === plan && revealRequest.kind === "plan" && !revealing} plan={plan} onOpen={() => openProposal(plan)} onAction={historical ? undefined : handlePlanAction} busy={planControls.busy} /></PartErrorBoundary>
             )}
             {/* 案のカード（「プランを見る」）が出るプランでは、同じ意味の「プランを開く」は出さない（研究者 2026-11-06） */}
             {wide && !panelOpen && !plan.proposal_no && (
@@ -1291,13 +1292,13 @@ export function ChatScreen({
             )}
           </>
         ) : (
-          plan.status !== "no_plan" && plan.status !== "need_experience" && plan.status !== "need_question" && plan.notes.length > 0 && (
+          plan.status !== "no_plan" && plan.status !== "need_experience" && plan.status !== "need_question" && (plan.notes?.length ?? 0) > 0 && (
             <p
               className="bubble-assistant"
               aria-live={revealRequest?.payload === plan ? "polite" : undefined}
               data-testid="chat-plan-notes"
             >
-              {keepHyphenated(plan.notes.join(lang === "en" ? " " : "　"))}
+              {keepHyphenated((plan.notes ?? []).join(lang === "en" ? " " : "　"))}
             </p>
           )
         )}
@@ -1440,7 +1441,7 @@ export function ChatScreen({
                 <div className="flex flex-col gap-4">
                   {(pending ? [...messages, { role: "assistant" as const, text: streamingText ?? "" }] : messages).map((m, i) => (
                     // 再送中の進行中の行は key を分ける。失敗した応答と同じ位置に来るため、そのままだと失敗側の状態（経過秒）を引き継ぐ。
-                    <div key={retrying && i === messages.length ? "retrying" : i} className="contents" ref={i === latestUser ? latestUserRef : undefined}>
+                    <PartErrorBoundary key={retrying && i === messages.length ? "retrying" : i}><div className="contents" ref={i === latestUser ? latestUserRef : undefined}>
                       {/* 過去ターンのトレースも畳んだまま残す（事後に辿れて価値がある）。 */}
                       {m.role === "assistant" && (i === messages.length || (m.toolTrace?.length ?? 0) > 0 || !!m.thought || m.replayThought) && (
                         <ToolTrace key={m.revealId} entries={i === messages.length ? toolTrace : m.toolTrace ?? []} queuePosition={i === messages.length ? queuePosition : null} answerStarted={i === messages.length && streamingText !== null} status={i === messages.length ? thinkingStatus : undefined} thought={i === messages.length ? liveThought.thought : m.thought} elapsed_ms={i === messages.length ? liveThought.elapsed_ms : m.elapsed_ms} collapsed={i !== messages.length} replay={m.replayThought} immediate={forceTrace && (i === messages.length || (!pending && i === messages.length - 1 && !m.revealId))} onSettled={() => {
@@ -1503,7 +1504,7 @@ export function ChatScreen({
                       {/* 案の札は当時の返答に残す。現在の条件・質問は最新のアンカーに置く。 */}
                       {m.proposalPlan?.status === "ok" && (m.proposalPlan.snapshot_id !== plan?.snapshot_id || (!revealing && !chatTraceWaiting)) && <PlanSummaryCard plan={m.proposalPlan} onOpen={() => openProposal(m.proposalPlan!)} {...(!historical && m.proposalPlan.snapshot_id === plan?.snapshot_id && planControls ? { onAction: handlePlanAction, busy: planControls.busy } : {})} />}
                       {i === planAnchor && !(pending && planThisTurn) && planBlock}
-                    </div>
+                    </div></PartErrorBoundary>
                   ))}
 
                   {/* 進行中のターンで届いたプラン（本文より先に届く：§7.1）。 */}
@@ -1547,7 +1548,7 @@ export function ChatScreen({
         )}
       </div>
       {showPanel && (
-        <PlanPanel
+        <PartErrorBoundary><PlanPanel
           controls={panelControls!}
           onClose={() => { setPanelOpen(false); setSelectedProposal(null); }}
           onSave={handleSave}
@@ -1555,10 +1556,10 @@ export function ChatScreen({
           snapshotId={currentSnapshotId}
           conversationId={conversationId}
           onAuthError={onAuthError}
-        />
+        /></PartErrorBoundary>
       )}
       {!wide && overlayOpen && panelReady && planControls && (
-        <PlanOverlay
+        <PartErrorBoundary><PlanOverlay
           controls={panelControls!}
           onClose={() => { closeOverlay(); setSelectedProposal(null); }}
           onSave={handleSave}
@@ -1566,7 +1567,7 @@ export function ChatScreen({
           snapshotId={currentSnapshotId}
           conversationId={conversationId}
           onAuthError={onAuthError}
-        />
+        /></PartErrorBoundary>
       )}
     </div>
   );
