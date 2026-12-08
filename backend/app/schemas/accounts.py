@@ -13,6 +13,7 @@ from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
 class RegisterRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     display_name: str = Field(min_length=1, max_length=40)
+    password: str | None = None  # 管理者の呼び名のときだけ要る合言葉（login と同じ扱い）
 
     @field_validator("display_name", mode="before")
     @classmethod

@@ -14,7 +14,7 @@
 | `POST /chat` | チャット1ターン。SSE ストリームを返す | routers/chat.py |
 | `GET /health` | 死活＋インデックス/LLM接続状態 | routers/health.py |
 | `POST /plan` | 1日プランの組み直し（チップ・外す・固定・戻す・元に戻す）。LLM なし・JSON（Stage 2。21編 §7.2。§2.4） | routers/plan.py |
-| `POST /auth/register` | 登録。`{display_name}`（1〜40字）→ 201 `{role, is_admin, login_id, display_name}`。セッション Cookie を発行。言語は `Accept-Language` の先頭が ja なら `ja`、ほかの言語なら `en`、ヘッダが無い・空なら `ja` | routers/accounts.py |
+| `POST /auth/register` | 登録。`{display_name, password?}`（1〜40字。`password` は管理者の呼び名のときだけ要る合言葉で、無ければ 401 `password_required`、違えば 401 `password_wrong`、失敗が多いと 429。ログインと同じ失敗回数）→ 201 `{role, is_admin, login_id, display_name}`。セッション Cookie を発行。言語は `Accept-Language` の先頭が ja なら `ja`、ほかの言語なら `en`、ヘッダが無い・空なら `ja` | routers/accounts.py |
 | `POST /auth/login` | ログイン。`{name, password?}`（`name` は旧名 `login_id` でも可。パスワードは管理者の呼び名のときだけ）→ `{role, is_admin, login_id, display_name, lang}`。セッション Cookie を発行。知らない呼び名は 404（`name_not_found`）、パスワードの不足・誤りは 401、失敗が多いと 429 | routers/accounts.py |
 | `POST /auth/logout` | ログアウト。セッションを失効させ Cookie を消す → 204（本文なし。未ログインでも 204） | routers/accounts.py |
 | `GET /auth/me` | ログイン中の利用者 → `{role, is_admin, login_id, display_name, lang}`。未ログインは 401 | routers/accounts.py |

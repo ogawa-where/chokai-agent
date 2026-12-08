@@ -5,6 +5,7 @@
 // 送信中はボタンを無効にし、2回押しても2ユーザー作らない（計画2 Review Focus 5）。
 import { useRef, useState } from "react";
 
+import { ApiError } from "../lib/api";
 import { authErrorMessage, register, type User } from "../lib/auth";
 import { useLang } from "../lib/i18n";
 
@@ -19,6 +20,8 @@ export function RegisterScreen({
 }) {
   const { t } = useLang();
   const [name, setName] = useState("");
+  const [passwordRequired, setPasswordRequired] = useState(false);
+  const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // state の更新は次の描画まで見えないので、同じ tick の2回目のクリックは ref で止める。
@@ -33,9 +36,11 @@ export function RegisterScreen({
     setPending(true);
     setError(null);
     try {
-      const user = await register(trimmed);
+      const user = await register(trimmed, passwordRequired ? password : undefined);
       onRegistered(user);
     } catch (e) {
+      // 管理者の呼び名は合言葉が要る。ログイン画面と同じく、サーバに言われてから欄を出す。
+      if (e instanceof ApiError && e.code === "password_required") setPasswordRequired(true);
       setError(authErrorMessage(e));
     } finally {
       inFlight.current = false;
@@ -65,7 +70,7 @@ export function RegisterScreen({
           <input
             type="text"
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => { setName(e.target.value); setPasswordRequired(false); setPassword(""); setError(null); }}
             disabled={pending}
             maxLength={MAX_NAME}
             autoComplete="nickname"
@@ -73,6 +78,11 @@ export function RegisterScreen({
             style={{ fontSize: "16px" }}
           />
         </label>
+        {passwordRequired && <label className="flex flex-col gap-2">
+          <span className="text-foreground" style={{ fontSize: "14px" }}>{t("login.password")}</span>
+          <input type="password" autoComplete="current-password" autoFocus value={password}
+            onChange={(e) => setPassword(e.target.value)} disabled={pending} className="input-pill min-h-11" />
+        </label>}
         <p className="text-muted-foreground" style={{ fontSize: "14px" }}>
           {t("register.help")}
         </p>

@@ -234,14 +234,14 @@ async def test_name_auth_router_direct(repos, lang, taken, missing):
 
     request = Request({"type": "http", "headers": [], "client": ("127.0.0.1", 1234)})
     response = Response()
-    registered = await router.register(RegisterRequest(display_name=" Taro  山田 "), response, lang)
+    registered = await router.register(RegisterRequest(display_name=" Taro  山田 "), response, request, lang)
     assert registered.login_id == "taro 山田"
     assert registered.display_name == "Taro  山田"
     assert "HttpOnly" in response.headers["set-cookie"]
     for name in ("ｔａｒｏ　山田", " TARO   山田 "):
         response = Response()
         with pytest.raises(HTTPException) as exc:
-            await router.register(RegisterRequest(display_name=name), response, lang)
+            await router.register(RegisterRequest(display_name=name), response, request, lang)
         assert exc.value.status_code == 409
         assert exc.value.detail == taken
         assert "set-cookie" not in response.headers

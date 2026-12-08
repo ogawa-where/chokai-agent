@@ -136,3 +136,16 @@ def test_api_cannot_register_an_admin_name_without_the_passphrase(setup):
     response = client.post("/auth/register", json={"display_name": "haruka"})
     assert response.status_code == 401 and response.json()["detail"]["code"] == "password_required"
     assert asyncio.run(repos.get_user_by_login("haruka")) is None
+
+
+def test_register_admin_name_over_http_needs_the_passphrase(setup):
+    """管理者の呼び名は /auth/register でも合言葉（password）が要る。一般の利用者は password 無しで今までどおり。"""
+    client, repos, settings, state = setup
+    r = client.post("/auth/register", json={"display_name": "haruka"}, headers={"X-Real-IP": "one"})
+    assert (r.status_code, r.json()["code"]) == (401, "password_required")
+    r = client.post("/auth/register", json={"display_name": "haruka", "password": "違う"}, headers={"X-Real-IP": "one"})
+    assert (r.status_code, r.json()["code"]) == (401, "password_wrong")
+    r = client.post("/auth/register", json={"display_name": "haruka", "password": "秘密"}, headers={"X-Real-IP": "one"})
+    assert (r.status_code, r.json()["role"]) == (201, "admin")
+    other = TestClient(client.app)
+    assert other.post("/auth/register", json={"display_name": "ふつう"}).status_code == 201

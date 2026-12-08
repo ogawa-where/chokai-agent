@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, errorCodeOf } from "../src/app/lib/api";
 import { sendChatStream } from "../src/app/lib/chat-stream";
 import { LoginScreen } from "../src/app/components/LoginScreen";
+import { RegisterScreen } from "../src/app/components/RegisterScreen";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -64,5 +65,26 @@ describe("ログイン画面のパスワード欄", () => {
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "admin" } });
     fireEvent.submit(screen.getByRole("textbox").closest("form")!);
     await waitFor(() => expect(document.querySelector('input[type="password"]')).not.toBeNull());
+  });
+});
+
+describe("登録画面のパスワード欄", () => {
+  it("401 password_required で欄を出し、入れた合言葉を password として送り直す", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(json(401, { detail: { code: "password_required", message: "x" }, code: "password_required" }))
+      .mockResolvedValueOnce(json(201, { login_id: "admin", display_name: "admin", role: "admin" }));
+    vi.stubGlobal("fetch", fetchMock);
+    const onRegistered = vi.fn();
+    render(<RegisterScreen onRegistered={onRegistered} onLogin={() => {}} />);
+    const form = screen.getByRole("textbox").closest("form")!;
+    expect(document.querySelector('input[type="password"]')).toBeNull();
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "admin" } });
+    fireEvent.submit(form);
+    await waitFor(() => expect(document.querySelector('input[type="password"]')).not.toBeNull());
+    fireEvent.change(document.querySelector('input[type="password"]')!, { target: { value: "secret" } });
+    fireEvent.submit(form);
+    await waitFor(() => expect(onRegistered).toHaveBeenCalled());
+    expect(JSON.parse(String(fetchMock.mock.calls[0]![1].body))).toEqual({ display_name: "admin" });
+    expect(JSON.parse(String(fetchMock.mock.calls[1]![1].body))).toEqual({ display_name: "admin", password: "secret" });
   });
 });
