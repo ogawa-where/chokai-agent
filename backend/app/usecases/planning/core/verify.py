@@ -177,19 +177,8 @@ def _spot_ok(spot, ctx, begin, end):
     return True
 
 
-def verify_plan(plan, ctx) -> list[str]:
-    """assemble の組（Assembled）を検査し、違反の一覧を返す（空なら合格）。"""
-    v: list[str] = []
-    d = ctx.day
-    bounds = ctx.bounds  # 枠の境目の唯一の出所（§5.2）
-    passed = ctx.passed  # 長さ0の枠
-    if ctx.day_over:
-        if plan.items:
-            v.append("今日の行程の時間が過ぎているのに組んでいる")
-        return v
-    if bounds[3] > ctx.end:
-        v.append("終わりが指定された窓より後")
-    seen, sites_seen, tag_count = set(), set(), {}
+def _check_timeline(plan, ctx, v: list[str]) -> None:
+    """時刻の検査：件数・お昼の数、行ごとの重なり・移動の間隔・お昼の窓（違反は v に足す）。"""
     rows = sorted(plan.items, key=lambda it: (it.begin if it.begin is not None else -1, it.start))
     previous_end, located = ctx.start, None
     activities = [it for it in rows if it.act]
@@ -233,6 +222,155 @@ def verify_plan(plan, ctx) -> list[str]:
         if getattr(it, "kind", None) == "lunch":
             if not 690 <= it.begin <= 810 or it.end - it.begin != 60:
                 v.append("lunch outside 11:30–14:30")
+
+
+def _evening_violation(a, ctx, start, end_slot) -> bool:
+    """ベースの終わり（延長前）より後に及ぶ体験が、夕方以後の条件を満たさないか。"""
+    d = ctx.day
+    rows = [r for r in a.raw.get("operating_hours") or []
+            if not r.get("months") or d.month in r["months"]]
+    fits = False
+    for row in rows:
+        opened, closed = parse_hm(row.get("open")), parse_hm(row.get("close"))
+        admission = parse_hm(row.get("last_admission"))
+        if row.get("last_admission") and admission is None:
+            continue
+        if opened is not None and closed is not None and opened <= start and end_slot <= closed and (
+                admission is None or start <= admission):
+            fits = True
+    return (ctx.day_shape.evening_until is None or a.indoor_outdoor != "indoor" or
+            not a.site_ids or any(ctx.data.sites[s].zone not in ("town", "coast") for s in a.site_ids) or not fits)
+
+
+def _check_time_fit(a, ctx, tag, start, end_slot, need, v: list[str]) -> None:
+    """体験の時間：夕方以後・所要・営業時間。"""
+    if end_slot > ctx.base_end and _evening_violation(a, ctx, start, end_slot):
+        v.append(f"{tag}: 夕方以後の条件を満たさない")
+    if start + need > end_slot:
+        v.append(f"{tag}: insufficient duration")
+    if not hours_fit(a, ctx.day, start, end_slot, need):
+        v.append(f"{tag}: 営業時間の外")
+
+
+def _check_status(a, ctx, tag, v: list[str]) -> None:
+    """体験そのものの状態：宿泊・外した・苦手・休止・有効期限・期間・休業日。"""
+    d = ctx.day
+    if a.band >= 5:
+        v.append(f"{tag}: 宿泊を伴う")
+    if a.id in ctx.dismissed:
+        v.append(f"{tag}: 外した体験")
+    if a.primary_tag in ctx.avoid:
+        v.append(f"{tag}: 苦手な関心")
+    if a.status == "suspended":
+        v.append(f"{tag}: 休止中")
+    if a.valid_until and d > Date.fromisoformat(a.valid_until):
+        v.append(f"{tag}: 有効期限切れ")
+    if not _window_ok(a, d):
+        v.append(f"{tag}: 期間外（または例年の境目）")
+    if _weekly_closed(a, d, ctx.holiday):
+        v.append(f"{tag}: 休業日")
+
+
+def _check_hazards(plan, a, ctx, tag, sites, outdoor, level, warnings_apply, v: list[str]) -> None:
+    """火山・警報・雨の日版・島の船と冬の島（level は噴火警戒レベル、warnings_apply は警報を見る日か）。"""
+    d, w = ctx.day, ctx.weather
+    zones = {s.zone for s in sites}
+    if level is not None and level >= 2 and (zones & {"summit", "mountain"} or a.category == "hiking_mountaineering"):
+        v.append(f"{tag}: 噴火警戒レベル{level}で山上・登山")
+    if level is not None and level >= 4:
+        v.append(f"{tag}: 噴火警戒レベル{level}")
+    if warnings_apply:
+        mine = [x for x in w.warnings if x.municipality in {s.municipality for s in sites}]
+        if any(x.level == "special" for x in mine):
+            v.append(f"{tag}: 特別警報")
+        if outdoor and any(x.level == "warning" and x.kind in _WARN_TYPES for x in mine) and (
+                a.difficulty >= 2 or a.weather >= 3 or a.category == "water"):
+            v.append(f"{tag}: 警報の中の屋外の山歩き・水上")
+        if a.difficulty >= 4 and any(x.kind in _WARN_TYPES for x in mine):
+            v.append(f"{tag}: 注意報の中の高山帯")
+    if (plan.mode if getattr(plan, "area", None) not in ctx.data.areas or ctx.data.site_of(a).area == plan.area else mode_for(ctx, ctx.data.site_of(a).area)) == "rain" and not (a.weather <= 1 or (a.weather == 2 and a.difficulty <= 1 and a.band <= 2)):
+        v.append(f"{tag}: 雨の日版に天気の影響の大きい体験")
+    island = any(s.zone == "island" or s.area == "tobishima" for s in sites)
+    if island and not any(
+            f["mode"] == "ferry" and f.get("status") == "operating" and set(a.site_ids) & set(f.get("serves_site_ids") or [])
+            and (f.get("year_round") or any(Date.fromisoformat(x["start"]) <= d <= Date.fromisoformat(x["end"])
+                                            for x in f.get("season") or []))
+            for f in ctx.data.services):
+        v.append(f"{tag}: 島へ渡る船の運航を確認できない")
+    if island and d.month in (10, 11, 12, 1, 2, 3):
+        v.append(f"{tag}: 冬の飛島日帰り（島の体験）")
+
+
+def _check_party(it, a, ctx, tag, outdoor, v: list[str]) -> None:
+    """同行者・本人の条件：体力・急な道・L5・1人の雪・年齢・ペット・車椅子・車なし。"""
+    d = ctx.day
+    fcap, lcap = _EFFORT[ctx.effort]
+    chosen_preference = bool(ctx.preferences) and a.id in set(ctx.day_shape.edit_protected or [])
+    if (a.fitness > fcap or a.difficulty > lcap) and not chosen_preference:
+        v.append(f"{tag}: 体力の上限を超える")
+    if ctx.difficulty_cap is not None and a.difficulty > ctx.difficulty_cap:
+        v.append(f"{tag}: 急な道を避ける設定に反する")
+    if a.difficulty >= 5:
+        v.append(f"{tag}: L5")
+    if ctx.party == 1 and outdoor and (d.month in (12, 1, 2, 3) or a.category == "snow"):
+        v.append(f"{tag}: 1人で積雪期の屋外")
+    age = a.raw.get("age_policy") or {}
+    if age.get("min_school_grade") in _MIN_GRADE and _GRADE[ctx.youngest] < _MIN_GRADE[age["min_school_grade"]]:
+        v.append(f"{tag}: 対象学年に届かない")
+    if age.get("min_age") and ctx.youngest != "none":
+        v.append(f"{tag}: 年齢下限")
+    if age.get("max_age") and ctx.has_75plus:
+        v.append(f"{tag}: 年齢上限")
+    if ctx.pets and a.raw.get("pets") not in ("allowed", "leashed_only"):
+        v.append(f"{tag}: ペット同伴を確認できない")
+    wc = (a.raw.get("accessibility") or {}).get("wheelchair", "unknown")
+    if ctx.wheelchair and wc == "not_accessible":
+        v.append(f"{tag}: 車椅子に非対応")
+    if ctx.wheelchair and wc == "unknown" and outdoor:
+        v.append(f"{tag}: 車椅子で回れるか確認できない屋外")
+    if not ctx.has_car and not it.access:
+        v.append(f"{tag}: 車なしの手段が無い")
+
+
+def _check_booking_and_rules(it, a, ctx, tag, sites, start, need, v: list[str]) -> None:
+    """予約の締切・定員・ブルーライン・規則（GATE-*）・必須の注意。"""
+    d = ctx.day
+    b = a.raw.get("booking") or {}
+    if b.get("required") and b.get("lead_time_days") is not None:
+        hh, mm = map(int, (b.get("cutoff_time") or "23:59").split(":")[:2])
+        dl = datetime(d.year, d.month, d.day, hh, mm, tzinfo=JST) - timedelta(days=int(b["lead_time_days"]))
+        if ctx.now > dl:
+            v.append(f"{tag}: 予約の締切を過ぎている")
+    cap = a.raw.get("capacity") or {}
+    if cap.get("max_participants") and ctx.party > cap["max_participants"]:
+        v.append(f"{tag}: 定員超え")
+    if cap.get("min_participants_to_run") and ctx.party < cap["min_participants_to_run"]:
+        v.append(f"{tag}: 最少催行に届かない")
+    names = " ".join(s.name for s in sites)
+    if ("鉾立" in names or "大平" in names or any(s.area == "hokodate_blueline" for s in sites)) and (
+            d.month in (11, 12, 1, 2, 3) or (d.month == 4 and d.day < 24)):
+        v.append(f"{tag}: ブルーラインの冬期閉鎖中")
+    if "GATE-FERRY-2" in a.rule_ids and d.month in (10, 11, 12, 1, 2, 3):
+        v.append(f"{tag}: 冬の飛島日帰り")
+    if "GATE-DAY-5" in a.rule_ids:
+        p5 = ctx.data.rules["GATE-DAY-5"].params
+        dl5 = [int(x) for x in str(p5.get("deadline", "14:00")).split(":")[:2]]
+        de5 = [int(x) for x in str(p5.get("descend_by", "16:00")).split(":")[:2]]
+        if it.start != 0 or start > dl5[0] * 60 + dl5[1] or start + need > de5[0] * 60 + de5[1]:
+            v.append(f"{tag}: 14時入山の場所を午後に")
+    if "GATE-DAY-3" in a.rule_ids:
+        v.append(f"{tag}: 山頂日帰りを9時発で")
+    ids = {h.rule.id for h in it.hits}
+    missing = required_rule_ids(a, ctx) - ids
+    if missing:
+        v.append(f"{tag}: 必須の注意が無い {sorted(missing)}")
+
+
+def _check_activities(plan, ctx, v: list[str]) -> None:
+    """体験ごとの検査。重複・同じ代表点・主タグの数を数えながら、各グループの検査を順に呼ぶ。"""
+    d = ctx.day
+    bounds = ctx.bounds
+    seen, sites_seen, tag_count = set(), set(), {}
     level = None
     w = ctx.weather
     if w is not None and w.volcano_ok:
@@ -253,124 +391,29 @@ def verify_plan(plan, ctx) -> list[str]:
         start = it.begin if it.begin is not None else bounds[it.start]
         end_slot = it.end if it.end is not None else bounds[it.start + it.span]
         need = a.dmax or _DEFAULT_MIN.get(a.band, 360)
-        if end_slot > ctx.base_end:
-            rows = [r for r in a.raw.get("operating_hours") or []
-                    if not r.get("months") or d.month in r["months"]]
-            fits = False
-            for row in rows:
-                opened, closed = parse_hm(row.get("open")), parse_hm(row.get("close"))
-                admission = parse_hm(row.get("last_admission"))
-                if row.get("last_admission") and admission is None:
-                    continue
-                if opened is not None and closed is not None and opened <= start and end_slot <= closed and (
-                        admission is None or start <= admission):
-                    fits = True
-            if (ctx.day_shape.evening_until is None or a.indoor_outdoor != "indoor" or
-                    not a.site_ids or any(ctx.data.sites[s].zone not in ("town", "coast") for s in a.site_ids) or not fits):
-                v.append(f"{tag}: 夕方以後の条件を満たさない")
-        if start + need > end_slot:
-            v.append(f"{tag}: insufficient duration")
-        if not hours_fit(a, d, start, end_slot, need):
-            v.append(f"{tag}: 営業時間の外")
-        if a.band >= 5:
-            v.append(f"{tag}: 宿泊を伴う")
-        if a.id in ctx.dismissed:
-            v.append(f"{tag}: 外した体験")
-        if a.primary_tag in ctx.avoid:
-            v.append(f"{tag}: 苦手な関心")
-        if a.status == "suspended":
-            v.append(f"{tag}: 休止中")
-        if a.valid_until and d > Date.fromisoformat(a.valid_until):
-            v.append(f"{tag}: 有効期限切れ")
-        if not _window_ok(a, d):
-            v.append(f"{tag}: 期間外（または例年の境目）")
-        if _weekly_closed(a, d, ctx.holiday):
-            v.append(f"{tag}: 休業日")
+        _check_time_fit(a, ctx, tag, start, end_slot, need, v)
+        _check_status(a, ctx, tag, v)
         sites = [ctx.data.sites[s] for s in a.site_ids]
-        zones = {s.zone for s in sites}
         outdoor = a.indoor_outdoor != "indoor"
-        if level is not None and level >= 2 and (zones & {"summit", "mountain"} or a.category == "hiking_mountaineering"):
-            v.append(f"{tag}: 噴火警戒レベル{level}で山上・登山")
-        if level is not None and level >= 4:
-            v.append(f"{tag}: 噴火警戒レベル{level}")
-        if warnings_apply:
-            mine = [x for x in w.warnings if x.municipality in {s.municipality for s in sites}]
-            if any(x.level == "special" for x in mine):
-                v.append(f"{tag}: 特別警報")
-            if outdoor and any(x.level == "warning" and x.kind in _WARN_TYPES for x in mine) and (
-                    a.difficulty >= 2 or a.weather >= 3 or a.category == "water"):
-                v.append(f"{tag}: 警報の中の屋外の山歩き・水上")
-            if a.difficulty >= 4 and any(x.kind in _WARN_TYPES for x in mine):
-                v.append(f"{tag}: 注意報の中の高山帯")
-        if (plan.mode if getattr(plan, "area", None) not in ctx.data.areas or ctx.data.site_of(a).area == plan.area else mode_for(ctx, ctx.data.site_of(a).area)) == "rain" and not (a.weather <= 1 or (a.weather == 2 and a.difficulty <= 1 and a.band <= 2)):
-            v.append(f"{tag}: 雨の日版に天気の影響の大きい体験")
-        island = any(s.zone == "island" or s.area == "tobishima" for s in sites)
-        if island and not any(
-                f["mode"] == "ferry" and f.get("status") == "operating" and set(a.site_ids) & set(f.get("serves_site_ids") or [])
-                and (f.get("year_round") or any(Date.fromisoformat(x["start"]) <= d <= Date.fromisoformat(x["end"])
-                                                for x in f.get("season") or []))
-                for f in ctx.data.services):
-            v.append(f"{tag}: 島へ渡る船の運航を確認できない")
-        if island and d.month in (10, 11, 12, 1, 2, 3):
-            v.append(f"{tag}: 冬の飛島日帰り（島の体験）")
-        fcap, lcap = _EFFORT[ctx.effort]
-        chosen_preference = bool(ctx.preferences) and a.id in set(ctx.day_shape.edit_protected or [])
-        if (a.fitness > fcap or a.difficulty > lcap) and not chosen_preference:
-            v.append(f"{tag}: 体力の上限を超える")
-        if ctx.difficulty_cap is not None and a.difficulty > ctx.difficulty_cap:
-            v.append(f"{tag}: 急な道を避ける設定に反する")
-        if a.difficulty >= 5:
-            v.append(f"{tag}: L5")
-        if ctx.party == 1 and outdoor and (d.month in (12, 1, 2, 3) or a.category == "snow"):
-            v.append(f"{tag}: 1人で積雪期の屋外")
-        age = a.raw.get("age_policy") or {}
-        if age.get("min_school_grade") in _MIN_GRADE and _GRADE[ctx.youngest] < _MIN_GRADE[age["min_school_grade"]]:
-            v.append(f"{tag}: 対象学年に届かない")
-        if age.get("min_age") and ctx.youngest != "none":
-            v.append(f"{tag}: 年齢下限")
-        if age.get("max_age") and ctx.has_75plus:
-            v.append(f"{tag}: 年齢上限")
-        if ctx.pets and a.raw.get("pets") not in ("allowed", "leashed_only"):
-            v.append(f"{tag}: ペット同伴を確認できない")
-        wc = (a.raw.get("accessibility") or {}).get("wheelchair", "unknown")
-        if ctx.wheelchair and wc == "not_accessible":
-            v.append(f"{tag}: 車椅子に非対応")
-        if ctx.wheelchair and wc == "unknown" and outdoor:
-            v.append(f"{tag}: 車椅子で回れるか確認できない屋外")
-        if not ctx.has_car and not it.access:
-            v.append(f"{tag}: 車なしの手段が無い")
-        b = a.raw.get("booking") or {}
-        if b.get("required") and b.get("lead_time_days") is not None:
-            hh, mm = map(int, (b.get("cutoff_time") or "23:59").split(":")[:2])
-            dl = datetime(d.year, d.month, d.day, hh, mm, tzinfo=JST) - timedelta(days=int(b["lead_time_days"]))
-            if ctx.now > dl:
-                v.append(f"{tag}: 予約の締切を過ぎている")
-        cap = a.raw.get("capacity") or {}
-        if cap.get("max_participants") and ctx.party > cap["max_participants"]:
-            v.append(f"{tag}: 定員超え")
-        if cap.get("min_participants_to_run") and ctx.party < cap["min_participants_to_run"]:
-            v.append(f"{tag}: 最少催行に届かない")
-        names = " ".join(s.name for s in sites)
-        if ("鉾立" in names or "大平" in names or any(s.area == "hokodate_blueline" for s in sites)) and (
-                d.month in (11, 12, 1, 2, 3) or (d.month == 4 and d.day < 24)):
-            v.append(f"{tag}: ブルーラインの冬期閉鎖中")
-        if "GATE-FERRY-2" in a.rule_ids and d.month in (10, 11, 12, 1, 2, 3):
-            v.append(f"{tag}: 冬の飛島日帰り")
-        if "GATE-DAY-5" in a.rule_ids:
-            p5 = ctx.data.rules["GATE-DAY-5"].params
-            dl5 = [int(x) for x in str(p5.get("deadline", "14:00")).split(":")[:2]]
-            de5 = [int(x) for x in str(p5.get("descend_by", "16:00")).split(":")[:2]]
-            if it.start != 0 or start > dl5[0] * 60 + dl5[1] or start + need > de5[0] * 60 + de5[1]:
-                v.append(f"{tag}: 14時入山の場所を午後に")
-        if "GATE-DAY-3" in a.rule_ids:
-            v.append(f"{tag}: 山頂日帰りを9時発で")
-        ids = {h.rule.id for h in it.hits}
-        missing = required_rule_ids(a, ctx) - ids
-        if missing:
-            v.append(f"{tag}: 必須の注意が無い {sorted(missing)}")
+        _check_hazards(plan, a, ctx, tag, sites, outdoor, level, warnings_apply, v)
+        _check_party(it, a, ctx, tag, outdoor, v)
+        _check_booking_and_rules(it, a, ctx, tag, sites, start, need, v)
     for t, n in tag_count.items():
         if n > 2:
             v.append(f"同じ主タグ {t} が{n}件")
+
+
+def verify_plan(plan, ctx) -> list[str]:
+    """assemble の組（Assembled）を検査し、違反の一覧を返す（空なら合格）。"""
+    v: list[str] = []
+    if ctx.day_over:
+        if plan.items:
+            v.append("今日の行程の時間が過ぎているのに組んでいる")
+        return v
+    if ctx.bounds[3] > ctx.end:  # 枠の境目の唯一の出所（§5.2）
+        v.append("終わりが指定された窓より後")
+    _check_timeline(plan, ctx, v)
+    _check_activities(plan, ctx, v)
     return v
 
 
