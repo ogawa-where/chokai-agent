@@ -70,7 +70,7 @@ check(status == 429 and '"code":"too_many_attempts"' in body, f"backend の 429 
 # 乱数の cookie で zone を埋めても、正規の利用者が弾かれない（古い鍵が捨てられる）
 conn = http.client.HTTPConnection("127.0.0.1", PORT, timeout=10)
 bad = 0
-for i in range(int(os.environ.get("FILL", "150000"))):
+for _ in range(int(os.environ.get("FILL", "150000"))):
     s = post("/events", token(), conn=conn)[0]
     bad += s != 200
 conn.close()
