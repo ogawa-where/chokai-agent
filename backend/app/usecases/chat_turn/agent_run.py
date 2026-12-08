@@ -16,6 +16,7 @@ from typing import Any
 
 from langchain_core.runnables import RunnableConfig
 
+from app.core.errors import describe_failure
 from app.schemas.chat import ErrorEvent, TokenEvent
 from app.usecases import plan_edit_tool
 from app.usecases.chat_turn import agent_graph, plan_narration, sources
@@ -314,9 +315,12 @@ async def stream_agent_events(run: AgentRun) -> AsyncIterator[dict]:
         run.finished = True
         yield sse_event("error", ErrorEvent(message=ERROR_GENERIC, recoverable=True, code="generic"))
     except Exception as exc:  # 内部例外文字列は流さない（06編 §5）
-        logger.exception("チャットターンが失敗した")
-        run.finished = True
         unreachable = looks_unreachable(exc)
+        if unreachable:  # 想定内（vLLM に届かない）：1 行だけ。スタックトレースは想定外のときだけ
+            logger.warning("チャットターンが失敗した（LLM に届かない）: %s", describe_failure(exc))
+        else:
+            logger.exception("チャットターンが失敗した")
+        run.finished = True
         yield sse_event(
             "error",
             ErrorEvent(
