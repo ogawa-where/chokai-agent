@@ -144,7 +144,7 @@ function AppBody() {
     screen = (
       <div
         className="flex h-full items-center justify-center text-muted-foreground"
-        style={{ fontSize: "14px" }}
+        style={{ fontSize: "0.875rem" }}
         role="status"
         aria-busy="true"
       >
@@ -218,7 +218,7 @@ function AppBody() {
         <p
           role="alert"
           className="absolute inset-x-4 bottom-4 z-50 mx-auto max-w-[28rem] rounded-xl border border-border bg-card px-4 py-3 text-destructive"
-          style={{ fontSize: "14px" }}
+          style={{ fontSize: "0.875rem" }}
         >
           {t("app.logout_failed")}
         </p>
@@ -232,14 +232,14 @@ function ConnectionFailed({ onRetry }: { onRetry: () => void }) {
   const { t } = useLang();
   return (
     <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">
-      <p className="text-foreground" style={{ fontSize: "16px" }}>
+      <p className="text-foreground" style={{ fontSize: "1rem" }}>
         {t("app.connection_failed")}
       </p>
       <button
         type="button"
         onClick={onRetry}
         className="rounded-lg border border-border bg-card px-5 text-foreground"
-        style={{ fontSize: "16px", minHeight: "44px" }}
+        style={{ fontSize: "1rem", minHeight: "44px" }}
       >
         {t("app.retry")}
       </button>

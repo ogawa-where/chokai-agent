@@ -19,7 +19,6 @@
   --level-check-line: #D6D1C7;
   --level-check-tag-bg: #E9E6DF;
   --level-check-ink: #3A3834;
-  --font-size: 16px;
 
   /* 暖かい白と淡い緑の面。 */
   --background: #FAF9F6; /* canvas: 既定の地 */
@@ -194,7 +193,7 @@
   background: transparent;
   border: none;
   padding: 0;
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--muted-foreground);
 }
 
@@ -325,7 +324,7 @@
     display: block;
     min-width: 0;
     min-height: 54px;
-    font-size: 16px;
+    font-size: 1rem;
     line-height: 26px;
     width: 100%;
     background: transparent;
@@ -365,7 +364,7 @@
     min-width: 44px;
     min-height: 44px;
     padding: 0;
-    font-size: 16px;
+    font-size: 1rem;
     font-weight: 700;
     border-radius: 9999px;
     flex-shrink: 0;
@@ -383,7 +382,7 @@
     font-weight: var(--font-weight-normal);
     letter-spacing: 0.04em;
     font-feature-settings: "palt";
-    font-size: 16px;
+    font-size: 1rem;
     line-height: 1.75;
   }
 
@@ -420,7 +419,7 @@
   */
 
   html {
-    font-size: var(--font-size);
+    font-size: 100%; /* ブラウザ・OS の文字サイズの設定に従う（px 固定にしない）。既定では 16px */
   }
 
   h1 {

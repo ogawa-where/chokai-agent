@@ -15,7 +15,7 @@ function DayChecks({ items }: { items: Notice[] }) {
             notice={n}
             extra={
               n.applies_to && n.applies_to.length > 0 ? (
-                <p className="text-muted-foreground mt-0.5" style={{ fontSize: "14px" }}>
+                <p className="text-muted-foreground mt-0.5" style={{ fontSize: "0.875rem" }}>
                   {t("plan.applies_to")}
                   {n.applies_to.map(circled).join("")}
                 </p>

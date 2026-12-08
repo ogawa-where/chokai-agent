@@ -44,6 +44,7 @@ const DICT = {
 
   "chat.resend": { ja: "もう一度送る", en: "Send again" },
   "delete.done": { ja: "削除しました", en: "Deleted" },
+  "chat.conversation_missing": { ja: "その相談は見つかりませんでした。最新の相談を開きました", en: "That conversation wasn't found. Opened your latest one." },
   "delete.undo": { ja: "元に戻す", en: "Undo" },
   "compare.title": { ja: "比べる", en: "Compare" },
   "compare.differences": { ja: "何が違う", en: "What differs" },
@@ -395,6 +396,8 @@ const DICT = {
     en: "Where are the trailheads for Mt. Chokai?",
   },
   "chat.placeholder": { ja: "質問や、行きたい日の相談をどうぞ", en: "Ask a question or plan your day" },
+  // 狭い画面（320〜430px）で 1 行に収まる短い案内文
+  "chat.placeholder_short": { ja: "質問や相談をどうぞ", en: "Ask or plan your day" },
   "chat.examples": { ja: "たとえば", en: "For example" },
   "model.switching": { ja: "切り替え中…", en: "Switching…" },
   "model.note": { ja: "モデルは管理者が切り替えます", en: "The administrator sets the model" },
@@ -598,6 +601,10 @@ const DICT = {
     en: "For reference only. Check official sources for prices and services.",
   },
   "chat.account": { ja: "{name} さんのアカウント", en: "Account: {name}" },
+  "crash.title": { ja: "表示中に問題が起きました", en: "Something went wrong while showing this page" },
+  "crash.hint": { ja: "読み込み直すと直ることがあります。", en: "Reloading often fixes it." },
+  "crash.reload": { ja: "読み込み直す", en: "Reload" },
+  "crash.part": { ja: "この部分を表示できませんでした", en: "Couldn't show this part" },
   "chat.logout": { ja: "ログアウト", en: "Log out" },
   "chat.language": { ja: "表示の言語", en: "Language" },
   "chat.lang_failed": {
@@ -687,6 +694,15 @@ const DICT = {
   "plan.level.stop": { ja: "中止", en: "Stop" },
   "plan.level.caution": { ja: "注意", en: "Caution" },
   "plan.level.check": { ja: "確認", en: "Check" },
+  "chat.count_left": { ja: "あと{n}字", en: "{n} characters left" },
+  "chat.count_over": { ja: "{n}字超えています（上限{max}字）", en: "{n} characters over (limit {max})" },
+  "chat.too_long": { ja: "長すぎます。{max}字までにして、もう一度送ってください", en: "That's too long. Please keep it within {max} characters and send again." },
+  "side.action_failed": { ja: "操作できませんでした", en: "Couldn't do that" },
+  // 狭い画面（320〜430px）で 1 行に収まる短い案内文
+  "chat.ask_placeholder_short": { ja: "例：元滝まで何分？", en: "e.g. Mototaki walk?" },
+  "chat.free_answer_placeholder_short": { ja: "この問いへの答え", en: "Your answer" },
+  "chat.working": { ja: "返答を作っています", en: "Working on the reply" },
+  "chat.stopped_unsaved": { ja: "途中で止めたので、この返答は会話に残りません", en: "You stopped this reply, so it won't be kept in the conversation." },
   "chat.cancel_failed": { ja: "送信を取り消せませんでした。この発話は履歴に残ります", en: "Couldn't cancel; this message stays in the history" },
   "chat.stop": { ja: "止める", en: "Stop" },
   "chat.free_answer_placeholder": { ja: "この問いへの答え", en: "Type your answer to this question" },

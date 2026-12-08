@@ -10,7 +10,9 @@ UUID_PATTERN = r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0
 
 
 def ensure_utf8(value: str) -> str:
-    """UTF-8 にできない文字（サロゲート単体）を拒否する。DB・応答に載せるときに落ちるため、入口で 422 にする。"""
+    """UTF-8 にできない文字（サロゲート単体）と NUL（U+0000。PostgreSQL の text が持てない）を拒否する。DB・応答に載せるときに落ちるため、入口で 422 にする。"""
+    if "\x00" in value:
+        raise ValueError("NUL is not allowed")
     try:
         value.encode("utf-8")
     except UnicodeEncodeError as exc:

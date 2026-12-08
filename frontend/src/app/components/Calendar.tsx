@@ -26,7 +26,7 @@ export function Calendar({
   // 設計書 2026-10-20 計画11：近道で日を変えたら、その月へ戻す。
   useEffect(() => {
     setMonth(new Date(`${start(value)}T00:00:00`));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- start は min・max・initial だけから決まる（その 3 つは依存にある）。入れ替わる関数そのものは依存にしない
   }, [value, min, max, initial]);
   const year = month.getFullYear(),
     m = month.getMonth();

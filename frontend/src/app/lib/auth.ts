@@ -94,6 +94,6 @@ export async function me(): Promise<Me | null> {
 export function authErrorMessage(e: unknown): string {
   if (e instanceof ApiError && (e.status === 0 || e.status >= 500))
     return unavailableMessage();
-  if (e instanceof Error) return e.message;
+  if (e instanceof ApiError) return e.message;
   return unavailableMessage();
 }

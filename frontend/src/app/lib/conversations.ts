@@ -35,6 +35,8 @@ export interface ConversationDetail {
   /** 最新のスナップショットのプラン（無ければ null）。 */
   plan: PlanPayload | null;
   snapshot_id: number | null;
+  /** その利用者の生成が進行中か（古い backend では無い）。 */
+  generating?: boolean;
 }
 
 /**
@@ -80,6 +82,15 @@ export async function getConversation(id: number): Promise<ConversationDetail> {
 /** GET /conversations/{id}。他人の会話・無い id は 404 → null。 */
 export function getConversationOrNull(id: number): Promise<ConversationDetail | null> {
   return call("GET", `/conversations/${id}`, true);
+}
+
+/** POST /conversations/{id}/cancel。会話の最後の「返事のない自分の発話」を取り消す（消せたら true）。 */
+export async function cancelUnansweredMessage(conversationId: number, messageId: number): Promise<boolean> {
+  const out = await request<{ deleted: boolean }>("POST", `/conversations/${conversationId}/cancel`, { message_id: messageId }, {
+    credentials: "include",
+    unauthorized: () => { throw new AuthError(); },
+  });
+  return out.deleted;
 }
 
 /** GET /conversations。発話のある会話を更新日時の新しい順に最大50件。 */

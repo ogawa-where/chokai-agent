@@ -94,7 +94,7 @@ it.each(["ja", "en"] as const)("shows unsupported place in %s without selecting 
   fireEvent.change(screen.getByRole("combobox"), { target: { value: "秋田駅" } });
   const status = await screen.findByRole("status");
   await waitFor(() => expect(status.textContent).toContain(lang === "ja" ? "秋田駅は対象の範囲外です（鳥海山周辺のみ）" : "outside the supported area"));
-  expect(status.style.fontSize).toBe("14px");
+  expect(status.style.fontSize).toBe("0.875rem");
   expect(screen.queryByRole("option")).toBeNull();
   expect(select).not.toHaveBeenCalled();
 });

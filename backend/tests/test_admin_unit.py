@@ -30,7 +30,7 @@ async def test_admin_registration_promotion_and_session(configured, caplog):
     user, token = await accounts.register(repos, "Haruka", "ja", NOW, configured.admin_passphrase)
     assert user.role == "admin"
     session = await repos.get_session(token)
-    assert not session.is_admin and not accounts.session_is_admin(user, session)
+    assert session.is_admin and accounts.session_is_admin(user, session)  # 合言葉を確かめて登録したので、最初から管理者（B3）
     other = await repos.create_user("second admin", "Second Admin", "en")
     await accounts.initialize_admins(repos)
     assert (await repos.get_user(other.id)).role == "admin"

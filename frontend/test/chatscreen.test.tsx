@@ -11,6 +11,8 @@ import { act, fireEvent, render as rtlRender, screen, waitFor, within } from "@t
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatScreen } from "../src/app/components/ChatScreen";
+import { DeleteToasts } from "../src/app/components/DeleteToasts";
+import { clearToasts } from "../src/app/lib/toasts";
 import { sendChatStream, type ChatStreamHandlers, type DonePayload } from "../src/app/lib/chat-stream";
 import { setCurrentLang } from "../src/app/lib/i18n";
 import { ApiError, getModel } from "../src/app/lib/api";
@@ -88,11 +90,11 @@ afterEach(() => {
 });
 
 describe("挨拶と入力バー", () => {
-  it("挨拶の下に、できることと対象外を1行で出す（14px）", async () => {
+  it("挨拶の下に、できることと対象外を1行で出す（0.875rem = 14px）", async () => {
     render(<ChatScreen onSend={vi.fn()} />);
     const scope = await screen.findByTestId("empty-scope");
     expect(scope).toHaveTextContent("宿泊・ほかの地域は対象外です");
-    expect(scope.style.fontSize).toBe("14px");
+    expect(scope.style.fontSize).toBe("0.875rem");
   });
 
   it("会話が無いときシステム名の挨拶とスターターと入力バーを出す", async () => {
@@ -273,7 +275,7 @@ describe("送信と応答", () => {
 
     type("こんにちは");
     fireEvent.click(getChatSend());
-    act(() => d.reject(new Error("サーバに接続できませんでした。")));
+    act(() => d.reject(new ApiError(0, null, "サーバに接続できませんでした。")));
 
     expect(await screen.findByText("サーバに接続できませんでした。")).toBeInTheDocument();
     expect(getChatInput()).not.toBeDisabled();
@@ -333,7 +335,7 @@ describe("送信と応答", () => {
     act(() => first.handlers?.onToolEnd?.({ id: "run-1", tool: "search_knowledge", hit_count: 3, no_hit: false, docs: [], elapsed_ms: 10 }));
     act(() => first.handlers?.onToken?.("丸池様は"));
     await screen.findByTestId("chat-streaming");
-    act(() => first.reject(new Error("切れました。")));
+    act(() => first.reject(new ApiError(0, null, "切れました。")));
     const oldThought = await screen.findByTestId("chat-thought");
     fireEvent.click(await screen.findByRole("button", { name: "もう一度送る" }));
     await waitFor(() => expect(onSend).toHaveBeenCalledTimes(2));
@@ -424,7 +426,7 @@ describe("送信と応答", () => {
     );
     act(() => d.handlers?.onToken?.("丸池様は"));
     await screen.findByTestId("chat-streaming");
-    act(() => d.reject(new Error("切れました。")));
+    act(() => d.reject(new ApiError(0, null, "切れました。")));
     await screen.findByText("切れました。");
     expect(await screen.findByTestId("chat-thought-text")).toHaveTextContent("調べた内容をまとめました");
     expect(screen.queryByTestId("chat-thinking-line")).toBeNull();
@@ -765,6 +767,65 @@ describe("会話の復元", () => {
     expect(screen.getByTestId("chat-message-user")).toHaveTextContent(detail().messages[0]!.content);
   });
 
+  it("返事のない自分の発話で終わる会話を読み直すと、中立の文と「もう一度送る」を戻す。再送は古い発話を取り消してから送る", async () => {
+    const unanswered = detail({ messages: [
+      { id: 1, role: "user", content: "丸池様ってどんなところ？", created_at: "", meta: {} },
+      { id: 2, role: "assistant", content: "湧水池です。", created_at: "", meta: {} },
+      { id: 3, role: "user", content: "ご飯はどこで食べる？", created_at: "", meta: {} },
+    ] });
+    const order: string[] = [];
+    const fetchMock = vi.fn(async (url: string) => { order.push(`fetch ${url}`); return new Response(JSON.stringify({ deleted: true }), { status: 200 }); });
+    vi.stubGlobal("fetch", fetchMock);
+    const onSend = vi.fn(async () => { order.push("send"); return { ...DONE, text: "答え" }; });
+    render(<ChatScreen onSend={onSend} loadLatest={vi.fn().mockResolvedValue(unanswered)} loadConversation={vi.fn().mockResolvedValue(unanswered)} />);
+    const retry = await screen.findByRole("button", { name: "もう一度送る" });
+    expect(screen.getByText("答えを受け取れませんでした。通信が不安定な可能性があります。もう一度送れます。")).toBeInTheDocument();
+    expect(retry.closest('[data-testid="chat-message-user"]')).toHaveTextContent("ご飯はどこで食べる？");
+    fireEvent.click(retry);
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
+    expect(order).toEqual(["fetch /conversations/12/cancel", "send"]);
+    expect(JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body))).toEqual({ message_id: 3 });
+    expect(screen.getAllByTestId("chat-message-user").filter(e => e.textContent?.includes("ご飯はどこで食べる？"))).toHaveLength(1);
+  });
+
+  it("再送を押した時点でサーバが生成中なら、取り消さず送らず、「返答を作っています」に戻す（生成中の発話を消さない）", async () => {
+    const unanswered = detail({ messages: [{ id: 3, role: "user", content: "ご飯はどこで食べる？", created_at: "", meta: {} }] });
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ deleted: true }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const onSend = vi.fn();
+    const loadConversation = vi.fn().mockResolvedValue({ ...unanswered, generating: true });
+    render(<ChatScreen onSend={onSend} loadLatest={vi.fn().mockResolvedValue(unanswered)} loadConversation={loadConversation} />);
+    fireEvent.click(await screen.findByRole("button", { name: "もう一度送る" }));
+    expect(await screen.findByText("返答を作っています")).toBeInTheDocument();
+    expect(onSend).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("最後が応答・プランの更新記録の会話では、再送の導線を出さない", async () => {
+    render(<ChatScreen onSend={vi.fn()} loadLatest={vi.fn().mockResolvedValue(detail())} />);
+    await screen.findByTestId("chat-message-assistant");
+    expect(screen.queryByRole("button", { name: "もう一度送る" })).not.toBeInTheDocument();
+  });
+
+  it("返事のない発話が生成中（generating）なら、失敗とは出さず「返答を作っています」を出し、数秒おきに読み直して返事を表示する", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const asking = detail({ messages: [{ id: 1, role: "user", content: "ご飯はどこで食べる？", created_at: "", meta: {} }], generating: true });
+    const answered = detail({ messages: [
+      { id: 1, role: "user", content: "ご飯はどこで食べる？", created_at: "", meta: {} },
+      { id: 2, role: "assistant", content: "象潟の食堂がおすすめです。", created_at: "", meta: {} },
+    ] });
+    const loadConversation = vi.fn().mockResolvedValueOnce(asking).mockResolvedValueOnce(asking).mockResolvedValue(answered);
+    render(<ChatScreen onSend={vi.fn()} initialConversationId={12} loadConversation={loadConversation} />);
+    expect(await screen.findByText("返答を作っています")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "もう一度送る" })).toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(3100); });
+    expect(screen.getByText("返答を作っています")).toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(3100); });
+    expect(await screen.findByText("象潟の食堂がおすすめです。")).toBeInTheDocument();
+    expect(screen.queryByText("返答を作っています")).toBeNull();
+    vi.useRealTimers();
+  });
+
   it("falls back to latest when the initial conversation returns null", async () => {
     const loadConversation = vi.fn().mockResolvedValue(null);
     const loadLatest = vi.fn().mockResolvedValue(detail());
@@ -773,6 +834,22 @@ describe("会話の復元", () => {
     await waitFor(() => expect(onConversation).toHaveBeenCalledWith(detail().conversation.id));
     expect(loadConversation).toHaveBeenCalledWith(7);
     expect(loadLatest).toHaveBeenCalledTimes(1);
+  });
+
+  it("古い会話 id が見つからず最新の会話に切り替わったときだけ、1 行のお知らせを出す", async () => {
+    render(<><ChatScreen onSend={vi.fn()} initialConversationId={7} loadConversation={vi.fn().mockResolvedValue(null)} loadLatest={vi.fn().mockResolvedValue(detail())} /><DeleteToasts /></>);
+    expect(await screen.findByText("その相談は見つかりませんでした。最新の相談を開きました")).toBeInTheDocument();
+  });
+
+  it("会話がまだ無い利用者（latest も 404）にも、id を渡さない起動にも、お知らせは出さない", async () => {
+    clearToasts();
+    const { unmount } = render(<><ChatScreen onSend={vi.fn()} initialConversationId={7} loadConversation={vi.fn().mockResolvedValue(null)} loadLatest={vi.fn().mockResolvedValue(null)} /><DeleteToasts /></>);
+    await waitFor(() => expect(screen.getByTestId("chat-input")).not.toBeDisabled());
+    expect(screen.queryByText("その相談は見つかりませんでした。最新の相談を開きました")).toBeNull();
+    unmount();
+    render(<><ChatScreen onSend={vi.fn()} loadLatest={vi.fn().mockResolvedValue(detail())} /><DeleteToasts /></>);
+    await screen.findByTestId("chat-message-assistant");
+    expect(screen.queryByText("その相談は見つかりませんでした。最新の相談を開きました")).toBeNull();
   });
 
   it("falls back to latest when the default initial loader receives HTTP 404", async () => {
@@ -1528,6 +1605,98 @@ vi.mock("../src/app/lib/api", async (importOriginal) => ({
   getModel: vi.fn().mockResolvedValue({ active: "detailed", switching: false, models: [] }),
 }));
 
+it.each([["ja", "質問や相談をどうぞ"], ["en", "Ask or plan your day"]] as const)("狭い幅（max-width: 640px）では 1 行に収まる短い案内文を出す（%s）", async (lang, short) => {
+  setCurrentLang(lang);
+  const original = window.matchMedia;
+  window.matchMedia = ((query: string) => ({ ...original(query), matches: query === "(max-width: 640px)" }));
+  try {
+    render(<ChatScreen onSend={vi.fn()} />);
+    await waitFor(() => expect(getChatInput()).toHaveAttribute("placeholder", short));
+  } finally {
+    window.matchMedia = original;
+  }
+});
+
+it("発話の上限（2000字）: 近づくと残り字数を出し、超えたら送れない", () => {
+  render(<ChatScreen onSend={vi.fn()} />);
+  type("あ".repeat(1500));
+  expect(screen.queryByTestId("chat-count")).toBeNull();
+  type("あ".repeat(1900));
+  expect(screen.getByTestId("chat-count")).toHaveTextContent("あと100字");
+  expect(getChatSend()).toBeEnabled();
+  type("あ".repeat(2005));
+  expect(screen.getByTestId("chat-count")).toHaveTextContent("5字超えています");
+  expect(getChatSend()).toBeDisabled();
+});
+
+it("サーバーが長すぎる発話を 413 で断ったら、失敗の吹き出しにせず、文を入力欄に戻して「長すぎます」を出す", async () => {
+  const onSend = vi.fn().mockRejectedValue(new ApiError(413, undefined, "サーバの文", "too_long"));
+  render(<ChatScreen onSend={onSend} />);
+  type("長い相談");
+  fireEvent.click(getChatSend());
+  expect(await screen.findByTestId("chat-too-long")).toHaveTextContent("長すぎます");
+  expect(getChatInput()).toHaveValue("長い相談");
+  expect(screen.queryByTestId("chat-message-user")).toBeNull();
+  expect(screen.queryByRole("button", { name: "もう一度送る" })).toBeNull();
+});
+
+it("長さが原因でない 422（NUL・孤立サロゲートなど）は「長すぎます」にせず、サーバの文を出して、文は入力欄に戻す", async () => {
+  const onSend = vi.fn().mockRejectedValue(new ApiError(422, undefined, "入力に使えない文字が含まれています", "validation_error"));
+  render(<ChatScreen onSend={onSend} />);
+  type("相談");
+  fireEvent.click(getChatSend());
+  expect(await screen.findByTestId("chat-rejected")).toHaveTextContent("入力に使えない文字が含まれています");
+  expect(screen.queryByTestId("chat-too-long")).toBeNull();
+  expect(getChatInput()).toHaveValue("相談");
+  expect(screen.queryByTestId("chat-message-user")).toBeNull();
+});
+
+it.each([["完了", false], ["エラー", true]] as const)("応答の%s後、入力欄へフォーカスが戻る", async (_label, fail) => {
+  const d = deferredSend();
+  render(<ChatScreen onSend={d.onSend} />);
+  type("相談");
+  fireEvent.click(getChatSend());
+  await waitFor(() => expect(getChatInput()).toBeDisabled());
+  await act(async () => { if (fail) d.reject(new ApiError(0, null, "切れました")); else d.resolve(); });
+  await waitFor(() => expect(getChatInput()).not.toBeDisabled());
+  expect(document.activeElement).toBe(getChatInput());
+});
+
+it("タッチ端末（pointer: coarse）では、ソフトキーボードが開いて応答が隠れるので、フォーカスを戻さない", async () => {
+  const original = window.matchMedia;
+  window.matchMedia = ((q: string) => ({ ...original(q), matches: q === "(pointer: coarse)" }));
+  try {
+    const d = deferredSend();
+    render(<ChatScreen onSend={d.onSend} />);
+    type("相談");
+    fireEvent.click(getChatSend());
+    await waitFor(() => expect(getChatInput()).toBeDisabled());
+    await act(async () => d.resolve());
+    await waitFor(() => expect(getChatInput()).not.toBeDisabled());
+    expect(document.activeElement).not.toBe(getChatInput());
+  } finally {
+    window.matchMedia = original;
+  }
+});
+
+it.each([["ja", "例：元滝まで何分？", "例：元滝伏流水までどれくらい歩く？"], ["en", "e.g. Mototaki walk?", "For example: How long is the walk to Mototaki Falls?"]] as const)("狭い幅では、聞く入口の案内文も 1 行に収まる短い文にする（%s）", async (lang, short, long) => {
+  setCurrentLang(lang);
+  const original = window.matchMedia;
+  const asNarrow = (narrow: boolean) => { window.matchMedia = ((query: string) => ({ ...original(query), matches: narrow && query === "(max-width: 640px)" })); };
+  try {
+    for (const [narrow, expected] of [[true, short], [false, long]] as const) {
+      asNarrow(narrow);
+      const { unmount } = render(<ChatScreen onSend={vi.fn()} />);
+      fireEvent.click(await screen.findByRole("button", { name: lang === "ja" ? /鳥海国定公園について聞く/ : /Ask about the park/ }));
+      await waitFor(() => expect(getChatInput()).toHaveAttribute("placeholder", expected));
+      unmount();
+    }
+  } finally {
+    window.matchMedia = original;
+    setCurrentLang("ja");
+  }
+});
+
 it.each(["ja", "en"] as const)("keeps the streamed no_plan reply instead of the first note (%s)", async lang => {
   setCurrentLang(lang);
   const send = deferredSend();
@@ -1578,6 +1747,24 @@ it.each(["settle", "stop", "reduce"] as const)("計画72: tokenを畳み終わ�
     await act(async () => d.resolve());
   }
   vi.useRealTimers();
+});
+
+it.each([["ja", "途中で止めたので、この返答は会話に残りません"], ["en", "You stopped this reply, so it won't be kept in the conversation."]] as const)("止めて途中までの返答を画面に残すとき、会話に残らないことを注記する (%s)", async (lang, note) => {
+  setCurrentLang(lang);
+  const d = deferredSend();
+  render(<ChatScreen onSend={d.onSend} />);
+  vi.useFakeTimers();
+  type("相談");
+  fireEvent.click(getChatSend());
+  act(() => {
+    d.handlers?.onToolStart?.({ id: "weather", tool: "weather", label: "" });
+    d.handlers?.onToken?.("受信済みの返事全文。");
+  });
+  await act(async () => fireEvent.click(screen.getByTestId("chat-stop")));
+  expect(screen.getByTestId("chat-message-assistant")).toHaveTextContent("受信済みの返事全文。");
+  expect(screen.getByTestId("chat-stopped-note")).toHaveTextContent(note);
+  vi.useRealTimers();
+  setCurrentLang("ja");
 });
 
 it("計画72: /planの返事とプランの札を畳み終わるまで保留する", async () => {

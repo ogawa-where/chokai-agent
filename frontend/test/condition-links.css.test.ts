@@ -5,7 +5,7 @@ const css = readFileSync(path.resolve(__dirname, "../src/styles/plan.css"), "utf
 const rule = (selector: string) => css.slice(css.indexOf(selector + " {")).split("}")[0];
 it("条件チップは丸い淡い面と44pxの操作領域を持つ", () => {
   const pill = rule(".condition-pill");
-  for (const declaration of ["min-height: 44px", "border-radius: 9999px", "border: none", "background: var(--accent-soft)", "color: var(--accent-soft-foreground)", "font-size: 15px", "max-width: 100%", "overflow-wrap: anywhere"])
+  for (const declaration of ["min-height: 44px", "border-radius: 9999px", "border: none", "background: var(--accent-soft)", "color: var(--accent-soft-foreground)", "font-size: 0.9375rem", "max-width: 100%", "overflow-wrap: anywhere"])
     expect(pill).toContain(declaration);
   expect(rule(".condition-pill:hover:not(:disabled)")).toContain("background: var(--condition-hover)");
   for (const selector of [".condition-pills, .plan-correction-list"]) {
@@ -16,7 +16,7 @@ it("条件チップは丸い淡い面と44pxの操作領域を持つ", () => {
 it("選択肢と操作は44pxの中立の枠ボタンにする", () => {
   for (const selector of [".plan-chip", ".plan-action"]) {
     const button = rule(selector);
-    for (const declaration of ["min-height: 44px", "border: 1px solid var(--input-border)", "background: var(--input-background)", "border-radius: 9999px", "font-size: 16px", "color: var(--foreground)"])
+    for (const declaration of ["min-height: 44px", "border: 1px solid var(--input-border)", "background: var(--input-background)", "border-radius: 9999px", "font-size: 1rem", "color: var(--foreground)"])
       expect(button).toContain(declaration);
   }
   for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
@@ -47,12 +47,12 @@ it("行程の行に上罫を残さず、注意とタブも丸くする", () => {
 
 it("計画89：条件の要約と一覧の行・案の切り替えは 14px 以上の文字と 44px 以上の当たり判定", () => {
   for (const [selector, declarations] of [
-    [".condition-line", ["min-height: 44px", "font-size: 14px", "border: none", "background: transparent"]],
-    [".condition-row", ["min-height: 54px", "font-size: 16px"]],
-    [".condition-row-value", ["font-size: 15px"]],
-    [".proposal-nav", ["font-size: 14px"]],
+    [".condition-line", ["min-height: 44px", "font-size: 0.875rem", "border: none", "background: transparent"]],
+    [".condition-row", ["min-height: 54px", "font-size: 1rem"]],
+    [".condition-row-value", ["font-size: 0.9375rem"]],
+    [".proposal-nav", ["font-size: 0.875rem"]],
     [".proposal-nav-arrow", ["min-width: 44px", "min-height: 44px", "border: none"]],
-    [".plan-text-button", ["min-height: 44px", "font-size: 14px", "border: none", "background: transparent"]],
+    [".plan-text-button", ["min-height: 44px", "font-size: 0.875rem", "border: none", "background: transparent"]],
   ] as const) for (const declaration of declarations) expect(rule(selector)).toContain(declaration);
   expect(css).not.toContain(".route-mode-row");
   expect(css).not.toContain(".conditions-heading");

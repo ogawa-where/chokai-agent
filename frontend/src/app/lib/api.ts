@@ -51,6 +51,24 @@ export class ApiError extends Error {
   }
 }
 
+/** message が辞書の文（利用者に見せてよい文）の例外。ブラウザの生のメッセージを持つ例外とは別にする。 */
+export class DisplayError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "DisplayError";
+  }
+}
+
+/**
+ * 利用者に見せる文。ApiError（サーバの文か辞書の文）と DisplayError だけ message を使い、
+ * それ以外（TypeError "network error"・SyntaxError など生の英語）は fallback にして、生の例外は console にだけ出す。
+ */
+export function displayText(e: unknown, fallback: string): string {
+  if ((e instanceof ApiError || e instanceof DisplayError) && e.message) return e.message;
+  console.error(e);
+  return fallback;
+}
+
 export function safeJson(text: string): unknown {
   try {
     return JSON.parse(text);

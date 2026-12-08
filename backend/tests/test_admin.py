@@ -47,8 +47,9 @@ def test_permissions_password_and_demotion(setup):
     client, repos, settings, state = setup
     assert client.get("/admin/users").status_code == 401
     assert register(client)["role"] == "admin"
-    assert not client.get("/auth/me").json()["is_admin"]
-    assert client.get("/admin/users").status_code == 403
+    # 合言葉つきで最初に登録した直後から、セッションは管理者として扱われる（次のログインを待たない。B3）
+    assert client.get("/auth/me").json()["is_admin"]
+    assert client.get("/admin/users").status_code == 200
     assert login(client, password=None).json()["detail"]["code"] == "password_required"
     assert login(client, password="wrong").json()["detail"]["code"] == "password_wrong"
     assert login(client).json()["is_admin"]

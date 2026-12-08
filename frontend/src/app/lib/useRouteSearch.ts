@@ -120,7 +120,7 @@ export function useRouteSearch(
       active = false;
     };
     // snapshot が変わるまでは同じ条件の要求を共有する。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- key が条件を代表する。onAuthError などを入れると、同じ条件の要求を取り直す
   }, [key, profile, enabled, planOrigin]);
   return {
     enabled,

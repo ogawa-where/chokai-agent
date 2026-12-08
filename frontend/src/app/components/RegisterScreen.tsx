@@ -57,14 +57,14 @@ export function RegisterScreen({
           void submit();
         }}
       >
-        <h1 className="text-foreground font-bold" style={{ fontSize: "24px" }}>
+        <h1 className="text-foreground font-bold" style={{ fontSize: "1.5rem" }}>
           {t("register.title")}
         </h1>
-        <p className="text-muted-foreground leading-[1.8]" style={{ fontSize: "14px" }}>
+        <p className="text-muted-foreground leading-[1.8]" style={{ fontSize: "0.875rem" }}>
           {t("register.lead")}
         </p>
         <label className="flex flex-col gap-2">
-          <span className="text-foreground" style={{ fontSize: "14px" }}>
+          <span className="text-foreground" style={{ fontSize: "0.875rem" }}>
             {t("register.name")}
           </span>
           <input
@@ -75,22 +75,22 @@ export function RegisterScreen({
             maxLength={MAX_NAME}
             autoComplete="nickname"
             className="input-pill disabled:opacity-60"
-            style={{ fontSize: "16px" }}
+            style={{ fontSize: "1rem" }}
           />
         </label>
         {passwordRequired && <label className="flex flex-col gap-2">
-          <span className="text-foreground" style={{ fontSize: "14px" }}>{t("login.password")}</span>
+          <span className="text-foreground" style={{ fontSize: "0.875rem" }}>{t("login.password")}</span>
           <input type="password" autoComplete="current-password" autoFocus value={password}
             onChange={(e) => setPassword(e.target.value)} disabled={pending} className="input-pill min-h-11" />
         </label>}
-        <p className="text-muted-foreground" style={{ fontSize: "14px" }}>
+        <p className="text-muted-foreground" style={{ fontSize: "0.875rem" }}>
           {t("register.help")}
         </p>
-        <p className="text-muted-foreground" style={{ fontSize: "14px" }}>
+        <p className="text-muted-foreground" style={{ fontSize: "0.875rem" }}>
           {t("register.research")}
         </p>
         {error && (
-          <p role="alert" className="text-destructive" style={{ fontSize: "14px" }}>
+          <p role="alert" className="text-destructive" style={{ fontSize: "0.875rem" }}>
             {error}
           </p>
         )}
@@ -98,7 +98,7 @@ export function RegisterScreen({
           type="submit"
           disabled={pending || !valid}
           className="min-h-11 rounded-full bg-primary text-primary-foreground px-4 py-3 disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
-          style={{ fontSize: "16px" }}
+          style={{ fontSize: "1rem" }}
         >
           <span role={pending ? "status" : undefined}>{t(pending ? "register.pending" : "register.submit")}</span>
         </button>
@@ -109,7 +109,7 @@ export function RegisterScreen({
             onLogin();
           }}
           className="plan-chip self-center inline-flex items-center px-4"
-          style={{ fontSize: "14px", minHeight: "44px" }}
+          style={{ fontSize: "0.875rem", minHeight: "44px" }}
         >
           {t("register.to_login")}
         </a>

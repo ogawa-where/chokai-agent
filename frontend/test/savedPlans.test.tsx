@@ -155,7 +155,7 @@ function hangingFetch() {
   );
   vi.stubGlobal("fetch", fetchMock);
   const fire = () =>
-    act(() => {
+    act(async () => {
       for (const c of controllers.splice(0))
         c.abort(new DOMException("signal timed out", "TimeoutError"));
     });
