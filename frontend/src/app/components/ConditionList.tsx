@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 // 条件は 1 行の要約で示し、押すと設定の一覧（縦の行）で直す（計画89。検索条件の要約バー→一覧の型）。
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getOrigins } from "../lib/route";
-import { useLang } from "../lib/i18n";
+import { useLang, type TKey } from "../lib/i18n";
 import { INTEREST_TAGS, dateLabel, interestLabel, type PlanAction, type PlanPayload } from "../lib/plan";
 import type { RouteSearch } from "../lib/useRouteSearch";
 import { BottomSheet } from "./BottomSheet";
@@ -76,6 +76,11 @@ function useConditionValues(plan: PlanPayload, draft: Item[]) {
       return t("conditions.route_one_way", { a: start, b: placeName(destination) });
     return t(same ? "conditions.route_round" : "conditions.route_from", { v: start });
   };
+  // 体力の値（easy・normal・hard）。draft で変えていればそちら
+  const effortValue = (): "easy" | "normal" | "hard" | null => {
+    const v = draft.find(i => i.key === "effort")?.value ?? plan.plan_state.conditions.effort?.value;
+    return v === "easy" || v === "normal" || v === "hard" ? v : null;
+  };
   const valueOf = (kind: ConditionKind) => {
     const group = GROUPS.find(g => g.kind === kind)!;
     const pending = draft.filter(i => group.keys.includes(i.key));
@@ -101,7 +106,11 @@ function useConditionValues(plan: PlanPayload, draft: Item[]) {
       ...pending.filter(i => !(i.key in FLAGS)).map(i => ({ key: i.key, label: draftLabel(i) })),
     ].sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key))
       .map(a => lang === "en" && a.key === "party_size" && /^\d+$/.test(a.label)
-        ? `${a.label} ${a.label === "1" ? "person" : "people"}` : shortValue(a.key, a.label));
+        ? `${a.label} ${a.label === "1" ? "person" : "people"}`
+        // サーバーは組んだときの言語で文を作る。画面の言語を切り替えても語が混ざらないよう、値から画面の辞書で出す
+        : lang === "ja" && a.key === "party_size" && /^\d+$/.test(a.label) ? t("conditions.people", { n: Number(a.label) })
+        : a.key === "effort" && effortValue() ? t(`conditions.${effortValue()}` as TKey)
+        : shortValue(a.key, a.label));
     if (kind === "party")
       labels.push(...(Object.keys(FLAGS) as (keyof typeof FLAGS)[])
         .filter(k => (draft.find(i => i.key === k)?.value ?? plan.plan_state.conditions[k]?.value) === true)
