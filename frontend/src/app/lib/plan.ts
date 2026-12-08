@@ -385,6 +385,11 @@ export interface RouteOrigin {
   kind: string;
 }
 
+function isPlanResponse(value: unknown): value is PlanResponse {
+  const plan = (value as { plan?: unknown } | null | undefined)?.plan;
+  return typeof plan === "object" && plan !== null;
+}
+
 export interface PlanResponse {
   thought?: string | null;
   elapsed_ms?: number | null;
@@ -447,7 +452,9 @@ export async function postPlan(
   }
   if (!resp.ok)
     throw new ApiError(resp.status, payload, detailMessage(resp.status, payload));
-  const result = payload as PlanResponse;
+  // 200 でも本文が壊れていたら、あとで undefined を読んで落ちる前にここで止める
+  if (!isPlanResponse(payload)) throw new Error(t("err.stream_unreadable"));
+  const result = payload;
   return { ...result.plan, thought: result.thought, elapsed_ms: result.elapsed_ms, trace: result.trace, question_message: result.question_message, request_message: result.request_message, reply_message: result.reply_message, reply_highlights: result.reply_highlights ?? [] };
 }
 
