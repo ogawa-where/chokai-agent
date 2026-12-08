@@ -601,6 +601,10 @@ const DICT = {
     en: "For reference only. Check official sources for prices and services.",
   },
   "chat.account": { ja: "{name} さんのアカウント", en: "Account: {name}" },
+  "crash.title": { ja: "表示中に問題が起きました", en: "Something went wrong while showing this page" },
+  "crash.hint": { ja: "読み込み直すと直ることがあります。", en: "Reloading often fixes it." },
+  "crash.reload": { ja: "読み込み直す", en: "Reload" },
+  "crash.part": { ja: "この部分を表示できませんでした", en: "Couldn't show this part" },
   "chat.logout": { ja: "ログアウト", en: "Log out" },
   "chat.language": { ja: "表示の言語", en: "Language" },
   "chat.lang_failed": {
