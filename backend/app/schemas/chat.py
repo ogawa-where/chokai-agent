@@ -96,7 +96,7 @@ class ToolStartEvent(BaseModel):
     # scope_note が公園と無関係な話題（範囲外）と判定したとき。画面はこのときだけ「ご案内できる範囲かを確かめています」を出す
     out_of_scope: bool = False
     # プランの操作の足場の行（tool="_plan_action"）だけが持つ段の名前（planning/core/progress.py が流す）
-    planKey: str | None = None  # noqa: N815  # 画面が読む名前のまま
+    planKey: str | None = None  # 画面が読む名前のまま
 
 
 class ToolEndEvent(BaseModel):
