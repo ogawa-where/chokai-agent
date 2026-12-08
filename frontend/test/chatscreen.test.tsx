@@ -765,6 +765,33 @@ describe("会話の復元", () => {
     expect(screen.getByTestId("chat-message-user")).toHaveTextContent(detail().messages[0]!.content);
   });
 
+  it("返事のない自分の発話で終わる会話を読み直すと、中立の文と「もう一度送る」を戻す。再送は古い発話を取り消してから送る", async () => {
+    const unanswered = detail({ messages: [
+      { id: 1, role: "user", content: "丸池様ってどんなところ？", created_at: "", meta: {} },
+      { id: 2, role: "assistant", content: "湧水池です。", created_at: "", meta: {} },
+      { id: 3, role: "user", content: "ご飯はどこで食べる？", created_at: "", meta: {} },
+    ] });
+    const order: string[] = [];
+    const fetchMock = vi.fn(async (url: string) => { order.push(`fetch ${url}`); return new Response(JSON.stringify({ deleted: true }), { status: 200 }); });
+    vi.stubGlobal("fetch", fetchMock);
+    const onSend = vi.fn(async () => { order.push("send"); return { ...DONE, text: "答え" }; });
+    render(<ChatScreen onSend={onSend} loadLatest={vi.fn().mockResolvedValue(unanswered)} />);
+    const retry = await screen.findByRole("button", { name: "もう一度送る" });
+    expect(screen.getByText("答えを受け取れませんでした。通信が不安定な可能性があります。もう一度送れます。")).toBeInTheDocument();
+    expect(retry.closest('[data-testid="chat-message-user"]')).toHaveTextContent("ご飯はどこで食べる？");
+    fireEvent.click(retry);
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
+    expect(order).toEqual(["fetch /conversations/12/cancel", "send"]);
+    expect(JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body))).toEqual({ message_id: 3 });
+    expect(screen.getAllByTestId("chat-message-user").filter(e => e.textContent?.includes("ご飯はどこで食べる？"))).toHaveLength(1);
+  });
+
+  it("最後が応答・プランの更新記録の会話では、再送の導線を出さない", async () => {
+    render(<ChatScreen onSend={vi.fn()} loadLatest={vi.fn().mockResolvedValue(detail())} />);
+    await screen.findByTestId("chat-message-assistant");
+    expect(screen.queryByRole("button", { name: "もう一度送る" })).not.toBeInTheDocument();
+  });
+
   it("falls back to latest when the initial conversation returns null", async () => {
     const loadConversation = vi.fn().mockResolvedValue(null);
     const loadLatest = vi.fn().mockResolvedValue(detail());
