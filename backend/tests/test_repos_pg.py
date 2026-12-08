@@ -60,3 +60,63 @@ async def test_prepare_turn_concurrent_same_client_turn_id_keeps_one_turn(pg_rep
     assert sorted(type(x).__name__ for x in results) == ["TurnAlreadySent", "TurnPrep"], results
     assert isinstance(next(x for x in results if isinstance(x, Exception)), conversations.TurnAlreadySent)
     assert len(await r.list_conversations(u.id)) == 1
+
+
+async def test_concurrent_saves_from_different_conversations_keep_every_preference(pg_repos_committing: PgRepos):
+    """同じ利用者の別々の会話の保存を同時に流しても、各ターンが足した嗜好（learned の項目）が全部残る（読み直して当てる間、利用者の行で順番に通す）。"""
+    from app.schemas.plan import PlanPayload
+    from app.usecases.snapshot_store import save_snapshot
+    from app.usecases.state_merge import split_state
+    from tests.test_conversations import _payload
+
+    r = pg_repos_committing
+    u = await r.create_user("pref01", "P", "ja")
+    convs = [await r.create_conversation(u.id, str(i)) for i in range(12)]
+    base = split_state(_payload().plan_state)[0]
+
+    async def one(i: int):
+        payload: PlanPayload = _payload()
+        payload.plan_state.learned[f"k{i}"] = True
+        await save_snapshot(r, u.id, convs[i].id, payload, "chat", None, None, base_preferences=base)
+
+    await asyncio.gather(*(one(i) for i in range(12)))
+    assert set((await r.get_preferences(u.id))["learned"]) == {f"k{i}" for i in range(12)}
+
+
+async def test_every_preference_writer_mixed_concurrently_loses_nothing(pg_repos_committing: PgRepos):
+    """同じ利用者で、/chat の保存・/plan・登録・興味の設定を同時に流しても、各自が変えた嗜好が 1 つも消えない。"""
+    from datetime import UTC, datetime
+
+    from app.core.settings import Settings
+    from app.schemas.plan import PlanAction
+    from app.usecases import plan_action, saved_plans, user_preferences
+    from app.usecases.snapshot_store import save_snapshot
+    from app.usecases.state_merge import split_state
+    from tests.test_conversations import _payload
+
+    r = pg_repos_committing
+    u = await r.create_user("mix01", "M", "ja")
+    n = 10
+    convs = [await r.create_conversation(u.id, str(i)) for i in range(n * 2)]
+    ok = await save_snapshot(r, u.id, convs[0].id, _payload(), "chat", None, None)  # 登録する snapshot（登録は価値の嗜好を足す）
+    base = split_state(_payload().plan_state)[0]
+    tags = ["water", "food", "snow", "onsen"]
+
+    async def chat(i: int):
+        payload = _payload()
+        payload.plan_state.learned[f"c{i}"] = True
+        await save_snapshot(r, u.id, convs[i].id, payload, "chat", None, None, base_preferences=base)
+
+    async def plan(i: int):
+        action = PlanAction(kind="chip", chip_id=f"more:{tags[i % len(tags)]}")
+        await plan_action.apply_plan_action(r, u, convs[n + i].id, action, datetime.now(UTC), settings=Settings(intake_questions=False))
+
+    jobs = [chat(i) for i in range(n)] + [plan(i) for i in range(n)]
+    jobs += [saved_plans.save(r, u, convs[0].id, ok.id, datetime.now(UTC)),
+             user_preferences.set_onboarding_interests(r, u.id, ["mountain", "faith_history"])]
+    results = await asyncio.gather(*jobs, return_exceptions=True)
+    assert not [x for x in results if isinstance(x, Exception)], results
+    prefs = await r.get_preferences(u.id)
+    assert {f"c{i}" for i in range(n)} <= set(prefs["learned"])
+    assert set(tags) | {"mountain", "faith_history"} <= set(prefs["interests"])
+    assert prefs["values"], "登録（保存プラン）が足した価値の嗜好が消えた"

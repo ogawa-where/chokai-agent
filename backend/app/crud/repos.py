@@ -201,6 +201,10 @@ class Repos(Protocol):
         """利用者の嗜好の状態を上書きする（未保存なら作る）。"""
         ...
 
+    async def lock_preferences(self, user_id: int) -> None:
+        """利用者の行を SELECT ... FOR NO KEY UPDATE でトランザクションの終わりまでロックする（嗜好を読んでから書く処理の先頭で呼ぶ。別の保存と順番に通す）。トランザクションの外では何も保持しない。無い id は何もしない。"""
+        ...
+
     # --- conversations（会話） ---
     async def create_conversation(self, user_id: int, title: str) -> ConversationRow:
         """空の会話を作って返す（started_at と last_at は作成時刻）。"""

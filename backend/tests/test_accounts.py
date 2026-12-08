@@ -192,7 +192,7 @@ async def test_set_onboarding_interests_keeps_existing_preferences(repos):
         "dismissed": [{"id": "a1", "reason": "visited"}], "prompted_avoid": ["snow"]})
     await user_preferences.set_onboarding_interests(repos, user.id, ["water"])
     prefs = await user_preferences.get_preferences(repos, user.id)
-    assert prefs["interests"]["mountain"] == {"mean": -1.0, "n": 1.0, "status": "confirmed", "avoid": True, "evidence": None}  # evidence は計画15で足した項目
+    assert prefs["interests"]["mountain"] == {"mean": -1.0, "n": 1.0, "status": "confirmed", "avoid": True}  # 変えていない項目は保存のまま（書き直さない）
     assert prefs["interests"]["water"]["mean"] == 2.0
     assert prefs["dismissed"] == [{"id": "a1", "reason": "visited"}]
     assert prefs["prompted_avoid"] == ["snow"]

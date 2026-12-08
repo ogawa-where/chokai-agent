@@ -33,6 +33,14 @@ def _sqlstate(exc: BaseException | None) -> str | None:
     return None
 
 
+def describe_failure(exc: BaseException) -> str:
+    """ログの 1 行に入れる、失敗の要約（例外の型と、いちばん奥の原因の型だけ。SQLAlchemy の DBAPIError は orig をたどる。文面は SQL・値・発話を含みうるので入れない）。"""
+    root, seen = exc, 0
+    while (nxt := root.__cause__ or root.__context__ or getattr(root, "orig", None)) is not None and seen < 8:
+        root, seen = nxt, seen + 1
+    return type(exc).__name__ if root is exc else f"{type(exc).__name__} ({type(root).__name__})"
+
+
 def is_db_unavailable(exc: BaseException) -> bool:
     """保存先が（一時的に）使えない失敗か。接続・切断・起動中・接続数の上限・時間切れ・デッドロックは真。
     制約違反・データの誤り・プログラムの誤り・一般の OSError は偽（500 のまま見せる）。"""
