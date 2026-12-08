@@ -346,6 +346,7 @@ export function ChatScreen({
   // 生成中（別タブ・送信直後の再読み込み）の発話は、数秒おきに会話を読み直して、返事が来たら表示する。
   // タブが見えない間は読まない。約 2 分で打ち切り、そのときは返事が来なかった発話として再送を出す。
   const working = messages.at(-1)?.working === true;
+  const resendCheckRef = useRef(false);
   const pollLatestRef = useRef({ loadConversation, onAuthError, planner });
   pollLatestRef.current = { loadConversation, onAuthError, planner };
   useEffect(() => {
@@ -516,6 +517,15 @@ export function ChatScreen({
   const submit = async (raw: string, retry?: ChatMessage) => {
     const text = raw.trim();
     if (!text || busy || abortRef.current || loadState !== "ready" || [...text].length > MAX_MESSAGE_CHARS) return;
+    // 再送の前に、まだサーバが生成中でないか確かめる。生成中に取り消すと、返事だけが残って発話が消える。
+    // 生成中なら再送せず「返答を作っています」に戻す（読み直しが返事を表示する）。
+    if (retry?.serverId != null && conversationId != null) {
+      if (resendCheckRef.current) return;
+      resendCheckRef.current = true;
+      const latest = await loadConversation(conversationId).catch(() => null);
+      resendCheckRef.current = false;
+      if (latest?.generating && mountedRef.current) { setMessages(restoredMessages(latest, { offerResend: true })); return; }
+    }
     setTooLong(false);
     setRevealRequest(null);
     const firstTurn = !messages.some((message) => message.role === "user");
