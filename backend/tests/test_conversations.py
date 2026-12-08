@@ -1588,3 +1588,44 @@ def test_undo_survives_an_unusable_visit_date_in_history(client, repos, scripted
     assert client.post("/plan", json={"conversation_id": conv_id, "action": {"kind": "chip", "chip_id": "more:water"}}).status_code == 200
     res = client.post("/plan", json={"conversation_id": conv_id, "action": {"kind": "undo"}})
     assert res.status_code == 200, res.text
+
+
+def test_conversation_detail_reports_whether_the_user_is_generating(client, repos):
+    from app.usecases.chat_limit import get_chat_limiter
+    _register(client)
+    user_id = next(iter(repos._users))
+    conv = client.post("/conversations").json()["conversation"]["id"]
+    other = client.post("/conversations").json()["conversation"]["id"]
+    assert client.get(f"/conversations/{conv}").json()["generating"] is False
+    lease = get_chat_limiter(0).reserve(user_id)
+    try:
+        assert client.get(f"/conversations/{conv}").json()["generating"] is True  # 生成中の会話が不明（/plan・準備中）なら、どの会話も true
+        lease.conversation_id = conv
+        assert client.get(f"/conversations/{conv}").json()["generating"] is True
+        assert client.get(f"/conversations/{other}").json()["generating"] is False  # 別の会話を生成中
+    finally:
+        lease.release()
+    assert client.get(f"/conversations/{conv}").json()["generating"] is False
+
+
+def test_nul_in_llm_output_is_stripped_before_save_and_stream(client, repos, scripted):
+    """B2: PostgreSQL の text は NUL（U+0000）を持てない。LLM の出力に混じっても、保存でターンが落ちない。"""
+    _calls, script = scripted
+    script.append([{"event": "token", "data": {"text": "あ\x00い"}}, {"event": "token", "data": {"text": "う\x00"}}, DONE])
+    _register(client)
+    res = client.post("/chat", json={"message": "こんにちは"})
+    assert "\\u0000" not in res.text and "\x00" not in res.text
+    conv_id = int(res.headers["x-conversation-id"])
+    msgs = asyncio_run(repos.list_messages(conv_id))
+    assert msgs[-1].content == "あいう"
+
+
+def test_nul_in_user_message_is_422(client, repos, scripted):
+    _register(client)
+    assert client.post("/chat", json={"message": "こん\x00にちは"}).status_code == 422
+
+
+def test_utf8str_rejects_nul_so_free_text_inputs_are_422(client, repos):
+    _register(client)
+    conv = client.post("/conversations").json()["conversation"]["id"]
+    assert client.patch(f"/conversations/{conv}", json={"title": "あ\x00い"}).status_code == 422

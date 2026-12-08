@@ -40,7 +40,7 @@ it("条件は丸チップ、行程の補助情報は14pxで示す", () => {
   expect(rule(plan, ".condition-pill")).toContain("border-radius: 9999px");
   expect(plan).not.toContain(".condition-estimated");
   const notes = rule(plan, ".itinerary-range, .itinerary-reason, .free-note");
-  expect(notes).toContain("font-size: 14px");
+  expect(notes).toContain("font-size: 0.875rem");
   expect(notes).toContain("font-weight: 500");
   expect(rule(plan, ".itinerary-range")).toContain("color: var(--muted-foreground)");
   expect(plan).toContain(".itinerary-reason { color: var(--body); }");
@@ -48,7 +48,7 @@ it("条件は丸チップ、行程の補助情報は14pxで示す", () => {
 });
 
 it("考えた内容は小さい見出しと縦線の散文で開閉する", () => {
-  expect(rule(thought, ".chat-thought")).toContain("font-size: 14px");
+  expect(rule(thought, ".chat-thought")).toContain("font-size: 0.875rem");
   expect(rule(thought, ".chat-thought summary")).toContain("cursor: pointer");
   for (const declaration of ["border-left: 2px solid var(--border)", "padding-left: 12px"]) expect(rule(thought, ".chat-thought p")).toContain(declaration);
 });

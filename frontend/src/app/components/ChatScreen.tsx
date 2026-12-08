@@ -4,7 +4,7 @@ import { keepHyphenated } from "../lib/nowrap";
 import { ProposalComparison } from "./ProposalComparison";
 import { VoiceInputButton } from "./VoiceInputButton";
 import { ModelBadge } from "./ModelBadge";
-import { ApiError } from "../lib/api";
+import { ApiError, displayText } from "../lib/api";
 import { originHereAction } from "../lib/geo";
 import { PlanChips } from "./PlanPanel";
 import { NoPlanDetails } from "./PlanItinerary";
@@ -66,6 +66,7 @@ import type {
 import { AuthError, setLangApi, type User } from "../lib/auth";
 import { useLang, type Lang } from "../lib/i18n";
 import {
+  cancelUnansweredMessage,
   createConversation,
   getLatestConversation,
   getConversation,
@@ -73,9 +74,10 @@ import {
   isPlanNote,
   type ConversationDetail,
 } from "../lib/conversations";
+import { showNotice } from "../lib/toasts";
 import { savePlan as defaultSavePlan, type SaveResult } from "../lib/savedPlans";
 import { postPlan as defaultPostPlan, cancelTurn, planUpdateNote, type PlanAction, type PlanPayload } from "../lib/plan";
-import { useIsDesktop, useIsWide } from "../lib/useIsDesktop";
+import { useIsDesktop, useIsNarrow, useIsWide } from "../lib/useIsDesktop";
 import { usePlan, type PostPlanFn } from "../lib/usePlan";
 import { useMobileDrawer } from "../lib/useMobileDrawer";
 import { useProposalList } from "../lib/useProposalList";
@@ -89,7 +91,10 @@ import {
   PlanSummaryCard,
   type PlanControls,
 } from "./PlanPanel";
-import { ToolTrace, planTraceEntries, type ToolTraceEntry } from "./ToolTrace";
+import { ToolTrace } from "./ToolTrace";
+import { COUNT_SHOWN_FROM, MAX_MESSAGE_CHARS } from "../lib/limits";
+import { PartErrorBoundary } from "./ErrorBoundary";
+import { planTraceEntries, type ToolTraceEntry } from "../lib/toolTrace";
 import { UserMenu } from "./UserMenu";
 import { GreetingBlock, LoadFailedBlock, ScrollBottomButton, StartersBlock } from "./ChatBlocks";
 import { restoredMessages, type ChatMessage } from "./chatMessages";
@@ -168,6 +173,8 @@ export function ChatScreen({
   const [refreshKey, setRefreshKey] = useState(0);
   const { drawerOpen, setDrawerOpen, menuRef, drawerRef } = useMobileDrawer();
   const [cancelNote, setCancelNote] = useState(false);
+  // サーバーが発話を断った（413・422）。文は入力欄へ戻してある。長さが原因（too_long・413）なら long、それ以外はサーバの文（辞書の文）
+  const [rejected, setRejected] = useState<{ long: boolean; text: string } | null>(null);
   const reconcileRef = useRef<(() => Promise<void>) | null>(null);
   const planner = usePlan(conversationId, postPlan);
   const [revealRequest, setRevealRequest] = useState<{ text: string; payload: PlanPayload; kind: RevealKind; rowCount: number; id: string } | null>(null);
@@ -205,6 +212,7 @@ export function ChatScreen({
   const [queuePosition, setQueuePosition] = useState<number | null>(null);
   const [toolTrace, setToolTrace] = useState<ToolTraceEntry[]>([]);
   const desktop = useIsDesktop();
+  const narrow = useIsNarrow();
   const wide = useIsWide();
   const [showScrollBottom, setShowScrollBottom] = useState(false);
   const [tailSpacerHeight, setTailSpacerHeight] = useState(0);
@@ -212,6 +220,8 @@ export function ChatScreen({
   // padding-bottom として実測で確保する（入力欄は打つほど伸びるので固定値では
   // 最終行が composer の下に隠れる）。
   const [composerInset, setComposerInset] = useState(DEFAULT_COMPOSER_INSET);
+  const composerInsetRef = useRef(composerInset);
+  composerInsetRef.current = composerInset;
   // 画面サイズ・ソフトキーボードでスクロール領域の高さが変わったら、末尾の
   // スペーサーを測り直すための再計算トリガー。
   const [viewportEpoch, setViewportEpoch] = useState(0);
@@ -298,16 +308,24 @@ export function ChatScreen({
       return;
     }
     let cancelled = false;
+    let fellBack = false;
     const restoration = selectedIdRef.current != null
-      ? loadConversation(selectedIdRef.current).then((detail) => detail ?? (cancelled ? null : loadLatest()))
+      ? loadConversation(selectedIdRef.current).then(async (detail) => {
+        if (detail || cancelled) return detail;
+        // 古い会話 id が無い（404）ときは最新の会話へ。切り替わったときだけ、そのことを 1 行で知らせる。
+        const latest = await loadLatest();
+        fellBack = latest != null;
+        return latest;
+      })
       : loadLatest();
     restoration.then(
       (detail) => {
         if (cancelled) return;
         setLoadState("ready");
         if (!detail || hasSubmittedRef.current) return;
+        if (fellBack) showNotice("chat.conversation_missing");
         setConversationTitle(detail.conversation.title);
-        setMessages(restoredMessages(detail));
+        setMessages(restoredMessages(detail, { offerResend: true }));
         setConversationId(detail.conversation.id);
         onConversation?.(detail.conversation.id);
         // plan.snapshot_id はサーバが会話の最新 snapshot の id を載せている（§5.1・M1）。
@@ -324,6 +342,33 @@ export function ChatScreen({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 起動時（と「再読み込み」）に1回だけ読む
   }, [loadEpoch]);
+
+  // 生成中（別タブ・送信直後の再読み込み）の発話は、数秒おきに会話を読み直して、返事が来たら表示する。
+  // タブが見えない間は読まない。約 2 分で打ち切り、そのときは返事が来なかった発話として再送を出す。
+  const working = messages.at(-1)?.working === true;
+  const resendCheckRef = useRef(false);
+  const pollLatestRef = useRef({ loadConversation, onAuthError, planner });
+  pollLatestRef.current = { loadConversation, onAuthError, planner };
+  useEffect(() => {
+    if (!working || conversationId === null) return;
+    let polls = 0;
+    let reading = false;
+    let stale = false; // 会話の切り替え・完了・アンマウントのあとに届いた古い応答で、今の画面を上書きしない
+    const timer = setInterval(() => {
+      if (document.hidden || reading) return;
+      reading = true;
+      polls += 1;
+      const latest = pollLatestRef.current;
+      void latest.loadConversation(conversationId).then((detail) => {
+        if (stale || !mountedRef.current || !detail) return;
+        setMessages(restoredMessages(polls >= 40 ? { ...detail, generating: false } : detail, { offerResend: true }));
+        if (detail.plan) latest.planner.receive(detail.plan);
+      }).catch((e: unknown) => {
+        if (!stale && e instanceof AuthError) latest.onAuthError?.();
+      }).finally(() => { reading = false; });
+    }, 3000);
+    return () => { stale = true; clearInterval(timer); };
+  }, [working, conversationId]);
 
   // 入力欄は打った分だけ伸びる（composer-input の max-height で頭打ち）。
   // 高さは中身にしか依存しないので、描画前に測って詰める。
@@ -345,6 +390,9 @@ export function ChatScreen({
         ?? (row && Array.from(container!.querySelectorAll<HTMLElement>('[data-testid="chat-message-assistant"], [data-testid="chat-plan-block"]')).find(el => Boolean(row.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)))
         ?? null;
   };
+  // 下のアンカー用の effect は messages などが変わったときだけ走らせたい。そこで呼ぶ 2 つの関数（毎回作り直される）は
+  // 依存に入れず、最新のものをこの ref から呼ぶ（入れると描画のたびに効果が走り、スクロールが毎回動く）。
+  const anchorFnsRef = useRef<{ pinLatestUser: () => void; animateAnchor: (container: HTMLElement, target: HTMLElement) => void } | null>(null);
   // アンカー済みの発話がヘッダー直下からずれていたら、スクロール位置だけ直す。
   const pinLatestUser = () => {
     const container = scrollContainerRef.current;
@@ -357,10 +405,9 @@ export function ChatScreen({
   useEffect(() => {
     const content = scrollContainerRef.current?.firstElementChild;
     if (!content || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(pinLatestUser);
+    const observer = new ResizeObserver(() => anchorFnsRef.current?.pinLatestUser());
     observer.observe(content);
     return () => observer.disconnect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- pinLatestUser は ref だけを読む
   }, [loadState]);
 
   // 最終ターンの下にスクロール余地を作ってから、送信した発話をヘッダー下へ
@@ -400,7 +447,7 @@ export function ChatScreen({
     spacerAdjustRunsRef.current = 0;
 
     if (!shouldAnchorUserRef.current) {
-      pinLatestUser();
+      anchorFnsRef.current?.pinLatestUser();
       return;
     }
     shouldAnchorUserRef.current = false;
@@ -417,7 +464,7 @@ export function ChatScreen({
     // ことがあるため、rAF で自前に動かす（約 380ms・ease-out）。利用者が
     // 触れたら止める。
     anchorAnimatingUntilRef.current = Date.now() + ANCHOR_DURATION_MS + 120;
-    animateAnchor(container, latestUser);
+    anchorFnsRef.current?.animateAnchor(container, latestUser);
   }, [
     composerInset,
     freeAnswer,
@@ -465,9 +512,21 @@ export function ChatScreen({
     frame = requestAnimationFrame(step);
   };
 
+  anchorFnsRef.current = { pinLatestUser, animateAnchor };
+
   const submit = async (raw: string, retry?: ChatMessage) => {
     const text = raw.trim();
-    if (!text || busy || abortRef.current || loadState !== "ready") return;
+    if (!text || busy || abortRef.current || loadState !== "ready" || [...text].length > MAX_MESSAGE_CHARS) return;
+    // 再送の前に、まだサーバが生成中でないか確かめる。生成中に取り消すと、返事だけが残って発話が消える。
+    // 生成中なら再送せず「返答を作っています」に戻す（読み直しが返事を表示する）。
+    if (retry?.serverId != null && conversationId != null) {
+      if (resendCheckRef.current) return;
+      resendCheckRef.current = true;
+      const latest = await loadConversation(conversationId).catch(() => null);
+      resendCheckRef.current = false;
+      if (latest?.generating && mountedRef.current) { setMessages(restoredMessages(latest, { offerResend: true })); return; }
+    }
+    setRejected(null);
     setRevealRequest(null);
     const firstTurn = !messages.some((message) => message.role === "user");
     anchorLatestUser();
@@ -505,6 +564,12 @@ export function ChatScreen({
     abortRef.current = controller;
     const isCurrentTurn = () => !controller.signal.aborted && turnRef.current?.clientTurnId === clientTurnId;
     try {
+      // 再読み込みで戻した発話の再送：サーバに返事のない古い発話が残っているので、先に取り消す
+      // （再送は新しい発話になるため、そのままだと同じ文が 2 つ並ぶ）。取り消せなくても送信は続ける。
+      if (retry?.serverId != null && conversationId != null) {
+        try { await cancelUnansweredMessage(conversationId, retry.serverId); }
+        catch (e) { if (e instanceof AuthError) throw e; }
+      }
       const done = await onSend(
         text,
         {
@@ -695,6 +760,14 @@ export function ChatScreen({
         }
         return;
       }
+      if (e instanceof ApiError && (e.code === "too_long" || e.status === 413 || e.status === 422)) {
+        // 断られた発話は失敗の吹き出しにしない。発話を取り下げ、文を入力欄へ戻して直せるようにする
+        setStreamingText(null);
+        setMessages((m) => retry ? m.map((item) => item === userMessage ? retry : item) : m.filter((item) => item !== userMessage));
+        setInput(raw);
+        setRejected({ long: e.code === "too_long" || e.status === 413, text: e.message });
+        return;
+      }
       if (e instanceof ApiError && e.code === "model_switching") {
         setModelRefresh(k => k + 1);
       }
@@ -715,7 +788,7 @@ export function ChatScreen({
         ...m.map(item => item === userMessage ? { ...item, failed: true } : item),
         {
           role: "assistant",
-          text: e instanceof Error && e.message ? e.message : t("chat.error"),
+          text: displayText(e, t("chat.error")),
           toolTrace: toolTraceRef.current,
           replayThought: true,
           failed: true,
@@ -762,7 +835,7 @@ export function ChatScreen({
       streamBufferRef.current = "";
       drainedRef.current?.();
       drainedRef.current = null;
-      setMessages(m => [...m, { role: "assistant", text: answerRef.current, toolTrace: toolTraceRef.current, hasPlan: planThisTurnRef.current }]);
+      setMessages(m => [...m, { role: "assistant", text: answerRef.current, toolTrace: toolTraceRef.current, hasPlan: planThisTurnRef.current, stopped: true }]);
       setStreamingText(null);
       setPending(false);
       setPlanThisTurn(false);
@@ -850,7 +923,7 @@ export function ChatScreen({
     if (!block || !box) return;
     // 上へは戻さない：プランの先頭が画面の下に隠れているときだけ、先頭が見えるところまで下へ送る。
     const top = block.getBoundingClientRect().top;
-    const visibleBottom = box.getBoundingClientRect().bottom - composerInset - 56;
+    const visibleBottom = box.getBoundingClientRect().bottom - composerInsetRef.current - 56;
     if (top > visibleBottom - 48) {
       block.scrollIntoView({
         behavior: resolveScrollBehavior(prefersReducedMotion()),
@@ -859,7 +932,7 @@ export function ChatScreen({
     }
   }, [messages]);
 
-  const handlePlanAction = useCallback(
+  const runPlanAction = useCallback(
     async (action: PlanAction, answer?: string) => {
       if (busy) return;
       if (action.kind === "chip" && action.chip_id === "origin:here") {
@@ -882,7 +955,7 @@ export function ChatScreen({
         if (!mountedRef.current || (quiet && !payload.request_message)) return;
         const text = payload.status === "ok" ? payload.reply_message
           : payload.status === "need_question" || payload.status === "need_experience" ? payload.question?.text
-          : payload.reply_message ?? payload.notes[0];
+          : payload.reply_message ?? payload.notes?.[0];
         const reply = payload.reply_message ?? (payload.status === "ok" && payload.proposal_no && payload.change_note ? "" : undefined);
         const revealId = createClientTurnId();
         // /chat のストリーミングと保存された会話は、この /plan の間合いに入れない。
@@ -918,9 +991,11 @@ export function ChatScreen({
         },
       );
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 依存は意図して絞っている（planner 全体を入れると描画のたびに関数が変わり、子へ渡す onAction も毎回変わる）
     [busy, planner.apply, planner.plan, onAuthError],
   );
+  // 子には「結果を待たない」関数として渡す（Promise を返す関数をイベントの props に渡さない）
+  const handlePlanAction = useCallback((action: PlanAction, answer?: string) => { void runPlanAction(action, answer); }, [runPlanAction]);
 
   // 「プランを見る」の開閉で会話のスクロール位置が動かないように、開くときの位置を覚えて閉じたら戻す
   // （実機 2026-10-21：戻ると 12 → 316 に動いた）。
@@ -1004,7 +1079,7 @@ export function ChatScreen({
   // --- 「このプランを登録」（§5.1。POST /plans/saved） ---------------------------
   // 今のプランの snapshot の id（サーバが送る plan はどれも snapshot_id を持つ。M1）。
   const currentSnapshotId = displayedPlan?.snapshot_id ?? null;
-  const { saveState, handleSave } = useSavePlan(conversationId, currentSnapshotId, savePlan, onAuthError, mountedRef, setRefreshKey);
+  const { saveState, handleSave, reset: resetSave } = useSavePlan(conversationId, currentSnapshotId, savePlan, onAuthError, mountedRef, setRefreshKey);
 
   const traceWaiting = revealRequest?.payload === plan && !settledPlan.has(revealRequest.id);
   const chatTraceWaiting = pending ? planThisTurn && !settledRows.has(messages.length) : messages.at(-1)?.hasPlan && messages.at(-1)?.replayThought && !settledRows.has(messages.length - 1);
@@ -1047,7 +1122,7 @@ export function ChatScreen({
   // 聞き返し（日付・出発時刻など）は、プランの区画が問いの文とチップを出す。同じ問いで始まる吹き出しは、
   // その問いの段落を除いた残り（同じターンの事実の段落。chat_turn は「説明文\n\n事実」でつなぐ）だけを出し、
   // 何も残らなければ吹き出しを出さない（スマホで同じ文が2回並ぶのを避ける。履歴の本文はそのまま。計画6 Task 6）。
-  const askInBlock = plan !== null && plan.status !== "ok" ? (plan.status === "need_question" ? plan.question?.text ?? "" : plan.notes[0] ?? "") : "";
+  const askInBlock = plan !== null && plan.status !== "ok" ? (plan.status === "need_question" ? plan.question?.text ?? "" : plan.notes?.[0] ?? "") : "";
   const cardQuestion = plan?.question && intake && messages[latestReply]?.text
     ? { ...plan.question, text: questionBody(plan.question), lead: "" } : plan?.question;
   const withoutAsk = (text: string): string => {
@@ -1061,6 +1136,17 @@ export function ChatScreen({
   const empty = !started && !pending;
   // 送信中か、最新の会話を読み終えていない間は入力できない。
   const inputLocked = busy || loadState !== "ready";
+  const inputChars = [...input].length;
+  // 応答の完了・エラー・409 のあと、入力欄へフォーカスを戻す（送信中は disabled でフォーカスが body に落ちる）。
+  // タッチ端末では戻さない（ソフトキーボードが開いて応答が隠れる）。
+  const wasBusyRef = useRef(false);
+  useEffect(() => {
+    if (wasBusyRef.current && !busy && !window.matchMedia?.("(pointer: coarse)").matches) {
+      const active = document.activeElement;
+      if (!active || active === document.body) inputRef.current?.focus({ preventScroll: true });
+    }
+    wasBusyRef.current = busy;
+  }, [busy]);
 
   // 入力欄は空の画面と会話中で共用する。
   const [modelRefresh, setModelRefresh] = useState(0);
@@ -1072,7 +1158,7 @@ export function ChatScreen({
           ref={inputRef}
           rows={1}
           value={input}
-          onChange={(e) => setInput(e.target.value)}
+          onChange={(e) => { setInput(e.target.value); setRejected(null); }}
           onKeyDown={(e) => {
             if (e.key !== "Enter" || e.shiftKey) return;
             // 日本語 IME の変換確定も Enter を投げる。ここで送信すると未変換の
@@ -1083,19 +1169,19 @@ export function ChatScreen({
             void submit(input);
           }}
           disabled={inputLocked}
-          placeholder={t(freeAnswer ? "chat.free_answer_placeholder" : askMode ? "chat.ask_placeholder" : "chat.placeholder")}
+          placeholder={t(freeAnswer ? (narrow ? "chat.free_answer_placeholder_short" : "chat.free_answer_placeholder") : askMode ? (narrow ? "chat.ask_placeholder_short" : "chat.ask_placeholder") : narrow ? "chat.placeholder_short" : "chat.placeholder")}
           aria-label={t("chat.placeholder")}
           data-testid="chat-input"
           className="composer-input disabled:opacity-60"
-          style={{ fontSize: "16px", lineHeight: 1.6 }}
+          style={{ fontSize: "1rem", lineHeight: 1.6 }}
         />
         <div className="composer-actions">
           {/* 実験では参加者のモデルを固定するので、選択肢は管理者にだけ見せる */}
           {user?.is_admin && <ModelBadge isAdmin refreshKey={modelRefresh} />}
           <VoiceInputButton disabled={inputLocked || pending} inputRef={inputRef} setInput={setInput} />
           <button
-            onClick={() => (pending || planner.busy) ? stop() : void submit(input)}
-            disabled={!pending && !planner.busy && (inputLocked || input.trim().length === 0)}
+            onClick={() => { if (pending || planner.busy) void stop(); else void submit(input); }}
+            disabled={!pending && !planner.busy && (inputLocked || input.trim().length === 0 || inputChars > MAX_MESSAGE_CHARS)}
             aria-label={t((pending || planner.busy) ? "chat.stop" : "chat.send")}
             data-testid={(pending || planner.busy) ? "chat-stop" : "chat-send"}
             className="composer-button bg-primary text-primary-foreground disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
@@ -1104,6 +1190,12 @@ export function ChatScreen({
           </button>
         </div>
       </div>
+      {rejected && <p data-testid={rejected.long ? "chat-too-long" : "chat-rejected"} role="alert" className="text-destructive" style={{ fontSize: "0.875rem" }}>{rejected.long ? t("chat.too_long", { max: MAX_MESSAGE_CHARS }) : rejected.text}</p>}
+      {inputChars >= COUNT_SHOWN_FROM && (
+        <p data-testid="chat-count" aria-live="polite" className={inputChars > MAX_MESSAGE_CHARS ? "text-destructive" : "text-muted-foreground"} style={{ fontSize: "0.875rem" }}>
+          {inputChars > MAX_MESSAGE_CHARS ? t("chat.count_over", { n: inputChars - MAX_MESSAGE_CHARS, max: MAX_MESSAGE_CHARS }) : t("chat.count_left", { n: MAX_MESSAGE_CHARS - inputChars })}
+        </p>
+      )}
     </>
   );
 
@@ -1128,7 +1220,7 @@ export function ChatScreen({
       planner.receive(payload);
       setRefreshKey(k => k + 1);
       hasSubmittedRef.current = true;
-      const text = payload.reply_message ?? payload.question?.text ?? payload.notes[0] ?? "";
+      const text = payload.reply_message ?? payload.question?.text ?? payload.notes?.[0] ?? "";
       setMessages([{ role: "assistant", text, hasPlan: true }]);
     } catch (e) {
       if (e instanceof AuthError) onAuthError?.();
@@ -1236,7 +1328,7 @@ export function ChatScreen({
       >
         {revealRequest && !messages.some(m => m.role === "assistant" && (m.toolTrace?.length || m.thought) && m.revealId === revealRequest.id) && <ToolTrace key={revealRequest.id} entries={planTrace} thought={plan.thought} elapsed_ms={plan.elapsed_ms} collapsed replay onSettled={() => setSettledPlan(ids => ids.has(revealRequest.id) ? ids : new Set([...ids, revealRequest.id]))} />}
         {!revealing && !chatTraceWaiting && <div className="contents">
-        {!revealRequest && !messages.some(m => m.role === "assistant" && (m.toolTrace?.length || m.thought) && (m.text === plan.question?.text || m.text === plan.reply_message || m.text === plan.notes[0])) && <ToolTrace entries={planTraceEntries(plan.trace)} thought={plan.thought} elapsed_ms={plan.elapsed_ms} collapsed />}
+        {!revealRequest && !messages.some(m => m.role === "assistant" && (m.toolTrace?.length || m.thought) && (m.text === plan.question?.text || m.text === plan.reply_message || m.text === plan.notes?.[0])) && <ToolTrace entries={planTraceEntries(plan.trace)} thought={plan.thought} elapsed_ms={plan.elapsed_ms} collapsed />}
         {/* 待たせるときは、チップが薄くなるだけでは分からない（実機の確認 2026-10-20）。 */}
         {planner.queuePosition != null && !pending && <ToolTrace entries={[]} queuePosition={planner.queuePosition} />}
         {showRebuilding && !pending && planner.queuePosition == null && (
@@ -1251,7 +1343,7 @@ export function ChatScreen({
         {plan.status === "ok" ? (
           <>
             {(!wide || plan.proposal_no) && !messages.some(m => m.proposalPlan && m.proposalPlan.snapshot_id === plan.snapshot_id) && (
-              <PlanSummaryCard animateRows={revealRequest?.payload === plan && revealRequest.kind === "plan" && !revealing} plan={plan} onOpen={() => openProposal(plan)} onAction={historical ? undefined : handlePlanAction} busy={planControls.busy} />
+              <PartErrorBoundary resetKey={`${conversationId}:${plan.snapshot_id}`}><PlanSummaryCard animateRows={revealRequest?.payload === plan && revealRequest.kind === "plan" && !revealing} plan={plan} onOpen={() => openProposal(plan)} onAction={historical ? undefined : handlePlanAction} busy={planControls.busy} /></PartErrorBoundary>
             )}
             {/* 案のカード（「プランを見る」）が出るプランでは、同じ意味の「プランを開く」は出さない（研究者 2026-11-06） */}
             {wide && !panelOpen && !plan.proposal_no && (
@@ -1265,13 +1357,13 @@ export function ChatScreen({
             )}
           </>
         ) : (
-          plan.status !== "no_plan" && plan.status !== "need_experience" && plan.status !== "need_question" && plan.notes.length > 0 && (
+          plan.status !== "no_plan" && plan.status !== "need_experience" && plan.status !== "need_question" && (plan.notes?.length ?? 0) > 0 && (
             <p
               className="bubble-assistant"
               aria-live={revealRequest?.payload === plan ? "polite" : undefined}
               data-testid="chat-plan-notes"
             >
-              {keepHyphenated(plan.notes.join(lang === "en" ? " " : "　"))}
+              {keepHyphenated((plan.notes ?? []).join(lang === "en" ? " " : "　"))}
             </p>
           )
         )}
@@ -1288,7 +1380,7 @@ export function ChatScreen({
         {guidedVisible && (plan.status === "ok" || plan.status === "need_question") && plan.question && <QuestionCard question={cardQuestion ?? plan.question} disabled={busy} onAction={handlePlanAction} onFreeAnswer={handleFreeAnswer} />}
         {!historical && !showPanel && <NewConversationSuggest controls={planControls} />}
         {planner.error && !showPanel && !overlayOpen && (
-          <p role="alert" className="text-destructive" style={{ fontSize: "14px" }}>
+          <p role="alert" className="text-destructive" style={{ fontSize: "0.875rem" }}>
             {planner.error}
           </p>
         )}
@@ -1324,7 +1416,7 @@ export function ChatScreen({
     setLoadState("loading");
     setLoadEpoch((k) => k + 1);
   };
-  const sidebar = <Sidebar isAdmin={user?.is_admin} onAdmin={() => navigate("/admin")} currentId={conversationId} busy={busy || loadState === "loading"} refreshKey={refreshKey} onCurrentTitle={setConversationTitle}
+  const sidebar = <Sidebar isAdmin={user?.is_admin} onAdmin={() => navigate("/admin")} currentId={conversationId} busy={busy || loadState === "loading"} refreshKey={refreshKey} onCurrentTitle={setConversationTitle} onAuthError={onAuthError} onSavedChanged={resetSave}
     onNew={() => void handleNewConversation()} onOpenConversation={openConversation}
     onOpenSaved={(id) => { if (busy || loadState === "loading") return; setDrawerOpen(false); onOpenPlans?.(id); }} />;
 
@@ -1344,7 +1436,7 @@ export function ChatScreen({
       >
         <header className="absolute top-0 left-0 right-0 z-20 h-14 flex items-center gap-2 px-2 bg-background">
           {desktop ? <span className="w-11 shrink-0" aria-hidden="true" /> : <button ref={menuRef} type="button" data-testid="sidebar-menu" aria-label={t("side.menu")} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)} className="shrink-0 min-h-[44px] min-w-[44px] rounded-full hover:bg-surface-soft text-xl">≡</button>}
-          <span className="flex-1 min-w-0 chat-header-title truncate whitespace-nowrap text-foreground text-center font-bold font-sans" style={{ fontSize: "16px" }}>
+          <span className="flex-1 min-w-0 chat-header-title truncate whitespace-nowrap text-foreground text-center font-bold font-sans text-[0.875rem] min-[360px]:text-[1rem]">
             {desktop ? conversationTitle || t("app.name_short") : t("app.name_short")}
           </span>
           <div
@@ -1414,7 +1506,7 @@ export function ChatScreen({
                 <div className="flex flex-col gap-4">
                   {(pending ? [...messages, { role: "assistant" as const, text: streamingText ?? "" }] : messages).map((m, i) => (
                     // 再送中の進行中の行は key を分ける。失敗した応答と同じ位置に来るため、そのままだと失敗側の状態（経過秒）を引き継ぐ。
-                    <div key={retrying && i === messages.length ? "retrying" : i} className="contents" ref={i === latestUser ? latestUserRef : undefined}>
+                    <PartErrorBoundary key={retrying && i === messages.length ? "retrying" : i} resetKey={`${conversationId}:${m.text.length}:${m.role}`}><div className="contents" ref={i === latestUser ? latestUserRef : undefined}>
                       {/* 過去ターンのトレースも畳んだまま残す（事後に辿れて価値がある）。 */}
                       {m.role === "assistant" && (i === messages.length || (m.toolTrace?.length ?? 0) > 0 || !!m.thought || m.replayThought) && (
                         <ToolTrace key={m.revealId} entries={i === messages.length ? toolTrace : m.toolTrace ?? []} queuePosition={i === messages.length ? queuePosition : null} answerStarted={i === messages.length && streamingText !== null} status={i === messages.length ? thinkingStatus : undefined} thought={i === messages.length ? liveThought.thought : m.thought} elapsed_ms={i === messages.length ? liveThought.elapsed_ms : m.elapsed_ms} collapsed={i !== messages.length} replay={m.replayThought} immediate={forceTrace && (i === messages.length || (!pending && i === messages.length - 1 && !m.revealId))} onSettled={() => {
@@ -1440,7 +1532,7 @@ export function ChatScreen({
                             m.role === "user" ? "bubble-user" : "bubble-assistant"
                           }
                           style={{
-                            fontSize: "16px",
+                            fontSize: "1rem",
                             lineHeight: 1.75,
                             scrollMarginTop: `${TOP_OFFSET}px`,
                           }}
@@ -1456,11 +1548,12 @@ export function ChatScreen({
                           )}
                         </div>
                       )}
+                      {m.stopped && <p data-testid="chat-stopped-note" role="status" className="text-muted-foreground" style={{ fontSize: "0.875rem" }}>{t("chat.stopped_unsaved")}</p>}
                       {m.finishReason === "budget" && (
                         <p
                           data-testid="chat-budget-note"
                           className="text-muted-foreground"
-                          style={{ fontSize: "14px" }}
+                          style={{ fontSize: "0.875rem" }}
                         >
                           {t("chat.budget")}
                         </p>
@@ -1471,13 +1564,13 @@ export function ChatScreen({
                           cards={m.cards}
                           busy={busy}
                           canAdd={(id) => !historical && plan?.status === "ok" && !plan.slots.some(s => s.activity_id === id)}
-                          onAdd={(action) => void handlePlanAction(action)}
+                          onAdd={handlePlanAction}
                         />
                       )}
                       {/* 案の札は当時の返答に残す。現在の条件・質問は最新のアンカーに置く。 */}
                       {m.proposalPlan?.status === "ok" && (m.proposalPlan.snapshot_id !== plan?.snapshot_id || (!revealing && !chatTraceWaiting)) && <PlanSummaryCard plan={m.proposalPlan} onOpen={() => openProposal(m.proposalPlan!)} {...(!historical && m.proposalPlan.snapshot_id === plan?.snapshot_id && planControls ? { onAction: handlePlanAction, busy: planControls.busy } : {})} />}
                       {i === planAnchor && !(pending && planThisTurn) && planBlock}
-                    </div>
+                    </div></PartErrorBoundary>
                   ))}
 
                   {/* 進行中のターンで届いたプラン（本文より先に届く：§7.1）。 */}
@@ -1510,7 +1603,7 @@ export function ChatScreen({
                 {started && (
                   <p
                     className="chat-disclaimer text-muted-foreground pt-1.5"
-                    style={{ fontSize: "14px" }}
+                    style={{ fontSize: "0.875rem" }}
                   >
                     {t("chat.disclaimer")}
                   </p>
@@ -1521,7 +1614,7 @@ export function ChatScreen({
         )}
       </div>
       {showPanel && (
-        <PlanPanel
+        <PartErrorBoundary resetKey={`${conversationId}:${currentSnapshotId}`}><PlanPanel
           controls={panelControls!}
           onClose={() => { setPanelOpen(false); setSelectedProposal(null); }}
           onSave={handleSave}
@@ -1529,10 +1622,10 @@ export function ChatScreen({
           snapshotId={currentSnapshotId}
           conversationId={conversationId}
           onAuthError={onAuthError}
-        />
+        /></PartErrorBoundary>
       )}
       {!wide && overlayOpen && panelReady && planControls && (
-        <PlanOverlay
+        <PartErrorBoundary resetKey={`${conversationId}:${currentSnapshotId}`}><PlanOverlay
           controls={panelControls!}
           onClose={() => { closeOverlay(); setSelectedProposal(null); }}
           onSave={handleSave}
@@ -1540,7 +1633,7 @@ export function ChatScreen({
           snapshotId={currentSnapshotId}
           conversationId={conversationId}
           onAuthError={onAuthError}
-        />
+        /></PartErrorBoundary>
       )}
     </div>
   );

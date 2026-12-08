@@ -89,7 +89,7 @@
     background: transparent;
     border: none;
     padding: 0;
-    font-size: 14px;
+    font-size: 0.875rem;
     color: var(--muted-foreground);
   }
 

@@ -17,19 +17,13 @@ import { loadVectorBasemap, webglAvailable, type ObstaclePoint, type VectorBasem
 import { t, useLang } from "../lib/i18n";
 import type { TimelineLeg } from "../lib/timeline";
 import type { LatLon, RouteLeg } from "../lib/plan";
+import { PIN_OVERLAP, PIN_SIZE, SAME_PLACE_METERS, distanceMeters, groupPixelPoints, pinName, type MapPoint } from "../lib/pinGroups";
+export type { MapPoint } from "../lib/pinGroups";
+
 
 // leaflet は UMD（CJS）。バンドラによって名前空間の下に default が付くので両方を受ける。
 const L: typeof LeafletNS =
   (LeafletNS as unknown as { default?: typeof LeafletNS }).default ?? LeafletNS;
-
-export interface MapPoint {
-  lunch?: boolean;
-  no: number;
-  lat: number;
-  lon: number;
-  title: string;
-  label: string;
-}
 
 interface PlanMapProps {
   onMapReady?: (map: LeafletNS.Map) => (() => void);
@@ -74,93 +68,13 @@ const gsiAttribution = () =>
 const OSM_ATTRIBUTION =
   '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors';
 
-/** 実質的に同じ座標の地点は1つのピンにまとめる（「1 | 3」）。重なって下の番号が隠れないように。 */
-const SAME_PLACE_METERS = 0.01;
-
-interface PinGroup {
-  lunch?: boolean;
-  nos: number[];
-  lat: number;
-  lon: number;
-  titles: string[];
-  label: string;
-}
-
-function distanceMeters(
-  a: { lat: number; lon: number },
-  b: { lat: number; lon: number },
-) {
-  const rad = Math.PI / 180;
-  const x = (b.lon - a.lon) * rad * Math.cos(((a.lat + b.lat) / 2) * rad);
-  const y = (b.lat - a.lat) * rad;
-  return Math.sqrt(x * x + y * y) * 6_371_000;
-}
-
-function groupPoints(points: MapPoint[]): PinGroup[] {
-  const groups: PinGroup[] = [];
-  for (const p of [...points].sort((a, b) => a.no - b.no)) {
-    const g = groups.find(
-      (x) => distanceMeters(x, p) < SAME_PLACE_METERS,
-    );
-    if (g) {
-      g.nos.push(p.no);
-      g.titles.push(p.title);
-      g.lunch ||= p.lunch;
-    } else {
-      groups.push({
-        lunch: p.lunch,
-        nos: [p.no],
-        lat: p.lat,
-        lon: p.lon,
-        titles: [p.title],
-        label: p.label,
-      });
-    }
-  }
-  return groups;
-}
-
-/** 同じ場所の札を、表示中の縮尺でも重ならないよう推移的にまとめる。 */
-export function groupPixelPoints(
-  points: MapPoint[],
-  project: (point: { lat: number; lon: number }) => { x: number; y: number },
-): PinGroup[] {
-  const groups = groupPoints(points);
-  const pixels = groups.map(project);
-  const parents = groups.map((_, i) => i);
-  const root = (i: number): number => parents[i] === i ? i : (parents[i] = root(parents[i]!));
-  for (let i = 0; i < groups.length; i++) {
-    for (let j = i + 1; j < groups.length; j++) {
-      // 重ねて並んだ札は、増えた幅の半分ずつも判定に含める。
-      const extraWidth = (groups[i]!.nos.length + groups[j]!.nos.length - 2) * ((PIN_SIZE - PIN_OVERLAP) / 2);
-      const dx = Math.max(0, Math.abs(pixels[i]!.x - pixels[j]!.x) - extraWidth);
-      if (Math.hypot(dx, pixels[i]!.y - pixels[j]!.y) <= 32)
-        parents[root(j)] = root(i);
-    }
-  }
-  const merged = new Map<number, PinGroup>();
-  groups.forEach((g, i) => {
-    const id = root(i);
-    const existing = merged.get(id);
-    if (existing) {
-      existing.nos.push(...g.nos);
-      existing.titles.push(...g.titles);
-      existing.lunch ||= g.lunch;
-    } else merged.set(id, { ...g, nos: [...g.nos], titles: [...g.titles] });
-  });
-  return [...merged.values()].map((g) => {
-    const entries = g.nos.map((no, i) => ({ no, title: g.titles[i]! })).sort((a, b) => a.no - b.no);
-    return { ...g, nos: entries.map((p) => p.no), titles: entries.map((p) => p.title) };
-  });
-}
-
-export function pinName(g: PinGroup) {
-  return g.nos.map((no, i) => `${no} ${g.titles[i]}`).join("、");
-}
-
 /** 出発地と同じ敷地（約 300m 以内。区間の「同じ場所」と同じ距離）の札は、Start の後ろに隠れないよう横に並べる。 */
 const BESIDE_ORIGIN_METERS = 300;
 const BESIDE_GAP = 4;
+
+function besideOriginOf(origin: { lat: number; lon: number } | null | undefined, p?: { lat: number; lon: number }) {
+  return !!(p && origin && distanceMeters(p, origin) <= BESIDE_ORIGIN_METERS);
+}
 
 function originIcon(beside = false) {
   return L.divIcon({
@@ -172,8 +86,6 @@ function originIcon(beside = false) {
   });
 }
 
-const PIN_SIZE = 30;
-const PIN_OVERLAP = 6;
 const PIN_HEIGHT = 38;
 
 const escapeAttr = (v: string) =>
@@ -247,6 +159,11 @@ export default function PlanMap({
   const markersRef = useRef(new Map<number, LeafletNS.Marker>());
   const pinNosRef = useRef(new Map<LeafletNS.Marker, number[]>());
   const onSelectRef = useRef(onSelect);
+  // 地図を作る effect（1 回だけ）が使う、最新の onMapReady と t（言語が変わると t は変わる）
+  const onMapReadyRef = useRef(onMapReady);
+  onMapReadyRef.current = onMapReady;
+  const tRef = useRef(t);
+  tRef.current = t;
   const clearRef = useRef(onClear);
   clearRef.current = onClear;
 
@@ -303,11 +220,11 @@ export default function PlanMap({
     // 地点の一部は OSM から取った座標（21編 §2.2）なので、ODbL の出典も常に出す。
     map.attributionControl.addAttribution(OSM_ATTRIBUTION);
     const removeAttribution = installMapAttribution(map, () =>
-      t("map.show_attribution"),
+      tRef.current("map.show_attribution"),
     );
     layerRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
-    const removeOverlay = onMapReady?.(map);
+    const removeOverlay = onMapReadyRef.current?.(map);
     setZoomContainer(map.zoomControl?.getContainer() ?? null);
     // 出発点を選んでいる間だけ、タップした点を返す（§6.3「地図をタップして選ぶ」）。
     map.on("click", (e: LeafletNS.LeafletMouseEvent) => {
@@ -404,7 +321,7 @@ export default function PlanMap({
     };
     basemapCleanupRef.current = cleanup;
     return cleanup;
-  }, [lang]);
+  }, [lang, t]); // t は lang が変わるときだけ変わる（useLang の useCallback）
 
   // 出発点を選んでいる間の印（十字のカーソル）。className に混ぜると React が class 属性を
   // 書き直して Leaflet の leaflet-container などを消し、タイルが出なくなるので、節に直接付け外しする。
@@ -423,6 +340,8 @@ export default function PlanMap({
     [legs],
   );
   const originKey = origin ? `${origin.lat},${origin.lon}` : "";
+  const originLat = origin?.lat;
+  const originLon = origin?.lon;
   const key =
     points.map((p) => `${p.no}:${p.lunch}:${p.lat},${p.lon}:${p.title}:${p.label}`).join("|") +
     `#${planLegs.map((l) => `${l.from_no}>${l.to_no}:${l.minutes}`).join("|")}#${showRoute}#${legsKey}#${originKey}#${lang}#${selectedLeg?.from_no}:${selectedLeg?.to_no}#${destination?.lat},${destination?.lon}`;
@@ -431,7 +350,8 @@ export default function PlanMap({
     obstaclesRef.current = [...points, ...(origin ? [origin] : []), ...(destination ? [destination] : [])]
       .map((p) => ({ lat: p.lat, lon: p.lon }));
     basemapRef.current?.setObstacles?.(obstaclesRef.current);
-  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- 点・出発・到着の中身は key が代表する
+  }, [key]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -588,7 +508,10 @@ export default function PlanMap({
   // 位置はこの地図の層だけに保持し、プランや通信には渡さない。
   const locationBoundsRef = useRef({ points, origin, destination, legs });
   locationBoundsRef.current = { points, origin, destination, legs };
-  const besideOrigin = (p?: { lat: number; lon: number }) => !!(p && origin && distanceMeters(p, origin) <= BESIDE_ORIGIN_METERS);
+  const besideOrigin = (p?: { lat: number; lon: number }) => besideOriginOf(origin, p);
+  // 点の中身を key が代表する effect（強調・フォーカス）が、依存に入れずに最新の値を読むための ref
+  const latestRef = useRef({ points, origin, destination, selectedLeg, activeNo });
+  latestRef.current = { points, origin, destination, selectedLeg, activeNo };
   useEffect(() => {
     const map = mapRef.current;
     if (!locating || !map) return;
@@ -648,16 +571,16 @@ export default function PlanMap({
   // B3：出発点が見えるところまで動かしたら、「全体を表示」は出さない。
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !originOutside || !origin) return;
+    if (!map || !originOutside || originLat === undefined || originLon === undefined) return;
     const check = () => {
       const bounds = map.getBounds?.();
-      if (bounds?.contains([origin.lat, origin.lon])) setOriginOutside(false);
+      if (bounds?.contains([originLat, originLon])) setOriginOutside(false);
     };
     map.on("moveend", check);
     return () => {
       map.off("moveend", check);
     };
-  }, [originOutside, originKey]);
+  }, [originOutside, originLat, originLon]);
 
   const showWhole = () => {
     const bounds = wholeBoundsRef.current;
@@ -680,6 +603,10 @@ export default function PlanMap({
     const map = mapRef.current;
     if (!map || points.length === 0) return;
     const pins = L.layerGroup().addTo(map);
+    // 後始末で使う要素・Map は、この effect の間は入れ替わらないのでここで控える
+    const container = containerRef.current;
+    const markers = markersRef.current;
+    const pinNos = pinNosRef.current;
     const titleOf = (no: number) => points.find((p) => p.no === no)?.title ?? "";
     const redraw = () => {
       // 作り直すとフォーカスのある札が消えるので、番号を控えて同じ札へ戻す（B9）。
@@ -729,16 +656,17 @@ export default function PlanMap({
     return () => {
       map.off("zoomend resize", redraw);
       // 選択の変化などで作り直すときも、フォーカスのある札を次の描き直しに引き継ぐ。
-      pendingFocusRef.current = focusedPinNo(containerRef.current) ?? pendingFocusRef.current;
+      pendingFocusRef.current = focusedPinNo(container) ?? pendingFocusRef.current;
       pins.remove();
-      markersRef.current.clear();
-      pinNosRef.current.clear();
+      markers.clear();
+      pinNos.clear();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 点の中身は key が代表する
   }, [key, selectedNo]);
 
   // 強調するピン。
   useEffect(() => {
+    const { points, origin, selectedLeg, activeNo } = latestRef.current;
     for (const [no, marker] of terminalMarkersRef.current)
       marker.setOpacity?.(
         activeNo != null ||
@@ -757,7 +685,7 @@ export default function PlanMap({
           points.filter((p) => p.lunch).map((p) => p.no),
           focus?.seq,
           (no) => points.find((p) => p.no === no)?.title ?? "",
-          besideOrigin(points.find((p) => p.no === nos[0])),
+          besideOriginOf(origin, points.find((p) => p.no === nos[0])),
         ),
       );
       marker.setZIndexOffset(active ? 1000 : 0);
@@ -773,6 +701,7 @@ export default function PlanMap({
 
   // カードを押したら、そのピンを中央へ。
   useEffect(() => {
+    const { points, origin, destination, selectedLeg } = latestRef.current;
     const hadFocus = previousFocus.current;
     previousFocus.current = focus;
     if (!focus) {

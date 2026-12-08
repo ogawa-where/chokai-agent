@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AuthError } from "./auth";
 import { getProposals, type Proposal } from "./conversations";
 import type { PlanPayload } from "./plan";
@@ -13,6 +13,9 @@ export function useProposalList(
   proposalNo: number | null | undefined,
   onAuthError?: () => void,
 ) {
+  // onAuthError は親が毎回作り直すことがある。依存に入れると取り直しになるので、最新のものを ref から呼ぶ
+  const onAuthErrorRef = useRef(onAuthError);
+  onAuthErrorRef.current = onAuthError;
   const [comparing, setComparing] = useState(false);
   const [proposals, setProposals] = useState<Proposal[]>([]);
   const [proposalsState, setProposalsState] = useState<"loading" | "ready" | "error">("loading");
@@ -28,7 +31,7 @@ export function useProposalList(
       if (active) { setProposals(rows); setProposalsState("ready"); }
     }).catch(e => {
       if (!active) return;
-      if (e instanceof AuthError) onAuthError?.();
+      if (e instanceof AuthError) onAuthErrorRef.current?.();
       else setProposalsState("error");
     });
     return () => { active = false; };

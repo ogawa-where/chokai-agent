@@ -50,7 +50,7 @@ export function UserMenu({
         ref={toggleRef}
         type="button"
         className="min-h-[44px] min-w-11 max-w-[30vw] truncate whitespace-nowrap px-2 font-[family-name:var(--font-sans)] text-muted-foreground rounded-full hover:bg-surface-soft"
-        style={{ fontSize: "14px" }}
+        style={{ fontSize: "0.875rem" }}
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         aria-label={t("chat.account", { name: user.display_name })}
@@ -66,7 +66,7 @@ export function UserMenu({
           data-testid="chat-user-menu-panel"
         >
           <div className="flex flex-col gap-0.5 text-muted-foreground" data-testid="chat-user">
-            <span className="whitespace-normal text-foreground" style={{ fontSize: "14px" }}>
+            <span className="whitespace-normal text-foreground" style={{ fontSize: "0.875rem" }}>
               {user.display_name}
             </span>
           </div>
@@ -105,7 +105,7 @@ export function UserMenu({
                       ? "border-primary bg-[var(--surface-cream-strong)] text-[var(--primary-active)]"
                       : "border-input-border bg-card text-foreground")
                   }
-                  style={{ fontSize: "14px", minHeight: "44px" }}
+                  style={{ fontSize: "0.875rem", minHeight: "44px" }}
                 >
                   {l.toUpperCase()}
                 </button>
@@ -113,7 +113,7 @@ export function UserMenu({
             ))}
           </div>
           {langFailed && (
-            <p role="alert" className="mt-1 text-destructive" style={{ fontSize: "14px" }}>
+            <p role="alert" className="mt-1 text-destructive" style={{ fontSize: "0.875rem" }}>
               {t("chat.lang_failed")}
             </p>
           )}
@@ -125,7 +125,7 @@ export function UserMenu({
                 onLogout();
               }}
               className="mt-2 min-h-[44px] w-full rounded-lg border border-input-border text-foreground"
-              style={{ fontSize: "14px" }}
+              style={{ fontSize: "0.875rem" }}
             >
               {t("chat.logout")}
             </button>

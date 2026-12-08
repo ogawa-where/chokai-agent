@@ -25,6 +25,7 @@ class ChatLease:
         self.user_id = user_id
         self.released = False
         self.active = False
+        self.conversation_id: int | None = None  # 分かった時点で /chat が入れる（生成中の会話の判定用。不明なら None）
         self.changed = asyncio.Event()
         self.deadline = monotonic() + limiter.timeout
 
@@ -63,6 +64,7 @@ class ChatLease:
             return
         self.released = True
         self.limiter.users.remove(self.user_id)
+        self.limiter.leases.pop(self.user_id, None)
         if self.active:
             self.limiter.running -= 1
         else:
@@ -78,6 +80,7 @@ class ChatLimiter:
         self.timeout = timeout
         self.running = 0
         self.users: set[int] = set()
+        self.leases: dict[int, ChatLease] = {}
         self.waiters: list[ChatLease] = []
 
     def wake(self):
@@ -89,11 +92,21 @@ class ChatLimiter:
         for lease in self.waiters:
             lease.changed.set()
 
+    def is_generating(self, user_id, conversation_id: int | None = None) -> bool:
+        """その利用者の生成（待機を含む）が進行中か（reserve から release まで）。
+
+        生成枠は利用者単位。生成中の会話が分かっていて conversation_id と違えば False（別の会話を生成中）。
+        分からない（/plan・会話の準備中）ときは True。
+        """
+        lease = self.leases.get(user_id)
+        return lease is not None and (conversation_id is None or lease.conversation_id in (None, conversation_id))
+
     def reserve(self, user_id):
         if user_id in self.users:
             raise ChatBusy()
         self.users.add(user_id)
         lease = ChatLease(self, user_id)
+        self.leases[user_id] = lease
         self.waiters.append(lease)
         self.wake()
         return lease

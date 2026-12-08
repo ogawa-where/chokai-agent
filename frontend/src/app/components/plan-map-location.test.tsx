@@ -69,7 +69,7 @@ it("手動の拒否だけ一行通知してオフに戻し、5秒で消す", () 
   expect(screen.getByRole("status")).toHaveTextContent("現在地を取得できませんでした（位置情報の許可を確認）");
   expect(screen.getByRole("button", { name: "現在地を表示" })).toHaveAttribute("aria-pressed", "false");
   expect(geo.clearWatch).toHaveBeenCalledWith(42);
-  act(() => vi.advanceTimersByTime(5000)); expect(screen.queryByRole("status")).toBeNull();
+  act(() => { vi.advanceTimersByTime(5000); }); expect(screen.queryByRole("status")).toBeNull();
 });
 it("自動オンの取得失敗は静かにオフにする", () => {
   const geo = mockGeo(); render(<PlanMap points={points} autoLocate />); geo.fail();

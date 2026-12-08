@@ -3,19 +3,8 @@ import { AREA_IDS } from "../lib/areas";
 import { PlaceSearch } from "./PlaceSearch";
 import { originHereAction } from "../lib/geo";
 import { getOrigins } from "../lib/route";
+import { NOT_TRAILHEAD, sortOrigins } from "../lib/sortOrigins";
 
-// 出発地の並び：現在地（先頭の釦）→ 登山口 → 道の駅 → その他の主要な場所（研究者 2026-11-01）。
-// 中島台・獅子ヶ鼻湿原は登山口ではなく湿原の起点なので「その他」に回す
-const ORIGIN_KIND_ORDER = ["trailhead", "michinoeki", "facility", "office", "station"];
-const NOT_TRAILHEAD = new Set(["ORG-0017"]);
-export function sortOrigins<T extends { id: string; kind: string }>(list: T[]): T[] {
-  const rank = (o: T) => {
-    const kind = NOT_TRAILHEAD.has(o.id) ? "facility" : o.kind;
-    const i = ORIGIN_KIND_ORDER.indexOf(kind);
-    return i < 0 ? ORIGIN_KIND_ORDER.length : i;
-  };
-  return list.map((o, i) => [o, i] as const).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([o]) => o);
-}
 import type { RouteOrigin } from "../lib/plan";
 import { dateAnswer, timeAnswer } from "../lib/intakeAnswer";
 import { useEffect, useState } from "react";
@@ -213,13 +202,13 @@ export function ConditionForm({
       </div>}
       {kind === "origin" && <>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="plan-chip min-h-11 px-3 py-2" aria-pressed={String(values.origin).startsWith("here:")} onClick={async () => {
+          <button type="button" className="plan-chip min-h-11 px-3 py-2" aria-pressed={String(values.origin).startsWith("here:")} onClick={() => { void (async () => {
             setLocating(true);
             const action = await originHereAction();
             setLocating(false);
             if (action.kind === "set_condition") { set("origin", action.value); }
             else { onAction(action, t("origin.answer")); onClose(); }
-          }}>{t("conditions.here")}</button>
+          })(); }}>{t("conditions.here")}</button>
           {sortOrigins(origins.filter(o => o.kind === "michinoeki" || (o.kind === "trailhead" && !NOT_TRAILHEAD.has(o.id)))).map(origin => option("origin", origin.id, origin.label.replace(/「.*?」|『.*?』/g, "").trim()))}
         </div>
         <PlaceSearch disabled={disabled} onSelect={p => set("origin", p.id)} />

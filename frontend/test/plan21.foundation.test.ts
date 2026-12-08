@@ -28,7 +28,7 @@ it.each([root, dark, osDark].map((css, i) => [i, css] as const))("新しい面�
 });
 
 it("Zen Maru Gothic の3ウェイトをswapで読み込み、本文と操作の既定は500", () => {
-  expect(read("styles/fonts.css")).toContain("family=Zen+Maru+Gothic:wght@400;500;700&display=swap");
+  expect(readFileSync(path.join(__dirname, "../index.html"), "utf8")).toContain("family=Zen+Maru+Gothic:wght@400;500;700&display=swap");
   expect(tokens(root)["--font-sans"]).toBe('"Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif');
   expect(tokens(root)["--font-weight-normal"]).toBe("500");
   expect(tokens(root)["--font-weight-medium"]).toBe("700");

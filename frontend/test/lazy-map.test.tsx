@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { createLazyMap } from "../src/app/components/LazyPlanMap";
+import { createLazyMap } from "../src/app/lib/lazyMap";
 import { setCurrentLang } from "../src/app/lib/i18n";
 
 afterEach(() => { setCurrentLang("ja"); vi.restoreAllMocks(); });
