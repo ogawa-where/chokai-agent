@@ -17,7 +17,7 @@ import { deviceHere } from "./geo";
 // {conversation_id, message, client_turn_id} で、履歴の切り詰めもサーバが行う。
 import { ApiError, API_BASE, detailMessage, errorCodeOf, safeJson, type ErrorCode } from "./api";
 import { AuthError } from "./auth";
-import { DICTIONARY, getLang, t, type TKey } from "./i18n";
+import { errorText, t } from "./i18n";
 import type { PlanPayload, PlanResponse } from "./plan";
 
 /** /chat の応答ヘッダ。conversation_id: null で送ったとき、サーバが作った会話の id が載る。 */
@@ -158,10 +158,7 @@ export const ERROR_CODE_HEADER = "X-Error-Code";
  * 知らない code・code が無いときはサーバの文のまま。
  */
 export function chatErrorText(code: string | null | undefined, serverText: string): string {
-  const key = `chat.err.${code ?? ""}`;
-  if (!code || !(key in DICTIONARY)) return serverText;
-  if (getLang() === "ja" && serverText && code !== "chat_busy" && code !== "chat_capacity") return serverText;
-  return t(key as TKey);
+  return errorText(code, serverText);
 }
 
 export interface TurnPayload { user_message_id: number; question_message?: string | null }
