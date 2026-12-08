@@ -275,7 +275,7 @@ describe("送信と応答", () => {
 
     type("こんにちは");
     fireEvent.click(getChatSend());
-    act(() => d.reject(new Error("サーバに接続できませんでした。")));
+    act(() => d.reject(new ApiError(0, null, "サーバに接続できませんでした。")));
 
     expect(await screen.findByText("サーバに接続できませんでした。")).toBeInTheDocument();
     expect(getChatInput()).not.toBeDisabled();
@@ -335,7 +335,7 @@ describe("送信と応答", () => {
     act(() => first.handlers?.onToolEnd?.({ id: "run-1", tool: "search_knowledge", hit_count: 3, no_hit: false, docs: [], elapsed_ms: 10 }));
     act(() => first.handlers?.onToken?.("丸池様は"));
     await screen.findByTestId("chat-streaming");
-    act(() => first.reject(new Error("切れました。")));
+    act(() => first.reject(new ApiError(0, null, "切れました。")));
     const oldThought = await screen.findByTestId("chat-thought");
     fireEvent.click(await screen.findByRole("button", { name: "もう一度送る" }));
     await waitFor(() => expect(onSend).toHaveBeenCalledTimes(2));
@@ -426,7 +426,7 @@ describe("送信と応答", () => {
     );
     act(() => d.handlers?.onToken?.("丸池様は"));
     await screen.findByTestId("chat-streaming");
-    act(() => d.reject(new Error("切れました。")));
+    act(() => d.reject(new ApiError(0, null, "切れました。")));
     await screen.findByText("切れました。");
     expect(await screen.findByTestId("chat-thought-text")).toHaveTextContent("調べた内容をまとめました");
     expect(screen.queryByTestId("chat-thinking-line")).toBeNull();

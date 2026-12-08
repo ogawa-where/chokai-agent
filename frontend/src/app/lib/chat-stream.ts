@@ -15,7 +15,7 @@ import { deviceHere } from "./geo";
 // 会話の履歴とプランの状態はサーバが持つ（spec
 // docs/superpowers/specs/2026-10-17-field-experiment-design.md §4）。送るのは
 // {conversation_id, message, client_turn_id} で、履歴の切り詰めもサーバが行う。
-import { ApiError, API_BASE, detailMessage, errorCodeOf, safeJson, type ErrorCode } from "./api";
+import { ApiError, DisplayError, API_BASE, detailMessage, errorCodeOf, safeJson, type ErrorCode } from "./api";
 import { AuthError } from "./auth";
 import { errorText, t } from "./i18n";
 import type { PlanPayload, PlanResponse } from "./plan";
@@ -225,7 +225,7 @@ export interface ChatStreamHandlers {
 }
 
 /** サーバが error イベントで打ち切ったときの例外。recoverable なら再送を促せる。 */
-export class ChatStreamError extends Error {
+export class ChatStreamError extends DisplayError {
   readonly recoverable: boolean;
   constructor(message: string, recoverable = false) {
     super(message);
@@ -290,7 +290,7 @@ export async function sendChatStream(
       t("err.stream_failed"),
     );
   }
-  if (!response.body) throw new Error(t("err.stream_unreadable"));
+  if (!response.body) throw new DisplayError(t("err.stream_unreadable"));
 
   // 新しい会話ならサーバが作った id をヘッダで受け取る（SSE のイベントは増やさない）。
   if (conversationId === null) {
@@ -303,7 +303,9 @@ export async function sendChatStream(
   const consume = (frame: string) => {
     const { name, data } = parseFrame(frame);
     if (!data) return;
-    const payload = JSON.parse(data) as Record<string, unknown>;
+    let payload: Record<string, unknown>;
+    try { payload = JSON.parse(data) as Record<string, unknown>; }
+    catch (cause) { console.error(cause); throw new ChatStreamError(t("err.stream_cut"), true); }
     // event: 行があればそれが正。無ければ data 側の type を見る（06編 §3.2 互換）。
     const type = name || (typeof payload.type === "string" ? payload.type : "");
     if (type === "queue") handlers.onQueue?.(typeof payload.position === "number" ? payload.position : null);
