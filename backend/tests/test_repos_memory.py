@@ -54,3 +54,22 @@ def test_outer_repos_inside_transaction_is_detected():
             await tx.get_user(user.id)
 
     asyncio.run(check())
+
+
+def test_conversation_list_returns_up_to_200_newest_first():
+    """会話の一覧は 50 件で切らない（上限は 200。docs/04 §1.3）。"""
+    from app.usecases import conversations
+
+    async def check():
+        repos = MemoryRepos()
+        user = await repos.create_user("a", "A", "ja")
+        ids = []
+        for i in range(205):
+            conv = await repos.create_conversation(user.id, str(i))
+            await repos.add_message(conv.id, "user", "hi", {})
+            ids.append(conv.id)
+        items = await conversations.list_conversation_items(repos, user)
+        assert len(items) == conversations.CONVERSATION_LIST_LIMIT == 200
+        assert items[0].id == ids[-1]
+
+    asyncio.run(check())
