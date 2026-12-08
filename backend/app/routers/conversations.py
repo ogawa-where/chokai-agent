@@ -31,6 +31,7 @@ from app.schemas.conversations import (
     ProposalOut,
 )
 from app.usecases import accounts, conversations
+from app.usecases.chat_limit import get_chat_limiter
 
 router = APIRouter(prefix="/conversations", tags=["conversations"], responses=errors(401, 503))
 
@@ -51,7 +52,9 @@ def _detail(conv: conversations.ConversationRow, messages: Sequence[conversation
 
 async def _load(user: accounts.UserRow, conversation_id: int) -> ConversationDetail:
     conv, messages, snap = await conversations.conversation_detail(get_repos(), user, conversation_id)
-    return _detail(conv, messages, snap)
+    out = _detail(conv, messages, snap)
+    out.generating = get_chat_limiter(0).is_generating(user.id)
+    return out
 
 
 @router.post("", response_model=ConversationDetail, status_code=201)

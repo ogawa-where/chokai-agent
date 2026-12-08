@@ -58,7 +58,8 @@ Stage 1 は `/chat`・`/health` の2つのみ。認証なし（非スコープ�
   "conversation": {"id": 12, "title": "...", "started_at": "...", "last_at": "..."},
   "messages": [{"id": 1, "role": "user", "content": "...", "created_at": "...", "meta": {...}}, ...],
   "plan": { ...PlanPayload... } | null,   // 最新 snapshot の payload（無ければ null）
-  "snapshot_id": 34 | null
+  "snapshot_id": 34 | null,
+  "generating": false         // その利用者の生成（/chat・/plan）が進行中か（利用者単位。POST /conversations は常に false）
 }
 ```
 

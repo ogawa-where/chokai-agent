@@ -1588,3 +1588,18 @@ def test_undo_survives_an_unusable_visit_date_in_history(client, repos, scripted
     assert client.post("/plan", json={"conversation_id": conv_id, "action": {"kind": "chip", "chip_id": "more:water"}}).status_code == 200
     res = client.post("/plan", json={"conversation_id": conv_id, "action": {"kind": "undo"}})
     assert res.status_code == 200, res.text
+
+
+def test_conversation_detail_reports_whether_the_user_is_generating(client, repos):
+    from app.usecases.chat_limit import get_chat_limiter
+    _register(client)
+    user_id = next(iter(repos._users))
+    conv = client.post("/conversations").json()["conversation"]["id"]
+    assert client.get(f"/conversations/{conv}").json()["generating"] is False
+    lease = get_chat_limiter(0).reserve(user_id)
+    try:
+        assert client.get(f"/conversations/{conv}").json()["generating"] is True
+        assert client.post("/conversations").json()["generating"] is False  # 新しい会話の応答は常に false
+    finally:
+        lease.release()
+    assert client.get(f"/conversations/{conv}").json()["generating"] is False
