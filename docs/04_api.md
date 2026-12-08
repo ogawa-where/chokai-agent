@@ -179,7 +179,7 @@ event: tool_start
 data: {"id": "tc_1", "tool": "search_knowledge", "label": "ナレッジを検索中: 獅子ヶ鼻湿原 冬期の入域", "queries": ["..."], "presearch": false}
                        ← presearch: 場所の書かれていない質問で、LLM より先にコードが候補の場所ごとに検索したとき true（§4.5-2）
 
-                       ← プランの操作の足場の行は tool="_plan_action"・planKey（段の名前）つき（label は空。DoneEvent・ToolStartEvent の型には無く、routers が足す）
+                       ← プランの操作の足場の行は tool="_plan_action"・planKey（段の名前）つき（label は空。`ToolStartEvent.planKey`）
 
 event: tool_end
 data: {"id": "tc_1", "tool": "search_knowledge", "hit_count": 5, "no_hit": false, "elapsed_ms": 240}
@@ -196,7 +196,7 @@ data: {"text": "…差し替え後の本文の全体…", "reasons": ["assertion
 event: done
 data: {"finish_reason": "stop", "citations": [{"doc": "04_主要景勝地.md", "heading_path": ["…"]}], "tool_calls": 2, "context_chars_used": 8400,
        "highlights": [{"start": 0, "end": 12, "kind": "answer", "text": "…"}], "thought": "…" | null, "elapsed_ms": 5300,
-       "cards": [{"kind": "weather", ...}, {"kind": "activity", ...}]}   // cards は作れたときだけ（`DoneEvent` の型には無く、routers/chat.py が足す。計画83）
+       "cards": [{"kind": "weather", ...}, {"kind": "activity", ...}]}   // cards は作れたときだけ（`DoneEvent.cards`。routers/chat.py が足す。計画83）
 
 event: error
 data: {"message": "AIサーバーに接続できませんでした。しばらくしてからお試しください。", "recoverable": false, "code": "llm_unreachable"}

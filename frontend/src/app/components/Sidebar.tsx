@@ -78,7 +78,7 @@ export function Sidebar({
         onRename={async (title) => { await changeSidebarItem(`/plans/saved/${item.id}`, "PATCH", { title }); changed(); }}
         onDelete={async () => {
           // 消す前に、どの snapshot の登録かを控える（消したあとは読めない。分からなければ null）
-          const snapshotId = await getSaved(item.id).then((d) => d.snapshot_id ?? null).catch(() => null);
+          const snapshotId = await getSaved(item.id).then((d) => d.snapshot_id).catch(() => null);
           await changeSidebarItem(`/plans/saved/${item.id}`, "DELETE"); onSavedChanged?.(snapshotId);
           showDeleted(async () => { await changeSidebarItem(`/plans/saved/${item.id}`, "PATCH", { restore: true }); onSavedChanged?.(snapshotId); changed(); }); changed(); }}>
         {item.slots_summary.join(" → ")}
