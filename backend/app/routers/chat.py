@@ -82,6 +82,10 @@ async def _sse_stream(repos: Repos, prep: turn_prep.TurnPrep, settings: Settings
         async with aclosing(stream):
             async for event in stream:
                 name, data = event["event"], event["data"]
+                if name in ("token", "answer_replace") and isinstance(data.get("text"), str) and "\x00" in data["text"]:
+                    # PostgreSQL の text は NUL（U+0000）を持てない。保存・配信の前に LLM の出力から取り除く
+                    data = {**data, "text": data["text"].replace("\x00", "")}
+                    event = {**event, "data": data}
                 try:
                     if name in ("intent_disagreement", "preference_adopted"):
                         await repos.add_event(prep.conversation.user_id, prep.conversation.id, name, data)
