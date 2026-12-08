@@ -173,7 +173,14 @@ class _ChatResponse(StreamingResponse):
             await background()
 
 
-@router.post("/chat", responses=errors(404, 409, 413, 422))
+def _chat_errors() -> dict[int | str, dict[str, Any]]:
+    """409 は 3 通り（detail の形が違う）なので、説明に書き分ける。"""
+    out = errors(404, 409, 413, 422)
+    out[409]["description"] = "chat_busy（detail は文字列）・turn_already_sent（文字列）・cancelled（detail は {code: cancelled}）"
+    return out
+
+
+@router.post("/chat", responses=_chat_errors())
 async def chat(payload: ChatRequest,
                user: CurrentUser) -> StreamingResponse:
     """チャット1ターン。未ログイン・バリデーション失敗・他人の会話・保存先の停止は SSE を開く前に返す（04編 §5）。"""
