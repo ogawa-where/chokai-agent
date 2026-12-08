@@ -43,9 +43,10 @@ export function useChatScroll(options: Options) {
   const composerInsetRef = useRef(composerInset);
   composerInsetRef.current = composerInset;
   const viewportEpoch = useViewportEpoch(scrollContainerRef, desktopEmptyLayout);
-  const showScrollBottom = useScrollBottomVisible(scrollContainerRef, { messages, pending, tailSpacerHeight, relayoutKey: desktopEmptyLayout });
 
+  // 分割前と同じ順（アンカーが動かしたあとに最下部ボタンを測る）。レイアウト効果は宣言の順に走る。
   useLatestUserAnchor({ ...options, latestUserRef, bottomRef, composerInset, tailSpacerHeight, setTailSpacerHeight, viewportEpoch });
+  const showScrollBottom = useScrollBottomVisible(scrollContainerRef, { messages, pending, tailSpacerHeight, relayoutKey: desktopEmptyLayout });
 
   // プランの操作で足した行の後ろへ移ったプランの先頭を、画面の下に隠れているときだけ見える位置まで送る。
   useEffect(() => {
