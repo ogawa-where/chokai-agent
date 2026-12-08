@@ -53,7 +53,8 @@ async def register(payload: RegisterRequest, response: Response, request: Reques
     except ValueError as exc:
         raise ApiError(409, t("auth.name_taken", lang), "name_taken") from exc
     _set_session_cookie(response, token)
-    return RegisterResponse(login_id=user.login_id, display_name=user.display_name, role=user.role)
+    return RegisterResponse(login_id=user.login_id, display_name=user.display_name, role=user.role,
+                            is_admin=await accounts.token_is_admin(get_repos(), user, token))
 
 
 @router.post("/login", response_model=MeResponse, responses=errors(401, 404, 422, 429, 503))

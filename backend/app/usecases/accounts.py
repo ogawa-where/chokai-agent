@@ -135,14 +135,16 @@ async def register(repos: Repos, display_name: str, lang: str, now: datetime, pa
     利用者・役割・セッションは 1 つのトランザクション（セッションが作れずに、登録だけ残って「名前が使われています」になる状態を残さない）。
     """
     key = name_key(display_name)
-    if key in admin_keys() and admin_enabled():
+    privileged = key in admin_keys() and admin_enabled()
+    if privileged:
         _check_admin_password(password, ip, key, lang)
     async with repos.transaction() as tx:
         user = await tx.create_user(key, display_name.strip(), lang)
         if user.login_id in admin_keys():
             await tx.set_user_role(user.id, "admin")
             user = await tx.get_user(user.id) or user
-        return user, await _start_session(tx, user, now)
+        # 合言葉を確かめて登録した管理者は、最初のセッションから管理者（登録の直後に /admin に入れる）
+        return user, await _start_session(tx, user, now, is_admin=privileged)
 
 
 async def login(repos: Repos, name: str, now: datetime, password: str | None = None, ip: str = "", lang: str = "ja") -> tuple[UserRow, str] | None:
