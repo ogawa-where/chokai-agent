@@ -1,5 +1,6 @@
 """表示中の行程についての条件・代案。資料にない設備は断言しない。"""
 import re
+from copy import deepcopy
 from datetime import date as Date
 from datetime import datetime
 
@@ -277,10 +278,110 @@ def _offer(shown, reply, choices, lang):
     return result
 
 
+def _trial(turn, settings, shown, data, lang, spec):
+    """編集の案を、依頼の実行経路とクリックの経路の両方で試す。2 つの結果が一致したときだけ案を採り、違えば今のプランのまま。"""
+    t = deepcopy(turn)
+    t.user_text = ''
+    result = run_plan_edit([from_spec(spec)], t, settings, user_text='proposal')
+
+    now = turn.now or datetime.now(JST)
+    clicked = run_edit(spec, turn.current_state(), shown, now, turn.weather or WeatherContext(fetched_at=now), data, lang).payload
+    return result if result.slots == clicked.slots and result.return_leg == clicked.return_leg else shown.model_copy(deep=True)
+
+
+def _lunch_options(turn, shown, data, old, text, lang, en, settings):
+    """お昼の希望（子ども・安い・座れる）に、行程に入る店を最大 3 つ並べる。入る店がなければお弁当を勧める。"""
+    child = bool(_CHILD.search(text))
+    def evidence(spot):
+        food = spot.food.get(lang, '')
+        relevant = re.search(r'子ども|子供|お子様|座敷|\b(?:kids?|children|child|tatami)\b' if child else r'安い|円|\b(?:cheap|yen|affordable)\b', food, re.I)
+        return food if relevant else ('The materials do not confirm child-friendly meals or seating.' if child and en else '子ども向けの食事や席は資料では確認できません。' if child else 'Prices are not confirmed in the materials.' if en else '値段は資料では確認できません。')
+    choices, details = [], []
+    spots = sorted(data.lunch_spots.values(), key=lambda s: (not bool(re.search(r'子ども|子供|お子様|座敷|kids?|children|child|tatami' if child else r'安い|円|cheap|yen|affordable', s.food.get(lang, ''), re.I)), s.id))
+    for spot in spots:
+        if spot.named_only:
+            continue
+        spec = EditSpec(op='lunch', target=spot.id)
+        candidate = _trial(turn, settings, shown, data, lang, spec)
+        row = next((r for r in candidate.slots if r.lunch and r.lunch.spot_id == spot.id), None)
+        if not row or candidate.status != 'ok' or not set(old) <= set(activities(candidate)):
+            continue
+
+        now = turn.now or datetime.now(JST)
+        ctx = PlanContext.build(data, candidate.plan_state, now, turn.weather or WeatherContext(fetched_at=now))
+        if not on_route(candidate, spot, ctx) or not lunch.spot_open(spot, ctx, minutes(row.start), minutes(row.end))[0]:
+            continue
+        name = spot.name.get(lang, spot.id)
+        choices.append((f'Lunch at {name}' if en else f'{name}でお昼にする', spec))
+        details.append(f'{name}: {evidence(spot)}')
+        if len(choices) == 3:
+            break
+    if choices:
+        reply = ('Reachable lunch options: ' if en else '今の行程に入るお昼の候補です。') + ' / '.join(details)
+    else:
+        reply = ('No restaurant lunch fits the travel and opening hours while keeping these stops. You can bring a packed lunch.' if en else '今の立ち寄りを残すと、移動と営業時間に合うお昼の店がありません。お弁当を持っていく形にできます。')
+        choices = [('Bring a packed lunch' if en else 'お弁当を持っていく', EditSpec(op='lunch', target='packed'))]
+    return _offer(shown, reply, choices, lang)
+
+
+def _rain_child_offer(turn, shown, data, old, lang, en, settings):
+    """雨で子ども連れのとき、屋内で子ども向けと資料で分かる体験への入れ替えを、2 つの経路で成立したものだけ案にする。"""
+    t = deepcopy(turn)
+    t.plan_state = turn.current_state().model_copy(deep=True)
+    t.plan_state.weather_mode = 'rain'
+    for act in data.activities.values():
+        age = act.raw.get('age_policy') or {}
+        child_evidence = re.search(r'子ども連れ可|子供向け|子ども向け|親子|children|kids', str(age) + str(act.raw.get('summary', {})), re.I)
+        if act.indoor_outdoor != 'indoor' or not child_evidence or act.id in old or act.id in {d.id for d in t.plan_state.dismissed}:
+            continue
+        for aid in old:
+            spec = EditSpec(op='replace', target=aid, with_id=act.id)
+            candidate = run_plan_edit([from_spec(spec)], deepcopy(t), settings, user_text='proposal')
+            if act.id in activities(candidate) and aid not in activities(candidate):
+                result = _offer(shown, (f'For rain and children, replace {title(old[aid], data, lang)} with {act.name(lang)}?' if en else f'雨でも子どもが楽しめるよう、屋内で子ども連れ可の{act.name(lang)}に替えますか？'), [('Replace' if en else '替える', spec)], lang)
+                result.plan_state.weather_mode = 'rain'
+
+                now = turn.now or datetime.now(JST)
+                clicked = run_edit(spec, result.plan_state, result, now, turn.weather or WeatherContext(fetched_at=now), data, lang).payload
+                if clicked.slots == candidate.slots:
+                    return result
+    return _offer(shown, ('I looked for indoor activities with documented child suitability, but none fit the ages, opening hours and travel in this plan. The plan stays as it is.' if en else '雨でも子どもが飽きない場所として、屋内で子ども向けと資料で分かる体験を探しましたが、対象年齢・営業・移動の条件に合うものがありませんでした。今のプランは変えていません。'), [], lang)
+
+
+def _earlier_return(turn, shown, data, old, lang, en, settings):
+    """時刻のない「早く」：滞在を縮める→最後の体験を外す→短い体験に替える、の順に帰着が早まる案を探す。"""
+    # 時刻のない「早く」は、1時間削れなくても実際に削れる滞在を先に試す。
+    for aid in reversed(old):
+        spec = EditSpec(op='shorten', target=aid)
+        candidate = _trial(turn, settings, shown, data, lang, spec)
+        if candidate.return_leg and minutes(candidate.return_leg.time) < minutes(shown.return_leg.time):
+            name = title(old[aid], data, lang)
+            candidate.change_note = (f'I shortened the visit to {name}. You would be back at {candidate.return_leg.time}.' if en else f'{name}の滞在を短くしました。帰着は{candidate.return_leg.time}です。')
+            return candidate
+    for aid in reversed(old):
+        spec = EditSpec(op='remove', target=aid)
+        candidate = _trial(turn, settings, shown, data, lang, spec)
+        if candidate.status == 'ok' and candidate.return_leg and aid not in activities(candidate) and minutes(candidate.return_leg.time) < minutes(shown.return_leg.time):
+            name = title(old[aid], data, lang)
+            reply = (f"I couldn't find a way to finish earlier without dropping {name}. Drop it? You would be back at {candidate.return_leg.time}." if en else f'早く帰るなら{name}を外すと、帰着は{candidate.return_leg.time}になります。外しますか？')
+            return _offer(shown, reply, [('Drop it' if en else '外す', spec)], lang)
+    # 唯一の体験を外すと空になる場合は、短い体験への置き換えも実行経路で確かめる。
+    if len(old) == 1:
+        aid = next(iter(old))
+        for act in sorted(data.activities.values(), key=lambda a: (a.dmax or 999, a.id)):
+            if act.id in old or act.id in {d.id for d in turn.current_state().dismissed}:
+                continue
+            spec = EditSpec(op='replace', target=aid, with_id=act.id, counts={p: int(old[aid].slot == p) for p in ('morning', 'afternoon')})
+            candidate = _trial(turn, settings, shown, data, lang, spec)
+            if candidate.status == 'ok' and act.id in activities(candidate) and aid not in activities(candidate) and candidate.return_leg and minutes(candidate.return_leg.time) < minutes(shown.return_leg.time):
+                name = title(old[aid], data, lang)
+                reply = (f"I couldn't find a way to finish earlier while keeping {name}. Replace it with {act.name(lang)}? You would be back at {candidate.return_leg.time}." if en else f'{name}をそのまま残すと早められません。{act.name(lang)}に替えると、帰着は{candidate.return_leg.time}になります。替えますか？')
+                return _offer(shown, reply, [('Replace' if en else '替える', spec)], lang)
+    return _offer(shown, ('No shorter stay or earlier return fits the opening hours and travel. The plan stays as it is.' if en else '滞在を短くする・最後の体験を外す・短い体験に替える方法を試しましたが、営業と移動の条件に合う早い帰着は見つかりませんでした。プランは変えていません。'), [], lang)
+
+
 def contextual_reply(turn, settings=None):
     """依頼の観点を保持し、受け入れ経路で成立した選択肢だけを返す。"""
-    from copy import deepcopy
-
     from app.catalog.activity_store import get_planning_data
     shown = turn.latest or turn.plan_payload
     if not shown or shown.status != 'ok':
@@ -289,98 +390,10 @@ def contextual_reply(turn, settings=None):
     en = lang == 'en'
     data = get_planning_data(settings)
     old = activities(shown)
-
-    def trial(spec):
-        t = deepcopy(turn)
-        t.user_text = ''
-        result = run_plan_edit([from_spec(spec)], t, settings, user_text='proposal')
-
-        now = turn.now or datetime.now(JST)
-        clicked = run_edit(spec, turn.current_state(), shown, now, turn.weather or WeatherContext(fetched_at=now), data, lang).payload
-        return result if result.slots == clicked.slots and result.return_leg == clicked.return_leg else shown.model_copy(deep=True)
-
     if _LUNCH.search(text) and re.search(r'子ども|子供|安い|やすい|座って|店で|\b(?:kids?|children|cheap|affordable|seated|restaurant)\b', text, re.I):
-        child = bool(_CHILD.search(text))
-        def evidence(spot):
-            food = spot.food.get(lang, '')
-            relevant = re.search(r'子ども|子供|お子様|座敷|\b(?:kids?|children|child|tatami)\b' if child else r'安い|円|\b(?:cheap|yen|affordable)\b', food, re.I)
-            return food if relevant else ('The materials do not confirm child-friendly meals or seating.' if child and en else '子ども向けの食事や席は資料では確認できません。' if child else 'Prices are not confirmed in the materials.' if en else '値段は資料では確認できません。')
-        choices, details = [], []
-        spots = sorted(data.lunch_spots.values(), key=lambda s: (not bool(re.search(r'子ども|子供|お子様|座敷|kids?|children|child|tatami' if child else r'安い|円|cheap|yen|affordable', s.food.get(lang, ''), re.I)), s.id))
-        for spot in spots:
-            if spot.named_only:
-                continue
-            spec = EditSpec(op='lunch', target=spot.id)
-            candidate = trial(spec)
-            row = next((r for r in candidate.slots if r.lunch and r.lunch.spot_id == spot.id), None)
-            if not row or candidate.status != 'ok' or not set(old) <= set(activities(candidate)):
-                continue
-
-            now = turn.now or datetime.now(JST)
-            ctx = PlanContext.build(data, candidate.plan_state, now, turn.weather or WeatherContext(fetched_at=now))
-            if not on_route(candidate, spot, ctx) or not lunch.spot_open(spot, ctx, minutes(row.start), minutes(row.end))[0]:
-                continue
-            name = spot.name.get(lang, spot.id)
-            choices.append((f'Lunch at {name}' if en else f'{name}でお昼にする', spec))
-            details.append(f'{name}: {evidence(spot)}')
-            if len(choices) == 3:
-                break
-        if choices:
-            reply = ('Reachable lunch options: ' if en else '今の行程に入るお昼の候補です。') + ' / '.join(details)
-        else:
-            reply = ('No restaurant lunch fits the travel and opening hours while keeping these stops. You can bring a packed lunch.' if en else '今の立ち寄りを残すと、移動と営業時間に合うお昼の店がありません。お弁当を持っていく形にできます。')
-            choices = [('Bring a packed lunch' if en else 'お弁当を持っていく', EditSpec(op='lunch', target='packed'))]
-        return _offer(shown, reply, choices, lang)
-
+        return _lunch_options(turn, shown, data, old, text, lang, en, settings)
     if _CHILD.search(text) and re.search(r'雨|屋内|\brain|indoors?\b', text, re.I):
-        t = deepcopy(turn)
-        t.plan_state = turn.current_state().model_copy(deep=True)
-        t.plan_state.weather_mode = 'rain'
-        for act in data.activities.values():
-            age = act.raw.get('age_policy') or {}
-            child_evidence = re.search(r'子ども連れ可|子供向け|子ども向け|親子|children|kids', str(age) + str(act.raw.get('summary', {})), re.I)
-            if act.indoor_outdoor != 'indoor' or not child_evidence or act.id in old or act.id in {d.id for d in t.plan_state.dismissed}:
-                continue
-            for aid in old:
-                spec = EditSpec(op='replace', target=aid, with_id=act.id)
-                candidate = run_plan_edit([from_spec(spec)], deepcopy(t), settings, user_text='proposal')
-                if act.id in activities(candidate) and aid not in activities(candidate):
-                    result = _offer(shown, (f'For rain and children, replace {title(old[aid], data, lang)} with {act.name(lang)}?' if en else f'雨でも子どもが楽しめるよう、屋内で子ども連れ可の{act.name(lang)}に替えますか？'), [('Replace' if en else '替える', spec)], lang)
-                    result.plan_state.weather_mode = 'rain'
-
-                    now = turn.now or datetime.now(JST)
-                    clicked = run_edit(spec, result.plan_state, result, now, turn.weather or WeatherContext(fetched_at=now), data, lang).payload
-                    if clicked.slots == candidate.slots:
-                        return result
-        return _offer(shown, ('I looked for indoor activities with documented child suitability, but none fit the ages, opening hours and travel in this plan. The plan stays as it is.' if en else '雨でも子どもが飽きない場所として、屋内で子ども向けと資料で分かる体験を探しましたが、対象年齢・営業・移動の条件に合うものがありませんでした。今のプランは変えていません。'), [], lang)
-
-    # 時刻のない「早く」は、1時間削れなくても実際に削れる滞在を先に試す。
+        return _rain_child_offer(turn, shown, data, old, lang, en, settings)
     if not re.search(r'\d|[０-９]', text) and re.search(r'早(?:め|く)(?:に)?(?:終わ|帰|切り上げ)|\b(?:finish|end|wrap up|get back|be back|head back)\s+(?:a bit |a little |much )?(?:earlier|sooner)\b', text, re.I):
-        for aid in reversed(old):
-            spec = EditSpec(op='shorten', target=aid)
-            candidate = trial(spec)
-            if candidate.return_leg and minutes(candidate.return_leg.time) < minutes(shown.return_leg.time):
-                name = title(old[aid], data, lang)
-                candidate.change_note = (f'I shortened the visit to {name}. You would be back at {candidate.return_leg.time}.' if en else f'{name}の滞在を短くしました。帰着は{candidate.return_leg.time}です。')
-                return candidate
-        for aid in reversed(old):
-            spec = EditSpec(op='remove', target=aid)
-            candidate = trial(spec)
-            if candidate.status == 'ok' and candidate.return_leg and aid not in activities(candidate) and minutes(candidate.return_leg.time) < minutes(shown.return_leg.time):
-                name = title(old[aid], data, lang)
-                reply = (f"I couldn't find a way to finish earlier without dropping {name}. Drop it? You would be back at {candidate.return_leg.time}." if en else f'早く帰るなら{name}を外すと、帰着は{candidate.return_leg.time}になります。外しますか？')
-                return _offer(shown, reply, [('Drop it' if en else '外す', spec)], lang)
-        # 唯一の体験を外すと空になる場合は、短い体験への置き換えも実行経路で確かめる。
-        if len(old) == 1:
-            aid = next(iter(old))
-            for act in sorted(data.activities.values(), key=lambda a: (a.dmax or 999, a.id)):
-                if act.id in old or act.id in {d.id for d in turn.current_state().dismissed}:
-                    continue
-                spec = EditSpec(op='replace', target=aid, with_id=act.id, counts={p: int(old[aid].slot == p) for p in ('morning', 'afternoon')})
-                candidate = trial(spec)
-                if candidate.status == 'ok' and act.id in activities(candidate) and aid not in activities(candidate) and candidate.return_leg and minutes(candidate.return_leg.time) < minutes(shown.return_leg.time):
-                    name = title(old[aid], data, lang)
-                    reply = (f"I couldn't find a way to finish earlier while keeping {name}. Replace it with {act.name(lang)}? You would be back at {candidate.return_leg.time}." if en else f'{name}をそのまま残すと早められません。{act.name(lang)}に替えると、帰着は{candidate.return_leg.time}になります。替えますか？')
-                    return _offer(shown, reply, [('Replace' if en else '替える', spec)], lang)
-        return _offer(shown, ('No shorter stay or earlier return fits the opening hours and travel. The plan stays as it is.' if en else '滞在を短くする・最後の体験を外す・短い体験に替える方法を試しましたが、営業と移動の条件に合う早い帰着は見つかりませんでした。プランは変えていません。'), [], lang)
+        return _earlier_return(turn, shown, data, old, lang, en, settings)
     return None
