@@ -1220,7 +1220,11 @@ body { font-variant-numeric: tabular-nums; }
 .route-pick-hint { position: absolute; top: 56px; left: 12px; right: 12px; z-index: 450; background: var(--card); padding: 8px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; }
 
 /* Read-only model information, beside the composer send control. */
-.composer-input { padding-right: 232px; }
+/* 右の余白はマイク＋送信の分（100px）。モデルの札を出す管理者のときだけ 232px 取る。 */
+.composer-input { padding-right: 100px; }
+.composer:has(.model-badge) .composer-input { padding-right: 232px; }
+/* 狭いカラムではプレースホルダを 1 行に収め、入りきらない分は省略記号で切る。 */
+.composer-input::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .composer-actions { align-items: center; gap: 4px; }
 .model-badge { position: relative; }
 .model-trigger { display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 6px; font-size: 14px; color: var(--muted-foreground); white-space: nowrap; }
@@ -1229,9 +1233,6 @@ body { font-variant-numeric: tabular-nums; }
 .model-inactive { opacity: .65; cursor: default; }
 .model-admin { display: flex; align-items: center; min-height: 44px; padding: 8px 12px; font-size: 14px; }
 .model-option:focus-visible, .model-trigger:focus-visible, .model-admin:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
-@media (max-width: 359px) {
-  .composer-input { padding-right: 100px; }
-}
 
 .route-segments { display: inline-flex; flex-shrink: 0; border: 1px solid var(--input-border); border-radius: 9999px; padding: 2px; background: var(--card); }
 .route-segments [role="radio"] { min-height: 44px; min-width: 52px; padding: 0 10px; border-radius: 9999px; font-size: 14px; color: var(--foreground); }
@@ -1240,7 +1241,7 @@ body { font-variant-numeric: tabular-nums; }
 /* スマホ：入力欄は 1 行の丸い枠で、マイクと送信は右端に並べる（ChatGPT / Claude と同じ型）。
    操作の列を下に置く 66px の余白は無くす。モデルの札（管理者だけ）は狭い画面では出さない。2026-11-05 */
 @media (max-width: 419px) {
-  .composer-input { padding-right: 100px; }
+  .composer:has(.model-badge) .composer-input { padding-right: 100px; }
   .composer .model-badge { display: none; }
 }
 .chat-disclaimer { text-align: center; }
