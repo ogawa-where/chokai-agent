@@ -96,6 +96,10 @@ sudo chown -R "$USER":"$USER" /var/www/chokai-agent
 
 これをしていないと、`frontend` の更新だけ sudo の `cp` を使う（スクリプトは固定のパスにしか sudo を使わず、入力をコマンドに混ぜない）。
 
+backend のイメージを作り直すときの依存は `backend/uv.lock` の版で固定されている（`backend/Dockerfile` が `uv export --frozen` で書き出す）。
+依存を変えたら、`cd backend && uv lock`（`uv lock --check` が通ること）で lock を更新して一緒にコミットし、`./deploy/update.sh backend` で作り直す。
+lock を更新しなければ、作り直しても依存の版は変わらない。
+
 変えたものごとの対応：
 
 | 変えたもの | やること | sudo |

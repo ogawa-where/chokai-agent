@@ -2,7 +2,7 @@
 #
 # 方針:
 #  - GPU は vLLM が専有する（03編 §1.2）。埋め込みは CPU（EMBED_DEVICE=cpu）で回すので、
-#    torch は **CPU ホイール**を入れる。pyproject/uv.lock のままだと linux では
+#    torch は **CPU ホイール**を入れる。uv.lock のまま入れると linux では
 #    cuda-toolkit 一式（数GB）を引くため、uv の `--torch-backend=cpu` で
 #    https://download.pytorch.org/whl/cpu から torch を取る。
 #    （検証: `uv pip compile --torch-backend=cpu backend/pyproject.toml` → torch==2.13.0+cpu、
@@ -31,10 +31,16 @@ RUN pip install --no-cache-dir "uv==${UV_VERSION}"
 WORKDIR /app
 
 # 依存だけ先に入れてレイヤをキャッシュする（アプリコードの変更で再インストールしない）
-COPY pyproject.toml ./
-RUN uv venv "$VIRTUAL_ENV" \
- && uv pip install --python "$VIRTUAL_ENV/bin/python" --torch-backend=cpu -r pyproject.toml \
- && rm -rf /root/.cache/uv
+# 版は uv.lock で固定する（pyproject の >= のままだと、作り直すたびに依存が変わる）。lock から全パッケージの版を書き出し、
+# CPU 版の torch に置き換わる cuda 系（nvidia-*・cuda-*・triton）だけ除く。torch は lock と同じ版の +cpu を
+# --torch-backend=cpu が取る。uv.lock を直したら（uv lock）イメージを作り直す。
+COPY pyproject.toml uv.lock ./
+RUN uv export --frozen --no-dev --no-emit-project --no-hashes --no-annotate -o /tmp/requirements.txt \
+ && grep -viE '^(nvidia-|cuda-|triton==)' /tmp/requirements.txt > /tmp/requirements-cpu.txt \
+ && uv venv "$VIRTUAL_ENV" \
+ && uv pip install --python "$VIRTUAL_ENV/bin/python" --torch-backend=cpu -r /tmp/requirements-cpu.txt \
+ && uv pip check --python "$VIRTUAL_ENV/bin/python" \
+ && rm -rf /root/.cache/uv /tmp/requirements.txt /tmp/requirements-cpu.txt
 
 COPY app ./app
 # DB の移行（起動時に app.core.startup.init_db が alembic upgrade head を流す）
