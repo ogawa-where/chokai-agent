@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.settings import Settings
-from app.core.startup import set_repos
+from app.core.startup import get_repos, set_repos
 from app.crud.repos_memory import MemoryRepos
 from app.main import create_app
 from app.usecases import accounts, llm_profile
@@ -29,6 +29,11 @@ def setup(monkeypatch):
 
 
 def register(client, name="haruka"):
+    """管理者の呼び名は合言葉が要る。/auth/register の API は合言葉を受けないので、管理者名は usecase で作ってセッションを引き継ぐ。"""
+    if accounts.name_key(name) in accounts.admin_keys() and accounts.admin_enabled():
+        user, token = asyncio.run(accounts.register(get_repos(), name, "ja", datetime.now(UTC), accounts.get_settings().admin_passphrase))
+        client.cookies.set("session", token)
+        return {"login_id": user.login_id, "role": user.role}
     response = client.post("/auth/register", json={"display_name": name})
     assert response.status_code == 200
     return response.json()
@@ -107,7 +112,7 @@ async def test_model_202_completion_and_saved_meta(setup):
 
     from app.usecases import conversations, turn_prep
     client, repos, settings, state = setup
-    user, _ = await accounts.register(repos, "haruka", "ja", datetime.now(UTC))
+    user, _ = await accounts.register(repos, "haruka", "ja", datetime.now(UTC), settings.admin_passphrase)
     _, token = await accounts.login(repos, "haruka", datetime.now(UTC), "秘密")
     fake = FakeSwitcher()
     state.client_factory = fake.client
@@ -124,3 +129,10 @@ async def test_model_202_completion_and_saved_meta(setup):
         prep = await turn_prep.prepare_turn(repos, user, None, "こんにちは", datetime.now(UTC))
         await turn_prep.record_answer(repos, prep, "回答", {})
         assert (await repos.list_messages(prep.conversation.id))[-1].meta["llm_model"] == settings.vllm_fast_model
+
+
+def test_api_cannot_register_an_admin_name_without_the_passphrase(setup):
+    client, repos, settings, state = setup
+    response = client.post("/auth/register", json={"display_name": "haruka"})
+    assert response.status_code == 401 and response.json()["detail"]["code"] == "password_required"
+    assert asyncio.run(repos.get_user_by_login("haruka")) is None

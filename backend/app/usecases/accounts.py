@@ -101,16 +101,33 @@ class LoginAttempts:
 attempts = LoginAttempts()
 
 
-async def register(repos: Repos, display_name: str, lang: str, now: datetime) -> tuple[UserRow, str]:
+def _check_admin_password(password: str | None, ip: str, key: str, lang: str) -> None:
+    """管理者の呼び名の登録に要る合言葉の確認（ログインと同じ code・同じ失敗回数の制限）。"""
+    if not password:
+        raise LoginFailure("password_required", lang)
+    if attempts.blocked(ip, key):
+        raise LoginFailure("too_many_attempts", lang)
+    if not hmac.compare_digest(password.encode("utf-8"), get_settings().admin_passphrase.encode("utf-8")):
+        attempts.fail(ip, key)
+        raise LoginFailure("password_wrong", lang)
+
+
+async def register(repos: Repos, display_name: str, lang: str, now: datetime, password: str | None = None,
+                   ip: str = "") -> tuple[UserRow, str]:
     """利用者とセッションを作る。名前の重複は Repos の ValueError をそのまま上げる（routers が 409 にする）。
 
     ValueError を出すのは create_user の login_id の重複だけ（ほかの Repos 呼び出しは KeyError・IntegrityError。
     空・NUL・長すぎる名前は routers の入力検査 RegisterRequest が先に 422 にする）。
-    呼び名の照合キーが ADMIN_NAMES に入っていれば、作った利用者を管理者（role="admin"）にする。
+    呼び名の照合キーが ADMIN_NAMES に入っていれば、作った利用者を管理者（role="admin"）にする。ただし管理機能が有効
+    （ADMIN_PASSPHRASE が設定済み）のときは、管理者の呼び名はログインと同じ合言葉が要る（無ければ LoginFailure
+    password_required、違えば password_wrong）。先に登録しただけの人が管理者名を取れないようにする（監査 B8 b）。
     利用者・役割・セッションは 1 つのトランザクション（セッションが作れずに、登録だけ残って「名前が使われています」になる状態を残さない）。
     """
+    key = name_key(display_name)
+    if key in admin_keys() and admin_enabled():
+        _check_admin_password(password, ip, key, lang)
     async with repos.transaction() as tx:
-        user = await tx.create_user(name_key(display_name), display_name.strip(), lang)
+        user = await tx.create_user(key, display_name.strip(), lang)
         if user.login_id in admin_keys():
             await tx.set_user_role(user.id, "admin")
             user = await tx.get_user(user.id) or user
