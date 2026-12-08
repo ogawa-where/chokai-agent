@@ -1,75 +1,58 @@
 #!/usr/bin/env bash
-# 外側 nginx の回数制限（deploy/nginx/chokai-limits.conf と chokai-agent-http.conf）を、使い捨ての nginx:alpine で確かめる。
-# 中継先は固定の 200 に差し替える（backend は要らない）。既存のイメージだけを使い、終わったら必ずコンテナを消す。
-#   scripts/check-nginx-limits.sh        構文（nginx -t）＋回数制限の動き
+# 外側 nginx の回数制限（deploy/nginx/chokai-limits.conf と chokai-agent-http.conf・chokai-agent-https.conf）を、
+# 使い捨ての nginx:alpine で確かめる。中継先は同じ nginx 内の小さな偽の上流（常に 200。X-Fake-429 を付けると backend の 429 を返す）。
+# 既存のイメージだけを使い、終わったら必ずコンテナを消す。構文（nginx -t）＋回数制限の動き＋429 の JSON＋backend の 429 の素通し
+# ＋zone を乱数の cookie で埋めても正規の利用者が弾かれないこと。
 set -euo pipefail
 
 IMAGE="${CHECK_NGINX_IMAGE:-nginx:alpine}"
-NAME="${CHECK_NGINX_NAME:-chokai-nginx-limits-$$}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="$(mktemp -d)"
-trap 'docker rm -f "$NAME" >/dev/null 2>&1 || true; rm -rf "$WORK"' EXIT INT TERM
-
+NAMES=()
+cleanup() { for n in "${NAMES[@]:-}"; do [ -n "$n" ] && docker rm -f "$n" >/dev/null 2>&1 || true; done; rm -rf "$WORK"; }
+trap cleanup EXIT INT TERM
 docker image inspect "$IMAGE" >/dev/null 2>&1 || { echo "check-nginx-limits: イメージ $IMAGE がありません（pull しません）" >&2; exit 1; }
 
-# 中継の共通設定は同じ nginx 内の小さな中継先（常に 200）へ。return を直に書くと limit_req より先に実行されてしまう
-mkdir -p "$WORK/snippets"
+mkdir -p "$WORK/snippets" "$WORK/site"
 echo 'proxy_pass http://127.0.0.1:8099;' > "$WORK/snippets/chokai-proxy.conf"
 cat > "$WORK/nginx.conf" <<'CONF'
 events {}
 http {
-    server { listen 127.0.0.1:8099; return 200 "ok"; }
+    # 偽の上流。return を中継の側に直に書くと limit_req より先に実行されてしまうので、別の server にする
+    server {
+        listen 127.0.0.1:8099;
+        location / {
+            if ($http_x_fake_429) { return 429 '{"detail":"試行が多すぎます","code":"too_many_attempts"}'; }
+            return 200 "ok";
+        }
+    }
     include /etc/nginx/limits/chokai-limits.conf;
-    include /etc/nginx/site/chokai-agent-http.conf;
+    include /etc/nginx/site/site.conf;
 }
 CONF
+# http 版はそのまま。https 版は ssl の行・80 → 443 の転送の server を除き、80 で待ち受ける形にして、中継先を偽の上流にする
+cp "$ROOT/deploy/nginx/chokai-agent-http.conf" "$WORK/site/http.conf"
+awk '/^server \{/{n++} n<2' "$ROOT/deploy/nginx/chokai-agent-https.conf" \
+  | sed -e 's/listen 443 ssl http2;/listen 80;/' -e '/listen \[::\]:443/d' -e '/ssl_certificate/d' -e 's#127.0.0.1:5173#127.0.0.1:8099#' > "$WORK/site/https.conf"
 
-DOCKER_ARGS=(-d --name "$NAME" -p 127.0.0.1::80
-  -v "$WORK/nginx.conf:/etc/nginx/nginx.conf:ro"
-  -v "$WORK/snippets:/etc/nginx/snippets:ro"
-  -v "$ROOT/deploy/nginx/chokai-limits.conf:/etc/nginx/limits/chokai-limits.conf:ro"
-  -v "$ROOT/deploy/nginx/chokai-agent-http.conf:/etc/nginx/site/chokai-agent-http.conf:ro")
-
-docker run --rm "${DOCKER_ARGS[@]:3}" "$IMAGE" nginx -t 2>&1 | tail -2 | grep -q "successful" || { echo "FAIL nginx -t"; exit 1; }
-echo "ok  nginx -t"
-
-docker run "${DOCKER_ARGS[@]}" "$IMAGE" >/dev/null
-sleep 1
-PORT="$(docker port "$NAME" 80/tcp | head -1 | sed 's/.*://')"
 fail=0
-# 1 つの経路へ n 回、続けて POST し、状態コードごとの数を返す
-COOKIE=""
-burst() { # path n
-  for _ in $(seq 1 "$2"); do curl -s -o /dev/null -w '%{http_code}\n' -X POST ${COOKIE:+-H "Cookie: session=$COOKIE"} "http://127.0.0.1:$PORT$1"; done | sort | uniq -c | tr '\n' ' '
-}
-expect_all_200() { # path n
-  local r; r="$(burst "$1" "$2")"
-  if [ "$r" = "$2 200 " ] || [[ "$r" =~ ^[[:space:]]*$2[[:space:]]200 ]]; then echo "ok  $1 x$2 -> $r"; else echo "FAIL $1 x$2 は全部通るはず -> $r"; fail=1; fi
-}
-expect_limited() { # path n
-  local r; r="$(burst "$1" "$2")"
-  if [[ "$r" == *429* ]] && [[ "$r" != *503* ]]; then echo "ok  $1 x$2 -> $r"; else echo "FAIL $1 x$2 は 429 が出るはず -> $r"; fail=1; fi
+ok() { echo "ok  $*"; }
+bad() { echo "FAIL $*"; fail=1; }
+
+run_variant() { # label conf
+  local label="$1" conf="$2" name="chokai-nginx-limits-$$-$1" port r
+  NAMES+=("$name")
+  cp "$WORK/site/$conf" "$WORK/site/site.conf"
+  local args=(--name "$name" -v "$WORK/nginx.conf:/etc/nginx/nginx.conf:ro" -v "$WORK/snippets:/etc/nginx/snippets:ro"
+    -v "$ROOT/deploy/nginx/chokai-limits.conf:/etc/nginx/limits/chokai-limits.conf:ro" -v "$WORK/site/site.conf:/etc/nginx/site/site.conf:ro")
+  docker run --rm "${args[@]}" "$IMAGE" nginx -t 2>&1 | grep -q "test is successful" || { bad "[$label] nginx -t"; return; }
+  ok "[$label] nginx -t"
+  docker run -d -p 127.0.0.1::80 "${args[@]}" "$IMAGE" >/dev/null
+  sleep 1
+  port="$(docker port "$name" 80/tcp | head -1 | sed 's/.*://')"
+  PORT="$port" LABEL="$label" python3 "$ROOT/scripts/check_nginx_limits_client.py" || fail=1
 }
 
-# 画面の通常の操作は当たらない（別の経路は別の枠。確かめる順に、枠が混ざらないよう 1 経路ずつ）
-expect_all_200 /events 40
-expect_limited /events 150
-expect_all_200 /plan 20
-expect_limited /plan 100
-expect_all_200 /route 15
-expect_limited /route 60
-# 数える単位は cookie：同じ cookie は当たり、別の cookie は互いの枠を食わない
-COOKIE=userA; expect_limited /events 200
-COOKIE=userB; expect_all_200 /events 40
-COOKIE=userA; expect_limited /events 5
-COOKIE=""
-# 制限に当たった応答は JSON {detail, code}
-body=""
-for _ in $(seq 1 300); do
-  body="$(curl -s -i -X POST "http://127.0.0.1:$PORT/events")"
-  grep -q '^HTTP/1.1 429' <<<"$body" && break
-done
-if grep -qi '^content-type: application/json' <<<"$body" && grep -q '"code"' <<<"$body" && grep -qi '^x-error-code:' <<<"$body"; then echo "ok  429 は JSON（detail・code・X-Error-Code）"; else echo "FAIL 429 の本文が JSON でない"; echo "$body" | head -12; fail=1; fi
-# 制限の無い経路は巻き込まれない
-expect_all_200 /conversations 200
+run_variant http http.conf
+run_variant https https.conf
 exit "$fail"
