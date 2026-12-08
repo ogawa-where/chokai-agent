@@ -312,6 +312,11 @@ class PgRepos:
         async with self._sm.begin() as session:
             await session.execute(stmt.values(**values))
 
+    async def lock_conversation(self, conversation_id: int) -> None:
+        """会話の行を SELECT ... FOR UPDATE でトランザクションの終わりまでロックする（transaction() の中で使う）。"""
+        async with self._sm.begin() as session:
+            await session.execute(select(_convs.c.id).where(_convs.c.id == conversation_id).with_for_update())
+
     async def restore_conversation(self, conversation_id: int) -> None:
         """会話の削除を取り消す（deleted_at を None に）。id が無ければ KeyError。"""
         await self._update_existing(update(_convs).where(_convs.c.id == conversation_id).values(deleted_at=None).returning(_convs.c.id), conversation_id)

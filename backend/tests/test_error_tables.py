@@ -98,7 +98,7 @@ def test_table_exception_after_the_response_started_is_not_swallowed(repos):
 
 
 def _login(client: TestClient) -> None:
-    assert client.post("/auth/register", json={"display_name": "はるか"}).status_code == 200
+    assert client.post("/auth/register", json={"display_name": "はるか"}).status_code == 201
 
 
 def test_plan_stream_logs_an_unexpected_exception_and_sends_generic(repos, monkeypatch, caplog):

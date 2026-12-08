@@ -74,7 +74,7 @@ def chat_plan(monkeypatch, client, weather):
                                          "context_chars_used": 0}}
 
     monkeypatch.setattr(chat_router, "stream_chat_turn", fake_stream)
-    assert client.post("/auth/register", json={"display_name": "はるか"}).status_code == 200
+    assert client.post("/auth/register", json={"display_name": "はるか"}).status_code == 201
     res = client.post("/chat", json={"message": "10月18日に"})
     assert res.status_code == 200
     return int(res.headers["x-conversation-id"])
@@ -179,7 +179,7 @@ def test_undo_on_the_first_snapshot_is_422_and_changes_nothing(client, repos, ch
 
 
 def test_undo_without_any_snapshot_is_422(client, repos, weather):
-    assert client.post("/auth/register", json={"display_name": "はるか"}).status_code == 200
+    assert client.post("/auth/register", json={"display_name": "はるか"}).status_code == 201
     conv_id = client.post("/conversations").json()["conversation"]["id"]
     assert _post(client, conv_id, UNDO).status_code == 422
     assert _snaps(repos, conv_id) == []
@@ -467,7 +467,7 @@ def test_other_users_plans_and_snapshots_are_404(client, repos, chat_plan):
     saved_id = _save(client, conv_id, first.id).json()["id"]
     # 別の利用者に切り替える
     client.cookies.clear()
-    assert client.post("/auth/register", json={"display_name": "別の人"}).status_code == 200
+    assert client.post("/auth/register", json={"display_name": "別の人"}).status_code == 201
     assert client.get(f"/plans/saved/{saved_id}").status_code == 404
     assert client.delete(f"/plans/saved/{saved_id}").status_code == 404
     assert client.get("/plans/saved").json() == []

@@ -218,7 +218,7 @@ def test_plan_api_returns_dismissed_items_and_accepts_restore(data, monkeypatch)
     set_repos(MemoryRepos())
     try:
         client = TestClient(create_app())  # lifespan は走らせない
-        assert client.post("/auth/register", json={"display_name": "t"}).status_code == 200
+        assert client.post("/auth/register", json={"display_name": "t"}).status_code == 201
         conv_id = client.post("/conversations").json()["conversation"]["id"]
         st = state(DAY)
         asyncio.run(get_repos().add_snapshot(conv_id, {}, split_state(st)[1], None, "chat", None))

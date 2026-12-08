@@ -20,7 +20,7 @@ from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
 from starlette.types import Receive, Scope, Send
 
-from app.core.errors import DB_ERRORS
+from app.core.errors import is_db_unavailable
 from app.core.settings import Settings, get_settings
 from app.core.startup import get_repos
 from app.routers._deps import CurrentUser, utcnow
@@ -147,6 +147,9 @@ async def _queued_stream(lease: ChatLease, repos: Repos, prep: turn_prep.TurnPre
                 yield event
     except ChatCapacity:
         yield format_sse(sse_error("chat_capacity", "chat_capacity", recoverable=True))
+    except Exception:  # 想定外の例外でも、画面が通信断に見えないよう error を 1 つ流して閉じる（取消・切断の CancelledError は通す）
+        logger.exception("チャットの生成中に想定外の例外が出たためターンを打ち切った")
+        yield format_sse(sse_error("generic", ERROR_GENERIC, recoverable=True))
     finally:
         lease.release()
 
@@ -170,7 +173,14 @@ class _ChatResponse(StreamingResponse):
             await background()
 
 
-@router.post("/chat", responses=errors(404, 409, 413, 422))
+def _chat_errors() -> dict[int | str, dict[str, Any]]:
+    """409 は 3 通り（detail の形が違う）なので、説明に書き分ける。"""
+    out = errors(404, 409, 413, 422)
+    out[409]["description"] = "chat_busy（detail は文字列）・turn_already_sent（文字列）・cancelled（detail は {code: cancelled}）"
+    return out
+
+
+@router.post("/chat", responses=_chat_errors())
 async def chat(payload: ChatRequest,
                user: CurrentUser) -> StreamingResponse:
     """チャット1ターン。未ログイン・バリデーション失敗・他人の会話・保存先の停止は SSE を開く前に返す（04編 §5）。"""
@@ -193,7 +203,9 @@ async def chat(payload: ChatRequest,
             headers={**SSE_HEADERS, CONVERSATION_HEADER: str(prep.conversation.id)},
         )
         response_ready = True
-    except DB_ERRORS as e:  # DB の停止は 503（SSE を開く前）。プログラムの誤りは 500 のまま
+    except Exception as e:  # DB の停止は 503（SSE を開く前）。プログラムの誤りは 500 のまま
+        if not is_db_unavailable(e):
+            raise
         logger.exception("会話を用意できなかった（保存先の停止）")
         raise db_unavailable() from e
     finally:

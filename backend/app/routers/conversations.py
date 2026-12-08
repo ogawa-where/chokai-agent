@@ -54,7 +54,7 @@ async def _load(user: accounts.UserRow, conversation_id: int) -> ConversationDet
     return _detail(conv, messages, snap)
 
 
-@router.post("", response_model=ConversationDetail)
+@router.post("", response_model=ConversationDetail, status_code=201)
 async def create(user: CurrentUser) -> ConversationDetail:
     return _detail(await conversations.create_conversation(get_repos(), user))
 

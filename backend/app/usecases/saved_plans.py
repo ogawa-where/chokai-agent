@@ -12,6 +12,8 @@ import re
 from dataclasses import dataclass
 from datetime import datetime
 
+from pydantic import ValidationError
+
 from app.catalog.activity_store import get_planning_data
 from app.core.errors import ChokaiError
 from app.crud.repos import Repos, SavedPlanRow, SnapshotRow, UserRow
@@ -168,25 +170,35 @@ async def save(repos: Repos, user: UserRow, conversation_id: int, snapshot_id: i
     return SaveResult(row, False)
 
 
-async def _view(repos: Repos, row: SavedPlanRow) -> SavedView:
+async def _view(repos: Repos, row: SavedPlanRow) -> SavedView | None:
+    """一覧・詳細の 1 件。snapshot が今のスキーマで読めなければ None（ログには id だけ。本文は出さない）。"""
     snap = await repos.get_snapshot(row.snapshot_id)
-    payload = PlanPayload.model_validate(snap.payload).model_dump(mode="json") if snap is not None else {}
-    if payload:
-        payload["snapshot_id"] = row.snapshot_id
+    if snap is None:
+        return SavedView(row, {})
+    try:
+        payload = PlanPayload.model_validate(snap.payload).model_dump(mode="json")
+    except ValidationError:
+        logger.warning("登録済みプラン %s の snapshot %s が今のスキーマで読めない", row.id, row.snapshot_id)
+        return None
+    payload["snapshot_id"] = row.snapshot_id
     return SavedView(row, payload)
 
 
 async def list_saved(repos: Repos, user: UserRow) -> list[SavedView]:
-    """本人の登録済みプラン（削除済みを除く、新しい順）。"""
-    return [await _view(repos, r) for r in await repos.list_saved(user.id)]
+    """本人の登録済みプラン（削除済みを除く、新しい順）。読めない snapshot の 1 件は飛ばす。"""
+    views = [await _view(repos, r) for r in await repos.list_saved(user.id)]
+    return [v for v in views if v is not None]
 
 
 async def get_saved(repos: Repos, user: UserRow, saved_id: int) -> SavedView | None:
-    """本人の登録済みプラン1件。無い・他人・削除済みなら None。"""
+    """本人の登録済みプラン1件。無い・他人・削除済みなら None。snapshot が読めなければ SnapshotNotFound（routers は 404）。"""
     row = await repos.get_saved(saved_id)
     if row is None or row.user_id != user.id or row.deleted_at is not None:
         return None
-    return await _view(repos, row)
+    view = await _view(repos, row)
+    if view is None:
+        raise SnapshotNotFound(row.snapshot_id)
+    return view
 
 
 async def delete(repos: Repos, user: UserRow, saved_id: int, now: datetime) -> SavedPlanRow | None:

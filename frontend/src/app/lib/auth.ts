@@ -45,7 +45,7 @@ async function call<T>(
     credentials: "include",
     headers: { "Accept-Language": getLang(), ...(body === undefined ? {} : { "content-type": "application/json" }) },
     timeoutMs: AUTH_TIMEOUT_MS,
-    unauthorized: path !== "/auth/login" ? () => { throw new AuthError(); } : undefined,
+    unauthorized: path !== "/auth/login" && path !== "/auth/register" ? () => { throw new AuthError(); } : undefined,
     networkMessage: unavailableMessage,
     wrapBodyError: true,
     skip204: false,
@@ -53,8 +53,8 @@ async function call<T>(
 }
 
 /** POST /auth/register。呼び名を登録し、そのままログイン状態になる（Cookie）。 */
-export function register(displayName: string): Promise<User> {
-  return call<User>("POST", "/auth/register", { display_name: displayName });
+export function register(displayName: string, password?: string): Promise<User> {
+  return call<User>("POST", "/auth/register", { display_name: displayName, ...(password === undefined ? {} : { password }) });
 }
 
 /** POST /auth/login。呼び名をそのまま送る。無い名前は 404（ApiError）。 */

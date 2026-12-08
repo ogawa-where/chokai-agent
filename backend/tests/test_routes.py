@@ -364,7 +364,7 @@ def osrm_calls(monkeypatch):
 
 def _login(api, name="はるか") -> str:
     res = api.post("/auth/register", json={"display_name": name})
-    assert res.status_code == 200, res.text
+    assert res.status_code == 201, res.text
     # 新規の互換フィールドにはランダムIDではなく名前の照合キーが入る。
     from app.usecases.accounts import name_key
     assert res.json()["login_id"] == name_key(name)
@@ -382,11 +382,19 @@ def _me(api) -> int:
     return _run(api.app_repos.get_user_by_login(login_id)).id
 
 
+def test_post_route_rejects_arbitrary_points(api, mrepos):
+    """任意の点は受けない（知らない項目は 422。以前は黙って無視していた。Review Focus 3）。"""
+    _login(api)
+    conv_id, snap_id = _conv_with_snapshot(mrepos, _me(api))
+    res = api.post("/route", json={"conversation_id": conv_id, "snapshot_id": snap_id, "points": [[1.0, 2.0]]})
+    assert res.status_code == 422
+    assert res.json()["code"] == "validation_error"
+
+
 def test_post_route_happy_path_uses_only_the_snapshot_points_and_records_origin(api, mrepos, osrm_calls):
     _login(api)
     conv_id, snap_id = _conv_with_snapshot(mrepos, _me(api))
-    body = {"conversation_id": conv_id, "snapshot_id": snap_id, "origin": {"lat": ORIGIN.lat, "lon": ORIGIN.lon},
-            "points": [[1.0, 2.0]]}  # 任意の点は受けない（無視される。Review Focus 3）
+    body = {"conversation_id": conv_id, "snapshot_id": snap_id, "origin": {"lat": ORIGIN.lat, "lon": ORIGIN.lon}}
     res = api.post("/route", json=body)
     assert res.status_code == 200, res.text
     out = res.json()

@@ -488,6 +488,36 @@ async def transaction_rolls_back_all_writes_on_error(r: Repos) -> None:
     assert (await r.add_snapshot(c.id, {}, {}, None, "chat", None)).seq == 1
 
 
+async def transaction_joins_message_delete_and_event(r: Repos) -> None:
+    """取り消し（発話の削除と turn_cancelled の記録）は 1 つのトランザクション：失敗すれば発話も戻る。"""
+    u = await r.create_user("tx05", "A", "ja")
+    c = await r.create_conversation(u.id, "t")
+    m = await r.add_message(c.id, "user", "x", {})
+    with pytest.raises(RuntimeError, match="途中で失敗"):
+        async with r.transaction() as tx:
+            assert await tx.delete_unanswered_user_message(c.id, m.id)
+            await tx.add_event(u.id, c.id, "turn_cancelled", {"deleted": True})
+            raise RuntimeError("途中で失敗")
+    assert [x.id for x in await r.list_messages(c.id)] == [m.id]
+    assert await r.list_events(u.id) == []
+    async with r.transaction() as tx:
+        assert await tx.delete_unanswered_user_message(c.id, m.id)
+        await tx.add_event(u.id, c.id, "turn_cancelled", {"deleted": True})
+    assert await r.list_messages(c.id) == []
+    assert [e.kind for e in await r.list_events(u.id)] == ["turn_cancelled"]
+
+
+async def lock_conversation_is_harmless_inside_and_outside_a_transaction(r: Repos) -> None:
+    u = await r.create_user("lock01", "A", "ja")
+    c = await r.create_conversation(u.id, "t")
+    await r.lock_conversation(c.id)
+    await r.lock_conversation(MISSING)
+    async with r.transaction() as tx:
+        await tx.lock_conversation(c.id)
+        await tx.add_snapshot(c.id, {"status": "ok"}, {}, None, "chat", None)
+    assert len(await r.list_snapshots(c.id)) == 1
+
+
 async def transaction_survives_a_failed_quiet_write(r: Repos) -> None:
     """add_event_quietly が握った失敗は、その 1 回の書き込みだけが取り消され、トランザクションは続く。"""
     import logging
@@ -548,6 +578,8 @@ CONTRACT = [
     transaction_rolls_back_all_writes_on_error,
     transaction_survives_a_failed_quiet_write,
     transaction_can_be_nested,
+    lock_conversation_is_harmless_inside_and_outside_a_transaction,
+    transaction_joins_message_delete_and_event,
     missing_references_are_rejected,
     duplicate_session_token_is_rejected,
     update_conversation_of_missing_id_does_nothing,

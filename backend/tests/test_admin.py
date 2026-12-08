@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.settings import Settings
-from app.core.startup import set_repos
+from app.core.startup import get_repos, set_repos
 from app.crud.repos_memory import MemoryRepos
 from app.main import create_app
 from app.usecases import accounts, llm_profile
@@ -29,8 +29,13 @@ def setup(monkeypatch):
 
 
 def register(client, name="haruka"):
+    """管理者の呼び名は合言葉が要る。/auth/register の API は合言葉を受けないので、管理者名は usecase で作ってセッションを引き継ぐ。"""
+    if accounts.name_key(name) in accounts.admin_keys() and accounts.admin_enabled():
+        user, token = asyncio.run(accounts.register(get_repos(), name, "ja", datetime.now(UTC), accounts.get_settings().admin_passphrase))
+        client.cookies.set("session", token)
+        return {"login_id": user.login_id, "role": user.role}
     response = client.post("/auth/register", json={"display_name": name})
-    assert response.status_code == 200
+    assert response.status_code == 201
     return response.json()
 
 
@@ -77,8 +82,9 @@ def test_failures_by_ip_and_name(setup):
     register(client, "other")
     for _ in range(5):
         assert login(client, password="wrong").status_code == 401
-    assert login(client, ip="different").status_code == 429
+    assert login(client).status_code == 429  # 同じ接続元は止まる
     assert login(client, "other").status_code == 429
+    assert login(client, ip="different").status_code == 200  # 別の接続元からは、名前だけでは止められない
     assert login(client, "other", ip="different").status_code == 200
     assert login(client, "unknown", None).status_code == 404
 
@@ -106,7 +112,7 @@ async def test_model_202_completion_and_saved_meta(setup):
 
     from app.usecases import conversations, turn_prep
     client, repos, settings, state = setup
-    user, _ = await accounts.register(repos, "haruka", "ja", datetime.now(UTC))
+    user, _ = await accounts.register(repos, "haruka", "ja", datetime.now(UTC), settings.admin_passphrase)
     _, token = await accounts.login(repos, "haruka", datetime.now(UTC), "秘密")
     fake = FakeSwitcher()
     state.client_factory = fake.client
@@ -123,3 +129,32 @@ async def test_model_202_completion_and_saved_meta(setup):
         prep = await turn_prep.prepare_turn(repos, user, None, "こんにちは", datetime.now(UTC))
         await turn_prep.record_answer(repos, prep, "回答", {})
         assert (await repos.list_messages(prep.conversation.id))[-1].meta["llm_model"] == settings.vllm_fast_model
+
+
+def test_api_cannot_register_an_admin_name_without_the_passphrase(setup):
+    client, repos, settings, state = setup
+    response = client.post("/auth/register", json={"display_name": "haruka"})
+    assert response.status_code == 401 and response.json()["detail"]["code"] == "password_required"
+    assert asyncio.run(repos.get_user_by_login("haruka")) is None
+
+
+def test_register_admin_name_over_http_needs_the_passphrase(setup):
+    """管理者の呼び名は /auth/register でも合言葉（password）が要る。一般の利用者は password 無しで今までどおり。"""
+    client, repos, settings, state = setup
+    r = client.post("/auth/register", json={"display_name": "haruka"}, headers={"X-Real-IP": "one"})
+    assert (r.status_code, r.json()["code"]) == (401, "password_required")
+    r = client.post("/auth/register", json={"display_name": "haruka", "password": "違う"}, headers={"X-Real-IP": "one"})
+    assert (r.status_code, r.json()["code"]) == (401, "password_wrong")
+    r = client.post("/auth/register", json={"display_name": "haruka", "password": "秘密"}, headers={"X-Real-IP": "one"})
+    assert (r.status_code, r.json()["role"]) == (201, "admin")
+    other = TestClient(client.app)
+    assert other.post("/auth/register", json={"display_name": "ふつう"}).status_code == 201
+
+
+def test_huge_ids_are_422_not_a_db_error(setup):
+    """bigint を超える id は DB に届く前に 422（DataError を起こさない）。"""
+    client, repos, settings, state = setup
+    register(client)
+    assert login(client).status_code == 200
+    assert client.put(f"/admin/users/{10**30}/role", json={"role": "member"}).status_code == 422
+    assert client.post("/conversations/1/cancel", json={"message_id": 10**30}).status_code == 422

@@ -6,9 +6,12 @@ Web フレームワークは知らない。
 """
 from __future__ import annotations
 
+import asyncio
 import logging
+import weakref
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
+from datetime import date as Date
 from datetime import datetime
 from time import monotonic
 from typing import Any
@@ -50,6 +53,7 @@ from app.usecases.state_merge import merge_state
 from app.usecases.thought import plan_thought
 from app.usecases.turn_prep import last_thought, persist_pending_question, previous_activities, thought_meta
 from app.usecases.user_preferences import get_preferences
+from app.usecases.visit_date import in_range, reset_unusable, today_jst
 
 logger = logging.getLogger(__name__)
 
@@ -260,6 +264,7 @@ async def _build_undo(repos: Repos, user: UserRow, conversation_id: int, action:
         restored = merge_state(prev_state, await get_preferences(repos, user.id) or None)
     else:
         restored = PlanState.model_validate(prev_state)
+    reset_unusable(restored)  # 履歴に扱えない訪問日があっても落ちない
     current, _ = await current_state(repos, user.id, conversation_id)
     restored.asked = list(dict.fromkeys([*(current.asked if current else []), *restored.asked]))
     payload = await build_plan(restored, action, now=now.astimezone(JST), settings=settings, lang=lang)
@@ -472,6 +477,9 @@ async def _write_turn(tx: Repos, turn: _Turn, snap: SnapshotRow) -> PlanActionRe
                             reply_highlights=[Highlight(**h) for h in reply_highlight_meta["highlights"]])
 
 
+_user_locks: weakref.WeakValueDictionary[int, asyncio.Lock] = weakref.WeakValueDictionary()  # 使われなくなった鍵は自動で消える
+
+
 @capture_actions
 async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, action: PlanAction | None,
                             now: datetime, settings: Settings | None = None,
@@ -486,10 +494,39 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
     前半（組み立て）は LLM・天気を待つので保存しない。後半は snapshot・嗜好・会話の行・返信・touch を 1 つの
     トランザクションで書く（途中で失敗したら、どれも残さない）。
     """
+    # 同じ利用者の /plan は順番に通す。最新の snapshot と嗜好を読んでから書くまでに別の /plan が割り込むと、
+    # 片方の変更が上書きで消える・undo が 2 つ戻らない（監査 B4。嗜好は利用者単位なので、会話をまたぐ場合も）。
+    # /chat は対象外（数十秒かかる LLM の応答の間 /plan を止めない。画面は /chat の応答中の /plan を止めている）。単一プロセス前提
+    lock = _user_locks.setdefault(user.id, asyncio.Lock())
+    async with lock:
+        return await _apply_plan_action(repos, user, conversation_id, action, now, settings, lang, answer, here)
+
+
+def _check_visit_dates(action: PlanAction | None, now: datetime, lang: str) -> None:
+    """visit_date に ISO の日付が来たら、今日から前後 1 年の範囲だけ受ける（範囲の外は ActionError。監査 B9）。"""
+    if action is None:
+        return
+    pairs = [(action.key, action.value)] if action.kind == "set_condition" else [(i.key, i.value) for i in action.items or []]
+    today = today_jst(now)
+    for key, value in pairs:
+        if key != "visit_date" or not isinstance(value, str):
+            continue
+        try:
+            day = Date.fromisoformat(value)
+        except ValueError:
+            continue  # 「10月18日」のような言い方は、これまでどおり訪問日の解釈に任せる
+        if not in_range(day, today):
+            raise ActionError(t("err.date", lang, v=repr(value)))
+
+
+async def _apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, action: PlanAction | None,
+                             now: datetime, settings: Settings | None, lang: str, answer: str | None,
+                             here: LatLon | None) -> PlanActionResult:
     started = monotonic()
     start_plan = bool(action and action.kind == "chip" and action.key == "start_plan")
     if start_plan and answer:
         raise ActionError("start_plan does not accept an answer")
+    _check_visit_dates(action, now, lang)
     conv = await get_own_conversation(repos, user, conversation_id)
     previous_payload = await latest_payload(repos, conv.id)
     avoid = await last_thought(repos, conv.id)

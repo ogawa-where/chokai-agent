@@ -434,6 +434,138 @@ const DICT = {
     ja: "会話が見つかりません",
     en: "The conversation wasn't found.",
   },
+  "chat.err.unauthenticated": {
+    ja: "ログインしていません",
+    en: "You are not logged in.",
+  },
+  "chat.err.admin_required": {
+    ja: "管理者のみ使えます",
+    en: "Only administrators can use this.",
+  },
+  "chat.err.password_required": {
+    ja: "パスワードを入力してください",
+    en: "Please enter the password.",
+  },
+  "chat.err.password_wrong": {
+    ja: "パスワードが違います",
+    en: "The password is incorrect.",
+  },
+  "chat.err.too_many_attempts": {
+    ja: "試行が多すぎます。しばらくしてからもう一度お試しください",
+    en: "Too many attempts. Please try again later.",
+  },
+  "chat.err.name_taken": {
+    ja: "その呼び名はすでに使われています",
+    en: "That name is already taken.",
+  },
+  "chat.err.name_not_found": {
+    ja: "その呼び名は登録されていません",
+    en: "That name isn't registered.",
+  },
+  "chat.err.validation_error": {
+    ja: "入力の内容を確かめてください",
+    en: "Please check what you entered.",
+  },
+  "chat.err.invalid_action": {
+    ja: "その操作はできませんでした",
+    en: "That action couldn't be applied.",
+  },
+  "chat.err.not_savable": {
+    ja: "このプランは登録できません",
+    en: "This plan can't be saved.",
+  },
+  "chat.err.unsupported_media_type": {
+    ja: "対応していない形式です",
+    en: "That format isn't supported.",
+  },
+  "chat.err.empty_body": {
+    ja: "内容が空です",
+    en: "Nothing was sent.",
+  },
+  "chat.err.invalid_content_length": {
+    ja: "送られた内容の大きさが正しくありません",
+    en: "The size of what was sent is invalid.",
+  },
+  "chat.err.stt_too_many": {
+    ja: "音声入力が続けて使われています。少し待ってからお試しください",
+    en: "Voice input is being used too often. Please wait a moment.",
+  },
+  "chat.err.stt_unavailable": {
+    ja: "いま音声入力は使えません",
+    en: "Voice input isn't available right now.",
+  },
+  "chat.err.stt_failed": {
+    ja: "音声を文字にできませんでした",
+    en: "Couldn't turn the audio into text.",
+  },
+  "chat.err.stt_too_long": {
+    ja: "音声が長すぎます",
+    en: "The recording is too long.",
+  },
+  "chat.err.stt_too_large": {
+    ja: "音声のサイズが大きすぎます",
+    en: "The recording is too large.",
+  },
+  "chat.err.not_found": {
+    ja: "見つかりません",
+    en: "Not found.",
+  },
+  "chat.err.snapshot_not_found": {
+    ja: "プランが見つかりません",
+    en: "The plan wasn't found.",
+  },
+  "chat.err.saved_plan_not_found": {
+    ja: "登録したプランが見つかりません",
+    en: "The saved plan wasn't found.",
+  },
+  "chat.err.source_not_found": {
+    ja: "出典が見つかりません",
+    en: "The source wasn't found.",
+  },
+  "chat.err.user_not_found": {
+    ja: "利用者が見つかりません",
+    en: "The user wasn't found.",
+  },
+  "chat.err.last_admin": {
+    ja: "管理者が1人もいなくなるため変更できません",
+    en: "This can't be changed because there would be no administrator left.",
+  },
+  "chat.err.duplicate_saved_plan": {
+    ja: "同じ内容のプランが登録済みです",
+    en: "A plan with the same content is already saved.",
+  },
+  "chat.err.profile_conflict": {
+    ja: "モデルを切り替え中、または切り替えできません",
+    en: "The model is switching or can't be switched right now.",
+  },
+  "chat.err.cancelled": {
+    ja: "この送信は取り消されました",
+    en: "This request was cancelled.",
+  },
+  "chat.err.turn_already_sent": {
+    ja: "同じ発話はもう送ってあります",
+    en: "That message has already been sent.",
+  },
+  "chat.err.model_switching": {
+    ja: "いまモデルを切り替えています。少し待ってからもう一度送ってください。",
+    en: "The model is being switched. Please wait a moment and send again.",
+  },
+  "chat.err.db_unavailable": {
+    ja: "保存先に接続できません。しばらくしてからもう一度お試しください。",
+    en: "Couldn't reach the data store. Please try again later.",
+  },
+  "chat.err.method_not_allowed": {
+    ja: "この操作は使えません",
+    en: "That operation isn't allowed.",
+  },
+  "chat.err.http_error": {
+    ja: "リクエストを完了できませんでした",
+    en: "The request couldn't be completed.",
+  },
+  "chat.err.internal_error": {
+    ja: "サーバー内でエラーが起きました。もう一度お試しください",
+    en: "A server error occurred. Please try again.",
+  },
   "chat.empty_answer": {
     ja: "答えを表示できませんでした。回答の内容が届かなかったため、もう一度送ってください。",
     en: "Couldn't display an answer because no answer content arrived. Please send again.",
@@ -734,6 +866,21 @@ export function t(key: TKey, params?: TParams, lang: Lang = current): string {
   return text.replace(/\{(\w+)\}/g, (m, name: string) =>
     name in params ? String(params[name]) : m,
   );
+}
+
+/** サーバの文が文でない code（コードそのもの・検証エラーの英語メッセージ）。日本語でも辞書の文を使う。 */
+const DICT_ONLY: ReadonlySet<string> = new Set(["chat_busy", "chat_capacity", "validation_error"]);
+
+/**
+ * サーバのエラーの文を利用者の言語で。code が辞書（chat.err.<code>）にあれば、英語は常にその文。
+ * 日本語はサーバの文（上限の字数なども入る）を使い、文が無い・code そのもの・DICT_ONLY の code のときだけ辞書の文。
+ * 辞書に無い code・code が無いときは、最後の手段としてサーバの文のまま。
+ */
+export function errorText(code: string | null | undefined, serverText: string): string {
+  const key = `chat.err.${code ?? ""}`;
+  if (!code || !(key in DICT)) return serverText;
+  if (current === "ja" && serverText && serverText !== code && !DICT_ONLY.has(code)) return serverText;
+  return t(key as TKey);
 }
 
 /** "en" / "ja" 以外（null・古いサーバの欠け）は null。 */

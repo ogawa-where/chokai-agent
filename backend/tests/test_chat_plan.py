@@ -601,7 +601,7 @@ def chat_client(monkeypatch):
 
     monkeypatch.setattr(chat_router, "stream_chat_turn", real_stream)
     client = TestClient(create_app())
-    assert client.post("/auth/register", json={"display_name": "はるか"}).status_code == 200
+    assert client.post("/auth/register", json={"display_name": "はるか"}).status_code == 201
     yield client, repos, box
     set_repos(None)
 

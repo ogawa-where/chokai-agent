@@ -27,6 +27,7 @@ from app.usecases.conversations import (
     TurnCancelled,
     cancellation_requested,
     complete_cancellation,
+    drop_unanswered_turn,
     get_own_conversation,
     list_proposals,
 )
@@ -150,8 +151,8 @@ async def previous_activities(repos: Repos, user_id: int, conversation_id: int) 
             snap = await repos.latest_snapshot(row.id)
             if snap and snap.payload.get('status') == 'ok':
                 return list(dict.fromkeys(s['activity_id'] for s in snap.payload.get('slots', []) if s.get('activity_id')))[:12]
-    except Exception:  # noqa: BLE001 - 前の会話の体験を引けなくても、空のまま進める
-        pass
+    except Exception as e:  # noqa: BLE001 - 前の会話の体験を引けなくても、空のまま進める
+        logger.warning("前の会話の体験を引けなかった（空のまま進める）: %s", type(e).__name__)
     return []
 
 
@@ -208,7 +209,7 @@ async def _drop_if_cancelled(repos: Repos, user: UserRow, conv: ConversationRow,
     発話の保存は取消の確認より前に確定させる（cancel_client_turn が見つけられるように。確認までを 1 つのトランザクションにまとめない）。
     """
     if client_turn_id is not None and cancellation_requested(user.id, client_turn_id):
-        await repos.delete_unanswered_user_message(conv.id, msg.id)  # 消えていれば False が返るだけ
+        await drop_unanswered_turn(repos, user.id, conv.id, msg.id, client_turn_id)  # 消えていれば deleted=False を記録するだけ
         complete_cancellation(user.id, client_turn_id)
         raise TurnCancelled(client_turn_id)
 
