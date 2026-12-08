@@ -305,12 +305,12 @@ def _addon_events(payload: PlanPayload, previous: SnapshotRow | None) -> Iterato
         yield "addon_added", {"activity_id": st.day.addon}
 
 
-async def save_snapshot(repos: Repos, user_id: int, conversation_id: int, payload: PlanPayload, trigger: str,
-                         action: PlanAction | None, undo_of: int | None, *, answer_via: str | None = None) -> SnapshotRow:
-    """snapshot と嗜好を 1 つのトランザクションで書く（どちらかが書けなければ両方書かない）。
+async def _decide_and_add(repos: Repos, user_id: int, conversation_id: int, payload: PlanPayload, trigger: str,
+                          action: PlanAction | None, undo_of: int | None, answer_via: str | None
+                          ) -> tuple[SnapshotRow, SnapshotRow | None, int]:
+    """会話の履歴を読んで proposal_no・can_undo を決め、snapshot と嗜好を書く。(書いた行, 書く前の最新, その履歴の最大 seq) を返す。
 
-    payload.can_undo は、この行が最新になったときに元に戻せるか（§4.3）。書く前に求めて payload に立てる。
-    payload.snapshot_id は書いた後に立てる（保存した payload には入らない：行の id は書くまで決まらない）。
+    読みから書きまでが 1 つのトランザクションの中で、会話の行を先にロックしている前提（save_snapshot）。
     """
     previous = await repos.latest_snapshot(conversation_id)
     rows = await repos.list_snapshots(conversation_id)
@@ -343,17 +343,31 @@ async def save_snapshot(repos: Repos, user_id: int, conversation_id: int, payloa
             if h.seq > previous_seq and h.kind == "lunch":
                 h.reason = "question"
     prefs, conv_state = split_state(payload.plan_state)
-    # 履歴（snapshot）と嗜好は 1 つのトランザクション。どちらかが書けなければ両方書かない
+    snap = await repos.add_snapshot(
+        conversation_id,
+        payload.model_dump(mode="json"),
+        conv_state,
+        action.storage_fields() if action is not None else None,
+        trigger,
+        undo_of,
+    )
+    await repos.set_preferences(user_id, prefs)
+    return snap, previous, previous_seq
+
+
+async def save_snapshot(repos: Repos, user_id: int, conversation_id: int, payload: PlanPayload, trigger: str,
+                         action: PlanAction | None, undo_of: int | None, *, answer_via: str | None = None) -> SnapshotRow:
+    """snapshot と嗜好を 1 つのトランザクションで書く（どちらかが書けなければ両方書かない）。
+
+    payload.can_undo は、この行が最新になったときに元に戻せるか（§4.3）。書く前に求めて payload に立てる。
+    payload.snapshot_id は書いた後に立てる（保存した payload には入らない：行の id は書くまで決まらない）。
+    """
+    # 履歴の読みから snapshot と嗜好の書き込みまでを 1 つのトランザクションにし、会話の行を先にロックする。
+    # 同じ会話への同時の保存が同じ履歴を読んで同じ proposal_no を取らないように順番に通す（どちらかが書けなければ両方書かない）
     async with repos.transaction() as tx:
-        snap = await tx.add_snapshot(
-            conversation_id,
-            payload.model_dump(mode="json"),
-            conv_state,
-            action.storage_fields() if action is not None else None,
-            trigger,
-            undo_of,
-        )
-        await tx.set_preferences(user_id, prefs)
+        await tx.lock_conversation(conversation_id)
+        snap, previous, previous_seq = await _decide_and_add(
+            tx, user_id, conversation_id, payload, trigger, action, undo_of, answer_via)
     payload.snapshot_id = snap.id  # 応答（/plan・/chat の plan）に載せる。登録はこの id を送る（§5.1 C）
     await _record_event(repos, user_id, conversation_id, snap, trigger, action, undo_of)
     for kind, data in _edit_events(payload, previous_seq):
