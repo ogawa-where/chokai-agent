@@ -1126,6 +1126,16 @@ export function ChatScreen({
   // 送信中か、最新の会話を読み終えていない間は入力できない。
   const inputLocked = busy || loadState !== "ready";
   const inputChars = [...input].length;
+  // 応答の完了・エラー・409 のあと、入力欄へフォーカスを戻す（送信中は disabled でフォーカスが body に落ちる）。
+  // タッチ端末では戻さない（ソフトキーボードが開いて応答が隠れる）。
+  const wasBusyRef = useRef(false);
+  useEffect(() => {
+    if (wasBusyRef.current && !busy && !window.matchMedia?.("(pointer: coarse)").matches) {
+      const active = document.activeElement;
+      if (!active || active === document.body) inputRef.current?.focus({ preventScroll: true });
+    }
+    wasBusyRef.current = busy;
+  }, [busy]);
 
   // 入力欄は空の画面と会話中で共用する。
   const [modelRefresh, setModelRefresh] = useState(0);

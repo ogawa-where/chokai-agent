@@ -1627,6 +1627,34 @@ it.each([413, 422])("サーバーが長すぎる発話を %s で断ったら、�
   expect(screen.queryByRole("button", { name: "もう一度送る" })).toBeNull();
 });
 
+it.each([["完了", false], ["エラー", true]] as const)("応答の%s後、入力欄へフォーカスが戻る", async (_label, fail) => {
+  const d = deferredSend();
+  render(<ChatScreen onSend={d.onSend} />);
+  type("相談");
+  fireEvent.click(getChatSend());
+  await waitFor(() => expect(getChatInput()).toBeDisabled());
+  await act(async () => { if (fail) d.reject(new ApiError(0, null, "切れました")); else d.resolve(); });
+  await waitFor(() => expect(getChatInput()).not.toBeDisabled());
+  expect(document.activeElement).toBe(getChatInput());
+});
+
+it("タッチ端末（pointer: coarse）では、ソフトキーボードが開いて応答が隠れるので、フォーカスを戻さない", async () => {
+  const original = window.matchMedia;
+  window.matchMedia = ((q: string) => ({ ...original(q), matches: q === "(pointer: coarse)" })) as typeof window.matchMedia;
+  try {
+    const d = deferredSend();
+    render(<ChatScreen onSend={d.onSend} />);
+    type("相談");
+    fireEvent.click(getChatSend());
+    await waitFor(() => expect(getChatInput()).toBeDisabled());
+    await act(async () => d.resolve());
+    await waitFor(() => expect(getChatInput()).not.toBeDisabled());
+    expect(document.activeElement).not.toBe(getChatInput());
+  } finally {
+    window.matchMedia = original;
+  }
+});
+
 it.each(["ja", "en"] as const)("keeps the streamed no_plan reply instead of the first note (%s)", async lang => {
   setCurrentLang(lang);
   const send = deferredSend();
