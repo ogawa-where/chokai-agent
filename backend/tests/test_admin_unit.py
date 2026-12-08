@@ -68,14 +68,24 @@ def test_limiter_ip_name_expiry_and_success():
     for _ in range(5):
         assert not limiter.blocked("ip1", "name1")
         limiter.fail("ip1", "name1")
+    # 同じ接続元は、別の名前でも止まる。別の接続元は、その名前を 5 回失敗しただけでは止められない（監査 B8 a）
     assert limiter.blocked("ip1", "name2")
-    assert limiter.blocked("ip2", "name1")
-    assert not limiter.blocked("ip2", "name2")
-    limiter.success("name1")
     assert not limiter.blocked("ip2", "name1")
-    assert limiter.blocked("ip1", "name1")
+    assert not limiter.blocked("ip2", "name2")
     now[0] = 900
     assert not limiter.blocked("ip1", "name1")
+
+
+def test_limiter_name_wide_limit_needs_many_failures_and_success_clears_it():
+    now = [0.0]
+    limiter = accounts.LoginAttempts(lambda: now[0])
+    for i in range(accounts.NAME_FAILURE_LIMIT):
+        assert not limiter.blocked(f"ip{i}", "name1")
+        limiter.fail(f"ip{i}", "name1")  # 接続元ごとには 1 回だけ
+    assert limiter.blocked("other", "name1")  # 名前に対する失敗が多すぎる（接続元を散らした総当たり）
+    assert not limiter.blocked("other", "name2")
+    limiter.success("name1")
+    assert not limiter.blocked("other", "name1")
 
 
 @pytest.mark.asyncio
@@ -87,8 +97,10 @@ async def test_login_limited_on_sixth_attempt(configured):
             await accounts.login(repos, "haruka", NOW, "wrong", "one")
         assert problem_of(caught.value).status == 401
     with pytest.raises(accounts.LoginFailure) as caught:
-        await accounts.login(repos, "haruka", NOW, configured.admin_passphrase, "two")
+        await accounts.login(repos, "haruka", NOW, configured.admin_passphrase, "one")
     assert problem_of(caught.value).status == 429
+    # 別の接続元（本人）は、他人の 5 回の失敗に巻き込まれない
+    assert await accounts.login(repos, "haruka", NOW, configured.admin_passphrase, "two") is not None
 
 
 @pytest.mark.asyncio

@@ -77,8 +77,9 @@ def test_failures_by_ip_and_name(setup):
     register(client, "other")
     for _ in range(5):
         assert login(client, password="wrong").status_code == 401
-    assert login(client, ip="different").status_code == 429
+    assert login(client).status_code == 429  # 同じ接続元は止まる
     assert login(client, "other").status_code == 429
+    assert login(client, ip="different").status_code == 200  # 別の接続元からは、名前だけでは止められない
     assert login(client, "other", ip="different").status_code == 200
     assert login(client, "unknown", None).status_code == 404
 
