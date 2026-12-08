@@ -261,3 +261,21 @@ async def test_admin_name_registers_without_passphrase_when_admin_is_disabled(co
     configured.admin_passphrase = ""
     user, _ = await accounts.register(MemoryRepos(), "haruka", "ja", NOW)
     assert user.role == "admin"
+
+
+def test_failures_from_a_proxy_address_do_not_lock_the_admin_for_everyone():
+    """接続元が内部のアドレス（プロキシ・docker の橋）にしか見えないとき、接続元の枠で止めない（全員が同じ値に見えるため）。
+    総当たりは呼び名の枠（20 回）が止める。公開のアドレスは今までどおり 5 回で止まる。"""
+    from app.usecases.accounts import NAME_FAILURE_LIMIT, LoginAttempts
+
+    a = LoginAttempts(clock=lambda: 0.0)
+    for _ in range(5):
+        a.fail("172.18.0.1", "admin")
+    assert not a.blocked("172.18.0.1", "admin") and not a.blocked("93.184.216.9", "admin")
+    for _ in range(NAME_FAILURE_LIMIT - 5):
+        a.fail("127.0.0.1", "admin")
+    assert a.blocked("93.184.216.9", "admin")  # 呼び名の枠は、接続元に関わらず総当たりを止める
+    b = LoginAttempts(clock=lambda: 0.0)
+    for _ in range(5):
+        b.fail("93.184.216.5", "admin")
+    assert b.blocked("93.184.216.5", "admin") and not b.blocked("93.184.216.6", "admin")
