@@ -1546,3 +1546,34 @@ def test_plan_survives_an_already_stored_out_of_range_visit_date(client, repos, 
     assert client.get(f"/conversations/{conv_id}").status_code == 200
     res = client.post("/plan", json={"conversation_id": conv_id, "action": {"kind": "recompute"}})
     assert res.status_code == 200, res.text
+
+
+@pytest.mark.parametrize("days", [-400, -367, 400])
+def test_old_or_far_but_usable_visit_date_is_kept_when_reading(client, repos, scripted, days):
+    """1 年以上前（先）の日付でも扱える日付は読み替えない。壊れた値（扱えない日付）だけ未定にする（監査 B9 の読む側）。"""
+    from datetime import date, timedelta
+    _register(client)
+    conv_id = _chat_with_plan(client, scripted)
+    snap = asyncio_run(repos.latest_snapshot(conv_id))
+    day = (date.today() + timedelta(days=days)).isoformat()
+    payload, state = snap.payload, snap.state
+    for d in (payload["plan_state"], state):
+        d["conditions"]["visit_date"] = {"value": day, "status": "confirmed"}
+    asyncio_run(repos.add_snapshot(conv_id, payload, state, None, "plan", None))
+    res = client.post("/plan", json={"conversation_id": conv_id, "action": {"kind": "recompute"}})
+    assert res.status_code == 200, res.text
+    assert res.json()["plan"]["plan_state"]["conditions"]["visit_date"]["value"] == day
+
+
+def test_undo_survives_an_unusable_visit_date_in_history(client, repos, scripted):
+    """履歴（1 つ前の snapshot）に壊れた日付があっても、元に戻すが落ちない。"""
+    _register(client)
+    conv_id = _chat_with_plan(client, scripted)
+    snap = asyncio_run(repos.latest_snapshot(conv_id))
+    payload, state = snap.payload, snap.state
+    for d in (payload["plan_state"], state):
+        d["conditions"]["visit_date"] = {"value": "9999-12-31", "status": "confirmed"}
+    asyncio_run(repos.add_snapshot(conv_id, payload, state, None, "plan", None))
+    assert client.post("/plan", json={"conversation_id": conv_id, "action": {"kind": "chip", "chip_id": "more:water"}}).status_code == 200
+    res = client.post("/plan", json={"conversation_id": conv_id, "action": {"kind": "undo"}})
+    assert res.status_code == 200, res.text

@@ -53,7 +53,7 @@ from app.usecases.state_merge import merge_state
 from app.usecases.thought import plan_thought
 from app.usecases.turn_prep import last_thought, persist_pending_question, previous_activities, thought_meta
 from app.usecases.user_preferences import get_preferences
-from app.usecases.visit_date import in_range, today_jst
+from app.usecases.visit_date import in_range, reset_unusable, today_jst
 
 logger = logging.getLogger(__name__)
 
@@ -264,6 +264,7 @@ async def _build_undo(repos: Repos, user: UserRow, conversation_id: int, action:
         restored = merge_state(prev_state, await get_preferences(repos, user.id) or None)
     else:
         restored = PlanState.model_validate(prev_state)
+    reset_unusable(restored)  # 履歴に扱えない訪問日があっても落ちない
     current, _ = await current_state(repos, user.id, conversation_id)
     restored.asked = list(dict.fromkeys([*(current.asked if current else []), *restored.asked]))
     payload = await build_plan(restored, action, now=now.astimezone(JST), settings=settings, lang=lang)

@@ -24,7 +24,7 @@ from app.usecases.event_log import add_event_quietly
 from app.usecases.planning.core.assemble import pace_for
 from app.usecases.state_merge import merge_state, split_state
 from app.usecases.user_preferences import get_preferences
-from app.usecases.visit_date import reset_out_of_range
+from app.usecases.visit_date import reset_unusable
 
 UNDO_TRIGGER = "undo"
 
@@ -37,7 +37,7 @@ async def latest_payload(repos: Repos, conv_id: int) -> PlanPayload | None:
     if snap is not None:
         try:
             payload = PlanPayload.model_validate(snap.payload)
-            reset_out_of_range(payload.plan_state)  # 範囲外の訪問日（保存済み）は未定へ
+            reset_unusable(payload.plan_state)  # 扱えない訪問日（保存済み）は未定へ
             return payload
         except ValidationError:
             logger.warning("snapshot %s の payload が今のスキーマで読めない（表示中のプランなしとして進める）", snap.id)
@@ -53,7 +53,7 @@ async def current_state(repos: Repos, user_id: int, conversation_id: int) -> tup
     prefs = await get_preferences(repos, user_id)
     if snap is None and not prefs:
         return None, None
-    return reset_out_of_range(merge_state(snap.state if snap else None, prefs or None)), snap
+    return reset_unusable(merge_state(snap.state if snap else None, prefs or None)), snap
 
 
 # ── undo の行き先の計算 ──
