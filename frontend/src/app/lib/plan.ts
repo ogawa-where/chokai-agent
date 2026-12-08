@@ -123,7 +123,8 @@ export type PlanAction =
   | { kind: "set_condition"; key: string; value: string | number | boolean | string[] }
   // 設計書 2026-10-20 計画11：複数の条件を一度に更新する。
   | { kind: "set_conditions"; items: { key: string; value: string | number | boolean | string[] }[] }
-  | { kind: "skip_question"; key: "edit" | "start_time" | "party" | "youngest" | "has_car" | "effort" | "interest" | "values" }
+  // key は backend の PlanAction.skip_question が受ける一覧（schemas/plan.py）と同じ。問いの option の action はサーバが作るので、全部が来うる。
+  | { kind: "skip_question"; key: "edit" | "origin" | "start_time" | "party" | "party_size" | "youngest" | "has_car" | "effort" | "interest" | "values" | "rain" | "peak" | "booking" | "bear" | "walk" | "repeat" }
   | { kind: "recompute" }
   /** 外した体験を候補に戻す（「外した体験」の一覧の「戻す」）。 */
   | { kind: "restore"; activity_id: string }
@@ -281,7 +282,7 @@ export interface QuestionOption {
 }
 
 export interface Question {
-  kind?: "edit" | "condition" | "experience" | "interest" | "values";
+  kind?: "edit" | "condition" | "experience" | "interest" | "values" | "lunch";
   max_choices?: number | null;
   key: string;
   text: string;

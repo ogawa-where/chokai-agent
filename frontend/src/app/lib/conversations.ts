@@ -93,7 +93,7 @@ export async function cancelUnansweredMessage(conversationId: number, messageId:
   return out.deleted;
 }
 
-/** GET /conversations。発話のある会話を更新日時の新しい順に最大50件。 */
+/** GET /conversations。発話のある会話を、ピン留め・更新日時の新しい順に最大200件（ページ送りは無い）。 */
 export async function listConversations(): Promise<ConversationItem[]> {
   return (await call<ConversationItem[]>("GET", "/conversations", false)) as ConversationItem[];
 }
