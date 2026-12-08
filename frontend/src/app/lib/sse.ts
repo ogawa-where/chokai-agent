@@ -1,3 +1,6 @@
+import { DisplayError } from "./api";
+import { t } from "./i18n";
+
 export function parseFrame(frame: string): { name: string; data: string } {
   let name = "";
   const data: string[] = [];
@@ -18,7 +21,15 @@ export async function readSSEFrames(
   let buffer = "";
   try {
     while (true) {
-      const { done, value } = await reader.read();
+      let chunk: ReadableStreamReadResult<Uint8Array>;
+      try { chunk = await reader.read(); }
+      catch (cause) {
+        // 利用者の停止（AbortError）はそのまま。それ以外の読み取りの失敗は、生のメッセージを見せず辞書の文にする
+        if (cause instanceof Error && cause.name === "AbortError") throw cause;
+        console.error(cause);
+        throw new DisplayError(t("err.stream_cut"));
+      }
+      const { done, value } = chunk;
       buffer += decoder.decode(value, { stream: !done });
       const frames = buffer.split(/\r?\n\r?\n/);
       buffer = frames.pop() ?? "";

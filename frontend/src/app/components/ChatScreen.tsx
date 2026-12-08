@@ -4,7 +4,7 @@ import { keepHyphenated } from "../lib/nowrap";
 import { ProposalComparison } from "./ProposalComparison";
 import { VoiceInputButton } from "./VoiceInputButton";
 import { ModelBadge } from "./ModelBadge";
-import { ApiError } from "../lib/api";
+import { ApiError, displayText } from "../lib/api";
 import { originHereAction } from "../lib/geo";
 import { PlanChips } from "./PlanPanel";
 import { NoPlanDetails } from "./PlanItinerary";
@@ -740,7 +740,7 @@ export function ChatScreen({
         ...m.map(item => item === userMessage ? { ...item, failed: true } : item),
         {
           role: "assistant",
-          text: e instanceof Error && e.message ? e.message : t("chat.error"),
+          text: displayText(e, t("chat.error")),
           toolTrace: toolTraceRef.current,
           replayThought: true,
           failed: true,

@@ -50,7 +50,7 @@ type Load<T> =
 /** 失敗の1行。5xx・通信断は共通の文、ほか（404 など）はサーバの detail。 */
 function failMessage(e: unknown): string {
   if (e instanceof ApiError && (e.status === 0 || e.status >= 500)) return unavailableMessage();
-  if (e instanceof Error) return e.message;
+  if (e instanceof ApiError) return e.message;
   return unavailableMessage();
 }
 

@@ -5,7 +5,7 @@
 // 固定・前提の変更）は会話の id を添えて POST /plan へ送り、返ってきたプランを出す。
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { ApiError } from "./api";
+import { ApiError, DisplayError } from "./api";
 import { AuthError } from "./auth";
 import { t } from "./i18n";
 import { postPlan, type PlanAction, type PlanPayload } from "./plan";
@@ -79,7 +79,7 @@ export function usePlan(
         if (controller.signal.aborted) return null;
         if (e instanceof AuthError) throw e; // 「更新できませんでした」は出さない
         setError(
-          e instanceof ApiError || e instanceof Error
+          e instanceof ApiError || e instanceof DisplayError
             ? t("err.plan_update_detail", { detail: e.message })
             : t("err.plan_update"),
         );

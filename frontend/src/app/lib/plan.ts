@@ -8,7 +8,7 @@ export interface PlanTraceRow { key: string }
 // 型は backend/app/schemas/plan.py の写し。PlanState はサーバが会話のスナップショット
 // として持ち、/plan には会話の id だけを送る（spec 2026-10-17-field-experiment-design.md §4）。
 // 文言（注意・理由・変化の1行）はサーバの定型文をそのまま出す。ここで言い換えない。
-import { ApiError, API_BASE, detailMessage, safeJson } from "./api";
+import { ApiError, DisplayError, API_BASE, detailMessage, safeJson } from "./api";
 import { AuthError } from "./auth";
 import { getLang, t, type Lang, type TKey } from "./i18n";
 
@@ -439,13 +439,15 @@ export async function postPlan(
     const consume = (frame: string) => {
       const { name, data } = parseFrame(frame);
       if (!data) return;
-      const value = JSON.parse(data);
+      let value: { position?: unknown; code?: string; message?: string };
+      try { value = JSON.parse(data); }
+      catch (cause) { console.error(cause); throw new DisplayError(t("err.stream_cut")); }
       if (name === "queue") onQueue?.(typeof value.position === "number" ? value.position : null);
       if (name === "result") payload = value;
-      if (name === "error") throw new Error(chatErrorText(value.code, value.message));
+      if (name === "error") throw new DisplayError(chatErrorText(value.code, value.message ?? ""));
     };
     await readSSEFrames(resp.body, consume);
-    if (!payload) throw new Error(t("err.stream_cut"));
+    if (!payload) throw new DisplayError(t("err.stream_cut"));
   } else {
     const text = await resp.text();
     payload = text ? safeJson(text) : undefined;
@@ -453,7 +455,7 @@ export async function postPlan(
   if (!resp.ok)
     throw new ApiError(resp.status, payload, detailMessage(resp.status, payload));
   // 200 でも本文が壊れていたら、あとで undefined を読んで落ちる前にここで止める
-  if (!isPlanResponse(payload)) throw new Error(t("err.stream_unreadable"));
+  if (!isPlanResponse(payload)) throw new DisplayError(t("err.stream_unreadable"));
   const result = payload;
   return { ...result.plan, thought: result.thought, elapsed_ms: result.elapsed_ms, trace: result.trace, question_message: result.question_message, request_message: result.request_message, reply_message: result.reply_message, reply_highlights: result.reply_highlights ?? [] };
 }

@@ -28,7 +28,11 @@ it.each(["handler", "read", "cancel"])("失敗時もキャンセルしてロッ�
   const reader = stream.getReader();
   const cancelReader = vi.spyOn(reader, "cancel");
   vi.spyOn(stream, "getReader").mockReturnValue(reader);
-  await expect(readSSEFrames(stream, () => { throw error; })).rejects.toBe(error);
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  // 読み取りの失敗は辞書の文の例外に置き換わる（生のメッセージを画面に出さない）。それ以外はそのまま
+  const rejected = readSSEFrames(stream, () => { throw error; });
+  if (failure === "read") await expect(rejected).rejects.toMatchObject({ name: "DisplayError" });
+  else await expect(rejected).rejects.toBe(error);
   expect(cancelReader).toHaveBeenCalledOnce();
   expect(stream.locked).toBe(false);
 });
