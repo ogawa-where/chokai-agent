@@ -506,6 +506,7 @@ function fakeServer(
     list?: () => Response;
     detail?: (id: number) => Response;
     del?: (id: number) => Response;
+    title?: string;
   } = {},
 ) {
   let rows = [...LIST];
@@ -517,7 +518,7 @@ function fakeServer(
     if (m && method === "GET" && over.detail) return over.detail(Number(m[1]));
     if (m && method === "DELETE" && over.del) return over.del(Number(m[1]));
     if (m && method === "GET")
-      return json(200, { id: Number(m[1]), title: "t", saved_at: "x", payload: PAST });
+      return json(200, { id: Number(m[1]), title: over.title ?? "t", saved_at: "x", payload: PAST });
     if (m && method === "DELETE") {
       rows = rows.filter((r) => r.id !== Number(m[1]));
       return new Response(null, { status: 204 });
@@ -605,7 +606,7 @@ describe("SavedPlansScreen（/my-plans）", () => {
     fireEvent.click((await screen.findAllByTestId("saved-open"))[2]!);
     const panel = await screen.findByTestId("plan-panel");
     expect(fetchMock).toHaveBeenCalledWith("/plans/saved/1", expect.anything());
-    expect(within(panel).getByText("8月10日（日）のプラン")).toBeInTheDocument();
+    expect(within(panel).getByRole("heading", { level: 2, name: "t" })).toBeInTheDocument();
     expect(within(panel).getAllByTestId("plan-slot-card")[0]).toHaveTextContent(
       PAST.slots[0]!.title,
     );
@@ -616,6 +617,24 @@ describe("SavedPlansScreen（/my-plans）", () => {
     // 一覧へ戻る。
     fireEvent.click(screen.getByRole("button", { name: "一覧へ戻る" }));
     expect(await screen.findAllByTestId("saved-row")).toHaveLength(3);
+  });
+
+  it("詳細の見出しは登録した（改名した）名前で、日付は副題に出す", async () => {
+    fakeServer({ title: "秋の家族旅行" });
+    render(<SavedPlansScreen onBack={vi.fn()} onAuthError={vi.fn()} />);
+    fireEvent.click((await screen.findAllByTestId("saved-open"))[2]!);
+    const panel = await screen.findByTestId("plan-panel");
+    expect(within(panel).getByRole("heading", { level: 2, name: "秋の家族旅行" })).toBeInTheDocument();
+    expect(within(panel).getByText("8月10日（日）")).toBeInTheDocument();
+  });
+
+  it("詳細の名前が既定の題（日付入り）なら、副題に日付を重ねない", async () => {
+    fakeServer({ title: "8月10日（日） 遊佐" });
+    render(<SavedPlansScreen onBack={vi.fn()} onAuthError={vi.fn()} />);
+    fireEvent.click((await screen.findAllByTestId("saved-open"))[2]!);
+    const panel = await screen.findByTestId("plan-panel");
+    expect(within(panel).getByRole("heading", { level: 2, name: "8月10日（日） 遊佐" })).toBeInTheDocument();
+    expect(within(panel).queryByText("8月10日（日）")).not.toBeInTheDocument();
   });
 
   it("確認なしで削除し、一覧から消える", async () => {
