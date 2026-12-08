@@ -1595,11 +1595,14 @@ def test_conversation_detail_reports_whether_the_user_is_generating(client, repo
     _register(client)
     user_id = next(iter(repos._users))
     conv = client.post("/conversations").json()["conversation"]["id"]
+    other = client.post("/conversations").json()["conversation"]["id"]
     assert client.get(f"/conversations/{conv}").json()["generating"] is False
     lease = get_chat_limiter(0).reserve(user_id)
     try:
+        assert client.get(f"/conversations/{conv}").json()["generating"] is True  # 生成中の会話が不明（/plan・準備中）なら、どの会話も true
+        lease.conversation_id = conv
         assert client.get(f"/conversations/{conv}").json()["generating"] is True
-        assert client.post("/conversations").json()["generating"] is False  # 新しい会話の応答は常に false
+        assert client.get(f"/conversations/{other}").json()["generating"] is False  # 別の会話を生成中
     finally:
         lease.release()
     assert client.get(f"/conversations/{conv}").json()["generating"] is False

@@ -200,6 +200,7 @@ async def chat(payload: ChatRequest,
         repos = get_repos()
         prep = await turn_prep.prepare_turn(repos, user, payload.conversation_id, payload.message, utcnow(),
                                                 client_turn_id=payload.client_turn_id, here=payload.here)
+        lease.conversation_id = prep.conversation.id
         response = _ChatResponse(
             _queued_stream(lease, repos, prep, settings, payload), lease=lease,
             media_type="text/event-stream",
