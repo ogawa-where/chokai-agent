@@ -38,8 +38,9 @@ sleep 1
 PORT="$(docker port "$NAME" 80/tcp | head -1 | sed 's/.*://')"
 fail=0
 # 1 つの経路へ n 回、続けて POST し、状態コードごとの数を返す
+COOKIE=""
 burst() { # path n
-  for _ in $(seq 1 "$2"); do curl -s -o /dev/null -w '%{http_code}\n' -X POST "http://127.0.0.1:$PORT$1"; done | sort | uniq -c | tr '\n' ' '
+  for _ in $(seq 1 "$2"); do curl -s -o /dev/null -w '%{http_code}\n' -X POST ${COOKIE:+-H "Cookie: session=$COOKIE"} "http://127.0.0.1:$PORT$1"; done | sort | uniq -c | tr '\n' ' '
 }
 expect_all_200() { # path n
   local r; r="$(burst "$1" "$2")"
@@ -57,6 +58,11 @@ expect_all_200 /plan 20
 expect_limited /plan 100
 expect_all_200 /route 15
 expect_limited /route 60
+# 数える単位は cookie：同じ cookie は当たり、別の cookie は互いの枠を食わない
+COOKIE=userA; expect_limited /events 200
+COOKIE=userB; expect_all_200 /events 40
+COOKIE=userA; expect_limited /events 5
+COOKIE=""
 # 制限に当たった応答は JSON {detail, code}
 body=""
 for _ in $(seq 1 300); do
