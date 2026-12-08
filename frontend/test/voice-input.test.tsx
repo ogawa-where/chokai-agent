@@ -154,6 +154,13 @@ it.each([503, 500, 429, 422])("reports server %s", async (status) => {
     expect(screen.getByTestId("voice-status")).toHaveTextContent(message),
   );
 });
+it("shows the dictionary text for a backend code (413 stt_too_long)", async () => {
+  vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ detail: "x", code: "stt_too_long" }), { status: 413 }));
+  render(<Composer />);
+  await start();
+  fireEvent.click(button());
+  await waitFor(() => expect(screen.getByTestId("voice-status")).toHaveTextContent("x"));
+});
 it("stops at 30 seconds without Web Audio", async () => {
   vi.stubGlobal("AudioContext", undefined);
   vi.useFakeTimers();

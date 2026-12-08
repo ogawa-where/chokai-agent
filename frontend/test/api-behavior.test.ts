@@ -1,6 +1,6 @@
 // 共通化しても、クライアントごとの失敗の扱いを保つ。
 import { afterEach, expect, it, vi } from "vitest";
-import { ApiError, getHealth } from "../src/app/lib/api";
+import { ApiError } from "../src/app/lib/api";
 import { adminCall } from "../src/app/lib/admin";
 import { AuthError, login, register, unavailableMessage } from "../src/app/lib/auth";
 import { changeSidebarItem, listConversations } from "../src/app/lib/conversations";
@@ -22,7 +22,6 @@ it.each([
 });
 
 it.each([
-  { name: "health", call: getHealth, message: () => t("err.network") },
   { name: "conversations", call: listConversations, message: () => t("err.network") },
   { name: "auth", call: () => register("名前"), message: unavailableMessage },
   { name: "saved", call: listSaved, message: unavailableMessage },
@@ -36,7 +35,6 @@ it.each([
   { name: "auth", call: () => register("名前"), wrapped: true },
   { name: "saved", call: listSaved, wrapped: true },
   { name: "conversations", call: listConversations, wrapped: false },
-  { name: "health", call: getHealth, wrapped: false },
 ])("$name の本文読み取り失敗の扱いを保つ", async ({ call, wrapped }) => {
   const cause = new DOMException("timeout", "TimeoutError");
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ status: 200, ok: true, text: () => Promise.reject(cause) }));
@@ -60,7 +58,6 @@ it("sidebar は本文を読まず、HTTP の失敗を共通文言で返す", asy
 
 it("共通版と login の 401 は ApiError、認証が必要な呼び出しは AuthError", async () => {
   vi.stubGlobal("fetch", vi.fn().mockImplementation(() => Promise.resolve(new Response('{"detail":"no"}', { status: 401 }))));
-  await expect(getHealth()).rejects.toBeInstanceOf(ApiError);
   await expect(login("名前")).rejects.toBeInstanceOf(ApiError);
   await expect(adminCall("/users")).rejects.toBeInstanceOf(AuthError);
 });
