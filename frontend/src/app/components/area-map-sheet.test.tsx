@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor, act } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import L from "leaflet";
-import { AreaMapSheet, interiorPoint } from "./AreaMapSheet";
+import { AreaMapSheet } from "./AreaMapSheet";
+import { interiorPoint } from "../lib/interiorPoint";
 import { LangProvider } from "../lib/i18n";
 import boundaries from "../../../../chokai_knowledge/data/area_boundaries.geojson?raw";
 

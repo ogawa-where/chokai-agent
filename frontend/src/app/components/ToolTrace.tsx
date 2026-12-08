@@ -1,19 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { statusFromTool, type BeechStatus } from "../lib/beech";
 import { BeechThinking } from "./BeechThinking";
-import type { ToolEndPayload, ToolStartPayload } from "../lib/chat-stream";
-import type { Decision } from "../lib/plan";
 import { getLang, t, useLang, type TKey } from "../lib/i18n";
+import type { ToolTraceEntry } from "../lib/toolTrace";
 
-export interface ToolTraceEntry extends ToolStartPayload {
-  status: "running" | "done";
-  /** tool_end の要約（04編 §4.5-3）。running のあいだは未定義。 */
-  result?: ToolEndPayload;
-  decisions?: Decision[];
-  planKey?: string;
-  /** plan_day の結果の状態（聞き返しなら、組めなかったのではなく聞いたと出す）。 */
-  planStatus?: "no_plan" | "ok" | "need_date" | "need_time" | "day_over" | "need_experience" | "need_question";
-}
+export type { ToolTraceEntry } from "../lib/toolTrace";
 
 interface ToolTraceProps {
   queuePosition?: number | null;
@@ -89,7 +80,7 @@ function isResearched(entries: ToolTraceEntry[]): boolean {
 }
 
 /** 見せる段：範囲外の判定をしたときだけ scope_note を出し、同じ文の段は続けて出さない。 */
-export function visibleEntries(entries: ToolTraceEntry[], planOnly = false): ToolTraceEntry[] {
+function visibleEntries(entries: ToolTraceEntry[], planOnly = false): ToolTraceEntry[] {
   const out: ToolTraceEntry[] = [];
   let last = "";
   for (const entry of entries) {
@@ -196,18 +187,4 @@ export function ToolTrace({ collapsed = false, replay = false, ...props }: ToolT
       {lines.slice(0, summaryCount).map((line, i) => <span className="chat-thinking-text chat-thinking-summary" key={`thought-${i}`}>{line}</span>)}
     </div>
   </div>;
-}
-
-/** API keys are localized here, including durable meta.trace on reload. */
-export function planTraceEntries(rows: unknown): ToolTraceEntry[] {
-  if (!Array.isArray(rows)) return [];
-  const keys = new Set(["read", "experience", "weather", "availability", "travel", "lunch", "next_question", "plan", "compose"]);
-  return rows.flatMap((row, index): ToolTraceEntry[] => {
-    if (!row || typeof row !== "object") return [];
-    if (typeof row.key === "string" && keys.has(row.key))
-      return [{ id: `plan-${index}`, tool: "_plan_action", label: "", planKey: row.key, status: "done" }];
-    if (typeof row.tool === "string")
-      return [{ ...row, id: `saved-${index}`, label: row.label ?? "", status: "done" }];
-    return [];
-  });
 }

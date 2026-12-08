@@ -3,7 +3,8 @@ import path from "node:path";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import * as L from "leaflet";
-import PlanMap, { groupPixelPoints, pinName, type MapPoint } from "./PlanMap";
+import PlanMap from "./PlanMap";
+import { groupPixelPoints, pinName, type MapPoint } from "../lib/pinGroups";
 
 vi.mock("../lib/basemap", () => ({ webglAvailable: () => false }));
 vi.mock("../lib/mapAttribution", () => ({ installMapAttribution: () => () => {} }));

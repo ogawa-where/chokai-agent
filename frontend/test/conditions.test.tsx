@@ -708,7 +708,7 @@ it("onAction が無ければ（過去の案）要約は文だけで押せない"
 });
 
 it("出発地の候補は 登山口 → 道の駅 → その他 の順（中島台は登山口に入れない）（研究者 2026-11-01）", async () => {
-  const { sortOrigins } = await import("../src/app/components/ConditionForm");
+  const { sortOrigins } = await import("../src/app/lib/sortOrigins");
   const list = [
     { id: "ORG-0006", kind: "michinoeki" }, { id: "ORG-0003", kind: "facility" }, { id: "ORG-0013", kind: "trailhead" },
     { id: "ORG-0009", kind: "office" }, { id: "ORG-0017", kind: "trailhead" }, { id: "ORG-0014", kind: "trailhead" },
