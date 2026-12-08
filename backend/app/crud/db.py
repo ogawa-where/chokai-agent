@@ -14,7 +14,8 @@ from app.crud.repos_pg import PgRepos
 
 def make_engine(url: str, echo: bool = False) -> AsyncEngine:
     # pool_pre_ping: postgres の再起動で切れた接続を使わない
-    return create_async_engine(url, echo=echo, pool_pre_ping=True)
+    # hide_parameters: SQL エラーの文字列（ログに出る）に、束縛した値（発話の本文・payload）を入れない
+    return create_async_engine(url, echo=echo, pool_pre_ping=True, hide_parameters=True)
 
 
 def get_repos(settings: Settings) -> Repos:
