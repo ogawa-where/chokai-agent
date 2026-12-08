@@ -3,7 +3,11 @@ import json
 import logging
 import re
 
+import openai
+
 from app.catalog.activity_store import get_planning_data
+from app.core.errors import describe_failure
+from app.usecases.chat_turn.events import looks_unreachable
 from app.usecases.i18n import T, t
 from app.usecases.llm_pool import build_endpoint_model, endpoint_turn
 from app.usecases.prompts.title import TITLE_SYSTEM
@@ -130,8 +134,11 @@ async def retitle(repos, user, conversation_id: int, settings, *, force=False, d
                 ('human', json.dumps({'first': first[:1000], 'answer': answer[:700], 'plan': plan_context}, ensure_ascii=False)),
             ])
             title = clean_title(str(result.content), user.lang) or title
-        except Exception:
-            logger.exception('conversation title generation failed')
+        except Exception as exc:
+            if looks_unreachable(exc) or isinstance(exc, (TimeoutError, openai.APIError)):  # 想定内（LLM の不通・時間切れ・応答の失敗）は 1 行
+                logger.warning('conversation title generation failed: %s', describe_failure(exc))
+            else:
+                logger.exception('conversation title generation failed')
         if not dry_run:
             expected = ("temporary", "answer", "plan") if force else (
                 ("temporary", "answer") if source == "plan" else (conv.title_source,)
