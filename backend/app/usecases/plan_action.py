@@ -11,6 +11,7 @@ import logging
 import weakref
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
+from datetime import date as Date
 from datetime import datetime
 from time import monotonic
 from typing import Any
@@ -52,6 +53,7 @@ from app.usecases.state_merge import merge_state
 from app.usecases.thought import plan_thought
 from app.usecases.turn_prep import last_thought, persist_pending_question, previous_activities, thought_meta
 from app.usecases.user_preferences import get_preferences
+from app.usecases.visit_date import in_range, today_jst
 
 logger = logging.getLogger(__name__)
 
@@ -499,6 +501,23 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
         return await _apply_plan_action(repos, user, conversation_id, action, now, settings, lang, answer, here)
 
 
+def _check_visit_dates(action: PlanAction | None, now: datetime, lang: str) -> None:
+    """visit_date に ISO の日付が来たら、今日から前後 1 年の範囲だけ受ける（範囲の外は ActionError。監査 B9）。"""
+    if action is None:
+        return
+    pairs = [(action.key, action.value)] if action.kind == "set_condition" else [(i.key, i.value) for i in action.items or []]
+    today = today_jst(now)
+    for key, value in pairs:
+        if key != "visit_date" or not isinstance(value, str):
+            continue
+        try:
+            day = Date.fromisoformat(value)
+        except ValueError:
+            continue  # 「10月18日」のような言い方は、これまでどおり訪問日の解釈に任せる
+        if not in_range(day, today):
+            raise ActionError(t("err.date", lang, v=repr(value)))
+
+
 async def _apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, action: PlanAction | None,
                              now: datetime, settings: Settings | None, lang: str, answer: str | None,
                              here: LatLon | None) -> PlanActionResult:
@@ -506,6 +525,7 @@ async def _apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, 
     start_plan = bool(action and action.kind == "chip" and action.key == "start_plan")
     if start_plan and answer:
         raise ActionError("start_plan does not accept an answer")
+    _check_visit_dates(action, now, lang)
     conv = await get_own_conversation(repos, user, conversation_id)
     previous_payload = await latest_payload(repos, conv.id)
     avoid = await last_thought(repos, conv.id)
