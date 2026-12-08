@@ -143,6 +143,7 @@ role=user・`meta.kind == "plan_note"` の1行（「（プランを更新しま�
   利用者が重複し全体も満杯の場合は `chat_busy` を優先する。
 - `conversation_id`・`snapshot_id`・保存プランの path ID は1〜2^63−1。範囲外は 422。
   登録名は前後空白を除いて1〜40字、ログインの呼び名は空でないこと。両方とも NUL は 422。
+- `/plan` で `visit_date` に ISO の日付（`set_condition`・`set_conditions`）を送るときは、今日（JST）から前後366日の範囲だけ受ける（外れたら不正な操作。`set_condition` は 422、`set_conditions` は 400）。保存済みの範囲外の日付は、読むときに「日付は未定」へ戻す。
 - `/plan` の action の文字列（`chip_id`・`activity_id`・`key`・文字列 `value`）は各200字まで。
   非有限数の `value` は 422。snapshot には操作 kind に必要な欄だけを保存する。
 - `messages` は user/assistant のみ・system はサーバー側で付与、という点は変わらない（保存する role も user/assistant のみ）

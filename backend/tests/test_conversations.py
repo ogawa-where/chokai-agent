@@ -1517,3 +1517,32 @@ def test_non_connection_db_errors_are_500_not_503(scripted, error):
         assert res.json() == {"detail": "Internal Server Error", "code": "internal_error"}
     finally:
         set_repos(None)
+
+
+@pytest.mark.parametrize("day", ["9999-12-31", "0001-01-01", "2200-01-01"])
+def test_plan_visit_date_out_of_range_is_422_and_saves_nothing(client, repos, scripted, day):
+    """遠すぎる日付（9999-12-31 など）は 422。以前は保存されて、以後その会話の /plan が 500 になった。"""
+    _register(client)
+    conv_id = _chat_with_plan(client, scripted)
+    before = asyncio_run(repos.list_snapshots(conv_id))
+    action = {"kind": "set_condition", "key": "visit_date", "value": day}
+    assert client.post("/plan", json={"conversation_id": conv_id, "action": action}).status_code == 422
+    items = {"kind": "set_conditions", "items": [{"key": "visit_date", "value": day}]}
+    assert client.post("/plan", json={"conversation_id": conv_id, "action": items}).status_code in (400, 422)
+    assert len(asyncio_run(repos.list_snapshots(conv_id))) == len(before)
+    assert client.post("/plan", json={"conversation_id": conv_id, "action": {"kind": "recompute"}}).status_code == 200
+
+
+def test_plan_survives_an_already_stored_out_of_range_visit_date(client, repos, scripted):
+    """既に壊れた日付（9999-12-31）が最新 snapshot に保存されている会話でも、読めて /plan が落ちない（検査が入る前に保存された値）。"""
+    _register(client)
+    conv_id = _chat_with_plan(client, scripted)
+    snap = asyncio_run(repos.latest_snapshot(conv_id))
+    broken = {"value": "9999-12-31", "status": "confirmed"}
+    payload, state = snap.payload, snap.state
+    payload["plan_state"]["conditions"]["visit_date"] = broken
+    state["conditions"]["visit_date"] = broken
+    asyncio_run(repos.add_snapshot(conv_id, payload, state, None, "plan", None))
+    assert client.get(f"/conversations/{conv_id}").status_code == 200
+    res = client.post("/plan", json={"conversation_id": conv_id, "action": {"kind": "recompute"}})
+    assert res.status_code == 200, res.text
