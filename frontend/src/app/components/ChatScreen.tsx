@@ -74,6 +74,7 @@ import {
   isPlanNote,
   type ConversationDetail,
 } from "../lib/conversations";
+import { showNotice } from "../lib/toasts";
 import { savePlan as defaultSavePlan, type SaveResult } from "../lib/savedPlans";
 import { postPlan as defaultPostPlan, cancelTurn, planUpdateNote, type PlanAction, type PlanPayload } from "../lib/plan";
 import { useIsDesktop, useIsNarrow, useIsWide } from "../lib/useIsDesktop";
@@ -300,14 +301,22 @@ export function ChatScreen({
       return;
     }
     let cancelled = false;
+    let fellBack = false;
     const restoration = selectedIdRef.current != null
-      ? loadConversation(selectedIdRef.current).then((detail) => detail ?? (cancelled ? null : loadLatest()))
+      ? loadConversation(selectedIdRef.current).then(async (detail) => {
+        if (detail || cancelled) return detail;
+        // 古い会話 id が無い（404）ときは最新の会話へ。切り替わったときだけ、そのことを 1 行で知らせる。
+        const latest = await loadLatest();
+        fellBack = latest != null;
+        return latest;
+      })
       : loadLatest();
     restoration.then(
       (detail) => {
         if (cancelled) return;
         setLoadState("ready");
         if (!detail || hasSubmittedRef.current) return;
+        if (fellBack) showNotice("chat.conversation_missing");
         setConversationTitle(detail.conversation.title);
         setMessages(restoredMessages(detail, { offerResend: true }));
         setConversationId(detail.conversation.id);

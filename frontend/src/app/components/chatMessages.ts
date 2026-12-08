@@ -40,7 +40,7 @@ export interface ChatMessage {
 export function restoredMessages(detail: ConversationDetail, { offerResend = false }: { offerResend?: boolean } = {}): ChatMessage[] {
   const replied = new Set(detail.messages.filter(m => m.role === "assistant")
     .map(m => (m.meta?.plan_payload as PlanPayload | undefined)?.snapshot_id).filter(Boolean));
-  const restored = detail.messages.map((m) =>
+  const restored: ChatMessage[] = detail.messages.map((m) =>
     isPlanNote(m)
       ? typeof m.meta.answer === "string"
         ? { role: "user", text: m.meta.answer, hasPlan: true, proposalPlan: replied.has((m.meta.plan_payload as PlanPayload | undefined)?.snapshot_id) ? undefined : m.meta.plan_payload as PlanPayload | undefined }

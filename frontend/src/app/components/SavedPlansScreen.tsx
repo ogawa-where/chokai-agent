@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 
-import { showDeleted } from "./DeleteToasts";
+import { showDeleted } from "../lib/toasts";
 import { changeSidebarItem } from "../lib/conversations";
 import { ApiError } from "../lib/api";
 import { AuthError, unavailableMessage } from "../lib/auth";

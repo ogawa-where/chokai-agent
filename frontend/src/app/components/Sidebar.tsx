@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { listConversations as defaultListConversations, type ConversationItem } from "../lib/conversations";
 import { listSaved as defaultListSaved, type SavedSummary } from "../lib/savedPlans";
 import { changeSidebarItem } from "../lib/conversations";
-import { showDeleted } from "./DeleteToasts";
+import { showDeleted } from "../lib/toasts";
 import { SidebarItem } from "./SidebarItem";
 import { useLang } from "../lib/i18n";
 

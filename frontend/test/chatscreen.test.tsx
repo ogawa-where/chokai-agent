@@ -11,6 +11,8 @@ import { act, fireEvent, render as rtlRender, screen, waitFor, within } from "@t
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatScreen } from "../src/app/components/ChatScreen";
+import { DeleteToasts } from "../src/app/components/DeleteToasts";
+import { clearToasts } from "../src/app/lib/toasts";
 import { sendChatStream, type ChatStreamHandlers, type DonePayload } from "../src/app/lib/chat-stream";
 import { setCurrentLang } from "../src/app/lib/i18n";
 import { ApiError, getModel } from "../src/app/lib/api";
@@ -800,6 +802,22 @@ describe("会話の復元", () => {
     await waitFor(() => expect(onConversation).toHaveBeenCalledWith(detail().conversation.id));
     expect(loadConversation).toHaveBeenCalledWith(7);
     expect(loadLatest).toHaveBeenCalledTimes(1);
+  });
+
+  it("古い会話 id が見つからず最新の会話に切り替わったときだけ、1 行のお知らせを出す", async () => {
+    render(<><ChatScreen onSend={vi.fn()} initialConversationId={7} loadConversation={vi.fn().mockResolvedValue(null)} loadLatest={vi.fn().mockResolvedValue(detail())} /><DeleteToasts /></>);
+    expect(await screen.findByText("その相談は見つかりませんでした。最新の相談を開きました")).toBeInTheDocument();
+  });
+
+  it("会話がまだ無い利用者（latest も 404）にも、id を渡さない起動にも、お知らせは出さない", async () => {
+    clearToasts();
+    const { unmount } = render(<><ChatScreen onSend={vi.fn()} initialConversationId={7} loadConversation={vi.fn().mockResolvedValue(null)} loadLatest={vi.fn().mockResolvedValue(null)} /><DeleteToasts /></>);
+    await waitFor(() => expect(screen.getByTestId("chat-input")).not.toBeDisabled());
+    expect(screen.queryByText("その相談は見つかりませんでした。最新の相談を開きました")).toBeNull();
+    unmount();
+    render(<><ChatScreen onSend={vi.fn()} loadLatest={vi.fn().mockResolvedValue(detail())} /><DeleteToasts /></>);
+    await screen.findByTestId("chat-message-assistant");
+    expect(screen.queryByText("その相談は見つかりませんでした。最新の相談を開きました")).toBeNull();
   });
 
   it("falls back to latest when the default initial loader receives HTTP 404", async () => {
