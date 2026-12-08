@@ -72,7 +72,7 @@ it("近道とカレンダーから10/25を選び、単一の条件を送る", ()
   open("date");
   for (const name of ["今日", "明日", "今度の土曜", "今度の日曜"])
     expect(screen.getByRole("button", { name })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "2026-10-25" }));
+  fireEvent.click(screen.getByRole("button", { name: "10月25日" }));
   apply();
   expect(action).toHaveBeenCalledWith({
     kind: "set_conditions",
@@ -84,16 +84,16 @@ it("過去と61日目は選べず、月送りができる", () => {
   render(
     <Calendar value="2026-10-21" min="2026-10-20" max="2026-12-19" onSelect={select} />,
   );
-  expect(screen.getByRole("button", { name: "2026-10-19" })).toHaveAttribute(
+  expect(screen.getByRole("button", { name: "10月19日" })).toHaveAttribute(
     "aria-disabled",
     "true",
   );
-  fireEvent.click(screen.getByRole("button", { name: "2026-10-19" }));
+  fireEvent.click(screen.getByRole("button", { name: "10月19日" }));
   fireEvent.click(screen.getByRole("button", { name: "次の月" }));
-  expect(screen.getByRole("button", { name: "2026-11-01" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "11月1日" })).toBeEnabled();
   fireEvent.click(screen.getByRole("button", { name: "次の月" }));
-  expect(screen.getByRole("button", { name: "2026-12-19" })).toBeEnabled();
-  expect(screen.getByRole("button", { name: "2026-12-20" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "12月19日" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "12月20日" })).toBeDisabled();
   expect(select).not.toHaveBeenCalled();
 });
 // 2026-11-06 B6：390px でも日付ボタンは幅・高さとも44px以上（7列×44px＋隙間2px×6＝320px、390pxの画面の余白が35px以内なら収まる）。
@@ -102,7 +102,7 @@ it("日付のボタンは各列44px以上・高さ44px以上で、隙間を詰�
   const grid = screen.getByTestId("calendar-grid");
   expect(grid.className).toContain("grid-cols-[repeat(7,minmax(44px,1fr))]");
   expect(grid.className).toContain("gap-0.5");
-  const day = screen.getByRole("button", { name: "2026-10-21" });
+  const day = screen.getByRole("button", { name: "10月21日" });
   expect(day.className).toMatch(/min-h-11/);
   expect(day.className).toMatch(/min-w-11/);
   expect(7 * 44 + 6 * 2).toBeLessThanOrEqual(390 - 2 * 16);
@@ -586,7 +586,7 @@ it("drafts date and time, reopens with draft, and rebuilds once in order", () =>
   const { action, succeed } = setupWithRerender();
   expect(screen.queryByTestId("conditions-rebuild")).toBeNull();
   open("date");
-  fireEvent.click(screen.getByRole("button", { name: "2026-10-25" }));
+  fireEvent.click(screen.getByRole("button", { name: "10月25日" }));
   done();
   expect(action).not.toHaveBeenCalled();
   expect(chip("date")).toHaveTextContent("10月25日（日）");
@@ -594,8 +594,8 @@ it("drafts date and time, reopens with draft, and rebuilds once in order", () =>
   expect(chip("date").querySelector(".condition-row-pending")).not.toBeNull();
   expect(screen.getByTestId("conditions-rebuild")).toBeEnabled();
   open("date");
-  expect(screen.getByRole("button", { name: "2026-10-25" })).toHaveAttribute("aria-pressed", "true");
-  fireEvent.click(screen.getByRole("button", { name: "2026-10-26" }));
+  expect(screen.getByRole("button", { name: "10月25日" })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(screen.getByRole("button", { name: "10月26日" }));
   done();
   open("time");
   fireEvent.click(screen.getByRole("button", { name: "13:00" }));
@@ -734,12 +734,12 @@ it("選択可能な日がない月へは移動できない", () => {
   const next = screen.getByRole("button", { name: "次の月" });
   expect(previous).toBeDisabled();
   fireEvent.click(previous);
-  expect(screen.getByRole("button", { name: "2026-10-21" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "10月21日" })).toBeEnabled();
   for (let i = 0; i < 3; i++) fireEvent.click(next);
-  expect(screen.getByRole("button", { name: "2027-01-03" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "1月3日" })).toBeEnabled();
   expect(next).toBeDisabled();
   fireEvent.click(next);
-  expect(screen.getByRole("button", { name: "2027-01-03" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "1月3日" })).toBeEnabled();
   expect(previous).toBeEnabled();
 });
 
@@ -830,4 +830,21 @@ it("好みが空なら行を出さない", () => {
   setup();
   openConditionList();
   expect(screen.queryByTestId("condition-preferences")).toBeNull();
+});
+
+it("英語の出発・到着の行は、読み上げに項目名を二重に付けない", () => {
+  plan.plan_state.origin = { kind: "station", ref: "ORG-0001", label: "本荘キャンパス", lat: 39.4, lon: 140.0, status: "confirmed", return_trip: true };
+  setup("en");
+  openConditionList();
+  const label = conditionRow("origin")!.getAttribute("aria-label")!;
+  expect(label.startsWith("Start & finish：")).toBe(true);
+  expect(label.match(/Start & finish/g)).toHaveLength(1);
+});
+
+it("カレンダーの日付ボタンの読み上げは画面の言語の日付（ISO 形式にしない）", () => {
+  for (const [lang, name] of [["ja", "12月1日"], ["en", "December 1"]] as const) {
+    const { unmount } = render(<LangProvider initial={lang}><Calendar value="2026-12-01" min="2026-11-20" max="2026-12-20" onSelect={() => {}} /></LangProvider>);
+    expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    unmount();
+  }
 });
