@@ -320,6 +320,27 @@ describe("送信と応答", () => {
     expect(getChatInput()).toHaveValue("次に聞くこと");
   });
 
+  it("再送を押したら、失敗した試行の「考えました」の状態を引き継がず、進行中の表示を新しく始める", async () => {
+    const calls: Array<ReturnType<typeof deferredSend>> = [];
+    const onSend = vi.fn((...args: Parameters<ReturnType<typeof deferredSend>["onSend"]>) => {
+      const d = deferredSend(); calls.push(d); return d.onSend(...args);
+    });
+    render(<ChatScreen onSend={onSend} />);
+    type("丸池様ってどんなところ？");
+    fireEvent.click(getChatSend());
+    const first = calls[0]!;
+    act(() => first.handlers?.onToolStart?.({ id: "run-1", tool: "search_knowledge", label: "", queries: ["丸池様"] }));
+    act(() => first.handlers?.onToolEnd?.({ id: "run-1", tool: "search_knowledge", hit_count: 3, no_hit: false, docs: [], elapsed_ms: 10 }));
+    act(() => first.handlers?.onToken?.("丸池様は"));
+    await screen.findByTestId("chat-streaming");
+    act(() => first.reject(new Error("切れました。")));
+    const oldThought = await screen.findByTestId("chat-thought");
+    fireEvent.click(await screen.findByRole("button", { name: "もう一度送る" }));
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(2));
+    expect(oldThought.isConnected).toBe(false);
+    expect(screen.queryByTestId("chat-thought")).toBeNull();
+  });
+
   it("前置きの本文のあとにまたツールを呼んだら、「まとめています」は末尾に移る（時間の順）", async () => {
     const d = deferredSend();
     render(<ChatScreen onSend={d.onSend} />);
