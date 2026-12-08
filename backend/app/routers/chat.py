@@ -20,7 +20,7 @@ from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
 from starlette.types import Receive, Scope, Send
 
-from app.core.errors import DB_ERRORS
+from app.core.errors import is_db_unavailable
 from app.core.settings import Settings, get_settings
 from app.core.startup import get_repos
 from app.routers._deps import CurrentUser, utcnow
@@ -203,7 +203,9 @@ async def chat(payload: ChatRequest,
             headers={**SSE_HEADERS, CONVERSATION_HEADER: str(prep.conversation.id)},
         )
         response_ready = True
-    except DB_ERRORS as e:  # DB の停止は 503（SSE を開く前）。プログラムの誤りは 500 のまま
+    except Exception as e:  # DB の停止は 503（SSE を開く前）。プログラムの誤りは 500 のまま
+        if not is_db_unavailable(e):
+            raise
         logger.exception("会話を用意できなかった（保存先の停止）")
         raise db_unavailable() from e
     finally:

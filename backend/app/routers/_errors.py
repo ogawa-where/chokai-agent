@@ -17,10 +17,11 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.utils import is_body_allowed_for_status_code
+from sqlalchemy.exc import DBAPIError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import JSONResponse, Response
 
-from app.core.errors import DB_ERRORS, DB_UNAVAILABLE
+from app.core.errors import DB_ERRORS, DB_UNAVAILABLE, is_db_unavailable
 from app.schemas.errors import ErrorCode, ErrorResponse, ValidationErrorResponse
 from app.usecases import accounts, admin, conversations, llm_profile, saved_plans
 from app.usecases.accounts import LoginCode
@@ -161,7 +162,10 @@ async def _validation_handler(request: Request, exc: Exception) -> Response:
 
 
 async def _db_unavailable_handler(request: Request, exc: Exception) -> Response:
-    """どの経路でも保存先の停止は 503 で同じ文面にする（§4.4）。"""
+    """どの経路でも保存先の停止は 503 で同じ文面にする（§4.4）。停止でない DB の失敗（制約違反・データの誤り）は 500。"""
+    if not is_db_unavailable(exc):
+        logger.error("DB の想定外の失敗: %s %s", request.method, request.url.path, exc_info=exc)
+        return _response(Problem(500, "internal_error", "Internal Server Error"))
     logger.error("保存先の停止: %s %s: %s", request.method, request.url.path, exc)
     return _response(Problem(503, "db_unavailable", DB_UNAVAILABLE))
 
@@ -182,6 +186,6 @@ def install_error_handlers(app: FastAPI) -> None:
         app.add_exception_handler(exc_type, _problem_handler)
     app.add_exception_handler(StarletteHTTPException, _problem_handler)
     app.add_exception_handler(RequestValidationError, _validation_handler)
-    for exc_type in DB_ERRORS:  # ハンドラの引きは例外の型ごと（タプルは 1 つのキーにならない）
+    for exc_type in (DBAPIError, *DB_ERRORS):  # ハンドラの引きは例外の型ごと。DBAPIError は停止かどうかをハンドラが見る
         app.add_exception_handler(exc_type, _db_unavailable_handler)
     app.add_exception_handler(Exception, _internal_error_handler)
