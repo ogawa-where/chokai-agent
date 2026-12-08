@@ -27,6 +27,7 @@ from app.usecases.conversations import (
     TurnCancelled,
     cancellation_requested,
     complete_cancellation,
+    drop_unanswered_turn,
     get_own_conversation,
     list_proposals,
 )
@@ -208,7 +209,7 @@ async def _drop_if_cancelled(repos: Repos, user: UserRow, conv: ConversationRow,
     発話の保存は取消の確認より前に確定させる（cancel_client_turn が見つけられるように。確認までを 1 つのトランザクションにまとめない）。
     """
     if client_turn_id is not None and cancellation_requested(user.id, client_turn_id):
-        await repos.delete_unanswered_user_message(conv.id, msg.id)  # 消えていれば False が返るだけ
+        await drop_unanswered_turn(repos, user.id, conv.id, msg.id, client_turn_id)  # 消えていれば deleted=False を記録するだけ
         complete_cancellation(user.id, client_turn_id)
         raise TurnCancelled(client_turn_id)
 
