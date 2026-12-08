@@ -12,7 +12,7 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.schemas.coordinates import Latitude, LatLon, Longitude
-from app.schemas.limits import INT64_MAX
+from app.schemas.limits import INT64_MAX, Utf8Str
 
 ValueId = Literal["view", "learn", "move", "rest", "local", "unique"]
 VALUE_IDS: tuple[ValueId, ...] = ("view", "learn", "move", "rest", "local", "unique")
@@ -318,7 +318,7 @@ class PlanRequest(BaseModel):
 
     conversation_id: int = Field(ge=1, le=INT64_MAX)
     here: LatLon | None = None
-    answer: str | None = Field(default=None, max_length=160)
+    answer: Utf8Str | None = Field(default=None, max_length=160)
     action: PlanAction | None = None
 
 

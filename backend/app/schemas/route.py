@@ -10,7 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.coordinates import LatLon
-from app.schemas.limits import INT64_MAX
+from app.schemas.limits import INT64_MAX, Utf8Str
 
 
 class RouteLeg(BaseModel):
@@ -62,9 +62,9 @@ class RouteRequest(BaseModel):
     # 出発点の選び方と候補の id（"station" のとき）。events に残すだけで道順には使わない（§6.3・§4.2）
     destination: LatLon | None = None
     destination_mode: OriginMode | None = None
-    destination_ref: str | None = Field(default=None, max_length=64)
+    destination_ref: Utf8Str | None = Field(default=None, max_length=64)
     origin_mode: OriginMode | None = None
-    origin_ref: str | None = Field(default=None, max_length=64)
+    origin_ref: Utf8Str | None = Field(default=None, max_length=64)
 
 
 class RouteOriginItem(BaseModel):

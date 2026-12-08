@@ -9,11 +9,13 @@ from typing import Literal
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
 
+from app.schemas.limits import Utf8Str, ensure_utf8
+
 
 class RegisterRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     display_name: str = Field(min_length=1, max_length=40)
-    password: str | None = None  # 管理者の呼び名のときだけ要る合言葉（login と同じ扱い）
+    password: Utf8Str | None = None  # 管理者の呼び名のときだけ要る合言葉（login と同じ扱い）
 
     @field_validator("display_name", mode="before")
     @classmethod
@@ -22,6 +24,7 @@ class RegisterRequest(BaseModel):
         if isinstance(value, str):
             if "\x00" in value:
                 raise ValueError("NUL is not allowed")
+            ensure_utf8(value)
             value = value.strip()
             key = " ".join(unicodedata.normalize("NFKC", value).split()).casefold()
             if not key or len(key) > 64:
@@ -38,8 +41,8 @@ class RegisterResponse(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    password: str | None = None
-    name: str = Field(validation_alias=AliasChoices("name", "login_id"), min_length=1)
+    password: Utf8Str | None = None
+    name: Utf8Str = Field(validation_alias=AliasChoices("name", "login_id"), min_length=1)
 
     @field_validator("name")
     @classmethod

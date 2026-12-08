@@ -9,13 +9,13 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.schemas.limits import INT64_MAX
+from app.schemas.limits import INT64_MAX, Utf8Str
 
 
 class SavedPlanPatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
     restore: bool = False
-    title: str | None = Field(default=None, min_length=1, max_length=40, pattern=r".*\S.*")
+    title: Utf8Str | None = Field(default=None, min_length=1, max_length=40, pattern=r".*\S.*")
 
 
 class SaveRequest(BaseModel):

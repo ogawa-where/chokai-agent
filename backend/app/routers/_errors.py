@@ -143,7 +143,9 @@ async def _problem_handler(request: Request, exc: Exception) -> Response:
 
 
 def _safe(value: Any) -> Any:
-    """拒否した非有限値をエラー本文へ再掲するときも、JSON の 422 を保つ。"""
+    """拒否した非有限値・サロゲート単体をエラー本文へ再掲するときも、JSON の 422 を保つ。"""
+    if isinstance(value, str):
+        return value.encode("utf-8", "replace").decode("utf-8")
     if isinstance(value, float) and not math.isfinite(value):
         return str(value)
     if isinstance(value, dict):
