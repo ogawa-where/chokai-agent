@@ -12,7 +12,7 @@ import okFixture from "./fixtures/plan_ok.json";
 import { PlanPanel, type PlanControls } from "../src/app/components/PlanPanel";
 import { AuthError } from "../src/app/lib/auth";
 import type { PlanPayload, RoutePayload } from "../src/app/lib/plan";
-import { getCurrentPosition, getOrigins, postRoute } from "../src/app/lib/route";
+import { getCurrentPosition, getOrigins, postRoute, resetOriginsCache } from "../src/app/lib/route";
 
 const leaflet = vi.hoisted(() => {
   type Line = { latlngs: unknown; opts: { dashArray?: string }; tooltip?: string };
@@ -203,8 +203,21 @@ describe("lib/route", () => {
   });
 
   it("getOrigins は GET /route/origins の並びのまま", async () => {
+    resetOriginsCache();
     stubFetch();
     expect((await getOrigins()).map((o) => o.id)).toEqual(["ORG-0001", "ORG-0002"]);
+  });
+
+  it("getOrigins は何度呼んでも取りに行くのは 1 回（失敗したら次は取り直す）", async () => {
+    resetOriginsCache();
+    const fetchMock = stubFetch().fetchMock;
+    await Promise.all([getOrigins(), getOrigins(), getOrigins()]);
+    await getOrigins();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    resetOriginsCache();
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue(new Response("[]", { status: 200 })));
+    await expect(getOrigins()).rejects.toBeDefined();
+    await expect(getOrigins()).resolves.toEqual([]);
   });
 
   it("getCurrentPosition: geolocation が無ければ null", async () => {

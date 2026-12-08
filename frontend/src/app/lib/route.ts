@@ -53,9 +53,22 @@ export function postRoute(
   });
 }
 
-/** GET /route/origins。サーバの並びのまま、検索用の名前と読みを取得する。 */
+let originsCache: Promise<RouteOrigin[]> | null = null;
+
+/** GET /route/origins。サーバの並びのまま、検索用の名前と読みを取得する。
+ *  条件の一覧・フォーム・経路の画面が同時に呼ぶので、結果は 1 回だけ取って共有する（失敗したら次は取り直す）。 */
 export function getOrigins(): Promise<RouteOrigin[]> {
-  return call<RouteOrigin[]>("GET", "/route/origins");
+  if (!originsCache) {
+    const pending = call<RouteOrigin[]>("GET", "/route/origins");
+    originsCache = pending;
+    pending.catch(() => { if (originsCache === pending) originsCache = null; });
+  }
+  return originsCache;
+}
+
+/** テスト用：共有した候補を捨てる。 */
+export function resetOriginsCache(): void {
+  originsCache = null;
 }
 
 /** 現在地。非対応・安全でない文脈（HTTP）・拒否・10秒で返事なし → null。 */
