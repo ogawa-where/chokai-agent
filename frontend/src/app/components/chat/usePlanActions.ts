@@ -1,4 +1,4 @@
-// プランの操作（/plan。LLM を通さない）：チップ・質問への回答・外す・固定・条件の変更・ホームのエリア開始。
+// プランの操作（/plan。LLM を通さない）：チップ・質問への回答・外す・固定・条件の変更。
 // 変化の 1 行はサーバが会話に保存する（plan_note）。ここでは非表示のアンカーとして保持する。
 import { useCallback } from "react";
 
@@ -6,10 +6,10 @@ import { AuthError } from "../../lib/auth";
 import { createClientTurnId, parseHighlights } from "../../lib/chat-stream";
 import { originHereAction } from "../../lib/geo";
 import { useLang } from "../../lib/i18n";
-import { postPlan as defaultPostPlan, planUpdateNote, type PlanAction, type PlanPayload } from "../../lib/plan";
+import { planUpdateNote, type PlanAction, type PlanPayload } from "../../lib/plan";
 import { revealKind } from "../../lib/revealTiming";
 import { planTraceEntries } from "../../lib/toolTrace";
-import type { PostPlanFn, UsePlan } from "../../lib/usePlan";
+import type { UsePlan } from "../../lib/usePlan";
 import type { ChatMessage } from "../chatMessages";
 import type { ChatAnchor } from "./useChatAnchor";
 import type { ChatIo, ChatSession } from "./useChatSession";
@@ -23,10 +23,7 @@ interface Options {
   anchor: ChatAnchor;
   composer: Composer;
   io: ChatIo;
-  postPlan?: PostPlanFn;
   busy: boolean;
-  inputLocked: boolean;
-  setPending: (pending: boolean) => void;
 }
 
 /** 返事の吹き出し（assistant）。プランの札（proposalPlan）と考えた過程を載せる。 */
@@ -34,7 +31,7 @@ function replyMessage(payload: PlanPayload, reply: string, revealId: string): Ch
   return { role: "assistant", text: reply, proposalPlan: payload.proposal_no ? payload : undefined, revealId, highlights: parseHighlights(payload.reply_highlights), hasPlan: true, thought: payload.thought, elapsed_ms: payload.elapsed_ms, toolTrace: planTraceEntries(payload.trace), replayThought: !!reply };
 }
 
-export function usePlanActions({ session, planner, reveal, anchor, composer, io, postPlan, busy, inputLocked, setPending }: Options) {
+export function usePlanActions({ session, planner, reveal, anchor, composer, io, busy }: Options) {
   const { t } = useLang();
   const { mountedRef, setMessages } = session;
   const { onAuthError } = io;
@@ -118,34 +115,5 @@ export function usePlanActions({ session, planner, reveal, anchor, composer, io,
     composer.inputRef.current?.focus({ preventScroll: true });
   };
 
-  // ホームの「プランを相談する」：会話を用意して start_plan を送り、最初の返事を並べる。
-  const startPlan = async (areas: string[] = []) => {
-    if (inputLocked) return;
-    setPending(true);
-    try {
-      let id = session.conversationId;
-      if (id === null) {
-        const detail = await io.newConversation();
-        id = detail.conversation.id;
-        session.selectedIdRef.current = id;
-        session.setConversationTitle(detail.conversation.title);
-        session.setConversationId(id);
-        io.onConversation?.(id);
-      }
-      const action: PlanAction = { kind: "chip", key: "start_plan", ...(areas.length ? { areas } : {}) };
-      const payload = await (postPlan ? postPlan(id, action) : defaultPostPlan(id, action));
-      planner.receive(payload);
-      session.setRefreshKey(k => k + 1);
-      anchor.hasSubmittedRef.current = true;
-      const text = payload.reply_message ?? payload.question?.text ?? payload.notes?.[0] ?? "";
-      setMessages([{ role: "assistant", text, hasPlan: true }]);
-    } catch (e) {
-      if (e instanceof AuthError) onAuthError?.();
-      else setMessages([{ role: "assistant", text: t("chat.error"), failed: true }]);
-    } finally {
-      setPending(false);
-    }
-  };
-
-  return { handlePlanAction, handleFreeAnswer, startPlan };
+  return { handlePlanAction, handleFreeAnswer };
 }
