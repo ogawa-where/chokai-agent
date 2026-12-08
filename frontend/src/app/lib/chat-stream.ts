@@ -310,7 +310,7 @@ export async function sendChatStream(
     const type = name || (typeof payload.type === "string" ? payload.type : "");
     if (type === "queue") handlers.onQueue?.(typeof payload.position === "number" ? payload.position : null);
     else if (isChatEvent(type, payload, "turn")) handlers.onTurn?.(payload);
-    else if (type === "token") handlers.onToken?.(String(payload.text ?? ""));
+    else if (type === "token") { if (!donePayload) handlers.onToken?.(String(payload.text ?? "")); } // done のあとの token は捨てる
     else if (isChatEvent(type, payload, "tool_start"))
       handlers.onToolStart?.(payload);
     else if (isChatEvent(type, payload, "tool_end"))

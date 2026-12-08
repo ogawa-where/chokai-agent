@@ -53,3 +53,14 @@ it("displayText: ApiError と辞書の文を持つ例外だけ message を使い
 it("auth: 生の Error の message を画面の 1 行にしない", () => {
   expect(authErrorMessage(new TypeError("Failed to fetch"))).not.toMatch(RAW);
 });
+
+it("F10: done のあとに来た token は本文に足さない", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(sse([
+    'event: token\ndata: {"text":"本文"}\n\n',
+    'event: done\ndata: {"finish_reason":"stop","citations":[],"tool_calls":0,"context_chars_used":0}\n\n',
+    'event: token\ndata: {"text":"【遅れて来た追記】"}\n\n',
+  ])));
+  const tokens: string[] = [];
+  await sendChatStream("q", 1, { onToken: (x: string) => tokens.push(x) });
+  expect(tokens.join("")).toBe("本文");
+});
