@@ -259,6 +259,16 @@ describe("SSE の plan イベントと /plan", () => {
     expect(got.reply_highlights).toEqual([{ start: 0, end: 2, kind: "plan", text: "変更" }]);
   });
 
+  it("/plan の 200 でも plan を含まない本文なら、TypeError ではなく読み取れなかった旨の Error にする", async () => {
+    for (const body of ["", "null", "{}", '{"plan": 3}']) {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body, { status: 200 })));
+      const error = await postPlan(CONV_ID, { kind: "remove", activity_id: "ACT-0905", reason: "visited" }).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(Error);
+      expect(error).not.toBeInstanceOf(TypeError);
+      expect((error as Error).message).toBe("答えを表示できませんでした。届いた内容を読み取れなかったため、もう一度送ってください。");
+    }
+  });
+
   it("/plan の 422 は ApiError の detail を出す", async () => {
     vi.stubGlobal(
       "fetch",
