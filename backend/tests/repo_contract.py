@@ -507,6 +507,17 @@ async def transaction_joins_message_delete_and_event(r: Repos) -> None:
     assert [e.kind for e in await r.list_events(u.id)] == ["turn_cancelled"]
 
 
+async def lock_conversation_is_harmless_inside_and_outside_a_transaction(r: Repos) -> None:
+    u = await r.create_user("lock01", "A", "ja")
+    c = await r.create_conversation(u.id, "t")
+    await r.lock_conversation(c.id)
+    await r.lock_conversation(MISSING)
+    async with r.transaction() as tx:
+        await tx.lock_conversation(c.id)
+        await tx.add_snapshot(c.id, {"status": "ok"}, {}, None, "chat", None)
+    assert len(await r.list_snapshots(c.id)) == 1
+
+
 async def transaction_survives_a_failed_quiet_write(r: Repos) -> None:
     """add_event_quietly が握った失敗は、その 1 回の書き込みだけが取り消され、トランザクションは続く。"""
     import logging
@@ -567,6 +578,7 @@ CONTRACT = [
     transaction_rolls_back_all_writes_on_error,
     transaction_survives_a_failed_quiet_write,
     transaction_can_be_nested,
+    lock_conversation_is_harmless_inside_and_outside_a_transaction,
     transaction_joins_message_delete_and_event,
     missing_references_are_rejected,
     duplicate_session_token_is_rejected,

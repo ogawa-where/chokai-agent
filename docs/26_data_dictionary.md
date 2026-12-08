@@ -135,7 +135,7 @@
 ### 保存の単位（トランザクション）
 
 `Repos.transaction()` の中の書き込みは 1 つにまとめて確定され、例外で終われば全部取り消されます。現在これを使うのは次の 6 か所です。
-- プランの保存（`usecases/snapshot_store.py` の `save_snapshot`：snapshot と嗜好）。
+- プランの保存（`usecases/snapshot_store.py` の `save_snapshot`：履歴の読み・proposal_no の決定・snapshot・嗜好）。先頭で `lock_conversation`（会話の行の `SELECT ... FOR UPDATE`）を取り、同じ会話への同時の保存が同じ履歴を読んで同じ `proposal_no` を取らないよう順番に通します（実 PostgreSQL で重複を再現し、直しました）。
 - `/plan`（`usecases/plan_action.py` の `apply_plan_action`）：snapshot・嗜好・会話の行（plan_note・返信・保留中の問い）・touch・その間の events を 1 つにします。LLM・天気を待つ組み立ては先に済ませ、トランザクションの中は DB と純粋な計算だけです。`save_snapshot` はその中で入れ子（savepoint）になります。
 - マイプラン登録（`usecases/saved_plans.py` の `save`：登録と嗜好）と、復元＋題の変更（`rename`）。
 - 会話の復元＋題・ピンの変更（`usecases/conversations.py` の `update_conversation`）。
