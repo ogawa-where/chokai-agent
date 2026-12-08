@@ -507,6 +507,16 @@ async def transaction_joins_message_delete_and_event(r: Repos) -> None:
     assert [e.kind for e in await r.list_events(u.id)] == ["turn_cancelled"]
 
 
+async def lock_preferences_is_harmless_inside_and_outside_a_transaction(r: Repos) -> None:
+    u = await r.create_user("lock02", "A", "ja")
+    await r.lock_preferences(u.id)
+    await r.lock_preferences(MISSING)
+    async with r.transaction() as tx:
+        await tx.lock_preferences(u.id)
+        await tx.set_preferences(u.id, {"learned": {"a": True}})
+    assert await r.get_preferences(u.id) == {"learned": {"a": True}}
+
+
 async def lock_conversation_is_harmless_inside_and_outside_a_transaction(r: Repos) -> None:
     u = await r.create_user("lock01", "A", "ja")
     c = await r.create_conversation(u.id, "t")
@@ -579,6 +589,7 @@ CONTRACT = [
     transaction_survives_a_failed_quiet_write,
     transaction_can_be_nested,
     lock_conversation_is_harmless_inside_and_outside_a_transaction,
+    lock_preferences_is_harmless_inside_and_outside_a_transaction,
     transaction_joins_message_delete_and_event,
     missing_references_are_rejected,
     duplicate_session_token_is_rejected,
