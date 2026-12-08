@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { AuthError } from "../lib/auth";
 import { useLang } from "../lib/i18n";
 
-export function SidebarItem({ title, busy, active, pinned, testId, children, onOpen, onRename, onPin, onDelete }: {
+export function SidebarItem({ title, busy, active, pinned, testId, children, onOpen, onRename, onPin, onDelete, onAuthError }: {
   title: string; busy: boolean; active?: boolean; pinned?: boolean; saved?: boolean; testId: string;
   children: ReactNode; onOpen: () => void; onRename: (title: string) => Promise<void>;
-  onPin?: () => Promise<void>; onDelete: () => Promise<void>;
+  onPin?: () => Promise<void>; onDelete: () => Promise<void>; onAuthError?: () => void;
 }) {
   const { t } = useLang();
   const [menu, setMenu] = useState<{ top: number; left: number } | null>(null);
@@ -19,7 +20,7 @@ export function SidebarItem({ title, busy, active, pinned, testId, children, onO
   const cancelled = useRef(false);
   const run = async (action: () => Promise<void>) => {
     setPending(true); setError(false);
-    try { await action(); } catch { setError(true); }
+    try { await action(); } catch (e) { if (e instanceof AuthError) onAuthError?.(); else setError(true); }
     finally { setPending(false); }
   };
   useEffect(() => { if (editing) { input.current?.focus(); input.current?.select(); } }, [editing]);
@@ -48,7 +49,7 @@ export function SidebarItem({ title, busy, active, pinned, testId, children, onO
         const rect = trigger.current!.getBoundingClientRect();
         setMenu({ left: Math.max(8, Math.min(rect.right - 192, window.innerWidth - 200)), top: Math.max(8, Math.min(rect.bottom, window.innerHeight - 160)) });
       }}><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="mx-auto"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
-    {error && <span role="alert" className="text-sm">{t("side.load_failed")}</span>}
+    {error && <span role="alert" className="text-sm">{t("side.action_failed")}</span>}
     {menu && createPortal(<div ref={popup} role="menu" aria-label={t("side.item_menu", { name: title })} className="fixed z-[100] w-48 max-h-[calc(100dvh-16px)] overflow-y-auto rounded-lg border border-border bg-card p-1" style={menu}
       onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setMenu(null); trigger.current?.focus(); } if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Home" || e.key === "End") {
         e.preventDefault(); const items = Array.from(popup.current!.querySelectorAll("button")); const index = items.indexOf(document.activeElement as HTMLButtonElement);

@@ -1640,7 +1640,7 @@ it.each([["完了", false], ["エラー", true]] as const)("応答の%s後、入
 
 it("タッチ端末（pointer: coarse）では、ソフトキーボードが開いて応答が隠れるので、フォーカスを戻さない", async () => {
   const original = window.matchMedia;
-  window.matchMedia = ((q: string) => ({ ...original(q), matches: q === "(pointer: coarse)" })) as typeof window.matchMedia;
+  window.matchMedia = ((q: string) => ({ ...original(q), matches: q === "(pointer: coarse)" }));
   try {
     const d = deferredSend();
     render(<ChatScreen onSend={d.onSend} />);
