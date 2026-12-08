@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 // ルート検索の画面（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §6.3、計画5 Task 4）。
 // - lib/route.ts: postRoute の本文、getOrigins、getCurrentPosition が null になる場合（Review Focus 4）
 // - PlanPanel の「ルートを出す」: 現在地が使えなければタップに切り替える／道なりの線と区間ラベル／
@@ -260,6 +262,12 @@ describe("PlanPanel の自動経路", () => {
   it.each(["failed", "origin_far"] as const)("自動経路のエラーを表示し、直線を残す: %s", async code => {
     stubFetch(LEGS, { legs: [], origin: null, error: "失敗", error_code: code });
     render(<PlanPanel controls={controls(OK)} onClose={() => {}} conversationId={5} snapshotId={42} />);
-    await screen.findByRole("alert"); expect(routeLines()).toHaveLength(0);
+    const alert = await screen.findByRole("alert"); expect(routeLines()).toHaveLength(0);
+    // 左端に貼りつかないよう、左右の余白を持つ（.route-walk-note）
+    expect(alert).toHaveClass("route-walk-note");
+  });
+  it("経路エラーの余白の規則が CSS にある（ja・en 共通）", () => {
+    const css = readFileSync(path.resolve(__dirname, "../src/styles/plan.css"), "utf8");
+    expect(css).toMatch(/\.route-walk-note\s*\{\s*padding:\s*4px 16px;\s*\}/);
   });
 });
