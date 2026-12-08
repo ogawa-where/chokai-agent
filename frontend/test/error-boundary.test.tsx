@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { AppErrorBoundary } from "../src/app/components/ErrorBoundary";
+import { AppErrorBoundary, PartErrorBoundary } from "../src/app/components/ErrorBoundary";
 import { ChatScreen } from "../src/app/components/ChatScreen";
 import { setCurrentLang } from "../src/app/lib/i18n";
 import * as auth from "../src/app/lib/auth";
@@ -31,4 +31,16 @@ it("応答の欠けたプラン（notes なし）や messages が null の会話
   await waitFor(() => expect(screen.getByTestId("chat-input")).toBeInTheDocument());
   expect(screen.queryByText("表示中に問題が起きました")).toBeNull();
   void okFixture;
+});
+
+it("部分の境界は resetKey が変わるともう一度描く（会話を替えても壊れたままにならない）", () => {
+  let broken = true;
+  const Maybe = () => { if (broken) throw new Error("boom"); return <p>ok</p>; };
+  const { rerender } = render(<PartErrorBoundary resetKey="a"><Maybe /></PartErrorBoundary>);
+  expect(screen.getByText("この部分を表示できませんでした")).toBeInTheDocument();
+  broken = false;
+  rerender(<PartErrorBoundary resetKey="a"><Maybe /></PartErrorBoundary>);
+  expect(screen.getByText("この部分を表示できませんでした")).toBeInTheDocument();
+  rerender(<PartErrorBoundary resetKey="b"><Maybe /></PartErrorBoundary>);
+  expect(screen.getByText("ok")).toBeInTheDocument();
 });
