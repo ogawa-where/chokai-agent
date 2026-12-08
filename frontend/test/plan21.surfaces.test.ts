@@ -16,9 +16,10 @@ it("アプリの角丸は設計のスケールを使う", () => {
 it("ヘッダーの題と利用者名は一行で省略する", () => {
   for (const value of ["white-space: nowrap", "overflow: hidden", "text-overflow: ellipsis", "min-width: 0"]) expect(block(".chat-header-title")).toContain(value);
   const chat = read("app/components/ChatScreen.tsx");
-  expect(chat).toContain("chat-header-title truncate whitespace-nowrap");
+  const header = read("app/components/chat/ChatHeader.tsx");
+  expect(header).toContain("chat-header-title truncate whitespace-nowrap");
   expect(read("app/components/UserMenu.tsx")).toContain("max-w-[30vw] truncate whitespace-nowrap");
-  expect(chat).not.toContain("bg-background border-b border-border");
+  expect(chat + header).not.toContain("bg-background border-b border-border");
 });
 it("シート上端24px・つまみ36×4px・写真16pxを保つ", () => {
   expect(block(".forest-sheet")).toContain("border-radius: 24px 24px 0 0");
