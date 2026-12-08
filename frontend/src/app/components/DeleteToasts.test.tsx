@@ -13,13 +13,13 @@ it("削除通知は8秒間表示し、元に戻す操作で復元する", async 
   const undo = vi.fn().mockResolvedValue(undefined);
   act(() => showDeleted(undo));
   expect(screen.getByRole("status")).toHaveTextContent("削除しました");
-  act(() => vi.advanceTimersByTime(7999));
+  act(() => { vi.advanceTimersByTime(7999); });
   expect(screen.getByRole("button", { name: "元に戻す" })).toHaveClass("min-h-11");
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "元に戻す" })));
   expect(undo).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole("status")).toBeNull();
   act(() => showDeleted(undo));
-  act(() => vi.advanceTimersByTime(8000));
+  act(() => { vi.advanceTimersByTime(8000); });
   expect(screen.queryByRole("status")).toBeNull();
   expect(undo).toHaveBeenCalledTimes(1);
 });
@@ -30,7 +30,7 @@ it("復元に失敗しても再試行できる", async () => {
   const undo = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue(undefined);
   act(() => showDeleted(undo));
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "元に戻す" })));
-  act(() => vi.advanceTimersByTime(10000));
+  act(() => { vi.advanceTimersByTime(10000); });
   expect(screen.getByRole("status")).toBeInTheDocument();
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "元に戻す" })));
   expect(undo).toHaveBeenCalledTimes(2);
@@ -56,6 +56,6 @@ it("お知らせは元に戻す操作なしで、8秒で消える", () => {
   act(() => showNotice("chat.conversation_missing"));
   expect(screen.getByRole("status")).toHaveTextContent("その相談は見つかりませんでした。最新の相談を開きました");
   expect(screen.queryByRole("button", { name: "元に戻す" })).toBeNull();
-  act(() => vi.advanceTimersByTime(8000));
+  act(() => { vi.advanceTimersByTime(8000); });
   expect(screen.queryByRole("status")).toBeNull();
 });

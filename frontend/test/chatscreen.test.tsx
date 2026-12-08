@@ -1576,7 +1576,7 @@ vi.mock("../src/app/lib/api", async (importOriginal) => ({
 it.each([["ja", "質問や相談をどうぞ"], ["en", "Ask or plan your day"]] as const)("狭い幅（max-width: 640px）では 1 行に収まる短い案内文を出す（%s）", async (lang, short) => {
   setCurrentLang(lang);
   const original = window.matchMedia;
-  window.matchMedia = ((query: string) => ({ ...original(query), matches: query === "(max-width: 640px)" })) as typeof window.matchMedia;
+  window.matchMedia = ((query: string) => ({ ...original(query), matches: query === "(max-width: 640px)" }));
   try {
     render(<ChatScreen onSend={vi.fn()} />);
     await waitFor(() => expect(getChatInput()).toHaveAttribute("placeholder", short));

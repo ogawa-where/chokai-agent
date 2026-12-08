@@ -91,7 +91,8 @@ import {
   PlanSummaryCard,
   type PlanControls,
 } from "./PlanPanel";
-import { ToolTrace, planTraceEntries, type ToolTraceEntry } from "./ToolTrace";
+import { ToolTrace } from "./ToolTrace";
+import { planTraceEntries, type ToolTraceEntry } from "../lib/toolTrace";
 import { UserMenu } from "./UserMenu";
 import { GreetingBlock, LoadFailedBlock, ScrollBottomButton, StartersBlock } from "./ChatBlocks";
 import { restoredMessages, type ChatMessage } from "./chatMessages";
@@ -876,7 +877,7 @@ export function ChatScreen({
     }
   }, [messages]);
 
-  const handlePlanAction = useCallback(
+  const runPlanAction = useCallback(
     async (action: PlanAction, answer?: string) => {
       if (busy) return;
       if (action.kind === "chip" && action.chip_id === "origin:here") {
@@ -938,6 +939,8 @@ export function ChatScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [busy, planner.apply, planner.plan, onAuthError],
   );
+  // 子には「結果を待たない」関数として渡す（Promise を返す関数をイベントの props に渡さない）
+  const handlePlanAction = useCallback((action: PlanAction, answer?: string) => { void runPlanAction(action, answer); }, [runPlanAction]);
 
   // 「プランを見る」の開閉で会話のスクロール位置が動かないように、開くときの位置を覚えて閉じたら戻す
   // （実機 2026-10-21：戻ると 12 → 316 に動いた）。
@@ -1111,7 +1114,7 @@ export function ChatScreen({
           {user?.is_admin && <ModelBadge isAdmin refreshKey={modelRefresh} />}
           <VoiceInputButton disabled={inputLocked || pending} inputRef={inputRef} setInput={setInput} />
           <button
-            onClick={() => (pending || planner.busy) ? stop() : void submit(input)}
+            onClick={() => { if (pending || planner.busy) void stop(); else void submit(input); }}
             disabled={!pending && !planner.busy && (inputLocked || input.trim().length === 0)}
             aria-label={t((pending || planner.busy) ? "chat.stop" : "chat.send")}
             data-testid={(pending || planner.busy) ? "chat-stop" : "chat-send"}
@@ -1488,7 +1491,7 @@ export function ChatScreen({
                           cards={m.cards}
                           busy={busy}
                           canAdd={(id) => !historical && plan?.status === "ok" && !plan.slots.some(s => s.activity_id === id)}
-                          onAdd={(action) => void handlePlanAction(action)}
+                          onAdd={handlePlanAction}
                         />
                       )}
                       {/* 案の札は当時の返答に残す。現在の条件・質問は最新のアンカーに置く。 */}

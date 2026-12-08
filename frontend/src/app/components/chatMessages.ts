@@ -3,7 +3,7 @@ import type { Citation, FinishReason, Highlight } from "../lib/chat-stream";
 import { isPlanNote, type ConversationDetail } from "../lib/conversations";
 import type { PlanPayload } from "../lib/plan";
 import { t } from "../lib/i18n";
-import { planTraceEntries, type ToolTraceEntry } from "./ToolTrace";
+import { planTraceEntries, type ToolTraceEntry } from "../lib/toolTrace";
 
 export interface ChatMessage {
   proposalPlan?: PlanPayload;

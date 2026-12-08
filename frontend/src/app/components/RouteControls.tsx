@@ -8,11 +8,6 @@ import type { RouteSearch } from "../lib/useRouteSearch";
 import type { Origin, PlanAction, PlanPayload, RouteOrigin } from "../lib/plan";
 import { getCurrentPosition, getOrigins } from "../lib/route";
 
-export const normalizePlace = (value: string) =>
-  value
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
 const kinds = ["trailhead", "michinoeki"];
 
 export function RouteControls({
@@ -225,7 +220,7 @@ export function RouteControls({
                 <button
                   className="route-choice"
                   disabled={locating}
-                  onClick={async () => {
+                  onClick={() => { void (async () => {
                     const request = ++locatingRequest.current;
                     setLocating(true);
                     const point = await getCurrentPosition();
@@ -238,7 +233,7 @@ export function RouteControls({
                           ? "Location unavailable. Choose a place or tap the map."
                           : "位置情報が使えません。地点を探すか、地図をタップして選んでください。",
                       );
-                  }}
+                  })(); }}
                 >
                   {en ? "current location" : "現在地"}
                 </button>

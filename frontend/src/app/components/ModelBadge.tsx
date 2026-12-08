@@ -19,7 +19,7 @@ export function ModelBadge({ isAdmin, refreshKey = 0 }: { isAdmin?: boolean; ref
         const result = await getModel();
         if (cancelled) return;
         setState(result);
-        if (result.switching) timer = setTimeout(refresh, 3000);
+        if (result.switching) timer = setTimeout(() => { void refresh(); }, 3000);
       } catch { /* Leave the composer usable if model information is unavailable. */ }
     }
     void refresh();
