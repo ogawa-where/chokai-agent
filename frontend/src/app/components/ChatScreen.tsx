@@ -1,28 +1,10 @@
-import { messageIndices } from "../lib/messageIndices";
-import { AreaMapSheet } from "./AreaMapSheet";
-import { keepHyphenated } from "../lib/nowrap";
-import { ProposalComparison } from "./ProposalComparison";
-import { VoiceInputButton } from "./VoiceInputButton";
-import { ModelBadge } from "./ModelBadge";
-import { ApiError, displayText } from "../lib/api";
-import { originHereAction } from "../lib/geo";
-import { PlanChips } from "./PlanPanel";
-import { NoPlanDetails } from "./PlanItinerary";
-import { revealKind, type RevealKind } from "../lib/revealTiming";
-import { ExperienceOptions } from "./ExperienceOptions";
-// 丸い入力欄と吹き出しで会話を整える。
-import { InlineAnswer } from "./InlineAnswer";
-import { questionBody, intakeBubble } from "../lib/intakeDisplay";
-import { QuestionCard } from "./QuestionCard";
-import { ConditionSummary } from "./ConditionList";
 // チャット画面（oc2026 frontend/src/app/components/ChatScreen.tsx の移植・06編 §5 Step 6）。
 //
-// 残したもの: メッセージ列・composer（日本語 IME 対策込み）・タイプライター・
-// スクロールアンカリング＆末尾スペーサー・最下部ボタン・思考中表示・
-// エラーの会話内表示・空状態の挨拶とスターター。
-// 落としたもの: 認証（publicId）・推薦カード・プラン案・
-// 初期嗜好パネル・縮退帯（oc2026 固有。06編 §2.4）。
-// 足したもの: サイドバーでの会話切替・ツール実行トレース（FR-1.4）・出典リスト。
+// この画面は「組み立て」だけを行う。状態と副作用は components/chat/ の hook に分けてある：
+//   useChatSession（発話の列・会話の id）／useConversationFlow（会話の読み込み・生成中の読み直し・切り替え）／
+//   useChatTurn（送信・停止）／usePlanActions（/plan の操作）／usePlanPanel・usePlanView（プランの表示）／
+//   useChatScroll（アンカー・スペーサー）／useComposer（入力欄）。表示のかたまりは同じ場所の部品。
+//
 // 会話はサーバが持つ（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §4）。
 // 起動時に GET /conversations/latest で最新の会話（発話・プラン・会話の id）を並べ直し、
 // 送信は今回の発話だけ（履歴・プランの状態はサーバが会話から組み立てる）。
@@ -34,77 +16,48 @@ import { ConditionSummary } from "./ConditionList";
 // App へ返し、ログイン画面へ戻す。最新の会話を読み終えるまでは入力できない。
 // 登録とマイプラン（spec §5.1・計画3 Task 3）: 登録したプランはサイドバーから開く。名前・ID・
 // 「ログアウト」は ID のボタン（44px）で開く小さなメニューへ移した（390px 幅に収めるため）。
-// 「このプランを登録」は今のプランの plan.snapshot_id を POST /plans/saved へ送る（/plan・/chat・
-// 会話の読み込みのどれもサーバが plan に snapshot_id を載せる。計画3 最終レビュー M1）。
 // 英語（spec §7・計画6 Task 5）: 固定の文は lib/i18n の t。UserMenu の中に JA | EN（44px）を置き、
 // 押したら PUT /auth/lang → 画面の言語を替える（切り替えの案内文は出さない。研究者 2026-10-29）。
 // 表示中のプラン・会話の文（payload）は組んだときの言語のまま（Review Focus 5）。
-import { statusFromTool, type BeechStatus } from "../lib/beech";
+import { useState } from "react";
 
-import { useRoute } from "../lib/useRoute";
-import { Sidebar } from "./Sidebar";
-import type { KeyboardEvent as ReactKeyboardEvent } from "react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowUp, ChevronLeft, ChevronRight } from "lucide-react";
-
-import {
-  CHAT_ANCHOR_TOP_OFFSET,
-  COMPOSER_GAP,
-  DEFAULT_COMPOSER_INSET,
-  calculateChatTailSpacerHeight,
-  isFarFromChatBottom,
-  prefersReducedMotion,
-  resolveScrollBehavior,
-  takeTypewriterStep,
-} from "../lib/chat-layout";
-import { createClientTurnId, parseCards, parseHighlights } from "../lib/chat-stream";
-import { AnswerCards } from "./AnswerCards";
-import type {
-  ChatStreamHandlers,
-  DonePayload,
-} from "../lib/chat-stream";
-import { AuthError, setLangApi, type User } from "../lib/auth";
+import type { ChatStreamHandlers, DonePayload } from "../lib/chat-stream";
+import { setLangApi, type User } from "../lib/auth";
 import { useLang, type Lang } from "../lib/i18n";
-import {
-  cancelUnansweredMessage,
-  createConversation,
-  getLatestConversation,
-  getConversation,
-  getConversationOrNull,
-  isPlanNote,
-  type ConversationDetail,
-} from "../lib/conversations";
-import { showNotice } from "../lib/toasts";
+import { createConversation, getConversationOrNull, getLatestConversation, type ConversationDetail } from "../lib/conversations";
 import { savePlan as defaultSavePlan, type SaveResult } from "../lib/savedPlans";
-import { postPlan as defaultPostPlan, cancelTurn, planUpdateNote, type PlanAction, type PlanPayload } from "../lib/plan";
-import { useIsDesktop, useIsNarrow, useIsWide } from "../lib/useIsDesktop";
-import { usePlan, type PostPlanFn } from "../lib/usePlan";
+import type { PlanControls } from "./PlanPanel";
+import { useIsDesktop, useIsWide } from "../lib/useIsDesktop";
 import { useMobileDrawer } from "../lib/useMobileDrawer";
-import { useProposalList } from "../lib/useProposalList";
-import { useSavePlan } from "../lib/useSavePlan";
+import { usePlan, type PostPlanFn } from "../lib/usePlan";
 import { useRebuildingNotice } from "../lib/useRebuildingNotice";
-import { AssistantAnswer } from "./AssistantAnswer";
-import {
-  NewConversationSuggest,
-  PlanOverlay,
-  PlanPanel,
-  PlanSummaryCard,
-  type PlanControls,
-} from "./PlanPanel";
-import { ToolTrace } from "./ToolTrace";
-import { COUNT_SHOWN_FROM, MAX_MESSAGE_CHARS } from "../lib/limits";
-import { PartErrorBoundary } from "./ErrorBoundary";
-import { planTraceEntries, type ToolTraceEntry } from "../lib/toolTrace";
-import { UserMenu } from "./UserMenu";
+import { useRoute } from "../lib/useRoute";
+import { AreaMapSheet } from "./AreaMapSheet";
 import { GreetingBlock, LoadFailedBlock, ScrollBottomButton, StartersBlock } from "./ChatBlocks";
-import { restoredMessages, type ChatMessage } from "./chatMessages";
-
-export type { ChatMessage } from "./chatMessages";
+import type { ChatMessage } from "./chatMessages";
+import { ChatHeader } from "./chat/ChatHeader";
+import { Composer } from "./chat/Composer";
+import { MessageList } from "./chat/MessageList";
+import { PlanBlock } from "./chat/PlanBlock";
+import { PlanPanels } from "./chat/PlanPanels";
+import { useChatAnchor } from "./chat/useChatAnchor";
+import { useChatScroll } from "./chat/useChatScroll";
+import { useChatSession, type ChatIo } from "./chat/useChatSession";
+import { useChatTurn } from "./chat/useChatTurn";
+import { useComposer, useRefocusWhenIdle } from "./chat/useComposer";
+import { useConversationFlow } from "./chat/useConversationFlow";
+import { useOverlay } from "./chat/useOverlay";
+import { usePlanActions } from "./chat/usePlanActions";
+import { usePlanPanel } from "./chat/usePlanPanel";
+import { usePlanReveal } from "./chat/usePlanReveal";
+import { usePlanView } from "./chat/usePlanView";
+import { useTypewriter } from "./chat/useTypewriter";
+import { Sidebar } from "./Sidebar";
 
 interface ChatScreenProps {
   /**
-   * 1ターン送信する（今回の発話だけ）。会話の id は呼び出し側が持ち、新しい会話なら
-   * サーバが作った id を `handlers.onConversation` で返す。
+   * 1ターン送信する（今回の発話だけ）。会話の id は呼び出し側が持ち、新しい会話ならサーバが作った id を
+   * `handlers.onConversation` で返す。
    */
   onSend: (text: string, handlers: ChatStreamHandlers) => Promise<DonePayload>;
   /** POST /plan。テストで差し替える。既定は lib/plan.ts の postPlan。 */
@@ -131,19 +84,6 @@ interface ChatScreenProps {
   newConversation?: () => Promise<ConversationDetail>;
 }
 
-/** 固定ヘッダー（56px）の下へ発話をアンカーするための上端余白。 */
-const TOP_OFFSET = CHAT_ANCHOR_TOP_OFFSET;
-const ANCHOR_DURATION_MS = 380;
-
-const NOTE_SILENT_REASONS = new Set(["caveat", "duplicate", "plan_updated"]);
-
-
-/** 末尾の余白（chat-tail-spacer）を除いた高さ。余白だけが下に残っているときは「下に内容がある」と見なさない。 */
-function contentScrollHeight(container: HTMLElement): number {
-  const spacer = container.querySelector<HTMLElement>('[data-testid="chat-tail-spacer"]');
-  return container.scrollHeight - (spacer?.offsetHeight ?? 0);
-}
-
 export function ChatScreen({
   onSend,
   postPlan,
@@ -159,1265 +99,120 @@ export function ChatScreen({
   newConversation = createConversation,
 }: ChatScreenProps) {
   const { navigate } = useRoute();
-  const { t, lang, setLang } = useLang();
-  // 言語を切り替えた直後の1行（切り替え先の言語。Review Focus 5）。
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [conversationId, setConversationId] = useState<number | null>(null);
-  // 最新の会話の読み込み。読み終えるまで入力欄・スターターは押せない（読み込みと
-  // 競って新しい会話を作らせない）。失敗したら空の会話ではなく「再読み込み」を出す。
-  const [retrying, setRetrying] = useState(false);
-  const [loadState, setLoadState] = useState<"loading" | "ready" | "failed">("loading");
-  const [loadEpoch, setLoadEpoch] = useState(0);
-  const selectedIdRef = useRef(initialConversationId);
-  const [conversationTitle, setConversationTitle] = useState("");
-  const [refreshKey, setRefreshKey] = useState(0);
-  const { drawerOpen, setDrawerOpen, menuRef, drawerRef } = useMobileDrawer();
-  const [cancelNote, setCancelNote] = useState(false);
-  // サーバーが発話を断った（413・422）。文は入力欄へ戻してある。長さが原因（too_long・413）なら long、それ以外はサーバの文（辞書の文）
-  const [rejected, setRejected] = useState<{ long: boolean; text: string } | null>(null);
-  const reconcileRef = useRef<(() => Promise<void>) | null>(null);
-  const planner = usePlan(conversationId, postPlan);
-  const [revealRequest, setRevealRequest] = useState<{ text: string; payload: PlanPayload; kind: RevealKind; rowCount: number; id: string } | null>(null);
-  // 履歴はすぐ表示し、ライブの本文・カードだけを ToolTrace の確定通知まで保留する。
-  const [settledRows, setSettledRows] = useState<Set<number>>(new Set());
-  const [settledPlan, setSettledPlan] = useState<Set<string>>(new Set());
-  const [forceTrace, setForceTrace] = useState(false);
-  const answerVisibleRef = useRef(false);
-  const planTrace = planTraceEntries(revealRequest?.payload.trace);
-
-  useEffect(() => { setRevealRequest(null); setSettledRows(new Set()); setSettledPlan(new Set()); }, [conversationId]);
-  // 進行中のターンで plan イベントを受け取ったか（要約カードを応答の下に出す）。
-  const [planThisTurn, setPlanThisTurn] = useState(false);
-  const planThisTurnRef = useRef(false);
-  const receivedPlanRef = useRef<PlanPayload | undefined>(undefined);
-  const [panelOpen, setPanelOpen] = useState(true);
-  const [overlayOpen, setOverlayOpen] = useState(false);
-  const [freeAnswer, setFreeAnswer] = useState(false);
-  const questionIdentity = JSON.stringify([conversationId, planner.plan?.status, planner.plan?.question]);
-  useEffect(() => setFreeAnswer(false), [questionIdentity]);
-  const handleFreeAnswer = () => {
-    anchorLatestUser();
-    freeAnswerAnchorRef.current = true;
-    setFreeAnswer(true);
-    inputRef.current?.focus({ preventScroll: true });
-  };
-  const [askMode, setAskMode] = useState(false);
-  const [input, setInput] = useState("");
-  const [pending, setPending] = useState(false);
-  const [thinkingStatus, setThinkingStatus] = useState<BeechStatus>("thinking");
-  const [locatingOrigin, setLocatingOrigin] = useState(false);
-  const busy = pending || planner.busy || locatingOrigin || Boolean(revealRequest && !settledPlan.has(revealRequest.id));
-  const [streamingText, setStreamingText] = useState<string | null>(null);
-  const [liveThought, setLiveThought] = useState<Pick<DonePayload, "thought" | "elapsed_ms">>({});
-  const [queuePosition, setQueuePosition] = useState<number | null>(null);
-  const [toolTrace, setToolTrace] = useState<ToolTraceEntry[]>([]);
+  const { t, setLang } = useLang();
   const desktop = useIsDesktop();
-  const narrow = useIsNarrow();
   const wide = useIsWide();
-  const [showScrollBottom, setShowScrollBottom] = useState(false);
-  const [tailSpacerHeight, setTailSpacerHeight] = useState(0);
-  // composer は会話ログの上に重なる（absolute）。覆われた分をスクロール領域の
-  // padding-bottom として実測で確保する（入力欄は打つほど伸びるので固定値では
-  // 最終行が composer の下に隠れる）。
-  const [composerInset, setComposerInset] = useState(DEFAULT_COMPOSER_INSET);
-  const composerInsetRef = useRef(composerInset);
-  composerInsetRef.current = composerInset;
-  // 画面サイズ・ソフトキーボードでスクロール領域の高さが変わったら、末尾の
-  // スペーサーを測り直すための再計算トリガー。
-  const [viewportEpoch, setViewportEpoch] = useState(0);
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const latestUserRef = useRef<HTMLDivElement>(null);
-  const freeAnswerAnchorRef = useRef(false);
-  useEffect(() => () => anchorCancelRef.current?.(), []);
-  // 利用者が自分でスクロールしたら、発話を固定する追従をやめる。
-  const releasePin = () => { pinnedRef.current = false; };
-  const releasePinByKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (["PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown", " "].includes(e.key) && !(e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement)) releasePin();
-  };
-  const preservedScrollTopRef = useRef<number | null>(null);
-  const anchorLatestUser = () => {
-    hasSubmittedRef.current = true;
-    shouldAnchorUserRef.current = true;
-    pinnedRef.current = true;
-    spacerAdjustRunsRef.current = 0;
-    revealPlanRef.current = false;
-  };
-  const planBlockRef = useRef<HTMLDivElement>(null);
-  const bottomRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
-  const composerBarRef = useRef<HTMLDivElement>(null);
-  const shouldAnchorUserRef = useRef(false);
-  // 送信後は、利用者が自分でスクロールするまで最新の発話をヘッダー直下に保つ。
-  const pinnedRef = useRef(false);
-  const anchorAnimatingUntilRef = useRef(0);
-  const anchorCancelRef = useRef<(() => void) | null>(null);
-  const hasSubmittedRef = useRef(false);
-  const turnRef = useRef<{ text: string; clientTurnId: string; user: ChatMessage; conversationId: number | null; messageId: number | null; serverDone: boolean } | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
-  const streamBufferRef = useRef("");
-  const answerRef = useRef("");
-  // answer_replace で届いた本文（届いたら以後の token は捨てる）。
-  const replacedRef = useRef<string | null>(null);
-  const revisedNoteRef = useRef(true);
-  const toolTraceRef = useRef<ToolTraceEntry[]>([]);
-  const typewriterTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const finalizingRef = useRef(false);
-  const drainedRef = useRef<(() => void) | null>(null);
-  const mountedRef = useRef(true);
-  // 末尾スペーサーの再調整回数（送信サイクルごとにリセット）。スクロール領域の
-  // 高さが確定した今は1回で収束するが、将来レイアウトが崩れて
-  // 「スペーサー追加→clientHeight増→スペーサー再拡大…」に戻ったときに
-  // Maximum update depth まで走らせないための安全弁として残す。
-  const spacerAdjustRunsRef = useRef(0);
-
-  const ensureTypewriter = () => {
-    if (!answerVisibleRef.current || typewriterTimerRef.current !== null) return;
-    typewriterTimerRef.current = setInterval(() => {
-      const [next, rest] = takeTypewriterStep(
-        streamBufferRef.current,
-        finalizingRef.current,
-      );
-      streamBufferRef.current = rest;
-      if (next) setStreamingText((current) => `${current ?? ""}${next}`);
-      if (!rest) {
-        clearInterval(typewriterTimerRef.current!);
-        typewriterTimerRef.current = null;
-        drainedRef.current?.();
-        drainedRef.current = null;
-      }
-    }, 16);
-  };
-
-  useEffect(
-    () => () => {
-      mountedRef.current = false;
-      abortRef.current?.abort();
-      if (typewriterTimerRef.current !== null) clearInterval(typewriterTimerRef.current);
-      drainedRef.current?.();
-      drainedRef.current = null;
-    },
-    [],
-  );
-
-  // 起動時に最新の会話を読む（spec §4）。無ければ（null）空の状態から始め、最初の
-  // /chat でサーバが会話を作る。読み終える前に送信が始まっていたら上書きしない。
-  // 「再読み込み」は loadEpoch を進めて読み直す。
-  useEffect(() => {
-    if (reconcileRef.current) {
-      void reconcileRef.current();
-      return;
-    }
-    let cancelled = false;
-    let fellBack = false;
-    const restoration = selectedIdRef.current != null
-      ? loadConversation(selectedIdRef.current).then(async (detail) => {
-        if (detail || cancelled) return detail;
-        // 古い会話 id が無い（404）ときは最新の会話へ。切り替わったときだけ、そのことを 1 行で知らせる。
-        const latest = await loadLatest();
-        fellBack = latest != null;
-        return latest;
-      })
-      : loadLatest();
-    restoration.then(
-      (detail) => {
-        if (cancelled) return;
-        setLoadState("ready");
-        if (!detail || hasSubmittedRef.current) return;
-        if (fellBack) showNotice("chat.conversation_missing");
-        setConversationTitle(detail.conversation.title);
-        setMessages(restoredMessages(detail, { offerResend: true }));
-        setConversationId(detail.conversation.id);
-        onConversation?.(detail.conversation.id);
-        // plan.snapshot_id はサーバが会話の最新 snapshot の id を載せている（§5.1・M1）。
-        if (detail.plan) planner.receive(detail.plan);
-      },
-      (e: unknown) => {
-        if (cancelled) return;
-        if (e instanceof AuthError) onAuthError?.();
-        else setLoadState("failed");
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 起動時（と「再読み込み」）に1回だけ読む
-  }, [loadEpoch]);
-
-  // 生成中（別タブ・送信直後の再読み込み）の発話は、数秒おきに会話を読み直して、返事が来たら表示する。
-  // タブが見えない間は読まない。約 2 分で打ち切り、そのときは返事が来なかった発話として再送を出す。
-  const working = messages.at(-1)?.working === true;
-  const resendCheckRef = useRef(false);
-  const pollLatestRef = useRef({ loadConversation, onAuthError, planner });
-  pollLatestRef.current = { loadConversation, onAuthError, planner };
-  useEffect(() => {
-    if (!working || conversationId === null) return;
-    let polls = 0;
-    let reading = false;
-    let stale = false; // 会話の切り替え・完了・アンマウントのあとに届いた古い応答で、今の画面を上書きしない
-    const timer = setInterval(() => {
-      if (document.hidden || reading) return;
-      reading = true;
-      polls += 1;
-      const latest = pollLatestRef.current;
-      void latest.loadConversation(conversationId).then((detail) => {
-        if (stale || !mountedRef.current || !detail) return;
-        setMessages(restoredMessages(polls >= 40 ? { ...detail, generating: false } : detail, { offerResend: true }));
-        if (detail.plan) latest.planner.receive(detail.plan);
-      }).catch((e: unknown) => {
-        if (!stale && e instanceof AuthError) latest.onAuthError?.();
-      }).finally(() => { reading = false; });
-    }, 3000);
-    return () => { stale = true; clearInterval(timer); };
-  }, [working, conversationId]);
-
-  // 入力欄は打った分だけ伸びる（composer-input の max-height で頭打ち）。
-  // 高さは中身にしか依存しないので、描画前に測って詰める。
-  useLayoutEffect(() => {
-    const el = inputRef.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${el.scrollHeight}px`;
-  }, [input]);
-
-  const resolveLatestUser = () => {
-    const container = scrollContainerRef.current;
-    const row = latestUserRef.current;
-    const candidates = freeAnswerAnchorRef.current
-      ? container?.querySelectorAll<HTMLElement>('[data-testid="chat-question"], [data-testid="inline-answer"], [data-testid="chat-message-assistant"]')
-      : null;
-    return candidates?.length ? candidates[candidates.length - 1]
-      : row?.querySelector<HTMLElement>('[data-testid="chat-message-user"]')
-        ?? (row && Array.from(container!.querySelectorAll<HTMLElement>('[data-testid="chat-message-assistant"], [data-testid="chat-plan-block"]')).find(el => Boolean(row.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)))
-        ?? null;
-  };
-  // 下のアンカー用の effect は messages などが変わったときだけ走らせたい。そこで呼ぶ 2 つの関数（毎回作り直される）は
-  // 依存に入れず、最新のものをこの ref から呼ぶ（入れると描画のたびに効果が走り、スクロールが毎回動く）。
-  const anchorFnsRef = useRef<{ pinLatestUser: () => void; animateAnchor: (container: HTMLElement, target: HTMLElement) => void } | null>(null);
-  // アンカー済みの発話がヘッダー直下からずれていたら、スクロール位置だけ直す。
-  const pinLatestUser = () => {
-    const container = scrollContainerRef.current;
-    const latestUser = resolveLatestUser();
-    if (!pinnedRef.current || !container || !latestUser || shouldAnchorUserRef.current || Date.now() < anchorAnimatingUntilRef.current) return;
-    const delta = latestUser.getBoundingClientRect().top - container.getBoundingClientRect().top - TOP_OFFSET;
-    if (Math.abs(delta) > 1) container.scrollTop += delta;
-  };
-  // 上のブロックの高さが（質問の挿入・画像の読み込みなどで）後から変わっても、位置を保つ。
-  useEffect(() => {
-    const content = scrollContainerRef.current?.firstElementChild;
-    if (!content || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => anchorFnsRef.current?.pinLatestUser());
-    observer.observe(content);
-    return () => observer.disconnect();
-  }, [loadState]);
-
-  // 最終ターンの下にスクロール余地を作ってから、送信した発話をヘッダー下へ
-  // アンカーする（Claude / ChatGPT 型）。応答追加ではスペーサーだけ縮め、
-  // スクロール位置は動かさない ＝ 発話は上端に留まり、応答が下へ伸びていく。
-  useLayoutEffect(() => {
-    const container = scrollContainerRef.current;
-    const latestUser = resolveLatestUser();
-    const tail = bottomRef.current;
-    if (!hasSubmittedRef.current || !container || !latestUser || !tail) return;
-
-    if (preservedScrollTopRef.current !== null) {
-      // 滑らかに動かしている最中（約 0.8 秒）は位置を戻さない：戻すと動きが途中で止まる（実機 2026-10-31）。
-      if (!pinnedRef.current && Date.now() >= anchorAnimatingUntilRef.current && container.scrollTop !== preservedScrollTopRef.current) container.scrollTop = preservedScrollTopRef.current;
-      preservedScrollTopRef.current = null;
-    }
-    // 縮小で scrollTop が最大値に丸められないだけの余地も残す。
-    const nextSpacerHeight = Math.max(calculateChatTailSpacerHeight(
-      container.clientHeight,
-      TOP_OFFSET,
-      Math.max(0, tail.offsetTop - latestUser.offsetTop),
-      composerInset,
-    ), shouldAnchorUserRef.current || container.scrollHeight === 0 ? 0 : tailSpacerHeight + container.scrollTop + container.clientHeight - container.scrollHeight);
-    if (
-      Math.abs(nextSpacerHeight - tailSpacerHeight) > 1 &&
-      // 動かしている最中はスペーサーを縮めない（終点が手前に引き戻される）。
-      !(nextSpacerHeight < tailSpacerHeight && Date.now() < anchorAnimatingUntilRef.current) &&
-      spacerAdjustRunsRef.current < 3
-    ) {
-      // スペーサーを先に DOM へ反映させ、再実行された回でアンカーする
-      // （余地が無い状態で飛ばすと最下部で止まり、発話が上端に着かない）。
-      spacerAdjustRunsRef.current += 1;
-      preservedScrollTopRef.current = container.scrollTop;
-      setTailSpacerHeight(nextSpacerHeight);
-      return;
-    }
-    spacerAdjustRunsRef.current = 0;
-
-    if (!shouldAnchorUserRef.current) {
-      anchorFnsRef.current?.pinLatestUser();
-      return;
-    }
-    shouldAnchorUserRef.current = false;
-    // scroll-margin-top（= TOP_OFFSET）ぶん手前で止まるので、固定ヘッダーに
-    // 潜り込まない。ブラウザ任せにすることで、スクロール可能な祖先の取り違えや
-    // 端数の計算ずれを持ち込まない。
-    latestUser.style.scrollMarginTop = `${TOP_OFFSET}px`;
-    if (prefersReducedMotion()) {
-      anchorAnimatingUntilRef.current = 0;
-      latestUser.scrollIntoView({ behavior: resolveScrollBehavior(true), block: "start" });
-      return;
-    }
-    // ブラウザ任せの smooth はストリーミング中のレイアウト変化で途中で止まる
-    // ことがあるため、rAF で自前に動かす（約 380ms・ease-out）。利用者が
-    // 触れたら止める。
-    anchorAnimatingUntilRef.current = Date.now() + ANCHOR_DURATION_MS + 120;
-    anchorFnsRef.current?.animateAnchor(container, latestUser);
-  }, [
-    composerInset,
-    freeAnswer,
-    messages,
-    pending,
-    streamingText,
-    tailSpacerHeight,
-    toolTrace,
-    viewportEpoch,
-  ]);
-
-  const animateAnchor = (container: HTMLElement, target: HTMLElement) => {
-    anchorCancelRef.current?.();
-    const start = container.scrollTop;
-    const startedAt = performance.now();
-    let frame = 0;
-    let cancelled = false;
-    const cancel = () => {
-      cancelled = true;
-      cancelAnimationFrame(frame);
-      anchorAnimatingUntilRef.current = 0;
-      container.removeEventListener("wheel", cancel);
-      container.removeEventListener("touchstart", cancel);
-      anchorCancelRef.current = null;
-    };
-    anchorCancelRef.current = cancel;
-    container.addEventListener("wheel", cancel, { passive: true });
-    container.addEventListener("touchstart", cancel, { passive: true });
-    const step = (now: number) => {
-      if (cancelled) return;
-      // 終点は毎フレーム測り直す（スペーサーや応答の伸びに追随）。
-      const dest = Math.max(0, Math.min(
-        container.scrollHeight - container.clientHeight,
-        container.scrollTop + target.getBoundingClientRect().top - container.getBoundingClientRect().top - TOP_OFFSET,
-      ));
-      const t = Math.min(1, (now - startedAt) / ANCHOR_DURATION_MS);
-      const eased = 1 - Math.pow(1 - t, 3);
-      container.scrollTop = start + (dest - start) * eased;
-      if (t < 1) frame = requestAnimationFrame(step);
-      else {
-        cancel();
-        pinLatestUser();
-      }
-    };
-    frame = requestAnimationFrame(step);
-  };
-
-  anchorFnsRef.current = { pinLatestUser, animateAnchor };
-
-  const submit = async (raw: string, retry?: ChatMessage) => {
-    const text = raw.trim();
-    if (!text || busy || abortRef.current || loadState !== "ready" || [...text].length > MAX_MESSAGE_CHARS) return;
-    // 再送の前に、まだサーバが生成中でないか確かめる。生成中に取り消すと、返事だけが残って発話が消える。
-    // 生成中なら再送せず「返答を作っています」に戻す（読み直しが返事を表示する）。
-    if (retry?.serverId != null && conversationId != null) {
-      if (resendCheckRef.current) return;
-      resendCheckRef.current = true;
-      const latest = await loadConversation(conversationId).catch(() => null);
-      resendCheckRef.current = false;
-      if (latest?.generating && mountedRef.current) { setMessages(restoredMessages(latest, { offerResend: true })); return; }
-    }
-    setRejected(null);
-    setRevealRequest(null);
-    const firstTurn = !messages.some((message) => message.role === "user");
-    anchorLatestUser();
-    freeAnswerAnchorRef.current = false;
-    const userMessage: ChatMessage = { role: "user", text };
-    const clientTurnId = createClientTurnId();
-    setCancelNote(false);
-    setRetrying(retry !== undefined);
-    turnRef.current = { text: raw, clientTurnId, user: userMessage, conversationId, messageId: null, serverDone: false };
-    setMessages((m) => retry ? m.filter((item, index) => !(item.role === "assistant" && item.failed && m[index - 1] === retry))
-      .map(item => item === retry ? userMessage : item) : [...m, userMessage]);
-    if (!retry) setInput("");
-    setFreeAnswer(false);
-    setQueuePosition(null);
-    setThinkingStatus("thinking");
-    setPending(true);
-    setLiveThought({});
-    setForceTrace(false);
-    answerVisibleRef.current = false;
-    setStreamingText(null);
-    // 読み取りも同じログに積み、最初のツールか本文で完了にする。
-    toolTraceRef.current = [{ id: `${clientTurnId}-read`, tool: "_read", label: "", status: "running" }];
-    setToolTrace(toolTraceRef.current);
-    planThisTurnRef.current = false;
-    setPlanThisTurn(false);
-    streamBufferRef.current = "";
-    answerRef.current = "";
-    replacedRef.current = null;
-    revisedNoteRef.current = true;
-    finalizingRef.current = false;
-    let pendingDecisions: ToolTraceEntry["decisions"];
-    let pendingPlanStatus: ToolTraceEntry["planStatus"];
-
-    const controller = new AbortController();
-    abortRef.current = controller;
-    const isCurrentTurn = () => !controller.signal.aborted && turnRef.current?.clientTurnId === clientTurnId;
-    try {
-      // 再読み込みで戻した発話の再送：サーバに返事のない古い発話が残っているので、先に取り消す
-      // （再送は新しい発話になるため、そのままだと同じ文が 2 つ並ぶ）。取り消せなくても送信は続ける。
-      if (retry?.serverId != null && conversationId != null) {
-        try { await cancelUnansweredMessage(conversationId, retry.serverId); }
-        catch (e) { if (e instanceof AuthError) throw e; }
-      }
-      const done = await onSend(
-        text,
-        {
-          clientTurnId,
-          signal: controller.signal,
-          onQueue: (position) => { if (isCurrentTurn()) setQueuePosition(position); },
-          onTurn: ({ user_message_id, question_message }) => {
-            if (isCurrentTurn() && question_message) {
-              setMessages(messages => messages.flatMap((m, index) => m === userMessage && !(messages[index - 1]?.role === "assistant" && messages[index - 1]?.text === question_message)
-                ? [{ role: "assistant" as const, text: question_message }, m] : [m]));
-            }
-            if (isCurrentTurn() && turnRef.current) turnRef.current.messageId = user_message_id;
-          },
-          onDone: () => {
-            if (!isCurrentTurn()) return;
-            setThinkingStatus("done");
-            if (turnRef.current) turnRef.current.serverDone = true;
-          },
-          onConversation: (id) => {
-            if (!isCurrentTurn()) return;
-            if (turnRef.current) turnRef.current.conversationId = id;
-            setConversationId(id);
-            onConversation?.(id);
-          },
-          onPlan: (payload) => {
-            if (!isCurrentTurn()) return;
-            const decisions = payload.status === "ok" ? payload.decisions : undefined;
-            const planEntry = [...toolTraceRef.current].reverse().find((entry) => entry.tool === "plan_day");
-            if (planEntry) {
-              toolTraceRef.current = toolTraceRef.current.map((entry) =>
-                entry.id === planEntry.id ? { ...entry, decisions, planStatus: payload.status } : entry,
-              );
-              setToolTrace(toolTraceRef.current);
-            } else {
-              pendingDecisions = decisions;
-              pendingPlanStatus = payload.status;
-            }
-
-            receivedPlanRef.current = payload;
-            planner.receive(payload);
-            planThisTurnRef.current = true;
-            setPlanThisTurn(true);
-            setPanelOpen(true);
-          },
-          onToken: (token) => {
-            if (!isCurrentTurn()) return;
-            if (replacedRef.current !== null) return;
-            setThinkingStatus("generating");
-            toolTraceRef.current = toolTraceRef.current.map((entry) => entry.tool === "_read" ? { ...entry, status: "done" } : entry);
-            if (toolTraceRef.current.length > 0 && !toolTraceRef.current.some((entry) => entry.tool === "_compose")) {
-              toolTraceRef.current = [...toolTraceRef.current, { id: "compose", tool: "_compose", label: "", status: "running" }];
-              setToolTrace(toolTraceRef.current);
-            }
-            answerRef.current += token;
-            setStreamingText((current) => current ?? "");
-            streamBufferRef.current += token;
-            ensureTypewriter();
-          },
-          onAnswerReplace: ({ text: replaced, reasons }) => {
-            if (!isCurrentTurn()) return;
-            // 注意の書き足し・重複の除去・プランの更新だけなら「直しました」は出さない（表現を直していない）
-            const rs = reasons ?? [];
-            revisedNoteRef.current = rs.length === 0 || rs.some((r) => !NOTE_SILENT_REASONS.has(r));
-            // 流した本文をサーバが直した。まだ吐き出していない分は捨て、表示中の
-            // バブルの中身だけを差し替える（バブルは作り直さない＝ちらつかない）。
-            replacedRef.current = replaced;
-            answerRef.current = replaced;
-            streamBufferRef.current = "";
-            setStreamingText(replaced);
-          },
-          onToolStart: (payload) => {
-            if (!isCurrentTurn()) return;
-            setThinkingStatus(statusFromTool(payload.tool));
-            // 行は積む（消さない）。同一ターンで同じツールが何度も呼ばれるので
-            // 対応付けは id（= run_id）で行う（04編 §4.5-2）。
-            // 前置きの本文のあとにまたツールを呼んだら、「まとめています」の行はいったん外し、
-            // 次の本文で末尾に足し直す（行を時間の順に保つ。実機 2026-10-20）。
-            toolTraceRef.current = [
-              ...toolTraceRef.current.filter((entry) => entry.tool !== "_compose").map((entry) => entry.tool === "_read" ? { ...entry, status: "done" as const } : entry),
-              {
-                ...payload,
-                status: "running",
-                ...(payload.tool === "plan_day"
-                  ? { decisions: pendingDecisions, planStatus: pendingPlanStatus }
-                  : {}),
-              },
-            ];
-            if (payload.tool === "plan_day") {
-              pendingDecisions = undefined;
-              pendingPlanStatus = undefined;
-            }
-            setToolTrace(toolTraceRef.current);
-          },
-          onToolEnd: (payload) => {
-            if (!isCurrentTurn()) return;
-            if (
-              payload.tool === "plan_day" &&
-              (pendingDecisions || pendingPlanStatus) &&
-              !toolTraceRef.current.some((entry) => entry.id === payload.id)
-            ) {
-              toolTraceRef.current = [...toolTraceRef.current, {
-                id: payload.id, tool: payload.tool, label: "", status: "running", decisions: pendingDecisions,
-                planStatus: pendingPlanStatus,
-              }];
-              pendingDecisions = undefined;
-              pendingPlanStatus = undefined;
-            }
-            toolTraceRef.current = toolTraceRef.current.map((entry) =>
-              entry.id === payload.id
-                ? { ...entry, status: "done", result: payload }
-                : entry,
-            );
-            setToolTrace(toolTraceRef.current);
-          },
-        },
-      );
-      if (!isCurrentTurn()) return;
-      if (turnRef.current) turnRef.current.serverDone = true;
-      setLiveThought({ thought: done.thought, elapsed_ms: done.elapsed_ms });
-      setThinkingStatus("done");
-      // 受信は完了しても、段が畳まれるまでは停止ボタンと同じターンを保つ。
-      if (!answerVisibleRef.current) {
-        await new Promise<void>(resolve => { drainedRef.current = resolve; });
-      }
-      if (!isCurrentTurn()) return;
-      finalizingRef.current = true;
-      // 吐き切りを待ってから確定バブルへ差し替える。これが無いと done の瞬間に
-      // 未表示分が飛ぶ。
-      if (answerVisibleRef.current && (streamBufferRef.current || typewriterTimerRef.current !== null)) {
-        ensureTypewriter();
-        await new Promise<void>((resolve) => {
-          drainedRef.current = resolve;
-        });
-      }
-      if (!mountedRef.current || controller.signal.aborted) return;
-      // あとからのツール呼び出しで外した「まとめています」が、本文が一括で差し替わって戻らないことがある。
-      // ツールを使ったターンなら、確定時に必ず「まとめました」を（言い直しの行の前に）置く（実機 2026-10-20）。
-      const usedTools = toolTraceRef.current.some((entry) => !entry.tool.startsWith("_"));
-      toolTraceRef.current = toolTraceRef.current.map((entry) => (entry.tool === "_compose" || entry.tool === "_read") ? { ...entry, status: "done" } : entry);
-      if (usedTools && !toolTraceRef.current.some((entry) => entry.tool === "_compose")) {
-        toolTraceRef.current = [...toolTraceRef.current, { id: "compose", tool: "_compose", label: "", status: "done" }];
-      }
-      if (replacedRef.current !== null && revisedNoteRef.current) {
-        toolTraceRef.current = [...toolTraceRef.current, { id: "revise", tool: "_revise", label: "", status: "done" }];
-      }
-      setToolTrace(toolTraceRef.current);
-      setStreamingText(null);
-      setMessages((m) => [
-        ...m,
-        {
-          role: "assistant",
-          text: answerRef.current || t("chat.empty_answer"),
-          toolTrace: toolTraceRef.current,
-          replayThought: true,
-          highlights: parseHighlights(done.highlights),
-          cards: parseCards(done.cards),
-          thought: done.thought,
-          elapsed_ms: done.elapsed_ms,
-          citations: done.citations ?? [],
-          finishReason: done.finish_reason,
-          hasPlan: planThisTurnRef.current,
-          proposalPlan: planThisTurnRef.current && receivedPlanRef.current?.proposal_no ? receivedPlanRef.current : undefined,
-        },
-      ]);
-    } catch (e) {
-      if (!mountedRef.current || controller.signal.aborted || (e instanceof Error && e.name === "AbortError")) return;
-      if (!isCurrentTurn()) return;
-      if (e instanceof ApiError && e.code === "turn_already_sent") {
-        // 同じ発話はもうサーバに届いている（二重送信）。エラーも再送もしない。進行中の表示を畳み、
-        // 1 本目の応答を受け取れていなかった場合に備えて、会話をサーバから読み直して履歴を表示し直す。
-        // 会話 id がまだ無い（新規会話の 1 通目）なら、できたばかりの最新の会話を読む（停止の読み直しと同じ）
-        const stale = turnRef.current;
-        turnRef.current = null;
-        setThinkingStatus("done");
-        setStreamingText(null);
-        try {
-          const detail = await (stale?.conversationId == null ? loadLatest() : loadConversation(stale.conversationId));
-          if (mountedRef.current && !controller.signal.aborted && detail) {
-            setMessages(restoredMessages(detail));
-            setConversationId(detail.conversation.id);
-            setConversationTitle(detail.conversation.title);
-            onConversation?.(detail.conversation.id);
-            if (detail.plan) planner.receive(detail.plan);
-            setRefreshKey((k) => k + 1);
-          }
-        } catch (reload) {
-          if (reload instanceof AuthError) onAuthError?.();
-        }
-        return;
-      }
-      if (e instanceof ApiError && (e.code === "too_long" || e.status === 413 || e.status === 422)) {
-        // 断られた発話は失敗の吹き出しにしない。発話を取り下げ、文を入力欄へ戻して直せるようにする
-        setStreamingText(null);
-        setMessages((m) => retry ? m.map((item) => item === userMessage ? retry : item) : m.filter((item) => item !== userMessage));
-        setInput(raw);
-        setRejected({ long: e.code === "too_long" || e.status === 413, text: e.message });
-        return;
-      }
-      if (e instanceof ApiError && e.code === "model_switching") {
-        setModelRefresh(k => k + 1);
-      }
-      setThinkingStatus("done");
-      if (e instanceof AuthError) {
-        // セッション切れ。失敗の吹き出しは出さず、App がログイン画面へ戻す。
-        setStreamingText(null);
-        onAuthError?.();
-        return;
-      }
-      // 通信失敗は会話に残し、その利用者の発話から同じ文を再送できる。
-      // 「まとめています」のまま残さない（途中で切れたターンでも進行中の行にしない）。
-      toolTraceRef.current = toolTraceRef.current.map((entry) =>
-        (entry.tool === "_compose" || entry.tool === "_read") ? { ...entry, status: "done" } : entry,
-      );
-      setStreamingText(null);
-      setMessages((m) => [
-        ...m.map(item => item === userMessage ? { ...item, failed: true } : item),
-        {
-          role: "assistant",
-          text: displayText(e, t("chat.error")),
-          toolTrace: toolTraceRef.current,
-          replayThought: true,
-          failed: true,
-          hasPlan: planThisTurnRef.current,
-          proposalPlan: planThisTurnRef.current && receivedPlanRef.current?.proposal_no ? receivedPlanRef.current : undefined,
-        },
-      ]);
-    } finally {
-      if (firstTurn && turnRef.current?.conversationId != null && mountedRef.current && !controller.signal.aborted) setRefreshKey((k) => k + 1);
-      if (abortRef.current === controller && mountedRef.current) {
-        abortRef.current = null;
-        setPending(false);
-        setRetrying(false);
-        setToolTrace([]);
-        setPlanThisTurn(false);
-      }
-    }
-  };
-
-  const stop = async () => {
-    if (planner.busy) { planner.cancel(); return; }
-    const controller = abortRef.current;
-    const turn = turnRef.current;
-    if (!controller || !turn) return;
-    setForceTrace(true);
-    answerVisibleRef.current = true;
-    setSettledRows(rows => new Set([...rows, messages.length]));
-    setThinkingStatus("done");
-    if (turn.serverDone) {
-      // Finish the animation; submit owns final bubble creation and cleanup.
-      if (typewriterTimerRef.current !== null) clearInterval(typewriterTimerRef.current);
-      typewriterTimerRef.current = null;
-      streamBufferRef.current = "";
-      setStreamingText(answerRef.current);
-      drainedRef.current?.();
-      drainedRef.current = null;
-      return;
-    }
-    if (answerRef.current) {
-      controller.abort();
-      abortRef.current = null;
-      if (typewriterTimerRef.current !== null) clearInterval(typewriterTimerRef.current);
-      typewriterTimerRef.current = null;
-      streamBufferRef.current = "";
-      drainedRef.current?.();
-      drainedRef.current = null;
-      setMessages(m => [...m, { role: "assistant", text: answerRef.current, toolTrace: toolTraceRef.current, hasPlan: planThisTurnRef.current, stopped: true }]);
-      setStreamingText(null);
-      setPending(false);
-      setPlanThisTurn(false);
-      void cancelTurn({ clientTurnId: turn.clientTurnId }).catch(() => {});
-      return;
-    }
-    controller.abort();
-    if (messages.filter((m) => m.role === "user").length === 1 && turn.conversationId !== null) setRefreshKey((k) => k + 1);
-    abortRef.current = null;
-    if (typewriterTimerRef.current !== null) clearInterval(typewriterTimerRef.current);
-    typewriterTimerRef.current = null;
-    streamBufferRef.current = "";
-    drainedRef.current?.();
-    drainedRef.current = null;
-    setStreamingText(null);
-    setToolTrace([]);
-    toolTraceRef.current = [];
-    setPlanThisTurn(false);
-    if (planThisTurnRef.current) {
-      setMessages((m) => m.map((message) => message === turn.user ? { ...message, hasPlan: true } : message));
-    } else {
-      const reconcile = async () => {
-        try {
-          const detail = await (turn.conversationId === null ? getLatestConversation() : getConversation(turn.conversationId));
-          if (!mountedRef.current || reconcileRef.current !== reconcile) return;
-          setMessages(detail ? restoredMessages(detail) : []);
-          setConversationId(detail?.conversation.id ?? null);
-          if (detail) onConversation?.(detail.conversation.id);
-          if (detail?.plan) planner.receive(detail.plan);
-          else planner.clear();
-          const present = detail?.messages.some((m) => m.role === "user" && !isPlanNote(m) &&
-            (turn.messageId !== null ? m.id === turn.messageId : m.content === turn.text.trim()));
-          setInput(present ? "" : turn.text);
-          setCancelNote(Boolean(present));
-          reconcileRef.current = null;
-          setLoadState("ready");
-          // 読み直した履歴の末尾（残った発話と注記）が見えるように下へ送る（実機 2026-10-21）
-          requestAnimationFrame(() => {
-            const el = scrollContainerRef.current;
-            if (el && typeof el.scrollTo === "function") el.scrollTo({ top: el.scrollHeight });
-          });
-        } catch (e) {
-          if (!mountedRef.current || reconcileRef.current !== reconcile) return;
-          if (e instanceof AuthError) onAuthError?.();
-          setLoadState("failed");
-        }
-      };
-      let deleted = false;
-      try {
-        const result = await cancelTurn({ clientTurnId: turn.clientTurnId });
-        // Pending guarantees deletion once the in-flight prompt is saved.
-        deleted = result.deleted === true || result.pending === true;
-      }
-      catch { /* Reconcile uncertain cancellation with persisted history. */ }
-      if (!mountedRef.current) return;
-      if (deleted) {
-        setMessages((m) => m.filter((message) => message !== turn.user));
-        setInput(turn.text);
-      } else {
-        reconcileRef.current = reconcile;
-        await reconcile();
-      }
-    }
-    if (!mountedRef.current) return;
-    setPending(false);
-    inputRef.current?.focus();
-  };
-
-  // --- プランの操作（/plan。LLM を通さない） ---------------------------------
-  // 変化の1行はサーバが会話に保存する（plan_note）。ここでは非表示のアンカーとして保持する。
-  const appendPlanNote = (changeNote: string) => {
-    const text = planUpdateNote(changeNote);
-    if (text === null) return; // 変化の文が空ならサーバも保存しない
-    revealPlanRef.current = true;
-    setMessages((m) => [...m, { role: "user", text, note: true }]);
-  };
-  const showRebuilding = useRebuildingNotice(planner.busy);
-  // 最新メッセージの後ろへ移動したプランの先頭をヘッダー下へ表示する。
-  const revealPlanRef = useRef(false);
-  useEffect(() => {
-    if (!revealPlanRef.current) return;
-    revealPlanRef.current = false;
-    const block = planBlockRef.current;
-    const box = scrollContainerRef.current;
-    if (!block || !box) return;
-    // 上へは戻さない：プランの先頭が画面の下に隠れているときだけ、先頭が見えるところまで下へ送る。
-    const top = block.getBoundingClientRect().top;
-    const visibleBottom = box.getBoundingClientRect().bottom - composerInsetRef.current - 56;
-    if (top > visibleBottom - 48) {
-      block.scrollIntoView({
-        behavior: resolveScrollBehavior(prefersReducedMotion()),
-        block: "start",
-      });
-    }
-  }, [messages]);
-
-  const runPlanAction = useCallback(
-    async (action: PlanAction, answer?: string) => {
-      if (busy) return;
-      if (action.kind === "chip" && action.chip_id === "origin:here") {
-        setLocatingOrigin(true);
-        action = await originHereAction();
-        setLocatingOrigin(false);
-        if (!mountedRef.current) return;
-        answer = t("origin.answer");
-      }
-      const quiet = answer === undefined && action.kind === "set_condition" && ["origin", "destination", "destination_same"].includes(action.key);
-      const bubble: ChatMessage | undefined = answer === undefined ? undefined : { role: "user", text: answer, hasPlan: true };
-      if (bubble) {
-        anchorLatestUser();
-        freeAnswerAnchorRef.current = false;
-        setMessages(messages => [...messages, bubble]);
-      }
-      const removeBubble = () => { if (bubble && mountedRef.current) setMessages(messages => messages.filter(m => m !== bubble)); };
-      let storedReply = false;
-      void planner.apply(action, answer, (payload) => {
-        if (!mountedRef.current || (quiet && !payload.request_message)) return;
-        const text = payload.status === "ok" ? payload.reply_message
-          : payload.status === "need_question" || payload.status === "need_experience" ? payload.question?.text
-          : payload.reply_message ?? payload.notes?.[0];
-        const reply = payload.reply_message ?? (payload.status === "ok" && payload.proposal_no && payload.change_note ? "" : undefined);
-        const revealId = createClientTurnId();
-        // /chat のストリーミングと保存された会話は、この /plan の間合いに入れない。
-        if ((answer !== undefined || payload.request_message || payload.trace?.length) && text) setRevealRequest({ id: revealId, text, payload, kind: revealKind(planner.plan, payload), rowCount: planTraceEntries(payload.trace).length });
-        if (!bubble) {
-          const requestMessage = payload.request_message;
-          if (requestMessage) {
-            storedReply = true;
-            anchorLatestUser();
-            freeAnswerAnchorRef.current = false;
-            setMessages(messages => [...messages, { role: "user", text: requestMessage, hasPlan: true }]);
-          }
-          if (reply !== undefined) {
-            storedReply = true;
-            setMessages(messages => [...messages, { role: "assistant", text: reply, proposalPlan: payload.proposal_no ? payload : undefined, revealId, highlights: parseHighlights(payload.reply_highlights), hasPlan: true, thought: payload.thought, elapsed_ms: payload.elapsed_ms, toolTrace: planTraceEntries(payload.trace), replayThought: !!reply }]);
-          }
-          return;
-        }
-        setMessages(messages => messages.flatMap((m, index) => m === bubble ? [
-          ...(payload.question_message && !(messages[index - 1]?.role === "assistant" && messages[index - 1]?.text === payload.question_message) ? [{ role: "assistant" as const, text: payload.question_message, hasPlan: true, thought: planner.plan?.thought, elapsed_ms: planner.plan?.elapsed_ms, toolTrace: planTraceEntries(planner.plan?.trace) }] : []),
-          m,
-          ...(reply !== undefined ? [{ role: "assistant" as const, text: reply, proposalPlan: payload.proposal_no ? payload : undefined, revealId, highlights: parseHighlights(payload.reply_highlights), hasPlan: true, thought: payload.thought, elapsed_ms: payload.elapsed_ms, toolTrace: planTraceEntries(payload.trace), replayThought: !!reply }] : []),
-        ] : [m]));
-      }).then(
-        (note) => {
-          if (note === null) removeBubble();
-          else if (!quiet && !bubble && !storedReply && mountedRef.current) appendPlanNote(note);
-        },
-        // usePlan が投げ直すのは AuthError だけ（ほかの失敗は planner.error に出る）。
-        (e: unknown) => {
-          removeBubble();
-          if (e instanceof AuthError && mountedRef.current) onAuthError?.();
-        },
-      );
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 依存は意図して絞っている（planner 全体を入れると描画のたびに関数が変わり、子へ渡す onAction も毎回変わる）
-    [busy, planner.apply, planner.plan, onAuthError],
-  );
-  // 子には「結果を待たない」関数として渡す（Promise を返す関数をイベントの props に渡さない）
-  const handlePlanAction = useCallback((action: PlanAction, answer?: string) => { void runPlanAction(action, answer); }, [runPlanAction]);
-
-  // 「プランを見る」の開閉で会話のスクロール位置が動かないように、開くときの位置を覚えて閉じたら戻す
-  // （実機 2026-10-21：戻ると 12 → 316 に動いた）。
-  const overlayScrollRef = useRef<number | null>(null);
-  const openOverlay = useCallback(() => {
-    overlayScrollRef.current = scrollContainerRef.current?.scrollTop ?? null;
-    setOverlayOpen(true);
-  }, []);
-  const closeOverlay = useCallback(() => setOverlayOpen(false), []);
-  useLayoutEffect(() => {
-    if (overlayOpen || overlayScrollRef.current === null) return;
-    const top = overlayScrollRef.current;
-    overlayScrollRef.current = null;
-    const restore = () => {
-      const el = scrollContainerRef.current;
-      if (el) el.scrollTop = top;
-    };
-    restore();
-    requestAnimationFrame(restore);
-  }, [overlayOpen]);
-
-  // 別の日の相談は新しい会話で（設計書 2026-10-17 §5.3）。会話を作って切り替え、発話とプランを消す
-  const handleNewConversation = async () => {
-    if (busy || loadState === "loading") return;
-    setDrawerOpen(false);
-    // 前の会話の再照合を、新しい会話へ適用しない。
-    reconcileRef.current = null;
-    setLoadState("loading");
-    try {
-      const detail = await newConversation();
-      if (!mountedRef.current) return;
-      setAskMode(false);
-      setMessages([]);
-      hasSubmittedRef.current = false;
-      selectedIdRef.current = detail.conversation.id;
-      setConversationTitle(detail.conversation.title);
-      setRefreshKey((k) => k + 1);
-      setCancelNote(false);
-      setTailSpacerHeight(0);
-      setPanelOpen(true);
-      setConversationId(detail.conversation.id);
-      onConversation?.(detail.conversation.id);
-      planner.clear();
-      planThisTurnRef.current = false;
-      setPlanThisTurn(false);
-      setOverlayOpen(false);
-    } catch (e) {
-      if (e instanceof AuthError) onAuthError?.();
-      else setMessages((m) => [...m, { role: "assistant", text: t("chat.error"), failed: true }]);
-    } finally { if (mountedRef.current) setLoadState("ready"); }
-  };
+  const io: ChatIo = { onSend, loadLatest, loadConversation, newConversation, onConversation, onAuthError };
+  const session = useChatSession(initialConversationId);
+  const { messages, conversationId, loadState } = session;
+  const planner = usePlan(conversationId, postPlan);
   const plan = planner.plan;
-  // 案の一覧の取得：失敗を黙って隠さず、1行と「もう一度」を出す（2026-11-06 B7）。
-  const {
-    comparing, setComparing, proposals, setProposals, proposalsState, setProposalsRetry, selectedProposal, setSelectedProposal,
-  } = useProposalList(conversationId, plan?.snapshot_id, plan?.proposal_no, onAuthError);
-  const displayedPlan = selectedProposal ?? plan;
-  const historical = !!selectedProposal && selectedProposal.snapshot_id !== plan?.snapshot_id;
-  const openProposal = (payload: PlanPayload) => {
-    setComparing(false);
-    setSelectedProposal(payload.snapshot_id === plan?.snapshot_id ? null : payload);
-    setPanelOpen(true);
-    if (!overlayOpen) openOverlay();
-  };
-  const proposalIndex = proposals.findIndex(p => p.proposal_no === displayedPlan?.proposal_no);
-  // 計画89：見出しの右に小さく「案2 ‹ › 比べる」。過去の案を見ているときだけ「最新へ」
-  const proposalNavigation = displayedPlan?.proposal_no ? (
-    <div className="proposal-nav" data-testid="proposal-navigation">
-      <span>{t("proposal.label", { n: displayedPlan.proposal_no })}</span>
-      <button type="button" className="proposal-nav-arrow" aria-label={t("proposal.previous")} disabled={proposalIndex <= 0} onClick={() => openProposal(proposals[proposalIndex - 1]!.payload)}><ChevronLeft size={20} aria-hidden /></button>
-      <button type="button" className="proposal-nav-arrow" aria-label={t("proposal.next")} disabled={proposalIndex < 0 || proposalIndex >= proposals.length - 1} onClick={() => openProposal(proposals[proposalIndex + 1]!.payload)}><ChevronRight size={20} aria-hidden /></button>
-      {proposals.length >= 2 && <button type="button" className="plan-text-button" aria-pressed={comparing} onClick={() => setComparing(c => !c)}>{t("compare.title")}</button>}
-      {proposalsState === "error" && <>
-        <span role="status">{t("proposal.load_failed")}</span>
-        <button type="button" className="plan-text-button" onClick={() => setProposalsRetry(n => n + 1)}>{t("proposal.retry")}</button>
-      </>}
-      {historical && <button type="button" className="plan-text-button" onClick={() => setSelectedProposal(null)}>{t("proposal.latest")}</button>}
-    </div>
-  ) : null;
+  const reveal = usePlanReveal(conversationId);
+  const anchor = useChatAnchor();
+  const typewriter = useTypewriter();
+  const composer = useComposer(JSON.stringify([conversationId, plan?.status, plan?.question]));
+  const { drawerOpen, setDrawerOpen, menuRef, drawerRef } = useMobileDrawer();
+  const overlay = useOverlay(anchor.scrollContainerRef);
+  const panel = usePlanPanel({ session, plan, onAuthError, savePlan, overlayOpen: overlay.overlayOpen, openOverlay: overlay.openOverlay });
+  const [modelRefresh, setModelRefresh] = useState(0);
+  const [areaMapOpen, setAreaMapOpen] = useState(false);
 
-  // --- 「このプランを登録」（§5.1。POST /plans/saved） ---------------------------
-  // 今のプランの snapshot の id（サーバが送る plan はどれも snapshot_id を持つ。M1）。
-  const currentSnapshotId = displayedPlan?.snapshot_id ?? null;
-  const { saveState, handleSave, reset: resetSave } = useSavePlan(conversationId, currentSnapshotId, savePlan, onAuthError, mountedRef, setRefreshKey);
-
-  const traceWaiting = revealRequest?.payload === plan && !settledPlan.has(revealRequest.id);
-  const chatTraceWaiting = pending ? planThisTurn && !settledRows.has(messages.length) : messages.at(-1)?.hasPlan && messages.at(-1)?.replayThought && !settledRows.has(messages.length - 1);
-  const revealing = traceWaiting;
-  useEffect(() => {
-    if (hasSubmittedRef.current || !revealRequest || revealRequest.payload !== plan) return;
-    const box = scrollContainerRef.current;
-    const block = planBlockRef.current;
-    if (!box || !block) return;
-    let overflow = block.getBoundingClientRect().bottom - (box.getBoundingClientRect().bottom - composerInset - 56);
-    // 計画38：文のあとに要約カードが出たら、カードの末尾ではなく頭（日付と最初の行）まで送る。
-    // 末尾まで送ると返答の文とカードの頭が上へ流れ、行がふわっと出るところが見えない（実機 390×844）。
-    const card = revealing ? null : block.querySelector('[data-testid="plan-summary"]');
-    if (card) overflow = Math.min(overflow, Math.max(0, card.getBoundingClientRect().top - box.getBoundingClientRect().top - TOP_OFFSET));
-    if (overflow > 0) box.scrollTop += overflow;
-  }, [revealing, revealRequest, plan, composerInset]);
-  const planReady = plan !== null && plan.status === "ok" && !revealing && !chatTraceWaiting;
-  const planControls: PlanControls | null = plan
-    ? {
-        plan,
-        busy: busy || revealing,
-        error: planner.error,
-        onAction: handlePlanAction,
-        onNewConversation: () => void handleNewConversation(),
-      }
-    : null;
-  const panelControls = planControls && displayedPlan ? { ...planControls, plan: displayedPlan, historical, proposalNavigation, comparison: comparing ? <ProposalComparison key={conversationId} proposals={proposals} current={displayedPlan.proposal_no ?? 1} onBack={() => setComparing(false)} onOpen={openProposal} onSave={async p => {
-    if (conversationId === null) return;
-    try { await savePlan(conversationId, p.snapshot_id); setProposals(rows => rows.map(row => row.snapshot_id === p.snapshot_id ? { ...row, saved: true } : row)); setRefreshKey(k => k + 1); }
-    catch (e) { if (e instanceof AuthError) onAuthError?.(); throw e; }
-  }} /> : undefined } : null;
-  const panelReady = displayedPlan?.status === "ok" && !revealing && !chatTraceWaiting;
-  const showPanel = wide && panelOpen && panelReady && planControls !== null;
-  const { latestUser, latestReply, lastPlanReply } = useMemo(
-    () => messageIndices(messages), [messages],
-  );
-  // 聞き取り中は文だけの返事の後にも回答できるようにする。送信中と完成したプランの位置は維持する。
-  const intake = plan !== null && (plan.status.startsWith("need_") || plan.status === "day_over");
-  const planAnchor = !pending && intake ? latestReply : lastPlanReply;
-  // 聞き返し（日付・出発時刻など）は、プランの区画が問いの文とチップを出す。同じ問いで始まる吹き出しは、
-  // その問いの段落を除いた残り（同じターンの事実の段落。chat_turn は「説明文\n\n事実」でつなぐ）だけを出し、
-  // 何も残らなければ吹き出しを出さない（スマホで同じ文が2回並ぶのを避ける。履歴の本文はそのまま。計画6 Task 6）。
-  const askInBlock = plan !== null && plan.status !== "ok" ? (plan.status === "need_question" ? plan.question?.text ?? "" : plan.notes?.[0] ?? "") : "";
-  const cardQuestion = plan?.question && intake && messages[latestReply]?.text
-    ? { ...plan.question, text: questionBody(plan.question), lead: "" } : plan?.question;
-  const withoutAsk = (text: string): string => {
-    if (intake && plan?.question && plan.status === "need_question") return intakeBubble(text, plan.question);
-    if (askInBlock === "" || !text.startsWith(askInBlock)) return text;
-    const cut = text.indexOf("\n\n");
-    return cut < 0 ? "" : text.slice(cut + 2).trim();
-  };
-
-  const started = messages.some((m) => !m.note);
-  const empty = !started && !pending;
+  const turn = useChatTurn({
+    typewriter, session, planner, anchor, composer, reveal, io,
+    blocked: planner.busy || reveal.locatingOrigin || reveal.waiting,
+    openPanel: () => panel.setPanelOpen(true),
+    setFreeAnswer: composer.setFreeAnswer,
+    bumpModelRefresh: () => setModelRefresh(k => k + 1),
+  });
+  const { busy, pending } = turn;
   // 送信中か、最新の会話を読み終えていない間は入力できない。
   const inputLocked = busy || loadState !== "ready";
-  const inputChars = [...input].length;
-  // 応答の完了・エラー・409 のあと、入力欄へフォーカスを戻す（送信中は disabled でフォーカスが body に落ちる）。
-  // タッチ端末では戻さない（ソフトキーボードが開いて応答が隠れる）。
-  const wasBusyRef = useRef(false);
-  useEffect(() => {
-    if (wasBusyRef.current && !busy && !window.matchMedia?.("(pointer: coarse)").matches) {
-      const active = document.activeElement;
-      if (!active || active === document.body) inputRef.current?.focus({ preventScroll: true });
-    }
-    wasBusyRef.current = busy;
-  }, [busy]);
+  useRefocusWhenIdle(busy, composer.inputRef);
+  const showRebuilding = useRebuildingNotice(planner.busy);
 
-  // 入力欄は空の画面と会話中で共用する。
-  const [modelRefresh, setModelRefresh] = useState(0);
-
-  const composerBox = (
-    <>
-      <div className="composer">
-        <textarea
-          ref={inputRef}
-          rows={1}
-          value={input}
-          onChange={(e) => { setInput(e.target.value); setRejected(null); }}
-          onKeyDown={(e) => {
-            if (e.key !== "Enter" || e.shiftKey) return;
-            // 日本語 IME の変換確定も Enter を投げる。ここで送信すると未変換の
-            // かな（「まるいけ」等）がそのまま飛ぶ。
-            // Safari は確定の Enter を isComposing=false・keyCode 229 で送る。
-            if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
-            e.preventDefault();
-            void submit(input);
-          }}
-          disabled={inputLocked}
-          placeholder={t(freeAnswer ? (narrow ? "chat.free_answer_placeholder_short" : "chat.free_answer_placeholder") : askMode ? (narrow ? "chat.ask_placeholder_short" : "chat.ask_placeholder") : narrow ? "chat.placeholder_short" : "chat.placeholder")}
-          aria-label={t("chat.placeholder")}
-          data-testid="chat-input"
-          className="composer-input disabled:opacity-60"
-          style={{ fontSize: "1rem", lineHeight: 1.6 }}
-        />
-        <div className="composer-actions">
-          {/* 実験では参加者のモデルを固定するので、選択肢は管理者にだけ見せる */}
-          {user?.is_admin && <ModelBadge isAdmin refreshKey={modelRefresh} />}
-          <VoiceInputButton disabled={inputLocked || pending} inputRef={inputRef} setInput={setInput} />
-          <button
-            onClick={() => { if (pending || planner.busy) void stop(); else void submit(input); }}
-            disabled={!pending && !planner.busy && (inputLocked || input.trim().length === 0 || inputChars > MAX_MESSAGE_CHARS)}
-            aria-label={t((pending || planner.busy) ? "chat.stop" : "chat.send")}
-            data-testid={(pending || planner.busy) ? "chat-stop" : "chat-send"}
-            className="composer-button bg-primary text-primary-foreground disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
-          >
-            {(pending || planner.busy) ? <span aria-hidden className="composer-stop" /> : <ArrowUp aria-hidden size={20} strokeWidth={2.25} />}
-          </button>
-        </div>
-      </div>
-      {rejected && <p data-testid={rejected.long ? "chat-too-long" : "chat-rejected"} role="alert" className="text-destructive" style={{ fontSize: "0.875rem" }}>{rejected.long ? t("chat.too_long", { max: MAX_MESSAGE_CHARS }) : rejected.text}</p>}
-      {inputChars >= COUNT_SHOWN_FROM && (
-        <p data-testid="chat-count" aria-live="polite" className={inputChars > MAX_MESSAGE_CHARS ? "text-destructive" : "text-muted-foreground"} style={{ fontSize: "0.875rem" }}>
-          {inputChars > MAX_MESSAGE_CHARS ? t("chat.count_over", { n: inputChars - MAX_MESSAGE_CHARS, max: MAX_MESSAGE_CHARS }) : t("chat.count_left", { n: MAX_MESSAGE_CHARS - inputChars })}
-        </p>
-      )}
-    </>
-  );
-
-  const greetingBlock = <GreetingBlock t={t} showRidge={empty && plan === null} />;
-
-  const [areaMapOpen, setAreaMapOpen] = useState(false);
-  const startPlan = async (areas: string[] = []) => {
-    if (inputLocked) return;
-    setPending(true);
-    try {
-      let id = conversationId;
-      if (id === null) {
-        const detail = await newConversation();
-        id = detail.conversation.id;
-        selectedIdRef.current = id;
-        setConversationTitle(detail.conversation.title);
-        setConversationId(id);
-        onConversation?.(id);
-      }
-      const action: PlanAction = { kind: "chip", key: "start_plan", ...(areas.length ? { areas } : {}) };
-      const payload = await (postPlan ? postPlan(id, action) : defaultPostPlan(id, action));
-      planner.receive(payload);
-      setRefreshKey(k => k + 1);
-      hasSubmittedRef.current = true;
-      const text = payload.reply_message ?? payload.question?.text ?? payload.notes?.[0] ?? "";
-      setMessages([{ role: "assistant", text, hasPlan: true }]);
-    } catch (e) {
-      if (e instanceof AuthError) onAuthError?.();
-      else setMessages([{ role: "assistant", text: t("chat.error"), failed: true }]);
-    } finally {
-      setPending(false);
-    }
-  };
-
-  const startersBlock = (
-    <StartersBlock
-      t={t}
-      inputLocked={inputLocked}
-      askMode={askMode}
-      onPlanEntry={() => setAreaMapOpen(true)}
-      onAskEntry={() => { setAskMode(true); inputRef.current?.focus(); }}
-      onExample={(text) => void submit(text)}
-    />
-  );
-
-  // 最新の会話を読めなかった（401 以外）。空の会話に見せず、読み直しを促す。
-  const loadFailedBlock = (
-    <LoadFailedBlock
-      t={t}
-      onReload={() => {
-        setLoadState("loading");
-        setLoadEpoch((n) => n + 1);
-      }}
-    />
-  );
-
-  // デスクトップの空状態は挨拶＋composer を画面の縦中央に in-flow で置く。
-  // 会話が始まったら／モバイルでは従来どおり bottom 固定（下の分岐）。
+  const view = usePlanView({ plan, messages, pending, planThisTurn: turn.planThisTurn, reveal, panel, wide });
+  const started = messages.some((m) => !m.note);
+  const empty = !started && !pending;
+  // デスクトップの空状態は挨拶＋composer を画面の縦中央に in-flow で置く。会話が始まったら／モバイルでは bottom 固定。
   const desktopEmptyLayout = empty && desktop;
+  const scroll = useChatScroll({
+    anchor, messages, pending, streamingText: typewriter.streamingText, toolTrace: turn.toolTrace, freeAnswer: composer.freeAnswer,
+    loadState, desktopEmptyLayout, plan, revealRequest: reveal.revealRequest, revealing: view.revealing,
+  });
 
-  // 重なっている composer の実高さを測り、スクロール領域の下端余白にする。
-  // 入力欄が伸びても最終行が隠れない（固定 padding では隠れる）。
-  useLayoutEffect(() => {
-    const bar = composerBarRef.current;
-    if (!bar) return;
-    const measure = () => {
-      const height = bar.offsetHeight;
-      // jsdom は 0 を返す。測れないうちは既定値のままにする。
-      if (height > 0) setComposerInset(height + COMPOSER_GAP);
-    };
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(bar);
-    return () => observer.disconnect();
-  }, [desktopEmptyLayout]);
+  const flow = useConversationFlow({
+    session, planner, anchor, io, busy,
+    resetForNew: () => {
+      composer.setAskMode(false);
+      turn.setCancelNote(false);
+      scroll.setTailSpacerHeight(0);
+      panel.setPanelOpen(true);
+      turn.clearPlanThisTurn();
+      overlay.setOverlayOpen(false);
+    },
+    resetForOpened: () => {
+      overlay.setOverlayOpen(false);
+      panel.setPanelOpen(true);
+      composer.setInput("");
+      turn.setCancelNote(false);
+      turn.clearPlanThisTurn();
+      scroll.setTailSpacerHeight(0);
+    },
+    closeDrawer: () => setDrawerOpen(false),
+  });
+  const actions = usePlanActions({ session, planner, reveal, anchor, composer, io, postPlan, busy, inputLocked, setPending: turn.setPending });
 
-  // スクロール領域の高さが変わったら（回転・ソフトキーボード・ウィンドウ変形）
-  // スペーサーを測り直す。
-  useEffect(() => {
-    const container = scrollContainerRef.current;
-    if (!container || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => setViewportEpoch((n) => n + 1));
-    observer.observe(container);
-    return () => observer.disconnect();
-  }, [desktopEmptyLayout]);
-
-  // スクロールイベントは表示状態の判定だけを行う。passive で登録し、読み進める
-  // 操作を妨げない。空状態から会話表示へ切り替わる際は要素へ登録し直す。
-  useEffect(() => {
-    const container = scrollContainerRef.current;
-    if (!container) return;
-    const update = () => {
-      setShowScrollBottom(
-        messages.length > 0 && isFarFromChatBottom(
-          contentScrollHeight(container),
-          container.clientHeight,
-          container.scrollTop,
-        ),
-      );
-    };
-    update();
-    container.addEventListener("scroll", update, { passive: true });
-    return () => container.removeEventListener("scroll", update);
-  }, [desktopEmptyLayout, messages.length]);
-
-  // メッセージ追加で scrollHeight が変わっても、スクロールイベント無しでボタンを
-  // 更新する。応答時に行うのは判定だけで、スクロール位置自体は変更しない。
-  useLayoutEffect(() => {
-    const container = scrollContainerRef.current;
-    if (!container) return;
-    setShowScrollBottom(
-      messages.length > 0 && isFarFromChatBottom(
-        contentScrollHeight(container),
-        container.clientHeight,
-        container.scrollTop,
-      ),
-    );
-  }, [desktopEmptyLayout, messages, pending, tailSpacerHeight]);
-
-  const guidedVisible = !historical && ((!pending && planAnchor === latestReply) || (pending && planThisTurn));
-
-  const planBlock =
-    plan && planControls ? (
-      <div
-        ref={planBlockRef}
-        className="flex flex-col gap-3"
-        data-testid="chat-plan-block"
-        style={{ scrollMarginTop: `${TOP_OFFSET}px`, scrollMarginBottom: `${composerInset + 56}px` }}
-      >
-        {revealRequest && !messages.some(m => m.role === "assistant" && (m.toolTrace?.length || m.thought) && m.revealId === revealRequest.id) && <ToolTrace key={revealRequest.id} entries={planTrace} thought={plan.thought} elapsed_ms={plan.elapsed_ms} collapsed replay onSettled={() => setSettledPlan(ids => ids.has(revealRequest.id) ? ids : new Set([...ids, revealRequest.id]))} />}
-        {!revealing && !chatTraceWaiting && <div className="contents">
-        {!revealRequest && !messages.some(m => m.role === "assistant" && (m.toolTrace?.length || m.thought) && (m.text === plan.question?.text || m.text === plan.reply_message || m.text === plan.notes?.[0])) && <ToolTrace entries={planTraceEntries(plan.trace)} thought={plan.thought} elapsed_ms={plan.elapsed_ms} collapsed />}
-        {/* 待たせるときは、チップが薄くなるだけでは分からない（実機の確認 2026-10-20）。 */}
-        {planner.queuePosition != null && !pending && <ToolTrace entries={[]} queuePosition={planner.queuePosition} />}
-        {showRebuilding && !pending && planner.queuePosition == null && (
-          <p
-            role="status"
-            className="chat-progress"
-            data-testid="chat-plan-busy"
-          >
-            {t("chat.rebuilding")}
-          </p>
-        )}
-        {plan.status === "ok" ? (
-          <>
-            {(!wide || plan.proposal_no) && !messages.some(m => m.proposalPlan && m.proposalPlan.snapshot_id === plan.snapshot_id) && (
-              <PartErrorBoundary resetKey={`${conversationId}:${plan.snapshot_id}`}><PlanSummaryCard animateRows={revealRequest?.payload === plan && revealRequest.kind === "plan" && !revealing} plan={plan} onOpen={() => openProposal(plan)} onAction={historical ? undefined : handlePlanAction} busy={planControls.busy} /></PartErrorBoundary>
-            )}
-            {/* 案のカード（「プランを見る」）が出るプランでは、同じ意味の「プランを開く」は出さない（研究者 2026-11-06） */}
-            {wide && !panelOpen && !plan.proposal_no && (
-              <button
-                type="button"
-                className="plan-action self-start"
-                onClick={() => setPanelOpen(true)}
-              >
-                {t("chat.open_plan")}
-              </button>
-            )}
-          </>
-        ) : (
-          plan.status !== "no_plan" && plan.status !== "need_experience" && plan.status !== "need_question" && (plan.notes?.length ?? 0) > 0 && (
-            <p
-              className="bubble-assistant"
-              aria-live={revealRequest?.payload === plan ? "polite" : undefined}
-              data-testid="chat-plan-notes"
-            >
-              {keepHyphenated((plan.notes ?? []).join(lang === "en" ? " " : "　"))}
-            </p>
-          )
-        )}
-        {plan.status === "no_plan" && <>
-          {!pending && plan.reply_message && !messages.some(m => m.role === "assistant" && m.text === plan.reply_message) && <p className="bubble-assistant">{keepHyphenated(plan.reply_message)}</p>}
-          <NoPlanDetails plan={plan} />
-          {!historical && <ConditionSummary plan={plan} disabled={planControls.busy} onAction={handlePlanAction} />}
-          {!historical && <PlanChips plan={plan} disabled={busy} onAction={handlePlanAction} />}
-        </>}
-        {plan.status === "need_experience" && plan.question && !messages.some(m => m.role === "assistant" && m.text === plan.question?.text) && <p className="bubble-assistant" aria-live="polite">{keepHyphenated(plan.question.text)}</p>}
-        {guidedVisible && plan.status === "need_experience" && plan.question && <ExperienceOptions question={plan.question} disabled={busy} onAction={handlePlanAction} onFreeAnswer={handleFreeAnswer} />}
-        {locatingOrigin && <p role="status" className="text-sm text-muted-foreground">{t("route.locating")}</p>}
-        {guidedVisible && <InlineAnswer plan={plan} disabled={busy} onAction={handlePlanAction} onFreeAnswer={handleFreeAnswer} />}
-        {guidedVisible && (plan.status === "ok" || plan.status === "need_question") && plan.question && <QuestionCard question={cardQuestion ?? plan.question} disabled={busy} onAction={handlePlanAction} onFreeAnswer={handleFreeAnswer} />}
-        {!historical && !showPanel && <NewConversationSuggest controls={planControls} />}
-        {planner.error && !showPanel && !overlayOpen && (
-          <p role="alert" className="text-destructive" style={{ fontSize: "0.875rem" }}>
-            {planner.error}
-          </p>
-        )}
-
-        </div>}
-      </div>
-    ) : null;
-
+  const planControls: PlanControls | null = plan
+    ? { plan, busy: busy || view.revealing, error: planner.error, onAction: actions.handlePlanAction, onNewConversation: () => void flow.startNewConversation() }
+    : null;
+  const handleRowSettled = (index: number, message: ChatMessage) => {
+    reveal.markRowSettled(index);
+    if (reveal.revealRequest && message.revealId === reveal.revealRequest.id) reveal.markPlanSettled(reveal.revealRequest.id);
+    if (index === messages.length && !typewriter.isAnswerVisible()) typewriter.showAll(turn.answerRef.current);
+  };
   // JA | EN（UserMenu）。PUT /auth/lang が通ったら画面の言語を替える。
   const changeLang = async (next: Lang) => {
     await setLangApi(next);
     setLang(next);
   };
 
-  const openConversation = (id: number) => {
-    if (busy || loadState === "loading") return;
-    setDrawerOpen(false);
-    selectedIdRef.current = id;
-    hasSubmittedRef.current = false;
-    // 前の会話の再照合を、切り替え先へ適用しない。
-    reconcileRef.current = null;
-    setConversationId(null);
-    setMessages([]);
-    planner.clear();
-    setOverlayOpen(false);
-    setPanelOpen(true);
-    setInput("");
-    setCancelNote(false);
-    setConversationTitle("");
-    setPlanThisTurn(false);
-    planThisTurnRef.current = false;
-    setTailSpacerHeight(0);
-    setLoadState("loading");
-    setLoadEpoch((k) => k + 1);
-  };
-  const sidebar = <Sidebar isAdmin={user?.is_admin} onAdmin={() => navigate("/admin")} currentId={conversationId} busy={busy || loadState === "loading"} refreshKey={refreshKey} onCurrentTitle={setConversationTitle} onAuthError={onAuthError} onSavedChanged={resetSave}
-    onNew={() => void handleNewConversation()} onOpenConversation={openConversation}
+  const planBlock = plan && planControls ? (
+    <PlanBlock
+      plan={plan} controls={planControls} view={view} reveal={reveal} panel={panel} planner={planner} messages={messages}
+      conversationId={conversationId} pending={pending} busy={busy} wide={wide} overlayOpen={overlay.overlayOpen}
+      showRebuilding={showRebuilding} composerInset={scroll.composerInset} planBlockRef={scroll.planBlockRef}
+      onAction={actions.handlePlanAction} onFreeAnswer={actions.handleFreeAnswer}
+    />
+  ) : null;
+  const composerBox = (
+    <Composer
+      composer={composer} locked={inputLocked} generating={pending || planner.busy} voiceDisabled={inputLocked || pending}
+      user={user} modelRefresh={modelRefresh} onSubmit={() => void turn.submit(composer.input)} onStop={() => void turn.stop()}
+    />
+  );
+  const greetingBlock = <GreetingBlock t={t} showRidge={empty && plan === null} />;
+  const startersBlock = (
+    <StartersBlock
+      t={t}
+      inputLocked={inputLocked}
+      askMode={composer.askMode}
+      onPlanEntry={() => setAreaMapOpen(true)}
+      onAskEntry={() => { composer.setAskMode(true); composer.inputRef.current?.focus(); }}
+      onExample={(text) => void turn.submit(text)}
+    />
+  );
+  // 最新の会話を読めなかった（401 以外）。空の会話に見せず、読み直しを促す。
+  const loadFailedBlock = (
+    <LoadFailedBlock
+      t={t}
+      onReload={() => {
+        session.setLoadState("loading");
+        session.setLoadEpoch((n) => n + 1);
+      }}
+    />
+  );
+  const sidebar = <Sidebar isAdmin={user?.is_admin} onAdmin={() => navigate("/admin")} currentId={conversationId} busy={busy || loadState === "loading"} refreshKey={session.refreshKey} onCurrentTitle={session.setConversationTitle} onAuthError={onAuthError} onSavedChanged={panel.reset}
+    onNew={() => void flow.startNewConversation()} onOpenConversation={flow.openConversation}
     onOpenSaved={(id) => { if (busy || loadState === "loading") return; setDrawerOpen(false); onOpenPlans?.(id); }} />;
 
   return (
@@ -1425,7 +220,7 @@ export function ChatScreen({
     // スクロール領域が内容高さのまま＝スクロールせず、はみ出しは親の
     // overflow-hidden に切られて下端が読めなくなる）。
     <div className="h-full flex overflow-hidden bg-background" data-testid="chat-layout">
-      <AreaMapSheet open={areaMapOpen} onClose={() => setAreaMapOpen(false)} onApply={areas => { setAreaMapOpen(false); void startPlan(areas); }} />
+      <AreaMapSheet open={areaMapOpen} onClose={() => setAreaMapOpen(false)} onApply={areas => { setAreaMapOpen(false); void actions.startPlan(areas); }} />
       {desktop && sidebar}
       {!desktop && drawerOpen && <div data-testid="sidebar-drawer" className="fixed inset-0 z-50 bg-black/30" onClick={() => setDrawerOpen(false)}>
         <div ref={drawerRef} role="dialog" aria-modal="true" aria-label={t("side.menu")} className="h-full w-[min(78%,320px)] overflow-hidden bg-card border-r border-border [&>nav]:w-full" onClick={(event) => event.stopPropagation()}>{sidebar}</div>
@@ -1434,36 +229,11 @@ export function ChatScreen({
         className="chat-column relative h-full flex-1 min-w-0 flex flex-col overflow-hidden bg-background"
         data-testid="chat-screen"
       >
-        <header className="absolute top-0 left-0 right-0 z-20 h-14 flex items-center gap-2 px-2 bg-background">
-          {desktop ? <span className="w-11 shrink-0" aria-hidden="true" /> : <button ref={menuRef} type="button" data-testid="sidebar-menu" aria-label={t("side.menu")} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)} className="shrink-0 min-h-[44px] min-w-[44px] rounded-full hover:bg-surface-soft text-xl">≡</button>}
-          <span className="flex-1 min-w-0 chat-header-title truncate whitespace-nowrap text-foreground text-center font-bold font-sans text-[0.875rem] min-[360px]:text-[1rem]">
-            {desktop ? conversationTitle || t("app.name_short") : t("app.name_short")}
-          </span>
-          <div
-            className="shrink-0 flex items-center gap-3 max-sm:gap-1"
-            data-testid="chat-header-actions"
-          >
-            {wide && planReady && !panelOpen && (
-              <button
-                type="button"
-                className="plan-action"
-                onClick={() => setPanelOpen(true)}
-                data-testid="plan-reopen"
-              >
-                {t("chat.show_plan")}
-              </button>
-            )}
-            {/* 右端に ID のボタン。押すと名前・ID・「ログアウト」のメニュー（spec §3.3）。 */}
-            {user && (
-              <UserMenu
-                user={user}
-                onLogout={onLogout}
-                lang={lang}
-                onChangeLang={changeLang}
-              />
-            )}
-          </div>
-        </header>
+        <ChatHeader
+          desktop={desktop} menuRef={menuRef} drawerOpen={drawerOpen} onOpenDrawer={() => setDrawerOpen(true)}
+          conversationTitle={session.conversationTitle} showPlanReopen={wide && view.planReady && !panel.panelOpen}
+          onReopenPlan={() => panel.setPanelOpen(true)} user={user} onLogout={onLogout} onChangeLang={changeLang}
+        />
 
         {desktopEmptyLayout ? (
           <div className="flex-1 flex items-center justify-center px-5">
@@ -1479,14 +249,14 @@ export function ChatScreen({
               （composerInset）で、伸びた入力欄にも追随する。min-h-0 が無いと
               flex アイテムが内容高さより縮めず、スクロールが効かない。 */}
             <div
-              ref={scrollContainerRef}
+              ref={anchor.scrollContainerRef}
               data-testid="chat-scroll-container"
-              onPointerDown={releasePin}
-              onWheel={releasePin}
-              onTouchMove={releasePin}
-              onKeyDown={releasePinByKey}
+              onPointerDown={anchor.releasePin}
+              onWheel={anchor.releasePin}
+              onTouchMove={anchor.releasePin}
+              onKeyDown={anchor.releasePinByKey}
               className="flex-1 min-h-0 overflow-y-auto px-5 pt-20"
-              style={{ paddingBottom: `${composerInset}px`, overflowAnchor: "none" }}
+              style={{ paddingBottom: `${scroll.composerInset}px`, overflowAnchor: "none" }}
             >
               {/* デスクトップでは本文を中央の読み幅カラムへ寄せる。モバイルは全幅。 */}
               <div className={`w-full max-w-[680px] mx-auto ${empty ? "empty-column" : ""}`}>
@@ -1504,84 +274,22 @@ export function ChatScreen({
                 )}
 
                 <div className="flex flex-col gap-4">
-                  {(pending ? [...messages, { role: "assistant" as const, text: streamingText ?? "" }] : messages).map((m, i) => (
-                    // 再送中の進行中の行は key を分ける。失敗した応答と同じ位置に来るため、そのままだと失敗側の状態（経過秒）を引き継ぐ。
-                    <PartErrorBoundary key={retrying && i === messages.length ? "retrying" : i} resetKey={`${conversationId}:${m.text.length}:${m.role}`}><div className="contents" ref={i === latestUser ? latestUserRef : undefined}>
-                      {/* 過去ターンのトレースも畳んだまま残す（事後に辿れて価値がある）。 */}
-                      {m.role === "assistant" && (i === messages.length || (m.toolTrace?.length ?? 0) > 0 || !!m.thought || m.replayThought) && (
-                        <ToolTrace key={m.revealId} entries={i === messages.length ? toolTrace : m.toolTrace ?? []} queuePosition={i === messages.length ? queuePosition : null} answerStarted={i === messages.length && streamingText !== null} status={i === messages.length ? thinkingStatus : undefined} thought={i === messages.length ? liveThought.thought : m.thought} elapsed_ms={i === messages.length ? liveThought.elapsed_ms : m.elapsed_ms} collapsed={i !== messages.length} replay={m.replayThought} immediate={forceTrace && (i === messages.length || (!pending && i === messages.length - 1 && !m.revealId))} onSettled={() => {
-                          setSettledRows(rows => rows.has(i) ? rows : new Set([...rows, i]));
-                          if (revealRequest && m.revealId === revealRequest.id) setSettledPlan(ids => ids.has(revealRequest.id) ? ids : new Set([...ids, revealRequest.id]));
-                          if (i === messages.length && !answerVisibleRef.current) {
-                            answerVisibleRef.current = true;
-                            streamBufferRef.current = "";
-                            setStreamingText(answerRef.current);
-                            drainedRef.current?.();
-                            drainedRef.current = null;
-                          }
-                        }} />
-                      )}
-                      {m.role === "assistant" && (m.revealId ? !settledPlan.has(m.revealId) : (i === messages.length || m.replayThought) && !settledRows.has(i)) ? null : i === messages.length && (streamingText === null || (planThisTurn && withoutAsk(m.text) === "")) ? null : revealing && i === planAnchor && m.role === "assistant" && m.text === revealRequest?.text ? null : i === planAnchor && m.role === "assistant" && withoutAsk(m.text) === "" ? null : m.note ? (
-                        // 記録は state に残し、レイアウト上の余白も作らない。
-                        <div data-testid="chat-plan-anchor" aria-hidden="true" hidden style={{ height: 0 }} />
-                      ) : (
-                        <div
-                          aria-live={m.role === "assistant" && m.text === revealRequest?.text ? "polite" : undefined}
-                          data-testid={i === messages.length ? "chat-streaming" : `chat-message-${m.role}`}
-                          className={
-                            m.role === "user" ? "bubble-user" : "bubble-assistant"
-                          }
-                          style={{
-                            fontSize: "1rem",
-                            lineHeight: 1.75,
-                            scrollMarginTop: `${TOP_OFFSET}px`,
-                          }}
-                        >
-                          {/* アシスタントのみ Markdown 描画。ユーザー発話はプレーンのまま
-                          ——本人の入力を勝手に解釈・装飾しない。 */}
-                          {m.role === "assistant" ? (
-                            <AssistantAnswer highlights={m.highlights?.map(h => h.text)}>{i === planAnchor || (i === messages.length && planThisTurn) ? withoutAsk(m.text) : m.text}</AssistantAnswer>
-                          ) : (
-                            <>{keepHyphenated(m.text)}{m.failed && <button type="button" disabled={busy}
-                              className="mt-1 block min-h-11 min-w-11 text-sm underline disabled:opacity-50"
-                              onClick={() => void submit(m.text, m)}>{t("chat.resend")}</button>}</>
-                          )}
-                        </div>
-                      )}
-                      {m.stopped && <p data-testid="chat-stopped-note" role="status" className="text-muted-foreground" style={{ fontSize: "0.875rem" }}>{t("chat.stopped_unsaved")}</p>}
-                      {m.finishReason === "budget" && (
-                        <p
-                          data-testid="chat-budget-note"
-                          className="text-muted-foreground"
-                          style={{ fontSize: "0.875rem" }}
-                        >
-                          {t("chat.budget")}
-                        </p>
-                      )}
-                      {/* 計画83：答えの下のカード。プランが表示中（ok・最新の案）なら、入っていない体験に「プランに入れる」 */}
-                      {m.role === "assistant" && i < messages.length && !!m.cards?.length && !(m.revealId ? !settledPlan.has(m.revealId) : m.replayThought && !settledRows.has(i)) && (
-                        <AnswerCards
-                          cards={m.cards}
-                          busy={busy}
-                          canAdd={(id) => !historical && plan?.status === "ok" && !plan.slots.some(s => s.activity_id === id)}
-                          onAdd={handlePlanAction}
-                        />
-                      )}
-                      {/* 案の札は当時の返答に残す。現在の条件・質問は最新のアンカーに置く。 */}
-                      {m.proposalPlan?.status === "ok" && (m.proposalPlan.snapshot_id !== plan?.snapshot_id || (!revealing && !chatTraceWaiting)) && <PlanSummaryCard plan={m.proposalPlan} onOpen={() => openProposal(m.proposalPlan!)} {...(!historical && m.proposalPlan.snapshot_id === plan?.snapshot_id && planControls ? { onAction: handlePlanAction, busy: planControls.busy } : {})} />}
-                      {i === planAnchor && !(pending && planThisTurn) && planBlock}
-                    </div></PartErrorBoundary>
-                  ))}
+                  <MessageList
+                    messages={messages} turn={turn} streamingText={typewriter.streamingText} reveal={reveal} view={view} panel={panel}
+                    plan={plan} controls={planControls} conversationId={conversationId} busy={busy} latestUserRef={scroll.latestUserRef}
+                    planBlock={planBlock} onAction={actions.handlePlanAction} onResend={(m) => void turn.submit(m.text, m)}
+                    onRowSettled={handleRowSettled}
+                  />
 
                   {/* 進行中のターンで届いたプラン（本文より先に届く：§7.1）。 */}
-                  {pending && planThisTurn && planBlock}
+                  {pending && turn.planThisTurn && planBlock}
                   {loadState === "failed" && !empty && loadFailedBlock}
-                  {cancelNote && <p role="status" className="text-muted-foreground text-sm">{t("chat.cancel_failed")}</p>}
-                  <div ref={bottomRef} data-testid="chat-tail-marker">
-                    {hasSubmittedRef.current && (
+                  {turn.cancelNote && <p role="status" className="text-muted-foreground text-sm">{t("chat.cancel_failed")}</p>}
+                  <div ref={scroll.bottomRef} data-testid="chat-tail-marker">
+                    {anchor.hasSubmittedRef.current && (
                       <div
                         data-testid="chat-tail-spacer"
-                        style={{ height: `${tailSpacerHeight}px` }}
+                        style={{ height: `${scroll.tailSpacerHeight}px` }}
                         aria-hidden
                       />
                     )}
@@ -1592,11 +300,11 @@ export function ChatScreen({
 
             {/* 下部の入力欄（画面の下辺はここの領分＝下部ナビは置かない） */}
             <div
-              ref={composerBarRef}
+              ref={scroll.composerBarRef}
               data-testid="chat-composer-bar"
               className="absolute bottom-0 left-0 right-0 z-30 px-4 pt-2 pb-3 bg-background group/composer"
             >
-              {messages.length > 0 && showScrollBottom && <ScrollBottomButton t={t} scrollContainerRef={scrollContainerRef} />}
+              {messages.length > 0 && scroll.showScrollBottom && <ScrollBottomButton t={t} scrollContainerRef={anchor.scrollContainerRef} />}
               <div className="w-full max-w-[680px] mx-auto">
                 {composerBox}
                 {/* 免責は ChatGPT / Claude と同じく入力欄の下に 1 行だけ（2026-11-05） */}
@@ -1613,28 +321,11 @@ export function ChatScreen({
           </>
         )}
       </div>
-      {showPanel && (
-        <PartErrorBoundary resetKey={`${conversationId}:${currentSnapshotId}`}><PlanPanel
-          controls={panelControls!}
-          onClose={() => { setPanelOpen(false); setSelectedProposal(null); }}
-          onSave={handleSave}
-          saveState={saveState}
-          snapshotId={currentSnapshotId}
-          conversationId={conversationId}
-          onAuthError={onAuthError}
-        /></PartErrorBoundary>
-      )}
-      {!wide && overlayOpen && panelReady && planControls && (
-        <PartErrorBoundary resetKey={`${conversationId}:${currentSnapshotId}`}><PlanOverlay
-          controls={panelControls!}
-          onClose={() => { closeOverlay(); setSelectedProposal(null); }}
-          onSave={handleSave}
-          saveState={saveState}
-          snapshotId={currentSnapshotId}
-          conversationId={conversationId}
-          onAuthError={onAuthError}
-        /></PartErrorBoundary>
-      )}
+      <PlanPanels
+        panel={panel} controls={planControls} conversationId={conversationId} showPanel={view.showPanel}
+        showOverlay={!wide && overlay.overlayOpen && view.panelReady && planControls !== null}
+        onCloseOverlay={overlay.closeOverlay} savePlan={savePlan} onSaved={() => session.setRefreshKey(k => k + 1)} onAuthError={onAuthError}
+      />
     </div>
   );
 }
