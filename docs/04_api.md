@@ -30,8 +30,8 @@
 | `GET /plans/saved` | 本人の登録したプランの一覧（新しい順） | routers/saved_plans.py |
 | `GET /plans/saved/{id}` | 登録したプラン1件（登録時の payload のまま）。他人・無い id は 404 | routers/saved_plans.py |
 | `DELETE /plans/saved/{id}` | 削除 → 204。他人・無い id は 404 | routers/saved_plans.py |
-| `POST /route` | プランの道順（OSRM）。`{conversation_id, snapshot_id, origin?, origin_mode?, origin_ref?, profile?, trigger?}` → `RoutePayload`（§2.6） | routers/route.py |
-| `GET /route/origins` | 出発点の候補（道の駅・主な施設）`[{id, label, lat, lon, kind}]`。先頭が既定（道の駅象潟） | routers/route.py |
+| `POST /route` | プランの道順（OSRM）。`{conversation_id, snapshot_id, origin?, origin_mode?, origin_ref?, destination?, destination_mode?, destination_ref?, profile?, trigger?}` → `RoutePayload`（§2.6） | routers/route.py |
+| `GET /route/origins` | 出発点の候補（道の駅・主な施設）`[{id, label, lat, lon, kind, aliases, name_en}]`。先頭が既定（道の駅象潟） | routers/route.py |
 | `GET /route/places` | 出発点の地名検索。クエリ `q`（200字まで）・`limit`（1〜50、既定10）→ 候補の配列。範囲外の既知の地名は `{out_of_area: "…"}` | routers/route.py |
 | `GET /conversations/{id}/proposals` | 会話の過去の案の一覧（`ProposalOut`）。無い・他人の会話は 404 | routers/conversations.py |
 | `PATCH /conversations/{id}` | 相談の題・ピン・復元。`{title?, pinned?, restore?}` → 204（§計画53） | routers/conversations.py |
@@ -109,7 +109,7 @@ role=user・`meta.kind == "plan_note"` の1行（「（プランを更新しま�
 ```
 
 応答の各行は `id`（会話ID）、`title`（会話の題）、`started_at`（開始日時）、
-`last_at`（最終更新日時）、`has_plan`（プランの有無）の5項目。
+`last_at`（最終更新日時）、`has_plan`（プランの有無）、`pinned`（ピン留め。計画53）の6項目。
 `has_plan` は payload の `status` が `"ok"` の snapshot が1つ以上あるときだけ真。
 `"need_date"` の snapshot だけなら偽。最新の snapshot に限らず判定する。
 
@@ -173,11 +173,13 @@ assistant のメッセージ（受け取った本文か、コードの説明文�
 
 ```
 event: turn
-data: {"user_message_id": 123}
+data: {"user_message_id": 123}            // 保留中の問いを会話に残したときだけ "question_message": "…" も付く
 
 event: tool_start
 data: {"id": "tc_1", "tool": "search_knowledge", "label": "ナレッジを検索中: 獅子ヶ鼻湿原 冬期の入域", "queries": ["..."], "presearch": false}
                        ← presearch: 場所の書かれていない質問で、LLM より先にコードが候補の場所ごとに検索したとき true（§4.5-2）
+
+                       ← プランの操作の足場の行は tool="_plan_action"・planKey（段の名前）つき（label は空。DoneEvent・ToolStartEvent の型には無く、routers が足す）
 
 event: tool_end
 data: {"id": "tc_1", "tool": "search_knowledge", "hit_count": 5, "no_hit": false, "elapsed_ms": 240}
@@ -192,7 +194,9 @@ event: answer_replace   ← Stage 2（21編 §17）。流し終えた本文が�
 data: {"text": "…差し替え後の本文の全体…", "reasons": ["assertion"]}
 
 event: done
-data: {"finish_reason": "stop", "citations": [{"doc": "04_主要景勝地.md", "heading_path": ["…"]}], "tool_calls": 2, "context_chars_used": 8400}
+data: {"finish_reason": "stop", "citations": [{"doc": "04_主要景勝地.md", "heading_path": ["…"]}], "tool_calls": 2, "context_chars_used": 8400,
+       "highlights": [{"start": 0, "end": 12, "kind": "answer", "text": "…"}], "thought": "…" | null, "elapsed_ms": 5300,
+       "cards": [{"kind": "weather", ...}, {"kind": "activity", ...}]}   // cards は作れたときだけ（`DoneEvent` の型には無く、routers/chat.py が足す。計画83）
 
 event: error
 data: {"message": "AIサーバーに接続できませんでした。しばらくしてからお試しください。", "recoverable": false, "code": "llm_unreachable"}
@@ -352,14 +356,16 @@ POST /route  { "conversation_id": 12, "snapshot_id": 35,
                "profile": "driving" | "foot",                       // 省略時 driving
                "trigger": "auto" | "user",                          // 省略時 user
                "origin": {"lat": 39.21, "lon": 139.90} | null,     // 省略時は道順を体験どうしだけ
-               "origin_mode": "here" | "tap" | "station" | null,   // events に残すだけ
-               "origin_ref": "ORG-0001" | null }                    // station のときの候補の id（64字まで）
+               "origin_mode": "here" | "tap" | "station" | "search" | "chat" | "question" | null,   // events に残すだけ
+               "origin_ref": "ORG-0001" | null,                     // station のときの候補の id（64字まで）
+               "destination": {"lat": ..., "lon": ...} | null,      // 到着地（origin と同じ扱い。省略可）
+               "destination_mode": （origin_mode と同じ値）| null, "destination_ref": "…" | null }  // 64字まで
 → { "legs": [ { "from_no": 0, "to_no": 1, "geometry": {GeoJSON LineString}, "distance_m": 9800, "duration_s": 1020, "profile": "driving" }, ... ],
     "origin": {"lat": ..., "lon": ...} | null,
     "warnings": ["walk_long"] | [],
     "error": "…" | null,
     "error_code": "origin_far" | "stop_far" | "partial" | "failed" | "disabled" | "unroutable" | null }
-GET  /route/origins → [ { "id": "ORG-0001", "label": "道の駅象潟「ねむの丘」", "lat": ..., "lon": ..., "kind": "michinoeki" }, ... ]
+GET  /route/origins → [ { "id": "ORG-0001", "label": "道の駅象潟「ねむの丘」", "lat": ..., "lon": ..., "kind": "michinoeki", "aliases": [...], "name_en": "..." }, ... ]
 ```
 
 - ログイン必須。点は本人の会話の snapshot のプランからだけ取る（任意の点は受けない）。会話が他人のもの・snapshot がその
@@ -498,7 +504,7 @@ SSE の `error` イベントに載せる code はその部分集合 `SseErrorCod
 | `cancelled` | 409 | `/chat` の発話が準備の前に取り消された（`detail` は `{code: "cancelled"}`） |
 | `turn_already_sent` | 409 | `/chat` の `client_turn_id` の発話がもう保存されている（二重送信）。発話の保存もモデルの呼び出しもしない。同時に 2 本届いた場合も、索引（`uq_messages_client_turn`）の違反を同じ code にする。`detail` は `同じ発話はもう送ってあります`。画面はエラーも再送も出さず、会話を読み直して保存済みの履歴を表示し直す。判定は `meta.turn_scope` を書いた発話だけが対象（それ以前の行は対象外） |
 | `chat_busy` | 409 | 同じ利用者の生成・待機が進行中（`detail` も `chat_busy`） |
-| `chat_capacity` | 503 | 生成枠の待機期限を超えた（`detail` も `chat_capacity`。SSE では recoverable） |
+| `chat_capacity` | 503 | 生成枠の待機期限を超えた（`detail` も `chat_capacity`。SSE では recoverable）。nginx の回数制限（`limit_req`）に当たったときも、同じ `{detail, code}` の JSON を **429** で返す（`deploy/nginx/chokai-agent-*.conf` の `@rate_limited`。backend 自身の 429 は素通し） |
 | `model_switching` | 503 | モデル切り替え中 |
 | `db_unavailable` | 503 | 保存先（PostgreSQL）に接続できない・切れた・時間切れ（制約違反・データの誤りは 503 にせず 500 `internal_error`） |
 | `llm_unreachable` | SSE のみ | vLLM に届かない |
