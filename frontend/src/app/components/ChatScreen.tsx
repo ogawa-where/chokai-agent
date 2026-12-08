@@ -76,7 +76,7 @@ import {
 } from "../lib/conversations";
 import { savePlan as defaultSavePlan, type SaveResult } from "../lib/savedPlans";
 import { postPlan as defaultPostPlan, cancelTurn, planUpdateNote, type PlanAction, type PlanPayload } from "../lib/plan";
-import { useIsDesktop, useIsWide } from "../lib/useIsDesktop";
+import { useIsDesktop, useIsNarrow, useIsWide } from "../lib/useIsDesktop";
 import { usePlan, type PostPlanFn } from "../lib/usePlan";
 import { useMobileDrawer } from "../lib/useMobileDrawer";
 import { useProposalList } from "../lib/useProposalList";
@@ -206,6 +206,7 @@ export function ChatScreen({
   const [queuePosition, setQueuePosition] = useState<number | null>(null);
   const [toolTrace, setToolTrace] = useState<ToolTraceEntry[]>([]);
   const desktop = useIsDesktop();
+  const narrow = useIsNarrow();
   const wide = useIsWide();
   const [showScrollBottom, setShowScrollBottom] = useState(false);
   const [tailSpacerHeight, setTailSpacerHeight] = useState(0);
@@ -1090,7 +1091,7 @@ export function ChatScreen({
             void submit(input);
           }}
           disabled={inputLocked}
-          placeholder={t(freeAnswer ? "chat.free_answer_placeholder" : askMode ? "chat.ask_placeholder" : "chat.placeholder")}
+          placeholder={t(freeAnswer ? "chat.free_answer_placeholder" : askMode ? "chat.ask_placeholder" : narrow ? "chat.placeholder_short" : "chat.placeholder")}
           aria-label={t("chat.placeholder")}
           data-testid="chat-input"
           className="composer-input disabled:opacity-60"
