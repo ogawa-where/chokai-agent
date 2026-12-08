@@ -1,0 +1,4884 @@
+{
+ "1841": [
+  [
+   {
+    "effect": "Keep the booked experience or replace it with one needing no booking",
+    "facts": [
+     "Nakajimadai Snowshoe Hike (Montbell)",
+     "reservation"
+    ],
+    "id": "booking:ACT-0507",
+    "key": "booking",
+    "kind": "feasibility",
+    "options": [
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "booking",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "keep"
+      },
+      "activity_id": null,
+      "answer": "I'll book it.",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Book it",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "booking",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "drop"
+      },
+      "activity_id": null,
+      "answer": "Please choose an experience without booking.",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Choose an experience without booking",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "booking",
+       "kind": "skip_question",
+       "reason": null,
+       "slot": null,
+       "value": null
+      },
+      "activity_id": null,
+      "answer": "Skip this for now.",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Skip for now",
+      "skip": true,
+      "value_id": null
+     }
+    ],
+    "text": "Nakajimadai Snowshoe Hike (Montbell) needs a reservation. Will you be able to book it?",
+    "topic": "whether you can book",
+    "value": 0.95,
+    "why": "Nakajimadai Snowshoe Hike (Montbell) needs a reservation"
+   }
+  ],
+  {
+   "candidate_id": "booking:ACT-0507",
+   "free_text": true,
+   "key": "booking",
+   "kind": "condition",
+   "lead": "",
+   "max_choices": null,
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "booking",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "keep"
+     },
+     "activity_id": null,
+     "answer": "I'll book it.",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Book it",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "booking",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "drop"
+     },
+     "activity_id": null,
+     "answer": "Please choose an experience without booking.",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Choose an experience without booking",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "booking",
+      "kind": "skip_question",
+      "reason": null,
+      "slot": null,
+      "value": null
+     },
+     "activity_id": null,
+     "answer": "Skip this for now.",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Skip for now",
+     "skip": true,
+     "value_id": null
+    }
+   ],
+   "text": "Nakajimadai Snowshoe Hike (Montbell) needs a reservation. Will you be able to book it?"
+  },
+  [
+   {
+    "effect": "Keep the booked experience or replace it with one needing no booking",
+    "facts": [
+     "Nakajimadai Snowshoe Hike (Montbell)",
+     "reservation"
+    ],
+    "id": "booking:ACT-0507",
+    "key": "booking",
+    "kind": "feasibility",
+    "options": [
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "booking",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "keep"
+      },
+      "activity_id": null,
+      "answer": "I'll book it.",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Book it",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "booking",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "drop"
+      },
+      "activity_id": null,
+      "answer": "Please choose an experience without booking.",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Choose an experience without booking",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "booking",
+       "kind": "skip_question",
+       "reason": null,
+       "slot": null,
+       "value": null
+      },
+      "activity_id": null,
+      "answer": "Skip this for now.",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Skip for now",
+      "skip": true,
+      "value_id": null
+     }
+    ],
+    "text": "Nakajimadai Snowshoe Hike (Montbell) needs a reservation. Will you be able to book it?",
+    "topic": "whether you can book",
+    "value": 0.95,
+    "why": "Nakajimadai Snowshoe Hike (Montbell) needs a reservation"
+   }
+  ],
+  {
+   "asked": [
+    "voi",
+    "agentq",
+    "voi",
+    "agentq",
+    "q:booking:ACT-0507"
+   ],
+   "avoid_previous": null,
+   "child_count": null,
+   "chosen_values": [],
+   "conditions": {
+    "effort": {
+     "status": "inferred",
+     "value": "easy"
+    },
+    "end_time": {
+     "status": "default",
+     "value": null
+    },
+    "has_75plus": {
+     "status": "default",
+     "value": false
+    },
+    "has_car": {
+     "status": "confirmed",
+     "value": true
+    },
+    "party_size": {
+     "status": "confirmed",
+     "value": 2
+    },
+    "pets": {
+     "status": "default",
+     "value": false
+    },
+    "start_time": {
+     "status": "confirmed",
+     "value": 840
+    },
+    "visit_date": {
+     "status": "confirmed",
+     "value": "datetime.date(2026, 10, 9)"
+    },
+    "wheelchair": {
+     "status": "confirmed",
+     "value": true
+    },
+    "youngest": {
+     "status": "default",
+     "value": "none"
+    }
+   },
+   "day": {
+    "addon": null,
+    "counts": {},
+    "edit_area": null,
+    "edit_protected": null,
+    "evening_until": 1140,
+    "include": {
+     "ACT-0211": "any",
+     "ACT-0703": "any"
+    },
+    "lunch_near": null,
+    "lunch_packed": false,
+    "lunch_position": null,
+    "lunch_search_extra": 0,
+    "lunch_skip": false,
+    "lunch_spot": null,
+    "pace": null,
+    "period_tags": {},
+    "want_tags": [
+     "faith_history",
+     "onsen"
+    ]
+   },
+   "destination": null,
+   "difficulty_cap": null,
+   "dismissed": [],
+   "edits": [],
+   "excluded_areas": [],
+   "focus": null,
+   "history": [
+    {
+     "change": "whether you can book",
+     "kind": "question",
+     "reason": "Nakajimadai Snowshoe Hike (Montbell) needs a reservation",
+     "seq": 1,
+     "target": "booking:ACT-0507"
+    }
+   ],
+   "intake": true,
+   "interests": {
+    "water": {
+     "avoid": true,
+     "evidence": null,
+     "mean": 2.0,
+     "n": 2.0,
+     "status": "confirmed"
+    }
+   },
+   "learned": {
+    "avoid_previous": true
+   },
+   "origin": {
+    "kind": "station",
+    "label": "道の駅鳥海「ふらっと」",
+    "lat": 39.060341,
+    "lon": 139.875395,
+    "ref": "ORG-0002",
+    "return_trip": true,
+    "status": "confirmed"
+   },
+   "peak_first": null,
+   "pending_date_choices": [],
+   "pinned": {
+    "morning": "ACT-0507"
+   },
+   "preferences": [
+    "quiet",
+    "kids"
+   ],
+   "previous_activities": [],
+   "prompted_avoid": [],
+   "prompted_time": false,
+   "values": {},
+   "version": 1,
+   "weather_mode": "auto",
+   "weather_sig": null
+  }
+ ],
+ "19": [
+  [],
+  null,
+  null,
+  {
+   "asked": [
+    "effort",
+    "premise:effort",
+    "skip:effort:same_plan"
+   ],
+   "avoid_previous": null,
+   "child_count": null,
+   "chosen_values": [],
+   "conditions": {
+    "effort": {
+     "status": "default",
+     "value": "normal"
+    },
+    "end_time": {
+     "status": "default",
+     "value": null
+    },
+    "has_75plus": {
+     "status": "default",
+     "value": false
+    },
+    "has_car": {
+     "status": "confirmed",
+     "value": true
+    },
+    "party_size": {
+     "status": "confirmed",
+     "value": 1
+    },
+    "pets": {
+     "status": "default",
+     "value": false
+    },
+    "start_time": {
+     "status": "confirmed",
+     "value": 720
+    },
+    "visit_date": {
+     "status": "confirmed",
+     "value": "datetime.date(2026, 10, 1)"
+    },
+    "wheelchair": {
+     "status": "default",
+     "value": false
+    },
+    "youngest": {
+     "status": "default",
+     "value": "none"
+    }
+   },
+   "day": {
+    "addon": null,
+    "counts": {},
+    "edit_area": null,
+    "edit_protected": null,
+    "evening_until": null,
+    "include": {
+     "ACT-1001": "any"
+    },
+    "lunch_near": null,
+    "lunch_packed": false,
+    "lunch_position": null,
+    "lunch_search_extra": 0,
+    "lunch_skip": false,
+    "lunch_spot": null,
+    "pace": null,
+    "period_tags": {},
+    "short_activities": [
+     "ACT-0204",
+     "ACT-0106"
+    ],
+    "want_tags": []
+   },
+   "destination": null,
+   "difficulty_cap": null,
+   "dismissed": [
+    {
+     "id": "ACT-0808",
+     "reason": "none"
+    },
+    {
+     "id": "ACT-0802",
+     "reason": "none"
+    }
+   ],
+   "edits": [],
+   "excluded_areas": [],
+   "focus": null,
+   "history": [],
+   "intake": false,
+   "interests": {
+    "food": {
+     "avoid": false,
+     "evidence": "see a waterfall",
+     "mean": 2.0,
+     "n": 2.0,
+     "registered": true,
+     "status": "inferred"
+    }
+   },
+   "learned": {},
+   "origin": null,
+   "peak_first": null,
+   "pending_date_choices": [],
+   "pinned": {},
+   "preferences": [
+    "local_food",
+    "quiet"
+   ],
+   "previous_activities": [],
+   "prompted_avoid": [],
+   "prompted_time": false,
+   "values": {},
+   "version": 1,
+   "weather_mode": "auto",
+   "weather_sig": null
+  }
+ ],
+ "20": [
+  [],
+  null,
+  null,
+  {
+   "asked": [
+    "effort",
+    "premise:effort",
+    "skip:effort:same_plan"
+   ],
+   "avoid_previous": null,
+   "child_count": null,
+   "chosen_values": [],
+   "conditions": {
+    "effort": {
+     "status": "default",
+     "value": "normal"
+    },
+    "end_time": {
+     "status": "default",
+     "value": null
+    },
+    "has_75plus": {
+     "status": "default",
+     "value": false
+    },
+    "has_car": {
+     "status": "confirmed",
+     "value": false
+    },
+    "party_size": {
+     "status": "confirmed",
+     "value": 2
+    },
+    "pets": {
+     "status": "default",
+     "value": false
+    },
+    "start_time": {
+     "status": "confirmed",
+     "value": 540
+    },
+    "visit_date": {
+     "status": "confirmed",
+     "value": "datetime.date(2027, 3, 10)"
+    },
+    "wheelchair": {
+     "status": "default",
+     "value": false
+    },
+    "youngest": {
+     "status": "default",
+     "value": "none"
+    }
+   },
+   "day": {
+    "addon": null,
+    "counts": {},
+    "edit_area": null,
+    "edit_protected": null,
+    "evening_until": null,
+    "include": {},
+    "lunch_near": null,
+    "lunch_packed": false,
+    "lunch_position": null,
+    "lunch_search_extra": 0,
+    "lunch_skip": true,
+    "lunch_spot": null,
+    "pace": null,
+    "period_tags": {},
+    "want_tags": []
+   },
+   "destination": null,
+   "difficulty_cap": null,
+   "dismissed": [],
+   "edits": [],
+   "excluded_areas": [
+    "tobishima"
+   ],
+   "focus": null,
+   "history": [],
+   "intake": false,
+   "interests": {},
+   "learned": {},
+   "origin": null,
+   "peak_first": null,
+   "pending_date_choices": [],
+   "pinned": {},
+   "preferences": [
+    "local_food",
+    "kids"
+   ],
+   "previous_activities": [],
+   "prompted_avoid": [],
+   "prompted_time": false,
+   "values": {},
+   "version": 1,
+   "weather_mode": "auto",
+   "weather_sig": null
+  }
+ ],
+ "24": [
+  [],
+  null,
+  null,
+  {
+   "asked": [],
+   "avoid_previous": null,
+   "child_count": null,
+   "chosen_values": [],
+   "conditions": {
+    "effort": {
+     "status": "confirmed",
+     "value": "normal"
+    },
+    "end_time": {
+     "status": "default",
+     "value": null
+    },
+    "has_75plus": {
+     "status": "default",
+     "value": false
+    },
+    "has_car": {
+     "status": "confirmed",
+     "value": true
+    },
+    "party_size": {
+     "status": "confirmed",
+     "value": 2
+    },
+    "pets": {
+     "status": "default",
+     "value": false
+    },
+    "start_time": {
+     "status": "confirmed",
+     "value": 480
+    },
+    "visit_date": {
+     "status": "confirmed",
+     "value": "datetime.date(2026, 11, 6)"
+    },
+    "wheelchair": {
+     "status": "default",
+     "value": false
+    },
+    "youngest": {
+     "status": "default",
+     "value": "none"
+    }
+   },
+   "day": {
+    "addon": null,
+    "counts": {},
+    "edit_area": null,
+    "edit_protected": null,
+    "evening_until": null,
+    "include": {},
+    "lunch_near": null,
+    "lunch_packed": false,
+    "lunch_position": null,
+    "lunch_search_extra": 0,
+    "lunch_skip": false,
+    "lunch_spot": null,
+    "pace": null,
+    "period_tags": {},
+    "want_tags": []
+   },
+   "destination": null,
+   "difficulty_cap": null,
+   "dismissed": [
+    {
+     "id": "ACT-1005",
+     "reason": "none"
+    },
+    {
+     "id": "ACT-0306",
+     "reason": "none"
+    }
+   ],
+   "edits": [],
+   "excluded_areas": [],
+   "focus": null,
+   "history": [],
+   "intake": false,
+   "interests": {},
+   "learned": {},
+   "origin": null,
+   "peak_first": false,
+   "pending_date_choices": [],
+   "pinned": {},
+   "previous_activities": [],
+   "prompted_avoid": [],
+   "prompted_time": false,
+   "values": {},
+   "version": 1,
+   "weather_mode": "auto",
+   "weather_sig": null
+  }
+ ],
+ "26": [
+  [
+   {
+    "effect": "Favor indoor experiences or include outdoor walks in rain",
+    "facts": [],
+    "id": "rain",
+    "key": "rain",
+    "kind": "preference",
+    "options": [
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "weather_mode",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "rain"
+      },
+      "activity_id": null,
+      "answer": "Please keep it mostly indoors.",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Mostly indoors",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "weather_mode",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "fair"
+      },
+      "activity_id": null,
+      "answer": "I'd like to walk outside even in rain.",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Walk outside even in rain",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "rain",
+       "kind": "skip_question",
+       "reason": null,
+       "slot": null,
+       "value": null
+      },
+      "activity_id": null,
+      "answer": "Skip this for now.",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Skip for now",
+      "skip": true,
+      "value_id": null
+     }
+    ],
+    "text": "You are worried about rain. Shall I keep it mostly indoors, or would you still like to walk outside?",
+    "topic": "whether to keep it indoors",
+    "value": 0.8,
+    "why": "You are worried about rain"
+   },
+   {
+    "effect": "Change the walking limit",
+    "facts": [],
+    "id": "effort",
+    "key": "effort",
+    "kind": "preference",
+    "options": [
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "effort",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "easy"
+      },
+      "activity_id": null,
+      "answer": "Easy walking, please",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Easy",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "effort",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "normal"
+      },
+      "activity_id": null,
+      "answer": "Normal walking is fine",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Normal",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "effort",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "hard"
+      },
+      "activity_id": null,
+      "answer": "We'd like a good hike",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Active",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "effort",
+       "kind": "skip_question",
+       "reason": null,
+       "slot": null,
+       "value": null
+      },
+      "activity_id": null,
+      "answer": "Skip this for now.",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Skip for now",
+      "skip": true,
+      "value_id": null
+     }
+    ],
+    "text": "Walking preferences change the experiences in your plan. How much walking would you like?",
+    "topic": "how much walking to include",
+    "value": 0.5,
+    "why": "walking preferences change the experiences in your plan"
+   },
+   {
+    "effect": "Prioritize experiences matching your interests",
+    "facts": [],
+    "id": "interest",
+    "key": "interest",
+    "kind": "preference",
+    "options": [
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "interest",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "mountain"
+      },
+      "activity_id": null,
+      "answer": "I'm interested in hiking & climbing",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "hiking & climbing",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "interest",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "water"
+      },
+      "activity_id": null,
+      "answer": "I'm interested in waterfalls, springs & sea",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "waterfalls, springs & sea",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "interest",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "wetland_forest"
+      },
+      "activity_id": null,
+      "answer": "I'm interested in wetlands, forests & flowers",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "wetlands, forests & flowers",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "interest",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "drive_cycle"
+      },
+      "activity_id": null,
+      "answer": "I'm interested in driving & cycling",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "driving & cycling",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "interest",
+       "kind": "skip_question",
+       "reason": null,
+       "slot": null,
+       "value": null
+      },
+      "activity_id": null,
+      "answer": "Skip this for now.",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Skip for now",
+      "skip": true,
+      "value_id": null
+     }
+    ],
+    "text": "Your interests change the experiences in your plan. What interests you?",
+    "topic": "which interests to prioritize",
+    "value": 0.4,
+    "why": "your interests change the experiences in your plan"
+   }
+  ],
+  {
+   "candidate_id": "rain",
+   "free_text": true,
+   "key": "rain",
+   "kind": "condition",
+   "lead": "",
+   "max_choices": null,
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "weather_mode",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "rain"
+     },
+     "activity_id": null,
+     "answer": "Please keep it mostly indoors.",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Mostly indoors",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "weather_mode",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "fair"
+     },
+     "activity_id": null,
+     "answer": "I'd like to walk outside even in rain.",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Walk outside even in rain",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "rain",
+      "kind": "skip_question",
+      "reason": null,
+      "slot": null,
+      "value": null
+     },
+     "activity_id": null,
+     "answer": "Skip this for now.",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Skip for now",
+     "skip": true,
+     "value_id": null
+    }
+   ],
+   "text": "You are worried about rain. Shall I keep it mostly indoors, or would you still like to walk outside?"
+  },
+  [
+   {
+    "effect": "Favor indoor experiences or include outdoor walks in rain",
+    "facts": [],
+    "id": "rain",
+    "key": "rain",
+    "kind": "preference",
+    "options": [
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "weather_mode",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "rain"
+      },
+      "activity_id": null,
+      "answer": "Please keep it mostly indoors.",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Mostly indoors",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "weather_mode",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "fair"
+      },
+      "activity_id": null,
+      "answer": "I'd like to walk outside even in rain.",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Walk outside even in rain",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "rain",
+       "kind": "skip_question",
+       "reason": null,
+       "slot": null,
+       "value": null
+      },
+      "activity_id": null,
+      "answer": "Skip this for now.",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Skip for now",
+      "skip": true,
+      "value_id": null
+     }
+    ],
+    "text": "You are worried about rain. Shall I keep it mostly indoors, or would you still like to walk outside?",
+    "topic": "whether to keep it indoors",
+    "value": 0.8,
+    "why": "You are worried about rain"
+   },
+   {
+    "effect": "Change the walking limit",
+    "facts": [],
+    "id": "effort",
+    "key": "effort",
+    "kind": "preference",
+    "options": [
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "effort",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "easy"
+      },
+      "activity_id": null,
+      "answer": "Easy walking, please",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Easy",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "effort",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "normal"
+      },
+      "activity_id": null,
+      "answer": "Normal walking is fine",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Normal",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "effort",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "hard"
+      },
+      "activity_id": null,
+      "answer": "We'd like a good hike",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Active",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "effort",
+       "kind": "skip_question",
+       "reason": null,
+       "slot": null,
+       "value": null
+      },
+      "activity_id": null,
+      "answer": "Skip this for now.",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Skip for now",
+      "skip": true,
+      "value_id": null
+     }
+    ],
+    "text": "Walking preferences change the experiences in your plan. How much walking would you like?",
+    "topic": "how much walking to include",
+    "value": 0.5,
+    "why": "walking preferences change the experiences in your plan"
+   },
+   {
+    "effect": "Prioritize experiences matching your interests",
+    "facts": [],
+    "id": "interest",
+    "key": "interest",
+    "kind": "preference",
+    "options": [
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "interest",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "mountain"
+      },
+      "activity_id": null,
+      "answer": "I'm interested in hiking & climbing",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "hiking & climbing",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "interest",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "water"
+      },
+      "activity_id": null,
+      "answer": "I'm interested in waterfalls, springs & sea",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "waterfalls, springs & sea",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "interest",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "wetland_forest"
+      },
+      "activity_id": null,
+      "answer": "I'm interested in wetlands, forests & flowers",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "wetlands, forests & flowers",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "interest",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "drive_cycle"
+      },
+      "activity_id": null,
+      "answer": "I'm interested in driving & cycling",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "driving & cycling",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "interest",
+       "kind": "skip_question",
+       "reason": null,
+       "slot": null,
+       "value": null
+      },
+      "activity_id": null,
+      "answer": "Skip this for now.",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Skip for now",
+      "skip": true,
+      "value_id": null
+     }
+    ],
+    "text": "Your interests change the experiences in your plan. What interests you?",
+    "topic": "which interests to prioritize",
+    "value": 0.4,
+    "why": "your interests change the experiences in your plan"
+   }
+  ],
+  {
+   "asked": [
+    "values",
+    "rain_concern",
+    "has_car",
+    "voi",
+    "voi",
+    "agentq",
+    "q:rain",
+    "qpref:rain"
+   ],
+   "avoid_previous": null,
+   "child_count": null,
+   "chosen_values": [],
+   "conditions": {
+    "effort": {
+     "status": "default",
+     "value": "normal"
+    },
+    "end_time": {
+     "status": "default",
+     "value": null
+    },
+    "has_75plus": {
+     "status": "confirmed",
+     "value": true
+    },
+    "has_car": {
+     "status": "confirmed",
+     "value": false
+    },
+    "party_size": {
+     "status": "confirmed",
+     "value": 2
+    },
+    "pets": {
+     "status": "default",
+     "value": false
+    },
+    "start_time": {
+     "status": "confirmed",
+     "value": 600
+    },
+    "visit_date": {
+     "status": "confirmed",
+     "value": "datetime.date(2026, 10, 14)"
+    },
+    "wheelchair": {
+     "status": "default",
+     "value": false
+    },
+    "youngest": {
+     "status": "confirmed",
+     "value": "elementary_low"
+    }
+   },
+   "day": {
+    "addon": null,
+    "counts": {},
+    "edit_area": null,
+    "edit_protected": null,
+    "evening_until": null,
+    "include": {},
+    "lunch_near": null,
+    "lunch_packed": false,
+    "lunch_position": null,
+    "lunch_search_extra": 0,
+    "lunch_skip": false,
+    "lunch_spot": null,
+    "pace": null,
+    "period_tags": {},
+    "want_tags": []
+   },
+   "destination": null,
+   "difficulty_cap": null,
+   "dismissed": [],
+   "edits": [],
+   "excluded_areas": [],
+   "focus": "ACT-0411",
+   "history": [
+    {
+     "change": "whether to keep it indoors",
+     "kind": "question",
+     "reason": "You are worried about rain",
+     "seq": 1,
+     "target": "rain"
+    }
+   ],
+   "intake": true,
+   "interests": {},
+   "learned": {},
+   "origin": null,
+   "peak_first": null,
+   "pending_date_choices": [],
+   "pinned": {},
+   "previous_activities": [],
+   "prompted_avoid": [],
+   "prompted_time": false,
+   "values": {},
+   "version": 1,
+   "weather_mode": "auto",
+   "weather_sig": null
+  }
+ ],
+ "263": [
+  [
+   {
+    "effect": "Keep the booked experience or replace it with one needing no booking",
+    "facts": [
+     "Akita Triathlon Basho Race Kisakata",
+     "reservation"
+    ],
+    "id": "booking:ACT-1102",
+    "key": "booking",
+    "kind": "feasibility",
+    "options": [
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "booking",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "keep"
+      },
+      "activity_id": null,
+      "answer": "I'll book it.",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Book it",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "booking",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "drop"
+      },
+      "activity_id": null,
+      "answer": "Please choose an experience without booking.",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Choose an experience without booking",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "booking",
+       "kind": "skip_question",
+       "reason": null,
+       "slot": null,
+       "value": null
+      },
+      "activity_id": null,
+      "answer": "Skip this for now.",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Skip for now",
+      "skip": true,
+      "value_id": null
+     }
+    ],
+    "text": "Akita Triathlon Basho Race Kisakata needs a reservation. Will you be able to book it?",
+    "topic": "whether you can book",
+    "value": 0.95,
+    "why": "Akita Triathlon Basho Race Kisakata needs a reservation"
+   },
+   {
+    "effect": "Change the walking limit",
+    "facts": [],
+    "id": "effort",
+    "key": "effort",
+    "kind": "feasibility",
+    "options": [
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "effort",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "easy"
+      },
+      "activity_id": null,
+      "answer": "Easy walking, please",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Easy",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "effort",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "normal"
+      },
+      "activity_id": null,
+      "answer": "Normal walking is fine",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Normal",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "effort",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "hard"
+      },
+      "activity_id": null,
+      "answer": "We'd like a good hike",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Active",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "effort",
+       "kind": "skip_question",
+       "reason": null,
+       "slot": null,
+       "value": null
+      },
+      "activity_id": null,
+      "answer": "Skip this for now.",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Skip for now",
+      "skip": true,
+      "value_id": null
+     }
+    ],
+    "text": "Walking preferences change the experiences in your plan. How much walking would you like?",
+    "topic": "how much walking to include",
+    "value": 0.75,
+    "why": "walking preferences change the experiences in your plan"
+   },
+   {
+    "effect": "Prioritize experiences matching your interests",
+    "facts": [],
+    "id": "interest",
+    "key": "interest",
+    "kind": "preference",
+    "options": [
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "interest",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "mountain"
+      },
+      "activity_id": null,
+      "answer": "I'm interested in hiking & climbing",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "hiking & climbing",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "interest",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "water"
+      },
+      "activity_id": null,
+      "answer": "I'm interested in waterfalls, springs & sea",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "waterfalls, springs & sea",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "interest",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "wetland_forest"
+      },
+      "activity_id": null,
+      "answer": "I'm interested in wetlands, forests & flowers",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "wetlands, forests & flowers",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "interest",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "drive_cycle"
+      },
+      "activity_id": null,
+      "answer": "I'm interested in driving & cycling",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "driving & cycling",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "interest",
+       "kind": "skip_question",
+       "reason": null,
+       "slot": null,
+       "value": null
+      },
+      "activity_id": null,
+      "answer": "Skip this for now.",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Skip for now",
+      "skip": true,
+      "value_id": null
+     }
+    ],
+    "text": "Your interests change the experiences in your plan. What interests you?",
+    "topic": "which interests to prioritize",
+    "value": 0.4,
+    "why": "your interests change the experiences in your plan"
+   }
+  ],
+  {
+   "candidate_id": "booking:ACT-1102",
+   "free_text": true,
+   "key": "booking",
+   "kind": "condition",
+   "lead": "",
+   "max_choices": null,
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "booking",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "keep"
+     },
+     "activity_id": null,
+     "answer": "I'll book it.",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Book it",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "booking",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "drop"
+     },
+     "activity_id": null,
+     "answer": "Please choose an experience without booking.",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Choose an experience without booking",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "booking",
+      "kind": "skip_question",
+      "reason": null,
+      "slot": null,
+      "value": null
+     },
+     "activity_id": null,
+     "answer": "Skip this for now.",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Skip for now",
+     "skip": true,
+     "value_id": null
+    }
+   ],
+   "text": "Akita Triathlon Basho Race Kisakata needs a reservation. Will you be able to book it?"
+  },
+  [
+   {
+    "effect": "Keep the booked experience or replace it with one needing no booking",
+    "facts": [
+     "Akita Triathlon Basho Race Kisakata",
+     "reservation"
+    ],
+    "id": "booking:ACT-1102",
+    "key": "booking",
+    "kind": "feasibility",
+    "options": [
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "booking",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "keep"
+      },
+      "activity_id": null,
+      "answer": "I'll book it.",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Book it",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "booking",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "drop"
+      },
+      "activity_id": null,
+      "answer": "Please choose an experience without booking.",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Choose an experience without booking",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "booking",
+       "kind": "skip_question",
+       "reason": null,
+       "slot": null,
+       "value": null
+      },
+      "activity_id": null,
+      "answer": "Skip this for now.",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Skip for now",
+      "skip": true,
+      "value_id": null
+     }
+    ],
+    "text": "Akita Triathlon Basho Race Kisakata needs a reservation. Will you be able to book it?",
+    "topic": "whether you can book",
+    "value": 0.95,
+    "why": "Akita Triathlon Basho Race Kisakata needs a reservation"
+   },
+   {
+    "effect": "Change the walking limit",
+    "facts": [],
+    "id": "effort",
+    "key": "effort",
+    "kind": "feasibility",
+    "options": [
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "effort",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "easy"
+      },
+      "activity_id": null,
+      "answer": "Easy walking, please",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Easy",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "effort",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "normal"
+      },
+      "activity_id": null,
+      "answer": "Normal walking is fine",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Normal",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "effort",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "hard"
+      },
+      "activity_id": null,
+      "answer": "We'd like a good hike",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Active",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "effort",
+       "kind": "skip_question",
+       "reason": null,
+       "slot": null,
+       "value": null
+      },
+      "activity_id": null,
+      "answer": "Skip this for now.",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Skip for now",
+      "skip": true,
+      "value_id": null
+     }
+    ],
+    "text": "Walking preferences change the experiences in your plan. How much walking would you like?",
+    "topic": "how much walking to include",
+    "value": 0.75,
+    "why": "walking preferences change the experiences in your plan"
+   }
+  ],
+  {
+   "asked": [
+    "voi",
+    "agentq",
+    "has_car",
+    "values",
+    "voi",
+    "agentq",
+    "q:booking:ACT-1102"
+   ],
+   "avoid_previous": null,
+   "child_count": null,
+   "chosen_values": [],
+   "conditions": {
+    "effort": {
+     "status": "default",
+     "value": "normal"
+    },
+    "end_time": {
+     "status": "default",
+     "value": null
+    },
+    "has_75plus": {
+     "status": "default",
+     "value": false
+    },
+    "has_car": {
+     "status": "confirmed",
+     "value": false
+    },
+    "party_size": {
+     "status": "confirmed",
+     "value": 5
+    },
+    "pets": {
+     "status": "default",
+     "value": false
+    },
+    "start_time": {
+     "status": "confirmed",
+     "value": 540
+    },
+    "visit_date": {
+     "status": "confirmed",
+     "value": "datetime.date(2027, 6, 28)"
+    },
+    "wheelchair": {
+     "status": "default",
+     "value": false
+    },
+    "youngest": {
+     "status": "default",
+     "value": "none"
+    }
+   },
+   "day": {
+    "addon": null,
+    "counts": {
+     "morning": 0
+    },
+    "edit_area": null,
+    "edit_protected": null,
+    "evening_until": null,
+    "include": {},
+    "lunch_near": null,
+    "lunch_packed": false,
+    "lunch_position": null,
+    "lunch_search_extra": 0,
+    "lunch_skip": false,
+    "lunch_spot": null,
+    "pace": null,
+    "period_tags": {},
+    "want_tags": []
+   },
+   "destination": null,
+   "difficulty_cap": null,
+   "dismissed": [],
+   "edits": [],
+   "excluded_areas": [],
+   "focus": "ACT-1102",
+   "history": [
+    {
+     "change": "whether you can book",
+     "kind": "question",
+     "reason": "Akita Triathlon Basho Race Kisakata needs a reservation",
+     "seq": 1,
+     "target": "booking:ACT-1102"
+    }
+   ],
+   "intake": true,
+   "interests": {},
+   "learned": {},
+   "origin": {
+    "kind": "station",
+    "label": "金浦駅",
+    "lat": 39.2559204,
+    "lon": 139.9203193,
+    "ref": "ORG-0020",
+    "return_trip": true,
+    "status": "confirmed"
+   },
+   "peak_first": null,
+   "pending_date_choices": [],
+   "pinned": {},
+   "previous_activities": [],
+   "prompted_avoid": [],
+   "prompted_time": false,
+   "values": {},
+   "version": 1,
+   "weather_mode": "auto",
+   "weather_sig": null
+  }
+ ],
+ "27": [
+  [],
+  null,
+  null,
+  {
+   "asked": [],
+   "avoid_previous": false,
+   "child_count": null,
+   "chosen_values": [],
+   "conditions": {
+    "effort": {
+     "status": "inferred",
+     "value": "hard"
+    },
+    "end_time": {
+     "status": "default",
+     "value": null
+    },
+    "has_75plus": {
+     "status": "default",
+     "value": false
+    },
+    "has_car": {
+     "status": "confirmed",
+     "value": true
+    },
+    "party_size": {
+     "status": "confirmed",
+     "value": 3
+    },
+    "pets": {
+     "status": "default",
+     "value": false
+    },
+    "start_time": {
+     "status": "confirmed",
+     "value": 540
+    },
+    "visit_date": {
+     "status": "confirmed",
+     "value": "datetime.date(2026, 11, 15)"
+    },
+    "wheelchair": {
+     "status": "default",
+     "value": false
+    },
+    "youngest": {
+     "status": "default",
+     "value": "none"
+    }
+   },
+   "day": {
+    "addon": null,
+    "counts": {},
+    "edit_area": null,
+    "edit_protected": null,
+    "evening_until": null,
+    "include": {},
+    "lunch_near": null,
+    "lunch_packed": false,
+    "lunch_position": null,
+    "lunch_search_extra": 0,
+    "lunch_skip": false,
+    "lunch_spot": null,
+    "pace": null,
+    "period_tags": {},
+    "want_tags": []
+   },
+   "destination": null,
+   "difficulty_cap": null,
+   "dismissed": [],
+   "edits": [],
+   "excluded_areas": [
+    "tobishima"
+   ],
+   "focus": null,
+   "history": [],
+   "intake": false,
+   "interests": {},
+   "learned": {},
+   "origin": null,
+   "peak_first": null,
+   "pending_date_choices": [],
+   "pinned": {},
+   "previous_activities": [],
+   "prompted_avoid": [],
+   "prompted_time": false,
+   "values": {},
+   "version": 1,
+   "weather_mode": "auto",
+   "weather_sig": null
+  }
+ ],
+ "37": [
+  [],
+  null,
+  null,
+  {
+   "asked": [
+    "effort",
+    "premise:effort",
+    "skip:effort:same_plan"
+   ],
+   "avoid_previous": null,
+   "child_count": null,
+   "chosen_values": [],
+   "conditions": {
+    "effort": {
+     "status": "default",
+     "value": "normal"
+    },
+    "end_time": {
+     "status": "default",
+     "value": null
+    },
+    "has_75plus": {
+     "status": "default",
+     "value": false
+    },
+    "has_car": {
+     "status": "confirmed",
+     "value": false
+    },
+    "party_size": {
+     "status": "confirmed",
+     "value": 1
+    },
+    "pets": {
+     "status": "default",
+     "value": false
+    },
+    "start_time": {
+     "status": "confirmed",
+     "value": 720
+    },
+    "visit_date": {
+     "status": "confirmed",
+     "value": "datetime.date(2027, 1, 29)"
+    },
+    "wheelchair": {
+     "status": "default",
+     "value": false
+    },
+    "youngest": {
+     "status": "default",
+     "value": "none"
+    }
+   },
+   "day": {
+    "addon": null,
+    "counts": {},
+    "edit_area": null,
+    "edit_protected": null,
+    "evening_until": null,
+    "include": {},
+    "lunch_near": null,
+    "lunch_packed": false,
+    "lunch_position": null,
+    "lunch_search_extra": 0,
+    "lunch_skip": false,
+    "lunch_spot": null,
+    "pace": null,
+    "period_tags": {},
+    "want_tags": []
+   },
+   "destination": null,
+   "difficulty_cap": null,
+   "dismissed": [],
+   "edits": [],
+   "excluded_areas": [],
+   "focus": null,
+   "history": [],
+   "intake": false,
+   "interests": {},
+   "learned": {},
+   "origin": null,
+   "peak_first": null,
+   "pending_date_choices": [],
+   "pinned": {},
+   "previous_activities": [
+    "ACT-0804",
+    "ACT-0151",
+    "ACT-1009"
+   ],
+   "prompted_avoid": [],
+   "prompted_time": false,
+   "values": {},
+   "version": 1,
+   "weather_mode": "auto",
+   "weather_sig": null
+  }
+ ],
+ "38": [
+  [],
+  null,
+  null,
+  {
+   "asked": [],
+   "avoid_previous": null,
+   "child_count": null,
+   "chosen_values": [],
+   "conditions": {
+    "effort": {
+     "status": "inferred",
+     "value": "hard"
+    },
+    "end_time": {
+     "status": "default",
+     "value": null
+    },
+    "has_75plus": {
+     "status": "default",
+     "value": false
+    },
+    "has_car": {
+     "status": "confirmed",
+     "value": false
+    },
+    "party_size": {
+     "status": "confirmed",
+     "value": 5
+    },
+    "pets": {
+     "status": "default",
+     "value": false
+    },
+    "start_time": {
+     "status": "confirmed",
+     "value": 840
+    },
+    "visit_date": {
+     "status": "confirmed",
+     "value": "datetime.date(2026, 11, 6)"
+    },
+    "wheelchair": {
+     "status": "default",
+     "value": false
+    },
+    "youngest": {
+     "status": "default",
+     "value": "none"
+    }
+   },
+   "day": {
+    "addon": null,
+    "counts": {},
+    "edit_area": null,
+    "edit_protected": null,
+    "evening_until": null,
+    "include": {},
+    "lunch_near": null,
+    "lunch_packed": false,
+    "lunch_position": null,
+    "lunch_search_extra": 0,
+    "lunch_skip": false,
+    "lunch_spot": null,
+    "pace": null,
+    "period_tags": {},
+    "want_tags": []
+   },
+   "destination": null,
+   "difficulty_cap": null,
+   "dismissed": [],
+   "edits": [],
+   "excluded_areas": [],
+   "focus": null,
+   "history": [],
+   "intake": false,
+   "interests": {
+    "food": {
+     "avoid": true,
+     "evidence": null,
+     "mean": 1.0,
+     "n": 2.0,
+     "status": "confirmed"
+    }
+   },
+   "learned": {},
+   "origin": {
+    "kind": "station",
+    "label": "象潟口（鉾立・5合目）",
+    "lat": 39.122479,
+    "lon": 139.990725,
+    "ref": "ORG-0013",
+    "return_trip": true,
+    "status": "confirmed"
+   },
+   "peak_first": false,
+   "pending_date_choices": [],
+   "pinned": {},
+   "previous_activities": [
+    "ACT-0216",
+    "ACT-0902",
+    "ACT-0204"
+   ],
+   "prompted_avoid": [],
+   "prompted_time": false,
+   "values": {},
+   "version": 1,
+   "weather_mode": "auto",
+   "weather_sig": null
+  }
+ ],
+ "42": [
+  [],
+  null,
+  null,
+  {
+   "asked": [],
+   "avoid_previous": null,
+   "child_count": null,
+   "chosen_values": [],
+   "conditions": {
+    "effort": {
+     "status": "confirmed",
+     "value": "easy"
+    },
+    "end_time": {
+     "status": "confirmed",
+     "value": 960
+    },
+    "has_75plus": {
+     "status": "default",
+     "value": false
+    },
+    "has_car": {
+     "status": "confirmed",
+     "value": true
+    },
+    "party_size": {
+     "status": "confirmed",
+     "value": 1
+    },
+    "pets": {
+     "status": "default",
+     "value": false
+    },
+    "start_time": {
+     "status": "confirmed",
+     "value": 780
+    },
+    "visit_date": {
+     "status": "confirmed",
+     "value": "datetime.date(2026, 10, 4)"
+    },
+    "wheelchair": {
+     "status": "default",
+     "value": false
+    },
+    "youngest": {
+     "status": "default",
+     "value": "none"
+    }
+   },
+   "day": {
+    "addon": null,
+    "counts": {},
+    "edit_area": null,
+    "edit_protected": null,
+    "evening_until": null,
+    "include": {},
+    "lunch_near": null,
+    "lunch_packed": false,
+    "lunch_position": null,
+    "lunch_search_extra": 0,
+    "lunch_skip": false,
+    "lunch_spot": null,
+    "pace": null,
+    "period_tags": {},
+    "want_tags": [
+     "wetland_forest",
+     "water"
+    ]
+   },
+   "destination": null,
+   "difficulty_cap": null,
+   "dismissed": [],
+   "edits": [],
+   "excluded_areas": [],
+   "focus": null,
+   "history": [],
+   "intake": false,
+   "interests": {},
+   "learned": {
+    "rain_outdoor": false
+   },
+   "origin": {
+    "kind": "station",
+    "label": "道の駅にしめ",
+    "lat": 39.362871,
+    "lon": 140.0146687,
+    "ref": "ORG-0007",
+    "return_trip": true,
+    "status": "confirmed"
+   },
+   "peak_first": null,
+   "pending_date_choices": [],
+   "pinned": {},
+   "previous_activities": [],
+   "prompted_avoid": [],
+   "prompted_time": false,
+   "values": {},
+   "version": 1,
+   "weather_mode": "auto",
+   "weather_sig": null
+  }
+ ],
+ "529": [
+  [
+   {
+    "effect": "屋内中心にするか、雨でも屋外の散策を含める",
+    "facts": [
+     "10月9日（金）",
+     "雨"
+    ],
+    "id": "rain",
+    "key": "rain",
+    "kind": "preference",
+    "options": [
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "weather_mode",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "rain"
+      },
+      "activity_id": null,
+      "answer": "屋内中心でお願いします",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "屋内中心で",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "weather_mode",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "fair"
+      },
+      "activity_id": null,
+      "answer": "雨でも外を歩きたいです",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "雨でも外を歩きたい",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "rain",
+       "kind": "skip_question",
+       "reason": null,
+       "slot": null,
+       "value": null
+      },
+      "activity_id": null,
+      "answer": "決めずに進めてください",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "決めずに進める",
+      "skip": true,
+      "value_id": null
+     }
+    ],
+    "text": "前回は、屋内中心で回るとのことでした。10月9日（金）は雨の予報ですが、今回も同じ方針で組みますか？",
+    "topic": "屋内中心にするか",
+    "value": 0.8,
+    "why": "10月9日（金）は雨の予報（降水確率80%）です"
+   },
+   {
+    "effect": "見ごろの体験を優先する",
+    "facts": [
+     "10月9日（金）",
+     "紅葉",
+     "元滝伏流水 散策",
+     "鳥海ブルーライン ドライブ"
+    ],
+    "id": "peak",
+    "key": "peak",
+    "kind": "preference",
+    "options": [
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "peak_first",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": true
+      },
+      "activity_id": null,
+      "answer": "見ごろを優先してください",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "見ごろを優先",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "peak_first",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": false
+      },
+      "activity_id": null,
+      "answer": "見ごろにはこだわりません",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "こだわらない",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "peak",
+       "kind": "skip_question",
+       "reason": null,
+       "slot": null,
+       "value": null
+      },
+      "activity_id": null,
+      "answer": "決めずに進めてください",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "決めずに進める",
+      "skip": true,
+      "value_id": null
+     }
+    ],
+    "text": "10月9日（金）ごろは紅葉の見ごろです（元滝伏流水 散策、鳥海ブルーライン ドライブなど）。見ごろの場所を優先しますか？",
+    "topic": "見ごろを優先するか",
+    "value": 0.7,
+    "why": "10月9日（金）ごろは紅葉の見ごろです"
+   },
+   {
+    "effect": "関心に合う体験を優先する",
+    "facts": [],
+    "id": "interest",
+    "key": "interest",
+    "kind": "preference",
+    "options": [
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "interest",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "mountain"
+      },
+      "activity_id": null,
+      "answer": "山歩き・登山が気になります",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "山歩き・登山",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "interest",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "water"
+      },
+      "activity_id": null,
+      "answer": "滝・湧水・海が気になります",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "滝・湧水・海",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "interest",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "wetland_forest"
+      },
+      "activity_id": null,
+      "answer": "湿原・森・花が気になります",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "湿原・森・花",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "interest",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "drive_cycle"
+      },
+      "activity_id": null,
+      "answer": "ドライブ・自転車が気になります",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "ドライブ・自転車",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "interest",
+       "kind": "skip_question",
+       "reason": null,
+       "slot": null,
+       "value": null
+      },
+      "activity_id": null,
+      "answer": "決めずに進めてください",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "決めずに進める",
+      "skip": true,
+      "value_id": null
+     }
+    ],
+    "text": "関心によって入る体験が変わるため、どんなことに興味がありますか？",
+    "topic": "優先する関心",
+    "value": 0.4,
+    "why": "関心によって入る体験が変わるため"
+   }
+  ],
+  {
+   "candidate_id": "rain",
+   "free_text": true,
+   "key": "rain",
+   "kind": "condition",
+   "lead": "",
+   "max_choices": null,
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "weather_mode",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "rain"
+     },
+     "activity_id": null,
+     "answer": "屋内中心でお願いします",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "屋内中心で",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "weather_mode",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "fair"
+     },
+     "activity_id": null,
+     "answer": "雨でも外を歩きたいです",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "雨でも外を歩きたい",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "rain",
+      "kind": "skip_question",
+      "reason": null,
+      "slot": null,
+      "value": null
+     },
+     "activity_id": null,
+     "answer": "決めずに進めてください",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "決めずに進める",
+     "skip": true,
+     "value_id": null
+    }
+   ],
+   "text": "前回は、屋内中心で回るとのことでした。10月9日（金）は雨の予報ですが、今回も同じ方針で組みますか？"
+  },
+  [
+   {
+    "effect": "屋内中心にするか、雨でも屋外の散策を含める",
+    "facts": [
+     "10月9日（金）",
+     "雨"
+    ],
+    "id": "rain",
+    "key": "rain",
+    "kind": "preference",
+    "options": [
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "weather_mode",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "rain"
+      },
+      "activity_id": null,
+      "answer": "屋内中心でお願いします",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "屋内中心で",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "weather_mode",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "fair"
+      },
+      "activity_id": null,
+      "answer": "雨でも外を歩きたいです",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "雨でも外を歩きたい",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "rain",
+       "kind": "skip_question",
+       "reason": null,
+       "slot": null,
+       "value": null
+      },
+      "activity_id": null,
+      "answer": "決めずに進めてください",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "決めずに進める",
+      "skip": true,
+      "value_id": null
+     }
+    ],
+    "text": "前回は、屋内中心で回るとのことでした。10月9日（金）は雨の予報ですが、今回も同じ方針で組みますか？",
+    "topic": "屋内中心にするか",
+    "value": 0.8,
+    "why": "10月9日（金）は雨の予報（降水確率80%）です"
+   },
+   {
+    "effect": "見ごろの体験を優先する",
+    "facts": [
+     "10月9日（金）",
+     "紅葉",
+     "元滝伏流水 散策",
+     "鳥海ブルーライン ドライブ"
+    ],
+    "id": "peak",
+    "key": "peak",
+    "kind": "preference",
+    "options": [
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "peak_first",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": true
+      },
+      "activity_id": null,
+      "answer": "見ごろを優先してください",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "見ごろを優先",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "peak_first",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": false
+      },
+      "activity_id": null,
+      "answer": "見ごろにはこだわりません",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "こだわらない",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "peak",
+       "kind": "skip_question",
+       "reason": null,
+       "slot": null,
+       "value": null
+      },
+      "activity_id": null,
+      "answer": "決めずに進めてください",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "決めずに進める",
+      "skip": true,
+      "value_id": null
+     }
+    ],
+    "text": "10月9日（金）ごろは紅葉の見ごろです（元滝伏流水 散策、鳥海ブルーライン ドライブなど）。見ごろの場所を優先しますか？",
+    "topic": "見ごろを優先するか",
+    "value": 0.7,
+    "why": "10月9日（金）ごろは紅葉の見ごろです"
+   },
+   {
+    "effect": "関心に合う体験を優先する",
+    "facts": [],
+    "id": "interest",
+    "key": "interest",
+    "kind": "preference",
+    "options": [
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "interest",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "mountain"
+      },
+      "activity_id": null,
+      "answer": "山歩き・登山が気になります",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "山歩き・登山",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "interest",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "water"
+      },
+      "activity_id": null,
+      "answer": "滝・湧水・海が気になります",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "滝・湧水・海",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "interest",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "wetland_forest"
+      },
+      "activity_id": null,
+      "answer": "湿原・森・花が気になります",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "湿原・森・花",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "interest",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "drive_cycle"
+      },
+      "activity_id": null,
+      "answer": "ドライブ・自転車が気になります",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "ドライブ・自転車",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "interest",
+       "kind": "skip_question",
+       "reason": null,
+       "slot": null,
+       "value": null
+      },
+      "activity_id": null,
+      "answer": "決めずに進めてください",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "決めずに進める",
+      "skip": true,
+      "value_id": null
+     }
+    ],
+    "text": "関心によって入る体験が変わるため、どんなことに興味がありますか？",
+    "topic": "優先する関心",
+    "value": 0.4,
+    "why": "関心によって入る体験が変わるため"
+   }
+  ],
+  {
+   "asked": [
+    "effort",
+    "agentq",
+    "has_car",
+    "voi",
+    "agentq",
+    "q:rain",
+    "qpref:rain"
+   ],
+   "avoid_previous": null,
+   "child_count": null,
+   "chosen_values": [],
+   "conditions": {
+    "effort": {
+     "status": "default",
+     "value": "normal"
+    },
+    "end_time": {
+     "status": "confirmed",
+     "value": 1200
+    },
+    "has_75plus": {
+     "status": "default",
+     "value": false
+    },
+    "has_car": {
+     "status": "confirmed",
+     "value": false
+    },
+    "party_size": {
+     "status": "confirmed",
+     "value": 2
+    },
+    "pets": {
+     "status": "default",
+     "value": false
+    },
+    "start_time": {
+     "status": "confirmed",
+     "value": 780
+    },
+    "visit_date": {
+     "status": "confirmed",
+     "value": "datetime.date(2026, 10, 9)"
+    },
+    "wheelchair": {
+     "status": "default",
+     "value": false
+    },
+    "youngest": {
+     "status": "default",
+     "value": "none"
+    }
+   },
+   "day": {
+    "addon": null,
+    "counts": {},
+    "edit_area": null,
+    "edit_protected": null,
+    "evening_until": null,
+    "include": {},
+    "lunch_near": null,
+    "lunch_packed": false,
+    "lunch_position": null,
+    "lunch_search_extra": 0,
+    "lunch_skip": false,
+    "lunch_spot": null,
+    "pace": null,
+    "period_tags": {},
+    "want_tags": []
+   },
+   "destination": null,
+   "difficulty_cap": null,
+   "dismissed": [],
+   "edits": [],
+   "excluded_areas": [],
+   "focus": null,
+   "history": [
+    {
+     "change": "屋内中心にするか",
+     "kind": "question",
+     "reason": "10月9日（金）は雨の予報（降水確率80%）です",
+     "seq": 1,
+     "target": "rain"
+    }
+   ],
+   "intake": true,
+   "interests": {},
+   "learned": {
+    "rain_outdoor": false
+   },
+   "origin": null,
+   "peak_first": null,
+   "pending_date_choices": [],
+   "pinned": {},
+   "previous_activities": [
+    "ACT-0805",
+    "ACT-0903",
+    "ACT-0306"
+   ],
+   "prompted_avoid": [],
+   "prompted_time": false,
+   "values": {},
+   "version": 1,
+   "weather_mode": "auto",
+   "weather_sig": null
+  }
+ ],
+ "68": [
+  [],
+  null,
+  null,
+  {
+   "asked": [],
+   "avoid_previous": null,
+   "child_count": null,
+   "chosen_values": [],
+   "conditions": {
+    "effort": {
+     "status": "inferred",
+     "value": "hard"
+    },
+    "end_time": {
+     "status": "default",
+     "value": null
+    },
+    "has_75plus": {
+     "status": "default",
+     "value": false
+    },
+    "has_car": {
+     "status": "confirmed",
+     "value": false
+    },
+    "party_size": {
+     "status": "confirmed",
+     "value": 1
+    },
+    "pets": {
+     "status": "default",
+     "value": false
+    },
+    "start_time": {
+     "status": "confirmed",
+     "value": 720
+    },
+    "visit_date": {
+     "status": "confirmed",
+     "value": "datetime.date(2026, 11, 15)"
+    },
+    "wheelchair": {
+     "status": "default",
+     "value": false
+    },
+    "youngest": {
+     "status": "default",
+     "value": "none"
+    }
+   },
+   "day": {
+    "addon": null,
+    "counts": {},
+    "edit_area": null,
+    "edit_protected": null,
+    "evening_until": null,
+    "include": {},
+    "lunch_near": null,
+    "lunch_packed": false,
+    "lunch_position": null,
+    "lunch_search_extra": 0,
+    "lunch_skip": false,
+    "lunch_spot": null,
+    "pace": null,
+    "period_tags": {},
+    "want_tags": []
+   },
+   "destination": null,
+   "difficulty_cap": null,
+   "dismissed": [],
+   "edits": [],
+   "excluded_areas": [],
+   "focus": null,
+   "history": [],
+   "intake": false,
+   "interests": {},
+   "learned": {},
+   "origin": {
+    "kind": "station",
+    "label": "金浦駅",
+    "lat": 39.2559204,
+    "lon": 139.9203193,
+    "ref": "ORG-0020",
+    "return_trip": true,
+    "status": "confirmed"
+   },
+   "peak_first": null,
+   "pending_date_choices": [],
+   "pinned": {
+    "afternoon": "ACT-0811"
+   },
+   "preferences": [
+    "quiet",
+    "scenery"
+   ],
+   "previous_activities": [],
+   "prompted_avoid": [],
+   "prompted_time": false,
+   "values": {},
+   "version": 1,
+   "weather_mode": "auto",
+   "weather_sig": null
+  }
+ ],
+ "800": [
+  [
+   {
+    "effect": "Favor indoor experiences or include outdoor walks in rain",
+    "facts": [],
+    "id": "rain",
+    "key": "rain",
+    "kind": "preference",
+    "options": [
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "weather_mode",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "rain"
+      },
+      "activity_id": null,
+      "answer": "Please keep it mostly indoors.",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Mostly indoors",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "weather_mode",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "fair"
+      },
+      "activity_id": null,
+      "answer": "I'd like to walk outside even in rain.",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Walk outside even in rain",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "rain",
+       "kind": "skip_question",
+       "reason": null,
+       "slot": null,
+       "value": null
+      },
+      "activity_id": null,
+      "answer": "Skip this for now.",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Skip for now",
+      "skip": true,
+      "value_id": null
+     }
+    ],
+    "text": "You are worried about rain. Shall I keep it mostly indoors, or would you still like to walk outside?",
+    "topic": "whether to keep it indoors",
+    "value": 0.8,
+    "why": "You are worried about rain"
+   },
+   {
+    "effect": "Change the walking limit",
+    "facts": [],
+    "id": "effort",
+    "key": "effort",
+    "kind": "preference",
+    "options": [
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "effort",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "easy"
+      },
+      "activity_id": null,
+      "answer": "Easy walking, please",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Easy",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "effort",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "normal"
+      },
+      "activity_id": null,
+      "answer": "Normal walking is fine",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Normal",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "effort",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "hard"
+      },
+      "activity_id": null,
+      "answer": "We'd like a good hike",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Active",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "effort",
+       "kind": "skip_question",
+       "reason": null,
+       "slot": null,
+       "value": null
+      },
+      "activity_id": null,
+      "answer": "Skip this for now.",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Skip for now",
+      "skip": true,
+      "value_id": null
+     }
+    ],
+    "text": "Walking preferences change the experiences in your plan. How much walking would you like?",
+    "topic": "how much walking to include",
+    "value": 0.5,
+    "why": "walking preferences change the experiences in your plan"
+   }
+  ],
+  {
+   "candidate_id": "rain",
+   "free_text": true,
+   "key": "rain",
+   "kind": "condition",
+   "lead": "",
+   "max_choices": null,
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "weather_mode",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "rain"
+     },
+     "activity_id": null,
+     "answer": "Please keep it mostly indoors.",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Mostly indoors",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "weather_mode",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "fair"
+     },
+     "activity_id": null,
+     "answer": "I'd like to walk outside even in rain.",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Walk outside even in rain",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "rain",
+      "kind": "skip_question",
+      "reason": null,
+      "slot": null,
+      "value": null
+     },
+     "activity_id": null,
+     "answer": "Skip this for now.",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Skip for now",
+     "skip": true,
+     "value_id": null
+    }
+   ],
+   "text": "You are worried about rain. Shall I keep it mostly indoors, or would you still like to walk outside?"
+  },
+  [
+   {
+    "effect": "Favor indoor experiences or include outdoor walks in rain",
+    "facts": [],
+    "id": "rain",
+    "key": "rain",
+    "kind": "preference",
+    "options": [
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "weather_mode",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "rain"
+      },
+      "activity_id": null,
+      "answer": "Please keep it mostly indoors.",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Mostly indoors",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "weather_mode",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "fair"
+      },
+      "activity_id": null,
+      "answer": "I'd like to walk outside even in rain.",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Walk outside even in rain",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "rain",
+       "kind": "skip_question",
+       "reason": null,
+       "slot": null,
+       "value": null
+      },
+      "activity_id": null,
+      "answer": "Skip this for now.",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Skip for now",
+      "skip": true,
+      "value_id": null
+     }
+    ],
+    "text": "You are worried about rain. Shall I keep it mostly indoors, or would you still like to walk outside?",
+    "topic": "whether to keep it indoors",
+    "value": 0.8,
+    "why": "You are worried about rain"
+   },
+   {
+    "effect": "Change the walking limit",
+    "facts": [],
+    "id": "effort",
+    "key": "effort",
+    "kind": "preference",
+    "options": [
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "effort",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "easy"
+      },
+      "activity_id": null,
+      "answer": "Easy walking, please",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Easy",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "effort",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "normal"
+      },
+      "activity_id": null,
+      "answer": "Normal walking is fine",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Normal",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "effort",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "hard"
+      },
+      "activity_id": null,
+      "answer": "We'd like a good hike",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Active",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "effort",
+       "kind": "skip_question",
+       "reason": null,
+       "slot": null,
+       "value": null
+      },
+      "activity_id": null,
+      "answer": "Skip this for now.",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "Skip for now",
+      "skip": true,
+      "value_id": null
+     }
+    ],
+    "text": "Walking preferences change the experiences in your plan. How much walking would you like?",
+    "topic": "how much walking to include",
+    "value": 0.5,
+    "why": "walking preferences change the experiences in your plan"
+   }
+  ],
+  {
+   "asked": [
+    "rain_concern",
+    "values",
+    "voi",
+    "agentq",
+    "q:rain",
+    "qpref:rain"
+   ],
+   "avoid_previous": null,
+   "child_count": null,
+   "chosen_values": [],
+   "conditions": {
+    "effort": {
+     "status": "default",
+     "value": "normal"
+    },
+    "end_time": {
+     "status": "default",
+     "value": null
+    },
+    "has_75plus": {
+     "status": "default",
+     "value": false
+    },
+    "has_car": {
+     "status": "confirmed",
+     "value": true
+    },
+    "party_size": {
+     "status": "confirmed",
+     "value": 1
+    },
+    "pets": {
+     "status": "default",
+     "value": false
+    },
+    "start_time": {
+     "status": "confirmed",
+     "value": 600
+    },
+    "visit_date": {
+     "status": "confirmed",
+     "value": "datetime.date(2026, 11, 15)"
+    },
+    "wheelchair": {
+     "status": "default",
+     "value": false
+    },
+    "youngest": {
+     "status": "default",
+     "value": "none"
+    }
+   },
+   "day": {
+    "addon": null,
+    "counts": {
+     "afternoon": 1
+    },
+    "edit_area": null,
+    "edit_protected": null,
+    "evening_until": null,
+    "include": {},
+    "lunch_near": null,
+    "lunch_packed": false,
+    "lunch_position": null,
+    "lunch_search_extra": 0,
+    "lunch_skip": false,
+    "lunch_spot": null,
+    "pace": null,
+    "period_tags": {},
+    "want_tags": []
+   },
+   "destination": null,
+   "difficulty_cap": null,
+   "dismissed": [
+    {
+     "id": "ACT-0602",
+     "reason": "none"
+    },
+    {
+     "automatic": true,
+     "id": "ACT-0604",
+     "reason": "none"
+    }
+   ],
+   "edits": [],
+   "excluded_areas": [],
+   "focus": null,
+   "history": [
+    {
+     "change": "whether to keep it indoors",
+     "kind": "question",
+     "reason": "You are worried about rain",
+     "seq": 1,
+     "target": "rain"
+    }
+   ],
+   "intake": true,
+   "interests": {},
+   "learned": {},
+   "origin": null,
+   "peak_first": true,
+   "pending_date_choices": [],
+   "pinned": {},
+   "previous_activities": [],
+   "prompted_avoid": [],
+   "prompted_time": false,
+   "values": {},
+   "version": 1,
+   "weather_mode": "auto",
+   "weather_sig": null
+  }
+ ],
+ "repeat:False:en": [
+  {
+   "effect": "Keep the booked experience or replace it with one needing no booking",
+   "facts": [
+    "Nikaho Farming Program (Rondo)",
+    "reservation",
+    "30"
+   ],
+   "id": "booking:ACT-0705",
+   "key": "booking",
+   "kind": "feasibility",
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "booking",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "keep"
+     },
+     "activity_id": null,
+     "answer": "I'll book it.",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Book it",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "booking",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "drop"
+     },
+     "activity_id": null,
+     "answer": "Please choose an experience without booking.",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Choose an experience without booking",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "booking",
+      "kind": "skip_question",
+      "reason": null,
+      "slot": null,
+      "value": null
+     },
+     "activity_id": null,
+     "answer": "Skip this for now.",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Skip for now",
+     "skip": true,
+     "value_id": null
+    }
+   ],
+   "text": "Nikaho Farming Program (Rondo) needs a reservation (30 days ahead). Will you be able to book it?",
+   "topic": "whether you can book",
+   "value": 0.95,
+   "why": "Nikaho Farming Program (Rondo) needs a reservation"
+  },
+  {
+   "effect": "Favor places absent from the previous plan",
+   "facts": [
+    "Horse Riding Experience (Yuri Kogen Horse Park)"
+   ],
+   "id": "repeat",
+   "key": "repeat",
+   "kind": "preference",
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "avoid_previous",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": true
+     },
+     "activity_id": null,
+     "answer": "Please choose different places.",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Different places",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "avoid_previous",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": false
+     },
+     "activity_id": null,
+     "answer": "Revisiting the same places is fine.",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Revisiting is fine",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "repeat",
+      "kind": "skip_question",
+      "reason": null,
+      "slot": null,
+      "value": null
+     },
+     "activity_id": null,
+     "answer": "Skip this for now.",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Skip for now",
+     "skip": true,
+     "value_id": null
+    }
+   ],
+   "text": "Last time your plan included Horse Riding Experience (Yuri Kogen Horse Park); you were happy to revisit. Shall I use the same preference?",
+   "topic": "whether to choose different places",
+   "value": 0.6,
+   "why": "Last time your plan included Horse Riding Experience (Yuri Kogen Horse Park)"
+  },
+  {
+   "effect": "Prioritize experiences matching your interests",
+   "facts": [],
+   "id": "interest",
+   "key": "interest",
+   "kind": "preference",
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "interest",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "mountain"
+     },
+     "activity_id": null,
+     "answer": "I'm interested in hiking & climbing",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "hiking & climbing",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "interest",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "water"
+     },
+     "activity_id": null,
+     "answer": "I'm interested in waterfalls, springs & sea",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "waterfalls, springs & sea",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "interest",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "wetland_forest"
+     },
+     "activity_id": null,
+     "answer": "I'm interested in wetlands, forests & flowers",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "wetlands, forests & flowers",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "interest",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "drive_cycle"
+     },
+     "activity_id": null,
+     "answer": "I'm interested in driving & cycling",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "driving & cycling",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "interest",
+      "kind": "skip_question",
+      "reason": null,
+      "slot": null,
+      "value": null
+     },
+     "activity_id": null,
+     "answer": "Skip this for now.",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Skip for now",
+     "skip": true,
+     "value_id": null
+    }
+   ],
+   "text": "Your interests change the experiences in your plan. What interests you?",
+   "topic": "which interests to prioritize",
+   "value": 0.4,
+   "why": "your interests change the experiences in your plan"
+  }
+ ],
+ "repeat:False:ja": [
+  {
+   "effect": "予約して中心の体験に行くか、予約不要の体験に替える",
+   "facts": [
+    "にかほの農業プログラム（株式会社ロンド）",
+    "予約",
+    "30"
+   ],
+   "id": "booking:ACT-0705",
+   "key": "booking",
+   "kind": "feasibility",
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "booking",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "keep"
+     },
+     "activity_id": null,
+     "answer": "予約して行きます",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "予約して行く",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "booking",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "drop"
+     },
+     "activity_id": null,
+     "answer": "予約なしで行ける体験にしてください",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "予約なしで行ける体験にする",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "booking",
+      "kind": "skip_question",
+      "reason": null,
+      "slot": null,
+      "value": null
+     },
+     "activity_id": null,
+     "answer": "決めずに進めてください",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "決めずに進める",
+     "skip": true,
+     "value_id": null
+    }
+   ],
+   "text": "にかほの農業プログラム（株式会社ロンド）は予約が必要です（30日前まで）。予約して行けそうですか？",
+   "topic": "予約して行けるか",
+   "value": 0.95,
+   "why": "にかほの農業プログラム（株式会社ロンド）は予約が必要です"
+  },
+  {
+   "effect": "前回のプランにない体験を優先する",
+   "facts": [
+    "乗馬体験（ゆり高原ホースパーク）"
+   ],
+   "id": "repeat",
+   "key": "repeat",
+   "kind": "preference",
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "avoid_previous",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": true
+     },
+     "activity_id": null,
+     "answer": "別の場所でお願いします",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "別の場所で",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "avoid_previous",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": false
+     },
+     "activity_id": null,
+     "answer": "同じ場所でもかまいません",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "同じ場所でもよい",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "repeat",
+      "kind": "skip_question",
+      "reason": null,
+      "slot": null,
+      "value": null
+     },
+     "activity_id": null,
+     "answer": "決めずに進めてください",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "決めずに進める",
+     "skip": true,
+     "value_id": null
+    }
+   ],
+   "text": "前回のプランでは乗馬体験（ゆり高原ホースパーク）を入れていました。前回は同じ場所でもよいとのことでしたが、今回も同じ方針で組みますか？",
+   "topic": "別の場所を中心にするか",
+   "value": 0.6,
+   "why": "前回のプランでは乗馬体験（ゆり高原ホースパーク）を入れていました"
+  },
+  {
+   "effect": "関心に合う体験を優先する",
+   "facts": [],
+   "id": "interest",
+   "key": "interest",
+   "kind": "preference",
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "interest",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "mountain"
+     },
+     "activity_id": null,
+     "answer": "山歩き・登山が気になります",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "山歩き・登山",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "interest",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "water"
+     },
+     "activity_id": null,
+     "answer": "滝・湧水・海が気になります",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "滝・湧水・海",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "interest",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "wetland_forest"
+     },
+     "activity_id": null,
+     "answer": "湿原・森・花が気になります",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "湿原・森・花",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "interest",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "drive_cycle"
+     },
+     "activity_id": null,
+     "answer": "ドライブ・自転車が気になります",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "ドライブ・自転車",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "interest",
+      "kind": "skip_question",
+      "reason": null,
+      "slot": null,
+      "value": null
+     },
+     "activity_id": null,
+     "answer": "決めずに進めてください",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "決めずに進める",
+     "skip": true,
+     "value_id": null
+    }
+   ],
+   "text": "関心によって入る体験が変わるため、どんなことに興味がありますか？",
+   "topic": "優先する関心",
+   "value": 0.4,
+   "why": "関心によって入る体験が変わるため"
+  }
+ ],
+ "repeat:True:en": [
+  {
+   "effect": "Keep the booked experience or replace it with one needing no booking",
+   "facts": [
+    "Nikaho Farming Program (Rondo)",
+    "reservation",
+    "30"
+   ],
+   "id": "booking:ACT-0705",
+   "key": "booking",
+   "kind": "feasibility",
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "booking",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "keep"
+     },
+     "activity_id": null,
+     "answer": "I'll book it.",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Book it",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "booking",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "drop"
+     },
+     "activity_id": null,
+     "answer": "Please choose an experience without booking.",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Choose an experience without booking",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "booking",
+      "kind": "skip_question",
+      "reason": null,
+      "slot": null,
+      "value": null
+     },
+     "activity_id": null,
+     "answer": "Skip this for now.",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Skip for now",
+     "skip": true,
+     "value_id": null
+    }
+   ],
+   "text": "Nikaho Farming Program (Rondo) needs a reservation (30 days ahead). Will you be able to book it?",
+   "topic": "whether you can book",
+   "value": 0.95,
+   "why": "Nikaho Farming Program (Rondo) needs a reservation"
+  },
+  {
+   "effect": "Favor places absent from the previous plan",
+   "facts": [
+    "Horse Riding Experience (Yuri Kogen Horse Park)"
+   ],
+   "id": "repeat",
+   "key": "repeat",
+   "kind": "preference",
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "avoid_previous",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": true
+     },
+     "activity_id": null,
+     "answer": "Please choose different places.",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Different places",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "avoid_previous",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": false
+     },
+     "activity_id": null,
+     "answer": "Revisiting the same places is fine.",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Revisiting is fine",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "repeat",
+      "kind": "skip_question",
+      "reason": null,
+      "slot": null,
+      "value": null
+     },
+     "activity_id": null,
+     "answer": "Skip this for now.",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Skip for now",
+     "skip": true,
+     "value_id": null
+    }
+   ],
+   "text": "Last time your plan included Horse Riding Experience (Yuri Kogen Horse Park); you preferred different places. Shall I use the same preference?",
+   "topic": "whether to choose different places",
+   "value": 0.6,
+   "why": "Last time your plan included Horse Riding Experience (Yuri Kogen Horse Park)"
+  },
+  {
+   "effect": "Prioritize experiences matching your interests",
+   "facts": [],
+   "id": "interest",
+   "key": "interest",
+   "kind": "preference",
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "interest",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "mountain"
+     },
+     "activity_id": null,
+     "answer": "I'm interested in hiking & climbing",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "hiking & climbing",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "interest",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "water"
+     },
+     "activity_id": null,
+     "answer": "I'm interested in waterfalls, springs & sea",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "waterfalls, springs & sea",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "interest",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "wetland_forest"
+     },
+     "activity_id": null,
+     "answer": "I'm interested in wetlands, forests & flowers",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "wetlands, forests & flowers",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "interest",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "drive_cycle"
+     },
+     "activity_id": null,
+     "answer": "I'm interested in driving & cycling",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "driving & cycling",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "interest",
+      "kind": "skip_question",
+      "reason": null,
+      "slot": null,
+      "value": null
+     },
+     "activity_id": null,
+     "answer": "Skip this for now.",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Skip for now",
+     "skip": true,
+     "value_id": null
+    }
+   ],
+   "text": "Your interests change the experiences in your plan. What interests you?",
+   "topic": "which interests to prioritize",
+   "value": 0.4,
+   "why": "your interests change the experiences in your plan"
+  }
+ ],
+ "repeat:True:ja": [
+  {
+   "effect": "予約して中心の体験に行くか、予約不要の体験に替える",
+   "facts": [
+    "にかほの農業プログラム（株式会社ロンド）",
+    "予約",
+    "30"
+   ],
+   "id": "booking:ACT-0705",
+   "key": "booking",
+   "kind": "feasibility",
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "booking",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "keep"
+     },
+     "activity_id": null,
+     "answer": "予約して行きます",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "予約して行く",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "booking",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "drop"
+     },
+     "activity_id": null,
+     "answer": "予約なしで行ける体験にしてください",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "予約なしで行ける体験にする",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "booking",
+      "kind": "skip_question",
+      "reason": null,
+      "slot": null,
+      "value": null
+     },
+     "activity_id": null,
+     "answer": "決めずに進めてください",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "決めずに進める",
+     "skip": true,
+     "value_id": null
+    }
+   ],
+   "text": "にかほの農業プログラム（株式会社ロンド）は予約が必要です（30日前まで）。予約して行けそうですか？",
+   "topic": "予約して行けるか",
+   "value": 0.95,
+   "why": "にかほの農業プログラム（株式会社ロンド）は予約が必要です"
+  },
+  {
+   "effect": "前回のプランにない体験を優先する",
+   "facts": [
+    "乗馬体験（ゆり高原ホースパーク）"
+   ],
+   "id": "repeat",
+   "key": "repeat",
+   "kind": "preference",
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "avoid_previous",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": true
+     },
+     "activity_id": null,
+     "answer": "別の場所でお願いします",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "別の場所で",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "avoid_previous",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": false
+     },
+     "activity_id": null,
+     "answer": "同じ場所でもかまいません",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "同じ場所でもよい",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "repeat",
+      "kind": "skip_question",
+      "reason": null,
+      "slot": null,
+      "value": null
+     },
+     "activity_id": null,
+     "answer": "決めずに進めてください",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "決めずに進める",
+     "skip": true,
+     "value_id": null
+    }
+   ],
+   "text": "前回のプランでは乗馬体験（ゆり高原ホースパーク）を入れていました。前回は別の場所を選びましたが、今回も同じ方針で組みますか？",
+   "topic": "別の場所を中心にするか",
+   "value": 0.6,
+   "why": "前回のプランでは乗馬体験（ゆり高原ホースパーク）を入れていました"
+  },
+  {
+   "effect": "関心に合う体験を優先する",
+   "facts": [],
+   "id": "interest",
+   "key": "interest",
+   "kind": "preference",
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "interest",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "mountain"
+     },
+     "activity_id": null,
+     "answer": "山歩き・登山が気になります",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "山歩き・登山",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "interest",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "water"
+     },
+     "activity_id": null,
+     "answer": "滝・湧水・海が気になります",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "滝・湧水・海",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "interest",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "wetland_forest"
+     },
+     "activity_id": null,
+     "answer": "湿原・森・花が気になります",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "湿原・森・花",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "interest",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "drive_cycle"
+     },
+     "activity_id": null,
+     "answer": "ドライブ・自転車が気になります",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "ドライブ・自転車",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "interest",
+      "kind": "skip_question",
+      "reason": null,
+      "slot": null,
+      "value": null
+     },
+     "activity_id": null,
+     "answer": "決めずに進めてください",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "決めずに進める",
+     "skip": true,
+     "value_id": null
+    }
+   ],
+   "text": "関心によって入る体験が変わるため、どんなことに興味がありますか？",
+   "topic": "優先する関心",
+   "value": 0.4,
+   "why": "関心によって入る体験が変わるため"
+  }
+ ]
+}

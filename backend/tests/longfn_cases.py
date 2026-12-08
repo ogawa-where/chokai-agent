@@ -9,12 +9,14 @@ tests/test_longfn_characterization.py が使う。
 from __future__ import annotations
 
 import copy
+import dataclasses
 import datetime as dt
-import hashlib
 import json
+import os
 import random
 import re
 import typing
+from pathlib import Path
 
 from planning_fakes import fair, rain, state, unknown, volcano, warning_all
 from pydantic import ValidationError
@@ -173,10 +175,37 @@ def mkweather(r, day):
     return None
 
 
-def H(x):
-    s = json.dumps(x, sort_keys=True, default=repr, ensure_ascii=False)
-    s = re.sub(r" at 0x[0-9a-f]+", "", s)
-    return hashlib.sha1(s.encode()).hexdigest()[:16]
+def _plain(o):
+    """JSON にできない値（pydantic・dataclass・集合）を読める形にする。それ以外は repr（アドレスは snap で落とす）。"""
+    if hasattr(o, "model_dump"):
+        return o.model_dump()
+    if dataclasses.is_dataclass(o) and not isinstance(o, type):
+        return {f.name: getattr(o, f.name) for f in dataclasses.fields(o)}
+    if isinstance(o, (set, frozenset)):
+        return sorted(o, key=repr)
+    return repr(o)
+
+
+def snap(x):
+    """出力の全体を、保存して比べられる JSON の値（辞書は sort_keys で整列）にする。"""
+    text = json.dumps(x, sort_keys=True, default=_plain, ensure_ascii=False)
+    return json.loads(re.sub(r" at 0x[0-9a-f]+", "", text))
+
+
+SNAPSHOT_DIR = Path(__file__).parent / "snapshots"
+
+
+def check_snapshot(kind, key, got):
+    """tests/snapshots/longfn_<kind>.json の保存値と出力の全体を比べる。UPDATE_SNAPSHOT=1 のときだけ書く。"""
+    path = SNAPSHOT_DIR / f"longfn_{kind}.json"
+    got = snap(got)
+    if os.environ.get("UPDATE_SNAPSHOT") == "1":
+        saved = json.loads(path.read_text()) if path.exists() else {}
+        saved[str(key)] = got
+        SNAPSHOT_DIR.mkdir(exist_ok=True)
+        path.write_text(json.dumps(saved, sort_keys=True, indent=1, ensure_ascii=False) + "\n")
+        return
+    assert got == json.loads(path.read_text())[str(key)]
 
 
 def dump(o):
@@ -293,7 +322,7 @@ def run_case(i):
         st2 = copy.deepcopy(st)
         nq = situational.next_question(st2, ctx, lang)
         val = [val, dump(nq[0]) if nq else None, [dump(c) for c in nq[1]] if nq else None, dump(st2)]
-    return [kind, H(val)]
+    return [kind, val]
 
 
 G = fact_name_groups(D)
@@ -485,7 +514,7 @@ def run_text_case(i):
             [(v.kind, v.span, v.sentence) for v in unres],
             [(v.kind, v.span, v.sentence) for v in chk.violations],
         ]
-    return [val[0], H(val)]
+    return [val[0], val]
 
 
 TEXTS = [
@@ -530,7 +559,7 @@ def run_reply_case(i):
         keys = r.sample(["quiet", "less_walking", "scenery", "local_food", "kids"], r.choice([1, 1, 2, 3]))
         v = rebuild_preferences(turn, keys, D)
         val = [v.model_dump(), len(turn.payloads), turn.payloads[-1] is v]
-    return [kind, H(val)]
+    return [kind, val]
 
 
 def repeat_question_case(i, learned, lang):

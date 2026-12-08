@@ -1,0 +1,1867 @@
+{
+ "10": {
+  "kind": "options",
+  "liked": [],
+  "option_ids": [
+   "ACT-0603",
+   "ACT-0106",
+   "ACT-1002"
+  ],
+  "question": {
+   "candidate_id": null,
+   "free_text": false,
+   "key": "experience",
+   "kind": "experience",
+   "lead": "",
+   "max_choices": null,
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0603"
+     },
+     "activity_id": "ACT-0603",
+     "answer": "E-Bike Rental (Nikaho Outdoor Base), please",
+     "area": "Kisakata & Nakajimadai",
+     "detail": null,
+     "duration": "20 min–3 h 30 min",
+     "label": "E-Bike Rental (Nikaho Outdoor Base)",
+     "reason": "Now is the season for autumn leaves: Explore the town on a rental e-bike.",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0106"
+     },
+     "activity_id": "ACT-0106",
+     "answer": "Mototaki Spring Water Walk, please",
+     "area": "Kisakata & Nakajimadai",
+     "detail": null,
+     "duration": "30 min–1 h",
+     "label": "Mototaki Spring Water Walk",
+     "reason": "Now is the season for autumn leaves: Follow the trail to Mototaki spring.",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-1002"
+     },
+     "activity_id": "ACT-1002",
+     "answer": "Chokai no Yu Scenic Hot Spring (Nemu-no-Oka), please",
+     "area": "Kisakata & Nakajimadai",
+     "detail": null,
+     "duration": "about 1 h 30 min",
+     "label": "Chokai no Yu Scenic Hot Spring (Nemu-no-Oka)",
+     "reason": "For an interest in hot springs & rest: Soak in Chokai no Yu.",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": "experience_more",
+      "items": null,
+      "key": null,
+      "kind": "chip",
+      "reason": null,
+      "slot": null,
+      "value": null
+     },
+     "activity_id": null,
+     "answer": "Show me other options",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Show other options",
+     "skip": false,
+     "value_id": null
+    }
+   ],
+   "text": "Here are a few ways to spend the day that suit this season. Which appeals to you?"
+  },
+  "season_out": []
+ },
+ "1029": {
+  "kind": "ask",
+  "liked": [],
+  "option_ids": [
+   "drive_cycle",
+   "water",
+   "wetland_forest",
+   "faith_history",
+   "food",
+   "mountain"
+  ],
+  "question": {
+   "candidate_id": null,
+   "free_text": true,
+   "key": "interest",
+   "kind": "interest",
+   "lead": "",
+   "max_choices": null,
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "interest",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "drive_cycle"
+     },
+     "activity_id": null,
+     "answer": "I'm interested in driving & cycling",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "driving & cycling",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "interest",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "water"
+     },
+     "activity_id": null,
+     "answer": "I'm interested in waterfalls, springs & sea",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "waterfalls, springs & sea",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "interest",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "wetland_forest"
+     },
+     "activity_id": null,
+     "answer": "I'm interested in wetlands, forests & flowers",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "wetlands, forests & flowers",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "interest",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "faith_history"
+     },
+     "activity_id": null,
+     "answer": "I'm interested in history, faith & festivals",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "history, faith & festivals",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "interest",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "food"
+     },
+     "activity_id": null,
+     "answer": "I'm interested in food, sake & farms",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "food, sake & farms",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "interest",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "mountain"
+     },
+     "activity_id": null,
+     "answer": "I'm interested in hiking & climbing",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "hiking & climbing",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": "omakase",
+      "items": null,
+      "key": null,
+      "kind": "chip",
+      "reason": null,
+      "slot": null,
+      "value": null
+     },
+     "activity_id": null,
+     "answer": "I'll leave it to you",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Leave it to me",
+     "skip": false,
+     "value_id": null
+    }
+   ],
+   "text": "There are many ways to enjoy 象潟. What would you like to experience?"
+  },
+  "season_out": []
+ },
+ "122": {
+  "kind": "clear",
+  "liked": [
+   "drive_cycle"
+  ],
+  "option_ids": [],
+  "question": null,
+  "season_out": []
+ },
+ "1337": {
+  "kind": "options",
+  "liked": [
+   "faith_history",
+   "snow"
+  ],
+  "option_ids": [
+   "ACT-0903",
+   "ACT-0214",
+   "ACT-0704"
+  ],
+  "question": {
+   "candidate_id": null,
+   "free_text": false,
+   "key": "experience",
+   "kind": "experience",
+   "lead": "",
+   "max_choices": null,
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0903"
+     },
+     "activity_id": "ACT-0903",
+     "answer": "Raptor Conservation Center Visit (Chokai Inuwashi Mirai-kan), please",
+     "area": "Sakata & Yunodai",
+     "detail": null,
+     "duration": "30 min–1 h",
+     "label": "Raptor Conservation Center Visit (Chokai Inuwashi Mirai-kan)",
+     "reason": "For learning: Visit the exhibits at Chokai Inuwashi Mirai-kan.",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0214"
+     },
+     "activity_id": "ACT-0214",
+     "answer": "Maruike-sama Pond and Ushiwatari River Walk, please",
+     "area": "Yuza (Fukura & Maruike-sama)",
+     "detail": null,
+     "duration": "30–45 min",
+     "label": "Maruike-sama Pond and Ushiwatari River Walk",
+     "reason": "Now is the season for salmon run: Walk along the shores of Maruike-sama and the Ushiwatari River.",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0704"
+     },
+     "activity_id": "ACT-0704",
+     "answer": "Breeding Cow Farming Program (Rondo), please",
+     "area": "Kisakata & Nakajimadai",
+     "detail": null,
+     "duration": "1–3 h",
+     "label": "Breeding Cow Farming Program (Rondo)",
+     "reason": "For an interest in food, sake & farms: Spend time with cattle.",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": "experience_more",
+      "items": null,
+      "key": null,
+      "kind": "chip",
+      "reason": null,
+      "slot": null,
+      "value": null
+     },
+     "activity_id": null,
+     "answer": "Show me other options",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Show other options",
+     "skip": false,
+     "value_id": null
+    }
+   ],
+   "text": "Many experiences involving history, faith & festivals are out of season now. Here are ways to spend the day with learning in mind. Which appeals to you?"
+  },
+  "season_out": [
+   "faith_history"
+  ]
+ },
+ "147": {
+  "kind": "options",
+  "liked": [
+   "drive_cycle",
+   "onsen"
+  ],
+  "option_ids": [
+   "ACT-1002",
+   "ACT-0216",
+   "ACT-0106"
+  ],
+  "question": {
+   "candidate_id": null,
+   "free_text": false,
+   "key": "experience",
+   "kind": "experience",
+   "lead": "",
+   "max_choices": null,
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-1002"
+     },
+     "activity_id": "ACT-1002",
+     "answer": "道の駅象潟「ねむの丘」展望温泉「眺海の湯」がいいです",
+     "area": "象潟・中島台",
+     "detail": null,
+     "duration": "約1時間30分",
+     "label": "道の駅象潟「ねむの丘」展望温泉「眺海の湯」",
+     "reason": "温泉・ひと休みに関心のある方へ、眺海の湯で温泉に入ります。",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0216"
+     },
+     "activity_id": "ACT-0216",
+     "answer": "象潟・九十九島 周遊がいいです",
+     "area": "象潟・中島台",
+     "detail": null,
+     "duration": "1〜3時間",
+     "label": "象潟・九十九島 周遊",
+     "reason": "湿原・森・花に関心のある方へ、象潟の田園を徒歩や自転車で巡ります。",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0106"
+     },
+     "activity_id": "ACT-0106",
+     "answer": "元滝伏流水 散策がいいです",
+     "area": "象潟・中島台",
+     "detail": null,
+     "duration": "30分〜1時間",
+     "label": "元滝伏流水 散策",
+     "reason": "雪の見ごろに、遊歩道を歩いて元滝伏流水へ向かいます。",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": "experience_more",
+      "items": null,
+      "key": null,
+      "kind": "chip",
+      "reason": null,
+      "slot": null,
+      "value": null
+     },
+     "activity_id": null,
+     "answer": "ほかの候補を見せてください",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "ほかの候補を見る",
+     "skip": false,
+     "value_id": null
+    }
+   ],
+   "text": "ドライブ・自転車や温泉・ひと休みがお好きと伺ったので、合いそうな過ごし方を選びました。どれが気になりますか？"
+  },
+  "season_out": []
+ },
+ "17": {
+  "kind": "options",
+  "liked": [
+   "snow"
+  ],
+  "option_ids": [
+   "ACT-0214",
+   "ACT-0603",
+   "ACT-0802"
+  ],
+  "question": {
+   "candidate_id": null,
+   "free_text": false,
+   "key": "experience",
+   "kind": "experience",
+   "lead": "",
+   "max_choices": null,
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0214"
+     },
+     "activity_id": "ACT-0214",
+     "answer": "丸池様・牛渡川 周辺散策がいいです",
+     "area": "遊佐（吹浦・丸池様）",
+     "detail": null,
+     "duration": "30〜45分",
+     "label": "丸池様・牛渡川 周辺散策",
+     "reason": "サケの遡上の見ごろに、丸池様と牛渡川のほとりを歩きます。",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0603"
+     },
+     "activity_id": "ACT-0603",
+     "answer": "E-Bikeレンタル（ニカホアウトドアベース）がいいです",
+     "area": "象潟・中島台",
+     "detail": null,
+     "duration": "20分〜3時間30分",
+     "label": "E-Bikeレンタル（ニカホアウトドアベース）",
+     "reason": "ドライブ・自転車に関心のある方へ、E-バイクを借りて市内散策をします。",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0802"
+     },
+     "activity_id": "ACT-0802",
+     "answer": "森子大物忌神社・滝沢口登拝道のフットパスがいいです",
+     "area": "本荘・西目・由利原",
+     "detail": null,
+     "duration": "1時間未満",
+     "label": "森子大物忌神社・滝沢口登拝道のフットパス",
+     "reason": "歴史・信仰・祭りに関心のある方へ、森子大物忌神社の参道と展望所を歩きます。",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": "experience_more",
+      "items": null,
+      "key": null,
+      "kind": "chip",
+      "reason": null,
+      "slot": null,
+      "value": null
+     },
+     "activity_id": null,
+     "answer": "ほかの候補を見せてください",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "ほかの候補を見る",
+     "skip": false,
+     "value_id": null
+    }
+   ],
+   "text": "この時期は、雪あそびの多くが季節外です。いまの時期に楽しめる過ごし方を選びました。どれが気になりますか？"
+  },
+  "season_out": [
+   "snow"
+  ]
+ },
+ "264": {
+  "kind": "options",
+  "liked": [
+   "onsen",
+   "wetland_forest"
+  ],
+  "option_ids": [
+   "ACT-1001",
+   "ACT-0216",
+   "ACT-0407"
+  ],
+  "question": {
+   "candidate_id": null,
+   "free_text": false,
+   "key": "experience",
+   "kind": "experience",
+   "lead": "",
+   "max_choices": null,
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-1001"
+     },
+     "activity_id": "ACT-1001",
+     "answer": "Apon Nishihama Hot Spring Day Bath, please",
+     "area": "Yuza (Fukura & Maruike-sama)",
+     "detail": null,
+     "duration": "1–2 h",
+     "label": "Apon Nishihama Hot Spring Day Bath",
+     "reason": "For an interest in hot springs & rest: Soak in the hot spring at Apon Nishihama.",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0216"
+     },
+     "activity_id": "ACT-0216",
+     "answer": "Kisakata and Kujukushima Tour, please",
+     "area": "Kisakata & Nakajimadai",
+     "detail": null,
+     "duration": "1–3 h",
+     "label": "Kisakata and Kujukushima Tour",
+     "reason": "Now is the season for fresh green: Explore the rice fields of Kisakata on foot or by bicycle.",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0407"
+     },
+     "activity_id": "ACT-0407",
+     "answer": "Ryugahara Wetland Boardwalk Loop (Haraikawa), please",
+     "area": "Yashima, Haraigawa & Momoyake",
+     "detail": null,
+     "duration": "under 1 h",
+     "label": "Ryugahara Wetland Boardwalk Loop (Haraikawa)",
+     "reason": "For being active: Follow the boardwalk loop through Ryugahara Wetland.",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": "experience_more",
+      "items": null,
+      "key": null,
+      "kind": "chip",
+      "reason": null,
+      "slot": null,
+      "value": null
+     },
+     "activity_id": null,
+     "answer": "Show me other options",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Show other options",
+     "skip": false,
+     "value_id": null
+    }
+   ],
+   "text": "Here are ways to spend the day with being active and local life in mind. Which appeals to you?"
+  },
+  "season_out": []
+ },
+ "29": {
+  "kind": "options",
+  "liked": [
+   "wetland_forest"
+  ],
+  "option_ids": [
+   "ACT-0903",
+   "ACT-0216",
+   "ACT-0703"
+  ],
+  "question": {
+   "candidate_id": null,
+   "free_text": false,
+   "key": "experience",
+   "kind": "experience",
+   "lead": "",
+   "max_choices": null,
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0903"
+     },
+     "activity_id": "ACT-0903",
+     "answer": "Raptor Conservation Center Visit (Chokai Inuwashi Mirai-kan), please",
+     "area": "Sakata & Yunodai",
+     "detail": null,
+     "duration": "30 min–1 h",
+     "label": "Raptor Conservation Center Visit (Chokai Inuwashi Mirai-kan)",
+     "reason": "For an interest in wetlands, forests & flowers: Visit the exhibits at Chokai Inuwashi Mirai-kan.",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0216"
+     },
+     "activity_id": "ACT-0216",
+     "answer": "Kisakata and Kujukushima Tour, please",
+     "area": "Kisakata & Nakajimadai",
+     "detail": null,
+     "duration": "1–3 h",
+     "label": "Kisakata and Kujukushima Tour",
+     "reason": "For an interest in wetlands, forests & flowers: Explore the rice fields of Kisakata on foot or by bicycle.",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0703"
+     },
+     "activity_id": "ACT-0703",
+     "answer": "Horse Riding Experience (Yuri Kogen Horse Park), please",
+     "area": "Honjo, Nishime & Yurihara",
+     "detail": null,
+     "duration": "20 min–1 h",
+     "label": "Horse Riding Experience (Yuri Kogen Horse Park)",
+     "reason": "Now is the season for autumn leaves: Try horse riding at Yuri Kogen Horse Park.",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": "experience_more",
+      "items": null,
+      "key": null,
+      "kind": "chip",
+      "reason": null,
+      "slot": null,
+      "value": null
+     },
+     "activity_id": null,
+     "answer": "Show me other options",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Show other options",
+     "skip": false,
+     "value_id": null
+    }
+   ],
+   "text": "Here are some ways to spend your time in 象潟. Which appeals to you?"
+  },
+  "season_out": []
+ },
+ "30": {
+  "kind": "options",
+  "liked": [
+   "mountain"
+  ],
+  "option_ids": [
+   "ACT-0703",
+   "ACT-0213",
+   "ACT-0809"
+  ],
+  "question": {
+   "candidate_id": null,
+   "free_text": false,
+   "key": "experience",
+   "kind": "experience",
+   "lead": "",
+   "max_choices": null,
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0703"
+     },
+     "activity_id": "ACT-0703",
+     "answer": "乗馬体験（ゆり高原ホースパーク）がいいです",
+     "area": "本荘・西目・由利原",
+     "detail": null,
+     "duration": "20分〜1時間",
+     "label": "乗馬体験（ゆり高原ホースパーク）",
+     "reason": "新緑の見ごろに、ゆり高原ホースパークで乗馬を体験します。",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0213"
+     },
+     "activity_id": "ACT-0213",
+     "answer": "法体の滝・玉田渓谷 園地散策がいいです",
+     "area": "矢島・祓川・百宅",
+     "detail": null,
+     "duration": "30分〜1時間30分",
+     "label": "法体の滝・玉田渓谷 園地散策",
+     "reason": "新緑の見ごろに、法体園地を散策します。",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0809"
+     },
+     "activity_id": "ACT-0809",
+     "answer": "旧青山本邸の見学がいいです",
+     "area": "遊佐（吹浦・丸池様）",
+     "detail": null,
+     "duration": "30分〜1時間",
+     "label": "旧青山本邸の見学",
+     "reason": "歴史・信仰・祭りに関心のある方へ、旧青山本邸の展示を見学します。",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": "experience_more",
+      "items": null,
+      "key": null,
+      "kind": "chip",
+      "reason": null,
+      "slot": null,
+      "value": null
+     },
+     "activity_id": null,
+     "answer": "ほかの候補を見せてください",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "ほかの候補を見る",
+     "skip": false,
+     "value_id": null
+    }
+   ],
+   "text": "象潟なら、こんな過ごし方があります。どれが気になりますか？"
+  },
+  "season_out": []
+ },
+ "33": {
+  "kind": "none",
+  "liked": [
+   "drive_cycle",
+   "food",
+   "onsen"
+  ],
+  "option_ids": [],
+  "question": null,
+  "season_out": []
+ },
+ "34": {
+  "kind": "options",
+  "liked": [],
+  "option_ids": [
+   "ACT-0802",
+   "ACT-0214",
+   "ACT-0604"
+  ],
+  "question": {
+   "candidate_id": null,
+   "free_text": false,
+   "key": "experience",
+   "kind": "experience",
+   "lead": "",
+   "max_choices": null,
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0802"
+     },
+     "activity_id": "ACT-0802",
+     "answer": "森子大物忌神社・滝沢口登拝道のフットパスがいいです",
+     "area": "本荘・西目・由利原",
+     "detail": null,
+     "duration": "1時間未満",
+     "label": "森子大物忌神社・滝沢口登拝道のフットパス",
+     "reason": "「土地の暮らし」を大事にする方へ、森子大物忌神社の参道と展望所を歩きます。",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0214"
+     },
+     "activity_id": "ACT-0214",
+     "answer": "丸池様・牛渡川 周辺散策がいいです",
+     "area": "遊佐（吹浦・丸池様）",
+     "detail": null,
+     "duration": "30〜45分",
+     "label": "丸池様・牛渡川 周辺散策",
+     "reason": "「ここだけの体験」を大事にする方へ、丸池様と牛渡川のほとりを歩きます。",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0604"
+     },
+     "activity_id": "ACT-0604",
+     "answer": "仁賀保高原のレンタサイクル（ひばり荘）がいいです",
+     "area": "仁賀保・金浦",
+     "detail": null,
+     "duration": "約1時間",
+     "label": "仁賀保高原のレンタサイクル（ひばり荘）",
+     "reason": "紅葉の見ごろに、自転車を借りて仁賀保高原の湖沼を巡ります。",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": "experience_more",
+      "items": null,
+      "key": null,
+      "kind": "chip",
+      "reason": null,
+      "slot": null,
+      "value": null
+     },
+     "activity_id": null,
+     "answer": "ほかの候補を見せてください",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "ほかの候補を見る",
+     "skip": false,
+     "value_id": null
+    }
+   ],
+   "text": "土地の暮らしとここだけの体験を大事にした過ごし方を選びました。どれが気になりますか？"
+  },
+  "season_out": []
+ },
+ "35": {
+  "kind": "options",
+  "liked": [],
+  "option_ids": [
+   "ACT-0106",
+   "ACT-0216"
+  ],
+  "question": {
+   "candidate_id": null,
+   "free_text": false,
+   "key": "experience",
+   "kind": "experience",
+   "lead": "",
+   "max_choices": null,
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0106"
+     },
+     "activity_id": "ACT-0106",
+     "answer": "元滝伏流水 散策がいいです",
+     "area": "象潟・中島台",
+     "detail": null,
+     "duration": "30分〜1時間",
+     "label": "元滝伏流水 散策",
+     "reason": "紅葉の見ごろに、遊歩道を歩いて元滝伏流水へ向かいます。",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0216"
+     },
+     "activity_id": "ACT-0216",
+     "answer": "象潟・九十九島 周遊がいいです",
+     "area": "象潟・中島台",
+     "detail": null,
+     "duration": "1〜3時間",
+     "label": "象潟・九十九島 周遊",
+     "reason": "湿原・森・花に関心のある方へ、象潟の田園を徒歩や自転車で巡ります。",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": "experience_more",
+      "items": null,
+      "key": null,
+      "kind": "chip",
+      "reason": null,
+      "slot": null,
+      "value": null
+     },
+     "activity_id": null,
+     "answer": "ほかの候補を見せてください",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "ほかの候補を見る",
+     "skip": false,
+     "value_id": null
+    }
+   ],
+   "text": "象潟なら、こんな過ごし方があります。どれが気になりますか？"
+  },
+  "season_out": []
+ },
+ "361": {
+  "kind": "options",
+  "liked": [
+   "faith_history",
+   "food",
+   "onsen"
+  ],
+  "option_ids": [
+   "ACT-0701",
+   "ACT-1002",
+   "ACT-0214"
+  ],
+  "question": {
+   "candidate_id": null,
+   "free_text": false,
+   "key": "experience",
+   "kind": "experience",
+   "lead": "",
+   "max_choices": null,
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0701"
+     },
+     "activity_id": "ACT-0701",
+     "answer": "土田牧場がいいです",
+     "area": "仁賀保・金浦",
+     "detail": null,
+     "duration": "1〜3時間",
+     "label": "土田牧場",
+     "reason": "紅葉の見ごろに、土田牧場で乳製品を味わいます。",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-1002"
+     },
+     "activity_id": "ACT-1002",
+     "answer": "道の駅象潟「ねむの丘」展望温泉「眺海の湯」がいいです",
+     "area": "象潟・中島台",
+     "detail": null,
+     "duration": "約1時間30分",
+     "label": "道の駅象潟「ねむの丘」展望温泉「眺海の湯」",
+     "reason": "温泉・ひと休みに関心のある方へ、眺海の湯で温泉に入ります。",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0214"
+     },
+     "activity_id": "ACT-0214",
+     "answer": "丸池様・牛渡川 周辺散策がいいです",
+     "area": "遊佐（吹浦・丸池様）",
+     "detail": null,
+     "duration": "30〜45分",
+     "label": "丸池様・牛渡川 周辺散策",
+     "reason": "サケの遡上の見ごろに、丸池様と牛渡川のほとりを歩きます。",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": "experience_more",
+      "items": null,
+      "key": null,
+      "kind": "chip",
+      "reason": null,
+      "slot": null,
+      "value": null
+     },
+     "activity_id": null,
+     "answer": "ほかの候補を見せてください",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "ほかの候補を見る",
+     "skip": false,
+     "value_id": null
+    }
+   ],
+   "text": "この時期は、歴史・信仰・祭りの多くが季節外です。いまの時期に楽しめる過ごし方を選びました。どれが気になりますか？"
+  },
+  "season_out": [
+   "faith_history"
+  ]
+ },
+ "48": {
+  "kind": "options",
+  "liked": [],
+  "option_ids": [
+   "ACT-0106",
+   "ACT-1002",
+   "ACT-0216"
+  ],
+  "question": {
+   "candidate_id": null,
+   "free_text": false,
+   "key": "experience",
+   "kind": "experience",
+   "lead": "",
+   "max_choices": null,
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0106"
+     },
+     "activity_id": "ACT-0106",
+     "answer": "元滝伏流水 散策がいいです",
+     "area": "象潟・中島台",
+     "detail": null,
+     "duration": "30分〜1時間",
+     "label": "元滝伏流水 散策",
+     "reason": "紅葉の見ごろに、遊歩道を歩いて元滝伏流水へ向かいます。",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-1002"
+     },
+     "activity_id": "ACT-1002",
+     "answer": "道の駅象潟「ねむの丘」展望温泉「眺海の湯」がいいです",
+     "area": "象潟・中島台",
+     "detail": null,
+     "duration": "約1時間30分",
+     "label": "道の駅象潟「ねむの丘」展望温泉「眺海の湯」",
+     "reason": "温泉・ひと休みに関心のある方へ、眺海の湯で温泉に入ります。",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0216"
+     },
+     "activity_id": "ACT-0216",
+     "answer": "象潟・九十九島 周遊がいいです",
+     "area": "象潟・中島台",
+     "detail": null,
+     "duration": "1〜3時間",
+     "label": "象潟・九十九島 周遊",
+     "reason": "湿原・森・花に関心のある方へ、象潟の田園を徒歩や自転車で巡ります。",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": "experience_more",
+      "items": null,
+      "key": null,
+      "kind": "chip",
+      "reason": null,
+      "slot": null,
+      "value": null
+     },
+     "activity_id": null,
+     "answer": "ほかの候補を見せてください",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "ほかの候補を見る",
+     "skip": false,
+     "value_id": null
+    }
+   ],
+   "text": "象潟なら、こんな過ごし方があります。どれが気になりますか？"
+  },
+  "season_out": []
+ },
+ "5": {
+  "kind": "options",
+  "liked": [],
+  "option_ids": [
+   "ACT-0703",
+   "ACT-0904",
+   "ACT-1002"
+  ],
+  "question": {
+   "candidate_id": null,
+   "free_text": false,
+   "key": "experience",
+   "kind": "experience",
+   "lead": "",
+   "max_choices": null,
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0703"
+     },
+     "activity_id": "ACT-0703",
+     "answer": "乗馬体験（ゆり高原ホースパーク）がいいです",
+     "area": "本荘・西目・由利原",
+     "detail": null,
+     "duration": "20分〜1時間",
+     "label": "乗馬体験（ゆり高原ホースパーク）",
+     "reason": "紅葉の見ごろに、ゆり高原ホースパークで乗馬を体験します。",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0904"
+     },
+     "activity_id": "ACT-0904",
+     "answer": "秋田県営 鉾立ビジターセンターの見学がいいです",
+     "area": "鉾立・ブルーライン（山上）",
+     "detail": null,
+     "duration": "30分〜1時間",
+     "label": "秋田県営 鉾立ビジターセンターの見学",
+     "reason": "紅葉の見ごろに、鉾立ビジターセンターの展示を見学します。",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-1002"
+     },
+     "activity_id": "ACT-1002",
+     "answer": "道の駅象潟「ねむの丘」展望温泉「眺海の湯」がいいです",
+     "area": "象潟・中島台",
+     "detail": null,
+     "duration": "約1時間30分",
+     "label": "道の駅象潟「ねむの丘」展望温泉「眺海の湯」",
+     "reason": "温泉・ひと休みに関心のある方へ、眺海の湯で温泉に入ります。",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": "experience_more",
+      "items": null,
+      "key": null,
+      "kind": "chip",
+      "reason": null,
+      "slot": null,
+      "value": null
+     },
+     "activity_id": null,
+     "answer": "ほかの候補を見せてください",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "ほかの候補を見る",
+     "skip": false,
+     "value_id": null
+    }
+   ],
+   "text": "いまの時期に合いそうな過ごし方を選びました。どれが気になりますか？"
+  },
+  "season_out": []
+ },
+ "53": {
+  "kind": "options",
+  "liked": [],
+  "option_ids": [
+   "ACT-1002",
+   "ACT-0216",
+   "ACT-0704"
+  ],
+  "question": {
+   "candidate_id": null,
+   "free_text": false,
+   "key": "experience",
+   "kind": "experience",
+   "lead": "",
+   "max_choices": null,
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-1002"
+     },
+     "activity_id": "ACT-1002",
+     "answer": "道の駅象潟「ねむの丘」展望温泉「眺海の湯」がいいです",
+     "area": "象潟・中島台",
+     "detail": null,
+     "duration": "約1時間30分",
+     "label": "道の駅象潟「ねむの丘」展望温泉「眺海の湯」",
+     "reason": "温泉・ひと休みに関心のある方へ、眺海の湯で温泉に入ります。",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0216"
+     },
+     "activity_id": "ACT-0216",
+     "answer": "象潟・九十九島 周遊がいいです",
+     "area": "象潟・中島台",
+     "detail": null,
+     "duration": "1〜3時間",
+     "label": "象潟・九十九島 周遊",
+     "reason": "新緑の見ごろに、象潟の田園を徒歩や自転車で巡ります。",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0704"
+     },
+     "activity_id": "ACT-0704",
+     "answer": "経産牛畜産プログラム（株式会社ロンド）がいいです",
+     "area": "象潟・中島台",
+     "detail": null,
+     "duration": "1〜3時間",
+     "label": "経産牛畜産プログラム（株式会社ロンド）",
+     "reason": "食・酒・牧場に関心のある方へ、牛とのふれあいを体験します。",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": "experience_more",
+      "items": null,
+      "key": null,
+      "kind": "chip",
+      "reason": null,
+      "slot": null,
+      "value": null
+     },
+     "activity_id": null,
+     "answer": "ほかの候補を見せてください",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "ほかの候補を見る",
+     "skip": false,
+     "value_id": null
+    }
+   ],
+   "text": "象潟なら、こんな過ごし方があります。どれが気になりますか？"
+  },
+  "season_out": []
+ },
+ "763": {
+  "kind": "options",
+  "liked": [
+   "food",
+   "drive_cycle",
+   "water"
+  ],
+  "option_ids": [
+   "ACT-0701",
+   "ACT-0601",
+   "ACT-0106"
+  ],
+  "question": {
+   "candidate_id": null,
+   "free_text": false,
+   "key": "experience",
+   "kind": "experience",
+   "lead": "",
+   "max_choices": null,
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0701"
+     },
+     "activity_id": "ACT-0701",
+     "answer": "土田牧場がいいです",
+     "area": "仁賀保・金浦",
+     "detail": null,
+     "duration": "1〜3時間",
+     "label": "土田牧場",
+     "reason": "紅葉の見ごろに、土田牧場で乳製品を味わいます。",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0601"
+     },
+     "activity_id": "ACT-0601",
+     "answer": "遊佐町の無料レンタサイクルがいいです",
+     "area": "遊佐（吹浦・丸池様）",
+     "detail": null,
+     "duration": "1〜3時間",
+     "label": "遊佐町の無料レンタサイクル",
+     "reason": "紅葉の見ごろに、遊佐町で普通タイプの自転車を借りて走ります。",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0106"
+     },
+     "activity_id": "ACT-0106",
+     "answer": "元滝伏流水 散策がいいです",
+     "area": "象潟・中島台",
+     "detail": null,
+     "duration": "30分〜1時間",
+     "label": "元滝伏流水 散策",
+     "reason": "紅葉の見ごろに、遊歩道を歩いて元滝伏流水へ向かいます。",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": "experience_more",
+      "items": null,
+      "key": null,
+      "kind": "chip",
+      "reason": null,
+      "slot": null,
+      "value": null
+     },
+     "activity_id": null,
+     "answer": "ほかの候補を見せてください",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "ほかの候補を見る",
+     "skip": false,
+     "value_id": null
+    }
+   ],
+   "text": "滝・湧水・海がお好きと伺ったので、合いそうな過ごし方を選びました。どれが気になりますか？"
+  },
+  "season_out": []
+ },
+ "three_liked_tags:en": {
+  "kind": "options",
+  "liked": [
+   "drive_cycle",
+   "wetland_forest",
+   "faith_history",
+   "food"
+  ],
+  "option_ids": [
+   "ACT-0601",
+   "ACT-0205",
+   "ACT-0802"
+  ],
+  "question": {
+   "candidate_id": null,
+   "free_text": false,
+   "key": "experience",
+   "kind": "experience",
+   "lead": "",
+   "max_choices": null,
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0601"
+     },
+     "activity_id": "ACT-0601",
+     "answer": "Yuza Free Bicycle Rental, please",
+     "area": "Yuza (Fukura & Maruike-sama)",
+     "detail": null,
+     "duration": "1–3 h",
+     "label": "Yuza Free Bicycle Rental",
+     "reason": "For an interest in driving & cycling: Ride a standard rental bicycle in Yuza.",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0205"
+     },
+     "activity_id": "ACT-0205",
+     "answer": "Shishigahana Wetland and Nakajimadai Self-Guided Walk, please",
+     "area": "Kisakata & Nakajimadai",
+     "detail": null,
+     "duration": "2 h 20 min–3 h",
+     "label": "Shishigahana Wetland and Nakajimadai Self-Guided Walk",
+     "reason": "For only-here moments: Follow boardwalks and trails to Agariko Daio and Chokai marimo.",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0802"
+     },
+     "activity_id": "ACT-0802",
+     "answer": "Moriko Omonoimi Shrine and Takizawa Pilgrimage Footpath, please",
+     "area": "Honjo, Nishime & Yurihara",
+     "detail": null,
+     "duration": "under 1 h",
+     "label": "Moriko Omonoimi Shrine and Takizawa Pilgrimage Footpath",
+     "reason": "For only-here moments: Walk the approach and viewpoint at Moriko Omonoimi Shrine.",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": "experience_more",
+      "items": null,
+      "key": null,
+      "kind": "chip",
+      "reason": null,
+      "slot": null,
+      "value": null
+     },
+     "activity_id": null,
+     "answer": "Show me other options",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Show other options",
+     "skip": false,
+     "value_id": null
+    }
+   ],
+   "text": "Here are ways to spend the day with only-here moments in mind. Which appeals to you?"
+  },
+  "season_out": []
+ },
+ "three_liked_tags:ja": {
+  "kind": "options",
+  "liked": [
+   "drive_cycle",
+   "wetland_forest",
+   "faith_history",
+   "food"
+  ],
+  "option_ids": [
+   "ACT-0601",
+   "ACT-0205",
+   "ACT-0802"
+  ],
+  "question": {
+   "candidate_id": null,
+   "free_text": false,
+   "key": "experience",
+   "kind": "experience",
+   "lead": "",
+   "max_choices": null,
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0601"
+     },
+     "activity_id": "ACT-0601",
+     "answer": "遊佐町の無料レンタサイクルがいいです",
+     "area": "遊佐（吹浦・丸池様）",
+     "detail": null,
+     "duration": "1〜3時間",
+     "label": "遊佐町の無料レンタサイクル",
+     "reason": "ドライブ・自転車に関心のある方へ、遊佐町で普通タイプの自転車を借りて走ります。",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0205"
+     },
+     "activity_id": "ACT-0205",
+     "answer": "獅子ヶ鼻湿原・中島台レクリエーションの森 自力散策がいいです",
+     "area": "象潟・中島台",
+     "detail": null,
+     "duration": "2時間20分〜3時間",
+     "label": "獅子ヶ鼻湿原・中島台レクリエーションの森 自力散策",
+     "reason": "「ここだけの体験」を大事にする方へ、木道と遊歩道であがりこ大王と鳥海マリモを巡ります。",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "focus",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "ACT-0802"
+     },
+     "activity_id": "ACT-0802",
+     "answer": "森子大物忌神社・滝沢口登拝道のフットパスがいいです",
+     "area": "本荘・西目・由利原",
+     "detail": null,
+     "duration": "1時間未満",
+     "label": "森子大物忌神社・滝沢口登拝道のフットパス",
+     "reason": "「ここだけの体験」を大事にする方へ、森子大物忌神社の参道と展望所を歩きます。",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": "experience_more",
+      "items": null,
+      "key": null,
+      "kind": "chip",
+      "reason": null,
+      "slot": null,
+      "value": null
+     },
+     "activity_id": null,
+     "answer": "ほかの候補を見せてください",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "ほかの候補を見る",
+     "skip": false,
+     "value_id": null
+    }
+   ],
+   "text": "ここだけの体験を大事にした過ごし方を選びました。どれが気になりますか？"
+  },
+  "season_out": []
+ }
+}

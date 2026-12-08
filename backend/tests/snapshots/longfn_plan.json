@@ -1,0 +1,8276 @@
+{
+ "1": {
+  "addon_offer": null,
+  "area": {
+   "id": "yuza",
+   "name": "遊佐（吹浦・丸池様）"
+  },
+  "assumptions": [
+   {
+    "inferred": false,
+    "key": "visit_date",
+    "label": "日付",
+    "options": [
+     {
+      "label": "今日（10/26）",
+      "value": "2026-10-26"
+     },
+     {
+      "label": "明日（10/27）",
+      "value": "2026-10-27"
+     },
+     {
+      "label": "今度の土曜（10/31）",
+      "value": "2026-10-31"
+     },
+     {
+      "label": "今度の日曜（11/1）",
+      "value": "2026-11-01"
+     }
+    ],
+    "value_label": "1月29日（金）"
+   },
+   {
+    "inferred": false,
+    "key": "start_time",
+    "label": "出発",
+    "options": [
+     {
+      "label": "9:00",
+      "value": "9:00"
+     },
+     {
+      "label": "10:00",
+      "value": "10:00"
+     },
+     {
+      "label": "11:00",
+      "value": "11:00"
+     },
+     {
+      "label": "13:00",
+      "value": "13:00"
+     },
+     {
+      "label": "14:00",
+      "value": "14:00"
+     },
+     {
+      "label": "15:00",
+      "value": "15:00"
+     }
+    ],
+    "value_label": "9:00"
+   },
+   {
+    "inferred": false,
+    "key": "end_time",
+    "label": "終了",
+    "options": [
+     {
+      "label": "12:00",
+      "value": "12:00"
+     },
+     {
+      "label": "13:00",
+      "value": "13:00"
+     },
+     {
+      "label": "15:00",
+      "value": "15:00"
+     },
+     {
+      "label": "16:00",
+      "value": "16:00"
+     },
+     {
+      "label": "日の入り",
+      "value": "sunset"
+     }
+    ],
+    "value_label": "16:57（日の入り）まで"
+   },
+   {
+    "inferred": false,
+    "key": "party_size",
+    "label": "人数",
+    "options": [
+     {
+      "label": "1人",
+      "value": "1"
+     },
+     {
+      "label": "2人",
+      "value": "2"
+     },
+     {
+      "label": "3人",
+      "value": "3"
+     },
+     {
+      "label": "4人",
+      "value": "4"
+     },
+     {
+      "label": "5人",
+      "value": "5"
+     },
+     {
+      "label": "6人",
+      "value": "6"
+     }
+    ],
+    "value_label": "1人"
+   },
+   {
+    "inferred": true,
+    "key": "youngest",
+    "label": "同行者",
+    "options": [
+     {
+      "label": "大人のみ",
+      "value": "none"
+     },
+     {
+      "label": "未就学の子ども",
+      "value": "preschool"
+     },
+     {
+      "label": "小学1〜3年生",
+      "value": "elementary_low"
+     },
+     {
+      "label": "小学4〜6年生",
+      "value": "elementary_high"
+     },
+     {
+      "label": "中学生以上の子ども",
+      "value": "junior_high_plus"
+     }
+    ],
+    "value_label": "大人のみ"
+   },
+   {
+    "inferred": false,
+    "key": "has_car",
+    "label": "車",
+    "options": [
+     {
+      "label": "車あり",
+      "value": "true"
+     },
+     {
+      "label": "車なし",
+      "value": "false"
+     }
+    ],
+    "value_label": "車あり"
+   },
+   {
+    "inferred": true,
+    "key": "effort",
+    "label": "体力",
+    "options": [
+     {
+      "label": "らく（木道や遊歩道を1〜2時間）",
+      "value": "easy"
+     },
+     {
+      "label": "ふつう（山道を3〜5時間）",
+      "value": "normal"
+     },
+     {
+      "label": "しっかり（6時間以上の登山）",
+      "value": "hard"
+     }
+    ],
+    "value_label": "ふつう（山道を3〜5時間）"
+   },
+   {
+    "inferred": false,
+    "key": "interest",
+    "label": "関心",
+    "options": [
+     {
+      "label": "山歩き・登山",
+      "value": "mountain"
+     },
+     {
+      "label": "湿原・森・花",
+      "value": "wetland_forest"
+     },
+     {
+      "label": "滝・湧水・海",
+      "value": "water"
+     },
+     {
+      "label": "歴史・信仰・祭り",
+      "value": "faith_history"
+     },
+     {
+      "label": "食・酒・牧場",
+      "value": "food"
+     },
+     {
+      "label": "温泉・ひと休み",
+      "value": "onsen"
+     },
+     {
+      "label": "雪あそび",
+      "value": "snow"
+     },
+     {
+      "label": "ドライブ・自転車",
+      "value": "drive_cycle"
+     }
+    ],
+    "value_label": "温泉・ひと休み（控える: 山歩き・登山）"
+   },
+   {
+    "inferred": false,
+    "key": "weather",
+    "label": "天気",
+    "options": [],
+    "value_label": "予報はまだ出ていません"
+   }
+  ],
+  "can_undo": false,
+  "change_note": null,
+  "chips": [
+   {
+    "id": "easier",
+    "label": "もっと楽に"
+   },
+   {
+    "id": "no_car",
+    "label": "車なしで"
+   },
+   {
+    "id": "other_area",
+    "label": "ほかの地域で"
+   }
+  ],
+  "date": "datetime.date(2027, 1, 29)",
+  "date_chips": [],
+  "day_checks": [
+   {
+    "applies_to": [],
+    "collapsed": false,
+    "do": "近くなったら、気象庁の予報を確認してください",
+    "level": "check",
+    "link": {
+     "label": "天気予報 山形県（気象庁）",
+     "url": "https://www.jma.go.jp/bosai/forecast/#area_type=offices&area_code=060000"
+    },
+    "merged_rule_ids": [],
+    "rule_id": "DAY-CHECK-FORECAST",
+    "what": "この日の天気予報は、まだ出ていません",
+    "why": ""
+   }
+  ],
+  "decisions": [
+   {
+    "key": "weather",
+    "text": "1月29日（金）は予報がまだ無いので、晴れの前提で組みます。当日の確認に予報を入れます"
+   },
+   {
+    "key": "safety",
+    "text": "警報・火山・クマの出没を確かめました：警報は取得できませんでした（当日の確認に入れます）・火山情報は取得できませんでした（当日の確認に入れます）"
+   },
+   {
+    "key": "conditions",
+    "text": "条件：1人・大人のみ・車あり・体力ふつう。"
+   },
+   {
+    "key": "area",
+    "text": "関心は温泉・ひと休み。候補の地域のうち遊佐（吹浦・丸池様）で関心と条件に合う体験を組めました"
+   },
+   {
+    "key": "excluded",
+    "text": "入れなかった体験の主な理由：宿泊を伴う体験のため、1日プランには入れていません。このプランは日帰りの1日分だけを組むためです／積雪期の屋外の行程に、1人で参加する予定になっています。遊佐鳥海観光協会と県が、単独行動を避け複数で行動するよう呼びかけているためです"
+   },
+   {
+    "key": "placed",
+    "text": "2 件を 10:10〜14:50 に並べました。昼食を 11:30 に入れました"
+   }
+  ],
+  "departure": {
+   "label": "道の駅清水の里・鳥海郷",
+   "time": "9:00",
+   "travel_estimated": false,
+   "travel_minutes": 70
+  },
+  "dismissed_items": [],
+  "edit_result": null,
+  "excluded": [
+   {
+    "activity_id": "ACT-1013",
+    "alternatives": [],
+    "reason": {
+     "level": "stop",
+     "rule_id": "PLAN-STAY",
+     "text": "宿泊を伴う体験のため、1日プランには入れていません。このプランは日帰りの1日分だけを組むためです"
+    },
+    "title": "仁賀保高原キャンプ場"
+   },
+   {
+    "activity_id": "ACT-0106",
+    "alternatives": [],
+    "reason": {
+     "level": "stop",
+     "rule_id": "GATE-SOLO-3",
+     "text": "積雪期の屋外の行程に、1人で参加する予定になっています。遊佐鳥海観光協会と県が、単独行動を避け複数で行動するよう呼びかけているためです"
+    },
+    "title": "元滝伏流水 散策"
+   },
+   {
+    "activity_id": "ACT-0501",
+    "alternatives": [],
+    "reason": {
+     "level": "stop",
+     "rule_id": "GATE-SOLO-3",
+     "text": "積雪期の屋外の行程に、1人で参加する予定になっています。遊佐鳥海観光協会と県が、単独行動を避け複数で行動するよう呼びかけているためです"
+    },
+    "title": "鳥海高原矢島スキー場"
+   },
+   {
+    "activity_id": "ACT-0508",
+    "alternatives": [],
+    "reason": {
+     "level": "stop",
+     "rule_id": "GATE-SOLO-3",
+     "text": "積雪期の屋外の行程に、1人で参加する予定になっています。遊佐鳥海観光協会と県が、単独行動を避け複数で行動するよう呼びかけているためです"
+    },
+    "title": "スノートレッキング体験（法体の滝・百宅／ホテルまさか）"
+   },
+   {
+    "activity_id": "ACT-0509",
+    "alternatives": [],
+    "reason": {
+     "level": "stop",
+     "rule_id": "GATE-SOLO-3",
+     "text": "積雪期の屋外の行程に、1人で参加する予定になっています。遊佐鳥海観光協会と県が、単独行動を避け複数で行動するよう呼びかけているためです"
+    },
+    "title": "ふれあいロッジ「スノーモビルランド」"
+   }
+  ],
+  "first_ok": false,
+  "mode": "fair",
+  "notes": [
+   "冬期閉鎖のため、鉾立・大平（5合目）方面の体験は入れていません"
+  ],
+  "plan_state": {
+   "asked": [
+    "has_car",
+    "values",
+    "voi",
+    "effort",
+    "voi",
+    "agentq",
+    "intake_done"
+   ],
+   "avoid_previous": null,
+   "child_count": null,
+   "chosen_values": [],
+   "conditions": {
+    "effort": {
+     "status": "default",
+     "value": "normal"
+    },
+    "end_time": {
+     "status": "confirmed",
+     "value": 1200
+    },
+    "has_75plus": {
+     "status": "default",
+     "value": false
+    },
+    "has_car": {
+     "status": "confirmed",
+     "value": true
+    },
+    "party_size": {
+     "status": "confirmed",
+     "value": 1
+    },
+    "pets": {
+     "status": "default",
+     "value": false
+    },
+    "start_time": {
+     "status": "confirmed",
+     "value": 540
+    },
+    "visit_date": {
+     "status": "confirmed",
+     "value": "datetime.date(2027, 1, 29)"
+    },
+    "wheelchair": {
+     "status": "default",
+     "value": false
+    },
+    "youngest": {
+     "status": "default",
+     "value": "none"
+    }
+   },
+   "day": {
+    "addon": null,
+    "counts": {},
+    "edit_area": null,
+    "edit_protected": null,
+    "evening_until": null,
+    "include": {},
+    "lunch_near": null,
+    "lunch_packed": false,
+    "lunch_position": null,
+    "lunch_search_extra": 0,
+    "lunch_skip": false,
+    "lunch_spot": null,
+    "pace": null,
+    "period_tags": {},
+    "want_tags": []
+   },
+   "destination": null,
+   "difficulty_cap": null,
+   "dismissed": [],
+   "edits": [],
+   "excluded_areas": [],
+   "focus": null,
+   "history": [],
+   "intake": true,
+   "interests": {
+    "mountain": {
+     "avoid": true,
+     "evidence": null,
+     "mean": 1.0,
+     "n": 2.0,
+     "status": "confirmed"
+    },
+    "onsen": {
+     "avoid": false,
+     "evidence": null,
+     "mean": 2.0,
+     "n": 1.0,
+     "status": "confirmed"
+    }
+   },
+   "learned": {},
+   "origin": {
+    "kind": "station",
+    "label": "道の駅清水の里・鳥海郷",
+    "lat": 39.1092735,
+    "lon": 140.291903,
+    "ref": "ORG-0008",
+    "return_trip": true,
+    "status": "confirmed"
+   },
+   "peak_first": null,
+   "pending_date_choices": [],
+   "pinned": {},
+   "previous_activities": [],
+   "prompted_avoid": [],
+   "prompted_time": false,
+   "values": {},
+   "version": 1,
+   "weather_mode": "auto",
+   "weather_sig": "19fb4f6d6d4d"
+  },
+  "proposal_no": 1,
+  "proposal_note": "",
+  "question": null,
+  "question_candidates": [],
+  "return_leg": {
+   "label": "道の駅清水の里・鳥海郷",
+   "time": "15:55",
+   "travel_estimated": false,
+   "travel_minutes": 65
+  },
+  "slots": [
+   {
+    "access_notes": [],
+    "activity_id": "ACT-0809",
+    "after_sunset": false,
+    "duration_label": "30分〜1時間",
+    "end": "11:10",
+    "experience": "旧青山本邸の展示を見学します。ニシン漁で成功した青山留吉の生涯を知ることができます。",
+    "free_minutes": null,
+    "free_note": null,
+    "interest_label": "歴史・信仰・祭り",
+    "kind": "activity",
+    "links": [
+     {
+      "label": "遊佐鳥海観光協会「旧青山本邸」",
+      "url": "https://www.yuzachokai.jp/spot/kyuaoyamahontei/"
+     }
+    ],
+    "lunch": null,
+    "maps_url": "https://www.google.com/maps/search/?api=1&query=38.999815,139.849623",
+    "no": 1,
+    "notices": [],
+    "order_in_slot": 1,
+    "pinned": false,
+    "point": {
+     "label": "旧青山本邸",
+     "lat": 38.999815,
+     "lon": 139.849623
+    },
+    "reason": {
+     "clauses": [
+      "温泉・ひと休みのほかに、この地域ならではの体験を1つ"
+     ],
+     "code": "variety",
+     "codes": [
+      "variety"
+     ],
+     "fits": [],
+     "text": "温泉・ひと休みのほかに、この地域ならではの体験を1つ"
+    },
+    "slot": "morning",
+    "span": 1,
+    "start": "10:10",
+    "title": "旧青山本邸の見学",
+    "tozan": null,
+    "travel_estimated": false,
+    "travel_minutes": 70,
+    "value_tags": {
+     "learn": 2,
+     "local": 1,
+     "move": 0,
+     "rest": 0,
+     "unique": 0,
+     "view": 0
+    },
+    "verdict": "ok"
+   },
+   {
+    "access_notes": [],
+    "activity_id": null,
+    "after_sunset": false,
+    "duration_label": null,
+    "end": "12:30",
+    "experience": null,
+    "free_minutes": null,
+    "free_note": null,
+    "interest_label": null,
+    "kind": "lunch",
+    "links": [],
+    "lunch": {
+     "checks": [],
+     "closed": null,
+     "experience": "温泉と個室休憩を食事と組み合わせた日帰りプランでひと息つけます。",
+     "food": "日帰りプランの食事（入浴＋食事＋個室休憩10:00〜15:00。利用条件は要確認）",
+     "hours": "10:00〜15:00",
+     "kind_label": "温泉施設",
+     "links": [
+      {
+       "label": "公式サイト",
+       "url": "https://yamagata-yurari.com/"
+      }
+     ],
+     "name": "鳥海温泉 遊楽里（日帰りプラン）",
+     "near_label": null,
+     "options": [],
+     "packed": false,
+     "position": "between",
+     "spot_id": "LUNCH-0005"
+    },
+    "maps_url": "https://www.google.com/maps/search/?api=1&query=39.066578,139.874936",
+    "no": 2,
+    "notices": [],
+    "order_in_slot": 1,
+    "pinned": false,
+    "point": {
+     "label": "鳥海温泉 遊楽里（日帰りプラン）",
+     "lat": 39.066578,
+     "lon": 139.874936
+    },
+    "reason": null,
+    "slot": "lunch",
+    "span": 1,
+    "start": "11:30",
+    "title": "鳥海温泉 遊楽里（日帰りプラン）",
+    "tozan": null,
+    "travel_estimated": false,
+    "travel_minutes": 10,
+    "value_tags": null,
+    "verdict": null
+   },
+   {
+    "access_notes": [],
+    "activity_id": "ACT-1001",
+    "after_sunset": false,
+    "duration_label": "1〜2時間",
+    "end": "14:50",
+    "experience": "あぽん西浜で温泉に入ります。施設前には足湯もあります。",
+    "free_minutes": null,
+    "free_note": null,
+    "interest_label": "温泉・ひと休み",
+    "kind": "activity",
+    "links": [
+     {
+      "label": "遊佐鳥海観光協会「日帰り温泉」",
+      "url": "https://www.yuzachokai.jp/spot/yuzanoonsen/"
+     }
+    ],
+    "lunch": null,
+    "maps_url": "https://www.google.com/maps/search/?api=1&query=39.06606,139.874735",
+    "no": 3,
+    "notices": [
+     {
+      "applies_to": [],
+      "collapsed": false,
+      "do": "出かける前に、施設・事業者に営業日を確認してください",
+      "level": "check",
+      "link": null,
+      "merged_rule_ids": [],
+      "rule_id": "PLAN-HOURS-UNPARSED",
+      "what": "営業日・営業時間に、決まった形で読めない条件があります",
+      "why": "第4月曜は変動あり"
+     }
+    ],
+    "order_in_slot": 1,
+    "pinned": false,
+    "point": {
+     "label": "鳥海温泉保養センター あぽん西浜",
+     "lat": 39.06606,
+     "lon": 139.874735
+    },
+    "reason": {
+     "clauses": [
+      "温泉・ひと休みがお好きとのことなので",
+      "歩いたあとの午後の締めに"
+     ],
+     "code": "interest",
+     "codes": [
+      "interest",
+      "afternoon"
+     ],
+     "fits": [
+      {
+       "key": "onsen",
+       "label": "温泉・ひと休み"
+      }
+     ],
+     "text": "温泉・ひと休みがお好きとのことなので。歩いたあとの午後の締めに"
+    },
+    "slot": "afternoon",
+    "span": 1,
+    "start": "12:50",
+    "title": "鳥海温泉保養センター あぽん西浜 日帰り入浴",
+    "tozan": null,
+    "travel_estimated": false,
+    "travel_minutes": 0,
+    "value_tags": {
+     "learn": 0,
+     "local": 0,
+     "move": 0,
+     "rest": 2,
+     "unique": 0,
+     "view": 0
+    },
+    "verdict": "ok"
+   }
+  ],
+  "snapshot_id": null,
+  "status": "ok",
+  "suggest_new_conversation": false,
+  "sunset": null,
+  "theme": null,
+  "time_chips": [],
+  "travel_note": "移動時間は道路の距離からの目安です。通行止め・季節閉鎖・クマの出没は当日に確認してください。",
+  "undo_proposal_no": null,
+  "weather": {
+   "available": false,
+   "fetched_at": "datetime.datetime(2026, 10, 26, 10, 0, tzinfo=zoneinfo.ZoneInfo(key='Asia/Tokyo'))",
+   "issued_at": null,
+   "note": "予報はまだ出ていません",
+   "pop": null,
+   "rainy": false,
+   "source": "気象庁",
+   "temp_max": null,
+   "text": null
+  },
+  "weekday_ja": "金"
+ },
+ "13": {
+  "addon_offer": null,
+  "area": null,
+  "assumptions": [
+   {
+    "inferred": false,
+    "key": "visit_date",
+    "label": "Date",
+    "options": [
+     {
+      "label": "Today 10/26",
+      "value": "2026-10-26"
+     },
+     {
+      "label": "Tomorrow 10/27",
+      "value": "2026-10-27"
+     },
+     {
+      "label": "Sat 10/31",
+      "value": "2026-10-31"
+     },
+     {
+      "label": "Sun 11/1",
+      "value": "2026-11-01"
+     }
+    ],
+    "value_label": "Wed, Oct 21"
+   },
+   {
+    "inferred": false,
+    "key": "start_time",
+    "label": "Start",
+    "options": [
+     {
+      "label": "9:00",
+      "value": "9:00"
+     },
+     {
+      "label": "10:00",
+      "value": "10:00"
+     },
+     {
+      "label": "11:00",
+      "value": "11:00"
+     },
+     {
+      "label": "13:00",
+      "value": "13:00"
+     },
+     {
+      "label": "14:00",
+      "value": "14:00"
+     },
+     {
+      "label": "15:00",
+      "value": "15:00"
+     }
+    ],
+    "value_label": "13:00"
+   },
+   {
+    "inferred": true,
+    "key": "end_time",
+    "label": "End",
+    "options": [
+     {
+      "label": "12:00",
+      "value": "12:00"
+     },
+     {
+      "label": "13:00",
+      "value": "13:00"
+     },
+     {
+      "label": "15:00",
+      "value": "15:00"
+     },
+     {
+      "label": "16:00",
+      "value": "16:00"
+     },
+     {
+      "label": "Sunset",
+      "value": "sunset"
+     }
+    ],
+    "value_label": "until 16:54 (sunset)"
+   },
+   {
+    "inferred": false,
+    "key": "party_size",
+    "label": "People",
+    "options": [
+     {
+      "label": "1",
+      "value": "1"
+     },
+     {
+      "label": "2",
+      "value": "2"
+     },
+     {
+      "label": "3",
+      "value": "3"
+     },
+     {
+      "label": "4",
+      "value": "4"
+     },
+     {
+      "label": "5",
+      "value": "5"
+     },
+     {
+      "label": "6",
+      "value": "6"
+     }
+    ],
+    "value_label": "2"
+   },
+   {
+    "inferred": true,
+    "key": "youngest",
+    "label": "Group",
+    "options": [
+     {
+      "label": "Adults only",
+      "value": "none"
+     },
+     {
+      "label": "Preschool children",
+      "value": "preschool"
+     },
+     {
+      "label": "Grades 1–3",
+      "value": "elementary_low"
+     },
+     {
+      "label": "Grades 4–6",
+      "value": "elementary_high"
+     },
+     {
+      "label": "Children 12+",
+      "value": "junior_high_plus"
+     }
+    ],
+    "value_label": "Adults only"
+   },
+   {
+    "inferred": false,
+    "key": "has_car",
+    "label": "Car",
+    "options": [
+     {
+      "label": "With car",
+      "value": "true"
+     },
+     {
+      "label": "No car",
+      "value": "false"
+     }
+    ],
+    "value_label": "With car"
+   },
+   {
+    "inferred": true,
+    "key": "effort",
+    "label": "Fitness",
+    "options": [
+     {
+      "label": "Easy (1–2 h on boardwalks and trails)",
+      "value": "easy"
+     },
+     {
+      "label": "Normal (3–5 h on mountain paths)",
+      "value": "normal"
+     },
+     {
+      "label": "Active (6+ h mountain climbing)",
+      "value": "hard"
+     }
+    ],
+    "value_label": "Normal (3–5 h on mountain paths)"
+   },
+   {
+    "inferred": false,
+    "key": "interest",
+    "label": "Interests",
+    "options": [
+     {
+      "label": "Hiking & climbing",
+      "value": "mountain"
+     },
+     {
+      "label": "Wetlands, forests & flowers",
+      "value": "wetland_forest"
+     },
+     {
+      "label": "Waterfalls, springs & sea",
+      "value": "water"
+     },
+     {
+      "label": "History, faith & festivals",
+      "value": "faith_history"
+     },
+     {
+      "label": "Food, sake & farms",
+      "value": "food"
+     },
+     {
+      "label": "Hot springs & rest",
+      "value": "onsen"
+     },
+     {
+      "label": "Snow play",
+      "value": "snow"
+     },
+     {
+      "label": "Driving & cycling",
+      "value": "drive_cycle"
+     }
+    ],
+    "value_label": "Hiking & climbing"
+   }
+  ],
+  "can_undo": false,
+  "change_note": null,
+  "chips": [],
+  "date": null,
+  "date_chips": [
+   {
+    "date": "datetime.date(2026, 10, 26)",
+    "id": "date:2026-10-26",
+    "label": "Today 10/26"
+   },
+   {
+    "date": "datetime.date(2026, 10, 27)",
+    "id": "date:2026-10-27",
+    "label": "Tomorrow 10/27"
+   },
+   {
+    "date": "datetime.date(2026, 10, 31)",
+    "id": "date:2026-10-31",
+    "label": "Sat 10/31"
+   },
+   {
+    "date": "datetime.date(2026, 11, 1)",
+    "id": "date:2026-11-01",
+    "label": "Sun 11/1"
+   }
+  ],
+  "day_checks": [],
+  "decisions": [],
+  "departure": null,
+  "dismissed_items": [],
+  "edit_result": null,
+  "excluded": [],
+  "first_ok": false,
+  "mode": "fair",
+  "notes": [
+   "“Mount Chokai Early Spring Snowshoe Trek” it is. That date has passed. Please choose another date"
+  ],
+  "plan_state": {
+   "asked": [],
+   "avoid_previous": null,
+   "child_count": null,
+   "chosen_values": [],
+   "conditions": {
+    "effort": {
+     "status": "default",
+     "value": "normal"
+    },
+    "end_time": {
+     "status": "default",
+     "value": null
+    },
+    "has_75plus": {
+     "status": "default",
+     "value": false
+    },
+    "has_car": {
+     "status": "confirmed",
+     "value": true
+    },
+    "party_size": {
+     "status": "confirmed",
+     "value": 2
+    },
+    "pets": {
+     "status": "default",
+     "value": false
+    },
+    "start_time": {
+     "status": "confirmed",
+     "value": 780
+    },
+    "visit_date": {
+     "status": "confirmed",
+     "value": "datetime.date(2026, 10, 21)"
+    },
+    "wheelchair": {
+     "status": "default",
+     "value": false
+    },
+    "youngest": {
+     "status": "default",
+     "value": "none"
+    }
+   },
+   "day": {
+    "addon": null,
+    "counts": {},
+    "edit_area": null,
+    "edit_protected": null,
+    "evening_until": null,
+    "include": {},
+    "lunch_near": null,
+    "lunch_packed": false,
+    "lunch_position": null,
+    "lunch_search_extra": 0,
+    "lunch_skip": false,
+    "lunch_spot": null,
+    "pace": null,
+    "period_tags": {},
+    "want_tags": []
+   },
+   "destination": null,
+   "difficulty_cap": null,
+   "dismissed": [],
+   "edits": [],
+   "excluded_areas": [],
+   "focus": "ACT-0506",
+   "history": [],
+   "intake": false,
+   "interests": {
+    "mountain": {
+     "avoid": false,
+     "evidence": null,
+     "mean": 1.0,
+     "n": 1.0,
+     "registered": true,
+     "status": "confirmed"
+    }
+   },
+   "learned": {},
+   "origin": null,
+   "peak_first": null,
+   "pending_date_choices": [],
+   "pinned": {},
+   "previous_activities": [],
+   "prompted_avoid": [],
+   "prompted_time": false,
+   "values": {},
+   "version": 1,
+   "weather_mode": "auto",
+   "weather_sig": null
+  },
+  "proposal_no": 1,
+  "proposal_note": "",
+  "question": null,
+  "question_candidates": [],
+  "return_leg": null,
+  "slots": [],
+  "snapshot_id": null,
+  "status": "need_date",
+  "suggest_new_conversation": false,
+  "sunset": null,
+  "theme": null,
+  "time_chips": [],
+  "travel_note": null,
+  "undo_proposal_no": null,
+  "weather": {
+   "available": false,
+   "fetched_at": null,
+   "issued_at": null,
+   "note": null,
+   "pop": null,
+   "rainy": false,
+   "source": "気象庁",
+   "temp_max": null,
+   "text": null
+  },
+  "weekday_ja": null
+ },
+ "14": {
+  "addon_offer": null,
+  "area": {
+   "id": "kisakata_nakajimadai",
+   "name": "象潟・中島台"
+  },
+  "assumptions": [
+   {
+    "inferred": false,
+    "key": "visit_date",
+    "label": "日付",
+    "options": [
+     {
+      "label": "今日（10/26）",
+      "value": "2026-10-26"
+     },
+     {
+      "label": "明日（10/27）",
+      "value": "2026-10-27"
+     },
+     {
+      "label": "今度の土曜（10/31）",
+      "value": "2026-10-31"
+     },
+     {
+      "label": "今度の日曜（11/1）",
+      "value": "2026-11-01"
+     }
+    ],
+    "value_label": "1月29日（金）"
+   },
+   {
+    "inferred": false,
+    "key": "start_time",
+    "label": "出発",
+    "options": [
+     {
+      "label": "9:00",
+      "value": "9:00"
+     },
+     {
+      "label": "10:00",
+      "value": "10:00"
+     },
+     {
+      "label": "11:00",
+      "value": "11:00"
+     },
+     {
+      "label": "13:00",
+      "value": "13:00"
+     },
+     {
+      "label": "14:00",
+      "value": "14:00"
+     },
+     {
+      "label": "15:00",
+      "value": "15:00"
+     }
+    ],
+    "value_label": "9:00"
+   },
+   {
+    "inferred": true,
+    "key": "end_time",
+    "label": "終了",
+    "options": [
+     {
+      "label": "12:00",
+      "value": "12:00"
+     },
+     {
+      "label": "13:00",
+      "value": "13:00"
+     },
+     {
+      "label": "15:00",
+      "value": "15:00"
+     },
+     {
+      "label": "16:00",
+      "value": "16:00"
+     },
+     {
+      "label": "日の入り",
+      "value": "sunset"
+     }
+    ],
+    "value_label": "16:57（日の入り）まで"
+   },
+   {
+    "inferred": false,
+    "key": "party_size",
+    "label": "人数",
+    "options": [
+     {
+      "label": "1人",
+      "value": "1"
+     },
+     {
+      "label": "2人",
+      "value": "2"
+     },
+     {
+      "label": "3人",
+      "value": "3"
+     },
+     {
+      "label": "4人",
+      "value": "4"
+     },
+     {
+      "label": "5人",
+      "value": "5"
+     },
+     {
+      "label": "6人",
+      "value": "6"
+     }
+    ],
+    "value_label": "2人"
+   },
+   {
+    "inferred": true,
+    "key": "youngest",
+    "label": "同行者",
+    "options": [
+     {
+      "label": "大人のみ",
+      "value": "none"
+     },
+     {
+      "label": "未就学の子ども",
+      "value": "preschool"
+     },
+     {
+      "label": "小学1〜3年生",
+      "value": "elementary_low"
+     },
+     {
+      "label": "小学4〜6年生",
+      "value": "elementary_high"
+     },
+     {
+      "label": "中学生以上の子ども",
+      "value": "junior_high_plus"
+     }
+    ],
+    "value_label": "大人のみ"
+   },
+   {
+    "inferred": false,
+    "key": "has_car",
+    "label": "車",
+    "options": [
+     {
+      "label": "車あり",
+      "value": "true"
+     },
+     {
+      "label": "車なし",
+      "value": "false"
+     }
+    ],
+    "value_label": "車なし"
+   },
+   {
+    "inferred": false,
+    "key": "effort",
+    "label": "体力",
+    "options": [
+     {
+      "label": "らく（木道や遊歩道を1〜2時間）",
+      "value": "easy"
+     },
+     {
+      "label": "ふつう（山道を3〜5時間）",
+      "value": "normal"
+     },
+     {
+      "label": "しっかり（6時間以上の登山）",
+      "value": "hard"
+     }
+    ],
+    "value_label": "ふつう（山道を3〜5時間）"
+   },
+   {
+    "inferred": true,
+    "key": "interest",
+    "label": "関心",
+    "options": [
+     {
+      "label": "山歩き・登山",
+      "value": "mountain"
+     },
+     {
+      "label": "湿原・森・花",
+      "value": "wetland_forest"
+     },
+     {
+      "label": "滝・湧水・海",
+      "value": "water"
+     },
+     {
+      "label": "歴史・信仰・祭り",
+      "value": "faith_history"
+     },
+     {
+      "label": "食・酒・牧場",
+      "value": "food"
+     },
+     {
+      "label": "温泉・ひと休み",
+      "value": "onsen"
+     },
+     {
+      "label": "雪あそび",
+      "value": "snow"
+     },
+     {
+      "label": "ドライブ・自転車",
+      "value": "drive_cycle"
+     }
+    ],
+    "value_label": "指定なし"
+   },
+   {
+    "inferred": false,
+    "key": "weather",
+    "label": "天気",
+    "options": [],
+    "value_label": "予報を取得できませんでした"
+   }
+  ],
+  "can_undo": false,
+  "change_note": null,
+  "chips": [
+   {
+    "id": "easier",
+    "label": "もっと楽に"
+   },
+   {
+    "id": "more:wetland_forest",
+    "label": "もっと湿原・森・花を"
+   },
+   {
+    "id": "other_area",
+    "label": "ほかの地域で"
+   }
+  ],
+  "date": "datetime.date(2027, 1, 29)",
+  "date_chips": [],
+  "day_checks": [
+   {
+    "applies_to": [],
+    "collapsed": false,
+    "do": "出かける前に、道路情報を確認してください",
+    "level": "check",
+    "link": {
+     "label": "あきたのみち情報（秋田県の道路情報）",
+     "url": "http://road.pref.akita.lg.jp/"
+    },
+    "merged_rule_ids": [],
+    "rule_id": "DAY-CHECK-ROAD",
+    "what": "通行止め・季節閉鎖は、当日に変わることがあります",
+    "why": ""
+   },
+   {
+    "applies_to": [],
+    "collapsed": false,
+    "do": "近くなったら、気象庁の予報を確認してください",
+    "level": "check",
+    "link": {
+     "label": "天気予報 秋田県（気象庁）",
+     "url": "https://www.jma.go.jp/bosai/forecast/#area_type=offices&area_code=050000"
+    },
+    "merged_rule_ids": [],
+    "rule_id": "DAY-CHECK-FORECAST",
+    "what": "この日の天気予報は、まだ出ていません",
+    "why": ""
+   }
+  ],
+  "decisions": [
+   {
+    "key": "weather",
+    "text": "予報を取得できなかったので、晴れの前提で組みます。当日の確認に予報を入れます"
+   },
+   {
+    "key": "safety",
+    "text": "警報・火山・クマの出没を確かめました：警報は取得できませんでした（当日の確認に入れます）・火山情報は取得できませんでした（当日の確認に入れます）"
+   },
+   {
+    "key": "conditions",
+    "text": "条件：2人・大人のみ・車なし・体力ふつう。車なしなので、公共交通やタクシー、自転車で行ける体験に絞ります（行き方は当日の確認に入れます）"
+   },
+   {
+    "key": "area",
+    "text": "関心はまだ聞いていないので、条件に合う地域を探しました。候補の地域のうち象潟・中島台で関心と条件に合う体験を組めました"
+   },
+   {
+    "key": "peak",
+    "text": "雪の見ごろは「元滝伏流水 散策」で楽しめます。"
+   },
+   {
+    "key": "excluded",
+    "text": "入れなかった体験の主な理由：天寿酒造の蔵見学は、原則20歳以上が対象です。事業者が定めた参加条件のためです／鳥海ブルーラインは冬期閉鎖の期間です（例年11月上旬〜4月下旬）。閉鎖の間は、5合目まで車で上がれないためです"
+   },
+   {
+    "key": "placed",
+    "text": "3 件を 9:00〜16:10 に並べました。昼食を 11:55 に入れました"
+   }
+  ],
+  "departure": null,
+  "dismissed_items": [],
+  "edit_result": null,
+  "excluded": [
+   {
+    "activity_id": "ACT-0509",
+    "alternatives": [
+     {
+      "activity_id": "ACT-0501",
+      "note": "鳥海高原矢島スキー場",
+      "title": "鳥海高原矢島スキー場"
+     }
+    ],
+    "reason": {
+     "level": "stop",
+     "rule_id": "GATE-AGE-3",
+     "text": "天寿酒造の蔵見学は、原則20歳以上が対象です。事業者が定めた参加条件のためです"
+    },
+    "title": "ふれあいロッジ「スノーモビルランド」"
+   },
+   {
+    "activity_id": "ACT-0510",
+    "alternatives": [
+     {
+      "activity_id": "ACT-0501",
+      "note": "ブルーライン閉鎖中は矢島スキー場",
+      "title": "鳥海高原矢島スキー場"
+     }
+    ],
+    "reason": {
+     "level": "stop",
+     "rule_id": "GATE-ROAD-1",
+     "text": "鳥海ブルーラインは冬期閉鎖の期間です（例年11月上旬〜4月下旬）。閉鎖の間は、5合目まで車で上がれないためです"
+    },
+    "title": "鳥海山のバックカントリースキー・スノーボード（春スキー）"
+   },
+   {
+    "activity_id": "ACT-0606",
+    "alternatives": [],
+    "reason": {
+     "level": "stop",
+     "rule_id": "GATE-ROAD-1",
+     "text": "鳥海ブルーラインは冬期閉鎖の期間です（例年11月上旬〜4月下旬）。閉鎖の間は、5合目まで車で上がれないためです"
+    },
+    "title": "鳥海ブルーラインの雪の回廊"
+   },
+   {
+    "activity_id": "ACT-0204",
+    "alternatives": [],
+    "reason": {
+     "level": "stop",
+     "rule_id": "PLAN-SEASON-UNKNOWN",
+     "text": "この日の開催日程を、まだ確認できていません。年ごとに日程が変わる体験のためです"
+    },
+    "title": "中島台スノーハイク（にかほ市観光協会）"
+   },
+   {
+    "activity_id": "ACT-0502",
+    "alternatives": [
+     {
+      "activity_id": "ACT-0106",
+      "note": "無雪期の元滝伏流水は自力で通年到達可能",
+      "title": "元滝伏流水 散策"
+     }
+    ],
+    "reason": {
+     "level": "stop",
+     "rule_id": "PLAN-SEASON-UNKNOWN",
+     "text": "この日の開催日程を、まだ確認できていません。年ごとに日程が変わる体験のためです"
+    },
+    "title": "元滝伏流水スノートレック"
+   }
+  ],
+  "first_ok": false,
+  "mode": "fair",
+  "notes": [
+   "冬期閉鎖のため、鉾立・大平（5合目）方面の体験は入れていません"
+  ],
+  "plan_state": {
+   "asked": [
+    "interest"
+   ],
+   "avoid_previous": null,
+   "child_count": null,
+   "chosen_values": [],
+   "conditions": {
+    "effort": {
+     "status": "confirmed",
+     "value": "normal"
+    },
+    "end_time": {
+     "status": "default",
+     "value": null
+    },
+    "has_75plus": {
+     "status": "default",
+     "value": false
+    },
+    "has_car": {
+     "status": "confirmed",
+     "value": false
+    },
+    "party_size": {
+     "status": "confirmed",
+     "value": 2
+    },
+    "pets": {
+     "status": "default",
+     "value": false
+    },
+    "start_time": {
+     "status": "confirmed",
+     "value": 540
+    },
+    "visit_date": {
+     "status": "confirmed",
+     "value": "datetime.date(2027, 1, 29)"
+    },
+    "wheelchair": {
+     "status": "default",
+     "value": false
+    },
+    "youngest": {
+     "status": "default",
+     "value": "none"
+    }
+   },
+   "day": {
+    "addon": null,
+    "counts": {},
+    "edit_area": null,
+    "edit_protected": null,
+    "evening_until": null,
+    "include": {},
+    "lunch_near": null,
+    "lunch_packed": false,
+    "lunch_position": null,
+    "lunch_search_extra": 0,
+    "lunch_skip": false,
+    "lunch_spot": null,
+    "pace": null,
+    "period_tags": {},
+    "want_tags": []
+   },
+   "destination": null,
+   "difficulty_cap": null,
+   "dismissed": [],
+   "edits": [],
+   "excluded_areas": [],
+   "focus": null,
+   "history": [],
+   "intake": false,
+   "interests": {},
+   "learned": {},
+   "origin": null,
+   "peak_first": true,
+   "pending_date_choices": [],
+   "pinned": {},
+   "preferences": [
+    "scenery",
+    "kids"
+   ],
+   "previous_activities": [],
+   "prompted_avoid": [],
+   "prompted_time": false,
+   "values": {},
+   "version": 1,
+   "weather_mode": "auto",
+   "weather_sig": "none"
+  },
+  "proposal_no": 1,
+  "proposal_note": "",
+  "question": {
+   "candidate_id": null,
+   "free_text": true,
+   "key": "interest",
+   "kind": "condition",
+   "lead": "",
+   "max_choices": null,
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "interest",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "water"
+     },
+     "activity_id": null,
+     "answer": "滝・湧水・海が気になります",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "滝・湧水・海",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "interest",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "wetland_forest"
+     },
+     "activity_id": null,
+     "answer": "湿原・森・花が気になります",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "湿原・森・花",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "interest",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "drive_cycle"
+     },
+     "activity_id": null,
+     "answer": "ドライブ・自転車が気になります",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "ドライブ・自転車",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "interest",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "food"
+     },
+     "activity_id": null,
+     "answer": "食・酒・牧場が気になります",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "食・酒・牧場",
+     "skip": false,
+     "value_id": null
+    }
+   ],
+   "text": "どんなことに興味がありますか？"
+  },
+  "question_candidates": [],
+  "return_leg": null,
+  "slots": [
+   {
+    "access_notes": [
+     {
+      "applies_to": [],
+      "collapsed": false,
+      "do": "タクシー会社に、迎えの時間と料金を確認してください。電話 株式会社象潟合同交通（にかほ） 0184-74-3071（タクシー予約）",
+      "level": "check",
+      "link": null,
+      "merged_rule_ids": [],
+      "rule_id": "PLAN-TAXI",
+      "what": "車なしの場合は、一般のタクシーで行く前提です",
+      "why": "乗合交通で行けることを確認できない場所のためです"
+     }
+    ],
+    "activity_id": "ACT-0106",
+    "after_sunset": false,
+    "duration_label": "30分〜1時間",
+    "end": "10:00",
+    "experience": "遊歩道を歩いて元滝伏流水へ向かいます。苔むした岩肌から水が染み出します。",
+    "free_minutes": null,
+    "free_note": null,
+    "interest_label": "滝・湧水・海",
+    "kind": "activity",
+    "links": [
+     {
+      "label": "にかほ市観光協会「元滝伏流水」",
+      "url": "https://nikaho-kanko.jp/mototaki/"
+     }
+    ],
+    "lunch": null,
+    "maps_url": "https://www.google.com/maps/search/?api=1&query=39.167419,139.948372",
+    "no": 1,
+    "notices": [
+     {
+      "applies_to": [],
+      "collapsed": false,
+      "do": "食べかす・ティッシュも含め、ゴミはすべて持ち帰ってください",
+      "level": "check",
+      "link": null,
+      "merged_rule_ids": [],
+      "rule_id": "CONS-05",
+      "what": "屋外のプログラムでは、ゴミの全量持ち帰りが原則です",
+      "why": ""
+     }
+    ],
+    "order_in_slot": 1,
+    "pinned": false,
+    "point": {
+     "label": "元滝伏流水",
+     "lat": 39.167419,
+     "lon": 139.948372
+    },
+    "reason": {
+     "clauses": [
+      "雪の見ごろです",
+      "車なしでも公共交通で行けます",
+      "午前の明るいうちに"
+     ],
+     "code": "season",
+     "codes": [
+      "season",
+      "transit",
+      "morning"
+     ],
+     "fits": [
+      {
+       "key": "season",
+       "label": "雪の見ごろ"
+      },
+      {
+       "key": "transit",
+       "label": "車なし"
+      }
+     ],
+     "text": "雪の見ごろです。車なしでも公共交通で行けます。午前の明るいうちに"
+    },
+    "slot": "morning",
+    "span": 1,
+    "start": "9:00",
+    "title": "元滝伏流水 散策",
+    "tozan": null,
+    "travel_estimated": false,
+    "travel_minutes": null,
+    "value_tags": {
+     "learn": 1,
+     "local": 0,
+     "move": 1,
+     "rest": 0,
+     "unique": 2,
+     "view": 2
+    },
+    "verdict": "check"
+   },
+   {
+    "access_notes": [
+     {
+      "applies_to": [],
+      "collapsed": false,
+      "do": "電話 050-2016-1600（JR東日本お問い合わせセンター）",
+      "level": "check",
+      "link": null,
+      "merged_rule_ids": [],
+      "rule_id": "PLAN-ACCESS",
+      "what": "JR羽越本線 象潟駅から歩いて約15〜25分です",
+      "why": ""
+     }
+    ],
+    "activity_id": "ACT-1002",
+    "after_sunset": false,
+    "duration_label": "約1時間30分",
+    "end": "11:55",
+    "experience": "眺海の湯で温泉に入ります。日本海と鳥海山を望めます。",
+    "free_minutes": null,
+    "free_note": null,
+    "interest_label": "温泉・ひと休み",
+    "kind": "activity",
+    "links": [
+     {
+      "label": "道の駅象潟「ねむの丘」「展望温泉「眺海の湯」」",
+      "url": "https://www.kisakata.nemunooka.jp/blank-7"
+     },
+     {
+      "label": "にかほ市「象潟ねむの丘条例（別表に浴室入浴料の上限額）」",
+      "url": "https://www1.g-reiki.net/nikaho/reiki_honbun/r207RG00000581.html"
+     }
+    ],
+    "lunch": null,
+    "maps_url": "https://www.google.com/maps/search/?api=1&query=39.220182,139.900623",
+    "no": 2,
+    "notices": [
+     {
+      "applies_to": [],
+      "collapsed": false,
+      "do": "出かける前に、施設・事業者に営業日を確認してください",
+      "level": "check",
+      "link": null,
+      "merged_rule_ids": [],
+      "rule_id": "PLAN-HOURS-UNPARSED",
+      "what": "営業日・営業時間に、決まった形で読めない条件があります",
+      "why": "7・8月は第3月曜も営業（7・8月の行で表す）。通常期と冬期（12月1日〜、終了日の記載なし）の境が不明のため months は null／冬期（12月1日〜）の終了日の記載なし。months は null"
+     }
+    ],
+    "order_in_slot": 2,
+    "pinned": false,
+    "point": {
+     "label": "道の駅象潟「ねむの丘」",
+     "lat": 39.220182,
+     "lon": 139.900623
+    },
+    "reason": {
+     "clauses": [
+      "所要約1時間30分で、行程に収まるので"
+     ],
+     "code": "none",
+     "codes": [
+      "duration"
+     ],
+     "fits": [],
+     "text": "所要約1時間30分で、行程に収まるので"
+    },
+    "slot": "morning",
+    "span": 1,
+    "start": "10:25",
+    "title": "道の駅象潟「ねむの丘」展望温泉「眺海の湯」",
+    "tozan": null,
+    "travel_estimated": false,
+    "travel_minutes": 15,
+    "value_tags": {
+     "learn": 0,
+     "local": 0,
+     "move": 0,
+     "rest": 2,
+     "unique": 1,
+     "view": 1
+    },
+    "verdict": "ok"
+   },
+   {
+    "access_notes": [],
+    "activity_id": null,
+    "after_sunset": false,
+    "duration_label": null,
+    "end": "12:55",
+    "experience": null,
+    "free_minutes": null,
+    "free_note": null,
+    "interest_label": null,
+    "kind": "lunch",
+    "links": [],
+    "lunch": {
+     "checks": [],
+     "closed": null,
+     "experience": "6階の展望塔から日本海・鳥海山・九十九島を眺められます。",
+     "food": "2階レストラン「眺海」（昼11:00〜15:00）",
+     "hours": "11:00〜15:00",
+     "kind_label": "道の駅",
+     "links": [
+      {
+       "label": "公式サイト",
+       "url": "https://www.nemunooka.jp/"
+      }
+     ],
+     "name": "道の駅象潟「ねむの丘」",
+     "near_label": null,
+     "options": [],
+     "packed": false,
+     "position": "between",
+     "spot_id": "LUNCH-0001"
+    },
+    "maps_url": "https://www.google.com/maps/search/?api=1&query=39.220182,139.900623",
+    "no": 3,
+    "notices": [],
+    "order_in_slot": 1,
+    "pinned": false,
+    "point": {
+     "label": "道の駅象潟「ねむの丘」",
+     "lat": 39.220182,
+     "lon": 139.900623
+    },
+    "reason": null,
+    "slot": "lunch",
+    "span": 1,
+    "start": "11:55",
+    "title": "道の駅象潟「ねむの丘」",
+    "tozan": null,
+    "travel_estimated": false,
+    "travel_minutes": 0,
+    "value_tags": null,
+    "verdict": null
+   },
+   {
+    "access_notes": [
+     {
+      "applies_to": [],
+      "collapsed": false,
+      "do": "タクシー会社に、迎えの時間と料金を確認してください。電話 株式会社象潟合同交通（にかほ） 0184-74-3071（タクシー予約）",
+      "level": "check",
+      "link": null,
+      "merged_rule_ids": [],
+      "rule_id": "PLAN-TAXI",
+      "what": "車なしの場合は、一般のタクシーで行く前提です",
+      "why": "乗合交通で行けることを確認できない場所のためです"
+     }
+    ],
+    "activity_id": "ACT-0704",
+    "after_sunset": false,
+    "duration_label": "1〜3時間",
+    "end": "16:10",
+    "experience": "牛とのふれあいを体験します。和牛繁殖農家の仕事を知るプログラムです。",
+    "free_minutes": null,
+    "free_note": null,
+    "interest_label": "食・酒・牧場",
+    "kind": "activity",
+    "links": [
+     {
+      "label": "環鳥海地域観光情報発信サイト「経産牛畜産プログラム」",
+      "url": "https://kanchokai.net/2025/10/02/post-12921/"
+     }
+    ],
+    "lunch": null,
+    "maps_url": "https://www.google.com/maps/search/?api=1&query=39.203869,139.907196",
+    "no": 4,
+    "notices": [
+     {
+      "applies_to": [],
+      "collapsed": false,
+      "do": "ヘッドランプを持ち、早めに行動を終えてください",
+      "level": "caution",
+      "link": null,
+      "merged_rule_ids": [],
+      "rule_id": "GATE-DAY-1",
+      "what": "この行程は、日の入りの60分前より後に終わる見込みです（日の入り 16:57）",
+      "why": "暗くなると足もとが見えにくくなるためです"
+     },
+     {
+      "applies_to": [],
+      "collapsed": false,
+      "do": "出かける前に予約してください",
+      "level": "check",
+      "link": null,
+      "merged_rule_ids": [],
+      "rule_id": "PLAN-BOOKING",
+      "what": "予約が必要です。締切は12月30日までです",
+      "why": "Webから1か月前まで"
+     }
+    ],
+    "order_in_slot": 1,
+    "pinned": false,
+    "point": {
+     "label": "象潟新産業支援センター「しまのま」",
+     "lat": 39.203869,
+     "lon": 139.907196
+    },
+    "reason": {
+     "clauses": [
+      "所要1〜3時間で、行程に収まるので"
+     ],
+     "code": "none",
+     "codes": [
+      "duration"
+     ],
+     "fits": [],
+     "text": "所要1〜3時間で、行程に収まるので"
+    },
+    "slot": "afternoon",
+    "span": 1,
+    "start": "13:10",
+    "title": "経産牛畜産プログラム（株式会社ロンド）",
+    "tozan": null,
+    "travel_estimated": false,
+    "travel_minutes": 5,
+    "value_tags": {
+     "learn": 1,
+     "local": 2,
+     "move": 0,
+     "rest": 0,
+     "unique": 1,
+     "view": 0
+    },
+    "verdict": "check"
+   }
+  ],
+  "snapshot_id": null,
+  "status": "ok",
+  "suggest_new_conversation": false,
+  "sunset": null,
+  "theme": null,
+  "time_chips": [],
+  "travel_note": "移動時間は道路の距離からの目安です。通行止め・季節閉鎖・クマの出没は当日に確認してください。車なしでも車の所要時間で組んでいます（バス・タクシーの待ち時間は含みません）。",
+  "undo_proposal_no": null,
+  "weather": {
+   "available": false,
+   "fetched_at": null,
+   "issued_at": null,
+   "note": "予報を取得できませんでした",
+   "pop": null,
+   "rainy": false,
+   "source": "気象庁",
+   "temp_max": null,
+   "text": null
+  },
+  "weekday_ja": "金"
+ },
+ "1424": {
+  "addon_offer": null,
+  "area": {
+   "id": "yuza",
+   "name": "遊佐（吹浦・丸池様）"
+  },
+  "assumptions": [
+   {
+    "inferred": false,
+    "key": "visit_date",
+    "label": "日付",
+    "options": [
+     {
+      "label": "今日（10/26）",
+      "value": "2026-10-26"
+     },
+     {
+      "label": "明日（10/27）",
+      "value": "2026-10-27"
+     },
+     {
+      "label": "今度の土曜（10/31）",
+      "value": "2026-10-31"
+     },
+     {
+      "label": "今度の日曜（11/1）",
+      "value": "2026-11-01"
+     }
+    ],
+    "value_label": "11月15日（日）"
+   },
+   {
+    "inferred": false,
+    "key": "start_time",
+    "label": "出発",
+    "options": [
+     {
+      "label": "9:00",
+      "value": "9:00"
+     },
+     {
+      "label": "10:00",
+      "value": "10:00"
+     },
+     {
+      "label": "11:00",
+      "value": "11:00"
+     },
+     {
+      "label": "13:00",
+      "value": "13:00"
+     },
+     {
+      "label": "14:00",
+      "value": "14:00"
+     },
+     {
+      "label": "15:00",
+      "value": "15:00"
+     }
+    ],
+    "value_label": "13:00"
+   },
+   {
+    "inferred": true,
+    "key": "end_time",
+    "label": "終了",
+    "options": [
+     {
+      "label": "12:00",
+      "value": "12:00"
+     },
+     {
+      "label": "13:00",
+      "value": "13:00"
+     },
+     {
+      "label": "15:00",
+      "value": "15:00"
+     },
+     {
+      "label": "16:00",
+      "value": "16:00"
+     },
+     {
+      "label": "日の入り",
+      "value": "sunset"
+     }
+    ],
+    "value_label": "16:27（日の入り）まで"
+   },
+   {
+    "inferred": false,
+    "key": "party_size",
+    "label": "人数",
+    "options": [
+     {
+      "label": "1人",
+      "value": "1"
+     },
+     {
+      "label": "2人",
+      "value": "2"
+     },
+     {
+      "label": "3人",
+      "value": "3"
+     },
+     {
+      "label": "4人",
+      "value": "4"
+     },
+     {
+      "label": "5人",
+      "value": "5"
+     },
+     {
+      "label": "6人",
+      "value": "6"
+     }
+    ],
+    "value_label": "3人"
+   },
+   {
+    "inferred": true,
+    "key": "youngest",
+    "label": "同行者",
+    "options": [
+     {
+      "label": "大人のみ",
+      "value": "none"
+     },
+     {
+      "label": "未就学の子ども",
+      "value": "preschool"
+     },
+     {
+      "label": "小学1〜3年生",
+      "value": "elementary_low"
+     },
+     {
+      "label": "小学4〜6年生",
+      "value": "elementary_high"
+     },
+     {
+      "label": "中学生以上の子ども",
+      "value": "junior_high_plus"
+     }
+    ],
+    "value_label": "大人のみ"
+   },
+   {
+    "inferred": false,
+    "key": "has_car",
+    "label": "車",
+    "options": [
+     {
+      "label": "車あり",
+      "value": "true"
+     },
+     {
+      "label": "車なし",
+      "value": "false"
+     }
+    ],
+    "value_label": "車あり"
+   },
+   {
+    "inferred": true,
+    "key": "effort",
+    "label": "体力",
+    "options": [
+     {
+      "label": "らく（木道や遊歩道を1〜2時間）",
+      "value": "easy"
+     },
+     {
+      "label": "ふつう（山道を3〜5時間）",
+      "value": "normal"
+     },
+     {
+      "label": "しっかり（6時間以上の登山）",
+      "value": "hard"
+     }
+    ],
+    "value_label": "ふつう（山道を3〜5時間）"
+   },
+   {
+    "inferred": false,
+    "key": "interest",
+    "label": "関心",
+    "options": [
+     {
+      "label": "山歩き・登山",
+      "value": "mountain"
+     },
+     {
+      "label": "湿原・森・花",
+      "value": "wetland_forest"
+     },
+     {
+      "label": "滝・湧水・海",
+      "value": "water"
+     },
+     {
+      "label": "歴史・信仰・祭り",
+      "value": "faith_history"
+     },
+     {
+      "label": "食・酒・牧場",
+      "value": "food"
+     },
+     {
+      "label": "温泉・ひと休み",
+      "value": "onsen"
+     },
+     {
+      "label": "雪あそび",
+      "value": "snow"
+     },
+     {
+      "label": "ドライブ・自転車",
+      "value": "drive_cycle"
+     }
+    ],
+    "value_label": "湿原・森・花・ドライブ・自転車"
+   },
+   {
+    "inferred": false,
+    "key": "weather",
+    "label": "天気",
+    "options": [],
+    "value_label": "晴れ（降水確率10%）"
+   }
+  ],
+  "can_undo": false,
+  "change_note": null,
+  "chips": [
+   {
+    "id": "focus:wetland_forest",
+    "label": "湿原・森・花を中心に"
+   },
+   {
+    "id": "focus:drive_cycle",
+    "label": "ドライブ・自転車を中心に"
+   },
+   {
+    "id": "other_area",
+    "label": "ほかの地域で"
+   },
+   {
+    "id": "easier",
+    "label": "もっと楽に"
+   }
+  ],
+  "date": "datetime.date(2026, 11, 15)",
+  "date_chips": [],
+  "day_checks": [
+   {
+    "applies_to": [],
+    "collapsed": false,
+    "do": "出かける当日に、直近の出没情報を確認してください",
+    "level": "check",
+    "link": {
+     "label": "クマに関する情報（山形県）",
+     "url": "https://www.pref.yamagata.jp/050011/kurashi/shizen/seibutsu/about_kuma/kuma/index.html"
+    },
+    "merged_rule_ids": [],
+    "rule_id": "DAY-CHECK-BEAR",
+    "what": "クマの出没は日によって変わります",
+    "why": ""
+   },
+   {
+    "applies_to": [],
+    "collapsed": false,
+    "do": "出かける前に、道路情報を確認してください",
+    "level": "check",
+    "link": {
+     "label": "山形県 道路情報（通行規制）",
+     "url": "https://www.pref.yamagata.jp/doro/"
+    },
+    "merged_rule_ids": [],
+    "rule_id": "DAY-CHECK-ROAD",
+    "what": "通行止め・季節閉鎖は、当日に変わることがあります",
+    "why": ""
+   }
+  ],
+  "decisions": [
+   {
+    "key": "weather",
+    "text": "11月15日（日）の予報を気象庁から取りました：晴れ・降水確率10%。予報は晴れなので、そのまま組みます"
+   },
+   {
+    "key": "safety",
+    "text": "警報・火山・クマの出没を確かめました：警報は当日に確認します・鳥海山はレベル2"
+   },
+   {
+    "key": "conditions",
+    "text": "条件：3人・大人のみ・車あり・体力ふつう。"
+   },
+   {
+    "key": "area",
+    "text": "関心は湿原・森・花・ドライブ・自転車。候補の地域のうち遊佐（吹浦・丸池様）で関心と条件に合う体験を組めました"
+   },
+   {
+    "key": "peak",
+    "text": "サケの遡上の見ごろは「丸池様・牛渡川 周辺散策」で楽しめます。"
+   },
+   {
+    "key": "excluded",
+    "text": "入れなかった体験の主な理由：獅子ヶ鼻湿原（中島台レクリエーションの森）は入山14時まで、16時までに下山です。往復に概ね2〜3時間かかり、下山の時刻に間に合わないためです／鳥海山に噴火警戒レベル2以上が発表されています。避難計画は、レベル2の段階で全登山道の閉鎖を想定しているためです"
+   },
+   {
+    "key": "placed",
+    "text": "2 件を 13:10〜15:05 に並べました"
+   },
+   {
+    "key": "uncombined",
+    "text": "湿原・森・花・ドライブ・自転車は、この日に同じ地域で一緒に組める体験がありませんでした。「湿原・森・花を中心に」か「ドライブ・自転車を中心に」で、中心にする関心を選べます。「ほかの地域で」で地域を切り替えることもできます"
+   }
+  ],
+  "departure": {
+   "label": "遊佐町役場",
+   "time": "13:00",
+   "travel_estimated": false,
+   "travel_minutes": 10
+  },
+  "dismissed_items": [],
+  "edit_result": null,
+  "excluded": [
+   {
+    "activity_id": "ACT-0203",
+    "alternatives": [
+     {
+      "activity_id": "ACT-0106",
+      "note": "元滝伏流水（片道750m・徒歩10〜15分）へ短縮",
+      "title": "元滝伏流水 散策"
+     }
+    ],
+    "reason": {
+     "level": "stop",
+     "rule_id": "GATE-DAY-5",
+     "text": "獅子ヶ鼻湿原（中島台レクリエーションの森）は入山14時まで、16時までに下山です。往復に概ね2〜3時間かかり、下山の時刻に間に合わないためです"
+    },
+    "title": "中島台・獅子ヶ鼻湿原 ジオガイド散策"
+   },
+   {
+    "activity_id": "ACT-0205",
+    "alternatives": [
+     {
+      "activity_id": "ACT-0106",
+      "note": "元滝伏流水へ短縮",
+      "title": "元滝伏流水 散策"
+     },
+     {
+      "activity_id": "ACT-0216",
+      "note": "象潟・九十九島の平坦な周遊",
+      "title": "象潟・九十九島 周遊"
+     }
+    ],
+    "reason": {
+     "level": "stop",
+     "rule_id": "GATE-DAY-5",
+     "text": "獅子ヶ鼻湿原（中島台レクリエーションの森）は入山14時まで、16時までに下山です。往復に概ね2〜3時間かかり、下山の時刻に間に合わないためです"
+    },
+    "title": "獅子ヶ鼻湿原・中島台レクリエーションの森 自力散策"
+   },
+   {
+    "activity_id": "ACT-0407",
+    "alternatives": [
+     {
+      "activity_id": "ACT-0216",
+      "note": "冬期は象潟・九十九島の周遊など山麓へ",
+      "title": "象潟・九十九島 周遊"
+     }
+    ],
+    "reason": {
+     "level": "stop",
+     "rule_id": "GATE-VOL-2",
+     "text": "鳥海山に噴火警戒レベル2以上が発表されています。避難計画は、レベル2の段階で全登山道の閉鎖を想定しているためです"
+    },
+    "title": "竜ヶ原湿原 木道周回（祓川）"
+   },
+   {
+    "activity_id": "ACT-0902",
+    "alternatives": [
+     {
+      "activity_id": "ACT-0903",
+      "note": "欠航時は本土の猛禽類保護センター（鳥海イヌワシみらい館。入館無料）",
+      "title": "猛禽類保護センター（鳥海イヌワシみらい館）の見学"
+     }
+    ],
+    "reason": {
+     "level": "stop",
+     "rule_id": "PLAN-STAY",
+     "text": "宿泊を伴う体験のため、1日プランには入れていません。このプランは日帰りの1日分だけを組むためです"
+    },
+    "title": "飛島のバードウォッチング"
+   },
+   {
+    "activity_id": "ACT-0905",
+    "alternatives": [
+     {
+      "activity_id": "ACT-0214",
+      "note": "遡上期以外は丸池様・牛渡川の散策（梅花藻の見頃は6月下旬〜7月下旬）",
+      "title": "丸池様・牛渡川 周辺散策"
+     }
+    ],
+    "reason": {
+     "level": "stop",
+     "rule_id": "PLAN-HOURS-TIME",
+     "text": "営業時間が、プランの時間帯（出発から終了まで）と合いません。営業時間は08:00〜12:00です"
+    },
+    "title": "サケの遡上・採捕見学（月光川水系）"
+   }
+  ],
+  "first_ok": false,
+  "mode": "fair",
+  "notes": [
+   "冬期閉鎖のため、鉾立・大平（5合目）方面の体験は入れていません"
+  ],
+  "plan_state": {
+   "asked": [],
+   "avoid_previous": null,
+   "child_count": null,
+   "chosen_values": [
+    "move",
+    "view"
+   ],
+   "conditions": {
+    "effort": {
+     "status": "default",
+     "value": "normal"
+    },
+    "end_time": {
+     "status": "default",
+     "value": null
+    },
+    "has_75plus": {
+     "status": "default",
+     "value": false
+    },
+    "has_car": {
+     "status": "confirmed",
+     "value": true
+    },
+    "party_size": {
+     "status": "confirmed",
+     "value": 3
+    },
+    "pets": {
+     "status": "default",
+     "value": false
+    },
+    "start_time": {
+     "status": "confirmed",
+     "value": 780
+    },
+    "visit_date": {
+     "status": "confirmed",
+     "value": "datetime.date(2026, 11, 15)"
+    },
+    "wheelchair": {
+     "status": "default",
+     "value": false
+    },
+    "youngest": {
+     "status": "default",
+     "value": "none"
+    }
+   },
+   "day": {
+    "addon": null,
+    "counts": {},
+    "edit_area": null,
+    "edit_protected": null,
+    "evening_until": null,
+    "include": {},
+    "lunch_near": null,
+    "lunch_packed": false,
+    "lunch_position": null,
+    "lunch_search_extra": 0,
+    "lunch_skip": false,
+    "lunch_spot": null,
+    "pace": null,
+    "period_tags": {},
+    "want_tags": []
+   },
+   "destination": null,
+   "difficulty_cap": null,
+   "dismissed": [],
+   "edits": [],
+   "excluded_areas": [],
+   "focus": null,
+   "history": [],
+   "intake": false,
+   "interests": {
+    "drive_cycle": {
+     "avoid": false,
+     "evidence": "山に登りたい",
+     "mean": 1.0,
+     "n": 2.0,
+     "status": "confirmed"
+    },
+    "wetland_forest": {
+     "avoid": false,
+     "evidence": null,
+     "mean": 1.5,
+     "n": 2.0,
+     "status": "confirmed"
+    }
+   },
+   "learned": {},
+   "origin": {
+    "kind": "station",
+    "label": "遊佐町役場",
+    "lat": 39.0148272,
+    "lon": 139.9086833,
+    "ref": "ORG-0011",
+    "return_trip": true,
+    "status": "confirmed"
+   },
+   "peak_first": true,
+   "pending_date_choices": [],
+   "pinned": {},
+   "previous_activities": [],
+   "prompted_avoid": [],
+   "prompted_time": false,
+   "values": {},
+   "version": 1,
+   "weather_mode": "auto",
+   "weather_sig": "6890919c881b"
+  },
+  "proposal_no": 1,
+  "proposal_note": "",
+  "question": null,
+  "question_candidates": [],
+  "return_leg": {
+   "label": "遊佐町役場",
+   "time": "15:15",
+   "travel_estimated": false,
+   "travel_minutes": 10
+  },
+  "slots": [
+   {
+    "access_notes": [],
+    "activity_id": "ACT-0214",
+    "after_sunset": false,
+    "duration_label": "30〜45分",
+    "end": "13:55",
+    "experience": "丸池様と牛渡川のほとりを歩きます。丸池様は神域で、岸から眺める場所です。",
+    "free_minutes": null,
+    "free_note": null,
+    "interest_label": "滝・湧水・海",
+    "kind": "activity",
+    "links": [
+     {
+      "label": "遊佐鳥海観光協会「スポット一覧」",
+      "url": "https://www.yuzachokai.jp/spot/"
+     },
+     {
+      "label": "遊佐鳥海観光協会「命をつなぐ 鮭の遡上」",
+      "url": "https://www.yuzachokai.jp/spot/sake/"
+     }
+    ],
+    "lunch": null,
+    "maps_url": "https://www.google.com/maps/search/?api=1&query=39.072893,139.891325",
+    "no": 1,
+    "notices": [
+     {
+      "applies_to": [],
+      "collapsed": false,
+      "do": "食べかす・ティッシュも含め、ゴミはすべて持ち帰ってください",
+      "level": "check",
+      "link": null,
+      "merged_rule_ids": [],
+      "rule_id": "CONS-05",
+      "what": "屋外のプログラムでは、ゴミの全量持ち帰りが原則です",
+      "why": ""
+     }
+    ],
+    "order_in_slot": 1,
+    "pinned": false,
+    "point": {
+     "label": "丸池様",
+     "lat": 39.072893,
+     "lon": 139.891325
+    },
+    "reason": {
+     "clauses": [
+      "景色を眺めたい、に合わせて選びました",
+      "サケの遡上の見ごろです"
+     ],
+     "code": "value",
+     "codes": [
+      "value",
+      "season"
+     ],
+     "fits": [
+      {
+       "key": "value:view",
+       "label": "景色"
+      },
+      {
+       "key": "season",
+       "label": "サケの遡上の見ごろ"
+      }
+     ],
+     "text": "景色を眺めたい、に合わせて選びました。サケの遡上の見ごろです"
+    },
+    "slot": "afternoon",
+    "span": 1,
+    "start": "13:10",
+    "title": "丸池様・牛渡川 周辺散策",
+    "tozan": null,
+    "travel_estimated": false,
+    "travel_minutes": 10,
+    "value_tags": {
+     "learn": 1,
+     "local": 1,
+     "move": 1,
+     "rest": 1,
+     "unique": 2,
+     "view": 2
+    },
+    "verdict": "ok"
+   },
+   {
+    "access_notes": [],
+    "activity_id": "ACT-0809",
+    "after_sunset": false,
+    "duration_label": "30分〜1時間",
+    "end": "15:05",
+    "experience": "旧青山本邸の展示を見学します。ニシン漁で成功した青山留吉の生涯を知ることができます。",
+    "free_minutes": null,
+    "free_note": null,
+    "interest_label": "歴史・信仰・祭り",
+    "kind": "activity",
+    "links": [
+     {
+      "label": "遊佐鳥海観光協会「旧青山本邸」",
+      "url": "https://www.yuzachokai.jp/spot/kyuaoyamahontei/"
+     }
+    ],
+    "lunch": null,
+    "maps_url": "https://www.google.com/maps/search/?api=1&query=38.999815,139.849623",
+    "no": 2,
+    "notices": [],
+    "order_in_slot": 2,
+    "pinned": false,
+    "point": {
+     "label": "旧青山本邸",
+     "lat": 38.999815,
+     "lon": 139.849623
+    },
+    "reason": {
+     "clauses": [
+      "湿原・森・花のほかに、この地域ならではの体験を1つ"
+     ],
+     "code": "variety",
+     "codes": [
+      "variety"
+     ],
+     "fits": [],
+     "text": "湿原・森・花のほかに、この地域ならではの体験を1つ"
+    },
+    "slot": "afternoon",
+    "span": 1,
+    "start": "14:05",
+    "title": "旧青山本邸の見学",
+    "tozan": null,
+    "travel_estimated": false,
+    "travel_minutes": 10,
+    "value_tags": {
+     "learn": 2,
+     "local": 1,
+     "move": 0,
+     "rest": 0,
+     "unique": 0,
+     "view": 0
+    },
+    "verdict": "ok"
+   }
+  ],
+  "snapshot_id": null,
+  "status": "ok",
+  "suggest_new_conversation": false,
+  "sunset": null,
+  "theme": {
+   "id": "move,view",
+   "kind": "values",
+   "text": "体を動かすことと、景色を大事にした1日"
+  },
+  "time_chips": [],
+  "travel_note": "移動時間は道路の距離からの目安です。通行止め・季節閉鎖・クマの出没は当日に確認してください。",
+  "undo_proposal_no": null,
+  "weather": {
+   "available": true,
+   "fetched_at": "datetime.datetime(2026, 10, 26, 10, 0, tzinfo=zoneinfo.ZoneInfo(key='Asia/Tokyo'))",
+   "issued_at": null,
+   "note": null,
+   "pop": 10,
+   "rainy": false,
+   "source": "気象庁",
+   "temp_max": 20.0,
+   "text": "晴れ",
+   "weather_code": "100"
+  },
+  "weekday_ja": "日"
+ },
+ "15": {
+  "addon_offer": null,
+  "area": null,
+  "assumptions": [
+   {
+    "inferred": false,
+    "key": "visit_date",
+    "label": "Date",
+    "options": [
+     {
+      "label": "Today 10/26",
+      "value": "2026-10-26"
+     },
+     {
+      "label": "Tomorrow 10/27",
+      "value": "2026-10-27"
+     },
+     {
+      "label": "Sat 10/31",
+      "value": "2026-10-31"
+     },
+     {
+      "label": "Sun 11/1",
+      "value": "2026-11-01"
+     }
+    ],
+    "value_label": "Thu, Oct 1"
+   },
+   {
+    "inferred": false,
+    "key": "start_time",
+    "label": "Start",
+    "options": [
+     {
+      "label": "9:00",
+      "value": "9:00"
+     },
+     {
+      "label": "10:00",
+      "value": "10:00"
+     },
+     {
+      "label": "11:00",
+      "value": "11:00"
+     },
+     {
+      "label": "13:00",
+      "value": "13:00"
+     },
+     {
+      "label": "14:00",
+      "value": "14:00"
+     },
+     {
+      "label": "15:00",
+      "value": "15:00"
+     }
+    ],
+    "value_label": "8:00"
+   },
+   {
+    "inferred": true,
+    "key": "end_time",
+    "label": "End",
+    "options": [
+     {
+      "label": "12:00",
+      "value": "12:00"
+     },
+     {
+      "label": "13:00",
+      "value": "13:00"
+     },
+     {
+      "label": "15:00",
+      "value": "15:00"
+     },
+     {
+      "label": "16:00",
+      "value": "16:00"
+     },
+     {
+      "label": "Sunset",
+      "value": "sunset"
+     }
+    ],
+    "value_label": "until 17:00"
+   },
+   {
+    "inferred": false,
+    "key": "party_size",
+    "label": "People",
+    "options": [
+     {
+      "label": "1",
+      "value": "1"
+     },
+     {
+      "label": "2",
+      "value": "2"
+     },
+     {
+      "label": "3",
+      "value": "3"
+     },
+     {
+      "label": "4",
+      "value": "4"
+     },
+     {
+      "label": "5",
+      "value": "5"
+     },
+     {
+      "label": "6",
+      "value": "6"
+     }
+    ],
+    "value_label": "1"
+   },
+   {
+    "inferred": true,
+    "key": "youngest",
+    "label": "Group",
+    "options": [
+     {
+      "label": "Adults only",
+      "value": "none"
+     },
+     {
+      "label": "Preschool children",
+      "value": "preschool"
+     },
+     {
+      "label": "Grades 1–3",
+      "value": "elementary_low"
+     },
+     {
+      "label": "Grades 4–6",
+      "value": "elementary_high"
+     },
+     {
+      "label": "Children 12+",
+      "value": "junior_high_plus"
+     }
+    ],
+    "value_label": "Adults only"
+   },
+   {
+    "inferred": false,
+    "key": "has_car",
+    "label": "Car",
+    "options": [
+     {
+      "label": "With car",
+      "value": "true"
+     },
+     {
+      "label": "No car",
+      "value": "false"
+     }
+    ],
+    "value_label": "With car"
+   },
+   {
+    "inferred": false,
+    "key": "effort",
+    "label": "Fitness",
+    "options": [
+     {
+      "label": "Easy (1–2 h on boardwalks and trails)",
+      "value": "easy"
+     },
+     {
+      "label": "Normal (3–5 h on mountain paths)",
+      "value": "normal"
+     },
+     {
+      "label": "Active (6+ h mountain climbing)",
+      "value": "hard"
+     }
+    ],
+    "value_label": "Normal (3–5 h on mountain paths)"
+   },
+   {
+    "inferred": false,
+    "key": "interest",
+    "label": "Interests",
+    "options": [
+     {
+      "label": "Hiking & climbing",
+      "value": "mountain"
+     },
+     {
+      "label": "Wetlands, forests & flowers",
+      "value": "wetland_forest"
+     },
+     {
+      "label": "Waterfalls, springs & sea",
+      "value": "water"
+     },
+     {
+      "label": "History, faith & festivals",
+      "value": "faith_history"
+     },
+     {
+      "label": "Food, sake & farms",
+      "value": "food"
+     },
+     {
+      "label": "Hot springs & rest",
+      "value": "onsen"
+     },
+     {
+      "label": "Snow play",
+      "value": "snow"
+     },
+     {
+      "label": "Driving & cycling",
+      "value": "drive_cycle"
+     }
+    ],
+    "value_label": "Snow play"
+   }
+  ],
+  "can_undo": false,
+  "change_note": null,
+  "chips": [],
+  "date": null,
+  "date_chips": [
+   {
+    "date": "datetime.date(2026, 10, 26)",
+    "id": "date:2026-10-26",
+    "label": "Today 10/26"
+   },
+   {
+    "date": "datetime.date(2026, 10, 27)",
+    "id": "date:2026-10-27",
+    "label": "Tomorrow 10/27"
+   },
+   {
+    "date": "datetime.date(2026, 10, 31)",
+    "id": "date:2026-10-31",
+    "label": "Sat 10/31"
+   },
+   {
+    "date": "datetime.date(2026, 11, 1)",
+    "id": "date:2026-11-01",
+    "label": "Sun 11/1"
+   }
+  ],
+  "day_checks": [],
+  "decisions": [],
+  "departure": null,
+  "dismissed_items": [],
+  "edit_result": null,
+  "excluded": [],
+  "first_ok": false,
+  "mode": "fair",
+  "notes": [
+   "That date has passed. Please choose another date"
+  ],
+  "plan_state": {
+   "asked": [],
+   "avoid_previous": null,
+   "child_count": null,
+   "chosen_values": [],
+   "conditions": {
+    "effort": {
+     "status": "confirmed",
+     "value": "normal"
+    },
+    "end_time": {
+     "status": "default",
+     "value": null
+    },
+    "has_75plus": {
+     "status": "default",
+     "value": false
+    },
+    "has_car": {
+     "status": "confirmed",
+     "value": true
+    },
+    "party_size": {
+     "status": "confirmed",
+     "value": 1
+    },
+    "pets": {
+     "status": "default",
+     "value": false
+    },
+    "start_time": {
+     "status": "confirmed",
+     "value": 480
+    },
+    "visit_date": {
+     "status": "confirmed",
+     "value": "datetime.date(2026, 10, 1)"
+    },
+    "wheelchair": {
+     "status": "default",
+     "value": false
+    },
+    "youngest": {
+     "status": "default",
+     "value": "none"
+    }
+   },
+   "day": {
+    "addon": null,
+    "counts": {},
+    "edit_area": null,
+    "edit_protected": null,
+    "evening_until": null,
+    "include": {},
+    "lunch_near": null,
+    "lunch_packed": false,
+    "lunch_position": null,
+    "lunch_search_extra": 0,
+    "lunch_skip": false,
+    "lunch_spot": null,
+    "pace": null,
+    "period_tags": {},
+    "want_tags": []
+   },
+   "destination": null,
+   "difficulty_cap": null,
+   "dismissed": [],
+   "edits": [],
+   "excluded_areas": [],
+   "focus": null,
+   "history": [],
+   "intake": false,
+   "interests": {
+    "snow": {
+     "avoid": false,
+     "evidence": null,
+     "mean": 1.0,
+     "n": 2.0,
+     "status": "confirmed"
+    }
+   },
+   "learned": {},
+   "origin": null,
+   "peak_first": null,
+   "pending_date_choices": [],
+   "pinned": {},
+   "previous_activities": [],
+   "prompted_avoid": [],
+   "prompted_time": false,
+   "values": {},
+   "version": 1,
+   "weather_mode": "auto",
+   "weather_sig": null
+  },
+  "proposal_no": 1,
+  "proposal_note": "",
+  "question": null,
+  "question_candidates": [],
+  "return_leg": null,
+  "slots": [],
+  "snapshot_id": null,
+  "status": "need_date",
+  "suggest_new_conversation": false,
+  "sunset": null,
+  "theme": null,
+  "time_chips": [],
+  "travel_note": null,
+  "undo_proposal_no": null,
+  "weather": {
+   "available": false,
+   "fetched_at": null,
+   "issued_at": null,
+   "note": null,
+   "pop": null,
+   "rainy": false,
+   "source": "気象庁",
+   "temp_max": null,
+   "text": null
+  },
+  "weekday_ja": null
+ },
+ "16": {
+  "addon_offer": null,
+  "area": null,
+  "assumptions": [
+   {
+    "inferred": false,
+    "key": "visit_date",
+    "label": "日付",
+    "options": [
+     {
+      "label": "今日（10/26）",
+      "value": "2026-10-26"
+     },
+     {
+      "label": "明日（10/27）",
+      "value": "2026-10-27"
+     },
+     {
+      "label": "今度の土曜（10/31）",
+      "value": "2026-10-31"
+     },
+     {
+      "label": "今度の日曜（11/1）",
+      "value": "2026-11-01"
+     }
+    ],
+    "value_label": "11月15日（日）"
+   },
+   {
+    "inferred": false,
+    "key": "start_time",
+    "label": "出発",
+    "options": [
+     {
+      "label": "9:00",
+      "value": "9:00"
+     },
+     {
+      "label": "10:00",
+      "value": "10:00"
+     },
+     {
+      "label": "11:00",
+      "value": "11:00"
+     },
+     {
+      "label": "13:00",
+      "value": "13:00"
+     },
+     {
+      "label": "14:00",
+      "value": "14:00"
+     },
+     {
+      "label": "15:00",
+      "value": "15:00"
+     }
+    ],
+    "value_label": "9:00"
+   },
+   {
+    "inferred": true,
+    "key": "end_time",
+    "label": "終了",
+    "options": [
+     {
+      "label": "12:00",
+      "value": "12:00"
+     },
+     {
+      "label": "13:00",
+      "value": "13:00"
+     },
+     {
+      "label": "15:00",
+      "value": "15:00"
+     },
+     {
+      "label": "16:00",
+      "value": "16:00"
+     },
+     {
+      "label": "日の入り",
+      "value": "sunset"
+     }
+    ],
+    "value_label": "16:27（日の入り）まで"
+   },
+   {
+    "inferred": false,
+    "key": "party_size",
+    "label": "人数",
+    "options": [
+     {
+      "label": "1人",
+      "value": "1"
+     },
+     {
+      "label": "2人",
+      "value": "2"
+     },
+     {
+      "label": "3人",
+      "value": "3"
+     },
+     {
+      "label": "4人",
+      "value": "4"
+     },
+     {
+      "label": "5人",
+      "value": "5"
+     },
+     {
+      "label": "6人",
+      "value": "6"
+     }
+    ],
+    "value_label": "5人"
+   },
+   {
+    "inferred": true,
+    "key": "youngest",
+    "label": "同行者",
+    "options": [
+     {
+      "label": "大人のみ",
+      "value": "none"
+     },
+     {
+      "label": "未就学の子ども",
+      "value": "preschool"
+     },
+     {
+      "label": "小学1〜3年生",
+      "value": "elementary_low"
+     },
+     {
+      "label": "小学4〜6年生",
+      "value": "elementary_high"
+     },
+     {
+      "label": "中学生以上の子ども",
+      "value": "junior_high_plus"
+     }
+    ],
+    "value_label": "大人のみ"
+   },
+   {
+    "inferred": false,
+    "key": "has_car",
+    "label": "車",
+    "options": [
+     {
+      "label": "車あり",
+      "value": "true"
+     },
+     {
+      "label": "車なし",
+      "value": "false"
+     }
+    ],
+    "value_label": "車あり"
+   },
+   {
+    "inferred": true,
+    "key": "effort",
+    "label": "体力",
+    "options": [
+     {
+      "label": "らく（木道や遊歩道を1〜2時間）",
+      "value": "easy"
+     },
+     {
+      "label": "ふつう（山道を3〜5時間）",
+      "value": "normal"
+     },
+     {
+      "label": "しっかり（6時間以上の登山）",
+      "value": "hard"
+     }
+    ],
+    "value_label": "らく（木道や遊歩道を1〜2時間）"
+   },
+   {
+    "inferred": false,
+    "key": "interest",
+    "label": "関心",
+    "options": [
+     {
+      "label": "山歩き・登山",
+      "value": "mountain"
+     },
+     {
+      "label": "湿原・森・花",
+      "value": "wetland_forest"
+     },
+     {
+      "label": "滝・湧水・海",
+      "value": "water"
+     },
+     {
+      "label": "歴史・信仰・祭り",
+      "value": "faith_history"
+     },
+     {
+      "label": "食・酒・牧場",
+      "value": "food"
+     },
+     {
+      "label": "温泉・ひと休み",
+      "value": "onsen"
+     },
+     {
+      "label": "雪あそび",
+      "value": "snow"
+     },
+     {
+      "label": "ドライブ・自転車",
+      "value": "drive_cycle"
+     }
+    ],
+    "value_label": "滝・湧水・海"
+   },
+   {
+    "inferred": false,
+    "key": "weather",
+    "label": "天気",
+    "options": [],
+    "value_label": "晴れ（降水確率10%）"
+   }
+  ],
+  "can_undo": false,
+  "change_note": null,
+  "chips": [
+   {
+    "id": "no_car",
+    "label": "車なしで"
+   }
+  ],
+  "date": "datetime.date(2026, 11, 15)",
+  "date_chips": [
+   {
+    "date": "datetime.date(2026, 10, 26)",
+    "id": "date:2026-10-26",
+    "label": "今日（10/26）"
+   },
+   {
+    "date": "datetime.date(2026, 10, 27)",
+    "id": "date:2026-10-27",
+    "label": "明日（10/27）"
+   },
+   {
+    "date": "datetime.date(2026, 10, 31)",
+    "id": "date:2026-10-31",
+    "label": "今度の土曜（10/31）"
+   },
+   {
+    "date": "datetime.date(2026, 11, 1)",
+    "id": "date:2026-11-01",
+    "label": "今度の日曜（11/1）"
+   }
+  ],
+  "day_checks": [],
+  "decisions": [
+   {
+    "key": "weather",
+    "text": "11月15日（日）の予報を気象庁から取りました：晴れ・降水確率10%。この条件で組める体験が見つかりませんでした"
+   },
+   {
+    "key": "safety",
+    "text": "警報・火山・クマの出没を確かめました：警報は当日に確認します・鳥海山はレベル4"
+   },
+   {
+    "key": "conditions",
+    "text": "条件：5人・大人のみ・車あり・体力らく。急な道は避けます。"
+   },
+   {
+    "key": "area",
+    "text": "関心は滝・湧水・海。この条件で組める地域が見つかりませんでした"
+   },
+   {
+    "key": "excluded",
+    "text": "入れなかった体験の主な理由：鳥海山に噴火警戒レベル4以上が発表されています。山麓を含め全面中止となるためです（にかほ市観音森地区、遊佐町升川・三ノ俣地区が特定地域）"
+   },
+   {
+    "key": "placed",
+    "text": "この条件で組める体験が見つかりませんでした"
+   }
+  ],
+  "departure": null,
+  "dismissed_items": [],
+  "edit_result": null,
+  "excluded": [
+   {
+    "activity_id": "ACT-0214",
+    "alternatives": [],
+    "reason": {
+     "level": "stop",
+     "rule_id": "GATE-VOL-4",
+     "text": "鳥海山に噴火警戒レベル4以上が発表されています。山麓を含め全面中止となるためです（にかほ市観音森地区、遊佐町升川・三ノ俣地区が特定地域）"
+    },
+    "title": "丸池様・牛渡川 周辺散策"
+   },
+   {
+    "activity_id": "ACT-0905",
+    "alternatives": [],
+    "reason": {
+     "level": "stop",
+     "rule_id": "GATE-VOL-4",
+     "text": "鳥海山に噴火警戒レベル4以上が発表されています。山麓を含め全面中止となるためです（にかほ市観音森地区、遊佐町升川・三ノ俣地区が特定地域）"
+    },
+    "title": "サケの遡上・採捕見学（月光川水系）"
+   },
+   {
+    "activity_id": "ACT-0106",
+    "alternatives": [],
+    "reason": {
+     "level": "stop",
+     "rule_id": "GATE-VOL-4",
+     "text": "鳥海山に噴火警戒レベル4以上が発表されています。山麓を含め全面中止となるためです（にかほ市観音森地区、遊佐町升川・三ノ俣地区が特定地域）"
+    },
+    "title": "元滝伏流水 散策"
+   },
+   {
+    "activity_id": "ACT-0211",
+    "alternatives": [],
+    "reason": {
+     "level": "stop",
+     "rule_id": "GATE-VOL-4",
+     "text": "鳥海山に噴火警戒レベル4以上が発表されています。山麓を含め全面中止となるためです（にかほ市観音森地区、遊佐町升川・三ノ俣地区が特定地域）"
+    },
+    "title": "一ノ滝・二ノ滝（二ノ滝渓谷）往復"
+   },
+   {
+    "activity_id": "ACT-0213",
+    "alternatives": [],
+    "reason": {
+     "level": "stop",
+     "rule_id": "GATE-VOL-4",
+     "text": "鳥海山に噴火警戒レベル4以上が発表されています。山麓を含め全面中止となるためです（にかほ市観音森地区、遊佐町升川・三ノ俣地区が特定地域）"
+    },
+    "title": "法体の滝・玉田渓谷 園地散策"
+   }
+  ],
+  "first_ok": false,
+  "mode": "fair",
+  "notes": [
+   "冬期閉鎖のため、鉾立・大平（5合目）方面の体験は入れていません",
+   "象潟・中島台・仁賀保・金浦・本荘・西目・由利原・鉾立・ブルーライン（山上）・矢島・祓川・百宅・遊佐（吹浦・丸池様）・酒田・湯ノ台では、この条件で組める体験が見つかりませんでした。入れなかった理由を確認するか、ほかの地域を選んでください"
+  ],
+  "plan_state": {
+   "asked": [],
+   "avoid_previous": null,
+   "child_count": null,
+   "chosen_values": [],
+   "conditions": {
+    "effort": {
+     "status": "inferred",
+     "value": "easy"
+    },
+    "end_time": {
+     "status": "default",
+     "value": null
+    },
+    "has_75plus": {
+     "status": "default",
+     "value": false
+    },
+    "has_car": {
+     "status": "confirmed",
+     "value": true
+    },
+    "party_size": {
+     "status": "confirmed",
+     "value": 5
+    },
+    "pets": {
+     "status": "default",
+     "value": false
+    },
+    "start_time": {
+     "status": "confirmed",
+     "value": 540
+    },
+    "visit_date": {
+     "status": "confirmed",
+     "value": "datetime.date(2026, 11, 15)"
+    },
+    "wheelchair": {
+     "status": "default",
+     "value": false
+    },
+    "youngest": {
+     "status": "default",
+     "value": "none"
+    }
+   },
+   "day": {
+    "addon": null,
+    "counts": {},
+    "edit_area": null,
+    "edit_protected": null,
+    "evening_until": null,
+    "include": {},
+    "lunch_near": null,
+    "lunch_packed": false,
+    "lunch_position": null,
+    "lunch_search_extra": 0,
+    "lunch_skip": false,
+    "lunch_spot": null,
+    "pace": null,
+    "period_tags": {},
+    "want_tags": []
+   },
+   "destination": null,
+   "difficulty_cap": "L1",
+   "dismissed": [
+    {
+     "id": "ACT-0902",
+     "reason": "none"
+    },
+    {
+     "id": "ACT-0601",
+     "reason": "none"
+    }
+   ],
+   "edits": [],
+   "excluded_areas": [
+    "tobishima"
+   ],
+   "focus": null,
+   "history": [],
+   "intake": false,
+   "interests": {
+    "water": {
+     "avoid": false,
+     "evidence": null,
+     "mean": 1.5,
+     "n": 2.0,
+     "status": "confirmed"
+    }
+   },
+   "learned": {},
+   "origin": null,
+   "peak_first": null,
+   "pending_date_choices": [],
+   "pinned": {},
+   "previous_activities": [],
+   "prompted_avoid": [],
+   "prompted_time": false,
+   "values": {},
+   "version": 1,
+   "weather_mode": "auto",
+   "weather_sig": "322046d99dda"
+  },
+  "proposal_no": 1,
+  "proposal_note": "",
+  "question": null,
+  "question_candidates": [],
+  "return_leg": null,
+  "slots": [],
+  "snapshot_id": null,
+  "status": "no_plan",
+  "suggest_new_conversation": false,
+  "sunset": null,
+  "theme": null,
+  "time_chips": [],
+  "travel_note": null,
+  "undo_proposal_no": null,
+  "weather": {
+   "available": true,
+   "fetched_at": "datetime.datetime(2026, 10, 26, 10, 0, tzinfo=zoneinfo.ZoneInfo(key='Asia/Tokyo'))",
+   "issued_at": null,
+   "note": null,
+   "pop": 10,
+   "rainy": false,
+   "source": "気象庁",
+   "temp_max": 20.0,
+   "text": "晴れ",
+   "weather_code": "100"
+  },
+  "weekday_ja": "日"
+ },
+ "18": {
+  "addon_offer": null,
+  "area": null,
+  "assumptions": [],
+  "can_undo": false,
+  "change_note": null,
+  "chips": [],
+  "date": null,
+  "date_chips": [
+   {
+    "date": "datetime.date(2026, 10, 26)",
+    "id": "date:2026-10-26",
+    "label": "Today 10/26"
+   },
+   {
+    "date": "datetime.date(2026, 10, 27)",
+    "id": "date:2026-10-27",
+    "label": "Tomorrow 10/27"
+   },
+   {
+    "date": "datetime.date(2026, 10, 31)",
+    "id": "date:2026-10-31",
+    "label": "Sat 10/31"
+   },
+   {
+    "date": "datetime.date(2026, 11, 1)",
+    "id": "date:2026-11-01",
+    "label": "Sun 11/1"
+   }
+  ],
+  "day_checks": [],
+  "decisions": [],
+  "departure": null,
+  "dismissed_items": [],
+  "edit_result": null,
+  "excluded": [],
+  "first_ok": false,
+  "mode": "fair",
+  "notes": [
+   "Let's carry on. That date has passed. Please choose another date."
+  ],
+  "plan_state": {
+   "asked": [
+    "values",
+    "voi",
+    "effort",
+    "agentq",
+    "visit_date"
+   ],
+   "avoid_previous": null,
+   "child_count": null,
+   "chosen_values": [],
+   "conditions": {
+    "effort": {
+     "status": "inferred",
+     "value": "hard"
+    },
+    "end_time": {
+     "status": "default",
+     "value": null
+    },
+    "has_75plus": {
+     "status": "default",
+     "value": false
+    },
+    "has_car": {
+     "status": "confirmed",
+     "value": true
+    },
+    "party_size": {
+     "status": "confirmed",
+     "value": 5
+    },
+    "pets": {
+     "status": "default",
+     "value": false
+    },
+    "start_time": {
+     "status": "confirmed",
+     "value": 540
+    },
+    "visit_date": {
+     "status": "confirmed",
+     "value": "datetime.date(2026, 10, 4)"
+    },
+    "wheelchair": {
+     "status": "default",
+     "value": false
+    },
+    "youngest": {
+     "status": "default",
+     "value": "none"
+    }
+   },
+   "day": {
+    "addon": null,
+    "counts": {},
+    "edit_area": null,
+    "edit_protected": null,
+    "evening_until": null,
+    "include": {},
+    "lunch_near": null,
+    "lunch_packed": false,
+    "lunch_position": null,
+    "lunch_search_extra": 0,
+    "lunch_skip": false,
+    "lunch_spot": null,
+    "pace": null,
+    "period_tags": {},
+    "want_tags": []
+   },
+   "destination": null,
+   "difficulty_cap": null,
+   "dismissed": [],
+   "edits": [],
+   "excluded_areas": [],
+   "focus": null,
+   "history": [],
+   "intake": true,
+   "interests": {},
+   "learned": {},
+   "origin": null,
+   "peak_first": null,
+   "pending_date_choices": [],
+   "pinned": {},
+   "previous_activities": [],
+   "prompted_avoid": [],
+   "prompted_time": false,
+   "values": {},
+   "version": 1,
+   "weather_mode": "auto",
+   "weather_sig": null
+  },
+  "proposal_no": 1,
+  "proposal_note": "",
+  "question": null,
+  "question_candidates": [],
+  "return_leg": null,
+  "slots": [],
+  "snapshot_id": null,
+  "status": "need_date",
+  "suggest_new_conversation": false,
+  "sunset": null,
+  "theme": null,
+  "time_chips": [],
+  "travel_note": null,
+  "undo_proposal_no": null,
+  "weather": {
+   "available": false,
+   "fetched_at": null,
+   "issued_at": null,
+   "note": null,
+   "pop": null,
+   "rainy": false,
+   "source": "気象庁",
+   "temp_max": null,
+   "text": null
+  },
+  "weekday_ja": null
+ },
+ "21": {
+  "addon_offer": null,
+  "area": null,
+  "assumptions": [],
+  "can_undo": false,
+  "change_note": null,
+  "chips": [],
+  "date": "datetime.date(2026, 11, 6)",
+  "date_chips": [],
+  "day_checks": [],
+  "decisions": [],
+  "departure": null,
+  "dismissed_items": [],
+  "edit_result": null,
+  "excluded": [],
+  "first_ok": false,
+  "mode": "fair",
+  "notes": [],
+  "plan_state": {
+   "asked": [
+    "rain_concern",
+    "experience",
+    "agentq",
+    "voi",
+    "agentq",
+    "values"
+   ],
+   "avoid_previous": null,
+   "child_count": null,
+   "chosen_values": [],
+   "conditions": {
+    "effort": {
+     "status": "default",
+     "value": "normal"
+    },
+    "end_time": {
+     "status": "default",
+     "value": null
+    },
+    "has_75plus": {
+     "status": "default",
+     "value": false
+    },
+    "has_car": {
+     "status": "confirmed",
+     "value": true
+    },
+    "party_size": {
+     "status": "confirmed",
+     "value": 5
+    },
+    "pets": {
+     "status": "default",
+     "value": false
+    },
+    "start_time": {
+     "status": "confirmed",
+     "value": 780
+    },
+    "visit_date": {
+     "status": "confirmed",
+     "value": "datetime.date(2026, 11, 6)"
+    },
+    "wheelchair": {
+     "status": "default",
+     "value": false
+    },
+    "youngest": {
+     "status": "default",
+     "value": "none"
+    }
+   },
+   "day": {
+    "addon": null,
+    "counts": {
+     "afternoon": 1
+    },
+    "edit_area": null,
+    "edit_protected": null,
+    "evening_until": null,
+    "include": {},
+    "lunch_near": null,
+    "lunch_packed": false,
+    "lunch_position": null,
+    "lunch_search_extra": 0,
+    "lunch_skip": false,
+    "lunch_spot": null,
+    "pace": null,
+    "period_tags": {},
+    "want_tags": [
+     "drive_cycle"
+    ]
+   },
+   "destination": null,
+   "difficulty_cap": null,
+   "dismissed": [
+    {
+     "id": "ACT-0501",
+     "reason": "none"
+    },
+    {
+     "id": "ACT-0121",
+     "reason": "none"
+    }
+   ],
+   "edits": [],
+   "excluded_areas": [],
+   "focus": null,
+   "history": [],
+   "intake": true,
+   "interests": {},
+   "learned": {},
+   "origin": {
+    "kind": "station",
+    "label": "Nikaho Station",
+    "lat": 39.2898607,
+    "lon": 139.963929,
+    "ref": "ORG-0019",
+    "return_trip": true,
+    "status": "confirmed"
+   },
+   "peak_first": null,
+   "pending_date_choices": [],
+   "pinned": {},
+   "previous_activities": [],
+   "prompted_avoid": [],
+   "prompted_time": false,
+   "values": {},
+   "version": 1,
+   "weather_mode": "auto",
+   "weather_sig": null
+  },
+  "proposal_no": 1,
+  "proposal_note": "",
+  "question": {
+   "candidate_id": null,
+   "free_text": true,
+   "key": "values",
+   "kind": "values",
+   "lead": "From Nikaho Station — got it. ",
+   "max_choices": 2,
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "values",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "view"
+     },
+     "activity_id": null,
+     "answer": "\"Take in the scenery with all your senses\", please",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Take in the scenery with all your senses",
+     "skip": false,
+     "value_id": "view"
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "values",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "learn"
+     },
+     "activity_id": null,
+     "answer": "\"Learn something and see why\", please",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Learn something and see why",
+     "skip": false,
+     "value_id": "learn"
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "values",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "move"
+     },
+     "activity_id": null,
+     "answer": "\"Get moving and see it through\", please",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Get moving and see it through",
+     "skip": false,
+     "value_id": "move"
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "values",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "rest"
+     },
+     "activity_id": null,
+     "answer": "\"Slow down and catch your breath\", please",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Slow down and catch your breath",
+     "skip": false,
+     "value_id": "rest"
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "values",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "local"
+     },
+     "activity_id": null,
+     "answer": "\"Touch local life and faith\", please",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Touch local life and faith",
+     "skip": false,
+     "value_id": "local"
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "values",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "unique"
+     },
+     "activity_id": null,
+     "answer": "\"Something you can only do here\", please",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Something you can only do here",
+     "skip": false,
+     "value_id": "unique"
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "values",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "omakase"
+     },
+     "activity_id": null,
+     "answer": "I'll leave it to you",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "Leave it to you",
+     "skip": false,
+     "value_id": null
+    }
+   ],
+   "text": "From Nikaho Station — got it. How would you like to spend the day? Choose up to two."
+  },
+  "question_candidates": [],
+  "return_leg": null,
+  "slots": [],
+  "snapshot_id": null,
+  "status": "need_question",
+  "suggest_new_conversation": false,
+  "sunset": null,
+  "theme": null,
+  "time_chips": [],
+  "travel_note": null,
+  "undo_proposal_no": null,
+  "weather": {
+   "available": false,
+   "fetched_at": null,
+   "issued_at": null,
+   "note": null,
+   "pop": null,
+   "rainy": false,
+   "source": "気象庁",
+   "temp_max": null,
+   "text": null
+  },
+  "weekday_ja": "金"
+ },
+ "22": {
+  "addon_offer": null,
+  "area": null,
+  "assumptions": [
+   {
+    "inferred": false,
+    "key": "visit_date",
+    "label": "日付",
+    "options": [
+     {
+      "label": "今日（10/26）",
+      "value": "2026-10-26"
+     },
+     {
+      "label": "明日（10/27）",
+      "value": "2026-10-27"
+     },
+     {
+      "label": "今度の土曜（10/31）",
+      "value": "2026-10-31"
+     },
+     {
+      "label": "今度の日曜（11/1）",
+      "value": "2026-11-01"
+     }
+    ],
+    "value_label": "10月14日（水）"
+   },
+   {
+    "inferred": false,
+    "key": "start_time",
+    "label": "出発",
+    "options": [
+     {
+      "label": "9:00",
+      "value": "9:00"
+     },
+     {
+      "label": "10:00",
+      "value": "10:00"
+     },
+     {
+      "label": "11:00",
+      "value": "11:00"
+     },
+     {
+      "label": "13:00",
+      "value": "13:00"
+     },
+     {
+      "label": "14:00",
+      "value": "14:00"
+     },
+     {
+      "label": "15:00",
+      "value": "15:00"
+     }
+    ],
+    "value_label": "12:00"
+   },
+   {
+    "inferred": true,
+    "key": "end_time",
+    "label": "終了",
+    "options": [
+     {
+      "label": "12:00",
+      "value": "12:00"
+     },
+     {
+      "label": "13:00",
+      "value": "13:00"
+     },
+     {
+      "label": "15:00",
+      "value": "15:00"
+     },
+     {
+      "label": "16:00",
+      "value": "16:00"
+     },
+     {
+      "label": "日の入り",
+      "value": "sunset"
+     }
+    ],
+    "value_label": "17:00まで"
+   },
+   {
+    "inferred": false,
+    "key": "party_size",
+    "label": "人数",
+    "options": [
+     {
+      "label": "1人",
+      "value": "1"
+     },
+     {
+      "label": "2人",
+      "value": "2"
+     },
+     {
+      "label": "3人",
+      "value": "3"
+     },
+     {
+      "label": "4人",
+      "value": "4"
+     },
+     {
+      "label": "5人",
+      "value": "5"
+     },
+     {
+      "label": "6人",
+      "value": "6"
+     }
+    ],
+    "value_label": "1人"
+   },
+   {
+    "inferred": true,
+    "key": "youngest",
+    "label": "同行者",
+    "options": [
+     {
+      "label": "大人のみ",
+      "value": "none"
+     },
+     {
+      "label": "未就学の子ども",
+      "value": "preschool"
+     },
+     {
+      "label": "小学1〜3年生",
+      "value": "elementary_low"
+     },
+     {
+      "label": "小学4〜6年生",
+      "value": "elementary_high"
+     },
+     {
+      "label": "中学生以上の子ども",
+      "value": "junior_high_plus"
+     }
+    ],
+    "value_label": "大人のみ"
+   },
+   {
+    "inferred": false,
+    "key": "has_75plus",
+    "label": "75歳以上の方",
+    "options": [
+     {
+      "label": "あり",
+      "value": "true"
+     },
+     {
+      "label": "なし",
+      "value": "false"
+     }
+    ],
+    "value_label": "あり"
+   },
+   {
+    "inferred": false,
+    "key": "has_car",
+    "label": "車",
+    "options": [
+     {
+      "label": "車あり",
+      "value": "true"
+     },
+     {
+      "label": "車なし",
+      "value": "false"
+     }
+    ],
+    "value_label": "車あり"
+   },
+   {
+    "inferred": false,
+    "key": "pets",
+    "label": "ペット",
+    "options": [
+     {
+      "label": "あり",
+      "value": "true"
+     },
+     {
+      "label": "なし",
+      "value": "false"
+     }
+    ],
+    "value_label": "あり"
+   },
+   {
+    "inferred": true,
+    "key": "effort",
+    "label": "体力",
+    "options": [
+     {
+      "label": "らく（木道や遊歩道を1〜2時間）",
+      "value": "easy"
+     },
+     {
+      "label": "ふつう（山道を3〜5時間）",
+      "value": "normal"
+     },
+     {
+      "label": "しっかり（6時間以上の登山）",
+      "value": "hard"
+     }
+    ],
+    "value_label": "らく（木道や遊歩道を1〜2時間）"
+   },
+   {
+    "inferred": true,
+    "key": "interest",
+    "label": "関心",
+    "options": [
+     {
+      "label": "山歩き・登山",
+      "value": "mountain"
+     },
+     {
+      "label": "湿原・森・花",
+      "value": "wetland_forest"
+     },
+     {
+      "label": "滝・湧水・海",
+      "value": "water"
+     },
+     {
+      "label": "歴史・信仰・祭り",
+      "value": "faith_history"
+     },
+     {
+      "label": "食・酒・牧場",
+      "value": "food"
+     },
+     {
+      "label": "温泉・ひと休み",
+      "value": "onsen"
+     },
+     {
+      "label": "雪あそび",
+      "value": "snow"
+     },
+     {
+      "label": "ドライブ・自転車",
+      "value": "drive_cycle"
+     }
+    ],
+    "value_label": "指定なし"
+   }
+  ],
+  "can_undo": false,
+  "change_note": null,
+  "chips": [],
+  "date": null,
+  "date_chips": [
+   {
+    "date": "datetime.date(2026, 10, 26)",
+    "id": "date:2026-10-26",
+    "label": "今日（10/26）"
+   },
+   {
+    "date": "datetime.date(2026, 10, 27)",
+    "id": "date:2026-10-27",
+    "label": "明日（10/27）"
+   },
+   {
+    "date": "datetime.date(2026, 10, 31)",
+    "id": "date:2026-10-31",
+    "label": "今度の土曜（10/31）"
+   },
+   {
+    "date": "datetime.date(2026, 11, 1)",
+    "id": "date:2026-11-01",
+    "label": "今度の日曜（11/1）"
+   }
+  ],
+  "day_checks": [],
+  "decisions": [],
+  "departure": null,
+  "dismissed_items": [],
+  "edit_result": null,
+  "excluded": [],
+  "first_ok": false,
+  "mode": "fair",
+  "notes": [
+   "過ぎた日付です。日付を選び直してください"
+  ],
+  "plan_state": {
+   "asked": [],
+   "avoid_previous": null,
+   "child_count": null,
+   "chosen_values": [],
+   "conditions": {
+    "effort": {
+     "status": "inferred",
+     "value": "easy"
+    },
+    "end_time": {
+     "status": "default",
+     "value": null
+    },
+    "has_75plus": {
+     "status": "confirmed",
+     "value": true
+    },
+    "has_car": {
+     "status": "confirmed",
+     "value": true
+    },
+    "party_size": {
+     "status": "confirmed",
+     "value": 1
+    },
+    "pets": {
+     "status": "confirmed",
+     "value": true
+    },
+    "start_time": {
+     "status": "confirmed",
+     "value": 720
+    },
+    "visit_date": {
+     "status": "confirmed",
+     "value": "datetime.date(2026, 10, 14)"
+    },
+    "wheelchair": {
+     "status": "default",
+     "value": false
+    },
+    "youngest": {
+     "status": "default",
+     "value": "none"
+    }
+   },
+   "day": {
+    "addon": null,
+    "counts": {},
+    "edit_area": null,
+    "edit_protected": null,
+    "evening_until": null,
+    "include": {},
+    "lunch_near": null,
+    "lunch_packed": false,
+    "lunch_position": null,
+    "lunch_search_extra": 0,
+    "lunch_skip": false,
+    "lunch_spot": null,
+    "pace": null,
+    "period_tags": {},
+    "want_tags": []
+   },
+   "destination": null,
+   "difficulty_cap": null,
+   "dismissed": [],
+   "edits": [],
+   "excluded_areas": [],
+   "focus": null,
+   "history": [],
+   "intake": false,
+   "interests": {},
+   "learned": {},
+   "origin": null,
+   "peak_first": null,
+   "pending_date_choices": [],
+   "pinned": {
+    "morning": "ACT-0507"
+   },
+   "previous_activities": [],
+   "prompted_avoid": [],
+   "prompted_time": false,
+   "values": {},
+   "version": 1,
+   "weather_mode": "auto",
+   "weather_sig": null
+  },
+  "proposal_no": 1,
+  "proposal_note": "",
+  "question": null,
+  "question_candidates": [],
+  "return_leg": null,
+  "slots": [],
+  "snapshot_id": null,
+  "status": "need_date",
+  "suggest_new_conversation": false,
+  "sunset": null,
+  "theme": null,
+  "time_chips": [],
+  "travel_note": null,
+  "undo_proposal_no": null,
+  "weather": {
+   "available": false,
+   "fetched_at": null,
+   "issued_at": null,
+   "note": null,
+   "pop": null,
+   "rainy": false,
+   "source": "気象庁",
+   "temp_max": null,
+   "text": null
+  },
+  "weekday_ja": null
+ },
+ "2449": {
+  "addon_offer": null,
+  "area": {
+   "id": "yuza",
+   "name": "Yuza (Fukura & Maruike-sama)"
+  },
+  "assumptions": [
+   {
+    "inferred": false,
+    "key": "visit_date",
+    "label": "Date",
+    "options": [
+     {
+      "label": "Today 10/26",
+      "value": "2026-10-26"
+     },
+     {
+      "label": "Tomorrow 10/27",
+      "value": "2026-10-27"
+     },
+     {
+      "label": "Sat 10/31",
+      "value": "2026-10-31"
+     },
+     {
+      "label": "Sun 11/1",
+      "value": "2026-11-01"
+     }
+    ],
+    "value_label": "Thu, Oct 29"
+   },
+   {
+    "inferred": false,
+    "key": "start_time",
+    "label": "Start",
+    "options": [
+     {
+      "label": "9:00",
+      "value": "9:00"
+     },
+     {
+      "label": "10:00",
+      "value": "10:00"
+     },
+     {
+      "label": "11:00",
+      "value": "11:00"
+     },
+     {
+      "label": "13:00",
+      "value": "13:00"
+     },
+     {
+      "label": "14:00",
+      "value": "14:00"
+     },
+     {
+      "label": "15:00",
+      "value": "15:00"
+     }
+    ],
+    "value_label": "10:00"
+   },
+   {
+    "inferred": true,
+    "key": "end_time",
+    "label": "End",
+    "options": [
+     {
+      "label": "12:00",
+      "value": "12:00"
+     },
+     {
+      "label": "13:00",
+      "value": "13:00"
+     },
+     {
+      "label": "15:00",
+      "value": "15:00"
+     },
+     {
+      "label": "16:00",
+      "value": "16:00"
+     },
+     {
+      "label": "Sunset",
+      "value": "sunset"
+     }
+    ],
+    "value_label": "until 16:44 (sunset)"
+   },
+   {
+    "inferred": false,
+    "key": "party_size",
+    "label": "People",
+    "options": [
+     {
+      "label": "1",
+      "value": "1"
+     },
+     {
+      "label": "2",
+      "value": "2"
+     },
+     {
+      "label": "3",
+      "value": "3"
+     },
+     {
+      "label": "4",
+      "value": "4"
+     },
+     {
+      "label": "5",
+      "value": "5"
+     },
+     {
+      "label": "6",
+      "value": "6"
+     }
+    ],
+    "value_label": "2"
+   },
+   {
+    "inferred": true,
+    "key": "youngest",
+    "label": "Group",
+    "options": [
+     {
+      "label": "Adults only",
+      "value": "none"
+     },
+     {
+      "label": "Preschool children",
+      "value": "preschool"
+     },
+     {
+      "label": "Grades 1–3",
+      "value": "elementary_low"
+     },
+     {
+      "label": "Grades 4–6",
+      "value": "elementary_high"
+     },
+     {
+      "label": "Children 12+",
+      "value": "junior_high_plus"
+     }
+    ],
+    "value_label": "Adults only"
+   },
+   {
+    "inferred": false,
+    "key": "has_car",
+    "label": "Car",
+    "options": [
+     {
+      "label": "With car",
+      "value": "true"
+     },
+     {
+      "label": "No car",
+      "value": "false"
+     }
+    ],
+    "value_label": "With car"
+   },
+   {
+    "inferred": true,
+    "key": "effort",
+    "label": "Fitness",
+    "options": [
+     {
+      "label": "Easy (1–2 h on boardwalks and trails)",
+      "value": "easy"
+     },
+     {
+      "label": "Normal (3–5 h on mountain paths)",
+      "value": "normal"
+     },
+     {
+      "label": "Active (6+ h mountain climbing)",
+      "value": "hard"
+     }
+    ],
+    "value_label": "Easy (1–2 h on boardwalks and trails)"
+   },
+   {
+    "inferred": true,
+    "key": "interest",
+    "label": "Interests",
+    "options": [
+     {
+      "label": "Hiking & climbing",
+      "value": "mountain"
+     },
+     {
+      "label": "Wetlands, forests & flowers",
+      "value": "wetland_forest"
+     },
+     {
+      "label": "Waterfalls, springs & sea",
+      "value": "water"
+     },
+     {
+      "label": "History, faith & festivals",
+      "value": "faith_history"
+     },
+     {
+      "label": "Food, sake & farms",
+      "value": "food"
+     },
+     {
+      "label": "Hot springs & rest",
+      "value": "onsen"
+     },
+     {
+      "label": "Snow play",
+      "value": "snow"
+     },
+     {
+      "label": "Driving & cycling",
+      "value": "drive_cycle"
+     }
+    ],
+    "value_label": "Hot springs & rest / Hiking & climbing"
+   },
+   {
+    "inferred": false,
+    "key": "weather",
+    "label": "Weather",
+    "options": [],
+    "value_label": "Could not get the forecast"
+   }
+  ],
+  "can_undo": false,
+  "change_note": null,
+  "chips": [
+   {
+    "id": "focus:onsen",
+    "label": "Focus on hot springs & rest"
+   },
+   {
+    "id": "focus:mountain",
+    "label": "Focus on hiking & climbing"
+   },
+   {
+    "id": "other_area",
+    "label": "Another area"
+   },
+   {
+    "id": "harder",
+    "label": "Walk more (incl. climbing)"
+   }
+  ],
+  "date": "datetime.date(2026, 10, 29)",
+  "date_chips": [],
+  "day_checks": [
+   {
+    "applies_to": [],
+    "collapsed": false,
+    "do": "On the day, check the latest bear sightings.",
+    "level": "check",
+    "link": {
+     "label": "Bear information (Yamagata Prefecture)",
+     "url": "https://www.pref.yamagata.jp/050011/kurashi/shizen/seibutsu/about_kuma/kuma/index.html"
+    },
+    "merged_rule_ids": [],
+    "rule_id": "DAY-CHECK-BEAR",
+    "what": "Bear sightings change from day to day.",
+    "why": ""
+   },
+   {
+    "applies_to": [],
+    "collapsed": false,
+    "do": "Closer to the date, check the Japan Meteorological Agency forecast.",
+    "level": "check",
+    "link": {
+     "label": "Weather forecast for Yamagata Prefecture (Japan Meteorological Agency)",
+     "url": "https://www.jma.go.jp/bosai/forecast/#area_type=offices&area_code=060000"
+    },
+    "merged_rule_ids": [],
+    "rule_id": "DAY-CHECK-FORECAST",
+    "what": "The weather forecast for this date is not out yet.",
+    "why": ""
+   }
+  ],
+  "decisions": [
+   {
+    "key": "weather",
+    "text": "The forecast could not be retrieved, so I assume fair weather. Check the forecast on the day"
+   },
+   {
+    "key": "safety",
+    "text": "Checked weather warnings, volcano status and bear notices: Weather warnings could not be retrieved (check on the day) / Volcano status could not be retrieved (check on the day)"
+   },
+   {
+    "key": "conditions",
+    "text": "Conditions: 2 people, Adults only, With car, effort Easy. With Easy effort, mountain climbs are excluded."
+   },
+   {
+    "key": "area",
+    "text": "Interests: hot springs & rest / hiking & climbing. Among the candidate areas, Yuza (Fukura & Maruike-sama) accommodated experiences matching the interests and conditions"
+   },
+   {
+    "key": "excluded",
+    "text": "Main reasons some experiences were left out: This experience involves an overnight stay, so it is not in a day plan. This plan covers one day trip only; Usually runs until around 11/4. Check this year's schedule. The season shifts from year to year, and sources disagree"
+   },
+   {
+    "key": "placed",
+    "text": "Arranged 3 experiences from 10:20 to 15:45; lunch at 11:30"
+   },
+   {
+    "key": "uncombined",
+    "text": "Could not combine hiking & climbing in one area on this date. Choose which interest to focus on with \"Focus on hot springs & rest\" or \"Focus on hiking & climbing\". You can also switch areas with \"Another area\""
+   }
+  ],
+  "departure": {
+   "label": "Roadside Station Kisakata Nemu-no-Oka",
+   "time": "10:00",
+   "travel_estimated": false,
+   "travel_minutes": 20
+  },
+  "dismissed_items": [],
+  "edit_result": null,
+  "excluded": [
+   {
+    "activity_id": "ACT-1013",
+    "alternatives": [
+     {
+      "activity_id": "ACT-0604",
+      "note": "The published information is only available in Japanese. Please check the official page.",
+      "title": "Nikaho Highlands Bicycle Rental (Hibariso)"
+     }
+    ],
+    "reason": {
+     "level": "stop",
+     "rule_id": "PLAN-STAY",
+     "text": "This experience involves an overnight stay, so it is not in a day plan. This plan covers one day trip only."
+    },
+    "title": "Nikaho Highlands Campground"
+   },
+   {
+    "activity_id": "ACT-0121",
+    "alternatives": [],
+    "reason": {
+     "level": "check",
+     "rule_id": "PLAN-SEASON-EDGE",
+     "text": "Usually runs until around 11/4. Check this year's schedule. The season shifts from year to year, and sources disagree."
+    },
+    "title": "Mount Chokai Outer Rim Day Hike from Yunodai"
+   },
+   {
+    "activity_id": "ACT-0141",
+    "alternatives": [],
+    "reason": {
+     "level": "check",
+     "rule_id": "PLAN-SEASON-EDGE",
+     "text": "Usually runs until around 10/31. Check this year's schedule. The season shifts from year to year, and sources disagree."
+    },
+    "title": "Mount Chokai Hiking Program (Rondo)"
+   },
+   {
+    "activity_id": "ACT-1004",
+    "alternatives": [],
+    "reason": {
+     "level": "stop",
+     "rule_id": "PLAN-STAY",
+     "text": "This experience involves an overnight stay, so it is not in a day plan. This plan covers one day trip only."
+    },
+    "title": "Taki no Koya Lodge Stay (Yunodai)"
+   },
+   {
+    "activity_id": "ACT-1005",
+    "alternatives": [],
+    "reason": {
+     "level": "stop",
+     "rule_id": "PLAN-STAY",
+     "text": "This experience involves an overnight stay, so it is not in a day plan. This plan covers one day trip only."
+    },
+    "title": "Haraikawa Hutte Stay (Yashima Fifth Station)"
+   }
+  ],
+  "first_ok": false,
+  "mode": "fair",
+  "notes": [],
+  "plan_state": {
+   "asked": [],
+   "avoid_previous": null,
+   "child_count": null,
+   "chosen_values": [],
+   "conditions": {
+    "effort": {
+     "status": "inferred",
+     "value": "easy"
+    },
+    "end_time": {
+     "status": "default",
+     "value": null
+    },
+    "has_75plus": {
+     "status": "default",
+     "value": false
+    },
+    "has_car": {
+     "status": "confirmed",
+     "value": true
+    },
+    "party_size": {
+     "status": "confirmed",
+     "value": 2
+    },
+    "pets": {
+     "status": "default",
+     "value": false
+    },
+    "start_time": {
+     "status": "confirmed",
+     "value": 600
+    },
+    "visit_date": {
+     "status": "confirmed",
+     "value": "datetime.date(2026, 10, 29)"
+    },
+    "wheelchair": {
+     "status": "default",
+     "value": false
+    },
+    "youngest": {
+     "status": "default",
+     "value": "none"
+    }
+   },
+   "day": {
+    "addon": null,
+    "counts": {},
+    "edit_area": null,
+    "edit_protected": null,
+    "evening_until": null,
+    "include": {},
+    "lunch_near": null,
+    "lunch_packed": false,
+    "lunch_position": null,
+    "lunch_search_extra": 0,
+    "lunch_skip": false,
+    "lunch_spot": null,
+    "pace": null,
+    "period_tags": {},
+    "want_tags": []
+   },
+   "destination": null,
+   "difficulty_cap": null,
+   "dismissed": [],
+   "edits": [],
+   "excluded_areas": [],
+   "focus": null,
+   "history": [],
+   "intake": false,
+   "interests": {
+    "mountain": {
+     "avoid": false,
+     "evidence": null,
+     "mean": 1.0,
+     "n": 1.0,
+     "status": "inferred"
+    },
+    "onsen": {
+     "avoid": false,
+     "evidence": null,
+     "mean": 2.0,
+     "n": 1.0,
+     "status": "confirmed"
+    }
+   },
+   "learned": {},
+   "origin": {
+    "kind": "station",
+    "label": "Roadside Station Kisakata Nemu-no-Oka",
+    "lat": 39.220182,
+    "lon": 139.900623,
+    "ref": "ORG-0001",
+    "return_trip": true,
+    "status": "confirmed"
+   },
+   "peak_first": null,
+   "pending_date_choices": [],
+   "pinned": {},
+   "preferences": [
+    "kids",
+    "less_walking"
+   ],
+   "previous_activities": [],
+   "prompted_avoid": [],
+   "prompted_time": false,
+   "values": {},
+   "version": 1,
+   "weather_mode": "auto",
+   "weather_sig": "19fb4f6d6d4d"
+  },
+  "proposal_no": 1,
+  "proposal_note": "",
+  "question": null,
+  "question_candidates": [],
+  "return_leg": {
+   "label": "Roadside Station Kisakata Nemu-no-Oka",
+   "time": "16:05",
+   "travel_estimated": false,
+   "travel_minutes": 20
+  },
+  "slots": [
+   {
+    "access_notes": [],
+    "activity_id": "ACT-0905",
+    "after_sunset": false,
+    "duration_label": "30 min–1 h",
+    "end": "11:20",
+    "experience": "Observe work at a salmon hatchery collection site. Learn how eggs are collected from adult salmon and young fish are raised and released.",
+    "free_minutes": null,
+    "free_note": null,
+    "interest_label": "Waterfalls, springs & sea",
+    "kind": "activity",
+    "links": [
+     {
+      "label": "www.yuzachokai.jp (Japanese page)",
+      "url": "https://www.yuzachokai.jp/spot/sake/"
+     }
+    ],
+    "lunch": null,
+    "maps_url": "https://www.google.com/maps/search/?api=1&query=39.072404,139.891603",
+    "no": 1,
+    "notices": [],
+    "order_in_slot": 1,
+    "pinned": false,
+    "point": {
+     "label": "Gakko River Salmon Catching Site",
+     "lat": 39.072404,
+     "lon": 139.891603
+    },
+    "reason": {
+     "clauses": [
+      "In season now (salmon run)",
+      "A flat route, as an easy pace seems to suit you",
+      "In the morning daylight"
+     ],
+     "code": "season",
+     "codes": [
+      "season",
+      "effort",
+      "morning"
+     ],
+     "fits": [
+      {
+       "key": "season",
+       "label": "salmon run"
+      },
+      {
+       "key": "effort",
+       "label": "Easy"
+      }
+     ],
+     "text": "In season now (salmon run). A flat route, as an easy pace seems to suit you. In the morning daylight"
+    },
+    "slot": "morning",
+    "span": 1,
+    "start": "10:20",
+    "title": "Gakko River Salmon Run and Harvest Viewing",
+    "tozan": null,
+    "travel_estimated": false,
+    "travel_minutes": 20,
+    "value_tags": {
+     "learn": 1,
+     "local": 1,
+     "move": 0,
+     "rest": 0,
+     "unique": 2,
+     "view": 2
+    },
+    "verdict": "ok"
+   },
+   {
+    "access_notes": [],
+    "activity_id": null,
+    "after_sunset": false,
+    "duration_label": null,
+    "end": "12:30",
+    "experience": null,
+    "free_minutes": null,
+    "free_note": null,
+    "interest_label": null,
+    "kind": "lunch",
+    "links": [],
+    "lunch": {
+     "checks": [],
+     "closed": null,
+     "experience": "Unwind with a day plan combining a hot spring bath, a meal and a private room for rest.",
+     "food": "Meal included in the day plan (bath, meal and private room, 10:00–15:00; confirm booking conditions)",
+     "hours": "10:00–15:00",
+     "kind_label": "Hot spring facility",
+     "links": [
+      {
+       "label": "yamagata-yurari.com (Japanese page)",
+       "url": "https://yamagata-yurari.com/"
+      }
+     ],
+     "name": "Chokai Onsen Yurari Day Plan",
+     "near_label": null,
+     "options": [],
+     "packed": false,
+     "position": "between",
+     "spot_id": "LUNCH-0005"
+    },
+    "maps_url": "https://www.google.com/maps/search/?api=1&query=39.066578,139.874936",
+    "no": 2,
+    "notices": [],
+    "order_in_slot": 1,
+    "pinned": false,
+    "point": {
+     "label": "Chokai Onsen Yurari Day Plan",
+     "lat": 39.066578,
+     "lon": 139.874936
+    },
+    "reason": null,
+    "slot": "lunch",
+    "span": 1,
+    "start": "11:30",
+    "title": "Chokai Onsen Yurari Day Plan",
+    "tozan": null,
+    "travel_estimated": false,
+    "travel_minutes": 5,
+    "value_tags": null,
+    "verdict": null
+   },
+   {
+    "access_notes": [],
+    "activity_id": "ACT-1001",
+    "after_sunset": false,
+    "duration_label": "1–2 h",
+    "end": "14:45",
+    "experience": "Soak in the hot spring at Apon Nishihama. There is also a footbath in front of the facility.",
+    "free_minutes": null,
+    "free_note": null,
+    "interest_label": "Hot springs & rest",
+    "kind": "activity",
+    "links": [
+     {
+      "label": "www.yuzachokai.jp (Japanese page)",
+      "url": "https://www.yuzachokai.jp/spot/yuzanoonsen/"
+     }
+    ],
+    "lunch": null,
+    "maps_url": "https://www.google.com/maps/search/?api=1&query=39.06606,139.874735",
+    "no": 3,
+    "notices": [
+     {
+      "applies_to": [],
+      "collapsed": false,
+      "do": "Before you go, check the opening days with the facility or operator.",
+      "level": "check",
+      "link": null,
+      "merged_rule_ids": [],
+      "rule_id": "PLAN-HOURS-UNPARSED",
+      "what": "Some opening days or hours could not be read in a fixed form.",
+      "why": "As published: The published information is only available in Japanese. Please check the official page."
+     }
+    ],
+    "order_in_slot": 1,
+    "pinned": false,
+    "point": {
+     "label": "Apon Nishihama Hot Spring",
+     "lat": 39.06606,
+     "lon": 139.874735
+    },
+    "reason": {
+     "clauses": [
+      "You said you like hot springs & rest",
+      "An afternoon finish after walking"
+     ],
+     "code": "interest",
+     "codes": [
+      "interest",
+      "afternoon"
+     ],
+     "fits": [
+      {
+       "key": "onsen",
+       "label": "hot springs & rest"
+      }
+     ],
+     "text": "You said you like hot springs & rest. An afternoon finish after walking"
+    },
+    "slot": "afternoon",
+    "span": 1,
+    "start": "12:45",
+    "title": "Apon Nishihama Hot Spring Day Bath",
+    "tozan": null,
+    "travel_estimated": false,
+    "travel_minutes": 0,
+    "value_tags": {
+     "learn": 0,
+     "local": 0,
+     "move": 0,
+     "rest": 2,
+     "unique": 0,
+     "view": 0
+    },
+    "verdict": "ok"
+   },
+   {
+    "access_notes": [],
+    "activity_id": "ACT-0214",
+    "after_sunset": false,
+    "duration_label": "30–45 min",
+    "end": "15:45",
+    "experience": "Walk along the shores of Maruike-sama and the Ushiwatari River. Maruike-sama is sacred and is viewed from the shore.",
+    "free_minutes": null,
+    "free_note": null,
+    "interest_label": "Waterfalls, springs & sea",
+    "kind": "activity",
+    "links": [
+     {
+      "label": "www.yuzachokai.jp (Japanese page)",
+      "url": "https://www.yuzachokai.jp/spot/"
+     },
+     {
+      "label": "www.yuzachokai.jp (Japanese page)",
+      "url": "https://www.yuzachokai.jp/spot/sake/"
+     }
+    ],
+    "lunch": null,
+    "maps_url": "https://www.google.com/maps/search/?api=1&query=39.072893,139.891325",
+    "no": 4,
+    "notices": [
+     {
+      "applies_to": [],
+      "collapsed": false,
+      "do": "Please carry a headlamp and finish your activity early.",
+      "level": "caution",
+      "link": null,
+      "merged_rule_ids": [],
+      "rule_id": "GATE-DAY-1",
+      "what": "This route is expected to finish later than 60 minutes before sunset. Sunset: 16:44.",
+      "why": "When it gets dark, it becomes hard to see your footing."
+     },
+     {
+      "applies_to": [],
+      "collapsed": false,
+      "do": "Please take all your garbage home, including food scraps and tissues.",
+      "level": "check",
+      "link": null,
+      "merged_rule_ids": [],
+      "rule_id": "CONS-05",
+      "what": "In outdoor programs, the rule is to take all your garbage home.",
+      "why": ""
+     }
+    ],
+    "order_in_slot": 2,
+    "pinned": false,
+    "point": {
+     "label": "Maruike-sama Pond",
+     "lat": 39.072893,
+     "lon": 139.891325
+    },
+    "reason": {
+     "clauses": [
+      "In season now (salmon run)"
+     ],
+     "code": "season",
+     "codes": [
+      "season"
+     ],
+     "fits": [
+      {
+       "key": "season",
+       "label": "salmon run"
+      }
+     ],
+     "text": "In season now (salmon run)"
+    },
+    "slot": "afternoon",
+    "span": 1,
+    "start": "15:00",
+    "title": "Maruike-sama Pond and Ushiwatari River Walk",
+    "tozan": null,
+    "travel_estimated": false,
+    "travel_minutes": 5,
+    "value_tags": {
+     "learn": 1,
+     "local": 1,
+     "move": 1,
+     "rest": 1,
+     "unique": 2,
+     "view": 2
+    },
+    "verdict": "check"
+   }
+  ],
+  "snapshot_id": null,
+  "status": "ok",
+  "suggest_new_conversation": false,
+  "sunset": null,
+  "theme": {
+   "id": "NAR-0002",
+   "kind": "narrative",
+   "text": "The cycle of water and life: from salmon migration and artificial hatchery work to the Ushiwatari River with swaying water crowfoot"
+  },
+  "time_chips": [],
+  "travel_note": "Travel times are estimates from road distances. Check road closures, seasonal closures and bear sightings on the day.",
+  "undo_proposal_no": null,
+  "weather": {
+   "available": false,
+   "fetched_at": "datetime.datetime(2026, 10, 26, 10, 0, tzinfo=zoneinfo.ZoneInfo(key='Asia/Tokyo'))",
+   "issued_at": null,
+   "note": "Could not get the forecast",
+   "pop": null,
+   "rainy": false,
+   "source": "気象庁",
+   "temp_max": null,
+   "text": null
+  },
+  "weekday_ja": "木"
+ },
+ "3": {
+  "addon_offer": null,
+  "area": {
+   "id": "kisakata_nakajimadai",
+   "name": "Kisakata & Nakajimadai"
+  },
+  "assumptions": [
+   {
+    "inferred": false,
+    "key": "visit_date",
+    "label": "Date",
+    "options": [
+     {
+      "label": "Today 10/26",
+      "value": "2026-10-26"
+     },
+     {
+      "label": "Tomorrow 10/27",
+      "value": "2026-10-27"
+     },
+     {
+      "label": "Sat 10/31",
+      "value": "2026-10-31"
+     },
+     {
+      "label": "Sun 11/1",
+      "value": "2026-11-01"
+     }
+    ],
+    "value_label": "Fri, Jan 29"
+   },
+   {
+    "inferred": false,
+    "key": "start_time",
+    "label": "Start",
+    "options": [
+     {
+      "label": "9:00",
+      "value": "9:00"
+     },
+     {
+      "label": "10:00",
+      "value": "10:00"
+     },
+     {
+      "label": "11:00",
+      "value": "11:00"
+     },
+     {
+      "label": "13:00",
+      "value": "13:00"
+     },
+     {
+      "label": "14:00",
+      "value": "14:00"
+     },
+     {
+      "label": "15:00",
+      "value": "15:00"
+     }
+    ],
+    "value_label": "9:00"
+   },
+   {
+    "inferred": true,
+    "key": "end_time",
+    "label": "End",
+    "options": [
+     {
+      "label": "12:00",
+      "value": "12:00"
+     },
+     {
+      "label": "13:00",
+      "value": "13:00"
+     },
+     {
+      "label": "15:00",
+      "value": "15:00"
+     },
+     {
+      "label": "16:00",
+      "value": "16:00"
+     },
+     {
+      "label": "Sunset",
+      "value": "sunset"
+     }
+    ],
+    "value_label": "until 16:57 (sunset)"
+   },
+   {
+    "inferred": false,
+    "key": "party_size",
+    "label": "People",
+    "options": [
+     {
+      "label": "1",
+      "value": "1"
+     },
+     {
+      "label": "2",
+      "value": "2"
+     },
+     {
+      "label": "3",
+      "value": "3"
+     },
+     {
+      "label": "4",
+      "value": "4"
+     },
+     {
+      "label": "5",
+      "value": "5"
+     },
+     {
+      "label": "6",
+      "value": "6"
+     }
+    ],
+    "value_label": "2"
+   },
+   {
+    "inferred": true,
+    "key": "youngest",
+    "label": "Group",
+    "options": [
+     {
+      "label": "Adults only",
+      "value": "none"
+     },
+     {
+      "label": "Preschool children",
+      "value": "preschool"
+     },
+     {
+      "label": "Grades 1–3",
+      "value": "elementary_low"
+     },
+     {
+      "label": "Grades 4–6",
+      "value": "elementary_high"
+     },
+     {
+      "label": "Children 12+",
+      "value": "junior_high_plus"
+     }
+    ],
+    "value_label": "Adults only"
+   },
+   {
+    "inferred": false,
+    "key": "has_car",
+    "label": "Car",
+    "options": [
+     {
+      "label": "With car",
+      "value": "true"
+     },
+     {
+      "label": "No car",
+      "value": "false"
+     }
+    ],
+    "value_label": "No car"
+   },
+   {
+    "inferred": true,
+    "key": "effort",
+    "label": "Fitness",
+    "options": [
+     {
+      "label": "Easy (1–2 h on boardwalks and trails)",
+      "value": "easy"
+     },
+     {
+      "label": "Normal (3–5 h on mountain paths)",
+      "value": "normal"
+     },
+     {
+      "label": "Active (6+ h mountain climbing)",
+      "value": "hard"
+     }
+    ],
+    "value_label": "Normal (3–5 h on mountain paths)"
+   },
+   {
+    "inferred": true,
+    "key": "interest",
+    "label": "Interests",
+    "options": [
+     {
+      "label": "Hiking & climbing",
+      "value": "mountain"
+     },
+     {
+      "label": "Wetlands, forests & flowers",
+      "value": "wetland_forest"
+     },
+     {
+      "label": "Waterfalls, springs & sea",
+      "value": "water"
+     },
+     {
+      "label": "History, faith & festivals",
+      "value": "faith_history"
+     },
+     {
+      "label": "Food, sake & farms",
+      "value": "food"
+     },
+     {
+      "label": "Hot springs & rest",
+      "value": "onsen"
+     },
+     {
+      "label": "Snow play",
+      "value": "snow"
+     },
+     {
+      "label": "Driving & cycling",
+      "value": "drive_cycle"
+     }
+    ],
+    "value_label": "None set"
+   },
+   {
+    "inferred": false,
+    "key": "weather",
+    "label": "Weather",
+    "options": [],
+    "value_label": "Sunny (rain 10%)"
+   }
+  ],
+  "can_undo": false,
+  "change_note": null,
+  "chips": [
+   {
+    "id": "easier",
+    "label": "Make it easier"
+   },
+   {
+    "id": "more:food",
+    "label": "More food, sake & farms"
+   },
+   {
+    "id": "other_area",
+    "label": "Another area"
+   }
+  ],
+  "date": "datetime.date(2027, 1, 29)",
+  "date_chips": [],
+  "day_checks": [
+   {
+    "applies_to": [
+     1,
+     4
+    ],
+    "collapsed": false,
+    "do": "Please take all your garbage home, including food scraps and tissues.",
+    "level": "check",
+    "link": null,
+    "merged_rule_ids": [],
+    "rule_id": "CONS-05",
+    "what": "In outdoor programs, the rule is to take all your garbage home.",
+    "why": ""
+   },
+   {
+    "applies_to": [],
+    "collapsed": false,
+    "do": "Before you go, check road information.",
+    "level": "check",
+    "link": {
+     "label": "Akita no Michi road information (Akita Prefecture)",
+     "url": "http://road.pref.akita.lg.jp/"
+    },
+    "merged_rule_ids": [],
+    "rule_id": "DAY-CHECK-ROAD",
+    "what": "Road closures and seasonal closures can change on the day.",
+    "why": ""
+   }
+  ],
+  "decisions": [
+   {
+    "key": "weather",
+    "text": "Retrieved the JMA forecast for Fri, Jan 29: Sunny / 10% chance of rain. Fair weather is forecast, so I proceed as planned"
+   },
+   {
+    "key": "safety",
+    "text": "Checked weather warnings, volcano status and bear notices: Check weather warnings on the day / Mt. Chokai is at level 1"
+   },
+   {
+    "key": "conditions",
+    "text": "Conditions: 2 people, Adults only, No car, effort Normal. Steep paths are avoided. Without a car, only experiences reachable by public transport, taxi or bicycle are considered (how to get there is added to the on-the-day checks)"
+   },
+   {
+    "key": "area",
+    "text": "No interests have been specified, so I searched for an area matching the conditions. Among the candidate areas, Kisakata & Nakajimadai accommodated experiences matching the interests and conditions"
+   },
+   {
+    "key": "excluded",
+    "text": "Main reasons some experiences were left out: This experience includes steep paths; The Chokai Blue Line is in its winter closure period (usually from early November to late April). While the road is closed, you cannot drive up to the 5th station"
+   },
+   {
+    "key": "placed",
+    "text": "Arranged 3 experiences from 9:00 to 16:10; lunch at 11:55"
+   }
+  ],
+  "departure": null,
+  "dismissed_items": [],
+  "edit_result": null,
+  "excluded": [
+   {
+    "activity_id": "ACT-0501",
+    "alternatives": [
+     {
+      "activity_id": "ACT-0509",
+      "note": "The published information is only available in Japanese. Please check the official page.",
+      "title": "Fureai Lodge Snowmobile Land"
+     }
+    ],
+    "reason": {
+     "level": "stop",
+     "rule_id": "PLAN-STEEP",
+     "text": "This experience includes steep paths."
+    },
+    "title": "Chokai Kogen Yashima Ski Resort"
+   },
+   {
+    "activity_id": "ACT-0508",
+    "alternatives": [],
+    "reason": {
+     "level": "stop",
+     "rule_id": "PLAN-STEEP",
+     "text": "This experience includes steep paths."
+    },
+    "title": "Hottai Falls and Momoyake Snow Trek (Hotel Masaka)"
+   },
+   {
+    "activity_id": "ACT-0510",
+    "alternatives": [],
+    "reason": {
+     "level": "stop",
+     "rule_id": "GATE-ROAD-1",
+     "text": "The Chokai Blue Line is in its winter closure period (usually from early November to late April). While the road is closed, you cannot drive up to the 5th station."
+    },
+    "title": "Mount Chokai Backcountry Skiing and Snowboarding"
+   },
+   {
+    "activity_id": "ACT-0606",
+    "alternatives": [],
+    "reason": {
+     "level": "stop",
+     "rule_id": "GATE-ROAD-1",
+     "text": "The Chokai Blue Line is in its winter closure period (usually from early November to late April). While the road is closed, you cannot drive up to the 5th station."
+    },
+    "title": "Chokai Blue Line Snow Corridor"
+   },
+   {
+    "activity_id": "ACT-0204",
+    "alternatives": [],
+    "reason": {
+     "level": "stop",
+     "rule_id": "PLAN-SEASON-UNKNOWN",
+     "text": "The schedule for this date is not confirmed yet. Its schedule changes from year to year."
+    },
+    "title": "Nakajimadai Snow Hike (Nikaho Tourism Association)"
+   }
+  ],
+  "first_ok": false,
+  "mode": "fair",
+  "notes": [
+   "Experiences toward Hokodate and Ohira (5th station) are left out: the road is closed in winter"
+  ],
+  "plan_state": {
+   "asked": [
+    "interest"
+   ],
+   "avoid_previous": null,
+   "child_count": null,
+   "chosen_values": [],
+   "conditions": {
+    "effort": {
+     "status": "default",
+     "value": "normal"
+    },
+    "end_time": {
+     "status": "default",
+     "value": null
+    },
+    "has_75plus": {
+     "status": "default",
+     "value": false
+    },
+    "has_car": {
+     "status": "confirmed",
+     "value": false
+    },
+    "party_size": {
+     "status": "confirmed",
+     "value": 2
+    },
+    "pets": {
+     "status": "default",
+     "value": false
+    },
+    "start_time": {
+     "status": "confirmed",
+     "value": 540
+    },
+    "visit_date": {
+     "status": "confirmed",
+     "value": "datetime.date(2027, 1, 29)"
+    },
+    "wheelchair": {
+     "status": "default",
+     "value": false
+    },
+    "youngest": {
+     "status": "default",
+     "value": "none"
+    }
+   },
+   "day": {
+    "addon": null,
+    "counts": {},
+    "edit_area": null,
+    "edit_protected": null,
+    "evening_until": null,
+    "include": {},
+    "lunch_near": null,
+    "lunch_packed": false,
+    "lunch_position": null,
+    "lunch_search_extra": 0,
+    "lunch_skip": false,
+    "lunch_spot": null,
+    "pace": null,
+    "period_tags": {},
+    "want_tags": []
+   },
+   "destination": null,
+   "difficulty_cap": "L1",
+   "dismissed": [],
+   "edits": [],
+   "excluded_areas": [],
+   "focus": null,
+   "history": [],
+   "intake": false,
+   "interests": {},
+   "learned": {},
+   "origin": null,
+   "peak_first": null,
+   "pending_date_choices": [],
+   "pinned": {},
+   "previous_activities": [],
+   "prompted_avoid": [],
+   "prompted_time": false,
+   "values": {},
+   "version": 1,
+   "weather_mode": "auto",
+   "weather_sig": "d6029b85855d"
+  },
+  "proposal_no": 1,
+  "proposal_note": "",
+  "question": {
+   "candidate_id": null,
+   "free_text": true,
+   "key": "interest",
+   "kind": "condition",
+   "lead": "",
+   "max_choices": null,
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "interest",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "water"
+     },
+     "activity_id": null,
+     "answer": "I'm interested in waterfalls, springs & sea",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "waterfalls, springs & sea",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "interest",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "wetland_forest"
+     },
+     "activity_id": null,
+     "answer": "I'm interested in wetlands, forests & flowers",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "wetlands, forests & flowers",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "interest",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "drive_cycle"
+     },
+     "activity_id": null,
+     "answer": "I'm interested in driving & cycling",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "driving & cycling",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "interest",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "food"
+     },
+     "activity_id": null,
+     "answer": "I'm interested in food, sake & farms",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "food, sake & farms",
+     "skip": false,
+     "value_id": null
+    }
+   ],
+   "text": "What interests you?"
+  },
+  "question_candidates": [],
+  "return_leg": null,
+  "slots": [
+   {
+    "access_notes": [
+     {
+      "applies_to": [],
+      "collapsed": false,
+      "do": "Check the pickup time and fare with the taxi company. Phone: The published information is only available in Japanese. Please check the official page. 0184-74-3071",
+      "level": "check",
+      "link": null,
+      "merged_rule_ids": [],
+      "rule_id": "PLAN-TAXI",
+      "what": "Without a car, this assumes a regular taxi.",
+      "why": "Shared transport to this place could not be confirmed."
+     }
+    ],
+    "activity_id": "ACT-0106",
+    "after_sunset": false,
+    "duration_label": "30 min–1 h",
+    "end": "10:00",
+    "experience": "Follow the trail to Mototaki spring. Water seeps from moss-covered rock.",
+    "free_minutes": null,
+    "free_note": null,
+    "interest_label": "Waterfalls, springs & sea",
+    "kind": "activity",
+    "links": [
+     {
+      "label": "nikaho-kanko.jp (Japanese page)",
+      "url": "https://nikaho-kanko.jp/mototaki/"
+     }
+    ],
+    "lunch": null,
+    "maps_url": "https://www.google.com/maps/search/?api=1&query=39.167419,139.948372",
+    "no": 1,
+    "notices": [],
+    "order_in_slot": 1,
+    "pinned": false,
+    "point": {
+     "label": "Mototaki Spring Water",
+     "lat": 39.167419,
+     "lon": 139.948372
+    },
+    "reason": {
+     "clauses": [
+      "In season now (snow)",
+      "Reachable by public transport without a car",
+      "In the morning daylight"
+     ],
+     "code": "season",
+     "codes": [
+      "season",
+      "transit",
+      "morning"
+     ],
+     "fits": [
+      {
+       "key": "season",
+       "label": "snow"
+      },
+      {
+       "key": "transit",
+       "label": "Without a car"
+      }
+     ],
+     "text": "In season now (snow). Reachable by public transport without a car. In the morning daylight"
+    },
+    "slot": "morning",
+    "span": 1,
+    "start": "9:00",
+    "title": "Mototaki Spring Water Walk",
+    "tozan": null,
+    "travel_estimated": false,
+    "travel_minutes": null,
+    "value_tags": {
+     "learn": 1,
+     "local": 0,
+     "move": 1,
+     "rest": 0,
+     "unique": 2,
+     "view": 2
+    },
+    "verdict": "check"
+   },
+   {
+    "access_notes": [
+     {
+      "applies_to": [],
+      "collapsed": false,
+      "do": "Phone 050-2016-1600",
+      "level": "check",
+      "link": null,
+      "merged_rule_ids": [],
+      "rule_id": "PLAN-ACCESS",
+      "what": "The published information is only available in Japanese. Please check the official page.",
+      "why": ""
+     }
+    ],
+    "activity_id": "ACT-1002",
+    "after_sunset": false,
+    "duration_label": "about 1 h 30 min",
+    "end": "11:55",
+    "experience": "Soak in Chokai no Yu. Enjoy views of the Sea of Japan and Mount Chokai.",
+    "free_minutes": null,
+    "free_note": null,
+    "interest_label": "Hot springs & rest",
+    "kind": "activity",
+    "links": [
+     {
+      "label": "www.kisakata.nemunooka.jp (Japanese page)",
+      "url": "https://www.kisakata.nemunooka.jp/blank-7"
+     },
+     {
+      "label": "www1.g-reiki.net (Japanese page)",
+      "url": "https://www1.g-reiki.net/nikaho/reiki_honbun/r207RG00000581.html"
+     }
+    ],
+    "lunch": null,
+    "maps_url": "https://www.google.com/maps/search/?api=1&query=39.220182,139.900623",
+    "no": 2,
+    "notices": [
+     {
+      "applies_to": [],
+      "collapsed": false,
+      "do": "Before you go, check the opening days with the facility or operator.",
+      "level": "check",
+      "link": null,
+      "merged_rule_ids": [],
+      "rule_id": "PLAN-HOURS-UNPARSED",
+      "what": "Some opening days or hours could not be read in a fixed form.",
+      "why": "As published: The published information is only available in Japanese. Please check the official page."
+     }
+    ],
+    "order_in_slot": 2,
+    "pinned": false,
+    "point": {
+     "label": "Roadside Station Kisakata Nemu-no-Oka",
+     "lat": 39.220182,
+     "lon": 139.900623
+    },
+    "reason": {
+     "clauses": [
+      "Fits the itinerary in about 1 h 30 min"
+     ],
+     "code": "none",
+     "codes": [
+      "duration"
+     ],
+     "fits": [],
+     "text": "Fits the itinerary in about 1 h 30 min"
+    },
+    "slot": "morning",
+    "span": 1,
+    "start": "10:25",
+    "title": "Chokai no Yu Scenic Hot Spring (Nemu-no-Oka)",
+    "tozan": null,
+    "travel_estimated": false,
+    "travel_minutes": 15,
+    "value_tags": {
+     "learn": 0,
+     "local": 0,
+     "move": 0,
+     "rest": 2,
+     "unique": 1,
+     "view": 1
+    },
+    "verdict": "ok"
+   },
+   {
+    "access_notes": [],
+    "activity_id": null,
+    "after_sunset": false,
+    "duration_label": null,
+    "end": "12:55",
+    "experience": null,
+    "free_minutes": null,
+    "free_note": null,
+    "interest_label": null,
+    "kind": "lunch",
+    "links": [],
+    "lunch": {
+     "checks": [],
+     "closed": null,
+     "experience": "The sixth-floor observation tower offers views of the Sea of Japan, Mount Chokai and the Kujukushima landscape.",
+     "food": "Second-floor Chokai restaurant (lunch 11:00–15:00)",
+     "hours": "11:00–15:00",
+     "kind_label": "Roadside station",
+     "links": [
+      {
+       "label": "www.nemunooka.jp (Japanese page)",
+       "url": "https://www.nemunooka.jp/"
+      }
+     ],
+     "name": "Roadside Station Kisakata Nemu-no-Oka",
+     "near_label": null,
+     "options": [],
+     "packed": false,
+     "position": "between",
+     "spot_id": "LUNCH-0001"
+    },
+    "maps_url": "https://www.google.com/maps/search/?api=1&query=39.220182,139.900623",
+    "no": 3,
+    "notices": [],
+    "order_in_slot": 1,
+    "pinned": false,
+    "point": {
+     "label": "Roadside Station Kisakata Nemu-no-Oka",
+     "lat": 39.220182,
+     "lon": 139.900623
+    },
+    "reason": null,
+    "slot": "lunch",
+    "span": 1,
+    "start": "11:55",
+    "title": "Roadside Station Kisakata Nemu-no-Oka",
+    "tozan": null,
+    "travel_estimated": false,
+    "travel_minutes": 0,
+    "value_tags": null,
+    "verdict": null
+   },
+   {
+    "access_notes": [
+     {
+      "applies_to": [],
+      "collapsed": false,
+      "do": "Phone 050-2016-1600",
+      "level": "check",
+      "link": null,
+      "merged_rule_ids": [],
+      "rule_id": "PLAN-ACCESS",
+      "what": "The published information is only available in Japanese. Please check the official page.",
+      "why": ""
+     }
+    ],
+    "activity_id": "ACT-0216",
+    "after_sunset": false,
+    "duration_label": "1–3 h",
+    "end": "16:10",
+    "experience": "Explore the rice fields of Kisakata on foot or by bicycle. During rice planting, Kujukushima is reflected in the flooded fields.",
+    "free_minutes": null,
+    "free_note": null,
+    "interest_label": "Wetlands, forests & flowers",
+    "kind": "activity",
+    "links": [
+     {
+      "label": "nikaho-kanko.jp (Japanese page)",
+      "url": "https://nikaho-kanko.jp/spot/"
+     }
+    ],
+    "lunch": null,
+    "maps_url": "https://www.google.com/maps/search/?api=1&query=39.216249,139.902944",
+    "no": 4,
+    "notices": [
+     {
+      "applies_to": [],
+      "collapsed": false,
+      "do": "Please carry a headlamp and finish your activity early.",
+      "level": "caution",
+      "link": null,
+      "merged_rule_ids": [],
+      "rule_id": "GATE-DAY-1",
+      "what": "This route is expected to finish later than 60 minutes before sunset. Sunset: 16:57.",
+      "why": "When it gets dark, it becomes hard to see your footing."
+     }
+    ],
+    "order_in_slot": 1,
+    "pinned": false,
+    "point": {
+     "label": "Kisakata and Kujukushima",
+     "lat": 39.216249,
+     "lon": 139.902944
+    },
+    "reason": {
+     "clauses": [
+      "Fits the itinerary in 1–3 h"
+     ],
+     "code": "none",
+     "codes": [
+      "duration"
+     ],
+     "fits": [],
+     "text": "Fits the itinerary in 1–3 h"
+    },
+    "slot": "afternoon",
+    "span": 1,
+    "start": "13:10",
+    "title": "Kisakata and Kujukushima Tour",
+    "tozan": null,
+    "travel_estimated": false,
+    "travel_minutes": 5,
+    "value_tags": {
+     "learn": 1,
+     "local": 1,
+     "move": 1,
+     "rest": 0,
+     "unique": 2,
+     "view": 2
+    },
+    "verdict": "check"
+   }
+  ],
+  "snapshot_id": null,
+  "status": "ok",
+  "suggest_new_conversation": false,
+  "sunset": null,
+  "theme": {
+   "id": "NAR-0003",
+   "kind": "narrative",
+   "text": "Landscapes shaped by a mountain collapse: from a hot spring with views of the Sea of Japan and Mount Chokai to hummocks amid rice fields"
+  },
+  "time_chips": [],
+  "travel_note": "Travel times are estimates from road distances. Check road closures, seasonal closures and bear sightings on the day. Without a car, driving times are still used (bus and taxi waits are not included).",
+  "undo_proposal_no": null,
+  "weather": {
+   "available": true,
+   "fetched_at": "datetime.datetime(2026, 10, 26, 10, 0, tzinfo=zoneinfo.ZoneInfo(key='Asia/Tokyo'))",
+   "issued_at": null,
+   "note": null,
+   "pop": 10,
+   "rainy": false,
+   "source": "気象庁",
+   "temp_max": 20.0,
+   "text": "晴れ",
+   "weather_code": "100"
+  },
+  "weekday_ja": "金"
+ },
+ "4": {
+  "addon_offer": null,
+  "area": null,
+  "assumptions": [
+   {
+    "inferred": false,
+    "key": "visit_date",
+    "label": "日付",
+    "options": [
+     {
+      "label": "今日（10/26）",
+      "value": "2026-10-26"
+     },
+     {
+      "label": "明日（10/27）",
+      "value": "2026-10-27"
+     },
+     {
+      "label": "今度の土曜（10/31）",
+      "value": "2026-10-31"
+     },
+     {
+      "label": "今度の日曜（11/1）",
+      "value": "2026-11-01"
+     }
+    ],
+    "value_label": "10月21日（水）"
+   },
+   {
+    "inferred": false,
+    "key": "start_time",
+    "label": "出発",
+    "options": [
+     {
+      "label": "9:00",
+      "value": "9:00"
+     },
+     {
+      "label": "10:00",
+      "value": "10:00"
+     },
+     {
+      "label": "11:00",
+      "value": "11:00"
+     },
+     {
+      "label": "13:00",
+      "value": "13:00"
+     },
+     {
+      "label": "14:00",
+      "value": "14:00"
+     },
+     {
+      "label": "15:00",
+      "value": "15:00"
+     }
+    ],
+    "value_label": "13:00"
+   },
+   {
+    "inferred": true,
+    "key": "end_time",
+    "label": "終了",
+    "options": [
+     {
+      "label": "12:00",
+      "value": "12:00"
+     },
+     {
+      "label": "13:00",
+      "value": "13:00"
+     },
+     {
+      "label": "15:00",
+      "value": "15:00"
+     },
+     {
+      "label": "16:00",
+      "value": "16:00"
+     },
+     {
+      "label": "日の入り",
+      "value": "sunset"
+     }
+    ],
+    "value_label": "16:54（日の入り）まで"
+   },
+   {
+    "inferred": false,
+    "key": "party_size",
+    "label": "人数",
+    "options": [
+     {
+      "label": "1人",
+      "value": "1"
+     },
+     {
+      "label": "2人",
+      "value": "2"
+     },
+     {
+      "label": "3人",
+      "value": "3"
+     },
+     {
+      "label": "4人",
+      "value": "4"
+     },
+     {
+      "label": "5人",
+      "value": "5"
+     },
+     {
+      "label": "6人",
+      "value": "6"
+     }
+    ],
+    "value_label": "1人"
+   },
+   {
+    "inferred": false,
+    "key": "youngest",
+    "label": "同行者",
+    "options": [
+     {
+      "label": "大人のみ",
+      "value": "none"
+     },
+     {
+      "label": "未就学の子ども",
+      "value": "preschool"
+     },
+     {
+      "label": "小学1〜3年生",
+      "value": "elementary_low"
+     },
+     {
+      "label": "小学4〜6年生",
+      "value": "elementary_high"
+     },
+     {
+      "label": "中学生以上の子ども",
+      "value": "junior_high_plus"
+     }
+    ],
+    "value_label": "未就学の子ども"
+   },
+   {
+    "inferred": false,
+    "key": "has_car",
+    "label": "車",
+    "options": [
+     {
+      "label": "車あり",
+      "value": "true"
+     },
+     {
+      "label": "車なし",
+      "value": "false"
+     }
+    ],
+    "value_label": "車あり"
+   },
+   {
+    "inferred": true,
+    "key": "effort",
+    "label": "体力",
+    "options": [
+     {
+      "label": "らく（木道や遊歩道を1〜2時間）",
+      "value": "easy"
+     },
+     {
+      "label": "ふつう（山道を3〜5時間）",
+      "value": "normal"
+     },
+     {
+      "label": "しっかり（6時間以上の登山）",
+      "value": "hard"
+     }
+    ],
+    "value_label": "らく（木道や遊歩道を1〜2時間）"
+   },
+   {
+    "inferred": true,
+    "key": "interest",
+    "label": "関心",
+    "options": [
+     {
+      "label": "山歩き・登山",
+      "value": "mountain"
+     },
+     {
+      "label": "湿原・森・花",
+      "value": "wetland_forest"
+     },
+     {
+      "label": "滝・湧水・海",
+      "value": "water"
+     },
+     {
+      "label": "歴史・信仰・祭り",
+      "value": "faith_history"
+     },
+     {
+      "label": "食・酒・牧場",
+      "value": "food"
+     },
+     {
+      "label": "温泉・ひと休み",
+      "value": "onsen"
+     },
+     {
+      "label": "雪あそび",
+      "value": "snow"
+     },
+     {
+      "label": "ドライブ・自転車",
+      "value": "drive_cycle"
+     }
+    ],
+    "value_label": "指定なし"
+   }
+  ],
+  "can_undo": false,
+  "change_note": null,
+  "chips": [],
+  "date": null,
+  "date_chips": [
+   {
+    "date": "datetime.date(2026, 10, 26)",
+    "id": "date:2026-10-26",
+    "label": "今日（10/26）"
+   },
+   {
+    "date": "datetime.date(2026, 10, 27)",
+    "id": "date:2026-10-27",
+    "label": "明日（10/27）"
+   },
+   {
+    "date": "datetime.date(2026, 10, 31)",
+    "id": "date:2026-10-31",
+    "label": "今度の土曜（10/31）"
+   },
+   {
+    "date": "datetime.date(2026, 11, 1)",
+    "id": "date:2026-11-01",
+    "label": "今度の日曜（11/1）"
+   }
+  ],
+  "day_checks": [],
+  "decisions": [],
+  "departure": null,
+  "dismissed_items": [],
+  "edit_result": null,
+  "excluded": [],
+  "first_ok": false,
+  "mode": "fair",
+  "notes": [
+   "過ぎた日付です。日付を選び直してください"
+  ],
+  "plan_state": {
+   "asked": [],
+   "avoid_previous": null,
+   "child_count": null,
+   "chosen_values": [],
+   "conditions": {
+    "effort": {
+     "status": "inferred",
+     "value": "easy"
+    },
+    "end_time": {
+     "status": "default",
+     "value": null
+    },
+    "has_75plus": {
+     "status": "default",
+     "value": false
+    },
+    "has_car": {
+     "status": "confirmed",
+     "value": true
+    },
+    "party_size": {
+     "status": "confirmed",
+     "value": 1
+    },
+    "pets": {
+     "status": "default",
+     "value": false
+    },
+    "start_time": {
+     "status": "confirmed",
+     "value": 780
+    },
+    "visit_date": {
+     "status": "confirmed",
+     "value": "datetime.date(2026, 10, 21)"
+    },
+    "wheelchair": {
+     "status": "default",
+     "value": false
+    },
+    "youngest": {
+     "status": "confirmed",
+     "value": "preschool"
+    }
+   },
+   "day": {
+    "addon": null,
+    "counts": {},
+    "edit_area": null,
+    "edit_protected": null,
+    "evening_until": null,
+    "include": {},
+    "lunch_near": null,
+    "lunch_packed": false,
+    "lunch_position": null,
+    "lunch_search_extra": 0,
+    "lunch_skip": false,
+    "lunch_spot": null,
+    "pace": null,
+    "period_tags": {},
+    "want_tags": []
+   },
+   "destination": null,
+   "difficulty_cap": null,
+   "dismissed": [],
+   "edits": [],
+   "excluded_areas": [
+    "yashima_haraigawa"
+   ],
+   "focus": null,
+   "history": [],
+   "intake": false,
+   "interests": {},
+   "learned": {
+    "avoid_previous": false
+   },
+   "origin": null,
+   "peak_first": null,
+   "pending_date_choices": [],
+   "pinned": {},
+   "previous_activities": [],
+   "prompted_avoid": [],
+   "prompted_time": false,
+   "values": {},
+   "version": 1,
+   "weather_mode": "auto",
+   "weather_sig": null
+  },
+  "proposal_no": 1,
+  "proposal_note": "",
+  "question": null,
+  "question_candidates": [],
+  "return_leg": null,
+  "slots": [],
+  "snapshot_id": null,
+  "status": "need_date",
+  "suggest_new_conversation": false,
+  "sunset": null,
+  "theme": null,
+  "time_chips": [],
+  "travel_note": null,
+  "undo_proposal_no": null,
+  "weather": {
+   "available": false,
+   "fetched_at": null,
+   "issued_at": null,
+   "note": null,
+   "pop": null,
+   "rainy": false,
+   "source": "気象庁",
+   "temp_max": null,
+   "text": null
+  },
+  "weekday_ja": null
+ },
+ "579": {
+  "addon_offer": null,
+  "area": null,
+  "assumptions": [],
+  "can_undo": false,
+  "change_note": null,
+  "chips": [],
+  "date": "datetime.date(2026, 11, 6)",
+  "date_chips": [],
+  "day_checks": [],
+  "decisions": [],
+  "departure": null,
+  "dismissed_items": [],
+  "edit_result": null,
+  "excluded": [],
+  "first_ok": false,
+  "mode": "fair",
+  "notes": [],
+  "plan_state": {
+   "asked": [
+    "rain_concern",
+    "experience",
+    "values",
+    "voi",
+    "agentq",
+    "q:rain",
+    "qpref:rain"
+   ],
+   "avoid_previous": null,
+   "child_count": null,
+   "chosen_values": [],
+   "conditions": {
+    "effort": {
+     "status": "inferred",
+     "value": "easy"
+    },
+    "end_time": {
+     "status": "default",
+     "value": null
+    },
+    "has_75plus": {
+     "status": "default",
+     "value": false
+    },
+    "has_car": {
+     "status": "confirmed",
+     "value": true
+    },
+    "party_size": {
+     "status": "confirmed",
+     "value": 5
+    },
+    "pets": {
+     "status": "default",
+     "value": false
+    },
+    "start_time": {
+     "status": "confirmed",
+     "value": 780
+    },
+    "visit_date": {
+     "status": "confirmed",
+     "value": "datetime.date(2026, 11, 6)"
+    },
+    "wheelchair": {
+     "status": "default",
+     "value": false
+    },
+    "youngest": {
+     "status": "confirmed",
+     "value": "preschool"
+    }
+   },
+   "day": {
+    "addon": null,
+    "counts": {},
+    "edit_area": null,
+    "edit_protected": null,
+    "evening_until": null,
+    "include": {},
+    "lunch_near": null,
+    "lunch_packed": false,
+    "lunch_position": null,
+    "lunch_search_extra": 0,
+    "lunch_skip": false,
+    "lunch_spot": null,
+    "pace": null,
+    "period_tags": {},
+    "want_tags": []
+   },
+   "destination": null,
+   "difficulty_cap": null,
+   "dismissed": [],
+   "edits": [],
+   "excluded_areas": [],
+   "focus": null,
+   "history": [
+    {
+     "change": "屋内中心にするか",
+     "kind": "question",
+     "reason": "雨が心配なんですね",
+     "seq": 1,
+     "target": "rain"
+    }
+   ],
+   "intake": true,
+   "interests": {
+    "drive_cycle": {
+     "avoid": false,
+     "evidence": null,
+     "mean": 1.0,
+     "n": 1.0,
+     "status": "inferred"
+    }
+   },
+   "learned": {},
+   "origin": {
+    "kind": "station",
+    "label": "象潟駅",
+    "lat": 39.2071742,
+    "lon": 139.9021303,
+    "ref": "ORG-0018",
+    "return_trip": true,
+    "status": "confirmed"
+   },
+   "peak_first": null,
+   "pending_date_choices": [],
+   "pinned": {},
+   "previous_activities": [],
+   "prompted_avoid": [],
+   "prompted_time": false,
+   "values": {},
+   "version": 1,
+   "weather_mode": "auto",
+   "weather_sig": null
+  },
+  "proposal_no": 1,
+  "proposal_note": "",
+  "question": {
+   "candidate_id": "rain",
+   "free_text": true,
+   "key": "rain",
+   "kind": "condition",
+   "lead": "承知しました。",
+   "max_choices": null,
+   "options": [
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "weather_mode",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "rain"
+     },
+     "activity_id": null,
+     "answer": "屋内中心でお願いします",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "屋内中心で",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "weather_mode",
+      "kind": "set_condition",
+      "reason": null,
+      "slot": null,
+      "value": "fair"
+     },
+     "activity_id": null,
+     "answer": "雨でも外を歩きたいです",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "雨でも外を歩きたい",
+     "skip": false,
+     "value_id": null
+    },
+    {
+     "action": {
+      "activity_id": null,
+      "chip_id": null,
+      "items": null,
+      "key": "rain",
+      "kind": "skip_question",
+      "reason": null,
+      "slot": null,
+      "value": null
+     },
+     "activity_id": null,
+     "answer": "決めずに進めてください",
+     "area": null,
+     "detail": null,
+     "duration": null,
+     "label": "決めずに進める",
+     "skip": true,
+     "value_id": null
+    }
+   ],
+   "text": "承知しました。雨が心配なんですね。屋内中心で組みますか、それとも雨でも外を歩きますか？"
+  },
+  "question_candidates": [
+   {
+    "effect": "屋内中心にするか、雨でも屋外の散策を含める",
+    "facts": [],
+    "id": "rain",
+    "key": "rain",
+    "kind": "preference",
+    "options": [
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "weather_mode",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "rain"
+      },
+      "activity_id": null,
+      "answer": "屋内中心でお願いします",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "屋内中心で",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "weather_mode",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "fair"
+      },
+      "activity_id": null,
+      "answer": "雨でも外を歩きたいです",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "雨でも外を歩きたい",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "rain",
+       "kind": "skip_question",
+       "reason": null,
+       "slot": null,
+       "value": null
+      },
+      "activity_id": null,
+      "answer": "決めずに進めてください",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "決めずに進める",
+      "skip": true,
+      "value_id": null
+     }
+    ],
+    "text": "雨が心配なんですね。屋内中心で組みますか、それとも雨でも外を歩きますか？",
+    "topic": "屋内中心にするか",
+    "value": 0.8,
+    "why": "雨が心配なんですね"
+   },
+   {
+    "effect": "見ごろの体験を優先する",
+    "facts": [
+     "11月6日（金）",
+     "サケの遡上",
+     "丸池様・牛渡川 周辺散策"
+    ],
+    "id": "peak",
+    "key": "peak",
+    "kind": "preference",
+    "options": [
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "peak_first",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": true
+      },
+      "activity_id": null,
+      "answer": "見ごろを優先してください",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "見ごろを優先",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "peak_first",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": false
+      },
+      "activity_id": null,
+      "answer": "見ごろにはこだわりません",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "こだわらない",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "peak",
+       "kind": "skip_question",
+       "reason": null,
+       "slot": null,
+       "value": null
+      },
+      "activity_id": null,
+      "answer": "決めずに進めてください",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "決めずに進める",
+      "skip": true,
+      "value_id": null
+     }
+    ],
+    "text": "11月6日（金）ごろはサケの遡上の見ごろです（丸池様・牛渡川 周辺散策など）。見ごろの場所を優先しますか？",
+    "topic": "見ごろを優先するか",
+    "value": 0.7,
+    "why": "11月6日（金）ごろはサケの遡上の見ごろです"
+   },
+   {
+    "effect": "年齢・利用条件の判定を保ち、歩く量の上限を変える",
+    "facts": [],
+    "id": "walk",
+    "key": "walk",
+    "kind": "preference",
+    "options": [
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "effort",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "easy"
+      },
+      "activity_id": null,
+      "answer": "らくな体験だけにしてください",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "らくな体験だけ",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "effort",
+       "kind": "set_condition",
+       "reason": null,
+       "slot": null,
+       "value": "normal"
+      },
+      "activity_id": null,
+      "answer": "少し歩いてもかまいません",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "少し歩いてもよい",
+      "skip": false,
+      "value_id": null
+     },
+     {
+      "action": {
+       "activity_id": null,
+       "chip_id": null,
+       "items": null,
+       "key": "walk",
+       "kind": "skip_question",
+       "reason": null,
+       "slot": null,
+       "value": null
+      },
+      "activity_id": null,
+      "answer": "決めずに進めてください",
+      "area": null,
+      "detail": null,
+      "duration": null,
+      "label": "決めずに進める",
+      "skip": true,
+      "value_id": null
+     }
+    ],
+    "text": "小さなお子さんと一緒なので、歩くのは らく な体験だけにしますか？少し歩く体験も入れてよいですか？",
+    "topic": "歩く量",
+    "value": 0.65,
+    "why": "小さなお子さんと一緒なので"
+   }
+  ],
+  "return_leg": null,
+  "slots": [],
+  "snapshot_id": null,
+  "status": "need_question",
+  "suggest_new_conversation": false,
+  "sunset": null,
+  "theme": null,
+  "time_chips": [],
+  "travel_note": null,
+  "undo_proposal_no": null,
+  "weather": {
+   "available": false,
+   "fetched_at": null,
+   "issued_at": null,
+   "note": null,
+   "pop": null,
+   "rainy": false,
+   "source": "気象庁",
+   "temp_max": null,
+   "text": null
+  },
+  "weekday_ja": "金"
+ },
+ "7": {
+  "addon_offer": null,
+  "area": null,
+  "assumptions": [
+   {
+    "inferred": false,
+    "key": "visit_date",
+    "label": "日付",
+    "options": [
+     {
+      "label": "今日（10/26）",
+      "value": "2026-10-26"
+     },
+     {
+      "label": "明日（10/27）",
+      "value": "2026-10-27"
+     },
+     {
+      "label": "今度の土曜（10/31）",
+      "value": "2026-10-31"
+     },
+     {
+      "label": "今度の日曜（11/1）",
+      "value": "2026-11-01"
+     }
+    ],
+    "value_label": "10月9日（金）"
+   },
+   {
+    "inferred": false,
+    "key": "start_time",
+    "label": "出発",
+    "options": [
+     {
+      "label": "9:00",
+      "value": "9:00"
+     },
+     {
+      "label": "10:00",
+      "value": "10:00"
+     },
+     {
+      "label": "11:00",
+      "value": "11:00"
+     },
+     {
+      "label": "13:00",
+      "value": "13:00"
+     },
+     {
+      "label": "14:00",
+      "value": "14:00"
+     },
+     {
+      "label": "15:00",
+      "value": "15:00"
+     }
+    ],
+    "value_label": "13:00"
+   },
+   {
+    "inferred": true,
+    "key": "end_time",
+    "label": "終了",
+    "options": [
+     {
+      "label": "12:00",
+      "value": "12:00"
+     },
+     {
+      "label": "13:00",
+      "value": "13:00"
+     },
+     {
+      "label": "15:00",
+      "value": "15:00"
+     },
+     {
+      "label": "16:00",
+      "value": "16:00"
+     },
+     {
+      "label": "日の入り",
+      "value": "sunset"
+     }
+    ],
+    "value_label": "17:00まで"
+   },
+   {
+    "inferred": false,
+    "key": "party_size",
+    "label": "人数",
+    "options": [
+     {
+      "label": "1人",
+      "value": "1"
+     },
+     {
+      "label": "2人",
+      "value": "2"
+     },
+     {
+      "label": "3人",
+      "value": "3"
+     },
+     {
+      "label": "4人",
+      "value": "4"
+     },
+     {
+      "label": "5人",
+      "value": "5"
+     },
+     {
+      "label": "6人",
+      "value": "6"
+     }
+    ],
+    "value_label": "5人"
+   },
+   {
+    "inferred": true,
+    "key": "youngest",
+    "label": "同行者",
+    "options": [
+     {
+      "label": "大人のみ",
+      "value": "none"
+     },
+     {
+      "label": "未就学の子ども",
+      "value": "preschool"
+     },
+     {
+      "label": "小学1〜3年生",
+      "value": "elementary_low"
+     },
+     {
+      "label": "小学4〜6年生",
+      "value": "elementary_high"
+     },
+     {
+      "label": "中学生以上の子ども",
+      "value": "junior_high_plus"
+     }
+    ],
+    "value_label": "大人のみ"
+   },
+   {
+    "inferred": false,
+    "key": "has_75plus",
+    "label": "75歳以上の方",
+    "options": [
+     {
+      "label": "あり",
+      "value": "true"
+     },
+     {
+      "label": "なし",
+      "value": "false"
+     }
+    ],
+    "value_label": "あり"
+   },
+   {
+    "inferred": false,
+    "key": "has_car",
+    "label": "車",
+    "options": [
+     {
+      "label": "車あり",
+      "value": "true"
+     },
+     {
+      "label": "車なし",
+      "value": "false"
+     }
+    ],
+    "value_label": "車あり"
+   },
+   {
+    "inferred": false,
+    "key": "pets",
+    "label": "ペット",
+    "options": [
+     {
+      "label": "あり",
+      "value": "true"
+     },
+     {
+      "label": "なし",
+      "value": "false"
+     }
+    ],
+    "value_label": "あり"
+   },
+   {
+    "inferred": false,
+    "key": "effort",
+    "label": "体力",
+    "options": [
+     {
+      "label": "らく（木道や遊歩道を1〜2時間）",
+      "value": "easy"
+     },
+     {
+      "label": "ふつう（山道を3〜5時間）",
+      "value": "normal"
+     },
+     {
+      "label": "しっかり（6時間以上の登山）",
+      "value": "hard"
+     }
+    ],
+    "value_label": "ふつう（山道を3〜5時間）"
+   },
+   {
+    "inferred": true,
+    "key": "interest",
+    "label": "関心",
+    "options": [
+     {
+      "label": "山歩き・登山",
+      "value": "mountain"
+     },
+     {
+      "label": "湿原・森・花",
+      "value": "wetland_forest"
+     },
+     {
+      "label": "滝・湧水・海",
+      "value": "water"
+     },
+     {
+      "label": "歴史・信仰・祭り",
+      "value": "faith_history"
+     },
+     {
+      "label": "食・酒・牧場",
+      "value": "food"
+     },
+     {
+      "label": "温泉・ひと休み",
+      "value": "onsen"
+     },
+     {
+      "label": "雪あそび",
+      "value": "snow"
+     },
+     {
+      "label": "ドライブ・自転車",
+      "value": "drive_cycle"
+     }
+    ],
+    "value_label": "指定なし"
+   }
+  ],
+  "can_undo": false,
+  "change_note": null,
+  "chips": [],
+  "date": null,
+  "date_chips": [
+   {
+    "date": "datetime.date(2026, 10, 26)",
+    "id": "date:2026-10-26",
+    "label": "今日（10/26）"
+   },
+   {
+    "date": "datetime.date(2026, 10, 27)",
+    "id": "date:2026-10-27",
+    "label": "明日（10/27）"
+   },
+   {
+    "date": "datetime.date(2026, 10, 31)",
+    "id": "date:2026-10-31",
+    "label": "今度の土曜（10/31）"
+   },
+   {
+    "date": "datetime.date(2026, 11, 1)",
+    "id": "date:2026-11-01",
+    "label": "今度の日曜（11/1）"
+   }
+  ],
+  "day_checks": [],
+  "decisions": [],
+  "departure": null,
+  "dismissed_items": [],
+  "edit_result": null,
+  "excluded": [],
+  "first_ok": false,
+  "mode": "fair",
+  "notes": [
+   "過ぎた日付です。日付を選び直してください"
+  ],
+  "plan_state": {
+   "asked": [],
+   "avoid_previous": null,
+   "child_count": null,
+   "chosen_values": [],
+   "conditions": {
+    "effort": {
+     "status": "confirmed",
+     "value": "normal"
+    },
+    "end_time": {
+     "status": "default",
+     "value": null
+    },
+    "has_75plus": {
+     "status": "confirmed",
+     "value": true
+    },
+    "has_car": {
+     "status": "confirmed",
+     "value": true
+    },
+    "party_size": {
+     "status": "confirmed",
+     "value": 5
+    },
+    "pets": {
+     "status": "confirmed",
+     "value": true
+    },
+    "start_time": {
+     "status": "confirmed",
+     "value": 780
+    },
+    "visit_date": {
+     "status": "confirmed",
+     "value": "datetime.date(2026, 10, 9)"
+    },
+    "wheelchair": {
+     "status": "default",
+     "value": false
+    },
+    "youngest": {
+     "status": "default",
+     "value": "none"
+    }
+   },
+   "day": {
+    "addon": null,
+    "counts": {},
+    "edit_area": null,
+    "edit_protected": null,
+    "evening_until": null,
+    "include": {
+     "ACT-1102": "any"
+    },
+    "lunch_near": null,
+    "lunch_packed": false,
+    "lunch_position": null,
+    "lunch_search_extra": 0,
+    "lunch_skip": false,
+    "lunch_spot": null,
+    "pace": null,
+    "period_tags": {},
+    "want_tags": []
+   },
+   "destination": null,
+   "difficulty_cap": null,
+   "dismissed": [],
+   "edits": [],
+   "excluded_areas": [
+    "honjo_yurihara"
+   ],
+   "focus": null,
+   "history": [],
+   "intake": false,
+   "interests": {},
+   "learned": {},
+   "origin": null,
+   "peak_first": null,
+   "pending_date_choices": [],
+   "pinned": {
+    "afternoon": "ACT-0131"
+   },
+   "preferences": [
+    "quiet",
+    "kids"
+   ],
+   "previous_activities": [
+    "ACT-0603",
+    "ACT-1101",
+    "ACT-0308"
+   ],
+   "prompted_avoid": [],
+   "prompted_time": false,
+   "values": {},
+   "version": 1,
+   "weather_mode": "auto",
+   "weather_sig": null
+  },
+  "proposal_no": 1,
+  "proposal_note": "",
+  "question": null,
+  "question_candidates": [],
+  "return_leg": null,
+  "slots": [],
+  "snapshot_id": null,
+  "status": "need_date",
+  "suggest_new_conversation": false,
+  "sunset": null,
+  "theme": null,
+  "time_chips": [],
+  "travel_note": null,
+  "undo_proposal_no": null,
+  "weather": {
+   "available": false,
+   "fetched_at": null,
+   "issued_at": null,
+   "note": null,
+   "pop": null,
+   "rainy": false,
+   "source": "気象庁",
+   "temp_max": null,
+   "text": null
+  },
+  "weekday_ja": null
+ },
+ "8": {
+  "addon_offer": null,
+  "area": {
+   "id": "nikaho_north",
+   "name": "Nikaho & Konoura"
+  },
+  "assumptions": [
+   {
+    "inferred": false,
+    "key": "visit_date",
+    "label": "Date",
+    "options": [
+     {
+      "label": "Today 10/26",
+      "value": "2026-10-26"
+     },
+     {
+      "label": "Tomorrow 10/27",
+      "value": "2026-10-27"
+     },
+     {
+      "label": "Sat 10/31",
+      "value": "2026-10-31"
+     },
+     {
+      "label": "Sun 11/1",
+      "value": "2026-11-01"
+     }
+    ],
+    "value_label": "Thu, Oct 29"
+   },
+   {
+    "inferred": false,
+    "key": "start_time",
+    "label": "Start",
+    "options": [
+     {
+      "label": "9:00",
+      "value": "9:00"
+     },
+     {
+      "label": "10:00",
+      "value": "10:00"
+     },
+     {
+      "label": "11:00",
+      "value": "11:00"
+     },
+     {
+      "label": "13:00",
+      "value": "13:00"
+     },
+     {
+      "label": "14:00",
+      "value": "14:00"
+     },
+     {
+      "label": "15:00",
+      "value": "15:00"
+     }
+    ],
+    "value_label": "8:00"
+   },
+   {
+    "inferred": false,
+    "key": "end_time",
+    "label": "End",
+    "options": [
+     {
+      "label": "12:00",
+      "value": "12:00"
+     },
+     {
+      "label": "13:00",
+      "value": "13:00"
+     },
+     {
+      "label": "15:00",
+      "value": "15:00"
+     },
+     {
+      "label": "16:00",
+      "value": "16:00"
+     },
+     {
+      "label": "Sunset",
+      "value": "sunset"
+     }
+    ],
+    "value_label": "until 16:44 (sunset)"
+   },
+   {
+    "inferred": false,
+    "key": "party_size",
+    "label": "People",
+    "options": [
+     {
+      "label": "1",
+      "value": "1"
+     },
+     {
+      "label": "2",
+      "value": "2"
+     },
+     {
+      "label": "3",
+      "value": "3"
+     },
+     {
+      "label": "4",
+      "value": "4"
+     },
+     {
+      "label": "5",
+      "value": "5"
+     },
+     {
+      "label": "6",
+      "value": "6"
+     }
+    ],
+    "value_label": "5"
+   },
+   {
+    "inferred": false,
+    "key": "youngest",
+    "label": "Group",
+    "options": [
+     {
+      "label": "Adults only",
+      "value": "none"
+     },
+     {
+      "label": "Preschool children",
+      "value": "preschool"
+     },
+     {
+      "label": "Grades 1–3",
+      "value": "elementary_low"
+     },
+     {
+      "label": "Grades 4–6",
+      "value": "elementary_high"
+     },
+     {
+      "label": "Children 12+",
+      "value": "junior_high_plus"
+     }
+    ],
+    "value_label": "Preschool children"
+   },
+   {
+    "inferred": false,
+    "key": "has_car",
+    "label": "Car",
+    "options": [
+     {
+      "label": "With car",
+      "value": "true"
+     },
+     {
+      "label": "No car",
+      "value": "false"
+     }
+    ],
+    "value_label": "With car"
+   },
+   {
+    "inferred": true,
+    "key": "effort",
+    "label": "Fitness",
+    "options": [
+     {
+      "label": "Easy (1–2 h on boardwalks and trails)",
+      "value": "easy"
+     },
+     {
+      "label": "Normal (3–5 h on mountain paths)",
+      "value": "normal"
+     },
+     {
+      "label": "Active (6+ h mountain climbing)",
+      "value": "hard"
+     }
+    ],
+    "value_label": "Easy (1–2 h on boardwalks and trails)"
+   },
+   {
+    "inferred": true,
+    "key": "interest",
+    "label": "Interests",
+    "options": [
+     {
+      "label": "Hiking & climbing",
+      "value": "mountain"
+     },
+     {
+      "label": "Wetlands, forests & flowers",
+      "value": "wetland_forest"
+     },
+     {
+      "label": "Waterfalls, springs & sea",
+      "value": "water"
+     },
+     {
+      "label": "History, faith & festivals",
+      "value": "faith_history"
+     },
+     {
+      "label": "Food, sake & farms",
+      "value": "food"
+     },
+     {
+      "label": "Hot springs & rest",
+      "value": "onsen"
+     },
+     {
+      "label": "Snow play",
+      "value": "snow"
+     },
+     {
+      "label": "Driving & cycling",
+      "value": "drive_cycle"
+     }
+    ],
+    "value_label": "History, faith & festivals / Snow play"
+   },
+   {
+    "inferred": false,
+    "key": "weather",
+    "label": "Weather",
+    "options": [],
+    "value_label": "Could not get the forecast"
+   }
+  ],
+  "can_undo": false,
+  "change_note": null,
+  "chips": [
+   {
+    "id": "focus:faith_history",
+    "label": "Focus on history, faith & festivals"
+   },
+   {
+    "id": "focus:snow",
+    "label": "Focus on snow play"
+   },
+   {
+    "id": "other_area",
+    "label": "Another area"
+   },
+   {
+    "id": "no_car",
+    "label": "Without a car"
+   }
+  ],
+  "date": "datetime.date(2026, 10, 29)",
+  "date_chips": [],
+  "day_checks": [
+   {
+    "applies_to": [],
+    "collapsed": false,
+    "do": "On the day, check the latest bear sightings.",
+    "level": "check",
+    "link": {
+     "label": "Bear sighting information (Kumadas, Akita Prefecture)",
+     "url": "https://kumadas.net/"
+    },
+    "merged_rule_ids": [],
+    "rule_id": "DAY-CHECK-BEAR",
+    "what": "Bear sightings change from day to day.",
+    "why": ""
+   },
+   {
+    "applies_to": [],
+    "collapsed": false,
+    "do": "Closer to the date, check the Japan Meteorological Agency forecast.",
+    "level": "check",
+    "link": {
+     "label": "Weather forecast for Akita Prefecture (Japan Meteorological Agency)",
+     "url": "https://www.jma.go.jp/bosai/forecast/#area_type=offices&area_code=050000"
+    },
+    "merged_rule_ids": [],
+    "rule_id": "DAY-CHECK-FORECAST",
+    "what": "The weather forecast for this date is not out yet.",
+    "why": ""
+   }
+  ],
+  "decisions": [
+   {
+    "key": "weather",
+    "text": "The forecast could not be retrieved, so I assume fair weather. Check the forecast on the day"
+   },
+   {
+    "key": "safety",
+    "text": "Checked weather warnings, volcano status and bear notices: Weather warnings could not be retrieved (check on the day) / Volcano status could not be retrieved (check on the day)"
+   },
+   {
+    "key": "conditions",
+    "text": "Conditions: 5 people, Preschool children, With car, effort Easy. Steep paths are avoided."
+   },
+   {
+    "key": "area",
+    "text": "Interests: history, faith & festivals / snow play. Among the candidate areas, Nikaho & Konoura accommodated experiences matching the interests and conditions"
+   },
+   {
+    "key": "excluded",
+    "text": "Main reasons some experiences were left out: This experience is beyond your fitness level. Your current level is \"Easy\"; The booking deadline for this activity has passed. You cannot apply after the deadline. (Deadline: 10/22.)"
+   },
+   {
+    "key": "placed",
+    "text": "Arranged 3 experiences from 8:00 to 15:55; lunch at 11:45"
+   },
+   {
+    "key": "uncombined",
+    "text": "Could not combine history, faith & festivals / snow play in one area on this date. Choose which interest to focus on with \"Focus on history, faith & festivals\" or \"Focus on snow play\". You can also switch areas with \"Another area\""
+   }
+  ],
+  "departure": null,
+  "dismissed_items": [],
+  "edit_result": null,
+  "excluded": [
+   {
+    "activity_id": "ACT-0802",
+    "alternatives": [
+     {
+      "activity_id": "ACT-0809",
+      "note": "The published information is only available in Japanese. Please check the official page.",
+      "title": "Kyu-Aoyama Hontei Visit"
+     }
+    ],
+    "reason": {
+     "level": "stop",
+     "rule_id": "PLAN-EFFORT",
+     "text": "This experience is beyond your fitness level. Your current level is \"Easy\"."
+    },
+    "title": "Moriko Omonoimi Shrine and Takizawa Pilgrimage Footpath"
+   },
+   {
+    "activity_id": "ACT-0803",
+    "alternatives": [],
+    "reason": {
+     "level": "stop",
+     "rule_id": "GATE-LEAD-1",
+     "text": "The booking deadline for this activity has passed. You cannot apply after the deadline. (Deadline: 10/22.)"
+    },
+    "title": "Zazen Experience (Mount Chokai International Zendo, Kokenji)"
+   },
+   {
+    "activity_id": "ACT-0811",
+    "alternatives": [
+     {
+      "activity_id": "ACT-0809",
+      "note": "The published information is only available in Japanese. Please check the official page.",
+      "title": "Kyu-Aoyama Hontei Visit"
+     }
+    ],
+    "reason": {
+     "level": "stop",
+     "rule_id": "PLAN-HOURS-CLOSED",
+     "text": "Open on weekends only"
+    },
+    "title": "Yuza History and Folklore Learning Center Visit and Farm Experience"
+   },
+   {
+    "activity_id": "ACT-0121",
+    "alternatives": [],
+    "reason": {
+     "level": "check",
+     "rule_id": "PLAN-SEASON-EDGE",
+     "text": "Usually runs until around 11/4. Check this year's schedule. The season shifts from year to year, and sources disagree."
+    },
+    "title": "Mount Chokai Outer Rim Day Hike from Yunodai"
+   },
+   {
+    "activity_id": "ACT-0141",
+    "alternatives": [],
+    "reason": {
+     "level": "check",
+     "rule_id": "PLAN-SEASON-EDGE",
+     "text": "Usually runs until around 10/31. Check this year's schedule. The season shifts from year to year, and sources disagree."
+    },
+    "title": "Mount Chokai Hiking Program (Rondo)"
+   }
+  ],
+  "first_ok": false,
+  "mode": "fair",
+  "notes": [
+   "The first experience starts at 9:00, so until then it's travel and a break."
+  ],
+  "plan_state": {
+   "asked": [],
+   "avoid_previous": null,
+   "child_count": null,
+   "chosen_values": [],
+   "conditions": {
+    "effort": {
+     "status": "inferred",
+     "value": "easy"
+    },
+    "end_time": {
+     "status": "confirmed",
+     "value": 1200
+    },
+    "has_75plus": {
+     "status": "default",
+     "value": false
+    },
+    "has_car": {
+     "status": "confirmed",
+     "value": true
+    },
+    "party_size": {
+     "status": "confirmed",
+     "value": 5
+    },
+    "pets": {
+     "status": "default",
+     "value": false
+    },
+    "start_time": {
+     "status": "confirmed",
+     "value": 480
+    },
+    "visit_date": {
+     "status": "confirmed",
+     "value": "datetime.date(2026, 10, 29)"
+    },
+    "wheelchair": {
+     "status": "default",
+     "value": false
+    },
+    "youngest": {
+     "status": "confirmed",
+     "value": "preschool"
+    }
+   },
+   "day": {
+    "addon": null,
+    "counts": {},
+    "edit_area": null,
+    "edit_protected": null,
+    "evening_until": null,
+    "include": {},
+    "lunch_near": null,
+    "lunch_packed": false,
+    "lunch_position": null,
+    "lunch_search_extra": 0,
+    "lunch_skip": false,
+    "lunch_spot": null,
+    "pace": null,
+    "period_tags": {},
+    "want_tags": []
+   },
+   "destination": null,
+   "difficulty_cap": "L1",
+   "dismissed": [],
+   "edits": [],
+   "excluded_areas": [],
+   "focus": null,
+   "history": [],
+   "intake": false,
+   "interests": {
+    "faith_history": {
+     "avoid": false,
+     "evidence": null,
+     "mean": 1.5,
+     "n": 2.0,
+     "status": "inferred"
+    },
+    "snow": {
+     "avoid": false,
+     "evidence": "hot springs please",
+     "mean": 1.5,
+     "n": 1.0,
+     "status": "inferred"
+    }
+   },
+   "learned": {},
+   "origin": null,
+   "peak_first": null,
+   "pending_date_choices": [],
+   "pinned": {},
+   "preferences": [
+    "local_food"
+   ],
+   "previous_activities": [],
+   "prompted_avoid": [],
+   "prompted_time": false,
+   "values": {},
+   "version": 1,
+   "weather_mode": "auto",
+   "weather_sig": "none"
+  },
+  "proposal_no": 1,
+  "proposal_note": "",
+  "question": null,
+  "question_candidates": [],
+  "return_leg": null,
+  "slots": [
+   {
+    "access_notes": [],
+    "activity_id": null,
+    "after_sunset": false,
+    "duration_label": null,
+    "end": "9:00",
+    "experience": null,
+    "free_minutes": 60,
+    "free_note": null,
+    "interest_label": null,
+    "kind": "free",
+    "links": [],
+    "lunch": null,
+    "maps_url": null,
+    "no": 0,
+    "notices": [],
+    "order_in_slot": 1,
+    "pinned": false,
+    "point": null,
+    "reason": null,
+    "slot": "morning",
+    "span": 1,
+    "start": "8:00",
+    "title": "Free time",
+    "tozan": null,
+    "travel_estimated": false,
+    "travel_minutes": null,
+    "value_tags": null,
+    "verdict": null
+   },
+   {
+    "access_notes": [],
+    "activity_id": "ACT-0301",
+    "after_sunset": false,
+    "duration_label": "about 1 h",
+    "end": "10:00",
+    "experience": "Head onto the water in a canoe or on a SUP board.",
+    "free_minutes": null,
+    "free_note": null,
+    "interest_label": "Waterfalls, springs & sea",
+    "kind": "activity",
+    "links": [
+     {
+      "label": "www1.g-reiki.net (Japanese page)",
+      "url": "https://www1.g-reiki.net/nikaho/reiki_honbun/r207RG00000256.html"
+     },
+     {
+      "label": "www.city.nikaho.akita.jp (Japanese page)",
+      "url": "https://www.city.nikaho.akita.jp/gyosei/kanko_bunka_sports/sports/sportsshisetsu/konoura_bg/6441.html"
+     }
+    ],
+    "lunch": null,
+    "maps_url": "https://www.google.com/maps/search/?api=1&query=39.26606,139.926423",
+    "no": 1,
+    "notices": [
+     {
+      "applies_to": [],
+      "collapsed": false,
+      "do": "If a child in 3rd grade or younger takes part, a guardian must accompany them.",
+      "level": "check",
+      "link": null,
+      "merged_rule_ids": [],
+      "rule_id": "GATE-AGE-2",
+      "what": "Children in 3rd grade of elementary school or younger need a guardian with them to take part in paddle sports.",
+      "why": ""
+     },
+     {
+      "applies_to": [],
+      "collapsed": false,
+      "do": "Book before you go.",
+      "level": "check",
+      "link": null,
+      "merged_rule_ids": [],
+      "rule_id": "PLAN-BOOKING",
+      "what": "Booking required. Deadline: 10/27",
+      "why": "The published information is only available in Japanese. Please check the official page."
+     },
+     {
+      "applies_to": [],
+      "collapsed": false,
+      "do": "Before you go, check the opening days with the facility or operator.",
+      "level": "check",
+      "link": null,
+      "merged_rule_ids": [],
+      "rule_id": "PLAN-HOURS-UNPARSED",
+      "what": "Some opening days or hours could not be read in a fixed form.",
+      "why": "As published: The published information is only available in Japanese. Please check the official page."
+     }
+    ],
+    "order_in_slot": 2,
+    "pinned": false,
+    "point": {
+     "label": "Takeshimagata Canoe Park (Konoura B&G Marine Center)",
+     "lat": 39.26606,
+     "lon": 139.926423
+    },
+    "reason": {
+     "clauses": [
+      "For variety alongside history, faith & festivals",
+      "Manageable with children in about 1 h",
+      "A flat route, as an easy pace seems to suit you"
+     ],
+     "code": "variety",
+     "codes": [
+      "variety",
+      "child",
+      "effort"
+     ],
+     "fits": [
+      {
+       "key": "child",
+       "label": "With children"
+      },
+      {
+       "key": "effort",
+       "label": "Easy"
+      }
+     ],
+     "text": "For variety alongside history, faith & festivals. Manageable with children in about 1 h. A flat route, as an easy pace seems to suit you"
+    },
+    "slot": "morning",
+    "span": 1,
+    "start": "9:00",
+    "title": "Takeshimagata Canoe Park (Konoura B&G Marine Center)",
+    "tozan": null,
+    "travel_estimated": false,
+    "travel_minutes": null,
+    "value_tags": {
+     "learn": 0,
+     "local": 0,
+     "move": 2,
+     "rest": 0,
+     "unique": 0,
+     "view": 0
+    },
+    "verdict": "ok"
+   },
+   {
+    "access_notes": [],
+    "activity_id": "ACT-0604",
+    "after_sunset": false,
+    "duration_label": "about 1 h",
+    "end": "11:35",
+    "experience": "Cycle around the ponds of Nikaho Kogen on a rental bicycle. Ride with views of wind turbines and Mount Chokai.",
+    "free_minutes": null,
+    "free_note": null,
+    "interest_label": "Driving & cycling",
+    "kind": "activity",
+    "links": [
+     {
+      "label": "kanchokai.net (Japanese page)",
+      "url": "https://kanchokai.net/2019/12/07/post-2516/"
+     }
+    ],
+    "lunch": null,
+    "maps_url": "https://www.google.com/maps/search/?api=1&query=39.219524,139.998032",
+    "no": 2,
+    "notices": [],
+    "order_in_slot": 3,
+    "pinned": false,
+    "point": {
+     "label": "Nikaho Highlands",
+     "lat": 39.219524,
+     "lon": 139.998032
+    },
+    "reason": {
+     "clauses": [
+      "In season now (autumn leaves)",
+      "In the morning daylight"
+     ],
+     "code": "season",
+     "codes": [
+      "season",
+      "morning"
+     ],
+     "fits": [
+      {
+       "key": "season",
+       "label": "autumn leaves"
+      }
+     ],
+     "text": "In season now (autumn leaves). In the morning daylight"
+    },
+    "slot": "morning",
+    "span": 1,
+    "start": "10:35",
+    "title": "Nikaho Highlands Bicycle Rental (Hibariso)",
+    "tozan": null,
+    "travel_estimated": false,
+    "travel_minutes": 25,
+    "value_tags": {
+     "learn": 0,
+     "local": 0,
+     "move": 2,
+     "rest": 0,
+     "unique": 1,
+     "view": 1
+    },
+    "verdict": "ok"
+   },
+   {
+    "access_notes": [],
+    "activity_id": null,
+    "after_sunset": false,
+    "duration_label": null,
+    "end": "12:45",
+    "experience": null,
+    "free_minutes": null,
+    "free_note": null,
+    "interest_label": null,
+    "kind": "lunch",
+    "links": [],
+    "lunch": {
+     "checks": [
+      "Check opening hours"
+     ],
+     "closed": "Closed on 1/1",
+     "experience": "Enjoy dairy products at a Jersey cattle farm on the Nikaho Plateau.",
+     "food": "Dairy products, Milk House food shop and Yodel restaurant (food service hours require confirmation)",
+     "hours": null,
+     "kind_label": "Farm",
+     "links": [
+      {
+       "label": "tsuchida-bokujou.com (Japanese page)",
+       "url": "https://tsuchida-bokujou.com/facility/"
+      },
+      {
+       "label": "tsuchida-bokujou.com (Japanese page)",
+       "url": "https://tsuchida-bokujou.com/2026年冬も-年中無休！/"
+      }
+     ],
+     "name": "Tsuchida Farm",
+     "near_label": null,
+     "options": [],
+     "packed": false,
+     "position": "between",
+     "spot_id": "LUNCH-0002"
+    },
+    "maps_url": "https://www.google.com/maps/search/?api=1&query=39.245719,140.012283",
+    "no": 3,
+    "notices": [],
+    "order_in_slot": 1,
+    "pinned": false,
+    "point": {
+     "label": "Tsuchida Farm",
+     "lat": 39.245719,
+     "lon": 140.012283
+    },
+    "reason": null,
+    "slot": "lunch",
+    "span": 1,
+    "start": "11:45",
+    "title": "Tsuchida Farm",
+    "tozan": null,
+    "travel_estimated": false,
+    "travel_minutes": 10,
+    "value_tags": null,
+    "verdict": null
+   },
+   {
+    "access_notes": [],
+    "activity_id": "ACT-0701",
+    "after_sunset": false,
+    "duration_label": "1–3 h",
+    "end": "15:55",
+    "experience": "Taste dairy products at Tsuchida Farm. This is a farm where Jersey cattle graze.",
+    "free_minutes": null,
+    "free_note": null,
+    "interest_label": "Food, sake & farms",
+    "kind": "activity",
+    "links": [
+     {
+      "label": "tsuchida-bokujou.com (Japanese page)",
+      "url": "https://tsuchida-bokujou.com/facility/"
+     },
+     {
+      "label": "tsuchida-bokujou.com (Japanese page)",
+      "url": "https://tsuchida-bokujou.com/question/"
+     }
+    ],
+    "lunch": null,
+    "maps_url": "https://www.google.com/maps/search/?api=1&query=39.245719,140.012283",
+    "no": 4,
+    "notices": [
+     {
+      "applies_to": [],
+      "collapsed": false,
+      "do": "Please carry a headlamp and finish your activity early.",
+      "level": "caution",
+      "link": null,
+      "merged_rule_ids": [],
+      "rule_id": "GATE-DAY-1",
+      "what": "This route is expected to finish later than 60 minutes before sunset. Sunset: 16:44.",
+      "why": "When it gets dark, it becomes hard to see your footing."
+     }
+    ],
+    "order_in_slot": 1,
+    "pinned": false,
+    "point": {
+     "label": "Tsuchida Farm",
+     "lat": 39.245719,
+     "lon": 140.012283
+    },
+    "reason": {
+     "clauses": [
+      "In season now (autumn leaves)"
+     ],
+     "code": "season",
+     "codes": [
+      "season"
+     ],
+     "fits": [
+      {
+       "key": "season",
+       "label": "autumn leaves"
+      }
+     ],
+     "text": "In season now (autumn leaves)"
+    },
+    "slot": "afternoon",
+    "span": 1,
+    "start": "12:55",
+    "title": "Tsuchida Farm",
+    "tozan": null,
+    "travel_estimated": false,
+    "travel_minutes": 0,
+    "value_tags": {
+     "learn": 0,
+     "local": 2,
+     "move": 0,
+     "rest": 0,
+     "unique": 0,
+     "view": 0
+    },
+    "verdict": "check"
+   }
+  ],
+  "snapshot_id": null,
+  "status": "ok",
+  "suggest_new_conversation": false,
+  "sunset": null,
+  "theme": null,
+  "time_chips": [],
+  "travel_note": "Travel times are estimates from road distances. Check road closures, seasonal closures and bear sightings on the day.",
+  "undo_proposal_no": null,
+  "weather": {
+   "available": false,
+   "fetched_at": null,
+   "issued_at": null,
+   "note": "Could not get the forecast",
+   "pop": null,
+   "rainy": false,
+   "source": "気象庁",
+   "temp_max": null,
+   "text": null
+  },
+  "weekday_ja": "木"
+ }
+}
