@@ -35,6 +35,8 @@ export interface ConversationDetail {
   /** 最新のスナップショットのプラン（無ければ null）。 */
   plan: PlanPayload | null;
   snapshot_id: number | null;
+  /** その利用者の生成が進行中か（古い backend では無い）。 */
+  generating?: boolean;
 }
 
 /**

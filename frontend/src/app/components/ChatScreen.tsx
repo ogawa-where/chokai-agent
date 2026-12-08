@@ -340,6 +340,31 @@ export function ChatScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 起動時（と「再読み込み」）に1回だけ読む
   }, [loadEpoch]);
 
+  // 生成中（別タブ・送信直後の再読み込み）の発話は、数秒おきに会話を読み直して、返事が来たら表示する。
+  // タブが見えない間は読まない。約 2 分で打ち切り、そのときは返事が来なかった発話として再送を出す。
+  const working = messages.at(-1)?.working === true;
+  const pollLatestRef = useRef({ loadConversation, onAuthError, planner });
+  pollLatestRef.current = { loadConversation, onAuthError, planner };
+  useEffect(() => {
+    if (!working || conversationId === null) return;
+    let polls = 0;
+    let reading = false;
+    const timer = setInterval(() => {
+      if (document.hidden || reading) return;
+      reading = true;
+      polls += 1;
+      const latest = pollLatestRef.current;
+      void latest.loadConversation(conversationId).then((detail) => {
+        if (!mountedRef.current || !detail) return;
+        setMessages(restoredMessages(polls >= 40 ? { ...detail, generating: false } : detail, { offerResend: true }));
+        if (detail.plan) latest.planner.receive(detail.plan);
+      }).catch((e: unknown) => {
+        if (e instanceof AuthError) latest.onAuthError?.();
+      }).finally(() => { reading = false; });
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [working, conversationId]);
+
   // 入力欄は打った分だけ伸びる（composer-input の max-height で頭打ち）。
   // 高さは中身にしか依存しないので、描画前に測って詰める。
   useLayoutEffect(() => {
