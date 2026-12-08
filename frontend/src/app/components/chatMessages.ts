@@ -30,6 +30,8 @@ export interface ChatMessage {
   note?: boolean;
   /** 復元した「返事のない発話」のサーバ上の message id。再送の前にこの発話を取り消して、同じ文が 2 つ並ばないようにする。 */
   serverId?: number;
+  /** 生成中（別タブ・送信直後の再読み込み）の「返答を作っています」の行。会話を読み直して返事が来たら置き換わる。 */
+  working?: boolean;
   /** 止めて途中までの返答を画面に残した（サーバは発話ごと消すので、再読み込みでは残らない）。 */
   stopped?: boolean;
   /** このターンで plan イベントを受け取った（聞き返しの表示判定に使う）。 */
@@ -54,6 +56,8 @@ export function restoredMessages(detail: ConversationDetail, { offerResend = fal
   // 再送の導線を戻す（理由は分からないので中立の文。生成中かどうかを知る手段は無く、生成中なら再送は chat_busy で案内される）。
   if (offerResend && last && last.role === "user" && !isPlanNote(last)) {
     const index = restored.length - 1;
+    // 生成中なら失敗ではない。再送（cancel）は生成中の発話を消してしまうので出さず、返事を待つ
+    if (detail.generating) return [...restored, { role: "assistant", text: t("chat.working"), working: true }];
     return [...restored.slice(0, index), { ...restored[index]!, failed: true, serverId: last.id },
       { role: "assistant", text: t("err.stream_failed"), failed: true }];
   }

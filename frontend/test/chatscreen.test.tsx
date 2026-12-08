@@ -794,6 +794,25 @@ describe("会話の復元", () => {
     expect(screen.queryByRole("button", { name: "もう一度送る" })).not.toBeInTheDocument();
   });
 
+  it("返事のない発話が生成中（generating）なら、失敗とは出さず「返答を作っています」を出し、数秒おきに読み直して返事を表示する", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const asking = detail({ messages: [{ id: 1, role: "user", content: "ご飯はどこで食べる？", created_at: "", meta: {} }], generating: true });
+    const answered = detail({ messages: [
+      { id: 1, role: "user", content: "ご飯はどこで食べる？", created_at: "", meta: {} },
+      { id: 2, role: "assistant", content: "象潟の食堂がおすすめです。", created_at: "", meta: {} },
+    ] });
+    const loadConversation = vi.fn().mockResolvedValueOnce(asking).mockResolvedValueOnce(asking).mockResolvedValue(answered);
+    render(<ChatScreen onSend={vi.fn()} initialConversationId={12} loadConversation={loadConversation} />);
+    expect(await screen.findByText("返答を作っています")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "もう一度送る" })).toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(3100); });
+    expect(screen.getByText("返答を作っています")).toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(3100); });
+    expect(await screen.findByText("象潟の食堂がおすすめです。")).toBeInTheDocument();
+    expect(screen.queryByText("返答を作っています")).toBeNull();
+    vi.useRealTimers();
+  });
+
   it("falls back to latest when the initial conversation returns null", async () => {
     const loadConversation = vi.fn().mockResolvedValue(null);
     const loadLatest = vi.fn().mockResolvedValue(detail());
