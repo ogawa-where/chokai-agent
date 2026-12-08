@@ -135,7 +135,7 @@ role=user・`meta.kind == "plan_note"` の1行（「（プランを更新しま�
     要約は最新 snapshot の payload から作る（天気の再取得で変わらない）。嗜好だけで snapshot が無い会話には足さない
 - 応答ヘッダ `X-Conversation-Id`: 作った（または続けた）会話の id。最初の SSE `turn` イベントで、このターンの `user_message_id` も返す
 - 他人の会話・存在しない `conversation_id` は SSE を開く前に 404（応答ヘッダ `X-Error-Code: conversation_not_found`）
-- 上限: `message` は1〜2,000字。超過は 413。空文字・NUL は 422（スキーマ検証）。履歴はサーバ側で切る。
+- 上限: `message` は1〜2,000字。超過は 413。空文字・空白だけ・NUL・UTF-8 にできない文字（サロゲート単体）は 422（スキーマ検証。呼び名・合言葉・題・`answer` も同じ）。履歴はサーバ側で切る。
 - 同じ利用者の `/chat` が進行中なら 409（`detail: "chat_busy"`、`X-Error-Code: chat_busy`）。
   全体の生成枠が埋まっているなら 503（`detail: "chat_capacity"`、`X-Error-Code: chat_capacity`）。
   SSE を開く前・会話を保存する前に待たずに返す。枠は準備失敗・終了・切断時に解放する。
