@@ -41,7 +41,7 @@ def _run_sync(connection: Connection) -> None:
 
 
 async def run_migrations_online() -> None:
-    engine = create_async_engine(_url())
+    engine = create_async_engine(_url(), hide_parameters=True)
     try:
         async with engine.connect() as conn:
             await conn.run_sync(_run_sync)
