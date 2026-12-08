@@ -44,6 +44,14 @@ class _BrokenRepos:
         return fail
 
 
+def _register_admin(name: str) -> None:
+    import asyncio
+    from datetime import UTC, datetime
+
+    from app.core.startup import get_repos
+    asyncio.run(accounts.register(get_repos(), name, "ja", datetime.now(UTC), "secret"))
+
+
 @pytest.fixture
 def env(monkeypatch):
     settings = Settings(admin_names="boss", admin_passphrase="secret", model_switcher_url="http://fake")
@@ -92,7 +100,7 @@ def test_openapi_declares_exactly_what_the_routes_return(env):
     member = new_client()
     assert member.post("/auth/register", json={"display_name": "member"}).status_code == 200
     boss = new_client()
-    assert boss.post("/auth/register", json={"display_name": "boss"}).status_code == 200
+    _register_admin("boss")  # 管理者の呼び名は合言葉が要るので、API ではなく usecase で作る
     assert boss.post("/auth/login", json={"name": "boss", "password": "secret"}).status_code == 200
     me = boss.get("/admin/users").json()["me"]
 
@@ -130,7 +138,7 @@ def test_openapi_declares_exactly_what_the_routes_return(env):
     set_repos(MemoryRepos())  # 利用者は消えるので、以降は作り直す
     member, boss = new_client(), new_client()
     member.post("/auth/register", json={"display_name": "member"})
-    boss.post("/auth/register", json={"display_name": "boss"})
+    _register_admin("boss")
     boss.post("/auth/login", json={"name": "boss", "password": "secret"})
     me = boss.get("/admin/users").json()["me"]
 
