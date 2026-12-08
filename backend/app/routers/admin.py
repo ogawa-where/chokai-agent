@@ -2,7 +2,7 @@
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from app.core.settings import get_settings
 from app.core.startup import get_repos
@@ -14,10 +14,12 @@ router = APIRouter(prefix="/admin", tags=["admin"], responses=errors(401, 403, 5
 
 
 class RoleRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     role: Literal["admin", "member"]
 
 
 class ModelRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     target: Literal["detailed", "fast"]
 
 

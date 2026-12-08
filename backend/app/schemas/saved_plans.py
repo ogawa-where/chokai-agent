@@ -7,17 +7,19 @@ from __future__ import annotations
 from datetime import date as Date
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.limits import INT64_MAX
 
 
 class SavedPlanPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     restore: bool = False
     title: str | None = Field(default=None, min_length=1, max_length=40, pattern=r".*\S.*")
 
 
 class SaveRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     conversation_id: int = Field(ge=1, le=INT64_MAX)
     snapshot_id: int = Field(ge=1, le=INT64_MAX)
 

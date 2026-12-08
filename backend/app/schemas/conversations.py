@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.limits import UUID_PATTERN
 
@@ -19,6 +19,7 @@ class ConversationOut(BaseModel):
 
 
 class ConversationPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     restore: bool = False
     title: str | None = Field(default=None, min_length=1, max_length=40, pattern=r".*\S.*")
     pinned: bool | None = None
@@ -47,10 +48,12 @@ class ConversationDetail(BaseModel):
 
 
 class CancelRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     message_id: int
 
 
 class CancelByClientTurnRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     client_turn_id: str = Field(
         max_length=64,
         pattern=UUID_PATTERN,

@@ -9,7 +9,7 @@ from datetime import date as Date
 from datetime import datetime
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.schemas.coordinates import Latitude, LatLon, Longitude
 from app.schemas.limits import INT64_MAX
@@ -313,6 +313,8 @@ class QuestionCandidate(BaseModel):
 
 class PlanRequest(BaseModel):
     """POST /plan（設計書 2026-10-17 §4.3）。状態はサーバが会話の最新 snapshot と嗜好から合成する。"""
+
+    model_config = ConfigDict(extra="forbid")
 
     conversation_id: int = Field(ge=1, le=INT64_MAX)
     here: LatLon | None = None
