@@ -396,6 +396,7 @@ function SavedDetailView({
             controls={controls}
             onClose={onClose}
             readOnly
+            savedTitle={detail.state === "ready" ? detail.data.title : undefined}
             conversationId={detail.state === "ready" ? detail.data.conversation_id : null}
             snapshotId={detail.state === "ready" ? detail.data.snapshot_id : null}
             onAuthError={() => void fail(new AuthError())}

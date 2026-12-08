@@ -488,25 +488,31 @@ function PlanHeading({
   editable,
   route,
   onOpenRoute,
+  savedTitle,
 }: {
   controls: PlanControls;
   as?: "h2" | "p";
   trailing?: ReactNode;
+  /** マイプランの詳細：登録した名前（改名後の名前を含む）。あれば見出しにし、日付は副題に回す。 */
+  savedTitle?: string;
   editable: boolean;
   route?: RouteSearch;
   onOpenRoute?: RouteRowProps["onOpenRoute"];
 }) {
   const { plan, busy } = controls;
   const date = dateLabel(plan);
+  // 名前に日付が入っている（既定の題）ときは副題に重ねて出さない。
+  const subDate = savedTitle && date && !savedTitle.includes(date) ? date : null;
   const Tag = as;
   return (
     <div className="min-w-0 flex flex-col">
       <div className="flex items-center gap-2 min-h-11">
-        <Tag className="plan-title whitespace-normal min-w-0 flex-1">{date ? t("plan.dated_title", { date }) : t("plan.title")}</Tag>
+        <Tag className="plan-title whitespace-normal min-w-0 flex-1">{savedTitle || (date ? t("plan.dated_title", { date }) : t("plan.title"))}</Tag>
         {trailing}
       </div>
-      {(plan.area?.name || controls.proposalNavigation) && (
+      {(subDate || plan.area?.name || controls.proposalNavigation) && (
         <div className="plan-heading-sub">
+          {subDate && <p className="text-muted-foreground whitespace-normal min-w-0" style={{ fontSize: "14px" }}>{subDate}</p>}
           {plan.area?.name && (
             <p className="text-muted-foreground whitespace-normal min-w-0" style={{ fontSize: "14px" }}>
               {t("plan.area_label", { area: plan.area.name })}
@@ -634,9 +640,11 @@ export function PlanPanel({
   snapshotId,
   conversationId,
   onAuthError,
+  savedTitle,
 }: PlanSaveProps & {
   controls: PlanControls;
   onClose: () => void;
+  savedTitle?: string;
 }) {
   useLang();
   const { plan, busy } = controls;
@@ -650,6 +658,7 @@ export function PlanPanel({
       <header className="px-4 pt-2 pb-1 shrink-0 border-b border-border">
         <PlanHeading
           controls={controls}
+          savedTitle={savedTitle}
           editable={!readOnly && !controls.historical}
           route={route}
           onOpenRoute={onOpenRoute}
