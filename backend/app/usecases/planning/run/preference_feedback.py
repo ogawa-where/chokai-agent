@@ -1,6 +1,7 @@
 """会話での好みの言い直し：決定的な認識・状態への反映・返答と、条件の言い直しで組み直す（rebuild_preferences）。"""
 import re
 from datetime import datetime
+from typing import Any
 
 from app.usecases.planning.apply.preferences import apply_value_words, observe, push_edit, push_history
 from app.usecases.planning.core.dates import JST
@@ -125,7 +126,7 @@ def _pin_day(st, shown, current, retained, protected, fresh):
     return lunch
 
 
-def _candidate_plan(turn, st, shown, data, fresh, removed, retained):
+def _candidate_plan(turn, st, shown, data, fresh, removed, retained) -> tuple[Any, bool]:  # turn・shown が型を持たないので、分ける前と同じく戻りの型は決めない
     """好みを入れて組み直す。組めなければ（外す体験もなければ）今のプランに状態だけ移す。戻りは（案, 組めたか）。"""
     candidate = engine.plan(st, turn.now or datetime.now(JST), turn.weather, data=data, lang=turn.lang)
     usable = candidate.status == 'ok' and retained <= set(activities(candidate))
