@@ -70,8 +70,16 @@ class LoginFailure(ChokaiError):
         super().__init__(self.detail["message"])
 
 
+IP_FAILURE_LIMIT = 5      # 同じ接続元の失敗がこの回数で、その接続元からのログインを止める
+NAME_FAILURE_LIMIT = 20   # 接続元を散らした総当たり用。誰かが 5 回失敗しただけでは、本人（別の接続元）を止めない
+
+
 class LoginAttempts:
-    """IP と呼び名それぞれの直近15分の失敗を数える。時計はテストで差し替える。"""
+    """接続元ごと・呼び名ごとの直近15分の失敗を数える。時計はテストで差し替える。
+
+    止めるのは「同じ接続元の失敗が 5 回」か「同じ呼び名への失敗が 20 回」。呼び名だけで 5 回止めると、
+    管理者名に誤ったパスワードを 5 回送るだけで本人を 15 分締め出せたため。
+    """
     def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
         self.clock = clock
         self.failures: dict[tuple[str, str], list[float]] = {}
@@ -79,7 +87,8 @@ class LoginAttempts:
     def blocked(self, ip: str, name: str) -> bool:
         cutoff = self.clock() - 900
         self.failures = {k: [v for v in values if v > cutoff] for k, values in self.failures.items() if any(v > cutoff for v in values)}
-        return any(len(self.failures.get(k, [])) >= 5 for k in [("ip", ip), ("name", name)])
+        return (len(self.failures.get(("ip", ip), [])) >= IP_FAILURE_LIMIT
+                or len(self.failures.get(("name", name), [])) >= NAME_FAILURE_LIMIT)
 
     def fail(self, ip: str, name: str) -> None:
         for key in [("ip", ip), ("name", name)]:
@@ -92,16 +101,33 @@ class LoginAttempts:
 attempts = LoginAttempts()
 
 
-async def register(repos: Repos, display_name: str, lang: str, now: datetime) -> tuple[UserRow, str]:
+def _check_admin_password(password: str | None, ip: str, key: str, lang: str) -> None:
+    """管理者の呼び名の登録に要る合言葉の確認（ログインと同じ code・同じ失敗回数の制限）。"""
+    if not password:
+        raise LoginFailure("password_required", lang)
+    if attempts.blocked(ip, key):
+        raise LoginFailure("too_many_attempts", lang)
+    if not hmac.compare_digest(password.encode("utf-8"), (get_settings().admin_passphrase or "").encode("utf-8")):
+        attempts.fail(ip, key)
+        raise LoginFailure("password_wrong", lang)
+
+
+async def register(repos: Repos, display_name: str, lang: str, now: datetime, password: str | None = None,
+                   ip: str = "") -> tuple[UserRow, str]:
     """利用者とセッションを作る。名前の重複は Repos の ValueError をそのまま上げる（routers が 409 にする）。
 
     ValueError を出すのは create_user の login_id の重複だけ（ほかの Repos 呼び出しは KeyError・IntegrityError。
     空・NUL・長すぎる名前は routers の入力検査 RegisterRequest が先に 422 にする）。
-    呼び名の照合キーが ADMIN_NAMES に入っていれば、作った利用者を管理者（role="admin"）にする。
+    呼び名の照合キーが ADMIN_NAMES に入っていれば、作った利用者を管理者（role="admin"）にする。ただし管理機能が有効
+    （ADMIN_PASSPHRASE が設定済み）のときは、管理者の呼び名はログインと同じ合言葉が要る（無ければ LoginFailure
+    password_required、違えば password_wrong）。先に登録しただけの人が管理者名を取れないようにする（監査 B8 b）。
     利用者・役割・セッションは 1 つのトランザクション（セッションが作れずに、登録だけ残って「名前が使われています」になる状態を残さない）。
     """
+    key = name_key(display_name)
+    if key in admin_keys() and admin_enabled():
+        _check_admin_password(password, ip, key, lang)
     async with repos.transaction() as tx:
-        user = await tx.create_user(name_key(display_name), display_name.strip(), lang)
+        user = await tx.create_user(key, display_name.strip(), lang)
         if user.login_id in admin_keys():
             await tx.set_user_role(user.id, "admin")
             user = await tx.get_user(user.id) or user

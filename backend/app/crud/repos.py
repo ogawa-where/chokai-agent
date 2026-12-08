@@ -226,6 +226,10 @@ class Repos(Protocol):
         """削除していない会話の列を values で更新する。expected_source（title_source の候補の並び）を渡したときは、現在の title_source がその中のときだけ更新する。条件に合わなければ何もしない。"""
         ...
 
+    async def lock_conversation(self, conversation_id: int) -> None:
+        """会話の行をトランザクションの終わりまでロックする（同じ会話への同時の書き込みを順番に通す。履歴を読んでから書く処理の先頭で呼ぶ）。トランザクションの外では何も保持しない。無い id は何もしない。"""
+        ...
+
     async def restore_conversation(self, conversation_id: int) -> None:
         """会話の削除を取り消す（deleted_at を None に）。id が無ければ KeyError。"""
         ...
