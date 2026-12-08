@@ -949,57 +949,69 @@ def _rewrite_assertion(sentence: str, match: re.Match) -> str | None:
     return sentence[: match.start()] + plain + "と記載されています" + after
 
 
-def repair_deterministic(text: str, check: TurnCheck, sources: TurnSources, *,
-                         name_groups) -> tuple[str, list[TurnViolation]]:
-    """決まった直し方で直す。戻り値は（直した本文, 決まった直し方が無かった違反）。
+class _Repair:
+    """repair_deterministic の作業状態。文を 1 つずつ feed して out に積み、finish で全体を整える。"""
 
-    - assertion: 言い切りを必ず言い換える（文は落とさない）。「行けます」→「行けると記載されています」
-      （一次情報の確認の一言が無ければ添える）、「安全です」→「安全とは限りません」、
-      ツール結果にある「通年営業」→「「通年営業」と記載されています」（hedge_sentence）
-    - out_of_scope: 宣言の文は定型の宣言に、それ以外の説明の文は落とす。宣言が無ければ先頭に足す
-    - phone: 括弧の中の電話番号は括弧ごと消す。それ以外はその文を落とす
-    - count・name・period: その文を落とす（根拠の無い記述）
-    """
-    sents = split_sentences(text)
-    by_sent: dict[int, list[TurnViolation]] = {}
-    for v in check.violations:
-        by_sent.setdefault(v.sentence, []).append(v)
-    unresolved: list[TurnViolation] = []
-    hedged = "確認ください" in text
-    oos_terms = out_of_scope_terms(sources.user_text, sources, name_groups)
-    declared = bool(_OOS_DECL.search(nfkc(text)))
-    out: list[str] = []
-    lost_pointer = False
-    pointer_added = False
-    need_decl = False  # 定型の宣言を答えの頭に置く（途中に差し込むと前後の文がつながらない。G04）
-    prev_gone = False  # 直前の文を落とした／置き換えた（次の文の頭の「そのため、」がつながらなくなる）
-    scoped = (scoped_phones(sources.tool_texts, _other_pref(sources.region.prefecture))
-              if sources.region is not None else frozenset())
-    for i, s in enumerate(sents):
-        vs = by_sent.get(i)
+    def __init__(self, text, check, sources, name_groups):
+        self.text, self.check, self.sources = text, check, sources
+        self.sents = split_sentences(text)
+        self.by_sent: dict[int, list[TurnViolation]] = {}
+        for v in check.violations:
+            self.by_sent.setdefault(v.sentence, []).append(v)
+        self.unresolved: list[TurnViolation] = []
+        self.hedged = "確認ください" in text
+        self.oos_terms = out_of_scope_terms(sources.user_text, sources, name_groups)
+        self.declared = bool(_OOS_DECL.search(nfkc(text)))
+        self.out: list[str] = []
+        self.lost_pointer = False
+        self.pointer_added = False
+        self.need_decl = False  # 定型の宣言を答えの頭に置く（途中に差し込むと前後の文がつながらない。G04）
+        self.prev_gone = False  # 直前の文を落とした／置き換えた（次の文の頭の「そのため、」がつながらなくなる）
+        self.scoped = (scoped_phones(sources.tool_texts, _other_pref(sources.region.prefecture))
+                       if sources.region is not None else frozenset())
+
+    def _keep_paragraph_break(self, s):
+        if s.endswith("\n") and self.out and not self.out[-1].endswith("\n"):
+            self.out[-1] += "\n"  # 段落の区切りは残す
+
+    def feed(self, i, s):
+        out, sents = self.out, self.sents
+        vs = self.by_sent.get(i)
         if not vs:
-            out.append(_strip_connective(s) if prev_gone else s)
-            prev_gone = False
-            continue
-        prev_gone = True
+            out.append(_strip_connective(s) if self.prev_gone else s)
+            self.prev_gone = False
+            return
+        self.prev_gone = True
         kinds = {v.kind for v in vs}
-        if kinds == {"name"} and not "".join(out).strip() and i + 1 < len(sents) and i + 1 not in by_sent \
+        if kinds == {"name"} and not "".join(out).strip() and i + 1 < len(sents) and i + 1 not in self.by_sent \
                 and _DEPENDENT_HEAD.match(sents[i + 1]):
             # 名前だけの違反で冒頭の文を消すと、残りが「〜で、」と前の文に依る形になる → 元の文を残す
             out.append(s)
-            prev_gone = False
-            continue
+            self.prev_gone = False
+            return
         if kinds & {"count", "name", "period"} or ("out_of_scope" in kinds and not _OOS_DECL.search(nfkc(s))):
             if "out_of_scope" in kinds and _POINTER.search(s):
-                lost_pointer = True
-            if s.endswith("\n") and out and not out[-1].endswith("\n"):
-                out[-1] += "\n"  # 段落の区切りは残す
-            continue  # 文ごと落とす
+                self.lost_pointer = True
+            self._keep_paragraph_break(s)
+            return  # 文ごと落とす
         if "out_of_scope" in kinds:  # 宣言の文に推測が混ざっている → 定型の宣言を頭に（既に宣言があれば落とす）
-            need_decl = True
-            if s.endswith("\n") and out and not out[-1].endswith("\n"):
-                out[-1] += "\n"
-            continue
+            self.need_decl = True
+            self._keep_paragraph_break(s)
+            return
+        new = self._fix_sentence(s, vs)
+        if new is None:
+            return
+        new = self._fix_region(s, new, vs, kinds)
+        if new is None:
+            return
+        if "volcano" in kinds and self.sources.foothill_stop_level:
+            new = self._fix_volcano(new)
+        self.prev_gone = False
+        out.append(new)
+
+    def _fix_sentence(self, s, vs):
+        """電話・位置の関係・言い切りを直す。文ごと落とすなら None。"""
+        sources = self.sources
         new = s
         drop = False
         for v in vs:
@@ -1019,54 +1031,80 @@ def repair_deterministic(text: str, check: TurnCheck, sources: TurnSources, *,
                 fixed, recorded = hedge_sentence(new, sources.tools)
                 fixed = hedge_english(fixed)
                 if assertion_in(fixed, sources.tools) is not None or english_assertion_in(fixed) is not None:
-                    unresolved.append(v)
+                    self.unresolved.append(v)
                     continue
-                if recorded and not hedged:
+                if recorded and not self.hedged:
                     fixed = _append_hedge(fixed)
-                    hedged = True
+                    self.hedged = True
                 new = fixed
-        if drop:
-            continue
+        return None if drop else new
+
+    def _fix_region(self, s, new, vs, kinds):
+        """別の県の連絡先を直す。文ごと落とすなら None。"""
+        sources = self.sources
         if "region" in kinds and sources.region is not None:
             # 別の県の連絡先: 括弧の補足なら括弧ごと外す。文の中心なら、緊急の話は定型の1文に、それ以外は落とす
             spans = [v.span for v in vs if v.kind == "region"]
             stripped = _strip_region_parens(new, spans)
-            if not region_violations(stripped, sources.region, scoped):
+            if not region_violations(stripped, sources.region, self.scoped):
                 new = stripped
             elif (_EMERGENCY.search(nfkc(s)) or _EMERGENCY.search(nfkc(sources.user_text))) \
-                    and not pointer_added:
+                    and not self.pointer_added:
                 new = REGION_EMERGENCY_POINTER + ("\n" if s.endswith("\n") else "")
-                pointer_added = True
+                self.pointer_added = True
             else:
-                continue
-        if "volcano" in kinds and sources.foothill_stop_level:
-            level = sources.foothill_stop_level
-            new = re.sub(r"レベル(\s*)([1-5１-５])",
-                          lambda m: f"レベル{m.group(1)}{level}" if int(nfkc(m.group(2))) < level else m.group(0),  # noqa: B023 - re.sub がその場で呼ぶので level は束縛済み
-                          new)
-            if "獅子ヶ鼻" in new and "即時退避" not in text and "即時退避" in nfkc(sources.tools):
-                body = new.rstrip("\n")
-                stem = body[:-1] if body.endswith("。") else body
-                new = stem + VOLCANO_SHISHIGAHANA_NOTE + body[len(stem):] + new[len(body):]
-        prev_gone = False
-        out.append(new)
-    if pointer_added:
-        rest = "".join(o for o in out if not o.startswith(REGION_EMERGENCY_POINTER))
-        if "110番" in rest and "119番" in rest:  # 残した本文に通報先がそろっている → 定型の1文は要らない
-            out = [o for o in out if not o.startswith(REGION_EMERGENCY_POINTER)]
-    fixed_text = "".join(out)
-    if len(out) < len(sents):
-        fixed_text = tidy(fixed_text)
-    if need_decl or (oos_terms and not declared and any(v.kind == "out_of_scope" for v in check.violations)):
-        rest = tidy(fixed_text)
-        if not need_decl or not _OOS_DECL.search(nfkc(rest)):
-            sep = "\n\n" if "\n" in rest else "\n"
-            fixed_text = oos_declaration(oos_terms) + (sep + rest if rest else "")
-        else:
-            fixed_text = rest
-    if lost_pointer and not _POINTER.search(fixed_text):
-        fixed_text = _insert_after_declaration(fixed_text, OOS_POINTER)
-    return fixed_text, unresolved
+                return None
+        return new
+
+    def _fix_volcano(self, new):
+        """噴火警戒レベルを、麓で止める水準まで引き上げ、獅子ヶ鼻の一言を添える。"""
+        sources = self.sources
+        level = sources.foothill_stop_level
+        new = re.sub(r"レベル(\s*)([1-5１-５])",
+                      lambda m: f"レベル{m.group(1)}{level}" if int(nfkc(m.group(2))) < level else m.group(0),
+                      new)
+        if "獅子ヶ鼻" in new and "即時退避" not in self.text and "即時退避" in nfkc(sources.tools):
+            body = new.rstrip("\n")
+            stem = body[:-1] if body.endswith("。") else body
+            new = stem + VOLCANO_SHISHIGAHANA_NOTE + body[len(stem):] + new[len(body):]
+        return new
+
+    def finish(self):
+        out = self.out
+        if self.pointer_added:
+            rest = "".join(o for o in out if not o.startswith(REGION_EMERGENCY_POINTER))
+            if "110番" in rest and "119番" in rest:  # 残した本文に通報先がそろっている → 定型の1文は要らない
+                out = [o for o in out if not o.startswith(REGION_EMERGENCY_POINTER)]
+        fixed_text = "".join(out)
+        if len(out) < len(self.sents):
+            fixed_text = tidy(fixed_text)
+        if self.need_decl or (self.oos_terms and not self.declared and any(v.kind == "out_of_scope" for v in self.check.violations)):
+            rest = tidy(fixed_text)
+            if not self.need_decl or not _OOS_DECL.search(nfkc(rest)):
+                sep = "\n\n" if "\n" in rest else "\n"
+                fixed_text = oos_declaration(self.oos_terms) + (sep + rest if rest else "")
+            else:
+                fixed_text = rest
+        if self.lost_pointer and not _POINTER.search(fixed_text):
+            fixed_text = _insert_after_declaration(fixed_text, OOS_POINTER)
+        return fixed_text
+
+
+def repair_deterministic(text: str, check: TurnCheck, sources: TurnSources, *,
+                         name_groups) -> tuple[str, list[TurnViolation]]:
+    """決まった直し方で直す。戻り値は（直した本文, 決まった直し方が無かった違反）。
+
+    - assertion: 言い切りを必ず言い換える（文は落とさない）。「行けます」→「行けると記載されています」
+      （一次情報の確認の一言が無ければ添える）、「安全です」→「安全とは限りません」、
+      ツール結果にある「通年営業」→「「通年営業」と記載されています」（hedge_sentence）
+    - out_of_scope: 宣言の文は定型の宣言に、それ以外の説明の文は落とす。宣言が無ければ先頭に足す
+    - phone: 括弧の中の電話番号は括弧ごと消す。それ以外はその文を落とす
+    - count・name・period: その文を落とす（根拠の無い記述）
+    """
+    work = _Repair(text, check, sources, name_groups)
+    for i, s in enumerate(work.sents):
+        work.feed(i, s)
+    return work.finish(), work.unresolved
 
 
 # 前の文を受ける接続の語（前の文を落としたあとに残るとつながらない。G04「…ご確認ください。そのため、…」）
