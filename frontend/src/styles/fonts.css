@@ -1,2 +1,1 @@
-/* 丸いゴシックの本文と見出し。 */
-@import url("https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap");
+/* 丸いゴシックは index.html の <link>（描画を止めない読み込み）で入れる。ここに外部の @import を書かない。 */
