@@ -686,7 +686,7 @@ export function PlanPanel({
           </>}
         />
       </header>
-      {controls.error && <p role="alert">{controls.error}</p>}
+      {controls.error && <p role="alert" className="route-walk-note">{controls.error}</p>}
       <div className="plan-workspace">
         <div className="plan-map-column shrink-0 px-4 pt-3 pb-1 border-b border-border">
           <MapBlock
@@ -924,7 +924,7 @@ export function PlanOverlay({
               onRouteAction={controls.historical ? undefined : action => routeSave.current?.(action)}
             />
           </div>
-          {controls.error && <p role="alert">{controls.error}</p>}
+          {controls.error && <p role="alert" className="route-walk-note">{controls.error}</p>}
           <Itinerary
             controls={controls}
             onSave={onSave}

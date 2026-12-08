@@ -1271,6 +1271,7 @@ body { font-variant-numeric: tabular-nums; }
 .lunch-option.is-on { background: var(--surface-cream-strong); }
 
 /* Keep the walking notice aligned with the route controls on narrow screens. */
+/* 経路の注記とエラー（role=alert）の左右の余白。 */
 .route-walk-note { padding: 4px 16px; }
 
 .proposal-comparison { font-size: 14px; }
