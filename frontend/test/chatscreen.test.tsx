@@ -1637,6 +1637,24 @@ it.each(["settle", "stop", "reduce"] as const)("計画72: tokenを畳み終わ�
   vi.useRealTimers();
 });
 
+it.each([["ja", "途中で止めたので、この返答は会話に残りません"], ["en", "You stopped this reply, so it won't be kept in the conversation."]] as const)("止めて途中までの返答を画面に残すとき、会話に残らないことを注記する (%s)", async (lang, note) => {
+  setCurrentLang(lang);
+  const d = deferredSend();
+  render(<ChatScreen onSend={d.onSend} />);
+  vi.useFakeTimers();
+  type("相談");
+  fireEvent.click(getChatSend());
+  act(() => {
+    d.handlers?.onToolStart?.({ id: "weather", tool: "weather", label: "" });
+    d.handlers?.onToken?.("受信済みの返事全文。");
+  });
+  await act(async () => fireEvent.click(screen.getByTestId("chat-stop")));
+  expect(screen.getByTestId("chat-message-assistant")).toHaveTextContent("受信済みの返事全文。");
+  expect(screen.getByTestId("chat-stopped-note")).toHaveTextContent(note);
+  vi.useRealTimers();
+  setCurrentLang("ja");
+});
+
 it("計画72: /planの返事とプランの札を畳み終わるまで保留する", async () => {
   const payload = { ...okFixture, trace: ["read", "weather", "compose"].map(key => ({ key })), reply_message: "組み直した返事。", thought: undefined } as PlanPayload;
   render(<ChatScreen onSend={vi.fn()} postPlan={vi.fn().mockResolvedValue(payload)} loadLatest={async () => ({

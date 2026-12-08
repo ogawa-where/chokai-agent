@@ -694,6 +694,7 @@ const DICT = {
   "plan.level.stop": { ja: "中止", en: "Stop" },
   "plan.level.caution": { ja: "注意", en: "Caution" },
   "plan.level.check": { ja: "確認", en: "Check" },
+  "chat.stopped_unsaved": { ja: "途中で止めたので、この返答は会話に残りません", en: "You stopped this reply, so it won't be kept in the conversation." },
   "chat.cancel_failed": { ja: "送信を取り消せませんでした。この発話は履歴に残ります", en: "Couldn't cancel; this message stays in the history" },
   "chat.stop": { ja: "止める", en: "Stop" },
   "chat.free_answer_placeholder": { ja: "この問いへの答え", en: "Type your answer to this question" },

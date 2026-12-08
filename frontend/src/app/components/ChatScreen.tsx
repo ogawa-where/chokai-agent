@@ -787,7 +787,7 @@ export function ChatScreen({
       streamBufferRef.current = "";
       drainedRef.current?.();
       drainedRef.current = null;
-      setMessages(m => [...m, { role: "assistant", text: answerRef.current, toolTrace: toolTraceRef.current, hasPlan: planThisTurnRef.current }]);
+      setMessages(m => [...m, { role: "assistant", text: answerRef.current, toolTrace: toolTraceRef.current, hasPlan: planThisTurnRef.current, stopped: true }]);
       setStreamingText(null);
       setPending(false);
       setPlanThisTurn(false);
@@ -1483,6 +1483,7 @@ export function ChatScreen({
                           )}
                         </div>
                       )}
+                      {m.stopped && <p data-testid="chat-stopped-note" role="status" className="text-muted-foreground" style={{ fontSize: "14px" }}>{t("chat.stopped_unsaved")}</p>}
                       {m.finishReason === "budget" && (
                         <p
                           data-testid="chat-budget-note"

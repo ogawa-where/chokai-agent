@@ -30,6 +30,8 @@ export interface ChatMessage {
   note?: boolean;
   /** 復元した「返事のない発話」のサーバ上の message id。再送の前にこの発話を取り消して、同じ文が 2 つ並ばないようにする。 */
   serverId?: number;
+  /** 止めて途中までの返答を画面に残した（サーバは発話ごと消すので、再読み込みでは残らない）。 */
+  stopped?: boolean;
   /** このターンで plan イベントを受け取った（聞き返しの表示判定に使う）。 */
   hasPlan?: boolean;
   /** サーバが answer_replace で本文を直した（トレースに記録）。 */
