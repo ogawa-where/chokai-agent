@@ -1604,6 +1604,29 @@ it.each([["ja", "質問や相談をどうぞ"], ["en", "Ask or plan your day"]] 
   }
 });
 
+it("発話の上限（2000字）: 近づくと残り字数を出し、超えたら送れない", () => {
+  render(<ChatScreen onSend={vi.fn()} />);
+  type("あ".repeat(1500));
+  expect(screen.queryByTestId("chat-count")).toBeNull();
+  type("あ".repeat(1900));
+  expect(screen.getByTestId("chat-count")).toHaveTextContent("あと100字");
+  expect(getChatSend()).toBeEnabled();
+  type("あ".repeat(2005));
+  expect(screen.getByTestId("chat-count")).toHaveTextContent("5字超えています");
+  expect(getChatSend()).toBeDisabled();
+});
+
+it.each([413, 422])("サーバーが長すぎる発話を %s で断ったら、失敗の吹き出しにせず、文を入力欄に戻して「長すぎます」を出す", async (status) => {
+  const onSend = vi.fn().mockRejectedValue(new ApiError(status, undefined, "サーバの文", status === 413 ? "too_long" : "validation_error"));
+  render(<ChatScreen onSend={onSend} />);
+  type("長い相談");
+  fireEvent.click(getChatSend());
+  expect(await screen.findByTestId("chat-too-long")).toHaveTextContent("長すぎます");
+  expect(getChatInput()).toHaveValue("長い相談");
+  expect(screen.queryByTestId("chat-message-user")).toBeNull();
+  expect(screen.queryByRole("button", { name: "もう一度送る" })).toBeNull();
+});
+
 it.each(["ja", "en"] as const)("keeps the streamed no_plan reply instead of the first note (%s)", async lang => {
   setCurrentLang(lang);
   const send = deferredSend();

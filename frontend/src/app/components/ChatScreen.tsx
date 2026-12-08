@@ -92,6 +92,7 @@ import {
   type PlanControls,
 } from "./PlanPanel";
 import { ToolTrace } from "./ToolTrace";
+import { COUNT_SHOWN_FROM, MAX_MESSAGE_CHARS } from "../lib/limits";
 import { PartErrorBoundary } from "./ErrorBoundary";
 import { planTraceEntries, type ToolTraceEntry } from "../lib/toolTrace";
 import { UserMenu } from "./UserMenu";
@@ -172,6 +173,8 @@ export function ChatScreen({
   const [refreshKey, setRefreshKey] = useState(0);
   const { drawerOpen, setDrawerOpen, menuRef, drawerRef } = useMobileDrawer();
   const [cancelNote, setCancelNote] = useState(false);
+  // サーバーが長すぎる発話を断った（413・422）。文は入力欄へ戻してある
+  const [tooLong, setTooLong] = useState(false);
   const reconcileRef = useRef<(() => Promise<void>) | null>(null);
   const planner = usePlan(conversationId, postPlan);
   const [revealRequest, setRevealRequest] = useState<{ text: string; payload: PlanPayload; kind: RevealKind; rowCount: number; id: string } | null>(null);
@@ -511,7 +514,8 @@ export function ChatScreen({
 
   const submit = async (raw: string, retry?: ChatMessage) => {
     const text = raw.trim();
-    if (!text || busy || abortRef.current || loadState !== "ready") return;
+    if (!text || busy || abortRef.current || loadState !== "ready" || [...text].length > MAX_MESSAGE_CHARS) return;
+    setTooLong(false);
     setRevealRequest(null);
     const firstTurn = !messages.some((message) => message.role === "user");
     anchorLatestUser();
@@ -743,6 +747,14 @@ export function ChatScreen({
         } catch (reload) {
           if (reload instanceof AuthError) onAuthError?.();
         }
+        return;
+      }
+      if (e instanceof ApiError && (e.code === "too_long" || e.status === 413 || e.status === 422)) {
+        // 長すぎる発話は失敗の吹き出しにしない。発話を取り下げ、文を入力欄へ戻して直せるようにする
+        setStreamingText(null);
+        setMessages((m) => retry ? m.map((item) => item === userMessage ? retry : item) : m.filter((item) => item !== userMessage));
+        setInput(raw);
+        setTooLong(true);
         return;
       }
       if (e instanceof ApiError && e.code === "model_switching") {
@@ -1113,6 +1125,7 @@ export function ChatScreen({
   const empty = !started && !pending;
   // 送信中か、最新の会話を読み終えていない間は入力できない。
   const inputLocked = busy || loadState !== "ready";
+  const inputChars = [...input].length;
 
   // 入力欄は空の画面と会話中で共用する。
   const [modelRefresh, setModelRefresh] = useState(0);
@@ -1124,7 +1137,7 @@ export function ChatScreen({
           ref={inputRef}
           rows={1}
           value={input}
-          onChange={(e) => setInput(e.target.value)}
+          onChange={(e) => { setInput(e.target.value); setTooLong(false); }}
           onKeyDown={(e) => {
             if (e.key !== "Enter" || e.shiftKey) return;
             // 日本語 IME の変換確定も Enter を投げる。ここで送信すると未変換の
@@ -1147,7 +1160,7 @@ export function ChatScreen({
           <VoiceInputButton disabled={inputLocked || pending} inputRef={inputRef} setInput={setInput} />
           <button
             onClick={() => { if (pending || planner.busy) void stop(); else void submit(input); }}
-            disabled={!pending && !planner.busy && (inputLocked || input.trim().length === 0)}
+            disabled={!pending && !planner.busy && (inputLocked || input.trim().length === 0 || inputChars > MAX_MESSAGE_CHARS)}
             aria-label={t((pending || planner.busy) ? "chat.stop" : "chat.send")}
             data-testid={(pending || planner.busy) ? "chat-stop" : "chat-send"}
             className="composer-button bg-primary text-primary-foreground disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
@@ -1156,6 +1169,12 @@ export function ChatScreen({
           </button>
         </div>
       </div>
+      {tooLong && <p data-testid="chat-too-long" role="alert" className="text-destructive" style={{ fontSize: "14px" }}>{t("chat.too_long", { max: MAX_MESSAGE_CHARS })}</p>}
+      {inputChars >= COUNT_SHOWN_FROM && (
+        <p data-testid="chat-count" aria-live="polite" className={inputChars > MAX_MESSAGE_CHARS ? "text-destructive" : "text-muted-foreground"} style={{ fontSize: "14px" }}>
+          {inputChars > MAX_MESSAGE_CHARS ? t("chat.count_over", { n: inputChars - MAX_MESSAGE_CHARS, max: MAX_MESSAGE_CHARS }) : t("chat.count_left", { n: MAX_MESSAGE_CHARS - inputChars })}
+        </p>
+      )}
     </>
   );
 
