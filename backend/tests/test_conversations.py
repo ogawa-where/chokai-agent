@@ -1242,6 +1242,64 @@ async def test_prepare_turn_consumes_early_cancel(repos):
     assert await conversations.cancel_client_turn(repos, user, CLIENT_TURN_ID) == (False, False)
 
 
+def _cancel_events(repos):
+    return [e for e in repos._events if e.kind == 'turn_cancelled']
+
+
+@pytest.mark.asyncio
+async def test_cancel_records_turn_cancelled_without_the_text(repos):
+    """取り消しは発話を消し、本文を持たない turn_cancelled を 1 件残す（会話 id・利用者 id・client_turn_id・消せたか）。"""
+    user = await _user(repos)
+    conv = await repos.create_conversation(user.id, 'Trip')
+    msg = await repos.add_message(conv.id, 'user', '秘密の本文', {'client_turn_id': CLIENT_TURN_ID, 'turn_scope': str(user.id)})
+    assert await conversations.cancel_turn(repos, user, conv.id, msg.id)
+    (event,) = _cancel_events(repos)
+    assert (event.user_id, event.conversation_id) == (user.id, conv.id)
+    assert event.data == {'client_turn_id': CLIENT_TURN_ID, 'deleted': True}
+    assert '秘密の本文' not in repr(event) and user.display_name not in repr(event.data)
+    # 消せなかった試み（もう無い）も deleted=False で残る
+    assert not await conversations.cancel_turn(repos, user, conv.id, msg.id)
+    assert [e.data['deleted'] for e in _cancel_events(repos)] == [True, False]
+    assert _cancel_events(repos)[1].data['client_turn_id'] is None
+
+
+@pytest.mark.asyncio
+async def test_cancel_client_turn_records_turn_cancelled(repos):
+    user = await _user(repos)
+    conv = await repos.create_conversation(user.id, 'Trip')
+    await repos.add_message(conv.id, 'user', '本文', {'client_turn_id': CLIENT_TURN_ID, 'turn_scope': str(user.id)})
+    assert await conversations.cancel_client_turn(repos, user, CLIENT_TURN_ID) == (True, False)
+    (event,) = _cancel_events(repos)
+    assert event.data == {'client_turn_id': CLIENT_TURN_ID, 'deleted': True}
+    assert event.conversation_id == conv.id
+
+
+@pytest.mark.asyncio
+async def test_early_cancel_consumed_by_prepare_turn_records_turn_cancelled(repos):
+    user = await _user(repos)
+    conv = await repos.create_conversation(user.id, 'Trip')
+    assert await conversations.cancel_client_turn(repos, user, CLIENT_TURN_ID) == (False, True)
+    assert _cancel_events(repos) == []  # 発話がまだ無いので、この時点では何も消えていない
+    with pytest.raises(conversations.TurnCancelled):
+        await turn_prep.prepare_turn(repos, user, conv.id, '本文', T0, client_turn_id=CLIENT_TURN_ID)
+    (event,) = _cancel_events(repos)
+    assert event.data == {'client_turn_id': CLIENT_TURN_ID, 'deleted': True}
+
+
+@pytest.mark.asyncio
+async def test_turn_cancelled_event_does_not_break_the_export(repos):
+    from app.usecases.experiment_export import event_rows, load_participants, participant_row
+    user = await _user(repos)
+    conv = await repos.create_conversation(user.id, 'Trip')
+    msg = await repos.add_message(conv.id, 'user', '本文', {})
+    await conversations.cancel_turn(repos, user, conv.id, msg.id)
+    (data,) = await load_participants(repos, None, None, None)
+    assert participant_row(data)['login_id'] == user.login_id
+    (row,) = event_rows(data)
+    assert row['kind'] == 'turn_cancelled' and '本文' not in str(row)
+    assert '"deleted": true' in row['detail']
+
+
 # --- GET /conversations ---------------------------------------------------------
 
 
