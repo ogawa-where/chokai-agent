@@ -141,9 +141,10 @@ export function ToolTrace({ collapsed = false, replay = false, ...props }: ToolT
   const complete = props.answerStarted || collapsed || props.status === "generating" || props.status === "done";
   const playback = useRef({ visible: 1, summaryCount: 0, from: 0 });
   const [from, setFrom] = useState(0);
+  const { onSettled } = props;
   useEffect(() => {
-    if (finished || historical.current) props.onSettled?.();
-  }, [finished, props.onSettled]);
+    if (finished || historical.current) onSettled?.();
+  }, [finished, onSettled]);
   useEffect(() => {
     if (props.immediate || (reduced && complete)) { setFinished(true); return; }
     if (historical.current || finished) return;

@@ -216,6 +216,8 @@ export function ChatScreen({
   // padding-bottom として実測で確保する（入力欄は打つほど伸びるので固定値では
   // 最終行が composer の下に隠れる）。
   const [composerInset, setComposerInset] = useState(DEFAULT_COMPOSER_INSET);
+  const composerInsetRef = useRef(composerInset);
+  composerInsetRef.current = composerInset;
   // 画面サイズ・ソフトキーボードでスクロール領域の高さが変わったら、末尾の
   // スペーサーを測り直すための再計算トリガー。
   const [viewportEpoch, setViewportEpoch] = useState(0);
@@ -357,6 +359,9 @@ export function ChatScreen({
         ?? (row && Array.from(container!.querySelectorAll<HTMLElement>('[data-testid="chat-message-assistant"], [data-testid="chat-plan-block"]')).find(el => Boolean(row.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)))
         ?? null;
   };
+  // 下のアンカー用の effect は messages などが変わったときだけ走らせたい。そこで呼ぶ 2 つの関数（毎回作り直される）は
+  // 依存に入れず、最新のものをこの ref から呼ぶ（入れると描画のたびに効果が走り、スクロールが毎回動く）。
+  const anchorFnsRef = useRef<{ pinLatestUser: () => void; animateAnchor: (container: HTMLElement, target: HTMLElement) => void } | null>(null);
   // アンカー済みの発話がヘッダー直下からずれていたら、スクロール位置だけ直す。
   const pinLatestUser = () => {
     const container = scrollContainerRef.current;
@@ -369,10 +374,9 @@ export function ChatScreen({
   useEffect(() => {
     const content = scrollContainerRef.current?.firstElementChild;
     if (!content || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(pinLatestUser);
+    const observer = new ResizeObserver(() => anchorFnsRef.current?.pinLatestUser());
     observer.observe(content);
     return () => observer.disconnect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- pinLatestUser は ref だけを読む
   }, [loadState]);
 
   // 最終ターンの下にスクロール余地を作ってから、送信した発話をヘッダー下へ
@@ -412,7 +416,7 @@ export function ChatScreen({
     spacerAdjustRunsRef.current = 0;
 
     if (!shouldAnchorUserRef.current) {
-      pinLatestUser();
+      anchorFnsRef.current?.pinLatestUser();
       return;
     }
     shouldAnchorUserRef.current = false;
@@ -429,7 +433,7 @@ export function ChatScreen({
     // ことがあるため、rAF で自前に動かす（約 380ms・ease-out）。利用者が
     // 触れたら止める。
     anchorAnimatingUntilRef.current = Date.now() + ANCHOR_DURATION_MS + 120;
-    animateAnchor(container, latestUser);
+    anchorFnsRef.current?.animateAnchor(container, latestUser);
   }, [
     composerInset,
     freeAnswer,
@@ -476,6 +480,8 @@ export function ChatScreen({
     };
     frame = requestAnimationFrame(step);
   };
+
+  anchorFnsRef.current = { pinLatestUser, animateAnchor };
 
   const submit = async (raw: string, retry?: ChatMessage) => {
     const text = raw.trim();
@@ -868,7 +874,7 @@ export function ChatScreen({
     if (!block || !box) return;
     // 上へは戻さない：プランの先頭が画面の下に隠れているときだけ、先頭が見えるところまで下へ送る。
     const top = block.getBoundingClientRect().top;
-    const visibleBottom = box.getBoundingClientRect().bottom - composerInset - 56;
+    const visibleBottom = box.getBoundingClientRect().bottom - composerInsetRef.current - 56;
     if (top > visibleBottom - 48) {
       block.scrollIntoView({
         behavior: resolveScrollBehavior(prefersReducedMotion()),
