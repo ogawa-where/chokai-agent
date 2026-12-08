@@ -89,6 +89,10 @@ class ChatLimiter:
         for lease in self.waiters:
             lease.changed.set()
 
+    def is_generating(self, user_id) -> bool:
+        """その利用者の生成（待機を含む）が進行中か（reserve から release まで）。"""
+        return user_id in self.users
+
     def reserve(self, user_id):
         if user_id in self.users:
             raise ChatBusy()

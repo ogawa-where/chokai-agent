@@ -45,6 +45,8 @@ class ConversationDetail(BaseModel):
     messages: list[MessageOut] = Field(default_factory=list)
     plan: dict | None = None
     snapshot_id: int | None = None
+    # その利用者の生成（/chat・/plan）が進行中か。会話単位ではなく利用者単位（生成枠は利用者ごとに 1 つ）。古い画面は無視してよい
+    generating: bool = False
 
 
 class CancelRequest(BaseModel):
