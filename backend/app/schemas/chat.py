@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas.coordinates import LatLon
 from app.schemas.errors import SseErrorCode
@@ -39,6 +39,8 @@ class ChatRequest(BaseModel):
     履歴と状態はサーバが会話（conversation_id）から読む。conversation_id が無ければサーバが会話を作り、
     応答ヘッダ `X-Conversation-Id` で返す。
     """
+
+    model_config = ConfigDict(extra="forbid")
 
     conversation_id: int | None = Field(default=None, ge=1, le=INT64_MAX)
     message: str = Field(min_length=1)

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.coordinates import LatLon
 from app.schemas.limits import INT64_MAX
@@ -50,6 +50,8 @@ class RoutePayload(BaseModel):
 
 class RouteRequest(BaseModel):
     """`POST /route` の要求。点は snapshot のプランからだけ取る（任意の点は受けない。§6.3）。"""
+
+    model_config = ConfigDict(extra="forbid")
 
     conversation_id: int = Field(ge=1, le=INT64_MAX)
     snapshot_id: int = Field(ge=1, le=INT64_MAX)

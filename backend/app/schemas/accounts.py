@@ -7,10 +7,11 @@ from __future__ import annotations
 import unicodedata
 from typing import Literal
 
-from pydantic import AliasChoices, BaseModel, Field, field_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
 
 
 class RegisterRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     display_name: str = Field(min_length=1, max_length=40)
 
     @field_validator("display_name", mode="before")
@@ -36,6 +37,7 @@ class RegisterResponse(BaseModel):
 
 
 class LoginRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     password: str | None = None
     name: str = Field(validation_alias=AliasChoices("name", "login_id"), min_length=1)
 
@@ -57,5 +59,7 @@ class MeResponse(BaseModel):
 
 class LangRequest(BaseModel):
     """PUT /auth/lang の本文。コードが書く文（プラン・注記・見出し）の言語（設計書 2026-10-17 §7）。"""
+
+    model_config = ConfigDict(extra="forbid")
 
     lang: Literal["ja", "en"]
