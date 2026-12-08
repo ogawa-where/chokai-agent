@@ -10,12 +10,15 @@ from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from app.core.errors import DB_ERRORS
+from sqlalchemy.exc import DBAPIError
+
 from app.core.settings import get_settings
 from app.core.startup import Repos, get_repos, init_db
 from app.usecases import experiment_export as export
 
 JST = ZoneInfo("Asia/Tokyo")
+# 書き出しは人が動かす CLI なので、DB まわりの失敗は種類を問わず 1 行のエラーにする（API の DB_ERRORS より広い）
+DB_ERRORS = (DBAPIError, OSError)
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:

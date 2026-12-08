@@ -13,7 +13,7 @@ from datetime import UTC, date, datetime, timedelta, timezone
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import DataError, IntegrityError, OperationalError
 
 from app.catalog.activity_store import get_planning_data
 from app.core.startup import set_repos
@@ -343,7 +343,7 @@ class FailingRepos(MemoryRepos):
         attr = super().__getattribute__(name)
         if not name.startswith("_") and callable(attr) and super().__getattribute__("fail"):
             async def broken(*a, **kw):
-                raise OSError("db down")
+                raise ConnectionError("db down")
             return broken
         return attr
 
@@ -368,7 +368,7 @@ def test_chat_is_503_when_only_conversation_store_fails(client, repos, scripted,
     _register(client)
 
     async def boom(*a, **kw):
-        raise OSError("db down")
+        raise ConnectionError("db down")
 
     monkeypatch.setattr(repos, "create_conversation", boom)
     res = client.post("/chat", json={"message": "こんにちは"})
@@ -401,7 +401,7 @@ def _failing_client(exc: Exception):
 
 def test_plan_is_503_when_repos_fail(scripted):
     try:
-        r, c = _failing_client(OSError("db down"))
+        r, c = _failing_client(ConnectionError("db down"))
         _register(c)
         r.fail = True
         res = c.post("/plan", json={"conversation_id": 1})
@@ -413,7 +413,7 @@ def test_plan_is_503_when_repos_fail(scripted):
 
 def test_register_is_503_when_repos_fail():
     try:
-        r, c = _failing_client(OperationalError("select 1", {}, OSError("db down")))
+        r, c = _failing_client(OperationalError("select 1", {}, ConnectionError("db down")))
         r.fail = True
         res = c.post("/auth/register", json={"display_name": "はるか"})
         assert res.status_code == 503
@@ -566,7 +566,7 @@ def test_event_write_failure_does_not_fail_the_turn(client, repos, scripted, mon
     conv_id = _chat_with_plan(client, scripted)
 
     async def boom(*a, **kw):
-        raise OSError("db down")
+        raise ConnectionError("db down")
 
     monkeypatch.setattr(repos, "add_event", boom)
     res = client.post("/plan", json={"conversation_id": conv_id,
@@ -1499,3 +1499,21 @@ def test_home_start_plan_with_areas(client, repos, monkeypatch):
     assert any(e.kind == "start_plan" and e.data == action for e in repos._events)
     action["areas"] = ["unknown"]
     assert client.post("/plan", json={"conversation_id": conv_id, "action": action}).status_code == 422
+
+
+@pytest.mark.parametrize("error", [
+    IntegrityError("insert", {}, Exception("duplicate key")),
+    DataError("insert", {}, Exception("value out of range")),
+    OSError("file missing"),
+])
+def test_non_connection_db_errors_are_500_not_503(scripted, error):
+    """制約違反・データの誤り・一般の OSError はバグ。「保存先に接続できません」503 にせず 500 にする（内部情報は出さない）。"""
+    try:
+        r, c = _failing_client(error)
+        _register(c)
+        r.fail = True
+        res = c.post("/plan", json={"conversation_id": 1})
+        assert res.status_code == 500
+        assert res.json() == {"detail": "Internal Server Error", "code": "internal_error"}
+    finally:
+        set_repos(None)
