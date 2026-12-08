@@ -156,17 +156,6 @@ export async function request<T>(method: string, path: string, body?: unknown, o
   return payload as T;
 }
 
-/** GET /health（04編 §1）の応答。vLLM 不達・インデックス未構築なら 503（＝ApiError）。 */
-export interface HealthResponse {
-  status: "ok" | "degraded";
-  index: { ready: boolean; chunks?: number; sections?: number; indexed?: boolean };
-  llm: { reachable: boolean; model: string; model_available?: boolean };
-}
-
-export function getHealth(): Promise<HealthResponse> {
-  return request<HealthResponse>("GET", "/health");
-}
-
 export interface PublicModelState {
   active: "detailed" | "fast";
   switching: boolean;
