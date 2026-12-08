@@ -1603,3 +1603,26 @@ def test_conversation_detail_reports_whether_the_user_is_generating(client, repo
     finally:
         lease.release()
     assert client.get(f"/conversations/{conv}").json()["generating"] is False
+
+
+def test_nul_in_llm_output_is_stripped_before_save_and_stream(client, repos, scripted):
+    """B2: PostgreSQL の text は NUL（U+0000）を持てない。LLM の出力に混じっても、保存でターンが落ちない。"""
+    _calls, script = scripted
+    script.append([{"event": "token", "data": {"text": "あ\x00い"}}, {"event": "token", "data": {"text": "う\x00"}}, DONE])
+    _register(client)
+    res = client.post("/chat", json={"message": "こんにちは"})
+    assert "\\u0000" not in res.text and "\x00" not in res.text
+    conv_id = int(res.headers["x-conversation-id"])
+    msgs = asyncio_run(repos.list_messages(conv_id))
+    assert msgs[-1].content == "あいう"
+
+
+def test_nul_in_user_message_is_422(client, repos, scripted):
+    _register(client)
+    assert client.post("/chat", json={"message": "こん\x00にちは"}).status_code == 422
+
+
+def test_utf8str_rejects_nul_so_free_text_inputs_are_422(client, repos):
+    _register(client)
+    conv = client.post("/conversations").json()["conversation"]["id"]
+    assert client.patch(f"/conversations/{conv}", json={"title": "あ\x00い"}).status_code == 422
