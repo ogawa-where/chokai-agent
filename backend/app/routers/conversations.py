@@ -53,7 +53,7 @@ def _detail(conv: conversations.ConversationRow, messages: Sequence[conversation
 async def _load(user: accounts.UserRow, conversation_id: int) -> ConversationDetail:
     conv, messages, snap = await conversations.conversation_detail(get_repos(), user, conversation_id)
     out = _detail(conv, messages, snap)
-    out.generating = get_chat_limiter(0).is_generating(user.id)
+    out.generating = get_chat_limiter(0).is_generating(user.id, conversation_id)
     return out
 
 
