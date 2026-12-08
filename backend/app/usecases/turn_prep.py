@@ -151,8 +151,8 @@ async def previous_activities(repos: Repos, user_id: int, conversation_id: int) 
             snap = await repos.latest_snapshot(row.id)
             if snap and snap.payload.get('status') == 'ok':
                 return list(dict.fromkeys(s['activity_id'] for s in snap.payload.get('slots', []) if s.get('activity_id')))[:12]
-    except Exception:  # noqa: BLE001 - 前の会話の体験を引けなくても、空のまま進める
-        pass
+    except Exception as e:  # noqa: BLE001 - 前の会話の体験を引けなくても、空のまま進める
+        logger.warning("前の会話の体験を引けなかった（空のまま進める）: %s", type(e).__name__)
     return []
 
 
