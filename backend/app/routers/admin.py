@@ -39,7 +39,7 @@ async def model(user: accounts.UserRow = Depends(require_admin)):  # noqa: ANN20
     return await llm_profile.state.status(get_settings())
 
 
-@router.post("/model", responses=errors(409, 422))
+@router.post("/model", responses={**errors(409, 422), 202: {"description": "切り替えを始めた（もう同じ状態なら 200）"}})
 async def switch_model(payload: ModelRequest, response: Response, user: accounts.UserRow = Depends(require_admin)):  # noqa: ANN201  # ルートの戻り値は注釈にしない（FastAPI が応答モデルとして扱い、OpenAPI と応答が変わる）
     started = await llm_profile.state.start(get_repos(), get_settings(), user.id, payload.target)
     response.status_code = 202 if started else 200

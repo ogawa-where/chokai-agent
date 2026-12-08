@@ -24,7 +24,7 @@ from app.usecases.planning.apply.preferences import ActionError
 
 # FastAPI が既定で出す検証エラーの型（code が無く、実際の本文と合わない）。どの操作にも残さない
 _AUTO_422 = "#/components/schemas/HTTPValidationError"
-_NO_ERRORS = {("GET", "/health"), ("GET", "/areas/boundaries")}  # /health の 503 は別の本文。境界は 304 だけ
+_NO_ERRORS = {("GET", "/areas/boundaries")}  # 境界は 304 だけ
 
 
 class _BrokenRepos:
@@ -144,6 +144,12 @@ def test_openapi_declares_exactly_what_the_routes_return(env):
 
     # --- 業務の失敗 ---
     anon = new_client()
+
+    async def dead_probe(*args, **kwargs):
+        return {"reachable": False, "model": "x"}
+
+    monkeypatch.setattr("app.routers.health.probe_vllm", dead_probe)
+    send(anon, "GET", "/health", 503)  # vLLM に届かないとき（本文は 200 と同じ形）
     send(anon, "POST", "/auth/register", 409, json={"display_name": "member"})
     send(anon, "POST", "/auth/login", 404, json={"name": "nobody"})
     send(anon, "POST", "/auth/login", 401, json={"name": "boss"})  # パスワード無し
@@ -232,3 +238,12 @@ def test_openapi_declares_exactly_what_the_routes_return(env):
             problems.append((key, "宣言", sorted(declared), "実際", sorted(observed[key])))
     assert not problems, "\n".join(map(str, problems))
     assert _AUTO_422 not in str(spec["paths"])
+
+
+def test_openapi_declares_the_non_error_statuses_that_routes_really_return(env):
+    """/admin/model は切り替えを始めたとき 202、/health は届かないとき 503（本文あり）を宣言している。"""
+    app, _, _ = env
+    paths = app.openapi()["paths"]
+    assert {"200", "202"} <= set(paths["/admin/model"]["post"]["responses"])
+    assert "503" in paths["/health"]["get"]["responses"]
+    assert "chat_busy" in paths["/chat"]["post"]["responses"]["409"]["description"]
