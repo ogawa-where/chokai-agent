@@ -6,7 +6,9 @@ Web フレームワークは知らない。
 """
 from __future__ import annotations
 
+import asyncio
 import logging
+import weakref
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -472,6 +474,9 @@ async def _write_turn(tx: Repos, turn: _Turn, snap: SnapshotRow) -> PlanActionRe
                             reply_highlights=[Highlight(**h) for h in reply_highlight_meta["highlights"]])
 
 
+_conversation_locks: weakref.WeakValueDictionary[int, asyncio.Lock] = weakref.WeakValueDictionary()  # 使われなくなった鍵は自動で消える
+
+
 @capture_actions
 async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, action: PlanAction | None,
                             now: datetime, settings: Settings | None = None,
@@ -486,6 +491,16 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
     前半（組み立て）は LLM・天気を待つので保存しない。後半は snapshot・嗜好・会話の行・返信・touch を 1 つの
     トランザクションで書く（途中で失敗したら、どれも残さない）。
     """
+    # 同じ会話の /plan は順番に通す。最新の snapshot を読んでから書くまでに別の /plan が割り込むと、
+    # 片方の変更が上書きで消える・undo が 2 つ戻らない（監査 B4）。単一プロセス前提（chat_limit・取消の予約表と同じ）
+    lock = _conversation_locks.setdefault(conversation_id, asyncio.Lock())
+    async with lock:
+        return await _apply_plan_action(repos, user, conversation_id, action, now, settings, lang, answer, here)
+
+
+async def _apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, action: PlanAction | None,
+                             now: datetime, settings: Settings | None, lang: str, answer: str | None,
+                             here: LatLon | None) -> PlanActionResult:
     started = monotonic()
     start_plan = bool(action and action.kind == "chip" and action.key == "start_plan")
     if start_plan and answer:
