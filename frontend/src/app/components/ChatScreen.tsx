@@ -173,8 +173,8 @@ export function ChatScreen({
   const [refreshKey, setRefreshKey] = useState(0);
   const { drawerOpen, setDrawerOpen, menuRef, drawerRef } = useMobileDrawer();
   const [cancelNote, setCancelNote] = useState(false);
-  // サーバーが長すぎる発話を断った（413・422）。文は入力欄へ戻してある
-  const [tooLong, setTooLong] = useState(false);
+  // サーバーが発話を断った（413・422）。文は入力欄へ戻してある。長さが原因（too_long・413）なら long、それ以外はサーバの文（辞書の文）
+  const [rejected, setRejected] = useState<{ long: boolean; text: string } | null>(null);
   const reconcileRef = useRef<(() => Promise<void>) | null>(null);
   const planner = usePlan(conversationId, postPlan);
   const [revealRequest, setRevealRequest] = useState<{ text: string; payload: PlanPayload; kind: RevealKind; rowCount: number; id: string } | null>(null);
@@ -526,7 +526,7 @@ export function ChatScreen({
       resendCheckRef.current = false;
       if (latest?.generating && mountedRef.current) { setMessages(restoredMessages(latest, { offerResend: true })); return; }
     }
-    setTooLong(false);
+    setRejected(null);
     setRevealRequest(null);
     const firstTurn = !messages.some((message) => message.role === "user");
     anchorLatestUser();
@@ -761,11 +761,11 @@ export function ChatScreen({
         return;
       }
       if (e instanceof ApiError && (e.code === "too_long" || e.status === 413 || e.status === 422)) {
-        // 長すぎる発話は失敗の吹き出しにしない。発話を取り下げ、文を入力欄へ戻して直せるようにする
+        // 断られた発話は失敗の吹き出しにしない。発話を取り下げ、文を入力欄へ戻して直せるようにする
         setStreamingText(null);
         setMessages((m) => retry ? m.map((item) => item === userMessage ? retry : item) : m.filter((item) => item !== userMessage));
         setInput(raw);
-        setTooLong(true);
+        setRejected({ long: e.code === "too_long" || e.status === 413, text: e.message });
         return;
       }
       if (e instanceof ApiError && e.code === "model_switching") {
@@ -1158,7 +1158,7 @@ export function ChatScreen({
           ref={inputRef}
           rows={1}
           value={input}
-          onChange={(e) => { setInput(e.target.value); setTooLong(false); }}
+          onChange={(e) => { setInput(e.target.value); setRejected(null); }}
           onKeyDown={(e) => {
             if (e.key !== "Enter" || e.shiftKey) return;
             // 日本語 IME の変換確定も Enter を投げる。ここで送信すると未変換の
@@ -1190,7 +1190,7 @@ export function ChatScreen({
           </button>
         </div>
       </div>
-      {tooLong && <p data-testid="chat-too-long" role="alert" className="text-destructive" style={{ fontSize: "0.875rem" }}>{t("chat.too_long", { max: MAX_MESSAGE_CHARS })}</p>}
+      {rejected && <p data-testid={rejected.long ? "chat-too-long" : "chat-rejected"} role="alert" className="text-destructive" style={{ fontSize: "0.875rem" }}>{rejected.long ? t("chat.too_long", { max: MAX_MESSAGE_CHARS }) : rejected.text}</p>}
       {inputChars >= COUNT_SHOWN_FROM && (
         <p data-testid="chat-count" aria-live="polite" className={inputChars > MAX_MESSAGE_CHARS ? "text-destructive" : "text-muted-foreground"} style={{ fontSize: "0.875rem" }}>
           {inputChars > MAX_MESSAGE_CHARS ? t("chat.count_over", { n: inputChars - MAX_MESSAGE_CHARS, max: MAX_MESSAGE_CHARS }) : t("chat.count_left", { n: MAX_MESSAGE_CHARS - inputChars })}
