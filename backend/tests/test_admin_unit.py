@@ -27,7 +27,7 @@ def configured(monkeypatch):
 @pytest.mark.asyncio
 async def test_admin_registration_promotion_and_session(configured, caplog):
     repos = MemoryRepos()
-    user, token = await accounts.register(repos, "Haruka", "ja", NOW)
+    user, token = await accounts.register(repos, "Haruka", "ja", NOW, configured.admin_passphrase)
     assert user.role == "admin"
     session = await repos.get_session(token)
     assert not session.is_admin and not accounts.session_is_admin(user, session)
@@ -46,7 +46,7 @@ async def test_admin_registration_promotion_and_session(configured, caplog):
 @pytest.mark.asyncio
 async def test_passwords_unicode_and_revoked_authority(configured):
     repos = MemoryRepos()
-    user, _ = await accounts.register(repos, "haruka", "ja", NOW)
+    user, _ = await accounts.register(repos, "haruka", "ja", NOW, configured.admin_passphrase)
     for password, code in [(None, "password_required"), ("", "password_required"), ("違う", "password_wrong")]:
         with pytest.raises(accounts.LoginFailure) as caught:
             await accounts.login(repos, "ＨＡＲＵＫＡ", NOW, password, "ip")
@@ -91,7 +91,7 @@ def test_limiter_name_wide_limit_needs_many_failures_and_success_clears_it():
 @pytest.mark.asyncio
 async def test_login_limited_on_sixth_attempt(configured):
     repos = MemoryRepos()
-    await accounts.register(repos, "haruka", "ja", NOW)
+    await accounts.register(repos, "haruka", "ja", NOW, configured.admin_passphrase)
     for _ in range(5):
         with pytest.raises(accounts.LoginFailure) as caught:
             await accounts.login(repos, "haruka", NOW, "wrong", "one")
@@ -106,7 +106,7 @@ async def test_login_limited_on_sixth_attempt(configured):
 @pytest.mark.asyncio
 async def test_role_changes_last_admin_noop_and_events(configured):
     repos = MemoryRepos()
-    a, _ = await accounts.register(repos, "haruka", "ja", NOW)
+    a, _ = await accounts.register(repos, "haruka", "ja", NOW, configured.admin_passphrase)
     b, _ = await accounts.register(repos, "member", "ja", NOW)
     with pytest.raises(admin.RoleError) as caught:
         await admin.change_role(repos, a.id, a.id, "member")
@@ -233,3 +233,31 @@ def test_all_llm_builders_use_active_profile(configured, monkeypatch):
     for build in (build_llm, build_rewrite_llm, build_writer_llm):
         model = build(configured)
         assert model.model_name == "fast-model" and model.openai_api_base == "http://fast/v1"
+
+
+@pytest.mark.asyncio
+async def test_admin_name_needs_the_passphrase_to_register(configured):
+    """先に登録しただけの人が管理者名を取れない（監査 B8 b）。合言葉があれば登録でき、管理者になる。"""
+    repos = MemoryRepos()
+    for password, code in [(None, "password_required"), ("", "password_required"), ("違う", "password_wrong")]:
+        with pytest.raises(accounts.LoginFailure) as caught:
+            await accounts.register(repos, "ＨＡＲＵＫＡ", "ja", NOW, password, "ip")
+        assert problem_of(caught.value).status == 401 and caught.value.detail["code"] == code
+    assert await repos.get_user_by_login("haruka") is None  # 何も作られていない
+    for _ in range(4):
+        with pytest.raises(accounts.LoginFailure):
+            await accounts.register(repos, "second admin", "ja", NOW, "違う", "ip")
+    with pytest.raises(accounts.LoginFailure) as caught:  # 5 回目の失敗のあと、同じ接続元は止まる
+        await accounts.register(repos, "haruka", "ja", NOW, configured.admin_passphrase, "ip")
+    assert problem_of(caught.value).status == 429
+    user, _ = await accounts.register(repos, "haruka", "ja", NOW, configured.admin_passphrase, "other-ip")
+    assert user.role == "admin"
+    member, _ = await accounts.register(repos, "ふつうの人", "ja", NOW)  # 管理者名でなければ合言葉は要らない
+    assert member.role == "member"
+
+
+@pytest.mark.asyncio
+async def test_admin_name_registers_without_passphrase_when_admin_is_disabled(configured):
+    configured.admin_passphrase = ""
+    user, _ = await accounts.register(MemoryRepos(), "haruka", "ja", NOW)
+    assert user.role == "admin"
