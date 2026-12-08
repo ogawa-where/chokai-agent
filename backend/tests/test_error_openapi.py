@@ -90,9 +90,9 @@ def test_openapi_declares_exactly_what_the_routes_return(env):
 
     # 認証済みの利用者・管理者
     member = new_client()
-    assert member.post("/auth/register", json={"display_name": "member"}).status_code == 200
+    assert member.post("/auth/register", json={"display_name": "member"}).status_code == 201
     boss = new_client()
-    assert boss.post("/auth/register", json={"display_name": "boss"}).status_code == 200
+    assert boss.post("/auth/register", json={"display_name": "boss"}).status_code == 201
     assert boss.post("/auth/login", json={"name": "boss", "password": "secret"}).status_code == 200
     me = boss.get("/admin/users").json()["me"]
 

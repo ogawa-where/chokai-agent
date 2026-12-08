@@ -37,7 +37,7 @@ def _set_session_cookie(response: Response, token: str) -> None:
     )
 
 
-@router.post("/register", response_model=RegisterResponse, responses=errors(409, 422, 503))
+@router.post("/register", response_model=RegisterResponse, status_code=201, responses=errors(409, 422, 503))
 async def register(payload: RegisterRequest, response: Response,
                    accept_language: str | None = Header(default=None)) -> RegisterResponse:
     """登録。言語は Accept-Language の先頭のタグが ja なら ja、ほかは en（無指定は ja）（設計書 2026-10-17 §7）。"""
@@ -63,14 +63,15 @@ async def login(payload: LoginRequest, response: Response, request: Request,
     return _me_response(user, await accounts.token_is_admin(get_repos(), user, token))
 
 
-@router.post("/logout", responses=errors(503))
-async def logout(request: Request, response: Response) -> dict:
+@router.post("/logout", status_code=204, responses=errors(503))
+async def logout(request: Request) -> Response:
     token = request.cookies.get(SESSION_COOKIE)
     if token:
         await accounts.logout(get_repos(), token, utcnow())
+    response = Response(status_code=204)
     response.delete_cookie(SESSION_COOKIE, path="/", httponly=True, samesite="lax",
                            secure=get_settings().cookie_secure)
-    return {"ok": True}
+    return response
 
 
 @router.get("/me", response_model=MeResponse, responses=errors(401, 503))

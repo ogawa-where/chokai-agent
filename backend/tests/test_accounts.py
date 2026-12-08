@@ -38,7 +38,7 @@ def _session_cookie_header(res) -> str:
 
 def _register(client, name: str = "はるか") -> dict:
     res = client.post("/auth/register", json={"display_name": name})
-    assert res.status_code == 200, res.text
+    assert res.status_code == 201, res.text
     return res.json()
 
 
@@ -70,7 +70,7 @@ async def test_name_login_normalization_and_legacy_fallback(repos):
 
 def test_register_returns_login_id_and_httponly_cookie(client, repos):
     res = client.post("/auth/register", json={"display_name": "はるか"})
-    assert res.status_code == 200
+    assert res.status_code == 201
     body = res.json()
     assert body["display_name"] == "はるか"
     assert body["login_id"] == "はるか"
@@ -119,7 +119,7 @@ def test_me_with_cookie_returns_user(client):
 def test_logout_revokes_the_same_cookie(client, repos):
     _register(client)
     token = client.cookies.get("session")
-    assert client.post("/auth/logout").status_code == 200
+    assert client.post("/auth/logout").status_code == 204
     # ブラウザが Cookie を消さなくても、同じトークンは使えない（サーバ側で revoked_at を立てる）
     other = TestClient(client.app, cookies={"session": token})
     assert other.get("/auth/me").status_code == 401

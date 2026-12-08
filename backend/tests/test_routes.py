@@ -364,7 +364,7 @@ def osrm_calls(monkeypatch):
 
 def _login(api, name="はるか") -> str:
     res = api.post("/auth/register", json={"display_name": name})
-    assert res.status_code == 200, res.text
+    assert res.status_code == 201, res.text
     # 新規の互換フィールドにはランダムIDではなく名前の照合キーが入る。
     from app.usecases.accounts import name_key
     assert res.json()["login_id"] == name_key(name)
