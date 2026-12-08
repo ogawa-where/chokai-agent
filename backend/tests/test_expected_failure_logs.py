@@ -101,3 +101,49 @@ def test_session_lookup_during_db_outage_logs_one_line(monkeypatch, caplog):
     assert len(recs) == 1 and recs[0].exc_info is None and recs[0].levelno == logging.ERROR
     assert "OperationalError" in recs[0].getMessage()
     assert "hunter2" not in caplog.text and "secret_sql" not in caplog.text
+
+
+def test_unreachable_is_narrow():
+    """DB の接続リセットや、通信エラーの処理中に出た別の誤りまで「LLM に届かない」にしない。"""
+    import httpx
+    import openai
+
+    from app.usecases.chat_turn.events import error_code, looks_unreachable
+
+    req = httpx.Request("POST", "http://llm/v1")
+    assert looks_unreachable(openai.APIConnectionError(request=req))
+    assert looks_unreachable(openai.APITimeoutError(request=req)) and error_code(openai.APITimeoutError(request=req)) == "llm_timeout"
+    wrapped = openai.APIConnectionError(request=req)
+    wrapped.__cause__ = httpx.ConnectError("refused")
+    assert looks_unreachable(wrapped) and error_code(wrapped) == "llm_unreachable"
+    assert looks_unreachable(httpx.ConnectTimeout("t")) and error_code(httpx.ConnectTimeout("t")) == "llm_timeout"
+    assert not looks_unreachable(ConnectionResetError())  # DB の接続リセットなど
+    later = KeyError("bug")
+    later.__context__ = openai.APIConnectionError(request=req)  # 接続エラーの処理中に出た別の誤り
+    assert not looks_unreachable(later)
+
+
+@pytest.mark.parametrize("error_name, level", [("AuthenticationError", logging.ERROR), ("NotFoundError", logging.ERROR),
+                                                ("RateLimitError", logging.WARNING)])
+def test_title_llm_config_errors_log_at_error_without_traceback(error_name, level, monkeypatch, caplog):
+    import asyncio
+
+    import httpx
+    import openai
+
+    from app.core.settings import get_settings
+
+    repos = MemoryRepos()
+    user, conv = _title_conv(repos)
+    resp = httpx.Response(401, request=httpx.Request("POST", "http://llm/v1"))
+    error = getattr(openai, error_name)("x", response=resp, body=None)
+
+    class FailedLLM:
+        async def ainvoke(self, messages):
+            raise error
+
+    monkeypatch.setattr(titles, "build_title_llm", lambda settings: FailedLLM())
+    with caplog.at_level(logging.DEBUG):
+        asyncio.run(titles.retitle(repos, user, conv.id, get_settings()))
+    (rec,) = _records(caplog, "conversation title generation failed")
+    assert rec.exc_info is None and rec.levelno == level
