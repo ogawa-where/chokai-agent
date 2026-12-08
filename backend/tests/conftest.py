@@ -187,3 +187,13 @@ def intent_llm_offline(monkeypatch):
             return SimpleNamespace(content='')
 
     monkeypatch.setattr(intent_router, 'build_intent_llm', lambda settings: OfflineIntent())
+
+
+@pytest.fixture(autouse=True)
+def health_probe_cache_clean():
+    """/health の vLLM 確認の使い回し（数秒）が、試験の間で残らないようにする。"""
+    from app.routers import health
+
+    health.reset_probe_cache()
+    yield
+    health.reset_probe_cache()
