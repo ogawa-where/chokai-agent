@@ -43,10 +43,10 @@ export function NoticeItem({ notice, extra }: { notice: Notice; extra?: ReactNod
       <div className="flex items-start gap-2">
         <LevelTag level={notice.level} />
         <div className="min-w-0 flex-1">
-          <p className="text-foreground" style={{ fontSize: "14px", lineHeight: 1.8 }}>
+          <p className="text-foreground" style={{ fontSize: "0.875rem", lineHeight: 1.8 }}>
             {notice.what}
           </p>
-          <p className="text-body" style={{ fontSize: "14px", lineHeight: 1.8 }}>
+          <p className="text-body" style={{ fontSize: "0.875rem", lineHeight: 1.8 }}>
             {notice.do}
           </p>
           {notice.why && (
@@ -56,7 +56,7 @@ export function NoticeItem({ notice, extra }: { notice: Notice; extra?: ReactNod
             </details>
           )}
           {notice.link && (
-            <p className="mt-0.5" style={{ fontSize: "14px" }}>
+            <p className="mt-0.5" style={{ fontSize: "0.875rem" }}>
               {t("plan.check_at")}
               <ExtLink link={notice.link} />
             </p>
@@ -156,15 +156,15 @@ function ActivityDetails({
 
         {slot.tozan?.required && (
           <div className="tozan-box mt-2" data-testid="plan-tozan">
-            <p className="text-foreground" style={{ fontSize: "14px" }}>
+            <p className="text-foreground" style={{ fontSize: "0.875rem" }}>
               {t("plan.tozan")}
             </p>
             {slot.tozan.note && (
-              <p className="text-body" style={{ fontSize: "14px" }}>
+              <p className="text-body" style={{ fontSize: "0.875rem" }}>
                 {slot.tozan.note}
               </p>
             )}
-            <ul className="mt-1 flex flex-col gap-0.5" style={{ fontSize: "14px" }}>
+            <ul className="mt-1 flex flex-col gap-0.5" style={{ fontSize: "0.875rem" }}>
               {slot.tozan.links.map((l) => (
                 <li key={l.url}>
                   <ExtLink link={l} />
@@ -176,7 +176,7 @@ function ActivityDetails({
 
         <div className="sheet-actions">
           {(slot.links.length > 0 || slot.maps_url) && (
-            <div className="mt-2" style={{ fontSize: "14px" }}>
+            <div className="mt-2" style={{ fontSize: "0.875rem" }}>
               {slot.links.length > 0 && (
                 <ul className="flex flex-col gap-0.5">
                   {slot.links.map((l) => (
@@ -245,7 +245,7 @@ function ActivityDetails({
               aria-label={t("plan.remove_reasons")}
               data-testid="plan-remove-reasons"
             >
-              <p className="text-body" style={{ fontSize: "14px" }}>
+              <p className="text-body" style={{ fontSize: "0.875rem" }}>
                 {t("plan.remove_lead")}
               </p>
               <div className="mt-1.5 flex flex-wrap gap-1.5">

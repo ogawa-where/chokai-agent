@@ -70,7 +70,7 @@ export function Sidebar({
         <p role="alert" className="p-3 text-sm">{t("side.load_failed")}</p>
         <button type="button" onClick={changed} className={`${rowClass} min-h-11`}>{t("side.retry")}</button>
       </div>}
-      <h2 className="mt-[18px] px-3 text-[14px] tracking-[0] font-bold font-[family-name:var(--font-sans)]">{t("side.saved")}</h2>
+      <h2 className="mt-[18px] px-3 text-[0.875rem] tracking-[0] font-bold font-[family-name:var(--font-sans)]">{t("side.saved")}</h2>
       {loaded && !failed && saved.length === 0 && <p className="p-3 text-sm text-muted-foreground">{t("side.saved_empty")}</p>}
       {saved.map((item) => <SidebarItem key={item.id} title={item.title} busy={busy} saved onAuthError={onAuthError}
         testId="sidebar-saved-row" onOpen={() => onOpenSaved(item.id)}
@@ -79,7 +79,7 @@ export function Sidebar({
         {item.slots_summary.join(" → ")}
       </SidebarItem>)}
       {[true, false].map((pinned) => <div key={String(pinned)}>
-      {(!pinned || conversations.some((item) => item.pinned)) && <h2 className="mt-[18px] px-3 text-[14px] tracking-[0] font-bold font-[family-name:var(--font-sans)]">{t(pinned ? "side.pinned" : "side.past")}</h2>}
+      {(!pinned || conversations.some((item) => item.pinned)) && <h2 className="mt-[18px] px-3 text-[0.875rem] tracking-[0] font-bold font-[family-name:var(--font-sans)]">{t(pinned ? "side.pinned" : "side.past")}</h2>}
       {!pinned && loaded && !failed && conversations.length === 0 && <p className="p-3 text-sm text-muted-foreground">{t("side.past_empty")}</p>}
       {conversations.filter((item) => !!item.pinned === pinned).map((item) => <SidebarItem key={item.id}
         testId="sidebar-conv-row" onAuthError={onAuthError} title={item.title} busy={busy} active={item.id === currentId} pinned={item.pinned}

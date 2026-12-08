@@ -217,11 +217,11 @@ function DismissedList({
             data-testid="plan-dismissed-item"
           >
             <div className="min-w-0 flex-1">
-              <p className="text-foreground" style={{ fontSize: "14px" }}>
+              <p className="text-foreground" style={{ fontSize: "0.875rem" }}>
                 {x.title}
               </p>
               {x.reason_label && (
-                <p className="text-muted-foreground" style={{ fontSize: "14px" }}>
+                <p className="text-muted-foreground" style={{ fontSize: "0.875rem" }}>
                   {t("plan.dismissed_reason")}
                   {x.reason_label}
                 </p>
@@ -254,7 +254,7 @@ export function NewConversationSuggest({ controls }: { controls: PlanControls })
   if (!plan.suggest_new_conversation || !onNewConversation) return null;
   return (
     <div className="flex flex-col gap-2" data-testid="plan-new-conversation">
-      <p className="text-body" style={{ fontSize: "14px" }}>
+      <p className="text-body" style={{ fontSize: "0.875rem" }}>
         {t("plan.new_conv_lead")}
       </p>
       <button
@@ -296,11 +296,11 @@ function SavePlan({
       {done ? (
         <p
           className="inline-flex items-center gap-1.5 text-foreground"
-          style={{ fontSize: "14px", minHeight: "44px" }}
+          style={{ fontSize: "0.875rem", minHeight: "44px" }}
           role="status"
         >
           {t(saveState === "saved" ? "plan.saved" : "plan.already_saved")}
-          <span className="text-muted-foreground" style={{ fontSize: "14px" }}>
+          <span className="text-muted-foreground" style={{ fontSize: "0.875rem" }}>
             {t("plan.saved_where")}
           </span>
         </p>
@@ -309,7 +309,7 @@ function SavePlan({
           <button
             type="button"
             className="inline-flex items-center rounded-lg border border-primary bg-card text-primary px-5"
-            style={{ fontSize: "14px", minHeight: "44px" }}
+            style={{ fontSize: "0.875rem", minHeight: "44px" }}
             onClick={onSave}
             disabled={disabled || saveState === "saving"}
             aria-busy={saveState === "saving"}
@@ -317,7 +317,7 @@ function SavePlan({
             <span role={saveState === "saving" ? "status" : undefined}>{t(saveState === "saving" ? "plan.saving" : "plan.save")}</span>
           </button>
           {saveState === "error" && (
-            <p role="alert" className="text-destructive" style={{ fontSize: "14px" }}>
+            <p role="alert" className="text-destructive" style={{ fontSize: "0.875rem" }}>
               {t("plan.save_failed")}
             </p>
           )}
@@ -513,9 +513,9 @@ function PlanHeading({
       </div>
       {(subDate || plan.area?.name || controls.proposalNavigation) && (
         <div className="plan-heading-sub">
-          {subDate && <p className="text-muted-foreground whitespace-normal min-w-0" style={{ fontSize: "14px" }}>{subDate}</p>}
+          {subDate && <p className="text-muted-foreground whitespace-normal min-w-0" style={{ fontSize: "0.875rem" }}>{subDate}</p>}
           {plan.area?.name && (
-            <p className="text-muted-foreground whitespace-normal min-w-0" style={{ fontSize: "14px" }}>
+            <p className="text-muted-foreground whitespace-normal min-w-0" style={{ fontSize: "0.875rem" }}>
               {t("plan.area_label", { area: plan.area.name })}
             </p>
           )}
@@ -667,7 +667,7 @@ export function PlanPanel({
             {busy && (
               <span
                 className="flex items-center gap-1 text-muted-foreground shrink-0"
-                style={{ fontSize: "14px" }}
+                style={{ fontSize: "0.875rem" }}
                 role="status"
               >
                 <Loader2 size={14} className="animate-spin" aria-hidden />
@@ -1005,7 +1005,7 @@ export function PlanSummaryCard({
           {plan.proposal_no && <p {...row("text-sm text-muted-foreground line-clamp-2")} data-testid="plan-proposal-label">
             {proposalLabel(plan, lang)}
           </p>}
-          <p {...row("text-foreground font-bold font-sans", { fontSize: "18px" })}>
+          <p {...row("text-foreground font-bold font-sans", { fontSize: "1.125rem" })}>
             {dateLabel(plan) ?? t("plan.title")}
             {plan.area?.name && `${lang === "ja" ? "・" : " · "}${plan.area.name}`}
           </p>

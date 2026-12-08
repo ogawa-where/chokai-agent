@@ -58,10 +58,10 @@ export function OnboardingScreen({
   return (
     <div className="h-full overflow-y-auto bg-background px-5">
       <div className="mx-auto flex min-h-full w-full max-w-[400px] flex-col justify-center gap-4 py-10">
-        <h1 className="text-foreground font-bold" style={{ fontSize: "24px" }}>
+        <h1 className="text-foreground font-bold" style={{ fontSize: "1.5rem" }}>
           {t("onboarding.title")}
         </h1>
-        <p className="text-muted-foreground leading-[1.8]" style={{ fontSize: "14px" }}>
+        <p className="text-muted-foreground leading-[1.8]" style={{ fontSize: "0.875rem" }}>
           {t("onboarding.lead")}
         </p>
         <div className="flex flex-wrap gap-2">
@@ -75,19 +75,19 @@ export function OnboardingScreen({
                 disabled={pending}
                 onClick={() => toggle(tag.id)}
                 className="plan-chip px-4 disabled:opacity-60"
-                style={{ fontSize: "16px", minHeight: "44px" }}
+                style={{ fontSize: "1rem", minHeight: "44px" }}
               >
                 {interestLabel(tag, lang)}
               </button>
             );
           })}
         </div>
-        <p className="text-muted-foreground" style={{ fontSize: "14px" }}>
+        <p className="text-muted-foreground" style={{ fontSize: "0.875rem" }}>
           {t("onboarding.count")}
           <span data-testid="selected-count">{selected.size}</span>
         </p>
         {error && (
-          <p role="alert" className="text-destructive" style={{ fontSize: "14px" }}>
+          <p role="alert" className="text-destructive" style={{ fontSize: "0.875rem" }}>
             {error}
           </p>
         )}
@@ -96,7 +96,7 @@ export function OnboardingScreen({
           onClick={() => void submit()}
           disabled={pending || selected.size === 0}
           className="min-h-11 rounded-full bg-primary text-primary-foreground px-4 py-3 disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
-          style={{ fontSize: "16px" }}
+          style={{ fontSize: "1rem" }}
         >
           {t("onboarding.start")}
         </button>
@@ -105,7 +105,7 @@ export function OnboardingScreen({
           onClick={onDone}
           disabled={pending}
           className="plan-chip self-center px-4 disabled:opacity-60"
-          style={{ fontSize: "14px", minHeight: "44px" }}
+          style={{ fontSize: "0.875rem", minHeight: "44px" }}
         >
           {t("onboarding.later")}
         </button>

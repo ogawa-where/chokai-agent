@@ -14,16 +14,16 @@ export function GreetingBlock({ t, showRidge }: { t: Translate; showRidge: boole
   return (
     <div className="empty-greeting w-full text-center">
       <HomeForest showRidge={showRidge}>
-      <h1 className="text-foreground balanced-text font-bold" style={{ fontSize: "24px" }}>
+      <h1 className="text-foreground balanced-text font-bold" style={{ fontSize: "1.5rem" }}>
         {t("app.name")}
       </h1>
       <p
         className="empty-guidance mt-3 text-muted-foreground leading-[1.8] whitespace-pre-line balanced-text"
-        style={{ fontSize: "16px" }}
+        style={{ fontSize: "1rem" }}
       >
         {t("chat.greeting")}
       </p>
-      <p data-testid="empty-scope" className="empty-scope mt-2 text-muted-foreground leading-[1.7] balanced-text" style={{ fontSize: "14px" }}>
+      <p data-testid="empty-scope" className="empty-scope mt-2 text-muted-foreground leading-[1.7] balanced-text" style={{ fontSize: "0.875rem" }}>
         {t("chat.scope")}
       </p>
       </HomeForest>
@@ -70,14 +70,14 @@ export function StartersBlock({
 export function LoadFailedBlock({ t, onReload }: { t: Translate; onReload: () => void }) {
   return (
     <div className="flex flex-col items-center gap-3" data-testid="chat-load-failed">
-      <p role="alert" className="text-muted-foreground" style={{ fontSize: "14px" }}>
+      <p role="alert" className="text-muted-foreground" style={{ fontSize: "0.875rem" }}>
         {t("chat.load_failed")}
       </p>
       <button
         type="button"
         onClick={onReload}
         className="rounded-lg border border-border bg-card text-foreground px-4 py-2"
-        style={{ fontSize: "14px" }}
+        style={{ fontSize: "0.875rem" }}
       >
         {t("chat.reload")}
       </button>

@@ -101,7 +101,7 @@ export function BottomSheet({
       >
         <div aria-hidden className="mx-auto mb-3 h-1 w-9 rounded-full bg-border" />
         <div className="mb-3 flex items-center justify-between">
-          <h2 id={id} className={`text-[20px] font-bold balanced-text${placeTitle ? " sheet-title-place" : ""}`}>
+          <h2 id={id} className={`text-[1.25rem] font-bold balanced-text${placeTitle ? " sheet-title-place" : ""}`}>
             {title}
           </h2>
           <button
