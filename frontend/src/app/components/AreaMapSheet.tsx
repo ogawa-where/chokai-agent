@@ -48,8 +48,11 @@ export function AreaMapSheet({
   const [selected, setSelected] = useState<string[]>(initial);
   const mapRef = useRef<LeafletNS.Map | null>(null);
   const [map, setMap] = useState<LeafletNS.Map | null>(null);
+  // 開くたびに親の初期値へ戻す。initial は既定の [] が毎回作り直されるので依存に入れず、最新の値を ref から読む
+  const initialRef = useRef(initial);
+  initialRef.current = initial;
   useEffect(() => {
-    if (open) setSelected(initial);
+    if (open) setSelected(initialRef.current);
   }, [open]);
   useEffect(() => {
     if (!open) return;
@@ -94,6 +97,7 @@ export function AreaMapSheet({
   };
   useEffect(() => {
     if (!open || !map || mapRef.current !== map || !data) return;
+    const layers = layersRef.current;
     const group = L.layerGroup().addTo(map);
     const mainland = L.featureGroup();
     mainlandRef.current = mainland;
@@ -172,7 +176,7 @@ export function AreaMapSheet({
       themeObserver.disconnect();
       group.remove();
       mainlandRef.current = null;
-      layersRef.current.clear();
+      layers.clear();
     };
   }, [map, data, lang, open]);
   useEffect(() => {
