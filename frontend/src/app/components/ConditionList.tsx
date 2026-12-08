@@ -232,12 +232,12 @@ export function ConditionList({
         <ul className="condition-rows" data-testid="condition-list">
           {rows.map(kind => {
             const { pending, value } = valueOf(kind);
-            // 値の頭が項目名と同じなら省く（「車」の行に「車あり」→「あり」）。読み上げは元の値
+            // 値の頭が項目名と同じなら省く（「車」の行に「車あり」→「あり」）。読み上げは元の値。ただし出発・到着の英語は「Start & finish: …」が二重になるので省く
             const rest = value.startsWith(label(kind)) ? value.slice(label(kind).length).replace(/^[\s:：]+/, "") : "";
             const shown = rest || value || (kind === "origin" ? t("conditions.not_selected") : "—");
             return <li key={kind}>
               <button type="button" className="condition-row" data-kind={kind} disabled={disabled}
-                aria-label={`${label(kind)}：${value || shown}${pending.length ? t("conditions.pending_suffix") : ""}`}
+                aria-label={`${label(kind)}：${(kind === "origin" && rest) || value || shown}${pending.length ? t("conditions.pending_suffix") : ""}`}
                 onClick={() => {
                   if (kind === "origin" && onOpenRoute) { submitted.current = true; close(); onOpenRoute(action => { saveDraft(action); onResume?.(); }, draft); return; }
                   setView(kind);

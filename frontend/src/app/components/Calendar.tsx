@@ -84,7 +84,7 @@ export function Calendar({
             <button
               type="button"
               key={date}
-              aria-label={date}
+              aria-label={new Date(`${date}T00:00:00`).toLocaleDateString(lang === "ja" ? "ja-JP" : "en-US", { month: "long", day: "numeric" })}
               aria-disabled={disabled}
               disabled={disabled}
               aria-pressed={date === value}
