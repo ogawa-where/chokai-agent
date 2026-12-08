@@ -127,8 +127,9 @@ async def cancel_turn(repos: Repos, user: UserRow, conversation_id: int, message
     """Remove the final unanswered user message from an owned conversation."""
     conv = await get_own_conversation(repos, user, conversation_id)
     sent = next((m for m in await repos.list_messages(conv.id) if m.id == message_id), None)
-    client_turn_id = sent.meta.get('client_turn_id') if sent is not None else None
-    return await drop_unanswered_turn(repos, user.id, conv.id, message_id, client_turn_id)
+    if sent is None:  # 会話に無い発話は特定できない。何も消せず、取消の記録も残さない（events を無制限に作らせない）
+        return False
+    return await drop_unanswered_turn(repos, user.id, conv.id, message_id, sent.meta.get('client_turn_id'))
 
 
 async def cancel_client_turn(repos: Repos, user: UserRow, client_turn_id: str) -> tuple[bool, bool]:

@@ -1257,10 +1257,21 @@ async def test_cancel_records_turn_cancelled_without_the_text(repos):
     assert (event.user_id, event.conversation_id) == (user.id, conv.id)
     assert event.data == {'client_turn_id': CLIENT_TURN_ID, 'deleted': True}
     assert '秘密の本文' not in repr(event) and user.display_name not in repr(event.data)
-    # 消せなかった試み（もう無い）も deleted=False で残る
+    # もう無い（存在しない）発話の取消は何も記録しない（対象が特定できないため。イベントを無制限に作らせない）
     assert not await conversations.cancel_turn(repos, user, conv.id, msg.id)
-    assert [e.data['deleted'] for e in _cancel_events(repos)] == [True, False]
-    assert _cancel_events(repos)[1].data['client_turn_id'] is None
+    assert not await conversations.cancel_turn(repos, user, conv.id, 10**9)
+    assert [e.data['deleted'] for e in _cancel_events(repos)] == [True]
+
+
+@pytest.mark.asyncio
+async def test_cancel_of_an_existing_but_answered_message_is_still_recorded(repos):
+    """対象の発話が特定できて消せなかった取消（答え済み）は deleted=False で残る。"""
+    user = await _user(repos)
+    conv = await repos.create_conversation(user.id, 'Trip')
+    msg = await repos.add_message(conv.id, 'user', '本文', {})
+    await repos.add_message(conv.id, 'assistant', '答え', {})
+    assert not await conversations.cancel_turn(repos, user, conv.id, msg.id)
+    assert [e.data for e in _cancel_events(repos)] == [{'client_turn_id': None, 'deleted': False}]
 
 
 @pytest.mark.asyncio
