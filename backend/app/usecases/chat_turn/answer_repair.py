@@ -156,6 +156,10 @@ def dedupe_repeated_answer(text: str) -> str:
         protected = sentence.lstrip().startswith(('-', '*', '出典', 'Source')) or '\n' in sentence
         if not protected and len(key) >= 40 and any(_similar(key, old) for old in prose):
             continue
+        # 前の文の言い回しをそのまま繰り返しただけの短い文（「…については、手元の資料では確認できませんでした。
+        # 手元の資料では確認できませんでした。」）。文として独立した12字以上の文に限る
+        if not protected and len(key) >= 12 and any(key in old for old in prose):
+            continue
         kept.append(sentence)
         if not protected:
             prose.append(key)
