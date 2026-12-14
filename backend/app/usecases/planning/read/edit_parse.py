@@ -33,7 +33,8 @@ def _norm(text: str) -> str:
 
 
 def mentioned_tags(text: str) -> list[InterestTag]:
-    t = mask_place_names(_norm(text))
+    # 「hot spring」は温泉で、水（湧水の spring）ではない（英語で「hot spring を外して」が丸池様を外していた）
+    t = re.sub(r'\bhot[ -]?springs?\b', 'onsen', mask_place_names(_norm(text)))
     if re.search(r'自然|アウトドア|\b(?:nature|outdoors?)\b', t):
         return list(NATURE_TAGS)
     return [tag for tag, (ja, en) in INTEREST_WORDS.items()
@@ -212,9 +213,8 @@ def _slot_reference(t: str, ctx: EditContext) -> str | None:
     if word:
         label = word.group(1) or word.group(2)
         period = {'午前': 'morning', '朝': 'morning', '午後': 'afternoon', '昼から': 'afternoon', '夕方': 'evening', '夜': 'evening'}.get(label, label)
-        for aid in ctx.shown_ids:
-            if ctx.periods.get(aid) == period:
-                return aid
+        same = [aid for aid in ctx.shown_ids if ctx.periods.get(aid) == period]
+        return same[0] if len(same) == 1 else None  # 同じ時間帯に複数あれば決められない（最初のものを外さない）
     return None
 
 
@@ -228,6 +228,12 @@ def edit_target(t: str, ctx: EditContext, data) -> str | None:
         number = int(ordinal[1]) if ordinal[1].isdigit() else kanji_to_int(ordinal[1])
         if 1 <= number <= len(ctx.shown_ids):
             return ctx.shown_ids[number - 1]
+    en_ordinal = re.search(r'\b(?:the\s+)?(first|second|third|fourth|fifth|\d+(?:st|nd|rd|th))\s+(?:stop|one|place|activity|experience|spot)\b', t)
+    if en_ordinal:
+        word = en_ordinal[1]
+        number = int(re.sub(r'\D', '', word)) if word[0].isdigit() else ('first', 'second', 'third', 'fourth', 'fifth').index(word) + 1
+        if 1 <= number <= len(ctx.shown_ids):
+            return ctx.shown_ids[number - 1]
     if re.search(r'次の', t) and len(ctx.shown_ids) > 1:
         return ctx.shown_ids[1]
     named = mentions(t, data, ctx)
@@ -239,8 +245,8 @@ def edit_target(t: str, ctx: EditContext, data) -> str | None:
     tags = mentioned_tags(t)
     if re.search(r'そこ|そちら|さっきの|その|あの場所|\b(?:there|that place|that onsen|it)\b', t):
         return resolve_reference(t, ctx, data, tags)
-    return next((aid for aid in ctx.shown_ids if aid in data.activities
-                 and tags and _matches(data.activities[aid], tags)), None)
+    same = [aid for aid in ctx.shown_ids if aid in data.activities and tags and _matches(data.activities[aid], tags)]
+    return same[0] if len(same) == 1 else None  # 同じ種類が複数あるときは決められない（最初のものを外さず、聞き返す）
 
 
 def _until(t: str) -> int | None:
