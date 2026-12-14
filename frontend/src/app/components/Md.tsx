@@ -10,6 +10,7 @@ import { rehypeAnswerHighlights } from "../lib/answer-highlights";
 import remarkGfm from "remark-gfm";
 import { keepHyphenatedChildren as k } from "../lib/nowrap";
 import { cjkSafeEmphasis } from "../lib/cjkEmphasis";
+import { dotBullets } from "../lib/dotBullets";
 
 // 許可する要素だけを列挙する（それ以外は unwrapDisallowed によりテキストだけ残す）。
 const ALLOWED_ELEMENTS = ["p", "strong", "em", "ul", "ol", "li", "br", "blockquote"];
@@ -49,7 +50,7 @@ export function Md({ children, highlights }: MdProps): ReactNode {
       unwrapDisallowed
       components={MARKDOWN_COMPONENTS}
     >
-      {cjkSafeEmphasis(children)}
+      {cjkSafeEmphasis(dotBullets(children))}
     </ReactMarkdown>
   );
 }
