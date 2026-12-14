@@ -1827,7 +1827,7 @@ def dedupe_sentences(text: str) -> str:
     out: list[str] = []
     for s in split_sentences(text):
         key = re.sub(r"\s+", "", nfkc(s))
-        if len(key) >= 15 and key in seen or len(key) >= 12 and any(key in old for old in seen):
+        if (len(key) >= 15 and key in seen) or (len(key) >= 12 and any(key in old for old in seen)):
             continue
         if len(key) >= 15:
             seen.add(key)
