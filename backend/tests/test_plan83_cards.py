@@ -132,3 +132,15 @@ async def test_activity_card_saved_for_question_turn(monkeypatch):
 
 def test_jma_target_municipalities_cover_both_prefectures():
     assert set(jma_client.TARGET_MUNICIPALITIES.values()) == {'秋田地方気象台', '山形地方気象台'}
+
+
+def test_out_of_season_activity_gets_no_card():
+    """12月に7〜8月だけの海水浴場を「プランに入れる」付きのカードにしない（実 LLM 確認）。夏の日付なら出る。"""
+    from datetime import date
+
+    from app.catalog.activity_store import get_planning_data
+    from app.usecases.answer_cards import activity_cards
+    text = '象潟海水浴場で海水浴を楽しめます。'
+    data = get_planning_data()
+    assert activity_cards(text, None, 'ja', data, date(2026, 12, 14)) == []
+    assert [c['title'] for c in activity_cards(text, None, 'ja', data, date(2026, 8, 1))] == ['象潟海水浴場（にかほ市）']
