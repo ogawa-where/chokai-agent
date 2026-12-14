@@ -108,6 +108,30 @@ def test_chat_requires_login(fake_turn):
         set_repos(None)
 
 
+def test_chat_with_unknown_or_missing_cookie_never_reaches_llm(fake_turn, monkeypatch):
+    """無い・有効でない cookie の /chat は 401 で、LLM の生成枠にも生成にも届かない（nginx は cookie の値ごとに数えるため）。"""
+    called: list[str] = []
+
+    def _boom(*a, **k):
+        called.append("llm")
+        raise AssertionError("LLM に届いた")
+
+    monkeypatch.setattr(chat_router, "stream_chat_turn", _boom)
+    monkeypatch.setattr(chat_router, "get_chat_limiter", _boom)
+    set_repos(MemoryRepos())
+    try:
+        client = TestClient(create_app())
+        assert client.post("/chat", json={"message": "x"}).status_code == 401
+        for value in ("x", "a" * 43, "0" * 200):
+            client.cookies.set("session", value)
+            res = client.post("/chat", json={"message": "x"})
+            assert res.status_code == 401
+            assert res.json()["code"] == "unauthenticated"
+        assert called == []
+    finally:
+        set_repos(None)
+
+
 # --- バリデーション（04編 §2.1）---------------------------------------------
 
 
