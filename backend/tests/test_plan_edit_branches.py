@@ -302,7 +302,7 @@ def run_edit_add_one_replacement_not_verified(d, mp):
 
 
 # BEGIN EXPECTED
-EXPECTED = {'preferences_sort_facility_candidates': {'note': '鳥海温泉 遊楽里（日帰りプラン）の代わりに入る体験が、今の時間には見つかりませんでした。「あぽん西浜を外す」なら選べます。',
+EXPECTED = {'preferences_sort_facility_candidates': {'note': '今の時間と移動の条件では、追加できる余地がありません。「あぽん西浜を外す」なら選べます。',
                                           'status': 'offered',
                                           'changed': False,
                                           'applied': [],
@@ -311,7 +311,7 @@ EXPECTED = {'preferences_sort_facility_candidates': {'note': '鳥海温泉 遊�
                                           'acts': ['ACT-0214', 'ACT-0905', 'ACT-1001'],
                                           'edit': ('offered',
                                                    'ops',
-                                                   '鳥海温泉 遊楽里（日帰りプラン）の代わりに入る体験が、今の時間には見つかりませんでした。「あぽん西浜を外す」なら選べます。',
+                                                   '今の時間と移動の条件では、追加できる余地がありません。「あぽん西浜を外す」なら選べます。',
                                                    []),
                                           'slots': [('ACT-0214', '9:50', '10:35', None),
                                                     ('ACT-0905', '10:45', '11:45', None),
@@ -384,8 +384,7 @@ EXPECTED = {'preferences_sort_facility_candidates': {'note': '鳥海温泉 遊�
                                                                'not_applied': [{'op': 'add',
                                                                                 'target': None,
                                                                                 'reason': 'no_matching_place'}],
-                                                               'reply': '鳥海温泉 '
-                                                                        '遊楽里（日帰りプラン）の代わりに入る体験が、今の時間には見つかりませんでした。「あぽん西浜を外す」なら選べます。',
+                                                               'reply': '今の時間と移動の条件では、追加できる余地がありません。「あぽん西浜を外す」なら選べます。',
                                                                'changed': False}],
                                                     'history': [{'seq': 1,
                                                                  'kind': 'edit',
@@ -393,10 +392,8 @@ EXPECTED = {'preferences_sort_facility_candidates': {'note': '鳥海温泉 遊�
                                                                  'reason': 'offered',
                                                                  'change': '{"status": "offered", "applied": [], "not_applied": '
                                                                            '[{"op": "add", "target": null, "reason": '
-                                                                           '"no_matching_place"}], "reply": "鳥海温泉 '
-                                                                           '遊楽里（日帰りプラン）の代わりに入る体験が、今の時間には見つかりませんでした。「あぽん西浜を外す」なら選べます。", '
-                                                                           '"changed": false, "text": "鳥海温泉 '
-                                                                           '遊楽里（日帰りプラン）の代わりに入る体験が、今の時間には見つかりませんでした。「あぽん西浜を外す」なら選べます。"}'}]}},
+                                                                           '"no_matching_place"}], "reply": "今の時間と移動の条件では、追加できる余地がありません。「あぽん西浜を外す」なら選べます。", '
+                                                                           '"changed": false, "text": "今の時間と移動の条件では、追加できる余地がありません。「あぽん西浜を外す」なら選べます。"}'}]}},
  'sea_closed_all_blocked': {'note': '海の近くの場所は、この時期・この日は季節や営業の条件で入れられません。「あぽん西浜を外す」なら選べます。',
                             'status': 'offered',
                             'changed': False,
