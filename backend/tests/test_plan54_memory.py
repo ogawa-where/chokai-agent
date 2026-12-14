@@ -210,3 +210,16 @@ def test_dedupe_drops_short_sentence_that_only_repeats_the_previous_phrase():
     assert dedupe_repeated_answer(text) == '元滝伏流水の駐車場にはトイレがあります。月光川水系のサケ遡上については、手元の資料では確認できませんでした。'
     short = '駐車場があります。トイレもあります。'
     assert dedupe_repeated_answer(short) == short
+
+
+@pytest.mark.parametrize('text', [
+    '7月と8月は営業しています。8月は営業しています。',  # 文の途中の一部は別の事実
+    '駐車場は無料ですが、トイレは有料です。トイレは無料です。',
+    '夏は海水浴ができますが、冬は海水浴ができません。海水浴ができません、とも言えます。',
+    '新幹線の駅から徒歩約20分です。在来線の駅から徒歩約20分です。',
+    '5月から10月は営業しています。10月は営業しています。',
+    'A is open, but B is closed in winter. B is closed in summer.',
+])
+def test_dedupe_keeps_sentences_that_are_not_a_repeat_of_the_clause_tail(text):
+    from app.usecases.answer_check import dedupe_sentences
+    assert dedupe_repeated_answer(text) == text and dedupe_sentences(text) == text

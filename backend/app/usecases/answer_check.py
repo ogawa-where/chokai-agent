@@ -29,7 +29,7 @@ from app.usecases.contact_check import short_label
 from app.usecases.lang import EN, JA, english_names, text_language
 from app.usecases.planning.core.dates import md_label, weekday_ja
 from app.usecases.prompts.system import KNOWLEDGE_INDEX
-from app.usecases.text import nfkc
+from app.usecases.text import nfkc, repeats_tail
 
 # 12編 10.5 の禁止表現（system.py の絶対規則6と同じ趣旨）＋プラン固有の断定
 FORBIDDEN_PHRASES = (
@@ -1802,7 +1802,7 @@ def repair_absence(original: str, reply: str, new_sources: str, tool_sources: st
         key = re.sub(r"\s+", "", nfkc(x))
         # 先に入れた代わりの文の言い回しをそのまま繰り返しただけの文（「…については、手元の資料では確認できませんでした。
         # 手元の資料では確認できませんでした。」。裏取りの返事が短い印の無い文で、これが重なって本文に入った）も落とす
-        if not key or key in rest or key in seen or (len(key) >= 12 and any(key in old for old in seen)):
+        if not key or key in rest or key in seen or any(repeats_tail(key, old) for old in seen):
             return False
         seen.add(key)
         return True
@@ -1821,13 +1821,13 @@ def repair_absence(original: str, reply: str, new_sources: str, tool_sources: st
 def dedupe_sentences(text: str) -> str:
     """同じ文（15 字以上）が 2 回以上あれば、最初の 1 回だけ残す（言い直しの差し込みで重なった文の保険）。
 
-    先に出た文の一部をそのまま繰り返しただけの 12 字以上の文も落とす。
+    先に出た文の末尾の節（読点のあと）をそのまま繰り返しただけの 12 字以上の文も落とす。
     """
     seen: set[str] = set()
     out: list[str] = []
     for s in split_sentences(text):
         key = re.sub(r"\s+", "", nfkc(s))
-        if (len(key) >= 15 and key in seen) or (len(key) >= 12 and any(key in old for old in seen)):
+        if (len(key) >= 15 and key in seen) or any(repeats_tail(key, old) for old in seen):
             continue
         if len(key) >= 15:
             seen.add(key)
