@@ -57,3 +57,9 @@ def test_wish_out_of_season_says_so(text, lang, said):
 def test_romaji_spelling_of_mototaki():
     from app.usecases.planning.read.edit_parse import mentions
     assert mentions('motodaki', D) == mentions('mototaki', D) == ['ACT-0106']
+
+
+@pytest.mark.parametrize('clause', ['代わりに何か入れて', '別のものを入れて', 'もう1つ入れて', 'add something else', 'add one more'])
+def test_vague_requests_are_not_a_wish(clause):
+    from app.usecases.planning.read.edit_parse import wish_word
+    assert wish_word(clause) == ''

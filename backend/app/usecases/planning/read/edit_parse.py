@@ -241,12 +241,16 @@ _WISH_JA = re.compile(r'^(.+?)(?:に関する|に関連する|に関わる|に�
 _WISH_EN = re.compile(r"\b(?:add|include|put\s+in|fit\s+in)\s+(?:in\s+)?(?:(?:something|anything|an?\s+(?:experience|place|spot|activity)|one)\s+(?:about|related\s+to|with|involving|on|like)\s+|an?\s+|the\s+)?(.+?)(?:\s+(?:instead|please|too|as\s+well)\b.*)?[.!]*$")
 
 
+# 入れたいものを言っていない語（「何か」「別のもの」）
+_WISH_VAGUE = re.compile(r"何か|なにか|何でも|なんでも|別の(?:もの|体験|場所)?|ほかの(?:もの|体験|場所)?|他の(?:もの|体験|場所)?|適当(?:に|な(?:もの|体験))?|もう(?:1つ|一つ|ひとつ|1か所|一か所)|おすすめ(?:の(?:もの|体験))?|いい感じのもの|it|that|this|one|something|anything|something else|another(?: one)?|another stop|one more|a different one|(?:the )?same")
+
+
 def wish_word(clause: str) -> str:
     """「鮭に関するものを入れて」「add something about salmon instead」の、入れたいものの語（読めなければ空）。"""
     t = _WISH_LEAD.sub('', _norm(clause).strip())
     m = _WISH_JA.search(t) or _WISH_EN.search(t)
     word = m[1].strip(' 、,.') if m else ''
-    return '' if word in ('', 'it', 'that', 'this', 'one') else word
+    return '' if _WISH_VAGUE.fullmatch(word) else word
 
 
 def wish_activity(word: str, ctx: EditContext, data) -> str | None:
