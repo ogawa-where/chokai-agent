@@ -38,3 +38,22 @@ def test_stated_grade_is_confirmed():
 ])
 def test_grade_specific(evidence, expected):
     assert grade_specific(evidence) is expected
+
+
+@pytest.mark.parametrize('text,party,kids', [
+    ('大人2人と小学生1人で行きたい', 3, 1),
+    ('小学生3人と大人1人', 4, 3),
+    ('中学生2人と大人2人', 4, 2),
+    ('夫婦と小学生2人', 4, 2),
+    ('小学生2人と夫婦で、車で行きます', 4, 2),
+    ('幼児1人と大人2人', 3, 1),
+])
+def test_adults_and_children_add_up_to_the_party(text, party, kids):
+    """子どもの人数（小学生N人）と大人（大人N人・夫婦）が分かるときは、足して総人数にする。「小学生1人で」を一人旅にしない。"""
+    out = _apply(text)
+    assert out.state.conditions.party_size.value == party and out.state.child_count == kids
+
+
+def test_children_only_does_not_fix_the_party_size():
+    out = _apply('小学生2人を連れて行きたい')
+    assert out.state.conditions.party_size.status == 'default' and out.state.child_count == 2
