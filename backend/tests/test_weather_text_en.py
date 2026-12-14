@@ -53,3 +53,12 @@ def test_season_edge_is_not_called_out_of_season():
     assert ev.block and ev.block.rule.id == "PLAN-SEASON-EDGE"
     ja, en = unavailable_reason(ctx, act, ev, "ja"), unavailable_reason(ctx, act, ev, "en")
     assert "期間外" not in ja and "境目" in ja and "outside its season" not in en and "edge" in en
+
+
+@pytest.mark.parametrize("ja,en", [
+    ("晴れ後突風を伴う", "Sunny, with some changes"), ("雨所により雷を伴う", "Rain, with some changes"),
+    ("晴れ朝のうち霧", "Sunny, fog in the morning"), ("雪後晴れ所により雨", "Snow, later sunny, rain in places"),
+])
+def test_unreadable_sentence_keeps_only_the_leading_word_in_english(ja, en):
+    out = weather_text(ja, "en")
+    assert out == en and not re.search(r"[぀-ヿ一-鿿]", out)
