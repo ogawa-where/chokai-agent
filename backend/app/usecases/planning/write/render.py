@@ -898,8 +898,9 @@ def weather_summary(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> 
 
 def _said_word(tag: str, evidence: str, lang: str) -> str:
     """利用者が言った関心の語（「滝を見に行きたい」なら「滝」）。タグ名（「滝・湧水・海」）より本人の言葉で言う。"""
-    from app.usecases.planning.read.preference_mentions import INTEREST_WORDS, en_word
+    from app.usecases.planning.read.preference_mentions import INTEREST_WORDS, en_word, mask_place_names
     ja, en = INTEREST_WORDS[cast(Any, tag)]
+    evidence = mask_place_names(evidence)  # 「鳥海の滝」の「海」を拾わない
     match = re.search(en_word(en) if lang == "en" or not re.search(r"[ぁ-ゖァ-ヺ一-龯]", evidence) else ja, evidence, re.I)
     return match[0] if match else ""
 
