@@ -37,7 +37,9 @@ _AMBIGUOUS_JA = re.compile(
     r"(?:来ない|来ません|来られ|来れ|行かない|行きません|行けない|行けなく|留守番|いない|いません|不在|置いて|預け|抜き|以外|不参加|欠席|休み|都合)"
     r"|不参加|欠席|留守番|(?:妻|夫|子ども|子供|娘|息子|両親|母|父|友達|友人)(?:なし|無し)")
 # 言い直し・選び直し（「夫婦と子ども2人、いや3人」「2人か3人」）。人数は決めない
-_RESTATED_JA = re.compile(r"いや|やっぱ|やはり|間違|訂正|違う|ではなく|じゃなくて|\d[〜~\-、]\d+(?:人|名)|人か[\d一二三四五六七八九十]|人から[\d一二三四五六七八九十]|[あ]、")
+_RESTATED_JA = re.compile(
+    r"(?:いや|やっぱ(?:り)?|やはり|間違え?|訂正|違う|じゃなくて|ではなく)[^。]{0,6}(?:\d|[一二三四五六七八九十]|大人|子ども|子供|夫婦|人)"  # 人数の語が続くときだけ（「山じゃなくて海」は人数の話ではない）
+    r"|\d[〜~\-、]\d+(?:人|名)|人か[\d一二三四五六七八九十]|人から[\d一二三四五六七八九十]")
 # おおよその言い方（「2人くらい」「多分」）。足し算は決めない（人数そのものは別の読み取りが使う）
 _APPROX_JA = re.compile(r"くらい|ぐらい|ほど|程度|前後|以上|以下|かも|多分|たぶん|未定|まだ決")
 _LEFTOVER_JA = re.compile(r"(?:\d+|[一二三四五六七八九十]+)(?:人|名|にん)|ふたり|ひとり|一人|二人")
@@ -56,7 +58,7 @@ _PARTY_EN = r"(?:wife|husband|partner|kids?|children|son|daughter|parents?|mom|d
 _NUM_EN = r"(?:\d+|one|two|three|four|five|six)"
 # 言い直し・選び直し（"actually three kids"、"2 or 3 kids"）。人数は決めない
 _RESTATED_EN = re.compile(
-    rf"\b(?:actually|no,? wait|wait|sorry|i mean|correction|scratch that|instead)\b"
+    rf"\b(?:actually|no,? wait|wait|sorry|i mean|correction|scratch that|instead)\b[^.;]{{0,25}}\b(?:{_NUM_EN}|adults?|kids?|children|people|persons?)\b"
     rf"|\b{_NUM_EN}\s+or\s+{_NUM_EN}\b|\b{_NUM_EN}\s*(?:to|-)\s*{_NUM_EN}\s+(?:adults?|kids?|children|people|persons?)\b|\bor\s+(?:{_NUM_EN}|another|an?)\s+(?:adults?|kids?|children|people|persons?)\b", re.I)
 # おおよその言い方（"about 2 kids"、"maybe"）。足し算は決めない
 _APPROX_EN = re.compile(
