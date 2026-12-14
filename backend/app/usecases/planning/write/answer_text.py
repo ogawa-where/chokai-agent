@@ -416,7 +416,7 @@ def _made_sentences(p: PlanPayload, data: PlanningData, day: str, n: int, first_
     if first_ok:
         out.append(_made_sentence(p, data, day, n, lang))
     if p.mode == "rain":
-        out.append(tr({"forecast": "answer.made_rain", "asked": "answer.made_rain_asked", "likely": "answer.made_rain_likely"}[rain_basis(p)], lang))
+        out.append(tr({"forecast": "answer.made_rain", "asked": "answer.made_rain_asked", "likely": "answer.made_rain_likely", "snow": "answer.made_snow"}[rain_basis(p)], lang))
     elif not p.weather.available:
         out.append(tr("answer.made_no_forecast", lang))
     if first_ok and p.plan_state.conditions.has_car.value is False:

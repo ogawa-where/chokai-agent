@@ -10,14 +10,20 @@ class Named:
     title: str
 
 
-def rain_basis(p) -> str:
-    """雨の日版（mode == "rain"）で組んだ根拠。forecast=予報の文が雨・雪、asked=利用者が雨の日を選んだ、likely=予報の文は雨でない（くもり）が降水確率が高い。
+def rain_text_basis(text: str) -> str:
+    """雨の日版で組んだ日の予報の文の種類。rain=雨を言っている、snow=雪だけ、cloudy=雨も雪も言わない（降水確率が高いだけ）。"""
+    return "rain" if "雨" in text else "snow" if "雪" in text else "cloudy"
 
-    予報の文を言い換えない（くもりの予報を「雨の予報」と言わない）ために、文を選ぶのに使う。"""
-    text = p.weather.text or ""
-    if not p.weather.available or re.search(r"雨|雪", text):
+
+def rain_basis(p) -> str:
+    """雨の日版（mode == "rain"）で組んだ根拠の言い方。forecast=雨の予報、snow=雪の予報、asked=利用者が雨の日を選んだ、
+    likely=予報の文は雨でないくもりで降水確率が高い。予報の文を言い換えない（くもりを「雨の予報」と言わない）ために文を選ぶのに使う。"""
+    if not p.weather.available:
         return "forecast"
-    return "asked" if p.plan_state.weather_mode == "rain" else "likely"
+    kind = rain_text_basis(p.weather.text or "")
+    if kind == "cloudy":
+        return "asked" if p.plan_state.weather_mode == "rain" else "likely"
+    return "forecast" if kind == "rain" else "snow"
 
 
 def activities(p):
