@@ -1021,7 +1021,7 @@
    "decisions": [
     {
      "key": "weather",
-     "text": "6月28日（月）の予報を気象庁から取りました：晴れ・降水確率10%。予報は晴れなので、そのまま組みます"
+     "text": "6月28日（月）の予報を気象庁から取りました：晴れ・降水確率10%。雨の予報ではないので、そのまま組みます"
     },
     {
      "key": "safety",
@@ -1925,7 +1925,7 @@
    "decisions": [
     {
      "key": "weather",
-     "text": "11月6日（金）の予報を気象庁から取りました：晴れ・降水確率10%。予報は晴れなので、そのまま組みます"
+     "text": "11月6日（金）の予報を気象庁から取りました：晴れ・降水確率10%。雨の予報ではないので、そのまま組みます"
     },
     {
      "key": "safety",
@@ -3469,7 +3469,7 @@
    "decisions": [
     {
      "key": "weather",
-     "text": "Retrieved the JMA forecast for Fri, Nov 6: Sunny / 10% chance of rain. Fair weather is forecast, so I proceed as planned"
+     "text": "Retrieved the JMA forecast for Fri, Nov 6: Sunny / 10% chance of rain. Rain is not forecast, so I proceed as planned"
     },
     {
      "key": "safety",
@@ -5964,7 +5964,7 @@
    "decisions": [
     {
      "key": "weather",
-     "text": "Retrieved the JMA forecast for Wed, Mar 10: Sunny / 10% chance of rain. Fair weather is forecast, so I proceed as planned"
+     "text": "Retrieved the JMA forecast for Wed, Mar 10: Sunny / 10% chance of rain. Rain is not forecast, so I proceed as planned"
     },
     {
      "key": "safety",
@@ -11676,7 +11676,7 @@
    "decisions": [
     {
      "key": "weather",
-     "text": "Retrieved the JMA forecast for Wed, May 19: Sunny / 10% chance of rain. Fair weather is forecast, so I proceed as planned"
+     "text": "Retrieved the JMA forecast for Wed, May 19: Sunny / 10% chance of rain. Rain is not forecast, so I proceed as planned"
     },
     {
      "key": "safety",
@@ -14216,7 +14216,7 @@
   "decisions": [
    {
     "key": "weather",
-    "text": "Retrieved the JMA forecast for Sun, Jul 25: Sunny / 10% chance of rain. Fair weather is forecast, so I proceed as planned"
+    "text": "Retrieved the JMA forecast for Sun, Jul 25: Sunny / 10% chance of rain. Rain is not forecast, so I proceed as planned"
    },
    {
     "key": "safety",
@@ -15166,7 +15166,7 @@
   "decisions": [
    {
     "key": "weather",
-    "text": "7月25日（日）の予報を気象庁から取りました：晴れ・降水確率10%。予報は晴れなので、そのまま組みます"
+    "text": "7月25日（日）の予報を気象庁から取りました：晴れ・降水確率10%。雨の予報ではないので、そのまま組みます"
    },
    {
     "key": "safety",
