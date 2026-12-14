@@ -83,7 +83,16 @@ def test_client_config(monkeypatch):
     build_intent_llm(Settings())
     assert captured['timeout'] == 3 and captured['max_retries'] == 0
     assert captured['temperature'] == 0 and captured['max_tokens'] == 64
-    assert captured['response_format']['type'] == 'json_schema'
+    assert captured['model_kwargs']['response_format']['type'] == 'json_schema'
+
+
+def test_client_builds_without_user_warning():
+    """response_format を直接渡すと langchain が毎ターン UserWarning を出す。model_kwargs で渡す。"""
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter('error', UserWarning)
+        model = build_intent_llm(Settings())
+    assert model.model_kwargs['response_format']['type'] == 'json_schema'
 
 
 @pytest.mark.asyncio

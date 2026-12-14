@@ -418,13 +418,26 @@ def test_intake_warning_and_period_survive_composition(lang):
 
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_cloudy_forecast_is_not_called_rain(lang):
+    """予報文が「くもり」なら、雨の日として組む（降水確率が高い）ときも「雨の予報」と言わない。降水確率を添える。"""
+    weather = rain(DAY)
+    for forecasts in weather.forecasts.values():
+        for fc in forecasts:
+            fc.weather_code, fc.weather_text, fc.pop = '200', 'くもり', 70
+    p = call(intake(None), PlanAction(kind='set_condition', key='visit_date', value=DAY.isoformat()), lang, weather)
+    assert ('その日はくもりの予報（降水確率70%）です。' if lang == 'ja' else 'Cloudy skies are forecast that day (70% chance).') in p.notes[0]
+    assert '雨の予報' not in p.notes[0] and 'Rain is forecast' not in p.notes[0]
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_rain_judgement_spacing_and_clock_style(lang):
     weather = rain(DAY)
     for forecasts in weather.forecasts.values():
         for fc in forecasts:
             fc.weather_code, fc.weather_text, fc.pop = '200', 'くもり時々雨', 70
     p = call(intake(None), PlanAction(kind='set_condition', key='visit_date', value=DAY.isoformat()), lang, weather)
-    assert ('その日はくもりの予報です。' if lang == 'ja' else 'Cloudy skies are forecast that day.') in p.notes[0]
+    # 予報文は「くもり」のまま言い、雨の日として組む（mode == 'rain'）根拠の降水確率を添える（予報を雨と言い換えない）
+    assert ('その日はくもりの予報（降水確率70%）です。' if lang == 'ja' else 'Cloudy skies are forecast that day (70% chance).') in p.notes[0]
     st = p.plan_state.model_copy(deep=True)
     st.asked += ['party', 'has_car', 'effort', 'interest']
     assert call(st, lang=lang, weather=weather).mode == 'rain'
@@ -437,3 +450,38 @@ def test_rain_judgement_spacing_and_clock_style(lang):
         from app.usecases.planning.core.dates import hm
         assert f'From {hm(840)}' in p.question.text
         assert 'From 09:' not in p.question.text
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_cloudy_rain_plan_does_not_say_rain_is_forecast(lang):
+    """予報文が「くもり」で降水確率が高いだけの日を雨の日版で組んだとき、答え・考え・判断の文も「雨の予報」と言わない。"""
+    from app.usecases.thought import plan_thought
+    weather = rain(DAY)
+    for forecasts in weather.forecasts.values():
+        for fc in forecasts:
+            fc.weather_code, fc.weather_text, fc.pop = '200', 'くもり', 70
+    p = call(intake(None), PlanAction(kind='set_condition', key='visit_date', value=DAY.isoformat()), lang, weather)
+    st = p.plan_state.model_copy(deep=True)
+    st.asked += ['party', 'has_car', 'effort', 'interest']
+    p = call(st, lang=lang, weather=weather)
+    assert p.mode == 'rain'
+    text = plan_answer_text(p, lang=lang) + ' '.join(p.notes) + ' '.join(d.text for d in p.decisions) + str(plan_thought(p, None, [], get_planning_data(), lang))
+    assert '雨の予報なので' not in text and 'Rain is forecast, so' not in text
+    assert ('雨になりそう' if lang == 'ja' else 'Rain looks likely') in text
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_snow_plan_says_snow_not_rain(lang):
+    from app.usecases.thought import plan_thought
+    weather = rain(DAY)
+    for forecasts in weather.forecasts.values():
+        for fc in forecasts:
+            fc.weather_code, fc.weather_text, fc.pop = '400', '雪', 80
+    p = call(intake(None), PlanAction(kind='set_condition', key='visit_date', value=DAY.isoformat()), lang, weather)
+    st = p.plan_state.model_copy(deep=True)
+    st.asked += ['party', 'has_car', 'effort', 'interest']
+    p = call(st, lang=lang, weather=weather)
+    assert p.mode == 'rain'
+    text = plan_answer_text(p, lang=lang) + ' '.join(d.text for d in p.decisions) + str(plan_thought(p, None, [], get_planning_data(), lang))
+    assert ('雨の予報なので' if lang == 'ja' else 'Rain is forecast, so') not in text
+    assert ('雪の予報なので' if lang == 'ja' else 'Snow is forecast, so') in text

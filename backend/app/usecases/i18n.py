@@ -558,6 +558,9 @@ T: dict[str, dict[str, str]] = {
         "chip.steep": ("急な道を避ける", "Avoid steep paths"),
         "chip.avoid": ("{tag}を控えますか？", "Skip {tag}?"),
         # --- 注記（render.notes・templates の NOTE_*） ---
+        "note.wish_solo_winter": ("{label}は、この時期の屋外は1人で歩かず複数で行動するよう呼びかけがあるので入れていません",
+                                  "I left out {label} because outdoor walks this time of year are advised not to be done alone"),
+        "note.wish_blocked": ("{label}は入れていません（{reason}）", "I left out {label} ({reason})"),
         "note.winter_road": ("冬期閉鎖のため、鉾立・大平（5合目）方面の体験は入れていません",
                              "Experiences toward Hokodate and Ohira (5th station) are left out: the road is closed "
                              "in winter"),
@@ -718,6 +721,9 @@ T: dict[str, dict[str, str]] = {
         "question.car_no": ("車なし", "Without a car"),
         "change.interest_selected": ("{tag}に合わせて組み直しました", "Replanned for {tag}"),
         "answer.made_rain": ("雨の予報なので、屋内と短い散策を優先しています。", "Rain is forecast, so I prioritized indoor activities and short walks."),
+        "answer.made_rain_likely": ("降水確率が高く雨になりそうなので、屋内と短い散策を優先しています。", "Rain looks likely, so I prioritized indoor activities and short walks."),
+        "answer.made_snow": ("雪の予報なので、屋内と短い散策を優先しています。", "Snow is forecast, so I prioritized indoor activities and short walks."),
+        "answer.made_rain_asked": ("ご希望に合わせて、屋内と短い散策を優先しています。", "As you asked, I prioritized indoor activities and short walks."),
         "answer.found": ("{day}は、{found}", "For {day}, {found}"),
         "answer.none_cond": ("{day}は、{cond}の条件で組める体験が見つかりませんでした。",
                              "For {day}, no experiences were found for these conditions: {cond}."),
@@ -776,6 +782,8 @@ T.update(_kv({
     "decision.no_forecast": ("{day}は予報がまだ無いので、", "The forecast for {day} is not available yet, so "),
     "decision.failed": ("予報を取得できなかったので、", "The forecast could not be retrieved, so "),
     "decision.mode_rain": ("雨の予報なので、屋内と短い散策を優先して組みます", "Rain is forecast, so I prioritize indoor activities and short walks"),
+    "decision.mode_snow": ("雪の予報なので、屋内と短い散策を優先して組みます", "Snow is forecast, so I prioritize indoor activities and short walks"),
+    "decision.mode_rain_likely": ("降水確率が高く雨になりそうなので、屋内と短い散策を優先して組みます", "Rain looks likely, so I prioritize indoor activities and short walks"),
     "decision.mode_fair": ("予報は晴れなので、そのまま組みます", "Fair weather is forecast, so I proceed as planned"),
     "decision.assume_fair": ("晴れの前提で組みます", "I assume fair weather"),
     "decision.request_rain": ("指定に沿って、屋内と短い散策を優先して組みます", "Following your request, I prioritize indoor activities and short walks"),

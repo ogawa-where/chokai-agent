@@ -33,8 +33,9 @@ def build_intent_llm(settings):
         settings,
         temperature=0, max_tokens=64, timeout=3, max_retries=0, streaming=False,
         extra_body={'chat_template_kwargs': {'enable_thinking': False}},
-        response_format={'type': 'json_schema', 'json_schema': {
-            'name': 'intent', 'strict': True, 'schema': schema}},
+        # response_format は ChatOpenAI の既定の引数ではないので、model_kwargs で渡す（直接渡すと毎回 UserWarning が出る）
+        model_kwargs={'response_format': {'type': 'json_schema', 'json_schema': {
+            'name': 'intent', 'strict': True, 'schema': schema}}},
     )
 
 

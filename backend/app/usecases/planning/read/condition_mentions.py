@@ -60,7 +60,8 @@ _SOLO_USE_AFTER_EN = re.compile(
 CHILD_JA = re.compile(r"子ども|子供|子連れ|こども|キッズ|娘|息子|小学生|中学生|高校生|幼児|園児|幼稚園|保育園|赤ちゃん|乳児|未就学")
 
 
-CHILD_COUNT_JA = re.compile(r"(?:子ども|子供|こども)(?:たち)?(?:は|が|も)?\s*([0-9]+|[一二三四五六七八九十]+)\s*(?:人|名)")
+# 「子ども2人」「小学生2人」は子どもの人数で、総人数ではない（「家族で小学生2人」を2人のグループにしない）
+CHILD_COUNT_JA = re.compile(r"(?:子ども|子供|こども|小学生|中学生|高校生|幼児|園児|赤ちゃん)(?:たち)?(?:は|が|も)?\s*([0-9]+|[一二三四五六七八九十]+)\s*(?:人|名)")
 
 
 CHILD_NEG_JA = re.compile(r"抜き|なし|無し|いない|いません|連れて(?:行|い)か|置いて|預け|留守番|大人だけ|大人のみ|は来な|不在|以外")
@@ -145,6 +146,8 @@ def safety_mentions(user_text: str) -> dict[str, tuple[object, str]]:
                 continue
             if key == "party_size" and COMPANIONS.search(t):
                 break
+            if key == "party_size" and any(c.start() <= m.start() < c.end() for c in CHILD_COUNT_JA.finditer(t)):
+                continue  # 「小学生1人で」は子どもの人数で、ひとりで行く意味ではない
             out[key] = (value, m.group(0))
             break
     for key, value, pat in _SAFETY_WORDS_EN:

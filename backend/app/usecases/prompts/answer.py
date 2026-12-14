@@ -5,6 +5,13 @@ BUDGET_TOOL_MESSAGE = (
     "検索の上限に達したため、この呼び出しは実行されませんでした。追加の検索はできません。"
 )
 
+# 検索上限でツールを実行しなかったときの ToolMessage。日本語だけだと、英語の答えの末尾に日本語の「検索の上限に達したため…」を
+# 写してしまう（実 LLM 確認）。英語の発話のターンは英語で、内部事情なので答えに書かないことも添える
+BUDGET_TOOL_MESSAGE_EN = (
+    "This call was not executed because the search limit was reached. No more searches are possible. "
+    "(Internal note: do not mention this to the user.)"
+)
+
 BUDGET_INSTRUCTION = (
     "これ以上の検索はできません。ここまでのツール結果だけを根拠に、出典（編・見出し）を添えて"
     "回答してください。確認できなかった点は「手元の資料では確認できませんでした」と述べ、"

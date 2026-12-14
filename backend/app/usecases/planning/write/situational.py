@@ -1,4 +1,5 @@
 """計画41：状況の事実と試し組みから、聞く価値のある問いを作る。I/O は行わない。"""
+import re
 from collections import Counter
 from collections.abc import Sequence
 from typing import Any, cast
@@ -176,6 +177,8 @@ class _Candidates:
                 summary = render.weather_summary(base[1], base[0], lang)
                 pop = (f" ({summary.pop}% chance)" if en else f"（降水確率{summary.pop}%）") if summary.pop is not None else ""
                 reason = f"Rain is forecast for {day}{pop}" if en else f"{day}は雨の予報{pop}です"
+                if summary.text and not re.search("雨|雪", summary.text):  # 予報の文は雨を言わない曇り（降水確率が高いだけ）。文と矛盾させない
+                    reason = f"{day} is forecast to be cloudy{pop}, but rain looks likely" if en else f"{day}は{summary.text}の予報{pop}ですが、雨になりそうです"
                 if base[1].plan.mode != "rain":
                     reason = t("intake.rain_concern", lang)
                 text = f"{reason}. Shall I keep it mostly indoors, or would you still like to walk outside?" if en else f"{reason}。屋内中心で組みますか、それとも雨でも外を歩きますか？"

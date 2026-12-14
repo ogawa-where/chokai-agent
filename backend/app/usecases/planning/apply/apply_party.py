@@ -18,7 +18,7 @@ from app.usecases.planning.read.condition_mentions import (
     car_mention,
     safety_mentions,
 )
-from app.usecases.planning.read.matching import AGE_WORDS, evidence_ok, strip_punct_lower
+from app.usecases.planning.read.matching import evidence_ok, grade_specific
 from app.usecases.text import nfkc
 
 
@@ -53,7 +53,7 @@ def apply_safety_mentions(ctx: ApplyContext) -> None:
         if cond.value == arg.value and cond.status == "confirmed":
             continue
         act(key, arg.value)
-        if key == "youngest" and arg.value != "none" and not AGE_WORDS.search(strip_punct_lower(arg.evidence)):
+        if key == "youngest" and arg.value != "none" and not grade_specific(arg.evidence):
             # 「子ども」だけでは年齢の区分が決まらない。値は使うが推定（前提の1行で(仮)）にする
             out.state.conditions.youngest.status = "inferred"
 
@@ -202,11 +202,17 @@ def party_details_from_text(ctx: ApplyContext) -> None:
     if intake_active(state):
         adult = re.search(r"大人\s*(\d+)(?:人)?|\b(\d+) adults?\b", user_text, re.I)
         children = re.search(r"子(?:ども|供)\s*(\d+)(?:人)?|\b(\d+) (?:kids?|children)\b", user_text, re.I)
-        if adult and children:
-            total = int(adult[1] or adult[2]) + int(children[1] or children[2])
+        grown = int(adult[1] or adult[2]) if adult else 2 if re.search(r"夫婦", user_text) else None
+        # 「小学生2人」「中学生1人」も子どもの人数（総人数ではない）。大人の人数が分かるときは足して総人数にする
+        kids = int(children[1] or children[2]) if children else None
+        if kids is None:
+            ja = CHILD_COUNT_JA.search(unicodedata.normalize("NFKC", user_text))
+            kids = int(ja[1]) if ja and ja[1].isdigit() else None
+        if grown and kids:
+            total = grown + kids
             if 1 <= total <= 50:
                 act("party_size", total)
-                out.state.child_count = int(children[1] or children[2])
+                out.state.child_count = kids
         friends = re.search(r"(?:ともだち|友だち|友達)\s*(\d+)(?:人|にん)", user_text)
         if friends and int(friends[1]) < 50:
             act("party_size", int(friends[1]) + 1)
