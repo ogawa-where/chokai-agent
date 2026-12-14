@@ -28,11 +28,11 @@ from app.usecases.chat_turn.graph_state import (
 from app.usecases.chat_turn.model_choice import model_for
 from app.usecases.chat_turn.prompt_blocks import current_date_block, h_shape_head
 from app.usecases.chat_turn.tool_node import run_tools
-from app.usecases.lang import JA
+from app.usecases.lang import EN, JA
 from app.usecases.placeless import PRESEARCH_TOP_K
 from app.usecases.plan_edit_tool import edit_plan
 from app.usecases.prompts import SYSTEM_PROMPT
-from app.usecases.prompts.answer import BUDGET_TOOL_MESSAGE
+from app.usecases.prompts.answer import BUDGET_TOOL_MESSAGE, BUDGET_TOOL_MESSAGE_EN
 from app.usecases.tools import SEARCH_TOOL_NAMES, TOOLS, TOOLS_BY_NAME, ToolContext, use_tool_context
 
 logger = logging.getLogger(__name__)
@@ -151,7 +151,7 @@ async def force_answer_node(state: TurnState, config: RunnableConfig) -> dict:
     last = state["messages"][-1]
     out: list[BaseMessage] = [
         ToolMessage(
-            content=BUDGET_TOOL_MESSAGE, tool_call_id=call["id"], name=call["name"]
+            content=BUDGET_TOOL_MESSAGE_EN if conf.get("lang", JA) == EN else BUDGET_TOOL_MESSAGE, tool_call_id=call["id"], name=call["name"]
         )
         for call in getattr(last, "tool_calls", [])
     ]
