@@ -7252,7 +7252,7 @@
      "reason": {
       "clauses": [
        "You may be interested in hot springs & rest",
-       "Enjoyable even with rain forecast",
+       "Enjoyable even in the rain",
        "An afternoon finish after walking"
       ],
       "code": "interest_inferred",
@@ -7271,7 +7271,7 @@
         "label": "Rain suitable"
        }
       ],
-      "text": "You may be interested in hot springs & rest. Enjoyable even with rain forecast. An afternoon finish after walking"
+      "text": "You may be interested in hot springs & rest. Enjoyable even in the rain. An afternoon finish after walking"
      },
      "slot": "afternoon",
      "span": 1,
@@ -8147,7 +8147,7 @@
      "reason": {
       "clauses": [
        "You said you like food, sake & farms",
-       "Enjoyable even with rain forecast",
+       "Enjoyable even in the rain",
        "Reachable by public transport without a car"
       ],
       "code": "interest",
@@ -8170,7 +8170,7 @@
         "label": "Without a car"
        }
       ],
-      "text": "You said you like food, sake & farms. Enjoyable even with rain forecast. Reachable by public transport without a car"
+      "text": "You said you like food, sake & farms. Enjoyable even in the rain. Reachable by public transport without a car"
      },
      "slot": "afternoon",
      "span": 1,
@@ -8244,7 +8244,7 @@
      "reason": {
       "clauses": [
        "For variety alongside food, sake & farms",
-       "Enjoyable even with rain forecast",
+       "Enjoyable even in the rain",
        "An afternoon finish after walking"
       ],
       "code": "variety",
@@ -8259,7 +8259,7 @@
         "label": "Rain suitable"
        }
       ],
-      "text": "For variety alongside food, sake & farms. Enjoyable even with rain forecast. An afternoon finish after walking"
+      "text": "For variety alongside food, sake & farms. Enjoyable even in the rain. An afternoon finish after walking"
      },
      "slot": "afternoon",
      "span": 1,
@@ -9635,7 +9635,7 @@
      "reason": {
       "clauses": [
        "滝・湧水・海のほかに、この地域ならではの体験を1つ",
-       "雨の予報でも楽しめます"
+       "雨でも楽しめます"
       ],
       "code": "variety",
       "codes": [
@@ -9648,7 +9648,7 @@
         "label": "雨でも"
        }
       ],
-      "text": "滝・湧水・海のほかに、この地域ならではの体験を1つ。雨の予報でも楽しめます"
+      "text": "滝・湧水・海のほかに、この地域ならではの体験を1つ。雨でも楽しめます"
      },
      "slot": "afternoon",
      "span": 1,
@@ -10311,7 +10311,7 @@
      "reason": {
       "clauses": [
        "You may be interested in hot springs & rest",
-       "Enjoyable even with rain forecast"
+       "Enjoyable even in the rain"
       ],
       "code": "interest_inferred",
       "codes": [
@@ -10328,7 +10328,7 @@
         "label": "Rain suitable"
        }
       ],
-      "text": "You may be interested in hot springs & rest. Enjoyable even with rain forecast"
+      "text": "You may be interested in hot springs & rest. Enjoyable even in the rain"
      },
      "slot": "morning",
      "span": 1,
@@ -10378,7 +10378,7 @@
      "reason": {
       "clauses": [
        "For variety alongside hiking & climbing",
-       "Enjoyable even with rain forecast",
+       "Enjoyable even in the rain",
        "A flat route, as an easy pace seems to suit you"
       ],
       "code": "variety",
@@ -10397,7 +10397,7 @@
         "label": "Easy"
        }
       ],
-      "text": "For variety alongside hiking & climbing. Enjoyable even with rain forecast. A flat route, as an easy pace seems to suit you"
+      "text": "For variety alongside hiking & climbing. Enjoyable even in the rain. A flat route, as an easy pace seems to suit you"
      },
      "slot": "morning",
      "span": 1,
@@ -10512,7 +10512,7 @@
      "reason": {
       "clauses": [
        "Chosen for your wish to touch local life and faith",
-       "Enjoyable even with rain forecast"
+       "Enjoyable even in the rain"
       ],
       "code": "value",
       "codes": [
@@ -10529,7 +10529,7 @@
         "label": "Rain suitable"
        }
       ],
-      "text": "Chosen for your wish to touch local life and faith. Enjoyable even with rain forecast"
+      "text": "Chosen for your wish to touch local life and faith. Enjoyable even in the rain"
      },
      "slot": "afternoon",
      "span": 1,
@@ -13851,7 +13851,7 @@
      },
      "reason": {
       "clauses": [
-       "Enjoyable even with rain forecast",
+       "Enjoyable even in the rain",
        "An afternoon finish after walking"
       ],
       "code": "none",
@@ -13865,7 +13865,7 @@
         "label": "Rain suitable"
        }
       ],
-      "text": "Enjoyable even with rain forecast. An afternoon finish after walking"
+      "text": "Enjoyable even in the rain. An afternoon finish after walking"
      },
      "slot": "afternoon",
      "span": 1,

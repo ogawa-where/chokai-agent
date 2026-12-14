@@ -13,7 +13,7 @@ from datetime import timedelta
 from typing import Any, cast
 from urllib.parse import urlsplit
 
-from app.catalog.activity_store import PREF_KEY, Activity, Rule
+from app.catalog.activity_store import PREF_CODE, PREF_KEY, Activity, Rule
 from app.clients.jma_client import warnings_for
 from app.schemas.plan import (
     Alternative,
@@ -1231,9 +1231,11 @@ def unavailable_reason(ctx, act, ev, lang="ja"):
         key = "mobility"
     elif "PETS" in rid:
         key = "pets"
+    if key == "rain":  # 予報の文が雪・くもり、または利用者の指定のときは「雨の予報の」と言わない
+        key = {"snow": "rain_snow", "likely": "rain_likely", "asked": "rain_asked"}.get(ctx.rain_basis(PREF_CODE.get(ctx.data.site_of(act).prefecture, "")), "rain")
     reason = t("experience.reason." + (key or "conditions"), lang)
     # 曜日・営業時間・締切など、判定で得た具体的な文を翻訳済みの形で添える。
-    detail = what_text(hit, lang) or why_text(hit, lang)
+    detail = None if (key or "").startswith("rain") else what_text(hit, lang) or why_text(hit, lang)
     if not detail and key in ("weather", "volcano", "booking", "ferry", "closed", "snow", "bear", "age", "party", "mobility", "pets"):
         what, _, why = rule_text(hit.rule, lang)
         detail = what or why

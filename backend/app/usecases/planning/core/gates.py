@@ -742,6 +742,10 @@ def _gate_weather(g: _Gate) -> Hit | None:
         notices.append(Hit(T["PLAN-WX-UNKNOWN"], link_id=f"jma_warning_{PREF_KEY.get(site.prefecture, '')}"))
     if rain_mode:
         if not rain_ok(act):
+            key = {"snow": "what.rain_mode_snow", "likely": "what.rain_mode_likely", "asked": "what.rain_mode_asked"}.get(
+                ctx.rain_basis(PREF_CODE.get(site.prefecture, "")))
+            if key:  # 予報の文が雨でないとき（雪・くもり・利用者の指定）は、「雨の予報のため」と言わない
+                return Hit(T["PLAN-RAIN-MODE"], block=True, what=msg_text(key), what_key=key)
             return Hit(T["PLAN-RAIN-MODE"], block=True)
         if act.weather == 2:
             notices.append(Hit(T["PLAN-RAIN"]))

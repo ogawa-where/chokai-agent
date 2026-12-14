@@ -236,6 +236,14 @@ class PlanContext:
             return None
         return forecast_for(self.weather, pref_code, self.day)
 
+    def rain_basis(self, pref_code: str) -> str:
+        """雨の日版にする理由の言い方。rain=予報の文が雨、snow=雪だけ、likely=くもりで降水確率が高い、asked=利用者が雨の日を選んだ。"""
+        fc = self.forecast(pref_code)
+        kind = "cloudy" if fc is None else ("rain" if "雨" in fc.weather_text else "snow" if "雪" in fc.weather_text else "cloudy")
+        if kind != "cloudy" or fc is None:
+            return kind if fc is not None else "rain"
+        return "asked" if self.weather_mode == "rain" and not is_rainy(fc) else "likely"
+
     def rainy(self, pref_code: str) -> bool:
         return is_rainy(self.forecast(pref_code))
 
