@@ -802,6 +802,9 @@ def _first_build(run: _EditRun) -> None:
     st, old, shown, ops, lang = run.st, run.old, run.shown, run.ops, run.lang
     st.day.include = run.included
     run.requested_removals = set(old) - set(run.included)
+    if any(o.op in ('add', 'more') for o in run.valid):  # 外して入れる操作では、組み直しの空きに外した体験が戻らないよう、外したものを却下にする
+        removed = {a for o in run.valid if o.op == 'remove' and (a := _resolve(run, o.target)) in old}
+        st.dismissed = [x for x in st.dismissed if x.id not in removed] + [Dismissed(id=a) for a in sorted(removed)]
     if any(o.op in ('fewer', 'remove', 'keep_only') for o in run.valid) and not any(o.op in ('more', 'add') for o in run.valid):
         st.day.counts = {p: sum(old[a].slot == p for a in run.included if a in old) for p in ('morning', 'afternoon')}
         st.day.addon = None
@@ -1668,7 +1671,10 @@ def _say_what_was_dropped(ops, result, turn, shown, data, text) -> None:
     lost = [f for f in record.get('not_applied', []) if f.get('op') == 'add' and f.get('reason') == 'no_matching_place' and not f.get('target')]
     if lost and record['changed']:
         after.append(failure_text(lost[:1], shown, data, now, turn.weather, turn.lang))
-    notes = _blocked_add_notes(ops, result, turn, data, now, {w for kind, w in wishes if kind == 'wished'})
+    wished = {w for kind, w in wishes if kind == 'wished'}
+    asked = {o.target for o in ops if o.op == 'add'}
+    # 決めた体験の追加が操作に無い（言い方が読み取れなかった）ときも、入ったか確かめて、入っていなければ言う
+    notes = _blocked_add_notes([*ops, *(PlanEditOp(op='add', target=w) for w in sorted(wished - asked))], result, turn, data, now, wished)
     (after if record['changed'] else before).extend(notes)
     for kind, w in wishes:
         if kind == 'missing':

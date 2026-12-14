@@ -5,6 +5,7 @@ from app.catalog.activity_store import get_planning_data
 from app.usecases.planning.apply.apply_args import apply_args
 from app.usecases.planning.core.turn_args import PlanDayArgs
 from app.usecases.planning.read.matching import grade_specific
+from app.usecases.planning.read.party_roster import roster_total
 from tests.test_intake_questions import DAY, intake
 
 TEXT = '子ども（小学生2人）と家族で、半日あそべるところに行きたいです'
@@ -93,7 +94,6 @@ def test_child_friendly_is_not_a_child():
 ])
 def test_party_roster_does_not_guess(text):
     """来ない人・持ち主の違う続柄・数えられない同行者・総人数の言い直しがあるときは、足し算で決めずに未確定のまま。"""
-    from app.usecases.planning.read.party_roster import roster_total
     assert roster_total(text) is None
 
 
@@ -109,3 +109,30 @@ def test_party_roster_adds_up(text, expected):
 def test_friend_count_does_not_overwrite_the_sum():
     out = _apply('友達3人と私と子ども1人')
     assert out.state.conditions.party_size.value == 5 and out.state.child_count == 1
+
+
+@pytest.mark.parametrize("text", [
+    "大人2人子ども2人、いや大人3人", "夫婦と子ども2人くらい", "夫婦と子ども2人かも", "夫婦と子ども2人か3人", "夫婦と子ども2人、ただし上の子は部活で不参加",
+    "妻が行けなくなったので子ども2人と私", "夫婦と子ども2人と近所の子", "大人2人子ども2人2組", "夫婦と子ども2人と、もう1組の夫婦",
+    "two adults and two kids, actually three kids", "2 adults and 2 or 3 kids", "maybe 2 adults and 2 kids", "2 adults and about 2 kids",
+    "2 adults, 2 kids and our neighbor", "2 adults and 2 kids, or 3 adults",
+])
+def test_rewording_hedge_or_unknown_person_is_left_undecided(text):
+    assert roster_total(text) is None
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("大人2人子ども1人", (3, 1)), ("妻と2歳の娘と私", (3, 1)), ("夫婦と娘1人", (3, 1)),
+    ("my girlfriend, my son and me", (3, 1)), ("one adult one kid", (2, 1)), ("me and my 3 kids", (4, 3)),
+])
+def test_plain_counts_are_still_decided(text, expected):
+    assert roster_total(text) == expected
+
+
+@pytest.mark.parametrize("text,restated", [
+    ("大人2人子ども2人、いや大人3人", True), ("夫婦と子ども2人か3人", True), ("2 adults and 2 or 3 kids", True),
+    ("two adults, actually three", True), ("夫婦と子ども2人です", False), ("2 adults and 2 kids", False),
+])
+def test_restated_party_is_detected(text, restated):
+    from app.usecases.planning.read.party_roster import party_restated
+    assert party_restated(text) is restated

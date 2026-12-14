@@ -954,7 +954,7 @@ _WX_COND = {
     "激しく降る": ("heavy", "other"),
 }
 _WX_TIME = {
-    "朝の内": "in the morning", "朝夕": "in the morning and evening", "朝晩": "in the morning and evening",
+    "朝の内": "in the morning", "朝のうち": "in the morning", "朝夕": "in the morning and evening", "朝晩": "in the morning and evening",
     "朝": "in the morning", "午前": "in the morning", "昼前": "before noon", "昼頃": "around noon", "昼過ぎ": "in the afternoon",
     "午後": "in the afternoon", "夕方": "in the evening", "夜遅く": "late at night", "夜のはじめ頃": "in the early evening",
     "夜": "at night", "明け方": "at dawn", "未明": "before dawn", "日中": "during the day",
@@ -1041,16 +1041,23 @@ def _wx_clause(tokens: list[str]) -> str | None:
     return main
 
 
+def _wx_head(text: str) -> str:
+    """読めない文でも、先頭が表の天気の語なら、その英語に「変化がある」と添えて返す（日本語のまま出さない）。先頭が読めなければ日本語のまま。"""
+    key = next((k for k in sorted(_WX_COND, key=len, reverse=True) if text.startswith(k)), None)
+    return f"{_WX_COND[key][0].capitalize()}, with some changes" if key else text
+
+
 def weather_text(text: str, lang: str = "ja") -> str:
     """天気の文（気象庁の「晴れ時々くもり」）を lang で。英語は "Sunny, occasionally cloudy"。日本語はそのまま。
 
-    英語でも、表の語で切り分けられない字が残る文（知らない語・助詞）は日本語のまま返す。
+    英語でも、表の語で切り分けられない字が残る文（知らない語・助詞）は、先頭の語だけを英語にして "Sunny, with some changes" と言う
+    （先頭も読めなければ日本語のまま）。半端な訳は出さない。
     """
     if lang != "en" or not text:
         return text
     tokens = _wx_tokens(text)
     if not tokens:
-        return text
+        return _wx_head(text)
     parts, current = [], []
     for tok in tokens:
         if tok in _WX_LATER:
@@ -1061,7 +1068,7 @@ def weather_text(text: str, lang: str = "ja") -> str:
     parts.append(current)
     clauses = [_wx_clause(p) for p in parts]
     if any(c is None for c in clauses):
-        return text
+        return _wx_head(text)
     joined = ", later ".join(c for c in clauses if c)
     return joined[:1].upper() + joined[1:]
 

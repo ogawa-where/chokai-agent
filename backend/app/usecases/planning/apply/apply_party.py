@@ -19,7 +19,7 @@ from app.usecases.planning.read.condition_mentions import (
     safety_mentions,
 )
 from app.usecases.planning.read.matching import evidence_ok, grade_specific
-from app.usecases.planning.read.party_roster import roster_total
+from app.usecases.planning.read.party_roster import party_restated, roster_total
 from app.usecases.text import nfkc
 
 
@@ -36,6 +36,9 @@ def apply_safety_mentions(ctx: ApplyContext) -> None:
             continue
         if not evidence_ok(arg.evidence, user_text):
             out.dropped.append(f"{key}:{arg.evidence}")
+            continue
+        if key == "party_size" and party_restated(user_text):
+            out.dropped.append(f"party_size:restated:{arg.evidence}")
             continue
         # 計画67：子どもの人数から大人の人数をモデルが補わないよう、明示の人数だけ受ける。
         if key == "party_size" and re.search(r"子ども|子供|子連れ|\b(?:kids?|children|son|daughter)\b", user_text, re.I):
@@ -74,6 +77,8 @@ def party_size_from_text(ctx: ApplyContext) -> None:
     """聞き取りの途中は、人数の言い方（夫婦・一人・N of us）から人数を読む。"""
     state, user_text = ctx.state, ctx.user_text
     act = ctx.act
+    if party_restated(user_text):  # 「大人2人、いや3人」のどちらの数かは決めない
+        return
     if intake_active(state):
         count = re.search(r"(?:大人)?(\d+)人|\b(\d+) (?:adults?|people)\b",
                           CHILD_COUNT_JA.sub("", unicodedata.normalize("NFKC", user_text)), re.I)

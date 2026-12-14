@@ -629,7 +629,7 @@ from app.usecases.planning.write.answer_text import NOT_FOUND_EN
     ("くもり夕方から雨", "Cloudy, rain from the evening"),
     ("雨で雷を伴う", "Rain with thunder"),
     ("晴れ所により霧", "Sunny, fog in places"),
-    ("くもり昼過ぎまで雨", "くもり昼過ぎまで雨"),  # 表に無い語（まで）が残る文は日本語のまま（半端に訳さない）
+    ("くもり昼過ぎまで雨", "Cloudy, with some changes"),  # 表に無い語（まで）が残る文は、先頭の語だけ英語にして変化があると言う（半端に訳さない）
     ("不明", "不明"),
 ])
 def test_weather_words_map_to_english(ja, en):
