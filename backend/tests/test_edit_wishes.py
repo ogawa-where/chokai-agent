@@ -107,3 +107,9 @@ def test_named_waterfall_is_not_turned_into_any_waterfall():
 def test_replace_with_a_wished_noun_uses_that_experience():
     _, p, acts = edit('温泉を鮭に変えて', 'ja')
     assert 'ACT-0905' in acts and 'ACT-1001' not in acts
+
+
+@pytest.mark.parametrize('text', ['replace the hot spring with a place to see salmon', 'swap the hot spring for something about salmon'])
+def test_replace_with_wished_english_noun(text):
+    _, _, acts = edit(text, 'en')
+    assert 'ACT-0905' in acts and 'ACT-1001' not in acts
