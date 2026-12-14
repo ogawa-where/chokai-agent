@@ -56,3 +56,19 @@ def test_two_of_a_kind_is_not_guessed():
 def test_hot_spring_is_onsen_not_water():
     assert mentioned_tags('hot spring') == ['onsen']
     assert mentioned_tags('a natural spring') == ['water']
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_no_room_to_add_does_not_name_the_lunch_slot(lang):
+    """「元滝も入れて」で枠が無いとき、対象なし(None)が昼食の枠（activity_id が None）に当たって「昼食・休憩（地域内で）の代わりに…」と言っていた。"""
+    from planning_fakes import NOW, fair, state
+
+    from app.usecases.planning.run.engine import plan
+    from app.usecases.planning.run.plan_edit import failure_text
+    from datetime import date
+    day = date(2026, 12, 19)
+    shown = plan(state(day), NOW, fair(day), lang=lang)
+    assert any(s.activity_id is None for s in shown.slots)  # 昼食の枠がある
+    text = failure_text([{'op': 'add', 'target': None, 'reason': 'no_matching_place'}], shown, D, NOW, fair(day), lang)
+    assert '昼食' not in text and 'unch' not in text
+    assert ('追加できる余地がありません' if lang == 'ja' else 'no room to add') in text

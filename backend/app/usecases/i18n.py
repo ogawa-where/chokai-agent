@@ -1041,7 +1041,7 @@ T.update({
     "theme.narrative": {"ja": "{title}：{first}から、{last}へ", "en": "{title}: from {first} to {last}"},
     "theme.values.one": {"ja": "{a}を大事にした1日", "en": "A day built around {a}"},
     "theme.values.two": {"ja": "{a}と、{b}を大事にした1日", "en": "A day built around {a} and {b}"},
-    "reason.value": {"ja": "{wish}、に合わせて選びました", "en": "Chosen for your wish to {wish}"},
+    "reason.value": {"ja": "「{wish}」というご希望に合わせて選びました", "en": "Chosen for your wish to {wish}"},
     "value.wish.view": {"ja": "景色を眺めたい", "en": "take in the scenery"},
     "value.wish.learn": {"ja": "なるほどと思いたい", "en": "learn something and see why"},
     "value.wish.move": {"ja": "体を動かしたい", "en": "get moving"},
