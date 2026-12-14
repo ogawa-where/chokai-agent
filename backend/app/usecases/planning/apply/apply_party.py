@@ -18,7 +18,7 @@ from app.usecases.planning.read.condition_mentions import (
     car_mention,
     safety_mentions,
 )
-from app.usecases.planning.read.matching import AGE_WORDS, evidence_ok, strip_punct_lower
+from app.usecases.planning.read.matching import evidence_ok, grade_specific
 from app.usecases.text import nfkc
 
 
@@ -53,7 +53,7 @@ def apply_safety_mentions(ctx: ApplyContext) -> None:
         if cond.value == arg.value and cond.status == "confirmed":
             continue
         act(key, arg.value)
-        if key == "youngest" and arg.value != "none" and not AGE_WORDS.search(strip_punct_lower(arg.evidence)):
+        if key == "youngest" and arg.value != "none" and not grade_specific(arg.evidence):
             # 「子ども」だけでは年齢の区分が決まらない。値は使うが推定（前提の1行で(仮)）にする
             out.state.conditions.youngest.status = "inferred"
 
