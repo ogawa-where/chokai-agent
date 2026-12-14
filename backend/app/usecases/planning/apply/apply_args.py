@@ -53,6 +53,7 @@ from app.usecases.planning.read.matching import (
     evidence_ok,
     has_negative_cue,
     interest_evidence,
+    note_said,
 )
 from app.usecases.planning.read.preference_mentions import (
     INTEREST_WORDS,
@@ -432,6 +433,7 @@ def _finish(ctx: ApplyContext) -> None:
         observe_intake(out.state, preference_text)
     if not is_question(user_text):
         out.state = apply_conditions(out.state, user_text, today, data, lang)
+    note_said(out.state, user_text)
     out.changed = without_area(out.state) != without_area(state)
 
 

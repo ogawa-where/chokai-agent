@@ -188,8 +188,26 @@ _ONCE_PER_PLAN = {"child", "effort", "transit", "accessibility"}
 _MAIN_CLAUSE_MAX = (40, 60)
 
 
+# 引用は短い語句だけ（依頼文を丸ごと引くと「『…考えてほしい』とのことなので」のように不自然になる）
+_QUOTE_MAX = (20, 40)
+
+
 def _quotable(evidence: str, lang: str) -> bool:
-    return (len(evidence.split()) >= 2 and not re.search(r"[ぁ-ゖァ-ヺ一-龯]", evidence)) if lang == "en" else len(evidence) >= 4
+    if lang == "en":
+        return len(evidence.split()) >= 2 and not re.search(r"[ぁ-ゖァ-ヺ一-龯]", evidence) and len(evidence) <= _QUOTE_MAX[1]
+    return 4 <= len(evidence) <= _QUOTE_MAX[0]
+
+
+def join_clauses(clauses: list[str], lang: str) -> str:
+    """理由の句を文につなぐ。「…ので」で終わる句は次の句へ「、」でつなぐ（「…とのことなので。午前の…」と文の途中で切らない）。"""
+    if lang == "en":
+        return ". ".join(clauses)
+    out = ""
+    for i, clause in enumerate(clauses):
+        if i:
+            out += "、" if clauses[i - 1].endswith("ので") else "。"
+        out += clause
+    return out
 
 
 class _ReasonParts:
@@ -261,7 +279,7 @@ class _ReasonParts:
             label = tag_label(ctx.data, tag_hit, lang)
             # 本人の言葉は発話に実在する語句（evidence_ok 済み）なので、推定の関心でも引く（研究者の指示 2026-10-21）。
             # ただし一語だけ（『滝』）は引かずタグで言う。主句は日本語 40 字・英語 60 字まで（引用は枠の分を引いて切る）
-            if interest.evidence and _quotable(interest.evidence, lang):
+            if interest.evidence and interest.evidence in ctx.said and _quotable(interest.evidence, lang):
                 budget = _MAIN_CLAUSE_MAX[lang == "en"] - len(t("reason.quote", lang, evidence=""))
                 evidence = clip_words(interest.evidence, budget)
                 clauses.append(self.add(code, "reason.quote", label, fit_key=tag_hit, evidence=evidence))
@@ -330,7 +348,7 @@ def reason_for(it: Item, ctx: PlanContext, mode: str, allow_variety: bool = True
     if not clauses:
         clauses.append(parts.add("duration", "reason.duration", duration=duration_label(it.act, lang)))
     code = main_code or "none"
-    return Reason(code=code, text=(". " if lang == "en" else "。").join(clauses),
+    return Reason(code=code, text=join_clauses(clauses, lang),
                   codes=parts.codes, clauses=clauses, fits=parts.fits)
 
 
@@ -413,6 +431,9 @@ def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list
     plan = res.plan
     bounds = ctx.bounds
     slots: list[Slot] = []
+    # 「◯◯のほかに…」と言えるのは、◯◯の体験が行程に入っているときだけ（安全の規則などで外れたのに前提にしない）
+    liked_tags = _liked(ctx)
+    has_liked = any(x.act and (x.act.primary_tag in liked_tags or x.act.secondary_tag in liked_tags) for x in plan.items)
     variety_used = False
     used_secondary: set[str] = set()  # 同行者・体力・交通の副句はプランで1回だけ
     for it in sorted(plan.items, key=lambda x: (x.begin if x.begin is not None else bounds[x.start], x.start, x.order)):
@@ -458,7 +479,7 @@ def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list
             continue
         a = it.act
         site = ctx.data.site_of(a)
-        reason = reason_for(it, ctx, plan.mode, allow_variety=not variety_used, lang=lang, used=used_secondary)
+        reason = reason_for(it, ctx, plan.mode, allow_variety=not variety_used and has_liked, lang=lang, used=used_secondary)
         variety_used = variety_used or reason.code == "variety"
         notices = merge_notices([notice_of(h, ctx, a, lang) for h in it.hits])
         access = [notice_of(h, ctx, a, lang) for h in it.access]
@@ -579,6 +600,21 @@ def _excluded_candidates(res: AssembleResult, ctx: PlanContext, placed: set[str]
             and ev.act.primary_tag not in ctx.avoid and aid not in placed]
 
 
+def _block_reason_text(h, lang: str) -> tuple[bool, str]:
+    """判定が体験を外した理由の文。戻りは（英訳の what を使ったか, 文）。"""
+    # 1文の中で言語を混ぜない：判定が組み立てた what（日本語）や英訳の無い規則は、理由も日本語にする
+    keyed = (h.what is None or h.what_key is not None) and (h.why is None or h.why_key is not None)
+    en_what = lang == "en" and keyed and bool(h.rule.text_en)
+    sl = "en" if en_what else "ja"
+    r_what, _, r_why = rule_text(h.rule, sl)
+    text = what_text(h, sl) if h.what is not None else r_what
+    why = why_text(h, sl) if h.why is not None else r_why
+    if why:
+        # 英語のプランで英訳の what を使ったときは空白で続ける。日本語の文のあとは「。」
+        text = f"{text}{' ' if text.endswith(('.', '!', '?')) else '. '}{why}" if en_what else f"{text}。{why}"
+    return en_what, text
+
+
 def build_excluded(res: AssembleResult, ctx: PlanContext, placed: set[str], lang: str = "ja") -> list[Excluded]:
     """入れなかった体験（判定で除外したもの）を、嗜好の点の高い順に最大5件。"""
     evals = res.evals
@@ -596,16 +632,7 @@ def build_excluded(res: AssembleResult, ctx: PlanContext, placed: set[str], lang
     for _, _, aid, ev in rows[:5]:
         a = ev.act
         h = ev.block
-        # 1文の中で言語を混ぜない：判定が組み立てた what（日本語）や英訳の無い規則は、理由も日本語にする
-        keyed = (h.what is None or h.what_key is not None) and (h.why is None or h.why_key is not None)
-        en_what = lang == "en" and keyed and bool(h.rule.text_en)
-        sl = "en" if en_what else "ja"
-        r_what, _, r_why = rule_text(h.rule, sl)
-        text = what_text(h, sl) if h.what is not None else r_what
-        why = why_text(h, sl) if h.why is not None else r_why
-        if why:
-            # 英語のプランで英訳の what を使ったときは空白で続ける。日本語の文のあとは「。」
-            text = f"{text}{' ' if text.endswith(('.', '!', '?')) else '. '}{why}" if en_what else f"{text}。{why}"
+        en_what, text = _block_reason_text(h, lang)
         alts = []
         for alt in a.raw.get("alternatives") or []:
             alt_id = alt.get("activity_id")
@@ -869,6 +896,31 @@ def weather_summary(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> 
     )
 
 
+def blocked_wish_notes(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list[str]:
+    """利用者がこの会話で言った関心の体験が、安全の規則（GATE-*）でどれも入らなかったとき、その理由を1文で言う（黙って外さない）。"""
+    if res.plan is None:
+        return []
+    placed = {it.act.id for it in res.plan.items if it.act}
+    placed_tags = {tag for it in res.plan.items if it.act for tag in (it.act.primary_tag, it.act.secondary_tag) if tag}
+    out = []
+    for tag, interest in ctx.interests.items():
+        if not interest.evidence or interest.evidence not in ctx.said or interest.avoid or interest.mean <= 0 or tag in placed_tags:
+            continue
+        blocked = [ev for aid, ev in res.evals.items()
+                   if ev.block is not None and ev.block.rule.id.startswith("GATE-") and aid not in placed
+                   and tag in (ev.act.primary_tag, ev.act.secondary_tag) and aid not in ctx.dismissed]
+        if not blocked:
+            continue
+        label = tag_label(ctx.data, tag, lang)
+        hit = blocked[0].block
+        if hit.rule.id == "GATE-SOLO-3":
+            out.append(t("note.wish_solo_winter", lang, label=label))
+        else:
+            _, reason = _block_reason_text(hit, lang)
+            out.append(t("note.wish_blocked", lang, label=label, reason=reason.removesuffix(".")))
+    return out
+
+
 def notes(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list[str]:
     out = []
     if res.plan:
@@ -882,6 +934,7 @@ def notes(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list[str]:
         out.append(t("note.count_unavailable", lang))
     if res.winter_road_closed:
         out.append(t("note.winter_road", lang))
+    out.extend(blocked_wish_notes(res, ctx, lang))
     for aid in res.dropped_pins:
         a = ctx.data.activities.get(aid)
         ev = Evaluator(ctx).all(mode_for(ctx, ctx.data.site_of(a).area))[aid] if a else None

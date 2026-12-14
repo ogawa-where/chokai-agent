@@ -1498,7 +1498,7 @@
         "label": "お子さん連れ"
        }
       ],
-      "text": "湿原・森・花がお好きとのことなので。新緑の見ごろです。お子さん連れでも30分〜1時間で回れます"
+      "text": "湿原・森・花がお好きとのことなので、新緑の見ごろです。お子さん連れでも30分〜1時間で回れます"
      },
      "slot": "afternoon",
      "span": 1,
@@ -2266,7 +2266,7 @@
         "label": "らく"
        }
       ],
-      "text": "ドライブ・自転車に関心がありそうなので。らくな道がよさそうなので、平らな道です。午前の明るいうちに"
+      "text": "ドライブ・自転車に関心がありそうなので、らくな道がよさそうなので、平らな道です。午前の明るいうちに"
      },
      "slot": "morning",
      "span": 1,
@@ -4709,7 +4709,7 @@
         "label": "車なし"
        }
       ],
-      "text": "食・酒・牧場がお好きとのことなので。らくな道がよさそうなので、平らな道です。車なしでも公共交通で行けます"
+      "text": "食・酒・牧場がお好きとのことなので、らくな道がよさそうなので、平らな道です。車なしでも公共交通で行けます"
      },
      "slot": "morning",
      "span": 1,
@@ -7251,7 +7251,7 @@
      },
      "reason": {
       "clauses": [
-       "You said “hot springs please”",
+       "You may be interested in hot springs & rest",
        "Enjoyable even with rain forecast",
        "An afternoon finish after walking"
       ],
@@ -7271,7 +7271,7 @@
         "label": "Rain suitable"
        }
       ],
-      "text": "You said “hot springs please”. Enjoyable even with rain forecast. An afternoon finish after walking"
+      "text": "You may be interested in hot springs & rest. Enjoyable even with rain forecast. An afternoon finish after walking"
      },
      "slot": "afternoon",
      "span": 1,
@@ -7966,7 +7966,7 @@
      },
      "reason": {
       "clauses": [
-       "You said “hot springs please”",
+       "You said you like waterfalls, springs & sea",
        "Only a short walk in the rain",
        "A flat route for your easy effort setting"
       ],
@@ -7990,7 +7990,7 @@
         "label": "Easy"
        }
       ],
-      "text": "You said “hot springs please”. Only a short walk in the rain. A flat route for your easy effort setting"
+      "text": "You said you like waterfalls, springs & sea. Only a short walk in the rain. A flat route for your easy effort setting"
      },
      "slot": "morning",
      "span": 1,
@@ -9567,7 +9567,7 @@
      },
      "reason": {
       "clauses": [
-       "『滝を見たい』とのことなので",
+       "滝・湧水・海がお好きとのことなので",
        "雨でも短い散策で済みます"
       ],
       "code": "interest",
@@ -9585,7 +9585,7 @@
         "label": "雨でも"
        }
       ],
-      "text": "『滝を見たい』とのことなので。雨でも短い散策で済みます"
+      "text": "滝・湧水・海がお好きとのことなので、雨でも短い散策で済みます"
      },
      "slot": "afternoon",
      "span": 1,
@@ -11230,12 +11230,10 @@
      },
      "reason": {
       "clauses": [
-       "山歩き・登山のほかに、この地域ならではの体験を1つ",
        "車なしでも公共交通で行けます"
       ],
-      "code": "variety",
+      "code": "none",
       "codes": [
-       "variety",
        "transit"
       ],
       "fits": [
@@ -11244,7 +11242,7 @@
         "label": "車なし"
        }
       ],
-      "text": "山歩き・登山のほかに、この地域ならではの体験を1つ。車なしでも公共交通で行けます"
+      "text": "車なしでも公共交通で行けます"
      },
      "slot": "morning",
      "span": 1,
@@ -12878,7 +12876,7 @@
         "label": "車なし"
        }
       ],
-      "text": "湿原・森・花がお好きとのことなので。車なしでも公共交通で行けます"
+      "text": "湿原・森・花がお好きとのことなので、車なしでも公共交通で行けます"
      },
      "slot": "afternoon",
      "span": 1,
@@ -12991,7 +12989,7 @@
         "label": "温泉・ひと休み"
        }
       ],
-      "text": "温泉・ひと休みがお好きとのことなので。歩いたあとの午後の締めに"
+      "text": "温泉・ひと休みがお好きとのことなので、歩いたあとの午後の締めに"
      },
      "slot": "afternoon",
      "span": 1,
@@ -13853,13 +13851,11 @@
      },
      "reason": {
       "clauses": [
-       "For variety alongside driving & cycling",
        "Enjoyable even with rain forecast",
        "An afternoon finish after walking"
       ],
-      "code": "variety",
+      "code": "none",
       "codes": [
-       "variety",
        "rain",
        "afternoon"
       ],
@@ -13869,7 +13865,7 @@
         "label": "Rain suitable"
        }
       ],
-      "text": "For variety alongside driving & cycling. Enjoyable even with rain forecast. An afternoon finish after walking"
+      "text": "Enjoyable even with rain forecast. An afternoon finish after walking"
      },
      "slot": "afternoon",
      "span": 1,

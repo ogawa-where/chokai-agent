@@ -175,6 +175,9 @@ class PlanState(BaseModel):
     child_count: int | None = Field(default=None, ge=0, le=50)
     conditions: Conditions = Field(default_factory=Conditions)
     interests: dict[InterestTag, Interest] = Field(default_factory=dict)
+    # この会話で利用者が実際に言った関心の語句（Interest.evidence のうち）。理由文の「『…』とのことなので」は、ここにある語句だけを引く
+    # （evidence は利用者単位の嗜好に入り、別の会話にも持ち越されるので、そのままでは別の会話の発言を引いてしまう）
+    said: list[str] = Field(default_factory=list, max_length=20, exclude_if=lambda v: not v)
     values: dict[ValueId, Interest] = Field(default_factory=dict)
     chosen_values: list[ValueId] = Field(default_factory=list, max_length=2)
     weather_mode: Literal["auto", "rain", "fair"] = "auto"

@@ -558,6 +558,9 @@ T: dict[str, dict[str, str]] = {
         "chip.steep": ("急な道を避ける", "Avoid steep paths"),
         "chip.avoid": ("{tag}を控えますか？", "Skip {tag}?"),
         # --- 注記（render.notes・templates の NOTE_*） ---
+        "note.wish_solo_winter": ("{label}は、この時期の屋外は1人で歩かず複数で行動するよう呼びかけがあるので入れていません",
+                                  "I left out {label} because outdoor walks this time of year are advised not to be done alone"),
+        "note.wish_blocked": ("{label}は入れていません（{reason}）", "I left out {label} ({reason})"),
         "note.winter_road": ("冬期閉鎖のため、鉾立・大平（5合目）方面の体験は入れていません",
                              "Experiences toward Hokodate and Ohira (5th station) are left out: the road is closed "
                              "in winter"),

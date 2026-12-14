@@ -21,6 +21,14 @@ def strip_punct_lower(text: str) -> str:
 AGE_WORDS = re.compile(r"年生|歳|才|園|幼|未就学|赤ちゃん|乳児|小学|小[1-6一二三四五六]|中学|中[1-3一二三]|高校|低学年|高学年|grade|years? old|year-old|age[ds]?\s+\d")
 
 
+_BARE_ELEMENTARY = re.compile(r"小学(?:生|校)?(?![1-6一二三四五六]|\s*[1-6一二三四五六]\s*年)")
+
+
+def grade_specific(evidence: str | None) -> bool:
+    """年齢・学年まで言っているか。「小学生」だけでは低学年か高学年か決まらない（AGE_WORDS は「小学」だけでも当たる）。"""
+    return bool(AGE_WORDS.search(_BARE_ELEMENTARY.sub("", strip_punct_lower(evidence or ""))))
+
+
 def evidence_ok(evidence: str | None, user_text: str) -> bool:
     ev = strip_punct_lower(evidence or "")
     return bool(ev) and ev in strip_punct_lower(user_text)
@@ -136,3 +144,14 @@ def mention_terms(act: Activity, data: PlanningData) -> tuple[set[str], set[str]
 
 
 _PAREN_RE = re.compile(r"[（(][^）)]*[）)]")
+
+
+def note_said(state, user_text: str) -> None:
+    """この発話で言った関心の語句（Interest.evidence）を state.said に控える。
+
+    evidence は利用者単位の嗜好に入って別の会話にも残るので、理由文が引いてよい語句（この会話で言ったもの）を会話の状態に分けて持つ。
+    """
+    for interest in state.interests.values():
+        phrase = interest.evidence
+        if phrase and phrase not in state.said and evidence_ok(phrase, user_text):
+            state.said.append(phrase)
