@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Collection
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from itertools import combinations
@@ -1633,7 +1634,7 @@ def plan_context_block(payload: PlanPayload, state: PlanState, data, *, now, wea
     return '\n'.join(lines)[:1400 if en else 700]
 
 
-def _blocked_add_notes(ops, result, turn, data, now, wished=frozenset()) -> list[str]:
+def _blocked_add_notes(ops, result, turn, data, now, wished: Collection[str] = ()) -> list[str]:
     """名指しで入れたかった体験（add の target）が入らなかったとき、その理由の文。判定で入れられないなら理由、
     「◯◯を入れて」から決めた体験（wished）なら、時間・移動の条件に収まらなかったこと。返答がもうその体験の名前を言っているなら足さない。"""
     from app.usecases.planning.write.render import unavailable_reason

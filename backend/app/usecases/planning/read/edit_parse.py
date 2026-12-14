@@ -222,7 +222,7 @@ def _slot_reference(t: str, ctx: EditContext) -> str | None:
 _EN_KIND_JA = {'waterfall': '滝', 'lake': '湖', 'sea': '海', 'coast': '海', 'shrine': '神社', 'temple': '寺'}
 
 
-def _narrow_by_kind_word(same: list[str], tags: Sequence[str], t: str, data) -> list[str]:
+def _narrow_by_kind_word(same: list[str], tags: Sequence[InterestTag], t: str, data) -> list[str]:
     """言った語が名前・種類（subcategory・別名）に入っている体験が1つだけならそれに絞る。英語は名前か、対応する日本語の語で見る。"""
     text = _norm(t)
     words = [m[0] for tag in tags for m in [re.search(INTEREST_WORDS[tag][0] + r'|\b(?:' + INTEREST_WORDS[tag][1] + r')s?\b', text)] if m]
