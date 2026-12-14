@@ -16,6 +16,7 @@ from app.usecases.planning.core.plan_context import active
 from app.usecases.planning.core.turn_args import EffortArg, PlanDayArgs, Replan
 from app.usecases.planning.read.condition_mentions import car_mention, safety_mentions
 from app.usecases.planning.read.date_proposals import resolve_date
+from app.usecases.planning.read.matching import note_said
 from app.usecases.planning.read.preference_mentions import INTEREST_WORDS, en_word, mask_place_names
 
 TOPICS = r"紅葉|滝|海|温泉|景色|写真|夕日|山|登山|登りたい|のぼりたい|歩きたい|のんびり|動物|子どもが楽しめる|autumn leaves|foliage|waterfalls?|sea|ocean|hot springs?|scenery|photos?|photography|sunset|mountains?|walking|relax|animals?|kids like|nature|quiet places|自然|静かな場所"
@@ -59,6 +60,7 @@ def observe(state, text):
             if any(re.search(pattern, masked, re.I) for pattern in patterns):
                 interest_observe(state, tag, 1, 1, status='inferred')
                 state.interests[tag].evidence = topic(text)[0]
+        note_said(state, text)
 
 
 # 計画71 R8：プランの前の希望の言い方（雨・子ども向け・お昼）。条件として受け止め、組むときに使う
