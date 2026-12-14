@@ -336,7 +336,8 @@ def _wished_add(clause: str, turn, data, shown) -> list[PlanEditOp]:
 
 def unmatched_wishes(text: str, ops: list[PlanEditOp], turn, shown, data) -> list[tuple[str, str]]:
     """外す操作のあとの「◯◯を入れて」で、入れなかったものを黙って捨てないための一覧。
-    ('missing', 語)=当たる体験を1つに決められなかった、('present', 体験ID)=もうプランに入っている。"""
+    ('missing', 語)=当たる体験を1つに決められなかった、('present', 体験ID)=もうプランに入っている、
+    ('wished', 体験ID)=決めた体験（入ったかどうかは実行の結果で確かめる）。"""
     if not any(o.op == 'remove' for o in ops):
         return []
     ctx = edit_context(shown, turn)
@@ -350,6 +351,6 @@ def unmatched_wishes(text: str, ops: list[PlanEditOp], turn, shown, data) -> lis
             aid = wish_activity(word, ctx, data)
             if aid is None:
                 out.append(('missing', word))
-            elif aid in ctx.shown_ids:
-                out.append(('present', aid))
+            else:
+                out.append(('present' if aid in ctx.shown_ids else 'wished', aid))
     return out

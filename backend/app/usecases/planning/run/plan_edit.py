@@ -1633,20 +1633,54 @@ def plan_context_block(payload: PlanPayload, state: PlanState, data, *, now, wea
     return '\n'.join(lines)[:1400 if en else 700]
 
 
-def _blocked_add_notes(ops, result, turn, data) -> list[str]:
-    """名指しで入れたかった体験（add の target）が入らず、判定で入れられないとき、その理由の文（入れた体験の名前は言わない）。"""
+def _blocked_add_notes(ops, result, turn, data, now, wished=frozenset()) -> list[str]:
+    """名指しで入れたかった体験（add の target）が入らなかったとき、その理由の文。判定で入れられないなら理由、
+    「◯◯を入れて」から決めた体験（wished）なら、時間・移動の条件に収まらなかったこと。返答がもうその体験の名前を言っているなら足さない。"""
     from app.usecases.planning.write.render import unavailable_reason
-    ctx = PlanContext.build(data, result.plan_state, turn.now, turn.weather)
+    ctx = PlanContext.build(data, result.plan_state, now, turn.weather)
     placed = set(activities(result))
     notes = []
     for o in ops:
         act = data.activities.get(o.target or '') if o.op == 'add' else None
-        if act is None or act.id in placed:
+        if act is None or act.id in placed or any(name in (result.change_note or '') for name in (act.name(turn.lang), act.title)):
             continue
         ev = evaluate(act, ctx, rain_mode=result.mode == 'rain')
         if ev.block:
             notes.append(t('edit.add_blocked', turn.lang, title=act.name(turn.lang), reason=unavailable_reason(ctx, act, ev, turn.lang)))
+        elif act.id in wished:
+            notes.append(t('edit.add_no_fit', turn.lang, title=act.name(turn.lang)))
     return notes
+
+
+def _say_what_was_dropped(ops, result, turn, shown, data, text) -> None:
+    """一部だけ実行して残りを黙って捨てない。外すだけ入ったとき・名指しの体験が入らなかったとき・「◯◯を入れて」が決まらなかったときに、
+    入れられなかったことと理由を返答に添える（入らず案だけのときは、案より先に）。"""
+    record = result.edit_result
+    if not record:
+        return
+    en = turn.lang == 'en'
+    now = turn.now or datetime.now(JST)
+    logged = ((result.__pydantic_private__ or {}).get('_edit_tool_log') or {}).get('request', {}).get('ops')
+    ops = [PlanEditOp.model_validate(o) for o in logged] if logged else ops  # 実行した操作（文から読み直したものが先）
+    wishes = unmatched_wishes(text, ops, turn, shown, data)
+    after, before = [], []
+    lost = [f for f in record.get('not_applied', []) if f.get('op') == 'add' and f.get('reason') == 'no_matching_place' and not f.get('target')]
+    if lost and record['changed']:
+        after.append(failure_text(lost[:1], shown, data, now, turn.weather, turn.lang))
+    notes = _blocked_add_notes(ops, result, turn, data, now, {w for kind, w in wishes if kind == 'wished'})
+    (after if record['changed'] else before).extend(notes)
+    for kind, w in wishes:
+        if kind == 'missing':
+            after.append(t('edit.no_wish', turn.lang, word=w))
+        elif kind == 'present':
+            after.append(t('edit.wish_present', turn.lang, name=data.activities[w].name(turn.lang)))
+    if not (after or before) or not result.change_note:
+        return
+    glue = ' ' if en else ''
+    result.change_note = glue.join(before) + (glue if before else '') + result.change_note + ''.join(glue + x for x in after)
+    record['reply'] = result.change_note
+    if turn.edit:
+        turn.edit.text = result.change_note
 
 
 def run_plan_edit(ops, turn, settings=None, *, user_text=''):
@@ -1654,35 +1688,8 @@ def run_plan_edit(ops, turn, settings=None, *, user_text=''):
     from app.catalog.activity_store import get_planning_data
     shown = turn.latest or turn.plan_payload
     result = _run_plan_edit(ops, turn, settings, user_text=user_text)
-    lost = [f for f in (result.edit_result or {}).get('not_applied', []) if f.get('op') == 'add' and f.get('reason') == 'no_matching_place' and not f.get('target')]
-    if lost and result.edit_result['changed'] and turn.now:
-        # 外すだけ実行して、足す操作が入らなかったとき（partial）も、入れられなかったことを言う
-        sentence = failure_text(lost[:1], shown, get_planning_data(settings), turn.now, turn.weather, turn.lang)
-        result.change_note = (result.change_note or '') + (' ' if turn.lang == 'en' else '') + sentence
-        result.edit_result['reply'] = result.change_note
-        if turn.edit:
-            turn.edit.text = result.change_note
-    if result.edit_result and turn.now:
-        notes = _blocked_add_notes(ops, result, turn, get_planning_data(settings))
-        if notes:
-            # 名指しで入れたかった体験が季節・営業などで入らなかったときは、その理由を言う（入らず案だけのときは、案より先に）
-            joined = (' ' if turn.lang == 'en' else '').join(notes)
-            glue = ' ' if turn.lang == 'en' else ''
-            result.change_note = (result.change_note or '') + glue + joined if result.edit_result['changed'] else joined + glue + (result.change_note or '')
-            result.edit_result['reply'] = result.change_note
-            if turn.edit:
-                turn.edit.text = result.change_note
-    missing = unmatched_wishes(user_text or turn.user_text, ops, turn, shown, get_planning_data(settings)) if shown else []
-    if missing and result.change_note:
-        # 「◯◯を入れて」を黙って捨てない（外すだけ実行したとき、入れられなかった語を1文で伝える）
-        data = get_planning_data(settings)
-        sentences = [t('edit.no_wish', turn.lang, word=w) if kind == 'missing' else t('edit.wish_present', turn.lang, name=data.activities[w].name(turn.lang))
-                     for kind, w in missing]
-        result.change_note += (' ' if turn.lang == 'en' else '') + ' '.join(sentences)
-        if result.edit_result:
-            result.edit_result['reply'] = result.change_note
-        if turn.edit:
-            turn.edit.text = result.change_note
+    if shown:
+        _say_what_was_dropped(ops, result, turn, shown, get_planning_data(settings), user_text or turn.user_text)
     if (any(o.op == 'more' and o.when in ('morning', 'afternoon') for o in ops)
             and result.edit_result and not result.edit_result['changed']):
         ctx = PlanContext.build(get_planning_data(settings), result.plan_state, turn.now or datetime.now(JST), turn.weather)
