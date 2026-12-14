@@ -40,3 +40,11 @@ it("端末の記憶が使えなくても動く", () => {
   expect(reconcileLang("en", vi.fn())).toBe("en");
   expect(() => rememberLang("ja", true)).not.toThrow();
 });
+
+it("登録・ログアウトで未送信の印を消せば、同じ端末で入る別の利用者の言語を上書きしない", () => {
+  rememberLang("ja", true); // 登録した利用者の選択（サーバにはもう同じ値がある）
+  rememberLang("ja", false); // App が登録直後・ログアウト後に呼ぶ
+  const send = vi.fn();
+  expect(reconcileLang("en", send)).toBe("en"); // 別の利用者のサーバの値が勝つ
+  expect(send).not.toHaveBeenCalled();
+});
