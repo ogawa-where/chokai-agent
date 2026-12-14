@@ -468,3 +468,20 @@ def test_cloudy_rain_plan_does_not_say_rain_is_forecast(lang):
     text = plan_answer_text(p, lang=lang) + ' '.join(p.notes) + ' '.join(d.text for d in p.decisions) + str(plan_thought(p, None, [], get_planning_data(), lang))
     assert '雨の予報なので' not in text and 'Rain is forecast, so' not in text
     assert ('雨になりそう' if lang == 'ja' else 'Rain looks likely') in text
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_snow_plan_says_snow_not_rain(lang):
+    from app.usecases.thought import plan_thought
+    weather = rain(DAY)
+    for forecasts in weather.forecasts.values():
+        for fc in forecasts:
+            fc.weather_code, fc.weather_text, fc.pop = '400', '雪', 80
+    p = call(intake(None), PlanAction(kind='set_condition', key='visit_date', value=DAY.isoformat()), lang, weather)
+    st = p.plan_state.model_copy(deep=True)
+    st.asked += ['party', 'has_car', 'effort', 'interest']
+    p = call(st, lang=lang, weather=weather)
+    assert p.mode == 'rain'
+    text = plan_answer_text(p, lang=lang) + ' '.join(d.text for d in p.decisions) + str(plan_thought(p, None, [], get_planning_data(), lang))
+    assert ('雨の予報' if lang == 'ja' else 'Rain is forecast') not in text
+    assert ('雪の予報なので' if lang == 'ja' else 'Snow is forecast, so') in text

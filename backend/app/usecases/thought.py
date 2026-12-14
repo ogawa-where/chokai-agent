@@ -78,6 +78,9 @@ def _weather(p, lang, add):
     if p.mode == 'rain' and rain_basis(p) == 'likely':
         add([f'{day}は降水確率が高く雨になりそうだったので、屋内と短い散策を優先しました。', f'雨になりそうなので、{day}は屋内と短い散策を軸に組みました。'],
             [f'I prioritized indoor visits and short walks because rain looked likely for {day}.', f'With rain looking likely on {day}, I built the day around indoor visits and short walks.'])
+    elif p.mode == 'rain' and rain_basis(p) == 'snow':
+        add([f'{day}は雪の予報だったので、屋内と短い散策を優先しました。', f'雪の予報に合わせ、{day}は屋内と短い散策を軸に組みました。'],
+            [f'I prioritized indoor visits and short walks because snow was forecast for {day}.', f'With snow forecast for {day}, I built the day around indoor visits and short walks.'])
     elif p.mode == 'rain' and rain_basis(p) == 'asked':
         add([f'ご希望に合わせて、{day}は屋内と短い散策を優先しました。', f'ご希望どおり、{day}は屋内と短い散策を軸に組みました。'],
             [f'As you asked, I prioritized indoor visits and short walks for {day}.', f'As you asked, I built {day} around indoor visits and short walks.'])
