@@ -328,7 +328,7 @@ def _say_touch(u: _Say) -> None:
                 fc_pop = summary.pop
                 category = "晴れ" if category.startswith("晴") else "くもり" if category.startswith("曇") else category
                 text = {"晴れ": "Clear skies", "くもり": "Cloudy skies", "雨": "Rain", "雪": "Snow"}[category] if lang == "en" else category
-                pop = t("intake.pop", lang, pop=fc_pop) if fc_pop is not None and category in ("雨", "雪") else ""
+                pop = t("intake.pop", lang, pop=fc_pop) if fc_pop is not None and (category in ("雨", "雪") or summary.rainy) else ""
                 touch = t("intake.forecast", lang, weather=text, pop=pop)
                 if lang == "en" and category in ("晴れ", "くもり"):
                     touch = touch.replace(" is forecast", " are forecast")

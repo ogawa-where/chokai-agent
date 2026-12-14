@@ -15,6 +15,7 @@ from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.gates import evening_ok
 from app.usecases.planning.core.origin import same_point, state_origin_label
 from app.usecases.planning.core.plan_context import PlanContext
+from app.usecases.planning.core.plan_view import rain_basis
 
 _JAPANESE = re.compile(r'[\u3040-\u30ff\u4e00-\u9fff]')
 _MONTHS = ('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec')
@@ -74,7 +75,16 @@ def _forecast_category(p):
 def _weather(p, lang, add):
     day = _day(p, lang)
     category = _forecast_category(p) if p.weather.available else None
-    if p.mode == 'rain':
+    if p.mode == 'rain' and rain_basis(p) == 'likely':
+        add([f'{day}は降水確率が高く雨になりそうだったので、屋内と短い散策を優先しました。', f'雨になりそうなので、{day}は屋内と短い散策を軸に組みました。'],
+            [f'I prioritized indoor visits and short walks because rain looked likely for {day}.', f'With rain looking likely on {day}, I built the day around indoor visits and short walks.'])
+    elif p.mode == 'rain' and rain_basis(p) == 'snow':
+        add([f'{day}は雪の予報だったので、屋内と短い散策を優先しました。', f'雪の予報に合わせ、{day}は屋内と短い散策を軸に組みました。'],
+            [f'I prioritized indoor visits and short walks because snow was forecast for {day}.', f'With snow forecast for {day}, I built the day around indoor visits and short walks.'])
+    elif p.mode == 'rain' and rain_basis(p) == 'asked':
+        add([f'ご希望に合わせて、{day}は屋内と短い散策を優先しました。', f'ご希望どおり、{day}は屋内と短い散策を軸に組みました。'],
+            [f'As you asked, I prioritized indoor visits and short walks for {day}.', f'As you asked, I built {day} around indoor visits and short walks.'])
+    elif p.mode == 'rain':
         add([f'{day}は雨の予報だったので、屋内と短い散策を優先しました。', f'雨の予報に合わせ、{day}は屋内と短い散策を軸に組みました。'],
             [f'I prioritized indoor visits and short walks because rain was forecast for {day}.', f'With rain forecast for {day}, I built the day around indoor visits and short walks.'])
     elif p.weather.available and category in ('晴れ', 'くもり', '雪'):

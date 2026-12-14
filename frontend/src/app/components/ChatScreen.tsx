@@ -23,6 +23,7 @@ import { useState } from "react";
 
 import type { ChatStreamHandlers, DonePayload } from "../lib/chat-stream";
 import { setLangApi, type User } from "../lib/auth";
+import { rememberLang } from "../lib/langPref";
 import { useLang, type Lang } from "../lib/i18n";
 import { createConversation, getConversationOrNull, getLatestConversation, type ConversationDetail } from "../lib/conversations";
 import { savePlan as defaultSavePlan, type SaveResult } from "../lib/savedPlans";
@@ -177,6 +178,7 @@ export function ChatScreen({
   // JA | EN（UserMenu）。PUT /auth/lang が通ったら画面の言語を替える。
   const changeLang = async (next: Lang) => {
     await setLangApi(next);
+    rememberLang(next, false);
     setLang(next);
   };
 

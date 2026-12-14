@@ -77,6 +77,7 @@ def test_natural_first_sentence(lang, kind):
     st.conditions.start_time.status = 'confirmed'
     if kind == 'quote':
         st.interests['water'].evidence = '滝を見に行きたい' if lang == 'ja' else 'I want to see waterfalls'
+        st.said.append(st.interests['water'].evidence)  # この会話で言った語句だけ引く
     if kind == 'focus':
         aid = next(a.id for a in D.activities.values() if a.title == '元滝伏流水 散策')
         from app.usecases.planning.apply.preferences import apply_action

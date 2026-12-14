@@ -326,3 +326,16 @@ async def test_same_query_search_not_repeated_after_answer_but_absence_repaired(
                            settings=Settings(search_rare_term_max_docs=0, caveats_enabled=False))
     assert [s['tool'] for s in only(events, 'tool_start')] == ['search_knowledge', 'grep_knowledge']
     assert any('absence_recheck' in r['reasons'] and '森の中は禁煙' in r['text'] for r in only(events, 'answer_replace'))
+
+
+def test_repair_absence_does_not_repeat_the_absence_phrase():
+    """裏取りの返事が「…は確認できませんでした。確認できませんでした。」と重なっても、本文に重ねて入れない（実 LLM 確認）。"""
+    from app.usecases.answer_check import repair_absence
+    original = ('元滝伏流水の駐車場にはトイレがあると記載されています。月光川水系のサケ遡上・採捕見学については、'
+                '手元の資料では確認できませんでした。\n\n当日は、現地案内でご確認ください。')
+    reply = '月光川水系のサケ遡上・採捕見学については、手元の資料では確認できませんでした。手元の資料では確認できませんでした。'
+    fixed = repair_absence(original, reply, '', '')
+    assert fixed is None or fixed.count('手元の資料では確認できませんでした') == 1
+    marked = original.replace('見学については、手元の資料では確認できませんでした。', '見学については、手元の資料では確認できませんでした。手元の資料では確認できませんでした。')
+    fixed = repair_absence(marked, '[1] 月光川水系の見学については、手元の資料では確認できませんでした。\n[2] 手元の資料では確認できませんでした。', '', '')
+    assert fixed is not None and fixed.count('手元の資料では確認できませんでした') == 1

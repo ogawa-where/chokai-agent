@@ -100,14 +100,22 @@ def activity_card(act, data, lang: str) -> dict:
     }
 
 
-def activity_cards(text: str, shown, lang: str, data) -> list[dict]:
-    """本文に名指しされた体験（体験名・別名・場所名。計画58 の照合と同じ規則）。表示中のプランの体験は除く。"""
+def _in_season(act, day: Date) -> bool:
+    """訪問日（未定なら今日）に営業期間の中か。プランの候補側の判定（season_check）と期限（valid_until）をそのまま使う。"""
+    from app.usecases.planning.core.gates import season_check
+    return (not act.valid_until or act.valid_until >= day.isoformat()) and season_check(act, day)[0] != "out"
+
+
+def activity_cards(text: str, shown, lang: str, data, day: Date | None = None) -> list[dict]:
+    """本文に名指しされた体験（体験名・別名・場所名。計画58 の照合と同じ規則）。表示中のプランの体験と、訪問日に期間外の体験は除く。"""
     from app.usecases.planning.read.edit_parse import mentioned_activities
     placed = {s.activity_id for s in (shown.slots if shown is not None else []) if s.activity_id}
     out, sites = [], set()
     for aid in mentioned_activities(text or "", data):
         act = data.activities.get(aid)
         if act is None or aid in placed or act.status in _NO_CARD_STATUS:
+            continue
+        if day is not None and not _in_season(act, day):  # 12月に7〜8月だけの海水浴場を「プランに入れる」付きで出さない
             continue
         site = act.first_site if act.site_ids else aid
         if site in sites:  # 同じ場所の体験は1枚（場所のカード）
@@ -119,6 +127,27 @@ def activity_cards(text: str, shown, lang: str, data) -> list[dict]:
     return out
 
 
+def _card_day(turn, shown) -> Date:
+    """カードの季節判定の日：表示中のプランの訪問日、会話の訪問日、発話の日付、無ければ今日。"""
+    from datetime import datetime
+
+    from app.usecases.planning.core.dates import JST
+    raw = getattr(shown, "date", None)
+    if raw:
+        try:
+            return Date.fromisoformat(str(raw))
+        except ValueError:
+            pass
+    state = getattr(turn, "plan_state", None)
+    visit = state.conditions.visit_date.value if state is not None else None  # プランの前でも、会話で決めた訪問日があればそれ
+    if visit is not None:
+        return visit
+    today = (getattr(turn, "now", None) or datetime.now(JST)).astimezone(JST).date()
+    # 計画に入る前の質問でも、「来年の8月3日に行く予定です。象潟海水浴場は？」の日付で見る（今日で見ると夏のカードが消える）
+    from app.usecases.planning.read.date_proposals import resolve_date
+    return resolve_date(None, getattr(turn, "user_text", "") or "", today) or today
+
+
 def turn_cards(turn, text: str, shown, lang: str, *, planned: bool, settings=None) -> list[dict]:
     """ターンの終わりのカード。天気は get_forecast の値、体験はプランを組まなかった（質問の）ターンだけ。"""
     cards = list(getattr(turn, "cards", None) or [])
@@ -126,7 +155,7 @@ def turn_cards(turn, text: str, shown, lang: str, *, planned: bool, settings=Non
         return cards  # 天気の答えに体験を重ねない（1枚を静かに）
     try:
         from app.catalog.activity_store import get_planning_data
-        return activity_cards(text, shown, lang, get_planning_data(settings))
+        return activity_cards(text, shown, lang, get_planning_data(settings), _card_day(turn, shown))
     except Exception:  # カードが作れなければ文だけ
         logger.exception("answer cards: activity cards failed")
         return []

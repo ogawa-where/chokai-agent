@@ -146,3 +146,19 @@ def test_diff_callers_share_list_join(lang, count):
 def test_named_effort_negation_review(text, expected):
     from app.usecases.planning.read.preference_mentions import named_effort
     assert named_effort(text) == expected
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_logistics_note_says_when_lunch_drops(lang):
+    """時間を縮めてお昼の枠だけが消えたとき、「行程も時刻もそのまま」と言わない（実 LLM 確認で見つけた不具合）。"""
+    from app.usecases.planning.run.engine import plan
+    from tests.planning_fakes import fair
+    before = plan(state(NOW.date()), NOW, fair(NOW.date()))
+    activity = next(s for s in before.slots if s.activity_id)
+    lunch = activity.model_copy(update={'activity_id': None, 'kind': 'lunch', 'lunch': 'dummy', 'title': 'お昼の店'})
+    before.slots = [activity, lunch]
+    after = before.model_copy(deep=True)
+    after.slots = [activity]
+    note = logistics_note(before, after, ['end_time'], get_planning_data(), lang)
+    assert ('そのまま' if lang == 'ja' else 'stay the same') not in note
+    assert ('お昼のお昼の店は' if lang == 'ja' else 'お昼の店 (lunch) no longer fits') in note

@@ -5,7 +5,7 @@ import unicodedata
 from app.schemas.plan import PlanAction
 from app.usecases.planning.apply.preferences import apply_action
 from app.usecases.planning.core.dates import looks_like_datetime, parse_time_text, sun_times
-from app.usecases.planning.read.condition_mentions import NEG_AFTER_JA, car_mention, safety_mentions
+from app.usecases.planning.read.condition_mentions import CHILD_COUNT_JA, NEG_AFTER_JA, car_mention, safety_mentions
 from app.usecases.planning.read.date_proposals import resolve_date
 from app.usecases.planning.read.edit_parse import mentioned_activities
 from app.usecases.planning.read.preference_mentions import named_effort
@@ -57,7 +57,7 @@ def read_conditions(text, today=None):
     count = re.fullmatch(r'家族(\d+)人[です。!\s]*', text)
     if count and 1 <= int(count[1]) <= 50:
         out['party_size'] = int(count[1])
-    if re.search(r'子ども|子供', text):
+    if re.search(r'子ども|子供', text) or CHILD_COUNT_JA.search(text):  # 「夫婦と小学生2人」の「夫婦」は総人数ではない
         out.pop('party_size', None)
     if today:
         day = resolve_date(None, text, today)

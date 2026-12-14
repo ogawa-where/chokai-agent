@@ -33,9 +33,10 @@ import { LoginScreen } from "./components/LoginScreen";
 import { OnboardingScreen } from "./components/OnboardingScreen";
 import { RegisterScreen } from "./components/RegisterScreen";
 import { SavedPlansScreen } from "./components/SavedPlansScreen";
-import { logout, me, type User } from "./lib/auth";
+import { logout, me, setLangApi, type User } from "./lib/auth";
+import { readStoredLang, reconcileLang, rememberLang } from "./lib/langPref";
 import { sendChatStream, type ChatStreamHandlers } from "./lib/chat-stream";
-import { LangProvider, asLang, useLang } from "./lib/i18n";
+import { LangProvider, getLang, useLang } from "./lib/i18n";
 import { useRoute } from "./lib/useRoute";
 
 /** undefined は確認中（/auth/me の応答待ち）か確認に失敗、null は未ログイン。 */
@@ -45,7 +46,7 @@ type AuthCheck = "checking" | "ok" | "failed";
 
 export default function App() {
   return (
-    <LangProvider>
+    <LangProvider initial={readStoredLang() ?? undefined}>
       <DeleteToasts />
       <AppBody />
     </LangProvider>
@@ -72,7 +73,7 @@ function AppBody() {
       .then((u) => {
         if (cancelled) return;
         // me() は 401 のときだけ null を返す（未ログイン）。
-        const l = asLang(u?.lang);
+        const l = u ? reconcileLang(u.lang, setLangApi) : null;
         if (l) setLang(l);
         setUser(u);
         setAuthCheck("ok");
@@ -133,6 +134,7 @@ function AppBody() {
       setLogoutFailed(true);
       return;
     }
+    rememberLang(getLang(), false); // 未送信の言語の選択を、次にこの端末で入る別の利用者へ持ち越さない
     setSessionAndGo(null, null, "/login");
   };
 
@@ -156,7 +158,12 @@ function AppBody() {
   } else if (path === "/register" && !user) {
     screen = (
       <RegisterScreen
-        onRegistered={(u) => setSessionAndGo(u, null, "/onboarding")}
+        onRegistered={(u) => {
+          // 登録の要求は今の画面の言語を Accept-Language で送るので、サーバの言語はもう端末の選択と同じ。
+          // 未送信の印を残すと、ログアウトしたあと同じ端末で入る別の利用者の言語を上書きしてしまう
+          rememberLang(getLang(), false);
+          setSessionAndGo(u, null, "/onboarding");
+        }}
         onLogin={() => navigate("/login")}
       />
     );
@@ -165,7 +172,7 @@ function AppBody() {
       <LoginScreen
         notice={notice}
         onLoggedIn={(u) => {
-          const l = asLang(u.lang);
+          const l = reconcileLang(u.lang, setLangApi);
           if (l) setLang(l);
           setSessionAndGo(u, null, "/");
         }}

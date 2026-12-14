@@ -22,6 +22,8 @@ MAX = {'ja': 40, 'en': 60}  # 主句の長さ（カードの 1 行）
 def render(lang='ja', *, cond=None, interests=None, start=2, pinned=False, mode='fair', **changes):
     st = state(DAY, **(cond or {}))
     st.interests = interests or {}
+    # この会話で言った語句（理由文が引いてよいのは、ここにある語句だけ）
+    st.said = [i.evidence for i in st.interests.values() if i.evidence]
     ctx = PlanContext.build(D, st, NOW, fair(DAY))
     base = replace(D.activities['ACT-0214'], primary_tag='water', secondary_tag=None,
                 season_tags=(), indoor_outdoor='indoor', difficulty=2, weather=3, band=1,
@@ -38,7 +40,10 @@ def test_main_priority_and_evidence(lang):
     assert r.codes == ['interest', 'rain'] and said in r.clauses[0]
     assert len(r.clauses) == 2 and r.fits[0].key == "water"  # 主句＋副句1つ（別々の文）
     assert render(lang, interests=likes, pinned=True).codes == ['pinned']
-    likes['water'].evidence = 'あ' * 40 if lang == 'ja' else 'I love waterfalls and quiet forest walks'
+    likes['water'].evidence = 'あ' * 40 if lang == 'ja' else 'I love waterfalls and quiet forest walks and more'
+    r = render(lang, interests=likes)  # 依頼文を丸ごと引かない（長い語句は引用にせず、関心の言い方にする）
+    assert len(r.clauses[0]) <= MAX[lang] and ('あ' * 10 if lang == 'ja' else 'I love') not in r.clauses[0]
+    likes['water'].evidence = 'あ' * 15 if lang == 'ja' else 'I love waterfalls and quiet'
     assert len(render(lang, interests=likes).clauses[0]) <= MAX[lang]
     likes['water'].status = 'inferred'
     r = render(lang, interests=likes)  # 推定でも発話にある言葉は引く（code は推定のまま）
@@ -281,7 +286,10 @@ def test_exact_rain_clause_and_text_join(lang, expected):
     r = render(lang, mode='rain', weather=1, cond={'youngest': 'preschool'}, difficulty=1,
                interests={'water': Interest(mean=2, status='confirmed')})
     assert r.clauses[1].startswith(expected)
-    assert r.text == ('. ' if lang == 'en' else '。').join(r.clauses)
+    from app.usecases.planning.write.render import join_clauses
+    assert r.text == join_clauses(r.clauses, lang)
+    if lang == 'ja':  # 「…ので」で終わる句は次の句へ「、」でつなぐ（文の途中で句点にしない）
+        assert r.text.startswith(r.clauses[0] + '、' + r.clauses[1])
     assert len(r.codes) == 3
 
 
