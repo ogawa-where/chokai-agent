@@ -789,7 +789,7 @@ T.update(_kv({
     "decision.mode_rain": ("雨の予報なので、屋内と短い散策を優先して組みます", "Rain is forecast, so I prioritize indoor activities and short walks"),
     "decision.mode_snow": ("雪の予報なので、屋内と短い散策を優先して組みます", "Snow is forecast, so I prioritize indoor activities and short walks"),
     "decision.mode_rain_likely": ("降水確率が高く雨になりそうなので、屋内と短い散策を優先して組みます", "Rain looks likely, so I prioritize indoor activities and short walks"),
-    "decision.mode_fair": ("予報は晴れなので、そのまま組みます", "Fair weather is forecast, so I proceed as planned"),
+    "decision.mode_fair": ("雨の予報ではないので、そのまま組みます", "Rain is not forecast, so I proceed as planned"),
     "decision.assume_fair": ("晴れの前提で組みます", "I assume fair weather"),
     "decision.request_rain": ("指定に沿って、屋内と短い散策を優先して組みます", "Following your request, I prioritize indoor activities and short walks"),
     "decision.request_fair": ("指定に沿って、晴れの前提で組みます", "Following your request, I assume fair weather"),
