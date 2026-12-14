@@ -158,3 +158,22 @@ def test_card_day_uses_the_conversation_visit_date_before_a_plan_exists():
         plan_state = PlanState()
     Turn.plan_state.conditions.visit_date.value = date(2027, 8, 1)
     assert _card_day(Turn, None) == date(2027, 8, 1)
+
+
+def test_card_day_reads_a_date_in_the_question_itself():
+    from datetime import date
+
+    from app.schemas.plan import PlanState
+    from app.usecases.answer_cards import _card_day
+
+    from datetime import datetime
+
+    from app.usecases.planning.core.dates import JST
+
+    class Turn:
+        now = datetime(2026, 12, 14, 10, 0, tzinfo=JST)
+        plan_state = PlanState()
+        user_text = '来年の8月3日に日帰りで行く予定です。象潟海水浴場はどんなところですか？'
+    assert _card_day(Turn, None) == date(2027, 8, 3)
+    Turn.user_text = '象潟海水浴場はどんなところですか？'
+    assert _card_day(Turn, None) == date(2026, 12, 14)
