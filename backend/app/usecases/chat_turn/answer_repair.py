@@ -54,6 +54,7 @@ from app.usecases.prompts import SYSTEM_PROMPT
 from app.usecases.prompts.answer import (
     REWRITE_INSTRUCTION,
 )
+from app.usecases.text import repeats_tail
 from app.usecases.tools import (
     SEARCH_TOOL_NAMES,
 )
@@ -158,7 +159,7 @@ def dedupe_repeated_answer(text: str) -> str:
             continue
         # 前の文の言い回しをそのまま繰り返しただけの短い文（「…については、手元の資料では確認できませんでした。
         # 手元の資料では確認できませんでした。」）。文として独立した12字以上の文に限る
-        if not protected and len(key) >= 12 and any(key in old for old in prose):
+        if not protected and any(repeats_tail(key, old) for old in prose):
             continue
         kept.append(sentence)
         if not protected:

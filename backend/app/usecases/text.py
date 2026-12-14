@@ -11,6 +11,16 @@ def nfkc(s: str | None) -> str:
     return unicodedata.normalize("NFKC", s or "")
 
 
+def repeats_tail(key: str, old: str, min_len: int = 12) -> bool:
+    """key（空白を除いた1文）が、前に出た文 old の読点以降の言い回しをそのまま繰り返しただけか。
+
+    「…については、手元の資料では確認できませんでした。」のあとの「手元の資料では確認できませんでした。」のように、
+    前の文の末尾の節（直前が読点）に限る。文の途中の一部（「7月と8月は営業しています。」に対する「8月は営業しています。」）は
+    別の事実を言っているので繰り返しとみなさない。
+    """
+    return len(key) >= min_len and old.endswith(key) and len(old) > len(key) and old[-len(key) - 1] in "、，,"
+
+
 def clip_words(text: str, limit: int) -> str:
     """limit 字で切る。空白で分かち書きする言語（英語）は語の途中で切らない（"with th" にしない）。"""
     if len(text) <= limit:
