@@ -82,4 +82,10 @@ describe("Md の「・」行", () => {
     render(<Md>{"開館・実施状況は各施設に\nご確認ください"}</Md>);
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
   });
+  it("コードの囲みの中と、ふつうの「- 」の箇条書き・文中の「滝・湧水・海」を壊さない", async () => {
+    const { dotBullets } = await import("../src/app/lib/dotBullets");
+    expect(dotBullets("```\n・a\n・b\n```")).toBe("```\n・a\n・b\n```");
+    expect(dotBullets("- a\n- b")).toBe("- a\n- b");
+    expect(dotBullets("関心は滝・湧水・海です。\n・A")).toBe("関心は滝・湧水・海です。\n\n- A");
+  });
 });
