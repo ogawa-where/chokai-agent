@@ -206,7 +206,7 @@ def party_details_from_text(ctx: ApplyContext) -> None:
         if roster and 1 <= roster[0] <= 50:
             act("party_size", roster[0])
             out.state.child_count = roster[1]
-        friends = re.search(r"(?:ともだち|友だち|友達)\s*(\d+)(?:人|にん)", user_text)
+        friends = None if roster else re.search(r"(?:ともだち|友だち|友達)\s*(\d+)(?:人|にん)", user_text)  # 足し算で決めたあとに友達の人数で上書きしない
         if friends and int(friends[1]) < 50:
             act("party_size", int(friends[1]) + 1)
         senior = re.search(r"(?:父|母|祖父|祖母)(?:が|は)?\s*(7[5-9]|[89]\d)|\b(?:father|mother|dad|mom)(?: is| aged)?\s+(7[5-9]|[89]\d)\b", user_text, re.I)

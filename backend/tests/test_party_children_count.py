@@ -84,3 +84,28 @@ def test_ambiguous_relatives_are_left_undecided(text):
 def test_child_friendly_is_not_a_child():
     out = _apply('child-friendly places for two adults')
     assert out.state.child_count is None and out.state.conditions.youngest.value == 'none'
+
+
+@pytest.mark.parametrize('text', [
+    '妻は来ない、子ども2人と私', '子ども2人は留守番で夫婦で行く', 'me and 2 kids (my wife stays home)', 'my wife can\'t come, just me and 2 kids',
+    '息子夫婦と私', '私の妻の母と子ども2人', '私と子ども2人、計4人', 'me, my wife\'s parents and 2 kids', 'me and my 2 kids, 4 people in total',
+    'a couple of hours with 2 kids', 'おばあちゃんと子ども2人と私', '私と姪と子ども2人', '3世代で子ども1人', 'a couple with a toddler',
+])
+def test_party_roster_does_not_guess(text):
+    """来ない人・持ち主の違う続柄・数えられない同行者・総人数の言い直しがあるときは、足し算で決めずに未確定のまま。"""
+    from app.usecases.planning.read.party_roster import roster_total
+    assert roster_total(text) is None
+
+
+@pytest.mark.parametrize('text,expected', [
+    ('2人の娘と私', (3, 2)), ('2人の娘と妻と私', (4, 2)), ('大人２人と子ども２人', (4, 2)), ('子供二人と私と夫', (4, 2)),
+    ('2 adults, 2 kids', (4, 2)), ('my husband and I and two kids', (4, 2)),
+])
+def test_party_roster_adds_up(text, expected):
+    from app.usecases.planning.read.party_roster import roster_total
+    assert roster_total(text) == expected
+
+
+def test_friend_count_does_not_overwrite_the_sum():
+    out = _apply('友達3人と私と子ども1人')
+    assert out.state.conditions.party_size.value == 5 and out.state.child_count == 1
