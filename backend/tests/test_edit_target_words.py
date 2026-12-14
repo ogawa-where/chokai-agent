@@ -19,13 +19,13 @@ def removed(text, lang='ja', ctx=CTX):
     ('温泉を外して', 'ja', APON),
     ('温泉を外して鮭に関するものを入れて', 'ja', APON),
     ('元滝を外して', 'ja', MOTO),
+    ('滝を外して', 'ja', MOTO),
     ('最後のを外して', 'ja', MARU),
     ('2番目を外して', 'ja', APON),
     ('午前のを外して', 'ja', MOTO),
     ('remove the hot spring', 'en', APON),
     ('Please remove the hot spring and add something about salmon instead', 'en', APON),
     ('remove the onsen', 'en', APON),
-    ('remove the waterfall', 'en', MOTO),
     ('remove the last one', 'en', MARU),
     ('remove the second stop', 'en', APON),
     ('remove the 1st stop', 'en', MOTO),
@@ -41,6 +41,7 @@ def test_target_is_the_named_one(text, lang, expected):
     ('remove the afternoon one', 'en'),
     ('外して', 'ja'),
     ('remove it', 'en'),
+    ('remove the waterfall', 'en'),  # 英語名に waterfall が無く、水辺が2つ：聞き返す
 ])
 def test_ambiguous_target_is_not_guessed(text, lang):
     assert removed(text, lang) is None

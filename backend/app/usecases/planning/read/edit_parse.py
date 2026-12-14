@@ -246,6 +246,11 @@ def edit_target(t: str, ctx: EditContext, data) -> str | None:
     if re.search(r'そこ|そちら|さっきの|その|あの場所|\b(?:there|that place|that onsen|it)\b', t):
         return resolve_reference(t, ctx, data, tags)
     same = [aid for aid in ctx.shown_ids if aid in data.activities and tags and _matches(data.activities[aid], tags)]
+    if len(same) > 1:
+        # 同じ種類が複数でも、言った語（滝・waterfall）が名前に入っているものが1つならそれ
+        words = [m[0] for tag in tags for m in [re.search(INTEREST_WORDS[tag][0] + r'|\b(?:' + INTEREST_WORDS[tag][1] + r')s?\b', _norm(t))] if m]
+        named = [aid for aid in same if any(w in _norm(data.activities[aid].name('ja') + ' ' + data.activities[aid].name('en')) for w in words)]
+        same = named if len(named) == 1 else same
     return same[0] if len(same) == 1 else None  # 同じ種類が複数あるときは決められない（最初のものを外さず、聞き返す）
 
 
