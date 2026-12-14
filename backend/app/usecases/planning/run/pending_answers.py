@@ -433,7 +433,11 @@ async def apply_pending_values_answer(
     if payload.question and not any(value_mentions(turn.user_text, turn.lang)):
         topic = re.search(r'紅葉|温泉|滝|autumn leaves|fall colors|hot springs?|waterfalls?', turn.user_text, re.I)
         if topic:
-            ack = tr('intake.topic', turn.lang, topic=topic[0])
+            # 画面（コードが書く文）の言語に合わせた語にする（日本語の画面で英語の発話でも「waterfallsですね」にしない）
+            word = ('紅葉' if re.search(r'autumn|fall|紅葉', topic[0], re.I) else '温泉' if re.search(r'hot|温泉', topic[0], re.I) else '滝')
+            if turn.lang == 'en':
+                word = {'紅葉': 'autumn leaves', '温泉': 'hot springs', '滝': 'waterfalls'}[word]
+            ack = tr('intake.topic', turn.lang, topic=word)
             payload.question.lead = ack + (' ' if turn.lang == 'en' else '')
             payload.question.text = payload.question.lead + tr('values.cards_after_ack', turn.lang)
     payload = await finalize_turn_question(payload, turn, settings)
