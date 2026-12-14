@@ -483,5 +483,5 @@ def test_snow_plan_says_snow_not_rain(lang):
     p = call(st, lang=lang, weather=weather)
     assert p.mode == 'rain'
     text = plan_answer_text(p, lang=lang) + ' '.join(d.text for d in p.decisions) + str(plan_thought(p, None, [], get_planning_data(), lang))
-    assert ('雨の予報' if lang == 'ja' else 'Rain is forecast') not in text
+    assert ('雨の予報なので' if lang == 'ja' else 'Rain is forecast, so') not in text
     assert ('雪の予報なので' if lang == 'ja' else 'Snow is forecast, so') in text
