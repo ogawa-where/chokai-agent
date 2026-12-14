@@ -433,7 +433,7 @@ def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list
     slots: list[Slot] = []
     # 「◯◯のほかに…」と言えるのは、◯◯の体験が行程に入っているときだけ（安全の規則などで外れたのに前提にしない）
     liked_tags = _liked(ctx)
-    has_liked = any(x.act and (x.act.primary_tag in liked_tags or x.act.secondary_tag in liked_tags) for x in plan.items)
+    has_liked = any(x.act and (x.act.primary_tag in liked_tags or x.act.secondary_tag in liked_tags) for x in (plan.items if plan is not None else ()))
     variety_used = False
     used_secondary: set[str] = set()  # 同行者・体力・交通の副句はプランで1回だけ
     for it in sorted(plan.items, key=lambda x: (x.begin if x.begin is not None else bounds[x.start], x.start, x.order)):
@@ -600,14 +600,14 @@ def _excluded_candidates(res: AssembleResult, ctx: PlanContext, placed: set[str]
             and ev.act.primary_tag not in ctx.avoid and aid not in placed]
 
 
-def _block_reason_text(h, lang: str) -> tuple[bool, str]:
+def _block_reason_text(h: Any, lang: str) -> tuple[bool, str]:
     """判定が体験を外した理由の文。戻りは（英訳の what を使ったか, 文）。"""
     # 1文の中で言語を混ぜない：判定が組み立てた what（日本語）や英訳の無い規則は、理由も日本語にする
     keyed = (h.what is None or h.what_key is not None) and (h.why is None or h.why_key is not None)
     en_what = lang == "en" and keyed and bool(h.rule.text_en)
     sl = "en" if en_what else "ja"
     r_what, _, r_why = rule_text(h.rule, sl)
-    text = what_text(h, sl) if h.what is not None else r_what
+    text = (what_text(h, sl) if h.what is not None else r_what) or ""
     why = why_text(h, sl) if h.why is not None else r_why
     if why:
         # 英語のプランで英訳の what を使ったときは空白で続ける。日本語の文のあとは「。」
@@ -913,6 +913,7 @@ def blocked_wish_notes(res: AssembleResult, ctx: PlanContext, lang: str = "ja") 
             continue
         label = tag_label(ctx.data, tag, lang)
         hit = blocked[0].block
+        assert hit is not None  # blocked は block のある評価だけ
         if hit.rule.id == "GATE-SOLO-3":
             out.append(t("note.wish_solo_winter", lang, label=label))
         else:
