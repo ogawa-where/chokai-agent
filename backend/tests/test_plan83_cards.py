@@ -144,3 +144,17 @@ def test_out_of_season_activity_gets_no_card():
     data = get_planning_data()
     assert activity_cards(text, None, 'ja', data, date(2026, 12, 14)) == []
     assert [c['title'] for c in activity_cards(text, None, 'ja', data, date(2026, 8, 1))] == ['象潟海水浴場（にかほ市）']
+
+
+def test_card_day_uses_the_conversation_visit_date_before_a_plan_exists():
+    """プランの前でも、会話で決めた訪問日があれば今日ではなくその日で季節を見る（夏の相談を冬にしている人）。"""
+    from datetime import date
+
+    from app.schemas.plan import PlanState
+    from app.usecases.answer_cards import _card_day
+
+    class Turn:
+        now = None
+        plan_state = PlanState()
+    Turn.plan_state.conditions.visit_date.value = date(2027, 8, 1)
+    assert _card_day(Turn, None) == date(2027, 8, 1)
