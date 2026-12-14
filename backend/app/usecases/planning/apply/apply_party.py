@@ -19,6 +19,7 @@ from app.usecases.planning.read.condition_mentions import (
     safety_mentions,
 )
 from app.usecases.planning.read.matching import evidence_ok, grade_specific
+from app.usecases.planning.read.party_roster import roster_total
 from app.usecases.text import nfkc
 
 
@@ -86,7 +87,8 @@ def party_size_from_text(ctx: ApplyContext) -> None:
     if intake_active(state):
         party_text = CHILD_COUNT_JA.sub("", unicodedata.normalize("NFKC", user_text)).casefold()
         size = None
-        if re.search(r"妻と二人|夫と二人|夫婦|ふたり|二人|\b(?:my wife and i|my husband and i|me and my (?:wife|husband)|a couple)\b", party_text):
+        if re.search(r"妻と二人|夫と二人|ふたり|二人|\b(?:my wife and i|my husband and i|me and my (?:wife|husband)|a couple)\b", party_text) or (
+                "夫婦" in party_text and not re.search(r"娘|息子|孫|子ども|子供|こども|小学生|中学生|高校生|幼児|園児|赤ちゃん", party_text)):
             size = 2
         if re.fullmatch(r"(?:やっぱり|今日は|実は)?(?:一人|ひとり)(?:で|です|で行きます)?[。.!]*|(?:actually[, ]*)?(?:just me|alone|solo|by myself)[.!]*", party_text):
             size = 1
@@ -123,7 +125,7 @@ def children_from_text(ctx: ApplyContext) -> None:
     """子どもの語・年齢・学年・人数を読み、youngest と child_count に当てる。"""
     args, out, state, user_text = ctx.args, ctx.out, ctx.state, ctx.user_text
     act = ctx.act
-    child = re.search(r"\b(?:kids?|children|son|daughter)\b", user_text, re.I)
+    child = re.search(r"\b(?:kids?|children|child|son|daughter)\b(?![-']|\s+friendly)", user_text, re.I)
     child_guess: str | None = None
     if (child
             and not NEG_BEFORE_EN.search(" ".join(user_text[:child.start()].lower().split()[-5:]))
@@ -200,20 +202,11 @@ def party_details_from_text(ctx: ApplyContext) -> None:
     out, state, user_text = ctx.out, ctx.state, ctx.user_text
     act = ctx.act
     if intake_active(state):
-        adult = re.search(r"大人\s*(\d+)(?:人)?|\b(\d+) adults?\b", user_text, re.I)
-        children = re.search(r"子(?:ども|供)\s*(\d+)(?:人)?|\b(\d+) (?:kids?|children)\b", user_text, re.I)
-        grown = int(adult[1] or adult[2]) if adult else 2 if re.search(r"夫婦", user_text) else None
-        # 「小学生2人」「中学生1人」も子どもの人数（総人数ではない）。大人の人数が分かるときは足して総人数にする
-        kids = int(children[1] or children[2]) if children else None
-        if kids is None:
-            ja = CHILD_COUNT_JA.search(unicodedata.normalize("NFKC", user_text))
-            kids = int(ja[1]) if ja and ja[1].isdigit() else None
-        if grown and kids:
-            total = grown + kids
-            if 1 <= total <= 50:
-                act("party_size", total)
-                out.state.child_count = kids
-        friends = re.search(r"(?:ともだち|友だち|友達)\s*(\d+)(?:人|にん)", user_text)
+        roster = roster_total(user_text)  # 続柄の語と人数の足し算（「娘2人と夫婦」「my wife and two kids」）。決められないときは None
+        if roster and 1 <= roster[0] <= 50:
+            act("party_size", roster[0])
+            out.state.child_count = roster[1]
+        friends = None if roster else re.search(r"(?:ともだち|友だち|友達)\s*(\d+)(?:人|にん)", user_text)  # 足し算で決めたあとに友達の人数で上書きしない
         if friends and int(friends[1]) < 50:
             act("party_size", int(friends[1]) + 1)
         senior = re.search(r"(?:父|母|祖父|祖母)(?:が|は)?\s*(7[5-9]|[89]\d)|\b(?:father|mother|dad|mom)(?: is| aged)?\s+(7[5-9]|[89]\d)\b", user_text, re.I)

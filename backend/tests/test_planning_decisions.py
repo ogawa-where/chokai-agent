@@ -16,7 +16,7 @@ def rows(payload):
 
 @pytest.mark.parametrize('weather,mode,expected', [
     (rain, 'auto', '雨の予報なので、屋内と短い散策を優先して組みます'),
-    (fair, 'auto', '予報は晴れなので、そのまま組みます'),
+    (fair, 'auto', '本降りの雨の予報ではないので、そのまま組みます'),
     (fair, 'rain', '指定に沿って、屋内と短い散策を優先して組みます'),
 ])
 def test_weather(weather, mode, expected):

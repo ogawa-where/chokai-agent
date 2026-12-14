@@ -21,11 +21,16 @@ from app.usecases.planning.read.edit_parse import (
     mentioned_tags,
     mentions,
     parse_edit,
+    wish_activity,
+    wish_word,
 )
 from app.usecases.planning.read.request_kind import lunch_request
 from app.usecases.question_intent import topic
 
 # count_morning / count_afternoon の「morning」「afternoon」部分（一日の形の件数の指定）
+# 発話を節に分ける（外して／各操作の動詞の前の読点）
+SENTENCES = r'[。．!?！？;；、,]|(?<=\.)(?=\s)|\b(?:but|and)\b'
+CLAUSES = r'[。;；]|(?<=外して)[、 ]*|(?:、|,|\band\b)(?=\s*(?:remove|add|move|replace|keep))'
 COUNT_PERIODS: dict[str, Literal['morning', 'afternoon']] = {'morning': 'morning', 'afternoon': 'afternoon'}
 
 OpName = Literal['add', 'remove', 'replace', 'move', 'set_start', 'set_end', 'extend_evening', 'more', 'fewer', 'set_lunch', 'keep_only']
@@ -135,12 +140,15 @@ def _ops_clauses_and_special(r: _OpsRun) -> Any:
     if turn.ask_only or is_plan_question(text) or is_plan_reflection(text):
         return []
     # Read independent requests separately, including those following a special pattern.
-    clauses = [c.strip() for c in re.split(r'[。．!?！？;；、,]|(?<=\.)(?=\s)|\b(?:but|and)\b', text) if c.strip()]
+    clauses = [c.strip() for c in re.split(SENTENCES, text) if c.strip()]
     if len(clauses) > 1 and (sum(explicit_operation(c) for c in clauses) >= 2
                              or re.search(r'[。．!?！？;；]|(?<=\.)(?=\s)', text)):
         combined = []
         for clause in clauses:
-            for op in ops_from_text(clause, turn):
+            found = ops_from_text(clause, turn)
+            if not found and any(o.op == 'remove' for o in combined):
+                found = _wished_add(clause, turn, data, shown)  # 「温泉を外して、鮭を入れて」の後半
+            for op in found:
                 if op not in combined:
                     combined.append(op)
         if combined:
@@ -262,11 +270,14 @@ def _ops_conditions(r: _OpsRun) -> Any:
     elif parsed and re.search(r'帰りたい|帰り.*電車|かえり.*でんしゃ|まで|\b(?:until|back by|end|return.*train)\b', text):
         out.insert(0, PlanEditOp(op='set_end', time=user_text))
     # 複数の名指し操作は節ごとに読み、種類と時間帯は既存の辞書を使う。
-    for clause in re.split(r'[。;；]|(?<=外して)[、 ]*|(?:、|,|\band\b)(?=\s*(?:remove|add|move|replace|keep))', text):
+    for clause in re.split(CLAUSES, text):
         spec = None if out and any(o.kind in ('sea', 'other', 'indoor', 'shorter') for o in out) else parse_edit(clause, edit_context(shown, turn), data, turn.lang)
         if spec is None and any(o.op == 'remove' for o in out) and mentioned_tags(clause) and re.search(r'[123１２３]つ|[123１２３]か所|足して|追加', clause):
             count = re.search(r'[123１２３]', clause)
             out.append(PlanEditOp(op='add', kind=','.join(mentioned_tags(clause)), count=int(count.group()) if count else 1))
+        if spec is None and any(o.op == 'remove' for o in out) and not mentioned_tags(clause):
+            # 「温泉を外して鮭に関するものを入れて」の後半：候補から1つに決まるなら入れる（決まらないときは unmatched_wishes が言う）
+            out.extend(_wished_add(clause, turn, data, shown))
         if spec and not (spec.op in ('extend', 'shorten', 'add_one') and any(o.op in ('fewer', 'more', 'extend_evening', 'set_start', 'set_end') for o in out)):
             op = from_spec(spec)
             if op not in out:
@@ -312,3 +323,34 @@ def edit_context(shown, turn):
 
 def starts(row):
     return int(row.start.replace(':', ''))
+
+
+def _wished_add(clause: str, turn, data, shown) -> list[PlanEditOp]:
+    """「鮭に関するものを入れて」の入れたい体験が候補から1つに決まり、プランにまだ無いなら、その追加（決まらないときは空）。"""
+    word = wish_word(clause)
+    if not word or mentioned_tags(clause):
+        return []
+    aid = wish_activity(word, edit_context(shown, turn), data)
+    return [PlanEditOp(op='add', target=aid)] if aid and aid not in activities(shown) else []
+
+
+def unmatched_wishes(text: str, ops: list[PlanEditOp], turn, shown, data) -> list[tuple[str, str]]:
+    """外す操作のあとの「◯◯を入れて」で、入れなかったものを黙って捨てないための一覧。
+    ('missing', 語)=当たる体験を1つに決められなかった、('present', 体験ID)=もうプランに入っている、
+    ('wished', 体験ID)=決めた体験（入ったかどうかは実行の結果で確かめる）。"""
+    if not any(o.op == 'remove' for o in ops):
+        return []
+    ctx = edit_context(shown, turn)
+    out: list[tuple[str, str]] = []
+    folded = unicodedata.normalize('NFKC', text).casefold()
+    for sentence in re.split(SENTENCES, folded):
+        for clause in re.split(CLAUSES, sentence):
+            word = wish_word(clause)
+            if not word or mentioned_tags(clause) or parse_edit(clause, ctx, data, turn.lang) is not None:
+                continue
+            aid = wish_activity(word, ctx, data)
+            if aid is None:
+                out.append(('missing', word))
+            else:
+                out.append(('present' if aid in ctx.shown_ids else 'wished', aid))
+    return out

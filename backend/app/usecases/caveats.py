@@ -493,7 +493,7 @@ EN_PLACE_ALIASES: dict[str, str] = {
     "nakajimadai": "中島台", "nakajima dai": "中島台", "nakajimadai recreation forest": "中島台",
     "agariko": "あがりこ大王", "agariko daio": "あがりこ大王", "agariko daiou": "あがりこ大王",
     "detsubo": "出つぼ", "chokai marimo": "鳥海マリモ",
-    "mototaki": "元滝", "moto taki": "元滝", "mototaki falls": "元滝", "mototaki fukuryusui": "元滝",
+    "mototaki": "元滝", "moto taki": "元滝", "motodaki": "元滝", "moto daki": "元滝", "motodaki falls": "元滝", "mototaki falls": "元滝", "mototaki fukuryusui": "元滝",
     "mt chokai": "鳥海山", "mount chokai": "鳥海山", "chokaisan": "鳥海山", "chokai san": "鳥海山",
     "mt chokaisan": "鳥海山", "chokai quasi national park": "鳥海国定公園",
     "shinzan": "新山", "shinzan peak": "新山", "shichikozan": "七高山", "nanakozan": "七高山", "omuro": "御室",
