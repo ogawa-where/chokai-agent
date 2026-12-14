@@ -1193,6 +1193,8 @@ def unavailable_reason(ctx, act, ev, lang="ja"):
         dl = next((v[1] for k, v in (hit.why_args or ()) if k == "d" and isinstance(v, tuple) and v[0] == "dt"), None)
         if dl is not None:
             return t("experience.reason.deadline", lang, date=_md_label(dl, lang))
+    if rid == "PLAN-SEASON-EDGE":
+        return t("experience.reason.season_edge", lang)  # 期間の外ではなく、例年の期間の境目で今年の日程が分からない
     if "SEASON" in rid:
         key = "season_unknown" if "UNKNOWN" in rid else "season"
     elif "RAIN" in rid:
