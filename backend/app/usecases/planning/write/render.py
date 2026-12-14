@@ -896,6 +896,14 @@ def weather_summary(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> 
     )
 
 
+def _said_word(tag: str, evidence: str, lang: str) -> str:
+    """利用者が言った関心の語（「滝を見に行きたい」なら「滝」）。タグ名（「滝・湧水・海」）より本人の言葉で言う。"""
+    from app.usecases.planning.read.preference_mentions import INTEREST_WORDS, en_word
+    ja, en = INTEREST_WORDS[cast(Any, tag)]
+    match = re.search(en_word(en) if lang == "en" or not re.search(r"[ぁ-ゖァ-ヺ一-龯]", evidence) else ja, evidence, re.I)
+    return match[0] if match else ""
+
+
 def blocked_wish_notes(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list[str]:
     """利用者がこの会話で言った関心の体験が、安全の規則（GATE-*）でどれも入らなかったとき、その理由を1文で言う（黙って外さない）。"""
     if res.plan is None:
@@ -909,11 +917,16 @@ def blocked_wish_notes(res: AssembleResult, ctx: PlanContext, lang: str = "ja") 
         blocked = [ev for aid, ev in res.evals.items()
                    if ev.block is not None and ev.block.rule.id.startswith("GATE-") and aid not in placed
                    and tag in (ev.act.primary_tag, ev.act.secondary_tag) and aid not in ctx.dismissed]
-        if not blocked:
+        # 安全の規則以外の理由（時間・点数）で入らなかった候補があるなら、規則のせいとは言えない
+        spare = any(ev.block is None and aid not in placed and aid not in ctx.dismissed and tag in (ev.act.primary_tag, ev.act.secondary_tag)
+                    for aid, ev in res.evals.items())
+        if not blocked or spare:
             continue
-        label = tag_label(ctx.data, tag, lang)
         hit = blocked[0].block
         assert hit is not None  # blocked は block のある評価だけ
+        if hit.rule.id == "GATE-ROAD-1" and res.winter_road_closed:
+            continue  # 冬期閉鎖は note.winter_road が言っている
+        label = _said_word(tag, interest.evidence, lang) or tag_label(ctx.data, tag, lang)
         if hit.rule.id == "GATE-SOLO-3":
             out.append(t("note.wish_solo_winter", lang, label=label))
         else:

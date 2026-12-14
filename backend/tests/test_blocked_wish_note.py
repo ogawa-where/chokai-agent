@@ -22,7 +22,7 @@ def _solo_state(said: bool):
 def test_solo_winter_wish_is_explained(lang):
     p = plan(_solo_state(True), NOW, fair(DAY), lang=lang)
     text = ' '.join(p.notes)
-    assert ('滝・湧水・海は、この時期の屋外は1人で歩かず' if lang == 'ja' else 'I left out') in text
+    assert ('滝は、この時期の屋外は1人で歩かず' if lang == 'ja' else 'I left out waterfalls') in text
 
 
 def test_wish_from_another_conversation_is_not_claimed():
@@ -34,3 +34,28 @@ def test_wish_from_another_conversation_is_not_claimed():
 def test_reason_does_not_presuppose_the_blocked_wish():
     p = plan(_solo_state(True), NOW, fair(DAY))
     assert p.slots and all('のほかに' not in (s.reason.text if s.reason else '') for s in p.slots)
+
+
+def test_note_uses_the_users_word_and_only_for_the_blocked_wish():
+    st = _solo_state(True)
+    st.interests['onsen'] = Interest(mean=1.5, n=1, status='inferred', evidence='温泉に入りたい')
+    st.said.append('温泉に入りたい')
+    p = plan(st, NOW, fair(DAY))
+    wish = [n for n in p.notes if 'この時期の屋外は1人で' in n]
+    assert len(wish) == 1 and wish[0].startswith('滝は') and '温泉' not in wish[0]
+
+
+def test_two_people_get_no_note():
+    st = state(DAY, party_size=2)
+    st.interests['water'] = Interest(mean=1.5, n=1, status='inferred', evidence='滝を見に行きたい')
+    st.said.append('滝を見に行きたい')
+    p = plan(st, NOW, fair(DAY))
+    assert not any('この時期の屋外は1人で' in n for n in p.notes)
+
+
+def test_winter_road_wish_is_not_told_twice():
+    st = state(DAY, party_size=2)
+    st.interests['mountain'] = Interest(mean=1.5, n=1, status='inferred', evidence='山に登りたい')
+    st.said.append('山に登りたい')
+    p = plan(st, NOW, fair(DAY))
+    assert sum('冬期閉鎖' in n or 'ブルーライン' in n for n in p.notes) == 1
