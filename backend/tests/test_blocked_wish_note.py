@@ -59,3 +59,15 @@ def test_winter_road_wish_is_not_told_twice():
     st.said.append('山に登りたい')
     p = plan(st, NOW, fair(DAY))
     assert sum('冬期閉鎖' in n or 'ブルーライン' in n for n in p.notes) == 1
+
+
+def test_said_stays_within_the_stored_limit():
+    from app.schemas.plan import PlanState
+    from app.usecases.planning.read.matching import note_said
+    st = PlanState()
+    for i in range(30):
+        phrase = f'滝を見たい{i}'
+        st.interests['water'] = Interest(mean=1, n=1, status='inferred', evidence=phrase)
+        note_said(st, phrase)
+    assert len(st.said) == 20 and st.said[-1] == '滝を見たい29'
+    PlanState.model_validate(st.model_dump(mode='json'))  # 保存した状態として読み戻せる

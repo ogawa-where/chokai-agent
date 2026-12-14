@@ -155,3 +155,4 @@ def note_said(state, user_text: str) -> None:
         phrase = interest.evidence
         if phrase and phrase not in state.said and evidence_ok(phrase, user_text):
             state.said.append(phrase)
+            del state.said[:-20]  # 保存した状態の読み戻し（max_length=20）で弾かれないよう、新しい20件に絞る
