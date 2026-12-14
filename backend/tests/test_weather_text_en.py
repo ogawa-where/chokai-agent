@@ -35,6 +35,8 @@ def test_unknown_words_stay_japanese():
 
 
 def test_season_edge_is_not_called_out_of_season():
+    from datetime import datetime
+
     from planning_fakes import fair, state
 
     from app.catalog.activity_store import get_planning_data
@@ -42,7 +44,6 @@ def test_season_edge_is_not_called_out_of_season():
     from app.usecases.planning.core.gates import evaluate
     from app.usecases.planning.core.plan_context import PlanContext
     from app.usecases.planning.write.render import unavailable_reason
-    from datetime import datetime
     data = get_planning_data()
     act = data.activities["ACT-0905"]  # 10/1〜12/31 の例年の窓。12/26 は終わりの境目（10日以内）
     now = datetime(2026, 12, 14, 10, tzinfo=JST)
