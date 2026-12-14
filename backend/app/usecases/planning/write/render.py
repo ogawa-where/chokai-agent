@@ -1030,7 +1030,8 @@ def _decisions_weather_and_safety(r: _DecisionsRun) -> Any:
         elif not weather.available:
             weather_line += tr("assume_fair")
         else:
-            weather_line += tr(f"mode_{mode}")
+            # 予報の文が雨でも雪でもない（くもり）のに雨の日版で組むときは、「雨の予報」と言い換えず降水確率の高さを言う
+            weather_line += tr("mode_rain_likely" if mode == "rain" and not re.search(r"雨|雪", weather.text or "") else f"mode_{mode}")
     if not weather.available:
         weather_line += tr("check_forecast")
 
