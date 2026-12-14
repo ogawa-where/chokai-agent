@@ -8,7 +8,7 @@ export function dotBullets(text: string): string {
   for (const line of text.split("\n")) {
     const m = DOT_BULLET.exec(line);
     if (m) {
-      if (!inList && out.length && out[out.length - 1].trim() !== "") out.push("");
+      if (!inList && (out.at(-1) ?? "").trim() !== "") out.push("");
       out.push(`${m[1]}- ${m[2]}`);
       inList = true;
       continue;
