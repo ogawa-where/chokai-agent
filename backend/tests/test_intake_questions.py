@@ -424,7 +424,8 @@ def test_rain_judgement_spacing_and_clock_style(lang):
         for fc in forecasts:
             fc.weather_code, fc.weather_text, fc.pop = '200', 'くもり時々雨', 70
     p = call(intake(None), PlanAction(kind='set_condition', key='visit_date', value=DAY.isoformat()), lang, weather)
-    assert ('その日はくもりの予報です。' if lang == 'ja' else 'Cloudy skies are forecast that day.') in p.notes[0]
+    # 曇りでも降水確率が高く、このあと雨の日として組む（mode == 'rain'）ので、受け答えも雨と言う（食い違わせない）
+    assert ('その日は雨の予報（降水確率70%）です。' if lang == 'ja' else 'Rain is forecast that day (70% chance).') in p.notes[0]
     st = p.plan_state.model_copy(deep=True)
     st.asked += ['party', 'has_car', 'effort', 'interest']
     assert call(st, lang=lang, weather=weather).mode == 'rain'
