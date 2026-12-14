@@ -5,8 +5,10 @@ const DOT_BULLET = /^(\s*)・\s*(.*)$/;
 export function dotBullets(text: string): string {
   const out: string[] = [];
   let inList = false;
+  let inFence = false;
   for (const line of text.split("\n")) {
-    const m = DOT_BULLET.exec(line);
+    if (/^\s*(```|~~~)/.test(line)) inFence = !inFence;
+    const m = inFence ? null : DOT_BULLET.exec(line);
     if (m) {
       if (!inList && (out.at(-1) ?? "").trim() !== "") out.push("");
       out.push(`${m[1]}- ${m[2]}`);
