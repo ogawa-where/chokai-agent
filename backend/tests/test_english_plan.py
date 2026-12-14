@@ -618,18 +618,18 @@ from app.usecases.planning.write.answer_text import NOT_FOUND_EN
     ("雨", "Rain"),
     ("雪", "Snow"),
     ("晴れ時々くもり", "Sunny, occasionally cloudy"),
-    ("くもり一時雨", "Cloudy, briefly rain"),
+    ("くもり一時雨", "Cloudy with brief rain"),
     ("晴れ後くもり", "Sunny, later cloudy"),
     ("くもりのち雨", "Cloudy, later rain"),
     ("晴れ後時々くもり", "Sunny, later occasionally cloudy"),
     ("雨時々止む", "Rain, occasionally stopping"),
     ("大雨", "Heavy rain"),
-    ("晴れ午後くもり", "Sunny, in the afternoon cloudy"),  # 「午後」を「後」で切らない
-    ("晴れ夜くもり", "Sunny, at night cloudy"),
-    ("くもり夕方から雨", "Cloudy, from the evening rain"),
+    ("晴れ午後くもり", "Sunny, cloudy in the afternoon"),  # 「午後」を「後」で切らない
+    ("晴れ夜くもり", "Sunny, cloudy at night"),
+    ("くもり夕方から雨", "Cloudy, rain from the evening"),
     ("雨で雷を伴う", "Rain with thunder"),
-    ("晴れ所により霧", "晴れ所により霧"),  # 表に無い語が残る文は日本語のまま（半端に訳さない）
-    ("くもり昼過ぎまで雨", "くもり昼過ぎまで雨"),
+    ("晴れ所により霧", "Sunny, fog in places"),
+    ("くもり昼過ぎまで雨", "くもり昼過ぎまで雨"),  # 表に無い語（まで）が残る文は日本語のまま（半端に訳さない）
     ("不明", "不明"),
 ])
 def test_weather_words_map_to_english(ja, en):
