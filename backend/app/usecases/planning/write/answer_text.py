@@ -17,7 +17,7 @@ from app.usecases.planning.core.gates import evening_ok
 from app.usecases.planning.core.peak import append_answer
 from app.usecases.planning.core.plan_context import PlanContext
 from app.usecases.planning.core.plan_context import active as intake_active
-from app.usecases.planning.core.plan_view import activities, title
+from app.usecases.planning.core.plan_view import activities, rain_basis, title
 from app.usecases.planning.read.date_proposals import ASK_DATE_NOTES, ASK_TIME_NOTES, day_over_is_today
 from app.usecases.planning.read.edit_parse import mentioned_activities
 from app.usecases.planning.read.matching import kana, mention_fold, mention_terms
@@ -416,7 +416,7 @@ def _made_sentences(p: PlanPayload, data: PlanningData, day: str, n: int, first_
     if first_ok:
         out.append(_made_sentence(p, data, day, n, lang))
     if p.mode == "rain":
-        out.append(tr("answer.made_rain", lang))
+        out.append(tr({"forecast": "answer.made_rain", "asked": "answer.made_rain_asked", "likely": "answer.made_rain_likely"}[rain_basis(p)], lang))
     elif not p.weather.available:
         out.append(tr("answer.made_no_forecast", lang))
     if first_ok and p.plan_state.conditions.has_car.value is False:
