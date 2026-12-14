@@ -166,7 +166,7 @@ def note_said(state, user_text: str) -> None:
         phrase = interest.evidence
         if phrase and evidence_ok(phrase, user_text):
             raw = raw_span(phrase, user_text)
-            if raw and raw != phrase:
+            if raw and raw != phrase and len(raw) <= 40:  # Interest.evidence の上限（超えると読み戻しで弾かれる）
                 interest.evidence = phrase = raw
             if phrase not in state.said:
                 state.said.append(phrase)
