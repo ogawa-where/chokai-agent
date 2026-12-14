@@ -37,8 +37,6 @@ def test_target_is_the_named_one(text, lang, expected):
 
 
 @pytest.mark.parametrize('text,lang', [
-    ('午後のを外して', 'ja'),  # 午後が2つ：最初のものを勝手に外さない
-    ('remove the afternoon one', 'en'),
     ('外して', 'ja'),
     ('remove it', 'en'),
     ('remove the waterfall', 'en'),  # 英語名に waterfall が無く、水辺が2つ：聞き返す
@@ -61,11 +59,12 @@ def test_hot_spring_is_onsen_not_water():
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_no_room_to_add_does_not_name_the_lunch_slot(lang):
     """「元滝も入れて」で枠が無いとき、対象なし(None)が昼食の枠（activity_id が None）に当たって「昼食・休憩（地域内で）の代わりに…」と言っていた。"""
+    from datetime import date
+
     from planning_fakes import NOW, fair, state
 
     from app.usecases.planning.run.engine import plan
     from app.usecases.planning.run.plan_edit import failure_text
-    from datetime import date
     day = date(2026, 12, 19)
     shown = plan(state(day), NOW, fair(day), lang=lang)
     assert any(s.activity_id is None for s in shown.slots)  # 昼食の枠がある

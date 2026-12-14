@@ -22,9 +22,9 @@ def _num(word: str) -> int:
 
 _N_JA = r"(?:\d+|[一二三四五六七八九十])"
 _KID_JA = r"子ども|子供|こども|小学生|中学生|高校生|幼児|園児|赤ちゃん|娘|息子"
-_KID_COUNT_JA = re.compile(rf"({_KID_JA})(?:たち)?(?:は|が|も)?({_N_JA})(?:人|名)")
+_KID_COUNT_JA = re.compile(rf"({_KID_JA})(?:たち)?(?:は|が|も)?({_N_JA})(?:人|名)|(子ども|子供|こども)(?:は|が|も)?(\d+)(?![\d歳才年さ])")
 _KID_ONE_JA = re.compile(r"(?:娘|息子)(?!さん)")
-_ADULT_JA = re.compile(rf"大人({_N_JA})(?:人|名)")
+_ADULT_JA = re.compile(rf"大人({_N_JA})(?:人|名)|大人(\d+)(?![\d歳才年])")
 _FRIEND_JA = re.compile(rf"(?:友人|友達|友だち|ともだち)({_N_JA})(?:人|名)")
 _SELF_JA = re.compile(r"私|僕|ぼく|わたし|自分|俺")
 _PARENTS_JA = re.compile(r"両親|祖父母|祖父|祖母|父|母")
@@ -49,13 +49,13 @@ def roster_total(text: str) -> tuple[int, int] | None:
 
 def _roster_ja(t: str) -> tuple[int, int] | None:
     t = re.sub(r"(?:小学生|中学生|高校生|幼児|園児)の(?=子ども|子供|こども)", "", t)  # 「小学生の子ども2人」の「小学生の」は修飾
-    kids = sum(_num(m[2]) for m in _KID_COUNT_JA.finditer(t))
+    kids = sum(_num(m[2] or m[4]) for m in _KID_COUNT_JA.finditer(t))
     rest = _KID_COUNT_JA.sub("", t)
     kids += len(_KID_ONE_JA.findall(rest))
     rest = _KID_ONE_JA.sub("", rest)
     if kids == 0 or re.search(_KID_JA, rest):
         return None  # 子どもがいない・人数の無い「子どもたち」「小学生と」
-    adults = sum(_num(m) for m in _ADULT_JA.findall(rest))
+    adults = sum(_num(a or b) for a, b in _ADULT_JA.findall(rest))
     rest = _ADULT_JA.sub("", rest)
     friends = sum(_num(m) for m in _FRIEND_JA.findall(rest))
     rest = _FRIEND_JA.sub("", rest)
@@ -84,6 +84,7 @@ def _roster_en(t: str) -> tuple[int, int] | None:
     rest = _KID_COUNT_EN.sub("", t)
     kids += len(_KID_SINGLE_EN.findall(rest))
     rest = _KID_SINGLE_EN.sub("", rest)
+    rest = re.sub(r"\b(?:kids?|children)\s+(?:are|aged|ages?)\b[^.]*", "", rest, flags=re.I)  # 「kids are 8 and 5」は年齢の言い直し
     if kids == 0 or re.search(rf"\b(?:{_KID_EN})\b(?![-'])", rest, re.I):
         return None
     adults = sum(_num(m) for m in _ADULT_EN.findall(rest))
