@@ -245,7 +245,7 @@ def test_pinned_chosen_card_also_names_the_value(lang):
     it = Item(start=0, span=1, act=D.activities["ACT-1002"], pinned=True)
     r = render.reason_for(it, context(["rest"]), "fair", lang=lang)
     assert r.code == "pinned" and len(r.clauses) == 2
-    assert r.clauses[1] == ("のんびりしたい、に合わせて選びました" if lang == "ja" else "Chosen for your wish to slow down and catch your breath")
+    assert r.clauses[1] == ("「のんびりしたい」というご希望に合わせて選びました" if lang == "ja" else "Chosen for your wish to slow down and catch your breath")
     assert len(render.reason_for(it, context(), "fair", lang=lang).clauses) == 1
 
 

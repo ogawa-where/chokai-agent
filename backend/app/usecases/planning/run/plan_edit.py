@@ -136,7 +136,10 @@ def failure_text(failures, shown, data, now, weather, lang):
         return ('No experience shorter than the current one fits this time window.' if en else '今の体験より短く済む体験で、今の時間に入るものは見つかりませんでした。')
     if 'no_matching_place' in reasons:
         target = next((f.get('target') for f in failures if f.get('reason') == 'no_matching_place'), None)
-        slot = next((s for s in shown.slots if s.activity_id == target), None)
+        slot = next((s for s in shown.slots if s.activity_id == target), None) if target else None  # 対象なし（追加）で、体験でない昼食の枠を拾わない
+        if not target and any(f.get('op') == 'add' for f in failures):
+            return ('There is no room to add it within the current time window and travel times.' if en
+                    else '今の時間と移動の条件では、追加できる余地がありません。')
         if slot:
             name = title(slot, data, lang)
             state = shown.plan_state
