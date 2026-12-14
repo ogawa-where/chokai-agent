@@ -63,3 +63,47 @@ def test_romaji_spelling_of_mototaki():
 def test_vague_requests_are_not_a_wish(clause):
     from app.usecases.planning.read.edit_parse import wish_word
     assert wish_word(clause) == ''
+
+
+@pytest.mark.parametrize('text,lang', [
+    ('温泉を外して鮭が見られる場所を入れて', 'ja'), ('温泉を外して鮭っぽいところを入れて', 'ja'), ('温泉を外して鮭のイベントを入れて', 'ja'),
+    ('温泉を外して、鮭に関する体験を1つ入れて', 'ja'), ('温泉を外して鮭が見たい', 'ja'), ('鮭を入れて温泉を外して', 'ja'),
+    ('remove the hot spring and add a salmon experience', 'en'), ('remove the hot spring and add a place to see salmon', 'en'),
+    ('remove the hot spring and add something salmon related', 'en'), ('add salmon and remove the hot spring', 'en'),
+])
+def test_wish_wording_is_cut_to_the_noun(text, lang):
+    ops, p, acts = edit(text, lang)
+    assert ('add', 'ACT-0905') in [(o.op, o.target) for o in ops] and 'ACT-0905' in acts and 'ACT-1001' not in acts
+
+
+@pytest.mark.parametrize('text,lang', [
+    ('温泉を外して、鮭は入れないで', 'ja'), ('温泉を外して鮭は要らない', 'ja'), ('remove the hot spring and don\'t add salmon', 'en'),
+    ('remove the hot spring, but don\'t include salmon', 'en'),
+])
+def test_unwanted_thing_is_neither_added_nor_called_not_found(text, lang):
+    ops, p, acts = edit(text, lang)
+    assert 'ACT-0905' not in acts and 'ACT-1001' not in acts and '見つかりませんでした' not in p.change_note and "couldn't find" not in p.change_note
+
+
+def test_two_wishes_are_both_read():
+    ops, _, _ = edit('温泉を外して鮭と牧場を入れて', 'ja')
+    assert [(o.op, o.target) for o in ops] == [('remove', 'ACT-1001'), ('add', 'ACT-0905'), ('add', 'ACT-0701')]
+    ops, _, _ = edit('remove the hot spring, add salmon and soba', 'en')
+    assert ('add', 'ACT-0707') in [(o.op, o.target) for o in ops]
+
+
+@pytest.mark.parametrize('word', ['雨', '熊', '湖', '卵', '食堂', '公園', 'sea', 'hotel'])
+def test_a_word_inside_another_name_or_description_is_not_a_match(word):
+    from app.usecases.planning.read.edit_parse import EditContext, wish_activities
+    ctx = EditContext(shown_ids=[], shown_titles={})
+    assert wish_activities(word, ctx, D) == [(word, None)]
+
+
+def test_named_waterfall_is_not_turned_into_any_waterfall():
+    ops, _, _ = edit('丸池様を外して、元滝を入れて', 'ja')
+    assert ('add', 'ACT-0106') in [(o.op, o.target) for o in ops]
+
+
+def test_replace_with_a_wished_noun_uses_that_experience():
+    _, p, acts = edit('温泉を鮭に変えて', 'ja')
+    assert 'ACT-0905' in acts and 'ACT-1001' not in acts

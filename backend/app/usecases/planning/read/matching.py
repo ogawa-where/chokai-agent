@@ -105,6 +105,7 @@ _KANJI_READINGS_FOLDED = dict(sorted(((fold(k), v) for k, v in _KANJI_READINGS.i
 _MENTION_GENERIC = {
     "鳥海山", "鳥海山麓", "鳥海", "日帰り", "日帰り登山", "散策", "周辺散策", "園地散策", "往復", "見学", "体験",
     "キャンプ場", "海水浴場", "道の駅", "ビジターセンター", "温泉", "湿原", "公園", "神社", "牧場", "山頂",
+    "SEA", "SUMMIT",  # 「鳥海山 SEA TO SUMMIT」の一部（sea・summit と言っただけで大会に当たらない）
 }
 
 
