@@ -237,47 +237,84 @@ def _narrow_by_kind_word(same: list[str], tags: Sequence[InterestTag], t: str, d
 
 
 _WISH_LEAD = re.compile(r'^[、,\s]*(?:その)?(?:代わりに|かわりに|あと|それと|それから|そして|また|and|then|instead,?)\s*')
-_WISH_JA = re.compile(r'^(.+?)(?:に関する|に関連する|に関わる|についての?|のような|みたいな)?(?:もの|体験|こと|場所|ところ|スポット)?(?:を|も)?(?:入れ|追加|加え|足し|組み込|お願い)')
+_COUNT_JA = r'(?:[0-9１-３一二三](?:つ|か所|ヵ所|個|件))?'
+_ADD_JA = r'(?:入れ|追加|加え|足し|組み込|お願い|見たい|見に行きたい|行きたい|体験したい)(?!ない|なくて|ず|ません|たくない)'
+_WISH_JA = re.compile(r'^(.+?)(?:に関する|に関連する|に関わる|についての?|のような|みたいな)?(?:もの|体験|こと|場所|ところ|スポット)?(?:を|も|が)?\s*' + _COUNT_JA + r'\s*' + _ADD_JA)
 _WISH_EN = re.compile(r"\b(?:add|include|put\s+in|fit\s+in)\s+(?:in\s+)?(?:(?:something|anything|an?\s+(?:experience|place|spot|activity)|one)\s+(?:about|related\s+to|with|involving|on|like)\s+|an?\s+|the\s+)?(.+?)(?:\s+(?:instead|please|too|as\s+well)\b.*)?[.!]*$")
+# 入れたくない言い方（「鮭は入れないで」「鮭は要らない」「don't add salmon」）
+_WISH_NEGATED = re.compile(r"入れ(?:ない|なくて)|要らない|いらない|不要|やめ|(?:don't|do not|dont|never|no need to|without)\b[^.]*\b(?:add|include|put)")
+# 語のまわりの言い回し（「鮭が見られる場所」「鮭っぽいところ」「a salmon experience」「something cat related」）を落とす
+_NOUN_TAIL_JA = re.compile(r'(?:[がを]?(?:見られる|見れる|見える|見学できる|体験できる|楽しめる|食べられる|行ける|遊べる)|っぽい|みたいな|のような|らしい|の?(?:イベント|体験|もの|ところ|場所|スポット|施設|アクティビティ|プログラム))+$')
+_NOUN_HEAD_EN = re.compile(r'^(?:(?:something|anything)\s+(?:about|related\s+to|with|involving|on|like)\s+)?(?:(?:an?|the|some|any|something|anything)\s+)*|^(?:places?|spots?)\s+(?:where|to|for)\s+(?:i|we|you)?\s*(?:can\s+)?(?:see|watch|view|visit|try|do|eat|enjoy)\s+(?:the\s+)?')
+_NOUN_TAIL_EN = re.compile(r'(?:\s+(?:experiences?|places?|spots?|activit(?:y|ies)|things?|stuff|related|watching|viewing|tours?))+$')
+_WISH_SPLIT = re.compile(r'\s*(?:、|,|と|や|および|＆|&|\band\b|\bplus\b)\s*')
 
 
 # 入れたいものを言っていない語（「何か」「別のもの」）
-_WISH_VAGUE = re.compile(r"何か|なにか|何でも|なんでも|別の(?:もの|体験|場所)?|ほかの(?:もの|体験|場所)?|他の(?:もの|体験|場所)?|適当(?:に|な(?:もの|体験))?|もう(?:1つ|一つ|ひとつ|1か所|一か所)|おすすめ(?:の(?:もの|体験))?|いい感じのもの|it|that|this|one|something|anything|something else|another(?: one)?|another stop|one more|a different one|(?:the )?same")
+_WISH_VAGUE = re.compile(r"何か|なにか|何でも|なんでも|別の(?:もの|体験|場所)?|ほかの(?:もの|体験|場所)?|他の(?:もの|体験|場所)?|適当(?:に|な(?:もの|体験))?|もう(?:1つ|一つ|ひとつ|1か所|一か所)?|おすすめ(?:の(?:もの|体験))?|いい感じのもの|it|that|this|one|something|anything|something else|another(?: one)?|another stop|one more|a different one|(?:the )?same|(?:something|anything)(?: fun| nice| good| interesting| different| new)?")
+
+
+def _wish_noun(word: str) -> str:
+    """入れたいものの名詞部分（言い回しを落とす）。"""
+    word = word.strip(' 、,.')
+    word = _NOUN_TAIL_JA.sub('', word) if not word.isascii() else _NOUN_TAIL_EN.sub('', _NOUN_HEAD_EN.sub('', _NOUN_HEAD_EN.sub('', word))).strip()
+    return word.strip(' 、,.')
 
 
 def wish_word(clause: str) -> str:
-    """「鮭に関するものを入れて」「add something about salmon instead」の、入れたいものの語（読めなければ空）。"""
+    """「鮭に関するものを入れて」「add something about salmon instead」の、入れたいものの語（読めなければ・入れたくないなら空）。"""
     t = _WISH_LEAD.sub('', _norm(clause).strip())
+    if _WISH_NEGATED.search(t):
+        return ''
     m = _WISH_JA.search(t) or _WISH_EN.search(t)
-    word = m[1].strip(' 、,.') if m else ''
+    if not m or _WISH_VAGUE.fullmatch(m[1].strip()):
+        return ''
+    word = _wish_noun(m[1])
     return '' if _WISH_VAGUE.fullmatch(word) else word
 
 
-def wish_activity(word: str, ctx: EditContext, data) -> str | None:
-    """入れたいものの語から、体験を1つに決める。名前・別名・ローマ字（mentions）、なければ名前・種類・別名、さらに説明の順で、
-    その段で1件に決まるときだけ。決まらなければ None。"""
+def wish_noun(phrase: str) -> str:
+    """「温泉を鮭に変えて」の「鮭」のように、動詞の無い名詞句から入れたいものの語（読めなければ空）。"""
+    word = _wish_noun(_norm(phrase).strip())
+    return '' if _WISH_VAGUE.fullmatch(word) else word
+
+
+def _wish_one(word: str, ctx: EditContext, data) -> str | None:
+    """語1つから体験を1つに決める。名前・別名・ローマ字（mentions）、なければ名前・種類の順で、1件に決まるときだけ。
+    説明文では照合しない（「雨水」「熊野神社」「旧西村食堂」のような、ついでに出た語で無関係な体験を入れてしまうため）。"""
     names = mentions(word, data, ctx)
     if names:
         return names[0]
     w = kana(mention_fold(word)).strip()
-    if not w:
+    if len(w) < 2:  # 1字（雨・湖・熊）は他の語の一部に当たりやすい
         return None
     ascii_word = w.isascii()
     pattern = re.compile(r'\b' + re.escape(w) + r's?\b') if ascii_word else None
 
-    def tier(aid: str) -> int:
+    def hit(aid: str) -> bool:
         act = data.activities[aid]
-        heads = kana(mention_fold(' '.join([act.name('ja'), str(act.raw.get('subcategory') or ''), *(act.raw.get('aliases') or [])])))
-        if (pattern.search(act.name('en').lower()) if pattern else w in heads):
-            return 1
-        summary = kana(mention_fold(str((act.raw.get('summary') or {}).get('ja') or '')))
-        return 2 if not ascii_word and w in summary else 0
-    ranked = {aid: tier(aid) for aid in data.activities}
-    for level in (1, 2):
-        found = [aid for aid, v in ranked.items() if v == level]
-        if found:
-            return found[0] if len(found) == 1 else None
-    return None
+        if pattern:  # 英語名の（運営者名）と大文字の固有名（SEA TO SUMMIT）は、語の意味ではないので見ない
+            return bool(pattern.search(re.sub(r'\([^)]*\)|\b[A-Z]{3,}\b', ' ', act.name('en')).lower()))
+        return w in kana(mention_fold(act.name('ja') + ' ' + str(act.raw.get('subcategory') or '')))  # 別名は mentions が見る（道路名の別名に「公園」が入る）
+    found = [aid for aid in data.activities if hit(aid)]
+    return found[0] if len(found) == 1 else None
+
+
+def wish_activities(word: str, ctx: EditContext, data) -> list[tuple[str, str | None]]:
+    """入れたい語から（語, 体験ID。決まらなければ None）の一覧。「鮭と牧場」「salmon and a waterfall」は語ごとに。
+    全部は決まらず、全体なら名前に当たるとき（「ジオガイドと歩く滝めぐり」）は全体で見る。"""
+    parts = [_wish_noun(p) for p in _WISH_SPLIT.split(word)] if _WISH_SPLIT.search(word) else [word]
+    parts = [p for p in parts if p and not _WISH_VAGUE.fullmatch(p)] or [word]
+    found = [(p, _wish_one(p, ctx, data)) for p in parts]
+    if len(parts) > 1 and any(aid is None for _, aid in found):
+        whole = mentions(word, data, ctx)
+        if len(whole) == 1:
+            return [(word, whole[0])]
+    out: list[tuple[str, str | None]] = []
+    for p, aid in found:
+        if aid is None or aid not in {a for _, a in out}:
+            out.append((p, aid))
+    return out
 
 
 def edit_target(t: str, ctx: EditContext, data) -> str | None:
@@ -356,8 +393,12 @@ def _text_edit(t: str, ctx: EditContext, data) -> EditSpec | None:
         if old_id not in ctx.shown_ids:
             return None
         names = mentions(new, data, ctx)
-        return EditSpec(op='replace', target=old_id, with_id=names[0] if names else None,
-                        tags=[] if names else mentioned_tags(new))
+        tags = [] if names else mentioned_tags(new)
+        if not names and not tags:  # 「温泉を鮭に変えて」：種類ではなく、語から体験を1つに決める
+            noun = wish_word(new) or wish_noun(new)
+            names = [aid for _, aid in wish_activities(noun, ctx, data) if aid] if noun else []
+            names = names if len(names) == 1 else []
+        return EditSpec(op='replace', target=old_id, with_id=names[0] if names else None, tags=tags)
     if re.search(r'外して|なしで|やめて|入れなくて(?:いい|よい)|\b(?:remove|drop|skip|take out)\b', t):
         return EditSpec(op='remove', target=target) if target in ctx.shown_ids else None
     if re.search(_MOVE + r'|\bmove\b', t):
