@@ -146,6 +146,8 @@ def safety_mentions(user_text: str) -> dict[str, tuple[object, str]]:
                 continue
             if key == "party_size" and COMPANIONS.search(t):
                 break
+            if key == "party_size" and any(c.start() <= m.start() < c.end() for c in CHILD_COUNT_JA.finditer(t)):
+                continue  # 「小学生1人で」は子どもの人数で、ひとりで行く意味ではない
             out[key] = (value, m.group(0))
             break
     for key, value, pat in _SAFETY_WORDS_EN:
