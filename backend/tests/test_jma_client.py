@@ -386,3 +386,16 @@ def test_settings_defaults():
 def test_warning_item_schema_rejects_unknown_level():
     with pytest.raises(ValueError):
         WarningItem(municipality="にかほ市", kind="大雨", level="danger", name="x")
+
+
+def test_weather_table_covers_every_jma_code():
+    """気象庁の天気予報ページの全 118 コードを持つ。抜けるとフォールバックで別の天気になる（206 は「くもり一時雨か雪」）。"""
+    from app.clients.jma_client import _WEATHER_TEXT, weather_text_for
+    assert len(_WEATHER_TEXT) >= 118
+    assert weather_text_for('206') == 'くもり一時雨か雪'
+    assert weather_text_for('308') == '雨で暴風を伴う'  # 大雨は 306
+    assert weather_text_for('306') == '大雨'
+    assert weather_text_for('406') == '風雪強い'  # 大雪は 405
+    assert weather_text_for('405') == '大雪'
+    for code, text in _WEATHER_TEXT.items():
+        assert text and '晴' not in text.replace('晴れ', '') and '曇' not in text, code
