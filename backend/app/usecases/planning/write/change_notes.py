@@ -118,6 +118,9 @@ def logistics_note(before, after, keys, data, lang='ja'):
             notes.append(f'Departure set to {departure}.' if en else f'出発を{departure}にしました。')
         elif key == 'end_time':
             notes.append(f'The day ends at {finish}.' if en else f'終わりを{finish}にしました。')
+    lunch = lambda p: next((s for s in p.slots if s.lunch), None)
+    b, a = lunch(before), lunch(after)
+    lunch_dropped = bool(b and not a)
     old = {s.activity_id: s for s in before.slots if s.activity_id}
     new = {s.activity_id: s for s in after.slots if s.activity_id}
     removed = [title(s, data, lang) for aid, s in old.items() if aid not in new]
@@ -137,10 +140,10 @@ def logistics_note(before, after, keys, data, lang='ja'):
         if moved:
             names = (join_en if en else '、'.join)(f'{title(s, data, lang)} at {s.start}' if en else f'{title(s, data, lang)}が{s.start}' for s in moved)
             notes.append((f'The remaining stops are {names}.' if removed else f'The stops are {names}.' if added else f'The itinerary stays the same, with {names}.') if en else (f'残りは、{names}になります。' if removed else f'体験の時刻は、{names}になります。' if added else f'行程は同じで、{names}になります。'))
-        elif not removed and not added:
+        elif not removed and not added and not lunch_dropped:
             notes.append('The itinerary and times stay the same.' if en else '行程も時刻もそのままです。')
-    lunch = lambda p: next((s for s in p.slots if s.lunch), None)
-    b, a = lunch(before), lunch(after)
+    if lunch_dropped and b:
+        notes.append(f'{b.title} (lunch) no longer fits the new time window, so I removed it.' if en else f'お昼の{b.title}は新しい時間に入らないので外しました。')
     if a and (not b or a.lunch != b.lunch):
         notes.append(f'Lunch is at {a.title}.' if en else f'お昼は{a.title}にしました。')
     if after.return_leg and not return_said and (not before.return_leg or before.return_leg.time != after.return_leg.time):
