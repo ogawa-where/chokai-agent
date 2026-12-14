@@ -219,6 +219,63 @@ def _slot_reference(t: str, ctx: EditContext) -> str | None:
     return None
 
 
+_EN_KIND_JA = {'waterfall': '滝', 'lake': '湖', 'sea': '海', 'coast': '海', 'shrine': '神社', 'temple': '寺'}
+
+
+def _narrow_by_kind_word(same: list[str], tags: Sequence[str], t: str, data) -> list[str]:
+    """言った語が名前・種類（subcategory・別名）に入っている体験が1つだけならそれに絞る。英語は名前か、対応する日本語の語で見る。"""
+    text = _norm(t)
+    words = [m[0] for tag in tags for m in [re.search(INTEREST_WORDS[tag][0] + r'|\b(?:' + INTEREST_WORDS[tag][1] + r')s?\b', text)] if m]
+
+    def hit(aid: str) -> bool:
+        act = data.activities[aid]
+        ja = ' '.join([act.name('ja'), str(act.raw.get('subcategory') or ''), *(act.raw.get('aliases') or [])])
+        en = act.name('en').lower()
+        return any(w in ja or w.lower() in en or _EN_KIND_JA.get(w.lower().rstrip('s'), '\0') in ja for w in words)
+    named = [aid for aid in same if hit(aid)]
+    return named if len(named) == 1 else same
+
+
+_WISH_LEAD = re.compile(r'^[、,\s]*(?:その)?(?:代わりに|かわりに|あと|それと|それから|そして|また|and|then|instead,?)\s*')
+_WISH_JA = re.compile(r'^(.+?)(?:に関する|に関連する|に関わる|についての?|のような|みたいな)?(?:もの|体験|こと|場所|ところ|スポット)?(?:を|も)?(?:入れ|追加|加え|足し|組み込|お願い)')
+_WISH_EN = re.compile(r"\b(?:add|include|put\s+in|fit\s+in)\s+(?:in\s+)?(?:(?:something|anything|an?\s+(?:experience|place|spot|activity)|one)\s+(?:about|related\s+to|with|involving|on|like)\s+|an?\s+|the\s+)?(.+?)(?:\s+(?:instead|please|too|as\s+well)\b.*)?[.!]*$")
+
+
+def wish_word(clause: str) -> str:
+    """「鮭に関するものを入れて」「add something about salmon instead」の、入れたいものの語（読めなければ空）。"""
+    t = _WISH_LEAD.sub('', _norm(clause).strip())
+    m = _WISH_JA.search(t) or _WISH_EN.search(t)
+    word = m[1].strip(' 、,.') if m else ''
+    return '' if word in ('', 'it', 'that', 'this', 'one') else word
+
+
+def wish_activity(word: str, ctx: EditContext, data) -> str | None:
+    """入れたいものの語から、体験を1つに決める。名前・別名・ローマ字（mentions）、なければ名前・種類・別名、さらに説明の順で、
+    その段で1件に決まるときだけ。決まらなければ None。"""
+    names = mentions(word, data, ctx)
+    if names:
+        return names[0]
+    w = kana(mention_fold(word)).strip()
+    if not w:
+        return None
+    ascii_word = w.isascii()
+    pattern = re.compile(r'\b' + re.escape(w) + r's?\b') if ascii_word else None
+
+    def tier(aid: str) -> int:
+        act = data.activities[aid]
+        heads = kana(mention_fold(' '.join([act.name('ja'), str(act.raw.get('subcategory') or ''), *(act.raw.get('aliases') or [])])))
+        if (pattern.search(act.name('en').lower()) if pattern else w in heads):
+            return 1
+        summary = kana(mention_fold(str((act.raw.get('summary') or {}).get('ja') or '')))
+        return 2 if not ascii_word and w in summary else 0
+    ranked = {aid: tier(aid) for aid in data.activities}
+    for level in (1, 2):
+        found = [aid for aid, v in ranked.items() if v == level]
+        if found:
+            return found[0] if len(found) == 1 else None
+    return None
+
+
 def edit_target(t: str, ctx: EditContext, data) -> str | None:
     if ctx.shown_ids and re.search(r'最後の(?:場所|体験|立ち寄り)|\blast stop\b', t):
         return ctx.shown_ids[-1]
@@ -248,10 +305,7 @@ def edit_target(t: str, ctx: EditContext, data) -> str | None:
         return resolve_reference(t, ctx, data, tags)
     same = [aid for aid in ctx.shown_ids if aid in data.activities and tags and _matches(data.activities[aid], tags)]
     if len(same) > 1:
-        # 同じ種類が複数でも、言った語（滝・waterfall）が名前に入っているものが1つならそれ
-        words = [m[0] for tag in tags for m in [re.search(INTEREST_WORDS[tag][0] + r'|\b(?:' + INTEREST_WORDS[tag][1] + r')s?\b', _norm(t))] if m]
-        named = [aid for aid in same if any(w in _norm(data.activities[aid].name('ja') + ' ' + data.activities[aid].name('en')) for w in words)]
-        same = named if len(named) == 1 else same
+        same = _narrow_by_kind_word(same, tags, t, data)  # 同じ種類が複数でも、言った語（滝・waterfall）に当たるものが1つならそれ
     return same[0] if len(same) == 1 else None  # 同じ種類が複数あるときは決められない（最初のものを外さず、聞き返す）
 
 
