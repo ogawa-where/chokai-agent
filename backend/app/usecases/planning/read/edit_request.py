@@ -21,7 +21,7 @@ from app.usecases.planning.read.edit_parse import (
     mentioned_tags,
     mentions,
     parse_edit,
-    wish_activity,
+    wish_activities,
     wish_word,
 )
 from app.usecases.planning.read.request_kind import lunch_request
@@ -29,8 +29,10 @@ from app.usecases.question_intent import topic
 
 # count_morning / count_afternoon の「morning」「afternoon」部分（一日の形の件数の指定）
 # 発話を節に分ける（外して／各操作の動詞の前の読点）
-SENTENCES = r'[。．!?！？;；、,]|(?<=\.)(?=\s)|\b(?:but|and)\b'
-CLAUSES = r'[。;；]|(?<=外して)[、 ]*|(?:、|,|\band\b)(?=\s*(?:remove|add|move|replace|keep))'
+# 「and」は次に操作の語が続くときだけ切る（「add salmon and a waterfall」の「a waterfall」は入れたい物の続き）
+_NEXT_OP = r'(?:then\s+)?(?:please\s+)?(?:don.?t|do not|never|no|not|remove|add|drop|skip|move|replace|swap|keep|include|put|make|extend|shorten|start|end|finish|leave|take|change|switch|fit|stay|go|visit|i|let|can|could|also|have)\b'
+SENTENCES = rf'[。．!?！？;；、,]|(?<=\.)(?=\s)|\bbut\b|\band\b(?=\s+{_NEXT_OP})'
+CLAUSES = r'[。;；]|(?<=外して)[、 ]*|(?<=入れて)(?=.*(?:外して|はずして|消して|削って|抜いて|除いて|やめて))|(?:、|,|\band\b)(?=\s*(?:remove|add|move|replace|keep))'
 COUNT_PERIODS: dict[str, Literal['morning', 'afternoon']] = {'morning': 'morning', 'afternoon': 'afternoon'}
 
 OpName = Literal['add', 'remove', 'replace', 'move', 'set_start', 'set_end', 'extend_evening', 'more', 'fewer', 'set_lunch', 'keep_only']
@@ -143,14 +145,10 @@ def _ops_clauses_and_special(r: _OpsRun) -> Any:
     clauses = [c.strip() for c in re.split(SENTENCES, text) if c.strip()]
     if len(clauses) > 1 and (sum(explicit_operation(c) for c in clauses) >= 2
                              or re.search(r'[。．!?！？;；]|(?<=\.)(?=\s)', text)):
-        combined = []
+        combined: list[PlanEditOp] = []
         for clause in clauses:
-            found = ops_from_text(clause, turn)
-            if not found and any(o.op == 'remove' for o in combined):
-                found = _wished_add(clause, turn, data, shown)  # 「温泉を外して、鮭を入れて」の後半
-            for op in found:
-                if op not in combined:
-                    combined.append(op)
+            combined.extend(op for op in ops_from_text(clause, turn) if op not in combined)
+        _add_wishes(clauses, combined, turn, data, shown)  # 「温泉を外して、鮭を入れて」「鮭を入れて、温泉を外して」の入れる側
         if combined:
             return combined
     req = boundary_request(text, data)
@@ -168,7 +166,8 @@ def _ops_clauses_and_special(r: _OpsRun) -> Any:
     gone = absent_kind_removal(text, shown, data)
     if gone:
         return [PlanEditOp(op='remove', kind=','.join(gone))]
-    if re.search(r'滝|\b(?:waterfalls?|falls)\b', text) and re.search(r'足|追加|入れ|\b(?:add|include)\b', text):
+    named_new = [a for a in mentioned_activities(text, data) if a not in activities(shown)]  # 「元滝を入れて」は滝の種類ではなく、その体験
+    if re.search(r'滝|\b(?:waterfalls?|falls)\b', text) and re.search(r'足|追加|入れ|\b(?:add|include)\b', text) and not named_new:
         return [PlanEditOp(op='add', kind='waterfall')]
     if topic(text, 'light_meal') and re.search(r'お昼|昼食|昼は|ランチ|軽食|lunch', text):
         return [PlanEditOp(op='set_lunch', kind='light')]
@@ -275,13 +274,11 @@ def _ops_conditions(r: _OpsRun) -> Any:
         if spec is None and any(o.op == 'remove' for o in out) and mentioned_tags(clause) and re.search(r'[123１２３]つ|[123１２３]か所|足して|追加', clause):
             count = re.search(r'[123１２３]', clause)
             out.append(PlanEditOp(op='add', kind=','.join(mentioned_tags(clause)), count=int(count.group()) if count else 1))
-        if spec is None and any(o.op == 'remove' for o in out) and not mentioned_tags(clause):
-            # 「温泉を外して鮭に関するものを入れて」の後半：候補から1つに決まるなら入れる（決まらないときは unmatched_wishes が言う）
-            out.extend(_wished_add(clause, turn, data, shown))
         if spec and not (spec.op in ('extend', 'shorten', 'add_one') and any(o.op in ('fewer', 'more', 'extend_evening', 'set_start', 'set_end') for o in out)):
             op = from_spec(spec)
             if op not in out:
                 out.append(op)
+    _add_wishes(re.split(CLAUSES, text), out, turn, data, shown)  # 「温泉を外して鮭に関するものを入れて」の入れる側：候補から1つに決まるなら入れる（決まらないときは unmatched_wishes が言う）
     if not out and re.search(r'外して|なしで|やめて|\b(?:remove|drop|skip|take out)\b', text):
         # プランに無い場所を外す依頼は、会話の間は入れない扱いにする。
         absent = [a for a in mentioned_activities(text, data) if a not in activities(shown)]
@@ -330,8 +327,16 @@ def _wished_add(clause: str, turn, data, shown) -> list[PlanEditOp]:
     word = wish_word(clause)
     if not word or mentioned_tags(clause):
         return []
-    aid = wish_activity(word, edit_context(shown, turn), data)
-    return [PlanEditOp(op='add', target=aid)] if aid and aid not in activities(shown) else []
+    placed = activities(shown)
+    return [PlanEditOp(op='add', target=aid) for _, aid in wish_activities(word, edit_context(shown, turn), data) if aid and aid not in placed]
+
+
+def _add_wishes(clauses, ops: list[PlanEditOp], turn, data, shown) -> None:
+    """外す操作があるとき、各節の「◯◯を入れて」から決めた追加を足す（同じ体験の追加が既にあれば足さない）。"""
+    if any(o.op == 'remove' for o in ops):
+        for clause in clauses:
+            added = {o.target for o in ops if o.op == 'add'}
+            ops.extend(op for op in _wished_add(clause, turn, data, shown) if op.target not in added)
 
 
 def unmatched_wishes(text: str, ops: list[PlanEditOp], turn, shown, data) -> list[tuple[str, str]]:
@@ -346,11 +351,8 @@ def unmatched_wishes(text: str, ops: list[PlanEditOp], turn, shown, data) -> lis
     for sentence in re.split(SENTENCES, folded):
         for clause in re.split(CLAUSES, sentence):
             word = wish_word(clause)
-            if not word or mentioned_tags(clause) or parse_edit(clause, ctx, data, turn.lang) is not None:
+            if not word or mentioned_tags(clause):
                 continue
-            aid = wish_activity(word, ctx, data)
-            if aid is None:
-                out.append(('missing', word))
-            else:
-                out.append(('present' if aid in ctx.shown_ids else 'wished', aid))
+            for part, aid in wish_activities(word, ctx, data):
+                out.append(('missing', part) if aid is None else ('present' if aid in ctx.shown_ids else 'wished', aid))
     return out
