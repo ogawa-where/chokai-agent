@@ -268,7 +268,7 @@
   "decisions": [
    {
     "key": "weather",
-    "text": "Retrieved the JMA forecast for Fri, Jan 29: Sunny / 10% chance of rain. Rain is not forecast, so I proceed as planned"
+    "text": "Retrieved the JMA forecast for Fri, Jan 29: Sunny / 10% chance of rain. No steady rain is forecast, so I proceed as planned"
    },
    {
     "key": "safety",
@@ -3665,7 +3665,7 @@
   "decisions": [
    {
     "key": "weather",
-    "text": "Retrieved the JMA forecast for Wed, May 19: Sunny / 10% chance of rain. Rain is not forecast, so I proceed as planned"
+    "text": "Retrieved the JMA forecast for Wed, May 19: Sunny / 10% chance of rain. No steady rain is forecast, so I proceed as planned"
    },
    {
     "key": "safety",
@@ -5817,7 +5817,7 @@
   "decisions": [
    {
     "key": "weather",
-    "text": "3月10日（水）の予報を気象庁から取りました：晴れ・降水確率10%。雨の予報ではないので、そのまま組みます"
+    "text": "3月10日（水）の予報を気象庁から取りました：晴れ・降水確率10%。本降りの雨の予報ではないので、そのまま組みます"
    },
    {
     "key": "safety",
@@ -6459,7 +6459,7 @@
   "decisions": [
    {
     "key": "weather",
-    "text": "12月10日（木）の予報を気象庁から取りました：晴れ・降水確率10%。雨の予報ではないので、そのまま組みます"
+    "text": "12月10日（木）の予報を気象庁から取りました：晴れ・降水確率10%。本降りの雨の予報ではないので、そのまま組みます"
    },
    {
     "key": "safety",
@@ -8941,7 +8941,7 @@
   "decisions": [
    {
     "key": "weather",
-    "text": "1月29日（金）の予報を気象庁から取りました：晴れ・降水確率10%。雨の予報ではないので、そのまま組みます"
+    "text": "1月29日（金）の予報を気象庁から取りました：晴れ・降水確率10%。本降りの雨の予報ではないので、そのまま組みます"
    },
    {
     "key": "safety",
@@ -10457,7 +10457,7 @@
   "decisions": [
    {
     "key": "weather",
-    "text": "10月29日（木）の予報を気象庁から取りました：晴れ・降水確率10%。雨の予報ではないので、そのまま組みます"
+    "text": "10月29日（木）の予報を気象庁から取りました：晴れ・降水確率10%。本降りの雨の予報ではないので、そのまま組みます"
    },
    {
     "key": "safety",
@@ -12313,7 +12313,7 @@
   "decisions": [
    {
     "key": "weather",
-    "text": "10月29日（木）の予報を気象庁から取りました：晴れ・降水確率10%。雨の予報ではないので、そのまま組みます"
+    "text": "10月29日（木）の予報を気象庁から取りました：晴れ・降水確率10%。本降りの雨の予報ではないので、そのまま組みます"
    },
    {
     "key": "safety",
@@ -13163,7 +13163,7 @@
   "decisions": [
    {
     "key": "weather",
-    "text": "10月29日（木）の予報を気象庁から取りました：晴れ・降水確率10%。雨の予報ではないので、そのまま組みます"
+    "text": "10月29日（木）の予報を気象庁から取りました：晴れ・降水確率10%。本降りの雨の予報ではないので、そのまま組みます"
    },
    {
     "key": "safety",
