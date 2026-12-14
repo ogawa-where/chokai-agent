@@ -938,29 +938,107 @@ def _data_en(kind: str, s: str) -> str:
     return _quote(s or "")
 
 
-# 気象庁の天気の文の語（英語の前提の1行「天気」だけ。計画6 Task 4。日本語の文は変えない）。
-# 文の頭から、表の語だけで切り分ける（長い語が先。「午後」を「後」で切らない）。表の語で切り分け
-# られない字が残ったら、英語にせず日本語の文のまま返す（「午 later」のような半端な訳を出さない。T6）。
-# つなぎの語（時々・後・一時・時刻…）の前に「, 」を入れる
-_WX_WORDS = {
-    "晴れ": "sunny", "晴": "sunny", "くもり": "cloudy", "曇り": "cloudy", "曇": "cloudy",
-    "大雨": "heavy rain", "大雪": "heavy snow", "暴風雪": "snowstorm", "雨": "rain", "雪": "snow",
-    "みぞれ": "sleet", "雷を伴い": "with thunder", "雷を伴う": "with thunder", "で雷を伴う": "with thunder",
-    "雷": "thunder", "激しく降る": "(heavy)", "強く降る": "(heavy)", "止む": "stopping",
+# 気象庁の天気の文（「晴れ時々くもり」「雨後くもり」）の英訳。日本語の文は変えない。
+# 文を語に切り分け（長い語が先）、文法の形で組み立てる。形は次のとおり。
+#   空（sky）＋時々・一時＋降水  → "Sunny with occasional rain" / "Cloudy with brief snow"
+#   それ以外の時々・一時・時刻   → "Rain, occasionally sunny" / "Sunny, rain at night" / "Snow, briefly heavy"
+#   後・のち                     → "Rain, later sunny"（「朝の内雨後晴れ」は "Rain in the morning, later sunny"）
+# 表の語で切り分けられない字が残ったら、英語にせず日本語の文のまま返す（半端な訳を出さない）。
+_WX_SKY = {"晴れ": "sunny", "晴": "sunny", "くもり": "cloudy", "曇り": "cloudy", "曇": "cloudy"}
+_WX_COND = {
+    **{k: (v, "sky") for k, v in _WX_SKY.items()},
+    "大雨": ("heavy rain", "precip"), "大雪": ("heavy snow", "precip"), "暴風雪": ("snowstorm", "precip"),
+    "雷雨": ("thunderstorms", "precip"), "霧雨": ("drizzle", "precip"), "みぞれ": ("sleet", "precip"),
+    "雨": ("rain", "precip"), "雪": ("snow", "precip"), "雷": ("thunder", "precip"), "霧": ("fog", "other"),
+    "風雪強い": ("strong winds and snow", "precip"), "止む": ("stopping", "other"), "強く降る": ("heavy", "other"),
+    "激しく降る": ("heavy", "other"),
 }
-_WX_TIMES = {
-    "夜": "at night", "夜遅く": "late at night", "朝": "in the morning", "昼前": "before noon",
-    "昼過ぎ": "in the afternoon", "午前": "in the morning", "午後": "in the afternoon",
-    "夕方": "in the evening", "明け方": "at dawn", "日中": "during the day",
+_WX_TIME = {
+    "朝の内": "in the morning", "朝夕": "in the morning and evening", "朝晩": "in the morning and evening",
+    "朝": "in the morning", "午前": "in the morning", "昼前": "before noon", "昼頃": "around noon", "昼過ぎ": "in the afternoon",
+    "午後": "in the afternoon", "夕方": "in the evening", "夜遅く": "late at night", "夜のはじめ頃": "in the early evening",
+    "夜": "at night", "明け方": "at dawn", "未明": "before dawn", "日中": "during the day",
+    "山沿い": "in the mountains", "海上海岸": "over the sea and coast", "所により": "in places",
 }
-_WX_LINKS = {
-    "時々": "occasionally", "一時": "briefly", "後": "later", "のち": "later", "所により": "locally",
-    **_WX_TIMES,
-    # 「夕方から雨」：時刻＋から
-    **{f"{k}から": "from " + v.removeprefix("at ").removeprefix("in ").removeprefix("during ")
-       for k, v in _WX_TIMES.items()},
-}
-_WX_KEYS = sorted({**_WX_WORDS, **_WX_LINKS}, key=len, reverse=True)
+_WX_ATT = {"で雷を伴い": "thunder", "で雷を伴う": "thunder", "雷を伴い": "thunder", "雷を伴う": "thunder",
+           "で暴風を伴う": "violent winds", "で暴風を伴い": "violent winds"}
+_WX_LINK = {"時々": "occasional", "一時": "brief"}
+_WX_LATER = ("後", "のち")
+_WX_TOKENS = sorted([*_WX_COND, *_WX_TIME, *_WX_ATT, *_WX_LINK, *_WX_LATER, "から", "か", "は"], key=len, reverse=True)
+
+
+def _wx_tokens(text: str) -> list[str] | None:
+    out, i = [], 0
+    while i < len(text):
+        key = next((k for k in _WX_TOKENS if text.startswith(k, i)), None)
+        if key is None:
+            return None
+        out.append(key)
+        i += len(key)
+    return out
+
+
+def _wx_from(time: str) -> str:
+    """「夕方から」→ "from the evening"、「昼頃から」→ "from around noon"、「夜から」→ "from night"。"""
+    return "from " + (time if time.startswith("around ") else time.replace("in the ", "the ", 1).removeprefix("at "))
+
+
+def _wx_clause(tokens: list[str]) -> str | None:
+    """「後」で切った1つの部分を英語に。"""
+    time_before = ""
+    i = 0
+    lead = ""
+    if tokens and tokens[0] in _WX_LINK:  # 「晴れ後時々くもり」の「時々くもり」
+        lead = _WX_LINK[tokens[0]]
+        i = 1
+    while i < len(tokens) and tokens[i] in _WX_TIME:  # 先頭の時刻は「Rain in the morning」の形で主の語に付ける
+        time_before = _WX_TIME[tokens[i]]
+        i += 1
+    if i >= len(tokens) or tokens[i] not in _WX_COND:
+        return None
+    groups: list[dict] = []  # 主と、時々・一時などの足し
+    link = ""
+    time = ""
+    from_ = False
+    while i < len(tokens):
+        tok = tokens[i]
+        if tok in _WX_COND:
+            text, kind = _WX_COND[tok]
+            if i + 1 < len(tokens) and tokens[i + 1] == "か" and i + 2 < len(tokens) and tokens[i + 2] in _WX_COND:
+                text += " or " + _WX_COND[tokens[i + 2]][0]  # 「雨か雪」「霧か霧雨」
+                i += 2
+            groups.append({"text": text, "kind": kind, "link": link, "time": time, "from": from_})
+            link, time, from_ = "", "", False
+        elif tok in _WX_ATT and groups:
+            groups[-1]["text"] += (" and " if " with " in groups[-1]["text"] else " with ") + _WX_ATT[tok]
+        elif tok in _WX_LINK:
+            link = _WX_LINK[tok]
+        elif tok in _WX_TIME:
+            time = _WX_TIME[tok]
+        elif tok == "から":
+            from_ = True
+        elif tok != "は":
+            return None
+        i += 1
+    if link or time or from_ or not groups:
+        return None
+    first = groups[0]
+    if lead:
+        first["text"] = (lead + " " + first["text"]) if first["kind"] == "precip" else ("occasionally " if lead == "occasional" else "briefly ") + first["text"]
+    main = first["text"] + (" " + time_before if time_before else "")
+    sky_main = groups[0]["kind"] == "sky"
+    for g in groups[1:]:
+        when = (" " + (_wx_from(g["time"]) if g["from"] else g["time"])) if g["time"] else ""
+        word = g["text"]
+        if g["link"] and sky_main and g["kind"] == "precip":
+            main += f" with {g['link']} {word.replace(' with ', ' and ')}{when}"
+        elif g["link"]:
+            main += f", {'occasionally' if g['link'] == 'occasional' else 'briefly'} {word}{when}"
+        elif sky_main and g["kind"] == "precip" and not g["time"]:
+            main += f", {word}"
+        else:
+            main += f", {word}{when}"
+    return main
 
 
 def weather_text(text: str, lang: str = "ja") -> str:
@@ -970,19 +1048,22 @@ def weather_text(text: str, lang: str = "ja") -> str:
     """
     if lang != "en" or not text:
         return text
-    words: list[tuple[str, bool]] = []  # (語, つなぎの語か)
-    i = 0
-    while i < len(text):
-        key = next((k for k in _WX_KEYS if text.startswith(k, i)), None)
-        if key is None:
-            return text
-        words.append((_WX_LINKS[key], True) if key in _WX_LINKS else (_WX_WORDS[key], False))
-        i += len(key)
-    s, prev_link = "", True
-    for w, link in words:
-        s += w if not s else (", " if link and not prev_link else " ") + w
-        prev_link = link
-    return s[:1].upper() + s[1:]
+    tokens = _wx_tokens(text)
+    if not tokens:
+        return text
+    parts, current = [], []
+    for tok in tokens:
+        if tok in _WX_LATER:
+            parts.append(current)
+            current = []
+        else:
+            current.append(tok)
+    parts.append(current)
+    clauses = [_wx_clause(p) for p in parts]
+    if any(c is None for c in clauses):
+        return text
+    joined = ", later ".join(c for c in clauses if c)
+    return joined[:1].upper() + joined[1:]
 
 
 def msg_text(key: str, args: tuple = (), lang: str = "ja", **extra) -> str:
@@ -1112,6 +1193,7 @@ T.update(_kv({
     "experience.reason.rain_snow": ("雪の予報の", "snow is forecast"),
     "experience.reason.rain_likely": ("降水確率が高く雨になりそうな", "rain looks likely"),
     "experience.reason.rain_asked": ("雨の日向けにするご希望の", "you asked for a rainy-day plan"),
+    "experience.reason.season_edge": ("例年の期間の境目に近く、今年の日程が分からない", "it is near the edge of its usual season and this year's dates are not known"),
     "experience.reason.season": ("期間外の", "it is outside its season"),
     "experience.reason.closed": ("休みの", "it is closed"),
     "change.day.pace": ("一日のペースを変えました。", "Updated the pace of the day."),
