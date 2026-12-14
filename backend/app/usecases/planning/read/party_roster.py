@@ -28,14 +28,18 @@ _ADULT_JA = re.compile(rf"大人({_N_JA})(?:人|名)|大人(\d+)(?![\d歳才年]
 _FRIEND_JA = re.compile(rf"(?:友人|友達|友だち|ともだち)({_N_JA})(?:人|名)")
 _SELF_JA = re.compile(r"私|僕|ぼく|わたし|自分|俺")
 _PARENTS_JA = re.compile(r"両親|祖父母|祖父|祖母|父|母")
-_UNSURE_JA = re.compile(r"孫|兄弟|姉妹|きょうだい|兄|姉|弟|妹|嫁|婿|旦那|主人|彼氏|彼女|同僚|仲間|友人|友達|友だち|ともだち|親|姪|甥|義|叔|伯|おじ|おば|じい|ばあ|じじ|ばば|ジイ|バア|ママ|パパ|カップル|知人|先輩|後輩|上司|先生|グループ|家族|一家|世代|全員|みんな|皆|ほか|他|など")
+_UNSURE_JA = re.compile(r"孫|兄弟|姉妹|きょうだい|兄|姉|弟|妹|嫁|婿|旦那|主人|彼氏|彼女|同僚|仲間|友人|友達|友だち|ともだち|親|姪|甥|義|叔|伯|おじ|おば|じい|ばあ|じじ|ばば|ジイ|バア|ママ|パパ|カップル|知人|先輩|後輩|上司|先生|グループ|家族|一家|世代|全員|みんな|皆|ほか|他|など|近所|隣|知り合い|お友|同級生|親戚|いとこ|従兄|従姉|組")
 # 続柄が誰の・誰が来ないか決められない言い方（「息子夫婦」「妻の母」「妻は来ない」「子ども2人は留守番」）
 _AMBIGUOUS_JA = re.compile(
     r"(?:息子|娘|子ども|子供|孫|兄|姉|弟|妹|友人|友達)夫婦"
     r"|(?:[妻夫私僕]|子ども|子供|娘|息子|孫)の(?:両親|母|父|祖父母|祖父|祖母|友達|友人|友だち|ともだち|兄|姉|弟|妹)"
     r"|(?:妻|夫|夫婦|子ども|子供|こども|娘|息子|両親|母|父|友達|友人|私|小学生|中学生|高校生)[^。]{0,8}"
-    r"(?:来ない|来ません|来られ|行かない|行きません|行けない|留守番|いない|いません|不在|置いて|預け|抜き|以外|不参加|欠席)"
-    r"|(?:妻|夫|子ども|子供|娘|息子|両親|母|父|友達|友人)(?:なし|無し)")
+    r"(?:来ない|来ません|来られ|来れ|行かない|行きません|行けない|行けなく|留守番|いない|いません|不在|置いて|預け|抜き|以外|不参加|欠席|休み|都合)"
+    r"|不参加|欠席|留守番|(?:妻|夫|子ども|子供|娘|息子|両親|母|父|友達|友人)(?:なし|無し)")
+# 言い直し・選び直し（「夫婦と子ども2人、いや3人」「2人か3人」）。人数は決めない
+_RESTATED_JA = re.compile(r"いや|やっぱ|やはり|間違|訂正|違う|ではなく|じゃなくて|\d[〜~\-、]\d+(?:人|名)|人か[\d一二三四五六七八九十]|人から[\d一二三四五六七八九十]|[あ]、")
+# おおよその言い方（「2人くらい」「多分」）。足し算は決めない（人数そのものは別の読み取りが使う）
+_APPROX_JA = re.compile(r"くらい|ぐらい|ほど|程度|前後|以上|以下|かも|多分|たぶん|未定|まだ決")
 _LEFTOVER_JA = re.compile(r"(?:\d+|[一二三四五六七八九十]+)(?:人|名|にん)|ふたり|ひとり|一人|二人")
 
 _KID_EN = r"kids?|children|child|sons?|daughters?"
@@ -44,17 +48,32 @@ _KID_SINGLE_EN = re.compile(r"\b(?:my|our)\s+(?:little\s+|young\s+)?(?:son|daugh
 _ADULT_EN = re.compile(r"\b(\d+|one|two|three|four|five|six)\s+adults?\b", re.I)
 _FRIEND_EN = re.compile(r"\b(\d+|one|two|three|four|five|six)\s+friends?\b", re.I)
 _COUPLE_EN = re.compile(r"\b(?:my wife and i|my husband and i|my partner and i|a couple(?! of))\b", re.I)
-_SPOUSE_EN = re.compile(r"\bmy\s+(?:wife|husband|partner)\b", re.I)
+_SPOUSE_EN = re.compile(r"\bmy\s+(?:wife|husband|partner|spouse|girlfriend|boyfriend|fianc[ée]e?)\b", re.I)
 _PARENTS_EN = re.compile(r"\b(?:parents|mother|father|mom|dad)\b", re.I)
-_UNSURE_EN = re.compile(r"\b(?:brother|sister|siblings?|cousins?|grand\w+|colleagues?|friends?|relatives?|in-laws?|niece|nephew|aunt|uncle|family|families|everyone|others?|more|another|extra|people|persons?|guests?|members?|group|team|couples?|seniors?|elderly|teens?|teenagers?|babies|baby|toddlers?|infants?)\b", re.I)
+_UNSURE_EN = re.compile(r"\b(?:brother|sister|siblings?|cousins?|grand\w+|colleagues?|friends?|relatives?|in-laws?|neighbou?rs?|classmates?|roommates?|co-?workers?|niece|nephew|aunt|uncle|family|families|everyone|others?|more|another|extra|people|persons?|guests?|members?|group|team|couples?|seniors?|elderly|teens?|teenagers?|babies|baby|toddlers?|infants?)\b", re.I)
 # 続柄の持ち主・来ない人が決められない言い方（"my wife's parents"、"my wife isn't coming"、"kids stay home"）
 _PARTY_EN = r"(?:wife|husband|partner|kids?|children|son|daughter|parents?|mom|dad|mother|father|friends?|me|i|we)"
+_NUM_EN = r"(?:\d+|one|two|three|four|five|six)"
+# 言い直し・選び直し（"actually three kids"、"2 or 3 kids"）。人数は決めない
+_RESTATED_EN = re.compile(
+    rf"\b(?:actually|no,? wait|wait|sorry|i mean|correction|scratch that|instead)\b"
+    rf"|\b{_NUM_EN}\s+or\s+{_NUM_EN}\b|\b{_NUM_EN}\s*(?:to|-)\s*{_NUM_EN}\s+(?:adults?|kids?|children|people|persons?)\b|\bor\s+(?:{_NUM_EN}|another|an?)\s+(?:adults?|kids?|children|people|persons?)\b", re.I)
+# おおよその言い方（"about 2 kids"、"maybe"）。足し算は決めない
+_APPROX_EN = re.compile(
+    rf"\b(?:maybe|perhaps|probably|possibly|not sure|might|tbd|at least|at most|up to|something like)\b"
+    rf"|\b(?:about|around|approximately|roughly)\s+{_NUM_EN}\b", re.I)
 _AMBIGUOUS_EN = re.compile(
     rf"\b(?:wife|husband|partner|friend|kid|son|daughter|parent)(?:'s|s')\b|\bkids'|\bchildren's"
     rf"|\b{_PARTY_EN}\b[^.;]{{0,25}}\b(?:not|never|stays?|staying|left|leaving|home|behind|without)\b"
     rf"|\b(?:not|no|never|without|except|excluding|leaving|leave|isn't|aren't|won't|can't|don't|doesn't)\b[^.;]{{0,25}}\b{_PARTY_EN}\b"
     rf"|n't\b[^.;]{{0,25}}\b(?:coming|come|joining|join|going|go)\b", re.I)
 _LEFTOVER_EN = re.compile(r"\b(?:\d+|one|two|three|four|five|six)\s+(?:more|others?|people|persons?|of us|in total|total|guests?|members?|seniors?)\b|\b(?:total|in total|party of|group of|family of)\b", re.I)
+
+
+def party_restated(text: str) -> bool:
+    """人数を言い直している・選びきれていない発話（「大人2人子ども2人、いや大人3人」「2 or 3 kids」）。最初に見つけた数を人数にしない。"""
+    plain = nfkc(text)
+    return bool(_RESTATED_JA.search(re.sub(r"\s+", "", plain)) or _RESTATED_EN.search(plain))
 
 
 def roster_total(text: str) -> tuple[int, int] | None:
@@ -64,10 +83,10 @@ def roster_total(text: str) -> tuple[int, int] | None:
 
 
 def _roster_ja(t: str) -> tuple[int, int] | None:
-    if _AMBIGUOUS_JA.search(t):
+    if _AMBIGUOUS_JA.search(t) or _RESTATED_JA.search(t) or _APPROX_JA.search(t):
         return None
-    t = re.sub(r"(?:小学生|中学生|高校生|幼児|園児)の(?=子ども|子供|こども)", "", t)
-    t = re.sub(rf"({_N_JA})(人|名)の({_KID_JA})", r"\3\1\2", t)  # 「2人の娘」は「娘2人」  # 「小学生の子ども2人」の「小学生の」は修飾
+    t = re.sub(r"(?:小学生|中学生|高校生|幼児|園児)の(?=子ども|子供|こども)", "", t)  # 「小学生の子ども2人」の「小学生の」は修飾
+    t = re.sub(rf"({_N_JA})(人|名)の({_KID_JA})", r"\3\1\2", t)  # 「2人の娘」は「娘2人」
     kids = sum(_num(m[2] or m[4]) for m in _KID_COUNT_JA.finditer(t))
     rest = _KID_COUNT_JA.sub("", t)
     kids += len(_KID_ONE_JA.findall(rest))
@@ -99,7 +118,7 @@ def _roster_ja(t: str) -> tuple[int, int] | None:
 
 
 def _roster_en(t: str) -> tuple[int, int] | None:
-    if _AMBIGUOUS_EN.search(t):
+    if _AMBIGUOUS_EN.search(t) or _RESTATED_EN.search(t) or _APPROX_EN.search(t):
         return None
     kids = sum(_num(m[1]) for m in _KID_COUNT_EN.finditer(t))
     rest = _KID_COUNT_EN.sub("", t)
