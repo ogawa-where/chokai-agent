@@ -80,3 +80,17 @@ def test_place_name_in_the_wish_is_not_taken_for_the_word():
     st.said.append('鳥海の滝を見に行きたいです')
     notes = [n for n in plan(st, NOW, fair(DAY)).notes if 'この時期の屋外は1人で' in n]
     assert len(notes) == 1 and notes[0].startswith('滝は')
+
+
+def test_said_belongs_to_the_conversation_not_the_user_preferences():
+    """said は会話の状態（snapshot）に置く。嗜好（別の会話にも効く）に入れない。古い snapshot（said なし）も読める。"""
+    from app.usecases.state_merge import merge_state, split_state
+    st = _solo_state(True)
+    prefs, conv = split_state(st)
+    assert 'said' not in prefs and conv['said'] == ['滝を見に行きたい']
+    assert merge_state(conv, prefs).said == ['滝を見に行きたい']
+    assert merge_state(conv, {**prefs, 'interests': {}}).said == ['滝を見に行きたい']  # 嗜好を替えても会話の said は残る
+    older = {k: v for k, v in conv.items() if k != 'said'}
+    assert merge_state(older, prefs).said == []
+    other = merge_state(None, prefs)  # 別の会話（snapshot なし）には持ち越さない
+    assert other.said == [] and other.interests['water'].evidence == '滝を見に行きたい'
