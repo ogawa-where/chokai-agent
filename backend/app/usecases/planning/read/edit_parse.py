@@ -213,8 +213,9 @@ def _slot_reference(t: str, ctx: EditContext) -> str | None:
     if word:
         label = word.group(1) or word.group(2)
         period = {'午前': 'morning', '朝': 'morning', '午後': 'afternoon', '昼から': 'afternoon', '夕方': 'evening', '夜': 'evening'}.get(label, label)
-        same = [aid for aid in ctx.shown_ids if ctx.periods.get(aid) == period]
-        return same[0] if len(same) == 1 else None  # 同じ時間帯に複数あれば決められない（最初のものを外さない）
+        for aid in ctx.shown_ids:
+            if ctx.periods.get(aid) == period:
+                return aid
     return None
 
 

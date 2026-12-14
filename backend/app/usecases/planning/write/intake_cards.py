@@ -158,6 +158,8 @@ def _say_values(u: _Say) -> None:
                       if c.effort.value == "easy" else t(f"effort.{c.effort.value}", lang))
     if values and lang == "en":
         values[0] = values[0][:1].upper() + values[0][1:]
+    if lang != "en" and values and values[-1] == "車で":
+        values[-1] = "車"  # 「車でですね」にしない（あとに続く語があるときは「車で、…」のまま）
     ack = t(f"intake.ack{index}", lang, value=(", " if lang == "en" else "、").join(values)) if values else ""
     if children_added and len(values) == 1 and not kid_remark:
         ack = "Coming with children, then." if lang == "en" else "お子さんも一緒ですね。"
@@ -463,7 +465,7 @@ def premise_line(state, data, lang="ja"):
     if lang == "en":
         joined = ", ".join(items[:-1]) + " and " + items[-1] if len(items) > 1 else items[0]
         return f"I planned this for {joined}. If any of that is wrong, you can change it in the conditions below."
-    return "・".join(items) + "、で組みました。違っていれば下の条件から直せます。"
+    return "・".join(items) + "という前提で組みました。違っていれば下の条件から直せます。"
 
 
 def first_premise(payload, before, data, lang="ja"):
