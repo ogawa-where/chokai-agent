@@ -68,3 +68,8 @@ it("change_note が無く24字で切れているときは「…」を足す", ()
   expect(cardWith("en", "Added Mototaki Spring Wa")).toBe("Proposal 3 — Added Mototaki Spring Wa…");
   expect(cardWith("en", "Dropped the lunch stop")).toBe("Proposal 3 — Dropped the lunch stop");
 });
+
+it("24字で括弧書きの途中まで切れた一言は、括弧書きを落として「（…」で終わらせない", () => {
+  expect(cardWith("ja", "「丸池様・牛渡川 周辺散策」を候補に戻しました（")).toBe("案3 — 「丸池様・牛渡川 周辺散策」を候補に戻しました");
+  expect(cardWith("ja", "「丸池様」を候補に戻しました（案2")).toBe("案3 — 「丸池様」を候補に戻しました");
+});
