@@ -30,6 +30,7 @@ def removed(text, lang='ja', ctx=CTX):
     ('remove the second stop', 'en', APON),
     ('remove the 1st stop', 'en', MOTO),
     ('remove the morning one', 'en', MOTO),
+    ('remove the waterfall', 'en', MOTO),  # 英語名に waterfall は無いが、種類（湧水・滝の遊歩道）が滝で、水辺のうち1つだけ
     ('remove Apon Nishihama', 'en', APON),
 ])
 def test_target_is_the_named_one(text, lang, expected):
@@ -39,7 +40,7 @@ def test_target_is_the_named_one(text, lang, expected):
 @pytest.mark.parametrize('text,lang', [
     ('外して', 'ja'),
     ('remove it', 'en'),
-    ('remove the waterfall', 'en'),  # 英語名に waterfall が無く、水辺が2つ：聞き返す
+    ('remove the lake', 'en'),  # 水辺が2つで、lake に当たる体験が無い：聞き返す
 ])
 def test_ambiguous_target_is_not_guessed(text, lang):
     assert removed(text, lang) is None
@@ -49,6 +50,11 @@ def test_two_of_a_kind_is_not_guessed():
     ctx = EditContext(shown_ids=[APON, BY['道の駅象潟「ねむの丘」展望温泉「眺海の湯」']], shown_titles={}, periods={})
     assert removed('温泉を外して', 'ja', ctx) is None
     assert removed('remove the hot spring', 'en', ctx) is None
+
+
+def test_two_waterfalls_are_not_guessed():
+    ctx = EditContext(shown_ids=[BY['一ノ滝・二ノ滝（二ノ滝渓谷）往復'], BY['法体の滝・玉田渓谷 園地散策']], shown_titles={}, periods={})
+    assert removed('remove the waterfall', 'en', ctx) is None
 
 
 def test_hot_spring_is_onsen_not_water():
