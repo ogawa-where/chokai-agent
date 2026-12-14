@@ -12,6 +12,9 @@ function proposalNote(plan: Pick<PlanPayload, "proposal_note" | "change_note">):
     const clean = first.replace(/[.。]$/, "").replace(/\s*[（(][^）)]*[）)]$/, "").replace(/[.。]$/, "").trim();
     return clean || first;
   }
+  // 24字で切れて括弧書きの途中（「…を候補に戻しました（」）になったら、括弧書きごと落とす。「（…」で終わらせない
+  const unclosed = note.replace(/\s*[（(][^）)]*$/, "").trim();
+  if (unclosed && unclosed !== note) return unclosed;
   return [...note].length >= NOTE_LIMIT && !/[.。!?！？）)]$/.test(note) ? `${note}…` : note;
 }
 
