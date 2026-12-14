@@ -12,6 +12,7 @@ from app.schemas.weather import DayForecast, WeatherContext
 from app.usecases.i18n import T as I18N
 from app.usecases.i18n import t
 from app.usecases.planning.core.dates import JST, SunTimes, is_holiday, sun_times
+from app.usecases.planning.core.plan_view import rain_text_basis
 from app.usecases.planning.core.progress import stage
 
 
@@ -239,10 +240,12 @@ class PlanContext:
     def rain_basis(self, pref_code: str) -> str:
         """雨の日版にする理由の言い方。rain=予報の文が雨、snow=雪だけ、likely=くもりで降水確率が高い、asked=利用者が雨の日を選んだ。"""
         fc = self.forecast(pref_code)
-        kind = "cloudy" if fc is None else ("rain" if "雨" in fc.weather_text else "snow" if "雪" in fc.weather_text else "cloudy")
-        if kind != "cloudy" or fc is None:
-            return kind if fc is not None else "rain"
-        return "asked" if self.weather_mode == "rain" and not is_rainy(fc) else "likely"
+        if fc is None:
+            return "asked"  # 予報が無いのに雨の日版にするのは、利用者の指定のとき
+        kind = rain_text_basis(fc.weather_text)
+        if kind != "cloudy":
+            return kind
+        return "asked" if self.weather_mode == "rain" else "likely"  # plan_view.rain_basis と同じ分け方
 
     def rainy(self, pref_code: str) -> bool:
         return is_rainy(self.forecast(pref_code))
