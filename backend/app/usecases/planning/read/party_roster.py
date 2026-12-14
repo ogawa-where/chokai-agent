@@ -1,0 +1,112 @@
+"""続柄の語と人数の足し算で総人数と子どもの人数を決める（「娘2人と夫婦」→4人、"my wife and two kids" → 4人）。
+
+決められるときだけ答える。語の意味が一つに決まらない（「母と娘」は母と娘の2人かもしれないし、話し手を含む3人かもしれない・
+「孫2人」は話し手が祖父母かもしれない・人数の無い「子どもたち」）ときは None を返し、人数は聞き直す。
+話し手は、「私・me・I」か「夫婦・couple」で数えるか、「妻・夫・wife・husband・友達」の相手として1人足す。
+子どもがいる言い方（子ども・娘・息子・小学生…）だけを扱う（大人だけの人数は既存の読み取りに任せる）。
+"""
+from __future__ import annotations
+
+import re
+
+from app.usecases.text import nfkc
+
+_NUM = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10,
+        "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "a": 1, "an": 1}
+
+
+def _num(word: str) -> int:
+    word = word.lower()
+    return int(word) if word.isdigit() else _NUM.get(word, 0)
+
+
+_N_JA = r"(?:\d+|[一二三四五六七八九十])"
+_KID_JA = r"子ども|子供|こども|小学生|中学生|高校生|幼児|園児|赤ちゃん|娘|息子"
+_KID_COUNT_JA = re.compile(rf"({_KID_JA})(?:たち)?(?:は|が|も)?({_N_JA})(?:人|名)")
+_KID_ONE_JA = re.compile(r"(?:娘|息子)(?!さん)")
+_ADULT_JA = re.compile(rf"大人({_N_JA})(?:人|名)")
+_FRIEND_JA = re.compile(rf"(?:友人|友達|友だち|ともだち)({_N_JA})(?:人|名)")
+_SELF_JA = re.compile(r"私|僕|ぼく|わたし|自分|俺")
+_PARENTS_JA = re.compile(r"両親|祖父母|祖父|祖母|父|母")
+_UNSURE_JA = re.compile(r"孫|兄弟|姉妹|きょうだい|兄|姉|弟|妹|嫁|旦那|彼氏|彼女|同僚|仲間|友人|友達|友だち|ともだち|親")
+
+_KID_EN = r"kids?|children|child|sons?|daughters?"
+_KID_COUNT_EN = re.compile(rf"\b(\d+|one|two|three|four|five|six)\s+(?:little\s+|young\s+)?(?:{_KID_EN})\b(?![-'])", re.I)
+_KID_SINGLE_EN = re.compile(r"\b(?:my|our)\s+(?:little\s+|young\s+)?(?:son|daughter|child|kid)\b(?![-'])", re.I)
+_ADULT_EN = re.compile(r"\b(\d+|one|two|three|four|five|six)\s+adults?\b", re.I)
+_FRIEND_EN = re.compile(r"\b(\d+|one|two|three|four|five|six)\s+friends?\b", re.I)
+_COUPLE_EN = re.compile(r"\b(?:my wife and i|my husband and i|my partner and i|a couple)\b", re.I)
+_SPOUSE_EN = re.compile(r"\bmy\s+(?:wife|husband|partner)\b", re.I)
+_PARENTS_EN = re.compile(r"\b(?:parents|mother|father|mom|dad)\b", re.I)
+_UNSURE_EN = re.compile(r"\b(?:brother|sister|siblings?|cousins?|grand\w+|colleagues?|friends?|relatives?|in-laws?)\b", re.I)
+
+
+def roster_total(text: str) -> tuple[int, int] | None:
+    """（総人数, 子どもの人数）。子どもがいて、足し算で決められるときだけ。決められなければ None。"""
+    plain = nfkc(text)
+    return _roster_ja(re.sub(r"\s+", "", plain)) or _roster_en(plain)
+
+
+def _roster_ja(t: str) -> tuple[int, int] | None:
+    t = re.sub(r"(?:小学生|中学生|高校生|幼児|園児)の(?=子ども|子供|こども)", "", t)  # 「小学生の子ども2人」の「小学生の」は修飾
+    kids = sum(_num(m[2]) for m in _KID_COUNT_JA.finditer(t))
+    rest = _KID_COUNT_JA.sub("", t)
+    kids += len(_KID_ONE_JA.findall(rest))
+    rest = _KID_ONE_JA.sub("", rest)
+    if kids == 0 or re.search(_KID_JA, rest):
+        return None  # 子どもがいない・人数の無い「子どもたち」「小学生と」
+    adults = sum(_num(m) for m in _ADULT_JA.findall(rest))
+    rest = _ADULT_JA.sub("", rest)
+    friends = sum(_num(m) for m in _FRIEND_JA.findall(rest))
+    rest = _FRIEND_JA.sub("", rest)
+    couple = "夫婦" in rest
+    rest = rest.replace("夫婦", "")
+    spouses = len(re.findall(r"妻|夫", rest))
+    has_self = bool(_SELF_JA.search(rest))
+    parents = 0
+    if _PARENTS_JA.search(rest):
+        if not has_self:
+            return None  # 「両親と子ども2人」の話し手が親か子か決まらない
+        parents = sum(2 if w in ("両親", "祖父母") else 1 for w in _PARENTS_JA.findall(rest))
+        rest = _PARENTS_JA.sub("", rest)
+    if _UNSURE_JA.search(rest):
+        return None
+    adults += friends + spouses + parents + (2 if couple else 0) + (1 if has_self and not couple else 0)
+    if not (couple or has_self or adults - friends - spouses - parents >= 1) and (spouses or friends):
+        adults += 1  # 「妻と」「友達2人と」の相手の話し手
+    if adults < 1:
+        return None
+    return adults + kids, kids
+
+
+def _roster_en(t: str) -> tuple[int, int] | None:
+    kids = sum(_num(m[1]) for m in _KID_COUNT_EN.finditer(t))
+    rest = _KID_COUNT_EN.sub("", t)
+    kids += len(_KID_SINGLE_EN.findall(rest))
+    rest = _KID_SINGLE_EN.sub("", rest)
+    if kids == 0 or re.search(rf"\b(?:{_KID_EN})\b(?![-'])", rest, re.I):
+        return None
+    adults = sum(_num(m) for m in _ADULT_EN.findall(rest))
+    rest = _ADULT_EN.sub("", rest)
+    friends = sum(_num(m) for m in _FRIEND_EN.findall(rest))
+    rest = _FRIEND_EN.sub("", rest)
+    couple = bool(_COUPLE_EN.search(rest))
+    rest = _COUPLE_EN.sub("", rest)
+    spouses = len(_SPOUSE_EN.findall(rest))
+    rest = _SPOUSE_EN.sub("", rest)
+    has_self = bool(re.search(r"\b(?:me|i|myself)\b", rest, re.I))
+    parents = 0
+    if _PARENTS_EN.search(rest):
+        if not has_self:
+            return None
+        parents = sum(2 if w.lower() == "parents" else 1 for w in _PARENTS_EN.findall(rest))
+        rest = _PARENTS_EN.sub("", rest)
+    if _UNSURE_EN.search(rest):
+        return None
+    counted = adults
+    adults += friends + spouses + parents + (2 if couple else 0) + (1 if has_self and not couple else 0)
+    if not (couple or has_self or counted >= 1) and (spouses or friends):
+        adults += 1
+    if adults < 1:
+        return None
+    return adults + kids, kids
