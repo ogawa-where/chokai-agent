@@ -19,7 +19,7 @@
 
 - 証明書はこのサーバには不要（入口が持つ）。ブラウザは HTTPS で開くので「現在地から」と音声入力が使える。
 - このサーバの iptables は既定 DROP。入口（172.28.208.100）からの 80 番だけを受ける。
-- 設定ファイルはこのディレクトリが正本：`nginx/chokai-agent-http.conf`（server）、`nginx/chokai-proxy.conf`（中継の共通設定）、`nginx/chokai-limits.conf`（レート制限）。
+- 設定ファイルはこのディレクトリが正本：`nginx/chokai-agent-http.conf`（server）、`nginx/chokai-proxy.conf`（中継の共通設定）、`nginx/chokai-limits.conf`（レート制限。chat・plan・route・events はセッションの cookie ごと、auth は接続元ごと）。
 
 ## A. 最初のデプロイ（2026-10-31 に実施済み）
 

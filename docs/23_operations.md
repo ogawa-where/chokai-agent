@@ -105,11 +105,11 @@ docker compose up -d --build model-switcher backend frontend
 外側 nginx の見本（`example.jp` は実際のホスト名に替える）：
 
 ```nginx
-# 以下の2行は http コンテキスト内（server の外）に置く。
+# 以下は http コンテキスト内（server の外）に置く。
 limit_req_zone $binary_remote_addr zone=auth:10m rate=10r/m;
-limit_req_zone $binary_remote_addr zone=chat:10m rate=30r/m;
-# 注意：入口の後ろで全参加者が同じ接続元に見えると、chat の 30r/m は全員で共有になる（/plan・/route・/events は cookie の値で数える。chokai-limits.conf）
-# /plan・/route・/events の枠と 429 の JSON 応答は deploy/nginx/chokai-limits.conf・chokai-agent-https.conf を見る
+# chat・plan・route・events は セッションの cookie の値（無ければ接続元）で数える。入口の後ろで全参加者が同じ接続元に見えても枠を分け合わない（map と各 zone は chokai-limits.conf）
+# cookie が無い・無効な要求は backend が 401 にして LLM に届かない。有効な cookie ごとの同時実行は backend が 409 で止める
+# chat の枠（zone=chat、30r/m・burst 20）と 429 の JSON 応答は deploy/nginx/chokai-limits.conf・chokai-agent-https.conf を見る
 
 server {
     listen 443 ssl http2;

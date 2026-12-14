@@ -1857,7 +1857,7 @@ HTML は文字として表示、リンクや画像も実行経路にならなか
 | 同じ利用者の `/chat` | 実行中は1件。次は409 `chat_busy` |
 | backend 全体の `/chat` | `CHAT_MAX_CONCURRENT=4`（既定）。満杯は503 `chat_capacity`。保存前に枠を取り、切断時にも解放 |
 | PlanAction の文字列 | chip_id・activity_id・key・文字列 value は各200字以下 |
-| 外側 nginx の `limit_req` 見本 | auth 10r/m・burst 20、chat 30r/m・burst 20（いずれも nodelay、IP ごと） |
+| 外側 nginx の `limit_req` 見本 | auth 10r/m・burst 20、chat 30r/m・burst 20（いずれも nodelay、auth は IP ごと。chat は後に cookie ごとへ変更：docs/23） |
 
 409／503 の案内は日本語・英語の辞書から表示し、失敗後は入力を再開できる。
 
