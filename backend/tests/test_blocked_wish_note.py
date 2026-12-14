@@ -71,3 +71,12 @@ def test_said_stays_within_the_stored_limit():
         note_said(st, phrase)
     assert len(st.said) == 20 and st.said[-1] == '滝を見たい29'
     PlanState.model_validate(st.model_dump(mode='json'))  # 保存した状態として読み戻せる
+
+
+def test_place_name_in_the_wish_is_not_taken_for_the_word():
+    """「鳥海の滝」の「海」を言った語にしない（実 LLM 確認：滝を言ったのに「海は…入れていません」）。"""
+    st = state(DAY, party_size=1)
+    st.interests['water'] = Interest(mean=1.5, n=1, status='inferred', evidence='鳥海の滝を見に行きたいです')
+    st.said.append('鳥海の滝を見に行きたいです')
+    notes = [n for n in plan(st, NOW, fair(DAY)).notes if 'この時期の屋外は1人で' in n]
+    assert len(notes) == 1 and notes[0].startswith('滝は')
