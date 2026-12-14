@@ -245,7 +245,7 @@ _WISH_EN = re.compile(r"\b(?:add|include|put\s+in|fit\s+in)\s+(?:in\s+)?(?:(?:so
 _WISH_NEGATED = re.compile(r"入れ(?:ない|なくて)|要らない|いらない|不要|やめ|(?:don't|do not|dont|never|no need to|without)\b[^.]*\b(?:add|include|put)")
 # 語のまわりの言い回し（「鮭が見られる場所」「鮭っぽいところ」「a salmon experience」「something cat related」）を落とす
 _NOUN_TAIL_JA = re.compile(r'(?:[がを]?(?:見られる|見れる|見える|見学できる|体験できる|楽しめる|食べられる|行ける|遊べる)|っぽい|みたいな|のような|らしい|の?(?:イベント|体験|もの|ところ|場所|スポット|施設|アクティビティ|プログラム))+$')
-_NOUN_HEAD_EN = re.compile(r'^(?:(?:an?|the|some|any|something|anything)\s+)+|^(?:places?|spots?)\s+(?:where|to|for)\s+(?:i|we|you)?\s*(?:can\s+)?(?:see|watch|view|visit|try|do|eat|enjoy)\s+(?:the\s+)?')
+_NOUN_HEAD_EN = re.compile(r'^(?:(?:something|anything)\s+(?:about|related\s+to|with|involving|on|like)\s+)?(?:(?:an?|the|some|any|something|anything)\s+)*|^(?:places?|spots?)\s+(?:where|to|for)\s+(?:i|we|you)?\s*(?:can\s+)?(?:see|watch|view|visit|try|do|eat|enjoy)\s+(?:the\s+)?')
 _NOUN_TAIL_EN = re.compile(r'(?:\s+(?:experiences?|places?|spots?|activit(?:y|ies)|things?|stuff|related|watching|viewing|tours?))+$')
 _WISH_SPLIT = re.compile(r'\s*(?:、|,|と|や|および|＆|&|\band\b|\bplus\b)\s*')
 
@@ -257,7 +257,7 @@ _WISH_VAGUE = re.compile(r"何か|なにか|何でも|なんでも|別の(?:も�
 def _wish_noun(word: str) -> str:
     """入れたいものの名詞部分（言い回しを落とす）。"""
     word = word.strip(' 、,.')
-    word = _NOUN_TAIL_JA.sub('', word) if not word.isascii() else _NOUN_TAIL_EN.sub('', _NOUN_HEAD_EN.sub('', word)).strip()
+    word = _NOUN_TAIL_JA.sub('', word) if not word.isascii() else _NOUN_TAIL_EN.sub('', _NOUN_HEAD_EN.sub('', _NOUN_HEAD_EN.sub('', word))).strip()
     return word.strip(' 、,.')
 
 
