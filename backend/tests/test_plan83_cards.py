@@ -161,13 +161,10 @@ def test_card_day_uses_the_conversation_visit_date_before_a_plan_exists():
 
 
 def test_card_day_reads_a_date_in_the_question_itself():
-    from datetime import date
+    from datetime import date, datetime
 
     from app.schemas.plan import PlanState
     from app.usecases.answer_cards import _card_day
-
-    from datetime import datetime
-
     from app.usecases.planning.core.dates import JST
 
     class Turn:
