@@ -128,7 +128,7 @@ def activity_cards(text: str, shown, lang: str, data, day: Date | None = None) -
 
 
 def _card_day(turn, shown) -> Date:
-    """カードの季節判定の日：表示中のプランの訪問日、無ければ今日。"""
+    """カードの季節判定の日：表示中のプランの訪問日、会話の訪問日、無ければ今日。"""
     from datetime import datetime
 
     from app.usecases.planning.core.dates import JST
@@ -138,6 +138,10 @@ def _card_day(turn, shown) -> Date:
             return Date.fromisoformat(str(raw))
         except ValueError:
             pass
+    state = getattr(turn, "plan_state", None)
+    visit = state.conditions.visit_date.value if state is not None else None  # プランの前でも、会話で決めた訪問日があればそれ
+    if visit is not None:
+        return visit
     return (getattr(turn, "now", None) or datetime.now(JST)).astimezone(JST).date()
 
 
