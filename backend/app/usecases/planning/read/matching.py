@@ -74,7 +74,7 @@ _KANJI_READINGS = {
     # 計画61：かな書きの名指し（「りゅうがはら」「きゅうあおやまほんてい」）。固有の名前の形だけ
     "竜ヶ原": "りゅうがはら", "旧青山本邸": "きゅうあおやまほんてい", "青山本邸": "あおやまほんてい",
     "十六羅漢": "じゅうろくらかん", "一ノ滝": "いちのたき", "二ノ滝": "にのたき", "法体の滝": "ほったいのたき",
-    "玉田渓谷": "たまだけいこく", "牛渡川": "うしわたりがわ", "大物忌神社": "おおものいみじんじゃ",
+    "玉田渓谷": "たまだけいこく", "牛渡川": "うしわたりがわ", "大物忌神社": "おおものいみじんじゃ", "鮭": "さけ",
 }
 
 
@@ -146,13 +146,28 @@ def mention_terms(act: Activity, data: PlanningData) -> tuple[set[str], set[str]
 _PAREN_RE = re.compile(r"[（(][^）)]*[）)]")
 
 
+def raw_span(phrase: str, user_text: str) -> str:
+    """phrase（句読点・空白をならした根拠）に当たる、発話の中の元の字面（"Id love" → "I'd love"）。見つからなければ空。"""
+    chars = strip_punct_lower(phrase)
+    if not chars:
+        return ""
+    gap = r"[\s「」『』（）()、。，．,.!！?？・…〜~\"'“”‘’ー-]*"
+    match = re.search(gap.join(re.escape(c) for c in chars), nfkc(user_text), re.I)
+    return match[0].strip() if match else ""
+
+
 def note_said(state, user_text: str) -> None:
     """この発話で言った関心の語句（Interest.evidence）を state.said に控える。
 
     evidence は利用者単位の嗜好に入って別の会話にも残るので、理由文が引いてよい語句（この会話で言ったもの）を会話の状態に分けて持つ。
+    根拠が句読点を落とした形（"Id love"）なら、発話の元の字面（"I'd love"）に直して持つ（理由文はこれを引用する）。
     """
     for interest in state.interests.values():
         phrase = interest.evidence
-        if phrase and phrase not in state.said and evidence_ok(phrase, user_text):
-            state.said.append(phrase)
-            del state.said[:-20]  # 保存した状態の読み戻し（max_length=20）で弾かれないよう、新しい20件に絞る
+        if phrase and evidence_ok(phrase, user_text):
+            raw = raw_span(phrase, user_text)
+            if raw and raw != phrase and len(raw) <= 40:  # Interest.evidence の上限（超えると読み戻しで弾かれる）
+                interest.evidence = phrase = raw
+            if phrase not in state.said:
+                state.said.append(phrase)
+                del state.said[:-20]  # 保存した状態の読み戻し（max_length=20）で弾かれないよう、新しい20件に絞る

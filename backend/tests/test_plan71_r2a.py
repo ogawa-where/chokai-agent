@@ -122,7 +122,7 @@ async def test_time_card_reads_solo_and_car_together():
     assert t.card == 'stay'
     await t.say('一人、車')
     assert t.card == 'stay' and t.c.party_size.value == 1 and t.c.has_car.status == 'confirmed'
-    assert t.bubble.startswith('ひとり、車でですね。') and '迷ったら' not in t.bubble
+    assert t.bubble.startswith('ひとり、車ですね。') and '迷ったら' not in t.bubble
 
 
 # --- R1：設問カードが出ている間の発話は、読めた条件を状態に入れて必ず受け止める ------------------------------
@@ -204,7 +204,7 @@ async def test_acknowledgement_is_not_repeated_while_date_card_waits():
     assert t.card == 'visit_date'
     assert t.bubble.startswith('お子さんも入れて4人、いちばん下は未就学ですね。')
     assert 'いちばん下は未就学の子ども' not in t.bubble and t.bubble.count('お子さんも') == 1
-    for text, said in [('車です', '車でですね。'), ('昼過ぎには帰りたい', '14時までですね。'), ('象潟から', '道の駅象潟からですね。')]:
+    for text, said in [('車です', '車ですね。'), ('昼過ぎには帰りたい', '14時までですね。'), ('象潟から', '道の駅象潟からですね。')]:
         await t.say(text)
         assert t.bubble.startswith(said) and 'お子さん' not in t.bubble and '4人' not in t.bubble
         assert t.card == 'visit_date'

@@ -436,8 +436,8 @@ def test_rain_judgement_spacing_and_clock_style(lang):
         for fc in forecasts:
             fc.weather_code, fc.weather_text, fc.pop = '200', 'くもり時々雨', 70
     p = call(intake(None), PlanAction(kind='set_condition', key='visit_date', value=DAY.isoformat()), lang, weather)
-    # 予報文は「くもり」のまま言い、雨の日として組む（mode == 'rain'）根拠の降水確率を添える（予報を雨と言い換えない）
-    assert ('その日はくもりの予報（降水確率70%）です。' if lang == 'ja' else 'Cloudy skies are forecast that day (70% chance).') in p.notes[0]
+    # 予報文（くもり時々雨）を省かずに言い、降水確率を添える（先頭の「くもり」だけだと、あとの雨の日版の文と食い違う）
+    assert ('その日はくもり時々雨の予報（降水確率70%）です。' if lang == 'ja' else 'Cloudy skies with occasional rain are forecast that day (70% chance).') in p.notes[0]
     st = p.plan_state.model_copy(deep=True)
     st.asked += ['party', 'has_car', 'effort', 'interest']
     assert call(st, lang=lang, weather=weather).mode == 'rain'
@@ -466,7 +466,7 @@ def test_cloudy_rain_plan_does_not_say_rain_is_forecast(lang):
     p = call(st, lang=lang, weather=weather)
     assert p.mode == 'rain'
     text = plan_answer_text(p, lang=lang) + ' '.join(p.notes) + ' '.join(d.text for d in p.decisions) + str(plan_thought(p, None, [], get_planning_data(), lang))
-    assert '雨の予報なので' not in text and 'Rain is forecast, so' not in text
+    assert '雨の予報' not in text and 'rain is forecast' not in text.lower()
     assert ('雨になりそう' if lang == 'ja' else 'Rain looks likely') in text
 
 
@@ -483,5 +483,20 @@ def test_snow_plan_says_snow_not_rain(lang):
     p = call(st, lang=lang, weather=weather)
     assert p.mode == 'rain'
     text = plan_answer_text(p, lang=lang) + ' '.join(d.text for d in p.decisions) + str(plan_thought(p, None, [], get_planning_data(), lang))
-    assert ('雨の予報なので' if lang == 'ja' else 'Rain is forecast, so') not in text
+    assert ('雨の予報' if lang == 'ja' else 'rain is forecast') not in text.lower()  # 外した体験の理由（定型）も雪と言う
     assert ('雪の予報なので' if lang == 'ja' else 'Snow is forecast, so') in text
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+@pytest.mark.parametrize('raw,ja,en', [
+    ('くもり時々雨', 'くもり時々雨', 'Cloudy skies with occasional rain are forecast'),
+    ('晴れ一時雨', '晴れ一時雨', 'Clear skies with brief rain are forecast'),
+    ('くもり後雪', 'くもり後雪', 'Cloudy skies turning to snow are forecast'),
+])
+def test_forecast_touch_keeps_the_rain_clause(lang, raw, ja, en):
+    weather = fair(DAY)
+    for forecasts in weather.forecasts.values():
+        for fc in forecasts:
+            fc.weather_text, fc.pop = raw, 60
+    p = call(intake(None), PlanAction(kind='set_condition', key='visit_date', value=DAY.isoformat()), lang, weather)
+    assert (f'その日は{ja}の予報（降水確率60%）です。' if lang == 'ja' else f'{en} that day (60% chance).') in p.notes[0]

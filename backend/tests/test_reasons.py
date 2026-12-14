@@ -79,7 +79,7 @@ def test_secondary_table(lang, conditions, changes, start, mode, code):
     r = render(lang, cond=conditions, start=start, mode=mode, **changes)
     assert r.codes == [code]
     expected = {
-        'rain': ('雨の予報でも楽しめます', 'Enjoyable even with rain forecast'),
+        'rain': ('雨でも楽しめます', 'Enjoyable even in the rain'),
         'child': ('お子さん連れでも30〜45分で回れます', 'Manageable with children in 30–45 min'),
         'effort': ('体力『らく』に合わせて平らな道です', 'A flat route for your easy effort setting') if conditions.get('effort') == 'easy' else
                   ('体力『しっかり』に合わせて歩きごたえのある道です', 'A substantial walk for your hard effort setting'),
@@ -281,7 +281,7 @@ def test_evidence_keeps_original_english_and_removes_punctuation():
 
 
 @pytest.mark.parametrize('lang,expected', [
-    ('ja', '雨の予報でも楽しめます'), ('en', 'Enjoyable even with rain forecast')])
+    ('ja', '雨でも楽しめます'), ('en', 'Enjoyable even in the rain')])
 def test_exact_rain_clause_and_text_join(lang, expected):
     r = render(lang, mode='rain', weather=1, cond={'youngest': 'preschool'}, difficulty=1,
                interests={'water': Interest(mean=2, status='confirmed')})

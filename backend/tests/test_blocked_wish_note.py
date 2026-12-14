@@ -94,3 +94,15 @@ def test_said_belongs_to_the_conversation_not_the_user_preferences():
     assert merge_state(older, prefs).said == []
     other = merge_state(None, prefs)  # 別の会話（snapshot なし）には持ち越さない
     assert other.said == [] and other.interests['water'].evidence == '滝を見に行きたい'
+
+
+def test_said_keeps_the_users_own_punctuation():
+    """根拠が句読点を落とした形（"Id love"）でも、理由文が引くのは発話の字面（"I'd love"）。"""
+    from app.schemas.plan import PlanState
+    from app.usecases.planning.read.matching import note_said, raw_span
+    text = "I'm going alone. I'd love to see waterfalls and hot springs."
+    assert raw_span('Id love to see waterfalls and hot springs', text) == "I'd love to see waterfalls and hot springs"
+    st = PlanState()
+    st.interests['water'] = Interest(mean=1, n=1, status='inferred', evidence='Id love to see waterfalls')
+    note_said(st, text)
+    assert st.said == ["I'd love to see waterfalls"] and st.interests['water'].evidence == "I'd love to see waterfalls"

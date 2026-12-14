@@ -2289,7 +2289,7 @@
   "decisions": [
    {
     "key": "weather",
-    "text": "11月15日（日）の予報を気象庁から取りました：晴れ・降水確率10%。予報は晴れなので、そのまま組みます"
+    "text": "11月15日（日）の予報を気象庁から取りました：晴れ・降水確率10%。本降りの雨の予報ではないので、そのまま組みます"
    },
    {
     "key": "safety",
@@ -2589,7 +2589,7 @@
     },
     "reason": {
      "clauses": [
-      "景色を眺めたい、に合わせて選びました",
+      "「景色を眺めたい」というご希望に合わせて選びました",
       "サケの遡上の見ごろです"
      ],
      "code": "value",
@@ -2607,7 +2607,7 @@
        "label": "サケの遡上の見ごろ"
       }
      ],
-     "text": "景色を眺めたい、に合わせて選びました。サケの遡上の見ごろです"
+     "text": "「景色を眺めたい」というご希望に合わせて選びました。サケの遡上の見ごろです"
     },
     "slot": "afternoon",
     "span": 1,
@@ -5561,7 +5561,7 @@
   "decisions": [
    {
     "key": "weather",
-    "text": "Retrieved the JMA forecast for Fri, Jan 29: Sunny / 10% chance of rain. Fair weather is forecast, so I proceed as planned"
+    "text": "Retrieved the JMA forecast for Fri, Jan 29: Sunny / 10% chance of rain. No steady rain is forecast, so I proceed as planned"
    },
    {
     "key": "safety",

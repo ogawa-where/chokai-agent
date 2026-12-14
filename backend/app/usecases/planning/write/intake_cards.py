@@ -158,6 +158,8 @@ def _say_values(u: _Say) -> None:
                       if c.effort.value == "easy" else t(f"effort.{c.effort.value}", lang))
     if values and lang == "en":
         values[0] = values[0][:1].upper() + values[0][1:]
+    if lang != "en" and values and values[-1] == "車で":
+        values[-1] = "車"  # 「車でですね」にしない（あとに続く語があるときは「車で、…」のまま）
     ack = t(f"intake.ack{index}", lang, value=(", " if lang == "en" else "、").join(values)) if values else ""
     if children_added and len(values) == 1 and not kid_remark:
         ack = "Coming with children, then." if lang == "en" else "お子さんも一緒ですね。"
@@ -328,9 +330,18 @@ def _say_touch(u: _Say) -> None:
                 fc_pop = summary.pop
                 category = "晴れ" if category.startswith("晴") else "くもり" if category.startswith("曇") else category
                 text = {"晴れ": "Clear skies", "くもり": "Cloudy skies", "雨": "Rain", "雪": "Snow"}[category] if lang == "en" else category
+                # 「くもり時々雨」の「時々雨」まで言う（先頭の「くもり」だけ言うと、あとの「雨の日版」の文と食い違う）。
+                # 「所により霧」などの長い補足は、従来どおり言わない
+                plural = category in ("晴れ", "くもり")
+                more = re.match(r"\s*(?:晴れ?|くもり|曇り?)(一時|時々|後)(雨|雪)(?![かで])", summary.text or "")
+                if more and category in ("晴れ", "くもり"):
+                    word = {"雨": "rain", "雪": "snow"}[more[2]]
+                    text = category + more[1] + more[2] if lang != "en" else (
+                        f"{text} turning to {word}" if more[1] == "後" else f"{text} with {'occasional' if more[1] == '時々' else 'brief'} {word}")
+                    category = more[2]
                 pop = t("intake.pop", lang, pop=fc_pop) if fc_pop is not None and (category in ("雨", "雪") or summary.rainy) else ""
                 touch = t("intake.forecast", lang, weather=text, pop=pop)
-                if lang == "en" and category in ("晴れ", "くもり"):
+                if lang == "en" and plural:
                     touch = touch.replace(" is forecast", " are forecast")
     if not touch and st.focus in data.activities and "focus_duration" not in st.asked:
         act = data.activities[st.focus]
@@ -454,7 +465,7 @@ def premise_line(state, data, lang="ja"):
     if lang == "en":
         joined = ", ".join(items[:-1]) + " and " + items[-1] if len(items) > 1 else items[0]
         return f"I planned this for {joined}. If any of that is wrong, you can change it in the conditions below."
-    return "・".join(items) + "、で組みました。違っていれば下の条件から直せます。"
+    return "・".join(items) + "という前提で組みました。違っていれば下の条件から直せます。"
 
 
 def first_premise(payload, before, data, lang="ja"):
