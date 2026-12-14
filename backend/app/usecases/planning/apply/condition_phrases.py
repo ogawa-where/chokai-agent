@@ -57,7 +57,7 @@ def read_conditions(text, today=None):
     count = re.fullmatch(r'家族(\d+)人[です。!\s]*', text)
     if count and 1 <= int(count[1]) <= 50:
         out['party_size'] = int(count[1])
-    if re.search(r'子ども|子供', text) or CHILD_COUNT_JA.search(text):  # 「夫婦と小学生2人」の「夫婦」は総人数ではない
+    if re.search(r'子ども|子供|娘|息子', text) or CHILD_COUNT_JA.search(text):  # 「夫婦と小学生2人」の「夫婦」は総人数ではない
         out.pop('party_size', None)
     if today:
         day = resolve_date(None, text, today)

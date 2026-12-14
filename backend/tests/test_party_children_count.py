@@ -57,3 +57,30 @@ def test_adults_and_children_add_up_to_the_party(text, party, kids):
 def test_children_only_does_not_fix_the_party_size():
     out = _apply('小学生2人を連れて行きたい')
     assert out.state.conditions.party_size.status == 'default' and out.state.child_count == 2
+
+
+@pytest.mark.parametrize('text,party,kids', [
+    ('娘2人と夫婦', 4, 2), ('息子と娘と夫婦', 4, 2), ('夫婦と子ども1人', 3, 1), ('妻と子ども2人', 4, 2), ('夫と息子', 3, 1),
+    ('私と妻と子ども2人', 4, 2), ('夫婦と娘2人', 4, 2), ('息子2人と夫婦', 4, 2), ('小学生2人と母と私', 4, 2), ('私と小学生2人', 3, 2),
+    ('小学生の子ども2人と夫婦で行きます', 4, 2),
+    ('my wife and two kids', 4, 2), ('me and my daughter', 2, 1), ('2 adults and 1 child', 3, 1),
+    ('me, my wife and our 2 kids', 4, 2), ('my husband, our son and me', 3, 1), ('me and my two sons', 3, 2),
+    ('my wife and our daughter', 3, 1),
+])
+def test_relatives_add_up(text, party, kids):
+    out = _apply(text)
+    assert out.state.conditions.party_size.value == party and out.state.child_count == kids
+
+
+@pytest.mark.parametrize('text', [
+    '母と娘', '両親と子ども2人', '祖父母と孫2人', '子どもたちと行きます', '娘2人を連れて', 'with my daughter', 'my parents and I', '3 friends and me',
+])
+def test_ambiguous_relatives_are_left_undecided(text):
+    """決められない言い方（話し手が含まれるか分からない・人数が無い）は総人数を決めつけない。"""
+    out = _apply(text)
+    assert out.state.conditions.party_size.status == 'default'
+
+
+def test_child_friendly_is_not_a_child():
+    out = _apply('child-friendly places for two adults')
+    assert out.state.child_count is None and out.state.conditions.youngest.value == 'none'
