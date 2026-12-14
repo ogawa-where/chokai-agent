@@ -28,17 +28,33 @@ _ADULT_JA = re.compile(rf"大人({_N_JA})(?:人|名)|大人(\d+)(?![\d歳才年]
 _FRIEND_JA = re.compile(rf"(?:友人|友達|友だち|ともだち)({_N_JA})(?:人|名)")
 _SELF_JA = re.compile(r"私|僕|ぼく|わたし|自分|俺")
 _PARENTS_JA = re.compile(r"両親|祖父母|祖父|祖母|父|母")
-_UNSURE_JA = re.compile(r"孫|兄弟|姉妹|きょうだい|兄|姉|弟|妹|嫁|旦那|彼氏|彼女|同僚|仲間|友人|友達|友だち|ともだち|親")
+_UNSURE_JA = re.compile(r"孫|兄弟|姉妹|きょうだい|兄|姉|弟|妹|嫁|婿|旦那|主人|彼氏|彼女|同僚|仲間|友人|友達|友だち|ともだち|親|姪|甥|義|叔|伯|おじ|おば|じい|ばあ|じじ|ばば|ジイ|バア|ママ|パパ|カップル|知人|先輩|後輩|上司|先生|グループ|家族|一家|世代|全員|みんな|皆|ほか|他|など")
+# 続柄が誰の・誰が来ないか決められない言い方（「息子夫婦」「妻の母」「妻は来ない」「子ども2人は留守番」）
+_AMBIGUOUS_JA = re.compile(
+    r"(?:息子|娘|子ども|子供|孫|兄|姉|弟|妹|友人|友達)夫婦"
+    r"|(?:[妻夫私僕]|子ども|子供|娘|息子|孫)の(?:両親|母|父|祖父母|祖父|祖母|友達|友人|友だち|ともだち|兄|姉|弟|妹)"
+    r"|(?:妻|夫|夫婦|子ども|子供|こども|娘|息子|両親|母|父|友達|友人|私|小学生|中学生|高校生)[^。]{0,8}"
+    r"(?:来ない|来ません|来られ|行かない|行きません|行けない|留守番|いない|いません|不在|置いて|預け|抜き|以外|不参加|欠席)"
+    r"|(?:妻|夫|子ども|子供|娘|息子|両親|母|父|友達|友人)(?:なし|無し)")
+_LEFTOVER_JA = re.compile(r"(?:\d+|[一二三四五六七八九十]+)(?:人|名|にん)|ふたり|ひとり|一人|二人")
 
 _KID_EN = r"kids?|children|child|sons?|daughters?"
 _KID_COUNT_EN = re.compile(rf"\b(\d+|one|two|three|four|five|six)\s+(?:little\s+|young\s+)?(?:{_KID_EN})\b(?![-'])", re.I)
 _KID_SINGLE_EN = re.compile(r"\b(?:my|our)\s+(?:little\s+|young\s+)?(?:son|daughter|child|kid)\b(?![-'])", re.I)
 _ADULT_EN = re.compile(r"\b(\d+|one|two|three|four|five|six)\s+adults?\b", re.I)
 _FRIEND_EN = re.compile(r"\b(\d+|one|two|three|four|five|six)\s+friends?\b", re.I)
-_COUPLE_EN = re.compile(r"\b(?:my wife and i|my husband and i|my partner and i|a couple)\b", re.I)
+_COUPLE_EN = re.compile(r"\b(?:my wife and i|my husband and i|my partner and i|a couple(?! of))\b", re.I)
 _SPOUSE_EN = re.compile(r"\bmy\s+(?:wife|husband|partner)\b", re.I)
 _PARENTS_EN = re.compile(r"\b(?:parents|mother|father|mom|dad)\b", re.I)
-_UNSURE_EN = re.compile(r"\b(?:brother|sister|siblings?|cousins?|grand\w+|colleagues?|friends?|relatives?|in-laws?)\b", re.I)
+_UNSURE_EN = re.compile(r"\b(?:brother|sister|siblings?|cousins?|grand\w+|colleagues?|friends?|relatives?|in-laws?|niece|nephew|aunt|uncle|family|families|everyone|others?|more|another|extra|people|persons?|guests?|members?|group|team|couples?|seniors?|elderly|teens?|teenagers?|babies|baby|toddlers?|infants?)\b", re.I)
+# 続柄の持ち主・来ない人が決められない言い方（"my wife's parents"、"my wife isn't coming"、"kids stay home"）
+_PARTY_EN = r"(?:wife|husband|partner|kids?|children|son|daughter|parents?|mom|dad|mother|father|friends?|me|i|we)"
+_AMBIGUOUS_EN = re.compile(
+    rf"\b(?:wife|husband|partner|friend|kid|son|daughter|parent)(?:'s|s')\b|\bkids'|\bchildren's"
+    rf"|\b{_PARTY_EN}\b[^.;]{{0,25}}\b(?:not|never|stays?|staying|left|leaving|home|behind|without)\b"
+    rf"|\b(?:not|no|never|without|except|excluding|leaving|leave|isn't|aren't|won't|can't|don't|doesn't)\b[^.;]{{0,25}}\b{_PARTY_EN}\b"
+    rf"|n't\b[^.;]{{0,25}}\b(?:coming|come|joining|join|going|go)\b", re.I)
+_LEFTOVER_EN = re.compile(r"\b(?:\d+|one|two|three|four|five|six)\s+(?:more|others?|people|persons?|of us|in total|total|guests?|members?|seniors?)\b|\b(?:total|in total|party of|group of|family of)\b", re.I)
 
 
 def roster_total(text: str) -> tuple[int, int] | None:
@@ -48,7 +64,10 @@ def roster_total(text: str) -> tuple[int, int] | None:
 
 
 def _roster_ja(t: str) -> tuple[int, int] | None:
-    t = re.sub(r"(?:小学生|中学生|高校生|幼児|園児)の(?=子ども|子供|こども)", "", t)  # 「小学生の子ども2人」の「小学生の」は修飾
+    if _AMBIGUOUS_JA.search(t):
+        return None
+    t = re.sub(r"(?:小学生|中学生|高校生|幼児|園児)の(?=子ども|子供|こども)", "", t)
+    t = re.sub(rf"({_N_JA})(人|名)の({_KID_JA})", r"\3\1\2", t)  # 「2人の娘」は「娘2人」  # 「小学生の子ども2人」の「小学生の」は修飾
     kids = sum(_num(m[2] or m[4]) for m in _KID_COUNT_JA.finditer(t))
     rest = _KID_COUNT_JA.sub("", t)
     kids += len(_KID_ONE_JA.findall(rest))
@@ -69,7 +88,7 @@ def _roster_ja(t: str) -> tuple[int, int] | None:
             return None  # 「両親と子ども2人」の話し手が親か子か決まらない
         parents = sum(2 if w in ("両親", "祖父母") else 1 for w in _PARENTS_JA.findall(rest))
         rest = _PARENTS_JA.sub("", rest)
-    if _UNSURE_JA.search(rest):
+    if _UNSURE_JA.search(rest) or _LEFTOVER_JA.search(rest):
         return None
     adults += friends + spouses + parents + (2 if couple else 0) + (1 if has_self and not couple else 0)
     if not (couple or has_self or adults - friends - spouses - parents >= 1) and (spouses or friends):
@@ -80,6 +99,8 @@ def _roster_ja(t: str) -> tuple[int, int] | None:
 
 
 def _roster_en(t: str) -> tuple[int, int] | None:
+    if _AMBIGUOUS_EN.search(t):
+        return None
     kids = sum(_num(m[1]) for m in _KID_COUNT_EN.finditer(t))
     rest = _KID_COUNT_EN.sub("", t)
     kids += len(_KID_SINGLE_EN.findall(rest))
@@ -102,7 +123,7 @@ def _roster_en(t: str) -> tuple[int, int] | None:
             return None
         parents = sum(2 if w.lower() == "parents" else 1 for w in _PARENTS_EN.findall(rest))
         rest = _PARENTS_EN.sub("", rest)
-    if _UNSURE_EN.search(rest):
+    if _UNSURE_EN.search(rest) or _LEFTOVER_EN.search(rest):
         return None
     counted = adults
     adults += friends + spouses + parents + (2 if couple else 0) + (1 if has_self and not couple else 0)
