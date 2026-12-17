@@ -45,6 +45,7 @@ async def test_declining_a_confirmation_changes_nothing_and_says_so(text, lang):
 @pytest.mark.asyncio
 async def test_declining_a_date_confirmation_asks_for_the_date_instead_of_saying_the_plan_stays():
     from edit5_support import turn_for
+
     from app.schemas.plan import PlanAction, PlanPayload, Question, QuestionOption
     shown, weather = shown_plan('ja')
     asked = PlanPayload(status='need_date', plan_state=shown.plan_state, notes=['その日は過ぎています。来年の12月5日（日）にしますか？'],
@@ -120,10 +121,10 @@ def test_one_more_does_not_offer_to_run_past_sunset(text, lang):
 
 @pytest.mark.parametrize('text', ['別のものにして', '入れ替えたいんだけど'])
 def test_swap_something_offers_up_to_three_replacements(text):
-    from edit8_support import turn_of
-    from app.usecases.planning.run.edit_asks import unaimed_reply
+    from edit8_support import D, turn_of
+
     from app.usecases.planning.core.turn_args import EditSpec
-    from edit8_support import D
+    from app.usecases.planning.run.edit_asks import unaimed_reply
     shown, weather = base_plan()
     reply = unaimed_reply(turn_of(shown, weather, text), D)
     specs = [EditSpec.loads(o.action.value) for o in reply.question.options if o.action.kind == 'edit']
@@ -146,15 +147,17 @@ async def test_a_reorder_request_that_cannot_be_read_asks_what_to_change(text, l
 @pytest.mark.asyncio
 @pytest.mark.parametrize('text', ['お昼はお弁当にする', 'お昼はそばがいい', 'お昼はラーメンがいい'])
 async def test_a_lunch_request_is_not_read_as_a_taste_preference(text):
+    from edit5_support import turn_for
+
+    from app.core.settings import Settings
     from app.usecases.chat_turn.context import TurnContext
     from app.usecases.chat_turn.intent import judge_intent
-    from edit5_support import turn_for
-    from app.core.settings import Settings
     shown, weather = base_plan()
     turn = turn_for(shown, weather, text, 'ja')
     ctx = TurnContext(messages=[{'role': 'user', 'content': text}], settings=Settings(intent_llm_enabled=True), turn=turn)
-    from app.usecases import intent_router
     from types import SimpleNamespace
+
+    from app.usecases import intent_router
 
     async def fake(*a, **k):
         return SimpleNamespace(intent='feedback', preference='local_food', confidence=.9)
@@ -230,6 +233,7 @@ async def test_a_budget_wish_changes_nothing_and_asks_what_to_change(text):
 def test_another_of_a_kind_stays_in_that_kind(text):
     """「温泉を別のにして」は、温泉でない体験（学習館）に替えない。同じ種類で今日入るものが無ければ、替えずにそう言う。"""
     from edit8_support import D, turn_of
+
     from app.usecases.planning.read.edit_request import ops_from_text
     from app.usecases.planning.run.plan_edit import run_plan_edit
     lang = 'en' if text.startswith('Replace') else 'ja'
