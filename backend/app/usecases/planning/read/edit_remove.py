@@ -61,3 +61,27 @@ def weak_removal(text: str) -> bool:
         return False
     sentences = re.findall(r'[^。.!！?？\n]+[。.!！?？]*', t)  # 文ごとに見る（「温泉はいらない。昼はどこ？」の前の文は外す依頼）
     return any(re.search(_WEAK, s) and not re.search(_HEDGE, s.strip()) for s in sentences)
+
+
+# 外すかどうかの相談（「外した方がいいかな」「外せますか」）にだけ使う言い方。外す依頼の言い方（_STRONG・_WEAK）に足して見る
+_CONSULT_PHRASE = (r'外した(?:ほう|方)|外そう|外すべき|外せ(?:る|ます)|はずせ(?:る|ます)|なくても(?:いい|よい|大丈夫)|無くても(?:いい|よい|大丈夫)|'
+                   r'\b(?:take\s+out|skip|drop|remove|cut)(?:ping|ting)?\b')
+# 質問・相談の形（問い・「かな」「よね」・英語の助動詞で始まる文・文末の「right?」）
+_CONSULT_SHAPE = (r'[?？]|か[なね]?[。.!！…]*$|でしょうか|よね[。.!！…]*$|かしら|'
+                  r'^(?:should|shall|can|could|may|would|do|does|is|are|am|maybe|perhaps)\b|,\s*(?:right|ok|okay)\s*$')
+# 相談ではなく一般の質問・仮定・ほかの人の話（「どうして要らないの」「外したらどうなる」「要らない人もいますか」）
+_NOT_A_CONSULT = (r'何|どう|なぜ|どこ|いつ|どれ|どの|たら|もし|場合|けど|けれど|のに|なら(?!ない)|人(?:も|は|が|って)?(?:いる|います|多い)|人たち|'
+                  r'(?:子ども|子供|こども|息子|娘|妻|夫|母|父|祖父|祖母|おじいちゃん|おばあちゃん|友達|友人|彼|彼女|みんな|家族)(?:は|が|も)|'
+                  r'\b(?:what|why|how|which|who|where|when|if|unless|because|people|someone|anyone|others?|kids?|child(?:ren)?|wife|husband|he|she|they|everyone)\b')
+
+
+def consulting_removal(text: str) -> bool:
+    """プランの体験を外すかどうかを、質問・相談の形で聞いている文があるか（「温泉はいらないかな？」「Should I skip the hot spring?」）。
+    外す依頼そのもの・外さない言い方・一般の質問（外したらどうなる・要らない人もいる）・ほかの人の話は含めない。
+    文ごとに見る（「温泉はいらない。昼はどこ？」の前の文は相談ではなく外す依頼）。"""
+    t = _fold(text)
+    if re.search(_NEGATED, t):
+        return False
+    sentences = [s.strip() for s in re.findall(r'[^。.!！?？\n]+[。.!！?？]*', t)]
+    return any(re.search(_STRONG + '|' + _WEAK + '|' + _CONSULT_PHRASE, s) and re.search(_CONSULT_SHAPE, s)
+               and not re.search(_NOT_A_CONSULT, s) and not re.search(_MEAL, s) for s in sentences)
