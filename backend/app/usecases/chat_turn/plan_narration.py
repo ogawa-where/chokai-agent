@@ -15,6 +15,7 @@ from app.usecases.conversation_memory import (
     reply_key,
     strip_history_markers,
 )
+from app.usecases.i18n import t as tr
 from app.usecases.planning.core.peak import append_answer
 from app.usecases.planning.core.plan_view import describe_change
 from app.usecases.planning.read import edit_request as edit_read
@@ -110,6 +111,8 @@ def raw_chat_plan_text(payload, turn, settings):
             text = re.sub(r"[（]((?:午前|午後|昼食|お昼|プラン|「|順番|時刻).*(?:替えました|入れました|外しました|調整しました))[）]$", r"。\1。", text)
             text = re.sub(r" \(((?:Changed|Replaced|Added|Removed|Updated) .*)\)$", r". \1.", text)
             text = kept_reason(text, payload, turn.lang)
+        if not text and tr("answer.party_restated", turn.lang) in turn.hints:
+            return tr("answer.party_restated", turn.lang)  # 人数の言い直しが決められなかったとき、人数は聞き直す
         if not text:
             same = [(s.activity_id, s.start) for s in before.slots] == [(s.activity_id, s.start) for s in payload.slots]
             text = unchanged_preference_text(before, data, turn.lang) if same else describe_change(before, payload, data, turn.lang)

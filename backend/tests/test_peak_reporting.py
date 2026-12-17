@@ -89,6 +89,8 @@ def test_announce_once_then_when_peak_places_change():
     assert sentence not in plan_answer_text(p, data=D, previous=p)
     old = p.model_copy(deep=True)
     old.slots = [s for s in old.slots if not any(s.activity_id == aid for aid, _ in signature(p, D))]
+    assert not should_announce(p, old, D)  # 出発・交通・人数の変更だけで見ごろの場所が変わっても、見ごろの話は足さない
+    old.plan_state.focus = 'ACT-0605'  # 見る場所の希望（関心・価値・日・地域）を変えた発話なら伝える
     assert should_announce(p, old, D)
     old = p.model_copy(deep=True)
     p.plan_state.history.append(HistoryEntry(seq=1, kind='set_condition', target='peak_first'))
@@ -170,6 +172,8 @@ def test_chat_reply_announces_changed_peak_without_repeating(lang):
     repeat = PlanTurn(now=NOW, weather=rain(DAY), lang=lang, plan_payload=previous)
     assert sentence not in chat_plan_text(p, repeat, None)
     previous.slots = [s for s in previous.slots if s.activity_id not in {aid for aid, _ in signature(p, D)}]
+    assert sentence not in chat_plan_text(p, repeat, None)  # 出発・交通・人数の変更だけなら、見ごろの話は足さない
+    previous.plan_state.focus = 'ACT-0605'  # 見る場所の希望を変えた発話なら伝える
     assert sentence in chat_plan_text(p, repeat, None)
 
 
