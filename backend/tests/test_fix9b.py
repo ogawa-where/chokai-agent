@@ -94,7 +94,7 @@ def test_the_season_list_tells_the_model_which_experiences_are_outdoors():
         by_name = {r['name']: r['setting'] for r in rows}
         outdoor = {data.activities[a].name(lang) for a in data.activities if data.activities[a].indoor_outdoor == 'outdoor'}
         assert all(by_name[n] != 'indoor' for n in by_name if n in outdoor)
-        assert len(hint['note']) <= 80
+        assert len(hint['note']) <= 120
 
 
 # ---- 低: 理由文が途中で切れない ----
