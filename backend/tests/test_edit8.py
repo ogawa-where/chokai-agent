@@ -2,6 +2,7 @@
 import pytest
 from edit5_support import acts, shown_plan
 from edit8_support import NOW as NOW_E8
+from edit8_support import D as D_E8
 from edit8_support import base_plan
 from test_edit7 import plan_of, reply_of, route
 
@@ -298,3 +299,25 @@ def test_english_bento_is_a_packed_lunch(text):
     shown, weather = base_plan('en')
     ops = ops_from_text(text, turn_of(shown, weather, text, 'en'))
     assert [(o.op, o.target) for o in ops] == [('set_lunch', 'packed')]
+
+
+@pytest.mark.parametrize('text', ['もう少し詰め込みたい', 'もう1つ入れて'])
+def test_one_more_without_a_return_leg_also_stays_within_daylight(text):
+    """帰りの行（return_leg）が無いプランでも、足す案の終わりは日の入りより後にしない。"""
+    import re
+
+    from edit5_support import NOW, run, shown_plan
+
+    from app.usecases.planning.core.plan_context import PlanContext
+    shown, weather = shown_plan('ja')
+    sunset = PlanContext.build(D_E8, shown.plan_state, NOW, weather).sun.sunset
+    _, result, _ = run(text, 'ja', shown, weather)
+    stated = re.findall(r'帰着 (\d{1,2}):(\d{2})', result.change_note)
+    assert all(int(h) * 60 + int(m) <= sunset for h, m in stated), result.change_note
+
+
+def test_adding_a_waterfall_after_removing_the_hot_spring_is_read_as_before():
+    """外す側だけ種類の語（滝）を足した。入れる側の読みは変えない（外して入れる文で、入れる側に滝の候補の問いを出さない）。"""
+    from edit5_support import run
+    _, result, _ = run('温泉を外して滝を入れて', 'ja')
+    assert result.question is None or all('滝' not in o.label for o in result.question.options)

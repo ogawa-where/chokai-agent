@@ -255,7 +255,7 @@ def narrow_to_kind(t: str, tags: Sequence[InterestTag], ids: list[str], data) ->
     """種類の語（海・神社…）が文にあって、ids にその語に当たる体験（kind_words の規則）が1つも無いとき、そのタグだけで当たる体験
     （水のタグだけの丸池様を「海」で）を除く。語のタグでない別の種類（「海と温泉」の温泉）は残す。語に当たるものがあれば何も変えない。"""
     word = said_kind(t, removal=True)
-    entry = kind_entry(word) if word else None
+    entry = kind_entry(word, removal=True) if word else None
     if entry is None or kind_filter(word or '', ids, data, removal=True):
         return ids
     others = [x for x in tags if x != entry[0]]

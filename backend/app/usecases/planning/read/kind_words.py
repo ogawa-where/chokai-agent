@@ -24,9 +24,9 @@ REMOVAL_KIND_WORDS: dict[str, tuple[InterestTag, str]] = {
 }
 
 
-def kind_entry(word: str) -> tuple[InterestTag, str] | None:
+def kind_entry(word: str, *, removal: bool = False) -> tuple[InterestTag, str] | None:
     key = re.sub(r'^お', '', word.strip().casefold())
-    return KIND_WORDS.get(key) or REMOVAL_KIND_WORDS.get(key)
+    return KIND_WORDS.get(key) or (REMOVAL_KIND_WORDS.get(key) if removal else None)
 
 
 def said_kind(text: str, *, removal: bool = False) -> str | None:
@@ -41,7 +41,7 @@ def said_kind(text: str, *, removal: bool = False) -> str | None:
 def kind_filter(word: str, ids: Iterable[str], data, *, removal: bool = False) -> list[str]:
     """ids のうち、種類の語に当たる体験（種類のタグを持つもので、種類（subcategory）に語が入っているもの。1つも無いときだけ、名前に語が入っているもの）。
     removal（外す側）では、川は名前だけに入っているもの（丸池様・牛渡川の川名）を当てない。"""
-    entry = kind_entry(word)
+    entry = kind_entry(word, removal=removal)
     if entry is None:
         return []
     tag, ja = entry

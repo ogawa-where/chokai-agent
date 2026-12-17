@@ -1393,8 +1393,10 @@ def _proposal_for(run: _EditRun, activity, single_fewer: bool) -> _Proposal | No
                 candidate = run_edit(spec, shown.plan_state, shown, now, weather, data, lang).payload
     if not activities(candidate) or not edit_satisfied(spec, shown, candidate, data):
         return None
-    if any(o.op == 'more' for o in run.ops) and not any(o.kind or o.target for o in run.ops) and not run.consent and candidate.return_leg and _after_sunset(minutes(candidate.return_leg.time), trial, now, weather, data):  # 「もっと」は、日の入りより後へ延ばす案を出さない
-        return None
+    if any(o.op == 'more' for o in run.ops) and not any(o.kind or o.target for o in run.ops) and not run.consent:  # 頼まれていない「もっと」は、日の入りより後へ延ばす案を出さない
+        end = candidate.return_leg.time if candidate.return_leg else max((s.end for s in activities(candidate).values()), key=lambda v: int(v.replace(':', '')))
+        if _after_sunset(minutes(end), trial, now, weather, data):
+            return None
     name = title(activities(candidate)[activity.id], data, lang)
     duration = required_minutes(activity)
     duration_text = f'{duration // 60}時間' if duration % 60 == 0 else f'{duration}分'
