@@ -849,11 +849,12 @@ def _exclude_same_kind(run: _EditRun) -> None:
 
 
 def _rebuild_without_unplaceable(run: _EditRun) -> None:
-    """外して名指しで入れる依頼で、入れたい体験が入らなかった（季節外など）とき、その空きに頼んでいない体験を足さない。
+    """外して名指しで入れる・名指しの体験に替える依頼で、入れたい体験が入らなかった（季節外など）とき、その空きに頼んでいない体験を足さない。
     入れたい体験を除き、外すだけの依頼と同じに、残る体験の数を保って組み直す（入らない理由は _say_what_was_dropped が言う）。"""
     st, old = run.st, run.old
-    missing = {o.target for o in run.valid if o.op == 'add' and o.target in run.included and o.target not in old} - set(activities(run.result))
-    if not missing or run.result.status != 'ok' or not any(o.op == 'remove' for o in run.valid) or any(o.op == 'more' for o in run.valid):
+    wanted = {o.target for o in run.valid if o.op == 'add'} | {_resolve(run, o.with_) for o in run.valid if o.op == 'replace'}
+    missing = {a for a in wanted if a in run.included and a not in old} - set(activities(run.result))
+    if not missing or run.result.status != 'ok' or not any(o.op in ('remove', 'replace') for o in run.valid) or any(o.op == 'more' for o in run.valid):
         return
     st.day.include = {a: slot for a, slot in run.included.items() if a not in missing}
     st.day.counts = {p: sum(old[a].slot == p for a in st.day.include if a in old) for p in ('morning', 'afternoon')}
@@ -1764,7 +1765,8 @@ def _say_what_was_dropped(ops, result, turn, shown, data, text) -> None:
     wished = {w for kind, w in wishes if kind == 'wished'}
     asked = {o.target for o in ops if o.op == 'add'}
     # 決めた体験の追加が操作に無い（言い方が読み取れなかった）ときも、入ったか確かめて、入っていなければ言う
-    notes = _blocked_add_notes([*ops, *(PlanEditOp(op='add', target=w) for w in sorted(wished - asked))], result, turn, data, now, wished)
+    replaced_with = {a for o in ops if o.op == 'replace' and o.with_ and (a := o.with_ if o.with_ in data.activities else next(iter(mentions(o.with_, data)), None))}  # 「A を B に替えて」の B も、入らなかった理由を言う
+    notes = _blocked_add_notes([*ops, *(PlanEditOp(op='add', target=w) for w in sorted((wished | replaced_with) - asked))], result, turn, data, now, wished)
     (after if record['changed'] else before).extend(notes)
     for kind, w in wishes:
         if kind == 'missing':
