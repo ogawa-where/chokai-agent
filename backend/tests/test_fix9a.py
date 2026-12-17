@@ -186,3 +186,45 @@ async def test_removing_something_without_a_plan_does_not_say_it_was_removed(tex
     assert '外しました' not in reply and 'removed' not in reply.lower()
     assert ('まだプランが組めていない' in reply) if lang == 'ja' else ('no plan yet' in reply.lower())
     assert plan_of(events) is None  # 日付の問いはそのまま残る（新しいカードは出さない）
+
+
+# ---- M-7: 先頭の体験を外して朝が空いたら、黙って長い自由時間を置かず、返答で言う ----
+
+def _edit_reply(shown, weather, text, ops, lang='ja'):
+    from app.usecases.planning.run.plan_edit import run_plan_edit
+    turn = turn_of(shown, weather, text, lang)
+    result = run_plan_edit(ops, turn)
+    return result, turn
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_removing_the_first_stop_that_leaves_the_morning_empty_says_so(lang):
+    from app.usecases.planning.read.edit_request import PlanEditOp
+    shown, weather = base_plan()
+    early, _ = _edit_reply(shown, weather, '出発を1時間早めて', [PlanEditOp(op='set_start', time='8:00')], lang)
+    result, _ = _edit_reply(early, weather, '丸池様を外して', [PlanEditOp(op='remove', target='ACT-0214')], lang)
+    free = next(s for s in result.slots if s.kind == 'free')
+    assert result.slots[0] is free and (free.start, free.end) == ('8:10', '10:00')
+    assert result.departure.time == '8:00'  # 利用者が決めた出発は勝手に変えない
+    note = result.change_note
+    assert '8:10' in note and '10:00' in note
+    assert ('自由' in note or '空き' in note) if lang == 'ja' else ('free' in note.lower())
+    assert '9:50' in note  # 出発を遅らせる案（8:00 + 1時間50分）
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_an_earlier_departure_that_creates_free_time_says_so(lang):
+    from app.usecases.planning.read.edit_request import PlanEditOp
+    shown, weather = base_plan()
+    result, _ = _edit_reply(shown, weather, '出発を1時間早めて', [PlanEditOp(op='set_start', time='8:00')], lang)
+    free = next(s for s in result.slots if s.kind == 'free')
+    assert '8:50' in result.change_note and '9:50' in result.change_note
+    assert result.departure.time == '8:00' and free.start == '8:50'
+
+
+def test_no_gap_sentence_when_no_long_free_time_appears():
+    from app.usecases.planning.read.edit_request import PlanEditOp
+    shown, weather = base_plan()
+    result, _ = _edit_reply(shown, weather, '丸池様を外して', [PlanEditOp(op='remove', target='ACT-0214')])
+    assert not any(s.kind == 'free' for s in result.slots)
+    assert '空き' not in result.change_note and '自由' not in result.change_note

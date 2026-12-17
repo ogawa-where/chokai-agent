@@ -1184,6 +1184,22 @@ def _shortfall_note(run: _EditRun) -> None:
         run.reply += (f' Only {added} ' + ('stop' if added == 1 else 'stops') + f' could be added within {clock(context.start)}–{clock(context.end)}, including travel and opening hours.' if lang == 'en' else f'移動と営業時間を含めると{clock(context.start)}〜{clock(context.end)}に足せたのは{added}か所です。')
 
 
+def _free_time_notice(run: _EditRun) -> None:
+    """行程が変わって、新しく 1 時間以上の自由時間の行が入ったら、黙らずに言う。朝いちばんの空きは、出発を遅らせる案も添える（出発は変えない）。"""
+    result, shown, lang = run.result, run.shown, run.lang
+    if not run.changed:
+        return
+    before = {(s.start, s.end) for s in shown.slots if s.kind == 'free'}
+    new = [(i, s) for i, s in enumerate(result.slots) if s.kind == 'free' and (s.start, s.end) not in before and minutes(s.end) - minutes(s.start) >= 60]
+    for index, row in new[:1]:
+        text = f'{row.start}–{row.end} is free time.' if lang == 'en' else f'{row.start}〜{row.end}は自由時間になります。'
+        if index == 0 and result.departure:
+            later = clock(minutes(result.departure.time) + minutes(row.end) - minutes(row.start))
+            text += (f' If you leave at {later} instead, the gap goes away (say "Leave at {later}").' if lang == 'en'
+                     else f'出発を{later}にすれば空きはなくなります（「出発を{later}にして」と送ってください）。')
+        run.reply += (' ' if run.reply and lang == 'en' else '') + text
+
+
 def _reply_for_change(run: _EditRun) -> None:
     """行程が変わったときの reply の続き（変更・お昼・日の入り・入らなかった分）。"""
     _change_summary(run)
@@ -1669,6 +1685,7 @@ _STAGES = (
     _time_ack_reply,
     _avoid_repeat,
     _evening_notice,
+    _free_time_notice,
     _refusal_reasons,
     # 記録は表のあと（_record_result が result を返す）
 )
