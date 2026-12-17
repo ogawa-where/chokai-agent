@@ -6,7 +6,6 @@ import re
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanState
-from app.usecases.i18n import t as tr
 from app.usecases.conversation_memory import (
     _plain,
     already_said,
@@ -16,6 +15,7 @@ from app.usecases.conversation_memory import (
     reply_key,
     strip_history_markers,
 )
+from app.usecases.i18n import t as tr
 from app.usecases.planning.core.peak import append_answer
 from app.usecases.planning.core.plan_view import describe_change
 from app.usecases.planning.read import edit_request as edit_read
