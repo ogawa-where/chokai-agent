@@ -221,7 +221,7 @@ def test_walking_less_is_a_condition_not_a_removal(text):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('text', ['予算を抑えたい', '費用を節約したい', 'もっと安くして', 'Keep the budget down', '子ども向けにして'])
+@pytest.mark.parametrize('text', ['予算を抑えたい', '費用を節約したい', 'もっと安くして', 'Keep the budget down', '子ども向けにして', '子供向けのプランにして'])
 async def test_a_budget_wish_changes_nothing_and_asks_what_to_change(text):
     shown, weather = base_plan('en' if text.startswith('Keep') else 'ja')
     events, _ = await route(text, 'en' if text.startswith('Keep') else 'ja', shown, weather)
