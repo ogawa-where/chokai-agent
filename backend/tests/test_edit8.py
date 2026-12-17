@@ -301,3 +301,16 @@ async def test_asking_twice_with_an_offer_keeps_saying_the_offer():
     again = await chat_plan('もう少し詰め込みたい', first, weather)
     text = chat_plan_text(again, turn, None)
     assert '延ばせば' in text and '行程はこのままです' not in text, text
+
+
+# ---- 実験ログ: プランを出さない返答でも edit_requested / edit_result を残す ----
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text,kind', [('温泉は外さなくていいよ', 'keep_as_is'), ('海はいらないかな？', 'confirm_removal'), ('別のものにして', 'ask_what_to_change')])
+async def test_a_reply_without_a_plan_still_hands_over_the_edit_record(text, kind):
+    shown, weather = base_plan()
+    events, _ = await route(text, 'ja', shown, weather)
+    records = [e['data'] for e in events if e['event'] == 'edit_record']
+    if plan_of(events) is not None:
+        return  # 問いを出す返答は snapshot の history から従来どおり記録される
+    assert records and records[0]['request']['intent'] == kind and records[0]['result']['status']
