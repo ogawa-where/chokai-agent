@@ -26,3 +26,16 @@ def test_a_wish_that_cannot_be_added_does_not_bring_in_something_unasked(text, l
 def test_keeping_is_not_read_as_removing(text, lang):
     _, result, _ = run(text, lang)
     assert 'ACT-1001' in acts(result)
+
+
+@pytest.mark.parametrize('lang,remove,back', [('ja', '温泉を外して', '温泉を戻して'), ('ja', '温泉を外したい', 'やっぱり温泉を入れて'), ('en', 'remove the hot spring', 'put the hot spring back')])
+def test_removing_again_after_putting_back_says_what_was_done(lang, remove, back):
+    """外す→戻す→また外す：前と同じ返答になっても、実際に変えたなら「今のプランを残します」に言い換えない（実機 2026-12-17）。"""
+    shown, weather = shown_plan(lang)
+    _, first, _ = run(remove, lang, shown, weather)
+    _, restored, _ = run(back, lang, first, weather)
+    _, again, _ = run(remove, lang, restored, weather)
+    assert 'ACT-1001' in acts(restored) and 'ACT-1001' not in acts(again)
+    assert again.change_note == first.change_note
+    assert 'ACT-1001' in acts(run(back, lang, again, weather)[1])
+    assert '選び直す間' not in restored.change_note and 'stays while you choose' not in restored.change_note
