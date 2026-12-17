@@ -1518,7 +1518,7 @@ def _avoid_repeat(run: _EditRun) -> None:
     if run.lunch_failure and any(reply_key(run.reply) == reply_key(p) for p in previous if p):
         explanation, alternative = _lunch_failure_texts(run.lunch_failure, lunch, lang)
         run.reply = alternative.strip() + (' ' if lang == 'en' else '') + explanation
-    if not run.time_ack and not run.lunch_failure and not run.already_notes and any(reply_key(run.reply) == reply_key(p) for p in previous if p):
+    if not run.changed and not run.time_ack and not run.lunch_failure and not run.already_notes and any(reply_key(run.reply) == reply_key(p) for p in previous if p):  # 行程を変えたなら、同じ返答でも事実なので言い換えない（外す→戻す→また外す）
         run.reply = distinct_edit_reply(run.reply, next(p for p in previous if p and reply_key(run.reply) == reply_key(p)), lang)
 
 
