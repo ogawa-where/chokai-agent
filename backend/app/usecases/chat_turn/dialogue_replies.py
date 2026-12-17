@@ -29,6 +29,7 @@ from app.usecases.conversation_memory import (
     drop_recent_sentences,
     minimal_ack,
     omit_repeated_pending_question,
+    plan_ack,
     repeats_recent,
     reply_key,
     small_talk_retry_instruction,
@@ -63,7 +64,7 @@ from app.usecases.planning.run.shown_plan_replies import (
 )
 from app.usecases.prompts import SYSTEM_PROMPT
 from app.usecases.question_writer import plan_event_data
-from app.usecases.small_talk import grounded_ack, small_talk_instruction, small_talk_kind
+from app.usecases.small_talk import grounded_ack, is_weather_mood, small_talk_instruction, small_talk_kind
 
 logger = logging.getLogger(__name__)
 
@@ -188,10 +189,15 @@ async def reply_to_small_talk(ctx: TurnContext) -> AsyncIterator[dict]:
         if re.fullmatch(r'[A-Za-z]+(?:\s+[A-Za-z]+){0,2}', turn.user_text.strip()):
             lang = answer_language(turn.prev_assistant) if turn.prev_assistant else turn.lang
             talk = small_talk_kind(turn.user_text, lang) or talk
+        recent = assistant_texts(ctx.previous_messages)
+        if shown and shown.status == 'ok' and not is_weather_mood(turn.user_text):
+            # プランを見ながらの相づち・お礼・感想は、決まった短い返事にする（LLM の自由文は、無い昼食や変わっていない点を語った）
+            yield sse_event('token', TokenEvent(text=plan_ack(recent, lang, talk)))
+            yield done_event()
+            return
         model = ctx.llm if ctx.llm is not None else llm_factory.build_llm(settings)
         if hasattr(model, 'bind'):
             model = model.bind(max_tokens=200)
-        recent = assistant_texts(ctx.previous_messages)
         system_text = SYSTEM_PROMPT + "\n\n" + current_date_block(turn) + "\n\n" + small_talk_instruction(lang)
         text = ''
         for _attempt in range(2):

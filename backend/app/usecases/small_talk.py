@@ -25,12 +25,18 @@ _WEATHER_MOOD = re.compile(
     r"(?:\s+(?:today|out|outside|here|this morning))?[.!~]*")
 
 
+def is_weather_mood(text):
+    """天気・気分の一言（「今日は寒いね」）か。プランへの相づちではない。"""
+    text = unicodedata.normalize('NFKC', text).casefold().replace('’', "'").strip()
+    mood = re.sub(r'^(?:そういえば|ところで)[、, ]*|[,、]?\s*(?:by the way)[.!]*$', '', text).strip()
+    return not re.search(r'[?？\d]', text) and bool(_WEATHER_MOOD.fullmatch(mood))
+
+
 def small_talk_kind(text, lang='ja'):
     text = unicodedata.normalize('NFKC', text).casefold().replace('’', "'").strip()
     if re.search(r'[?？\d]', text):
         return None
-    mood = re.sub(r'^(?:そういえば|ところで)[、, ]*|[,、]?\s*(?:by the way)[.!]*$', '', text).strip()
-    if _WEATHER_MOOD.fullmatch(mood):
+    if is_weather_mood(text):
         return 'feeling'
     if len(text) > (38 if lang == 'en' else 22) or (lang == 'en' and len(text.split()) > 6):
         return None

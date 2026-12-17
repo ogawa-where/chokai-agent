@@ -120,7 +120,7 @@ async def test_c2_asides_never_call_plan_with_displayed_itinerary(text, lang):
     events = [e async for e in stream_chat_turn([HumanMessage(content=text)], llm=model,
         plan_turn=t, settings=Settings(force_first_tool_call=True))]
     assert not any(e['event'] in ('plan', 'tool_start', 'error') for e in events)
-    assert not model.seen_tools[0]
+    assert not (model.seen_tools and model.seen_tools[0])  # 相づちは決まった返事で、LLM を呼ばない場合もある
     assert not t.payloads
 
 @pytest.mark.asyncio
