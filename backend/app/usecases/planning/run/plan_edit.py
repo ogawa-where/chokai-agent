@@ -396,6 +396,26 @@ def _already_in_plan(run: _EditRun) -> PlanPayload | None:
     return None
 
 
+def _unresolved_wish_only(run: _EditRun) -> PlanPayload | None:
+    """「神社を入れて」「カヌーを入れて」で、語に当たる体験が無い・複数あるために操作が1つも読めなかったとき、そのことだけを答える
+    （無ければ聞き返す）。語から離れた体験を入れない。"""
+    if run.read_ops:
+        return None
+    wishes = unmatched_wishes(run.text, [], run.turn, run.shown, run.data, alone=True)
+    texts, question = [], None
+    for kind, value in wishes:
+        if kind == 'missing':
+            texts.append(t('edit.no_wish', run.lang, word=value))
+        elif kind == 'ask':
+            sentence, question = _which_question(value, run.data, run.lang)
+            texts.append(sentence)
+    if not texts:
+        return None
+    result = _unchanged_record(run, (' ' if run.lang == 'en' else '').join(texts))
+    result.question = question
+    return result
+
+
 def _lunch_shortcuts(run: _EditRun) -> PlanPayload | None:
     """「お昼いらない」「お昼はお弁当」は、お昼の枠だけを組み直して返す。"""
     ops = run.ops
@@ -1549,6 +1569,7 @@ _STAGES = (
     _confirmed_proposal,   # 返す：確認済みの案がそのまま成立するなら、その行程
     _read_context,
     _already_in_plan,      # 返す：入っている場所をまた入れてと言われた
+    _unresolved_wish_only,  # 返す：入れたい語に当たる体験が無い・複数ある（操作が読めない）
     _lunch_shortcuts,      # 返す：お昼いらない・お弁当
     _init_edit_state,
     _absent_kind_note,     # 返す：端に寄せる種類がもう入っていない
@@ -1690,6 +1711,17 @@ def _blocked_add_notes(ops, result, turn, data, now, wished: Collection[str] = (
     return notes
 
 
+def _which_question(value: str, data, lang: str) -> tuple[str, Question]:
+    """複数の候補がある語（unmatched_wishes の 'ask'）の聞き返しの文と、候補を入れるボタン。"""
+    word, ids = value.split('|')
+    chosen = ids.split(',')
+    names = [data.activities[a].name(lang) for a in chosen]
+    listed = ', '.join(f'“{n}”' for n in names) if lang == 'en' else '・'.join(f'「{n}」' for n in names)
+    options = [QuestionOption(label=t('edit.wish_pick', lang, name=n), action=PlanAction(kind='edit', value=EditSpec(op='add', target=a).dumps()))
+               for a, n in zip(chosen, names, strict=True)]
+    return t('edit.wish_which', lang, word=word, names=listed), Question(kind='edit', key='wish', text='', free_text=False, options=options)
+
+
 def _say_what_was_dropped(ops, result, turn, shown, data, text) -> None:
     """一部だけ実行して残りを黙って捨てない。外すだけ入ったとき・名指しの体験が入らなかったとき・「◯◯を入れて」が決まらなかったときに、
     入れられなかったことと理由を返答に添える（入らず案だけのときは、案より先に）。"""
@@ -1715,6 +1747,9 @@ def _say_what_was_dropped(ops, result, turn, shown, data, text) -> None:
             after.append(t('edit.no_wish', turn.lang, word=w))
         elif kind == 'present':
             after.append(t('edit.wish_present', turn.lang, name=data.activities[w].name(turn.lang)))
+        elif kind == 'ask':
+            sentence, result.question = _which_question(w, data, turn.lang)
+            after.append(sentence)
     if not (after or before) or not result.change_note:
         return
     glue = ' ' if en else ''

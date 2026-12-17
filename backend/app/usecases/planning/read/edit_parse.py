@@ -293,25 +293,36 @@ def wish_noun(phrase: str) -> str:
     return '' if _WISH_VAGUE.fullmatch(word) else word
 
 
-def _wish_one(word: str, ctx: EditContext, data) -> str | None:
-    """語1つから体験を1つに決める。名前・別名・ローマ字（mentions）、なければ名前・種類の順で、1件に決まるときだけ。
+def _wish_hits(word: str, ctx: EditContext, data, *, short_ok: bool = False) -> list[str]:
+    """語に当たる体験の一覧。名前・別名・ローマ字（mentions）、なければ名前・種類の順。
     説明文では照合しない（「雨水」「熊野神社」「旧西村食堂」のような、ついでに出た語で無関係な体験を入れてしまうため）。"""
     names = mentions(word, data, ctx)
     if names:
-        return names[0]
+        return names[:1]
     w = kana(mention_fold(word)).strip()
-    if len(w) < 2:  # 1字（雨・湖・熊）は他の語の一部に当たりやすい
-        return None
+    if len(w) < 2 and not short_ok:  # 1字（雨・湖・熊）は他の語の一部に当たりやすい。候補を挙げるときだけ許す
+        return []
     ascii_word = w.isascii()
-    pattern = re.compile(r'\b' + re.escape(w) + r's?\b') if ascii_word else None
+    pattern = re.compile(r'\b' + re.escape(w) + r'(?:s|ing)?\b') if ascii_word else None
 
     def hit(aid: str) -> bool:
         act = data.activities[aid]
         if pattern:  # 英語名の（運営者名）と大文字の固有名（SEA TO SUMMIT）は、語の意味ではないので見ない
             return bool(pattern.search(re.sub(r'\([^)]*\)|\b[A-Z]{3,}\b', ' ', act.name('en')).lower()))
         return w in kana(mention_fold(act.name('ja') + ' ' + str(act.raw.get('subcategory') or '')))  # 別名は mentions が見る（道路名の別名に「公園」が入る）
-    found = [aid for aid in data.activities if hit(aid)]
+    return [aid for aid in data.activities if hit(aid)]
+
+
+def _wish_one(word: str, ctx: EditContext, data) -> str | None:
+    """語1つから体験を1つに決める。1件に決まるときだけ。"""
+    found = _wish_hits(word, ctx, data)
     return found[0] if len(found) == 1 else None
+
+
+def wish_choices(word: str, ctx: EditContext, data) -> list[str]:
+    """1つに決まらない語（カヌー・馬・farm）に当たる体験の候補（2〜5件。多すぎる語は広い言い方なので空）。"""
+    found = _wish_hits(word, ctx, data, short_ok=True)
+    return found if 2 <= len(found) <= 5 else []
 
 
 def wish_activities(word: str, ctx: EditContext, data) -> list[tuple[str, str | None]]:
@@ -483,7 +494,7 @@ def edit_answer(shown: PlanPayload, text: str) -> EditSpec | None:
     word = short_reply(text)
     yes = word in YES
     for i, option in enumerate(q.options):
-        if option.action.kind == 'edit' and (word == option.label.casefold() or (yes and i == 0)):
+        if option.action.kind == 'edit' and (word == option.label.casefold() or (yes and i == 0 and q.key != 'wish')):  # 「どれにしますか？」への「はい」は答えにならない
             value = option.action.value
             assert isinstance(value, str)  # edit の選択肢は EditSpec.dumps() の文字列を持つ
             return EditSpec.loads(value)
