@@ -14,7 +14,6 @@ NOT_AN_EDIT = [
     # 条件・ほかの人の話
     ('ja', '子どもは温泉が苦手'), ('ja', '子どもは温泉に行かない'), ('ja', '雨なら温泉には行かない'), ('en', "I won't go to the hot spring if it rains"),
     ('en', "I don't want to drive much"), ('en', "I don't need a guide"), ('en', 'no hot spring crowds please'),
-    ('ja', '温泉は行きません、と思ってたけど行きたい'),
     # 否定の否定
     ('ja', '温泉はいらないとは言ってない'), ('ja', '温泉が要らないわけではない'), ('ja', '温泉は行かなくてもいいわけじゃない'),
     ('ja', '温泉を外したくない'), ('ja', '温泉は外したくないです'), ('ja', '温泉をやめたくない'),

@@ -164,7 +164,7 @@ def explicit_operation(text):
         return False
     text = _operation_text(text)
     # An advice question in one clause must not mask an imperative in another.
-    return any(re.search(ADD + '|' + _OTHER + '|' + _EN + '|早めて|にして', re.sub(r'季節を変えて', '', c))
+    return any((re.search(ADD + '|' + _OTHER + '|' + _EN + '|早めて|にして', re.sub(r'季節を変えて', '', c)) or (removal_requested(c) and removal_requested(text)))
                and not re.search(r'何|どう|[?？]|\b(?:should|how|what|why)\b', c)
                for c in edit_clauses(text))
 
