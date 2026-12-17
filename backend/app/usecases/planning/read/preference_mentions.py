@@ -35,7 +35,7 @@ def en_word(en: str) -> str:
     return r"\b(?:" + en + r")s?\b"
 
 
-_NEGATIVE_CUE = (r"少なめ|減らし|はいらない|は要らない|は避け|抜き|なし", r"\b(?:less|fewer|no more|skip|avoid|not into)\b")
+_NEGATIVE_CUE = (r"少なめ|減らし|はいらない|は要らない|は避け|抜き|なし", r"\b(?:less|fewer|no more|skip|avoid|not into|(?:don.t|do not)\s+want\s+to\s+(?:drive|ride|cycle|bike|hike|climb|swim))\b")
 
 
 _POSITIVE_CUE = (r"もっと|多め|中心|重視|メイン|好き|がいい|にして|を増や", r"\b(?:more|prefer|love|focus on|mostly|want(?:s|ed)?)\b")
@@ -70,6 +70,8 @@ def explicit_interest_mentions(user_text: str, lang: str = "ja") -> list[tuple[I
     text = mask_place_names(nfkc(user_text).lower()).strip()
     if QUESTION.search(text) or DAY_TRIP_ONLY.search(text) or "日帰り" in text:
         return []
+    if re.search(r"\b(?:don.t|do not|never)\s+want\s+to\s+(?:miss|skip|drop|remove|leave out)\b", text):
+        return []  # 「外したくない」は好みの表明ではない
     negative, positive = _NEGATIVE_CUE[lang == "en"], _POSITIVE_CUE[lang == "en"]
     direction = "avoid" if re.search(negative, text) else "like" if re.search(positive, text) else None
     if direction is None:
