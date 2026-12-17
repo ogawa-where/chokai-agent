@@ -77,6 +77,7 @@ from app.usecases.planning.core.travel import round5
 from app.usecases.planning.core.verify import verify_plan
 from app.usecases.planning.write import intake_cards, render, situational
 from app.usecases.planning.write.change_notes import (
+    date_swap_note,
     LOGISTICS_KEYS,
     join_diff,
     join_notes,
@@ -616,6 +617,9 @@ def _plan_assemble(r: _PlanRun) -> Any:
             and state.conditions.visit_date.value == st.conditions.visit_date.value:
         diff = slot_diff_note(cur_slots, res, data, lang, before_times={s.activity_id: s.start for s in render.build_slots(before, PlanContext.build(data, state, now, weather), lang) if s.activity_id})
         note = join_diff(note, diff, lang)
+    elif action is not None and cur_slots and res.plan is not None and state.conditions.visit_date.value != st.conditions.visit_date.value:
+        swap = date_swap_note(list(cur_slots.values()), [it.act.id for it in res.plan.items if it.act], ctx, data, lang)  # 日付を変えて体験が入れ替わった理由
+        note = join_notes([note, swap], lang, t("sep.sentence", lang))
     r.act = act
     r.adding = adding
     r.alternative = alternative

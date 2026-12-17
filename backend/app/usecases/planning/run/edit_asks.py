@@ -10,7 +10,7 @@ from datetime import datetime
 from app.schemas.plan import PlanAction, PlanPayload, Question, QuestionOption
 from app.schemas.weather import WeatherContext
 from app.usecases.i18n import t
-from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.dates import JST, date_choice_question, md_label
 from app.usecases.planning.core.gates import evaluate
 from app.usecases.planning.core.plan_context import PlanContext
 from app.usecases.planning.core.plan_view import activities, title
@@ -79,6 +79,15 @@ def removal_confirmation(turn: PlanTurn, data) -> PlanPayload | None:
     # 複数あるときは「はい」では決まらない（key='wish'）。名前だけの返事は候補を選んだことになる
     return _unchanged(turn, shown, t('edit.which_remove', lang, word=word, n=len(ids)),
                       Question(kind='edit', key='wish', text='', free_text=False, options=options))
+
+
+def date_question(turn: PlanTurn, shown: PlanPayload, choices: list) -> PlanPayload:
+    """表示中のプランがあるときの日付の聞き返し（「来年の12月5日にしますか？」）。問いとして出すだけで、プランも日付も変えない。
+    選ぶ・「はい」でその日に組み直し、「このままで」「いいえ」は今のプランのまま。"""
+    lang = turn.lang
+    options = [QuestionOption(label=md_label(d, lang), action=PlanAction(kind='set_condition', key='visit_date', value=d.isoformat())) for d in choices]
+    return _unchanged(turn, shown, date_choice_question(choices, lang),
+                      Question(kind='edit', key='visit_date', text='', free_text=False, options=[*options, _skip_option(lang)]))
 
 
 def declined_pending(turn: PlanTurn) -> PlanPayload | None:

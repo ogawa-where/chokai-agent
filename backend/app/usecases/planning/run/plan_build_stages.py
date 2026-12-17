@@ -38,6 +38,7 @@ from app.usecases.planning.run.stage_context import RunContext
 from app.usecases.planning.write import experience, render
 from app.usecases.planning.write.answer_text import bare_question, plan_answer_text
 from app.usecases.planning.write.change_notes import (
+    date_swap_note,
     diff_note,
     join_diff,
     join_notes,
@@ -405,6 +406,10 @@ async def prepare_change_note(ctx: RunContext) -> None:
     parts = [x for x in (note, payload.change_note) if x]
     joined = join_notes(parts, lang, tr("sep.sentence", lang))
     joined = join_diff(joined, "" if outcome else diff, lang)
+    if shown and shown.status == 'ok' and payload.status == 'ok' and shown.date != payload.date:  # 日付を変えて体験が入れ替わった理由
+        swap = date_swap_note([x.activity_id for x in shown.slots if x.activity_id], [x.activity_id for x in payload.slots if x.activity_id],
+                              PlanContext.build(data, payload.plan_state, now, ctx.weather), data, lang)
+        joined = join_notes([joined, swap], lang, tr("sep.sentence", lang))
     payload.change_note = joined or None
     if stable and payload.status == 'ok':
         point = lambda origin: origin.model_dump(exclude={'return_trip'}) if origin else None
