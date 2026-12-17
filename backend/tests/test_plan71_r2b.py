@@ -153,16 +153,14 @@ def test_s7_mountain_request_does_not_add_other_places(lang, text):
 
 
 def test_s8_proposal_sentence_and_short_button():
+    """この日（10/29、日の入り 16:44）に入る「もう1つ」は、日の入りより後へ延ばさないと入らない。そういう案は出さず、入らないと言う。"""
     t = turn(shown=run(setup(480), 'ja'), text='もう1つ入れて')
     p = run_plan_edit(ops_from_text('もう1つ入れて', t), t, user_text='もう1つ入れて')
-    assert re.search(r'を短くして、.+を足せます（帰着 \d+:\d{2}）。入れますか？', p.change_note)
-    assert '短縮' not in p.change_note and '追加を足せ' not in p.change_note
-    label = p.question.options[0].label
-    assert label.endswith('を足す') and len(label) <= 24
+    assert not re.search(r'を足せます（帰着 \d+:\d{2}）。入れますか？', p.change_note)
+    assert '追加の立ち寄り先がありません' in p.change_note
     t = turn(shown=run(setup(480), 'en'), text='one more please', lang='en')
     p = run_plan_edit(ops_from_text('one more please', t), t, user_text='one more please')
-    assert 'You can shorten' in p.change_note and 'Add it?' in p.change_note
-    assert len(p.question.options[0].label) < len(p.change_note)
+    assert 'Add it?' not in p.change_note and 'no additional stop' in p.change_note
 
 
 def test_s8_short_name():

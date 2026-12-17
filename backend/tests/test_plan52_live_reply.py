@@ -128,8 +128,8 @@ def test_explicit_old_end_does_not_block_extension_trial(lang):
     st.conditions.end_time.value = 1000
     shown = run(st)
     offered = run_plan_edit([PlanEditOp(op='more')], turn(shown, lang=lang))
-    assert offered.question and any(EditSpec.loads(o.action.value).op == 'extend' for o in offered.question.options if o.action.kind == 'edit')
-    assert '延ば' in offered.change_note if lang == 'ja' else 'Extending' in offered.change_note
+    # 終了時刻（16:40）が日の入り（16:44）の前なので、延ばす案は日の入りより後になる。頼まれていない「もう1つ」では出さない
+    assert not (offered.question and any(EditSpec.loads(o.action.value).op == 'extend' for o in offered.question.options if o.action.kind == 'edit'))
     applied = run_plan_edit([PlanEditOp(op='extend_evening'), PlanEditOp(op='more', count=2)], turn(shown, lang=lang))
     assert len(activities(applied)) > len(activities(shown))
     assert applied.plan_state.day.evening_until > 1000

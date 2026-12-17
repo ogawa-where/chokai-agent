@@ -1,6 +1,7 @@
 """プランの直しの不具合（clean/edit8）: 確認への返事・足したものの言い方・昼食・変更なしの返答・頼んでいない変更・聞き返し。"""
 import pytest
 from edit5_support import acts, shown_plan
+from edit8_support import NOW as NOW_E8
 from edit8_support import base_plan
 from test_edit7 import plan_of, reply_of, route
 
@@ -246,19 +247,33 @@ def test_another_of_a_kind_stays_in_that_kind(text):
         assert result.change_note
 
 
-def test_the_remove_button_only_removes_like_the_sentence_does():
+@pytest.mark.asyncio
+async def test_the_remove_button_only_removes_like_the_sentence_does(monkeypatch):
     """「外す」ボタン（確認・外す案）は、外したあとの空き時間に、頼んでいない体験を足さない（文での「外して」と同じ結果）。"""
-    from edit8_support import NOW, D, turn_of
+    from types import SimpleNamespace
 
+    from edit8_support import turn_of
+
+    import app.clients.jma_client as jma
+    from app.schemas.plan import PlanAction
+    from app.usecases import plan_action
     from app.usecases.planning.core.turn_args import EditSpec
     from app.usecases.planning.read.edit_request import ops_from_text
-    from app.usecases.planning.run.plan_edit import run_edit, run_plan_edit
+    from app.usecases.planning.run.plan_edit import run_plan_edit
     shown, weather = base_plan()
+
+    async def fetch(**kwargs):
+        return weather
+    monkeypatch.setattr(jma, 'fetch_weather_context', fetch)
+    async def add_event(*args):
+        return None
+    repos = SimpleNamespace(add_event=add_event)
     spec = EditSpec(op='remove', target='ACT-1001')
-    button = run_edit(spec, shown.plan_state, shown, NOW, weather, D).payload
+    payload = await plan_action._edited_plan(repos, 1, 1, shown.plan_state, PlanAction(kind='edit', value=spec.dumps()), None, shown, NOW_E8, None, 'ja')
     turn = turn_of(shown, weather, 'あぽん西浜を外して')
     sentence = run_plan_edit(ops_from_text('あぽん西浜を外して', turn), turn)
-    assert acts(button) == acts(sentence) == [a for a in acts(shown) if a != 'ACT-1001']
+    assert acts(payload) == acts(sentence) == [a for a in acts(shown) if a != 'ACT-1001']
+
 
 
 @pytest.mark.asyncio
