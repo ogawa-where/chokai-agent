@@ -107,7 +107,7 @@ def restated_party(text: str) -> tuple[int, int | None] | None:
         roster = roster_total(tail)
         if roster:
             return roster
-        found = count.search(tail)
+        found = count.search(tail) or re.fullmatch(rf"[\s,:]*({_NUM_EN})[\s.!]*", tail, re.I)  # "actually 3" の数だけ
         if found and not kids.search(head) and not kids.search(tail):
             return _num(found[1]), None
         return None
