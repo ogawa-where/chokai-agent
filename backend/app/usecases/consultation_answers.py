@@ -117,9 +117,33 @@ def rebuild_areas(turn, areas, data):
     return result
 
 
+_RETURN_ASK = re.compile(r'何時(?:に|頃|ごろ)?(?:帰れ|帰る|帰り|帰着|戻れ|戻る)|帰り(?:は|って)?何時|帰着(?:は|時刻|時間)?(?:は)?(?:何時|いつ)'
+                         r'|\b(?:what time|when)\b.{0,24}\b(?:get|be|come|arrive)\b.{0,8}\b(?:back|home)\b|\b(?:what time|when)\b.{0,20}\b(?:return|back)\b', re.I)
+_LEAVE_ASK = re.compile(r'何時(?:に|頃|ごろ)?(?:出発|出る|出ます|出られ|出か)|出発(?:は|時刻|時間)?(?:は)?(?:何時|いつ)|出発(?:時刻|時間)は[？?]?$|\b(?:what time|when)\b.{0,16}\b(?:leave|depart|set\s+off|start)\b', re.I)
+_HYPOTHETICAL = re.compile(r'もし|入れたら|足したら|替えたら|外したら|にしたら|\b(?:if|would)\b', re.I)
+
+
+def plan_time_answer(shown, text, lang):
+    """プランそのものの時刻（帰着・出発）の質問に、表示中のプランの値で答える（直前の話題に引きずられない）。仮定の質問・施設の営業時間は対象にしない。"""
+    t = text.strip()
+    if shown is None or shown.status != 'ok' or _HYPOTHETICAL.search(t):
+        return None
+    en = lang == 'en'
+    if _RETURN_ASK.search(t) and shown.return_leg:
+        leg = shown.return_leg
+        return f'You are back at {leg.label} around {leg.time} in this plan.' if en else f'このプランの帰着は{leg.time}ごろです（{leg.label}）。'
+    if _LEAVE_ASK.search(t) and shown.departure:
+        dep = shown.departure
+        return f'You leave {dep.label} at {dep.time} in this plan.' if en else f'このプランの出発は{dep.time}です（{dep.label}）。'
+    return None
+
+
 def shown_plan_answer(turn, data, settings=None):
     """表示済みの事実と仮定の計算。確認前は行程を変更しない。"""
     shown, text = turn.plan_payload, turn.user_text
+    timed = plan_time_answer(shown, text, turn.lang)
+    if timed:
+        return timed, None
     if not shown or shown.status != 'ok' or turn.lang != 'ja':
         return None, None
     if re.search(r'入れていません.*(?:詳しく|教えて)', text) and '冬期閉鎖' in text:
