@@ -31,7 +31,7 @@ from app.usecases.planning.run import engine
 from app.usecases.planning.run.engine import rebuild_for_direction
 from app.usecases.planning.run.plan_edit import run_plan_edit
 from app.usecases.planning.run.preference_feedback import read_preferences, rebuild_preferences
-from app.usecases.planning.run.shown_plan_replies import strip_filler
+from app.usecases.planning.run.shown_plan_replies import strip_filler, strip_reaction
 from app.usecases.planning.write.answer_text import plan_answer_text
 from app.usecases.planning.write.previous_plan import recall_answer, reuse_requested, reuse_state
 from app.usecases.planning.write.why_plan import why_plan_answer
@@ -147,6 +147,13 @@ async def answer_direct_question(ctx: TurnContext) -> AsyncIterator[dict]:
 def strip_leading_filler(ctx: TurnContext) -> None:
     """計画71 第2周：先頭の相づち（「ふーん。お昼はどこ？」）は前置きにせず、続く問いを読む。"""
     stripped = strip_filler(ctx.turn.user_text)
+    if stripped != ctx.turn.user_text:
+        ctx.set_user_text(stripped)
+
+
+def strip_leading_reaction(ctx: TurnContext) -> None:
+    """「楽しそう、お昼は軽くして」「いいですね、出発を10時にして」：先頭の相づち・感想は頼みの前置きにせず、続く頼みを普通の頼みとして読む。"""
+    stripped = strip_reaction(ctx.turn.user_text)
     if stripped != ctx.turn.user_text:
         ctx.set_user_text(stripped)
 

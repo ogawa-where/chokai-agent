@@ -48,6 +48,7 @@ Step = Prepare | Notice | Reply
 ROUTE: tuple[Step, ...] = (
     # プランを変えない確認と、お昼の場所の指定（LLM の意図判定・自由文より前に、決まった文で返す）
     Reply((edit_asks.accept_date, edit_asks.decline_pending, edit_asks.undo_last, edit_asks.answer_revert, edit_asks.refuse_removal_without_plan, edit_asks.confirm_removal, edit_asks.leave_as_is, edit_asks.apply_lunch_place, edit_asks.ask_what_to_change)),
+    Prepare(rule_answers.strip_leading_reaction),  # 「楽しそう、お昼は軽くして」の相づちを外して、頼みを読む（意図の判定より前）
     Notice(intent.judge_intent),
     Reply((rule_answers.adopt_preferences,)),
     Prepare(intent.settle_question_mode),

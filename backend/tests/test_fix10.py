@@ -227,3 +227,34 @@ async def test_the_router_turns_the_undo_into_a_plan_event_and_a_sentence(monkey
     assert (await repos.latest_snapshot(conv.id)).trigger == 'undo'
     again = await _undo_events(repos, await turn_prep.prepare_turn(repos, user, conv.id, '1つ前に戻して', NOW), s, TurnRecord())
     assert [e['event'] for e in again] == ['token'] and again[0]['data']['text'] == '取り消せる変更がありません。'
+
+
+# ---- 3: 相づちのあとに頼みが続く発話は、頼みをふつうに読む ----
+
+@pytest.mark.parametrize('text,rest', [
+    ('楽しそう、お昼は軽くして', 'お昼は軽くして'), ('いいですね、出発を10時にして', '出発を10時にして'), ('ありがとう！丸池様を外して', '丸池様を外して'),
+    ('素敵ですね。いいですね、温泉を外して', 'いいですね、温泉を外して'), ('いいですね、でも温泉は外して', '温泉は外して'),
+    ('Sounds fun, skip lunch', 'skip lunch'), ('Nice! Start at 10', 'Start at 10'), ('Thanks, but skip the hot spring', 'skip the hot spring')])
+def test_a_leading_reaction_is_dropped_and_the_request_after_it_is_kept(text, rest):
+    from app.usecases.planning.run.shown_plan_replies import strip_reaction
+    assert strip_reaction(text) == rest
+
+
+@pytest.mark.parametrize('text', ['楽しそう', 'いいですね', 'ありがとう', 'Sounds good', 'Thanks', 'いいですね！', '楽しそうな丸池様はどこ？'])
+def test_a_reaction_alone_is_left_as_it_is(text):
+    from app.usecases.planning.run.shown_plan_replies import strip_reaction
+    assert strip_reaction(text) == text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text,lang', [('楽しそう、お昼は軽くして', 'ja'), ('いいですね、出発を10時にして', 'ja'), ('Sounds fun, skip lunch', 'en')])
+async def test_a_request_after_a_reaction_is_not_answered_as_small_talk(text, lang):
+    from edit5_support import shown_plan
+    from test_edit7 import route
+
+    from tests.chat_fakes import ScriptedChatModel
+    shown, weather = shown_plan(lang)
+    model = ScriptedChatModel(script=[{'content': 'LLM'}])
+    events, turn = await route(text, lang, shown, weather, llm=model)
+    assert not model.seen_messages  # 小話として LLM に返させない
+    assert turn.user_text == {'ja': {'楽しそう、お昼は軽くして': 'お昼は軽くして', 'いいですね、出発を10時にして': '出発を10時にして'}.get(text), 'en': 'skip lunch'}[lang]
