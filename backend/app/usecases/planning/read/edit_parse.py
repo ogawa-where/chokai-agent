@@ -197,6 +197,10 @@ def is_plan_question(text: str, *, intake: bool = False) -> bool:
         r"\b(?:where(?:'s| does)|what).*(?:name|come from)|\bname\b.*\bwhere\b", t))
 
 
+_KEEP = r'残して(?:おいて)?|\bkeep\b'
+_KEEP_SCOPE = r'だけ|のみ|以外|ほか|他|\b(?:only|just|rest|else|others?)\b'  # 「温泉だけ残して」「keep the rest」は残す範囲を決める直し
+
+
 def is_edit_request(text: str, lang: str = 'ja') -> bool:
     """場所を探す問いや好みの表明と、操作の依頼を区別する。"""
     t = _norm(text)
@@ -209,7 +213,10 @@ def is_edit_request(text: str, lang: str = 'ja') -> bool:
         return False
     if re.search(r'入れないで|追加しないで|組み込まないで|\b(?:do not|don.t)\s+(?:add|include|remove|move)', t) or negated_removal(t):
         return False
-    return bool(re.search(ADD + '|' + _OTHER + '|' + _EN + '|' + _MORE + '|反映して|反映してください', _operation_text(t))) or removal_requested(t)
+    operation = _operation_text(t)
+    if not re.search(_KEEP_SCOPE, t):
+        operation = re.sub(_KEEP, ' ', operation)  # 「温泉は残して」「keep the hot spring」は、今のままでという言い方で、直しの依頼ではない
+    return bool(re.search(ADD + '|' + _OTHER + '|' + _EN + '|' + _MORE + '|反映して|反映してください', operation)) or removal_requested(t)
 
 
 def _when(t: str) -> When | None:

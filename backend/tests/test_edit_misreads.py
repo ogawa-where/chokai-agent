@@ -66,3 +66,20 @@ def test_restore_ignores_dismissals_the_user_did_not_make():
     shown.plan_state.dismissed = [Dismissed(id='ACT-1001', automatic=True)]
     assert restore_request('温泉を戻して', shown, D) is None
     assert restore_request('やっぱり入れて', shown, D) is None
+
+
+@pytest.mark.parametrize('lang,text', [('ja', '温泉は残して'), ('ja', '温泉は残しておいて'), ('ja', 'あぽん西浜は残してね'), ('en', 'keep the hot spring'),
+                                       ('en', 'Please keep the hot spring in'), ('en', 'keep Apon Nishihama')])
+def test_keeping_something_is_not_an_edit_request(lang, text):
+    """「残して」「keep」は直しの依頼ではない（edit_plan を強制して、LLM が足す案を作らない）。"""
+    from app.usecases.planning.read.edit_parse import is_edit_request
+    shown, weather = shown_plan(lang)
+    assert not is_edit_request(text, lang)
+    assert not edit_requested(turn_for(shown, weather, text, lang))
+
+
+@pytest.mark.parametrize('lang,text', [('ja', '温泉だけ残して'), ('ja', '温泉以外を外して'), ('ja', '温泉は残して、ほかは外して'), ('ja', '温泉は残して滝を入れて'),
+                                       ('en', 'keep only the hot spring'), ('en', 'keep the hot spring and remove the rest'), ('en', 'keep the hot spring and add a waterfall')])
+def test_keeping_with_another_operation_is_still_an_edit_request(lang, text):
+    from app.usecases.planning.read.edit_parse import is_edit_request
+    assert is_edit_request(text, lang)
