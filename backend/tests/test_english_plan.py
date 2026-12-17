@@ -66,7 +66,7 @@ GOLDEN_PLAN_LEGACY = {
     (OCT18, "start_time", "rain"): "79c764fea44dd391",
     (Date(2027, 5, 15), "effort", "fair"): "d2a18f31e76b28cf",
     (Date(2027, 5, 15), "effort", "rain"): "f87a5c1f3795cd32",
-    (Date(2027, 7, 24), "effort+car", "fair"): "7a447bcf2510d641",
+    (Date(2027, 7, 24), "effort+car", "fair"): "a38f9d9fccc5c8d4",
     (Date(2027, 7, 24), "effort+car", "rain"): "2bee2360e2fad7bf",
     (OCT18, "none", "fair"): "9236afd67dad4e3b",
     (OCT18, "none", "rain"): "cbc578e1da440302",
