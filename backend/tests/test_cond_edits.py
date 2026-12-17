@@ -75,3 +75,25 @@ async def test_peak_sentence_is_not_added_to_a_logistics_change(store, text, arg
     body, p = await converse(st, text, args, store=store)
     print(body)
     assert "見ごろ" not in body
+
+
+@pytest.mark.asyncio
+async def test_date_change_keeps_the_departure_the_user_stated_after_the_stay_choice(store):
+    """滞在の札で決めた出発は日が変わると聞き直すが、そのあとに自分で言った出発の時刻は日付を変えても残す。"""
+    from app.schemas.plan import HistoryEntry
+    st = state(DAY, party_size=2, has_car=True, youngest="none", start_time=660)
+    st.asked = ["stay"]
+    st.history = [HistoryEntry(seq=1, kind="stay", target="full"), HistoryEntry(seq=2, kind="set_condition", target="start_time", change="660")]
+    body, p = await converse(st, "日付を10月25日にして", {"date_text": "10月25日"}, store=store)
+    assert p["plan_state"]["conditions"]["start_time"]["value"] == 660
+    assert p["departure"] is None or p["departure"]["time"] == "11:00"
+
+
+@pytest.mark.asyncio
+async def test_date_change_still_asks_again_about_a_time_set_only_by_the_stay_choice(store):
+    from app.schemas.plan import HistoryEntry
+    st = state(DAY, party_size=2, has_car=True, youngest="none", start_time=540)
+    st.asked = ["stay"]
+    st.history = [HistoryEntry(seq=1, kind="stay", target="full")]
+    body, p = await converse(st, "日付を10月25日にして", {"date_text": "10月25日"}, store=store)
+    assert p["plan_state"]["conditions"]["start_time"]["value"] is None
