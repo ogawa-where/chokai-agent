@@ -174,7 +174,7 @@ _WEEKDAY_WORD_EN = "(?:" + "|".join(_WEEKDAY_NAMES_EN) + ")"
 _WEEKDAY_EN = re.compile(r"\b(?:(this|next|coming|on)\s+)?(" + _WEEKDAY_WORD_EN + r")\b")
 _MD_EN = re.compile(
     r"\b(?:(?P<month>" + _MONTH_EN + r")\.?\s+(?P<day>\d{1,2})(?:st|nd|rd|th)?"
-    r"|(?P<day_first>\d{1,2})(?:st|nd|rd|th)?\s+(?P<month_last>" + _MONTH_EN + r")\.?)\b",
+    r"|(?P<day_first>\d{1,2})(?:st|nd|rd|th)?\s+(?P<month_last>" + _MONTH_EN + r")\.?)(?:,?\s+(?P<year>\d{4}))?\b",
 )
 _NTH_NAMES_EN = {"first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "1st": 1, "2nd": 2, "3rd": 3, "4th": 4, "5th": 5}
 _NTH_EN = re.compile(
@@ -219,7 +219,12 @@ def _english_date_pass(text: str, today: Date) -> tuple[list[tuple[str, Date | N
             elif pattern is _MD_EN:
                 month = m.group("month") or m.group("month_last")
                 mo = next(i for i, name in enumerate(_MONTH_NAMES_EN, 1) if re.fullmatch(name, month))
-                d = _md(today, mo, int(m.group("day") or m.group("day_first")))
+                day = int(m.group("day") or m.group("day_first"))
+                if m.group("year"):  # 年を言っていればその年（過ぎていれば決めない）
+                    d = _ymd_or_none(int(m.group("year")), mo, day)
+                    d = d if d is not None and d >= today else None
+                else:
+                    d = _md(today, mo, day)
             elif pattern is _REL_PATTERN_EN:
                 if m.group("days") is not None or m.group("days_after") is not None:
                     count = m.group("days") or m.group("days_after")
@@ -390,7 +395,7 @@ def _past_next_year(phrase: str, today: Date) -> Date | None:
         month = next(i for i, name in enumerate(_MONTH_NAMES_EN, 1) if re.fullmatch(name, n.group("month")))
         return _nth_en(n, today, next_year=True) if month == today.month else None
     e = _MD_EN.fullmatch(low)
-    if e:
+    if e and not e.group("year"):
         month = next(i for i, name in enumerate(_MONTH_NAMES_EN, 1) if re.fullmatch(name, e.group("month") or e.group("month_last")))
         day = int(e.group("day") or e.group("day_first"))
         return _ymd_or_none(today.year + 1, month, day) if month == today.month and day < today.day else None
