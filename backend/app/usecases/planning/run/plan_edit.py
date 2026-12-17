@@ -405,7 +405,7 @@ def _already_in_plan(run: _EditRun) -> PlanPayload | None:
 
 def _unresolved_wish_only(run: _EditRun) -> PlanPayload | None:
     """「神社を入れて」「カヌーを入れて」で、語に当たる体験が無い・複数あるために操作が1つも読めなかったとき、そのことだけを答える
-    （無ければ聞き返す）。語から離れた体験を入れない。"""
+    （無ければ聞き返す）。語から離れた体験を入れない。1つに決まった体験が季節外・予約締切などで入らないときは、その理由と代わりの案を言う。"""
     if run.read_ops:
         return None
     wishes = unmatched_wishes(run.text, [], run.turn, run.shown, run.data, alone=True)
@@ -416,8 +416,14 @@ def _unresolved_wish_only(run: _EditRun) -> PlanPayload | None:
         elif kind == 'ask':
             sentence, question = _which_question(value, run.data, run.lang, PlanContext.build(run.data, run.shown.plan_state, run.now, run.weather), set(activities(run.shown)), rain=run.shown.mode == 'rain')
             texts.append(sentence)
+    blocked: list[str] = []
+    ops = [PlanEditOp(op='add', target=v) for k, v in wishes if k == 'wished']
+    texts.extend(_blocked_add_notes(ops, run.shown, run.turn, run.data, run.now, blocked_ids=blocked))
     if not texts:
         return None
+    if blocked and question is None:
+        offer, question = _alternatives_offer(blocked[0], run.shown, run.turn, run.data, run.now)
+        texts.extend([offer] if offer else [])
     result = _unchanged_record(run, (' ' if run.lang == 'en' else '').join(texts))
     result.question = question
     return result

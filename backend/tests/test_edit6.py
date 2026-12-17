@@ -65,3 +65,17 @@ def test_removing_by_a_kind_word_still_removes_what_matches(text, lang, gone):
     shown, weather = shown_plan(lang)
     _, result, _ = run(text, lang, shown, weather)
     assert gone not in acts(result) and gone in acts(shown)
+
+
+@pytest.mark.parametrize('text,lang,removal', [('カヤックを入れて', 'ja', '温泉を外して'), ('add kayaking', 'en', 'remove the hot spring')])
+def test_a_single_wish_that_cannot_be_added_says_why_and_offers_what_can(text, lang, removal):
+    """入れたい体験が1つに決まるが季節外のとき、「この直しが入りません」ではなく入らない理由を言い、空きがあれば同じ種類の入れられるものを案に出す。"""
+    from edit5_support import shown_plan
+    shown, weather = shown_plan(lang)
+    name = D.activities['ACT-0302'].name(lang)
+    _, full, _ = run(text, lang, shown, weather)  # 空きが無い：理由だけ（案は出さない）
+    assert acts(full) == acts(shown) and name in full.change_note and full.question is None
+    _, roomy, _ = run(removal, lang, shown, weather)
+    _, result, _ = run(text, lang, roomy, weather)
+    assert acts(result) == acts(roomy) and name in result.change_note
+    assert result.question is not None and result.question.key == 'wish'
