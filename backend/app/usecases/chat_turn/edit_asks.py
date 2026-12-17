@@ -27,7 +27,10 @@ async def confirm_removal(ctx: TurnContext) -> AsyncIterator[dict]:
     turn = ctx.turn
     if not consulting_removal(turn.user_text):
         return
-    if edit_requested(turn) and edit_read.ops_from_text(turn.user_text, turn):  # 文から操作が読めて実行される直しは、確認せず直す
+    shown = turn.latest or turn.plan_payload
+    placed = {s.activity_id for s in shown.slots} if shown else set()
+    # 文から操作が読めて実行される直しは、確認せず直す（プランに無い体験を外す操作は、直しではなく「入っていません」と言う）
+    if edit_requested(turn) and any(not (o.op == 'remove' and o.target and o.target not in placed) for o in edit_read.ops_from_text(turn.user_text, turn)):
         return
     payload = edit_asks.removal_confirmation(turn, get_planning_data(ctx.settings))
     if payload is not None:
@@ -59,12 +62,13 @@ async def leave_as_is(ctx: TurnContext) -> AsyncIterator[dict]:
 async def ask_what_to_change(ctx: TurnContext) -> AsyncIterator[dict]:
     """「別のものにして」「入れ替えたいんだけど」「いい感じにして」に、どれを替えるか・どこを変えたいかを聞く（「反映します」と言って何もしない返答にしない）。"""
     turn = ctx.turn
-    if not edit_asks.looks_unaimed(turn):
-        return
-    if turn.weather is None:
-        turn.weather = await jma_client.fetch_weather_context(settings=ctx.settings)
-    if not turn.prev_assistant:
+    if not turn.prev_assistant:  # 履歴を読む前の段なので、直前の返答を自分で取る（「別のものにして」の対象を、直前の話題から決める）
         turn.prev_assistant = next(iter(reversed(assistant_texts(ctx.messages))), '')
+    kind = edit_asks.unaimed_kind(turn)
+    if kind is None:
+        return
+    if kind in ('ask', 'offer') and turn.weather is None:  # 替え先の候補を確かめるときだけ天気が要る
+        turn.weather = await jma_client.fetch_weather_context(settings=ctx.settings)
     payload = edit_asks.unaimed_reply(turn, get_planning_data(ctx.settings))
     if payload is not None:
         for event in _answer(payload):

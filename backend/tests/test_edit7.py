@@ -53,9 +53,10 @@ async def test_a_removal_phrased_as_a_question_asks_to_confirm_instead_of_saying
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('text,lang,word', [('海はいらないかな？', 'ja', '海'), ('神社は外した方がいいですか？', 'ja', '神社'), ('土田牧場はいらないかな？', 'ja', '土田牧場'),
+@pytest.mark.parametrize('text,lang,word', [('海はいらないかな？', 'ja', '海'), ('神社は外した方がいいですか？', 'ja', '神社'), ('土田牧場はいらないかな？', 'ja', '土田牧場'), ('土田牧場はいらないよね', 'ja', '土田牧場'),
                                           ('Should I skip the sea?', 'en', 'sea')])
 async def test_an_experience_not_in_the_plan_is_said_to_be_absent(text, lang, word):
+    """プランに無い体験を外すかの相談は、会話の間は入れない扱いにせず（状態を変えず）、入っていないと言う。"""
     shown, weather = shown_plan(lang)
     events, _ = await route(text, lang, shown, weather)
     assert events is not None
