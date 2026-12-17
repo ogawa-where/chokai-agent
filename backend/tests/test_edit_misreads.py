@@ -133,3 +133,10 @@ def test_preference_statements_still_go_to_the_preference_route(lang, text):
     shown, weather = shown_plan(lang)
     turn = turn_for(shown, weather, text, lang)
     assert not any(o.op == 'remove' for o in ops_from_text(text, turn))
+
+
+@pytest.mark.parametrize('text', ['温泉ってやめた方がいいかな', '温泉はやめたほうがいい？'])
+def test_a_suggestion_to_stop_is_not_a_like(text):
+    """「やめた方がいいかな」を、温泉を多めにする好みにしない（実機 2026-12-17：逆の意味になった）。"""
+    from app.usecases.planning.read.preference_mentions import explicit_interest_mentions
+    assert ('onsen', 'like') not in explicit_interest_mentions(text, 'ja')
