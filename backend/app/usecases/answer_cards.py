@@ -266,4 +266,5 @@ def season_hint(text: str, today: Date, data, lang: str) -> dict | None:
                                                   "setting": _SETTING[lang].get(act.indoor_outdoor, "")}))
     rows.sort(key=lambda r: r[:3])
     return {"when": period.label, "experiences": [r[3] for r in rows[:MAX_SEASON_ROWS]], "more": max(0, len(rows) - MAX_SEASON_ROWS),
-            "note": "資料の例年の期間と屋内外（setting）。ここに無い体験は挙げない。屋内と言えるのは setting が屋内のものだけ"}
+            "note": ("Typical periods and indoors/outdoors (setting) from the materials. Do not list others. Call only 'indoors' ones indoor."
+                     if lang == "en" else "資料の例年の期間と屋内外（setting）。ここに無い体験は挙げない。屋内と言えるのは setting が屋内のものだけ")}
