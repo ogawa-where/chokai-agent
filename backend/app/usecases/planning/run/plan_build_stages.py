@@ -329,7 +329,7 @@ async def add_one_for_count(ctx: RunContext) -> PlanPayload | None:
     def counted(plan_: PlanPayload) -> int:
         return sum(x.slot == count_period or count_period is None for x in activities(plan_).values())
     if shown and shown.status == 'ok' and count_key and (payload.status != 'ok' or counted(payload) <= counted(shown)):
-        edit = run_edit(EditSpec(op='add_one', when=count_period), prev, shown, now, weather, data, lang, evening_ok=False)  # 頼まれていない延長は、日の入りより後へ延ばす案にしない
+        edit = run_edit(EditSpec(op='add_one', when=count_period), prev, shown, now, weather, data, lang, past_sunset_ok=False)  # 頼まれていない延長は、日の入りより後へ延ばす案にしない
         assert edit is not None  # run_edit は直しの結果を必ず返す
         turn.edit = edit
         turn.payloads.append(edit.payload)
