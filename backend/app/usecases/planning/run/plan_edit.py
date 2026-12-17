@@ -1185,12 +1185,13 @@ def _shortfall_note(run: _EditRun) -> None:
 
 
 def _free_time_notice(run: _EditRun) -> None:
-    """行程が変わって、新しく 1 時間以上の自由時間の行が入ったら、黙らずに言う。朝いちばんの空きは、出発を遅らせる案も添える（出発は変えない）。"""
+    """行程が変わって、朝いちばん（出発を動かした直しなら途中も）に新しく 1 時間以上の自由時間の行が入ったら、黙らずに言う。朝いちばんの空きは、出発を遅らせる案も添える（出発は変えない）。"""
     result, shown, lang = run.result, run.shown, run.lang
     if not run.changed:
         return
     before = {(s.start, s.end) for s in shown.slots if s.kind == 'free'}
-    new = [(i, s) for i, s in enumerate(result.slots) if s.kind == 'free' and (s.start, s.end) not in before and minutes(s.end) - minutes(s.start) >= 60]
+    moved_start = any(o.op == 'set_start' for o in run.valid)  # 出発を動かした直しは、途中の空きも言う。それ以外は朝いちばん（先頭）の空きだけ
+    new = [(i, s) for i, s in enumerate(result.slots) if s.kind == 'free' and (s.start, s.end) not in before and minutes(s.end) - minutes(s.start) >= 60 and (i == 0 or moved_start)]
     for index, row in new[:1]:
         text = f'{row.start}–{row.end} is free time.' if lang == 'en' else f'{row.start}〜{row.end}は自由時間になります。'
         if index == 0 and result.departure:
