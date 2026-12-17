@@ -206,6 +206,18 @@ def _card_days(turn, shown) -> tuple[Date, Date]:
     return (visit, visit) if visit is not None else (today, today)
 
 
+# プランそのものへの質問（帰着の時刻・全部の費用・移動の合計）。体験の名前を挙げていなければ、知識のカードは付けない
+_ASKS_ABOUT_THE_PLAN = re.compile(
+    r"何時(?:に|ごろ|頃)?(?:帰|着|終|出)|帰(?:れる|り|着|宅)|全部で|合計|総額|いくら(?:かかる|になる)|費用|予算"
+    r"|\bwhat time\b.*\b(?:back|home|return|finish|end|leave)\b|\bwhen\b.*\b(?:back|home|finish|done)\b|\bhow much\b.*\b(?:total|all|altogether)\b|\btotal (?:cost|price)\b", re.I)
+
+
+def _asks_about_the_plan(text: str, shown, data) -> bool:
+    from app.usecases.planning.read.edit_parse import mentioned_activities
+    return (shown is not None and getattr(shown, "status", "") == "ok" and bool(_ASKS_ABOUT_THE_PLAN.search(text))
+            and not mentioned_activities(text, data))
+
+
 def turn_cards(turn, text: str, shown, lang: str, *, planned: bool, settings=None) -> list[dict]:
     """ターンの終わりのカード。天気は get_forecast の値、体験はプランを組まなかった（質問の）ターンだけ。"""
     cards = list(getattr(turn, "cards", None) or [])
@@ -213,6 +225,8 @@ def turn_cards(turn, text: str, shown, lang: str, *, planned: bool, settings=Non
         return cards  # 天気の答えに体験を重ねない（1枚を静かに）
     try:
         from app.catalog.activity_store import get_planning_data
+        if _asks_about_the_plan(getattr(turn, "user_text", "") or "", shown, get_planning_data(settings)):
+            return []  # プランの時刻・費用への答えに、プランに無い体験のカードを付けない
         return activity_cards(text, shown, lang, get_planning_data(settings), *_card_days(turn, shown),
                               plan_day=_plan_day(turn, shown))
     except Exception:  # カードが作れなければ文だけ
