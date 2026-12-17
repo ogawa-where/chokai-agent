@@ -146,7 +146,13 @@ def test_unexpected_exception_mid_stream_ends_with_one_error_event_and_frees_the
     assert [m["role"] for m in client.get(f"/conversations/{conv}").json()["messages"]] == ["user"]
     assert len(asyncio.run(repos.list_snapshots(conv))) == 1
     # 枠は戻っている：続けて送れる（chat_busy の 409 にならない）
-    monkeypatch.undo()
+    # monkeypatch.undo() は他の差し替え（LLM を使わない autouse の fixture）まで戻し、本物の LLM（127.0.0.1:8000）へつないで止まる。
+    # 続きの送信は、本物の流れではなく普通に答える偽の流れにする（枠が戻っていることだけを見る）
+    async def ok_stream(messages, **kwargs):
+        yield {"event": "token", "data": {"text": "はい"}}
+        yield DONE
+
+    monkeypatch.setattr(chat_router, "stream_chat_turn", ok_stream)
     assert client.post("/chat", json={"message": "もう一度", "conversation_id": conv}).status_code == 200
 
 

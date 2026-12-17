@@ -90,9 +90,31 @@ def date_question(turn: PlanTurn, shown: PlanPayload, choices: list) -> PlanPayl
                       Question(kind='edit', key='visit_date', text='', free_text=False, options=[*options, _skip_option(lang)]))
 
 
-# 前の案・最初の案にまるごと戻す頼み（案の番号・最初・前・さっき・直前の案／プラン）。体験を戻す頼み（「丸池様を戻して」）は含めない
-_REVERT = re.compile(r"(?:最初|はじめ|初め|前|さっき|先ほど|直前|1つ前|一つ前|元|もと)の(?:案|プラン|版)|案\s*\d+|\d+\s*案目"
-                     r"|\b(?:first|original|previous|earlier|last)\s+(?:plan|proposal|version)\b|\bproposal\s*\d+\b")
+def period_question(turn: PlanTurn, shown: PlanPayload, label: str, chips: list) -> PlanPayload:
+    """表示中のプランがあるときの、幅のある期間（「1月中旬」）の聞き返し。期間の中の候補日を選んでもらう問いとして出すだけで、プランも日付も変えない。"""
+    lang = turn.lang
+    first = chips[0].date
+    example = f'{first.day}日' if lang == 'ja' else f'{first.month}/{first.day}'
+    options = [QuestionOption(label=c.label, action=PlanAction(kind='set_condition', key='visit_date', value=c.date.isoformat())) for c in chips]
+    return _unchanged(turn, shown, t('edit.date_period', lang, label=label, example=example),
+                      Question(kind='edit', key='visit_date', text='', free_text=False, options=[*options, _skip_option(lang)]))
+
+
+def keep_shown_and_ask(turn: PlanTurn, shown: PlanPayload, asked: PlanPayload) -> PlanPayload:
+    """組み直しの結果が聞き返し（今日の時間切れ・閉じた出発地）で、いまプランが出ているなら、プランは変えずその問いだけを添える。
+    問いがあればその問い（出発地の選択肢）、無ければ日付の候補（今日の時間切れ）を選択肢にする。"""
+    lang = turn.lang
+    question = asked.question
+    if question is None:
+        options = [QuestionOption(label=c.label, action=PlanAction(kind='set_condition', key='visit_date', value=c.date.isoformat())) for c in asked.date_chips[:MAX_OPTIONS]]
+        question = Question(kind='edit', key='visit_date', text='', free_text=False, options=[*options, _skip_option(lang)])
+    note = (asked.notes[0] if asked.notes else '') or question.text
+    return _unchanged(turn, shown, note, question)
+
+
+# 最初の案・番号の案・もとの案にまるごと戻す頼み（何段も戻す）。1つ前に戻す頼み（edit_undo）と、体験を戻す頼み（「丸池様を戻して」）は含めない
+_REVERT = re.compile(r"(?:最初|はじめ|初め|元|もと)の(?:案|プラン|版)|案\s*\d+|\d+\s*案目"
+                     r"|\b(?:first|original|earlier)\s+(?:plan|proposal|version)\b|\bproposal\s*\d+\b")
 _BACK = re.compile(r"戻(?:して|したい|そう|す)|\b(?:go|take\s+me|change|switch|revert|roll|put)\b.*\b(?:back|revert|restore)\b|\brevert\b|\bundo\b|\brestore\b")
 
 

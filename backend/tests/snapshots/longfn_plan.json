@@ -517,14 +517,14 @@
     },
     "reason": {
      "clauses": [
-      "温泉・ひと休みのほかに、この地域ならではの体験を1つ"
+      "温泉・ひと休みのほかに、この地域ならではの体験を1つ入れています"
      ],
      "code": "variety",
      "codes": [
       "variety"
      ],
      "fits": [],
-     "text": "温泉・ひと休みのほかに、この地域ならではの体験を1つ"
+     "text": "温泉・ひと休みのほかに、この地域ならではの体験を1つ入れています"
     },
     "slot": "morning",
     "span": 1,
@@ -639,7 +639,7 @@
     "reason": {
      "clauses": [
       "温泉・ひと休みがお好きと伺いました",
-      "歩いたあとの午後の締めに"
+      "歩いたあとの午後の締めにぴったりです"
      ],
      "code": "interest",
      "codes": [
@@ -652,7 +652,7 @@
        "label": "温泉・ひと休み"
       }
      ],
-     "text": "温泉・ひと休みがお好きと伺いました。歩いたあとの午後の締めに"
+     "text": "温泉・ひと休みがお好きと伺いました。歩いたあとの午後の締めにぴったりです"
     },
     "slot": "afternoon",
     "span": 1,
@@ -1712,7 +1712,7 @@
      "clauses": [
       "雪の見ごろです",
       "車なしでも公共交通で行けます",
-      "午前の明るいうちに"
+      "午前の明るいうちに回れます"
      ],
      "code": "season",
      "codes": [
@@ -1730,7 +1730,7 @@
        "label": "車なし"
       }
      ],
-     "text": "雪の見ごろです。車なしでも公共交通で行けます。午前の明るいうちに"
+     "text": "雪の見ごろです。車なしでも公共交通で行けます。午前の明るいうちに回れます"
     },
     "slot": "morning",
     "span": 1,
@@ -4996,7 +4996,7 @@
      "clauses": [
       "In season now (salmon run)",
       "A flat route, as an easy pace seems to suit you",
-      "In the morning daylight"
+      "Best done in the morning daylight"
      ],
      "code": "season",
      "codes": [
@@ -5014,7 +5014,7 @@
        "label": "Easy"
       }
      ],
-     "text": "In season now (salmon run). A flat route, as an easy pace seems to suit you. In the morning daylight"
+     "text": "In season now (salmon run). A flat route, as an easy pace seems to suit you. Best done in the morning daylight"
     },
     "slot": "morning",
     "span": 1,
@@ -5129,7 +5129,7 @@
     "reason": {
      "clauses": [
       "You said you like hot springs & rest",
-      "An afternoon finish after walking"
+      "A good afternoon finish after walking"
      ],
      "code": "interest",
      "codes": [
@@ -5142,7 +5142,7 @@
        "label": "hot springs & rest"
       }
      ],
-     "text": "You said you like hot springs & rest. An afternoon finish after walking"
+     "text": "You said you like hot springs & rest. A good afternoon finish after walking"
     },
     "slot": "afternoon",
     "span": 1,
@@ -5878,7 +5878,7 @@
      "clauses": [
       "In season now (snow)",
       "Reachable by public transport without a car",
-      "In the morning daylight"
+      "Best done in the morning daylight"
      ],
      "code": "season",
      "codes": [
@@ -5896,7 +5896,7 @@
        "label": "Without a car"
       }
      ],
-     "text": "In season now (snow). Reachable by public transport without a car. In the morning daylight"
+     "text": "In season now (snow). Reachable by public transport without a car. Best done in the morning daylight"
     },
     "slot": "morning",
     "span": 1,
@@ -8081,7 +8081,7 @@
     "reason": {
      "clauses": [
       "In season now (autumn leaves)",
-      "In the morning daylight"
+      "Best done in the morning daylight"
      ],
      "code": "season",
      "codes": [
@@ -8094,7 +8094,7 @@
        "label": "autumn leaves"
       }
      ],
-     "text": "In season now (autumn leaves). In the morning daylight"
+     "text": "In season now (autumn leaves). Best done in the morning daylight"
     },
     "slot": "morning",
     "span": 1,
