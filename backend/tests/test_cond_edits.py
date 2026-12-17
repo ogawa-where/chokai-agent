@@ -97,3 +97,33 @@ async def test_date_change_still_asks_again_about_a_time_set_only_by_the_stay_ch
     st.history = [HistoryEntry(seq=1, kind="stay", target="full")]
     body, p = await converse(st, "日付を10月25日にして", {"date_text": "10月25日"}, store=store)
     assert p["plan_state"]["conditions"]["start_time"]["value"] is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("text,evidence", [("雨の日にしたい", "雨の日"), ("雨の日にしたい", "雨の日にしたい")])
+async def test_rain_day_request_rebuilds_the_plan_as_a_user_chosen_rain_day(store, text, evidence):
+    """「雨の日にしたい」は返事だけで終わらず、利用者が選んだ雨の日（屋内中心）としてプランを組み直す。予報が取れなくても。"""
+    st = state(DAY, party_size=2, has_car=True, youngest="none")
+    body, p = await converse(st, text, {"weather_mode": {"value": "rain", "evidence": evidence}}, weather=unknown(), store=store)
+    print(body)
+    assert p is not None and p["plan_state"]["weather_mode"] == "rain"
+    assert p["mode"] == "rain"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("text", ["雨の日にしたい", "雨の日のプランにして", "雨にしたい", "I want a rainy day plan"])
+async def test_rain_day_request_does_not_need_the_model_to_pass_the_mode(store, text):
+    st = state(DAY, party_size=2, has_car=True, youngest="none")
+    body, p = await converse(st, text, {}, weather=unknown(), store=store)
+    print(text, '->', body[:100])
+    assert p is not None and p["plan_state"]["weather_mode"] == "rain"
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("雨の日にしたい", True), ("雨の日版にしてほしい", True), ("I want a rainy day plan", True),
+    ("雨の日は屋内がいい", False), ("雨でも歩きたい", False), ("I want to walk even in the rain", False),
+    ("散策したい", False),
+])
+def test_rain_day_wish_is_a_rain_change_request(text, expected):
+    from app.usecases.question_intent import rain_change_request
+    assert rain_change_request(text) is expected
