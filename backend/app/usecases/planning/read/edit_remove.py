@@ -14,7 +14,7 @@ _WEAK = (r'いらない|要らない|いりません|不要|パス|行かなく�
          r"\b(?:i\s+)?(?:don.t|do\s+not)\s+(?:want|need)\b|\bno\s+need\s+(?:for|to)\b|(?:^|[,.;]\s*|\bplease\s+)(?:no|without)\s+\w|"
          r"\blet.s\s+not\b|\bi.d\s+rather\s+not\b|\b(?:we|i)\s+(?:won.t|will\s+not)\s+(?:go|visit)\b")
 # 外さないで・外すな・don't drop（外す依頼ではない）
-_NEGATED = (r'(?:外さ|はずさ|抜か|省か|消さ|削ら|除か|やめ|止め)ない(?:で|よう|ほうが)|外さず|外すな|やめるな|やめません|'
+_NEGATED = (r'(?:外さ|はずさ|抜か|省か|消さ|削ら|除か|やめ|止め)ない(?:で|よう|ほうが)|(?:外さ|はずさ|抜か|省か|消さ|削ら|除か)なくて(?:も)?(?:いい|よい|大丈夫)|外さず|外すな|やめるな|やめません|'
             r'(?:外し|はずし|抜き|省き|削り|やめ)たくない|'
             r"\b(?:don.t|do\s+not|dont|never|please\s+don.t|no\s+need\s+to|(?:would|should|could|can|won)(?:n.t|\s+not)(?:\s+want\s+to)?)\s+(?:\w+\s+){0,2}?"
             r"(?:remove|drop|skip|take\s+out|get\s+rid\s+of|delete|leave\s+out|scratch|ditch|cut)\b")
@@ -69,10 +69,12 @@ _CONSULT_PHRASE = (r'外した(?:ほう|方)|外そう|外すべき|外せ(?:る
 # 質問・相談の形（問い・「かな」「よね」・英語の助動詞で始まる文・文末の「right?」）
 _CONSULT_SHAPE = (r'[?？]|か[なね]?[。.!！…]*$|でしょうか|よね[。.!！…]*$|かしら|'
                   r'^(?:should|shall|can|could|may|would|do|does|is|are|am|maybe|perhaps)\b|,\s*(?:right|ok|okay)\s*$')
-# 相談ではなく一般の質問・仮定・ほかの人の話（「どうして要らないの」「外したらどうなる」「要らない人もいますか」）
-_NOT_A_CONSULT = (r'何|どう|なぜ|どこ|いつ|どれ|どの|たら|もし|場合|けど|けれど|のに|なら(?!ない)|人(?:も|は|が|って)?(?:いる|います|多い)|人たち|'
-                  r'(?:子ども|子供|こども|息子|娘|妻|夫|母|父|祖父|祖母|おじいちゃん|おばあちゃん|友達|友人|彼|彼女|みんな|家族)(?:は|が|も)|'
-                  r'\b(?:what|why|how|which|who|where|when|if|unless|because|people|someone|anyone|others?|kids?|child(?:ren)?|wife|husband|he|she|they|everyone)\b')
+# 相談ではなく一般の質問・ほかの人の話（「どうして要らないの」「要らない人もいますか」「楽しめる？」「入浴料はいらないの？」）。文ごとに見る
+_NOT_A_CONSULT = (r'何|どう|なぜ|どこ|いつ|どれ|どの|けど|けれど|のに|なら(?!ない)|人(?:も|は|が|って)?(?:いる|います|多い)|人たち|楽しめ|満足|困|損|おすすめ|'
+                  r'料|いくら|値段|費用|(?:子ども|子供|こども|息子|娘|妻|夫|母|父|祖父|祖母|おじいちゃん|おばあちゃん|友達|友人|彼|彼女|みんな|家族)(?:は|が|も)|'
+                  r'\b(?:what|why|how|which|who|where|when|people|someone|anyone|others?|kids?|child(?:ren)?|wife|husband|he|she|they|everyone|fees?|price|cost)\b')
+# 仮定の話（「外したらどうなる」「雨なら…外した方がいい？」）は、ほかの文にあっても相談にしない（文全体で見る）
+_HYPOTHETICAL_ANY = r'たら|もし|場合|キャンセル|\b(?:if|unless|because|what\s+if|in\s+case)\b'
 
 
 def consulting_removal(text: str) -> bool:
@@ -80,7 +82,7 @@ def consulting_removal(text: str) -> bool:
     外す依頼そのもの・外さない言い方・一般の質問（外したらどうなる・要らない人もいる）・ほかの人の話は含めない。
     文ごとに見る（「温泉はいらない。昼はどこ？」の前の文は相談ではなく外す依頼）。"""
     t = _fold(text)
-    if re.search(_NEGATED, t):
+    if re.search(_NEGATED, t) or re.search(_HYPOTHETICAL_ANY, t):
         return False
     sentences = [s.strip() for s in re.findall(r'[^。.!！?？\n]+[。.!！?？]*', t)]
     return any(re.search(_STRONG + '|' + _WEAK + '|' + _CONSULT_PHRASE, s) and re.search(_CONSULT_SHAPE, s)

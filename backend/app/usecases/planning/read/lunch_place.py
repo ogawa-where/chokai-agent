@@ -17,7 +17,8 @@ _KIND_WORDS = {
 }
 _FARM_WORDS = ('牧場', 'ジェラート', 'gelato', 'farm')  # 昼食先の名前や食事の説明に同じ語があるものだけ
 # 「お昼は寿司屋で」の、場所の名前らしい語（名前・種類のどれにも当たらないときに、見つからなかったと言う）
-_PLACE_NOUN = re.compile(r'(?:お昼|昼食|ランチ|昼ごはん|昼ご飯|昼)(?:は|を|も)?([^、。.!?！？\s]{1,12}?(?:店|屋|食堂|レストラン|カフェ|喫茶|亭|館|荘|市場))(?:で|が|に)')
+_PLACE_NOUN = re.compile(r'(?:お昼|昼食|ランチ|昼ごはん|昼ご飯|昼)(?:は|を|も)?([^、。.!?！？\s]{1,12}?(?:店|屋|食堂|レストラン|カフェ|喫茶|亭|館|荘|市場))(?:で|が|に)'
+                         r'|\blunch\s+(?:at|in)\s+(?:a|an|the)?\s*((?:sushi\s+|ramen\s+)?(?:cafe|café|diner|bakery|bistro|izakaya|sushi(?:\s+(?:shop|place|bar))?|ramen(?:\s+shop)?|noodle\s+shop|bar|shop|market|inn|hotel))\b')
 
 
 def _fold(text: str) -> str:
@@ -61,4 +62,4 @@ def lunch_place_noun(text: str) -> str | None:
     if is_question(text):
         return None
     m = _PLACE_NOUN.search(_fold(text))
-    return m[1] if m else None
+    return (m[1] or m[2]) if m else None

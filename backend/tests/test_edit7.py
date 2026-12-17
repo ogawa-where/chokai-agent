@@ -133,13 +133,14 @@ async def test_a_lunch_place_request_never_moves_the_day_without_asking(text, la
 
 
 @pytest.mark.asyncio
-async def test_a_lunch_place_that_does_not_exist_is_said_without_changing_anything():
-    shown, weather = lunch_plan('LUNCH-0001')
-    events, _ = await route('お昼は寿司屋でとりたいな', 'ja', shown, weather)
+@pytest.mark.parametrize('text,lang,word', [('お昼は寿司屋でとりたいな', 'ja', '寿司屋'), ('I want lunch at a cafe', 'en', 'cafe')])
+async def test_a_lunch_place_that_does_not_exist_is_said_without_changing_anything(text, lang, word):
+    shown, weather = lunch_plan('LUNCH-0001', lang)
+    events, _ = await route(text, lang, shown, weather)
     assert events is not None
     payload = plan_of(events)
     assert lunch_of(payload) == 'LUNCH-0001' and day_shape(payload) == day_shape(shown)
-    assert '寿司屋' in reply_of(events)
+    assert word in reply_of(events)
 
 
 @pytest.mark.asyncio
@@ -150,3 +151,227 @@ async def test_a_question_about_a_lunch_place_is_not_a_request(text):
     turn = turn_for(shown, weather, text, 'ja')
     assert edit_asks.lunch_place_reply(turn, D) is None
 
+
+# ---- H3: 否定・昼食を外す／入れる・午後の入れ替え ----
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text,lang', [('温泉は外さなくていいよ', 'ja'), ('温泉は外さないで', 'ja'), ('あぽん西浜はそのままでいいよ', 'ja'),
+                                       ("Please don't remove the hot spring", 'en'), ('no need to remove the hot spring', 'en'), ('leave the hot spring as it is', 'en')])
+async def test_a_refusal_to_remove_changes_nothing_and_says_it_stays(text, lang):
+    shown, weather = shown_plan(lang)
+    events, _ = await route(text, lang, shown, weather)
+    assert events is not None, text
+    payload = plan_of(events)
+    assert day_shape(payload) == day_shape(shown) and payload['question'] is None
+    reply = reply_of(events)
+    assert ('のまま' in reply or 'leave' in reply.lower()) and '外す' not in reply.replace('外さ', '') and 'Remove' not in reply
+
+
+@pytest.mark.parametrize('text,lang', [('昼食を外して', 'ja'), ('お昼を外したい', 'ja'), ('ランチをはずして', 'ja'), ('remove the lunch', 'en'), ('take out lunch', 'en')])
+def test_removing_lunch_is_removing_the_lunch_slot(text, lang):
+    shown, weather = shown_plan(lang)
+    assert lunch_of(shown)
+    ops, result, _ = run(text, lang, shown, weather)
+    assert [o.op for o in ops] == ['set_lunch'] and ops[0].kind == 'none'
+    assert lunch_of(result) is None and set(acts(result)) == set(acts(shown))
+    assert '食はもう' not in result.change_note and 'もう入っていません' not in result.change_note
+
+
+@pytest.mark.parametrize('text,lang', [('昼ごはんは入れて', 'ja'), ('ランチを入れて', 'ja'), ('add lunch', 'en')])
+def test_adding_lunch_when_the_plan_has_lunch_says_so_and_changes_nothing(text, lang):
+    shown, weather = shown_plan(lang)
+    ops, result, _ = run(text, lang, shown, weather)
+    assert day_shape(result) == day_shape(shown) and lunch_of(result) == lunch_of(shown)
+    assert ('もう' in result.change_note or 'already' in result.change_note) and result.question is None
+    assert '延ばせば' not in result.change_note and 'もう1つ' not in result.change_note
+
+
+def test_adding_lunch_after_removing_it_puts_it_back():
+    shown, weather = shown_plan('ja')
+    _, no_lunch, _ = run('お昼はいらない', 'ja', shown, weather)
+    assert lunch_of(no_lunch) is None
+    _, back, _ = run('昼ごはんは入れて', 'ja', no_lunch, weather)
+    assert lunch_of(back) is not None and set(acts(back)) == set(acts(shown))
+
+
+def one_afternoon_plan(lang='ja'):
+    return lunch_plan('LUNCH-0001', lang, include={'ACT-0601': 'morning', 'ACT-1001': 'afternoon'})
+
+
+@pytest.mark.parametrize('text,lang', [('午後を1つ別の体験に替えたい', 'ja'), ('午後のを別のに替えたい', 'ja'), ('I want to swap the afternoon one for something else', 'en')])
+def test_replacing_the_afternoon_one_picks_the_one_afternoon_stop(text, lang):
+    shown, weather = one_afternoon_plan(lang)
+    afternoon = [a for a, s in __import__('app.usecases.planning.core.plan_view', fromlist=['activities']).activities(shown).items() if s.slot == 'afternoon']
+    assert afternoon
+    ops, result, _ = run(text, lang, shown, weather)
+    assert ops and ops[0].op == 'replace' and ops[0].target in afternoon
+    assert 'ACT-0601' in acts(result)  # 午前の体験は外さない
+    assert '無料レンタサイクルを外す' not in result.change_note
+
+
+def replace_specs(payload):
+    return list(option_specs(payload))
+
+
+@pytest.mark.asyncio
+async def test_replacing_when_several_stops_are_in_the_afternoon_asks_which_to_replace():
+    shown, weather = shown_plan('ja')  # 午後は丸池様とあぽん西浜
+    events, _ = await route('午後を1つ別の体験に替えたい', 'ja', shown, weather)
+    assert events is not None
+    payload = plan_of(events)
+    assert day_shape(payload) == day_shape(shown) and 'どの体験を替えますか' in reply_of(events)
+    specs = replace_specs(payload)
+    assert specs and all(s.op == 'replace' and s.with_id and s.target in {'ACT-0214', 'ACT-1001'} for s in specs)
+
+
+@pytest.mark.asyncio
+async def test_replacing_the_one_afternoon_stop_offers_what_could_replace_it():
+    shown, weather = one_afternoon_plan('ja')
+    events, _ = await route('午後を1つ別の体験に替えたい', 'ja', shown, weather)
+    assert events is not None
+    payload = plan_of(events)
+    assert day_shape(payload) == day_shape(shown)
+    specs = replace_specs(payload)
+    assert specs and all(s.op == 'replace' and s.target == 'ACT-1001' and s.with_id for s in specs)
+    assert 'を外す' not in reply_of(events)
+
+
+# ---- M4・M5: 対象の無い頼みは、無関係な体験を外す案を勧めず、聞き返す ----
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text,lang,said', [('いい感じにして', 'ja', '変えたい'), ('make it better', 'en', 'change')])
+async def test_a_request_with_nothing_in_it_asks_where_to_change(text, lang, said):
+    shown, weather = shown_plan(lang)
+    events, _ = await route(text, lang, shown, weather)
+    assert events is not None, text
+    payload = plan_of(events)
+    assert day_shape(payload) == day_shape(shown) and payload['question'] is None
+    assert said in reply_of(events) and '反映' not in reply_of(events) and '外す' not in reply_of(events).replace('温泉を外して', '')
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text,lang', [('別のものにして', 'ja'), ('入れ替えたいんだけど', 'ja'), ('I want to swap something', 'en')])
+async def test_a_swap_with_no_object_asks_which_to_swap_and_never_removes_or_adds(text, lang):
+    shown, weather = shown_plan(lang)
+    events, _ = await route(text, lang, shown, weather)
+    assert events is not None, text
+    payload = plan_of(events)
+    assert day_shape(payload) == day_shape(shown)
+    assert '反映' not in reply_of(events) and ('どの' in reply_of(events) or 'Which' in reply_of(events))
+    specs = replace_specs(payload)
+    assert specs and all(s.op == 'replace' and s.with_id and s.target in acts(shown) for s in specs)
+
+
+@pytest.mark.asyncio
+async def test_a_swap_with_no_object_after_a_reply_about_one_stop_offers_to_swap_that_stop():
+    shown, weather = shown_plan('ja')
+    turn_text = '別のものにして'
+    turn = turn_for(shown, weather, turn_text, 'ja')
+    ctx = TurnContext(messages=[{'role': 'user', 'content': 'あぽん西浜ってどんなところ？'}, {'role': 'assistant', 'content': 'あぽん西浜は日本海を望む日帰り温泉です。'}, {'role': 'user', 'content': turn_text}],
+                      settings=Settings(intent_llm_enabled=False), turn=turn)
+    events = [e async for e in route_turn(ctx)]
+    payload = plan_of(events)
+    specs = replace_specs(payload)
+    assert specs and all(s.target == 'ACT-1001' and s.with_id for s in specs)
+    assert day_shape(payload) == day_shape(shown)
+
+
+@pytest.mark.asyncio
+async def test_an_absent_experience_asked_to_be_swapped_is_said_to_be_absent():
+    shown, weather = shown_plan('ja')
+    events, _ = await route('土田牧場を別のものに入れ替えて', 'ja', shown, weather)
+    assert events is not None
+    payload = plan_of(events)
+    assert day_shape(payload) == day_shape(shown)
+    assert '土田牧場' in reply_of(events) and '入っていません' in reply_of(events) and 'を外す' not in reply_of(events)
+
+
+@pytest.mark.parametrize('text', ['丸池様を別のものに入れ替えて', 'あぽん西浜を別のものにして'])
+def test_swapping_a_named_stop_for_something_else_replaces_it_or_says_nothing_fits(text):
+    shown, weather = shown_plan('ja')
+    ops, result, _ = run(text, 'ja', shown, weather)
+    assert [(o.op, o.kind) for o in ops] == [('replace', 'other')]
+    assert 'を外す' not in result.change_note and '指定の時間' not in result.change_note
+
+
+def _plan_with(include, lang='ja', lunch='LUNCH-0001'):
+    return lunch_plan(lunch, lang, include=include)
+
+
+@pytest.mark.parametrize('text,lang,word', [('カヌーを外して', 'ja', 'カヌー'), ('remove the canoe', 'en', 'canoe')])
+def test_removing_an_experience_that_is_not_in_the_plan_removes_nothing_else(text, lang, word):
+    """プランに当たる体験が無いときは、無関係な体験（九十九島）を外さない。LLM が別の操作を作っても使わない。"""
+    from app.usecases.planning.read.edit_request import PlanEditOp
+    from app.usecases.planning.run.plan_edit import run_plan_edit
+    shown, weather = _plan_with({'ACT-0216': 'morning', 'ACT-1002': 'afternoon'}, lang)
+    ops, result, _ = run(text, lang, shown, weather)
+    assert acts(result) == acts(shown) and word in result.change_note and ('入っていません' in result.change_note or 'nothing to remove' in result.change_note)
+    turn = turn_for(shown, weather, text, lang)
+    llm = run_plan_edit([PlanEditOp(op='remove', target='1')], turn, user_text=text)
+    assert acts(llm) == acts(shown)
+
+
+def test_removing_an_experience_that_is_in_the_plan_is_not_called_absent():
+    """名前にその語が入っている体験がプランにあれば、「入っていません」にしない（LLM の操作で外す）。"""
+    from app.usecases.planning.read.edit_request import PlanEditOp
+    from app.usecases.planning.run.plan_edit import run_plan_edit
+    shown, weather = _plan_with({'ACT-0601': 'morning', 'ACT-1001': 'afternoon'})
+    assert 'ACT-0601' in acts(shown)
+    ops, _, _ = run('サイクルを外して', 'ja', shown, weather)
+    assert not any(o.kind == 'absent' for o in ops)
+    result = run_plan_edit([PlanEditOp(op='remove', target='ACT-0601')], turn_for(shown, weather, 'サイクルを外して', 'ja'), user_text='サイクルを外して')
+    assert 'ACT-0601' not in acts(result) and '入っていません' not in result.change_note
+
+
+@pytest.mark.parametrize('text', ['うーん', 'ええと、どうしようかな'])
+def test_a_turn_with_nothing_to_change_asks_what_to_change_and_offers_no_removal(text):
+    from app.usecases.planning.run.plan_edit import run_plan_edit
+    shown, weather = shown_plan('ja')
+    result = run_plan_edit([], turn_for(shown, weather, text, 'ja'), user_text=text)
+    assert acts(result) == acts(shown) and '変えたい' in result.change_note and '外す' not in ''.join(o.label for o in (result.question.options if result.question else []))
+
+
+def test_a_named_stop_that_contains_the_word_waterfall_is_not_a_request_to_add_a_waterfall():
+    shown, weather = _plan_with({'ACT-0106': 'afternoon', 'ACT-0205': 'morning'})
+    ops, result, _ = run('元滝伏流水を別のものに入れ替えて', 'ja', shown, weather)
+    assert [(o.op, o.target, o.kind) for o in ops] == [('replace', 'ACT-0106', 'other')]
+    assert 'を外す' not in result.change_note
+
+
+def test_a_llm_swap_that_does_not_fit_does_not_say_a_time_was_specified():
+    from app.usecases.planning.read.edit_request import PlanEditOp
+    from app.usecases.planning.run.plan_edit import run_plan_edit
+    shown, weather = _plan_with({'ACT-0216': 'morning', 'ACT-1002': 'afternoon'})
+    result = run_plan_edit([PlanEditOp(op='replace', target='2', kind='onsen')], turn_for(shown, weather, 'うーん', 'ja'), user_text='うーん')
+    assert '指定の時間' not in result.change_note and acts(result) == acts(shown)
+
+
+@pytest.mark.parametrize('text,lang,absent', [('海は外して滝を入れて', 'ja', '海はもう入っていません'), ('remove the sea and add a waterfall', 'en', 'no sea')])
+def test_removing_what_is_not_there_does_not_stop_the_adding_half(text, lang, absent):
+    shown, weather = _plan_with({'ACT-1001': 'afternoon'}, lang)
+    _, result, _ = run(text, lang, shown, weather)
+    assert absent in result.change_note or absent.lower() in result.change_note.lower()
+    assert set(acts(result)) - set(acts(shown)), result.change_note  # 入れる側は実行される
+    assert result.edit_result['reply'] == result.change_note
+
+
+@pytest.mark.parametrize('text', ['add a horse riding', 'add horse riding', 'add the horse riding experience'])
+def test_an_english_wish_with_an_article_is_read_and_never_answered_with_remove(text):
+    shown, weather = _plan_with({'ACT-0601': 'morning', 'ACT-1001': 'afternoon'}, 'en')
+    _, result, _ = run(text, 'en', shown, weather)
+    assert 'ACT-0703' in acts(result) or 'Horse Riding' in result.change_note
+    assert 'Remove' not in result.change_note and 'could not tell' not in result.change_note
+
+
+# ---- 誤読の探索で見つけた、相談・拒否・頼みに読んではいけない文 ----
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text,lang', [
+    ('温泉のキャンセル料は？', 'ja'), ('温泉の入浴料はいらないの？', 'ja'), ('温泉はなしでも楽しめる？', 'ja'), ('外さなくていいか迷っています', 'ja'),
+    ('いい感じですね', 'ja'), ('いい感じのお店はありますか？', 'ja'), ('What if it rains? Should I drop the hot spring?', 'en'), ('Does the hot spring have a cancellation fee?', 'en'),
+])
+async def test_questions_and_impressions_that_only_share_words_are_not_read_as_requests(text, lang):
+    shown, weather = shown_plan(lang)
+    events, _ = await route(text, lang, shown, weather)
+    reply = reply_of(events) if events else ''
+    assert not reply or not ('外しますか' in reply or reply.startswith('Remove') or 'どこを変えたいですか' in reply or 'のままにします' in reply or 'leave the plan' in reply), reply

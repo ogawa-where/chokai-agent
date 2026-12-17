@@ -138,7 +138,7 @@ def resolve_reference(text: str, ctx: EditContext, data,
 ADD = r'入れ(?:て(?!いません|いない|ない)|たい|られ|ません(?=か)|ましょう)|組み込(?:んで|みたい|め)|追加(?:して|したい|でき)|加え(?:て|たい|られ)|足し(?:て|たい)|足せ(?:る|ます)|寄りたい|行きたい|増やして|増やしてください'
 # 計画52：「温泉は最後にして、午後に入れるようにしてね」は移す依頼（関心の表明ではない）。
 _MOVE = r'移して|(?:夜|夕方|午後|午前|朝)にして|最後に(?:して|回して)|後回しに|(?:夜|夕方|午後|午前|朝)に(?:入れる|回して|回す|行ける|寄れる)'
-_OTHER = r'入れなくて(?:いい|よい)|別のに(?:して|変更|$)|外して|なしで|やめて|替えて|換えて|変えて|入れ替え|代わりに|' + _MOVE + r'|残して|延ばして|伸ばして|遅くまで|帰りたい|早めに終わりたい|早(?:め|く)(?:に)?(?:終わ|帰|切り上げ)'
+_OTHER = r'入れなくて(?:いい|よい)|別の(?:もの|体験|場所|やつ)?に(?:して|変更|$)|外して|なしで|やめて|替えて|換えて|変えて|入れ替え|代わりに|' + _MOVE + r'|残して|延ばして|伸ばして|遅くまで|帰りたい|早めに終わりたい|早(?:め|く)(?:に)?(?:終わ|帰|切り上げ)'
 _EN = r'\b(?:finish|end|wrap up|get back|be back|head back)\s+(?:a bit |a little |much )?(?:earlier|sooner)\b|\b(?:add|include|put|fit\s+in|one\s+more|another|remove|drop|skip|take\s+out|replace|swap|switch|move|stay\s+until|extend|shorten|keep)\b'
 _MORE = r'もう\s*(?:1つ|一つ|ひとつ|いっこ|1こ|1個|一個|一か所|1か所|一箇所)|もっと入れて|\b(?:one more|another)\b'
 
@@ -278,7 +278,7 @@ def _narrow_by_kind_word(same: list[str], tags: Sequence[InterestTag], t: str, d
 
 _WISH_LEAD = re.compile(r'^[、,\s]*(?:その)?(?:代わりに|かわりに|あと|それと|それから|そして|また|and|then|instead,?)\s*')
 _COUNT_JA = r'(?:[0-9１-３一二三](?:つ|か所|ヵ所|個|件))?'
-_ADD_JA = r'(?:入れ|追加|加え|足し|組み込|お願い|見たい|見に行きたい|行きたい|体験したい)(?!ない|なくて|ず|ません|たくない)'
+_ADD_JA = r'(?:入れ(?![替換])|追加|加え|足し|組み込|お願い|見たい|見に行きたい|行きたい|体験したい)(?!ない|なくて|ず|ません|たくない)'
 _WISH_JA = re.compile(r'^(.+?)(?:に関する|に関連する|に関わる|についての?|のような|みたいな)?(?:もの|体験|こと|場所|ところ|スポット)?(?:を|も|が)?\s*' + _COUNT_JA + r'\s*' + _ADD_JA)
 _WISH_EN = re.compile(r"\b(?:add|include|put\s+in|fit\s+in)\s+(?:in\s+)?(?:(?:something|anything|an?\s+(?:experience|place|spot|activity)|one)\s+(?:about|related\s+to|with|involving|on|like)\s+|an?\s+|the\s+)?(.+?)(?:\s+(?:instead|please|too|as\s+well)\b.*)?[.!]*$")
 # 入れたくない言い方（「鮭は入れないで」「鮭は要らない」「don't add salmon」）
@@ -434,7 +434,7 @@ def _text_edit(t: str, ctx: EditContext, data) -> EditSpec | None:
         return EditSpec(op='extend', until=_until(t))
     if re.search(r'帰りたい|早めに終わりたい|早(?:め|く)(?:に)?(?:終わ|帰|切り上げ)|\bshorten\b|\b(?:finish|end|wrap up|get back|be back|head back)\s+(?:a bit |a little |much )?(?:earlier|sooner)\b', t):
         return EditSpec(op='shorten', until=_until(t))
-    if re.search(r'別のに(?:して|変更|$)|(?:を|は)(?:替えて|換えて|変えて)$', t) and target in ctx.shown_ids:
+    if re.search(r'別の(?:もの|体験|場所|やつ)?に(?:して|変更|入れ替え|替え|換え|変え|$)|(?:を|は)(?:替えて|換えて|変えて|入れ替えて)$', t) and target in ctx.shown_ids:
         return EditSpec(op='replace', target=target)
     replacement = re.search(r'(.+?)(?:を)(.+?)(?:に(?:替えて|換えて|変えて))', t)
     alternative = re.search(r'(.+?)(?:の代わりに)(.+)', t)
