@@ -28,6 +28,7 @@ from app.usecases.planning.run.edit_check import edit_satisfied, prepare
 from app.usecases.planning.run.plan_edit import _TAG_NAMES, _record, failure_text, run_plan_edit
 
 MAX_OPTIONS = 4
+MAX_ASK_OPTIONS = 3  # 「どれを替えますか？」の替え先のボタンの数
 
 
 def _unchanged(turn: PlanTurn, shown: PlanPayload, note: str, question: Question | None = None) -> PlanPayload:
@@ -243,12 +244,10 @@ def _offer_replacements(turn: PlanTurn, shown: PlanPayload, data, aid: str) -> P
 def _ask_which_to_replace(turn: PlanTurn, shown: PlanPayload, data, when: str | None) -> PlanPayload:
     """どれを替えるか聞く。入れ替えられる体験があるものだけを、替え先つきのボタンにする。"""
     lang = turn.lang
-    options = []
-    for aid, row in activities(shown).items():
-        if when and row.slot != when:
-            continue
-        fits = _replacements(turn, shown, aid, data, 1)
-        options.extend(_replace_option(shown, data, aid, fits[0], lang) for _ in fits[:1])
+    found = {aid: _replacements(turn, shown, aid, data, MAX_ASK_OPTIONS) for aid, row in activities(shown).items() if not when or row.slot == when}
+    # 体験ごとに 1 つずつ先に並べ、枠が余れば同じ体験の次の候補で埋める（替えられる体験が 1 つだけでも最大 3 つ出す）
+    order = [(aid, fits[i]) for i in range(MAX_ASK_OPTIONS) for aid, fits in found.items() if i < len(fits)][:MAX_ASK_OPTIONS]
+    options = [_replace_option(shown, data, aid, new, lang) for aid, new in order]
     if not options:
         now = (turn.now or datetime.now(JST)).astimezone(JST)
         return _unchanged(turn, shown, failure_text([{'reason': 'no_matching_place'}], shown, data, now, turn.weather or WeatherContext(fetched_at=now), lang))

@@ -114,3 +114,28 @@ def test_one_more_does_not_offer_to_run_past_sunset(text, lang):
     stated = re.findall(r'(?:帰着|back at|until) (\d{1,2}):(\d{2})', result.change_note)
     assert all(int(h) * 60 + int(m) <= sunset for h, m in stated), result.change_note
     assert result.return_leg is not None
+
+
+# ---- B-8: 「別のものにして」のボタンは、替えられるものが複数あれば最大 3 つ ----
+
+@pytest.mark.parametrize('text', ['別のものにして', '入れ替えたいんだけど'])
+def test_swap_something_offers_up_to_three_replacements(text):
+    from edit8_support import turn_of
+    from app.usecases.planning.run.edit_asks import unaimed_reply
+    from app.usecases.planning.core.turn_args import EditSpec
+    from edit8_support import D
+    shown, weather = base_plan()
+    reply = unaimed_reply(turn_of(shown, weather, text), D)
+    specs = [EditSpec.loads(o.action.value) for o in reply.question.options if o.action.kind == 'edit']
+    assert len(specs) == 2 and len({s.with_id for s in specs}) == 2  # この日に入る替え先は、あぽん西浜の 2 つだけ（ほかの体験には入る替え先が無い）
+    assert {s.target for s in specs} == {'ACT-1001'}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text,lang', [('順番を逆にして', 'ja'), ('順番を入れ替えて', 'ja'), ('逆順にしたい', 'ja'), ('Reverse the order', 'en')])
+async def test_a_reorder_request_that_cannot_be_read_asks_what_to_change(text, lang):
+    shown, weather = base_plan(lang)
+    events, _ = await route(text, lang, shown, weather)
+    assert events is not None, text
+    reply = reply_of(events)
+    assert ('どこを変えたい' in reply or 'What would you like to change' in reply), reply
