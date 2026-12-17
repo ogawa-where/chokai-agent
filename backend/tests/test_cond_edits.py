@@ -9,8 +9,8 @@ from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanPayload
 from app.usecases.i18n import t as tr
 from app.usecases.planning.core.turn_args import PlanTurn
-from app.usecases.planning.run.engine import plan
 from app.usecases.planning.read.party_roster import restated_party
+from app.usecases.planning.run.engine import plan
 from tests.chat_fakes import ScriptedChatModel, collect, only
 from tests.planning_fakes import NOW, fair, rain, state, unknown
 
