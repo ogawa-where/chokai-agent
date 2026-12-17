@@ -61,3 +61,17 @@ async def test_restated_adult_count_takes_the_last_number(store):
 ])
 def test_restated_party_reads_only_what_the_last_words_decide(text, expected):
     assert restated_party(text) == expected
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("text,args", [
+    ("電車で行きたい", {"has_car": {"value": False, "evidence": "電車で"}}),
+    ("出発は11時にして", {"start_text": "11時"}),
+])
+async def test_peak_sentence_is_not_added_to_a_logistics_change(store, text, args):
+    """「見ごろを優先」と答えたあと、出発や交通を変えた返事に、頼んでいない見ごろの話を足さない。"""
+    st = state(DAY, party_size=2, has_car=True, youngest="none")
+    st.peak_first = True
+    body, p = await converse(st, text, args, store=store)
+    print(body)
+    assert "見ごろ" not in body
