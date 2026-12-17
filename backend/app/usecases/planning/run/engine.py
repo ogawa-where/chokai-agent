@@ -818,6 +818,23 @@ def rebuild_for_direction(shown, key, now, weather, data, lang):
     result = plan(state, now, weather, action=action, data=data, lang=lang)
     result.plan_state.dismissed = original_dismissed
     if result.status == 'ok':
+        if key == 'rain' and _activity_ids(result) == _activity_ids(shown):
+            note = _rain_unchanged_note(result, data, lang)  # 行程が変わらないのに「組みました」とは言わない
         result.change_note = note
         result.proposal_note = note[:24]
     return result
+
+
+def _activity_ids(payload) -> list:
+    return [s.activity_id for s in payload.slots if s.activity_id]
+
+
+def _rain_unchanged_note(result, data, lang: str) -> str:
+    """雨の前提で組み直しても行程が同じとき（選んだ体験は残す・どれも雨でも可）の文。屋外の体験は名前を出して注意する。"""
+    outdoor = [s.title for s in result.slots
+               if s.activity_id and data.activities[s.activity_id].indoor_outdoor == 'outdoor']
+    if lang == 'en':
+        note = 'I checked the plan for rain, and it is not changed: these experiences are fine in the rain.'
+        return note + (f' Outdoors: {"; ".join(outdoor)}. Bring rain gear and mind your footing.' if outdoor else '')
+    note = '雨の日の前提で見直しましたが、今の行程は雨でも楽しめる体験なので変えていません。'
+    return note + (f'屋外の{"、".join(outdoor)}は、雨具と足元に気をつけてください。' if outdoor else '')

@@ -19,7 +19,7 @@ def rain_basis(p) -> str:
     """雨の日版（mode == "rain"）で組んだ根拠の言い方。forecast=雨の予報、snow=雪の予報、asked=利用者が雨の日を選んだ、
     likely=予報の文は雨でないくもりで降水確率が高い。予報の文を言い換えない（くもりを「雨の予報」と言わない）ために文を選ぶのに使う。"""
     if not p.weather.available:
-        return "forecast"
+        return "asked" if p.plan_state.weather_mode == "rain" else "forecast"  # 予報が無いのに雨の日版にするのは、利用者の指定のとき
     kind = rain_text_basis(p.weather.text or "")
     if kind == "cloudy":
         return "asked" if p.plan_state.weather_mode == "rain" else "likely"

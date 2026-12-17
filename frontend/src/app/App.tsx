@@ -37,6 +37,7 @@ import { logout, me, setLangApi, type User } from "./lib/auth";
 import { readStoredLang, reconcileLang, rememberLang } from "./lib/langPref";
 import { sendChatStream, type ChatStreamHandlers } from "./lib/chat-stream";
 import { LangProvider, getLang, useLang } from "./lib/i18n";
+import { readLastConversation, rememberLastConversation } from "./lib/lastConversation";
 import { useRoute } from "./lib/useRoute";
 
 /** undefined は確認中（/auth/me の応答待ち）か確認に失敗、null は未ログイン。 */
@@ -75,6 +76,8 @@ function AppBody() {
         // me() は 401 のときだけ null を返す（未ログイン）。
         const l = u ? reconcileLang(u.lang, setLangApi) : null;
         if (l) setLang(l);
+        // 再読み込みでは、最後に開いていた会話へ戻る（「最新の会話」は空の新しい会話かもしれない）
+        if (u) setConversationId((current) => current ?? readLastConversation(u.login_id));
         setUser(u);
         setAuthCheck("ok");
       })
@@ -95,6 +98,10 @@ function AppBody() {
     else if (user && (path === "/login" || path === "/register"))
       navigate("/", { replace: true });
   }, [user, path, navigate]);
+
+  useEffect(() => {
+    if (user && conversationId !== null) rememberLastConversation(user.login_id, conversationId);
+  }, [user, conversationId]);
 
   useEffect(() => {
     if (path !== "/login") setNotice(null);

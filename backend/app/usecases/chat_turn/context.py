@@ -9,6 +9,8 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from langchain_core.messages import HumanMessage
+
 from app.core.settings import Settings
 from app.schemas.plan import PlanPayload
 from app.usecases.lang import JA
@@ -78,6 +80,19 @@ class TurnContext:
     resume: bool = False
     intake_payload: PlanPayload | None = None
     payload: PlanPayload | None = None
+
+    def set_user_text(self, text: str) -> None:
+        """このターンの発話の本文を差し替える（保存済みの吹き出しは変えない。LLM と後の段が読む本文だけ）。"""
+        for index in range(len(self.messages) - 1, -1, -1):
+            m = self.messages[index]
+            if isinstance(m, Mapping):
+                if m.get('role') == 'user':
+                    self.messages[index] = {**m, 'content': text}
+                    break
+            elif getattr(m, 'type', None) == 'human' or getattr(m, 'role', None) == 'user':
+                self.messages[index] = HumanMessage(content=text)
+                break
+        self.turn.user_text = text
 
     def pending_answer_text(self, text: str) -> str:
         """質問待ちのカードがあるとき、返答の後ろにその問いを続ける。"""
