@@ -13,11 +13,12 @@ _KIND_WORDS = {
     'michinoeki': r'道の駅|roadside station|michi[ -]?no[ -]?eki',
     'lodge': r'山荘|ロッジ|\blodge\b',
     'restaurant': r'食堂|レストラン|\brestaurants?\b|dining',
-    'food_experience': r'そば|\bsoba\b',
+    'food_experience': r'そば打ち|soba[- ]making',
 }
+_DISH_WORDS = ('そば', 'ラーメン', 'うどん', '寿司', 'すし', 'カレー')
 _FARM_WORDS = ('牧場', 'ジェラート', 'gelato', 'farm')  # 昼食先の名前や食事の説明に同じ語があるものだけ
 # 「お昼は寿司屋で」の、場所の名前らしい語（名前・種類のどれにも当たらないときに、見つからなかったと言う）
-_PLACE_NOUN = re.compile(r'(?:お昼|昼食|ランチ|昼ごはん|昼ご飯|昼)(?:は|を|も)?([^、。.!?！？\s]{1,12}?(?:店|屋|食堂|レストラン|カフェ|喫茶|亭|館|荘|市場)|[^、。.!?！？\s]{0,8}?(?:ラーメン|うどん|寿司|すし|カレー|パスタ|ピザ|丼|定食))(?:で|が|に|を)'
+_PLACE_NOUN = re.compile(r'(?:お昼|昼食|ランチ|昼ごはん|昼ご飯|昼)(?:は|を|も)?([^、。.!?！？\s]{1,12}?(?:店|屋|食堂|レストラン|カフェ|喫茶|亭|館|荘|市場)|[^、。.!?！？\s]{0,8}?(?:そば|ラーメン|うどん|寿司|すし|カレー|パスタ|ピザ|丼|定食))(?:で|が|に|を)'
                          r'|\blunch\s+(?:at|in)\s+(?:a|an|the)?\s*((?:sushi\s+|ramen\s+)?(?:cafe|café|diner|bakery|bistro|izakaya|sushi(?:\s+(?:shop|place|bar))?|ramen(?:\s+shop)?|noodle\s+shop|bar|shop|market|inn|hotel))\b')
 
 
@@ -54,6 +55,9 @@ def lunch_spot_ids(text: str, data) -> list[str]:
         return named
     kinds = {kind for kind, pattern in _KIND_WORDS.items() if re.search(pattern, t)}
     words = [w for w in _FARM_WORDS if w in t]
+    dishes = [w for w in _DISH_WORDS if w in t]  # 料理の語は、昼食先の料理の欄（food）に出ているものだけ（体験の昼食先は除く）
+    if dishes and not kinds and not words:
+        return [s.id for s in spots if s.kind != 'food_experience' and any(w in str(s.food).casefold() for w in dishes)]
     return [s.id for s in spots if s.kind in kinds or any(w in str((s.name, s.food)).casefold() for w in words)]
 
 
