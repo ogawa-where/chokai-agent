@@ -27,8 +27,8 @@ interface Options {
 }
 
 /** 返事の吹き出し（assistant）。プランの札（proposalPlan）と考えた過程を載せる。 */
-function replyMessage(payload: PlanPayload, reply: string, revealId: string): ChatMessage {
-  return { role: "assistant", text: reply, proposalPlan: payload.proposal_no ? payload : undefined, revealId, highlights: parseHighlights(payload.reply_highlights), hasPlan: true, thought: payload.thought, elapsed_ms: payload.elapsed_ms, toolTrace: planTraceEntries(payload.trace), replayThought: !!reply };
+function replyMessage(payload: PlanPayload, reply: string, revealId: string, action: PlanAction): ChatMessage {
+  return { role: "assistant", text: reply, proposalPlan: payload.proposal_no ? payload : undefined, revealId, highlights: parseHighlights(payload.reply_highlights), hasPlan: true, thought: payload.thought, elapsed_ms: payload.elapsed_ms, toolTrace: planTraceEntries(payload.trace, action), replayThought: !!reply };
 }
 
 export function usePlanActions({ session, planner, reveal, anchor, composer, io, busy }: Options) {
@@ -70,7 +70,7 @@ export function usePlanActions({ session, planner, reveal, anchor, composer, io,
         const reply = payload.reply_message ?? (payload.status === "ok" && payload.proposal_no && payload.change_note ? "" : undefined);
         const revealId = createClientTurnId();
         // /chat のストリーミングと保存された会話は、この /plan の間合いに入れない。
-        if ((answer !== undefined || payload.request_message || payload.trace?.length) && text) reveal.setRevealRequest({ id: revealId, text, payload, kind: revealKind(planner.plan, payload), rowCount: planTraceEntries(payload.trace).length });
+        if ((answer !== undefined || payload.request_message || payload.trace?.length) && text) reveal.setRevealRequest({ id: revealId, text, payload, kind: revealKind(planner.plan, payload), rowCount: planTraceEntries(payload.trace, action).length, action });
         if (!bubble) {
           const requestMessage = payload.request_message;
           if (requestMessage) {
@@ -81,14 +81,14 @@ export function usePlanActions({ session, planner, reveal, anchor, composer, io,
           }
           if (reply !== undefined) {
             storedReply = true;
-            setMessages(messages => [...messages, replyMessage(payload, reply, revealId)]);
+            setMessages(messages => [...messages, replyMessage(payload, reply, revealId, action)]);
           }
           return;
         }
         setMessages(messages => messages.flatMap((m, index) => m === bubble ? [
           ...(payload.question_message && !(messages[index - 1]?.role === "assistant" && messages[index - 1]?.text === payload.question_message) ? [{ role: "assistant" as const, text: payload.question_message, hasPlan: true, thought: planner.plan?.thought, elapsed_ms: planner.plan?.elapsed_ms, toolTrace: planTraceEntries(planner.plan?.trace) }] : []),
           m,
-          ...(reply !== undefined ? [replyMessage(payload, reply, revealId)] : []),
+          ...(reply !== undefined ? [replyMessage(payload, reply, revealId, action)] : []),
         ] : [m]));
       }).then(
         (note) => {
