@@ -15,8 +15,18 @@ _WEAK = (r'いらない|要らない|いりません|不要|パス|行かなく�
          r"\blet.s\s+not\b|\bi.d\s+rather\s+not\b|\b(?:we|i)\s+(?:won.t|will\s+not)\s+(?:go|visit)\b")
 # 外さないで・外すな・don't drop（外す依頼ではない）
 _NEGATED = (r'(?:外さ|はずさ|抜か|省か|消さ|削ら|除か|やめ|止め)ない(?:で|よう|ほうが)|外さず|外すな|やめるな|やめません|'
-            r"\b(?:don.t|do\s+not|dont|never|please\s+don.t|no\s+need\s+to)\s+(?:\w+\s+){0,2}?"
+            r'(?:外し|はずし|抜き|省き|削り|やめ)たくない|'
+            r"\b(?:don.t|do\s+not|dont|never|please\s+don.t|no\s+need\s+to|(?:would|should|could|can|won)(?:n.t|\s+not)(?:\s+want\s+to)?)\s+(?:\w+\s+){0,2}?"
             r"(?:remove|drop|skip|take\s+out|get\s+rid\s+of|delete|leave\s+out|scratch|ditch|cut)\b")
+# 外す依頼ではない文脈（質問・仮定・ほかの人の話・否定の否定・「思ってたけど」）。弱い言い方にだけ使う
+_HEDGE = (r'[?？]|か[なね]?[。.!！]*$|かどうか|でしょうか|人も(?:いる|います)|とは言って|わけ(?:では|じゃ)(?:ない|なく)|'
+          r'たら|(?<!それ)なら|もし|場合|けど|けれど|のに|思って|(?:子ども|子供|こども|息子|娘|妻|夫|母|父|祖父|祖母|おじいちゃん|おばあちゃん|友達|友人|彼|彼女|みんな|家族)(?:は|が|も)|'
+          r"^(?:is|are|do(?!\s+not)|does|did|can|could|should|will|would|what|how|why|which|who|where|when)\b|"
+          r'\b(?:if|when|unless|because|although|though|kids?|child(?:ren)?|wife|husband|he|she|they|people|someone|others?)\b')
+# 「外したらどうなる？」「If I skip …?」：外す言い方でも、問いの中の仮定は外す依頼ではない
+_HYPOTHETICAL = r'たら|もし|キャンセル料|どうなる|\bif\b|\bwhat\s+happens\b'
+_FILLER = (r"\b(?:i|we|let.s|i.d|rather|do|don.t|not|want|need|no|without|need\s+for|need\s+to|please|the|a|an|any|that|this|to|go|visit|see|"
+           r"for|me|us|at|all|now|today|then|thanks|will|won.t)\b")
 _MEAL = r'お昼|昼食|ランチ|ご飯|ごはん|食事|\b(?:lunch|meal)\b'
 
 
@@ -32,10 +42,21 @@ def negated_removal(text: str) -> bool:
 def strong_removal(text: str) -> bool:
     """外す意味がはっきりした言い方があり、断る言い方ではない。"""
     t = _fold(text)
-    return not re.search(_NEGATED, t) and bool(re.search(_STRONG, t))
+    if re.search(_NEGATED, t) or not re.search(_STRONG, t):
+        return False
+    return not ((re.search(r'[?？]', t) and re.search(_HYPOTHETICAL, t)) or re.match(r'\s*(?:what\s+)?if\b', t))  # 節に分けられると「？」が離れるので、if で始まる節も仮定
+
+
+def leftover_words(text: str, known: set[str]) -> list[str]:
+    """英語の文で、外す言い方・つなぎの語・対象の語（known）を除いた残りの語。残るなら、対象に別の語が続く（no hot spring crowds）。"""
+    t = re.sub(_FILLER, ' ', _fold(text))
+    return [w for w in re.findall(r"[a-z][a-z'-]*", t) if w not in known]
 
 
 def weak_removal(text: str) -> bool:
     """「いらない」「no X」のように、種類や名前が文に出ているときだけ外す依頼になる言い方（昼食の語があれば除く）。"""
     t = _fold(text)
-    return not re.search(_NEGATED, t) and bool(re.search(_WEAK, t)) and not re.search(_MEAL, t)
+    if re.search(_NEGATED, t) or re.search(_MEAL, t):
+        return False
+    sentences = re.findall(r'[^。.!！?？\n]+[。.!！?？]*', t)  # 文ごとに見る（「温泉はいらない。昼はどこ？」の前の文は外す依頼）
+    return any(re.search(_WEAK, s) and not re.search(_HEDGE, s.strip()) for s in sentences)

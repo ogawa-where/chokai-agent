@@ -14,7 +14,7 @@ from app.usecases.caveats import EN_PLACE_ALIASES
 from app.usecases.pending_reply import question
 from app.usecases.planning.core.dates import SunTimes, kanji_to_int, parse_time_text
 from app.usecases.planning.core.turn_args import EditSpec, PlanTurn, When
-from app.usecases.planning.read.edit_remove import negated_removal, strong_removal, weak_removal
+from app.usecases.planning.read.edit_remove import leftover_words, negated_removal, strong_removal, weak_removal
 from app.usecases.planning.read.matching import evidence_ok, kana, mention_fold, mention_terms, place_aliases
 from app.usecases.planning.read.preference_mentions import INTEREST_WORDS, mask_place_names
 from app.usecases.planning.read.request_kind import NO, YES, short_reply
@@ -105,7 +105,14 @@ def removal_requested(text: str, data=None) -> bool:
         from app.catalog.activity_store import get_planning_data
         data = get_planning_data()
     t = _norm(text)
-    return bool(mentioned_tags(t) or mentions(t, data))
+    named = mentions(t, data)
+    if not (mentioned_tags(t) or named):
+        return False
+    if t.isascii():  # 「no hot spring crowds」「I don't want to drive」のように対象に別の語が続くのは、体験を外す依頼ではない
+        known = {w for tag in mentioned_tags(t) for w in re.findall(r'[a-z]+', INTEREST_WORDS[tag][1])} | {'hot', 'spring', 'springs', 'onsen'}
+        known |= {w for aid in named for w in re.findall(r'[a-z]+', data.activities[aid].name('en').lower())}
+        return not leftover_words(t, known)
+    return True
 
 
 def mentioned_activities(text: str, data) -> list[str]:
