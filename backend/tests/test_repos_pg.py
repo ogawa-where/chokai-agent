@@ -120,3 +120,27 @@ async def test_every_preference_writer_mixed_concurrently_loses_nothing(pg_repos
     assert {f"c{i}" for i in range(n)} <= set(prefs["learned"])
     assert set(tags) | {"mountain", "faith_history"} <= set(prefs["interests"])
     assert prefs["values"], "登録（保存プラン）が足した価値の嗜好が消えた"
+
+
+async def test_concurrent_observations_of_the_same_interest_all_count(pg_repos_committing: PgRepos):
+    """同じ嗜好（同じ土台）から別々の会話が同じ関心（水辺）を同時に観測して保存しても、観測が全部数えられる（n が回数になる）。"""
+    from app.usecases.planning.apply.preferences import W_CHIP, observe
+    from app.usecases.snapshot_store import save_snapshot
+    from app.usecases.state_merge import split_state
+    from tests.test_conversations import _payload
+
+    r = pg_repos_committing
+    u = await r.create_user("same01", "S", "ja")
+    n = 8
+    convs = [await r.create_conversation(u.id, str(i)) for i in range(n)]
+    base = split_state(_payload().plan_state)[0]  # 全員が同じ土台を読んだ
+
+    async def one(i: int):
+        payload = _payload()
+        observe(payload.plan_state, "water", 2.0, W_CHIP, status="confirmed")
+        await save_snapshot(r, u.id, convs[i].id, payload, "chat", None, None, base_preferences=base)
+
+    await asyncio.gather(*(one(i) for i in range(n)))
+    water = (await r.get_preferences(u.id))["interests"]["water"]
+    assert water["n"] == pytest.approx(n), water
+    assert water["mean"] == pytest.approx(2.0)
