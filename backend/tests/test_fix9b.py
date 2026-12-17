@@ -66,3 +66,32 @@ def test_a_rain_rebuild_that_changes_the_plan_says_what_was_replaced(lang):
     assert 'ACT-0601' not in result.change_note
     assert result.proposal_note == made[:24]
     assert ('Bicycle' if lang == 'en' else 'レンタサイクル') in result.change_note  # 外した体験の名前
+
+
+# ---- M-8: 季節の質問のカードと一覧 ----
+
+def test_a_one_day_summer_event_is_not_a_card_for_a_winter_question():
+    from datetime import date
+
+    from app.catalog.activity_store import get_planning_data
+    from app.usecases.answer_cards import activity_cards
+    data = get_planning_data()
+    text = '鳥海山7合目横断トレッキング'
+    assert activity_cards(text, None, 'ja', data, date(2026, 12, 1), date(2027, 2, 28)) == []
+    assert [c['activity_id'] for c in activity_cards(text, None, 'ja', data, date(2026, 8, 1), date(2026, 8, 31))] == ['ACT-1104']
+
+
+def test_the_season_list_tells_the_model_which_experiences_are_outdoors():
+    from datetime import date
+
+    from app.catalog.activity_store import get_planning_data
+    from app.usecases.answer_cards import season_hint
+    data = get_planning_data()
+    for lang in ('ja', 'en'):
+        hint = season_hint('冬にできることは？' if lang == 'ja' else 'What can I do in winter?', date(2026, 12, 18), data, lang)
+        rows = hint['experiences']
+        assert rows and all(r.get('setting') for r in rows)
+        by_name = {r['name']: r['setting'] for r in rows}
+        outdoor = {data.activities[a].name(lang) for a in data.activities if data.activities[a].indoor_outdoor == 'outdoor'}
+        assert all(by_name[n] != 'indoor' for n in by_name if n in outdoor)
+        assert len(hint['note']) <= 80

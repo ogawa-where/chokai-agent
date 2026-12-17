@@ -131,8 +131,20 @@ def _in_season(act, day: Date, last: Date | None = None, *, known: bool = False)
     from app.usecases.planning.core.gates import season_check
     days = [day + timedelta(n) for n in range(((last or day) - day).days + 1)]
     return any((not act.valid_until or act.valid_until >= d.isoformat())
-               and (season_check(act, d)[0] in ("ok", "edge", "typical_short") if known else season_check(act, d)[0] != "out")
+               and (season_check(act, d)[0] in ("ok", "edge", "typical_short") if known else _may_run(act, d))
                for d in days)
+
+
+def _may_run(act, d: Date) -> bool:
+    """期間外と分かっていない日か。日付つきの窓（8月29日だけの催し）が別の年を指す日は「不明」になるが、
+    その催しの月日と離れた日（冬の質問に夏の催し）は期間外として扱う。"""
+    from app.usecases.planning.core.gates import season_check
+    status = season_check(act, d)[0]
+    if status != "unknown":
+        return status != "out"
+    spans = [(str(w["start"])[-5:], str(w["end"])[-5:]) for w in act.raw.get("open_windows") or [] if len(str(w.get("start", ""))) == 10]
+    md = d.strftime("%m-%d")
+    return not spans or any(s <= md <= e if s <= e else md >= s or md <= e for s, e in spans)
 
 
 def activity_cards(text: str, shown, lang: str, data, day: Date | None = None, last: Date | None = None,
@@ -209,6 +221,8 @@ def turn_cards(turn, text: str, shown, lang: str, *, planned: bool, settings=Non
 
 
 MAX_SEASON_ROWS = 8
+# 一覧の各体験の屋内・屋外（データの indoor_outdoor）。LLM が屋外を「屋内」と言わないための材料
+_SETTING = {"ja": {"indoor": "屋内", "outdoor": "屋外", "mixed": "屋内外"}, "en": {"indoor": "indoors", "outdoor": "outdoors", "mixed": "indoors and outdoors"}}
 # 「何ができる・何が見られる」の問い（「7月の乗合タクシーの料金は？」のような諸元の問いには一覧を付けない）
 _ASKS_WHAT_TO_DO = re.compile(
     r"見どころ|見所|おすすめ|オススメ|できる|できます|楽しめ|見られ|見れ|体験|何が|何を|何か|過ごし|行くなら|行くと"
@@ -234,7 +248,8 @@ def season_hint(text: str, today: Date, data, lang: str) -> dict | None:
             continue
         peak = any(days_to_range(d, *SEASON_RANGES[t]) == 0 for t in act.season_tags if t in SEASON_RANGES for d in days)
         window = _season(act, lang, (period.start, period.end))
-        rows.append((not peak, window is None, act.id, {"name": act.name(lang), "period": window or ("all year" if lang == "en" else "通年")}))
+        rows.append((not peak, window is None, act.id, {"name": act.name(lang), "period": window or ("all year" if lang == "en" else "通年"),
+                                                  "setting": _SETTING[lang].get(act.indoor_outdoor, "")}))
     rows.sort(key=lambda r: r[:3])
     return {"when": period.label, "experiences": [r[3] for r in rows[:MAX_SEASON_ROWS]], "more": max(0, len(rows) - MAX_SEASON_ROWS),
-            "note": "資料の例年の期間。ここに無い体験はその時期の見どころとして挙げない"}
+            "note": "資料の例年の期間と屋内外（setting）。ここに無い体験は挙げない。屋内と言えるのは setting が屋内のものだけ"}
