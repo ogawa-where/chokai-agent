@@ -84,3 +84,25 @@ def test_keeping_something_is_not_an_edit_request(lang, text):
 def test_keeping_with_another_operation_is_still_an_edit_request(lang, text):
     from app.usecases.planning.read.edit_parse import is_edit_request
     assert is_edit_request(text, lang)
+
+
+@pytest.mark.parametrize('lang,text', [('en', "I don't need a guide"), ('ja', 'ガイドはいらないです'), ('en', 'no problem'), ('ja', '雨はいらないなあ')])
+def test_an_llm_remove_without_support_in_the_text_is_not_run(lang, text):
+    """文が直しの依頼と読めないとき、LLM が作った「外す」は実行しない（forced tool call が関係ない体験を外した、実機 2026-12-17）。"""
+    from app.usecases.plan_edit_tool import supported_ops
+    from app.usecases.planning.read.edit_request import PlanEditOp
+    shown, weather = shown_plan(lang)
+    turn = turn_for(shown, weather, text, lang)
+    assert supported_ops([PlanEditOp(op='remove', target='3')], [], turn) == []
+    assert supported_ops([PlanEditOp(op='fewer')], [], turn) == [PlanEditOp(op='fewer')]
+
+
+@pytest.mark.parametrize('lang,text', [('ja', '温泉を外して'), ('en', 'remove the hot spring'), ('ja', '温泉はいらない')])
+def test_an_llm_remove_is_kept_when_the_text_asks_for_a_removal(lang, text):
+    from app.usecases.plan_edit_tool import supported_ops
+    from app.usecases.planning.read.edit_request import PlanEditOp
+    shown, weather = shown_plan(lang)
+    turn = turn_for(shown, weather, text, lang)
+    ops = [PlanEditOp(op='remove', target='3')]
+    assert supported_ops(ops, ops_from_text(text, turn), turn) == ops
+    assert supported_ops(ops, [], turn) == ops  # 文から操作が読めなくても、直しの依頼と読めるなら LLM の操作を使う
