@@ -17,7 +17,9 @@ from app.usecases.planning.read.edit_parse import (
     is_plan_question,
     is_plan_reflection,
 )
+from app.usecases.planning.read.edit_remove import negated_removal
 from app.usecases.planning.read.edit_request import absent_kind_removal, boundary_request
+from app.usecases.planning.read.edit_restore import restore_request
 from app.usecases.planning.read.preference_mentions import named_effort
 from app.usecases.planning.read.request_kind import (
     asks_fact_beyond_plan,
@@ -36,6 +38,8 @@ def edit_requested(turn):
     """発話がプランの編集の依頼か（質問・条件の言い直し・プランへの感想は除く）。"""
     if condition_only(turn.user_text) and not is_question(turn.user_text):
         return False
+    if negated_removal(turn.user_text):  # 「温泉は外さないで」「Don't drop the hot spring」は直しの依頼ではない
+        return False
     if is_plan_question(turn.user_text) or is_plan_reflection(turn.user_text):
         return False
     # 計画62：体力の値の言い直し（「しっかりじゃなくて普通で」）は条件の変更。plan_day が読む（edit_plan の fewer にしない）
@@ -43,7 +47,8 @@ def edit_requested(turn):
         return False
     data = get_planning_data()
     if not turn.ask_only and ((boundary_request(turn.user_text, data) and any(o.op == 'move' for o in edit_read.ops_from_text(turn.user_text, turn)))
-                              or absent_kind_removal(turn.user_text, turn.latest or turn.plan_payload, data)):
+                              or absent_kind_removal(turn.user_text, turn.latest or turn.plan_payload, data)
+                              or restore_request(turn.user_text, turn.latest or turn.plan_payload, data)):
         return True
     if not turn.ask_only and any(
             o.kind in ('longer', 'earlier', 'local', 'scenic', 'short_walk', 'water_break') or o.op == 'move'

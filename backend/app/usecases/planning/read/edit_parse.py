@@ -14,6 +14,7 @@ from app.usecases.caveats import EN_PLACE_ALIASES
 from app.usecases.pending_reply import question
 from app.usecases.planning.core.dates import SunTimes, kanji_to_int, parse_time_text
 from app.usecases.planning.core.turn_args import EditSpec, PlanTurn, When
+from app.usecases.planning.read.edit_remove import negated_removal, strong_removal, weak_removal
 from app.usecases.planning.read.matching import evidence_ok, kana, mention_fold, mention_terms, place_aliases
 from app.usecases.planning.read.preference_mentions import INTEREST_WORDS, mask_place_names
 from app.usecases.planning.read.request_kind import NO, YES, short_reply
@@ -92,6 +93,19 @@ def mentions(text: str, data, ctx: EditContext | None = None) -> list[str]:
         if chosen not in out:
             out.append(chosen)
     return out
+
+
+def removal_requested(text: str, data=None) -> bool:
+    """体験を外す依頼か。「いらない」「no X」のような弱い言い方は、種類か体験の名前が文に出ているときだけ。外さないで・don't drop は外す依頼ではない。"""
+    if strong_removal(text):
+        return True
+    if not weak_removal(text):
+        return False
+    if data is None:
+        from app.catalog.activity_store import get_planning_data
+        data = get_planning_data()
+    t = _norm(text)
+    return bool(mentioned_tags(t) or mentions(t, data))
 
 
 def mentioned_activities(text: str, data) -> list[str]:
@@ -186,9 +200,9 @@ def is_edit_request(text: str, lang: str = 'ja') -> bool:
     # 別の日・別のプランの相談（「another day」「別の日も」）は直しではなく新しい相談（§5.3）
     if re.search(r'別の日|ほかの日|他の日|\banother\s+(?:day|date|plan|trip|weekend)\b|\b(?:a|one)\s+more\s+(?:day|plan|trip)\b', t):
         return False
-    if re.search(r'入れないで|追加しないで|組み込まないで|\b(?:do not|don.t)\s+(?:add|include|remove|move)', t):
+    if re.search(r'入れないで|追加しないで|組み込まないで|\b(?:do not|don.t)\s+(?:add|include|remove|move)', t) or negated_removal(t):
         return False
-    return bool(re.search(ADD + '|' + _OTHER + '|' + _EN + '|' + _MORE + '|反映して|反映してください', _operation_text(t)))
+    return bool(re.search(ADD + '|' + _OTHER + '|' + _EN + '|' + _MORE + '|反映して|反映してください', _operation_text(t))) or removal_requested(t)
 
 
 def _when(t: str) -> When | None:
@@ -399,7 +413,7 @@ def _text_edit(t: str, ctx: EditContext, data) -> EditSpec | None:
             names = [aid for _, aid in wish_activities(noun, ctx, data) if aid] if noun else []
             names = names if len(names) == 1 else []
         return EditSpec(op='replace', target=old_id, with_id=names[0] if names else None, tags=tags)
-    if re.search(r'外して|なしで|やめて|入れなくて(?:いい|よい)|\b(?:remove|drop|skip|take out)\b', t):
+    if removal_requested(t):
         return EditSpec(op='remove', target=target) if target in ctx.shown_ids else None
     if re.search(_MOVE + r'|\bmove\b', t):
         # 「最後に」だけで時間帯の語が無ければ午後（日の終わりの側）に移す。
