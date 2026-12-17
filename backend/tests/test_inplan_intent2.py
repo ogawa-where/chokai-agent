@@ -54,7 +54,8 @@ def test_remove_onsen_explains_lunch(shown):
     t = turn(shown, '温泉は入れなくていいよ')
     p = run_plan_edit(ops_from_text(t.user_text, t), t)
     assert not any(s.activity_id == 'ACT-1001' for s in p.slots)
-    assert '食事だけなのでそのまま' in p.change_note
+    assert '食事だけ' not in p.change_note  # 遊楽里は温泉と個室休憩つきの日帰りプラン（昼食先データの文）。食事だけと言い切らない
+    assert 'お昼は鳥海温泉 遊楽里（日帰りプラン）のままです' in p.change_note
 
 
 def test_fixed_replace(shown):
