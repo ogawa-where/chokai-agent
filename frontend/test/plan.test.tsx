@@ -813,6 +813,27 @@ describe("プランを見るの開閉と会話のスクロール（実機 2026-1
     await waitFor(() => expect(screen.queryByTestId("plan-overlay")).toBeNull());
     expect(container.scrollTop).toBe(300);
   });
+
+  // preventScroll を守らないブラウザでは、閉じたあとの「プランを見る」へのフォーカスが会話をその行へ寄せる。
+  // 位置の復元はそのフォーカスより後でなければならない。
+  it("閉じたあとのフォーカス戻しでスクロールが動いても、開く前の位置に戻る", async () => {
+    setDesktop(false);
+    await startPlan(OK);
+    const container = screen.getByTestId("chat-scroll-container");
+    Object.defineProperty(container, "scrollHeight", { value: 2000, configurable: true });
+    Object.defineProperty(container, "clientHeight", { value: 600, configurable: true });
+    const focus = HTMLElement.prototype.focus;
+    vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(function (this: HTMLElement, options?: FocusOptions) {
+      focus.call(this, options);
+      if (this.dataset.testid === "plan-summary-open") container.scrollTop = 1400;
+    });
+    container.scrollTop = 300;
+    fireEvent.click(screen.getByTestId("plan-summary-open"));
+    await screen.findByTestId("plan-overlay");
+    fireEvent.click(screen.getByTestId("plan-overlay-back"));
+    await waitFor(() => expect(screen.queryByTestId("plan-overlay")).toBeNull());
+    expect(container.scrollTop).toBe(300);
+  });
 });
 
 it("要約は体験を順番に箇条書きにし、枠と開始時刻を出さない", () => {
