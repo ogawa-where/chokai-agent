@@ -1994,6 +1994,7 @@ def _extension_offer(spec, state, shown, st, now, weather, data, lang, already, 
             accept = EditSpec(op='extend', until=until, tags=trial_spec.tags, target=trial_spec.target, when=trial_spec.when)
             # 選択時にも同じ制約を再現するため、組めた体験を明示する。
             accept.keep = list(activities(candidate))
+            accept.counts = dict(trial.day.counts)  # 「もう1つ」の件数も（無いと、押したとき既定の件数に入りきらず組めない）
             options.append(('Extend' if lang == 'en' else '延ばす', accept))
             groups = by_period(list(activities(candidate).values()), data, lang)
             names = ', '.join(' and '.join(n) + f' in the {p}' for p, n in groups.items()) if lang == 'en' else '、'.join(f'{p}に' + 'と'.join(n) for p, n in groups.items())

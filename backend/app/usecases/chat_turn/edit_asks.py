@@ -86,6 +86,16 @@ async def decline_pending(ctx: TurnContext) -> AsyncIterator[dict]:
         yield done_event()
 
 
+async def refuse_removal_without_plan(ctx: TurnContext) -> AsyncIterator[dict]:
+    """プランがまだ無いときの「外して」に、外した・外しますと言わず、先に日付を聞く（問いのカードはそのまま残す）。"""
+    reply = edit_asks.removal_without_plan(ctx.turn, get_planning_data(ctx.settings))
+    if reply is not None:
+        for event in _edit_log(None, 'removal_without_plan'):
+            yield event
+        yield sse_event('token', TokenEvent(text=reply))
+        yield done_event()
+
+
 async def answer_revert(ctx: TurnContext) -> AsyncIterator[dict]:
     """「最初の案に戻して」に、案をまるごと戻す操作は無いと言い、戻したい体験・時刻を聞く。"""
     payload = edit_asks.revert_reply(ctx.turn)
