@@ -66,3 +66,12 @@ def test_season_hint_leaves_out_experiences_whose_period_is_only_last_years_date
     # 2026年の日付だけの催し（中島台スノーハイク 2026-03-08）は、2027年3月の見どころではない
     assert "中島台スノーハイク（にかほ市観光協会）" not in _names(march)
     assert "鳥海高原矢島スキー場" in [r["name"] for r in march["experiences"]] or march["more"] > 0
+
+
+def test_season_hint_for_a_season_word_lists_what_runs_then_without_last_seasons_events():
+    data = get_planning_data()
+    winter = season_hint("冬にできることは？", DEC17, data, "ja")
+    names = _names(winter)
+    assert "鳥海高原矢島スキー場" in names
+    assert not {"深雪を楽しむ ほでわらミニハイク", "元滝伏流水スノートレック"} & set(names)  # 2026年1〜2月の催し
+    assert SUMMER_HIKE in _names(season_hint("夏にしかできない体験は？", DEC17, data, "ja"))
