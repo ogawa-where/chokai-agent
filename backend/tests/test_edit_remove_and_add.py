@@ -2,8 +2,6 @@
 import pytest
 from edit5_support import acts, run, shown_plan
 
-from app.usecases.edit_request import edit_requested  # noqa: F401
-
 
 @pytest.mark.parametrize('text', ['温泉を外して滝を入れて', '温泉を外して、滝を入れて', '温泉をはずして滝を入れて', '温泉を外して滝も入れて'])
 def test_remove_then_add_without_a_comma_reads_both(text):
