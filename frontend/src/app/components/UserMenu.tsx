@@ -49,7 +49,7 @@ export function UserMenu({
       <button
         ref={toggleRef}
         type="button"
-        className="min-h-[44px] min-w-11 max-w-[30vw] truncate whitespace-nowrap px-2 font-[family-name:var(--font-sans)] text-muted-foreground rounded-full hover:bg-surface-soft"
+        className="min-h-[44px] min-w-11 max-w-[min(30vw,12rem)] truncate whitespace-nowrap px-2 font-[family-name:var(--font-sans)] text-muted-foreground rounded-full hover:bg-surface-soft"
         style={{ fontSize: "0.875rem" }}
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}

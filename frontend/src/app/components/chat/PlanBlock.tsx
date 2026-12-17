@@ -58,7 +58,7 @@ export function PlanBlock({
       data-testid="chat-plan-block"
       style={{ scrollMarginTop: `${CHAT_ANCHOR_TOP_OFFSET}px`, scrollMarginBottom: `${composerInset + 56}px` }}
     >
-      {revealRequest && !hasReplyFor(m => m.revealId === revealRequest.id) && <ToolTrace key={revealRequest.id} entries={planTraceEntries(revealRequest.payload.trace)} thought={plan.thought} elapsed_ms={plan.elapsed_ms} collapsed replay onSettled={() => reveal.markPlanSettled(revealRequest.id)} />}
+      {revealRequest && !hasReplyFor(m => m.revealId === revealRequest.id) && <ToolTrace key={revealRequest.id} entries={planTraceEntries(revealRequest.payload.trace, revealRequest.action)} thought={plan.thought} elapsed_ms={plan.elapsed_ms} collapsed replay onSettled={() => reveal.markPlanSettled(revealRequest.id)} />}
       {!revealing && !chatTraceWaiting && <div className="contents">
         {!revealRequest && !hasReplyFor(m => m.text === plan.question?.text || m.text === plan.reply_message || m.text === plan.notes?.[0]) && <ToolTrace entries={planTraceEntries(plan.trace)} thought={plan.thought} elapsed_ms={plan.elapsed_ms} collapsed />}
         {/* 待たせるときは、チップが薄くなるだけでは分からない（実機の確認 2026-10-20）。 */}

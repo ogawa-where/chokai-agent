@@ -295,11 +295,12 @@ function SavePlan({
     <div className="save-plan flex flex-wrap items-center gap-2" data-testid="plan-save">
       {done ? (
         <p
-          className="inline-flex items-center gap-1.5 text-foreground"
+          className="flex flex-wrap items-center gap-x-1.5 text-foreground"
           style={{ fontSize: "0.875rem", minHeight: "44px" }}
           role="status"
         >
-          {t(saveState === "saved" ? "plan.saved" : "plan.already_saved")}
+          {/* 先頭の語は 1 つの塊にする。flex の子として縮むと、日本語は 1 字ずつ折り返される。補足が入らなければ次の行へ回る */}
+          <span className="whitespace-nowrap">{t(saveState === "saved" ? "plan.saved" : "plan.already_saved")}</span>
           <span className="text-muted-foreground" style={{ fontSize: "0.875rem" }}>
             {t("plan.saved_where")}
           </span>
