@@ -74,6 +74,7 @@ class ToolContext:
     # >0 なら search_knowledge は queries を1本ずつ別に検索し、各上位この件数をまとめて返す
     # （場所の書かれていない質問でコードが先に呼ぶとき。LLM には見せない。placeless.py）
     per_query_top_k: int = 0
+    season_given: bool = False  # その時期の体験の一覧（season_hint）を、このターンの検索結果に付けたか
 
     @property
     def budget_remaining(self) -> int:
@@ -840,6 +841,8 @@ def search_knowledge(queries: list[str], top_k: int | None = None) -> str:
               ここに入っていることが多い）、truncated、score（密コサイン。1.0に近いほど確か）。
       no_hit: true なら一致なし（hits は空）。low_confidence: true なら一致の弱い候補だけ。
               suggestion に従い、答えが無ければ「手元の資料では確認できない」と回答。推測で補わない。
+      season: 「10月の見どころ」のように月・時期を聞かれたときだけ付く、その時期に実施できる体験と資料の期間。
+              見どころはここから選び、ここに無い体験は季節外として挙げない。
       budget_remaining: このターンで残り何文字ぶん検索できるか。0 に近づいたら検索をやめて回答する。
 
     同一ターンで既に返したチャンクは本文を再送せず「(既出: 編 > 見出し)」に置換される。
@@ -886,7 +889,24 @@ def search_knowledge(queries: list[str], top_k: int | None = None) -> str:
     if low:
         payload["low_confidence"] = True
         payload["suggestion"] = LOW_CONFIDENCE_SUGGESTION + (result.suggestion or "")
+    if not ctx.season_given and question:
+        hint = _season_hint_for(ctx, question)
+        if hint is not None:
+            payload["season"] = hint
+            ctx.season_given = True
     return _finalize(payload, "hits", ctx)
+
+
+def _season_hint_for(ctx: ToolContext, question: str) -> dict | None:
+    """「10月の見どころは？」のとき、その時期に実施できる体験の一覧（資料の期間つき）。月が読めなければ None。"""
+    from datetime import datetime
+
+    from app.catalog.activity_store import get_planning_data
+    from app.usecases.answer_cards import season_hint
+    from app.usecases.planning.core.dates import JST
+    now = getattr(ctx.plan_turn, "now", None) or datetime.now(JST)
+    lang = "en" if answer_language(question) == EN else "ja"
+    return season_hint(question, now.astimezone(JST).date(), get_planning_data(ctx.settings), lang)
 
 
 @tool("grep_knowledge", args_schema=GrepKnowledgeArgs)

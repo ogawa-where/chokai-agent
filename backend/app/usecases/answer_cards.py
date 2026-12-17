@@ -101,14 +101,16 @@ def activity_card(act, data, lang: str) -> dict:
     }
 
 
-def _in_season(act, day: Date, last: Date | None = None) -> bool:
+def _in_season(act, day: Date, last: Date | None = None, *, known: bool = False) -> bool:
     """訪問日（未定なら今日）に営業期間の中か。day〜last（月の質問）なら、その間の1日でも中ならよい。
 
-    プランの候補側の判定（season_check）と期限（valid_until）をそのまま使う。"""
+    プランの候補側の判定（season_check）と期限（valid_until）をそのまま使う。known=True は、期間が資料で
+    確かめられた体験だけ（期間が読めない "unknown" は、カードでは外さないが、見どころの一覧には入れない）。
+    """
     from app.usecases.planning.core.gates import season_check
     days = [day + timedelta(n) for n in range(((last or day) - day).days + 1)]
     return any((not act.valid_until or act.valid_until >= d.isoformat())
-               and season_check(act, d)[0] != "out"
+               and (season_check(act, d)[0] in ("ok", "edge", "typical_short") if known else season_check(act, d)[0] != "out")
                for d in days)
 
 
@@ -171,3 +173,34 @@ def turn_cards(turn, text: str, shown, lang: str, *, planned: bool, settings=Non
         logger.exception("answer cards: activity cards failed")
         return []
 
+
+MAX_SEASON_ROWS = 8
+# 「何ができる・何が見られる」の問い（「7月の乗合タクシーの料金は？」のような諸元の問いには一覧を付けない）
+_ASKS_WHAT_TO_DO = re.compile(
+    r"見どころ|見所|おすすめ|オススメ|できる|できます|楽しめ|見られ|見れ|体験|何が|何を|何か|過ごし|行くなら|行くと"
+    r"|highlights?|\bgood\b|things to do|to do\b|what (?:can|should|is there)|to see|worth|special|\bbest\b|recommend|enjoy",
+    re.I)
+
+
+def season_hint(text: str, today: Date, data, lang: str) -> dict | None:
+    """「10月の見どころは？」に渡す、その時期に実施できる体験（資料の期間つき）。月・期間が読めない問いと、体験名を挙げた問いは None。
+
+    季節の判定は計画と同じ（season_check・valid_until）。見ごろのタグがある体験、期間の限られた体験を先に並べる。
+    """
+    from app.usecases.planning.core.dates import question_period
+    from app.usecases.planning.core.scoring import SEASON_RANGES, days_to_range
+    from app.usecases.planning.read.edit_parse import mentioned_activities
+    period = question_period(text, today)
+    if period is None or not _ASKS_WHAT_TO_DO.search(text) or mentioned_activities(text, data):
+        return None
+    days = [period.start + timedelta(n) for n in range((period.end - period.start).days + 1)]
+    rows = []
+    for act in data.activities.values():
+        if act.status in _NO_CARD_STATUS or act.confidence != "confirmed" or not _in_season(act, period.start, period.end, known=True):
+            continue
+        peak = any(days_to_range(d, *SEASON_RANGES[t]) == 0 for t in act.season_tags if t in SEASON_RANGES for d in days)
+        window = _season(act, lang)
+        rows.append((not peak, window is None, act.id, {"name": act.name(lang), "period": window or ("all year" if lang == "en" else "通年")}))
+    rows.sort(key=lambda r: r[:3])
+    return {"when": period.label, "experiences": [r[3] for r in rows[:MAX_SEASON_ROWS]], "more": max(0, len(rows) - MAX_SEASON_ROWS),
+            "note": "資料の例年の期間。ここに無い体験はその時期の見どころとして挙げない"}
