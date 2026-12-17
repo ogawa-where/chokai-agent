@@ -588,7 +588,7 @@ const DICT = {
   "side.past": { ja: "これまでの相談", en: "Past conversations" },
   "side.saved_empty": { ja: "まだ登録したプランはありません", en: "No saved plans yet" },
   "side.past_empty": { ja: "まだ相談はありません", en: "No conversations yet" },
-  "side.has_plan": { ja: "プランあり", en: "Plan" },
+  "side.has_plan": { ja: "プランあり", en: "Has plan" },
   "side.today": { ja: "今日", en: "Today" },
   "side.yesterday": { ja: "昨日", en: "Yesterday" },
   "side.menu": { ja: "メニュー", en: "Menu" },
