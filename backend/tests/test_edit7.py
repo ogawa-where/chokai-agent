@@ -375,3 +375,27 @@ async def test_questions_and_impressions_that_only_share_words_are_not_read_as_r
     events, _ = await route(text, lang, shown, weather)
     reply = reply_of(events) if events else ''
     assert not reply or not ('外しますか' in reply or reply.startswith('Remove') or 'どこを変えたいですか' in reply or 'のままにします' in reply or 'leave the plan' in reply), reply
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text,lang', [('そのままでいいよ', 'ja'), ('leave it', 'en')])
+async def test_leave_it_after_a_removal_confirmation_keeps_the_plan(text, lang):
+    shown, weather = shown_plan(lang)
+    first, _ = await route('温泉はいらないかな？' if lang == 'ja' else 'Should I skip the hot spring?', lang, shown, weather)
+    from app.schemas.plan import PlanPayload
+    asked = PlanPayload.model_validate(plan_of(first))
+    assert asked.question is not None
+    events, _ = await route(text, lang, asked, weather)
+    assert events is not None
+    payload = plan_of(events)
+    assert day_shape(payload) == day_shape(shown) and payload['question'] is None
+    assert 'のまま' in reply_of(events) or 'leave' in reply_of(events).lower()
+
+
+@pytest.mark.asyncio
+async def test_swapping_a_named_experience_that_is_not_in_the_plan_is_said_to_be_absent_even_if_its_name_has_a_kind_word():
+    shown, weather = shown_plan('ja')  # 元滝伏流水（名前に「滝」「水」）はプランに無い
+    assert 'ACT-0106' not in acts(shown)
+    events, _ = await route('元滝伏流水を別のものに入れ替えて', 'ja', shown, weather)
+    assert events is not None
+    assert day_shape(plan_of(events)) == day_shape(shown) and '元滝伏流水' in reply_of(events) and '入っていません' in reply_of(events)

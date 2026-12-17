@@ -375,13 +375,13 @@ UNAIMED_HINT = _ASK_REPLACE + '|' + _VAGUE + '|午後|afternoon'  # この語が
 def unaimed_request(text: str, shown, turn: PlanTurn, data) -> list[PlanEditOp]:
     """対象を言っていない頼み。操作の kind で区別する：vague=中身の無い頼み（どこを変えたいか聞く）、ask=どれを替えるか聞く、
     offer=直前の返答が話題にした1つの体験を替える候補を出す、absent=名前を言った体験がプランに無い。問い・名前や種類を言う文は対象にしない。"""
-    if is_question(text) or mentioned_tags(text) or not shown:
+    if is_question(text) or not shown:
         return []
     named = mentioned_activities(text, data)
     inside = activities(shown)
-    if re.search(_ASK_REPLACE, text) and named:
+    if re.search(_ASK_REPLACE, text) and named:  # 名前に滝・川の語が入る体験（元滝伏流水）は、種類の語ではなく名前
         return [PlanEditOp(op='replace', target=a, kind='absent') for a in named[:1] if a not in inside]
-    if named:
+    if named or mentioned_tags(text):
         return []
     if re.search(_VAGUE, text):
         return [PlanEditOp(op='replace', kind='vague')]
