@@ -108,7 +108,7 @@ async def edit_shown_plan(ctx: RunContext) -> PlanPayload | None:
                       or (o.op in ('replace', 'move') and o.target)
                       or (o.op in ('add', 'remove') and o.kind and not o.target and (boundary_request(turn.user_text, data) or absent_kind_removal(turn.user_text, shown, data)))
                       or (o.op == 'set_lunch' and (o.target or lunch_request(turn.user_text)))
-                      or (o.op == 'more' and o.when in ('morning', 'afternoon') and not o.kind)
+                      or (o.op == 'more' and not o.kind)
                       or (o.op == 'fewer' and re.search(r'ゆったり|詰まっている', turn.user_text)) for o in direct_ops)
     # 別の日の語句（発話にあり、表示中と別の日に解ける）があるときだけ直しにしない。LLM が表示中の日付を
     # date_text に写しただけの回（実機の対話試験：「入浴の他に自然体験を…」）は直しのまま

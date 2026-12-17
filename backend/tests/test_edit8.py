@@ -1,6 +1,7 @@
 """プランの直しの不具合（clean/edit8）: 確認への返事・足したものの言い方・昼食・変更なしの返答・頼んでいない変更・聞き返し。"""
 import pytest
 from edit5_support import acts, shown_plan
+from edit8_support import base_plan
 from test_edit7 import plan_of, reply_of, route
 
 from app.core.settings import Settings
@@ -75,3 +76,19 @@ async def test_a_reply_that_changes_nothing_and_asks_nothing_does_not_send_the_p
 async def test_a_reply_that_takes_down_a_pending_question_still_sends_the_plan():
     out, shown = await second_turn('温泉はいらないかな？', 'いいえ')
     assert plan_of(out)['question'] is None
+
+
+# ---- B-2: 「もう少し詰め込みたい」は、足せたなら足したものを言い、足せないなら足さない ----
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text', ['もう少し詰め込みたい', 'もっと詰め込みたい', '詰め込みたい'])
+async def test_pack_more_reply_and_plan_agree(text):
+    from edit8_support import D, chat_plan
+    shown, weather = base_plan()
+    result = await chat_plan(text, shown, weather)
+    before, after = set(acts(shown)), set(acts(result))
+    assert before <= after, '頼んでいない入れ替え・除外をしない'
+    for a in after - before:
+        assert D.activities[a].name('ja') in result.change_note, '足したものを言う'
+    if after == before:
+        assert 'ました' not in result.change_note or '見つかりませんでした' in result.change_note
