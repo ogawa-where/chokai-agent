@@ -60,10 +60,14 @@ def question_not_plan(text, lang='ja', *, include_place=True):
     return bool(mentioned_activities(text, get_planning_data()))
 
 
+# 「雨の日にしたい」「雨の日版にしてほしい」「I want a rainy day plan」（「して」の語を含まない、雨の日の指定）
+_RAIN_DAY_WISH = re.compile(r'雨(?:の日|天)?(?:版)?(?:に|で|を)?(?:したい|してほしい|にしてみたい)|\b(?:want|prefer|like)\s+(?:a\s+|the\s+)?rain(?:y)?[- ]day\b', re.I)
+
+
 def rain_change_request(text):
     """A desired weather adaptation is an edit even when phrased as a question."""
     target = topic(text, 'indoor') or topic(text, 'rain') or (topic(text, 'outdoor') and '減ら' in text)
-    request = topic(text, 'change') or (topic(text, 'indoor') and any(w in text for w in ('できる', 'できます')))
+    request = topic(text, 'change') or (topic(text, 'indoor') and any(w in text for w in ('できる', 'できます'))) or bool(_RAIN_DAY_WISH.search(text))
     return bool(target and request and not any(w in text for w in ('しない', '変えない', '減らさない')))
 
 
