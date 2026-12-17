@@ -339,3 +339,17 @@ async def test_yes_to_a_date_confirmation_picks_that_date(text):
     payload = plan_of(out)
     assert ctx.answered and payload is not None and payload['date'] == Date(2027, 12, 5).isoformat()
     assert 'いちばん近い' not in reply_of(out)
+
+
+# ---- 昼食先は lunch_spots の料理・種類の欄だけから選ぶ。体験（そば打ち）を昼食先にしない ----
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text', ['お昼はそばがいい', 'お昼はそばが食べたいな'])
+async def test_soba_for_lunch_is_not_a_soba_making_experience(text):
+    from app.catalog.activity_store import get_planning_data
+    from app.usecases.planning.read.lunch_place import lunch_spot_ids
+    data = get_planning_data()
+    assert not [i for i in lunch_spot_ids(text, data) if data.lunch_spots[i].kind == 'food_experience']
+    shown, weather = base_plan()
+    events, _ = await route(text, 'ja', shown, weather)
+    assert events is not None and '見つかりませんでした' in reply_of(events) and 'しらい' not in reply_of(events)
