@@ -123,3 +123,18 @@ def test_an_english_wish_cut_at_the_evidence_limit_is_not_quoted_in_the_reason()
     st.interests['onsen'] = Interest(mean=2, status='confirmed', evidence='I want to go to Maruike Pond')
     note_said(st, said)
     assert st.said == ['I want to go to Maruike Pond']  # 接続の語の前で終わる句は引用してよい
+
+
+# ---- 低: プランそのものへの質問に、知識のカードを付けない ----
+
+@pytest.mark.parametrize('question,lang,cards', [
+    ('何時に帰れる？', 'ja', 0), ('全部でいくらかかる？', 'ja', 0), ('What time do we get back?', 'en', 0),
+    ('元滝伏流水は何時まで？', 'ja', 1), ('元滝伏流水の料金はいくら？', 'ja', 1)])
+def test_a_question_about_the_plan_itself_gets_no_knowledge_card(question, lang, cards):
+    from edit5_support import shown_plan, turn_for
+
+    from app.usecases.answer_cards import turn_cards
+    shown, weather = shown_plan(lang)
+    turn = turn_for(shown, weather, question, lang)
+    answer = '元滝伏流水を足すと、帰着は 17:35 ごろです。' if lang == 'ja' else 'Adding Motodaki Fushiryusui would put you back at 17:35.'
+    assert len(turn_cards(turn, answer, shown, lang, planned=False)) == cards
