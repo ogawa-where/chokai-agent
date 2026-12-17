@@ -39,6 +39,7 @@ from app.usecases.planning.run.plan_build_stages import (
 from app.usecases.planning.run.preference_feedback import eligible, read_preferences, rebuild_preferences
 from app.usecases.planning.run.shown_plan_stages import (
     answer_question_on_shown,
+    ask_date_on_shown,
     destination_and_origin,
     edit_shown_plan,
     keep_shown_plan,
@@ -124,6 +125,7 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
         prepare_experience_choice,       # 体験を選ぶ段への答えを記録する
         hold_pending_card,               # 答えていない問いのカードを進めない
         ask_experience_or_values,        # 最初のプランでの価値・体験の問い
+        ask_date_on_shown,               # 表示中のプランがあるときの日付の聞き返しは、問いだけ出す（shown_plan_stages）
         keep_shown_plan,                 # 新しい相談・変更のない質問は表示中のプランを返す（shown_plan_stages）
         # 3. 組む：計画エンジンで組み直して、説明を付ける
         rebuild_plan,                    # engine.plan で組み直す

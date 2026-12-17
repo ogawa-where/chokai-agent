@@ -10,14 +10,14 @@ from datetime import datetime
 from app.schemas.plan import PlanAction, PlanPayload, Question, QuestionOption
 from app.schemas.weather import WeatherContext
 from app.usecases.i18n import t
-from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.dates import JST, date_choice_question, md_label
 from app.usecases.planning.core.gates import evaluate
 from app.usecases.planning.core.plan_context import PlanContext
 from app.usecases.planning.core.plan_view import activities, title
 from app.usecases.planning.core.scoring import base_score, weighted
 from app.usecases.planning.core.travel import travel_minutes
 from app.usecases.planning.core.turn_args import EditSpec, PlanTurn
-from app.usecases.planning.read.edit_parse import mentioned_tags, mentions, narrow_to_kind
+from app.usecases.planning.read.edit_parse import mentioned_tags, mentions, narrow_to_kind, removal_requested
 from app.usecases.planning.read.edit_remove import consulting_removal, negated_removal
 from app.usecases.planning.read.edit_request import UNAIMED_HINT, ops_from_text
 from app.usecases.planning.read.kind_words import said_kind
@@ -79,6 +79,39 @@ def removal_confirmation(turn: PlanTurn, data) -> PlanPayload | None:
     # 複数あるときは「はい」では決まらない（key='wish'）。名前だけの返事は候補を選んだことになる
     return _unchanged(turn, shown, t('edit.which_remove', lang, word=word, n=len(ids)),
                       Question(kind='edit', key='wish', text='', free_text=False, options=options))
+
+
+def date_question(turn: PlanTurn, shown: PlanPayload, choices: list) -> PlanPayload:
+    """表示中のプランがあるときの日付の聞き返し（「来年の12月5日にしますか？」）。問いとして出すだけで、プランも日付も変えない。
+    選ぶ・「はい」でその日に組み直し、「このままで」「いいえ」は今のプランのまま。"""
+    lang = turn.lang
+    options = [QuestionOption(label=md_label(d, lang), action=PlanAction(kind='set_condition', key='visit_date', value=d.isoformat())) for d in choices]
+    return _unchanged(turn, shown, date_choice_question(choices, lang),
+                      Question(kind='edit', key='visit_date', text='', free_text=False, options=[*options, _skip_option(lang)]))
+
+
+# 前の案・最初の案にまるごと戻す頼み（案の番号・最初・前・さっき・直前の案／プラン）。体験を戻す頼み（「丸池様を戻して」）は含めない
+_REVERT = re.compile(r"(?:最初|はじめ|初め|前|さっき|先ほど|直前|1つ前|一つ前|元|もと)の(?:案|プラン|版)|案\s*\d+|\d+\s*案目"
+                     r"|\b(?:first|original|previous|earlier|last)\s+(?:plan|proposal|version)\b|\bproposal\s*\d+\b")
+_BACK = re.compile(r"戻(?:して|したい|そう|す)|\b(?:go|take\s+me|change|switch|revert|roll|put)\b.*\b(?:back|revert|restore)\b|\brevert\b|\bundo\b|\brestore\b")
+
+
+def revert_reply(turn: PlanTurn) -> PlanPayload | None:
+    """「最初の案に戻して」に、案をまるごと戻す操作は無いと正直に言い、戻したい体験・時刻を聞く（天気の更新の文で答えない）。
+    体験の名前・時刻などで読める頼みは対象にしない。プランは変えない。"""
+    shown = _shown_ok(turn)
+    text = unicodedata.normalize('NFKC', turn.user_text).casefold()
+    if shown is None or not (_REVERT.search(text) and _BACK.search(text)) or ops_from_text(turn.user_text, turn):
+        return None
+    return _unchanged(turn, shown, t('edit.cannot_revert', turn.lang))
+
+
+def removal_without_plan(turn: PlanTurn, data) -> str | None:
+    """日付が決まっておらず、まだプランが無いときの「温泉を外して」。外した・外しますと言わず、先に日付を聞く（返す文。無ければ None）。"""
+    shown = turn.latest or turn.plan_payload
+    if shown is None or shown.status not in ('need_date', 'need_time') or shown.slots or not removal_requested(turn.user_text, data):
+        return None
+    return t('edit.no_plan_yet', turn.lang)
 
 
 def declined_pending(turn: PlanTurn) -> PlanPayload | None:

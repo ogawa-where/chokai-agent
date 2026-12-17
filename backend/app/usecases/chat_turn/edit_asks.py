@@ -50,16 +50,18 @@ async def accept_date(ctx: TurnContext) -> AsyncIterator[dict]:
     turn = ctx.turn
     shown = turn.plan_payload
     question = shown.question if shown else None
-    if shown is None or shown.status != 'need_date' or question is None or question.key != 'visit_date' or len(question.options) != 1 or short_reply(turn.user_text) not in YES:
+    dates = [o for o in question.options if o.action.kind == 'set_condition'] if question else []
+    if shown is None or shown.status not in ('need_date', 'ok') or question is None or question.key != 'visit_date' or len(dates) != 1 or short_reply(turn.user_text) not in YES:
         return
     if not turn.prev_assistant:
         turn.prev_assistant = next(iter(reversed(assistant_texts(ctx.messages))), '')
-    if turn.prev_assistant and question.text.strip() not in turn.prev_assistant:
+    asked = (question.text or shown.change_note or '').strip()  # 表示中のプランへの問いは文を change_note に持つ
+    if turn.prev_assistant and asked not in turn.prev_assistant:
         return
     if turn.weather is None:
         turn.weather = await jma_client.fetch_weather_context(settings=ctx.settings)
     data = get_planning_data(ctx.settings)
-    payload = attach_dismissed(plan(shown.plan_state.model_copy(deep=True), turn.now or datetime.now(JST), turn.weather, question.options[0].action, data=data, lang=turn.lang), data, turn.lang)
+    payload = attach_dismissed(plan(shown.plan_state.model_copy(deep=True), turn.now or datetime.now(JST), turn.weather, dates[0].action, data=data, lang=turn.lang), data, turn.lang)
     turn.payloads.append(payload)
     yield {'event': 'plan', 'data': plan_event_data(payload)}
     yield sse_event('token', TokenEvent(text=chat_plan_text(payload, turn, ctx.settings)))
@@ -82,6 +84,24 @@ async def decline_pending(ctx: TurnContext) -> AsyncIterator[dict]:
             yield event
         yield sse_event('token', TokenEvent(text=asked))
         yield done_event()
+
+
+async def refuse_removal_without_plan(ctx: TurnContext) -> AsyncIterator[dict]:
+    """プランがまだ無いときの「外して」に、外した・外しますと言わず、先に日付を聞く（問いのカードはそのまま残す）。"""
+    reply = edit_asks.removal_without_plan(ctx.turn, get_planning_data(ctx.settings))
+    if reply is not None:
+        for event in _edit_log(None, 'removal_without_plan'):
+            yield event
+        yield sse_event('token', TokenEvent(text=reply))
+        yield done_event()
+
+
+async def answer_revert(ctx: TurnContext) -> AsyncIterator[dict]:
+    """「最初の案に戻して」に、案をまるごと戻す操作は無いと言い、戻したい体験・時刻を聞く。"""
+    payload = edit_asks.revert_reply(ctx.turn)
+    if payload is not None:
+        for event in _answer(payload, ctx.turn, 'revert_unsupported'):
+            yield event
 
 
 async def confirm_removal(ctx: TurnContext) -> AsyncIterator[dict]:

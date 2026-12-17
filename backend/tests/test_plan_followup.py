@@ -250,7 +250,8 @@ def test_date_change_clears_pins_and_drops_the_activity():
              PlanAction(kind="set_condition", key="visit_date", value=other.isoformat()))
     assert q.plan_state.pinned == {}
     assert morning not in [s.activity_id for s in q.slots]
-    assert q.change_note.endswith("。固定を外しました")
+    assert q.change_note.startswith("日付を1月20日（水）にしました。固定を外しました")  # 続けて、入れ替わった体験の理由
+    assert "外しました" in q.change_note.removeprefix("日付を1月20日（水）にしました。固定を外しました")
 
 
 def test_date_change_clears_pin_that_would_still_hold():
