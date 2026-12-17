@@ -12,12 +12,12 @@ from app.usecases.consultation_answers import rebuild_areas
 from app.usecases.i18n import t as tr
 from app.usecases.planning.apply.condition_phrases import condition_only, read_conditions
 from app.usecases.planning.apply.preferences import push_edit, push_history
-from app.usecases.planning.core.dates import find_date_phrases
+from app.usecases.planning.core.dates import find_date_phrases, find_period
 from app.usecases.planning.core.origin import destination_phrase, same_point, stated_destination, stated_origin
 from app.usecases.planning.core.plan_view import activities
 from app.usecases.planning.core.turn_args import EditOutcome, EditSpec
 from app.usecases.planning.read.condition_mentions import DAY_TRIP_ONLY, car_mention
-from app.usecases.planning.read.date_proposals import proposes_date, resolve_date
+from app.usecases.planning.read.date_proposals import period_date_chips, proposes_date, resolve_date
 from app.usecases.planning.read.day_shape import day_shape_actions
 from app.usecases.planning.read.edit_parse import (
     EditContext,
@@ -229,12 +229,19 @@ async def spec_edit(ctx: RunContext) -> PlanPayload | None:
 
 
 async def ask_date_on_shown(ctx: RunContext) -> PlanPayload | None:
-    """表示中のプランがあるときの日付の聞き返し（過ぎた日・「次の火曜」）は、問いを出すだけでプランと日付を変えない。"""
+    """表示中のプランがあるときの日付の聞き返し（過ぎた日・「次の火曜」・「1月中旬」）は、問いを出すだけでプランと日付を変えない。"""
     shown, turn = ctx.shown, ctx.turn
-    choices = ctx.applied.state.pending_date_choices
-    if shown is None or shown.status != 'ok' or not choices:
+    if shown is None or shown.status != 'ok':
         return None
-    return edit_asks.date_question(turn, shown, choices)
+    choices = ctx.applied.state.pending_date_choices
+    if choices:
+        return edit_asks.date_question(turn, shown, choices)
+    if shown.date is None or ctx.applied.state.conditions.visit_date.value is not None:
+        return None
+    today = ctx.now.date()
+    period = find_period(turn.user_text, today) or find_period(ctx.args.date_text, today)
+    chips = period_date_chips(period, today, lang=ctx.lang) if period is not None else []
+    return edit_asks.period_question(turn, shown, period.label, chips) if period is not None and chips else None
 
 
 async def keep_shown_plan(ctx: RunContext) -> PlanPayload | None:

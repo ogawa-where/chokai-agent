@@ -31,6 +31,7 @@ from app.usecases.planning.read.edit_request import COUNT_PERIODS
 from app.usecases.planning.read.matching import mention_terms
 from app.usecases.planning.read.preference_mentions import INTEREST_WORDS, en_word, mask_place_names
 from app.usecases.planning.read.request_kind import FACT_WORDS, asks_fact_beyond_plan, bare_recommendation, is_question
+from app.usecases.planning.run import edit_asks
 from app.usecases.planning.run.engine import build_plan, plan
 from app.usecases.planning.run.pending_answers import finalize_turn_question, remember_intake_names
 from app.usecases.planning.run.plan_edit import guard_rebuild, run_edit
@@ -295,10 +296,17 @@ async def rebuild_plan(ctx: RunContext) -> PlanPayload | None:
                   and not day_shape_actions(request_text, data, prev))
     if stable and shown is not None:  # stable は表示中のプランがあるときだけ真
         applied.state.day.keep_only = [s.activity_id for s in shown.slots if s.activity_id]
+    if shown is not None and shown.status == 'ok':
+        applied.state.prompted_time = True  # プランが出ているあいだは、日付を変えても出発時刻を聞き返してプランを消さない
     if weather is not None:
         payload = attach_dismissed(plan(applied.state, now, weather, data=data, lang=lang), data, lang)
     else:
         payload = await build_plan(applied.state, now=now, settings=s, lang=lang)
+    if shown is not None and shown.status == 'ok' and payload.status in ('day_over', 'need_question', 'need_date') and not payload.slots:
+        # 今日の時間切れ・閉じた出発地の聞き返しも、プランは消さずに問いだけ出す
+        asked = edit_asks.keep_shown_and_ask(turn, shown, payload)
+        turn.payloads.append(asked)
+        return asked
     # 条件変更の失敗で、利用者が見ている成立済み行程を消さない。
     guarded = guard_rebuild(shown, payload, applied.state, now, weather, data, lang,
                             allow_reset=other_date or applied.state.conditions.visit_date.value != prev.conditions.visit_date.value
