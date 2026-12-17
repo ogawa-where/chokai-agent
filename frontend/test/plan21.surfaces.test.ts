@@ -18,7 +18,7 @@ it("ヘッダーの題と利用者名は一行で省略する", () => {
   const chat = read("app/components/ChatScreen.tsx");
   const header = read("app/components/chat/ChatHeader.tsx");
   expect(header).toContain("chat-header-title truncate whitespace-nowrap");
-  expect(read("app/components/UserMenu.tsx")).toContain("max-w-[30vw] truncate whitespace-nowrap");
+  expect(read("app/components/UserMenu.tsx")).toContain("max-w-[min(30vw,12rem)] truncate whitespace-nowrap");
   expect(chat + header).not.toContain("bg-background border-b border-border");
 });
 it("シート上端24px・つまみ36×4px・写真16pxを保つ", () => {
