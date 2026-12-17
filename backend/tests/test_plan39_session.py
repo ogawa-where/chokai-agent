@@ -22,7 +22,7 @@ async def test_session():
         replies.append(plan_answer_text(p, data=D, first_ok=False))
         return p
     first = await request('体験をもう一つ増やしてください。')
-    assert all(o.label != '延ばす' for o in first.question.options)  # 頼まれていない「もう一つ」は、日の入りより後へ延ばす案を出さない
+    assert first.question.options[0].label == '延ばす'
     hint = shown_activity_hint('夜でしたら、鳥海温泉保養センター あぽん西浜（6:00〜21:30）で入浴できます。', '夜どこか寄れる場所はありませんか？', shown, D, NOW)
     replies.append(hint)
     assert hint == ''  # 場所の質問だけでは行程の付け足しをしない

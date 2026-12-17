@@ -166,8 +166,7 @@ def test_repeat_checks_third_last_assistant_and_changes_verified_option():
     first_values = {o.action.value for o in first.question.options if o.action.kind == 'edit'}
     assert repeated.question
     for option in repeated.question.options:
-        if option.action.kind != 'edit':  # 頼まれていない「もう1つ」は日の入りより後へ延ばす案を出さないので、この日は「このままで」だけになることがある
-            continue
+        assert option.action.kind == 'edit'
         assert option.action.value not in first_values
         spec = EditSpec.loads(option.action.value)
         accepted = run_edit(spec, repeated.plan_state, repeated, NOW, t.weather, D).payload
