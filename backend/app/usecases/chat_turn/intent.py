@@ -16,9 +16,9 @@ from app.usecases.planning.read.lunch_place import lunch_place_noun, lunch_spot_
 from app.usecases.planning.run.preference_feedback import eligible, read_preferences
 
 
-def _lunch_ask(turn, ctx: TurnContext) -> bool:
+def _lunch_ask(turn) -> bool:
     """お昼の頼み（お弁当・場所・料理の種類。「お昼はそばがいい」）か。好み（地元の味）の発話にしない。"""
-    data = get_planning_data(ctx.settings)
+    data = get_planning_data()
     return bool(lunch_spot_ids(turn.user_text, data) or lunch_place_noun(turn.user_text)
                 or any(o.op == 'set_lunch' for o in ops_from_text(turn.user_text, turn)))
 
@@ -27,7 +27,7 @@ async def judge_intent(ctx: TurnContext) -> AsyncIterator[dict]:
     """好みの発話か・質問かを判定する（ctx.preference_keys・ctx.llm_question）。食い違いは intent_disagreement で流す。"""
     turn, settings = ctx.turn, ctx.settings
     shown_feedback = turn.latest or turn.plan_payload
-    feedback_available = bool(shown_feedback and shown_feedback.status == 'ok' and not turn.ask_only and eligible(turn.user_text) and not _lunch_ask(turn, ctx))
+    feedback_available = bool(shown_feedback and shown_feedback.status == 'ok' and not turn.ask_only and eligible(turn.user_text) and not _lunch_ask(turn))
     preference_keys = read_preferences(turn.user_text) if feedback_available else []
     llm_question = False
     if settings.intent_llm_enabled and not preference_keys:
