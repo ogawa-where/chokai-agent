@@ -7,6 +7,7 @@ Web フレームワークは知らない。
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import date as Date
@@ -51,7 +52,14 @@ from app.usecases.snapshot_store import (
 )
 from app.usecases.state_merge import merge_state
 from app.usecases.thought import plan_thought
-from app.usecases.turn_prep import last_thought, persist_pending_question, previous_activities, thought_meta
+from app.usecases.turn_prep import (
+    TurnPrep,
+    last_thought,
+    persist_pending_question,
+    previous_activities,
+    record_plan,
+    thought_meta,
+)
 from app.usecases.user_preferences import get_preferences, preferences_of
 from app.usecases.visit_date import in_range, reset_unusable, today_jst
 
@@ -259,7 +267,7 @@ class _Built:
     premise: str = ""
 
 
-async def _build_undo(repos: Repos, user: UserRow, conversation_id: int, action: PlanAction, now: datetime,
+async def _build_undo(repos: Repos, user_id: int, conversation_id: int, action: PlanAction, now: datetime,
                       settings: Settings | None, lang: str) -> _Built:
     """元に戻す（§4.3）：1つ前のプランの state を undo 操作で組み直す。天気が変わっていればそれも1行に足す。"""
     latest = await repos.latest_snapshot(conversation_id)
@@ -268,11 +276,11 @@ async def _build_undo(repos: Repos, user: UserRow, conversation_id: int, action:
         raise ActionError(t("err.nothing_to_undo", lang))
     prev_state, _ = prev
     if "interests" not in prev_state:  # 会話の項目だけの古い行：嗜好は今のものを使う（消さない）
-        restored = merge_state(prev_state, await get_preferences(repos, user.id) or None)
+        restored = merge_state(prev_state, await get_preferences(repos, user_id) or None)
     else:
         restored = PlanState.model_validate(prev_state)
     reset_unusable(restored)  # 履歴に扱えない訪問日があっても落ちない
-    current, _ = await current_state(repos, user.id, conversation_id)
+    current, _ = await current_state(repos, user_id, conversation_id)
     restored.asked = list(dict.fromkeys([*(current.asked if current else []), *restored.asked]))
     payload = await build_plan(restored, action, now=now.astimezone(JST), settings=settings, lang=lang)
     target = await repos.get_snapshot(prev[1])
@@ -281,6 +289,22 @@ async def _build_undo(repos: Repos, user: UserRow, conversation_id: int, action:
         note = f"{note}{t('sep.sentence', lang)}{t('note.weather_updated', lang)}"
     payload.change_note = note
     return _Built(payload, UNDO_TRIGGER, action, undo_of=latest.id)
+
+
+async def undo_in_chat(repos: Repos, prep: TurnPrep, now: datetime, settings: Settings | None) -> tuple[PlanPayload, str, SnapshotRow] | None:
+    """チャットの「さっきの変更を取り消して」：/plan の undo と同じ組み直しと保存（trigger="undo"）。戻せなければ None。
+    返すのは（戻したプラン・返す文＝何を取り消してどこへ戻したか・保存した行）。"""
+    conv, lang = prep.conversation, prep.lang
+    async with user_state_lock(conv.user_id):
+        latest = await repos.latest_snapshot(conv.id)
+        try:
+            built = await _build_undo(repos, conv.user_id, conv.id, PlanAction(kind='undo'), now, settings, lang)
+        except ActionError:
+            return None
+        snap = await record_plan(repos, prep, built.payload, UNDO_TRIGGER, undo_of=built.undo_of, action=built.action)
+    undone = re.split(r'。|(?<=\.)\s', ((latest.payload.get('change_note') or '') if latest else '').strip())[0].strip().rstrip('.')
+    back = built.payload.change_note or ''
+    return built.payload, t('undo.done' if undone else 'undo.done_plain', lang, note=undone, back=back), snap
 
 
 def _now_chip(action: PlanAction, now: datetime) -> PlanAction:
@@ -538,7 +562,7 @@ async def _apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, 
     previous_payload = await latest_payload(repos, conv.id)
     avoid = await last_thought(repos, conv.id)
     if action is not None and action.kind == UNDO_TRIGGER:
-        built = await _build_undo(repos, user, conv.id, action, now, settings, lang)
+        built = await _build_undo(repos, user.id, conv.id, action, now, settings, lang)
     else:
         built = await _build_new_plan(repos, user, conv.id, action, answer, previous_payload, start_plan, here, now,
                                       settings, lang)

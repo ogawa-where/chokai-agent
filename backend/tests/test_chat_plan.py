@@ -1207,18 +1207,20 @@ async def test_shown_plan_does_not_consult_plan_first_detector(store, monkeypatc
 ])
 async def test_vague_other_period_resets_the_date_and_asks(store, msg, date_text, label):
     """表示中のプラン（10/18）と重ならない幅のある期間（再来週・11月中旬）が言われ、1日に解けないときは、
-    日付を未定に戻して聞き直す（期間の候補のチップ。固定は外す）。来週（10/12〜18）は 10/18 を含むので対象外。"""
+    表示中のプランと日付・固定は変えず、期間の中の候補日を選ぶ問いとして出す（clean/fix10。以前は日付を未定に戻してプランが消えた）。
+    来週（10/12〜18）は 10/18 を含むので対象外。"""
     st, p = _pinned_shown()
     step = {"tool_calls": [{"name": "plan_day", "id": "call_d", "args": {"date_text": date_text}}]}
     llm = ScriptedChatModel(script=[step, {"content": " "}])
     events = await collect(messages=[{"role": "user", "content": msg}], llm=llm, store=store,
                            plan_state=st, plan_payload=p, plan_turn=turn())
     (ev,) = only(events, "plan")
-    assert ev["status"] == "need_date" and ev["date"] is None
-    assert ev["suggest_new_conversation"] is False and ev["plan_state"]["pinned"] == {}
-    assert ev["plan_state"]["conditions"]["visit_date"]["status"] == "unknown"
-    assert ev["date_chips"] and all(c["date"] > DAY.isoformat() for c in ev["date_chips"])
-    assert label.lower() in ev["notes"][0].lower()  # 英語の期間名は find_period が小文字にする
+    assert ev["status"] == "ok" and ev["date"] == DAY.isoformat() and ev["slots"]
+    assert ev["suggest_new_conversation"] is False and ev["plan_state"]["pinned"] == st.model_dump(mode="json")["pinned"]
+    assert ev["plan_state"]["conditions"]["visit_date"]["status"] != "unknown"
+    q = ev["question"]
+    assert q["key"] == "visit_date" and all(o["action"]["value"] > DAY.isoformat() for o in q["options"] if o["action"]["kind"] == "set_condition")
+    assert label.lower() in ev["change_note"].lower()  # 英語の期間名は find_period が小文字にする
 
 
 @pytest.mark.asyncio

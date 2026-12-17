@@ -111,6 +111,22 @@ _FILLERS = re.compile(
     r'hmm+|hm+|oh|ah|i see|interesting|huh)(?=[\s、,。.!！~〜…，．]|$)[\s、,。.!！~〜…，．]*', re.I)
 
 
+_REACTION = re.compile(
+    r'^(?:楽しそう|たのしそう|いいですね|いいね|良いですね|よさそう(?:です)?(?:ね)?|いい感じ(?:です)?(?:ね)?|素敵(?:です)?(?:ね)?|すてき(?:です)?(?:ね)?|すごい(?:です)?(?:ね)?|最高(?:です)?(?:ね)?|'
+    r'ありがとう(?:ございます)?|わあ|おお|やった|'
+    r'sounds?\s+(?:fun|good|great|nice)|nice|great|cool|wow|lovely|awesome|perfect|thanks(?:\s+a\s+lot)?|thank\s+you)'
+    r'(?=[\s、,。.!！~〜…，．]|$)[\s、,。.!！~〜…，．]*(?:(?:でも|ただ|あと|それと)[\s、,]*|(?:and|but|also)(?=[\s、,])[\s、,]*)?', re.I)
+
+
+def strip_reaction(text):
+    """先頭の相づち・感想（楽しそう・いいですね・ありがとう・Sounds fun）を落として、続く頼みを読む。続きが無ければ元のまま。"""
+    base = (text or '').strip()
+    rest = _REACTION.sub('', nfkc(base), count=1)
+    if rest and rest != nfkc(base) and re.search(r'\w', rest):
+        return rest.strip()
+    return text
+
+
 def pure_acceptance(text):
     """発話が受け入れの一言だけ（＋句読点・つなぎ）のとき真。後ろに依頼・質問が続くなら偽。"""
     t = nfkc(text).strip().casefold()

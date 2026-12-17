@@ -12,3 +12,11 @@ it("変えた直し・直しの記録が無いプランは、案のカードに�
   expect(isNewProposal(plan({}))).toBe(true);
   expect(isNewProposal(plan({ edit_result: null }))).toBe(true);
 });
+
+it("日付の聞き返し（表示中のプランに問いを添えただけ）の plan は、新しい案のカードにしない", () => {
+  const asked = plan({
+    edit_result: { status: "unchanged", applied: [], not_applied: [], changed: false },
+    question: { kind: "edit", key: "visit_date", text: "", free_text: false, options: [] },
+  } as unknown as Partial<PlanPayload>);
+  expect(isNewProposal(asked)).toBe(false);
+});
