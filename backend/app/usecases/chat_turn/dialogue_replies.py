@@ -243,7 +243,7 @@ async def read_pending_values(ctx: TurnContext) -> None:
     # 人数の聞き直し（言い直しで決められなかった）への「大人3人です」は、LLM を通さず人数に反映する（約40秒かかっていた）
     if not force_question and payload is None and shown and shown.status == 'ok' and turn.lang == 'ja':
         size = adults_only_reply(turn.user_text) if tr('answer.party_restated', 'ja') in turn.prev_assistant else None
-        if size:
+        if size and size != turn.current_state().conditions.party_size.value:  # 同じ人数への答えは、これまでどおり LLM が読む
             payload = await run_plan_day(PlanDayArgs(party_size=PartyArg(value=size, evidence=turn.user_text)), turn, settings)
     # 対象を解けた「別のにして」は LLM に操作を再解釈させず、同じ plan_day の検証を通す。
     if not force_question and payload is None and shown and shown.status == 'ok':

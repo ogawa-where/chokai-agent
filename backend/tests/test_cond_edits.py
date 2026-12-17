@@ -256,7 +256,7 @@ async def test_answer_to_the_party_question_is_applied_without_the_llm(store, re
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("reply", ["大人3人子ども1人です", "3人くらい", "子ども2人です"])
+@pytest.mark.parametrize("reply", ["大人3人子ども1人です", "3人くらい", "子ども2人です", "大人2人です"])
 async def test_other_answers_to_the_party_question_still_go_through_the_llm(store, reply):
     st = state(DAY, party_size=2, has_car=True, youngest="none")
     shown = _shown(st)
