@@ -57,6 +57,32 @@ def test_numbering_revisions_undo_and_branch():
     asyncio.run(scenario())
 
 
+def test_revision_of_same_proposal_updates_note_but_keeps_number():
+    async def scenario():
+        repos = MemoryRepos()
+        user = await _user(repos)
+        conv = await repos.create_conversation(user.id, '案')
+        async def save(p):
+            return await snapshot_store.save_snapshot(repos, user.id, conv.id, p, 'plan', None, None)
+        first = _payload()
+        await save(first)
+        other = first.model_copy(deep=True)
+        next(s for s in other.slots if s.activity_id).activity_id = 'another'
+        other.change_note = '午後に別の体験を入れました。ほかは同じです'
+        c = await save(other)
+        assert c.proposal_no == 2 and other.proposal_note == '午後に別の体験を入れました'
+        lunch_change = other.model_copy(deep=True)
+        lunch_change.change_note = 'お昼を道の駅にしました。体験は同じです'
+        d = await save(lunch_change)
+        assert d.proposal_no == 2  # 体験が同じなら案番号は引き継ぐ
+        assert lunch_change.proposal_note == 'お昼を道の駅にしました'  # 見出しは今回の変更
+        resave = lunch_change.model_copy(deep=True)
+        resave.change_note = None
+        e = await save(resave)
+        assert e.proposal_no == 2 and resave.proposal_note == 'お昼を道の駅にしました'  # 変更の文が無ければ前の note
+    asyncio.run(scenario())
+
+
 def test_proposals_api_and_save_earlier_snapshot():
     repos = MemoryRepos()
     set_repos(repos)
