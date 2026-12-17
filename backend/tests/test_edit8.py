@@ -165,3 +165,37 @@ async def test_a_lunch_request_is_not_read_as_a_taste_preference(text):
     finally:
         intent_router.classify_intent = orig
     assert ctx.preference_keys == []
+
+
+# ---- B-6: 頼んでいない変更 ----
+
+@pytest.mark.parametrize('text,lang,word', [('滝を外して', 'ja', '滝'), ('川を外して', 'ja', '川'), ('Remove the waterfall', 'en', 'waterfall'),
+                                            ('海は外して', 'ja', '海')])
+def test_removing_a_kind_that_is_not_in_the_plan_changes_nothing(text, lang, word):
+    from edit8_support import turn_of
+
+    from app.usecases.planning.read.edit_request import ops_from_text
+    from app.usecases.planning.run.plan_edit import run_plan_edit
+    shown, weather = base_plan(lang)
+    turn = turn_of(shown, weather, text, lang)
+    result = run_plan_edit(ops_from_text(text, turn), turn)
+    assert acts(result) == acts(shown)
+    assert word in result.change_note and ('入っていません' in result.change_note or 'nothing to remove' in result.change_note), result.change_note
+
+
+def test_adding_a_waterfall_is_read_as_before():
+    """入れる側は変えない（外す側だけ種類の語を足した）。"""
+    from edit8_support import turn_of
+
+    from app.usecases.planning.read.edit_request import ops_from_text
+    shown, weather = base_plan()
+    ops = ops_from_text('滝を入れて', turn_of(shown, weather, '滝を入れて'))
+    assert [(o.op, o.kind) for o in ops] == [('more', 'water')] or all(o.op != 'remove' for o in ops)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text,word', [('滝はいらないかな？', '滝'), ('川はいらないかな？', '川')])
+async def test_asking_whether_to_remove_a_kind_that_is_not_in_the_plan_says_it_is_absent(text, word):
+    shown, weather = base_plan()
+    events, _ = await route(text, 'ja', shown, weather)
+    assert events is not None and word in reply_of(events) and '入っていません' in reply_of(events)

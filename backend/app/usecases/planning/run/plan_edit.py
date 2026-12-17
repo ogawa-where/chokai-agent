@@ -491,7 +491,7 @@ def _absent_kind_note(run: _EditRun) -> PlanPayload | None:
     if marked:
         word = marked
     else:
-        word = (' / ' if run.lang == 'en' else '・').join([said] if (said := said_kind(run.text)) else [_TAG_NAMES[x][1 if run.lang == 'en' else 0] for x in gone or ()])  # 海・神社は言った語のまま
+        word = (' / ' if run.lang == 'en' else '・').join([said] if (said := said_kind(run.text, removal=True)) else [_TAG_NAMES[x][1 if run.lang == 'en' else 0] for x in gone or ()])  # 海・神社は言った語のまま
     note = t('edit.absent', run.lang, word=word)
     absent = {o.kind for o in run.ops if o.op == 'remove' and o.kind and not o.target}
     if absent == {o.kind for o in run.ops}:

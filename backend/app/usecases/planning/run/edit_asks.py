@@ -54,7 +54,7 @@ def _consulted(text: str, shown: PlanPayload, data, lang: str) -> tuple[list[str
     if not tags:
         return None
     same = [a for a in placed if {data.activities[a].primary_tag, data.activities[a].secondary_tag} & set(tags)]
-    word = said_kind(t_) or (' / ' if lang == 'en' else '・').join(_TAG_NAMES[x][lang == 'en'] for x in tags)
+    word = said_kind(t_, removal=True) or (' / ' if lang == 'en' else '・').join(_TAG_NAMES[x][lang == 'en'] for x in tags)
     return narrow_to_kind(t_, tags, same, data), word
 
 
