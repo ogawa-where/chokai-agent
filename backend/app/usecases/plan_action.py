@@ -6,9 +6,7 @@ Web フレームワークは知らない。
 """
 from __future__ import annotations
 
-import asyncio
 import logging
-import weakref
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import date as Date
@@ -21,7 +19,7 @@ from app.core.settings import Settings, get_settings
 from app.crud.repos import PLAN_NOTE_KIND, Repos, SnapshotRow, UserRow
 from app.schemas.coordinates import LatLon
 from app.schemas.plan import ConditionItem, Highlight, PlanAction, PlanPayload, PlanState, PlanTraceRow
-from app.usecases.chat_limit import ChatBusy, get_chat_limiter
+from app.usecases.chat_limit import ChatBusy, get_chat_limiter, user_state_lock
 from app.usecases.conversations import get_own_conversation
 from app.usecases.highlights import compute_highlights
 from app.usecases.i18n import t
@@ -478,9 +476,6 @@ async def _write_turn(tx: Repos, turn: _Turn, snap: SnapshotRow) -> PlanActionRe
                             reply_highlights=[Highlight(**h) for h in reply_highlight_meta["highlights"]])
 
 
-_user_locks: weakref.WeakValueDictionary[int, asyncio.Lock] = weakref.WeakValueDictionary()  # 使われなくなった鍵は自動で消える
-
-
 @capture_actions
 async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, action: PlanAction | None,
                             now: datetime, settings: Settings | None = None,
@@ -497,9 +492,9 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
     """
     # 同じ利用者の /plan は順番に通す。最新の snapshot と嗜好を読んでから書くまでに別の /plan が割り込むと、
     # 片方の変更が上書きで消える・undo が 2 つ戻らない（監査 B4。嗜好は利用者単位なので、会話をまたぐ場合も）。
-    # /chat は対象外（数十秒かかる LLM の応答の間 /plan を止めない。画面は /chat の応答中の /plan を止めている）。単一プロセス前提
-    lock = _user_locks.setdefault(user.id, asyncio.Lock())
-    async with lock:
+    # /chat は生成の間は持たない（数十秒の LLM の応答の間 /plan を止めない。画面は /chat の応答中の /plan を止めている）。
+    # /chat も前提を読む準備の間だけ同じ鍵を取る（生成中の確認を通った /plan の保存と、/chat の前提の読みが入れ違わない）。単一プロセス前提
+    async with user_state_lock(user.id):
         return await _apply_plan_action(repos, user, conversation_id, action, now, settings, lang, answer, here)
 
 
