@@ -15,6 +15,7 @@ from app.usecases.pending_reply import question
 from app.usecases.planning.core.dates import SunTimes, kanji_to_int, parse_time_text
 from app.usecases.planning.core.turn_args import EditSpec, PlanTurn, When
 from app.usecases.planning.read.edit_remove import leftover_words, negated_removal, strong_removal, weak_removal
+from app.usecases.planning.read.kind_words import kind_entry, kind_filter, said_kind
 from app.usecases.planning.read.matching import evidence_ok, kana, mention_fold, mention_terms, place_aliases
 from app.usecases.planning.read.preference_mentions import INTEREST_WORDS, mask_place_names
 from app.usecases.planning.read.request_kind import NO, YES, short_reply
@@ -250,6 +251,18 @@ def _slot_reference(t: str, ctx: EditContext) -> str | None:
 _EN_KIND_JA = {'waterfall': '滝', 'lake': '湖', 'sea': '海', 'coast': '海', 'shrine': '神社', 'temple': '寺'}
 
 
+def narrow_to_kind(t: str, tags: Sequence[InterestTag], ids: list[str], data) -> list[str]:
+    """種類の語（海・神社…）が文にあるとき、そのタグの体験は語に当たるものだけ（入れる側の規則 kind_words と同じ。水のタグだけの丸池様を「海」で外さない）。
+    語のタグでない別の種類（「海と温泉」の温泉）はそのまま。"""
+    word = said_kind(t)
+    entry = kind_entry(word) if word else None
+    if entry is None:
+        return ids
+    hit = set(kind_filter(word or '', ids, data))
+    others = [x for x in tags if x != entry[0]]
+    return [aid for aid in ids if aid in hit or (others and _matches(data.activities[aid], others))]
+
+
 def _narrow_by_kind_word(same: list[str], tags: Sequence[InterestTag], t: str, data) -> list[str]:
     """言った語が名前・種類（subcategory・別名）に入っている体験が1つだけならそれに絞る。英語は名前か、対応する日本語の語で見る。"""
     text = _norm(t)
@@ -385,6 +398,7 @@ def edit_target(t: str, ctx: EditContext, data) -> str | None:
     if re.search(r'そこ|そちら|さっきの|その|あの場所|\b(?:there|that place|that onsen|it)\b', t):
         return resolve_reference(t, ctx, data, tags)
     same = [aid for aid in ctx.shown_ids if aid in data.activities and tags and _matches(data.activities[aid], tags)]
+    same = narrow_to_kind(t, tags, same, data)
     if len(same) > 1:
         same = _narrow_by_kind_word(same, tags, t, data)  # 同じ種類が複数でも、言った語（滝・waterfall）に当たるものが1つならそれ
     return same[0] if len(same) == 1 else None  # 同じ種類が複数あるときは決められない（最初のものを外さず、聞き返す）

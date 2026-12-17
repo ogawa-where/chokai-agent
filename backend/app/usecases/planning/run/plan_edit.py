@@ -35,7 +35,13 @@ from app.usecases.planning.core.plan_view import (
 from app.usecases.planning.core.scoring import base_score, penalty, weighted
 from app.usecases.planning.core.travel import distance_km, origin_minutes, round5, travel_minutes
 from app.usecases.planning.core.turn_args import Applied, EditOutcome, EditSpec, PlanDayArgs, PlanTurn
-from app.usecases.planning.read.edit_parse import mentioned_tags, mentions, removal_requested, resolve_reference
+from app.usecases.planning.read.edit_parse import (
+    mentioned_tags,
+    mentions,
+    narrow_to_kind,
+    removal_requested,
+    resolve_reference,
+)
 from app.usecases.planning.read.edit_request import (
     CLAUSES,
     PlanEditOp,
@@ -48,6 +54,7 @@ from app.usecases.planning.read.edit_request import (
     starts,
     unmatched_wishes,
 )
+from app.usecases.planning.read.kind_words import said_kind
 from app.usecases.planning.run import engine
 from app.usecases.planning.run.edit_check import edit_satisfied, prepare
 from app.usecases.planning.write.change_notes import logistics_note
@@ -449,7 +456,8 @@ def _resolve(run: _EditRun, value, allow_kind=False):
     if not names and allow_kind:
         tags = mentioned_tags(value)
         if tags:
-            return next((a for a in old if {data.activities[a].primary_tag, data.activities[a].secondary_tag} & set(tags)), None)
+            same = [a for a in old if {data.activities[a].primary_tag, data.activities[a].secondary_tag} & set(tags)]
+            return next(iter(narrow_to_kind(value, tags, same, data)), None)  # 海・神社は、語に当たる体験だけ
     return names[0] if names else resolve_reference(value, run.ctx, data) if re.search(r'そこ|there|that|it', value) else None
 
 
@@ -458,7 +466,7 @@ def _absent_kind_note(run: _EditRun) -> PlanPayload | None:
     # 種類を端に寄せる依頼は、同種が複数あっても端の実際の場所を先に確認する。
     gone = absent_kind_removal(run.text, run.shown, run.data)
     if gone and any(o.op == 'remove' and o.kind and not o.target for o in run.ops):
-        names = [_TAG_NAMES[x][1 if run.lang == 'en' else 0] for x in gone]
+        names = [said] if (said := said_kind(run.text)) else [_TAG_NAMES[x][1 if run.lang == 'en' else 0] for x in gone]  # 海・神社は言った語のまま
         kind_name = (' / '.join(names)) if run.lang == 'en' else '・'.join(names)
         note = f'There is no {kind_name} stop in the plan now, so nothing to remove.' if run.lang == 'en' else f'{kind_name}はもう入っていません。'
         return _unchanged_record(run, note)
