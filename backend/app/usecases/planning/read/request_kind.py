@@ -188,7 +188,8 @@ YES = ('はい', 'うん', 'ええ', '延ばして', '延ばす', '伸ばして'
         'これでいい', 'いいね', '決まり', "that's fine", 'sounds good', 'perfect', 'お願いします', 'おねがいします', 'yes', 'ok', 'okay', 'sure', 'please', 'extend', 'extend it', 'go ahead', 'yes please')
 
 
-NO = ('このままで', 'このまま', 'このままでいい', 'このままがいい', 'そのままで', 'いいえ', 'やめておく', 'やめて', 'やめます', 'いらない', '結構です', 'no', 'keep as is', 'no thanks')
+NO = ('このままで', 'このまま', 'このままでいい', 'このままがいい', 'そのままで', 'そのままでいい', 'いいえ', 'いや', 'いやいい', 'やっぱりいい', 'やっぱりやめておく', 'やっぱりやめる', 'やめておく', 'やめて', 'やめます',
+      'いらない', '結構', '大丈夫', 'だいじょうぶ', 'no', 'nope', 'keep as is', 'keep it', 'leave it', 'no thanks', 'no thank you', 'never mind', 'nevermind')
 
 
 def short_reply(text: str) -> str:
@@ -199,3 +200,9 @@ def short_reply(text: str) -> str:
     w = re.sub(r"(?:ください|下さい|ほしい|欲しい|もらえますか|くれますか|お願いします|おねがいします|します|です)$", "", w) or base
     w = re.sub(r"^(はい|yes|ok|okay)[、,\s].*$", r"\1", w)
     return w.strip("、, ")
+
+
+def declined(text: str) -> bool:
+    """確認・案への断りの返事か（「いいえ」「やっぱりいい」「大丈夫です」「never mind」。「いや、いいです」の読点は無視する）。"""
+    word = short_reply(text)
+    return word in NO or re.sub(r"[、,]", "", word) in NO

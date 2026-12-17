@@ -332,8 +332,9 @@ async def _decide_and_add(repos: Repos, user_id: int, conversation_id: int, payl
         if prior and ids(prior.payload) == ids(payload.model_dump()):
             payload.proposal_no = prior.proposal_no
             # 同じ案の改訂：番号は引き継ぎ、見出しの note は今回の変更の先頭の文に更新する（変更の文が無ければ前のまま）
-            payload.proposal_note = (re.split(r"[。\n]|\.\s", payload.change_note or "")[0][:24]
-                                     or prior.payload.get("proposal_note", ""))
+            # 何も変えなかった返答（確認の質問・「変更なし」）の文は見出しにしない
+            kept = bool(payload.edit_result) and not payload.edit_result.get("changed")
+            payload.proposal_note = ("" if kept else re.split(r"[。\n]|\.\s", payload.change_note or "")[0][:24]) or prior.payload.get("proposal_note", "")
         else:
             payload.proposal_no = max((r.proposal_no for r in plans), default=0) + 1
             payload.proposal_note = re.split(r"[。\n]|\.\s", payload.change_note or "")[0][:24] if prior else ""

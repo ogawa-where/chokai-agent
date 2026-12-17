@@ -18,22 +18,30 @@ KIND_WORDS: dict[str, tuple[InterestTag, str]] = {
 }
 
 
-def kind_entry(word: str) -> tuple[InterestTag, str] | None:
-    return KIND_WORDS.get(re.sub(r'^お', '', word.strip().casefold()))
+# 外す側だけが見る語。入れる側は、滝を種類の語にせず（滝に当たる体験が多い）従来どおり水のタグで選ぶ
+REMOVAL_KIND_WORDS: dict[str, tuple[InterestTag, str]] = {
+    '滝': ('water', '滝'), 'waterfall': ('water', '滝'),
+}
 
 
-def said_kind(text: str) -> str | None:
-    """文に出ている種類の語（無ければ None）。英語は単語として、日本語は文字列として探す。"""
+def kind_entry(word: str, *, removal: bool = False) -> tuple[InterestTag, str] | None:
+    key = re.sub(r'^お', '', word.strip().casefold())
+    return KIND_WORDS.get(key) or (REMOVAL_KIND_WORDS.get(key) if removal else None)
+
+
+def said_kind(text: str, *, removal: bool = False) -> str | None:
+    """文に出ている種類の語（無ければ None）。英語は単語として、日本語は文字列として探す。removal なら外す側だけの語（滝）も見る。"""
     t = text.casefold()
-    for word in KIND_WORDS:
+    for word in (KIND_WORDS | REMOVAL_KIND_WORDS if removal else KIND_WORDS):
         if (re.search(rf'\b{word}\b', t) if word.isascii() else word in t):
             return word
     return None
 
 
-def kind_filter(word: str, ids: Iterable[str], data) -> list[str]:
-    """ids のうち、種類の語に当たる体験（種類のタグを持つもので、種類（subcategory）に語が入っているもの。1つも無いときだけ、名前に語が入っているもの）。"""
-    entry = kind_entry(word)
+def kind_filter(word: str, ids: Iterable[str], data, *, removal: bool = False) -> list[str]:
+    """ids のうち、種類の語に当たる体験（種類のタグを持つもので、種類（subcategory）に語が入っているもの。1つも無いときだけ、名前に語が入っているもの）。
+    removal（外す側）では、川は名前だけに入っているもの（丸池様・牛渡川の川名）を当てない。"""
+    entry = kind_entry(word, removal=removal)
     if entry is None:
         return []
     tag, ja = entry
@@ -44,7 +52,7 @@ def kind_filter(word: str, ids: Iterable[str], data) -> list[str]:
             continue
         sub = mask_place_names(str(act.raw.get('subcategory') or ''))
         name = mask_place_names(act.name('ja'))
-        if ja in sub or ja in name:
+        if ja in sub or (ja in name and not (removal and ja == '川')):
             hits.append((ja not in sub, aid))
     by_kind = [aid for named, aid in sorted(hits) if not named]  # 種類に語が入っているものがあれば、名前にだけ入っているもの（海洋センター）は使わない
     return by_kind or [aid for _, aid in sorted(hits)]

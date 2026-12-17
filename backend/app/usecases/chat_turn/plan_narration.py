@@ -90,6 +90,7 @@ def raw_chat_plan_text(payload, turn, settings):
         changed = bool(before and (before.date != payload.date or before.slots != payload.slots))
         return distinct_plan_reply(text, getattr(turn, 'recent_assistant', []) or [previous], lang, changed=changed)
     asking = getattr(payload.question, 'key', None) == 'wish'  # 同じ聞き返しの二巡目も、候補を挙げる文をそのまま返す
+    offering = payload.question is not None and payload.question.kind == 'edit' and any(o.action.kind == 'edit' for o in payload.question.options)  # 案（ボタン）を添えた聞き返しは、二巡目も案を言う文のまま（言い換えて案の説明を消さない）
     stale = bool(turn.plan_payload is not None and turn.plan_payload.edit_result == payload.edit_result and not asking)
     if payload.status == 'ok' and payload.edit_result and payload.edit_result.get('reply') and not stale:
         # 計画54：前のターンの直しの記録が残ったままのプラン（組み直さずに返った）では、前の返事を繰り返さない
@@ -117,7 +118,7 @@ def raw_chat_plan_text(payload, turn, settings):
         if not text:
             same = [(s.activity_id, s.start) for s in before.slots] == [(s.activity_id, s.start) for s in payload.slots]
             text = unchanged_preference_text(before, data, turn.lang) if same else describe_change(before, payload, data, turn.lang)
-        return distinct_edit_reply(compact_edit_reply(text, turn.lang), turn.prev_assistant, turn.lang)
+        return compact_edit_reply(text, turn.lang) if asking or offering else distinct_edit_reply(compact_edit_reply(text, turn.lang), turn.prev_assistant, turn.lang)
     text = plan_answer_text(payload, turn.user_text, data, turn.lang,
                             first_ok=turn.plan_payload is None or turn.plan_payload.status != "ok", previous=turn.plan_payload)
     if turn.edit is not None and turn.edit.payload is payload:
