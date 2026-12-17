@@ -7,10 +7,8 @@
 from __future__ import annotations
 
 import re
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator
 from datetime import datetime
-
-from langchain_core.messages import HumanMessage
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.chat import TokenEvent
@@ -148,19 +146,9 @@ async def answer_direct_question(ctx: TurnContext) -> AsyncIterator[dict]:
 
 def strip_leading_filler(ctx: TurnContext) -> None:
     """計画71 第2周：先頭の相づち（「ふーん。お昼はどこ？」）は前置きにせず、続く問いを読む。"""
-    turn, messages = ctx.turn, ctx.messages
-    stripped = strip_filler(turn.user_text)
-    if stripped != turn.user_text:
-        for index in range(len(messages) - 1, -1, -1):
-            m = messages[index]
-            if isinstance(m, Mapping):
-                if m.get('role') == 'user':
-                    messages[index] = {**m, 'content': stripped}
-                    break
-            elif getattr(m, 'type', None) == 'human' or getattr(m, 'role', None) == 'user':
-                messages[index] = HumanMessage(content=stripped)
-                break
-        turn.user_text = stripped
+    stripped = strip_filler(ctx.turn.user_text)
+    if stripped != ctx.turn.user_text:
+        ctx.set_user_text(stripped)
 
 
 async def answer_from_catalog(ctx: TurnContext) -> AsyncIterator[dict]:
