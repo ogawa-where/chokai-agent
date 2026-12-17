@@ -72,7 +72,6 @@ _BOUNDARY_INTENT = r'して|したい|にしたい|寄りたい|よりたい|入
 _PERIOD_WORDS = r'午前|午後|夕|朝|\b(?:morning|afternoon|evening)\b'
 
 
-_REMOVE_WORDS = r'外して|なしで|やめて|抜いて|いらない|要らない|\b(?:remove|drop|skip|without|no more)\b'
 
 
 def boundary_request(text, data):
@@ -81,7 +80,7 @@ def boundary_request(text, data):
     t = unicodedata.normalize('NFKC', text).casefold()
     m = re.search(_BOUNDARY, t, re.I)
     if (not m or not re.search(_BOUNDARY_INTENT, t, re.I) or re.search(_PERIOD_WORDS, t, re.I)
-            or re.search(_REMOVE_WORDS, t, re.I) or removal_requested(t, data) or re.search(r'[?？]|何|どう|\b(?:what|how|which|should)\b', t)):
+            or removal_requested(t, data) or re.search(r'[?？]|何|どう|\b(?:what|how|which|should)\b', t)):
         return None
     tags = mentioned_tags(re.sub(r'hot[ -]?springs?', 'onsen', t))  # "spring" を水の語に数えない
     if not tags or mentions(t, data):
@@ -92,7 +91,7 @@ def boundary_request(text, data):
 def absent_kind_removal(text, shown, data):
     """「温泉なしで」：外す対象の種類が、もうプランに入っていないとき、その種類のタグ。"""
     t = unicodedata.normalize('NFKC', text).casefold()
-    if not shown or not (re.search(_REMOVE_WORDS, t, re.I) or removal_requested(t, data)) or negated_removal(t) or re.search(r'[?？]|何|どう', t):
+    if not shown or not removal_requested(t, data) or negated_removal(t) or re.search(r'[?？]|何|どう', t):
         return None
     tags = mentioned_tags(re.sub(r'hot[ -]?springs?', 'onsen', t))  # "spring" を水の語に数えない
     if not tags or mentions(t, data):
