@@ -1,6 +1,6 @@
 """プランの直しの誤読（clean/edit7）: 質問の形の「外す」は確認する・昼食の場所の頼み・否定・昼食の外す／入れる・午後の入れ替え・対象のない頼み。"""
 import pytest
-from edit5_support import D, NOW, acts, run, shown_plan, turn_for
+from edit5_support import NOW, D, acts, run, shown_plan, turn_for
 
 from app.core.settings import Settings
 from app.usecases.chat_turn.context import TurnContext
@@ -75,3 +75,78 @@ async def test_general_questions_and_plain_requests_do_not_get_the_confirmation(
     events, _ = await route(text, lang, shown, weather)
     reply = reply_of(events) if events else ''
     assert 'ACT-1001' not in reply and '外しますか' not in reply and not reply.startswith('Remove ')
+
+
+# ---- H2: お昼の場所の頼みは、好み（地元の味）でなく場所の指定として読む ----
+
+def lunch_plan(spot, lang='ja', include=None):
+    from edit5_support import DAY
+    from planning_fakes import fair, state
+
+    from app.usecases.planning.run.engine import plan
+    weather = fair(DAY, now=NOW)
+    st = state(DAY, party_size=2, start_time=540, has_car=True)
+    st.day.include = include or {'ACT-0216': 'morning', 'ACT-1002': 'afternoon'}
+    st.day.lunch_spot = spot
+    return plan(st, NOW, weather, lang=lang), weather
+
+
+def lunch_of(payload):
+    rows = payload['slots'] if isinstance(payload, dict) else payload.slots
+    return next((((s['lunch'] or {}).get('spot_id')) if isinstance(s, dict) else s.lunch.spot_id for s in rows if (s.get('lunch') if isinstance(s, dict) else s.lunch)), None)
+
+
+def day_shape(payload):
+    rows = payload['slots'] if isinstance(payload, dict) else payload.slots
+    leg = payload['return_leg'] if isinstance(payload, dict) else payload.return_leg
+    return [(s['activity_id'] if isinstance(s, dict) else s.activity_id, s['slot'] if isinstance(s, dict) else s.slot) for s in rows if (s.get('activity_id') if isinstance(s, dict) else s.activity_id)], (leg or {}).get('time') if isinstance(leg, dict) else (leg.time if leg else None)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text,lang', [('お昼は道の駅でとりたいな', 'ja'), ('お昼は道の駅で', 'ja'), ('ランチはねむの丘がいい', 'ja'), ("I'd like to have lunch at the roadside station", 'en')])
+async def test_a_lunch_place_request_for_the_place_already_planned_changes_nothing(text, lang):
+    shown, weather = lunch_plan('LUNCH-0001', lang)
+    events, _ = await route(text, lang, shown, weather)
+    assert events is not None
+    payload = plan_of(events)
+    assert lunch_of(payload) == 'LUNCH-0001' and day_shape(payload) == day_shape(shown)
+    reply = reply_of(events)
+    assert ('もう' in reply or 'already' in reply) and ('ねむの丘' in reply or 'Nemu-no-Oka' in reply)
+    assert '終了' not in reply and '帰着' not in reply and 'ended' not in reply.lower()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text,lang,target', [('お昼は道の駅で食べたいな', 'ja', 'LUNCH-0001'), ('お昼は土田牧場で', 'ja', 'LUNCH-0002'), ('lunch at the roadside station please', 'en', 'LUNCH-0001')])
+async def test_a_lunch_place_request_never_moves_the_day_without_asking(text, lang, target):
+    """昼食の場所の頼みで、体験の並び・帰着は変えない。変えるなら、変わることを言って確かめる。"""
+    shown, weather = lunch_plan('LUNCH-0005', lang)
+    events, _ = await route(text, lang, shown, weather)
+    assert events is not None
+    payload = plan_of(events)
+    reply = reply_of(events)
+    if lunch_of(payload) == target:
+        assert day_shape(payload) == day_shape(shown)
+    else:
+        assert lunch_of(payload) == 'LUNCH-0005' and day_shape(payload) == day_shape(shown)
+        assert '17:00' not in reply and '15:45' not in reply
+    assert '地元の味' not in reply and 'local food' not in reply.lower()
+
+
+@pytest.mark.asyncio
+async def test_a_lunch_place_that_does_not_exist_is_said_without_changing_anything():
+    shown, weather = lunch_plan('LUNCH-0001')
+    events, _ = await route('お昼は寿司屋でとりたいな', 'ja', shown, weather)
+    assert events is not None
+    payload = plan_of(events)
+    assert lunch_of(payload) == 'LUNCH-0001' and day_shape(payload) == day_shape(shown)
+    assert '寿司屋' in reply_of(events)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text', ['お昼の道の駅は何時までですか？', '道の駅のレストランは何時から？', 'お昼に道の駅は開いてる？'])
+async def test_a_question_about_a_lunch_place_is_not_a_request(text):
+    shown, weather = lunch_plan('LUNCH-0002')
+    from app.usecases.planning.run import edit_asks
+    turn = turn_for(shown, weather, text, 'ja')
+    assert edit_asks.lunch_place_reply(turn, D) is None
+

@@ -2,6 +2,7 @@
 質問の形の「外す」（「温泉はいらないかな？」）は、LLM の自由文に任せず決まった文で確認する。"""
 from __future__ import annotations
 
+import copy
 import unicodedata
 
 from app.schemas.plan import PlanAction, PlanPayload, Question, QuestionOption
@@ -10,8 +11,10 @@ from app.usecases.planning.core.plan_view import activities, title
 from app.usecases.planning.core.turn_args import EditSpec, PlanTurn
 from app.usecases.planning.read.edit_parse import mentioned_tags, mentions, narrow_to_kind
 from app.usecases.planning.read.edit_remove import consulting_removal
+from app.usecases.planning.read.edit_request import ops_from_text
 from app.usecases.planning.read.kind_words import said_kind
-from app.usecases.planning.run.plan_edit import _TAG_NAMES, _record
+from app.usecases.planning.read.lunch_place import lunch_place_noun, lunch_spot_ids
+from app.usecases.planning.run.plan_edit import _TAG_NAMES, _record, run_plan_edit
 
 MAX_OPTIONS = 4
 
@@ -64,3 +67,48 @@ def removal_confirmation(turn: PlanTurn, data) -> PlanPayload | None:
     # 複数あるときは「はい」では決まらない（key='wish'）。名前だけの返事は候補を選んだことになる
     return _unchanged(turn, shown, t('edit.which_remove', lang, word=word, n=len(ids)),
                       Question(kind='edit', key='wish', text='', free_text=False, options=options))
+
+
+def _day_shape(plan: PlanPayload) -> tuple[list[tuple[str, str]], str | None]:
+    """体験とその時間帯の並び・帰着の時刻（お昼の場所以外が動いたかを見る）。"""
+    return [(a, row.slot) for a, row in activities(plan).items()], plan.return_leg.time if plan.return_leg else None
+
+
+def _same_day(before: PlanPayload, after: PlanPayload) -> bool:
+    (b_acts, b_end), (a_acts, a_end) = _day_shape(before), _day_shape(after)
+    later = bool(a_end and b_end and tuple(map(int, a_end.split(':'))) > tuple(map(int, b_end.split(':'))))
+    return b_acts == a_acts and not later and (a_end is None) == (b_end is None)
+
+
+def lunch_place_reply(turn: PlanTurn, data, settings=None) -> PlanPayload | None:
+    """「お昼は道の駅でとりたいな」を、お昼の場所の指定として読む（好み・地元の味ではない）。すでにその場所なら、何も変えず「もうその予定です」。
+    変えるときも、体験の並びや帰着は動かさない（動くなら、動くことを言って確かめる）。場所の名前らしい語が昼食先に無ければ、変えずにそう言う。"""
+    shown = turn.latest or turn.plan_payload
+    if shown is None or shown.status != 'ok' or turn.ask_only:
+        return None
+    text, lang = turn.user_text, turn.lang
+    lunch = next((s.lunch for s in shown.slots if s.lunch and s.lunch.spot_id), None)
+    ids = lunch_spot_ids(text, data)
+    word = None if ids else lunch_place_noun(text)
+    if not ids and not word:
+        return None
+    ops = ops_from_text(text, turn)
+    if not ids:
+        if word and lunch and all(o.op == 'set_lunch' for o in ops):
+            return _unchanged(turn, shown, t('edit.lunch_none', lang, word=word, name=lunch.name))
+        return None
+    if len(ops) != 1 or ops[0].op != 'set_lunch' or ops[0].target not in data.lunch_spots:
+        return None
+    if lunch and lunch.spot_id in ids:
+        return _unchanged(turn, shown, t('edit.lunch_already', lang, name=lunch.name))
+    trial = run_plan_edit(ops, copy.deepcopy(turn), settings, user_text=text)
+    moved = lunch_changed = False
+    if trial.edit_result and trial.edit_result.get('changed'):
+        lunch_changed = True
+        moved = not _same_day(shown, trial)
+    if not moved:
+        return run_plan_edit(ops, turn, settings, user_text=text)
+    name = data.lunch_spots[ops[0].target].name.get(lang) or ops[0].target
+    option = QuestionOption(label=t('edit.lunch_pick', lang, name=name), action=PlanAction(kind='edit', value=EditSpec(op='lunch', target=ops[0].target).dumps()))
+    return _unchanged(turn, shown, t('edit.lunch_moves', lang, name=name),
+                      Question(kind='edit', key='edit', text='', free_text=False, options=[option, _skip_option(lang)])) if lunch_changed else None

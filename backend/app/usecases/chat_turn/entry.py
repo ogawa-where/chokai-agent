@@ -46,12 +46,13 @@ Step = Prepare | Notice | Reply
 
 # コードだけで返せる経路の順序（上から順に走る。Reply が答えたらそこで終わる）
 ROUTE: tuple[Step, ...] = (
+    # プランを変えない確認と、お昼の場所の指定（LLM の意図判定・自由文より前に、決まった文で返す）
+    Reply((edit_asks.confirm_removal, edit_asks.apply_lunch_place)),
     Notice(intent.judge_intent),
     Reply((rule_answers.adopt_preferences,)),
     Prepare(intent.settle_question_mode),
     # 履歴を読む前の段（好みの採用のあと、質問か否かが決まってから走る）
     Reply((
-        edit_asks.confirm_removal,
         rule_answers.answer_from_shown_plan,
         rule_answers.apply_area_request,
         rule_answers.answer_area_help,

@@ -24,3 +24,13 @@ async def confirm_removal(ctx: TurnContext) -> AsyncIterator[dict]:
         yield {'event': 'plan', 'data': plan_event_data(payload)}
         yield sse_event('token', TokenEvent(text=payload.change_note))
         yield done_event()
+
+
+async def apply_lunch_place(ctx: TurnContext) -> AsyncIterator[dict]:
+    """「お昼は道の駅でとりたいな」を、お昼の場所の指定として直す（地元の味の好みにしない）。"""
+    turn = ctx.turn
+    payload = edit_asks.lunch_place_reply(turn, get_planning_data(ctx.settings), ctx.settings)
+    if payload is not None:
+        yield {'event': 'plan', 'data': plan_event_data(payload)}
+        yield sse_event('token', TokenEvent(text=payload.change_note))
+        yield done_event()
