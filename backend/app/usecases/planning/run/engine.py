@@ -819,11 +819,9 @@ def rebuild_for_direction(shown, key, now, weather, data, lang):
     result = plan(state, now, weather, action=action, data=data, lang=lang)
     result.plan_state.dismissed = original_dismissed
     if result.status == 'ok':
-        heading = note[:24]
         if key == 'rain' and _activity_ids(result) == _activity_ids(shown):
             note = _rain_unchanged_note(result, data, lang)  # 行程が変わらないのに「組みました」とは言わない
-            heading = 'Checked for rain' if en else '雨の前提で見直し'  # 長い文を24字で切って見出しにしない
-        result.proposal_note = heading
+        result.proposal_note = note[:24]
         if key == 'rain' and _activity_ids(result) != _activity_ids(shown):
             note += ('. ' if en else '。') + describe_change(shown, result, data, lang)  # 行程が変わったら、何を替えたかも言う
         result.change_note = note

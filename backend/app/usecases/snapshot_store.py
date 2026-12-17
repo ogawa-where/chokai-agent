@@ -23,6 +23,7 @@ from app.schemas.plan import Origin, PlanAction, PlanPayload, PlanState
 from app.usecases.event_log import add_event_quietly
 from app.usecases.planning.core.assemble import pace_for
 from app.usecases.state_merge import merge_state, split_state
+from app.usecases.text import clip_words
 from app.usecases.user_preferences import get_preferences, save_preferences
 from app.usecases.visit_date import reset_unusable
 
@@ -30,6 +31,17 @@ UNDO_TRIGGER = "undo"
 
 
 logger = logging.getLogger(__name__)
+
+
+def proposal_heading(change_note: str | None, limit: int = 24) -> str:
+    """案の見出し：変更の文の先頭の文。長いときは日本語は読点で、英語は語の切れ目で切る（"…for r" のように語の途中で切らない）。"""
+    first = re.split(r"[。\n]|\.\s", change_note or "")[0]
+    if len(first) <= limit:
+        return first
+    cut = first[:limit]
+    if not re.search(r"[ぁ-ヿ一-鿿]", first):
+        return clip_words(first, limit)
+    return cut.rsplit("、", 1)[0] if "、" in cut else cut
 
 
 async def latest_payload(repos: Repos, conv_id: int) -> PlanPayload | None:
@@ -334,10 +346,10 @@ async def _decide_and_add(repos: Repos, user_id: int, conversation_id: int, payl
             # 同じ案の改訂：番号は引き継ぎ、見出しの note は今回の変更の先頭の文に更新する（変更の文が無ければ前のまま）
             # 何も変えなかった返答（確認の質問・「変更なし」）の文は見出しにしない
             kept = bool(payload.edit_result) and not payload.edit_result.get("changed")
-            payload.proposal_note = ("" if kept else re.split(r"[。\n]|\.\s", payload.change_note or "")[0][:24]) or prior.payload.get("proposal_note", "")
+            payload.proposal_note = ("" if kept else proposal_heading(payload.change_note)) or prior.payload.get("proposal_note", "")
         else:
             payload.proposal_no = max((r.proposal_no for r in plans), default=0) + 1
-            payload.proposal_note = re.split(r"[。\n]|\.\s", payload.change_note or "")[0][:24] if prior else ""
+            payload.proposal_note = proposal_heading(payload.change_note) if prior else ""
     pending = [*rows, _Pending(-1, trigger, undo_of, {"status": payload.status})]
     k = _previous_index(pending, len(pending) - 1)
     payload.undo_proposal_no = rows[k].proposal_no if k is not None else None

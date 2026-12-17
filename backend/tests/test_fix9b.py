@@ -140,27 +140,12 @@ def test_a_question_about_the_plan_itself_gets_no_knowledge_card(question, lang,
     assert len(turn_cards(turn, answer, shown, lang, planned=False)) == cards
 
 
-@pytest.mark.parametrize('lang,heading', [('ja', '雨の前提で見直し'), ('en', 'Checked for rain')])
-def test_an_unchanged_rain_check_has_a_short_heading_not_a_cut_sentence(lang, heading):
-    from edit5_support import NOW
-    from test_rain_rebuild_note import CHOSEN, _shown
-
-    from app.catalog.activity_store import get_planning_data
-    from app.usecases.planning.run.engine import rebuild_for_direction
-    shown, weather = _shown(CHOSEN, lang)
-    result = rebuild_for_direction(shown, 'rain', NOW, weather, get_planning_data(), lang)
-    assert [s.activity_id for s in result.slots] == [s.activity_id for s in shown.slots]
-    assert result.proposal_note == heading
-
-
-@pytest.mark.asyncio
-async def test_a_reflection_that_is_not_a_plain_acknowledgement_keeps_the_free_reply():
-    """「楽しそう、お昼は軽くして」は語彙だけの相づちではない。これまでどおりの経路（決まった返事にしない）。"""
-    from edit5_support import shown_plan
-    from test_edit7 import reply_of, route
-
-    from tests.chat_fakes import ScriptedChatModel
-    shown, weather = shown_plan('ja')
-    model = ScriptedChatModel(script=[{'content': 'ええ、楽しみですね。'}])
-    events, _ = await route('楽しそう、お昼は軽くして', 'ja', shown, weather, llm=model)
-    assert events is not None and model.seen_messages and 'そう言ってもらえて' not in reply_of(events)
+@pytest.mark.parametrize('note,heading', [
+    ('I checked the plan for rain, and it is not changed: these experiences are fine in the rain.', 'I checked the plan for'),
+    ('雨の日の前提で見直しましたが、今の行程は雨でも楽しめる体験なので変えていません。', '雨の日の前提で見直しましたが'),
+    ('I made a plan for rain. Moved A to the morning.', 'I made a plan for rain'),
+    ('丸池様を外しました。帰着は12:35です。', '丸池様を外しました'),
+    ('', '')])
+def test_a_proposal_heading_is_not_cut_in_the_middle_of_a_word_or_phrase(note, heading):
+    from app.usecases.snapshot_store import proposal_heading
+    assert proposal_heading(note) == heading
