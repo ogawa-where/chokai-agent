@@ -115,7 +115,7 @@ export function ChatScreen({
   const typewriter = useTypewriter();
   const composer = useComposer(JSON.stringify([conversationId, plan?.status, plan?.question]));
   const { drawerOpen, setDrawerOpen, menuRef, drawerRef } = useMobileDrawer();
-  const overlay = useOverlay(anchor.scrollContainerRef);
+  const overlay = useOverlay(anchor.scrollContainerRef, messages.length);
   const panel = usePlanPanel({ session, plan, onAuthError, savePlan, overlayOpen: overlay.overlayOpen, openOverlay: overlay.openOverlay });
   const [modelRefresh, setModelRefresh] = useState(0);
   const [areaMapOpen, setAreaMapOpen] = useState(false);
@@ -152,10 +152,10 @@ export function ChatScreen({
       scroll.setTailSpacerHeight(0);
       panel.setPanelOpen(true);
       turn.clearPlanThisTurn();
-      overlay.setOverlayOpen(false);
+      overlay.resetOverlay();
     },
     resetForOpened: () => {
-      overlay.setOverlayOpen(false);
+      overlay.resetOverlay();
       panel.setPanelOpen(true);
       composer.setInput("");
       turn.setCancelNote(false);
