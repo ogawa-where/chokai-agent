@@ -407,7 +407,7 @@ def _unresolved_wish_only(run: _EditRun) -> PlanPayload | None:
         if kind == 'missing':
             texts.append(t('edit.no_wish', run.lang, word=value))
         elif kind == 'ask':
-            sentence, question = _which_question(value, run.data, run.lang)
+            sentence, question = _which_question(value, run.data, run.lang, PlanContext.build(run.data, run.shown.plan_state, run.now, run.weather), set(activities(run.shown)), rain=run.shown.mode == 'rain')
             texts.append(sentence)
     if not texts:
         return None
@@ -1727,15 +1727,23 @@ def _blocked_add_notes(ops, result, turn, data, now, wished: Collection[str] = (
     return notes
 
 
-def _which_question(value: str, data, lang: str) -> tuple[str, Question]:
-    """複数の候補がある語（unmatched_wishes の 'ask'）の聞き返しの文と、候補を入れるボタン。"""
+def _which_question(value: str, data, lang: str, ctx: PlanContext, placed: Collection[str], *, rain: bool = False) -> tuple[str, Question | None]:
+    """複数の候補がある語（unmatched_wishes の 'ask'）の聞き返しの文と、候補を入れるボタン。
+    今回は入れられない候補（季節・予約期限）と、もうプランに入っている候補は、押しても入らないので出さない。どれも入れられないときは、聞き返さず理由を言う。"""
+    from app.usecases.planning.write.render import unavailable_reason
     word, ids = value.split('|')
-    chosen = ids.split(',')
-    names = [data.activities[a].name(lang) for a in chosen]
+    found = [(data.activities[a], evaluate(data.activities[a], ctx, rain_mode=rain)) for a in ids.split(',') if a not in placed]
+    open_acts = [a for a, ev in found if ev.block is None][:3]
+    if not found:  # 候補がどれももうプランに入っている
+        return t('edit.wish_present', lang, name=' / '.join(data.activities[a].name(lang) for a in ids.split(',')[:2])), None
+    if not open_acts:
+        reasons = [t('edit.add_blocked', lang, title=a.name(lang), reason=unavailable_reason(ctx, a, ev, lang)) for a, ev in found[:3]]
+        return (' ' if lang == 'en' else '').join([t('edit.wish_none_open', lang, word=word), *reasons]), None
+    names = [a.name(lang) for a in open_acts]
     listed = ', '.join(f'“{n}”' for n in names) if lang == 'en' else '・'.join(f'「{n}」' for n in names)
-    options = [QuestionOption(label=t('edit.wish_pick', lang, name=n), action=PlanAction(kind='edit', value=EditSpec(op='add', target=a).dumps()))
-               for a, n in zip(chosen, names, strict=True)]
-    return t('edit.wish_which', lang, word=word, names=listed), Question(kind='edit', key='wish', text='', free_text=False, options=options)
+    options = [QuestionOption(label=t('edit.wish_pick', lang, name=n), action=PlanAction(kind='edit', value=EditSpec(op='add', target=a.id).dumps()))
+               for a, n in zip(open_acts, names, strict=True)]
+    return t('edit.wish_which' if len(open_acts) > 1 else 'edit.wish_only_open', lang, word=word, names=listed), Question(kind='edit', key='wish', text='', free_text=False, options=options)
 
 
 def _say_what_was_dropped(ops, result, turn, shown, data, text) -> None:
@@ -1764,7 +1772,7 @@ def _say_what_was_dropped(ops, result, turn, shown, data, text) -> None:
         elif kind == 'present':
             after.append(t('edit.wish_present', turn.lang, name=data.activities[w].name(turn.lang)))
         elif kind == 'ask':
-            sentence, result.question = _which_question(w, data, turn.lang)
+            sentence, result.question = _which_question(w, data, turn.lang, PlanContext.build(data, result.plan_state, now, turn.weather), set(activities(result)), rain=result.mode == 'rain')
             after.append(sentence)
     if not (after or before) or not result.change_note:
         return
