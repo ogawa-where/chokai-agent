@@ -279,3 +279,36 @@ async def test_a_date_question_leaves_no_new_plan_card_in_the_saved_reply(text):
     await turn_prep.record_plan(repos, prep, asked, trigger='chat')
     msg = await turn_prep.record_answer(repos, prep, asked.change_note, {'plan': True})
     assert 'plan_payload' not in msg.meta
+
+
+# ---- 5: プランそのものの時刻の質問は、直前の話題に引きずられず、プランの値で答える ----
+
+PLAN_TIME_ASKS = [('何時に帰れる？', 'ja'), ('何時に帰れますか', 'ja'), ('帰りは何時？', 'ja'), ('帰着は何時ですか', 'ja'),
+                  ('何時に出発？', 'ja'), ('何時に出る？', 'ja'), ('出発時刻は？', 'ja'),
+                  ('What time will we get back?', 'en'), ('When do we get back?', 'en'), ('What time do we leave?', 'en')]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text,lang', PLAN_TIME_ASKS)
+async def test_a_question_about_the_plans_own_times_is_answered_from_the_plan_after_a_facility_question(text, lang):
+    from app.core.settings import Settings
+    from app.usecases.chat_turn.context import TurnContext
+    from app.usecases.chat_turn.entry import route_turn
+    shown, weather = base_plan(lang)
+    turn = turn_of(shown, weather, text, lang)
+    turn.prev_assistant = 'あぽん西浜の営業時間は6:00〜21:30です。'
+    msgs = [{'role': 'user', 'content': 'この温泉は何時まで？'}, {'role': 'assistant', 'content': turn.prev_assistant}, {'role': 'user', 'content': text}]
+    ctx = TurnContext(messages=msgs, settings=Settings(intent_llm_enabled=False), turn=turn)  # LLM は渡さない（使えば落ちる）
+    events = [e async for e in route_turn(ctx)]
+    assert ctx.answered
+    reply = reply_of(events)
+    want = shown.return_leg.time if text in ('何時に帰れる？', '何時に帰れますか', '帰りは何時？', '帰着は何時ですか', 'What time will we get back?', 'When do we get back?') else shown.departure.time
+    assert want in reply and '21:30' not in reply and plan_of(events) is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text', ['丸池様は何時から？', 'あぽん西浜は何時まで？', 'もし温泉を入れたら何時に帰れる？'])
+async def test_other_time_questions_are_not_taken_by_the_plan_time_answer(text):
+    from app.usecases.consultation_answers import plan_time_answer
+    shown, _ = base_plan()
+    assert plan_time_answer(shown, text, 'ja') is None
