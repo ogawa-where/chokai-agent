@@ -36,8 +36,11 @@ def date_swap_note(old_ids, new_ids, ctx, data: PlanningData, lang='ja'):
     quote = lambda xs: ('、'.join if lang == 'ja' else join_en)(t('quote', lang, s=x) for x in xs)
     if len(parts) == 1 and len(came) == 1:
         return t('change.date_swap', lang, old=quote([parts[0][0]]), reason=parts[0][1], new=quote(came))
-    text = join_notes([t('change.date_dropped', lang, old=quote([name]), reason=reason) for name, reason in parts], lang, t('sep.sentence', lang))
-    return join_notes([text, t('change.date_added', lang, new=quote(came)) if came else ''], lang, t('sep.sentence', lang))
+    reasons = dict.fromkeys(reason for _, reason in parts)  # 同じ理由の体験はまとめて言う
+    sentences = [t('change.date_dropped', lang, old=quote([n for n, r in parts if r == reason]), reason=reason) for reason in reasons]
+    if came:
+        sentences.append(t('change.date_added', lang, new=quote(came)))
+    return join_notes(sentences, lang, t('sep.sentence', lang))
 
 
 def join_notes(parts, lang='ja', separator=None):
