@@ -33,7 +33,7 @@ interface Options {
 
 export function useChatScroll(options: Options) {
   const { anchor, messages, pending, desktopEmptyLayout, plan, revealRequest, revealing } = options;
-  const { scrollContainerRef, hasSubmittedRef, revealPlanRef, restoreScrollRef } = anchor;
+  const { scrollContainerRef, hasSubmittedRef, revealPlanRef, restoreScrollRef, pinnedRef } = anchor;
   const [tailSpacerHeight, setTailSpacerHeight] = useState(0);
   const latestUserRef = useRef<HTMLDivElement>(null);
   const planBlockRef = useRef<HTMLDivElement>(null);
@@ -56,12 +56,14 @@ export function useChatScroll(options: Options) {
     const box = scrollContainerRef.current;
     if (!box) return;
     restoreScrollRef.current = false;
+    // アンカーと同じ発話（latestUserRef の行）。後から上の高さが変わっても、利用者が触れるまでその位置に保つ（pin）。
     const users = box.querySelectorAll<HTMLElement>('[data-testid="chat-message-user"]');
-    const latest = users[users.length - 1];
+    const latest = latestUserRef.current?.querySelector<HTMLElement>('[data-testid="chat-message-user"]') ?? users[users.length - 1];
+    pinnedRef.current = Boolean(latest);
     const max = Math.max(0, box.scrollHeight - box.clientHeight);
     const dest = latest ? box.scrollTop + latest.getBoundingClientRect().top - box.getBoundingClientRect().top - TOP_OFFSET : max;
     box.scrollTop = Math.max(0, Math.min(max, dest));
-  }, [messages, plan, restoreScrollRef, scrollContainerRef]);
+  }, [messages, plan, restoreScrollRef, pinnedRef, scrollContainerRef]);
 
   // プランの操作で足した行の後ろへ移ったプランの先頭を、画面の下に隠れているときだけ見える位置まで送る。
   useEffect(() => {
