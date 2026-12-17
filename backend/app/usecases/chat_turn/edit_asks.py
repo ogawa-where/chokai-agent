@@ -86,6 +86,14 @@ async def decline_pending(ctx: TurnContext) -> AsyncIterator[dict]:
         yield done_event()
 
 
+async def answer_revert(ctx: TurnContext) -> AsyncIterator[dict]:
+    """「最初の案に戻して」に、案をまるごと戻す操作は無いと言い、戻したい体験・時刻を聞く。"""
+    payload = edit_asks.revert_reply(ctx.turn)
+    if payload is not None:
+        for event in _answer(payload, ctx.turn, 'revert_unsupported'):
+            yield event
+
+
 async def confirm_removal(ctx: TurnContext) -> AsyncIterator[dict]:
     """「温泉はいらないかな？」のような質問の形の「外す」に、「◯◯を外しますか？」と確認する。"""
     turn = ctx.turn
