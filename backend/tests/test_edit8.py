@@ -314,3 +314,28 @@ async def test_a_reply_without_a_plan_still_hands_over_the_edit_record(text, kin
     if plan_of(events) is not None:
         return  # 問いを出す返答は snapshot の history から従来どおり記録される
     assert records and records[0]['request']['intent'] == kind and records[0]['result']['status']
+
+
+# ---- 日付の確認への「はい」は、その日付に決める ----
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text', ['はい', 'お願い', 'お願いします', 'yes'])
+async def test_yes_to_a_date_confirmation_picks_that_date(text):
+    from datetime import date as Date
+
+    from edit5_support import turn_for
+
+    from app.schemas.plan import PlanAction, PlanPayload, Question, QuestionOption
+    shown, weather = shown_plan('ja')
+    asked_text = 'その日は過ぎています。来年の12月5日（日）にしますか？'
+    asked = PlanPayload(status='need_date', plan_state=shown.plan_state, notes=[asked_text],
+                        question=Question(kind='condition', key='visit_date', text=asked_text, free_text=False,
+                                          options=[QuestionOption(label='12月5日（日）', action=PlanAction(kind='set_condition', key='visit_date', value='2027-12-05'))]))
+    turn = turn_for(asked, weather, text, 'ja')
+    turn.prev_assistant = asked_text
+    ctx = TurnContext(messages=[{'role': 'assistant', 'content': asked_text}, {'role': 'user', 'content': text}],
+                      settings=Settings(intent_llm_enabled=False), turn=turn)
+    out = [e async for e in route_turn(ctx)]
+    payload = plan_of(out)
+    assert ctx.answered and payload is not None and payload['date'] == Date(2027, 12, 5).isoformat()
+    assert 'いちばん近い' not in reply_of(out)

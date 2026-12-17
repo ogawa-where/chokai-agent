@@ -3,6 +3,7 @@ LLM の自由文に任せると、変えていないのに「外しますね」�
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
+from datetime import datetime
 
 from app.catalog.activity_store import get_planning_data
 from app.clients import jma_client
@@ -10,11 +11,16 @@ from app.schemas.chat import TokenEvent
 from app.schemas.plan import PlanPayload
 from app.usecases.chat_turn.context import TurnContext, assistant_texts
 from app.usecases.chat_turn.events import done_event, sse_event
+from app.usecases.chat_turn.plan_narration import chat_plan_text
 from app.usecases.edit_request import edit_requested
+from app.usecases.planning.apply.restore import attach_dismissed
+from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.turn_args import PlanTurn
 from app.usecases.planning.read import edit_request as edit_read
 from app.usecases.planning.read.edit_remove import consulting_removal
+from app.usecases.planning.read.request_kind import YES, short_reply
 from app.usecases.planning.run import edit_asks
+from app.usecases.planning.run.engine import plan
 from app.usecases.question_writer import plan_event_data
 
 
@@ -37,6 +43,27 @@ def _edit_log(payload: PlanPayload | None, kind: str) -> list[dict]:
         'request': {'source': 'rule', 'ops': [], 'intent': kind, 'target': ''},
         'result': {'status': record.get('status', 'unchanged'), 'applied': record.get('applied', []),
                    'not_applied': record.get('not_applied', []), 'reason': kind, 'options': []}}}]
+
+
+async def accept_date(ctx: TurnContext) -> AsyncIterator[dict]:
+    """日付の確認（「来年の12月5日にしますか？」）への「はい」「お願い」は、その日付に決める（チップを押したときと同じ組み直し）。"""
+    turn = ctx.turn
+    shown = turn.plan_payload
+    question = shown.question if shown else None
+    if shown is None or shown.status != 'need_date' or question is None or question.key != 'visit_date' or len(question.options) != 1 or short_reply(turn.user_text) not in YES:
+        return
+    if not turn.prev_assistant:
+        turn.prev_assistant = next(iter(reversed(assistant_texts(ctx.messages))), '')
+    if turn.prev_assistant and question.text.strip() not in turn.prev_assistant:
+        return
+    if turn.weather is None:
+        turn.weather = await jma_client.fetch_weather_context(settings=ctx.settings)
+    data = get_planning_data(ctx.settings)
+    payload = attach_dismissed(plan(shown.plan_state.model_copy(deep=True), turn.now or datetime.now(JST), turn.weather, question.options[0].action, data=data, lang=turn.lang), data, turn.lang)
+    turn.payloads.append(payload)
+    yield {'event': 'plan', 'data': plan_event_data(payload)}
+    yield sse_event('token', TokenEvent(text=chat_plan_text(payload, turn, ctx.settings)))
+    yield done_event()
 
 
 async def decline_pending(ctx: TurnContext) -> AsyncIterator[dict]:
