@@ -231,13 +231,13 @@ async def spec_edit(ctx: RunContext) -> PlanPayload | None:
 async def ask_date_on_shown(ctx: RunContext) -> PlanPayload | None:
     """表示中のプランがあるときの日付の聞き返し（過ぎた日・「次の火曜」・「1月中旬」）は、問いを出すだけでプランと日付を変えない。"""
     shown, turn = ctx.shown, ctx.turn
-    if shown is None or shown.status != 'ok':
+    if shown is None or shown.status != 'ok' or not shown.slots:
         return None
     choices = ctx.applied.state.pending_date_choices
     if choices:
         return edit_asks.date_question(turn, shown, choices)
-    if shown.date is None or ctx.applied.state.conditions.visit_date.value is not None:
-        return None
+    if shown.date is None or ctx.applied.state.conditions.visit_date.value is not None or wants_another_plan(turn.user_text, date_changed=True):
+        return None  # 「来週のプランも作って」は新しい相談の勧め（keep_shown_plan）
     today = ctx.now.date()
     period = find_period(turn.user_text, today) or find_period(ctx.args.date_text, today)
     chips = period_date_chips(period, today, lang=ctx.lang) if period is not None else []

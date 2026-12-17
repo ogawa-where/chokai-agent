@@ -242,7 +242,7 @@ async def test_start_past_clears_keep_only():
     now = datetime.combine(before.date, datetime.min.time(), JST).replace(hour=10, minute=30)
     after = await run_plan_day(PlanDayArgs(start_text='9時'), PlanTurn(
         plan_payload=before, user_text='出発を9時にして', now=now, weather=w, lang='ja'))
-    assert after.status == 'need_question'
+    assert after.status == 'ok' and after.slots  # clean/fix10: プランが出ているあいだは、聞き返しでプランを消さない
     assert after.question.key == 'start_past'
     assert after.plan_state.day.keep_only is None
     assert 'keep_only' not in after.plan_state.day.model_dump()
