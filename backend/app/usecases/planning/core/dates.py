@@ -511,6 +511,26 @@ def find_period(text: str | None, today: Date) -> Period | None:
     return None
 
 
+_BARE_MONTH_EN = re.compile(r"\b(?:in|during|of|for)\s+(" + _MONTH_EN + r")\b")
+
+
+def question_period(text: str | None, today: Date) -> Period | None:
+    """知識の質問（「10月の見どころは？」）で聞かれている期間。find_period に、英語の「in October」を足したもの。
+
+    find_period は計画の日付の聞き返しにも使うので、そちらの読み方は変えない。
+    "May I …" の may は月ではない（in・during などの前置詞が前にあるときだけ月とみなす）。
+    """
+    period = find_period(text, today)
+    if period is not None or not text:
+        return period
+    m = _BARE_MONTH_EN.search(unicodedata.normalize("NFKC", text).lower())
+    if m is None:
+        return None
+    month = next(i for i, name in enumerate(_MONTH_NAMES_EN, 1) if re.fullmatch(name, m.group(1)))
+    found = find_period(f"{month}月", today)
+    return Period(m.group(0), found.start, found.end) if found else None
+
+
 def short_label(d: Date, lang: str = "ja") -> str:
     """「1/16（土）」。祝日は「1/11（月・祝）」。英語は "Sat 1/16"・"Mon 1/11 (holiday)"。"""
     hol = t("date.holiday", lang) if is_holiday(d) and d.weekday() < 5 else ""
