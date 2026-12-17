@@ -53,6 +53,27 @@ async def shown_plan_block(turn, settings):
     return await value if inspect.isawaitable(value) else value
 
 
+def answered_candidate_ops(turn):
+    """聞き返し（key=wish）の候補名だけを答えた発話は、その候補を入れる操作にする（LLM が別の操作を書いても、それを使わない）。"""
+    from app.usecases.planning.read.edit_parse import edit_answer
+    shown = turn.latest or turn.plan_payload
+    q = shown.question if shown else None
+    spec = edit_answer(shown, turn.user_text) if q and q.key == 'wish' else None
+    from app.usecases.planning.read.edit_request import from_spec
+    return [from_spec(spec)] if spec else []
+
+
+def supported_ops(parsed, read_ops, turn):
+    """LLM が選んだ操作のうち、利用者の文に根拠があるもの。文から読めた操作が無く、直しの依頼とも読めない発話
+    （「I don't need a guide」）で、LLM が外す・入れ替える・絞る操作を作っても実行しない（関係ない体験を外さない）。"""
+    if read_ops:
+        return parsed
+    from app.usecases.edit_request import edit_requested
+    if edit_requested(turn):
+        return parsed
+    return [op for op in parsed if op.op not in ('remove', 'replace', 'keep_only')]
+
+
 async def execute_edit(ops):
     from app.usecases.prompts.plan import INSTRUCTION_OK
     from app.usecases.tools import _plain, current_context, ensure_plan_turn
@@ -80,7 +101,9 @@ async def execute_edit(ops):
         text = question_summary(turn.plan_payload or payload, lang=turn.lang, user_text=turn.user_text) if turn.question else summarize_payload(payload, lang=turn.lang, previous=next((p for p in reversed(turn.payloads) if p is not payload), turn.plan_payload))
         turn.summaries.append(text)
         return text
-    read_ops = edit_ops.ops_from_text(turn.user_text, turn)
+    answered = answered_candidate_ops(turn)
+    read_ops = answered or edit_ops.ops_from_text(turn.user_text, turn)
+    parsed = answered or supported_ops(parsed, read_ops, turn)
     effective_ops = read_ops or parsed
     value = edit_ops.run_plan_edit(parsed, turn, ctx.settings, user_text=turn.user_text)
     payload = await value if inspect.isawaitable(value) else value

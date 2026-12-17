@@ -14,6 +14,7 @@ from app.usecases.caveats import EN_PLACE_ALIASES
 from app.usecases.pending_reply import question
 from app.usecases.planning.core.dates import SunTimes, kanji_to_int, parse_time_text
 from app.usecases.planning.core.turn_args import EditSpec, PlanTurn, When
+from app.usecases.planning.read.edit_remove import leftover_words, negated_removal, strong_removal, weak_removal
 from app.usecases.planning.read.matching import evidence_ok, kana, mention_fold, mention_terms, place_aliases
 from app.usecases.planning.read.preference_mentions import INTEREST_WORDS, mask_place_names
 from app.usecases.planning.read.request_kind import NO, YES, short_reply
@@ -94,6 +95,26 @@ def mentions(text: str, data, ctx: EditContext | None = None) -> list[str]:
     return out
 
 
+def removal_requested(text: str, data=None) -> bool:
+    """体験を外す依頼か。「いらない」「no X」のような弱い言い方は、種類か体験の名前が文に出ているときだけ。外さないで・don't drop は外す依頼ではない。"""
+    if strong_removal(text):
+        return True
+    if not weak_removal(text):
+        return False
+    if data is None:
+        from app.catalog.activity_store import get_planning_data
+        data = get_planning_data()
+    t = _norm(text)
+    named = mentions(t, data)
+    if not (mentioned_tags(t) or named):
+        return False
+    if t.isascii():  # 「no hot spring crowds」「I don't want to drive」のように対象に別の語が続くのは、体験を外す依頼ではない
+        known = {w for tag in mentioned_tags(t) for w in re.findall(r'[a-z]+', INTEREST_WORDS[tag][1])} | {'hot', 'spring', 'springs', 'onsen'}
+        known |= {w for aid in named for w in re.findall(r'[a-z]+', data.activities[aid].name('en').lower())}
+        return not leftover_words(t, known)
+    return True
+
+
 def mentioned_activities(text: str, data) -> list[str]:
     """体験名・場所名・別名の出現順。地名だけは対象にしない。"""
     return mentions(text, data)
@@ -143,7 +164,7 @@ def explicit_operation(text):
         return False
     text = _operation_text(text)
     # An advice question in one clause must not mask an imperative in another.
-    return any(re.search(ADD + '|' + _OTHER + '|' + _EN + '|早めて|にして', re.sub(r'季節を変えて', '', c))
+    return any((re.search(ADD + '|' + _OTHER + '|' + _EN + '|早めて|にして', re.sub(r'季節を変えて', '', c)) or (removal_requested(c) and removal_requested(text)))
                and not re.search(r'何|どう|[?？]|\b(?:should|how|what|why)\b', c)
                for c in edit_clauses(text))
 
@@ -176,6 +197,10 @@ def is_plan_question(text: str, *, intake: bool = False) -> bool:
         r"\b(?:where(?:'s| does)|what).*(?:name|come from)|\bname\b.*\bwhere\b", t))
 
 
+_KEEP = r'残して(?:おいて)?|\bkeep\b'
+_KEEP_SCOPE = r'だけ|のみ|以外|ほか|他|\b(?:only|just|rest|else|others?)\b'  # 「温泉だけ残して」「keep the rest」は残す範囲を決める直し
+
+
 def is_edit_request(text: str, lang: str = 'ja') -> bool:
     """場所を探す問いや好みの表明と、操作の依頼を区別する。"""
     t = _norm(text)
@@ -186,9 +211,12 @@ def is_edit_request(text: str, lang: str = 'ja') -> bool:
     # 別の日・別のプランの相談（「another day」「別の日も」）は直しではなく新しい相談（§5.3）
     if re.search(r'別の日|ほかの日|他の日|\banother\s+(?:day|date|plan|trip|weekend)\b|\b(?:a|one)\s+more\s+(?:day|plan|trip)\b', t):
         return False
-    if re.search(r'入れないで|追加しないで|組み込まないで|\b(?:do not|don.t)\s+(?:add|include|remove|move)', t):
+    if re.search(r'入れないで|追加しないで|組み込まないで|\b(?:do not|don.t)\s+(?:add|include|remove|move)', t) or negated_removal(t):
         return False
-    return bool(re.search(ADD + '|' + _OTHER + '|' + _EN + '|' + _MORE + '|反映して|反映してください', _operation_text(t)))
+    operation = _operation_text(t)
+    if not re.search(_KEEP_SCOPE, t):
+        operation = re.sub(_KEEP, ' ', operation)  # 「温泉は残して」「keep the hot spring」は、今のままでという言い方で、直しの依頼ではない
+    return bool(re.search(ADD + '|' + _OTHER + '|' + _EN + '|' + _MORE + '|反映して|反映してください', operation)) or removal_requested(t)
 
 
 def _when(t: str) -> When | None:
@@ -279,25 +307,37 @@ def wish_noun(phrase: str) -> str:
     return '' if _WISH_VAGUE.fullmatch(word) else word
 
 
-def _wish_one(word: str, ctx: EditContext, data) -> str | None:
-    """語1つから体験を1つに決める。名前・別名・ローマ字（mentions）、なければ名前・種類の順で、1件に決まるときだけ。
+def _wish_hits(word: str, ctx: EditContext, data, *, short_ok: bool = False) -> list[str]:
+    """語に当たる体験の一覧。名前・別名・ローマ字（mentions）、なければ名前・種類の順。
     説明文では照合しない（「雨水」「熊野神社」「旧西村食堂」のような、ついでに出た語で無関係な体験を入れてしまうため）。"""
     names = mentions(word, data, ctx)
     if names:
-        return names[0]
+        return names[:1]
     w = kana(mention_fold(word)).strip()
-    if len(w) < 2:  # 1字（雨・湖・熊）は他の語の一部に当たりやすい
-        return None
+    if len(w) < 2 and not (short_ok and not w.isascii()):  # 1字（雨・湖・熊）は他の語の一部に当たりやすい。候補を挙げるときだけ、日本語の種類（馬）に限って許す
+        return []
     ascii_word = w.isascii()
-    pattern = re.compile(r'\b' + re.escape(w) + r's?\b') if ascii_word else None
+    pattern = re.compile(r'\b' + re.escape(w) + r'(?:s|ing)?\b') if ascii_word else None
 
     def hit(aid: str) -> bool:
         act = data.activities[aid]
         if pattern:  # 英語名の（運営者名）と大文字の固有名（SEA TO SUMMIT）は、語の意味ではないので見ない
             return bool(pattern.search(re.sub(r'\([^)]*\)|\b[A-Z]{3,}\b', ' ', act.name('en')).lower()))
-        return w in kana(mention_fold(act.name('ja') + ' ' + str(act.raw.get('subcategory') or '')))  # 別名は mentions が見る（道路名の別名に「公園」が入る）
-    found = [aid for aid in data.activities if hit(aid)]
+        searched = str(act.raw.get('subcategory') or '') if len(w) == 1 else act.name('ja') + ' ' + str(act.raw.get('subcategory') or '')  # 1字は種類だけ（酒田・矢島・遊佐町の一字に当てない）
+        return w in kana(mention_fold(searched))  # 別名は mentions が見る（道路名の別名に「公園」が入る）
+    return [aid for aid in data.activities if hit(aid)]
+
+
+def _wish_one(word: str, ctx: EditContext, data) -> str | None:
+    """語1つから体験を1つに決める。1件に決まるときだけ。"""
+    found = _wish_hits(word, ctx, data)
     return found[0] if len(found) == 1 else None
+
+
+def wish_choices(word: str, ctx: EditContext, data) -> list[str]:
+    """1つに決まらない語（カヌー・馬・farm）に当たる体験の候補（2〜5件。多すぎる語は広い言い方なので空）。"""
+    found = _wish_hits(word, ctx, data, short_ok=True)
+    return found if 2 <= len(found) <= 5 else []
 
 
 def wish_activities(word: str, ctx: EditContext, data) -> list[tuple[str, str | None]]:
@@ -399,7 +439,7 @@ def _text_edit(t: str, ctx: EditContext, data) -> EditSpec | None:
             names = [aid for _, aid in wish_activities(noun, ctx, data) if aid] if noun else []
             names = names if len(names) == 1 else []
         return EditSpec(op='replace', target=old_id, with_id=names[0] if names else None, tags=tags)
-    if re.search(r'外して|なしで|やめて|入れなくて(?:いい|よい)|\b(?:remove|drop|skip|take out)\b', t):
+    if removal_requested(t):
         return EditSpec(op='remove', target=target) if target in ctx.shown_ids else None
     if re.search(_MOVE + r'|\bmove\b', t):
         # 「最後に」だけで時間帯の語が無ければ午後（日の終わりの側）に移す。
@@ -469,11 +509,26 @@ def edit_answer(shown: PlanPayload, text: str) -> EditSpec | None:
     word = short_reply(text)
     yes = word in YES
     for i, option in enumerate(q.options):
-        if option.action.kind == 'edit' and (word == option.label.casefold() or (yes and i == 0)):
+        if option.action.kind == 'edit' and (word == option.label.casefold() or (yes and i == 0 and q.key != 'wish')):  # 「どれにしますか？」への「はい」は答えにならない
             value = option.action.value
             assert isinstance(value, str)  # edit の選択肢は EditSpec.dumps() の文字列を持つ
             return EditSpec.loads(value)
-    return None
+    return _named_candidate(q, text) if q.key == 'wish' else None
+
+
+_ASKING = r'[?？]|何|どう|いつ|どこ|なぜ|教えて|\b(?:what|when|where|which|who|why|how|is|are|do|does|can|could|should)\b'
+
+
+def _named_candidate(q, text: str) -> EditSpec | None:
+    """「どれを入れますか？」のあと、候補の名前だけを打ったとき、その候補を入れる選択として読む（問いの形は読まない）。"""
+    from app.catalog.activity_store import get_planning_data
+    t = _norm(text)
+    if re.search(_ASKING, t):
+        return None
+    named = mentions(t, get_planning_data())
+    specs = [EditSpec.loads(o.action.value) for o in q.options if o.action.kind == 'edit' and isinstance(o.action.value, str)]
+    picked = [spec for spec in specs if spec.target in named]
+    return picked[0] if len(picked) == 1 else None
 
 
 def edit_turn_requested(turn: PlanTurn) -> bool:

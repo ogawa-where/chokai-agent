@@ -166,3 +166,10 @@ def test_current_date_uses_jst_and_keeps_fixed_prompt():
     assert current_date_block(turn) == '今日は2026年11月8日（日）（日本時間）'
     assert build_system_prompt() == SYSTEM_PROMPT
     assert '今日は2026年' not in SYSTEM_PROMPT
+
+
+def test_system_prompt_says_a_turn_without_edit_plan_does_not_change_the_plan():
+    """直しでない発話（「温泉はいらないかな？」）に、LLM が「温泉を外します」と答えない（実機 2026-12-17）。"""
+    from app.usecases.prompts.system import SYSTEM_PROMPT
+    assert '`edit_plan` なしのターンは、プランを変えていない' in SYSTEM_PROMPT
+    assert '「〜いらないかな？」は相談' in SYSTEM_PROMPT

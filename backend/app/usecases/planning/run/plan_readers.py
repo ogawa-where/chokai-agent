@@ -16,8 +16,9 @@ from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
 from app.usecases.planning.read.condition_mentions import car_mention, safety_mentions
 from app.usecases.planning.read.date_proposals import proposes_date
 from app.usecases.planning.read.day_shape import day_shape_actions, day_shape_request
-from app.usecases.planning.read.edit_parse import edit_turn_requested, is_plan_question
+from app.usecases.planning.read.edit_parse import edit_turn_requested, is_plan_question, removal_requested
 from app.usecases.planning.read.edit_request import absent_kind_removal, boundary_request, ops_from_text
+from app.usecases.planning.read.edit_restore import restore_request
 from app.usecases.planning.read.preference_mentions import (
     explicit_interest_mentions,
     named_effort,
@@ -67,7 +68,9 @@ def normal_plan_readers(turn: PlanTurn) -> bool:
         return True
     # 計画71 第5周：種類を最後・最初へ置く依頼、プランに無い種類を外す依頼は、関心の語を含んでも好みの経路にしない
     if ((boundary_request(text, get_planning_data()) and any(o.op == 'move' for o in ops_from_text(text, turn)))
-            or absent_kind_removal(text, turn.latest or turn.plan_payload, get_planning_data())):
+            or absent_kind_removal(text, turn.latest or turn.plan_payload, get_planning_data())
+            or restore_request(text, turn.latest or turn.plan_payload, get_planning_data())
+            or (removal_requested(text, get_planning_data()) and any(o.op == 'remove' for o in ops_from_text(text, turn)))):  # 「温泉は要らない」も、好みではなくその体験を外す直し
         return False
     if any((o.op == 'set_lunch' and o.target) or o.kind in ('relaxed', 'one', 'scenic', 'short_walk', 'water_break', 'longer', 'earlier', 'local', 'indoor')
            or (o.op == 'fewer' and '詰め込みすぎ' in text)
