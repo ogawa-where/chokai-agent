@@ -63,3 +63,29 @@ def test_word_with_no_match_is_still_said():
     assert '見つかりませんでした' in result.change_note and result.question is None
 
 
+
+
+@pytest.mark.parametrize('word', ['酒', '島', '町', '社'])
+def test_one_character_words_do_not_match_place_names_or_stray_characters(word):
+    """1字の語は、種類（subcategory）に入っているときだけ候補にする。酒田・矢島・遊佐町のような地名や名前の一部では当てない。"""
+    from edit5_support import shown_plan, turn_for
+
+    from app.usecases.planning.read.edit_parse import wish_choices
+    from app.usecases.planning.read.edit_request import edit_context
+    shown, weather = shown_plan('ja')
+    ctx = edit_context(shown, turn_for(shown, weather, 'x', 'ja'))
+    assert wish_choices(word, ctx, D) == []
+
+
+@pytest.mark.parametrize('word', ['sing', 'king', 'spr', 'a', 's', 'ing'])
+def test_english_endings_s_and_ing_do_not_match_other_words(word):
+    """語尾の s・ing は、その語そのものの変化形にだけ当てる（sing・king・spring の語の一部には当てない）。"""
+    from edit5_support import shown_plan, turn_for
+
+    from app.usecases.planning.read.edit_parse import wish_choices
+    from app.usecases.planning.read.edit_request import edit_context
+    shown, weather = shown_plan('en')
+    ctx = edit_context(shown, turn_for(shown, weather, 'x', 'en'))
+    assert wish_choices(word, ctx, D) == []
+    from app.usecases.planning.read.edit_parse import _wish_one
+    assert _wish_one(word, ctx, D) is None
