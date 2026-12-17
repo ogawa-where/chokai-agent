@@ -35,7 +35,13 @@ from app.usecases.planning.core.plan_view import (
 from app.usecases.planning.core.scoring import base_score, penalty, weighted
 from app.usecases.planning.core.travel import distance_km, origin_minutes, round5, travel_minutes
 from app.usecases.planning.core.turn_args import Applied, EditOutcome, EditSpec, PlanDayArgs, PlanTurn
-from app.usecases.planning.read.edit_parse import mentioned_tags, mentions, removal_requested, resolve_reference
+from app.usecases.planning.read.edit_parse import (
+    mentioned_tags,
+    mentions,
+    narrow_to_kind,
+    removal_requested,
+    resolve_reference,
+)
 from app.usecases.planning.read.edit_request import (
     CLAUSES,
     PlanEditOp,
@@ -48,6 +54,7 @@ from app.usecases.planning.read.edit_request import (
     starts,
     unmatched_wishes,
 )
+from app.usecases.planning.read.kind_words import said_kind
 from app.usecases.planning.run import engine
 from app.usecases.planning.run.edit_check import edit_satisfied, prepare
 from app.usecases.planning.write.change_notes import logistics_note
@@ -300,6 +307,9 @@ class _EditRun:
     guarded: EditOutcome | None = None    # _guard_result
     changed: bool = False                 # _compose_reply（_offer_proposal が書き換えることがある）
     reply: str = ''                       # _compose_reply 以降
+    pristine: bool = False                # _start_run（文の条件が状態を何も変えなかった）
+    lead: str = ''                        # _absent_kind_note（外す対象がもう無い、の文。ほかの操作の返答の前に付ける）
+    absent_kinds: set[str] = field(default_factory=set)   # _absent_kind_note（もう入っていない種類・名前を外す操作。_apply_op は何もしない）
     recent: list[str] = field(default_factory=list)   # _propose_addition
     lunch_failure: str | None = None      # _lunch_failure_reply
     time_ack: str | None = None           # _time_ack_reply
@@ -349,7 +359,8 @@ def _start_run(ops, turn, settings, user_text) -> _EditRun:
     scoped_replace = any(o.op == 'replace' and o.when for o in ops)
     prev = turn.prev_assistant
     consent = (('移しましょうか？' in prev or 'Shall I move it to the evening?' in prev) and bool(re.search(r'はい|yes', text, re.I))) or late_consent(text) or any(o.op in ('extend_evening', 'set_end') for o in ops)
-    return _EditRun(turn=turn, settings=settings, text=text, shown=shown, data=data, now=now, weather=weather, lang=turn.lang,
+    pristine = st == turn.current_state()
+    return _EditRun(turn=turn, settings=settings, text=text, shown=shown, data=data, now=now, weather=weather, lang=turn.lang, pristine=pristine,
                     read_ops=read_ops, ops=ops, old=old, lunch=next((s.lunch for s in shown.slots if s.lunch and s.lunch.spot_id), None),
                     scoped_replace=scoped_replace, consent=consent, st=st,
                     included={a: row.slot if scoped_replace and row.slot in ('morning', 'afternoon') else 'any' for a, row in old.items()},
@@ -398,7 +409,7 @@ def _already_in_plan(run: _EditRun) -> PlanPayload | None:
 
 def _unresolved_wish_only(run: _EditRun) -> PlanPayload | None:
     """「神社を入れて」「カヌーを入れて」で、語に当たる体験が無い・複数あるために操作が1つも読めなかったとき、そのことだけを答える
-    （無ければ聞き返す）。語から離れた体験を入れない。"""
+    （無ければ聞き返す）。語から離れた体験を入れない。1つに決まった体験が季節外・予約締切などで入らないときは、その理由と代わりの案を言う。"""
     if run.read_ops:
         return None
     wishes = unmatched_wishes(run.text, [], run.turn, run.shown, run.data, alone=True)
@@ -409,11 +420,27 @@ def _unresolved_wish_only(run: _EditRun) -> PlanPayload | None:
         elif kind == 'ask':
             sentence, question = _which_question(value, run.data, run.lang, PlanContext.build(run.data, run.shown.plan_state, run.now, run.weather), set(activities(run.shown)), rain=run.shown.mode == 'rain')
             texts.append(sentence)
+    blocked: list[str] = []
+    ops = [PlanEditOp(op='add', target=v) for k, v in wishes if k == 'wished']
+    texts.extend(_blocked_add_notes(ops, run.shown, run.turn, run.data, run.now, blocked_ids=blocked))
     if not texts:
+        if ops and len(ops) == len(wishes):  # 「add a horse riding」：入れたい体験が1つに決まり、入れられるなら、その追加として進める
+            run.ops = run.read_ops = ops
         return None
+    if blocked and question is None:
+        offer, question = _alternatives_offer(blocked[0], run.shown, run.turn, run.data, run.now)
+        texts.extend([offer] if offer else [])
     result = _unchanged_record(run, (' ' if run.lang == 'en' else '').join(texts))
     result.question = question
     return result
+
+
+def _ask_what_to_change(run: _EditRun) -> PlanPayload | None:
+    """文からも LLM の操作からも、変える操作が1つも読めない（条件も変わらない）ときは、どこを変えたいかを聞く（無関係な体験を外す案を出さない）。"""
+    markers = bool(run.ops) and all(o.op == 'replace' and o.kind in ('vague', 'ask', 'offer', 'absent') for o in run.ops)  # 聞き返しの段（chat_turn/edit_asks）が答えなかったときの備え
+    if (run.ops and not markers) or not run.pristine:
+        return None
+    return _unchanged_record(run, t('edit.ask_change', run.lang))
 
 
 def _lunch_shortcuts(run: _EditRun) -> PlanPayload | None:
@@ -449,19 +476,27 @@ def _resolve(run: _EditRun, value, allow_kind=False):
     if not names and allow_kind:
         tags = mentioned_tags(value)
         if tags:
-            return next((a for a in old if {data.activities[a].primary_tag, data.activities[a].secondary_tag} & set(tags)), None)
+            same = [a for a in old if {data.activities[a].primary_tag, data.activities[a].secondary_tag} & set(tags)]
+            return next(iter(narrow_to_kind(value, tags, same, data)), None)  # 海・神社は、語に当たる体験だけ
     return names[0] if names else resolve_reference(value, run.ctx, data) if re.search(r'そこ|there|that|it', value) else None
 
 
 def _absent_kind_note(run: _EditRun) -> PlanPayload | None:
-    """端に寄せる種類の依頼で、その種類がもう入っていないとき。"""
+    """外す体験（種類・名前）が、もうプランに入っていないとき、そう言う（ほかの操作が無ければ、それだけを返す）。端に寄せる種類の依頼で、その種類がもう入っていないときも。"""
     # 種類を端に寄せる依頼は、同種が複数あっても端の実際の場所を先に確認する。
     gone = absent_kind_removal(run.text, run.shown, run.data)
-    if gone and any(o.op == 'remove' and o.kind and not o.target for o in run.ops):
-        names = [_TAG_NAMES[x][1 if run.lang == 'en' else 0] for x in gone]
-        kind_name = (' / '.join(names)) if run.lang == 'en' else '・'.join(names)
-        note = f'There is no {kind_name} stop in the plan now, so nothing to remove.' if run.lang == 'en' else f'{kind_name}はもう入っていません。'
+    marked = next((o.kind[7:] for o in run.ops if o.op == 'remove' and o.kind and o.kind.startswith('absent:') and not o.target), None)
+    if not ((gone and any(o.op == 'remove' and o.kind and not o.target for o in run.ops)) or marked):
+        return None
+    if marked:
+        word = marked
+    else:
+        word = (' / ' if run.lang == 'en' else '・').join([said] if (said := said_kind(run.text)) else [_TAG_NAMES[x][1 if run.lang == 'en' else 0] for x in gone or ()])  # 海・神社は言った語のまま
+    note = t('edit.absent', run.lang, word=word)
+    absent = {o.kind for o in run.ops if o.op == 'remove' and o.kind and not o.target}
+    if absent == {o.kind for o in run.ops}:
         return _unchanged_record(run, note)
+    run.lead, run.absent_kinds = note, absent  # 入れる側などの操作は、そのまま実行する
     return None
 
 
@@ -716,6 +751,9 @@ def _lunch_op(run: _EditRun, op) -> None:
     if op.target and op.target != 'packed' and not spot:
         run.failures.append({'op': op.op, 'reason': 'unresolved_lunch'})
         return
+    if spot and lunch and spot == lunch.spot_id and op.target != 'L':  # お昼をもうその場所にしている：組み直さず（体験の並びを動かさず）、そう言う
+        run.already_notes.append(t('edit.lunch_already', run.lang, name=lunch.name))
+        return
     if op.target == 'packed':
         st.day.lunch_packed = True
         st.day.lunch_spot = None
@@ -779,6 +817,8 @@ def _commit_spec(run: _EditRun, op, spec) -> None:
 
 def _apply_op(run: _EditRun, op) -> None:
     """操作を 1 つ読み、組み直す内容（specs）・成立した操作（valid）・失敗（failures）・「もうそうなっている」の文へ振り分ける。"""
+    if op.op == 'remove' and not op.target and op.kind in run.absent_kinds:
+        return
     tags = [x for x in (op.kind or '').split(',') if x in _TAG_KINDS] or mentioned_tags(op.kind or '')
     target = _resolve(run, op.target, allow_kind=True)
     if op.op in ('add', 'replace') and (op.kind in _FACILITY_KINDS or (op.kind and re.search(r'屋内|室内|\bindoor(?:s)?\b', op.kind, re.I))):
@@ -1031,7 +1071,8 @@ def _verify_specs(run: _EditRun) -> None:
 def _guard_result(run: _EditRun) -> None:
     """成立済みの行程を失敗した組み直しで置き換えない。地域が変わる・組めないときは表示中の行程のままにする。"""
     shown = run.shown
-    run.guarded = guard_rebuild(shown, run.result, run.st, run.now, run.weather, run.data, run.lang, allowed_removals=run.requested_removals | run.time_removals)
+    run.guarded = guard_rebuild(shown, run.result, run.st, run.now, run.weather, run.data, run.lang, allowed_removals=run.requested_removals | run.time_removals,
+                                timed=bool(run.time_notes) or any(o.op in _TIME_OPS for o in run.ops))
     if run.guarded:
         run.result = run.guarded.payload
         run.refusal_text = run.guarded.text
@@ -1208,16 +1249,16 @@ def _offer_removal(run: _EditRun) -> None:
     """何も変えられないとき、実際に成立した最小の削除案を一つ示す。時刻の変更には削除の案を出さない。"""
     result, shown, old, data, lang, st = run.result, run.shown, run.old, run.data, run.lang, run.st
     # 時刻の変更には削除の案を出さない（計画52 task15：入らなければ新しい時間で組み直す）。
-    if not run.changed and result.question and all(x.action.kind == 'skip_question' for x in result.question.options) and len(old) > 1 and not any(f['reason'] == 'no_shorter' for f in run.failures) and not any(o.op in ('more', 'add') for o in run.valid) and not run.time_notes and not any(o.op in ('set_start', 'set_end') for o in run.ops):
-        # 何も変えられないときも、実際に成立した最小の削除案を一つ示す。
+    # 頼みと関係のない体験を外す案は出さない：替える・移す頼みが成り立たなかったときだけ、その体験自体を外す案を出す。
+    if not run.changed and result.question and all(x.action.kind == 'skip_question' for x in result.question.options) and len(old) > 1 and not any(f['reason'] == 'no_shorter' for f in run.failures) and not run.time_notes and not any(o.op in ('set_start', 'set_end') for o in run.ops):
         protected = set(st.pinned.values()) | set(st.day.edit_protected or [])
-        for aid in reversed(old):
+        for aid in dict.fromkeys(o.target for o in run.valid if o.op in ('replace', 'move') and o.target in old):
             if aid in protected:
                 continue
             alternative = EditSpec(op='remove', target=aid)
             candidate = engine.plan(prepare(alternative, shown.plan_state, shown, data), run.now, run.weather, data=data, lang=lang)
             if edit_satisfied(alternative, shown, candidate, data):
-                result.question.options.insert(0, QuestionOption(label=('Remove ' + title(old[aid], data, lang)) if lang == 'en' else title(old[aid], data, lang) + 'を外す', action=PlanAction(kind='edit', value=alternative.dumps())))
+                result.question.options.insert(0, QuestionOption(label=t('edit.remove_pick', lang, name=title(old[aid], data, lang)), action=PlanAction(kind='edit', value=alternative.dumps())))
                 break
 
 
@@ -1552,6 +1593,8 @@ def _refusal_reasons(run: _EditRun) -> None:
 def _record_result(run: _EditRun) -> PlanPayload:
     """結果を edit_result・編集の履歴・turn に記録して返す。"""
     result, valid, failures, ops = run.result, run.valid, run.failures, run.ops
+    if run.lead:  # 外す対象がもう無い、の文を、実行したほかの操作の返答の前に付ける（記録の reply にも入れる）
+        run.reply = run.lead + (' ' if run.lang == 'en' else '') + run.reply
     failed = {f['op'] for f in failures}
     applied_ops = [o.op for o in valid if o.op not in failed] if run.changed else []
     if run.changed:
@@ -1591,6 +1634,7 @@ _STAGES = (
     _init_edit_state,
     _absent_kind_note,     # 返す：端に寄せる種類がもう入っていない
     _boundary_note,        # 返す：端がもうその種類
+    _ask_what_to_change,   # 返す：変える操作が1つも読めない
     # 組む：操作を読み、まとめて一度だけ組む
     _apply_ops,            # 操作を 1 つずつ読む（specs・valid・failures・時刻の条件）
     _retry_with_readers,   # 返す：成立した操作が無ければ、文から読んだ操作でやり直した結果
@@ -1709,7 +1753,7 @@ def plan_context_block(payload: PlanPayload, state: PlanState, data, *, now, wea
     return '\n'.join(lines)[:1400 if en else 700]
 
 
-def _blocked_add_notes(ops, result, turn, data, now, wished: Collection[str] = ()) -> list[str]:
+def _blocked_add_notes(ops, result, turn, data, now, wished: Collection[str] = (), blocked_ids: list[str] | None = None) -> list[str]:
     """名指しで入れたかった体験（add の target）が入らなかったとき、その理由の文。判定で入れられないなら理由、
     「◯◯を入れて」から決めた体験（wished）なら、時間・移動の条件に収まらなかったこと。返答がもうその体験の名前を言っているなら足さない。"""
     from app.usecases.planning.write.render import unavailable_reason
@@ -1722,10 +1766,37 @@ def _blocked_add_notes(ops, result, turn, data, now, wished: Collection[str] = (
             continue
         ev = evaluate(act, ctx, rain_mode=result.mode == 'rain')
         if ev.block:
+            if blocked_ids is not None:
+                blocked_ids.append(act.id)
             notes.append(t('edit.add_blocked', turn.lang, title=act.name(turn.lang), reason=unavailable_reason(ctx, act, ev, turn.lang)))
         elif act.id in wished:
             notes.append(t('edit.add_no_fit', turn.lang, title=act.name(turn.lang)))
     return notes
+
+
+def _alternatives_offer(blocked_id: str, result, turn, data, now) -> tuple[str, Question | None]:
+    """入れたかった体験が入らなかったとき、同じ種類（subcategory）かタグで、今日実際に入れられるものを案として出す（プランには足さない）。
+    判定で入れられ、足したプランが条件に収まると確かめたものだけ。無ければ出さない。"""
+    want = data.activities[blocked_id]
+    sub = str(want.raw.get('subcategory') or '')
+    state = result.plan_state
+    ctx = PlanContext.build(data, state, now, turn.weather)
+    skip = set(activities(result)) | {blocked_id} | {d.id for d in state.dismissed}
+    pool = [a for a in data.activities.values() if a.id not in skip and evaluate(a, ctx, rain_mode=result.mode == 'rain').block is None
+            and ((sub and a.raw.get('subcategory') == sub) or want.primary_tag == a.primary_tag)]
+    pool.sort(key=lambda a: (not (sub and a.raw.get('subcategory') == sub), -weighted(base_score(a, ctx), 0)))
+    fits = []
+    for a in pool[:8]:
+        spec = EditSpec(op='add', target=a.id)
+        if edit_satisfied(spec, result, engine.plan(prepare(spec, state, result, data), now, turn.weather, data=data, lang=turn.lang), data):
+            fits.append(a)
+    if not fits:
+        return '', None
+    names = [a.name(turn.lang) for a in fits[:3]]
+    listed = ', '.join(f'“{n}”' for n in names) if turn.lang == 'en' else '・'.join(f'「{n}」' for n in names)
+    options = [QuestionOption(label=t('edit.wish_pick', turn.lang, name=n), action=PlanAction(kind='edit', value=EditSpec(op='add', target=a.id).dumps()))
+               for a, n in zip(fits, names, strict=False)]
+    return t('edit.alt_offer', turn.lang, names=listed), Question(kind='edit', key='wish', text='', free_text=False, options=options)
 
 
 def _which_question(value: str, data, lang: str, ctx: PlanContext, placed: Collection[str], *, rain: bool = False) -> tuple[str, Question | None]:
@@ -1766,7 +1837,8 @@ def _say_what_was_dropped(ops, result, turn, shown, data, text) -> None:
     asked = {o.target for o in ops if o.op == 'add'}
     # 決めた体験の追加が操作に無い（言い方が読み取れなかった）ときも、入ったか確かめて、入っていなければ言う
     replaced_with = {a for o in ops if o.op == 'replace' and o.with_ and (a := o.with_ if o.with_ in data.activities else next(iter(mentions(o.with_, data)), None))}  # 「A を B に替えて」の B も、入らなかった理由を言う
-    notes = _blocked_add_notes([*ops, *(PlanEditOp(op='add', target=w) for w in sorted((wished | replaced_with) - asked))], result, turn, data, now, wished)
+    blocked: list[str] = []
+    notes = _blocked_add_notes([*ops, *(PlanEditOp(op='add', target=w) for w in sorted((wished | replaced_with) - asked))], result, turn, data, now, wished, blocked)
     (after if record['changed'] else before).extend(notes)
     for kind, w in wishes:
         if kind == 'missing':
@@ -1776,6 +1848,9 @@ def _say_what_was_dropped(ops, result, turn, shown, data, text) -> None:
         elif kind == 'ask':
             sentence, result.question = _which_question(w, data, turn.lang, PlanContext.build(data, result.plan_state, now, turn.weather), set(activities(result)), rain=result.mode == 'rain')
             after.append(sentence)
+    if blocked and result.question is None and (after or before) and result.change_note:
+        offer, result.question = _alternatives_offer(blocked[0], result, turn, data, now)
+        after.append(offer) if offer else None
     if not (after or before) or not result.change_note:
         return
     glue = ' ' if en else ''
@@ -2028,7 +2103,7 @@ def run_edit(spec, state, shown, now, weather, data, lang='ja'):
     return EditOutcome(status, payload, text, reason, options)
 
 
-def guard_rebuild(shown, candidate, state, now, weather, data, lang='ja', *, allow_reset=False, allowed_removals=()):
+def guard_rebuild(shown, candidate, state, now, weather, data, lang='ja', *, allow_reset=False, allowed_removals=(), timed=True):
     """成立済みの行程は、失敗した試し組みで置き換えない。代案は計画39の検証を通す。"""
     if allow_reset or shown is None or shown.status != 'ok' or candidate.status not in ('ok', 'no_plan', 'day_over'):
         return None
@@ -2045,8 +2120,9 @@ def guard_rebuild(shown, candidate, state, now, weather, data, lang='ja', *, all
         reason = ('There is not enough time left for this itinerary.' if lang == 'en'
                   else 'この行程を回る時間が足りません。')
     else:
-        reason = ('No experiences fit the requested time and conditions.' if lang == 'en'
-                  else '指定の時間と条件では体験を組めません。')
+        # 時刻を言われていないのに「指定の時間」と言わない
+        reason = (f'No experiences fit the {"requested" if timed else "current"} time and conditions.' if lang == 'en'
+                  else ('指定' if timed else '今') + 'の時間と条件では体験を組めません。')
     # 代案だけ探索し、成立した操作と質問を借りる。候補の行程は採用しない。
     outcome = run_edit(EditSpec(op='add_one'), state, shown, now, weather, data, lang)
     payload = shown.model_copy(deep=True)

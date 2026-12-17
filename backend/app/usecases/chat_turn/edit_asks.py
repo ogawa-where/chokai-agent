@@ -1,0 +1,75 @@
+"""LLM を呼ばずに、プランを変えない確認・聞き返しだけを返す段（質問の形の「外す」の確認）。
+LLM の自由文に任せると、変えていないのに「外しますね」と答えることがあった。"""
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+
+from app.catalog.activity_store import get_planning_data
+from app.clients import jma_client
+from app.schemas.chat import TokenEvent
+from app.schemas.plan import PlanPayload
+from app.usecases.chat_turn.context import TurnContext, assistant_texts
+from app.usecases.chat_turn.events import done_event, sse_event
+from app.usecases.edit_request import edit_requested
+from app.usecases.planning.read import edit_request as edit_read
+from app.usecases.planning.read.edit_remove import consulting_removal
+from app.usecases.planning.run import edit_asks
+from app.usecases.question_writer import plan_event_data
+
+
+def _answer(payload: PlanPayload) -> list[dict]:
+    """プラン（変えていない）と、返す文と、終わりのイベント。"""
+    return [{'event': 'plan', 'data': plan_event_data(payload)}, sse_event('token', TokenEvent(text=payload.change_note or '')), done_event()]
+
+
+async def confirm_removal(ctx: TurnContext) -> AsyncIterator[dict]:
+    """「温泉はいらないかな？」のような質問の形の「外す」に、「◯◯を外しますか？」と確認する。"""
+    turn = ctx.turn
+    if not consulting_removal(turn.user_text):
+        return
+    shown = turn.latest or turn.plan_payload
+    placed = {s.activity_id for s in shown.slots} if shown else set()
+    # 文から操作が読めて実行される直しは、確認せず直す（プランに無い体験を外す操作は、直しではなく「入っていません」と言う）
+    if edit_requested(turn) and any(not (o.op == 'remove' and o.target and o.target not in placed) for o in edit_read.ops_from_text(turn.user_text, turn)):
+        return
+    payload = edit_asks.removal_confirmation(turn, get_planning_data(ctx.settings))
+    if payload is not None:
+        for event in _answer(payload):
+            yield event
+
+
+async def apply_lunch_place(ctx: TurnContext) -> AsyncIterator[dict]:
+    """「お昼は道の駅でとりたいな」を、お昼の場所の指定として直す（地元の味の好みにしない）。"""
+    turn, data = ctx.turn, get_planning_data(ctx.settings)
+    if not edit_asks.wants_lunch_place(turn, data):
+        return
+    if turn.weather is None:
+        turn.weather = await jma_client.fetch_weather_context(settings=ctx.settings)
+    payload = edit_asks.lunch_place_reply(turn, data, ctx.settings)
+    if payload is not None:
+        for event in _answer(payload):
+            yield event
+
+
+async def leave_as_is(ctx: TurnContext) -> AsyncIterator[dict]:
+    """「温泉は外さなくていいよ」に、そのままにすると返す（LLM に任せると、外す案を勧めた）。"""
+    payload = edit_asks.keep_as_is(ctx.turn, get_planning_data(ctx.settings))
+    if payload is not None:
+        for event in _answer(payload):
+            yield event
+
+
+async def ask_what_to_change(ctx: TurnContext) -> AsyncIterator[dict]:
+    """「別のものにして」「入れ替えたいんだけど」「いい感じにして」に、どれを替えるか・どこを変えたいかを聞く（「反映します」と言って何もしない返答にしない）。"""
+    turn = ctx.turn
+    if not turn.prev_assistant:  # 履歴を読む前の段なので、直前の返答を自分で取る（「別のものにして」の対象を、直前の話題から決める）
+        turn.prev_assistant = next(iter(reversed(assistant_texts(ctx.messages))), '')
+    kind = edit_asks.unaimed_kind(turn)
+    if kind is None:
+        return
+    if kind in ('ask', 'offer') and turn.weather is None:  # 替え先の候補を確かめるときだけ天気が要る
+        turn.weather = await jma_client.fetch_weather_context(settings=ctx.settings)
+    payload = edit_asks.unaimed_reply(turn, get_planning_data(ctx.settings))
+    if payload is not None:
+        for event in _answer(payload):
+            yield event

@@ -12,7 +12,7 @@ from typing import Any
 
 from app.core.settings import Settings, get_settings
 from app.schemas.plan import PlanPayload, PlanState
-from app.usecases.chat_turn import dialogue_replies, intent, rule_answers
+from app.usecases.chat_turn import dialogue_replies, edit_asks, intent, rule_answers
 from app.usecases.chat_turn.agent_run import start_agent_run, stream_agent_events
 from app.usecases.chat_turn.context import TurnContext, history_char_count, last_user_text
 from app.usecases.chat_turn.finalize import finish_turn
@@ -46,6 +46,8 @@ Step = Prepare | Notice | Reply
 
 # コードだけで返せる経路の順序（上から順に走る。Reply が答えたらそこで終わる）
 ROUTE: tuple[Step, ...] = (
+    # プランを変えない確認と、お昼の場所の指定（LLM の意図判定・自由文より前に、決まった文で返す）
+    Reply((edit_asks.confirm_removal, edit_asks.leave_as_is, edit_asks.apply_lunch_place, edit_asks.ask_what_to_change)),
     Notice(intent.judge_intent),
     Reply((rule_answers.adopt_preferences,)),
     Prepare(intent.settle_question_mode),
