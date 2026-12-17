@@ -834,6 +834,53 @@ describe("プランを見るの開閉と会話のスクロール（実機 2026-1
     await waitFor(() => expect(screen.queryByTestId("plan-overlay")).toBeNull());
     expect(container.scrollTop).toBe(300);
   });
+
+  it("開いている間に会話が増えたら、閉じても開く前の位置で上書きしない", async () => {
+    setDesktop(false);
+    const { onSend } = await startPlan(OK);
+    const container = screen.getByTestId("chat-scroll-container");
+    Object.defineProperty(container, "scrollHeight", { value: 2000, configurable: true });
+    Object.defineProperty(container, "clientHeight", { value: 600, configurable: true });
+    container.scrollTop = 300;
+    fireEvent.click(screen.getByTestId("plan-summary-open"));
+    await screen.findByTestId("plan-overlay");
+    const count = screen.getAllByTestId(/^chat-message-/).length;
+    fireEvent.change(getChatInput(), { target: { value: "もう一つ" } });
+    fireEvent.click(getChatSend());
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getAllByTestId(/^chat-message-/).length).toBeGreaterThan(count));
+    container.scrollTop = 900; // 会話が増えて useChatScroll が決めた位置
+    await screen.findByTestId("plan-overlay", {}, { timeout: 5000 });
+    const decided = container.scrollTop; // 開く前（300）には戻さず、この位置のまま
+    fireEvent.click(screen.getByTestId("plan-overlay-back"));
+    await waitFor(() => expect(screen.queryByTestId("plan-overlay")).toBeNull());
+    expect(decided).not.toBe(300);
+    expect(container.scrollTop).toBe(decided);
+  });
+
+  it("開いたままシートを閉じる会話の切り替えでは、古い位置を新しい会話へ復元しない", async () => {
+    setDesktop(false);
+    const newConversation = vi.fn().mockResolvedValue({
+      conversation: { id: 9, title: "新しい相談", started_at: "", last_at: "" },
+      messages: [], plan: null, snapshot_id: null,
+    });
+    render(<ChatScreen onSend={sendWithPlan(OK)} postPlan={vi.fn()} newConversation={newConversation} />);
+    fireEvent.change(getChatInput(), { target: { value: "今度の日曜、子どもと" } });
+    fireEvent.click(getChatSend());
+    await screen.findByTestId("chat-plan-block");
+    await screen.findByTestId("chat-message-assistant", {}, { timeout: 3000 });
+    const container = screen.getByTestId("chat-scroll-container");
+    container.scrollTop = 300;
+    fireEvent.click(screen.getByTestId("plan-summary-open"));
+    await screen.findByTestId("plan-overlay");
+    container.scrollTop = 0;
+    fireEvent.click(screen.getByTestId("sidebar-menu"));
+    fireEvent.click(await screen.findByTestId("sidebar-new"));
+    await waitFor(() => expect(newConversation).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByTestId("plan-overlay")).toBeNull());
+    await new Promise((r) => requestAnimationFrame(() => r(null)));
+    expect(container.scrollTop).toBe(0);
+  });
 });
 
 it("要約は体験を順番に箇条書きにし、枠と開始時刻を出さない", () => {
