@@ -223,7 +223,5 @@ def season_hint(text: str, today: Date, data, lang: str) -> dict | None:
         window = _season(act, lang, (period.start, period.end))
         rows.append((not peak, window is None, act.id, {"name": act.name(lang), "period": window or ("all year" if lang == "en" else "通年")}))
     rows.sort(key=lambda r: r[:3])
-    when = "{y}年{m}月{d}日".format if lang != "en" else "{y}-{m:02d}-{d:02d}".format
-    first, last = (when(y=x.year, m=x.month, d=x.day) for x in (period.start, period.end))
-    return {"when": f"{first}〜{last}" if lang != "en" else f"{first} to {last}", "experiences": [r[3] for r in rows[:MAX_SEASON_ROWS]], "more": max(0, len(rows) - MAX_SEASON_ROWS),
-            "note": "資料の例年の期間。今日より前の日付の催しは挙げない。ここに無い体験は見どころとして挙げない"}
+    return {"when": period.label, "experiences": [r[3] for r in rows[:MAX_SEASON_ROWS]], "more": max(0, len(rows) - MAX_SEASON_ROWS),
+            "note": "資料の例年の期間。ここに無い体験はその時期の見どころとして挙げない"}
