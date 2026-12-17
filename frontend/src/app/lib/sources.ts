@@ -17,7 +17,7 @@ export function splitInlineSources(text: string): { body: string; sources: strin
   };
   // One combined pass preserves first-seen order across both citation forms.
   // Inline headings may contain one nested pair of Japanese or ASCII parentheses.
-  const pattern = /^[ \t]*(?:[-+*][ \t]+)?(?:\*\*)?(?:出典[:：]|sources?:)(?:\*\*)?[ \t]*([^\n]*)(?:\n|$)|[（(]\s*(?:\*\*)?(?:出典|sources?)(?:\*\*)?[:：](?:\*\*)?\s*((?:[^（）()\uE000]|（[^（）\uE000]*）|\([^()\uE000]*\))*)(?:[）)]|$)/gim;
+  const pattern = /^[ \t]*(?:[-+*][ \t]+)?(?:\*\*)?(?:出典|sources?)(?:\*\*)?[:：](?:\*\*)?[ \t]*([^\n]*)(?:\n|$)|[（(]\s*(?:\*\*)?(?:出典|sources?)(?:\*\*)?[:：](?:\*\*)?\s*((?:[^（）()\uE000]|（[^（）\uE000]*）|\([^()\uE000]*\))*)(?:[）)]|$)/gim;
   let changed = false;
   let body = protectedText.replace(pattern, (match, line: string | undefined, inline: string | undefined) => {
     changed = true;
