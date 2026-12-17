@@ -173,7 +173,7 @@ def test_chat_reply_announces_changed_peak_without_repeating(lang):
     assert sentence not in chat_plan_text(p, repeat, None)
     previous.slots = [s for s in previous.slots if s.activity_id not in {aid for aid, _ in signature(p, D)}]
     assert sentence not in chat_plan_text(p, repeat, None)  # 出発・交通・人数の変更だけなら、見ごろの話は足さない
-    previous.plan_state.focus = None  # 見る場所の希望を変えた発話なら伝える
+    previous.plan_state.focus = 'ACT-0605'  # 見る場所の希望を変えた発話なら伝える
     assert sentence in chat_plan_text(p, repeat, None)
 
 
