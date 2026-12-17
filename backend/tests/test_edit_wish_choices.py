@@ -1,0 +1,65 @@
+"""種類の語（神社・海）は語に当たる体験だけを入れ、候補が複数ある語（カヌー・馬・farm）は聞き返す（プランの編集に残っていた粗 2・3）。"""
+import pytest
+from edit5_support import D, acts, run
+
+from app.usecases.planning.core.turn_args import EditSpec
+
+# --- 2. 種類の語は、語に当たる体験だけ -----------------------------------------------------------
+
+def test_shrine_word_adds_the_shrine_not_another_history_place():
+    ops, _, _ = run('神社を入れて', 'ja')
+    assert [(o.op, o.target) for o in ops] == [('add', 'ACT-0802')]
+    ops, result, _ = run('温泉を外して神社を入れて', 'ja')
+    assert [(o.op, o.target) for o in ops] == [('remove', 'ACT-1001'), ('add', 'ACT-0802')]
+    assert 'ACT-0809' not in acts(result)
+    ops, _, _ = run('add a shrine', 'en')
+    assert [(o.op, o.target) for o in ops] == [('add', 'ACT-0802')]
+
+
+@pytest.mark.parametrize('text,lang', [('海に関するものを入れて', 'ja'), ('温泉を外して海に関するものを入れて', 'ja'), ('add something about the sea', 'en')])
+def test_sea_word_does_not_bring_a_river_experience(text, lang):
+    ops, result, _ = run(text, lang)
+    assert not any(o.op in ('more', 'add') for o in ops) and 'ACT-0905' not in acts(result)
+    assert [o.action.value for o in result.question.options] == [EditSpec(op='add', target=a).dumps() for a in ('ACT-0306', 'ACT-0307', 'ACT-0308')]
+
+
+def test_broad_words_still_pick_by_the_tag():
+    for text in ('温泉を入れて', '温泉を外して水に関するものを入れて', '自然体験を入れて'):
+        ops, _, _ = run(text, 'ja')
+        assert any(o.op == 'more' for o in ops), text
+
+
+
+# --- 3. 候補が複数ある語は聞き返す ---------------------------------------------------------------
+
+@pytest.mark.parametrize('text,lang,word,ids', [
+    ('カヌーを入れて', 'ja', 'カヌー', ['ACT-0301', 'ACT-0303', 'ACT-0304']),
+    ('温泉を外してカヌーを入れて', 'ja', 'カヌー', ['ACT-0301', 'ACT-0303', 'ACT-0304']),
+    ('温泉を外して馬を入れて', 'ja', '馬', ['ACT-0702', 'ACT-0703']),
+    ('remove the hot spring and add a canoe', 'en', 'canoe', ['ACT-0301', 'ACT-0303', 'ACT-0304']),
+    ('remove the hot spring and add farm', 'en', 'farm', ['ACT-0701', 'ACT-0704', 'ACT-0705']),
+])
+def test_a_word_with_several_candidates_asks_which(text, lang, word, ids):
+    _, result, _ = run(text, lang)
+    note = result.change_note
+    assert word in note and ('見つかりませんでした' not in note and "couldn't find" not in note)
+    assert ('どれを入れますか' if lang == 'ja' else 'Which one should I add') in note
+    names = [D.activities[a].name(lang) for a in ids]
+    assert all(n in note for n in names)
+    q = result.question
+    assert q.kind == 'edit' and q.key == 'wish'
+    assert [EditSpec.loads(o.action.value).target for o in q.options] == ids and all(o.action.kind == 'edit' for o in q.options)
+    assert 'ACT-1001' in acts(result) if text.startswith('カヌー') else 'ACT-1001' not in acts(result)
+
+
+def test_yes_is_not_an_answer_to_which_one():
+    from app.usecases.planning.read.edit_parse import edit_answer
+    _, result, _ = run('カヌーを入れて', 'ja')
+    assert edit_answer(result, 'はい') is None
+
+
+def test_word_with_no_match_is_still_said():
+    _, result, _ = run('温泉を外してクレープ屋を入れて', 'ja')
+    assert '見つかりませんでした' in result.change_note and result.question is None
+
+
