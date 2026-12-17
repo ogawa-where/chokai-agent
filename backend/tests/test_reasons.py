@@ -88,7 +88,7 @@ def test_secondary_table(lang, conditions, changes, start, mode, code):
         'afternoon': ('歩いたあとの午後の締めに', 'An afternoon finish after walking'),
         'morning': ('午前の明るいうちに', 'In the morning daylight'),
         'accessibility': ('段差が少ない道です', 'A route with few steps'),
-        'duration': ('所要30〜45分で、行程に収まるので', 'Fits the itinerary in 30–45 min'),
+        'duration': ('所要30〜45分で、行程に収まるので選びました', 'Fits the itinerary in 30–45 min'),
     }
     if code == 'rain' and changes.get('weather') == 2:
         expected['rain'] = ('雨でも短い散策で済みます', 'Only a short walk in the rain')
@@ -226,7 +226,7 @@ def test_llm_inferred_change_plus_explicit_cue_is_confirmed_and_quoted():
     out = apply_args(args, state(DAY), '明日、滝の近くで', DAY, D)
     ctx = PlanContext.build(D, out.state, NOW, fair(DAY))
     a = replace(D.activities['ACT-0214'], primary_tag='water', secondary_tag=None, season_tags=())
-    assert reason_for(Item(act=a, start=2, span=1), ctx, 'fair').clauses[0] == '滝・湧水・海に関心がありそうなので'  # 一語は引かない
+    assert reason_for(Item(act=a, start=2, span=1), ctx, 'fair').clauses[0] == '滝・湧水・海に関心がありそうなので選びました'  # 一語は引かない
     out = apply_args(PlanDayArgs(), state(DAY), '明日、子どもと滝を見たい', DAY, D)  # 「見たい」は願望：推定の重みで観測し、言葉は残す
     w = out.state.interests['water']
     assert w.status == 'inferred' and w.n == 0.5 and w.mean == 2 and w.evidence == '子どもと滝を見たい'
