@@ -321,3 +321,20 @@ def test_adding_a_waterfall_after_removing_the_hot_spring_is_read_as_before():
     from edit5_support import run
     _, result, _ = run('温泉を外して滝を入れて', 'ja')
     assert result.question is None or all('滝' not in o.label for o in result.question.options)
+
+
+@pytest.mark.asyncio
+async def test_asking_twice_with_an_offer_keeps_saying_the_offer():
+    """案（ボタン）を添えた聞き返しを同じ頼みで繰り返しても、案を言う文のまま（「行程はこのままです」に言い換えて、ボタンの説明を消さない）。"""
+    from edit8_support import chat_plan, turn_of
+
+    from app.usecases.chat_turn.plan_narration import chat_plan_text
+    shown, weather = base_plan()
+    first = await chat_plan('もう少し詰め込みたい', shown, weather)
+    assert first.question is not None and any(o.action.kind == 'edit' for o in first.question.options)
+    turn = turn_of(first, weather, 'もう少し詰め込みたい')
+    turn.prev_assistant = first.change_note
+    turn.recent_assistant = [first.change_note]
+    again = await chat_plan('もう少し詰め込みたい', first, weather)
+    text = chat_plan_text(again, turn, None)
+    assert '替え' in text and '行程はこのままです' not in text, text
