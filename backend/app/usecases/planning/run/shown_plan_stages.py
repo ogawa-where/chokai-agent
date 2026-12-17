@@ -39,9 +39,9 @@ from app.usecases.planning.read.edit_request import edit_context as edit_context
 from app.usecases.planning.read.matching import evidence_ok
 from app.usecases.planning.read.preference_mentions import named_effort
 from app.usecases.planning.read.request_kind import (
-    NO,
     YES,
     asks_about_shown_plan,
+    declined,
     is_question,
     lunch_request,
     short_reply,
@@ -132,7 +132,7 @@ async def edit_shown_plan(ctx: RunContext) -> PlanPayload | None:
             if turn.weather is None:
                 turn.weather = await fetch_weather_context(settings=s)
             return run_plan_edit(edit_ops, turn, s, user_text=turn.user_text)
-        if shown.question and shown.question.kind == 'edit' and short_reply(turn.user_text) in NO:
+        if shown.question and shown.question.kind == 'edit' and declined(turn.user_text):
             payload = shown.model_copy(deep=True)
             payload.question = None
             payload.first_ok = False

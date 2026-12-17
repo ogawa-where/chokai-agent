@@ -491,7 +491,7 @@ def _absent_kind_note(run: _EditRun) -> PlanPayload | None:
     if marked:
         word = marked
     else:
-        word = (' / ' if run.lang == 'en' else '・').join([said] if (said := said_kind(run.text)) else [_TAG_NAMES[x][1 if run.lang == 'en' else 0] for x in gone or ()])  # 海・神社は言った語のまま
+        word = (' / ' if run.lang == 'en' else '・').join([said] if (said := said_kind(run.text, removal=True)) else [_TAG_NAMES[x][1 if run.lang == 'en' else 0] for x in gone or ()])  # 海・神社は言った語のまま
     note = t('edit.absent', run.lang, word=word)
     absent = {o.kind for o in run.ops if o.op == 'remove' and o.kind and not o.target}
     if absent == {o.kind for o in run.ops}:
@@ -567,8 +567,12 @@ def _resolve_facility_kind(run: _EditRun, op, target):
     戻り値は (op, target, tags)。施設属性で決めた場所は種類の条件で絞り直さないので tags は空。"""
     data, st, shown, old, lang = run.data, run.st, run.shown, run.old, run.lang
     matching = []
+    # 「温泉を別のにして」の「別の」は、言った種類（温泉）のままの別の体験（名前で言ったときは、どんな体験でもよい）
+    said_tags = mentioned_tags(run.text) if op.kind == 'other' and op.op == 'replace' and not mentions(run.text, data) else []
     for activity in _facility_candidates(run):
         if activity.id in old or activity.id in {d.id for d in st.dismissed}:
+            continue
+        if said_tags and not {activity.primary_tag, activity.secondary_tag} & set(said_tags):
             continue
         if not _facility_matches(op, activity, target, data):
             continue

@@ -22,11 +22,13 @@ from app.usecases.planning.read.edit_remove import consulting_removal, negated_r
 from app.usecases.planning.read.edit_request import UNAIMED_HINT, ops_from_text
 from app.usecases.planning.read.kind_words import said_kind
 from app.usecases.planning.read.lunch_place import lunch_place_noun, lunch_spot_ids
+from app.usecases.planning.read.request_kind import declined
 from app.usecases.planning.run import engine
 from app.usecases.planning.run.edit_check import edit_satisfied, prepare
 from app.usecases.planning.run.plan_edit import _TAG_NAMES, _record, failure_text, run_plan_edit
 
 MAX_OPTIONS = 4
+MAX_ASK_OPTIONS = 3  # 「どれを替えますか？」の替え先のボタンの数
 
 
 def _unchanged(turn: PlanTurn, shown: PlanPayload, note: str, question: Question | None = None) -> PlanPayload:
@@ -52,7 +54,7 @@ def _consulted(text: str, shown: PlanPayload, data, lang: str) -> tuple[list[str
     if not tags:
         return None
     same = [a for a in placed if {data.activities[a].primary_tag, data.activities[a].secondary_tag} & set(tags)]
-    word = said_kind(t_) or (' / ' if lang == 'en' else '・').join(_TAG_NAMES[x][lang == 'en'] for x in tags)
+    word = said_kind(t_, removal=True) or (' / ' if lang == 'en' else '・').join(_TAG_NAMES[x][lang == 'en'] for x in tags)
     return narrow_to_kind(t_, tags, same, data), word
 
 
@@ -77,6 +79,28 @@ def removal_confirmation(turn: PlanTurn, data) -> PlanPayload | None:
     # 複数あるときは「はい」では決まらない（key='wish'）。名前だけの返事は候補を選んだことになる
     return _unchanged(turn, shown, t('edit.which_remove', lang, word=word, n=len(ids)),
                       Question(kind='edit', key='wish', text='', free_text=False, options=options))
+
+
+def declined_pending(turn: PlanTurn) -> PlanPayload | None:
+    """出した確認・案（外す・お昼の変更・替え先・延ばす・足す）への断り（「いいえ」「やっぱりいい」「大丈夫です」）に、何も変えず、そのままにすると返す。
+    確認を出した直後の返事だけ（そのあと別の話をしていれば、確認は引きずらない）。確認の問いはここで下ろす。"""
+    shown = _shown_ok(turn)
+    question = shown.question if shown else None
+    if shown is None or question is None or question.kind != 'edit' or not declined(turn.user_text):
+        return None
+    if turn.prev_assistant and shown.change_note and shown.change_note.strip() not in turn.prev_assistant:
+        return None
+    return _unchanged(turn, shown, t('edit.keep_as_is', turn.lang))
+
+
+def declined_date(turn: PlanTurn) -> str | None:
+    """日付の確認（「来年の12月5日にしますか？」）への断り。日付はまだ決まっていないので、そのままにすると言わず、行く日を聞き直す。"""
+    shown = turn.latest or turn.plan_payload
+    if shown is None or shown.status != 'need_date' or shown.question is None or shown.question.key != 'visit_date' or not declined(turn.user_text):
+        return None
+    if turn.prev_assistant and shown.question.text.strip() not in turn.prev_assistant:
+        return None
+    return t('note.need_date', turn.lang)
 
 
 def _day_shape(plan: PlanPayload) -> tuple[list[tuple[str, str]], str | None]:
@@ -220,12 +244,10 @@ def _offer_replacements(turn: PlanTurn, shown: PlanPayload, data, aid: str) -> P
 def _ask_which_to_replace(turn: PlanTurn, shown: PlanPayload, data, when: str | None) -> PlanPayload:
     """どれを替えるか聞く。入れ替えられる体験があるものだけを、替え先つきのボタンにする。"""
     lang = turn.lang
-    options = []
-    for aid, row in activities(shown).items():
-        if when and row.slot != when:
-            continue
-        fits = _replacements(turn, shown, aid, data, 1)
-        options.extend(_replace_option(shown, data, aid, fits[0], lang) for _ in fits[:1])
+    found = {aid: _replacements(turn, shown, aid, data, MAX_ASK_OPTIONS) for aid, row in activities(shown).items() if not when or row.slot == when}
+    # 体験ごとに 1 つずつ先に並べ、枠が余れば同じ体験の次の候補で埋める（替えられる体験が 1 つだけでも最大 3 つ出す）
+    order = [(aid, fits[i]) for i in range(MAX_ASK_OPTIONS) for aid, fits in found.items() if i < len(fits)][:MAX_ASK_OPTIONS]
+    options = [_replace_option(shown, data, aid, new, lang) for aid, new in order]
     if not options:
         now = (turn.now or datetime.now(JST)).astimezone(JST)
         return _unchanged(turn, shown, failure_text([{'reason': 'no_matching_place'}], shown, data, now, turn.weather or WeatherContext(fetched_at=now), lang))

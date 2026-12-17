@@ -3,6 +3,7 @@ import { useRef } from "react";
 
 import { ApiError, displayText } from "../../lib/api";
 import { AuthError } from "../../lib/auth";
+import { isNewProposal } from "../../lib/plan";
 import { createClientTurnId, parseCards, parseHighlights, type DonePayload } from "../../lib/chat-stream";
 import { cancelUnansweredMessage } from "../../lib/conversations";
 import { useLang } from "../../lib/i18n";
@@ -15,7 +16,7 @@ import type { TurnDeps } from "./useTurnState";
 /** このターンでプランが出たときに、応答の行へ載せる分。 */
 function planFields({ turn }: TurnDeps) {
   const hasPlan = turn.planThisTurnRef.current;
-  return { hasPlan, proposalPlan: hasPlan && turn.receivedPlanRef.current?.proposal_no ? turn.receivedPlanRef.current : undefined };
+  return { hasPlan, proposalPlan: hasPlan && turn.receivedPlanRef.current?.proposal_no && isNewProposal(turn.receivedPlanRef.current) ? turn.receivedPlanRef.current : undefined };
 }
 
 /** ターンの始まり：画面の状態を「考え中」へ戻し、利用者の発話を並べる。 */

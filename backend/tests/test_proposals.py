@@ -83,6 +83,28 @@ def test_revision_of_same_proposal_updates_note_but_keeps_number():
     asyncio.run(scenario())
 
 
+def test_a_reply_that_changed_nothing_does_not_become_the_heading():
+    """確認の質問や「変更なし」の文は、同じ案の見出し（今回の変更の先頭の文）にしない。"""
+    async def scenario():
+        repos = MemoryRepos()
+        user = await _user(repos)
+        conv = await repos.create_conversation(user.id, '案')
+        async def save(p):
+            return await snapshot_store.save_snapshot(repos, user.id, conv.id, p, 'plan', None, None)
+        first = _payload()
+        await save(first)
+        changed = first.model_copy(deep=True)
+        changed.change_note = 'お昼を道の駅にしました。体験は同じです'
+        changed.edit_result = {'status': 'applied', 'changed': True}
+        await save(changed)
+        asked = changed.model_copy(deep=True)
+        asked.change_note = 'あぽん西浜を外しますか？'
+        asked.edit_result = {'status': 'unchanged', 'changed': False}
+        await save(asked)
+        assert asked.proposal_note == 'お昼を道の駅にしました'
+    asyncio.run(scenario())
+
+
 def test_proposals_api_and_save_earlier_snapshot():
     repos = MemoryRepos()
     set_repos(repos)

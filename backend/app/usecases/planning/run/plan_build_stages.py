@@ -322,11 +322,13 @@ async def add_one_for_count(ctx: RunContext) -> PlanPayload | None:
     prev, request_text, shown, turn = ctx.prev, ctx.request_text, ctx.shown, ctx.turn
     weather = ctx.weather
     # 時間帯の件数を先に試し、入らないときだけ従来の検証済み代案を返す。
-    count_period: Literal['morning', 'afternoon'] | None = next((COUNT_PERIODS[key[6:]] for key, value in day_shape_actions(request_text)
-                         if key in ('count_morning', 'count_afternoon') and value == '+1'), None)
-    if shown and shown.status == 'ok' and count_period and (
-            payload.status != 'ok' or sum(x.slot == count_period for x in activities(payload).values())
-            <= sum(x.slot == count_period for x in activities(shown).values())):
+    # 一日の件数（「もう少し詰め込みたい」= count_total）も同じ。組み直しで件数が増えなかったのに、行程だけが入れ替わった返事にしない
+    count_key = next((key for key, value in day_shape_actions(request_text) if key in ('count_morning', 'count_afternoon', 'count_total') and value == '+1'), None)
+    count_period: Literal['morning', 'afternoon'] | None = COUNT_PERIODS.get(count_key[6:]) if count_key else None
+
+    def counted(plan_: PlanPayload) -> int:
+        return sum(x.slot == count_period or count_period is None for x in activities(plan_).values())
+    if shown and shown.status == 'ok' and count_key and (payload.status != 'ok' or counted(payload) <= counted(shown)):
         edit = run_edit(EditSpec(op='add_one', when=count_period), prev, shown, now, weather, data, lang)
         assert edit is not None  # run_edit は直しの結果を必ず返す
         turn.edit = edit

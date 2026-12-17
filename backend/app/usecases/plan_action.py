@@ -30,11 +30,12 @@ from app.usecases.planning.core.origin import device_origin, remember_origin
 from app.usecases.planning.core.out_of_area import outside_origin, rejected_plan
 from app.usecases.planning.core.peak import append_answer
 from app.usecases.planning.core.progress import capture_actions, recorded_keys, stage
-from app.usecases.planning.core.turn_args import EditSpec
+from app.usecases.planning.core.turn_args import EditSpec, PlanTurn
 from app.usecases.planning.read.date_proposals import carry_period
+from app.usecases.planning.read.edit_request import PlanEditOp
 from app.usecases.planning.run.engine import _day_over, _needs_date, build_plan, rebuild_for_direction
 from app.usecases.planning.run.pending_answers import pending_intake_action
-from app.usecases.planning.run.plan_edit import run_edit
+from app.usecases.planning.run.plan_edit import run_edit, run_plan_edit
 from app.usecases.planning.write.answer_text import pending_question_text
 from app.usecases.planning.write.condition_text import SHEET_KEYS, condition_reply_text, condition_request_text
 from app.usecases.planning.write.experience import more_payload
@@ -228,8 +229,15 @@ async def _edited_plan(repos: Repos, user_id: int, conv_id: int, state: PlanStat
         except (ValueError, KeyError, TypeError) as exc:
             raise ActionError('invalid edit') from exc
         weather = await fetch_weather_context(settings=settings or get_settings())
-        payload = run_edit(spec, state, previous_payload, now.astimezone(JST), weather,
-                           get_planning_data(settings), lang).payload
+        if spec.op == 'remove' and spec.target:
+            # 外すボタンは、文の「外して」と同じ経路で外す（外した空きに、頼んでいない体験を足さない）
+            turn = PlanTurn(plan_payload=previous_payload, plan_state=state, now=now.astimezone(JST), weather=weather, lang=lang)
+            run_plan_edit([PlanEditOp(op='remove', target=spec.target)], turn)
+            assert turn.edit is not None
+            payload = turn.edit.payload
+        else:
+            payload = run_edit(spec, state, previous_payload, now.astimezone(JST), weather,
+                               get_planning_data(settings), lang).payload
     else:
         payload = previous_payload.model_copy(deep=True)
         payload.question = None
@@ -459,7 +467,7 @@ async def _write_turn(tx: Repos, turn: _Turn, snap: SnapshotRow) -> PlanActionRe
         question_message = pending_question_text(previous_payload, lang)
     stage("compose")
     trace = [PlanTraceRow(key=key) for key in (recorded_keys() or [])]
-    thought = plan_thought(payload, previous_payload, trace, data, lang, avoid=turn.avoid, user_text=answer)
+    thought = plan_thought(payload, previous_payload, trace, data, lang, avoid=turn.avoid, user_text=answer, button=True)
     elapsed_ms = max(0, int((monotonic() - turn.started) * 1000))
     await _write_user_row(tx, turn, request_message, note)
     reply_message, reply_highlight_meta = await _write_replies(

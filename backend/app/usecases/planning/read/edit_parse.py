@@ -18,7 +18,7 @@ from app.usecases.planning.read.edit_remove import leftover_words, negated_remov
 from app.usecases.planning.read.kind_words import kind_entry, kind_filter, said_kind
 from app.usecases.planning.read.matching import evidence_ok, kana, mention_fold, mention_terms, place_aliases
 from app.usecases.planning.read.preference_mentions import INTEREST_WORDS, mask_place_names
-from app.usecases.planning.read.request_kind import NO, YES, short_reply
+from app.usecases.planning.read.request_kind import YES, declined, short_reply
 
 NATURE_TAGS: tuple[InterestTag, ...] = ('wetland_forest', 'water', 'mountain')
 class EditContext(BaseModel):
@@ -254,9 +254,9 @@ _EN_KIND_JA = {'waterfall': '滝', 'lake': '湖', 'sea': '海', 'coast': '海', 
 def narrow_to_kind(t: str, tags: Sequence[InterestTag], ids: list[str], data) -> list[str]:
     """種類の語（海・神社…）が文にあって、ids にその語に当たる体験（kind_words の規則）が1つも無いとき、そのタグだけで当たる体験
     （水のタグだけの丸池様を「海」で）を除く。語のタグでない別の種類（「海と温泉」の温泉）は残す。語に当たるものがあれば何も変えない。"""
-    word = said_kind(t)
-    entry = kind_entry(word) if word else None
-    if entry is None or kind_filter(word or '', ids, data):
+    word = said_kind(t, removal=True)
+    entry = kind_entry(word, removal=True) if word else None
+    if entry is None or kind_filter(word or '', ids, data, removal=True):
         return ids
     others = [x for x in tags if x != entry[0]]
     return [aid for aid in ids if others and _matches(data.activities[aid], others)]
@@ -545,4 +545,4 @@ def _named_candidate(q, text: str) -> EditSpec | None:
 
 
 def edit_turn_requested(turn: PlanTurn) -> bool:
-    return is_edit_request(turn.user_text) or bool(turn.plan_payload and turn.plan_payload.question and turn.plan_payload.question.kind == 'edit' and (edit_answer(turn.plan_payload, turn.user_text) is not None or short_reply(turn.user_text) in NO)) or bool(('移しましょうか？' in turn.prev_assistant or 'Shall I move it to the evening?' in turn.prev_assistant) and short_reply(turn.user_text) in YES)
+    return is_edit_request(turn.user_text) or bool(turn.plan_payload and turn.plan_payload.question and turn.plan_payload.question.kind == 'edit' and (edit_answer(turn.plan_payload, turn.user_text) is not None or declined(turn.user_text))) or bool(('移しましょうか？' in turn.prev_assistant or 'Shall I move it to the evening?' in turn.prev_assistant) and short_reply(turn.user_text) in YES)
