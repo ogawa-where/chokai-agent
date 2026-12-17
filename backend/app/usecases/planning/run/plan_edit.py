@@ -1051,7 +1051,7 @@ def _verify_specs(run: _EditRun) -> None:
     baseline = run.baseline
     for op, spec in run.specs:
         if spec.op in ('add_one', 'add', 'move') and (not _satisfied(run, spec, run.result) or (spec.op == 'add' and spec.target in run.old)):
-            outcome = run_edit(spec, st, _base_for(run, spec), run.now, run.weather, data, lang)
+            outcome = run_edit(spec, st, _base_for(run, spec), run.now, run.weather, data, lang, evening_ok=run.consent)
             run.options = outcome.options
             run.refusal_text = re.sub(r'\.([A-Z])', r'. \1', outcome.text) if lang == 'en' else outcome.text
             extension = next((s for _, s in run.options if s and s.op == 'extend'), None)
@@ -1388,6 +1388,8 @@ def _proposal_for(run: _EditRun, activity, single_fewer: bool) -> _Proposal | No
                 spec = EditSpec(op='extend', until=minutes(candidate.return_leg.time), keep=list(activities(candidate)), short_ids=shortened_ids, counts=trial.day.counts)
                 candidate = run_edit(spec, shown.plan_state, shown, now, weather, data, lang).payload
     if not activities(candidate) or not edit_satisfied(spec, shown, candidate, data):
+        return None
+    if run.wants_more and not run.consent and candidate.return_leg and _after_sunset(minutes(candidate.return_leg.time), trial, now, weather, data):  # 「もっと」は、日の入りより後へ延ばす案を出さない
         return None
     name = title(activities(candidate)[activity.id], data, lang)
     duration = required_minutes(activity)
@@ -1973,7 +1975,12 @@ def _edit_refusal(spec, state, shown, result, st, now, weather, data, lang, old,
     return text, reason
 
 
-def _extension_offer(spec, state, shown, st, now, weather, data, lang, already, options) -> str:
+def _after_sunset(until: int, state, now, weather, data) -> bool:
+    """until（分）がその日の日の入りより後か。"""
+    return until > PlanContext.build(data, state, now, weather).sun.sunset
+
+
+def _extension_offer(spec, state, shown, st, now, weather, data, lang, already, options, evening_ok=True) -> str:
     """終わりを延ばせば入るなら「延ばす」を options に足し、その説明の一文を返す。"""
     trial_spec = EditSpec(op='add_one', tags=spec.tags) if already or (spec.op == 'extend' and spec.until is None) else spec
     trial = prepare(trial_spec, state, shown, data)
@@ -1983,6 +1990,8 @@ def _extension_offer(spec, state, shown, st, now, weather, data, lang, already, 
     candidate = engine.plan(trial, now, weather, data=data, lang=lang)
     if spec.op in ('add', 'add_one', 'move', 'extend') and edit_satisfied(trial_spec, shown, candidate, data) and candidate.return_leg:
         until = ((minutes(candidate.return_leg.time)+9)//10)*10
+        if spec.op == 'add_one' and not evening_ok and _after_sunset(until, trial, now, weather, data):  # 頼まれていない「もう1つ」は、日の入りより後へ延ばす案を出さない
+            return ''
         trial.day.evening_until = until
         trial.conditions.end_time.value = until
         candidate = engine.plan(trial, now, weather, data=data, lang=lang)
@@ -2056,7 +2065,7 @@ def _restore_offers(spec, state, shown, now, weather, data, lang, old, options) 
             options.insert(0, (f'Restore {name}' if lang == 'en' else f'先ほど外した{name}を戻す', restore))
 
 
-def run_edit(spec, state, shown, now, weather, data, lang='ja'):
+def run_edit(spec, state, shown, now, weather, data, lang='ja', *, evening_ok=True):
     if spec.op == 'lunch':
         # 計画52：従来のボタン適用側からも昼食の操作を再生する。
         from app.usecases.planning.run.plan_edit import run_plan_edit
@@ -2075,7 +2084,7 @@ def run_edit(spec, state, shown, now, weather, data, lang='ja'):
         if already:
             return _already_outcome(spec, state, shown, data, lang, old)
         text, reason = _edit_refusal(spec, state, shown, result, st, now, weather, data, lang, old, already)
-        text += _extension_offer(spec, state, shown, st, now, weather, data, lang, already, options)
+        text += _extension_offer(spec, state, shown, st, now, weather, data, lang, already, options, evening_ok)
         if spec.op in ('add', 'add_one') and not already and (not spec.target or spec.target in data.activities):
             text += _replace_offers(spec, state, shown, now, weather, data, lang, old, options)
         if len(options) < 3 and spec.op in ('add', 'add_one') and not already and (not spec.target or spec.target in data.activities):

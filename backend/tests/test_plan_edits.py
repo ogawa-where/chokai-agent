@@ -144,9 +144,10 @@ async def test_typed_polite_extend_accepts_offer():
     shown = run(setup())
     w = fair(DAY, now=NOW)
     offer = await run_plan_day(PlanDayArgs(), PlanTurn(plan_payload=shown, user_text="入浴の他に自然体験を組み込めないですか？", now=NOW, weather=w))
+    assert not (offer.question and any(o.label == "延ばす" for o in offer.question.options))  # 頼まれていない追加は、日の入りより後へ延ばす案を出さない
     t = PlanTurn(plan_payload=offer, user_text="延ばしてください", now=NOW, weather=w)
-    p = await run_plan_day(PlanDayArgs(), t)
-    assert t.edit.status == "applied" and any(s.after_sunset for s in p.slots)
+    p = await run_plan_day(PlanDayArgs(), t)  # 自分から言った「延ばして」は、案が無くても従う
+    assert t.edit.status == "applied"
     assert "変わりませんでした" not in (p.change_note or "")
 
 
