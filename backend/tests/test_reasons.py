@@ -84,9 +84,9 @@ def test_secondary_table(lang, conditions, changes, start, mode, code):
         'effort': ('体力『らく』に合わせて平らな道です', 'A flat route for your easy effort setting') if conditions.get('effort') == 'easy' else
                   ('体力『しっかり』に合わせて歩きごたえのある道です', 'A substantial walk for your hard effort setting'),
         'transit': ('車なしでも公共交通で行けます', 'Reachable by public transport without a car'),
-        'lunch': ('昼の休憩をかねて', 'Doubles as a lunch break'),
-        'afternoon': ('歩いたあとの午後の締めに', 'An afternoon finish after walking'),
-        'morning': ('午前の明るいうちに', 'In the morning daylight'),
+        'lunch': ('昼の休憩をかねられます', 'Doubles as a lunch break'),
+        'afternoon': ('歩いたあとの午後の締めにぴったりです', 'A good afternoon finish after walking'),
+        'morning': ('午前の明るいうちに回れます', 'Best done in the morning daylight'),
         'accessibility': ('段差が少ない道です', 'A route with few steps'),
         'duration': ('所要30〜45分で、行程に収まるので選びました', 'Fits the itinerary in 30–45 min'),
     }

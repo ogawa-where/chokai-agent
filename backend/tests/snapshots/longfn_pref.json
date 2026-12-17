@@ -1575,9 +1575,9 @@
      },
      "reason": {
       "clauses": [
-       "雪あそびのほかに、この地域ならではの体験を1つ",
+       "雪あそびのほかに、この地域ならではの体験を1つ入れています",
        "車なしでも公共交通で行けます",
-       "歩いたあとの午後の締めに"
+       "歩いたあとの午後の締めにぴったりです"
       ],
       "code": "variety",
       "codes": [
@@ -1591,7 +1591,7 @@
         "label": "車なし"
        }
       ],
-      "text": "雪あそびのほかに、この地域ならではの体験を1つ。車なしでも公共交通で行けます。歩いたあとの午後の締めに"
+      "text": "雪あそびのほかに、この地域ならではの体験を1つ入れています。車なしでも公共交通で行けます。歩いたあとの午後の締めにぴったりです"
      },
      "slot": "afternoon",
      "span": 1,
@@ -2248,7 +2248,7 @@
       "clauses": [
        "ドライブ・自転車に関心がありそうです",
        "らくな道がよさそうなので、平らな道です",
-       "午前の明るいうちに"
+       "午前の明るいうちに回れます"
       ],
       "code": "interest_inferred",
       "codes": [
@@ -2266,7 +2266,7 @@
         "label": "らく"
        }
       ],
-      "text": "ドライブ・自転車に関心がありそうです。らくな道がよさそうなので、平らな道です。午前の明るいうちに"
+      "text": "ドライブ・自転車に関心がありそうです。らくな道がよさそうなので、平らな道です。午前の明るいうちに回れます"
      },
      "slot": "morning",
      "span": 1,
@@ -2331,14 +2331,14 @@
      },
      "reason": {
       "clauses": [
-       "ドライブ・自転車のほかに、この地域ならではの体験を1つ"
+       "ドライブ・自転車のほかに、この地域ならではの体験を1つ入れています"
       ],
       "code": "variety",
       "codes": [
        "variety"
       ],
       "fits": [],
-      "text": "ドライブ・自転車のほかに、この地域ならではの体験を1つ"
+      "text": "ドライブ・自転車のほかに、この地域ならではの体験を1つ入れています"
      },
      "slot": "morning",
      "span": 1,
@@ -4852,8 +4852,8 @@
      },
      "reason": {
       "clauses": [
-       "食・酒・牧場のほかに、この地域ならではの体験を1つ",
-       "歩いたあとの午後の締めに"
+       "食・酒・牧場のほかに、この地域ならではの体験を1つ入れています",
+       "歩いたあとの午後の締めにぴったりです"
       ],
       "code": "variety",
       "codes": [
@@ -4861,7 +4861,7 @@
        "afternoon"
       ],
       "fits": [],
-      "text": "食・酒・牧場のほかに、この地域ならではの体験を1つ。歩いたあとの午後の締めに"
+      "text": "食・酒・牧場のほかに、この地域ならではの体験を1つ入れています。歩いたあとの午後の締めにぴったりです"
      },
      "slot": "afternoon",
      "span": 1,
@@ -5617,7 +5617,7 @@
       "clauses": [
        "You may be interested in hot springs & rest",
        "Reachable by public transport without a car",
-       "An afternoon finish after walking"
+       "A good afternoon finish after walking"
       ],
       "code": "interest_inferred",
       "codes": [
@@ -5635,7 +5635,7 @@
         "label": "Without a car"
        }
       ],
-      "text": "You may be interested in hot springs & rest. Reachable by public transport without a car. An afternoon finish after walking"
+      "text": "You may be interested in hot springs & rest. Reachable by public transport without a car. A good afternoon finish after walking"
      },
      "slot": "afternoon",
      "span": 1,
@@ -6348,14 +6348,14 @@
      },
      "reason": {
       "clauses": [
-       "An afternoon finish after walking"
+       "A good afternoon finish after walking"
       ],
       "code": "none",
       "codes": [
        "afternoon"
       ],
       "fits": [],
-      "text": "An afternoon finish after walking"
+      "text": "A good afternoon finish after walking"
      },
      "slot": "afternoon",
      "span": 1,
@@ -7106,9 +7106,9 @@
      },
      "reason": {
       "clauses": [
-       "For variety alongside hot springs & rest",
+       "Added for variety alongside hot springs & rest",
        "Only a short walk in the rain",
-       "In the morning daylight"
+       "Best done in the morning daylight"
       ],
       "code": "variety",
       "codes": [
@@ -7122,7 +7122,7 @@
         "label": "Rain suitable"
        }
       ],
-      "text": "For variety alongside hot springs & rest. Only a short walk in the rain. In the morning daylight"
+      "text": "Added for variety alongside hot springs & rest. Only a short walk in the rain. Best done in the morning daylight"
      },
      "slot": "morning",
      "span": 1,
@@ -7253,7 +7253,7 @@
       "clauses": [
        "You may be interested in hot springs & rest",
        "Enjoyable even in the rain",
-       "An afternoon finish after walking"
+       "A good afternoon finish after walking"
       ],
       "code": "interest_inferred",
       "codes": [
@@ -7271,7 +7271,7 @@
         "label": "Rain suitable"
        }
       ],
-      "text": "You may be interested in hot springs & rest. Enjoyable even in the rain. An afternoon finish after walking"
+      "text": "You may be interested in hot springs & rest. Enjoyable even in the rain. A good afternoon finish after walking"
      },
      "slot": "afternoon",
      "span": 1,
@@ -8243,9 +8243,9 @@
      },
      "reason": {
       "clauses": [
-       "For variety alongside food, sake & farms",
+       "Added for variety alongside food, sake & farms",
        "Enjoyable even in the rain",
-       "An afternoon finish after walking"
+       "A good afternoon finish after walking"
       ],
       "code": "variety",
       "codes": [
@@ -8259,7 +8259,7 @@
         "label": "Rain suitable"
        }
       ],
-      "text": "For variety alongside food, sake & farms. Enjoyable even in the rain. An afternoon finish after walking"
+      "text": "Added for variety alongside food, sake & farms. Enjoyable even in the rain. A good afternoon finish after walking"
      },
      "slot": "afternoon",
      "span": 1,
@@ -9634,7 +9634,7 @@
      },
      "reason": {
       "clauses": [
-       "滝・湧水・海のほかに、この地域ならではの体験を1つ",
+       "滝・湧水・海のほかに、この地域ならではの体験を1つ入れています",
        "雨でも楽しめます"
       ],
       "code": "variety",
@@ -9648,7 +9648,7 @@
         "label": "雨でも"
        }
       ],
-      "text": "滝・湧水・海のほかに、この地域ならではの体験を1つ。雨でも楽しめます"
+      "text": "滝・湧水・海のほかに、この地域ならではの体験を1つ入れています。雨でも楽しめます"
      },
      "slot": "afternoon",
      "span": 1,
@@ -10377,7 +10377,7 @@
      },
      "reason": {
       "clauses": [
-       "For variety alongside hiking & climbing",
+       "Added for variety alongside hiking & climbing",
        "Enjoyable even in the rain",
        "A flat route, as an easy pace seems to suit you"
       ],
@@ -10397,7 +10397,7 @@
         "label": "Easy"
        }
       ],
-      "text": "For variety alongside hiking & climbing. Enjoyable even in the rain. A flat route, as an easy pace seems to suit you"
+      "text": "Added for variety alongside hiking & climbing. Enjoyable even in the rain. A flat route, as an easy pace seems to suit you"
      },
      "slot": "morning",
      "span": 1,
@@ -12976,7 +12976,7 @@
      "reason": {
       "clauses": [
        "温泉・ひと休みがお好きと伺いました",
-       "歩いたあとの午後の締めに"
+       "歩いたあとの午後の締めにぴったりです"
       ],
       "code": "interest",
       "codes": [
@@ -12989,7 +12989,7 @@
         "label": "温泉・ひと休み"
        }
       ],
-      "text": "温泉・ひと休みがお好きと伺いました。歩いたあとの午後の締めに"
+      "text": "温泉・ひと休みがお好きと伺いました。歩いたあとの午後の締めにぴったりです"
      },
      "slot": "afternoon",
      "span": 1,
@@ -13689,7 +13689,7 @@
       "clauses": [
        "In season now (salmon run)",
        "Only a short walk in the rain",
-       "In the morning daylight"
+       "Best done in the morning daylight"
       ],
       "code": "season",
       "codes": [
@@ -13707,7 +13707,7 @@
         "label": "Rain suitable"
        }
       ],
-      "text": "In season now (salmon run). Only a short walk in the rain. In the morning daylight"
+      "text": "In season now (salmon run). Only a short walk in the rain. Best done in the morning daylight"
      },
      "slot": "morning",
      "span": 1,
@@ -13852,7 +13852,7 @@
      "reason": {
       "clauses": [
        "Enjoyable even in the rain",
-       "An afternoon finish after walking"
+       "A good afternoon finish after walking"
       ],
       "code": "none",
       "codes": [
@@ -13865,7 +13865,7 @@
         "label": "Rain suitable"
        }
       ],
-      "text": "Enjoyable even in the rain. An afternoon finish after walking"
+      "text": "Enjoyable even in the rain. A good afternoon finish after walking"
      },
      "slot": "afternoon",
      "span": 1,
@@ -15780,7 +15780,7 @@
     },
     "reason": {
      "clauses": [
-      "今が見ごろなので（夏）",
+      "今が見ごろです（夏）",
       "体力『らく』に合わせて平らな道です"
      ],
      "code": "season",
@@ -15798,7 +15798,7 @@
        "label": "らく"
       }
      ],
-     "text": "今が見ごろなので（夏）。体力『らく』に合わせて平らな道です"
+     "text": "今が見ごろです（夏）。体力『らく』に合わせて平らな道です"
     },
     "slot": "afternoon",
     "span": 1,

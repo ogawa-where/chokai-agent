@@ -758,14 +758,14 @@
     },
     "reason": {
      "clauses": [
-      "An afternoon finish after walking"
+      "A good afternoon finish after walking"
      ],
      "code": "none",
      "codes": [
       "afternoon"
      ],
      "fits": [],
-     "text": "An afternoon finish after walking"
+     "text": "A good afternoon finish after walking"
     },
     "slot": "afternoon",
     "span": 1,
@@ -1423,7 +1423,7 @@
     "reason": {
      "clauses": [
       "You said you like history, faith & festivals",
-      "In the morning daylight"
+      "Best done in the morning daylight"
      ],
      "code": "interest",
      "codes": [
@@ -1436,7 +1436,7 @@
        "label": "history, faith & festivals"
       }
      ],
-     "text": "You said you like history, faith & festivals. In the morning daylight"
+     "text": "You said you like history, faith & festivals. Best done in the morning daylight"
     },
     "slot": "morning",
     "span": 1,
@@ -1499,7 +1499,7 @@
      "clauses": [
       "In season now (fresh green)",
       "Reachable by public transport without a car",
-      "In the morning daylight"
+      "Best done in the morning daylight"
      ],
      "code": "season",
      "codes": [
@@ -1517,7 +1517,7 @@
        "label": "Without a car"
       }
      ],
-     "text": "In season now (fresh green). Reachable by public transport without a car. In the morning daylight"
+     "text": "In season now (fresh green). Reachable by public transport without a car. Best done in the morning daylight"
     },
     "slot": "morning",
     "span": 1,
@@ -3146,7 +3146,7 @@
      "clauses": [
       "You may be interested in waterfalls, springs & sea",
       "Manageable with children in about 1 h",
-      "In the morning daylight"
+      "Best done in the morning daylight"
      ],
      "code": "interest_inferred",
      "codes": [
@@ -3164,7 +3164,7 @@
        "label": "With children"
       }
      ],
-     "text": "You may be interested in waterfalls, springs & sea. Manageable with children in about 1 h. In the morning daylight"
+     "text": "You may be interested in waterfalls, springs & sea. Manageable with children in about 1 h. Best done in the morning daylight"
     },
     "slot": "morning",
     "span": 1,
@@ -3214,7 +3214,7 @@
     "reason": {
      "clauses": [
       "You may be interested in driving & cycling",
-      "In the morning daylight"
+      "Best done in the morning daylight"
      ],
      "code": "interest_inferred",
      "codes": [
@@ -3227,7 +3227,7 @@
        "label": "driving & cycling"
       }
      ],
-     "text": "You may be interested in driving & cycling. In the morning daylight"
+     "text": "You may be interested in driving & cycling. Best done in the morning daylight"
     },
     "slot": "morning",
     "span": 1,
@@ -5286,7 +5286,7 @@
     },
     "reason": {
      "clauses": [
-      "For variety alongside driving & cycling",
+      "Added for variety alongside driving & cycling",
       "Manageable with children in 30–45 min",
       "A flat route, as an easy pace seems to suit you"
      ],
@@ -5306,7 +5306,7 @@
        "label": "Easy"
       }
      ],
-     "text": "For variety alongside driving & cycling. Manageable with children in 30–45 min. A flat route, as an easy pace seems to suit you"
+     "text": "Added for variety alongside driving & cycling. Manageable with children in 30–45 min. A flat route, as an easy pace seems to suit you"
     },
     "slot": "morning",
     "span": 1,
@@ -6121,14 +6121,14 @@
     },
     "reason": {
      "clauses": [
-      "歩いたあとの午後の締めに"
+      "歩いたあとの午後の締めにぴったりです"
      ],
      "code": "none",
      "codes": [
       "afternoon"
      ],
      "fits": [],
-     "text": "歩いたあとの午後の締めに"
+     "text": "歩いたあとの午後の締めにぴったりです"
     },
     "slot": "afternoon",
     "span": 1,
@@ -6786,7 +6786,7 @@
     "reason": {
      "clauses": [
       "ドライブ・自転車がお好きと伺いました",
-      "午前の明るいうちに"
+      "午前の明るいうちに回れます"
      ],
      "code": "interest",
      "codes": [
@@ -6799,7 +6799,7 @@
        "label": "ドライブ・自転車"
       }
      ],
-     "text": "ドライブ・自転車がお好きと伺いました。午前の明るいうちに"
+     "text": "ドライブ・自転車がお好きと伺いました。午前の明るいうちに回れます"
     },
     "slot": "morning",
     "span": 1,
@@ -6928,8 +6928,8 @@
     },
     "reason": {
      "clauses": [
-      "ドライブ・自転車のほかに、この地域ならではの体験を1つ",
-      "歩いたあとの午後の締めに"
+      "ドライブ・自転車のほかに、この地域ならではの体験を1つ入れています",
+      "歩いたあとの午後の締めにぴったりです"
      ],
      "code": "variety",
      "codes": [
@@ -6937,7 +6937,7 @@
       "afternoon"
      ],
      "fits": [],
-     "text": "ドライブ・自転車のほかに、この地域ならではの体験を1つ。歩いたあとの午後の締めに"
+     "text": "ドライブ・自転車のほかに、この地域ならではの体験を1つ入れています。歩いたあとの午後の締めにぴったりです"
     },
     "slot": "afternoon",
     "span": 1,
@@ -8350,7 +8350,7 @@
     },
     "reason": {
      "clauses": [
-      "今が見ごろなので（紅葉）",
+      "今が見ごろです（紅葉）",
       "雨でも短い散策で済みます",
       "らくな道がよさそうなので、平らな道です"
      ],
@@ -8374,7 +8374,7 @@
        "label": "らく"
       }
      ],
-     "text": "今が見ごろなので（紅葉）。雨でも短い散策で済みます。らくな道がよさそうなので、平らな道です"
+     "text": "今が見ごろです（紅葉）。雨でも短い散策で済みます。らくな道がよさそうなので、平らな道です"
     },
     "slot": "morning",
     "span": 1,
@@ -8606,7 +8606,7 @@
     "reason": {
      "clauses": [
       "雨でも楽しめます",
-      "歩いたあとの午後の締めに"
+      "歩いたあとの午後の締めにぴったりです"
      ],
      "code": "none",
      "codes": [
@@ -8619,7 +8619,7 @@
        "label": "雨でも"
       }
      ],
-     "text": "雨でも楽しめます。歩いたあとの午後の締めに"
+     "text": "雨でも楽しめます。歩いたあとの午後の締めにぴったりです"
     },
     "slot": "afternoon",
     "span": 1,
@@ -9283,8 +9283,8 @@
     },
     "reason": {
      "clauses": [
-      "今が見ごろなので（雪）",
-      "午前の明るいうちに"
+      "今が見ごろです（雪）",
+      "午前の明るいうちに回れます"
      ],
      "code": "season",
      "codes": [
@@ -9297,7 +9297,7 @@
        "label": "雪"
       }
      ],
-     "text": "今が見ごろなので（雪）。午前の明るいうちに"
+     "text": "今が見ごろです（雪）。午前の明るいうちに回れます"
     },
     "slot": "morning",
     "span": 3,
@@ -9990,7 +9990,7 @@
     "reason": {
      "clauses": [
       "雪あそびに関心がありそうです",
-      "午前の明るいうちに"
+      "午前の明るいうちに回れます"
      ],
      "code": "interest_inferred",
      "codes": [
@@ -10003,7 +10003,7 @@
        "label": "雪あそび"
       }
      ],
-     "text": "雪あそびに関心がありそうです。午前の明るいうちに"
+     "text": "雪あそびに関心がありそうです。午前の明るいうちに回れます"
     },
     "slot": "morning",
     "span": 3,
@@ -10812,7 +10812,7 @@
      "clauses": [
       "ドライブ・自転車に関心がありそうです",
       "お子さん連れでも20分〜3時間30分で回れます",
-      "午前の明るいうちに"
+      "午前の明るいうちに回れます"
      ],
      "code": "interest_inferred",
      "codes": [
@@ -10830,7 +10830,7 @@
        "label": "お子さん連れ"
       }
      ],
-     "text": "ドライブ・自転車に関心がありそうです。お子さん連れでも20分〜3時間30分で回れます。午前の明るいうちに"
+     "text": "ドライブ・自転車に関心がありそうです。お子さん連れでも20分〜3時間30分で回れます。午前の明るいうちに回れます"
     },
     "slot": "morning",
     "span": 1,
@@ -11035,8 +11035,8 @@
     },
     "reason": {
      "clauses": [
-      "雪あそびのほかに、この地域ならではの体験を1つ",
-      "歩いたあとの午後の締めに"
+      "雪あそびのほかに、この地域ならではの体験を1つ入れています",
+      "歩いたあとの午後の締めにぴったりです"
      ],
      "code": "variety",
      "codes": [
@@ -11044,7 +11044,7 @@
       "afternoon"
      ],
      "fits": [],
-     "text": "雪あそびのほかに、この地域ならではの体験を1つ。歩いたあとの午後の締めに"
+     "text": "雪あそびのほかに、この地域ならではの体験を1つ入れています。歩いたあとの午後の締めにぴったりです"
     },
     "slot": "afternoon",
     "span": 1,
@@ -11842,7 +11842,7 @@
      "clauses": [
       "In season now (autumn leaves)",
       "Reachable by public transport without a car",
-      "In the morning daylight"
+      "Best done in the morning daylight"
      ],
      "code": "season",
      "codes": [
@@ -11860,7 +11860,7 @@
        "label": "Without a car"
       }
      ],
-     "text": "In season now (autumn leaves). Reachable by public transport without a car. In the morning daylight"
+     "text": "In season now (autumn leaves). Reachable by public transport without a car. Best done in the morning daylight"
     },
     "slot": "morning",
     "span": 1,
@@ -12636,8 +12636,8 @@
     },
     "reason": {
      "clauses": [
-      "今が見ごろなので（サケの遡上）",
-      "午前の明るいうちに"
+      "今が見ごろです（サケの遡上）",
+      "午前の明るいうちに回れます"
      ],
      "code": "season",
      "codes": [
@@ -12650,7 +12650,7 @@
        "label": "サケの遡上"
       }
      ],
-     "text": "今が見ごろなので（サケの遡上）。午前の明るいうちに"
+     "text": "今が見ごろです（サケの遡上）。午前の明るいうちに回れます"
     },
     "slot": "morning",
     "span": 1,
@@ -12699,8 +12699,8 @@
     },
     "reason": {
      "clauses": [
-      "今が見ごろなので（サケの遡上）",
-      "午前の明るいうちに"
+      "今が見ごろです（サケの遡上）",
+      "午前の明るいうちに回れます"
      ],
      "code": "season",
      "codes": [
@@ -12713,7 +12713,7 @@
        "label": "サケの遡上"
       }
      ],
-     "text": "今が見ごろなので（サケの遡上）。午前の明るいうちに"
+     "text": "今が見ごろです（サケの遡上）。午前の明るいうちに回れます"
     },
     "slot": "morning",
     "span": 1,
@@ -12828,7 +12828,7 @@
     "reason": {
      "clauses": [
       "温泉・ひと休みがお好きと伺いました",
-      "歩いたあとの午後の締めに"
+      "歩いたあとの午後の締めにぴったりです"
      ],
      "code": "interest",
      "codes": [
@@ -12841,7 +12841,7 @@
        "label": "温泉・ひと休み"
       }
      ],
-     "text": "温泉・ひと休みがお好きと伺いました。歩いたあとの午後の締めに"
+     "text": "温泉・ひと休みがお好きと伺いました。歩いたあとの午後の締めにぴったりです"
     },
     "slot": "afternoon",
     "span": 1,
@@ -13486,8 +13486,8 @@
     },
     "reason": {
      "clauses": [
-      "今が見ごろなので（サケの遡上）",
-      "午前の明るいうちに"
+      "今が見ごろです（サケの遡上）",
+      "午前の明るいうちに回れます"
      ],
      "code": "season",
      "codes": [
@@ -13500,7 +13500,7 @@
        "label": "サケの遡上"
       }
      ],
-     "text": "今が見ごろなので（サケの遡上）。午前の明るいうちに"
+     "text": "今が見ごろです（サケの遡上）。午前の明るいうちに回れます"
     },
     "slot": "morning",
     "span": 1,
@@ -13549,8 +13549,8 @@
     },
     "reason": {
      "clauses": [
-      "今が見ごろなので（サケの遡上）",
-      "午前の明るいうちに"
+      "今が見ごろです（サケの遡上）",
+      "午前の明るいうちに回れます"
      ],
      "code": "season",
      "codes": [
@@ -13563,7 +13563,7 @@
        "label": "サケの遡上"
       }
      ],
-     "text": "今が見ごろなので（サケの遡上）。午前の明るいうちに"
+     "text": "今が見ごろです（サケの遡上）。午前の明るいうちに回れます"
     },
     "slot": "morning",
     "span": 1,
@@ -13678,7 +13678,7 @@
     "reason": {
      "clauses": [
       "温泉・ひと休みがお好きと伺いました",
-      "歩いたあとの午後の締めに"
+      "歩いたあとの午後の締めにぴったりです"
      ],
      "code": "interest",
      "codes": [
@@ -13691,7 +13691,7 @@
        "label": "温泉・ひと休み"
       }
      ],
-     "text": "温泉・ひと休みがお好きと伺いました。歩いたあとの午後の締めに"
+     "text": "温泉・ひと休みがお好きと伺いました。歩いたあとの午後の締めにぴったりです"
     },
     "slot": "afternoon",
     "span": 1,
