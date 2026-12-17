@@ -114,6 +114,15 @@ def restated_party(text: str) -> tuple[int, int | None] | None:
     return None
 
 
+_ADULTS_ONLY_JA = re.compile(rf"(?:大人)?({_N_JA})(?:人|名)(?:です|で|だけです|だけ)?[。.!]*")
+
+
+def adults_only_reply(text: str) -> int | None:
+    """「大人3人です」「3人です」だけの返事の人数（子どもや「くらい」などが付けば None。LLM に読ませる）。"""
+    found = _ADULTS_ONLY_JA.fullmatch(re.sub(r"\s+", "", nfkc(text)))
+    return _num(found[1]) if found and 1 <= _num(found[1]) <= 50 else None
+
+
 def roster_total(text: str) -> tuple[int, int] | None:
     """（総人数, 子どもの人数）。子どもがいて、足し算で決められるときだけ。決められなければ None。"""
     plain = nfkc(text)

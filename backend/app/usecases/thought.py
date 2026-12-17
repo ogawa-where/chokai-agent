@@ -261,6 +261,15 @@ def _need_facts(p: PlanPayload, previous: PlanPayload | None, data: PlanningData
             [f'You told me {en}, so I am considering places that fit.', f'I am considering places that work with {en}.'])
 
 
+def _checked_weather_words(p: PlanPayload) -> tuple[str, str]:
+    """天気を確かめたと言うときの（日本語, 英語）。利用者が雨の日を指定したときは「予報」と言わない。"""
+    if p.mode != 'rain':
+        return '晴れの予報', 'fair weather'
+    if rain_basis(p) == 'asked':
+        return 'ご希望の雨の日', 'a rainy day, as you asked'
+    return '雨の予報', 'rain'
+
+
 def _need_input(p: PlanPayload, previous: PlanPayload | None, trace: list[PlanTraceRow], data: PlanningData, lang: str,
                 add: _Add, rows: list[str]) -> None:
     """問い・日付・時刻・体験が必要な返答の考え。"""
@@ -268,8 +277,7 @@ def _need_input(p: PlanPayload, previous: PlanPayload | None, trace: list[PlanTr
     if p.date and any(r.key == 'weather' for r in trace) and not chosen:
         day = _day(p, lang)
         if p.weather.available:
-            forecast = '雨の予報' if p.mode == 'rain' else '晴れの予報'
-            en = 'rain' if p.mode == 'rain' else 'fair weather'
+            forecast, en = _checked_weather_words(p)
             add([f'{day}の天気を確かめました（{forecast}）。', f'{day}について天気を確認しました（{forecast}）。'], [f'I checked the weather for {day}: {en}.', f'My weather check for {day} showed {en}.'])
         else:
             # 計画41：問いのターンの payload は予報の要約を持たない。「予報はまだありません」と言わない（実機で雨の問いと食い違った）
