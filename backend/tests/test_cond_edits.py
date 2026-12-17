@@ -57,7 +57,7 @@ async def test_restated_adult_count_takes_the_last_number(store):
     ("大人2人、いや3人", (3, None)), ("5人じゃなくて3人", (3, None)),
     ("大人2人子ども2人、いや大人3人子ども1人", (4, 1)),
     ("大人2人子ども2人、いや大人3人", None), ("2人か3人", None),
-    ("two adults, actually three adults", (3, None)), ("2 adults and 2 kids, actually 3 adults", None),
+    ("two adults, actually three adults", (3, None)), ("2 adults, actually 3", (3, None)), ("2 adults and 2 kids, actually 3", None), ("2 adults and 2 kids, actually 3 adults", None),
 ])
 def test_restated_party_reads_only_what_the_last_words_decide(text, expected):
     assert restated_party(text) == expected
