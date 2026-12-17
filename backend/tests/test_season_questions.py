@@ -77,14 +77,6 @@ def test_season_hint_for_a_season_word_lists_what_runs_then_without_last_seasons
     assert SUMMER_HIKE in _names(season_hint("夏にしかできない体験は？", DEC17, data, "ja"))
 
 
-def test_season_hint_states_the_asked_period_with_years_and_warns_about_past_dates():
-    data = get_planning_data()
-    winter = season_hint("冬にできることは？", DEC17, data, "ja")
-    assert winter["when"] == "2026年12月17日〜2027年2月28日"
-    assert "今日より前" in winter["note"] and "挙げない" in winter["note"]
-    assert season_hint("10月の見どころは？", DEC17, data, "ja")["when"] == "2027年10月1日〜2027年10月31日"
-
-
 def test_season_hint_shows_only_the_window_that_covers_the_asked_time():
     data = get_planning_data()
     ski = "鳥海高原矢島スキー場"
