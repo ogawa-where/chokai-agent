@@ -370,13 +370,13 @@ def unmatched_wishes(text: str, ops: list[PlanEditOp], turn, shown, data, *, alo
             word = wish_word(clause)
             kind = kind_wish(clause, data)
             if kind and len(kind[1]) != 1:  # 神社・海：語に当たる体験が無い・複数ある
-                out.append(('missing', word) if not kind[1] else ('ask', f'{word}|{",".join(kind[1][:3])}'))
+                out.append(('missing', word) if not kind[1] else ('ask', f'{word}|{",".join(kind[1])}'))
                 continue
             if not word or mentioned_tags(clause):
                 continue
             for part, aid in wish_activities(word, ctx, data):
                 if aid is None and (choices := wish_choices(part, ctx, data)):  # カヌー・馬：複数ある
-                    out.append(('ask', f'{part}|{",".join(choices[:3])}'))
+                    out.append(('ask', f'{part}|{",".join(choices)}'))
                 else:
                     out.append(('missing', part) if aid is None else ('present' if aid in ctx.shown_ids else 'wished', aid))
     return out

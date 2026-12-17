@@ -88,6 +88,8 @@ _RULES: dict[str, dict[str, str]] = {
     "edit.no_morning": {"ja": "出発が{start}なので、午前の時間がありません。", "en": "The day starts at {start}, so there is no morning slot."},
     "edit.no_wish": {"ja": "「{word}」にぴったり当たる体験は見つかりませんでした。", "en": "I couldn't find an experience that matches \"{word}\"."},
     "edit.wish_which": {"ja": "「{word}」に当たる体験が複数あります：{names}。どれを入れますか？", "en": "More than one experience matches \"{word}\": {names}. Which one should I add?"},
+    "edit.wish_only_open": {"ja": "「{word}」に当たる体験で、今回入れられるのは{names}です。入れますか？", "en": "Of the experiences matching \"{word}\", only {names} can be added this time. Add it?"},
+    "edit.wish_none_open": {"ja": "「{word}」に当たる体験は、どれも今回は入れられません。", "en": "None of the experiences matching \"{word}\" can be added this time."},
     "edit.wish_pick": {"ja": "{name}を入れる", "en": "Add {name}"},
     "edit.wish_present": {"ja": "{name}はもうプランに入っています。", "en": "{name} is already in your plan."},
     "edit.add_blocked": {"ja": "「{title}」は{reason}ため、入れられませんでした。", "en": "“{title}” could not be added because {reason}."},

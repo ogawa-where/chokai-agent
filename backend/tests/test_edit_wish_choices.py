@@ -18,9 +18,14 @@ def test_shrine_word_adds_the_shrine_not_another_history_place():
 
 @pytest.mark.parametrize('text,lang', [('海に関するものを入れて', 'ja'), ('温泉を外して海に関するものを入れて', 'ja'), ('add something about the sea', 'en')])
 def test_sea_word_does_not_bring_a_river_experience(text, lang):
+    """海は、種類が海水浴の体験だけが当たる（川・海洋センターは当たらない）。どれも時期外なので、聞き返さず理由を言う。"""
     ops, result, _ = run(text, lang)
     assert not any(o.op in ('more', 'add') for o in ops) and 'ACT-0905' not in acts(result)
-    assert [o.action.value for o in result.question.options] == [EditSpec(op='add', target=a).dumps() for a in ('ACT-0306', 'ACT-0307', 'ACT-0308')]
+    assert result.question is None
+    note = result.change_note
+    assert all(D.activities[a].name(lang) in note for a in ('ACT-0306', 'ACT-0307', 'ACT-0308'))
+    assert ('入れられません' if lang == 'ja' else 'can be added this time') in note and D.activities['ACT-0301'].name(lang) not in note
+    assert 'ACT-0306' not in acts(result) and ('ACT-1001' not in acts(result)) == text.startswith('温泉を外して')
 
 
 def test_broad_words_still_pick_by_the_tag():
@@ -33,11 +38,8 @@ def test_broad_words_still_pick_by_the_tag():
 # --- 3. 候補が複数ある語は聞き返す ---------------------------------------------------------------
 
 @pytest.mark.parametrize('text,lang,word,ids', [
-    ('カヌーを入れて', 'ja', 'カヌー', ['ACT-0301', 'ACT-0303', 'ACT-0304']),
-    ('温泉を外してカヌーを入れて', 'ja', 'カヌー', ['ACT-0301', 'ACT-0303', 'ACT-0304']),
+    ('馬を入れて', 'ja', '馬', ['ACT-0702', 'ACT-0703']),
     ('温泉を外して馬を入れて', 'ja', '馬', ['ACT-0702', 'ACT-0703']),
-    ('remove the hot spring and add a canoe', 'en', 'canoe', ['ACT-0301', 'ACT-0303', 'ACT-0304']),
-    ('remove the hot spring and add farm', 'en', 'farm', ['ACT-0701', 'ACT-0704', 'ACT-0705']),
 ])
 def test_a_word_with_several_candidates_asks_which(text, lang, word, ids):
     _, result, _ = run(text, lang)
@@ -49,7 +51,23 @@ def test_a_word_with_several_candidates_asks_which(text, lang, word, ids):
     q = result.question
     assert q.kind == 'edit' and q.key == 'wish'
     assert [EditSpec.loads(o.action.value).target for o in q.options] == ids and all(o.action.kind == 'edit' for o in q.options)
-    assert 'ACT-1001' in acts(result) if text.startswith('カヌー') else 'ACT-1001' not in acts(result)
+    assert 'ACT-1001' in acts(result) if text.startswith('馬') else 'ACT-1001' not in acts(result)
+
+
+@pytest.mark.parametrize('text,lang,only', [
+    ('カヌーを入れて', 'ja', 'ACT-0301'), ('remove the hot spring and add a canoe', 'en', 'ACT-0301'), ('remove the hot spring and add farm', 'en', 'ACT-0701'),
+])
+def test_candidates_that_cannot_be_added_are_not_offered(text, lang, only):
+    """押しても入らない候補（時期外・予約期限）は出さない。入れられるのが1つだけなら、複数あるとは言わず、それだけを出す。"""
+    _, result, _ = run(text, lang)
+    assert [EditSpec.loads(o.action.value).target for o in result.question.options] == [only]
+    assert ('どれを入れますか' not in result.change_note) and ('Which one' not in result.change_note)
+    assert D.activities[only].name(lang) in result.change_note
+
+
+def test_a_candidate_already_in_the_plan_is_not_offered():
+    _, result, _ = run('川を入れて', 'ja')
+    assert 'ACT-0214' not in [EditSpec.loads(o.action.value).target for o in result.question.options]
 
 
 def test_yes_is_not_an_answer_to_which_one():
@@ -100,7 +118,7 @@ def test_a_bare_yes_to_which_one_does_not_pick_the_first_candidate(answer):
     assert acceptance_edit_spec(result, answer) is None
 
 
-@pytest.mark.parametrize('text,lang', [('馬を入れて', 'ja'), ('add a farm', 'en'), ('カヌーを入れて', 'ja')])
+@pytest.mark.parametrize('text,lang', [('馬を入れて', 'ja'), ('カヌーを入れて', 'ja'), ('add a farm', 'en')])
 def test_the_option_of_a_wish_question_adds_that_experience(text, lang):
     """ボタンを押したときの edit action（EditSpec）が、その体験を入れるか、入らない理由を言う（黙って別のものを入れない）。"""
     from edit5_support import NOW, shown_plan
@@ -109,7 +127,7 @@ def test_the_option_of_a_wish_question_adds_that_experience(text, lang):
     from app.usecases.planning.run.plan_edit import run_edit
     shown, weather = shown_plan(lang)
     _, asked, _ = run(text, lang, shown, weather)
-    assert asked.question.key == 'wish' and len(asked.question.options) >= 2
+    assert asked.question.key == 'wish' and asked.question.options
     for option in asked.question.options:
         assert option.action.kind == 'edit'
         spec = EditSpec.loads(option.action.value)

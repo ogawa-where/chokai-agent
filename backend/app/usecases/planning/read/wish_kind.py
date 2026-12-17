@@ -20,7 +20,7 @@ MAX_CHOICES = 5  # これより多い語は、広く言っただけなのでタ�
 
 
 def kind_hits(word: str, data) -> list[str] | None:
-    """種類の語に当たる体験の ID（種類のタグを持つもので、名前か種類に語が入っているもの。種類（subcategory）に入るものを先に）。
+    """種類の語に当たる体験の ID（種類のタグを持つもので、種類（subcategory）に語が入っているもの。1つも無いときだけ、名前に語が入っているもの）。
     種類の語でなければ None。当たるものが MAX_CHOICES より多い語は、広く言っただけなので None。"""
     entry = _KIND_WORDS.get(re.sub(r'^お', '', word.strip().casefold()))
     if entry is None:
@@ -34,7 +34,8 @@ def kind_hits(word: str, data) -> list[str] | None:
         name = mask_place_names(act.name('ja'))
         if ja in sub or ja in name:
             hits.append((ja not in sub, aid))
-    ids = [aid for _, aid in sorted(hits)]
+    by_kind = [aid for named, aid in sorted(hits) if not named]  # 種類に語が入っているものがあれば、名前にだけ入っているもの（海洋センター）は使わない
+    ids = by_kind or [aid for _, aid in sorted(hits)]
     return ids if len(ids) <= MAX_CHOICES else None
 
 
