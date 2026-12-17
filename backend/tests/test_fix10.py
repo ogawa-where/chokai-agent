@@ -258,3 +258,24 @@ async def test_a_request_after_a_reaction_is_not_answered_as_small_talk(text, la
     events, turn = await route(text, lang, shown, weather, llm=model)
     assert not model.seen_messages  # 小話として LLM に返させない
     assert turn.user_text == {'ja': {'楽しそう、お昼は軽くして': 'お昼は軽くして', 'いいですね、出発を10時にして': '出発を10時にして'}.get(text), 'en': 'skip lunch'}[lang]
+
+
+# ---- 4: 日付の聞き返しは、新しい案のカードにしない ----
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text', ['12月5日にして', '1月中旬にしたい'])
+async def test_a_date_question_leaves_no_new_plan_card_in_the_saved_reply(text):
+    from app.core.settings import Settings
+    from app.crud.repos_memory import MemoryRepos
+    from app.usecases import turn_prep
+    shown, weather = base_plan()
+    asked = await chat_plan(text, shown, weather)
+    assert asked.edit_result['changed'] is False  # 画面の isNewProposal もこれで案のカードにしない
+    repos = MemoryRepos()
+    user = await repos.create_user('card-owner', 'Owner', 'ja')
+    conv = await repos.create_conversation(user.id, 'Trip')
+    prep = await turn_prep.prepare_turn(repos, user, conv.id, text, NOW)
+    await turn_prep.record_plan(repos, prep, shown, trigger='chat')
+    await turn_prep.record_plan(repos, prep, asked, trigger='chat')
+    msg = await turn_prep.record_answer(repos, prep, asked.change_note, {'plan': True})
+    assert 'plan_payload' not in msg.meta
