@@ -148,10 +148,11 @@ async def test_a_hint_for_the_request_comes_before_the_weather_update_sentence()
 @pytest.mark.asyncio
 @pytest.mark.parametrize('text', ['もう少し詰め込みたい', 'もう1つ足して'])
 async def test_extend_button_applies_the_offered_extension(text):
+    from edit8_support import NOW
+
     from app.catalog.activity_store import get_planning_data
     from app.usecases.planning.core.turn_args import EditSpec
     from app.usecases.planning.run.plan_edit import run_edit
-    from edit8_support import NOW
     shown, weather = base_plan()
     offered = await chat_plan(text, shown, weather)
     option = next((o for o in (offered.question.options if offered.question else []) if o.action.kind == 'edit' and EditSpec.loads(o.action.value).op == 'extend'), None)
