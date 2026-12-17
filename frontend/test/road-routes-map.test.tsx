@@ -333,7 +333,7 @@ it.each([8, 12])("出発点を含む縮尺が %i のときの範囲合わせ", a
   const pins = points.map(({ lat, lon }) => ({ lat, lng: lon }));
   const route = interSlotLeg.geometry.coordinates.map(([lng, lat]) => ({ lat, lng }));
   render(<PlanMap points={points} origin={LEGS.origin} legs={[LEGS.legs[0]!, interSlotLeg]} />);
-  const options = { paddingTopLeft: [36, 64], paddingBottomRight: [36, 36], maxZoom: 15, animate: false };
+  const options = { paddingTopLeft: [72, 64], paddingBottomRight: [36, 36], maxZoom: 15, animate: false };
   const all = [
     ...pins,
     ...LEGS.legs[0]!.geometry.coordinates.map(([lng, lat]) => ({ lat, lng })),
