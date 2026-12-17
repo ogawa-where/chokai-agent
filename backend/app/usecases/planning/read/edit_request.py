@@ -367,7 +367,8 @@ _ASK_REPLACE = (r'入れ替え(?:たい|て|られ)|(?:替え|換え|変え)た�
                 r'(?:ほか|他|違う)の(?:もの|体験|場所|やつ)?(?:に(?:して|したい)|がいい)|'
                 r'\b(?:swap|replace|change|switch)\s+(?:it|one|something|that|them)\b|\bsomething (?:else|different)\b|\ba different one\b|\banother one\b')
 _VAGUE = (r'(?:いい|良い)(?:感じ|かんじ|具合)(?:に|で)(?:して|直して|変えて|なおして|お願い|組み直して|調整)|適当に(?:直|変|して)|(?:何とか|なんとか)(?:して|直して)|'
-          r'\b(?:make|get)\s+it\s+(?:better|nicer)\b|\bimprove\s+(?:it|the\s+plan)\b|\bfix\s+it\b')
+          r'(?:順番|順序|並び)を?(?:逆|反対|入れ替え|変え)|逆(?:順|に(?:して|したい))|'
+          r'\b(?:make|get)\s+it\s+(?:better|nicer)\b|\bimprove\s+(?:it|the\s+plan)\b|\bfix\s+it\b|\b(?:reverse|flip)\s+(?:the\s+)?(?:order|itinerary|plan)\b')
 
 UNAIMED_HINT = _ASK_REPLACE + '|' + _VAGUE + '|午後|afternoon'  # この語が無い文は、対象の無い頼みとして読まない（読む前の絞り込み）
 
