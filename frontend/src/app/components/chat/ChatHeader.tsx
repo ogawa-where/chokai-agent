@@ -28,7 +28,7 @@ export function ChatHeader({ desktop, menuRef, drawerOpen, onOpenDrawer, convers
         {desktop ? conversationTitle || t("app.name_short") : t("app.name_short")}
       </span>
       <div
-        className="shrink-0 flex items-center gap-3 max-sm:gap-1"
+        className="min-w-0 flex items-center gap-3 max-sm:gap-1"
         data-testid="chat-header-actions"
       >
         {showPlanReopen && (
