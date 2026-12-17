@@ -1709,7 +1709,7 @@ def plan_context_block(payload: PlanPayload, state: PlanState, data, *, now, wea
     return '\n'.join(lines)[:1400 if en else 700]
 
 
-def _blocked_add_notes(ops, result, turn, data, now, wished: Collection[str] = ()) -> list[str]:
+def _blocked_add_notes(ops, result, turn, data, now, wished: Collection[str] = (), blocked_ids: list[str] | None = None) -> list[str]:
     """名指しで入れたかった体験（add の target）が入らなかったとき、その理由の文。判定で入れられないなら理由、
     「◯◯を入れて」から決めた体験（wished）なら、時間・移動の条件に収まらなかったこと。返答がもうその体験の名前を言っているなら足さない。"""
     from app.usecases.planning.write.render import unavailable_reason
@@ -1722,10 +1722,37 @@ def _blocked_add_notes(ops, result, turn, data, now, wished: Collection[str] = (
             continue
         ev = evaluate(act, ctx, rain_mode=result.mode == 'rain')
         if ev.block:
+            if blocked_ids is not None:
+                blocked_ids.append(act.id)
             notes.append(t('edit.add_blocked', turn.lang, title=act.name(turn.lang), reason=unavailable_reason(ctx, act, ev, turn.lang)))
         elif act.id in wished:
             notes.append(t('edit.add_no_fit', turn.lang, title=act.name(turn.lang)))
     return notes
+
+
+def _alternatives_offer(blocked_id: str, result, turn, data, now) -> tuple[str, Question | None]:
+    """入れたかった体験が入らなかったとき、同じ種類（subcategory）かタグで、今日実際に入れられるものを案として出す（プランには足さない）。
+    判定で入れられ、足したプランが条件に収まると確かめたものだけ。無ければ出さない。"""
+    want = data.activities[blocked_id]
+    sub = str(want.raw.get('subcategory') or '')
+    state = result.plan_state
+    ctx = PlanContext.build(data, state, now, turn.weather)
+    skip = set(activities(result)) | {blocked_id} | {d.id for d in state.dismissed}
+    pool = [a for a in data.activities.values() if a.id not in skip and evaluate(a, ctx, rain_mode=result.mode == 'rain').block is None
+            and ((sub and a.raw.get('subcategory') == sub) or want.primary_tag == a.primary_tag)]
+    pool.sort(key=lambda a: (not (sub and a.raw.get('subcategory') == sub), -weighted(base_score(a, ctx), 0)))
+    fits = []
+    for a in pool[:8]:
+        spec = EditSpec(op='add', target=a.id)
+        if edit_satisfied(spec, result, engine.plan(prepare(spec, state, result, data), now, turn.weather, data=data, lang=turn.lang), data):
+            fits.append(a)
+    if not fits:
+        return '', None
+    names = [a.name(turn.lang) for a in fits[:3]]
+    listed = ', '.join(f'“{n}”' for n in names) if turn.lang == 'en' else '・'.join(f'「{n}」' for n in names)
+    options = [QuestionOption(label=t('edit.wish_pick', turn.lang, name=n), action=PlanAction(kind='edit', value=EditSpec(op='add', target=a.id).dumps()))
+               for a, n in zip(fits, names, strict=False)]
+    return t('edit.alt_offer', turn.lang, names=listed), Question(kind='edit', key='wish', text='', free_text=False, options=options)
 
 
 def _which_question(value: str, data, lang: str, ctx: PlanContext, placed: Collection[str], *, rain: bool = False) -> tuple[str, Question | None]:
@@ -1766,7 +1793,8 @@ def _say_what_was_dropped(ops, result, turn, shown, data, text) -> None:
     asked = {o.target for o in ops if o.op == 'add'}
     # 決めた体験の追加が操作に無い（言い方が読み取れなかった）ときも、入ったか確かめて、入っていなければ言う
     replaced_with = {a for o in ops if o.op == 'replace' and o.with_ and (a := o.with_ if o.with_ in data.activities else next(iter(mentions(o.with_, data)), None))}  # 「A を B に替えて」の B も、入らなかった理由を言う
-    notes = _blocked_add_notes([*ops, *(PlanEditOp(op='add', target=w) for w in sorted((wished | replaced_with) - asked))], result, turn, data, now, wished)
+    blocked: list[str] = []
+    notes = _blocked_add_notes([*ops, *(PlanEditOp(op='add', target=w) for w in sorted((wished | replaced_with) - asked))], result, turn, data, now, wished, blocked)
     (after if record['changed'] else before).extend(notes)
     for kind, w in wishes:
         if kind == 'missing':
@@ -1776,6 +1804,9 @@ def _say_what_was_dropped(ops, result, turn, shown, data, text) -> None:
         elif kind == 'ask':
             sentence, result.question = _which_question(w, data, turn.lang, PlanContext.build(data, result.plan_state, now, turn.weather), set(activities(result)), rain=result.mode == 'rain')
             after.append(sentence)
+    if blocked and result.question is None and (after or before) and result.change_note:
+        offer, result.question = _alternatives_offer(blocked[0], result, turn, data, now)
+        after.append(offer) if offer else None
     if not (after or before) or not result.change_note:
         return
     glue = ' ' if en else ''
