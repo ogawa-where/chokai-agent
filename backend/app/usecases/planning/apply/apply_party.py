@@ -138,6 +138,9 @@ def has_car_from_text(ctx: ApplyContext) -> None:
         act("has_car", car[0])
 
 
+CHILD_FOR_JA = re.compile(r"(?:たち)?(?:向け|むけ)")
+
+
 def children_from_text(ctx: ApplyContext) -> None:
     """子どもの語・年齢・学年・人数を読み、youngest と child_count に当てる。"""
     args, out, state, user_text = ctx.args, ctx.out, ctx.state, ctx.user_text
@@ -154,6 +157,7 @@ def children_from_text(ctx: ApplyContext) -> None:
     m_ja = CHILD_JA.search(t_ja)
     if (m_ja and child_guess is None
             and not CHILD_NEG_JA.search(t_ja[m_ja.end():m_ja.end() + 8])
+            and not CHILD_FOR_JA.match(t_ja[m_ja.end():])  # 「子ども向けにして」は同行者の話ではない（学年を作らない）
             and not CHILD_NEG_JA.search(t_ja[max(0, m_ja.start() - 6):m_ja.start()])):
         word = m_ja.group(0)
         child_guess = ("junior_high_plus" if "中学" in word or "高校" in word

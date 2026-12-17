@@ -14,7 +14,7 @@ from app.usecases.planning.run import engine
 
 PATTERNS = {
     'quiet': r'人が多い.*苦手|混(?:んで|雑).*避けたい|人混み.*苦手|静かに過ごしたい|静かな.*(?:好き|いい)|quieter day|less touristy|avoid (?:the )?crowds|prefer quiet|(?:not (?:very )?comfortable|uncomfortable) in crowded places',
-    'less_walking': r'歩く.*少なめ|あまり歩きたくない|歩き.*(?:少なめ|控えめ)|長く歩く.*避けたい|rather not walk (?:too )?much|not too much walking|prefer less walking|keep walking to a minimum',
+    'less_walking': r'歩く.*少なめ|歩く(?:距離|量)を?(?:短く|減ら|少なく|控え|抑え)|あまり歩きたくない|歩き.*(?:少なめ|控えめ)|長く歩く.*避けたい|rather not walk (?:too )?much|not too much walking|prefer less walking|keep walking to a minimum',
     'scenery': r'景色を.*(?:眺め|楽し)|風景を.*眺め|\bviews?\b|take (?:my|our) time.*scenery',
     'local_food': r'地元のもの.*味わいたい|地元の(?:料理|味|食べ物).*好き|郷土料理.*食べたい|(?:taste|try|enjoy|love|prefer).*(?:local food|local dishes|regional cuisine|local specialties|local cuisine|what locals (?:actually )?eat)',
     'kids': r'子ども.*飽きないか心配|子供.*飽き.*心配|子ども.*楽しめる.*(?:いい|好き)|子供.*退屈.*心配|kids.*(?:get bored|enjoy)|children.*(?:bored|entertained)',

@@ -199,3 +199,59 @@ async def test_asking_whether_to_remove_a_kind_that_is_not_in_the_plan_says_it_i
     shown, weather = base_plan()
     events, _ = await route(text, 'ja', shown, weather)
     assert events is not None and word in reply_of(events) and '入っていません' in reply_of(events)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text', ['子ども向けにして', '子供向けのプランにして', 'キッズ向けにしたい'])
+async def test_child_friendly_request_does_not_invent_a_grade(text):
+    from edit8_support import chat_plan
+    shown, weather = base_plan()
+    result = await chat_plan(text, shown, weather)
+    assert result.plan_state.conditions.youngest.value == 'none'
+    assert '小学' not in (result.change_note or '')
+
+
+@pytest.mark.parametrize('text', ['歩く距離を短くして', '歩く量を減らしたい', '歩く距離を少なくしたい'])
+def test_walking_less_is_a_condition_not_a_removal(text):
+    from app.usecases.planning.run.preference_feedback import read_preferences
+    assert read_preferences(text) == ['less_walking']
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text', ['予算を抑えたい', '費用を節約したい', 'もっと安くして', 'Keep the budget down'])
+async def test_a_budget_wish_changes_nothing_and_asks_what_to_change(text):
+    shown, weather = base_plan('en' if text.startswith('Keep') else 'ja')
+    events, _ = await route(text, 'en' if text.startswith('Keep') else 'ja', shown, weather)
+    assert events is not None, text
+    assert 'どこを変えたい' in reply_of(events) or 'What would you like to change' in reply_of(events)
+
+
+@pytest.mark.parametrize('text', ['温泉を別のにして', 'Replace the hot spring with another one'])
+def test_another_of_a_kind_stays_in_that_kind(text):
+    """「温泉を別のにして」は、温泉でない体験（学習館）に替えない。同じ種類で今日入るものが無ければ、替えずにそう言う。"""
+    from edit8_support import D, turn_of
+    from app.usecases.planning.read.edit_request import ops_from_text
+    from app.usecases.planning.run.plan_edit import run_plan_edit
+    lang = 'en' if text.startswith('Replace') else 'ja'
+    shown, weather = base_plan(lang)
+    turn = turn_of(shown, weather, text, lang)
+    result = run_plan_edit(ops_from_text(text, turn), turn)
+    for a in set(acts(result)) - set(acts(shown)):
+        assert 'onsen' in (D.activities[a].primary_tag, D.activities[a].secondary_tag), D.activities[a].name('ja')
+    if acts(result) == acts(shown):
+        assert result.change_note
+
+
+def test_the_remove_button_only_removes_like_the_sentence_does():
+    """「外す」ボタン（確認・外す案）は、外したあとの空き時間に、頼んでいない体験を足さない（文での「外して」と同じ結果）。"""
+    from edit8_support import NOW, D, turn_of
+
+    from app.usecases.planning.core.turn_args import EditSpec
+    from app.usecases.planning.read.edit_request import ops_from_text
+    from app.usecases.planning.run.plan_edit import run_edit, run_plan_edit
+    shown, weather = base_plan()
+    spec = EditSpec(op='remove', target='ACT-1001')
+    button = run_edit(spec, shown.plan_state, shown, NOW, weather, D).payload
+    turn = turn_of(shown, weather, 'あぽん西浜を外して')
+    sentence = run_plan_edit(ops_from_text('あぽん西浜を外して', turn), turn)
+    assert acts(button) == acts(sentence) == [a for a in acts(shown) if a != 'ACT-1001']
