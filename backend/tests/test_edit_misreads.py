@@ -117,3 +117,19 @@ def test_dont_want_is_not_a_like(text, expected):
     """「I don't want to drive」を、運転が好きという好みにしない（実機 2026-12-17：More driving & cycling になった）。"""
     from app.usecases.planning.read.preference_mentions import explicit_interest_mentions
     assert explicit_interest_mentions(text, 'en') == expected
+
+
+@pytest.mark.parametrize('lang,text', [('ja', '温泉は要らない'), ('ja', '温泉はいらない'), ('ja', 'あぽん西浜はいらない'), ('en', 'no hot spring please'), ('en', "I don't want the hot spring")])
+def test_a_weak_removal_goes_to_the_edit_route_not_the_preference_route(lang, text):
+    """「温泉は要らない」は好みの経路（嫌いな種類にして組み直す）ではなく、その体験を外す直し（外した一覧に入り、戻せる）へ行く（実機 2026-12-17）。"""
+    from app.usecases.planning.run.plan_readers import normal_plan_readers
+    shown, weather = shown_plan(lang)
+    assert not normal_plan_readers(turn_for(shown, weather, text, lang))
+
+
+@pytest.mark.parametrize('lang,text', [('ja', '温泉は苦手です'), ('ja', '雨はいらないなあ'), ('en', 'I am not into hot springs'), ('en', 'no problem')])
+def test_preference_statements_still_go_to_the_preference_route(lang, text):
+    from app.usecases.planning.run.plan_readers import normal_plan_readers
+    shown, weather = shown_plan(lang)
+    turn = turn_for(shown, weather, text, lang)
+    assert not any(o.op == 'remove' for o in ops_from_text(text, turn))
