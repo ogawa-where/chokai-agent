@@ -30,7 +30,7 @@ def test_unchanged_rain_rebuild_says_so(lang):
     if lang == 'ja':
         assert '組みました' not in note and '変えていません' in note and '丸池様' in note
     else:
-        assert 'made a plan' not in note and 'not changed' in note.lower()
+        assert 'made a plan' not in note and 'no change for rain' in note.lower()
 
 
 def test_changed_rain_rebuild_keeps_the_made_note_and_adds_what_changed():

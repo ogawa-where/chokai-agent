@@ -837,7 +837,7 @@ def _rain_unchanged_note(result, data, lang: str) -> str:
     outdoor = [s.title for s in result.slots
                if s.activity_id and data.activities[s.activity_id].indoor_outdoor == 'outdoor']
     if lang == 'en':
-        note = 'I checked the plan for rain, and it is not changed: these experiences are fine in the rain.'
+        note = 'No change for rain. I checked the plan: these experiences are fine in the rain.'
         return note + (f' Outdoors: {"; ".join(outdoor)}. Bring rain gear and mind your footing.' if outdoor else '')
     note = '雨の日の前提で見直しましたが、今の行程は雨でも楽しめる体験なので変えていません。'
     return note + (f'屋外の{"、".join(outdoor)}は、雨具と足元に気をつけてください。' if outdoor else '')
