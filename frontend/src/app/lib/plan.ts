@@ -295,6 +295,8 @@ export interface PlanPayload {
   areas?: { id: string; name: string }[];
   proposal_no?: number;
   proposal_note?: string;
+  /** 直しの結果の記録。changed が偽なら、プランは変わっていない（確認・聞き返し・変更なし）。 */
+  edit_result?: { changed?: boolean } | null;
   undo_proposal_no?: number | null;
   thought?: string | null;
   elapsed_ms?: number | null;
@@ -621,4 +623,9 @@ export function forecastLabel(weather: WeatherSummary, lang: "ja" | "en"): strin
   const key = category.startsWith("晴") ? "晴れ" : category.startsWith("曇") ? "くもり" : category;
   const en: Record<string, string> = { "晴れ": "Clear skies", "くもり": "Cloudy skies", "雨": "Rain", "雪": "Snow" };
   return lang === "ja" ? key : en[key]!;
+}
+
+/** 新しい案のカードにするプランか。変えていない返答（確認の質問など）は、表示中のプランの問い（ボタン）だけを更新する。 */
+export function isNewProposal(plan: PlanPayload): boolean {
+  return plan.edit_result?.changed !== false;
 }

@@ -4,7 +4,7 @@ import type { RefObject } from "react";
 import { CHAT_ANCHOR_TOP_OFFSET } from "../../lib/chat-layout";
 import { useLang } from "../../lib/i18n";
 import { keepHyphenated } from "../../lib/nowrap";
-import type { PlanAction, PlanPayload } from "../../lib/plan";
+import { isNewProposal, type PlanAction, type PlanPayload } from "../../lib/plan";
 import { planTraceEntries } from "../../lib/toolTrace";
 import type { UsePlan } from "../../lib/usePlan";
 import type { ChatMessage } from "../chatMessages";
@@ -74,7 +74,7 @@ export function PlanBlock({
         )}
         {plan.status === "ok" ? (
           <>
-            {(!wide || plan.proposal_no) && !messages.some(m => m.proposalPlan && m.proposalPlan.snapshot_id === plan.snapshot_id) && (
+            {(!wide || plan.proposal_no) && isNewProposal(plan) && !messages.some(m => m.proposalPlan && m.proposalPlan.snapshot_id === plan.snapshot_id) && (
               <PartErrorBoundary resetKey={`${conversationId}:${plan.snapshot_id}`}><PlanSummaryCard animateRows={revealRequest?.payload === plan && revealRequest.kind === "plan" && !revealing} plan={plan} onOpen={() => openProposal(plan)} onAction={historical ? undefined : onAction} busy={controls.busy} /></PartErrorBoundary>
             )}
             {/* 案のカード（「プランを見る」）が出るプランでは、同じ意味の「プランを開く」は出さない（研究者 2026-11-06） */}

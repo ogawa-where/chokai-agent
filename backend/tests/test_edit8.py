@@ -353,3 +353,22 @@ async def test_soba_for_lunch_is_not_a_soba_making_experience(text):
     shown, weather = base_plan()
     events, _ = await route(text, 'ja', shown, weather)
     assert events is not None and '見つかりませんでした' in reply_of(events) and 'しらい' not in reply_of(events)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('changed,attached', [(False, False), (True, True), (None, True)])
+async def test_an_unchanged_reply_does_not_attach_a_proposal_card_to_the_history(changed, attached):
+    from types import SimpleNamespace
+
+    from app.usecases import turn_prep
+    saved = {}
+    payload = {'status': 'ok', **({} if changed is None else {'edit_result': {'changed': changed}})}
+
+    async def latest_snapshot(_):
+        return SimpleNamespace(payload=payload, id=7)
+
+    async def add_message(_c, _r, _t, meta):
+        saved.update(meta)
+    repos = SimpleNamespace(latest_snapshot=latest_snapshot, add_message=add_message)
+    await turn_prep.record_answer(repos, SimpleNamespace(conversation=SimpleNamespace(id=1)), '答え', {'plan': True})
+    assert ('plan_payload' in saved) is attached
