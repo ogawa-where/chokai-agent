@@ -106,3 +106,13 @@ def test_an_llm_remove_is_kept_when_the_text_asks_for_a_removal(lang, text):
     ops = [PlanEditOp(op='remove', target='3')]
     assert supported_ops(ops, ops_from_text(text, turn), turn) == ops
     assert supported_ops(ops, [], turn) == ops  # 文から操作が読めなくても、直しの依頼と読めるなら LLM の操作を使う
+
+
+@pytest.mark.parametrize('text,expected', [
+    ("I don't want to drive much", [('drive_cycle', 'avoid')]), ("I don't want to hike", [('mountain', 'avoid')]),
+    ("I don't want to miss the hot spring", []), ("I don't want to skip the hot spring", []), ("I don't need a guide", []),
+])
+def test_dont_want_is_not_a_like(text, expected):
+    """「I don't want to drive」を、運転が好きという好みにしない（実機 2026-12-17：More driving & cycling になった）。"""
+    from app.usecases.planning.read.preference_mentions import explicit_interest_mentions
+    assert explicit_interest_mentions(text, 'en') == expected
