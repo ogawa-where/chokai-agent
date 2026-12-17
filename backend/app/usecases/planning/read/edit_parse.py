@@ -513,7 +513,22 @@ def edit_answer(shown: PlanPayload, text: str) -> EditSpec | None:
             value = option.action.value
             assert isinstance(value, str)  # edit の選択肢は EditSpec.dumps() の文字列を持つ
             return EditSpec.loads(value)
-    return None
+    return _named_candidate(q, text) if q.key == 'wish' else None
+
+
+_ASKING = r'[?？]|何|どう|いつ|どこ|なぜ|教えて|\b(?:what|when|where|which|who|why|how|is|are|do|does|can|could|should)\b'
+
+
+def _named_candidate(q, text: str) -> EditSpec | None:
+    """「どれを入れますか？」のあと、候補の名前だけを打ったとき、その候補を入れる選択として読む（問いの形は読まない）。"""
+    from app.catalog.activity_store import get_planning_data
+    t = _norm(text)
+    if re.search(_ASKING, t):
+        return None
+    named = mentions(t, get_planning_data())
+    specs = [EditSpec.loads(o.action.value) for o in q.options if o.action.kind == 'edit' and isinstance(o.action.value, str)]
+    picked = [spec for spec in specs if spec.target in named]
+    return picked[0] if len(picked) == 1 else None
 
 
 def edit_turn_requested(turn: PlanTurn) -> bool:
