@@ -205,3 +205,24 @@ def test_english_month_day_with_a_year_keeps_that_year(text, parsed, choices):
     today = date(2026, 10, 30)
     assert parse_date_text(text, today) == parsed
     assert ambiguous_date_choices(text, today) == choices
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("args", [
+    {"party_size": {"value": 3, "evidence": "大人3人"}, "youngest": {"value": "elementary_low", "evidence": "子ども"}},
+    {},
+])
+async def test_restated_party_is_asked_again_even_when_the_weather_changed(store, args):
+    """H4: 表示中のプランを組んだあとに天気が変わっていると、「天気の情報が更新されました」だけが返り、人数の聞き直しが消えた。"""
+    st = state(DAY, party_size=2, has_car=True, youngest="none")
+    t = PlanTurn(now=NOW, weather=fair(DAY))
+    shown = _shown(st)
+    shown.plan_state.weather_sig = "古い予報"  # プランを組んだあとに予報が更新された
+    llm = ScriptedChatModel(script=[{"tool_calls": [{"name": "plan_day", "id": "c", "args": args}]}])
+    events = await collect(messages=[{"role": "user", "content": "大人2人子ども2人、いや大人3人"}], llm=llm, store=store,
+                           plan_state=shown.plan_state, plan_payload=shown, plan_turn=t)
+    body = "".join(e["text"] for e in only(events, "token"))
+    for r in only(events, "answer_replace"):
+        body = r["text"]
+    assert body == tr("answer.party_restated", "ja")
+    assert "天気" not in body
