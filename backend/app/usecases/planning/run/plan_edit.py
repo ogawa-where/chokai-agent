@@ -1124,7 +1124,7 @@ def _lunch_sentences(run: _EditRun) -> None:
     result, data, lang, lunch = run.result, run.data, run.lang, run.lunch
     new_lunch = next((s.lunch for s in result.slots if s.lunch and s.lunch.spot_id), None)
     if lunch and new_lunch and lunch.spot_id == new_lunch.spot_id and any(o.op in ('fewer', 'remove', 'set_lunch') for o in run.valid):
-        run.reply += f' Lunch stays at {data.lunch_spots[lunch.spot_id].name.get(lang, lunch.name)}.' if lang == 'en' else (f'お昼の{lunch.name}は食事だけなのでそのままです。' if '温泉' in run.text else f'お昼は{lunch.name}のままです。')
+        run.reply += f' Lunch stays at {data.lunch_spots[lunch.spot_id].name.get(lang, lunch.name)}.' if lang == 'en' else f'お昼は{lunch.name}のままです。'
     elif lunch and new_lunch and lunch.spot_id != new_lunch.spot_id:
         run.reply += f' Lunch moved to {new_lunch.name} to fit the route and opening hours.' if lang == 'en' else f'お昼は移動と営業時間に合う{new_lunch.name}に替えました。'
     elif new_lunch and any(o.op == 'set_lunch' for o in run.valid):
