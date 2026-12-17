@@ -127,3 +127,28 @@ async def test_rain_day_request_does_not_need_the_model_to_pass_the_mode(store, 
 def test_rain_day_wish_is_a_rain_change_request(text, expected):
     from app.usecases.question_intent import rain_change_request
     assert rain_change_request(text) is expected
+
+
+TODAY = date(2026, 12, 17)
+
+
+@pytest.mark.parametrize("text,parsed,choices", [
+    ("12月の第一土曜", None, [date(2027, 12, 4)]),      # 今月の第1土曜（12/5）は過ぎている。1年先に飛ばさず聞き返す
+    ("12月の第3土曜", date(2026, 12, 19), []),          # まだ先
+    ("1月の第一土曜", date(2027, 1, 2), []),            # 月ごと過ぎていれば来年のその月
+    ("10月の第1土曜", date(2027, 10, 2), []),
+    ("来年12月の第一土曜", date(2027, 12, 4), []),
+])
+def test_past_weekday_of_this_month_is_asked_not_moved_a_year(text, parsed, choices):
+    from app.usecases.planning.core.dates import ambiguous_date_choices, parse_date_text
+    assert parse_date_text(text, TODAY) == parsed
+    assert ambiguous_date_choices(text, TODAY) == choices
+
+
+@pytest.mark.asyncio
+async def test_past_weekday_of_this_month_asks_back_in_a_chat_turn(store):
+    st = state(DAY, party_size=2, has_car=True, youngest="none")
+    body, p = await converse(st, "10月の第一土曜に変えて", {"date_text": "10月の第一土曜"}, store=store)
+    assert p["status"] == "need_date" and p["plan_state"]["conditions"]["visit_date"]["value"] != "2027-10-02"
+    assert [c["date"] for c in p["date_chips"]] == ["2027-10-02"]
+    assert "過ぎ" in body

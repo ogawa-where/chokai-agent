@@ -274,10 +274,10 @@ def find_date_phrases(text: str | None, today: Date) -> list[tuple[str, Date | N
             d = _nth_weekday(*ym, nth, wd) if ym else None
         elif ym:
             d = _nth_weekday(*ym, nth, wd)
-            if d is not None and d < today and month[0].isdigit():
-                d = _nth_weekday(ym[0] + 1, ym[1], nth, wd)
+            if d is not None and d < today and month[0].isdigit() and ym[1] != today.month:
+                d = _nth_weekday(ym[0] + 1, ym[1], nth, wd)  # 月ごと過ぎていれば来年のその月。今月で過ぎたものは聞き返す
         if d is not None and d < today:
-            d = None  # 今月の第1土曜が過ぎている、など
+            d = None  # 今月の第1土曜が過ぎている、など（ambiguous_date_choices が来年のその日を聞き返す）
         take(m, d)
     for m in list(_MD.finditer(t)):
         mo, dd = (m.group(2), m.group(3)) if m.group(2) else (m.group(4), m.group(5))
@@ -342,6 +342,14 @@ def weekend_choices(text: str | None, today: Date) -> list[Date]:
     return days if len(days) == 2 else []
 
 
+def _past_nth_weekday_next_year(phrase: str, today: Date) -> Date | None:
+    """今月の第N◯曜がもう過ぎているとき、来年のその日（年を言っていない語句だけ。1年先に飛ばさず聞き返す）。"""
+    m = _MONTH_NTH.fullmatch(phrase)
+    if not m or m.group(1) or m.group(2) or _month_of(m.group(3), today) != (today.year, today.month):
+        return None
+    return _nth_weekday(today.year + 1, today.month, int(m.group(4) or 1), _WD[m.group(5)])
+
+
 def ambiguous_date_choices(text: str | None, today: Date) -> list[Date]:
     """Return both readings only for an unresolved next weekday in the current week."""
     weekend = weekend_choices(text, today)
@@ -350,6 +358,9 @@ def ambiguous_date_choices(text: str | None, today: Date) -> list[Date]:
     for phrase, day in find_date_phrases(text, today):
         if day is not None:
             continue
+        past = _past_nth_weekday_next_year(phrase, today)
+        if past:
+            return [past]
         en = _WEEKDAY_EN.fullmatch(phrase)
         ja = _WEEKDAY.fullmatch(phrase.removesuffix("日"))
         wd = None
@@ -364,6 +375,10 @@ def ambiguous_date_choices(text: str | None, today: Date) -> list[Date]:
 
 
 def date_choice_question(days: list[Date], lang: str = "ja") -> str:
+    if len(days) == 1:  # 過ぎた日の言い方（今月の第1土曜など）。来年のその日だけを提案する
+        first = md_label(days[0], lang)
+        return (f"That date has already passed. Would you like next year's {first}?" if lang == "en"
+                else f"その日は過ぎています。来年の{first}にしますか？")
     first, second = (md_label(day, lang) for day in days)
     return (f"Do you mean {first} or {second}?" if lang == "en"
             else f"{first}と{second}のどちらですか？")
