@@ -90,6 +90,22 @@ def date_question(turn: PlanTurn, shown: PlanPayload, choices: list) -> PlanPayl
                       Question(kind='edit', key='visit_date', text='', free_text=False, options=[*options, _skip_option(lang)]))
 
 
+# 前の案・最初の案にまるごと戻す頼み（案の番号・最初・前・さっき・直前の案／プラン）。体験を戻す頼み（「丸池様を戻して」）は含めない
+_REVERT = re.compile(r"(?:最初|はじめ|初め|前|さっき|先ほど|直前|1つ前|一つ前|元|もと)の(?:案|プラン|版)|案\s*\d+|\d+\s*案目"
+                     r"|\b(?:first|original|previous|earlier|last)\s+(?:plan|proposal|version)\b|\bproposal\s*\d+\b")
+_BACK = re.compile(r"戻(?:して|したい|そう|す)|\b(?:go|take\s+me|change|switch|revert|roll|put)\b.*\b(?:back|revert|restore)\b|\brevert\b|\bundo\b|\brestore\b")
+
+
+def revert_reply(turn: PlanTurn) -> PlanPayload | None:
+    """「最初の案に戻して」に、案をまるごと戻す操作は無いと正直に言い、戻したい体験・時刻を聞く（天気の更新の文で答えない）。
+    体験の名前・時刻などで読める頼みは対象にしない。プランは変えない。"""
+    shown = _shown_ok(turn)
+    text = unicodedata.normalize('NFKC', turn.user_text).casefold()
+    if shown is None or not (_REVERT.search(text) and _BACK.search(text)) or ops_from_text(turn.user_text, turn):
+        return None
+    return _unchanged(turn, shown, t('edit.cannot_revert', turn.lang))
+
+
 def declined_pending(turn: PlanTurn) -> PlanPayload | None:
     """出した確認・案（外す・お昼の変更・替え先・延ばす・足す）への断り（「いいえ」「やっぱりいい」「大丈夫です」）に、何も変えず、そのままにすると返す。
     確認を出した直後の返事だけ（そのあと別の話をしていれば、確認は引きずらない）。確認の問いはここで下ろす。"""

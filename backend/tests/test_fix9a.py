@@ -104,3 +104,40 @@ async def test_date_change_without_a_swap_adds_no_swap_sentence():
     new = {s.activity_id for s in out.slots if s.activity_id}
     if old == new:
         assert '替え' not in out.change_note
+
+
+# ---- M-4: 案そのものを戻す頼みに、できないことを正直に言う。天気の更新は頼みへの返事のあとに添える ----
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text,lang', [
+    ('最初の案に戻して', 'ja'), ('最初のプランに戻して', 'ja'), ('案1に戻して', 'ja'), ('前の案に戻したい', 'ja'), ('さっきの案に戻して', 'ja'),
+    ('Go back to the first plan', 'en'), ('Revert to proposal 1', 'en'), ('Take me back to the previous proposal', 'en'),
+])
+async def test_going_back_to_an_earlier_proposal_is_answered_honestly(text, lang):
+    from test_edit7 import route
+    shown, weather = base_plan()
+    events, _ = await route(text, lang, shown, weather)
+    assert events is not None, text
+    reply = reply_of(events)
+    assert 'そのままにしました' not in reply and '天気' not in reply and 'weather' not in reply.lower()
+    assert plan_of(events) is None  # プランは変えない・新しい案のカードを出さない
+    assert ('できません' in reply and '教えて' in reply) if lang == 'ja' else ("can't" in reply and 'tell me' in reply.lower())
+
+
+@pytest.mark.asyncio
+async def test_restoring_a_removed_experience_still_goes_the_normal_way():
+    from test_edit7 import route
+    shown, weather = base_plan()
+    events, _ = await route('丸池様を外して', 'ja', shown, weather)
+    assert events is None or '戻' not in reply_of(events)
+
+
+@pytest.mark.asyncio
+async def test_a_hint_for_the_request_comes_before_the_weather_update_sentence():
+    from app.usecases.chat_turn.plan_narration import chat_plan_text
+    shown, weather = base_plan()
+    turn = turn_of(shown, weather, '泊まりで行きたい')
+    out = await run_plan_day(PlanDayArgs(), turn)
+    text = chat_plan_text(out, turn, None)
+    assert text.startswith('このシステムは日帰りのプランだけを組みます')
+    assert '天気の情報が更新されました' in text and text.index('日帰り') < text.index('天気の情報')
