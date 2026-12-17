@@ -307,6 +307,7 @@ async def record_answer(repos: Repos, prep: TurnPrep, final_text: str, meta: dic
     """assistant の最終の文（answer_replace 後）を保存する。meta は tool の要約・出典・plan の有無など。"""
     if meta.get("plan"):
         snap = await repos.latest_snapshot(prep.conversation.id)
-        if snap and snap.payload.get("status") == "ok":
+        # 変えていない返答（確認の質問など）は、会話の履歴に新しい案のカードを付けない（画面の isNewProposal と同じ決まり）
+        if snap and snap.payload.get("status") == "ok" and (snap.payload.get("edit_result") or {}).get("changed") is not False:
             meta = {**meta, "plan_payload": {**snap.payload, "snapshot_id": snap.id}}
     return await repos.add_message(prep.conversation.id, "assistant", final_text, {**meta, **message_meta()})
