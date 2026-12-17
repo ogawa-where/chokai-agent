@@ -7,6 +7,7 @@ Web フレームワークは知らない。
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import date as Date
@@ -301,7 +302,7 @@ async def undo_in_chat(repos: Repos, prep: TurnPrep, now: datetime, settings: Se
         except ActionError:
             return None
         snap = await record_plan(repos, prep, built.payload, UNDO_TRIGGER, undo_of=built.undo_of, action=built.action)
-    undone = ((latest.payload.get('change_note') or '') if latest else '').split('。')[0].strip()
+    undone = re.split(r'。|(?<=\.)\s', ((latest.payload.get('change_note') or '') if latest else '').strip())[0].strip().rstrip('.')
     back = built.payload.change_note or ''
     return built.payload, t('undo.done' if undone else 'undo.done_plain', lang, note=undone, back=back), snap
 
