@@ -138,3 +138,15 @@ def test_a_question_about_the_plan_itself_gets_no_knowledge_card(question, lang,
     turn = turn_for(shown, weather, question, lang)
     answer = '元滝伏流水を足すと、帰着は 17:35 ごろです。' if lang == 'ja' else 'Adding Motodaki Fushiryusui would put you back at 17:35.'
     assert len(turn_cards(turn, answer, shown, lang, planned=False)) == cards
+
+
+@pytest.mark.parametrize('lang,heading', [('ja', '雨の前提で見直し'), ('en', 'Checked for rain')])
+def test_an_unchanged_rain_check_has_a_short_heading_not_a_cut_sentence(lang, heading):
+    from edit5_support import NOW, shown_plan
+
+    from app.catalog.activity_store import get_planning_data
+    from app.usecases.planning.run.engine import rebuild_for_direction
+    shown, weather = shown_plan(lang)
+    result = rebuild_for_direction(shown, 'rain', NOW, weather, get_planning_data(), lang)
+    assert [s.activity_id for s in result.slots] == [s.activity_id for s in shown.slots]
+    assert result.proposal_note == heading
