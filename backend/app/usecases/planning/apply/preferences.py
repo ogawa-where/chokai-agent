@@ -645,8 +645,14 @@ def _set_visit_date(st: PlanState, res: ActionResult, value, today: Date, lang: 
             # 計画36：滞在の札で決めた出発・終わりは前の日のもの（今日の「今から」など）。新しい日で聞き直す
             # （聞き取りの間は滞在の問い、そのあとは今までの出発の選び方）。黙って前の日の時刻を残さない
             # 計画71 R7：滞在の札で決めたときだけ。「13時になりそう」と言った時刻は前の日のものではない
-            if any(h.kind == "stay" for h in st.history):
-                c.start_time, c.end_time = type(c.start_time)(), type(c.end_time)()
+            stay_seq = max((h.seq for h in st.history if h.kind == "stay"), default=None)
+            if stay_seq is not None:
+                # そのあとに自分で言った時刻は、日付を変えても残す（「出発は11時にして」のあとの日付の変更）
+                said = {h.target for h in st.history if h.seq > stay_seq and h.kind == "set_condition"}
+                if "start_time" not in said:
+                    c.start_time = type(c.start_time)()
+                if "end_time" not in said:
+                    c.end_time = type(c.end_time)()
             st.asked = [k for k in st.asked if k not in ("stay", "start_time")]
         if had_pins:
             res.change_note += t("change.pins_removed", lang)
