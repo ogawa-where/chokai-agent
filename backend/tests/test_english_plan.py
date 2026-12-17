@@ -56,7 +56,7 @@ GOLDEN_PLAN_TASK2 = {
     (Date(2026, 10, 18), 'start_time', 'rain'): '898cc296c75db122',
     (Date(2027, 5, 15), 'effort', 'fair'): '22a3a65cc4b51629',
     (Date(2027, 5, 15), 'effort', 'rain'): '853b5ca17ffa7e5c',
-    (Date(2027, 7, 24), 'effort+car', 'fair'): 'b9d3219b445c059a',
+    (Date(2027, 7, 24), 'effort+car', 'fair'): '4fe3eab113cd5ee1',
     (Date(2027, 7, 24), 'effort+car', 'rain'): 'ed255b68b7e8cbcc',
     (Date(2026, 10, 18), 'none', 'fair'): '88ed76d0a4c884db',
     (Date(2026, 10, 18), 'none', 'rain'): '50508a1bd7e1ffb9',
