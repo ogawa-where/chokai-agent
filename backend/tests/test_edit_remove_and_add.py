@@ -56,4 +56,6 @@ def test_the_chat_text_of_a_repeated_removal_is_the_real_reply(lang, remove, bac
     _, again, _ = run(remove, lang, restored, weather)
     text = raw_chat_plan_text(again, turn, None)
     assert text == again.edit_result['reply'] and 'ACT-1001' not in acts(again)
+    from app.usecases.chat_turn.plan_narration import base_chat_plan_text
+    assert base_chat_plan_text(again, turn, None) == again.edit_result['reply']
     assert text not in ('プランを更新しました。', 'I updated the plan.')
