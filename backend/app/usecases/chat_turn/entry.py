@@ -12,7 +12,7 @@ from typing import Any
 
 from app.core.settings import Settings, get_settings
 from app.schemas.plan import PlanPayload, PlanState
-from app.usecases.chat_turn import dialogue_replies, intent, rule_answers
+from app.usecases.chat_turn import dialogue_replies, edit_asks, intent, rule_answers
 from app.usecases.chat_turn.agent_run import start_agent_run, stream_agent_events
 from app.usecases.chat_turn.context import TurnContext, history_char_count, last_user_text
 from app.usecases.chat_turn.finalize import finish_turn
@@ -51,6 +51,7 @@ ROUTE: tuple[Step, ...] = (
     Prepare(intent.settle_question_mode),
     # 履歴を読む前の段（好みの採用のあと、質問か否かが決まってから走る）
     Reply((
+        edit_asks.confirm_removal,
         rule_answers.answer_from_shown_plan,
         rule_answers.apply_area_request,
         rule_answers.answer_area_help,
