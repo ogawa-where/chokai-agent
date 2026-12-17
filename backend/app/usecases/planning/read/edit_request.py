@@ -29,6 +29,7 @@ from app.usecases.planning.read.edit_parse import (
 )
 from app.usecases.planning.read.edit_remove import negated_removal
 from app.usecases.planning.read.edit_restore import restore_request
+from app.usecases.planning.read.lunch_place import lunch_spot_ids
 from app.usecases.planning.read.request_kind import lunch_request
 from app.usecases.planning.read.wish_kind import kind_wish
 from app.usecases.question_intent import topic
@@ -184,14 +185,10 @@ def _ops_clauses_and_special(r: _OpsRun) -> Any:
         return [PlanEditOp(op='set_lunch', kind='none')]
     if re.search(r'お弁当|弁当|\b(?:bring|take|pack)\w*\s+(?:a\s+|my\s+)?(?:packed\s+)?lunch|\bpacked lunch\b', text) and not re.search(r'[?？]|ある|\bany\b', text):
         return [PlanEditOp(op='set_lunch', target='packed')]
-    # 昼食は体験の追加ではなく、データの食事場所へ解決する。
-    if re.search(r'お昼|昼食|昼は|ごはん|\b(?:lunch|meal)\b', text):
-        for spot in data.lunch_spots.values():
-            names = list(spot.name.values())
-            words = [word for word in ('牧場', 'ジェラート', 'gelato', 'farm')
-                     if word in text and word in str((spot.name, spot.food)).casefold()]
-            if any(name.casefold() in text for name in names) or words:
-                return [PlanEditOp(op='set_lunch', target=spot.id)]
+    # 昼食は体験の追加ではなく、データの食事場所（名前・種類）へ解決する。
+    spots = lunch_spot_ids(text, data)
+    if spots:
+        return [PlanEditOp(op='set_lunch', target=spots[0])]
     # 昼食の長さを帰着延長へ、休憩を体験追加へ写さない。
     if re.search(r'お昼|昼食|ごはん|食後|\b(?:lunch|meal|eating)\b', text):
         if re.search(r'長く|ゆっくり|急ぎたくない|\b(?:longer|not rush|don.t want to rush)\b', text):
