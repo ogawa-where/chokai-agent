@@ -20,10 +20,11 @@ def test_the_same_question_twice_lists_the_candidates_again(text, lang):
 @pytest.mark.parametrize('text,lang,blocked', [('温泉をカヤックに替えて', 'ja', 'ACT-0302'), ('replace the hot spring with kayaking', 'en', 'ACT-0302')])
 def test_a_wish_that_cannot_be_added_offers_what_can_be_added_today(text, lang, blocked):
     """入らない理由を言ったあと、同じ種類・タグで今日入れられるものを案として出す（プランには足さない）。"""
+    from edit5_support import NOW, shown_plan
+
     from app.usecases.planning.core.gates import evaluate
     from app.usecases.planning.core.plan_context import PlanContext
     from app.usecases.planning.core.turn_args import EditSpec
-    from edit5_support import NOW, shown_plan
     shown, weather = shown_plan(lang)
     _, result, turn = run(text, lang, shown, weather)
     note = result.change_note
@@ -45,3 +46,22 @@ def test_a_wish_that_cannot_be_added_offers_what_can_be_added_today(text, lang, 
 def test_no_offer_when_nothing_of_the_kind_can_be_added(text, lang):
     _, result, _ = run(text, lang)
     assert result.question is None and D.activities['ACT-0707'].name(lang) in result.change_note
+
+
+@pytest.mark.parametrize('text,lang,word', [('海は外して', 'ja', '海'), ('海をはずしたい', 'ja', '海'), ('remove the sea', 'en', 'sea'), ('no sea', 'en', 'sea'), ('神社は外して', 'ja', '神社')])
+def test_removing_by_a_kind_word_needs_an_experience_that_matches_the_word(text, lang, word):
+    """種類の語で外すときも、入れる側と同じに語が名前か subcategory に当たる体験だけ。水のタグだけの丸池様（池）は外さない。"""
+    from edit5_support import shown_plan
+    shown, weather = shown_plan(lang)
+    assert 'ACT-0214' in acts(shown)
+    _, result, _ = run(text, lang, shown, weather)
+    assert acts(result) == acts(shown)
+    assert word in result.change_note and ('入っていません' in result.change_note or 'nothing to remove' in result.change_note)
+
+
+@pytest.mark.parametrize('text,lang,gone', [('温泉は外して', 'ja', 'ACT-1001'), ('remove the hot spring', 'en', 'ACT-1001'), ('池は外して', 'ja', 'ACT-0214'), ('海と温泉は外して', 'ja', 'ACT-1001')])
+def test_removing_by_a_kind_word_still_removes_what_matches(text, lang, gone):
+    from edit5_support import shown_plan
+    shown, weather = shown_plan(lang)
+    _, result, _ = run(text, lang, shown, weather)
+    assert gone not in acts(result) and gone in acts(shown)

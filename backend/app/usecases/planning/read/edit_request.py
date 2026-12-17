@@ -20,6 +20,7 @@ from app.usecases.planning.read.edit_parse import (
     mentioned_activities,
     mentioned_tags,
     mentions,
+    narrow_to_kind,
     parse_edit,
     removal_requested,
     wish_activities,
@@ -96,9 +97,9 @@ def absent_kind_removal(text, shown, data):
     tags = mentioned_tags(re.sub(r'hot[ -]?springs?', 'onsen', t))  # "spring" を水の語に数えない
     if not tags or mentions(t, data):
         return None
-    if any({data.activities[r.activity_id].primary_tag, data.activities[r.activity_id].secondary_tag} & set(tags)
-           for r in activities(shown).values() if r.activity_id in data.activities):
-        return None
+    placed = [r.activity_id for r in activities(shown).values() if r.activity_id in data.activities]
+    if narrow_to_kind(t, tags, [a for a in placed if {data.activities[a].primary_tag, data.activities[a].secondary_tag} & set(tags)], data):
+        return None  # 種類の語（海）は、語に当たる体験が入っているときだけ「入っている」
     return tags
 
 
