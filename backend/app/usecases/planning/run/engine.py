@@ -77,8 +77,8 @@ from app.usecases.planning.core.travel import round5
 from app.usecases.planning.core.verify import verify_plan
 from app.usecases.planning.write import intake_cards, render, situational
 from app.usecases.planning.write.change_notes import (
-    date_swap_note,
     LOGISTICS_KEYS,
+    date_swap_note,
     join_diff,
     join_notes,
     logistics_note,
