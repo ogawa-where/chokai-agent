@@ -95,3 +95,31 @@ def test_the_season_list_tells_the_model_which_experiences_are_outdoors():
         outdoor = {data.activities[a].name(lang) for a in data.activities if data.activities[a].indoor_outdoor == 'outdoor'}
         assert all(by_name[n] != 'indoor' for n in by_name if n in outdoor)
         assert len(hint['note']) <= 80
+
+
+# ---- 低: 理由文が途中で切れない ----
+
+def test_a_ja_reason_does_not_stop_at_a_dangling_node():
+    from test_reasons import render
+
+    from app.schemas.plan import Interest
+    r = render('ja', interests={'water': Interest(mean=1, status='inferred')})
+    assert r.text.endswith('選びました') and not r.text.endswith('ので')
+    r = render('ja', interests={'water': Interest(mean=2, status='confirmed', evidence='もっと滝を')}, mode='rain', weather=1)
+    assert '、' in r.text and r.clauses[0].endswith('ので')  # 続く句があるときは、これまでどおり「、」でつなぐ
+
+
+def test_an_english_wish_cut_at_the_evidence_limit_is_not_quoted_in_the_reason():
+    from edit5_support import DAY
+    from planning_fakes import state
+
+    from app.usecases.planning.read.matching import note_said
+    st = state(DAY)
+    from app.schemas.plan import Interest
+    said = 'I want to go to Maruike Pond and a hot spring'
+    st.interests['onsen'] = Interest(mean=2, status='confirmed', evidence='I want to go to Maruike Pond and a hot')
+    note_said(st, said)
+    assert st.said == []  # 「…and a hot」と語の途中で切れた引用は、理由文に出さない
+    st.interests['onsen'] = Interest(mean=2, status='confirmed', evidence='I want to go to Maruike Pond')
+    note_said(st, said)
+    assert st.said == ['I want to go to Maruike Pond']  # 接続の語の前で終わる句は引用してよい

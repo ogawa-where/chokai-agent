@@ -157,6 +157,14 @@ def raw_span(phrase: str, user_text: str) -> str:
     return match[0].strip() if match else ""
 
 
+def _cut_short(phrase: str, user_text: str) -> bool:
+    """上限（40字）に近い英語の根拠が、発話の途中で切れているか（"…and a hot" の次に "spring" が続く）。切れた句は理由文で引用しない。"""
+    if len(phrase) < 30 or not phrase.isascii():
+        return False
+    found = re.search(re.escape(phrase) + r"(.*)", nfkc(user_text), re.I | re.S)
+    return bool(found and re.match(r"\s+(?!(?:and|but|so|because|then|or)\b)\w", found[1], re.I))
+
+
 def note_said(state, user_text: str) -> None:
     """この発話で言った関心の語句（Interest.evidence）を state.said に控える。
 
@@ -169,6 +177,6 @@ def note_said(state, user_text: str) -> None:
             raw = raw_span(phrase, user_text)
             if raw and raw != phrase and len(raw) <= 40:  # Interest.evidence の上限（超えると読み戻しで弾かれる）
                 interest.evidence = phrase = raw
-            if phrase not in state.said:
+            if phrase not in state.said and not _cut_short(phrase, user_text):
                 state.said.append(phrase)
                 del state.said[:-20]  # 保存した状態の読み戻し（max_length=20）で弾かれないよう、新しい20件に絞る
