@@ -21,6 +21,7 @@ from app.core.settings import Settings, get_settings
 from app.crud.repos import PLAN_NOTE_KIND, Repos, SnapshotRow, UserRow
 from app.schemas.coordinates import LatLon
 from app.schemas.plan import ConditionItem, Highlight, PlanAction, PlanPayload, PlanState, PlanTraceRow
+from app.usecases.chat_limit import ChatBusy, get_chat_limiter
 from app.usecases.conversations import get_own_conversation
 from app.usecases.highlights import compute_highlights
 from app.usecases.i18n import t
@@ -529,6 +530,8 @@ async def _apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, 
         raise ActionError("start_plan does not accept an answer")
     _check_visit_dates(action, now, lang)
     conv = await get_own_conversation(repos, user, conversation_id)
+    if get_chat_limiter(0).is_generating(user.id, conv.id):
+        raise ChatBusy()  # この会話の /chat が生成中：終わるまで待つ（/chat の保存は、生成の前に読んだ前提のまま入るため）
     previous_payload = await latest_payload(repos, conv.id)
     avoid = await last_thought(repos, conv.id)
     if action is not None and action.kind == UNDO_TRIGGER:

@@ -55,7 +55,8 @@ def rebase_preferences(base: dict, mine: dict, latest: dict) -> dict:
     latest に写し（消した項目は消す）、ほかは latest のまま残す。同じ項目を別の保存も変えていたら、このターンの値が勝つ。
     interests・values の mean と n は加算的な学習値に見えるが、足し算の差分にはしない：observe の式は mean を
     [-1, 2] に丸め、ほかにも mean を直接 0 や FOCUS_LOWERED に置く操作・avoid や status の旗の変更があり、
-    「差を足す」と、置き直した値や旗を壊すため。項目ごとに片方が勝つ（観測が同じ項目への同時の 2 件で 1 件落ちる可能性は残る）。
+    「差を足す」と、置き直した値や旗を壊すため。項目ごとに片方が勝つ。ただし同じ項目を両方が観測した（どちらも n が
+    増えた）ときだけは、観測を足し合わせる（_add_observations）。
     """
     def entries(prefs: dict, key: str) -> dict:
         raw = prefs.get(key) or ([] if key in _LIST_KEYS else {})
@@ -72,9 +73,26 @@ def rebase_preferences(base: dict, mine: dict, latest: dict) -> dict:
             if name not in new:
                 merged.pop(name, None)
             elif old.get(name) != new[name]:
-                merged[name] = new[name]
+                merged[name] = _add_observations(old.get(name), new[name], merged.get(name))
         out[key] = list(merged.values()) if key in _LIST_KEYS else merged
     return out
+
+
+def _add_observations(old: dict | None, new: dict, latest: dict | None) -> dict:
+    """同じ項目を、このターン（new）と別の保存（latest）が同じ土台（old）から観測したとき、2 つの観測を足し合わせる。
+
+    更新の式（mean ← (mean·n + v·w)/(n + w)、n ← n + w）は mean·n と n が足し算なので、mean·n と n の増分を
+    足せば 2 件とも入る。両方の n が増えていないとき（置き直し・旗だけの変更）は、このターンの値をそのまま使う。
+    旗（status・avoid など）はこのターンの値。mean は −1〜+2 に収める。
+    """
+    if not (latest and isinstance(new, dict) and "n" in new):
+        return new
+    old = old or {"mean": 0.0, "n": 0.0}  # 土台に無かった項目（初期値は mean=0, n=0）
+    if not (new["n"] > old.get("n", 0) and latest.get("n", 0) > old.get("n", 0)):
+        return new
+    n = latest["n"] + new["n"] - old["n"]
+    total = latest["mean"] * latest["n"] + new["mean"] * new["n"] - old["mean"] * old["n"]
+    return {**new, "n": n, "mean": min(2.0, max(-1.0, total / n))}
 
 
 _LIST_KEYS = ("prompted_avoid", "dismissed")
