@@ -567,8 +567,12 @@ def _resolve_facility_kind(run: _EditRun, op, target):
     戻り値は (op, target, tags)。施設属性で決めた場所は種類の条件で絞り直さないので tags は空。"""
     data, st, shown, old, lang = run.data, run.st, run.shown, run.old, run.lang
     matching = []
+    # 「温泉を別のにして」の「別の」は、言った種類（温泉）のままの別の体験（名前で言ったときは、どんな体験でもよい）
+    said_tags = mentioned_tags(run.text) if op.kind == 'other' and op.op == 'replace' and not mentions(run.text, data) else []
     for activity in _facility_candidates(run):
         if activity.id in old or activity.id in {d.id for d in st.dismissed}:
+            continue
+        if said_tags and not {activity.primary_tag, activity.secondary_tag} & set(said_tags):
             continue
         if not _facility_matches(op, activity, target, data):
             continue
@@ -2066,11 +2070,11 @@ def _restore_offers(spec, state, shown, now, weather, data, lang, old, options) 
 
 
 def run_edit(spec, state, shown, now, weather, data, lang='ja', *, evening_ok=True):
-    if spec.op == 'lunch':
-        # 計画52：従来のボタン適用側からも昼食の操作を再生する。
+    if spec.op == 'lunch' or (spec.op == 'remove' and spec.target):
+        # 計画52：従来のボタン適用側からも昼食の操作を再生する。外す操作も文の「外して」と同じ経路にする（外した空きに体験を足さない）。
         from app.usecases.planning.run.plan_edit import run_plan_edit
         turn = PlanTurn(plan_payload=shown, plan_state=state, now=now, weather=weather, lang=lang)
-        run_plan_edit([PlanEditOp(op='set_lunch', target=spec.target)], turn)
+        run_plan_edit([PlanEditOp(op='set_lunch' if spec.op == 'lunch' else 'remove', target=spec.target)], turn)
         return turn.edit
     old = activities(shown)
     already = spec.op == 'add' and spec.target in old
