@@ -22,6 +22,7 @@ from app.usecases.planning.read.edit_remove import consulting_removal, negated_r
 from app.usecases.planning.read.edit_request import UNAIMED_HINT, ops_from_text
 from app.usecases.planning.read.kind_words import said_kind
 from app.usecases.planning.read.lunch_place import lunch_place_noun, lunch_spot_ids
+from app.usecases.planning.read.request_kind import declined
 from app.usecases.planning.run import engine
 from app.usecases.planning.run.edit_check import edit_satisfied, prepare
 from app.usecases.planning.run.plan_edit import _TAG_NAMES, _record, failure_text, run_plan_edit
@@ -77,6 +78,18 @@ def removal_confirmation(turn: PlanTurn, data) -> PlanPayload | None:
     # 複数あるときは「はい」では決まらない（key='wish'）。名前だけの返事は候補を選んだことになる
     return _unchanged(turn, shown, t('edit.which_remove', lang, word=word, n=len(ids)),
                       Question(kind='edit', key='wish', text='', free_text=False, options=options))
+
+
+def declined_pending(turn: PlanTurn) -> PlanPayload | None:
+    """出した確認・案（外す・お昼の変更・替え先・延ばす・足す）への断り（「いいえ」「やっぱりいい」「大丈夫です」）に、何も変えず、そのままにすると返す。
+    確認を出した直後の返事だけ（そのあと別の話をしていれば、確認は引きずらない）。確認の問いはここで下ろす。"""
+    shown = _shown_ok(turn)
+    question = shown.question if shown else None
+    if shown is None or question is None or question.kind != 'edit' or not declined(turn.user_text):
+        return None
+    if turn.prev_assistant and shown.change_note and shown.change_note.strip() not in turn.prev_assistant:
+        return None
+    return _unchanged(turn, shown, t('edit.keep_as_is', turn.lang))
 
 
 def _day_shape(plan: PlanPayload) -> tuple[list[tuple[str, str]], str | None]:
