@@ -141,7 +141,8 @@ def test_a_question_about_the_plan_itself_gets_no_knowledge_card(question, lang,
 
 
 @pytest.mark.parametrize('note,heading', [
-    ('I checked the plan for rain, and it is not changed: these experiences are fine in the rain.', 'I checked the plan for'),
+    ('No change for rain. I checked the plan: these experiences are fine in the rain.', 'No change for rain'),
+    ('I checked the plan for rain, and it is fine, as these experiences work in the rain.', 'I checked the plan for'),
     ('雨の日の前提で見直しましたが、今の行程は雨でも楽しめる体験なので変えていません。', '雨の日の前提で見直しましたが'),
     ('I made a plan for rain. Moved A to the morning.', 'I made a plan for rain'),
     ('丸池様を外しました。帰着は12:35です。', '丸池様を外しました'),
