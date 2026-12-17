@@ -50,10 +50,31 @@ def add_weather_cards(turn, cards: list[dict]) -> None:
         store.append(card)
 
 
-def _season(act, lang: str) -> str | None:
-    """体験の期間（例年の窓・年度の窓）。通年（350日以上）は書かない。"""
+def _overlaps(w: dict, first: Date, last: Date) -> bool:
+    """窓が first〜last に掛かるか。日付つきの窓は実際の日付で、例年の窓（月日だけ）は月日で見る。"""
+    start, end = str(w.get("start", "")), str(w.get("end", ""))
+    if len(start) == 10 and len(end) == 10:
+        return Date.fromisoformat(start) <= last and first <= Date.fromisoformat(end)
+    try:
+        (sm, sd), (em, ed) = (int(start[:2]), int(start[3:])), (int(end[:2]), int(end[3:]))
+    except ValueError:
+        return False
+    days = [first + timedelta(n) for n in range((last - first).days + 1)]
+    return any(((sm, sd) <= (d.month, d.day) <= (em, ed)) if (sm, sd) <= (em, ed)
+               else ((d.month, d.day) >= (sm, sd) or (d.month, d.day) <= (em, ed)) for d in days)
+
+
+def _season(act, lang: str, during: tuple[Date, Date] | None = None) -> str | None:
+    """体験の期間（例年の窓・年度の窓）。通年（350日以上）は書かない。
+
+    during（聞かれた期間）があれば、それに掛かる窓だけ。日付つきの窓があればそれを使い、例年の窓は使わない。
+    """
+    windows = act.raw.get("open_windows") or []
+    if during is not None:
+        dated = [w for w in windows if len(str(w.get("start", ""))) == 10 and _overlaps(w, *during)]
+        windows = dated or [w for w in windows if len(str(w.get("start", ""))) != 10 and _overlaps(w, *during)] or windows
     out = []
-    for w in act.raw.get("open_windows") or []:
+    for w in windows:
         s, e = str(w.get("start", ""))[-5:], str(w.get("end", ""))[-5:]
         if not (re.fullmatch(r"\d\d-\d\d", s) and re.fullmatch(r"\d\d-\d\d", e)):
             continue
@@ -199,8 +220,10 @@ def season_hint(text: str, today: Date, data, lang: str) -> dict | None:
         if act.status in _NO_CARD_STATUS or act.confidence != "confirmed" or not _in_season(act, period.start, period.end, known=True):
             continue
         peak = any(days_to_range(d, *SEASON_RANGES[t]) == 0 for t in act.season_tags if t in SEASON_RANGES for d in days)
-        window = _season(act, lang)
+        window = _season(act, lang, (period.start, period.end))
         rows.append((not peak, window is None, act.id, {"name": act.name(lang), "period": window or ("all year" if lang == "en" else "通年")}))
     rows.sort(key=lambda r: r[:3])
-    return {"when": period.label, "experiences": [r[3] for r in rows[:MAX_SEASON_ROWS]], "more": max(0, len(rows) - MAX_SEASON_ROWS),
-            "note": "資料の例年の期間。ここに無い体験はその時期の見どころとして挙げない"}
+    when = "{y}年{m}月{d}日".format if lang != "en" else "{y}-{m:02d}-{d:02d}".format
+    first, last = (when(y=x.year, m=x.month, d=x.day) for x in (period.start, period.end))
+    return {"when": f"{first}〜{last}" if lang != "en" else f"{first} to {last}", "experiences": [r[3] for r in rows[:MAX_SEASON_ROWS]], "more": max(0, len(rows) - MAX_SEASON_ROWS),
+            "note": "資料の例年の期間。今日より前の日付の催しは挙げない。ここに無い体験は見どころとして挙げない"}
