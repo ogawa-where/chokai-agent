@@ -43,3 +43,27 @@ def test_remove_that_was_never_asked_leaves_the_plan():
     for text in ('温泉はいらないかな？', '子どもは温泉に行かない'):
         _, result, _ = run(text, 'ja', shown, weather)
         assert 'ACT-1001' in acts(result)
+
+
+@pytest.mark.parametrize('lang,text', [
+    ('ja', 'やっぱり車で行く'), ('ja', 'やっぱり早めに出たい'), ('ja', '昼食を元に戻して'), ('ja', '出発を9時に戻して'), ('ja', '時間を元に戻して'),
+    ('ja', '戻って来るのは何時？'), ('ja', 'やっぱり3人です'), ('ja', 'やっぱり昼は温泉の近くで食べたい'), ('ja', 'それは何時から？'),
+    ('en', 'actually, I would like to leave earlier'), ('en', 'I changed my mind about lunch'), ('en', 'get back by 5'), ('en', 'put the departure back to 9'),
+    ('en', 'never mind'), ('en', 'actually, keep lunch'), ('en', 'bring me back by 5pm'),
+])
+def test_other_meanings_of_going_back_do_not_restore_the_removed_experience(lang, text):
+    shown, weather = shown_plan(lang)
+    _, removed, _ = run('温泉を外して' if lang == 'ja' else 'remove the hot spring', lang, shown, weather)
+    assert [d.id for d in removed.plan_state.dismissed] == ['ACT-1001']
+    turn = turn_for(removed, weather, text, lang)
+    assert not any(o.op == 'add' for o in ops_from_text(text, turn))
+
+
+def test_restore_ignores_dismissals_the_user_did_not_make():
+    from app.schemas.plan import Dismissed
+    from app.usecases.planning.read.edit_restore import restore_request
+    from edit5_support import D
+    shown, _ = shown_plan('ja')
+    shown.plan_state.dismissed = [Dismissed(id='ACT-1001', automatic=True)]
+    assert restore_request('温泉を戻して', shown, D) is None
+    assert restore_request('やっぱり入れて', shown, D) is None
