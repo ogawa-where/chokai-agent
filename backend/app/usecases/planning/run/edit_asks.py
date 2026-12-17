@@ -92,6 +92,16 @@ def declined_pending(turn: PlanTurn) -> PlanPayload | None:
     return _unchanged(turn, shown, t('edit.keep_as_is', turn.lang))
 
 
+def declined_date(turn: PlanTurn) -> str | None:
+    """日付の確認（「来年の12月5日にしますか？」）への断り。日付はまだ決まっていないので、そのままにすると言わず、行く日を聞き直す。"""
+    shown = turn.latest or turn.plan_payload
+    if shown is None or shown.status != 'need_date' or shown.question is None or shown.question.key != 'visit_date' or not declined(turn.user_text):
+        return None
+    if turn.prev_assistant and shown.question.text.strip() not in turn.prev_assistant:
+        return None
+    return t('note.need_date', turn.lang)
+
+
 def _day_shape(plan: PlanPayload) -> tuple[list[tuple[str, str]], str | None]:
     """体験とその時間帯の並び・帰着の時刻（お昼の場所以外が動いたかを見る）。"""
     return [(a, row.slot) for a, row in activities(plan).items()], plan.return_leg.time if plan.return_leg else None

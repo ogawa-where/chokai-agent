@@ -39,3 +39,39 @@ async def test_declining_a_confirmation_changes_nothing_and_says_so(text, lang):
     assert [s['activity_id'] for s in payload['slots'] if s.get('activity_id')] == acts(shown)
     assert payload['question'] is None
     assert reply_of(out) in ('わかりました。今のプランのままにします。', "Understood. I'll leave the plan as it is.")
+
+
+@pytest.mark.asyncio
+async def test_declining_a_date_confirmation_asks_for_the_date_instead_of_saying_the_plan_stays():
+    from edit5_support import turn_for
+    from app.schemas.plan import PlanAction, PlanPayload, Question, QuestionOption
+    shown, weather = shown_plan('ja')
+    asked = PlanPayload(status='need_date', plan_state=shown.plan_state, notes=['その日は過ぎています。来年の12月5日（日）にしますか？'],
+                        question=Question(kind='condition', key='visit_date', text='その日は過ぎています。来年の12月5日（日）にしますか？', free_text=False,
+                                          options=[QuestionOption(label='12月5日（日）', action=PlanAction(kind='set_condition', key='visit_date', value='2027-12-05'))]))
+    for text in ('いいえ', 'やっぱりいい'):
+        turn = turn_for(asked, weather, text, 'ja')
+        turn.prev_assistant = asked.question.text
+        ctx = TurnContext(messages=[{'role': 'assistant', 'content': turn.prev_assistant}, {'role': 'user', 'content': text}],
+                          settings=Settings(intent_llm_enabled=False), turn=turn)
+        out = [e async for e in route_turn(ctx)]
+        assert ctx.answered and 'のまま' not in reply_of(out) and '日' in reply_of(out)
+        assert plan_of(out) is None  # 日付の問いは残る（新しいプランの札は出さない）
+
+
+# ---- B-5: 変えていない返答でプランの札を新しく出さない ----
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text', ['温泉は外さなくていいよ', '海はいらないかな？'])
+async def test_a_reply_that_changes_nothing_and_asks_nothing_does_not_send_the_plan_again(text):
+    shown, weather = shown_plan('ja')
+    shown.question = None
+    events, _ = await route(text, 'ja', shown, weather)
+    assert events is not None and reply_of(events)
+    assert plan_of(events) is None
+
+
+@pytest.mark.asyncio
+async def test_a_reply_that_takes_down_a_pending_question_still_sends_the_plan():
+    out, shown = await second_turn('温泉はいらないかな？', 'いいえ')
+    assert plan_of(out)['question'] is None
