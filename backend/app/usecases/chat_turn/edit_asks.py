@@ -22,6 +22,17 @@ def _answer(payload: PlanPayload) -> list[dict]:
     return [{'event': 'plan', 'data': plan_event_data(payload)}, sse_event('token', TokenEvent(text=payload.change_note or '')), done_event()]
 
 
+async def decline_pending(ctx: TurnContext) -> AsyncIterator[dict]:
+    """出した確認・案への「いいえ」「やっぱりいい」は、何も変えず、そのままにすると返す（外す・昼・替えを実行しない）。"""
+    turn = ctx.turn
+    if not turn.prev_assistant:  # 履歴を読む前の段なので、直前の返答を自分で取る
+        turn.prev_assistant = next(iter(reversed(assistant_texts(ctx.messages))), '')
+    payload = edit_asks.declined_pending(turn)
+    if payload is not None:
+        for event in _answer(payload):
+            yield event
+
+
 async def confirm_removal(ctx: TurnContext) -> AsyncIterator[dict]:
     """「温泉はいらないかな？」のような質問の形の「外す」に、「◯◯を外しますか？」と確認する。"""
     turn = ctx.turn

@@ -18,7 +18,7 @@ from app.usecases.planning.read.edit_remove import leftover_words, negated_remov
 from app.usecases.planning.read.kind_words import kind_entry, kind_filter, said_kind
 from app.usecases.planning.read.matching import evidence_ok, kana, mention_fold, mention_terms, place_aliases
 from app.usecases.planning.read.preference_mentions import INTEREST_WORDS, mask_place_names
-from app.usecases.planning.read.request_kind import NO, YES, short_reply
+from app.usecases.planning.read.request_kind import YES, declined, short_reply
 
 NATURE_TAGS: tuple[InterestTag, ...] = ('wetland_forest', 'water', 'mountain')
 class EditContext(BaseModel):
@@ -545,4 +545,4 @@ def _named_candidate(q, text: str) -> EditSpec | None:
 
 
 def edit_turn_requested(turn: PlanTurn) -> bool:
-    return is_edit_request(turn.user_text) or bool(turn.plan_payload and turn.plan_payload.question and turn.plan_payload.question.kind == 'edit' and (edit_answer(turn.plan_payload, turn.user_text) is not None or short_reply(turn.user_text) in NO)) or bool(('移しましょうか？' in turn.prev_assistant or 'Shall I move it to the evening?' in turn.prev_assistant) and short_reply(turn.user_text) in YES)
+    return is_edit_request(turn.user_text) or bool(turn.plan_payload and turn.plan_payload.question and turn.plan_payload.question.kind == 'edit' and (edit_answer(turn.plan_payload, turn.user_text) is not None or declined(turn.user_text))) or bool(('移しましょうか？' in turn.prev_assistant or 'Shall I move it to the evening?' in turn.prev_assistant) and short_reply(turn.user_text) in YES)
