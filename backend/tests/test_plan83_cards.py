@@ -187,6 +187,23 @@ def test_question_period_reads_a_bare_english_month_but_find_period_does_not():
     assert find_period("What can I do in October?", today) is None  # 計画の側の読み方は変えない
 
 
+def test_question_period_reads_a_season_word_as_its_months():
+    from datetime import date
+
+    from app.usecases.planning.core.dates import find_period, question_period
+    dec = date(2026, 12, 17)
+    winter = question_period("冬にできることは？", dec)
+    assert (winter.start, winter.end) == (dec, date(2027, 2, 28))  # 冬の最中は今日から
+    summer = question_period("夏にしかできない体験は？", dec)
+    assert (summer.start, summer.end) == (date(2027, 6, 1), date(2027, 8, 31))
+    assert question_period("What are the highlights in winter?", dec).end == date(2027, 2, 28)
+    assert question_period("Best things to do in spring?", dec).start == date(2027, 3, 1)
+    assert question_period("冬休みの予定は？", dec).label == "冬休み"  # 休みの語句は find_period のまま
+    assert find_period("冬にできることは？", dec) is None
+    assert question_period("秋田から行ける場所は？", dec) is None  # 秋田の「秋」は季節ではない
+    assert question_period("秋におすすめの場所は？", dec).start == date(2027, 9, 1)
+
+
 def test_cards_for_a_month_question_use_that_month_not_today():
     from datetime import datetime
 
