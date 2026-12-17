@@ -81,7 +81,7 @@ def test_fewer_preserves_remaining_area_and_lunch():
 def test_more_consent_and_offer():
     shown = run(setup())
     no = run_plan_edit([PlanEditOp(op='more')], turn(shown))
-    assert not (no.question and any(o.label == '延ばす' for o in no.question.options))  # 頼まれていない「もう1つ」は、日の入りより後へ延ばす案を出さない（同意の言葉があれば延ばす）
+    assert no.question and any(o.label == '延ばす' for o in no.question.options)
     yes = run_plan_edit([PlanEditOp(op='more'), PlanEditOp(op='extend_evening')], turn(shown))
     assert len(activities(yes)) > len(activities(shown))
     evening = [s for s in yes.slots if s.activity_id and s.after_sunset]

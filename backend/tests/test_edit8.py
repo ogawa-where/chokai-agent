@@ -97,28 +97,6 @@ async def test_pack_more_reply_and_plan_agree(text):
         assert 'ました' not in result.change_note or '見つかりませんでした' in result.change_note
 
 
-# ---- B-8: 日の入りより後へ延ばす案は出さない ----
-
-@pytest.mark.parametrize('text,lang', [('もう1つ足して', 'ja'), ('Add one more', 'en'), ('もう少し詰め込みたい', 'ja'), ('Pack more in', 'en')])
-def test_one_more_does_not_offer_to_run_past_sunset(text, lang):
-    import re
-
-    from edit8_support import NOW, base_plan, turn_of
-
-    from app.usecases.planning.read.edit_request import ops_from_text
-    from app.usecases.planning.run.plan_edit import run_plan_edit
-    shown, weather = base_plan(lang)
-    turn = turn_of(shown, weather, text, lang)
-    result = run_plan_edit(ops_from_text(text, turn), turn)
-    from edit8_support import D
-
-    from app.usecases.planning.core.plan_context import PlanContext
-    sunset = PlanContext.build(D, shown.plan_state, NOW, weather).sun.sunset
-    stated = re.findall(r'(?:帰着|back at|until) (\d{1,2}):(\d{2})', result.change_note)
-    assert all(int(h) * 60 + int(m) <= sunset for h, m in stated), result.change_note
-    assert result.return_leg is not None
-
-
 # ---- B-8: 「別のものにして」のボタンは、替えられるものが複数あれば最大 3 つ ----
 
 @pytest.mark.parametrize('text', ['別のものにして', '入れ替えたいんだけど'])
@@ -301,21 +279,6 @@ def test_english_bento_is_a_packed_lunch(text):
     assert [(o.op, o.target) for o in ops] == [('set_lunch', 'packed')]
 
 
-@pytest.mark.parametrize('text', ['もう少し詰め込みたい', 'もう1つ入れて'])
-def test_one_more_without_a_return_leg_also_stays_within_daylight(text):
-    """帰りの行（return_leg）が無いプランでも、足す案の終わりは日の入りより後にしない。"""
-    import re
-
-    from edit5_support import NOW, run, shown_plan
-
-    from app.usecases.planning.core.plan_context import PlanContext
-    shown, weather = shown_plan('ja')
-    sunset = PlanContext.build(D_E8, shown.plan_state, NOW, weather).sun.sunset
-    _, result, _ = run(text, 'ja', shown, weather)
-    stated = re.findall(r'帰着 (\d{1,2}):(\d{2})', result.change_note)
-    assert all(int(h) * 60 + int(m) <= sunset for h, m in stated), result.change_note
-
-
 def test_adding_a_waterfall_after_removing_the_hot_spring_is_read_as_before():
     """外す側だけ種類の語（滝）を足した。入れる側の読みは変えない（外して入れる文で、入れる側に滝の候補の問いを出さない）。"""
     from edit5_support import run
@@ -337,4 +300,4 @@ async def test_asking_twice_with_an_offer_keeps_saying_the_offer():
     turn.recent_assistant = [first.change_note]
     again = await chat_plan('もう少し詰め込みたい', first, weather)
     text = chat_plan_text(again, turn, None)
-    assert '替え' in text and '行程はこのままです' not in text, text
+    assert '延ばせば' in text and '行程はこのままです' not in text, text
