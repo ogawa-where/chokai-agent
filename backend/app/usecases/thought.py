@@ -99,7 +99,7 @@ def _weather(p, lang, add):
             [f'Without a forecast for {day} yet, I planned on the assumption of fair weather.', f'I assumed fair weather when planning {day}, since no forecast was available yet.'])
 
 
-def _edit(p, previous, data, lang, add):
+def _edit(p, previous, data, lang, add, button=False):
     h = p.plan_state.history[-1]
     try:
         detail = json.loads(h.change or '{}')
@@ -121,7 +121,10 @@ def _edit(p, previous, data, lang, add):
             en_changes += [f'left {plan_view.title(x, data, lang)} out of the itinerary' for x in removed]
             if changes:
                 ja, en = 'し、'.join(changes), ' and '.join(en_changes)
-                add([f'{intent[0]}ため、{ja}しました。', f'{intent[0]}という希望を受けて、{ja}しました。'], [f'To {intent[1]}, I {en}.', f'I {en} to {intent[1]}.'])
+                if button:  # ボタンの操作には希望の文が無い。「◯◯という希望を受けて」と言わない
+                    add([f'選んだ操作に合わせて、{ja}しました。', f'{ja}しました。'], [f'Following the option you chose, I {en}.', f'I {en}.'])
+                else:
+                    add([f'{intent[0]}ため、{ja}しました。', f'{intent[0]}という希望を受けて、{ja}しました。'], [f'To {intent[1]}, I {en}.', f'I {en} to {intent[1]}.'])
         if previous is None or not (changes if previous else []):
             add(['希望を反映するため、行程を組み直しました。', '依頼に合わせて、成立する行程を選び直しました。'], ['I rebuilt the itinerary to accommodate the request.', 'I selected a feasible itinerary in response to the request.'])
         if p.return_leg:
@@ -282,13 +285,13 @@ def _need_input(p: PlanPayload, previous: PlanPayload | None, trace: list[PlanTr
         add(['まだ行程を決めるための条件がそろっていません。', '行き先を決めるには、もう少し条件が必要です。'], ['I still need more details to choose the itinerary.', 'I need a few more details to choose the places for your day.'])
 
 
-def plan_thought(payload: PlanPayload, previous: PlanPayload | None, trace: list[PlanTraceRow], data, lang: str = 'ja', *, avoid: str | None = None, user_text: str | None = None) -> str | None:
+def plan_thought(payload: PlanPayload, previous: PlanPayload | None, trace: list[PlanTraceRow], data, lang: str = 'ja', *, avoid: str | None = None, user_text: str | None = None, button: bool = False) -> str | None:
     if not trace or payload.suggest_new_conversation:
         return None
     p = payload
     rows, add = _writer(p, lang, avoid)
     if preferences.is_edit_turn(p):
-        _edit(p, previous, data, lang, add)
+        _edit(p, previous, data, lang, add, button)
     elif p.status == 'ok':
         _ok_opening(p, previous, data, lang, add)
         _ok_focus(p, data, lang, add)

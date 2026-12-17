@@ -467,7 +467,7 @@ async def _write_turn(tx: Repos, turn: _Turn, snap: SnapshotRow) -> PlanActionRe
         question_message = pending_question_text(previous_payload, lang)
     stage("compose")
     trace = [PlanTraceRow(key=key) for key in (recorded_keys() or [])]
-    thought = plan_thought(payload, previous_payload, trace, data, lang, avoid=turn.avoid, user_text=answer)
+    thought = plan_thought(payload, previous_payload, trace, data, lang, avoid=turn.avoid, user_text=answer, button=True)
     elapsed_ms = max(0, int((monotonic() - turn.started) * 1000))
     await _write_user_row(tx, turn, request_message, note)
     reply_message, reply_highlight_meta = await _write_replies(
