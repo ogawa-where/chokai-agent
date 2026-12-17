@@ -47,3 +47,22 @@ async def test_an_acknowledgement_that_carries_a_request_is_not_an_acknowledgeme
     events, _ = await route(text, lang, shown, weather)
     payload = plan_of(events) if events else None
     assert events is None or (payload and 'ACT-1001' not in [s['activity_id'] for s in payload['slots']])
+
+
+# ---- M-5: 雨の前提で行程が変わったら、何を何に替えたかを言う（ja・en 同じ） ----
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_a_rain_rebuild_that_changes_the_plan_says_what_was_replaced(lang):
+    from edit5_support import NOW, shown_plan
+
+    from app.catalog.activity_store import get_planning_data
+    from app.usecases.planning.run.engine import rebuild_for_direction
+    shown, weather = shown_plan(lang, include={'ACT-0601': 'morning', 'ACT-1001': 'afternoon'})
+    result = rebuild_for_direction(shown, 'rain', NOW, weather, get_planning_data(), lang)
+    ids = [s.activity_id for s in result.slots if s.activity_id]
+    assert 'ACT-0601' not in ids  # 屋外の自転車は雨の案から外れる
+    made = 'I made a plan for rain' if lang == 'en' else '雨でも楽しめる案を組みました'
+    assert result.change_note.startswith(made) and len(result.change_note) > len(made) + 8
+    assert 'ACT-0601' not in result.change_note
+    assert result.proposal_note == made[:24]
+    assert ('Bicycle' if lang == 'en' else 'レンタサイクル') in result.change_note  # 外した体験の名前

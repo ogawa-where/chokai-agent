@@ -72,6 +72,7 @@ from app.usecases.planning.core.plan_context import (
     duration_data,
     tag_label,
 )
+from app.usecases.planning.core.plan_view import describe_change
 from app.usecases.planning.core.progress import stage
 from app.usecases.planning.core.travel import round5
 from app.usecases.planning.core.verify import verify_plan
@@ -820,8 +821,10 @@ def rebuild_for_direction(shown, key, now, weather, data, lang):
     if result.status == 'ok':
         if key == 'rain' and _activity_ids(result) == _activity_ids(shown):
             note = _rain_unchanged_note(result, data, lang)  # 行程が変わらないのに「組みました」とは言わない
-        result.change_note = note
         result.proposal_note = note[:24]
+        if key == 'rain' and _activity_ids(result) != _activity_ids(shown):
+            note += ('. ' if en else '。') + describe_change(shown, result, data, lang)  # 行程が変わったら、何を替えたかも言う
+        result.change_note = note
     return result
 
 
