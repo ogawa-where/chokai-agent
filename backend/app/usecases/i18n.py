@@ -698,6 +698,9 @@ T: dict[str, dict[str, str]] = {
         "answer.unparsed_datetime": (
             "日付や時刻の語句を読み取れませんでした。日付の候補を選ぶか『明日』『14時から』のように書いてください",
             "I couldn't read the date or time in your message. Choose a suggested date or write it like 'tomorrow' or 'from 2 pm'."),
+        "answer.party_restated": (
+            "人数を言い直されたので、人数はまだ変えていません。大人と子どもがそれぞれ何人か、改めて教えてください",
+            "You corrected the group size, so I haven't changed it yet. Please tell me how many adults and children are coming."),
         "answer.need_date": ("いつ行きますか？ 下のカレンダーで選ぶか、「25日」のように教えてください。",
                              "When would you like to go? Choose from the calendar below, or tell me a date such as the 25th."),
         "answer.day_over_today": ("今日の行程の時間はもう過ぎています。ほかの日を教えていただくか、"

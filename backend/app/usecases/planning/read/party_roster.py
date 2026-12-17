@@ -54,8 +54,8 @@ _SPOUSE_EN = re.compile(r"\bmy\s+(?:wife|husband|partner|spouse|girlfriend|boyfr
 _PARENTS_EN = re.compile(r"\b(?:parents|mother|father|mom|dad)\b", re.I)
 _UNSURE_EN = re.compile(r"\b(?:brother|sister|siblings?|cousins?|grand\w+|colleagues?|friends?|relatives?|in-laws?|neighbou?rs?|classmates?|roommates?|co-?workers?|niece|nephew|aunt|uncle|family|families|everyone|others?|more|another|extra|people|persons?|guests?|members?|group|team|couples?|seniors?|elderly|teens?|teenagers?|babies|baby|toddlers?|infants?)\b", re.I)
 # 続柄の持ち主・来ない人が決められない言い方（"my wife's parents"、"my wife isn't coming"、"kids stay home"）
-_PARTY_EN = r"(?:wife|husband|partner|kids?|children|son|daughter|parents?|mom|dad|mother|father|friends?|me|i|we)"
 _NUM_EN = r"(?:\d+|one|two|three|four|five|six)"
+_PARTY_EN = r"(?:wife|husband|partner|kids?|children|son|daughter|parents?|mom|dad|mother|father|friends?|me|i|we)"
 # 言い直し・選び直し（"actually three kids"、"2 or 3 kids"）。人数は決めない
 _RESTATED_EN = re.compile(
     rf"\b(?:actually|no,? wait|wait|sorry|i mean|correction|scratch that|instead)\b[^.;]{{0,25}}\b(?:{_NUM_EN}|adults?|kids?|children|people|persons?)\b"
@@ -76,6 +76,42 @@ def party_restated(text: str) -> bool:
     """人数を言い直している・選びきれていない発話（「大人2人子ども2人、いや大人3人」「2 or 3 kids」）。最初に見つけた数を人数にしない。"""
     plain = nfkc(text)
     return bool(_RESTATED_JA.search(re.sub(r"\s+", "", plain)) or _RESTATED_EN.search(plain))
+
+
+_MARK_JA = re.compile(r"いや|やっぱ(?:り)?|やはり|間違え?|訂正|違う|じゃなくて|ではなく")
+_MARK_EN = re.compile(r"\b(?:actually|no,? wait|wait|sorry|i mean|correction|scratch that|instead)\b", re.I)
+_KIDS_JA = re.compile(rf"{_KID_JA}|家族|子連れ")
+_KIDS_EN = re.compile(rf"\b(?:{_KID_EN}|family)\b", re.I)
+_COUNT_JA = re.compile(rf"({_N_JA})(?:人|名)")
+_COUNT_EN = re.compile(rf"\b({_NUM_EN})\s+(?:adults?|people|persons?|of us)\b", re.I)
+_PARTY_WORDS = re.compile(rf"{_N_JA}(?:人|名)|大人|子ども|子供|夫婦|\b(?:adults?|kids?|children|people|of us)\b", re.I)
+
+
+def party_talk(text: str) -> bool:
+    """人数の話をしている発話か（言い直しの語は人数の話でなくても使うので、案内を出すかの判定に使う）。"""
+    return bool(_PARTY_WORDS.search(nfkc(text)))
+
+
+def restated_party(text: str) -> tuple[int, int | None] | None:
+    """言い直しのあとに言った人数（総人数, 子どもの人数。子どもの人数が分からなければ None）。決められなければ None。
+
+    言い直しのあとだけで続柄の足し算が決まるか、子どもに全く触れない発話のときだけ。「大人2人子ども2人、いや大人3人」は
+    子どもが残るのか決められないので None（人数は聞き直す）。
+    """
+    plain = nfkc(text)
+    for mark, body, kids, count in ((_MARK_JA, re.sub(r"\s+", "", plain), _KIDS_JA, _COUNT_JA), (_MARK_EN, plain, _KIDS_EN, _COUNT_EN)):
+        marks = list(mark.finditer(body))
+        if not marks:
+            continue
+        head, tail = body[:marks[-1].start()], body[marks[-1].end():]
+        roster = roster_total(tail)
+        if roster:
+            return roster
+        found = count.search(tail)
+        if found and not kids.search(head) and not kids.search(tail):
+            return _num(found[1]), None
+        return None
+    return None
 
 
 def roster_total(text: str) -> tuple[int, int] | None:
