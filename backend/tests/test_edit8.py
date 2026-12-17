@@ -255,3 +255,17 @@ def test_the_remove_button_only_removes_like_the_sentence_does():
     turn = turn_of(shown, weather, 'あぽん西浜を外して')
     sentence = run_plan_edit(ops_from_text('あぽん西浜を外して', turn), turn)
     assert acts(button) == acts(sentence) == [a for a in acts(shown) if a != 'ACT-1001']
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text', ['子ども向けにして', 'Make it kid friendly'])
+async def test_a_youngest_the_model_guessed_from_child_friendly_is_dropped(text):
+    """LLM が「子ども向け」から youngest（小学1〜3年生）を渡しても、同行者の学年にしない。"""
+    from edit8_support import turn_of
+
+    from app.usecases.planning.core.turn_args import PlanDayArgs
+    from app.usecases.planning.run.run_plan_day import run_plan_day
+    shown, weather = base_plan('en' if text.startswith('Make') else 'ja')
+    args = PlanDayArgs.model_validate({'youngest': {'value': 'elementary_low', 'evidence': text.split('にして')[0] if 'にして' in text else 'kid friendly'}})
+    result = await run_plan_day(args, turn_of(shown, weather, text, 'en' if text.startswith('Make') else 'ja'))
+    assert result.plan_state.conditions.youngest.value == 'none'

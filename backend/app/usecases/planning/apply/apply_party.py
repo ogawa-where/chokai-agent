@@ -41,6 +41,9 @@ def apply_safety_mentions(ctx: ApplyContext) -> None:
         if key == "party_size" and party_restated(user_text):
             out.dropped.append(f"party_size:restated:{arg.evidence}")
             continue
+        if key == "youngest" and only_for_children(user_text) and not grade_specific(arg.evidence):
+            out.dropped.append(f"youngest:child_friendly:{arg.evidence}")  # 「子ども向け」は同行者の学年ではない
+            continue
         if key == "youngest" and party_restated(user_text) and not grade_specific(arg.evidence):
             out.dropped.append(f"youngest:restated:{arg.evidence}")  # 言い直しの「子ども」から学年を推測しない
             continue
@@ -138,7 +141,14 @@ def has_car_from_text(ctx: ApplyContext) -> None:
         act("has_car", car[0])
 
 
-CHILD_FOR_JA = re.compile(r"(?:たち)?(?:向け|むけ)")
+_CHILD_FOR = re.compile(r"(?:子ども|子供|こども|キッズ)(?:たち)?(?:向け|むけ)|\b(?:kids?|child(?:ren)?)[- ]friendly\b", re.I)
+_CHILD_WORD_EN = re.compile(r"\b(?:kids?|children|child|son|daughter)\b", re.I)
+
+
+def only_for_children(text: str) -> bool:
+    """子どもの語が「子ども向け」「kid friendly」の形でしか出ていない（同行者の話ではなく、行程の性質の頼み）。"""
+    rest = _CHILD_FOR.sub(" ", nfkc(text))
+    return bool(_CHILD_FOR.search(nfkc(text))) and not CHILD_JA.search(rest) and not _CHILD_WORD_EN.search(rest)
 
 
 def children_from_text(ctx: ApplyContext) -> None:
@@ -157,7 +167,7 @@ def children_from_text(ctx: ApplyContext) -> None:
     m_ja = CHILD_JA.search(t_ja)
     if (m_ja and child_guess is None
             and not CHILD_NEG_JA.search(t_ja[m_ja.end():m_ja.end() + 8])
-            and not CHILD_FOR_JA.match(t_ja[m_ja.end():])  # 「子ども向けにして」は同行者の話ではない（学年を作らない）
+            and not only_for_children(user_text)  # 「子ども向けにして」は同行者の話ではない（学年を作らない）
             and not CHILD_NEG_JA.search(t_ja[max(0, m_ja.start() - 6):m_ja.start()])):
         word = m_ja.group(0)
         child_guess = ("junior_high_plus" if "中学" in word or "高校" in word
