@@ -388,6 +388,6 @@ def test_the_thought_for_a_button_edit_does_not_quote_a_wish(lang):
     shown, weather = base_plan(lang)
     turn = turn_of(shown, weather, text, lang)
     result = run_plan_edit(ops_from_text(text, turn), turn)
-    for i in range(6):
+    for _ in range(6):
         thought = plan_thought(result, shown, [PlanTraceRow(key='plan')], D, lang, avoid=None, user_text='あぽん西浜を外す', button=True)
         assert thought and '希望' not in thought and 'request' not in thought.lower() and 'wish' not in thought.lower(), thought
