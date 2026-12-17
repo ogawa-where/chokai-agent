@@ -127,6 +127,7 @@ async def test_new_ambiguous_date_is_not_a_start_time():
     turn = PlanTurn(plan_payload=shown, user_text="Actually, let's make it next Sunday", now=now, weather=wx, lang='en')
     with use_tool_context(ToolContext(plan_turn=turn)):
         await execute_edit([{'op': 'set_start', 'time': 'next Sunday'}])
-    assert turn.latest.status == 'need_date'
-    assert len(turn.latest.date_chips) == 2
-    assert 'Do you mean' in turn.latest.notes[0]
+    # 表示中のプランがあるので、プランと日付はそのまま、二つの候補は問いとして出すだけ（clean/fix9a）
+    assert turn.latest.status == 'ok' and turn.latest.date == date(2026, 10, 29)
+    assert len([o for o in turn.latest.question.options if o.action.kind == 'set_condition']) == 2
+    assert 'Do you mean' in turn.latest.change_note
