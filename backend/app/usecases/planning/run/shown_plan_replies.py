@@ -137,7 +137,7 @@ def strip_filler(text):
 def acceptance_edit_spec(shown, text):
     """直前に案（替える・延ばす・足す）の選択肢が出ていて、受け入れだけを言ったとき、最初の案の操作を返す。"""
     q = getattr(shown, 'question', None)
-    if not shown or shown.status != 'ok' or not q or q.kind != 'edit' or not pure_acceptance(text):
+    if not shown or shown.status != 'ok' or not q or q.kind != 'edit' or q.key == 'wish' or not pure_acceptance(text):  # 「どれにしますか？」への「はい」は、どれとも決めていない
         return None
     for option in q.options[:1]:
         if option.action.kind == 'edit' and option.action.value:

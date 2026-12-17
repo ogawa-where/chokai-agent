@@ -89,3 +89,31 @@ def test_english_endings_s_and_ing_do_not_match_other_words(word):
     assert wish_choices(word, ctx, D) == []
     from app.usecases.planning.read.edit_parse import _wish_one
     assert _wish_one(word, ctx, D) is None
+
+
+@pytest.mark.parametrize('answer', ['はい', 'お願いします', 'それで', 'yes', 'ok'])
+def test_a_bare_yes_to_which_one_does_not_pick_the_first_candidate(answer):
+    """「どれを入れますか？」への「はい」は、どれとも決めていない。先頭を黙って入れない。"""
+    from app.usecases.planning.run.shown_plan_replies import acceptance_edit_spec
+    _, result, _ = run('馬を入れて', 'ja')
+    assert result.question.key == 'wish'
+    assert acceptance_edit_spec(result, answer) is None
+
+
+@pytest.mark.parametrize('text,lang', [('馬を入れて', 'ja'), ('add a farm', 'en'), ('カヌーを入れて', 'ja')])
+def test_the_option_of_a_wish_question_adds_that_experience(text, lang):
+    """ボタンを押したときの edit action（EditSpec）が、その体験を入れるか、入らない理由を言う（黙って別のものを入れない）。"""
+    from edit5_support import NOW, shown_plan
+
+    from app.catalog.activity_store import get_planning_data
+    from app.usecases.planning.run.plan_edit import run_edit
+    shown, weather = shown_plan(lang)
+    _, asked, _ = run(text, lang, shown, weather)
+    assert asked.question.key == 'wish' and len(asked.question.options) >= 2
+    for option in asked.question.options:
+        assert option.action.kind == 'edit'
+        spec = EditSpec.loads(option.action.value)
+        out = run_edit(spec, asked.plan_state, asked, NOW, weather, get_planning_data(), lang).payload
+        placed = acts(out)
+        assert spec.target in placed or out.change_note, option.label
+        assert set(placed) - set(acts(shown)) <= {spec.target}, (option.label, placed)
