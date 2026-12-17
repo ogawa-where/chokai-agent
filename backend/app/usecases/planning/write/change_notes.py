@@ -6,7 +6,7 @@ from app.catalog.activity_store import PlanningData
 from app.schemas.plan import PlanPayload
 from app.schemas.weather import WeatherContext
 from app.usecases.i18n import t
-from app.usecases.planning.core.assemble import AssembleResult
+from app.usecases.planning.core.assemble import AssembleResult, Evaluator, is_usable, mode_for
 from app.usecases.planning.core.dates import sun_times
 from app.usecases.planning.core.origin import state_origin_label
 from app.usecases.planning.core.plan_context import SLOT_NAMES
@@ -18,6 +18,29 @@ from app.usecases.planning.write import render
 def join_en(items):
     parts = list(items)
     return ', '.join(parts[:-1]) + ' and ' + parts[-1] if len(parts) > 1 else ''.join(parts)
+
+
+def date_swap_note(old_ids, new_ids, ctx, data: PlanningData, lang='ja'):
+    """日付を変えて体験が入れ替わったとき、何が何に替わったかと、外れた体験の理由（新しい日の判定）を言う。入れ替わらなければ空。"""
+    gone = [a for a in dict.fromkeys(old_ids) if a not in new_ids]
+    came = [data.activities[a].name(lang) for a in dict.fromkeys(new_ids) if a not in old_ids]
+    if not gone:
+        return ''
+    evaluator = Evaluator(ctx)
+    parts = []
+    for aid in gone:
+        act = data.activities[aid]
+        ev = evaluator.all(mode_for(ctx, data.site_of(act).area))[aid]
+        usable = ev.block is None and is_usable(ev, ctx)  # 入れられるのに選ばれなかった（日付が変わると固定が外れ、選び直される）
+        parts.append((act.name(lang), t('change.date_reselected', lang) if usable else render.unavailable_reason(ctx, act, ev, lang)))
+    quote = lambda xs: ('、'.join if lang == 'ja' else join_en)(t('quote', lang, s=x) for x in xs)
+    if len(parts) == 1 and len(came) == 1:
+        return t('change.date_swap', lang, old=quote([parts[0][0]]), reason=parts[0][1], new=quote(came))
+    reasons = dict.fromkeys(reason for _, reason in parts)  # 同じ理由の体験はまとめて言う
+    sentences = [t('change.date_dropped', lang, old=quote([n for n, r in parts if r == reason]), reason=reason) for reason in reasons]
+    if came:
+        sentences.append(t('change.date_added', lang, new=quote(came)))
+    return join_notes(sentences, lang, t('sep.sentence', lang))
 
 
 def join_notes(parts, lang='ja', separator=None):

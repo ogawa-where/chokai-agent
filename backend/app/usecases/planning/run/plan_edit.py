@@ -1184,6 +1184,23 @@ def _shortfall_note(run: _EditRun) -> None:
         run.reply += (f' Only {added} ' + ('stop' if added == 1 else 'stops') + f' could be added within {clock(context.start)}–{clock(context.end)}, including travel and opening hours.' if lang == 'en' else f'移動と営業時間を含めると{clock(context.start)}〜{clock(context.end)}に足せたのは{added}か所です。')
 
 
+def _free_time_notice(run: _EditRun) -> None:
+    """行程が変わって、朝いちばん（出発を動かした直しなら途中も）に新しく 1 時間以上の自由時間の行が入ったら、黙らずに言う。朝いちばんの空きは、出発を遅らせる案も添える（出発は変えない）。"""
+    result, shown, lang = run.result, run.shown, run.lang
+    if not run.changed:
+        return
+    before = {(s.start, s.end) for s in shown.slots if s.kind == 'free'}
+    moved_start = any(o.op == 'set_start' for o in run.valid)  # 出発を動かした直しは、途中の空きも言う。それ以外は朝いちばん（先頭）の空きだけ
+    new = [(i, s) for i, s in enumerate(result.slots) if s.kind == 'free' and (s.start, s.end) not in before and minutes(s.end) - minutes(s.start) >= 60 and (i == 0 or moved_start)]
+    for index, row in new[:1]:
+        text = f'{row.start}–{row.end} is free time.' if lang == 'en' else f'{row.start}〜{row.end}は自由時間になります。'
+        if index == 0 and result.departure:
+            later = clock(minutes(result.departure.time) + minutes(row.end) - minutes(row.start))
+            text += (f' If you leave at {later} instead, the gap goes away (say "Leave at {later}").' if lang == 'en'
+                     else f'出発を{later}にすれば空きはなくなります（「出発を{later}にして」と送ってください）。')
+        run.reply += (' ' if run.reply and lang == 'en' else '') + text
+
+
 def _reply_for_change(run: _EditRun) -> None:
     """行程が変わったときの reply の続き（変更・お昼・日の入り・入らなかった分）。"""
     _change_summary(run)
@@ -1669,6 +1686,7 @@ _STAGES = (
     _time_ack_reply,
     _avoid_repeat,
     _evening_notice,
+    _free_time_notice,
     _refusal_reasons,
     # 記録は表のあと（_record_result が result を返す）
 )
@@ -1994,6 +2012,7 @@ def _extension_offer(spec, state, shown, st, now, weather, data, lang, already, 
             accept = EditSpec(op='extend', until=until, tags=trial_spec.tags, target=trial_spec.target, when=trial_spec.when)
             # 選択時にも同じ制約を再現するため、組めた体験を明示する。
             accept.keep = list(activities(candidate))
+            accept.counts = dict(trial.day.counts)  # 「もう1つ」の件数も（無いと、押したとき既定の件数に入りきらず組めない）
             options.append(('Extend' if lang == 'en' else '延ばす', accept))
             groups = by_period(list(activities(candidate).values()), data, lang)
             names = ', '.join(' and '.join(n) + f' in the {p}' for p, n in groups.items()) if lang == 'en' else '、'.join(f'{p}に' + 'と'.join(n) for p, n in groups.items())

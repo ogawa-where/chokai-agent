@@ -115,6 +115,11 @@ def raw_chat_plan_text(payload, turn, settings):
             text = re.sub(r"[（]((?:午前|午後|昼食|お昼|プラン|「|順番|時刻).*(?:替えました|入れました|外しました|調整しました))[）]$", r"。\1。", text)
             text = re.sub(r" \(((?:Changed|Replaced|Added|Removed|Updated) .*)\)$", r". \1.", text)
             text = kept_reason(text, payload, turn.lang)
+        weather_said = tr("note.weather_updated", turn.lang) in text
+        if weather_said and turn.hints:
+            # 頼みへの返事（日帰りだけ・日付が読めない）を先に言い、天気の更新は添える。天気の文だけで答えない
+            lead = [h.strip() for h in turn.hints if h.strip() not in text]
+            text = (' ' if turn.lang == 'en' else '').join([*(h if h[-1:] in '。.!?！？' else h + ('.' if turn.lang == 'en' else '。') for h in lead), text])
         if not text:
             same = [(s.activity_id, s.start) for s in before.slots] == [(s.activity_id, s.start) for s in payload.slots]
             text = unchanged_preference_text(before, data, turn.lang) if same else describe_change(before, payload, data, turn.lang)

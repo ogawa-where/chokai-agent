@@ -47,7 +47,7 @@ from app.usecases.planning.read.request_kind import (
     short_reply,
     wants_another_plan,
 )
-from app.usecases.planning.run import engine
+from app.usecases.planning.run import edit_asks, engine
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.plan_edit import run_plan_edit
 from app.usecases.planning.run.plan_readers import normal_plan_readers, only_date_changed, recognized_plan_request
@@ -226,6 +226,15 @@ async def spec_edit(ctx: RunContext) -> PlanPayload | None:
         turn.weather = edit_weather
         return run_plan_edit([from_spec(spec)], turn, s, user_text=turn.user_text)
     return None
+
+
+async def ask_date_on_shown(ctx: RunContext) -> PlanPayload | None:
+    """表示中のプランがあるときの日付の聞き返し（過ぎた日・「次の火曜」）は、問いを出すだけでプランと日付を変えない。"""
+    shown, turn = ctx.shown, ctx.turn
+    choices = ctx.applied.state.pending_date_choices
+    if shown is None or shown.status != 'ok' or not choices:
+        return None
+    return edit_asks.date_question(turn, shown, choices)
 
 
 async def keep_shown_plan(ctx: RunContext) -> PlanPayload | None:
