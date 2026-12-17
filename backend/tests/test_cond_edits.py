@@ -152,3 +152,41 @@ async def test_past_weekday_of_this_month_asks_back_in_a_chat_turn(store):
     assert p["status"] == "need_date" and p["plan_state"]["conditions"]["visit_date"]["value"] != "2027-10-02"
     assert [c["date"] for c in p["date_chips"]] == ["2027-10-02"]
     assert "過ぎ" in body
+
+
+@pytest.mark.parametrize("text,parsed,choices", [
+    ("the first Saturday of December", None, [date(2027, 12, 4)]),
+    ("first Saturday in December", None, [date(2027, 12, 4)]),
+    ("the 2nd Sunday of January", date(2027, 1, 10), []),
+    ("the third Saturday of December", date(2026, 12, 19), []),
+    ("the first Saturday of December 2027", date(2027, 12, 4), []),
+    ("the first Sunday of March", date(2027, 3, 7), []),
+])
+def test_english_nth_weekday_reads_like_the_japanese_one(text, parsed, choices):
+    from app.usecases.planning.core.dates import ambiguous_date_choices, parse_date_text
+    assert parse_date_text(text, TODAY) == parsed
+    assert ambiguous_date_choices(text, TODAY) == choices
+
+
+@pytest.mark.parametrize("text,parsed,choices", [
+    ("12月5日にして", None, [date(2027, 12, 5)]),      # 今月で過ぎた日付は聞き返す
+    ("12/5にして", None, [date(2027, 12, 5)]),
+    ("December 5", None, [date(2027, 12, 5)]),
+    ("12月17日", TODAY, []),
+    ("12月20日", date(2026, 12, 20), []),
+    ("3月10日にして", date(2027, 3, 10), []),           # 月ごと過ぎていれば従来どおり来年
+    ("March 10", date(2027, 3, 10), []),
+    ("来年の12月5日", date(2027, 12, 5), []),
+])
+def test_past_date_of_this_month_is_asked_not_moved_a_year(text, parsed, choices):
+    from app.usecases.planning.core.dates import ambiguous_date_choices, parse_date_text
+    assert parse_date_text(text, TODAY) == parsed
+    assert ambiguous_date_choices(text, TODAY) == choices
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("text,arg,chip", [("10月5日にして", "10月5日", "2027-10-05"), ("the first Saturday of October", "first Saturday of October", "2027-10-02")])
+async def test_past_date_of_this_month_asks_back_in_a_chat_turn_too(store, text, arg, chip):
+    st = state(DAY, party_size=2, has_car=True, youngest="none")
+    body, p = await converse(st, text, {"date_text": arg}, store=store)
+    assert p["status"] == "need_date" and [c["date"] for c in p["date_chips"]] == [chip]
