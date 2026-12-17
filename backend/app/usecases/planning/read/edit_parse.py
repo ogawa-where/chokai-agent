@@ -307,7 +307,7 @@ def _wish_hits(word: str, ctx: EditContext, data, *, short_ok: bool = False) -> 
     if names:
         return names[:1]
     w = kana(mention_fold(word)).strip()
-    if len(w) < 2 and not short_ok:  # 1字（雨・湖・熊）は他の語の一部に当たりやすい。候補を挙げるときだけ許す
+    if len(w) < 2 and not (short_ok and not w.isascii()):  # 1字（雨・湖・熊）は他の語の一部に当たりやすい。候補を挙げるときだけ、日本語の種類（馬）に限って許す
         return []
     ascii_word = w.isascii()
     pattern = re.compile(r'\b' + re.escape(w) + r'(?:s|ing)?\b') if ascii_word else None
@@ -316,7 +316,8 @@ def _wish_hits(word: str, ctx: EditContext, data, *, short_ok: bool = False) -> 
         act = data.activities[aid]
         if pattern:  # 英語名の（運営者名）と大文字の固有名（SEA TO SUMMIT）は、語の意味ではないので見ない
             return bool(pattern.search(re.sub(r'\([^)]*\)|\b[A-Z]{3,}\b', ' ', act.name('en')).lower()))
-        return w in kana(mention_fold(act.name('ja') + ' ' + str(act.raw.get('subcategory') or '')))  # 別名は mentions が見る（道路名の別名に「公園」が入る）
+        searched = str(act.raw.get('subcategory') or '') if len(w) == 1 else act.name('ja') + ' ' + str(act.raw.get('subcategory') or '')  # 1字は種類だけ（酒田・矢島・遊佐町の一字に当てない）
+        return w in kana(mention_fold(searched))  # 別名は mentions が見る（道路名の別名に「公園」が入る）
     return [aid for aid in data.activities if hit(aid)]
 
 
