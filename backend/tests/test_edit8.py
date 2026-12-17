@@ -372,3 +372,22 @@ async def test_an_unchanged_reply_does_not_attach_a_proposal_card_to_the_history
     repos = SimpleNamespace(latest_snapshot=latest_snapshot, add_message=add_message)
     await turn_prep.record_answer(repos, SimpleNamespace(conversation=SimpleNamespace(id=1)), '答え', {'plan': True})
     assert ('plan_payload' in saved) is attached
+
+
+# ---- ボタン操作の「考えた過程」は、利用者の希望の文を引用しない ----
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_the_thought_for_a_button_edit_does_not_quote_a_wish(lang):
+    from edit8_support import D, turn_of
+
+    from app.schemas.plan import PlanTraceRow
+    from app.usecases.planning.read.edit_request import ops_from_text
+    from app.usecases.planning.run.plan_edit import run_plan_edit
+    from app.usecases.thought import plan_thought
+    text = 'あぽん西浜を外して' if lang == 'ja' else 'remove the hot spring'
+    shown, weather = base_plan(lang)
+    turn = turn_of(shown, weather, text, lang)
+    result = run_plan_edit(ops_from_text(text, turn), turn)
+    for i in range(6):
+        thought = plan_thought(result, shown, [PlanTraceRow(key='plan')], D, lang, avoid=None, user_text='あぽん西浜を外す', button=True)
+        assert thought and '希望' not in thought and 'request' not in thought.lower() and 'wish' not in thought.lower(), thought
