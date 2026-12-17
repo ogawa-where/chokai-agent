@@ -190,7 +190,7 @@ async def reply_to_small_talk(ctx: TurnContext) -> AsyncIterator[dict]:
             lang = answer_language(turn.prev_assistant) if turn.prev_assistant else turn.lang
             talk = small_talk_kind(turn.user_text, lang) or talk
         recent = assistant_texts(ctx.previous_messages)
-        if shown and shown.status == 'ok' and not is_weather_mood(turn.user_text):
+        if shown and shown.status == 'ok' and small_talk_kind(turn.user_text, lang) and not is_weather_mood(turn.user_text):
             # プランを見ながらの相づち・お礼・感想は、決まった短い返事にする（LLM の自由文は、無い昼食や変わっていない点を語った）
             yield sse_event('token', TokenEvent(text=plan_ack(recent, lang, talk)))
             yield done_event()
