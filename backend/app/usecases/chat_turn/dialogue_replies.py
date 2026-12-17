@@ -35,13 +35,15 @@ from app.usecases.conversation_memory import (
     strip_history_markers,
 )
 from app.usecases.highlights import compute_highlights
+from app.usecases.i18n import t as tr
 from app.usecases.lang import EN, answer_language
 from app.usecases.pending_reply import clarification_payload, omakase_reply, proceed_reply, resume_plan_request
 from app.usecases.planning.core.origin import remember_origin
-from app.usecases.planning.core.turn_args import PlanDayArgs
+from app.usecases.planning.core.turn_args import PartyArg, PlanDayArgs
 from app.usecases.planning.read import edit_request as edit_read
 from app.usecases.planning.read.edit_parse import edit_turn_requested, is_plan_reflection
 from app.usecases.planning.read.edit_request import from_spec
+from app.usecases.planning.read.party_roster import adults_only_reply
 from app.usecases.planning.read.request_kind import NO, YES, short_reply
 from app.usecases.planning.run.pending_answers import (
     SITUATIONAL_WORDS,
@@ -238,6 +240,11 @@ async def read_pending_values(ctx: TurnContext) -> None:
             payload = await apply_pending_values_answer(
                 turn, settings,
                 PlanAction(kind="set_condition", key="values", value=",".join(likes)), dislikes)
+    # 人数の聞き直し（言い直しで決められなかった）への「大人3人です」は、LLM を通さず人数に反映する（約40秒かかっていた）
+    if not force_question and payload is None and shown and shown.status == 'ok' and turn.lang == 'ja':
+        size = adults_only_reply(turn.user_text) if tr('answer.party_restated', 'ja') in turn.prev_assistant else None
+        if size:
+            payload = await run_plan_day(PlanDayArgs(party_size=PartyArg(value=size, evidence=turn.user_text)), turn, settings)
     # 対象を解けた「別のにして」は LLM に操作を再解釈させず、同じ plan_day の検証を通す。
     if not force_question and payload is None and shown and shown.status == 'ok':
         edits = edit_read.ops_from_text(turn.user_text, turn)
