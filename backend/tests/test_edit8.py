@@ -92,3 +92,25 @@ async def test_pack_more_reply_and_plan_agree(text):
         assert D.activities[a].name('ja') in result.change_note, '足したものを言う'
     if after == before:
         assert 'ました' not in result.change_note or '見つかりませんでした' in result.change_note
+
+
+# ---- B-8: 日の入りより後へ延ばす案は出さない ----
+
+@pytest.mark.parametrize('text,lang', [('もう1つ足して', 'ja'), ('Add one more', 'en'), ('もう少し詰め込みたい', 'ja'), ('Pack more in', 'en')])
+def test_one_more_does_not_offer_to_run_past_sunset(text, lang):
+    import re
+
+    from edit8_support import NOW, base_plan, turn_of
+
+    from app.usecases.planning.read.edit_request import ops_from_text
+    from app.usecases.planning.run.plan_edit import run_plan_edit
+    shown, weather = base_plan(lang)
+    turn = turn_of(shown, weather, text, lang)
+    result = run_plan_edit(ops_from_text(text, turn), turn)
+    from edit8_support import D
+
+    from app.usecases.planning.core.plan_context import PlanContext
+    sunset = PlanContext.build(D, shown.plan_state, NOW, weather).sun.sunset
+    stated = re.findall(r'(?:帰着|back at|until) (\d{1,2}):(\d{2})', result.change_note)
+    assert all(int(h) * 60 + int(m) <= sunset for h, m in stated), result.change_note
+    assert result.return_leg is not None
