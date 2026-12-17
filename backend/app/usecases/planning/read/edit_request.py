@@ -36,7 +36,7 @@ from app.usecases.question_intent import topic
 # 発話を節に分ける（外して／各操作の動詞の前の読点）
 # 「and」は次に操作の語が続くときだけ切る（「add salmon and a waterfall」の「a waterfall」は入れたい物の続き）
 _NEXT_OP = r'(?:then\s+)?(?:please\s+)?(?:don.?t|do not|never|no|not|remove|add|drop|skip|move|replace|swap|keep|include|put|make|extend|shorten|start|end|finish|leave|take|change|switch|fit|stay|go|visit|i|let|can|could|also|have)\b'
-SENTENCES = rf'[。．!?！？;；、,]|(?<=\.)(?=\s)|\bbut\b|\band\b(?=\s+{_NEXT_OP})'
+SENTENCES = rf'[。．!?！？;；、,]|(?<=\.)(?=\s)|\bbut\b|\band\b(?=\s+{_NEXT_OP})|(?<=外して)(?=.+(?:入れて|足して|追加))|(?<=はずして)(?=.+(?:入れて|足して|追加))'
 CLAUSES = r'[。;；]|(?<=外して)[、 ]*|(?<=入れて)(?=.*(?:外して|はずして|消して|削って|抜いて|除いて|やめて))|(?:、|,|\band\b)(?=\s*(?:remove|add|move|replace|keep))'
 COUNT_PERIODS: dict[str, Literal['morning', 'afternoon']] = {'morning': 'morning', 'afternoon': 'afternoon'}
 

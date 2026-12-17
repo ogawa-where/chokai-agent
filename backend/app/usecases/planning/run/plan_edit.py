@@ -848,6 +848,21 @@ def _exclude_same_kind(run: _EditRun) -> None:
     run.st.dismissed = [*run.st.dismissed, *(Dismissed(id=a) for a in sorted(run.kind_excluded))]  # automatic にしない（先ほど外した体験を戻す案に出さない）
 
 
+def _rebuild_without_unplaceable(run: _EditRun) -> None:
+    """外して名指しで入れる依頼で、入れたい体験が入らなかった（季節外など）とき、その空きに頼んでいない体験を足さない。
+    入れたい体験を除き、外すだけの依頼と同じに、残る体験の数を保って組み直す（入らない理由は _say_what_was_dropped が言う）。"""
+    st, old = run.st, run.old
+    missing = {o.target for o in run.valid if o.op == 'add' and o.target in run.included and o.target not in old} - set(activities(run.result))
+    if not missing or run.result.status != 'ok' or not any(o.op == 'remove' for o in run.valid) or any(o.op == 'more' for o in run.valid):
+        return
+    st.day.include = {a: slot for a, slot in run.included.items() if a not in missing}
+    st.day.counts = {p: sum(old[a].slot == p for a in st.day.include if a in old) for p in ('morning', 'afternoon')}
+    st.day.addon = None
+    rebuilt = engine.plan(st, run.now, run.weather, data=run.data, lang=run.lang)
+    if rebuilt.status == 'ok':
+        run.result = rebuilt
+
+
 def _first_build(run: _EditRun) -> None:
     """成立した操作をまとめて 1 回組み、最初の result を作る（時刻だけの変更は条件だけを更新する）。"""
     st, old, shown, ops, lang = run.st, run.old, run.shown, run.ops, run.lang
@@ -872,6 +887,7 @@ def _first_build(run: _EditRun) -> None:
         run.result.plan_state.day.evening_until = st.day.evening_until
     else:
         run.result = engine.plan(st, run.now, run.weather, data=run.data, lang=lang) if run.valid else shown.model_copy(deep=True)
+        _rebuild_without_unplaceable(run)
 
 
 def _rebuild_keeping_chosen(run: _EditRun):
