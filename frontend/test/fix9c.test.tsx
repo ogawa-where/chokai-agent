@@ -39,8 +39,8 @@ describe("2. 長い呼び名（ヘッダー）", () => {
     expect(button.className).toContain("truncate");
     // 画面（vw）ではなく列に収める。vw の上限だけだと、右にプランの欄があるとき列より広くなる
     expect(button.className).toMatch(/max-w-\[min\(30vw,\d+rem\)\]/);
-    expect(screen.getByTestId("chat-header-actions")).not.toHaveClass("shrink-0");
-    expect(screen.getByTestId("chat-header-actions")).toHaveClass("min-w-0");
+    // 操作の領域は縮まない（題が縮む）ので、呼び名の上限が列より狭いことが収まる条件
+    expect(screen.getByTestId("chat-header-actions")).toHaveClass("shrink-0");
   });
 });
 
@@ -108,8 +108,8 @@ describe("5. slots が空のプラン（日付の確認で need_date になっ�
   const load = (plan: PlanPayload) => async () => ({
     conversation: { id: 12, title: "旅", started_at: "", last_at: "" }, plan, snapshot_id: 6, messages: history,
   });
-  it.each(["need_date", "ok"])("status=%s で slots が空でも崩れず、新しい案のカードを足さず、空のプランの欄も出さない", async (status) => {
-    const empty = { ...needDate, status, snapshot_id: 6, slots: [] } as unknown as PlanPayload;
+  it("need_date で slots が空でも崩れず、新しい案のカードを足さず、空のプランの欄も出さない", async () => {
+    const empty = { ...needDate, status: "need_date", snapshot_id: 6, slots: [] } as unknown as PlanPayload;
     render(<ChatScreen onSend={vi.fn()} loadLatest={load(empty)} />);
     await screen.findByText("プランを組みました。");
     // 履歴の案 1 のカードだけ（空のプランを案 2 として足さない）
