@@ -141,3 +141,48 @@ async def test_a_hint_for_the_request_comes_before_the_weather_update_sentence()
     text = chat_plan_text(out, turn, None)
     assert text.startswith('このシステムは日帰りのプランだけを組みます')
     assert '天気の情報が更新されました' in text and text.index('日帰り') < text.index('天気の情報')
+
+
+# ---- 「延ばす」ボタン: 押したら、その案どおりに延ばして入れる ----
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text', ['もう少し詰め込みたい', 'もう1つ足して'])
+async def test_extend_button_applies_the_offered_extension(text):
+    from app.catalog.activity_store import get_planning_data
+    from app.usecases.planning.core.turn_args import EditSpec
+    from app.usecases.planning.run.plan_edit import run_edit
+    from edit8_support import NOW
+    shown, weather = base_plan()
+    offered = await chat_plan(text, shown, weather)
+    option = next((o for o in (offered.question.options if offered.question else []) if o.action.kind == 'edit' and EditSpec.loads(o.action.value).op == 'extend'), None)
+    assert option is not None, offered.change_note
+    spec = EditSpec.loads(option.action.value)
+    outcome = run_edit(spec, shown.plan_state, shown, NOW, weather, get_planning_data(), 'ja')
+    after = outcome.payload
+    assert outcome.status == 'applied' and after.status == 'ok', after.change_note
+    assert set(spec.keep) <= {s.activity_id for s in after.slots if s.activity_id}
+    assert after.return_leg is not None and after.return_leg.time
+    assert after.question is None
+
+
+# ---- H-1 の続き: プランが無いとき、外した・入れたと言わない ----
+
+def _no_plan_turn(text, lang='ja', status='need_date'):
+    shown, weather = base_plan()
+    asked = shown.model_copy(deep=True)
+    asked.status, asked.slots, asked.date = status, [], None
+    return asked, weather
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text,lang', [('温泉を外して', 'ja'), ('丸池様はいらない', 'ja'), ('Remove the hot spring', 'en')])
+async def test_removing_something_without_a_plan_does_not_say_it_was_removed(text, lang):
+    asked, weather = _no_plan_turn(text, lang)
+    turn = turn_of(asked, weather, text, lang)
+    ctx = TurnContext(messages=[{'role': 'user', 'content': text}], settings=Settings(intent_llm_enabled=False), turn=turn)
+    events = [e async for e in route_turn(ctx)]
+    assert ctx.answered
+    reply = reply_of(events)
+    assert '外しました' not in reply and 'removed' not in reply.lower()
+    assert ('まだプランが組めていない' in reply) if lang == 'ja' else ('no plan yet' in reply.lower())
+    assert plan_of(events) is None  # 日付の問いはそのまま残る（新しいカードは出さない）

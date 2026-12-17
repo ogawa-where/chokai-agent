@@ -17,7 +17,7 @@ from app.usecases.planning.core.plan_view import activities, title
 from app.usecases.planning.core.scoring import base_score, weighted
 from app.usecases.planning.core.travel import travel_minutes
 from app.usecases.planning.core.turn_args import EditSpec, PlanTurn
-from app.usecases.planning.read.edit_parse import mentioned_tags, mentions, narrow_to_kind
+from app.usecases.planning.read.edit_parse import mentioned_tags, mentions, narrow_to_kind, removal_requested
 from app.usecases.planning.read.edit_remove import consulting_removal, negated_removal
 from app.usecases.planning.read.edit_request import UNAIMED_HINT, ops_from_text
 from app.usecases.planning.read.kind_words import said_kind
@@ -104,6 +104,14 @@ def revert_reply(turn: PlanTurn) -> PlanPayload | None:
     if shown is None or not (_REVERT.search(text) and _BACK.search(text)) or ops_from_text(turn.user_text, turn):
         return None
     return _unchanged(turn, shown, t('edit.cannot_revert', turn.lang))
+
+
+def removal_without_plan(turn: PlanTurn, data) -> str | None:
+    """日付が決まっておらず、まだプランが無いときの「温泉を外して」。外した・外しますと言わず、先に日付を聞く（返す文。無ければ None）。"""
+    shown = turn.latest or turn.plan_payload
+    if shown is None or shown.status not in ('need_date', 'need_time') or shown.slots or not removal_requested(turn.user_text, data):
+        return None
+    return t('edit.no_plan_yet', turn.lang)
 
 
 def declined_pending(turn: PlanTurn) -> PlanPayload | None:

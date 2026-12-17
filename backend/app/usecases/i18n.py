@@ -97,6 +97,8 @@ _RULES: dict[str, dict[str, str]] = {
     "edit.absent": {"ja": "{word}はもう入っていません。", "en": "There is no {word} stop in the plan now, so nothing to remove."},
     "edit.cannot_revert": {"ja": "案をまるごと前の状態に戻す操作は、チャットからはできません。戻したい体験や時刻（たとえば「丸池様を入れて」「出発を9時にして」）を教えてください。その通りに直します。",
                            "en": "I can't switch the whole plan back to an earlier proposal from the chat. Tell me what you want back (for example, \"add Maruike Pond\" or \"leave at 9:00\") and I'll change it that way."},
+    "edit.no_plan_yet": {"ja": "まだプランが組めていないので、体験を外すことはできません。先に行く日を教えてください。プランができてから、外したいものをお伝えください。",
+                         "en": "There is no plan yet, so there is nothing to remove. Please tell me the day first; once the plan is made, tell me what to take out."},
     "edit.keep_as_is": {"ja": "わかりました。今のプランのままにします。", "en": "Understood. I'll leave the plan as it is."},
     "edit.lunch_already": {"ja": "お昼はもう{name}の予定です。", "en": "Lunch is already planned at {name}."},
     "edit.lunch_moves": {"ja": "お昼を{name}にすると、ほかの体験の時間も動きます。変えますか？", "en": "Moving lunch to {name} also shifts the other stops. Shall I change it?"},
