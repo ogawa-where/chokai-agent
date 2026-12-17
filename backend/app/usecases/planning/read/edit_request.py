@@ -179,7 +179,7 @@ def _lunch_phrase_ops(text: str, shown, data) -> list[PlanEditOp] | None:
     if _ADD_LUNCH.search(text) and not re.search(r'[?？]', text):  # お昼がもうあるなら、そのお昼のまま（もう入っている）と言う。無いなら入れ直す
         lunch = next((s.lunch for s in shown.slots if s.lunch and s.lunch.spot_id), None)
         return [PlanEditOp(op='set_lunch', target=lunch.spot_id if lunch else None)]
-    if re.search(r'お弁当|弁当|\b(?:bring|take|pack)\w*\s+(?:a\s+|my\s+)?(?:packed\s+)?lunch|\bpacked lunch\b', text) and not re.search(r'[?？]|ある|\bany\b', text):
+    if re.search(r'お弁当|弁当|\b(?:bring|take|pack)\w*\s+(?:a\s+|my\s+)?(?:packed\s+)?lunch|\bpacked lunch\b|\bbento\b|\blunch\s*box\b', text, re.I) and not re.search(r'[?？]|ある|\bany\b', text):
         return [PlanEditOp(op='set_lunch', target='packed')]
     # 昼食は体験の追加ではなく、データの食事場所（名前・種類）へ解決する。
     spots = lunch_spot_ids(text, data)
