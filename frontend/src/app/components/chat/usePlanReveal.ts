@@ -2,7 +2,7 @@
 // 履歴はすぐ表示し、ライブの本文・カードだけを ToolTrace の確定通知まで保留する。
 import { useEffect, useState } from "react";
 
-import type { PlanPayload } from "../../lib/plan";
+import type { PlanAction, PlanPayload } from "../../lib/plan";
 import type { RevealKind } from "../../lib/revealTiming";
 
 export interface RevealRequest {
@@ -10,6 +10,8 @@ export interface RevealRequest {
   payload: PlanPayload;
   kind: RevealKind;
   rowCount: number;
+  /** /plan のボタンの操作（進行の文を操作に合わせる）。 */
+  action?: PlanAction;
   id: string;
 }
 
