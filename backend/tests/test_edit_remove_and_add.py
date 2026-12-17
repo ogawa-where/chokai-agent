@@ -59,3 +59,21 @@ def test_the_chat_text_of_a_repeated_removal_is_the_real_reply(lang, remove, bac
     from app.usecases.chat_turn.plan_narration import base_chat_plan_text
     assert base_chat_plan_text(again, turn, None) == again.edit_result['reply']
     assert text not in ('プランを更新しました。', 'I updated the plan.')
+
+
+@pytest.mark.parametrize('text,lang', [('温泉をカヤックに替えて', 'ja'), ('温泉をそばに替えて', 'ja'), ('replace the hot spring with kayaking', 'en')])
+def test_a_replacement_that_cannot_be_added_does_not_bring_in_something_unasked(text, lang):
+    """替える先が入らないとき（季節外など）、外した空きに頼んでいない体験を足さない。理由を言う。"""
+    shown, weather = shown_plan(lang)
+    before = set(acts(shown))
+    ops, result, _ = run(text, lang, shown, weather)
+    assert any(o.op == 'replace' for o in ops)
+    after = set(acts(result))
+    assert after - before == set(), f'頼んでいない体験が入った: {after - before}'
+    assert result.change_note
+
+
+@pytest.mark.parametrize('text,lang', [('温泉をカヤックに替えて', 'ja'), ('replace the hot spring with kayaking', 'en')])
+def test_a_replacement_that_cannot_be_added_says_why(text, lang):
+    _, result, _ = run(text, lang)
+    assert ('入れられませんでした' in result.change_note) or ('could not be added' in result.change_note)
