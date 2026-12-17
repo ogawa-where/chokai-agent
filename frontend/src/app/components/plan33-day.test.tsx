@@ -143,6 +143,12 @@ it("shows the add-on in the chat summary and disables the tap while busy", () =>
   expect(screen.queryByRole("button", { name: "寄る" })).toBeNull();
 });
 
+ it("renders the stock free-time title in the screen language even when the plan was built in the other language", () => {
+  const plan = day(false);
+  show(plan, vi.fn(), true);
+  expect(screen.getByText("Free time (about 1.5 hr)")).toBeInTheDocument();
+});
+
  it.each([false, true])("summarizes experiences in order, caps at five and omits generic lunch (%s)", en => {
   const plan = day(en);
   const first = plan.slots.find(s => s.title === "First")!;
