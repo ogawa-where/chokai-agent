@@ -139,3 +139,29 @@ async def test_a_reorder_request_that_cannot_be_read_asks_what_to_change(text, l
     assert events is not None, text
     reply = reply_of(events)
     assert ('どこを変えたい' in reply or 'What would you like to change' in reply), reply
+
+
+# ---- B-4: 昼食の頼みは、好み（地元の味）にしない ----
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text', ['お昼はお弁当にする', 'お昼はそばがいい', 'お昼はラーメンがいい'])
+async def test_a_lunch_request_is_not_read_as_a_taste_preference(text):
+    from app.usecases.chat_turn.context import TurnContext
+    from app.usecases.chat_turn.intent import judge_intent
+    from edit5_support import turn_for
+    from app.core.settings import Settings
+    shown, weather = base_plan()
+    turn = turn_for(shown, weather, text, 'ja')
+    ctx = TurnContext(messages=[{'role': 'user', 'content': text}], settings=Settings(intent_llm_enabled=True), turn=turn)
+    from app.usecases import intent_router
+    from types import SimpleNamespace
+
+    async def fake(*a, **k):
+        return SimpleNamespace(intent='feedback', preference='local_food', confidence=.9)
+    orig = intent_router.classify_intent
+    intent_router.classify_intent = fake
+    try:
+        [_ async for _ in judge_intent(ctx)]
+    finally:
+        intent_router.classify_intent = orig
+    assert ctx.preference_keys == []
