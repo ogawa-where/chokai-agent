@@ -131,8 +131,20 @@ def _in_season(act, day: Date, last: Date | None = None, *, known: bool = False)
     from app.usecases.planning.core.gates import season_check
     days = [day + timedelta(n) for n in range(((last or day) - day).days + 1)]
     return any((not act.valid_until or act.valid_until >= d.isoformat())
-               and (season_check(act, d)[0] in ("ok", "edge", "typical_short") if known else season_check(act, d)[0] != "out")
+               and (season_check(act, d)[0] in ("ok", "edge", "typical_short") if known else _may_run(act, d))
                for d in days)
+
+
+def _may_run(act, d: Date) -> bool:
+    """期間外と分かっていない日か。日付つきの窓（8月29日だけの催し）が別の年を指す日は「不明」になるが、
+    その催しの月日と離れた日（冬の質問に夏の催し）は期間外として扱う。"""
+    from app.usecases.planning.core.gates import season_check
+    status = season_check(act, d)[0]
+    if status != "unknown":
+        return status != "out"
+    spans = [(str(w["start"])[-5:], str(w["end"])[-5:]) for w in act.raw.get("open_windows") or [] if len(str(w.get("start", ""))) == 10]
+    md = d.strftime("%m-%d")
+    return not spans or any(s <= md <= e if s <= e else md >= s or md <= e for s, e in spans)
 
 
 def activity_cards(text: str, shown, lang: str, data, day: Date | None = None, last: Date | None = None,
@@ -194,6 +206,18 @@ def _card_days(turn, shown) -> tuple[Date, Date]:
     return (visit, visit) if visit is not None else (today, today)
 
 
+# プランそのものへの質問（帰着の時刻・全部の費用・移動の合計）。体験の名前を挙げていなければ、知識のカードは付けない
+_ASKS_ABOUT_THE_PLAN = re.compile(
+    r"何時(?:に|ごろ|頃)?(?:帰|着|終|出)|帰(?:れる|り|着|宅)|全部で|合計|総額|いくら(?:かかる|になる)|費用|予算"
+    r"|\bwhat time\b.*\b(?:back|home|return|finish|end|leave)\b|\bwhen\b.*\b(?:back|home|finish|done)\b|\bhow much\b.*\b(?:total|all|altogether)\b|\btotal (?:cost|price)\b", re.I)
+
+
+def _asks_about_the_plan(text: str, shown, data) -> bool:
+    from app.usecases.planning.read.edit_parse import mentioned_activities
+    return (shown is not None and getattr(shown, "status", "") == "ok" and bool(_ASKS_ABOUT_THE_PLAN.search(text))
+            and not mentioned_activities(text, data))
+
+
 def turn_cards(turn, text: str, shown, lang: str, *, planned: bool, settings=None) -> list[dict]:
     """ターンの終わりのカード。天気は get_forecast の値、体験はプランを組まなかった（質問の）ターンだけ。"""
     cards = list(getattr(turn, "cards", None) or [])
@@ -201,6 +225,8 @@ def turn_cards(turn, text: str, shown, lang: str, *, planned: bool, settings=Non
         return cards  # 天気の答えに体験を重ねない（1枚を静かに）
     try:
         from app.catalog.activity_store import get_planning_data
+        if _asks_about_the_plan(getattr(turn, "user_text", "") or "", shown, get_planning_data(settings)):
+            return []  # プランの時刻・費用への答えに、プランに無い体験のカードを付けない
         return activity_cards(text, shown, lang, get_planning_data(settings), *_card_days(turn, shown),
                               plan_day=_plan_day(turn, shown))
     except Exception:  # カードが作れなければ文だけ
@@ -209,6 +235,8 @@ def turn_cards(turn, text: str, shown, lang: str, *, planned: bool, settings=Non
 
 
 MAX_SEASON_ROWS = 8
+# 一覧の各体験の屋内・屋外（データの indoor_outdoor）。LLM が屋外を「屋内」と言わないための材料
+_SETTING = {"ja": {"indoor": "屋内", "outdoor": "屋外", "mixed": "屋内外"}, "en": {"indoor": "indoors", "outdoor": "outdoors", "mixed": "indoors and outdoors"}}
 # 「何ができる・何が見られる」の問い（「7月の乗合タクシーの料金は？」のような諸元の問いには一覧を付けない）
 _ASKS_WHAT_TO_DO = re.compile(
     r"見どころ|見所|おすすめ|オススメ|できる|できます|楽しめ|見られ|見れ|体験|何が|何を|何か|過ごし|行くなら|行くと"
@@ -234,7 +262,9 @@ def season_hint(text: str, today: Date, data, lang: str) -> dict | None:
             continue
         peak = any(days_to_range(d, *SEASON_RANGES[t]) == 0 for t in act.season_tags if t in SEASON_RANGES for d in days)
         window = _season(act, lang, (period.start, period.end))
-        rows.append((not peak, window is None, act.id, {"name": act.name(lang), "period": window or ("all year" if lang == "en" else "通年")}))
+        rows.append((not peak, window is None, act.id, {"name": act.name(lang), "period": window or ("all year" if lang == "en" else "通年"),
+                                                  "setting": _SETTING[lang].get(act.indoor_outdoor, "")}))
     rows.sort(key=lambda r: r[:3])
     return {"when": period.label, "experiences": [r[3] for r in rows[:MAX_SEASON_ROWS]], "more": max(0, len(rows) - MAX_SEASON_ROWS),
-            "note": "資料の例年の期間。ここに無い体験はその時期の見どころとして挙げない"}
+            "note": ("Typical periods and indoors/outdoors (setting) from the materials. Do not list others. Call only 'indoors' ones indoor."
+                     if lang == "en" else "資料の例年の期間と屋内外（setting）。ここに無い体験は挙げない。屋内と言えるのは setting が屋内のものだけ")}

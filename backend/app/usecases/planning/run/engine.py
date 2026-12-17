@@ -72,6 +72,7 @@ from app.usecases.planning.core.plan_context import (
     duration_data,
     tag_label,
 )
+from app.usecases.planning.core.plan_view import describe_change
 from app.usecases.planning.core.progress import stage
 from app.usecases.planning.core.travel import round5
 from app.usecases.planning.core.verify import verify_plan
@@ -824,8 +825,10 @@ def rebuild_for_direction(shown, key, now, weather, data, lang):
     if result.status == 'ok':
         if key == 'rain' and _activity_ids(result) == _activity_ids(shown):
             note = _rain_unchanged_note(result, data, lang)  # 行程が変わらないのに「組みました」とは言わない
-        result.change_note = note
         result.proposal_note = note[:24]
+        if key == 'rain' and _activity_ids(result) != _activity_ids(shown):
+            note += ('. ' if en else '。') + describe_change(shown, result, data, lang)  # 行程が変わったら、何を替えたかも言う
+        result.change_note = note
     return result
 
 
@@ -838,7 +841,7 @@ def _rain_unchanged_note(result, data, lang: str) -> str:
     outdoor = [s.title for s in result.slots
                if s.activity_id and data.activities[s.activity_id].indoor_outdoor == 'outdoor']
     if lang == 'en':
-        note = 'I checked the plan for rain, and it is not changed: these experiences are fine in the rain.'
+        note = 'No change for rain. I checked the plan: these experiences are fine in the rain.'
         return note + (f' Outdoors: {"; ".join(outdoor)}. Bring rain gear and mind your footing.' if outdoor else '')
     note = '雨の日の前提で見直しましたが、今の行程は雨でも楽しめる体験なので変えていません。'
     return note + (f'屋外の{"、".join(outdoor)}は、雨具と足元に気をつけてください。' if outdoor else '')

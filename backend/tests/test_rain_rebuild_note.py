@@ -30,13 +30,13 @@ def test_unchanged_rain_rebuild_says_so(lang):
     if lang == 'ja':
         assert '組みました' not in note and '変えていません' in note and '丸池様' in note
     else:
-        assert 'made a plan' not in note and 'not changed' in note.lower()
+        assert 'made a plan' not in note and 'no change for rain' in note.lower()
 
 
-def test_changed_rain_rebuild_keeps_the_made_note():
+def test_changed_rain_rebuild_keeps_the_made_note_and_adds_what_changed():
     shown, w = _shown({})
     result = rebuild_for_direction(shown, 'rain', NOW, w, D, 'ja')
-    assert _ids(result) != _ids(shown) and result.change_note == '雨でも楽しめる案を組みました'
+    assert _ids(result) != _ids(shown) and result.change_note.startswith('雨でも楽しめる案を組みました。') and result.proposal_note == '雨でも楽しめる案を組みました'
 
 
 @pytest.mark.asyncio

@@ -349,6 +349,8 @@ def reason_for(it: Item, ctx: PlanContext, mode: str, allow_variety: bool = True
     if not clauses:
         clauses.append(parts.add("duration", "reason.duration", duration=duration_label(it.act, lang)))
     code = main_code or "none"
+    if lang != "en" and clauses[-1].endswith("ので"):
+        clauses[-1] += "選びました"  # 続く句が無いのに「…ので」で切れた文にしない（続く句があれば join_clauses が「、」でつなぐ）
     return Reason(code=code, text=join_clauses(clauses, lang),
                   codes=parts.codes, clauses=clauses, fits=parts.fits)
 

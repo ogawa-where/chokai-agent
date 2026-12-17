@@ -126,6 +126,27 @@ _MINIMAL = {
 }
 
 
+# プランが表示されているときの相づちへの返事。プランの中身（体験・お昼・時刻）には触れない。次にできることを1つだけ添える
+_PLAN_ACK = {
+    'ja': {'thanks': ('どういたしまして。時間や順番を変えたいときは、そのまま伝えてください。', 'いえいえ。気になる体験があれば、入れ替えもできます。'),
+           'feeling': ('そう言ってもらえてうれしいです。気になるところは、いつでも直せます。', 'ありがとうございます。時間や体験を変えたいときは、そのまま伝えてください。'),
+           'ack': ('はい。変えたいところがあれば、そのまま伝えてください。', 'ええ。時間や順番の変更もできます。')},
+    'en': {'thanks': ("You're welcome. If you want to change the timing or the order, just tell me.", "Happy to help. I can swap an experience if you'd like."),
+           'feeling': ("Glad you like it. Anything you'd like to adjust, just say so.", 'Thank you. If you want to change the timing or an experience, just tell me.'),
+           'ack': ("Sure. If there's anything to change, just tell me.", 'Right. I can also change the timing or the order.')},
+}
+
+
+def plan_ack(history, lang='ja', kind='ack'):
+    """プラン表示中の相づち・お礼・感想への決まった返事（LLM に書かせると、無い昼食や変わっていない点を語るため）。別れの言葉は別の表。"""
+    if kind == 'closing':
+        return minimal_ack(history, lang, kind)
+    table = _PLAN_ACK['en' if lang == 'en' else 'ja']
+    options = table.get(kind) or table['ack']
+    recent = {reply_key(h) for h in history[-3:] if h}
+    return next((o for o in options if reply_key(o) not in recent), options[-1])
+
+
 def minimal_ack(history, lang='ja', kind='ack'):
     """計画54：相づちの返事の最後の受け皿。種類（お礼・締め・感想・相づち）に合わせ、直近3件と違うものを選ぶ。"""
     table = _MINIMAL['en' if lang == 'en' else 'ja']
