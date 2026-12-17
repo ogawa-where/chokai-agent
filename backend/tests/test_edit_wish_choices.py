@@ -135,3 +135,31 @@ def test_the_option_of_a_wish_question_adds_that_experience(text, lang):
         placed = acts(out)
         assert spec.target in placed or out.change_note, option.label
         assert set(placed) - set(acts(shown)) <= {spec.target}, (option.label, placed)
+
+
+@pytest.mark.parametrize('answer,target', [('ポニー乗馬', 'ACT-0702'), ('ポニー乗馬で', 'ACT-0702'), ('乗馬体験', 'ACT-0703'), ('ゆり高原ホースパークの方', 'ACT-0703'),
+                                           ('ポニー乗馬を入れて', 'ACT-0702')])
+def test_typing_a_candidate_name_picks_that_candidate(answer, target):
+    """聞き返しのあと、候補の名前だけを打ったら、その候補を入れる選択として読む。"""
+    from edit5_support import shown_plan, turn_for
+
+    from app.usecases.edit_request import edit_requested
+    from app.usecases.planning.read.edit_parse import edit_answer
+    shown, weather = shown_plan('ja')
+    _, asked, _ = run('馬を入れて', 'ja', shown, weather)
+    spec = edit_answer(asked, answer)
+    assert spec is not None and spec.op == 'add' and spec.target == target
+    assert edit_requested(turn_for(asked, weather, answer, 'ja'))
+
+
+@pytest.mark.parametrize('text', ['お昼はどこ？', 'ありがとう', 'ポニー乗馬は何時から？', '温泉を外して', '丸池様の場所を教えて', 'もう少し減らして'])
+def test_something_else_after_the_question_is_not_taken_as_an_answer(text):
+    """候補名に当たらない発話・候補の名前を挙げた問いは、聞き返しの答えにしない（聞き返しを引きずらない）。"""
+    from edit5_support import shown_plan
+
+    from app.usecases.planning.read.edit_parse import edit_answer
+    shown, weather = shown_plan('ja')
+    _, asked, _ = run('馬を入れて', 'ja', shown, weather)
+    assert edit_answer(asked, text) is None
+    _, after, _ = run(text, 'ja', asked, weather)
+    assert after.question is None or after.question.key != 'wish'
