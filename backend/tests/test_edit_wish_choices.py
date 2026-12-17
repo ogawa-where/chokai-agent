@@ -187,3 +187,16 @@ async def test_the_intent_judge_does_not_turn_a_candidate_answer_into_a_question
         pass
     assert ctx.llm_question is False
 
+
+
+@pytest.mark.parametrize('text,lang,answer,target', [('馬を入れて', 'ja', '乗馬体験', 'ACT-0703'), ('馬を入れて', 'ja', 'ポニー乗馬', 'ACT-0702'), ('add a farm', 'en', 'Tsuchida Farm', 'ACT-0701')])
+def test_the_edit_tool_runs_the_named_candidate_even_if_the_llm_wrote_another_operation(text, lang, answer, target):
+    """edit_plan の強制呼び出しで LLM が別の操作を書いても、聞き返しへの候補名の答えはその候補を入れる操作にする（実機 2026-12-17）。"""
+    from edit5_support import shown_plan, turn_for
+
+    from app.usecases.plan_edit_tool import answered_candidate_ops
+    shown, weather = shown_plan(lang)
+    _, asked, _ = run(text, lang, shown, weather)
+    ops = answered_candidate_ops(turn_for(asked, weather, answer, lang))
+    assert [(o.op, o.target) for o in ops] == [('add', target)]
+    assert answered_candidate_ops(turn_for(asked, weather, 'ありがとう', lang)) == []
