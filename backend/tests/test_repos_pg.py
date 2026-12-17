@@ -190,3 +190,50 @@ async def test_concurrent_plans_in_one_conversation_keep_both_changes(pg_repos_c
         for tag in ("water", "food", "snow")))
     interests = (await r.latest_snapshot(conv.id)).payload["plan_state"]["interests"]
     assert {"water", "food", "snow"} <= set(interests)
+
+
+async def test_chat_prepare_waits_for_a_plan_already_past_the_busy_check(pg_repos_committing: PgRepos, monkeypatch):
+    """/plan が生成中の確認を通ったあと（保存の前）に /chat が始まっても、/chat は /plan の保存のあとの状態を前提に読む。"""
+    from datetime import UTC, datetime
+
+    from app.core.settings import Settings
+    from app.routers import chat as chat_router
+    from app.schemas.chat import ChatRequest
+    from app.schemas.plan import PlanAction
+    from app.usecases import plan_action, turn_prep
+    from app.usecases.chat_limit import get_chat_limiter
+
+    r = pg_repos_committing
+    u = await r.create_user("gap01", "G", "ja")
+    conv = await r.create_conversation(u.id, "A")
+    reached, go = asyncio.Event(), asyncio.Event()
+    original = plan_action._build_new_plan
+
+    async def slow_build(*args, **kwargs):
+        reached.set()  # 生成中の確認は通過済み。保存はまだ
+        await go.wait()
+        return await original(*args, **kwargs)
+
+    seen: list = []
+    real_prepare = turn_prep.prepare_turn
+
+    async def spy_prepare(*args, **kwargs):
+        prep = await real_prepare(*args, **kwargs)
+        seen.append(prep)
+        return prep
+
+    monkeypatch.setattr(plan_action, "_build_new_plan", slow_build)
+    monkeypatch.setattr(turn_prep, "prepare_turn", spy_prepare)
+    monkeypatch.setattr(chat_router, "get_repos", lambda: r)
+    limiter = get_chat_limiter(0)
+    limiter.capacity = 4
+    plan = asyncio.create_task(plan_action.apply_plan_action(
+        r, u, conv.id, PlanAction(kind="chip", chip_id="more:water"), datetime.now(UTC), settings=Settings(intake_questions=False)))
+    await asyncio.wait_for(reached.wait(), 5)
+    chat = asyncio.create_task(chat_router.chat(ChatRequest(conversation_id=conv.id, message="こんにちは"), u))
+    await asyncio.sleep(0.3)  # 直す前は、この間に /chat が古い状態を読み終える
+    go.set()
+    await asyncio.wait_for(plan, 10)
+    response = await asyncio.wait_for(chat, 10)
+    response.lease.release()
+    assert "water" in seen[0].plan_state.interests

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import weakref
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
@@ -9,6 +10,18 @@ from functools import lru_cache
 from time import monotonic
 
 from app.core.errors import ChokaiError
+
+
+_user_locks: weakref.WeakValueDictionary[int, asyncio.Lock] = weakref.WeakValueDictionary()  # 使われなくなった鍵は自動で消える
+
+
+def user_state_lock(user_id: int) -> asyncio.Lock:
+    """利用者ごとの「状態を読んで書く」順番待ち（/plan の全体と、/chat の前提を読む準備だけ）。単一プロセス前提。
+
+    /chat は生成の間は持たない（数十秒の LLM の間 /plan を止めない）。再入できないので、同じ経路で二重に取らない。
+    持っている間に LLM・天気を待つのは /plan の組み立てだけ（/chat の準備は DB だけ）。
+    """
+    return _user_locks.setdefault(user_id, asyncio.Lock())
 
 
 class ChatBusy(ChokaiError):

@@ -29,7 +29,7 @@ from app.routers._sse import SSE_HEADERS, format_sse, sse_error
 from app.schemas.chat import ChatRequest
 from app.schemas.plan import PlanPayload
 from app.usecases import answer_cards, llm_profile, turn_prep
-from app.usecases.chat_limit import ChatCapacity, ChatLease, chat_capacity, get_chat_limiter
+from app.usecases.chat_limit import ChatCapacity, ChatLease, chat_capacity, get_chat_limiter, user_state_lock
 from app.usecases.chat_turn import ERROR_GENERIC, stream_chat_turn
 from app.usecases.conversation_titles import retitle
 from app.usecases.conversations import Repos
@@ -198,7 +198,8 @@ async def chat(payload: ChatRequest,
     response_ready = False
     try:
         repos = get_repos()
-        prep = await turn_prep.prepare_turn(repos, user, payload.conversation_id, payload.message, utcnow(),
+        async with user_state_lock(user.id):  # 前提を読む間だけ。先に通った /plan の保存のあとの状態を読む（生成の間は持たない）
+            prep = await turn_prep.prepare_turn(repos, user, payload.conversation_id, payload.message, utcnow(),
                                                 client_turn_id=payload.client_turn_id, here=payload.here)
         lease.conversation_id = prep.conversation.id
         response = _ChatResponse(
