@@ -110,8 +110,8 @@ async def test_date_change_without_a_swap_adds_no_swap_sentence():
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('text,lang', [
-    ('最初の案に戻して', 'ja'), ('最初のプランに戻して', 'ja'), ('案1に戻して', 'ja'), ('前の案に戻したい', 'ja'), ('さっきの案に戻して', 'ja'),
-    ('Go back to the first plan', 'en'), ('Revert to proposal 1', 'en'), ('Take me back to the previous proposal', 'en'),
+    ('最初の案に戻して', 'ja'), ('最初のプランに戻して', 'ja'), ('案1に戻して', 'ja'),
+    ('Go back to the first plan', 'en'), ('Revert to proposal 1', 'en'),
 ])
 async def test_going_back_to_an_earlier_proposal_is_answered_honestly(text, lang):
     from test_edit7 import route

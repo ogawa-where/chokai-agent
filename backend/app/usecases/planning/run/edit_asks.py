@@ -112,9 +112,9 @@ def keep_shown_and_ask(turn: PlanTurn, shown: PlanPayload, asked: PlanPayload) -
     return _unchanged(turn, shown, note, question)
 
 
-# 前の案・最初の案にまるごと戻す頼み（案の番号・最初・前・さっき・直前の案／プラン）。体験を戻す頼み（「丸池様を戻して」）は含めない
-_REVERT = re.compile(r"(?:最初|はじめ|初め|前|さっき|先ほど|直前|1つ前|一つ前|元|もと)の(?:案|プラン|版)|案\s*\d+|\d+\s*案目"
-                     r"|\b(?:first|original|previous|earlier|last)\s+(?:plan|proposal|version)\b|\bproposal\s*\d+\b")
+# 最初の案・番号の案・もとの案にまるごと戻す頼み（何段も戻す）。1つ前に戻す頼み（edit_undo）と、体験を戻す頼み（「丸池様を戻して」）は含めない
+_REVERT = re.compile(r"(?:最初|はじめ|初め|元|もと)の(?:案|プラン|版)|案\s*\d+|\d+\s*案目"
+                     r"|\b(?:first|original|earlier)\s+(?:plan|proposal|version)\b|\bproposal\s*\d+\b")
 _BACK = re.compile(r"戻(?:して|したい|そう|す)|\b(?:go|take\s+me|change|switch|revert|roll|put)\b.*\b(?:back|revert|restore)\b|\brevert\b|\bundo\b|\brestore\b")
 
 
