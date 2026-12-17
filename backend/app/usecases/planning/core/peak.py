@@ -27,7 +27,14 @@ def should_announce(payload, previous, data):
     last = max((h.seq for h in previous.plan_state.history), default=0)
     answered = any(h.seq > last and h.kind == "set_condition" and h.target == "peak_first"
                    for h in payload.plan_state.history)
-    return answered or signature(payload, data) != signature(previous, data)
+    return answered or (signature(payload, data) != signature(previous, data) and _chose_what_to_see(payload, previous))
+
+
+def _chose_what_to_see(payload, previous):
+    """日・地域・関心・価値のどれかを変えた発話か（出発・交通・人数の変更で行程が変わっても、見ごろの話は足さない）。"""
+    a, b = payload.plan_state, previous.plan_state
+    return (a.interests, a.values, a.focus, a.conditions.visit_date.value, a.conditions.areas.value) != (
+        b.interests, b.values, b.focus, b.conditions.visit_date.value, b.conditions.areas.value)
 
 
 def result_text(res, ctx, slots, lang="ja"):
