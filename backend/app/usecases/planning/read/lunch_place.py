@@ -13,11 +13,11 @@ _KIND_WORDS = {
     'michinoeki': r'道の駅|roadside station|michi[ -]?no[ -]?eki',
     'lodge': r'山荘|ロッジ|\blodge\b',
     'restaurant': r'食堂|レストラン|\brestaurants?\b|dining',
-    'food_experience': r'そば打ち|\bsoba\b',
+    'food_experience': r'そば|\bsoba\b',
 }
 _FARM_WORDS = ('牧場', 'ジェラート', 'gelato', 'farm')  # 昼食先の名前や食事の説明に同じ語があるものだけ
 # 「お昼は寿司屋で」の、場所の名前らしい語（名前・種類のどれにも当たらないときに、見つからなかったと言う）
-_PLACE_NOUN = re.compile(r'(?:お昼|昼食|ランチ|昼ごはん|昼ご飯|昼)(?:は|を|も)?([^、。.!?！？\s]{1,12}?(?:店|屋|食堂|レストラン|カフェ|喫茶|亭|館|荘|市場))(?:で|が|に)'
+_PLACE_NOUN = re.compile(r'(?:お昼|昼食|ランチ|昼ごはん|昼ご飯|昼)(?:は|を|も)?([^、。.!?！？\s]{1,12}?(?:店|屋|食堂|レストラン|カフェ|喫茶|亭|館|荘|市場)|[^、。.!?！？\s]{0,8}?(?:ラーメン|うどん|寿司|すし|カレー|パスタ|ピザ|丼|定食))(?:で|が|に|を)'
                          r'|\blunch\s+(?:at|in)\s+(?:a|an|the)?\s*((?:sushi\s+|ramen\s+)?(?:cafe|café|diner|bakery|bistro|izakaya|sushi(?:\s+(?:shop|place|bar))?|ramen(?:\s+shop)?|noodle\s+shop|bar|shop|market|inn|hotel))\b')
 
 
