@@ -96,13 +96,21 @@ def _shown_ok(turn: PlanTurn) -> PlanPayload | None:
 
 
 def wants_lunch_place(turn: PlanTurn, data) -> bool:
-    """お昼の場所の頼みらしい文か（組み直す前の絞り込み）。"""
-    return _shown_ok(turn) is not None and bool(lunch_spot_ids(turn.user_text, data) or lunch_place_noun(turn.user_text))
+    """お昼の場所の頼みとして読める文か（組み直す前の絞り込み。天気を取るのは、これが真のときだけ）。"""
+    if _shown_ok(turn) is None:
+        return False
+    if lunch_spot_ids(turn.user_text, data):
+        ops = ops_from_text(turn.user_text, turn)
+        return len(ops) == 1 and ops[0].op == 'set_lunch' and ops[0].target in data.lunch_spots
+    return bool(lunch_place_noun(turn.user_text))
 
 
-def looks_unaimed(turn: PlanTurn) -> bool:
-    """対象を言っていない入れ替え・中身の無い頼みらしい文か（読む前の絞り込み）。"""
-    return _shown_ok(turn) is not None and bool(re.search(UNAIMED_HINT, unicodedata.normalize('NFKC', turn.user_text).casefold()))
+def unaimed_kind(turn: PlanTurn) -> str | None:
+    """対象を言っていない頼み（vague・ask・offer・absent）なら、その種類（読む前に語で絞る。天気を取るのは ask・offer のときだけ）。"""
+    if _shown_ok(turn) is None or not re.search(UNAIMED_HINT, unicodedata.normalize('NFKC', turn.user_text).casefold()):
+        return None
+    ops = ops_from_text(turn.user_text, turn)
+    return ops[0].kind if len(ops) == 1 and ops[0].op == 'replace' and ops[0].kind in ('vague', 'ask', 'offer', 'absent') else None
 
 
 def lunch_place_reply(turn: PlanTurn, data, settings=None) -> PlanPayload | None:
