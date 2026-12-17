@@ -163,3 +163,27 @@ def test_something_else_after_the_question_is_not_taken_as_an_answer(text):
     assert edit_answer(asked, text) is None
     _, after, _ = run(text, 'ja', asked, weather)
     assert after.question is None or after.question.key != 'wish'
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text,lang,answer', [('add a farm', 'en', 'Tsuchida Farm'), ('馬を入れて', 'ja', 'ポニー乗馬')])
+async def test_the_intent_judge_does_not_turn_a_candidate_answer_into_a_question(monkeypatch, text, lang, answer):
+    """聞き返しへの候補名の答えを、LLM の意図判定が「質問」に変えない（実機 2026-12-17：farm の情報を答えて選択が流れた）。"""
+    from types import SimpleNamespace
+
+    from edit5_support import shown_plan, turn_for
+
+    from app.usecases import intent_router
+    from app.usecases.chat_turn.intent import judge_intent
+    shown, weather = shown_plan(lang)
+    _, asked, _ = run(text, lang, shown, weather)
+
+    async def fake(*a, **k):
+        return intent_router.Intent(intent='question', confidence=0.95, preference='none')
+    monkeypatch.setattr(intent_router, 'classify_intent', fake)
+    turn = turn_for(asked, weather, answer, lang)
+    ctx = SimpleNamespace(turn=turn, settings=SimpleNamespace(intent_llm_enabled=True), preference_keys=[], llm_question=None)
+    async for _ in judge_intent(ctx):
+        pass
+    assert ctx.llm_question is False
+

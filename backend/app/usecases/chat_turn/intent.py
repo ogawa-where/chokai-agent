@@ -9,7 +9,7 @@ from collections.abc import AsyncIterator
 
 from app.usecases import intent_router
 from app.usecases.chat_turn.context import TurnContext
-from app.usecases.planning.read.edit_parse import quoted_question
+from app.usecases.planning.read.edit_parse import edit_answer, quoted_question
 from app.usecases.planning.run.preference_feedback import eligible, read_preferences
 
 
@@ -31,7 +31,7 @@ async def judge_intent(ctx: TurnContext) -> AsyncIterator[dict]:
         selected, disagreement = intent_router.resolve_intent(rule, result)
         if disagreement:
             yield {'event': 'intent_disagreement', 'data': disagreement}
-        llm_question = selected == 'question' and rule != selected
+        llm_question = selected == 'question' and rule != selected and not (shown_intent and edit_answer(shown_intent, turn.user_text))  # 聞き返しの候補への答えは、質問に変えない
         if feedback_available and result and result.intent == 'feedback' and result.preference != 'none' and result.confidence >= .7:
             preference_keys = [result.preference]
             yield {'event': 'intent_disagreement', 'data': dict(rule='none', llm=result.preference, confidence=result.confidence, selected=result.preference, adopted='llm')}
