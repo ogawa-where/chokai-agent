@@ -18,15 +18,25 @@ from app.usecases.planning.run import edit_asks
 from app.usecases.question_writer import plan_event_data
 
 
-def _answer(payload: PlanPayload, turn: PlanTurn) -> list[dict]:
+def _answer(payload: PlanPayload, turn: PlanTurn, kind: str) -> list[dict]:
     """プラン（変えていない）と、返す文と、終わりのイベント。変えておらず問いも出さない・下ろさない返事は、プランを出さない
     （出すと同じプランのカードが新しく出る。LLM 経路の「変わらない plan_day は積まない」と同じ決まり）。"""
     events = [sse_event('token', TokenEvent(text=payload.change_note or '')), done_event()]
     before = turn.plan_payload  # このターンの前に表示していたプラン（turn.latest はこのターンの結果を含む）
     unchanged = payload.edit_result is not None and not payload.edit_result.get('changed')
     if unchanged and payload.question is None and before is not None and before.question is None:
-        return events
+        # snapshot を増やさないので、研究用の記録（edit_requested / edit_result。どの種類の返答か）はここで events に渡す（router が保存し、画面へは流さない）
+        return [*_edit_log(payload, kind), *events]
     return [{'event': 'plan', 'data': plan_event_data(payload)}, *events]
+
+
+def _edit_log(payload: PlanPayload | None, kind: str) -> list[dict]:
+    """snapshot を残さない返答の edit_requested / edit_result（router が events へ書く内部イベント。画面へは流さない）。"""
+    record = (payload.edit_result if payload else None) or {}
+    return [{'event': 'edit_record', 'data': {
+        'request': {'source': 'rule', 'ops': [], 'intent': kind, 'target': ''},
+        'result': {'status': record.get('status', 'unchanged'), 'applied': record.get('applied', []),
+                   'not_applied': record.get('not_applied', []), 'reason': kind, 'options': []}}}]
 
 
 async def decline_pending(ctx: TurnContext) -> AsyncIterator[dict]:
@@ -36,11 +46,13 @@ async def decline_pending(ctx: TurnContext) -> AsyncIterator[dict]:
         turn.prev_assistant = next(iter(reversed(assistant_texts(ctx.messages))), '')
     payload = edit_asks.declined_pending(turn)
     if payload is not None:
-        for event in _answer(payload, turn):
+        for event in _answer(payload, turn, 'declined'):
             yield event
         return
     asked = edit_asks.declined_date(turn)
     if asked is not None:
+        for event in _edit_log(None, 'declined_date'):
+            yield event
         yield sse_event('token', TokenEvent(text=asked))
         yield done_event()
 
@@ -57,7 +69,7 @@ async def confirm_removal(ctx: TurnContext) -> AsyncIterator[dict]:
         return
     payload = edit_asks.removal_confirmation(turn, get_planning_data(ctx.settings))
     if payload is not None:
-        for event in _answer(payload, turn):
+        for event in _answer(payload, turn, 'confirm_removal'):
             yield event
 
 
@@ -70,7 +82,7 @@ async def apply_lunch_place(ctx: TurnContext) -> AsyncIterator[dict]:
         turn.weather = await jma_client.fetch_weather_context(settings=ctx.settings)
     payload = edit_asks.lunch_place_reply(turn, data, ctx.settings)
     if payload is not None:
-        for event in _answer(payload, turn):
+        for event in _answer(payload, turn, 'lunch_place'):
             yield event
 
 
@@ -79,7 +91,7 @@ async def leave_as_is(ctx: TurnContext) -> AsyncIterator[dict]:
     turn = ctx.turn
     payload = edit_asks.keep_as_is(turn, get_planning_data(ctx.settings))
     if payload is not None:
-        for event in _answer(payload, turn):
+        for event in _answer(payload, turn, 'keep_as_is'):
             yield event
 
 
@@ -95,5 +107,5 @@ async def ask_what_to_change(ctx: TurnContext) -> AsyncIterator[dict]:
         turn.weather = await jma_client.fetch_weather_context(settings=ctx.settings)
     payload = edit_asks.unaimed_reply(turn, get_planning_data(ctx.settings))
     if payload is not None:
-        for event in _answer(payload, turn):
+        for event in _answer(payload, turn, 'ask_what_to_change'):
             yield event

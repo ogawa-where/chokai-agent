@@ -90,6 +90,10 @@ async def _sse_stream(repos: Repos, prep: turn_prep.TurnPrep, settings: Settings
                     if name in ("intent_disagreement", "preference_adopted"):
                         await repos.add_event(prep.conversation.user_id, prep.conversation.id, name, data)
                         continue
+                    if name == "edit_record":  # snapshot を残さない返答（確認・断り・聞き返し）の研究用の記録。画面へは流さない
+                        await repos.add_event(prep.conversation.user_id, prep.conversation.id, "edit_requested", data["request"])
+                        await repos.add_event(prep.conversation.user_id, prep.conversation.id, "edit_result", data["result"])
+                        continue
                     if name == "plan":
                         writer_log = data.pop('_question_writer_log', None)
                         edit_log = data.pop('_edit_tool_log', None)
