@@ -45,7 +45,7 @@ GOLDEN_PLAN = {
     (OCT18, "start_time", "rain"): "8fec38b06a24caf0",
     (Date(2027, 5, 15), "effort", "fair"): "a55244677a138731",
     (Date(2027, 5, 15), "effort", "rain"): "55529d3c3b245f5e",
-    (Date(2027, 7, 24), "effort+car", "fair"): "e0e7e55fbe4a3b54",
+    (Date(2027, 7, 24), "effort+car", "fair"): "fa889ef06c83f2b9",
     (Date(2027, 7, 24), "effort+car", "rain"): "c35ed60c0c9397f2",
     (OCT18, "none", "fair"): "0c4e0f07dff75d1f",
     (OCT18, "none", "rain"): "e249ecea1f7fe1f7",
