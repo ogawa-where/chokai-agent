@@ -149,8 +149,9 @@ def test_past_weekday_of_this_month_is_asked_not_moved_a_year(text, parsed, choi
 async def test_past_weekday_of_this_month_asks_back_in_a_chat_turn(store):
     st = state(DAY, party_size=2, has_car=True, youngest="none")
     body, p = await converse(st, "10月の第一土曜に変えて", {"date_text": "10月の第一土曜"}, store=store)
-    assert p["status"] == "need_date" and p["plan_state"]["conditions"]["visit_date"]["value"] != "2027-10-02"
-    assert [c["date"] for c in p["date_chips"]] == ["2027-10-02"]
+    # 表示中のプランがあるので、プランと日付はそのまま、来年のその日は問いとして出すだけ（clean/fix9a）
+    assert p["status"] == "ok" and p["plan_state"]["conditions"]["visit_date"]["value"] == DAY.isoformat()
+    assert [o["action"]["value"] for o in p["question"]["options"] if o["action"]["kind"] == "set_condition"] == ["2027-10-02"]
     assert "過ぎ" in body
 
 
@@ -189,7 +190,8 @@ def test_past_date_of_this_month_is_asked_not_moved_a_year(text, parsed, choices
 async def test_past_date_of_this_month_asks_back_in_a_chat_turn_too(store, text, arg, chip):
     st = state(DAY, party_size=2, has_car=True, youngest="none")
     body, p = await converse(st, text, {"date_text": arg}, store=store)
-    assert p["status"] == "need_date" and [c["date"] for c in p["date_chips"]] == [chip]
+    assert p["status"] == "ok" and p["plan_state"]["conditions"]["visit_date"]["value"] == DAY.isoformat()  # プランと日付はそのまま（clean/fix9a）
+    assert [o["action"]["value"] for o in p["question"]["options"] if o["action"]["kind"] == "set_condition"] == [chip]
 
 
 @pytest.mark.parametrize("text,parsed,choices", [
