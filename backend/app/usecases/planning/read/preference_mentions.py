@@ -35,7 +35,7 @@ def en_word(en: str) -> str:
     return r"\b(?:" + en + r")s?\b"
 
 
-_NEGATIVE_CUE = (r"少なめ|減らし|はいらない|は要らない|は避け|抜き|なし", r"\b(?:less|fewer|no more|skip|avoid|not into|(?:don.t|do not)\s+want\s+to\s+(?:drive|ride|cycle|bike|hike|climb|swim))\b")
+_NEGATIVE_CUE = (r"少なめ|減らし|はいらない|は要らない|は避け|抜き|なし|やめ", r"\b(?:less|fewer|no more|skip|avoid|not into|(?:don.t|do not)\s+want\s+to\s+(?:drive|ride|cycle|bike|hike|climb|swim))\b")
 
 
 _POSITIVE_CUE = (r"もっと|多め|中心|重視|メイン|好き|がいい|にして|を増や", r"\b(?:more|prefer|love|focus on|mostly|want(?:s|ed)?)\b")
