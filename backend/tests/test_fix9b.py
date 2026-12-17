@@ -104,9 +104,17 @@ def test_a_ja_reason_does_not_stop_at_a_dangling_node():
 
     from app.schemas.plan import Interest
     r = render('ja', interests={'water': Interest(mean=1, status='inferred')})
-    assert r.text.endswith('選びました') and not r.text.endswith('ので')
+    assert r.text == '滝・湧水・海に関心がありそうです'  # 主句だけでも「…ので」で切れた形にしない（カードは先頭の句だけを出す）
     r = render('ja', interests={'water': Interest(mean=2, status='confirmed', evidence='もっと滝を')}, mode='rain', weather=1)
-    assert '、' in r.text and r.clauses[0].endswith('ので')  # 続く句があるときは、これまでどおり「、」でつなぐ
+    assert r.clauses[0] == '『もっと滝を』と伺いました' and r.clauses[1].startswith('雨でも楽しめます')
+    r = render('ja')  # 主句が無く所要の句だけ: 続く句が無いので文として終える
+    assert r.text.endswith('選びました') and not r.text.endswith('ので')
+
+
+@pytest.mark.parametrize('field', ['reason.quote', 'reason.interest', 'reason.interest_inferred'])
+def test_a_main_reason_clause_is_a_complete_phrase_in_ja(field):
+    from app.usecases.i18n import t
+    assert not t(field, 'ja', evidence='温泉に行きたい', tag='温泉').endswith('ので')
 
 
 def test_an_english_wish_cut_at_the_evidence_limit_is_not_quoted_in_the_reason():

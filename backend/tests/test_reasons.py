@@ -218,7 +218,7 @@ def test_llm_inferred_change_plus_explicit_cue_is_confirmed_and_quoted():
     assert i.status == 'confirmed' and i.evidence == '温泉が好き' and i.n == 0.5
     ctx = PlanContext.build(D, out.state, NOW, fair(DAY))
     a = replace(D.activities['ACT-0214'], primary_tag='onsen', secondary_tag=None, season_tags=())
-    assert reason_for(Item(act=a, start=2, span=1), ctx, 'fair').clauses[0] == '『温泉が好き』とのことなので'
+    assert reason_for(Item(act=a, start=2, span=1), ctx, 'fair').clauses[0] == '『温泉が好き』と伺いました'
     args = PlanDayArgs(interest_changes=[InterestChange(tag='onsen', direction='like', strength='strong', evidence='温泉')])
     out = apply_args(args, state(DAY), '温泉も候補に', DAY, D)  # 合図が無ければ推定のまま
     assert out.state.interests['onsen'].status == 'inferred'
@@ -226,13 +226,13 @@ def test_llm_inferred_change_plus_explicit_cue_is_confirmed_and_quoted():
     out = apply_args(args, state(DAY), '明日、滝の近くで', DAY, D)
     ctx = PlanContext.build(D, out.state, NOW, fair(DAY))
     a = replace(D.activities['ACT-0214'], primary_tag='water', secondary_tag=None, season_tags=())
-    assert reason_for(Item(act=a, start=2, span=1), ctx, 'fair').clauses[0] == '滝・湧水・海に関心がありそうなので選びました'  # 一語は引かない
+    assert reason_for(Item(act=a, start=2, span=1), ctx, 'fair').clauses[0] == '滝・湧水・海に関心がありそうです'  # 一語は引かない
     out = apply_args(PlanDayArgs(), state(DAY), '明日、子どもと滝を見たい', DAY, D)  # 「見たい」は願望：推定の重みで観測し、言葉は残す
     w = out.state.interests['water']
     assert w.status == 'inferred' and w.n == 0.5 and w.mean == 2 and w.evidence == '子どもと滝を見たい'
     ctx = PlanContext.build(D, out.state, NOW, fair(DAY))
     r = reason_for(Item(act=a, start=2, span=1), ctx, 'fair')
-    assert r.code == 'interest_inferred' and r.clauses[0] == '『子どもと滝を見たい』とのことなので'
+    assert r.code == 'interest_inferred' and r.clauses[0] == '『子どもと滝を見たい』と伺いました'
     out = apply_args(PlanDayArgs(), state(DAY), "Next Saturday, we'd like to see a waterfall with the kids", DAY, D, lang='en')
     w = out.state.interests['water']
     assert w.status == 'inferred' and w.n == 0.5 and "like to see a waterfall" in w.evidence
@@ -288,8 +288,8 @@ def test_exact_rain_clause_and_text_join(lang, expected):
     assert r.clauses[1].startswith(expected)
     from app.usecases.planning.write.render import join_clauses
     assert r.text == join_clauses(r.clauses, lang)
-    if lang == 'ja':  # 「…ので」で終わる句は次の句へ「、」でつなぐ（文の途中で句点にしない）
-        assert r.text.startswith(r.clauses[0] + '、' + r.clauses[1])
+    if lang == 'ja':  # 主句は言い切りの形（「…と伺いました」）。次の句とは句点で分ける
+        assert r.text.startswith(r.clauses[0] + '。' + r.clauses[1])
     assert len(r.codes) == 3
 
 
