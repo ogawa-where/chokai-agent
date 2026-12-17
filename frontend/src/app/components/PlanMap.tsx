@@ -18,6 +18,9 @@ import { t, useLang } from "../lib/i18n";
 import type { TimelineLeg } from "../lib/timeline";
 import type { LatLon, RouteLeg } from "../lib/plan";
 import { PIN_OVERLAP, PIN_SIZE, SAME_PLACE_METERS, distanceMeters, groupPixelPoints, pinName, type MapPoint } from "../lib/pinGroups";
+// 地図の表示範囲の余白（上・左）。左は 44px のズームボタンの列（左端 10px から）に番号のピンが隠れないよう、列の幅＋ピンの半径＋余白ぶん取る。
+const MAP_PAD_TOP_LEFT: [number, number] = [72, 64];
+
 export type { MapPoint } from "../lib/pinGroups";
 
 
@@ -480,7 +483,7 @@ export default function PlanMap({
       wholeBoundsRef.current = wide ? all : null;
       setOriginOutside(wide && !!origin);
       map.fitBounds(wide ? L.latLngBounds(planBounds) : all, {
-        paddingTopLeft: [36, 64], paddingBottomRight: [36, 36],
+        paddingTopLeft: MAP_PAD_TOP_LEFT, paddingBottomRight: [36, 36],
         maxZoom: 15,
         animate: false,
       });
@@ -497,7 +500,7 @@ export default function PlanMap({
         : ends.map((p) => L.latLng(p.lat, p.lon));
       if (coords.length > 1)
         map.fitBounds(L.latLngBounds(coords), {
-          paddingTopLeft: [36, 64], paddingBottomRight: [36, 36],
+          paddingTopLeft: MAP_PAD_TOP_LEFT, paddingBottomRight: [36, 36],
           maxZoom: 15,
           animate: !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches,
         });
@@ -555,7 +558,7 @@ export default function PlanMap({
           for (const leg of current.legs ?? [])
             for (const [lon, lat] of leg.geometry.coordinates) bounds.extend([lat, lon]);
           map.fitBounds(bounds, {
-            paddingTopLeft: [64, 64], paddingBottomRight: [36, 36], maxZoom: 15, animate,
+            paddingTopLeft: MAP_PAD_TOP_LEFT, paddingBottomRight: [36, 36], maxZoom: 15, animate,
           });
         }
         first = false;
@@ -587,7 +590,7 @@ export default function PlanMap({
     setOriginOutside(false);
     if (!bounds) return;
     mapRef.current?.fitBounds(bounds, {
-      paddingTopLeft: [36, 64], paddingBottomRight: [36, 36],
+      paddingTopLeft: MAP_PAD_TOP_LEFT, paddingBottomRight: [36, 36],
       maxZoom: 15,
       animate: !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches,
     });
@@ -714,7 +717,7 @@ export default function PlanMap({
               ...(destination ? [destination] : []),
             ].map((p) => L.latLng(p.lat, p.lon)),
           ),
-          { paddingTopLeft: [36, 64], paddingBottomRight: [36, 36], maxZoom: points.length === 1 ? 14 : 15, animate: false },
+          { paddingTopLeft: MAP_PAD_TOP_LEFT, paddingBottomRight: [36, 36], maxZoom: points.length === 1 ? 14 : 15, animate: false },
         );
       return;
     }
