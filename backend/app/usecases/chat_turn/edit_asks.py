@@ -13,11 +13,13 @@ from app.usecases.chat_turn.context import TurnContext, assistant_texts
 from app.usecases.chat_turn.events import done_event, sse_event
 from app.usecases.chat_turn.plan_narration import chat_plan_text
 from app.usecases.edit_request import edit_requested
+from app.usecases.i18n import t
 from app.usecases.planning.apply.restore import attach_dismissed
 from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.turn_args import PlanTurn
 from app.usecases.planning.read import edit_request as edit_read
 from app.usecases.planning.read.edit_remove import consulting_removal
+from app.usecases.planning.read.edit_undo import undo_request
 from app.usecases.planning.read.request_kind import YES, short_reply
 from app.usecases.planning.run import edit_asks
 from app.usecases.planning.run.engine import plan
@@ -94,6 +96,29 @@ async def refuse_removal_without_plan(ctx: TurnContext) -> AsyncIterator[dict]:
             yield event
         yield sse_event('token', TokenEvent(text=reply))
         yield done_event()
+
+
+async def undo_last(ctx: TurnContext) -> AsyncIterator[dict]:
+    """「さっきの変更を取り消して」「1つ前に戻して」「undo」は、/plan の undo と同じ操作を実行する（実行と保存は router の undo_request。
+    取り消すものが無ければそう言う。名前のない「戻して」で外した体験を戻す頼みとも取れるときは、どちらかを聞く）。"""
+    turn, data = ctx.turn, get_planning_data(ctx.settings)
+    shown = turn.plan_payload
+    kind = undo_request(turn.user_text, shown, data)
+    if kind is None or shown is None:
+        return
+    if kind == 'ask':
+        left = [d.id for d in shown.plan_state.dismissed if d.id in data.activities and not d.automatic]
+        reply = t('undo.ask', turn.lang, name=data.activities[left[-1]].name(turn.lang))
+    elif not shown.can_undo:
+        reply = t('undo.none', turn.lang)
+    else:
+        yield {'event': 'undo_request', 'data': {}}
+        yield done_event()
+        return
+    for event in _edit_log(None, f'undo_{kind}'):
+        yield event
+    yield sse_event('token', TokenEvent(text=reply))
+    yield done_event()
 
 
 async def answer_revert(ctx: TurnContext) -> AsyncIterator[dict]:

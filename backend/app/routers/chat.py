@@ -28,7 +28,7 @@ from app.routers._errors import ApiError, db_unavailable, errors
 from app.routers._sse import SSE_HEADERS, format_sse, sse_error
 from app.schemas.chat import ChatRequest
 from app.schemas.plan import PlanPayload
-from app.usecases import answer_cards, llm_profile, turn_prep
+from app.usecases import answer_cards, llm_profile, plan_action, turn_prep
 from app.usecases.chat_limit import ChatCapacity, ChatLease, chat_capacity, get_chat_limiter, user_state_lock
 from app.usecases.chat_turn import ERROR_GENERIC, stream_chat_turn
 from app.usecases.conversation_titles import retitle
@@ -54,6 +54,16 @@ def validate_request(payload: ChatRequest, settings: Settings) -> None:
     if len(payload.message) > settings.max_request_chars:
         raise ApiError(413,  # Content Too Large
                        f"文字数の上限（{settings.max_request_chars}字）を超えています", "too_long")
+
+
+async def _undo_events(repos: Repos, prep: turn_prep.TurnPrep, settings: Settings, record: TurnRecord) -> list[dict]:
+    """チャットでの undo を保存して、plan イベントと文のイベントにする（戻せなければ、そう言う文だけ）。"""
+    done = await plan_action.undo_in_chat(repos, prep, utcnow(), settings)
+    if done is None:
+        return [{"event": "token", "data": {"text": t("undo.none", prep.lang)}}]
+    payload, text, snap = done
+    record.payload, record.snapshot_id = payload, snap.id
+    return [{"event": "plan", "data": payload.model_dump(mode="json")}, {"event": "token", "data": {"text": text}}]
 
 
 @endpoint_turn(stream=True, settings_arg=2)
@@ -93,6 +103,11 @@ async def _sse_stream(repos: Repos, prep: turn_prep.TurnPrep, settings: Settings
                     if name == "edit_record":  # snapshot を残さない返答（確認・断り・聞き返し）の研究用の記録。画面へは流さない
                         await repos.add_event(prep.conversation.user_id, prep.conversation.id, "edit_requested", data["request"])
                         await repos.add_event(prep.conversation.user_id, prep.conversation.id, "edit_result", data["result"])
+                        continue
+                    if name == "undo_request":  # 「さっきの変更を取り消して」：/plan の undo と同じ保存をして、戻したプランと文を流す
+                        for extra in await _undo_events(repos, prep, settings, record):
+                            record.observe(extra["event"], extra["data"])
+                            yield format_sse(extra)
                         continue
                     if name == "plan":
                         writer_log = data.pop('_question_writer_log', None)

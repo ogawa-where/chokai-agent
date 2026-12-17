@@ -7,8 +7,9 @@ from planning_fakes import fair
 from test_edit7 import plan_of, reply_of
 
 from app.catalog.activity_store import get_planning_data
-from app.schemas.plan import PlanAction, PlanPayload
+from app.schemas.plan import Dismissed, PlanAction, PlanPayload
 from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+from app.usecases.planning.read.edit_undo import undo_request
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.run_plan_day import run_plan_day
 
@@ -102,3 +103,127 @@ async def test_a_closed_origin_keeps_the_shown_plan_and_asks_for_another(text, l
     assert_kept(out, shown)
     assert out.question is not None and out.question.key == 'origin' and out.question.options
     assert out.plan_state.origin == shown.plan_state.origin
+
+
+# ---- 2: 直前の変更の取り消しをチャットにつなぐ ----
+
+UNDO_TEXTS = ['さっきの変更を取り消して', '今のをやめて、前に戻して', '1つ前に戻して', '一つ前に戻して', 'undo', 'Undo that', 'go back to the previous plan', 'Go back one step',
+              '直前の変更を取り消したい', '前のプランに戻して', '前の案に戻したい', 'さっきの案に戻して', 'Take me back to the previous proposal', 'cancel that change']
+
+
+@pytest.mark.parametrize('text', UNDO_TEXTS)
+def test_undo_phrases_are_read_as_undoing_the_last_change(text):
+    shown, _ = base_plan()
+    assert undo_request(text, shown, get_planning_data()) == 'undo'
+
+
+@pytest.mark.parametrize('text', ['丸池様を戻して', '温泉を戻して', 'Put the hot spring back', '出発を戻して', '最初の案に戻して', '案2に戻して', 'Go back to the first plan', 'Revert to proposal 1', '丸池様を外して', '1つ前の話なんだけど丸池様は？'])
+def test_other_phrases_are_not_undo(text):
+    shown, _ = base_plan()
+    shown.plan_state.dismissed = [Dismissed(id='ACT-0214', reason='none')]
+    assert undo_request(text, shown, get_planning_data()) is None
+
+
+@pytest.mark.parametrize('text', ['元に戻して', '戻して', 'Put it back'])
+def test_a_bare_put_it_back_is_undo_unless_a_removed_stop_could_also_be_meant(text):
+    shown, _ = base_plan()
+    assert undo_request(text, shown, get_planning_data()) == 'undo'
+    shown.plan_state.dismissed = [Dismissed(id='ACT-0214', reason='none')]
+    assert undo_request(text, shown, get_planning_data()) == 'ask'
+
+
+async def _route(text, shown, weather, lang='ja'):
+    from test_edit7 import route
+    return await route(text, lang, shown, weather)
+
+
+@pytest.mark.asyncio
+async def test_undo_with_nothing_to_undo_says_so_and_changes_nothing():
+    shown, weather = base_plan()
+    shown.can_undo = False
+    events, _ = await _route('さっきの変更を取り消して', shown, weather)
+    assert reply_of(events) == '取り消せる変更がありません。' and plan_of(events) is None
+
+
+@pytest.mark.asyncio
+async def test_undo_asks_the_router_to_run_the_undo():
+    shown, weather = base_plan()
+    shown.can_undo = True
+    events, _ = await _route('1つ前に戻して', shown, weather)
+    assert [e['event'] for e in events] == ['undo_request', 'done']
+
+
+@pytest.mark.asyncio
+async def test_a_bare_put_it_back_with_a_removed_stop_asks_which():
+    shown, weather = base_plan()
+    shown.can_undo = True
+    shown.plan_state.dismissed = [Dismissed(id='ACT-0214', reason='none')]
+    events, _ = await _route('元に戻して', shown, weather)
+    assert [e['event'] for e in events if e['event'] != 'edit_record'] == ['token', 'done']
+    assert '丸池様' in reply_of(events) and 'を戻して' in reply_of(events) and '取り消して' in reply_of(events)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text', ['最初の案に戻して', '案2に戻して'])
+async def test_going_back_several_steps_is_still_refused_with_the_one_step_hint(text):
+    shown, weather = base_plan()
+    shown.can_undo = True
+    events, _ = await _route(text, shown, weather)
+    assert '1つ前に戻して' in reply_of(events) and 'できません' in reply_of(events)
+
+
+@pytest.mark.asyncio
+async def test_undo_in_chat_goes_back_one_plan_saves_it_and_says_what_was_undone(monkeypatch):
+    from app.core.settings import Settings
+    from app.crud.repos_memory import MemoryRepos
+    from app.usecases import plan_action, turn_prep
+
+    async def build(st, action=None, **kw):
+        return plan(st, NOW, weather, action, data=get_planning_data())
+
+    shown, weather = base_plan()
+    monkeypatch.setattr(plan_action, 'build_plan', build)
+    repos = MemoryRepos()
+    user = await repos.create_user('undo-owner', 'Owner', 'ja')
+    conv = await repos.create_conversation(user.id, 'Trip')
+    first = await plan_action.apply_plan_action(repos, user, conv.id, PlanAction(kind='set_condition', key='visit_date', value='2026-12-26'), now=NOW, settings=Settings(intake_questions=False))
+    second = await plan_action.apply_plan_action(repos, user, conv.id, PlanAction(kind='chip', chip_id='more:water'), now=NOW, settings=Settings(intake_questions=False))
+    assert second.payload.can_undo
+    prep = await turn_prep.prepare_turn(repos, user, conv.id, '1つ前に戻して', NOW)
+    done = await plan_action.undo_in_chat(repos, prep, NOW, Settings(intake_questions=False))
+    assert done is not None
+    payload, text, snap = done
+    assert snap.trigger == 'undo' and snap.undo_of is not None
+    assert [s.activity_id for s in payload.slots] == [s.activity_id for s in first.payload.slots]
+    assert text.startswith('直前の変更') and '取り消しました' in text and '戻しました' in text
+    again = await plan_action.undo_in_chat(repos, await turn_prep.prepare_turn(repos, user, conv.id, '1つ前に戻して', NOW), NOW, Settings(intake_questions=False))
+    assert again is None  # もう戻せるものが無い
+
+
+@pytest.mark.asyncio
+async def test_the_router_turns_the_undo_into_a_plan_event_and_a_sentence(monkeypatch):
+    from app.core.settings import Settings
+    from app.crud.repos_memory import MemoryRepos
+    from app.routers.chat import _undo_events
+    from app.usecases import plan_action, turn_prep
+    from app.usecases.turn_record import TurnRecord
+
+    shown, weather = base_plan()
+
+    async def build(st, action=None, **kw):
+        return plan(st, NOW, weather, action, data=get_planning_data())
+
+    monkeypatch.setattr(plan_action, 'build_plan', build)
+    repos = MemoryRepos()
+    user = await repos.create_user('undo-router', 'Owner', 'ja')
+    conv = await repos.create_conversation(user.id, 'Trip')
+    s = Settings(intake_questions=False)
+    await plan_action.apply_plan_action(repos, user, conv.id, PlanAction(kind='set_condition', key='visit_date', value='2026-12-26'), now=NOW, settings=s)
+    await plan_action.apply_plan_action(repos, user, conv.id, PlanAction(kind='chip', chip_id='more:water'), now=NOW, settings=s)
+    prep = await turn_prep.prepare_turn(repos, user, conv.id, '1つ前に戻して', NOW)
+    record = TurnRecord()
+    events = await _undo_events(repos, prep, s, record)
+    assert [e['event'] for e in events] == ['plan', 'token'] and record.snapshot_id is not None and record.payload is not None
+    assert (await repos.latest_snapshot(conv.id)).trigger == 'undo'
+    again = await _undo_events(repos, await turn_prep.prepare_turn(repos, user, conv.id, '1つ前に戻して', NOW), s, TurnRecord())
+    assert [e['event'] for e in again] == ['token'] and again[0]['data']['text'] == '取り消せる変更がありません。'
