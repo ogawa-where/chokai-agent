@@ -30,7 +30,8 @@ from app.usecases.planning.read.edit_parse import (
 from app.usecases.planning.read.edit_remove import negated_removal
 from app.usecases.planning.read.edit_restore import restore_request
 from app.usecases.planning.read.lunch_place import lunch_spot_ids
-from app.usecases.planning.read.request_kind import lunch_request
+from app.usecases.planning.read.matching import mention_fold
+from app.usecases.planning.read.request_kind import is_question, lunch_request
 from app.usecases.planning.read.wish_kind import kind_wish
 from app.usecases.question_intent import topic
 
@@ -93,7 +94,7 @@ def boundary_request(text, data):
 def absent_kind_removal(text, shown, data):
     """「温泉なしで」：外す対象の種類が、もうプランに入っていないとき、その種類のタグ。"""
     t = unicodedata.normalize('NFKC', text).casefold()
-    if not shown or not removal_requested(t, data) or negated_removal(t) or re.search(r'[?？]|何|どう', t):
+    if not shown or not removal_requested(t, data) or negated_removal(t) or re.search(r'[?？]|何|どう', t) or _NO_LUNCH.search(t):
         return None
     tags = mentioned_tags(re.sub(r'hot[ -]?springs?', 'onsen', t))  # "spring" を水の語に数えない
     if not tags or mentions(t, data):
@@ -102,6 +103,34 @@ def absent_kind_removal(text, shown, data):
     if narrow_to_kind(t, tags, [a for a in placed if {data.activities[a].primary_tag, data.activities[a].secondary_tag} & set(tags)], data):
         return None  # 種類の語（海）は、語に当たる体験が入っているときだけ「入っている」
     return tags
+
+
+# 「カヌーを外して」の「カヌー」（外す言い方の前の語）。「それ」「最後の」「午後の」などの指し方・時間帯・昼食の語は体験の名前ではない
+_REMOVE_NOUN = (r'([^\s、。,.!?！？]{2,12}?)(?:を|は|も)?(?:外して|外したい|はずして|はずしたい|抜いて|消して|やめて|やめたい|削って|カットして)'
+                r"|\b(?:remove|drop|skip|delete|take\s+out|get\s+rid\s+of|cut)\s+(?:the\s+|a\s+|an\s+|my\s+|that\s+)?([a-z][a-z-]*(?:\s+[a-z-]+){0,2}?)(?=\s+(?:please|from|and|now)\b|[.!,]|$)")
+_NOT_A_NOUN = r'^(?:それ|これ|あれ|その|この|あの|ここ|そこ|全部|すべて|最後|最初|午前|午後|夕方|朝|夜|昼|お昼|昼食|ランチ|もの|やつ|体験|場所|it|that|this|one|them|all|everything|the last|the first)'
+
+
+def absent_noun_removal(text, shown, data):
+    """「カヌーを外して」：外す対象の語が、データのどこかの体験の名前・種類に入っているが、プランの体験には1つも入っていないとき、その語。
+    種類のタグの語（温泉・滝）は absent_kind_removal が見る。プランの体験に当たる語なら None（そのまま外す）。"""
+    t = unicodedata.normalize('NFKC', text).casefold()
+    if not shown or not removal_requested(t, data) or negated_removal(t) or re.search(r'[?？]|何|どう', t) or _NO_LUNCH.search(t):
+        return None
+    if mentioned_tags(re.sub(r'hot[ -]?springs?', 'onsen', t)) or mentions(t, data):
+        return None
+    m = re.search(_REMOVE_NOUN, t)
+    noun = ((m[1] or m[2]) if m else '').strip()
+    if len(noun) < 2 or re.match(_NOT_A_NOUN, noun) or re.search(r'[0-9０-９]|番目', noun):
+        return None
+
+    def words(act):
+        return mention_fold(' '.join([act.name('ja'), act.name('en'), str(act.raw.get('subcategory') or ''), *(act.raw.get('aliases') or [])]))
+    key = mention_fold(noun)
+    if not any(key in words(a) for a in data.activities.values()):
+        return None
+    placed = [r.activity_id for r in activities(shown).values() if r.activity_id in data.activities]
+    return None if any(key in words(data.activities[a]) for a in placed) else noun
 
 
 def late_consent(text):
@@ -113,8 +142,12 @@ def from_spec(spec):
 
 
 _NO_LUNCH = re.compile(
-    r'(?:お昼|昼食|昼ご飯|昼ごはん|昼|ランチ)(?:は|を|も)?\s*(?:いらない|いりません|要らない|要りません|不要|なし|抜き|食べない|とらない|とりません|省い|なくて(?:いい|大丈夫))'
-    r'|\b(?:no lunch|skip (?:the |a )?lunch|skipping lunch|without (?:a )?lunch|(?:don.t|do not) need (?:a )?lunch|no need for lunch|(?:drop|remove|cut) (?:the )?lunch)\b')
+    r'(?:お昼|昼食|昼ご飯|昼ごはん|昼|ランチ)(?:は|を|も)?\s*(?:いらない|いりません|要らない|要りません|不要|なし|抜き|食べない|とらない|とりません|省い|なくて(?:いい|大丈夫)|外し(?:て|たい)|はずし(?:て|たい)|抜い(?:て|た)|カット|やめ(?:て|たい))'
+    r'|\b(?:no lunch|skip (?:the |a )?lunch|skipping lunch|without (?:a )?lunch|(?:don.t|do not) need (?:a )?lunch|no need for lunch|(?:drop|remove|cut|delete|ditch) (?:the |a )?lunch|take (?:the )?lunch out|take out (?:the )?lunch|leave out (?:the )?lunch)\b')
+# お昼の枠を入れる（戻す）言い方
+_ADD_LUNCH = re.compile(
+    r'(?:お昼|昼食|昼ご飯|昼ごはん|ランチ)(?:は|を|も)?\s*(?:入れ(?:て|たい)|追加|付けて|つけて|足して|欲しい|ほしい|あり(?:で|に)|戻して)'
+    r'|\b(?:add|include|put\s+in|put\s+back|restore|bring\s+back)\s+(?:a\s+|the\s+)?lunch\b')
 
 
 _CONTINUE = object()  # 段が結果を返さずに次の段へ進むときの印（None も正当な結果なので別に持つ）
@@ -134,6 +167,33 @@ class _OpsRun:
         self.target: Any = None
         self.text: Any = None
         self.when: Any = None
+
+
+def _lunch_phrase_ops(text: str, shown, data) -> list[PlanEditOp] | None:
+    """お昼の言い回し（軽め・いらない・入れる・お弁当・場所の指定・長さ・早め・地元）の操作。お昼の話でなければ None。"""
+    if topic(text, 'light_meal') and re.search(r'お昼|昼食|昼は|ランチ|軽食|lunch', text):
+        return [PlanEditOp(op='set_lunch', kind='light')]
+    # 計画71 第2周：お昼の枠を外す・お弁当にする（「お昼いらない」を「お弁当の案」に読み替えない）
+    if _NO_LUNCH.search(text):
+        return [PlanEditOp(op='set_lunch', kind='none')]
+    if _ADD_LUNCH.search(text) and not re.search(r'[?？]', text):  # お昼がもうあるなら、そのお昼のまま（もう入っている）と言う。無いなら入れ直す
+        lunch = next((s.lunch for s in shown.slots if s.lunch and s.lunch.spot_id), None)
+        return [PlanEditOp(op='set_lunch', target=lunch.spot_id if lunch else None)]
+    if re.search(r'お弁当|弁当|\b(?:bring|take|pack)\w*\s+(?:a\s+|my\s+)?(?:packed\s+)?lunch|\bpacked lunch\b', text) and not re.search(r'[?？]|ある|\bany\b', text):
+        return [PlanEditOp(op='set_lunch', target='packed')]
+    # 昼食は体験の追加ではなく、データの食事場所（名前・種類）へ解決する。
+    spots = lunch_spot_ids(text, data)
+    if spots:
+        return [PlanEditOp(op='set_lunch', target=spots[0])]
+    # 昼食の長さを帰着延長へ、休憩を体験追加へ写さない。
+    if re.search(r'お昼|昼食|ごはん|食後|\b(?:lunch|meal|eating)\b', text):
+        if re.search(r'長く|ゆっくり|急ぎたくない|\b(?:longer|not rush|don.t want to rush)\b', text):
+            return [PlanEditOp(op='set_lunch', kind='longer')]
+        if re.search(r'早め|\bearlier\b', text):
+            return [PlanEditOp(op='set_lunch', kind='earlier')]
+        if re.search(r'地元|\blocal\b', text) and not re.search(r'何|どんな|どこ|\b(?:what|where|which)\b', text):
+            return [PlanEditOp(op='set_lunch', kind='local')]
+    return None
 
 
 def _ops_clauses_and_special(r: _OpsRun) -> Any:
@@ -175,28 +235,15 @@ def _ops_clauses_and_special(r: _OpsRun) -> Any:
     gone = absent_kind_removal(text, shown, data)
     if gone:
         return [PlanEditOp(op='remove', kind=','.join(gone))]
-    named_new = [a for a in mentioned_activities(text, data) if a not in activities(shown)]  # 「元滝を入れて」は滝の種類ではなく、その体験
-    if re.search(r'滝|\b(?:waterfalls?|falls)\b', text) and re.search(r'足|追加|入れ|\b(?:add|include)\b', text) and not named_new:
+    absent = absent_noun_removal(text, shown, data)
+    if absent:
+        return [PlanEditOp(op='remove', kind=f'absent:{absent}')]
+    # 「元滝を入れて」「元滝伏流水を入れ替えて」は滝の種類ではなく、その体験（名前を言っていれば、種類として読まない）
+    if re.search(r'滝|\b(?:waterfalls?|falls)\b', text) and re.search(r'足|追加|入れ|\b(?:add|include)\b', text) and not mentioned_activities(text, data):
         return [PlanEditOp(op='add', kind='waterfall')]
-    if topic(text, 'light_meal') and re.search(r'お昼|昼食|昼は|ランチ|軽食|lunch', text):
-        return [PlanEditOp(op='set_lunch', kind='light')]
-    # 計画71 第2周：お昼の枠を外す・お弁当にする（「お昼いらない」を「お弁当の案」に読み替えない）
-    if _NO_LUNCH.search(text):
-        return [PlanEditOp(op='set_lunch', kind='none')]
-    if re.search(r'お弁当|弁当|\b(?:bring|take|pack)\w*\s+(?:a\s+|my\s+)?(?:packed\s+)?lunch|\bpacked lunch\b', text) and not re.search(r'[?？]|ある|\bany\b', text):
-        return [PlanEditOp(op='set_lunch', target='packed')]
-    # 昼食は体験の追加ではなく、データの食事場所（名前・種類）へ解決する。
-    spots = lunch_spot_ids(text, data)
-    if spots:
-        return [PlanEditOp(op='set_lunch', target=spots[0])]
-    # 昼食の長さを帰着延長へ、休憩を体験追加へ写さない。
-    if re.search(r'お昼|昼食|ごはん|食後|\b(?:lunch|meal|eating)\b', text):
-        if re.search(r'長く|ゆっくり|急ぎたくない|\b(?:longer|not rush|don.t want to rush)\b', text):
-            return [PlanEditOp(op='set_lunch', kind='longer')]
-        if re.search(r'早め|\bearlier\b', text):
-            return [PlanEditOp(op='set_lunch', kind='earlier')]
-        if re.search(r'地元|\blocal\b', text) and not re.search(r'何|どんな|どこ|\b(?:what|where|which)\b', text):
-            return [PlanEditOp(op='set_lunch', kind='local')]
+    lunch_ops = _lunch_phrase_ops(text, shown, data)
+    if lunch_ops:
+        return lunch_ops
     if re.search(r'午前.*午後.*入れ替|\b(?:switch|swap)\b.*morning.*afternoon', text):
         if not all(any(row.slot == period for row in activities(shown).values()) for period in ('morning', 'afternoon')):
             return [PlanEditOp(op='move', kind='missing_pair')]
@@ -211,11 +258,16 @@ def _ops_clauses_and_special(r: _OpsRun) -> Any:
                  r'less walking|rather not walk much|not too much walking|reduce the walking|more breaks|(?:whole day|it) more relaxed|nothing too strenuous|'
                  r'time for (?:photos|a break)|end of the day.*unhurried', text):
         return [PlanEditOp(op='fewer', kind='relaxed', when='afternoon' if re.search(r'午後|afternoon', text) else None)]
-    if re.search(r'午後.*(?:替えて|換えて|変えて)|\bswap\b.*afternoon.*\b(?:for|with)\b', text):
+    if re.search(r'午後.*(?:替え|換え|変え|入れ替え)(?:て|たい)|\b(?:swap|replace|change|switch)\b.*afternoon.*\b(?:for|with)\b|\bafternoon\b.*\b(?:swap|replace|change|switch)', text):
+        aimed = [a for a in mentioned_activities(text, data) if a in activities(shown)]
         target = next((a for a, row in activities(shown).items() if row.slot == 'afternoon'), None)
         kind = 'indoor' if re.search(r'屋根|屋内|sheltered|indoor', text) else 'scenic' if re.search(r'景色|view|scenic', text) else None
         if kind:
             return [PlanEditOp(op='replace', target=target, kind=kind, when='afternoon')]
+        if not aimed and not mentioned_tags(text):  # 行き先の指定が無い「午後を別の体験に」：午後が1つならそれ、いくつかならどれかを聞く
+            afternoon = [a for a, row in activities(shown).items() if row.slot == 'afternoon']
+            if afternoon:
+                return [PlanEditOp(op='replace', target=afternoon[0], kind='offer')] if len(afternoon) == 1 else [PlanEditOp(op='replace', kind='ask', when='afternoon')]
     if re.search(r'短い散(?:歩|策).*(?:足せ|足して|追加)|\badd\b.*short walk', text):
         return [PlanEditOp(op='add', kind='short_walk', when='afternoon' if re.search(r'午後|afternoon', text) else None)]
     if re.search(r'水辺.*(?:休む|休憩).*足せ|\badd\b.*relax by the water', text):
@@ -284,6 +336,8 @@ def _ops_conditions(r: _OpsRun) -> Any:
             if op and op not in out:
                 out.append(op)
     _add_wishes(re.split(CLAUSES, text), out, turn, data, shown)  # 「温泉を外して鮭に関するものを入れて」の入れる側：候補から1つに決まるなら入れる（決まらないときは unmatched_wishes が言う）
+    if not out:
+        out.extend(unaimed_request(text, shown, turn, data))
     if not out and removal_requested(text, data):
         # プランに無い場所を外す依頼は、会話の間は入れない扱いにする。
         absent = [a for a in mentioned_activities(text, data) if a not in activities(shown)]
@@ -306,6 +360,35 @@ def _ops_conditions(r: _OpsRun) -> Any:
     r.target = target
     r.when = when
     return _CONTINUE
+
+
+# 何を替えるか言っていない入れ替えの頼み（「別のものにして」「入れ替えたいんだけど」）と、中身の無い頼み（「いい感じにして」）
+_ASK_REPLACE = (r'入れ替え(?:たい|て|られ)|(?:替え|換え|変え)たい|別の(?:もの|体験|場所|やつ)?(?:に(?:して|したい|変えて|替えて|入れ替えて)|がいい)|'
+                r'(?:ほか|他|違う)の(?:もの|体験|場所|やつ)?(?:に(?:して|したい)|がいい)|'
+                r'\b(?:swap|replace|change|switch)\s+(?:it|one|something|that|them)\b|\bsomething (?:else|different)\b|\ba different one\b|\banother one\b')
+_VAGUE = (r'(?:いい|良い)(?:感じ|かんじ|具合)(?:に|で)(?:して|直して|変えて|なおして|お願い|組み直して|調整)|適当に(?:直|変|して)|(?:何とか|なんとか)(?:して|直して)|'
+          r'\b(?:make|get)\s+it\s+(?:better|nicer)\b|\bimprove\s+(?:it|the\s+plan)\b|\bfix\s+it\b')
+
+UNAIMED_HINT = _ASK_REPLACE + '|' + _VAGUE + '|午後|afternoon'  # この語が無い文は、対象の無い頼みとして読まない（読む前の絞り込み）
+
+
+def unaimed_request(text: str, shown, turn: PlanTurn, data) -> list[PlanEditOp]:
+    """対象を言っていない頼み。操作の kind で区別する：vague=中身の無い頼み（どこを変えたいか聞く）、ask=どれを替えるか聞く、
+    offer=直前の返答が話題にした1つの体験を替える候補を出す、absent=名前を言った体験がプランに無い。問い・名前や種類を言う文は対象にしない。"""
+    if is_question(text) or mentioned_tags(text) or not shown:
+        return []
+    named = mentioned_activities(text, data)
+    inside = activities(shown)
+    if re.search(_ASK_REPLACE, text) and named:
+        return [PlanEditOp(op='replace', target=a, kind='absent') for a in named[:1] if a not in inside]
+    if named:
+        return []
+    if re.search(_VAGUE, text):
+        return [PlanEditOp(op='replace', kind='vague')]
+    if re.search(_ASK_REPLACE, text):
+        topic = [a for a in mentions(turn.prev_assistant, data) if a in inside]
+        return [PlanEditOp(op='replace', target=topic[0], kind='offer')] if len(topic) == 1 else [PlanEditOp(op='replace', kind='ask')]
+    return []
 
 
 def ops_from_text(user_text: str, turn: PlanTurn) -> list[PlanEditOp]:

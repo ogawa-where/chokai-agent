@@ -3,18 +3,28 @@
 from __future__ import annotations
 
 import copy
+import re
 import unicodedata
+from datetime import datetime
 
 from app.schemas.plan import PlanAction, PlanPayload, Question, QuestionOption
+from app.schemas.weather import WeatherContext
 from app.usecases.i18n import t
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.gates import evaluate
+from app.usecases.planning.core.plan_context import PlanContext
 from app.usecases.planning.core.plan_view import activities, title
+from app.usecases.planning.core.scoring import base_score, weighted
+from app.usecases.planning.core.travel import travel_minutes
 from app.usecases.planning.core.turn_args import EditSpec, PlanTurn
 from app.usecases.planning.read.edit_parse import mentioned_tags, mentions, narrow_to_kind
-from app.usecases.planning.read.edit_remove import consulting_removal
-from app.usecases.planning.read.edit_request import ops_from_text
+from app.usecases.planning.read.edit_remove import consulting_removal, negated_removal
+from app.usecases.planning.read.edit_request import UNAIMED_HINT, ops_from_text
 from app.usecases.planning.read.kind_words import said_kind
 from app.usecases.planning.read.lunch_place import lunch_place_noun, lunch_spot_ids
-from app.usecases.planning.run.plan_edit import _TAG_NAMES, _record, run_plan_edit
+from app.usecases.planning.run import engine
+from app.usecases.planning.run.edit_check import edit_satisfied, prepare
+from app.usecases.planning.run.plan_edit import _TAG_NAMES, _record, failure_text, run_plan_edit
 
 MAX_OPTIONS = 4
 
@@ -80,11 +90,26 @@ def _same_day(before: PlanPayload, after: PlanPayload) -> bool:
     return b_acts == a_acts and not later and (a_end is None) == (b_end is None)
 
 
+def _shown_ok(turn: PlanTurn) -> PlanPayload | None:
+    shown = turn.latest or turn.plan_payload
+    return shown if shown is not None and shown.status == 'ok' and not turn.ask_only else None
+
+
+def wants_lunch_place(turn: PlanTurn, data) -> bool:
+    """お昼の場所の頼みらしい文か（組み直す前の絞り込み）。"""
+    return _shown_ok(turn) is not None and bool(lunch_spot_ids(turn.user_text, data) or lunch_place_noun(turn.user_text))
+
+
+def looks_unaimed(turn: PlanTurn) -> bool:
+    """対象を言っていない入れ替え・中身の無い頼みらしい文か（読む前の絞り込み）。"""
+    return _shown_ok(turn) is not None and bool(re.search(UNAIMED_HINT, unicodedata.normalize('NFKC', turn.user_text).casefold()))
+
+
 def lunch_place_reply(turn: PlanTurn, data, settings=None) -> PlanPayload | None:
     """「お昼は道の駅でとりたいな」を、お昼の場所の指定として読む（好み・地元の味ではない）。すでにその場所なら、何も変えず「もうその予定です」。
     変えるときも、体験の並びや帰着は動かさない（動くなら、動くことを言って確かめる）。場所の名前らしい語が昼食先に無ければ、変えずにそう言う。"""
-    shown = turn.latest or turn.plan_payload
-    if shown is None or shown.status != 'ok' or turn.ask_only:
+    shown = _shown_ok(turn)
+    if shown is None:
         return None
     text, lang = turn.user_text, turn.lang
     lunch = next((s.lunch for s in shown.slots if s.lunch and s.lunch.spot_id), None)
@@ -112,3 +137,106 @@ def lunch_place_reply(turn: PlanTurn, data, settings=None) -> PlanPayload | None
     option = QuestionOption(label=t('edit.lunch_pick', lang, name=name), action=PlanAction(kind='edit', value=EditSpec(op='lunch', target=ops[0].target).dumps()))
     return _unchanged(turn, shown, t('edit.lunch_moves', lang, name=name),
                       Question(kind='edit', key='edit', text='', free_text=False, options=[option, _skip_option(lang)])) if lunch_changed else None
+
+
+# 「そのままでいい」「leave it as it is」（体験の名前か種類を言っているときだけ、そのままにする言い方）
+_LEAVE = re.compile(r"\bleave\s+(?:the\s+|it\b|them\b|that\b|this\b)|\bkeep\s+(?:the\s+)?[\w\s-]+?\s+as\s+(?:it\s+is|is)\b|(?:そのまま|このまま)で(?:いい|よい|大丈夫)")
+
+
+def keep_as_is(turn: PlanTurn, data) -> PlanPayload | None:
+    """「温泉は外さなくていいよ」「leave the hot spring as it is」は、何も変えず、そのままにすると返す（外す案を勧めない）。
+    ほかの操作（時刻や足す依頼）が一緒に言われているときは対象にしない。"""
+    shown = turn.latest or turn.plan_payload
+    text = unicodedata.normalize('NFKC', turn.user_text).casefold()
+    if shown is None or shown.status != 'ok' or turn.ask_only or re.search(r'[?？]|迷|かどうか|か[なね]?[。.!！]*$|でしょうか|\bwhether\b', text):
+        return None
+    if not (negated_removal(text) or (_LEAVE.search(text) and _consulted(text, shown, data, turn.lang) is not None)):
+        return None
+    if ops_from_text(turn.user_text, turn):
+        return None
+    return _unchanged(turn, shown, t('edit.keep_as_is', turn.lang))
+
+
+MAX_CHECKED = 14  # 代わりの候補として、組み直して確かめる体験の数
+
+
+def _replacements(turn: PlanTurn, shown: PlanPayload, aid: str, data, limit: int) -> list:
+    """aid の代わりに、今日実際に入れられる体験（同じ種類・タグを先に）。判定で入れられ、替えたプランが条件に収まると確かめたものだけ。"""
+    now = (turn.now or datetime.now(JST)).astimezone(JST)
+    weather = turn.weather or WeatherContext(fetched_at=now)
+    state = shown.plan_state
+    ctx = PlanContext.build(data, state, now, weather)
+    want = data.activities[aid]
+    sub = str(want.raw.get('subcategory') or '')
+    skip = set(activities(shown)) | {d.id for d in state.dismissed}
+    pool = [a for a in data.activities.values() if a.id not in skip and evaluate(a, ctx, rain_mode=shown.mode == 'rain').block is None]
+    anchor = data.activities[next(iter(activities(shown)))].first_site  # 今の行程の最初の場所に近い順（入る見込みが高い）
+    pool.sort(key=lambda a: (not (sub and a.raw.get('subcategory') == sub), a.primary_tag != want.primary_tag, travel_minutes(data, anchor, a.first_site)[0],
+                             -weighted(base_score(a, ctx), 0)))
+    fits = []
+    for a in pool[:MAX_CHECKED]:
+        spec = EditSpec(op='replace', target=aid, with_id=a.id)
+        if edit_satisfied(spec, shown, engine.plan(prepare(spec, state, shown, data), now, weather, data=data, lang=turn.lang), data):
+            fits.append(a)
+        if len(fits) == limit:
+            break
+    return fits
+
+
+def _replace_option(shown: PlanPayload, data, aid: str, new, lang: str) -> QuestionOption:
+    name = title(activities(shown)[aid], data, lang)
+    return QuestionOption(label=t('edit.replace_pick', lang, name=name, new=new.name(lang)),
+                          action=PlanAction(kind='edit', value=EditSpec(op='replace', target=aid, with_id=new.id).dumps()))
+
+
+def _offer_replacements(turn: PlanTurn, shown: PlanPayload, data, aid: str) -> PlanPayload:
+    """aid を替える候補を出す（替えない）。入れ替えられるものが無ければ、そう言う。"""
+    lang = turn.lang
+    fits = _replacements(turn, shown, aid, data, 3)
+    if not fits:
+        now = (turn.now or datetime.now(JST)).astimezone(JST)
+        return _unchanged(turn, shown, failure_text([{'reason': 'no_matching_place', 'target': aid}], shown, data, now, turn.weather or WeatherContext(fetched_at=now), lang))
+    names = [a.name(lang) for a in fits]
+    listed = ', '.join(f'“{n}”' for n in names) if lang == 'en' else '・'.join(f'「{n}」' for n in names)
+    options = [_replace_option(shown, data, aid, a, lang) for a in fits]
+    note = t('edit.swap_offer', lang, name=title(activities(shown)[aid], data, lang), names=listed)
+    return _unchanged(turn, shown, note, Question(kind='edit', key='wish', text='', free_text=False, options=options))
+
+
+def _ask_which_to_replace(turn: PlanTurn, shown: PlanPayload, data, when: str | None) -> PlanPayload:
+    """どれを替えるか聞く。入れ替えられる体験があるものだけを、替え先つきのボタンにする。"""
+    lang = turn.lang
+    options = []
+    for aid, row in activities(shown).items():
+        if when and row.slot != when:
+            continue
+        fits = _replacements(turn, shown, aid, data, 1)
+        options.extend(_replace_option(shown, data, aid, fits[0], lang) for _ in fits[:1])
+    if not options:
+        now = (turn.now or datetime.now(JST)).astimezone(JST)
+        return _unchanged(turn, shown, failure_text([{'reason': 'no_matching_place'}], shown, data, now, turn.weather or WeatherContext(fetched_at=now), lang))
+    return _unchanged(turn, shown, t('edit.which_replace', lang), Question(kind='edit', key='wish', text='', free_text=False, options=options))
+
+
+def unaimed_reply(turn: PlanTurn, data) -> PlanPayload | None:
+    """何を替えるか・どこを変えたいかが決まらない頼み（「別のものにして」「入れ替えたいんだけど」「いい感じにして」）に、プランを変えずに聞き返す。
+    対象が決まるなら（午後が1つ・直前の返答が1つだけ話題にした体験）その体験を替える候補を出す。"""
+    shown = _shown_ok(turn)
+    if shown is None:
+        return None
+    ops = ops_from_text(turn.user_text, turn)
+    if len(ops) != 1 or ops[0].op != 'replace' or ops[0].kind not in ('vague', 'ask', 'offer', 'absent'):
+        return None
+    op, lang = ops[0], turn.lang
+    if op.kind == 'vague':
+        return _unchanged(turn, shown, t('edit.ask_change', lang))
+    if op.kind == 'ask':
+        return _ask_which_to_replace(turn, shown, data, op.when)
+    assert op.target is not None
+    if op.kind == 'offer':
+        return _offer_replacements(turn, shown, data, op.target)
+    lunch = next((s.lunch for s in shown.slots if s.lunch and s.lunch.spot_id), None)
+    name = data.activities[op.target].name(lang)
+    if lunch and op.target in data.lunch_spots[lunch.spot_id].activity_ids:
+        return _unchanged(turn, shown, t('edit.lunch_swap_hint', lang, name=name))
+    return _unchanged(turn, shown, t('edit.absent', lang, word=name))
