@@ -101,3 +101,28 @@ def test_rebase_with_nothing_stored_gives_this_turns_result():
     empty = split_state(merge_state(None, None))[0]
     mine = {**empty, "learned": {"a": True}}
     assert rebase_preferences(empty, mine, {}) == {**empty, "learned": {"a": True}}
+
+
+def test_rebase_adds_up_two_observations_of_the_same_entry():
+    """同じ関心を /chat と別の保存が同時に観測したら、n と mean×n を足し合わせる（片方が消えない）。"""
+    from app.usecases.state_merge import rebase_preferences
+
+    def prefs(mean: float, n: float, **flags) -> dict:
+        return {"interests": {"water": {"mean": mean, "n": n, **flags}}, "values": {}, "learned": {}, "prompted_avoid": [], "dismissed": []}
+
+    base = prefs(1.0, 1.0, status="inferred")
+    mine = prefs(1.5, 2.0, status="confirmed")  # v=2 を観測
+    latest = prefs(0.5, 2.0, status="inferred")  # v=0 を観測
+    water = rebase_preferences(base, mine, latest)["interests"]["water"]
+    assert water["n"] == 3.0
+    assert water["mean"] == 1.0  # mean×n は 1 + (3-1) + (1-1) = 3、n=3
+    assert water["status"] == "confirmed"  # 旗はこのターンが変えたほうを使う
+
+
+def test_rebase_lets_a_direct_overwrite_win_over_a_concurrent_observation():
+    from app.usecases.state_merge import rebase_preferences
+
+    base = {"interests": {"a": {"mean": 2.0, "n": 3.0}}}
+    mine = {"interests": {"a": {"mean": 0.5, "n": 3.0}}}  # n を変えずに mean を置き直した（「◯◯を中心に」の下げ）
+    latest = {"interests": {"a": {"mean": 2.0, "n": 4.0}}}
+    assert rebase_preferences(base, mine, latest)["interests"]["a"] == {"mean": 0.5, "n": 3.0}
