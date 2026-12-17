@@ -151,26 +151,71 @@ def test_card_day_uses_the_conversation_visit_date_before_a_plan_exists():
     from datetime import date
 
     from app.schemas.plan import PlanState
-    from app.usecases.answer_cards import _card_day
+    from app.usecases.answer_cards import _card_days
 
     class Turn:
         now = None
         plan_state = PlanState()
     Turn.plan_state.conditions.visit_date.value = date(2027, 8, 1)
-    assert _card_day(Turn, None) == date(2027, 8, 1)
+    assert _card_days(Turn, None)[0] == date(2027, 8, 1)
 
 
 def test_card_day_reads_a_date_in_the_question_itself():
     from datetime import date, datetime
 
     from app.schemas.plan import PlanState
-    from app.usecases.answer_cards import _card_day
+    from app.usecases.answer_cards import _card_days
     from app.usecases.planning.core.dates import JST
 
     class Turn:
         now = datetime(2026, 12, 14, 10, 0, tzinfo=JST)
         plan_state = PlanState()
         user_text = '来年の8月3日に日帰りで行く予定です。象潟海水浴場はどんなところですか？'
-    assert _card_day(Turn, None) == date(2027, 8, 3)
+    assert _card_days(Turn, None)[0] == date(2027, 8, 3)
     Turn.user_text = '象潟海水浴場はどんなところですか？'
-    assert _card_day(Turn, None) == date(2026, 12, 14)
+    assert _card_days(Turn, None)[0] == date(2026, 12, 14)
+
+
+def test_question_period_reads_a_bare_english_month_but_find_period_does_not():
+    from datetime import date
+
+    from app.usecases.planning.core.dates import find_period, question_period
+    today = date(2026, 12, 17)
+    assert question_period("What can I do in October?", today).start == date(2027, 10, 1)
+    assert question_period("What is good in early June?", today).start == date(2027, 6, 1)
+    assert question_period("May I bring a dog?", today) is None  # 助動詞の may は月ではない
+    assert find_period("What can I do in October?", today) is None  # 計画の側の読み方は変えない
+
+
+def test_question_period_reads_a_season_word_as_its_months():
+    from datetime import date
+
+    from app.usecases.planning.core.dates import find_period, question_period
+    dec = date(2026, 12, 17)
+    winter = question_period("冬にできることは？", dec)
+    assert (winter.start, winter.end) == (dec, date(2027, 2, 28))  # 冬の最中は今日から
+    summer = question_period("夏にしかできない体験は？", dec)
+    assert (summer.start, summer.end) == (date(2027, 6, 1), date(2027, 8, 31))
+    assert question_period("What are the highlights in winter?", dec).end == date(2027, 2, 28)
+    assert question_period("Best things to do in spring?", dec).start == date(2027, 3, 1)
+    assert question_period("冬休みの予定は？", dec).label == "冬休み"  # 休みの語句は find_period のまま
+    assert find_period("冬にできることは？", dec) is None
+    assert question_period("秋田から行ける場所は？", dec) is None  # 秋田の「秋」は季節ではない
+    assert question_period("秋におすすめの場所は？", dec).start == date(2027, 9, 1)
+
+
+def test_cards_for_a_month_question_use_that_month_not_today():
+    from datetime import datetime
+
+    hike = "象潟口（鉾立）から鳥海山・新山 日帰り登山"  # 例年 7/1〜10/10
+    text = f"{hike}がおすすめです。"
+    now = datetime(2026, 12, 17, 12, tzinfo=JST)
+    summer = PlanTurn(user_text="7月の見どころは？", now=now)
+    assert [c["title"] for c in turn_cards(summer, text, None, "ja", planned=False)] == [hike]
+    winter = PlanTurn(user_text="今の時期の見どころは？", now=now)
+    assert turn_cards(winter, text, None, "ja", planned=False) == []  # 12月に夏山のカードは出さない
+
+
+def test_a_one_day_period_is_written_as_one_date():
+    from app.usecases.answer_cards import _season
+    assert _season(get_planning_data().activities["ACT-0204"], "ja") == "3月8日・3月29日"
