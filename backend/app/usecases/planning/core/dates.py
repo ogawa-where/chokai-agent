@@ -98,7 +98,7 @@ def _next_weekday(today: Date, wd: int, include_today: bool) -> Date:
 
 
 def _md(today: Date, month: int, day: int) -> Date | None:
-    """年の無い月日。今日より前なら来年とみなす。"""
+    """年の無い月日。月ごと過ぎていれば来年とみなす。今月で過ぎた日は None（ambiguous_date_choices が聞き返す）。"""
     for y in (today.year, today.year + 1):
         try:
             d = Date(y, month, day)
@@ -106,6 +106,8 @@ def _md(today: Date, month: int, day: int) -> Date | None:
             return None
         if d >= today:
             return d
+        if (y, month) == (today.year, today.month):
+            return None
     return None
 
 
@@ -174,6 +176,11 @@ _MD_EN = re.compile(
     r"\b(?:(?P<month>" + _MONTH_EN + r")\.?\s+(?P<day>\d{1,2})(?:st|nd|rd|th)?"
     r"|(?P<day_first>\d{1,2})(?:st|nd|rd|th)?\s+(?P<month_last>" + _MONTH_EN + r")\.?)\b",
 )
+_NTH_NAMES_EN = {"first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "1st": 1, "2nd": 2, "3rd": 3, "4th": 4, "5th": 5}
+_NTH_EN = re.compile(
+    r"\b(?:the\s+)?(?P<nth>" + "|".join(_NTH_NAMES_EN) + r")\s+(?P<wd>" + _WEEKDAY_WORD_EN + r")\s+(?:of|in)\s+(?P<month>" + _MONTH_EN
+    + r")\b\.?(?:\s+(?P<year>\d{4})\b)?"
+)
 _VAGUE_EN = re.compile(
     r"\b(?:(?P<part>late|early|mid)[\s-]+(?P<month>" + _MONTH_EN + r")"
     r"|(?P<relative>next|this)\s+(?P<unit>week|month)|(?:the\s+)?\d{1,2}(?:st|nd|rd|th))\b"
@@ -185,15 +192,31 @@ _REL_PATTERN_EN = re.compile(
 )
 
 
+def _nth_en(m: re.Match, today: Date, *, next_year: bool = False) -> Date | None:
+    """"the first Saturday of December" を日付に（日本語の「12月の第1土曜」と同じ読み方。月ごと過ぎていれば来年、今月で過ぎたものは None）。"""
+    month = next(i for i, name in enumerate(_MONTH_NAMES_EN, 1) if re.fullmatch(name, m.group("month")))
+    wd = next(i for i, name in enumerate(_WEEKDAY_NAMES_EN) if re.fullmatch(name, m.group("wd")))
+    nth = _NTH_NAMES_EN[m.group("nth")]
+    if m.group("year"):
+        d = _nth_weekday(int(m.group("year")), month, nth, wd)
+    else:
+        d = _nth_weekday(today.year + int(next_year), month, nth, wd)
+        if d is not None and d < today and not next_year and month != today.month:
+            d = _nth_weekday(today.year + 1, month, nth, wd)
+    return d if d is not None and d >= today else None
+
+
 def _english_date_pass(text: str, today: Date) -> tuple[list[tuple[str, Date | None]], str]:
     """英語の語句を解き、同じ長さで伏せた残りを返す（設計書 2026-10-18 §4.1）。"""
     remaining = unicodedata.normalize("NFKC", text)
     out: list[tuple[str, Date | None]] = []
-    for pattern in (_MD_EN, _VAGUE_EN, _REL_PATTERN_EN, _WEEKDAY_EN):
+    for pattern in (_NTH_EN, _MD_EN, _VAGUE_EN, _REL_PATTERN_EN, _WEEKDAY_EN):
         for m in list(pattern.finditer(remaining.lower())):
             word = m.group(0)
             d = None
-            if pattern is _MD_EN:
+            if pattern is _NTH_EN:
+                d = _nth_en(m, today)
+            elif pattern is _MD_EN:
                 month = m.group("month") or m.group("month_last")
                 mo = next(i for i, name in enumerate(_MONTH_NAMES_EN, 1) if re.fullmatch(name, month))
                 d = _md(today, mo, int(m.group("day") or m.group("day_first")))
@@ -342,12 +365,36 @@ def weekend_choices(text: str | None, today: Date) -> list[Date]:
     return days if len(days) == 2 else []
 
 
-def _past_nth_weekday_next_year(phrase: str, today: Date) -> Date | None:
-    """今月の第N◯曜がもう過ぎているとき、来年のその日（年を言っていない語句だけ。1年先に飛ばさず聞き返す）。"""
-    m = _MONTH_NTH.fullmatch(phrase)
-    if not m or m.group(1) or m.group(2) or _month_of(m.group(3), today) != (today.year, today.month):
+def _ymd_or_none(year: int, month: int, day: int) -> Date | None:
+    try:
+        return Date(year, month, day)
+    except ValueError:
         return None
-    return _nth_weekday(today.year + 1, today.month, int(m.group(4) or 1), _WD[m.group(5)])
+
+
+def _past_next_year(phrase: str, today: Date) -> Date | None:
+    """今月の中で、もう過ぎた日（第N◯曜・月日）の言い方のとき、来年のその日。年を言っていない語句だけ。
+    1年先に黙って飛ばさず聞き返す。月ごと過ぎている語句は find_date_phrases が来年に読むのでここには来ない。"""
+    m = _MONTH_NTH.fullmatch(phrase)
+    if m:
+        if m.group(1) or m.group(2) or _month_of(m.group(3), today) != (today.year, today.month):
+            return None
+        return _nth_weekday(today.year + 1, today.month, int(m.group(4) or 1), _WD[m.group(5)])
+    m = _MD.fullmatch(phrase)
+    if m and not m.group(1):
+        month, day = int(m.group(2) or m.group(4)), int(m.group(3) or m.group(5))
+        return _ymd_or_none(today.year + 1, month, day) if month == today.month and day < today.day else None
+    low = phrase.lower()
+    n = _NTH_EN.fullmatch(low)
+    if n and not n.group("year") and _nth_en(n, today) is None:
+        month = next(i for i, name in enumerate(_MONTH_NAMES_EN, 1) if re.fullmatch(name, n.group("month")))
+        return _nth_en(n, today, next_year=True) if month == today.month else None
+    e = _MD_EN.fullmatch(low)
+    if e:
+        month = next(i for i, name in enumerate(_MONTH_NAMES_EN, 1) if re.fullmatch(name, e.group("month") or e.group("month_last")))
+        day = int(e.group("day") or e.group("day_first"))
+        return _ymd_or_none(today.year + 1, month, day) if month == today.month and day < today.day else None
+    return None
 
 
 def ambiguous_date_choices(text: str | None, today: Date) -> list[Date]:
@@ -358,7 +405,7 @@ def ambiguous_date_choices(text: str | None, today: Date) -> list[Date]:
     for phrase, day in find_date_phrases(text, today):
         if day is not None:
             continue
-        past = _past_nth_weekday_next_year(phrase, today)
+        past = _past_next_year(phrase, today)
         if past:
             return [past]
         en = _WEEKDAY_EN.fullmatch(phrase)
