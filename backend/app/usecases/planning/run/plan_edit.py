@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+import unicodedata
 from collections.abc import Collection
 from dataclasses import dataclass, field, replace
 from datetime import datetime
@@ -34,8 +35,9 @@ from app.usecases.planning.core.plan_view import (
 from app.usecases.planning.core.scoring import base_score, penalty, weighted
 from app.usecases.planning.core.travel import distance_km, origin_minutes, round5, travel_minutes
 from app.usecases.planning.core.turn_args import Applied, EditOutcome, EditSpec, PlanDayArgs, PlanTurn
-from app.usecases.planning.read.edit_parse import mentioned_tags, mentions, resolve_reference
+from app.usecases.planning.read.edit_parse import mentioned_tags, mentions, removal_requested, resolve_reference
 from app.usecases.planning.read.edit_request import (
+    CLAUSES,
     PlanEditOp,
     PlanEditResult,
     absent_kind_removal,
@@ -288,6 +290,7 @@ class _EditRun:
     already_notes: list[str] = field(default_factory=list)                   # _apply_ops
     requested_removals: set[str] = field(default_factory=set)                # _first_build
     time_removals: set[str] = field(default_factory=set)                     # _fit_time_change
+    kind_excluded: set[str] = field(default_factory=set)                     # _first_build（種類で外したときの、同じ種類の別の体験。この編集の組み直しだけで除く）
     stable: bool = False                  # _first_build
     lunch_requested: bool = False         # _decide_flags
     scenic_lunch: bool = False            # _decide_flags
@@ -797,6 +800,34 @@ def _decide_flags(run: _EditRun) -> None:
     run.wants_more = any(o.op in ('more', 'add') for o in run.valid)
 
 
+def _kind_removed(run: _EditRun) -> set[str]:
+    """利用者が名前でなく種類で外した（「温泉を外して」）体験の種類のうち、同じ文で入れたいと言っていないもの。"""
+    data, ctx = run.data, run.ctx
+    kinds: set[str] = set()
+    wanted: set[str] = set()
+    for clause in re.split(CLAUSES, unicodedata.normalize('NFKC', run.text).casefold()):
+        if removal_requested(clause, data):
+            if not mentions(clause, data, ctx):
+                kinds.update(mentioned_tags(clause))
+        else:
+            wanted.update(mentioned_tags(clause))
+    wanted.update(x for o in run.valid if o.op in ('add', 'more') for x in (o.kind or '').split(','))
+    return kinds - wanted
+
+
+def _exclude_same_kind(run: _EditRun) -> None:
+    """種類で外して別のものを入れるとき、組み直しの空きに、外した種類の別の体験を自動で足さない（この編集の組み直しの間だけ）。"""
+    if not any(o.op in ('add', 'more') for o in run.valid):
+        return
+    removed = {a for o in run.valid if o.op == 'remove' and (a := _resolve(run, o.target)) in run.old}
+    kinds = _kind_removed(run) & {x for a in removed for x in (run.data.activities[a].primary_tag, run.data.activities[a].secondary_tag)}
+    if not kinds:
+        return
+    named = set(run.old) | set(run.included) | {d.id for d in run.st.dismissed}
+    run.kind_excluded = {a.id for a in run.data.activities.values() if a.id not in named and {a.primary_tag, a.secondary_tag} & kinds}
+    run.st.dismissed = [*run.st.dismissed, *(Dismissed(id=a) for a in sorted(run.kind_excluded))]  # automatic にしない（先ほど外した体験を戻す案に出さない）
+
+
 def _first_build(run: _EditRun) -> None:
     """成立した操作をまとめて 1 回組み、最初の result を作る（時刻だけの変更は条件だけを更新する）。"""
     st, old, shown, ops, lang = run.st, run.old, run.shown, run.ops, run.lang
@@ -805,6 +836,7 @@ def _first_build(run: _EditRun) -> None:
     if any(o.op in ('add', 'more') for o in run.valid):  # 外して入れる操作では、組み直しの空きに外した体験が戻らないよう、外したものを却下にする
         removed = {a for o in run.valid if o.op == 'remove' and (a := _resolve(run, o.target)) in old}
         st.dismissed = [x for x in st.dismissed if x.id not in removed] + [Dismissed(id=a) for a in sorted(removed)]
+        _exclude_same_kind(run)
     if any(o.op in ('fewer', 'remove', 'keep_only') for o in run.valid) and not any(o.op in ('more', 'add') for o in run.valid):
         st.day.counts = {p: sum(old[a].slot == p for a in run.included if a in old) for p in ('morning', 'afternoon')}
         st.day.addon = None
@@ -1168,6 +1200,8 @@ def _tidy_result(run: _EditRun) -> None:
     result = run.result
     if run.already_notes:
         result.plan_state.dismissed = run.st.dismissed
+    if run.kind_excluded:  # 組み直しのためだけの除外は、「外した体験」に残さない
+        result.plan_state.dismissed = [d for d in result.plan_state.dismissed if d.id not in run.kind_excluded]
     result.plan_state.day.edit_area = None
     result.first_ok = False
     if not run.stable:
