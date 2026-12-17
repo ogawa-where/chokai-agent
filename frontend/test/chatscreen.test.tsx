@@ -755,6 +755,47 @@ function detail(overrides: Partial<ConversationDetail> = {}): ConversationDetail
   };
 }
 
+describe("会話を開いた直後の位置", () => {
+  const rect = (top: number) => ({ top, bottom: top, left: 0, right: 0, width: 0, height: 0, x: 0, y: top, toJSON() {} }) as DOMRect;
+  const twoTurns = () => detail({
+    messages: [
+      { id: 1, role: "user", content: "一つ目の相談", created_at: "2026-10-17T01:00:00Z", meta: {} },
+      { id: 2, role: "assistant", content: "一つ目の答え", created_at: "2026-10-17T01:00:05Z", meta: {} },
+      { id: 3, role: "user", content: "二つ目の相談", created_at: "2026-10-17T01:01:00Z", meta: {} },
+      { id: 4, role: "assistant", content: "二つ目の答え", created_at: "2026-10-17T01:01:05Z", meta: {} },
+    ],
+  });
+  const stub = (scrollHeight: number, userTop: number) => {
+    const dims = [
+      vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(scrollHeight),
+      vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(700),
+    ];
+    const box = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.testid === "chat-scroll-container") return rect(0);
+      const container = document.querySelector<HTMLElement>('[data-testid="chat-scroll-container"]');
+      const scrolled = container?.scrollTop ?? 0;
+      return rect(this.dataset.testid === "chat-message-user" && this.textContent?.includes("二つ目") ? userTop - scrolled : 0);
+    });
+    return () => [...dims, box].forEach((m) => m.mockRestore());
+  };
+
+  it("開いた直後は、最後の発話をヘッダーの下に合わせる（先頭へ着地しない）", async () => {
+    const restore = stub(3000, 2000);
+    render(<ChatScreen onSend={vi.fn()} initialConversationId={12} loadConversation={vi.fn().mockResolvedValue(twoTurns())} />);
+    await screen.findByText("二つ目の答え");
+    expect(screen.getByTestId("chat-scroll-container").scrollTop).toBe(2000 - 68);
+    restore();
+  });
+
+  it("最後の発話が最下部より下になるときは、最下部で止める", async () => {
+    const restore = stub(2200, 2000);
+    render(<ChatScreen onSend={vi.fn()} initialConversationId={12} loadConversation={vi.fn().mockResolvedValue(twoTurns())} />);
+    await screen.findByText("二つ目の答え");
+    expect(screen.getByTestId("chat-scroll-container").scrollTop).toBe(2200 - 700);
+    restore();
+  });
+});
+
 describe("会話の復元", () => {
   it("restores the initial conversation instead of latest", async () => {
     const loadConversation = vi.fn().mockResolvedValue(detail());

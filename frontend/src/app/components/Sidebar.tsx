@@ -92,7 +92,7 @@ export function Sidebar({
         onRename={async (title) => { await changeSidebarItem(`/conversations/${item.id}`, "PATCH", { title }); changed(); }}
         onPin={async () => { await changeSidebarItem(`/conversations/${item.id}`, "PATCH", { pinned: !item.pinned }); changed(); }}
         onDelete={async () => { await changeSidebarItem(`/conversations/${item.id}`, "DELETE"); showDeleted(async () => { await changeSidebarItem(`/conversations/${item.id}`, "PATCH", { restore: true }); changed(); }); changed(); if (item.id === currentId) onNew(); }}>
-        {relativeDate(item.last_at)}{item.has_plan && <span className="ml-2 rounded-full border border-border bg-card px-1">{t("side.has_plan")}</span>}
+        {relativeDate(item.last_at)}{item.has_plan && <><span aria-hidden="true" className="ml-1">·</span><span className="ml-1 rounded-full border border-border bg-card px-1">{t("side.has_plan")}</span></>}
       </SidebarItem>)}
       </div>)}
     </nav>

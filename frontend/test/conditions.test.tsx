@@ -703,6 +703,13 @@ it.each(["ja", "en"] as const)("%s: 1 行の要約は出発地・時間・人数
   expect(screen.queryByTestId("conditions-rebuild")).toBeNull();
 });
 
+it.each([["en", "4人", "4 people"], ["ja", "4 people", "4人"], ["en", "1人", "1 person"]] as const)("%s: 別の言語で組んだプランの人数「%s」も画面の言語で出す（%s）", (lang, label, shown) => {
+  plan.assumptions = [{ key: "party_size", label: "", value_label: label, inferred: false, options: [] }];
+  setup(lang);
+  expect(screen.getByTestId("condition-summary")).toHaveTextContent(shown);
+  expect(screen.getByTestId("condition-summary")).not.toHaveTextContent(label === "4人" || label === "1人" ? "人" : "people");
+});
+
 it("onAction が無ければ（過去の案）要約は文だけで押せない", () => {
   render(<LangProvider initial="ja"><ConditionSummary plan={plan} disabled={false} /></LangProvider>);
   expect(screen.getByTestId("condition-summary").tagName).toBe("P");
@@ -724,9 +731,10 @@ it("出発地の候補は 登山口 → 道の駅 → その他 の順（中島�
   const increase = screen.getByRole("button", { name: "Increase party size" });
   const decrease = screen.getByRole("button", { name: "Decrease party size" });
   fireEvent.click(increase);
-  expect(screen.getByText("3 people")).toBeInTheDocument();
+  expect(screen.getAllByText("3 people").length).toBeGreaterThan(0);
   fireEvent.click(decrease);
-  expect(screen.getByText("2 people")).toBeInTheDocument();
+  // 一覧の行（ja で組んだ「2人」も画面の言語で出す）と数の表示の両方
+  expect(screen.getAllByText("2 people").length).toBeGreaterThan(0);
 });
 
 it("選択可能な日がない月へは移動できない", () => {
