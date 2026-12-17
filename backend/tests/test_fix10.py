@@ -312,3 +312,21 @@ async def test_other_time_questions_are_not_taken_by_the_plan_time_answer(text):
     from app.usecases.consultation_answers import plan_time_answer
     shown, _ = base_plan()
     assert plan_time_answer(shown, text, 'ja') is None
+
+
+# ---- 6: 理由の句は、どれも文として終わる（展開したカード・why の答えに句がそのまま出る） ----
+
+def test_every_reason_clause_ends_as_a_sentence():
+    import re
+    from collections import defaultdict
+
+    from app.usecases.i18n import T
+    # 句末が名詞・「に」「て」で止まる断片（ので止まる句は、続く句が無ければ render が「選びました」を足す）
+    fragment = re.compile(r'(?:に|て|を1つ|ち|あと|うち|ころ)$')
+    bad = defaultdict(list)
+    for key, entry in T.items():
+        if key.startswith('reason.') and key != 'reason.quote':
+            text = re.sub(r'\{[^}]+\}', 'X', entry['ja']).rstrip('。')
+            if fragment.search(text):
+                bad[key].append(text)
+    assert not bad, dict(bad)
