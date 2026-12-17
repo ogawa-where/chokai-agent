@@ -11,6 +11,8 @@ import { BottomSheet } from "./BottomSheet";
 import { ConditionForm, type ConditionKind } from "./ConditionForm";
 
 export type Item = { key: string; value: string | number | boolean | string[] };
+// 人数の値の文（数だけ、または「4人」「4 people」「1 person」）。
+const PARTY_COUNT = /^\d+\s*(人|people|person)?$/i;
 const PARTY_KEYS = ["party_size", "youngest", "has_75plus", "wheelchair", "pets"];
 const GROUPS: { kind: ConditionKind; keys: string[] }[] = [
   { kind: "areas", keys: ["areas"] },
@@ -105,10 +107,9 @@ function useConditionValues(plan: PlanPayload, draft: Item[]) {
         .map(a => ({ key: a.key, label: a.value_label })),
       ...pending.filter(i => !(i.key in FLAGS)).map(i => ({ key: i.key, label: draftLabel(i) })),
     ].sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key))
-      .map(a => lang === "en" && a.key === "party_size" && /^\d+$/.test(a.label)
-        ? `${a.label} ${a.label === "1" ? "person" : "people"}`
-        // サーバーは組んだときの言語で文を作る。画面の言語を切り替えても語が混ざらないよう、値から画面の辞書で出す
-        : lang === "ja" && a.key === "party_size" && /^\d+$/.test(a.label) ? t("conditions.people", { n: Number(a.label) })
+      .map(a => a.key === "party_size" && PARTY_COUNT.test(a.label)
+        // サーバーは組んだときの言語で文を作る（「4人」「4 people」）。画面の言語を切り替えても語が混ざらないよう、数から画面の辞書で出す
+        ? (lang === "en" ? `${parseInt(a.label, 10)} ${parseInt(a.label, 10) === 1 ? "person" : "people"}` : t("conditions.people", { n: parseInt(a.label, 10) }))
         : a.key === "effort" && effortValue() ? t(`conditions.${effortValue()}` as TKey)
         : shortValue(a.key, a.label));
     if (kind === "party")

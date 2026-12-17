@@ -494,6 +494,11 @@ export function timeMinutes(time: string): number {
   const [hours, minutes] = time.split(":").map(Number);
   return hours! * 60 + minutes!;
 }
+/** 自由時間の枠の名前。サーバが組んだ言語の定型（「自由時間」「Free time」）は、画面の言語の辞書で出す。 */
+export function freeSlotTitle(title: string): string {
+  return title === "自由時間" || title === "Free time" ? t("plan.free_title") : title;
+}
+
 export function freeDuration(raw: number): string {
   // 30分単位に丸める（「約221分」ではなく「約3時間半」。60分未満は分のまま）
   const minutes = raw >= 60 ? Math.round(raw / 30) * 30 : raw;

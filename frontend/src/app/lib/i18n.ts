@@ -175,6 +175,7 @@ const DICT = {
   "plan.free_hours": { ja: "約{n}時間", en: "about {n} hr" },
   "plan.free_half_hours": { ja: "約{n}時間半", en: "about {n} hr" },
   "plan.free_minutes": { ja: "約{n}分", en: "about {n} min" },
+  "plan.free_title": { ja: "自由時間", en: "Free time" },
   "plan.free_duration": { ja: "{title}（{duration}）", en: "{title} ({duration})" },
   "plan.lunch_food": { ja: "食事: {food}", en: "Food: {food}" },
   "plan.lunch_hours": { ja: "営業: {hours}", en: "Hours: {hours}" },

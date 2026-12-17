@@ -9,6 +9,7 @@ import {
   dateLabel,
   sheetDayChecks,
   freeDuration,
+  freeSlotTitle,
   type Slot,
   groupSlots,
   levelLabel,
@@ -303,7 +304,7 @@ export function PlanItinerary({
                                   >
                                     {s.kind === "free" && s.free_minutes
                                       ? t("plan.free_duration", {
-                                          title: s.title,
+                                          title: freeSlotTitle(s.title),
                                           duration: freeDuration(s.free_minutes),
                                         })
                                       : keepHyphenated(s.title)}
