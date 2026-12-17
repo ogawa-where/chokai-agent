@@ -269,3 +269,13 @@ async def test_a_youngest_the_model_guessed_from_child_friendly_is_dropped(text)
     args = PlanDayArgs.model_validate({'youngest': {'value': 'elementary_low', 'evidence': text.split('にして')[0] if 'にして' in text else 'kid friendly'}})
     result = await run_plan_day(args, turn_of(shown, weather, text, 'en' if text.startswith('Make') else 'ja'))
     assert result.plan_state.conditions.youngest.value == 'none'
+
+
+@pytest.mark.parametrize('text', ['Please put lunch in a bento box', 'I will bring a bento', 'Let us have a packed lunch', 'Lunch box for the day please'])
+def test_english_bento_is_a_packed_lunch(text):
+    from edit8_support import turn_of
+
+    from app.usecases.planning.read.edit_request import ops_from_text
+    shown, weather = base_plan('en')
+    ops = ops_from_text(text, turn_of(shown, weather, text, 'en'))
+    assert [(o.op, o.target) for o in ops] == [('set_lunch', 'packed')]
