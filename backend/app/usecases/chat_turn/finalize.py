@@ -344,8 +344,9 @@ async def clean_final_text(run: AgentRun, body: FinalBody) -> Staged:
         cleaned = drop_scope_intake(cleaned, lang)
     cleaned = preserve_answer_body(cleaned, drop_repeated_confirmation(cleaned, assistant_texts(ctx.previous_messages)))
     cleaned = keep_first_question(cleaned, lang) if not plan_mode else cleaned
-    if not plan_mode:
-        # 計画54：直前の返事と同じ文（モデルが真似た口癖・同じ添え書き）を落とす。全部落ちるなら元のまま
+    if not plan_mode and not set(run.tools_used) & SEARCH_TOOL_NAMES:
+        # 計画54：直前の返事と同じ文（モデルが真似た口癖・同じ添え書き）を落とす。全部落ちるなら元のまま。
+        # 検索して答えたターンは落とさない（聞き直しで、前と同じ事実の文まで落ちて「確認できません」だけが残った）
         cleaned = preserve_answer_body(cleaned, drop_consecutive_repeats(cleaned, turn.prev_assistant) or cleaned)
     if not plan_mode and not ctx.talk and current.strip() and not has_answer_body(cleaned):
         cleaned = current if has_answer_body(current) else ("I could not confirm this in the available materials." if lang == EN else "手元の資料では確認できませんでした。")
