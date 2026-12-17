@@ -11,7 +11,6 @@ from time import monotonic
 
 from app.core.errors import ChokaiError
 
-
 _user_locks: weakref.WeakValueDictionary[int, asyncio.Lock] = weakref.WeakValueDictionary()  # 使われなくなった鍵は自動で消える
 
 
