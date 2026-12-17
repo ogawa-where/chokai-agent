@@ -71,7 +71,7 @@ def base_chat_plan_text(payload, turn, settings):
         if reply_key(text) and reply_key(text) == reply_key(_plain(turn.prev_assistant or '')):
             text = ('As before, ' + text[:1].lower() + text[1:]) if turn.lang == 'en' else 'さきほどと同じで、' + text
         return text
-    if payload.status == 'ok':
+    if payload.status == 'ok' and not (changed and payload.edit_result):  # 行程を変えた直しの返答は事実なので、前と同じ文でも言い換えない
         # 計画71：行程が無い（組めなかった・聞き返し）ときに「行程はこのままです」と言わない
         text = distinct_plan_reply(text, getattr(turn, 'recent_assistant', []), turn.lang, changed=changed)
     if before is not None and before.status == 'ok' and payload.status == 'ok':
