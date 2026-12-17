@@ -50,16 +50,18 @@ async def accept_date(ctx: TurnContext) -> AsyncIterator[dict]:
     turn = ctx.turn
     shown = turn.plan_payload
     question = shown.question if shown else None
-    if shown is None or shown.status != 'need_date' or question is None or question.key != 'visit_date' or len(question.options) != 1 or short_reply(turn.user_text) not in YES:
+    dates = [o for o in question.options if o.action.kind == 'set_condition'] if question else []
+    if shown is None or shown.status not in ('need_date', 'ok') or question is None or question.key != 'visit_date' or len(dates) != 1 or short_reply(turn.user_text) not in YES:
         return
     if not turn.prev_assistant:
         turn.prev_assistant = next(iter(reversed(assistant_texts(ctx.messages))), '')
-    if turn.prev_assistant and question.text.strip() not in turn.prev_assistant:
+    asked = (question.text or shown.change_note or '').strip()  # 表示中のプランへの問いは文を change_note に持つ
+    if turn.prev_assistant and asked not in turn.prev_assistant:
         return
     if turn.weather is None:
         turn.weather = await jma_client.fetch_weather_context(settings=ctx.settings)
     data = get_planning_data(ctx.settings)
-    payload = attach_dismissed(plan(shown.plan_state.model_copy(deep=True), turn.now or datetime.now(JST), turn.weather, question.options[0].action, data=data, lang=turn.lang), data, turn.lang)
+    payload = attach_dismissed(plan(shown.plan_state.model_copy(deep=True), turn.now or datetime.now(JST), turn.weather, dates[0].action, data=data, lang=turn.lang), data, turn.lang)
     turn.payloads.append(payload)
     yield {'event': 'plan', 'data': plan_event_data(payload)}
     yield sse_event('token', TokenEvent(text=chat_plan_text(payload, turn, ctx.settings)))
