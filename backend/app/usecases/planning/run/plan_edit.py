@@ -1393,7 +1393,7 @@ def _proposal_for(run: _EditRun, activity, single_fewer: bool) -> _Proposal | No
                 candidate = run_edit(spec, shown.plan_state, shown, now, weather, data, lang).payload
     if not activities(candidate) or not edit_satisfied(spec, shown, candidate, data):
         return None
-    if run.wants_more and not run.consent and candidate.return_leg and _after_sunset(minutes(candidate.return_leg.time), trial, now, weather, data):  # 「もっと」は、日の入りより後へ延ばす案を出さない
+    if any(o.op == 'more' for o in run.ops) and not any(o.kind or o.target for o in run.ops) and not run.consent and candidate.return_leg and _after_sunset(minutes(candidate.return_leg.time), trial, now, weather, data):  # 「もっと」は、日の入りより後へ延ばす案を出さない
         return None
     name = title(activities(candidate)[activity.id], data, lang)
     duration = required_minutes(activity)
@@ -1994,7 +1994,7 @@ def _extension_offer(spec, state, shown, st, now, weather, data, lang, already, 
     candidate = engine.plan(trial, now, weather, data=data, lang=lang)
     if spec.op in ('add', 'add_one', 'move', 'extend') and edit_satisfied(trial_spec, shown, candidate, data) and candidate.return_leg:
         until = ((minutes(candidate.return_leg.time)+9)//10)*10
-        if spec.op == 'add_one' and not evening_ok and _after_sunset(until, trial, now, weather, data):  # 頼まれていない「もう1つ」は、日の入りより後へ延ばす案を出さない
+        if spec.op == 'add_one' and not spec.tags and not evening_ok and _after_sunset(until, trial, now, weather, data):  # 頼まれていない「もう1つ」は、日の入りより後へ延ばす案を出さない
             return ''
         trial.day.evening_until = until
         trial.conditions.end_time.value = until
@@ -2070,11 +2070,11 @@ def _restore_offers(spec, state, shown, now, weather, data, lang, old, options) 
 
 
 def run_edit(spec, state, shown, now, weather, data, lang='ja', *, evening_ok=True):
-    if spec.op == 'lunch' or (spec.op == 'remove' and spec.target):
-        # 計画52：従来のボタン適用側からも昼食の操作を再生する。外す操作も文の「外して」と同じ経路にする（外した空きに体験を足さない）。
+    if spec.op == 'lunch':
+        # 計画52：従来のボタン適用側からも昼食の操作を再生する。
         from app.usecases.planning.run.plan_edit import run_plan_edit
         turn = PlanTurn(plan_payload=shown, plan_state=state, now=now, weather=weather, lang=lang)
-        run_plan_edit([PlanEditOp(op='set_lunch' if spec.op == 'lunch' else 'remove', target=spec.target)], turn)
+        run_plan_edit([PlanEditOp(op='set_lunch', target=spec.target)], turn)
         return turn.edit
     old = activities(shown)
     already = spec.op == 'add' and spec.target in old
