@@ -31,28 +31,28 @@ def _of_kind(word: str, ids: list[str], data) -> list[str]:
     return kind_filter(word, ids, data)
 
 
-def _same_kind_slots(ctx: TurnContext) -> tuple[re.Match | None, list]:
-    """発話の「この◯◯」と、プランの中のその種類の体験のコマ（同じ体験は1つに数える）。"""
+def _same_kind_slots(ctx: TurnContext) -> tuple[tuple[str, str], list]:
+    """発話の「この◯◯」（その句と種類の語）と、プランの中のその種類の体験のコマ（同じ体験は1つに数える）。"""
     turn = ctx.turn
     shown = turn.plan_payload
     if not shown or shown.status != 'ok' or turn.lang != 'ja':
-        return None, []
+        return ('', ''), []
     text = turn.user_text
     match = _DEICTIC.search(text)
     if not match or not _ASKING.search(text) or explicit_operation(text):
-        return None, []
+        return ('', ''), []
     data = get_planning_data(ctx.settings)
     slots = {s.activity_id: s for s in shown.slots if s.kind == 'activity' and s.activity_id in data.activities}
     hits = _of_kind(match.group(1), list(slots), data)
-    return match, [slots[i] for i in hits]
+    return (match.group(0), match.group(1)), [slots[i] for i in hits]
 
 
 async def resolve_plan_kind(ctx: TurnContext) -> AsyncIterator[dict]:
     """1つなら名前に置き換えて次の段へ。複数ならどれかを聞き返す（ターンが終わる）。"""
-    match, slots = _same_kind_slots(ctx)
+    (phrase, word), slots = _same_kind_slots(ctx)
     if len(slots) == 1:
-        ctx.set_user_text(ctx.turn.user_text.replace(match.group(0), slots[0].title, 1))
+        ctx.set_user_text(ctx.turn.user_text.replace(phrase, slots[0].title, 1))
     elif len(slots) > 1:
         names = '・'.join(s.title for s in slots)
-        yield sse_event('token', TokenEvent(text=f'プランに{match.group(1)}が{len(slots)}つあります（{names}）。どれのことですか？'))
+        yield sse_event('token', TokenEvent(text=f'プランに{word}が{len(slots)}つあります（{names}）。どれのことですか？'))
         yield done_event()
