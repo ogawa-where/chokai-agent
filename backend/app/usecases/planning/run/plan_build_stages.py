@@ -296,13 +296,14 @@ async def rebuild_plan(ctx: RunContext) -> PlanPayload | None:
                   and not day_shape_actions(request_text, data, prev))
     if stable and shown is not None:  # stable は表示中のプランがあるときだけ真
         applied.state.day.keep_only = [s.activity_id for s in shown.slots if s.activity_id]
-    if shown is not None and shown.status == 'ok':
+    shown_with_plan = shown is not None and shown.status == 'ok' and bool(shown.slots)
+    if shown_with_plan:
         applied.state.prompted_time = True  # プランが出ているあいだは、日付を変えても出発時刻を聞き返してプランを消さない
     if weather is not None:
         payload = attach_dismissed(plan(applied.state, now, weather, data=data, lang=lang), data, lang)
     else:
         payload = await build_plan(applied.state, now=now, settings=s, lang=lang)
-    if shown is not None and shown.status == 'ok' and payload.status in ('day_over', 'need_question', 'need_date') and not payload.slots:
+    if shown is not None and shown_with_plan and payload.status in ('day_over', 'need_question', 'need_date') and not payload.slots:
         # 今日の時間切れ・閉じた出発地の聞き返しも、プランは消さずに問いだけ出す
         asked = edit_asks.keep_shown_and_ask(turn, shown, payload)
         turn.payloads.append(asked)
