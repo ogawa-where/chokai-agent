@@ -147,7 +147,8 @@ _NO_LUNCH = re.compile(
 # お昼の枠を入れる（戻す）言い方
 _ADD_LUNCH = re.compile(
     r'(?:お昼|昼食|昼ご飯|昼ごはん|ランチ)(?:は|を|も)?\s*(?:入れ(?:て|たい)|追加|付けて|つけて|足して|欲しい|ほしい|あり(?:で|に)|戻して)'
-    r'|\b(?:add|include|put\s+in|put\s+back|restore|bring\s+back)\s+(?:a\s+|the\s+)?lunch\b')
+    r'|\b(?:add|include|put\s+in|put\s+back|restore|bring\s+back)\s+(?:a\s+|the\s+)?lunch\b'
+    r'|\b(?:put|bring|add)\s+(?:a\s+|the\s+)?lunch\s+back\b')
 
 
 _CONTINUE = object()  # 段が結果を返さずに次の段へ進むときの印（None も正当な結果なので別に持つ）
