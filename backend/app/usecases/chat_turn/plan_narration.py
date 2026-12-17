@@ -69,7 +69,7 @@ def base_chat_plan_text(payload, turn, settings):
     if payload.question is not None and payload.question.kind == 'edit':
         # 計画54：延ばす・替えるの案（ボタン）を添えた返事は、同じ文でも消さない（案の説明が要る）。
         # 直前と同じなら「さきほどと同じで、」と前置きして、同じ返事の繰り返しに見えないようにする
-        if reply_key(text) and reply_key(text) == reply_key(_plain(turn.prev_assistant or '')):
+        if getattr(payload.question, 'key', None) != 'wish' and reply_key(text) and reply_key(text) == reply_key(_plain(turn.prev_assistant or '')):  # 候補を挙げる聞き返しは、二巡目も同じ文のまま
             text = ('As before, ' + text[:1].lower() + text[1:]) if turn.lang == 'en' else 'さきほどと同じで、' + text
         return text
     if payload.status == 'ok' and not (changed and payload.edit_result):  # 行程を変えた直しの返答は事実なので、前と同じ文でも言い換えない
@@ -89,11 +89,12 @@ def raw_chat_plan_text(payload, turn, settings):
         before = turn.plan_payload
         changed = bool(before and (before.date != payload.date or before.slots != payload.slots))
         return distinct_plan_reply(text, getattr(turn, 'recent_assistant', []) or [previous], lang, changed=changed)
-    stale = bool(turn.plan_payload is not None and turn.plan_payload.edit_result == payload.edit_result)
+    asking = getattr(payload.question, 'key', None) == 'wish'  # 同じ聞き返しの二巡目も、候補を挙げる文をそのまま返す
+    stale = bool(turn.plan_payload is not None and turn.plan_payload.edit_result == payload.edit_result and not asking)
     if payload.status == 'ok' and payload.edit_result and payload.edit_result.get('reply') and not stale:
         # 計画54：前のターンの直しの記録が残ったままのプラン（組み直さずに返った）では、前の返事を繰り返さない
         said = strip_change_log(payload.edit_result['reply'], turn.lang) or payload.edit_result['reply']
-        if turn.plan_payload is not None and turn.plan_payload.slots != payload.slots:
+        if asking or (turn.plan_payload is not None and turn.plan_payload.slots != payload.slots):
             return said  # 行程を変えた直しの返答は事実なので、前と同じ文でも「プランを更新しました」に言い換えない（外す→戻す→また外す）
         return distinct_edit_reply(said, turn.prev_assistant, turn.lang)
     before = turn.plan_payload

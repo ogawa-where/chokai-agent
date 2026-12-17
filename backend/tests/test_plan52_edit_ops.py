@@ -151,10 +151,15 @@ def test_lunch_search_and_alternative_replay():
     assert any(s.lunch and s.lunch.spot_id for s in p.slots)
     assert 'お昼を' in p.change_note
     assert p.question
-    choice = EditSpec.loads(p.question.options[0].action.value)
-    assert len(choice.dumps()) <= 200
-    replay = run_edit(choice, p.plan_state, p, NOW, t.weather, D)
+    current = next(s.lunch.spot_id for s in p.slots if s.lunch and s.lunch.spot_id)
+    specs = [EditSpec.loads(o.action.value) for o in p.question.options]
+    assert all(len(spec.dumps()) <= 200 for spec in specs)
+    alternative = next(spec for spec in specs if spec.target != current)
+    replay = run_edit(alternative, p.plan_state, p, NOW, t.weather, D)
     assert replay.payload.question
+    # いまのお昼と同じ場所の案を押しても、組み直さず「もうその予定です」と言う
+    same = run_edit(next(spec for spec in specs if spec.target == current), p.plan_state, p, NOW, t.weather, D)
+    assert 'もう' in same.payload.change_note and not same.payload.question
 
 
 def test_no_lunch_and_repeat(monkeypatch):
@@ -222,7 +227,7 @@ def test_no_usable_ops_do_not_rebuild_or_change_the_plan():
     p = run_plan_edit([], t)
     assert p.slots == before.slots
     assert p.plan_state.conditions == before.plan_state.conditions
-    assert not p.edit_result['changed'] and p.question
+    assert not p.edit_result['changed'] and not p.question and 'どこを変えたいですか' in p.change_note  # 無関係な体験を外す案は出さず、どこを変えたいかを聞く
 
 
 def test_repeated_reduction_does_not_pin_automatically_retained_stops():
