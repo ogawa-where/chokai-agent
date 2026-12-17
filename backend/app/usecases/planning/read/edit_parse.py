@@ -252,15 +252,14 @@ _EN_KIND_JA = {'waterfall': '滝', 'lake': '湖', 'sea': '海', 'coast': '海', 
 
 
 def narrow_to_kind(t: str, tags: Sequence[InterestTag], ids: list[str], data) -> list[str]:
-    """種類の語（海・神社…）が文にあるとき、そのタグの体験は語に当たるものだけ（入れる側の規則 kind_words と同じ。水のタグだけの丸池様を「海」で外さない）。
-    語のタグでない別の種類（「海と温泉」の温泉）はそのまま。"""
+    """種類の語（海・神社…）が文にあって、ids にその語に当たる体験（kind_words の規則）が1つも無いとき、そのタグだけで当たる体験
+    （水のタグだけの丸池様を「海」で）を除く。語のタグでない別の種類（「海と温泉」の温泉）は残す。語に当たるものがあれば何も変えない。"""
     word = said_kind(t)
     entry = kind_entry(word) if word else None
-    if entry is None:
+    if entry is None or kind_filter(word or '', ids, data):
         return ids
-    hit = set(kind_filter(word or '', ids, data))
     others = [x for x in tags if x != entry[0]]
-    return [aid for aid in ids if aid in hit or (others and _matches(data.activities[aid], others))]
+    return [aid for aid in ids if others and _matches(data.activities[aid], others)]
 
 
 def _narrow_by_kind_word(same: list[str], tags: Sequence[InterestTag], t: str, data) -> list[str]:
