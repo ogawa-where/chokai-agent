@@ -142,11 +142,12 @@ def test_a_question_about_the_plan_itself_gets_no_knowledge_card(question, lang,
 
 @pytest.mark.parametrize('lang,heading', [('ja', '雨の前提で見直し'), ('en', 'Checked for rain')])
 def test_an_unchanged_rain_check_has_a_short_heading_not_a_cut_sentence(lang, heading):
-    from edit5_support import NOW, shown_plan
+    from edit5_support import NOW
+    from test_rain_rebuild_note import CHOSEN, _shown
 
     from app.catalog.activity_store import get_planning_data
     from app.usecases.planning.run.engine import rebuild_for_direction
-    shown, weather = shown_plan(lang)
+    shown, weather = _shown(CHOSEN, lang)
     result = rebuild_for_direction(shown, 'rain', NOW, weather, get_planning_data(), lang)
     assert [s.activity_id for s in result.slots] == [s.activity_id for s in shown.slots]
     assert result.proposal_note == heading
