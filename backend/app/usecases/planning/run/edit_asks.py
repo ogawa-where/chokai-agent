@@ -143,6 +143,10 @@ def lunch_place_reply(turn: PlanTurn, data, settings=None) -> PlanPayload | None
 _LEAVE = re.compile(r"\bleave\s+(?:the\s+|it\b|them\b|that\b|this\b)|\bkeep\s+(?:the\s+)?[\w\s-]+?\s+as\s+(?:it\s+is|is)\b|(?:そのまま|このまま)で(?:いい|よい|大丈夫)")
 
 
+# 外すかを聞かれた直後の、名前を言わない「そのままでいい」「leave it」
+_LEAVE_BARE = re.compile(r"(?:please\s+)?(?:just\s+)?(?:leave|keep)\s+(?:it|that|them)(?:\s+as\s+(?:it\s+is|is))?|(?:そのまま|このまま)で(?:いい|よい|大丈夫)(?:です|よ|です?よ)?")
+
+
 def keep_as_is(turn: PlanTurn, data) -> PlanPayload | None:
     """「温泉は外さなくていいよ」「leave the hot spring as it is」は、何も変えず、そのままにすると返す（外す案を勧めない）。
     ほかの操作（時刻や足す依頼）が一緒に言われているときは対象にしない。"""
@@ -150,7 +154,9 @@ def keep_as_is(turn: PlanTurn, data) -> PlanPayload | None:
     text = unicodedata.normalize('NFKC', turn.user_text).casefold()
     if shown is None or shown.status != 'ok' or turn.ask_only or re.search(r'[?？]|迷|かどうか|か[なね]?[。.!！]*$|でしょうか|\bwhether\b', text):
         return None
-    if not (negated_removal(text) or (_LEAVE.search(text) and _consulted(text, shown, data, turn.lang) is not None)):
+    pending = shown.question is not None and shown.question.kind == 'edit'
+    bare = pending and _LEAVE_BARE.fullmatch(text.strip(' .!。！'))
+    if not (negated_removal(text) or bare or (_LEAVE.search(text) and _consulted(text, shown, data, turn.lang) is not None)):
         return None
     if ops_from_text(turn.user_text, turn):
         return None
