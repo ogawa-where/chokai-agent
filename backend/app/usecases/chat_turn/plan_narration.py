@@ -71,7 +71,7 @@ def base_chat_plan_text(payload, turn, settings):
         if reply_key(text) and reply_key(text) == reply_key(_plain(turn.prev_assistant or '')):
             text = ('As before, ' + text[:1].lower() + text[1:]) if turn.lang == 'en' else 'さきほどと同じで、' + text
         return text
-    if payload.status == 'ok':
+    if payload.status == 'ok' and not (changed and payload.edit_result):  # 行程を変えた直しの返答は事実なので、前と同じ文でも言い換えない
         # 計画71：行程が無い（組めなかった・聞き返し）ときに「行程はこのままです」と言わない
         text = distinct_plan_reply(text, getattr(turn, 'recent_assistant', []), turn.lang, changed=changed)
     if before is not None and before.status == 'ok' and payload.status == 'ok':
@@ -91,7 +91,10 @@ def raw_chat_plan_text(payload, turn, settings):
     stale = bool(turn.plan_payload is not None and turn.plan_payload.edit_result == payload.edit_result)
     if payload.status == 'ok' and payload.edit_result and payload.edit_result.get('reply') and not stale:
         # 計画54：前のターンの直しの記録が残ったままのプラン（組み直さずに返った）では、前の返事を繰り返さない
-        return distinct_edit_reply(strip_change_log(payload.edit_result['reply'], turn.lang) or payload.edit_result['reply'], turn.prev_assistant, turn.lang)
+        said = strip_change_log(payload.edit_result['reply'], turn.lang) or payload.edit_result['reply']
+        if turn.plan_payload is not None and turn.plan_payload.slots != payload.slots:
+            return said  # 行程を変えた直しの返答は事実なので、前と同じ文でも「プランを更新しました」に言い換えない（外す→戻す→また外す）
+        return distinct_edit_reply(said, turn.prev_assistant, turn.lang)
     before = turn.plan_payload
     if (before and before.status == payload.status == 'ok'
             and before.date == payload.date
