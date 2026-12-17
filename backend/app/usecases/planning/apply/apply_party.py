@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from app.usecases.i18n import t as tr
 from app.usecases.planning.apply.args_context import ApplyContext, logger
 from app.usecases.planning.core.plan_context import active as intake_active
 from app.usecases.planning.read.condition_mentions import (
@@ -19,7 +20,7 @@ from app.usecases.planning.read.condition_mentions import (
     safety_mentions,
 )
 from app.usecases.planning.read.matching import evidence_ok, grade_specific
-from app.usecases.planning.read.party_roster import party_restated, roster_total
+from app.usecases.planning.read.party_roster import party_restated, party_talk, restated_party, roster_total
 from app.usecases.text import nfkc
 
 
@@ -39,6 +40,9 @@ def apply_safety_mentions(ctx: ApplyContext) -> None:
             continue
         if key == "party_size" and party_restated(user_text):
             out.dropped.append(f"party_size:restated:{arg.evidence}")
+            continue
+        if key == "youngest" and party_restated(user_text) and not grade_specific(arg.evidence):
+            out.dropped.append(f"youngest:restated:{arg.evidence}")  # 言い直しの「子ども」から学年を推測しない
             continue
         # 計画67：子どもの人数から大人の人数をモデルが補わないよう、明示の人数だけ受ける。
         if key == "party_size" and re.search(r"子ども|子供|子連れ|\b(?:kids?|children|son|daughter)\b", user_text, re.I):
@@ -77,7 +81,15 @@ def party_size_from_text(ctx: ApplyContext) -> None:
     """聞き取りの途中は、人数の言い方（夫婦・一人・N of us）から人数を読む。"""
     state, user_text = ctx.state, ctx.user_text
     act = ctx.act
-    if party_restated(user_text):  # 「大人2人、いや3人」のどちらの数かは決めない
+    if party_restated(user_text):
+        # 言い直しのあとの人数が決められるときだけ採る。決められない（「大人2人子ども2人、いや大人3人」）ときは変えずに聞き直す
+        fixed = restated_party(user_text)
+        if fixed and 1 <= fixed[0] <= 50:
+            act("party_size", fixed[0])
+            if fixed[1] is not None:
+                ctx.out.state.child_count = fixed[1]
+        elif party_talk(user_text):
+            ctx.out.hints.append(tr("answer.party_restated", ctx.lang))
         return
     if intake_active(state):
         count = re.search(r"(?:大人)?(\d+)人|\b(\d+) (?:adults?|people)\b",
@@ -147,6 +159,8 @@ def children_from_text(ctx: ApplyContext) -> None:
         child_guess = ("junior_high_plus" if "中学" in word or "高校" in word
                        else "preschool" if re.search(r"幼|園|赤ちゃん|乳児|未就学", word)
                        else "elementary_low")
+    if party_restated(user_text):
+        child_guess = None  # 言い直しの発話の「子ども」から学年を推測しない
     # 計画61：年齢・学年の明示はモデルの引数がなくても確定する。
     ages = []
     for age in re.finditer(r"(?<!\d)(\d{1,2})(?:歳|才|さい)|(?:中学(?:校)?|高校|高等学校)(?:[1-3一二三]年生|生)|(?:小学校|小学|小)?([1-6一二三四五六])年生|小([1-6一二三四五六])|年[少中長]", t_ja):
