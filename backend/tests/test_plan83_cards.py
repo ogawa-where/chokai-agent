@@ -219,3 +219,37 @@ def test_cards_for_a_month_question_use_that_month_not_today():
 def test_a_one_day_period_is_written_as_one_date():
     from app.usecases.answer_cards import _season
     assert _season(get_planning_data().activities["ACT-0204"], "ja") == "3月8日・3月29日"
+
+
+def test_card_season_is_the_window_that_covers_the_day_not_every_season():
+    """矢島スキー場の期間は、訪問日に掛かる窓 1 つ（昨季と今季を並べない）。"""
+    data = get_planning_data()
+    text = '鳥海高原矢島スキー場は滑れます。'
+    [card] = activity_cards(text, None, 'ja', data, date(2026, 12, 26))
+    assert card['season'] == '12月18日〜3月22日'
+    [card] = activity_cards(text, None, 'en', data, date(2026, 12, 26))
+    assert card['season'] == 'Dec 18 – Mar 22'
+
+
+class _ShownOn:
+    """表示中のプラン（訪問日だけ）。"""
+    slots: list = []
+
+    def __init__(self, day):
+        self.date = day
+
+
+def test_card_for_another_month_has_no_add_button_when_the_plan_day_is_out_of_season():
+    """12/26 のプランがあるときの「10月の見どころは？」: 10月の体験のカードは出すが、冬のプランには入れられない。"""
+    hike = "象潟口（鉾立）から鳥海山・新山 日帰り登山"  # 例年 7/1〜10/10
+    text = f"{hike}がおすすめです。"
+    now = datetime(2026, 12, 17, 12, tzinfo=JST)
+    turn = PlanTurn(user_text="10月の見どころは？", now=now)
+    [card] = turn_cards(turn, text, _ShownOn('2026-12-26'), "ja", planned=False)
+    assert card['title'] == hike and card['action'] is None and card['season'] == '7月1日〜10月10日'
+    # プランの日にも季節内なら、これまでどおりボタンが付く
+    [card] = turn_cards(turn, text, _ShownOn('2027-09-20'), "ja", planned=False)
+    assert card['action'] is not None
+    # プランの日が決まっていない（表示中のプランが無い）ときも、これまでどおり
+    [card] = turn_cards(turn, text, None, "ja", planned=False)
+    assert card['action'] is not None
