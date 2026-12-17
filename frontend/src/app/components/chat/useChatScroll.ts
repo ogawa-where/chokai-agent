@@ -1,6 +1,6 @@
 // 会話ログのスクロール制御：発話のアンカーと末尾スペーサー（useLatestUserAnchor）、重なる入力欄の実高さの測定、
 // 最下部ボタンの表示判定、プランの先頭の表示。
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import {
   CHAT_ANCHOR_TOP_OFFSET as TOP_OFFSET,
@@ -33,7 +33,7 @@ interface Options {
 
 export function useChatScroll(options: Options) {
   const { anchor, messages, pending, desktopEmptyLayout, plan, revealRequest, revealing } = options;
-  const { scrollContainerRef, hasSubmittedRef, revealPlanRef } = anchor;
+  const { scrollContainerRef, hasSubmittedRef, revealPlanRef, restoreScrollRef } = anchor;
   const [tailSpacerHeight, setTailSpacerHeight] = useState(0);
   const latestUserRef = useRef<HTMLDivElement>(null);
   const planBlockRef = useRef<HTMLDivElement>(null);
@@ -47,6 +47,21 @@ export function useChatScroll(options: Options) {
   // 分割前と同じ順（アンカーが動かしたあとに最下部ボタンを測る）。レイアウト効果は宣言の順に走る。
   useLatestUserAnchor({ ...options, latestUserRef, bottomRef, composerInset, tailSpacerHeight, setTailSpacerHeight, viewportEpoch });
   const showScrollBottom = useScrollBottomVisible(scrollContainerRef, { messages, pending, tailSpacerHeight, relayoutKey: desktopEmptyLayout });
+
+  // 過去の会話を開いた直後（読み込み・再読み込み）は、最後の発話をヘッダーの下に合わせる。
+  // 最下部より下になるときは最下部で止まる。先頭（最初の発話）に着地して最新のプランや答えが画面外になるのを防ぐ。
+  // 送信後の追従（useLatestUserAnchor）とは別で、読み込みの 1 回だけ。
+  useLayoutEffect(() => {
+    if (!restoreScrollRef.current || messages.length === 0) return;
+    const box = scrollContainerRef.current;
+    if (!box) return;
+    restoreScrollRef.current = false;
+    const users = box.querySelectorAll<HTMLElement>('[data-testid="chat-message-user"]');
+    const latest = users[users.length - 1];
+    const max = Math.max(0, box.scrollHeight - box.clientHeight);
+    const dest = latest ? box.scrollTop + latest.getBoundingClientRect().top - box.getBoundingClientRect().top - TOP_OFFSET : max;
+    box.scrollTop = Math.max(0, Math.min(max, dest));
+  }, [messages, plan, restoreScrollRef, scrollContainerRef]);
 
   // プランの操作で足した行の後ろへ移ったプランの先頭を、画面の下に隠れているときだけ見える位置まで送る。
   useEffect(() => {
