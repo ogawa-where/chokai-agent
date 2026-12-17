@@ -15,6 +15,8 @@ export function useChatAnchor() {
   // 最新メッセージの後ろへ移動したプランの先頭をヘッダー下へ表示する。
   const revealPlanRef = useRef(false);
   const freeAnswerAnchorRef = useRef(false);
+  // 過去の会話を読み込んだ直後に、最新の発話の位置へ一度だけ送る旗（useChatScroll が使う）。
+  const restoreScrollRef = useRef(false);
 
   const anchorLatestUser = () => {
     hasSubmittedRef.current = true;
@@ -30,7 +32,7 @@ export function useChatAnchor() {
   };
 
   return {
-    scrollContainerRef, hasSubmittedRef, shouldAnchorUserRef, pinnedRef, spacerAdjustRunsRef, revealPlanRef, freeAnswerAnchorRef,
+    scrollContainerRef, hasSubmittedRef, shouldAnchorUserRef, pinnedRef, spacerAdjustRunsRef, revealPlanRef, freeAnswerAnchorRef, restoreScrollRef,
     anchorLatestUser, releasePin, releasePinByKey,
   };
 }

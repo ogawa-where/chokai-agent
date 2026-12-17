@@ -42,6 +42,7 @@ export function useConversationLoader({ session, planner, anchor, io }: { sessio
         if (fellBack) showNotice("chat.conversation_missing");
         setConversationTitle(detail.conversation.title);
         setMessages(restoredMessages(detail, { offerResend: true }));
+        anchor.restoreScrollRef.current = true;
         setConversationId(detail.conversation.id);
         io.onConversation?.(detail.conversation.id);
         // plan.snapshot_id はサーバが会話の最新 snapshot の id を載せている（§5.1・M1）。

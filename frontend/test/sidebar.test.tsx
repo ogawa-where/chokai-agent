@@ -22,6 +22,9 @@ it("一覧・JSTの日付・今の会話・プランの日付と枠を表示し�
   expect(screen.getByText("昨日")).toBeInTheDocument();
   expect(screen.getByText("10/1")).toBeInTheDocument();
   expect(screen.getByText("プランあり")).toBeInTheDocument();
+  // 「今日」と「プランあり」を並べて「今日のプラン」と読ませない：区切りの点を挟む
+  const row = screen.getByText("プランあり").closest('[data-testid="sidebar-conv-row"]')!;
+  expect(row.textContent).toMatch(/今日\s*·\s*プランあり/);
   expect(screen.getAllByTestId("sidebar-conv-row")[0]).toHaveAttribute("aria-current", "true");
   expect(screen.getByText("題")).toBeInTheDocument();
   expect(screen.getByText("午前 → 午後")).toBeInTheDocument();
