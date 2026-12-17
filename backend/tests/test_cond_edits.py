@@ -190,3 +190,18 @@ async def test_past_date_of_this_month_asks_back_in_a_chat_turn_too(store, text,
     st = state(DAY, party_size=2, has_car=True, youngest="none")
     body, p = await converse(st, text, {"date_text": arg}, store=store)
     assert p["status"] == "need_date" and [c["date"] for c in p["date_chips"]] == [chip]
+
+
+@pytest.mark.parametrize("text,parsed,choices", [
+    ("October 28, 2027", date(2027, 10, 28), []),     # 年を言っていれば、今月で過ぎた月日でも言った年
+    ("Oct 28th, 2027", date(2027, 10, 28), []),
+    ("28 October 2027", date(2027, 10, 28), []),
+    ("October 28 2027", date(2027, 10, 28), []),
+    ("October 28", None, [date(2027, 10, 28)]),
+    ("October 28, 2025", None, []),                    # 過ぎた年は決めない
+])
+def test_english_month_day_with_a_year_keeps_that_year(text, parsed, choices):
+    from app.usecases.planning.core.dates import ambiguous_date_choices, parse_date_text
+    today = date(2026, 10, 30)
+    assert parse_date_text(text, today) == parsed
+    assert ambiguous_date_choices(text, today) == choices
