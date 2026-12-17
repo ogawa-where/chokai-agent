@@ -144,3 +144,49 @@ async def test_concurrent_observations_of_the_same_interest_all_count(pg_repos_c
     water = (await r.get_preferences(u.id))["interests"]["water"]
     assert water["n"] == pytest.approx(n), water
     assert water["mean"] == pytest.approx(2.0)
+
+
+async def test_plan_is_refused_while_chat_generates_in_the_same_conversation(pg_repos_committing: PgRepos):
+    """同じ会話の /chat が生成中（読んだ前提のまま保存する）の間は、/plan は何も保存せず ChatBusy で断る。別の会話なら通る。"""
+    from datetime import UTC, datetime
+
+    from app.core.settings import Settings
+    from app.schemas.plan import PlanAction
+    from app.usecases import plan_action
+    from app.usecases.chat_limit import ChatBusy, ChatLimiter, get_chat_limiter
+
+    r = pg_repos_committing
+    u = await r.create_user("busy01", "B", "ja")
+    conv, other = await r.create_conversation(u.id, "A"), await r.create_conversation(u.id, "B")
+    settings = Settings(intake_questions=False)
+    chip = PlanAction(kind="chip", chip_id="more:water")
+    limiter: ChatLimiter = get_chat_limiter(0)
+    limiter.capacity = 4
+    lease = limiter.reserve(u.id)  # /chat の生成枠（この会話を生成中）
+    try:
+        lease.conversation_id = conv.id
+        with pytest.raises(ChatBusy):
+            await plan_action.apply_plan_action(r, u, conv.id, chip, datetime.now(UTC), settings=settings)
+        assert await r.list_snapshots(conv.id) == []
+        await plan_action.apply_plan_action(r, u, other.id, chip, datetime.now(UTC), settings=settings)
+    finally:
+        lease.release()
+
+
+async def test_concurrent_plans_in_one_conversation_keep_both_changes(pg_repos_committing: PgRepos):
+    """同じ会話へ /plan が同時に 2 つ入っても、あとの snapshot が先の変更を引き継ぐ（利用者ごとの順番待ちで通る）。"""
+    from datetime import UTC, datetime
+
+    from app.core.settings import Settings
+    from app.schemas.plan import PlanAction
+    from app.usecases import plan_action
+
+    r = pg_repos_committing
+    u = await r.create_user("seq01", "Q", "ja")
+    conv = await r.create_conversation(u.id, "A")
+    settings = Settings(intake_questions=False)
+    await asyncio.gather(*(
+        plan_action.apply_plan_action(r, u, conv.id, PlanAction(kind="chip", chip_id=f"more:{tag}"), datetime.now(UTC), settings=settings)
+        for tag in ("water", "food", "snow")))
+    interests = (await r.latest_snapshot(conv.id)).payload["plan_state"]["interests"]
+    assert {"water", "food", "snow"} <= set(interests)
