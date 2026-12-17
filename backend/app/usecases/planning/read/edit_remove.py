@@ -20,11 +20,12 @@ _NEGATED = (r'(?:外さ|はずさ|抜か|省か|消さ|削ら|除か|やめ|止�
             r"(?:remove|drop|skip|take\s+out|get\s+rid\s+of|delete|leave\s+out|scratch|ditch|cut)\b")
 # 外す依頼ではない文脈（質問・仮定・ほかの人の話・否定の否定・「思ってたけど」）。弱い言い方にだけ使う
 _HEDGE = (r'[?？]|か[なね]?[。.!！]*$|かどうか|でしょうか|人も(?:いる|います)|とは言って|わけ(?:では|じゃ)(?:ない|なく)|'
-          r'たら|(?<!それ)なら|もし|場合|けど|けれど|のに|思って|(?:子ども|子供|こども|息子|娘|妻|夫|母|父|祖父|祖母|おじいちゃん|おばあちゃん|友達|友人|彼|彼女|みんな|家族)(?:は|が|も)|'
+          r'たら|(?<!それ)なら|もし|場合|けど|けれど|のに|思って|代わり|代替|代案|(?:子ども|子供|こども|息子|娘|妻|夫|母|父|祖父|祖母|おじいちゃん|おばあちゃん|友達|友人|彼|彼女|みんな|家族)(?:は|が|も)|'
           r"^(?:is|are|do(?!\s+not)|does|did|can|could|should|will|would|what|how|why|which|who|where|when)\b|"
           r'\b(?:if|when|unless|because|although|though|kids?|child(?:ren)?|wife|husband|he|she|they|people|someone|others?)\b')
 # 「外したらどうなる？」「If I skip …?」：外す言い方でも、問いの中の仮定は外す依頼ではない
 _HYPOTHETICAL = r'たら|もし|キャンセル料|どうなる|\bif\b|\bwhat\s+happens\b'
+_THIRD_PARTY = r'\b(?:people|others?|kids?|child(?:ren)?|wife|husband|he|she|they|everyone)\b'  # 「Do people skip the hot spring?」はほかの人の話
 _FILLER = (r"\b(?:i|we|let.s|i.d|rather|do|don.t|not|want|need|no|without|need\s+for|need\s+to|please|the|a|an|any|that|this|to|go|visit|see|"
            r"for|me|us|at|all|now|today|then|thanks|will|won.t)\b")
 _MEAL = r'お昼|昼食|ランチ|ご飯|ごはん|食事|\b(?:lunch|meal)\b'
@@ -44,7 +45,7 @@ def strong_removal(text: str) -> bool:
     t = _fold(text)
     if re.search(_NEGATED, t) or not re.search(_STRONG, t):
         return False
-    return not ((re.search(r'[?？]', t) and re.search(_HYPOTHETICAL, t)) or re.match(r'\s*(?:what\s+)?if\b', t))  # 節に分けられると「？」が離れるので、if で始まる節も仮定
+    return not ((re.search(r'[?？]', t) and re.search(_HYPOTHETICAL + '|' + _THIRD_PARTY, t)) or re.match(r'\s*(?:what\s+)?if\b', t))  # 節に分けられると「？」が離れるので、if で始まる節も仮定
 
 
 def leftover_words(text: str, known: set[str]) -> list[str]:

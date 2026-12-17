@@ -22,6 +22,7 @@ NOT_AN_EDIT = [
     ('ja', '雨はいらないなあ'), ('ja', '予約はいらないですか'), ('ja', '駐車場代はいらない？'), ('en', 'no problem'), ('en', 'no rush'),
     ('en', 'no walking too long'), ('en', 'no stairs'),
     # 残す
+    ('ja', '温泉の代わりはいらない'), ('en', 'Do people skip the hot spring?'), ('en', "I don't want to skip the hot spring"), ('en', 'Please don\'t remove anything'),
     ('ja', '温泉は残して'), ('ja', '温泉は残しておいて'), ('en', 'keep the hot spring'), ('en', 'Please keep the hot spring in'), ('en', 'actually keep the hot spring'),
     # 戻すが別の意味
     ('ja', '時間を元に戻して'), ('ja', '人数は3人に戻して'), ('en', 'get back by 5'), ('en', 'I want to be back by 5'), ('ja', '戻って来るのは何時？'),
