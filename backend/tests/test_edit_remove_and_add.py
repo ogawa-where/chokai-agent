@@ -39,3 +39,21 @@ def test_removing_again_after_putting_back_says_what_was_done(lang, remove, back
     assert again.change_note == first.change_note
     assert 'ACT-1001' in acts(run(back, lang, again, weather)[1])
     assert '選び直す間' not in restored.change_note and 'stays while you choose' not in restored.change_note
+
+
+@pytest.mark.parametrize('lang,remove,back', [('ja', '温泉を外して', '温泉を戻して'), ('en', 'remove the hot spring', 'put the hot spring back')])
+def test_the_chat_text_of_a_repeated_removal_is_the_real_reply(lang, remove, back):
+    """会話に出す文も、前と同じ文だからと「プランを更新しました」に変えない（行程が変わったので）。"""
+    from edit5_support import turn_for
+
+    from app.usecases.chat_turn.plan_narration import raw_chat_plan_text
+    shown, weather = shown_plan(lang)
+    _, first, _ = run(remove, lang, shown, weather)
+    _, restored, _ = run(back, lang, first, weather)
+    turn = turn_for(restored, weather, remove, lang)
+    turn.prev_assistant = first.change_note
+    turn.recent_assistant = [first.change_note]
+    _, again, _ = run(remove, lang, restored, weather)
+    text = raw_chat_plan_text(again, turn, None)
+    assert text == again.edit_result['reply'] and 'ACT-1001' not in acts(again)
+    assert text not in ('プランを更新しました。', 'I updated the plan.')
