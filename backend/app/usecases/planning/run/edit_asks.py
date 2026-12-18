@@ -10,13 +10,14 @@ from datetime import datetime
 from app.schemas.plan import PlanAction, PlanPayload, Question, QuestionOption
 from app.schemas.weather import WeatherContext
 from app.usecases.i18n import t
-from app.usecases.planning.core.dates import JST, date_choice_question, md_label
+from app.usecases.planning.core.dates import JST, LUNCH_TIME, date_choice_question, md_label, parse_time_text, sun_times
 from app.usecases.planning.core.gates import evaluate
 from app.usecases.planning.core.plan_context import PlanContext
 from app.usecases.planning.core.plan_view import activities, title
 from app.usecases.planning.core.scoring import base_score, weighted
 from app.usecases.planning.core.travel import travel_minutes
 from app.usecases.planning.core.turn_args import EditSpec, PlanTurn
+from app.usecases.planning.read.condition_mentions import DAY_TRIP_ONLY
 from app.usecases.planning.read.edit_parse import mentioned_tags, mentions, narrow_to_kind, removal_requested
 from app.usecases.planning.read.edit_remove import consulting_removal, negated_removal
 from app.usecases.planning.read.edit_request import UNAIMED_HINT, ops_from_text
@@ -251,6 +252,30 @@ def keep_as_is(turn: PlanTurn, data) -> PlanPayload | None:
     if ops_from_text(turn.user_text, turn):
         return None
     return _unchanged(turn, shown, t('edit.keep_as_is', turn.lang))
+
+
+def lunch_time_unsupported(turn: PlanTurn) -> PlanPayload | None:
+    """「お昼を12時にして」は、お昼の時刻の指定。お昼の時刻は行程に合わせて決まり、指定できないと言う（出発の時刻にしない）。"""
+    shown = _shown_ok(turn)
+    if shown is None or not LUNCH_TIME.search(unicodedata.normalize('NFKC', turn.user_text).lower()) or re.search(r'[?？]', turn.user_text):
+        return None
+    if shown.date is not None and parse_time_text(turn.user_text, sun_times(shown.date)):  # 出発・終了の時刻も言っているときは、そちらの直しに任せる
+        return None
+    return _unchanged(turn, shown, t('edit.lunch_time_fixed', turn.lang))
+
+
+def overnight_declined(turn: PlanTurn) -> PlanPayload | None:
+    """「2泊3日にしたい」「泊まりで行きたい」は、日帰りだけだと言う（日付や体験の頼みとして読まない）。プランは変えない。
+    ほかの直しも一緒に言われた文、泊まっている前提（「ホテルから」）、問いは対象にしない。"""
+    shown = _shown_ok(turn)
+    text = unicodedata.normalize('NFKC', turn.user_text).lower()
+    if (shown is None or not DAY_TRIP_ONLY.search(text) or re.search(r'[?？]', text)
+            or re.search(r'泊まってる|泊まっている|ホテルから|旅館から|staying at|from (?:the |my )?(?:hotel|inn)', text)):
+        return None
+    ops = ops_from_text(turn.user_text, turn)
+    if ops and not all(o.op == 'add' for o in ops):  # ほかの直し（時刻・外す）も言っていれば、そちらを直す。「1泊2日で行きたい」が拾う宿泊の体験の追加は、日帰りだけと断る側
+        return None
+    return _unchanged(turn, shown, t('answer.day_trip_only', turn.lang))
 
 
 MAX_CHECKED = 14  # 代わりの候補として、組み直して確かめる体験の数
