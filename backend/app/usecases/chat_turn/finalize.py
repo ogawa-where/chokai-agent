@@ -43,6 +43,7 @@ from app.usecases.conversation_memory import (
     drop_consecutive_repeats,
     drop_option_bullets,
     drop_pending_prompt,
+    drop_plan_claims,
     drop_repeated_confirmation,
     drop_scope_intake,
     strip_history_markers,
@@ -343,6 +344,9 @@ async def clean_final_text(run: AgentRun, body: FinalBody) -> Staged:
         cleaned = preserve_answer_body(cleaned, drop_option_bullets(cleaned, shown))  # ボタンの選択肢を本文でも箇条書きにして二重に出さない
         if question(turn.user_text) and not condition_change(turn.user_text):
             cleaned = drop_pending_prompt(cleaned, shown, lang)
+    if (not plan_mode and not (turn.latest and turn.latest.status == 'ok')
+            and not (shown and shown.status == 'ok') and not (turn.plan_payload and turn.plan_payload.status == 'ok')):
+        cleaned = drop_plan_claims(cleaned, lang)  # プランが 1 つも出ていないのに「組みました」「確定します」と言わない
     if not turn.plan_payload and 'scope_note' in run.tools_used:
         cleaned = drop_scope_intake(cleaned, lang)
     cleaned = preserve_answer_body(cleaned, drop_repeated_confirmation(cleaned, assistant_texts(ctx.previous_messages)))

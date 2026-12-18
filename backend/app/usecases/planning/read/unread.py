@@ -48,7 +48,7 @@ _STRONG = re.compile(r'\d{1,2}\s*(?:時|:\d{2})|\d{1,2}\s*月|\d{1,2}\s*日(?![�
 _ASKING = re.compile(r'[?？]|か[。.!！]*$|かな$|教えて|知りたい|\b(?:what|when|where|which|who|why|how|is|are|do|does|can|could|should)\b', re.I)
 _ASK_WORD = re.compile(r'どこ|いつ|何|なん[でだの]|どう(?!ぞ)|どれ|どの|どんな|いくら|なぜ|誰|だれ')  # 疑問の語。「何か滝を入れて」のように、直しの言い方が一緒なら頼み
 # 「そのままで」「遊楽里は残して」「keep lunch」は、変えない頼み（読み残しにならない）
-_NO_CHANGE = re.compile(r'残して|残したい|そのまま|変えないで|変えなくて|外さないで|\bkeep\b|\bleave (?:it|that|them|everything|as is)\b|\bno need to\b|\b(?:don.?t|do not|never)\b.*\b(?:remove|drop|skip|miss|change)\b', re.I)
+_NO_CHANGE = re.compile(r'残して|残したい|そのまま|のまま(?:で|に)?(?:いい|お願い)?[ですます]*$|変えないで|変えなくて|外さないで|\bkeep\b|\bleave (?:it|that|them|everything|as is)\b|\bno need to\b|\b(?:don.?t|do not|never)\b.*\b(?:remove|drop|skip|miss|change)\b', re.I)
 _CONDITIONAL = re.compile(r'^(?:if|when|whether|in case|suppose|what if)\b', re.I)
 _CAN_ASK_AND_REQUEST = re.compile(r'入れられ(?:ませんか|ない)|できませんか|もらえ(?:ませんか|る)|くれ(?:ませんか|る)|\b(?:could you|can you|would you|please)\b', re.I)
 
@@ -84,9 +84,15 @@ def _request_text(clause: str) -> str:
     return clause
 
 
+# 前の節の頼みを受けるだけの節（「土田牧場に行きたいんです。入れてください」の「入れてください」）。名前も種類も数も言わない
+_BARE_IMPERATIVE = re.compile(r'^(?:それ|これ|あれ|そこ|ここ)?(?:も|を)?(?:入れて|足して|追加して|加えて|お願い|やって|して)(?:ください|下さい|ほしい|欲しい|くれる|もらえる)?(?:ます)?[ー〜!！。.\s]*$|^(?:please|do it|add it|put it in)[.!\s]*$', re.I)
+
+
 def substantive(clause: str) -> bool:
     """節に中身のある頼み・条件があるか。"""
     c = _request_text(_norm(clause))
+    if _BARE_IMPERATIVE.match(c):
+        return False
     if not c or _SOCIAL.match(c) or (_FEELING.search(c) and not _REQUEST.search(c) and not _STRONG.search(c)):
         return False
     if (_ASKING.search(c) and not _CAN_ASK_AND_REQUEST.search(c)) or (_ASK_WORD.search(c) and not _EDIT_VERB.search(c)) or _CONDITIONAL.search(c) or _NO_CHANGE.search(c):

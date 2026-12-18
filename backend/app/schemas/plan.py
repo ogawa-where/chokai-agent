@@ -171,6 +171,8 @@ class PlanState(BaseModel):
     origin: Origin | None = None
     destination: Origin | None = None
     pending_date_choices: list[Date] = Field(default_factory=list)
+    # 日が決まっていないあいだに言われた幅のある期間（「10月」）の最初の日。あとの答えの「24日」は、この月の日として読む
+    pending_period: Date | None = Field(default=None, exclude_if=lambda v: v is None)
     day: DayShape = Field(default_factory=DayShape)
     intake: bool = False
     version: int = 1

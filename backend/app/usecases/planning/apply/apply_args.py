@@ -154,7 +154,8 @@ def _apply_date(ctx: ApplyContext) -> None:
     act = ctx.act
     # date_from_text=False（表示中のプランがある）なら、date_text の無い発話の日付の語句は日付にしない
     # （設計書 2026-10-17 §5.3：「明日は雨ですか？」「10月25日の駐車場は？」は質問。明日で組み直さない）
-    anchor = out.state.conditions.visit_date.value or today  # 月を言わない「21日にして」は、今の日付（決まっていなければ今日）の月の日として読む
+    # 月を言わない「21日にして」は、今の日付（決まっていなければ、聞いている期間の月、それも無ければ今日）の月の日として読む
+    anchor = out.state.conditions.visit_date.value or out.state.pending_period or today
     d = resolve_date(args.date_text, user_text, today, anchor) if args.date_text or date_from_text else None
     choices = ambiguous_date_choices(user_text, today, anchor) if (date_from_text or args.date_text or proposes_date(user_text, today, anchor)) else []
     if choices:
@@ -164,6 +165,11 @@ def _apply_date(ctx: ApplyContext) -> None:
         out.dropped.append(f"date_text:{args.date_text}")
     if d is not None:
         out.state.pending_date_choices = []
+        out.state.pending_period = None
+    elif out.state.conditions.visit_date.value is None and (date_from_text or args.date_text):
+        period = find_period(user_text, today) or find_period(args.date_text, today)
+        if period is not None:  # 「10月に行きたい」：日はまだ決まらないが、あとの「24日」は 10 月の日
+            out.state.pending_period = period.start
     if d is not None and (d != out.state.conditions.visit_date.value
                           or out.state.conditions.visit_date.status != "confirmed"):
         act("visit_date", d.isoformat())

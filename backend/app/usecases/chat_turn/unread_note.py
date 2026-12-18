@@ -60,6 +60,52 @@ def _view(st: PlanState) -> str:
                  st.day.model_dump(mode='json'), st.learned))
 
 
+_ADD_WORD = re.compile(r'入れ|足し|追加|加え|組み込|行きたい|寄りたい|見たい|\b(?:add|include|put)\b', re.I)
+_REMOVE_WORD = re.compile(r'外し|はずし|抜い|消し|やめ|削|\b(?:remove|drop|skip)\b', re.I)
+_ONLY_WORD = re.compile(r'だけ|のみ|\b(?:only|just)\b', re.I)
+_AFTER_LUNCH = re.compile(r'昼(?:食|ご飯|ごはん)?の後|お昼の後|午後|\bafter lunch\b|\bafternoon\b', re.I)
+_BEFORE_LUNCH = re.compile(r'午前|\bmorning\b', re.I)
+
+
+def satisfied_by_result(clause: str, shown: PlanPayload | None, real: PlanPayload | None, data, pool: set[str] | None = None) -> bool:
+    """節の頼みが、このターンで返したプランの上ですでに満たされているか（読まれなかったのではなく、読まれて満たされた）。
+    入れる：入った体験がある（名前を言えばその体験が入っている）／外す：外れた体験がある（名前を言えばそれが無い）／だけ：言った体験だけが（言った時間帯に）残っている。"""
+    if shown is None or real is None or real.status != 'ok':
+        return False
+    from app.usecases.planning.core.plan_view import activities
+    from app.usecases.planning.read.edit_parse import mentioned_activities
+    before, after = activities(shown), activities(real)
+    named = list(mentioned_activities(clause, data))
+    if _ONLY_WORD.search(clause) and named:
+        scope = {a for a, row in after.items() if (not _AFTER_LUNCH.search(clause) or row.slot != 'morning') and (not _BEFORE_LUNCH.search(clause) or row.slot == 'morning')}
+        return set(named) <= set(after) and scope == set(named)
+    def take(changed: set[str]) -> bool:
+        free = changed - (pool if pool is not None else set())
+        if free and pool is not None:
+            pool.add(sorted(free)[0])
+        return bool(free)
+    if _REMOVE_WORD.search(clause):
+        return (not set(named) & set(after)) if named else take(set(before) - set(after))
+    if _ADD_WORD.search(clause):
+        return set(named) <= set(after) if named else take(set(after) - set(before))
+    return False
+
+
+_SHIFT = re.compile(r'(出発|スタート|発|帰り|帰着|終わり|終了)を?(?:\d+\s*分|\d+\s*時間|少し|もう少し|ちょっと)?(?:遅|早)|\b(?:start|leave|depart|return|finish|end)\b[^.]*\b(?:later|earlier)\b', re.I)
+
+
+def unmet_shift(clause: str, shown: PlanPayload | None, real: PlanPayload | None) -> bool:
+    """「出発を30分遅く」「帰りを30分早く」のように出発・帰りを動かす頼みで、返したプランの出発（帰り）の時刻が表示中のプランと同じ。
+    LLM が根拠を付けて読んだ（読まれた）ことになっても、時刻が動いていなければ、実行されていない。"""
+    if shown is None or real is None or real.status != 'ok' or not _SHIFT.search(clause):
+        return False
+    start = re.search(r'出発|スタート|発|\b(?:start|leave|depart)\b', clause, re.I)
+    end = re.search(r'帰り|帰着|終わり|終了|\b(?:return|finish|end)\b', clause, re.I)
+    same_start = (real.departure.time if real.departure else None) == (shown.departure.time if shown.departure else None)
+    same_end = (real.return_leg.time if real.return_leg else None) == (shown.return_leg.time if shown.return_leg else None)
+    return bool((start and same_start) or (end and same_end and not start))
+
+
 def _signature(p: PlanPayload) -> tuple:
     """試し読みの結果の印。条件・好み・行程・直しの記録・返事の文が同じなら、同じ読み取りの結果。"""
     er = p.edit_result or {}
@@ -135,6 +181,11 @@ def _named_in(clause: str, reply: str) -> bool:
     return len(noun) >= 2 and noun in (reply or '')
 
 
+def _join(parts: list[str]) -> str:
+    """節をつなぎ直す（読点で。空白でつなぐと、節の境目が消えて別の読みになる）。"""
+    return (', ' if all(p.isascii() for p in parts) else '、').join(parts)
+
+
 def _silent_failures(text: str, parts: list[str], reader: Reader, real: PlanPayload | None, final: str) -> list[str]:
     """直しの記録（not_applied）に理由つきで残った頼みのうち、返事が理由を言っていないものの節。
     節を発話から除いたときに読めなくなる操作（その節が生んだ操作）が、できなかった操作なら、その節。"""
@@ -146,7 +197,7 @@ def _silent_failures(text: str, parts: list[str], reader: Reader, real: PlanPayl
     whole = [(o.op, o.target, o.kind) for o in reader.edit_ops(text)]
     out = []
     for clause in parts:
-        rest = ' '.join(c for c in clauses(text) if c != clause)
+        rest = _join([c for c in clauses(text) if c != clause])
         left = [(o.op, o.target, o.kind) for o in reader.edit_ops(rest)]
         made = [o for o in whole if o not in left]
         if any(op[0] in applied for op in made) or any(o.op in applied for o in reader.edit_ops(clause)):
@@ -175,7 +226,9 @@ async def unread_parts(pre: PlanTurn, messages: list, settings: Settings | None,
     reader = Reader(data, lang, today, shown=shown, turn=pre, evidence=evidence)
     try:
         silent = _silent_failures(text, parts, reader, real, final)
-        open_parts = unread_clauses(text, reader)
+        silent += [c for c in parts if c not in silent and unmet_shift(c, shown, real)]
+        pool: set[str] = set()  # 名前を言わない「入れて」「外して」は、入った・外れた体験 1 つにつき 1 節まで（2 つ頼んで 1 つだけ入ったとき、2 つとも満たされたことにしない）
+        open_parts = [c for c in unread_clauses(text, reader) if not satisfied_by_result(c, shown, real, data, pool)]
         if not open_parts:
             return silent
         whole = await _outcome(text, pre, messages, settings)
@@ -185,7 +238,7 @@ async def unread_parts(pre: PlanTurn, messages: list, settings: Settings | None,
             return open_parts if _nothing(whole, pre, lang) else silent
         out: list[str] = []
         for clause in open_parts:
-            rest = ' '.join(c for c in clauses(text) if c != clause)
+            rest = _join([c for c in clauses(text) if c != clause])
             if await _outcome(rest, pre, messages, settings) == whole or _nothing(whole, pre, lang):
                 out.append(clause)
         return [c for c in parts if c in out or c in silent]

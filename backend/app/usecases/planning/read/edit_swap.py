@@ -16,6 +16,8 @@ _JA_WO_TO = re.compile(r'^(.+?)(?:を|は)(.+?)と(?:入れ替え|入れかえ|�
 _JA_FIRST_TWO = re.compile(r'(最初|はじめ|初め|最後)の(?:2|二|ふた)(?:つ|か所|箇所|ヵ所|件)(?:の(?:順番|順序|位置))?(?:を|は)?(?:入れ替え|入れかえ|いれかえ|交換|逆に)')
 _EN_PAIR = re.compile(r'\b(?:swap|switch|exchange)\s+(?:the\s+)?(?:order\s+of\s+|positions?\s+of\s+)?(.+?)\s+(?:and|with|&)\s+(.+?)(?=\s*(?:[.,;!?]|$|\bplease\b))')
 _EN_FIRST_TWO = re.compile(r'\b(?:swap|switch|exchange)\b.*\b(first|last)\s+two\b')
+# お昼は体験ではなく、行程の流れで決まる枠。体験との入れ替えは頼めない（プランに入っていないと言わない）
+_LUNCH_SWAP = re.compile(r'(?:お昼|昼食|ランチ|昼ご飯|昼ごはん)[^、。]*?(?:入れ替え|入れかえ|いれかえ|交換)|(?:入れ替え|入れかえ|いれかえ|交換)[^、。]*?(?:お昼|昼食|ランチ)|\blunch\b.*\b(?:swap|switch|exchange)\b|\b(?:swap|switch|exchange)\b.*\blunch\b', re.I)
 _PERIOD_SWAP = re.compile(r'午前.*午後.*入れ替|\b(?:switch|swap)\b.*morning.*afternoon')
 
 
@@ -49,6 +51,8 @@ def swap_ops(text: str, shown, ctx: EditContext, data, make_op):
     「AをBに入れ替えて」で B がプランに無いときは置き換えの頼み（ここでは読まない）。make_op は操作を作る関数（PlanEditOp。型は edit_request にあり、循環を避けて受け取る）。"""
     if _PERIOD_SWAP.search(text) or not re.search(r'入れ替え|入れかえ|いれかえ|交換|逆に|スワップ|\b(?:swap|switch|exchange)\b', text):
         return None
+    if _LUNCH_SWAP.search(text):
+        return [make_op(op='move', kind='swap_lunch')]
     a, b, read = _two_ids(text, ctx, data)
     if not read:
         return None

@@ -48,6 +48,7 @@ def requests(shown, lang='ja'):
             'keep_only': [f'Keep only {a}'],
             'lunch': ['make lunch lighter', 'lunch at noon'],
             'time': ['start at 10', 'back by 15:00', 'finish earlier'],
+            'compound': [f'Remove {a} and add a hot spring', f'Skip {b}, and start at 10', 'Make lunch later, around 1 pm', 'Move lunch earlier, around 11:30'],
         }
     return {
         'remove': [f'{a}を外して', f'{b}を外して', '温泉を外して', '最初の場所を外して', 'お昼を外して'],
@@ -58,6 +59,7 @@ def requests(shown, lang='ja'):
         'keep_only': [f'{a}だけ残して', f'{b}だけ残して'],
         'lunch': ['お昼を軽くして', 'お昼を12時にして', 'お昼を早めにして'],
         'time': ['出発を10時にして', '15時までに帰りたい', '出発を遅くして', '30分早く出たい', '午前中だけにして', '午後を軽くして'],
+        'compound': [f'{a}を外して、温泉を入れて', f'{a}を外して、出発を10時にして', f'{b}は要らない。滝を入れて', f'{a}を外して、お昼を軽くして、もう1つ入れて', '温泉は無しで'],
     }
 
 
@@ -120,6 +122,56 @@ def reply_problems(shown, result, user_text: str) -> list[str]:
             for h, m in re.findall(r'(\d{1,2}):(\d{2})', sentence):
                 if f'{int(h):02d}:{m}' not in known and not re.search(r'外して|入りません|収まらない', sentence):
                     problems.append(f'返すプランに無い時刻を言っている: {h}:{m}｜{sentence}')
+    problems += leg_problems(result, note, user_text)
+    problems += heading_problems(result, user_text)
+    return problems
+
+
+def _hm(h, m) -> str:
+    return f'{int(h):02d}:{m}'
+
+
+def leg_problems(result, note: str, user_text: str) -> list[str]:
+    """返事の「帰着は 14:15」「Back at 14:15」「出発を 10:00 にしました」が、同じ一巡で返すプランの帰着・出発と同じ時刻か（外したあとの古い帰着を言わない）。
+    名指しの時刻（頼みに出た時刻）と、出した案（「延ばせば」）の時刻は数えない。"""
+    problems = []
+    if result.status != 'ok':
+        return problems
+    asked = {_hm(h, m) for h, m in re.findall(r'(\d{1,2}):(\d{2})', user_text)}
+    for sentence in re.split(r'(?<=[。.!？?])', note or ''):
+        if _OFFER.search(sentence) or re.search(r'延ばせば|にすれば|if you', sentence):
+            continue
+        for m in re.finditer(r'(?:帰着は|帰りは|Back at|Returning at|Return(?:ing)? by)\s*(\d{1,2}):(\d{2})', sentence):
+            if result.return_leg and _hm(m[1], m[2]) != _hm(*result.return_leg.time.split(':')):
+                problems.append(f'帰着が違う: 返事 {m[1]}:{m[2]} / プラン {result.return_leg.time}｜{sentence}')
+        for m in re.finditer(r'(?:出発を|Set departure to|Leave at|Start at)\s*(\d{1,2}):(\d{2})', sentence):
+            if result.departure and _hm(m[1], m[2]) not in {_hm(*result.departure.time.split(':')), *asked}:
+                problems.append(f'出発が違う: 返事 {m[1]}:{m[2]} / プラン {result.departure.time}｜{sentence}')
+    return problems
+
+
+def heading_problems(result, user_text: str) -> list[str]:
+    """プランの見出し（カードの本文 plan_answer_text）・変更の返事に出る日付・人数・時刻が、返すプランと合うか。
+    日付と人数は変更の返事でも見る（時刻は、日の入りや時間の窓など正当な時刻が混じるので、見出しだけ）。"""
+    if result.status != 'ok':
+        return []
+    from app.usecases.planning.write.answer_text import plan_answer_text
+    heading = '' if result.change_note else plan_answer_text(result, user_text, D, 'ja')
+    spoken = [heading, result.change_note or '']  # 注記・理由の文の日付は、資料の期間（「例年は12月31日ごろまで」）が混じるので数えない
+    problems = []
+    asked_days = {(int(m), int(d)) for m, d in re.findall(r'(\d{1,2})月(\d{1,2})日', unicodedata.normalize('NFKC', user_text))}
+    n = result.plan_state.conditions.party_size.value
+    for text in (re.sub(r'（[^）]*）|締切', '', x) for x in spoken):  # （4月1日〜11月30日の体験）のような体験の期間・予約の締切は、プランの日付ではない
+        for mo, day in re.findall(r'(\d{1,2})月(\d{1,2})日', text):
+            if result.date and (int(mo), int(day)) not in {(result.date.month, result.date.day), *asked_days}:
+                problems.append(f'日付が違う: {mo}月{day}日 / プラン {result.date}｜{text[:60]}')
+        for count in re.findall(r'大人(\d+)人', text):
+            if int(count) != n:
+                problems.append(f'人数が違う: {count} / プラン {n}｜{text[:60]}')
+    known = _clock_set(result) | _stated_times(result)
+    for h, m in re.findall(r'(?<![\d:])(\d{1,2}):(\d{2})(?!\d)', heading):
+        if _hm(h, m) not in known:
+            problems.append(f'見出しの時刻がプランに無い: {h}:{m}')
     return problems
 
 
