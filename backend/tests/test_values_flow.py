@@ -195,7 +195,7 @@ def test_value_mentions_negation_and_local(text, likes, dislikes):
 
 def test_values_question_keeps_hints_and_omakase_is_not_a_value():
     # 読み取れない日付の語句があれば、先に日付を聞き直す（価値は条件の前に安全網で聞く。対話の台本 L2-JA-DATE-005）
-    p = chat('25日に行きたい')
+    p = chat('2月30日に行きたい')
     assert p.status == 'need_date' and '読み取れ' in ' '.join(p.notes)
     assert 'values' not in p.plan_state.asked and 'experience' in p.plan_state.asked
     # 「おまかせで」を根拠にした LLM の価値は捨てる（L2-JA-EXP-003）

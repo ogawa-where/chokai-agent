@@ -62,7 +62,7 @@ def outside_origin(text, data=None, *, bare=False):
         return known
     match = re.search(r'([^\s、。「」]{2,40}?(?:駅|市|空港))(?:内)?(?:から|です|に|$)', text)
     if match:
-        place = re.sub(r'^.*?出発地[はを]', '', match[1])
+        place = re.sub(r'^.*?出発(?:地|場所)?[はをも]', '', match[1])
         if not search_places(place, data=data):
             return place
     return None

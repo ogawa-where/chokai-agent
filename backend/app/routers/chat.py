@@ -56,10 +56,12 @@ def validate_request(payload: ChatRequest, settings: Settings) -> None:
                        f"文字数の上限（{settings.max_request_chars}字）を超えています", "too_long")
 
 
-async def _undo_events(repos: Repos, prep: turn_prep.TurnPrep, settings: Settings, record: TurnRecord) -> list[dict]:
+async def _undo_events(repos: Repos, prep: turn_prep.TurnPrep, settings: Settings, record: TurnRecord, fields: tuple[str, ...] = ()) -> list[dict]:
     """チャットでの undo を保存して、plan イベントと文のイベントにする（戻せなければ、そう言う文だけ）。"""
     try:
-        done = await plan_action.undo_in_chat(repos, prep, utcnow(), settings)
+        done = await plan_action.undo_in_chat(repos, prep, utcnow(), settings, fields)
+    except plan_action.UndoFieldUnchanged as exc:  # 「日付を元に戻して」で、直前の変更は日付ではなかった：戻さず、そう言う
+        return [{"event": "token", "data": {"text": str(exc)}}]
     except plan_action.UndoUnavailable:  # 前の案を組み直せない：プランは変えず、そう言う
         return [{"event": "token", "data": {"text": t("undo.unavailable", prep.lang)}}]
     if done is None:
@@ -108,7 +110,7 @@ async def _sse_stream(repos: Repos, prep: turn_prep.TurnPrep, settings: Settings
                         await repos.add_event(prep.conversation.user_id, prep.conversation.id, "edit_result", data["result"])
                         continue
                     if name == "undo_request":  # 「さっきの変更を取り消して」：/plan の undo と同じ保存をして、戻したプランと文を流す
-                        for extra in await _undo_events(repos, prep, settings, record):
+                        for extra in await _undo_events(repos, prep, settings, record, tuple(data.get('fields') or ())):
                             record.observe(extra["event"], extra["data"])
                             yield format_sse(extra)
                         continue
