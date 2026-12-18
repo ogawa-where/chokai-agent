@@ -11,7 +11,7 @@ TOPICS = {
     'outdoor': {'屋外', '外の', 'outdoor'},
     'change': {'して', '変え', '替え', '減ら', '組み直', 'change', 'reduce', 'make'},
     'concern': {'困る', '心配', '不安', 'どうしよう', '降ったら', '大丈夫', '平気', '問題な', '楽しめ', 'できる', 'できます', '向いて', 'what if', 'okay', 'suitable'},
-    'light_meal': {'軽食', '軽め', 'さっと', 'light lunch', 'quick lunch'},
+    'light_meal': {'軽食', '軽め', 'さっと', 'light lunch', 'quick lunch', '昼を軽く', '昼は軽く', '食を軽く', '食は軽く', '飯を軽く', '飯は軽く', 'ランチを軽く', 'ランチは軽く', 'lighter lunch', 'make lunch light'},
     'rain': {'雨', '雨天', '天気が悪い', 'rain'},
     'current': {'今', '今日', 'この時期', 'まだ', 'now'},
     'visit': {'行ける', 'いける', '見られる', '見れる', 'やってる', 'やっています', '時期', '開いて', 'visit', 'open'},
