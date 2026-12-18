@@ -83,7 +83,7 @@ NEG_AFTER_EN = re.compile(
 
 DAY_TRIP_ONLY = re.compile(
     r"泊|宿泊|連泊|\d+泊\d*日?"
-    r"|\bovernight\b|\bstay(?:ing)?\s+(?:over|the\s+night|a\s+night|\d+\s+nights?)\b"
+    r"|\bovernight\b|\b(?:[1-9]|one|two|three|four|five)[- ]?nights?\b|\bstay(?:ing)?\s+(?:over|the\s+night|a\s+night|\d+\s+nights?)\b"
     r"|\b(?:[2-9]|two|three|four|five)[- ]?(?:nights?|days?)\s+(?:trip|tour|plan|itinerary)\b"
     r"|\bplan\s+(?:[2-9]|two|three|four|five)\s+days?\b"
 )

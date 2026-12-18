@@ -714,7 +714,7 @@ def test_b4_fact_answer_keeps_dates_and_safety():
     assert drop_pending_prompt(body, card('visit_date'), 'en') == body
 
 
-@pytest.mark.parametrize('lang,text', [('ja', '２５日に行きたい'), ('en', "Let's go on the 25th")])
+@pytest.mark.parametrize('lang,text', [('ja', '２月３０日に行きたい'), ('en', "Let's go on Feb 30")])
 def test_b4_unparsed_datetime_hint_once(lang, text):
     async def run():
         turn = PlanTurn(user_text=text, now=NOW, weather=fair(DAY), lang=lang)
