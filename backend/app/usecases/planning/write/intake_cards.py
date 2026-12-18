@@ -22,6 +22,7 @@ from app.usecases.planning.core.origin import (
 )
 from app.usecases.planning.core.plan_context import PlanContext, active, tag_label
 from app.usecases.planning.read.edit_parse import mentioned_activities
+from app.usecases.planning.read.preference_mentions import drop_negated
 from app.usecases.planning.write import render
 from app.usecases.planning.write import voi as voi_probe
 from app.usecases.planning.write.render import build_slots
@@ -240,13 +241,14 @@ def _say_names_and_topics(u: _Say) -> None:
             if site is not None and site.id not in named_site_ids and site.display_name(lang) not in named_sites:
                 named_sites.append(site.display_name(lang))
         topics = []
+        wanted = drop_negated(user_text)  # 「温泉は入りたくない」の温泉は、受け止める話題にしない
         for pattern, ja, en in (
             (r"紅葉|autumn leaves|fall colors", "紅葉", "autumn leaves"),
             (r"温泉|hot springs?", "温泉", "hot springs"),
             (r"子ども|子供|子連れ|children|kids?", "お子さんも一緒", "coming with children"),
             (r"雨が心配|worried about rain", "雨が心配なんですね", "you're worried about rain"),
         ):
-            if re.search(pattern, user_text, re.I) and not ((kid_remark or any("お子さんも入れて" in v or "including the children" in v for v in values)) and ja == "お子さんも一緒"):
+            if re.search(pattern, wanted, re.I) and not ((kid_remark or any("お子さんも入れて" in v or "including the children" in v for v in values)) and ja == "お子さんも一緒"):
                 topic = en if lang == "en" else ja
                 if topic.casefold() not in {v.casefold() for v in values}:
                     topics.append(topic)
@@ -286,7 +288,8 @@ def _say_interest_word(u: _Say) -> None:
     if interest and word.casefold() not in ack.casefold():
         if ack in {t(f"intake.skip{i}", lang) for i in range(3)}:
             ack = ""
-        ack = (word + " — got it. " if lang == "en" else word + "ですね。") + ack
+        # 英語は受け止め（「— got it.」）を 1 回だけにする（「Nature — got it. Sun, Dec 20, … — got it.」と重ねない）
+        ack = (word + (("; " if re.search(r"— got it\.\s*$", ack) else " — got it. ") if ack else " — got it.") if lang == "en" else word + "ですね。") + ack
     u.ack = ack
 
 

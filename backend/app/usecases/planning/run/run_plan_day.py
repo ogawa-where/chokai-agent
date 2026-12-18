@@ -18,6 +18,7 @@ from app.schemas.weather import WeatherContext
 from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.origin import stated_destination
 from app.usecases.planning.core.turn_args import AvoidArg, PlanDayArgs, PlanTurn
+from app.usecases.planning.read.condition_mentions import companion_statement
 from app.usecases.planning.read.edit_parse import mentioned_tags
 from app.usecases.planning.read.matching import has_negative_cue
 from app.usecases.planning.read.request_kind import aversion_request, is_question
@@ -65,7 +66,7 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     # Before acknowledging an unchanged interest-only turn, give the intent reader
     # the opportunity to recognize a disclosure outside the small rule vocabulary.
     if (shown and shown.status == payload.status == 'ok' and not turn.ask_only
-            and not turn.question and eligible(turn.user_text)
+            and not turn.question and eligible(turn.user_text) and not companion_statement(turn.user_text)  # 同行者の知らせ（祖母（80歳））を好みに取り違えない
             and (args.interest_changes or (payload.change_note and ('More ' in payload.change_note or '多め' in payload.change_note)))
             and [(s.activity_id, s.start, s.end) for s in shown.slots] ==
                 [(s.activity_id, s.start, s.end) for s in payload.slots]

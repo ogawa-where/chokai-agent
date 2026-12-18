@@ -241,7 +241,7 @@ async def test_a_change_that_keeps_the_same_stops_is_answered_with_the_change_no
 
 @pytest.mark.parametrize('question,expected', [
     ("If you're unsure, just the closest one is fine. Please tell me the date.", "Next, if you're unsure, just the closest one is fine. Please tell me the date."),
-    ('Sat, Dec 26, 2 adults — got it. How would you like to spend the day?', 'Next, Sat, Dec 26, 2 adults — got it. How would you like to spend the day?'),
+    ('Sat, Dec 26, 2 adults — got it. How would you like to spend the day?', 'Next, How would you like to spend the day?'),  # 前置きしてきた「— got it.」の受け止めは、「Next, 」のあとに重ねない（M7）
     ("I'll plan it for you.", "Next, I'll plan it for you."),
     ('How long would you like to stay?', 'Next, How long would you like to stay?'),
     ('Please tell me the date you want to go.', 'Next, please tell me the date you want to go.')])

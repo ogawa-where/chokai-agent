@@ -182,6 +182,10 @@ def shown_plan_answer(turn, data, settings=None):
         # 「今のプランを見せて」は、表示中のプランの要約をそのまま返す（LLM に任せると、資料に無い出発地の名前を「確認できません」と注記した）
         from app.usecases.planning.write.answer_text import plan_answer_text
         return plan_answer_text(shown.model_copy(update={'change_note': None, 'edit_result': None}), '', data, turn.lang), None
+    if (shown is None or shown.status.startswith('need_')) and _SHOW_PLAN.fullmatch(text.strip()):
+        # まだプランが無いときの「プランを見せて」は、LLM に任せると架空のプランを書く。無いと決まった文で言う
+        from app.usecases.i18n import t as tr
+        return tr('answer.no_plan_yet', turn.lang), None
     if not shown or shown.status != 'ok' or turn.lang != 'ja':
         return None, None
     if re.search(r'入れていません.*(?:詳しく|教えて)', text) and '冬期閉鎖' in text:

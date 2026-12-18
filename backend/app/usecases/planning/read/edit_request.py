@@ -6,7 +6,7 @@ from typing import Any, Literal, cast
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.json_schema import SkipJsonSchema
 
-from app.usecases.planning.core.dates import parse_time_text, sun_times
+from app.usecases.planning.core.dates import _MORNING_ONLY, _MORNING_ONLY_EN, parse_time_text, sun_times
 from app.usecases.planning.core.plan_view import activities, clock, period
 from app.usecases.planning.core.turn_args import EditSpec, PlanTurn
 from app.usecases.planning.read.date_proposals import looks_like_time_proposal
@@ -39,7 +39,7 @@ from app.usecases.question_intent import topic
 # 発話を節に分ける（外して／各操作の動詞の前の読点）
 # 「and」は次に操作の語が続くときだけ切る（「add salmon and a waterfall」の「a waterfall」は入れたい物の続き）
 _NEXT_OP = r'(?:then\s+)?(?:please\s+)?(?:don.?t|do not|never|no|not|remove|add|drop|skip|move|replace|swap|keep|include|put|make|extend|shorten|start|end|finish|leave|take|change|switch|fit|stay|go|visit|i|let|can|could|also|have)\b'
-SENTENCES = rf'[。．!?！？;；、,]|(?<=\.)(?=\s)|\bbut\b|\band\b(?=\s+{_NEXT_OP})|(?<=外して)(?=.+(?:入れて|足して|追加))|(?<=はずして)(?=.+(?:入れて|足して|追加))'
+SENTENCES = rf'[。．!?！？;；、,]|(?<=\.)(?=\s)|\bbut\b|\band\b(?=\s+{_NEXT_OP})|(?<=外して)(?=.+(?:入れて|足して|追加))|(?<=はずして)(?=.+(?:入れて|足して|追加))|(?:(?<=[しれえい]て)|(?<=たい))(?=(?:お昼|昼食|ランチ|昼ご飯|昼ごはん|出発|終わり|帰り|帰着))'
 CLAUSES = r'[。;；]|(?<=外して)[、 ]*|(?<=入れて)(?=.*(?:外して|はずして|消して|削って|抜いて|除いて|やめて))|(?:、|,|\band\b)(?=\s*(?:remove|add|move|replace|keep))'
 COUNT_PERIODS: dict[str, Literal['morning', 'afternoon']] = {'morning': 'morning', 'afternoon': 'afternoon'}
 
@@ -211,7 +211,8 @@ def _ops_clauses_and_special(r: _OpsRun) -> Any:
     # Read independent requests separately, including those following a special pattern.
     clauses = [c.strip() for c in re.split(SENTENCES, text) if c.strip()]
     if len(clauses) > 1 and (sum(explicit_operation(c) for c in clauses) >= 2
-                             or re.search(r'[。．!?！？;；]|(?<=\.)(?=\s)', text)):
+                             or re.search(r'[。．!?！？;；]|(?<=\.)(?=\s)', text)
+                             or len({o.op for c in clauses for o in ops_from_text(c, turn)}) >= 2):  # 節ごとに別の種類の頼みが読めるなら、片方だけにしない（「あぽん西浜を外して、昼食を軽くして」）
         combined: list[PlanEditOp] = []
         for clause in clauses:
             combined.extend(op for op in ops_from_text(clause, turn) if op not in combined)
@@ -327,6 +328,8 @@ def _ops_conditions(r: _OpsRun) -> Any:
     elif parsed and (re.search(r'帰りたい|帰り.*電車|かえり.*でんしゃ|(?<!ま)まで|\b(?:until|back by|end|return.*train)\b', text)
                      or (parsed[0] is None and not is_question(text))):  # 「終わりを16時にして」：終了だけを言う時刻は終了の直し
         out.insert(0, PlanEditOp(op='set_end', time=user_text))
+    elif parsed and parsed[0] is not None and parsed[1] is not None and (_MORNING_ONLY.search(text) or _MORNING_ONLY_EN.search(text)):
+        out.insert(0, PlanEditOp(op='set_start', time=user_text))  # 「午前中だけにして、温泉は入りたくない」：午前中だけの頼みを、ほかの読みで落とさない
     # 複数の名指し操作は節ごとに読み、種類と時間帯は既存の辞書を使う。
     for clause in re.split(CLAUSES, text):
         spec = None if out and any(o.kind in ('sea', 'other', 'indoor', 'shorter') for o in out) else parse_edit(clause, edit_context(shown, turn), data, turn.lang)

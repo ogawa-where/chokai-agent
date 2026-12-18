@@ -37,6 +37,7 @@ _SAFETY_WORDS_EN: tuple[tuple[str, object, re.Pattern], ...] = (
     ("wheelchair", True, re.compile(r"\bwheel\s?chair\b")),
     ("has_75plus", True, re.compile(
         r"\b(?:7[5-9]|[89]\d|1[01]\d)[\s-]*(?:years?[\s-]*old|y/?o)\b"
+        r"|\b(?:grand\w*|mother|father|mom|mum|dad)\b[^.;!?]{0,14}?\b(?:7[5-9]|[89]\d)\b(?!\s*(?:%|percent|min|km|m\b|years? ago))"
         r"|\bover 75\b|\bin (?:his|her|their|my) (?:late seventies|seventies|eighties|nineties)\b")),
     ("youngest", "preschool", re.compile(
         r"\b(?:toddler|baby|infant|preschool(?:er)?|stroller)\b|(?<![\d.])\b[0-5][\s-]*years?[\s-]*old\b")),
@@ -103,7 +104,7 @@ _CAR_YES_JA = re.compile(
 
 
 _CAR_NO_EN = re.compile(
-    r"\b(?:car[:,]?\s*no|no car|without a car|car[- ]?free|(?:don'?t|do not|won'?t|will not) have a car|not driving|"
+    r"\b(?:car[:,]?\s*no\b(?!\s+[a-z])|no car|without a car|car[- ]?free|(?:don'?t|do not|won'?t|will not) have a car|not driving|"
     r"by (?:public transport|train|bus)|public transport)\b")
 
 
@@ -173,3 +174,19 @@ def safety_mentions(user_text: str) -> dict[str, tuple[object, str]]:
 
 
 SAFETY_BOOLS = ("pets", "wheelchair", "has_75plus")
+
+
+# 子どもの年齢・学年の言い方（「小学2年生」「5歳」「中1」）。同行者の自己紹介で、行程への好みではない
+_CHILD_AGE = re.compile(r"(?<![\d.])\d{1,2}(?:歳|才|さい)|小学(?:生|[1-6一二三四五六]年)|小[1-6一二三四五六](?![\w])|中学(?:生|[1-3一二三]年)|高校(?:生|[1-3一二三]年)|年[少中長]"
+                        r"|\b(?:\d{1,2}[ -]?(?:years?[ -]?old|y/?o)|(?:first|second|third|fourth|fifth|sixth) grade)\b", re.I)
+
+
+def companion_statement(user_text: str) -> bool:
+    """同行者の知らせ（「祖母（80歳）も一緒です」「子どもが小学2年生です」「犬を連れていきます」）か。
+    これは条件（同行者・ペット・車椅子）で、「歩く量は少なめがよい」のような好みではないので、LLM の意図の判定が好みに取り違えても採らない。"""
+    mentions = safety_mentions(user_text)
+    if any(key in mentions and mentions[key][0] is True for key in ("has_75plus", "youngest", "pets", "wheelchair")):
+        return True
+    plain = nfkc(user_text)
+    t = re.sub(r"\s+", "", plain)
+    return bool((_CHILD_AGE.search(t) or _CHILD_AGE.search(plain)) and (CHILD_JA.search(t) or COMPANIONS.search(t) or COMPANIONS_EN.search(plain.lower())))

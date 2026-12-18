@@ -399,7 +399,7 @@ async def _decide_and_add(repos: Repos, user_id: int, conversation_id: int, payl
     payload.undo_proposal_no = rows[k].proposal_no if k is not None else None
     previous_history = ((previous.payload.get("plan_state") or {}).get("history") or []) if previous else []
     previous_seq = max((h["seq"] for h in previous_history), default=0)
-    payload.can_undo = payload.status == "ok" and await _can_undo_after(repos, conversation_id, trigger, undo_of, payload, rows)
+    payload.can_undo = payload.status in ("ok", "no_plan") and await _can_undo_after(repos, conversation_id, trigger, undo_of, payload, rows)
     payload.snapshot_id = None  # 写した payload の古い id を保存しない（計画3 最終レビュー M1）
     if answer_via and previous and (previous.payload.get("question") or {}).get("key") == "lunch":
         for h in payload.plan_state.history:

@@ -743,6 +743,21 @@ T: dict[str, dict[str, str]] = {
         "answer.party_restated": (
             "人数を言い直されたので、人数はまだ変えていません。大人と子どもがそれぞれ何人か、改めて教えてください",
             "You corrected the group size, so I haven't changed it yet. Please tell me how many adults and children are coming."),
+        "edit.dropped_part": (
+            "「{parts}」は、いっしょには直せなかったので反映していません。続けてもう一度お願いします。",
+            "I couldn't apply \"{parts}\" at the same time, so it is not applied. Please ask for it again."),
+        "answer.no_plan_yet": (
+            "まだプランはできていません。いくつか条件が決まったら、組んでお見せします。",
+            "There is no plan yet. Once a few conditions are settled, I'll build one and show it to you."),
+        "answer.avoid_offer": (
+            "「{tag}」を控えるかどうかは、下のボタンで決められます。いまのプランはそのままです。",
+            "Whether to skip \"{tag}\" is up to you: use the button below. The plan stays as it is."),
+        "answer.nothing_read": (
+            "どこを変えたいのか読み取れませんでした。プランも条件も今のままです。たとえば「出発を10時にして」「温泉を外して」「人数を3人にして」のように言ってみてください。",
+            "I couldn't tell what to change, so the plan and your conditions are as they were. You could say, for example, \"Start at 10\", \"Remove the hot spring\" or \"Make it 3 people\"."),
+        "answer.already_so": (
+            "その条件はもう今のプランに入っています。プランはそのままです。",
+            "That is already how the plan is set up, so nothing changes."),
         "answer.need_date": ("いつ行きますか？ 下のカレンダーで選ぶか、「25日」のように教えてください。",
                              "When would you like to go? Choose from the calendar below, or tell me a date such as the 25th."),
         "answer.day_over_today": ("今日の行程の時間はもう過ぎています。ほかの日を教えていただくか、"

@@ -58,6 +58,7 @@ from app.usecases.planning.read.kind_words import said_kind
 from app.usecases.planning.run import engine
 from app.usecases.planning.run.edit_check import edit_satisfied, prepare
 from app.usecases.planning.write.change_notes import logistics_note
+from app.usecases.planning.write.compound_requests import dropped_note, dropped_requests, origin_note, pieces
 from app.usecases.planning.write.condition_text import natural_condition_note
 from app.usecases.planning.write.render import rule_text
 from app.usecases.text import reply_key
@@ -454,6 +455,8 @@ def _ask_what_to_change(run: _EditRun) -> PlanPayload | None:
 def _lunch_shortcuts(run: _EditRun) -> PlanPayload | None:
     """「お昼いらない」「お昼はお弁当」は、お昼の枠だけを組み直して返す。"""
     ops = run.ops
+    if any(o.op != 'set_lunch' for o in ops):
+        return None  # 外す・時刻などと一緒の頼みは、お昼の枠だけの組み直しにせず、ほかの操作と一緒に組む
     if any(o.op == 'set_lunch' and o.kind == 'none' for o in ops):
         return _skip_lunch(ops, run.turn, run.shown, run.st, run.old, run.data, run.now, run.weather, run.lang, run.read_ops)
     if len(ops) == 1 and ops[0].op == 'set_lunch' and ops[0].target == 'packed' and run.read_ops:
@@ -1895,13 +1898,68 @@ def _say_what_was_dropped(ops, result, turn, shown, data, text) -> None:
         turn.edit.text = result.change_note
 
 
+def _run_lunch_apart(turn, settings, text) -> PlanPayload | None:
+    """お昼の頼み（枠を外す・お弁当・軽く・場所）が、ほかの直し（外す・入れる・時刻）と一緒に言われたとき、ほかの直しを先に、お昼を続けて直す（お昼の直しは、ほかの操作を抱えられない）。
+    順に直した 2 つの結果を 1 つの返答にまとめる。一緒でなければ None。"""
+    parts = pieces(text)
+    if len(parts) < 2 or (turn.latest or turn.plan_payload) is None:
+        return None
+    lunch_parts, other_parts = [], []
+    for part in parts:
+        found = ops_from_text(part, turn)
+        if found and all(o.op == 'set_lunch' for o in found):
+            lunch_parts.append(part)
+        else:
+            other_parts.append(part)
+    if not lunch_parts or not any(ops_from_text(p, turn) for p in other_parts):
+        return None
+    en = turn.lang == 'en'
+    glue = ' ' if en else ''
+    first = _run_plan_edit(ops_from_text(' '.join(other_parts), turn), turn, settings, user_text=(', ' if en else '、').join(other_parts))
+    second = _run_plan_edit(ops_from_text(lunch_parts[0], turn), turn, settings, user_text=lunch_parts[0])
+    lead = re.split(r'(?<=。)|(?<=\.)\s', first.change_note or '')[0].strip()  # あとのお昼の直しで時刻が動くので、最初の直しは変えた内容の一文だけ言う
+    notes = [n for n in (lead, second.change_note) if n]
+    second.change_note = glue.join(n if n.endswith(('。', '.', '!', '?')) else n + ('.' if en else '。') for n in notes)
+    if second.edit_result:
+        second.edit_result['applied'] = [*(first.edit_result or {}).get('applied', []), *second.edit_result.get('applied', [])]
+        second.edit_result['changed'] = bool((first.edit_result or {}).get('changed') or second.edit_result.get('changed'))
+        second.edit_result['status'] = 'applied' if second.edit_result['changed'] else second.edit_result['status']
+        second.edit_result['reply'] = second.change_note
+    if turn.edit:
+        turn.edit.text = second.change_note
+    return second
+
+
+def _say_dropped_requests(result, turn, shown, data, text) -> None:
+    """1 文に頼みが 2 つ以上あって、片方が反映されなかったとき、反映しなかった頼みを返答に添える（黙って落とさない）。
+    反映された出発地の変更が返答に出ていなければ、それも言う。"""
+    if result.status != 'ok' or not result.change_note:
+        return
+    lost = dropped_requests(text, shown, result, data, turn.lang, turn)
+    extra = [origin_note(text, shown, result, data, turn.lang)] if len(pieces(text)) > 1 else []
+    if lost:
+        extra.append(dropped_note(lost, turn.lang))
+    extra = [x for x in extra if x]
+    if not extra:
+        return
+    glue = ' ' if turn.lang == 'en' else ''
+    result.change_note = result.change_note.rstrip() + ('' if result.change_note.rstrip().endswith(('。', '.', '!', '?')) else ('.' if turn.lang == 'en' else '。')) + glue + glue.join(x if x.endswith(('。', '.')) else x + ('.' if turn.lang == 'en' else '。') for x in extra)
+    if result.edit_result:
+        result.edit_result['reply'] = result.change_note
+    if turn.edit:
+        turn.edit.text = result.change_note
+
+
 def run_plan_edit(ops, turn, settings=None, *, user_text=''):
     """条件と直しが同時に言われた場合も、両方の結果を返す。"""
     from app.catalog.activity_store import get_planning_data
     shown = turn.latest or turn.plan_payload
-    result = _run_plan_edit(ops, turn, settings, user_text=user_text)
+    confirmed = any(o.proposal is not None for o in ops)  # ボタンで確認済みの案は、文から読み直さない
+    result = (None if confirmed else _run_lunch_apart(turn, settings, user_text or turn.user_text)) or _run_plan_edit(ops, turn, settings, user_text=user_text)
     if shown:
         _say_what_was_dropped(ops, result, turn, shown, get_planning_data(settings), user_text or turn.user_text)
+        if not confirmed:
+            _say_dropped_requests(result, turn, shown, get_planning_data(settings), user_text or turn.user_text)
     if (any(o.op == 'more' and o.when in ('morning', 'afternoon') for o in ops)
             and result.edit_result and not result.edit_result['changed']):
         ctx = PlanContext.build(get_planning_data(settings), result.plan_state, turn.now or datetime.now(JST), turn.weather)

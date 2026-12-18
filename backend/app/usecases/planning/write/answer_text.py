@@ -7,7 +7,7 @@ import unicodedata
 from datetime import datetime
 
 from app.catalog.activity_store import PlanningData, get_planning_data
-from app.schemas.plan import InterestTag, PlanPayload
+from app.schemas.plan import InterestTag, PlanPayload, PlanState
 from app.usecases.answer_display import clean_english_answer
 from app.usecases.i18n import t as tr
 from app.usecases.planning.apply.intake_answer import has_interest_words
@@ -235,13 +235,53 @@ def kept_reason(text: str, p: PlanPayload, lang: str = "ja") -> str:
     return head + (" " if lang == "en" else "") + reason + (("" if lang != "en" else " ") + text[i:].lstrip() if text[i:].strip() else "")
 
 
-def unchanged_preference_text(p: PlanPayload, data: PlanningData | None, lang: str = "ja") -> str:
-    """好みだけを覚えて行程が変わらなかったときの短い返事。
-    「好みとして覚えました」「〜と言っていただければ」のような機械的な言い回しは使わない（研究者 2026-11-06）。
-    覚えたことは次の案から効くので、そのことだけを人の言葉で一言。"""
-    if lang == "en":
-        return "Got it. I'll keep that in mind for the next plans."
-    return "わかりました。この先の案に反映します。"
+def remembered_something(before: PlanState | None, after: PlanState) -> bool:
+    """この発話で、条件か好みが実際に変わったか（行程が同じでも「次の案から効く」と言ってよいのはこのときだけ）。"""
+    if before is None:
+        return True
+
+    def view(st: PlanState) -> dict:
+        return {
+            'prefs': sorted(st.preferences), 'origin': st.origin, 'destination': st.destination,
+            'conditions': {k: v.value if hasattr(v, 'value') else v for k, v in st.conditions},
+            'interests': {k: (round(v.mean, 2), v.avoid) for k, v in st.interests.items() if v.mean or v.avoid},
+            'values': sorted(st.values), 'chosen': sorted(st.chosen_values), 'weather': st.weather_mode,
+            'dismissed': sorted((d.id, d.reason) for d in st.dismissed), 'pinned': dict(st.pinned),
+            'areas': sorted(st.excluded_areas), 'child_count': st.child_count, 'cap': st.difficulty_cap,
+        }
+    return view(before) != view(after)
+
+
+def unchanged_preference_text(p: PlanPayload, data: PlanningData | None, lang: str = "ja", *, remembered: bool = True,
+                              user_text: str = "") -> str:
+    """行程が変わらなかったときの短い返事。
+    好みや条件が実際に変わったときだけ「次の案から効く」と言う（「好みとして覚えました」のような機械的な言い回しは使わない。研究者 2026-11-06）。
+    何も変わらなかったときは、変わらなかったことを正直に言う（すでにその条件なら、そう言う。読めなかったなら、言える形の例を添える）。"""
+    if remembered:
+        return "Got it. I'll keep that in mind for the next plans." if lang == "en" else "わかりました。この先の案に反映します。"
+    declined = declined_chip(p, user_text, lang)
+    if declined:
+        return tr("answer.avoid_offer", lang, tag=re.sub(r"^Skip\s+|を控えますか[？?]?$|\?$", "", declined))
+    return tr("answer.already_so" if user_text and states_current_condition(p, user_text) else "answer.nothing_read", lang)
+
+
+def declined_chip(p: PlanPayload, user_text: str, lang: str = "ja") -> str:
+    """「温泉は入りたくない」のように退けた関心に、控えるかを確かめるチップ（avoid:◯◯）があれば、そのラベル。"""
+    from app.usecases.planning.read.preference_mentions import explicit_interest_mentions
+    tags = {tag for tag, direction in explicit_interest_mentions(user_text, lang) if direction in ("avoid", "decline")}
+    return next((c.label for c in p.chips if c.id.startswith("avoid:") and c.id.removeprefix("avoid:") in tags), "")
+
+
+def states_current_condition(p: PlanPayload, user_text: str) -> bool:
+    """発話の条件の言い方（ペットは連れていかない・車で行く…）が、今の条件と同じ値か。"""
+    from app.usecases.planning.apply.condition_phrases import read_conditions
+    said = {k: v for k, v in read_conditions(user_text).items() if k not in ('visit_date', 'start_time', 'end_time', 'weather_mode')}
+    conditions = p.plan_state.conditions
+    shown_day = conditions.visit_date.value
+    if shown_day is not None and not said:  # 「やっぱり26日のまま」：言った日が今の日と同じ（日付は read_conditions が読まない）
+        from app.usecases.planning.core.dates import parse_date_text
+        return parse_date_text(user_text, shown_day, shown_day) == shown_day
+    return bool(said) and all(getattr(conditions, k).value == v for k, v in said.items() if hasattr(conditions, k))
 
 
 def _edit_turn(p: PlanPayload) -> bool:

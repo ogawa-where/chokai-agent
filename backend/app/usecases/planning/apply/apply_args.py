@@ -398,6 +398,10 @@ def _apply_explicit_interests(ctx: ApplyContext) -> None:
             continue
         if len(applied_tags) >= MAX_INTEREST_CHANGES:
             continue
+        if direction == "decline":
+            if not any(c.id == f"avoid:{tag}" for c in out.chips):
+                out.chips.append(Chip(id=f"avoid:{tag}", label=tr("chip.avoid", lang, tag=lab(tag))))  # 「入りたくない」は、控えるかを確かめる（そのまま好みにも、そのまま外すにもしない）
+            continue
         res = apply_action(out.state, PlanAction(kind="chip", chip_id=f"{'more' if direction == 'like' else 'avoid'}:{tag}"),
                            today=today, data=data, current_area=None, current_slots={}, lang=lang)
         out.state = res.state
