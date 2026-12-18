@@ -309,17 +309,20 @@ def _trial(turn: PlanTurn, settings: Settings | None, shown: PlanPayload, data: 
 
 
 def _lunch_options(turn: PlanTurn, shown: PlanPayload, data: PlanningData, old: dict, text: str, lang: str, en: bool,
-                   settings: Settings | None) -> PlanPayload:
-    """お昼の希望（子ども・安い・座れる）に、行程に入る店を最大 3 つ並べる。入る店がなければお弁当を勧める。"""
+                   settings: Settings | None, other_than: str | None = None) -> PlanPayload:
+    """お昼の希望（子ども・安い・座れる）に、行程に入る店を最大 3 つ並べる。入る店がなければお弁当を勧める。
+    other_than があれば、その昼食先を除いた「ほかの店」の候補（資料の食事の説明を添える）。"""
     child = bool(_CHILD.search(text))
     def evidence(spot):
         food = spot.food.get(lang, '')
+        if other_than:
+            return food
         relevant = re.search(r'子ども|子供|お子様|座敷|\b(?:kids?|children|child|tatami)\b' if child else r'安い|円|\b(?:cheap|yen|affordable)\b', food, re.I)
         return food if relevant else ('The materials do not confirm child-friendly meals or seating.' if child and en else '子ども向けの食事や席は資料では確認できません。' if child else 'Prices are not confirmed in the materials.' if en else '値段は資料では確認できません。')
     choices, details = [], []
     spots = sorted(data.lunch_spots.values(), key=lambda s: (not bool(re.search(r'子ども|子供|お子様|座敷|kids?|children|child|tatami' if child else r'安い|円|cheap|yen|affordable', s.food.get(lang, ''), re.I)), s.id))
     for spot in spots:
-        if spot.named_only:
+        if spot.named_only or spot.id == other_than:
             continue
         spec = EditSpec(op='lunch', target=spot.id)
         candidate = _trial(turn, settings, shown, data, lang, spec)
@@ -337,7 +340,9 @@ def _lunch_options(turn: PlanTurn, shown: PlanPayload, data: PlanningData, old: 
         if len(choices) == 3:
             break
     if choices:
-        reply = ('Reachable lunch options: ' if en else '今の行程に入るお昼の候補です。') + ' / '.join(details)
+        reply = ('Other lunch places that fit the plan: ' if other_than and en else 'Reachable lunch options: ' if en else '今の行程に入る、ほかのお昼の候補です。' if other_than else '今の行程に入るお昼の候補です。') + ' / '.join(details)
+    elif other_than:
+        return _offer(shown, ('No other restaurant lunch fits the travel and opening hours while keeping these stops. Lunch stays as it is.' if en else '今の立ち寄りを残すと、移動と営業時間に合うほかのお昼の店はありません。お昼は今のままです。'), [], lang)
     else:
         reply = ('No restaurant lunch fits the travel and opening hours while keeping these stops. You can bring a packed lunch.' if en else '今の立ち寄りを残すと、移動と営業時間に合うお昼の店がありません。お弁当を持っていく形にできます。')
         choices = [('Bring a packed lunch' if en else 'お弁当を持っていく', EditSpec(op='lunch', target='packed'))]

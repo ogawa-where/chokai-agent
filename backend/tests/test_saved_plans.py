@@ -8,7 +8,7 @@ undo は PlanAction.kind="undo"。会話の snapshot 列の「1つ前」の stat
 from __future__ import annotations
 
 import asyncio
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -213,6 +213,15 @@ def test_can_undo_follows_the_history(client, repos, chat_plan):
 def test_chat_plan_event_carries_can_undo(client, repos, chat_plan, monkeypatch, weather):
     """/chat のプランも can_undo を付けて流す（2つ目のプランなら戻せる）。"""
     conv_id = chat_plan
+    data = get_planning_data()
+
+    async def later_plan(messages, **kwargs):  # 2つ目は出発を10時にした別のプラン（同じプランの一巡は取り消しの1手にならない。fix11）
+        payload = attach_dismissed(plan(state(DAY, start_time=600), NOW, weather["w"], data=data), data)
+        yield {"event": "plan", "data": payload.model_dump(mode="json")}
+        yield {"event": "token", "data": {"text": "はい"}}
+        yield {"event": "done", "data": {"finish_reason": "stop", "citations": [], "tool_calls": 1, "context_chars_used": 0}}
+
+    monkeypatch.setattr(chat_router, "stream_chat_turn", later_plan)
     res = client.post("/chat", json={"conversation_id": conv_id, "message": "もう一度"})
     assert res.status_code == 200
     block = next(b for b in res.text.split("\n\n") if b.startswith("event: plan"))
@@ -236,16 +245,16 @@ def test_previous_state_skips_undo_rows(repos):
     async def go():
         user = await repos.create_user("prev-state", "A", "ja")
         conv = await repos.create_conversation(user.id, "t")
-        p = PlanPayload(status="ok", plan_state=state(DAY))
-        d = p.model_dump(mode="json")
-        a = await repos.add_snapshot(conv.id, d, {"tag": "a"}, None, "chat", None)
+        # 行ごとに違うプラン（日付が違う）。同じプランの行は「変えていない一巡」として数えない（fix11）
+        da, db, dc = (PlanPayload(status="ok", plan_state=state(DAY + timedelta(days=n))).model_dump(mode="json") for n in range(3))
+        a = await repos.add_snapshot(conv.id, da, {"tag": "a"}, None, "chat", None)
         assert await snapshot_store.previous_state(repos, conv.id) is None
-        b = await repos.add_snapshot(conv.id, d, {"tag": "b"}, None, "plan", None)
+        b = await repos.add_snapshot(conv.id, db, {"tag": "b"}, None, "plan", None)
         got = await snapshot_store.previous_state(repos, conv.id)
         assert got is not None and got[1] == a.id
-        u = await repos.add_snapshot(conv.id, d, {"tag": "a"}, None, "undo", b.id)
+        u = await repos.add_snapshot(conv.id, da, {"tag": "a"}, None, "undo", b.id)
         assert await snapshot_store.previous_state(repos, conv.id) is None
-        c = await repos.add_snapshot(conv.id, d, {"tag": "c"}, None, "plan", None)
+        c = await repos.add_snapshot(conv.id, dc, {"tag": "c"}, None, "plan", None)
         got = await snapshot_store.previous_state(repos, conv.id)
         assert got is not None and got[1] == a.id  # u は a と同じもの（b を戻した）
         assert c.seq == 4
@@ -499,7 +508,8 @@ def test_previous_state_skips_need_date_between_ok_rows(repos):
         pending = PlanPayload(status="need_date", plan_state=state(None)).model_dump(mode="json")
         first = await repos.add_snapshot(conv.id, ok, {"tag": "first"}, None, "chat", None)
         await repos.add_snapshot(conv.id, pending, {"tag": "question"}, None, "chat", None)
-        await repos.add_snapshot(conv.id, ok, {"tag": "second"}, None, "plan", None)
+        second = PlanPayload(status="ok", plan_state=state(DAY + timedelta(days=1))).model_dump(mode="json")
+        await repos.add_snapshot(conv.id, second, {"tag": "second"}, None, "plan", None)
         assert await snapshot_store.previous_state(repos, conv.id) == (ok["plan_state"], first.id)
     run(go())
 

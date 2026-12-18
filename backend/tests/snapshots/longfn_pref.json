@@ -4465,6 +4465,7 @@
       "afternoon": 1,
       "morning": 1
      },
+     "cross_area": true,
      "edit_area": "nikaho_north",
      "edit_protected": [],
      "evening_until": null,
@@ -7779,6 +7780,7 @@
       "afternoon": 2,
       "morning": 1
      },
+     "cross_area": true,
      "edit_area": "kisakata_nakajimadai",
      "edit_protected": [],
      "evening_until": 1290,
@@ -14406,6 +14408,7 @@
      "afternoon": 1,
      "morning": 1
     },
+    "cross_area": true,
     "edit_area": "kisakata_nakajimadai",
     "edit_protected": [
      "ACT-0311"
@@ -15356,6 +15359,7 @@
      "afternoon": 1,
      "morning": 1
     },
+    "cross_area": true,
     "edit_area": "kisakata_nakajimadai",
     "edit_protected": [
      "ACT-0311"
