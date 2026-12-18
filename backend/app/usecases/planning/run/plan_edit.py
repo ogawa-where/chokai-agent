@@ -103,7 +103,11 @@ def unchanged_time_reply(before, after, ops, lang='ja'):
     return (' ' if lang == 'en' else '').join(notes) + (' The itinerary stays as it is.' if lang == 'en' else '行程はそのままです。')
 
 
-def compact_edit_reply(reply, lang):
+_FAILURE_SAID = re.compile(r'入れられませんでした|could not be added')
+_SHORTFALL = re.compile(r'足せたのは\d+か所|\bstops? could be added')
+
+
+def compact_edit_reply(reply, lang, shortfall=True):
     """変更の文だけを結び、理由や部分成立の文は独立させる。"""
     if lang == 'ja':
         reply = re.sub(r'^(帰りを[0-9:]+ごろまで)延ばしました。(?=[^。]+を入れました。)', r'\1延ばして、', reply)
@@ -111,7 +115,12 @@ def compact_edit_reply(reply, lang):
         reply = re.sub(r'^(Extended your return to around [0-9:]+)\. Added ', r'\1 and added ', reply)
     sentences = [s.strip() for s in re.split(r'(?<=[。？])|(?<=[.!?])\s+', reply.strip()) if s.strip()]
     questions = [s for s in sentences if s.endswith(('?', '？'))]
-    statements = [s for s in sentences if not s.endswith(('?', '？'))][:3 - bool(questions)]
+    statements = [s for s in sentences if not s.endswith(('?', '？'))]
+    # 頼みの一部が入らなかった、の文は、三文に収めるときも落とさない（落とすと黙って落ちた頼みになる）。ほかの文が入らない理由（期間外・締切）を言っていればそちらで足りる
+    explained = any(_FAILURE_SAID.search(s) for s in statements)
+    must = [] if explained or not shortfall else [s for s in statements if _SHORTFALL.search(s)][-1:]
+    keep = [s for s in statements if s not in must][:3 - bool(questions) - len(must)]
+    statements = [s for s in statements if s in keep or s in must]
     return (' ' if lang == 'en' else '').join(statements + questions[-1:])
 
 
@@ -154,6 +163,9 @@ def failure_text(failures, shown, data, now, weather, lang):
                 f'To separate them, say “Move {a} to the {"afternoon" if label == "morning" else "morning"}”.' if en else
                 f'{a}と{b}はどちらも{label}で、同じ時間帯の中の順番は移動の少ない順に決めているため、入れ替えられません。'
                 f'分けたいときは「{a}を{"午後" if label == "午前" else "午前"}に移して」と言ってください。')
+    if 'swap_lunch' in reasons:
+        return ('Lunch is set by the flow of the day, so it cannot be swapped with a stop. To change the order, say for example “Move the hot spring to the morning”.' if en
+                else 'お昼は行程の流れに合わせて決まるので、体験とは入れ替えられません。順番を変えるなら「温泉を午前に移して」のように、体験の時間帯を言ってください。')
     if 'swap_unresolved' in reasons:
         return ('To swap two stops, both need to be in the plan. Tell me their numbers or names, for example “swap the 1st and 2nd”.' if en
                 else '入れ替えるには、2つともプランに入っている体験が要ります。「1番目と2番目を入れ替えて」のように、番号か名前で教えてください。')
@@ -645,7 +657,7 @@ def _rejected(run: _EditRun, op, target, tags) -> bool:
     if op.kind == 'missing_pair':
         failures.append({'op': op.op, 'reason': 'missing_pair'})
         return True
-    if op.kind in ('swap_same_period', 'swap_unresolved'):  # 「AとBを入れ替えて」：同じ時間帯の中の順番は決められない／2 つともプランに入っていない
+    if op.kind in ('swap_same_period', 'swap_unresolved', 'swap_lunch'):  # 「AとBを入れ替えて」：同じ時間帯の中の順番は決められない／2 つともプランに入っていない
         failures.append({'op': op.op, 'target': op.target, 'with': op.with_, 'reason': op.kind})
         return True
     if op.op == 'set_lunch' and op.kind in ('longer', 'earlier', 'local', 'light'):
@@ -1066,6 +1078,17 @@ def _make_baseline(run: _EditRun) -> None:
     """外す体験を除いた表示中の行程（baseline）を作る。included が確定した（_fit_time_change のあと）で行う。"""
     run.baseline = run.shown.model_copy(deep=True)
     run.baseline.slots = [s for s in run.baseline.slots if not s.activity_id or s.activity_id in run.included]
+    removed = set(run.old) - set(run.included)
+    if removed:
+        # 体験を抜いただけの写しは、帰着・出発の時刻が元のまま（足す頼みが入らず、この行程を返すとき、外したのに帰着が古い）。外すだけで組み直した行程にする
+        trial = run.st.model_copy(deep=True)
+        trial.day.want_tags = list(run.shown.plan_state.day.want_tags)  # 足す頼みの種類は入れない（外すだけ）
+        trial.day.include = dict(run.included)
+        trial.day.counts = {p: sum(run.old[a].slot == p for a in run.included if a in run.old) for p in ('morning', 'afternoon')}
+        trial.day.addon = None
+        rebuilt = engine.plan(trial, run.now, run.weather, data=run.data, lang=run.lang)
+        if rebuilt.status == 'ok' and set(activities(rebuilt)) == set(activities(run.baseline)):
+            run.baseline = rebuilt
 
 
 def _more_with_consent(run: _EditRun) -> None:
@@ -1110,6 +1133,10 @@ def _verify_specs(run: _EditRun) -> None:
                 run.result = shown.model_copy(deep=True)
         if not _satisfied(run, spec, run.result) or (spec.op == 'add_one' and len(activities(run.result)) - len(activities(baseline)) < (op.count or 1)):
             run.failures.append({'op': op.op, 'reason': 'time_window_or_gate'})
+    # あとの頼みの案（足す）で行程が差し替わったとき、途中の行程（空）で「成立しない」と数えた頼み（外した）は、最後に採った行程で成立している。失敗に残さない
+    settled = {op.op for op, spec in run.specs if _satisfied(run, spec, run.result)
+               and not (spec.op == 'add_one' and len(activities(run.result)) - len(activities(baseline)) < (op.count or 1))}
+    run.failures = [f for f in run.failures if not (f['reason'] == 'time_window_or_gate' and f['op'] in settled)]
 
 
 def _guard_result(run: _EditRun) -> None:
@@ -1246,7 +1273,7 @@ def _reply_for_change(run: _EditRun) -> None:
     _change_summary(run)
     _lunch_sentences(run)
     _after_sunset_sentence(run)
-    if run.failures:
+    if any(f['op'] in ('more', 'add', 'add_one') for f in run.failures):  # 足す頼みが入らなかったときだけ（出発を戻す・お昼の頼みの失敗に「足せたのは0か所」と言わない）
         _shortfall_note(run)
 
 
@@ -1273,6 +1300,7 @@ def _reply_for_refusal(run: _EditRun) -> None:
 def _compose_reply(run: _EditRun) -> None:
     """行程が変わったかを決め、時刻の変更の文を土台に、変わった場合・変わらなかった場合の reply を作る。"""
     result, shown, lang = run.result, run.shown, run.lang
+    run.time_notes = list(dict.fromkeys(run.time_notes))  # 同じ時刻の直しを 2 つの読みで拾っても、同じ文を 2 回言わない（「出発を9:30に、出発を9:30に」）
     run.changed = _slot_signature(result) != _slot_signature(shown) or result.plan_state.conditions != shown.plan_state.conditions or (run.stable and result.plan_state.day.evening_until != shown.plan_state.day.evening_until)
     if lang == 'en':
         run.reply = '; '.join(n.rstrip('.') for n in run.time_notes) + ('.' if run.time_notes else '')
@@ -1597,7 +1625,8 @@ def _time_ack_reply(run: _EditRun) -> None:
         result.question = None
         result.plan_state.day.keep_only = None
     elif not run.stable:
-        run.reply = compact_edit_reply(run.reply, lang)
+        # 名前の無い足す頼み（「温泉を入れて」）が入らなかった文は落とさない。名前のある頼みは、あとの段が入れられなかった理由を言う
+        run.reply = compact_edit_reply(run.reply, lang, shortfall=any(f['op'] == 'more' for f in run.failures))
 
 
 def _avoid_repeat(run: _EditRun) -> None:
@@ -2080,7 +2109,8 @@ def _edit_refusal(spec, state, shown, result, st, now, weather, data, lang, old,
     # 雨の日版は屋根のある体験に絞っている。時間の窓ではなく雨を理由に言う（正直な1節）
     # 体験を名指しした頼みは、その体験が雨で外れる（下で evaluate が確かめる）ときだけ雨を理由に言う。屋内の体験が時間の窓に入らないのを、雨のせいにしない（e2e6 H4）
     rainy = shown.mode == 'rain' and not spec.target
-    text = t('edit.rain' if rainy else 'edit.time_window', lang, start=start, end=end, target=subject)
+    snowy = bool(shown.weather and re.search(r'雪|snow', str(getattr(shown.weather, 'text', '') or ''), re.I))  # 雨の日版は雪の日にも使う。雪の予報の日に「雨の日は」と言わない
+    text = t('edit.snow' if rainy and snowy else 'edit.rain' if rainy else 'edit.time_window', lang, start=start, end=end, target=subject)
     reason = 'rain' if rainy else reason
     if spec.op == 'move' and spec.target in old and shown.mode != 'rain':
         # 移す：今あるものは「入りません」ではない。夕方は日の終わりを延ばす要る、ほかは時間帯に合わない

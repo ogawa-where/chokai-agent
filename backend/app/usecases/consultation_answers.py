@@ -171,11 +171,13 @@ def plan_time_answer(shown, text, lang):
 # 「今の人数は？」「出発地はどこ？」：今のプランの条件（人数・日付・出発地・同行者）への質問。LLM に書かせると、プランの値が資料に無い数字として
 # 落とされて断片だけが残った（e2e6 H6）。変える頼み（「人数を3人にして」）・数を言う文・施設の定員の質問は対象にしない
 _COND_ASK = {
-    'party': re.compile(r'(?:今|いま|現在|このプラン)の?(?:参加)?人数|(?:今|いま|現在)(?:は)?何人|\bhow\s+many\s+(?:people|of\s+us)\b.{0,24}\b(?:plan|now|currently)\b|\b(?:party\s+size|number\s+of\s+people)\b', re.I),
-    'date': re.compile(r'(?:今|いま|現在|このプラン)の?(?:日付|行く日|訪問日)|\b(?:what|which)\s+(?:date|day)\b.{0,24}\b(?:plan|now|currently)\b', re.I),
+    'party': re.compile(r'(?:今|いま|現在|このプラン)の?(?:参加)?人数|(?:今|いま|現在)(?:は)?何人|何人(?:で|分で|分の)(?:組|プラン|行程|見て)|(?:参加)?人数(?:は|を)?(?:教えて|確認)|\bhow\s+many\s+(?:people|of\s+us)\b.{0,24}\b(?:plan|now|currently)\b|\b(?:party\s+size|number\s+of\s+people)\b', re.I),
+    'date': re.compile(r'(?:今|いま|現在|このプラン|この日|その日|今のプラン)の?(?:プランの)?(?:日付|行く日|訪問日)|^(?:プランの)?日付(?:は|を)?(?:教えて|確認|知りたい|いつ)|何日(?:の|で)(?:プラン|組|見て)|いつ(?:の|で)(?:プラン|組|見て)|\b(?:what|which)\s+(?:date|day)\b.{0,24}\b(?:plan|now|currently)\b', re.I),
     'origin': re.compile(r'(?:今|いま|現在|このプラン)の?出発(?:地|の場所|場所)|\b(?:starting\s+point|where\s+do\s+(?:we|i)\s+(?:start|leave)\s+from)\b', re.I),
     'car': re.compile(r'(?:今|いま|現在|このプラン)の?(?:移動手段|交通手段)|(?:このプラン|今の行程)では?車(?:を|は)?使(?:い|う)(?:ます)?(?:か)?[？?]?$|^車(?:を|は)?使(?:い|う)(?:ます|の)?(?:か)?[？?]?$|\b(?:are\s+we|do\s+we)\s+(?:driving|using\s+a\s+car)\b', re.I),
     'effort': re.compile(r'(?:今|いま|現在|このプラン)の?(?:体力|歩く量|ペース)(?:の目安|レベル)?(?:は|って)?(?:何|どう|どれ|\?|？|$)', re.I),
+    'sunset': re.compile(r'^(?:この日|その日|当日|プランの日|今のプランの日)?の?日(?:の入り|没)(?:は|の時刻は?|時刻は?)?(?:何時|いつ|教えて|\?|？|$)|\bwhat\s+time\s+is\s+(?:the\s+)?sunset\b|\bwhen\s+is\s+(?:the\s+)?sunset\b', re.I),
+    'summary': re.compile(r'(?:今|いま|現在)の?条件(?:を|は)?(?:教えて|確認|知りたい|まとめて|見せて|どう|何)|^条件(?:を|は)(?:教えて|確認|まとめて)|\bwhat\s+(?:are|is)\s+(?:the\s+)?(?:current\s+)?(?:conditions|settings)\b', re.I),
     'party_mix': re.compile(r'(?:今|いま|現在|このプラン)の?(?:同行者|メンバー)|\bwho\b.{0,16}\b(?:in\s+this\s+plan|with\s+me|coming)\b', re.I),
 }
 _COND_CHANGE = re.compile(r'にして|に変え|へ変え|変更|にしたい|に直し|にする|に替え|[0-9０-９]|\b(?:change|make|set|update|switch)\b', re.I)
@@ -205,6 +207,22 @@ def plan_condition_answer(shown, text, lang):
     if key == 'effort':
         label = {'easy': 'らく（木道や遊歩道を1〜2時間）', 'normal': 'ふつう（山道を3〜5時間）', 'hard': 'しっかり（6時間以上の登山）'}[cond.effort.value]
         return f'The plan assumes the "{cond.effort.value}" effort level.' if en else f'今のプランの体力の目安は「{label}」です。'
+    if key == 'sunset' and shown.date:  # 今日ではなく、プランの日の日の入り
+        from app.usecases.planning.core.dates import hm, sun_times
+        sunset = hm(sun_times(shown.date).sunset)
+        return (f'Sunset on {shown.date.month}/{shown.date.day}, the day of your plan, is around {sunset}.' if en
+                else f'プランの日（{shown.date.month}月{shown.date.day}日）の日の入りは{sunset}ごろです。')
+    if key == 'summary' and shown.date:
+        mix = plan_condition_answer(shown, '今の同行者は', lang) or ''
+        car = cond.has_car.value
+        dep, ret = shown.departure, shown.return_leg
+        if en:
+            return (f'Your plan: {shown.date.month}/{shown.date.day}, {n} {"person" if n == 1 else "people"}, ' + ('by car' if car else 'by public transport')
+                    + (f', starting from {dep.label} at {dep.time}' if dep else '') + (f', back around {ret.time}' if ret else '') + f', effort level "{cond.effort.value}".')
+        return (f'今のプランの条件です。{shown.date.month}月{shown.date.day}日' + (f'（{shown.weekday_ja}）' if shown.weekday_ja else '') + f'、{n}人'
+                + ('（' + mix.removeprefix(f'今のプランは{n}人で、').rstrip('。') + '）' if cond.youngest.value != 'none' or cond.has_75plus.value or cond.pets.value or cond.wheelchair.value else '')
+                + f'、移動は{"車" if car else "公共交通"}'
+                + (f'、{dep.label}を{dep.time}に出発' if dep else '') + (f'、{ret.time}ごろに帰着' if ret else '') + f'、体力の目安は「{ {"easy": "らく", "normal": "ふつう", "hard": "しっかり"}[cond.effort.value] }」です。')
     if key == 'party_mix':
         who = [_YOUNGEST_JA[cond.youngest.value]] if cond.youngest.value != 'none' else []
         who += [name for name, on in (('75歳以上の方', cond.has_75plus.value), ('ペット', cond.pets.value), ('車いすの方', cond.wheelchair.value)) if on]
