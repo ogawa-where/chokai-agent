@@ -40,9 +40,20 @@ def reply_key(text):
 _LEADING_WORDS = re.compile(r"(?:If|Please|Choose|Pick|Tell|Let)\b")
 
 
+_ACK_EN = re.compile(r"^(?:understood|got it|okay|ok|noted|sure)[.!]?$|\s—\sgot it[.!]?$", re.I)
+_CANNOT_EN = re.compile(r"(?:I|We) (?:couldn't|could not|can't|cannot)\b")
+
+
 def follow_on(lang: str, question: str) -> str:
-    """答えのあとに、待っている問いを続ける前置き（「Next, 」「続けて、」）を付ける。英語で問いが文頭の語（If…・Please…）で始まるときは、前置きの続きの小文字にする。"""
+    """答えのあとに、待っている問いを続ける前置き（「Next, 」「続けて、」）を付ける。英語で問いが文頭の語（If…・Please…）で始まるときは、前置きの続きの小文字にする。
+    英語は、問いの文に前置きしてきた受け止め（「Understood.」「Nature — got it.」）を落とす（「Next, Understood.」と受け止めの前に付けない）。
+    読み取れなかった（"I couldn't read…"）という断りで始まるときは、「Next, 」を付けない。"""
     if lang != "en":
         return "続けて、" + question
-    first = question[:1]
-    return "Next, " + (first.lower() + question[1:] if first.isupper() and _LEADING_WORDS.match(question) else question)
+    sentences = [s for s in re.split(r"(?<=[.!?])\s+", question.strip()) if s and not _ACK_EN.search(s.strip())]
+    asked = next((i for i, s in enumerate(sentences) if s.rstrip().endswith("?")), None)
+    body = " ".join(sentences[asked:] if asked is not None else sentences) or question.strip()  # 問いの文から（その前の、前の発話への断り・予報の一文は繰り返さない）
+    if _CANNOT_EN.match(body):
+        return body
+    first = body[:1]
+    return "Next, " + (first.lower() + body[1:] if first.isupper() and _LEADING_WORDS.match(body) else body)

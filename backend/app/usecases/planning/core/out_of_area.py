@@ -78,6 +78,10 @@ def rejected_plan(shown, place, lang='ja'):
     """行程・条件を保った条件返答。変更の記録は作らない。"""
     payload = shown.model_copy(deep=True)
     payload.change_note = None
+    if payload.status == 'ok':
+        # 前のターンの直しの返事・案のボタン（日付の候補など）は、この返事の下に残さない
+        payload.edit_result = None
+        payload.question = None
     payload.decisions = [d for d in payload.decisions if d.key != 'out_of_area_origin']
     payload.decisions.append(Decision(key='out_of_area_origin', text=refusal(place, lang)))
     return payload

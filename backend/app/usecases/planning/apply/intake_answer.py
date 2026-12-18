@@ -17,15 +17,14 @@ from app.usecases.planning.core.turn_args import EffortArg, PlanDayArgs, Replan
 from app.usecases.planning.read.condition_mentions import car_mention, safety_mentions
 from app.usecases.planning.read.date_proposals import resolve_date
 from app.usecases.planning.read.matching import note_said
-from app.usecases.planning.read.preference_mentions import INTEREST_WORDS, en_word, mask_place_names
+from app.usecases.planning.read.preference_mentions import INTEREST_WORDS, drop_negated, en_word, mask_place_names
 
 TOPICS = r"紅葉|滝|海|温泉|景色|写真|夕日|山|登山|登りたい|のぼりたい|歩きたい|のんびり|動物|子どもが楽しめる|autumn leaves|foliage|waterfalls?|sea|ocean|hot springs?|scenery|photos?|photography|sunset|mountains?|walking|relax|animals?|kids like|nature|quiet places|自然|静かな場所"
 
 
 def interest_text(text):
-    """Ignore the withdrawn half of a correction (山じゃなくて海)."""
-    parts = re.split(r"じゃなくて|ではなく(?:て)?|\bactually\b", text, flags=re.I)
-    return parts[-1] if len(parts) > 1 else text
+    """退けた側（山じゃなくて海の「山」・「温泉は入りたくない」）を除いた、希望の語を拾う文。"""
+    return drop_negated(text)
 
 
 def topic(text):

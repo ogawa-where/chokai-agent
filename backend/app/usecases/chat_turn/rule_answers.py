@@ -61,7 +61,7 @@ async def answer_from_shown_plan(ctx: TurnContext) -> AsyncIterator[dict]:
         if confirmation:
             turn.payloads.append(confirmation)
             yield {'event': 'plan', 'data': plan_event_data(confirmation)}
-        yield sse_event('token', TokenEvent(text=reply))
+        yield sse_event('token', TokenEvent(text=ctx.pending_answer_text(reply)))  # 質問待ちのカードがあれば、その問いを続ける
         yield done_event()
 
 

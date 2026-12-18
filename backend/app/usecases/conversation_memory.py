@@ -235,3 +235,26 @@ def drop_pending_prompt(text, payload, lang='ja'):
         (tail and reply_key(s) == reply_key(tail))
         or (subjects and re.search(subjects, s, re.I) and re.search(ask, s, re.I)))]
     return ''.join(kept).strip() or text
+
+
+_BULLET = re.compile(r'^\s*(?:[-*・•●]|\d+[.)）])\s*(.+?)\s*$')
+
+
+def drop_option_bullets(text, payload):
+    """画面に出ている問いの選択肢（ボタン）を、本文の箇条書きでもう一度並べない（押せない同じ一覧が二重に出る）。"""
+    from app.usecases.pending_reply import with_pending_card
+    current = with_pending_card(payload)
+    q = current.question if current else None
+    if not q or not q.options:
+        return text
+    labels = [k for o in q.options for k in (reply_key(o.label), reply_key(o.answer or '')) if len(k) >= 2]
+    lines = text.split('\n')
+    kept = []
+    for line in lines:
+        m = _BULLET.match(line)
+        key = reply_key(m[1]) if m else ''
+        if key and any(key == k or key in k or k in key for k in labels):
+            continue
+        kept.append(line)
+    cleaned = '\n'.join(kept).strip()
+    return re.sub(r'\n{3,}', '\n\n', cleaned) or text

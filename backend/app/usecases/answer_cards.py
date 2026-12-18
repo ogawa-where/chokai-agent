@@ -208,7 +208,8 @@ def _card_days(turn, shown) -> tuple[Date, Date]:
 
 # プランそのものへの質問（帰着の時刻・全部の費用・移動の合計）。体験の名前を挙げていなければ、知識のカードは付けない
 _ASKS_ABOUT_THE_PLAN = re.compile(
-    r"何時(?:に|ごろ|頃)?(?:帰|着|終|出)|帰(?:れる|り|着|宅)|全部で|合計|総額|いくら(?:かかる|になる)|費用|予算"
+    r"プランを(?:もう一度|もう1度)?(?:見せて|教えて|見たい|表示して)|\b(?:show|display)\s+(?:me\s+)?(?:the\s+|my\s+)?(?:current\s+)?plan\b"
+    r"|何時(?:に|ごろ|頃)?(?:帰|着|終|出)|帰(?:れる|り|着|宅)|全部で|合計|総額|いくら(?:かかる|になる)|費用|予算"
     r"|\bwhat time\b.*\b(?:back|home|return|finish|end|leave)\b|\bwhen\b.*\b(?:back|home|finish|done)\b|\bhow much\b.*\b(?:total|all|altogether)\b|\btotal (?:cost|price)\b", re.I)
 
 

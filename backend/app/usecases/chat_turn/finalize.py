@@ -41,6 +41,7 @@ from app.usecases.conversation_memory import (
     activity_hint_known,
     dedupe_confirmation,
     drop_consecutive_repeats,
+    drop_option_bullets,
     drop_pending_prompt,
     drop_repeated_confirmation,
     drop_scope_intake,
@@ -339,6 +340,7 @@ async def clean_final_text(run: AgentRun, body: FinalBody) -> Staged:
     cleaned = dedupe_confirmation(answer_repair.dedupe_repeated_answer(strip_history_markers(clean_user_wording(clean_english_answer(current)), lang)))
     cleaned = preserve_answer_body(current, cleaned)
     if shown and shown.status.startswith('need_') and not plan_mode:
+        cleaned = preserve_answer_body(cleaned, drop_option_bullets(cleaned, shown))  # ボタンの選択肢を本文でも箇条書きにして二重に出さない
         if question(turn.user_text) and not condition_change(turn.user_text):
             cleaned = drop_pending_prompt(cleaned, shown, lang)
     if not turn.plan_payload and 'scope_note' in run.tools_used:

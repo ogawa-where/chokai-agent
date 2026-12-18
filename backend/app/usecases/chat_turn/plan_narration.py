@@ -25,6 +25,7 @@ from app.usecases.planning.write import intake_cards
 from app.usecases.planning.write.answer_text import (
     kept_reason,
     plan_answer_text,
+    remembered_something,
     strip_change_log,
     unchanged_preference_text,
 )
@@ -39,6 +40,11 @@ def chat_plan_text(payload, turn, settings):
         return outside
     text = base_chat_plan_text(payload, turn, settings)
     return append_answer(text, payload, turn.plan_payload, get_planning_data(settings), turn.lang)
+
+
+def _stops(p) -> list[tuple]:
+    """行程の見える中身（体験・お昼の店・時刻）。表に出ない欄（理由・固定の印など）の差を「プランが変わった」にしない。"""
+    return [(s.kind, s.activity_id, s.title, s.start, s.end, s.lunch.spot_id if s.lunch else None) for s in p.slots]
 
 
 def base_chat_plan_text(payload, turn, settings):
@@ -64,7 +70,7 @@ def base_chat_plan_text(payload, turn, settings):
 
     text = omit_repeated_pending_question(text, payload, turn.prev_assistant, turn.lang)
     before = turn.plan_payload
-    changed = bool(before and (before.date != payload.date or before.slots != payload.slots))
+    changed = bool(before and (before.date != payload.date or _stops(before) != _stops(payload)))
     text = strip_history_markers(text, turn.lang, changed=changed)
     if payload.question is not None and payload.question.kind == 'edit':
         # 計画54：延ばす・替えるの案（ボタン）を添えた返事は、同じ文でも消さない（案の説明が要る）。
@@ -87,7 +93,7 @@ def raw_chat_plan_text(payload, turn, settings):
     data = get_planning_data(settings)
     def distinct_edit_reply(text, previous, lang):
         before = turn.plan_payload
-        changed = bool(before and (before.date != payload.date or before.slots != payload.slots))
+        changed = bool(before and (before.date != payload.date or _stops(before) != _stops(payload)))
         return distinct_plan_reply(text, getattr(turn, 'recent_assistant', []) or [previous], lang, changed=changed)
     asking = getattr(payload.question, 'key', None) == 'wish'  # 同じ聞き返しの二巡目も、候補を挙げる文をそのまま返す
     offering = payload.question is not None and payload.question.kind == 'edit' and any(o.action.kind == 'edit' for o in payload.question.options)  # 案（ボタン）を添えた聞き返しは、二巡目も案を言う文のまま（言い換えて案の説明を消さない）
@@ -123,7 +129,8 @@ def raw_chat_plan_text(payload, turn, settings):
             text = (' ' if turn.lang == 'en' else '').join([*(h if h[-1:] in '。.!?！？' else h + ('.' if turn.lang == 'en' else '。') for h in lead), text])
         if not text:
             same = [(s.activity_id, s.start) for s in before.slots] == [(s.activity_id, s.start) for s in payload.slots]
-            text = unchanged_preference_text(before, data, turn.lang) if same else describe_change(before, payload, data, turn.lang)
+            text = (describe_change(before, payload, data, turn.lang) if not same else '') or unchanged_preference_text(
+                payload, data, turn.lang, remembered=remembered_something(before.plan_state, payload.plan_state), user_text=turn.user_text)
         return compact_edit_reply(text, turn.lang) if asking or offering else distinct_edit_reply(compact_edit_reply(text, turn.lang), turn.prev_assistant, turn.lang)
     text = plan_answer_text(payload, turn.user_text, data, turn.lang,
                             first_ok=turn.plan_payload is None or turn.plan_payload.status != "ok", previous=turn.plan_payload)

@@ -332,6 +332,8 @@ async def undo_in_chat(repos: Repos, prep: TurnPrep, now: datetime, settings: Se
         rows = await repos.list_snapshots(conv.id)
         current = current_plan_index(rows)
         latest = rows[current] if current is not None else None
+        if rows and rows[-1].trigger != UNDO_TRIGGER and (rows[-1].payload or {}).get('status') == 'no_plan':
+            latest = rows[-1]  # 条件で組めなくなった直後は、その変更（ペット同伴など）を取り消す。その前のプランの変更の名で答えない
         if fields and latest is not None:  # 値を指した取り消しは、直前の変更がその値を変えたときだけ
             before = await previous_state(repos, conv.id)
             now_state = PlanState.model_validate(rows[-1].payload.get('plan_state') or rows[-1].state)
