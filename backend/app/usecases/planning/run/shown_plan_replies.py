@@ -105,6 +105,9 @@ _ACCEPT_WORDS = {
     'ok', 'okay', 'はい', 'うん', 'ええ', 'お願い', 'お願いします', 'おねがい', 'おねがいします', 'そうして', 'そうする', 'そうしてください',
     'yes', 'yes please', 'yep', 'yeah', 'sure', 'please', 'do it', 'go ahead', 'sounds good', "that's fine", 'that works', 'perfect', 'fine',
 }
+# 出した案が「延ばす」「足す」「替える」のとき、その動詞だけを繰り返す返事（「延ばしてください」「はい、入れてください」）。案が出ているときだけ受け入れとして読む
+_OFFER_WORDS = {'延ばす', '延ばして', '延ばしてください', '伸ばして', '伸ばしてください', '入れて', '入れてください', '入れる', '足して', '足してください', '足す', '替えて', '替えてください', '替える',
+                'extend', 'extend it', 'add it', 'swap it', 'replace it'}
 _FILLER_HEAD = re.compile(r'^(?:じゃあ|じゃ|では|なら|それなら|あ、|あー|うーん)[、,\s]*')
 _FILLERS = re.compile(
     r'^(?:ふーん|ふうん|ふーむ|へえ|へぇ|へー|なるほど(?:ね|です)?|ほう|ほほう|ふむ|そっか|そうか|そうなんだ|そうなんですね|'
@@ -125,6 +128,13 @@ def strip_reaction(text):
     if rest and rest != nfkc(base) and re.search(r'\w', rest):
         return rest.strip()
     return text
+
+
+def offer_acceptance(text):
+    """出している案への受け入れの返事。受け入れの一言に加えて、案の動詞だけを繰り返す返事（「延ばしてください」）も含む。"""
+    t = _FILLER_HEAD.sub('', nfkc(text).strip().casefold())
+    pieces = [p for p in re.split(r'[\s、,。.!！?？~〜…]+', t) if p]
+    return pure_acceptance(text) or (bool(pieces) and all(p in _ACCEPT_WORDS or p in _OFFER_WORDS for p in pieces))
 
 
 def pure_acceptance(text):
@@ -153,7 +163,7 @@ def strip_filler(text):
 def acceptance_edit_spec(shown, text):
     """直前に案（替える・延ばす・足す）の選択肢が出ていて、受け入れだけを言ったとき、最初の案の操作を返す。"""
     q = getattr(shown, 'question', None)
-    if not shown or shown.status != 'ok' or not q or q.kind != 'edit' or q.key == 'wish' or not pure_acceptance(text):  # 「どれにしますか？」への「はい」は、どれとも決めていない
+    if not shown or shown.status != 'ok' or not q or q.kind != 'edit' or q.key == 'wish' or not offer_acceptance(text):  # 「どれにしますか？」への「はい」は、どれとも決めていない
         return None
     for option in q.options[:1]:
         if option.action.kind == 'edit' and option.action.value:

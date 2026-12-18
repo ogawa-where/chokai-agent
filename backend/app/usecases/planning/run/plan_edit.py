@@ -139,6 +139,24 @@ def failure_text(failures, shown, data, now, weather, lang):
     en = lang == 'en'
     if 'missing_pair' in reasons:
         return ('There is no activity in both periods to switch; you could move the existing stop instead.' if en else '午前と午後の両方に体験がないため入れ替えられませんが、今ある体験を別の時間帯へ移す案があります。')
+    if 'move_not_in_plan' in reasons:
+        target = next(f.get('target') for f in failures if f.get('reason') == 'move_not_in_plan')
+        name = data.activities[target].name(lang) if target in data.activities else ''
+        return (f'{name} is not in the plan, so there is nothing to move. To add it, say “Add {name}”.' if en
+                else f'{name}は今のプランに入っていないので、移せません。入れたいときは「{name}を入れて」と言ってください。')
+    if 'swap_same_period' in reasons:
+        failure = next(f for f in failures if f.get('reason') == 'swap_same_period')
+        rows = {s.activity_id: s for s in shown.slots if s.activity_id}
+        a, b = (title(rows[x], data, lang) for x in (failure.get('target'), failure.get('with')) if x in rows)
+        label = period(rows[failure['target']], 'en')
+        label = label if en else {'morning': '午前', 'afternoon': '午後', 'evening': '夕方'}[label]
+        return (f'{a} and {b} are both in the {label}, and the order within the same part of the day is set by travel, so I cannot swap them. '
+                f'To separate them, say “Move {a} to the {"afternoon" if label == "morning" else "morning"}”.' if en else
+                f'{a}と{b}はどちらも{label}で、同じ時間帯の中の順番は移動の少ない順に決めているため、入れ替えられません。'
+                f'分けたいときは「{a}を{"午後" if label == "午前" else "午前"}に移して」と言ってください。')
+    if 'swap_unresolved' in reasons:
+        return ('To swap two stops, both need to be in the plan. Tell me their numbers or names, for example “swap the 1st and 2nd”.' if en
+                else '入れ替えるには、2つともプランに入っている体験が要ります。「1番目と2番目を入れ替えて」のように、番号か名前で教えてください。')
     if 'pinned' in reasons:
         return ('Every remaining stop is one you chose, so I did not remove any.' if en
                 else '残っているのはどれも選んでいただいた体験なので、外していません。')
@@ -627,6 +645,9 @@ def _rejected(run: _EditRun, op, target, tags) -> bool:
     if op.kind == 'missing_pair':
         failures.append({'op': op.op, 'reason': 'missing_pair'})
         return True
+    if op.kind in ('swap_same_period', 'swap_unresolved'):  # 「AとBを入れ替えて」：同じ時間帯の中の順番は決められない／2 つともプランに入っていない
+        failures.append({'op': op.op, 'target': op.target, 'with': op.with_, 'reason': op.kind})
+        return True
     if op.op == 'set_lunch' and op.kind in ('longer', 'earlier', 'local', 'light'):
         failures.append({'op': op.op, 'reason': 'lunch_' + op.kind})
         return True
@@ -647,6 +668,9 @@ def _rejected(run: _EditRun, op, target, tags) -> bool:
             already_notes.append((f'{name} is already in the {label} ({slot.start}–{slot.end})' + (', as the last stop.' if last else '.')) if lang == 'en'
                                  else f'{name}はもう{label}（{slot.start}〜{slot.end}）に入っています' + ('。最後の立ち寄りです。' if last else '。'))
             return True
+    if op.op == 'move' and target and target not in old and op.when:  # プランに入っていない体験を「午後に移して」：移すものが無い（時刻の読み取りの失敗にしない）
+        failures.append({'op': op.op, 'target': target, 'reason': 'move_not_in_plan'})
+        return True
     if op.op == 'move' and not op.when:
         failures.append({'op': op.op, 'reason': 'missing_period'})
         return True
@@ -1930,12 +1954,26 @@ def _run_lunch_apart(turn, settings, text) -> PlanPayload | None:
     return second
 
 
+def _offered_in_question(part: str, result: PlanPayload, data) -> bool:
+    """この頼みの節が名指した体験が、いま出している確認の問いの選択肢（足す・替える）に入っているか。"""
+    if result.question is None:
+        return False
+    offered: set[str | None] = set()
+    for option in result.question.options:
+        if option.action.kind == 'edit' and isinstance(option.action.value, str):
+            spec = EditSpec.loads(option.action.value)
+            offered |= {spec.target, spec.with_id, *spec.keep}
+    named = mentions(unicodedata.normalize('NFKC', part).casefold(), data)
+    return bool(named) and all(a in offered for a in named)
+
+
 def _say_dropped_requests(result, turn, shown, data, text) -> None:
     """1 文に頼みが 2 つ以上あって、片方が反映されなかったとき、反映しなかった頼みを返答に添える（黙って落とさない）。
     反映された出発地の変更が返答に出ていなければ、それも言う。"""
     if result.status != 'ok' or not result.change_note:
         return
     lost = dropped_requests(text, shown, result, data, turn.lang, turn)
+    lost = [part for part in lost if not _offered_in_question(part, result, data)]  # 問い（「あぽん西浜を足す」）で答えた頼みを、「反映していません」と言わない
     extra = [origin_note(text, shown, result, data, turn.lang)] if len(pieces(text)) > 1 else []
     if lost:
         extra.append(dropped_note(lost, turn.lang))
@@ -1943,7 +1981,7 @@ def _say_dropped_requests(result, turn, shown, data, text) -> None:
     if not extra:
         return
     glue = ' ' if turn.lang == 'en' else ''
-    result.change_note = result.change_note.rstrip() + ('' if result.change_note.rstrip().endswith(('。', '.', '!', '?')) else ('.' if turn.lang == 'en' else '。')) + glue + glue.join(x if x.endswith(('。', '.')) else x + ('.' if turn.lang == 'en' else '。') for x in extra)
+    result.change_note = result.change_note.rstrip() + ('' if result.change_note.rstrip().endswith(('。', '.', '!', '?', '？', '！')) else ('.' if turn.lang == 'en' else '。')) + glue + glue.join(x if x.endswith(('。', '.')) else x + ('.' if turn.lang == 'en' else '。') for x in extra)
     if result.edit_result:
         result.edit_result['reply'] = result.change_note
     if turn.edit:
@@ -2028,8 +2066,10 @@ def _edit_refusal(spec, state, shown, result, st, now, weather, data, lang, old,
     reason = 'already' if already else 'time_window'
     subject = title(old[spec.target], data, lang) if spec.target in old else title(Named(spec.target, data.activities[spec.target].name(lang)), data, lang) if spec.target in data.activities else ('another experience' if lang == 'en' else 'もう1つ')
     # 雨の日版は屋根のある体験に絞っている。時間の窓ではなく雨を理由に言う（正直な1節）
-    text = t('edit.rain' if shown.mode == 'rain' else 'edit.time_window', lang, start=start, end=end, target=subject)
-    reason = 'rain' if shown.mode == 'rain' else reason
+    # 体験を名指しした頼みは、その体験が雨で外れる（下で evaluate が確かめる）ときだけ雨を理由に言う。屋内の体験が時間の窓に入らないのを、雨のせいにしない（e2e6 H4）
+    rainy = shown.mode == 'rain' and not spec.target
+    text = t('edit.rain' if rainy else 'edit.time_window', lang, start=start, end=end, target=subject)
+    reason = 'rain' if rainy else reason
     if spec.op == 'move' and spec.target in old and shown.mode != 'rain':
         # 移す：今あるものは「入りません」ではない。夕方は日の終わりを延ばす要る、ほかは時間帯に合わない
         key = 'edit.move_evening' if spec.when == 'evening' else 'edit.move_period'

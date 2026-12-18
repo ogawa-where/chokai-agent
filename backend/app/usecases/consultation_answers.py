@@ -117,9 +117,9 @@ def rebuild_areas(turn, areas, data):
     return result
 
 
-_RETURN_ASK = re.compile(r'何時(?:に|頃|ごろ)?(?:帰れ|帰る|帰り|帰着|戻れ|戻る)|帰り(?:は|って)?何時|帰着(?:は|時刻|時間)?(?:は)?(?:何時|いつ)'
+_RETURN_ASK = re.compile(r'(?:今|いま|現在)の?(?:終了|終わり|帰着)(?:時刻|時間)|何時(?:に|頃|ごろ)?(?:帰れ|帰る|帰り|帰着|戻れ|戻る)|帰り(?:は|って)?何時|帰着(?:は|時刻|時間)?(?:は)?(?:何時|いつ)'
                          r'|\b(?:what time|when)\b.{0,24}\b(?:get|be|come|arrive)\b.{0,8}\b(?:back|home)\b|\b(?:what time|when)\b.{0,20}\b(?:return|back)\b', re.I)
-_LEAVE_ASK = re.compile(r'何時(?:に|頃|ごろ)?(?:出発|出る|出ます|出られ|出か)|出発(?:は|時刻|時間)?(?:は)?(?:何時|いつ)|出発(?:時刻|時間)は[？?]?$|\b(?:what time|when)\b.{0,16}\b(?:leave|depart|set\s+off|start)\b', re.I)
+_LEAVE_ASK = re.compile(r'何時(?:に|頃|ごろ)?(?:出発|出る|出ます|出られ|出か)|出発(?:は|時刻|時間)?(?:は)?(?:何時|いつ)|出発(?:時刻|時間)は[？?]?$|(?:今|いま|現在)の?出発(?:時刻|時間)|\b(?:what time|when)\b.{0,16}\b(?:leave|depart|set\s+off|start)\b', re.I)
 _HYPOTHETICAL = re.compile(r'もし|入れたら|足したら|替えたら|外したら|にしたら|\b(?:if|would)\b', re.I)
 
 
@@ -165,7 +165,53 @@ def plan_time_answer(shown, text, lang):
     if _LEAVE_ASK.search(t) and shown.departure:
         dep = shown.departure
         return f'You leave {dep.label} at {dep.time} in this plan.' if en else f'このプランの出発は{dep.time}です（{dep.label}）。'
-    return plan_total_answer(shown, t, lang)
+    return plan_total_answer(shown, t, lang) or plan_condition_answer(shown, t, lang)
+
+
+# 「今の人数は？」「出発地はどこ？」：今のプランの条件（人数・日付・出発地・同行者）への質問。LLM に書かせると、プランの値が資料に無い数字として
+# 落とされて断片だけが残った（e2e6 H6）。変える頼み（「人数を3人にして」）・数を言う文・施設の定員の質問は対象にしない
+_COND_ASK = {
+    'party': re.compile(r'(?:今|いま|現在|このプラン)の?(?:参加)?人数|(?:今|いま|現在)(?:は)?何人|\bhow\s+many\s+(?:people|of\s+us)\b.{0,24}\b(?:plan|now|currently)\b|\b(?:party\s+size|number\s+of\s+people)\b', re.I),
+    'date': re.compile(r'(?:今|いま|現在|このプラン)の?(?:日付|行く日|訪問日)|\b(?:what|which)\s+(?:date|day)\b.{0,24}\b(?:plan|now|currently)\b', re.I),
+    'origin': re.compile(r'(?:今|いま|現在|このプラン)の?出発(?:地|の場所|場所)|\b(?:starting\s+point|where\s+do\s+(?:we|i)\s+(?:start|leave)\s+from)\b', re.I),
+    'car': re.compile(r'(?:今|いま|現在|このプラン)の?(?:移動手段|交通手段)|(?:このプラン|今の行程)では?車(?:を|は)?使(?:い|う)(?:ます)?(?:か)?[？?]?$|^車(?:を|は)?使(?:い|う)(?:ます|の)?(?:か)?[？?]?$|\b(?:are\s+we|do\s+we)\s+(?:driving|using\s+a\s+car)\b', re.I),
+    'effort': re.compile(r'(?:今|いま|現在|このプラン)の?(?:体力|歩く量|ペース)(?:の目安|レベル)?(?:は|って)?(?:何|どう|どれ|\?|？|$)', re.I),
+    'party_mix': re.compile(r'(?:今|いま|現在|このプラン)の?(?:同行者|メンバー)|\bwho\b.{0,16}\b(?:in\s+this\s+plan|with\s+me|coming)\b', re.I),
+}
+_COND_CHANGE = re.compile(r'にして|に変え|へ変え|変更|にしたい|に直し|にする|に替え|[0-9０-９]|\b(?:change|make|set|update|switch)\b', re.I)
+_YOUNGEST_JA = {'preschool': '未就学のお子さん', 'elementary_low': '小学1〜3年生のお子さん', 'elementary_high': '小学4〜6年生のお子さん', 'junior_high_plus': '中学生以上のお子さん'}
+
+
+def plan_condition_answer(shown, text, lang):
+    """今のプランの人数・日付・出発地・同行者への質問に、表示中のプランの値で決まった文で答える。"""
+    if shown is None or shown.status != 'ok' or _COND_CHANGE.search(text):
+        return None
+    key = next((k for k, pattern in _COND_ASK.items() if pattern.search(text)), None)
+    if key is None:
+        return None
+    en = lang == 'en'
+    cond = shown.plan_state.conditions
+    n = cond.party_size.value
+    if key == 'party':
+        return f'Your plan is for {n} {"person" if n == 1 else "people"}.' if en else f'今のプランは{n}人です。'
+    if key == 'date' and shown.date:
+        weekday = f'（{shown.weekday_ja}）' if shown.weekday_ja and not en else ''
+        return f'Your plan is for {shown.date.month}/{shown.date.day}.' if en else f'今のプランは{shown.date.month}月{shown.date.day}日{weekday}です。'
+    if key == 'origin' and shown.departure:
+        return f'You start from {shown.departure.label} in this plan.' if en else f'今のプランの出発地は{shown.departure.label}です。'
+    if key == 'car':
+        car = cond.has_car.value
+        return ('You travel by car in this plan.' if car else 'This plan assumes public transport, not a car.') if en else ('今のプランの移動手段は「車」です。' if car else '今のプランは車を使わない前提（公共交通）です。')
+    if key == 'effort':
+        label = {'easy': 'らく（木道や遊歩道を1〜2時間）', 'normal': 'ふつう（山道を3〜5時間）', 'hard': 'しっかり（6時間以上の登山）'}[cond.effort.value]
+        return f'The plan assumes the "{cond.effort.value}" effort level.' if en else f'今のプランの体力の目安は「{label}」です。'
+    if key == 'party_mix':
+        who = [_YOUNGEST_JA[cond.youngest.value]] if cond.youngest.value != 'none' else []
+        who += [name for name, on in (('75歳以上の方', cond.has_75plus.value), ('ペット', cond.pets.value), ('車いすの方', cond.wheelchair.value)) if on]
+        if en:
+            return f'Your plan is for {n} {"person" if n == 1 else "people"}' + (', including children or someone who needs extra care.' if who else ', adults only.')
+        return f'今のプランは{n}人で、' + ('、'.join(who) + 'が一緒です。' if who else '大人の方だけです。')
+    return None
 
 
 _SHOW_PLAN = re.compile(r'(?:今の|いまの|現在の|この)?プランを(?:もう一度|もう1度)?(?:見せて|教えて|見たい|表示して)(?:ください|くれる)?[。？?！!]*'

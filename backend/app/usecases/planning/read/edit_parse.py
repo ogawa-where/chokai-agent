@@ -48,6 +48,9 @@ def _matches(act, tags: Sequence[str]) -> bool:
     return not tags or bool({act.primary_tag, act.secondary_tag} & set(tags))
 
 
+_ORIGIN_USE = re.compile(r'(?:から|より|発|を出発|出発|スタート|集合|で待ち合わせ|を起点|より出発)')
+
+
 def mentions(text: str, data, ctx: EditContext | None = None) -> list[str]:
     @cache
     def fold(value):
@@ -75,6 +78,8 @@ def mentions(text: str, data, ctx: EditContext | None = None) -> list[str]:
             if term.isascii() and term[0].isalnum():
                 pattern = r'(?<!\w)' + pattern + r'(?!\w)'
             m = re.search(pattern, t)
+            if m and term in {fold(x) for x in sites} and _ORIGIN_USE.match(t[m.end():]):
+                m = None  # 「道の駅象潟から行きたい」の場所名は出発地の言い方で、その場所にある体験（眺海の湯）の名指しではない
             if m:
                 hits.append((m.start(), -len(term), index, act.id))
     # 同じ場所の候補は、表示中・種類・データ順で1つにする。
