@@ -252,7 +252,9 @@ def _area_hits(t: str, terms: dict[str, _AreaTerm], *, allow_origin: bool = True
         after = t[j: j + 4]
         if term.area is None or after.startswith(_AREA_NEGATION):
             continue
-        origin = after.startswith(_AREA_ORIGIN) or bool(re.search(r"(?:from|depart(?:ing)?(?: from)?)$", t[:i]))
+        origin = after.startswith(_AREA_ORIGIN) or bool(re.search(
+            r"(?:from|depart(?:ing)?(?: from)?|(?:start(?:ing)?|departure)(?:point|place|location)?(?:at|to|from)?"
+            r"|出発地|出発点|出発|スタート地点|スタート|すたーと地点|すたーと|始点|起点)(?:を|は|も)?$", t[:i]))
         if origin and not allow_origin:
             continue
         # 前の並べ方は、その前が地名で終わるときだけ（「子どもと遊佐で」の「と」は並べ方ではない）

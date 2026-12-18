@@ -274,4 +274,17 @@ def join_diff(note: str | None, diff: str, lang: str = "ja") -> str | None:
         return note
     if note:
         return f"{note}{diff}" if lang != "en" else f"{note} {diff}"
-    return diff.strip("（）") if lang != "en" else diff.strip("()")
+    opening, closing = ("（", "）") if lang != "en" else ("(", ")")
+    groups, depth, start = [], 0, 0
+    for i, ch in enumerate(diff):  # 括弧のまとまり（体験の名前の中の括弧は入れ子として数える）を、1つずつ括弧を外して並べる
+        if ch == opening:
+            if depth == 0:
+                start = i + 1
+            depth += 1
+        elif ch == closing and depth > 0:
+            depth -= 1
+            if depth == 0:
+                groups.append(diff[start:i])
+    if not groups or depth != 0:
+        return diff.strip(opening + closing)
+    return ("。" if lang != "en" else ". ").join(groups)

@@ -1586,8 +1586,11 @@ def test_undo_survives_an_unusable_visit_date_in_history(client, repos, scripted
         d["conditions"]["visit_date"] = {"value": "9999-12-31", "status": "confirmed"}
     asyncio_run(repos.add_snapshot(conv_id, payload, state, None, "plan", None))
     assert client.post("/plan", json={"conversation_id": conv_id, "action": {"kind": "chip", "chip_id": "more:water"}}).status_code == 200
+    before = asyncio_run(repos.latest_snapshot(conv_id)).id
     res = client.post("/plan", json={"conversation_id": conv_id, "action": {"kind": "undo"}})
-    assert res.status_code == 200, res.text
+    # 戻り先の日付が使えず、前の案を組み直すと空（日付の聞き返し）になる：落ちずに、取り消さず今のプランのままにする（fix11）
+    assert res.status_code == 422 and res.json()["code"] == "invalid_action", res.text
+    assert asyncio_run(repos.latest_snapshot(conv_id)).id == before
 
 
 def test_conversation_detail_reports_whether_the_user_is_generating(client, repos):

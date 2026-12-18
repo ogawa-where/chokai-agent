@@ -451,7 +451,7 @@ def _plan_intake_questions(r: _PlanRun) -> Any:
                 DateChip(id=f"date:{d.isoformat()}", label=md_label(d, lang), date=d)
                 for d in st.pending_date_choices
             ]
-            payload.notes = [date_choice_question(st.pending_date_choices, lang)]
+            payload.notes = [date_choice_question(st.pending_date_choices, lang, today)]
             if payload.question:
                 payload.question.text = payload.notes[0]
         return payload
@@ -572,6 +572,14 @@ def _plan_focus(r: _PlanRun) -> Any:
     return _CONTINUE
 
 
+def _mark_cross_area(st: PlanState, res, data: PlanningData) -> None:
+    """組めた行程の、追加・固定した体験が複数の地域にまたがるかを状態に残す（状態から組み直すとき、その体験を地域をまたいで探すため）。"""
+    if res.plan is None:
+        return
+    required = {*st.day.include, *st.pinned.values()}
+    st.day.cross_area = len({data.site_of(it.act).area for it in res.plan.items if it.act and it.act.id in required}) > 1
+
+
 def _plan_assemble(r: _PlanRun) -> Any:
     """組み立て（assemble_day）と天気の変化・変化の1行の準備。"""
     a, act, action, adding, alternative, before, ctx, cur_slots, data, ev, focus_notes, h, lang, note, now, previous_payload, res, result, st, stable, state, weather, wnote = r.a, r.act, r.action, r.adding, r.alternative, r.before, r.ctx, r.cur_slots, r.data, r.ev, r.focus_notes, r.h, r.lang, r.note, r.now, r.previous_payload, r.res, r.result, r.st, r.stable, r.state, r.weather, r.wnote
@@ -579,6 +587,7 @@ def _plan_assemble(r: _PlanRun) -> Any:
         st.day.keep_only = [s.activity_id for s in previous_payload.slots if s.activity_id]
     keeping = st.day.keep_only is not None
     ctx, res = verify.assemble_day(st, now, weather, data)
+    _mark_cross_area(st, res, data)
     if keeping and (res.plan is None or not any(it.act for it in res.plan.items)):
         st.day.keep_only = None
         ctx, res = verify.assemble_day(st, now, weather, data)

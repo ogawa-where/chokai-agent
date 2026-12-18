@@ -154,8 +154,9 @@ def _apply_date(ctx: ApplyContext) -> None:
     act = ctx.act
     # date_from_text=False（表示中のプランがある）なら、date_text の無い発話の日付の語句は日付にしない
     # （設計書 2026-10-17 §5.3：「明日は雨ですか？」「10月25日の駐車場は？」は質問。明日で組み直さない）
-    d = resolve_date(args.date_text, user_text, today) if args.date_text or date_from_text else None
-    choices = ambiguous_date_choices(user_text, today) if (date_from_text or args.date_text or proposes_date(user_text, today)) else []
+    anchor = out.state.conditions.visit_date.value  # 月を言わない「21日にして」は、今の日付の月の日として読む
+    d = resolve_date(args.date_text, user_text, today, anchor) if args.date_text or date_from_text else None
+    choices = ambiguous_date_choices(user_text, today, anchor) if (date_from_text or args.date_text or proposes_date(user_text, today, anchor)) else []
     if choices:
         out.state.pending_date_choices = choices
         out.changed = True

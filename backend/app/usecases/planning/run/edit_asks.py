@@ -21,7 +21,7 @@ from app.usecases.planning.read.edit_parse import mentioned_tags, mentions, narr
 from app.usecases.planning.read.edit_remove import consulting_removal, negated_removal
 from app.usecases.planning.read.edit_request import UNAIMED_HINT, ops_from_text
 from app.usecases.planning.read.kind_words import said_kind
-from app.usecases.planning.read.lunch_place import lunch_place_noun, lunch_spot_ids
+from app.usecases.planning.read.lunch_place import lunch_place_noun, lunch_spot_ids, other_lunch_place
 from app.usecases.planning.read.request_kind import declined
 from app.usecases.planning.run import engine
 from app.usecases.planning.run.edit_check import edit_satisfied, prepare
@@ -81,12 +81,12 @@ def removal_confirmation(turn: PlanTurn, data) -> PlanPayload | None:
                       Question(kind='edit', key='wish', text='', free_text=False, options=options))
 
 
-def date_question(turn: PlanTurn, shown: PlanPayload, choices: list) -> PlanPayload:
+def date_question(turn: PlanTurn, shown: PlanPayload, choices: list, today=None) -> PlanPayload:
     """表示中のプランがあるときの日付の聞き返し（「来年の12月5日にしますか？」）。問いとして出すだけで、プランも日付も変えない。
     選ぶ・「はい」でその日に組み直し、「このままで」「いいえ」は今のプランのまま。"""
     lang = turn.lang
     options = [QuestionOption(label=md_label(d, lang), action=PlanAction(kind='set_condition', key='visit_date', value=d.isoformat())) for d in choices]
-    return _unchanged(turn, shown, date_choice_question(choices, lang),
+    return _unchanged(turn, shown, date_choice_question(choices, lang, today),
                       Question(kind='edit', key='visit_date', text='', free_text=False, options=[*options, _skip_option(lang)]))
 
 
@@ -181,7 +181,7 @@ def wants_lunch_place(turn: PlanTurn, data) -> bool:
     if lunch_spot_ids(turn.user_text, data):
         ops = ops_from_text(turn.user_text, turn)
         return len(ops) == 1 and ops[0].op == 'set_lunch' and ops[0].target in data.lunch_spots
-    return bool(lunch_place_noun(turn.user_text))
+    return bool(lunch_place_noun(turn.user_text) or other_lunch_place(turn.user_text))
 
 
 def unaimed_kind(turn: PlanTurn) -> str | None:
@@ -201,6 +201,9 @@ def lunch_place_reply(turn: PlanTurn, data, settings=None) -> PlanPayload | None
     text, lang = turn.user_text, turn.lang
     lunch = next((s.lunch for s in shown.slots if s.lunch and s.lunch.spot_id), None)
     ids = lunch_spot_ids(text, data)
+    if not ids and lunch and other_lunch_place(text):  # 「お昼を別の店にして」：今のお昼を除いた、行程に入る候補を並べる
+        from app.usecases.planning.run.shown_plan_replies import _lunch_options
+        return _lunch_options(turn, shown, data, activities(shown), text, lang, lang == 'en', settings, other_than=lunch.spot_id)
     word = None if ids else lunch_place_noun(text)
     if not ids and not word:
         return None

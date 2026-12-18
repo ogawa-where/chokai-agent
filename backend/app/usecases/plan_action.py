@@ -45,6 +45,7 @@ from app.usecases.planning.write.render import TIME_NOW_CHIP
 from app.usecases.question_writer import write_question
 from app.usecases.snapshot_store import (
     UNDO_TRIGGER,
+    current_plan_index,
     current_state,
     latest_payload,
     previous_state,
@@ -255,6 +256,10 @@ async def _edited_plan(repos: Repos, user_id: int, conv_id: int, state: PlanStat
     return payload
 
 
+class UndoUnavailable(ActionError):
+    """前の案を組み直したら空・聞き返しになる（天気や日付の都合）。取り消さず、今のプランのままにする。"""
+
+
 @dataclass
 class _Built:
     """保存の前に組み上げたもの（LLM・天気を待つ処理はここまで）。action は「今から」などで置き換えた後のもの。"""
@@ -283,6 +288,8 @@ async def _build_undo(repos: Repos, user_id: int, conversation_id: int, action: 
     current, _ = await current_state(repos, user_id, conversation_id)
     restored.asked = list(dict.fromkeys([*(current.asked if current else []), *restored.asked]))
     payload = await build_plan(restored, action, now=now.astimezone(JST), settings=settings, lang=lang)
+    if payload.status != "ok" or not payload.slots:  # 前の案を組み直せなかった（空のプランに置き換えない。今のプランのまま）
+        raise UndoUnavailable(t("err.undo_unavailable", lang))
     target = await repos.get_snapshot(prev[1])
     note = t("change.undo_proposal", lang, no=target.proposal_no if target else 1)
     if restored.weather_sig is not None and payload.plan_state.weather_sig != restored.weather_sig:
@@ -296,13 +303,19 @@ async def undo_in_chat(repos: Repos, prep: TurnPrep, now: datetime, settings: Se
     返すのは（戻したプラン・返す文＝何を取り消してどこへ戻したか・保存した行）。"""
     conv, lang = prep.conversation, prep.lang
     async with user_state_lock(conv.user_id):
-        latest = await repos.latest_snapshot(conv.id)
+        # 取り消すのは、今のプランを作った変更（取り消しの直後なら、その取り消しが戻した先の変更）。取り消し自身の文ではない
+        rows = await repos.list_snapshots(conv.id)
+        current = current_plan_index(rows)
+        latest = rows[current] if current is not None else None
         try:
             built = await _build_undo(repos, conv.user_id, conv.id, PlanAction(kind='undo'), now, settings, lang)
+        except UndoUnavailable:
+            raise
         except ActionError:
             return None
         snap = await record_plan(repos, prep, built.payload, UNDO_TRIGGER, undo_of=built.undo_of, action=built.action)
     undone = re.split(r'。|(?<=\.)\s', ((latest.payload.get('change_note') or '') if latest else '').strip())[0].strip().rstrip('.')
+    undone = re.sub(r'\s*[（(][^（）()]*(?:プランは変わりませんでした|plan did not change)[^（）()]*[）)]$', '', undone)  # 「…にしました（プランは変わりませんでした）」の括弧が、返事の括弧の中で二重にならないように
     back = built.payload.change_note or ''
     return built.payload, t('undo.done' if undone else 'undo.done_plain', lang, note=undone, back=back), snap
 
