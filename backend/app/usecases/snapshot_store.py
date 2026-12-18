@@ -18,10 +18,12 @@ from typing import Any, Protocol
 
 from pydantic import ValidationError
 
+from app.catalog.activity_store import get_planning_data
 from app.crud.repos import Repos, SnapshotRow
 from app.schemas.plan import Origin, PlanAction, PlanPayload, PlanState
 from app.usecases.event_log import add_event_quietly
 from app.usecases.planning.core.assemble import pace_for
+from app.usecases.planning.run.engine import infer_cross_area
 from app.usecases.state_merge import merge_state, split_state
 from app.usecases.text import clip_words
 from app.usecases.user_preferences import get_preferences, save_preferences
@@ -65,7 +67,10 @@ async def current_state(repos: Repos, user_id: int, conversation_id: int) -> tup
     prefs = await get_preferences(repos, user_id)
     if snap is None and not prefs:
         return None, None
-    return reset_unusable(merge_state(snap.state if snap else None, prefs or None)), snap
+    state = reset_unusable(merge_state(snap.state if snap else None, prefs or None))
+    if snap is not None:
+        infer_cross_area(state, snap.payload, get_planning_data())  # 古い保存状態（印が無い）でも、地域をまたいだ追加を組み直せる
+    return state, snap
 
 
 # ── undo の行き先の計算 ──

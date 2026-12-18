@@ -168,12 +168,20 @@ def plan_time_answer(shown, text, lang):
     return plan_total_answer(shown, t, lang)
 
 
+_SHOW_PLAN = re.compile(r'(?:今の|いまの|現在の|この)?プランを(?:もう一度|もう1度)?(?:見せて|教えて|見たい|表示して)(?:ください|くれる)?[。？?！!]*'
+                        r'|(?:show|display)\s+(?:me\s+)?(?:the\s+|my\s+|the\s+current\s+)?(?:current\s+)?plan(?:\s+again)?[.?!]*', re.I)
+
+
 def shown_plan_answer(turn, data, settings=None):
     """表示済みの事実と仮定の計算。確認前は行程を変更しない。"""
     shown, text = turn.plan_payload, turn.user_text
     timed = plan_time_answer(shown, text, turn.lang)
     if timed:
         return timed, None
+    if shown and shown.status == 'ok' and _SHOW_PLAN.fullmatch(text.strip()):
+        # 「今のプランを見せて」は、表示中のプランの要約をそのまま返す（LLM に任せると、資料に無い出発地の名前を「確認できません」と注記した）
+        from app.usecases.planning.write.answer_text import plan_answer_text
+        return plan_answer_text(shown.model_copy(update={'change_note': None, 'edit_result': None}), '', data, turn.lang), None
     if not shown or shown.status != 'ok' or turn.lang != 'ja':
         return None, None
     if re.search(r'入れていません.*(?:詳しく|教えて)', text) and '冬期閉鎖' in text:

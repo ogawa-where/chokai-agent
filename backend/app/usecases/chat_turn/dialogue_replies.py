@@ -152,6 +152,12 @@ async def answer_pure_acceptance(ctx: TurnContext) -> AsyncIterator[dict]:
     """プランへの「それで」「OK」に、登録の案内で返す。"""
     turn, shown = ctx.turn, ctx.shown
     if shown and shown.status == 'ok' and ctx.accepted_spec is None and pure_acceptance(turn.user_text):
+        ask = shown.question
+        if ask is not None and ask.kind == 'edit' and ask.key == 'visit_date' and shown.change_note:
+            # 「来月のどの日にしますか？」への「はい」は答えではない。プランを確定したことにせず、同じ問いをもう一度出す
+            yield sse_event('token', TokenEvent(text=shown.change_note))
+            yield done_event()
+            return
         yield sse_event('token', TokenEvent(text=(
             'Then this is your plan. You can save it with “Save this plan” in the sheet.' if turn.lang == 'en'
             else 'では、このプランで。シートの「このプランを登録」で残せます。')))

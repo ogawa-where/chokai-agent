@@ -111,7 +111,9 @@ def lunch_answer(turn, data):
         rows.append(f'・{municipality}：{prefix}{spot.name[lang]}（{landmark}）— {spot.food[lang]}')
     if not rows:
         return 'No lunch options for that area could be confirmed in the materials.' if turn.lang == 'en' else 'その地域の昼食候補は、手元の資料では確認できませんでした。'
-    return (('Lunch options:\n' if turn.lang == 'en' else '昼食の候補です。\n') + '\n'.join(rows)
+    no_lunch = bool(shown and getattr(shown, 'status', None) == 'ok' and getattr(shown, 'slots', None) and not any(slot.kind.startswith('lunch') for slot in shown.slots))
+    lead = (('The current plan has no lunch slot (it was taken out). ' if turn.lang == 'en' else '今のプランにはお昼の枠が入っていません（外した状態です）。') if no_lunch else '')
+    return (lead + ('Lunch options:\n' if turn.lang == 'en' else '昼食の候補です。\n') + '\n'.join(rows)
             + ('\nPlease check hours and reservations with each facility.' if turn.lang == 'en' else '\n営業時間・予約は各施設にご確認ください。'))
 
 

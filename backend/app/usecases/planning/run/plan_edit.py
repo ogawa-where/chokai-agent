@@ -2051,7 +2051,7 @@ def _area_offer(spec, state, shown, now, weather, data, lang, options) -> None:
     alternate.day.include = {spec.target: spec.when or 'any'} if spec.target else {}
     alternate.excluded_areas = list(dict.fromkeys(alternate.excluded_areas + ([shown.area.id] if shown.area else [])))
     alternative = engine.plan(alternate, now, weather, data=data, lang=lang)
-    if edit_satisfied(spec, shown, alternative, data) and alternative.area:
+    if edit_satisfied(spec, shown, alternative, data) and alternative.area and not (shown.area and alternative.area.id == shown.area.id):  # 今と同じ地域への「組み直す」は選択肢にしない
         # 選択時は keep で確かめた体験を保持し、旧行程を外す。
         option = EditSpec(op='keep', keep=list(activities(alternative)))
         verified = engine.plan(prepare(option, state, shown, data), now, weather, data=data, lang=lang)
