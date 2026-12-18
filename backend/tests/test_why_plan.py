@@ -47,7 +47,7 @@ def test_no_values_or_plan_and_order_without_evidence():
     p.decisions = []
     answer = why_plan_answer('どうしてこの順番？', p)
     assert '大事にしたい' not in answer and '知ること' not in answer
-    assert '順番にした理由は記録されていません' in answer
+    assert answer.startswith('時間帯の順に並べています') and '順番にした理由は記録されていません' not in answer  # 並びそのもの（時間帯の順）を答える（fix12）
     p.status = 'need_date'
     assert why_plan_answer('なんでこのプラン？', p) is None
 

@@ -16,6 +16,7 @@ from app.schemas.plan import PlanPayload
 from app.usecases.lang import JA
 from app.usecases.pending_reply import with_pending_card
 from app.usecases.planning.core.turn_args import PlanTurn
+from app.usecases.text import follow_on
 
 
 def last_user_text(messages: Iterable[Any]) -> str:
@@ -100,5 +101,5 @@ class TurnContext:
         if shown and shown.status.startswith('need_') and shown.question:
             pending = with_pending_card(shown)
             if pending.question:
-                return text.rstrip() + '\n' + ('Next, ' if self.turn.lang == 'en' else '続けて、') + pending.question.text
+                return text.rstrip() + '\n' + follow_on(self.turn.lang, pending.question.text)
         return text

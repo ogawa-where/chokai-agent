@@ -68,6 +68,9 @@ def why_plan_answer(text: str, payload: PlanPayload, lang: str = 'ja') -> str | 
         conditions = (day + '、' if day else '') + group + ('、' + schedule if schedule else '')
         lead = (f'「{values}」を大事にしたいとのことで、' if values else '') + conditions.strip() + 'の一日として組みました。'
     lines = [] if specific else [lead]
+    stated_order = order and not specific  # 順番を聞かれたら、並びそのもの（時間帯の順）を先に答える
+    if stated_order:
+        lines.insert(0, _order_answer(payload, en))
     rows = specific or activities
     for slot in rows:
         facts = []
@@ -89,9 +92,33 @@ def why_plan_answer(text: str, payload: PlanPayload, lang: str = 'ja') -> str | 
             decision = next((d for d in payload.decisions if d.key == 'placed'), None)
         if decision:
             lines.append(decision.text)
-        elif order:
+        elif order and not stated_order:
             lines.append('No reason for this order is recorded.' if en else 'この順番にした理由は記録されていません。')
     # 体験が多い日も全体の説明は5行まで。内容は省略せず同じ行にまとめる。
     if len(lines) > 5:
         lines = lines[:3] + [' / '.join(lines[3:-1]), lines[-1]]
     return '\n'.join(lines)
+
+
+_PERIOD = {'ja': {'morning': '午前', 'lunch': 'お昼', 'afternoon': '午後'}, 'en': {'morning': 'the morning', 'lunch': 'lunch', 'afternoon': 'the afternoon'}}
+_PERIOD_REASON = {'morning': ('{title}は午前の明るいうちに回れるので、先に入れています。', '{title} is best in the morning daylight, so it comes first.'),
+                  'afternoon': ('{title}は歩いたあとの午後の締めにちょうどよいので、あとに入れています。', '{title} suits the afternoon after the walking, so it comes later.')}
+
+
+def _order_answer(payload: PlanPayload, en: bool) -> str:
+    """「なぜこの順番？」：並びは時間帯（午前・お昼・午後）の順であることと、時間帯の理由が記録されている体験の分だけを答える。選んだ理由は言わない。"""
+    rows = [s for s in payload.slots if s.kind in ('activity', 'lunch')]
+    words = _PERIOD['en' if en else 'ja']
+    groups: list[tuple[str, list[str]]] = []
+    for s in rows:
+        if not groups or groups[-1][0] != s.slot:
+            groups.append((s.slot, []))
+        groups[-1][1].append(f'{s.title} ({s.start})' if en else f'{s.title}（{s.start}）')
+    order = '; '.join(f'{words.get(slot, slot)}: ' + ', '.join(names) for slot, names in groups) if en else '、'.join(f'{words.get(slot, slot)}は' + '・'.join(names) for slot, names in groups)
+    lines = [f'The plan runs in time-of-day order: {order}.' if en else f'時間帯の順に並べています。{order}です。']
+    for s in rows:
+        codes = {*(s.reason.codes if s.reason else []), s.reason.code if s.reason else ''}
+        for period in ('morning', 'afternoon'):
+            if period in codes:
+                lines.append(_PERIOD_REASON[period][en].format(title=s.title))
+    return ' '.join(lines) if en else ''.join(lines)
