@@ -12,7 +12,7 @@ from app.usecases.consultation_answers import rebuild_areas
 from app.usecases.i18n import t as tr
 from app.usecases.planning.apply.condition_phrases import condition_only, read_conditions
 from app.usecases.planning.apply.preferences import push_edit, push_history
-from app.usecases.planning.core.dates import find_date_phrases, find_period
+from app.usecases.planning.core.dates import SunTimes, find_date_phrases, find_period, parse_time_text
 from app.usecases.planning.core.origin import destination_phrase, same_point, stated_destination, stated_origin
 from app.usecases.planning.core.plan_view import activities
 from app.usecases.planning.core.turn_args import EditOutcome, EditSpec
@@ -117,10 +117,13 @@ async def edit_shown_plan(ctx: RunContext) -> PlanPayload | None:
     other_date = bool(args.date_text and args.date_text in turn.user_text and shown is not None
                       and resolve_date(args.date_text, turn.user_text, now.date(), turn_anchor(turn)) not in (None, shown.date))
     # 計画71 R6：行程が組めなかった（no_plan）ときの発話は、直す行程が無いので、条件の変更として読んで組み直す
+    # 出した確認の問い（「延ばす」「あぽん西浜を足す」）への「はい」「延ばしてください」は、その操作を実行する答え。
+    # 条件や別の直しとして読み替えない（「延ばしてください」が帰りの上限を 21:30 に動かすだけで、問いの操作が実行されなかった：e2e6 H3/H4）
+    answers_offer = shown is not None and shown.status == 'ok' and _answers_offer(shown, turn.user_text, data)
     if (shown is not None and shown.status == 'ok' and (not other_date or mixed_conditions)
             and not wants_another_plan(turn.user_text, date_changed=False)
             and not condition_turn
-            and (mixed_conditions or direct_edit or not normal_plan_readers(turn))):
+            and (mixed_conditions or direct_edit or answers_offer or not normal_plan_readers(turn))):
         # 計画52：表示中の行程への操作は同じ検証・返答の入口を通す。
         edit_ops = ops_from_text(turn.user_text, turn)
         if not edit_ops:
@@ -160,6 +163,15 @@ async def edit_shown_plan(ctx: RunContext) -> PlanPayload | None:
     ctx.other_date = other_date
     ctx.spec = spec
     return None
+
+
+def _answers_offer(shown: PlanPayload, text: str, data) -> bool:
+    """出した確認の問いの選択肢（edit）への短い返事か。別の体験や時刻を言い足した文（「はい、温泉も外して」）は答えにしない。"""
+    spec = edit_answer(shown, text)
+    if spec is None:
+        return False
+    offered = {spec.target, *spec.keep}
+    return all(a in offered for a in mentioned_activities(text, data)) and not parse_time_text(text, SunTimes(0, 0, 0, 0))
 
 
 async def destination_and_origin(ctx: RunContext) -> PlanPayload | None:

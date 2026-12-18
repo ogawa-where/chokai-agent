@@ -25,10 +25,12 @@ from app.usecases.planning.read.edit_parse import (
     removal_requested,
     wish_activities,
     wish_choices,
+    wish_noun,
     wish_word,
 )
 from app.usecases.planning.read.edit_remove import negated_removal
 from app.usecases.planning.read.edit_restore import restore_request
+from app.usecases.planning.read.edit_swap import swap_ops
 from app.usecases.planning.read.lunch_place import lunch_spot_ids
 from app.usecases.planning.read.matching import mention_fold
 from app.usecases.planning.read.request_kind import is_question, lunch_request
@@ -219,6 +221,9 @@ def _ops_clauses_and_special(r: _OpsRun) -> Any:
         _add_wishes(clauses, combined, turn, data, shown)  # 「温泉を外して、鮭を入れて」「鮭を入れて、温泉を外して」の入れる側
         if combined:
             return combined
+    swap = swap_ops(text, shown, edit_context(shown, turn), data, PlanEditOp)  # 「AとBを入れ替えて」は順番（時間帯）の入れ替え。置き換えにしない
+    if swap:
+        return swap
     back = restore_request(text, shown, data)  # 「やっぱり温泉を戻して」：外した体験は、新しい追加として入れ直す
     if back:
         return [PlanEditOp(op='add', target=back)]
@@ -386,6 +391,16 @@ def unaimed_request(text: str, shown, turn: PlanTurn, data) -> list[PlanEditOp]:
         return []
     named = mentioned_activities(text, data)
     inside = activities(shown)
+    lacking = re.search(r'^(.+?)(?:が|は|も)(?:まだ|やっぱり)?入って(?:い)?(?:ない|ません|なくて|ないよう|ないみたい)', text)
+    if lacking and not named and not mentioned_tags(lacking[1]):  # 「あぽんが入っていないようですが」：入っていないと言った体験を入れてほしい頼み（短い呼び名でも、1つに決まれば）
+        ctx = edit_context(shown, turn)
+        found = [aid for _, aid in wish_activities(wish_noun(lacking[1]), ctx, data)]
+        if len(found) == 1 and found[0]:
+            return [PlanEditOp(op='add', target=found[0])]
+    moved = re.search(r'(午前|午後|夕方|朝|morning|afternoon|evening)\s*(?:の枠)?(?:に|へ|to the|to)?\s*(?:移し|回し|動か|ずらし|入れ直|\bmove|\bshift)', text)
+    if named and moved and named[0] not in inside:  # プランに入っていない体験を「午後に移して」：移すものが無いと言う（読めなかったことにしない）
+        when = {'午前': 'morning', '朝': 'morning', '午後': 'afternoon', '夕方': 'evening'}.get(moved[1], moved[1])
+        return [PlanEditOp(op='move', target=named[0], when=when)]  # type: ignore[arg-type]
     if re.search(_ASK_REPLACE, text) and named:  # 名前に滝・川の語が入る体験（元滝伏流水）は、種類の語ではなく名前
         return [PlanEditOp(op='replace', target=a, kind='absent') for a in named[:1] if a not in inside]
     if named or mentioned_tags(text):
@@ -467,4 +482,4 @@ def unmatched_wishes(text: str, ops: list[PlanEditOp], turn, shown, data, *, alo
                     out.append(('ask', f'{part}|{",".join(choices)}'))
                 else:
                     out.append(('missing', part) if aid is None else ('present' if aid in ctx.shown_ids else 'wished', aid))
-    return out
+    return list(dict.fromkeys(out))  # 文と節の両方で同じ語を数えて、同じ文を 2 回言わない

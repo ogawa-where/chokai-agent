@@ -12,7 +12,7 @@ from app.usecases.planning.read.preference_mentions import mask_place_names
 KIND_WORDS: dict[str, tuple[InterestTag, str]] = {
     '神社': ('faith_history', '神社'), 'shrine': ('faith_history', '神社'),
     '寺': ('faith_history', '寺'), 'temple': ('faith_history', '寺'),
-    '海': ('water', '海'), 'sea': ('water', '海'), 'coast': ('water', '海'),
+    '海': ('water', '海'), 'sea': ('water', '海'), 'coast': ('water', '海'), '海水浴場': ('water', '海'), 'beach': ('water', '海'),
     '川': ('water', '川'), 'river': ('water', '川'),
     '池': ('water', '池'), 'lake': ('water', '池'),
 }
