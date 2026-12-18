@@ -131,6 +131,7 @@ _RULES: dict[str, dict[str, str]] = {
     "edit.wish_present": {"ja": "{name}はもうプランに入っています。", "en": "{name} is already in your plan."},
     "edit.add_blocked": {"ja": "「{title}」は{reason}ため、入れられませんでした。", "en": "“{title}” could not be added because {reason}."},
     "edit.add_no_fit": {"ja": "「{title}」は、移動時間や営業時間、帰着時刻の条件に収まらず、入れられませんでした。", "en": "“{title}” could not be added: it does not fit the travel times, opening hours and return time."},
+    "edit.snow": {"ja": "雪の日は屋根のある体験に絞っているので、{target}は入りません。", "en": "{target} does not fit: on a snowy day the plan keeps to sheltered experiences."},
     "edit.rain": {"ja": "雨の日は屋根のある体験に絞っているので、{target}は入りません。", "en": "{target} does not fit: on a rainy day the plan keeps to sheltered experiences."},
     "edit.travel": {"ja": "移動に{minutes}分かかるため入りません。", "en": "It does not fit because travel takes {minutes} minutes."},
     "edit.not_found": {"ja": "その体験を見つけられませんでした。", "en": "I could not find that experience."},

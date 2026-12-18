@@ -101,6 +101,50 @@ def mentions(text: str, data, ctx: EditContext | None = None) -> list[str]:
     return out
 
 
+_REMOVAL_TOPIC = re.compile(r'^(?:(?:やっぱり|やはり|あと|それと|それから|できれば|ちょっと|今回は|でも|じゃあ|では)[、,\s]*)*([^\s、,。.!?！？]{2,14}?)(?:は|を|も|が)')
+_GENERIC_TOPIC = {'ガイド', 'ツアー', 'プログラム', 'イベント', 'アクティビティ', '施設', '体験', '散策', '見学', '温泉', '牧場', '神社', '公園', '湿原', '道の駅'}  # どの体験の名前にも入る語は、外す体験の指し方にならない
+_NOT_A_NOUN_TOPIC = r'^(?:それ|これ|あれ|その|この|あの|ここ|そこ|全部|すべて|もの|やつ|体験|場所)'
+
+
+def _removal_topic(t: str) -> str:
+    """外す言い方の前の話題（「乗馬は紅葉じゃないので外して」の乗馬）。読点で分けて、外す言い方のある節から後ろ向きに探す
+    （「子どもは温泉に入らないから、あぽんは外して」はあぽん）。指示語・話題が無いときは空。"""
+    seen_verb = False
+    for seg in reversed(re.split(r'[、,]', t.strip())):
+        has_verb = strong_removal(seg) or weak_removal(seg)
+        seen_verb = seen_verb or has_verb
+        m = _REMOVAL_TOPIC.match(seg.strip())
+        if m and (has_verb or seen_verb):
+            topic = m[1]
+            return '' if len(topic) < 2 or re.match(_NOT_A_NOUN_TOPIC, topic) else topic
+    return ''
+
+
+def _name_words(aid: str, data) -> str:
+    act = data.activities[aid]
+    return kana(mention_fold(' '.join([act.name('ja'), str(act.raw.get('subcategory') or ''), *(act.raw.get('aliases') or [])])))
+
+
+def removal_target(t: str, whole: str | None, ctx: EditContext, data) -> str | None:
+    """「X は紅葉じゃないので外して」の外す体験。文のどこかの名前（理由に出た紅葉→元滝伏流水）ではなく、外す言い方の前の話題（X）で決める。
+    話題が名前・種類・枠の指し方に当たらないときは、プランの体験の名前にその語が入っているもの（乗馬→乗馬体験）が 1 つだけならそれ。
+    話題が指示語（それ）・無いときは、文全体の読み（whole）のまま。話題はあるのに決まらないときは外さない（None）。"""
+    en = re.search(r"\b(?:skip|remove|drop|delete|ditch|cut|take out|get rid of|leave out)\s+(?:the |a |an |my |that )?([a-z][a-z' -]*?)(?=\s+(?:since|because|as|and|but|so|to|for|from|please|now|instead|if|when|it|its|it's)\b|[.,!?;]|$)", t)
+    if en and t.isascii():  # 英語：外す言い方の後ろの名詞（pond walk）の語が、プランの体験の英語名に全部入っているもの
+        words = en[1].split()
+        named = [aid for aid in ctx.shown_ids if aid in data.activities and all(re.search(r'\b' + re.escape(w) + r's?\b', data.activities[aid].name('en').lower()) for w in words)]
+        return named[0] if len(named) == 1 else whole
+    topic = _removal_topic(t)
+    if not topic:
+        return whole
+    found = edit_target(topic, ctx, data)
+    if found is None:
+        key = kana(mention_fold(topic))
+        named = [aid for aid in ctx.shown_ids if aid in data.activities and key in _name_words(aid, data)]
+        found = named[0] if len(named) == 1 else None
+    return found
+
+
 def removal_requested(text: str, data=None) -> bool:
     """体験を外す依頼か。「いらない」「no X」のような弱い言い方は、種類か体験の名前が文に出ているときだけ。外さないで・don't drop は外す依頼ではない。"""
     if strong_removal(text):
@@ -112,7 +156,8 @@ def removal_requested(text: str, data=None) -> bool:
         data = get_planning_data()
     t = _norm(text)
     named = mentions(t, data)
-    if not (mentioned_tags(t) or named):
+    topic = _removal_topic(t)
+    if not (mentioned_tags(t) or named or (len(topic) >= 2 and topic not in _GENERIC_TOPIC and any(kana(mention_fold(topic)) in _name_words(aid, data) for aid in data.activities))):
         return False
     if t.isascii():  # 「no hot spring crowds」「I don't want to drive」のように対象に別の語が続くのは、体験を外す依頼ではない
         known = {w for tag in mentioned_tags(t) for w in re.findall(r'[a-z]+', INTEREST_WORDS[tag][1])} | {'hot', 'spring', 'springs', 'onsen'}
@@ -292,7 +337,7 @@ _WISH_NEGATED = re.compile(r"入れ(?:ない|なくて)|要らない|いらな�
 _NOUN_TAIL_JA = re.compile(r'(?:[がを]?(?:見られる|見れる|見える|見学できる|体験できる|楽しめる|食べられる|行ける|遊べる)|っぽい|みたいな|のような|らしい|の?(?:イベント|体験|もの|ところ|場所|スポット|施設|アクティビティ|プログラム))+$')
 _NOUN_HEAD_EN = re.compile(r'^(?:(?:something|anything)\s+(?:about|related\s+to|with|involving|on|like)\s+)?(?:(?:an?|the|some|any|something|anything)\s+)*|^(?:places?|spots?)\s+(?:where|to|for)\s+(?:i|we|you)?\s*(?:can\s+)?(?:see|watch|view|visit|try|do|eat|enjoy)\s+(?:the\s+)?')
 _NOUN_TAIL_EN = re.compile(r'(?:\s+(?:experiences?|places?|spots?|activit(?:y|ies)|things?|stuff|related|watching|viewing|tours?))+$')
-_WISH_SPLIT = re.compile(r'\s*(?:、|,|と|や|および|＆|&|\band\b|\bplus\b)\s*')
+_WISH_SPLIT = re.compile(r'\s*(?:、|,|と(?!ころ|いう)|や|および|＆|&|\band\b|\bplus\b)\s*')  # 「景色のいいところ」の「と」で切らない
 
 
 # 入れたいものを言っていない語（「何か」「別のもの」）
@@ -303,7 +348,7 @@ def _wish_noun(word: str) -> str:
     """入れたいものの名詞部分（言い回しを落とす）。"""
     word = word.strip(' 、,.')
     word = _NOUN_TAIL_JA.sub('', word) if not word.isascii() else _NOUN_TAIL_EN.sub('', _NOUN_HEAD_EN.sub('', _NOUN_HEAD_EN.sub('', word))).strip()
-    return word.strip(' 、,.')
+    return word.strip(' 、,.').removesuffix('の') if not word.isascii() else word.strip(' 、,.')  # 「展望のところ」の「ところ」を落としたあとの「の」
 
 
 def wish_word(clause: str) -> str:
@@ -458,6 +503,7 @@ def _text_edit(t: str, ctx: EditContext, data) -> EditSpec | None:
             names = names if len(names) == 1 else []
         return EditSpec(op='replace', target=old_id, with_id=names[0] if names else None, tags=tags)
     if removal_requested(t):
+        target = removal_target(t, target, ctx, data)
         return EditSpec(op='remove', target=target) if target in ctx.shown_ids else None
     if re.search(_MOVE + r'|\bmove\b', t):
         # 「最後に」だけで時間帯の語が無ければ午後（日の終わりの側）に移す。

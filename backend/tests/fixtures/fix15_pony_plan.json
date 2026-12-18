@@ -1,0 +1,1003 @@
+{
+ "edit_result": null,
+ "first_ok": true,
+ "addon_offer": {
+  "activity_id": "ACT-1002",
+  "sentence": "14時15分ごろに戻れます。時間に余裕があるので、帰り道の「道の駅象潟「ねむの丘」展望温泉「眺海の湯」」（車で約30分、約1時間30分）に寄りますか？",
+  "action": {
+   "kind": "set_condition",
+   "chip_id": null,
+   "activity_id": null,
+   "reason": null,
+   "slot": null,
+   "key": "addon",
+   "value": "ACT-1002",
+   "items": null
+  },
+  "spare_minutes": 165
+ },
+ "departure": {
+  "label": "道の駅象潟",
+  "time": "9:00",
+  "travel_minutes": 40,
+  "travel_estimated": false
+ },
+ "return_leg": {
+  "label": "道の駅象潟",
+  "time": "14:15",
+  "travel_minutes": 30,
+  "travel_estimated": false
+ },
+ "travel_note": "移動時間は道路の距離からの目安です。通行止め・季節閉鎖・クマの出没は当日に確認してください。",
+ "theme": null,
+ "status": "ok",
+ "date": "2027-08-14",
+ "weekday_ja": "土",
+ "area": {
+  "id": "yashima_haraigawa",
+  "name": "矢島・祓川・百宅"
+ },
+ "assumptions": [
+  {
+   "key": "visit_date",
+   "label": "日付",
+   "value_label": "8月14日（土）",
+   "inferred": false,
+   "options": [
+    {
+     "value": "2026-12-18",
+     "label": "今日（12/18）"
+    },
+    {
+     "value": "2026-12-19",
+     "label": "明日（12/19）"
+    },
+    {
+     "value": "2026-12-20",
+     "label": "今度の日曜（12/20）"
+    }
+   ]
+  },
+  {
+   "key": "start_time",
+   "label": "出発",
+   "value_label": "9:00",
+   "inferred": false,
+   "options": [
+    {
+     "value": "9:00",
+     "label": "9:00"
+    },
+    {
+     "value": "10:00",
+     "label": "10:00"
+    },
+    {
+     "value": "11:00",
+     "label": "11:00"
+    },
+    {
+     "value": "13:00",
+     "label": "13:00"
+    },
+    {
+     "value": "14:00",
+     "label": "14:00"
+    },
+    {
+     "value": "15:00",
+     "label": "15:00"
+    }
+   ]
+  },
+  {
+   "key": "end_time",
+   "label": "終了",
+   "value_label": "17:00まで",
+   "inferred": false,
+   "options": [
+    {
+     "value": "12:00",
+     "label": "12:00"
+    },
+    {
+     "value": "13:00",
+     "label": "13:00"
+    },
+    {
+     "value": "15:00",
+     "label": "15:00"
+    },
+    {
+     "value": "16:00",
+     "label": "16:00"
+    },
+    {
+     "value": "sunset",
+     "label": "日の入り"
+    }
+   ]
+  },
+  {
+   "key": "party_size",
+   "label": "人数",
+   "value_label": "2人",
+   "inferred": false,
+   "options": [
+    {
+     "value": "1",
+     "label": "1人"
+    },
+    {
+     "value": "2",
+     "label": "2人"
+    },
+    {
+     "value": "3",
+     "label": "3人"
+    },
+    {
+     "value": "4",
+     "label": "4人"
+    },
+    {
+     "value": "5",
+     "label": "5人"
+    },
+    {
+     "value": "6",
+     "label": "6人"
+    }
+   ]
+  },
+  {
+   "key": "youngest",
+   "label": "同行者",
+   "value_label": "大人のみ",
+   "inferred": false,
+   "options": [
+    {
+     "value": "none",
+     "label": "大人のみ"
+    },
+    {
+     "value": "preschool",
+     "label": "未就学の子ども"
+    },
+    {
+     "value": "elementary_low",
+     "label": "小学1〜3年生"
+    },
+    {
+     "value": "elementary_high",
+     "label": "小学4〜6年生"
+    },
+    {
+     "value": "junior_high_plus",
+     "label": "中学生以上の子ども"
+    }
+   ]
+  },
+  {
+   "key": "has_car",
+   "label": "車",
+   "value_label": "車あり",
+   "inferred": false,
+   "options": [
+    {
+     "value": "true",
+     "label": "車あり"
+    },
+    {
+     "value": "false",
+     "label": "車なし"
+    }
+   ]
+  },
+  {
+   "key": "effort",
+   "label": "体力",
+   "value_label": "ふつう（山道を3〜5時間）",
+   "inferred": true,
+   "options": [
+    {
+     "value": "easy",
+     "label": "らく（木道や遊歩道を1〜2時間）"
+    },
+    {
+     "value": "normal",
+     "label": "ふつう（山道を3〜5時間）"
+    },
+    {
+     "value": "hard",
+     "label": "しっかり（6時間以上の登山）"
+    }
+   ]
+  },
+  {
+   "key": "interest",
+   "label": "関心",
+   "value_label": "食・酒・牧場・温泉・ひと休み",
+   "inferred": false,
+   "options": [
+    {
+     "value": "mountain",
+     "label": "山歩き・登山"
+    },
+    {
+     "value": "wetland_forest",
+     "label": "湿原・森・花"
+    },
+    {
+     "value": "water",
+     "label": "滝・湧水・海"
+    },
+    {
+     "value": "faith_history",
+     "label": "歴史・信仰・祭り"
+    },
+    {
+     "value": "food",
+     "label": "食・酒・牧場"
+    },
+    {
+     "value": "onsen",
+     "label": "温泉・ひと休み"
+    },
+    {
+     "value": "snow",
+     "label": "雪あそび"
+    },
+    {
+     "value": "drive_cycle",
+     "label": "ドライブ・自転車"
+    }
+   ]
+  },
+  {
+   "key": "weather",
+   "label": "天気",
+   "value_label": "予報はまだ出ていません",
+   "inferred": false,
+   "options": []
+  }
+ ],
+ "slots": [
+  {
+   "after_sunset": false,
+   "experience": "竜ヶ原湿原の木道を周回します。「逆さ鳥海」の撮影地として知られる場所です。",
+   "value_tags": {
+    "view": 2,
+    "learn": 0,
+    "move": 2,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "slot": "morning",
+   "no": 1,
+   "span": 1,
+   "start": "9:40",
+   "end": "10:40",
+   "order_in_slot": 1,
+   "kind": "activity",
+   "travel_minutes": 40,
+   "travel_estimated": false,
+   "lunch": null,
+   "activity_id": "ACT-0407",
+   "title": "竜ヶ原湿原 木道周回（祓川）",
+   "duration_label": "1時間未満",
+   "interest_label": "湿原・森・花",
+   "reason": {
+    "code": "season",
+    "text": "高山植物の見ごろです。午前の明るいうちに回れます",
+    "codes": [
+     "season",
+     "morning"
+    ],
+    "clauses": [
+     "高山植物の見ごろです",
+     "午前の明るいうちに回れます"
+    ],
+    "fits": [
+     {
+      "key": "season",
+      "label": "高山植物の見ごろ"
+     }
+    ]
+   },
+   "verdict": "check",
+   "pinned": false,
+   "notices": [
+    {
+     "rule_id": "CONS-01",
+     "level": "caution",
+     "what": "木道・登山道を外れる撮影やショートカットは禁止です（大平の河原宿〜笙ヶ岳三峰は残雪期のみ可）",
+     "do": "木道・登山道から外れないでください",
+     "why": "植生を踏み荒らさないためです",
+     "link": null,
+     "merged_rule_ids": [],
+     "collapsed": false,
+     "applies_to": []
+    },
+    {
+     "rule_id": "GATE-BEAR-5",
+     "level": "caution",
+     "what": "2026年7月5日、由利本荘市鳥海町猿倉でフキ採り中の人身被害がありました",
+     "do": "クマダスで直近の出没を確認し、複数で行動してください",
+     "why": "鳥海国定公園の利用動線と重なる地区のためです",
+     "link": {
+      "label": "クマ出没情報（クマダス・秋田県）",
+      "url": "https://kumadas.net/"
+     },
+     "merged_rule_ids": [],
+     "collapsed": false,
+     "applies_to": []
+    },
+    {
+     "rule_id": "GATE-ROAD-6",
+     "level": "caution",
+     "what": "7月下旬〜8月上旬は、矢島カップのため矢島市街地〜祓川で交通規制があります",
+     "do": "大会日程を確認し、規制の時間を避けてください",
+     "why": "大会日程は年により動くためです",
+     "link": null,
+     "merged_rule_ids": [],
+     "collapsed": false,
+     "applies_to": []
+    },
+    {
+     "rule_id": "SAFE-11",
+     "level": "caution",
+     "what": "4月〜11月の山・里山はクマの出没期で、早朝・夕方と山菜・きのこの時期は特に注意が必要です",
+     "do": "クマダスで直近の出没を確認し、鈴を持ち、複数で行動してください",
+     "why": "2026年7月5日に由利本荘市鳥海町猿倉で人身事故が起きているためです",
+     "link": {
+      "label": "クマ出没情報（クマダス・秋田県）",
+      "url": "https://kumadas.net/"
+     },
+     "merged_rule_ids": [],
+     "collapsed": false,
+     "applies_to": []
+    },
+    {
+     "rule_id": "CONS-05",
+     "level": "check",
+     "what": "屋外のプログラムでは、ゴミの全量持ち帰りが原則です",
+     "do": "食べかす・ティッシュも含め、ゴミはすべて持ち帰ってください",
+     "why": "",
+     "link": null,
+     "merged_rule_ids": [],
+     "collapsed": true,
+     "applies_to": []
+    }
+   ],
+   "access_notes": [],
+   "point": {
+    "lat": 39.130476,
+    "lon": 140.067275,
+    "label": "竜ヶ原湿原"
+   },
+   "maps_url": "https://www.google.com/maps/search/?api=1&query=39.130476,140.067275",
+   "links": [
+    {
+     "label": "由利本荘市観光協会「竜ケ原湿原」",
+     "url": "https://yurihonjo-kanko.jp/yrdb/ryuugaharasitugen/"
+    }
+   ],
+   "tozan": null,
+   "free_minutes": null,
+   "free_note": null
+  },
+  {
+   "after_sunset": false,
+   "experience": null,
+   "value_tags": null,
+   "slot": "lunch",
+   "no": 2,
+   "span": 1,
+   "start": "11:30",
+   "end": "12:30",
+   "order_in_slot": 1,
+   "kind": "lunch",
+   "travel_minutes": 25,
+   "travel_estimated": true,
+   "lunch": {
+    "links": [
+     {
+      "label": "公式サイト",
+      "url": "https://www.city.yurihonjo.lg.jp/shisetsu/1002012/1002037/1006496.html"
+     }
+    ],
+    "kind_label": "山荘",
+    "closed": null,
+    "spot_id": "LUNCH-0007",
+    "name": "フォレスタ鳥海 レストラン",
+    "food": "由利本荘市 · フォレスタ鳥海 — レストラン（メニューは資料未確認）",
+    "hours": null,
+    "checks": [
+     "営業時間は要確認"
+    ],
+    "experience": "フォレスタ鳥海 レストランで食事休憩。",
+    "position": "between",
+    "near_label": null,
+    "packed": false,
+    "options": []
+   },
+   "activity_id": null,
+   "title": "フォレスタ鳥海 レストラン",
+   "duration_label": null,
+   "interest_label": null,
+   "reason": null,
+   "verdict": null,
+   "pinned": false,
+   "notices": [],
+   "access_notes": [],
+   "point": {
+    "lat": 39.173989,
+    "lon": 140.117498,
+    "label": "フォレスタ鳥海 レストラン"
+   },
+   "maps_url": "https://www.google.com/maps/search/?api=1&query=39.173989,140.117498",
+   "links": [],
+   "tozan": null,
+   "free_minutes": null,
+   "free_note": null
+  },
+  {
+   "after_sunset": false,
+   "experience": "ポニーランド花立でポニーに乗ります。",
+   "value_tags": {
+    "view": 0,
+    "learn": 0,
+    "move": 1,
+    "rest": 0,
+    "local": 0,
+    "unique": 0
+   },
+   "slot": "afternoon",
+   "no": 3,
+   "span": 1,
+   "start": "13:15",
+   "end": "13:45",
+   "order_in_slot": 1,
+   "kind": "activity",
+   "travel_minutes": 20,
+   "travel_estimated": true,
+   "lunch": null,
+   "activity_id": "ACT-0702",
+   "title": "ポニー乗馬（ポニーランド花立）",
+   "duration_label": "約30分",
+   "interest_label": "ドライブ・自転車",
+   "reason": {
+    "code": "interest",
+    "text": "『温泉と景色と食事がいいです』と伺いました",
+    "codes": [
+     "interest"
+    ],
+    "clauses": [
+     "『温泉と景色と食事がいいです』と伺いました"
+    ],
+    "fits": [
+     {
+      "key": "food",
+      "label": "食・酒・牧場"
+     }
+    ]
+   },
+   "verdict": "check",
+   "pinned": false,
+   "notices": [
+    {
+     "rule_id": "GATE-WX-7",
+     "level": "caution",
+     "what": "低標高の里山・海辺は、暑い日の午後に熱中症のおそれがある場所です",
+     "do": "暑い日は午前に回すか、時間を短くしてください。10〜20分おきに休み、水分・塩分をとってください",
+     "why": "予想最高気温31℃以上は暑さ指数（WBGT）28以上の「厳重警戒」に当たり、激しい運動は避ける目安です（日本スポーツ協会の熱中症予防運動指針）",
+     "link": null,
+     "merged_rule_ids": [],
+     "collapsed": false,
+     "applies_to": []
+    },
+    {
+     "rule_id": "PLAN-BOOKING",
+     "level": "check",
+     "what": "予約が必要な体験です",
+     "do": "出かける前に予約してください",
+     "why": "ポニー乗馬は要予約。0184-55-2711",
+     "link": null,
+     "merged_rule_ids": [],
+     "collapsed": false,
+     "applies_to": []
+    }
+   ],
+   "access_notes": [],
+   "point": {
+    "lat": 39.212624,
+    "lon": 140.092377,
+    "label": "鳥海高原花立牧場公園・花立堤"
+   },
+   "maps_url": "https://www.google.com/maps/search/?api=1&query=39.212624,140.092377",
+   "links": [
+    {
+     "label": "ポニーランド花立「公式サイト」",
+     "url": "https://ponylandhanadate.wixsite.com/ponylandhanadate"
+    },
+    {
+     "label": "由利本荘市「ゆりほんジョイ〜YURIHONJO×OUTDOOR「ポニー乗馬／カヌー体験（ポニーランド花立）」」",
+     "url": "https://yurihonjoy.jp/ponylandhanadate/"
+    }
+   ],
+   "tozan": null,
+   "free_minutes": null,
+   "free_note": null
+  }
+ ],
+ "excluded": [
+  {
+   "activity_id": "ACT-0705",
+   "title": "にかほの農業プログラム（株式会社ロンド）",
+   "reason": {
+    "rule_id": "GATE-CAP-1",
+    "level": "stop",
+    "text": "人数が、この体験の定員を超えています。定員を超える人数では申し込めないためです"
+   },
+   "alternatives": [
+    {
+     "activity_id": "ACT-0704",
+     "title": "経産牛畜産プログラム（株式会社ロンド）",
+     "note": "定員1名のため複数人は経産牛畜産プログラム（1回6名）へ"
+    }
+   ]
+  },
+  {
+   "activity_id": "ACT-0706",
+   "title": "ぶどう狩り（ハーブワールドAKITA）",
+   "reason": {
+    "rule_id": "PLAN-SEASON-EDGE",
+    "level": "check",
+    "text": "例年は8月11日ごろから。今年の日程を確認してください。期間は年によって前後し、資料の間でも食い違うためです"
+   },
+   "alternatives": []
+  },
+  {
+   "activity_id": "ACT-1013",
+   "title": "仁賀保高原キャンプ場",
+   "reason": {
+    "rule_id": "PLAN-STAY",
+    "level": "stop",
+    "text": "宿泊を伴う体験のため、1日プランには入れていません。このプランは日帰りの1日分だけを組むためです"
+   },
+   "alternatives": [
+    {
+     "activity_id": "ACT-0604",
+     "title": "仁賀保高原のレンタサイクル（ひばり荘）",
+     "note": "高原そのものは訪問可能。ひばり荘のレンタサイクルで周遊できる"
+    }
+   ]
+  },
+  {
+   "activity_id": "ACT-0707",
+   "title": "そば打ち体験（四季の森 しらい自然館）",
+   "reason": {
+    "rule_id": "GATE-SOLO-4",
+    "level": "stop",
+    "text": "人数が、この体験の最少催行人数に届いていません。最少催行人数に満たない回は実施されないためです"
+   },
+   "alternatives": [
+    {
+     "activity_id": "ACT-0811",
+     "title": "遊佐町歴史民俗学習館の見学と体験（豆払き・米粉ひき・脱穀）",
+     "note": "最少2セット＝8人分。少人数は遊佐町歴史民俗学習館の体験（豆払き・米粉ひき・脱穀）へ"
+    }
+   ]
+  },
+  {
+   "activity_id": "ACT-0411",
+   "title": "天寿酒造 蔵見学",
+   "reason": {
+    "rule_id": "PLAN-SEASON",
+    "level": "stop",
+    "text": "この体験は平日（月〜金）のみです"
+   },
+   "alternatives": [
+    {
+     "activity_id": "ACT-0811",
+     "title": "遊佐町歴史民俗学習館の見学と体験（豆払き・米粉ひき・脱穀）",
+     "note": "遊佐町歴史民俗学習館（入館無料）"
+    }
+   ]
+  }
+ ],
+ "day_checks": [
+  {
+   "rule_id": "PLAN-BEAR-STALE",
+   "level": "check",
+   "what": "クマの出没情報の確認日が古くなっています",
+   "do": "最新の出没情報を確認してください",
+   "why": "",
+   "link": {
+    "label": "クマ出没情報（クマダス・秋田県）",
+    "url": "https://kumadas.net/"
+   },
+   "merged_rule_ids": [],
+   "collapsed": false,
+   "applies_to": [
+    1,
+    3
+   ]
+  },
+  {
+   "rule_id": "DAY-CHECK-BEAR",
+   "level": "check",
+   "what": "クマの出没は日によって変わります",
+   "do": "出かける当日に、直近の出没情報を確認してください",
+   "why": "",
+   "link": {
+    "label": "クマ出没情報（クマダス・秋田県）",
+    "url": "https://kumadas.net/"
+   },
+   "merged_rule_ids": [],
+   "collapsed": false,
+   "applies_to": []
+  },
+  {
+   "rule_id": "DAY-CHECK-ROAD",
+   "level": "check",
+   "what": "通行止め・季節閉鎖は、当日に変わることがあります",
+   "do": "出かける前に、道路情報を確認してください",
+   "why": "",
+   "link": {
+    "label": "あきたのみち情報（秋田県の道路情報）",
+    "url": "http://road.pref.akita.lg.jp/"
+   },
+   "merged_rule_ids": [],
+   "collapsed": false,
+   "applies_to": []
+  },
+  {
+   "rule_id": "DAY-CHECK-FORECAST",
+   "level": "check",
+   "what": "この日の天気予報は、まだ出ていません",
+   "do": "近くなったら、気象庁の予報を確認してください",
+   "why": "",
+   "link": {
+    "label": "天気予報 秋田県（気象庁）",
+    "url": "https://www.jma.go.jp/bosai/forecast/#area_type=offices&area_code=050000"
+   },
+   "merged_rule_ids": [],
+   "collapsed": false,
+   "applies_to": []
+  }
+ ],
+ "weather": {
+  "source": "気象庁",
+  "fetched_at": "2026-12-18T19:12:59.583409+09:00",
+  "issued_at": null,
+  "text": null,
+  "pop": null,
+  "temp_max": null,
+  "rainy": false,
+  "available": false,
+  "note": "予報はまだ出ていません"
+ },
+ "mode": "fair",
+ "chips": [
+  {
+   "id": "focus:food",
+   "label": "食・酒・牧場を中心に"
+  },
+  {
+   "id": "focus:onsen",
+   "label": "温泉・ひと休みを中心に"
+  },
+  {
+   "id": "other_area",
+   "label": "ほかの地域で"
+  },
+  {
+   "id": "easier",
+   "label": "もっと楽に"
+  }
+ ],
+ "date_chips": [],
+ "sunset": null,
+ "time_chips": [],
+ "change_note": null,
+ "decisions": [
+  {
+   "key": "weather",
+   "text": "8月14日（土）は予報がまだ無いので、晴れの前提で組みます。当日の確認に予報を入れます"
+  },
+  {
+   "key": "safety",
+   "text": "警報・火山・クマの出没を確かめました：警報は当日に確認します・鳥海山はレベル1"
+  },
+  {
+   "key": "conditions",
+   "text": "条件：2人・大人のみ・車あり・体力ふつう。"
+  },
+  {
+   "key": "area",
+   "text": "関心は食・酒・牧場・温泉・ひと休み。候補の地域のうち矢島・祓川・百宅で関心と条件に合う体験を組めました"
+  },
+  {
+   "key": "peak",
+   "text": "高山植物の見ごろは「竜ヶ原湿原 木道周回（祓川）」で楽しめます。"
+  },
+  {
+   "key": "excluded",
+   "text": "入れなかった体験の主な理由：人数が、この体験の定員を超えています。定員を超える人数では申し込めないためです／例年は8月11日ごろから。今年の日程を確認してください。期間は年によって前後し、資料の間でも食い違うためです"
+  },
+  {
+   "key": "placed",
+   "text": "2 件を 9:40〜13:45 に並べました。昼食を 11:30 に入れました"
+  },
+  {
+   "key": "uncombined",
+   "text": "温泉・ひと休みは、この日に同じ地域で一緒に組める体験がありませんでした。「食・酒・牧場を中心に」か「温泉・ひと休みを中心に」で、中心にする関心を選べます。「ほかの地域で」で地域を切り替えることもできます"
+  }
+ ],
+ "notes": [],
+ "dismissed_items": [],
+ "plan_state": {
+  "origin": {
+   "kind": "station",
+   "ref": "ORG-0001",
+   "label": "道の駅象潟",
+   "lat": 39.220182,
+   "lon": 139.900623,
+   "status": "confirmed",
+   "return_trip": true
+  },
+  "destination": null,
+  "pending_date_choices": [],
+  "day": {
+   "edit_area": null,
+   "edit_protected": null,
+   "include": {},
+   "evening_until": null,
+   "want_tags": [],
+   "addon": null,
+   "pace": null,
+   "counts": {},
+   "period_tags": {},
+   "lunch_position": null,
+   "lunch_near": null,
+   "lunch_spot": null,
+   "lunch_packed": false,
+   "lunch_skip": false,
+   "lunch_search_extra": 0
+  },
+  "intake": true,
+  "version": 1,
+  "child_count": null,
+  "conditions": {
+   "visit_date": {
+    "value": "2027-08-14",
+    "status": "confirmed"
+   },
+   "party_size": {
+    "value": 2,
+    "status": "confirmed"
+   },
+   "youngest": {
+    "value": "none",
+    "status": "confirmed"
+   },
+   "has_75plus": {
+    "value": false,
+    "status": "default"
+   },
+   "has_car": {
+    "value": true,
+    "status": "confirmed"
+   },
+   "pets": {
+    "value": false,
+    "status": "default"
+   },
+   "wheelchair": {
+    "value": false,
+    "status": "default"
+   },
+   "effort": {
+    "value": "normal",
+    "status": "default"
+   },
+   "start_time": {
+    "value": 540,
+    "status": "confirmed"
+   },
+   "end_time": {
+    "value": null,
+    "status": "confirmed"
+   }
+  },
+  "interests": {
+   "food": {
+    "mean": 2.0,
+    "n": 2.0,
+    "status": "confirmed",
+    "avoid": false,
+    "evidence": "温泉と景色と食事がいいです",
+    "registered": true
+   },
+   "onsen": {
+    "mean": 2.0,
+    "n": 2.0,
+    "status": "confirmed",
+    "avoid": false,
+    "evidence": "温泉と景色と食事がいいです",
+    "registered": true
+   }
+  },
+  "said": [
+   "温泉と景色と食事がいいです"
+  ],
+  "values": {
+   "rest": {
+    "mean": 2.0,
+    "n": 2.5,
+    "status": "confirmed",
+    "avoid": false,
+    "evidence": null
+   },
+   "local": {
+    "mean": 2.0,
+    "n": 0.5,
+    "status": "inferred",
+    "avoid": false,
+    "evidence": null
+   }
+  },
+  "chosen_values": [
+   "rest"
+  ],
+  "weather_mode": "auto",
+  "dismissed": [],
+  "pinned": {},
+  "focus": null,
+  "difficulty_cap": null,
+  "excluded_areas": [],
+  "prompted_avoid": [],
+  "prompted_time": true,
+  "asked": [
+   "agentq",
+   "voi",
+   "experience",
+   "values",
+   "start_time",
+   "stay",
+   "effort",
+   "premise:effort",
+   "skip:effort:same_plan",
+   "q:peak",
+   "qpref:peak",
+   "intake_done",
+   "premise_shown"
+  ],
+  "peak_first": true,
+  "avoid_previous": null,
+  "previous_activities": [],
+  "learned": {
+   "peak_first": true
+  },
+  "weather_sig": "9a99753c8dce",
+  "edits": [],
+  "history": [
+   {
+    "seq": 1,
+    "kind": "set_condition",
+    "target": "visit_date",
+    "reason": null,
+    "change": "2027-08-14"
+   },
+   {
+    "seq": 2,
+    "kind": "set_condition",
+    "target": "party_size",
+    "reason": null,
+    "change": "2"
+   },
+   {
+    "seq": 3,
+    "kind": "set_condition",
+    "target": "has_car",
+    "reason": null,
+    "change": "True"
+   },
+   {
+    "seq": 4,
+    "kind": "set_condition",
+    "target": "party_size",
+    "reason": null,
+    "change": "2"
+   },
+   {
+    "seq": 5,
+    "kind": "set_condition",
+    "target": "youngest",
+    "reason": null,
+    "change": "none"
+   },
+   {
+    "seq": 6,
+    "kind": "set_condition",
+    "target": "party_size",
+    "reason": null,
+    "change": "2"
+   },
+   {
+    "seq": 7,
+    "kind": "set_condition",
+    "target": "youngest",
+    "reason": null,
+    "change": "none"
+   },
+   {
+    "seq": 8,
+    "kind": "chip",
+    "target": "more:food",
+    "reason": null,
+    "change": null
+   },
+   {
+    "seq": 9,
+    "kind": "chip",
+    "target": "more:onsen",
+    "reason": null,
+    "change": null
+   },
+   {
+    "seq": 10,
+    "kind": "value",
+    "target": "rest",
+    "reason": "question",
+    "change": "v=+2 w=2 confirmed"
+   },
+   {
+    "seq": 11,
+    "kind": "choose",
+    "target": "rest",
+    "reason": "values",
+    "change": null
+   },
+   {
+    "seq": 12,
+    "kind": "set_condition",
+    "target": "values",
+    "reason": null,
+    "change": "rest"
+   },
+   {
+    "seq": 13,
+    "kind": "stay",
+    "target": "full",
+    "reason": null,
+    "change": null
+   },
+   {
+    "seq": 14,
+    "kind": "question",
+    "target": "peak",
+    "reason": "8月14日（土）ごろは高山植物の見ごろです",
+    "change": "見ごろを優先するか"
+   },
+   {
+    "seq": 15,
+    "kind": "set_condition",
+    "target": "peak_first",
+    "reason": null,
+    "change": "True"
+   }
+  ]
+ },
+ "question": null,
+ "question_candidates": [],
+ "proposal_no": 1,
+ "proposal_note": "",
+ "undo_proposal_no": null,
+ "can_undo": false,
+ "snapshot_id": 256,
+ "suggest_new_conversation": false
+}

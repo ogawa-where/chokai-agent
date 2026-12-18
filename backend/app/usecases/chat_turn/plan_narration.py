@@ -119,7 +119,10 @@ def raw_chat_plan_text(payload, turn, settings):
         if text:
             # 計画57：条件の文のあとに、替えた点を括弧なしの文で、同じだったときは理由を続ける
             text = re.sub(r"、(?=[（(])", "", text)
-            text = re.sub(r"[（]((?:午前|午後|昼食|お昼|プラン|「|順番|時刻).*(?:替えました|入れました|外しました|調整しました))[）]$", r"。\1。", text)
+            # 括弧の差分が続くとき（「（午前を…に替えました）（「ポニー乗馬」を外しました）」）は、1 つずつ文にする（欲張りに 1 つにつなげて括弧が残らないように）
+            for _ in range(4):
+                text = re.sub(r"[（]((?:午前|午後|昼食|お昼|プラン|「|順番|時刻).*?(?:替えました|入れました|外しました|調整しました))[）](?=（|$)", r"。\1。", text)
+            text = re.sub(r"^。+", "", re.sub(r"。{2,}", "。", text))  # 先頭の差分が文になったときの先頭の「。」も
             text = re.sub(r" \(((?:Changed|Replaced|Added|Removed|Updated) .*)\)$", r". \1.", text)
             text = kept_reason(text, payload, turn.lang)
         weather_said = tr("note.weather_updated", turn.lang) in text

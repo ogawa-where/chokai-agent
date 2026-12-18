@@ -18,6 +18,10 @@ from app.usecases.planning.read.unread import _REQUEST, _norm
 _PARTY_COUNT = re.compile(r'(?:\d+|[一二三四五六七八九十])\s*(?:人|名|にん)|大人\s*\d+|\b\d+\s*(?:people|adults?|persons?)\b', re.I)
 
 
+# 雨でも外を歩く、という言い方（雨の日の前提・屋外の体験の読み取りが受ける。「雨でもいいよ、外歩きたい」）
+_OUTDOOR = re.compile(r'外(?:を|も)?歩|屋外(?:で|を|も)?(?:いい|大丈夫|歩|が)|外(?:で|でも)(?:いい|大丈夫)|\b(?:walk(?:ing)? outside|outdoors? is fine)\b', re.I)
+
+
 class Reader:
     """節が既存の読み取りに使われるかを調べる環境（日付・データ・言語・表示中のプラン）。"""
 
@@ -59,7 +63,7 @@ class Reader:
             lambda: stated_origin(c, data, lang), lambda: explicit_origin(c, data, lang),
             lambda: safety_mentions(folded), lambda: car_mention(folded), lambda: companion_statement(c),
             lambda: roster_total(c), lambda: _PARTY_COUNT.search(folded), lambda: friends_count(c), lambda: named_effort(folded), lambda: lunch_request(c), lambda: parse_stay(c, lang),
-            lambda: resolve_place(c, data, lang),
+            lambda: resolve_place(c, data, lang), lambda: _OUTDOOR.search(folded),
             lambda: mentioned_activities(c, data) if (not self.shown and _REQUEST.search(c)) else None,
         ]
         if not named:
