@@ -66,6 +66,10 @@ logger = logging.getLogger(__name__)
 _PLAN_NARRATION = re.compile(r"組みました|組んで|カード|プラン[はをでにの]|見どころ|^\s*(?:午前|午後|昼)は")
 
 
+# 答えの文ではなく、前の文を受ける添え書きの書き出し（これで始まる本文は、先頭の文が落ちたあとの断片）
+_FRAGMENT_OPENING = re.compile(r"\s*(?:※|なお[、,]|ただし[、,]|ちなみに|また[、,]|\b(?:Note|However|Also)\b[:,]?\s)")
+
+
 _FACT_HINT = re.compile(r"出典|\.md|\d{1,2}編|確認できませんでした")
 
 
@@ -265,6 +269,10 @@ async def _repair_turn_answer(text: str, sources: TurnSources, *, data, rewrite_
             fixed = drop_ungrounded_sentences(base, check_turn_answer(base, sources, name_groups=groups))
     if not has_answer_body(fixed):
         fixed = text if set(check.kinds) <= {"name", "citation"} and has_answer_body(text) else empty_text
+    elif fixed != text and _FRAGMENT_OPENING.match(fixed) and not _FRAGMENT_OPENING.match(text):
+        # 先頭の答えの文を落として、「※…」「なお、…」の添え書きだけが残った断片は、答えとして出さない（e2e6 H6）
+        logger.info("answer_check(turn): 答えの文が落ちて添え書きの断片だけが残ったので定型文にした")
+        fixed = empty_text
     logger.info("answer_check(turn): 差し替え method=%s kinds=%s violations=%s",
                 method, reasons, check.dumps())
     return fixed, reasons

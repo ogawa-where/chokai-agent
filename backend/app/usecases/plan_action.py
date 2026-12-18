@@ -351,6 +351,7 @@ async def undo_in_chat(repos: Repos, prep: TurnPrep, now: datetime, settings: Se
     undone = re.split(r'。|(?<=\.)\s', ((latest.payload.get('change_note') or '') if latest else '').strip())[0].strip().rstrip('.')
     undone = re.sub(r'\s*[（(][^（）()]*(?:プランは変わりませんでした|plan did not change)[^（）()]*[）)]$', '', undone)  # 「…にしました（プランは変わりませんでした）」の括弧が、返事の括弧の中で二重にならないように
     back = built.payload.change_note or ''
+    back = back if not back or back.endswith(('。', '.', '！', '？', '!', '?')) else back + ('.' if lang == 'en' else '。')  # 「案1に戻しました」の句点（返事の終わりが切れて見えた）
     return built.payload, t('undo.done' if undone else 'undo.done_plain', lang, note=undone, back=back), snap
 
 

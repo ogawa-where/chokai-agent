@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from datetime import date
 
 
 def _japanese(char: str) -> bool:
@@ -63,6 +64,7 @@ def clean_user_wording(text: str) -> str:
                      ("安全ゲート", "安全のための条件"), ("ゲート", "条件"), ("推定終了時刻", "終了時刻の目安"),
                      ("推定", "目安"), ("ツール", "確認の手順"), ("plan_day", "日帰りプラン作成")):
         text = text.replace(old, new)
+    text = fix_iso_weekdays(text)
     original = text
     # A universal claim cannot coexist with an explicitly unconfirmed item.
     if re.search(r"確認できません|確認できな|記載はありません", text):
@@ -70,6 +72,20 @@ def clean_user_wording(text: str) -> str:
     if re.search(r"couldn.t confirm|could not confirm|not confirmed", text, re.I):
         text = re.sub(r"(?:Both|All) [^.!?\n]* (?:have|has) [^.!?\n]*[.!][\s]*", "", text)
     return preserve_answer_body(original, text)
+
+
+_ISO_WEEKDAY = re.compile(r"(\d{4})-(\d{2})-(\d{2})（[月火水木金土日]）")
+
+
+def fix_iso_weekdays(text: str) -> str:
+    """「2027-09-18（金）」のような日付つきの曜日を、日付から計算した曜日に直す（モデルが曜日を取り違えた：e2e6 M5）。日付として読めないものはそのまま。"""
+    def fix(m: re.Match) -> str:
+        try:
+            day = date(int(m[1]), int(m[2]), int(m[3]))
+        except ValueError:
+            return m[0]
+        return f"{m[1]}-{m[2]}-{m[3]}（{'月火水木金土日'[day.weekday()]}）"
+    return _ISO_WEEKDAY.sub(fix, text)
 
 
 def preserve_answer_body(original: str, cleaned: str) -> str:
