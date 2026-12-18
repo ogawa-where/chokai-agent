@@ -118,6 +118,9 @@ class DayShape(BaseModel):
     edit_area: str | None = None
     # 所要時間の範囲がある体験を、確認済みの最短版で組む。
     short_activities: list[str] = Field(default_factory=list, max_length=4, exclude_if=lambda v: not v)
+    # 追加した体験が複数の地域にまたがる行程（直しの組み直しだけが組める）。状態から組み直すとき（取り消し・チップ）も、
+    # その体験を地域をまたいで探す。組み直しのたびに、行程から求め直す。
+    cross_area: bool = Field(default=False, exclude_if=lambda v: not v)
     # 計画52：組み直し用の include と、本人が選んだ体験を区別する。
     edit_protected: list[str] | None = None
     # 必ず含める体験と時間帯（最大4件）。固定と同じく成立する組だけを採る。

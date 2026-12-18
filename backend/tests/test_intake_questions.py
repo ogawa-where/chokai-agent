@@ -156,7 +156,9 @@ def test_events_and_undo_past_questions(monkeypatch):
         # A question row between two complete plans must never become an undo target.
         q = call(intake(None))
         await snapshot_store.save_snapshot(repos, user.id, conv.id, q, 'chat', None, None)
-        p2 = call(p.plan_state)
+        later = p.plan_state.model_copy(deep=True)
+        later.conditions.start_time.value, later.conditions.start_time.status = 600, 'confirmed'  # 同じプランの一巡は取り消しの1手にならない（fix11）ので、出発を変えた別のプラン
+        p2 = call(later)
         await snapshot_store.save_snapshot(repos, user.id, conv.id, p2, 'chat', None, None)
         assert p2.can_undo
         assert (await snapshot_store.previous_state(repos, conv.id))[1] == first_id

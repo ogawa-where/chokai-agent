@@ -90,12 +90,27 @@ class _Pending:
     payload: dict
 
 
-def _previous_index(rows: Sequence[_HistoryRow], i: int) -> int | None:
-    """rows[i] の「1つ前」に当たる行の位置（§4.3。無ければ None）。
+# 「変えていない一巡」の判定に使う項目（出発・日付などの条件・好み・外した体験・一日の形）。
+# 履歴・聞いたことの記録・天気の署名のような、読み取りのたびに変わる記録は含めない。
+_PLAN_KEYS = ("origin", "destination", "conditions", "interests", "values", "chosen_values", "weather_mode", "dismissed",
+              "pinned", "focus", "difficulty_cap", "excluded_areas", "day")
 
-    undo の行 U は「U.undo_of の1つ前」と同じプランなので、その1つ前を返す（undo を2回押すと2つ前）。
-    undo でない行 R の1つ前は、R の直前の行（それが undo ならそれと同じプラン）。返す行は undo でない行。
-    位置は必ず小さくなる方へ進むので止まる（同じ位置は一度だけ数える）。
+
+def _pending_payload(payload: PlanPayload) -> dict:
+    return payload.model_dump(mode="json", include={"status", "slots", "plan_state"})
+
+
+def _plan_signature(payload: dict) -> tuple[Any, ...]:
+    state = payload.get("plan_state") or {}
+    slots = [(s.get("activity_id"), s.get("title"), s.get("start"), s.get("end")) for s in payload.get("slots") or []]
+    return (slots, *(json.dumps(state.get(k), sort_keys=True, default=str) for k in _PLAN_KEYS))
+
+
+def _plan_walk(rows: Sequence[_HistoryRow]):
+    """rows の「同じプランの行」(same) と「1つ前の行」(before) を求める関数の組。
+
+    undo の行 U は「U.undo_of の1つ前」と同じプラン。プランも条件も変わらなかった一巡（聞き返しだけ・変更なしの返事）は、
+    その前のプランと同じ行として数える（取り消しの1手にしない。研究者 2026-12-18）。
     """
     pos = {r.id: k for k, r in enumerate(rows)}
 
@@ -110,8 +125,13 @@ def _previous_index(rows: Sequence[_HistoryRow], i: int) -> int | None:
             if prev is None:
                 return None
             k = prev
-        if getattr(rows[k], "payload", {}).get("status", "ok") != "ok":
+        payload = getattr(rows[k], "payload", {})
+        if payload.get("status", "ok") != "ok":
             return same(k - 1) if k > 0 else None
+        if k > 0 and payload.get("slots") is not None:
+            earlier = same(k - 1)
+            if earlier is not None and _plan_signature(getattr(rows[earlier], "payload", {})) == _plan_signature(payload):
+                return earlier
         return k
 
     @cache
@@ -123,7 +143,22 @@ def _previous_index(rows: Sequence[_HistoryRow], i: int) -> int | None:
             return None
         return same(base - 1)
 
-    return before(i)
+    return same, before
+
+
+def _previous_index(rows: Sequence[_HistoryRow], i: int) -> int | None:
+    """rows[i] の「1つ前」に当たる行の位置（§4.3。無ければ None）。
+
+    undo の行 U は「U.undo_of の1つ前」と同じプランなので、その1つ前を返す（undo を2回押すと2つ前）。
+    undo でない行 R の1つ前は、R の直前の行（それが undo ならそれと同じプラン）。返す行は undo でない行。
+    位置は必ず小さくなる方へ進むので止まる（同じ位置は一度だけ数える）。
+    """
+    return _plan_walk(rows)[1](i)
+
+
+def current_plan_index(rows: Sequence[_HistoryRow]) -> int | None:
+    """最新の行が表しているプランの、undo でない行の位置（取り消すのはこの行の変更）。"""
+    return _plan_walk(rows)[0](len(rows) - 1) if rows else None
 
 
 async def previous_state(repos: Repos, conversation_id: int) -> tuple[dict, int] | None:
@@ -146,7 +181,7 @@ async def _can_undo_after(repos: Repos, conversation_id: int, trigger: str, undo
                           rows: Sequence[_HistoryRow] | None = None) -> bool:
     """これから書く行が最新になったとき、元に戻せるか（previous_state と同じ数え方）。履歴を読んだ rows があれば読み直さない。"""
     history: list[_HistoryRow] = list(rows if rows is not None else await repos.list_snapshots(conversation_id))
-    history.append(_Pending(id=-1, trigger=trigger, undo_of=undo_of, payload={"status": payload.status}))
+    history.append(_Pending(id=-1, trigger=trigger, undo_of=undo_of, payload=_pending_payload(payload)))
     return _previous_index(history, len(history) - 1) is not None
 
 
@@ -345,12 +380,16 @@ async def _decide_and_add(repos: Repos, user_id: int, conversation_id: int, payl
             payload.proposal_no = prior.proposal_no
             # 同じ案の改訂：番号は引き継ぎ、見出しの note は今回の変更の先頭の文に更新する（変更の文が無ければ前のまま）
             # 何も変えなかった返答（確認の質問・「変更なし」）の文は見出しにしない
+            if (payload.edit_result is None and not payload.suggest_new_conversation
+                    and _plan_signature(prior.payload) == _plan_signature(_pending_payload(payload))):
+                # 前の案と同じ行程・同じ条件（「このままで」・同じ日付をもう一度・変更なしの返事）は、変えていない返答。新しい案のカードにしない
+                payload.edit_result = {"status": "unchanged", "applied": [], "not_applied": [], "reply": payload.change_note or "", "changed": False}
             kept = bool(payload.edit_result) and not payload.edit_result.get("changed")
             payload.proposal_note = ("" if kept else proposal_heading(payload.change_note)) or prior.payload.get("proposal_note", "")
         else:
             payload.proposal_no = max((r.proposal_no for r in plans), default=0) + 1
             payload.proposal_note = proposal_heading(payload.change_note) if prior else ""
-    pending = [*rows, _Pending(-1, trigger, undo_of, {"status": payload.status})]
+    pending = [*rows, _Pending(-1, trigger, undo_of, _pending_payload(payload))]
     k = _previous_index(pending, len(pending) - 1)
     payload.undo_proposal_no = rows[k].proposal_no if k is not None else None
     previous_history = ((previous.payload.get("plan_state") or {}).get("history") or []) if previous else []

@@ -26,6 +26,10 @@ _BARE = re.compile(r"(?:元に|もとに|前に)?戻(?:して|したい|そう|�
                    r"|(?:please\s+)?(?:put\s+(?:it|that|them)\s+back|go\s+back|take\s+(?:it|that)\s+back|revert(?:\s+(?:it|that))?)(?:\s+please)?")
 
 
+# 「やっぱり戻して」の頭の言いよどみ（戻す意味は変わらない）
+_LEAD = re.compile(r"^(?:(?:やっぱり|やっぱ|やはり|でも|ごめん(?:なさい)?|すみません|あっ?|えっと|うーん|ううん|いや|actually|sorry|oh|um|well|no)[、,\s]*)+")
+
+
 def undo_request(text: str, shown: PlanPayload | None, data) -> Literal['undo', 'ask'] | None:
     """直前の変更の取り消しなら 'undo'、外した体験を戻す頼みとどちらとも取れれば 'ask'、どちらでもなければ None。"""
     if shown is None or shown.status != 'ok':
@@ -33,7 +37,7 @@ def undo_request(text: str, shown: PlanPayload | None, data) -> Literal['undo', 
     t = unicodedata.normalize('NFKC', text).casefold().strip(' .!。！?？')
     if _UNDO.search(t):
         return 'undo'
-    if not _BARE.fullmatch(t) or mentions(t, data) or mentioned_tags(t):
+    if not _BARE.fullmatch(_LEAD.sub('', t)) or mentions(t, data) or mentioned_tags(t):
         return None
     dismissed = [d for d in shown.plan_state.dismissed if d.id in data.activities and not d.automatic]
     return 'ask' if dismissed else 'undo'

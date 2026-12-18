@@ -61,6 +61,7 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
         return rebuild_preferences(turn, keys, get_planning_data(settings))
     first = turn.plan_payload is None and not turn.payloads
     payload = await _run_plan_day(args, turn, settings)
+    _drop_stale_edit_result(shown, payload)
     # Before acknowledging an unchanged interest-only turn, give the intent reader
     # the opportunity to recognize a disclosure outside the small rule vocabulary.
     if (shown and shown.status == payload.status == 'ok' and not turn.ask_only
@@ -86,6 +87,16 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
                 payload.safety_lead = prefix
                 payload.notes.insert(0, prefix)
     return payload
+
+
+def _drop_stale_edit_result(shown: PlanPayload | None, payload: PlanPayload) -> None:
+    """このターンで何も直さなかった返事が、表示中のプランの写しで、前のターンの edit_result（applied・changed）をそのまま持っているときは、
+    変えていない記録（unchanged）に置き換える。文（change_note）と記録が食い違うと、画面が前の変更を今の変更と見る。"""
+    if shown is None or not shown.edit_result or payload.edit_result != shown.edit_result:
+        return
+    if (payload.change_note or '') == shown.edit_result.get('reply', ''):
+        return
+    payload.edit_result = {'status': 'unchanged', 'applied': [], 'not_applied': [], 'reply': payload.change_note or '', 'changed': False}
 
 
 async def answer_pending_intake(turn: PlanTurn, settings: Settings | None = None) -> PlanPayload | None:

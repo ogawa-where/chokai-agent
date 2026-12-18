@@ -123,6 +123,36 @@ _LEAVE_ASK = re.compile(r'何時(?:に|頃|ごろ)?(?:出発|出る|出ます|�
 _HYPOTHETICAL = re.compile(r'もし|入れたら|足したら|替えたら|外したら|にしたら|\b(?:if|would)\b', re.I)
 
 
+_TOTAL_ASK = re.compile(r'(?:全部|全体|ぜんぶ|合計|トータル|通し|まるごと|一日|1日)で(?:どのくらい|どれくらい|どれぐらい|どの位|何時間|何分)'
+                        r'|(?:全部|全体|ぜんぶ|トータル)(?:の|で)?(?:所要時間|時間)|(?:プラン|行程)(?:の|は)?(?:全体|全部)?(?:の)?(?:所要時間|総所要)'
+                        r'|\bhow\s+long\b.{0,24}\b(?:in\s+total|altogether|overall|all\s+together|whole|entire|total|start\s+to\s+finish|this\s+plan|the\s+plan|the\s+day)\b'
+                        r'|\b(?:total|overall)\s+(?:time|duration)\b', re.I)
+# 料金・移動・ある体験だけの所要を聞いているとはっきり分かる言い方は、総所要時間の質問にしない
+_NOT_TOTAL = re.compile(r'お金|円|料金|入浴|風呂|食事|昼食|ランチ|見学|滞在|費用|予算|いくら|値段|代金|金額|コスト|入浴料|移動|運転|歩|距離|待ち|並|体験'
+                        r'|\b(?:cost|price|fee|ticket|how\s+much|drive|driving|walk|walking|get\s+to|travel)\b', re.I)
+_CLOCK = re.compile(r'(\d{1,2}):(\d{2})')
+
+
+def _minutes(clock: str) -> int | None:
+    m = _CLOCK.search(clock or '')
+    return int(m[1]) * 60 + int(m[2]) if m else None
+
+
+def plan_total_answer(shown, text, lang):
+    """「全部でどのくらいかかる？」：出発から帰着までの総所要時間を、表示中のプランの値で決まった形で答える。料金などを聞く言い方は対象にしない。"""
+    if not _TOTAL_ASK.search(text) or _NOT_TOTAL.search(text) or not shown.departure or not shown.return_leg:
+        return None
+    start, end = _minutes(shown.departure.time), _minutes(shown.return_leg.time)
+    if start is None or end is None or end <= start:
+        return None
+    hours, minutes = divmod(end - start, 60)
+    if lang == 'en':
+        span = ' '.join([*([f'{hours} hour' + ('s' if hours != 1 else '')] if hours else []), *([f'{minutes} minutes'] if minutes else [])])
+        return f'This plan runs from {shown.departure.time} to {shown.return_leg.time}, about {span} in total.'
+    span = f'{hours}時間' * bool(hours) + f'{minutes}分' * bool(minutes)
+    return f'このプランは{shown.departure.time}出発、{shown.return_leg.time}帰着で、全部で約{span}です。'
+
+
 def plan_time_answer(shown, text, lang):
     """プランそのものの時刻（帰着・出発）の質問に、表示中のプランの値で答える（直前の話題に引きずられない）。仮定の質問・施設の営業時間は対象にしない。"""
     t = text.strip()
@@ -135,7 +165,7 @@ def plan_time_answer(shown, text, lang):
     if _LEAVE_ASK.search(t) and shown.departure:
         dep = shown.departure
         return f'You leave {dep.label} at {dep.time} in this plan.' if en else f'このプランの出発は{dep.time}です（{dep.label}）。'
-    return None
+    return plan_total_answer(shown, t, lang)
 
 
 def shown_plan_answer(turn, data, settings=None):

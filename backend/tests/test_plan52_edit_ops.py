@@ -366,6 +366,7 @@ def replay_shown(lang):
     p = plan(st, NOW, fair(st.conditions.visit_date.value, now=NOW), data=D, lang=lang)
     assert p.status == 'ok'
     p.plan_state.day.edit_area = None
+    p.plan_state.day.cross_area = False  # 地域をまたぐ印（fix11）が無い、それ以前に保存された状態の形
     return p
 
 

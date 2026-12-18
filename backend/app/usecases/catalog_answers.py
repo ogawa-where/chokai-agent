@@ -217,8 +217,14 @@ def access_answer(turn, data):
     return None
 
 
+# 食の一覧を求めているか。「ご当地グルメが好き」「We love local food」のような好みの言い方は、一覧を返さずプランの相談に進める
+_FOOD_INFO_ASK = re.compile(r'[?？]|教えて|知りたい|何|どんな|どこ|ありますか|おすすめ|紹介|\b(?:what|which|where|tell me|any|recommend|show me|list|know)\b', re.I)
+
+
 def seasonal_food_answer(turn, data):
     if not re.search(r'ご当地グルメ|名物|郷土料理|local (?:food|cuisine|specialt)|regional (?:food|cuisine|specialt)', turn.user_text, re.I):
+        return None
+    if not _FOOD_INFO_ASK.search(turn.user_text):
         return None
     month = (turn.now or datetime.now(JST)).astimezone(JST).month
     lang = turn.lang

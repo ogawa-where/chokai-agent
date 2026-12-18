@@ -584,7 +584,7 @@ def test_unparsed_datetime_without_shown_plan(data, text, lang, hint):
 
 
 @pytest.mark.parametrize(('text', 'has_hint', 'start'), [
-    ('2', True, None), (' ２ ', True, None), ('the 25th', True, None),
+    ('2', True, None), (' ２ ', True, None), ('the 32nd', True, None),
     ('From 2 pm', False, 840),
     ('tomorrow', False, None), ('hello', False, None),
     ('18:00', False, None),

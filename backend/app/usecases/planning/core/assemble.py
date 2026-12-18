@@ -786,7 +786,7 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
     usable_areas = set()
     for area in areas:
         mode = mode_for(ctx, area)
-        cands = [ev for ev in evaluator.all(mode).values() if is_usable(ev, ctx) and (ctx.data.site_of(ev.act).area == area or (ctx.day_shape.edit_area == area and ev.act.id in brief.required_ids))]
+        cands = [ev for ev in evaluator.all(mode).values() if is_usable(ev, ctx) and (ctx.data.site_of(ev.act).area == area or (ev.act.id in brief.required_ids and (ctx.day_shape.edit_area == area or ctx.day_shape.cross_area)))]
         if keep:
             cands = [ev for ev in evaluator.all(mode).values() if ev.act.id in keep and is_usable(ev, ctx)]
         if cands:
