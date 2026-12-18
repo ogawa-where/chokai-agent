@@ -324,7 +324,8 @@ def _ops_conditions(r: _OpsRun) -> Any:
         out.append(PlanEditOp(op='set_end', time=clock(earlier)))
     if parsed and re.search(r'出発|出たい|から|\b(?:start|leave|depart|around)\b', text):
         out.insert(0, PlanEditOp(op='set_start', time=user_text))
-    elif parsed and re.search(r'帰りたい|帰り.*電車|かえり.*でんしゃ|まで|\b(?:until|back by|end|return.*train)\b', text):
+    elif parsed and (re.search(r'帰りたい|帰り.*電車|かえり.*でんしゃ|(?<!ま)まで|\b(?:until|back by|end|return.*train)\b', text)
+                     or (parsed[0] is None and not is_question(text))):  # 「終わりを16時にして」：終了だけを言う時刻は終了の直し
         out.insert(0, PlanEditOp(op='set_end', time=user_text))
     # 複数の名指し操作は節ごとに読み、種類と時間帯は既存の辞書を使う。
     for clause in re.split(CLAUSES, text):

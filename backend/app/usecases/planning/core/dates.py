@@ -168,7 +168,7 @@ _VAGUE = re.compile(
 )
 _WEEKDAY = re.compile(r"(再来週|来週|今週|今度|次|この)?の?([月火水木金土日])曜")
 # 月を言わない日付（「21日にして」）。「3日間」「2日目」「1日で回れる」のような日数・順番は拾わないよう、日の後ろが日付の言い方のときだけ
-_DAY_JA = re.compile(r"(?<![\d月/第年.:\-＿])(?<!もう)(?<!あと)(?<!まる)(?<!丸)(?<!約)(?<!ほぼ)(?<!たった)(\d{1,2})日(?=$|[、。,.!！?？]|に|は|が|へ|から|なら|だと|です|で(?:お願い|いい|いけ|組|大丈夫|きる))")
+_DAY_JA = re.compile(r"(?<![\d月/第年.:\-＿泊])(?<!もう)(?<!あと)(?<!まる)(?<!丸)(?<!約)(?<!ほぼ)(?<!たった)(\d{1,2})日(?=$|[、。,.!！?？]|に|は|が|へ|から|なら|だと|です|のまま|で(?:お願い|いい|いけ|組|大丈夫|きる))")
 
 
 # 英語は空白を消す前に単語境界で照合する（設計書 2026-10-18 §4.1）。
@@ -191,7 +191,7 @@ _NTH_EN = re.compile(
     r"\b(?:the\s+)?(?P<nth>" + "|".join(_NTH_NAMES_EN) + r")\s+(?P<wd>" + _WEEKDAY_WORD_EN + r")\s+(?:of|in)\s+(?P<month>" + _MONTH_EN
     + r")\b\.?(?:\s+(?P<year>\d{4})\b)?"
 )
-_DAY_EN = re.compile(r"\bthe\s+(?P<day>\d{1,2})(?:st|nd|rd|th)\b(?=\s*(?:$|[.,!?]|please\b|instead\b|then\b|ok(?:ay)?\b|if\b|rather\b|for\b))")
+_DAY_EN = re.compile(r"(?:\bthe\s+|(?<=\bon\s)|(?<=\bit\s)|(?<=\bto\s))(?P<day>\d{1,2})(?:st|nd|rd|th)\b(?=\s*(?:$|[.,!?]|please\b|instead\b|then\b|ok(?:ay)?\b|if\b|rather\b|for\b))")
 _VAGUE_EN = re.compile(
     r"\b(?:(?P<part>late|early|mid)[\s-]+(?P<month>" + _MONTH_EN + r")"
     r"|(?P<relative>next|this)\s+(?P<unit>week|month)|(?:the\s+)?\d{1,2}(?:st|nd|rd|th))\b"
@@ -396,7 +396,7 @@ def _ymd_or_none(year: int, month: int, day: int) -> Date | None:
 def _past_next_year(phrase: str, today: Date, anchor: Date | None = None) -> Date | None:
     """今月の中で、もう過ぎた日（第N◯曜・月日）の言い方のとき、来年のその日。年を言っていない語句だけ。
     1年先に黙って飛ばさず聞き返す。月ごと過ぎている語句は find_date_phrases が来年に読むのでここには来ない。"""
-    day = re.fullmatch(r"(\d{1,2})日", phrase) or re.fullmatch(r"the\s+(\d{1,2})(?:st|nd|rd|th)", phrase.lower())
+    day = re.fullmatch(r"(\d{1,2})日", phrase) or re.fullmatch(r"(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)", phrase.lower())
     if day:  # 月を言わない日付で、その月のその日はもう過ぎている。次の月のその日
         if anchor is None:
             return None
@@ -675,12 +675,19 @@ _START_WORDS: tuple[tuple[re.Pattern, int], ...] = (
     (re.compile(r"早朝"), 6 * 60),
     (re.compile(r"朝早(?:く|め|い)|早起き"), 7 * 60),
     (re.compile(r"朝イチ|朝いち|朝一"), 8 * 60),
-    (re.compile(r"朝から|朝だけ|午前(?:中)?だけ|午前(?:中)?から|午前中に(?!帰|戻|終|は)"), 9 * 60),
+    (re.compile(r"朝から|朝だけ|午前(?:中)?から|午前中に(?!帰|戻|終|は)"), 9 * 60),
     (re.compile(r"お?昼過ぎ|お?昼すぎ"), 13 * 60),
     (re.compile(r"お?昼(?=まで)"), 12 * 60),
     (re.compile(r"お?昼から|ひるから|お?昼(?:ごろ|頃|くらい|ぐらい)?に?(?=着|出発|スタート)"), 12 * 60),
     (re.compile(r"午後から|午後に|午後だけ"), 13 * 60),
 )
+# お昼の時刻（「お昼を12時にして」「lunch at noon」）。出発・終了の時刻ではないので読まない
+LUNCH_TIME = re.compile(
+    r"(?:お昼|おひる|昼食|昼ご飯|昼ごはん|ランチ)(?:タイム)?(?:の(?:時間|時刻))?(?:は|を|も|が|に)?(?:午前|午後|昼)?(?:\d{1,2}(?:時(?:半|\d{1,2}分)?|:\d{2})|正午)"
+    r"|\b(?:lunch|lunchtime)(?:\s+time)?\s+(?:at|to|around|by|for|from)?\s*(?:noon|midday|\d{1,2}(?::\d{2})?\s*(?:[ap]\.?m\.?)?)(?![\w:])")
+# 「午前中だけ」は 9時から13時まで（滞在の問いの「午前だけ（9時〜13時）」と同じ）
+_MORNING_ONLY = re.compile(r"午前(?:中)?(?:だけ|のみ)")
+_MORNING_START, _MORNING_END = 9 * 60, 13 * 60
 _END_WORDS = re.compile(r"夕方まで|日没まで|日暮れまで|暗くなる(?:前|まで)|夜まで")
 # 「午後2時」「10時半」「10時15分」「10:30」。「3時間」は時刻ではない
 _CLOCK = re.compile(r"(午前|午後|朝|昼|夕方)?(\d{1,2})(?:時(?!間)(半|(\d{1,2})分)?|:(\d{2}))")
@@ -689,7 +696,7 @@ _RANGE_DASH = "-~〜～–—"
 # 時刻の前に終わりを表す語がある（「終わりを3時に」「帰りは4時」「終了時刻を15時に」）
 _END_BEFORE = re.compile(r"(?:終わり|終了|帰り|帰着|戻り|帰宅|解散)(?:時刻|時間)?(?:を|は|も|が)?$")
 # 時刻のあとが終わりを表す（「15時まで」「15時までに帰る」「15時には戻る」）
-_END_AFTER = re.compile(r"^(?:(?:くらい|ぐらい|ごろ|頃)?(?:まで|には(?=帰|戻|終))|(?:に|には|頃に|ごろに|頃には|ごろには)?(?:戻|帰|終))")
+_END_AFTER = re.compile(r"^(?:(?:くらい|ぐらい|ごろ|頃)?(?:まで|には(?=帰|戻|終))|(?:に|には|頃に|ごろに|頃には|ごろには)?(?:戻(?!して|そう|したい)|帰|終))")
 
 
 # 英語は空白を消す前に照合する（設計書 2026-10-18 §4.2）。
@@ -708,6 +715,7 @@ _START_WORDS_EN = (
     (re.compile(r"\b(?:early\s+afternoon|this\s+afternoon|in\s+the\s+afternoon|after\s+lunch)\b"), 780),
     (re.compile(r"\b(?:from\s+)?(?:noon|midday)\b"), 720),
 )
+_MORNING_ONLY_EN = re.compile(r"\b(?:morning\s+only|only\s+(?:in\s+)?the\s+morning|just\s+(?:in\s+)?the\s+morning|(?:in\s+)?the\s+morning\s+only)\b")
 _END_WORDS_EN = re.compile(r"\b(?:until|till|before|to)\s+(?:sunset|dark|evening|night)\b")
 
 
@@ -765,6 +773,9 @@ def _english_time_pass(text: str, sun: SunTimes) -> tuple[int | None, int | None
             else:
                 start = v if start is None else start
         blank(m)
+    for m in list(_MORNING_ONLY_EN.finditer(remaining)):
+        start, end = _MORNING_START if start is None else start, _MORNING_END if end is None else end
+        blank(m)
     for pattern, value in _START_WORDS_EN:
         for m in list(pattern.finditer(remaining)):
             # 否定・程度の early を出発時刻にしない（設計書 2026-10-18 §2・§4.2）。
@@ -794,6 +805,7 @@ def parse_time_text(text: str | None, sun: SunTimes) -> tuple[int | None, int | 
     """
     if not text:
         return None
+    text = LUNCH_TIME.sub(lambda m: "＿" * len(m.group(0)), unicodedata.normalize("NFKC", text).lower())
     start, end, remaining = _english_time_pass(text, sun)
     t = _KANJI_HOUR.sub(lambda m: str(kanji_to_int(m.group(0))), _normalize(remaining))
     range_end = re.search(r"(?:\d{1,2}時(?:半|\d{1,2}分)?|\d{1,2}:\d{2})から(?P<end>(?:午後|午前)?\d{1,2}(?:時|:))", t)
@@ -812,6 +824,10 @@ def parse_time_text(text: str | None, sun: SunTimes) -> tuple[int | None, int | 
         else:
             start = v if start is None else start
         t = t[: m.start()] + "＿" * (m.end() - m.start()) + t[m.end():]
+    morning_only = _MORNING_ONLY.search(t)
+    if morning_only:
+        start = _MORNING_START if start is None else start  # 終わりは、所要の語句（「3時間くらい」）が無いときだけ13時（下）
+        t = t[: morning_only.start()] + "＿" * (morning_only.end() - morning_only.start()) + t[morning_only.end():]
     if start is None:
         for pat, v in _START_WORDS:
             m = pat.search(t)
@@ -828,6 +844,8 @@ def parse_time_text(text: str | None, sun: SunTimes) -> tuple[int | None, int | 
         minutes = int(float(duration[1]) * 60)
         if 0 < minutes <= 24 * 60:
             end = start + minutes
+    if morning_only and end is None:
+        end = _MORNING_END
     if start is None and end is None:
         return None
     return start, end
