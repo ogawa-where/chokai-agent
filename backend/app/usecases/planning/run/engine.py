@@ -580,6 +580,17 @@ def _mark_cross_area(st: PlanState, res, data: PlanningData) -> None:
     st.day.cross_area = len({data.site_of(it.act).area for it in res.plan.items if it.act and it.act.id in required}) > 1
 
 
+def infer_cross_area(st: PlanState, payload: dict | None, data: PlanningData) -> PlanState:
+    """印（cross_area）を付ける前の版が保存した状態を、保存した行程から補う：行程に入っている追加・固定の体験が複数の地域にまたがれば印を立てる。
+    保存した状態から組み直す経路（チップ・条件シート・取り消し）が、地域をまたいで追加した体験を探せるように。"""
+    if st.day.cross_area or not payload or payload.get('status') != 'ok':
+        return st
+    required = {*st.day.include, *st.pinned.values()}
+    placed = {s['activity_id'] for s in payload.get('slots') or [] if isinstance(s, dict) and isinstance(s.get('activity_id'), str)} & required & set(data.activities)
+    st.day.cross_area = len({data.site_of(data.activities[a]).area for a in placed}) > 1
+    return st
+
+
 def _plan_assemble(r: _PlanRun) -> Any:
     """組み立て（assemble_day）と天気の変化・変化の1行の準備。"""
     a, act, action, adding, alternative, before, ctx, cur_slots, data, ev, focus_notes, h, lang, note, now, previous_payload, res, result, st, stable, state, weather, wnote = r.a, r.act, r.action, r.adding, r.alternative, r.before, r.ctx, r.cur_slots, r.data, r.ev, r.focus_notes, r.h, r.lang, r.note, r.now, r.previous_payload, r.res, r.result, r.st, r.stable, r.state, r.weather, r.wnote

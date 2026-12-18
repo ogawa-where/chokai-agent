@@ -60,6 +60,7 @@ from app.usecases.planning.read.request_kind import asks_fact_beyond_plan, has_q
 from app.usecases.planning.run.run_plan_day import run_plan_day
 from app.usecases.planning.write.answer_text import shown_activity_hint
 from app.usecases.question_writer import plan_event_data
+from app.usecases.text import follow_on
 from app.usecases.tools import SEARCH_TOOL_NAMES
 
 logger = logging.getLogger(__name__)
@@ -393,9 +394,7 @@ async def append_pending_prompt(run: AgentRun, body: FinalBody) -> Staged:
     if turn.intake_question and shown:
         pending = with_pending_card(shown)
         if pending.question:
-            prompt = pending.question.text
-            prefix = 'Next, ' if turn.lang == 'en' else '続けて、'
-            body = body.replaced_by(body.text(run.answer).rstrip() + '\n' + prefix + prompt, body.reasons)
+            body = body.replaced_by(body.text(run.answer).rstrip() + '\n' + follow_on(turn.lang, pending.question.text), body.reasons)
     return Staged(body, [])
 
 

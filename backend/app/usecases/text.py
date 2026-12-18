@@ -35,3 +35,14 @@ def clip_words(text: str, limit: int) -> str:
 def reply_key(text):
     """返答の「同じ文か」を見るためのキー。記号・空白・大文字小文字・全半角の差を落とす。"""
     return re.sub(r'[\W_]+', '', unicodedata.normalize('NFKC', text).casefold())
+
+
+_LEADING_WORDS = re.compile(r"(?:If|Please|Choose|Pick|Tell|Let)\b")
+
+
+def follow_on(lang: str, question: str) -> str:
+    """答えのあとに、待っている問いを続ける前置き（「Next, 」「続けて、」）を付ける。英語で問いが文頭の語（If…・Please…）で始まるときは、前置きの続きの小文字にする。"""
+    if lang != "en":
+        return "続けて、" + question
+    first = question[:1]
+    return "Next, " + (first.lower() + question[1:] if first.isupper() and _LEADING_WORDS.match(question) else question)
