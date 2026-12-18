@@ -20,7 +20,9 @@ def day_shape_request(text: str) -> bool:
 
 def day_shape_actions(text: str, data: PlanningData | None = None, state: PlanState | None = None,
                        current_slots: dict | None = None) -> list[tuple[str, str | int | bool | list[str] | None]]:
+    from app.usecases.planning.read.preference_mentions import drop_negated  # 「午前中だけにして、温泉は入りたくない」：退けた節は「午前に温泉を1つ」と読まない
     text = unicodedata.normalize("NFKC", text).lower()
+    text = drop_negated(text)
     if is_question(text) or re.search(r"しなくていい|なくていい|入れない|追加しない|増やさない|減らさない|don't|do not|\bnot\b", text):
         return []
     actions = []
