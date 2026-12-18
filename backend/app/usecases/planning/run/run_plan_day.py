@@ -17,12 +17,14 @@ from app.schemas.plan import PlanPayload, PlanState
 from app.schemas.weather import WeatherContext
 from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.origin import stated_destination
+from app.usecases.planning.core.plan_view import activities
 from app.usecases.planning.core.turn_args import AvoidArg, PlanDayArgs, PlanTurn
 from app.usecases.planning.read.condition_mentions import companion_statement
 from app.usecases.planning.read.edit_parse import mentioned_tags
 from app.usecases.planning.read.matching import has_negative_cue
 from app.usecases.planning.read.request_kind import aversion_request, is_question
 from app.usecases.planning.run import pending_answers
+from app.usecases.planning.run.edit_asks import keep_shown_and_ask
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.plan_build_stages import (
     add_one_for_count,
@@ -37,6 +39,7 @@ from app.usecases.planning.run.plan_build_stages import (
     prepare_shown_names_and_time,
     rebuild_plan,
 )
+from app.usecases.planning.run.plan_edit import guard_rebuild
 from app.usecases.planning.run.preference_feedback import eligible, read_preferences, rebuild_preferences
 from app.usecases.planning.run.shown_plan_stages import (
     answer_question_on_shown,
@@ -62,6 +65,7 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
         return rebuild_preferences(turn, keys, get_planning_data(settings))
     first = turn.plan_payload is None and not turn.payloads
     payload = await _run_plan_day(args, turn, settings)
+    payload = await _keep_shown_when_emptied(shown, payload, turn, settings)
     _drop_stale_edit_result(shown, payload)
     # Before acknowledging an unchanged interest-only turn, give the intent reader
     # the opportunity to recognize a disclosure outside the small rule vocabulary.
@@ -88,6 +92,41 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
                 payload.safety_lead = prefix
                 payload.notes.insert(0, prefix)
     return payload
+
+
+_EMPTY_STATUSES = ('no_plan', 'day_over', 'need_date', 'need_time', 'need_question', 'need_experience')
+_RESET_KEYS = ('visit_date', 'party_size', 'youngest', 'has_75plus', 'pets', 'wheelchair')
+
+
+async def _keep_shown_when_emptied(shown: PlanPayload | None, payload: PlanPayload, turn: PlanTurn, settings: Settings | None) -> PlanPayload:
+    """表示中のプランがあるのに、このターンの結果が空（組めない・時間切れ・最初の聞き取りに戻る）になったときの最後の守り。
+    編集の操作（足す・外す・替える・移す・入れ替える・絞る・昼食・時刻）や条件の言い直しのどの経路で空になっても、プランは消さず、理由と問いを返す
+    （chat_turn の組み直しの守りと /plan の _keep_shown_plan と同じ決まり）。日付・人数・同行者を変えた結果は、決まりどおりそのまま置き換える。"""
+    if (shown is None or shown.status != 'ok' or not activities(shown) or payload.status not in _EMPTY_STATUSES or activities(payload)
+            or turn.question or payload.suggest_new_conversation):
+        return payload
+    before, after = shown.plan_state, payload.plan_state
+    if (any(getattr(before.conditions, key).value != getattr(after.conditions, key).value for key in _RESET_KEYS)
+            or before.excluded_areas != after.excluded_areas):
+        return payload  # 条件を変えた結果が組めないときは、決まりどおり置き換える
+    s = settings or get_settings()
+    data = get_planning_data(s)
+    now = (turn.now or datetime.now(JST)).astimezone(JST)
+    if payload.status in ('no_plan', 'day_over'):
+        weather = turn.weather if turn.weather is not None else await fetch_weather_context(settings=s)
+        guarded = guard_rebuild(shown, payload, after, now, weather, data, turn.lang, timed=False)
+        if guarded is not None:
+            turn.edit = guarded
+            kept = guarded.payload
+        else:
+            kept = keep_shown_and_ask(turn, shown, payload)
+    else:
+        kept = keep_shown_and_ask(turn, shown, payload)
+    if turn.payloads and turn.payloads[-1] is payload:
+        turn.payloads.pop()
+    if not turn.payloads or turn.payloads[-1] is not kept:
+        turn.payloads.append(kept)
+    return kept
 
 
 def _drop_stale_edit_result(shown: PlanPayload | None, payload: PlanPayload) -> None:

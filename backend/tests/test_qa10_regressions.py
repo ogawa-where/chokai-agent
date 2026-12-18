@@ -4,6 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 from planning_fakes import fair
+from test_planning_edit_engine import DAY as EDIT_DAY
+from test_planning_edit_engine import NOW as EDIT_NOW
 from test_planning_edit_engine import run, setup
 
 from app.catalog.activity_store import get_planning_data
@@ -48,6 +50,7 @@ async def test_shown_area_edits(text, areas):
     shown = run(setup(540))
     shown.plan_state.conditions.areas.value = ['yuza']
     t = turn(text, shown)
+    t.now, t.weather = EDIT_NOW, fair(EDIT_DAY, now=EDIT_NOW)  # 表示中のプランの日（10/29）が過ぎていない今（組み直しができる日）で試す。以前は今が 11/9 で、日が過ぎて組めない結果が通っていた（fix14b：組めない結果はプランを残す）
     result = await run_plan_day(PlanDayArgs(), t, Settings())
     assert result is not shown and result.plan_state.conditions.areas.value == areas
     assert result.edit_result['reply'] == result.change_note
