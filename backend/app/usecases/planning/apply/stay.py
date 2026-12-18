@@ -16,8 +16,42 @@ class StayParse:
     end: int | None = None
 
 
+# 滞在の答えの言い回し（「10時くらいからで大丈夫です」「一日のんびり過ごしたいです」）。決まった形の外側の添え物だけを外して、決まった形に当てる
+_STAY_WORDS = re.compile(r'くらい|ぐらい|ごろ|頃|ほど|あたり|だいたい|約|のんびり|ゆっくり|過ごしたい|過ごす|いたい')
+_STAY_TAIL = re.compile(r'(?:(?<!ま)で|に|を|は|が|も)?(?:お願い(?:します|いたします)?|大丈夫(?:です)?|いい(?:です)?|ok|です|ます|にします|にしたい(?:です)?|したい(?:です)?)$|(?<!ま)で$')
+_STAY_EN_HEAD = re.compile(r"^(?:i(?:'d| would) like (?:to )?(?:go |have |stay )?|let's (?:go )?|how about |maybe |around |about |roughly )")
+_STAY_EN_TAIL = re.compile(r"(?: (?:is|would be) (?:fine|good|ok|okay|great)|,? ?(?:please|thanks|thank you))$")
+
+
+def _stay_clauses(text: str, lang: str) -> list[str]:
+    """答えの文を句に分け、各句から添え物を外したもの。"""
+    out = []
+    for clause in re.split(r'[、,。.!！?？]', text):
+        clause = clause.strip()
+        if lang == 'en' or clause.isascii():
+            for _ in range(3):
+                clause = _STAY_EN_TAIL.sub('', _STAY_EN_HEAD.sub('', clause)).strip()
+        else:
+            clause = _STAY_WORDS.sub('', clause)
+            for _ in range(3):
+                clause = _STAY_TAIL.sub('', clause).strip()
+        if clause:
+            out.append(clause)
+    return out
+
+
 def parse_stay(text: str, lang: str = 'ja', today: bool = False) -> StayParse | None:
-    text = unicodedata.normalize('NFKC', text).strip().lower().rstrip('。.!')
+    """滞在の答え。決まった形（strict）に当たればそれ、なければ句ごとに添え物を外して当て、当たる句がちょうど 1 種類のときだけ採る。"""
+    folded = unicodedata.normalize('NFKC', text).strip().lower()
+    found = _parse_stay_strict(folded, lang, today)
+    if found is not None:
+        return found
+    parsed = {(x.chip_id, x.start, x.end) for c in _stay_clauses(folded, lang) if (x := _parse_stay_strict(c, lang, today)) is not None}
+    return StayParse(*next(iter(parsed))) if len(parsed) == 1 else None
+
+
+def _parse_stay_strict(text: str, lang: str = 'ja', today: bool = False) -> StayParse | None:
+    text = text.strip().rstrip('。.!')
     text = re.sub(r'(?:でお願いします|お願いします|くらい|ぐらい|ほど|です|please)$', '', text).strip()
     start = None
     m = re.match(r'^(\d{1,2})時(?:(\d{1,2})分)?から', text)
@@ -39,7 +73,7 @@ def parse_stay(text: str, lang: str = 'ja', today: bool = False) -> StayParse | 
     aliases = {'半日':'240', 'half a day':'240', '午前だけ':'am', '午前中':'am', 'morning only':'am',
                '午後だけ':'pm', '午後から':'pm', 'afternoon':'pm', 'afternoon only':'pm',
                '日の入りまで':'full', 'until sunset':'full', '一日':'full', '1日中':'full',
-               '一日中':'full', 'all day':'full', '夕方まで':'evening', 'until evening':'evening'}
+               '一日中':'full', 'いちにち':'full', '終日':'full', '丸一日':'full', 'まる一日':'full', 'all day':'full', 'the whole day':'full', 'whole day':'full', 'full day':'full', 'the full day':'full', 'a full day':'full', 'the entire day':'full', 'all day long':'full', '夕方まで':'evening', 'until evening':'evening'}
     choice = aliases.get(text)
     if choice == 'evening':
         return StayParse('stay:full', start, 1020)

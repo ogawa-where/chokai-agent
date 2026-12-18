@@ -24,7 +24,7 @@ from app.usecases.consultation_answers import (
 )
 from app.usecases.highlights import compute_highlights
 from app.usecases.lang import answer_language
-from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.dates import JST, find_date_phrases
 from app.usecases.planning.read import edit_request as edit_read
 from app.usecases.planning.read.area_mentions import area_mentions
 from app.usecases.planning.run import engine
@@ -107,7 +107,10 @@ async def answer_about_agent(ctx: TurnContext) -> AsyncIterator[dict]:
 async def rebuild_for_rain(ctx: TurnContext) -> AsyncIterator[dict]:
     """「雨なら？」で、表示中のプランを雨の日向けに組み直す。"""
     turn, settings = ctx.turn, ctx.settings
-    if not ctx.force_question and turn.plan_payload and turn.plan_payload.status == 'ok' and rain_change_request(turn.user_text):
+    shown = turn.plan_payload
+    if (not ctx.force_question and shown and shown.status == 'ok' and rain_change_request(turn.user_text)
+            # 雨の頼みに別の日が一緒に言われたら（「日付を8月21日に変えて。雨でもいいよ」）、雨だけで組み直して日付を黙って落とさず、通常の経路で一緒に読む
+            and not any(d is None or d != shown.date for _, d in find_date_phrases(turn.user_text, (turn.now or datetime.now(JST)).date(), shown.date))):
         payload = rebuild_for_direction(turn.plan_payload, 'rain', turn.now or datetime.now(JST), turn.weather, get_planning_data(settings), turn.lang)
         turn.payloads.append(payload)
         yield {'event': 'plan', 'data': plan_event_data(payload)}

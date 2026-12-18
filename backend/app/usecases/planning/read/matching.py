@@ -112,6 +112,7 @@ _MENTION_GENERIC = {
 }
 
 
+_FRAGMENT_HEAD = re.compile(r"[のをとはがにでもや]")
 _MENTION_SPLIT = re.compile(r"[\s・／/（）()「」【】〜]+")
 
 
@@ -126,7 +127,12 @@ def mention_terms(act: Activity, data: PlanningData) -> tuple[set[str], set[str]
         n = unicodedata.normalize("NFKC", name)
         bare = re.sub(r"(?:周辺散策|園地散策|日帰り入浴|散策|見学|往復|体験)$", "", n).strip()
         cands = {n, bare, _PAREN_RE.sub("", n).strip(), *_MENTION_SPLIT.split(n)}
-        return {c.strip() for c in cands if len(c.strip()) >= 3 and c.strip() not in _MENTION_GENERIC}
+        out = {c.strip() for c in cands if len(c.strip()) >= 3 and c.strip() not in _MENTION_GENERIC
+               and not _FRAGMENT_HEAD.match(c.strip())}  # 「（…）の見学」を区切った「の見学」は名前の切れ端で、名指しの語ではない
+        head = re.match(r"[ァ-ヶー]{2,}の", n)  # 「サケの遡上・採捕見学」を「サケの見学」と呼ぶ：カタカナの名詞＋「の」が名前の頭にあれば、その頭も名指しの語
+        if head:
+            out.add(head.group(0))
+        return out
 
     title_terms = parts(act.title)
     title_terms.add(unicodedata.normalize("NFKC", act.name("en")))

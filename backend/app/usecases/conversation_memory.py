@@ -237,6 +237,23 @@ def drop_pending_prompt(text, payload, lang='ja'):
     return ''.join(kept).strip() or text
 
 
+_PLAN_CLAIM = re.compile(
+    r'組みました|組みます|組んでみました|確定(?:します|しました|いたします)|(?:プラン|案|行程|日程)[^。！？!?\n]*?(?:にしました|を作りました|を作成しました|ができました|が完成|をお出しします)'
+    r"|\b(?:I(?:'ve| have)\s+(?:put together|planned|built|made|created|set up|finali[sz]ed)|I(?:'ll| will)\s+(?:finali[sz]e|confirm)"
+    r"|(?:the |your )?(?:plan|itinerary) is (?:ready|set|confirmed|done)|here(?:'s| is) (?:the|your) (?:plan|itinerary))\b", re.I)
+
+
+def drop_plan_claims(text, lang='ja'):
+    """プランが 1 つも出ていない返事（聞き取りの途中・最初の相談）の本文から、「組みました」「確定します」のようにプランができたと言う文を落とす。
+    プランを返していないのに言うのは偽りになる。全部落ちたら、まだ組めていないと言う。"""
+    en = lang == 'en'
+    parts = [x for x in re.split(r'(?<=[。！？!?])|(?<=\.)(?=\s)|(?<=\n)', text) if x.strip()]
+    kept = [x for x in parts if not _PLAN_CLAIM.search(x)]
+    if len(kept) == len(parts):
+        return text
+    return ''.join(kept).strip() or ('No plan has been made yet.' if en else 'まだプランは組めていません。')
+
+
 _BULLET = re.compile(r'^\s*(?:[-*・•●]|\d+[.)）])\s*(.+?)\s*$')
 
 

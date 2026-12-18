@@ -6,7 +6,7 @@ from app.schemas.plan import Origin, PlanAction, Question, QuestionOption
 from app.usecases.places import search_places
 from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.gates import blueline_closed
-from app.usecases.planning.core.out_of_area import known_place, outside_origin, refusal
+from app.usecases.planning.core.out_of_area import known_place, outside_origin, refusal, strip_origin_lead
 from app.usecases.planning.core.plan_context import PlanContext, active, area_name
 
 EN_ORIGINS = {'ORG-0006':'Michi-no-Eki Ouchi', 'ORG-0001':'Michi-no-Eki Kisakata', 'ORG-0002':'Michi-no-Eki Chokai',
@@ -22,7 +22,7 @@ QUESTION_TRAILHEADS = ('ORG-0013', 'ORG-0014', 'ORG-0015', 'ORG-0016')
 def fold_kana_drop_michinoeki(text):
     s = unicodedata.normalize('NFKC',text).lower()
     s = ''.join(chr(ord(c)-0x60) if 'ァ'<=c<='ヶ' else c for c in s)
-    return re.sub(r'[\s「」『』（）()・-]', '', s).replace('道の駅','').replace('michinoeki','')
+    return re.sub(r'(?<!にかほ)(?<!由利本荘)(?<!酒田)の?(?:道の駅|みちのえき|michinoeki)', '', re.sub(r'[\s「」『』（）()・-]', '', s))  # 「象潟のみちのえき」「象潟の道の駅」も「道の駅象潟」と同じ（市の名前の「にかほの道の駅」は、どの駅か決まらない）
 
 
 def origin_label(o, lang):
@@ -43,7 +43,7 @@ def strip_origin_frame(text):
 
 
 def resolve_place(text, data, lang='ja'):
-    text = str(text).strip()
+    text = strip_origin_lead(str(text))
     if known_place(text):
         return None
     if text.startswith(('here:', 'tap:')):

@@ -53,16 +53,30 @@ def known_place(text):
     return None
 
 
+# 出発地の答えの頭の相づち・理由（「じゃあ象潟駅」「現在位置わからんから道の駅象潟で」）。場所の名前に数えない
+_LEAD_WORDS = re.compile(r'^(?:(?:それじゃあ|それなら|じゃあ|じゃ|では|えっと|ええと|あの|うーん|やっぱり|やはり|とりあえず|まあ)[、,\s]*)+')
+_LEAD_REASON = re.compile(r'^.*?(?:わから(?:ん|ない)|分から(?:ん|ない)|知らない|ないの?で?)(?:から|ので|けど)[、,\s]*(?=.{2,})')
+
+
+def strip_origin_lead(text):
+    """出発地を言う文の頭の相づち・理由を外す（外した残りが無ければそのまま）。"""
+    stripped = _LEAD_WORDS.sub('', _LEAD_REASON.sub('', text.strip(), count=1), count=1).strip()
+    return stripped or text.strip()
+
+
 def outside_origin(text, data=None, *, bare=False):
     """出発の文脈または出発地への回答に限って判定する。"""
     if not bare and not re.search(r'から|出発|\b(?:from|depart|starting point|origin)\b', text, re.I):
         return None
+    text = strip_origin_lead(text)
     known = known_place(text)
     if known:
         return known
     match = re.search(r'([^\s、。「」]{2,40}?(?:駅|市|空港))(?:内)?(?:から|です|に|$)', text)
     if match:
         place = re.sub(r'^.*?出発(?:地|場所)?[はをも]', '', match[1])
+        if re.search(r'(?<=..)[にをがは](?=.{2,}(?:駅|市|空港)$)', place):
+            return None  # 「最後に道の駅」：前の語が助詞でつながった文の一部で、場所の名前ではない
         if not search_places(place, data=data):
             return place
     return None

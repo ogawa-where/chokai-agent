@@ -24,7 +24,9 @@ PLAN_REQUEST = re.compile(
 def forecast_question(text: str) -> bool:
     # 「雨なら散策をやめた方がいい？」は予報の質問ではなく、行動・安全の相談。
     advice = re.search(r'(?:やめ|変え|中止).*(?:方|ほう)|\bshould (?:we|i) (?:skip|stop|change|cancel|avoid)\b', text, re.I)
-    return bool(WEATHER_QUESTION.search(text) and not PLAN_REQUEST.search(text) and not advice)
+    # 「日付を8月21日に変えて。雨でもいいよ、外歩きたい」は予報の質問ではなく、直しの頼み（雨の語があるだけで予報の問いにしない）
+    wish = re.search(r'変えて|替えて|にして|したい|外して|入れて|足して|してください|してほしい|変更して|\b(?:change|make|switch|add|remove)\b', text, re.I) and not re.search(r'[?？]|ですか|ますか|でしょうか|かな[。.]?$|\b(?:will|is|are|does|do)\b', text, re.I)
+    return bool(WEATHER_QUESTION.search(text) and not PLAN_REQUEST.search(text) and not advice and not wish)
 
 
 _PREF_OFFICE = {'050000': '秋田地方気象台', '060000': '山形地方気象台'}

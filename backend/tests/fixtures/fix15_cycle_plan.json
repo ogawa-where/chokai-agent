@@ -1,0 +1,924 @@
+{
+ "edit_result": null,
+ "first_ok": true,
+ "addon_offer": null,
+ "departure": {
+  "label": "道の駅鳥海",
+  "time": "9:00",
+  "travel_minutes": 5,
+  "travel_estimated": false
+ },
+ "return_leg": {
+  "label": "道の駅鳥海",
+  "time": "16:35",
+  "travel_minutes": 10,
+  "travel_estimated": false
+ },
+ "travel_note": "移動時間は道路の距離からの目安です。通行止め・季節閉鎖・クマの出没は当日に確認してください。",
+ "theme": {
+  "kind": "values",
+  "id": "view",
+  "text": "景色を大事にした1日"
+ },
+ "status": "ok",
+ "date": "2027-04-11",
+ "weekday_ja": "日",
+ "area": {
+  "id": "yuza",
+  "name": "遊佐（吹浦・丸池様）"
+ },
+ "assumptions": [
+  {
+   "key": "visit_date",
+   "label": "日付",
+   "value_label": "4月11日（日）",
+   "inferred": false,
+   "options": [
+    {
+     "value": "2026-12-18",
+     "label": "今日（12/18）"
+    },
+    {
+     "value": "2026-12-19",
+     "label": "明日（12/19）"
+    },
+    {
+     "value": "2026-12-20",
+     "label": "今度の日曜（12/20）"
+    }
+   ]
+  },
+  {
+   "key": "start_time",
+   "label": "出発",
+   "value_label": "9:00",
+   "inferred": true,
+   "options": [
+    {
+     "value": "9:00",
+     "label": "9:00"
+    },
+    {
+     "value": "10:00",
+     "label": "10:00"
+    },
+    {
+     "value": "11:00",
+     "label": "11:00"
+    },
+    {
+     "value": "13:00",
+     "label": "13:00"
+    },
+    {
+     "value": "14:00",
+     "label": "14:00"
+    },
+    {
+     "value": "15:00",
+     "label": "15:00"
+    }
+   ]
+  },
+  {
+   "key": "end_time",
+   "label": "終了",
+   "value_label": "17:00まで",
+   "inferred": true,
+   "options": [
+    {
+     "value": "12:00",
+     "label": "12:00"
+    },
+    {
+     "value": "13:00",
+     "label": "13:00"
+    },
+    {
+     "value": "15:00",
+     "label": "15:00"
+    },
+    {
+     "value": "16:00",
+     "label": "16:00"
+    },
+    {
+     "value": "sunset",
+     "label": "日の入り"
+    }
+   ]
+  },
+  {
+   "key": "party_size",
+   "label": "人数",
+   "value_label": "2人",
+   "inferred": false,
+   "options": [
+    {
+     "value": "1",
+     "label": "1人"
+    },
+    {
+     "value": "2",
+     "label": "2人"
+    },
+    {
+     "value": "3",
+     "label": "3人"
+    },
+    {
+     "value": "4",
+     "label": "4人"
+    },
+    {
+     "value": "5",
+     "label": "5人"
+    },
+    {
+     "value": "6",
+     "label": "6人"
+    }
+   ]
+  },
+  {
+   "key": "youngest",
+   "label": "同行者",
+   "value_label": "大人のみ",
+   "inferred": false,
+   "options": [
+    {
+     "value": "none",
+     "label": "大人のみ"
+    },
+    {
+     "value": "preschool",
+     "label": "未就学の子ども"
+    },
+    {
+     "value": "elementary_low",
+     "label": "小学1〜3年生"
+    },
+    {
+     "value": "elementary_high",
+     "label": "小学4〜6年生"
+    },
+    {
+     "value": "junior_high_plus",
+     "label": "中学生以上の子ども"
+    }
+   ]
+  },
+  {
+   "key": "has_car",
+   "label": "車",
+   "value_label": "車あり",
+   "inferred": true,
+   "options": [
+    {
+     "value": "true",
+     "label": "車あり"
+    },
+    {
+     "value": "false",
+     "label": "車なし"
+    }
+   ]
+  },
+  {
+   "key": "effort",
+   "label": "体力",
+   "value_label": "ふつう（山道を3〜5時間）",
+   "inferred": true,
+   "options": [
+    {
+     "value": "easy",
+     "label": "らく（木道や遊歩道を1〜2時間）"
+    },
+    {
+     "value": "normal",
+     "label": "ふつう（山道を3〜5時間）"
+    },
+    {
+     "value": "hard",
+     "label": "しっかり（6時間以上の登山）"
+    }
+   ]
+  },
+  {
+   "key": "interest",
+   "label": "関心",
+   "value_label": "ドライブ・自転車",
+   "inferred": true,
+   "options": [
+    {
+     "value": "mountain",
+     "label": "山歩き・登山"
+    },
+    {
+     "value": "wetland_forest",
+     "label": "湿原・森・花"
+    },
+    {
+     "value": "water",
+     "label": "滝・湧水・海"
+    },
+    {
+     "value": "faith_history",
+     "label": "歴史・信仰・祭り"
+    },
+    {
+     "value": "food",
+     "label": "食・酒・牧場"
+    },
+    {
+     "value": "onsen",
+     "label": "温泉・ひと休み"
+    },
+    {
+     "value": "snow",
+     "label": "雪あそび"
+    },
+    {
+     "value": "drive_cycle",
+     "label": "ドライブ・自転車"
+    }
+   ]
+  },
+  {
+   "key": "weather",
+   "label": "天気",
+   "value_label": "予報はまだ出ていません",
+   "inferred": false,
+   "options": []
+  }
+ ],
+ "slots": [
+  {
+   "after_sunset": false,
+   "experience": "丸池様と牛渡川のほとりを歩きます。丸池様は神域で、岸から眺める場所です。",
+   "value_tags": {
+    "view": 2,
+    "learn": 1,
+    "move": 1,
+    "rest": 1,
+    "local": 1,
+    "unique": 2
+   },
+   "slot": "morning",
+   "no": 1,
+   "span": 1,
+   "start": "9:05",
+   "end": "9:50",
+   "order_in_slot": 1,
+   "kind": "activity",
+   "travel_minutes": 5,
+   "travel_estimated": false,
+   "lunch": null,
+   "activity_id": "ACT-0214",
+   "title": "丸池様・牛渡川 周辺散策",
+   "duration_label": "30〜45分",
+   "interest_label": "滝・湧水・海",
+   "reason": {
+    "code": "value",
+    "text": "「景色を眺めたい」というご希望に合わせて選びました。午前の明るいうちに回れます",
+    "codes": [
+     "value",
+     "morning"
+    ],
+    "clauses": [
+     "「景色を眺めたい」というご希望に合わせて選びました",
+     "午前の明るいうちに回れます"
+    ],
+    "fits": [
+     {
+      "key": "value:view",
+      "label": "景色"
+     }
+    ]
+   },
+   "verdict": "ok",
+   "pinned": false,
+   "notices": [
+    {
+     "rule_id": "CONS-05",
+     "level": "check",
+     "what": "屋外のプログラムでは、ゴミの全量持ち帰りが原則です",
+     "do": "食べかす・ティッシュも含め、ゴミはすべて持ち帰ってください",
+     "why": "",
+     "link": null,
+     "merged_rule_ids": [],
+     "collapsed": false,
+     "applies_to": []
+    },
+    {
+     "rule_id": "PLAN-BEAR-STALE",
+     "level": "check",
+     "what": "クマの出没情報の確認日が古くなっています",
+     "do": "最新の出没情報を確認してください",
+     "why": "",
+     "link": {
+      "label": "クマ出没情報（クマダス・秋田県）",
+      "url": "https://kumadas.net/"
+     },
+     "merged_rule_ids": [],
+     "collapsed": false,
+     "applies_to": []
+    }
+   ],
+   "access_notes": [],
+   "point": {
+    "lat": 39.072893,
+    "lon": 139.891325,
+    "label": "丸池様"
+   },
+   "maps_url": "https://www.google.com/maps/search/?api=1&query=39.072893,139.891325",
+   "links": [
+    {
+     "label": "遊佐鳥海観光協会「スポット一覧」",
+     "url": "https://www.yuzachokai.jp/spot/"
+    },
+    {
+     "label": "遊佐鳥海観光協会「命をつなぐ 鮭の遡上」",
+     "url": "https://www.yuzachokai.jp/spot/sake/"
+    }
+   ],
+   "tozan": null,
+   "free_minutes": null,
+   "free_note": null
+  },
+  {
+   "after_sunset": false,
+   "experience": "あぽん西浜で温泉に入ります。施設前には足湯もあります。",
+   "value_tags": {
+    "view": 0,
+    "learn": 0,
+    "move": 0,
+    "rest": 2,
+    "local": 0,
+    "unique": 0
+   },
+   "slot": "morning",
+   "no": 2,
+   "span": 1,
+   "start": "10:05",
+   "end": "12:05",
+   "order_in_slot": 2,
+   "kind": "activity",
+   "travel_minutes": 5,
+   "travel_estimated": false,
+   "lunch": null,
+   "activity_id": "ACT-1001",
+   "title": "鳥海温泉保養センター あぽん西浜 日帰り入浴",
+   "duration_label": "1〜2時間",
+   "interest_label": "温泉・ひと休み",
+   "reason": {
+    "code": "variety",
+    "text": "ドライブ・自転車のほかに、この地域ならではの体験を1つ入れています",
+    "codes": [
+     "variety"
+    ],
+    "clauses": [
+     "ドライブ・自転車のほかに、この地域ならではの体験を1つ入れています"
+    ],
+    "fits": []
+   },
+   "verdict": "ok",
+   "pinned": false,
+   "notices": [
+    {
+     "rule_id": "PLAN-HOURS-UNPARSED",
+     "level": "check",
+     "what": "営業日・営業時間に、決まった形で読めない条件があります",
+     "do": "出かける前に、施設・事業者に営業日を確認してください",
+     "why": "第4月曜は変動あり",
+     "link": null,
+     "merged_rule_ids": [],
+     "collapsed": false,
+     "applies_to": []
+    }
+   ],
+   "access_notes": [],
+   "point": {
+    "lat": 39.06606,
+    "lon": 139.874735,
+    "label": "鳥海温泉保養センター あぽん西浜"
+   },
+   "maps_url": "https://www.google.com/maps/search/?api=1&query=39.06606,139.874735",
+   "links": [
+    {
+     "label": "遊佐鳥海観光協会「日帰り温泉」",
+     "url": "https://www.yuzachokai.jp/spot/yuzanoonsen/"
+    }
+   ],
+   "tozan": null,
+   "free_minutes": null,
+   "free_note": null
+  },
+  {
+   "after_sunset": false,
+   "experience": null,
+   "value_tags": null,
+   "slot": "lunch",
+   "no": 3,
+   "span": 1,
+   "start": "12:05",
+   "end": "13:05",
+   "order_in_slot": 1,
+   "kind": "lunch",
+   "travel_minutes": 0,
+   "travel_estimated": false,
+   "lunch": {
+    "links": [
+     {
+      "label": "公式サイト",
+      "url": "https://yamagata-yurari.com/"
+     }
+    ],
+    "kind_label": "温泉施設",
+    "closed": null,
+    "spot_id": "LUNCH-0005",
+    "name": "鳥海温泉 遊楽里（日帰りプラン）",
+    "food": "日帰りプランの食事（入浴＋食事＋個室休憩10:00〜15:00。利用条件は要確認）",
+    "hours": "10:00〜15:00",
+    "checks": [],
+    "experience": "温泉と個室休憩を食事と組み合わせた日帰りプランでひと息つけます。",
+    "position": "between",
+    "near_label": null,
+    "packed": false,
+    "options": []
+   },
+   "activity_id": null,
+   "title": "鳥海温泉 遊楽里（日帰りプラン）",
+   "duration_label": null,
+   "interest_label": null,
+   "reason": null,
+   "verdict": null,
+   "pinned": false,
+   "notices": [],
+   "access_notes": [],
+   "point": {
+    "lat": 39.066578,
+    "lon": 139.874936,
+    "label": "鳥海温泉 遊楽里（日帰りプラン）"
+   },
+   "maps_url": "https://www.google.com/maps/search/?api=1&query=39.066578,139.874936",
+   "links": [],
+   "tozan": null,
+   "free_minutes": null,
+   "free_note": null
+  },
+  {
+   "after_sunset": false,
+   "experience": "遊佐町で普通タイプの自転車を借りて走ります。",
+   "value_tags": {
+    "view": 1,
+    "learn": 0,
+    "move": 2,
+    "rest": 0,
+    "local": 0,
+    "unique": 0
+   },
+   "slot": "afternoon",
+   "no": 4,
+   "span": 1,
+   "start": "13:25",
+   "end": "16:25",
+   "order_in_slot": 1,
+   "kind": "activity",
+   "travel_minutes": 10,
+   "travel_estimated": false,
+   "lunch": null,
+   "activity_id": "ACT-0601",
+   "title": "遊佐町の無料レンタサイクル",
+   "duration_label": "1〜3時間",
+   "interest_label": "ドライブ・自転車",
+   "reason": {
+    "code": "interest_inferred",
+    "text": "『ドライブがてら』と伺いました",
+    "codes": [
+     "interest_inferred"
+    ],
+    "clauses": [
+     "『ドライブがてら』と伺いました"
+    ],
+    "fits": [
+     {
+      "key": "drive_cycle",
+      "label": "ドライブ・自転車"
+     }
+    ]
+   },
+   "verdict": "ok",
+   "pinned": false,
+   "notices": [],
+   "access_notes": [],
+   "point": {
+    "lat": 39.015946,
+    "lon": 139.905369,
+    "label": "ゆざっとプラザ（JR遊佐駅）"
+   },
+   "maps_url": "https://www.google.com/maps/search/?api=1&query=39.015946,139.905369",
+   "links": [
+    {
+     "label": "遊佐鳥海観光協会「スポット一覧（レンタサイクル）」",
+     "url": "https://www.yuzachokai.jp/spot/"
+    }
+   ],
+   "tozan": null,
+   "free_minutes": null,
+   "free_note": null
+  }
+ ],
+ "excluded": [
+  {
+   "activity_id": "ACT-0602",
+   "title": "酒田市の観光レンタサイクル（飛島を含む）",
+   "reason": {
+    "rule_id": "PLAN-FERRY-UNCONFIRMED",
+    "level": "stop",
+    "text": "飛島への定期航路の運航をデータで確認できません。飛島へは船でしか行けず、この日の運航をデータで確認できないためです"
+   },
+   "alternatives": [
+    {
+     "activity_id": "ACT-0601",
+     "title": "遊佐町の無料レンタサイクル",
+     "note": "遊佐町の無料レンタサイクル（遊佐駅・遊楽里）"
+    }
+   ]
+  },
+  {
+   "activity_id": "ACT-0603",
+   "title": "E-Bikeレンタル（ニカホアウトドアベース）",
+   "reason": {
+    "rule_id": "GATE-SOLO-4",
+    "level": "stop",
+    "text": "人数が、この体験の最少催行人数に届いていません。最少催行人数に満たない回は実施されないためです"
+   },
+   "alternatives": [
+    {
+     "activity_id": "ACT-1002",
+     "title": "道の駅象潟「ねむの丘」展望温泉「眺海の湯」",
+     "note": "道の駅象潟ねむの丘の展望温泉"
+    }
+   ]
+  },
+  {
+   "activity_id": "ACT-0606",
+   "title": "鳥海ブルーラインの雪の回廊",
+   "reason": {
+    "rule_id": "PLAN-EXPIRED",
+    "level": "stop",
+    "text": "この体験の情報は、有効期限を過ぎています。有効期限は2027-03-31です"
+   },
+   "alternatives": []
+  },
+  {
+   "activity_id": "ACT-0604",
+   "title": "仁賀保高原のレンタサイクル（ひばり荘）",
+   "reason": {
+    "rule_id": "PLAN-SEASON",
+    "level": "stop",
+    "text": "この日は、体験の期間の外です"
+   },
+   "alternatives": [
+    {
+     "activity_id": "ACT-0701",
+     "title": "土田牧場",
+     "note": "同じ仁賀保高原の土田牧場（全天候型のサンバレーファミリーランドあり）"
+    }
+   ]
+  },
+  {
+   "activity_id": "ACT-0605",
+   "title": "鳥海ブルーライン ドライブ",
+   "reason": {
+    "rule_id": "PLAN-EXPIRED",
+    "level": "stop",
+    "text": "この体験の情報は、有効期限を過ぎています。有効期限は2027-03-31です"
+   },
+   "alternatives": [
+    {
+     "activity_id": "ACT-0216",
+     "title": "象潟・九十九島 周遊",
+     "note": "冬期閉鎖中は象潟・九十九島の周遊など山麓へ"
+    }
+   ]
+  }
+ ],
+ "day_checks": [
+  {
+   "rule_id": "DAY-CHECK-BEAR",
+   "level": "check",
+   "what": "クマの出没は日によって変わります",
+   "do": "出かける当日に、直近の出没情報を確認してください",
+   "why": "",
+   "link": {
+    "label": "クマに関する情報（山形県）",
+    "url": "https://www.pref.yamagata.jp/050011/kurashi/shizen/seibutsu/about_kuma/kuma/index.html"
+   },
+   "merged_rule_ids": [],
+   "collapsed": false,
+   "applies_to": []
+  },
+  {
+   "rule_id": "DAY-CHECK-ROAD",
+   "level": "check",
+   "what": "通行止め・季節閉鎖は、当日に変わることがあります",
+   "do": "出かける前に、道路情報を確認してください",
+   "why": "",
+   "link": {
+    "label": "山形県 道路情報（通行規制）",
+    "url": "https://www.pref.yamagata.jp/doro/"
+   },
+   "merged_rule_ids": [],
+   "collapsed": false,
+   "applies_to": []
+  },
+  {
+   "rule_id": "DAY-CHECK-FORECAST",
+   "level": "check",
+   "what": "この日の天気予報は、まだ出ていません",
+   "do": "近くなったら、気象庁の予報を確認してください",
+   "why": "",
+   "link": {
+    "label": "天気予報 山形県（気象庁）",
+    "url": "https://www.jma.go.jp/bosai/forecast/#area_type=offices&area_code=060000"
+   },
+   "merged_rule_ids": [],
+   "collapsed": false,
+   "applies_to": []
+  }
+ ],
+ "weather": {
+  "source": "気象庁",
+  "fetched_at": "2026-12-18T18:43:49.629489+09:00",
+  "issued_at": null,
+  "text": null,
+  "pop": null,
+  "temp_max": null,
+  "rainy": false,
+  "available": false,
+  "note": "予報はまだ出ていません"
+ },
+ "mode": "fair",
+ "chips": [
+  {
+   "id": "easier",
+   "label": "もっと楽に"
+  },
+  {
+   "id": "no_car",
+   "label": "車なしで"
+  },
+  {
+   "id": "more:faith_history",
+   "label": "もっと歴史・信仰・祭りを"
+  },
+  {
+   "id": "other_area",
+   "label": "ほかの地域で"
+  }
+ ],
+ "date_chips": [],
+ "sunset": null,
+ "time_chips": [],
+ "change_note": null,
+ "decisions": [
+  {
+   "key": "weather",
+   "text": "4月11日（日）は予報がまだ無いので、晴れの前提で組みます。当日の確認に予報を入れます"
+  },
+  {
+   "key": "safety",
+   "text": "警報・火山・クマの出没を確かめました：警報は当日に確認します・鳥海山はレベル1"
+  },
+  {
+   "key": "conditions",
+   "text": "条件：2人・大人のみ・車あり・体力ふつう。"
+  },
+  {
+   "key": "area",
+   "text": "関心はドライブ・自転車。候補の地域のうち遊佐（吹浦・丸池様）で関心と条件に合う体験を組めました"
+  },
+  {
+   "key": "excluded",
+   "text": "入れなかった体験の主な理由：飛島への定期航路の運航をデータで確認できません。飛島へは船でしか行けず、この日の運航をデータで確認できないためです／人数が、この体験の最少催行人数に届いていません。最少催行人数に満たない回は実施されないためです"
+  },
+  {
+   "key": "placed",
+   "text": "3 件を 9:05〜16:25 に並べました。昼食を 12:05 に入れました"
+  }
+ ],
+ "notes": [
+  "冬期閉鎖のため、鉾立・大平（5合目）方面の体験は入れていません"
+ ],
+ "dismissed_items": [],
+ "plan_state": {
+  "origin": {
+   "kind": "station",
+   "ref": "ORG-0002",
+   "label": "道の駅鳥海",
+   "lat": 39.060341,
+   "lon": 139.875395,
+   "status": "confirmed",
+   "return_trip": true
+  },
+  "destination": null,
+  "pending_date_choices": [],
+  "day": {
+   "edit_area": null,
+   "edit_protected": null,
+   "include": {},
+   "evening_until": null,
+   "want_tags": [],
+   "addon": null,
+   "pace": null,
+   "counts": {},
+   "period_tags": {},
+   "lunch_position": null,
+   "lunch_near": null,
+   "lunch_spot": null,
+   "lunch_packed": false,
+   "lunch_skip": false,
+   "lunch_search_extra": 0
+  },
+  "intake": true,
+  "version": 1,
+  "child_count": null,
+  "conditions": {
+   "visit_date": {
+    "value": "2027-04-11",
+    "status": "confirmed"
+   },
+   "party_size": {
+    "value": 2,
+    "status": "confirmed"
+   },
+   "youngest": {
+    "value": "none",
+    "status": "confirmed"
+   },
+   "has_75plus": {
+    "value": false,
+    "status": "default"
+   },
+   "has_car": {
+    "value": true,
+    "status": "default"
+   },
+   "pets": {
+    "value": false,
+    "status": "confirmed"
+   },
+   "wheelchair": {
+    "value": false,
+    "status": "default"
+   },
+   "effort": {
+    "value": "normal",
+    "status": "default"
+   },
+   "start_time": {
+    "value": null,
+    "status": "default"
+   },
+   "end_time": {
+    "value": null,
+    "status": "default"
+   }
+  },
+  "interests": {
+   "drive_cycle": {
+    "mean": 2.0,
+    "n": 0.5,
+    "status": "inferred",
+    "avoid": false,
+    "evidence": "ドライブがてら"
+   }
+  },
+  "said": [
+   "ドライブがてら"
+  ],
+  "values": {
+   "view": {
+    "mean": 2.0,
+    "n": 2.0,
+    "status": "confirmed",
+    "avoid": false,
+    "evidence": null
+   }
+  },
+  "chosen_values": [
+   "view"
+  ],
+  "weather_mode": "auto",
+  "dismissed": [],
+  "pinned": {},
+  "focus": null,
+  "difficulty_cap": null,
+  "excluded_areas": [],
+  "prompted_avoid": [],
+  "prompted_time": false,
+  "asked": [
+   "agentq",
+   "voi",
+   "values",
+   "experience",
+   "visit_date",
+   "origin",
+   "has_car",
+   "premise:has_car",
+   "skip:has_car:same_plan",
+   "effort",
+   "premise:effort",
+   "skip:effort:same_plan",
+   "intake_done"
+  ],
+  "peak_first": null,
+  "avoid_previous": null,
+  "previous_activities": [],
+  "learned": {},
+  "weather_sig": "9a99753c8dce",
+  "edits": [],
+  "history": [
+   {
+    "seq": 1,
+    "kind": "set_condition",
+    "target": "party_size",
+    "reason": null,
+    "change": "2"
+   },
+   {
+    "seq": 2,
+    "kind": "set_condition",
+    "target": "pets",
+    "reason": null,
+    "change": "True"
+   },
+   {
+    "seq": 3,
+    "kind": "set_condition",
+    "target": "party_size",
+    "reason": null,
+    "change": "2"
+   },
+   {
+    "seq": 4,
+    "kind": "set_condition",
+    "target": "youngest",
+    "reason": null,
+    "change": "none"
+   },
+   {
+    "seq": 5,
+    "kind": "value",
+    "target": "view",
+    "reason": "text",
+    "change": "v=+2 w=2 confirmed"
+   },
+   {
+    "seq": 6,
+    "kind": "choose",
+    "target": "view",
+    "reason": "values",
+    "change": null
+   },
+   {
+    "seq": 7,
+    "kind": "set_condition",
+    "target": "visit_date",
+    "reason": null,
+    "change": "2027-01-10"
+   },
+   {
+    "seq": 8,
+    "kind": "stay",
+    "target": "from600",
+    "reason": null,
+    "change": null
+   },
+   {
+    "seq": 9,
+    "kind": "set_condition",
+    "target": "visit_date",
+    "reason": null,
+    "change": "2027-04-11"
+   },
+   {
+    "seq": 10,
+    "kind": "set_condition",
+    "target": "pets",
+    "reason": null,
+    "change": "False"
+   }
+  ]
+ },
+ "question": null,
+ "question_candidates": [],
+ "proposal_no": 1,
+ "proposal_note": "",
+ "undo_proposal_no": null,
+ "can_undo": false,
+ "snapshot_id": 107,
+ "suggest_new_conversation": false
+}
