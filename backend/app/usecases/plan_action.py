@@ -15,7 +15,7 @@ from datetime import datetime
 from time import monotonic
 from typing import Any
 
-from app.catalog.activity_store import PlanningData
+from app.catalog.activity_store import PlanningData, get_planning_data
 from app.core.settings import Settings, get_settings
 from app.crud.repos import PLAN_NOTE_KIND, Repos, SnapshotRow, UserRow
 from app.schemas.coordinates import LatLon
@@ -33,8 +33,8 @@ from app.usecases.planning.core.peak import append_answer
 from app.usecases.planning.core.progress import capture_actions, recorded_keys, stage
 from app.usecases.planning.core.turn_args import EditSpec, PlanTurn
 from app.usecases.planning.read.date_proposals import carry_period
-from app.usecases.planning.read.edit_request import PlanEditOp
-from app.usecases.planning.run.engine import _day_over, _needs_date, build_plan, rebuild_for_direction
+from app.usecases.planning.read.edit_request import PlanEditOp, PlanEditResult
+from app.usecases.planning.run.engine import _day_over, _needs_date, build_plan, infer_cross_area, rebuild_for_direction
 from app.usecases.planning.run.pending_answers import pending_intake_action
 from app.usecases.planning.run.plan_edit import run_edit, run_plan_edit
 from app.usecases.planning.write.answer_text import pending_question_text
@@ -285,12 +285,13 @@ async def _build_undo(repos: Repos, user_id: int, conversation_id: int, action: 
     else:
         restored = PlanState.model_validate(prev_state)
     reset_unusable(restored)  # 履歴に扱えない訪問日があっても落ちない
+    target = await repos.get_snapshot(prev[1])
+    infer_cross_area(restored, target.payload if target else None, get_planning_data(settings))
     current, _ = await current_state(repos, user_id, conversation_id)
     restored.asked = list(dict.fromkeys([*(current.asked if current else []), *restored.asked]))
     payload = await build_plan(restored, action, now=now.astimezone(JST), settings=settings, lang=lang)
     if payload.status != "ok" or not payload.slots:  # 前の案を組み直せなかった（空のプランに置き換えない。今のプランのまま）
         raise UndoUnavailable(t("err.undo_unavailable", lang))
-    target = await repos.get_snapshot(prev[1])
     note = t("change.undo_proposal", lang, no=target.proposal_no if target else 1)
     if restored.weather_sig is not None and payload.plan_state.weather_sig != restored.weather_sig:
         note = f"{note}{t('sep.sentence', lang)}{t('note.weather_updated', lang)}"
@@ -357,6 +358,64 @@ async def _initial_state(repos: Repos, user: UserRow, conv_id: int, previous_pay
     return state
 
 
+_EMPTY_STATUSES = ('no_plan', 'day_over', 'need_date', 'need_time', 'need_question')
+_RESET_KEYS = ('youngest', 'has_75plus', 'pets', 'wheelchair')
+
+
+async def _keep_shown_plan(state: PlanState, payload: PlanPayload, previous: PlanPayload | None, action: PlanAction | None,
+                           start_plan: bool, now: datetime, settings: Settings | None, lang: str,
+                           data: PlanningData) -> PlanPayload | None:
+    """表示中のプランがあるのに、操作の結果が空（組めない・時間切れ・日付の聞き返し）になったときは、プランを残して理由と問いを返す。
+    チャットの条件変更（plan_build_stages）と同じ決まり：日付・人数・同行者・除いた地域を変えた組めない結果だけは、そのまま置き換える。
+    返す payload の plan_state は表示中のプランのもの（変えられなかった条件は残さない）。保つ必要が無ければ None。"""
+    from app.usecases.planning.core.plan_view import activities
+    from app.usecases.planning.run.edit_asks import keep_shown_and_ask
+    from app.usecases.planning.run.plan_edit import guard_rebuild
+    if (action is None or start_plan or previous is None or previous.status != 'ok' or not previous.slots
+            or previous.plan_state.conditions.visit_date.value is None  # 保存した日付が使えない（未定へ戻した）プランは残さない
+            or action.kind == UNDO_TRIGGER or (payload.slots and activities(payload))):
+        return None
+    if payload.status == 'need_time':  # 出発時刻の聞き返しでプランを消さない（チャットは、日付を変えても聞き返さず既定の出発で組む）
+        keep = payload.plan_state.model_copy(deep=True)
+        keep.prompted_time = True
+        payload = await build_plan(keep, None, now=now.astimezone(JST), settings=settings, lang=lang)
+        if payload.status == 'ok' and payload.slots:
+            payload.first_ok = False
+            return payload
+    if payload.status not in _EMPTY_STATUSES and not (payload.status == 'ok' and not activities(payload)):
+        return None
+    turn = PlanTurn(plan_payload=previous, plan_state=payload.plan_state, now=now.astimezone(JST), lang=lang)
+    if payload.status in ('day_over', 'need_date', 'need_time', 'need_question'):
+        kept = keep_shown_and_ask(turn, previous, payload)
+        guarded_kept = False
+    else:
+        guarded_kept = True
+        before, after = previous.plan_state, payload.plan_state
+        reset = (before.conditions.visit_date.value != after.conditions.visit_date.value
+                 or before.conditions.party_size.value != after.conditions.party_size.value
+                 or any(getattr(before.conditions, key).value != getattr(after.conditions, key).value for key in _RESET_KEYS)
+                 or before.excluded_areas != after.excluded_areas)
+        if reset:
+            return None
+        from app.clients.jma_client import fetch_weather_context
+        weather = await fetch_weather_context(settings=settings or get_settings())
+        keys = {action.key} if action.kind == 'set_condition' else {i.key for i in action.items or []}
+        timed = bool(keys & {'start_time', 'end_time'}) or _chip_id_starts(action, 'time:')
+        guarded = guard_rebuild(previous, payload, after, now.astimezone(JST), weather, data, lang, timed=timed)
+        if guarded is None:
+            return None
+        kept = guarded.payload
+    kept.first_ok = False
+    if not guarded_kept:  # 問いだけ返す経路（日付・時間切れ）の文には、プランを残したと添える。代案を探す経路の文はもう言っている
+        note = (kept.change_note or '').strip()
+        end = '.' if lang == 'en' else '。'
+        note = note if note.endswith(('。', '.', '？', '?', '！', '!')) or not note else note + end
+        kept.change_note = f"{note}{' ' if lang == 'en' else ''}{t('edit.plan_stays', lang)}"
+    if kept.edit_result is None or guarded_kept:  # 理由と問いを返しただけで、プランは変えていない記録（前の変更の記録を引きずらない）
+        kept.edit_result = PlanEditResult(status='offered' if kept.question else 'refused', reply=kept.change_note or '', changed=False).model_dump()
+    return kept
+
+
 async def _build_new_plan(repos: Repos, user: UserRow, conv_id: int, action: PlanAction | None, answer: str | None,
                           previous_payload: PlanPayload | None, start_plan: bool, here: LatLon | None, now: datetime,
                           settings: Settings | None, lang: str) -> _Built:
@@ -373,6 +432,7 @@ async def _build_new_plan(repos: Repos, user: UserRow, conv_id: int, action: Pla
         text_shortcut = action is not None
     payload = await _plan_for_action(repos, user.id, conv_id, state, action, answer, previous_payload,
                                      start_plan, now, settings, lang, data)
+    payload = await _keep_shown_plan(state, payload, previous_payload, action, start_plan, now, settings, lang, data) or payload
     prev = await repos.latest_snapshot(conv_id)
     if prev is not None and prev.payload.get("status") in ("need_experience", "need_question"):
         prior = PlanPayload.model_validate(prev.payload)
@@ -476,7 +536,11 @@ async def _write_replies(tx: Repos, turn: _Turn, data: PlanningData, request_mes
         if reply_message:
             reply_message = with_peak(reply_message)
             reply_highlight_meta = await add_reply(reply_message)
-    if request_message and payload.status in ("ok", "no_plan"):
+    kept = bool(payload.edit_result and payload.edit_result.get('changed') is False)  # 組めない条件でプランを残した：理由の文をそのまま返す
+    if request_message and kept and payload.change_note:
+        reply_message = with_peak(payload.change_note)
+        reply_highlight_meta = await add_reply(reply_message)
+    elif request_message and payload.status in ("ok", "no_plan"):
         reply_message = (condition_reply_text(payload, previous_payload, lang, request_message, [i.key for i in items]) if payload.status == "ok"
                          else payload.notes[0] if payload.notes else t("req.updated", lang))
         reply_message = with_peak(reply_message)

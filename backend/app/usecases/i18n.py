@@ -107,6 +107,7 @@ _RULES: dict[str, dict[str, str]] = {
     "undo.done_plain": {"ja": "直前の変更を取り消しました。{back}", "en": "I undid the last change. {back}"},
     "undo.ask": {"ja": "どちらを戻しますか？ 直前の変更を取り消すなら「直前の変更を取り消して」、外した体験を戻すなら「{name}を戻して」と言ってください。",
                  "en": "Which do you mean? To undo the last change, say \"undo the last change\"; to bring back a removed stop, say \"put {name} back\"."},
+    "edit.plan_stays": {"ja": "今のプランはそのままです。", "en": "Your current plan stays as it is."},
     "edit.keep_as_is": {"ja": "わかりました。今のプランのままにします。", "en": "Understood. I'll leave the plan as it is."},
     "edit.lunch_already": {"ja": "お昼はもう{name}の予定です。", "en": "Lunch is already planned at {name}."},
     "edit.lunch_moves": {"ja": "お昼を{name}にすると、ほかの体験の時間も動きます。変えますか？", "en": "Moving lunch to {name} also shifts the other stops. Shall I change it?"},

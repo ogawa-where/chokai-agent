@@ -99,10 +99,11 @@ def raw_chat_plan_text(payload, turn, settings):
             return said  # 行程を変えた直しの返答は事実なので、前と同じ文でも「プランを更新しました」に言い換えない（外す→戻す→また外す）
         return distinct_edit_reply(said, turn.prev_assistant, turn.lang)
     before = turn.plan_payload
+    same_stops = bool(before and [(s.kind, s.activity_id, s.title) for s in before.slots] == [(s.kind, s.activity_id, s.title) for s in payload.slots])
     if (before and before.status == payload.status == 'ok'
             and before.date == payload.date
-            and before.plan_state.conditions.party_size.value == payload.plan_state.conditions.party_size.value
-            and before.plan_state.origin == payload.plan_state.origin
+            and (same_stops or (before.plan_state.conditions.party_size.value == payload.plan_state.conditions.party_size.value
+                                and before.plan_state.origin == payload.plan_state.origin))  # 人数・出発地を変えても行程が同じなら、変更の文だけで答える（初回の要約を付け直さない）
             and not payload.suggest_new_conversation):
         # 計画52：好みの経路の変更の記録（「温泉・ひと休みを多めにしました（プランは変わりませんでした）」）は
         # 会話に出さない。消して何も残らなければ、行程の差分か、変わらなかったことを短く言う
