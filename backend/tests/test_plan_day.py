@@ -566,8 +566,8 @@ UNPARSED_JA = "日付や時刻の語句を読み取れませんでした。日�
 
 
 @pytest.mark.parametrize(('text', 'lang', 'hint'), [
-    ("Let's go on the 25th", 'en', UNPARSED_EN),
-    ('２５日に行きたい', 'ja', UNPARSED_JA),
+    ("Let's go on Feb 30", 'en', UNPARSED_EN),
+    ('２月３０日に行きたい', 'ja', UNPARSED_JA),
 ])
 def test_unparsed_datetime_without_shown_plan(data, text, lang, hint):
     """未解決の語句は既存の答えに一行足す（設計書 2026-10-18 §4.6）。"""
@@ -686,13 +686,13 @@ def test_unparsed_datetime_resolved_unchanged_time_has_no_hint(data):
 
 
 def test_unparsed_datetime_hint_is_separate_from_warnings(data):
-    out = apply_args(args(), state(None), 'the 25th', TODAY, data, lang='en')
+    out = apply_args(args(), state(None), 'Feb 30', TODAY, data, lang='en')
     assert out.hints == [UNPARSED_EN]
     assert out.warnings == []
 
 
 def test_unparsed_datetime_without_multi_day_cue(data):
-    out = apply_args(args(), state(None), '25日に', TODAY, data, lang='ja')
+    out = apply_args(args(), state(None), '2月30日に', TODAY, data, lang='ja')
     assert out.state.conditions.visit_date.value is None
     assert out.hints == [UNPARSED_JA]
 

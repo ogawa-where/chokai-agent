@@ -19,7 +19,7 @@ from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.turn_args import PlanTurn
 from app.usecases.planning.read import edit_request as edit_read
 from app.usecases.planning.read.edit_remove import consulting_removal
-from app.usecases.planning.read.edit_undo import undo_request
+from app.usecases.planning.read.edit_undo import revert_fields, undo_request
 from app.usecases.planning.read.request_kind import YES, short_reply
 from app.usecases.planning.run import edit_asks
 from app.usecases.planning.run.engine import plan
@@ -105,6 +105,9 @@ async def undo_last(ctx: TurnContext) -> AsyncIterator[dict]:
     shown = turn.plan_payload
     # 条件を変えて組めなくなった（no_plan）あとの「取り消して」も、1つ前のプランへ戻す（言葉で戻せず、画面のボタンだけが戻す手段だった）
     kind = undo_request(turn.user_text, shown.model_copy(update={'status': 'ok'}) if shown is not None and shown.status == 'no_plan' else shown, data)
+    fields = revert_fields(turn.user_text) if kind is None and shown is not None and shown.status == 'ok' else ()
+    if fields:  # 「日付を元に戻して」：直前の変更がその値の変更なら取り消す（そうでなければ router が、戻す先が無いと言う）
+        kind = 'undo'
     if kind is None or shown is None:
         return
     if kind == 'ask':
@@ -113,7 +116,7 @@ async def undo_last(ctx: TurnContext) -> AsyncIterator[dict]:
     elif not shown.can_undo:
         reply = t('undo.none', turn.lang)
     else:
-        yield {'event': 'undo_request', 'data': {}}
+        yield {'event': 'undo_request', 'data': {'fields': list(fields)}}
         yield done_event()
         return
     for event in _edit_log(None, f'undo_{kind}'):
@@ -143,6 +146,24 @@ async def confirm_removal(ctx: TurnContext) -> AsyncIterator[dict]:
     payload = edit_asks.removal_confirmation(turn, get_planning_data(ctx.settings))
     if payload is not None:
         for event in _answer(payload, turn, 'confirm_removal'):
+            yield event
+
+
+async def refuse_lunch_time(ctx: TurnContext) -> AsyncIterator[dict]:
+    """「お昼を12時にして」に、お昼の時刻は指定できないと言う（出発を12時にしない）。"""
+    turn = ctx.turn
+    payload = edit_asks.lunch_time_unsupported(turn)
+    if payload is not None:
+        for event in _answer(payload, turn, 'lunch_time_unsupported'):
+            yield event
+
+
+async def decline_overnight(ctx: TurnContext) -> AsyncIterator[dict]:
+    """「2泊3日にしたい」に、日帰りだけだと言う（日付の聞き返しや体験の頼みにしない）。"""
+    turn = ctx.turn
+    payload = edit_asks.overnight_declined(turn)
+    if payload is not None:
+        for event in _answer(payload, turn, 'overnight_declined'):
             yield event
 
 

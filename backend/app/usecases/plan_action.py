@@ -260,6 +260,17 @@ class UndoUnavailable(ActionError):
     """前の案を組み直したら空・聞き返しになる（天気や日付の都合）。取り消さず、今のプランのままにする。"""
 
 
+class UndoFieldUnchanged(ActionError):
+    """値を指した取り消し（「日付を元に戻して」）で、直前の変更がその値の変更ではなかった。"""
+
+
+def _condition_value(state: PlanState, field: str):
+    c = state.conditions
+    if field == 'origin':
+        return state.origin.model_dump() if state.origin else None
+    return getattr(c, field).value
+
+
 @dataclass
 class _Built:
     """保存の前に組み上げたもの（LLM・天気を待つ処理はここまで）。action は「今から」などで置き換えた後のもの。"""
@@ -287,11 +298,23 @@ async def _build_undo(repos: Repos, user_id: int, conversation_id: int, action: 
     reset_unusable(restored)  # 履歴に扱えない訪問日があっても落ちない
     target = await repos.get_snapshot(prev[1])
     infer_cross_area(restored, target.payload if target else None, get_planning_data(settings))
+    # 直しで決まった行程は、その段の状態から組み直すと別の組になる（日付・出発の直しのあとの自動補充など）。
+    # 戻す先で見せた体験を保って組み直し、変更前と同じ行程に戻す（新しい時間・天気に入らない分は外れる）
+    kept = [s['activity_id'] for s in (target.payload.get('slots') or []) if isinstance(s, dict) and s.get('activity_id')] if target else []
+    if kept and restored.conditions.visit_date.value is not None:
+        restored.day.keep_only = list(dict.fromkeys(kept))
     current, _ = await current_state(repos, user_id, conversation_id)
     restored.asked = list(dict.fromkeys([*(current.asked if current else []), *restored.asked]))
     payload = await build_plan(restored, action, now=now.astimezone(JST), settings=settings, lang=lang)
     if payload.status != "ok" or not payload.slots:  # 前の案を組み直せなかった（空のプランに置き換えない。今のプランのまま）
         raise UndoUnavailable(t("err.undo_unavailable", lang))
+    if target is not None:
+        stored = PlanPayload.model_validate(target.payload)
+        if [(x.activity_id, x.start) for x in stored.slots if x.activity_id] != [(x.activity_id, x.start) for x in payload.slots if x.activity_id]:
+            # 状態から組み直しても、直しで決まった行程（お昼を外して時間を詰めない、など）にならない。見せた行程そのものに戻す
+            stored.plan_state = payload.plan_state
+            stored.edit_result, stored.question, stored.first_ok = None, None, False
+            payload = stored
     note = t("change.undo_proposal", lang, no=target.proposal_no if target else 1)
     if restored.weather_sig is not None and payload.plan_state.weather_sig != restored.weather_sig:
         note = f"{note}{t('sep.sentence', lang)}{t('note.weather_updated', lang)}"
@@ -299,7 +322,8 @@ async def _build_undo(repos: Repos, user_id: int, conversation_id: int, action: 
     return _Built(payload, UNDO_TRIGGER, action, undo_of=latest.id)
 
 
-async def undo_in_chat(repos: Repos, prep: TurnPrep, now: datetime, settings: Settings | None) -> tuple[PlanPayload, str, SnapshotRow] | None:
+async def undo_in_chat(repos: Repos, prep: TurnPrep, now: datetime, settings: Settings | None,
+                       fields: tuple[str, ...] = ()) -> tuple[PlanPayload, str, SnapshotRow] | None:
     """チャットの「さっきの変更を取り消して」：/plan の undo と同じ組み直しと保存（trigger="undo"）。戻せなければ None。
     返すのは（戻したプラン・返す文＝何を取り消してどこへ戻したか・保存した行）。"""
     conv, lang = prep.conversation, prep.lang
@@ -310,6 +334,13 @@ async def undo_in_chat(repos: Repos, prep: TurnPrep, now: datetime, settings: Se
         latest = rows[current] if current is not None else None
         if rows and rows[-1].trigger != UNDO_TRIGGER and (rows[-1].payload or {}).get('status') == 'no_plan':
             latest = rows[-1]  # 条件で組めなくなった直後は、その変更（ペット同伴など）を取り消す。その前のプランの変更の名で答えない
+        if fields and latest is not None:  # 値を指した取り消しは、直前の変更がその値を変えたときだけ
+            before = await previous_state(repos, conv.id)
+            now_state = PlanState.model_validate(rows[-1].payload.get('plan_state') or rows[-1].state)
+            if before is not None:
+                was = PlanState.model_validate(before[0])
+                if all(_condition_value(was, f) == _condition_value(now_state, f) for f in fields):
+                    raise UndoFieldUnchanged(t('undo.field_unchanged', lang, field='・'.join(t(f'undo.field.{f}', lang) for f in fields)))
         try:
             built = await _build_undo(repos, conv.user_id, conv.id, PlanAction(kind='undo'), now, settings, lang)
         except UndoUnavailable:

@@ -1488,7 +1488,9 @@ API の契約は 04編 §1・§2.1・§2.4（2026-10-17 改訂）。
 
 - 日付（`planning/core/dates.py`）：today / tomorrow / the day after tomorrow、曜日（this・next Saturday、on Sunday、Sat. など
   略語は this・next・on の後か、大文字で始まる句読点つきだけ）、Oct 25・October 25・10/25、in N days、期間（late October・mid-October）。
-  月の無い "the 25th" は解かない（日本語の「25日」だけと同じ）。`looks_like_datetime`（日付・時刻らしい語があるか）
+  月の無い "the 25th"・「25日」は、今の日付（表示中のプランの日、無ければ決まっている訪問日、日付が1つも決まっていなければ今日）の月の
+  その日として読む（fix11・fix13a。この節の最初の設計では「解かない」だった）。過ぎた日は「来月の N日にしますか？」と聞き返す。
+  「2泊3日」の「3日」・「3日間」「1日で」は日付に読まない。`looks_like_datetime`（日付・時刻らしい語があるか）
 - 時刻（同）：英語を先に、小文字化した NFKC の原文で照合し、食った部分を伏せて日本語の照合へ渡す。数字は目印
   （am/pm、`:MM`、o'clock、手がかり語 from・at・by・until・before など）があるときだけ時刻。手がかり語だけの 1〜6 は午後
   （"from 2" → 14:00）。by・until・before は終了。this morning・early → 9:00、this afternoon・after lunch → 13:00、
