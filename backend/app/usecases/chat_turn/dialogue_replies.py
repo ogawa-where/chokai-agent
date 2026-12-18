@@ -190,6 +190,8 @@ async def reply_to_small_talk(ctx: TurnContext) -> AsyncIterator[dict]:
     """雑談・相づち・感想に、LLM を1回（重なったら言い換えで1回追加）呼んで返す。"""
     turn, settings, shown, messages = ctx.turn, ctx.settings, ctx.shown, ctx.messages
     talk, lang = ctx.talk, ctx.lang
+    if ctx.dry_run:
+        return
     delegated = bool(shown and shown.status.startswith('need_') and omakase_reply(turn.user_text))
     if talk and not ctx.intake_payload and not ctx.choice and not ctx.consent and not ctx.resume and not delegated:
         if re.fullmatch(r'[A-Za-z]+(?:\s+[A-Za-z]+){0,2}', turn.user_text.strip()):
@@ -243,7 +245,7 @@ async def read_pending_values(ctx: TurnContext) -> None:
     if ctx.intake_payload is None and ctx.talk:
         ctx.intake_payload = await answer_pending_intake(turn, settings)
     payload = ctx.intake_payload or (await answer_pending_values(turn, settings) if pending_values and not force_question else None)
-    if not force_question and payload is None and pending_values and pending_values_answer_guard(turn):
+    if not force_question and not ctx.dry_run and payload is None and pending_values and pending_values_answer_guard(turn):
 
         model = ctx.llm if ctx.llm is not None else llm_factory.build_llm(settings)
         classified = await value_answer.classify_values_answer(model, turn.user_text, turn.lang)

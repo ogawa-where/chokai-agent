@@ -116,8 +116,10 @@ def pending_intake_action(shown: PlanPayload | None, text: str, lang: str = 'ja'
         if (re.search(r'[?？]|どこ|いつ|何|どう|ですか|ますか|教えて|\b(?:what|where|when|how|can|is|are)\b',text,re.I)
                 or find_date_phrases(text,today or datetime.now(JST).date())):
             return None
-        if condition_change(text, today or Date(2000, 1, 1)) and not (resolve_place(text, get_planning_data(), lang) or stated_origin(text, get_planning_data(), lang)):
-            return None
+        if condition_change(text, today or Date(2000, 1, 1), origin_words=False) and not (resolve_place(text, get_planning_data(), lang) or stated_origin(text, get_planning_data(), lang)):
+            return None  # 出発地の言い方だけなら、読めなくても出発地の答え（場所が分からなかったと返す）。ほかの条件が混じるなら通常の経路へ
+        if re.search(r'現在地|今いる(?:ところ|場所)|\b(?:current location|my location)\b', text, re.I) and not resolve_place(text, get_planning_data(), lang):
+            return PlanAction(kind='chip', chip_id='origin:here')
         found = stated_origin(text, get_planning_data(), lang)
         if found:
             return None  # Read the original phrase so representative labels survive.

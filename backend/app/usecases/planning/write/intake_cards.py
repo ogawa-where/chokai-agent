@@ -134,7 +134,7 @@ def _say_values(u: _Say) -> None:
         values[-2:] = [values[-2] + " to " + values[-1].removeprefix("until ")]
     if c.has_75plus != old.has_75plus and c.has_75plus.value:
         values.append("someone aged 75 or over" if lang == "en" else "75歳以上の方も一緒")
-    friends = re.search(r"(?:ともだち|友だち|友達)\s*(\d+)(?:人|にん)", user_text)
+    friends = re.search(r"(?:ともだち|友だち|友達|友人)\s*(\d+)(?:人|にん)", user_text)
     if friends and c.party_size != old.party_size:
         values.append(f"お友だち{friends[1]}人とあなたの{c.party_size.value}人")
     children_added = "party_children" in st.asked and "party_children" not in before.asked

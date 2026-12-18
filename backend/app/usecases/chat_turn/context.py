@@ -81,6 +81,8 @@ class TurnContext:
     resume: bool = False
     intake_payload: PlanPayload | None = None
     payload: PlanPayload | None = None
+    dry_run: bool = False  # 読み残しの検出の試し読み。LLM を呼ぶ段（雑談・価値の分類）は走らせない（chat_turn/unread_note.py）
+    said: list[str] = field(default_factory=list)  # このターンで流した token の本文（読み残しの一言を足すかの判断に使う）
 
     def set_user_text(self, text: str) -> None:
         """このターンの発話の本文を差し替える（保存済みの吹き出しは変えない。LLM と後の段が読む本文だけ）。"""
