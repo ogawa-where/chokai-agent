@@ -63,6 +63,7 @@ def lunch_spot_ids(text: str, data) -> list[str]:
 
 # 「別の店にして」のように、名前を言わずに今のお昼とは別の場所を頼む言い方
 _OTHER_PLACE = re.compile(r'(?:別|他|ほか|違う|ちがう|べつ)の(?:お店|店|場所|ところ|レストラン|食堂)|\b(?:another|different|other)\s+(?:place|restaurant|spot)\b')
+_OTHER_SHOP = re.compile(r'(?:別|他|ほか|違う|ちがう|べつ)の(?:お店|店|レストラン|食堂)|\b(?:another|different|other)\s+(?:restaurant|place to eat)\b')
 # 食べ物の好き嫌い・除く言い方（場所の指定ではない）
 _NOT_PLACE = re.compile(r'苦手|嫌い|いや|避け|アレルギー|食べられ|いらない|不要|なし|抜き|\b(?:allerg|avoid|without)', re.I)
 
@@ -70,7 +71,8 @@ _NOT_PLACE = re.compile(r'苦手|嫌い|いや|避け|アレルギー|食べら�
 def other_lunch_place(text: str) -> bool:
     """「お昼を別の店にして」：名前を言わずに、今のお昼とは別の場所を頼む（問いは除く）。"""
     t = _fold(text)
-    return bool(re.search(_LUNCH_WORD, t) and _OTHER_PLACE.search(t) and not is_question(text) and not _NOT_PLACE.search(t))
+    # 「別の店にして」は、昼の語が無くても店の話（プランで店を選ぶのはお昼だけ）。「別の場所にして」は何の場所か決まらないので含めない
+    return bool((re.search(_LUNCH_WORD, t) or _OTHER_SHOP.search(t)) and _OTHER_PLACE.search(t) and not is_question(text) and not _NOT_PLACE.search(t))
 
 
 def lunch_place_noun(text: str) -> str | None:

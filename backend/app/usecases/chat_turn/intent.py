@@ -10,6 +10,7 @@ from collections.abc import AsyncIterator
 from app.catalog.activity_store import get_planning_data
 from app.usecases import intent_router
 from app.usecases.chat_turn.context import TurnContext
+from app.usecases.planning.read.condition_mentions import companion_statement
 from app.usecases.planning.read.edit_parse import edit_answer, quoted_question
 from app.usecases.planning.read.edit_request import ops_from_text
 from app.usecases.planning.read.lunch_place import lunch_place_noun, lunch_spot_ids
@@ -42,7 +43,7 @@ async def judge_intent(ctx: TurnContext) -> AsyncIterator[dict]:
         if disagreement:
             yield {'event': 'intent_disagreement', 'data': disagreement}
         llm_question = selected == 'question' and rule != selected and not (shown_intent and edit_answer(shown_intent, turn.user_text))  # 聞き返しの候補への答えは、質問に変えない
-        if feedback_available and result and result.intent == 'feedback' and result.preference != 'none' and result.confidence >= .7:
+        if feedback_available and not companion_statement(turn.user_text) and result and result.intent == 'feedback' and result.preference != 'none' and result.confidence >= .7:
             preference_keys = [result.preference]
             yield {'event': 'intent_disagreement', 'data': dict(rule='none', llm=result.preference, confidence=result.confidence, selected=result.preference, adopted='llm')}
     ctx.preference_keys = preference_keys

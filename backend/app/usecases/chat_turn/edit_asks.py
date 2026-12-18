@@ -103,7 +103,8 @@ async def undo_last(ctx: TurnContext) -> AsyncIterator[dict]:
     取り消すものが無ければそう言う。名前のない「戻して」で外した体験を戻す頼みとも取れるときは、どちらかを聞く）。"""
     turn, data = ctx.turn, get_planning_data(ctx.settings)
     shown = turn.plan_payload
-    kind = undo_request(turn.user_text, shown, data)
+    # 条件を変えて組めなくなった（no_plan）あとの「取り消して」も、1つ前のプランへ戻す（言葉で戻せず、画面のボタンだけが戻す手段だった）
+    kind = undo_request(turn.user_text, shown.model_copy(update={'status': 'ok'}) if shown is not None and shown.status == 'no_plan' else shown, data)
     if kind is None or shown is None:
         return
     if kind == 'ask':

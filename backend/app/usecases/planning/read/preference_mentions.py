@@ -7,7 +7,6 @@ import unicodedata
 
 from app.schemas.plan import InterestTag
 from app.usecases.planning.read.condition_mentions import DAY_TRIP_ONLY
-from app.usecases.planning.read.matching import has_negative_cue
 from app.usecases.planning.read.request_kind import QUESTION
 from app.usecases.text import nfkc
 
@@ -35,7 +34,8 @@ def en_word(en: str) -> str:
     return r"\b(?:" + en + r")s?\b"
 
 
-_NEGATIVE_CUE = (r"少なめ|減らし|はいらない|は要らない|は避け|抜き|なし|やめた(?:方|ほう)がいい", r"\b(?:less|fewer|no more|skip|avoid|not into|(?:don.t|do not)\s+want\s+to\s+(?:drive|ride|cycle|bike|hike|climb|swim))\b")
+_NEGATIVE_CUE = (r"少なめ|減らし|はいらない|は要らない|は避け|抜き|なし|やめた(?:方|ほう)がいい",
+                 r"\b(?:less|fewer|no more|skip|avoid|not into|(?:don.t|do not)\s+want\s+to\s+(?:drive|ride|cycle|bike|hike|climb|swim))\b")
 
 
 _POSITIVE_CUE = (r"もっと|多め|中心|重視|メイン|好き|がいい|にして|を増や", r"\b(?:more|prefer|love|focus on|mostly|want(?:s|ed)?)\b")
@@ -44,6 +44,40 @@ _POSITIVE_CUE = (r"もっと|多め|中心|重視|メイン|好き|がいい|に
 # 「見たい・行きたい」は願望の合図（研究者の指示 2026-10-22）：確定ではなく推定の重み（W_STRONG）で観測し、言葉は残す
 _WISH_CUE = (r"見たい|行きたい|入りたい|食べたい|歩きたい|楽しみたい|やりたい|したい|登[りるれろ]|のぼ[りるれろ]",
              r"\b(?:would like|'d like|hoping|hope to|looking forward|keen on|interested in)\b")
+
+
+# 英語の否定の言い方（「I do not want a hot spring」「no hot springs」「hot springs are not my thing」「I dislike shrines」）。
+# 日本語は matching.NEGATIVE_CUES。節の中に関心の語と並んでいるときだけ使うので、「no car」のような関心の語を含まない節には当たらない
+_NEGATED_EN = re.compile(r"\b(?:no|not|never|without|dislike|hate|skip|avoid|rather not|sick of|tired of|is out|are out|(?:don.t|do not|doesn.t|won.t|would not|wouldn.t|can.t|cannot)\s+(?:want|like|enjoy|need|care))\b", re.I)
+_CLAUSE = re.compile(r"[。！？.!?、,\n]|けれども|けれど|けど|ですが|ところが|しかし|でも|\bbut\b|\bwhile\b", re.I)
+
+
+# 取り下げた側（「温泉じゃなくて景色」「温泉より景色がいい」の「温泉」）を切る
+_WITHDRAWN = re.compile(r"じゃなくて|ではなく(?:て)?|より(?=.*(?:がいい|が好き|のほう|の方|がよい))")
+
+
+def _en_onsen(text: str) -> str:
+    """英語の hot spring を onsen に（water の語の "spring" に当てない）。"""
+    return re.sub(r"\bhot[- ]springs?\b", "onsen", text, flags=re.I)
+
+
+# 関心を退ける気持ちの言い方（「温泉は入りたくない」「海は好きじゃない」「温泉は結構です」）。
+# 「外して」「やめて」のような直しの動詞は含めない（「自転車を外して温泉を午前に」は、温泉を退けているのではなく、プランの直し）
+_DECLINE_JA = re.compile(
+    r"たくな|たくあり|好きじゃ|好きでは|好きでな|好みじゃ|好みでは|気分じゃ|気分では|入らな|見ない|行かな|食べない|結構|遠慮|無理|いいや|余計|見飽き|飽きた|"
+    r"苦手|嫌|いらな|要らな|不要|避け|興味な|興味が(?:ない|なく)|関心な|パス|抜き|以外|なくてもいい|なくていい|(?<![a-z])ng(?![a-z])")
+
+
+def negated_clause(clause: str) -> bool:
+    """節が関心を退ける言い方か（「温泉は入りたくない」「海は好きじゃない」「温泉は結構です」「I do not want a hot spring」）。"""
+    plain = nfkc(clause).lower()
+    return bool(_DECLINE_JA.search(plain) or re.search(_NEGATIVE_CUE[0], plain) or re.search(_NEGATIVE_CUE[1], plain) or _NEGATED_EN.search(plain))
+
+
+def drop_negated(text: str) -> str:
+    """退けた節（「温泉は入りたくない」）と、取り下げた前半（「温泉じゃなくて景色が見たい」の「温泉」）を除いた文。関心の語を拾う前に通す。"""
+    kept = [part for part in _CLAUSE.split(_WITHDRAWN.split(text)[-1]) if part.strip() and not negated_clause(part)]
+    return "、".join(kept)
 
 
 def explicit_preference_phrase(tag: InterestTag, user_text: str, lang: str = "ja", wish: bool = False) -> str:
@@ -56,8 +90,8 @@ def explicit_preference_phrase(tag: InterestTag, user_text: str, lang: str = "ja
     word = ja if lang != "en" else en_word(en)
     cue = _POSITIVE_CUE[lang == "en"] + ("|" + _WISH_CUE[lang == "en"] if wish else "")
     for part in re.split(r"[。！？.!?、,\n]", user_text):
-        norm = mask_place_names(unicodedata.normalize("NFKC", part).lower())
-        if re.search(word, norm, re.I) and re.search(cue, norm):
+        norm = mask_place_names(_en_onsen(_WITHDRAWN.split(unicodedata.normalize("NFKC", part).lower())[-1]))
+        if re.search(word, norm, re.I) and re.search(cue, norm) and not negated_clause(part):
             return part
     return ""
 
@@ -72,12 +106,22 @@ def explicit_interest_mentions(user_text: str, lang: str = "ja") -> list[tuple[I
         return []
     if re.search(r"\b(?:don.t|do not|never)\s+want\s+to\s+(?:miss|skip|drop|remove|leave out)\b", text):
         return []  # 「外したくない」は好みの表明ではない
-    negative, positive = _NEGATIVE_CUE[lang == "en"], _POSITIVE_CUE[lang == "en"]
-    direction = "avoid" if re.search(negative, text) else "like" if re.search(positive, text) else None
-    if direction is None:
-        return []
-    return [(tag, direction) for tag, (ja, en) in INTEREST_WORDS.items()
-            if (lang != "en" and re.search(ja, text)) or re.search(en_word(en), text)]
+    positive = _POSITIVE_CUE[lang == "en"]
+    parts = _CLAUSE.split(_en_onsen(_WITHDRAWN.split(text)[-1]))  # 「温泉じゃなくて景色」の「温泉」は取り下げた側
+    declined = " ".join(part for part in parts if negated_clause(part))
+    rest = "、".join(part for part in parts if part.strip() and not negated_clause(part))
+    # 「温泉は要らない・抜きで」は、そのまま控える（avoid）。「入りたくない・好きじゃない・苦手」は、控えるかを確かめるチップにする（decline。苦手の取り違えは害が大きい）
+    direct = bool(re.search(_NEGATIVE_CUE[lang == "en"], declined))
+    kind = "avoid" if direct else "decline"
+    found: list[tuple[InterestTag, str]] = []
+    for tag, (ja, en) in INTEREST_WORDS.items():
+        if (lang != "en" and re.search(ja, declined)) or re.search(en_word(en), declined):
+            found.append((tag, kind))
+    if re.search(positive, rest):
+        for tag, (ja, en) in INTEREST_WORDS.items():
+            if ((lang != "en" and re.search(ja, rest)) or re.search(en_word(en), rest)) and not any(t == tag for t, _ in found):
+                found.append((tag, "like"))
+    return found
 
 
 def wish_interest_mentions(user_text: str, lang: str = "ja") -> list[InterestTag]:
@@ -85,7 +129,7 @@ def wish_interest_mentions(user_text: str, lang: str = "ja") -> list[InterestTag
     text = mask_place_names(nfkc(user_text).lower()).strip()
     if QUESTION.search(text) or DAY_TRIP_ONLY.search(text) or "日帰り" in text:
         return []
-    if has_negative_cue(text) or re.search(_NEGATIVE_CUE[lang == "en"], text) or not re.search(_WISH_CUE[lang == "en"], text):
+    if not re.search(_WISH_CUE[lang == "en"], drop_negated(text)):
         return []
     return [tag for tag in INTEREST_WORDS if explicit_preference_phrase(tag, user_text, lang, wish=True)]
 
