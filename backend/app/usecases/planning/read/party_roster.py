@@ -198,3 +198,23 @@ def _roster_en(t: str) -> tuple[int, int] | None:
     if adults < 1:
         return None
     return adults + kids, kids
+
+
+# 友人の人数を言った発話（「友達4人で行きたい」「友人3人と車2台で」「大学の友人3人と」「私と友人3人」）。
+# 友達・友人・ともだち・仲間・同僚は同じに読み、話し手とあわせて N+1 人（既存の決まり。「お友だち4人とあなたの5人」と返事で言う）。
+# 総人数を言っている（「全部で5人」「私を含めて4人」）・おおよそ・言い直し・来ない人がいる・ほかの同行者（足し算は roster_total）は、ここでは読まない。
+_F_WORDS = r"(?:友人|友達|友だち|ともだち|仲間|同僚)"
+_FRIENDS_JA = re.compile(rf"{_F_WORDS}(?:たち)?({_N_JA})(?:人|名|にん)")
+_TOTAL_STATED_JA = re.compile(r"全部で|合計|計\d|みんなで|全員で|皆で|私(?:を|も)(?:入れ|含め)|自分(?:を|も)(?:入れ|含め)|含め(?:て|ると)|入れて\d|込み")
+_OTHER_COMPANIONS_JA = re.compile(r"妻|夫|夫婦|子ども|子供|こども|娘|息子|母|父|両親|祖|孫|家族|恋人|彼氏|彼女|大人\d|兄|姉|弟|妹|犬|ペット")
+
+
+def friends_count(text: str) -> int | None:
+    """友人の人数（話し手を除く）。「友達4人で」「友人3人と」のように、友人の人数だけを言った発話のとき。それ以外は None。"""
+    ja = re.sub(r"\s+", "", nfkc(text))
+    found = _FRIENDS_JA.search(ja)
+    if (not found or len(_FRIENDS_JA.findall(ja)) != 1 or _TOTAL_STATED_JA.search(ja) or _OTHER_COMPANIONS_JA.search(ja)
+            or _AMBIGUOUS_JA.search(ja) or _RESTATED_JA.search(ja) or _APPROX_JA.search(ja)):
+        return None
+    n = _num(found[1])
+    return n if 1 <= n <= 49 else None

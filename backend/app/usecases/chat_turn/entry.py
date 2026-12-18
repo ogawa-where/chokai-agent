@@ -6,17 +6,23 @@
 """
 from __future__ import annotations
 
+import logging
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
 
 from app.core.settings import Settings, get_settings
+from app.schemas.chat import TokenEvent
 from app.schemas.plan import PlanPayload, PlanState
-from app.usecases.chat_turn import dialogue_replies, edit_asks, intent, plan_reference, rule_answers
+from app.usecases.chat_turn import dialogue_replies, edit_asks, intent, plan_reference, rule_answers, unread_note
 from app.usecases.chat_turn.agent_run import start_agent_run, stream_agent_events
 from app.usecases.chat_turn.context import TurnContext, history_char_count, last_user_text
+from app.usecases.chat_turn.events import sse_event
 from app.usecases.chat_turn.finalize import finish_turn
+from app.usecases.lang import EN, JA, answer_language
 from app.usecases.planning.core.turn_args import PlanTurn
+
+logger = logging.getLogger(__name__)
 
 Stage = Callable[[TurnContext], AsyncIterator[dict]]
 
@@ -162,6 +168,22 @@ async def stream_chat_turn(
     """
     ctx = prepare_context(messages, llm=llm, settings=settings, store=store, graph=graph, plan_state=plan_state,
                           plan_turn=plan_turn, rewrite_llm=rewrite_llm, plan_payload=plan_payload)
+    pre = unread_note.snapshot(ctx.turn)  # 読み残しの検出の基準（ターンの始めの表示中のプランと発話）
+    pre_messages = list(ctx.messages)
+    held: list[dict] = []  # 末尾の answer_replace・done。読み残しの一言を、本文が確定してから足す
+    async for event in _turn_events(ctx):
+        if event.get("event") in ("answer_replace", "done"):
+            held.append(event)
+            continue
+        yield event
+        if event.get("event") == "token":
+            ctx.said.append(event["data"].get("text", ""))
+    if held:
+        for event in await _with_unread_note(ctx, pre, pre_messages, held):
+            yield event
+
+
+async def _turn_events(ctx: TurnContext) -> AsyncIterator[dict]:
     async for event in route_turn(ctx):
         yield event
     if ctx.answered:
@@ -173,3 +195,27 @@ async def stream_chat_turn(
         return
     async for event in finish_turn(run):
         yield event
+
+
+async def _with_unread_note(ctx: TurnContext, pre: PlanTurn, messages: list, held: list[dict]) -> list[dict]:
+    """返事の最後に、読まれなかった頼みの節を引用して言う（返事がすでに読めなかったと言っているときは言わない）。"""
+    replace = next((e for e in held if e["event"] == "answer_replace"), None)
+    final = replace["data"].get("text", "") if replace else "".join(ctx.said)
+    if unread_note.already_honest(final) or ctx.turn.latest is None or not any(e["event"] == "done" for e in held):  # プランを組む・直す経路が走らなかった（LLM が事実に答えただけ）ターンには言わない
+        return held
+    pre.prev_assistant, pre.prev_user = ctx.turn.prev_assistant, ctx.turn.prev_user  # 履歴を読む段のあとの値（「学習館」のような短い名指しは、直前の返事の名前で決まる）
+    pre.recent_assistant = list(ctx.turn.recent_assistant)
+    try:
+        lang = EN if EN in (ctx.lang, ctx.turn.lang, answer_language(pre.user_text)) else JA
+        parts = await unread_note.unread_parts(pre, messages, ctx.settings, ctx.turn.read_evidence, lang, ctx.turn.latest, final)
+    except Exception:
+        logger.debug("読み残しの検出に失敗した", exc_info=True)
+        return held
+    parts = unread_note.not_yet_said(parts, final)  # 返事がすでに引用して言った節（反映していません）は言い直さない
+    if not parts:
+        return held
+    note = unread_note.note_for(parts, lang)
+    if replace is not None:
+        replace["data"] = {**replace["data"], "text": final.rstrip() + "\n\n" + note}
+        return held
+    return [sse_event("token", TokenEvent(text="\n\n" + note)), *held]

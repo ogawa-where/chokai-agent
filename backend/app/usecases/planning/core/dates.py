@@ -159,6 +159,7 @@ def _month_of(word: str, today: Date) -> tuple[int, int] | None:
 _MONTH = r"(\d{1,2}月|今月|来月|再来月)"
 _YMD = re.compile(r"(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})日?")
 _MONTH_NTH = re.compile(r"(?:(\d{4})年|(来年)の?)?" + _MONTH + r"の?(?:第([1-5])(?:週目?)?の?|最初の)([月火水木金土日])曜(?:日)?")
+_REL_MD = re.compile(r"(今月|来月|再来月)の?(\d{1,2})日(?:の?[月火水木金土日]曜日?)?")  # 「来月の10日」「来月10日の日曜」（曜日は添え書き。日で決める）
 _MD = re.compile(r"(?:(来年)の?)?(?:(\d{1,2})月(\d{1,2})日|(?<![\d/])(\d{1,2})/(\d{1,2})(?![\d/]))")
 # 解けない（幅のある）日付の語句。これがあれば別の日付に読み替えず、日付を聞く
 _VAGUE = re.compile(
@@ -321,6 +322,10 @@ def find_date_phrases(text: str | None, today: Date, anchor: Date | None = None)
         if d is not None and d < today:
             d = None  # 今月の第1土曜が過ぎている、など（ambiguous_date_choices が来年のその日を聞き返す）
         take(m, d)
+    for m in list(_REL_MD.finditer(t)):
+        ym = _month_of(m.group(1), today)
+        d = _ymd_or_none(ym[0], ym[1], int(m.group(2))) if ym else None
+        take(m, d if d is not None and d >= today else None)
     for m in list(_MD.finditer(t)):
         mo, dd = (m.group(2), m.group(3)) if m.group(2) else (m.group(4), m.group(5))
         if m.group(1):  # 来年の1月16日

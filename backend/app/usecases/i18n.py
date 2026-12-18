@@ -746,6 +746,9 @@ T: dict[str, dict[str, str]] = {
         "edit.dropped_part": (
             "「{parts}」は、いっしょには直せなかったので反映していません。続けてもう一度お願いします。",
             "I couldn't apply \"{parts}\" at the same time, so it is not applied. Please ask for it again."),
+        "answer.unread_part": (
+            "「{parts}」の部分は反映できていません。1 つずつ言ってもらえれば直します。",
+            "I couldn't apply \"{parts}\". If you tell me one request at a time, I'll fix it."),
         "answer.no_plan_yet": (
             "まだプランはできていません。いくつか条件が決まったら、組んでお見せします。",
             "There is no plan yet. Once a few conditions are settled, I'll build one and show it to you."),
