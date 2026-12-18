@@ -1898,6 +1898,18 @@ def _say_what_was_dropped(ops, result, turn, shown, data, text) -> None:
         turn.edit.text = result.change_note
 
 
+_TIME_DEPENDENT_SENTENCE = re.compile(r'帰着|詰めました|のままです|そのまま|行程は同じ|になります|Back at|back by|moved up|unchanged|stays|same stops', re.I)
+
+
+def _applied_sentences(note: str) -> str:
+    """変えた内容を言う文（「旧青山本邸を外しました。」「出発を10:00にしました。」）。あとの直しで変わる文（帰着・詰めた・そのまま）は除く。全部が除かれるときは先頭の 1 文。"""
+    sentences = [x.strip() for x in re.split(r'(?<=。)|(?<=\.)\s', note) if x.strip()]
+    kept = [x for x in sentences if not _TIME_DEPENDENT_SENTENCE.search(x)]
+    if not sentences or not kept or any(re.search(r'[？?]$', x) for x in kept):
+        return sentences[0] if sentences else ''  # 案を出す返事（「足せます（帰着 …）。入れますか？」）は、案の文を残す
+    return (' ' if re.search('[a-z]{3}', note) else '').join(kept)
+
+
 def _run_lunch_apart(turn, settings, text) -> PlanPayload | None:
     """お昼の頼み（枠を外す・お弁当・軽く・場所）が、ほかの直し（外す・入れる・時刻）と一緒に言われたとき、ほかの直しを先に、お昼を続けて直す（お昼の直しは、ほかの操作を抱えられない）。
     順に直した 2 つの結果を 1 つの返答にまとめる。一緒でなければ None。"""
@@ -1917,7 +1929,7 @@ def _run_lunch_apart(turn, settings, text) -> PlanPayload | None:
     glue = ' ' if en else ''
     first = _run_plan_edit(ops_from_text(' '.join(other_parts), turn), turn, settings, user_text=(', ' if en else '、').join(other_parts))
     second = _run_plan_edit(ops_from_text(lunch_parts[0], turn), turn, settings, user_text=lunch_parts[0])
-    lead = re.split(r'(?<=。)|(?<=\.)\s', first.change_note or '')[0].strip()  # あとのお昼の直しで時刻が動くので、最初の直しは変えた内容の一文だけ言う
+    lead = _applied_sentences(first.change_note or '')  # あとのお昼の直しで時刻が動くので、最初の直しは変えた内容の文だけ言う（帰着・詰めた・そのままの文は、お昼の直しのあとで変わる）
     notes = [n for n in (lead, second.change_note) if n]
     second.change_note = glue.join(n if n.endswith(('。', '.', '!', '?')) else n + ('.' if en else '。') for n in notes)
     if second.edit_result:

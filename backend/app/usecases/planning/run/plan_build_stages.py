@@ -102,6 +102,7 @@ async def prepare_request(ctx: RunContext) -> None:
     rain_concern = bool(re.search(r'雨が心配|\bworried about rain\b', turn.user_text, re.I))
     if rain_concern and not re.search(r'屋内|室内|外を歩|indoors?|outdoors?', turn.user_text, re.I):
         args = args.model_copy(update={'weather_mode': None})
+    turn.read_evidence.extend(args.evidence_texts())
     applied = apply_args(args, prev, request_text, now.date(), data, now_minutes=now.hour * 60 + now.minute,
                          date_from_text=turn.plan_payload is None or asking,
                          time_from_text=asking or time_proposal or turn.plan_payload is None, lang=lang,

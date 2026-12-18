@@ -262,7 +262,7 @@ def unchanged_preference_text(p: PlanPayload, data: PlanningData | None, lang: s
     declined = declined_chip(p, user_text, lang)
     if declined:
         return tr("answer.avoid_offer", lang, tag=re.sub(r"^Skip\s+|を控えますか[？?]?$|\?$", "", declined))
-    return tr("answer.already_so" if user_text and states_current_condition(p, user_text) else "answer.nothing_read", lang)
+    return tr("answer.already_so" if user_text and states_current_condition(p, user_text, data) else "answer.nothing_read", lang)
 
 
 def declined_chip(p: PlanPayload, user_text: str, lang: str = "ja") -> str:
@@ -272,9 +272,14 @@ def declined_chip(p: PlanPayload, user_text: str, lang: str = "ja") -> str:
     return next((c.label for c in p.chips if c.id.startswith("avoid:") and c.id.removeprefix("avoid:") in tags), "")
 
 
-def states_current_condition(p: PlanPayload, user_text: str) -> bool:
-    """発話の条件の言い方（ペットは連れていかない・車で行く…）が、今の条件と同じ値か。"""
+def states_current_condition(p: PlanPayload, user_text: str, data: PlanningData | None = None) -> bool:
+    """発話の条件の言い方（ペットは連れていかない・車で行く・道の駅鳥海から出ます…）が、今の条件と同じ値か。"""
     from app.usecases.planning.apply.condition_phrases import read_conditions
+    if data is not None and p.plan_state.origin is not None:
+        from app.usecases.planning.core.origin import resolve_place, stated_origin
+        said_origin = stated_origin(user_text, data) or resolve_place(user_text, data)
+        if said_origin is not None and said_origin.ref == p.plan_state.origin.ref:
+            return True
     said = {k: v for k, v in read_conditions(user_text).items() if k not in ('visit_date', 'start_time', 'end_time', 'weather_mode')}
     conditions = p.plan_state.conditions
     shown_day = conditions.visit_date.value

@@ -29,6 +29,19 @@ def origin_label(o, lang):
     return o.display_name(lang) if lang=='en' else re.split('「',o.label)[0]
 
 
+# 出発地を文で言う形（「出発は道の駅象潟だ」「遊佐町の吹浦駅集合です」「道の駅鳥海で」「酒田駅の近くです」）の枠。場所の名前だけを取り出す
+_FRAME_HEAD = re.compile(r'^(?:出発(?:地|点)?|スタート(?:地点)?|集合(?:場所)?|始点|起点)(?:は|を|も|が)?')
+_FRAME_TAIL = re.compile(r'(?:の(?:近く|あたり|周辺|付近))?(?:で(?:お願い(?:します|いたします)?|す|いい(?:です)?|大丈夫(?:です)?|スタート)?|です|だ|にします|にする|にして(?:ください)?|になります|がいい(?:です)?|(?:に)?集合(?:です|だ|します)?|発(?:です|だ)?|スタート(?:です|だ)?)[。.!！]*$')
+
+
+def strip_origin_frame(text):
+    """出発地を文で言う形から場所の名前だけを取り出す。枠が無ければそのまま。"""
+    plain = text.strip()
+    plain_no_marks = re.sub(r'[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B50\uFE0F]+', '', plain).strip()  # 「道の駅鳥海で✨」の絵文字
+    stripped = _FRAME_TAIL.sub('', _FRAME_HEAD.sub('', plain_no_marks, count=1), count=1).strip()
+    return stripped if stripped and stripped != plain and not re.fullmatch(r'[\d\s:年月日時分半午前後]+', stripped) else plain
+
+
 def resolve_place(text, data, lang='ja'):
     text = str(text).strip()
     if known_place(text):
@@ -43,6 +56,7 @@ def resolve_place(text, data, lang='ja'):
         return None
     text = re.sub(r"^(?:starting |leaving )?from\s+", "", text, flags=re.I)
     text = re.sub(r"(?:から(?:出発|行く)?|より|発)[。.!！]*$", "", text).strip()
+    text = strip_origin_frame(text)
     text = re.sub(r"(?:の自宅|の家|\s+home)$", "", text, flags=re.I)
     n = fold_kana_drop_michinoeki(text)
     representative = {'鳥海山荘': 'ORG-0015', 'chokai sanso': 'ORG-0015', 'にかほ市': 'ORG-0010', 'nikaho': 'ORG-0010'}
@@ -153,6 +167,9 @@ def stated_origin(text, data, lang='ja'):
     candidates += [(m[1].strip(), False, True) for m in re.finditer(
         rf'(?:出発地|出発点|出発|スタート地点|スタート|始点|起点)(?:を|は|も)?([^、。,.!?]{{1,40}}?)(?:に|へ)(?:{_CHANGE_TAIL})', text)]
     candidates += [(m[1].strip(), False, True) for m in re.finditer(r'([^、。,.!?]{1,40}?)(?:を|は)(?:出発地|出発点|スタート地点|始点)(?:に|へ|として)', text)]
+    # 「出発は道の駅象潟だ」「遊佐町の吹浦駅集合です」：から・に の無い言い方
+    candidates += [(strip_origin_frame(m[0]), False, True) for m in re.finditer(r'(?:出発(?:地|点)?|スタート(?:地点)?|集合(?:場所)?)(?:は|を|も|が)[^、。,.!?]{1,40}', text)]
+    candidates += [(m[1].strip(), False, True) for m in re.finditer(r'([^、。,.!?]{1,40}?)(?:に)?集合(?:です|だ|します)?(?=[、。,.!?]|$)', text)]
     candidates += [(m[1].strip(), True, False) for m in re.finditer(r'\bstaying at\s+([^,.!?]+)', text, re.I)]
     candidates += [(m[1].strip(), True, False) for m in re.finditer(r'\bfrom\s+((?:(?!\bfrom\b).){1,160}?)(?=\bfrom\b|[,.!?]|$)', text, re.I)]
     candidates += [(m[1].strip(), True, False) for m in re.finditer(
