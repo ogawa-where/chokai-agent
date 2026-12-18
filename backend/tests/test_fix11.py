@@ -23,7 +23,8 @@ ANCHOR = date(2026, 12, 26)  # 今のプラン・決まっている日付
 @pytest.mark.parametrize('text,expected', [
     ('21日にして', date(2026, 12, 21)), ('やっぱり21日にしてください', date(2026, 12, 21)), ('21日', date(2026, 12, 21)),
     ('二十一日にして', date(2026, 12, 21)), ('Change the date to the 21st', date(2026, 12, 21)), ('How about the 21st?', date(2026, 12, 21)),
-    ('Make it the 31st', date(2026, 12, 31))])
+    ('Make it the 31st', date(2026, 12, 31)),
+    ('来月21日にして', date(2027, 1, 21))])  # fix14a：来月の日は、今のプランの月ではなく来月の日（H8「来月の10日です」）
 def test_a_day_without_a_month_is_a_day_of_the_month_of_the_current_date(text, expected):
     assert parse_date_text(text, TODAY, ANCHOR) == expected
 
@@ -39,7 +40,7 @@ def test_a_day_without_a_month_is_left_alone_when_no_date_is_known(text):
 
 
 @pytest.mark.parametrize('text', [
-    '3日間で回りたい', '2日目はどうする', '1日で回れますか', 'もう1日組んでほしい', '1日券はありますか', 'the 2nd day', 'my 3rd visit', '来月21日にして'])
+    '3日間で回りたい', '2日目はどうする', '1日で回れますか', 'もう1日組んでほしい', '1日券はありますか', 'the 2nd day', 'my 3rd visit'])
 def test_durations_and_ordinals_are_not_read_as_a_day_of_the_month(text):
     assert all(day is None for _, day in find_date_phrases(text, TODAY, ANCHOR))
 

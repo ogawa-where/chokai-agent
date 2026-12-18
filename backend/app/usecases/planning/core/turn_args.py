@@ -102,6 +102,16 @@ class PlanDayArgs(BaseModel):
     weather_mode: WeatherArg | None = None
     area_hint: AreaArg | None = None
 
+    def evidence_texts(self) -> list[str]:
+        """引数が根拠にした発話の語句（日付・時刻の語句と、各引数の evidence）。"""
+        out = [self.date_text, self.start_text, self.end_text]
+        for name in ('party_size', 'youngest', 'has_75plus', 'has_car', 'pets', 'wheelchair', 'effort', 'weather_mode', 'area_hint'):
+            arg = getattr(self, name)
+            out.append(getattr(arg, 'evidence', None))
+        for item in (*self.interest_changes, *self.avoid, *self.values):
+            out.append(item.evidence)
+        return [x for x in out if x]
+
 
 TAG_IDS = list(InterestTag.__args__)
 
@@ -197,6 +207,7 @@ class PlanTurn:
     summaries: list[str] = field(default_factory=list)  # LLM に返した要約（照合に使う）
     dropped: list[str] = field(default_factory=list)  # 照合で捨てた項目（記録用）
     cards: list[dict] = field(default_factory=list)  # 答えの下のカード（天気。計画83）
+    read_evidence: list[str] = field(default_factory=list)  # LLM の引数が根拠にした発話の語句（読み残しの検出が「読まれた」と数える。read/unread.py）
 
     def __setattr__(self, name, value):
         # 規則で読む発話はここで一度だけ整える。保存・表示する本文は別の経路で原文のまま

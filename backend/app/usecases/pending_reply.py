@@ -158,7 +158,7 @@ _TIME_WORDS = re.compile(
     r'\d|[一二三四五六七八九十]+時|朝|午前|午後|昼|夕方|日の入り|今から|すぐ'
     r'|\b(?:morning|afternoon|noon|midday|evening|sunset|now|right away|early|late)\b')
 _ORIGIN_WORDS = re.compile(
-    r'現在地|(?:駅|道の駅|市|町|村|インター|IC|空港|ホテル|旅館|自宅|家)(?:から|を出発|から出発|です|で)?[。.!]*$|から(?:出発|出ます|行きます|です)?[。.!]*$'
+    r'現在地|(?:駅|道の駅|市|町|村|インター|IC|空港|ホテル|旅館|自宅|家)(?:から|を出発|から出発|です|だ|で|集合(?:です|だ)?|発(?:です|だ)?)?[。.!]*$|から(?:出発|出ます|行きます|です)?[。.!]*$'
     r"|\b(?:station|michi.no.eki|airport|hotel|interchange)\b|^(?:starting |leaving )?from\b|^(?:from )?here\b|^(?:tap|org-)", re.I)
 _ANY_ANSWER = re.compile(r'どれでも|どちらでも|どっちでも|どこでも|いつでも|何時(?:から)?でも|でも(?:いい|大丈夫|構わない)|任せ|\b(?:any|either|whichever|anything)\b')
 _CONDITION = re.compile(
@@ -223,13 +223,13 @@ def pending_answer(shown, text, lang='ja', today=date(2000, 1, 1), data=None):
     return True
 
 
-def condition_change(text, today=date(2000, 1, 1)):
-    """プランの依頼・条件の変更（日付・時刻・人数・車・行き先）を含むか。"""
+def condition_change(text, today=date(2000, 1, 1), *, origin_words=True):
+    """プランの依頼・条件の変更（日付・時刻・人数・車・行き先）を含むか。origin_words=False なら、出発地の言い方だけでは真にしない。"""
     from app.usecases.planning.read.condition_mentions import car_mention
     from app.usecases.planning.read.request_kind import stop_questions_requested
     t = _text(text)
     return bool(plan_intent(text, today) or stop_questions_requested(text) or car_mention(text)
-                or _CONDITION.search(t) or _ORIGIN_WORDS.search(t)
+                or _CONDITION.search(t) or (origin_words and _ORIGIN_WORDS.search(t))
                 or re.search(r'雨が心配|体力|\bworried about (?:rain|walking)\b', t))
 
 
