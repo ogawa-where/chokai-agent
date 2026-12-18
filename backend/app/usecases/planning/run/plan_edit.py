@@ -65,6 +65,11 @@ from app.usecases.text import reply_key
 if TYPE_CHECKING:
     from app.core.settings import Settings
 
+def _minutes(hhmm: str) -> int:
+    h, m = map(int, hhmm.split(':'))
+    return h * 60 + m
+
+
 def unchanged_time_reply(before, after, ops, lang='ja'):
     """行程が既に時刻の条件を満たす場合は、好みや変更不能として返さない。"""
     if (not before or before.status != 'ok' or after.status != 'ok'
@@ -76,6 +81,9 @@ def unchanged_time_reply(before, after, ops, lang='ja'):
         parsed = parse_time_text(op.time or '', sun_times(after.date))
         if not parsed:
             return None
+        if parsed[0] is not None and parsed[1] is not None:  # 「午前中だけ」「9時から14時」は両方が満たされているときだけ
+            if after.departure is None or after.return_leg is None or _minutes(after.departure.time) != parsed[0] or _minutes(after.return_leg.time) > parsed[1]:
+                return None
         value = parsed[0] if op.op == 'set_start' else parsed[1] if parsed[1] is not None else parsed[0]
         leg = after.departure if op.op == 'set_start' else after.return_leg
         if value is None or leg is None:
@@ -673,15 +681,20 @@ def _time_condition(run: _EditRun, op) -> bool:
     if applied.warnings and any(x.startswith('start_time:') for x in applied.dropped):
         run.failures.append({'op': op.op, 'reason': 'start_early'})
         return False
-    value = getattr(run.st.conditions, key + '_time').value
-    if value is None or value == getattr(run.shown.plan_state.conditions, key + '_time').value:
+    # 「9時から14時にして」「午前中だけ」は出発と終了の両方を言う。言われた側のうち変わったものを直しとして数える
+    said = {key, *(k for k, v in zip(('start', 'end'), resolved_time or (None, None)) if v is not None)}
+    changed = {k: getattr(run.st.conditions, k + '_time').value for k in ('start', 'end')
+               if k in said and getattr(run.st.conditions, k + '_time').value is not None
+               and getattr(run.st.conditions, k + '_time').value != getattr(run.shown.plan_state.conditions, k + '_time').value}
+    if not changed:
         run.failures.append({'op': op.op, 'reason': 'unresolved_or_unchanged_time'})
         return False
     if op.op == 'extend_evening' and op.target:
         run.included = {a: 'any' for a in op.target.split(',') if a in run.data.activities}
-    if key == 'end':
-        run.st.day.evening_until = value if value > PlanContext.build(run.data, run.st, now, run.weather).base_end else None
-    run.time_notes.append((f'Set departure to {clock(value)}.' if key == 'start' else f'Set return to {clock(value)}.') if lang == 'en' else (f'出発を{clock(value)}にしました。' if key == 'start' else f'帰りを{clock(value)}までにしました。'))
+    for k, value in changed.items():
+        if k == 'end':
+            run.st.day.evening_until = value if value > PlanContext.build(run.data, run.st, now, run.weather).base_end else None
+        run.time_notes.append((f'Set departure to {clock(value)}.' if k == 'start' else f'Set return to {clock(value)}.') if lang == 'en' else (f'出発を{clock(value)}にしました。' if k == 'start' else f'帰りを{clock(value)}までにしました。'))
     return True
 
 

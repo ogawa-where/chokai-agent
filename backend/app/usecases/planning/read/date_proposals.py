@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import re
 from datetime import date as Date
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from app.schemas.plan import DateChip, PlanPayload
 from app.usecases.i18n import t as tr
 from app.usecases.planning.core.dates import (
+    JST,
     Period,
     SunTimes,
     ambiguous_date_choices,
@@ -23,12 +24,13 @@ from app.usecases.planning.read.request_kind import is_question
 from app.usecases.text import nfkc
 
 
-def turn_anchor(turn) -> Date | None:
-    """月を言わない日付（「21日にして」）の月を決める、今の日付：表示中のプランの日、無ければ決まっている訪問日。"""
+def turn_anchor(turn) -> Date:
+    """月を言わない日付（「21日にして」）の月を決める、今の日付：表示中のプランの日、無ければ決まっている訪問日、
+    日付が1つも決まっていなければ今日（今月のその日）。"""
     shown = turn.latest or turn.plan_payload
     if shown is not None and shown.status == 'ok' and shown.date is not None:
         return shown.date
-    return turn.current_state().conditions.visit_date.value
+    return turn.current_state().conditions.visit_date.value or (turn.now or datetime.now(JST)).date()
 
 
 def resolve_date(date_text: str | None, user_text: str, today: Date, anchor: Date | None = None) -> Date | None:
@@ -77,9 +79,9 @@ _BARE_DATE_TAIL_EN = re.compile(r"[\s,]*(?:(?:then|instead|please|ok|okay)[\s,]*
 _TIME_PROPOSAL_FILLER = re.compile(
     r"\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.|o'clock|時(?:半|\d{1,2}分)?|:\d{2})?"
     r"|午前|午後|朝(?:イチ|一|から)?|お?昼(?:過ぎ|から)?|夕方|日没|日の入り|今から|いまから|今日|明日"
-    r"|から|まで|に|で|出発|スタート|頃|ごろ|くらい|ぐらい|お願いします|お願い|します|したい|です|ます|ね|よ|の"
+    r"|終わり|終了|帰り|帰着|戻り|だけ|のみ|やっぱり|やはり|まま|にして(?:ください|ほしい|欲しい)?|から|まで|に|で|出発|スタート|頃|ごろ|くらい|ぐらい|お願いします|お願い|します|したい|です|ます|ね|よ|の"
     r"|\b(?:from|at|to|until|till|by|start(?:ing)?|leave|leaving|depart(?:ing)?|onwards?|then|ok|okay|please|let's|lets"
-    r"|we|i|will|would|like|want|go|set|off|in|the|morning|afternoon|evening|noon|midday|sunset|dusk|now|today|tomorrow)\b"
+    r"|we|i|will|would|like|want|go|set|off|in|the|end|finish|return|back|only|just|make|it|morning|afternoon|evening|noon|midday|sunset|dusk|now|today|tomorrow)\b"
     r"|[\s、。,.!！?？〜~\-–]"
 )
 
