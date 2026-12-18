@@ -277,6 +277,10 @@ def states_current_condition(p: PlanPayload, user_text: str) -> bool:
     from app.usecases.planning.apply.condition_phrases import read_conditions
     said = {k: v for k, v in read_conditions(user_text).items() if k not in ('visit_date', 'start_time', 'end_time', 'weather_mode')}
     conditions = p.plan_state.conditions
+    shown_day = conditions.visit_date.value
+    if shown_day is not None and not said:  # 「やっぱり26日のまま」：言った日が今の日と同じ（日付は read_conditions が読まない）
+        from app.usecases.planning.core.dates import parse_date_text
+        return parse_date_text(user_text, shown_day, shown_day) == shown_day
     return bool(said) and all(getattr(conditions, k).value == v for k, v in said.items() if hasattr(conditions, k))
 
 

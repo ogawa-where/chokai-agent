@@ -6,7 +6,7 @@ from typing import Any, Literal, cast
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.json_schema import SkipJsonSchema
 
-from app.usecases.planning.core.dates import parse_time_text, sun_times
+from app.usecases.planning.core.dates import _MORNING_ONLY, _MORNING_ONLY_EN, parse_time_text, sun_times
 from app.usecases.planning.core.plan_view import activities, clock, period
 from app.usecases.planning.core.turn_args import EditSpec, PlanTurn
 from app.usecases.planning.read.date_proposals import looks_like_time_proposal
@@ -328,6 +328,8 @@ def _ops_conditions(r: _OpsRun) -> Any:
     elif parsed and (re.search(r'帰りたい|帰り.*電車|かえり.*でんしゃ|(?<!ま)まで|\b(?:until|back by|end|return.*train)\b', text)
                      or (parsed[0] is None and not is_question(text))):  # 「終わりを16時にして」：終了だけを言う時刻は終了の直し
         out.insert(0, PlanEditOp(op='set_end', time=user_text))
+    elif parsed and parsed[0] is not None and parsed[1] is not None and (_MORNING_ONLY.search(text) or _MORNING_ONLY_EN.search(text)):
+        out.insert(0, PlanEditOp(op='set_start', time=user_text))  # 「午前中だけにして、温泉は入りたくない」：午前中だけの頼みを、ほかの読みで落とさない
     # 複数の名指し操作は節ごとに読み、種類と時間帯は既存の辞書を使う。
     for clause in re.split(CLAUSES, text):
         spec = None if out and any(o.kind in ('sea', 'other', 'indoor', 'shorter') for o in out) else parse_edit(clause, edit_context(shown, turn), data, turn.lang)

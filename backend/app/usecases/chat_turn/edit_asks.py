@@ -105,7 +105,7 @@ async def undo_last(ctx: TurnContext) -> AsyncIterator[dict]:
     shown = turn.plan_payload
     # 条件を変えて組めなくなった（no_plan）あとの「取り消して」も、1つ前のプランへ戻す（言葉で戻せず、画面のボタンだけが戻す手段だった）
     kind = undo_request(turn.user_text, shown.model_copy(update={'status': 'ok'}) if shown is not None and shown.status == 'no_plan' else shown, data)
-    fields = revert_fields(turn.user_text) if kind is None and shown is not None and shown.status == 'ok' else ()
+    fields = revert_fields(turn.user_text) if kind is None and shown is not None and shown.status in ('ok', 'no_plan') else ()
     if fields:  # 「日付を元に戻して」：直前の変更がその値の変更なら取り消す（そうでなければ router が、戻す先が無いと言う）
         kind = 'undo'
     if kind is None or shown is None:
