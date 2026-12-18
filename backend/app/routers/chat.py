@@ -58,7 +58,10 @@ def validate_request(payload: ChatRequest, settings: Settings) -> None:
 
 async def _undo_events(repos: Repos, prep: turn_prep.TurnPrep, settings: Settings, record: TurnRecord) -> list[dict]:
     """チャットでの undo を保存して、plan イベントと文のイベントにする（戻せなければ、そう言う文だけ）。"""
-    done = await plan_action.undo_in_chat(repos, prep, utcnow(), settings)
+    try:
+        done = await plan_action.undo_in_chat(repos, prep, utcnow(), settings)
+    except plan_action.UndoUnavailable:  # 前の案を組み直せない：プランは変えず、そう言う
+        return [{"event": "token", "data": {"text": t("undo.unavailable", prep.lang)}}]
     if done is None:
         return [{"event": "token", "data": {"text": t("undo.none", prep.lang)}}]
     payload, text, snap = done

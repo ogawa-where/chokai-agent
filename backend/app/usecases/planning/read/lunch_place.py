@@ -18,7 +18,7 @@ _KIND_WORDS = {
 _DISH_WORDS = ('そば', 'ラーメン', 'うどん', '寿司', 'すし', 'カレー')
 _FARM_WORDS = ('牧場', 'ジェラート', 'gelato', 'farm')  # 昼食先の名前や食事の説明に同じ語があるものだけ
 # 「お昼は寿司屋で」の、場所の名前らしい語（名前・種類のどれにも当たらないときに、見つからなかったと言う）
-_PLACE_NOUN = re.compile(r'(?:お昼|昼食|ランチ|昼ごはん|昼ご飯|昼)(?:は|を|も)?([^、。.!?！？\s]{1,12}?(?:店|屋|食堂|レストラン|カフェ|喫茶|亭|館|荘|市場)|[^、。.!?！？\s]{0,8}?(?:そば|ラーメン|うどん|寿司|すし|カレー|パスタ|ピザ|丼|定食))(?:で|が|に|を)'
+_PLACE_NOUN = re.compile(r'(?:お昼|昼食|ランチ|昼ごはん|昼ご飯|昼)(?:は|を|も)?([^、。.!?！？\s]{0,12}?(?:店|屋|食堂|レストラン|カフェ|喫茶|亭|館|荘|市場)|[^、。.!?！？\s]{0,8}?(?:そば|ラーメン|うどん|寿司|すし|カレー|パスタ|ピザ|丼|定食|海鮮|刺身|魚|洋食|和食|中華|焼肉|肉|パン|スイーツ))(?:で|が|に|を)'
                          r'|\blunch\s+(?:at|in)\s+(?:a|an|the)?\s*((?:sushi\s+|ramen\s+)?(?:cafe|café|diner|bakery|bistro|izakaya|sushi(?:\s+(?:shop|place|bar))?|ramen(?:\s+shop)?|noodle\s+shop|bar|shop|market|inn|hotel))\b')
 
 
@@ -61,9 +61,24 @@ def lunch_spot_ids(text: str, data) -> list[str]:
     return [s.id for s in spots if s.kind in kinds or any(w in str((s.name, s.food)).casefold() for w in words)]
 
 
+# 「別の店にして」のように、名前を言わずに今のお昼とは別の場所を頼む言い方
+_OTHER_PLACE = re.compile(r'(?:別|他|ほか|違う|ちがう|べつ)の(?:お店|店|場所|ところ|レストラン|食堂)|\b(?:another|different|other)\s+(?:place|restaurant|spot)\b')
+# 食べ物の好き嫌い・除く言い方（場所の指定ではない）
+_NOT_PLACE = re.compile(r'苦手|嫌い|いや|避け|アレルギー|食べられ|いらない|不要|なし|抜き|\b(?:allerg|avoid|without)', re.I)
+
+
+def other_lunch_place(text: str) -> bool:
+    """「お昼を別の店にして」：名前を言わずに、今のお昼とは別の場所を頼む（問いは除く）。"""
+    t = _fold(text)
+    return bool(re.search(_LUNCH_WORD, t) and _OTHER_PLACE.search(t) and not is_question(text) and not _NOT_PLACE.search(t))
+
+
 def lunch_place_noun(text: str) -> str | None:
     """「お昼は寿司屋でとりたい」の「寿司屋」のように、場所の名前らしい語（問いは除く）。"""
-    if is_question(text):
+    if is_question(text) or _NOT_PLACE.search(_fold(text)):
         return None
-    m = _PLACE_NOUN.search(_fold(text))
+    t = _fold(text)
+    if _OTHER_PLACE.search(t):
+        return None
+    m = _PLACE_NOUN.search(t)
     return (m[1] or m[2]) if m else None

@@ -23,7 +23,15 @@ from app.usecases.planning.read.request_kind import is_question
 from app.usecases.text import nfkc
 
 
-def resolve_date(date_text: str | None, user_text: str, today: Date) -> Date | None:
+def turn_anchor(turn) -> Date | None:
+    """月を言わない日付（「21日にして」）の月を決める、今の日付：表示中のプランの日、無ければ決まっている訪問日。"""
+    shown = turn.latest or turn.plan_payload
+    if shown is not None and shown.status == 'ok' and shown.date is not None:
+        return shown.date
+    return turn.current_state().conditions.visit_date.value
+
+
+def resolve_date(date_text: str | None, user_text: str, today: Date, anchor: Date | None = None) -> Date | None:
     """日付の語句を解く（LLM に計算させない：§6.5）。
 
     date_text は、解いた日付が発話の中の日付の語句（長い語句から取り出したもの）のどれかと同じ
@@ -31,21 +39,21 @@ def resolve_date(date_text: str | None, user_text: str, today: Date) -> Date | N
     「土曜」（→今度の土曜）や LLM が計算した日付は通らない。発話に「1月中旬」のような解けない
     語句があれば、別の日付に読み替えず None（日付を聞く）。
     """
-    phrases = find_date_phrases(user_text, today)
-    if ambiguous_date_choices(user_text, today):
+    phrases = find_date_phrases(user_text, today, anchor)
+    if ambiguous_date_choices(user_text, today, anchor):
         return None
     if date_text:
-        d = parse_date_text(date_text, today)
+        d = parse_date_text(date_text, today, anchor)
         if d is not None and d in {x for _, x in phrases if x is not None}:
             return d
-    return parse_date_text(user_text, today)
+    return parse_date_text(user_text, today, anchor)
 
 
 # 日付の提案（「明日はどう？」「明日にできますか」「明日にして」）。質問の形でも日付の変更として組み直す
 # 英語（設計書 2026-10-18 §4.4）は大文字小文字を問わず語の境界で当てる。"Is tomorrow sunny?" は提案ではない
 _DATE_PROPOSAL = re.compile(
     r"どう|変更|に(?:する|して|しよ|した|変え|かえ|でき|ずら)|で(?:お願い|いい|いけ|組)|でも(?:いい|いけ|大丈夫)|がいい"
-    r"|(?i:\b(?:how\s+about|what\s+about|can\s+we\s+change|change\s+(?:it\s+)?to|let['’]?s\s+make\s+it"
+    r"|(?i:\b(?:how\s+about|what\s+about|can\s+we\s+change|can\s+we\s+do|change\s+(?:it\s+|the\s+(?:date|day)\s+)?to|let['’]?s\s+make\s+it"
     r"|let['’]?s\s+do|instead|switch\s+to|move\s+(?:it\s+)?to|make\s+it)\b)"
 )
 
@@ -90,7 +98,7 @@ def looks_like_time_proposal(user_text: str, sun: SunTimes) -> bool:
     return len(rest.strip()) <= 2
 
 
-def proposes_date(user_text: str, today: Date) -> bool:
+def proposes_date(user_text: str, today: Date, anchor: Date | None = None) -> bool:
     """発話が日付の提案か（「明日はどう？」「明日に変更できますか？」「日曜日は？」）。事実の問いは False。
 
     英語（設計書 2026-10-18 §4.4）は日付の語句があり、提案の合図（"How about tomorrow?"）があるか、
@@ -99,7 +107,7 @@ def proposes_date(user_text: str, today: Date) -> bool:
     t = strip_punct_lower(user_text)
     if _DATE_PROPOSAL.search(t):
         return True
-    phrases = find_date_phrases(user_text, today)
+    phrases = find_date_phrases(user_text, today, anchor)
     rest = t
     for phrase, _ in phrases:
         rest = rest.replace(strip_punct_lower(phrase), "", 1)

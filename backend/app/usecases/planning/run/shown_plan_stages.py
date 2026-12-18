@@ -17,7 +17,7 @@ from app.usecases.planning.core.origin import destination_phrase, same_point, st
 from app.usecases.planning.core.plan_view import activities
 from app.usecases.planning.core.turn_args import EditOutcome, EditSpec
 from app.usecases.planning.read.condition_mentions import DAY_TRIP_ONLY, car_mention
-from app.usecases.planning.read.date_proposals import period_date_chips, proposes_date, resolve_date
+from app.usecases.planning.read.date_proposals import period_date_chips, proposes_date, resolve_date, turn_anchor
 from app.usecases.planning.read.day_shape import day_shape_actions
 from app.usecases.planning.read.edit_parse import (
     EditContext,
@@ -71,7 +71,7 @@ async def redirect_shown_plan(ctx: RunContext) -> PlanPayload | None:
             turn.payloads.append(payload)
             return payload
         if (not directions.direction(turn.user_text) and not mentioned_activities(turn.user_text, data)
-                and not car_mention(turn.user_text) and not find_date_phrases(turn.user_text, now.date())
+                and not car_mention(turn.user_text) and not find_date_phrases(turn.user_text, now.date(), turn_anchor(turn))
                 and not named_effort(turn.user_text)):
             payload = shown.model_copy(deep=True)
             payload.status = 'need_question'
@@ -112,10 +112,10 @@ async def edit_shown_plan(ctx: RunContext) -> PlanPayload | None:
                       or (o.op == 'fewer' and re.search(r'ゆったり|詰まっている', turn.user_text)) for o in direct_ops)
     # 別の日の語句（発話にあり、表示中と別の日に解ける）があるときだけ直しにしない。LLM が表示中の日付を
     # date_text に写しただけの回（実機の対話試験：「入浴の他に自然体験を…」）は直しのまま
-    if not args.date_text and proposes_date(turn.user_text, now.date()):
+    if not args.date_text and proposes_date(turn.user_text, now.date(), turn_anchor(turn)):
         args = args.model_copy(update={'date_text': turn.user_text})
     other_date = bool(args.date_text and args.date_text in turn.user_text and shown is not None
-                      and resolve_date(args.date_text, turn.user_text, now.date()) not in (None, shown.date))
+                      and resolve_date(args.date_text, turn.user_text, now.date(), turn_anchor(turn)) not in (None, shown.date))
     # 計画71 R6：行程が組めなかった（no_plan）ときの発話は、直す行程が無いので、条件の変更として読んで組み直す
     if (shown is not None and shown.status == 'ok' and (not other_date or mixed_conditions)
             and not wants_another_plan(turn.user_text, date_changed=False)
@@ -235,7 +235,7 @@ async def ask_date_on_shown(ctx: RunContext) -> PlanPayload | None:
         return None
     choices = ctx.applied.state.pending_date_choices
     if choices:
-        return edit_asks.date_question(turn, shown, choices)
+        return edit_asks.date_question(turn, shown, choices, ctx.now.date())
     if shown.date is None or ctx.applied.state.conditions.visit_date.value is not None or wants_another_plan(turn.user_text, date_changed=True):
         return None  # 「来週のプランも作って」は新しい相談の勧め（keep_shown_plan）
     today = ctx.now.date()
@@ -269,7 +269,7 @@ async def keep_shown_plan(ctx: RunContext) -> PlanPayload | None:
             turn.question = True
             return shown
         if (shown.status == "ok" and args.date_text and asks_about_shown_plan(turn.user_text, now.date())
-                and not proposes_date(turn.user_text, now.date())
+                and not proposes_date(turn.user_text, now.date(), turn_anchor(turn))
                 and only_date_changed(args, prev, turn.user_text, now, data)):
             # 日付の語句のある質問（「明日も晴れますか」）で LLM が date_text を埋めても、日付の変更として
             # 組み直さない（固定・時刻を外さない）。日付のほかに何も変わらないときだけ。「明日はどう？」

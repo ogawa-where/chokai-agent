@@ -139,12 +139,24 @@ def is_closed_origin_question(text):
     return bool(re.search(r"冬期閉鎖のため、この日は出発地にできません|closed for the winter, so it can't be your starting point", text or ''))
 
 
+_CHANGE_TAIL = r'する|して|しよう|したい|します|しました|変更|変え|かえ|お願い|替え'
+# 出発地のあとに付く語（「鉾立の駐車場」「象潟口の5合目」「遊佐駅 instead」）。名前の照合では外して読み直す
+_ORIGIN_NOISE_JA = re.compile(r'(?:の|にある)?(?:駐車場|登山口|[0-9]+合目|五合目|付近|あたり|周辺)$')
+_ORIGIN_NOISE_EN = re.compile(r'\s+(?:instead|please|then|now|again|too|today|otherwise)$', re.I)
+
+
 def stated_origin(text, data, lang='ja'):
     text = re.sub(r"(?:^|(?<=[、。,\s]))(?:朝|午前|午後)?\d{1,2}時(?:半|\d{1,2}分)?(?:に|ごろ|頃)?(?=[^、。,\s]+から)", "", text)
     text = re.sub(r"(.+?)(?:ってとこ)?泊まってるからそっから", r"\1から", text)
     candidates = [(m[1].strip(), False, bool(m[2])) for m in re.finditer(r'([^、。,.!?]{1,160}?)から(出発|行く)?', text)]
+    # 「出発地を遊佐駅にして」「スタートは象潟駅に変更」「遊佐駅を出発地に」：出発地の言い方（から、の無い形）
+    candidates += [(m[1].strip(), False, True) for m in re.finditer(
+        rf'(?:出発地|出発点|出発|スタート地点|スタート|始点|起点)(?:を|は|も)?([^、。,.!?]{{1,40}}?)(?:に|へ)(?:{_CHANGE_TAIL})', text)]
+    candidates += [(m[1].strip(), False, True) for m in re.finditer(r'([^、。,.!?]{1,40}?)(?:を|は)(?:出発地|出発点|スタート地点|始点)(?:に|へ|として)', text)]
     candidates += [(m[1].strip(), True, False) for m in re.finditer(r'\bstaying at\s+([^,.!?]+)', text, re.I)]
     candidates += [(m[1].strip(), True, False) for m in re.finditer(r'\bfrom\s+((?:(?!\bfrom\b).){1,160}?)(?=\bfrom\b|[,.!?]|$)', text, re.I)]
+    candidates += [(m[1].strip(), True, False) for m in re.finditer(
+        r'\b(?:start(?:ing)?|departure)\s+(?:point|place|location)\s+(?:to|at|from)\s+([^,.!?]+)', text, re.I)]
     for phrase, english, _explicit in sorted(candidates, key=lambda item: not item[2]):
         if re.fullmatch(r'[\d\s:年月日時分半午前後apm.〜～-]+', phrase, re.I):
             continue
@@ -157,6 +169,11 @@ def stated_origin(text, data, lang='ja'):
 def _origin_phrase(phrase, english, data, lang):
     if outside_origin(phrase, data, bare=True):
         return None
+    cleaned = _ORIGIN_NOISE_EN.sub('', phrase) if english else _ORIGIN_NOISE_JA.sub('', phrase)
+    if cleaned and cleaned != phrase:
+        found = _origin_phrase(cleaned, english, data, lang)
+        if found:
+            return found
     found = resolve_place(phrase, data, lang)
     if found:
         return found

@@ -6,7 +6,7 @@ import { AuthError } from "../../lib/auth";
 import { createClientTurnId, parseHighlights } from "../../lib/chat-stream";
 import { originHereAction } from "../../lib/geo";
 import { useLang } from "../../lib/i18n";
-import { planUpdateNote, type PlanAction, type PlanPayload } from "../../lib/plan";
+import { isNewProposal, planUpdateNote, type PlanAction, type PlanPayload } from "../../lib/plan";
 import { revealKind } from "../../lib/revealTiming";
 import { planTraceEntries } from "../../lib/toolTrace";
 import type { UsePlan } from "../../lib/usePlan";
@@ -27,8 +27,8 @@ interface Options {
 }
 
 /** 返事の吹き出し（assistant）。プランの札（proposalPlan）と考えた過程を載せる。 */
-function replyMessage(payload: PlanPayload, reply: string, revealId: string, action: PlanAction): ChatMessage {
-  return { role: "assistant", text: reply, proposalPlan: payload.proposal_no ? payload : undefined, revealId, highlights: parseHighlights(payload.reply_highlights), hasPlan: true, thought: payload.thought, elapsed_ms: payload.elapsed_ms, toolTrace: planTraceEntries(payload.trace, action), replayThought: !!reply };
+export function replyMessage(payload: PlanPayload, reply: string, revealId: string, action: PlanAction): ChatMessage {
+  return { role: "assistant", text: reply, proposalPlan: payload.proposal_no && isNewProposal(payload) ? payload : undefined, revealId, highlights: parseHighlights(payload.reply_highlights), hasPlan: true, thought: payload.thought, elapsed_ms: payload.elapsed_ms, toolTrace: planTraceEntries(payload.trace, action), replayThought: !!reply };
 }
 
 export function usePlanActions({ session, planner, reveal, anchor, composer, io, busy }: Options) {
