@@ -10,8 +10,8 @@ from pathlib import Path
 import httpx
 import pytest
 
+from app.clients import osrm_client
 from app.core.settings import Settings
-from app.crud import osrm_client
 from app.schemas.plan import PlanPayload, PlanState, Point, Slot
 from app.schemas.route import LatLon, RouteLeg, RoutePayload, RouteRequest
 from app.usecases import routes
@@ -74,7 +74,7 @@ def _payload(slots: list[Slot]) -> PlanPayload:
 
 
 # ---------------------------------------------------------------------------
-# crud/osrm_client.route
+# clients/osrm_client.route
 # ---------------------------------------------------------------------------
 
 
@@ -306,17 +306,17 @@ def test_haversine_same_place_threshold():
 # ---------------------------------------------------------------------------
 # POST /route・GET /route/origins（計画5 Task 3。設計書 §6.3・§4.2）
 # ---------------------------------------------------------------------------
-import asyncio  # noqa: E402
-import shutil  # noqa: E402
+import asyncio
+import shutil
 
-from fastapi.testclient import TestClient  # noqa: E402
+from fastapi.testclient import TestClient
 
-from app.core.settings import get_settings  # noqa: E402
-from app.core.startup import set_repos  # noqa: E402
-from app.crud.activity_store import DataIntegrityError, load_planning_data  # noqa: E402
-from app.crud.repos_memory import MemoryRepos  # noqa: E402
-from app.main import create_app  # noqa: E402
-from app.routers import route as route_router  # noqa: E402
+from app.catalog.activity_store import DataIntegrityError, load_planning_data
+from app.core.settings import get_settings
+from app.core.startup import set_repos
+from app.crud.repos_memory import MemoryRepos
+from app.main import create_app
+from app.routers import route as route_router
 
 DISABLED = "ルート検索は使えません"
 TOHOKU = {"lat": (37.5, 41.5), "lon": (138.5, 142.5)}
@@ -364,7 +364,7 @@ def osrm_calls(monkeypatch):
 
 def _login(api, name="はるか") -> str:
     res = api.post("/auth/register", json={"display_name": name})
-    assert res.status_code == 200, res.text
+    assert res.status_code == 201, res.text
     # 新規の互換フィールドにはランダムIDではなく名前の照合キーが入る。
     from app.usecases.accounts import name_key
     assert res.json()["login_id"] == name_key(name)
@@ -382,11 +382,19 @@ def _me(api) -> int:
     return _run(api.app_repos.get_user_by_login(login_id)).id
 
 
+def test_post_route_rejects_arbitrary_points(api, mrepos):
+    """任意の点は受けない（知らない項目は 422。以前は黙って無視していた。Review Focus 3）。"""
+    _login(api)
+    conv_id, snap_id = _conv_with_snapshot(mrepos, _me(api))
+    res = api.post("/route", json={"conversation_id": conv_id, "snapshot_id": snap_id, "points": [[1.0, 2.0]]})
+    assert res.status_code == 422
+    assert res.json()["code"] == "validation_error"
+
+
 def test_post_route_happy_path_uses_only_the_snapshot_points_and_records_origin(api, mrepos, osrm_calls):
     _login(api)
     conv_id, snap_id = _conv_with_snapshot(mrepos, _me(api))
-    body = {"conversation_id": conv_id, "snapshot_id": snap_id, "origin": {"lat": ORIGIN.lat, "lon": ORIGIN.lon},
-            "points": [[1.0, 2.0]]}  # 任意の点は受けない（無視される。Review Focus 3）
+    body = {"conversation_id": conv_id, "snapshot_id": snap_id, "origin": {"lat": ORIGIN.lat, "lon": ORIGIN.lon}}
     res = api.post("/route", json=body)
     assert res.status_code == 200, res.text
     out = res.json()
@@ -692,7 +700,7 @@ def test_route_schema_imports_no_app_modules():
     src = (Path(routes.__file__).parents[1] / "schemas" / "route.py").read_text(encoding="utf-8")
     mods = [n.module or "" for n in ast.walk(ast.parse(src)) if isinstance(n, ast.ImportFrom)]
     mods += [a.name for n in ast.walk(ast.parse(src)) if isinstance(n, ast.Import) for a in n.names]
-    assert not [m for m in mods if m.startswith("app")]
+    assert not [m for m in mods if m.startswith("app") and not m.startswith("app.schemas.")]
 
 
 @pytest.mark.parametrize("mode,ref", [("here", None), ("tap", None), ("station", "ORG-0002")])
@@ -912,8 +920,8 @@ def test_plan79_places_api(api, mrepos, osrm_calls):
 
 
 def test_plan79_osm_snapshot_routes_by_coordinates(api, mrepos, osrm_calls):
-    from app.crud.activity_store import get_planning_data
-    from app.usecases.planning.origin import stated_origin
+    from app.catalog.activity_store import get_planning_data
+    from app.usecases.planning.core.origin import stated_origin
     _login(api)
     origin = stated_origin('秋田県立大学本荘キャンパスから', get_planning_data())
     payload = _three_stops()

@@ -2,17 +2,19 @@
 import asyncio
 import re
 from datetime import date, datetime, timedelta
+
 import pytest
-from app.crud.activity_store import get_planning_data
-from app.schemas.plan import PlanState, PlanAction, Origin, LatLon
-from app.usecases.planning.dates import JST
-from app.usecases.planning.engine import plan, _assemble
-from app.usecases.planning.stay import parse_stay
-from app.usecases.planning.origin import resolve_place, device_origin
-from app.usecases.planning.intake import premise_line, first_premise
-from app.usecases.planning.travel import origin_minutes, round5
-from app.usecases.planning.verify import verify_plan
-from planning_fakes import state, fair
+from planning_fakes import fair, state
+
+from app.catalog.activity_store import get_planning_data
+from app.schemas.plan import LatLon, Origin, PlanAction, PlanState
+from app.usecases.planning.apply.stay import parse_stay
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.origin import device_origin, resolve_place
+from app.usecases.planning.core.travel import origin_minutes, round5
+from app.usecases.planning.core.verify import assemble_day, verify_plan
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.write.intake_cards import first_premise, premise_line
 
 D = get_planning_data()
 NOW = datetime(2026,10,26,12,1,tzinfo=JST)
@@ -118,14 +120,14 @@ def test_origin_schedule_and_travel_note(return_trip):
     st.origin.return_trip=return_trip
     p=call(st)
     assert p.status=='ok' and p.departure.time=='9:00'  # 計画36：行程の時刻と同じ書き方（9:45 と並ぶ）
-    located=[s for s in p.slots if s.activity_id or s.lunch and s.lunch.spot_id]
+    located=[s for s in p.slots if s.activity_id or (s.lunch and s.lunch.spot_id)]
     first=located[0]
     site=D.activities[first.activity_id].first_site if first.activity_id else D.lunch_spots[first.lunch.spot_id].site_id
     m=round5(origin_minutes(D,st.origin,site)[0])
     h,minute=map(int,first.start.split(':'))
     assert h*60+minute>=540+m and first.travel_minutes==m
     assert bool(p.return_leg)==return_trip
-    ctx,res=_assemble(st,NOW,fair(st.conditions.visit_date.value),D)
+    ctx,res=assemble_day(st,NOW,fair(st.conditions.visit_date.value),D)
     assert verify_plan(res.plan,ctx)==[]
     if return_trip:
         h,m=map(int,p.return_leg.time.split(':')); assert h*60+m<=ctx.end
@@ -143,8 +145,11 @@ def test_pure_and_privacy():
 
 @pytest.mark.parametrize('lang',['ja','en'])
 def test_shortcuts_and_reply_language(lang):
-    from app.usecases.plan_day import PlanTurn, answer_pending_intake, pending_intake_action, plan_answer_text
     from app.core.settings import Settings
+    from app.usecases.planning.core.turn_args import PlanTurn
+    from app.usecases.planning.run.pending_answers import pending_intake_action
+    from app.usecases.planning.run.run_plan_day import answer_pending_intake
+    from app.usecases.planning.write.answer_text import plan_answer_text
     async def run():
         p=call(initial(),lang=lang)
         turn=PlanTurn(plan_payload=p,user_text='3 hours' if lang=='en' else '3時間くらい',now=NOW,weather=fair(DAY),lang=lang)
@@ -165,27 +170,27 @@ def test_shortcuts_and_reply_language(lang):
 
 
 def test_snapshot_events_and_post_answer(monkeypatch):
-    from app.usecases import conversations
     from app.core.settings import Settings
     from app.crud.repos_memory import MemoryRepos
+    from app.usecases import conversations, plan_action, snapshot_store
     async def build(st,action=None,**kwargs):
         return call(st,action,now=kwargs.get('now',NOW),lang=kwargs.get('lang','ja'))
-    monkeypatch.setattr(conversations,'build_plan',build)
+    monkeypatch.setattr(plan_action,'build_plan',build)
     async def run():
         repos=MemoryRepos()
         user=await repos.create_user('plan36','User','ja')
         conv=await repos.create_conversation(user.id,'Trip')
         shown=call(initial())
-        await conversations._save_snapshot(repos,user.id,conv.id,shown,'chat',None,None)
-        result=await conversations.apply_plan_action(repos,user,conv.id,None,NOW,Settings(),answer='3時間くらい')
+        await snapshot_store.save_snapshot(repos,user.id,conv.id,shown,'chat',None,None)
+        result=await plan_action.apply_plan_action(repos,user,conv.id,None,NOW,Settings(),answer='3時間くらい')
         assert result.payload.question.key=='origin'
         event=next(e for e in repos._events if e.kind=='stay_length_set')
         assert event.data=={'choice':'text','start':730,'end':910,'capped':False}
-        result=await conversations.apply_plan_action(repos,user,conv.id,PlanAction(kind='set_condition',key='origin',value='here:39.12345,139.98765'),NOW,Settings())
+        result=await plan_action.apply_plan_action(repos,user,conv.id,PlanAction(kind='set_condition',key='origin',value='here:39.12345,139.98765'),NOW,Settings())
         event=next(e for e in repos._events if e.kind=='origin_set')
         assert event.data['lat']==39.12 and event.data['lon']==139.99 and event.data['via']=='tap'
         p=call(state(DAY,start_time=540))
-        await conversations._save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
+        await snapshot_store.save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
         event=next(e for e in repos._events if e.kind=='start_time_past_asked')
         assert event.data=={'stated':540,'now':730}
     asyncio.run(run())
@@ -208,7 +213,8 @@ def test_uncombined_decision_and_no_car_note():
 
 def test_explicit_origin_in_a_longer_utterance_and_precomputed_leg():
     from dataclasses import replace
-    from app.usecases.planning.origin import stated_origin
+
+    from app.usecases.planning.core.origin import stated_origin
     assert stated_origin('明日、道の駅象潟から出発して滝へ行く',D).ref=='ORG-0001'
     assert stated_origin('Start from Michi-no-Eki Kisakata tomorrow',D,'en').ref=='ORG-0001'
     origin=resolve_place('道の駅おおうち',D)
@@ -220,7 +226,7 @@ def test_explicit_origin_in_a_longer_utterance_and_precomputed_leg():
 
 
 def test_final_reply_ack_and_custom_after_a_stay_answer():
-    from app.usecases.plan_day import plan_answer_text
+    from app.usecases.planning.write.answer_text import plan_answer_text
     st=initial()
     st.asked += ['party','has_car','effort','interest','origin']
     st.origin=resolve_place('道の駅象潟',D)
@@ -234,18 +240,18 @@ def test_final_reply_ack_and_custom_after_a_stay_answer():
 
 
 def test_device_event_and_premise_are_durable(monkeypatch):
-    from app.usecases import conversations
     from app.core.settings import Settings
     from app.crud.repos_memory import MemoryRepos
+    from app.usecases import conversations, plan_action, snapshot_store
     async def build(st,action=None,**kwargs):
         return call(st,action)
-    monkeypatch.setattr(conversations,'build_plan',build)
+    monkeypatch.setattr(plan_action,'build_plan',build)
     async def run():
         repos=MemoryRepos();user=await repos.create_user('device36','User','ja')
         conv=await repos.create_conversation(user.id,'Trip')
         st=initial();st.asked+=['party','has_car','effort','interest']
-        await conversations._save_snapshot(repos,user.id,conv.id,call(st),'chat',None,None)
-        result=await conversations.apply_plan_action(repos,user,conv.id,chip('stay:180'),NOW,Settings(),here=LatLon(lat=39.12345,lon=139.98765))
+        await snapshot_store.save_snapshot(repos,user.id,conv.id,call(st),'chat',None,None)
+        result=await plan_action.apply_plan_action(repos,user,conv.id,chip('stay:180'),NOW,Settings(),here=LatLon(lat=39.12345,lon=139.98765))
         assert result.payload.status=='ok'
         assert '現在地から出発' in result.reply_message
         assert 'premise:origin' in result.snapshot.state['asked']
@@ -256,15 +262,15 @@ def test_device_event_and_premise_are_durable(monkeypatch):
 
 
 def test_waiting_before_first_activity_starts_after_origin_travel():
-    from app.usecases.planning.assemble import Item, _finish
-    from app.usecases.planning.context import PlanContext
+    from app.usecases.planning.core.assemble import Item, finish
+    from app.usecases.planning.core.plan_context import PlanContext
     st=state(DAY+timedelta(days=1),start_time=540)
     st.origin=resolve_place('道の駅象潟',D)
     ctx=PlanContext.build(D,st,NOW,None)
     act=next(a for a in D.activities.values() if a.first_site==st.origin.ref) if st.origin.ref in D.sites else next(iter(D.activities.values()))
     minutes=round5(origin_minutes(D,st.origin,act.first_site)[0])
     begin=540+minutes+90
-    rows=_finish([Item(0,1,act=act,begin=begin,end=begin+30)],ctx)
+    rows=finish([Item(0,1,act=act,begin=begin,end=begin+30)],ctx)
     wait=rows[0]
     assert wait.kind=='free' and wait.begin==540+minutes and wait.end==begin
     assert wait.end-wait.begin==90
@@ -357,8 +363,8 @@ def test_generic_from(minutes):
 
 @pytest.mark.parametrize('choice',['from480','from901','fromx'])
 def test_invalid_from(choice):
-    from app.usecases.planning.stay import apply_stay
-    from app.usecases.planning.preferences import ActionError
+    from app.usecases.planning.apply.preferences import ActionError
+    from app.usecases.planning.apply.stay import apply_stay
     with pytest.raises(ActionError):
         apply_stay(initial(),choice,NOW,D,None,'ja')
 
@@ -372,19 +378,20 @@ def test_from600_variants(text):
 def test_from600_event_and_export(monkeypatch,typed):
     import json
     from types import SimpleNamespace
-    from app.usecases import conversations
-    from app.usecases.experiment_export import event_rows
+
     from app.core.settings import Settings
     from app.crud.repos_memory import MemoryRepos
+    from app.usecases import conversations, plan_action, snapshot_store
+    from app.usecases.experiment_export import event_rows
     async def build(st,action=None,**kwargs):
         return call(st,action)
-    monkeypatch.setattr(conversations,'build_plan',build)
+    monkeypatch.setattr(plan_action,'build_plan',build)
     async def run():
         repos=MemoryRepos();user=await repos.create_user('from37','User','ja')
         conv=await repos.create_conversation(user.id,'Trip')
         shown=call(initial(DAY+timedelta(days=1)))
-        await conversations._save_snapshot(repos,user.id,conv.id,shown,'chat',None,None)
-        result=await conversations.apply_plan_action(repos,user,conv.id,None if typed else chip('stay:from600'),NOW,Settings(),answer='10時から' if typed else None)
+        await snapshot_store.save_snapshot(repos,user.id,conv.id,shown,'chat',None,None)
+        result=await plan_action.apply_plan_action(repos,user,conv.id,None if typed else chip('stay:from600'),NOW,Settings(),answer='10時から' if typed else None)
         assert result.payload.plan_state.conditions.start_time.value==600
         event=next(e for e in repos._events if e.kind=='stay_length_set')
         assert event.data=={'choice':'from600','start':600,'end':None,'capped':False}

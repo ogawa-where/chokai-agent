@@ -22,7 +22,7 @@ function issuedLabel(iso?: string | null): string | null {
 export function WeatherCardView({ card }: { card: WeatherCard }) {
   useLang();
   const [y, mo, d] = card.date.split("-").map(Number);
-  const weekday = JA_WEEKDAYS[new Date(Date.UTC(y, mo - 1, d)).getUTCDay()];
+  const weekday = JA_WEEKDAYS[new Date(Date.UTC(y!, mo! - 1, d)).getUTCDay()];
   const temps = [
     card.temp_max != null ? t("card.temp_max", { n: Math.round(card.temp_max) }) : null,
     card.temp_min != null ? t("card.temp_min", { n: Math.round(card.temp_min) }) : null,
@@ -38,7 +38,7 @@ export function WeatherCardView({ card }: { card: WeatherCard }) {
             {` ${t("sep")} `}
             {card.area}
           </p>
-          <p className="text-foreground font-bold" style={{ fontSize: "18px" }}>{card.weather}</p>
+          <p className="text-foreground font-bold" style={{ fontSize: "1.125rem" }}>{card.weather}</p>
           {temps.length > 0 && <p className="text-body">{temps.join(" / ")}</p>}
         </div>
         <WeatherIcon code={card.weather_code} />
@@ -75,7 +75,7 @@ function cardSlot(card: ActivityCard): Slot {
     experience: card.line ?? null, pinned: false, notices: [], access_notes: [],
     point: card.point ? { lat: card.point.lat, lon: card.point.lon, label: card.point.label ?? "" } : null,
     maps_url: card.maps_url ?? null, links: card.links ?? [],
-  } as Slot;
+  };
 }
 
 export function ActivityCardView({ card, canAdd, busy, onAdd }: {

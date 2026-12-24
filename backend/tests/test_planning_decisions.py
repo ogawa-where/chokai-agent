@@ -2,10 +2,10 @@
 from datetime import date, timedelta
 
 import pytest
+from planning_fakes import NOW, fair, rain, state
 
 from app.schemas.plan import Interest, PlanState
-from app.usecases.planning.engine import plan
-from planning_fakes import NOW, fair, rain, state
+from app.usecases.planning.run.engine import plan
 
 DAY = date(2026, 10, 18)
 
@@ -16,7 +16,7 @@ def rows(payload):
 
 @pytest.mark.parametrize('weather,mode,expected', [
     (rain, 'auto', '雨の予報なので、屋内と短い散策を優先して組みます'),
-    (fair, 'auto', '予報は晴れなので、そのまま組みます'),
+    (fair, 'auto', '本降りの雨の予報ではないので、そのまま組みます'),
     (fair, 'rain', '指定に沿って、屋内と短い散策を優先して組みます'),
 ])
 def test_weather(weather, mode, expected):
@@ -71,12 +71,13 @@ def test_english_and_followups():
 
 
 def test_no_plan_and_no_exclusions(monkeypatch):
-    from app.crud.activity_store import get_planning_data
-    from app.usecases.planning import engine
-    from app.usecases.planning.assemble import AssembleResult
+    from app.catalog.activity_store import get_planning_data
+    from app.usecases.planning.core import verify
+    from app.usecases.planning.core.assemble import AssembleResult
+    from app.usecases.planning.run import engine
 
     empty = AssembleResult(None, {}, False, [], {}, False)
-    monkeypatch.setattr(engine, 'assemble', lambda *args: empty)
+    monkeypatch.setattr(verify, 'assemble', lambda *args: empty)
     p = plan(state(DAY), NOW, fair(DAY), data=get_planning_data())
     assert '見つかりませんでした' in rows(p)['placed']
     assert 'excluded' not in rows(p)
@@ -98,7 +99,8 @@ def test_safety_unknown_and_future_and_warning():
 
 def test_bear_period_and_unknown_volcano_level():
     from copy import deepcopy
-    from app.crud.activity_store import get_planning_data
+
+    from app.catalog.activity_store import get_planning_data
     from app.schemas.weather import VolcanoStatus
 
     data = deepcopy(get_planning_data())
@@ -120,12 +122,12 @@ def test_bear_period_and_unknown_volcano_level():
     ('en', 'Main reasons some experiences were left out: first; second'),
 ])
 def test_excluded_reasons_keep_order_and_deduplicate(lang, expected):
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.schemas.plan import Excluded, ExcludedReason
-    from app.usecases.planning import render
-    from app.usecases.planning.assemble import assemble
-    from app.usecases.planning.context import PlanContext
-    from app.usecases.planning.verify import verify_plan
+    from app.usecases.planning.core.assemble import assemble
+    from app.usecases.planning.core.plan_context import PlanContext
+    from app.usecases.planning.core.verify import verify_plan
+    from app.usecases.planning.write import render
 
     st = state(DAY)
     ctx = PlanContext.build(get_planning_data(), st, NOW, fair(DAY))
@@ -154,10 +156,10 @@ def test_chronological_times_and_non_meal_lunch_band(lang, expected):
 
 
 def decision_context(st):
-    from app.crud.activity_store import get_planning_data
-    from app.usecases.planning.assemble import assemble
-    from app.usecases.planning.context import PlanContext
-    from app.usecases.planning.verify import verify_plan
+    from app.catalog.activity_store import get_planning_data
+    from app.usecases.planning.core.assemble import assemble
+    from app.usecases.planning.core.plan_context import PlanContext
+    from app.usecases.planning.core.verify import verify_plan
 
     ctx = PlanContext.build(get_planning_data(), st, NOW, fair(DAY))
     return ctx, assemble(ctx, {}, [], verify_plan)
@@ -167,7 +169,7 @@ def decision_context(st):
     ('ja', '。昼食を 12:00 に入れました'), ('en', '; lunch at 12:00'),
 ])
 def test_lunch_placeholder_clause(lang, lunch_text):
-    from app.usecases.planning import render
+    from app.usecases.planning.write import render
 
     st = state(DAY)
     ctx, res = decision_context(st)
@@ -187,7 +189,7 @@ def test_lunch_placeholder_clause(lang, lunch_text):
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 @pytest.mark.parametrize('limit', [None, 3])
 def test_exclusion_total_before_display_limit(lang, limit):
-    from app.usecases.planning import render
+    from app.usecases.planning.write import render
 
     st = state(DAY, has_car=False)
     ctx, res = decision_context(st)
@@ -218,7 +220,7 @@ def test_exclusion_total_before_display_limit(lang, limit):
 def test_no_car_policy(lang, expected):
     p = plan(state(DAY, has_car=False), NOW, fair(DAY), lang=lang)
     assert expected in rows(p)['conditions']
-    from app.usecases.planning.gates import access_without_car
+    from app.usecases.planning.core.gates import access_without_car
 
     ctx, _ = decision_context(state(DAY, has_car=False))
     assert all(access_without_car(ctx.data.activities[s.activity_id], ctx) for s in p.slots if s.activity_id)
@@ -227,8 +229,8 @@ def test_no_car_policy(lang, expected):
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_area_text_uses_actual_search_restriction_and_fallback(lang):
-    from app.crud.activity_store import get_planning_data
-    from app.usecases.planning.preferences import area_name
+    from app.catalog.activity_store import get_planning_data
+    from app.usecases.planning.core.plan_context import area_name
 
     data = get_planning_data()
     ordinary = plan(state(DAY), NOW, fair(DAY), lang=lang)

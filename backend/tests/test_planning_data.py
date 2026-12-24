@@ -9,8 +9,8 @@ import shutil
 
 import pytest
 
+from app.catalog.activity_store import DataIntegrityError, get_planning_data, load_planning_data
 from app.core.settings import get_settings
-from app.crud.activity_store import DataIntegrityError, get_planning_data, load_planning_data
 
 
 def _km(a, b) -> float:
@@ -169,13 +169,14 @@ def test_gate_fac_1_blocks_only_listed_activities():
     """休止中の施設は、その施設を使う体験（affects_activity_ids）だけを外す。同じ場所の他の体験は残す。"""
     from datetime import date
 
-    from app.crud.activity_store import get_planning_data
-    from app.usecases.planning.context import PlanContext
-    from app.usecases.planning.gates import _facility_closed, evaluate
     from planning_fakes import NOW, fair, state
 
+    from app.catalog.activity_store import get_planning_data
+    from app.usecases.planning.core.gates import evaluate, facility_closed
+    from app.usecases.planning.core.plan_context import PlanContext
+
     data = get_planning_data()
-    closed = {a for f in data.facilities if _facility_closed(f) for a in (f.get("affects_activity_ids") or [])}
+    closed = {a for f in data.facilities if facility_closed(f) for a in (f.get("affects_activity_ids") or [])}
     assert "ACT-1013" in closed
     d = date(2026, 10, 18)
     ctx = PlanContext.build(data, state(d), NOW, fair(d))
@@ -236,8 +237,9 @@ def test_pets_plan_uses_only_confirmed_activities():
     """ペット同伴のプランには allowed／leashed_only の体験だけが入る。"""
     from datetime import date
 
-    from app.usecases.planning import engine
     from planning_fakes import NOW, fair, state
+
+    from app.usecases.planning.run import engine
 
     data = get_planning_data()
     for d in (date(2026, 10, 17), date(2027, 1, 16), date(2027, 7, 17)):
@@ -309,7 +311,7 @@ def test_beach_swimming_windows_match_official_pages():
 def test_kisakata_beach_is_out_after_the_season_ended():
     from datetime import date
 
-    from app.usecases.planning.gates import season_check
+    from app.usecases.planning.core.gates import season_check
 
     a = get_planning_data().activities["ACT-0307"]
     assert season_check(a, date(2026, 8, 16))[0] == "ok"
@@ -323,7 +325,7 @@ def test_kisakata_beach_is_out_after_the_season_ended():
 def test_data_freshness_lists_expired_and_expiring_items():
     from datetime import date
 
-    from app.crud.activity_store import data_freshness
+    from app.catalog.activity_store import data_freshness
 
     d = get_planning_data()
     f = data_freshness(d, date(2026, 10, 12))
@@ -351,9 +353,9 @@ def test_data_freshness_is_logged_at_startup(caplog):
     import logging
     from datetime import date
 
-    from app.crud.activity_store import log_data_freshness
+    from app.catalog.activity_store import log_data_freshness
 
-    with caplog.at_level(logging.WARNING, logger="app.crud.activity_store"):
+    with caplog.at_level(logging.WARNING, logger="app.catalog.activity_store"):
         log_data_freshness(get_planning_data(), date(2026, 10, 12))
     text = caplog.text
     assert "切れている" in text and "60日以内に切れる" in text
@@ -457,7 +459,7 @@ def test_en_leads_are_the_rules_english_what_and_do():
 
 def test_english_keeps_every_number_of_the_rule():
     """原文の数（14時・16時・2,236m・7,700円…）が英訳のどこかに、認めた書き方で全部ある。"""
-    from app.crud.activity_store import text_en_errors
+    from app.catalog.activity_store import text_en_errors
 
     for r in _raw("gate_rules.json")["rules"]:
         assert text_en_errors(r) == [], r["id"]
@@ -524,7 +526,7 @@ def test_english_keeps_every_number_of_the_rule():
     ("30分前", "30 days before", False),
 ])
 def test_number_check_normalises_units(ja, en, ok):
-    from app.crud.activity_store import en_number_gaps
+    from app.catalog.activity_store import en_number_gaps
 
     gaps = en_number_gaps({"what": ja, "do": "", "why": ""}, {"what": en, "do": "", "why": ""})
     assert (gaps == []) is ok, gaps

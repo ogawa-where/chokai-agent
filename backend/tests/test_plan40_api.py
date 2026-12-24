@@ -4,18 +4,18 @@ import json
 
 import pytest
 from fastapi.testclient import TestClient
+from planning_fakes import fair
+from test_planning_edit_engine import DAY, NOW, D, run, setup
 
 from app.core.startup import set_repos
 from app.crud.repos_memory import MemoryRepos
 from app.main import create_app
-from app.routers._deps import current_user
 from app.routers import chat as chat_router
+from app.routers._deps import current_user
 from app.schemas.plan import Chip, PlanAction
-from app.usecases import conversations
-from app.usecases.planning.engine import plan
-from app.usecases.planning.edit_parse import EditSpec
-from planning_fakes import fair
-from test_planning_edit_engine import D, DAY, NOW, setup, run
+from app.usecases import conversations, plan_action
+from app.usecases.planning.core.turn_args import EditSpec
+from app.usecases.planning.run.engine import plan
 
 
 @pytest.fixture
@@ -33,8 +33,8 @@ def api(monkeypatch):
     async def build(st, action=None, **kwargs):
         return plan(st, NOW, fair(DAY, now=NOW), action, data=D, lang=kwargs.get('lang', 'ja'))
 
-    monkeypatch.setattr('app.crud.jma_client.fetch_weather_context', weather)
-    monkeypatch.setattr(conversations, 'build_plan', build)
+    monkeypatch.setattr('app.clients.jma_client.fetch_weather_context', weather)
+    monkeypatch.setattr(plan_action, 'build_plan', build)
     monkeypatch.setattr(chat_router, 'utcnow', lambda: NOW)
     monkeypatch.setattr('app.routers.plan.utcnow', lambda: NOW)
     yield TestClient(app), repos, user, conv

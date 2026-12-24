@@ -1,12 +1,15 @@
 """計画59：移動・時刻の変更では体験を増やさない。"""
 import json
 from pathlib import Path
+
 import pytest
-from app.schemas.plan import PlanAction, PlanState
-from app.crud.activity_store import get_planning_data
-from app.usecases.planning.engine import plan
-from app.usecases.planning.condition_request import condition_request_text
 from planning_fakes import NOW, fair, rain
+
+from app.catalog.activity_store import get_planning_data
+from app.schemas.plan import PlanAction, PlanState
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.write.condition_text import condition_request_text
+
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_545_stable(lang):
@@ -29,13 +32,16 @@ def test_request(lang, expected):
     assert text.startswith(expected)
     assert ('到着地は決めずに' if lang == 'ja' else 'with no set finish point') in text
 
-from app.usecases.planning.change_notes import logistics_only, classified_diff
-from planning_fakes import state
 from datetime import date
+
+from planning_fakes import state
+
+from app.usecases.planning.write.change_notes import classified_diff, logistics_only
+
 
 @pytest.mark.parametrize('key', ['origin', 'destination', 'start_time', 'end_time'])
 def test_logistics_only(key):
-    from app.usecases.planning.origin import resolve_place
+    from app.usecases.planning.core.origin import resolve_place
     before = state(date(2026, 10, 30))
     after = before.model_copy(deep=True)
     if key in ('origin', 'destination'):
@@ -70,7 +76,7 @@ def test_logistics_window_does_not_add(kind, key, value):
 
 
 def test_545_blank_rebuild_adds_but_stable_does_not():
-    from app.usecases.planning.preferences import apply_action
+    from app.usecases.planning.apply.preferences import apply_action
     st = PlanState.model_validate(json.loads((Path(__file__).parent / 'fixtures/plan59_545.json').read_text())['plan_state'])
     st.conditions.start_time.value = 560
     w = rain(st.conditions.visit_date.value)
@@ -83,7 +89,8 @@ def test_545_blank_rebuild_adds_but_stable_does_not():
 @pytest.mark.asyncio
 @pytest.mark.parametrize('field,text,value', [('start_text','出発を9時にして','9時'), ('end_text','終わりを17時にして','17時')])
 async def test_chat_time_only_preserves_stops(field, text, value):
-    from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day
+    from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+    from app.usecases.planning.run.run_plan_day import run_plan_day
     st = PlanState.model_validate(json.loads((Path(__file__).parent / 'fixtures/plan59_545.json').read_text())['plan_state'])
     st.conditions.start_time.value = 560
     w = rain(st.conditions.visit_date.value)
@@ -96,8 +103,9 @@ async def test_chat_time_only_preserves_stops(field, text, value):
 
 @pytest.mark.parametrize('op,value', [('set_start','9時'), ('set_end','17時')])
 def test_edit_time_only_preserves_stops(op, value):
-    from app.usecases.plan_day import PlanTurn
-    from app.usecases.planning.edit_ops import PlanEditOp, run_plan_edit
+    from app.usecases.planning.core.turn_args import PlanTurn
+    from app.usecases.planning.read.edit_request import PlanEditOp
+    from app.usecases.planning.run.plan_edit import run_plan_edit
     st = PlanState.model_validate(json.loads((Path(__file__).parent / 'fixtures/plan59_545.json').read_text())['plan_state'])
     st.conditions.start_time.value = 560
     w = rain(st.conditions.visit_date.value)
@@ -108,8 +116,8 @@ def test_edit_time_only_preserves_stops(op, value):
 
 
 def test_return_permission_does_not_add():
-    from app.usecases.plan_day import PlanTurn
-    from app.usecases.planning.edit_ops import run_plan_edit
+    from app.usecases.planning.core.turn_args import PlanTurn
+    from app.usecases.planning.run.plan_edit import run_plan_edit
     st = PlanState.model_validate(json.loads((Path(__file__).parent / 'fixtures/plan59_545.json').read_text())['plan_state'])
     st.conditions.start_time.value = 560
     w = rain(st.conditions.visit_date.value)
@@ -123,9 +131,10 @@ def test_return_permission_does_not_add():
 @pytest.mark.parametrize('mode,word', [('add','入れました'), ('remove','外しました'), ('replace','替えました'), ('time','時刻')])
 def test_diff_entry_points(lang, mode, word):
     from types import SimpleNamespace
-    from app.usecases.plan_day import _diff_note
-    from app.usecases.planning.engine import slot_diff_note, _assemble
-    from app.usecases.planning.assemble import Item
+
+    from app.usecases.planning.core.assemble import Item
+    from app.usecases.planning.core.verify import assemble_day
+    from app.usecases.planning.write.change_notes import diff_note, slot_diff_note
     st = state(date(2026,10,30))
     before = plan(st, NOW, fair(st.conditions.visit_date.value), lang=lang)
     after = before.model_copy(deep=True)
@@ -140,7 +149,7 @@ def test_diff_entry_points(lang, mode, word):
         after.slots[after.slots.index(next(s for s in after.slots if s.activity_id))] = extra
     else:
         next(s for s in after.slots if s.activity_id).start = '10:01'
-    result = _diff_note(before, after, lang)
+    result = diff_note(before, after, lang)
     expected = word if lang == 'ja' else {'add':'Added', 'remove':'Removed', 'replace':'Replaced', 'time':'times'}[mode]
     assert expected in result
     if mode != 'time':
@@ -175,7 +184,7 @@ def test_shorter_window_keeps_fitting_part_of_previous_include():
     w = rain(st.conditions.visit_date.value)
     before = plan(st, NOW, w)
     old = {s.activity_id for s in before.slots if s.activity_id}
-    before.plan_state.day.include = {a:'any' for a in old}
+    before.plan_state.day.include = dict.fromkeys((s.activity_id for s in before.slots if s.activity_id), 'any')  # 枠の並び順（set だと seed で入れ物の順が変わる）
     after = plan(before.plan_state, NOW, w, PlanAction(kind='set_condition', key='end_time', value=720))
     assert after.status == 'ok'
     new = {s.activity_id for s in after.slots if s.activity_id}
@@ -202,7 +211,7 @@ def test_all_logistics_actions_restrict_candidates(kind, key, value):
 @pytest.mark.parametrize('kind', ['set_condition', 'set_conditions'])
 @pytest.mark.parametrize('key', ['return_trip', 'destination_same'])
 def test_finish_back_at_start_matches_requested_label(kind, key):
-    from app.usecases.planning.origin import resolve_place
+    from app.usecases.planning.core.origin import resolve_place
     st = PlanState.model_validate(json.loads((Path(__file__).parent / 'fixtures/plan59_545.json').read_text())['plan_state'])
     st.conditions.start_time.value = 560
     st.destination = resolve_place('ORG-0006', get_planning_data())
@@ -224,14 +233,16 @@ def _shown_545():
 
 @pytest.mark.asyncio
 async def test_start_past_clears_keep_only():
-    from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day
     from datetime import datetime
-    from app.usecases.planning.dates import JST
+
+    from app.usecases.planning.core.dates import JST
+    from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+    from app.usecases.planning.run.run_plan_day import run_plan_day
     before, w = _shown_545()
     now = datetime.combine(before.date, datetime.min.time(), JST).replace(hour=10, minute=30)
     after = await run_plan_day(PlanDayArgs(start_text='9時'), PlanTurn(
         plan_payload=before, user_text='出発を9時にして', now=now, weather=w, lang='ja'))
-    assert after.status == 'need_question'
+    assert after.status == 'ok' and after.slots  # clean/fix10: プランが出ているあいだは、聞き返しでプランを消さない
     assert after.question.key == 'start_past'
     assert after.plan_state.day.keep_only is None
     assert 'keep_only' not in after.plan_state.day.model_dump()
@@ -239,7 +250,8 @@ async def test_start_past_clears_keep_only():
 @pytest.mark.asyncio
 @pytest.mark.parametrize('text', ['帰りは象潟駅まで', '帰りは道の駅鳥海まで'])
 async def test_chat_destination_preserves_stops(text, monkeypatch):
-    from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day
+    from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+    from app.usecases.planning.run.run_plan_day import run_plan_day
     before, w = _shown_545()
     from app.schemas.plan import AddonOffer
     offer = AddonOffer(activity_id='ACT-1002', sentence='寄り道',
@@ -249,7 +261,8 @@ async def test_chat_destination_preserves_stops(text, monkeypatch):
         payload = plan(*args, **kwargs)
         payload.addon_offer = offer
         return payload
-    monkeypatch.setattr('app.usecases.plan_day.plan', with_offer)
+    for module in ('run.shown_plan_stages', 'run.plan_build_stages'):
+        monkeypatch.setattr(f'app.usecases.planning.{module}.plan', with_offer)
     after = await run_plan_day(PlanDayArgs(), PlanTurn(
         plan_payload=before, user_text=text, now=NOW, weather=w, lang='ja'))
     assert after.status == 'ok'
@@ -264,7 +277,7 @@ async def test_chat_destination_preserves_stops(text, monkeypatch):
 def test_shortened_include_keeps_fitting_subset(end, pinned):
     before, w = _shown_545()
     old = {s.activity_id for s in before.slots if s.activity_id}
-    before.plan_state.day.include = dict.fromkeys(old, 'any')
+    before.plan_state.day.include = dict.fromkeys((s.activity_id for s in before.slots if s.activity_id), 'any')  # 枠の並び順（set だと seed で入れ物の順が変わる）
     if pinned:
         before.plan_state.pinned = {s.slot:s.activity_id for s in before.slots if s.activity_id}
     after = plan(before.plan_state, NOW, w, PlanAction(kind='set_condition', key='end_time', value=end))

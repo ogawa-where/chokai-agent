@@ -8,8 +8,9 @@ from __future__ import annotations
 import asyncio
 import json
 import sys
+from collections.abc import AsyncIterator, Sequence
 from pathlib import Path
-from typing import Any, AsyncIterator, Sequence
+from typing import Any
 
 import pytest
 
@@ -17,8 +18,7 @@ EVAL_DIR = Path(__file__).resolve().parents[2] / "eval"
 if str(EVAL_DIR) not in sys.path:
     sys.path.insert(0, str(EVAL_DIR))
 
-import e2e_runner as R  # noqa: E402
-
+import e2e_runner as R
 
 # ---------------------------------------------------------------------------
 # ヘルパ
@@ -438,3 +438,21 @@ def test_e4c_exempts_quotes_from_the_results_and_questions():
     assert R.e4c_violations(quoted) == [] and R.e4c_quoted(quoted)
     assert R.e4c_violations(question) == []
     assert len(R.e4c_violations(paraphrased)) == 1
+
+
+@pytest.mark.parametrize('metrics', [
+    {'E1_tool_choice': {'failed_ids': ['A01'], 'pass': True}},
+    {'E4c_assertion': {'violation_count': 1}},
+    *[{'aux': {key: ['A01']}} for key in ('runner_errors', 'timeouts', 'error_events')],
+])
+def test_strict_rescore_failure(tmp_path, monkeypatch, metrics):
+    (tmp_path / 'transcripts.jsonl').write_text('')
+    monkeypatch.setattr(R, 'rescore', lambda path: metrics)
+    assert R.main(['--rescore', str(tmp_path)]) == 0
+    assert R.main(['--rescore', str(tmp_path), '--strict']) == 1
+
+
+def test_strict_rescore_success(tmp_path, monkeypatch):
+    (tmp_path / 'transcripts.jsonl').write_text('')
+    monkeypatch.setattr(R, 'rescore', lambda path: {'E1': {'failed_ids': [], 'pass': None}, 'aux': {}})
+    assert R.main(['--rescore', str(tmp_path), '--strict']) == 0

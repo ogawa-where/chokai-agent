@@ -5,8 +5,8 @@ import unicodedata
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
+from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import VALUE_IDS, ValueId
-from app.crud.activity_store import get_planning_data
 
 GLOSSES = {
     'ja': ('風景・音', '自然・歴史の理解', '歩く・漕ぐ達成感',
@@ -59,5 +59,5 @@ async def classify_values_answer(llm, text: str, lang: str) -> tuple[list[ValueI
         return [v for v in likes if v not in overlap][:2], [v for v in dislikes if v not in overlap]
     except asyncio.CancelledError:
         raise
-    except Exception:
+    except Exception:  # noqa: BLE001 - 解釈できなければ None で続ける
         return None

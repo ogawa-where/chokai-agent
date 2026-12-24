@@ -1,18 +1,25 @@
 """Round 10 offline regressions."""
 from datetime import datetime
 from types import SimpleNamespace
+
 import pytest
+from planning_fakes import fair
+from test_planning_edit_engine import DAY as EDIT_DAY
+from test_planning_edit_engine import NOW as EDIT_NOW
+from test_planning_edit_engine import run, setup
+
+from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
-from app.crud.activity_store import get_planning_data
 from app.schemas.plan import PlanState
 from app.usecases.catalog_answers import access_answer, seasonal_food_answer
-from app.usecases.chat_turn import stream_chat_turn, budget_instruction
-from app.usecases.plan_day import PlanTurn, PlanDayArgs, apply_args, run_plan_day
-from app.usecases.planning.dates import JST
-from app.usecases.planning.engine import plan
-from app.usecases.planning import experience
-from planning_fakes import fair
-from test_planning_edit_engine import setup, run
+from app.usecases.chat_turn import stream_chat_turn
+from app.usecases.chat_turn.graph_state import budget_instruction
+from app.usecases.planning.apply.apply_args import apply_args
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.run.run_plan_day import run_plan_day
+from app.usecases.planning.write import experience
 
 D = get_planning_data()
 NOW = datetime(2026, 11, 9, 10, tzinfo=JST)
@@ -43,6 +50,7 @@ async def test_shown_area_edits(text, areas):
     shown = run(setup(540))
     shown.plan_state.conditions.areas.value = ['yuza']
     t = turn(text, shown)
+    t.now, t.weather = EDIT_NOW, fair(EDIT_DAY, now=EDIT_NOW)  # 表示中のプランの日（10/29）が過ぎていない今（組み直しができる日）で試す。以前は今が 11/9 で、日が過ぎて組めない結果が通っていた（fix14b：組めない結果はプランを残す）
     result = await run_plan_day(PlanDayArgs(), t, Settings())
     assert result is not shown and result.plan_state.conditions.areas.value == areas
     assert result.edit_result['reply'] == result.change_note
@@ -80,7 +88,7 @@ def test_food_prefecture_filter():
     assert '庄内柿' in yamagata and '平田赤ねぎ' in yamagata
 
 def test_time_edit_uses_actual_return():
-    from app.usecases.planning.edits import describe_change
+    from app.usecases.planning.core.plan_view import describe_change
     before = run(setup(540))
     after = before.model_copy(deep=True)
     after.plan_state.conditions.end_time.value = 991

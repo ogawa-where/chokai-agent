@@ -7,10 +7,13 @@ import pytest
 from app.core.settings import Settings
 from app.schemas.plan import PlanPayload, PlanState
 from app.usecases import plan_edit_tool as edits
-from app.usecases.chat_turn import build_graph, edit_requested, stream_chat_turn, initial_state
-from app.usecases.plan_day import PlanTurn
+from app.usecases.chat_turn import stream_chat_turn
+from app.usecases.chat_turn.agent_graph import build_graph
+from app.usecases.chat_turn.graph_state import initial_state
+from app.usecases.edit_request import edit_requested
+from app.usecases.planning.core.turn_args import PlanTurn
 from app.usecases.tools import TOOLS, ToolContext, use_tool_context
-from tests.test_chat_turn import ScriptedChatModel
+from tests.chat_fakes import ScriptedChatModel
 from tests.planning_fakes import NOW, fair
 
 
@@ -31,7 +34,7 @@ def test_edit_cues(text, want):
 
 
 def test_schema_matches_engine():
-    engine = pytest.importorskip('app.usecases.planning.edit_ops')
+    engine = pytest.importorskip('app.usecases.planning.run.plan_edit')
     item = edits.EditPlanArgs.model_fields['ops'].annotation.__args__[0]
     assert item is engine.PlanEditOp
     assert item.model_json_schema() == engine.PlanEditOp.model_json_schema()
@@ -65,7 +68,7 @@ async def test_tool_result_and_stream(monkeypatch, ops):
     calls = []
     def run(ops, current, settings, *, user_text):
         calls.append((ops, current, user_text))
-        from app.usecases.planning.edits import EditOutcome
+        from app.usecases.planning.core.turn_args import EditOutcome
         current.edit = EditOutcome('applied', payload, payload.change_note, 'ops', [])
         return payload
     def block(*args, **kwargs):
@@ -130,16 +133,16 @@ async def test_named_tool_choice(text, forced):
 
 @pytest.mark.asyncio
 async def test_shown_block_acquires_missing_weather(monkeypatch):
-    from app.usecases import plan_day
+    from app.usecases import plan_edit_tool
+    from app.usecases.planning.run.engine import plan
     from tests.planning_fakes import state
-    from app.usecases.planning.engine import plan
     turn = PlanTurn(now=NOW, plan_payload=plan(state(NOW.date()), NOW, fair(NOW.date())))
     weather = fair(NOW.date())
     calls = []
     async def fetch(*, settings):
         calls.append(settings)
         return weather
-    monkeypatch.setattr(plan_day, 'fetch_weather_context', fetch)
+    monkeypatch.setattr(plan_edit_tool, 'fetch_weather_context', fetch)
     def block(payload, state, data, **kwargs):
         assert kwargs['weather'] is weather and kwargs['now'] == NOW
         return '## 表示中のプラン'
@@ -153,9 +156,9 @@ async def test_shown_block_acquires_missing_weather(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_shown_block_failure_logs_exception_and_uses_saved_block(monkeypatch, caplog):
+    from app.usecases.planning.run.engine import plan
+    from app.usecases.planning.run.run_plan_day import current_plan_block
     from tests.planning_fakes import state
-    from app.usecases.planning.engine import plan
-    from app.usecases.plan_day import current_plan_block
     payload = plan(state(NOW.date()), NOW, fair(NOW.date()))
     turn = PlanTurn(now=NOW, weather=fair(NOW.date()), plan_payload=payload, user_text='こんにちは')
     def fail(*args, **kwargs):

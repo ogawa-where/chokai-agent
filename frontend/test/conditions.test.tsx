@@ -72,7 +72,7 @@ it("近道とカレンダーから10/25を選び、単一の条件を送る", ()
   open("date");
   for (const name of ["今日", "明日", "今度の土曜", "今度の日曜"])
     expect(screen.getByRole("button", { name })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "2026-10-25" }));
+  fireEvent.click(screen.getByRole("button", { name: "10月25日" }));
   apply();
   expect(action).toHaveBeenCalledWith({
     kind: "set_conditions",
@@ -84,16 +84,16 @@ it("過去と61日目は選べず、月送りができる", () => {
   render(
     <Calendar value="2026-10-21" min="2026-10-20" max="2026-12-19" onSelect={select} />,
   );
-  expect(screen.getByRole("button", { name: "2026-10-19" })).toHaveAttribute(
+  expect(screen.getByRole("button", { name: "10月19日" })).toHaveAttribute(
     "aria-disabled",
     "true",
   );
-  fireEvent.click(screen.getByRole("button", { name: "2026-10-19" }));
+  fireEvent.click(screen.getByRole("button", { name: "10月19日" }));
   fireEvent.click(screen.getByRole("button", { name: "次の月" }));
-  expect(screen.getByRole("button", { name: "2026-11-01" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "11月1日" })).toBeEnabled();
   fireEvent.click(screen.getByRole("button", { name: "次の月" }));
-  expect(screen.getByRole("button", { name: "2026-12-19" })).toBeEnabled();
-  expect(screen.getByRole("button", { name: "2026-12-20" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "12月19日" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "12月20日" })).toBeDisabled();
   expect(select).not.toHaveBeenCalled();
 });
 // 2026-11-06 B6：390px でも日付ボタンは幅・高さとも44px以上（7列×44px＋隙間2px×6＝320px、390pxの画面の余白が35px以内なら収まる）。
@@ -102,7 +102,7 @@ it("日付のボタンは各列44px以上・高さ44px以上で、隙間を詰�
   const grid = screen.getByTestId("calendar-grid");
   expect(grid.className).toContain("grid-cols-[repeat(7,minmax(44px,1fr))]");
   expect(grid.className).toContain("gap-0.5");
-  const day = screen.getByRole("button", { name: "2026-10-21" });
+  const day = screen.getByRole("button", { name: "10月21日" });
   expect(day.className).toMatch(/min-h-11/);
   expect(day.className).toMatch(/min-w-11/);
   expect(7 * 44 + 6 * 2).toBeLessThanOrEqual(390 - 2 * 16);
@@ -143,7 +143,7 @@ it("推定のままの人数・同行者も、確定すれば送る", () => {
   open("party");
   apply();
   expect(action).toHaveBeenCalledTimes(1);
-  const items = action.mock.calls[0][0].items as { key: string }[];
+  const items = action.mock.calls[0]![0].items as { key: string }[];
   expect(items.map((i) => i.key)).toEqual(["party_size", "youngest"]);
 });
 it("人数のチップは同行者の印を名前で出す", () => {
@@ -175,7 +175,7 @@ it("関心の追加と中立への解除、苦手をふつうに戻す", () => {
   fireEvent.click(screen.getByRole("button", { name: "温泉・ひと休み" }));
   fireEvent.click(screen.getByRole("button", { name: "滝・湧水・海" }));
   apply();
-  expect(action.mock.calls[0][0]).toEqual({
+  expect(action.mock.calls[0]![0]).toEqual({
     kind: "set_conditions",
     items: expect.arrayContaining([
       { key: "interest", value: "onsen" },
@@ -242,7 +242,7 @@ it("fetchはset_conditionsを一回の要求にする", async () => {
   };
   await postPlan(12, action);
   expect(fetch).toHaveBeenCalledTimes(1);
-  expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
+  expect(JSON.parse(fetch.mock.calls[0]![1].body)).toEqual({
     conversation_id: 12,
     action,
   });
@@ -428,7 +428,7 @@ it("組み直しのあいだは「組み直しています」を出し、終わ�
   // 移動したプラン本体の先頭をヘッダー下へ送る。
   expect(scrolled).toHaveBeenCalledTimes(1);
   expect(scrolled.mock.instances[0]).toBe(block);
-  expect(scrolled.mock.calls[0][0]).toMatchObject({ behavior: "smooth", block: "start" });
+  expect(scrolled.mock.calls[0]![0]).toMatchObject({ behavior: "smooth", block: "start" });
   expect(block.style.scrollMarginTop).not.toBe("");
   expect(block.style.scrollMarginBottom).not.toBe("");
   scrolled.mockRestore();
@@ -479,7 +479,8 @@ it("行の値は短く（日の入りの但し書きと体力の説明を外す�
     options: [],
   });
   setup();
-  expect(chip("effort")).toHaveTextContent(/^体力Moderate$/);
+  // サーバーが組んだ言語の語（Moderate）ではなく、条件の値から画面の言語の語を出す（F12）
+  expect(chip("effort")).toHaveTextContent(/^体力ふつう$/);
   expect(chip("time")).toHaveTextContent(/16:49$/);
   expect(chip("time")).not.toHaveTextContent("日の入り");
   const { PlanChips } = await import("../src/app/components/PlanPanel");
@@ -586,7 +587,7 @@ it("drafts date and time, reopens with draft, and rebuilds once in order", () =>
   const { action, succeed } = setupWithRerender();
   expect(screen.queryByTestId("conditions-rebuild")).toBeNull();
   open("date");
-  fireEvent.click(screen.getByRole("button", { name: "2026-10-25" }));
+  fireEvent.click(screen.getByRole("button", { name: "10月25日" }));
   done();
   expect(action).not.toHaveBeenCalled();
   expect(chip("date")).toHaveTextContent("10月25日（日）");
@@ -594,8 +595,8 @@ it("drafts date and time, reopens with draft, and rebuilds once in order", () =>
   expect(chip("date").querySelector(".condition-row-pending")).not.toBeNull();
   expect(screen.getByTestId("conditions-rebuild")).toBeEnabled();
   open("date");
-  expect(screen.getByRole("button", { name: "2026-10-25" })).toHaveAttribute("aria-pressed", "true");
-  fireEvent.click(screen.getByRole("button", { name: "2026-10-26" }));
+  expect(screen.getByRole("button", { name: "10月25日" })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(screen.getByRole("button", { name: "10月26日" }));
   done();
   open("time");
   fireEvent.click(screen.getByRole("button", { name: "13:00" }));
@@ -702,13 +703,20 @@ it.each(["ja", "en"] as const)("%s: 1 行の要約は出発地・時間・人数
   expect(screen.queryByTestId("conditions-rebuild")).toBeNull();
 });
 
+it.each([["en", "4人", "4 people"], ["ja", "4 people", "4人"], ["en", "1人", "1 person"]] as const)("%s: 別の言語で組んだプランの人数「%s」も画面の言語で出す（%s）", (lang, label, shown) => {
+  plan.assumptions = [{ key: "party_size", label: "", value_label: label, inferred: false, options: [] }];
+  setup(lang);
+  expect(screen.getByTestId("condition-summary")).toHaveTextContent(shown);
+  expect(screen.getByTestId("condition-summary")).not.toHaveTextContent(label === "4人" || label === "1人" ? "人" : "people");
+});
+
 it("onAction が無ければ（過去の案）要約は文だけで押せない", () => {
   render(<LangProvider initial="ja"><ConditionSummary plan={plan} disabled={false} /></LangProvider>);
   expect(screen.getByTestId("condition-summary").tagName).toBe("P");
 });
 
 it("出発地の候補は 登山口 → 道の駅 → その他 の順（中島台は登山口に入れない）（研究者 2026-11-01）", async () => {
-  const { sortOrigins } = await import("../src/app/components/ConditionForm");
+  const { sortOrigins } = await import("../src/app/lib/sortOrigins");
   const list = [
     { id: "ORG-0006", kind: "michinoeki" }, { id: "ORG-0003", kind: "facility" }, { id: "ORG-0013", kind: "trailhead" },
     { id: "ORG-0009", kind: "office" }, { id: "ORG-0017", kind: "trailhead" }, { id: "ORG-0014", kind: "trailhead" },
@@ -723,9 +731,10 @@ it("出発地の候補は 登山口 → 道の駅 → その他 の順（中島�
   const increase = screen.getByRole("button", { name: "Increase party size" });
   const decrease = screen.getByRole("button", { name: "Decrease party size" });
   fireEvent.click(increase);
-  expect(screen.getByText("3 people")).toBeInTheDocument();
+  expect(screen.getAllByText("3 people").length).toBeGreaterThan(0);
   fireEvent.click(decrease);
-  expect(screen.getByText("2 people")).toBeInTheDocument();
+  // 一覧の行（ja で組んだ「2人」も画面の言語で出す）と数の表示の両方
+  expect(screen.getAllByText("2 people").length).toBeGreaterThan(0);
 });
 
 it("選択可能な日がない月へは移動できない", () => {
@@ -734,12 +743,12 @@ it("選択可能な日がない月へは移動できない", () => {
   const next = screen.getByRole("button", { name: "次の月" });
   expect(previous).toBeDisabled();
   fireEvent.click(previous);
-  expect(screen.getByRole("button", { name: "2026-10-21" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "10月21日" })).toBeEnabled();
   for (let i = 0; i < 3; i++) fireEvent.click(next);
-  expect(screen.getByRole("button", { name: "2027-01-03" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "1月3日" })).toBeEnabled();
   expect(next).toBeDisabled();
   fireEvent.click(next);
-  expect(screen.getByRole("button", { name: "2027-01-03" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "1月3日" })).toBeEnabled();
   expect(previous).toBeEnabled();
 });
 
@@ -777,8 +786,8 @@ it("エリア未選択で payload.areas がなくても8チップを表示し、
   const chips = screen.getAllByRole("button", { pressed: false });
   expect(chips.map(chip => chip.textContent)).toEqual(AREA_IDS.map(id => t(`area.${id}`)));
   expect(chips).toHaveLength(8);
-  fireEvent.click(chips[0]);
-  fireEvent.click(chips[1]);
+  fireEvent.click(chips[0]!);
+  fireEvent.click(chips[1]!);
   expect(screen.getAllByRole("button", { pressed: true })).toHaveLength(2);
   done();
   expect(action).toHaveBeenCalledWith({ kind: "set_condition", key: "areas", value: ["kisakata_nakajimadai", "nikaho_north"] });
@@ -830,4 +839,21 @@ it("好みが空なら行を出さない", () => {
   setup();
   openConditionList();
   expect(screen.queryByTestId("condition-preferences")).toBeNull();
+});
+
+it("英語の出発・到着の行は、読み上げに項目名を二重に付けない", () => {
+  plan.plan_state.origin = { kind: "station", ref: "ORG-0001", label: "本荘キャンパス", lat: 39.4, lon: 140.0, status: "confirmed", return_trip: true };
+  setup("en");
+  openConditionList();
+  const label = conditionRow("origin")!.getAttribute("aria-label")!;
+  expect(label.startsWith("Start & finish：")).toBe(true);
+  expect(label.match(/Start & finish/g)).toHaveLength(1);
+});
+
+it("カレンダーの日付ボタンの読み上げは画面の言語の日付（ISO 形式にしない）", () => {
+  for (const [lang, name] of [["ja", "12月1日"], ["en", "December 1"]] as const) {
+    const { unmount } = render(<LangProvider initial={lang}><Calendar value="2026-12-01" min="2026-11-20" max="2026-12-20" onSelect={() => {}} /></LangProvider>);
+    expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    unmount();
+  }
 });

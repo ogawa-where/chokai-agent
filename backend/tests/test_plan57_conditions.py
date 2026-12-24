@@ -1,8 +1,9 @@
 """計画57：シートの組み直しを会話にも残す。"""
 import asyncio
 import json
-from pathlib import Path
 import re
+from datetime import date
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,7 +15,6 @@ from app.main import create_app
 from app.usecases.i18n import t
 from app.usecases.state_merge import split_state
 from tests.planning_fakes import NOW, fair, state
-from datetime import date
 
 DAY = date(2026, 10, 18)
 
@@ -22,7 +22,7 @@ DAY = date(2026, 10, 18)
 @pytest.fixture
 def api(monkeypatch):
     import app.routers.plan as router
-    import app.usecases.planning.engine as engine
+    import app.usecases.planning.run.engine as engine
     settings = get_settings()
     monkeypatch.setattr(settings, 'intake_questions', False)
     monkeypatch.setattr(settings, 'question_writer', False)
@@ -141,11 +141,13 @@ def test_intake_then_rebuild(api, monkeypatch):
 
 @pytest.mark.parametrize('text,lang', [('決めずに進めてください','ja'),('決めずに進める','ja'),('Skip this for now.','en')])
 def test_skip_reading_and_tap(api, text, lang):
-    from app.schemas.plan import PlanPayload, Question, QuestionOption, PlanAction
+    from app.schemas.plan import PlanAction, PlanPayload, Question, QuestionOption
+    from app.usecases import conversations, plan_action, snapshot_store
     from app.usecases.pending_reply import pending_answer
-    from app.usecases.plan_day import pending_intake_action, answer_pending_intake, PlanTurn
-    from app.usecases.planning.intake import skip_requested
-    from app.usecases import conversations
+    from app.usecases.planning.core.turn_args import PlanTurn
+    from app.usecases.planning.run.pending_answers import pending_intake_action
+    from app.usecases.planning.run.run_plan_day import answer_pending_intake
+    from app.usecases.planning.write.intake_cards import skip_requested
     client, repos, cid = api
     initial(api, lang)
     shown = PlanPayload(status='need_question', plan_state=state(DAY), question=Question(key='effort',text='歩くのはどのくらい？',options=[
@@ -158,7 +160,7 @@ def test_skip_reading_and_tap(api, text, lang):
     advanced = asyncio.run(answer_pending_intake(turn, get_settings()))
     assert advanced is not None and 'effort' in advanced.plan_state.asked
     user = next(iter(repos._users.values()))
-    asyncio.run(conversations._save_snapshot(repos,user.id,cid,shown,'chat',None,None))
+    asyncio.run(snapshot_store.save_snapshot(repos,user.id,cid,shown,'chat',None,None))
     answer = t('answer.skip',lang)
     result = client.post('/plan',json={'conversation_id':cid,'action':action.model_dump(),'answer':answer})
     assert result.status_code == 200
@@ -171,8 +173,8 @@ def test_skip_reading_and_tap(api, text, lang):
 
 @pytest.mark.parametrize('status', ['need_question','need_date','need_time','no_plan'])
 def test_rebuild_non_ok(api, monkeypatch, status):
-    from app.usecases import conversations
     from app.schemas.plan import PlanPayload, Question
+    from app.usecases import conversations, plan_action, snapshot_store
     client, repos, cid = api
     before = PlanPayload.model_validate(initial(api)['plan'])
     payload = before.model_copy(deep=True)
@@ -181,7 +183,7 @@ def test_rebuild_non_ok(api, monkeypatch, status):
     payload.question = Question(key='effort',text='どのくらい歩きますか？',options=[]) if status == 'need_question' else None
     async def build(*args, **kwargs):
         return payload
-    monkeypatch.setattr(conversations,'build_plan',build)
+    monkeypatch.setattr(plan_action,'build_plan',build)
     result = client.post('/plan',json={'conversation_id':cid,'action':{'kind':'set_condition','key':'effort','value':'hard'}})
     assert result.status_code == 200
     rows = asyncio.run(repos.list_messages(cid))
@@ -193,7 +195,7 @@ def test_rebuild_non_ok(api, monkeypatch, status):
 @pytest.mark.parametrize('note', [None, '', '体力を変えました（この日の地域の候補では、プランは変わりませんでした）'])
 def test_empty_or_unchanged_reply(note):
     from app.schemas.plan import PlanPayload
-    from app.usecases.planning.condition_request import condition_reply_text
+    from app.usecases.planning.write.condition_text import condition_reply_text
     before = PlanPayload(status='ok',plan_state=state(DAY))
     after = before.model_copy(deep=True)
     after.change_note = note
@@ -202,8 +204,8 @@ def test_empty_or_unchanged_reply(note):
 
 def test_change_reply_preserves_title_parentheses():
     from app.schemas.plan import PlanPayload
-    from app.usecases.planning.condition_request import condition_reply_text
-    from app.usecases.planning.engine import plan
+    from app.usecases.planning.run.engine import plan
+    from app.usecases.planning.write.condition_text import condition_reply_text
     before = plan(state(DAY),NOW,fair(DAY))
     after = before.model_copy(deep=True)
     after.slots[0].activity_id = 'changed'
@@ -255,9 +257,9 @@ def test_effort_hard_then_easy(api):
 
 
 def test_three_conditions_and_mixed_interest():
+    from app.catalog.activity_store import get_planning_data
     from app.schemas.plan import ConditionItem
-    from app.crud.activity_store import get_planning_data
-    from app.usecases.planning.condition_request import condition_request_text
+    from app.usecases.planning.write.condition_text import condition_request_text
     items = [ConditionItem(key=k,value=v) for k,v in [('effort','hard'),('party_size',3),('interest','onsen:neutral')]]
     assert condition_request_text(items,state(DAY),get_planning_data()) == '体力を「しっかり」、人数を3人にして、関心から「温泉・ひと休み」を外して組み直して'
     assert condition_request_text(items,state(DAY),get_planning_data(),'en') == 'Rebuild with activity level set to "Active", party size set to 3 and "Hot springs & rest" removed from interests.'
@@ -273,8 +275,9 @@ def test_three_conditions_and_mixed_interest():
 ])
 def test_named_effort_in_text_sets_effort(text, expected):
     """計画57：画面の体力の値を名指しした文は、LLM が体力を渡さなくても当てる。"""
-    from app.usecases.plan_day import PlanDayArgs, apply_args
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
+    from app.usecases.planning.apply.apply_args import apply_args
+    from app.usecases.planning.core.turn_args import PlanDayArgs
     st = state(DAY, effort='normal' if expected != 'normal' else 'hard')
     out = apply_args(PlanDayArgs(), st, text, NOW.date(), get_planning_data())
     assert out.state.conditions.effort.value == expected and out.changed
@@ -282,8 +285,9 @@ def test_named_effort_in_text_sets_effort(text, expected):
 
 @pytest.mark.parametrize('text', ['体力に自信がありません', 'How active is the hike?', '体力はどのくらい要りますか？'])
 def test_no_named_effort(text):
-    from app.usecases.plan_day import PlanDayArgs, apply_args
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
+    from app.usecases.planning.apply.apply_args import apply_args
+    from app.usecases.planning.core.turn_args import PlanDayArgs
     st = state(DAY, effort='normal')
     out = apply_args(PlanDayArgs(), st, text, NOW.date(), get_planning_data())
     assert out.state.conditions.effort.value == 'normal'
@@ -301,8 +305,9 @@ def test_no_named_effort(text):
 ])
 def test_typed_condition_change_says_why_kept(lang, note, text, expected):
     """計画57：文で条件を変えて体験が同じだったときも、そのままにした理由を言う。"""
-    from app.usecases.plan_day import _kept_reason
-    from app.schemas.plan import PlanPayload
     from types import SimpleNamespace
+
+    from app.schemas.plan import PlanPayload
+    from app.usecases.planning.write.answer_text import kept_reason
     p = SimpleNamespace(change_note=note)
-    assert _kept_reason(text, p, lang) == expected
+    assert kept_reason(text, p, lang) == expected

@@ -3,13 +3,19 @@ from datetime import date, datetime, timedelta
 
 import pytest
 
+from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanAction, PlanState
-from app.usecases.plan_day import PlanDayArgs, apply_args, resolve_date
-from app.usecases.planning.dates import (
-    JST, ambiguous_date_choices, date_choice_question, md_label, parse_date_text,
+from app.usecases.planning.apply.apply_args import apply_args
+from app.usecases.planning.core.dates import (
+    JST,
+    ambiguous_date_choices,
+    date_choice_question,
+    md_label,
+    parse_date_text,
 )
-from app.usecases.planning.engine import plan
-from app.crud.activity_store import get_planning_data
+from app.usecases.planning.core.turn_args import PlanDayArgs
+from app.usecases.planning.read.date_proposals import resolve_date
+from app.usecases.planning.run.engine import plan
 
 EN = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 JA = ("月", "火", "水", "木", "金", "土", "日")
@@ -75,7 +81,9 @@ def test_existing_plan_change_and_confirmation(lang, text, question):
 @pytest.mark.parametrize("with_args", [False, True])
 def test_chat_path_keeps_two_choices_and_one_line(intake, with_args):
     import asyncio
-    from app.usecases.plan_day import PlanTurn, run_plan_day
+
+    from app.usecases.planning.core.turn_args import PlanTurn
+    from app.usecases.planning.run.run_plan_day import run_plan_day
     from tests.planning_fakes import fair
 
     now = datetime(2026, 10, 26, 10, tzinfo=JST)
@@ -88,9 +96,15 @@ def test_chat_path_keeps_two_choices_and_one_line(intake, with_args):
                     user_text="Actually, let's make it next Saturday", now=now,
                     weather=fair(date(2026, 10, 31)), lang="en")
     result = asyncio.run(run_plan_day(PlanDayArgs(date_text="next Saturday" if with_args else None), turn))
-    assert result.status == "need_date"
-    assert result.notes == ["Do you mean Sat, Oct 31 or Sat, Nov 7?"]
-    assert [c.date for c in result.date_chips] == [date(2026, 10, 31), date(2026, 11, 7)]
+    if intake:  # 聞き取りの途中（まだプランが無い）は、従来どおり日付を聞く
+        assert result.status == "need_date"
+        assert result.notes == ["Do you mean Sat, Oct 31 or Sat, Nov 7?"]
+        assert [c.date for c in result.date_chips] == [date(2026, 10, 31), date(2026, 11, 7)]
+        return
+    # 表示中のプランがあるので、プランと日付はそのまま、二つの候補は問いとして出すだけ（clean/fix9a）
+    assert result.status == "ok" and result.date == date(2026, 10, 28)
+    assert result.change_note == "Do you mean Sat, Oct 31 or Sat, Nov 7?"
+    assert [o.action.value for o in result.question.options if o.action.kind == "set_condition"] == ["2026-10-31", "2026-11-07"]
 
 
 def test_text_confirmation_of_existing_date_clears_pending_choice():

@@ -5,12 +5,11 @@
 import json
 from pathlib import Path
 
-
 CLARIFICATIONS = {'それって何が変わるの？', 'どういう意味？', '雨が心配',
                   'What does that change?', 'What do you mean?', "I'm worried about rain"}
 
 
-def validate(path=Path(__file__).with_name('explore61.jsonl')):
+def validate(path=Path(__file__).with_name('explore61.jsonl')):  # noqa: B008 - 定義時に決まる定数パス
     cases = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
     assert len(cases) >= 78
     assert len({c['id'] for c in cases}) == len(cases)

@@ -9,9 +9,12 @@ from dataclasses import dataclass
 from typing import Literal
 
 from langchain_core.messages import HumanMessage, SystemMessage
+
 from app.schemas.plan import PlanPayload, QuestionCandidate
-from app.usecases.one_question import keep_first_question
+from app.usecases import llm_pool
+from app.usecases.chat_limit import llm_slot
 from app.usecases.i18n import t
+from app.usecases.one_question import keep_first_question
 
 _JA = re.compile(r'[\u3040-\u30ff\u3400-\u9fff]')
 _FORBIDDEN = re.compile(r'推定|推測|おそらく|多分|たぶん|と思われ|probably|I guess|I assume|presumably', re.I)
@@ -83,7 +86,7 @@ def _names(data):
                     values = value.values() if isinstance(value, dict) else [value]
                     result.extend(v for v in values if isinstance(v, str) and len(v) >= 3)
     if hasattr(data, 'areas'):
-        from app.usecases.planning.preferences import area_name
+        from app.usecases.planning.core.plan_context import area_name
         for area in data.areas:
             for lang in ('ja', 'en'):
                 name = area_name(data, area, lang)
@@ -157,20 +160,19 @@ async def choose_and_phrase(payload: PlanPayload, llm, lang: str, *, timeout: fl
         return fallback('timeout')
     except (ValueError, TypeError):
         return fallback('json')
-    except Exception:
+    except Exception:  # noqa: BLE001 - 質問文の生成に失敗したら定型文へ落とす
         return fallback('error')
 
 
 async def finalize_question(payload: PlanPayload, *, settings, lang, replan, llm=None):
     if not (payload.status == 'need_question' and payload.question_candidates and payload.question and payload.question.candidate_id):
         return payload, None
-    from app.usecases.planning import situational
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
+    from app.usecases.planning.write import situational
     candidates = payload.question_candidates
     current = next(c for c in candidates if c.id == payload.question.candidate_id)
     result = WriterResult(current.id, 'fallback', current.text, 'disabled')
     if settings.question_writer and llm is not None:
-        from app.usecases.chat_limit import llm_slot
         async with llm_slot():
             result = await choose_and_phrase(payload, llm, lang, timeout=settings.question_writer_timeout_s,
                                              temperature=settings.question_writer_temperature, data=get_planning_data(settings))
@@ -208,8 +210,7 @@ async def finalize_question(payload: PlanPayload, *, settings, lang, replan, llm
 
 
 async def write_question(payload, settings, lang, replan):
-    from app.usecases.chat_turn import build_writer_llm
-    llm = build_writer_llm(settings) if settings.question_writer and payload.question_candidates else None
+    llm = llm_pool.build_writer_llm(settings) if settings.question_writer and payload.question_candidates else None
     return (await finalize_question(payload, settings=settings, lang=lang, replan=replan, llm=llm))[0]
 
 

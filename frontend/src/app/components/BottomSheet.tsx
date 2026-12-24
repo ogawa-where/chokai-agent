@@ -21,6 +21,8 @@ export function BottomSheet({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   const id = useId();
   const { t } = useLang();
   useEffect(() => {
@@ -34,7 +36,7 @@ export function BottomSheet({
       if (!isTop()) return;
       if (event.key === "Escape") {
         event.preventDefault();
-        onClose();
+        closeRef.current();
       }
       if (event.key !== "Tab") return;
       const elements = Array.from(
@@ -80,7 +82,7 @@ export function BottomSheet({
       document.removeEventListener("focusin", focus);
       previous?.focus({ preventScroll: true });
     };
-  }, [open, onClose]);
+  }, [open]);
   if (!open) return null;
   return createPortal(
     <div
@@ -99,7 +101,7 @@ export function BottomSheet({
       >
         <div aria-hidden className="mx-auto mb-3 h-1 w-9 rounded-full bg-border" />
         <div className="mb-3 flex items-center justify-between">
-          <h2 id={id} className={`text-[20px] font-bold balanced-text${placeTitle ? " sheet-title-place" : ""}`}>
+          <h2 id={id} className={`text-[1.25rem] font-bold balanced-text${placeTitle ? " sheet-title-place" : ""}`}>
             {title}
           </h2>
           <button

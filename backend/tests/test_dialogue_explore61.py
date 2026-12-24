@@ -123,7 +123,7 @@ def test_invalid_tap(tap):
 @pytest.mark.parametrize('hold', [True, False])
 def test_runner_hold_and_tap(monkeypatch, hold):
     """hold 無しの既存自動応答、hold での停止、tap の送信と key 記録。"""
-    import app.crud.activity_store as store
+    import app.catalog.activity_store as store
     monkeypatch.setattr(store, 'get_planning_data', lambda: SimpleNamespace(activities={}))
     sent = []
     def handler(request):
@@ -193,7 +193,7 @@ def test_tap_answer_fallback(plan, expected):
 
 @pytest.mark.parametrize('available', [True, False])
 def test_until_key_and_mismatch_runner(monkeypatch, available):
-    import app.crud.activity_store as store
+    import app.catalog.activity_store as store
     monkeypatch.setattr(store, 'get_planning_data', lambda: SimpleNamespace(activities={}))
     calls = []
     def handler(request):
@@ -240,7 +240,7 @@ def test_rescore_does_not_invent_missing_tap_response():
 
 @pytest.mark.parametrize('tap', [{'key': 'wrong', 'option': 0}, {'option': 'missing'}])
 def test_runner_mismatch_continues_with_displayed_answer(monkeypatch, tap):
-    import app.crud.activity_store as store
+    import app.catalog.activity_store as store
     monkeypatch.setattr(store, 'get_planning_data', lambda: SimpleNamespace(activities={}))
     sent = []
     def handler(request):

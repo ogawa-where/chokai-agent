@@ -3,14 +3,17 @@ from datetime import datetime
 
 import pytest
 from langchain_core.messages import AIMessageChunk
+from planning_fakes import fair
 
+from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
 from app.schemas.plan import PlanPayload, PlanState
-from app.usecases import plan_day as p
 from app.usecases.chat_turn import stream_chat_turn
-from app.usecases.planning.dates import JST
-from app.usecases.planning.origin import origin_question
-from planning_fakes import fair
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.origin import origin_question
+from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+from app.usecases.planning.read.request_kind import wants_plan_first
+from app.usecases.planning.run.run_plan_day import answer_pending_intake, run_plan_day
 
 NOW = datetime(2026, 11, 6, 8, tzinfo=JST)
 SETTINGS = Settings(question_writer=False, answer_check_enabled=False)
@@ -19,8 +22,8 @@ SETTINGS = Settings(question_writer=False, answer_check_enabled=False)
 def turn_for(text, lang='ja'):
     state = PlanState(intake=True)
     shown = PlanPayload(status='need_question', plan_state=state,
-                        question=origin_question(state, p.get_planning_data(), lang))
-    return p.PlanTurn(plan_payload=shown, user_text=text, lang=lang, now=NOW,
+                        question=origin_question(state, get_planning_data(), lang))
+    return PlanTurn(plan_payload=shown, user_text=text, lang=lang, now=NOW,
                       weather=fair(NOW.date()))
 
 
@@ -38,7 +41,7 @@ async def test_question_answers_without_new_plan(lang, text, answer, prefix):
     class Graph:
         async def astream_events(self, *args, **kwargs):
             # A model may call plan_day during a factual question: it must stay read-only.
-            result = await p.run_plan_day(p.PlanDayArgs(), turn, SETTINGS)
+            result = await run_plan_day(PlanDayArgs(), turn, SETTINGS)
             assert result is turn.plan_payload
             yield {'event': 'on_chat_model_stream', 'run_id': 'answer',
                    'data': {'chunk': AIMessageChunk(content=answer)}}
@@ -54,13 +57,13 @@ async def test_question_answers_without_new_plan(lang, text, answer, prefix):
     assert not any(e['event'] == 'plan' for e in events)
     turn.user_text = '道の駅おおうち'
     turn.intake_question = False
-    assert await p.answer_pending_intake(turn, SETTINGS) is not None
+    assert await answer_pending_intake(turn, SETTINGS) is not None
 
 
 @pytest.mark.asyncio
 async def test_origin_answer_keeps_existing_path():
     turn = turn_for('道の駅おおうち')
-    payload = await p.answer_pending_intake(turn, SETTINGS)
+    payload = await answer_pending_intake(turn, SETTINGS)
     assert payload is not None
     assert payload.plan_state.origin is not None
     assert not turn.intake_question
@@ -69,7 +72,7 @@ async def test_origin_answer_keeps_existing_path():
 @pytest.mark.asyncio
 async def test_outside_refusal_has_priority():
     turn = turn_for('東京から出発できますか？')
-    payload = await p.answer_pending_intake(turn, SETTINGS)
+    payload = await answer_pending_intake(turn, SETTINGS)
     assert payload is not None
     assert payload.question.key == 'origin'
     assert not turn.intake_question
@@ -78,7 +81,7 @@ async def test_outside_refusal_has_priority():
 @pytest.mark.asyncio
 async def test_stop_has_priority():
     turn = turn_for('やめて進めて。自転車でも大丈夫？')
-    payload = await p.answer_pending_intake(turn, SETTINGS)
+    payload = await answer_pending_intake(turn, SETTINGS)
     assert payload is not None
     assert 'agentq_stop_requested' in payload.plan_state.asked
     assert not turn.intake_question
@@ -86,11 +89,11 @@ async def test_stop_has_priority():
 @pytest.mark.asyncio
 async def test_question_then_plan_starts_intake():
     text = 'じゃあ明日のプランを組んで'
-    assert p.wants_plan_first(text)
-    turn = p.PlanTurn(user_text=text, now=NOW, weather=fair(NOW.date()), intake_questions=True)
+    assert wants_plan_first(text)
+    turn = PlanTurn(user_text=text, now=NOW, weather=fair(NOW.date()), intake_questions=True)
     class Graph:
         async def astream_events(self, *args, **kwargs):
-            await p.run_plan_day(p.PlanDayArgs(date_text='明日'), turn, SETTINGS)
+            await run_plan_day(PlanDayArgs(date_text='明日'), turn, SETTINGS)
             yield {'event': 'on_chat_model_end', 'run_id': 'plan', 'data': {}}
     messages = [{'role': 'user', 'content': '丸池様ってどんなところ？'},
                 {'role': 'assistant', 'content': '湧水の池です。'},

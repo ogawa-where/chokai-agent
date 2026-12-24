@@ -1,6 +1,10 @@
 """体験ごとに1枚、Codex の image_gen で生成する（計画14）。出力: out/ACT-xxxx.png と out/manifest.json。"""
-import json, subprocess, sys, time, os
+import json
+import subprocess
+import sys
+import time
 from pathlib import Path
+
 ROOT = Path("/home/haruka/apps/chokai-agent/chokai_knowledge/data")
 D = Path(__file__).parent.parent / ".superpowers" / "images"
 OUT = D / "out"; OUT.mkdir(parents=True, exist_ok=True)

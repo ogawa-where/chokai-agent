@@ -1,19 +1,25 @@
 """第4周-B：出発地・受け入れ・種類・発話に基づく説明（ja/en）。"""
 import re
 from datetime import date
+
 import pytest
-from app.usecases import plan_day as p
-from app.usecases.i18n import t
-from app.usecases.planning.engine import plan
-from app.usecases.planning.edit_ops import ops_from_text, run_plan_edit
-from app.usecases.planning.followup import acceptance_edit_spec
-from test_plan52_edit_ops import turn
-from test_planning_edit_engine import D, NOW, setup, run
 from planning_fakes import fair
+from test_plan52_edit_ops import turn
+from test_planning_edit_engine import NOW, D, run, setup
+
+from app.usecases.i18n import t
+from app.usecases.planning.apply.apply_args import apply_args
+from app.usecases.planning.core.turn_args import InterestChange, PlanDayArgs
+from app.usecases.planning.read.area_mentions import area_mention
+from app.usecases.planning.read.edit_request import ops_from_text
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.run.plan_edit import run_plan_edit
+from app.usecases.planning.run.shown_plan_replies import acceptance_edit_spec
+
 
 @pytest.mark.parametrize('text', ['6時に鉾立から', 'from Hokodate', '酒田から飛島へ'])
 def test_origin_is_not_area(text):
-    assert p.area_mention(text, D, allow_origin=False) == ('tobishima' if '飛島へ' in text else None)
+    assert area_mention(text, D, allow_origin=False) == ('tobishima' if '飛島へ' in text else None)
 
 @pytest.mark.parametrize('lang', ['ja','en'])
 def test_closed_mountain_builds_elsewhere_with_explanation(lang):
@@ -51,7 +57,7 @@ def test_kind_already_last(lang,text):
 
 @pytest.mark.parametrize('lang', ['ja','en'])
 def test_profile_interests_not_claimed_as_spoken(lang):
-    from app.usecases.planning.experience import decide
+    from app.usecases.planning.write.experience import decide
     st=setup(540)
     decision=decide(st,NOW,fair(st.conditions.visit_date.value,now=NOW),D,lang,area=None,place_label=None)
     assert decision.question
@@ -67,10 +73,11 @@ def test_english_singular(key,kw):
 @pytest.mark.parametrize('lang,text', [('ja','それでいい'),('en','sounds good')])
 @pytest.mark.parametrize('detour',[False,True])
 async def test_keep_only_offer_acceptance(lang,text,detour):
-    from app.schemas.plan import Question, QuestionOption, PlanAction
-    from app.usecases.chat_turn import stream_chat_turn
+    from langchain_core.messages import AIMessage, HumanMessage
+
     from app.core.settings import Settings
-    from langchain_core.messages import HumanMessage, AIMessage
+    from app.schemas.plan import PlanAction, Question, QuestionOption
+    from app.usecases.chat_turn import stream_chat_turn
     shown=run(setup(),lang)
     shown.change_note='No change fits.' if lang=='en' else 'この直しは入りません。'
     shown.question=Question(kind='edit',key='edit',text=shown.change_note,options=[QuestionOption(label='このままで',action=PlanAction(kind='skip_question',key='edit'))])
@@ -85,7 +92,7 @@ async def test_keep_only_offer_acceptance(lang,text,detour):
 @pytest.mark.parametrize('lang,text', [('ja','おまかせ'),('en','up to you')])
 def test_delegation_cannot_invent_hiking_interest(lang,text):
     from app.schemas.plan import PlanState
-    applied=p.apply_args(p.PlanDayArgs(interest_changes=[p.InterestChange(tag='mountain', direction='like', strength='strong', evidence=text)]),PlanState(),text,NOW.date(),D,lang=lang)
+    applied=apply_args(PlanDayArgs(interest_changes=[InterestChange(tag='mountain', direction='like', strength='strong', evidence=text)]),PlanState(),text,NOW.date(),D,lang=lang)
     assert 'mountain' not in applied.state.interests
 
 @pytest.mark.asyncio

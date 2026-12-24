@@ -4,13 +4,15 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 // 条件は 1 行の要約で示し、押すと設定の一覧（縦の行）で直す（計画89。検索条件の要約バー→一覧の型）。
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getOrigins } from "../lib/route";
-import { useLang } from "../lib/i18n";
+import { useLang, type TKey } from "../lib/i18n";
 import { INTEREST_TAGS, dateLabel, interestLabel, type PlanAction, type PlanPayload } from "../lib/plan";
 import type { RouteSearch } from "../lib/useRouteSearch";
 import { BottomSheet } from "./BottomSheet";
 import { ConditionForm, type ConditionKind } from "./ConditionForm";
 
 export type Item = { key: string; value: string | number | boolean | string[] };
+// 人数の値の文（数だけ、または「4人」「4 people」「1 person」）。
+const PARTY_COUNT = /^\d+\s*(人|people|person)?$/i;
 const PARTY_KEYS = ["party_size", "youngest", "has_75plus", "wheelchair", "pets"];
 const GROUPS: { kind: ConditionKind; keys: string[] }[] = [
   { kind: "areas", keys: ["areas"] },
@@ -52,7 +54,7 @@ function useConditionValues(plan: PlanPayload, draft: Item[]) {
     }
     if (item.key === "visit_date") {
       const [y, m, d] = String(v).split("-").map(Number);
-      const wd = Number.isFinite(y) ? "日月火水木金土"[new Date(Date.UTC(y, m - 1, d)).getUTCDay()] : undefined;
+      const wd = Number.isFinite(y) ? "日月火水木金土"[new Date(Date.UTC(y!, m! - 1, d)).getUTCDay()] : undefined;
       return dateLabel({ date: String(v), weekday_ja: wd }) ?? String(v);
     }
     if (item.key === "start_time" || item.key === "end_time") return typeof v === "number" ? `${Math.floor(v / 60)}:${String(v % 60).padStart(2, "0")}` : t("conditions.sunset");
@@ -75,6 +77,11 @@ function useConditionValues(plan: PlanPayload, draft: Item[]) {
     if (!draft.some(i => i.key === "destination_same") && !pending && destination && origin && (destination.lat !== origin.lat || destination.lon !== origin.lon))
       return t("conditions.route_one_way", { a: start, b: placeName(destination) });
     return t(same ? "conditions.route_round" : "conditions.route_from", { v: start });
+  };
+  // 体力の値（easy・normal・hard）。draft で変えていればそちら
+  const effortValue = (): "easy" | "normal" | "hard" | null => {
+    const v = draft.find(i => i.key === "effort")?.value ?? plan.plan_state.conditions.effort?.value;
+    return v === "easy" || v === "normal" || v === "hard" ? v : null;
   };
   const valueOf = (kind: ConditionKind) => {
     const group = GROUPS.find(g => g.kind === kind)!;
@@ -100,8 +107,11 @@ function useConditionValues(plan: PlanPayload, draft: Item[]) {
         .map(a => ({ key: a.key, label: a.value_label })),
       ...pending.filter(i => !(i.key in FLAGS)).map(i => ({ key: i.key, label: draftLabel(i) })),
     ].sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key))
-      .map(a => lang === "en" && a.key === "party_size" && /^\d+$/.test(a.label)
-        ? `${a.label} ${a.label === "1" ? "person" : "people"}` : shortValue(a.key, a.label));
+      .map(a => a.key === "party_size" && PARTY_COUNT.test(a.label)
+        // サーバーは組んだときの言語で文を作る（「4人」「4 people」）。画面の言語を切り替えても語が混ざらないよう、数から画面の辞書で出す
+        ? (lang === "en" ? `${parseInt(a.label, 10)} ${parseInt(a.label, 10) === 1 ? "person" : "people"}` : t("conditions.people", { n: parseInt(a.label, 10) }))
+        : a.key === "effort" && effortValue() ? t(`conditions.${effortValue()}` as TKey)
+        : shortValue(a.key, a.label));
     if (kind === "party")
       labels.push(...(Object.keys(FLAGS) as (keyof typeof FLAGS)[])
         .filter(k => (draft.find(i => i.key === k)?.value ?? plan.plan_state.conditions[k]?.value) === true)
@@ -117,7 +127,7 @@ function useConditionValues(plan: PlanPayload, draft: Item[]) {
       origin ? t("conditions.summary_origin", { v: placeName(origin) }) : "",
       ((draft.find(i => i.key === "areas")?.value as string[] | undefined) ?? plan.plan_state.conditions.areas?.value ?? []).length ? valueOf("areas").value : "",
       valueOf("time").value,
-      valueOf("party").value.split(sep)[0],
+      valueOf("party").value.split(sep)[0]!,
       t(car ? "conditions.summary_car" : "conditions.summary_no_car"),
       effort ? t("conditions.summary_effort", { v: effort }) : "",
     ].filter(Boolean);
@@ -232,12 +242,12 @@ export function ConditionList({
         <ul className="condition-rows" data-testid="condition-list">
           {rows.map(kind => {
             const { pending, value } = valueOf(kind);
-            // 値の頭が項目名と同じなら省く（「車」の行に「車あり」→「あり」）。読み上げは元の値
+            // 値の頭が項目名と同じなら省く（「車」の行に「車あり」→「あり」）。読み上げは元の値。ただし出発・到着の英語は「Start & finish: …」が二重になるので省く
             const rest = value.startsWith(label(kind)) ? value.slice(label(kind).length).replace(/^[\s:：]+/, "") : "";
             const shown = rest || value || (kind === "origin" ? t("conditions.not_selected") : "—");
             return <li key={kind}>
               <button type="button" className="condition-row" data-kind={kind} disabled={disabled}
-                aria-label={`${label(kind)}：${value || shown}${pending.length ? t("conditions.pending_suffix") : ""}`}
+                aria-label={`${label(kind)}：${(kind === "origin" && rest) || value || shown}${pending.length ? t("conditions.pending_suffix") : ""}`}
                 onClick={() => {
                   if (kind === "origin" && onOpenRoute) { submitted.current = true; close(); onOpenRoute(action => { saveDraft(action); onResume?.(); }, draft); return; }
                   setView(kind);

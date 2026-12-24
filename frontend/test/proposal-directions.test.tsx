@@ -25,7 +25,7 @@ it("shows one direction per row and allows a free answer", () => {
   const button = screen.getByRole("button", { name: "もっとゆったり" });
   expect(button.parentElement).toHaveClass("flex-col");
   fireEvent.click(button);
-  expect(onAction).toHaveBeenCalledWith(question.options[0].action, "もっとゆったり");
+  expect(onAction).toHaveBeenCalledWith(question.options[0]!.action, "もっとゆったり");
   fireEvent.click(screen.getByRole("button", { name: "自由に書く" }));
   expect(onFreeAnswer).toHaveBeenCalledOnce();
 });
@@ -42,14 +42,14 @@ it("posts the direction and keeps the selected label in the conversation", async
   const postPlan = vi.fn().mockResolvedValue({ ...payload, status: "ok", question: null });
   render(<ChatScreen onSend={vi.fn()} loadLatest={async () => detail} postPlan={postPlan} />);
   fireEvent.click(await screen.findByRole("button", { name: "雨でも楽しめる" }));
-  await waitFor(() => expect(postPlan).toHaveBeenCalledWith(12, question.options[1].action, "雨でも楽しめる"));
+  await waitFor(() => expect(postPlan).toHaveBeenCalledWith(12, question.options[1]!.action, "雨でも楽しめる"));
   expect(screen.getAllByTestId("chat-message-user").at(-1)).toHaveTextContent("雨でも楽しめる");
 });
 
 it("uses the English labels as the answer and prevents clicks while disabled", () => {
   setCurrentLang("en");
   const onAction = vi.fn();
-  render(<QuestionCard question={{ ...question, text: "What kind of plan would you like?", options: [{ label: "More relaxed", action: question.options[0].action }] }} disabled onAction={onAction} />);
+  render(<QuestionCard question={{ ...question, text: "What kind of plan would you like?", options: [{ label: "More relaxed", action: question.options[0]!.action }] }} disabled onAction={onAction} />);
   fireEvent.click(screen.getByRole("button", { name: "More relaxed" }));
   expect(onAction).not.toHaveBeenCalled();
 });

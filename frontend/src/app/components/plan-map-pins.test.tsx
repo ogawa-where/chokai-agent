@@ -3,7 +3,8 @@ import path from "node:path";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import * as L from "leaflet";
-import PlanMap, { groupPixelPoints, pinName, type MapPoint } from "./PlanMap";
+import PlanMap from "./PlanMap";
+import { groupPixelPoints, pinName, type MapPoint } from "../lib/pinGroups";
 
 vi.mock("../lib/basemap", () => ({ webglAvailable: () => false }));
 vi.mock("../lib/mapAttribution", () => ({ installMapAttribution: () => () => {} }));
@@ -12,7 +13,7 @@ const points: MapPoint[] = [1, 2, 3].map((no) => ({
   no, lat: 39, lon: 140 + no * 0.01, title: `地点${no}`, label: "体験", lunch: no === 2,
 }));
 const project = (xs: number[]) => (p: { lon: number }) => ({
-  x: xs[points.findIndex((point) => point.lon === p.lon)], y: 0,
+  x: xs[points.findIndex((point) => point.lon === p.lon)]!, y: 0,
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -25,22 +26,20 @@ it("32px以内をまとめ、離れた札は残す", () => {
 it("3つの連鎖をまとめ、先頭の位置と全番号の名前、lunchを保つ", () => {
   const groups = groupPixelPoints([...points].reverse(), project([0, 25, 50]));
   expect(groups).toHaveLength(1);
-  expect(groups[0]).toMatchObject({ nos: [1, 2, 3], lat: points[0].lat, lon: points[0].lon, lunch: true });
-  expect(pinName(groups[0])).toBe("1 地点1、2 地点2、3 地点3");
+  expect(groups[0]).toMatchObject({ nos: [1, 2, 3], lat: points[0]!.lat, lon: points[0]!.lon, lunch: true });
+  expect(pinName(groups[0]!)).toBe("1 地点1、2 地点2、3 地点3");
 });
 
 it("同一座標のまとめを保ち、横長の札の幅も判定する", () => {
-  const near = { ...points[1], lon: points[0].lon };
-  const grouped = groupPixelPoints([points[0], near, points[2]], (p) => ({ x: p.lon === points[2].lon ? 35 : 0, y: 0 }));
-  expect(grouped[0].nos).toEqual([1, 2, 3]);
+  const near = { ...points[1]!, lon: points[0]!.lon };
+  const grouped = groupPixelPoints([points[0]!, near, points[2]!], (p) => ({ x: p.lon === points[2]!.lon ? 35 : 0, y: 0 }));
+  expect(grouped[0]!.nos).toEqual([1, 2, 3]);
 });
 
 it("実際のLeafletで全番号のtitle/aria、先頭の選択、強調とzoomend後の分離", () => {
   let scale = 1;
-  let map: L.Map | undefined;
   const original = L.Map.prototype.latLngToContainerPoint;
-  vi.spyOn(L.Map.prototype, "latLngToContainerPoint").mockImplementation(function (this: L.Map, value) {
-    map = this;
+  const spy = vi.spyOn(L.Map.prototype, "latLngToContainerPoint").mockImplementation(function (this: L.Map, value) {
     const coord = L.latLng(value);
     if (coord.lat === 39) return L.point((coord.lng - 140) * 1000 * scale, 0);
     return original.call(this, value);
@@ -58,20 +57,20 @@ it("実際のLeafletで全番号のtitle/aria、先頭の選択、強調とzoome
   fireEvent.keyDown(pin, { key: " " });
   expect(onSelect.mock.calls).toEqual([[1], [1], [1]]);
   scale = 10;
-  map!.fire("zoomend");
+  (spy.mock.contexts[spy.mock.contexts.length - 1] as L.Map).fire("zoomend");
   expect(container.querySelectorAll(".plan-pin")).toHaveLength(3);
   expect(container.querySelector(".is-active")).toHaveAttribute("aria-label", "2 地点2");
   scale = 1;
-  map!.fire("resize");
+  (spy.mock.contexts[spy.mock.contexts.length - 1] as L.Map).fire("resize");
   expect(container.querySelectorAll(".plan-pin")).toHaveLength(1);
 });
 
 
 it("同じ座標の2を縮尺16へ寄せ、番号だけ強調し、seqごとに再反応する", () => {
-  const same = [points[0], { ...points[1], lat: points[0].lat, lon: points[0].lon }];
+  const same = [points[0]!, { ...points[1]!, lat: points[0]!.lat, lon: points[0]!.lon }];
   const setView = vi.spyOn(L.Map.prototype, "setView");
   const { container, rerender } = render(<PlanMap points={same} showRoute={false} focus={{ no: 2, seq: 1 }} />);
-  expect(setView).toHaveBeenLastCalledWith([same[1].lat, same[1].lon], 16, expect.anything());
+  expect(setView).toHaveBeenLastCalledWith([same[1]!.lat, same[1]!.lon], 16, expect.anything());
   expect(container.querySelector(".plan-pin.is-active .is-selected")).toHaveTextContent("2");
   setView.mockClear();
   rerender(<PlanMap points={same} showRoute={false} focus={{ no: 2, seq: 2 }} />);
@@ -80,14 +79,14 @@ it("同じ座標の2を縮尺16へ寄せ、番号だけ強調し、seqごとに�
 });
 
 it("近接する別座標の2へ、分離する縮尺まで寄せる", () => {
-  const near = [points[0], { ...points[1], lon: points[0].lon + 0.001 }];
+  const near = [points[0]!, { ...points[1]!, lon: points[0]!.lon + 0.001 }];
   const setView = vi.spyOn(L.Map.prototype, "setView");
   vi.spyOn(L.Map.prototype, "project").mockImplementation(function (value, zoom) {
     const coord = L.latLng(value);
     return L.point((coord.lng - 140) * (zoom! >= 17 ? 40000 : 10000), 0);
   });
   render(<PlanMap points={near} showRoute={false} focus={{ no: 2, seq: 1 }} />);
-  expect(setView).toHaveBeenLastCalledWith([near[1].lat, near[1].lon], 17, expect.anything());
+  expect(setView).toHaveBeenLastCalledWith([near[1]!.lat, near[1]!.lon], 17, expect.anything());
 });
 
 
@@ -105,10 +104,8 @@ it("番号ピンの当たり判定を44px四方に広げ、重ねた札では隣
 // 2026-11-06 B9：まとめた札は番号ごとに Tab で止まり、Enter/Space で選べる。作り直してもフォーカスが残る。
 it("まとめた札は番号ごとに操作でき、縮尺の変更でフォーカスが同じ番号に残る", () => {
   let scale = 1;
-  let map: L.Map | undefined;
   const original = L.Map.prototype.latLngToContainerPoint;
-  vi.spyOn(L.Map.prototype, "latLngToContainerPoint").mockImplementation(function (this: L.Map, value) {
-    map = this;
+  const spy = vi.spyOn(L.Map.prototype, "latLngToContainerPoint").mockImplementation(function (this: L.Map, value) {
     const coord = L.latLng(value);
     if (coord.lat === 39) return L.point((coord.lng - 140) * 1000 * scale, 0);
     return original.call(this, value);
@@ -122,17 +119,17 @@ it("まとめた札は番号ごとに操作でき、縮尺の変更でフォー�
     expect(n).toHaveAttribute("role", "button");
   }
   expect(container.querySelector(".plan-pin")).not.toHaveAttribute("tabindex");
-  numbers[1].focus();
-  fireEvent.keyDown(numbers[1], { key: "Enter" });
-  fireEvent.keyDown(numbers[2], { key: " " });
+  numbers[1]!.focus();
+  fireEvent.keyDown(numbers[1]!, { key: "Enter" });
+  fireEvent.keyDown(numbers[2]!, { key: " " });
   expect(onSelect.mock.calls).toEqual([[2], [3]]);
   // ズームで作り直しても、フォーカスは同じ番号の札に戻る（離れて単独になった札はピン本体）。
   scale = 10;
-  numbers[1].focus();
-  act(() => { map!.fire("zoomend"); });
+  numbers[1]!.focus();
+  act(() => { (spy.mock.contexts[spy.mock.contexts.length - 1] as L.Map).fire("zoomend"); });
   expect(document.activeElement).toHaveAttribute("aria-label", "2 地点2");
   scale = 1;
-  act(() => { map!.fire("resize"); });
+  act(() => { (spy.mock.contexts[spy.mock.contexts.length - 1] as L.Map).fire("resize"); });
   expect(document.activeElement).toHaveAttribute("aria-label", "2 地点2");
   expect((document.activeElement as HTMLElement).dataset.no).toBe("2");
 });
@@ -174,7 +171,7 @@ it("出発地が範囲から外れているとき「出発地を含めて全体�
   render(<PlanMap points={points} origin={{ lat: 35, lon: 135 }} showRoute={false} />);
   fit.mockClear();
   fireEvent.click(screen.getByRole("button", { name: "出発地を含めて全体を表示" }));
-  const bounds = fit.mock.calls[0][0] as L.LatLngBounds;
+  const bounds = fit.mock.calls[0]![0] as L.LatLngBounds;
   expect(bounds.contains([35, 135])).toBe(true);
   expect(bounds.contains([39, 140.02])).toBe(true);
   expect(screen.queryByRole("button", { name: "出発地を含めて全体を表示" })).toBeNull();

@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, it } from "vitest";
 const src = path.resolve(__dirname, "../src");
@@ -22,7 +22,8 @@ it("会話と入力の読み幅を680pxに揃え、思考中に罫を付けな�
   const chat = readFileSync(path.join(src, "app/components/ChatScreen.tsx"), "utf8");
   expect(chat).not.toContain("720px");
   expect(chat.match(/max-w-\[680px\]/g)?.length).toBe(3);
-  expect(chat).toContain('<ToolTrace key={m.revealId} entries={i === messages.length ? toolTrace : m.toolTrace ?? []}');
+  const list = readFileSync(path.join(src, "app/components/chat/MessageList.tsx"), "utf8");
+  expect(list).toContain('<ToolTrace key={m.revealId} entries={i === messages.length ? toolTrace : m.toolTrace ?? []}');
   expect(chat).not.toMatch(/ThinkingDots|chat-state-dot|chat-turn-divider|chat.send_label/);
   expect(rule(plan, ".chat-thinking")).toContain("border: 0");
   expect(readFileSync(path.join(src, "app/lib/i18n.ts"), "utf8")).not.toContain("chat.send_label");
@@ -40,7 +41,7 @@ it("条件は丸チップ、行程の補助情報は14pxで示す", () => {
   expect(rule(plan, ".condition-pill")).toContain("border-radius: 9999px");
   expect(plan).not.toContain(".condition-estimated");
   const notes = rule(plan, ".itinerary-range, .itinerary-reason, .free-note");
-  expect(notes).toContain("font-size: 14px");
+  expect(notes).toContain("font-size: 0.875rem");
   expect(notes).toContain("font-weight: 500");
   expect(rule(plan, ".itinerary-range")).toContain("color: var(--muted-foreground)");
   expect(plan).toContain(".itinerary-reason { color: var(--body); }");
@@ -48,7 +49,7 @@ it("条件は丸チップ、行程の補助情報は14pxで示す", () => {
 });
 
 it("考えた内容は小さい見出しと縦線の散文で開閉する", () => {
-  expect(rule(thought, ".chat-thought")).toContain("font-size: 14px");
+  expect(rule(thought, ".chat-thought")).toContain("font-size: 0.875rem");
   expect(rule(thought, ".chat-thought summary")).toContain("cursor: pointer");
   for (const declaration of ["border-left: 2px solid var(--border)", "padding-left: 12px"]) expect(rule(thought, ".chat-thought p")).toContain(declaration);
 });

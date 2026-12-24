@@ -5,7 +5,7 @@ DB は使わない：MemoryRepos を set_repos で差す。TestClient をコン�
 """
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,7 +14,7 @@ from app.core.startup import set_repos
 from app.crud.repos_memory import MemoryRepos
 from app.main import create_app
 from app.routers import _deps
-from app.usecases import accounts
+from app.usecases import accounts, user_preferences
 
 
 @pytest.fixture
@@ -38,14 +38,14 @@ def _session_cookie_header(res) -> str:
 
 def _register(client, name: str = "はるか") -> dict:
     res = client.post("/auth/register", json={"display_name": name})
-    assert res.status_code == 200, res.text
+    assert res.status_code == 201, res.text
     return res.json()
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("variant", ["ｔａｒｏ", "TARO", "  taro  "])
 async def test_duplicate_name_key(repos, variant):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     await accounts.register(repos, "Taro", "ja", now)
     with pytest.raises(ValueError):
         await accounts.register(repos, variant, "ja", now)
@@ -53,7 +53,7 @@ async def test_duplicate_name_key(repos, variant):
 
 @pytest.mark.asyncio
 async def test_name_login_normalization_and_legacy_fallback(repos):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     user, _ = await accounts.register(repos, "  Taro   山田  ", "ja", now)
     assert user.login_id == "taro 山田"
     assert user.display_name == "Taro   山田"
@@ -70,7 +70,7 @@ async def test_name_login_normalization_and_legacy_fallback(repos):
 
 def test_register_returns_login_id_and_httponly_cookie(client, repos):
     res = client.post("/auth/register", json={"display_name": "はるか"})
-    assert res.status_code == 200
+    assert res.status_code == 201
     body = res.json()
     assert body["display_name"] == "はるか"
     assert body["login_id"] == "はるか"
@@ -119,7 +119,7 @@ def test_me_with_cookie_returns_user(client):
 def test_logout_revokes_the_same_cookie(client, repos):
     _register(client)
     token = client.cookies.get("session")
-    assert client.post("/auth/logout").status_code == 200
+    assert client.post("/auth/logout").status_code == 204
     # ブラウザが Cookie を消さなくても、同じトークンは使えない（サーバ側で revoked_at を立てる）
     other = TestClient(client.app, cookies={"session": token})
     assert other.get("/auth/me").status_code == 401
@@ -127,7 +127,7 @@ def test_logout_revokes_the_same_cookie(client, repos):
 
 @pytest.mark.asyncio
 async def test_logout_sets_revoked_at(repos):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     _, token = await accounts.register(repos, "はるか", "ja", now)
     await accounts.logout(repos, token, now)
     assert (await repos.get_session(token)).revoked_at is not None
@@ -137,14 +137,14 @@ async def test_logout_sets_revoked_at(repos):
 def test_expired_session_is_401(client, monkeypatch):
     _register(client)
     assert client.get("/auth/me").status_code == 200
-    later = datetime.now(timezone.utc) + timedelta(days=8)
+    later = datetime.now(UTC) + timedelta(days=8)
     monkeypatch.setattr(_deps, "utcnow", lambda: later)
     assert client.get("/auth/me").status_code == 401
 
 
 @pytest.mark.asyncio
 async def test_resolve_session_boundaries(repos):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     user, token = await accounts.register(repos, "はるか", "ja", now)
     assert (await accounts.resolve_session(repos, token, now)).id == user.id
     edge = now + accounts.SESSION_TTL
@@ -172,9 +172,9 @@ def test_cookie_is_secure_when_cookie_secure(client, monkeypatch):
 @pytest.mark.asyncio
 async def test_set_onboarding_interests_observes_selected_tags(repos):
     user = await repos.create_user("AAAAAAAA", "はるか", "ja")
-    assert await accounts.get_preferences(repos, user.id) == {}
-    await accounts.set_onboarding_interests(repos, user.id, ["water", "onsen"])
-    prefs = await accounts.get_preferences(repos, user.id)
+    assert await user_preferences.get_preferences(repos, user.id) == {}
+    await user_preferences.set_onboarding_interests(repos, user.id, ["water", "onsen"])
+    prefs = await user_preferences.get_preferences(repos, user.id)
     for tag in ("water", "onsen"):
         assert prefs["interests"][tag]["n"] == 1.0
         assert prefs["interests"][tag]["mean"] == 2.0
@@ -190,9 +190,9 @@ async def test_set_onboarding_interests_keeps_existing_preferences(repos):
     await repos.set_preferences(user.id, {
         "interests": {"mountain": {"mean": -1.0, "n": 1.0, "status": "confirmed", "avoid": True}},
         "dismissed": [{"id": "a1", "reason": "visited"}], "prompted_avoid": ["snow"]})
-    await accounts.set_onboarding_interests(repos, user.id, ["water"])
-    prefs = await accounts.get_preferences(repos, user.id)
-    assert prefs["interests"]["mountain"] == {"mean": -1.0, "n": 1.0, "status": "confirmed", "avoid": True, "evidence": None}  # evidence は計画15で足した項目
+    await user_preferences.set_onboarding_interests(repos, user.id, ["water"])
+    prefs = await user_preferences.get_preferences(repos, user.id)
+    assert prefs["interests"]["mountain"] == {"mean": -1.0, "n": 1.0, "status": "confirmed", "avoid": True}  # 変えていない項目は保存のまま（書き直さない）
     assert prefs["interests"]["water"]["mean"] == 2.0
     assert prefs["dismissed"] == [{"id": "a1", "reason": "visited"}]
     assert prefs["prompted_avoid"] == ["snow"]
@@ -210,7 +210,7 @@ async def test_put_interests_with_login_is_204_and_saved(client, repos):
     assert res.status_code == 204
     assert res.content == b""
     user = await repos.get_user_by_login(login_id)
-    prefs = await accounts.get_preferences(repos, user.id)
+    prefs = await user_preferences.get_preferences(repos, user.id)
     assert set(prefs["interests"]) == {"water", "onsen"}
     assert prefs["interests"]["water"] == {"mean": 2.0, "n": 1.0, "status": "inferred", "avoid": False, "evidence": None, "registered": True}
 
@@ -228,19 +228,20 @@ def test_put_interests_rejects_unknown_tag(client):
 async def test_name_auth_router_direct(repos, lang, taken, missing):
     """HTTPの境界を直接呼ぶ。TestClientやASGIスレッドは使わない。"""
     from fastapi import HTTPException, Request, Response
+
     from app.routers import accounts as router
     from app.schemas.accounts import LoginRequest, RegisterRequest
 
     request = Request({"type": "http", "headers": [], "client": ("127.0.0.1", 1234)})
     response = Response()
-    registered = await router.register(RegisterRequest(display_name=" Taro  山田 "), response, lang)
+    registered = await router.register(RegisterRequest(display_name=" Taro  山田 "), response, request, lang)
     assert registered.login_id == "taro 山田"
     assert registered.display_name == "Taro  山田"
     assert "HttpOnly" in response.headers["set-cookie"]
     for name in ("ｔａｒｏ　山田", " TARO   山田 "):
         response = Response()
         with pytest.raises(HTTPException) as exc:
-            await router.register(RegisterRequest(display_name=name), response, lang)
+            await router.register(RegisterRequest(display_name=name), response, request, lang)
         assert exc.value.status_code == 409
         assert exc.value.detail == taken
         assert "set-cookie" not in response.headers
@@ -259,6 +260,7 @@ async def test_name_auth_router_direct(repos, lang, taken, missing):
 
 def test_name_request_validation():
     from pydantic import ValidationError
+
     from app.schemas.accounts import LoginRequest, RegisterRequest
 
     # NFKCで展開され、入力40文字以内でもキーは64文字を超えうる。

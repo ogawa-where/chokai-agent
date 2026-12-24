@@ -70,8 +70,8 @@ async def test_queue_events_update_and_close(monkeypatch):
 
 
 def test_pool_capacity(monkeypatch):
-    from app.usecases.llm_pool import pool
     from app.usecases import llm_profile
+    from app.usecases.llm_pool import pool
     monkeypatch.setattr(llm_profile.state, 'active', 'detailed', raising=False)
     monkeypatch.setattr('app.usecases.llm_pool.active_profile', lambda s: ('detailed', s.vllm_base_url, s.vllm_model))
     monkeypatch.setattr(pool, 'healthy', {})
@@ -87,10 +87,11 @@ def test_pool_capacity(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_plan_admits_only_at_llm_boundary(monkeypatch):
-    from app.routers import plan
-    from app.usecases.chat_limit import llm_slot
-    from app.schemas.plan import PlanRequest
     from types import SimpleNamespace
+
+    from app.routers import plan
+    from app.schemas.plan import PlanRequest
+    from app.usecases.chat_limit import llm_slot
     limiter = ChatLimiter(1)
     first = await limiter.acquire(1)
     monkeypatch.setattr(plan, 'configured_limiter', lambda s: limiter)
@@ -114,9 +115,10 @@ async def test_plan_admits_only_at_llm_boundary(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_plan_sse_queue_and_disconnect(monkeypatch):
+    from types import SimpleNamespace
+
     from app.routers import plan
     from app.usecases.chat_limit import llm_slot
-    from types import SimpleNamespace
     limiter = ChatLimiter(1)
     first = await limiter.acquire(1)
     monkeypatch.setattr(plan, 'configured_limiter', lambda s: limiter)
@@ -139,8 +141,9 @@ async def test_plan_sse_queue_and_disconnect(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_chat_queue_handoff(monkeypatch):
-    from app.routers import chat
     from types import SimpleNamespace
+
+    from app.routers import chat
     limiter = ChatLimiter(1)
     first = await limiter.acquire(1)
     waiting = limiter.reserve(2)
@@ -156,4 +159,42 @@ async def test_chat_queue_handoff(monkeypatch):
     assert '"position": null' in await anext(stream)
     assert await anext(stream) == 'generated'
     await stream.aclose()
+    assert not limiter.users
+
+
+@pytest.mark.asyncio
+async def test_queue_positions_follow_the_line_and_stop_when_admitted():
+    """/chat と /plan が共有する待ち方：位置が変わるたびに返し、枠が取れたら終わる（枠は解放しない）。"""
+    limiter = ChatLimiter(1)
+    first = await limiter.acquire(1)
+    second = limiter.reserve(2)
+    third = limiter.reserve(3)
+    positions = []
+
+    async def watch():
+        async for position in third.queue_positions():
+            positions.append(position)
+
+    task = asyncio.create_task(watch())
+    await asyncio.sleep(0)
+    assert positions == [2]
+    second.release()
+    await asyncio.sleep(0)
+    assert positions == [2, 1]
+    first.release()
+    await task
+    assert positions == [2, 1] and third.active and not third.released
+    third.release()
+
+
+@pytest.mark.asyncio
+async def test_queue_positions_raise_capacity_after_the_deadline():
+    limiter = ChatLimiter(1, timeout=0.01)
+    first = await limiter.acquire(1)
+    lease = limiter.reserve(2)
+    with pytest.raises(ChatCapacity):
+        async for _ in lease.queue_positions():
+            pass
+    lease.release()
+    first.release()
     assert not limiter.users

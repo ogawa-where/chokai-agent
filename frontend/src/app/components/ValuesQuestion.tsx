@@ -37,7 +37,7 @@ export function ValuesQuestion({ question, disabled, onAction, onFreeAnswer }: {
     <div className="mt-3 flex flex-wrap gap-2">
       <button type="button" className="plan-chip values-done" disabled={disabled || chosen.length === 0}
         onClick={() => onAction({ kind: "set_condition", key: "values", value: chosen.map(option => option.value_id).join(",") },
-          t(chosen.length === 1 ? "values.answer_one" : "values.answer_two", { a: chosen[0].label, b: chosen[1]?.label ?? "" }))}>
+          t(chosen.length === 1 ? "values.answer_one" : "values.answer_two", { a: chosen[0]!.label, b: chosen[1]?.label ?? "" }))}>
         {t("values.done")}
       </button>
       {question.options.filter(option => !option.value_id && "value" in option.action && option.action.value === "omakase").map((option, index) => <button key={index} type="button" className="plan-chip is-ghost" disabled={disabled}

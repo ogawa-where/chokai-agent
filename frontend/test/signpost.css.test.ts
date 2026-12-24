@@ -13,7 +13,7 @@ const rule = (css: string, selector: string) => {
 
 it("注意行には左の色線を付けず、案の比較差分だけで使う", () => {
   const stripes = [...plan.matchAll(/([^{}]+)\{[^{}]*border-left:\s*3px[^{}]*\}/g)];
-  expect(stripes.map(m => m[1].replace(/\/\*[\s\S]*?\*\//g, "").trim())).toEqual([".proposal-comparison .proposal-line", ".proposal-comparison .proposal-changed"]);
+  expect(stripes.map(m => m[1]!.replace(/\/\*[\s\S]*?\*\//g, "").trim())).toEqual([".proposal-comparison .proposal-line", ".proposal-comparison .proposal-changed"]);
   expect(plan).not.toContain('data-slot="lunch"');
   expect(rule(plan, ".slot-layout, .summary-row")).toContain("grid-template-columns: 3.5em minmax(0, 1fr)");
 });
@@ -28,9 +28,9 @@ it("体験は丸いカード、移動は素の行で示す", () => {
 });
 
 it("時刻は16pxの太い等幅数字、地図ピンは丸い札を重ねる", () => {
-  for (const value of ["width: 3.5em", "font-size: 16px", "font-weight: 700", "font-variant-numeric: tabular-nums", "color: var(--foreground)"])
+  for (const value of ["width: 3.5em", "font-size: 1rem", "font-weight: 700", "font-variant-numeric: tabular-nums", "color: var(--foreground)"])
     expect(rule(plan, ".slot-time")).toContain(value);
-  for (const value of ["width: 24px", "height: 24px", "border-radius: 9999px", "font-size: 14px", "font-weight: 700", "font-variant-numeric: tabular-nums", "color: var(--accent-soft-foreground)"])
+  for (const value of ["width: 24px", "height: 24px", "border-radius: 9999px", "font-size: 0.875rem", "font-weight: 700", "font-variant-numeric: tabular-nums", "color: var(--accent-soft-foreground)"])
     expect(rule(plan, ".summary-no, .slot-no")).toContain(value);
   for (const value of ["width: var(--pin-size)", "border-radius: 9999px", "background: var(--pin-fill)", "border: 2px solid var(--pin-border)"])
     expect(rule(plan, ".plan-pin-number")).toContain(value);
@@ -40,7 +40,7 @@ it("時刻は16pxの太い等幅数字、地図ピンは丸い札を重ねる", 
 it("要約は20pxの白いカード、開く操作は44pxの丸い主ボタン", () => {
   const summary = rule(plan, ".summary-card");
   for (const value of ["background: var(--card)", "border-radius: 20px", "border: 1px solid var(--border-soft)", "box-shadow: var(--shadow-card)", "padding: 16px"]) expect(summary).toContain(value);
-  for (const value of ["min-height: 44px", "font-size: 16px", "border: 1px solid var(--primary)", "background: var(--primary)", "border-radius: 9999px", "color: var(--primary-foreground)"])
+  for (const value of ["min-height: 44px", "font-size: 1rem", "border: 1px solid var(--primary)", "background: var(--primary)", "border-radius: 9999px", "color: var(--primary-foreground)"])
     expect(rule(plan, ".summary-open")).toContain(value);
 });
 
@@ -64,7 +64,7 @@ it("明暗とも自由時間の注記は箱も下線もない14pxの補助文字
     rule(read("styles/theme.css"), ".dark .free-note"),
   ]) {
     for (const value of [
-      "background: transparent", "border: none", "padding: 0;", "font-size: 14px",
+      "background: transparent", "border: none", "padding: 0;", "font-size: 0.875rem",
       "color: var(--muted-foreground)",
     ]) expect(note).toContain(value);
     expect(note).not.toMatch(/border-radius|text-decoration|text-underline/);
@@ -83,7 +83,7 @@ it("行程の題は語のまとまりで折り返し、既存のtext-wrapを保�
 it("要約番号は淡い緑の丸い札", () => {
   expect(rule(plan, ".summary-no, .slot-no")).toContain("background: var(--accent-soft)");
   expect(rule(plan, ".summary-no, .slot-no")).toContain("display: inline-flex");
-  expect(rule(plan, ".summary-row .slot-time")).toContain("font-size: 15px");
+  expect(rule(plan, ".summary-row .slot-time")).toContain("font-size: 0.9375rem");
 });
 
 it("ズームは枠なしの縦並びと44px・四隅12pxのボタンにする", () => {
@@ -97,12 +97,12 @@ it("ズームは枠なしの縦並びと44px・四隅12pxのボタンにする",
     for (const value of ["border: none;", "background: none;", "padding: 0;", "overflow: visible;", "box-shadow: none;", "display: flex;", "flex-direction: column;", "gap: 4px;"])
       expect(block(selector)).toContain(value);
     for (const suffix of [" a,", " a:first-child,", " a:last-child"]) {
-      for (const value of ["width: 44px;", "height: 44px;", "line-height: 44px;", "border-radius: 12px;", "border: 1px solid var(--input-border);", "background: var(--card);", "color: var(--foreground);", "font-size: 20px;"])
+      for (const value of ["width: 44px;", "height: 44px;", "line-height: 44px;", "border-radius: 12px;", "border: 1px solid var(--input-border);", "background: var(--card);", "color: var(--foreground);", "font-size: 1.25rem;"])
         expect(block(selector + suffix)).toContain(value);
     }
     expect(block(selector + " a.leaflet-disabled")).toContain("color: var(--muted-foreground);");
   }
-  expect(plan.indexOf(selectors[0])).toBeLessThan(plan.indexOf("@layer"));
+  expect(plan.indexOf(selectors[0]!)).toBeLessThan(plan.indexOf("@layer"));
   const focus = rule(plan, ".composer:has(:focus-visible)");
   expect(focus).toContain("outline: 2px solid var(--ring);");
   expect(focus).toContain("outline-offset: 2px;");

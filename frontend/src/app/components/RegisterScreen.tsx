@@ -5,6 +5,7 @@
 // 送信中はボタンを無効にし、2回押しても2ユーザー作らない（計画2 Review Focus 5）。
 import { useRef, useState } from "react";
 
+import { ApiError } from "../lib/api";
 import { authErrorMessage, register, type User } from "../lib/auth";
 import { useLang } from "../lib/i18n";
 
@@ -19,6 +20,8 @@ export function RegisterScreen({
 }) {
   const { t } = useLang();
   const [name, setName] = useState("");
+  const [passwordRequired, setPasswordRequired] = useState(false);
+  const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // state の更新は次の描画まで見えないので、同じ tick の2回目のクリックは ref で止める。
@@ -33,9 +36,11 @@ export function RegisterScreen({
     setPending(true);
     setError(null);
     try {
-      const user = await register(trimmed);
+      const user = await register(trimmed, passwordRequired ? password : undefined);
       onRegistered(user);
     } catch (e) {
+      // 管理者の呼び名は合言葉が要る。ログイン画面と同じく、サーバに言われてから欄を出す。
+      if (e instanceof ApiError && e.code === "password_required") setPasswordRequired(true);
       setError(authErrorMessage(e));
     } finally {
       inFlight.current = false;
@@ -52,35 +57,40 @@ export function RegisterScreen({
           void submit();
         }}
       >
-        <h1 className="text-foreground font-bold" style={{ fontSize: "24px" }}>
+        <h1 className="text-foreground font-bold" style={{ fontSize: "1.5rem" }}>
           {t("register.title")}
         </h1>
-        <p className="text-muted-foreground leading-[1.8]" style={{ fontSize: "14px" }}>
+        <p className="text-muted-foreground leading-[1.8]" style={{ fontSize: "0.875rem" }}>
           {t("register.lead")}
         </p>
         <label className="flex flex-col gap-2">
-          <span className="text-foreground" style={{ fontSize: "14px" }}>
+          <span className="text-foreground" style={{ fontSize: "0.875rem" }}>
             {t("register.name")}
           </span>
           <input
             type="text"
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => { setName(e.target.value); setPasswordRequired(false); setPassword(""); setError(null); }}
             disabled={pending}
             maxLength={MAX_NAME}
             autoComplete="nickname"
             className="input-pill disabled:opacity-60"
-            style={{ fontSize: "16px" }}
+            style={{ fontSize: "1rem" }}
           />
         </label>
-        <p className="text-muted-foreground" style={{ fontSize: "14px" }}>
+        {passwordRequired && <label className="flex flex-col gap-2">
+          <span className="text-foreground" style={{ fontSize: "0.875rem" }}>{t("login.password")}</span>
+          <input type="password" autoComplete="current-password" autoFocus value={password}
+            onChange={(e) => setPassword(e.target.value)} disabled={pending} className="input-pill min-h-11" />
+        </label>}
+        <p className="text-muted-foreground" style={{ fontSize: "0.875rem" }}>
           {t("register.help")}
         </p>
-        <p className="text-muted-foreground" style={{ fontSize: "14px" }}>
+        <p className="text-muted-foreground" style={{ fontSize: "0.875rem" }}>
           {t("register.research")}
         </p>
         {error && (
-          <p role="alert" className="text-destructive" style={{ fontSize: "14px" }}>
+          <p role="alert" className="text-destructive" style={{ fontSize: "0.875rem" }}>
             {error}
           </p>
         )}
@@ -88,7 +98,7 @@ export function RegisterScreen({
           type="submit"
           disabled={pending || !valid}
           className="min-h-11 rounded-full bg-primary text-primary-foreground px-4 py-3 disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
-          style={{ fontSize: "16px" }}
+          style={{ fontSize: "1rem" }}
         >
           <span role={pending ? "status" : undefined}>{t(pending ? "register.pending" : "register.submit")}</span>
         </button>
@@ -99,7 +109,7 @@ export function RegisterScreen({
             onLogin();
           }}
           className="plan-chip self-center inline-flex items-center px-4"
-          style={{ fontSize: "14px", minHeight: "44px" }}
+          style={{ fontSize: "0.875rem", minHeight: "44px" }}
         >
           {t("register.to_login")}
         </a>

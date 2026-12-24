@@ -1,3 +1,4 @@
+import { getChatInput, getChatSend } from "./helpers/chat";
 import { configure } from "@testing-library/react";
 configure({ asyncUtilTimeout: 5000 });
 import { waitFor, act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
@@ -20,13 +21,13 @@ it("paces only live responses with an 800ms beat and at most 1200ms of text", ()
   expect(result.current.done).toBe(true);
   rerender({ request: { text: "長い文".repeat(300) } });
   expect(result.current.phase).toBe("beat");
-  act(() => vi.advanceTimersByTime(799));
+  void act(() => vi.advanceTimersByTime(799));
   expect(result.current.text).toBe("");
-  act(() => vi.advanceTimersByTime(1));
+  void act(() => vi.advanceTimersByTime(1));
   expect(result.current.phase).toBe("text");
-  act(() => vi.advanceTimersByTime(1160));
+  void act(() => vi.advanceTimersByTime(1160));
   expect(result.current.done).toBe(false);
-  act(() => vi.advanceTimersByTime(40));
+  void act(() => vi.advanceTimersByTime(40));
   expect(result.current.done).toBe(true);
 });
 it("shows reduced motion immediately", () => {
@@ -59,9 +60,9 @@ it.each([QuestionCard, ExperienceOptions])("uses option answer with a legacy lab
   ] };
   render(<Component question={question} disabled={false} onAction={onAction} />);
   fireEvent.click(screen.getByRole("button", { name: "Two" }));
-  expect(onAction).toHaveBeenLastCalledWith(question.options[0].action, "Two adults");
+  expect(onAction).toHaveBeenLastCalledWith(question.options[0]!.action, "Two adults");
   fireEvent.click(screen.getByRole("button", { name: "One" }));
-  expect(onAction).toHaveBeenLastCalledWith(question.options[1].action, "One");
+  expect(onAction).toHaveBeenLastCalledWith(question.options[1]!.action, "One");
 });
 it("restores a condition question once, immediately, without plan controls or undo", async () => {
   const text = "何人で行きますか？";
@@ -100,12 +101,12 @@ it("keeps live questions, answers and the first plan reply in chronological orde
   expect(screen.getByTestId("chat-thinking-line")).toHaveTextContent("ご要望を読んでいます…");
   expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(1);
   expect(screen.queryByRole("button", { name: "決めずに進める" })).toBeNull();
-  act(() => vi.advanceTimersByTime(3400));
+  void act(() => vi.advanceTimersByTime(3400));
   expect(screen.getByTestId("chat-thought").tagName).toBe("DETAILS");
   expect(screen.queryByTestId("chat-thinking-line")).toBeNull();
   expect(screen.getByTestId("chat-thought-text")).toHaveTextContent("次に伺うことを決めました");
   expect(screen.getByRole("button", { name: "決めずに進める" })).toBeEnabled();
-  act(() => vi.advanceTimersByTime(500));
+  void act(() => vi.advanceTimersByTime(500));
   expect(screen.getAllByText(second.question!.text)).toHaveLength(1);
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "決めずに進める" })); });
   expect(screen.queryByText(final.reply_message!)).toBeNull();
@@ -113,11 +114,11 @@ it("keeps live questions, answers and the first plan reply in chronological orde
   expect(screen.getByTestId("chat-thinking")).toBeInTheDocument();
   expect(screen.getAllByTestId("chat-thinking-line").at(-1)).toHaveTextContent("ご要望を読んでいます…");
   // 2026-11-05：段は 0.8 秒ずつ。段が多いときは最後の 3 段だけを 1 行から積み上げる
-  act(() => vi.advanceTimersByTime(800));
+  void act(() => vi.advanceTimersByTime(800));
   expect(screen.getAllByTestId("chat-thinking-line").length).toBeGreaterThanOrEqual(1);
-  act(() => vi.advanceTimersByTime(1000));
+  void act(() => vi.advanceTimersByTime(1000));
   expect(screen.queryByTestId("plan-summary")).toBeNull();
-  act(() => vi.advanceTimersByTime(4000));
+  void act(() => vi.advanceTimersByTime(4000));
   const animatedRows = screen.getByTestId("plan-summary").querySelectorAll(".plan-row-in");
   expect(animatedRows.length).toBeGreaterThan(1);
   expect((animatedRows[0] as HTMLElement).style.getPropertyValue("--i")).toBe("0");
@@ -134,7 +135,7 @@ it.each(["need_date", "need_time"] as const)("hides undo for %s even if an older
   const plan = { ...fixture, status, notes: ["Please tell me when."], slots: [], can_undo: true } as PlanPayload;
   render(<ChatScreen onSend={vi.fn()} loadLatest={async () => ({
     conversation: { id: 12, title: "Trip", started_at: "", last_at: "" }, plan, snapshot_id: 1,
-    messages: [{ id: 1, role: "assistant", content: plan.notes[0], meta: { plan: true }, created_at: "" }],
+    messages: [{ id: 1, role: "assistant", content: plan.notes[0]!, meta: { plan: true }, created_at: "" }],
   })} />);
   await screen.findByTestId("inline-answer");
   expect(screen.queryByTestId("plan-undo")).toBeNull();
@@ -157,8 +158,8 @@ it("typed condition answers keep a single question and stream the next question 
     messages: [{ id: 1, role: "assistant", content: text, meta: { plan: true }, created_at: "" }],
   })} />);
   await screen.findByTestId("chat-question");
-  fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "車で行きます" } });
-  fireEvent.click(screen.getByTestId("chat-send"));
+  fireEvent.change(getChatInput(), { target: { value: "車で行きます" } });
+  fireEvent.click(getChatSend());
   await screen.findByText(nextText);
   expect(screen.getAllByText(text)).toHaveLength(1);
   expect(screen.getAllByText(nextText)).toHaveLength(1);
@@ -208,14 +209,14 @@ it.each(["need_question", "need_experience", "need_date", "need_time", "day_over
       const view = render(<ChatScreen onSend={onSend} loadLatest={load(restored)} />);
       await screen.findByTestId("chat-plan-block");
       if (!restored) {
-        fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "希望？？" } });
-        fireEvent.click(screen.getByTestId("chat-send"));
+        fireEvent.change(getChatInput(), { target: { value: "希望？？" } });
+        fireEvent.click(getChatSend());
       }
       const latest = await screen.findByText(reply);
       await waitFor(() => expect(screen.queryByTestId("chat-thinking")).toBeNull());
       const blocks = screen.getAllByTestId("chat-plan-block");
       expect(blocks).toHaveLength(1);
-      expect(latest.compareDocumentPosition(blocks[0]) & (status === "ok" ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
+      expect(latest.compareDocumentPosition(blocks[0]!) & (status === "ok" ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
       const cardId = status === "need_experience" ? "experience-options" : status === "need_date" || status === "need_time" ? "inline-answer" : "chat-question";
       if (status === "ok") {
         expect(screen.getByTestId("plan-summary")).toBeInTheDocument();
@@ -223,7 +224,7 @@ it.each(["need_question", "need_experience", "need_date", "need_time", "day_over
       } else if (status !== "day_over") {
         const cards = screen.getAllByTestId(cardId);
         expect(cards).toHaveLength(1);
-        expect(latest.compareDocumentPosition(cards[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(latest.compareDocumentPosition(cards[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       }
       view.unmount();
     }

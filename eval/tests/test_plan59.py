@@ -1,15 +1,16 @@
 """Plan 59 regression predicates and POST /plan answer normalization."""
-from pathlib import Path
 import asyncio
 import json
 import sys
+from pathlib import Path
 from types import SimpleNamespace
+
 import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from eval.dialogue.predicates import check
-from eval.dialogue_runner import load_cases, normalize
-from eval.dialogue.predicates import evaluate
 from eval import dialogue_runner
+from eval.dialogue.predicates import check, evaluate
+from eval.dialogue_runner import load_cases, normalize
 
 
 def plan(*activities):
@@ -76,7 +77,7 @@ def test_plan59_cases():
 
 def test_run_case_missing_experience_can_write_transcript(monkeypatch, tmp_path):
     """A free-text auto-answer must not insert its containing record as prev_plan."""
-    from app.crud import activity_store
+    from app.catalog import activity_store
 
     monkeypatch.setattr(activity_store, 'get_planning_data',
                         lambda: SimpleNamespace(activities={}))

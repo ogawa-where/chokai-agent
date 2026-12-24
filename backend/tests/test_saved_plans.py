@@ -8,20 +8,21 @@ undo は PlanAction.kind="undo"。会話の snapshot 列の「1つ前」の stat
 from __future__ import annotations
 
 import asyncio
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
 
+from app.catalog.activity_store import get_planning_data
 from app.core.startup import set_repos
-from app.crud.activity_store import get_planning_data
 from app.crud.repos_memory import MemoryRepos
 from app.main import create_app
 from app.routers import chat as chat_router
 from app.schemas.plan import PlanAction, PlanPayload
-from app.usecases import conversations, saved_plans
-from app.usecases.planning.engine import attach_dismissed, plan
-from app.usecases.planning.preferences import ActionError, apply_action
+from app.usecases import conversations, plan_action, saved_plans, snapshot_store
+from app.usecases.planning.apply.preferences import ActionError, apply_action
+from app.usecases.planning.apply.restore import attach_dismissed
+from app.usecases.planning.run.engine import plan
 from tests.planning_fakes import NOW, fair, rain, state
 
 DAY = date(2026, 10, 18)
@@ -56,7 +57,7 @@ def weather(monkeypatch):
     async def fake_build_plan(st, action=None, *, now=None, settings=None, lang="ja"):
         return attach_dismissed(plan(st, NOW, box["w"], action, data=data), data)
 
-    monkeypatch.setattr(conversations, "build_plan", fake_build_plan)
+    monkeypatch.setattr(plan_action, "build_plan", fake_build_plan)
     return box
 
 
@@ -73,7 +74,7 @@ def chat_plan(monkeypatch, client, weather):
                                          "context_chars_used": 0}}
 
     monkeypatch.setattr(chat_router, "stream_chat_turn", fake_stream)
-    assert client.post("/auth/register", json={"display_name": "はるか"}).status_code == 200
+    assert client.post("/auth/register", json={"display_name": "はるか"}).status_code == 201
     res = client.post("/chat", json={"message": "10月18日に"})
     assert res.status_code == 200
     return int(res.headers["x-conversation-id"])
@@ -178,14 +179,14 @@ def test_undo_on_the_first_snapshot_is_422_and_changes_nothing(client, repos, ch
 
 
 def test_undo_without_any_snapshot_is_422(client, repos, weather):
-    assert client.post("/auth/register", json={"display_name": "はるか"}).status_code == 200
+    assert client.post("/auth/register", json={"display_name": "はるか"}).status_code == 201
     conv_id = client.post("/conversations").json()["conversation"]["id"]
     assert _post(client, conv_id, UNDO).status_code == 422
     assert _snaps(repos, conv_id) == []
 
 
 def test_apply_action_rejects_undo():
-    """undo は usecase（conversations.apply_plan_action）で先に捌く。apply_action まで来たら不正。"""
+    """undo は usecase（plan_action.apply_plan_action）で先に捌く。apply_action まで来たら不正。"""
     with pytest.raises(ActionError):
         apply_action(state(DAY), PlanAction(kind="undo"), today=DAY, data=get_planning_data(),
                      current_area=None, current_slots={})
@@ -212,6 +213,15 @@ def test_can_undo_follows_the_history(client, repos, chat_plan):
 def test_chat_plan_event_carries_can_undo(client, repos, chat_plan, monkeypatch, weather):
     """/chat のプランも can_undo を付けて流す（2つ目のプランなら戻せる）。"""
     conv_id = chat_plan
+    data = get_planning_data()
+
+    async def later_plan(messages, **kwargs):  # 2つ目は出発を10時にした別のプラン（同じプランの一巡は取り消しの1手にならない。fix11）
+        payload = attach_dismissed(plan(state(DAY, start_time=600), NOW, weather["w"], data=data), data)
+        yield {"event": "plan", "data": payload.model_dump(mode="json")}
+        yield {"event": "token", "data": {"text": "はい"}}
+        yield {"event": "done", "data": {"finish_reason": "stop", "citations": [], "tool_calls": 1, "context_chars_used": 0}}
+
+    monkeypatch.setattr(chat_router, "stream_chat_turn", later_plan)
     res = client.post("/chat", json={"conversation_id": conv_id, "message": "もう一度"})
     assert res.status_code == 200
     block = next(b for b in res.text.split("\n\n") if b.startswith("event: plan"))
@@ -233,18 +243,19 @@ def test_undo_notes_a_weather_update(client, repos, chat_plan, weather):
 def test_previous_state_skips_undo_rows(repos):
     """previous_state は (state, snapshot_id)。undo の行は undo_of の1つ前と同じものとして数える。"""
     async def go():
-        conv = await repos.create_conversation(1, "t")
-        p = PlanPayload(status="ok", plan_state=state(DAY))
-        d = p.model_dump(mode="json")
-        a = await repos.add_snapshot(conv.id, d, {"tag": "a"}, None, "chat", None)
-        assert await conversations.previous_state(repos, conv.id) is None
-        b = await repos.add_snapshot(conv.id, d, {"tag": "b"}, None, "plan", None)
-        got = await conversations.previous_state(repos, conv.id)
+        user = await repos.create_user("prev-state", "A", "ja")
+        conv = await repos.create_conversation(user.id, "t")
+        # 行ごとに違うプラン（日付が違う）。同じプランの行は「変えていない一巡」として数えない（fix11）
+        da, db, dc = (PlanPayload(status="ok", plan_state=state(DAY + timedelta(days=n))).model_dump(mode="json") for n in range(3))
+        a = await repos.add_snapshot(conv.id, da, {"tag": "a"}, None, "chat", None)
+        assert await snapshot_store.previous_state(repos, conv.id) is None
+        b = await repos.add_snapshot(conv.id, db, {"tag": "b"}, None, "plan", None)
+        got = await snapshot_store.previous_state(repos, conv.id)
         assert got is not None and got[1] == a.id
-        u = await repos.add_snapshot(conv.id, d, {"tag": "a"}, None, "undo", b.id)
-        assert await conversations.previous_state(repos, conv.id) is None
-        c = await repos.add_snapshot(conv.id, d, {"tag": "c"}, None, "plan", None)
-        got = await conversations.previous_state(repos, conv.id)
+        u = await repos.add_snapshot(conv.id, da, {"tag": "a"}, None, "undo", b.id)
+        assert await snapshot_store.previous_state(repos, conv.id) is None
+        c = await repos.add_snapshot(conv.id, dc, {"tag": "c"}, None, "plan", None)
+        got = await snapshot_store.previous_state(repos, conv.id)
         assert got is not None and got[1] == a.id  # u は a と同じもの（b を戻した）
         assert c.seq == 4
     run(go())
@@ -252,7 +263,6 @@ def test_previous_state_skips_undo_rows(repos):
 
 # === 登録 API（§5.1 C、§4.3 二重登録） =================================================
 
-from app.usecases import saved_plans  # noqa: E402
 
 
 def _save(client, conv_id, snapshot_id):
@@ -466,7 +476,7 @@ def test_other_users_plans_and_snapshots_are_404(client, repos, chat_plan):
     saved_id = _save(client, conv_id, first.id).json()["id"]
     # 別の利用者に切り替える
     client.cookies.clear()
-    assert client.post("/auth/register", json={"display_name": "別の人"}).status_code == 200
+    assert client.post("/auth/register", json={"display_name": "別の人"}).status_code == 201
     assert client.get(f"/plans/saved/{saved_id}").status_code == 404
     assert client.delete(f"/plans/saved/{saved_id}").status_code == 404
     assert client.get("/plans/saved").json() == []
@@ -492,13 +502,15 @@ def test_written_payloads_carry_their_snapshot_id(client, repos, chat_plan):
 
 def test_previous_state_skips_need_date_between_ok_rows(repos):
     async def go():
-        conv = await repos.create_conversation(1, "t")
+        user = await repos.create_user("prev-state", "A", "ja")
+        conv = await repos.create_conversation(user.id, "t")
         ok = PlanPayload(status="ok", plan_state=state(DAY)).model_dump(mode="json")
         pending = PlanPayload(status="need_date", plan_state=state(None)).model_dump(mode="json")
         first = await repos.add_snapshot(conv.id, ok, {"tag": "first"}, None, "chat", None)
         await repos.add_snapshot(conv.id, pending, {"tag": "question"}, None, "chat", None)
-        await repos.add_snapshot(conv.id, ok, {"tag": "second"}, None, "plan", None)
-        assert await conversations.previous_state(repos, conv.id) == (ok["plan_state"], first.id)
+        second = PlanPayload(status="ok", plan_state=state(DAY + timedelta(days=1))).model_dump(mode="json")
+        await repos.add_snapshot(conv.id, second, {"tag": "second"}, None, "plan", None)
+        assert await snapshot_store.previous_state(repos, conv.id) == (ok["plan_state"], first.id)
     run(go())
 
 
@@ -506,6 +518,7 @@ def test_previous_state_skips_need_date_between_ok_rows(repos):
 async def test_saved_view_repairs_legacy_lunch_numbers():
     from types import SimpleNamespace
     from unittest.mock import AsyncMock
+
     from app.usecases.saved_plans import _view
     payload = plan(state(DAY), NOW, fair(DAY), data=get_planning_data()).model_dump(mode="json")
     activity = next(s for s in payload["slots"] if s["kind"] == "activity")

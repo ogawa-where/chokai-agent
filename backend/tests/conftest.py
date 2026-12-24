@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 import pytest_asyncio
 
+from app.catalog.knowledge_store import KnowledgeStore
 from app.core.settings import get_settings
-from app.crud.knowledge_store import KnowledgeStore
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 EVAL_SET = REPO_ROOT / "eval" / "retrieval_eval_set.jsonl"
@@ -72,7 +72,7 @@ def _db_skip_reason() -> str:
     try:
         asyncio.run(probe())
         _db_unreachable = ""
-    except Exception as e:  # 接続できない理由は問わず skip
+    except Exception as e:  # noqa: BLE001 - 接続できない理由は問わず skip
         _db_unreachable = f"{DB_URL_ENV} に接続できない: {e!r}"
     return _db_unreachable
 
@@ -83,6 +83,8 @@ def pytest_collection_modifyitems(config, items):
         return
     reason = _db_skip_reason()
     if reason:
+        if os.environ.get("REQUIRE_DB") == "1":
+            raise pytest.UsageError(reason)
         for it in db_items:
             it.add_marker(pytest.mark.skip(reason=reason))
 
@@ -177,6 +179,7 @@ def title_llm_offline(monkeypatch):
 def intent_llm_offline(monkeypatch):
     """収集時に作られた Settings が有効でも、意図判定は外部へ接続しない。"""
     from types import SimpleNamespace
+
     from app.usecases import intent_router
 
     class OfflineIntent:
@@ -184,3 +187,13 @@ def intent_llm_offline(monkeypatch):
             return SimpleNamespace(content='')
 
     monkeypatch.setattr(intent_router, 'build_intent_llm', lambda settings: OfflineIntent())
+
+
+@pytest.fixture(autouse=True)
+def health_probe_cache_clean():
+    """/health の vLLM 確認の使い回し（数秒）が、試験の間で残らないようにする。"""
+    from app.routers import health
+
+    health.reset_probe_cache()
+    yield
+    health.reset_probe_cache()

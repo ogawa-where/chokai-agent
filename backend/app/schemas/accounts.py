@@ -7,19 +7,24 @@ from __future__ import annotations
 import unicodedata
 from typing import Literal
 
-from pydantic import AliasChoices, BaseModel, Field, field_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
+
+from app.schemas.limits import Utf8Str, ensure_utf8
 
 
 class RegisterRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     display_name: str = Field(min_length=1, max_length=40)
+    password: Utf8Str | None = None  # 管理者の呼び名のときだけ要る合言葉（login と同じ扱い）
 
     @field_validator("display_name", mode="before")
     @classmethod
-    def clean_name(cls, value):
+    def clean_name(cls, value: object) -> object:
         """空白を除き、保存できない文字は入口で拒否する。"""
         if isinstance(value, str):
             if "\x00" in value:
                 raise ValueError("NUL is not allowed")
+            ensure_utf8(value)
             value = value.strip()
             key = " ".join(unicodedata.normalize("NFKC", value).split()).casefold()
             if not key or len(key) > 64:
@@ -36,8 +41,8 @@ class RegisterResponse(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    password: str | None = None
-    name: str = Field(validation_alias=AliasChoices("name", "login_id"), min_length=1)
+    password: Utf8Str | None = None
+    name: Utf8Str = Field(validation_alias=AliasChoices("name", "login_id"), min_length=1)
 
     @field_validator("name")
     @classmethod
@@ -57,5 +62,7 @@ class MeResponse(BaseModel):
 
 class LangRequest(BaseModel):
     """PUT /auth/lang の本文。コードが書く文（プラン・注記・見出し）の言語（設計書 2026-10-17 §7）。"""
+
+    model_config = ConfigDict(extra="forbid")
 
     lang: Literal["ja", "en"]

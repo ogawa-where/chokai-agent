@@ -18,7 +18,7 @@ it("三つのCSSに旧い暗色を残さない", () => {
 });
 
 it("シートとプランの題に明朝を使わない", () => {
-  const rules = [...plan.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(m => /sheet-title-place|\.plan-title/.test(m[1]));
+  const rules = [...plan.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(m => /sheet-title-place|\.plan-title/.test(m[1]!));
   expect(rules.length).toBeGreaterThan(0);
   for (const rule of rules) expect(rule[2]).not.toMatch(/font-family:[^;]*(?:font-serif|\bserif\b|Mincho)/i);
 });
@@ -53,7 +53,7 @@ it("日付と関心は共通の選択ボタン、選択は面・罫・太字で�
 });
 
 it("シートの題は20px、登録プランは16pxのカード", () => {
-  expect(block(plan, ".forest-sheet h2")).toContain("font-size: 20px");
+  expect(block(plan, ".forest-sheet h2")).toContain("font-size: 1.25rem");
   const saved = block(plan, '[data-testid="saved-row"]');
   for (const declaration of ["border: 1px solid var(--border-soft)", "background: var(--card)", "border-radius: 16px", "padding: 16px", "margin-bottom: 10px"]) expect(saved).toContain(declaration);
 });
@@ -68,5 +68,5 @@ it("認証と導入は主ボタンを各画面一つにする", () => {
 
 it("外部リンクは緑の下線と44pxの操作領域を持つ", () => {
   const link = block(plan, ".plan-link");
-  for (const declaration of ["color: var(--primary)", "text-decoration: underline", "min-height: 44px", "font-size: 16px"]) expect(link).toContain(declaration);
+  for (const declaration of ["color: var(--primary)", "text-decoration: underline", "min-height: 44px", "font-size: 1rem"]) expect(link).toContain(declaration);
 });

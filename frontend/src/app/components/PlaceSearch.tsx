@@ -123,7 +123,7 @@ export function PlaceSearch({
           </button>
         ))}
       </div>
-      {(status || selected) && <p role="status" style={{ fontSize: "14px" }}>{status || selected}</p>}
+      {(status || selected) && <p role="status" style={{ fontSize: "0.875rem" }}>{status || selected}</p>}
     </div>
   );
 }

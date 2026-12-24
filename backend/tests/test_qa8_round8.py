@@ -1,12 +1,16 @@
 from unittest.mock import Mock
+
 import pytest
-from app.usecases.question_intent import question_not_plan
-from app.usecases.chat_turn import stream_chat_turn
-from app.core.settings import Settings
-from app.crud.activity_store import get_planning_data
-from app.usecases.travel_estimate import known_route_answer
-from app.usecases.planning.edit_ops import ops_from_text, run_plan_edit
 from test_plan52_edit_ops import turn
+
+from app.catalog.activity_store import get_planning_data
+from app.core.settings import Settings
+from app.usecases.chat_turn import stream_chat_turn
+from app.usecases.planning.read.edit_request import ops_from_text
+from app.usecases.planning.run.plan_edit import run_plan_edit
+from app.usecases.question_intent import question_not_plan
+from app.usecases.travel_estimate import known_route_answer
+
 
 @pytest.mark.parametrize('text', ['日帰り温泉はどこがいい？', '滝はどれがいい？', '湿原はどこ？', '食事は何がいい？'])
 def test_category_boundary(text):
@@ -15,7 +19,7 @@ def test_category_boundary(text):
 @pytest.mark.parametrize('text', ['全部屋内にできる？', '雨でも楽しめる条件にして', '屋外を減らして'])
 @pytest.mark.asyncio
 async def test_rain_edit_no_llm(monkeypatch, text):
-    monkeypatch.setattr('app.usecases.chat_turn.build_llm', Mock(side_effect=AssertionError('LLM must not invent itinerary')))
+    monkeypatch.setattr('app.usecases.chat_turn.llm_factory.build_llm', Mock(side_effect=AssertionError('LLM must not invent itinerary')))
     t = turn(text=text)
     events = [e async for e in stream_chat_turn([{'role':'user','content':text}], plan_turn=t, settings=Settings(osrm_enabled=False))]
     assert 'plan' in [e['event'] for e in events]
@@ -23,7 +27,7 @@ async def test_rain_edit_no_llm(monkeypatch, text):
 
 @pytest.mark.asyncio
 async def test_concern_and_onsen_no_llm(monkeypatch):
-    monkeypatch.setattr('app.usecases.chat_turn.build_llm', Mock(side_effect=AssertionError('LLM forbidden')))
+    monkeypatch.setattr('app.usecases.chat_turn.llm_factory.build_llm', Mock(side_effect=AssertionError('LLM forbidden')))
     for text in ['これ雨だったら困るなあ', '日帰り温泉はどこがいい？']:
         t = turn(text=text)
         events = [e async for e in stream_chat_turn([{'role':'user','content':text}], plan_turn=t, settings=Settings(osrm_enabled=False))]
@@ -50,7 +54,7 @@ def test_route():
 @pytest.mark.parametrize('text', ['お昼は軽めでいい', 'お昼はさっと済ませたい', '軽食でいい'])
 @pytest.mark.asyncio
 async def test_light_stream_no_llm(monkeypatch, text):
-    monkeypatch.setattr('app.usecases.chat_turn.build_llm', Mock(side_effect=AssertionError('LLM forbidden')))
+    monkeypatch.setattr('app.usecases.chat_turn.llm_factory.build_llm', Mock(side_effect=AssertionError('LLM forbidden')))
     t = turn(text=text)
     events = [e async for e in stream_chat_turn([{'role':'user','content':text}], plan_turn=t, settings=Settings(osrm_enabled=False))]
     assert [e['event'] for e in events] == ['plan', 'token', 'done']

@@ -1,18 +1,20 @@
 """全角のピリオド・カンマ（．，）で書かれた発話も、句点・読点と同じに読む。"""
 import asyncio
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
 
 import pytest
+import test_plan52_edit_ops as edit_tests
+from planning_fakes import fair
+from test_destination import DAY, NOW, D, plan, ready
+from test_planning_edit_engine import run, setup
 
 from app.crud.repos_memory import MemoryRepos
-from app.usecases import conversations
-from app.usecases.plan_day import PlanTurn, PlanDayArgs, run_plan_day, normalize_punctuation, is_question
-from app.usecases.planning.edit_ops import ops_from_text
-from app.usecases.planning.origin import destination_phrase, stated_destination, stated_origin
-from planning_fakes import fair
-from test_destination import D, DAY, NOW, ready, plan
-from test_planning_edit_engine import setup, run
-import test_plan52_edit_ops as edit_tests
+from app.usecases import conversations, turn_prep
+from app.usecases.planning.core.origin import destination_phrase, stated_destination, stated_origin
+from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn, normalize_punctuation
+from app.usecases.planning.read.edit_request import ops_from_text
+from app.usecases.planning.read.request_kind import is_question
+from app.usecases.planning.run.run_plan_day import run_plan_day
 
 
 @pytest.mark.parametrize('text', ['到着を羽後本荘駅にしてください．', '到着を由利本荘駅にしたいです．'])
@@ -49,13 +51,16 @@ def test_departure_statement_sets_no_area(text, mark):
     shown = plan(ready(), NOW, fair(DAY), data=D)
     result = _turn(shown, text + mark)
     assert result.plan_state.conditions.areas.value == []
-    assert _stops(result) == _stops(shown)
+    if text.startswith('象潟駅'):
+        assert _stops(result) == _stops(shown)
+    else:  # 出発地が遠い羽後本荘駅になれば、時間が合う立ち寄りは変わる（fix13a 以前は「出発を羽後本荘駅」が範囲外の出発地と誤って断られ、行程が変わらなかった）
+        assert result.plan_state.origin is not None and result.plan_state.origin.ref == 'ORG-0023'
 
 
 @pytest.mark.parametrize('mark', ['。', '．'])
 @pytest.mark.parametrize('text', ['本荘のあたりで回りたい', '由利本荘で組んでください'])
 def test_area_sentences_still_set_area(text, mark):
-    from app.usecases.plan_day import area_mentions
+    from app.usecases.planning.read.area_mentions import area_mentions
     assert area_mentions(PlanTurn(user_text=text + mark).user_text, D)
     fresh = asyncio.run(run_plan_day(PlanDayArgs(), PlanTurn(user_text=text + mark, now=NOW, weather=fair(DAY))))
     assert 'honjo_yurihara' in fresh.plan_state.conditions.areas.value
@@ -104,7 +109,7 @@ def test_stored_message_stays_raw():
         repos = MemoryRepos()
         user = await repos.create_user('punct', '試験', 'ja')
         raw = '到着を羽後本荘駅にしてください．'
-        prep = await conversations.prepare_turn(repos, user, None, raw, datetime.now(timezone.utc))
+        prep = await turn_prep.prepare_turn(repos, user, None, raw, datetime.now(UTC))
         saved = await repos.list_messages(prep.conversation.id)
         assert saved[-1].content == raw
     asyncio.run(go())

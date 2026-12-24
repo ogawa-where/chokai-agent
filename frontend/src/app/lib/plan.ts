@@ -1,3 +1,4 @@
+import { parseFrame, readSSEFrames } from "./sse";
 import { chatErrorText, type Highlight } from "./chat-stream";
 import { deviceHere } from "./geo";
 export interface PlanTraceRow { key: string }
@@ -7,7 +8,7 @@ export interface PlanTraceRow { key: string }
 // 型は backend/app/schemas/plan.py の写し。PlanState はサーバが会話のスナップショット
 // として持ち、/plan には会話の id だけを送る（spec 2026-10-17-field-experiment-design.md §4）。
 // 文言（注意・理由・変化の1行）はサーバの定型文をそのまま出す。ここで言い換えない。
-import { ApiError, API_BASE, detailMessage, safeJson } from "./api";
+import { ApiError, DisplayError, API_BASE, detailMessage, safeJson } from "./api";
 import { AuthError } from "./auth";
 import { getLang, t, type Lang, type TKey } from "./i18n";
 
@@ -122,7 +123,8 @@ export type PlanAction =
   | { kind: "set_condition"; key: string; value: string | number | boolean | string[] }
   // 設計書 2026-10-20 計画11：複数の条件を一度に更新する。
   | { kind: "set_conditions"; items: { key: string; value: string | number | boolean | string[] }[] }
-  | { kind: "skip_question"; key: "edit" | "start_time" | "party" | "youngest" | "has_car" | "effort" | "interest" | "values" }
+  // key は backend の PlanAction.skip_question が受ける一覧（schemas/plan.py）と同じ。問いの option の action はサーバが作るので、全部が来うる。
+  | { kind: "skip_question"; key: "edit" | "origin" | "start_time" | "party" | "party_size" | "youngest" | "has_car" | "effort" | "interest" | "values" | "rain" | "peak" | "booking" | "bear" | "walk" | "repeat" }
   | { kind: "recompute" }
   /** 外した体験を候補に戻す（「外した体験」の一覧の「戻す」）。 */
   | { kind: "restore"; activity_id: string }
@@ -280,7 +282,7 @@ export interface QuestionOption {
 }
 
 export interface Question {
-  kind?: "edit" | "condition" | "experience" | "interest" | "values";
+  kind?: "edit" | "condition" | "experience" | "interest" | "values" | "lunch";
   max_choices?: number | null;
   key: string;
   text: string;
@@ -293,6 +295,8 @@ export interface PlanPayload {
   areas?: { id: string; name: string }[];
   proposal_no?: number;
   proposal_note?: string;
+  /** 直しの結果の記録。changed が偽なら、プランは変わっていない（確認・聞き返し・変更なし）。 */
+  edit_result?: { changed?: boolean } | null;
   undo_proposal_no?: number | null;
   thought?: string | null;
   elapsed_ms?: number | null;
@@ -384,6 +388,11 @@ export interface RouteOrigin {
   kind: string;
 }
 
+function isPlanResponse(value: unknown): value is PlanResponse {
+  const plan = (value as { plan?: unknown } | null | undefined)?.plan;
+  return typeof plan === "object" && plan !== null;
+}
+
 export interface PlanResponse {
   thought?: string | null;
   elapsed_ms?: number | null;
@@ -430,37 +439,27 @@ export async function postPlan(
   if (resp.status === 401) throw new AuthError();
   let payload: unknown;
   if (resp.ok && resp.headers.get("content-type")?.includes("text/event-stream") && resp.body) {
-    const reader = resp.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = "";
     const consume = (frame: string) => {
-      const name = frame.split(/\r?\n/).find(line => line.startsWith("event:"))?.slice(6).trim();
-      const data = frame.split(/\r?\n/).find(line => line.startsWith("data:"))?.slice(5);
+      const { name, data } = parseFrame(frame);
       if (!data) return;
-      const value = JSON.parse(data);
+      let value: { position?: unknown; code?: string; message?: string };
+      try { value = JSON.parse(data); }
+      catch (cause) { console.error(cause); throw new DisplayError(t("err.stream_cut")); }
       if (name === "queue") onQueue?.(typeof value.position === "number" ? value.position : null);
       if (name === "result") payload = value;
-      if (name === "error") throw new Error(chatErrorText(value.code, value.message));
+      if (name === "error") throw new DisplayError(chatErrorText(value.code, value.message ?? ""));
     };
-    try {
-      while (true) {
-        const { value, done } = await reader.read();
-        buffer += decoder.decode(value, { stream: !done });
-        const frames = buffer.split(/\r?\n\r?\n/);
-        buffer = frames.pop() ?? "";
-        frames.forEach(consume);
-        if (done) break;
-      }
-      if (buffer.trim()) consume(buffer);
-      if (!payload) throw new Error(t("err.stream_cut"));
-    } finally { reader.releaseLock(); }
+    await readSSEFrames(resp.body, consume);
+    if (!payload) throw new DisplayError(t("err.stream_cut"));
   } else {
     const text = await resp.text();
     payload = text ? safeJson(text) : undefined;
   }
   if (!resp.ok)
     throw new ApiError(resp.status, payload, detailMessage(resp.status, payload));
-  const result = payload as PlanResponse;
+  // 200 でも本文が壊れていたら、あとで undefined を読んで落ちる前にここで止める
+  if (!isPlanResponse(payload)) throw new DisplayError(t("err.stream_unreadable"));
+  const result = payload;
   return { ...result.plan, thought: result.thought, elapsed_ms: result.elapsed_ms, trace: result.trace, question_message: result.question_message, request_message: result.request_message, reply_message: result.reply_message, reply_highlights: result.reply_highlights ?? [] };
 }
 
@@ -495,8 +494,13 @@ export interface SlotGroup {
 /** 開始時刻で並べて、続く同じ時間帯を1つの見出しにまとめる。 */
 export function timeMinutes(time: string): number {
   const [hours, minutes] = time.split(":").map(Number);
-  return hours * 60 + minutes;
+  return hours! * 60 + minutes!;
 }
+/** 自由時間の枠の名前。サーバが組んだ言語の定型（「自由時間」「Free time」）は、画面の言語の辞書で出す。 */
+export function freeSlotTitle(title: string): string {
+  return title === "自由時間" || title === "Free time" ? t("plan.free_title") : title;
+}
+
 export function freeDuration(raw: number): string {
   // 30分単位に丸める（「約221分」ではなく「約3時間半」。60分未満は分のまま）
   const minutes = raw >= 60 ? Math.round(raw / 30) * 30 : raw;
@@ -529,7 +533,7 @@ function slotHeading(s: Slot): string {
   const i = SLOT_ORDER.indexOf(s.slot);
   if (i < 0) return s.slot;
   if (s.span <= 1) return slotLabel(s.slot);
-  const last = SLOT_ORDER[Math.min(SLOT_ORDER.length - 1, i + s.span - 1)];
+  const last = SLOT_ORDER[Math.min(SLOT_ORDER.length - 1, i + s.span - 1)]!;
   return t("plan.range", { a: slotLabel(s.slot), b: slotLabel(last) });
 }
 
@@ -546,10 +550,10 @@ export function dateLabel(plan: Pick<PlanPayload, "date" | "weekday_ja">): strin
   if (!plan.date) return null;
   const [y, m, d] = plan.date.split("-").map(Number);
   if (getLang() === "en") {
-    const wd = EN_WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
-    return t("plan.date", { m: EN_MONTHS[m - 1] ?? m, d, wd: t("plan.date_wd", { wd }) });
+    const wd = EN_WEEKDAYS[new Date(Date.UTC(y!, m! - 1, d)).getUTCDay()];
+    return t("plan.date", { m: EN_MONTHS[m! - 1] ?? m!, d: d!, wd: t("plan.date_wd", { wd: wd! }) });
   }
-  return t("plan.date", { m, d, wd: plan.weekday_ja ? t("plan.date_wd", { wd: plan.weekday_ja }) : "" });
+  return t("plan.date", { m: m!, d: d!, wd: plan.weekday_ja ? t("plan.date_wd", { wd: plan.weekday_ja }) : "" });
 }
 
 /** 注意（stop・caution）の件数。要約カードの「注意 n件」に使う。確認（check）は数えない。 */
@@ -618,5 +622,10 @@ export function forecastLabel(weather: WeatherSummary, lang: "ja" | "en"): strin
   if (!category) return (lang === "en" && /[ぁ-ゖァ-ヺ一-龯]/.test(raw) ? "Forecast details unavailable" : raw) || (lang === "ja" ? "天気の詳細は確認できません" : "Forecast details unavailable");
   const key = category.startsWith("晴") ? "晴れ" : category.startsWith("曇") ? "くもり" : category;
   const en: Record<string, string> = { "晴れ": "Clear skies", "くもり": "Cloudy skies", "雨": "Rain", "雪": "Snow" };
-  return lang === "ja" ? key : en[key];
+  return lang === "ja" ? key : en[key]!;
+}
+
+/** 新しい案のカードにするプランか。変えていない返答（確認の質問など）は、表示中のプランの問い（ボタン）だけを更新する。 */
+export function isNewProposal(plan: PlanPayload): boolean {
+  return plan.edit_result?.changed !== false;
 }

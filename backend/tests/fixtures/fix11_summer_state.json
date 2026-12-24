@@ -1,0 +1,232 @@
+{
+ "origin": {
+  "kind": "station",
+  "ref": "ORG-0025",
+  "label": "JR遊佐駅（ゆざっとプラザ）",
+  "lat": 39.015946,
+  "lon": 139.905369,
+  "status": "confirmed",
+  "return_trip": true
+ },
+ "destination": null,
+ "pending_date_choices": [],
+ "day": {
+  "edit_area": null,
+  "edit_protected": null,
+  "include": {},
+  "evening_until": null,
+  "want_tags": [],
+  "addon": null,
+  "pace": null,
+  "counts": {},
+  "period_tags": {},
+  "lunch_position": null,
+  "lunch_near": null,
+  "lunch_spot": null,
+  "lunch_packed": false,
+  "lunch_skip": false,
+  "lunch_search_extra": 0
+ },
+ "intake": true,
+ "version": 1,
+ "child_count": null,
+ "conditions": {
+  "visit_date": {
+   "value": "2027-07-24",
+   "status": "confirmed"
+  },
+  "party_size": {
+   "value": 2,
+   "status": "confirmed"
+  },
+  "youngest": {
+   "value": "none",
+   "status": "confirmed"
+  },
+  "has_75plus": {
+   "value": false,
+   "status": "default"
+  },
+  "has_car": {
+   "value": true,
+   "status": "confirmed"
+  },
+  "pets": {
+   "value": false,
+   "status": "default"
+  },
+  "wheelchair": {
+   "value": false,
+   "status": "default"
+  },
+  "effort": {
+   "value": "normal",
+   "status": "default"
+  },
+  "start_time": {
+   "value": 540,
+   "status": "confirmed"
+  },
+  "end_time": {
+   "value": null,
+   "status": "confirmed"
+  }
+ },
+ "interests": {
+  "food": {
+   "mean": 2.0,
+   "n": 1.5,
+   "status": "inferred",
+   "avoid": false,
+   "evidence": "自然と食を楽しみたい",
+   "registered": true
+  },
+  "mountain": {
+   "mean": 2.0,
+   "n": 1.0,
+   "status": "inferred",
+   "avoid": false,
+   "evidence": null,
+   "registered": true
+  }
+ },
+ "said": [
+  "自然と食を楽しみたい"
+ ],
+ "values": {
+  "move": {
+   "mean": 2.0,
+   "n": 0.5,
+   "status": "inferred",
+   "avoid": false,
+   "evidence": null
+  },
+  "rest": {
+   "mean": 2.0,
+   "n": 2.0,
+   "status": "confirmed",
+   "avoid": false,
+   "evidence": null
+  },
+  "local": {
+   "mean": 2.0,
+   "n": 0.5,
+   "status": "inferred",
+   "avoid": false,
+   "evidence": null
+  }
+ },
+ "chosen_values": [
+  "rest"
+ ],
+ "weather_mode": "auto",
+ "dismissed": [],
+ "pinned": {},
+ "focus": null,
+ "difficulty_cap": null,
+ "excluded_areas": [],
+ "prompted_avoid": [],
+ "prompted_time": true,
+ "asked": [
+  "agentq",
+  "voi",
+  "experience",
+  "values",
+  "start_time",
+  "stay",
+  "effort",
+  "premise:effort",
+  "skip:effort:same_plan",
+  "q:peak",
+  "qpref:peak",
+  "intake_done",
+  "premise_shown"
+ ],
+ "peak_first": true,
+ "avoid_previous": null,
+ "previous_activities": [],
+ "learned": {
+  "peak_first": true
+ },
+ "weather_sig": "9ad046d88c93",
+ "edits": [],
+ "history": [
+  {
+   "seq": 1,
+   "kind": "set_condition",
+   "target": "visit_date",
+   "reason": null,
+   "change": "2027-07-24"
+  },
+  {
+   "seq": 2,
+   "kind": "set_condition",
+   "target": "party_size",
+   "reason": null,
+   "change": "2"
+  },
+  {
+   "seq": 3,
+   "kind": "set_condition",
+   "target": "has_car",
+   "reason": null,
+   "change": "True"
+  },
+  {
+   "seq": 4,
+   "kind": "set_condition",
+   "target": "party_size",
+   "reason": null,
+   "change": "2"
+  },
+  {
+   "seq": 5,
+   "kind": "set_condition",
+   "target": "youngest",
+   "reason": null,
+   "change": "none"
+  },
+  {
+   "seq": 6,
+   "kind": "value",
+   "target": "rest",
+   "reason": "question",
+   "change": "v=+2 w=2 confirmed"
+  },
+  {
+   "seq": 7,
+   "kind": "choose",
+   "target": "rest",
+   "reason": "values",
+   "change": null
+  },
+  {
+   "seq": 8,
+   "kind": "set_condition",
+   "target": "values",
+   "reason": null,
+   "change": "rest"
+  },
+  {
+   "seq": 9,
+   "kind": "stay",
+   "target": "full",
+   "reason": null,
+   "change": null
+  },
+  {
+   "seq": 10,
+   "kind": "question",
+   "target": "peak",
+   "reason": "7月24日（土）ごろは高山植物の見ごろです",
+   "change": "見ごろを優先するか"
+  },
+  {
+   "seq": 11,
+   "kind": "set_condition",
+   "target": "peak_first",
+   "reason": null,
+   "change": "True"
+  }
+ ]
+}

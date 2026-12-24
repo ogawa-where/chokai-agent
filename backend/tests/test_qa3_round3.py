@@ -1,16 +1,18 @@
 """Live QA round 3 regressions."""
 import asyncio
 from datetime import date, datetime
+
 import pytest
 
+from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
-from app.crud.activity_store import get_planning_data
 from app.schemas.plan import Origin, PlanAction, PlanPayload, PlanState
-from app.usecases.plan_day import PlanTurn, answer_pending_intake
-from app.usecases.planning.condition_request import natural_condition_note, condition_reply_text
-from app.usecases.planning.dates import JST
-from app.usecases.planning.engine import plan
-from app.usecases.planning.why_plan import why_plan_answer
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.turn_args import PlanTurn
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.run.run_plan_day import answer_pending_intake
+from app.usecases.planning.write.condition_text import condition_reply_text, natural_condition_note
+from app.usecases.planning.write.why_plan import why_plan_answer
 from tests.test_why_plan import shown
 
 D = get_planning_data()
@@ -69,11 +71,11 @@ def test_undated_origin_uses_today(month, lang, path):
 
 
 def test_japanese_afternoon_uses_twelve_hour_clock():
-    from app.usecases.plan_day import _slot_sentences
+    from app.usecases.planning.write.answer_text import slot_sentences
     p = shown()
-    assert '午後1:00は「旧青山本邸の見学」。' in _slot_sentences(p)
+    assert '午後1:00は「旧青山本邸の見学」。' in slot_sentences(p)
     p.slots[1].start = '12:05'
-    assert '午後12:05は「旧青山本邸の見学」。' in _slot_sentences(p)
+    assert '午後12:05は「旧青山本邸の見学」。' in slot_sentences(p)
 
 
 def test_why_without_optional_schedule_has_no_dangling_comma():

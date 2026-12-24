@@ -14,7 +14,9 @@
 from __future__ import annotations
 
 import re
-import unicodedata
+
+from app.catalog.knowledge_store import corpus_files, parse_sections
+from app.usecases.text import nfkc
 
 JA = "ja"
 EN = "en"  # 日本語以外（英語ほか）。コードが書く文は英語にする
@@ -24,7 +26,7 @@ _JA_CHAR = re.compile(r"[ぁ-ゖァ-ヺー一-龯々〆ヶヵ]")
 
 def answer_language(text: str) -> str:
     """最新の発話の言語（JA か EN）。"""
-    t = unicodedata.normalize("NFKC", text or "")
+    t = nfkc(text)
     ja = len(_JA_CHAR.findall(t))
     other = sum(1 for c in t if c.isalpha() and not _JA_CHAR.match(c))
     if other == 0:
@@ -44,10 +46,6 @@ def text_language(text: str) -> str:
     return answer_language(_QUOTE.sub(" ", _CITATION.sub(" ", text or "")))
 
 
-def is_japanese(text: str) -> bool:
-    return answer_language(text) == JA
-
-
 # ---------------------------------------------------------------------------
 # 日本語でない発話のターンにシステムプロンプトへ足す指示（固定のプロンプトには入れない）
 # ---------------------------------------------------------------------------
@@ -58,7 +56,6 @@ _names_cache: dict[tuple, tuple[str, list[tuple[str, str]]]] = {}
 def english_names(settings=None) -> tuple[str, list[tuple[str, str]]]:
     """ナレッジの「外国語での表記」の表（15編 12章）。戻り値は（出典の「編 > 見出し」, [(日本語, 英語)]）。"""
     from app.core.settings import get_settings
-    from app.crud.knowledge_store import corpus_files, parse_sections
 
     s = settings or get_settings()
     files = corpus_files(s)

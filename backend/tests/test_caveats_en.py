@@ -9,7 +9,7 @@ from datetime import datetime
 
 import pytest
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.usecases.caveats import (
     CATALOG,
     english_place_words,
@@ -20,7 +20,7 @@ from app.usecases.caveats import (
     subject_sites,
 )
 from app.usecases.lang import EN
-from app.usecases.planning.dates import JST
+from app.usecases.planning.core.dates import JST
 
 OCT = datetime(2026, 10, 12, 10, 0, tzinfo=JST)
 JAN = datetime(2027, 1, 15, 10, 0, tzinfo=JST)

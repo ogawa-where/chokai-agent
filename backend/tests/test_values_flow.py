@@ -6,13 +6,17 @@ from datetime import date, datetime
 
 import pytest
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.crud.repos_memory import MemoryRepos
-from app.schemas.plan import PlanAction, PlanPayload, PlanState, VALUE_IDS
-from app.usecases import conversations, experiment_export as export
-from app.usecases.plan_day import PlanDayArgs, PlanTurn, apply_args, run_plan_day, value_mentions
-from app.usecases.planning.dates import JST
-from app.usecases.planning.engine import plan
+from app.schemas.plan import VALUE_IDS, PlanAction, PlanPayload, PlanState
+from app.usecases import conversations, plan_action, snapshot_store
+from app.usecases import experiment_export as export
+from app.usecases.planning.apply.apply_args import apply_args
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+from app.usecases.planning.read.value_mentions import value_mentions
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.run.run_plan_day import run_plan_day
 from tests.planning_fakes import fair, state
 
 D = get_planning_data()
@@ -125,7 +129,7 @@ def test_period_carry_through_values_and_cards():
 
 def test_trace_values_does_not_search():
     p = chat()
-    rows = conversations.plan_action_trace(p, None, None, True, now=NOW)
+    rows = plan_action.plan_action_trace(p, None, None, True, now=NOW)
     assert 'experience' not in [r.key for r in rows]
     assert 'next_question' in [r.key for r in rows]
 
@@ -137,10 +141,10 @@ def test_snapshot_events_export_and_csv(tmp_path):
         repos = MemoryRepos()
         user = await repos.create_user('032', '032', 'ja')
         conv = await repos.create_conversation(user.id, 'Trip')
-        await conversations._save_snapshot(repos, user.id, conv.id, p, 'chat', None, None)
+        await snapshot_store.save_snapshot(repos, user.id, conv.id, p, 'chat', None, None)
         action = PlanAction(kind='set_condition', key='values', value='view,rest')
         cards = plan(p.plan_state, NOW, fair(DAY), action, data=D)
-        await conversations._save_snapshot(repos, user.id, conv.id, cards, 'action', action, None, answer_via='tap')
+        await snapshot_store.save_snapshot(repos, user.id, conv.id, cards, 'plan', action, None, answer_via='tap')
         st = cards.plan_state.model_copy(deep=True)
         st.conditions.visit_date.value = DAY
         st.conditions.start_time.value = 600
@@ -152,7 +156,7 @@ def test_snapshot_events_export_and_csv(tmp_path):
         for slot in ok.slots:
             if slot.activity_id:
                 slot.value_tags = D.value_tags[slot.activity_id]
-        await conversations._save_snapshot(repos, user.id, conv.id, ok, 'chat', None, None)
+        await snapshot_store.save_snapshot(repos, user.id, conv.id, ok, 'chat', None, None)
         d = await export.load_participant(repos, user)
         row = export.participant_row(d)
         assert row['values_selected'] == 'view;rest' and row['values_selected_via'] == 'tap'
@@ -167,8 +171,8 @@ def test_snapshot_events_export_and_csv(tmp_path):
 
 
 def test_values_argument_reaches_tool():
-    from app.usecases.tools import ToolContext, plan_day, use_tool_context
     from app.core.settings import get_settings
+    from app.usecases.tools import ToolContext, plan_day, use_tool_context
     async def scenario():
         turn = PlanTurn(user_text="ひとやすみしたい", now=NOW, weather=fair(DAY), intake_questions=True, offer_options=True)
         ctx = ToolContext(settings=get_settings(), plan_turn=turn)
@@ -185,23 +189,23 @@ def test_values_argument_reaches_tool():
     ('地元の食や祭りにふれたい', ['local'], []),
 ])
 def test_value_mentions_negation_and_local(text, likes, dislikes):
-    from app.usecases.plan_day import value_mentions
+    from app.usecases.planning.read.value_mentions import value_mentions
     assert value_mentions(text) == (likes, dislikes)
 
 
 def test_values_question_keeps_hints_and_omakase_is_not_a_value():
     # 読み取れない日付の語句があれば、先に日付を聞き直す（価値は条件の前に安全網で聞く。対話の台本 L2-JA-DATE-005）
-    p = chat('25日に行きたい')
+    p = chat('2月30日に行きたい')
     assert p.status == 'need_date' and '読み取れ' in ' '.join(p.notes)
     assert 'values' not in p.plan_state.asked and 'experience' in p.plan_state.asked
     # 「おまかせで」を根拠にした LLM の価値は捨てる（L2-JA-EXP-003）
-    from app.usecases.plan_day import ValueArg
+    from app.usecases.planning.core.turn_args import ValueArg
     q = chat('おまかせで', args=PlanDayArgs(values=[ValueArg(value='view', direction='like', evidence='おまかせ')]))
     assert 'view' not in q.plan_state.chosen_values
 
 
 def test_pace_wish_shifts_values_even_when_llm_gives_effort():
-    from app.usecases.plan_day import EffortArg
+    from app.usecases.planning.core.turn_args import EffortArg
     first = chat()
     st = first.plan_state
     st.asked += ['values', 'experience', 'intake_done']

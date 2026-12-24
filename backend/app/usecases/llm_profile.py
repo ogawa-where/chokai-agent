@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import asyncio
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import httpx
 
+from app.core.errors import ChokaiError
 from app.core.settings import get_settings
 
 
@@ -40,14 +41,14 @@ class ProfileState:
                 response = await client.get(settings.model_switcher_url.rstrip("/") + "/status")
                 response.raise_for_status()
                 return response.json()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - 切替機の状態取得に失敗したらエラー内容を返す
             return {"error": f"{type(exc).__name__}: {exc}"}
 
     async def status(self, settings):
         return {"active": self.active, "switching": self.switching, "target": self.target,
                 "last_switched_at": self.last_switched_at, "last_error": self.last_error,
                 "switch_enabled": bool(settings.model_switcher_url),
-                "profiles": [{"key": "detailed", "model": settings.vllm_model, "display_name": settings.model_display_names.get(settings.vllm_model, settings.vllm_model)}, {"key": "fast", "model": settings.vllm_fast_model, "display_name": settings.model_display_names.get(settings.vllm_fast_model, settings.vllm_fast_model)}],
+                "profiles": [{"key": "detailed", "model": settings.vllm_model, "display_name": settings.model_display_name(settings.vllm_model)}, {"key": "fast", "model": settings.vllm_fast_model, "display_name": settings.model_display_name(settings.vllm_fast_model)}],
                 "switcher": await self.switcher_status(settings)}
 
     async def start(self, repos, settings, user_id: int, target: str) -> bool:
@@ -78,11 +79,11 @@ class ProfileState:
                 if response.status_code != 200 or response.json().get("ok") is not True:
                     raise RuntimeError(f"切り替えに失敗しました (HTTP {response.status_code})")
             self.active = target
-            switched_at = datetime.now(timezone.utc).isoformat()
+            switched_at = datetime.now(UTC).isoformat()
             await repos.set_setting("llm_profile", {"active": target, "switched_at": switched_at})
             self.last_switched_at, self.last_error = switched_at, None
             status = "done"
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - 切替の失敗は元のモデルへ戻してエラーを記録する
             self.active = original
             error = f"{type(exc).__name__}: {exc}"[:500]
             self.last_error = error
@@ -98,7 +99,7 @@ class ProfileState:
                 logging.getLogger(__name__).exception("モデル切り替えの完了イベントを保存できませんでした")
 
 
-class ProfileConflict(Exception):
+class ProfileConflict(ChokaiError):
     pass
 
 
@@ -115,3 +116,16 @@ def active_profile(settings=None) -> tuple[str, str, str]:
 def message_meta() -> dict:
     key, _, model = active_profile()
     return {"llm_profile": key, "llm_model": model}
+
+
+def model_options(settings=None) -> list[dict]:
+    """composer に出すモデルの選択肢（くわしい・はやい）。表示名は設定のモデル名から引く。"""
+    settings = settings or get_settings()
+    return [
+        {"id": "detailed", "display_name": settings.model_display_name(settings.vllm_model), "label_ja": "くわしい", "label_en": "Detailed",
+         "description_ja": "説明がていねいで正確。返事は少しゆっくり",
+         "description_en": "thorough and accurate, slower replies"},
+        {"id": "fast", "display_name": settings.model_display_name(settings.vllm_fast_model), "label_ja": "はやい", "label_en": "Fast",
+         "description_ja": "返事が速い軽いモデル",
+         "description_en": "lightweight, quick replies"},
+    ]

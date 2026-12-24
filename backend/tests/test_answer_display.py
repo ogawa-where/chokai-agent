@@ -1,14 +1,16 @@
-from datetime import datetime, timezone
 import json
+from datetime import UTC, datetime, timezone
 
 import pytest
+from langchain_core.messages import AIMessageChunk
 
 from app.core.settings import Settings
 from app.crud.repos_memory import MemoryRepos
 from app.routers import chat as chat_router
-from app.usecases import accounts, chat_turn, conversations
+from app.usecases import accounts, chat_turn, conversations, turn_prep
 from app.usecases.answer_display import clean_english_answer
-from langchain_core.messages import AIMessageChunk
+from app.usecases.chat_turn import answer_repair
+from app.usecases.planning.write.answer_text import plan_answer_text
 
 
 @pytest.mark.parametrize(('text', 'expected'), [
@@ -41,7 +43,7 @@ async def test_final_display_and_saved_answer_cleaned_after_checks(monkeypatch, 
         checked.append(text)
         return (repaired, ['place_name']) if repair else None
 
-    monkeypatch.setattr(chat_turn, 'repair_turn_answer', check)
+    monkeypatch.setattr(answer_repair, 'repair_turn_answer', check)
     class Graph:
         async def astream_events(self, *args, **kwargs):
             yield {'event': 'on_chat_model_stream', 'run_id': 'answer',
@@ -55,9 +57,9 @@ async def test_final_display_and_saved_answer_cleaned_after_checks(monkeypatch, 
 
     monkeypatch.setattr(chat_router, 'stream_chat_turn', stream)
     repos = MemoryRepos()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     user, _ = await accounts.register(repos, 'Researcher', user_lang, now)
-    prep = await conversations.prepare_turn(repos, user, None, 'What is Maruike-sama like?', now)
+    prep = await turn_prep.prepare_turn(repos, user, None, 'What is Maruike-sama like?', now)
     chunks = [chunk async for chunk in chat_router._sse_stream(
         repos, prep, Settings(caveats_enabled=False))]
     events = [json.loads(chunk.split('data: ', 1)[1]) for chunk in chunks]
@@ -75,14 +77,14 @@ async def test_final_display_and_saved_answer_cleaned_after_checks(monkeypatch, 
 
 
 def test_plan_narration_cleaned_without_changing_japanese(monkeypatch):
-    from app.usecases import plan_day
     from app.schemas.plan import PlanPayload
+    from app.usecases.planning.write import answer_text
 
     text = 'Visit Maruike Shrine (丸池神社).'
-    monkeypatch.setattr(plan_day, '_plan_answer_text', lambda *args, **kwargs: text)
+    monkeypatch.setattr(answer_text, '_plan_answer_text', lambda *args, **kwargs: text)
     payload = PlanPayload(status='need_date', plan_state={})
-    assert plan_day.plan_answer_text(payload, lang='en') == 'Visit Maruike Shrine.'
-    assert plan_day.plan_answer_text(payload, lang='ja') == text
+    assert plan_answer_text(payload, lang='en') == 'Visit Maruike Shrine.'
+    assert plan_answer_text(payload, lang='ja') == text
 
 
 def test_gloss_inside_a_japanese_name_is_kept():
@@ -103,8 +105,9 @@ def test_leading_japanese_gloss_inside_mixed_parentheses_is_dropped():
     # Japanese on both sides of the comma is Japanese only: the whole gloss goes
     assert clean_english_answer("Yuza (遊佐、吹浦) is here.") == "Yuza is here."
 
-from app.usecases.answer_display import clean_user_wording
 from app.usecases.answer_check import hedge_english
+from app.usecases.answer_display import clean_user_wording
+
 
 @pytest.mark.parametrize(('text', 'expected'), [
     ('ナレッジには「水温10度」と記載されています。', '公園の資料には「水温10度」と記載されています。'),
@@ -128,7 +131,7 @@ def test_uncertain_drinkability_does_not_become_double_negative(prefix):
     ('Toilets at Ushiwatari River are not confirmed.', 'Sources: Water > Springs', 'Please check locally.'),
 ])
 def test_preserve_body_when_only_sources_or_cautions_remain(body, source, caution):
-    from app.usecases.answer_display import preserve_answer_body, has_answer_body
+    from app.usecases.answer_display import has_answer_body, preserve_answer_body
     original = body + '\n' + source
     for remaining in ('', source, caution + '\n' + source):
         assert preserve_answer_body(original, remaining) == original

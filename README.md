@@ -97,7 +97,13 @@ make dev-frontend                          # http://localhost:5173（API は 810
 make test                                                   # backend と frontend の両方
 cd backend && HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 .venv/bin/pytest -q   # backend だけ（既定で slow を除く）
 cd frontend && npm run typecheck && npm test                # frontend だけ
+make check                                                  # 静的検査（ruff・typecheck・lint。テストは回さない）
+make check-db                                               # PostgreSQL の統合テスト（pytest -m db）を使い捨ての postgres:16 で流す（docker が要る。pull しない）
 ```
+
+型検査は `cd backend && uvx basedpyright --pythonpath .venv/bin/python`（既存の違反は `backend/.basedpyright/baseline.json` に記録済みで、新しい違反だけが出ます）。
+
+`REQUIRE_DB=1` を指定すると、DB テストの `DATABASE_URL_TEST` 未設定・接続失敗を skip ではなく失敗にします。
 
 backend の `slow` はモデルのロードを伴うテスト、`db` は PostgreSQL を使うテスト（`DATABASE_URL_TEST` が無ければ skip）です（`backend/pyproject.toml`）。
 
@@ -134,7 +140,7 @@ make index          # 検索インデックスを GPU で作り直す（vLLM を
 | 変数 | 内容 |
 |---|---|
 | `ADMIN_NAMES` | 管理者にする呼び名（カンマ区切り。既定 `haruka`） |
-| `ADMIN_PASSPHRASE` | 管理者のパスワード。空なら管理画面は無効 |
+| `ADMIN_PASSPHRASE` | 管理者のパスワード。空または旧例示値なら管理画面は無効。使うなら自分で長い値を入れる |
 | `HF_CACHE_DIR` | HF キャッシュの場所（既定 `~/.cache/huggingface`） |
 | `VLLM_EXTRA_BASE_URLS` | 2台目以降の vLLM（カンマ区切り。空なら1台） |
 | `STT_MODEL` | 音声入力のモデル（既定 `Systran/faster-whisper-medium`） |
@@ -168,6 +174,10 @@ make index          # 検索インデックスを GPU で作り直す（vLLM を
 | `docs/00_design_overview.md` 〜 `docs/08_eval_report.md` | 質問応答の設計・要件・API（`04_api.md`）・LLM 選定（`05_llm.md`） |
 | `docs/09_…` 〜 `docs/20b_…` | 調査（検索、旅行 AI、嗜好学習、地図、自然公園） |
 | `docs/12_stage2_requirements.md`、`docs/21_stage2_design.md` | プラン提案の要件と設計 |
+| `docs/24_tech_audit.md` | 技術監査（2026-11-19）。課題の一覧、技術選定の見直し、判断待ちの変更 |
+| `docs/25_clean_code_survey.md` | コードの書き方のサーベイ（2026-12-06） |
+| `docs/26_data_dictionary.md` | 研究記録のデータ辞書（表・JSONB・イベント・書き出し） |
+| `docs/27_migration_rules.md` | 研究データを残す移行の運用規則 |
 | `docs/superpowers/specs/`、`docs/superpowers/plans/` | 機能ごとの設計書と実装計画 |
 | `chokai_knowledge/README.md` | ナレッジの構成と整備の経緯 |
 | `CHANGELOG.md` | 変更の記録 |

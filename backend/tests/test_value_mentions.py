@@ -6,13 +6,16 @@ import pytest
 
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import PlanAction, PlanPayload
-from app.usecases import conversations
+from app.usecases import conversations, snapshot_store, turn_prep
 from app.usecases.chat_turn import stream_chat_turn
-from app.usecases.plan_day import PlanDayArgs, PlanTurn, pending_values_action, run_plan_day, value_mentions
-from app.usecases.planning.engine import plan
-from app.usecases.planning.preferences import apply_value_words
-from tests.test_values_flow import chat, D, NOW, DAY
+from app.usecases.planning.apply.preferences import apply_value_words
+from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+from app.usecases.planning.read.value_mentions import value_mentions
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.run.pending_answers import pending_values_action
+from app.usecases.planning.run.run_plan_day import run_plan_day
 from tests.planning_fakes import fair
+from tests.test_values_flow import DAY, NOW, D, chat
 
 ITEMS = [json.loads(line) for line in
          (Path(__file__).resolve().parents[2] / 'eval/stage2/extraction_set.jsonl').read_text().splitlines()
@@ -53,17 +56,18 @@ def test_polarity_and_pace(text, expected):
 ])
 async def test_typed_answer_no_llm_and_transcript(monkeypatch, lang, text, choice):
     from app.usecases import chat_turn
+    from app.usecases.chat_turn import agent_graph, llm_factory
     def forbidden(*args, **kwargs):
         raise AssertionError('Recognized answer must not construct or call an LLM')
-    monkeypatch.setattr(chat_turn, 'build_graph', forbidden)
-    monkeypatch.setattr(chat_turn, 'build_llm', forbidden)
+    monkeypatch.setattr(agent_graph, 'build_graph', forbidden)
+    monkeypatch.setattr(llm_factory, 'build_llm', forbidden)
     repos = MemoryRepos()
     user = await repos.create_user('typed-values', 'Test', lang)
     conv = await repos.create_conversation(user.id, 'Test')
     shown = await run_plan_day(PlanDayArgs(), PlanTurn(user_text="鳥海山に行きたい",
         now=NOW, weather=fair(DAY), intake_questions=True, offer_options=True, lang=lang))
-    await conversations._save_snapshot(repos, user.id, conv.id, shown, 'chat', None, None)
-    prep = await conversations.prepare_turn(repos, user, conv.id, text, NOW)
+    await snapshot_store.save_snapshot(repos, user.id, conv.id, shown, 'chat', None, None)
+    prep = await turn_prep.prepare_turn(repos, user, conv.id, text, NOW)
     turn = PlanTurn(plan_payload=prep.plan_payload, plan_state=prep.plan_state,
                     user_text=text, lang=lang, now=NOW, weather=fair(DAY))
     expected_state = prep.plan_state.model_copy(deep=True)
@@ -78,8 +82,8 @@ async def test_typed_answer_no_llm_and_transcript(monkeypatch, lang, text, choic
     assert payload.plan_state.chosen_values == expected.plan_state.chosen_values
     if '嫌' in text:
         assert payload.plan_state.values['rest'].mean < 0
-    await conversations.record_plan(repos, prep, payload, 'chat')
-    await conversations.record_answer(repos, prep, events[1]['data']['text'], {})
+    await turn_prep.record_plan(repos, prep, payload, 'chat')
+    await turn_prep.record_answer(repos, prep, events[1]['data']['text'], {})
     messages = await repos.list_messages(conv.id)
     assert [m.role for m in messages] == ['assistant', 'user', 'assistant']
     assert messages[1].content == text
@@ -105,11 +109,12 @@ def test_unrecognized_or_dislike_only_does_not_skip_question(text):
 @pytest.mark.asyncio
 async def test_mixed_value_answer_reaches_llm_path(monkeypatch, text):
     from app.usecases import chat_turn
+    from app.usecases.chat_turn import agent_graph, llm_factory
     class ReachedGraph(Exception):
         pass
     def reached(*args, **kwargs):
         raise ReachedGraph
-    monkeypatch.setattr(chat_turn, 'build_graph', reached)
+    monkeypatch.setattr(agent_graph, 'build_graph', reached)
     shown = await run_plan_day(PlanDayArgs(), PlanTurn(user_text='鳥海山に行きたい',
         now=NOW, weather=fair(DAY), intake_questions=True, offer_options=True))
     turn = PlanTurn(plan_payload=shown, user_text=text, now=NOW)
@@ -170,5 +175,5 @@ def test_broad_topic_negation(text, value):
     ('元滝伏流水に行きたい', False), ('明日2人で', False), ('What does scenery mean?', False),
 ])
 def test_values_answer_guard_treats_wishes_as_answers(text, ok):
-    from app.usecases.plan_day import pending_values_answer_guard
+    from app.usecases.planning.run.pending_answers import pending_values_answer_guard
     assert pending_values_answer_guard(PlanTurn(plan_payload=chat(), user_text=text)) is ok

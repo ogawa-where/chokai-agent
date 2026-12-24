@@ -22,6 +22,9 @@ it("一覧・JSTの日付・今の会話・プランの日付と枠を表示し�
   expect(screen.getByText("昨日")).toBeInTheDocument();
   expect(screen.getByText("10/1")).toBeInTheDocument();
   expect(screen.getByText("プランあり")).toBeInTheDocument();
+  // 「今日」と「プランあり」を並べて「今日のプラン」と読ませない：区切りの点を挟む
+  const row = screen.getByText("プランあり").closest('[data-testid="sidebar-conv-row"]')!;
+  expect(row.textContent).toMatch(/今日\s*·\s*プランあり/);
   expect(screen.getAllByTestId("sidebar-conv-row")[0]).toHaveAttribute("aria-current", "true");
   expect(screen.getByText("題")).toBeInTheDocument();
   expect(screen.getByText("午前 → 午後")).toBeInTheDocument();
@@ -72,7 +75,7 @@ it.each(["en", "ja"] as const)("marks server-cut titles in %s without changing a
   setCurrentLang(lang);
   const title = "A".repeat(30);
   render(<Sidebar {...props()} listConversations={async () => [
-    { ...rows[0], title }, { ...rows[1], title: "B".repeat(29) },
+    { ...rows[0]!, title }, { ...rows[1]!, title: "B".repeat(29) },
   ]} />);
   const cutTitle = await screen.findByText(title);
   expect(cutTitle).toHaveClass("truncate");
@@ -101,7 +104,7 @@ it("メニューの矢印・Escと名前の変更・取消", async () => {
   const rename = screen.getByRole("menuitem", { name: "名前を変更" });
   expect(rename).toHaveFocus();
   fireEvent.click(rename);
-  const input = screen.getByRole("textbox", { name: "名前を変更" }) as HTMLInputElement;
+  const input = screen.getByRole<HTMLInputElement>("textbox", { name: "名前を変更" });
   expect(input.selectionStart).toBe(0);
   expect(input.selectionEnd).toBe(input.value.length);
   fireEvent.change(input, { target: { value: "新しい題" } });
@@ -117,7 +120,7 @@ it("メニューの矢印・Escと名前の変更・取消", async () => {
 
 it("ピン留めを先頭に分け、登録プランにはピン項目を出さない", async () => {
   setCurrentLang("ja");
-  render(<Sidebar {...props()} listConversations={async () => [rows[0], { ...rows[1], pinned: true }]} />);
+  render(<Sidebar {...props()} listConversations={async () => [rows[0]!, { ...rows[1]!, pinned: true }]} />);
   await screen.findByRole("heading", { name: "ピン留め" });
   expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["登録したプラン", "ピン留め", "これまでの相談"]);
   expect(screen.getAllByTestId("sidebar-conv-row")[0]).toHaveTextContent("昨日の相談");
@@ -162,7 +165,7 @@ it("改名はEsc・空欄なら保存せず、外側へ移動すると保存す�
 
 it("英語の見出しは Pinned、メニューは Pin / Unpin", async () => {
   setCurrentLang("en");
-  render(<Sidebar {...props()} listConversations={async () => [rows[0], { ...rows[1], pinned: true }]} />);
+  render(<Sidebar {...props()} listConversations={async () => [rows[0]!, { ...rows[1]!, pinned: true }]} />);
   await screen.findByRole("heading", { name: "Pinned", level: 2 });
   fireEvent.click(screen.getByRole("button", { name: "Menu for 今日の相談" }));
   expect(screen.getByRole("menuitem", { name: "Pin" })).toBeInTheDocument();
@@ -183,9 +186,9 @@ it("4・12・30秒で再取得し、refresh と unmount で旧タイマーを破
   const view = render(<Sidebar {...p} />);
   await act(async () => {});
   for (const [delay, calls] of [[3999, 1], [1, 2], [7999, 2], [1, 3], [17999, 3], [1, 4]]) {
-    p.listConversations.mockResolvedValue([{ ...rows[0], title: calls === 4 ? "自動の題" : "仮題" }]);
-    await act(async () => { await vi.advanceTimersByTimeAsync(delay); });
-    expect(p.listConversations).toHaveBeenCalledTimes(calls);
+    p.listConversations.mockResolvedValue([{ ...rows[0]!, title: calls === 4 ? "自動の題" : "仮題" }]);
+    await act(async () => { await vi.advanceTimersByTimeAsync(delay!); });
+    expect(p.listConversations).toHaveBeenCalledTimes(calls!);
   }
   expect(screen.getByTestId("sidebar-conv-row")).toHaveTextContent("自動の題");
   view.rerender(<Sidebar {...p} refreshKey={1} />);
@@ -208,4 +211,29 @@ it("読込失敗から両一覧を再取得できる", async () => {
   await waitFor(() => expect(p.listSaved).toHaveBeenCalledTimes(2));
   expect(await screen.findByText("題")).toBeInTheDocument();
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("F8: セッション切れ（401）で削除・改名・ピンに失敗したら、リストを読み込めませんとは出さず、ログイン画面へ戻す", async () => {
+  setCurrentLang("ja");
+  const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("", { status: 401 }));
+  const onAuthError = vi.fn();
+  render(<Sidebar {...props()} onAuthError={onAuthError} />);
+  fireEvent.click(await screen.findByRole("button", { name: "昨日の相談 のメニュー" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "削除" }));
+  await waitFor(() => expect(onAuthError).toHaveBeenCalledTimes(1));
+  expect(screen.queryByText("リストを読み込めません")).toBeNull();
+  fetcher.mockRestore();
+});
+
+it("F7: 登録したプランを削除（と元に戻す）したら、画面へ知らせる（登録済みの表示を戻すため）", async () => {
+  setCurrentLang("ja");
+  const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 204 }));
+  const onSavedChanged = vi.fn();
+  const getSaved = vi.fn().mockResolvedValue({ id: 4, snapshot_id: 77 });
+  render(<Sidebar {...props()} onSavedChanged={onSavedChanged} getSaved={getSaved} />);
+  fireEvent.click(await screen.findByRole("button", { name: "題 のメニュー" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "削除" }));
+  await waitFor(() => expect(onSavedChanged).toHaveBeenCalledTimes(1));
+  expect(onSavedChanged).toHaveBeenCalledWith(77); // 消した登録の snapshot を知らせる
+  fetcher.mockRestore();
 });

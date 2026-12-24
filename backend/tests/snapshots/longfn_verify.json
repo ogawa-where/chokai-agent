@@ -1,0 +1,1855 @@
+{
+ "11": [
+  [],
+  false
+ ],
+ "1110": [
+  [
+   [],
+   [
+    "overlap or outside day",
+    "overlap or outside day"
+   ],
+   [
+    "overlap or outside day"
+   ],
+   [
+    "overlap or outside day",
+    "missing origin travel time",
+    "overlap or outside day",
+    "return exceeds day",
+    "overlap or outside day",
+    "ACT-0205: 噴火警戒レベル4",
+    "ACT-0205: 車椅子に非対応",
+    "ACT-0907: 噴火警戒レベル4",
+    "ACT-0907: 車椅子に非対応"
+   ],
+   [],
+   [
+    "overlap or outside day",
+    "ACT-0205: 苦手な関心"
+   ],
+   [],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "ACT-0205: 体力の上限を超える"
+   ],
+   [],
+   [
+    "overlap or outside day"
+   ],
+   [
+    "packed lunch outside lunch window",
+    "packed lunch without long activity"
+   ],
+   [
+    "今日の行程の時間が過ぎているのに組んでいる"
+   ],
+   [
+    "ACT-0205: 雨の日版に天気の影響の大きい体験",
+    "ACT-0907: 雨の日版に天気の影響の大きい体験"
+   ],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "ACT-0205: 雨の日版に天気の影響の大きい体験",
+    "ACT-0205: 急な道を避ける設定に反する",
+    "ACT-0907: 雨の日版に天気の影響の大きい体験"
+   ],
+   [
+    "overlap or outside day",
+    "missing travel time",
+    "ACT-0205: insufficient duration",
+    "ACT-0205: 雨の日版に天気の影響の大きい体験",
+    "ACT-0205: 14時入山の場所を午後に",
+    "ACT-0907: 雨の日版に天気の影響の大きい体験"
+   ],
+   [
+    "return exceeds day",
+    "overlap or outside day",
+    "missing travel time",
+    "ACT-0205: insufficient duration",
+    "ACT-0205: 雨の日版に天気の影響の大きい体験",
+    "ACT-0205: 体力の上限を超える",
+    "ACT-0205: 14時入山の場所を午後に",
+    "ACT-0907: 雨の日版に天気の影響の大きい体験"
+   ]
+  ],
+  true
+ ],
+ "12": [
+  [
+   [],
+   [
+    "missing origin travel time"
+   ],
+   [
+    "ACT-0205: insufficient duration"
+   ],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "overlap or outside day",
+    "ACT-0205: insufficient duration",
+    "ACT-0205: 車なしの手段が無い",
+    "ACT-0205: 必須の注意が無い ['GATE-SOLO-5']",
+    "ACT-0216: 車なしの手段が無い"
+   ],
+   [],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "overlap or outside day",
+    "ACT-0205: 車なしの手段が無い",
+    "ACT-0216: 車なしの手段が無い"
+   ],
+   [
+    "lunch required",
+    "packed lunch without long activity"
+   ],
+   [
+    "lunch required",
+    "packed lunch without long activity",
+    "ACT-0205: 急な道を避ける設定に反する",
+    "ACT-0205: 車なしの手段が無い",
+    "ACT-0216: 外した体験",
+    "ACT-0216: 車なしの手段が無い"
+   ],
+   [
+    "lunch required"
+   ],
+   [
+    "lunch required",
+    "overlap or outside day",
+    "ACT-0205: 車椅子に非対応"
+   ],
+   [
+    "lunch outside 11:30–14:30",
+    "overlap or outside day",
+    "missing travel time",
+    "overlap or outside day",
+    "missing travel time",
+    "ACT-0216: insufficient duration",
+    "ACT-0216: 2回使われている",
+    "ACT-0216: 同じ代表点の体験が2件",
+    "同じ主タグ wetland_forest が3件"
+   ],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "lunch outside 11:30–14:30",
+    "overlap or outside day",
+    "missing travel time",
+    "overlap or outside day",
+    "missing travel time",
+    "ACT-0205: 体力の上限を超える",
+    "ACT-0205: 必須の注意が無い ['GATE-SOLO-5']",
+    "ACT-0216: insufficient duration",
+    "ACT-0216: 2回使われている",
+    "ACT-0216: 同じ代表点の体験が2件",
+    "同じ主タグ wetland_forest が3件"
+   ],
+   [
+    "missing travel time",
+    "ACT-0508: 期間外（または例年の境目）",
+    "ACT-0508: 予約の締切を過ぎている",
+    "ACT-0508: 必須の注意が無い ['GATE-BEAR-5', 'GATE-ROAD-4', 'GATE-SNOW-1', 'GATE-SNOW-2', 'SAFE-07']"
+   ],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "overlap or outside day",
+    "missing travel time",
+    "ACT-0508: 期間外（または例年の境目）",
+    "ACT-0508: 雨の日版に天気の影響の大きい体験",
+    "ACT-0508: 予約の締切を過ぎている",
+    "ACT-0508: 必須の注意が無い ['GATE-BEAR-5', 'GATE-ROAD-4', 'GATE-SNOW-1', 'GATE-SNOW-2', 'SAFE-07']"
+   ],
+   [
+    "missing travel time",
+    "ACT-0505: insufficient duration",
+    "ACT-0505: 期間外（または例年の境目）",
+    "ACT-0505: 予約の締切を過ぎている",
+    "ACT-0505: 最少催行に届かない",
+    "ACT-0505: 必須の注意が無い ['GATE-SNOW-1', 'GATE-SNOW-2', 'SAFE-07']"
+   ],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "missing travel time",
+    "ACT-0205: 噴火警戒レベル4",
+    "ACT-0205: 車なしの手段が無い",
+    "ACT-0505: insufficient duration",
+    "ACT-0505: 期間外（または例年の境目）",
+    "ACT-0505: 噴火警戒レベル4",
+    "ACT-0505: 車なしの手段が無い",
+    "ACT-0505: 予約の締切を過ぎている",
+    "ACT-0505: 最少催行に届かない",
+    "ACT-0505: 必須の注意が無い ['GATE-SNOW-1', 'GATE-SNOW-2', 'SAFE-07']"
+   ]
+  ],
+  true
+ ],
+ "148": [
+  [
+   [],
+   [
+    "missing origin travel time",
+    "return exceeds day",
+    "ACT-0703: 噴火警戒レベル4",
+    "ACT-0802: 噴火警戒レベル4",
+    "ACT-0802: 急な道を避ける設定に反する"
+   ],
+   [
+    "overlap or outside day",
+    "missing travel time",
+    "ACT-0802: 2回使われている",
+    "ACT-0802: 同じ代表点の体験が2件",
+    "ACT-0802: 車なしの手段が無い"
+   ],
+   [
+    "lunch required",
+    "overlap or outside day",
+    "missing travel time",
+    "ACT-0802: 急な道を避ける設定に反する",
+    "ACT-0802: 2回使われている",
+    "ACT-0802: 同じ代表点の体験が2件",
+    "ACT-0802: 急な道を避ける設定に反する"
+   ],
+   [
+    "missing travel time",
+    "ACT-0606: insufficient duration",
+    "ACT-0606: 有効期限切れ",
+    "ACT-0606: 期間外（または例年の境目）",
+    "ACT-0606: 噴火警戒レベル2で山上・登山",
+    "ACT-0606: ブルーラインの冬期閉鎖中",
+    "ACT-0606: 必須の注意が無い ['GATE-ROAD-3']",
+    "ACT-0802: 雨の日版に天気の影響の大きい体験"
+   ],
+   [
+    "lunch required",
+    "overlap or outside day",
+    "return exceeds day",
+    "overlap or outside day",
+    "missing travel time",
+    "return exceeds day",
+    "ACT-0606: 夕方以後の条件を満たさない",
+    "ACT-0606: insufficient duration",
+    "ACT-0606: 有効期限切れ",
+    "ACT-0606: 期間外（または例年の境目）",
+    "ACT-0606: 車椅子で回れるか確認できない屋外",
+    "ACT-0606: ブルーラインの冬期閉鎖中",
+    "ACT-0606: 必須の注意が無い ['GATE-MOBILITY-2', 'GATE-ROAD-3']",
+    "ACT-0802: 夕方以後の条件を満たさない",
+    "ACT-0802: 雨の日版に天気の影響の大きい体験",
+    "ACT-0802: 車椅子に非対応"
+   ],
+   [],
+   [],
+   [
+    "overlap or outside day",
+    "missing travel time",
+    "ACT-0903: 必須の注意が無い ['GATE-ROAD-2']"
+   ],
+   [
+    "overlap or outside day",
+    "missing travel time",
+    "return exceeds day",
+    "ACT-0903: 必須の注意が無い ['GATE-ROAD-2']"
+   ],
+   [],
+   [],
+   [
+    "packed lunch outside lunch window",
+    "packed lunch without long activity"
+   ],
+   [
+    "lunch required",
+    "packed lunch outside lunch window",
+    "packed lunch without long activity",
+    "ACT-0703: 噴火警戒レベル4",
+    "ACT-0802: 噴火警戒レベル4",
+    "ACT-0802: 急な道を避ける設定に反する"
+   ],
+   [
+    "lunch outside 11:30–14:30",
+    "ACT-0802: 必須の注意が無い ['CONS-05', 'GATE-BEAR-2', 'SAFE-11']"
+   ],
+   [
+    "lunch outside 11:30–14:30",
+    "ACT-0802: 必須の注意が無い ['CONS-05', 'GATE-BEAR-2', 'SAFE-11']"
+   ]
+  ],
+  true
+ ],
+ "1728": [
+  [
+   [],
+   [
+    "overlap or outside day",
+    "ACT-1002: 夕方以後の条件を満たさない"
+   ],
+   [
+    "overlap or outside day",
+    "return exceeds day",
+    "ACT-1002: 夕方以後の条件を満たさない"
+   ],
+   [
+    "lunch required",
+    "overlap or outside day",
+    "ACT-0216: 車なしの手段が無い",
+    "ACT-1002: 夕方以後の条件を満たさない",
+    "ACT-1002: 車なしの手段が無い"
+   ],
+   [],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "ACT-0216: 噴火警戒レベル4",
+    "ACT-0216: ペット同伴を確認できない",
+    "ACT-1002: 夕方以後の条件を満たさない",
+    "ACT-1002: 噴火警戒レベル4",
+    "ACT-1002: ペット同伴を確認できない"
+   ],
+   [],
+   [
+    "lunch required",
+    "overlap or outside day",
+    "ACT-0216: 特別警報",
+    "ACT-1002: 夕方以後の条件を満たさない",
+    "ACT-1002: 特別警報"
+   ],
+   [
+    "missing origin travel time",
+    "missing travel time",
+    "ACT-0507: insufficient duration",
+    "ACT-0507: 期間外（または例年の境目）",
+    "ACT-0507: 雨の日版に天気の影響の大きい体験",
+    "ACT-0507: 年齢上限",
+    "ACT-0507: 必須の注意が無い ['GATE-SNOW-1', 'SAFE-07']"
+   ],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "missing travel time",
+    "ACT-0507: insufficient duration",
+    "ACT-0507: 期間外（または例年の境目）",
+    "ACT-0507: 雨の日版に天気の影響の大きい体験",
+    "ACT-0507: 必須の注意が無い ['GATE-SNOW-1', 'SAFE-07']",
+    "ACT-1002: 夕方以後の条件を満たさない"
+   ],
+   [
+    "overlap or outside day",
+    "ACT-1002: insufficient duration",
+    "ACT-1002: 営業時間の外"
+   ],
+   [
+    "lunch required",
+    "overlap or outside day",
+    "ACT-1002: 夕方以後の条件を満たさない",
+    "ACT-1002: insufficient duration",
+    "ACT-1002: 営業時間の外"
+   ],
+   [
+    "overlap or outside day",
+    "missing travel time",
+    "ACT-1002: 2回使われている",
+    "ACT-1002: 同じ代表点の体験が2件"
+   ],
+   [
+    "lunch required",
+    "overlap or outside day",
+    "overlap or outside day",
+    "missing travel time",
+    "ACT-0216: 車なしの手段が無い",
+    "ACT-1002: 夕方以後の条件を満たさない",
+    "ACT-1002: 車なしの手段が無い",
+    "ACT-1002: 2回使われている",
+    "ACT-1002: 同じ代表点の体験が2件",
+    "ACT-1002: 夕方以後の条件を満たさない",
+    "ACT-1002: 車なしの手段が無い"
+   ],
+   [
+    "overlap or outside day",
+    "ACT-0216: insufficient duration"
+   ],
+   [
+    "lunch required",
+    "overlap or outside day",
+    "overlap or outside day",
+    "ACT-0216: insufficient duration",
+    "ACT-0216: ペット同伴を確認できない",
+    "ACT-1002: 夕方以後の条件を満たさない",
+    "ACT-1002: ペット同伴を確認できない"
+   ]
+  ],
+  true
+ ],
+ "1882": [
+  [
+   [
+    "missing travel time",
+    "ACT-1013: insufficient duration",
+    "ACT-1013: 宿泊を伴う",
+    "ACT-1013: 休止中"
+   ],
+   [
+    "lunch required",
+    "missing travel time",
+    "ACT-1013: insufficient duration",
+    "ACT-1013: 宿泊を伴う",
+    "ACT-1013: 休止中"
+   ],
+   [],
+   [
+    "lunch required"
+   ],
+   [],
+   [
+    "overlap or outside day",
+    "ACT-0809: 車なしの手段が無い",
+    "ACT-1001: 車なしの手段が無い"
+   ],
+   [
+    "overlap or outside day"
+   ],
+   [
+    "overlap or outside day"
+   ],
+   [],
+   [
+    "ACT-0809: 噴火警戒レベル4",
+    "ACT-1001: 噴火警戒レベル4"
+   ],
+   [
+    "overlap or outside day",
+    "missing travel time"
+   ],
+   [
+    "missing origin travel time",
+    "overlap or outside day",
+    "missing travel time"
+   ],
+   [
+    "ACT-1001: insufficient duration",
+    "ACT-1001: 営業時間の外"
+   ],
+   [
+    "ACT-0809: 苦手な関心",
+    "ACT-0809: 噴火警戒レベル4",
+    "ACT-0809: 車なしの手段が無い",
+    "ACT-1001: insufficient duration",
+    "ACT-1001: 営業時間の外",
+    "ACT-1001: 噴火警戒レベル4",
+    "ACT-1001: 車なしの手段が無い"
+   ],
+   [],
+   [
+    "lunch required"
+   ]
+  ],
+  true
+ ],
+ "2000": [
+  [
+   [],
+   [
+    "ACT-0802: 車椅子に非対応"
+   ],
+   [
+    "packed lunch outside lunch window",
+    "packed lunch without long activity"
+   ],
+   [
+    "packed lunch outside lunch window",
+    "packed lunch without long activity"
+   ],
+   [],
+   [
+    "lunch required",
+    "overlap or outside day",
+    "ACT-0703: 夕方以後の条件を満たさない",
+    "ACT-0703: 噴火警戒レベル4"
+   ],
+   [
+    "overlap or outside day",
+    "missing travel time",
+    "ACT-0510: insufficient duration",
+    "ACT-0510: 期間外（または例年の境目）",
+    "ACT-0510: 体力の上限を超える",
+    "ACT-0510: L5",
+    "ACT-0510: 必須の注意が無い ['GATE-ROAD-2', 'GATE-SNOW-1', 'GATE-SNOW-2', 'GATE-SNOW-6', 'GATE-VOL-1', 'SAFE-07']"
+   ],
+   [
+    "lunch required",
+    "missing travel time",
+    "ACT-0510: insufficient duration",
+    "ACT-0510: 期間外（または例年の境目）",
+    "ACT-0510: 噴火警戒レベル4で山上・登山",
+    "ACT-0510: 噴火警戒レベル4",
+    "ACT-0510: 体力の上限を超える",
+    "ACT-0510: L5",
+    "ACT-0510: 車なしの手段が無い",
+    "ACT-0510: 必須の注意が無い ['GATE-ROAD-2', 'GATE-SNOW-1', 'GATE-SNOW-2', 'GATE-SNOW-6', 'GATE-VOL-1', 'SAFE-07']",
+    "ACT-0703: 噴火警戒レベル4",
+    "ACT-0703: 車なしの手段が無い"
+   ],
+   [],
+   [
+    "ACT-0802: 急な道を避ける設定に反する",
+    "ACT-0802: 車椅子に非対応"
+   ],
+   [],
+   [
+    "lunch required"
+   ],
+   [
+    "missing travel time"
+   ],
+   [
+    "missing travel time"
+   ],
+   [
+    "ACT-0802: 雨の日版に天気の影響の大きい体験"
+   ],
+   [
+    "lunch required",
+    "ACT-0802: 雨の日版に天気の影響の大きい体験",
+    "ACT-0802: 車なしの手段が無い",
+    "ACT-0703: 車なしの手段が無い"
+   ]
+  ],
+  true
+ ],
+ "204": [
+  [
+   [
+    "overlap or outside day",
+    "return exceeds day",
+    "ACT-0901: 夕方以後の条件を満たさない",
+    "ACT-0901: 必須の注意が無い ['CONS-05', 'GATE-BEAR-2', 'GATE-CAP-2', 'GATE-CAP-4']"
+   ],
+   [
+    "lunch required",
+    "overlap or outside day",
+    "ACT-0901: 夕方以後の条件を満たさない",
+    "ACT-0901: 必須の注意が無い ['CONS-05', 'GATE-BEAR-2', 'GATE-CAP-2', 'GATE-CAP-4']"
+   ],
+   [],
+   [
+    "lunch required",
+    "ACT-0705: 車椅子で回れるか確認できない屋外",
+    "ACT-0705: 車なしの手段が無い",
+    "ACT-0705: 定員超え",
+    "ACT-0705: 必須の注意が無い ['GATE-MOBILITY-2']"
+   ],
+   [],
+   [
+    "overlap or outside day",
+    "ACT-0705: 車椅子で回れるか確認できない屋外",
+    "ACT-0705: 定員超え",
+    "ACT-0705: 必須の注意が無い ['GATE-MOBILITY-2']"
+   ],
+   [
+    "missing origin travel time"
+   ],
+   [
+    "overlap or outside day",
+    "ACT-0705: 噴火警戒レベル4"
+   ],
+   [],
+   [
+    "ACT-0705: 車椅子で回れるか確認できない屋外",
+    "ACT-0705: 定員超え",
+    "ACT-0705: 必須の注意が無い ['GATE-MOBILITY-2']"
+   ],
+   [
+    "activity count must be 1..4"
+   ],
+   [
+    "activity count must be 1..4"
+   ],
+   [],
+   [
+    "overlap or outside day",
+    "ACT-0705: 噴火警戒レベル4",
+    "ACT-0705: 車椅子で回れるか確認できない屋外",
+    "ACT-0705: 定員超え",
+    "ACT-0705: 必須の注意が無い ['GATE-MOBILITY-2']"
+   ],
+   [
+    "packed lunch outside lunch window",
+    "packed lunch without long activity",
+    "ACT-0705: 雨の日版に天気の影響の大きい体験"
+   ],
+   [
+    "lunch required",
+    "packed lunch outside lunch window",
+    "packed lunch without long activity",
+    "ACT-0705: 雨の日版に天気の影響の大きい体験",
+    "ACT-0705: 定員超え"
+   ]
+  ],
+  true
+ ],
+ "210": [
+  [
+   [],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "overlap or outside day",
+    "overlap or outside day"
+   ],
+   [
+    "lunch required"
+   ],
+   [
+    "lunch required",
+    "ACT-1002: 必須の注意が無い ['GATE-MOBILITY-2']"
+   ],
+   [],
+   [
+    "overlap or outside day",
+    "missing origin travel time"
+   ],
+   [],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "overlap or outside day",
+    "overlap or outside day",
+    "overlap or outside day"
+   ],
+   [
+    "ACT-0216: 必須の注意が無い ['CONS-05']"
+   ],
+   [
+    "overlap or outside day",
+    "ACT-0216: 必須の注意が無い ['CONS-05']"
+   ],
+   [],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "missing origin travel time",
+    "ACT-1002: 噴火警戒レベル4",
+    "ACT-0216: 噴火警戒レベル4"
+   ],
+   [
+    "packed lunch outside lunch window",
+    "packed lunch without long activity"
+   ],
+   [
+    "packed lunch outside lunch window",
+    "packed lunch without long activity",
+    "missing origin travel time"
+   ],
+   [
+    "lunch required",
+    "overlap or outside day",
+    "missing travel time",
+    "overlap or outside day",
+    "ACT-0216: insufficient duration"
+   ],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "overlap or outside day",
+    "overlap or outside day",
+    "overlap or outside day",
+    "missing travel time",
+    "overlap or outside day",
+    "ACT-0216: insufficient duration"
+   ]
+  ],
+  true
+ ],
+ "2279": [
+  [
+   [],
+   [
+    "lunch required",
+    "ACT-0216: 車なしの手段が無い"
+   ],
+   [
+    "ACT-0211: 期間外（または例年の境目）",
+    "ACT-0211: 必須の注意が無い ['GATE-WX-6']"
+   ],
+   [
+    "ACT-0211: 期間外（または例年の境目）",
+    "ACT-0211: ペット同伴を確認できない",
+    "ACT-0211: 必須の注意が無い ['GATE-WX-6']"
+   ],
+   [],
+   [
+    "lunch required",
+    "ACT-0216: 1人で積雪期の屋外"
+   ],
+   [
+    "activity count must be 1..4"
+   ],
+   [
+    "activity count must be 1..4",
+    "lunch required"
+   ],
+   [
+    "ACT-0902: insufficient duration",
+    "ACT-0902: 宿泊を伴う",
+    "ACT-0902: 期間外（または例年の境目）",
+    "ACT-0902: 冬の飛島日帰り（島の体験）",
+    "ACT-0902: 冬の飛島日帰り",
+    "ACT-0902: 必須の注意が無い ['GATE-FERRY-1', 'GATE-FERRY-4', 'GATE-WX-9']"
+   ],
+   [
+    "lunch required",
+    "ACT-0902: insufficient duration",
+    "ACT-0902: 宿泊を伴う",
+    "ACT-0902: 期間外（または例年の境目）",
+    "ACT-0902: 雨の日版に天気の影響の大きい体験",
+    "ACT-0902: 冬の飛島日帰り（島の体験）",
+    "ACT-0902: 車椅子で回れるか確認できない屋外",
+    "ACT-0902: 冬の飛島日帰り",
+    "ACT-0902: 必須の注意が無い ['GATE-FERRY-1', 'GATE-FERRY-4', 'GATE-MOBILITY-2', 'GATE-WX-9']"
+   ],
+   [
+    "packed lunch outside lunch window",
+    "packed lunch without long activity",
+    "packed lunch outside lunch window",
+    "packed lunch without long activity",
+    "ACT-0216: 2回使われている",
+    "ACT-0216: 同じ代表点の体験が2件"
+   ],
+   [
+    "lunch required",
+    "packed lunch outside lunch window",
+    "packed lunch without long activity",
+    "packed lunch outside lunch window",
+    "packed lunch without long activity",
+    "ACT-0216: 2回使われている",
+    "ACT-0216: 同じ代表点の体験が2件"
+   ],
+   [
+    "activity count must be 1..4"
+   ],
+   [
+    "activity count must be 1..4"
+   ],
+   [],
+   [
+    "overlap or outside day"
+   ]
+  ],
+  true
+ ],
+ "2370": [
+  [
+   [
+    "overlap or outside day",
+    "missing travel time",
+    "ACT-0605: 2回使われている",
+    "ACT-0605: 同じ代表点の体験が2件"
+   ],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "missing travel time",
+    "overlap or outside day",
+    "overlap or outside day",
+    "ACT-0904: 外した体験",
+    "ACT-0605: 2回使われている",
+    "ACT-0605: 同じ代表点の体験が2件"
+   ],
+   [],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "overlap or outside day",
+    "overlap or outside day",
+    "ACT-0605: 車なしの手段が無い",
+    "ACT-0904: 車なしの手段が無い",
+    "ACT-0701: 車なしの手段が無い"
+   ],
+   [
+    "ACT-0151: insufficient duration",
+    "ACT-0151: 期間外（または例年の境目）",
+    "ACT-0151: 体力の上限を超える",
+    "ACT-0151: 予約の締切を過ぎている",
+    "ACT-0151: 最少催行に届かない",
+    "ACT-0151: 山頂日帰りを9時発で",
+    "ACT-0151: 必須の注意が無い ['GATE-VOL-1', 'SAFE-04', 'SAFE-09', 'SAFE-10']",
+    "ACT-0904: 同じ代表点の体験が2件"
+   ],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "overlap or outside day",
+    "overlap or outside day",
+    "ACT-0151: insufficient duration",
+    "ACT-0151: 期間外（または例年の境目）",
+    "ACT-0151: 体力の上限を超える",
+    "ACT-0151: 車なしの手段が無い",
+    "ACT-0151: 予約の締切を過ぎている",
+    "ACT-0151: 山頂日帰りを9時発で",
+    "ACT-0151: 必須の注意が無い ['GATE-VOL-1', 'SAFE-04', 'SAFE-09', 'SAFE-10']",
+    "ACT-0904: 同じ代表点の体験が2件",
+    "ACT-0904: 車なしの手段が無い",
+    "ACT-0701: 車なしの手段が無い"
+   ],
+   [
+    "packed lunch outside lunch window",
+    "packed lunch without long activity"
+   ],
+   [
+    "packed lunch outside lunch window",
+    "packed lunch without long activity",
+    "overlap or outside day",
+    "overlap or outside day"
+   ],
+   [
+    "overlap or outside day",
+    "missing travel time",
+    "ACT-0701: 2回使われている",
+    "ACT-0701: 同じ代表点の体験が2件"
+   ],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "missing travel time",
+    "ACT-0701: 2回使われている",
+    "ACT-0701: 同じ代表点の体験が2件"
+   ],
+   [
+    "overlap or outside day",
+    "missing travel time",
+    "ACT-0605: 2回使われている",
+    "ACT-0605: 同じ代表点の体験が2件"
+   ],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "missing travel time",
+    "overlap or outside day",
+    "overlap or outside day",
+    "ACT-0605: 2回使われている",
+    "ACT-0605: 同じ代表点の体験が2件"
+   ],
+   [
+    "packed lunch without long activity"
+   ],
+   [
+    "overlap or outside day",
+    "missing origin travel time",
+    "packed lunch without long activity",
+    "ACT-0605: 車なしの手段が無い",
+    "ACT-0701: 車なしの手段が無い"
+   ],
+   [],
+   [
+    "overlap or outside day",
+    "missing origin travel time"
+   ]
+  ],
+  true
+ ],
+ "25": [
+  [
+   [
+    "overlap or outside day",
+    "missing travel time",
+    "lunch outside 11:30–14:30"
+   ],
+   [
+    "overlap or outside day",
+    "missing travel time",
+    "lunch outside 11:30–14:30",
+    "ACT-0213: 車なしの手段が無い",
+    "ACT-0803: 車なしの手段が無い"
+   ],
+   [],
+   [
+    "missing origin travel time"
+   ],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "missing travel time",
+    "ACT-0702: 夕方以後の条件を満たさない"
+   ],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "overlap or outside day",
+    "missing travel time",
+    "ACT-0702: 夕方以後の条件を満たさない",
+    "ACT-0702: 車椅子で回れるか確認できない屋外",
+    "ACT-0702: 必須の注意が無い ['GATE-MOBILITY-2']",
+    "ACT-0803: 必須の注意が無い ['GATE-MOBILITY-2']"
+   ],
+   [
+    "lunch required",
+    "overlap or outside day",
+    "missing travel time",
+    "overlap or outside day",
+    "missing travel time"
+   ],
+   [
+    "lunch required",
+    "overlap or outside day",
+    "missing travel time",
+    "overlap or outside day",
+    "missing travel time"
+   ],
+   [
+    "lunch required",
+    "ACT-0213: 雨の日版に天気の影響の大きい体験"
+   ],
+   [
+    "lunch required",
+    "overlap or outside day",
+    "ACT-0213: 雨の日版に天気の影響の大きい体験",
+    "ACT-0213: 車なしの手段が無い",
+    "ACT-0702: 車なしの手段が無い",
+    "ACT-0803: 車なしの手段が無い"
+   ],
+   [
+    "packed lunch without long activity",
+    "ACT-0213: 必須の注意が無い ['CONS-05', 'GATE-BEAR-2', 'GATE-ROAD-4', 'SAFE-11']"
+   ],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "overlap or outside day",
+    "packed lunch without long activity",
+    "overlap or outside day",
+    "ACT-0213: 車なしの手段が無い",
+    "ACT-0213: 必須の注意が無い ['CONS-05', 'GATE-BEAR-2', 'GATE-ROAD-4', 'SAFE-11']",
+    "ACT-0702: 車なしの手段が無い",
+    "ACT-0803: 車なしの手段が無い"
+   ],
+   [],
+   [
+    "overlap or outside day"
+   ],
+   [],
+   [
+    "overlap or outside day"
+   ]
+  ],
+  true
+ ],
+ "271": [
+  [
+   [
+    "lunch required",
+    "lunch outside 11:30–14:30"
+   ],
+   [
+    "lunch required",
+    "lunch outside 11:30–14:30",
+    "ACT-0501: 体力の上限を超える"
+   ],
+   [],
+   [
+    "overlap or outside day",
+    "missing origin travel time"
+   ],
+   [
+    "lunch required"
+   ],
+   [
+    "overlap or outside day",
+    "ACT-0501: 急な道を避ける設定に反する",
+    "ACT-0501: 1人で積雪期の屋外",
+    "ACT-0509: 1人で積雪期の屋外"
+   ],
+   [],
+   [
+    "ACT-0501: 体力の上限を超える"
+   ],
+   [
+    "packed lunch outside lunch window"
+   ],
+   [
+    "packed lunch outside lunch window"
+   ],
+   [
+    "ACT-0501: 雨の日版に天気の影響の大きい体験",
+    "ACT-0509: 雨の日版に天気の影響の大きい体験"
+   ],
+   [
+    "overlap or outside day",
+    "ACT-0501: 噴火警戒レベル4",
+    "ACT-0501: 雨の日版に天気の影響の大きい体験",
+    "ACT-0509: 噴火警戒レベル4",
+    "ACT-0509: 雨の日版に天気の影響の大きい体験"
+   ],
+   [],
+   [
+    "overlap or outside day",
+    "ACT-0501: 雨の日版に天気の影響の大きい体験",
+    "ACT-0509: 雨の日版に天気の影響の大きい体験"
+   ],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "missing travel time",
+    "ACT-0501: 夕方以後の条件を満たさない",
+    "ACT-1009: insufficient duration",
+    "ACT-1009: 宿泊を伴う",
+    "ACT-1009: 期間外（または例年の境目）",
+    "ACT-1009: 必須の注意が無い ['CONS-05', 'PARK-02']"
+   ],
+   [
+    "overlap or outside day",
+    "return exceeds day",
+    "overlap or outside day",
+    "missing travel time",
+    "return exceeds day",
+    "ACT-0501: 夕方以後の条件を満たさない",
+    "ACT-0501: 急な道を避ける設定に反する",
+    "ACT-0501: 1人で積雪期の屋外",
+    "ACT-1009: insufficient duration",
+    "ACT-1009: 宿泊を伴う",
+    "ACT-1009: 期間外（または例年の境目）",
+    "ACT-1009: 1人で積雪期の屋外",
+    "ACT-1009: 必須の注意が無い ['CONS-05', 'PARK-02']"
+   ]
+  ],
+  true
+ ],
+ "40": [
+  [],
+  false
+ ],
+ "41": [
+  [
+   [
+    "missing travel time",
+    "lunch outside 11:30–14:30",
+    "ACT-0903: 営業時間の外",
+    "ACT-0903: 必須の注意が無い ['GATE-ROAD-2']"
+   ],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "missing travel time",
+    "lunch outside 11:30–14:30",
+    "ACT-0903: 営業時間の外",
+    "ACT-0903: 必須の注意が無い ['GATE-ROAD-2']"
+   ],
+   [],
+   [
+    "ACT-0905: 噴火警戒レベル4",
+    "ACT-0905: 車なしの手段が無い",
+    "ACT-0601: 噴火警戒レベル4",
+    "ACT-0601: 車なしの手段が無い",
+    "ACT-1001: 噴火警戒レベル4",
+    "ACT-1001: 車なしの手段が無い"
+   ],
+   [],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "ACT-0905: 噴火警戒レベル4",
+    "ACT-0905: 車なしの手段が無い",
+    "ACT-0601: 噴火警戒レベル4",
+    "ACT-0601: 車なしの手段が無い",
+    "ACT-1001: 噴火警戒レベル4",
+    "ACT-1001: 車なしの手段が無い"
+   ],
+   [],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "ACT-0905: 車なしの手段が無い",
+    "ACT-0601: 車なしの手段が無い",
+    "ACT-1001: 車なしの手段が無い"
+   ],
+   [],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "overlap or outside day",
+    "overlap or outside day",
+    "ACT-0905: 車なしの手段が無い",
+    "ACT-0601: 車なしの手段が無い",
+    "ACT-1001: 車なしの手段が無い"
+   ],
+   [],
+   [
+    "overlap or outside day",
+    "ACT-0905: 車なしの手段が無い",
+    "ACT-0601: 車なしの手段が無い",
+    "ACT-1001: 車なしの手段が無い"
+   ],
+   [
+    "packed lunch outside lunch window",
+    "packed lunch without long activity"
+   ],
+   [
+    "overlap or outside day",
+    "missing origin travel time",
+    "overlap or outside day",
+    "overlap or outside day",
+    "packed lunch outside lunch window",
+    "packed lunch without long activity",
+    "ACT-0905: 車なしの手段が無い",
+    "ACT-0601: 車なしの手段が無い",
+    "ACT-1001: 車なしの手段が無い"
+   ],
+   [
+    "lunch required",
+    "ACT-1001: insufficient duration",
+    "ACT-1001: 営業時間の外"
+   ],
+   [
+    "lunch required",
+    "ACT-0905: 噴火警戒レベル4",
+    "ACT-0905: 車椅子で回れるか確認できない屋外",
+    "ACT-0905: 車なしの手段が無い",
+    "ACT-0905: 必須の注意が無い ['GATE-MOBILITY-2']",
+    "ACT-0601: 噴火警戒レベル4",
+    "ACT-0601: 車椅子に非対応",
+    "ACT-0601: 車なしの手段が無い",
+    "ACT-1001: insufficient duration",
+    "ACT-1001: 営業時間の外",
+    "ACT-1001: 噴火警戒レベル4",
+    "ACT-1001: 車なしの手段が無い",
+    "ACT-1001: 必須の注意が無い ['GATE-MOBILITY-2']"
+   ]
+  ],
+  true
+ ],
+ "44": [
+  [
+   [
+    "overlap or outside day",
+    "missing travel time",
+    "ACT-1001: 2回使われている",
+    "ACT-1001: 同じ代表点の体験が2件"
+   ],
+   [
+    "overlap or outside day",
+    "missing travel time",
+    "ACT-1001: 2回使われている",
+    "ACT-1001: 同じ代表点の体験が2件"
+   ],
+   [
+    "lunch required",
+    "lunch outside 11:30–14:30"
+   ],
+   [
+    "lunch required",
+    "overlap or outside day",
+    "lunch outside 11:30–14:30",
+    "missing origin travel time",
+    "ACT-1001: 苦手な関心"
+   ],
+   [
+    "ACT-1001: insufficient duration",
+    "ACT-1001: 営業時間の外"
+   ],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "missing origin travel time",
+    "overlap or outside day",
+    "ACT-0809: 噴火警戒レベル4",
+    "ACT-1001: insufficient duration",
+    "ACT-1001: 営業時間の外",
+    "ACT-1001: 噴火警戒レベル4"
+   ],
+   [],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "overlap or outside day",
+    "ACT-0809: 車なしの手段が無い",
+    "ACT-1001: 車なしの手段が無い"
+   ],
+   [],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "overlap or outside day"
+   ],
+   [
+    "lunch required",
+    "lunch outside 11:30–14:30"
+   ],
+   [
+    "overlap or outside day",
+    "lunch outside 11:30–14:30",
+    "overlap or outside day",
+    "overlap or outside day",
+    "overlap or outside day",
+    "ACT-0809: 噴火警戒レベル4",
+    "ACT-1001: 噴火警戒レベル4"
+   ],
+   [],
+   [],
+   [
+    "lunch required",
+    "closed lunch spot",
+    "overlap or outside day",
+    "missing travel time",
+    "return exceeds day",
+    "lunch outside 11:30–14:30",
+    "overlap or outside day",
+    "missing travel time",
+    "lunch outside 11:30–14:30",
+    "ACT-0509: 1人で積雪期の屋外",
+    "ACT-0509: 対象学年に届かない",
+    "ACT-0509: 必須の注意が無い ['GATE-ROAD-4']"
+   ],
+   [
+    "lunch required",
+    "overlap or outside day",
+    "closed lunch spot",
+    "overlap or outside day",
+    "missing travel time",
+    "lunch outside 11:30–14:30",
+    "overlap or outside day",
+    "missing travel time",
+    "lunch outside 11:30–14:30",
+    "ACT-0509: 車なしの手段が無い",
+    "ACT-0509: 必須の注意が無い ['GATE-ROAD-4']",
+    "ACT-1001: 車なしの手段が無い"
+   ]
+  ],
+  true
+ ],
+ "50": [
+  [
+   [],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "overlap or outside day"
+   ],
+   [],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "ACT-0106: 車椅子で回れるか確認できない屋外",
+    "ACT-0106: 必須の注意が無い ['GATE-MOBILITY-2']"
+   ],
+   [
+    "ACT-0216: insufficient duration"
+   ],
+   [
+    "ACT-0216: insufficient duration"
+   ],
+   [
+    "overlap or outside day",
+    "return exceeds day",
+    "overlap or outside day",
+    "missing travel time",
+    "ACT-0106: 夕方以後の条件を満たさない"
+   ],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "missing travel time",
+    "ACT-0106: 夕方以後の条件を満たさない",
+    "ACT-0106: 車椅子で回れるか確認できない屋外",
+    "ACT-0106: 必須の注意が無い ['GATE-MOBILITY-2']"
+   ],
+   [],
+   [
+    "ACT-0106: 噴火警戒レベル4",
+    "ACT-0106: 車椅子で回れるか確認できない屋外",
+    "ACT-0106: 必須の注意が無い ['GATE-MOBILITY-2']",
+    "ACT-0216: 噴火警戒レベル4"
+   ],
+   [
+    "lunch required"
+   ],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "ACT-0106: 車椅子で回れるか確認できない屋外",
+    "ACT-0106: 必須の注意が無い ['GATE-MOBILITY-2']"
+   ],
+   [],
+   [
+    "missing origin travel time"
+   ],
+   [],
+   []
+  ],
+  true
+ ],
+ "542": [
+  [
+   [],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "ACT-0213: 急な道を避ける設定に反する"
+   ],
+   [
+    "lunch required",
+    "overlap or outside day"
+   ],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "overlap or outside day"
+   ],
+   [
+    "ACT-0411: 年齢下限",
+    "ACT-0411: 車椅子に非対応",
+    "ACT-0411: 予約の締切を過ぎている",
+    "ACT-0411: 必須の注意が無い ['GATE-AGE-4']"
+   ],
+   [
+    "overlap or outside day",
+    "missing origin travel time",
+    "overlap or outside day",
+    "overlap or outside day",
+    "ACT-0411: 予約の締切を過ぎている",
+    "ACT-0411: 必須の注意が無い ['GATE-AGE-4']"
+   ],
+   [
+    "overlap or outside day",
+    "lunch outside 11:30–14:30",
+    "ACT-0213: 必須の注意が無い ['CONS-05', 'GATE-BEAR-2', 'GATE-ROAD-4', 'SAFE-11']"
+   ],
+   [
+    "missing origin travel time",
+    "overlap or outside day",
+    "lunch outside 11:30–14:30",
+    "ACT-0213: 体力の上限を超える",
+    "ACT-0213: 必須の注意が無い ['CONS-05', 'GATE-BEAR-2', 'GATE-ROAD-4', 'SAFE-11']"
+   ],
+   [
+    "overlap or outside day"
+   ],
+   [
+    "overlap or outside day",
+    "missing origin travel time",
+    "overlap or outside day",
+    "overlap or outside day",
+    "ACT-0213: 車なしの手段が無い"
+   ],
+   [
+    "overlap or outside day",
+    "lunch outside 11:30–14:30"
+   ],
+   [
+    "overlap or outside day",
+    "lunch outside 11:30–14:30",
+    "ACT-0213: 車なしの手段が無い"
+   ],
+   [],
+   [
+    "ACT-0213: 苦手な関心"
+   ],
+   [
+    "overlap or outside day"
+   ],
+   [
+    "missing origin travel time",
+    "overlap or outside day",
+    "ACT-0213: 外した体験"
+   ]
+  ],
+  true
+ ],
+ "61": [
+  [
+   [
+    "overlap or outside day",
+    "missing travel time",
+    "ACT-0802: insufficient duration",
+    "ACT-0802: 雨の日版に天気の影響の大きい体験",
+    "ACT-0703: 2回使われている",
+    "ACT-0703: 同じ代表点の体験が2件"
+   ],
+   [
+    "lunch required",
+    "return exceeds day",
+    "overlap or outside day",
+    "missing travel time",
+    "return exceeds day",
+    "ACT-0802: insufficient duration",
+    "ACT-0802: 雨の日版に天気の影響の大きい体験",
+    "ACT-0802: 車なしの手段が無い",
+    "ACT-0703: 車なしの手段が無い",
+    "ACT-0703: 2回使われている",
+    "ACT-0703: 同じ代表点の体験が2件",
+    "ACT-0703: 車なしの手段が無い"
+   ],
+   [],
+   [
+    "return exceeds day",
+    "ACT-0802: 車なしの手段が無い",
+    "ACT-0703: 車なしの手段が無い"
+   ],
+   [
+    "lunch outside 11:30–14:30",
+    "packed lunch outside lunch window",
+    "packed lunch without long activity",
+    "ACT-0703: insufficient duration",
+    "ACT-0703: 営業時間の外"
+   ],
+   [
+    "lunch outside 11:30–14:30",
+    "packed lunch outside lunch window",
+    "packed lunch without long activity",
+    "ACT-0703: insufficient duration",
+    "ACT-0703: 営業時間の外"
+   ],
+   [],
+   [
+    "lunch required"
+   ],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "ACT-0802: insufficient duration",
+    "ACT-0802: 2回使われている",
+    "ACT-0802: 同じ代表点の体験が2件",
+    "ACT-0802: insufficient duration"
+   ],
+   [
+    "lunch required",
+    "overlap or outside day",
+    "overlap or outside day",
+    "ACT-0802: insufficient duration",
+    "ACT-0802: 2回使われている",
+    "ACT-0802: 同じ代表点の体験が2件",
+    "ACT-0802: insufficient duration"
+   ],
+   [
+    "overlap or outside day",
+    "ACT-0802: insufficient duration"
+   ],
+   [
+    "lunch required",
+    "overlap or outside day",
+    "ACT-0802: insufficient duration",
+    "ACT-0802: 警報の中の屋外の山歩き・水上",
+    "ACT-0802: ペット同伴を確認できない",
+    "ACT-0802: 車なしの手段が無い"
+   ],
+   [
+    "packed lunch outside lunch window",
+    "packed lunch without long activity",
+    "ACT-0703: insufficient duration",
+    "ACT-0703: 営業時間の外"
+   ],
+   [
+    "lunch required",
+    "packed lunch outside lunch window",
+    "packed lunch without long activity",
+    "ACT-0802: 噴火警戒レベル4",
+    "ACT-0703: insufficient duration",
+    "ACT-0703: 営業時間の外",
+    "ACT-0703: 噴火警戒レベル4"
+   ],
+   [
+    "overlap or outside day",
+    "ACT-0703: 夕方以後の条件を満たさない"
+   ],
+   [
+    "overlap or outside day",
+    "ACT-0802: 苦手な関心",
+    "ACT-0802: 特別警報",
+    "ACT-0703: 夕方以後の条件を満たさない",
+    "ACT-0703: 特別警報"
+   ]
+  ],
+  true
+ ],
+ "63": [
+  [
+   [],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "overlap or outside day",
+    "ACT-0214: 車椅子で回れるか確認できない屋外",
+    "ACT-0214: 車なしの手段が無い",
+    "ACT-0214: 必須の注意が無い ['GATE-MOBILITY-2']",
+    "ACT-0905: 車椅子で回れるか確認できない屋外",
+    "ACT-0905: 車なしの手段が無い",
+    "ACT-0905: 必須の注意が無い ['GATE-MOBILITY-2']",
+    "ACT-0809: 車なしの手段が無い",
+    "ACT-0809: 必須の注意が無い ['GATE-MOBILITY-2']",
+    "ACT-0601: 車椅子に非対応",
+    "ACT-0601: 車なしの手段が無い"
+   ],
+   [],
+   [
+    "ACT-0214: 車なしの手段が無い",
+    "ACT-0905: 車なしの手段が無い",
+    "ACT-0809: 車なしの手段が無い",
+    "ACT-0601: 車なしの手段が無い"
+   ],
+   [],
+   [
+    "ACT-0214: 噴火警戒レベル4",
+    "ACT-0214: 車椅子で回れるか確認できない屋外",
+    "ACT-0214: 車なしの手段が無い",
+    "ACT-0214: 必須の注意が無い ['GATE-MOBILITY-2']",
+    "ACT-0905: 噴火警戒レベル4",
+    "ACT-0905: 車椅子で回れるか確認できない屋外",
+    "ACT-0905: 車なしの手段が無い",
+    "ACT-0905: 必須の注意が無い ['GATE-MOBILITY-2']",
+    "ACT-0809: 噴火警戒レベル4",
+    "ACT-0809: 車なしの手段が無い",
+    "ACT-0809: 必須の注意が無い ['GATE-MOBILITY-2']",
+    "ACT-0601: 噴火警戒レベル4",
+    "ACT-0601: 車椅子に非対応",
+    "ACT-0601: 車なしの手段が無い"
+   ],
+   [],
+   [
+    "overlap or outside day",
+    "missing origin travel time",
+    "overlap or outside day",
+    "overlap or outside day",
+    "overlap or outside day",
+    "ACT-0214: 車椅子で回れるか確認できない屋外",
+    "ACT-0214: 車なしの手段が無い",
+    "ACT-0214: 必須の注意が無い ['GATE-MOBILITY-2']",
+    "ACT-0905: 車椅子で回れるか確認できない屋外",
+    "ACT-0905: 車なしの手段が無い",
+    "ACT-0905: 必須の注意が無い ['GATE-MOBILITY-2']",
+    "ACT-0809: 車なしの手段が無い",
+    "ACT-0809: 必須の注意が無い ['GATE-MOBILITY-2']"
+   ],
+   [
+    "ACT-0905: 必須の注意が無い ['GATE-WX-8']"
+   ],
+   [
+    "overlap or outside day",
+    "missing origin travel time",
+    "overlap or outside day",
+    "overlap or outside day",
+    "return exceeds day",
+    "ACT-0214: 車椅子で回れるか確認できない屋外",
+    "ACT-0214: 必須の注意が無い ['GATE-MOBILITY-2']",
+    "ACT-0905: 車椅子で回れるか確認できない屋外",
+    "ACT-0905: 必須の注意が無い ['GATE-MOBILITY-2', 'GATE-WX-8']",
+    "ACT-0809: 必須の注意が無い ['GATE-MOBILITY-2']",
+    "ACT-0601: 車椅子に非対応"
+   ],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "missing travel time",
+    "lunch outside 11:30–14:30",
+    "ACT-0601: 夕方以後の条件を満たさない"
+   ],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "missing travel time",
+    "lunch outside 11:30–14:30",
+    "ACT-0214: 噴火警戒レベル4",
+    "ACT-0905: 噴火警戒レベル4",
+    "ACT-0809: 噴火警戒レベル4",
+    "ACT-0601: 夕方以後の条件を満たさない",
+    "ACT-0601: 噴火警戒レベル4"
+   ],
+   [
+    "ACT-0809: insufficient duration",
+    "ACT-0809: 営業時間の外"
+   ],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "overlap or outside day",
+    "overlap or outside day",
+    "ACT-0809: insufficient duration",
+    "ACT-0809: 営業時間の外"
+   ],
+   [
+    "activity count must be 1..4",
+    "overlap or outside day",
+    "missing travel time",
+    "missing travel time",
+    "missing travel time",
+    "ACT-0211: insufficient duration",
+    "ACT-0211: 期間外（または例年の境目）",
+    "ACT-0211: 必須の注意が無い ['CONS-05', 'GATE-BEAR-2', 'GATE-WX-6', 'SAFE-11']",
+    "ACT-0214: 2回使われている",
+    "ACT-0214: 同じ代表点の体験が2件",
+    "同じ主タグ water が3件"
+   ],
+   [
+    "activity count must be 1..4",
+    "overlap or outside day",
+    "overlap or outside day",
+    "missing travel time",
+    "overlap or outside day",
+    "missing travel time",
+    "overlap or outside day",
+    "missing travel time",
+    "overlap or outside day",
+    "ACT-0211: insufficient duration",
+    "ACT-0211: 外した体験",
+    "ACT-0211: 期間外（または例年の境目）",
+    "ACT-0211: 必須の注意が無い ['CONS-05', 'GATE-BEAR-2', 'GATE-WX-6', 'SAFE-11']",
+    "ACT-0214: 2回使われている",
+    "ACT-0214: 同じ代表点の体験が2件",
+    "同じ主タグ water が3件"
+   ]
+  ],
+  true
+ ],
+ "64": [
+  [
+   [],
+   [
+    "overlap or outside day"
+   ],
+   [
+    "activity count must be 1..4"
+   ],
+   [
+    "activity count must be 1..4",
+    "lunch required"
+   ],
+   [
+    "ACT-0903: 必須の注意が無い ['GATE-ROAD-2']"
+   ],
+   [
+    "ACT-0903: 必須の注意が無い ['GATE-ROAD-2']"
+   ],
+   [],
+   [
+    "lunch required",
+    "ACT-0903: 噴火警戒レベル4"
+   ],
+   [
+    "overlap or outside day",
+    "missing origin travel time"
+   ],
+   [
+    "overlap or outside day"
+   ],
+   [],
+   [
+    "lunch required",
+    "ACT-0903: 噴火警戒レベル4"
+   ],
+   [],
+   [
+    "lunch required",
+    "ACT-0903: 噴火警戒レベル4"
+   ],
+   [
+    "ACT-1001: insufficient duration",
+    "ACT-1001: 営業時間の外",
+    "ACT-1001: 車なしの手段が無い"
+   ],
+   [
+    "lunch required",
+    "ACT-1001: insufficient duration",
+    "ACT-1001: 営業時間の外",
+    "ACT-1001: 車なしの手段が無い"
+   ]
+  ],
+  true
+ ],
+ "65": [
+  [],
+  false
+ ],
+ "805": [
+  [
+   [
+    "packed lunch outside lunch window",
+    "packed lunch without long activity",
+    "ACT-0211: insufficient duration"
+   ],
+   [
+    "packed lunch outside lunch window",
+    "packed lunch without long activity",
+    "ACT-0211: insufficient duration",
+    "ACT-0211: 車なしの手段が無い",
+    "ACT-0214: 車なしの手段が無い"
+   ],
+   [
+    "ACT-0707: 休業日",
+    "ACT-0707: 予約の締切を過ぎている",
+    "ACT-0707: 最少催行に届かない",
+    "ACT-0707: 必須の注意が無い ['BIZ-08']"
+   ],
+   [
+    "lunch required",
+    "ACT-0707: 休業日",
+    "ACT-0707: 車なしの手段が無い",
+    "ACT-0707: 予約の締切を過ぎている",
+    "ACT-0707: 最少催行に届かない",
+    "ACT-0707: 必須の注意が無い ['BIZ-08']",
+    "ACT-0214: 車なしの手段が無い"
+   ],
+   [],
+   [
+    "missing origin travel time",
+    "ACT-0211: 車椅子に非対応",
+    "ACT-0214: 車椅子で回れるか確認できない屋外",
+    "ACT-0214: 必須の注意が無い ['GATE-MOBILITY-2']"
+   ],
+   [],
+   [
+    "lunch required",
+    "ACT-0211: 特別警報",
+    "ACT-0214: 特別警報"
+   ],
+   [
+    "overlap or outside day",
+    "missing travel time",
+    "overlap or outside day",
+    "missing travel time",
+    "ACT-0214: 2回使われている",
+    "ACT-0214: 同じ代表点の体験が2件",
+    "ACT-0214: 2回使われている",
+    "ACT-0214: 同じ代表点の体験が2件",
+    "同じ主タグ water が4件"
+   ],
+   [
+    "lunch required",
+    "overlap or outside day",
+    "missing travel time",
+    "overlap or outside day",
+    "missing travel time",
+    "ACT-0214: 2回使われている",
+    "ACT-0214: 同じ代表点の体験が2件",
+    "ACT-0214: 2回使われている",
+    "ACT-0214: 同じ代表点の体験が2件",
+    "同じ主タグ water が4件"
+   ],
+   [],
+   [
+    "overlap or outside day"
+   ],
+   [],
+   [
+    "lunch required",
+    "ACT-0211: 車なしの手段が無い",
+    "ACT-0214: 車なしの手段が無い"
+   ],
+   [],
+   [
+    "lunch required"
+   ]
+  ],
+  true
+ ],
+ "83": [
+  [
+   [],
+   [
+    "overlap or outside day",
+    "missing origin travel time",
+    "return exceeds day",
+    "ACT-0216: 車なしの手段が無い",
+    "ACT-0901: 車なしの手段が無い",
+    "ACT-0704: 車なしの手段が無い"
+   ],
+   [],
+   [
+    "overlap or outside day",
+    "ACT-0901: 車椅子に非対応",
+    "ACT-0704: 夕方以後の条件を満たさない",
+    "ACT-0704: 車椅子で回れるか確認できない屋外",
+    "ACT-0704: 必須の注意が無い ['GATE-MOBILITY-2']"
+   ],
+   [
+    "overlap or outside day",
+    "missing travel time",
+    "lunch outside 11:30–14:30",
+    "ACT-0704: insufficient duration"
+   ],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "missing travel time",
+    "lunch outside 11:30–14:30",
+    "ACT-0704: insufficient duration"
+   ],
+   [],
+   [
+    "overlap or outside day"
+   ],
+   [
+    "overlap or outside day",
+    "missing travel time",
+    "overlap or outside day",
+    "missing travel time",
+    "ACT-0704: 2回使われている",
+    "ACT-0704: 同じ代表点の体験が2件"
+   ],
+   [
+    "overlap or outside day",
+    "missing origin travel time",
+    "overlap or outside day",
+    "missing travel time",
+    "return exceeds day",
+    "overlap or outside day",
+    "missing travel time",
+    "return exceeds day",
+    "ACT-0704: 2回使われている",
+    "ACT-0704: 同じ代表点の体験が2件"
+   ],
+   [],
+   [
+    "overlap or outside day",
+    "overlap or outside day",
+    "overlap or outside day",
+    "overlap or outside day",
+    "ACT-0216: 苦手な関心",
+    "ACT-0216: ペット同伴を確認できない",
+    "ACT-0216: 車なしの手段が無い",
+    "ACT-0901: ペット同伴を確認できない",
+    "ACT-0901: 車椅子に非対応",
+    "ACT-0901: 車なしの手段が無い",
+    "ACT-0704: ペット同伴を確認できない",
+    "ACT-0704: 車椅子で回れるか確認できない屋外",
+    "ACT-0704: 車なしの手段が無い",
+    "ACT-0704: 必須の注意が無い ['GATE-MOBILITY-2']"
+   ],
+   [],
+   [
+    "overlap or outside day",
+    "ACT-0216: 苦手な関心",
+    "ACT-0216: 噴火警戒レベル4",
+    "ACT-0216: 車なしの手段が無い",
+    "ACT-0901: 噴火警戒レベル4",
+    "ACT-0901: 車なしの手段が無い",
+    "ACT-0704: 噴火警戒レベル4",
+    "ACT-0704: 車なしの手段が無い"
+   ],
+   [
+    "ACT-0902: insufficient duration",
+    "ACT-0902: 宿泊を伴う",
+    "ACT-0902: 期間外（または例年の境目）",
+    "ACT-0902: 雨の日版に天気の影響の大きい体験",
+    "ACT-0902: 島へ渡る船の運航を確認できない",
+    "ACT-0902: 必須の注意が無い ['GATE-FERRY-1', 'GATE-FERRY-4']"
+   ],
+   [
+    "overlap or outside day",
+    "ACT-0902: insufficient duration",
+    "ACT-0902: 宿泊を伴う",
+    "ACT-0902: 期間外（または例年の境目）",
+    "ACT-0902: 雨の日版に天気の影響の大きい体験",
+    "ACT-0902: 島へ渡る船の運航を確認できない",
+    "ACT-0902: 必須の注意が無い ['GATE-FERRY-1', 'GATE-FERRY-4']"
+   ]
+  ],
+  true
+ ],
+ "9": [
+  [],
+  false
+ ]
+}

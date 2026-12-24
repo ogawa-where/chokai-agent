@@ -1,16 +1,17 @@
 """題の更新・所有権・論理削除と背景処理の競合。"""
 import asyncio
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
 from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app.core.startup import set_repos
 from app.core.settings import get_settings
+from app.core.startup import set_repos
 from app.crud.repos_memory import MemoryRepos
 from app.main import create_app
-from app.usecases import conversation_titles as titles, conversations
+from app.usecases import conversation_titles as titles
+from app.usecases import conversations, turn_prep
 
 
 def run(task):
@@ -58,7 +59,7 @@ def test_rename_pin_delete_and_export_data(setup):
     assert [e.kind for e in events][-2:] == ['conversation_renamed', 'conversation_deleted']
     assert all(e.data == {} for e in events[-2:])
     with pytest.raises(conversations.ConversationNotFound):
-        run(conversations.prepare_turn(repos, user, conv.id, '続き', datetime.now(timezone.utc)))
+        run(turn_prep.prepare_turn(repos, user, conv.id, '続き', datetime.now(UTC)))
 
 
 def test_auto_stages_and_manual_race(setup, monkeypatch):
@@ -115,9 +116,9 @@ def test_failed_generation_uses_fallback_and_deleted_export(setup, monkeypatch):
             raise TimeoutError()
     monkeypatch.setattr(titles, 'build_title_llm', lambda settings: FailedLLM())
     assert run(titles.retitle(repos, user, conv.id, get_settings())) == '丸池様'
-    run(repos.update_conversation(conv.id, deleted_at=datetime.now(timezone.utc)))
+    run(repos.update_conversation(conv.id, deleted_at=datetime.now(UTC)))
     run(repos.add_snapshot(conv.id, {'status': 'no_plan'}, {}, None, 'chat', None))
-    from app.usecases.experiment_export import load_participant, turn_rows, plan_rows
+    from app.usecases.experiment_export import load_participant, plan_rows, turn_rows
     data = run(load_participant(repos, user))
     assert turn_rows(data)[0]['deleted'] is True
     assert plan_rows(data)[0]['deleted'] is True
@@ -178,7 +179,7 @@ def test_first_message_preserves_concurrent_manual_title(setup, monkeypatch):
         await repos.update_conversation(conversation_id, title='手動名', title_source='manual')
         return await original(conversation_id)
     monkeypatch.setattr(repos, 'list_messages', racing_list)
-    run(conversations.prepare_turn(repos, user, conv.id, '新しい発話', datetime.now(timezone.utc)))
+    run(turn_prep.prepare_turn(repos, user, conv.id, '新しい発話', datetime.now(UTC)))
     assert run(repos.get_conversation(conv.id)).title == '手動名'
 
 
@@ -254,7 +255,7 @@ def test_only_fallback_cli_dry_run(monkeypatch):
     convs = [SimpleNamespace(id=i, title=title, title_source=source, deleted_at=None)
              for i, title, source in [(1, '遊佐', 'plan'), (2, 'Yuza', 'plan'),
                                       (3, '遊佐 (1/2)', 'manual'), (4, 'Deleted (1/2)', 'plan')]]
-    convs[-1].deleted_at = datetime.now(timezone.utc)
+    convs[-1].deleted_at = datetime.now(UTC)
     class Repos:
         async def list_users(self, *args):
             return users

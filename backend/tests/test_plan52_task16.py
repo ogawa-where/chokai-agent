@@ -12,17 +12,21 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from planning_fakes import rain, state, unknown
+from test_planning_edit_engine import NOW, D
+
 from app.core.settings import Settings
 from app.schemas.plan import Interest, Origin
-from app.usecases.chat_turn import _chat_plan_text
-from app.usecases.plan_day import PlanDayArgs, PlanTurn, lunch_request, run_plan_day, strip_change_log
-from app.usecases.planning.edit_ops import near_sea, ops_from_text, run_plan_edit
-from app.usecases.planning.edit_parse import EditSpec
-from app.usecases.planning.edits import activities, minutes, run_edit
-from app.usecases.planning.engine import plan
-from app.usecases.planning.preferences import observe
-from planning_fakes import rain, state, unknown
-from test_planning_edit_engine import D, NOW
+from app.usecases.chat_turn.plan_narration import chat_plan_text
+from app.usecases.planning.apply.preferences import observe
+from app.usecases.planning.core.plan_view import activities, minutes
+from app.usecases.planning.core.turn_args import EditSpec, PlanDayArgs, PlanTurn
+from app.usecases.planning.read.edit_request import ops_from_text
+from app.usecases.planning.read.request_kind import lunch_request
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.run.plan_edit import near_sea, run_edit, run_plan_edit
+from app.usecases.planning.run.run_plan_day import run_plan_day
+from app.usecases.planning.write.answer_text import strip_change_log
 
 CASE_DAY = date(2027, 10, 28)  # 台本の日付（予報の無い日。晴れの前提で組む）
 GENERIC = '今の時間と条件では、この直しを入れられません'
@@ -41,7 +45,7 @@ def _sentences(text):
 async def _say(shown, wx, text, lang='ja', prev=''):
     t = PlanTurn(plan_payload=shown, user_text=text, now=NOW, weather=wx, lang=lang, prev_assistant=prev)
     p = await run_plan_day(PlanDayArgs(), t)
-    return p, _chat_plan_text(p, t, Settings())
+    return p, chat_plan_text(p, t, Settings())
 
 
 @pytest.fixture
@@ -129,10 +133,10 @@ def test_change_log_never_reaches_the_reply(two_named):
     payload = shown.model_copy(deep=True)
     payload.change_note = '温泉・ひと休みを多めにしました（プランは変わりませんでした）'
     t = PlanTurn(plan_payload=shown, user_text='温泉がいいな', now=NOW, weather=wx)
-    reply = _chat_plan_text(payload, t, Settings())
+    reply = chat_plan_text(payload, t, Settings())
     assert reply and not LOG.search(reply)
     payload.edit_result = {'reply': '滝・湧水・海を多めにしました、温泉・ひと休みを多めにしました（プランは変わりませんでした）。眺海の湯を外しました。'}
-    assert _chat_plan_text(payload, t, Settings()) == '眺海の湯を外しました。'
+    assert chat_plan_text(payload, t, Settings()) == '眺海の湯を外しました。'
 
 
 # --- 2. 名指しの追加は名前と理由・その場所への入れ替え ------------------------------------------
@@ -192,7 +196,7 @@ def test_en_time004_from_2pm_rebuilds_without_removal_offer():
     assert p.change_note.startswith('Set departure to 14:00.')
     assert 'No experiences fit' not in p.change_note and 'Remove' not in p.change_note
     assert not (p.question and any(o.action.kind == 'edit' and EditSpec.loads(o.action.value).op == 'remove' for o in p.question.options))
-    assert p.change_note.count('no longer fits the new time window') == 2
+    assert p.change_note.count('no longer fits the new time window') == 3  # 体験2件＋お昼1件
 
 
 # --- 5. 「お昼を選んで」は直し、「どこで食べればいい？」は問い ---------------------------------
@@ -213,7 +217,7 @@ def test_lunch_request_needs_a_request_verb(text, expected):
 
 @pytest.mark.asyncio
 async def test_en_edit008_pick_lunch_is_set_lunch_and_repeat_differs():
-    from app.usecases.plan_day import normal_plan_readers
+    from app.usecases.planning.run.plan_readers import normal_plan_readers
     day = date(2026, 10, 28)
     st = state(day, party_size=2, start_time=540, end_time=990, has_car=True)
     _origin(st, 'ORG-0011')
@@ -236,8 +240,10 @@ async def test_en_edit008_pick_lunch_is_set_lunch_and_repeat_differs():
 
 @pytest.mark.asyncio
 async def test_en_edit008_chat_turn_routes_pick_lunch_to_code_reply():
-    from tests.test_chat_turn import ScriptedChatModel, collect, only, store as _store  # noqa: F401
-    from tests.test_chat_turn import FakeStore, SearchResult, hit, GrepResult
+    from app.schemas.knowledge import GrepResult, SearchResult
+    from tests.chat_fakes import ScriptedChatModel, collect, only
+    from tests.test_tools import FakeStore, hit
+
     day = date(2026, 10, 28)
     st = state(day, party_size=2, start_time=540, end_time=960, has_car=True)
     _origin(st, 'ORG-0011')
@@ -315,7 +321,7 @@ def test_near_sea_includes_seaside_town_venues_only():
 
 # --- 7. 日本語の時刻の範囲は「〜」 -----------------------------------------------------------------
 
-@pytest.mark.parametrize('module', ['app/usecases/planning/edit_ops.py', 'app/usecases/planning/edits.py', 'app/usecases/i18n.py'])
+@pytest.mark.parametrize('module', ['app/usecases/planning/run/plan_edit.py', 'app/usecases/planning/run/edit_check.py', 'app/usecases/i18n.py'])
 def test_japanese_strings_never_use_en_dash(module):
     source = (Path(__file__).resolve().parents[1] / module).read_text()
     bad = []
@@ -331,7 +337,7 @@ def test_japanese_strings_never_use_en_dash(module):
 
 def test_consent_extension_updates_condition_end():
     from test_plan52_task15 import LATER, MORE, edit
-    from test_plan52_task15 import live as _live  # noqa: F401
+    from test_plan52_task15 import live as _live
     day = date(2026, 10, 31)
     st = state(day, start_time=540, party_size=2, has_car=True)
     st.origin = Origin(kind='here', label='現在地', lat=39.386, lon=140.049)

@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor, act } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import L from "leaflet";
-import { AreaMapSheet, interiorPoint } from "./AreaMapSheet";
+import { AreaMapSheet } from "./AreaMapSheet";
+import { interiorPoint } from "../lib/interiorPoint";
 import { LangProvider } from "../lib/i18n";
 import boundaries from "../../../../chokai_knowledge/data/area_boundaries.geojson?raw";
 
@@ -33,25 +34,25 @@ it("8区画を直接選択し、名前チップと塗りを同期して確定す
     .filter((layer) => layer.getLayers().length === 1);
   expect(areas).toHaveLength(8);
   const polygons = areas.map((layer) => layer.getLayers()[0] as L.Polygon);
-  expect(polygons[7].options).toMatchObject({
+  expect(polygons[7]!.options).toMatchObject({
     fillOpacity: 0.22,
     weight: 1.5,
     interactive: true,
   });
   act(() => {
-    polygons[7].fire("click");
+    polygons[7]!.fire("click");
   });
   expect(island).toHaveAttribute("aria-pressed", "true");
-  expect(polygons[7].options).toMatchObject({ fillOpacity: 0.5, weight: 2.5 });
+  expect(polygons[7]!.options).toMatchObject({ fillOpacity: 0.5, weight: 2.5 });
   fireEvent.click(island);
-  expect(polygons[7].options.fillOpacity).toBe(0.22);
+  expect(polygons[7]!.options.fillOpacity).toBe(0.22);
   fireEvent.click(island);
   fireEvent.click(screen.getByRole("button", { name: /^遊佐（吹浦・丸池様）を/ }));
-  expect(polygons[5].options.fillOpacity).toBe(0.5);
+  expect(polygons[5]!.options.fillOpacity).toBe(0.5);
   fireEvent.click(screen.getByRole("button", { name: "この範囲で組む" }));
   expect(apply).toHaveBeenCalledWith(["tobishima", "yuza"]);
   act(() => {
-    polygons[5].fire("click");
+    polygons[5]!.fire("click");
   });
   expect(screen.getByRole("button", { name: /^遊佐（吹浦・丸池様）を/ })).toHaveAttribute(
     "aria-pressed",
@@ -63,10 +64,10 @@ it("8区画を直接選択し、名前チップと塗りを同期して確定す
   }
   expect(screen.getByText(/©OpenStreetMap/)).toHaveTextContent("e-Stat");
   expect(screen.getByText(/©OpenStreetMap/)).toHaveTextContent("国土地理院");
-  const mainlandBounds = fitBounds.mock.calls[0][0];
-  expect((mainlandBounds as L.LatLngBounds).contains(areas[7].getBounds())).toBe(false);
+  const mainlandBounds = fitBounds.mock.calls[0]![0];
+  expect((mainlandBounds as L.LatLngBounds).contains(areas[7]!.getBounds())).toBe(false);
   fireEvent.click(screen.getByRole("button", { name: "飛島へ" }));
-  expect(fitBounds.mock.lastCall?.[0]).toEqual(areas[7].getBounds());
+  expect(fitBounds.mock.lastCall?.[0]).toEqual(areas[7]!.getBounds());
   fireEvent.click(screen.getByRole("button", { name: "全体へ" }));
   expect(fitBounds.mock.lastCall?.[0]).toEqual(mainlandBounds);
   expect(screen.getByRole("button", { name: "飛島へ" })).toBeInTheDocument();

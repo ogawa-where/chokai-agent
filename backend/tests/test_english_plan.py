@@ -19,13 +19,15 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from app.crud.activity_store import get_planning_data  # noqa: E402
-from app.usecases import caveats  # noqa: E402
-from app.usecases.caveats import render_caveats, required_caveats  # noqa: E402
-from app.usecases.planning import render  # noqa: E402
-from app.usecases.planning.context import Hit, PlanContext  # noqa: E402
-from app.usecases.planning.engine import build_plan, plan  # noqa: E402
-from planning_fakes import NOW, fair, rain, state  # noqa: E402
+from planning_fakes import NOW, fair, rain, state
+
+from app.catalog.activity_store import get_planning_data
+from app.usecases import caveats
+from app.usecases.caveats import render_caveats, required_caveats
+from app.usecases.planning.core.plan_context import Hit, PlanContext
+from app.usecases.planning.read import date_proposals
+from app.usecases.planning.run.engine import build_plan, plan
+from app.usecases.planning.write import render
 
 D = get_planning_data()
 OCT18 = Date(2026, 10, 18)
@@ -39,35 +41,35 @@ DAY5_STATE = dict(start_time=13 * 60)  # 13時出発 → ACT-0205 が GATE-DAY-5
 # Stop numbering includes lunch. Notice applies_to references follow the same
 # renumbering; all other payload fields were compared with the previous renderer.
 GOLDEN_PLAN = {
-    (OCT18, "start_time", "fair"): "31f55f948adafc4c",
-    (OCT18, "start_time", "rain"): "c0aa05b70c944587",
-    (Date(2027, 5, 15), "effort", "fair"): "a55244677a138731",
-    (Date(2027, 5, 15), "effort", "rain"): "3d5c416ef9343622",
-    (Date(2027, 7, 24), "effort+car", "fair"): "e0e7e55fbe4a3b54",
-    (Date(2027, 7, 24), "effort+car", "rain"): "d48d9ee54bf3c688",
-    (OCT18, "none", "fair"): "0c4e0f07dff75d1f",
-    (OCT18, "none", "rain"): "cf446630c8253c15",
+    (OCT18, "start_time", "fair"): "8944d7c52065c8c5",
+    (OCT18, "start_time", "rain"): "02924e54bfcf1865",
+    (Date(2027, 5, 15), "effort", "fair"): "b6270cc882dea916",
+    (Date(2027, 5, 15), "effort", "rain"): "4550a283ea53ec4b",
+    (Date(2027, 7, 24), "effort+car", "fair"): "507ab053a08992c2",
+    (Date(2027, 7, 24), "effort+car", "rain"): "3c6b3e9d041444e3",
+    (OCT18, "none", "fair"): "543bdab82fcb331d",
+    (OCT18, "none", "rain"): "6830941edf07c23e",
 }
 # Compatibility projection with value lines/tags/theme reset.
 GOLDEN_PLAN_TASK2 = {
-    (Date(2026, 10, 18), 'start_time', 'fair'): 'ef79638583a8ccf8',
-    (Date(2026, 10, 18), 'start_time', 'rain'): '83cd46d78faf155f',
-    (Date(2027, 5, 15), 'effort', 'fair'): '22a3a65cc4b51629',
-    (Date(2027, 5, 15), 'effort', 'rain'): '0edc86f7a543d5bb',
-    (Date(2027, 7, 24), 'effort+car', 'fair'): 'b9d3219b445c059a',
-    (Date(2027, 7, 24), 'effort+car', 'rain'): 'c69d28f4fbef4a00',
-    (Date(2026, 10, 18), 'none', 'fair'): '88ed76d0a4c884db',
-    (Date(2026, 10, 18), 'none', 'rain'): 'af01738529331195',
+    (Date(2026, 10, 18), 'start_time', 'fair'): '1e0234e024ccc5ce',
+    (Date(2026, 10, 18), 'start_time', 'rain'): '891e5338994f4589',
+    (Date(2027, 5, 15), 'effort', 'fair'): '42718bf777af375e',
+    (Date(2027, 5, 15), 'effort', 'rain'): '9bbc3a52b8fc848e',
+    (Date(2027, 7, 24), 'effort+car', 'fair'): 'a69710c5f32dee64',
+    (Date(2027, 7, 24), 'effort+car', 'rain'): 'd845c259b0bbc496',
+    (Date(2026, 10, 18), 'none', 'fair'): 'be98472552ed1023',
+    (Date(2026, 10, 18), 'none', 'rain'): 'e44cddd63ec92a91',
 }
 GOLDEN_PLAN_LEGACY = {
-    (OCT18, "start_time", "fair"): "19ec813883c4e1f9",
-    (OCT18, "start_time", "rain"): "37c3b309467dff95",
-    (Date(2027, 5, 15), "effort", "fair"): "d2a18f31e76b28cf",
-    (Date(2027, 5, 15), "effort", "rain"): "2c7f114abf5754ba",
-    (Date(2027, 7, 24), "effort+car", "fair"): "7a447bcf2510d641",
-    (Date(2027, 7, 24), "effort+car", "rain"): "66df58d57d71c5b0",
-    (OCT18, "none", "fair"): "9236afd67dad4e3b",
-    (OCT18, "none", "rain"): "37b4e3a2be61a365",
+    (OCT18, "start_time", "fair"): "4dd7cb22e3ffcd91",
+    (OCT18, "start_time", "rain"): "c01da6eafe651a92",
+    (Date(2027, 5, 15), "effort", "fair"): "39286ff56e64e349",
+    (Date(2027, 5, 15), "effort", "rain"): "c9cb14be20c3a605",
+    (Date(2027, 7, 24), "effort+car", "fair"): "39de8d2817d2feb3",
+    (Date(2027, 7, 24), "effort+car", "rain"): "d836c2d40860a520",
+    (OCT18, "none", "fair"): "b7d0977331118cd8",
+    (OCT18, "none", "rain"): "63a527beda7d60ba",
 }
 _COND = {"start_time": DAY5_STATE, "effort": dict(effort="normal"), "effort+car": dict(effort="hard", has_car=True),
          "none": {}}
@@ -174,7 +176,7 @@ def test_same_japanese_merges_in_english_too():
     ctx = PlanContext.build(D, state(OCT18), NOW, fair(OCT18))
     ns = [render.notice_of(Hit(D.rules[i]), ctx, None, "en") for i in ("SAFE-13", "GATE-FAC-4")]
     merged = render.merge_notices(ns)
-    assert len(merged) == 1 and set([merged[0].rule_id, *merged[0].merged_rule_ids]) == {"SAFE-13", "GATE-FAC-4"}
+    assert len(merged) == 1 and {merged[0].rule_id, *merged[0].merged_rule_ids} == {"SAFE-13", "GATE-FAC-4"}
 
 
 def test_day5_notice_is_english():
@@ -239,7 +241,7 @@ def test_dynamic_text_stays_japanese_but_not_empty():
 
 @pytest.mark.asyncio
 async def test_build_plan_passes_lang(monkeypatch):
-    from app.usecases.planning import engine
+    from app.usecases.planning.run import engine
 
     async def no_weather(settings=None):
         return fair(OCT18)
@@ -282,7 +284,7 @@ def test_english_caveat_without_text_en_is_japanese(monkeypatch):
 
 @pytest.mark.parametrize("day", [OCT18, Date(2027, 5, 15), Date(2027, 7, 24)])
 def test_english_plan_keeps_required_notices(day):
-    from app.usecases.planning.verify import verify_payload
+    from app.usecases.planning.core.verify import verify_payload
 
     for effort in ("easy", "normal", "hard"):
         st = state(day, effort=effort)
@@ -297,12 +299,13 @@ def test_english_plan_keeps_required_notices(day):
 # 体験名・場所名・気象庁の天気の文はデータのまま（日本語）。それ以外の枠組みの文は英語
 
 
-from datetime import datetime  # noqa: E402
+from datetime import datetime
 
-from app.schemas.plan import Area, PlanAction, PlanPayload, PlanState  # noqa: E402
-from app.usecases.i18n import english_rule_text, t as tr  # noqa: E402
-from app.usecases.plan_day import plan_answer_text  # noqa: E402
-from app.usecases.planning.dates import JST  # noqa: E402
+from app.schemas.plan import Area, PlanAction, PlanPayload, PlanState
+from app.usecases.i18n import english_rule_text
+from app.usecases.i18n import t as tr
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.write.answer_text import plan_answer_text
 
 _QUOTED = re.compile(r'"[^"]*"|「[^」]*」')
 
@@ -363,12 +366,12 @@ def test_english_date_chips_are_weekday_and_md():
 
 
 def test_english_period_chips():
-    from app.usecases.planning.dates import find_period
+    from app.usecases.planning.core.dates import find_period
 
     period = find_period("1月中旬", OCT18)
-    labels = [c.label for c in render.period_date_chips(period, OCT18, lang="en")]
+    labels = [c.label for c in date_proposals.period_date_chips(period, OCT18, lang="en")]
     assert labels and all(re.fullmatch(r"(Mon|Tue|Wed|Thu|Fri|Sat|Sun) 1/\d+( \(holiday\))?", x) for x in labels)
-    assert all("（" in c.label for c in render.period_date_chips(period, OCT18))
+    assert all("（" in c.label for c in date_proposals.period_date_chips(period, OCT18))
 
 
 def test_english_time_chips():
@@ -399,7 +402,7 @@ def test_english_change_note_for_date_and_time():
 
 
 def test_english_action_errors():
-    from app.usecases.planning.preferences import ActionError
+    from app.usecases.planning.apply.preferences import ActionError
 
     with pytest.raises(ActionError, match="Start is too late"):
         plan(state(OCT18), NOW, fair(OCT18), PlanAction(kind="set_condition", key="start_time", value="16:50"),
@@ -417,7 +420,7 @@ def test_english_dismissed_items_and_restore():
     p = plan(st, NOW, fair(day), lang="en")
     aid = next(s.activity_id for s in p.slots if s.activity_id)
     p = plan(p.plan_state, NOW, fair(day), PlanAction(kind="remove", activity_id=aid, reason="too_hard"), lang="en")
-    from app.usecases.planning.restore import attach_dismissed
+    from app.usecases.planning.apply.restore import attach_dismissed
 
     attach_dismissed(p, D, "en")
     assert p.dismissed_items[0].reason_label == "Too hard"
@@ -461,13 +464,13 @@ def test_plan_answer_text_english_need_date_time_day_over():
     p = plan(state(Date(2026, 10, 13), start_time=16 * 60 + 30), NOW, fair(Date(2026, 10, 13)), lang="en")
     assert p.status == "day_over"
     assert plan_answer_text(p, "", D, lang="en").startswith("A plan cannot be made from that start time")
-    from app.usecases.plan_day import day_over_is_today
+    from app.usecases.planning.read.date_proposals import day_over_is_today
 
     assert not day_over_is_today(p)
 
 
 def test_new_conversation_text_english():
-    from app.usecases.plan_day import new_conversation_text
+    from app.usecases.planning.write.answer_text import new_conversation_text
 
     p = PlanPayload(status="ok", plan_state=PlanState(), date=OCT18, suggest_new_conversation=True)
     assert new_conversation_text(p, "en").startswith("I kept the plan for Sun, Oct 18 on screen as is.")
@@ -476,7 +479,8 @@ def test_new_conversation_text_english():
 
 
 def test_late_start_warning_english():
-    from app.usecases.plan_day import PlanDayArgs, apply_args
+    from app.usecases.planning.apply.apply_args import apply_args
+    from app.usecases.planning.core.turn_args import PlanDayArgs
 
     out = apply_args(PlanDayArgs(start_text="18時"), state(OCT18), "18時から", OCT18, D, lang="en")
     assert out.warnings and out.warnings[0].startswith("A start at 18:00")
@@ -510,14 +514,14 @@ def test_saved_title_english():
 
 
 def test_plan_note_text_english():
-    from app.usecases.conversations import plan_note_text
+    from app.usecases.plan_action import plan_note_text
 
     assert plan_note_text("Start set to 14:00", "en") == "(Plan updated: Start set to 14:00)"
     assert plan_note_text("出発を14:00にしました") == "（プランを更新しました：出発を14:00にしました）"
 
 
 def test_placeless_clarification_from_dictionary():
-    from app.usecases.placeless import PlacelessHint  # noqa: F401
+    from app.usecases.placeless import PlacelessHint
 
     assert tr("clarify.from_plan", "en") == "If you mean another place, please tell me its name."
     assert tr("clarify.from_plan") == "ほかの場所のことでしたら、場所の名前を教えてください。"
@@ -525,10 +529,11 @@ def test_placeless_clarification_from_dictionary():
 
 def test_chat_fallbacks_from_dictionary():
     from app.usecases import chat_turn
+    from app.usecases.chat_turn import events
 
-    assert chat_turn.NO_GROUNDED_ANSWER == tr("answer.no_grounded")
-    assert chat_turn.NO_GROUNDED_ANSWER_EN == tr("answer.no_grounded", "en")
-    assert chat_turn.EMPTY_ANSWER_EN == tr("answer.empty", "en")
+    assert tr("answer.no_grounded") == events.NO_GROUNDED_ANSWER
+    assert tr("answer.no_grounded", "en") == events.NO_GROUNDED_ANSWER_EN
+    assert tr("answer.empty", "en") == events.EMPTY_ANSWER_EN
 
 
 
@@ -550,7 +555,7 @@ def test_excluded_reasons_and_answer_have_no_japanese(kw, wname):
 def test_dynamic_why_keys_round_trip_in_japanese():
     from datetime import datetime as DT
 
-    from app.usecases.planning.context import Hit as H
+    from app.usecases.planning.core.plan_context import Hit as H
 
     r = D.rules["GATE-LEAD-1"]
     dl = DT(2026, 10, 10, 23, 59)
@@ -559,7 +564,7 @@ def test_dynamic_why_keys_round_trip_in_japanese():
     en = render.why_text(h, "en")
     assert en.startswith(r.text_en["why"]) and en.endswith("(Deadline: 10/10.)")
     h = H(D.rules["PLAN-HOURS-TIME"] if "PLAN-HOURS-TIME" in D.rules else __import__(
-        "app.usecases.planning.templates", fromlist=["T"]).T["PLAN-HOURS-TIME"], block=True,
+        "app.usecases.planning.core.templates", fromlist=["T"]).T["PLAN-HOURS-TIME"], block=True,
           why="営業時間は9:00〜16:00、10:00〜15:00です", why_key="why.hours",
           why_args=(("hrs", ("hours", (("9:00", "16:00"), ("10:00", "15:00")))),))
     assert render.why_text(h) == h.why
@@ -573,10 +578,9 @@ def test_effort_exclusion_reason_is_english():
 
 
 def test_not_found_prefix_matches_the_dictionary():
-    from app.usecases import plan_day as PD
 
-    assert tr("note.none_found", "en").startswith(PD._NOT_FOUND_EN)
-    assert tr("note.none_in_areas", "en", names="X").startswith(PD._NOT_FOUND_EN)
+    assert tr("note.none_found", "en").startswith(NOT_FOUND_EN)
+    assert tr("note.none_in_areas", "en", names="X").startswith(NOT_FOUND_EN)
 
 
 def test_closed_and_season_texts_have_english_versions():
@@ -584,7 +588,7 @@ def test_closed_and_season_texts_have_english_versions():
     from datetime import timedelta
 
     from app.usecases.i18n import arg_text, msg_text
-    from app.usecases.planning import gates
+    from app.usecases.planning.core import gates
 
     seen = 0
     for i in range(0, 366, 3):
@@ -602,8 +606,9 @@ def test_closed_and_season_texts_have_english_versions():
 
 # --- 計画6 Task 4：天気の語の英訳・残っていた判定の文の key -----------------------------------
 
-from app.usecases.i18n import weather_text  # noqa: E402
-from app.usecases.planning import gates as G  # noqa: E402
+from app.usecases.i18n import weather_text
+from app.usecases.planning.core import gates as G
+from app.usecases.planning.write.answer_text import NOT_FOUND_EN
 
 
 @pytest.mark.parametrize("ja,en", [
@@ -613,18 +618,18 @@ from app.usecases.planning import gates as G  # noqa: E402
     ("雨", "Rain"),
     ("雪", "Snow"),
     ("晴れ時々くもり", "Sunny, occasionally cloudy"),
-    ("くもり一時雨", "Cloudy, briefly rain"),
+    ("くもり一時雨", "Cloudy with brief rain"),
     ("晴れ後くもり", "Sunny, later cloudy"),
     ("くもりのち雨", "Cloudy, later rain"),
     ("晴れ後時々くもり", "Sunny, later occasionally cloudy"),
     ("雨時々止む", "Rain, occasionally stopping"),
     ("大雨", "Heavy rain"),
-    ("晴れ午後くもり", "Sunny, in the afternoon cloudy"),  # 「午後」を「後」で切らない
-    ("晴れ夜くもり", "Sunny, at night cloudy"),
-    ("くもり夕方から雨", "Cloudy, from the evening rain"),
+    ("晴れ午後くもり", "Sunny, cloudy in the afternoon"),  # 「午後」を「後」で切らない
+    ("晴れ夜くもり", "Sunny, cloudy at night"),
+    ("くもり夕方から雨", "Cloudy, rain from the evening"),
     ("雨で雷を伴う", "Rain with thunder"),
-    ("晴れ所により霧", "晴れ所により霧"),  # 表に無い語が残る文は日本語のまま（半端に訳さない）
-    ("くもり昼過ぎまで雨", "くもり昼過ぎまで雨"),
+    ("晴れ所により霧", "Sunny, fog in places"),
+    ("くもり昼過ぎまで雨", "Cloudy, with some changes"),  # 表に無い語（まで）が残る文は、先頭の語だけ英語にして変化があると言う（半端に訳さない）
     ("不明", "不明"),
 ])
 def test_weather_words_map_to_english(ja, en):

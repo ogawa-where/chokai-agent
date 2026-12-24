@@ -1,11 +1,8 @@
 import { t, useLang } from "../lib/i18n";
-import { levelLabel, sheetDayChecks, type Notice, type PlanPayload } from "../lib/plan";
+import { sheetDayChecks, type Notice, type PlanPayload } from "../lib/plan";
 import { NoticeItem } from "./ActivitySheet";
 import { BottomSheet } from "./BottomSheet";
 const circled = (n: number) => (n <= 0 ? "" : ("①②③④⑤⑥⑦⑧⑨"[n - 1] ?? String(n)));
-const LevelTag = ({ level }: { level: Notice["level"] }) => (
-  <span className={`level-tag level-${level}`}>{levelLabel(level)}</span>
-);
 function DayChecks({ items }: { items: Notice[] }) {
   if (items.length === 0) return null;
   return (
@@ -18,7 +15,7 @@ function DayChecks({ items }: { items: Notice[] }) {
             notice={n}
             extra={
               n.applies_to && n.applies_to.length > 0 ? (
-                <p className="text-muted-foreground mt-0.5" style={{ fontSize: "14px" }}>
+                <p className="text-muted-foreground mt-0.5" style={{ fontSize: "0.875rem" }}>
                   {t("plan.applies_to")}
                   {n.applies_to.map(circled).join("")}
                 </p>

@@ -3,7 +3,7 @@
 - `search_knowledge`: 意味検索（密＋疎ハイブリッド）
 - `grep_knowledge`: 完全一致検索
 - `scope_note`: 検索しないことの申告（実体なし。05編 §7.1 の tool_choice 強制の逃げ道）
-- `plan_day`: 1日プランを組む（21編 §7.3。引数の照合と計画は usecases/plan_day.py）
+- `plan_day`: 1日プランを組む（21編 §7.3。引数の照合と計画は usecases/planning/run/run_plan_day.py）
 
 **この2つの docstring は本システムで最も重要なテキスト**である。LLM のツール選択と
 引数生成はここだけを読んで行われる（03編 §2.1.1「規約の各条項の根拠」および
@@ -11,7 +11,7 @@
 実文と同期させること。
 
 ターン状態（既出チャンク・呼び出し回数・残り予算）は `ToolContext` を
-contextvar で渡す。crud 層はターンを知らず（ステートレス）、LangGraph の
+contextvar で渡す。catalog 層（知識の検索）はターンを知らず（ステートレス）、LangGraph の
 ノードがコンテキストを張る（03編 §3）。
 """
 from __future__ import annotations
@@ -22,24 +22,23 @@ import json
 import logging
 import re
 import time
-import unicodedata
+from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Any, Iterator
+from typing import Any
 
 from langchain_core.tools import tool
 from pydantic import BaseModel, Field, ValidationError
 
+from app.catalog.knowledge_store import block_ranges, corpus_files, parse_sections
 from app.core.settings import Settings, get_settings
 from app.schemas.knowledge import SearchHit
-from app.usecases.plan_day import (
-    PLAN_DAY_SCHEMA,
-    PlanDayArgs,
-    PlanTurn,
-    question_summary,
-    run_plan_day,
-    summarize_payload,
-)
+from app.usecases.lang import EN, answer_language
+from app.usecases.planning.core.turn_args import PLAN_DAY_SCHEMA, PlanDayArgs, PlanTurn
+from app.usecases.planning.run.run_plan_day import run_plan_day
+from app.usecases.planning.write.plan_summary import question_summary, summarize_payload
+from app.usecases.prompts.answer import SCOPE_NOTE_INSTRUCTION
+from app.usecases.text import nfkc
 
 logger = logging.getLogger(__name__)
 
@@ -75,6 +74,7 @@ class ToolContext:
     # >0 なら search_knowledge は queries を1本ずつ別に検索し、各上位この件数をまとめて返す
     # （場所の書かれていない質問でコードが先に呼ぶとき。LLM には見せない。placeless.py）
     per_query_top_k: int = 0
+    season_given: bool = False  # その時期の体験の一覧（season_hint）を、このターンの検索結果に付けたか
 
     @property
     def budget_remaining(self) -> int:
@@ -123,7 +123,7 @@ def current_context() -> ToolContext:
 
 
 def chunk_id(hit: SearchHit) -> str:
-    """チャンクの同一性キー（既出判定用）。crud 層は id を持たないのでここで導出する。"""
+    """チャンクの同一性キー（既出判定用）。catalog 層は id を持たないのでここで導出する。"""
     raw = f"{hit.doc}|{'>'.join(hit.heading_path)}|{hit.chunk_text}"
     return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:12]
 
@@ -183,9 +183,8 @@ def _fit(payload: dict, items_key: str, limit: int) -> str:
 def _finalize(payload: dict, items_key: str, ctx: ToolContext) -> str:
     """上限に収めたうえで budget_remaining を実値に差し替える（03編 §3）。"""
     limit = max(600, min(ctx.settings.tool_result_max_chars, ctx.budget_remaining))
-    from app.usecases.lang import EN, answer_language
     if ctx.plan_turn and (ctx.plan_turn.lang == "en" or (ctx.plan_turn.user_text and answer_language(ctx.plan_turn.user_text) == EN)):
-        from app.crud.activity_store import get_planning_data
+        from app.catalog.activity_store import get_planning_data
         data = get_planning_data(ctx.settings)
         # 引用本文を保ち、同じヒットにある名前の英訳を添える。予算内で送る。
         for item in payload.get(items_key, []):
@@ -218,21 +217,17 @@ _TERM_STOP = {
 }
 
 
-def _nfkc(s: str) -> str:
-    return unicodedata.normalize("NFKC", s or "")
-
-
 def focus_terms(query: str) -> list[str]:
     """クエリの名詞らしい語（2字以上の漢字・カタカナの連続。言い回しの語は除く）。"""
     out: list[str] = []
-    for t in _TERM.findall(_nfkc(query)):
+    for t in _TERM.findall(nfkc(query)):
         if len(t) >= 2 and t not in _TERM_STOP and t not in out:
             out.append(t)
     return out
 
 
 def _has_line_with_all(text: str, terms: list[str]) -> bool:
-    return any(all(t in line for t in terms) for line in _nfkc(text).splitlines())
+    return any(all(t in line for t in terms) for line in nfkc(text).splitlines())
 
 
 def _known_names() -> frozenset[str]:
@@ -240,11 +235,11 @@ def _known_names() -> frozenset[str]:
     global _NAMES
     if _NAMES is None:
         try:
-            from app.crud.activity_store import get_planning_data
+            from app.catalog.activity_store import get_planning_data
             from app.usecases.answer_check import fact_name_groups
 
             _NAMES = frozenset(n for g in fact_name_groups(get_planning_data()) for n in g)
-        except Exception:  # noqa: BLE001 - 名前が読めなければ繰り上げをしない
+        except Exception:  # 名前が読めなければ繰り上げをしない
             logger.exception("場所・施設の名前を読めなかった（検索の繰り上げをしない）")
             _NAMES = frozenset()
     return _NAMES
@@ -312,7 +307,7 @@ _LISTING_HEADINGS = ("出典", "参考文献", "参考資料", "未確認・要�
 
 def _bigrams(text: str) -> set[str]:
     out: set[str] = set()
-    for run in _TERM.findall(_nfkc(text)):
+    for run in _TERM.findall(nfkc(text)):
         out |= {run[i:i + 2] for i in range(len(run) - 1)}
     return out
 
@@ -328,7 +323,7 @@ def rank_grep_matches(matches: list, pattern: str, question: str) -> list:
     def key(im):
         i, m = im
         listing = bool(m.heading_path) and m.heading_path[0].strip() in _LISTING_HEADINGS
-        line = _nfkc(m.line)
+        line = nfkc(m.line)
         return (listing, -sum(1 for t in terms if t in line), i)
 
     return [m for _, m in sorted(enumerate(matches), key=key)]
@@ -364,7 +359,6 @@ class CorpusSection:
 def _corpus_sections_cached(key: tuple[tuple[str, float], ...]) -> tuple[CorpusSection, ...]:
     from pathlib import Path
 
-    from app.crud.knowledge_store import parse_sections
 
     out: list[CorpusSection] = []
     for path, _mtime in key:
@@ -377,7 +371,7 @@ def _corpus_sections_cached(key: tuple[tuple[str, float], ...]) -> tuple[CorpusS
         for sec in sections:
             hp = tuple(x for x in (sec.h2, sec.h3) if x)
             out.append(CorpusSection(sec.doc, hp, first[2:].strip(), tuple(sec.lines),
-                                     _nfkc("\n".join(sec.lines))))
+                                     nfkc("\n".join(sec.lines))))
     return tuple(out)
 
 
@@ -386,7 +380,6 @@ _corpus_cache: dict[tuple, tuple[CorpusSection, ...]] = {}
 
 def corpus_sections(settings: Settings) -> tuple[CorpusSection, ...]:
     """ナレッジの節（###・## 単位。検索と同じ編の範囲）。ファイルの更新時刻が変われば読み直す。"""
-    from app.crud.knowledge_store import corpus_files
 
     key = tuple((str(p), p.stat().st_mtime) for p in corpus_files(settings))
     if key not in _corpus_cache:
@@ -400,8 +393,8 @@ def recheck_topic_terms(question: str, absence: list[str], place_terms: list[str
 
     戻り値は（行の照合に使う語, grep に使う語）。場所の名前は話題の語にしない。
     """
-    q = _nfkc(question)
-    a = _nfkc("\n".join(absence))
+    q = nfkc(question)
+    a = nfkc("\n".join(absence))
     groups = [g for g in TOPIC_SYNONYMS if any(w in a for w in g if w not in _WIDE_TERMS)]
     if not groups:
         groups = [g for g in TOPIC_SYNONYMS if any(w in q for w in g if w not in _WIDE_TERMS)]
@@ -444,7 +437,7 @@ def recheck_lines(settings: Settings, terms: list[str], place_terms: list[str], 
     if not terms:
         return []
     weights = (_bigrams("\n".join(absence)), _bigrams(question))
-    seen = _nfkc(already)
+    seen = nfkc(already)
     rows: list[tuple[int, int, dict[str, Any]]] = []
     for n, sec in enumerate(corpus_sections(settings)):
         if sec.heading_path and (sec.heading_path[0].strip() in _LISTING_HEADINGS
@@ -452,11 +445,11 @@ def recheck_lines(settings: Settings, terms: list[str], place_terms: list[str], 
             continue
         if not any(t in sec.text for t in terms):
             continue
-        if place_terms and not any(p in sec.text or p in sec.doc or p in _nfkc(sec.title)
+        if place_terms and not any(p in sec.text or p in sec.doc or p in nfkc(sec.title)
                                    for p in place_terms):
             continue
         for raw in sec.lines:
-            line = _nfkc(raw).strip()
+            line = nfkc(raw).strip()
             if not line or line.startswith("#") or not any(t in line for t in terms):
                 continue
             core = line.strip("|* ")[:60]
@@ -483,13 +476,13 @@ def recheck_search_hits(ctx: ToolContext, question: str, terms: list[str], place
     if not terms:
         return []
     result = ctx.get_store().search([question], top_k=ctx.settings.top_k_default)
-    seen = _nfkc(already)
+    seen = nfkc(already)
     out: list[dict[str, Any]] = []
     for h in result.hits:
-        text = _nfkc(h.chunk_text)
+        text = nfkc(h.chunk_text)
         if not any(t in text for t in terms):
             continue
-        where = text + _nfkc(h.section_context or "") + h.doc + "".join(h.heading_path)
+        where = text + nfkc(h.section_context or "") + h.doc + "".join(h.heading_path)
         if place_terms and not any(p in where for p in place_terms):
             continue
         core = re.sub(r"\s+", "", text)[:80]
@@ -618,7 +611,7 @@ def _doc_texts(settings: Settings) -> dict[str, str]:
 
 def doc_frequency(term: str, settings: Settings) -> int:
     """term を含む編の数。"""
-    t = _nfkc(term)
+    t = nfkc(term)
     return sum(1 for text in _doc_texts(settings).values() if t in text)
 
 
@@ -634,7 +627,7 @@ def rare_terms(texts: list[str], settings: Settings, max_docs: int | None = None
         return []
     out: list[str] = []
     for raw in texts:
-        t = _nfkc(raw)
+        t = nfkc(raw)
         taken = [False] * len(t)
         for length in range(min(10, len(t)), 1, -1):
             for i in range(len(t) - length + 1):
@@ -668,13 +661,12 @@ def rare_terms(texts: list[str], settings: Settings, max_docs: int | None = None
 
 def _place_terms_of(texts: list[str]) -> list[str]:
     names = _known_names()
-    joined = _nfkc("\n".join(texts))
+    joined = nfkc("\n".join(texts))
     return sorted({n for n in names if len(n) >= 3 and n in joined}, key=len, reverse=True)
 
 
 def rare_term_hit(term: str, settings: Settings, place_terms: list[str]) -> SearchHit | None:
     """term を含む節の、その語のまわり（表なら見出し行＋その行）を1件。問いの場所に触れた節を優先する。"""
-    from app.crud.knowledge_store import block_ranges
 
     best: tuple[tuple[int, int, int], SearchHit] | None = None
     for n, sec in enumerate(corpus_sections(settings)):
@@ -682,12 +674,12 @@ def rare_term_hit(term: str, settings: Settings, place_terms: list[str]) -> Sear
             continue
         listing = bool(sec.heading_path) and (sec.heading_path[0].strip() in _LISTING_HEADINGS
                                               or any("未確認" in h for h in sec.heading_path))
-        head = sec.doc + _nfkc(sec.title) + _nfkc("".join(sec.heading_path))
+        head = sec.doc + nfkc(sec.title) + nfkc("".join(sec.heading_path))
         # 場所の順位: 0＝編の題・見出しがその場所（15編）、1＝節の本文が場所に触れる、2＝触れない
         place = 0 if not place_terms or any(p in head for p in place_terms) else (
             1 if any(p in sec.text for p in place_terms) else 2)
         lines = list(sec.lines)
-        norm = [_nfkc(l) for l in lines]
+        norm = [nfkc(l) for l in lines]
         idx = next((k for k, l in enumerate(norm) if term in l and not l.startswith("#")), None)
         if idx is None:
             continue
@@ -720,7 +712,7 @@ def add_rare_term_hits(hits: list[SearchHit], k: int, queries: list[str], questi
     texts = [q for q in [question, *queries] if q]
     try:
         terms = rare_terms(texts, settings)
-    except Exception:  # noqa: BLE001 - ナレッジが読めなければ補わない
+    except Exception:  # ナレッジが読めなければ補わない
         logger.exception("search_knowledge: 珍しい語を調べられなかった")
         return hits, []
     if not terms:
@@ -729,7 +721,7 @@ def add_rare_term_hits(hits: list[SearchHit], k: int, queries: list[str], questi
     out = list(hits)
     added: list[str] = []
     for term in terms:
-        if any(term in _nfkc(h.chunk_text) or term in _nfkc(h.section_context or "") for h in out):
+        if any(term in nfkc(h.chunk_text) or term in nfkc(h.section_context or "") for h in out):
             continue
         extra = rare_term_hit(term, settings, places)
         if extra is None or chunk_id(extra) in seen_ids:  # このターンですでに返した節は足さない
@@ -787,7 +779,7 @@ def _search_each(ctx: ToolContext, queries: list[str], k: int) -> str:
     for q in queries:
         try:
             ranked.append(list(_retrieve(ctx, [q], k).hits)[:k])
-        except Exception:  # noqa: BLE001 - 1本の失敗で全体を止めない
+        except Exception:  # 1本の失敗で全体を止めない
             logger.exception("search_knowledge(per query) が失敗した: %s", q)
             failed += 1
             ranked.append([])
@@ -858,13 +850,13 @@ def search_knowledge(queries: list[str], top_k: int | None = None) -> str:
     settings = ctx.settings
     default_k = settings.top_k_retry if ctx.is_retry else settings.top_k_default
     # 既定より小さい値は無視する（モデルが top_k=1 のような値を入れて必要なヒットを
-    # 落とすことがある。上限側は crud 層が丸める）
+    # 落とすことがある。上限側は catalog 層が丸める）
     top_k = max(top_k, default_k) if top_k else default_k
     if ctx.per_query_top_k:
         return _search_each(ctx, list(queries), ctx.per_query_top_k)
     try:
         result = _retrieve(ctx, list(queries), top_k)
-    except Exception:  # noqa: BLE001 - 04編 §5: LLM には失敗として返し、ループは継続する
+    except Exception:  # 04編 §5: LLM には失敗として返し、ループは継続する
         logger.exception("search_knowledge が失敗した")
         ctx.errors.append("search_knowledge")
         return _finalize(
@@ -885,7 +877,7 @@ def search_knowledge(queries: list[str], top_k: int | None = None) -> str:
                                      seen_ids=ctx.seen_chunk_ids)
     hits = [_hit_item(hit, ctx) for hit in found]
     for item, h in zip(hits[len(hits) - len(rare):], found[len(found) - len(rare):]):
-        item["matched_term"] = next((t for t in rare if t in _nfkc(h.chunk_text)), rare[0])
+        item["matched_term"] = next((t for t in rare if t in nfkc(h.chunk_text)), rare[0])
     payload: dict[str, Any] = {
         "queries": list(queries),
         "hits": hits,
@@ -895,7 +887,24 @@ def search_knowledge(queries: list[str], top_k: int | None = None) -> str:
     if low:
         payload["low_confidence"] = True
         payload["suggestion"] = LOW_CONFIDENCE_SUGGESTION + (result.suggestion or "")
+    if not ctx.season_given and question:
+        hint = _season_hint_for(ctx, question)
+        if hint is not None:
+            payload["season"] = hint
+            ctx.season_given = True
     return _finalize(payload, "hits", ctx)
+
+
+def _season_hint_for(ctx: ToolContext, question: str) -> dict | None:
+    """「10月の見どころは？」のとき、その時期に実施できる体験の一覧（資料の期間つき）。月が読めなければ None。"""
+    from datetime import datetime
+
+    from app.catalog.activity_store import get_planning_data
+    from app.usecases.answer_cards import season_hint
+    from app.usecases.planning.core.dates import JST
+    now = getattr(ctx.plan_turn, "now", None) or datetime.now(JST)
+    lang = "en" if answer_language(question) == EN else "ja"
+    return season_hint(question, now.astimezone(JST).date(), get_planning_data(ctx.settings), lang)
 
 
 @tool("grep_knowledge", args_schema=GrepKnowledgeArgs)
@@ -945,7 +954,7 @@ def grep_knowledge(pattern: str, max_matches: int | None = None) -> str:
                 "matches": rank_grep_matches(list(result.matches), pattern, question)[:max_matches]})
         else:
             result = ctx.get_store().grep(pattern, max_matches=max_matches)
-    except Exception:  # noqa: BLE001 - 04編 §5: LLM には失敗として返し、ループは継続する
+    except Exception:  # 04編 §5: LLM には失敗として返し、ループは継続する
         logger.exception("grep_knowledge が失敗した")
         ctx.errors.append("grep_knowledge")
         return _finalize(
@@ -972,12 +981,6 @@ def grep_knowledge(pattern: str, max_matches: int | None = None) -> str:
     return _finalize(payload, "matches", ctx)
 
 
-SCOPE_NOTE_INSTRUCTION = (
-    "検索は実行していません。ナレッジを参照していない以上、鳥海国定公園に関する事実"
-    "（数値・日付・料金・電話番号・施設名・出典）を書いてはいけません。"
-    "挨拶・雑談・お礼には短く自然に応じ、同じ締め・申し出を繰り返さない。案内の範囲は公園と無関係な質問にだけ1文で伝える。"
-    "鳥海国定公園に関わる可能性のある質問だった場合は、ここで答えず search_knowledge を呼び直してください。"
-)
 
 
 @tool("scope_note", args_schema=ScopeNoteArgs)
@@ -1044,7 +1047,7 @@ async def plan_day(
     raw = {k: _plain(v) for k, v in raw.items()}
     # 計画39：直しの引数は補助（発話の読み取りが先）。形が崩れていても plan_day 全体は落とさない
     try:
-        from app.usecases.plan_day import EditArg
+        from app.usecases.planning.core.turn_args import EditArg
         raw["edit"] = EditArg.model_validate(_plain(edit)).model_dump() if edit else None
     except Exception:  # noqa: BLE001
         logger.info("plan_day: 形の崩れた edit を捨てた %r", edit)
@@ -1063,7 +1066,7 @@ async def plan_day(
         if payload.edit_result:
             from app.usecases.plan_edit_tool import record_edit
             record_edit(payload, text_ops, source='text', started=started)
-    except Exception:  # noqa: BLE001 - 04編 §5: LLM には失敗として返し、ループは継続する
+    except Exception:  # 04編 §5: LLM には失敗として返し、ループは継続する
         logger.exception("plan_day が失敗した")
         ctx.errors.append("plan_day")
         return _encode({"status": "error", "error": PLAN_ERROR_MESSAGE})

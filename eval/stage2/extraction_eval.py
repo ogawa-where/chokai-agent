@@ -77,7 +77,7 @@ def build_state(prior: dict | None):
 
 
 def before_values(args, today: Date) -> dict:
-    from app.usecases.planning.dates import parse_date_text
+    from app.usecases.planning.core.dates import parse_date_text
 
     out: dict = {}
     if args is None:
@@ -243,10 +243,13 @@ def aggregate(rows: list[dict], key: str) -> dict:
 
 async def run_one(item: dict, llm_required, settings, data, now: datetime) -> dict:
     from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
-
-    from app.usecases.plan_day import PlanDayArgs, apply_args, current_plan_block, evidence_ok
-    from app.usecases.prompts.system import SYSTEM_PROMPT
     from planning_fakes import fair
+
+    from app.usecases.planning.apply.apply_args import apply_args
+    from app.usecases.planning.core.turn_args import PlanDayArgs
+    from app.usecases.planning.read.matching import evidence_ok
+    from app.usecases.planning.run.run_plan_day import current_plan_block
+    from app.usecases.prompts.system import SYSTEM_PROMPT
 
     today = now.date()
     prior = build_state(item.get("prior"))
@@ -300,8 +303,8 @@ async def main() -> None:
     ap.add_argument("--now", default="2026-10-12T10:00:00+09:00")
     a = ap.parse_args()
 
+    from app.catalog.activity_store import get_planning_data
     from app.core.settings import get_settings
-    from app.crud.activity_store import get_planning_data
     from app.usecases.chat_turn import build_llm
     from app.usecases.tools import TOOLS
 
@@ -337,9 +340,7 @@ async def main() -> None:
         bad = {k.split(":", 1)[-1] if ":" in k else k for k, _ in r["no_evidence_before"]}
         aft = r["after"]
         for k in bad:
-            if k in aft:
-                fab_after += 1
-            elif any(k == p[0] for p in aft.get("interests", [])):
+            if k in aft or any(k == p[0] for p in aft.get("interests", [])):
                 fab_after += 1
     v_no_ev = sum(len(r.get("no_evidence_values_before", [])) for r in rows)
     v_fab_after = sum(1 for r in rows for k, _ in r.get("no_evidence_values_before", [])

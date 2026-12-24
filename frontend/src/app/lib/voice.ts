@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { API_BASE } from "./api";
-import { useLang, type TKey } from "./i18n";
+import { API_BASE, detailMessage, safeJson } from "./api";
+import { errorText, useLang, type TKey } from "./i18n";
 
 export type SilenceState = { smoothed: number; heard: boolean; lastSpeech: number };
 /** Sample every 100ms. Smooth brief noise while retaining a short speech onset. */
@@ -39,6 +39,8 @@ export function useVoiceInput(disabled: boolean, onText: (text: string) => void)
   const [elapsed, setElapsed] = useState(0);
   const [level, setLevel] = useState<number | null>(null);
   const [error, setError] = useState<TKey | null>(null);
+  // backend の code（stt_too_long など）から作った文。429・503 と code の無い失敗は error（固定の文）を使う。
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const session = useRef<{
     cancel: () => void;
     stop: (discard?: boolean) => void;
@@ -68,6 +70,7 @@ export function useVoiceInput(disabled: boolean, onText: (text: string) => void)
   async function tap() {
     if (disabledRef.current) return;
     setError(null);
+    setErrorMessage(null);
     if (state === "recording") {
       session.current?.stop();
       return;
@@ -157,15 +160,21 @@ export function useVoiceInput(disabled: boolean, onText: (text: string) => void)
             body: blob,
             signal: controller.signal,
           });
-          if (!response.ok) throw { status: response.status };
+          if (!response.ok) {
+            const text = await response.text().catch(() => "");
+            const body: unknown = text ? safeJson(text) : undefined;
+            const code = body && typeof body === "object" && typeof (body as { code?: unknown }).code === "string" ? (body as { code: string }).code : undefined;
+            throw { status: response.status, shown: code ? errorText(code, detailMessage(response.status, body)) : undefined };
+          }
           const data = await response.json();
           if (typeof data.text !== "string" || !data.text.trim())
             throw new Error("empty");
           if (valid()) onTextRef.current(data.text.trim());
         } catch (e) {
           if (valid()) {
-            const status = (e as { status?: number }).status;
-            setError(
+            const { status, shown } = e as { status?: number; shown?: string };
+            if (status !== 429 && status !== 503 && shown) setErrorMessage(shown);
+            else setError(
               status === 429
                 ? "voice.too_many"
                 : status === 503
@@ -244,7 +253,9 @@ export function useVoiceInput(disabled: boolean, onText: (text: string) => void)
   }
   const status = error
     ? t(error)
-    : state === "recording"
+    : errorMessage
+      ? errorMessage
+      : state === "recording"
       ? `${t("voice.listening")} ${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}`
       : state === "transcribing"
         ? t("voice.transcribing")

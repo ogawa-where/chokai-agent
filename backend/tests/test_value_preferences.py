@@ -4,15 +4,18 @@ from datetime import date
 
 import pytest
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import PlanAction, PlanState
-from app.usecases.planning.preferences import (
-    ActionError, apply_action, observe_value, apply_value_words,
+from app.usecases.planning.apply.preferences import (
+    ActionError,
+    apply_action,
+    apply_value_words,
+    observe_value,
 )
-from app.usecases.planning.context import PlanContext
-from app.usecases.planning import scoring, gates
-from app.usecases.state_merge import split_state, merge_state
+from app.usecases.planning.core import gates, scoring
+from app.usecases.planning.core.plan_context import PlanContext
+from app.usecases.state_merge import merge_state, split_state
 from tests.planning_fakes import NOW, state
 
 DAY = date(2026, 10, 18)
@@ -96,7 +99,8 @@ def test_too_hard_only_observes_move(data):
     ("harder", "move", "rest", "しっかり歩きたい"),
 ])
 def test_refine_and_pace(data, chip, positive, negative, text):
-    from app.usecases.plan_day import apply_args, PlanDayArgs
+    from app.usecases.planning.apply.apply_args import apply_args
+    from app.usecases.planning.core.turn_args import PlanDayArgs
     st = action(data, kind="chip", chip_id=chip)
     pace = apply_args(PlanDayArgs(), state(DAY), text, NOW.date(), data).state
     for s in (st, pace):
@@ -130,23 +134,23 @@ def test_rest_score_and_gates(data):
 
 @pytest.mark.asyncio
 async def test_onboarding_save_events(data, monkeypatch):
-    from app.usecases import accounts, conversations, saved_plans
-    from app.crud import activity_store
-    monkeypatch.setattr(accounts, "get_planning_data", lambda: data)
+    from app.catalog import activity_store
+    from app.usecases import accounts, conversations, saved_plans, snapshot_store, user_preferences
+    monkeypatch.setattr(user_preferences, "get_planning_data", lambda: data)
     monkeypatch.setattr(activity_store, "get_planning_data", lambda: data)
     monkeypatch.setattr(saved_plans, "get_planning_data", lambda: data)
     repos = MemoryRepos()
     user = await repos.create_user("test-values", "Values", "ja")
-    await accounts.set_onboarding_interests(repos, user.id, ["onsen"])
+    await user_preferences.set_onboarding_interests(repos, user.id, ["onsen"])
     st = merge_state(None, await repos.get_preferences(user.id))
     assert st.values["rest"].n == .5 and not st.history
     conv = await repos.create_conversation(user.id, "test")
-    from app.usecases.planning.engine import plan
+    from app.usecases.planning.run.engine import plan
     payload = plan(state(DAY), NOW, None, data=data)
     aid = next(a.id for a in data.activities.values() if a.primary_tag == "onsen")
     next(s for s in payload.slots if s.kind == "activity").activity_id = aid
     observe_value(payload.plan_state, "rest", 2, 2, source="question")
-    snap = await conversations._save_snapshot(repos, user.id, conv.id, payload, "chat", None, None)
+    snap = await snapshot_store.save_snapshot(repos, user.id, conv.id, payload, "chat", None, None)
     await saved_plans.save(repos, user, conv.id, snap.id, NOW)
     saved_state = merge_state(None, await repos.get_preferences(user.id))
     count = sum(s.kind == "activity" and data.value_tags[s.activity_id].get("rest") == 2 for s in payload.slots)
@@ -158,7 +162,7 @@ async def test_onboarding_save_events(data, monkeypatch):
     assert question.data == {"value": "rest", "v": 2, "w": 2, "status": "confirmed",
                              "source": "question", "snapshot_id": snap.id}
     assert any(e.data["source"] == "save" for e in events)
-    await conversations._save_snapshot(repos, user.id, conv.id, payload, "chat", None, None)
+    await snapshot_store.save_snapshot(repos, user.id, conv.id, payload, "chat", None, None)
     assert sum(e.kind == "value_observed" and e.data["source"] == "question"
                for e in await repos.list_events(user.id)) == 1
     # The repeated snapshot persists its state; save/unsave must not add another observation.
@@ -172,8 +176,9 @@ async def test_onboarding_save_events(data, monkeypatch):
 def test_optional_loaders(tmp_path, caplog):
     import json
     import shutil
+
+    from app.catalog.activity_store import DataIntegrityError, load_planning_data
     from app.core.settings import get_settings
-    from app.crud.activity_store import load_planning_data, DataIntegrityError
     dest = tmp_path / "data"
     shutil.copytree(get_settings().knowledge_data_dir, dest)
     for name in ("experience_tags.json", "narratives.json"):
@@ -213,15 +218,15 @@ def test_matching_value_cannot_unblock_activity(data):
 
 @pytest.mark.asyncio
 async def test_onboarding_threshold_is_data_derived(data, monkeypatch):
-    from app.usecases import accounts
+    from app.usecases import accounts, user_preferences
     activities = [a for a in data.activities.values() if a.primary_tag == "onsen"][:2]
     assert len(activities) == 2
     subset = replace(data, activities={a.id: a for a in activities},
                      value_tags={activities[0].id: {"view": 2, "learn": 1}})
-    monkeypatch.setattr(accounts, "get_planning_data", lambda: subset)
+    monkeypatch.setattr(user_preferences, "get_planning_data", lambda: subset)
     repos = MemoryRepos()
     user = await repos.create_user("half-values", "Half", "ja")
-    await accounts.set_onboarding_interests(repos, user.id, ["onsen", "mountain"])
+    await user_preferences.set_onboarding_interests(repos, user.id, ["onsen", "mountain"])
     st = merge_state(None, await repos.get_preferences(user.id))
     assert set(st.values) == {"view"}  # Exactly half counts; tag=1 and empty categories do not.
     assert st.values["view"].status == "inferred" and st.values["view"].n == .5

@@ -9,14 +9,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-
-class LatLon(BaseModel):
-    """出発点の座標（現在地・地図のタップ・地名から選んだ点。§6.3）。範囲外・NaN・無限大は 422。"""
-
-    model_config = ConfigDict(allow_inf_nan=False)
-
-    lat: float = Field(ge=-90, le=90)
-    lon: float = Field(ge=-180, le=180)
+from app.schemas.coordinates import LatLon
+from app.schemas.limits import INT64_MAX, Utf8Str
 
 
 class RouteLeg(BaseModel):
@@ -57,8 +51,10 @@ class RoutePayload(BaseModel):
 class RouteRequest(BaseModel):
     """`POST /route` の要求。点は snapshot のプランからだけ取る（任意の点は受けない。§6.3）。"""
 
-    conversation_id: int = Field(ge=1, le=2**63-1)
-    snapshot_id: int = Field(ge=1, le=2**63-1)
+    model_config = ConfigDict(extra="forbid")
+
+    conversation_id: int = Field(ge=1, le=INT64_MAX)
+    snapshot_id: int = Field(ge=1, le=INT64_MAX)
     # 設計書 2026-10-20 §4：省略した既存の要求は車・利用者の操作。
     profile: Literal["driving", "foot"] = "driving"
     trigger: Literal["auto", "user"] = "user"
@@ -66,9 +62,9 @@ class RouteRequest(BaseModel):
     # 出発点の選び方と候補の id（"station" のとき）。events に残すだけで道順には使わない（§6.3・§4.2）
     destination: LatLon | None = None
     destination_mode: OriginMode | None = None
-    destination_ref: str | None = Field(default=None, max_length=64)
+    destination_ref: Utf8Str | None = Field(default=None, max_length=64)
     origin_mode: OriginMode | None = None
-    origin_ref: str | None = Field(default=None, max_length=64)
+    origin_ref: Utf8Str | None = Field(default=None, max_length=64)
 
 
 class RouteOriginItem(BaseModel):

@@ -4,7 +4,7 @@
 // （日付・枠の体験 ID 列）が登録済みならサーバは 200 {id, duplicate: true} を返す。
 // 一覧・1件・削除も Cookie のセッションで本人の分だけ。応答の形は
 // backend/app/schemas/saved_plans.py が正。401 は AuthError（呼び出し側がログインへ戻す）。
-import { ApiError, API_BASE, detailMessage, safeJson } from "./api";
+import { request } from "./api";
 import { AuthError, unavailableMessage } from "./auth";
 import type { PlanPayload } from "./plan";
 
@@ -23,9 +23,9 @@ export interface SavedDetail {
   id: number;
   title: string;
   saved_at: string;
-  /** 登録の元の会話と snapshot（マイプランから POST /route を呼ぶため。§6.3）。古いサーバは返さない。 */
-  conversation_id?: number;
-  snapshot_id?: number;
+  /** 登録の元の会話と snapshot（マイプランから POST /route を呼ぶため。§6.3）。backend は常に返す（null にならない）。 */
+  conversation_id: number;
+  snapshot_id: number;
   /** 登録時の snapshot の payload（再計算しない）。 */
   payload: PlanPayload;
 }
@@ -42,32 +42,14 @@ const SAVED_PLANS_TIMEOUT_MS = 10_000;
 
 /** Cookie 付きで叩き、JSON を返す（204 は undefined）。401 は AuthError、ほかの失敗（タイムアウトを含む）は ApiError。 */
 async function call<T>(method: "GET" | "POST" | "DELETE", path: string, body?: unknown): Promise<T> {
-  let resp: Response;
-  try {
-    resp = await fetch(`${API_BASE}${path}`, {
-      method,
-      credentials: "include",
-      headers: body === undefined ? undefined : { "content-type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(SAVED_PLANS_TIMEOUT_MS),
-    });
-  } catch (cause) {
-    // 通信断・TimeoutError・AbortError はどれも status 0。
-    throw new ApiError(0, cause, unavailableMessage());
-  }
-  if (resp.status === 401) throw new AuthError();
-  if (resp.status === 204) return undefined as T;
-  let text: string;
-  try {
-    text = await resp.text();
-  } catch (cause) {
-    // 本文の途中でタイムアウトした場合も同じ扱い。
-    throw new ApiError(0, cause, unavailableMessage());
-  }
-  const payload: unknown = text ? safeJson(text) : undefined;
-  if (!resp.ok)
-    throw new ApiError(resp.status, payload, detailMessage(resp.status, payload));
-  return payload as T;
+  return request<T>(method, path, body, {
+    credentials: "include",
+    timeoutMs: SAVED_PLANS_TIMEOUT_MS,
+    unauthorized: () => { throw new AuthError(); },
+    networkMessage: unavailableMessage,
+    wrapBodyError: true,
+    skip204: true,
+  });
 }
 
 /** POST /plans/saved。201 {id} → duplicate false、200 {id, duplicate: true} → true。 */

@@ -214,7 +214,7 @@
 
 - `compose.yaml` に `osrm`（現行の `ghcr.io/project-osrm/osrm-backend`。Docker Hub の `osrm/osrm-backend` は 2019 年で止まっている。CPU のみ）。東北の OSM 抽出（Geofabrik `tohoku-latest.osm.pbf`）を車のプロファイルで前処理（`osrm-extract` → `osrm-partition` → `osrm-customize`、MLD）。前処理は `make osrm-build` で一度だけ。データは名前付きボリューム
 - 車のプロファイルのみ（徒歩のルートは出さない。体験の地点は駐車場・集合場所なので、そこまでが車の移動）
-- backend に `crud/osrm_client.py`：`route(points) -> {geometry(GeoJSON), legs:[{distance_m, duration_s}]}`。5秒でタイムアウト。失敗したら線を引かず、移動時間も出さない（プランは出す）
+- backend に `clients/osrm_client.py`：`route(points) -> {geometry(GeoJSON), legs:[{distance_m, duration_s}]}`。5秒でタイムアウト。失敗したら線を引かず、移動時間も出さない（プランは出す）
 - **季節閉鎖・通行止めは OSRM に任せない**（OSM に季節のタグが無い）。既存の判定（ブルーラインの冬期閉鎖、手代林道の通行止め）で除外された体験は、そもそもプランに入らない。ルートが閉鎖中の道を通る可能性は注記で伝える（「線は目安です。通行止め・季節閉鎖は当日に確認してください」既存）
 
 ### 6.3 現在地

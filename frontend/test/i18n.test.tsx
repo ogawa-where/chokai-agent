@@ -5,7 +5,7 @@
 // - UserMenu の JA | EN：PUT /auth/lang（切り替えの案内文は出さない。研究者 2026-10-29）。表示中のプラン（payload）の
 //   文は切り替えても変わらない（Review Focus 5）
 // - ルートの error_code は辞書で引き、無ければサーバの文のまま
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import okFixture from "./fixtures/plan_ok.json";
@@ -141,7 +141,7 @@ function inLang(lang: Lang, ui: React.ReactElement) {
 }
 
 function setDesktop(desktop: boolean) {
-  window.matchMedia = ((query: string) => ({
+  window.matchMedia = (query: string) => ({
     matches: desktop && query.includes("min-width"),
     media: query,
     onchange: null,
@@ -150,7 +150,7 @@ function setDesktop(desktop: boolean) {
     addEventListener: () => {},
     removeEventListener: () => {},
     dispatchEvent: () => false,
-  })) as unknown as typeof window.matchMedia;
+  });
 }
 
 const originalMatchMedia = window.matchMedia;
@@ -401,10 +401,10 @@ describe("JA | EN の切り替え（UserMenu）", () => {
     await renderChat(true);
     const panel = screen.getByTestId("plan-panel");
     const payloadTexts = [
-      OK.slots[0].title,
-      OK.slots[0].reason!.clauses![0],
+      OK.slots[0]!.title,
+      OK.slots[0]!.reason!.clauses![0],
     ];
-    for (const s of payloadTexts) expect(within(panel).getAllByText(s, { exact: false }).length).toBeGreaterThan(0);
+    for (const s of payloadTexts) expect(within(panel).getAllByText(s!, { exact: false }).length).toBeGreaterThan(0);
     expect(screen.getByTestId("chat-plan-anchor")).toBeEmptyDOMElement();
     expect(screen.queryByText(/プランを更新しました/)).not.toBeInTheDocument();
 
@@ -413,7 +413,7 @@ describe("JA | EN の切り替え（UserMenu）", () => {
     // 枠は英語
     expect(within(panel).queryByText("Assumptions (tap to change)")).toBeNull();
     // payload の文は組んだときの日本語のまま
-    for (const s of payloadTexts) expect(within(panel).getAllByText(s, { exact: false }).length).toBeGreaterThan(0);
+    for (const s of payloadTexts) expect(within(panel).getAllByText(s!, { exact: false }).length).toBeGreaterThan(0);
     expect(screen.getByTestId("chat-plan-anchor")).toBeEmptyDOMElement();
     expect(screen.queryByText(/プランを更新しました/)).not.toBeInTheDocument();
     expect(screen.getByText("プランを組みました。")).toBeInTheDocument();
@@ -543,8 +543,8 @@ describe("ルート（en）", () => {
     await tapRoute();
     await waitFor(() => expect(leaflet.drawn.lines.filter((l) => !l.opts.dashArray)).toHaveLength(2));
     const [long, short] = leaflet.drawn.lines.filter((l) => !l.opts.dashArray);
-    expect(long.tooltip).toBeUndefined();
-    expect(short.tooltip).toBeUndefined();
+    expect(long!.tooltip).toBeUndefined();
+    expect(short!.tooltip).toBeUndefined();
     // 縮尺が変わったら見直す
     expect(leaflet.drawn.lines.every(l => !l.tooltip)).toBe(true);
   });

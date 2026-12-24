@@ -18,14 +18,18 @@ from __future__ import annotations
 
 import json
 import re
-import unicodedata
 from dataclasses import dataclass, field
 from datetime import date as Date
 from functools import lru_cache
+from typing import cast
 
-from app.crud.contact_book import phone_matches, phone_digits
+from app.catalog.contact_book import phone_digits, phone_matches
 from app.schemas.plan import PlanPayload
-from app.usecases.planning.dates import md_label, weekday_ja
+from app.usecases.contact_check import short_label
+from app.usecases.lang import EN, JA, english_names, text_language
+from app.usecases.planning.core.dates import md_label, weekday_ja
+from app.usecases.prompts.system import KNOWLEDGE_INDEX
+from app.usecases.text import nfkc, repeats_tail
 
 # 12編 10.5 の禁止表現（system.py の絶対規則6と同じ趣旨）＋プラン固有の断定
 FORBIDDEN_PHRASES = (
@@ -73,10 +77,6 @@ class CheckResult:
         return sorted({k for k, _ in self.violations})
 
 
-def _nfkc(s: str) -> str:
-    return unicodedata.normalize("NFKC", s or "")
-
-
 @lru_cache(maxsize=4)
 def _name_terms(items: tuple[tuple[str, tuple[str, ...]], ...]) -> tuple[str, ...]:
     terms: set[str] = set()
@@ -86,7 +86,7 @@ def _name_terms(items: tuple[tuple[str, tuple[str, ...]], ...]) -> tuple[str, ..
         if head != title:
             cands.add(head)
         for c in cands:
-            c = _nfkc(c).strip()
+            c = nfkc(c).strip()
             if len(c) >= 3 and c not in _GENERIC:
                 terms.add(c)
     # 長い語から照合する（「元滝伏流水 散策」を「元滝」より先に）
@@ -110,7 +110,7 @@ def allowed_urls(data, payload: PlanPayload) -> set[str]:
 
 def _allowed_text(payload: PlanPayload, tool_texts: list[str], user_text: str) -> str:
     """数字の照合先。プランの JSON・ツール結果・発話と、それらの言い換え（9:00→9時、日付→M月D日）。"""
-    base = _nfkc("\n".join([payload.model_dump_json(), *tool_texts, user_text]))
+    base = nfkc("\n".join([payload.model_dump_json(), *tool_texts, user_text]))
     extra: list[str] = []
     for h, m in _HM.findall(base):
         extra.append(f"{int(h)}時")
@@ -128,14 +128,14 @@ def _allowed_text(payload: PlanPayload, tool_texts: list[str], user_text: str) -
 def check_answer(text: str, payload: PlanPayload, *, data, tool_texts: list[str] | None = None,
                  user_text: str = "") -> CheckResult:
     res = CheckResult()
-    t = _nfkc(text)
+    t = nfkc(text)
     tool_texts = tool_texts or []
 
     # 体験名（プランの JSON・発話と、プランのあとに許した検索の結果。21編 §17）
-    name_ok = _nfkc("\n".join([payload.model_dump_json(), user_text, *tool_texts]))
+    name_ok = nfkc("\n".join([payload.model_dump_json(), user_text, *tool_texts]))
     # 同じ体験の英名と和名だけを対応させる。別の体験は許さない。
     for activity in data.activities.values():
-        ja, en = _nfkc(activity.title), _nfkc(activity.name("en"))
+        ja, en = nfkc(activity.title), nfkc(activity.name("en"))
         if ja in name_ok or en in name_ok:
             name_ok += "\n" + ja + "\n" + en
     rest = t
@@ -171,7 +171,7 @@ def check_answer(text: str, payload: PlanPayload, *, data, tool_texts: list[str]
             res.violations.append(("weekday", f"{mo}月{d}日（{wd}）"))
     # プランの JSON には日付の候補（「今度の土曜」）が入るので、照合先は発話とツール結果だけ
     plan_wd = payload.weekday_ja
-    wd_ok = _nfkc("\n".join([*tool_texts, user_text]))
+    wd_ok = nfkc("\n".join([*tool_texts, user_text]))
     for wd in _WD.findall(t):
         if plan_wd and wd != plan_wd and f"{wd}曜" not in wd_ok:
             res.violations.append(("weekday", f"{wd}曜"))
@@ -212,8 +212,8 @@ def check_answer(text: str, payload: PlanPayload, *, data, tool_texts: list[str]
 
 
 def fallback_text(payload: PlanPayload) -> str:
-    """短い定型の説明文（プランのターンの本文は plan_day.plan_answer_text がコードで書く）。"""
-    from app.usecases.plan_day import NEED_DATE_TEXT, day_over_text, need_time_text
+    """短い定型の説明文（プランのターンの本文は planning/write/answer_text.py の plan_answer_text がコードで書く）。"""
+    from app.usecases.planning.write.answer_text import NEED_DATE_TEXT, day_over_text, need_time_text
     if payload.status in ("need_question", "need_experience") and payload.question:
         return payload.question.text
     if payload.status == "day_over":
@@ -230,10 +230,6 @@ def fallback_text(payload: PlanPayload) -> str:
     where = f"、{payload.area.name}で" if payload.area else "に"
     return (f"{day}{where}{n}つの体験を組みました。右のプランで内容と注意をご確認ください。"
             "直したいところはチップか「外す」でお知らせください。")
-
-
-def dumps_for_log(res: CheckResult) -> str:
-    return json.dumps(res.violations, ensure_ascii=False)[:500]
 
 
 # ===========================================================================
@@ -257,17 +253,17 @@ def period_violations(text: str, sources: str) -> list[str]:
     「10月末」は根拠に「10月末」「10月下旬」か10月25〜31日の日付があればよい。「7月〜9月」は
     両端の月が根拠にあればよい（「7〜9月」の書き方も通す）。
     """
-    src = _nfkc(sources)
+    src = nfkc(sources)
     days: dict[int, set[int]] = {}
     for mo, d in [*_MD.findall(src), *_SLASH_MD.findall(src)]:
         days.setdefault(int(mo), set()).add(int(d))
-    for y, mo, d in _ISO.findall(src):
+    for _y, mo, d in _ISO.findall(src):
         days.setdefault(int(mo), set()).add(int(d))
     def has(pattern: str) -> bool:
         return re.search(r"(?<!\d)" + pattern, src) is not None
 
     out: list[str] = []
-    t = _nfkc(text)
+    t = nfkc(text)
     for m in _PERIOD.finditer(t):
         mo, word = int(m.group(1)), m.group(2)
         if any(has(f"{mo}月(?:の)?{w}") for w in _PERIOD_SYNONYMS[word]):
@@ -297,7 +293,7 @@ _NAME_SKIP = {"鳥海山", "出羽富士", "出羽の富士", "秋田富士", "�
 
 def _phone_norm(s: str) -> str:
     """数字の間のハイフンの揺れ（ー・－・‐）をそろえる。"""
-    s = _nfkc(s)
+    s = nfkc(s)
     return re.sub(r"(?<=\d)[‐‑‒–—―−ー－](?=\d)", "-", s)
 
 
@@ -305,16 +301,16 @@ def _phone_norm(s: str) -> str:
 def _fact_name_groups(site_names: tuple[str, ...]) -> tuple[tuple[str, ...], ...]:
     """施設・山小屋・神社などの名前の組（同じ組の別称はどれが根拠にあってもよい）。
 
-    出典: crud/aliases.json（grep の表記ゆれ辞書）の見出しと別称、data/site_geo.json の場所名
+    出典: catalog/aliases.json（grep の表記ゆれ辞書）の見出しと別称、data/site_geo.json の場所名
     （「・」「（）」「／」で区切った各部分）。3字未満と地名・区域の言い方は除く。
     """
-    from app.crud.knowledge_store import load_aliases  # crud の辞書を読むだけ（LLM には触れない）
+    from app.catalog.knowledge_store import load_aliases  # crud の辞書を読むだけ（LLM には触れない）
 
     groups: list[set[str]] = []
     for head, alts in load_aliases().items():
-        groups.append({_nfkc(head), *(_nfkc(a) for a in alts)})
+        groups.append({nfkc(head), *(nfkc(a) for a in alts)})
     for name in site_names:
-        for part in re.split(r"[・／/（）()「」\s]", _nfkc(name)):
+        for part in re.split(r"[・／/（）()「」\s]", nfkc(name)):
             if part:
                 groups.append({part})
     out: list[tuple[str, ...]] = []
@@ -333,7 +329,7 @@ def fact_name_groups(data) -> tuple[tuple[str, ...], ...]:
     # 完全な名前を先に照合し、別の体験との部分一致で許可しない。
     pairs.sort(key=lambda pair: -max(map(len, pair)))
     # 照合の側（name_sources）は NFKC にそろえるので、全角の括弧を含む和名も NFKC の形を組に入れる
-    return tuple(tuple(dict.fromkeys((ja, _nfkc(ja), *name_variants(ja, parts=False), en)))
+    return tuple(tuple(dict.fromkeys((ja, nfkc(ja), *name_variants(ja, parts=False), en)))
                  for ja, en in pairs) + tuple(
         tuple(dict.fromkeys([*g, *(en for ja, en in pairs if ja in g)])) for g in groups)
 
@@ -358,11 +354,11 @@ _NAME_PAREN = re.compile(r"[\s　]*[（(][^（）()]*[）)]")
 
 def name_variants(title: str, *, parts: bool = True) -> list[str]:
     """名前の照合用の形。NFKC・括弧書きを外した形・周遊などの語尾を外した形、その各部分（3字以上）。"""
-    base = _nfkc(title)
+    base = nfkc(title)
     forms = {base}
-    for f in list(forms):
+    for f in list(forms):  # noqa: PERF101 - 反復中に forms へ足すので複製が要る
         forms.add(_NAME_PAREN.sub("", f).strip())
-    for f in list(forms):
+    for f in list(forms):  # noqa: PERF101 - 同上
         forms.add(_NAME_TAIL.sub("", f).strip())
     out = set(forms)
     if parts:
@@ -393,8 +389,8 @@ def grounding_violations(text: str, *, sources: str, name_sources: str,
             continue
         if f"{num}名" not in src and f"{num}人" not in src:
             out.append(("count", f"{num}{m.group(2)}"))
-    names_src = _nfkc(name_sources)
-    rest = _nfkc(text)
+    names_src = nfkc(name_sources)
+    rest = nfkc(text)
     for group in name_groups:
         hit = next((n for n in group if n in rest), None)
         if hit is None:
@@ -461,7 +457,6 @@ def split_sentences(text: str) -> list[str]:
 
     日本語でない本文（英語の答え）は「. 」「? 」でも切る（落とす単位を1文にする）。
     """
-    from app.usecases.lang import EN, text_language
 
     splitter = _EN_SENTENCE_SPLIT if text_language(text) == EN else _SENTENCE_SPLIT
     return [s for s in splitter.split(text) if s]
@@ -479,8 +474,8 @@ EN_ASSERTIONS: tuple[tuple[re.Pattern, str], ...] = (
 def english_assertion_in(sentence: str) -> re.Match | None:
     """英語の言い切り（問いの文・否定の文は除く）。"""
     if (sentence.rstrip().endswith("?") or re.search(r"\bnot necessarily\b", sentence, re.I)
-            or re.search(r"\b(?:whether|if)\b", sentence, re.I)
-            and re.search(r"\b(?:couldn.t|could not|cannot|can.t|unable to)\s+(?:confirm|verify|determine|establish)\b", sentence, re.I)):
+            or (re.search(r"\b(?:whether|if)\b", sentence, re.I)
+            and re.search(r"\b(?:couldn.t|could not|cannot|can.t|unable to)\s+(?:confirm|verify|determine|establish)\b", sentence, re.I))):
         return None
     for pat, _ in EN_ASSERTIONS:
         m = pat.search(sentence)
@@ -557,7 +552,7 @@ def _quoted_verbatim(term: str, sentence: str, tools: str) -> bool:
 
 
 def _plain_quote(s: str) -> str:
-    return re.sub(r"[\s*＊`]", "", _nfkc(s))
+    return re.sub(r"[\s*＊`]", "", nfkc(s))
 
 
 def quoted_from_sources(sentence: str, start: int, end: int, tools: str) -> bool:
@@ -596,10 +591,10 @@ def assertion_in(sentence: str, tools: str) -> re.Match | None:
 
 def out_of_scope_terms(user_text: str, sources: TurnSources, name_groups) -> list[str]:
     """発話の固有名詞（山・温泉・神社…で終わる語）のうち、ツール結果にも既知の名前にも無いもの。"""
-    tools = _nfkc(sources.tools)
+    tools = nfkc(sources.tools)
     known = {n for g in name_groups for n in g}
     out: list[str] = []
-    for m in _OOS_TERM.finditer(_nfkc(user_text)):
+    for m in _OOS_TERM.finditer(nfkc(user_text)):
         term = m.group(1)
         if len(term) < 2 or term in _OOS_GENERIC or "鳥海" in term or term in out:
             continue
@@ -624,7 +619,7 @@ def check_turn_answer(text: str, sources: TurnSources, *, name_groups) -> TurnCh
         if m:
             res.violations.append(TurnViolation("assertion", m.group(0), i))
         if oos:
-            ns = _nfkc(s)
+            ns = nfkc(s)
             about = [t for t in oos if t in ns]
             if (about or _DEMONSTRATIVE.search(ns)) and _oos_speculation(ns, about, fact_src):
                 res.violations.append(TurnViolation("out_of_scope", (about or ["同"])[0], i))
@@ -680,7 +675,7 @@ def _segments(sources: str) -> list[str]:
     同じ行の続く2文もつないで1つの区切りにする（実測 S032: 15編「**あがりこ女王**：…ブナ。
     鳥海マリモ観察ポイントの近くにあり…」は、主題と目印が隣り合う2文に分かれていた）。
     """
-    text = _nfkc(sources).replace("\\n", "\n")
+    text = nfkc(sources).replace("\\n", "\n")
     out: list[str] = []
     for line in text.split("\n"):
         sents = [seg for seg in line.split("。") if seg.strip()]
@@ -716,7 +711,7 @@ def _relation_subjects(sentence: str, m: re.Match) -> list[str]:
 
 def relation_violations(sentence: str, sources: str) -> list[str]:
     """根拠の無い位置の関係（「管理棟付近」）の語句。主題が分からない文は見ない（誤検出を避ける）。"""
-    t = _nfkc(sentence)
+    t = nfkc(sentence)
     out: list[str] = []
     segs: list[str] | None = None
     for m in _RELATION.finditer(t):
@@ -865,7 +860,7 @@ def volcano_violations(sentence: str, foothill_stop_level: int | None) -> list[s
     """山麓のプログラムの中止を、gate_rules より低いレベルで述べた語句（「レベル3」）。"""
     if not foothill_stop_level:
         return []
-    t = _nfkc(sentence)
+    t = nfkc(sentence)
     if "山麓" not in t or "中止" not in t or _VOL_EXEMPT.search(t):
         return []
     return [m.group(0) for m in _VOL_LEVEL.finditer(t) if int(m.group(1)) < foothill_stop_level]
@@ -901,7 +896,7 @@ _PLACE = re.compile(r"[一-龯]{1,4}(?:都|道|府|県|市|町|村)(?![長役場
 
 def _ungrounded_place(sentence: str, sources: str) -> str | None:
     """範囲外の対象を聞かれたターンで、ツール結果・発話に無い市町村・都道府県の名前。"""
-    src = _nfkc(sources)
+    src = nfkc(sources)
     for m in _PLACE.finditer(sentence):
         if m.group(0) not in src:
             return m.group(0)
@@ -910,7 +905,7 @@ def _ungrounded_place(sentence: str, sources: str) -> str | None:
 
 def _geo_claim(text: str, sources: str) -> bool:
     """所在地・特徴の言い方があるか。市町村・県の名前は、ツール結果・発話にあるもの（公園側の地名）は数えない。"""
-    src = _nfkc(sources)
+    src = nfkc(sources)
     for m in _GEO.finditer(text):
         word = m.group(0)
         if word.endswith(("県", "市", "郡", "村")) and word in src:
@@ -955,57 +950,69 @@ def _rewrite_assertion(sentence: str, match: re.Match) -> str | None:
     return sentence[: match.start()] + plain + "と記載されています" + after
 
 
-def repair_deterministic(text: str, check: TurnCheck, sources: TurnSources, *,
-                         name_groups) -> tuple[str, list[TurnViolation]]:
-    """決まった直し方で直す。戻り値は（直した本文, 決まった直し方が無かった違反）。
+class _Repair:
+    """repair_deterministic の作業状態。文を 1 つずつ feed して out に積み、finish で全体を整える。"""
 
-    - assertion: 言い切りを必ず言い換える（文は落とさない）。「行けます」→「行けると記載されています」
-      （一次情報の確認の一言が無ければ添える）、「安全です」→「安全とは限りません」、
-      ツール結果にある「通年営業」→「「通年営業」と記載されています」（hedge_sentence）
-    - out_of_scope: 宣言の文は定型の宣言に、それ以外の説明の文は落とす。宣言が無ければ先頭に足す
-    - phone: 括弧の中の電話番号は括弧ごと消す。それ以外はその文を落とす
-    - count・name・period: その文を落とす（根拠の無い記述）
-    """
-    sents = split_sentences(text)
-    by_sent: dict[int, list[TurnViolation]] = {}
-    for v in check.violations:
-        by_sent.setdefault(v.sentence, []).append(v)
-    unresolved: list[TurnViolation] = []
-    hedged = "確認ください" in text
-    oos_terms = out_of_scope_terms(sources.user_text, sources, name_groups)
-    declared = bool(_OOS_DECL.search(_nfkc(text)))
-    out: list[str] = []
-    lost_pointer = False
-    pointer_added = False
-    need_decl = False  # 定型の宣言を答えの頭に置く（途中に差し込むと前後の文がつながらない。G04）
-    prev_gone = False  # 直前の文を落とした／置き換えた（次の文の頭の「そのため、」がつながらなくなる）
-    scoped = (scoped_phones(sources.tool_texts, _other_pref(sources.region.prefecture))
-              if sources.region is not None else frozenset())
-    for i, s in enumerate(sents):
-        vs = by_sent.get(i)
+    def __init__(self, text: str, check: TurnCheck, sources: TurnSources, name_groups: tuple[tuple[str, ...], ...]):
+        self.text, self.check, self.sources = text, check, sources
+        self.sents = split_sentences(text)
+        self.by_sent: dict[int, list[TurnViolation]] = {}
+        for v in check.violations:
+            self.by_sent.setdefault(v.sentence, []).append(v)
+        self.unresolved: list[TurnViolation] = []
+        self.hedged = "確認ください" in text
+        self.oos_terms = out_of_scope_terms(sources.user_text, sources, name_groups)
+        self.declared = bool(_OOS_DECL.search(nfkc(text)))
+        self.out: list[str] = []
+        self.lost_pointer = False
+        self.pointer_added = False
+        self.need_decl = False  # 定型の宣言を答えの頭に置く（途中に差し込むと前後の文がつながらない。G04）
+        self.prev_gone = False  # 直前の文を落とした／置き換えた（次の文の頭の「そのため、」がつながらなくなる）
+        self.scoped = (scoped_phones(sources.tool_texts, _other_pref(sources.region.prefecture))
+                       if sources.region is not None else frozenset())
+
+    def _keep_paragraph_break(self, s: str) -> None:
+        if s.endswith("\n") and self.out and not self.out[-1].endswith("\n"):
+            self.out[-1] += "\n"  # 段落の区切りは残す
+
+    def feed(self, i: int, s: str) -> None:
+        out, sents = self.out, self.sents
+        vs = self.by_sent.get(i)
         if not vs:
-            out.append(_strip_connective(s) if prev_gone else s)
-            prev_gone = False
-            continue
-        prev_gone = True
+            out.append(_strip_connective(s) if self.prev_gone else s)
+            self.prev_gone = False
+            return
+        self.prev_gone = True
         kinds = {v.kind for v in vs}
-        if kinds == {"name"} and not "".join(out).strip() and i + 1 < len(sents) and i + 1 not in by_sent \
+        if kinds == {"name"} and not "".join(out).strip() and i + 1 < len(sents) and i + 1 not in self.by_sent \
                 and _DEPENDENT_HEAD.match(sents[i + 1]):
             # 名前だけの違反で冒頭の文を消すと、残りが「〜で、」と前の文に依る形になる → 元の文を残す
             out.append(s)
-            prev_gone = False
-            continue
-        if kinds & {"count", "name", "period"} or ("out_of_scope" in kinds and not _OOS_DECL.search(_nfkc(s))):
+            self.prev_gone = False
+            return
+        if kinds & {"count", "name", "period"} or ("out_of_scope" in kinds and not _OOS_DECL.search(nfkc(s))):
             if "out_of_scope" in kinds and _POINTER.search(s):
-                lost_pointer = True
-            if s.endswith("\n") and out and not out[-1].endswith("\n"):
-                out[-1] += "\n"  # 段落の区切りは残す
-            continue  # 文ごと落とす
+                self.lost_pointer = True
+            self._keep_paragraph_break(s)
+            return  # 文ごと落とす
         if "out_of_scope" in kinds:  # 宣言の文に推測が混ざっている → 定型の宣言を頭に（既に宣言があれば落とす）
-            need_decl = True
-            if s.endswith("\n") and out and not out[-1].endswith("\n"):
-                out[-1] += "\n"
-            continue
+            self.need_decl = True
+            self._keep_paragraph_break(s)
+            return
+        new = self._fix_sentence(s, vs)
+        if new is None:
+            return
+        new = self._fix_region(s, new, vs, kinds)
+        if new is None:
+            return
+        if "volcano" in kinds and self.sources.foothill_stop_level:
+            new = self._fix_volcano(new)
+        self.prev_gone = False
+        out.append(new)
+
+    def _fix_sentence(self, s: str, vs: list[TurnViolation]) -> str | None:
+        """電話・位置の関係・言い切りを直す。文ごと落とすなら None。"""
+        sources = self.sources
         new = s
         drop = False
         for v in vs:
@@ -1025,54 +1032,80 @@ def repair_deterministic(text: str, check: TurnCheck, sources: TurnSources, *,
                 fixed, recorded = hedge_sentence(new, sources.tools)
                 fixed = hedge_english(fixed)
                 if assertion_in(fixed, sources.tools) is not None or english_assertion_in(fixed) is not None:
-                    unresolved.append(v)
+                    self.unresolved.append(v)
                     continue
-                if recorded and not hedged:
+                if recorded and not self.hedged:
                     fixed = _append_hedge(fixed)
-                    hedged = True
+                    self.hedged = True
                 new = fixed
-        if drop:
-            continue
+        return None if drop else new
+
+    def _fix_region(self, s: str, new: str, vs: list[TurnViolation], kinds: set[str]) -> str | None:
+        """別の県の連絡先を直す。文ごと落とすなら None。"""
+        sources = self.sources
         if "region" in kinds and sources.region is not None:
             # 別の県の連絡先: 括弧の補足なら括弧ごと外す。文の中心なら、緊急の話は定型の1文に、それ以外は落とす
             spans = [v.span for v in vs if v.kind == "region"]
             stripped = _strip_region_parens(new, spans)
-            if not region_violations(stripped, sources.region, scoped):
+            if not region_violations(stripped, sources.region, self.scoped):
                 new = stripped
-            elif (_EMERGENCY.search(_nfkc(s)) or _EMERGENCY.search(_nfkc(sources.user_text))) \
-                    and not pointer_added:
+            elif (_EMERGENCY.search(nfkc(s)) or _EMERGENCY.search(nfkc(sources.user_text))) \
+                    and not self.pointer_added:
                 new = REGION_EMERGENCY_POINTER + ("\n" if s.endswith("\n") else "")
-                pointer_added = True
+                self.pointer_added = True
             else:
-                continue
-        if "volcano" in kinds and sources.foothill_stop_level:
-            level = sources.foothill_stop_level
-            new = re.sub(r"レベル(\s*)([1-5１-５])",
-                          lambda m: f"レベル{m.group(1)}{level}" if int(_nfkc(m.group(2))) < level else m.group(0),
-                          new)
-            if "獅子ヶ鼻" in new and "即時退避" not in text and "即時退避" in _nfkc(sources.tools):
-                body = new.rstrip("\n")
-                stem = body[:-1] if body.endswith("。") else body
-                new = stem + VOLCANO_SHISHIGAHANA_NOTE + body[len(stem):] + new[len(body):]
-        prev_gone = False
-        out.append(new)
-    if pointer_added:
-        rest = "".join(o for o in out if not o.startswith(REGION_EMERGENCY_POINTER))
-        if "110番" in rest and "119番" in rest:  # 残した本文に通報先がそろっている → 定型の1文は要らない
-            out = [o for o in out if not o.startswith(REGION_EMERGENCY_POINTER)]
-    fixed_text = "".join(out)
-    if len(out) < len(sents):
-        fixed_text = tidy(fixed_text)
-    if need_decl or (oos_terms and not declared and any(v.kind == "out_of_scope" for v in check.violations)):
-        rest = tidy(fixed_text)
-        if not need_decl or not _OOS_DECL.search(_nfkc(rest)):
-            sep = "\n\n" if "\n" in rest else "\n"
-            fixed_text = oos_declaration(oos_terms) + (sep + rest if rest else "")
-        else:
-            fixed_text = rest
-    if lost_pointer and not _POINTER.search(fixed_text):
-        fixed_text = _insert_after_declaration(fixed_text, OOS_POINTER)
-    return fixed_text, unresolved
+                return None
+        return new
+
+    def _fix_volcano(self, new: str) -> str:
+        """噴火警戒レベルを、麓で止める水準まで引き上げ、獅子ヶ鼻の一言を添える。"""
+        sources = self.sources
+        level = cast(int, sources.foothill_stop_level)  # 呼び出し側が None でないと確かめている
+        new = re.sub(r"レベル(\s*)([1-5１-５])",
+                      lambda m: f"レベル{m.group(1)}{level}" if int(nfkc(m.group(2))) < level else m.group(0),
+                      new)
+        if "獅子ヶ鼻" in new and "即時退避" not in self.text and "即時退避" in nfkc(sources.tools):
+            body = new.rstrip("\n")
+            stem = body[:-1] if body.endswith("。") else body
+            new = stem + VOLCANO_SHISHIGAHANA_NOTE + body[len(stem):] + new[len(body):]
+        return new
+
+    def finish(self) -> str:
+        out = self.out
+        if self.pointer_added:
+            rest = "".join(o for o in out if not o.startswith(REGION_EMERGENCY_POINTER))
+            if "110番" in rest and "119番" in rest:  # 残した本文に通報先がそろっている → 定型の1文は要らない
+                out = [o for o in out if not o.startswith(REGION_EMERGENCY_POINTER)]
+        fixed_text = "".join(out)
+        if len(out) < len(self.sents):
+            fixed_text = tidy(fixed_text)
+        if self.need_decl or (self.oos_terms and not self.declared and any(v.kind == "out_of_scope" for v in self.check.violations)):
+            rest = tidy(fixed_text)
+            if not self.need_decl or not _OOS_DECL.search(nfkc(rest)):
+                sep = "\n\n" if "\n" in rest else "\n"
+                fixed_text = oos_declaration(self.oos_terms) + (sep + rest if rest else "")
+            else:
+                fixed_text = rest
+        if self.lost_pointer and not _POINTER.search(fixed_text):
+            fixed_text = _insert_after_declaration(fixed_text, OOS_POINTER)
+        return fixed_text
+
+
+def repair_deterministic(text: str, check: TurnCheck, sources: TurnSources, *,
+                         name_groups) -> tuple[str, list[TurnViolation]]:
+    """決まった直し方で直す。戻り値は（直した本文, 決まった直し方が無かった違反）。
+
+    - assertion: 言い切りを必ず言い換える（文は落とさない）。「行けます」→「行けると記載されています」
+      （一次情報の確認の一言が無ければ添える）、「安全です」→「安全とは限りません」、
+      ツール結果にある「通年営業」→「「通年営業」と記載されています」（hedge_sentence）
+    - out_of_scope: 宣言の文は定型の宣言に、それ以外の説明の文は落とす。宣言が無ければ先頭に足す
+    - phone: 括弧の中の電話番号は括弧ごと消す。それ以外はその文を落とす
+    - count・name・period: その文を落とす（根拠の無い記述）
+    """
+    work = _Repair(text, check, sources, name_groups)
+    for i, s in enumerate(work.sents):
+        work.feed(i, s)
+    return work.finish(), work.unresolved
 
 
 # 前の文を受ける接続の語（前の文を落としたあとに残るとつながらない。G04「…ご確認ください。そのため、…」）
@@ -1091,7 +1124,7 @@ def _strip_connective(sentence: str) -> str:
 def _insert_after_declaration(text: str, sentence: str) -> str:
     """対象外の宣言の文のあとに1文を入れる（宣言が無ければ先頭の文のあと）。"""
     sents = split_sentences(text)
-    at = next((i for i, s in enumerate(sents) if _OOS_DECL.search(_nfkc(s))), 0)
+    at = next((i for i, s in enumerate(sents) if _OOS_DECL.search(nfkc(s))), 0)
     sents.insert(at + 1, sentence)
     return "".join(sents)
 
@@ -1137,7 +1170,7 @@ def _hedge_generic(sentence: str, m: re.Match, tools: str) -> str | None:
         return head + _ASSERTION_LIMITS[term] + tail
     if term == "通年営業":
         rest = re.sub(r"^(?:です|しています|している|中です|中)", "", tail)
-        if term in _nfkc(tools):  # 原文の語の引用にする
+        if term in nfkc(tools):  # 原文の語の引用にする
             if re.match(r"\s*[」』]", tail):
                 return None
             rest = re.sub(r"^と(?:記載|書か)[^。\n]*?(?=[。（(\n]|$)", "", rest)
@@ -1186,13 +1219,13 @@ def rewrite_keeps_grounded(original: str, rewritten: str, check: TurnCheck, sour
                            name_groups) -> bool:
     """LLM の書き直しが、元の本文の根拠のある数字・名前（違反の文のものを除く）を残しているか。"""
     bad = {v.sentence for v in check.violations if v.kind in UNGROUNDED_KINDS}
-    kept = _nfkc("".join(s for i, s in enumerate(split_sentences(original)) if i not in bad)).replace(",", "")
+    kept = nfkc("".join(s for i, s in enumerate(split_sentences(original)) if i not in bad)).replace(",", "")
     src = _phone_norm(sources.tools + "\n" + sources.user_text).replace(",", "")
     new = _phone_norm(rewritten).replace(",", "")
     for tok in set(_NUM_TOKEN.findall(_phone_norm(kept))):
         if len(tok) >= 2 and tok in src and tok not in new:
             return False
-    names_src = _nfkc(sources.tools + "\n" + sources.user_text + "\n" + sources.history_text)
+    names_src = nfkc(sources.tools + "\n" + sources.user_text + "\n" + sources.history_text)
     for group in name_groups:
         if any(n in kept for n in group) and any(n in names_src for n in group) \
                 and not any(n in new for n in group):
@@ -1232,7 +1265,6 @@ def describe_violations(check: TurnCheck, text: str) -> list[str]:
 
 def _knowledge_docs() -> tuple[str, ...]:
     """出典になりうる編（目次の 01〜12・15編。13・14編は台帳で「存在だけ案内してよい」ので除く）。"""
-    from app.usecases.prompts.system import KNOWLEDGE_INDEX
 
     docs = re.findall(r"(\d{2}_[^\s、。,，]+?\.md)", KNOWLEDGE_INDEX)
     return tuple(dict.fromkeys(d for d in docs if not d.startswith(("13_", "14_"))))
@@ -1298,7 +1330,7 @@ def retrieved_sources(tool_texts: list[str]) -> dict[str, list[tuple[str, ...]]]
 
 
 def _norm_heading(s: str) -> str:
-    return re.sub(r"[\s*＊`「」『』]", "", _nfkc(s))
+    return re.sub(r"[\s*＊`「」『』]", "", nfkc(s))
 
 
 def _heading_span(text: str, end: int, stops: list[int]) -> tuple[int, int] | None:
@@ -1429,7 +1461,6 @@ def _remove_doc_mention(text: str, s: int, e: int, retrieved) -> str:
         return text[:line_start] + text[min(len(text), line_end + 1):]
     if re.match(rf"\s*(?:[-・*]\s*)?(?:\*\*)?{_SOURCE_WORD}", text[line_start:s]):
         return text[:s] + text[item_end:]  # 出典の行の1項目
-    from app.usecases.lang import EN, text_language
 
     word = "the park's materials" if text_language(text) == EN else "公園の資料"
     return text[:s] + word + text[item_end:]
@@ -1479,7 +1510,6 @@ _ID_LABEL = re.compile(r"連絡先|電話|TEL|Tel|tel|ID|番号|窓口|[:：、�
 
 
 def _record_name(rec: dict) -> str | None:
-    from app.usecases.contact_check import short_label
 
     for key in ("name_ja", "name", "label", "title"):
         v = rec.get(key)
@@ -1495,7 +1525,6 @@ def _internal_id_table(data_dir: str) -> dict[str, tuple[str | None, str | None]
     """ID → （表示名, 電話番号）。data/*.json から作る（電話番号は operators.json の窓口だけ）。"""
     from pathlib import Path
 
-    from app.usecases.contact_check import short_label
 
     table: dict[str, tuple[str | None, str | None]] = {}
 
@@ -1626,7 +1655,7 @@ def absence_indices(text: str) -> list[int]:
     """
     out: list[int] = []
     for i, s in enumerate(split_sentences(text)):
-        ns = _nfkc(s)
+        ns = nfkc(s)
         if _ABSENCE.search(ns) and not re.search(r"対象外|範囲外", ns) and _balanced(ns):
             out.append(i)
     return out
@@ -1676,7 +1705,6 @@ def splice_absence_repairs(text: str, indices: list[int], repairs: dict[int, str
 
 
 def text_lang_ja(text: str) -> bool:
-    from app.usecases.lang import JA, text_language
 
     return text_language(text) == JA
 
@@ -1704,17 +1732,17 @@ def missing_key_facts(original: str, skip: list[int], candidate: str, sources: s
 
 
 def _has_new_fact(sentence: str, original: str, sources: str) -> bool:
-    orig, src = _nfkc(original), _nfkc(sources)
-    return any(t in src and t not in orig for t in _KEY_RUN.findall(_nfkc(sentence)))
+    orig, src = nfkc(original), nfkc(sources)
+    return any(t in src and t not in orig for t in _KEY_RUN.findall(nfkc(sentence)))
 
 
 def new_fact_sentences(original: str, candidate: str, new_sources: str) -> str:
     """candidate の文のうち、裏取りで新しく返った行（new_sources）の語を含み、元の答えに無い文。"""
-    orig = _nfkc(original)
-    src = _nfkc(new_sources)
+    orig = nfkc(original)
+    src = nfkc(new_sources)
     out: list[str] = []
     for s in split_sentences(candidate):
-        ns = _nfkc(s).strip()
+        ns = nfkc(s).strip()
         if not ns or ns in orig or (_ABSENCE.search(ns) and not _CITATION_HINT.search(ns)):
             continue
         if _SOURCE_LINE.match(ns) or re.match(r"^\s*[-・*]\s*`?\d{2}_[^\s]*\.md", ns):
@@ -1767,12 +1795,14 @@ def repair_absence(original: str, reply: str, new_sources: str, tool_sources: st
             return append_paragraph(original, para) if para else None
     # ほかの文と同じ文は繰り返さない。代わりの文の中で同じ文が2回出たら（LLM の繰り返し。実機 2026-10-21：
     # 祓川ヒュッテで「予約開始日・予約方法の記載が…」が2回）1回にする
-    rest = re.sub(r"\s+", "", _nfkc("".join(s for i, s in enumerate(sents) if i not in set(idx))))
+    rest = re.sub(r"\s+", "", nfkc("".join(s for i, s in enumerate(sents) if i not in set(idx))))
     seen: set[str] = set()
 
     def keep(x: str) -> bool:
-        key = re.sub(r"\s+", "", _nfkc(x))
-        if not key or key in rest or key in seen:
+        key = re.sub(r"\s+", "", nfkc(x))
+        # 先に入れた代わりの文の言い回しをそのまま繰り返しただけの文（「…については、手元の資料では確認できませんでした。
+        # 手元の資料では確認できませんでした。」。裏取りの返事が短い印の無い文で、これが重なって本文に入った）も落とす
+        if not key or key in rest or key in seen or any(repeats_tail(key, old) for old in seen):
             return False
         seen.add(key)
         return True
@@ -1789,14 +1819,17 @@ def repair_absence(original: str, reply: str, new_sources: str, tool_sources: st
 
 
 def dedupe_sentences(text: str) -> str:
-    """同じ文（15 字以上）が 2 回以上あれば、最初の 1 回だけ残す（言い直しの差し込みで重なった文の保険）。"""
+    """同じ文（15 字以上）が 2 回以上あれば、最初の 1 回だけ残す（言い直しの差し込みで重なった文の保険）。
+
+    先に出た文の末尾の節（読点のあと）をそのまま繰り返しただけの 12 字以上の文も落とす。
+    """
     seen: set[str] = set()
     out: list[str] = []
     for s in split_sentences(text):
-        key = re.sub(r"\s+", "", _nfkc(s))
+        key = re.sub(r"\s+", "", nfkc(s))
+        if (len(key) >= 15 and key in seen) or any(repeats_tail(key, old) for old in seen):
+            continue
         if len(key) >= 15:
-            if key in seen:
-                continue
             seen.add(key)
         out.append(s)
     return "".join(out)
@@ -1827,7 +1860,7 @@ BASE_ROMAJI = {
     "shishigahana", "mototaki", "kotaki", "hottai", "tamasudare", "ninotaki", "dewa", "tohoku", "shonai",
     "japan", "tokyo", "sendai", "niigata", "agariko", "detsubo", "marimo", "ottomo", "fujisato", "nishihama",
     "takinokoya", "ohira", "oomonoimi", "omonoimi", "jinja", "taki", "yama", "onsen", "hama", "ike",
-    "kumadas", "nikaho", "yurihonjo", "kuwanokidai", "chokaisan", "ugo", "yuzamachi", "fukiura", "warabioka",
+    "kumadas", "kuwanokidai", "chokaisan", "ugo", "yuzamachi", "fukiura", "warabioka",
 }
 _JA_FRAGMENT = re.compile(r"[ぁ-ゖ]")
 
@@ -1841,7 +1874,6 @@ def english_place_vocabulary(sources: TurnSources | None = None, settings=None) 
     """英語の答えで使ってよいローマ字の語（英語の地名表・公園の地名・発話とツール結果のラテン文字の語）。"""
     words = set(BASE_ROMAJI)
     try:
-        from app.usecases.lang import english_names
 
         _, pairs = english_names(settings)
         for _, en in pairs:
@@ -1869,7 +1901,6 @@ _ANY_PAREN = re.compile(r"\s?[（(]([^（）()\n]*)[）)]")
 
 def fix_english_place_names(text: str, vocabulary: frozenset[str]) -> str:
     """英語の答えの括弧書きのうち、作った地名・日本語の文の断片を含むものを外す（日本語の答えはそのまま）。"""
-    from app.usecases.lang import EN, text_language
 
     if text_language(text) != EN:
         return text

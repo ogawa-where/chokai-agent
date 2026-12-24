@@ -3,15 +3,16 @@ from dataclasses import replace
 from datetime import date
 
 import pytest
-
-from app.crud.activity_store import get_planning_data
-from app.schemas.plan import Interest, PlanAction
-from app.usecases.plan_day import PlanDayArgs, InterestChange, apply_args
-from app.usecases.planning.assemble import Item
-from app.usecases.planning.context import PlanContext
-from app.usecases.planning.engine import plan
-from app.usecases.planning.render import reason_for
 from planning_fakes import NOW, fair, rain, state
+
+from app.catalog.activity_store import get_planning_data
+from app.schemas.plan import Interest, PlanAction
+from app.usecases.planning.apply.apply_args import apply_args
+from app.usecases.planning.core.assemble import Item
+from app.usecases.planning.core.plan_context import PlanContext
+from app.usecases.planning.core.turn_args import InterestChange, PlanDayArgs
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.write.render import reason_for
 
 D = get_planning_data()
 DAY = date(2026, 10, 18)
@@ -21,6 +22,8 @@ MAX = {'ja': 40, 'en': 60}  # 主句の長さ（カードの 1 行）
 def render(lang='ja', *, cond=None, interests=None, start=2, pinned=False, mode='fair', **changes):
     st = state(DAY, **(cond or {}))
     st.interests = interests or {}
+    # この会話で言った語句（理由文が引いてよいのは、ここにある語句だけ）
+    st.said = [i.evidence for i in st.interests.values() if i.evidence]
     ctx = PlanContext.build(D, st, NOW, fair(DAY))
     base = replace(D.activities['ACT-0214'], primary_tag='water', secondary_tag=None,
                 season_tags=(), indoor_outdoor='indoor', difficulty=2, weather=3, band=1,
@@ -37,7 +40,10 @@ def test_main_priority_and_evidence(lang):
     assert r.codes == ['interest', 'rain'] and said in r.clauses[0]
     assert len(r.clauses) == 2 and r.fits[0].key == "water"  # 主句＋副句1つ（別々の文）
     assert render(lang, interests=likes, pinned=True).codes == ['pinned']
-    likes['water'].evidence = 'あ' * 40 if lang == 'ja' else 'I love waterfalls and quiet forest walks'
+    likes['water'].evidence = 'あ' * 40 if lang == 'ja' else 'I love waterfalls and quiet forest walks and more'
+    r = render(lang, interests=likes)  # 依頼文を丸ごと引かない（長い語句は引用にせず、関心の言い方にする）
+    assert len(r.clauses[0]) <= MAX[lang] and ('あ' * 10 if lang == 'ja' else 'I love') not in r.clauses[0]
+    likes['water'].evidence = 'あ' * 15 if lang == 'ja' else 'I love waterfalls and quiet'
     assert len(render(lang, interests=likes).clauses[0]) <= MAX[lang]
     likes['water'].status = 'inferred'
     r = render(lang, interests=likes)  # 推定でも発話にある言葉は引く（code は推定のまま）
@@ -73,16 +79,16 @@ def test_secondary_table(lang, conditions, changes, start, mode, code):
     r = render(lang, cond=conditions, start=start, mode=mode, **changes)
     assert r.codes == [code]
     expected = {
-        'rain': ('雨の予報でも楽しめます', 'Enjoyable even with rain forecast'),
+        'rain': ('雨でも楽しめます', 'Enjoyable even in the rain'),
         'child': ('お子さん連れでも30〜45分で回れます', 'Manageable with children in 30–45 min'),
         'effort': ('体力『らく』に合わせて平らな道です', 'A flat route for your easy effort setting') if conditions.get('effort') == 'easy' else
                   ('体力『しっかり』に合わせて歩きごたえのある道です', 'A substantial walk for your hard effort setting'),
         'transit': ('車なしでも公共交通で行けます', 'Reachable by public transport without a car'),
-        'lunch': ('昼の休憩をかねて', 'Doubles as a lunch break'),
-        'afternoon': ('歩いたあとの午後の締めに', 'An afternoon finish after walking'),
-        'morning': ('午前の明るいうちに', 'In the morning daylight'),
+        'lunch': ('昼の休憩をかねられます', 'Doubles as a lunch break'),
+        'afternoon': ('歩いたあとの午後の締めにぴったりです', 'A good afternoon finish after walking'),
+        'morning': ('午前の明るいうちに回れます', 'Best done in the morning daylight'),
         'accessibility': ('段差が少ない道です', 'A route with few steps'),
-        'duration': ('所要30〜45分で、行程に収まるので', 'Fits the itinerary in 30–45 min'),
+        'duration': ('所要30〜45分で、行程に収まるので選びました', 'Fits the itinerary in 30–45 min'),
     }
     if code == 'rain' and changes.get('weather') == 2:
         expected['rain'] = ('雨でも短い散策で済みます', 'Only a short walk in the rain')
@@ -212,7 +218,7 @@ def test_llm_inferred_change_plus_explicit_cue_is_confirmed_and_quoted():
     assert i.status == 'confirmed' and i.evidence == '温泉が好き' and i.n == 0.5
     ctx = PlanContext.build(D, out.state, NOW, fair(DAY))
     a = replace(D.activities['ACT-0214'], primary_tag='onsen', secondary_tag=None, season_tags=())
-    assert reason_for(Item(act=a, start=2, span=1), ctx, 'fair').clauses[0] == '『温泉が好き』とのことなので'
+    assert reason_for(Item(act=a, start=2, span=1), ctx, 'fair').clauses[0] == '『温泉が好き』と伺いました'
     args = PlanDayArgs(interest_changes=[InterestChange(tag='onsen', direction='like', strength='strong', evidence='温泉')])
     out = apply_args(args, state(DAY), '温泉も候補に', DAY, D)  # 合図が無ければ推定のまま
     assert out.state.interests['onsen'].status == 'inferred'
@@ -220,13 +226,13 @@ def test_llm_inferred_change_plus_explicit_cue_is_confirmed_and_quoted():
     out = apply_args(args, state(DAY), '明日、滝の近くで', DAY, D)
     ctx = PlanContext.build(D, out.state, NOW, fair(DAY))
     a = replace(D.activities['ACT-0214'], primary_tag='water', secondary_tag=None, season_tags=())
-    assert reason_for(Item(act=a, start=2, span=1), ctx, 'fair').clauses[0] == '滝・湧水・海に関心がありそうなので'  # 一語は引かない
+    assert reason_for(Item(act=a, start=2, span=1), ctx, 'fair').clauses[0] == '滝・湧水・海に関心がありそうです'  # 一語は引かない
     out = apply_args(PlanDayArgs(), state(DAY), '明日、子どもと滝を見たい', DAY, D)  # 「見たい」は願望：推定の重みで観測し、言葉は残す
     w = out.state.interests['water']
     assert w.status == 'inferred' and w.n == 0.5 and w.mean == 2 and w.evidence == '子どもと滝を見たい'
     ctx = PlanContext.build(D, out.state, NOW, fair(DAY))
     r = reason_for(Item(act=a, start=2, span=1), ctx, 'fair')
-    assert r.code == 'interest_inferred' and r.clauses[0] == '『子どもと滝を見たい』とのことなので'
+    assert r.code == 'interest_inferred' and r.clauses[0] == '『子どもと滝を見たい』と伺いました'
     out = apply_args(PlanDayArgs(), state(DAY), "Next Saturday, we'd like to see a waterfall with the kids", DAY, D, lang='en')
     w = out.state.interests['water']
     assert w.status == 'inferred' and w.n == 0.5 and "like to see a waterfall" in w.evidence
@@ -275,12 +281,15 @@ def test_evidence_keeps_original_english_and_removes_punctuation():
 
 
 @pytest.mark.parametrize('lang,expected', [
-    ('ja', '雨の予報でも楽しめます'), ('en', 'Enjoyable even with rain forecast')])
+    ('ja', '雨でも楽しめます'), ('en', 'Enjoyable even in the rain')])
 def test_exact_rain_clause_and_text_join(lang, expected):
     r = render(lang, mode='rain', weather=1, cond={'youngest': 'preschool'}, difficulty=1,
                interests={'water': Interest(mean=2, status='confirmed')})
     assert r.clauses[1].startswith(expected)
-    assert r.text == ('. ' if lang == 'en' else '。').join(r.clauses)
+    from app.usecases.planning.write.render import join_clauses
+    assert r.text == join_clauses(r.clauses, lang)
+    if lang == 'ja':  # 主句は言い切りの形（「…と伺いました」）。次の句とは句点で分ける
+        assert r.text.startswith(r.clauses[0] + '。' + r.clauses[1])
     assert len(r.codes) == 3
 
 
@@ -290,6 +299,6 @@ def test_english_evidence_is_clipped_at_a_word_boundary():
     ev = out.state.interests['water'].evidence
     assert ev == 'we would like to see a waterfall with' and len(ev) <= 40
     assert out.state.interests['water'].status == 'inferred'
-    from app.usecases.planning.render import clip_words
+    from app.usecases.planning.write.render import clip_words
     assert clip_words('I really love the waterfalls and the quiet forest walks', 40) == 'I really love the waterfalls and the'
     assert clip_words('あ' * 45, 40) == 'あ' * 40  # 分かち書きの無い言語はそのまま 40 字

@@ -3,12 +3,11 @@ from datetime import date, datetime
 
 import pytest
 
-from app.crud.activity_store import get_planning_data
-from app.schemas.plan import Interest, PlanState, VALUE_IDS
-from app.usecases.planning.dates import JST
-from app.usecases.planning.engine import plan
-from app.usecases.planning.preferences import observe_value
-
+from app.catalog.activity_store import get_planning_data
+from app.schemas.plan import VALUE_IDS, Interest, PlanState
+from app.usecases.planning.apply.preferences import observe_value
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.run.engine import plan
 from tests.planning_fakes import fair
 
 D = get_planning_data()

@@ -1,8 +1,8 @@
 """Small synthetic fixtures: no backend, model or network required."""
 import json
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 

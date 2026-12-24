@@ -2,16 +2,19 @@
 from datetime import datetime
 
 import pytest
+from planning_fakes import fair, state
 
+from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
-from app.crud.activity_store import get_planning_data
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import PlanAction, PlanPayload, Question, QuestionOption
-from app.usecases import accounts, conversations, plan_day as p
-from app.usecases.planning.dates import JST
-from app.usecases.planning.engine import plan
-from app.usecases.planning.origin import resolve_place
-from planning_fakes import fair, state
+from app.usecases import accounts, conversations, plan_action
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.origin import resolve_place
+from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.run.run_plan_day import run_plan_day
+from app.usecases.planning.write.answer_text import plan_answer_text
 
 NOW = datetime(2026, 10, 30, 8, tzinfo=JST)
 DATA = get_planning_data()
@@ -52,9 +55,9 @@ async def test_pending_origin(lang, origin, label, branch):
               'stop': ('もう組んでください。', 'Just build the plan. '),
               'normal': ('明日、大人2人、車で、', 'Tomorrow, 2 adults, by car, '),
               'values': ('景色を見たい、', 'I want views, '), 'origin': ('車で、', 'by car, ')}[branch][lang == 'en']
-    turn = p.PlanTurn(plan_payload=shown, user_text=prefix + origin, now=NOW,
+    turn = PlanTurn(plan_payload=shown, user_text=prefix + origin, now=NOW,
                       weather=fair(NOW.date()), lang=lang, intake_questions=True)
-    payload = await p.run_plan_day(p.PlanDayArgs(), turn, SETTINGS)
+    payload = await run_plan_day(PlanDayArgs(), turn, SETTINGS)
     check(payload, label)
     # 次の札への回答でも保持し、別の出発地を選ぶと変更する。
     kept = plan(payload.plan_state, NOW, fair(NOW.date()), data=DATA, lang=lang)
@@ -79,7 +82,7 @@ async def test_plan_action_origin(monkeypatch, lang, origin, label, via):
     async def build(st, action=None, **kwargs):
         return plan(st, NOW, fair(NOW.date()), action, data=DATA, lang=lang)
 
-    monkeypatch.setattr(conversations, 'build_plan', build)
+    monkeypatch.setattr(plan_action, 'build_plan', build)
     if via == 'history':
         await repos.add_message(conv.id, 'user', origin, {})
     action = PlanAction(kind='chip', chip_id='stay:full') if via != 'answer' else None
@@ -87,7 +90,7 @@ async def test_plan_action_origin(monkeypatch, lang, origin, label, via):
         action = PlanAction(kind='set_condition', key='origin', value=('車で、' if lang == 'ja' else 'by car, ') + origin)
     if via == 'conditions':
         action = PlanAction(kind='set_conditions', items=[{'key': 'origin', 'value': origin}])
-    result = await conversations.apply_plan_action(repos, user, conv.id, action, NOW,
+    result = await plan_action.apply_plan_action(repos, user, conv.id, action, NOW,
         settings=SETTINGS, lang=lang, answer=('一日、' if lang == 'ja' else 'all day, ') + origin if via != 'history' else 'all day')
     check(result.payload, label)
 
@@ -100,13 +103,14 @@ async def test_edit_origin(lang, origin, label, entry):
     st.origin = resolve_place('ORG-0006', DATA, lang)
     shown = plan(st, NOW, fair(NOW.date()), data=DATA, lang=lang)
     assert shown.status == 'ok'
-    turn = p.PlanTurn(plan_payload=shown, now=NOW, weather=fair(NOW.date()), lang=lang,
+    turn = PlanTurn(plan_payload=shown, now=NOW, weather=fair(NOW.date()), lang=lang,
                       user_text=('もっとゆったり、' if lang == 'ja' else 'Make it more relaxed, ') + origin)
     if entry == 'edit_plan':
-        from app.usecases.planning.edit_ops import PlanEditOp, run_plan_edit
+        from app.usecases.planning.read.edit_request import PlanEditOp
+        from app.usecases.planning.run.plan_edit import run_plan_edit
         payload = run_plan_edit([PlanEditOp(op='fewer')], turn, SETTINGS)
     else:
-        payload = await p.run_plan_day(p.PlanDayArgs(), turn, SETTINGS)
+        payload = await run_plan_day(PlanDayArgs(), turn, SETTINGS)
     check(payload, label)
 
 
@@ -114,11 +118,12 @@ async def test_edit_origin(lang, origin, label, entry):
 @pytest.mark.parametrize('lang,origin,label', CASES)
 @pytest.mark.parametrize('snapshot', [False, True])
 async def test_chat_without_previous_tool(lang, origin, label, snapshot):
-    from app.usecases.chat_turn import stream_chat_turn
     from types import SimpleNamespace
+
+    from app.usecases.chat_turn import stream_chat_turn
     from tests.test_tools import FakeStore
 
-    turn = p.PlanTurn(now=NOW, weather=fair(NOW.date()), lang=lang, intake_questions=True)
+    turn = PlanTurn(now=NOW, weather=fair(NOW.date()), lang=lang, intake_questions=True)
     class Model:
         async def ainvoke(self, messages):
             return SimpleNamespace(content='承知しました。' if lang == 'ja' else 'Got it.')
@@ -137,7 +142,7 @@ async def test_chat_without_previous_tool(lang, origin, label, snapshot):
     events = await collect()
     assert events
     assert turn.current_state().origin.ref == 'ORG-0018'
-    result = await p.run_plan_day(p.PlanDayArgs(), turn, SETTINGS)
+    result = await run_plan_day(PlanDayArgs(), turn, SETTINGS)
     check(result, label)
 
 
@@ -145,6 +150,7 @@ async def test_chat_without_previous_tool(lang, origin, label, snapshot):
 @pytest.mark.parametrize('lang,origin,label', CASES)
 async def test_first_chat_text_only_origin(lang, origin, label):
     from langchain_core.messages import AIMessageChunk
+
     from app.usecases.chat_turn import stream_chat_turn
 
     text = ('明日、大人2人、車で、' if lang == 'ja' else 'Tomorrow, 2 adults, by car, ') + origin
@@ -156,7 +162,7 @@ async def test_first_chat_text_only_origin(lang, origin, label):
                    'data': {'chunk': AIMessageChunk(content=ack)}}
             yield {'event': 'on_chat_model_end', 'run_id': 'answer', 'data': {}}
 
-    turn = p.PlanTurn(user_text=text, now=NOW, weather=fair(NOW.date()), lang=lang, intake_questions=True)
+    turn = PlanTurn(user_text=text, now=NOW, weather=fair(NOW.date()), lang=lang, intake_questions=True)
     events = [e async for e in stream_chat_turn([{'role': 'user', 'content': text}], graph=Graph(),
               settings=SETTINGS.model_copy(update={'answer_check_enabled': False}), plan_turn=turn)]
     assert any(e['event'] == 'plan' for e in events)
@@ -164,7 +170,7 @@ async def test_first_chat_text_only_origin(lang, origin, label):
     check(turn.latest, label)
     assert turn.latest.plan_state.conditions.party_size.value == 2
     assert turn.latest.plan_state.conditions.has_car.value is True
-    assert turn.latest.plan_state.origin.label in p.plan_answer_text(turn.latest, lang=lang)
+    assert turn.latest.plan_state.origin.label in plan_answer_text(turn.latest, lang=lang)
 
 
 @pytest.mark.asyncio
@@ -182,8 +188,8 @@ async def test_old_history_does_not_replace_selected_origin(monkeypatch, lang, o
     async def build(st, action=None, **kwargs):
         return plan(st, NOW, fair(NOW.date()), action, data=DATA, lang=lang)
 
-    monkeypatch.setattr(conversations, 'build_plan', build)
-    result = await conversations.apply_plan_action(repos, user, conv.id,
+    monkeypatch.setattr(plan_action, 'build_plan', build)
+    result = await plan_action.apply_plan_action(repos, user, conv.id,
         PlanAction(kind='chip', chip_id='stay:full'), NOW, settings=SETTINGS, lang=lang, answer='all day')
     assert result.payload.plan_state.origin.ref == 'ORG-0002'
 
@@ -195,20 +201,20 @@ async def test_date_change_keeps_origin(lang, origin, label):
     st.origin = resolve_place('ORG-0018', DATA, lang)
     shown = plan(st, NOW, fair(NOW.date()), data=DATA, lang=lang)
     text = 'やっぱり明日にする' if lang == 'ja' else 'Change the date to tomorrow'
-    turn = p.PlanTurn(plan_payload=shown, user_text=text, now=NOW, weather=fair(NOW.date()), lang=lang)
-    payload = await p.run_plan_day(p.PlanDayArgs(date_text='明日' if lang == 'ja' else 'tomorrow'), turn, SETTINGS)
+    turn = PlanTurn(plan_payload=shown, user_text=text, now=NOW, weather=fair(NOW.date()), lang=lang)
+    payload = await run_plan_day(PlanDayArgs(date_text='明日' if lang == 'ja' else 'tomorrow'), turn, SETTINGS)
     check(payload, label)
 
 
 @pytest.mark.parametrize("text", ["午前は元滝伏流水から", "象潟から行く順番にして", "最初は元滝伏流水から"])
 def test_explicit_origin_ignores_order_words(text):
     """順番の直し（「午前は元滝伏流水から」）を出発地にしない。"""
-    from app.usecases.planning.origin import explicit_origin
+    from app.usecases.planning.core.origin import explicit_origin
     assert explicit_origin(text, get_planning_data(), "ja") is None
 
 
 @pytest.mark.parametrize("text,lang", [("もう組んでください。象潟駅から", "ja"), ("象潟駅から出発にして", "ja"),
                                        ("Just build the plan. From Kisakata Station.", "en")])
 def test_explicit_origin_reads_station(text, lang):
-    from app.usecases.planning.origin import explicit_origin
+    from app.usecases.planning.core.origin import explicit_origin
     assert explicit_origin(text, get_planning_data(), lang).ref == "ORG-0018"

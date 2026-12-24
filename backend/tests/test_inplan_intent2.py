@@ -3,14 +3,17 @@ import json
 from pathlib import Path
 
 import pytest
-from app.schemas.plan import PlanPayload
-from app.crud.activity_store import get_planning_data
-from app.core.settings import Settings
-from app.usecases.chat_turn import stream_chat_turn
-from app.usecases.consultation_answers import shown_plan_answer, rain_plan_answer
-from app.usecases.planning.edit_ops import ops_from_text, run_plan_edit
 from test_plan54_edits import turn
-from tests.test_chat_turn import ScriptedChatModel, store  # noqa: F401
+
+from app.catalog.activity_store import get_planning_data
+from app.core.settings import Settings
+from app.schemas.plan import PlanPayload
+from app.usecases.chat_turn import stream_chat_turn
+from app.usecases.consultation_answers import rain_plan_answer, shown_plan_answer
+from app.usecases.planning.read.edit_request import ops_from_text
+from app.usecases.planning.run.plan_edit import run_plan_edit
+from tests.chat_fakes import ScriptedChatModel, store
+
 
 @pytest.fixture
 def shown():
@@ -51,7 +54,8 @@ def test_remove_onsen_explains_lunch(shown):
     t = turn(shown, '温泉は入れなくていいよ')
     p = run_plan_edit(ops_from_text(t.user_text, t), t)
     assert not any(s.activity_id == 'ACT-1001' for s in p.slots)
-    assert '食事だけなのでそのまま' in p.change_note
+    assert '食事だけ' not in p.change_note  # 遊楽里は温泉と個室休憩つきの日帰りプラン（昼食先データの文）。食事だけと言い切らない
+    assert 'お昼は鳥海温泉 遊楽里（日帰りプラン）のままです' in p.change_note
 
 
 def test_fixed_replace(shown):

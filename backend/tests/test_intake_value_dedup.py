@@ -1,13 +1,14 @@
 from datetime import datetime
-from app.crud.activity_store import get_planning_data
+
+from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanPayload, PlanState, Question
-from app.usecases.planning.dates import JST
-from app.usecases.planning.intake import utterance
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.write.intake_cards import utterance
 
 
 def test_experience_question_keeps_values_ack_once(monkeypatch):
     ack = 'のんびりを大事にしますね。'
-    monkeypatch.setattr('app.usecases.planning.intake.values_ack', lambda *a, **kw: ack)
+    monkeypatch.setattr('app.usecases.planning.write.intake_cards.values_ack', lambda *a, **kw: ack)
     st = PlanState()
     st.chosen_values = ['rest']
     payload = PlanPayload(status='need_experience', plan_state=st,

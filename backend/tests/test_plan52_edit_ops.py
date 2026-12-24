@@ -3,12 +3,15 @@ import re
 from time import perf_counter
 
 import pytest
-
-from app.usecases.plan_day import PlanTurn, PlanDayArgs, run_plan_day, plan_answer_text, strip_change_log
-from app.usecases.planning.edit_ops import PlanEditOp, ops_from_text, run_plan_edit, plan_context_block
-from app.usecases.planning.edits import activities
 from planning_fakes import fair
-from test_planning_edit_engine import D, DAY, NOW, setup, run
+from test_planning_edit_engine import DAY, NOW, D, run, setup
+
+from app.usecases.planning.core.plan_view import activities
+from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+from app.usecases.planning.read.edit_request import PlanEditOp, ops_from_text
+from app.usecases.planning.run.plan_edit import plan_context_block, run_plan_edit
+from app.usecases.planning.run.run_plan_day import run_plan_day
+from app.usecases.planning.write.answer_text import plan_answer_text, strip_change_log
 
 
 def turn(shown=None, text='', lang='ja', previous=''):
@@ -137,8 +140,8 @@ def test_combined_fallback_and_pinned_reduction():
 
 
 def test_lunch_search_and_alternative_replay():
-    from app.usecases.planning.edits import run_edit
-    from app.usecases.planning.edit_parse import EditSpec
+    from app.usecases.planning.core.turn_args import EditSpec
+    from app.usecases.planning.run.plan_edit import run_edit
     t = turn()
     for s in t.plan_payload.slots:
         if s.lunch:
@@ -148,15 +151,21 @@ def test_lunch_search_and_alternative_replay():
     assert any(s.lunch and s.lunch.spot_id for s in p.slots)
     assert 'お昼を' in p.change_note
     assert p.question
-    choice = EditSpec.loads(p.question.options[0].action.value)
-    assert len(choice.dumps()) <= 200
-    replay = run_edit(choice, p.plan_state, p, NOW, t.weather, D)
+    current = next(s.lunch.spot_id for s in p.slots if s.lunch and s.lunch.spot_id)
+    specs = [EditSpec.loads(o.action.value) for o in p.question.options]
+    assert all(len(spec.dumps()) <= 200 for spec in specs)
+    alternative = next(spec for spec in specs if spec.target != current)
+    replay = run_edit(alternative, p.plan_state, p, NOW, t.weather, D)
     assert replay.payload.question
+    # いまのお昼と同じ場所の案を押しても、組み直さず「もうその予定です」と言う
+    same = run_edit(next(spec for spec in specs if spec.target == current), p.plan_state, p, NOW, t.weather, D)
+    assert 'もう' in same.payload.change_note and not same.payload.question
 
 
 def test_no_lunch_and_repeat(monkeypatch):
     from dataclasses import replace
-    import app.crud.activity_store as store
+
+    import app.catalog.activity_store as store
     data = replace(D, lunch_spots={})
     monkeypatch.setattr(store, 'get_planning_data', lambda *args: data)
     t = turn()
@@ -183,14 +192,16 @@ def test_lunch_sentence_deduplication():
 
 def test_researcher_rainy_saturday_keeps_shrine_horse_and_farm_lunch():
     from datetime import date
+
+    from planning_fakes import rain, state
+
     from app.schemas.plan import Origin
-    from app.usecases.planning.engine import plan
-    from planning_fakes import state, rain
+    from app.usecases.planning.run.engine import plan
     day = date(2026, 10, 31)
     st = state(day, start_time=540)
     st.weather_mode = 'fair'
     st.pinned = {'morning': 'ACT-0802'}
-    st.day.include = {a: 'any' for a in ('ACT-0802', 'ACT-0703', 'ACT-1002')}
+    st.day.include = dict.fromkeys(('ACT-0802', 'ACT-0703', 'ACT-1002'), 'any')
     st.day.edit_area = D.site_of(D.activities['ACT-0802']).area
     st.day.lunch_spot = 'LUNCH-0002'
     st.day.pace = 'full'
@@ -216,7 +227,7 @@ def test_no_usable_ops_do_not_rebuild_or_change_the_plan():
     p = run_plan_edit([], t)
     assert p.slots == before.slots
     assert p.plan_state.conditions == before.plan_state.conditions
-    assert not p.edit_result['changed'] and p.question
+    assert not p.edit_result['changed'] and not p.question and 'どこを変えたいですか' in p.change_note  # 無関係な体験を外す案は出さず、どこを変えたいかを聞く
 
 
 def test_repeated_reduction_does_not_pin_automatically_retained_stops():
@@ -292,7 +303,7 @@ async def test_more_with_consent_repeated_preserves_plan(lang, text):
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_change_description_period_and_order(lang):
-    from app.usecases.planning.edits import describe_change
+    from app.usecases.planning.core.plan_view import describe_change
     before = run(setup(540), lang=lang)
     after = before.model_copy(deep=True)
     for s in after.slots:
@@ -309,7 +320,7 @@ def test_change_description_period_and_order(lang):
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 @pytest.mark.parametrize('failure', ['no_plan', 'day_over', 'unpinned'])
 def test_failed_rebuild_guard_keeps_shown_and_verified_options(monkeypatch, lang, failure):
-    from app.usecases.planning.edits import guard_rebuild, run_edit
+    from app.usecases.planning.run.plan_edit import guard_rebuild, run_edit
     before = run(setup(540), lang=lang)
     aid = next(iter(activities(before)))
     before.plan_state.pinned['morning'] = aid
@@ -339,6 +350,7 @@ def test_failed_rebuild_guard_keeps_shown_and_verified_options(monkeypatch, lang
 def replay_shown(lang):
     """英語t9と同じ、地域をまたぐ必須3件・11時出発・夕方延長。"""
     from datetime import date
+
     from app.schemas.plan import Origin
     st = setup(660)
     st.conditions.visit_date.value = date(2026, 10, 31)
@@ -350,10 +362,11 @@ def replay_shown(lang):
     st.day.lunch_spot = 'LUNCH-0002'
     st.day.evening_until = 1070
     st.day.edit_area = 'honjo_yurihara'
-    from app.usecases.planning.engine import plan
+    from app.usecases.planning.run.engine import plan
     p = plan(st, NOW, fair(st.conditions.visit_date.value, now=NOW), data=D, lang=lang)
     assert p.status == 'ok'
     p.plan_state.day.edit_area = None
+    p.plan_state.day.cross_area = False  # 地域をまたぐ印（fix11）が無い、それ以前に保存された状態の形
     return p
 
 
@@ -363,7 +376,7 @@ def replay_shown(lang):
 ])
 @pytest.mark.asyncio
 async def test_exact_cross_area_replay_is_edit_not_broken_rebuild(lang, text):
-    from app.usecases.planning.engine import plan
+    from app.usecases.planning.run.engine import plan
     shown = replay_shown(lang)
     wx = fair(shown.date, now=NOW)
     # 旧経路は同一の状態でも、地域をまたぐincludeを満たせず固定を外す。
@@ -382,12 +395,12 @@ async def test_exact_cross_area_replay_is_edit_not_broken_rebuild(lang, text):
 @pytest.mark.parametrize('lang,text', [('en', 'More history please'), ('ja', 'もっと歴史のある所がいい')])
 @pytest.mark.asyncio
 async def test_condition_change_guard_on_exact_cross_area_shape(monkeypatch, lang, text):
-    import app.usecases.plan_day as day
-    from app.usecases.planning.engine import plan
+    from app.usecases.planning.run.engine import plan
     shown = replay_shown(lang)
     wx = fair(shown.date, now=NOW)
     broken = plan(shown.plan_state, NOW, wx, data=D, lang=lang)
-    monkeypatch.setattr(day, 'plan', lambda *a, **kw: broken.model_copy(deep=True))
+    for name in ('run.pending_answers', 'run.shown_plan_stages', 'run.plan_build_stages'):
+        monkeypatch.setattr(f'app.usecases.planning.{name}.plan', lambda *a, **kw: broken.model_copy(deep=True))
     t = turn(shown, text, lang)
     t.weather = wx
     p = await run_plan_day(PlanDayArgs(), t)
@@ -400,7 +413,7 @@ async def test_condition_change_guard_on_exact_cross_area_shape(monkeypatch, lan
 
 @pytest.mark.parametrize('lang,text', [('en', "I'd like to leave later, around 11."), ('ja', '出発を11時にして')])
 def test_later_departure_reply_focuses_on_stop_that_no_longer_fits(lang, text):
-    from app.usecases.planning.engine import plan
+    from app.usecases.planning.run.engine import plan
     shown = replay_shown(lang)
     st = shown.plan_state.model_copy(deep=True)
     st.conditions.start_time.value = 540
@@ -424,7 +437,7 @@ def test_later_departure_reply_focuses_on_stop_that_no_longer_fits(lang, text):
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_move_description_only_for_period_or_order_change(lang):
-    from app.usecases.planning.edits import describe_change
+    from app.usecases.planning.core.plan_view import describe_change
     before = replay_shown(lang)
     after = before.model_copy(deep=True)
     rows = [s for s in after.slots if s.activity_id]
@@ -436,7 +449,7 @@ def test_move_description_only_for_period_or_order_change(lang):
 
 
 def test_partial_reason_stays_a_sentence():
-    from app.usecases.planning.edit_ops import compact_edit_reply
+    from app.usecases.planning.run.plan_edit import compact_edit_reply
     assert compact_edit_reply('帰りを19:10ごろまで延ばしました。夕方に眺海の湯（屋内・日の入り後）を入れました。日の入り（16:42）後に利用できる屋内施設がこの近くにほかに無いため、足せたのは1か所です。', 'ja') == '帰りを19:10ごろまで延ばして、夕方に眺海の湯（屋内・日の入り後）を入れました。日の入り（16:42）後に利用できる屋内施設がこの近くにほかに無いため、足せたのは1か所です。'
     assert compact_edit_reply('Extended your return to around 19:10. Added Chokai no Yu (indoors, after sunset) in the evening. Only 1 stop could be added: no other nearby indoor venue is open after sunset (16:42).', 'en') == 'Extended your return to around 19:10 and added Chokai no Yu (indoors, after sunset) in the evening. Only 1 stop could be added: no other nearby indoor venue is open after sunset (16:42).'
     assert compact_edit_reply('Updated the plan. Lunch stays. Only 1 stop could be added.', 'en') == 'Updated the plan. Lunch stays. Only 1 stop could be added.'

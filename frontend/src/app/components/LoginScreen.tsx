@@ -37,10 +37,7 @@ export function LoginScreen({
       const user = await login(name, passwordRequired ? password : undefined);
       onLoggedIn(user);
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) {
-        const detail = e.detail as { detail?: { code?: string } };
-        if (detail?.detail?.code === "password_required") setPasswordRequired(true);
-      }
+      if (e instanceof ApiError && e.code === "password_required") setPasswordRequired(true);
       setError(
         e instanceof ApiError && e.status === 404 ? t("login.not_found") : authErrorMessage(e),
       );
@@ -59,16 +56,16 @@ export function LoginScreen({
           void submit();
         }}
       >
-        <h1 className="text-foreground font-bold" style={{ fontSize: "24px" }}>
+        <h1 className="text-foreground font-bold" style={{ fontSize: "1.5rem" }}>
           {t("login.title")}
         </h1>
         {notice && (
-          <p role="status" className="text-foreground" style={{ fontSize: "14px" }}>
+          <p role="status" className="text-foreground" style={{ fontSize: "0.875rem" }}>
             {notice}
           </p>
         )}
         <label className="flex flex-col gap-2">
-          <span className="text-foreground" style={{ fontSize: "14px" }}>
+          <span className="text-foreground" style={{ fontSize: "0.875rem" }}>
             {t("login.name")}
           </span>
           <input
@@ -80,7 +77,7 @@ export function LoginScreen({
             autoCorrect="off"
             spellCheck={false}
             className="input-pill disabled:opacity-60"
-            style={{ fontSize: "16px" }}
+            style={{ fontSize: "1rem" }}
           />
         </label>
         {passwordRequired && <label className="flex flex-col gap-2">
@@ -89,7 +86,7 @@ export function LoginScreen({
             onChange={(e) => setPassword(e.target.value)} disabled={pending} className="input-pill min-h-11" />
         </label>}
         {error && (
-          <p role="alert" className="text-destructive" style={{ fontSize: "14px" }}>
+          <p role="alert" className="text-destructive" style={{ fontSize: "0.875rem" }}>
             {error}
           </p>
         )}
@@ -97,7 +94,7 @@ export function LoginScreen({
           type="submit"
           disabled={pending || !valid}
           className="min-h-11 rounded-full bg-primary text-primary-foreground px-4 py-3 disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
-          style={{ fontSize: "16px" }}
+          style={{ fontSize: "1rem" }}
         >
           <span role={pending ? "status" : undefined}>{t(pending ? "login.pending" : "login.submit")}</span>
         </button>
@@ -108,7 +105,7 @@ export function LoginScreen({
             onRegister();
           }}
           className="plan-chip self-center inline-flex items-center px-4"
-          style={{ fontSize: "14px", minHeight: "44px" }}
+          style={{ fontSize: "0.875rem", minHeight: "44px" }}
         >
           {t("login.to_register")}
         </a>

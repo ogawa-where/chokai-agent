@@ -16,10 +16,10 @@
 from __future__ import annotations
 
 import argparse
-from collections import Counter
 import csv
 import json
 import math
+from collections import Counter
 from pathlib import Path
 
 DIMENSIONS = ('view', 'learn', 'move', 'rest', 'local', 'unique')

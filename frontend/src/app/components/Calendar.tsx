@@ -26,7 +26,7 @@ export function Calendar({
   // 設計書 2026-10-20 計画11：近道で日を変えたら、その月へ戻す。
   useEffect(() => {
     setMonth(new Date(`${start(value)}T00:00:00`));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- start は min・max・initial だけから決まる（その 3 つは依存にある）。入れ替わる関数そのものは依存にしない
   }, [value, min, max, initial]);
   const year = month.getFullYear(),
     m = month.getMonth();
@@ -84,7 +84,7 @@ export function Calendar({
             <button
               type="button"
               key={date}
-              aria-label={date}
+              aria-label={new Date(`${date}T00:00:00`).toLocaleDateString(lang === "ja" ? "ja-JP" : "en-US", { month: "long", day: "numeric" })}
               aria-disabled={disabled}
               disabled={disabled}
               aria-pressed={date === value}

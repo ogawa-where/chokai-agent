@@ -4,14 +4,26 @@ import re
 from types import SimpleNamespace
 
 import pytest
-
-from app.schemas.plan import (Area, Departure, Excluded, ExcludedReason, HistoryEntry, LunchInfo,
-                              PlanPayload, PlanState, PlanTraceRow, Question, ReturnLeg, Slot)
-from app.usecases.thought import chat_thought, plan_thought
-from app.usecases.planning.edits import run_edit
-from app.usecases.planning.edit_parse import EditSpec
-from test_planning_edit_engine import D, DAY, NOW, setup, run
 from planning_fakes import fair
+from test_planning_edit_engine import DAY, NOW, D, run, setup
+
+from app.schemas.plan import (
+    Area,
+    Departure,
+    Excluded,
+    ExcludedReason,
+    HistoryEntry,
+    LunchInfo,
+    PlanPayload,
+    PlanState,
+    PlanTraceRow,
+    Question,
+    ReturnLeg,
+    Slot,
+)
+from app.usecases.planning.core.turn_args import EditSpec
+from app.usecases.planning.run.plan_edit import run_edit
+from app.usecases.thought import chat_thought, plan_thought
 
 TRACE = [PlanTraceRow(key='weather'), PlanTraceRow(key='plan')]
 JP = re.compile(r'[\u3040-\u30ff\u4e00-\u9fff]')
@@ -189,7 +201,7 @@ def test_minimal_payload_still_has_two_sentences():
 
 
 def test_plan41_reason_clauses_join_naturally():
-    from app.usecases.thought import _why_ja, _why_en
+    from app.usecases.thought import _why_en, _why_ja
     assert _why_ja('乗馬体験は予約が必要です') == '乗馬体験は予約が必要なので'
     assert _why_ja('10月28日（水）は雨の予報（降水確率80%）です', past=True) == '10月28日（水）は雨の予報（降水確率80%）だったので'
     assert _why_ja('前回のプランでは象潟を入れていました') == '前回のプランでは象潟を入れていましたので'

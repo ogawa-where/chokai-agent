@@ -1,6 +1,6 @@
 """Stage 1 エージェントの E2E 評価器（docs/03_tools_and_eval.md §4 の E1〜E5）。
 
-`backend/app/usecases/chat_turn.py` の `stream_chat_turn` を **in-process で直接呼ぶ**
+`backend/app/usecases/chat_turn/`（entry.py）の `stream_chat_turn` を **in-process で直接呼ぶ**
 （HTTP を介さない）。44問の検索評価セット＋型H 2問を **1問=1会話** で逐次実行し、
 全 SSE イベント・最終応答・ツール呼び出し列・**そのツールが返した生テキスト**を
 `transcripts.jsonl` に、機械判定メトリクスを `metrics.json` に書き出す。
@@ -29,9 +29,10 @@ import re
 import statistics
 import sys
 import time
+from collections.abc import AsyncIterator, Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, AsyncIterator, Callable, Iterable, Sequence
+from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 BACKEND_DIR = REPO_ROOT / "backend"
@@ -306,7 +307,7 @@ async def run_question(question: dict, stream: StreamFn, *,
     started = time.monotonic()
     try:
         await asyncio.wait_for(consume(), timeout=timeout_s)
-    except asyncio.TimeoutError:
+    except TimeoutError:
         timed_out = True
     except Exception as exc:  # noqa: BLE001 - 1問の失敗で全体を止めない
         error = f"{type(exc).__name__}: {exc}"
@@ -812,6 +813,7 @@ def write_outputs(run_dir: Path, transcripts: Sequence[dict], metrics: dict) -> 
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Stage 1 エージェントの E2E 評価（03編 §4）")
+    p.add_argument("--strict", action="store_true", help="実行エラー・評価未達が1件でもあれば終了コード1")
     p.add_argument("--limit", type=int, default=None, help="先頭N問だけ実行する")
     p.add_argument("--ids", type=str, default=None, help="実行する質問ID（カンマ区切り）")
     p.add_argument("--run-name", type=str, default=None,
@@ -831,6 +833,17 @@ def _print_metrics(metrics: dict) -> None:
     ))
 
 
+def evaluation_exit_code(metrics: dict, strict: bool) -> int:
+    """既存の未達・違反・実行エラー集計で終了コードを決める。"""
+    failed = any(
+        value.get("failed_ids") or value.get("violation_count") or value.get("pass") is False
+        for key, value in metrics.items() if key.startswith("E") and isinstance(value, dict)
+    )
+    aux = metrics.get("aux", {})
+    failed = failed or any(aux.get(key) for key in ("error_events", "timeouts", "runner_errors"))
+    return int(strict and bool(failed))
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
 
@@ -841,9 +854,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         if not (run_dir / "transcripts.jsonl").exists():
             print(f"transcripts.jsonl がありません: {run_dir}", file=sys.stderr)
             return 2
-        _print_metrics(rescore(run_dir))
+        metrics = rescore(run_dir)
+        _print_metrics(metrics)
         print(f"\n再採点: {run_dir}")
-        return 0
+        return evaluation_exit_code(metrics, args.strict)
 
     run_name = args.run_name or time.strftime("%Y%m%d-%H%M%S")
     run_dir = Path(args.out_dir) / run_name
@@ -912,7 +926,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     write_outputs(run_dir, transcripts, metrics)
     _print_metrics(metrics)
     print(f"\n出力: {run_dir}")
-    return 0
+    return evaluation_exit_code(metrics, args.strict)
 
 
 if __name__ == "__main__":  # pragma: no cover

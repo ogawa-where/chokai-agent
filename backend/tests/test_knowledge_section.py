@@ -3,9 +3,10 @@ from types import SimpleNamespace
 import httpx
 import pytest
 from fastapi import FastAPI
+
+from app.catalog.knowledge_store import Chunk, Section
 from app.routers import knowledge
 from app.routers._deps import current_user
-from app.crud.knowledge_store import Chunk, Section
 
 
 @pytest.mark.asyncio

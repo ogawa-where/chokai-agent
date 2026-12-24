@@ -16,8 +16,8 @@ from pathlib import Path
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 
+from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
-from app.crud.activity_store import get_planning_data
 from app.schemas.knowledge import SearchResult
 from app.usecases.answer_check import (
     TurnSources,
@@ -35,11 +35,12 @@ from app.usecases.answer_check import (
     replace_internal_ids,
     split_sentences,
 )
-from app.usecases.chat_turn import EN_NAME_RULES, english_turn_block, recheck_instruction
+from app.usecases.chat_turn.prompt_blocks import EN_NAME_RULES, english_turn_block
+from app.usecases.chat_turn.recheck import recheck_instruction
 from app.usecases.contact_check import fix_contacts, short_label
 from app.usecases.prompts import SYSTEM_PROMPT
+from tests.chat_fakes import ScriptedChatModel, collect, only
 from tests.test_answer_accuracy import S005_ANSWER, S005_Q, SEARCH_STEP
-from tests.test_chat_turn import ScriptedChatModel, collect, only
 from tests.test_tools import FakeStore, hit
 
 FIX = json.loads((Path(__file__).parent / "fixtures" / "fact_audit_r2.json").read_text(encoding="utf-8"))

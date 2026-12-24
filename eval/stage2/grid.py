@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import sim  # noqa: E402
+import sim
 
 OUT = Path(__file__).resolve().parent / "results"
 

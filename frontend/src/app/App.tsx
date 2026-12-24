@@ -33,9 +33,11 @@ import { LoginScreen } from "./components/LoginScreen";
 import { OnboardingScreen } from "./components/OnboardingScreen";
 import { RegisterScreen } from "./components/RegisterScreen";
 import { SavedPlansScreen } from "./components/SavedPlansScreen";
-import { logout, me, type User } from "./lib/auth";
+import { logout, me, setLangApi, type User } from "./lib/auth";
+import { readStoredLang, reconcileLang, rememberLang } from "./lib/langPref";
 import { sendChatStream, type ChatStreamHandlers } from "./lib/chat-stream";
-import { LangProvider, asLang, useLang } from "./lib/i18n";
+import { LangProvider, getLang, useLang } from "./lib/i18n";
+import { readLastConversation, rememberLastConversation } from "./lib/lastConversation";
 import { useRoute } from "./lib/useRoute";
 
 /** undefined は確認中（/auth/me の応答待ち）か確認に失敗、null は未ログイン。 */
@@ -45,7 +47,7 @@ type AuthCheck = "checking" | "ok" | "failed";
 
 export default function App() {
   return (
-    <LangProvider>
+    <LangProvider initial={readStoredLang() ?? undefined}>
       <DeleteToasts />
       <AppBody />
     </LangProvider>
@@ -72,8 +74,10 @@ function AppBody() {
       .then((u) => {
         if (cancelled) return;
         // me() は 401 のときだけ null を返す（未ログイン）。
-        const l = asLang(u?.lang);
+        const l = u ? reconcileLang(u.lang, setLangApi) : null;
         if (l) setLang(l);
+        // 再読み込みでは、最後に開いていた会話へ戻る（「最新の会話」は空の新しい会話かもしれない）
+        if (u) setConversationId((current) => current ?? readLastConversation(u.login_id));
         setUser(u);
         setAuthCheck("ok");
       })
@@ -94,6 +98,10 @@ function AppBody() {
     else if (user && (path === "/login" || path === "/register"))
       navigate("/", { replace: true });
   }, [user, path, navigate]);
+
+  useEffect(() => {
+    if (user && conversationId !== null) rememberLastConversation(user.login_id, conversationId);
+  }, [user, conversationId]);
 
   useEffect(() => {
     if (path !== "/login") setNotice(null);
@@ -133,6 +141,7 @@ function AppBody() {
       setLogoutFailed(true);
       return;
     }
+    rememberLang(getLang(), false); // 未送信の言語の選択を、次にこの端末で入る別の利用者へ持ち越さない
     setSessionAndGo(null, null, "/login");
   };
 
@@ -144,7 +153,7 @@ function AppBody() {
     screen = (
       <div
         className="flex h-full items-center justify-center text-muted-foreground"
-        style={{ fontSize: "14px" }}
+        style={{ fontSize: "0.875rem" }}
         role="status"
         aria-busy="true"
       >
@@ -156,7 +165,12 @@ function AppBody() {
   } else if (path === "/register" && !user) {
     screen = (
       <RegisterScreen
-        onRegistered={(u) => setSessionAndGo(u, null, "/onboarding")}
+        onRegistered={(u) => {
+          // 登録の要求は今の画面の言語を Accept-Language で送るので、サーバの言語はもう端末の選択と同じ。
+          // 未送信の印を残すと、ログアウトしたあと同じ端末で入る別の利用者の言語を上書きしてしまう
+          rememberLang(getLang(), false);
+          setSessionAndGo(u, null, "/onboarding");
+        }}
         onLogin={() => navigate("/login")}
       />
     );
@@ -165,7 +179,7 @@ function AppBody() {
       <LoginScreen
         notice={notice}
         onLoggedIn={(u) => {
-          const l = asLang(u.lang);
+          const l = reconcileLang(u.lang, setLangApi);
           if (l) setLang(l);
           setSessionAndGo(u, null, "/");
         }}
@@ -217,8 +231,8 @@ function AppBody() {
       {logoutFailed && user && (
         <p
           role="alert"
-          className="absolute inset-x-4 bottom-4 z-50 mx-auto max-w-md rounded-xl border border-border bg-card px-4 py-3 text-destructive"
-          style={{ fontSize: "14px" }}
+          className="absolute inset-x-4 bottom-4 z-50 mx-auto max-w-[28rem] rounded-xl border border-border bg-card px-4 py-3 text-destructive"
+          style={{ fontSize: "0.875rem" }}
         >
           {t("app.logout_failed")}
         </p>
@@ -232,14 +246,14 @@ function ConnectionFailed({ onRetry }: { onRetry: () => void }) {
   const { t } = useLang();
   return (
     <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">
-      <p className="text-foreground" style={{ fontSize: "16px" }}>
+      <p className="text-foreground" style={{ fontSize: "1rem" }}>
         {t("app.connection_failed")}
       </p>
       <button
         type="button"
         onClick={onRetry}
         className="rounded-lg border border-border bg-card px-5 text-foreground"
-        style={{ fontSize: "16px", minHeight: "44px" }}
+        style={{ fontSize: "1rem", minHeight: "44px" }}
       >
         {t("app.retry")}
       </button>

@@ -242,7 +242,7 @@ describe("I2: /auth/me の通信断・5xx は未ログインと扱わない", ()
     const fetchMock = vi.fn().mockResolvedValue(json(200, ME));
     vi.stubGlobal("fetch", fetchMock);
     await me();
-    expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
+    expect(fetchMock.mock.calls[0]![1].signal).toBeInstanceOf(AbortSignal);
     expect(timeout).toHaveBeenCalledWith(10_000);
   });
 

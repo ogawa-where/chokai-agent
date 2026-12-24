@@ -26,15 +26,15 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import sim  # noqa: E402  （backend・tests を sys.path に入れる）
+import sim  # （backend・tests を sys.path に入れる）
 
-from app.schemas.plan import VALUE_IDS, PlanAction, PlanState  # noqa: E402
-from app.usecases.planning import assemble  # noqa: E402
-from app.usecases.planning import preferences as prefs  # noqa: E402
-from app.usecases.planning.context import PlanContext  # noqa: E402
-from app.usecases.planning.dates import JST  # noqa: E402
-from app.usecases.planning.engine import plan  # noqa: E402
-from app.usecases.planning.experience import decide  # noqa: E402
+from app.schemas.plan import VALUE_IDS, PlanAction, PlanState
+from app.usecases.planning.apply import preferences as prefs
+from app.usecases.planning.core import assemble
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.plan_context import PlanContext
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.write.experience import decide
 
 OUT = Path(__file__).resolve().parent / "results" / "value_coverage"
 
@@ -77,8 +77,8 @@ def _usable_ids(st: PlanState, day: Date) -> tuple[set[str], object, object]:
     ev = assemble.Evaluator(ctx)
     ok = set()
     for act in D.activities.values():
-        e = ev.all(assemble._mode_for(ctx, D.site_of(act).area))[act.id]
-        if assemble._usable(e, ctx) and e.placements:
+        e = ev.all(assemble.mode_for(ctx, D.site_of(act).area))[act.id]
+        if assemble.is_usable(e, ctx) and e.placements:
             ok.add(act.id)
     return ok, ctx, ev
 
@@ -91,7 +91,7 @@ def _plan_row(st: PlanState, day: Date) -> dict:
         ctx = PlanContext.build(D, p.plan_state or st, now_for(day), None)
         ev = assemble.Evaluator(ctx)
         for aid in ids:
-            e = ev.all(assemble._mode_for(ctx, D.site_of(D.activities[aid]).area))[aid]
+            e = ev.all(assemble.mode_for(ctx, D.site_of(D.activities[aid]).area))[aid]
             blocked += e.block is not None
     lunch = next((s for s in p.slots if s.kind in ("lunch", "lunch_placeholder")), None) if p.status == "ok" else None
     return {"status": p.status, "ids": ids, "blocked": blocked,
@@ -249,7 +249,7 @@ def report(m: dict) -> str:
             L.append(f"| {v} | {_f(r['A_any'])} | {_f(r['B_any'])} | {_f(r['C_any'])} | {_f(r['ceiling_any'])} | "
                      f"{_f(r['A_all'])} | {_f(r['B_all'])} | {_f(r['C_all'])} | {_f(r['ceiling_all'])} | "
                      f"{_f(r['changed_AB'])} | {r['n']} |")
-        avg = lambda k: sum(r[k] or 0 for r in m["pairs"].values()) / len(m["pairs"])  # noqa: E731
+        avg = lambda k: sum(r[k] or 0 for r in m["pairs"].values()) / len(m["pairs"])
         L += ["", f"組の平均: any A {_f(avg('A_any'))} → B {_f(avg('B_any'))} → C {_f(avg('C_any'))}（天井 "
                   f"{_f(avg('ceiling_any'))}）、all A {_f(avg('A_all'))} → B {_f(avg('B_all'))} → C "
                   f"{_f(avg('C_all'))}（天井 {_f(avg('ceiling_all'))}）"]
@@ -260,7 +260,7 @@ def report(m: dict) -> str:
               "| 価値 | B 体験の数（件数: プラン数） | C 体験の数 |", "| --- | --- | --- |"]
         for v in [x for x in m["count_hist"] if "," not in x]:
             h = m["count_hist"][v]
-            fmt = lambda d: " ".join(f"{k}:{d[k]}" for k in sorted(d))  # noqa: E731
+            fmt = lambda d: " ".join(f"{k}:{d[k]}" for k in sorted(d))
             L.append(f"| {v} | {fmt(h.get('B', {}))} | {fmt(h.get('C', {}))} |")
     return "\n".join(L) + "\n"
 

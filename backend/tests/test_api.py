@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import json
-from typing import AsyncIterator
+from collections.abc import AsyncIterator
 
 import pytest
 from fastapi.testclient import TestClient
@@ -53,7 +53,7 @@ def chat_client():
     """MemoryRepos を差し、登録して Cookie を持ったクライアント（/chat はログイン必須：設計書 2026-10-17 §4.3）。"""
     set_repos(MemoryRepos())
     c = TestClient(create_app())
-    assert c.post("/auth/register", json={"display_name": "はるか"}).status_code == 200
+    assert c.post("/auth/register", json={"display_name": "はるか"}).status_code == 201
     yield c
     set_repos(None)
 
@@ -104,6 +104,30 @@ def test_chat_requires_login(fake_turn):
     try:
         res = TestClient(create_app()).post("/chat", json={"message": "x"})
         assert res.status_code == 401
+    finally:
+        set_repos(None)
+
+
+def test_chat_with_unknown_or_missing_cookie_never_reaches_llm(fake_turn, monkeypatch):
+    """無い・有効でない cookie の /chat は 401 で、LLM の生成枠にも生成にも届かない（nginx は cookie の値ごとに数えるため）。"""
+    called: list[str] = []
+
+    def _boom(*a, **k):
+        called.append("llm")
+        raise AssertionError("LLM に届いた")
+
+    monkeypatch.setattr(chat_router, "stream_chat_turn", _boom)
+    monkeypatch.setattr(chat_router, "get_chat_limiter", _boom)
+    set_repos(MemoryRepos())
+    try:
+        client = TestClient(create_app())
+        assert client.post("/chat", json={"message": "x"}).status_code == 401
+        for value in ("x", "a" * 43, "0" * 200):
+            client.cookies.set("session", value)
+            res = client.post("/chat", json={"message": "x"})
+            assert res.status_code == 401
+            assert res.json()["code"] == "unauthenticated"
+        assert called == []
     finally:
         set_repos(None)
 
@@ -164,7 +188,7 @@ def test_health_includes_data_freshness(monkeypatch):
     """data: 有効期限・年の期間が切れた／60日以内に切れる体験の ID。死活（status）には影響しない。"""
     from datetime import date
 
-    from app.crud import activity_store
+    from app.catalog import activity_store
 
     async def fake_probe(base_url, model, timeout=3.0):
         return {"reachable": True, "model": model, "served_models": [model], "model_available": True}

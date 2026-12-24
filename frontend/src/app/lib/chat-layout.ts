@@ -71,3 +71,9 @@ export function takeTypewriterStep(buffer: string, fast = false): [string, strin
   const count = fast ? 24 : Math.max(3, Math.ceil(buffer.length / 8));
   return [buffer.slice(0, count), buffer.slice(count)];
 }
+
+/** 末尾の余白（chat-tail-spacer）を除いた高さ。余白だけが下に残っているときは「下に内容がある」と見なさない。 */
+export function contentScrollHeight(container: HTMLElement): number {
+  const spacer = container.querySelector<HTMLElement>('[data-testid="chat-tail-spacer"]');
+  return container.scrollHeight - (spacer?.offsetHeight ?? 0);
+}

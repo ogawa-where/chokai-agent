@@ -8,9 +8,9 @@ from __future__ import annotations
 
 import argparse
 import json
-from pathlib import Path
 import re
 import unicodedata
+from pathlib import Path
 
 DIMENSIONS = ('view', 'learn', 'move', 'rest', 'local', 'unique')
 JAPANESE = re.compile(r'[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\U00020000-\U0003134f]')

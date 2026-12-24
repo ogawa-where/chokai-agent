@@ -4,13 +4,13 @@ Run from the repo root: backend/.venv/bin/python eval/stage2/value_keyword_eval.
 """
 import argparse
 import json
-from pathlib import Path
 import sys
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'backend'))
 from app.schemas.plan import VALUE_IDS
-from app.usecases.plan_day import value_mentions
+from app.usecases.planning.read.value_mentions import value_mentions
 
 
 def metrics(counts):

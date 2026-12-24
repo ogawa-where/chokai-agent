@@ -212,15 +212,18 @@ backend/app/
   │               chat.py: POST /chat（SSE配信のみ。ロジックは持たない）, GET /health
   ▼
   usecases/     # アプリケーションロジック
-  │               chat_turn.py: LangGraph ループ（agent/budget_check/tools/force_answer ノード）、
-  │                             二重予算・戦略ラダー・SSEイベントへの変換（astream_events→自形式）
+  │               chat_turn/:   LangGraph ループ（agent_graph.py の agent/budget_check/tools/force_answer ノード）、
+  │                             二重予算・戦略ラダー・SSEイベントへの変換（agent_run.py：astream_events→自形式）。
+  │                             入口は entry.py の stream_chat_turn（役割ごとのモジュールは __init__.py の冒頭を参照）
   │               tools.py:     search_knowledge / grep_knowledge の @tool 実装
   │                             （規約文=03§2.1.1 を docstring に、既出チャンク置換もここ）
   │               prompts/:     システムプロンプト・定型文（原則4・禁止表現）
   ▼
-  crud/         # データアクセス（本システムは読み取り専用リポジトリ）
+  catalog/      # 静的な知識（ファイル由来）の読み取り
   │               knowledge_store.py: 密+疎インデックス検索・RRF・再ランク・閾値・
   │                                   親セクション逆引き・grep走査・エイリアス展開
+  clients/      # 外部 API のクライアント（jma_client.py・osrm_client.py）
+  crud/         # DB の読み書き（repos・models）
   │               ※ spike/ 実証済みロジックの移植先。LangChain抽象は使わない（R10）
   ▼
   schemas/      # Pydantic モデル（全層から参照可・依存の終点）

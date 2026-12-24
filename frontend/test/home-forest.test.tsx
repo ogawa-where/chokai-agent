@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { HomeForest, MOUNTAIN_AT, SNOW_AT, readForest } from "../src/app/components/HomeForest";
+import { HomeForest, MOUNTAIN_AT, SNOW_AT } from "../src/app/components/HomeForest";
+import { readForest } from "../src/app/lib/forest";
 import { LangProvider } from "../src/app/lib/i18n";
 
 vi.mock("../src/app/components/BeechThinking", () => ({ BeechThinking: () => <div data-testid="beech" /> }));

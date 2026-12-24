@@ -1,26 +1,31 @@
-"""起動時初期化（core層）。インデックス構築・モデルロードを1プロセス1回に固定する。
+"""起動時初期化（core層）。インデックス構築・モデルロード・DB 移行を1プロセス1回に固定し、共有物を配る。
 
-routers 層（FastAPI）からは lifespan を、usecases 層（ツール実装）からは
-get_knowledge_store() を使う。永続化（docs/superpowers/specs/2026-10-17-field-experiment-design.md §4.2・§4.4）は
-init_db で移行してから Repos を1つ作り、get_repos() で配る。
+core 層は名目上は crud・usecases の下だが、この module は実質「組み立て役」で、catalog の
+KnowledgeStore・activity_store と crud の Repos（と db.get_repos）を import して、プロセスで1つの
+インスタンスを持つ（core→catalog・crud の向きはここと build_index.py に集まる）。移動はしていない。
+
+- 検索ナレッジ: init_knowledge_store / get_knowledge_store（usecases 層のツールが使う）
+- 計画データ: init_planning_data / data_freshness
+- 永続化（docs/superpowers/specs/2026-10-17-field-experiment-design.md §4.2・§4.4）:
+  init_db で alembic 移行してから Repos を1つ作り、get_repos() で配る（テストは set_repos で差し替え）。
+FastAPI の lifespan は app/main.py にある（core 層は fastapi を知らない）。
 """
 from __future__ import annotations
 
 import asyncio
 import logging
 import time
-from contextlib import asynccontextmanager
 from pathlib import Path
 
-from app.core.settings import Settings, get_settings
-from app.crud.activity_store import (
+from app.catalog.activity_store import (
     DataFreshness,
     PlanningData,
     get_data_freshness,
     get_planning_data,
     log_data_freshness,
 )
-from app.crud.knowledge_store import KnowledgeStore
+from app.catalog.knowledge_store import KnowledgeStore
+from app.core.settings import Settings, get_settings
 from app.crud.repos import Repos
 
 logger = logging.getLogger(__name__)
@@ -70,13 +75,6 @@ def reset_knowledge_store() -> None:
     _store = None
 
 
-@asynccontextmanager
-async def lifespan(app=None):  # pragma: no cover - routers 層から使う
-    """FastAPI の lifespan。起動時にインデックスをロードする。"""
-    init_knowledge_store()
-    yield
-
-
 def init_planning_data(settings: Settings | None = None) -> PlanningData:
     """計画エンジンのデータを読み込み・検査する（DataIntegrityError なら起動を止める）。"""
     data = get_planning_data(settings)
@@ -87,7 +85,7 @@ def init_planning_data(settings: Settings | None = None) -> PlanningData:
 
 
 def data_freshness() -> DataFreshness:
-    """/health の data。日付ごとに1回だけ計算する（crud 層のキャッシュ）。"""
+    """/health の data。日付ごとに1回だけ計算する（catalog 層のキャッシュ）。"""
     return get_data_freshness()
 
 
@@ -99,8 +97,9 @@ _repos: Repos | None = None
 
 def upgrade_head(database_url: str) -> None:
     """alembic upgrade head を流す（同期。失敗は例外のまま）。"""
-    from alembic import command
     from alembic.config import Config
+
+    from alembic import command
 
     cfg = Config(str(_ALEMBIC_INI))
     cfg.attributes["database_url"] = database_url

@@ -1,10 +1,7 @@
 """Pure output guards shared by ordinary and plan replies."""
 import re
-import unicodedata
 
-
-def reply_key(text):
-    return re.sub(r'[\W_]+', '', unicodedata.normalize('NFKC', text).casefold())
+from app.usecases.text import reply_key
 
 
 def _plain(old):
@@ -129,6 +126,27 @@ _MINIMAL = {
 }
 
 
+# プランが表示されているときの相づちへの返事。プランの中身（体験・お昼・時刻）には触れない。次にできることを1つだけ添える
+_PLAN_ACK = {
+    'ja': {'thanks': ('どういたしまして。時間や順番を変えたいときは、そのまま伝えてください。', 'いえいえ。気になる体験があれば、入れ替えもできます。'),
+           'feeling': ('そう言ってもらえてうれしいです。気になるところは、いつでも直せます。', 'ありがとうございます。時間や体験を変えたいときは、そのまま伝えてください。'),
+           'ack': ('はい。変えたいところがあれば、そのまま伝えてください。', 'ええ。時間や順番の変更もできます。')},
+    'en': {'thanks': ("You're welcome. If you want to change the timing or the order, just tell me.", "Happy to help. I can swap an experience if you'd like."),
+           'feeling': ("Glad you like it. Anything you'd like to adjust, just say so.", 'Thank you. If you want to change the timing or an experience, just tell me.'),
+           'ack': ("Sure. If there's anything to change, just tell me.", 'Right. I can also change the timing or the order.')},
+}
+
+
+def plan_ack(history, lang='ja', kind='ack'):
+    """プラン表示中の相づち・お礼・感想への決まった返事（LLM に書かせると、無い昼食や変わっていない点を語るため）。別れの言葉は別の表。"""
+    if kind == 'closing':
+        return minimal_ack(history, lang, kind)
+    table = _PLAN_ACK['en' if lang == 'en' else 'ja']
+    options = table.get(kind) or table['ack']
+    recent = {reply_key(h) for h in history[-3:] if h}
+    return next((o for o in options if reply_key(o) not in recent), options[-1])
+
+
 def minimal_ack(history, lang='ja', kind='ack'):
     """計画54：相づちの返事の最後の受け皿。種類（お礼・締め・感想・相づち）に合わせ、直近3件と違うものを選ぶ。"""
     table = _MINIMAL['en' if lang == 'en' else 'ja']
@@ -214,6 +232,46 @@ def drop_pending_prompt(text, payload, lang='ja'):
     ask = r'教え|選ん|決め|知らせ|[？?]|\b(?:tell me|let me know|choose|pick|give me|could you|would you)\b'
     parts = re.split(r'(?<=[。！？!?])|(?<=\.)(?=\s)|(?<=\n\n)', text)
     kept = [s for s in parts if not (
-        tail and reply_key(s) == reply_key(tail)
-        or subjects and re.search(subjects, s, re.I) and re.search(ask, s, re.I))]
+        (tail and reply_key(s) == reply_key(tail))
+        or (subjects and re.search(subjects, s, re.I) and re.search(ask, s, re.I)))]
     return ''.join(kept).strip() or text
+
+
+_PLAN_CLAIM = re.compile(
+    r'組みました|組みます|組んでみました|確定(?:します|しました|いたします)|(?:プラン|案|行程|日程)[^。！？!?\n]*?(?:にしました|を作りました|を作成しました|ができました|が完成|をお出しします)'
+    r"|\b(?:I(?:'ve| have)\s+(?:put together|planned|built|made|created|set up|finali[sz]ed)|I(?:'ll| will)\s+(?:finali[sz]e|confirm)"
+    r"|(?:the |your )?(?:plan|itinerary) is (?:ready|set|confirmed|done)|here(?:'s| is) (?:the|your) (?:plan|itinerary))\b", re.I)
+
+
+def drop_plan_claims(text, lang='ja'):
+    """プランが 1 つも出ていない返事（聞き取りの途中・最初の相談）の本文から、「組みました」「確定します」のようにプランができたと言う文を落とす。
+    プランを返していないのに言うのは偽りになる。全部落ちたら、まだ組めていないと言う。"""
+    en = lang == 'en'
+    parts = [x for x in re.split(r'(?<=[。！？!?])|(?<=\.)(?=\s)|(?<=\n)', text) if x.strip()]
+    kept = [x for x in parts if not _PLAN_CLAIM.search(x)]
+    if len(kept) == len(parts):
+        return text
+    return ''.join(kept).strip() or ('No plan has been made yet.' if en else 'まだプランは組めていません。')
+
+
+_BULLET = re.compile(r'^\s*(?:[-*・•●]|\d+[.)）])\s*(.+?)\s*$')
+
+
+def drop_option_bullets(text, payload):
+    """画面に出ている問いの選択肢（ボタン）を、本文の箇条書きでもう一度並べない（押せない同じ一覧が二重に出る）。"""
+    from app.usecases.pending_reply import with_pending_card
+    current = with_pending_card(payload)
+    q = current.question if current else None
+    if not q or not q.options:
+        return text
+    labels = [k for o in q.options for k in (reply_key(o.label), reply_key(o.answer or '')) if len(k) >= 2]
+    lines = text.split('\n')
+    kept = []
+    for line in lines:
+        m = _BULLET.match(line)
+        key = reply_key(m[1]) if m else ''
+        if key and any(key == k or key in k or k in key for k in labels):
+            continue
+        kept.append(line)
+    cleaned = '\n'.join(kept).strip()
+    return re.sub(r'\n{3,}', '\n\n', cleaned) or text

@@ -1,5 +1,6 @@
 """利用者向けの時刻説明は対象の条件と一致させる。"""
 import pytest
+
 from app.usecases.i18n import t
 
 

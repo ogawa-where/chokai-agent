@@ -14,14 +14,14 @@ const ids: ValueId[] = ["view", "learn", "move", "rest", "local", "unique"];
 function question(lang: "ja" | "en"): Question {
   const labels = lang === "ja" ? ["景色", "知る", "動く", "休む", "暮らし", "ここだけ"] : ["Scenery", "Learn", "Move", "Rest", "Local", "Unique"];
   return { kind: "values", key: "values", text: lang === "ja" ? "どんな時間に？" : "How would you like to spend your day?", max_choices: 2, free_text: true,
-    options: [...ids.map((value_id, i) => ({ value_id, label: labels[i], action: { kind: "set_condition" as const, key: "values", value: value_id } })),
+    options: [...ids.map((value_id, i) => ({ value_id, label: labels[i]!, action: { kind: "set_condition" as const, key: "values", value: value_id } })),
       { label: lang === "ja" ? "おまかせ" : "Leave it to you", action: { kind: "set_condition", key: "values", value: "omakase" }, answer: lang === "ja" ? "おまかせします" : "I'll leave it to you" }] };
 }
 it.each(["ja", "en"] as const)("limits selection and sends ordered ids and localized bubbles (%s)", lang => {
   const q = question(lang), onAction = vi.fn();
   const { container } = render(<LangProvider initial={lang}><QuestionCard question={q} disabled={false} onAction={onAction} /></LangProvider>);
   const done = screen.getByRole("button", { name: lang === "ja" ? "決定" : "Done" });
-  const pill = (i: number) => screen.getByRole("button", { name: q.options[i].label });
+  const pill = (i: number) => screen.getByRole("button", { name: q.options[i]!.label });
   expect(screen.getAllByRole("button")).toHaveLength(9);
   expect(done).toBeDisabled();
   fireEvent.click(pill(3));
@@ -37,7 +37,7 @@ it.each(["ja", "en"] as const)("limits selection and sends ordered ids and local
   fireEvent.click(pill(3));
   expect(pill(1)).toBeEnabled();
   fireEvent.click(pill(6));
-  expect(onAction).toHaveBeenLastCalledWith(q.options[6].action, q.options[6].answer);
+  expect(onAction).toHaveBeenLastCalledWith(q.options[6]!.action, q.options[6]!.answer);
   if (lang === "en") expect(container.textContent).not.toMatch(/[ぁ-ヺ一-龯]/);
   else expect(container.textContent).not.toMatch(/[A-Za-z]/);
 });

@@ -70,3 +70,22 @@ describe("全角の約物に接した強調（実機 2026-10-21）", () => {
     expect(document.body.textContent).not.toContain("**");
   });
 });
+
+describe("Md の「・」行", () => {
+  it("「・」で始まる行は、前後の文と混ざらず箇条書きになる", () => {
+    render(<Md>{"雨の日は屋内の候補があります。\n・猛禽類保護センター\n・眺海の湯\n開館状況は各施設にご確認ください。"}</Md>);
+    const items = screen.getAllByRole("listitem");
+    expect(items.map(x => x.textContent)).toEqual(["猛禽類保護センター", "眺海の湯"]);
+    expect(screen.getByText("開館状況は各施設にご確認ください。").tagName).toBe("P");
+  });
+  it("文中の「・」は触らない", () => {
+    render(<Md>{"開館・実施状況は各施設に\nご確認ください"}</Md>);
+    expect(screen.queryAllByRole("listitem")).toHaveLength(0);
+  });
+  it("コードの囲みの中と、ふつうの「- 」の箇条書き・文中の「滝・湧水・海」を壊さない", async () => {
+    const { dotBullets } = await import("../src/app/lib/dotBullets");
+    expect(dotBullets("```\n・a\n・b\n```")).toBe("```\n・a\n・b\n```");
+    expect(dotBullets("- a\n- b")).toBe("- a\n- b");
+    expect(dotBullets("関心は滝・湧水・海です。\n・A")).toBe("関心は滝・湧水・海です。\n\n- A");
+  });
+});

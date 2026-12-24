@@ -18,7 +18,7 @@ function SupportedVoiceInput({ disabled, inputRef, setInput }: Props) {
     if (!el) return;
     const start = el.selectionStart;
     const end = el.selectionEnd;
-    const prefix = start > 0 && !/\s/.test(el.value[start - 1]) ? " " : "";
+    const prefix = start > 0 && !/\s/.test(el.value[start - 1]!) ? " " : "";
     const insertion = prefix + text;
     setInput(el.value.slice(0, start) + insertion + el.value.slice(end));
     requestAnimationFrame(() => {

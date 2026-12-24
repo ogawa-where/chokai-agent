@@ -86,6 +86,52 @@ _RULES: dict[str, dict[str, str]] = {
     "edit.move_evening": {"ja": "{target}を夕方にするには、日の終わり（{end}）より後まで延ばすことになります。", "en": "Moving {target} to the evening means extending the day past {end}."},
     "edit.move_period": {"ja": "{target}は{period}には入りません。", "en": "{target} does not fit in the {period}."},
     "edit.no_morning": {"ja": "出発が{start}なので、午前の時間がありません。", "en": "The day starts at {start}, so there is no morning slot."},
+    "edit.no_wish": {"ja": "「{word}」にぴったり当たる体験は見つかりませんでした。", "en": "I couldn't find an experience that matches \"{word}\"."},
+    "edit.wish_which": {"ja": "「{word}」に当たる体験が複数あります：{names}。どれを入れますか？", "en": "More than one experience matches \"{word}\": {names}. Which one should I add?"},
+    "edit.wish_only_open": {"ja": "「{word}」に当たる体験で、今回入れられるのは{names}です。入れますか？", "en": "Of the experiences matching \"{word}\", only {names} can be added this time. Add it?"},
+    "edit.wish_none_open": {"ja": "「{word}」に当たる体験は、どれも今回は入れられません。", "en": "None of the experiences matching \"{word}\" can be added this time."},
+    "edit.alt_offer": {"ja": "代わりに{names}なら入れられます。入れますか？", "en": "Instead, {names} can be added. Shall I add one?"},
+    "edit.confirm_remove": {"ja": "{name}を外しますか？", "en": "Remove {name}?"},
+    "edit.which_remove": {"ja": "{word}は{n}か所入っています。どれを外しますか？", "en": "There are {n} {word} stops in the plan. Which one should I remove?"},
+    "edit.remove_pick": {"ja": "{name}を外す", "en": "Remove {name}"},
+    "edit.absent": {"ja": "{word}はもう入っていません。", "en": "There is no {word} stop in the plan now, so nothing to remove."},
+    "edit.cannot_revert": {"ja": "何段も前の案に戻す操作は、チャットからはできません。直前の変更を1つ取り消すだけなら「1つ前に戻して」と言ってください。戻したい体験や時刻（たとえば「丸池様を入れて」「出発を9時にして」）を教えてもらえれば、その通りに直します。",
+                           "en": "I can't jump back several steps to an earlier proposal from the chat. To undo just the last change, say \"go back one step\". Or tell me what you want back (for example, \"add Maruike Pond\" or \"leave at 9:00\") and I'll change it that way."},
+    "edit.no_plan_yet": {"ja": "まだプランが組めていないので、体験を外すことはできません。先に行く日を教えてください。プランができてから、外したいものをお伝えください。",
+                         "en": "There is no plan yet, so there is nothing to remove. Please tell me the day first; once the plan is made, tell me what to take out."},
+    "edit.date_period": {"ja": "{label}のどの日にしますか？ 下から選ぶか、「{example}」のように教えてください。今のプランはそのままです。",
+                         "en": "Which day in {label} would you like? Choose one below or tell me a date such as {example}. Your current plan stays as it is."},
+    "undo.unavailable": {"ja": "前の案を今の条件では組み直せなかったので、今のプランのままにしています。", "en": "I couldn't rebuild the previous plan under the current conditions, so I'm keeping the current plan."},
+    "undo.none": {"ja": "取り消せる変更がありません。", "en": "There is no change to undo."},
+    "undo.field_unchanged": {"ja": "直前の変更は{field}ではないので、戻す先が決まりません。直前の変更を取り消すなら「取り消して」、{field}を変えるなら新しい値を言ってください。",
+                             "en": "The last change wasn't to the {field}, so there's nothing to put back. To undo the last change say \"undo\"; to change the {field}, tell me the new value."},
+    "undo.field.visit_date": {"ja": "日付", "en": "date"},
+    "undo.field.origin": {"ja": "出発地", "en": "starting point"},
+    "undo.field.start_time": {"ja": "出発時刻", "en": "start time"},
+    "undo.field.end_time": {"ja": "終了時刻", "en": "end time"},
+    "undo.field.party_size": {"ja": "人数", "en": "group size"},
+    "undo.done": {"ja": "直前の変更（{note}）を取り消しました。{back}", "en": "I undid the last change ({note}). {back}"},
+    "undo.done_plain": {"ja": "直前の変更を取り消しました。{back}", "en": "I undid the last change. {back}"},
+    "undo.ask": {"ja": "どちらを戻しますか？ 直前の変更を取り消すなら「直前の変更を取り消して」、外した体験を戻すなら「{name}を戻して」と言ってください。",
+                 "en": "Which do you mean? To undo the last change, say \"undo the last change\"; to bring back a removed stop, say \"put {name} back\"."},
+    "edit.lunch_time_fixed": {"ja": "お昼の時刻は、行程の流れに合わせて決まるので、直接は指定できません。出発や帰りの時刻を変えると、お昼の時間も動きます。",
+                              "en": "Lunch time follows the rest of the day, so I can't set it directly. Changing the start or return time moves lunch too."},
+    "edit.plan_stays": {"ja": "今のプランはそのままです。", "en": "Your current plan stays as it is."},
+    "edit.keep_as_is": {"ja": "わかりました。今のプランのままにします。", "en": "Understood. I'll leave the plan as it is."},
+    "edit.lunch_already": {"ja": "お昼はもう{name}の予定です。", "en": "Lunch is already planned at {name}."},
+    "edit.lunch_moves": {"ja": "お昼を{name}にすると、ほかの体験の時間も動きます。変えますか？", "en": "Moving lunch to {name} also shifts the other stops. Shall I change it?"},
+    "edit.lunch_pick": {"ja": "お昼を{name}にする", "en": "Lunch at {name}"},
+    "edit.lunch_none": {"ja": "「{word}」に当たるお昼の場所は見つかりませんでした。お昼は{name}のままです。", "en": "I couldn't find a lunch place matching \"{word}\". Lunch stays at {name}."},
+    "edit.ask_change": {"ja": "どこを変えたいですか？ 「午後を軽くしたい」「温泉を外して」のように、変えたいところを教えてください。", "en": "What would you like to change? For example, “make the afternoon lighter” or “remove the hot spring”."},
+    "edit.which_replace": {"ja": "どの体験を替えますか？", "en": "Which stop should I swap?"},
+    "edit.swap_offer": {"ja": "{name}を替えるなら、{names}はどうですか？", "en": "To swap {name}, how about {names}?"},
+    "edit.replace_pick": {"ja": "{name}を{new}に替える", "en": "Swap {name} for {new}"},
+    "edit.lunch_swap_hint": {"ja": "{name}はお昼の場所です。お昼の場所を替えるときは、「お昼は道の駅で」のように言ってください。", "en": "{name} is your lunch spot. To change lunch, say something like “lunch at the roadside station”."},
+    "edit.wish_pick": {"ja": "{name}を入れる", "en": "Add {name}"},
+    "edit.wish_present": {"ja": "{name}はもうプランに入っています。", "en": "{name} is already in your plan."},
+    "edit.add_blocked": {"ja": "「{title}」は{reason}ため、入れられませんでした。", "en": "“{title}” could not be added because {reason}."},
+    "edit.add_no_fit": {"ja": "「{title}」は、移動時間や営業時間、帰着時刻の条件に収まらず、入れられませんでした。", "en": "“{title}” could not be added: it does not fit the travel times, opening hours and return time."},
+    "edit.snow": {"ja": "雪の日は屋根のある体験に絞っているので、{target}は入りません。", "en": "{target} does not fit: on a snowy day the plan keeps to sheltered experiences."},
     "edit.rain": {"ja": "雨の日は屋根のある体験に絞っているので、{target}は入りません。", "en": "{target} does not fit: on a rainy day the plan keeps to sheltered experiences."},
     "edit.travel": {"ja": "移動に{minutes}分かかるため入りません。", "en": "It does not fit because travel takes {minutes} minutes."},
     "edit.not_found": {"ja": "その体験を見つけられませんでした。", "en": "I could not find that experience."},
@@ -102,7 +148,7 @@ _RULES: dict[str, dict[str, str]] = {
                         "en": "That name is already in use. Please choose another."},
     "auth.name_not_found": {"ja": "その名前は見つかりませんでした",
                             "en": "No one is registered with that name."},
-    # --- planning/templates.py の定型文（規則の表に無い、計画の仕組みから出る文） ---
+    # --- planning/core/templates.py の定型文（規則の表に無い、計画の仕組みから出る文） ---
     **_rule("PLAN-STAY",
             ("宿泊を伴う体験のため、1日プランには入れていません",
              "This experience involves an overnight stay, so it is not in a day plan."),
@@ -415,7 +461,7 @@ T: dict[str, dict[str, str]] = {
         "weather.no_forecast": ("予報はまだ出ていません", "No forecast yet"),
         "weather.failed": ("予報を取得できませんでした", "Could not get the forecast"),
         # --- カード（理由 §8.3・所要・枠） ---
-        "reason.quote": ("『{evidence}』とのことなので", 'You said “{evidence}”'),
+        "reason.quote": ("『{evidence}』と伺いました", 'You said “{evidence}”'),
         "reason.rain_walk": ("雨でも短い散策で済みます", "Only a short walk in the rain"),
         "reason.child": ("お子さん連れでも{duration}で回れます", "Manageable with children in {duration}"),
         "reason.child_inferred": ("お子さん連れのようなので、{duration}で回れます", "You seem to be bringing children; manageable in {duration}"),
@@ -428,8 +474,8 @@ T: dict[str, dict[str, str]] = {
         "fit.easy_inferred": ("らく", "Easy"),
         "fit.hard_inferred": ("しっかり", "Hard"),
         "reason.transit": ("車なしでも公共交通で行けます", "Reachable by public transport without a car"),
-        "reason.afternoon": ("歩いたあとの午後の締めに", "An afternoon finish after walking"),
-        "reason.morning": ("午前の明るいうちに", "In the morning daylight"),
+        "reason.afternoon": ("歩いたあとの午後の締めにぴったりです", "A good afternoon finish after walking"),
+        "reason.morning": ("午前の明るいうちに回れます", "Best done in the morning daylight"),
         "reason.accessibility": ("段差が少ない道です", "A route with few steps"),
         "reason.accessibility_inferred": ("段差の少ない道がよさそうなので", "A route with few steps may suit your party"),
         "reason.duration": ("所要{duration}で、行程に収まるので", "Fits the itinerary in {duration}"),
@@ -443,15 +489,15 @@ T: dict[str, dict[str, str]] = {
         "fit.chosen": ("選択", "Chosen"),
         "reason.chosen": ("あなたが選んだ体験です", "You chose this"),
         "reason.pinned": ("固定した予定です", "Pinned by you"),
-        "reason.rain": ("雨の予報でも楽しめます", "Enjoyable even with rain forecast"),
-        "reason.variety": ("{tag}のほかに、この地域ならではの体験を1つ", "For variety alongside {tag}"),
-        "reason.interest_inferred": ("{tag}に関心がありそうなので", "You may be interested in {tag}"),
-        "reason.interest": ("{tag}がお好きとのことなので", "You said you like {tag}"),
+        "reason.rain": ("雨でも楽しめます", "Enjoyable even in the rain"),
+        "reason.variety": ("{tag}のほかに、この地域ならではの体験を1つ入れています", "Added for variety alongside {tag}"),
+        "reason.interest_inferred": ("{tag}に関心がありそうです", "You may be interested in {tag}"),
+        "reason.interest": ("{tag}がお好きと伺いました", "You said you like {tag}"),
         "reason.peak": ("{season}の見ごろです", "The {season} are at their best"),
         "reason.peak_single": ("{season}の見ごろです", "The {season} is at its best"),
         "fit.peak": ("{season}の見ごろ", "{season} at their best"),
-        "reason.season": ("今が見ごろなので（{season}）", "In season now ({season})"),
-        "reason.lunch": ("昼の休憩をかねて", "Doubles as a lunch break"),
+        "reason.season": ("今が見ごろです（{season}）", "In season now ({season})"),
+        "reason.lunch": ("昼の休憩をかねられます", "Doubles as a lunch break"),
         "reason.easy_stop": ("気軽に立ち寄れるので", "Easy to drop in"),
         "reason.walk": ("歩く時間がちょうどよいので", "The walking time is just right"),
         "dur.min": ("{m}分", "{m} min"),
@@ -500,6 +546,11 @@ T: dict[str, dict[str, str]] = {
         "closed.shifted": ("祝日の翌日（振替の休み）です", "Closed the day after a holiday (substitute closing)"),
         "closed.sep": ("／", "; "),
         "what.closed": ("{text}", "{text}"),
+        "what.rain_mode_snow": ("雪の予報のため、天気の影響を受けやすい体験は外しました", "Weather-sensitive experiences were left out because snow is forecast."),
+        "what.rain_mode_likely": ("降水確率が高く雨になりそうなため、天気の影響を受けやすい体験は外しました",
+                                  "Weather-sensitive experiences were left out because rain looks likely."),
+        "what.rain_mode_asked": ("雨の日向けにするご希望のため、天気の影響を受けやすい体験は外しました",
+                                 "Weather-sensitive experiences were left out because you asked for a rainy-day plan."),
         # 計画6 Task 4：残っていた判定の文（交通・タクシー・運行日・クマ警報・休業日の原文・予約の受付・日の入り・
         # 猛暑）。{name} などデータの値は arg_text の ("q", …) で英語では引用符に入れる（データは日本語のまま）
         "what.svc_station": ("{name}のすぐそば（駅舎内）です", "Right next to {name} (inside the station building)"),
@@ -558,6 +609,9 @@ T: dict[str, dict[str, str]] = {
         "chip.steep": ("急な道を避ける", "Avoid steep paths"),
         "chip.avoid": ("{tag}を控えますか？", "Skip {tag}?"),
         # --- 注記（render.notes・templates の NOTE_*） ---
+        "note.wish_solo_winter": ("{label}は、この時期の屋外は1人で歩かず複数で行動するよう呼びかけがあるので入れていません",
+                                  "I left out {label} because outdoor walks this time of year are advised not to be done alone"),
+        "note.wish_blocked": ("{label}は入れていません（{reason}）", "I left out {label} ({reason})"),
         "note.winter_road": ("冬期閉鎖のため、鉾立・大平（5合目）方面の体験は入れていません",
                              "Experiences toward Hokodate and Ohira (5th station) are left out: the road is closed "
                              "in winter"),
@@ -594,7 +648,7 @@ T: dict[str, dict[str, str]] = {
                             "A start at {start} leaves no time for a plan that day (the day ends at {end}). "
                             "Start earlier or choose another day"),
         "note.plan_updated": ("（プランを更新しました：{note}）", "(Plan updated: {note})"),
-        # --- 変化の1行（preferences・engine・restore・conversations） ---
+        # --- 変化の1行（preferences・engine・restore・plan_action） ---
         "diff.unchanged_area": ("（この日の地域の候補では、プランは変わりませんでした）",
                                 "(The plan did not change with this area's candidates for the day)"),
         "diff.unchanged": ("（プランは変わりませんでした）", "(The plan did not change)"),
@@ -629,6 +683,10 @@ T: dict[str, dict[str, str]] = {
         "change.focus": ("{tag}を中心にしました", "Focused on {tag}"),
         "change.focus_rest": ("（{rest}は控えめに）", " (less {rest})"),
         "change.avoid": ("{tag}の体験を外しました", "Removed {tag}"),
+        "change.date_swap": ("{old}は{reason}ため、{new}に替えました", "{old} was replaced by {new} because {reason}"),
+        "change.date_dropped": ("{old}は{reason}ため外しました", "{old} was removed because {reason}"),
+        "change.date_reselected": ("この日の組み合わせを選び直した", "the day's mix was chosen again for the new date"),
+        "change.date_added": ("{new}を入れました", "Added {new}"),
         "change.date": ("日付を{date}にしました", "Date set to {date}"),
         "change.date_period": ("日付を{label}で選び直します", "Let's pick a day in {label}"),
         "change.pins_removed": ("。固定を外しました", ". Pins removed"),
@@ -672,16 +730,38 @@ T: dict[str, dict[str, str]] = {
         "err.start_late": ("出発が遅すぎます（終了 {t} まで）", "Start is too late (the day ends at {t})"),
         "err.end_early": ("終了が早すぎます（出発は {t} から）", "End is too early (start is from {t})"),
         "err.restore": ("戻す体験が、外した体験の中にありません", "That experience is not among the removed ones"),
+        "err.undo_unavailable": ("前の案を今の条件では組み直せなかったので、元に戻していません", "The previous plan could not be rebuilt under the current conditions, so nothing was undone"),
         "err.nothing_to_undo": ("戻せるプランがありません", "There is no plan to go back to"),
         "err.not_savable": ("このプランは登録できません（日付の決まったプランだけ登録できます）",
                             "This plan cannot be saved (only plans with a set date can be saved)"),
-        # --- 本文（plan_day.plan_answer_text など。コードが書く） ---
+        # --- 本文（planning/write/answer_text.py の plan_answer_text など。コードが書く） ---
         "answer.day_trip_only": (
             "このシステムは日帰りのプランだけを組みます。宿泊は含めず、1日分としてご案内します",
             "This assistant plans a single day trip. I'll plan one day and leave the overnight stay out."),
         "answer.unparsed_datetime": (
             "日付や時刻の語句を読み取れませんでした。日付の候補を選ぶか『明日』『14時から』のように書いてください",
             "I couldn't read the date or time in your message. Choose a suggested date or write it like 'tomorrow' or 'from 2 pm'."),
+        "answer.party_restated": (
+            "人数を言い直されたので、人数はまだ変えていません。大人と子どもがそれぞれ何人か、改めて教えてください",
+            "You corrected the group size, so I haven't changed it yet. Please tell me how many adults and children are coming."),
+        "edit.dropped_part": (
+            "「{parts}」は、いっしょには直せなかったので反映していません。続けてもう一度お願いします。",
+            "I couldn't apply \"{parts}\" at the same time, so it is not applied. Please ask for it again."),
+        "answer.unread_part": (
+            "「{parts}」の部分は反映できていません。1 つずつ言ってもらえれば直します。",
+            "I couldn't apply \"{parts}\". If you tell me one request at a time, I'll fix it."),
+        "answer.no_plan_yet": (
+            "まだプランはできていません。いくつか条件が決まったら、組んでお見せします。",
+            "There is no plan yet. Once a few conditions are settled, I'll build one and show it to you."),
+        "answer.avoid_offer": (
+            "「{tag}」を控えるかどうかは、下のボタンで決められます。いまのプランはそのままです。",
+            "Whether to skip \"{tag}\" is up to you: use the button below. The plan stays as it is."),
+        "answer.nothing_read": (
+            "どこを変えたいのか読み取れませんでした。プランも条件も今のままです。たとえば「出発を10時にして」「温泉を外して」「人数を3人にして」のように言ってみてください。",
+            "I couldn't tell what to change, so the plan and your conditions are as they were. You could say, for example, \"Start at 10\", \"Remove the hot spring\" or \"Make it 3 people\"."),
+        "answer.already_so": (
+            "その条件はもう今のプランに入っています。プランはそのままです。",
+            "That is already how the plan is set up, so nothing changes."),
         "answer.need_date": ("いつ行きますか？ 下のカレンダーで選ぶか、「25日」のように教えてください。",
                              "When would you like to go? Choose from the calendar below, or tell me a date such as the 25th."),
         "answer.day_over_today": ("今日の行程の時間はもう過ぎています。ほかの日を教えていただくか、"
@@ -718,6 +798,9 @@ T: dict[str, dict[str, str]] = {
         "question.car_no": ("車なし", "Without a car"),
         "change.interest_selected": ("{tag}に合わせて組み直しました", "Replanned for {tag}"),
         "answer.made_rain": ("雨の予報なので、屋内と短い散策を優先しています。", "Rain is forecast, so I prioritized indoor activities and short walks."),
+        "answer.made_rain_likely": ("降水確率が高く雨になりそうなので、屋内と短い散策を優先しています。", "Rain looks likely, so I prioritized indoor activities and short walks."),
+        "answer.made_snow": ("雪の予報なので、屋内と短い散策を優先しています。", "Snow is forecast, so I prioritized indoor activities and short walks."),
+        "answer.made_rain_asked": ("ご希望に合わせて、屋内と短い散策を優先しています。", "As you asked, I prioritized indoor activities and short walks."),
         "answer.found": ("{day}は、{found}", "For {day}, {found}"),
         "answer.none_cond": ("{day}は、{cond}の条件で組める体験が見つかりませんでした。",
                              "For {day}, no experiences were found for these conditions: {cond}."),
@@ -776,7 +859,9 @@ T.update(_kv({
     "decision.no_forecast": ("{day}は予報がまだ無いので、", "The forecast for {day} is not available yet, so "),
     "decision.failed": ("予報を取得できなかったので、", "The forecast could not be retrieved, so "),
     "decision.mode_rain": ("雨の予報なので、屋内と短い散策を優先して組みます", "Rain is forecast, so I prioritize indoor activities and short walks"),
-    "decision.mode_fair": ("予報は晴れなので、そのまま組みます", "Fair weather is forecast, so I proceed as planned"),
+    "decision.mode_snow": ("雪の予報なので、屋内と短い散策を優先して組みます", "Snow is forecast, so I prioritize indoor activities and short walks"),
+    "decision.mode_rain_likely": ("降水確率が高く雨になりそうなので、屋内と短い散策を優先して組みます", "Rain looks likely, so I prioritize indoor activities and short walks"),
+    "decision.mode_fair": ("本降りの雨の予報ではないので、そのまま組みます", "No steady rain is forecast, so I proceed as planned"),
     "decision.assume_fair": ("晴れの前提で組みます", "I assume fair weather"),
     "decision.request_rain": ("指定に沿って、屋内と短い散策を優先して組みます", "Following your request, I prioritize indoor activities and short walks"),
     "decision.request_fair": ("指定に沿って、晴れの前提で組みます", "Following your request, I assume fair weather"),
@@ -921,51 +1006,139 @@ def _data_en(kind: str, s: str) -> str:
     return _quote(s or "")
 
 
-# 気象庁の天気の文の語（英語の前提の1行「天気」だけ。計画6 Task 4。日本語の文は変えない）。
-# 文の頭から、表の語だけで切り分ける（長い語が先。「午後」を「後」で切らない）。表の語で切り分け
-# られない字が残ったら、英語にせず日本語の文のまま返す（「午 later」のような半端な訳を出さない。T6）。
-# つなぎの語（時々・後・一時・時刻…）の前に「, 」を入れる
-_WX_WORDS = {
-    "晴れ": "sunny", "晴": "sunny", "くもり": "cloudy", "曇り": "cloudy", "曇": "cloudy",
-    "大雨": "heavy rain", "大雪": "heavy snow", "暴風雪": "snowstorm", "雨": "rain", "雪": "snow",
-    "みぞれ": "sleet", "雷を伴い": "with thunder", "雷を伴う": "with thunder", "で雷を伴う": "with thunder",
-    "雷": "thunder", "激しく降る": "(heavy)", "強く降る": "(heavy)", "止む": "stopping",
+# 気象庁の天気の文（「晴れ時々くもり」「雨後くもり」）の英訳。日本語の文は変えない。
+# 文を語に切り分け（長い語が先）、文法の形で組み立てる。形は次のとおり。
+#   空（sky）＋時々・一時＋降水  → "Sunny with occasional rain" / "Cloudy with brief snow"
+#   それ以外の時々・一時・時刻   → "Rain, occasionally sunny" / "Sunny, rain at night" / "Snow, briefly heavy"
+#   後・のち                     → "Rain, later sunny"（「朝の内雨後晴れ」は "Rain in the morning, later sunny"）
+# 表の語で切り分けられない字が残ったら、英語にせず日本語の文のまま返す（半端な訳を出さない）。
+_WX_SKY = {"晴れ": "sunny", "晴": "sunny", "くもり": "cloudy", "曇り": "cloudy", "曇": "cloudy"}
+_WX_COND = {
+    **{k: (v, "sky") for k, v in _WX_SKY.items()},
+    "大雨": ("heavy rain", "precip"), "大雪": ("heavy snow", "precip"), "暴風雪": ("snowstorm", "precip"),
+    "雷雨": ("thunderstorms", "precip"), "霧雨": ("drizzle", "precip"), "みぞれ": ("sleet", "precip"),
+    "雨": ("rain", "precip"), "雪": ("snow", "precip"), "雷": ("thunder", "precip"), "霧": ("fog", "other"),
+    "風雪強い": ("strong winds and snow", "precip"), "止む": ("stopping", "other"), "強く降る": ("heavy", "other"),
+    "激しく降る": ("heavy", "other"),
 }
-_WX_TIMES = {
-    "夜": "at night", "夜遅く": "late at night", "朝": "in the morning", "昼前": "before noon",
-    "昼過ぎ": "in the afternoon", "午前": "in the morning", "午後": "in the afternoon",
-    "夕方": "in the evening", "明け方": "at dawn", "日中": "during the day",
+_WX_TIME = {
+    "朝の内": "in the morning", "朝のうち": "in the morning", "朝夕": "in the morning and evening", "朝晩": "in the morning and evening",
+    "朝": "in the morning", "午前": "in the morning", "昼前": "before noon", "昼頃": "around noon", "昼過ぎ": "in the afternoon",
+    "午後": "in the afternoon", "夕方": "in the evening", "夜遅く": "late at night", "夜のはじめ頃": "in the early evening",
+    "夜": "at night", "明け方": "at dawn", "未明": "before dawn", "日中": "during the day",
+    "山沿い": "in the mountains", "海上海岸": "over the sea and coast", "所により": "in places",
 }
-_WX_LINKS = {
-    "時々": "occasionally", "一時": "briefly", "後": "later", "のち": "later", "所により": "locally",
-    **_WX_TIMES,
-    # 「夕方から雨」：時刻＋から
-    **{f"{k}から": "from " + v.removeprefix("at ").removeprefix("in ").removeprefix("during ")
-       for k, v in _WX_TIMES.items()},
-}
-_WX_KEYS = sorted({**_WX_WORDS, **_WX_LINKS}, key=len, reverse=True)
+_WX_ATT = {"で雷を伴い": "thunder", "で雷を伴う": "thunder", "雷を伴い": "thunder", "雷を伴う": "thunder",
+           "で暴風を伴う": "violent winds", "で暴風を伴い": "violent winds"}
+_WX_LINK = {"時々": "occasional", "一時": "brief"}
+_WX_LATER = ("後", "のち")
+_WX_TOKENS = sorted([*_WX_COND, *_WX_TIME, *_WX_ATT, *_WX_LINK, *_WX_LATER, "から", "か", "は"], key=len, reverse=True)
+
+
+def _wx_tokens(text: str) -> list[str] | None:
+    out, i = [], 0
+    while i < len(text):
+        key = next((k for k in _WX_TOKENS if text.startswith(k, i)), None)
+        if key is None:
+            return None
+        out.append(key)
+        i += len(key)
+    return out
+
+
+def _wx_from(time: str) -> str:
+    """「夕方から」→ "from the evening"、「昼頃から」→ "from around noon"、「夜から」→ "from night"。"""
+    return "from " + (time if time.startswith("around ") else time.replace("in the ", "the ", 1).removeprefix("at "))
+
+
+def _wx_clause(tokens: list[str]) -> str | None:
+    """「後」で切った1つの部分を英語に。"""
+    time_before = ""
+    i = 0
+    lead = ""
+    if tokens and tokens[0] in _WX_LINK:  # 「晴れ後時々くもり」の「時々くもり」
+        lead = _WX_LINK[tokens[0]]
+        i = 1
+    while i < len(tokens) and tokens[i] in _WX_TIME:  # 先頭の時刻は「Rain in the morning」の形で主の語に付ける
+        time_before = _WX_TIME[tokens[i]]
+        i += 1
+    if i >= len(tokens) or tokens[i] not in _WX_COND:
+        return None
+    groups: list[dict] = []  # 主と、時々・一時などの足し
+    link = ""
+    time = ""
+    from_ = False
+    while i < len(tokens):
+        tok = tokens[i]
+        if tok in _WX_COND:
+            text, kind = _WX_COND[tok]
+            if i + 1 < len(tokens) and tokens[i + 1] == "か" and i + 2 < len(tokens) and tokens[i + 2] in _WX_COND:
+                text += " or " + _WX_COND[tokens[i + 2]][0]  # 「雨か雪」「霧か霧雨」
+                i += 2
+            groups.append({"text": text, "kind": kind, "link": link, "time": time, "from": from_})
+            link, time, from_ = "", "", False
+        elif tok in _WX_ATT and groups:
+            groups[-1]["text"] += (" and " if " with " in groups[-1]["text"] else " with ") + _WX_ATT[tok]
+        elif tok in _WX_LINK:
+            link = _WX_LINK[tok]
+        elif tok in _WX_TIME:
+            time = _WX_TIME[tok]
+        elif tok == "から":
+            from_ = True
+        elif tok != "は":
+            return None
+        i += 1
+    if link or time or from_ or not groups:
+        return None
+    first = groups[0]
+    if lead:
+        first["text"] = (lead + " " + first["text"]) if first["kind"] == "precip" else ("occasionally " if lead == "occasional" else "briefly ") + first["text"]
+    main = first["text"] + (" " + time_before if time_before else "")
+    sky_main = groups[0]["kind"] == "sky"
+    for g in groups[1:]:
+        when = (" " + (_wx_from(g["time"]) if g["from"] else g["time"])) if g["time"] else ""
+        word = g["text"]
+        if g["link"] and sky_main and g["kind"] == "precip":
+            main += f" with {g['link']} {word.replace(' with ', ' and ')}{when}"
+        elif g["link"]:
+            main += f", {'occasionally' if g['link'] == 'occasional' else 'briefly'} {word}{when}"
+        elif sky_main and g["kind"] == "precip" and not g["time"]:
+            main += f", {word}"
+        else:
+            main += f", {word}{when}"
+    return main
+
+
+def _wx_head(text: str) -> str:
+    """読めない文でも、先頭が表の天気の語なら、その英語に「変化がある」と添えて返す（日本語のまま出さない）。先頭が読めなければ日本語のまま。"""
+    key = next((k for k in sorted(_WX_COND, key=len, reverse=True) if text.startswith(k)), None)
+    return f"{_WX_COND[key][0].capitalize()}, with some changes" if key else text
 
 
 def weather_text(text: str, lang: str = "ja") -> str:
     """天気の文（気象庁の「晴れ時々くもり」）を lang で。英語は "Sunny, occasionally cloudy"。日本語はそのまま。
 
-    英語でも、表の語で切り分けられない字が残る文（知らない語・助詞）は日本語のまま返す。
+    英語でも、表の語で切り分けられない字が残る文（知らない語・助詞）は、先頭の語だけを英語にして "Sunny, with some changes" と言う
+    （先頭も読めなければ日本語のまま）。半端な訳は出さない。
     """
     if lang != "en" or not text:
         return text
-    words: list[tuple[str, bool]] = []  # (語, つなぎの語か)
-    i = 0
-    while i < len(text):
-        key = next((k for k in _WX_KEYS if text.startswith(k, i)), None)
-        if key is None:
-            return text
-        words.append((_WX_LINKS[key], True) if key in _WX_LINKS else (_WX_WORDS[key], False))
-        i += len(key)
-    s, prev_link = "", True
-    for w, link in words:
-        s += w if not s else (", " if link and not prev_link else " ") + w
-        prev_link = link
-    return s[:1].upper() + s[1:]
+    tokens = _wx_tokens(text)
+    if not tokens:
+        return _wx_head(text)
+    parts, current = [], []
+    for tok in tokens:
+        if tok in _WX_LATER:
+            parts.append(current)
+            current = []
+        else:
+            current.append(tok)
+    parts.append(current)
+    clauses = [_wx_clause(p) for p in parts]
+    if any(c is None for c in clauses):
+        return _wx_head(text)
+    joined = ", later ".join(c for c in clauses if c)
+    return joined[:1].upper() + joined[1:]
 
 
 def msg_text(key: str, args: tuple = (), lang: str = "ja", **extra) -> str:
@@ -1028,7 +1201,7 @@ T.update({
     "theme.narrative": {"ja": "{title}：{first}から、{last}へ", "en": "{title}: from {first} to {last}"},
     "theme.values.one": {"ja": "{a}を大事にした1日", "en": "A day built around {a}"},
     "theme.values.two": {"ja": "{a}と、{b}を大事にした1日", "en": "A day built around {a} and {b}"},
-    "reason.value": {"ja": "{wish}、に合わせて選びました", "en": "Chosen for your wish to {wish}"},
+    "reason.value": {"ja": "「{wish}」というご希望に合わせて選びました", "en": "Chosen for your wish to {wish}"},
     "value.wish.view": {"ja": "景色を眺めたい", "en": "take in the scenery"},
     "value.wish.learn": {"ja": "なるほどと思いたい", "en": "learn something and see why"},
     "value.wish.move": {"ja": "体を動かしたい", "en": "get moving"},
@@ -1092,6 +1265,10 @@ T.update(_kv({
     "question.party_size": ("お子さんも入れて、何人で行きますか？", "Including the children, how many of you are going?"),
     "experience.reason.conditions": ("この日の条件に合わない", "it does not meet the day's conditions"),
     "experience.reason.rain": ("雨の予報の", "rain is forecast"),
+    "experience.reason.rain_snow": ("雪の予報の", "snow is forecast"),
+    "experience.reason.rain_likely": ("降水確率が高く雨になりそうな", "rain looks likely"),
+    "experience.reason.rain_asked": ("雨の日向けにするご希望の", "you asked for a rainy-day plan"),
+    "experience.reason.season_edge": ("例年の期間の境目に近く、今年の日程が分からない", "it is near the edge of its usual season and this year's dates are not known"),
     "experience.reason.season": ("期間外の", "it is outside its season"),
     "experience.reason.closed": ("休みの", "it is closed"),
     "change.day.pace": ("一日のペースを変えました。", "Updated the pace of the day."),
