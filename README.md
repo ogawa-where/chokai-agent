@@ -1,187 +1,111 @@
-# chokai-agent
+<div align="center">
 
-鳥海国定公園の日帰りプランを、会話で組むチャットアプリです。回答は `chokai_knowledge/` のナレッジに基づき、出典をつけます。
-好みを聞いてプラン（午前・昼・午後）に反映し、操作や返答から好みを学びます。日本語と英語に対応しています。
+# 鳥海国定公園 体験ガイドAI
 
-商業化が進んでいない自然公園で「自分に合う体験に出会えない」ミスマッチを減らせるかを、汎用 LLM との比較で検証する研究用の試作です。
-LLM は vLLM でローカルに動かします。外に出る通信は気象庁の予報・警報と国土地理院の地図タイルだけです。
+**Chokai Quasi-National Park Guide AI**
 
-## 構成
+行きたい場所や、やりたいことを話すだけ。<br>
+旅行者と一緒に、好みに合う体験プランを組み立てる AI エージェントです。
 
-`make up` で起動する compose のサービスは次のとおりです（`compose.yaml`）。
+<br>
 
-| サービス | 役割 | ポート（ホスト側） |
-|---|---|---|
-| `vllm` | LLM（Qwen3.8-27B AWQ）。GPU を専有 | 127.0.0.1:8000 |
-| `vllm-fast` | 軽い LLM（Qwen3.5-9B）。profile `fast`、通常は起動しない | 8000（`vllm` と同じ。同時には動かさない） |
-| `model-switcher` | `vllm` と `vllm-fast` の切り替え。ポート公開なし | なし |
-| `postgres` | 会話・プラン・操作の記録・嗜好の保存 | 127.0.0.1:5433 |
-| `stt` | 音声入力の文字起こし（CPU） | なし |
-| `backend` | FastAPI。検索、計画エンジン、API | 127.0.0.1:8100 |
-| `osrm` / `osrm-foot` | 車・徒歩の道順 | 127.0.0.1:5000 / 5001 |
-| `frontend` | React をビルドして nginx で配る。API も中継する | 5173（HTTP）、5443（HTTPS、証明書があるときだけ） |
+<img src="docs/images/readme/home-en.jpg" alt="ホーム画面（英語表示）" width="300">
 
-ディレクトリ：
+<br><br>
 
-| パス | 内容 |
+[**▶ 紹介動画を見る**](https://drive.google.com/file/d/1-5DNfVdvvPDee5kgmBX-Xt1c-Ob-ASEg/view?usp=drive_link)
+
+日本語 ・ English ／ スマートフォン ・ PC
+
+</div>
+
+---
+
+## これは何？
+
+AI は、人の判断を助けるだけでなく、行為そのものを代わりに行うエージェントへと進んでいます。けれど、人は気ままで不合理です。旅先での過ごし方は、仕様や価格の比較だけでは選ばれません。
+
+このシステムは、**人の心に寄り添って、選んだあとの満足を高める**ことを目指した AI エージェントです。舞台は鳥海国定公園。湧水の池、ブナの森、滝、温泉、海辺の景色があり、季節ごとに体験できることが変わります。一方で、大きな観光地のように情報がまとまっておらず、「自分に合う過ごし方」に出会いにくい場所でもあります。
+
+日付、出発地、一緒に行く人、好みを会話で伝えると、午前・お昼・午後の流れに、移動時間と理由を添えた日帰りのプランを返します。気に入らないところは、そのまま話して直せます。
+
+## できること
+
+| | |
 |---|---|
-| `backend/` | FastAPI のアプリ（`app/`）、テスト（`tests/`）、DB の移行（`alembic/`） |
-| `frontend/` | React + Vite の画面（`src/app/`）、nginx の設定 |
-| `chokai_knowledge/` | ナレッジ本文（01〜15編）と構造化データ（`data/`）、検証ツール（`tools/`） |
-| `eval/` | 評価の問題集と実行スクリプト |
-| `deploy/` | 公開用の nginx 設定、更新スクリプト、2台目の AI サーバの設定 |
-| `stt/` | 音声入力のサービス |
-| `model-switcher/` | モデル切り替えのサービス |
-| `scripts/` | 体験データの検査、OSM の抽出、画像の生成、開発用証明書の作成 |
-| `spike/` | 検索方式の比較実験 |
-| `docs/` | 設計・調査・手順書 |
-| `data/` | 実行時に作るデータ（`osrm/`、`certs/`）。git には入れない |
+| **話して組む** | 「来週の土曜、夫婦で、温泉に入りたい」のように伝えると、足りない条件だけを聞き返してプランを組みます。 |
+| **話して直す** | 「丸池様を入れて」「お昼は別の店に」「出発を 10 時に」「さっきの変更を取り消して」。プランは会話でも、条件のシートでも直せます。 |
+| **地図で見る** | 立ち寄る順番と道のりを地図に重ね、移動時間と帰着の時刻を示します。 |
+| **季節と天気に合わせる** | 冬期の通行止め、営業期間、見ごろを考えて体験を選びます。気象庁の予報と警報を見て、雨の日は屋内の体験を中心に組み直します。 |
+| **なぜこのプランかを説明する** | 体験ひとつひとつに選んだ理由を添えます。「なぜこの順番？」「何時に帰れる？」にも、プランの値で答えます。 |
+| **公園のことを尋ねる** | 見どころ、行き方、旬の食べ物、利用のルール。答えは、整備した資料に書かれていることだけをもとにします。 |
+| **好みを覚える** | 選んだもの、外したもの、会話の内容から好みを学び、次の提案に反映します。 |
+| **声で話す** | マイクのボタンから音声で入力できます。 |
 
-## 前提
+## 大切にしていること
 
-- NVIDIA GPU（VRAM 24GB。RTX 3090 Ti で確認）、NVIDIA ドライバ、NVIDIA Container Toolkit
-- Docker Engine と Compose v2。docker を sudo なしで使えること
-  （`sudo usermod -aG docker $USER` のあと再ログイン、または `newgrp docker`）
-- テストをホストで回すなら、uv（Python 3.12）と Node.js
+**作り話をしない。**
+大規模言語モデルは、もっともらしい営業時間や存在しない施設を答えることがあります。このシステムでは、プランに入る体験・場所・時刻・移動時間を、言語モデルではなく専用の計画エンジンが、整備したデータから決めます。言語モデルの役目は、言葉を理解することと、説明を書くことです。
 
-## 起動
+**できないことは、できないと言う。**
+読み取れなかった頼みは、了解したふりをせず、どの部分が反映できていないかを伝えます。宿泊をともなう旅行と、公園の外の地域は対象にしていません。
 
-モデルの重みはホストの HF キャッシュ（既定 `~/.cache/huggingface`、別の場所なら `make up HF_CACHE_DIR=...`）を共有します。
-backend と `stt` はキャッシュをオフラインで読むので、先に取得してください。
+**データを外に出さない。**
+言語モデルは研究室のサーバーの中で動かしており、会話の内容を外部の AI サービスに送りません。外への通信は、気象庁の予報・警報と、国土地理院の地図だけです。現在地の情報はサーバーに送りません。
 
-```bash
-huggingface-cli download cyankiwi/Qwen3.8-27B-AWQ-INT4    # LLM
-huggingface-cli download cl-nagoya/ruri-v3-310m           # 埋め込み
-huggingface-cli download BAAI/bge-m3                      # 埋め込み
-huggingface-cli download Systran/faster-whisper-medium    # 音声入力
+## しくみ
+
+```mermaid
+flowchart LR
+    U(["あなた"]) -->|話す・選ぶ| A["聞き取る<br>日付・出発地・好み"]
+    A --> B["調べる<br>鳥海のナレッジ"]
+    B --> C["組む<br>計画エンジン"]
+    C --> D["説明する<br>プランと理由"]
+    D -->|プラン・地図・答え| U
+    D -.-> E["学ぶ<br>好みを更新"]
+    E -.-> A
+    W[("天気・道のり・<br>営業期間")] --> C
 ```
 
-```bash
-make doctor         # docker 権限、GPU、モデルの取得、ポートの空きなどを診断する
-make osrm-build     # 道路網の取得と前処理（初回だけ。数分）
-make up             # ビルドして起動し、ヘルシーになるまで待つ
-```
+1. **聞き取る** ― 会話から、日付・出発地・人数・同行者・好みを読み取ります。
+2. **調べる** ― 公園の資料を検索し、質問に答える根拠を集めます。
+3. **組む** ― 計画エンジンが、季節・天気・営業期間・移動時間・日の入りを考えて、成り立つ 1 日を組みます。
+4. **説明する** ― プランと理由を、読みやすい言葉で返します。
+5. **学ぶ** ― 操作と会話から好みを更新し、次の提案に使います。
 
-| | URL |
+### 鳥海に特化したナレッジ
+
+汎用の AI が持っていない、この土地の細かな情報を独自に整備しています。
+
+- 公園の概要、地形と地質、動植物、景勝地、歴史と文化、湧水、利用のルールなど、**15 編の資料**
+- **76 件の体験**（期間、所要時間、料金、提供者、体験の価値を表すタグ）
+- 見どころ、施設、昼食の場所、事業者、交通、道路の冬期閉鎖などの構造化データ
+
+## 研究について
+
+商業化が進んでいない自然公園で、訪れる人と体験のミスマッチを減らせるかを、汎用の対話 AI との比較で検証しています。
+
+- **試作**：複数のサービス提供者の協力が要る旅程を組むエージェント（[travel-ai-agent](https://github.com/ogawa-where/travel-ai-agent)）。日本経営工学会 優秀学生賞、Hyper Net Akita 企業賞を受賞。
+- **実証実験**：観光案内として形にし、鳥海国定公園で評価。旅行の支出が少し高くなっても、満足できるプランを提案できることを確かめました。
+- **発表**：米国の国際会議 SEA 96th Annual Meeting で口頭発表。
+
+研究の途中にある試作で、参加者を限って公開しています（[公開サイト](https://mafu.cps.akita-pu.ac.jp)）。自由な言い方での頼みには、まだ読み取れないものがあります。
+
+## 使っている技術
+
+| | |
 |---|---|
-| 画面 | http://localhost:5173 |
-| API ヘルス | http://localhost:8100/health |
-| vLLM | http://localhost:8000/v1/models |
+| 言語モデル | Qwen 系のオープンなモデルを vLLM でローカル実行 |
+| サーバー | Python ／ FastAPI ／ LangGraph ／ PostgreSQL |
+| 画面 | React ／ TypeScript ／ Tailwind CSS |
+| 検索 | 日本語の埋め込みモデルによる資料検索 |
+| 道のり | OSRM（OpenStreetMap の道路データ） |
+| 音声入力 | faster-whisper |
 
-停止は `make down`、ログは `make logs`（`make logs-vllm`、`make logs-backend`、`make logs-frontend`）です。
-
-はまりどころ：
-
-- ホストで vLLM や uvicorn を動かしたままだと 8000・8100・5173 が衝突します（`make doctor` が見つけます）。
-- `make osrm-build` より先に `make up` すると `osrm` が再起動を繰り返し、`make up` が失敗します。
-- `backend/.cache/`（検索インデックス）が無いと、初回の起動に約 18 分かかります。あれば約 10 秒です。
-- スマホの音声入力と現在地は HTTPS が要ります。LAN で試すには `make cert`（`docs/23_operations.md`）。
-
-## 開発
-
-ホストで backend と frontend を動かし、vLLM と postgres は compose のものを使うのが手軽です。
-
-```bash
-(cd backend && uv sync)                    # backend/.venv を作る
-(cd frontend && npm ci)
-docker compose up -d vllm postgres
-make dev-backend                           # http://localhost:8100（--reload）
-make dev-frontend                          # http://localhost:5173（API は 8100 へ中継）
-```
-
-`make dev-vllm` はホストに入れた vLLM（`llm/.venv-vllm`、リポジトリには含まれません）を使う場合だけ使います。
-
-テスト：
-
-```bash
-make test                                                   # backend と frontend の両方
-cd backend && HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 .venv/bin/pytest -q   # backend だけ（既定で slow を除く）
-cd frontend && npm run typecheck && npm test                # frontend だけ
-make check                                                  # 静的検査（ruff・typecheck・lint。テストは回さない）
-make check-db                                               # PostgreSQL の統合テスト（pytest -m db）を使い捨ての postgres:16 で流す（docker が要る。pull しない）
-```
-
-型検査は `cd backend && uvx basedpyright --pythonpath .venv/bin/python`（既存の違反は `backend/.basedpyright/baseline.json` に記録済みで、新しい違反だけが出ます）。
-
-`REQUIRE_DB=1` を指定すると、DB テストの `DATABASE_URL_TEST` 未設定・接続失敗を skip ではなく失敗にします。
-
-backend の `slow` はモデルのロードを伴うテスト、`db` は PostgreSQL を使うテスト（`DATABASE_URL_TEST` が無ければ skip）です（`backend/pyproject.toml`）。
-
-ナレッジ（`chokai_knowledge/`）を変えたとき：
-
-```bash
-make validate       # 構造化データをスキーマと参照で検証する
-make index          # 検索インデックスを GPU で作り直す（vLLM を一時停止。数分）
-```
-
-ブランチ：作業は `develop` に積み、リリースは `develop` から `main` へ PR を出します。
-
-## make ターゲット
-
-全部は `make` で出ます。`PROD=1` を付けると公開用の上書き（`compose.prod.yaml`）を重ねます。
-
-| ターゲット | 内容 |
-|---|---|
-| `make doctor` | 前提の診断（`PROD=1` で公開用の確認も） |
-| `make up` / `make down` / `make restart` | 起動・停止・再起動 |
-| `make logs` / `make ps` | ログの追尾、コンテナの状態 |
-| `make osrm-build` | 道路網の前処理（`PROFILE=car\|foot\|all`、`FORCE=1`） |
-| `make test` | backend と frontend のテスト |
-| `make validate` / `make index` | ナレッジの検証、検索インデックスの再構築 |
-| `make eval RUN=<名前>` | E2E 評価 |
-| `make db-shell` | postgres に psql で入る |
-| `make db-backup` / `make db-restore FILE=` | バックアップ、復元 |
-| `make export-experiment` | 実験の記録を CSV に書き出す |
-
-## 設定
-
-`.env.example` を `.env` にコピーして使います（`.env` はコミットしません）。compose が読みます。
-
-| 変数 | 内容 |
-|---|---|
-| `ADMIN_NAMES` | 管理者にする呼び名（カンマ区切り。既定 `haruka`） |
-| `ADMIN_PASSPHRASE` | 管理者のパスワード。空または旧例示値なら管理画面は無効。使うなら自分で長い値を入れる |
-| `HF_CACHE_DIR` | HF キャッシュの場所（既定 `~/.cache/huggingface`） |
-| `VLLM_EXTRA_BASE_URLS` | 2台目以降の vLLM（カンマ区切り。空なら1台） |
-| `STT_MODEL` | 音声入力のモデル（既定 `Systran/faster-whisper-medium`） |
-
-そのほかの backend の設定は `compose.yaml` の `backend.environment` と `backend/app/core/settings.py` にあります。
-公開時は `compose.prod.yaml`（`make up PROD=1`）が `COOKIE_SECURE=true` を設定します。
-
-## 評価
-
-| 評価 | 場所 |
-|---|---|
-| 質問応答の E2E 評価（`make eval RUN=<名前>`） | `eval/e2e_runner.py`、結果は `eval/e2e_results/` |
-| 獅子ヶ鼻湿原の問題集 | `eval/README.md`、`eval/shishigahana_qa.jsonl` |
-| プラン提案（条件の取り出し・判定規則・データ監査） | `eval/stage2/README.md` |
-| 対話の台本 | `eval/dialogue/README.md` |
-| 安全の不変条件 | `backend/tests/test_planning_invariants.py`（`pytest -m slow`） |
-
-## 配備と運用
-
-| 文書 | 内容 |
-|---|---|
-| `deploy/README.md` | 研究室の入口の後ろで公開する手順と、公開後の更新（`deploy/update.sh`） |
-| `deploy/qilin/README.md` | 2台目の AI サーバ（qilin）の設定 |
-| `docs/22_field_runbook.md` | 実地実験の当日の手順書（前日、受付、トラブル、終了） |
-| `docs/23_operations.md` | 音声入力と HTTPS、OSRM の詳細、管理画面とモデルの切り替え、nginx の見本、バックアップ、記録の書き出し、DB の確認 |
-
-## ドキュメント
-
-| 場所 | 内容 |
-|---|---|
-| `docs/00_design_overview.md` 〜 `docs/08_eval_report.md` | 質問応答の設計・要件・API（`04_api.md`）・LLM 選定（`05_llm.md`） |
-| `docs/09_…` 〜 `docs/20b_…` | 調査（検索、旅行 AI、嗜好学習、地図、自然公園） |
-| `docs/12_stage2_requirements.md`、`docs/21_stage2_design.md` | プラン提案の要件と設計 |
-| `docs/24_tech_audit.md` | 技術監査（2026-11-19）。課題の一覧、技術選定の見直し、判断待ちの変更 |
-| `docs/25_clean_code_survey.md` | コードの書き方のサーベイ（2026-12-06） |
-| `docs/26_data_dictionary.md` | 研究記録のデータ辞書（表・JSONB・イベント・書き出し） |
-| `docs/27_migration_rules.md` | 研究データを残す移行の運用規則 |
-| `docs/superpowers/specs/`、`docs/superpowers/plans/` | 機能ごとの設計書と実装計画 |
-| `chokai_knowledge/README.md` | ナレッジの構成と整備の経緯 |
-| `CHANGELOG.md` | 変更の記録 |
+起動のしかた、構成、運用の手順は [開発者向けの手引き](docs/development.md) にまとめています。
 
 ## データの出典
 
-場所検索のデータ（`chokai_knowledge/data/places_osm.json`）は [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) によるもので、[ODbL](https://opendatacommons.org/licenses/odbl/1-0/) に従います。鳥海国定公園周辺の抽出手順は `scripts/extract_osm_places.py`、検索用の別名は `chokai_knowledge/data/place_aliases.json` を参照してください。
+- 天気予報・警報：気象庁
+- 地図：国土地理院
+- 場所の検索と道のり：[OpenStreetMap contributors](https://www.openstreetmap.org/copyright)（[ODbL](https://opendatacommons.org/licenses/odbl/1-0/)）
