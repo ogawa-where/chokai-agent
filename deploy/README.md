@@ -108,7 +108,7 @@ sudo chown -R "$USER":"$USER" /var/www/chokai-agent
 | 音声認識（stt/） | `./deploy/update.sh stt` | 不要 |
 | nginx の設定（deploy/nginx/） | `./deploy/update.sh nginx` | 要 |
 | .env（ADMIN_PASSPHRASE 等） | `docker compose -f compose.yaml -f compose.prod.yaml up -d --no-deps backend` | 不要 |
-| モデルの切り替え | 管理画面（/admin）か README「管理画面とモデルの切り替え」。実験中は「くわしい」に固定 | 不要 |
+| モデルの切り替え | 管理画面（/admin）か `docs/development.md`「管理画面とモデルの切り替え」。実験中は「くわしい」に固定 | 不要 |
 
 - compose の中の frontend イメージも `up -d --build` で更新されるが、参加者が見るのは /var/www の方。**画面を変えたら必ず /var/www へコピーする**（コピーを忘れると API だけ新しくなる）。
 - `index.html` は `Cache-Control: no-store` で配っているので、コピーすれば次の読み込みから新しくなる。`assets/` はファイル名にハッシュが付くので古いキャッシュと衝突しない。
@@ -128,7 +128,7 @@ docker compose ps                                                           # �
 
 - 画面：`git checkout <前のコミット> -- frontend` → ビルド → コピー（または直前の `frontend/dist` を取っておく）。
 - backend：`git checkout <前のコミット>` → `docker compose -f compose.yaml -f compose.prod.yaml up -d --build --no-deps backend`。
-- データ：`make db-backup` / `make db-restore FILE=`（README）。
+- データ：`make db-backup` / `make db-restore FILE=`（`docs/development.md`）。
 
 ## C. 実験の当日
 
