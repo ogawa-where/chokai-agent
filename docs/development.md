@@ -1,0 +1,189 @@
+# 開発者向けの手引き
+
+開発・起動・運用の手順です。パスはリポジトリのルートからの表記です。システムの紹介は [README](../README.md) にあります。
+
+鳥海国定公園の日帰りプランを、会話で組むチャットアプリです。回答は `chokai_knowledge/` のナレッジに基づき、出典をつけます。
+好みを聞いてプラン（午前・昼・午後）に反映し、操作や返答から好みを学びます。日本語と英語に対応しています。
+
+商業化が進んでいない自然公園で「自分に合う体験に出会えない」ミスマッチを減らせるかを、汎用 LLM との比較で検証する研究用の試作です。
+LLM は vLLM でローカルに動かします。外に出る通信は気象庁の予報・警報と国土地理院の地図タイルだけです。
+
+## 構成
+
+`make up` で起動する compose のサービスは次のとおりです（`compose.yaml`）。
+
+| サービス | 役割 | ポート（ホスト側） |
+|---|---|---|
+| `vllm` | LLM（Qwen3.8-27B AWQ）。GPU を専有 | 127.0.0.1:8000 |
+| `vllm-fast` | 軽い LLM（Qwen3.5-9B）。profile `fast`、通常は起動しない | 8000（`vllm` と同じ。同時には動かさない） |
+| `model-switcher` | `vllm` と `vllm-fast` の切り替え。ポート公開なし | なし |
+| `postgres` | 会話・プラン・操作の記録・嗜好の保存 | 127.0.0.1:5433 |
+| `stt` | 音声入力の文字起こし（CPU） | なし |
+| `backend` | FastAPI。検索、計画エンジン、API | 127.0.0.1:8100 |
+| `osrm` / `osrm-foot` | 車・徒歩の道順 | 127.0.0.1:5000 / 5001 |
+| `frontend` | React をビルドして nginx で配る。API も中継する | 5173（HTTP）、5443（HTTPS、証明書があるときだけ） |
+
+ディレクトリ：
+
+| パス | 内容 |
+|---|---|
+| `backend/` | FastAPI のアプリ（`app/`）、テスト（`tests/`）、DB の移行（`alembic/`） |
+| `frontend/` | React + Vite の画面（`src/app/`）、nginx の設定 |
+| `chokai_knowledge/` | ナレッジ本文（01〜15編）と構造化データ（`data/`）、検証ツール（`tools/`） |
+| `eval/` | 評価の問題集と実行スクリプト |
+| `deploy/` | 公開用の nginx 設定、更新スクリプト、2台目の AI サーバの設定 |
+| `stt/` | 音声入力のサービス |
+| `model-switcher/` | モデル切り替えのサービス |
+| `scripts/` | 体験データの検査、OSM の抽出、画像の生成、開発用証明書の作成 |
+| `spike/` | 検索方式の比較実験 |
+| `docs/` | 設計・調査・手順書 |
+| `data/` | 実行時に作るデータ（`osrm/`、`certs/`）。git には入れない |
+
+## 前提
+
+- NVIDIA GPU（VRAM 24GB。RTX 3090 Ti で確認）、NVIDIA ドライバ、NVIDIA Container Toolkit
+- Docker Engine と Compose v2。docker を sudo なしで使えること
+  （`sudo usermod -aG docker $USER` のあと再ログイン、または `newgrp docker`）
+- テストをホストで回すなら、uv（Python 3.12）と Node.js
+
+## 起動
+
+モデルの重みはホストの HF キャッシュ（既定 `~/.cache/huggingface`、別の場所なら `make up HF_CACHE_DIR=...`）を共有します。
+backend と `stt` はキャッシュをオフラインで読むので、先に取得してください。
+
+```bash
+huggingface-cli download cyankiwi/Qwen3.8-27B-AWQ-INT4    # LLM
+huggingface-cli download cl-nagoya/ruri-v3-310m           # 埋め込み
+huggingface-cli download BAAI/bge-m3                      # 埋め込み
+huggingface-cli download Systran/faster-whisper-medium    # 音声入力
+```
+
+```bash
+make doctor         # docker 権限、GPU、モデルの取得、ポートの空きなどを診断する
+make osrm-build     # 道路網の取得と前処理（初回だけ。数分）
+make up             # ビルドして起動し、ヘルシーになるまで待つ
+```
+
+| | URL |
+|---|---|
+| 画面 | http://localhost:5173 |
+| API ヘルス | http://localhost:8100/health |
+| vLLM | http://localhost:8000/v1/models |
+
+停止は `make down`、ログは `make logs`（`make logs-vllm`、`make logs-backend`、`make logs-frontend`）です。
+
+はまりどころ：
+
+- ホストで vLLM や uvicorn を動かしたままだと 8000・8100・5173 が衝突します（`make doctor` が見つけます）。
+- `make osrm-build` より先に `make up` すると `osrm` が再起動を繰り返し、`make up` が失敗します。
+- `backend/.cache/`（検索インデックス）が無いと、初回の起動に約 18 分かかります。あれば約 10 秒です。
+- スマホの音声入力と現在地は HTTPS が要ります。LAN で試すには `make cert`（`docs/23_operations.md`）。
+
+## 開発
+
+ホストで backend と frontend を動かし、vLLM と postgres は compose のものを使うのが手軽です。
+
+```bash
+(cd backend && uv sync)                    # backend/.venv を作る
+(cd frontend && npm ci)
+docker compose up -d vllm postgres
+make dev-backend                           # http://localhost:8100（--reload）
+make dev-frontend                          # http://localhost:5173（API は 8100 へ中継）
+```
+
+`make dev-vllm` はホストに入れた vLLM（`llm/.venv-vllm`、リポジトリには含まれません）を使う場合だけ使います。
+
+テスト：
+
+```bash
+make test                                                   # backend と frontend の両方
+cd backend && HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 .venv/bin/pytest -q   # backend だけ（既定で slow を除く）
+cd frontend && npm run typecheck && npm test                # frontend だけ
+make check                                                  # 静的検査（ruff・typecheck・lint。テストは回さない）
+make check-db                                               # PostgreSQL の統合テスト（pytest -m db）を使い捨ての postgres:16 で流す（docker が要る。pull しない）
+```
+
+型検査は `cd backend && uvx basedpyright --pythonpath .venv/bin/python`（既存の違反は `backend/.basedpyright/baseline.json` に記録済みで、新しい違反だけが出ます）。
+
+`REQUIRE_DB=1` を指定すると、DB テストの `DATABASE_URL_TEST` 未設定・接続失敗を skip ではなく失敗にします。
+
+backend の `slow` はモデルのロードを伴うテスト、`db` は PostgreSQL を使うテスト（`DATABASE_URL_TEST` が無ければ skip）です（`backend/pyproject.toml`）。
+
+ナレッジ（`chokai_knowledge/`）を変えたとき：
+
+```bash
+make validate       # 構造化データをスキーマと参照で検証する
+make index          # 検索インデックスを GPU で作り直す（vLLM を一時停止。数分）
+```
+
+ブランチ：作業は `develop` に積み、リリースは `develop` から `main` へ PR を出します。
+
+## make ターゲット
+
+全部は `make` で出ます。`PROD=1` を付けると公開用の上書き（`compose.prod.yaml`）を重ねます。
+
+| ターゲット | 内容 |
+|---|---|
+| `make doctor` | 前提の診断（`PROD=1` で公開用の確認も） |
+| `make up` / `make down` / `make restart` | 起動・停止・再起動 |
+| `make logs` / `make ps` | ログの追尾、コンテナの状態 |
+| `make osrm-build` | 道路網の前処理（`PROFILE=car\|foot\|all`、`FORCE=1`） |
+| `make test` | backend と frontend のテスト |
+| `make validate` / `make index` | ナレッジの検証、検索インデックスの再構築 |
+| `make eval RUN=<名前>` | E2E 評価 |
+| `make db-shell` | postgres に psql で入る |
+| `make db-backup` / `make db-restore FILE=` | バックアップ、復元 |
+| `make export-experiment` | 実験の記録を CSV に書き出す |
+
+## 設定
+
+`.env.example` を `.env` にコピーして使います（`.env` はコミットしません）。compose が読みます。
+
+| 変数 | 内容 |
+|---|---|
+| `ADMIN_NAMES` | 管理者にする呼び名（カンマ区切り。既定 `haruka`） |
+| `ADMIN_PASSPHRASE` | 管理者のパスワード。空または旧例示値なら管理画面は無効。使うなら自分で長い値を入れる |
+| `HF_CACHE_DIR` | HF キャッシュの場所（既定 `~/.cache/huggingface`） |
+| `VLLM_EXTRA_BASE_URLS` | 2台目以降の vLLM（カンマ区切り。空なら1台） |
+| `STT_MODEL` | 音声入力のモデル（既定 `Systran/faster-whisper-medium`） |
+
+そのほかの backend の設定は `compose.yaml` の `backend.environment` と `backend/app/core/settings.py` にあります。
+公開時は `compose.prod.yaml`（`make up PROD=1`）が `COOKIE_SECURE=true` を設定します。
+
+## 評価
+
+| 評価 | 場所 |
+|---|---|
+| 質問応答の E2E 評価（`make eval RUN=<名前>`） | `eval/e2e_runner.py`、結果は `eval/e2e_results/` |
+| 獅子ヶ鼻湿原の問題集 | `eval/README.md`、`eval/shishigahana_qa.jsonl` |
+| プラン提案（条件の取り出し・判定規則・データ監査） | `eval/stage2/README.md` |
+| 対話の台本 | `eval/dialogue/README.md` |
+| 安全の不変条件 | `backend/tests/test_planning_invariants.py`（`pytest -m slow`） |
+
+## 配備と運用
+
+| 文書 | 内容 |
+|---|---|
+| `deploy/README.md` | 研究室の入口の後ろで公開する手順と、公開後の更新（`deploy/update.sh`） |
+| `deploy/qilin/README.md` | 2台目の AI サーバ（qilin）の設定 |
+| `docs/22_field_runbook.md` | 実地実験の当日の手順書（前日、受付、トラブル、終了） |
+| `docs/23_operations.md` | 音声入力と HTTPS、OSRM の詳細、管理画面とモデルの切り替え、nginx の見本、バックアップ、記録の書き出し、DB の確認 |
+
+## ドキュメント
+
+| 場所 | 内容 |
+|---|---|
+| `docs/00_design_overview.md` 〜 `docs/08_eval_report.md` | 質問応答の設計・要件・API（`04_api.md`）・LLM 選定（`05_llm.md`） |
+| `docs/09_…` 〜 `docs/20b_…` | 調査（検索、旅行 AI、嗜好学習、地図、自然公園） |
+| `docs/12_stage2_requirements.md`、`docs/21_stage2_design.md` | プラン提案の要件と設計 |
+| `docs/24_tech_audit.md` | 技術監査（2026-11-19）。課題の一覧、技術選定の見直し、判断待ちの変更 |
+| `docs/25_clean_code_survey.md` | コードの書き方のサーベイ（2026-12-06） |
+| `docs/26_data_dictionary.md` | 研究記録のデータ辞書（表・JSONB・イベント・書き出し） |
+| `docs/27_migration_rules.md` | 研究データを残す移行の運用規則 |
+| `docs/superpowers/specs/`、`docs/superpowers/plans/` | 機能ごとの設計書と実装計画 |
+| `chokai_knowledge/README.md` | ナレッジの構成と整備の経緯 |
+| `CHANGELOG.md` | 変更の記録 |
+
+## データの出典
+
+場所検索のデータ（`chokai_knowledge/data/places_osm.json`）は [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) によるもので、[ODbL](https://opendatacommons.org/licenses/odbl/1-0/) に従います。鳥海国定公園周辺の抽出手順は `scripts/extract_osm_places.py`、検索用の別名は `chokai_knowledge/data/place_aliases.json` を参照してください。
