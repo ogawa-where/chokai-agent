@@ -12,9 +12,10 @@ from pathlib import Path
 
 import pytest
 
+from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
-from app.crud.activity_store import get_planning_data
 from app.schemas.knowledge import SearchResult
+from app.schemas.plan import PlanPayload
 from app.usecases.answer_check import (
     ASSERTION_EXEMPT,
     ASSERTION_PATTERNS,
@@ -26,13 +27,15 @@ from app.usecases.answer_check import (
     out_of_scope_terms,
     repair_deterministic,
 )
-from app.usecases.chat_turn import NO_GROUNDED_ANSWER, asks_fact_beyond_plan, repair_turn_answer
-from app.schemas.plan import PlanPayload
-from app.usecases.plan_day import PlanTurn, plan_answer_text
-from app.usecases.planning.engine import plan
+from app.usecases.chat_turn.answer_repair import repair_turn_answer
+from app.usecases.chat_turn.events import NO_GROUNDED_ANSWER
+from app.usecases.planning.core.turn_args import PlanTurn
+from app.usecases.planning.read.request_kind import asks_fact_beyond_plan
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.write.answer_text import plan_answer_text
 from app.usecases.tools import ToolContext, focus_terms, promote_covering_hit, use_tool_context
+from tests.chat_fakes import ScriptedChatModel, collect, kinds, only
 from tests.planning_fakes import NOW, fair, state
-from tests.test_chat_turn import ScriptedChatModel, collect, kinds, only
 from tests.test_tools import FakeStore, hit, run_search
 
 DAY = date(2026, 10, 18)
@@ -404,7 +407,7 @@ def test_fact_question_rule():
 
 def test_strip_plan_narration_keeps_english_fact_sentences_and_japanese_is_unchanged():
     """FACT_WORDS に英語の語が増えても日本語の整形は同じ。英語の事実の文は残る（設計書 2026-10-18 §4.3）。"""
-    from app.usecases.chat_turn import strip_plan_narration
+    from app.usecases.chat_turn.answer_repair import strip_plan_narration
 
     ja = ("10月18日のプランを組みました。カードの注意をご確認ください。"
           "獅子ヶ鼻湿原の駐車場は100台（無料）と記載されています。午前は滝を見ます。")
@@ -625,7 +628,7 @@ def test_second_declaration_with_a_guess_is_dropped_not_repeated(groups):
 
 
 def test_dedupe_repeated_answer():
-    from app.usecases.chat_turn import dedupe_repeated_answer
+    from app.usecases.chat_turn.answer_repair import dedupe_repeated_answer
 
     a = "万助小屋の定員は約30名と記載されています（出典: 05_歴史文化観光.md > 山小屋）。"
     assert dedupe_repeated_answer(a + "\n\n" + a) == a
@@ -636,7 +639,7 @@ def test_dedupe_repeated_answer():
 
 # --- 位置の関係の言い方（「管理棟付近の」）-------------------------------------------
 
-from app.usecases.answer_check import drop_relation_phrase, relation_violations  # noqa: E402
+from app.usecases.answer_check import drop_relation_phrase, relation_violations
 
 FACILITY_TEXT = json.dumps({"hits": [
     {"doc": "04_主要景勝地.md", "heading_path": ["獅子ヶ鼻湿原", "現地の設備"],
@@ -735,7 +738,7 @@ async def test_relation_never_drops_the_whole_sentence(data, groups):
 
 # --- 出典の接地（46問 H02: 10編の本文の「正本は 05_歴史文化観光.md」を出典のように書き写した）------
 
-from app.usecases.answer_check import citation_violations, doc_mentions, fix_citations, retrieved_sources  # noqa: E402
+from app.usecases.answer_check import citation_violations, doc_mentions, fix_citations, retrieved_sources
 
 H02_TOOLS = [json.dumps({"hits": [
     {"doc": "10_事業者ガイド受入体制.md", "heading_path": ["3. 拠点施設"],
@@ -878,7 +881,7 @@ async def test_j1_place_answer_keeps_body(data, text, query):
     ('Sources: 04_landmarks.md', 'I could not confirm this in the available materials.'),
 ])
 async def test_citation_only_repair_returns_nonempty_fallback(data, text, empty):
-    from app.usecases.chat_turn import _repair_turn_answer
+    from app.usecases.chat_turn.answer_repair import _repair_turn_answer
     # A citation-only response also needs a body when no factual violation is found.
     result = await _repair_turn_answer(text, TurnSources(), data=data, empty_text=empty)
     assert result is not None and result[0] == empty
@@ -890,9 +893,10 @@ async def test_citation_only_repair_returns_nonempty_fallback(data, text, empty)
 ])
 async def test_name_repair_restores_body_instead_of_only_citation(data, monkeypatch, body, citation):
     from app.usecases import chat_turn
-    monkeypatch.setattr(chat_turn, 'fix_citations', lambda text, tools: (text, []))
+    from app.usecases.chat_turn import answer_repair
+    monkeypatch.setattr(answer_repair, 'fix_citations', lambda text, tools: (text, []))
     original = body + '\n' + citation
-    result = await chat_turn._repair_turn_answer(original, TurnSources(), data=data)
+    result = await answer_repair._repair_turn_answer(original, TurnSources(), data=data)
     assert result is not None and result[0] == original
     assert result[1] == ['name']
 
@@ -901,6 +905,7 @@ async def test_name_repair_restores_body_instead_of_only_citation(data, monkeypa
 
 def _names(text, data, groups, user="おすすめのランチってどこ？"):
     from dataclasses import replace
+
     from app.usecases.answer_check import check_turn_answer, known_place_names
     s = replace(src(user=user), name_text=known_place_names(data))
     return [v for v in check_turn_answer(text, s, name_groups=groups).violations if v.kind == "name"]

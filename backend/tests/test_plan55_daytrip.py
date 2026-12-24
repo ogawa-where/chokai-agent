@@ -1,10 +1,10 @@
 """計画55：条件なしの企画依頼も日帰りの聞き取りへ。"""
 import pytest
 
-from app.usecases.pending_reply import plan_intent, pending_plan_allowed
-from app.usecases.plan_day import wants_plan_first
-from app.usecases.small_talk import small_talk_kind
 from app.usecases.conversation_memory import drop_scope_intake
+from app.usecases.pending_reply import pending_plan_allowed, plan_intent
+from app.usecases.planning.read.request_kind import wants_plan_first
+from app.usecases.small_talk import small_talk_kind
 from tests.test_plan54_pending import _graph_tools, card
 
 REQUESTS = [
@@ -68,7 +68,7 @@ def test_scope_intake_keeps_other_sentences():
 async def test_scope_guard_replaces_saved_answer(lang, text):
     from app.core.settings import Settings
     from app.usecases.chat_turn import stream_chat_turn
-    from tests.test_chat_turn import ScriptedChatModel
+    from tests.chat_fakes import ScriptedChatModel
     model = ScriptedChatModel(script=[{'tool_calls': [{'name': 'scope_note', 'args': {}}]}, {'content': text}])
     events = [e async for e in stream_chat_turn(
         [{'role': 'user', 'content': '相談があります' if lang == 'ja' else 'I need some advice'}],
@@ -81,8 +81,9 @@ async def test_scope_guard_replaces_saved_answer(lang, text):
 @pytest.mark.parametrize('text,lang', [('明日、宿泊、一人、自然観察', 'ja'),
                                       ('Tomorrow, overnight, alone, nature observation.', 'en')])
 async def test_conversation532_overnight_uses_existing_hint(text, lang):
-    from app.usecases.plan_day import PlanTurn, PlanDayArgs, run_plan_day
     from app.usecases.i18n import t as tr
+    from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+    from app.usecases.planning.run.run_plan_day import run_plan_day
     from tests.planning_fakes import NOW, fair
     turn = PlanTurn(user_text=text, now=NOW, weather=fair(NOW.date()), lang=lang)
     payload = await run_plan_day(PlanDayArgs(), turn)

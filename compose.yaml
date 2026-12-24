@@ -198,7 +198,7 @@ services:
       - ./chokai_knowledge:/knowledge:ro
       # ホストで構築済みのインデックスキャッシュを再利用する（初回も約10秒で起動）。
       # フィンガープリントは「コーパス本文＋チャンク/モデル設定」から作るので
-      # （backend/app/crud/knowledge_store.py _fingerprint）、パスが変わっても効く
+      # （backend/app/catalog/knowledge_store.py _fingerprint）、パスが変わっても効く
       - ./backend/.cache:/app/.cache
       # ruri-v3-310m / bge-m3 の重み。読み取り専用＋オフラインで参照する
       - ${HF_CACHE_DIR:-/home/haruka/.cache/huggingface}:/hf-cache:ro

@@ -32,15 +32,16 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "backend"))
 sys.path.insert(0, str(REPO / "backend" / "tests"))
 
-from app.crud.activity_store import get_planning_data  # noqa: E402
-from app.schemas.plan import Interest, PlanAction, PlanState  # noqa: E402
-from app.usecases.planning import assemble as asm  # noqa: E402
-from app.usecases.planning import preferences as prefs  # noqa: E402
-from app.usecases.planning import scoring  # noqa: E402
-from app.usecases.planning.context import EFFORT_CAPS, PlanContext  # noqa: E402
-from app.usecases.planning.engine import plan  # noqa: E402
-from app.usecases.planning.gates import evaluate  # noqa: E402
-from planning_fakes import NOW, fair, rain  # noqa: E402
+from planning_fakes import NOW, fair, rain
+
+from app.catalog.activity_store import get_planning_data
+from app.schemas.plan import Interest, PlanAction, PlanState
+from app.usecases.planning.apply import preferences as prefs
+from app.usecases.planning.core import assemble as asm
+from app.usecases.planning.core import scoring
+from app.usecases.planning.core.gates import evaluate
+from app.usecases.planning.core.plan_context import PlanContext
+from app.usecases.planning.run.engine import plan
 
 TAGS = ("mountain", "wetland_forest", "water", "faith_history", "food", "onsen", "snow", "drive_cycle")
 CAP = 10
@@ -64,7 +65,7 @@ class Persona:
     picky: int = 0  # >0: 好みの関心の体験でも、picky 件に1件は個別に要らない（「興味がない」で外す）
 
 
-def _picky_bad(p: "Persona", aid: str) -> bool:
+def _picky_bad(p: Persona, aid: str) -> bool:
     """好きな関心の中でも、この体験は要らない（体験単位の好み。タグ単位ではない）。"""
     if not p.picky:
         return False

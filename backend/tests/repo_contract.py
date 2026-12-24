@@ -9,10 +9,12 @@ from __future__ import annotations
 import datetime as dt
 
 import pytest
+from sqlalchemy.exc import IntegrityError
 
-from app.crud.repos import Repos
+from app.crud.repos import DuplicateTurn, Repos
+from app.usecases.event_log import add_event_quietly
 
-T0 = dt.datetime(2026, 10, 17, 9, 0, tzinfo=dt.timezone.utc)
+T0 = dt.datetime(2026, 10, 17, 9, 0, tzinfo=dt.UTC)
 MISSING = 10**9  # どの実装でも使われない id
 
 
@@ -63,7 +65,7 @@ async def conversations_and_messages(r: Repos) -> None:
     assert c1.started_at == c1.last_at and c1.title == "一つ目"
     assert (await r.get_conversation(c1.id)) == c1
     assert await r.get_conversation(MISSING) is None
-    later = dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=1)
+    later = dt.datetime.now(dt.UTC) + dt.timedelta(days=1)
     await r.touch_conversation(c1.id, later)
     assert (await r.get_conversation(c1.id)).last_at == later
     assert (await r.latest_conversation(u.id)).id == c1.id
@@ -86,15 +88,13 @@ async def conversations_and_messages(r: Repos) -> None:
     assert (await r.list_messages(c1.id))[1].meta == {"k": 1}
 
 
-async def set_conversation_title(r: Repos) -> None:
+async def update_conversation_title_keeps_times(r: Repos) -> None:
     user = await r.create_user("title", "A", "ja")
     conv = await r.create_conversation(user.id, "新しい相談")
-    await r.set_conversation_title(conv.id, "最初の発話")
+    await r.update_conversation(conv.id, title="最初の発話")
     updated = await r.get_conversation(conv.id)
-    assert updated.title == "最初の発話"
+    assert updated.title == "最初の発話" and updated.title_source == conv.title_source
     assert updated.started_at == conv.started_at and updated.last_at == conv.last_at
-    with pytest.raises(KeyError):
-        await r.set_conversation_title(MISSING, "存在しない")
 
 
 async def list_conversation_items(r: Repos) -> None:
@@ -213,7 +213,7 @@ async def export_listing(r: Repos) -> None:
     await r.add_event(a.id, conv.id, "remove", {"snapshot_id": s2.id})
     await r.add_event(b.id, None, "route", {})
     saved = await r.save_plan(a.id, conv.id, s2.id, "title", "h1")
-    await r.delete_saved(saved.id, dt.datetime.now(dt.timezone.utc))
+    await r.delete_saved(saved.id, dt.datetime.now(dt.UTC))
 
     users = await r.list_users(None, None, None)
     assert [u.login_id for u in users][-2:] == ["EXPA0001", "EXPB0002"]
@@ -313,7 +313,7 @@ async def admin_roles_settings_and_activity(r: Repos) -> None:
     conv = await r.create_conversation(a.id, "発話あり")
     await r.create_conversation(a.id, "空の会話")
     await r.add_message(conv.id, "user", "こんにちは", {})
-    later = dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=1)
+    later = dt.datetime.now(dt.UTC) + dt.timedelta(days=1)
     await r.touch_conversation(conv.id, later)
     rows = await r.list_admin_users()
     assert [row.id for row in rows] == [b.id, a.id]
@@ -354,8 +354,248 @@ async def conversation_titles_and_deletion(r: Repos) -> None:
     assert {s.id for s in await r.list_user_snapshots(user.id)} == {snap.id, deleted_snap.id}
 
 
+async def duplicate_turn_is_rejected(r: Repos) -> None:
+    u = await r.create_user("turn-contract", "A", "ja")
+    c = await r.create_conversation(u.id, "turn")
+    meta = {"client_turn_id": "same", "turn_scope": f"{u.id}:new"}
+    await r.add_message(c.id, "user", "hello", meta)
+    with pytest.raises(DuplicateTurn):
+        await r.add_message(c.id, "user", "hello", meta)
+    assert len(await r.list_messages(c.id)) == 1
+    # 失敗のあとも続けて使える。turn_scope の無い発話、assistant の発話、別の client_turn_id は対象外
+    await r.add_message(c.id, "user", "legacy", {"client_turn_id": "same"})
+    await r.add_message(c.id, "user", "legacy", {"client_turn_id": "same"})
+    await r.add_message(c.id, "assistant", "answer", meta)
+    await r.add_message(c.id, "user", "other", {**meta, "client_turn_id": "other"})
+    assert len(await r.list_messages(c.id)) == 5
+
+
+async def sent_turn_lookup_matches_the_unique_index(r: Repos) -> None:
+    """find_sent_turn は索引と同じ条件：user の発話で turn_scope・client_turn_id が両方一致するものだけ（旧い行は対象外）。"""
+    u = await r.create_user("sent01", "A", "ja")
+    c = await r.create_conversation(u.id, "t")
+    await r.add_message(c.id, "user", "old", {"client_turn_id": "t1"})
+    await r.add_message(c.id, "assistant", "a", {"client_turn_id": "t1", "turn_scope": "s"})
+    assert await r.find_sent_turn("s", "t1") is None
+    sent = await r.add_message(c.id, "user", "new", {"client_turn_id": "t1", "turn_scope": "s"})
+    assert await r.find_sent_turn("s", "t1") == sent
+    assert await r.find_sent_turn("other", "t1") is None
+    assert await r.find_sent_turn("s", "t2") is None
+    assert (await r.find_message_by_client_turn_id(u.id, "t1")).content == "old"  # 取消の検索は旧い行も引く
+
+
+async def missing_references_are_rejected(r: Repos) -> None:
+    """参照先（利用者・会話・スナップショット）の無い id は、どの実装でも IntegrityError で失敗する。"""
+    u = await r.create_user("fk01", "A", "ja")
+    c = await r.create_conversation(u.id, "t")
+    snap = await r.add_snapshot(c.id, {}, {}, None, "chat", None)
+    with pytest.raises(IntegrityError):
+        await r.create_conversation(MISSING, "t")
+    with pytest.raises(IntegrityError):
+        await r.create_session("fk-tok", MISSING, T0)
+    with pytest.raises(IntegrityError):
+        await r.set_preferences(MISSING, {"x": 1})
+    with pytest.raises(IntegrityError):
+        await r.add_message(MISSING, "user", "x", {})
+    with pytest.raises(IntegrityError):
+        await r.add_snapshot(MISSING, {}, {}, None, "chat", None)
+    with pytest.raises(IntegrityError):
+        await r.add_snapshot(c.id, {}, {}, None, "undo", MISSING)
+    with pytest.raises(IntegrityError):
+        await r.save_plan(MISSING, c.id, snap.id, "t", "h")
+    with pytest.raises(IntegrityError):
+        await r.save_plan(u.id, MISSING, snap.id, "t", "h")
+    with pytest.raises(IntegrityError):
+        await r.save_plan(u.id, c.id, MISSING, "t", "h")
+    with pytest.raises(IntegrityError):
+        await r.add_event(MISSING, None, "x", {})
+    with pytest.raises(IntegrityError):
+        await r.add_event(u.id, MISSING, "x", {})
+    await r.add_event(u.id, None, "x", {})  # 会話の無いイベントは許す
+    # 失敗した書き込みは何も残さず、続けて使える
+    assert await r.get_preferences(MISSING) is None
+    assert await r.list_messages(c.id) == []
+    assert [s.seq for s in await r.list_snapshots(c.id)] == [1]
+    assert await r.list_user_saved(u.id) == []
+    assert [e.kind for e in await r.list_events(u.id)] == ["x"]
+
+
+async def duplicate_session_token_is_rejected(r: Repos) -> None:
+    u = await r.create_user("tok01", "A", "ja")
+    first = await r.create_session("same-token", u.id, T0)
+    with pytest.raises(IntegrityError):
+        await r.create_session("same-token", u.id, T0 + dt.timedelta(days=1), True)
+    assert await r.get_session("same-token") == first  # 先の行は変わらない
+
+
+async def update_conversation_of_missing_id_does_nothing(r: Repos) -> None:
+    """無い会話・削除済みの会話・expected_source に合わない会話への update_conversation は、黙って何もしない。"""
+    await r.update_conversation(MISSING, title="x")
+    u = await r.create_user("upd01", "A", "ja")
+    c = await r.create_conversation(u.id, "元の題")
+    await r.update_conversation(c.id, title="新しい題", expected_source=("manual",))
+    assert (await r.get_conversation(c.id)).title == "元の題"
+    await r.update_conversation(c.id, title="新しい題", expected_source=("temporary",))
+    assert (await r.get_conversation(c.id)).title == "新しい題"
+    await r.update_conversation(c.id, deleted_at=T0)
+    await r.update_conversation(c.id, title="削除後")
+    assert (await r.get_conversation(c.id)).title == "新しい題"
+
+
+async def client_turn_id_is_compared_as_text(r: Repos) -> None:
+    """meta の client_turn_id は PostgreSQL の meta->>'client_turn_id' と同じく文字列で比べる（数値の 5 は "5"）。"""
+    u = await r.create_user("txt01", "A", "ja")
+    c = await r.create_conversation(u.id, "t")
+    m = await r.add_message(c.id, "user", "x", {"client_turn_id": 5})
+    assert (await r.find_message_by_client_turn_id(u.id, "5")) == m
+    assert await r.find_message_by_client_turn_id(u.id, "6") is None
+    await r.add_message(c.id, "user", "y", {"client_turn_id": None})
+    assert await r.find_message_by_client_turn_id(u.id, "None") is None
+    assert await r.find_message_by_client_turn_id(u.id, "null") is None
+
+
+async def transaction_commits_all_writes(r: Repos) -> None:
+    u = await r.create_user("tx01", "A", "ja")
+    c = await r.create_conversation(u.id, "t")
+    async with r.transaction() as tx:
+        snap = await tx.add_snapshot(c.id, {"status": "ok"}, {}, None, "chat", None)
+        await tx.set_preferences(u.id, {"x": 1})
+        await tx.add_event(u.id, c.id, "plan", {"snapshot_id": snap.id})
+        # ブロックの中では、自分の書き込みが tx から読める
+        assert (await tx.latest_snapshot(c.id)) == snap
+    assert [s.id for s in await r.list_snapshots(c.id)] == [snap.id]
+    assert await r.get_preferences(u.id) == {"x": 1}
+    assert [e.kind for e in await r.list_events(u.id)] == ["plan"]
+
+
+async def transaction_rolls_back_all_writes_on_error(r: Repos) -> None:
+    u = await r.create_user("tx02", "A", "ja")
+    c = await r.create_conversation(u.id, "t")
+    await r.set_preferences(u.id, {"x": 0})
+    with pytest.raises(RuntimeError, match="途中で失敗"):
+        async with r.transaction() as tx:
+            await tx.add_snapshot(c.id, {"status": "ok"}, {}, None, "chat", None)
+            await tx.set_preferences(u.id, {"x": 1})
+            await tx.add_message(c.id, "user", "x", {})
+            await tx.add_event(u.id, c.id, "plan", {})
+            raise RuntimeError("途中で失敗")
+    # 中の書き込みは 1 つも残らない（履歴だけ入って嗜好が古い、という状態にならない）
+    assert await r.list_snapshots(c.id) == []
+    assert await r.get_preferences(u.id) == {"x": 0}
+    assert await r.list_messages(c.id) == []
+    assert await r.list_events(u.id) == []
+    # 失敗のあとも続けて使える（seq は 1 から）
+    assert (await r.add_snapshot(c.id, {}, {}, None, "chat", None)).seq == 1
+
+
+async def transaction_joins_message_delete_and_event(r: Repos) -> None:
+    """取り消し（発話の削除と turn_cancelled の記録）は 1 つのトランザクション：失敗すれば発話も戻る。"""
+    u = await r.create_user("tx05", "A", "ja")
+    c = await r.create_conversation(u.id, "t")
+    m = await r.add_message(c.id, "user", "x", {})
+    with pytest.raises(RuntimeError, match="途中で失敗"):
+        async with r.transaction() as tx:
+            assert await tx.delete_unanswered_user_message(c.id, m.id)
+            await tx.add_event(u.id, c.id, "turn_cancelled", {"deleted": True})
+            raise RuntimeError("途中で失敗")
+    assert [x.id for x in await r.list_messages(c.id)] == [m.id]
+    assert await r.list_events(u.id) == []
+    async with r.transaction() as tx:
+        assert await tx.delete_unanswered_user_message(c.id, m.id)
+        await tx.add_event(u.id, c.id, "turn_cancelled", {"deleted": True})
+    assert await r.list_messages(c.id) == []
+    assert [e.kind for e in await r.list_events(u.id)] == ["turn_cancelled"]
+
+
+async def lock_preferences_is_harmless_inside_and_outside_a_transaction(r: Repos) -> None:
+    u = await r.create_user("lock02", "A", "ja")
+    await r.lock_preferences(u.id)
+    await r.lock_preferences(MISSING)
+    async with r.transaction() as tx:
+        await tx.lock_preferences(u.id)
+        await tx.set_preferences(u.id, {"learned": {"a": True}})
+    assert await r.get_preferences(u.id) == {"learned": {"a": True}}
+
+
+async def lock_conversation_is_harmless_inside_and_outside_a_transaction(r: Repos) -> None:
+    u = await r.create_user("lock01", "A", "ja")
+    c = await r.create_conversation(u.id, "t")
+    await r.lock_conversation(c.id)
+    await r.lock_conversation(MISSING)
+    async with r.transaction() as tx:
+        await tx.lock_conversation(c.id)
+        await tx.add_snapshot(c.id, {"status": "ok"}, {}, None, "chat", None)
+    assert len(await r.list_snapshots(c.id)) == 1
+
+
+async def transaction_survives_a_failed_quiet_write(r: Repos) -> None:
+    """add_event_quietly が握った失敗は、その 1 回の書き込みだけが取り消され、トランザクションは続く。"""
+    import logging
+
+    u = await r.create_user("tx03", "A", "ja")
+    c = await r.create_conversation(u.id, "t")
+    async with r.transaction() as tx:
+        await tx.add_snapshot(c.id, {"status": "ok"}, {}, None, "chat", None)
+        await add_event_quietly(tx, logging.getLogger(__name__), "握った: %s", MISSING, c.id, "bad", {})  # 外部キー違反
+        await tx.set_preferences(u.id, {"x": 1})
+        await add_event_quietly(tx, logging.getLogger(__name__), "握った: %s", u.id, c.id, "good", {})
+    assert len(await r.list_snapshots(c.id)) == 1
+    assert await r.get_preferences(u.id) == {"x": 1}
+    assert [e.kind for e in await r.list_events(u.id)] == ["good"]
+
+
+async def transaction_can_be_nested(r: Repos) -> None:
+    u = await r.create_user("tx04", "A", "ja")
+    async with r.transaction() as outer:
+        await outer.set_preferences(u.id, {"x": 1})
+        with pytest.raises(RuntimeError):
+            async with outer.transaction() as inner:
+                await inner.set_preferences(u.id, {"x": 2})
+                raise RuntimeError("内側だけ失敗")
+        assert await outer.get_preferences(u.id) == {"x": 1}  # 内側の分だけ戻る
+    assert await r.get_preferences(u.id) == {"x": 1}
+
+
+async def check_constraints_are_enforced(r: Repos) -> None:
+    """models.py の CHECK 制約（users.role・messages.role・conversations.title_source・plan_snapshots.trigger/proposal_no）。"""
+    u = await r.create_user("chk01", "A", "ja")
+    c = await r.create_conversation(u.id, "t")
+    with pytest.raises(IntegrityError, match="ck_users_role_valid"):
+        await r.set_user_role(u.id, "guest")  # type: ignore[arg-type]
+    with pytest.raises(IntegrityError, match="ck_messages_role_valid"):
+        await r.add_message(c.id, "system", "x", {})
+    with pytest.raises(IntegrityError, match="ck_conversations_title_source_valid"):
+        await r.update_conversation(c.id, title_source="bogus")
+    with pytest.raises(IntegrityError, match="ck_plan_snapshots_trigger_valid"):
+        await r.add_snapshot(c.id, {}, {}, None, "bogus", None)
+    with pytest.raises(IntegrityError, match="ck_plan_snapshots_proposal_no_positive"):
+        await r.add_snapshot(c.id, {"proposal_no": 0}, {}, None, "chat", None)
+    # 失敗のあとも続けて使える。違反した書き込みは何も残さない。条件に合わず更新されない行は検査されない
+    assert (await r.get_user(u.id)).role == "member"
+    assert await r.list_messages(c.id) == [] and await r.list_snapshots(c.id) == []
+    assert (await r.get_conversation(c.id)).title_source == "temporary"
+    await r.update_conversation(c.id, title_source="bogus", expected_source=("manual",))  # 当たらない更新
+    await r.update_conversation(MISSING, title_source="bogus")  # 無い会話
+    await r.set_user_role(u.id, "admin")
+    await r.add_message(c.id, "assistant", "x", {})
+    await r.add_snapshot(c.id, {"proposal_no": 2}, {}, None, "undo", None)
+
 
 CONTRACT = [
+    sent_turn_lookup_matches_the_unique_index,
+    check_constraints_are_enforced,
+    transaction_commits_all_writes,
+    transaction_rolls_back_all_writes_on_error,
+    transaction_survives_a_failed_quiet_write,
+    transaction_can_be_nested,
+    lock_conversation_is_harmless_inside_and_outside_a_transaction,
+    lock_preferences_is_harmless_inside_and_outside_a_transaction,
+    transaction_joins_message_delete_and_event,
+    missing_references_are_rejected,
+    duplicate_session_token_is_rejected,
+    update_conversation_of_missing_id_does_nothing,
+    client_turn_id_is_compared_as_text,
+    duplicate_turn_is_rejected,
     conversation_titles_and_deletion,
     admin_roles_settings_and_activity,
     client_turn_lookup_is_owned_and_cross_conversation,
@@ -363,7 +603,7 @@ CONTRACT = [
     duplicate_login_is_rejected,
     preferences_roundtrip,
     conversations_and_messages,
-    set_conversation_title,
+    update_conversation_title_keeps_times,
     list_conversation_items,
     snapshots_seq_and_latest,
     saved_plans_and_events,

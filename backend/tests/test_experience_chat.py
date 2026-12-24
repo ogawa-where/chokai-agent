@@ -4,10 +4,10 @@ from datetime import date, datetime
 import pytest
 
 from app.schemas.plan import PlanState
-from app.usecases.plan_day import PlanTurn
-from app.usecases.planning.dates import JST
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.turn_args import PlanTurn
+from tests.chat_fakes import ANSWER, SEARCH_STEP, ScriptedChatModel, collect, only, store
 from tests.planning_fakes import fair
-from tests.test_chat_turn import ANSWER, SEARCH_STEP, ScriptedChatModel, collect, only, store  # noqa: F401
 from tests.test_experience_step import run_sync_payload
 
 NOW = datetime(2026,10,24,20,tzinfo=JST)
@@ -53,13 +53,13 @@ async def test_chat_emits_experience_question_and_then_warm_reply(store):
 @pytest.mark.asyncio
 async def test_more_experiences_never_calls_llm(store):
     from app.schemas.plan import PlanPayload
-    from tests.test_experience_step import liked, decision, D
-    from app.usecases.planning.preferences import _push_history
+    from app.usecases.planning.apply.preferences import push_history
+    from tests.test_experience_step import D, decision, liked
     st = liked('water')
     st.intake = True
     st.asked = ['values','experience']
     d = decision(st)
-    _push_history(st,'experience','options',None,','.join(d.option_ids))
+    push_history(st,'experience','options',None,','.join(d.option_ids))
     p = PlanPayload(status='need_experience',plan_state=st,question=d.question)
     seen = set(d.option_ids)
     for message in ('他にないですか？', 'ほかには？'):

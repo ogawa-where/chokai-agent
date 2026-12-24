@@ -9,19 +9,19 @@ from datetime import date as Date
 from datetime import datetime
 
 import pytest
-
-from app.crud.activity_store import get_planning_data
-from app.schemas.plan import PlanAction
-from app.usecases.planning.assemble import Assembled, Item
-from app.usecases.planning.context import PlanContext
-from app.usecases.planning.dates import JST, parse_time_text, sun_times
-from app.usecases.planning.dates import NOW as NOW_MARK
-from app.usecases.planning.engine import plan
-from app.usecases.planning.preferences import ActionError, ActionResult, _set_condition
-from app.usecases.planning.render import assumptions
-from app.usecases.planning.verify import verify_payload, verify_plan
 from planning_fakes import NOW, fair, state
 from test_planning_invariants import _Plan
+
+from app.catalog.activity_store import get_planning_data
+from app.schemas.plan import PlanAction
+from app.usecases.planning.apply.preferences import ActionError, ActionResult, set_condition
+from app.usecases.planning.core.assemble import Assembled, Item
+from app.usecases.planning.core.dates import JST, parse_time_text, sun_times
+from app.usecases.planning.core.dates import NOW as NOW_MARK
+from app.usecases.planning.core.plan_context import PlanContext
+from app.usecases.planning.core.verify import verify_payload, verify_plan
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.write.render import assumptions
 
 DAY = Date(2026, 10, 18)  # 日の入り 16:58（10月中旬。17:00 より早いので終了の上限は日の入り）
 SUNSET = sun_times(DAY).sunset
@@ -123,7 +123,7 @@ def test_no_now_note_when_start_is_after_now():
 def test_focus2_end_after_sunset_is_capped():
     """「夕方まで」が 18:00 に解けても、終了は日の入り（16:58。10月中旬）。"""
     st = state(DAY)
-    res = _set_condition(st, ActionResult(state=st), "end_time", "18:00", NOW.date())
+    res = set_condition(st, ActionResult(state=st), "end_time", "18:00", NOW.date())
     assert st.conditions.end_time.value == SUNSET
     assert st.conditions.end_time.status == "confirmed"
     assert res.change_note == f"終了を{SUNSET_HM}（日の入り）にしました"
@@ -194,7 +194,7 @@ def test_verify_has_no_end_before_13_violation():
 
 def _set(key, value, day=DAY):
     st = state(day)
-    res = _set_condition(st, ActionResult(state=st), key, value, NOW.date())
+    res = set_condition(st, ActionResult(state=st), key, value, NOW.date())
     return st, res
 
 
@@ -486,7 +486,7 @@ def test_time_chip_sets_a_confirmed_start():
 
 
 def test_time_chip_in_apply_action_and_bad_ids():
-    from app.usecases.planning.preferences import apply_action
+    from app.usecases.planning.apply.preferences import apply_action
 
     data = get_planning_data()
     kw = {"today": T_DAY, "data": data, "current_area": None, "current_slots": {}}
@@ -516,7 +516,7 @@ def test_apply_plan_action_resolves_time_now(monkeypatch):
 
     from app.crud.repos_memory import MemoryRepos
     from app.schemas.plan import PlanPayload
-    from app.usecases import conversations
+    from app.usecases import conversations, plan_action
     from app.usecases.state_merge import split_state
 
     at = datetime(2026, 10, 18, 10, 25, tzinfo=JST)
@@ -526,7 +526,7 @@ def test_apply_plan_action_resolves_time_now(monkeypatch):
         seen.append(action)
         return _plan_at(st, now, action)
 
-    monkeypatch.setattr(conversations, "build_plan", fake_build_plan)
+    monkeypatch.setattr(plan_action, "build_plan", fake_build_plan)
 
     async def go():
         repos = MemoryRepos()
@@ -535,7 +535,7 @@ def test_apply_plan_action_resolves_time_now(monkeypatch):
         st = state(T_DAY)
         st.prompted_time = True
         await repos.add_snapshot(conv.id, {}, split_state(st)[1], None, "chat", None)
-        return await conversations.apply_plan_action(
+        return await plan_action.apply_plan_action(
             repos, user, conv.id, PlanAction(kind="chip", chip_id="time:now"), at.astimezone(JST))
 
     payload, _ = asyncio.run(go())
@@ -558,7 +558,7 @@ def _pinned_state(day=DAY):
 
 
 def _apply(st, key, value):
-    return _set_condition(st, ActionResult(state=st), key, value, NOW.date())
+    return set_condition(st, ActionResult(state=st), key, value, NOW.date())
 
 
 def test_time_change_keeps_pinned():

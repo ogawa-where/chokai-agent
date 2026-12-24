@@ -1,13 +1,18 @@
 """第5周の実発話の回帰（LLM・ネットワークなし）。"""
 from datetime import date, datetime
+
 import pytest
-from app.crud.activity_store import get_planning_data
-from app.schemas.plan import PlanState
-from app.usecases.plan_day import PlanTurn, PlanDayArgs, apply_args, answer_pending_intake, _kept_reason
+
+from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
-from app.usecases.planning.dates import JST, parse_time_text, sun_times
-from app.usecases.planning.edit_parse import EditContext, parse_edit, explicit_operation
-from app.usecases.planning.condition_request import condition_reply_text, natural_condition_note
+from app.schemas.plan import PlanState
+from app.usecases.planning.apply.apply_args import apply_args
+from app.usecases.planning.core.dates import JST, parse_time_text, sun_times
+from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+from app.usecases.planning.read.edit_parse import EditContext, explicit_operation, parse_edit
+from app.usecases.planning.run.run_plan_day import answer_pending_intake
+from app.usecases.planning.write.answer_text import kept_reason
+from app.usecases.planning.write.condition_text import condition_reply_text, natural_condition_note
 from tests.test_round4_fixes import answer, shown_plan
 
 NOW = datetime(2026, 11, 8, 12, tzinfo=JST)
@@ -34,7 +39,7 @@ def test_senior_and_effort_unchanged_reply():
     payload.change_note = '体力の目安を「らく」にしました（プランは変わりませんでした）'
     expected = 'ご高齢の方とご一緒ですね。今の体験はどれも無理のない範囲なので、プランはそのままです。'
     assert condition_reply_text(payload, previous, keys=['has_75plus', 'effort']) == expected
-    assert _kept_reason('体力の目安を「らく」にしました', payload) == expected
+    assert kept_reason('体力の目安を「らく」にしました', payload) == expected
     note = natural_condition_note(payload, previous, {'has_75plus':True,'effort':'easy'}, get_planning_data())
     assert note == expected
 
@@ -86,7 +91,7 @@ async def test_family_stream_does_not_assume_adults():
 def test_named_season_answer_is_data_driven():
     from app.usecases.catalog_answers import access_answer
     data = get_planning_data()
-    from app.usecases.planning.gates import season_check
+    from app.usecases.planning.core.gates import season_check
     for month in (1, 11):
         now = NOW.replace(month=month)
         result = access_answer(PlanTurn(user_text='元滝って今行ける？', now=now), data)

@@ -1,16 +1,18 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 // ルート検索の画面（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §6.3、計画5 Task 4）。
 // - lib/route.ts: postRoute の本文、getOrigins、getCurrentPosition が null になる場合（Review Focus 4）
 // - PlanPanel の「ルートを出す」: 現在地が使えなければタップに切り替える／道なりの線と区間ラベル／
 //   取れなければ直線のまま注記／道の駅の既定は先頭
 // Leaflet は jsdom で動かないので、描いた線・ラベル・地図のクリックを記録する偽物に差し替える。
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import okFixture from "./fixtures/plan_ok.json";
 import { PlanPanel, type PlanControls } from "../src/app/components/PlanPanel";
 import { AuthError } from "../src/app/lib/auth";
 import type { PlanPayload, RoutePayload } from "../src/app/lib/plan";
-import { getCurrentPosition, getOrigins, postRoute } from "../src/app/lib/route";
+import { getCurrentPosition, getOrigins, postRoute, resetOriginsCache } from "../src/app/lib/route";
 
 const leaflet = vi.hoisted(() => {
   type Line = { latlngs: unknown; opts: { dashArray?: string }; tooltip?: string };
@@ -92,7 +94,6 @@ vi.mock("leaflet/dist/leaflet.css", () => ({}));
 
 const OK = okFixture as unknown as PlanPayload;
 OK.plan_state = { ...OK.plan_state, origin: { kind: "station" as const, ref: "ORG-0001", label: "道の駅象潟", lat: 39.2, lon: 139.9, status: "confirmed" as const, return_trip: true } };
-const TAP_MESSAGE = "位置情報が使えないので、地図をタップして出発点を選んでください";
 const ORIGINS = [
   { id: "ORG-0001", label: "道の駅象潟「ねむの丘」", lat: 39.220182, lon: 139.900623, kind: "michinoeki" },
   { id: "ORG-0002", label: "道の駅鳥海「ふらっと」", lat: 39.0, lon: 139.86, kind: "michinoeki" },
@@ -153,7 +154,6 @@ function setGeolocation(geo: unknown, secure = true) {
   Object.defineProperty(navigator, "geolocation", { value: geo, configurable: true });
 }
 
-const straightLines = () => leaflet.drawn.lines.filter((l) => l.opts.dashArray);
 const routeLines = () => leaflet.drawn.lines.filter((l) => !l.opts.dashArray);
 
 beforeEach(() => {
@@ -181,7 +181,7 @@ describe("lib/route", () => {
       origin_mode: "station",
       origin_ref: "ORG-0002",
     });
-    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    const init = fetchMock.mock.calls[0]![1] as RequestInit;
     expect(init.credentials).toBe("include");
     expect(init.signal).toBeDefined();
   });
@@ -203,8 +203,21 @@ describe("lib/route", () => {
   });
 
   it("getOrigins は GET /route/origins の並びのまま", async () => {
+    resetOriginsCache();
     stubFetch();
     expect((await getOrigins()).map((o) => o.id)).toEqual(["ORG-0001", "ORG-0002"]);
+  });
+
+  it("getOrigins は何度呼んでも取りに行くのは 1 回（失敗したら次は取り直す）", async () => {
+    resetOriginsCache();
+    const fetchMock = stubFetch().fetchMock;
+    await Promise.all([getOrigins(), getOrigins(), getOrigins()]);
+    await getOrigins();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    resetOriginsCache();
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue(new Response("[]", { status: 200 })));
+    await expect(getOrigins()).rejects.toBeDefined();
+    await expect(getOrigins()).resolves.toEqual([]);
   });
 
   it("getCurrentPosition: geolocation が無ければ null", async () => {
@@ -234,7 +247,7 @@ describe("lib/route", () => {
     };
     setGeolocation(geo);
     expect(await getCurrentPosition()).toEqual({ lat: 39.21, lon: 139.9 });
-    expect(geo.getCurrentPosition.mock.calls[0][2]).toMatchObject({ enableHighAccuracy: false });
+    expect(geo.getCurrentPosition.mock.calls[0]![2]).toMatchObject({ enableHighAccuracy: false });
   });
 
   it("getCurrentPosition: 返事が来なければ 10 秒で null", async () => {
@@ -255,13 +268,19 @@ describe("PlanPanel の自動経路", () => {
     const { posts } = stubFetch(LEGS, LEGS);
     render(<PlanPanel controls={controls(OK)} onClose={() => {}} conversationId={5} snapshotId={42} />);
     await waitFor(() => expect(routeLines().length).toBeGreaterThan(0));
-    expect(posts).toHaveLength(1); expect(posts[0].trigger).toBe("auto");
+    expect(posts).toHaveLength(1); expect(posts[0]!.trigger).toBe("auto");
     expect(screen.queryByRole("combobox")).toBeNull();
     expect(screen.queryByRole("button", { name: "この道の駅から出す" })).toBeNull();
   });
   it.each(["failed", "origin_far"] as const)("自動経路のエラーを表示し、直線を残す: %s", async code => {
     stubFetch(LEGS, { legs: [], origin: null, error: "失敗", error_code: code });
     render(<PlanPanel controls={controls(OK)} onClose={() => {}} conversationId={5} snapshotId={42} />);
-    await screen.findByRole("alert"); expect(routeLines()).toHaveLength(0);
+    const alert = await screen.findByRole("alert"); expect(routeLines()).toHaveLength(0);
+    // 左端に貼りつかないよう、左右の余白を持つ（.route-walk-note）
+    expect(alert).toHaveClass("route-walk-note");
+  });
+  it("経路エラーの余白の規則が CSS にある（ja・en 共通）", () => {
+    const css = readFileSync(path.resolve(__dirname, "../src/styles/plan.css"), "utf8");
+    expect(css).toMatch(/\.route-walk-note\s*\{\s*padding:\s*4px 16px;\s*\}/);
   });
 });

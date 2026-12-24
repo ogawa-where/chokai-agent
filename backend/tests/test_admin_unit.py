@@ -1,6 +1,6 @@
 """管理認証・権限・モデル状態の非 HTTP テスト。外部接続は行わない。"""
 import asyncio
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
 from types import SimpleNamespace
 
 import httpx
@@ -8,10 +8,11 @@ import pytest
 
 from app.core.settings import Settings
 from app.crud.repos_memory import MemoryRepos
-from app.usecases import accounts, admin, conversations, llm_profile
+from app.routers._errors import problem_of
+from app.usecases import accounts, admin, conversations, llm_profile, turn_prep
 from app.usecases.experiment_export import TURN_COLUMNS, load_participant, turn_rows
 
-NOW = datetime.now(timezone.utc)
+NOW = datetime.now(UTC)
 
 
 @pytest.fixture
@@ -26,10 +27,10 @@ def configured(monkeypatch):
 @pytest.mark.asyncio
 async def test_admin_registration_promotion_and_session(configured, caplog):
     repos = MemoryRepos()
-    user, token = await accounts.register(repos, "Haruka", "ja", NOW)
+    user, token = await accounts.register(repos, "Haruka", "ja", NOW, configured.admin_passphrase)
     assert user.role == "admin"
     session = await repos.get_session(token)
-    assert not session.is_admin and not accounts.session_is_admin(user, session)
+    assert session.is_admin and accounts.session_is_admin(user, session)  # 合言葉を確かめて登録したので、最初から管理者（B3）
     other = await repos.create_user("second admin", "Second Admin", "en")
     await accounts.initialize_admins(repos)
     assert (await repos.get_user(other.id)).role == "admin"
@@ -45,11 +46,11 @@ async def test_admin_registration_promotion_and_session(configured, caplog):
 @pytest.mark.asyncio
 async def test_passwords_unicode_and_revoked_authority(configured):
     repos = MemoryRepos()
-    user, _ = await accounts.register(repos, "haruka", "ja", NOW)
+    user, _ = await accounts.register(repos, "haruka", "ja", NOW, configured.admin_passphrase)
     for password, code in [(None, "password_required"), ("", "password_required"), ("違う", "password_wrong")]:
         with pytest.raises(accounts.LoginFailure) as caught:
             await accounts.login(repos, "ＨＡＲＵＫＡ", NOW, password, "ip")
-        assert caught.value.status == 401 and caught.value.detail["code"] == code
+        assert problem_of(caught.value).status == 401 and caught.value.detail["code"] == code
     _, token = await accounts.login(repos, "haruka", NOW, configured.admin_passphrase, "ip")
     session = await repos.get_session(token)
     assert session.is_admin and accounts.session_is_admin(user, session)
@@ -67,37 +68,49 @@ def test_limiter_ip_name_expiry_and_success():
     for _ in range(5):
         assert not limiter.blocked("ip1", "name1")
         limiter.fail("ip1", "name1")
+    # 同じ接続元は、別の名前でも止まる。別の接続元は、その名前を 5 回失敗しただけでは止められない（監査 B8 a）
     assert limiter.blocked("ip1", "name2")
-    assert limiter.blocked("ip2", "name1")
-    assert not limiter.blocked("ip2", "name2")
-    limiter.success("name1")
     assert not limiter.blocked("ip2", "name1")
-    assert limiter.blocked("ip1", "name1")
+    assert not limiter.blocked("ip2", "name2")
     now[0] = 900
     assert not limiter.blocked("ip1", "name1")
+
+
+def test_limiter_name_wide_limit_needs_many_failures_and_success_clears_it():
+    now = [0.0]
+    limiter = accounts.LoginAttempts(lambda: now[0])
+    for i in range(accounts.NAME_FAILURE_LIMIT):
+        assert not limiter.blocked(f"ip{i}", "name1")
+        limiter.fail(f"ip{i}", "name1")  # 接続元ごとには 1 回だけ
+    assert limiter.blocked("other", "name1")  # 名前に対する失敗が多すぎる（接続元を散らした総当たり）
+    assert not limiter.blocked("other", "name2")
+    limiter.success("name1")
+    assert not limiter.blocked("other", "name1")
 
 
 @pytest.mark.asyncio
 async def test_login_limited_on_sixth_attempt(configured):
     repos = MemoryRepos()
-    await accounts.register(repos, "haruka", "ja", NOW)
+    await accounts.register(repos, "haruka", "ja", NOW, configured.admin_passphrase)
     for _ in range(5):
         with pytest.raises(accounts.LoginFailure) as caught:
             await accounts.login(repos, "haruka", NOW, "wrong", "one")
-        assert caught.value.status == 401
+        assert problem_of(caught.value).status == 401
     with pytest.raises(accounts.LoginFailure) as caught:
-        await accounts.login(repos, "haruka", NOW, configured.admin_passphrase, "two")
-    assert caught.value.status == 429
+        await accounts.login(repos, "haruka", NOW, configured.admin_passphrase, "one")
+    assert problem_of(caught.value).status == 429
+    # 別の接続元（本人）は、他人の 5 回の失敗に巻き込まれない
+    assert await accounts.login(repos, "haruka", NOW, configured.admin_passphrase, "two") is not None
 
 
 @pytest.mark.asyncio
 async def test_role_changes_last_admin_noop_and_events(configured):
     repos = MemoryRepos()
-    a, _ = await accounts.register(repos, "haruka", "ja", NOW)
+    a, _ = await accounts.register(repos, "haruka", "ja", NOW, configured.admin_passphrase)
     b, _ = await accounts.register(repos, "member", "ja", NOW)
     with pytest.raises(admin.RoleError) as caught:
         await admin.change_role(repos, a.id, a.id, "member")
-    assert caught.value.status == 409
+    assert problem_of(caught.value).status == 409
     assert (await admin.change_role(repos, a.id, a.id, "admin"))["role"] == "admin"
     assert await repos.list_events(a.id) == []
     await admin.change_role(repos, a.id, b.id, "admin")
@@ -106,7 +119,7 @@ async def test_role_changes_last_admin_noop_and_events(configured):
     assert event.kind == "role_changed" and event.data == {"target_user_id": a.id, "from": "admin", "to": "member"}
     with pytest.raises(admin.RoleError) as caught:
         await admin.change_role(repos, b.id, 99999, "admin")
-    assert caught.value.status == 404
+    assert problem_of(caught.value).status == 404
 
 
 class FakeSwitcher:
@@ -158,7 +171,7 @@ async def test_switch_success_restore_meta_and_export(configured, monkeypatch):
     conv = await repos.create_conversation(user.id, "相談")
     await repos.add_message(conv.id, "user", "こんにちは", {})
     prep = SimpleNamespace(conversation=conv)
-    await conversations.record_answer(repos, prep, "回答", {})
+    await turn_prep.record_answer(repos, prep, "回答", {})
     message = (await repos.list_messages(conv.id))[-1]
     assert message.meta == {"llm_profile": "fast", "llm_model": configured.vllm_fast_model}
     row = turn_rows(await load_participant(repos, user))[0]
@@ -209,7 +222,9 @@ async def test_failed_switch_recovers_remote_active(configured):
 
 
 def test_all_llm_builders_use_active_profile(configured, monkeypatch):
-    from app.usecases.chat_turn import build_llm, build_rewrite_llm, build_writer_llm
+    from app.usecases.chat_turn import build_llm
+    from app.usecases.chat_turn.llm_factory import build_rewrite_llm
+    from app.usecases.llm_pool import build_writer_llm
     state = llm_profile.ProfileState()
     state.active = "fast"
     monkeypatch.setattr(llm_profile, "state", state)
@@ -218,3 +233,49 @@ def test_all_llm_builders_use_active_profile(configured, monkeypatch):
     for build in (build_llm, build_rewrite_llm, build_writer_llm):
         model = build(configured)
         assert model.model_name == "fast-model" and model.openai_api_base == "http://fast/v1"
+
+
+@pytest.mark.asyncio
+async def test_admin_name_needs_the_passphrase_to_register(configured):
+    """先に登録しただけの人が管理者名を取れない（監査 B8 b）。合言葉があれば登録でき、管理者になる。"""
+    repos = MemoryRepos()
+    for password, code in [(None, "password_required"), ("", "password_required"), ("違う", "password_wrong")]:
+        with pytest.raises(accounts.LoginFailure) as caught:
+            await accounts.register(repos, "ＨＡＲＵＫＡ", "ja", NOW, password, "ip")
+        assert problem_of(caught.value).status == 401 and caught.value.detail["code"] == code
+    assert await repos.get_user_by_login("haruka") is None  # 何も作られていない
+    for _ in range(4):
+        with pytest.raises(accounts.LoginFailure):
+            await accounts.register(repos, "second admin", "ja", NOW, "違う", "ip")
+    with pytest.raises(accounts.LoginFailure) as caught:  # 5 回目の失敗のあと、同じ接続元は止まる
+        await accounts.register(repos, "haruka", "ja", NOW, configured.admin_passphrase, "ip")
+    assert problem_of(caught.value).status == 429
+    user, _ = await accounts.register(repos, "haruka", "ja", NOW, configured.admin_passphrase, "other-ip")
+    assert user.role == "admin"
+    member, _ = await accounts.register(repos, "ふつうの人", "ja", NOW)  # 管理者名でなければ合言葉は要らない
+    assert member.role == "member"
+
+
+@pytest.mark.asyncio
+async def test_admin_name_registers_without_passphrase_when_admin_is_disabled(configured):
+    configured.admin_passphrase = ""
+    user, _ = await accounts.register(MemoryRepos(), "haruka", "ja", NOW)
+    assert user.role == "admin"
+
+
+def test_failures_from_a_proxy_address_do_not_lock_the_admin_for_everyone():
+    """接続元が内部のアドレス（プロキシ・docker の橋）にしか見えないとき、接続元の枠で止めない（全員が同じ値に見えるため）。
+    総当たりは呼び名の枠（20 回）が止める。公開のアドレスは今までどおり 5 回で止まる。"""
+    from app.usecases.accounts import NAME_FAILURE_LIMIT, LoginAttempts
+
+    a = LoginAttempts(clock=lambda: 0.0)
+    for _ in range(5):
+        a.fail("172.18.0.1", "admin")
+    assert not a.blocked("172.18.0.1", "admin") and not a.blocked("93.184.216.9", "admin")
+    for _ in range(NAME_FAILURE_LIMIT - 5):
+        a.fail("127.0.0.1", "admin")
+    assert a.blocked("93.184.216.9", "admin")  # 呼び名の枠は、接続元に関わらず総当たりを止める
+    b = LoginAttempts(clock=lambda: 0.0)
+    for _ in range(5):
+        b.fail("93.184.216.5", "admin")
+    assert b.blocked("93.184.216.5", "admin") and not b.blocked("93.184.216.6", "admin")

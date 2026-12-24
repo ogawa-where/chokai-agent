@@ -3,13 +3,16 @@ from datetime import timedelta
 
 import pytest
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import Interest, PlanAction
 from app.usecases.conversations import ConversationNotFound, cancel_turn
 from app.usecases.i18n import t
-from app.usecases.plan_day import PlanDayArgs, apply_args, apply_period_chips, plan_answer_text
-from app.usecases.planning.engine import plan
+from app.usecases.planning.apply.apply_args import apply_args
+from app.usecases.planning.core.turn_args import PlanDayArgs
+from app.usecases.planning.read.date_proposals import apply_period_chips
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.write.answer_text import plan_answer_text
 from app.usecases.state_merge import merge_state, split_state
 from tests.planning_fakes import NOW, fair, rain, state
 
@@ -157,24 +160,24 @@ def test_english_children_with_unknown_llm_age_preserve_known_age(llm_age):
 async def test_undo_does_not_repeat_questions(monkeypatch):
     from app.core.settings import get_settings
     monkeypatch.setattr(get_settings(), "intake_questions", False)
-    from app.usecases import conversations
+    from app.usecases import conversations, plan_action
     repos = MemoryRepos()
     user = await repos.create_user('owner', 'Owner', 'ja')
     conv = await repos.create_conversation(user.id, 'Trip')
     async def build(st, action=None, **kw):
         return plan(st, NOW, fair(DAY), action)
-    monkeypatch.setattr(conversations, 'build_plan', build)
-    first, _ = await conversations.apply_plan_action(
+    monkeypatch.setattr(plan_action, 'build_plan', build)
+    first, _ = await plan_action.apply_plan_action(
         repos, user, conv.id, PlanAction(kind='set_condition', key='visit_date', value=DAY.isoformat()), now=NOW)
     assert first.question.key == 'party'
-    second, _ = await conversations.apply_plan_action(repos, user, conv.id, first.question.options[0].action, now=NOW)
+    second, _ = await plan_action.apply_plan_action(repos, user, conv.id, first.question.options[0].action, now=NOW)
     assert second.question.key == 'has_car'
-    undone, _ = await conversations.apply_plan_action(repos, user, conv.id, PlanAction(kind='undo'), now=NOW)
+    undone, _ = await plan_action.apply_plan_action(repos, user, conv.id, PlanAction(kind='undo'), now=NOW)
     assert undone.question is None
     expected = first.plan_state.model_copy(deep=True)
     expected.asked = list(dict.fromkeys([*second.plan_state.asked, *first.plan_state.asked]))
     assert undone.plan_state == expected
-    again, _ = await conversations.apply_plan_action(repos, user, conv.id, first.question.options[0].action, now=NOW)
+    again, _ = await plan_action.apply_plan_action(repos, user, conv.id, first.question.options[0].action, now=NOW)
     assert again.question.key == 'interest'
     assert 'party' in again.plan_state.asked
 
@@ -208,20 +211,20 @@ def test_restored_plan_preserves_asked_without_asking(kind):
 @pytest.mark.asyncio
 async def test_intake_undo_only_after_plans_and_does_not_repeat_questions(monkeypatch):
     from app.core.settings import Settings
-    from app.usecases import conversations
-    from app.usecases.planning.preferences import ActionError
+    from app.usecases import conversations, plan_action
+    from app.usecases.planning.apply.preferences import ActionError
 
     async def build(st, action=None, **kw):
         return plan(st, NOW, fair(DAY), action)
 
-    monkeypatch.setattr(conversations, 'build_plan', build)
+    monkeypatch.setattr(plan_action, 'build_plan', build)
     repos = MemoryRepos()
     user = await repos.create_user('intake-owner', 'Owner', 'ja')
     conv = await repos.create_conversation(user.id, 'Trip')
     settings = Settings(intake_questions=True, intake_voi=False)  # 計画31/32 の流れ（A）の元に戻すを見る
 
     async def act(action):
-        result = await conversations.apply_plan_action(repos, user, conv.id, action, now=NOW, settings=settings)
+        result = await plan_action.apply_plan_action(repos, user, conv.id, action, now=NOW, settings=settings)
         return result.payload
 
     p = await act(PlanAction(kind='set_condition', key='visit_date', value=DAY.isoformat()))

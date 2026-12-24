@@ -1,6 +1,8 @@
 from types import SimpleNamespace
+
+from app.usecases.chat_turn.answer_repair import dedupe_repeated_answer
 from app.usecases.conversation_memory import *
-from app.usecases.chat_turn import dedupe_repeated_answer
+
 
 def test_reply_history():
     assert distinct_plan_reply('同じです。', ['同じです！','別の返事']) == '行程はこのままです。'
@@ -59,13 +61,15 @@ def test_repeated_reply_for_actual_change_does_not_claim_unchanged():
 
 import pytest
 
+
 @pytest.mark.asyncio
 async def test_edit_delegated_as_question_has_code_reply(monkeypatch):
-    from app.schemas.plan import PlanPayload, PlanState
-    from app.usecases.plan_day import PlanTurn
-    from app.usecases.chat_turn import stream_chat_turn
-    from app.core.settings import Settings
     from langchain_core.messages import HumanMessage
+
+    from app.core.settings import Settings
+    from app.schemas.plan import PlanPayload, PlanState
+    from app.usecases.chat_turn import stream_chat_turn
+    from app.usecases.planning.core.turn_args import PlanTurn
     shown = PlanPayload(status='ok', plan_state=PlanState())
     turn = PlanTurn(plan_payload=shown, lang='en', user_text='Back to our plan, can you give us longer for lunch?')
     async def block(*a):
@@ -73,7 +77,7 @@ async def test_edit_delegated_as_question_has_code_reply(monkeypatch):
     async def no_hint(*a):
         return None
     monkeypatch.setattr('app.usecases.plan_edit_tool.shown_plan_block', block)
-    monkeypatch.setattr('app.usecases.chat_turn._placeless_hint', no_hint)
+    monkeypatch.setattr('app.usecases.chat_turn.sources.placeless_hint_for_turn', no_hint)
     class Graph:
         async def astream_events(self, *a, **kw):
             yield {'event':'on_tool_start', 'name':'edit_plan', 'run_id':'edit', 'data':{'input':{}}}
@@ -95,7 +99,7 @@ def test_confirmation_never_drops_safety_clause():
 
 
 def test_repeats_recent_sentence_and_similarity():
-    from app.usecases.conversation_memory import repeats_recent, drop_recent_sentences, minimal_ack
+    from app.usecases.conversation_memory import drop_recent_sentences, minimal_ack, repeats_recent
     hist = ['雨の日に海を眺めながら温まるのは、晴れて九十九島を歩くのとはまた違った良さがありますね。良い一日になりますように。']
     assert repeats_recent('雨の日に海を眺めながら温まるのは、晴れて九十九島を歩くのとはまた違った良さがありますね。良い一日になりますように。', hist)
     assert repeats_recent('そうですね。良い一日になりますように。', hist)
@@ -108,10 +112,10 @@ def test_repeats_recent_sentence_and_similarity():
 
 @pytest.mark.asyncio
 async def test_small_talk_regenerates_when_it_repeats():
-    from tests.test_chat_turn import ScriptedChatModel
     from app.core.settings import Settings
     from app.schemas.chat import ChatMessage
     from app.usecases.chat_turn import stream_chat_turn
+    from tests.chat_fakes import ScriptedChatModel
     same = '眺海の湯で温まる時間は、きっと心地よいものになりますね。'
     model = ScriptedChatModel(script=[{'content': same}, {'content': 'ええ、楽しみですね。'}])
     history = [ChatMessage(role='user', content='へえ'), ChatMessage(role='assistant', content=same),
@@ -143,7 +147,7 @@ def test_drop_repeated_confirmation():
 
 
 def test_plan_intent_and_routing_words():
-    from app.usecases.pending_reply import plan_intent, info_request, new_plan_request
+    from app.usecases.pending_reply import info_request, new_plan_request, plan_intent
     assert not plan_intent("It's so cold today I didn't feel like going out")
     assert not plan_intent('寒くて出かける気がしなかった')
     assert info_request('Tell me about the Kujukushima in Kisakata too')
@@ -175,24 +179,47 @@ def test_plan_day_drops_out_of_range_llm_args():
 
 def test_edit_offer_reply_is_kept_even_if_repeated(monkeypatch):
     from types import SimpleNamespace as NS
-    from app.usecases import chat_turn as C
+
+    from app.core.settings import get_settings
+    from app.usecases.chat_turn import plan_narration
     offer = '今の時間（13:00〜16:45）では、もう1つは入りません。終わりを17:50まで延ばせば入れられます。「延ばす」なら選べます。'
     payload = NS(question=NS(kind='edit'), status='ok', date='2027-10-28', slots=[], edit_result={'reply': offer}, change_note=None)
     before = NS(question=None, status='ok', date='2027-10-28', slots=[], edit_result=None)
     turn = NS(plan_payload=before, lang='ja', user_text='入浴の他に自然体験を組み込めないですか？', prev_assistant=offer,
               recent_assistant=[offer], edit=None)
-    import app.usecases.planning.edit_ops as E
+    import app.usecases.planning.run.plan_edit as E
     monkeypatch.setattr(E, 'unchanged_time_reply', lambda *a, **k: '')
-    monkeypatch.setattr(E, 'ops_from_text', lambda *a, **k: [])
-    monkeypatch.setattr(C, '_raw_chat_plan_text', lambda *a, **k: offer)
-    out = C._chat_plan_text(payload, turn, C.get_settings())
+    monkeypatch.setattr('app.usecases.planning.read.edit_request.ops_from_text', lambda *a, **k: [])
+    monkeypatch.setattr(plan_narration, 'raw_chat_plan_text', lambda *a, **k: offer)
+    out = plan_narration.chat_plan_text(payload, turn, get_settings())
     assert '延ば' in out and out.startswith('さきほどと同じで')
 
 
 def test_minimal_ack_by_kind_and_whole_reply_repeat():
-    from app.usecases.conversation_memory import minimal_ack, repeats_recent, _MINIMAL
+    from app.usecases.conversation_memory import _MINIMAL, minimal_ack, repeats_recent
     assert minimal_ack([], 'ja', 'closing') in _MINIMAL['ja']['closing']
     assert minimal_ack([], 'en', 'thanks') in _MINIMAL['en']['thanks']
     first = minimal_ack([], 'ja', 'ack')
     assert minimal_ack([first], 'ja', 'ack') != first
     assert repeats_recent('ええ。', ['ええ。'])
+
+
+def test_dedupe_drops_short_sentence_that_only_repeats_the_previous_phrase():
+    """実 LLM 確認：「…については、手元の資料では確認できませんでした。手元の資料では確認できませんでした。」"""
+    text = '元滝伏流水の駐車場にはトイレがあります。月光川水系のサケ遡上については、手元の資料では確認できませんでした。手元の資料では確認できませんでした。'
+    assert dedupe_repeated_answer(text) == '元滝伏流水の駐車場にはトイレがあります。月光川水系のサケ遡上については、手元の資料では確認できませんでした。'
+    short = '駐車場があります。トイレもあります。'
+    assert dedupe_repeated_answer(short) == short
+
+
+@pytest.mark.parametrize('text', [
+    '7月と8月は営業しています。8月は営業しています。',  # 文の途中の一部は別の事実
+    '駐車場は無料ですが、トイレは有料です。トイレは無料です。',
+    '夏は海水浴ができますが、冬は海水浴ができません。海水浴ができません、とも言えます。',
+    '新幹線の駅から徒歩約20分です。在来線の駅から徒歩約20分です。',
+    '5月から10月は営業しています。10月は営業しています。',
+    'A is open, but B is closed in winter. B is closed in summer.',
+])
+def test_dedupe_keeps_sentences_that_are_not_a_repeat_of_the_clause_tail(text):
+    from app.usecases.answer_check import dedupe_sentences
+    assert dedupe_repeated_answer(text) == text and dedupe_sentences(text) == text

@@ -7,22 +7,24 @@ from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
+from planning_fakes import NOW, fair, rain, state
 
+from app.catalog.activity_store import DataIntegrityError, get_planning_data, load_planning_data
 from app.core.settings import get_settings
-from app.crud.activity_store import DataIntegrityError, get_planning_data, load_planning_data
 from app.schemas.plan import HistoryEntry, Interest, PlanAction, PlanPayload, Question
 from app.usecases.answer_check import check_answer, fact_name_groups, grounding_violations
-from app.usecases.plan_day import PlanTurn, _mask_value_names, summarize_payload
-from app.usecases.planning.change_notes import outcome_notes
-from app.usecases.planning.engine import plan
-from app.usecases.planning.experience import decide
-from app.usecases.planning.intake import utterance
-from app.usecases.planning.origin import resolve_place
-from app.usecases.planning.preferences import apply_action
-from app.usecases.planning.restore import dismissed_items, apply_restore
+from app.usecases.planning.apply.preferences import apply_action
+from app.usecases.planning.apply.restore import apply_restore, dismissed_items
+from app.usecases.planning.core.origin import resolve_place
+from app.usecases.planning.core.turn_args import PlanTurn
+from app.usecases.planning.read.value_mentions import mask_value_names
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.write.change_notes import outcome_notes
+from app.usecases.planning.write.experience import decide
+from app.usecases.planning.write.intake_cards import utterance
+from app.usecases.planning.write.plan_summary import summarize_payload
 from app.usecases.routes import origin_candidates
 from app.usecases.tools import ToolContext, _finalize
-from planning_fakes import NOW, fair, rain, state
 
 D = get_planning_data()
 DAY = date(2026, 10, 18)
@@ -97,7 +99,7 @@ def test_english_experience_chips_and_matching_mask():
         title = D.activities[chip.activity_id].title_en
         assert chip.label == title and chip.answer == title + ', please'
         assert not JA.search(chip.label)
-        assert not _mask_value_names(title, D).strip()
+        assert not mask_value_names(title, D).strip()
 
 
 def test_english_remove_restore_and_count_change_notes():

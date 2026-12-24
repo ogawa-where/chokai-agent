@@ -8,8 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import httpx
-
-from eval.context_dump import TURN, capture_http, context_metrics, response_usage, write_report, purpose
+from eval.context_dump import TURN, capture_http, context_metrics, purpose, response_usage, write_report
 
 
 def test_capture_async_stream_and_normal_json(tmp_path):
@@ -87,6 +86,7 @@ def test_purpose_from_prompt_without_async_caller_stack():
 
 def test_both_http_modules_and_local_usage(monkeypatch):
     import types
+
     import eval.context_dump as dump
     # SDK の別実装を独立したクラスとして再現する。
     class AsyncClient(httpx.AsyncClient):
@@ -174,8 +174,10 @@ def test_report_written_when_transcript_write_fails(tmp_path):
 
 def test_english_experience_card_uses_requested_id(monkeypatch):
     from types import SimpleNamespace
+
     import eval.dialogue_runner as runner
-    import app.crud.activity_store as store
+
+    import app.catalog.activity_store as store
     monkeypatch.setattr(store, 'get_planning_data', lambda: SimpleNamespace(activities={}))
     action = dict(kind='set_condition', key='focus', value='ACT-0802')
     offered = dict(status='need_experience', question=dict(key='experience', options=[

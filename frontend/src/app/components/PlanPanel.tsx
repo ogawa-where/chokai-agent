@@ -32,7 +32,6 @@ import {
   type ReactNode,
   type CSSProperties,
   Suspense,
-  lazy,
   useEffect,
   useRef,
   useState,
@@ -49,9 +48,9 @@ import {
   type PlanAction,
   type PlanPayload,
 } from "../lib/plan";
-import { PlanTheme } from "./PlanTheme";
 import { NoPlanDetails, PlanItinerary } from "./PlanItinerary";
-import type { MapPoint } from "./PlanMap";
+import type { MapPoint } from "../lib/pinGroups";
+import { proposalLabel } from "../lib/proposalLabel";
 import { RouteControls } from "./RouteControls";
 import { keepHyphenated } from "../lib/nowrap";
 import { type Item, type RouteRowProps, ConditionSummary } from "./ConditionList";
@@ -60,7 +59,7 @@ import { useRouteSearch, type RouteSearch } from "../lib/useRouteSearch";
 import { logEvent } from "../lib/events";
 import { timelineLegs, type TimelineLeg } from "../lib/timeline";
 
-const PlanMap = lazy(() => import("./PlanMap"));
+import PlanMap from "./LazyPlanMap";
 
 export interface PlanControls {
   plan: PlanPayload;
@@ -218,11 +217,11 @@ function DismissedList({
             data-testid="plan-dismissed-item"
           >
             <div className="min-w-0 flex-1">
-              <p className="text-foreground" style={{ fontSize: "14px" }}>
+              <p className="text-foreground" style={{ fontSize: "0.875rem" }}>
                 {x.title}
               </p>
               {x.reason_label && (
-                <p className="text-muted-foreground" style={{ fontSize: "14px" }}>
+                <p className="text-muted-foreground" style={{ fontSize: "0.875rem" }}>
                   {t("plan.dismissed_reason")}
                   {x.reason_label}
                 </p>
@@ -255,7 +254,7 @@ export function NewConversationSuggest({ controls }: { controls: PlanControls })
   if (!plan.suggest_new_conversation || !onNewConversation) return null;
   return (
     <div className="flex flex-col gap-2" data-testid="plan-new-conversation">
-      <p className="text-body" style={{ fontSize: "14px" }}>
+      <p className="text-body" style={{ fontSize: "0.875rem" }}>
         {t("plan.new_conv_lead")}
       </p>
       <button
@@ -296,12 +295,13 @@ function SavePlan({
     <div className="save-plan flex flex-wrap items-center gap-2" data-testid="plan-save">
       {done ? (
         <p
-          className="inline-flex items-center gap-1.5 text-foreground"
-          style={{ fontSize: "14px", minHeight: "44px" }}
+          className="flex flex-wrap items-center gap-x-1.5 text-foreground"
+          style={{ fontSize: "0.875rem", minHeight: "44px" }}
           role="status"
         >
-          {t(saveState === "saved" ? "plan.saved" : "plan.already_saved")}
-          <span className="text-muted-foreground" style={{ fontSize: "14px" }}>
+          {/* 先頭の語は 1 つの塊にする。flex の子として縮むと、日本語は 1 字ずつ折り返される。補足が入らなければ次の行へ回る */}
+          <span className="whitespace-nowrap">{t(saveState === "saved" ? "plan.saved" : "plan.already_saved")}</span>
+          <span className="text-muted-foreground" style={{ fontSize: "0.875rem" }}>
             {t("plan.saved_where")}
           </span>
         </p>
@@ -310,7 +310,7 @@ function SavePlan({
           <button
             type="button"
             className="inline-flex items-center rounded-lg border border-primary bg-card text-primary px-5"
-            style={{ fontSize: "14px", minHeight: "44px" }}
+            style={{ fontSize: "0.875rem", minHeight: "44px" }}
             onClick={onSave}
             disabled={disabled || saveState === "saving"}
             aria-busy={saveState === "saving"}
@@ -318,7 +318,7 @@ function SavePlan({
             <span role={saveState === "saving" ? "status" : undefined}>{t(saveState === "saving" ? "plan.saving" : "plan.save")}</span>
           </button>
           {saveState === "error" && (
-            <p role="alert" className="text-destructive" style={{ fontSize: "14px" }}>
+            <p role="alert" className="text-destructive" style={{ fontSize: "0.875rem" }}>
               {t("plan.save_failed")}
             </p>
           )}
@@ -490,27 +490,33 @@ function PlanHeading({
   editable,
   route,
   onOpenRoute,
+  savedTitle,
 }: {
   controls: PlanControls;
   as?: "h2" | "p";
   trailing?: ReactNode;
+  /** マイプランの詳細：登録した名前（改名後の名前を含む）。あれば見出しにし、日付は副題に回す。 */
+  savedTitle?: string;
   editable: boolean;
   route?: RouteSearch;
   onOpenRoute?: RouteRowProps["onOpenRoute"];
 }) {
   const { plan, busy } = controls;
   const date = dateLabel(plan);
+  // 名前に日付が入っている（既定の題）ときは副題に重ねて出さない。
+  const subDate = savedTitle && date && !savedTitle.includes(date) ? date : null;
   const Tag = as;
   return (
     <div className="min-w-0 flex flex-col">
       <div className="flex items-center gap-2 min-h-11">
-        <Tag className="plan-title whitespace-normal min-w-0 flex-1">{date ? t("plan.dated_title", { date }) : t("plan.title")}</Tag>
+        <Tag className="plan-title whitespace-normal min-w-0 flex-1">{savedTitle || (date ? t("plan.dated_title", { date }) : t("plan.title"))}</Tag>
         {trailing}
       </div>
-      {(plan.area?.name || controls.proposalNavigation) && (
+      {(subDate || plan.area?.name || controls.proposalNavigation) && (
         <div className="plan-heading-sub">
+          {subDate && <p className="text-muted-foreground whitespace-normal min-w-0" style={{ fontSize: "0.875rem" }}>{subDate}</p>}
           {plan.area?.name && (
-            <p className="text-muted-foreground whitespace-normal min-w-0" style={{ fontSize: "14px" }}>
+            <p className="text-muted-foreground whitespace-normal min-w-0" style={{ fontSize: "0.875rem" }}>
               {t("plan.area_label", { area: plan.area.name })}
             </p>
           )}
@@ -601,21 +607,13 @@ function useCardMapLink(plan: PlanPayload, conversationId?: number | null) {
 // パソコン: 右側のパネル
 // ---------------------------------------------------------------------------
 
-export function PlanPanel({
-  controls,
-  onClose,
-  readOnly = false,
-  onSave,
-  saveState,
-  snapshotId,
-  conversationId,
-  onAuthError,
-}: PlanSaveProps & {
-  controls: PlanControls;
-  onClose: () => void;
-}) {
-  useLang();
-  const { plan, busy } = controls;
+// パネルとシートの準備は同じ順序で実行する。
+function usePlanWorkspace(
+  plan: PlanPayload,
+  snapshotId: PlanSaveProps["snapshotId"],
+  conversationId: PlanSaveProps["conversationId"],
+  onAuthError: PlanSaveProps["onAuthError"],
+) {
   const link = useCardMapLink(plan, conversationId);
   const route = useRouteSearch(
     conversationId,
@@ -627,6 +625,32 @@ export function PlanPanel({
   const [routeOpen, setRouteOpen] = useState(0);
   const routeSave = useRef<((action: PlanAction) => void) | null>(null);
   const [routeDraft, setRouteDraft] = useState<Item[]>([]);
+  const onOpenRoute = (save: (action: PlanAction) => void, pending: Item[]) => {
+    routeSave.current = save;
+    setRouteDraft(pending);
+    setRouteOpen(n => n + 1);
+  };
+  return { link, route, routeOpen, routeSave, routeDraft, onOpenRoute };
+}
+
+export function PlanPanel({
+  controls,
+  onClose,
+  readOnly = false,
+  onSave,
+  saveState,
+  snapshotId,
+  conversationId,
+  onAuthError,
+  savedTitle,
+}: PlanSaveProps & {
+  controls: PlanControls;
+  onClose: () => void;
+  savedTitle?: string;
+}) {
+  useLang();
+  const { plan, busy } = controls;
+  const { link, route, routeOpen, routeSave, routeDraft, onOpenRoute } = usePlanWorkspace(plan, snapshotId, conversationId, onAuthError);
   return (
     <aside
       aria-label={t("plan.title")}
@@ -636,14 +660,15 @@ export function PlanPanel({
       <header className="px-4 pt-2 pb-1 shrink-0 border-b border-border">
         <PlanHeading
           controls={controls}
+          savedTitle={savedTitle}
           editable={!readOnly && !controls.historical}
           route={route}
-          onOpenRoute={(save, pending) => { routeSave.current = save; setRouteDraft(pending); setRouteOpen(n => n + 1); }}
+          onOpenRoute={onOpenRoute}
           trailing={<>
             {busy && (
               <span
                 className="flex items-center gap-1 text-muted-foreground shrink-0"
-                style={{ fontSize: "14px" }}
+                style={{ fontSize: "0.875rem" }}
                 role="status"
               >
                 <Loader2 size={14} className="animate-spin" aria-hidden />
@@ -663,7 +688,7 @@ export function PlanPanel({
           </>}
         />
       </header>
-      {controls.error && <p role="alert">{controls.error}</p>}
+      {controls.error && <p role="alert" className="route-walk-note">{controls.error}</p>}
       <div className="plan-workspace">
         <div className="plan-map-column shrink-0 px-4 pt-3 pb-1 border-b border-border">
           <MapBlock
@@ -724,17 +749,7 @@ export function PlanOverlay({
 }) {
   useLang();
   const { plan, busy } = controls;
-  const link = useCardMapLink(plan, conversationId);
-  const route = useRouteSearch(
-    conversationId,
-    snapshotId ?? plan.snapshot_id,
-    onAuthError,
-    plan.plan_state.conditions.has_car.value !== false,
-    plan.plan_state.origin ?? null,
-  );
-  const [routeOpen, setRouteOpen] = useState(0);
-  const routeSave = useRef<((action: PlanAction) => void) | null>(null);
-  const [routeDraft, setRouteDraft] = useState<Item[]>([]);
+  const { link, route, routeOpen, routeSave, routeDraft, onOpenRoute } = usePlanWorkspace(plan, snapshotId, conversationId, onAuthError);
   const backRef = useRef<HTMLButtonElement>(null);
 
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -861,7 +876,7 @@ export function PlanOverlay({
               as="p"
               editable={!controls.historical}
               route={route}
-              onOpenRoute={(save, pending) => { routeSave.current = save; setRouteDraft(pending); setRouteOpen(n => n + 1); }}
+              onOpenRoute={onOpenRoute}
               trailing={<>
                 {busy && (
                   <>
@@ -911,7 +926,7 @@ export function PlanOverlay({
               onRouteAction={controls.historical ? undefined : action => routeSave.current?.(action)}
             />
           </div>
-          {controls.error && <p role="alert">{controls.error}</p>}
+          {controls.error && <p role="alert" className="route-walk-note">{controls.error}</p>}
           <Itinerary
             controls={controls}
             onSave={onSave}
@@ -937,34 +952,6 @@ export function PlanOverlay({
 // ---------------------------------------------------------------------------
 // スマホ: 会話の中の要約カード
 // ---------------------------------------------------------------------------
-
-// サーバの proposal_note は change_note の先頭文を24字で切ったもの。change_note が付いていて、その先頭文が
-// proposal_note で始まるときは先頭文を使い（末尾の句点と括弧書きは落とす）、無いときは切れていそうなら「…」を足す。
-const NOTE_LIMIT = 24;
-function proposalNote(plan: Pick<PlanPayload, "proposal_note" | "change_note">): string {
-  const note = (plan.proposal_note ?? "").trim();
-  if (!note) return "";
-  const first = (plan.change_note ?? "").split(/[。\n]|(?<=[.!?])\s/)[0]?.trim() ?? "";
-  if (first.startsWith(note)) {
-    const clean = first.replace(/[.。]$/, "").replace(/\s*[（(][^）)]*[）)]$/, "").replace(/[.。]$/, "").trim();
-    return clean || first;
-  }
-  return [...note].length >= NOTE_LIMIT && !/[.。!?！？）)]$/.test(note) ? `${note}…` : note;
-}
-
-// 案カードの小見出し。サーバの違いの一言は先頭24字で切れ、好みの受け答え（「Got it — …」「…のですね」）が
-// 入ることがある。受け答えのときは取り込んだ好みの名前（例：A quieter day）に置き換え、他は一言のまま。長さは CSS の省略記号に任せる。
-export function proposalLabel(plan: Pick<PlanPayload, "proposal_no" | "proposal_note" | "change_note" | "plan_state">, lang: "ja" | "en"): string {
-  const head = `${lang === "en" ? "Proposal " : "案"}${plan.proposal_no}`;
-  const note = proposalNote(plan);
-  if (!note) return head;
-  const acknowledgement = lang === "en" ? /^(got it|understood|sure|okay|ok)\b/i.test(note) : /(のですね|ですね|承知しました|わかりました)/.test(note);
-  if (!acknowledgement) return `${head} — ${note}`;
-  const keys = plan.plan_state?.preferences ?? [];
-  if (!keys.length) return head;
-  const labels = keys.map(key => t(`preferences.${key}`));
-  return `${head} — ${labels.join(lang === "en" ? ", " : "・")}`;
-}
 
 export function PlanSummaryCard({
   plan,
@@ -1019,7 +1006,7 @@ export function PlanSummaryCard({
           {plan.proposal_no && <p {...row("text-sm text-muted-foreground line-clamp-2")} data-testid="plan-proposal-label">
             {proposalLabel(plan, lang)}
           </p>}
-          <p {...row("text-foreground font-bold font-sans", { fontSize: "18px" })}>
+          <p {...row("text-foreground font-bold font-sans", { fontSize: "1.125rem" })}>
             {dateLabel(plan) ?? t("plan.title")}
             {plan.area?.name && `${lang === "ja" ? "・" : " · "}${plan.area.name}`}
           </p>

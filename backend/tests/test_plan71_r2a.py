@@ -2,15 +2,18 @@
 from datetime import date, datetime
 
 import pytest
-from app.core.settings import Settings
-from app.crud.activity_store import get_planning_data
-from app.schemas.plan import PlanState
-from app.usecases import plan_day as p
-from app.usecases.chat_turn import _chat_plan_text
-from app.usecases.planning.dates import JST, parse_time_text, sun_times
-from app.usecases.planning.intake_read import fully_read, remarks, topic
-from app.usecases.planning.origin import stated_origin
 from planning_fakes import fair, rain
+
+from app.catalog.activity_store import get_planning_data
+from app.core.settings import Settings
+from app.schemas.plan import PlanState
+from app.usecases.chat_turn.plan_narration import chat_plan_text
+from app.usecases.planning.apply.apply_args import apply_args
+from app.usecases.planning.apply.intake_answer import fully_read, remarks, topic
+from app.usecases.planning.core.dates import JST, parse_time_text, sun_times
+from app.usecases.planning.core.origin import stated_origin
+from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+from app.usecases.planning.run.run_plan_day import answer_pending_intake, run_plan_day
 
 DATA = get_planning_data()
 SETTINGS = Settings(question_writer=False)
@@ -27,15 +30,15 @@ class Talk:
         self.bubbles, self.users = [], []
 
     async def say(self, text, args=None):
-        turn = p.PlanTurn(plan_payload=self.shown, user_text=text, now=self.now, weather=self.weather, lang=self.lang,
+        turn = PlanTurn(plan_payload=self.shown, user_text=text, now=self.now, weather=self.weather, lang=self.lang,
                           intake_questions=True, offer_options=self.offer,
                           prev_assistant=self.bubbles[-1] if self.bubbles else '', recent_assistant=self.bubbles[-3:],
                           prev_user=self.users[-1] if self.users else '')
-        out = await p.answer_pending_intake(turn, SETTINGS) if self.shown else None
+        out = await answer_pending_intake(turn, SETTINGS) if self.shown else None
         if out is None:
-            out = await p.run_plan_day(args or p.PlanDayArgs(), turn, SETTINGS)
+            out = await run_plan_day(args or PlanDayArgs(), turn, SETTINGS)
         self.shown = out
-        self.bubbles.append(_chat_plan_text(out, turn, SETTINGS))
+        self.bubbles.append(chat_plan_text(out, turn, SETTINGS))
         self.users.append(text)
         return out
 
@@ -72,7 +75,7 @@ async def test_solo_early_is_six_not_nine():
 @pytest.mark.parametrize('text', ['鳥海山のぼりたい', '鳥海山に登りたい', '鳥海ブルーラインを走りたい', '鳥海山に行きたい'])
 def test_place_name_is_not_sea(text):
     assert not topic(text) or topic(text)[0] not in ('海', '山')
-    state = p.apply_args(p.PlanDayArgs(), PlanState(intake=True), text, DAY, DATA).state
+    state = apply_args(PlanDayArgs(), PlanState(intake=True), text, DAY, DATA).state
     assert 'water' not in state.interests
 
 
@@ -91,7 +94,7 @@ async def test_climb_is_mountain(text):
                                            ('ともだち3にん、くるまなし', 4, False), ('2 of us', 2, None), ('car yes', None, True),
                                            ('the two of us, car no', 2, False)])
 def test_party_and_car_readers(text, size, car):
-    c = p.apply_args(p.PlanDayArgs(), PlanState(intake=True), text, DAY, DATA).state.conditions
+    c = apply_args(PlanDayArgs(), PlanState(intake=True), text, DAY, DATA).state.conditions
     if size:
         assert c.party_size.value == size and c.party_size.status == 'confirmed'
     if car is not None:
@@ -119,7 +122,7 @@ async def test_time_card_reads_solo_and_car_together():
     assert t.card == 'stay'
     await t.say('一人、車')
     assert t.card == 'stay' and t.c.party_size.value == 1 and t.c.has_car.status == 'confirmed'
-    assert t.bubble.startswith('ひとり、車でですね。') and '迷ったら' not in t.bubble
+    assert t.bubble.startswith('ひとり、車ですね。') and '迷ったら' not in t.bubble
 
 
 # --- R1：設問カードが出ている間の発話は、読めた条件を状態に入れて必ず受け止める ------------------------------
@@ -140,7 +143,7 @@ async def test_experience_card_date_and_rain():
 async def test_experience_card_friends_without_car():
     t = Talk()
     await t.say('ちょうかいさんあたりであそびたい')
-    await t.say('あしたあ', p.PlanDayArgs(date_text='あした'))
+    await t.say('あしたあ', PlanDayArgs(date_text='あした'))
     assert t.shown.status == 'need_experience'
     await t.say('ともだち3にん、くるまなし')
     assert t.c.party_size.value == 4 and t.c.has_car.value is False
@@ -201,7 +204,7 @@ async def test_acknowledgement_is_not_repeated_while_date_card_waits():
     assert t.card == 'visit_date'
     assert t.bubble.startswith('お子さんも入れて4人、いちばん下は未就学ですね。')
     assert 'いちばん下は未就学の子ども' not in t.bubble and t.bubble.count('お子さんも') == 1
-    for text, said in [('車です', '車でですね。'), ('昼過ぎには帰りたい', '14時までですね。'), ('象潟から', '道の駅象潟からですね。')]:
+    for text, said in [('車です', '車ですね。'), ('昼過ぎには帰りたい', '14時までですね。'), ('象潟から', '道の駅象潟からですね。')]:
         await t.say(text)
         assert t.bubble.startswith(said) and 'お子さん' not in t.bubble and '4人' not in t.bubble
         assert t.card == 'visit_date'
@@ -227,7 +230,7 @@ async def test_unsure_time_then_noon_then_thirteen_survives_date_omakase():
                  'たぶん昼くらいに着く']:
         await t.say(text)
     assert t.c.start_time.value == 720
-    await t.say('あ、13時になりそう', p.PlanDayArgs())
+    await t.say('あ、13時になりそう', PlanDayArgs())
     assert t.c.start_time.value == 780
     await t.say('じゃあそれで')
     assert t.c.visit_date.value == now.date() and t.c.start_time.value == 780
@@ -235,8 +238,8 @@ async def test_unsure_time_then_noon_then_thirteen_survives_date_omakase():
 
 
 def test_stay_length_counts_from_the_stated_start():
-    from app.usecases.planning.context import PlanContext
-    from app.usecases.planning.stay import apply_stay, stay_question
+    from app.usecases.planning.apply.stay import apply_stay, stay_question
+    from app.usecases.planning.core.plan_context import PlanContext
     now = datetime(2026, 10, 31, 8, tzinfo=JST)
     state = PlanState(intake=True)
     state.conditions.visit_date.value, state.conditions.visit_date.status = now.date(), 'confirmed'

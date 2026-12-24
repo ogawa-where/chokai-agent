@@ -24,6 +24,17 @@ describe("TopScreen", () => {
     });
   }
 
+  it("renders without React prop warnings (fetchpriority is passed lowercase on React 18)", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    render(
+      <LangProvider initial="ja">
+        <TopScreen onRegister={vi.fn()} onLogin={vi.fn()} />
+      </LangProvider>,
+    );
+    expect(error.mock.calls.filter(c => String(c[0]).includes("React does not recognize"))).toEqual([]);
+    error.mockRestore();
+  });
+
   for (const lang of ["ja", "en"] as const) {
     it(`renders the AI illustration and caption without photo credits or removed section headings in ${lang}`, () => {
       const { container } = render(
@@ -119,8 +130,8 @@ describe("TopScreen", () => {
         new Response(null, { status: 401 }),
       );
       render(<App />);
-      fireEvent.click((await screen.findAllByRole("button", { name: label }))[0]);
-      expect(await screen.findByLabelText(field)).toBeVisible();
+      fireEvent.click((await screen.findAllByRole("button", { name: label }))[0]!);
+      expect(await screen.findByLabelText(field!)).toBeVisible();
       expect(window.location.pathname).toBe(path);
     });
   }

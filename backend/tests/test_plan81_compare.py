@@ -40,11 +40,12 @@ def test_lunch_and_shared_identity():
 
 @pytest.mark.asyncio
 async def test_chat_answers_without_llm_or_new_snapshot():
+    from langchain_core.messages import HumanMessage
+
+    from app.core.settings import Settings
     from app.schemas.plan import PlanPayload
     from app.usecases.chat_turn import stream_chat_turn
     from app.usecases.tools import PlanTurn
-    from app.core.settings import Settings
-    from langchain_core.messages import HumanMessage
     shown = PlanPayload(status='ok', plan_state={}, comparison_proposals=plans(), proposal_no=2)
     events = [event async for event in stream_chat_turn(
         [HumanMessage(content='案1と2の違いは？')],

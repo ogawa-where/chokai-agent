@@ -1,16 +1,27 @@
 """長い日の補充と、選んで足す寄り道（ネットワークなし）。"""
-from datetime import date, datetime
+import asyncio
 from dataclasses import replace
+from datetime import date, datetime
+
 import pytest
 from planning_fakes import state
-from app.crud.activity_store import get_planning_data
+
+from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanAction
-from app.usecases.planning.dates import JST
-from app.usecases.planning.origin import resolve_place
-from app.usecases.planning.engine import plan, _assemble
-from app.usecases.planning.assemble import PACE_TABLE, FILL_TRAVEL_CAP, _leg, spare_minutes, extensions, Evaluator, preference_key
-from app.usecases.planning.verify import verify_plan, verify_payload
-from app.usecases.plan_day import plan_answer_text
+from app.usecases.planning.core.assemble import (
+    FILL_TRAVEL_CAP,
+    PACE_TABLE,
+    Evaluator,
+    extensions,
+    preference_key,
+    spare_minutes,
+    travel_leg,
+)
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.origin import resolve_place
+from app.usecases.planning.core.verify import assemble_day, verify_payload, verify_plan
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.write.answer_text import plan_answer_text
 
 D = get_planning_data()
 NOW = datetime(2026, 10, 26, 20, tzinfo=JST)
@@ -44,14 +55,14 @@ def test_ouchi_mototaki_full_day_reproducer():
     assert rows(p) == [('ACT-0106', '9:45', '10:45'), ('ACT-0216', '12:55', '15:55')]
     assert p.addon_offer is None and p.slots[-1].kind != 'free'
     assert st == before and call(st) == p
-    ctx, res = _assemble(p.plan_state, NOW, None, D)
+    ctx, res = assemble_day(p.plan_state, NOW, None, D)
     assert not verify_plan(res.plan, ctx) and not verify_payload(p, ctx)
 
 
 def test_second_area_only_after_lunch_keeps_main_area_and_pins():
     st = initial(focus='ACT-0903')
     p = call(st)
-    ctx, res = _assemble(p.plan_state, NOW, None, D)
+    ctx, res = assemble_day(p.plan_state, NOW, None, D)
     acts = [it for it in res.plan.items if it.act]
     main = D.site_of(D.activities['ACT-0903']).area
     assert res.plan.area == main
@@ -62,7 +73,7 @@ def test_second_area_only_after_lunch_keeps_main_area_and_pins():
         if D.site_of(it.act).area != main:
             assert it.begin >= lunch.end
         if D.site_of(it.act).area != D.site_of(previous.act).area:
-            assert _leg(ctx, previous.act.first_site, it.act.first_site)[0] <= FILL_TRAVEL_CAP
+            assert travel_leg(ctx, previous.act.first_site, it.act.first_site)[0] <= FILL_TRAVEL_CAP
         previous = it
     assert len(acts) <= PACE_TABLE['normal'][0]
     assert not verify_plan(res.plan, ctx)
@@ -83,7 +94,7 @@ def test_slow_offer_tap_preserves_rows_and_verifies(lang, has_car):
     added = call(p.plan_state, offer.action, lang)
     assert rows(added)[:-1] == rows(p)
     assert rows(added)[-1][0] == offer.activity_id
-    ctx, res = _assemble(added.plan_state, NOW, None, D)
+    ctx, res = assemble_day(added.plan_state, NOW, None, D)
     assert not verify_plan(res.plan, ctx) and not verify_payload(added, ctx)
     assert call(p.plan_state, offer.action, lang) == added
 
@@ -99,7 +110,7 @@ def test_offer_disappears_if_no_real_candidate_and_short_days():
     assert result.status == 'ok' and result.plan_state.day.addon is None
     assert '寄り道' in result.change_note
     assert call(initial(['rest', 'view'], end=840)).addon_offer is None
-    ctx, res = _assemble(p.plan_state, NOW, None, D)
+    ctx, res = assemble_day(p.plan_state, NOW, None, D)
     used = {it.act.id for it in res.plan.items if it.act}
     from app.schemas.plan import Dismissed
     st = p.plan_state.model_copy(deep=True)
@@ -109,7 +120,7 @@ def test_offer_disappears_if_no_real_candidate_and_short_days():
 
 def test_extension_constraints_and_preference_acceptance():
     p = call(initial(focus='ACT-0903'))
-    ctx, res = _assemble(p.plan_state, NOW, None, D)
+    ctx, res = assemble_day(p.plan_state, NOW, None, D)
     base = replace(res.plan, items=[it for it in res.plan.items if not it.act or it.act.id == 'ACT-0903'])
     for candidate, _, _ in extensions(base, ctx, Evaluator(ctx)):
         assert candidate.items[-1].begin >= 720
@@ -120,23 +131,45 @@ def test_extension_constraints_and_preference_acceptance():
 
 def test_addon_snapshot_events_once_and_roundtrip():
     import asyncio
+
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases.conversations import _save_snapshot
+    from app.usecases.snapshot_store import save_snapshot
     async def run():
         repos = MemoryRepos()
         user = await repos.create_user('plan37', 'User', 'ja')
         conv = await repos.create_conversation(user.id, 'Trip')
         p = call(initial(['rest', 'view']))
-        await _save_snapshot(repos, user.id, conv.id, p, 'chat', None, None)
+        await save_snapshot(repos, user.id, conv.id, p, 'chat', None, None)
         event = next(e for e in repos._events if e.kind == 'addon_offered')
         assert event.data == {'activity_id': p.addon_offer.activity_id, 'spare_minutes': p.addon_offer.spare_minutes}
         added = call(p.plan_state, p.addon_offer.action)
-        saved = await _save_snapshot(repos, user.id, conv.id, added, 'plan', p.addon_offer.action, None)
+        saved = await save_snapshot(repos, user.id, conv.id, added, 'plan', p.addon_offer.action, None)
         from app.schemas.plan import PlanPayload
         assert PlanPayload.model_validate(saved.payload).plan_state.day.addon == p.addon_offer.activity_id
-        await _save_snapshot(repos, user.id, conv.id, call(added.plan_state), 'plan', PlanAction(kind='recompute'), None)
+        await save_snapshot(repos, user.id, conv.id, call(added.plan_state), 'plan', PlanAction(kind='recompute'), None)
         events = [e for e in repos._events if e.kind == 'addon_added']
         assert len(events) == 1 and events[0].data == {'activity_id': p.addon_offer.activity_id}
+    asyncio.run(run())
+
+
+def test_broken_previous_slots_only_warn_when_saving_addon_events(caplog):
+    """前の snapshot の slots が壊れていても、回数・追加のイベントの組み立ての例外は warning で捕まえて保存は成功する。"""
+    from app.crud.repos_memory import MemoryRepos
+    from app.usecases.snapshot_store import save_snapshot
+
+    async def run():
+        repos = MemoryRepos()
+        user = await repos.create_user('plan37b', 'User', 'ja')
+        conv = await repos.create_conversation(user.id, 'Trip')
+        p = call(initial(['rest', 'view']))
+        first = await save_snapshot(repos, user.id, conv.id, p, 'chat', None, None)
+        repos._snapshots[first.id].payload.update(status='need_date', slots=[None])
+        added = call(p.plan_state, p.addon_offer.action)
+        with caplog.at_level('WARNING'):
+            saved = await save_snapshot(repos, user.id, conv.id, added, 'plan', p.addon_offer.action, None)
+        assert saved.id != first.id
+        assert any('activity count event write failed' in r.message for r in caplog.records)
+        assert [e.kind for e in repos._events if e.kind == 'addon_added'] == []
     asyncio.run(run())
 
 
@@ -144,7 +177,7 @@ def test_no_return_spare_ignores_free_rows_and_can_offer():
     st = initial(['rest'])
     st.origin.return_trip = False
     p = call(st)
-    ctx, res = _assemble(p.plan_state, NOW, None, D)
+    ctx, res = assemble_day(p.plan_state, NOW, None, D)
     last = max(it.end for it in res.plan.items if it.act or it.kind == 'lunch')
     assert spare_minutes(res.plan, ctx) == ctx.end-last
     if p.addon_offer:
@@ -157,7 +190,7 @@ def test_no_return_spare_ignores_free_rows_and_can_offer():
 def test_focus_is_respected_in_intake_probe():
     st = initial(['learn'], focus='ACT-0903')
     st.conditions.visit_date.value = date(2027, 2, 15)
-    ctx, res = _assemble(st, NOW, None, D)
+    ctx, res = assemble_day(st, NOW, None, D)
     assert 'ACT-0903' in {it.act.id for it in res.plan.items if it.act}
     shown = call(st)
     assert [(it.act.id, it.begin, it.end) for it in res.plan.items if it.act] == [

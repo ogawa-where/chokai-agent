@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 const SRC = path.resolve(__dirname, "../src");
 const THEME_CSS = path.join(SRC, "styles/theme.css");
-const FONTS_CSS = path.join(SRC, "styles/fonts.css");
+const FONTS_CSS = path.join(SRC, "../index.html");
 
 /** 計画21「やわらかい対話」の全指定値。 */
 const FOREST_TOKENS: Record<string, string> = {
@@ -106,7 +106,7 @@ describe("theme.css は計画21 の値を持つ", () => {
   });
 });
 
-describe("fonts.css は丸いゴシックのみを読み込む", () => {
+describe("index.html の link は丸いゴシックのみを読み込む", () => {
   const fonts = readFileSync(FONTS_CSS, "utf8");
   const theme = readFileSync(THEME_CSS, "utf8");
 

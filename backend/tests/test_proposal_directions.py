@@ -1,13 +1,15 @@
 from datetime import date
 
 import pytest
-
-from app.crud.activity_store import get_planning_data
-from app.schemas.plan import PlanAction
-from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day, recognized_plan_request
-from app.usecases.planning.directions import requested, question
-from app.usecases.planning.engine import plan
 from planning_fakes import NOW, fair, state
+
+from app.catalog.activity_store import get_planning_data
+from app.schemas.plan import PlanAction
+from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.run.plan_readers import recognized_plan_request
+from app.usecases.planning.run.run_plan_day import run_plan_day
+from app.usecases.planning.write.directions import question, requested
 
 DAY = date(2026, 10, 15)
 DATA = get_planning_data()
@@ -100,18 +102,18 @@ async def test_free_text_answer_and_english_question():
 @pytest.mark.asyncio
 async def test_direction_creates_numbered_proposal_with_short_note():
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases.conversations import _save_snapshot
+    from app.usecases.snapshot_store import save_snapshot
     from tests.test_conversations import _user
     repos = MemoryRepos()
     user = await _user(repos)
     conv = await repos.create_conversation(user.id, '案')
     old = shown()
-    await _save_snapshot(repos, user.id, conv.id, old, 'plan', None, None)
+    await save_snapshot(repos, user.id, conv.id, old, 'plan', None, None)
     turn = PlanTurn(plan_payload=old, user_text='別の案', now=NOW, weather=fair(DAY))
     pending = await run_plan_day(PlanDayArgs(), turn)
-    await _save_snapshot(repos, user.id, conv.id, pending, 'chat', None, None)
+    await save_snapshot(repos, user.id, conv.id, pending, 'chat', None, None)
     new = plan(pending.plan_state, NOW, fair(DAY), PlanAction(kind='chip', chip_id='direction:surprise'))
-    await _save_snapshot(repos, user.id, conv.id, new, 'plan', None, None)
+    await save_snapshot(repos, user.id, conv.id, new, 'plan', None, None)
     assert old.proposal_no == 1
     assert new.proposal_no == 2
     assert new.proposal_note == '別の組み合わせの案を組みました'

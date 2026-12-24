@@ -13,14 +13,15 @@ import dataclasses
 from datetime import date as Date
 from datetime import timedelta
 
-from app.crud.activity_store import get_planning_data
-from app.schemas.plan import Interest, PlanAction
-from app.usecases.planning.context import PlanContext
-from app.usecases.planning.engine import plan
-from app.usecases.planning.gates import evaluate
-from app.usecases.planning.verify import verify_plan
-from app.usecases.planning.assemble import assemble
 from planning_fakes import NOW, fair, rain, state
+
+from app.catalog.activity_store import get_planning_data
+from app.schemas.plan import Interest, PlanAction
+from app.usecases.planning.core.assemble import assemble
+from app.usecases.planning.core.gates import evaluate
+from app.usecases.planning.core.plan_context import PlanContext
+from app.usecases.planning.core.verify import verify_plan
+from app.usecases.planning.run.engine import plan
 
 D = get_planning_data()
 TOBISHIMA_SITES = {s.id for s in D.sites.values() if s.area == "tobishima"}
@@ -279,7 +280,7 @@ def test_morning_fill_keeps_score_and_verifies():
 def test_pets_with_no_plan_offers_no_pets_chip():
     """犬連れで1件も組めないとき、「ペットを連れずに」を出し、押すと組めるようになる。"""
     from app.schemas.plan import PlanAction
-    from app.usecases.planning.engine import plan as plan_fn
+    from app.usecases.planning.run.engine import plan as plan_fn
 
     d = Date(2026, 10, 18)
     p = plan_fn(state(d, pets=True), NOW, fair(d))

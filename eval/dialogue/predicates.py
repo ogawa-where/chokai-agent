@@ -115,7 +115,7 @@ def check(name, expected, record, *, today=None, prev=None):
     expected = resolve_refs(expected, record.get('prev_plan'), prev if prev is not None else record.get('prev_ref'), today=today, activity_tags=record.get('activity_tags'))
     if name == 'turn.not_dead_end':
         alive = bool(p) and (p.get('status') in ('ok', 'day_over', 'no_plan')
-                    or str(p.get('status', '')).startswith('need_') and has_question(p))
+                    or (str(p.get('status', '')).startswith('need_') and has_question(p)))
         return alive == expected
     if name in ('question.key', 'question.key_not'):
         matches = question_key(p) in _list(expected)
@@ -123,11 +123,11 @@ def check(name, expected, record, *, today=None, prev=None):
     if name == 'question.not_repeat_prev':
         before = record.get('prev_question_key', question_key(record.get('prev_plan')))
         # 完成した行程には次の設問が無くてもよい。
-        return (question_key(p) is None or before is not None and question_key(p) != before) == expected
+        return (question_key(p) is None or (before is not None and question_key(p) != before)) == expected
     if name in ('question.regex', 'question.not_regex'):
         q = p.get('question') or {}
         text = (q.get('text') or '').removeprefix(q.get('lead') or '')
-        if not q and (has_question(p) or not p and re.search(r'[?？]', question_text(record))):
+        if not q and (has_question(p) or (not p and re.search(r'[?？]', question_text(record)))):
             text = question_text(record)
         matched = re.search(expected, text) is not None
         return matched if name == 'question.regex' else not matched
@@ -147,8 +147,8 @@ def check(name, expected, record, *, today=None, prev=None):
         # ChatScreen.tsx の composer は全 need_* で使える（busy は一時的）。
         # QuestionCard / ValuesQuestion の free_text は追加入力ボタンの有無。
         # ok・no_plan で設問が無ければ、自由文の設問を求める期待も満たす。
-        available = bool(p.get('status') in ('ok', 'no_plan') and question_key(p) is None
-                         or question_key(p) and str(p.get('status', '')).startswith('need_'))
+        available = bool((p.get('status') in ('ok', 'no_plan') and question_key(p) is None)
+                         or (question_key(p) and str(p.get('status', '')).startswith('need_')))
         return available == expected
     if name in ('plan.activities_gt_prev', 'plan.activities_lt_prev'):
         before = record.get('prev_plan')
@@ -198,7 +198,7 @@ def check(name, expected, record, *, today=None, prev=None):
         spot = any((s.get('lunch') or {}).get('spot_id') for s in slots)
         reason = re.search(r'見つか|ありません|選べ|確保|営業|休業|満席|難し|できません|unavailable|couldn.t|cannot|can.t|no .*?(?:lunch|spot|place)|closed', answer, re.I)
         alternative = re.search(r'持参|弁当|自由.*休憩|別の|代わり|近隣|時間.*変|packed|picnic|bring|alternative|instead|break|nearby', answer, re.I)
-        return bool(spot or reason and alternative) == expected
+        return bool(spot or (reason and alternative)) == expected
     if name == 'answer.differs_prev':
         return record.get('prev_answer') is not None and (answer.strip() != record['prev_answer'].strip()) == expected
     if name == 'answer.max_sentences':

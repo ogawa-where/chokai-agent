@@ -3,19 +3,8 @@ import { AREA_IDS } from "../lib/areas";
 import { PlaceSearch } from "./PlaceSearch";
 import { originHereAction } from "../lib/geo";
 import { getOrigins } from "../lib/route";
+import { NOT_TRAILHEAD, sortOrigins } from "../lib/sortOrigins";
 
-// 出発地の並び：現在地（先頭の釦）→ 登山口 → 道の駅 → その他の主要な場所（研究者 2026-11-01）。
-// 中島台・獅子ヶ鼻湿原は登山口ではなく湿原の起点なので「その他」に回す
-const ORIGIN_KIND_ORDER = ["trailhead", "michinoeki", "facility", "office", "station"];
-const NOT_TRAILHEAD = new Set(["ORG-0017"]);
-export function sortOrigins<T extends { id: string; kind: string }>(list: T[]): T[] {
-  const rank = (o: T) => {
-    const kind = NOT_TRAILHEAD.has(o.id) ? "facility" : o.kind;
-    const i = ORIGIN_KIND_ORDER.indexOf(kind);
-    return i < 0 ? ORIGIN_KIND_ORDER.length : i;
-  };
-  return list.map((o, i) => [o, i] as const).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([o]) => o);
-}
 import type { RouteOrigin } from "../lib/plan";
 import { dateAnswer, timeAnswer } from "../lib/intakeAnswer";
 import { useEffect, useState } from "react";
@@ -91,15 +80,15 @@ export function ConditionForm({
     const result: string[] = [...liked];
     for (const item of pending.filter(i => i.key === "interest")) {
       const [id, mode] = String(item.value).split(":");
-      const index = result.indexOf(id);
+      const index = result.indexOf(id!);
       if (mode === "neutral") { if (index >= 0) result.splice(index, 1); }
-      else if (index < 0) result.push(id);
+      else if (index < 0) result.push(id!);
     }
     return result;
   });
   const [clearedAvoid, setClearedAvoid] = useState<string[]>(() => pending
     .filter(i => i.key === "interest" && String(i.value).endsWith(":neutral"))
-    .map(i => String(i.value).split(":")[0]).filter(id => INTEREST_TAGS.some(tag => tag.id === id && plan.plan_state.interests[tag.id]?.avoid)));
+    .map(i => String(i.value).split(":")[0]!).filter(id => INTEREST_TAGS.some(tag => tag.id === id && plan.plan_state.interests[tag.id]?.avoid)));
   const set = (key: string, value: Value) =>
     setValues((old) => ({ ...old, [key]: value }));
   const option = (key: string, value: Value, label: string) => (
@@ -129,7 +118,7 @@ export function ConditionForm({
       onChange={(e) => {
         if (e.target.value) {
           const [h, m] = e.target.value.split(":").map(Number);
-          set(key, h * 60 + m);
+          set(key, h! * 60 + m!);
         }
       }}
     />
@@ -137,10 +126,10 @@ export function ConditionForm({
   const apply = () => {
     let action: PlanAction;
     if (kind === "areas") {
-      action = { kind: "set_condition", key: "areas", value: values.areas };
+      action = { kind: "set_condition", key: "areas", value: values.areas! };
     } else if (kind === "date" || kind === "car" || kind === "effort") {
       const key = kind === "date" ? "visit_date" : kind === "car" ? "has_car" : "effort";
-      action = { kind: "set_condition", key, value: values[key] };
+      action = { kind: "set_condition", key, value: values[key]! };
     } else {
       const keys =
         kind === "origin" ? ["origin", "return_trip"] : kind === "time"
@@ -177,7 +166,7 @@ export function ConditionForm({
                 value:
                   key === "start_time" && values[key] === "now"
                     ? new Date().getHours() * 60 + new Date().getMinutes()
-                    : values[key],
+                    : values[key]!,
               }));
       if (!items.length && !pending.some(i => i.key === "interest")) {
         onClose();
@@ -213,13 +202,13 @@ export function ConditionForm({
       </div>}
       {kind === "origin" && <>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="plan-chip min-h-11 px-3 py-2" aria-pressed={String(values.origin).startsWith("here:")} onClick={async () => {
+          <button type="button" className="plan-chip min-h-11 px-3 py-2" aria-pressed={String(values.origin).startsWith("here:")} onClick={() => { void (async () => {
             setLocating(true);
             const action = await originHereAction();
             setLocating(false);
             if (action.kind === "set_condition") { set("origin", action.value); }
             else { onAction(action, t("origin.answer")); onClose(); }
-          }}>{t("conditions.here")}</button>
+          })(); }}>{t("conditions.here")}</button>
           {sortOrigins(origins.filter(o => o.kind === "michinoeki" || (o.kind === "trailhead" && !NOT_TRAILHEAD.has(o.id)))).map(origin => option("origin", origin.id, origin.label.replace(/「.*?」|『.*?』/g, "").trim()))}
         </div>
         <PlaceSearch disabled={disabled} onSelect={p => set("origin", p.id)} />

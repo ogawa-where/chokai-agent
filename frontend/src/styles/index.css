@@ -20,7 +20,7 @@
   .admin-users .admin-name { display: flex; align-items: baseline; gap: 4px; padding-right: 76px; margin-bottom: 4px; }
   .admin-name > span:first-child { min-width: 0; }
   .admin-name > span:nth-child(2) { flex-shrink: 0; }
-  .admin-users .admin-detail { display: inline; font-size: 14px; color: var(--muted-foreground); }
+  .admin-users .admin-detail { display: inline; font-size: 0.875rem; color: var(--muted-foreground); }
   .admin-users .admin-role { position: absolute; right: 0; top: 10px; }
   .admin-users .admin-action { display: block; margin-top: 4px; }
 }

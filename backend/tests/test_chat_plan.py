@@ -5,14 +5,15 @@ from datetime import date
 
 import pytest
 
+from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
-from app.crud.activity_store import get_planning_data
 from app.schemas.knowledge import SearchResult
 from app.schemas.plan import PlanPayload
-from app.usecases.plan_day import PlanTurn, plan_answer_text
-from app.usecases.planning.engine import plan
+from app.usecases.planning.core.turn_args import PlanTurn
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.write.answer_text import plan_answer_text
+from tests.chat_fakes import ANSWER, SEARCH_STEP, ScriptedChatModel, collect, kinds, only, store
 from tests.planning_fakes import NOW, fair, state
-from tests.test_chat_turn import ANSWER, SEARCH_STEP, ScriptedChatModel, collect, kinds, only, store  # noqa: F401
 from tests.test_tools import FakeStore, hit
 
 DAY = date(2026, 10, 18)
@@ -231,7 +232,7 @@ async def test_second_plan_day_in_the_same_turn_replaces_the_text(store):
 
 
 def _payload(st, weather, data):
-    from app.usecases.planning.engine import plan
+    from app.usecases.planning.run.engine import plan
 
     return plan(st, NOW, weather, data=data)
 
@@ -293,7 +294,7 @@ def test_text_empty_plan_with_pets_states_the_named_place_reason(data):
 
 
 def test_text_uncombinable_preference_note(data):
-    from app.usecases.planning.preferences import observe
+    from app.usecases.planning.apply.preferences import observe
 
     st = state(DAY)
     for tag in ("onsen", "snow", "faith_history"):
@@ -320,9 +321,9 @@ def test_text_explicit_excluded_mention_is_verbatim(data):
 def test_text_need_date_and_day_over(data):
     from datetime import datetime
 
-    from app.usecases.plan_day import DAY_OVER_TEXT, NEED_DATE_TEXT
-    from app.usecases.planning.dates import JST
-    from app.usecases.planning.engine import plan
+    from app.usecases.planning.core.dates import JST
+    from app.usecases.planning.run.engine import plan
+    from app.usecases.planning.write.answer_text import DAY_OVER_TEXT, NEED_DATE_TEXT
 
     assert plan_answer_text(_payload(state(None), fair(DAY), data), "", data) == NEED_DATE_TEXT
     late = datetime(2026, 10, 11, 18, 30, tzinfo=JST)
@@ -360,7 +361,8 @@ def test_text_and_summary_need_time(data):
     import json
 
     from app.usecases.answer_check import fallback_text
-    from app.usecases.plan_day import INSTRUCTION_NEED_TIME, plan_block_text, summarize_payload
+    from app.usecases.planning.write.plan_summary import plan_block_text, summarize_payload
+    from app.usecases.prompts.plan import INSTRUCTION_NEED_TIME
 
     p = _payload(state(TOMORROW), fair(TOMORROW), data)
     assert p.status == "need_time"
@@ -378,8 +380,8 @@ def test_text_and_summary_need_time(data):
 def test_text_need_time_today_omits_choices(data):
     from datetime import datetime
 
-    from app.usecases.planning.dates import JST
-    from app.usecases.planning.engine import plan
+    from app.usecases.planning.core.dates import JST
+    from app.usecases.planning.run.engine import plan
 
     early = datetime(2026, 10, 11, 8, 0, tzinfo=JST)
     p = plan(state(early.date()), early, fair(early.date()), data=data)
@@ -413,7 +415,8 @@ async def test_need_time_turn_then_afternoon(store):
 def test_need_time_keeps_the_too_late_start_note_first():
     import asyncio
 
-    from app.usecases.plan_day import PlanDayArgs, run_plan_day
+    from app.usecases.planning.core.turn_args import PlanDayArgs
+    from app.usecases.planning.run.run_plan_day import run_plan_day
 
     t = PlanTurn(user_text="明日18時から", now=NOW, weather=fair(TOMORROW))
     p = asyncio.run(run_plan_day(PlanDayArgs(date_text="明日", start_text="18時から"), t))
@@ -497,7 +500,7 @@ async def test_request_and_question_rebuild_once_then_at_most_two_searches(store
     assert len(store_mototaki.search_calls) + len(store_mototaki.grep_calls) == 2
     assert len(store_mototaki.grep_calls) == 1  # grep もプランのあとに使える
     # 2回目の検索のあとは POST_PLAN_INSTRUCTION（検索は終わり）。3回目は実行せず同じ指示を返す
-    from app.usecases.chat_turn import POST_PLAN_INSTRUCTION
+    from app.usecases.prompts.answer import POST_PLAN_INSTRUCTION
 
     last = llm.seen_messages[-1]
     blocked = [m for m in last if getattr(m, "tool_call_id", None) == "call_s3"]
@@ -547,7 +550,8 @@ def test_run_plan_day_date_and_start_in_one_call():
     """（Task 3 から）「明日14時に」→ 1回の plan_day で ok・出発 840。"""
     import asyncio
 
-    from app.usecases.plan_day import PlanDayArgs, run_plan_day
+    from app.usecases.planning.core.turn_args import PlanDayArgs
+    from app.usecases.planning.run.run_plan_day import run_plan_day
 
     t = PlanTurn(user_text="明日14時に行きたい", now=NOW, weather=fair(TOMORROW))
     p = asyncio.run(run_plan_day(PlanDayArgs(date_text="明日", start_text="14時に"), t))
@@ -556,7 +560,8 @@ def test_run_plan_day_date_and_start_in_one_call():
 
 
 def test_applied_changed():
-    from app.usecases.plan_day import PlanDayArgs, apply_args
+    from app.usecases.planning.apply.apply_args import apply_args
+    from app.usecases.planning.core.turn_args import PlanDayArgs
 
     data = get_planning_data()
     st = state(DAY)
@@ -596,7 +601,7 @@ def chat_client(monkeypatch):
 
     monkeypatch.setattr(chat_router, "stream_chat_turn", real_stream)
     client = TestClient(create_app())
-    assert client.post("/auth/register", json={"display_name": "はるか"}).status_code == 200
+    assert client.post("/auth/register", json={"display_name": "はるか"}).status_code == 201
     yield client, repos, box
     set_repos(None)
 
@@ -623,7 +628,7 @@ def test_router_question_and_other_date_turns_add_no_snapshot(chat_client, store
     res = client.post("/chat", json={"message": MSG})
     conv = int(res.headers["x-conversation-id"])
     assert [n for n, _ in _sse(res.text)].count("plan") == 1
-    snaps = lambda: asyncio.run(repos.list_snapshots(conv))  # noqa: E731
+    snaps = lambda: asyncio.run(repos.list_snapshots(conv))
     assert len(snaps()) == 1
 
     res = client.post("/chat", json={"conversation_id": conv, "message": Q_MSG})
@@ -691,7 +696,8 @@ def test_first_plan_still_reads_the_date_from_the_utterance():
     """表示中のプランが無ければ、date_text が無くても発話の日付の語句で組む（今までどおり）。"""
     import asyncio
 
-    from app.usecases.plan_day import PlanDayArgs, run_plan_day
+    from app.usecases.planning.core.turn_args import PlanDayArgs
+    from app.usecases.planning.run.run_plan_day import run_plan_day
 
     t = PlanTurn(user_text="10月18日に行きたい", now=NOW, weather=fair(DAY))
     p = asyncio.run(run_plan_day(PlanDayArgs(), t))
@@ -704,14 +710,14 @@ def test_first_plan_still_reads_the_date_from_the_utterance():
 def _run(args, t):
     import asyncio
 
-    from app.usecases.plan_day import run_plan_day
+    from app.usecases.planning.run.run_plan_day import run_plan_day
 
     return asyncio.run(run_plan_day(args, t))
 
 
 def test_typed_date_answers_need_date_without_date_text():
     """need_date を表示中に「10月20日でお願いします」（date_text 無し）→ 10/20 のプラン（§5.3：表示中のプランではない）。"""
-    from app.usecases.plan_day import PlanDayArgs
+    from app.usecases.planning.core.turn_args import PlanDayArgs
     from tests.planning_fakes import PlanState
 
     d20 = date(2026, 10, 20)
@@ -725,8 +731,8 @@ def test_typed_date_answers_need_date_without_date_text():
 def test_typed_date_answers_day_over_without_date_text():
     from datetime import datetime
 
-    from app.usecases.plan_day import PlanDayArgs
-    from app.usecases.planning.dates import JST
+    from app.usecases.planning.core.dates import JST
+    from app.usecases.planning.core.turn_args import PlanDayArgs
 
     late = datetime(2026, 10, 11, 17, 30, tzinfo=JST)
     q = plan(state(late.date()), late, fair(late.date()), data=get_planning_data())
@@ -738,7 +744,7 @@ def test_typed_date_answers_day_over_without_date_text():
 
 def test_typed_time_answers_need_time_without_start_text():
     """need_time を表示中に「午後からで」（start_text 無し）→ 13:00 出発のプラン。"""
-    from app.usecases.plan_day import PlanDayArgs
+    from app.usecases.planning.core.turn_args import PlanDayArgs
 
     q = plan(state(TOMORROW), NOW, fair(TOMORROW), data=get_planning_data())
     assert q.status == "need_time"
@@ -749,7 +755,7 @@ def test_typed_time_answers_need_time_without_start_text():
 
 def test_shown_ok_plan_does_not_read_time_or_date_from_the_utterance():
     """表示中のプラン（ok）があれば、date_text・start_text の無い語句では組み直さない（今までどおり）。"""
-    from app.usecases.plan_day import PlanDayArgs
+    from app.usecases.planning.core.turn_args import PlanDayArgs
 
     st, p = _shown_turn()
     t = turn(user_text="14時のバスは何時ですか？", plan_state=st, plan_payload=p)
@@ -800,7 +806,8 @@ async def test_date_question_with_date_text_keeps_the_plan_and_pins(store, msg):
     質問のターン：組み直さず（plan イベント無し）、固定も外さない。"""
     st, p = _pinned_shown()
     t = turn(plan_state=st, plan_payload=p, user_text=msg)
-    from app.usecases.plan_day import PlanDayArgs, run_plan_day
+    from app.usecases.planning.core.turn_args import PlanDayArgs
+    from app.usecases.planning.run.run_plan_day import run_plan_day
 
     q = await run_plan_day(PlanDayArgs(date_text="明日"), t)
     assert t.question is True and t.payloads == []
@@ -815,7 +822,7 @@ async def test_date_question_with_date_text_keeps_the_plan_and_pins(store, msg):
 
 def test_date_question_with_other_changes_still_replans():
     """日付の質問でも、ほかの引数が変わる（「明日は車なしでも行けますか」）なら通常どおり組み直す。"""
-    from app.usecases.plan_day import PlanDayArgs
+    from app.usecases.planning.core.turn_args import PlanDayArgs
 
     st, p = _pinned_shown()
     msg = "明日は車なしでも行けますか"
@@ -852,13 +859,13 @@ async def test_additive_cue_suggests_a_new_conversation(store, msg, args):
     ("温泉も見たい", False),
 ])
 def test_additive_cue_words(msg, expected):
-    from app.usecases.plan_day import wants_another_plan
+    from app.usecases.planning.read.request_kind import wants_another_plan
 
     assert wants_another_plan(msg, date_changed=True) is expected
 
 
 def test_additive_cue_without_another_day_needs_the_other_day_words():
-    from app.usecases.plan_day import wants_another_plan
+    from app.usecases.planning.read.request_kind import wants_another_plan
 
     assert wants_another_plan("別の日のプランも作って", date_changed=False) is True
     assert wants_another_plan("温泉も見たい", date_changed=False) is False
@@ -871,8 +878,8 @@ async def _english_script(*, without_llm_args: bool):
     from datetime import datetime
 
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases import accounts, conversations
-    from app.usecases.planning.dates import JST
+    from app.usecases import accounts, conversations, turn_prep
+    from app.usecases.planning.core.dates import JST
 
     now = datetime(2026, 10, 18, 10, 0, tzinfo=JST)
     tomorrow = date(2026, 10, 19)
@@ -897,7 +904,7 @@ async def _english_script(*, without_llm_args: bool):
     ]
     conv_id = None
     for index, (utterance, args) in enumerate(zip(utterances, arguments, strict=True), 1):
-        prep = await conversations.prepare_turn(repos, user, conv_id, utterance, now)
+        prep = await turn_prep.prepare_turn(repos, user, conv_id, utterance, now)
         conv_id = prep.conversation.id
         before = prep.plan_payload.model_dump(mode="json") if prep.plan_payload else None
         snapshots_before = await repos.list_snapshots(conv_id)
@@ -959,9 +966,9 @@ async def _english_script(*, without_llm_args: bool):
         # router と同じ保存判定を使う。質問と別日の勧めでは snapshot・嗜好を増やさない。
         for p in plans:
             payload = PlanPayload.model_validate(p)
-            if conversations.should_record_plan(prep, payload):
-                await conversations.record_plan(repos, prep, payload, trigger="chat")
-        await conversations.record_answer(repos, prep, text, only(events, "done")[0])
+            if turn_prep.should_record_plan(prep, payload):
+                await turn_prep.record_plan(repos, prep, payload, trigger="chat")
+        await turn_prep.record_answer(repos, prep, text, only(events, "done")[0])
         snapshots_after = await repos.list_snapshots(conv_id)
         if index <= 3:
             assert len(snapshots_after) == len(snapshots_before) + 1
@@ -1079,19 +1086,20 @@ async def test_ok_plan_discards_llm_text_even_after_search(store):
 @pytest.mark.asyncio
 async def test_not_grounded_fact_is_dropped(store, monkeypatch):
     """根拠のない事実は残さない（設計書 2026-10-18 §4.2）。"""
-    from app.usecases import chat_turn as ct
+    from app.usecases.chat_turn import answer_repair
+    from app.usecases.chat_turn import events as turn_events
 
     async def not_grounded(text, sources, **kw):
-        return ct.FACT_NOT_GROUNDED, ["not_grounded"]
+        return turn_events.FACT_NOT_GROUNDED, ["not_grounded"]
 
-    monkeypatch.setattr(ct, "repair_turn_answer", not_grounded)
+    monkeypatch.setattr(answer_repair, "repair_turn_answer", not_grounded)
     t = turn()
     llm = ScriptedChatModel(script=[SEARCH_STEP, {"preamble": FACT, **NEED_DATE_STEP}, {"content": " "}])
     events = await collect(messages=[{"role": "user", "content": S044}], llm=llm, store=store, plan_turn=t,
                            settings=Settings(answer_check_enabled=True))
     (rep,) = only(events, "answer_replace")
     assert rep["text"] == plan_answer_text(t.latest, S044) and rep["reasons"] == ["plan_updated"]
-    assert ct.FACT_NOT_GROUNDED not in rep["text"]
+    assert turn_events.FACT_NOT_GROUNDED not in rep["text"]
 
 
 @pytest.mark.asyncio
@@ -1108,7 +1116,7 @@ async def test_fact_before_need_date_english(store):
 
 def test_keeps_fact_before_question_rules():
     """聞き返しの前に事実を残す条件を検証する（設計書 2026-10-18 §4.2）。"""
-    from app.usecases.chat_turn import keeps_fact_before_question
+    from app.usecases.chat_turn.answer_repair import keeps_fact_before_question
 
     need = PlanPayload(status="need_date", plan_state=state(DAY))
     ok = shown(state(DAY))
@@ -1136,13 +1144,14 @@ def test_keeps_fact_before_question_rules():
 async def test_review_question_appends_day_trip_hint(store, monkeypatch, replace, msg, lang, hint):
     """対話試験 2026-10-19：照合後の最終回答にも説明を一度だけ付ける。"""
     from app.usecases import chat_turn
+    from app.usecases.chat_turn import answer_repair, caveat_notes
 
     async def repair(*args, **kwargs):
         return ('Checked fact.', ['assertion']) if replace else None
 
-    monkeypatch.setattr(chat_turn, 'repair_turn_answer', repair)
-    monkeypatch.setattr(chat_turn, '_caveats_apply', lambda *args: True)
-    monkeypatch.setattr(chat_turn, 'caveat_block', lambda *args: 'Safety caveat.')
+    monkeypatch.setattr(answer_repair, 'repair_turn_answer', repair)
+    monkeypatch.setattr(caveat_notes, 'caveats_apply', lambda *args: True)
+    monkeypatch.setattr(caveat_notes, 'caveat_block', lambda *args: 'Safety caveat.')
     st, p = _shown_turn()
     t = turn(lang=lang)
     llm = ScriptedChatModel(script=[Q_STEP, {'content': 'Original fact.'}])
@@ -1179,7 +1188,7 @@ async def test_shown_plan_does_not_consult_plan_first_detector(store, monkeypatc
     def unexpected(_):
         raise AssertionError("表示済みプランでは日時付き旅行判定を呼ばない")
 
-    monkeypatch.setattr("app.usecases.chat_turn.wants_plan_first", unexpected)
+    monkeypatch.setattr("app.usecases.chat_turn.model_choice.wants_plan_first", unexpected)
     llm = ScriptedChatModel(script=[SEARCH_STEP, {"content": ANSWER}])
     await collect(messages=[{"role": "user", "content": "Can we go on the 25th?"}],
                   llm=llm, store=store, plan_turn=turn(plan_payload=shown(state(DAY))))
@@ -1198,18 +1207,20 @@ async def test_shown_plan_does_not_consult_plan_first_detector(store, monkeypatc
 ])
 async def test_vague_other_period_resets_the_date_and_asks(store, msg, date_text, label):
     """表示中のプラン（10/18）と重ならない幅のある期間（再来週・11月中旬）が言われ、1日に解けないときは、
-    日付を未定に戻して聞き直す（期間の候補のチップ。固定は外す）。来週（10/12〜18）は 10/18 を含むので対象外。"""
+    表示中のプランと日付・固定は変えず、期間の中の候補日を選ぶ問いとして出す（clean/fix10。以前は日付を未定に戻してプランが消えた）。
+    来週（10/12〜18）は 10/18 を含むので対象外。"""
     st, p = _pinned_shown()
     step = {"tool_calls": [{"name": "plan_day", "id": "call_d", "args": {"date_text": date_text}}]}
     llm = ScriptedChatModel(script=[step, {"content": " "}])
     events = await collect(messages=[{"role": "user", "content": msg}], llm=llm, store=store,
                            plan_state=st, plan_payload=p, plan_turn=turn())
     (ev,) = only(events, "plan")
-    assert ev["status"] == "need_date" and ev["date"] is None
-    assert ev["suggest_new_conversation"] is False and ev["plan_state"]["pinned"] == {}
-    assert ev["plan_state"]["conditions"]["visit_date"]["status"] == "unknown"
-    assert ev["date_chips"] and all(c["date"] > DAY.isoformat() for c in ev["date_chips"])
-    assert label.lower() in ev["notes"][0].lower()  # 英語の期間名は find_period が小文字にする
+    assert ev["status"] == "ok" and ev["date"] == DAY.isoformat() and ev["slots"]
+    assert ev["suggest_new_conversation"] is False and ev["plan_state"]["pinned"] == st.model_dump(mode="json")["pinned"]
+    assert ev["plan_state"]["conditions"]["visit_date"]["status"] != "unknown"
+    q = ev["question"]
+    assert q["key"] == "visit_date" and all(o["action"]["value"] > DAY.isoformat() for o in q["options"] if o["action"]["kind"] == "set_condition")
+    assert label.lower() in ev["change_note"].lower()  # 英語の期間名は find_period が小文字にする
 
 
 @pytest.mark.asyncio
@@ -1217,7 +1228,8 @@ async def test_vague_period_question_keeps_the_plan(store):
     """「再来週は雨ですか？」は質問：日付を未定に戻さない（組み直さない）。"""
     st, p = _pinned_shown()
     t = turn(plan_state=st, plan_payload=p, user_text="再来週は雨ですか？")
-    from app.usecases.plan_day import PlanDayArgs, run_plan_day
+    from app.usecases.planning.core.turn_args import PlanDayArgs
+    from app.usecases.planning.run.run_plan_day import run_plan_day
     q = await run_plan_day(PlanDayArgs(date_text="再来週"), t)
     assert q.status == "ok" and q.date == DAY and q.plan_state.pinned == st.pinned
 
@@ -1243,9 +1255,9 @@ async def test_vague_period_with_additive_cue_suggests_a_new_conversation(store)
     ("14時に着く電車で行きたい", False), ("2時間歩きたい", False), ("温泉に行きたい", False),
 ])
 def test_looks_like_time_proposal(text, expected):
-    from app.usecases.plan_day import _looks_like_time_proposal
-    from app.usecases.planning.dates import sun_times
-    assert _looks_like_time_proposal(text, sun_times(DAY)) is expected
+    from app.usecases.planning.core.dates import sun_times
+    from app.usecases.planning.read.date_proposals import looks_like_time_proposal
+    assert looks_like_time_proposal(text, sun_times(DAY)) is expected
 
 
 @pytest.mark.asyncio
@@ -1253,7 +1265,8 @@ async def test_time_proposal_without_start_text_sets_the_start(store):
     """「from 2 pm」に LLM が start_text を入れなくても、出発を 14:00 にする。"""
     st, p = _shown_turn()
     t = turn(plan_state=st, plan_payload=p, user_text="from 2 pm")
-    from app.usecases.plan_day import PlanDayArgs, run_plan_day
+    from app.usecases.planning.core.turn_args import PlanDayArgs
+    from app.usecases.planning.run.run_plan_day import run_plan_day
     q = await run_plan_day(PlanDayArgs(), t)
     assert q.plan_state.conditions.start_time.value == 840
     assert q.plan_state.conditions.start_time.status == "confirmed"
@@ -1274,8 +1287,9 @@ async def test_time_proposal_without_start_text_sets_the_start(store):
     ("夫婦で温泉に行きたい", "none"),
 ])
 def test_japanese_child_words_infer_the_youngest(text, expected):
-    from app.usecases.plan_day import PlanDayArgs, apply_args
     from app.schemas.plan import PlanState
+    from app.usecases.planning.apply.apply_args import apply_args
+    from app.usecases.planning.core.turn_args import PlanDayArgs
     a = apply_args(PlanDayArgs(), PlanState(), text, DAY, get_planning_data(), now_minutes=600,
                    date_from_text=True, time_from_text=True, lang="ja")
     c = a.state.conditions
@@ -1289,7 +1303,8 @@ def test_japanese_child_words_infer_the_youngest(text, expected):
 @pytest.mark.asyncio
 async def test_first_plan_reads_the_time_phrase_when_the_llm_omits_start_text(store):
     """最初のプランの発話に時刻があり LLM が start_text を入れなくても、出発を読む（「from 10 am」が落ちた実機の例）。"""
-    from app.usecases.plan_day import PlanDayArgs, run_plan_day
+    from app.usecases.planning.core.turn_args import PlanDayArgs
+    from app.usecases.planning.run.run_plan_day import run_plan_day
     t = turn(plan_state=state(DAY), plan_payload=None, user_text="Tomorrow, just me and my wife, from 10 am")
     q = await run_plan_day(PlanDayArgs(date_text="Tomorrow"), t)
     assert q.plan_state.conditions.start_time.value == 600
@@ -1298,7 +1313,8 @@ async def test_first_plan_reads_the_time_phrase_when_the_llm_omits_start_text(st
 
 @pytest.mark.asyncio
 async def test_ask_only_returns_shown_plan_and_changes_nothing():
-    from app.usecases.plan_day import InterestChange, PlanDayArgs, run_plan_day
+    from app.usecases.planning.core.turn_args import InterestChange, PlanDayArgs
+    from app.usecases.planning.run.run_plan_day import run_plan_day
 
     t = PlanTurn(user_text="明日18時から", now=NOW, weather=fair(TOMORROW))
     await run_plan_day(PlanDayArgs(date_text="明日"), t)
@@ -1322,7 +1338,8 @@ async def test_ask_only_returns_shown_plan_and_changes_nothing():
 @pytest.mark.asyncio
 @pytest.mark.parametrize("has_payload", [False, True])
 async def test_ask_only_is_ignored_without_an_ok_plan(has_payload):
-    from app.usecases.plan_day import PlanDayArgs, run_plan_day
+    from app.usecases.planning.core.turn_args import PlanDayArgs
+    from app.usecases.planning.run.run_plan_day import run_plan_day
 
     q = plan(state(TOMORROW), NOW, fair(TOMORROW), data=get_planning_data())
     assert q.status == "need_time"

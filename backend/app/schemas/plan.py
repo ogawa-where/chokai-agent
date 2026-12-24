@@ -7,9 +7,12 @@ from __future__ import annotations
 
 from datetime import date as Date
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from app.schemas.coordinates import Latitude, LatLon, Longitude
+from app.schemas.limits import INT64_MAX, Utf8Str
 
 ValueId = Literal["view", "learn", "move", "rest", "local", "unique"]
 VALUE_IDS: tuple[ValueId, ...] = ("view", "learn", "move", "rest", "local", "unique")
@@ -115,6 +118,9 @@ class DayShape(BaseModel):
     edit_area: str | None = None
     # 所要時間の範囲がある体験を、確認済みの最短版で組む。
     short_activities: list[str] = Field(default_factory=list, max_length=4, exclude_if=lambda v: not v)
+    # 追加した体験が複数の地域にまたがる行程（直しの組み直しだけが組める）。状態から組み直すとき（取り消し・チップ）も、
+    # その体験を地域をまたいで探す。組み直しのたびに、行程から求め直す。
+    cross_area: bool = Field(default=False, exclude_if=lambda v: not v)
     # 計画52：組み直し用の include と、本人が選んだ体験を区別する。
     edit_protected: list[str] | None = None
     # 必ず含める体験と時間帯（最大4件）。固定と同じく成立する組だけを採る。
@@ -137,22 +143,17 @@ class DayShape(BaseModel):
     lunch_search_extra: int = Field(default=0, ge=0, le=30)
 
 
-class LatLon(BaseModel):
-    lat: float
-    lon: float
-
-
 class Origin(BaseModel):
     kind: Literal["here", "station", "place"]
     ref: str | None = Field(default=None, max_length=40, pattern=r"^(?:(?:ORG|SITE)-[A-Za-z0-9-]+|osm:(?:node|way|relation)/[0-9]+)$")
     label: str = Field(max_length=80)
-    lat: float = Field(ge=-90, le=90)
-    lon: float = Field(ge=-180, le=180)
+    lat: Latitude
+    lon: Longitude
     status: Literal["confirmed", "device"] = "confirmed"
     return_trip: bool = True
 
     @model_validator(mode="after")
-    def private_coordinates(self):
+    def private_coordinates(self) -> Self:
         # OSM landmarks are public points; retain their exact coordinates for routing.
         if self.kind != "station" and not (self.ref or "").startswith("osm:"):
             self.lat, self.lon = round(self.lat, 2), round(self.lon, 2)
@@ -164,12 +165,14 @@ class PlanState(BaseModel):
 
     @field_validator("preferences")
     @classmethod
-    def unique_preferences(cls, value):
+    def unique_preferences(cls, value: list[str]) -> list[str]:
         return list(dict.fromkeys(value))
 
     origin: Origin | None = None
     destination: Origin | None = None
     pending_date_choices: list[Date] = Field(default_factory=list)
+    # 日が決まっていないあいだに言われた幅のある期間（「10月」）の最初の日。あとの答えの「24日」は、この月の日として読む
+    pending_period: Date | None = Field(default=None, exclude_if=lambda v: v is None)
     day: DayShape = Field(default_factory=DayShape)
     intake: bool = False
     version: int = 1
@@ -177,6 +180,9 @@ class PlanState(BaseModel):
     child_count: int | None = Field(default=None, ge=0, le=50)
     conditions: Conditions = Field(default_factory=Conditions)
     interests: dict[InterestTag, Interest] = Field(default_factory=dict)
+    # この会話で利用者が実際に言った関心の語句（Interest.evidence のうち）。理由文の「『…』とのことなので」は、ここにある語句だけを引く
+    # （evidence は利用者単位の嗜好に入り、別の会話にも持ち越されるので、そのままでは別の会話の発言を引いてしまう）
+    said: list[str] = Field(default_factory=list, max_length=20, exclude_if=lambda v: not v)
     values: dict[ValueId, Interest] = Field(default_factory=dict)
     chosen_values: list[ValueId] = Field(default_factory=list, max_length=2)
     weather_mode: Literal["auto", "rain", "fair"] = "auto"
@@ -220,7 +226,7 @@ class ConditionItem(BaseModel):
     value: Annotated[str, Field(max_length=200)] | int | bool | list[str]
 
     @model_validator(mode="after")
-    def area_list_only(self):
+    def area_list_only(self) -> Self:
         if isinstance(self.value, list) and self.key != "areas":
             raise ValueError("list values require areas")
         return self
@@ -242,7 +248,7 @@ class PlanAction(BaseModel):
     items: list[ConditionItem] | None = Field(default=None, min_length=1, max_length=8)
 
     @model_validator(mode="after")
-    def require_condition_items(self):
+    def require_condition_items(self) -> Self:
         if isinstance(self.value, list) and self.key != "areas":
             raise ValueError("list values require areas")
         if self.kind == "set_conditions" and self.items is None:
@@ -253,7 +259,7 @@ class PlanAction(BaseModel):
 
     @field_validator("value", mode="before")
     @classmethod
-    def finite_value(cls, value):
+    def finite_value(cls, value: object) -> object:
         """非有限値は JSON 保存やエラー応答へ流さない。"""
         if isinstance(value, float) and (value != value or value in (float("inf"), float("-inf"))):
             raise ValueError("value must be finite")
@@ -316,9 +322,11 @@ class QuestionCandidate(BaseModel):
 class PlanRequest(BaseModel):
     """POST /plan（設計書 2026-10-17 §4.3）。状態はサーバが会話の最新 snapshot と嗜好から合成する。"""
 
-    conversation_id: int = Field(ge=1, le=2**63-1)
+    model_config = ConfigDict(extra="forbid")
+
+    conversation_id: int = Field(ge=1, le=INT64_MAX)
     here: LatLon | None = None
-    answer: str | None = Field(default=None, max_length=160)
+    answer: Utf8Str | None = Field(default=None, max_length=160)
     action: PlanAction | None = None
 
 

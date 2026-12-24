@@ -4,16 +4,19 @@ import re
 from datetime import date, datetime
 
 import pytest
-from pydantic import ValidationError
-from app.core.settings import Settings
-from app.crud.activity_store import get_planning_data
-from app.crud.repos_memory import MemoryRepos
-from app.schemas.plan import PlanState, PlanAction, Interest
-from app.usecases import accounts, conversations
-from app.usecases.plan_day import PlanTurn, PlanDayArgs, run_plan_day, plan_answer_text, pending_question_text
-from app.usecases.planning.engine import plan
-from app.usecases.planning.dates import JST
 from planning_fakes import fair, rain, state
+from pydantic import ValidationError
+
+from app.catalog.activity_store import get_planning_data
+from app.core.settings import Settings
+from app.crud.repos_memory import MemoryRepos
+from app.schemas.plan import Interest, PlanAction, PlanState
+from app.usecases import accounts, conversations, plan_action, snapshot_store, turn_prep
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.run.run_plan_day import run_plan_day
+from app.usecases.planning.write.answer_text import pending_question_text, plan_answer_text
 
 NOW = datetime(2026, 10, 25, 8, tzinfo=JST)
 DAY = date(2026, 10, 26)
@@ -131,33 +134,35 @@ def test_chat_typed_conditions_and_first_reply():
 def test_events_and_undo_past_questions(monkeypatch):
     async def build(st, action=None, **kwargs):
         return call(st, action)
-    monkeypatch.setattr(conversations, 'build_plan', build)
+    monkeypatch.setattr(plan_action, 'build_plan', build)
     async def run():
         repos = MemoryRepos()
         user, _ = await accounts.register(repos, 'intake', 'ja', NOW)
         conv = await repos.create_conversation(user.id, 'test')
         p = call(intake(None))
-        await conversations._save_snapshot(repos, user.id, conv.id, p, 'chat', None, None)
+        await snapshot_store.save_snapshot(repos, user.id, conv.id, p, 'chat', None, None)
         assert not p.can_undo
         for action in [PlanAction(kind='set_condition', key='visit_date', value=DAY.isoformat()), PlanAction(kind='skip_question', key='start_time')]:
-            result = await conversations.apply_plan_action(repos, user, conv.id, action, NOW, answer='答え')
+            result = await plan_action.apply_plan_action(repos, user, conv.id, action, NOW, answer='答え')
             p = result.payload
             assert not p.can_undo
         while p.status != 'ok':
             option = p.question.options[-1] if p.question.key in ('effort','interest') else p.question.options[1 if p.question.key == 'party' else 0]
-            result = await conversations.apply_plan_action(repos, user, conv.id, option.action, NOW, answer=option.answer)
+            result = await plan_action.apply_plan_action(repos, user, conv.id, option.action, NOW, answer=option.answer)
             p = result.payload
         assert not p.can_undo and result.reply_message
         first_id = result.snapshot.id
-        assert await conversations.previous_state(repos, conv.id) is None
+        assert await snapshot_store.previous_state(repos, conv.id) is None
         # A question row between two complete plans must never become an undo target.
         q = call(intake(None))
-        await conversations._save_snapshot(repos, user.id, conv.id, q, 'chat', None, None)
-        p2 = call(p.plan_state)
-        await conversations._save_snapshot(repos, user.id, conv.id, p2, 'chat', None, None)
+        await snapshot_store.save_snapshot(repos, user.id, conv.id, q, 'chat', None, None)
+        later = p.plan_state.model_copy(deep=True)
+        later.conditions.start_time.value, later.conditions.start_time.status = 600, 'confirmed'  # 同じプランの一巡は取り消しの1手にならない（fix11）ので、出発を変えた別のプラン
+        p2 = call(later)
+        await snapshot_store.save_snapshot(repos, user.id, conv.id, p2, 'chat', None, None)
         assert p2.can_undo
-        assert (await conversations.previous_state(repos, conv.id))[1] == first_id
-        result = await conversations.apply_plan_action(repos, user, conv.id, PlanAction(kind='undo'), NOW)
+        assert (await snapshot_store.previous_state(repos, conv.id))[1] == first_id
+        result = await plan_action.apply_plan_action(repos, user, conv.id, PlanAction(kind='undo'), NOW)
         assert result.payload.status == 'ok' and not result.payload.can_undo
         events = [(e.kind, e.data) for e in repos._events]
         asked = [d['key'] for k,d in events if k == 'question_asked']
@@ -169,8 +174,8 @@ def test_events_and_undo_past_questions(monkeypatch):
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_focus_duration_once_and_experience_answers(lang):
-    from app.usecases.planning.experience import decide
-    from app.usecases.planning.preferences import apply_action
+    from app.usecases.planning.apply.preferences import apply_action
+    from app.usecases.planning.write.experience import decide
     st = intake(None)
     st.interests = {'water': Interest(mean=2, n=1)}
     q = decide(st, NOW, None, D, lang, area=None, place_label=None).question
@@ -209,14 +214,14 @@ def test_typed_reply_skips_question_and_persists_question_message():
         user = await repos.create_user('typed', 'User', 'ja')
         conv = await repos.create_conversation(user.id, 'Trip')
         shown = call(intake(start_time=600))
-        await conversations._save_snapshot(repos, user.id, conv.id, shown, 'chat', None, None)
-        prep = await conversations.prepare_turn(repos, user, conv.id, '車で行きます', NOW)
+        await snapshot_store.save_snapshot(repos, user.id, conv.id, shown, 'chat', None, None)
+        prep = await turn_prep.prepare_turn(repos, user, conv.id, '車で行きます', NOW)
         assert prep.question_message == shown.question.text
         turn = PlanTurn(plan_state=prep.plan_state, plan_payload=prep.plan_payload,
                         user_text='車で行きます', now=NOW, weather=fair(DAY))
         p = await run_plan_day(PlanDayArgs(), turn)
         assert p.question.key == 'effort' and p.plan_state.conditions.party_size.status == 'default'
-        await conversations._save_snapshot(repos, user.id, conv.id, p, 'chat', None, None)
+        await snapshot_store.save_snapshot(repos, user.id, conv.id, p, 'chat', None, None)
         assert any(e.kind == 'question_answered' and e.data == {'key':'party','via':'text'} for e in repos._events)
         rows = await repos.list_messages(conv.id)
         assert rows[-2].meta['kind'] == 'plan_question'
@@ -229,9 +234,9 @@ def test_undo_of_undo_ignores_interleaved_questions():
     def row(id, status='ok', trigger='chat', undo_of=None):
         return SimpleNamespace(id=id, payload={'status':status}, trigger=trigger, undo_of=undo_of)
     rows = [row(1,'need_date'), row(2), row(3,'need_time'), row(4), row(5), row(6,trigger='undo',undo_of=5)]
-    assert conversations._previous_index(rows, 5) == 1
+    assert snapshot_store._previous_index(rows, 5) == 1
     rows.append(row(7, trigger='undo', undo_of=6))
-    assert conversations._previous_index(rows, 6) is None
+    assert snapshot_store._previous_index(rows, 6) is None
 
 
 def test_unanswered_question_advances_even_for_question_wording():
@@ -330,7 +335,7 @@ def test_entire_chosen_experience_intake_language_and_punctuation(lang):
     ('Can we take it easy?', None),
 ])
 def test_explicit_pace_cues_without_model_effort(text, expected):
-    from app.usecases.plan_day import apply_args
+    from app.usecases.planning.apply.apply_args import apply_args
     st = state(DAY, effort='normal')
     result = apply_args(PlanDayArgs(), st, text, DAY, D)
     assert result.state.conditions.effort.value == (expected or 'normal')
@@ -339,7 +344,7 @@ def test_explicit_pace_cues_without_model_effort(text, expected):
 
 
 def test_model_effort_takes_precedence_over_pace_cue():
-    from app.usecases.plan_day import apply_args
+    from app.usecases.planning.apply.apply_args import apply_args
     args = PlanDayArgs(effort={'value':'hard', 'evidence':'しっかり歩きたい'})
     result = apply_args(args, state(DAY), 'ゆっくりしたいけどしっかり歩きたい', DAY, D)
     assert result.state.conditions.effort.value == 'hard'
@@ -397,7 +402,7 @@ def test_intake_warning_and_period_survive_composition(lang):
             assert ('日帰り' if lang == 'ja' else 'day trip') in text
             assert text.endswith(('。', '？') if lang == 'ja' else ('.', '?'))
         from app.schemas.plan import PlanPayload
-        from app.usecases.plan_day import apply_period_chips
+        from app.usecases.planning.read.date_proposals import apply_period_chips
         st = intake(None)
         st.asked = ['values', 'experience']
         experience = PlanPayload(status='need_experience', plan_state=st, notes=[''])
@@ -415,13 +420,26 @@ def test_intake_warning_and_period_survive_composition(lang):
 
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_cloudy_forecast_is_not_called_rain(lang):
+    """予報文が「くもり」なら、雨の日として組む（降水確率が高い）ときも「雨の予報」と言わない。降水確率を添える。"""
+    weather = rain(DAY)
+    for forecasts in weather.forecasts.values():
+        for fc in forecasts:
+            fc.weather_code, fc.weather_text, fc.pop = '200', 'くもり', 70
+    p = call(intake(None), PlanAction(kind='set_condition', key='visit_date', value=DAY.isoformat()), lang, weather)
+    assert ('その日はくもりの予報（降水確率70%）です。' if lang == 'ja' else 'Cloudy skies are forecast that day (70% chance).') in p.notes[0]
+    assert '雨の予報' not in p.notes[0] and 'Rain is forecast' not in p.notes[0]
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_rain_judgement_spacing_and_clock_style(lang):
     weather = rain(DAY)
     for forecasts in weather.forecasts.values():
         for fc in forecasts:
             fc.weather_code, fc.weather_text, fc.pop = '200', 'くもり時々雨', 70
     p = call(intake(None), PlanAction(kind='set_condition', key='visit_date', value=DAY.isoformat()), lang, weather)
-    assert ('その日はくもりの予報です。' if lang == 'ja' else 'Cloudy skies are forecast that day.') in p.notes[0]
+    # 予報文（くもり時々雨）を省かずに言い、降水確率を添える（先頭の「くもり」だけだと、あとの雨の日版の文と食い違う）
+    assert ('その日はくもり時々雨の予報（降水確率70%）です。' if lang == 'ja' else 'Cloudy skies with occasional rain are forecast that day (70% chance).') in p.notes[0]
     st = p.plan_state.model_copy(deep=True)
     st.asked += ['party', 'has_car', 'effort', 'interest']
     assert call(st, lang=lang, weather=weather).mode == 'rain'
@@ -431,6 +449,56 @@ def test_rain_judgement_spacing_and_clock_style(lang):
     assert ('  ' not in text) and (lang == 'en' or ' ' not in text)
     p = call(intake(), PlanAction(kind='set_condition', key='start_time', value=840), lang)
     if lang == 'en':
-        from app.usecases.planning.dates import hm
+        from app.usecases.planning.core.dates import hm
         assert f'From {hm(840)}' in p.question.text
         assert 'From 09:' not in p.question.text
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_cloudy_rain_plan_does_not_say_rain_is_forecast(lang):
+    """予報文が「くもり」で降水確率が高いだけの日を雨の日版で組んだとき、答え・考え・判断の文も「雨の予報」と言わない。"""
+    from app.usecases.thought import plan_thought
+    weather = rain(DAY)
+    for forecasts in weather.forecasts.values():
+        for fc in forecasts:
+            fc.weather_code, fc.weather_text, fc.pop = '200', 'くもり', 70
+    p = call(intake(None), PlanAction(kind='set_condition', key='visit_date', value=DAY.isoformat()), lang, weather)
+    st = p.plan_state.model_copy(deep=True)
+    st.asked += ['party', 'has_car', 'effort', 'interest']
+    p = call(st, lang=lang, weather=weather)
+    assert p.mode == 'rain'
+    text = plan_answer_text(p, lang=lang) + ' '.join(p.notes) + ' '.join(d.text for d in p.decisions) + str(plan_thought(p, None, [], get_planning_data(), lang))
+    assert '雨の予報' not in text and 'rain is forecast' not in text.lower()
+    assert ('雨になりそう' if lang == 'ja' else 'Rain looks likely') in text
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_snow_plan_says_snow_not_rain(lang):
+    from app.usecases.thought import plan_thought
+    weather = rain(DAY)
+    for forecasts in weather.forecasts.values():
+        for fc in forecasts:
+            fc.weather_code, fc.weather_text, fc.pop = '400', '雪', 80
+    p = call(intake(None), PlanAction(kind='set_condition', key='visit_date', value=DAY.isoformat()), lang, weather)
+    st = p.plan_state.model_copy(deep=True)
+    st.asked += ['party', 'has_car', 'effort', 'interest']
+    p = call(st, lang=lang, weather=weather)
+    assert p.mode == 'rain'
+    text = plan_answer_text(p, lang=lang) + ' '.join(d.text for d in p.decisions) + str(plan_thought(p, None, [], get_planning_data(), lang))
+    assert ('雨の予報' if lang == 'ja' else 'rain is forecast') not in text.lower()  # 外した体験の理由（定型）も雪と言う
+    assert ('雪の予報なので' if lang == 'ja' else 'Snow is forecast, so') in text
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+@pytest.mark.parametrize('raw,ja,en', [
+    ('くもり時々雨', 'くもり時々雨', 'Cloudy skies with occasional rain are forecast'),
+    ('晴れ一時雨', '晴れ一時雨', 'Clear skies with brief rain are forecast'),
+    ('くもり後雪', 'くもり後雪', 'Cloudy skies turning to snow are forecast'),
+])
+def test_forecast_touch_keeps_the_rain_clause(lang, raw, ja, en):
+    weather = fair(DAY)
+    for forecasts in weather.forecasts.values():
+        for fc in forecasts:
+            fc.weather_text, fc.pop = raw, 60
+    p = call(intake(None), PlanAction(kind='set_condition', key='visit_date', value=DAY.isoformat()), lang, weather)
+    assert (f'その日は{ja}の予報（降水確率60%）です。' if lang == 'ja' else f'{en} that day (60% chance).') in p.notes[0]

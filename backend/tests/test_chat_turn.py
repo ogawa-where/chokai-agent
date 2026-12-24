@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 import json
-from typing import Any, AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Iterator
+from typing import Any
 
 import pytest
 from langchain_core.callbacks import AsyncCallbackManagerForLLMRun, CallbackManagerForLLMRun
@@ -14,122 +15,11 @@ from pydantic import Field, PrivateAttr
 
 from app.core.settings import Settings
 from app.schemas.knowledge import GrepMatch, GrepResult, SearchResult
-from app.usecases.chat_turn import (
-    AnswerStreamer,
-    _ToolTrace,
-    extract_citations,
-    stream_chat_turn,
-    summarize_tool_output,
-)
+from app.usecases.chat_turn import stream_chat_turn
+from app.usecases.chat_turn.answer_stream import AnswerStreamer
+from app.usecases.chat_turn.tool_trace import ToolTrace, extract_citations, summarize_tool_output
+from tests.chat_fakes import ANSWER, SEARCH_STEP, ScriptedChatModel, collect, kinds, only, store
 from tests.test_tools import FakeStore, hit
-
-
-class ScriptedChatModel(BaseChatModel):
-    """台本どおりに応答するフェイク。tool_calls はチャンクとして流し、実際の解析経路を通す。"""
-
-    script: list[dict] = Field(default_factory=list)
-    seen_tools: list[Any] = Field(default_factory=list)
-    seen_tool_choice: list[Any] = Field(default_factory=list)
-    seen_messages: list[list[BaseMessage]] = Field(default_factory=list)
-    _cursor: int = PrivateAttr(default=0)
-
-    @property
-    def _llm_type(self) -> str:
-        return "scripted"
-
-    def bind_tools(self, tools, **kwargs):
-        return self.bind(tools=[convert_to_openai_tool(t) for t in tools], **kwargs)
-
-    def _next(self, messages: list[BaseMessage], kwargs: dict) -> dict:
-        self.seen_messages.append(list(messages))
-        self.seen_tools.append(kwargs.get("tools"))
-        self.seen_tool_choice.append(kwargs.get("tool_choice"))
-        step = self.script[min(self._cursor, len(self.script) - 1)]
-        self._cursor += 1
-        return step
-
-    def _chunks(self, step: dict) -> Iterator[ChatGenerationChunk]:
-        if step.get("tool_calls"):
-            if step.get("preamble"):  # ツール引数生成中の本文（流してはいけない）
-                yield ChatGenerationChunk(message=AIMessageChunk(content=step["preamble"]))
-            for i, call in enumerate(step["tool_calls"]):
-                yield ChatGenerationChunk(
-                    message=AIMessageChunk(
-                        content="",
-                        tool_call_chunks=[{
-                            "name": call["name"],
-                            "args": json.dumps(call["args"], ensure_ascii=False),
-                            "id": call.get("id", f"call_{i}"),
-                            "index": i,
-                            "type": "tool_call_chunk",
-                        }],
-                    )
-                )
-            return
-        text = step.get("content", "")
-        for i in range(0, len(text), 8):
-            yield ChatGenerationChunk(message=AIMessageChunk(content=text[i:i + 8]))
-
-    def _stream(self, messages, stop=None, run_manager: CallbackManagerForLLMRun | None = None,
-                **kwargs) -> Iterator[ChatGenerationChunk]:
-        for chunk in self._chunks(self._next(messages, kwargs)):
-            if run_manager:
-                run_manager.on_llm_new_token(chunk.text, chunk=chunk)
-            yield chunk
-
-    async def _astream(self, messages, stop=None,
-                       run_manager: AsyncCallbackManagerForLLMRun | None = None,
-                       **kwargs) -> AsyncIterator[ChatGenerationChunk]:
-        for chunk in self._chunks(self._next(messages, kwargs)):
-            if run_manager:
-                await run_manager.on_llm_new_token(chunk.text, chunk=chunk)
-            yield chunk
-
-    def _generate(self, messages, stop=None, run_manager=None, **kwargs) -> ChatResult:
-        merged: AIMessageChunk | None = None
-        for chunk in self._chunks(self._next(messages, kwargs)):
-            merged = chunk.message if merged is None else merged + chunk.message
-        message = AIMessage(**(merged or AIMessageChunk(content="")).model_dump(
-            exclude={"type", "id", "tool_call_chunks"}))
-        return ChatResult(generations=[ChatGeneration(message=message)])
-
-
-ANSWER = (
-    "丸池様の水が青く見えるのは、湧水の透明度と光の散乱によるものと記載されています"
-    "（出典: 06_水環境と湧水.md > 4. 主要湧水地 > 4.3 丸池様）。"
-    "実際の見え方は天候により変わるため、一次情報をご確認ください。"
-)
-
-SEARCH_STEP = {
-    "tool_calls": [{"name": "search_knowledge", "args": {"queries": ["丸池様の水が青い理由"]},
-                    "id": "call_a"}]
-}
-
-
-async def collect(**kwargs) -> list[dict]:
-    return [e async for e in stream_chat_turn(**kwargs)]
-
-
-def kinds(events: list[dict]) -> list[str]:
-    return [e["event"] for e in events]
-
-
-def only(events: list[dict], kind: str) -> list[dict]:
-    return [e["data"] for e in events if e["event"] == kind]
-
-
-@pytest.fixture
-def store() -> FakeStore:
-    return FakeStore(
-        SearchResult(hits=[hit()]),
-        GrepResult(matches=[GrepMatch(doc="09_年間カレンダーと運行営業期間.md",
-                                      heading_path=["5. 山小屋の開設期間"],
-                                      line="| 祓川ヒュッテ | 通年 |",
-                                      context="| 祓川ヒュッテ | 通年 |",
-                                      match_count_in_doc=3)],
-                   total_matches=12),
-    )
-
 
 # --- SSE イベント列（04編 §2.2）----------------------------------------------
 
@@ -439,7 +329,7 @@ async def test_error_events_carry_a_stable_code(store):
 
 
 def test_citations_are_the_intersection_of_hits_and_the_answer():
-    trace = _ToolTrace()
+    trace = ToolTrace()
     trace.add("06_水環境と湧水.md", ["4. 主要湧水地", "4.3 丸池様"])
     trace.add("09_年間カレンダーと運行営業期間.md", ["5. 山小屋の開設期間"])
     cites = extract_citations("出典: 06_水環境と湧水.md > 4.3 丸池様 をご覧ください", trace)
@@ -452,7 +342,7 @@ def test_citations_are_the_intersection_of_hits_and_the_answer():
         "09_年間カレンダーと運行営業期間.md"]
 
     # 編名だけの言及なら、その編の最上位ヒット1件に絞る（無関係な見出しを並べない）
-    many = _ToolTrace()
+    many = ToolTrace()
     many.add("02_地形地質.md", ["1. 山体の規模と構造"])
     many.add("02_地形地質.md", ["未確認・要検証事項"])
     assert [c.heading_path for c in extract_citations("02_地形地質.md に記載", many)] == [
@@ -473,13 +363,13 @@ async def test_empty_answer_falls_back_to_fixed_message(store):
     llm = ScriptedChatModel(script=[{"content": "\n"}])  # 空白だけの本文＝実質空
     events = await collect(messages=[{"role": "user", "content": "15時に着いたけど入れる？"}],
                            llm=llm, settings=Settings(force_first_tool_call=False), store=store)
-    from app.usecases.chat_turn import EMPTY_ANSWER
+    from app.usecases.chat_turn.events import EMPTY_ANSWER
     assert kinds(events)[-1] == "done"
     assert only(events, "token")[-1]["text"] == EMPTY_ANSWER
 
 
 def test_llm_extra_body_disables_thinking_by_default():
-    from app.usecases.chat_turn import llm_extra_body
+    from app.usecases.chat_turn.llm_factory import llm_extra_body
     body = llm_extra_body(Settings())
     assert body["chat_template_kwargs"] == {"enable_thinking": False}
     assert body["top_k"] == 20 and "reasoning_effort" not in body
@@ -560,8 +450,10 @@ async def test_done_highlights_final_answer(store):
 @pytest.mark.parametrize('schema_kind', ['json', 'pydantic', 'missing'])
 def test_filter_tool_args(schema_kind, caplog):
     from types import SimpleNamespace
+
     from pydantic import BaseModel
-    from app.usecases.chat_turn import _filter_tool_args
+
+    from app.usecases.chat_turn.tool_node import filter_tool_args
 
     class Args(BaseModel):
         date: str
@@ -570,10 +462,48 @@ def test_filter_tool_args(schema_kind, caplog):
               'pydantic': Args, 'missing': None}[schema_kind]
     call = {'name': 'plan_day', 'args': {'date': '2026-10-28', 'focus': 'nature'}}
     with caplog.at_level('INFO', logger='app.usecases.chat_turn'):
-        result = _filter_tool_args(SimpleNamespace(args_schema=schema), call)
+        result = filter_tool_args(SimpleNamespace(args_schema=schema), call)
     assert result['args']['date'] == '2026-10-28'
     if schema_kind == 'missing':
         assert result is call
     else:
         assert result['args'] == {'date': '2026-10-28'}
         assert 'focus' in caplog.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('with_caveat', [False, True])
+async def test_answer_check_failure_marks_done_and_preserves_body(store, monkeypatch, caplog, with_caveat):
+    from app.usecases import chat_turn
+    from app.usecases.chat_turn import answer_repair, caveat_notes
+
+    async def repair(*args, **kwargs):
+        raise RuntimeError('本文や内部情報を含むかもしれない例外')
+
+    monkeypatch.setattr(answer_repair, 'repair_turn_answer', repair)
+    monkeypatch.setattr(caveat_notes, 'caveats_apply', lambda *args: with_caveat)
+    monkeypatch.setattr(caveat_notes, 'caveat_block', lambda *args, **kwargs: '既存の安全注意。')
+    body = '資料に記載された案内です。'
+    class Graph:
+        async def astream_events(self, *args, **kwargs):
+            yield {'event': 'on_chat_model_stream', 'run_id': 'answer',
+                   'data': {'chunk': AIMessageChunk(content=body)}}
+            yield {'event': 'on_chat_model_end', 'run_id': 'answer',
+                   'data': {'output': AIMessage(content=body)}}
+
+    llm = ScriptedChatModel(script=[{'content': body}])
+    with caplog.at_level('WARNING'):
+        events = await collect(messages=[{'role': 'user', 'content': '鳥海山の火山情報を教えて'}],
+                               llm=llm, store=store, graph=Graph(),
+                               settings=Settings(answer_check_enabled=True, caveats_enabled=True, intent_llm_enabled=False))
+    done = only(events, 'done')[-1]
+    assert done['answer_check_failed'] is True
+    from app.usecases.turn_record import TurnRecord
+    assert TurnRecord().meta(done)['answer_check_failed'] is True
+    replacements = only(events, 'answer_replace')
+    text = replacements[-1]['text'] if replacements else ''.join(e['text'] for e in only(events, 'token'))
+    assert text == body + ('\n\n既存の安全注意。' if with_caveat else '')
+    records = [r for r in caplog.records if 'answer_check(turn)' in r.message]
+    assert len(records) == 1 and records[0].levelname == 'WARNING'
+    assert records[0].exc_info is None
+    assert body not in caplog.text and '本文や内部情報' not in caplog.text

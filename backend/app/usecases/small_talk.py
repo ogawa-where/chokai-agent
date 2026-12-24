@@ -2,6 +2,8 @@
 import re
 import unicodedata
 
+from app.usecases.prompts.small_talk import SMALL_TALK_INSTRUCTION_EN, SMALL_TALK_INSTRUCTION_JA
+
 _PHRASES = {
     'ack': ('へえ', 'へぇ', 'なるほど', 'そうなんだ', 'そうですね', 'そうですか', '了解', '了解です', 'わかりました', '分かりました', 'わかった', '分かった', 'うん', 'ええ', 'はい', 'ok', 'okay', 'i see', 'got it', 'understood', 'all right', 'alright', 'yes', 'yeah', 'yep', 'それで'),
     'thanks': ('ありがとう', 'ありがとうございます', 'どうもありがとう', '助かった', '助かりました', '助かる', '助かります', '参考になった', '参考になりました', 'thanks', 'thank you', 'thanks a lot', 'thank you very much', 'many thanks', 'that helps', 'that helped', 'helpful', 'very helpful', 'perfect'),
@@ -23,12 +25,18 @@ _WEATHER_MOOD = re.compile(
     r"(?:\s+(?:today|out|outside|here|this morning))?[.!~]*")
 
 
+def is_weather_mood(text):
+    """天気・気分の一言（「今日は寒いね」）か。プランへの相づちではない。"""
+    text = unicodedata.normalize('NFKC', text).casefold().replace('’', "'").strip()
+    mood = re.sub(r'^(?:そういえば|ところで)[、, ]*|[,、]?\s*(?:by the way)[.!]*$', '', text).strip()
+    return not re.search(r'[?？\d]', text) and bool(_WEATHER_MOOD.fullmatch(mood))
+
+
 def small_talk_kind(text, lang='ja'):
     text = unicodedata.normalize('NFKC', text).casefold().replace('’', "'").strip()
     if re.search(r'[?？\d]', text):
         return None
-    mood = re.sub(r'^(?:そういえば|ところで)[、, ]*|[,、]?\s*(?:by the way)[.!]*$', '', text).strip()
-    if _WEATHER_MOOD.fullmatch(mood):
+    if is_weather_mood(text):
         return 'feeling'
     if len(text) > (38 if lang == 'en' else 22) or (lang == 'en' and len(text.split()) > 6):
         return None
@@ -40,7 +48,7 @@ def small_talk_kind(text, lang='ja'):
         if match is None:
             # 語尾・つなぎ（「なるほどね」「いいね、それ」「oh cool」）は読み飛ばす。これだけでは相づちにしない
             filler = next((f for f in _FILLERS if rest.startswith(f)), None)
-            if filler is None or not kinds and rest == filler:
+            if filler is None or (not kinds and rest == filler):
                 return None
             rest = rest[len(filler):]
             continue
@@ -51,17 +59,7 @@ def small_talk_kind(text, lang='ja'):
 
 
 def small_talk_instruction(lang):
-    if lang == 'en':
-        return ('This is an acknowledgement, thanks or reaction. Use no tools. Reply in one or two short, warm sentences that pick up '
-                'the topic you were just talking about (a brief remark about that place, the plan or what they said). '
-                'Do not just echo their word back ("Got it.", "Understood.", "Yes."). Do not add new park facts '
-                '(numbers, times, prices or facility details), edit the plan or ask intake questions. '
-                'Do not offer further help or use closings such as “feel free to ask” or “have a great day”, unless they are saying goodbye. '
-                'Do not end with a question. If they are saying goodbye or settling on the plan, give a short warm send-off.')
-    return ('この発話は相づち・お礼・感想です。ツールは使わず、1〜2文で短く温かく、直前に話していた話題（その場所・プラン・相手の言葉）に一言触れて応じてください。'
-            '「了解です」「はい」「ありがとうございます」だけの返事や、相づちのおうむ返しにしない。'
-            '公園の新しい事実（数値・時刻・料金・施設の情報）は書かない。プランの直しや質問待ちの問いに入らない。'
-            '「何かあれば」「お気軽に」のような申し出・締めは使わない（別れのあいさつ・「これで行きます」には「良い旅を」など短い見送りの一言を）。質問で終えない。')
+    return SMALL_TALK_INSTRUCTION_EN if lang == 'en' else SMALL_TALK_INSTRUCTION_JA
 
 
 def grounded_ack(text, user_text, history, data):

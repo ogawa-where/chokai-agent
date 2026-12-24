@@ -60,7 +60,7 @@ const places = [
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(getOrigins).mockResolvedValue(places);
-  vi.mocked(searchPlaces).mockResolvedValue([{ ...places[1], name_en: "Haraigawa Trailhead", category: "登山口", municipality: "" }]);
+  vi.mocked(searchPlaces).mockResolvedValue([{ ...places[1]!, name_en: "Haraigawa Trailhead", category: "登山口", municipality: "" }]);
   vi.mocked(postRoute).mockResolvedValue({ legs: [], origin, error: null });
   vi.mocked(getCurrentPosition).mockResolvedValue(null);
 });

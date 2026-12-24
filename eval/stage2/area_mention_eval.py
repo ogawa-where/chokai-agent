@@ -13,16 +13,16 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "backend"))
 
-from app.crud.activity_store import get_planning_data  # noqa: E402
-from app.usecases.plan_day import area_mention  # noqa: E402
+from app.catalog.activity_store import get_planning_data
+from app.usecases.planning.read.area_mentions import area_mention
 
 if os.environ.get("AREA_MENTION_MODULE"):  # 比較用: 別のファイルの area_mention（例: 変更前の plan_day.py）
-    import importlib.util  # noqa: E402
+    import importlib.util
     _spec = importlib.util.spec_from_file_location("_am", os.environ["AREA_MENTION_MODULE"])
     _m = importlib.util.module_from_spec(_spec)
     sys.modules["_am"] = _m
     _spec.loader.exec_module(_m)
-    area_mention = _m.area_mention  # noqa: F811
+    area_mention = _m.area_mention
 
 SET = HERE / "area_mention_set.jsonl"
 

@@ -1,3 +1,4 @@
+import { getChatSend } from "./helpers/chat";
 // 認証クライアントと登録・ログイン画面のテスト（spec 2026-10-17-field-experiment-design.md §3.1）。
 // fetch は chat-stream.test.ts と同じく vi.stubGlobal で差し替え、呼んだ回数・送った中身・
 // 画面に出た文言を確かめる。
@@ -41,7 +42,7 @@ describe("auth client", () => {
       login_id: "K7M2P9QX",
       display_name: "はるか",
     });
-    const [url, init] = fetchMock.mock.calls[0];
+    const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe("/auth/register");
     expect(init.method).toBe("POST");
     expect(init.credentials).toBe("include");
@@ -56,7 +57,7 @@ describe("auth client", () => {
       );
     vi.stubGlobal("fetch", fetchMock);
     await login("　Ｔａｒｏ  山田 ");
-    const [url, init] = fetchMock.mock.calls[0];
+    const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe("/auth/login");
     expect(init.credentials).toBe("include");
     expect(JSON.parse(init.body)).toEqual({ name: "　Ｔａｒｏ  山田 " });
@@ -66,15 +67,15 @@ describe("auth client", () => {
     const fetchMock = vi.fn().mockResolvedValue(json(401, { detail: "not logged in" }));
     vi.stubGlobal("fetch", fetchMock);
     await expect(me()).resolves.toBeNull();
-    expect(fetchMock.mock.calls[0][0]).toBe("/auth/me");
-    expect(fetchMock.mock.calls[0][1].credentials).toBe("include");
+    expect(fetchMock.mock.calls[0]![0]).toBe("/auth/me");
+    expect(fetchMock.mock.calls[0]![1].credentials).toBe("include");
   });
 
   it("setInterests は tags を PUT し、204 で解決する", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
     vi.stubGlobal("fetch", fetchMock);
     await expect(setInterests(["water", "onsen"])).resolves.toBeUndefined();
-    const [url, init] = fetchMock.mock.calls[0];
+    const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe("/auth/interests");
     expect(init.method).toBe("PUT");
     expect(init.credentials).toBe("include");
@@ -115,7 +116,7 @@ describe("RegisterScreen", () => {
     expect(button).toBeDisabled();
     expect(screen.getByRole("status")).toHaveTextContent("登録中…");
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({
       display_name: "はるか",
     });
 
@@ -185,7 +186,7 @@ describe("LoginScreen", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "その名前は見つかりませんでした",
     );
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ name: "zzzz zzzz" });
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({ name: "zzzz zzzz" });
     expect(onLoggedIn).not.toHaveBeenCalled();
   });
 
@@ -330,7 +331,7 @@ describe("App: チャットのログイン連携とログアウト（計画2 Tas
     const input = await screen.findByTestId("chat-input");
     await waitFor(() => expect(input).toBeEnabled());
     fireEvent.change(input, { target: { value: "こんにちは" } });
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
 
     expect(await screen.findByLabelText("登録した呼び名")).toBeInTheDocument();
     expect(window.location.pathname).toBe("/login");

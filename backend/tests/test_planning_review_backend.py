@@ -7,21 +7,22 @@ from datetime import date
 import pytest
 from pydantic import ValidationError
 
-from app.schemas.accounts import RegisterRequest, LoginRequest
+from app.catalog.activity_store import get_planning_data
+from app.catalog.contact_book import normalize_number, phone_digits, phone_mentions
+from app.crud.repos_memory import MemoryRepos
+from app.schemas.accounts import LoginRequest, RegisterRequest
 from app.schemas.chat import ChatMessage, ChatRequest
-from app.schemas.plan import PlanAction, PlanRequest, Interest, Dismissed
+from app.schemas.plan import Dismissed, Interest, PlanAction, PlanRequest
 from app.schemas.route import RouteRequest
 from app.schemas.saved_plans import SaveRequest
-from app.crud.activity_store import get_planning_data
-from app.crud.contact_book import phone_mentions, normalize_number, phone_digits
-from app.crud.repos_memory import MemoryRepos
-from app.usecases import conversations
-from app.usecases.answer_check import check_turn_answer, TurnSources
-from app.usecases.plan_day import PlanDayArgs, apply_args
-from app.usecases.planning.engine import plan
-from app.usecases.planning.context import PlanContext
-from app.usecases.planning.gates import time_check
-from app.usecases.planning.verify import _hours_fit
+from app.usecases import conversations, turn_prep
+from app.usecases.answer_check import TurnSources, check_turn_answer
+from app.usecases.planning.apply.apply_args import apply_args
+from app.usecases.planning.core.gates import time_check
+from app.usecases.planning.core.plan_context import PlanContext
+from app.usecases.planning.core.turn_args import PlanDayArgs
+from app.usecases.planning.core.verify import hours_fit
+from app.usecases.planning.run.engine import plan
 from tests.planning_fakes import NOW, fair, state
 
 DAY = date(2026, 10, 18)
@@ -57,15 +58,15 @@ def test_account_normalization():
 
 
 def test_final_history_is_shortened():
-    assert conversations.trim_history([ChatMessage(role='user',content='古'*20+'新')], max_chars=10)[0].content == '古'*9+'新'
+    assert turn_prep.trim_history([ChatMessage(role='user',content='古'*20+'新')], max_chars=10)[0].content == '古'*9+'新'
 
 
 @pytest.mark.asyncio
 async def test_unanswered_history_keeps_latest():
     repos = MemoryRepos()
     user = await repos.create_user('ABCDEFGH', '花子', 'ja')
-    prep = await conversations.prepare_turn(repos, user, None, '古'*2000, NOW)
-    prep = await conversations.prepare_turn(repos, user, prep.conversation.id, '新'*1500, NOW)
+    prep = await turn_prep.prepare_turn(repos, user, None, '古'*2000, NOW)
+    prep = await turn_prep.prepare_turn(repos, user, prep.conversation.id, '新'*1500, NOW)
     assert len(prep.messages[-1].content) == 2000
     assert prep.messages[-1].content.endswith('新'*1500)
 
@@ -106,7 +107,7 @@ def test_short_opening_window_rejected():
     day = date(2026,10,19)
     ctx = PlanContext.build(data, state(day, party_size=4), NOW, fair(day))
     assert time_check(act, ctx, 540, 720).block
-    assert not _hours_fit(act, day, 540, 720, 60)
+    assert not hours_fit(act, day, 540, 720, 60)
 
 
 @pytest.mark.parametrize('label', ['電話は', 'TEL: ', 'tel ', '☎ ', 'TEL'])
@@ -128,7 +129,7 @@ def test_phone_digits_canonical_and_ids_ignored():
 
 @pytest.mark.asyncio
 async def test_limiter_rejects_and_releases_on_cancel():
-    from app.usecases.chat_limit import ChatLimiter, ChatBusy, ChatCapacity
+    from app.usecases.chat_limit import ChatBusy, ChatCapacity, ChatLimiter
     limiter = ChatLimiter(1, timeout=0.01)
     lease = await limiter.acquire(1)
     with pytest.raises(ChatBusy):
@@ -167,13 +168,14 @@ def test_action_storage_is_canonical():
 
 @pytest.mark.asyncio
 async def test_english_fact_fallback(monkeypatch):
-    from app.usecases import chat_turn
     from app.core.settings import Settings
+    from app.usecases import chat_turn
+    from app.usecases.chat_turn import agent_graph, answer_repair
     from app.usecases.i18n import t
     async def repair(*args, **kwargs):
         return kwargs['empty_text'], ['phone']
-    monkeypatch.setattr(chat_turn, 'repair_turn_answer', repair)
-    text = await chat_turn._fact_paragraph('Phone: 0184-99-9999.', [], 'Phone?', [], None,
+    monkeypatch.setattr(answer_repair, 'repair_turn_answer', repair)
+    text = await answer_repair.fact_paragraph('Phone: 0184-99-9999.', [], 'Phone?', [], None,
                                            Settings(), lang='en')
     assert text == 'About Phone: ' + t('answer.fact_not_grounded', 'en')
 
@@ -182,6 +184,7 @@ async def test_english_fact_fallback(monkeypatch):
 @pytest.mark.parametrize('number', [float('inf'), float('-inf'), float('nan')])
 async def test_nonfinite_validation_response_is_json(number):
     from fastapi.exceptions import RequestValidationError
+
     from app.main import app
     try:
         PlanAction(kind='set_condition', value=number)
@@ -198,15 +201,15 @@ async def test_nonfinite_validation_response_is_json(number):
 async def test_snapshot_stores_only_relevant_action_fields():
     repos = MemoryRepos()
     user = await repos.create_user('ABCDEFGH', '花子', 'ja')
-    prep = await conversations.prepare_turn(repos, user, None, '予定', NOW)
+    prep = await turn_prep.prepare_turn(repos, user, None, '予定', NOW)
     payload = plan(state(DAY), NOW, fair(DAY))
-    snap = await conversations.record_plan(repos, prep, payload, trigger='recompute',
+    snap = await turn_prep.record_plan(repos, prep, payload, trigger='plan',
                 action=PlanAction(kind='recompute', value='unused', chip_id='unused'))
     assert snap.action == {'kind':'recompute'}
 
 
 def test_labelled_phone_owner_uses_canonical_digits():
-    from app.crud.contact_book import get_contact_book
+    from app.catalog.contact_book import get_contact_book
     from app.usecases.contact_check import contact_violations
     book = get_contact_book()
     assert book.owners_of('0234725886') is book.owners_of('0234-72-5886')
@@ -224,12 +227,18 @@ def test_int64_id_boundaries_are_accepted(cls, kw):
 
 
 def test_path_ids_have_int64_bounds():
-    import inspect
+    import typing
     from typing import Annotated
+
     from pydantic import TypeAdapter
-    from app.routers import conversations as cr, saved_plans as sr
+
+    from app.routers import conversations as cr
+    from app.routers import saved_plans as sr
     for fn, name in [(cr.get_one,'conversation_id'), (sr.get_one,'saved_id'), (sr.delete,'saved_id')]:
-        bound = inspect.signature(fn).parameters[name].default
+        # 引数は `Annotated[int, Path(ge=1, le=…)]` の別名。Annotated のメタデータから Path を取り出す。
+        hint = typing.get_type_hints(fn, include_extras=True)[name]
+        assert typing.get_origin(hint) is Annotated
+        bound = hint.__metadata__[0]
         adapter = TypeAdapter(Annotated[int, bound])
         assert adapter.validate_python(2**63-1) == 2**63-1
         for value in (0, -1, 2**63):
@@ -239,10 +248,11 @@ def test_path_ids_have_int64_bounds():
 
 @pytest.mark.asyncio
 async def test_chat_router_admission_before_saving_and_release(monkeypatch):
-    from app.routers import chat as router
-    from app.usecases.chat_limit import ChatLimiter
     from app.core.settings import Settings
-    from fastapi import HTTPException
+    from app.routers import chat as router
+    from app.routers._errors import problem_of
+    from app.usecases.chat_limit import ChatBusy, ChatLimiter
+    from app.usecases.conversations import ConversationNotFound
     repos = MemoryRepos()
     user = await repos.create_user('ABCDEFGH', '花子', 'ja')
     limiter = ChatLimiter(1, timeout=0.01)
@@ -250,9 +260,9 @@ async def test_chat_router_admission_before_saving_and_release(monkeypatch):
     monkeypatch.setattr(router, 'get_repos', lambda: repos)
     monkeypatch.setattr(router, 'get_settings', lambda: Settings(chat_max_concurrent=1))
     lease = await limiter.acquire(user.id)
-    with pytest.raises(HTTPException) as error:
+    with pytest.raises(ChatBusy) as error:  # 409・chat_busy への対応は routers/_errors.py の表
         await router.chat(ChatRequest(message='予定'), user)
-    assert (error.value.status_code, error.value.headers['X-Error-Code']) == (409,'chat_busy')
+    assert (problem_of(error.value).status, problem_of(error.value).code) == (409, 'chat_busy')
     assert not await repos.list_conversations(user.id)
     lease.release()
     lease = await limiter.acquire(user.id+1)
@@ -261,9 +271,9 @@ async def test_chat_router_admission_before_saving_and_release(monkeypatch):
     assert 'event: queue' in events[0]
     assert 'chat_capacity' in events[-1]
     lease.release()
-    with pytest.raises(HTTPException) as error:
+    with pytest.raises(ConversationNotFound) as error:
         await router.chat(ChatRequest(message='予定', conversation_id=100), user)
-    assert error.value.status_code == 404
+    assert problem_of(error.value).status == 404
     (await limiter.acquire(user.id)).release()
 
 
@@ -317,7 +327,7 @@ def test_chat_capacity_setting_from_environment(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_capacity_allows_exactly_configured_users():
-    from app.usecases.chat_limit import ChatLimiter, ChatBusy, ChatCapacity
+    from app.usecases.chat_limit import ChatBusy, ChatCapacity, ChatLimiter
     limiter = ChatLimiter(2, timeout=0.01)
     first, second = await asyncio.gather(limiter.acquire(1), limiter.acquire(2))
     with pytest.raises(ChatBusy):
@@ -339,7 +349,7 @@ def test_phone_label_does_not_include_ids_dates_or_distant_numbers(text):
 @pytest.mark.parametrize("lengths", [(2000, 2, 2000, 2, 2000, 2, 2000), (7000,)])
 def test_default_history_limit_is_6000(lengths):
     from app.schemas.chat import ChatMessage
-    from app.usecases.conversations import HISTORY_MAX_CHARS, trim_history
+    from app.usecases.turn_prep import HISTORY_MAX_CHARS, trim_history
 
     messages = [ChatMessage(role="user" if i % 2 == 0 else "assistant", content="観" * n)
                 for i, n in enumerate(lengths)]
@@ -357,9 +367,11 @@ def test_default_history_limit_is_6000(lengths):
                                                          (200, 2000, 200)])
 async def test_starting_tool_budget_accounts_for_history(monkeypatch, base, history_chars, expected, message_shape):
     from langchain_core.messages import HumanMessage
+
     from app.core.settings import Settings
     from app.schemas.chat import ChatMessage
     from app.usecases import chat_turn
+    from app.usecases.chat_turn import agent_graph, answer_repair
 
     class BudgetCaptured(Exception):
         pass
@@ -370,7 +382,7 @@ async def test_starting_tool_budget_accounts_for_history(monkeypatch, base, hist
         assert settings.turn_budget_chars == expected
         raise BudgetCaptured
 
-    monkeypatch.setattr(chat_turn, "build_graph", capture_graph)
+    monkeypatch.setattr(agent_graph, "build_graph", capture_graph)
     # 複数の履歴メッセージをすべて数え、共有設定自体は変更しない。
     messages = [ChatMessage(role="user", content="観" * (history_chars // 2)),
                 ChatMessage(role="assistant", content="答" * (history_chars - history_chars // 2))]

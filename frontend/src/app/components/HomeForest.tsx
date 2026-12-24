@@ -1,16 +1,15 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { BeechThinking } from "./BeechThinking";
 import { useLang } from "../lib/i18n";
+import { COUNT_MAX, KEY, readForest } from "../lib/forest";
 
 // 隠し機能（研究者 2026-11-06）：ホームのブナの木を押すたびに稜線に小さな木が植わる。
 // 12 本で稜線の奥に鳥海山が浮かび、30 本で山頂に雪が積もる。数は端末に残る（localStorage）。
 // 文字は出さない。見つけた人だけが気づく、静かな仕掛け。
 
-const KEY = "chokai.forest";
 export const FOREST_MAX = 60;   // 稜線に描く木の上限
 export const MOUNTAIN_AT = 12;  // 山が浮かぶ本数
 export const SNOW_AT = 30;      // 雪が積もる本数
-const COUNT_MAX = 999;
 
 const RIDGE: [number, number][] = [
   [1, 31], [35, 29], [60, 26], [82, 23], [103, 18], [121, 15], [138, 8], [148, 10], [158, 3],
@@ -20,25 +19,16 @@ export const RIDGE_PATH = "M" + RIDGE.map(([x, y]) => `${x} ${y}`).join(" L");
 
 function ridgeY(x: number): number {
   for (let i = 1; i < RIDGE.length; i++) {
-    const [x0, y0] = RIDGE[i - 1], [x1, y1] = RIDGE[i];
+    const [x0, y0] = RIDGE[i - 1]!, [x1, y1] = RIDGE[i]!;
     if (x <= x1) return y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
   }
-  return RIDGE[RIDGE.length - 1][1];
+  return RIDGE[RIDGE.length - 1]![1];
 }
 
 // 同じ番号の木は同じ場所に（並べ直しても動かない）
 function noise(i: number): number {
   const s = Math.sin(i * 12.9898 + 78.233) * 43758.5453;
   return s - Math.floor(s);
-}
-
-export function readForest(): number {
-  try {
-    const v = Number(localStorage.getItem(KEY));
-    return Number.isFinite(v) && v > 0 ? Math.min(v, COUNT_MAX) : 0;
-  } catch {
-    return 0;
-  }
 }
 
 export function HomeForest({ showRidge, children }: { showRidge: boolean; children: ReactNode }) {

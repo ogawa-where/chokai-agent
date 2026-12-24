@@ -2,8 +2,8 @@
 import pytest
 from langchain_openai import ChatOpenAI
 
-from app.usecases.chat_turn import _bind_plan_first
-from app.usecases.plan_day import wants_plan_first
+from app.usecases.chat_turn.model_choice import bind_plan_first
+from app.usecases.planning.read.request_kind import wants_plan_first
 from app.usecases.tools import TOOLS
 
 
@@ -30,7 +30,7 @@ def test_wants_plan_first(text, expected):
 
 def test_openai_compatible_binding_accepts_named_function():
     llm = ChatOpenAI(api_key="unused", base_url="http://unused.invalid/v1")
-    bound = _bind_plan_first(llm, TOOLS)
+    bound = bind_plan_first(llm, TOOLS)
     assert bound.kwargs["tool_choice"] == {
         "type": "function", "function": {"name": "plan_day"},
     }
@@ -49,5 +49,5 @@ def test_specific_binding_falls_back_to_required(error):
             return tool_choice
 
     llm = UnsupportedModel()
-    assert _bind_plan_first(llm, TOOLS) == "required"
+    assert bind_plan_first(llm, TOOLS) == "required"
     assert len(llm.choices) == 2

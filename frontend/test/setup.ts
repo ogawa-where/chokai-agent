@@ -39,7 +39,7 @@ if (typeof globalThis.ResizeObserver === "undefined") {
     observe() {}
     unobserve() {}
     disconnect() {}
-  } as unknown as typeof ResizeObserver;
+  };
 }
 
 // jsdom は matchMedia を実装しない。sonner（Toaster）等が参照するため、

@@ -8,11 +8,12 @@ import dataclasses
 from datetime import date as Date
 from datetime import datetime, timedelta
 
-from app.crud.activity_store import get_planning_data
-from app.usecases.planning.context import PlanContext
-from app.usecases.planning.dates import JST
-from app.usecases.planning.gates import evaluate, season_check
 from planning_fakes import NOW, fair, rain, state, unknown, volcano, warning_all
+
+from app.catalog.activity_store import get_planning_data
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.gates import evaluate, season_check
+from app.usecases.planning.core.plan_context import PlanContext
 
 D = get_planning_data()
 
@@ -237,7 +238,7 @@ def test_season_typical_boundary_is_excluded_with_text():
 
 def test_season_typical_edge_is_ten_days():
     """境目の幅は10日（§4.4。09編の年度の値と例年の値のずれは遅れる側で最大7日、旬の表記の幅10日を覆う）。"""
-    from app.usecases.planning.gates import TYPICAL_EDGE_DAYS
+    from app.usecases.planning.core.gates import TYPICAL_EDGE_DAYS
 
     assert TYPICAL_EDGE_DAYS == 10
     a = D.activities["ACT-0101"]  # 例年 7/1〜10/10
@@ -423,7 +424,7 @@ def test_participant_conditional_rules_attach_only_when_relevant():
 
 
 def test_cross_year_window_belongs_to_its_start_season():
-    from app.usecases.planning.gates import window_season_matches
+    from app.usecases.planning.core.gates import window_season_matches
 
     data = get_planning_data()
     ski = data.activities["ACT-0501"]

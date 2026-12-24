@@ -16,19 +16,19 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import re
 import json
 import os
+import re
 import sys
 import threading
 import time
-from datetime import datetime, timedelta, date
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'backend'))
-from eval.dialogue.predicates import JST, evaluate, resolve_refs, question_key
+from eval.dialogue.predicates import JST, evaluate, question_key, resolve_refs
 
 
 def intake_option(question, answers, plan, expect=None):
@@ -69,10 +69,10 @@ def intake_option(question, answers, plan, expect=None):
     if start is None and end is None:
         return chip('stay:full')
     # Use the same pure implementation as the engine, including today's start.
+    from app.catalog.activity_store import get_planning_data
     from app.schemas.plan import PlanState
-    from app.usecases.planning.stay import apply_stay
-    from app.usecases.planning.context import PlanContext
-    from app.crud.activity_store import get_planning_data
+    from app.usecases.planning.apply.stay import apply_stay
+    from app.usecases.planning.core.plan_context import PlanContext
     state = PlanState.model_validate(plan['plan_state'])
     data = get_planning_data()
     now = datetime.now(JST)
@@ -296,7 +296,7 @@ async def run_case(client, repos, case, run, timeout=120, *, turn_observer=None)
     if interests:
         (await asyncio.wait_for(client.put('/auth/interests', json={'tags': interests}), timeout)).raise_for_status()
     conversation_id, previous, prev_ref = None, None, None
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     activity_tags = {a.id: [t for t in (a.primary_tag, a.secondary_tag) if t]
                      for a in get_planning_data().activities.values()}
     previous_answer = None
@@ -350,8 +350,8 @@ async def run_case(client, repos, case, run, timeout=120, *, turn_observer=None)
                 barrier = threading.Barrier(2)
                 chat_payload = {'message': turn['say'], 'conversation_id': conversation_id}
                 def send():
-                    barrier.wait(timeout=timeout)
-                    future = asyncio.run_coroutine_threadsafe(stream_chat(client, chat_payload), loop)
+                    barrier.wait(timeout=timeout)  # noqa: B023 - 各ターンで作ってその場で使い切る
+                    future = asyncio.run_coroutine_threadsafe(stream_chat(client, chat_payload), loop)  # noqa: B023
                     try:
                         return future.result(timeout=timeout)
                     except BaseException:
@@ -498,7 +498,7 @@ async def run_case(client, repos, case, run, timeout=120, *, turn_observer=None)
             if seek:
                 record['seek_answers'] = seek
             record['logged_kinds'] = [e.kind for e in repos._events[offset:]]
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - 失敗はそのターンの記録に残して続ける
             record = normalize(0, [], previous)
             record['error'] = f'{type(exc).__name__}: {exc}'
         record.update(question_key=question_key(record.get('plan')),
@@ -626,11 +626,12 @@ async def main_async(argv=None):
         parser.error('run-name はファイル名のみ')
     directory = ROOT / 'eval/e2e_results' / ('dialogue-' + name)
     directory.mkdir(parents=True, exist_ok=False)
+    import httpx
+
     from app.core.settings import get_settings
     from app.core.startup import init_knowledge_store, init_planning_data, set_repos
     from app.crud.repos_memory import MemoryRepos
     from app.main import create_app
-    import httpx
     settings = get_settings()
     init_knowledge_store(settings)
     init_planning_data(settings)
@@ -650,7 +651,7 @@ async def main_async(argv=None):
                             transport=httpx.ASGITransport(app=create_app()), base_url='https://testserver'
                         ) as client:
                             row = await run_case(client, repos, case, run, args.timeout)
-                    except Exception as exc:
+                    except Exception as exc:  # noqa: BLE001 - 失敗はそのケースの記録に残して続ける
                         reason = f'{type(exc).__name__}: {exc}'
                         row = dict(id=case['id'], run=run, tags=case.get('tags', []), safety=case.get('safety', False),
                                    today=datetime.now(JST).date().isoformat(), passed=False, turns=[dict(

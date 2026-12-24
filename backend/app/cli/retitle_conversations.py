@@ -2,6 +2,7 @@
 import argparse
 import asyncio
 import re
+
 from app.core.settings import get_settings
 from app.core.startup import get_repos, init_db
 from app.usecases.conversation_titles import JAPANESE, retitle
@@ -14,7 +15,7 @@ def is_fallback_title(title: str, title_source: str, lang: str) -> bool:
                 or (lang == 'en' and JAPANESE.search(title)))
 
 
-async def run(dry_run, only_fallback=False):
+async def run(dry_run: bool, only_fallback: bool = False) -> None:
     settings = get_settings()
     await init_db(settings)
     repos = get_repos()
@@ -29,7 +30,7 @@ async def run(dry_run, only_fallback=False):
                 print(f'{conv.id}: {title}')
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--dry-run', action='store_true')
     parser.add_argument('--only-fallback', action='store_true')

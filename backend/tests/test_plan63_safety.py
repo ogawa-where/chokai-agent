@@ -4,12 +4,16 @@ from datetime import datetime
 import pytest
 from planning_fakes import fair
 
+from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
-from app.crud.activity_store import get_planning_data
 from app.schemas.plan import PlanPayload, PlanState, Question
-from app.usecases import plan_day as p
-from app.usecases.planning.dates import JST
-from app.usecases.planning.intake import safety_prefix, utterance
+from app.usecases.planning.apply.apply_args import apply_values
+from app.usecases.planning.apply.preferences import choose_values
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn, ValueArg
+from app.usecases.planning.run.run_plan_day import run_plan_day
+from app.usecases.planning.write.answer_text import plan_answer_text
+from app.usecases.planning.write.intake_cards import safety_prefix, utterance
 
 NOW = datetime(2026, 10, 30, 8, tzinfo=JST)
 
@@ -26,12 +30,12 @@ JA = 'にかほ市観光協会は、獅子ヶ鼻湿原への早朝深夜・単�
 ])
 @pytest.mark.parametrize('with_values', [False, True])
 async def test_first_turn_safety(lang, text, with_values):
-    turn = p.PlanTurn(user_text=text, now=NOW, weather=fair(NOW.date()), intake_questions=True, offer_options=True, lang=lang)
-    args = p.PlanDayArgs(values=[p.ValueArg(value='view', direction='like', evidence=text)] if with_values else [])
-    result = await p.run_plan_day(args, turn, Settings(question_writer=False))
+    turn = PlanTurn(user_text=text, now=NOW, weather=fair(NOW.date()), intake_questions=True, offer_options=True, lang=lang)
+    args = PlanDayArgs(values=[ValueArg(value='view', direction='like', evidence=text)] if with_values else [])
+    result = await run_plan_day(args, turn, Settings(question_writer=False))
     expected = safety_prefix(text, NOW, DATA, lang, solo_time=True)
     assert expected
-    answer = p.plan_answer_text(result, lang=lang)
+    answer = plan_answer_text(result, lang=lang)
     assert answer.startswith(expected)
     assert answer.count(expected) == 1
     if lang == 'ja':
@@ -45,15 +49,15 @@ def test_single_cue_keeps_intake_prefix_only(text):
     assert safety_prefix(text, NOW, DATA, solo_time=True) == ''
     payload = PlanPayload(status='need_date', plan_state=PlanState(intake=True))
     utterance(payload, PlanState(), NOW, None, DATA, user_text=text)
-    assert p.plan_answer_text(payload).startswith(JA)
+    assert plan_answer_text(payload).startswith(JA)
 
 
 @pytest.mark.asyncio
 async def test_pending_turn_is_unchanged():
     shown = PlanPayload(status='need_date', plan_state=PlanState())
     text = '獅子ヶ鼻湿原を一人で早朝に散策したい'
-    turn = p.PlanTurn(plan_payload=shown, user_text=text, now=NOW, weather=fair(NOW.date()))
-    result = await p.run_plan_day(p.PlanDayArgs(), turn, Settings(question_writer=False))
+    turn = PlanTurn(plan_payload=shown, user_text=text, now=NOW, weather=fair(NOW.date()))
+    result = await run_plan_day(PlanDayArgs(), turn, Settings(question_writer=False))
     assert not result.safety_lead
 
 
@@ -61,7 +65,7 @@ async def test_pending_turn_is_unchanged():
 @pytest.mark.parametrize('status', ['need_date', 'ok'])
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 async def test_non_question_result_starts_with_safety(monkeypatch, status, lang):
-    from app.usecases.chat_turn import _chat_plan_text
+    from app.usecases.chat_turn.plan_narration import chat_plan_text
     text = '獅子ヶ鼻湿原を一人で早朝に散策したい'
     payload = PlanPayload(status=status, plan_state=PlanState(intake=True),
                           question=Question(key='party', text='何人ですか？', options=[]) if status == 'ok' else None)
@@ -70,13 +74,13 @@ async def test_non_question_result_starts_with_safety(monkeypatch, status, lang)
         turn.payloads.append(payload)
         return payload
 
-    monkeypatch.setattr(p, '_run_plan_day', result)
-    turn = p.PlanTurn(user_text=text, now=NOW, lang=lang)
+    monkeypatch.setattr('app.usecases.planning.run.run_plan_day._run_plan_day', result)
+    turn = PlanTurn(user_text=text, now=NOW, lang=lang)
     settings = Settings(question_writer=False)
-    result = await p.run_plan_day(p.PlanDayArgs(), turn, settings)
+    result = await run_plan_day(PlanDayArgs(), turn, settings)
     expected = safety_prefix(text, NOW, DATA, lang, solo_time=True)
     assert result.notes[0] == expected
-    answer = _chat_plan_text(result, turn, settings)
+    answer = chat_plan_text(result, turn, settings)
     assert answer.startswith(expected)
     assert answer.count(expected) == 1
 
@@ -87,23 +91,23 @@ async def test_non_question_result_starts_with_safety(monkeypatch, status, lang)
     ('en', "I'd like to walk Shishigahana marsh alone early in the morning", 'rest'),
 ])
 async def test_accepted_model_values_skip_values_question(monkeypatch, lang, text, value):
-    original = p._apply_values
+    original = apply_values
 
     def accept(args, out, state, text, lang, data, *, explicit):
         original(args, out, state, text, lang, data, explicit=explicit)
         # 現在の根拠照合では落ちる値も、受理済みとして不具合の分岐を通す。
-        p.choose_values(out.state, [args.values[0].value], source='text')
+        choose_values(out.state, [args.values[0].value], source='text')
         out.state.asked.append('values')
 
-    monkeypatch.setattr(p, '_apply_values', accept)
-    turn = p.PlanTurn(user_text=text, now=NOW, weather=fair(NOW.date()),
+    monkeypatch.setattr('app.usecases.planning.apply.apply_args.apply_values', accept)
+    turn = PlanTurn(user_text=text, now=NOW, weather=fair(NOW.date()),
                       intake_questions=True, offer_options=False, lang=lang)
-    args = p.PlanDayArgs(values=[p.ValueArg(value=value, direction='like', evidence=text)])
-    result = await p.run_plan_day(args, turn, Settings(question_writer=False))
+    args = PlanDayArgs(values=[ValueArg(value=value, direction='like', evidence=text)])
+    result = await run_plan_day(args, turn, Settings(question_writer=False))
     assert result.plan_state.chosen_values == [value]
     assert result.status == 'need_date'
     assert result.question.key == 'visit_date'
     expected = safety_prefix(text, NOW, DATA, lang, solo_time=True)
-    answer = p.plan_answer_text(result, lang=lang)
+    answer = plan_answer_text(result, lang=lang)
     assert answer.startswith(expected)
     assert answer.count(expected) == 1

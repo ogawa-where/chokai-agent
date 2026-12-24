@@ -3,12 +3,12 @@ import asyncio
 from contextlib import aclosing
 
 import pytest
+from planning_fakes import fair
+from test_planning_edit_engine import DAY, NOW, D, setup
 
 from app.schemas.plan import PlanState
-from app.usecases.planning.engine import plan
-from app.usecases.planning.progress import with_progress
-from test_planning_edit_engine import D, DAY, NOW, setup
-from planning_fakes import fair
+from app.usecases.planning.core.progress import with_progress
+from app.usecases.planning.run.engine import plan
 
 
 @pytest.mark.asyncio

@@ -1,11 +1,11 @@
 """設計書 2026-10-20 計画11：複数条件の原子的な更新と関心の中立化。"""
 import pytest
+from planning_fakes import NOW, state
 from pydantic import ValidationError
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import Interest, PlanAction
-from app.usecases.planning.preferences import ActionError, apply_action
-from planning_fakes import NOW, state
+from app.usecases.planning.apply.preferences import ActionError, apply_action
 
 
 def apply(st, action, lang="ja"):

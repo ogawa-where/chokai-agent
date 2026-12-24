@@ -48,40 +48,40 @@ it("sends lunch actions by click and keyboard, skipping the selected option", ()
   expect(screen.getAllByText("ここに替える")).toHaveLength(2);
   const radios = screen.getAllByRole("radio");
   expect(radios[1]).toHaveAttribute("aria-checked", "true");
-  fireEvent.click(radios[1]); expect(onAction).not.toHaveBeenCalled();
-  fireEvent.click(radios[0]);
+  fireEvent.click(radios[1]!); expect(onAction).not.toHaveBeenCalled();
+  fireEvent.click(radios[0]!);
   expect(onAction).toHaveBeenLastCalledWith({ kind: "set_condition", key: "lunch_position", value: "morning" });
-  fireEvent.keyDown(radios[1], { key: "ArrowRight" });
+  fireEvent.keyDown(radios[1]!, { key: "ArrowRight" });
   expect(radios[2]).toHaveFocus();
   expect(onAction).toHaveBeenLastCalledWith({ kind: "set_condition", key: "lunch_position", value: "afternoon" });
-  fireEvent.keyDown(radios[0], { key: "ArrowLeft" }); expect(radios[2]).toHaveFocus();
+  fireEvent.keyDown(radios[0]!, { key: "ArrowLeft" }); expect(radios[2]).toHaveFocus();
   expect(screen.getByText("場所なし")).toBeInTheDocument();
 });
 it("hides single-option controls and disables all radios while busy", () => {
-  const plan = day(); plan.slots[3].lunch!.options = plan.slots[3].lunch!.options.slice(0, 1);
+  const plan = day(); plan.slots[3]!.lunch!.options = plan.slots[3]!.lunch!.options.slice(0, 1);
   show(plan); expect(screen.queryByRole("radiogroup")).toBeNull(); cleanup();
   const { onAction } = show(day(), vi.fn(), false, true);
   screen.getAllByRole("radio").forEach(r => { expect(r).toBeDisabled(); fireEvent.click(r); fireEvent.keyDown(r, { key: "ArrowRight" }); });
   expect(onAction).not.toHaveBeenCalled();
 });
 it("shows honest placeholder checks and packed lunch without venue details", () => {
-  const plan = day(); const lunch = plan.slots[3]; lunch.kind = "lunch_placeholder";
+  const plan = day(); const lunch = plan.slots[3]!; lunch.kind = "lunch_placeholder";
   lunch.title = "昼食・休憩（地域内で）";
   lunch.lunch!.checks = ["この近くに、体験と結びついたお昼の場所は見つかりませんでした"];
-  show(plan); expect(screen.getByText(lunch.lunch!.checks[0])).toBeInTheDocument(); expect(screen.getByRole("radiogroup")).toBeInTheDocument(); cleanup();
+  show(plan); expect(screen.getByText(lunch.lunch!.checks[0]!)).toBeInTheDocument(); expect(screen.getByRole("radiogroup")).toBeInTheDocument(); cleanup();
   lunch.lunch!.packed = true; lunch.title = "行程の途中でお昼";
   show(plan); expect(screen.getByText(lunch.title)).toBeInTheDocument(); expect(screen.queryByRole("radiogroup")).toBeNull(); expect(screen.queryByText(/食事:/)).toBeNull();
 });
 it("renders no_plan notes, exclusions and correction chips without an itinerary or open button", () => {
   const plan = { ...day(), status: "no_plan" as const, notes: ["組めませんでした"], excluded: (fixture as PlanPayload).excluded, chips: [{ id: "other_area", label: "ほかの地域" }], date_chips: [{ id: "date:tomorrow", label: "明日", date: "2026-10-27" }] };
-  show(plan); expect(screen.getByText(plan.notes[0])).toBeInTheDocument(); expect(screen.queryByTestId("plan-slots")).toBeNull(); cleanup();
+  show(plan); expect(screen.getByText(plan.notes[0]!)).toBeInTheDocument(); expect(screen.queryByTestId("plan-slots")).toBeNull(); cleanup();
   render(<LangProvider initial="ja"><PlanSummaryCard plan={plan} onOpen={vi.fn()} /><PlanChips plan={plan} disabled={false} onAction={vi.fn()} /></LangProvider>);
   expect(screen.queryByTestId("plan-summary-open")).toBeNull(); expect(screen.getByRole("button", { name: "ほかの地域" })).toBeInTheDocument(); expect(screen.getByRole("button", { name: "明日" })).toBeInTheDocument();
 });
 it("restores no_plan in chat with corrections and no plan-open action", async () => {
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   const plan = { ...day(), status: "no_plan" as const, slots: [], notes: ["この条件では組めませんでした"], excluded: [{ activity_id: "excluded", title: "登山", reason: { rule_id: "rain", level: "stop" as const, text: "雨のため" }, alternatives: [] }] };
-  render(<LangProvider initial="ja"><ChatScreen onSend={vi.fn()} loadLatest={async () => ({ conversation: { id: 12, title: "旅", started_at: "", last_at: "" }, plan, snapshot_id: 1, messages: [{ id: 1, role: "assistant", content: plan.notes[0], meta: { plan: true }, created_at: "" }] })} /></LangProvider>);
+  render(<LangProvider initial="ja"><ChatScreen onSend={vi.fn()} loadLatest={async () => ({ conversation: { id: 12, title: "旅", started_at: "", last_at: "" }, plan, snapshot_id: 1, messages: [{ id: 1, role: "assistant", content: plan.notes[0]!, meta: { plan: true }, created_at: "" }] })} /></LangProvider>);
   expect(await screen.findByText("登山")).toBeInTheDocument(); expect(screen.getByText("雨のため")).toBeInTheDocument(); expect(screen.getByTestId("condition-summary")).toBeInTheDocument(); expect(screen.queryByText("プランを見る")).toBeNull();
 });
 it("keeps all new English UI strings free of Japanese", () => {
@@ -99,17 +99,17 @@ it("keeps old payloads with order_in_slot 2 and free_note readable", () => {
 it("uses order_in_slot for tied times and hides zero or missing travel", () => {
   const plan = day();
   plan.slots = plan.slots.slice(0, 3).map((s, i) => ({ ...s, start: "9:00", order_in_slot: 3 - i, travel_minutes: i === 0 ? 0 : null }));
-  expect(groupSlots(plan.slots)[0].items.map(s => s.order_in_slot)).toEqual([1, 2, 3]);
+  expect(groupSlots(plan.slots)[0]!.items.map(s => s.order_in_slot)).toEqual([1, 2, 3]);
   show(plan);
   expect(screen.queryByText(/車で約0分/)).toBeNull();
   expect(freeDuration(60)).toBe("約1時間"); expect(freeDuration(30)).toBe("約30分");
 });
 it("shows English placeholder checks and no_plan trace without Japanese", () => {
-  const plan = day(true); const row = plan.slots[3]; row.kind = "lunch_placeholder";
+  const plan = day(true); const row = plan.slots[3]!; row.kind = "lunch_placeholder";
   row.title = "Lunch break"; row.lunch!.hours = null;
   row.lunch!.checks = ["No experience-related lunch spot was found nearby.", "Please check opening hours."];
   const { container } = show(plan, vi.fn(), true);
-  expect(screen.getByText(row.lunch!.checks[0])).toBeInTheDocument();
+  expect(screen.getByText(row.lunch!.checks[0]!)).toBeInTheDocument();
   expect(container.textContent).not.toMatch(/[ぁ-ヺ一-龯]/); cleanup();
   const trace = render(<LangProvider initial="en"><ToolTrace collapsed entries={[{ id: "plan", tool: "plan_day", label: "", status: "done", planStatus: "no_plan" }]} /></LangProvider>);
   expect(trace.container.textContent).toContain("Couldn't build a plan under these conditions");
@@ -143,6 +143,12 @@ it("shows the add-on in the chat summary and disables the tap while busy", () =>
   expect(screen.queryByRole("button", { name: "寄る" })).toBeNull();
 });
 
+ it("renders the stock free-time title in the screen language even when the plan was built in the other language", () => {
+  const plan = day(false);
+  show(plan, vi.fn(), true);
+  expect(screen.getByText("Free time (about 1.5 hr)")).toBeInTheDocument();
+});
+
  it.each([false, true])("summarizes experiences in order, caps at five and omits generic lunch (%s)", en => {
   const plan = day(en);
   const first = plan.slots.find(s => s.title === "First")!;
@@ -162,7 +168,7 @@ it("shows the add-on in the chat summary and disables the tap while busy", () =>
 
 it("opens a lunch sheet with venue details and official links", () => {
   const plan = day();
-  plan.slots[3].lunch = { ...plan.slots[3].lunch!, kind_label: "牧場", closed: "水曜休み", links: [{label: "公式サイト", url: "https://example.com/lunch"}] };
+  plan.slots[3]!.lunch = { ...plan.slots[3]!.lunch!, kind_label: "牧場", closed: "水曜休み", links: [{label: "公式サイト", url: "https://example.com/lunch"}] };
   show(plan);
   fireEvent.click(screen.getByRole("button", { name: "詳しく見る" }));
   const dialog = screen.getByRole("dialog", { name: "Farm" });
@@ -203,6 +209,6 @@ it.each([false, true])("shows no_plan reasons and recovery chips (%s)", async en
   plan.chips = [{ id: "recover", label: en ? "Change area" : "地域を変える" }] as PlanPayload["chips"];
   render(<LangProvider initial={en ? "en" : "ja"}><ChatScreen onSend={vi.fn()} loadLatest={async () => ({ conversation: { id: 12, title: "旅", started_at: "", last_at: "" }, plan, snapshot_id: 1, messages: [{ id: 1, role: "assistant", content: plan.reply_message!, meta: { plan: true }, created_at: "" }] })} /></LangProvider>);
   expect(await screen.findByText(plan.reply_message)).toBeInTheDocument();
-  expect(screen.getByTestId("no-plan-details")).toHaveTextContent(plan.notes[0]);
+  expect(screen.getByTestId("no-plan-details")).toHaveTextContent(plan.notes[0]!);
   expect(screen.getByRole("button", { name: en ? "Change area" : "地域を変える" })).toBeInTheDocument();
 });

@@ -20,7 +20,7 @@ it("quiet の出発地操作でも request_message と返事を表示する", as
     messages: [{ id: 1, role: "assistant", content: "プラン", meta: { plan: true }, created_at: "" }],
   })} /></LangProvider>);
   const buttons = await screen.findAllByText("地図の出発地変更");
-  fireEvent.click(buttons[0]);
+  fireEvent.click(buttons[0]!);
   await screen.findByText(reply, {}, { timeout: 4000 });
   expect(screen.getAllByTestId(/chat-message-(user|assistant)/).slice(-2).map(b => b.textContent)).toEqual([request, reply]);
 });

@@ -14,14 +14,16 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from eval.dialogue.predicates import JST, evaluate, resolve_date
-from app.crud.activity_store import get_planning_data
+
+from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanAction, PlanPayload, PlanState
-from app.usecases.plan_day import (
-    PlanDayArgs, PlanTurn, _proposes_date, apply_args, run_plan_day,
-)
-from app.usecases.planning.engine import plan
+from app.usecases.planning.apply.apply_args import apply_args
+from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+from app.usecases.planning.read.date_proposals import proposes_date
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.run.run_plan_day import run_plan_day
 from tests import planning_fakes as fake
-from tests.test_chat_turn import ScriptedChatModel, collect, store  # noqa: F401
+from tests.chat_fakes import ScriptedChatModel, collect, store
 
 
 def load_cases():
@@ -91,7 +93,7 @@ def test_dialogue_l1(case, store):
     """全失敗に id と仕様上の why を添える（§5.2）。"""
     try:
         _run_case(case, store)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - 失敗に case の id と why を添えて pytest.fail にする
         pytest.fail(f"{case['id']} — {case.get('why', '(why 未指定)')}\n{type(exc).__name__}: {exc}", pytrace=True)
 
 
@@ -116,13 +118,13 @@ def _run_case(case, store):
                   'question': turn.question, 'wants_another': payload.suggest_new_conversation,
                   'warnings': len(applied.warnings),
                   'condition_status': {key: value['status'] for key, value in c.items()},
-                  'proposes_date': _proposes_date(turn.user_text, today),
+                  'proposes_date': proposes_date(turn.user_text, today),
                   'condition': {key: value['value'] for key, value in c.items()}}
         for key, value in expected.items():
             if key == 'date':
                 value = resolve_date(value, today)
             if key in ('start', 'end') and value == 'sunset':
-                from app.usecases.planning.dates import sun_times
+                from app.usecases.planning.core.dates import sun_times
                 sunset = sun_times(applied.state.conditions.visit_date.value or today).sunset
                 ok = actual[key] in (sunset, min(1020, sunset))
             elif key == 'dropped':

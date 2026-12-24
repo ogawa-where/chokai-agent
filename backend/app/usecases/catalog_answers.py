@@ -1,9 +1,18 @@
 """資料にある体験・食事の候補を、聞き取りを始めず短く紹介する。"""
 import re
-from app.usecases.question_intent import topic, explicit_plan_request, question_not_plan, conditional_consultation, current_visit_question
 from datetime import datetime
-from app.usecases.planning.dates import JST
-from app.usecases.planning.gates import season_check, closed_msg
+
+from app.usecases.i18n import msg_text
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.gates import blueline_closed, closed_msg, road1_applies, season_check
+from app.usecases.planning.core.plan_context import PlanContext
+from app.usecases.question_intent import (
+    conditional_consultation,
+    current_visit_question,
+    explicit_plan_request,
+    question_not_plan,
+    topic,
+)
 
 
 def available(activity, day):
@@ -21,7 +30,7 @@ def catalog_answer(turn, data):
     direct = access_answer(turn, data)
     if direct:
         return direct
-    from app.usecases.planning.origin import OUTSIDE_PLACES
+    from app.usecases.planning.core.origin import OUTSIDE_PLACES
     if any(name in text for names in OUTSIDE_PLACES for name in names if not name.isascii()):
         return None
     children = children_answer(turn, data)
@@ -37,7 +46,7 @@ def catalog_answer(turn, data):
     category = place_category(text)
     if category:
         day = (turn.now or datetime.now(JST)).astimezone(JST).date()
-        candidates = sorted((a for a in data.activities.values() if a.primary_tag == category and (available(a, day) or category == 'onsen' and a.status == 'active' and a.confidence == 'confirmed')), key=lambda a: a.id)
+        candidates = sorted((a for a in data.activities.values() if a.primary_tag == category and (available(a, day) or (category == 'onsen' and a.status == 'active' and a.confidence == 'confirmed'))), key=lambda a: a.id)
         rows = ['・' + a.name(turn.lang) + ('（この日は休業・利用条件の確認が必要です）' if not available(a, day) else '') for a in candidates[:4]]
         return ('資料にある候補です。\n' + '\n'.join(rows) + '\n営業・実施状況は各施設にご確認ください。') if rows else '該当する候補は資料では確認できませんでした。'
     rain = topic(text, 'rain') and bool(re.search(r'場所|ところ|施設|体験|過ご|楽し|どこ|おすすめ|天気が悪い日は|雨の日は|what|where|recommend|options', text, re.I))
@@ -71,11 +80,11 @@ def lunch_answer(turn, data):
         return None
     if re.search(r'組んで|替えて|変えて|外して|\b(?:pick|choose|select)\b', text, re.I):
         return None
-    from app.usecases.planning.lunch import spot_open, MUNICIPALITIES_EN
+    from app.usecases.planning.core.lunch import MUNICIPALITIES_EN, spot_open
     day = (turn.plan_payload.date if turn.plan_payload and turn.plan_payload.date else
            (turn.now or datetime.now(JST)).astimezone(JST).date())
     # 道路の閉鎖判定も既存の昼食チェックに委ねる。
-    from app.usecases.planning.context import PlanContext
+    from app.usecases.planning.core.plan_context import PlanContext
     state = turn.current_state().model_copy(deep=True)
     state.conditions.visit_date.value = day
     ctx = PlanContext.build(data, state, turn.now or datetime.now(JST), turn.weather)
@@ -102,7 +111,9 @@ def lunch_answer(turn, data):
         rows.append(f'・{municipality}：{prefix}{spot.name[lang]}（{landmark}）— {spot.food[lang]}')
     if not rows:
         return 'No lunch options for that area could be confirmed in the materials.' if turn.lang == 'en' else 'その地域の昼食候補は、手元の資料では確認できませんでした。'
-    return (('Lunch options:\n' if turn.lang == 'en' else '昼食の候補です。\n') + '\n'.join(rows)
+    no_lunch = bool(shown and getattr(shown, 'status', None) == 'ok' and getattr(shown, 'slots', None) and not any(slot.kind.startswith('lunch') for slot in shown.slots))
+    lead = (('The current plan has no lunch slot (it was taken out). ' if turn.lang == 'en' else '今のプランにはお昼の枠が入っていません（外した状態です）。') if no_lunch else '')
+    return (lead + ('Lunch options:\n' if turn.lang == 'en' else '昼食の候補です。\n') + '\n'.join(rows)
             + ('\nPlease check hours and reservations with each facility.' if turn.lang == 'en' else '\n営業時間・予約は各施設にご確認ください。'))
 
 
@@ -135,7 +146,7 @@ def access_answer(turn, data):
     if explicit_plan_request(text) or (conditional_consultation(text) and not re.search(r'場所|ところ|どこ|\b(?:where|options|places)\b', text, re.I)):
         return None
     day = (turn.now or datetime.now(JST)).astimezone(JST).date()
-    from app.usecases.planning.origin import resolve_place, OUTSIDE_PLACES
+    from app.usecases.planning.core.origin import OUTSIDE_PLACES, resolve_place
     departure = re.search(r'([^。？?]+?)から', text)
     outside = departure and (any(name in departure[1] for names in OUTSIDE_PLACES for name in names)
                              or resolve_place(departure[1], data) is None)
@@ -146,14 +157,11 @@ def access_answer(turn, data):
                 '現地では酒田・遊佐・吹浦・象潟などの駅や空港から、レンタカーや公共交通を利用します。時刻・乗り継ぎは交通機関にご確認ください。'
                 '\n日帰りプランの出発地は鳥海山周辺から選べます。')
     if current_visit_question(text):
-        from app.usecases.planning.edit_parse import mentioned_activities
+        from app.usecases.planning.read.edit_parse import mentioned_activities
         ids = mentioned_activities(text, data)
         if not ids:
             return None
         a = data.activities[ids[0]]
-        from app.usecases.planning.context import PlanContext
-        from app.usecases.planning.gates import road1_applies, blueline_closed
-        from app.usecases.i18n import msg_text
         state = turn.current_state().model_copy(deep=True)
         state.conditions.visit_date.value = day
         ctx = PlanContext.build(data, state, turn.now or datetime.now(JST), turn.weather)
@@ -211,8 +219,14 @@ def access_answer(turn, data):
     return None
 
 
+# 食の一覧を求めているか。「ご当地グルメが好き」「We love local food」のような好みの言い方は、一覧を返さずプランの相談に進める
+_FOOD_INFO_ASK = re.compile(r'[?？]|教えて|知りたい|何|どんな|どこ|ありますか|おすすめ|紹介|\b(?:what|which|where|tell me|any|recommend|show me|list|know)\b', re.I)
+
+
 def seasonal_food_answer(turn, data):
     if not re.search(r'ご当地グルメ|名物|郷土料理|local (?:food|cuisine|specialt)|regional (?:food|cuisine|specialt)', turn.user_text, re.I):
+        return None
+    if not _FOOD_INFO_ASK.search(turn.user_text):
         return None
     month = (turn.now or datetime.now(JST)).astimezone(JST).month
     lang = turn.lang

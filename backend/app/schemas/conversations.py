@@ -6,7 +6,9 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.schemas.limits import INT64_MAX, UUID_PATTERN, Utf8Str
 
 
 class ConversationOut(BaseModel):
@@ -17,8 +19,9 @@ class ConversationOut(BaseModel):
 
 
 class ConversationPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     restore: bool = False
-    title: str | None = Field(default=None, min_length=1, max_length=40, pattern=r".*\S.*")
+    title: Utf8Str | None = Field(default=None, min_length=1, max_length=40, pattern=r".*\S.*")
     pinned: bool | None = None
 
 
@@ -42,16 +45,20 @@ class ConversationDetail(BaseModel):
     messages: list[MessageOut] = Field(default_factory=list)
     plan: dict | None = None
     snapshot_id: int | None = None
+    # この会話の生成（/chat・/plan）が進行中か。生成枠は利用者ごとに 1 つで、/chat は生成中の会話が分かる（別の会話の生成中は false）。古い画面は無視してよい
+    generating: bool = False
 
 
 class CancelRequest(BaseModel):
-    message_id: int
+    model_config = ConfigDict(extra="forbid")
+    message_id: int = Field(ge=1, le=INT64_MAX)
 
 
 class CancelByClientTurnRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     client_turn_id: str = Field(
         max_length=64,
-        pattern=r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+        pattern=UUID_PATTERN,
     )
 
 

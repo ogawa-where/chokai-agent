@@ -1,10 +1,14 @@
 """使い捨て backend（up.sh）に想定質問を投げ、答えを JSONL に残す。1 問 1 会話（続きの質問は turns に並べる）。
 使い方: python3 eval/live_qa/run.py eval/live_qa/questions.jsonl out.jsonl
 """
-import json, sys, time, uuid
+import json
+import os
+import sys
+import time
+import uuid
+
 import httpx
 
-import os
 BASE = os.environ.get("EVAL_BASE", "http://127.0.0.1:8190")
 
 
@@ -79,12 +83,12 @@ def main(src, dst):
             for text in case["turns"]:
                 try:
                     conv, out = chat(client, conv, text)
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001 - 失敗はそのターンの記録に残して続ける
                     out = {"error": repr(e)}
                 turns.append({"user": text, **out})
                 try:
                     advance_plan(client, conv, out.get('plan'), turns)
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001 - 失敗はそのターンの記録に残して続ける
                     turns.append({'auto_choice': True, 'error': repr(e)})
                 if any(t.get('stuck') for t in turns):
                     break

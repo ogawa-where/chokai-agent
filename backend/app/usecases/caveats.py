@@ -8,9 +8,9 @@
   E06 あがりこ大王を訪ねる → 中島台はクマの出る時期（15編 9.1、GATE-BEAR-2）
 
 選び方（LLM は使わない。文は gate_rules.json の what・do をそのまま使い、言い換えない）:
-  1. 問いの場所: 場所名・別称（aliases.json）・見どころ（plan_day._AREA_LANDMARKS）・読みで場所を引く。
+  1. 問いの場所: 場所名・別称（aliases.json）・見どころ（planning/read/area_mentions.py の AREA_LANDMARKS）・読みで場所を引く。
      英語の問いは、15編 12章の英語表記と EN_PLACE_ALIASES（ローマ字表記）で日本語の語にしてから引く。
-     無ければ plan_day.area_mention（場所が1つの地域だけ）、placeless.associated_place の順に見る
+     無ければ planning の area_mention（read/area_mentions.py。場所が1つの地域だけ）、placeless.associated_place の順に見る
   2. 問いの行為・話題: 一人・早朝・子ども・カヌー・日帰り・登山・湿原や森・雪・クマ・電波の語（英語の語は *_EN）
   3. その場所の体験の gating_rule_ids（添える規則）と、行為の語・場所の zone・今の月で規則を選ぶ（CATALOG）
   4. 行く・する話でなければ（歴史・由来・数値だけの問い）出さない
@@ -28,19 +28,22 @@
     航路の規則は問いに飛島の語があるときだけ（S046・E03・A10）
   - VOL-1 は答えが「ヘルメットが条件・必須」と言っているときだけ入っているとみなす（「推奨」では足りない）
 英語の問い（lang.answer_language が EN）は、語の照合に *_EN を、注意の文に規則の英訳（gate_rules.json の text_en。
-選び方は planning.render.rule_text と同じ）を、確認先に label_en を使う。
+選び方は planning/write/render.py の rule_text と同じ）を、確認先に label_en を使う。
 """
 from __future__ import annotations
 
 import logging
 import re
 import unicodedata
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date as Date
 from datetime import datetime
-from typing import Callable
 
-from app.usecases.planning.render import rule_text  # 規則の文の選び方は計画と同じ（1か所）
+from app.catalog.knowledge_store import load_aliases
+from app.usecases.lang import english_names
+from app.usecases.planning.write.render import rule_text  # 規則の文の選び方は計画と同じ（1か所）
+from app.usecases.text import nfkc
 
 logger = logging.getLogger(__name__)
 
@@ -48,10 +51,6 @@ MAX_CAVEATS = 2
 LEVEL_RANK = {"stop": 0, "caution": 1, "check": 2}
 OUTDOOR_ZONES = frozenset({"foothill", "mountain", "summit"})
 MOUNTAIN_ZONES = frozenset({"mountain", "summit"})
-
-
-def _nfkc(s: str) -> str:
-    return unicodedata.normalize("NFKC", s or "")
 
 
 # ---------------------------------------------------------------------------
@@ -109,7 +108,7 @@ _MONTH_EN_RE = re.compile(r"\b(?:(?:in|during|early|mid|late|end of|beginning of
 
 def question_months(question: str) -> tuple[int, ...]:
     """問いに出る月（「12月」「冬」「in December」）。出なければ空。"""
-    t = _nfkc(question)
+    t = nfkc(question)
     months: list[int] = [int(m) for m in re.findall(r"(?<![0-9])(1[0-2]|[1-9])月", t)]
     e = _en_text(question)
     for m in _MONTH_EN_RE.finditer(e):
@@ -179,7 +178,7 @@ STRONG_DOING_EN = re.compile(r"\b(?:want to|wanna|would like to|i'?d like to|pla
 
 def _en_text(s: str) -> str:
     """英語の語の照合用: NFKC・長音記号を外す（ō→o）・小文字・記号を空白に（' と : は残す）。"""
-    t = unicodedata.normalize("NFKD", _nfkc(s))
+    t = unicodedata.normalize("NFKD", nfkc(s))
     t = "".join(c for c in t if not unicodedata.combining(c)).lower()
     t = t.replace("’", "'")
     return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9':]+", " ", t)).strip()
@@ -339,7 +338,7 @@ def _t_bear2(ctx, data):
 
 def _t_fac4(ctx, data):
     site_rule = bool({"GATE-FAC-4", "SAFE-13"} & ctx.site_rules)
-    mountain = bool(ctx.zones & MOUNTAIN_ZONES) and (ctx.climb or ctx.nature) or (not ctx.zones and ctx.climb)
+    mountain = (bool(ctx.zones & MOUNTAIN_ZONES) and (ctx.climb or ctx.nature)) or (not ctx.zones and ctx.climb)
     hit = site_rule or mountain or (ctx.signal and ctx.outdoor)
     return hit, ctx.signal
 
@@ -418,7 +417,7 @@ PRESENT_EN: dict[str, tuple[tuple[str, ...], ...]] = {
 
 
 def is_present(rule_id: str, answer: str) -> bool:
-    a = _nfkc(answer)
+    a = nfkc(answer)
     if any(all(re.search(p, a) for p in group) for group in PRESENT.get(rule_id, ())):
         return True
     e = a.lower().replace("’", "'")
@@ -435,30 +434,30 @@ _TERMS_CACHE: dict[int, tuple[object, dict[str, str]]] = {}
 
 
 def _site_terms(data) -> dict[str, str]:
-    """照合用の語（plan_day._fold 済み）→ 場所 id。2か所以上に出る語・一般的すぎる語は使わない。"""
+    """照合用の語（planning/read/matching.py の fold 済み）→ 場所 id。2か所以上に出る語・一般的すぎる語は使わない。"""
     hit = _TERMS_CACHE.get(id(data))
     if hit is not None and hit[0] is data:
         return hit[1]
-    from app.crud.knowledge_store import load_aliases
-    from app.usecases import plan_day as pd
+    from app.usecases.planning.read.area_mentions import AREA_GENERIC, AREA_LANDMARKS, AREA_READINGS
+    from app.usecases.planning.read.matching import fold
 
-    generic = {pd._fold(w) for w in pd._AREA_GENERIC} | {pd._fold(w) for w in (
+    generic = {fold(w) for w in AREA_GENERIC} | {fold(w) for w in (
         "象潟", "矢島", "遊佐", "酒田", "本荘", "仁賀保", "金浦", "吹浦", "鳥海", "西目", "百宅", "にかほ", "由利本荘")}
     seen: dict[str, set[str]] = {}
 
     def add(word: str, sid: str) -> None:
-        w = pd._fold(word)
+        w = fold(word)
         if len(w) >= 2 and w not in generic:
             seen.setdefault(w, set()).add(sid)
 
     for s in data.sites.values():
-        for w in _SITE_SPLIT.split(_nfkc(s.name)):
+        for w in _SITE_SPLIT.split(nfkc(s.name)):
             w = re.sub(r"[0-9]+合目$", "", w)
             add(w, s.id)
             short = _SHORT_SUFFIX.sub("", w)
             if short != w:
                 add(short, s.id)
-    for word, sid in pd._AREA_LANDMARKS.items():
+    for word, sid in AREA_LANDMARKS.items():
         if sid in data.sites:
             add(word, sid)
     terms = {w: next(iter(ids)) for w, ids in seen.items() if len(ids) == 1}
@@ -468,16 +467,16 @@ def _site_terms(data) -> dict[str, str]:
     except Exception:  # noqa: BLE001
         aliases = {}
     for canon, alts in aliases.items():
-        c = pd._fold(canon)
-        ids = {sid for sid, s in data.sites.items() if c in pd._fold(s.name)} | ({terms[c]} if c in terms else set())
+        c = fold(canon)
+        ids = {sid for sid, s in data.sites.items() if c in fold(s.name)} | ({terms[c]} if c in terms else set())
         if len(ids) != 1 or c in generic:
             continue
         sid = next(iter(ids))
-        for w in (c, *map(pd._fold, alts)):
+        for w in (c, *map(fold, alts)):
             if len(w) >= 2 and w not in generic:
                 terms.setdefault(w, sid)
-    for reading, word in pd._AREA_READINGS.items():
-        sid = terms.get(pd._fold(word))
+    for reading, word in AREA_READINGS.items():
+        sid = terms.get(fold(word))
         if sid:
             terms.setdefault(reading, sid)
     _TERMS_CACHE.clear()
@@ -494,7 +493,7 @@ EN_PLACE_ALIASES: dict[str, str] = {
     "nakajimadai": "中島台", "nakajima dai": "中島台", "nakajimadai recreation forest": "中島台",
     "agariko": "あがりこ大王", "agariko daio": "あがりこ大王", "agariko daiou": "あがりこ大王",
     "detsubo": "出つぼ", "chokai marimo": "鳥海マリモ",
-    "mototaki": "元滝", "moto taki": "元滝", "mototaki falls": "元滝", "mototaki fukuryusui": "元滝",
+    "mototaki": "元滝", "moto taki": "元滝", "motodaki": "元滝", "moto daki": "元滝", "motodaki falls": "元滝", "mototaki falls": "元滝", "mototaki fukuryusui": "元滝",
     "mt chokai": "鳥海山", "mount chokai": "鳥海山", "chokaisan": "鳥海山", "chokai san": "鳥海山",
     "mt chokaisan": "鳥海山", "chokai quasi national park": "鳥海国定公園",
     "shinzan": "新山", "shinzan peak": "新山", "shichikozan": "七高山", "nanakozan": "七高山", "omuro": "御室",
@@ -516,10 +515,9 @@ _EN_PLACE_CACHE: dict[str, object] = {}
 def _en_place_terms() -> dict[str, str]:
     """英語の地名（_en_text 済み）→ 日本語の語。15編 12章の表 + EN_PLACE_ALIASES（表が読めなければ別称だけ）。"""
     try:
-        from app.usecases.lang import english_names
 
         _src, pairs = english_names()
-    except Exception:  # noqa: BLE001 - ナレッジが読めなくても別称で引く
+    except Exception:  # ナレッジが読めなくても別称で引く
         logger.debug("caveats: 外国語での表記の表を読めなかった", exc_info=True)
         pairs = []
     key = tuple(pairs)
@@ -538,7 +536,7 @@ def _en_place_terms() -> dict[str, str]:
 
 def english_place_words(question: str) -> list[str]:
     """英語の問いに出る地名を日本語の語にして返す（長い語から当て、重なる短い語は数えない）。"""
-    if not re.search(r"[A-Za-z]", _nfkc(question)):
+    if not re.search(r"[A-Za-z]", nfkc(question)):
         return []
     e = f" {_en_text(question)} "
     found: list[tuple[int, int, str]] = []
@@ -563,12 +561,13 @@ def subject_sites(question: str, data) -> list:
 
 def _subject_sites(question: str, data) -> tuple[list, bool]:
     """（問いの場所, 問いの地名で決まったか）。地名が無く placeless.associated_place で推した場所は False。"""
-    from app.usecases import plan_day as pd
+    from app.usecases.planning.read.area_mentions import area_mention
+    from app.usecases.planning.read.matching import fold
 
     en_words = english_place_words(question)
     if en_words:
         question = f"{question} {' '.join(en_words)}"
-    t = pd._fold(question)
+    t = fold(question)
     found: list[tuple[int, int, str]] = []
     for w, sid in _site_terms(data).items():
         i = t.find(w)
@@ -586,7 +585,7 @@ def _subject_sites(question: str, data) -> tuple[list, bool]:
     if not ids:
         # 地域が1つに決まり、その地域の場所が1か所なら（「とびしま」）
         try:
-            area = pd.area_mention(question, data)
+            area = area_mention(question, data)
         except Exception:  # noqa: BLE001
             area = None
         if area:
@@ -601,11 +600,11 @@ def _subject_sites(question: str, data) -> tuple[list, bool]:
             from app.usecases.placeless import associated_place
 
             name = associated_place(question, data)
-        except Exception:  # noqa: BLE001 - ナレッジが読めなければ見ない
+        except Exception:  # ナレッジが読めなければ見ない
             logger.debug("caveats: associated_place を使えなかった", exc_info=True)
             name = None
         if name:
-            ids = [sid for sid, s in data.sites.items() if name in _nfkc(s.name)][:1]
+            ids = [sid for sid, s in data.sites.items() if name in nfkc(s.name)][:1]
     return [data.sites[i] for i in ids], named
 
 
@@ -616,7 +615,7 @@ def _subject_sites(question: str, data) -> tuple[list, bool]:
 
 def is_doing_question(question: str) -> bool:
     """行く・する話か（歴史・由来・名前だけの問いには注意を足さない）。"""
-    t = _nfkc(question)
+    t = nfkc(question)
     e = _en_text(question)
     safety = _has(BEAR, BEAR_EN, t, e) or _has(SIGNAL, SIGNAL_EN, t, e)
     if _has(HISTORY, HISTORY_EN, t, e) and not _has(STRONG_DOING, STRONG_DOING_EN, t, e):
@@ -628,7 +627,7 @@ def is_doing_question(question: str) -> bool:
 
 
 def _context(question: str, now: datetime, data) -> _Ctx:
-    t = _nfkc(question)
+    t = nfkc(question)
     sites, named = _subject_sites(question, data)
     sids = {s.id for s in sites} if named else set()
     site_rules = frozenset(r for a in data.activities.values() if sids & set(a.site_ids) for r in a.rule_ids)

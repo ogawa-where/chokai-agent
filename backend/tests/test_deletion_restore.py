@@ -1,6 +1,6 @@
 """論理削除の復元は本人だけ。ASGI経由で確認し、実DBやネットワークは使わない。"""
-from dataclasses import asdict
 import json
+from dataclasses import asdict
 from pathlib import Path
 
 import httpx

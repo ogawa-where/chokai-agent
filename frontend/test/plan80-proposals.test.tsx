@@ -1,3 +1,4 @@
+import { getChatSend } from "./helpers/chat";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ChatScreen } from "../src/app/components/ChatScreen";
@@ -38,7 +39,7 @@ it("復元した各返答の案を残し、切り替えと過去の案の登録�
   };
   render(<ChatScreen onSend={vi.fn()} loadLatest={async () => detail} savePlan={save} />);
   await waitFor(() => expect(screen.getAllByTestId("plan-summary")).toHaveLength(2));
-  fireEvent.click(screen.getAllByTestId("plan-summary-open")[0]);
+  fireEvent.click(screen.getAllByTestId("plan-summary-open")[0]!);
   const nav = await screen.findByTestId("proposal-navigation");
   // 計画89：見出しの右に小さく「案1 ‹ › 比べる 最新へ」（丸いボタンは使わない）
   expect(nav.closest('[data-testid="plan-sheet-header"]')).not.toBeNull();
@@ -81,7 +82,7 @@ it("会話で次の案を受け取っても前のカードを上書きしない"
   let turn = 0;
   const onSend = vi.fn(async (_text: string, handlers: ChatStreamHandlers) => {
     handlers.onConversation?.(10);
-    handlers.onPlan?.([first, second][turn++]);
+    handlers.onPlan?.([first, second][turn++]!);
     handlers.onToken?.("提案しました");
     return { finish_reason: "stop" as const, citations: [], tool_calls: 0, context_chars_used: 0 };
   });
@@ -90,7 +91,7 @@ it("会話で次の案を受け取っても前のカードを上書きしない"
   await waitFor(() => expect(input).toBeEnabled());
   for (const text of ["プランを作って", "別の案も見たい"]) {
     fireEvent.change(input, { target: { value: text } });
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
     await waitFor(() => expect(input).toBeEnabled());
   }
   await waitFor(() => expect(screen.getAllByTestId("plan-summary")).toHaveLength(2));
@@ -109,7 +110,7 @@ it("案の一覧を取れなかったら失敗の1行と「もう一度」を出
     messages: [first, second].map((p, i) => ({ id: i + 1, role: "assistant" as const, content: `提案${i + 1}`, created_at: "2026-11-03", meta: { kind: "plan_reply", plan_payload: p } })),
     plan: second, snapshot_id: 102,
   })} />);
-  fireEvent.click((await screen.findAllByTestId("plan-summary-open"))[0]);
+  fireEvent.click((await screen.findAllByTestId("plan-summary-open"))[0]!);
   const nav = await screen.findByTestId("proposal-navigation");
   expect(await within(nav).findByRole("status")).toHaveTextContent("案の一覧を読み込めませんでした");
   expect(within(nav).queryByRole("button", { name: "比べる" })).toBeNull();

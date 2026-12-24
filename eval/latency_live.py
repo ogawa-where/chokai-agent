@@ -2,7 +2,14 @@
 
     backend/.venv/bin/python eval/latency_live.py http://127.0.0.1:5173 <ラベル> 2
 """
-import json, sys, time, urllib.request, http.cookiejar, statistics, random
+import http.cookiejar
+import json
+import random
+import statistics
+import sys
+import time
+import urllib.request
+
 base = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8100"
 label = sys.argv[2] if len(sys.argv) > 2 else "run"
 reps = int(sys.argv[3]) if len(sys.argv) > 3 else 2

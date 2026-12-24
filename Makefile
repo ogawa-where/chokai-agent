@@ -32,7 +32,7 @@ HF_MODELS := models--cyankiwi--Qwen3.8-27B-AWQ-INT4 \
              models--BAAI--bge-m3
 
 .PHONY: help up down restart ps logs logs-vllm logs-backend logs-frontend build \
-        doctor test test-backend test-frontend validate eval index \
+        doctor test test-backend test-frontend check check-db validate eval index \
         dev-vllm dev-backend dev-frontend db-shell osrm-build export-experiment
 
 help: ## ターゲット一覧を表示する
@@ -196,6 +196,18 @@ test-backend: ## backend の pytest（-m 'not slow'）
 
 test-frontend: ## frontend の vitest
 	cd frontend && npm test
+
+check-db: ## PostgreSQL の統合テスト（pytest -m db）を使い捨ての postgres:16 で流す（docker が要る。pull しない。make check には含めない）
+	@scripts/check-db.sh
+
+check: ## 静的検査（backend の ruff、frontend の typecheck と lint。テストは含まない）
+	@command -v uvx >/dev/null 2>&1 || { echo "uvx が無い（uv を入れる: https://docs.astral.sh/uv/）"; exit 1; }
+	@test -d frontend/node_modules || { echo "frontend/node_modules が無い。cd frontend && npm ci を先に実行する"; exit 1; }
+	@rc=0; \
+	echo "==> backend: ruff"; (cd backend && uvx ruff check app tests ../eval ../scripts) || rc=1; \
+	echo "==> frontend: typecheck"; (cd frontend && npm run -s typecheck) || rc=1; \
+	echo "==> frontend: lint"; (cd frontend && npm run -s lint) || rc=1; \
+	exit $$rc
 
 validate: ## chokai_knowledge/data をスキーマと参照で検証する（鮮度の警告つき。TODAY=YYYY-MM-DD で基準日）
 	@test -x backend/.venv/bin/python || { echo "backend/.venv が無い。cd backend && uv sync を先に実行する"; exit 1; }

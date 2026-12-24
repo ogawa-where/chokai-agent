@@ -9,6 +9,8 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import { rehypeAnswerHighlights } from "../lib/answer-highlights";
 import remarkGfm from "remark-gfm";
 import { keepHyphenatedChildren as k } from "../lib/nowrap";
+import { cjkSafeEmphasis } from "../lib/cjkEmphasis";
+import { dotBullets } from "../lib/dotBullets";
 
 // 許可する要素だけを列挙する（それ以外は unwrapDisallowed によりテキストだけ残す）。
 const ALLOWED_ELEMENTS = ["p", "strong", "em", "ul", "ol", "li", "br", "blockquote"];
@@ -16,19 +18,6 @@ const ALLOWED_ELEMENTS = ["p", "strong", "em", "ul", "ol", "li", "br", "blockquo
 interface MdProps {
   children: string;
   highlights?: readonly string[];
-}
-
-// CommonMark の強調は「**」の両隣の文字で開閉を決めるため、全角の括弧や句読点に接した「**」は
-// 太字にならず記号のまま残る（例「…指定）**です」。実機 2026-10-21）。日本語の約物に接した「**」の内側に
-// ゼロ幅スペース（U+200B。空白でも約物でもない）を挟んで、開閉が成り立つようにする。表示には出ない。
-const CJK_PUNCT = "）」』】》〕｝。、・：；！？（「『【《〔｛";
-export function cjkSafeEmphasis(text: string): string {
-  const cls = `[${CJK_PUNCT.replace(/[\]^\\-]/g, "\\$&")}]`;
-  return text
-    // 閉じる「**」の直前が約物 → 約物と「**」の間にゼロ幅スペース
-    .replace(new RegExp(`(${cls})(\\*\\*|\\*)(?=[^\\s*])`, "g"), "$1\u200B$2")
-    // 開く「**」の直後が約物（直前は空白以外） → 「**」と約物の間にゼロ幅スペース
-    .replace(new RegExp(`(?<=[^\\s*])(\\*\\*|\\*)(${cls})`, "g"), "$1\u200B$2");
 }
 
 // Stable component identities preserve the message DOM when marks arrive.
@@ -61,7 +50,7 @@ export function Md({ children, highlights }: MdProps): ReactNode {
       unwrapDisallowed
       components={MARKDOWN_COMPONENTS}
     >
-      {cjkSafeEmphasis(children)}
+      {cjkSafeEmphasis(dotBullets(children))}
     </ReactMarkdown>
   );
 }

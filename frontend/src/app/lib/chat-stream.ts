@@ -1,3 +1,4 @@
+import { parseFrame, readSSEFrames } from "./sse";
 import { deviceHere } from "./geo";
 // POST /chat（SSE）のクライアント。04編 §2.2 のイベント形式が正。
 //
@@ -14,10 +15,10 @@ import { deviceHere } from "./geo";
 // 会話の履歴とプランの状態はサーバが持つ（spec
 // docs/superpowers/specs/2026-10-17-field-experiment-design.md §4）。送るのは
 // {conversation_id, message, client_turn_id} で、履歴の切り詰めもサーバが行う。
-import { ApiError, API_BASE, detailMessage, safeJson } from "./api";
+import { ApiError, DisplayError, API_BASE, detailMessage, errorCodeOf, safeJson, type ErrorCode } from "./api";
 import { AuthError } from "./auth";
-import { DICTIONARY, getLang, t, type TKey } from "./i18n";
-import type { PlanPayload } from "./plan";
+import { errorText, t } from "./i18n";
+import type { PlanPayload, PlanResponse } from "./plan";
 
 /** /chat の応答ヘッダ。conversation_id: null で送ったとき、サーバが作った会話の id が載る。 */
 export const CONVERSATION_HEADER = "X-Conversation-Id";
@@ -143,8 +144,8 @@ export interface AnswerReplacePayload {
 export interface ErrorPayload {
   message: string;
   recoverable: boolean;
-  /** 変わらない識別子（llm_unreachable・llm_timeout・generic）。古いサーバには無い。 */
-  code?: string;
+  /** 変わらない識別子（llm_unreachable・llm_timeout・generic・chat_capacity など）。古いサーバには無い。 */
+  code?: ErrorCode;
 }
 
 /** SSE を開く前のエラーの code（too_long・conversation_not_found・chat_busy・chat_capacity）を載せる応答ヘッダ。 */
@@ -157,15 +158,15 @@ export const ERROR_CODE_HEADER = "X-Error-Code";
  * 知らない code・code が無いときはサーバの文のまま。
  */
 export function chatErrorText(code: string | null | undefined, serverText: string): string {
-  const key = `chat.err.${code ?? ""}`;
-  if (!code || !(key in DICTIONARY)) return serverText;
-  if (getLang() === "ja" && serverText && code !== "chat_busy" && code !== "chat_capacity") return serverText;
-  return t(key as TKey);
+  return errorText(code, serverText);
 }
 
 export interface TurnPayload { user_message_id: number; question_message?: string | null }
 
+export interface QueuePayload { position: number | null }
+
 export type ChatStreamEvent =
+  | ({ type: "queue" } & QueuePayload)
   | ({ type: "turn" } & TurnPayload)
   | ({ type: "token" } & { text: string })
   | ({ type: "tool_start" } & ToolStartPayload)
@@ -175,13 +176,30 @@ export type ChatStreamEvent =
   | ({ type: "done" } & DonePayload)
   | ({ type: "error" } & ErrorPayload);
 
+/** /plan は queue・result・error を送る。 */
+export type PlanStreamEvent =
+  | ({ type: "queue" } & QueuePayload)
+  | ({ type: "result" } & PlanResponse)
+  | ({ type: "error" } & { message: string; recoverable?: boolean; code?: ErrorCode });
+
+export type SSEEventType = ChatStreamEvent["type"] | PlanStreamEvent["type"];
+
+/** event 行を正として絞り込む。追加の検証で従来の受信処理を変えない。 */
+function isChatEvent<K extends ChatStreamEvent["type"]>(
+  type: string,
+  _payload: Record<string, unknown>,
+  expected: K,
+): _payload is Record<string, unknown> & Omit<Extract<ChatStreamEvent, { type: K }>, "type"> {
+  return type === expected;
+}
+
 export function createClientTurnId(): string {
   if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
   const bytes = new Uint8Array(16);
   if (globalThis.crypto?.getRandomValues) globalThis.crypto.getRandomValues(bytes);
   else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  bytes[6] = (bytes[6]! & 0x0f) | 0x40;
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
   const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
@@ -207,7 +225,7 @@ export interface ChatStreamHandlers {
 }
 
 /** サーバが error イベントで打ち切ったときの例外。recoverable なら再送を促せる。 */
-export class ChatStreamError extends Error {
+export class ChatStreamError extends DisplayError {
   readonly recoverable: boolean;
   constructor(message: string, recoverable = false) {
     super(message);
@@ -217,15 +235,7 @@ export class ChatStreamError extends Error {
 }
 
 /** SSE フレーム1つを {イベント名, データ} に分解する。data 行は複数行を改行で結合する。 */
-export function parseFrame(frame: string): { name: string; data: string } {
-  let name = "";
-  const data: string[] = [];
-  for (const line of frame.split(/\r?\n/)) {
-    if (line.startsWith("event:")) name = line.slice(6).trim();
-    else if (line.startsWith("data:")) data.push(line.slice(5).replace(/^ /, ""));
-  }
-  return { name, data: data.join("\n") };
-}
+export { parseFrame } from "./sse";
 
 /**
  * 1ターンを送信し、SSE を読みながらハンドラへ配る。戻り値は done のペイロード。
@@ -268,12 +278,9 @@ export async function sendChatStream(
   if (!response.ok) {
     const text = await response.text();
     const payload = text ? safeJson(text) : undefined;
-    const code = response.headers.get(ERROR_CODE_HEADER);
-    throw new ApiError(
-      response.status,
-      payload,
-      chatErrorText(code, detailMessage(response.status, payload)),
-    );
+    const serverText = detailMessage(response.status, payload);
+    const code = errorCodeOf(response.status, payload, serverText, response.headers.get(ERROR_CODE_HEADER));
+    throw new ApiError(response.status, payload, chatErrorText(code, serverText), code);
   }
   const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
   if (!contentType.includes("text/event-stream")) {
@@ -283,7 +290,7 @@ export async function sendChatStream(
       t("err.stream_failed"),
     );
   }
-  if (!response.body) throw new Error(t("err.stream_unreadable"));
+  if (!response.body) throw new DisplayError(t("err.stream_unreadable"));
 
   // 新しい会話ならサーバが作った id をヘッダで受け取る（SSE のイベントは増やさない）。
   if (conversationId === null) {
@@ -291,25 +298,24 @@ export async function sendChatStream(
     if (Number.isInteger(created) && created > 0) handlers.onConversation?.(created);
   }
 
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
   let donePayload: DonePayload | undefined;
 
   const consume = (frame: string) => {
     const { name, data } = parseFrame(frame);
     if (!data) return;
-    const payload = JSON.parse(data) as Record<string, unknown>;
+    let payload: Record<string, unknown>;
+    try { payload = JSON.parse(data) as Record<string, unknown>; }
+    catch (cause) { console.error(cause); throw new ChatStreamError(t("err.stream_cut"), true); }
     // event: 行があればそれが正。無ければ data 側の type を見る（06編 §3.2 互換）。
     const type = name || (typeof payload.type === "string" ? payload.type : "");
     if (type === "queue") handlers.onQueue?.(typeof payload.position === "number" ? payload.position : null);
-    else if (type === "turn") handlers.onTurn?.(payload as unknown as TurnPayload);
-    else if (type === "token") handlers.onToken?.(String(payload.text ?? ""));
-    else if (type === "tool_start")
-      handlers.onToolStart?.(payload as unknown as ToolStartPayload);
-    else if (type === "tool_end")
-      handlers.onToolEnd?.(payload as unknown as ToolEndPayload);
-    else if (type === "plan") handlers.onPlan?.(payload as unknown as PlanPayload);
+    else if (isChatEvent(type, payload, "turn")) handlers.onTurn?.(payload);
+    else if (type === "token") { if (!donePayload) handlers.onToken?.(String(payload.text ?? "")); } // done のあとの token は捨てる
+    else if (isChatEvent(type, payload, "tool_start"))
+      handlers.onToolStart?.(payload);
+    else if (isChatEvent(type, payload, "tool_end"))
+      handlers.onToolEnd?.(payload);
+    else if (isChatEvent(type, payload, "plan")) handlers.onPlan?.(payload);
     else if (type === "answer_replace") {
       // 本文が文字列でなければ無視する（置き換えは任意の後段。壊れた値で本文を消さない）。
       if (typeof payload.text === "string" && payload.text.trim())
@@ -318,8 +324,8 @@ export async function sendChatStream(
           reasons: Array.isArray(payload.reasons) ? payload.reasons.map(String) : [],
         });
     }
-    else if (type === "done") {
-      donePayload = { ...payload, ...("highlights" in payload ? { highlights: parseHighlights(payload.highlights) } : {}), ...("cards" in payload ? { cards: parseCards(payload.cards) } : {}) } as unknown as DonePayload;
+    else if (isChatEvent(type, payload, "done")) {
+      donePayload = { ...payload, ...("highlights" in payload ? { highlights: parseHighlights(payload.highlights) } : {}), ...("cards" in payload ? { cards: parseCards(payload.cards) } : {}) };
       handlers.onDone?.(donePayload);
     }
     else if (type === "error")
@@ -332,17 +338,7 @@ export async function sendChatStream(
       );
   };
 
-  // --- oc2026 から無改造で流用（未完成フレームは次チャンクへ持ち越す） ---
-  while (true) {
-    const { done, value } = await reader.read();
-    buffer += decoder.decode(value, { stream: !done });
-    const frames = buffer.split(/\r?\n\r?\n/);
-    buffer = frames.pop() ?? "";
-    for (const frame of frames) consume(frame);
-    if (done) break;
-  }
-  if (buffer.trim()) consume(buffer);
-  // ------------------------------------------------------------------
+  await readSSEFrames(response.body, consume);
 
   if (!donePayload) {
     throw new ChatStreamError(

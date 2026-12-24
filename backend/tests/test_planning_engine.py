@@ -6,16 +6,16 @@ from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
+from planning_fakes import NOW, fair, rain, state, unknown
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.main import create_app
 from app.schemas.plan import PlanAction, PlanState
-from app.usecases.planning import engine as engine_mod
-from app.usecases.planning.assemble import Assembled, Item
-from app.usecases.planning.context import Hit, PlanContext
-from app.usecases.planning.engine import plan
-from app.usecases.planning.verify import verify_plan
-from planning_fakes import NOW, fair, rain, state, unknown
+from app.usecases.planning.core.assemble import Assembled, Item
+from app.usecases.planning.core.plan_context import Hit, PlanContext
+from app.usecases.planning.core.verify import verify_plan
+from app.usecases.planning.run import engine as engine_mod
+from app.usecases.planning.run.engine import plan
 
 D = get_planning_data()
 OCT18 = Date(2026, 10, 18)
@@ -188,7 +188,7 @@ def test_pinned_activity_that_becomes_invalid_is_dropped_with_note():
 
 def test_preference_update_formula_example():
     """チップで湿原（+2, w=W_CHIP=1。E3 で決めた）→「興味がない」を2回 → (2×1 −1 −1)/3 = 0。"""
-    from app.usecases.planning.preferences import W_CHIP
+    from app.usecases.planning.apply.preferences import W_CHIP
 
     assert W_CHIP == 1.0
     w = fair(OCT18)
@@ -246,7 +246,7 @@ def test_other_area_chip():
 
 
 def test_invalid_action_raises():
-    from app.usecases.planning.preferences import ActionError
+    from app.usecases.planning.apply.preferences import ActionError
 
     with pytest.raises(ActionError):
         plan(state(OCT18), NOW, fair(OCT18), PlanAction(kind="chip", chip_id="nope"))
@@ -260,7 +260,7 @@ def _ctx(day, **cond):
 
 
 def _plan_with(aid, start, span, ctx, hits=None, mode="fair"):
-    from app.usecases.planning.gates import required_minutes
+    from app.usecases.planning.core.gates import required_minutes
     activity=act(aid); begin=ctx.bounds[start]; end=begin+required_minutes(activity)
     items=[Item(start=start,span=span,act=activity,hits=hits or [],begin=begin,end=end)]
     if ctx.start<720 and ctx.end>=810:
@@ -307,7 +307,7 @@ def client(monkeypatch):
     repos = MemoryRepos()
     set_repos(repos)
     c = TestClient(create_app())
-    assert c.post("/auth/register", json={"display_name": "t"}).status_code == 200
+    assert c.post("/auth/register", json={"display_name": "t"}).status_code == 201
     c.repos = repos
     yield c
     set_repos(None)
@@ -343,6 +343,7 @@ def test_post_plan_returns_plan_json(client, monkeypatch):
 
 def test_post_plan_reply_highlights_match_saved_message(client, monkeypatch):
     import asyncio
+
     from app.core.settings import get_settings
     from app.schemas.plan import Theme
 
@@ -353,8 +354,8 @@ def test_post_plan_reply_highlights_match_saved_message(client, monkeypatch):
         payload.theme = Theme(kind="narrative", text="鳥海山の自然を楽しむ一日です。")
         return payload
 
-    from app.usecases import conversations
-    monkeypatch.setattr(conversations, "build_plan", themed_plan)
+    from app.usecases import conversations, plan_action
+    monkeypatch.setattr(plan_action, "build_plan", themed_plan)
     conv_id = _conversation(client, state(OCT18))
     res = client.post("/plan", json={"conversation_id": conv_id, "answer": "お願いします"})
     assert res.status_code == 200

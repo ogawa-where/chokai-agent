@@ -8,7 +8,7 @@ from datetime import date
 
 import pytest
 
-from app.crud.activity_store import get_planning_data
+from app.catalog.activity_store import get_planning_data
 from app.schemas.knowledge import SearchResult
 from app.usecases.placeless import (
     PlacelessHint,
@@ -19,10 +19,10 @@ from app.usecases.placeless import (
     plan_places,
     topic_of,
 )
-from app.usecases.plan_day import PlanTurn
-from app.usecases.planning.engine import plan
+from app.usecases.planning.core.turn_args import PlanTurn
+from app.usecases.planning.run.engine import plan
+from tests.chat_fakes import ScriptedChatModel, collect, only
 from tests.planning_fakes import NOW, fair, state
-from tests.test_chat_turn import ScriptedChatModel, collect, only
 from tests.test_tools import FakeStore, hit
 
 DAY = date(2026, 10, 18)
@@ -303,7 +303,7 @@ async def test_empty_writing_after_the_presearch_falls_back_to_the_agent_with_to
     assert "足りないときだけ" in llm.seen_messages[1][0].content
     text = "".join(t["text"] for t in only(events, "token"))
     assert text.strip() == answer
-    from app.usecases.chat_turn import EMPTY_ANSWER
+    from app.usecases.chat_turn.events import EMPTY_ANSWER
     assert EMPTY_ANSWER not in text
 
 
@@ -324,7 +324,8 @@ async def test_never_ends_with_the_empty_template_when_tool_results_exist(store_
     llm = ScriptedChatModel(script=[{"content": " "}, {"content": "<think>…</think>"}, {"content": answer}])
     events = await collect(messages=[{"role": "user", "content": "トイレはどこにありますか"}],
                            llm=llm, store=store_toilet)
-    from app.usecases.chat_turn import BUDGET_INSTRUCTION, EMPTY_ANSWER
+    from app.usecases.chat_turn.events import EMPTY_ANSWER
+    from app.usecases.prompts.answer import BUDGET_INSTRUCTION
     text = "".join(t["text"] for t in only(events, "token"))
     assert text.strip() == answer and EMPTY_ANSWER not in text
     last = llm.seen_messages[-1]

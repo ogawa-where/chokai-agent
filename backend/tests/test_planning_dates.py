@@ -5,7 +5,7 @@ from datetime import date as Date
 
 import pytest
 
-from app.usecases.planning.dates import (
+from app.usecases.planning.core.dates import (
     date_chip_candidates,
     hm,
     is_holiday,
@@ -127,8 +127,8 @@ def test_vague_month_expressions_never_fall_back_to_another_date(text):
 
 
 def test_find_date_phrases_english():
-    from app.usecases.planning.dates import find_date_phrases
-    from app.usecases.plan_day import resolve_date
+    from app.usecases.planning.core.dates import find_date_phrases
+    from app.usecases.planning.read.date_proposals import resolve_date
 
     today = Date(2026, 10, 18)
     assert find_date_phrases("tomorrow or Saturday", today) == [
@@ -143,7 +143,7 @@ def test_find_date_phrases_english():
     ("this week", "今週"), ("this month", "今月"), ("next month", "来月"),
 ])
 def test_find_period_english(text, japanese):
-    from app.usecases.planning.dates import find_period
+    from app.usecases.planning.core.dates import find_period
 
     today = Date(2026, 10, 18)
     english = find_period(text, today)
@@ -155,7 +155,7 @@ def test_find_period_english(text, japanese):
 
 @pytest.mark.parametrize("text", ["this weekend", "the weekend", "Oct 25", "next Saturday"])
 def test_english_dates_are_not_periods(text):
-    from app.usecases.planning.dates import find_period
+    from app.usecases.planning.core.dates import find_period
 
     assert find_period(text, Date(2026, 10, 20)) is None
 
@@ -168,21 +168,21 @@ def test_english_dates_are_not_periods(text):
     ("tonight", True), ("10月25日", True), ("月曜", True), (None, False),
 ])
 def test_looks_like_datetime(text, expected):
-    from app.usecases.planning.dates import looks_like_datetime
+    from app.usecases.planning.core.dates import looks_like_datetime
 
     assert looks_like_datetime(text) is expected
 
 
 @pytest.mark.parametrize("text", ["sunshine", "someday", "I know the way", "afternoon", "Octopus"])
 def test_english_date_word_boundaries(text):
-    from app.usecases.planning.dates import find_date_phrases, find_period
+    from app.usecases.planning.core.dates import find_date_phrases, find_period
 
     assert find_date_phrases(text, SUN) == []
     assert find_period(text, SUN) is None
 
 
 def test_english_date_masking_and_normalization():
-    from app.usecases.planning.dates import find_date_phrases
+    from app.usecases.planning.core.dates import find_date_phrases
 
     assert find_date_phrases("Ｏｃｔ． ２５ｔｈ と明日", Date(2026, 10, 18)) == [
         ("oct. 25th", Date(2026, 10, 25)), ("明日", Date(2026, 10, 19)),
@@ -198,7 +198,7 @@ def test_english_date_masking_and_normalization():
     ("in 1 day", [("in 1 day", Date(2026, 10, 19))]),
 ])
 def test_fix_round_1_date_phrases(text, expected):
-    from app.usecases.planning.dates import find_date_phrases
+    from app.usecases.planning.core.dates import find_date_phrases
 
     assert find_date_phrases(text, Date(2026, 10, 18)) == expected
 
@@ -210,13 +210,13 @@ def test_fix_round_1_date_phrases(text, expected):
     ("mid-October", True),
 ])
 def test_fix_round_1_datetime_detector(text, expected):
-    from app.usecases.planning.dates import looks_like_datetime
+    from app.usecases.planning.core.dates import looks_like_datetime
 
     assert looks_like_datetime(text) is expected
 
 
 def test_fix_round_1_hyphenated_period():
-    from app.usecases.planning.dates import find_period
+    from app.usecases.planning.core.dates import find_period
 
     today = Date(2026, 10, 18)
     actual = find_period("mid-October", today)
@@ -237,7 +237,7 @@ def test_fix_round_1_hyphenated_period():
 ])
 def test_english_must_not_be_dates_or_times(text):
     """数え名詞・通常の散文を日付や時刻にしない（設計書 2026-10-18 §2・§4.1・§4.2）。"""
-    from app.usecases.planning.dates import find_date_phrases, parse_time_text
+    from app.usecases.planning.core.dates import find_date_phrases, parse_time_text
 
     assert find_date_phrases(text, SUN) == []
     assert parse_date_text(text, SUN) is None
@@ -247,7 +247,7 @@ def test_english_must_not_be_dates_or_times(text):
 @pytest.mark.parametrize("text", ["25/10", "13/10", "2026-10-05", "25 Oct"])
 def test_final_review_numeric_datetime_markers(text):
     """数値の日付表記にも未解決時の案内を用意する（設計書 2026-10-18 §4.6）。"""
-    from app.usecases.planning.dates import looks_like_datetime
+    from app.usecases.planning.core.dates import looks_like_datetime
 
     assert looks_like_datetime(text)
 
@@ -264,5 +264,5 @@ def test_round2_relative_days(text, offset):
 
 def test_plan52_approximate_time():
     """計画52：逐語の時刻指定 around も既存の時刻解決器で読む。"""
-    from app.usecases.planning.dates import parse_time_text
+    from app.usecases.planning.core.dates import parse_time_text
     assert parse_time_text('around 10', sun_times(SUN)) == (600, None)

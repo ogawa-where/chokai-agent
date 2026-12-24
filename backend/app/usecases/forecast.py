@@ -1,13 +1,16 @@
 """会話用の気象庁予報。日付は計画と同じ規則で解く（計画73）。"""
 from __future__ import annotations
 
+import logging
 import re
 from datetime import datetime
 
-from app.crud import jma_client
+from app.clients import jma_client
 from app.usecases.answer_cards import add_weather_cards, weather_card
-from app.usecases.planning.dates import JST, weekend_choices
-from app.usecases.plan_day import resolve_date
+from app.usecases.planning.core.dates import JST, weekend_choices
+from app.usecases.planning.read.date_proposals import resolve_date
+
+logger = logging.getLogger(__name__)
 
 WEATHER_QUESTION = re.compile(
     r"天気|予報|降水確率|雨|晴れ|気温|寒い|\b(?:weather|forecast|rain\w*|temperature|cold)\b", re.I
@@ -21,7 +24,9 @@ PLAN_REQUEST = re.compile(
 def forecast_question(text: str) -> bool:
     # 「雨なら散策をやめた方がいい？」は予報の質問ではなく、行動・安全の相談。
     advice = re.search(r'(?:やめ|変え|中止).*(?:方|ほう)|\bshould (?:we|i) (?:skip|stop|change|cancel|avoid)\b', text, re.I)
-    return bool(WEATHER_QUESTION.search(text) and not PLAN_REQUEST.search(text) and not advice)
+    # 「日付を8月21日に変えて。雨でもいいよ、外歩きたい」は予報の質問ではなく、直しの頼み（雨の語があるだけで予報の問いにしない）
+    wish = re.search(r'変えて|替えて|にして|したい|外して|入れて|足して|してください|してほしい|変更して|\b(?:change|make|switch|add|remove)\b', text, re.I) and not re.search(r'[?？]|ですか|ますか|でしょうか|かな[。.]?$|\b(?:will|is|are|does|do)\b', text, re.I)
+    return bool(WEATHER_QUESTION.search(text) and not PLAN_REQUEST.search(text) and not advice and not wish)
 
 
 _PREF_OFFICE = {'050000': '秋田地方気象台', '060000': '山形地方気象台'}
@@ -45,8 +50,8 @@ async def forecast_result(when, area, turn, settings, *, _day=None):
         if turn.weather is None:
             try:
                 turn.weather = await jma_client.fetch_weather_context(settings=settings)
-            except Exception:
-                pass
+            except Exception as exc:  # noqa: BLE001 - 週末予報が取れなければ記録して続ける
+                logger.warning("週末予報の取得に失敗: %s", type(exc).__name__)
         days = [await forecast_result(d.isoformat(), area, turn, settings, _day=d) for d in weekend]
         return {'days': days, 'answer_instruction': '土曜・日曜の両方について、取得できた予報だけを発表時刻付きで短く答える。未発表の日も明示する。'}
     day = _day or resolve_date(when.lower(), text.lower(), today)
@@ -59,7 +64,8 @@ async def forecast_result(when, area, turn, settings, *, _day=None):
         return {'status': 'need_date', 'message': 'Which date?' if en else 'いつの天気を知りたいですか？'}
     try:
         ctx = turn.weather if turn.weather is not None else await jma_client.fetch_weather_context(settings=settings)
-    except Exception:  # 取得不能時に予報値を補わない
+    except Exception as exc:  # noqa: BLE001 - 取得不能時に予報値を補わない
+        logger.warning("予報の取得に失敗: %s", type(exc).__name__)
         ctx = None
     requested = area or text
     prefs = []

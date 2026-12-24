@@ -16,11 +16,11 @@ it("renders the active model, read-only options, and restores focus on Escape", 
   expect(rows[0]).toHaveAttribute("aria-checked", "true");
   expect(rows[1]).toHaveAttribute("aria-disabled", "true");
   expect(rows[0]).toHaveFocus();
-  fireEvent.keyDown(rows[0], { key: "ArrowDown" }); expect(rows[1]).toHaveFocus();
-  fireEvent.click(rows[1]); expect(fetch).toHaveBeenCalledTimes(1);
+  fireEvent.keyDown(rows[0]!, { key: "ArrowDown" }); expect(rows[1]).toHaveFocus();
+  fireEvent.click(rows[1]!); expect(fetch).toHaveBeenCalledTimes(1);
   expect(screen.getByText("モデルは管理者が切り替えます")).toBeInTheDocument();
   expect(screen.queryByRole("menuitem")).not.toBeInTheDocument();
-  fireEvent.keyDown(rows[1], { key: "Escape" });
+  fireEvent.keyDown(rows[1]!, { key: "Escape" });
   expect(screen.queryByRole("menu")).not.toBeInTheDocument(); expect(button).toHaveFocus();
   fireEvent.click(button); fireEvent.pointerDown(document.body);
   expect(screen.queryByRole("menu")).not.toBeInTheDocument();

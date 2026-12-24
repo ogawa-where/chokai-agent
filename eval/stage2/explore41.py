@@ -1,15 +1,20 @@
 """計画41 実機の前に：今の実際の予報で、どの相談のときにどの状況の問いが出るかを sim の利用者で探す（LLM なし）。"""
-import asyncio, sys, json
+import asyncio
+import json
+import sys
 from collections import Counter
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sim_intake as si
-from app.schemas.plan import PlanState
-from app.usecases.planning.engine import plan
-from app.usecases.planning.dates import JST
-from app.crud.jma_client import fetch_weather_context
+
+from app.clients.jma_client import fetch_weather_context
 from app.core.settings import get_settings
+from app.schemas.plan import PlanState
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.run.engine import plan
+
 w = asyncio.run(fetch_weather_context(settings=get_settings()))
 now = datetime.now(JST)
 out = Counter(); ex = {}

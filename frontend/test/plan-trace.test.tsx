@@ -1,7 +1,8 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { ToolTrace, planTraceEntries } from '../src/app/components/ToolTrace';
-import { LangProvider, t } from '../src/app/lib/i18n';
+import { ToolTrace } from '../src/app/components/ToolTrace';
+import { planTraceEntries } from '../src/app/lib/toolTrace';
+import { LangProvider } from '../src/app/lib/i18n';
 import { ChatScreen } from '../src/app/components/ChatScreen';
 import fixture from './fixtures/plan_ok.json';
 import type { PlanPayload } from '../src/app/lib/plan';
@@ -21,12 +22,12 @@ it.each([false, true])('plays actual /plan rows before folding (reduced=%s)', re
     return;
   }
   expect(screen.getAllByTestId('chat-thinking-line')).toHaveLength(1);
-  act(() => vi.advanceTimersByTime(800));
+  void act(() => vi.advanceTimersByTime(800));
   expect(screen.getAllByTestId('chat-thinking-line')).toHaveLength(2);
   expect(screen.getByText('次に伺うことを決めています…')).toBeInTheDocument();
-  act(() => vi.advanceTimersByTime(800));
+  void act(() => vi.advanceTimersByTime(800));
   expect(screen.getAllByTestId('chat-thinking-line')).toHaveLength(3);
-  act(() => vi.advanceTimersByTime(900));
+  void act(() => vi.advanceTimersByTime(900));
   expect(screen.getByTestId('chat-thought').querySelectorAll('li')).toHaveLength(3);
 });
 it.each(['ja', 'en'] as const)('restores meta.trace above its assistant message immediately (%s)', async lang => {

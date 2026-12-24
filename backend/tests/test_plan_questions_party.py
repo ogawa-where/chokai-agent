@@ -5,8 +5,8 @@ import pytest
 
 from app.schemas.plan import PlanAction
 from app.usecases.i18n import t
-from app.usecases.plan_day import plan_answer_text
-from app.usecases.planning.engine import plan
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.write.answer_text import plan_answer_text
 from tests.planning_fakes import NOW, fair, state
 
 DAY = NOW.date() + timedelta(days=2)

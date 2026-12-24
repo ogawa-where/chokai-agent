@@ -1,10 +1,13 @@
 """第5周：種類を最後へ（K1・K2）、プランに無い種類を外す（K1）、おまかせの返事（K3）。ja/en。"""
 import pytest
 from test_plan52_edit_ops import turn
-from test_planning_edit_engine import D, NOW, setup, run
-from app.usecases import plan_day as p
-from app.usecases.planning.edit_ops import ops_from_text, run_plan_edit, boundary_request, absent_kind_removal
+from test_planning_edit_engine import NOW, D, run, setup
+
 from app.usecases.i18n import t
+from app.usecases.planning.core.turn_args import PlanDayArgs
+from app.usecases.planning.read.edit_request import absent_kind_removal, boundary_request, ops_from_text
+from app.usecases.planning.run.plan_edit import run_plan_edit
+from app.usecases.planning.run.run_plan_day import run_plan_day
 
 
 def with_second_bath(lang):
@@ -85,10 +88,10 @@ def test_not_boundary(text):
 
 
 def test_claim_without_change_is_replaced():
-    from app.usecases.chat_turn import _CLAIMS_CHANGE
-    assert _CLAIMS_CHANGE.search('温泉を最後に並べ直します。')
-    assert _CLAIMS_CHANGE.search("I'll move the hot spring to the end.")
-    assert not _CLAIMS_CHANGE.search('最後はもう眺海の湯（温泉）です。')
+    from app.usecases.chat_turn.finalize import CLAIMS_CHANGE
+    assert CLAIMS_CHANGE.search('温泉を最後に並べ直します。')
+    assert CLAIMS_CHANGE.search("I'll move the hot spring to the end.")
+    assert not CLAIMS_CHANGE.search('最後はもう眺海の湯（温泉）です。')
 
 
 @pytest.mark.asyncio
@@ -96,12 +99,12 @@ def test_claim_without_change_is_replaced():
 async def test_bubble_through_plan_day(lang, text):
     """実機の入口（plan_day）でも、記録された「もう最後です」の文が返事になり、外す・並べ直すと言わない。"""
     from app.core.settings import Settings
-    from app.usecases.chat_turn import _chat_plan_text
+    from app.usecases.chat_turn.plan_narration import chat_plan_text
     shown = with_second_bath(lang)
     tr = turn(shown, text, lang)
-    out = await p.run_plan_day(p.PlanDayArgs(), tr, Settings())
+    out = await run_plan_day(PlanDayArgs(), tr, Settings())
     assert tr.latest is out and out.slots == shown.slots
-    bubble = _chat_plan_text(out, tr, Settings())
+    bubble = chat_plan_text(out, tr, Settings())
     assert ('最後はもう' if lang == 'ja' else 'already') in bubble
     for bad in ('外しました', '並べ直', 'Removed', 'reorder'):
         assert bad not in bubble
@@ -111,13 +114,13 @@ async def test_bubble_through_plan_day(lang, text):
 @pytest.mark.parametrize('lang,text', [('ja', 'やっぱ温泉なしで'), ('en', 'no hot springs, please skip them')])
 async def test_absent_removal_through_plan_day(lang, text):
     from app.core.settings import Settings
-    from app.usecases.chat_turn import _chat_plan_text
+    from app.usecases.chat_turn.plan_narration import chat_plan_text
     shown = run(setup(540), lang)
     shown.slots = [s for s in shown.slots if not (s.activity_id and D.activities[s.activity_id].primary_tag == 'onsen')]
     tr = turn(shown, text, lang)
-    out = await p.run_plan_day(p.PlanDayArgs(), tr, Settings())
+    out = await run_plan_day(PlanDayArgs(), tr, Settings())
     assert tr.latest is out and out.slots == shown.slots and out.question is None
-    bubble = _chat_plan_text(out, tr, Settings())
+    bubble = chat_plan_text(out, tr, Settings())
     assert ('温泉はもう入っていません' if lang == 'ja' else 'no hot spring') in bubble
     assert '替える' not in bubble and 'Swap' not in bubble
 
@@ -125,7 +128,8 @@ async def test_absent_removal_through_plan_day(lang, text):
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_omakase_card_without_place_has_no_mountain_name(lang):
     from planning_fakes import fair
-    from app.usecases.planning.experience import decide
+
+    from app.usecases.planning.write.experience import decide
     st = setup(540)
     d = decide(st, NOW, fair(st.conditions.visit_date.value, now=NOW), D, lang, area=None, place_label=None)
     if d.question is None:
@@ -156,10 +160,12 @@ async def test_omakase_bubble_has_no_unspoken_place(lang, first, text):
 # --- 登録の関心は引用してよい（L2-JA-EXP-001・003）。言っていない関心は引用しない（E3） ---------------
 
 def _registered_state(tags, lang_day=None):
-    from app.usecases.planning.preferences import observe
-    from app.schemas.plan import PlanState
     from datetime import date
+
     from test_plan71_r2a import DAY
+
+    from app.schemas.plan import PlanState
+    from app.usecases.planning.apply.preferences import observe
     st = PlanState(intake=True)
     st.conditions.visit_date.value = DAY
     st.conditions.visit_date.status = 'confirmed'
@@ -172,8 +178,10 @@ def _registered_state(tags, lang_day=None):
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_registered_interests_are_quoted(lang):
     from planning_fakes import fair
-    from app.usecases.planning.experience import decide
-    from test_plan71_r2a import NOW as N, DAY
+    from test_plan71_r2a import DAY
+    from test_plan71_r2a import NOW as N
+
+    from app.usecases.planning.write.experience import decide
     st = _registered_state(['food', 'onsen'])
     d = decide(st, N, fair(DAY, now=N), D, lang, area=None, place_label=None)
     assert d.question is not None
@@ -184,8 +192,10 @@ def test_registered_interests_are_quoted(lang):
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_registered_mountain_out_of_season_is_said(lang):
     from planning_fakes import fair
-    from app.usecases.planning.experience import decide
-    from test_plan71_r2a import NOW as N, DAY
+    from test_plan71_r2a import DAY
+    from test_plan71_r2a import NOW as N
+
+    from app.usecases.planning.write.experience import decide
     st = _registered_state(['mountain'])
     d = decide(st, N, fair(DAY, now=N), D, lang, area=None, place_label=None)
     assert d.question is not None
@@ -196,20 +206,22 @@ def test_registered_mountain_out_of_season_is_said(lang):
 def test_unregistered_unspoken_interest_is_not_quoted(lang):
     """登録は滝・湧水・海だけ。言っていない山（推測・既定値）は引用しない（E3）。"""
     from planning_fakes import fair
-    from app.usecases.planning.experience import decide
-    from test_plan71_r2a import NOW as N, DAY
+    from test_plan71_r2a import DAY
+    from test_plan71_r2a import NOW as N
+
+    from app.usecases.planning.write.experience import decide
     st = _registered_state(['water'])
-    from app.usecases.planning.preferences import observe
+    from app.usecases.planning.apply.preferences import observe
     observe(st, 'mountain', 2.0, 1.0, status='inferred')   # 推測：evidence も registered も無い
     d = decide(st, N, fair(DAY, now=N), D, lang, area=None, place_label=None)
     if d.question is not None:
         text = d.question.text
         assert '登山' not in text and 'climbing' not in text and 'hiking' not in text.lower()
-        assert 'out of season' not in text and '季節外' not in text or 'mountain' not in (d.season_out or [])
+        assert ('out of season' not in text and '季節外' not in text) or 'mountain' not in (d.season_out or [])
 
 
 def test_registered_flag_round_trips():
-    from app.usecases.state_merge import split_state, merge_state
+    from app.usecases.state_merge import merge_state, split_state
     st = _registered_state(['onsen'])
     prefs, _ = split_state(st)
     assert merge_state(None, prefs).interests['onsen'].registered is True

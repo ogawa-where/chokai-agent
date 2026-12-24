@@ -1,0 +1,1123 @@
+{
+ "area": {
+  "id": "yuza",
+  "name": "遊佐（吹浦・丸池様）"
+ },
+ "date": "2026-12-26",
+ "mode": "fair",
+ "areas": [
+  {
+   "id": "kisakata_nakajimadai",
+   "name": "象潟・中島台"
+  },
+  {
+   "id": "nikaho_north",
+   "name": "仁賀保・金浦"
+  },
+  {
+   "id": "honjo_yurihara",
+   "name": "本荘・西目・由利原"
+  },
+  {
+   "id": "hokodate_blueline",
+   "name": "鉾立・ブルーライン（山上）"
+  },
+  {
+   "id": "yashima_haraigawa",
+   "name": "矢島・祓川・百宅"
+  },
+  {
+   "id": "yuza",
+   "name": "遊佐（吹浦・丸池様）"
+  },
+  {
+   "id": "sakata_yunodai",
+   "name": "酒田・湯ノ台"
+  },
+  {
+   "id": "tobishima",
+   "name": "飛島"
+  }
+ ],
+ "chips": [],
+ "notes": [
+  "冬期閉鎖のため、鉾立・大平（5合目）方面の体験は入れていません"
+ ],
+ "slots": [
+  {
+   "no": 1,
+   "end": "9:50",
+   "kind": "activity",
+   "slot": "morning",
+   "span": 1,
+   "links": [
+    {
+     "url": "https://www.yuzachokai.jp/spot/",
+     "label": "遊佐鳥海観光協会「スポット一覧」"
+    },
+    {
+     "url": "https://www.yuzachokai.jp/spot/sake/",
+     "label": "遊佐鳥海観光協会「命をつなぐ 鮭の遡上」"
+    }
+   ],
+   "lunch": null,
+   "point": {
+    "lat": 39.072893,
+    "lon": 139.891325,
+    "label": "丸池様"
+   },
+   "start": "9:05",
+   "title": "丸池様・牛渡川 周辺散策",
+   "tozan": null,
+   "pinned": false,
+   "reason": {
+    "code": "value",
+    "fits": [
+     {
+      "key": "value:view",
+      "label": "景色"
+     },
+     {
+      "key": "water",
+      "label": "滝・湧水・海"
+     },
+     {
+      "key": "effort",
+      "label": "らく"
+     }
+    ],
+    "text": "「景色を眺めたい」というご希望に合わせて選びました。『丸池様と』とのことなので、体力『らく』に合わせて平らな道です",
+    "codes": [
+     "value",
+     "interest_inferred",
+     "effort"
+    ],
+    "clauses": [
+     "「景色を眺めたい」というご希望に合わせて選びました",
+     "『丸池様と』とのことなので",
+     "体力『らく』に合わせて平らな道です"
+    ]
+   },
+   "notices": [
+    {
+     "do": "食べかす・ティッシュも含め、ゴミはすべて持ち帰ってください",
+     "why": "",
+     "link": null,
+     "what": "屋外のプログラムでは、ゴミの全量持ち帰りが原則です",
+     "level": "check",
+     "rule_id": "CONS-05",
+     "collapsed": false,
+     "applies_to": [],
+     "merged_rule_ids": []
+    }
+   ],
+   "verdict": "ok",
+   "maps_url": "https://www.google.com/maps/search/?api=1&query=39.072893,139.891325",
+   "free_note": null,
+   "experience": "丸池様と牛渡川のほとりを歩きます。丸池様は神域で、岸から眺める場所です。",
+   "value_tags": {
+    "move": 1,
+    "rest": 1,
+    "view": 2,
+    "learn": 1,
+    "local": 1,
+    "unique": 2
+   },
+   "activity_id": "ACT-0214",
+   "access_notes": [],
+   "after_sunset": false,
+   "free_minutes": null,
+   "order_in_slot": 1,
+   "duration_label": "30〜45分",
+   "interest_label": "滝・湧水・海",
+   "travel_minutes": 5,
+   "travel_estimated": false
+  },
+  {
+   "no": 2,
+   "end": "11:10",
+   "kind": "activity",
+   "slot": "morning",
+   "span": 1,
+   "links": [
+    {
+     "url": "https://www.yuzachokai.jp/spot/kyuaoyamahontei/",
+     "label": "遊佐鳥海観光協会「旧青山本邸」"
+    }
+   ],
+   "lunch": null,
+   "point": {
+    "lat": 38.999815,
+    "lon": 139.849623,
+    "label": "旧青山本邸"
+   },
+   "start": "10:10",
+   "title": "旧青山本邸の見学",
+   "tozan": null,
+   "pinned": false,
+   "reason": {
+    "code": "variety",
+    "fits": [],
+    "text": "食・酒・牧場のほかに、この地域ならではの体験を1つ",
+    "codes": [
+     "variety"
+    ],
+    "clauses": [
+     "食・酒・牧場のほかに、この地域ならではの体験を1つ"
+    ]
+   },
+   "notices": [],
+   "verdict": "ok",
+   "maps_url": "https://www.google.com/maps/search/?api=1&query=38.999815,139.849623",
+   "free_note": null,
+   "experience": "旧青山本邸の展示を見学します。ニシン漁で成功した青山留吉の生涯を知ることができます。",
+   "value_tags": {
+    "move": 0,
+    "rest": 0,
+    "view": 0,
+    "learn": 2,
+    "local": 1,
+    "unique": 0
+   },
+   "activity_id": "ACT-0809",
+   "access_notes": [],
+   "after_sunset": false,
+   "free_minutes": null,
+   "order_in_slot": 2,
+   "duration_label": "30分〜1時間",
+   "interest_label": "歴史・信仰・祭り",
+   "travel_minutes": 10,
+   "travel_estimated": false
+  },
+  {
+   "no": 3,
+   "end": "12:30",
+   "kind": "lunch",
+   "slot": "lunch",
+   "span": 1,
+   "links": [],
+   "lunch": {
+    "food": "日帰りプランの食事（入浴＋食事＋個室休憩10:00〜15:00。利用条件は要確認）",
+    "name": "鳥海温泉 遊楽里（日帰りプラン）",
+    "hours": "10:00〜15:00",
+    "links": [
+     {
+      "url": "https://yamagata-yurari.com/",
+      "label": "公式サイト"
+     }
+    ],
+    "checks": [],
+    "closed": null,
+    "packed": false,
+    "options": [],
+    "spot_id": "LUNCH-0005",
+    "position": "between",
+    "experience": "温泉と個室休憩を食事と組み合わせた日帰りプランでひと息つけます。",
+    "kind_label": "温泉施設",
+    "near_label": null
+   },
+   "point": {
+    "lat": 39.066578,
+    "lon": 139.874936,
+    "label": "鳥海温泉 遊楽里（日帰りプラン）"
+   },
+   "start": "11:30",
+   "title": "鳥海温泉 遊楽里（日帰りプラン）",
+   "tozan": null,
+   "pinned": false,
+   "reason": null,
+   "notices": [],
+   "verdict": null,
+   "maps_url": "https://www.google.com/maps/search/?api=1&query=39.066578,139.874936",
+   "free_note": null,
+   "experience": null,
+   "value_tags": null,
+   "activity_id": null,
+   "access_notes": [],
+   "after_sunset": false,
+   "free_minutes": null,
+   "order_in_slot": 1,
+   "duration_label": null,
+   "interest_label": null,
+   "travel_minutes": 10,
+   "travel_estimated": false
+  },
+  {
+   "no": 4,
+   "end": "14:50",
+   "kind": "activity",
+   "slot": "afternoon",
+   "span": 1,
+   "links": [
+    {
+     "url": "https://www.yuzachokai.jp/spot/yuzanoonsen/",
+     "label": "遊佐鳥海観光協会「日帰り温泉」"
+    }
+   ],
+   "lunch": null,
+   "point": {
+    "lat": 39.06606,
+    "lon": 139.874735,
+    "label": "鳥海温泉保養センター あぽん西浜"
+   },
+   "start": "12:50",
+   "title": "鳥海温泉保養センター あぽん西浜 日帰り入浴",
+   "tozan": null,
+   "pinned": false,
+   "reason": {
+    "code": "interest_inferred",
+    "fits": [
+     {
+      "key": "onsen",
+      "label": "温泉・ひと休み"
+     }
+    ],
+    "text": "『温泉に行きたいです』とのことなので、歩いたあとの午後の締めに",
+    "codes": [
+     "interest_inferred",
+     "afternoon"
+    ],
+    "clauses": [
+     "『温泉に行きたいです』とのことなので",
+     "歩いたあとの午後の締めに"
+    ]
+   },
+   "notices": [
+    {
+     "do": "出かける前に、施設・事業者に営業日を確認してください",
+     "why": "第4月曜は変動あり",
+     "link": null,
+     "what": "営業日・営業時間に、決まった形で読めない条件があります",
+     "level": "check",
+     "rule_id": "PLAN-HOURS-UNPARSED",
+     "collapsed": false,
+     "applies_to": [],
+     "merged_rule_ids": []
+    }
+   ],
+   "verdict": "ok",
+   "maps_url": "https://www.google.com/maps/search/?api=1&query=39.06606,139.874735",
+   "free_note": null,
+   "experience": "あぽん西浜で温泉に入ります。施設前には足湯もあります。",
+   "value_tags": {
+    "move": 0,
+    "rest": 2,
+    "view": 0,
+    "learn": 0,
+    "local": 0,
+    "unique": 0
+   },
+   "activity_id": "ACT-1001",
+   "access_notes": [],
+   "after_sunset": false,
+   "free_minutes": null,
+   "order_in_slot": 1,
+   "duration_label": "1〜2時間",
+   "interest_label": "温泉・ひと休み",
+   "travel_minutes": 0,
+   "travel_estimated": false
+  }
+ ],
+ "theme": {
+  "id": "view",
+  "kind": "values",
+  "text": "景色を大事にした1日"
+ },
+ "status": "ok",
+ "sunset": null,
+ "weather": {
+  "pop": null,
+  "note": "予報はまだ出ていません",
+  "text": null,
+  "rainy": false,
+  "source": "気象庁",
+  "temp_max": null,
+  "available": false,
+  "issued_at": null,
+  "fetched_at": "2026-12-18T02:22:51.064134+09:00"
+ },
+ "can_undo": true,
+ "excluded": [],
+ "first_ok": false,
+ "question": null,
+ "decisions": [],
+ "departure": {
+  "time": "9:00",
+  "label": "道の駅鳥海",
+  "travel_minutes": 5,
+  "travel_estimated": false
+ },
+ "date_chips": [],
+ "day_checks": [
+  {
+   "do": "出かける前に、道路情報を確認してください",
+   "why": "",
+   "link": {
+    "url": "https://www.pref.yamagata.jp/doro/",
+    "label": "山形県 道路情報（通行規制）"
+   },
+   "what": "通行止め・季節閉鎖は、当日に変わることがあります",
+   "level": "check",
+   "rule_id": "DAY-CHECK-ROAD",
+   "collapsed": false,
+   "applies_to": [],
+   "merged_rule_ids": []
+  },
+  {
+   "do": "近くなったら、気象庁の予報を確認してください",
+   "why": "",
+   "link": {
+    "url": "https://www.jma.go.jp/bosai/forecast/#area_type=offices&area_code=060000",
+    "label": "天気予報 山形県（気象庁）"
+   },
+   "what": "この日の天気予報は、まだ出ていません",
+   "level": "check",
+   "rule_id": "DAY-CHECK-FORECAST",
+   "collapsed": false,
+   "applies_to": [],
+   "merged_rule_ids": []
+  }
+ ],
+ "plan_state": {
+  "day": {
+   "pace": null,
+   "addon": null,
+   "counts": {},
+   "include": {},
+   "edit_area": null,
+   "want_tags": [],
+   "lunch_near": null,
+   "lunch_skip": false,
+   "lunch_spot": null,
+   "period_tags": {},
+   "lunch_packed": false,
+   "evening_until": null,
+   "edit_protected": null,
+   "lunch_position": null,
+   "lunch_search_extra": 0
+  },
+  "said": [
+   "温泉に行きたいです",
+   "丸池様と"
+  ],
+  "asked": [
+   "agentq",
+   "voi",
+   "experience",
+   "values",
+   "start_time",
+   "stay",
+   "origin",
+   "q:effort",
+   "qpref:effort",
+   "effort",
+   "intake_done"
+  ],
+  "edits": [
+   {
+    "reply": "あぽん西浜を外しますか？",
+    "status": "unchanged",
+    "applied": [],
+    "changed": false,
+    "not_applied": []
+   },
+   {
+    "reply": "あぽん西浜を外しますか？",
+    "status": "unchanged",
+    "applied": [],
+    "changed": false,
+    "not_applied": []
+   },
+   {
+    "reply": "お昼を道の駅象潟「ねむの丘」にすると、ほかの体験の時間も動きます。変えますか？",
+    "status": "unchanged",
+    "applied": [],
+    "changed": false,
+    "not_applied": []
+   },
+   {
+    "reply": "お昼を道の駅象潟「ねむの丘」にすると、ほかの体験の時間も動きます。変えますか？",
+    "status": "unchanged",
+    "applied": [],
+    "changed": false,
+    "not_applied": []
+   },
+   {
+    "reply": "あぽん西浜を替えるなら、「遊佐町歴史民俗学習館の見学と体験（豆払き・米粉ひき・脱穀）」・「遊佐町の無料レンタサイクル」はどうですか？",
+    "status": "unchanged",
+    "applied": [],
+    "changed": false,
+    "not_applied": []
+   },
+   {
+    "reply": "あぽん西浜を替えるなら、「遊佐町歴史民俗学習館の見学と体験（豆払き・米粉ひき・脱穀）」・「遊佐町の無料レンタサイクル」はどうですか？",
+    "status": "unchanged",
+    "applied": [],
+    "changed": false,
+    "not_applied": []
+   },
+   {
+    "reply": "「馬」に当たる体験が複数あります：「ポニー乗馬（ポニーランド花立）」・「乗馬体験（ゆり高原ホースパーク）」。どれを入れますか？",
+    "status": "unchanged",
+    "applied": [],
+    "changed": false,
+    "not_applied": []
+   },
+   {
+    "reply": "「馬」に当たる体験が複数あります：「ポニー乗馬（ポニーランド花立）」・「乗馬体験（ゆり高原ホースパーク）」。どれを入れますか？",
+    "status": "unchanged",
+    "applied": [],
+    "changed": false,
+    "not_applied": []
+   },
+   {
+    "reply": "今の時間（9:00〜16:24）では、もう1つは入りません。終わりを18:10まで延ばせば入れられます。「延ばす」なら選べます。",
+    "status": "offered",
+    "applied": [],
+    "changed": false,
+    "not_applied": [
+     {
+      "op": "more",
+      "reason": "time_window_or_gate"
+     }
+    ]
+   },
+   {
+    "reply": "遊佐町の無料レンタサイクル（3時間）を足せます（帰着 18:15）。入れますか？",
+    "status": "offered",
+    "applied": [],
+    "changed": false,
+    "not_applied": [
+     {
+      "op": "more",
+      "reason": "time_window_or_gate"
+     }
+    ]
+   }
+  ],
+  "focus": null,
+  "intake": true,
+  "origin": {
+   "lat": 39.060341,
+   "lon": 139.875395,
+   "ref": "ORG-0002",
+   "kind": "station",
+   "label": "道の駅鳥海",
+   "status": "confirmed",
+   "return_trip": true
+  },
+  "pinned": {},
+  "values": {
+   "rest": {
+    "n": 0.5,
+    "mean": 2.0,
+    "avoid": false,
+    "status": "inferred",
+    "evidence": null
+   },
+   "view": {
+    "n": 2.0,
+    "mean": 2.0,
+    "avoid": false,
+    "status": "confirmed",
+    "evidence": null
+   },
+   "local": {
+    "n": 0.5,
+    "mean": 2.0,
+    "avoid": false,
+    "status": "inferred",
+    "evidence": null
+   }
+  },
+  "history": [
+   {
+    "seq": 1,
+    "kind": "set_condition",
+    "change": "2026-12-26",
+    "reason": null,
+    "target": "visit_date"
+   },
+   {
+    "seq": 2,
+    "kind": "set_condition",
+    "change": "2",
+    "reason": null,
+    "target": "party_size"
+   },
+   {
+    "seq": 3,
+    "kind": "set_condition",
+    "change": "True",
+    "reason": null,
+    "target": "has_car"
+   },
+   {
+    "seq": 4,
+    "kind": "set_condition",
+    "change": "2",
+    "reason": null,
+    "target": "party_size"
+   },
+   {
+    "seq": 5,
+    "kind": "set_condition",
+    "change": "none",
+    "reason": null,
+    "target": "youngest"
+   },
+   {
+    "seq": 6,
+    "kind": "value",
+    "change": "v=+2 w=2 confirmed",
+    "reason": "question",
+    "target": "view"
+   },
+   {
+    "seq": 7,
+    "kind": "choose",
+    "change": null,
+    "reason": "values",
+    "target": "view"
+   },
+   {
+    "seq": 8,
+    "kind": "set_condition",
+    "change": "view",
+    "reason": null,
+    "target": "values"
+   },
+   {
+    "seq": 9,
+    "kind": "stay",
+    "change": null,
+    "reason": null,
+    "target": "full"
+   },
+   {
+    "seq": 10,
+    "kind": "question",
+    "change": "歩く量",
+    "reason": "歩く量によって入る体験が変わるため",
+    "target": "effort"
+   },
+   {
+    "seq": 11,
+    "kind": "set_condition",
+    "change": "easy",
+    "reason": null,
+    "target": "effort"
+   },
+   {
+    "seq": 12,
+    "kind": "edit",
+    "change": "{\"status\": \"unchanged\", \"applied\": [], \"not_applied\": [], \"reply\": \"あぽん西浜を外しますか？\", \"changed\": false, \"text\": \"あぽん西浜を外しますか？\"}",
+    "reason": "unchanged",
+    "target": "ops"
+   },
+   {
+    "seq": 13,
+    "kind": "edit",
+    "change": "{\"status\": \"unchanged\", \"applied\": [], \"not_applied\": [], \"reply\": \"あぽん西浜を外しますか？\", \"changed\": false, \"text\": \"あぽん西浜を外しますか？\"}",
+    "reason": "unchanged",
+    "target": "ops"
+   },
+   {
+    "seq": 14,
+    "kind": "edit",
+    "change": "{\"status\": \"unchanged\", \"applied\": [], \"not_applied\": [], \"reply\": \"あぽん西浜を外しますか？\", \"changed\": false, \"text\": \"あぽん西浜を外しますか？\"}",
+    "reason": "unchanged",
+    "target": "ops"
+   },
+   {
+    "seq": 15,
+    "kind": "edit",
+    "change": "{\"status\": \"unchanged\", \"applied\": [], \"not_applied\": [], \"reply\": \"あぽん西浜を外しますか？\", \"changed\": false, \"text\": \"あぽん西浜を外しますか？\"}",
+    "reason": "unchanged",
+    "target": "ops"
+   },
+   {
+    "seq": 16,
+    "kind": "edit",
+    "change": "{\"status\": \"unchanged\", \"applied\": [], \"not_applied\": [], \"reply\": \"あぽん西浜を外しますか？\", \"changed\": false, \"text\": \"あぽん西浜を外しますか？\"}",
+    "reason": "unchanged",
+    "target": "ops"
+   },
+   {
+    "seq": 17,
+    "kind": "edit",
+    "change": "{\"status\": \"unchanged\", \"applied\": [], \"not_applied\": [], \"reply\": \"あぽん西浜を外しますか？\", \"changed\": false, \"text\": \"あぽん西浜を外しますか？\"}",
+    "reason": "unchanged",
+    "target": "ops"
+   },
+   {
+    "seq": 18,
+    "kind": "edit",
+    "change": "{\"status\": \"unchanged\", \"applied\": [], \"not_applied\": [], \"reply\": \"お昼を道の駅象潟「ねむの丘」にすると、ほかの体験の時間も動きます。変えますか？\", \"changed\": false, \"text\": \"お昼を道の駅象潟「ねむの丘」にすると、ほかの体験の時間も動きます。変えますか？\"}",
+    "reason": "unchanged",
+    "target": "ops"
+   },
+   {
+    "seq": 19,
+    "kind": "edit",
+    "change": "{\"status\": \"unchanged\", \"applied\": [], \"not_applied\": [], \"reply\": \"お昼を道の駅象潟「ねむの丘」にすると、ほかの体験の時間も動きます。変えますか？\", \"changed\": false, \"text\": \"お昼を道の駅象潟「ねむの丘」にすると、ほかの体験の時間も動きます。変えますか？\"}",
+    "reason": "unchanged",
+    "target": "ops"
+   },
+   {
+    "seq": 20,
+    "kind": "edit",
+    "change": "{\"status\": \"unchanged\", \"applied\": [], \"not_applied\": [], \"reply\": \"あぽん西浜を替えるなら、「遊佐町歴史民俗学習館の見学と体験（豆払き・米粉ひき・脱穀）」・「遊佐町の無料レンタサイクル」はどうですか？\", \"changed\": false, \"text\": \"あぽん西浜を替えるなら、「遊佐町歴史民俗学習館の見学と体験（豆払き・米粉ひき・脱穀）」・「遊佐町の無料レンタサイクル」はどうですか？\"}",
+    "reason": "unchanged",
+    "target": "ops"
+   },
+   {
+    "seq": 21,
+    "kind": "edit",
+    "change": "{\"status\": \"unchanged\", \"applied\": [], \"not_applied\": [], \"reply\": \"あぽん西浜を替えるなら、「遊佐町歴史民俗学習館の見学と体験（豆払き・米粉ひき・脱穀）」・「遊佐町の無料レンタサイクル」はどうですか？\", \"changed\": false, \"text\": \"あぽん西浜を替えるなら、「遊佐町歴史民俗学習館の見学と体験（豆払き・米粉ひき・脱穀）」・「遊佐町の無料レンタサイクル」はどうですか？\"}",
+    "reason": "unchanged",
+    "target": "ops"
+   },
+   {
+    "seq": 22,
+    "kind": "edit",
+    "change": "{\"status\": \"unchanged\", \"applied\": [], \"not_applied\": [], \"reply\": \"「馬」に当たる体験が複数あります：「ポニー乗馬（ポニーランド花立）」・「乗馬体験（ゆり高原ホースパーク）」。どれを入れますか？\", \"changed\": false, \"text\": \"「馬」に当たる体験が複数あります：「ポニー乗馬（ポニーランド花立）」・「乗馬体験（ゆり高原ホースパーク）」。どれを入れますか？\"}",
+    "reason": "unchanged",
+    "target": "ops"
+   },
+   {
+    "seq": 23,
+    "kind": "edit",
+    "change": "{\"status\": \"unchanged\", \"applied\": [], \"not_applied\": [], \"reply\": \"「馬」に当たる体験が複数あります：「ポニー乗馬（ポニーランド花立）」・「乗馬体験（ゆり高原ホースパーク）」。どれを入れますか？\", \"changed\": false, \"text\": \"「馬」に当たる体験が複数あります：「ポニー乗馬（ポニーランド花立）」・「乗馬体験（ゆり高原ホースパーク）」。どれを入れますか？\"}",
+    "reason": "unchanged",
+    "target": "ops"
+   },
+   {
+    "seq": 24,
+    "kind": "edit",
+    "change": "{\"status\": \"offered\", \"applied\": [], \"not_applied\": [{\"op\": \"more\", \"reason\": \"time_window_or_gate\"}], \"reply\": \"今の時間（9:00〜16:24）では、もう1つは入りません。終わりを18:10まで延ばせば入れられます。「延ばす」なら選べます。\", \"changed\": false, \"text\": \"今の時間（9:00〜16:24）では、もう1つは入りません。終わりを18:10まで延ばせば入れられます。「延ばす」なら選べます。\"}",
+    "reason": "offered",
+    "target": "ops"
+   },
+   {
+    "seq": 25,
+    "kind": "edit",
+    "change": "{\"status\": \"offered\", \"applied\": [], \"not_applied\": [{\"op\": \"more\", \"reason\": \"time_window_or_gate\"}], \"reply\": \"遊佐町の無料レンタサイクル（3時間）を足せます（帰着 18:15）。入れますか？\", \"changed\": false, \"text\": \"遊佐町の無料レンタサイクル（3時間）を足せます（帰着 18:15）。入れますか？\"}",
+    "reason": "offered",
+    "target": "ops"
+   },
+   {
+    "seq": 26,
+    "kind": "edit",
+    "change": "{\"status\": \"unchanged\", \"applied\": [], \"not_applied\": [], \"reply\": \"あぽん西浜を外しますか？\", \"changed\": false, \"text\": \"あぽん西浜を外しますか？\"}",
+    "reason": "unchanged",
+    "target": "ops"
+   },
+   {
+    "seq": 27,
+    "kind": "edit",
+    "change": "{\"status\": \"unchanged\", \"applied\": [], \"not_applied\": [], \"reply\": \"あぽん西浜を外しますか？\", \"changed\": false, \"text\": \"あぽん西浜を外しますか？\"}",
+    "reason": "unchanged",
+    "target": "ops"
+   },
+   {
+    "seq": 28,
+    "kind": "edit",
+    "change": "{\"status\": \"unchanged\", \"applied\": [], \"not_applied\": [], \"reply\": \"あぽん西浜を外しますか？\", \"changed\": false, \"text\": \"あぽん西浜を外しますか？\"}",
+    "reason": "unchanged",
+    "target": "ops"
+   },
+   {
+    "seq": 29,
+    "kind": "edit",
+    "change": "{\"status\": \"unchanged\", \"applied\": [], \"not_applied\": [], \"reply\": \"お昼を道の駅象潟「ねむの丘」にすると、ほかの体験の時間も動きます。変えますか？\", \"changed\": false, \"text\": \"お昼を道の駅象潟「ねむの丘」にすると、ほかの体験の時間も動きます。変えますか？\"}",
+    "reason": "unchanged",
+    "target": "ops"
+   },
+   {
+    "seq": 30,
+    "kind": "edit",
+    "change": "{\"status\": \"unchanged\", \"applied\": [], \"not_applied\": [], \"reply\": \"お昼を道の駅象潟「ねむの丘」にすると、ほかの体験の時間も動きます。変えますか？\", \"changed\": false, \"text\": \"お昼を道の駅象潟「ねむの丘」にすると、ほかの体験の時間も動きます。変えますか？\"}",
+    "reason": "unchanged",
+    "target": "ops"
+   },
+   {
+    "seq": 31,
+    "kind": "edit",
+    "change": "{\"status\": \"unchanged\", \"applied\": [], \"not_applied\": [], \"reply\": \"あぽん西浜を替えるなら、「遊佐町歴史民俗学習館の見学と体験（豆払き・米粉ひき・脱穀）」・「遊佐町の無料レンタサイクル」はどうですか？\", \"changed\": false, \"text\": \"あぽん西浜を替えるなら、「遊佐町歴史民俗学習館の見学と体験（豆払き・米粉ひき・脱穀）」・「遊佐町の無料レンタサイクル」はどうですか？\"}",
+    "reason": "unchanged",
+    "target": "ops"
+   },
+   {
+    "seq": 32,
+    "kind": "edit",
+    "change": "{\"status\": \"unchanged\", \"applied\": [], \"not_applied\": [], \"reply\": \"あぽん西浜を替えるなら、「遊佐町歴史民俗学習館の見学と体験（豆払き・米粉ひき・脱穀）」・「遊佐町の無料レンタサイクル」はどうですか？\", \"changed\": false, \"text\": \"あぽん西浜を替えるなら、「遊佐町歴史民俗学習館の見学と体験（豆払き・米粉ひき・脱穀）」・「遊佐町の無料レンタサイクル」はどうですか？\"}",
+    "reason": "unchanged",
+    "target": "ops"
+   },
+   {
+    "seq": 33,
+    "kind": "edit",
+    "change": "{\"status\": \"unchanged\", \"applied\": [], \"not_applied\": [], \"reply\": \"「馬」に当たる体験が複数あります：「ポニー乗馬（ポニーランド花立）」・「乗馬体験（ゆり高原ホースパーク）」。どれを入れますか？\", \"changed\": false, \"text\": \"「馬」に当たる体験が複数あります：「ポニー乗馬（ポニーランド花立）」・「乗馬体験（ゆり高原ホースパーク）」。どれを入れますか？\"}",
+    "reason": "unchanged",
+    "target": "ops"
+   },
+   {
+    "seq": 34,
+    "kind": "edit",
+    "change": "{\"status\": \"unchanged\", \"applied\": [], \"not_applied\": [], \"reply\": \"「馬」に当たる体験が複数あります：「ポニー乗馬（ポニーランド花立）」・「乗馬体験（ゆり高原ホースパーク）」。どれを入れますか？\", \"changed\": false, \"text\": \"「馬」に当たる体験が複数あります：「ポニー乗馬（ポニーランド花立）」・「乗馬体験（ゆり高原ホースパーク）」。どれを入れますか？\"}",
+    "reason": "unchanged",
+    "target": "ops"
+   },
+   {
+    "seq": 35,
+    "kind": "edit",
+    "change": "{\"status\": \"offered\", \"applied\": [], \"not_applied\": [{\"op\": \"more\", \"reason\": \"time_window_or_gate\"}], \"reply\": \"今の時間（9:00〜16:24）では、もう1つは入りません。終わりを18:10まで延ばせば入れられます。「延ばす」なら選べます。\", \"changed\": false, \"text\": \"今の時間（9:00〜16:24）では、もう1つは入りません。終わりを18:10まで延ばせば入れられます。「延ばす」なら選べます。\"}",
+    "reason": "offered",
+    "target": "ops"
+   },
+   {
+    "seq": 36,
+    "kind": "edit",
+    "change": "{\"status\": \"offered\", \"applied\": [], \"not_applied\": [{\"op\": \"more\", \"reason\": \"time_window_or_gate\"}], \"reply\": \"遊佐町の無料レンタサイクル（3時間）を足せます（帰着 18:15）。入れますか？\", \"changed\": false, \"text\": \"遊佐町の無料レンタサイクル（3時間）を足せます（帰着 18:15）。入れますか？\"}",
+    "reason": "offered",
+    "target": "ops"
+   }
+  ],
+  "learned": {},
+  "version": 1,
+  "dismissed": [],
+  "interests": {
+   "food": {
+    "n": 1.0,
+    "mean": 2.0,
+    "avoid": false,
+    "status": "inferred",
+    "evidence": null,
+    "registered": true
+   },
+   "onsen": {
+    "n": 1.5,
+    "mean": 2.0,
+    "avoid": false,
+    "status": "inferred",
+    "evidence": "温泉に行きたいです",
+    "registered": true
+   },
+   "water": {
+    "n": 0.5,
+    "mean": 2.0,
+    "avoid": false,
+    "status": "inferred",
+    "evidence": "丸池様と"
+   }
+  },
+  "conditions": {
+   "pets": {
+    "value": false,
+    "status": "default"
+   },
+   "areas": {
+    "value": [
+     "yuza"
+    ],
+    "status": "confirmed"
+   },
+   "effort": {
+    "value": "easy",
+    "status": "confirmed"
+   },
+   "has_car": {
+    "value": true,
+    "status": "confirmed"
+   },
+   "end_time": {
+    "value": null,
+    "status": "confirmed"
+   },
+   "youngest": {
+    "value": "none",
+    "status": "confirmed"
+   },
+   "has_75plus": {
+    "value": false,
+    "status": "default"
+   },
+   "party_size": {
+    "value": 2,
+    "status": "confirmed"
+   },
+   "start_time": {
+    "value": 540,
+    "status": "confirmed"
+   },
+   "visit_date": {
+    "value": "2026-12-26",
+    "status": "confirmed"
+   },
+   "wheelchair": {
+    "value": false,
+    "status": "default"
+   }
+  },
+  "peak_first": null,
+  "child_count": null,
+  "destination": null,
+  "weather_sig": "80bdaf76fd6f",
+  "weather_mode": "auto",
+  "chosen_values": [
+   "view"
+  ],
+  "prompted_time": true,
+  "avoid_previous": null,
+  "difficulty_cap": null,
+  "excluded_areas": [],
+  "prompted_avoid": [],
+  "previous_activities": [],
+  "pending_date_choices": []
+ },
+ "return_leg": {
+  "time": "14:55",
+  "label": "道の駅鳥海",
+  "travel_minutes": 5,
+  "travel_estimated": false
+ },
+ "time_chips": [],
+ "weekday_ja": "土",
+ "addon_offer": null,
+ "assumptions": [
+  {
+   "key": "visit_date",
+   "label": "日付",
+   "options": [
+    {
+     "label": "今日（12/18）",
+     "value": "2026-12-18"
+    },
+    {
+     "label": "明日（12/19）",
+     "value": "2026-12-19"
+    },
+    {
+     "label": "今度の日曜（12/20）",
+     "value": "2026-12-20"
+    }
+   ],
+   "inferred": false,
+   "value_label": "12月26日（土）"
+  },
+  {
+   "key": "start_time",
+   "label": "出発",
+   "options": [
+    {
+     "label": "9:00",
+     "value": "9:00"
+    },
+    {
+     "label": "10:00",
+     "value": "10:00"
+    },
+    {
+     "label": "11:00",
+     "value": "11:00"
+    },
+    {
+     "label": "13:00",
+     "value": "13:00"
+    },
+    {
+     "label": "14:00",
+     "value": "14:00"
+    },
+    {
+     "label": "15:00",
+     "value": "15:00"
+    }
+   ],
+   "inferred": false,
+   "value_label": "9:00"
+  },
+  {
+   "key": "end_time",
+   "label": "終了",
+   "options": [
+    {
+     "label": "12:00",
+     "value": "12:00"
+    },
+    {
+     "label": "13:00",
+     "value": "13:00"
+    },
+    {
+     "label": "15:00",
+     "value": "15:00"
+    },
+    {
+     "label": "16:00",
+     "value": "16:00"
+    },
+    {
+     "label": "日の入り",
+     "value": "sunset"
+    }
+   ],
+   "inferred": false,
+   "value_label": "16:24（日の入り）まで"
+  },
+  {
+   "key": "party_size",
+   "label": "人数",
+   "options": [
+    {
+     "label": "1人",
+     "value": "1"
+    },
+    {
+     "label": "2人",
+     "value": "2"
+    },
+    {
+     "label": "3人",
+     "value": "3"
+    },
+    {
+     "label": "4人",
+     "value": "4"
+    },
+    {
+     "label": "5人",
+     "value": "5"
+    },
+    {
+     "label": "6人",
+     "value": "6"
+    }
+   ],
+   "inferred": false,
+   "value_label": "2人"
+  },
+  {
+   "key": "youngest",
+   "label": "同行者",
+   "options": [
+    {
+     "label": "大人のみ",
+     "value": "none"
+    },
+    {
+     "label": "未就学の子ども",
+     "value": "preschool"
+    },
+    {
+     "label": "小学1〜3年生",
+     "value": "elementary_low"
+    },
+    {
+     "label": "小学4〜6年生",
+     "value": "elementary_high"
+    },
+    {
+     "label": "中学生以上の子ども",
+     "value": "junior_high_plus"
+    }
+   ],
+   "inferred": false,
+   "value_label": "大人のみ"
+  },
+  {
+   "key": "has_car",
+   "label": "車",
+   "options": [
+    {
+     "label": "車あり",
+     "value": "true"
+    },
+    {
+     "label": "車なし",
+     "value": "false"
+    }
+   ],
+   "inferred": false,
+   "value_label": "車あり"
+  },
+  {
+   "key": "effort",
+   "label": "体力",
+   "options": [
+    {
+     "label": "らく（木道や遊歩道を1〜2時間）",
+     "value": "easy"
+    },
+    {
+     "label": "ふつう（山道を3〜5時間）",
+     "value": "normal"
+    },
+    {
+     "label": "しっかり（6時間以上の登山）",
+     "value": "hard"
+    }
+   ],
+   "inferred": false,
+   "value_label": "らく（木道や遊歩道を1〜2時間）"
+  },
+  {
+   "key": "interest",
+   "label": "関心",
+   "options": [
+    {
+     "label": "山歩き・登山",
+     "value": "mountain"
+    },
+    {
+     "label": "湿原・森・花",
+     "value": "wetland_forest"
+    },
+    {
+     "label": "滝・湧水・海",
+     "value": "water"
+    },
+    {
+     "label": "歴史・信仰・祭り",
+     "value": "faith_history"
+    },
+    {
+     "label": "食・酒・牧場",
+     "value": "food"
+    },
+    {
+     "label": "温泉・ひと休み",
+     "value": "onsen"
+    },
+    {
+     "label": "雪あそび",
+     "value": "snow"
+    },
+    {
+     "label": "ドライブ・自転車",
+     "value": "drive_cycle"
+    }
+   ],
+   "inferred": true,
+   "value_label": "食・酒・牧場・温泉・ひと休み・滝・湧水・海"
+  },
+  {
+   "key": "weather",
+   "label": "天気",
+   "options": [],
+   "inferred": false,
+   "value_label": "予報はまだ出ていません"
+  }
+ ],
+ "change_note": "案1に戻しました",
+ "edit_result": null,
+ "proposal_no": 1,
+ "snapshot_id": 133,
+ "travel_note": "移動時間は道路の距離からの目安です。通行止め・季節閉鎖・クマの出没は当日に確認してください。",
+ "proposal_note": "遊佐町の無料レンタサイクル（3時間）を足せます（",
+ "dismissed_items": [],
+ "undo_proposal_no": 1,
+ "question_candidates": [],
+ "suggest_new_conversation": false
+}

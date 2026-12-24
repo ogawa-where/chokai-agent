@@ -1,13 +1,16 @@
 """計画52 task7：既存の意味を操作の推測で置き換えない。"""
-from datetime import date
 import json
+from datetime import date
 
 import pytest
 
-from app.schemas.plan import PlanState, PlanPayload
-from app.usecases.plan_day import PlanDayArgs, PlanTurn, normal_plan_readers, recognized_plan_request, run_plan_day
-from app.usecases.planning.edit_ops import PlanEditOp, run_plan_edit
-from app.usecases.planning.engine import plan
+from app.schemas.plan import PlanPayload, PlanState
+from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+from app.usecases.planning.read.edit_request import PlanEditOp
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.run.plan_edit import run_plan_edit
+from app.usecases.planning.run.plan_readers import normal_plan_readers, recognized_plan_request
+from app.usecases.planning.run.run_plan_day import run_plan_day
 from tests.planning_fakes import NOW, fair, state
 
 
@@ -90,7 +93,7 @@ def test_text_ops_win_over_conflicting_model_ops():
 @pytest.mark.asyncio
 @pytest.mark.parametrize('text,lang', [('午前にもう1つ入れたい', 'ja'), ('add one more stop in the morning', 'en')])
 async def test_morning_count_stays_in_morning(text, lang):
-    from app.crud.activity_store import get_planning_data
+    from app.catalog.activity_store import get_planning_data
     from app.schemas.plan import Origin
     data = get_planning_data()
     st = state(date(2027, 5, 15), start_time=540, end_time=1020)
@@ -124,6 +127,7 @@ async def test_new_ambiguous_date_is_not_a_start_time():
     turn = PlanTurn(plan_payload=shown, user_text="Actually, let's make it next Sunday", now=now, weather=wx, lang='en')
     with use_tool_context(ToolContext(plan_turn=turn)):
         await execute_edit([{'op': 'set_start', 'time': 'next Sunday'}])
-    assert turn.latest.status == 'need_date'
-    assert len(turn.latest.date_chips) == 2
-    assert 'Do you mean' in turn.latest.notes[0]
+    # 表示中のプランがあるので、プランと日付はそのまま、二つの候補は問いとして出すだけ（clean/fix9a）
+    assert turn.latest.status == 'ok' and turn.latest.date == date(2026, 10, 29)
+    assert len([o for o in turn.latest.question.options if o.action.kind == 'set_condition']) == 2
+    assert 'Do you mean' in turn.latest.change_note

@@ -1,5 +1,5 @@
 // 設計書 2026-10-20 §5：自動検索と手段ごとのキャッシュ。
-import { act, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { useRouteSearch } from "../src/app/lib/useRouteSearch";
 import type { RoutePayload } from "../src/app/lib/plan";
@@ -75,4 +75,17 @@ it("新しい snapshot の要求は同じ会話の古いキャッシュだけを
   await waitFor(() => expect(previous.result.current.autoRoute).not.toBeNull());
   await waitFor(() => expect(retained.result.current.autoRoute).not.toBeNull());
   expect(postRoute).toHaveBeenCalledTimes(4);
+});
+
+it.each(["reject", "error", "error_code"])("失敗した要求は再表示で取り直す: %s", async (failure) => {
+  const mock = vi.mocked(postRoute);
+  if (failure === "reject") mock.mockRejectedValueOnce(new Error("offline"));
+  else mock.mockResolvedValueOnce({ legs: [], origin: null, error: failure === "error" ? "failed" : null, ...(failure === "error_code" ? { error_code: "failed" } : {}) });
+  mock.mockResolvedValue({ legs: [], origin: null, error: null });
+  const first = renderHook(() => useRouteSearch(50, 420));
+  await waitFor(() => expect(first.result.current.autoRoute).not.toBeNull());
+  first.unmount();
+  const second = renderHook(() => useRouteSearch(50, 420));
+  await waitFor(() => expect(mock).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(second.result.current.error).toBeNull());
 });

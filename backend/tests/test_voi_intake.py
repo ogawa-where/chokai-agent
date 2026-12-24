@@ -4,18 +4,19 @@ import re
 from datetime import date, datetime
 
 import pytest
-from app.crud.activity_store import get_planning_data
+from planning_fakes import fair, rain, state
+
+from app.catalog.activity_store import get_planning_data
+from app.core.settings import Settings
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import PlanAction, PlanState
-from app.usecases import conversations
-from app.usecases.planning import voi
-from app.usecases.planning.engine import plan
-from app.usecases.planning.intake import premise_line, first_premise
-from app.usecases.planning.dates import JST
-from app.usecases.chat_turn import _chat_plan_text
-from app.usecases.plan_day import PlanTurn
-from app.core.settings import Settings
-from planning_fakes import fair, rain, state
+from app.usecases import conversations, plan_action, snapshot_store
+from app.usecases.chat_turn.plan_narration import chat_plan_text
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.turn_args import PlanTurn
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.write import voi
+from app.usecases.planning.write.intake_cards import first_premise, premise_line
 
 D = get_planning_data()
 NOW = datetime(2026, 1, 1, 8, tzinfo=JST)
@@ -81,7 +82,7 @@ def test_short_flow_premises_and_purity(lang):
     assert keys == ['party'] and len(keys) < len(old_keys)
     assert 'premise:party_count' not in p.plan_state.asked
     assert {'premise:has_car','premise:effort','intake_done'} <= set(p.plan_state.asked)
-    expected = ('車あり・歩くのはふつう、で組みました。違っていれば下の条件から直せます。' if lang == 'ja' else
+    expected = ('車あり・歩くのはふつうという前提で組みました。違っていれば下の条件から直せます。' if lang == 'ja' else
                 'I planned this for traveling by car and moderate walking. If any of that is wrong, you can change it in the conditions below.')
     assert premise_line(p.plan_state,D,lang) == expected
     assert first_premise(p,st,D,lang) == expected
@@ -99,7 +100,7 @@ def test_children_and_accessibility(lang):
     assert p.question is None or p.question.key != 'effort'
     assert 'skip:effort:weakest_member' in p.plan_state.asked
     assert ('らく（小さなお子さんに合わせて）' if lang == 'ja' else 'easy walking (to suit young children)') in premise_line(p.plan_state,D,lang)
-    for label,key in [('older','has_75plus'),('wheelchair','wheelchair')]:
+    for _label,key in [('older','has_75plus'),('wheelchair','wheelchair')]:
         option = next(o for o in q.question.options if any(i.key == key for i in o.action.items or []))
         p = call(q.plan_state,option.action,lang)
         cond = getattr(p.plan_state.conditions,key)
@@ -117,14 +118,14 @@ def test_chat_premise_before_snapshot_and_events():
         before = initial()
         p,_ = finish(before)
         turn = PlanTurn(plan_state=before,now=NOW,lang='en')
-        text = _chat_plan_text(p,turn,Settings())
+        text = chat_plan_text(p,turn,Settings())
         assert text.startswith('I planned this for traveling by car')
         assert 'premise_shown' in p.plan_state.asked
         repos = MemoryRepos()
         user = await repos.create_user('voi','User','en')
         conv = await repos.create_conversation(user.id,'Trip')
-        await conversations._save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
-        await conversations._save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
+        await snapshot_store.save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
+        await snapshot_store.save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
         events = [e for e in repos._events if e.kind == 'premise_shown']
         assert len(events) == 1 and events[0].data['keys'] == ['has_car','effort']
         skips = [e.data for e in repos._events if e.kind == 'question_skipped']
@@ -138,15 +139,15 @@ def test_car_only_default_and_winter_solo_gate():
     # 同じ形（車でしか行けないスキー場だけの日）の 12/31 で確かめる
     st = initial(date(2026,12,31))
     weather = fair(date(2026,12,31))
-    ctx,res = voi.engine._assemble(st,NOW,weather,D)
+    ctx,res = voi.verify.assemble_day(st,NOW,weather,D)
     assert any(set(it.act.access_modes) <= {'car','rental_car'} for it in res.plan.items if it.act)
     assert voi.matters(st,'has_car',NOW,weather,D) == (True,'count')
     solo = st.model_copy(deep=True)
     solo.conditions.party_size.value = 1
     solo.conditions.youngest.value = 'none'
-    from app.usecases.planning.assemble import Evaluator, _mode_for
-    alt_ctx,_ = voi.engine._assemble(solo,NOW,weather,D)
-    assert any((ev := Evaluator(alt_ctx).all(_mode_for(alt_ctx,D.site_of(it.act).area))[it.act.id]).block
+    from app.usecases.planning.core.assemble import Evaluator, mode_for
+    alt_ctx,_ = voi.verify.assemble_day(solo,NOW,weather,D)
+    assert any((ev := Evaluator(alt_ctx).all(mode_for(alt_ctx,D.site_of(it.act).area))[it.act.id]).block
                and ev.block.rule.family == 'GATE-SOLO' for it in res.plan.items if it.act)
 
 
@@ -199,13 +200,13 @@ def test_no_plan_does_not_claim_premises():
 def test_production_switch_and_first_reply(monkeypatch,enabled):
     async def build(st,action=None,**kwargs):
         return call(st,action,kwargs.get('lang','ja'))
-    monkeypatch.setattr(conversations,'build_plan',build)
+    monkeypatch.setattr(plan_action,'build_plan',build)
     async def run():
         repos = MemoryRepos()
         user = await repos.create_user('production','User','ja')
         conv = await repos.create_conversation(user.id,'Trip')
         settings = Settings(intake_questions=True,intake_voi=enabled)
-        result = await conversations.apply_plan_action(repos,user,conv.id,None,NOW,settings)
+        result = await plan_action.apply_plan_action(repos,user,conv.id,None,NOW,settings)
         assert ('voi' in result.payload.plan_state.asked) is enabled
         if not enabled:
             return
@@ -221,7 +222,7 @@ def test_production_switch_and_first_reply(monkeypatch,enabled):
                 action,answer = PlanAction(kind='set_condition',key='visit_date',value=DAY.isoformat()),'10月28日に行きます'
             else:
                 action,answer = PlanAction(kind='set_condition',key='start_time',value=540),'9時から行きます'
-            result = await conversations.apply_plan_action(repos,user,conv.id,action,NOW,settings,answer=answer)
+            result = await plan_action.apply_plan_action(repos,user,conv.id,action,NOW,settings,answer=answer)
             p = result.payload
         assert p.status == 'ok'
         assert result.reply_message.startswith(premise_line(p.plan_state,D))
@@ -231,7 +232,8 @@ def test_production_switch_and_first_reply(monkeypatch,enabled):
 
 
 def test_chat_switch_off():
-    from app.usecases.plan_day import run_plan_day, PlanDayArgs
+    from app.usecases.planning.core.turn_args import PlanDayArgs
+    from app.usecases.planning.run.run_plan_day import run_plan_day
     turn = PlanTurn(user_text='おまかせで',now=NOW,weather=rain(DAY),intake_questions=True,intake_voi=False)
     p = asyncio.run(run_plan_day(PlanDayArgs(),turn,Settings(intake_voi=False)))
     assert p.plan_state.intake and 'voi' not in p.plan_state.asked
@@ -240,12 +242,12 @@ def test_chat_switch_off():
 def test_cache_avoids_assembly_and_feasibility_variant(monkeypatch):
     st = initial(date(2026,1,15))
     weather = fair(date(2026,1,15))
-    original = voi.engine._assemble
+    original = voi.verify.assemble_day
     calls = []
     def assemble(*args):
         calls.append(1)
         return original(*args)
-    monkeypatch.setattr(voi.engine,'_assemble',assemble)
+    monkeypatch.setattr(voi.verify,'assemble_day',assemble)
     voi._CACHE.clear()
     expected = voi.matters(st,'has_car',NOW,weather,D)
     count = len(calls)
@@ -295,7 +297,7 @@ def test_explicit_counts_have_no_party_premise(lang, index, monkeypatch):
 
 def test_premise_names_default_party_size_when_companions_came_from_words():
     from app.schemas.plan import PlanPayload, PlanState
-    from app.usecases.planning.intake import first_premise
+    from app.usecases.planning.write.intake_cards import first_premise
     st = PlanState(intake=True, asked=["voi", "intake_done"])
     st.conditions.youngest.value, st.conditions.youngest.status = "elementary_low", "confirmed"
     st.conditions.effort.status = "default"
@@ -312,7 +314,7 @@ def test_premise_names_default_party_size_when_companions_came_from_words():
 
 def test_premise_names_inferred_party_size():
     from app.schemas.plan import PlanPayload, PlanState
-    from app.usecases.planning.intake import first_premise
+    from app.usecases.planning.write.intake_cards import first_premise
     st = PlanState(intake=True, asked=["voi", "intake_done"])
     st.conditions.party_size.status = "inferred"
     st.conditions.youngest.value, st.conditions.youngest.status = "elementary_low", "confirmed"

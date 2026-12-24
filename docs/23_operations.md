@@ -63,7 +63,7 @@ make doctor          # 「osrm (/nearest …)」「osrm-foot (/nearest …)」�
 
 | 変数 | 既定 | 内容 |
 |---|---|---|
-| `ADMIN_NAMES` | `haruka` | 起動時と登録時に Admin にする呼び名（カンマ区切り）。降格はしない |
+| `ADMIN_NAMES` | `haruka` | 起動時に Admin にする呼び名（カンマ区切り）。降格はしない。登録時は `ADMIN_PASSPHRASE` が設定されていれば合言葉が要る（usecase の `register(password=)`。`/auth/register` はまだ合言葉を受けないので、新しい環境では管理者名を API からは登録できない） |
 | `ADMIN_PASSPHRASE` | （空） | 管理者のパスワード（全管理者で共通）。**空なら管理機能は無効**（backend のログに1行）で、Admin の人も一般の利用者として入る |
 
 - ログイン：呼び名だけで入れるのは今までどおり。**Admin のアカウントの呼び名を入れるとパスワード欄が出て、正しいパスワードが無いと入れない**（研究者の決定）。失敗は IP ごと・呼び名ごとに 15 分で 5 回まで（超えると 429）。`admin_login`・`role_changed`・`model_changed` を events に記録
@@ -82,6 +82,16 @@ docker compose up -d --build model-switcher backend frontend
 - **「はやい」が動いている間に全体の `docker compose up -d`（`make up`）をしない**（27B も起きて GPU を取り合う）。サービス名を指定する。戻すときは管理画面で「くわしく」へ
 - 各 assistant の発話の meta と実験の書き出し（turns.csv）に `llm_profile`・`llm_model` が入る
 
+### ログイン失敗の接続元（X-Real-IP の引き継ぎ）
+
+管理者の呼び名のログイン・登録は、誤った合言葉を **同じ接続元から 5 回**、または **同じ呼び名に 20 回** 失敗すると 15 分止まる（`usecases/accounts.py`）。
+接続元は backend が `X-Real-IP` から読む。経路は 研究室の入口（TLS 終端）→ 外側 nginx（ホスト、`chokai-proxy.conf` が `X-Real-IP $remote_addr`）→ compose の frontend nginx（`frontend/nginx-shared.conf`）→ backend。
+
+- 内側の nginx は `set_real_ip_from`（docker の橋・ホストの私的アドレス）＋ `real_ip_header X-Real-IP` で、外側が付けた値を引き継ぐ（以前は内側が自分の `$remote_addr` で上書きし、全員が同じ値になっていた）。`compose.prod.yaml` は frontend を `127.0.0.1:5173` にしか公開しないので、信頼する送り手は外側 nginx だけ。`compose.yaml` のままだと 5173 が全インターフェースに開き、直接届いた接続は X-Real-IP を偽装できる（接続元の枠を逃れられるだけで、呼び名の枠 20 回は逃れられない）。
+- 外側 nginx の `$remote_addr` が研究室の入口の IP のままなら、全員が 1 つの内部アドレスに見える。その場合に備え、backend は **内部のアドレス（私的・ループバック・リンクローカル）の接続元は接続元の枠に数えない**（呼び名の枠だけ）。誰でも 5 回で管理者を止められる状態には戻らない。
+- 残る危険：接続元が区別できない環境では、誤った合言葉を 20 回送ると管理者の呼び名のログイン・登録を 15 分止められる（総当たりを許さないため、止まっている間は正しい合言葉も通さない）。合言葉は強いものにし、止められたら 15 分待つ。外側 nginx で入口の IP から実クライアントを取り出すには、`set_real_ip_from <入口の IP>; real_ip_header X-Forwarded-For;` を外側に足す（入口が XFF を付けるかは未確認）。
+- 手元で確かめたのは `nginx -t`（nginx:alpine）の構文だけ。本番の二段 nginx で backend が受ける `X-Real-IP` の実値は未確認。確認は backend のログか `docker compose exec backend` から、ログイン失敗を 1 回送って接続元を出して見る。
+
 ## 自前で TLS を終端する場合の配備（nginx の見本とチェックリスト）
 
 研究室の入口の後ろで公開する手順と公開後の更新のしかたは `deploy/README.md`。以下は自前で TLS を終端する場合の一般的な見本です。同じ内容のファイルが `deploy/nginx/chokai-agent-https.conf`（レート制限は `deploy/nginx/chokai-limits.conf`）にあります。
@@ -95,9 +105,11 @@ docker compose up -d --build model-switcher backend frontend
 外側 nginx の見本（`example.jp` は実際のホスト名に替える）：
 
 ```nginx
-# 以下の2行は http コンテキスト内（server の外）に置く。
+# 以下は http コンテキスト内（server の外）に置く。
 limit_req_zone $binary_remote_addr zone=auth:10m rate=10r/m;
-limit_req_zone $binary_remote_addr zone=chat:10m rate=30r/m;
+# chat・plan・route・events は セッションの cookie の値（無ければ接続元）で数える。入口の後ろで全参加者が同じ接続元に見えても枠を分け合わない（map と各 zone は chokai-limits.conf）
+# cookie が無い・無効な要求は backend が 401 にして LLM に届かない。有効な cookie ごとの同時実行は backend が 409 で止める
+# chat の枠（zone=chat、30r/m・burst 20）と 429 の JSON 応答は deploy/nginx/chokai-limits.conf・chokai-agent-https.conf を見る
 
 server {
     listen 443 ssl http2;

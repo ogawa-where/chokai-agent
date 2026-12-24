@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 
-import { showDeleted } from "./DeleteToasts";
+import { showDeleted } from "../lib/toasts";
 import { changeSidebarItem } from "../lib/conversations";
 import { ApiError } from "../lib/api";
 import { AuthError, unavailableMessage } from "../lib/auth";
@@ -50,7 +50,7 @@ type Load<T> =
 /** 失敗の1行。5xx・通信断は共通の文、ほか（404 など）はサーバの detail。 */
 function failMessage(e: unknown): string {
   if (e instanceof ApiError && (e.status === 0 || e.status >= 500)) return unavailableMessage();
-  if (e instanceof Error) return e.message;
+  if (e instanceof ApiError) return e.message;
   return unavailableMessage();
 }
 
@@ -160,21 +160,21 @@ export function SavedPlansScreen({
           {t("saved.back_to_chat")}
         </button>
         <span className="flex-1" />
-        <h1 className="pr-3 font-sans text-foreground" style={{ fontSize: "16px" }}>
+        <h1 className="pr-3 font-sans text-foreground" style={{ fontSize: "1rem" }}>
           {t("saved.title")}
         </h1>
       </header>
       <div className="flex-1 min-h-0 overflow-y-auto">
         <div className="mx-auto w-full max-w-[640px] px-4 py-4">
           {notice && (
-            <p role="status" className="mb-3 text-foreground" style={{ fontSize: "14px" }}>
+            <p role="status" className="mb-3 text-foreground" style={{ fontSize: "0.875rem" }}>
               {notice}
             </p>
           )}
           {list.state === "loading" && (
             <p
               className="flex items-center gap-2 text-muted-foreground"
-              style={{ fontSize: "14px" }}
+              style={{ fontSize: "0.875rem" }}
               role="status"
             >
               <Loader2 size={16} className="animate-spin" aria-hidden />
@@ -186,7 +186,7 @@ export function SavedPlansScreen({
           )}
           {list.state === "ready" && list.data.length === 0 && (
             <div>
-              <p className="text-body" style={{ fontSize: "14px" }}>{t("saved.empty")}</p>
+              <p className="text-body" style={{ fontSize: "0.875rem" }}>{t("saved.empty")}</p>
               <button type="button" onClick={onBack} className="mt-3 min-h-11 rounded-lg border border-primary px-5 text-sm text-primary">{t("saved.start")}</button>
             </div>
           )}
@@ -214,14 +214,14 @@ function Retry({ message, onRetry }: { message: string; onRetry: () => void }) {
   const { t } = useLang();
   return (
     <div className="flex flex-col items-start gap-3">
-      <p role="alert" className="text-foreground" style={{ fontSize: "14px" }}>
+      <p role="alert" className="text-foreground" style={{ fontSize: "0.875rem" }}>
         {message}
       </p>
       <button
         type="button"
         onClick={onRetry}
         className="rounded-[12px] border border-primary bg-card px-5 text-primary"
-        style={{ fontSize: "14px", minHeight: "44px" }}
+        style={{ fontSize: "0.875rem", minHeight: "44px" }}
       >
         {t("app.retry")}
       </button>
@@ -274,7 +274,7 @@ function SavedRow({
         onClick={onOpen}
         data-testid="saved-open"
       >
-        <h2 className="plan-title" style={{ fontSize: "16px" }}>
+        <h2 className="plan-title" style={{ fontSize: "1rem" }}>
           {row.title}
         </h2>
         <ul className="mt-1.5 flex flex-col gap-0.5">
@@ -282,14 +282,14 @@ function SavedRow({
             <li
               key={line}
               className="text-body"
-              style={{ fontSize: "14px" }}
+              style={{ fontSize: "0.875rem" }}
               data-testid="saved-slot-line"
             >
               {line}
             </li>
           ))}
         </ul>
-        <p className="mt-1.5 text-muted-foreground" style={{ fontSize: "14px" }}>
+        <p className="mt-1.5 text-muted-foreground" style={{ fontSize: "0.875rem" }}>
           {t("saved.at", { at: savedAtLabel(row.saved_at) })}
         </p>
       </button>
@@ -300,7 +300,7 @@ function SavedRow({
         </button>
       </div>
       {error && (
-        <p role="alert" className="mt-1 text-destructive" style={{ fontSize: "14px" }}>
+        <p role="alert" className="mt-1 text-destructive" style={{ fontSize: "0.875rem" }}>
           {error}
         </p>
       )}
@@ -371,14 +371,14 @@ function SavedDetailView({
           {t(backToChat ? "saved.back_to_chat" : "saved.back_to_list")}
         </button>
         <span className="flex-1" />
-        <span className="pr-3 text-muted-foreground" style={{ fontSize: "14px" }}>
+        <span className="pr-3 text-muted-foreground" style={{ fontSize: "0.875rem" }}>
           {t("saved.detail")}
         </span>
       </header>
       {detail.state === "loading" && (
         <p
           className="flex items-center gap-2 px-4 py-4 text-muted-foreground"
-          style={{ fontSize: "14px" }}
+          style={{ fontSize: "0.875rem" }}
           role="status"
         >
           <Loader2 size={16} className="animate-spin" aria-hidden />
@@ -396,6 +396,7 @@ function SavedDetailView({
             controls={controls}
             onClose={onClose}
             readOnly
+            savedTitle={detail.state === "ready" ? detail.data.title : undefined}
             conversationId={detail.state === "ready" ? detail.data.conversation_id : null}
             snapshotId={detail.state === "ready" ? detail.data.snapshot_id : null}
             onAuthError={() => void fail(new AuthError())}

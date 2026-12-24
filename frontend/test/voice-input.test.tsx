@@ -1,3 +1,4 @@
+import { getChatInput } from "./helpers/chat";
 import { useRef, useState } from "react";
 import { act, fireEvent, render, screen, waitFor, cleanup } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -117,7 +118,7 @@ it("records, posts raw audio, inserts and focuses without sending a chat", async
 });
 it("replaces the selection at the cursor with a leading space", async () => {
   render(<Composer />);
-  const input = screen.getByTestId("input") as HTMLTextAreaElement;
+  const input = screen.getByTestId<HTMLTextAreaElement>("input");
   fireEvent.change(input, { target: { value: "前置換後" } });
   input.setSelectionRange(1, 3);
   await start();
@@ -133,7 +134,7 @@ it("reports permission denial and clears on next tap", async () => {
   fireEvent.click(button());
   expect(await screen.findByText("マイクの使用を許可してください")).toBeInTheDocument();
   vi.useFakeTimers();
-  act(() => vi.advanceTimersByTime(6100));
+  void act(() => vi.advanceTimersByTime(6100));
   expect(screen.getByText("マイクの使用を許可してください")).toBeInTheDocument();
   await act(async () => { fireEvent.click(button()); });
   expect(screen.queryByText("マイクの使用を許可してください")).toBeNull();
@@ -152,6 +153,13 @@ it.each([503, 500, 429, 422])("reports server %s", async (status) => {
   await waitFor(() =>
     expect(screen.getByTestId("voice-status")).toHaveTextContent(message),
   );
+});
+it("shows the dictionary text for a backend code (413 stt_too_long)", async () => {
+  vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ detail: "x", code: "stt_too_long" }), { status: 413 }));
+  render(<Composer />);
+  await start();
+  fireEvent.click(button());
+  await waitFor(() => expect(screen.getByTestId("voice-status")).toHaveTextContent("x"));
 });
 it("stops at 30 seconds without Web Audio", async () => {
   vi.stubGlobal("AudioContext", undefined);
@@ -233,11 +241,11 @@ it("uses English labels and request language", async () => {
 it("integrates with ChatScreen without automatically sending", async () => {
   const onSend = vi.fn();
   render(<ChatScreen loadLatest={() => Promise.resolve(null)} onSend={onSend} />);
-  await waitFor(() => expect(screen.getByTestId("chat-input")).not.toBeDisabled());
+  await waitFor(() => expect(getChatInput()).not.toBeDisabled());
   await start();
   fireEvent.click(button());
-  await waitFor(() => expect(screen.getByTestId("chat-input")).toHaveValue("こんにちは"));
-  await waitFor(() => expect(screen.getByTestId("chat-input")).toHaveFocus());
+  await waitFor(() => expect(getChatInput()).toHaveValue("こんにちは"));
+  await waitFor(() => expect(getChatInput()).toHaveFocus());
   expect(onSend).not.toHaveBeenCalled();
   expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes("/chat"))).toBe(
     false,

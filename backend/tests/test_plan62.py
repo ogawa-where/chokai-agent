@@ -1,16 +1,17 @@
 """計画62：順番の優先と早い出発。"""
 import json
-from pathlib import Path
 from datetime import date
+from pathlib import Path
 
 import pytest
+from planning_fakes import NOW, fair, rain, state
+
+from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanAction, PlanState
-from app.crud.activity_store import get_planning_data
-from app.usecases.planning.context import PlanContext
-from app.usecases.planning.engine import plan
-from app.usecases.planning.preferences import apply_action, ActionError
-from app.usecases.planning.render import notes
-from planning_fakes import NOW, rain, state, fair
+from app.usecases.planning.apply.preferences import ActionError, apply_action
+from app.usecases.planning.core.plan_context import PlanContext
+from app.usecases.planning.run.engine import plan
+from app.usecases.planning.write.render import notes
 
 
 def fixture_state():
@@ -38,12 +39,12 @@ def test_default_nine():
 
 @pytest.mark.parametrize('lang,expected', [('ja', '最初の体験は9:00からなので、それまでは移動と休憩です。'), ('en', "The first experience starts at 9:00, so until then it's travel and a break.")])
 def test_wait_note(monkeypatch, lang, expected):
-    from app.usecases.planning.assemble import AssembleResult, Assembled, Item
+    from app.usecases.planning.core.assemble import Assembled, AssembleResult, Item
     st = fixture_state()
     st.conditions.start_time.value = 390
     ctx = PlanContext.build(get_planning_data(), st, NOW, rain(st.conditions.visit_date.value))
     act = next(iter(ctx.data.activities.values()))
-    monkeypatch.setattr('app.usecases.planning.assemble._leg', lambda *args: (40, False))
+    monkeypatch.setattr('app.usecases.planning.core.assemble.travel_leg', lambda *args: (40, False))
     res = AssembleResult(Assembled(ctx.data.site_of(act).area, 'rain', [Item(0, 1, act, begin=540, end=600)], 0, 0), {}, False, [], {}, False)
     assert expected in notes(res, ctx, lang)
 
@@ -68,13 +69,13 @@ def test_today_keeps_current_time_floor():
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_origin_reorders_only_when_old_order_does_not_fit(monkeypatch, lang):
-    from app.usecases.planning import assemble
+    from app.usecases.planning.core import assemble
     st = fixture_state()
     st.conditions.start_time.value = 560
     before = plan(st, NOW, rain(st.conditions.visit_date.value), lang=lang)
     old_ids = [s.activity_id for s in before.slots if s.activity_id]
     first_site = get_planning_data().activities[old_ids[0]].first_site
-    original_leg = assemble._leg
+    original_leg = assemble.travel_leg
 
     def longer_first_leg(ctx, source, destination):
         # 新しい出発地から先頭へ直行すると、後続と帰着が終了時刻に収まらない。
@@ -82,7 +83,7 @@ def test_origin_reorders_only_when_old_order_does_not_fit(monkeypatch, lang):
             return 220, False
         return original_leg(ctx, source, destination)
 
-    monkeypatch.setattr(assemble, '_leg', longer_first_leg)
+    monkeypatch.setattr(assemble, 'travel_leg', longer_first_leg)
     after = plan(before.plan_state, NOW, rain(before.date), PlanAction(
         kind='set_condition', key='origin', value='ORG-0006'), lang=lang)
     assert after.status == 'ok'
@@ -97,7 +98,8 @@ def test_origin_reorders_only_when_old_order_does_not_fit(monkeypatch, lang):
     ('ja', '5時に出発', 300), ('en', 'leave at 5 am', 300),
 ])
 async def test_time_text_on_existing_plan(lang, text, minute):
-    from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day
+    from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+    from app.usecases.planning.run.run_plan_day import run_plan_day
     st = fixture_state()
     w = rain(st.conditions.visit_date.value)
     before = plan(st, NOW, w, lang=lang)
@@ -114,8 +116,8 @@ async def test_time_text_on_existing_plan(lang, text, minute):
 
 
 def test_early_opening_and_sunrise_are_respected():
-    from app.usecases.planning.assemble import assemble
-    from app.usecases.planning.verify import verify_plan
+    from app.usecases.planning.core.assemble import assemble
+    from app.usecases.planning.core.verify import verify_plan
     data = get_planning_data()
     st = fixture_state()
     st.conditions.start_time.value = 390
@@ -134,8 +136,9 @@ def test_early_opening_and_sunrise_are_respected():
 
 def test_order_falls_back_for_opening_window(monkeypatch):
     from copy import deepcopy
-    from app.usecases.planning import assemble
-    from app.usecases.planning.verify import verify_plan
+
+    from app.usecases.planning.core import assemble
+    from app.usecases.planning.core.verify import verify_plan
     data = deepcopy(get_planning_data())
     st = fixture_state()
     st.day.keep_only = ['ACT-0106', 'ACT-0214']
@@ -143,7 +146,7 @@ def test_order_falls_back_for_opening_window(monkeypatch):
     second.raw['operating_hours'] = [{'open': '09:00', 'close': '12:00'}]
     ctx = PlanContext.build(data, st, NOW, fair(st.conditions.visit_date.value))
     first_site = data.activities['ACT-0106'].first_site
-    original_leg = assemble._leg
+    original_leg = assemble.travel_leg
     before = assemble.assemble(ctx, {}, [], verify_plan)
     assert [it.act.id for it in before.plan.items if it.act] == st.day.keep_only
 
@@ -153,15 +156,15 @@ def test_order_falls_back_for_opening_window(monkeypatch):
                 return 140, False
         return original_leg(ctx, source, destination)
 
-    monkeypatch.setattr(assemble, '_leg', delayed)
+    monkeypatch.setattr(assemble, 'travel_leg', delayed)
     after = assemble.assemble(ctx, {}, [], verify_plan)
     assert [it.act.id for it in after.plan.items if it.act] == st.day.keep_only[::-1]
     assert next(it for it in after.plan.items if it.act and it.act.id == second.id).end <= 720
 
 
 def test_outdoor_waits_for_sunrise():
-    from app.usecases.planning.gates import time_check
-    from app.usecases.planning.context import Hit
+    from app.usecases.planning.core.gates import time_check
+    from app.usecases.planning.core.plan_context import Hit
     st = fixture_state()
     st.conditions.start_time.value = 360
     ctx = PlanContext.build(get_planning_data(), st, NOW, fair(st.conditions.visit_date.value))

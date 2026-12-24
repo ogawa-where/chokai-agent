@@ -14,24 +14,38 @@
 | `POST /chat` | チャット1ターン。SSE ストリームを返す | routers/chat.py |
 | `GET /health` | 死活＋インデックス/LLM接続状態 | routers/health.py |
 | `POST /plan` | 1日プランの組み直し（チップ・外す・固定・戻す・元に戻す）。LLM なし・JSON（Stage 2。21編 §7.2。§2.4） | routers/plan.py |
-| `POST /auth/register` | 登録。`{display_name}`（1〜40字）→ `{login_id, display_name}`。セッション Cookie を発行。言語は `Accept-Language` の先頭が ja なら `ja`、ほかの言語なら `en`、ヘッダが無い・空なら `ja` | routers/accounts.py |
-| `POST /auth/login` | ログイン。`{login_id}` → `{login_id, display_name, lang}`。セッション Cookie を発行。知らない ID は 404 | routers/accounts.py |
-| `POST /auth/logout` | ログアウト。セッションを失効させ Cookie を消す → `{ok: true}`（未ログインでも 200） | routers/accounts.py |
-| `GET /auth/me` | ログイン中の利用者 → `{login_id, display_name, lang}`。未ログインは 401 | routers/accounts.py |
+| `POST /auth/register` | 登録。`{display_name, password?}`（1〜40字。`password` は管理者の呼び名のときだけ要る合言葉で、無ければ 401 `password_required`、違えば 401 `password_wrong`、失敗が多いと 429。ログインと同じ失敗回数）→ 201 `{role, is_admin, login_id, display_name}`。セッション Cookie を発行（管理者の呼び名を合言葉つきで登録した場合は、最初のセッションから管理者＝`is_admin: true`。次のログインを待たない）。言語は `Accept-Language` の先頭が ja なら `ja`、ほかの言語なら `en`、ヘッダが無い・空なら `ja` | routers/accounts.py |
+| `POST /auth/login` | ログイン。`{name, password?}`（`name` は旧名 `login_id` でも可。パスワードは管理者の呼び名のときだけ）→ `{role, is_admin, login_id, display_name, lang}`。セッション Cookie を発行。知らない呼び名は 404（`name_not_found`）、パスワードの不足・誤りは 401、失敗が多いと 429 | routers/accounts.py |
+| `POST /auth/logout` | ログアウト。セッションを失効させ Cookie を消す → 204（本文なし。未ログインでも 204） | routers/accounts.py |
+| `GET /auth/me` | ログイン中の利用者 → `{role, is_admin, login_id, display_name, lang}`。未ログインは 401 | routers/accounts.py |
 | `PUT /auth/interests` | オンボーディングで選んだ関心を嗜好に保存。`{tags: [InterestTag, ...]}` → 204。知らないタグは 422 | routers/accounts.py |
 | `PUT /auth/lang` | 利用者の言語。`{lang: "ja" \| "en"}` → 204。それ以外は 422。以後に組むプラン・コードが作る文がこの言語になる（§1.2） | routers/accounts.py |
-| `GET /conversations` | これまでの相談の一覧（§1.3）。最新から最大50件 | routers/conversations.py |
-| `POST /conversations` | 新しい会話（title は利用者の言語で「新しい相談」／「New conversation」）を作る → 会話の詳細（下記） | routers/conversations.py |
+| `GET /conversations` | これまでの相談の一覧（§1.3）。最新から最大200件 | routers/conversations.py |
+| `POST /conversations` | 新しい会話（title は利用者の言語で「新しい相談」／「New conversation」）を作る → 201 会話の詳細（下記） | routers/conversations.py |
 | `GET /conversations/latest` | 最新の会話の詳細。会話が無ければ 404 | routers/conversations.py |
 | `GET /conversations/{id}` | 会話の詳細。無い・他人の会話は 404 | routers/conversations.py |
-| `POST /conversations/{id}/cancel` | JSON body `{ "message_id": 123 }`（必須の整数）。指定の message がこの会話に属する最後の user 発話で、`meta.kind` が `plan_note` でなく、後続の assistant が無い場合だけ削除し `{ "deleted": true }`。対象が無い・条件を満たさない・削除済みなら `{ "deleted": false }`（冪等）。ログイン必須、無い・他人の会話は404（計画13 G5） | routers/conversations.py |
+| `POST /conversations/{id}/cancel` | JSON body `{ "message_id": 123 }`（必須の整数）。指定の message がこの会話に属する最後の user 発話で、`meta.kind` が `plan_note` でなく、後続の assistant が無い場合だけ削除し `{ "deleted": true, "pending": false }`。対象が無い・条件を満たさない・削除済みなら `{ "deleted": false, "pending": false }`（冪等）。ログイン必須、無い・他人の会話は404（計画13 G5） | routers/conversations.py |
 | `POST /conversations/cancel` | JSON body `{ "client_turn_id": "…" }`。ログイン必須。呼び出した利用者の全会話から `meta.client_turn_id` が一致する message を探し、その会話の最後の message で user、`meta.kind` が `plan_note` でなく、後続の assistant が無い場合だけ削除し `{ "deleted": true, "pending": false }`。一致する保存済み message が無ければ利用者単位で取消を 10 分間記録し `{ "deleted": false, "pending": true }`。条件不成立・削除済みは `{ "deleted": false, "pending": false }`（404 にしない）。他人の id には作用しない。停止時は応答ヘッダや `turn` の到着前も含めこの経路を使う（計画13 R1） | routers/conversations.py |
 | `POST /plans/saved` | プランの登録。`{conversation_id, snapshot_id}` → 201 `{id}`。同じ内容が登録済みなら 200 `{id, duplicate: true}`（§2.5） | routers/saved_plans.py |
 | `GET /plans/saved` | 本人の登録したプランの一覧（新しい順） | routers/saved_plans.py |
 | `GET /plans/saved/{id}` | 登録したプラン1件（登録時の payload のまま）。他人・無い id は 404 | routers/saved_plans.py |
 | `DELETE /plans/saved/{id}` | 削除 → 204。他人・無い id は 404 | routers/saved_plans.py |
-| `POST /route` | プランの道順（OSRM）。`{conversation_id, snapshot_id, origin?, origin_mode?, origin_ref?, profile?, trigger?}` → `RoutePayload`（§2.6） | routers/route.py |
-| `GET /route/origins` | 出発点の候補（道の駅・主な施設）`[{id, label, lat, lon, kind}]`。先頭が既定（道の駅象潟） | routers/route.py |
+| `POST /route` | プランの道順（OSRM）。`{conversation_id, snapshot_id, origin?, origin_mode?, origin_ref?, destination?, destination_mode?, destination_ref?, profile?, trigger?}` → `RoutePayload`（§2.6） | routers/route.py |
+| `GET /route/origins` | 出発点の候補（道の駅・主な施設）`[{id, label, lat, lon, kind, aliases, name_en}]`。先頭が既定（道の駅象潟） | routers/route.py |
+| `GET /route/places` | 出発点の地名検索。クエリ `q`（200字まで）・`limit`（1〜50、既定10）→ 候補の配列。範囲外の既知の地名は `{out_of_area: "…"}` | routers/route.py |
+| `GET /conversations/{id}/proposals` | 会話の過去の案の一覧（`ProposalOut`）。無い・他人の会話は 404 | routers/conversations.py |
+| `PATCH /conversations/{id}` | 相談の題・ピン・復元。`{title?, pinned?, restore?}` → 204（§計画53） | routers/conversations.py |
+| `DELETE /conversations/{id}` | 相談の論理削除 → 204（§計画53） | routers/conversations.py |
+| `PATCH /plans/saved/{id}` | 登録プランの題・復元。`{title?, restore?}` → 204。`/saved-plans/{id}` も同じ（別名）。復元で同じ内容が登録済みなら 409 | routers/saved_plans.py |
+| `POST /events` | 画面の操作（タイムラインのタップ）の記録。`{conversation_id?, kind: "timeline_tap", data}` → 204 | routers/events.py |
+| `POST /stt` | 音声入力。本文は音声（Content-Type が音声）、クエリ `lang`（`ja`・`en`・`auto`）→ `{text}`。400・413・415・422・429・503（§5.1） | routers/stt.py |
+| `GET /model` | 画面用のモデル情報 `{active, switching, models}` | routers/model.py |
+| `GET /areas/boundaries` | 地域の境界の GeoJSON（ETag。`If-None-Match` が合えば 304）。ログイン不要 | routers/areas.py |
+| `GET /knowledge/section` | 出典の本文。クエリ `path`・`heading` → `{path, heading, text}`。無ければ 404（`source_not_found`）。nginx では中継しない | routers/knowledge.py |
+| `GET /admin/users` | 管理者のみ。利用者の一覧 `{users, me}` | routers/admin.py |
+| `PUT /admin/users/{id}/role` | 管理者のみ。`{role: "admin" \| "member"}` → 変更後の利用者。最後の管理者は外せない（409） | routers/admin.py |
+| `GET /admin/model` | 管理者のみ。モデルの切り替えの状態 | routers/admin.py |
+| `POST /admin/model` | 管理者のみ。`{target: "detailed" \| "fast"}` → 切り替えを始めたら 202、もう同じなら 200（本文は `{active, switching, target}`） | routers/admin.py |
 
 Stage 1 は `/chat`・`/health` の2つのみ。認証なし（非スコープ）、セッション管理なし。
 （2026-10-17 改訂）実地実験に向けて登録・ログインと会話の保存を入れた。`/health`・`/auth/register`・`/auth/login`・`/auth/logout`
@@ -44,18 +58,26 @@ Stage 1 は `/chat`・`/health` の2つのみ。認証なし（非スコープ�
   "conversation": {"id": 12, "title": "...", "started_at": "...", "last_at": "..."},
   "messages": [{"id": 1, "role": "user", "content": "...", "created_at": "...", "meta": {...}}, ...],
   "plan": { ...PlanPayload... } | null,   // 最新 snapshot の payload（無ければ null）
-  "snapshot_id": 34 | null
+  "snapshot_id": 34 | null,
+  "generating": false         // その利用者の生成（/chat・/plan）が進行中か（利用者単位。POST /conversations は常に false）
 }
 ```
 
 `messages` は保存した順。assistant の `content` は `answer_replace` 後の最終の文。`/plan` の成功ごとに
 role=user・`meta.kind == "plan_note"` の1行（「（プランを更新しました：…）」）が入る。
 
+リクエスト本文のモデルは未知の項目を受け付けない（`extra="forbid"`。余計な項目は 422 `validation_error`）。
+ただし `POST /auth/login`（`name` と旧名 `login_id` の両方を許す）、`PUT /auth/interests` の本文（`{tags}` の埋め込み）、`POST /plan` の `action` の中身は対象外。
+成功のステータスは、資源を作る `POST /auth/register`・`POST /conversations`・`POST /plans/saved` が 201、
+本文の無い PUT・PATCH・DELETE・`POST /auth/logout`・`POST /events` が 204、ほかは 200
+（`POST /admin/model` は切り替えを始めたときだけ 202）。CORS の許可メソッドは GET・POST・PUT・PATCH・DELETE・OPTIONS
+（`backend/tests/test_cors.py` が実際のルートのメソッドとの食い違いを見張る）。
+
 ### 1.1 セッション（Cookie）
 
 - 登録・ログインの応答で Cookie `session`（不透明なトークン）を発行する。`HttpOnly`・`SameSite=Lax`・`Path=/`・有効7日
 - `Secure` 属性は設定 `cookie_secure`（HTTPS で公開するときに `true`）
-- パスワードは無い。ログイン ID（登録時にサーバが発行）だけでログインする。個人情報は集めない
+- 一般の利用者にパスワードは無い。登録した呼び名（`login_id`）だけでログインする。管理者の呼び名だけ、設定 `ADMIN_PASSPHRASE` の合言葉（`password`）が要る。個人情報は集めない
 - ログインが必要なエンドポイントは Cookie から利用者を引く。無い・無効・期限切れは 401
 
 ### 1.2 言語（2026-10-18。21編 §21.6）
@@ -70,7 +92,7 @@ role=user・`meta.kind == "plan_note"` の1行（「（プランを更新しま�
 
 ### 1.3 GET /conversations（これまでの相談）
 
-ログイン中の利用者の会話を最大50件返す。未ログインは401。
+ログイン中の利用者の会話を最大200件返す（固定・新しい順。ページ送りは無い）。未ログインは401。
 `last_at` 降順、同じ時刻なら `id` 降順。発話（messages）が1つも無い会話と他人の会話は除く。
 該当する会話が無ければ `[]`。
 
@@ -87,7 +109,7 @@ role=user・`meta.kind == "plan_note"` の1行（「（プランを更新しま�
 ```
 
 応答の各行は `id`（会話ID）、`title`（会話の題）、`started_at`（開始日時）、
-`last_at`（最終更新日時）、`has_plan`（プランの有無）の5項目。
+`last_at`（最終更新日時）、`has_plan`（プランの有無）、`pinned`（ピン留め。計画53）の6項目。
 `has_plan` は payload の `status` が `"ok"` の snapshot が1つ以上あるときだけ真。
 `"need_date"` の snapshot だけなら偽。最新の snapshot に限らず判定する。
 
@@ -102,6 +124,7 @@ role=user・`meta.kind == "plan_note"` の1行（「（プランを更新しま�
 }
 ```
 
+- `client_turn_id`: 任意（UUID、64字まで）。同じ値の発話はもう送ってあれば 409 `turn_already_sent`（取消の突き合わせにも使う）。`here`: 任意の `{lat, lon}`（現在地。許可されたときだけ送る）。
 - `ask_only`: 任意の真偽値（省略時 false）。表示中の `ok` のプランがあるとき、そのターンは状態もプランも変えず質問として答える。
   学習した嗜好・条件・時刻・日付も更新しない。表示中のプランが無いか `ok` でなければ通常のターンとして扱う。
 - ログイン必須（Cookie `session`）。未ログインは SSE を開く前に 401（JSON）
@@ -113,14 +136,16 @@ role=user・`meta.kind == "plan_note"` の1行（「（プランを更新しま�
     要約は最新 snapshot の payload から作る（天気の再取得で変わらない）。嗜好だけで snapshot が無い会話には足さない
 - 応答ヘッダ `X-Conversation-Id`: 作った（または続けた）会話の id。最初の SSE `turn` イベントで、このターンの `user_message_id` も返す
 - 他人の会話・存在しない `conversation_id` は SSE を開く前に 404（応答ヘッダ `X-Error-Code: conversation_not_found`）
-- 上限: `message` は1〜2,000字。超過は 413。空文字・NUL は 422（スキーマ検証）。履歴はサーバ側で切る。
+- 上限: `message` は1〜2,000字。超過は 413。LLM の出力に混じった NUL は、保存・配信の前に取り除く。空文字・空白だけ・NUL・UTF-8 にできない文字（サロゲート単体）は 422（スキーマ検証。呼び名・合言葉・題・`answer` も同じ）。履歴はサーバ側で切る。
 - 同じ利用者の `/chat` が進行中なら 409（`detail: "chat_busy"`、`X-Error-Code: chat_busy`）。
   全体の生成枠が埋まっているなら 503（`detail: "chat_capacity"`、`X-Error-Code: chat_capacity`）。
   SSE を開く前・会話を保存する前に待たずに返す。枠は準備失敗・終了・切断時に解放する。
   `CHAT_MAX_CONCURRENT` は既定4（1以上）。単一 backend プロセス内で共有する。
   利用者が重複し全体も満杯の場合は `chat_busy` を優先する。
+- 同じ利用者の `/plan` どうしと、`/chat` の前提を読む準備は、プロセス内の利用者ごとの鍵で順番に通す（`/chat` は生成の間は持たない）。複数プロセス（worker）では守れないので、API は1プロセスで動かす前提。
 - `conversation_id`・`snapshot_id`・保存プランの path ID は1〜2^63−1。範囲外は 422。
-  登録名は前後空白を除いて1〜40字、ログイン ID は前後空白除去・大文字化。両方とも NUL は 422。
+  登録名は前後空白を除いて1〜40字、ログインの呼び名は空でないこと。両方とも NUL は 422。
+- `/plan` で `visit_date` に ISO の日付（`set_condition`・`set_conditions`）を送るときは、今日（JST）から前後366日の範囲だけ受ける（外れたら不正な操作。`set_condition` は 422、`set_conditions` は 400）。保存済みの日付が日の出・日没を計算できないほど端（0001-01-01・9999-12-31 など）なら、読むときに「日付は未定」へ戻す（1 年以上前の日付でも計算できれば、そのまま）。元に戻すも同じ。
 - `/plan` の action の文字列（`chip_id`・`activity_id`・`key`・文字列 `value`）は各200字まで。
   非有限数の `value` は 422。snapshot には操作 kind に必要な欄だけを保存する。
 - `messages` は user/assistant のみ・system はサーバー側で付与、という点は変わらない（保存する role も user/assistant のみ）
@@ -137,6 +162,9 @@ role=user・`meta.kind == "plan_note"` の1行（「（プランを更新しま�
 削除をしてターンを中止する（モデル呼び出し・assistant の保存はしない）。この確認は StreamingResponse を作る前なので、`POST /chat` は
 SSE ではなく HTTP 409（`{"detail": {"code": "cancelled"}}`、`X-Error-Code: cancelled`）を返す。取消の記録は利用者単位のプロセス内の
 レジストリで 10 分で失効する（単一プロセスの構成でのみ有効。複数 worker にするなら共有ストアが要る）。client_turn_id は発話ごとに新しく作る。
+同じ `client_turn_id` の発話が（利用者単位で）すでに保存されているときの `POST /chat` は、SSE を開く前に HTTP 409
+（`code: "turn_already_sent"`）を返し、発話を保存せずモデルも呼ばない。保存するとき `meta.turn_scope`（利用者の id）も書き、
+同時に 2 本届いた場合は一意索引で 1 本だけが通る。`client_turn_id` を送らない呼び出しは対象外（従来どおり）。
 どちらの cancel も `{deleted: false, pending: false}` は削除の成功ではないので、クライアントは会話を読み直して履歴と照合する。
 
 ストリームの最初のイベントは必ず `turn`。`user_message_id` は、このターンの開始前に保存した user message の整数 ID。
@@ -146,11 +174,13 @@ assistant のメッセージ（受け取った本文か、コードの説明文�
 
 ```
 event: turn
-data: {"user_message_id": 123}
+data: {"user_message_id": 123}            // 保留中の問いを会話に残したときだけ "question_message": "…" も付く
 
 event: tool_start
 data: {"id": "tc_1", "tool": "search_knowledge", "label": "ナレッジを検索中: 獅子ヶ鼻湿原 冬期の入域", "queries": ["..."], "presearch": false}
                        ← presearch: 場所の書かれていない質問で、LLM より先にコードが候補の場所ごとに検索したとき true（§4.5-2）
+
+                       ← プランの操作の足場の行は tool="_plan_action"・planKey（段の名前）つき（label は空。`ToolStartEvent.planKey`）
 
 event: tool_end
 data: {"id": "tc_1", "tool": "search_knowledge", "hit_count": 5, "no_hit": false, "elapsed_ms": 240}
@@ -165,19 +195,25 @@ event: answer_replace   ← Stage 2（21編 §17）。流し終えた本文が�
 data: {"text": "…差し替え後の本文の全体…", "reasons": ["assertion"]}
 
 event: done
-data: {"finish_reason": "stop", "citations": [{"doc": "04_主要景勝地.md", "heading_path": ["…"]}], "tool_calls": 2, "context_chars_used": 8400}
+data: {"finish_reason": "stop", "citations": [{"doc": "04_主要景勝地.md", "heading_path": ["…"]}], "tool_calls": 2, "context_chars_used": 8400,
+       "highlights": [{"start": 0, "end": 12, "kind": "answer", "text": "…"}], "thought": "…" | null, "elapsed_ms": 5300,
+       "cards": [{"kind": "weather", ...}, {"kind": "activity", ...}]}   // cards は作れたときだけ（`DoneEvent.cards`。routers/chat.py が足す。計画83）
 
 event: error
 data: {"message": "AIサーバーに接続できませんでした。しばらくしてからお試しください。", "recoverable": false, "code": "llm_unreachable"}
 ```
 
 `error` の `code`（2026-10-18 追加）：`llm_unreachable`（vLLM 不達）・`llm_timeout`（vLLM の時間切れ）・`generic`（そのほか）。
+順番待ちで枠が取れなかったときは `chat_capacity`（`/chat` の SSE。`/plan` の SSE は利用者の重複なら `chat_busy`）。
+`error` の形は `/chat`・`/plan` とも `{message, recoverable, code}` の 1 つ（`schemas/chat.py` の `ErrorEvent`。2026-12-08 に `/plan` の `{code, message}` と `{message}` を揃えた）。
+`/plan` の SSE の業務エラー（会話が無い・操作が不正・モデル切り替え中など）は、HTTP と同じ `code`・文面で流す（§5.1）。
 `message` は日本語の文のまま。画面は `code` から利用者の言語の文を選び、知らない `code` なら `message` を出す（設計書
 2026-10-17 §7.1）
 
 | イベント | 発生元（LangGraph astream_events との対応） | UI表示（FR-1.4） |
 |---|---|---|
 | `turn` | router（`prepare_turn` で user message を保存した後、他の全イベントより先に1回） | `user_message_id` を保持し、既存の代替手段である message_id 指定の cancel に使える。停止時は通常 client_turn_id の経路を使う |
+| `queue` | 生成枠が埋まっているときの順番待ち（`/chat` と、`Accept: text/event-stream` の `/plan`）。`turn` より前に流れる | `data: {"position": 2}` で待ち順を出し、`{"position": null}` で待ち終わり（このあと本編が始まる） |
 | `tool_start` | `on_tool_start` | 「🔍 ナレッジを探しています：…」の行（文言は frontend。`presearch` なら「場所が書かれていないので…」） |
 | `plan` | `on_tool_end`（`plan_day` のみ。`tool_end` の直前） | プランのカード・地図をクライアントが描く。状態（`plan_state`）はサーバが会話ごとに保存する（§2.1。クライアントは保存しない） |
 | `tool_end` | `on_tool_end` | バッジを完了状態に（`plan_day` は `hit_count`＝体験を置いた枠の数） |
@@ -185,6 +221,7 @@ data: {"message": "AIサーバーに接続できませんでした。しばら�
 | `answer_replace` | 本文を流し終えたあとの照合（通常のターン。プランのターンは下の例外だけ。21編 §17） | そのターンの吹き出しの本文を `text` で**置き換える**（下の契約） |
 | `done` | グラフ END 到達 | 出典リスト描画 |
 | `error` | 例外ハンドラ | エラー表示。`recoverable: true` なら再送ボタン |
+| `result` | `/plan` の SSE だけ。`done` の代わりに結果を1回流す | `data` は JSON 応答と同じ（`plan`・`snapshot_id`・`conversation_id`） |
 
 `finish_reason`: `stop`（通常）/ `budget`（二重予算による強制回答）/ `error`。
 
@@ -286,11 +323,11 @@ data: {
 ### 2.4 POST /plan（Stage 2・21編 §7.2。2026-10-17 改訂）
 
 ```
-リクエスト: { "conversation_id": 12, "action": {"kind": "chip", "chip_id": "easier"} | null }
+リクエスト: { "conversation_id": 12, "action": {"kind": "chip", "chip_id": "easier"} | null, "answer"?: "…"（160字まで）, "here"?: {"lat": …, "lon": …} }
 応答（JSON）: { "plan": { ...PlanPayload... }, "snapshot_id": 35, "conversation_id": 12 }
 ```
 
-`action.kind`: `chip` / `remove`（`activity_id`, `reason`）/ `pin`・`unpin`（`slot`）/ `set_condition`（`key`, `value`。`start_time`・`end_time` は `"HH:MM"`・分・`"sunset"`）/ `recompute` / `restore`（`activity_id`。外した体験を候補に戻す）/ `undo`（会話の1つ前の snapshot から組み直す。最初の snapshot では 422。21編 §21.3）。
+`action.kind`: `edit`（`value`。自由記述の直し）/ `skip_question`（`key`。問いを飛ばす）/ `chip` / `remove`（`activity_id`, `reason`）/ `pin`・`unpin`（`slot`）/ `set_condition`（`key`, `value`。`start_time`・`end_time` は `"HH:MM"`・分・`"sunset"`）/ `recompute` / `restore`（`activity_id`。外した体験を候補に戻す）/ `undo`（会話の1つ前の snapshot から組み直す。最初の snapshot では 422。21編 §21.3）。
 ログイン必須（未ログインは 401）。状態はクライアントから受けず、サーバが会話の最新 snapshot と嗜好から合成し（§2.1 と同じ）、
 操作を適用して組み直す。成功すると新しい snapshot（trigger `plan`）・嗜好・会話の1行
 （role=user、`meta.kind == "plan_note"`、「（プランを更新しました：…）」）を保存する。
@@ -320,14 +357,16 @@ POST /route  { "conversation_id": 12, "snapshot_id": 35,
                "profile": "driving" | "foot",                       // 省略時 driving
                "trigger": "auto" | "user",                          // 省略時 user
                "origin": {"lat": 39.21, "lon": 139.90} | null,     // 省略時は道順を体験どうしだけ
-               "origin_mode": "here" | "tap" | "station" | null,   // events に残すだけ
-               "origin_ref": "ORG-0001" | null }                    // station のときの候補の id（64字まで）
+               "origin_mode": "here" | "tap" | "station" | "search" | "chat" | "question" | null,   // events に残すだけ
+               "origin_ref": "ORG-0001" | null,                     // station のときの候補の id（64字まで）
+               "destination": {"lat": ..., "lon": ...} | null,      // 到着地（origin と同じ扱い。省略可）
+               "destination_mode": （origin_mode と同じ値）| null, "destination_ref": "…" | null }  // 64字まで
 → { "legs": [ { "from_no": 0, "to_no": 1, "geometry": {GeoJSON LineString}, "distance_m": 9800, "duration_s": 1020, "profile": "driving" }, ... ],
     "origin": {"lat": ..., "lon": ...} | null,
     "warnings": ["walk_long"] | [],
     "error": "…" | null,
     "error_code": "origin_far" | "stop_far" | "partial" | "failed" | "disabled" | "unroutable" | null }
-GET  /route/origins → [ { "id": "ORG-0001", "label": "道の駅象潟「ねむの丘」", "lat": ..., "lon": ..., "kind": "michinoeki" }, ... ]
+GET  /route/origins → [ { "id": "ORG-0001", "label": "道の駅象潟「ねむの丘」", "lat": ..., "lon": ..., "kind": "michinoeki", "aliases": [...], "name_en": "..." }, ... ]
 ```
 
 - ログイン必須。点は本人の会話の snapshot のプランからだけ取る（任意の点は受けない）。会話が他人のもの・snapshot がその
@@ -356,7 +395,7 @@ GET  /route/origins → [ { "id": "ORG-0001", "label": "道の駅象潟「ねむ
 usecases（LangGraphループ・ツール）
    │  KnowledgeStorePort（Pythonプロトコル）
    ▼
-crud/knowledge_store.py          ← Stage 1 実装: 同一プロセス（in-process）
+catalog/knowledge_store.py          ← Stage 1 実装: 同一プロセス（in-process）
    （将来: RETRIEVER_BASE_URL 設定時は HTTP クライアント実装に差し替え。
      search/grep と同シグネチャの薄い FastAPI を検索サーバー側に立てる）
 ```
@@ -407,6 +446,7 @@ crud/knowledge_store.py          ← Stage 1 実装: 同一プロセス（in-pro
 
 - vLLM 不達: SSE を開いてから `error`（recoverable: false）。ヘルスは 503
 - ツール内部例外: そのツール呼び出しを失敗としてLLMに返し（「検索が一時的に失敗した」）、ループは継続。同一ツールが2連続で例外なら `error` で打ち切り
+- `/chat` の SSE の途中で想定外の例外が出たら、`error`（`generic`・recoverable: true）を 1 つ流して閉じる（ログに残す）。保存済みの発話・plan の snapshot はそのまま、答えは保存しない。取消・切断は error を流さない
 - 入力バリデーション: SSE 開始前に 422
 - 未ログイン（Cookie `session` が無い・無効・期限切れ）: 401。`/chat` は SSE 開始前に返す
 - 他人の会話・存在しない会話: 404（`/chat` は SSE 開始前）
@@ -414,6 +454,66 @@ crud/knowledge_store.py          ← Stage 1 実装: 同一プロセス（in-pro
   （ログインが必要なすべてのエンドポイント）と、`/chat` が会話を用意するとき（SSE 開始前）に返す。
   SSE を開いたあとの保存の失敗は `error`（recoverable: true）
 - G1 の記録（`events`）の書き込みに失敗しても、ターン・`/plan` は失敗にしない（警告のログだけ）
+
+### 5.1 エラー応答の形と code 一覧（2026-12-08）
+
+HTTP のエラーはすべて `{"detail": <文面>, "code": <code>}` で返し、同じ値を `X-Error-Code` ヘッダーにも載せる。
+`detail` は今までの文面・形のまま（多くは文字列。ログイン失敗は `{code, message}`、`/chat` の取消は `{code: "cancelled"}`、
+422 は FastAPI の検証エラーの配列）。画面は文も `code` から辞書（`chat.err.<code>`）で引く（英語は常に辞書の文、日本語はサーバの `detail` を優先し、辞書に無い `code` のときも `detail` が最後の手段）。画面は `code` を優先して読み、`code` が無い古い API では今までの判定（ステータス・
+ヘッダー・文面）に落ちる。例外とステータスの対応は `backend/app/routers/_errors.py` の表 1 か所（例外 → `Problem`。
+ログイン失敗・役割の変更・音声入力のように例外の code・key から引くものは、例外側の `Literal` の全値が表にあることを
+起動時に確かめる）。OpenAPI には、各ルートが**実際に返しうるステータスだけ**を `responses=errors(401, 404)` の形で宣言し
+（認証が要るルーターは router 全体で 401・503）、本文は `ErrorResponse`（`detail`・`code`）。422 は検証エラーの配列と
+`code: "validation_error"` の `ValidationErrorResponse`（文字列の detail も返すルートだけ `ErrorResponse`）に差し替えてあり、
+宣言と実際の応答は `backend/tests/test_error_openapi.py` が全操作で突き合わせる。`/health`（503 は別の本文）と
+`/areas/boundaries` はエラーを宣言しない。`code` の定義は `backend/app/schemas/errors.py` の `ErrorCode`。
+SSE の `error` イベントに載せる code はその部分集合 `SseErrorCode`（`generic`・`llm_unreachable`・`llm_timeout`・
+`chat_busy`・`chat_capacity`・`model_switching`・`invalid_action`・`conversation_not_found`）だけで、表にあってもこれに
+無い例外は SSE では `generic` にする。フロントの `ErrorCode`（`frontend/src/app/lib/api.ts`）は `ErrorCode` と同じ一覧で、
+一致をテストで固定している。
+
+| code | ステータス | 意味・出どころ |
+|---|---|---|
+| `unauthenticated` | 401 | Cookie `session` が無い・無効・期限切れ |
+| `admin_required` | 403 | 管理者だけの API |
+| `password_required` | 401 | 管理者の呼び名でパスワード無しのログイン（`detail` は `{code, message}`） |
+| `password_wrong` | 401 | パスワードが違う（同上） |
+| `too_many_attempts` | 429 | ログインの失敗が多い（同上） |
+| `name_taken` | 409 | 登録の呼び名が使用済み |
+| `name_not_found` | 404 | ログインの呼び名が未登録 |
+| `validation_error` | 422 | 入力の形式違反（`detail` は検証エラーの配列） |
+| `invalid_action` | 400・422 | `/plan` の操作が不正（`set_conditions` は 400、ほかは 422） |
+| `too_long` | 413 | `/chat` の発話が上限超え |
+| `not_savable` | 422 | プランの登録で、`status` が ok でない |
+| `unsupported_media_type` | 415 | `/stt` の音声形式 |
+| `empty_body` | 400 | `/stt` の本文が空 |
+| `invalid_content_length` | 400 | `/stt` の Content-Length が不正 |
+| `stt_too_many` | 429 | 音声入力の回数・同時実行の上限 |
+| `stt_unavailable` | 503 | 音声入力の中継先が使えない |
+| `stt_failed` | 422 | 聞き取れなかった |
+| `stt_too_long` | 413 | 音声が長すぎる（中継先の判定） |
+| `stt_too_large` | 413 | 音声のサイズが上限超え |
+| `not_found` | 404 | 存在しないパス |
+| `conversation_not_found` | 404 | 会話が無い・他人の会話 |
+| `snapshot_not_found` | 404 | プラン（snapshot）が無い。`/route` は会話が無いときもこの code |
+| `saved_plan_not_found` | 404 | 登録したプランが無い |
+| `source_not_found` | 404 | `/knowledge/section` の出典が無い |
+| `user_not_found` | 404 | 管理者の役割変更で、利用者が無い |
+| `last_admin` | 409 | 最後の管理者は外せない |
+| `duplicate_saved_plan` | 409 | 復元しようとした登録と同じ内容が登録済み |
+| `profile_conflict` | 409 | モデルの切り替え中に別の切り替えを求めた |
+| `cancelled` | 409 | `/chat` の発話が準備の前に取り消された（`detail` は `{code: "cancelled"}`） |
+| `turn_already_sent` | 409 | `/chat` の `client_turn_id` の発話がもう保存されている（二重送信）。発話の保存もモデルの呼び出しもしない。同時に 2 本届いた場合も、索引（`uq_messages_client_turn`）の違反を同じ code にする。`detail` は `同じ発話はもう送ってあります`。画面はエラーも再送も出さず、会話を読み直して保存済みの履歴を表示し直す。判定は `meta.turn_scope` を書いた発話だけが対象（それ以前の行は対象外） |
+| `chat_busy` | 409 | 同じ利用者の生成・待機が進行中（`detail` も `chat_busy`）。`/plan` は、その会話の `/chat` が生成中のときも返す |
+| `chat_capacity` | 503 | 生成枠の待機期限を超えた（`detail` も `chat_capacity`。SSE では recoverable）。nginx の回数制限（`limit_req`）に当たったときも、同じ `{detail, code}` の JSON を **429** で返す（`deploy/nginx/chokai-agent-*.conf` の `@rate_limited`。backend 自身の 429 は素通し） |
+| `model_switching` | 503 | モデル切り替え中 |
+| `db_unavailable` | 503 | 保存先（PostgreSQL）に接続できない・切れた・時間切れ（制約違反・データの誤りは 503 にせず 500 `internal_error`） |
+| `llm_unreachable` | SSE のみ | vLLM に届かない |
+| `llm_timeout` | SSE のみ | vLLM の時間切れ |
+| `method_not_allowed` | 405 | 許していないメソッド |
+| `http_error` | 各種 | 上のどれにも当たらない HTTP エラー |
+| `internal_error` | 500 | 想定外の例外（`detail` は `Internal Server Error`） |
+| `generic` | SSE のみ | そのほか |
 
 
 ### 複数条件の更新（設計書 2026-10-20 計画11）

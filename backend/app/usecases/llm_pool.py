@@ -17,6 +17,8 @@ from app.core.settings import Settings, get_settings
 from app.usecases.llm_profile import active_profile
 
 logger = logging.getLogger(__name__)
+# probe_vllm は元 routers/health.py にあった。「vLLM 疎通失敗」のログは元の logger 名のまま出す（運用側のログ絞り込みを変えない）
+health_logger = logging.getLogger("app.routers.health")
 
 
 class EndpointPool:
@@ -26,10 +28,10 @@ class EndpointPool:
 
     def urls(self, settings):
         profile, primary, _ = active_profile(settings)
-        extras = settings.vllm_extra_base_urls.split(',') if profile == 'detailed' else []
-        if not any(u.strip() for u in extras):
+        extras = settings.extra_base_urls if profile == 'detailed' else []
+        if not extras:
             return [primary]
-        return list(dict.fromkeys([primary.rstrip('/'), *(u.strip().rstrip('/') for u in extras if u.strip())]))
+        return list(dict.fromkeys([primary.rstrip('/'), *extras]))
 
     def pick(self, settings, exclude=None):
         urls = self.urls(settings)
@@ -52,7 +54,7 @@ class EndpointPool:
                     response = await client.get(url + '/models', headers={'Authorization': f'Bearer {settings.vllm_api_key}'})
                     response.raise_for_status()
                 self.healthy[url] = True
-            except Exception:
+            except Exception:  # noqa: BLE001 - ヘルスチェックの失敗は非健全として記録する
                 self.healthy[url] = False
         await asyncio.gather(*(check(u) for u in urls))
 
@@ -116,6 +118,24 @@ def pick_llm_endpoint(settings=None, conversation_id=None):
         current.reset(token)
 
 
+async def probe_vllm(base_url: str, model: str, timeout: float = 3.0) -> dict:
+    """vLLM（OpenAI互換）に疎通確認する。モデル名の一致もあわせて見る。"""
+    try:
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            res = await client.get(f"{base_url.rstrip('/')}/models")
+            res.raise_for_status()
+            served = [m.get("id") for m in res.json().get("data", [])]
+    except Exception as exc:  # noqa: BLE001 - 死活確認なので理由は要約だけ返す
+        health_logger.warning("vLLM 疎通失敗: %s", exc)
+        return {"reachable": False, "model": model, "served_models": [], "error": type(exc).__name__}
+    return {
+        "reachable": True,
+        "model": model,
+        "served_models": served,
+        "model_available": model in served,
+    }
+
+
 def endpoint_profile(settings):
     key, url, model = active_profile(settings)
     turn = current.get()
@@ -156,6 +176,15 @@ def build_chat_model(settings, **kwargs):
     return PooledChatOpenAI(**kwargs)
 
 
+def build_endpoint_model(settings, **kwargs):
+    """今のターンの接続先（base_url・api_key・model）を足して build_chat_model を呼ぶ。
+
+    max_retries のように呼び出しごとに違う引数は kwargs で渡す（渡さなければライブラリの既定）。
+    """
+    _, url, model = endpoint_profile(settings)
+    return build_chat_model(settings, base_url=url, api_key=settings.vllm_api_key, model=model, **kwargs)
+
+
 class PooledChatOpenAI(ChatOpenAI):
     def target(self, turn):
         client = AsyncOpenAI(base_url=turn.url, api_key=self.openai_api_key.get_secret_value(),
@@ -177,6 +206,7 @@ class PooledChatOpenAI(ChatOpenAI):
                     raise
             finally:
                 await target.root_async_client.close()
+        return None
 
     async def _astream(self, *args, **kwargs):
         if current.get() is None or not current.get().settings.vllm_extra_base_urls.strip():
@@ -204,3 +234,12 @@ class PooledChatOpenAI(ChatOpenAI):
                     raise
             finally:
                 await target.root_async_client.close()
+
+
+def build_writer_llm(settings: Settings):
+    """問いを選び言う短い呼び出し。思考とストリーミングは使わない。"""
+    return build_endpoint_model(settings,
+        temperature=settings.question_writer_temperature,
+        max_tokens=200, timeout=settings.question_writer_timeout_s, streaming=False,
+        extra_body={"chat_template_kwargs": {"enable_thinking": False}},
+    )

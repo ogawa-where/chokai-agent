@@ -13,8 +13,8 @@ import json
 import pytest
 from langchain_core.messages import ToolMessage
 
+from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
-from app.crud.activity_store import get_planning_data
 from app.schemas.knowledge import SearchResult
 from app.usecases.answer_check import (
     REGION_EMERGENCY_POINTER,
@@ -27,9 +27,9 @@ from app.usecases.answer_check import (
     repair_deterministic,
     scoped_phones,
 )
-from app.usecases.chat_turn import foothill_stop_level, region_scope, subject_sites
+from app.usecases.chat_turn.sources import foothill_stop_level, region_scope, subject_sites
 from app.usecases.tools import recheck_lines, recheck_topic_terms
-from tests.test_chat_turn import ScriptedChatModel, collect, kinds, only
+from tests.chat_fakes import ScriptedChatModel, collect, kinds, only
 from tests.test_tools import FakeStore, hit
 
 
@@ -269,7 +269,7 @@ def test_s043_foothill_level_is_corrected(groups):
 
 
 def test_recheck_needed_respects_the_call_budget_and_the_char_slack():
-    from app.usecases.chat_turn import RECHECK_CHAR_SLACK, recheck_needed
+    from app.usecases.chat_turn.recheck import RECHECK_CHAR_SLACK, recheck_needed
 
     settings = Settings()
     budget = settings.turn_budget_chars
@@ -300,20 +300,21 @@ def test_recheck_terms_exclude_materials_wording():
 @pytest.mark.parametrize('question', [S005_Q, 'Are there toilets at Mototaki?'])
 def test_recheck_reuses_identical_search_but_still_checks_original_lines(monkeypatch, question):
     from app.usecases import chat_turn
+    from app.usecases.chat_turn import recheck
     settings = Settings()
     calls = []
-    monkeypatch.setattr(chat_turn, 'recheck_lines', lambda *a, **kw: calls.append('lines') or [{'line': 'new evidence'}])
-    monkeypatch.setattr(chat_turn, 'recheck_topic_terms', lambda *a, **kw: (['トイレ'], ['トイレ']))
-    monkeypatch.setattr(chat_turn, 'recheck_search_hits', lambda *a, **kw: calls.append('search') or [])
+    monkeypatch.setattr(recheck, 'recheck_lines', lambda *a, **kw: calls.append('lines') or [{'line': 'new evidence'}])
+    monkeypatch.setattr(recheck, 'recheck_topic_terms', lambda *a, **kw: (['トイレ'], ['トイレ']))
+    monkeypatch.setattr(recheck, 'recheck_search_hits', lambda *a, **kw: calls.append('search') or [])
     sources = [json.dumps({'queries': [question], 'hits': [{'chunk_text': 'old evidence'}]})]
-    rc = chat_turn.run_recheck(question, ['確認できませんでした。'], sources, settings, None)
+    rc = recheck.run_recheck(question, ['確認できませんでした。'], sources, settings, None)
     assert calls == ['lines']
     assert rc.new_items == 1
     assert [c['name'] for c in rc.calls] == ['grep_knowledge']
     # Failed retrieval must be retried; a differently phrased query remains useful.
     for source in [{'queries': [question], 'hits': [], 'error': 'failed'}, {'queries': ['other query'], 'hits': []}]:
         calls.clear()
-        rc = chat_turn.run_recheck(question, ['確認できませんでした。'], [json.dumps(source)], settings, None)
+        rc = recheck.run_recheck(question, ['確認できませんでした。'], [json.dumps(source)], settings, None)
         assert calls == ['lines', 'search']
 
 @pytest.mark.asyncio
@@ -325,3 +326,16 @@ async def test_same_query_search_not_repeated_after_answer_but_absence_repaired(
                            settings=Settings(search_rare_term_max_docs=0, caveats_enabled=False))
     assert [s['tool'] for s in only(events, 'tool_start')] == ['search_knowledge', 'grep_knowledge']
     assert any('absence_recheck' in r['reasons'] and '森の中は禁煙' in r['text'] for r in only(events, 'answer_replace'))
+
+
+def test_repair_absence_does_not_repeat_the_absence_phrase():
+    """裏取りの返事が「…は確認できませんでした。確認できませんでした。」と重なっても、本文に重ねて入れない（実 LLM 確認）。"""
+    from app.usecases.answer_check import repair_absence
+    original = ('元滝伏流水の駐車場にはトイレがあると記載されています。月光川水系のサケ遡上・採捕見学については、'
+                '手元の資料では確認できませんでした。\n\n当日は、現地案内でご確認ください。')
+    reply = '月光川水系のサケ遡上・採捕見学については、手元の資料では確認できませんでした。手元の資料では確認できませんでした。'
+    fixed = repair_absence(original, reply, '', '')
+    assert fixed is None or fixed.count('手元の資料では確認できませんでした') == 1
+    marked = original.replace('見学については、手元の資料では確認できませんでした。', '見学については、手元の資料では確認できませんでした。手元の資料では確認できませんでした。')
+    fixed = repair_absence(marked, '[1] 月光川水系の見学については、手元の資料では確認できませんでした。\n[2] 手元の資料では確認できませんでした。', '', '')
+    assert fixed is not None and fixed.count('手元の資料では確認できませんでした') == 1

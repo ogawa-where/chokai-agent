@@ -5,10 +5,11 @@
 """
 from __future__ import annotations
 
+import logging
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # .../backend/app/core/settings.py → parents[2] = backend, parents[3] = リポジトリルート
@@ -16,10 +17,23 @@ _BACKEND_DIR = Path(__file__).resolve().parents[2]
 _REPO_ROOT = _BACKEND_DIR.parent
 
 
+KNOWN_EXAMPLE_ADMIN_PASSPHRASE = "change-me-to-a-long-random-string"
+logger = logging.getLogger(__name__)
+
+
 class Settings(BaseSettings):
     stt_url: str | None = None
     admin_names: str = "haruka"
     admin_passphrase: str | None = None
+
+    @field_validator("admin_passphrase")
+    @classmethod
+    def disable_example_passphrase(cls, value: str | None) -> str | None:
+        if value == KNOWN_EXAMPLE_ADMIN_PASSPHRASE:
+            logger.warning("既知の例示用合言葉のため管理者ログインを無効にしました")
+            return None
+        return value
+
     model_display_names: dict[str, str] = Field(default_factory=lambda: {
         "cyankiwi/Qwen3.8-27B-AWQ-INT4": "Qwen3.8 27B",
         "cyankiwi/Qwen3.5-9B-AWQ-4bit": "Qwen3.5 9B",
@@ -144,12 +158,12 @@ class Settings(BaseSettings):
     # fact_audit 3章: 通常の答えの末尾に、問いの場所・行為に合う安全上の注意（gate_rules の文。最大2件）を足す
     caveats_enabled: bool = True
 
-    # --- 気象庁（21編 §5.3。crud/jma_client.py が使う） ---
+    # --- 気象庁（21編 §5.3。clients/jma_client.py が使う） ---
     # False にすると取得せず「不明」として計画する（オフライン開発・評価用）
     jma_enabled: bool = True
     jma_timeout_s: float = 5.0
 
-    # --- ルート検索（OSRM。計画5・設計書 §6 (E)。crud 層が使う。ルートは表示だけで計画には使わない） ---
+    # --- ルート検索（OSRM。計画5・設計書 §6 (E)。clients 層が使う。ルートは表示だけで計画には使わない） ---
     # ホストから使う既定は compose の公開ポート 5000。compose 内の backend は OSRM_BASE_URL で osrm:5000 に向ける
     osrm_base_url: str = "http://localhost:5000"
     # 設計書 2026-10-20 §3：徒歩は別の OSRM サービスを使う。
@@ -158,7 +172,7 @@ class Settings(BaseSettings):
     # False にすると問い合わせず「ルートは出せない」として扱う（OSRM を立てない開発・評価用）
     osrm_enabled: bool = True
 
-    # --- 計画エンジン（21編 §3〜§6。crud/activity_store.py・usecases/planning が使う） ---
+    # --- 計画エンジン（21編 §3〜§6。catalog/activity_store.py・usecases/planning が使う） ---
     # 体験・場所・判定規則・二次交通・確認先の JSON の置き場所
     knowledge_data_dir: Path = _REPO_ROOT / "chokai_knowledge" / "data"
 
@@ -178,6 +192,15 @@ class Settings(BaseSettings):
     def turn_budget_chars(self) -> int:
         """同一ターンのツール結果の累積上限（03編 §3 / 04編 §4 CONTEXT_CHAR_BUDGET）。"""
         return self.context_char_budget or self.turn_context_budget_chars
+
+    @property
+    def extra_base_urls(self) -> list[str]:
+        """vllm_extra_base_urls（カンマ区切り）を、空白だけの要素を捨て、残りから空白と末尾の / を除いた URL の並びにする。"""
+        return [x.strip().rstrip("/") for x in self.vllm_extra_base_urls.split(",") if x.strip()]
+
+    def model_display_name(self, model: str) -> str:
+        """モデル名の表示名。model_display_names に無ければモデル名のまま返す。"""
+        return self.model_display_names.get(model, model)
 
 
 @lru_cache(maxsize=1)

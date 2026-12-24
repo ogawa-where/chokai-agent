@@ -4,12 +4,17 @@
 """
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.schemas.coordinates import LatLon
+from app.schemas.errors import SseErrorCode
+from app.schemas.limits import INT64_MAX, UUID_PATTERN, ensure_utf8
 
 # --- SSE イベント種別（04編 §2.2。`plan` は 21編 §7.1、`answer_replace` は 21編 §17 で追加） ---
-SSEEventType = Literal["tool_start", "plan", "tool_end", "token", "answer_replace", "done", "error"]
+# `turn`（最初に1回）・`queue`（生成枠の順番待ち）は /chat と /plan の SSE、`result` は /plan の SSE だけ（routers/chat.py・plan.py）
+SSEEventType = Literal["turn", "queue", "tool_start", "plan", "tool_end", "token", "answer_replace", "done", "error", "result"]
 # answer_replace の理由（照合で見つかった違反の種類。duplicate＝同じ本文の繰り返しを1回に、
 # period＝根拠に無い時期の言い方、relation＝根拠に無い位置の関係（「管理棟付近の」）、
 # plan_updated＝同じターンでプランを組み直した・前置きが流れた、phone_owner＝電話番号に付けた組織名の
@@ -28,11 +33,6 @@ class ChatMessage(BaseModel):
     content: str
 
 
-class LatLon(BaseModel):
-    lat: float
-    lon: float
-
-
 class ChatRequest(BaseModel):
     """POST /chat のリクエスト（設計書 2026-10-17 §4.3）。ログイン必須。
 
@@ -40,13 +40,15 @@ class ChatRequest(BaseModel):
     応答ヘッダ `X-Conversation-Id` で返す。
     """
 
-    conversation_id: int | None = Field(default=None, ge=1, le=2**63-1)
+    model_config = ConfigDict(extra="forbid")
+
+    conversation_id: int | None = Field(default=None, ge=1, le=INT64_MAX)
     message: str = Field(min_length=1)
     ask_only: bool = False
     here: LatLon | None = None
     client_turn_id: str | None = Field(
         default=None, max_length=64,
-        pattern=r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+        pattern=UUID_PATTERN,
     )
 
     @field_validator("message")
@@ -55,7 +57,9 @@ class ChatRequest(BaseModel):
         """DB に保存できない NUL を拒否する。"""
         if "\x00" in value:
             raise ValueError("NUL is not allowed")
-        return value
+        if not value.strip():
+            raise ValueError("a blank message is not allowed")  # 空白だけの発話は保存も LLM 呼び出しもしない
+        return ensure_utf8(value)
 
 
 class Citation(BaseModel):
@@ -63,6 +67,19 @@ class Citation(BaseModel):
 
     doc: str
     heading_path: list[str] = Field(default_factory=list)
+
+
+class TurnEvent(BaseModel):
+    """event: turn（このターンの最初に1回。routers/chat.py）。question_message は保留中の問いを会話に残したときだけ付く。"""
+
+    user_message_id: int
+    question_message: str | None = None
+
+
+class QueueEvent(BaseModel):
+    """event: queue（生成枠の順番待ち。position が None なら待ち終わり。routers/chat.py・plan.py）。"""
+
+    position: int | None = None
 
 
 class ToolStartEvent(BaseModel):
@@ -78,6 +95,8 @@ class ToolStartEvent(BaseModel):
     presearch: bool = False
     # scope_note が公園と無関係な話題（範囲外）と判定したとき。画面はこのときだけ「ご案内できる範囲かを確かめています」を出す
     out_of_scope: bool = False
+    # プランの操作の足場の行（tool="_plan_action"）だけが持つ段の名前（planning/core/progress.py が流す）
+    planKey: str | None = None  # 画面が読む名前のまま
 
 
 class ToolEndEvent(BaseModel):
@@ -124,10 +143,13 @@ class DoneEvent(BaseModel):
     highlights: list[Highlight] = Field(default_factory=list)
     thought: str | None = None
     elapsed_ms: int | None = None
+    answer_check_failed: bool | None = None
     finish_reason: FinishReason = "stop"
     citations: list[Citation] = Field(default_factory=list)
     tool_calls: int = 0
     context_chars_used: int = 0
+    # 答えの下のカード（天気・本文に出た体験。usecases/answer_cards.py の dict）。作れたときだけ routers/chat.py が足す（計画83）
+    cards: list[dict[str, Any]] | None = None
 
 
 class ErrorEvent(BaseModel):
@@ -139,4 +161,5 @@ class ErrorEvent(BaseModel):
 
     message: str
     recoverable: bool = False
-    code: Literal["llm_unreachable", "llm_timeout", "generic"] = "generic"
+    # SSE の error はこの 1 つの形（{message, recoverable, code}）。code は SSE で流すものだけ（schemas/errors.py の SseErrorCode）
+    code: SseErrorCode = "generic"
