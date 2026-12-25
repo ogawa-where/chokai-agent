@@ -1,4 +1,4 @@
-"""獅子ヶ鼻湿原 現地案内の評価（HANDOVER T5）。
+"""獅子ヶ鼻湿原 現地案内の評価。
 
 `eval/shishigahana_qa.jsonl`（1行1問）を、現行エージェント（backend の `stream_chat_turn`）に
 1問=1会話で投げ、`must_include` / `must_not_include` で機械採点する。
@@ -18,7 +18,7 @@
     python eval/shishigahana_eval.py --rescore eval/e2e_results/shishigahana-<run>   # 採点だけやり直す
 
 出力: transcripts は `eval/e2e_results/shishigahana-<run>/`（git 管理外）、
-      採点表は `eval/results/<run>.md`（git 管理。レポートとして残す）。
+      採点表は `eval/results/<run>.md`（git 管理外。実行時に作る）。
 """
 from __future__ import annotations
 
@@ -136,7 +136,7 @@ def build_rows(qa: list[dict], transcripts: dict[str, dict]) -> list[dict]:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    p = argparse.ArgumentParser(description="獅子ヶ鼻湿原 現地案内の評価（HANDOVER T5）")
+    p = argparse.ArgumentParser(description="獅子ヶ鼻湿原 現地案内の評価")
     p.add_argument("--run-name", default=time.strftime("%Y-%m-%d"))
     p.add_argument("--ids", default=None)
     p.add_argument("--limit", type=int, default=None)
