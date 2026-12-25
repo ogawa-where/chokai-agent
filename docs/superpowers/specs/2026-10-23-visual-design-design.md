@@ -108,12 +108,10 @@
 - 山吹を「昼の枠」と「状態の点」「固定の印」の 3 か所に限定。広げると暖色が勝って落ち着きが失われる。
 - 影を全廃。面の段差と罫だけで十分に区別できる。
 
-## 9. 思考中の表示「ブナの木」（研究者が用意した引き継ぎ一式 `docs/handoff/chokai-forest/` を実装する）
+## 9. 思考中の表示「ブナの木」（研究者が用意した引き継ぎ一式を実装した。一式は公開版では削除済み）
 
-研究者の指示（2026-10-23）：「全体 UI と、思考中のブナの木（Chokai_Forest_Handoff）の実装を完了させる」。引き継ぎの仕様は
-`docs/handoff/chokai-forest/docs/beech-thinking-animation.md`（マスター仕様）・`state-mapping.md`（状態の対応）・`visual-qa-checklist.md`（確認項目）、
-参考実装は `demo/chokai-forest.js`（依存なしの Canvas 2D）と `demo/index.html`。**引き継ぎの `prompts/` と `scripts/` は、この計画の
-Codex 実装依頼の材料として読むだけで、そのまま実行しない**（実行場所・ファイル配置が本リポジトリと違う）。
+研究者の指示（2026-10-23）：「全体 UI と、思考中のブナの木（Chokai_Forest_Handoff）の実装を完了させる」。引き継ぎの仕様はマスター仕様・状態の対応・確認項目の3文書、
+参考実装は `demo/chokai-forest.js`（依存なしの Canvas 2D）と `demo/index.html`（いずれも公開版では削除済み）。
 
 **何を作るか**
 - `frontend/src/app/components/BeechThinking.tsx`：160×100px（スマホは 128×80 に縮小）、背景透明、`aria-hidden`、Canvas 2D。

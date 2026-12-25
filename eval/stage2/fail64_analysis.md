@@ -1,6 +1,6 @@
 # 64問 不合格9件の分析（fix-64 時点、55/64）
 
-- 対象: `eval/results/fix-64.md`、`eval/e2e_results/shishigahana-fix-64/transcripts.jsonl`
+- 対象: `fix-64.md`、`eval/e2e_results/shishigahana-fix-64/transcripts.jsonl`
 - 比較: `eval/e2e_results/shishigahana-*` の13回分（10-09 integrated ×2、cmp ×6、k-base64、k-with15-64、items-8-12-64、fix-64、fix-subset）
 - 読むだけの分析。コード・データ・ナレッジは変えていない。
 

@@ -180,7 +180,7 @@ make index          # 検索インデックスを GPU で作り直す（vLLM を
 | `docs/25_clean_code_survey.md` | コードの書き方のサーベイ（2026-12-06） |
 | `docs/26_data_dictionary.md` | 研究記録のデータ辞書（表・JSONB・イベント・書き出し） |
 | `docs/27_migration_rules.md` | 研究データを残す移行の運用規則 |
-| `docs/superpowers/specs/`、`docs/superpowers/plans/` | 機能ごとの設計書と実装計画 |
+| `docs/superpowers/specs/` | 機能ごとの設計書 |
 | `chokai_knowledge/README.md` | ナレッジの構成と整備の経緯 |
 | `CHANGELOG.md` | 変更の記録 |
 

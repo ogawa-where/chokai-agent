@@ -48,11 +48,8 @@
 | パス | 内容 |
 | --- | --- |
 | [`data/`](data/README.md) | Activity スキーマとシード76件、**サイト・設備・二次交通・随時情報・連絡先のマスタ**（電話番号・受付時間・年度依存の値の正本） |
-| [`agent/system_prompt_shishigahana.md`](agent/system_prompt_shishigahana.md) | 獅子ヶ鼻湿原の現地案内エージェントの振る舞い（原則・安全判断・言ってはいけないこと・案内先） |
-| [`agent/retrieval_scope.yaml`](agent/retrieval_scope.yaml) | 同エージェントの検索対象と除外 |
 | [`CHANGELOG.md`](CHANGELOG.md) | 訂正・監査・調査範囲の経緯（本文には訂正後の事実だけを残す） |
 | `tools/` | 出典IDの付与、data の検証、15編のデータ表示ブロック生成、実測値の検査 |
-| [`HANDOVER_ナレッジ整備計画.md`](HANDOVER_ナレッジ整備計画.md) | AIエージェント運用に向けた整備計画と進捗 |
 
 **出典IDと節のメタデータ**：各編「## 出典」の項目先頭の［S番号］は 14編の台帳番号、［N編-番号］はその編に固有の出典です。本文の［…］はこのIDを指し、［出典未特定］は典拠を特定できていない主張です。獅子ヶ鼻湿原に関係する節と15編の各節には、見出し直下に `<!-- meta: site=…; topic=…; freshness=…; verified=…; sources=… -->` を置いています。
 

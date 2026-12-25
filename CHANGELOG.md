@@ -1,6 +1,6 @@
 # 変更の記録
 
-詳しい設計と判断は `docs/21_stage2_design.md`（Stage 2）と `docs/superpowers/specs/`・`docs/superpowers/plans/`。
+詳しい設計と判断は `docs/21_stage2_design.md`（Stage 2）と `docs/superpowers/specs/`。
 
 ## 2026-11-03 計画79 出発地・到着地の場所検索（21編 §21.65）
 
@@ -149,7 +149,7 @@
 - 問いに直接答える文・根拠のある事実・プランの軸に、1返答で最大3か所の印。日本語60字／英語120字まで。駐車場は台数を拾い、事実に印があれば答えの文には付けない。最初の文が未確認・明記なしなら印なし、途中の不確かな文・注意・後置き・聞き取りの問いにも付けない。※の注記の手前で切り、閉じた括弧を含め、開いたままの括弧の手前で切る
 - やわらかい山吹のマーカー（`<mark>`）1種。下線・太字・文字色の変更はせず、ダークにも対応（コントラストはライト10.98:1・ダーク7.30:1）
 - 最終本文からコードで抽出。`done.highlights` と保存 meta の `highlights`・`highlight_count`、`/plan` は保存 meta と同じ `reply_highlights` でその場に印。`Highlight` は schemas の依存の規則に合わせて chat と plan に定義。画面は文字列で探し、完了後・再読込で表示
-- backend 全体 5,176 passed（抽出 `tests/test_highlights.py` 155件）、frontend 全体956 passed（`highlights.test.tsx` 29件）・tsc・build 成功。問答の台本10本33ターン×1回は全て合格（`eval/results/dialogue-p51-qa.md`、予備評価）。最初の実走の5点（駐車台数・開いた括弧・未確認の答え・「〜ある？」・営業時間の範囲）は修正済み。本文は変えない（表示だけ）
+- backend 全体 5,176 passed（抽出 `tests/test_highlights.py` 155件）、frontend 全体956 passed（`highlights.test.tsx` 29件）・tsc・build 成功。問答の台本10本33ターン×1回は全て合格（`dialogue-p51-qa.md`、予備評価）。最初の実走の5点（駐車台数・開いた括弧・未確認の答え・「〜ある？」・営業時間の範囲）は修正済み。本文は変えない（表示だけ）
 - 作業ツリーから作った別の p51 コンテナで390×844の実機確認、画像10点を `docs/images/plan51/` に配置。丸池様は答えの文1つ、あぽん西浜は日英とも営業時間・大人料金・小学生料金の3つ、プランはテーマの文1つに印。祓川ヒュッテは資料に「明記はありません」と答えるため印なし（正しい振る舞い）。再読込でも同じ印
 
 ## 2026-10-27 計画50 音声入力（21編 §21.45）
@@ -485,7 +485,7 @@
 
 ## 2026-10-18 実地実験に向けた変更（21編 §21）
 
-設計書 `docs/superpowers/specs/2026-10-17-field-experiment-design.md`、計画 `docs/superpowers/plans/2026-10-17-00-index.md` の6つ。
+設計書 `docs/superpowers/specs/2026-10-17-field-experiment-design.md`。
 
 - **保存**（計画1、§21.1）：PostgreSQL（SQLAlchemy・Alembic）に利用者・セッション・会話・発話・プランの snapshot・
   嗜好・登録したプラン・操作の記録（`events`）を保存する。`/chat` は `{conversation_id, message}` だけを受け、履歴と状態は
