@@ -267,7 +267,7 @@ E1 0.893 / E4b 3/4 / ungrounded 3件 / 平均3.68s からの改善幅がその�
 Qwen3.8 は **thinking が既定で ON**。backend はリクエストごとに `chat_template_kwargs.enable_thinking=false` を送る（`LLM_ENABLE_THINKING`、既定 false）。理由：
 
 - **thinking ON では空応答が出た。**推論トークンが `llm_max_tokens`（1536）を使い切り、本文が空のまま終わった（64問中2問、うち1問は安全の質問）。
-- **thinking OFF の方が速く、正解も多かった**（64問、15編を含む構成で 46→50問、平均37秒→25秒。`eval/results/2026-09-23-qwen38.md`）。§6 の Stage 1 の知見（thinking は接地の精度を上げない）とも一致する。
+- **thinking OFF の方が速く、正解も多かった**（64問、15編を含む構成で 46→50問、平均37秒→25秒。`2026-09-23-qwen38.md`）。§6 の Stage 1 の知見（thinking は接地の精度を上げない）とも一致する。
 - それでも空応答になった場合は、`EMPTY_ANSWER` の定型文を返す（無言で会話が止まらないようにする）。
 
 サンプリングは、温度だけ接地優先の 0.2 を維持し、`top_p=0.8`・`top_k=20` はモデルカードの非thinking推奨値に合わせた。カード推奨の `presence_penalty=1.5` は「言語混在」の副作用が記載されているため既定0（`LLM_PRESENCE_PENALTY` で変更可）。
@@ -292,7 +292,7 @@ Qwen3.8 は **thinking が既定で ON**。backend はリクエストごとに `
 
 - 条件: 統合後の develop（9/23 版＋R12）、検索インデックスは同一、backend 設定は同一（温度0.2、`enable_thinking=false`）。vLLM は 30B-A3B が §1〜§7 の構成（`--tool-call-parser hermes`、gpu 0.90）、27B が §8.1 の構成
 - 回数: 各モデル2回（27B の1回は同日朝の `2026-10-09-integrated-*`）。速度は 30B-A3B 348問・27B 174問の全質問から算出
-- 結果ファイル: `eval/results/cmp-*.md`、生ログは `eval/e2e_results/`（git 管理外）
+- 結果ファイル: `cmp-*.md`、生ログは `eval/e2e_results/`（git 管理外）
 
 ### 精度（64問、獅子ヶ鼻湿原の質問集）
 

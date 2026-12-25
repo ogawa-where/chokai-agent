@@ -61,7 +61,7 @@ class Settings(BaseSettings):
     knowledge_dir: Path = _REPO_ROOT / "chokai_knowledge"
     cache_dir: Path = _BACKEND_DIR / ".cache"
     # RAG対象は01〜12編と15編（要件D3。13・14編とREADMEは対象外）。15編（獅子ヶ鼻湿原フィールドガイド）は
-    # 2026-10-12 に追加: 64問 46→52・46問は退行なし（eval/results/2026-10-12-k-*）
+    # 2026-10-12 に追加: 64問 46→52・46問は退行なし（2026-10-12-k-*）
     corpus_file_pattern: str = r"^(0[1-9]|1[0-2]|15)_.*\.md$"
 
     # --- モデル（02R §1 の採用構成。アダプタ層の背後で差し替え可能に保つ） ---
