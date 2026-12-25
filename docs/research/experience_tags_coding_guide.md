@@ -1,6 +1,6 @@
 # 体験価値タグのコーディング手引き（第3版）
 
-対象は76活動×6次元＝456判断。現在のJSONは規則とLLMによる下書きで、人の確認は未実施です。定義の正本は [設計書 §1・§3](../superpowers/specs/2026-10-25-experience-based-design.md)、形式は [計画32「データの形」](../superpowers/plans/2026-10-26-32-experience-values.md) です。
+対象は76活動×6次元＝456判断。現在のJSONは規則とLLMによる下書きで、人の確認は未実施です。定義の正本は [設計書 §1・§3](../superpowers/specs/2026-10-25-experience-based-design.md)、形式は `chokai_knowledge/data/experience_tags.json` です。
 
 | 次元 | 定義 |
 | --- | --- |
