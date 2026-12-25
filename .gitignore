@@ -25,6 +25,11 @@ frontend/playwright-report/
 # E2E評価の生成物（レポートに要約を残す）
 eval/e2e_results/
 
+# 評価の出力（実行すれば作り直せる。追跡しない）
+eval/results/
+eval/stage2/results/
+eval/live_qa/round*.jsonl
+
 # vLLM実行環境とログ
 llm/.venv-vllm/
 llm/*.log

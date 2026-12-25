@@ -4,7 +4,7 @@
 
 ## 獅子ヶ鼻湿原の64問（`shishigahana_qa.jsonl`・`shishigahana_eval.py`）
 
-1行1問。正解の根拠は主に15編（獅子ヶ鼻湿原フィールドガイド）。作り方は `chokai_knowledge/HANDOVER_ナレッジ整備計画.md` T5、動かし方は `shishigahana_eval.py` の先頭。結果は `results/<run>.md`。
+1行1問。正解の根拠は主に15編（獅子ヶ鼻湿原フィールドガイド）。動かし方は `shishigahana_eval.py` の先頭。結果は `results/<run>.md`。
 
 | 項目 | 意味 |
 | --- | --- |
