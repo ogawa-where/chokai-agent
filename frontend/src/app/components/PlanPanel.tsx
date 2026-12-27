@@ -1,6 +1,6 @@
 import { hasLunchDetail } from "../lib/plan";
 // 行程の題はゴシック、操作は輪郭で示す。
-// プランのパネル（18編 §4.1・§4.2、21編 §8）。
+// プランのパネル（21編 §8）。
 //
 // - PlanPanel: パソコン（幅1024px以上）の右側のパネル。上に地図、下に枠ごとのカード。
 // - PlanOverlay: スマホのシート表示（常設の地図と時間軸）。
@@ -10,7 +10,7 @@ import { hasLunchDetail } from "../lib/plan";
 // 注意・理由はサーバの文をそのまま出す。変化の帯と undo の操作は表示しない。
 // 操作はすべて onAction（POST /plan）に渡す。会話（/chat）には送らない。
 //
-// 登録とマイプラン（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §5.1）:
+// 登録とマイプラン（spec docs/design/field-experiment-design.md §5.1）:
 // - onSave / saveState: 「このプランを登録」（status ok で snapshot_id が分かるときだけ）。
 //   押した後は「登録しました」／同じ内容なら「登録済みです」をその場に出す（止めない）。
 // ルート検索: snapshot の出発地・到着地から自動表示する。RouteControls で地点を変更する。
@@ -245,7 +245,7 @@ function DismissedList({
 }
 
 /**
- * 別の日の相談を新しい会話で始める勧め（設計書 2026-10-17 §5.3）。パネル・オーバーレイの行程と、
+ * 別の日の相談を新しい会話で始める勧め（設計書 field-experiment-design §5.3）。パネル・オーバーレイの行程と、
  * チャット側のプランの塊（スマホはここでしか見えない）の両方に出す。
  */
 export function NewConversationSuggest({ controls }: { controls: PlanControls }) {

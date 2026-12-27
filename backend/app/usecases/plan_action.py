@@ -1,4 +1,4 @@
-"""/plan（apply_plan_action）と元に戻す（usecases層。設計書 2026-10-17 §4.3・2026-10-20 計画11）。
+"""/plan（apply_plan_action）と元に戻す（usecases層。設計書 field-experiment-design §4.3・2026-10-20 計画11）。
 
 合成した最新状態に操作（チップ・条件の変更・編集・undo）を適用して組み直し、snapshot（trigger="plan"／"undo"）と
 会話に残す 1 行（plan_note）・返信を書く。LLM・天気を待つ組み立てを先に済ませ、保存は最後に 1 つのトランザクションで行う。
@@ -70,7 +70,7 @@ logger = logging.getLogger(__name__)
 def plan_note_text(change_note: str | None, lang: str = "ja") -> str | None:
     """/plan 成功時に会話へ残す1行。変化の文が None・空白だけなら残さない（None）。フロントの表示と同じ文面。
 
-    lang は書く時の利用者の言語（保存した文は後で言語を切り替えても変わらない。設計書 2026-10-17 §7）。
+    lang は書く時の利用者の言語（保存した文は後で言語を切り替えても変わらない。設計書 field-experiment-design §7）。
     """
     note = (change_note or "").strip()
     return t("note.plan_updated", lang, note=note) if note else None

@@ -84,7 +84,7 @@ async def execute_calls(deps: GraphDeps, state: TurnState, config: RunnableConfi
         for idx, call in batch.calls:
             if planning and call["name"] in SEARCH_TOOL_NAMES:
                 # plan_day と同時・以後の検索は、事実を聞かれたときの search・grep を
-                # POST_PLAN_SEARCH_MAX 回まで（21編 §17・設計書 2026-10-17 §5.3）。超えた分は実行せず
+                # POST_PLAN_SEARCH_MAX 回まで（21編 §17・設計書 field-experiment-design §5.3）。超えた分は実行せず
                 # POST_PLAN_INSTRUCTION を返す（書くことを明示する）
                 # 質問のターン（plan_day が turn.question を立てた）も事実の問いとして検索を許す
                 if not (settings.allow_search_after_plan and (fact or getattr(ctx.plan_turn, "question", False))):

@@ -1,4 +1,4 @@
-"""Repos の in-memory 実装（テスト・DB なしの起動用。docs/superpowers/specs/2026-10-17-field-experiment-design.md §4.2）。
+"""Repos の in-memory 実装（テスト・DB なしの起動用。docs/design/field-experiment-design.md §4.2）。
 
 dict と連番で持つ。プロセスを閉じると消える。期限切れの判定はここではしない（セッションは持つだけ）。
 PgRepos と同じく、login_id の重複と削除していない登録の内容（ハッシュ）の重複は ValueError、返す dict（meta・payload・state・action）は毎回の複製。

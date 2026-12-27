@@ -1,4 +1,4 @@
-"""routers 層の共通の依存（docs/superpowers/specs/2026-10-17-field-experiment-design.md §3.1）。
+"""routers 層の共通の依存（docs/design/field-experiment-design.md §3.1）。
 
 core 層は fastapi を import できないので、ログイン中の利用者を引く FastAPI 依存はここに置く。
 routers は crud を直接 import しないので、行の型は usecases.accounts 経由で参照する。

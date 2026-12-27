@@ -1,4 +1,4 @@
-// 画面の切り替え（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §3.3）。
+// 画面の切り替え（spec docs/design/field-experiment-design.md §3.3）。
 //
 // ルーターのライブラリは入れない。window.location.pathname を正とし、navigate は
 // history.pushState（replace: true なら replaceState）、戻る・進むは popstate で拾う。

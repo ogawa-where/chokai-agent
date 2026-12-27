@@ -1,4 +1,4 @@
-"""1 まとまりで成功か失敗かであるべき保存が、途中で失敗したら何も残さないことを確かめる（MemoryRepos。docs/25 D-1）。
+"""1 まとまりで成功か失敗かであるべき保存が、途中で失敗したら何も残さないことを確かめる（MemoryRepos）。
 
 Repos.transaction() を使う箇所：/plan の保存（snapshot・嗜好・会話の行・返信・touch）、登録（利用者・役割・セッション）、
 登録プランの復元＋題、会話の復元＋題。Pg 側の契約は tests/repo_contract.py（transaction_*）。

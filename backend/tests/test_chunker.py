@@ -1,4 +1,4 @@
-"""C4 チャンク分割の移植検証（spike/chunker.py 相当）。"""
+"""C4 チャンク分割の移植検証（比較実験のチャンカー相当）。"""
 from __future__ import annotations
 
 import re
@@ -12,10 +12,10 @@ def test_corpus_is_01_to_12_and_15(store):
     assert not any(d.startswith(("13_", "14_", "README")) for d in docs)
 
 
-def test_chunk_count_matches_spike(store):
+def test_chunk_count_matches_baseline(store):
     """チャンク数がコーパスの変更なしに変わっていないこと（チャンカーの退行検知）。
 
-    02R §1 の spike 実測は 1,419チャンク・平均629字。2026-09-23 のナレッジ整備
+    02R §1 の比較実験の実測は 1,419チャンク・平均629字。2026-09-23 のナレッジ整備
     （節の分割・meta 注記・行内出典ID）で 1,460 になった。
     2026-10-12 に04・08編へ獅子ヶ鼻湿原の設備を足して 1,462（01〜12編）、15編を検索対象に
     加えて 1,534。同日の随時情報の更新（0eaabf9）で 1,538、編どうしの食い違いの解消

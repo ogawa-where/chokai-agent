@@ -6,7 +6,7 @@
   「◯◯は外して」                                avoid=true（confirmed）
   チップ「◯◯を中心に」（好みを同じ地域で組めない日） ◯◯に v=+2, w=W_CHIP、ほかの好みを1段下げる
                                                 （mean を FOCUS_LOWERED に。好みの数え方 LIKED_MIN を下回る）
-変化の1行は状態の差分からコードが作る（LLM は作らない：17編 §3.5）。
+変化の1行は状態の差分からコードが作る（LLM は作らない）。
 """
 from __future__ import annotations
 
@@ -580,7 +580,7 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
     """操作を状態に当てる（元の state は変えない）。種類ごとのハンドラ（上）へ振り分ける。
 
     current_area / current_slots は、操作の前の状態で組んだプランの地域と枠（固定・ほかの地域で に使う）。
-    lang は変化の1行・エラーの文の言語だけ（状態の変え方は変えない。設計書 2026-10-17 §7）。
+    lang は変化の1行・エラーの文の言語だけ（状態の変え方は変えない。設計書 field-experiment-design §7）。
     """
     st = state.model_copy(deep=True)
     handler = _HANDLERS.get(action.kind)
@@ -637,7 +637,7 @@ def _set_visit_date(st: PlanState, res: ActionResult, value, today: Date, lang: 
     st.excluded_areas = []
     res.change_note = t("change.date", lang, date=md_label(d, lang))
     if changed:
-        # 設計書 2026-10-17 §5.3：日付が変わったら固定は前の日のもの。外し、出発時刻の聞き返しも新しい日でやり直す
+        # 設計書 field-experiment-design §5.3：日付が変わったら固定は前の日のもの。外し、出発時刻の聞き返しも新しい日でやり直す
         had_pins = bool(st.pinned)
         st.pinned = {}
         st.prompted_time = False
@@ -733,7 +733,7 @@ def set_condition(st: PlanState, res: ActionResult, key: str, value, today: Date
 
 
 def day_end_of(d: Date | None) -> int:
-    """その日の終わりの上限＝17:00 と日の入りの早い方（日付が未定なら 17:00）。設計書 2026-10-17 §5.2。"""
+    """その日の終わりの上限＝17:00 と日の入りの早い方（日付が未定なら 17:00）。設計書 field-experiment-design §5.2。"""
     return DAY_END_MAX if d is None else min(DAY_END_MAX, sun_times(d).sunset)
 
 

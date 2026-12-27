@@ -1,4 +1,4 @@
-// プランの登録と登録したプラン（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §5.1・
+// プランの登録と登録したプラン（spec docs/design/field-experiment-design.md §5.1・
 // 計画3 Task 3）のテスト。
 // 器: backend の計画エンジンで作った本物の応答（test/fixtures/plan_ok.json）。
 // Leaflet は jsdom で動かないので、地図は何もしない偽物に差し替える。

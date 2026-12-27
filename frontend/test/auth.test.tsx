@@ -1,5 +1,5 @@
 import { getChatSend } from "./helpers/chat";
-// 認証クライアントと登録・ログイン画面のテスト（spec 2026-10-17-field-experiment-design.md §3.1）。
+// 認証クライアントと登録・ログイン画面のテスト（spec docs/design/field-experiment-design.md §3.1）。
 // fetch は chat-stream.test.ts と同じく vi.stubGlobal で差し替え、呼んだ回数・送った中身・
 // 画面に出た文言を確かめる。
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";

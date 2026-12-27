@@ -1,4 +1,4 @@
-// 登録・ログインの API クライアント（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §3.1）。
+// 登録・ログインの API クライアント（spec docs/design/field-experiment-design.md §3.1）。
 //
 // 管理者は呼び名とパスワードでログインする。セッションは
 // サーバが HttpOnly Cookie に入れるので、ここでは全 fetch に credentials: "include" を付ける

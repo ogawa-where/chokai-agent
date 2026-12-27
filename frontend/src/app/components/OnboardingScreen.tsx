@@ -1,5 +1,5 @@
 // 入力は12px、主ボタンは丸く揃える。
-// 関心のオンボーディング（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §3.2）。
+// 関心のオンボーディング（spec docs/design/field-experiment-design.md §3.2）。
 //
 // 登録直後に1回だけ出す画面。関心8種のチップをいくつでも選び、「はじめる」で
 // PUT /auth/interests に送る（サーバはチップの観測として inferred で保存する）。

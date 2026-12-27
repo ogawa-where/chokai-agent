@@ -1,4 +1,4 @@
-"""コードが組んだプランの説明文（chat_plan_text）。LLM にはプランの説明を書かせない（17編 §3.5）。"""
+"""コードが組んだプランの説明文（chat_plan_text）。LLM にはプランの説明を書かせない。"""
 from __future__ import annotations
 
 import logging

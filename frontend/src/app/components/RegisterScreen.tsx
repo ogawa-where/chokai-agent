@@ -1,5 +1,5 @@
 // 入力は12px、主ボタンは丸く揃える。
-// 新規登録の画面（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §3.1・§3.3）。
+// 新規登録の画面（spec docs/design/field-experiment-design.md §3.1・§3.3）。
 //
 // ユーザー名（1〜40文字。前後の空白は除く）だけを入れる。氏名・連絡先の欄は作らない。
 // 送信中はボタンを無効にし、2回押しても2ユーザー作らない（計画2 Review Focus 5）。

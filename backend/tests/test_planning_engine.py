@@ -294,7 +294,7 @@ def test_verify_accepts_a_correct_item():
 
 @pytest.fixture
 def client(monkeypatch):
-    """ログイン済みのクライアント（/plan はログイン必須：設計書 2026-10-17 §4.3）。気象と現在時刻は固定。"""
+    """ログイン済みのクライアント（/plan はログイン必須：設計書 field-experiment-design §4.3）。気象と現在時刻は固定。"""
     import app.routers.plan as plan_router
     from app.core.startup import set_repos
     from app.crud.repos_memory import MemoryRepos

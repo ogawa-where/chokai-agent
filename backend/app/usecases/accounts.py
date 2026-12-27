@@ -1,4 +1,4 @@
-"""登録・ログイン・セッション（usecases層。docs/superpowers/specs/2026-10-17-field-experiment-design.md §3.1）。
+"""登録・ログイン・セッション（usecases層。docs/design/field-experiment-design.md §3.1）。
 
 呼び名の照合キーで登録・ログインする。旧ランダム ID も引き続き照合する。
 セッションは7日間有効で、ログアウトで無効化する。
@@ -201,7 +201,7 @@ async def token_is_admin(repos: Repos, user: UserRow, token: str) -> bool:
 
 
 async def set_lang(repos: Repos, user_id: int, lang: str) -> None:
-    """利用者の言語（ja / en）を変える（設計書 2026-10-17 §7）。値の妥当性は routers の入力で検査済み。
+    """利用者の言語（ja / en）を変える（設計書 field-experiment-design §7）。値の妥当性は routers の入力で検査済み。
 
     以後のプラン・注記・見出し・道順の誤り・登録名がこの言語になる。LLM の答えは発話の言語のまま。
     """

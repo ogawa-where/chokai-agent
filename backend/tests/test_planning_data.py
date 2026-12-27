@@ -362,7 +362,7 @@ def test_data_freshness_is_logged_at_startup(caplog):
     assert "ACT-0904" in text and "年の期間の終わり 2026-10-31" in text
 
 
-# --- 判定規則と確認先の英訳（計画6 Task 1。設計書 2026-10-17 §7.1／Review Focus 2） ---
+# --- 判定規則と確認先の英訳（計画6 Task 1。設計書 field-experiment-design §7.1／Review Focus 2） ---
 
 
 def _outside_parens(t: str) -> str:
