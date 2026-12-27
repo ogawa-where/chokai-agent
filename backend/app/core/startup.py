@@ -6,7 +6,7 @@ KnowledgeStore・activity_store と crud の Repos（と db.get_repos）を impo
 
 - 検索ナレッジ: init_knowledge_store / get_knowledge_store（usecases 層のツールが使う）
 - 計画データ: init_planning_data / data_freshness
-- 永続化（docs/superpowers/specs/2026-10-17-field-experiment-design.md §4.2・§4.4）:
+- 永続化（docs/design/field-experiment-design.md §4.2・§4.4）:
   init_db で alembic 移行してから Repos を1つ作り、get_repos() で配る（テストは set_repos で差し替え）。
 FastAPI の lifespan は app/main.py にある（core 層は fastapi を知らない）。
 """

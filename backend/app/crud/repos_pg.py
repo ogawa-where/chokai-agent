@@ -1,4 +1,4 @@
-"""Repos の PostgreSQL 実装（crud層。docs/superpowers/specs/2026-10-17-field-experiment-design.md §4.2）。
+"""Repos の PostgreSQL 実装（crud層。docs/design/field-experiment-design.md §4.2）。
 
 1メソッド1トランザクション（async_sessionmaker.begin()）。行は repos.py の dataclass で返す
 （ORM の物はこの層の外に出さない）。時刻の既定はサーバの now()。振る舞いは MemoryRepos と同じで、

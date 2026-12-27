@@ -1,4 +1,4 @@
-"""登録・ログイン・セッション（docs/superpowers/specs/2026-10-17-field-experiment-design.md §3.1）。
+"""登録・ログイン・セッション（docs/design/field-experiment-design.md §3.1）。
 
 DB は使わない：MemoryRepos を set_repos で差す。TestClient をコンテキストマネージャで使わない＝lifespan
 （DB 移行・インデックス構築）を走らせない（tests/test_api.py と同じ）。

@@ -1,4 +1,4 @@
-"""会話の入出力（schemas層。docs/superpowers/specs/2026-10-17-field-experiment-design.md §4.3）。
+"""会話の入出力（schemas層。docs/design/field-experiment-design.md §4.3）。
 
 依存の終点（app.* を import しない）。プランの payload は保存した JSON（PlanPayload の dump）をそのまま返す。
 """

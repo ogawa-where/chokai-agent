@@ -1,4 +1,4 @@
-"""状態の分割と合成（usecases層。docs/superpowers/specs/2026-10-17-field-experiment-design.md §4.3）。
+"""状態の分割と合成（usecases層。docs/design/field-experiment-design.md §4.3）。
 
 PlanState を項目単位で2か所に分けて置く。
   preferences（ユーザー、会話をまたぐ）: interests、dismissed のうち理由が「行ったことがある」（visited）のもの、

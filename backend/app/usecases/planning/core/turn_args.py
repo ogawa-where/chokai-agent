@@ -190,7 +190,7 @@ class PlanTurn:
     user_text: str = ""  # 最新の利用者の発話（evidence の照合先）
     now: datetime | None = None  # テスト用。None なら現在時刻（JST）
     weather: WeatherContext | None = None  # テスト用。None なら気象庁（キャッシュつき）
-    # コードが書く文（プラン・注記・本文）の言語（users.lang。設計書 2026-10-17 §7.1）。LLM の答えは発話の言語
+    # コードが書く文（プラン・注記・本文）の言語（users.lang。設計書 field-experiment-design §7.1）。LLM の答えは発話の言語
     lang: str = "ja"
     intake_question: bool = False  # 聞き取りを保ったまま情報の質問に答える
     intake_reading: bool = False
@@ -237,7 +237,7 @@ class Applied:
     warnings: list[str] = field(default_factory=list)
     # 未解決の語句の案内（警告とは別。設計書 2026-10-18 §4.6）
     hints: list[str] = field(default_factory=list)
-    # 条件・嗜好・時刻・日付のどれかが変わったか（設計書 2026-10-17 §5.3：変わらなければ質問のターン）
+    # 条件・嗜好・時刻・日付のどれかが変わったか（設計書 field-experiment-design §5.3：変わらなければ質問のターン）
     changed: bool = False
 
 

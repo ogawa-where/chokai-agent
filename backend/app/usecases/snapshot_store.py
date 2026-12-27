@@ -1,4 +1,4 @@
-"""snapshot（プランの履歴）の読み書きと、前後の差から作る events（usecases層。設計書 2026-10-17 §4.3）。
+"""snapshot（プランの履歴）の読み書きと、前後の差から作る events（usecases層。設計書 field-experiment-design §4.3）。
 
 読む側：最新の payload・会話の今の状態（最新 snapshot の state を土台に嗜好を上書き）・「元に戻す」の行き先（previous_state）。
 書く側：save_snapshot が proposal_no・can_undo などを求めて snapshot と嗜好を書き、その差から events を作る。

@@ -175,7 +175,7 @@ class PlanContext:
 
     @property
     def start(self) -> int:
-        """組み始める時刻＝出発時刻（未指定は9:00）・今（今日の計画）の遅い方（設計書 2026-10-17 §5.2）。"""
+        """組み始める時刻＝出発時刻（未指定は9:00）・今（今日の計画）の遅い方（設計書 field-experiment-design §5.2）。"""
         start = DAY_START if self.start_time is None else self.start_time
         # Less than 30 minutes in the past is accepted as rounding; older stated times are queried by engine.
         return max(EARLIEST_START, start, 0 if self.earliest is None else self.earliest)

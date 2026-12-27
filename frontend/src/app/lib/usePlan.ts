@@ -1,7 +1,7 @@
 // 今のプラン（21編 §6.6・§7.2）。
 //
 // プランの状態はサーバが会話のスナップショットとして持つ（spec
-// docs/superpowers/specs/2026-10-17-field-experiment-design.md §4）。操作（チップ・外す・
+// docs/design/field-experiment-design.md §4）。操作（チップ・外す・
 // 固定・前提の変更）は会話の id を添えて POST /plan へ送り、返ってきたプランを出す。
 import { useCallback, useEffect, useRef, useState } from "react";
 

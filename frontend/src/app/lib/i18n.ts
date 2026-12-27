@@ -1,4 +1,4 @@
-// 画面の固定の文の辞書（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §7・計画6 Task 5）。
+// 画面の固定の文の辞書（spec docs/design/field-experiment-design.md §7・計画6 Task 5）。
 //
 // §7（F）: 国際学会の参加者が英語で使えるよう、画面の枠組み（見出し・ボタン・注記・エラーの1行）を
 // ja/en の2つで持つ。サーバが作る文（プランの注意・理由・チップ・変化の1行・エラー）は組んだときの

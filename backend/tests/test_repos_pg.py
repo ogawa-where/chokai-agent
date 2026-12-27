@@ -1,4 +1,4 @@
-"""PgRepos の往復テスト（docs/superpowers/specs/2026-10-17-field-experiment-design.md §4.2）。
+"""PgRepos の往復テスト（docs/design/field-experiment-design.md §4.2）。
 
 tests/repo_contract.py の同じ関数を PostgreSQL で流す。DATABASE_URL_TEST が無いか接続できなければ skip
 （tests/conftest.py）。各テストは1トランザクションで巻き戻す。

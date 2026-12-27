@@ -1,4 +1,4 @@
-"""Repos の契約テスト（docs/superpowers/specs/2026-10-17-field-experiment-design.md §4.2）。
+"""Repos の契約テスト（docs/design/field-experiment-design.md §4.2）。
 
 MemoryRepos（tests/test_repos_memory.py）と PgRepos（tests/test_repos_pg.py）の両方から同じ関数を呼び、
 2つの実装が同じ振る舞いをすることを確かめる。各関数は空の Repos を受け取る。

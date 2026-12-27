@@ -198,7 +198,7 @@ def test_dismissed_items_are_newest_first(data):
 
 
 def test_plan_api_returns_dismissed_items_and_accepts_restore(data, monkeypatch):
-    """/plan は {conversation_id, action}（設計書 2026-10-17 §4.3）。状態は会話の最新 snapshot から読む。"""
+    """/plan は {conversation_id, action}（設計書 field-experiment-design §4.3）。状態は会話の最新 snapshot から読む。"""
     from app.core.settings import get_settings
     monkeypatch.setattr(get_settings(), "intake_questions", False)
     from fastapi.testclient import TestClient
@@ -237,7 +237,7 @@ def test_plan_api_returns_dismissed_items_and_accepts_restore(data, monkeypatch)
         set_repos(None)
 
 
-# --- 日付変更で固定を外す（設計書 2026-10-17 §5.3）-------------------------------
+# --- 日付変更で固定を外す（設計書 field-experiment-design §5.3）-------------------------------
 
 
 def test_date_change_clears_pins_and_drops_the_activity():

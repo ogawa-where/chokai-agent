@@ -1,4 +1,4 @@
-"""英語のプラン（計画6 Task 2。設計書 2026-10-17-field-experiment-design.md §7）:
+"""英語のプラン（計画6 Task 2。設計書 docs/design/field-experiment-design.md §7）:
 判定の文・確認先を lang="en" で英語にする（text_en・label_en）。
 
 - 英訳の無い規則は日本語のまま出て、空文字や "None" にならない（Review Focus 3）

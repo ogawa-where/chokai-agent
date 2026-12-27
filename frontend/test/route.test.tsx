@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-// ルート検索の画面（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §6.3、計画5 Task 4）。
+// ルート検索の画面（spec docs/design/field-experiment-design.md §6.3、計画5 Task 4）。
 // - lib/route.ts: postRoute の本文、getOrigins、getCurrentPosition が null になる場合（Review Focus 4）
 // - PlanPanel の「ルートを出す」: 現在地が使えなければタップに切り替える／道なりの線と区間ラベル／
 //   取れなければ直線のまま注記／道の駅の既定は先頭
