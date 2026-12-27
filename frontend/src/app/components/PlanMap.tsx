@@ -1,4 +1,4 @@
-// プランの地図（18編 §4.3・21編 §8.4 段階1）。
+// プランの地図（21編 §8.4 段階1）。
 //
 // Leaflet 1.9.4 を useEffect で直接使う薄い部品（react-leaflet 5 は React 19 が必要）。
 // PlanPanel から React.lazy で読み込み、会話だけの利用者には Leaflet を読ませない。

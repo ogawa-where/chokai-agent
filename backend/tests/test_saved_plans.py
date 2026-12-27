@@ -1,4 +1,4 @@
-"""「元に戻す」をサーバの記録（snapshot）で動かす（docs/superpowers/specs/2026-10-17-field-experiment-design.md §4.3）。
+"""「元に戻す」をサーバの記録（snapshot）で動かす（docs/design/field-experiment-design.md §4.3）。
 
 undo は PlanAction.kind="undo"。会話の snapshot 列の「1つ前」の state から組み直し、新しい snapshot
 （trigger="undo", undo_of=戻す前の最新）を書く。trigger="undo" の行は「1つ前」の数え上げで飛ばす

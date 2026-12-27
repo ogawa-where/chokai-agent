@@ -5,13 +5,13 @@
   interest_tags.json    関心タグ          gate_rules.json   判定規則（定型文つき）
   access_services.json  車なしの二次交通  check_links.json  確認先の公式 URL
   notices.json          随時情報（クマ）  facilities.json   設備（休止中の施設）
-  route_origins.json    ルート検索の出発点の候補（道の駅・主な施設。設計書 2026-10-17 §6.3）
+  route_origins.json    ルート検索の出発点の候補（道の駅・主な施設。設計書 field-experiment-design §6.3）
 
 検査（違反があれば DataIntegrityError。起動させない：12編 3.11「警告文の省略を許さない」）:
   - 体験が参照する規則 ID がすべて gate_rules.json にあり、定型文（what・do）を持つ
   - 体験が参照する場所がすべて site_geo.json にあり、座標・地域・標高帯・市町村を持つ
   - 規則・交通が参照する確認先・場所が存在する／全体験に関心タグがある
-  - 規則の英訳（text_en。設計書 2026-10-17 §7.1）：what・do が空でない、why は原文に理由がある規則だけ。
+  - 規則の英訳（text_en。設計書 field-experiment-design §7.1）：what・do が空でない、why は原文に理由がある規則だけ。
     原文の数（14時・2,236m・11〜12月・100万円…）が英訳のどこかに、認めた書き方で全部ある（en_number_gaps）。
     text_en の無い規則は検査しない（英語の画面でも日本語のまま出す）
   - 出発点の候補：名前が空でない・site_id が site_geo.json にある（点はそこから引く）・
@@ -212,7 +212,7 @@ def _level_int(s: str | None, prefix: str, default: int) -> int:
         return default
 
 
-# --- 規則の英訳の検査（設計書 2026-10-17 §7.1。chokai_knowledge/tools/validate_data.py もこれを使う） ---
+# --- 規則の英訳の検査（設計書 field-experiment-design §7.1。chokai_knowledge/tools/validate_data.py もこれを使う） ---
 # 原文の数を1つずつ取り出し、英訳（what・do・why の連結）に認めた書き方で現れるかを見る。
 # 書き方の対応（単位）: 時 ↔ 14:00／2 pm、HH:MM ↔ そのまま／5 pm・8 am、月 ↔ 月の名前（October・Oct）、
 # 万 ↔ 1,000,000／1 million、割 ↔ 80%、円 ↔ ¥／yen、m・km・mm・m/s・℃・％ は数のすぐ後に単位、

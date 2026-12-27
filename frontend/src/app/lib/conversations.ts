@@ -1,4 +1,4 @@
-// 会話の読み出し（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §4）。
+// 会話の読み出し（spec docs/design/field-experiment-design.md §4）。
 //
 // 会話とプランはサーバが持つ（Cookie のセッションで本人の会話だけを読む）。
 // 画面は起動時に GET /conversations/latest で最新の会話を読み、発話とプランを並べ直す。

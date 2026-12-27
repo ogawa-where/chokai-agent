@@ -1,6 +1,6 @@
 # 対話のテスト台本（dialogue suite）
 
-設計書 `docs/superpowers/specs/2026-10-19-dialogue-test-suite-design.md`（以下「設計書」）の台本。
+対話テストの台本（元の設計書は公開版に含めない。以下「設計書」はその設計書を指す）。
 
 | ファイル | 中身 | 読む側 |
 | --- | --- | --- |
@@ -8,7 +8,7 @@
 | `cases.jsonl` | L2 実 LLM（118件：ja 69・en 49、safety 8、llm_dependent 70。計画30 の段 `EXP` 7件を含む） | `eval/dialogue_runner.py` |
 | `predicates.py` | 述語の実装（runner と pytest で共有） | — |
 
-期待値は仕様（設計書・21編・設計書 2026-10-17／2026-10-18）から書いた。実装の出力を写していない。
+期待値は仕様（設計書・21編・設計書 field-experiment-design／2026-10-18）から書いた。実装の出力を写していない。
 仕様が黙っているところは参加者が期待する挙動を選び、`why` に「（推定）」と書いた。
 L1 が落ちたら、設計書 §5.3 の分類（(a) システム／(b) ケース／(c) LLM の限界）で扱う。
 
@@ -52,7 +52,7 @@ L1 が落ちたら、設計書 §5.3 の分類（(a) システム／(b) ケー�
 | --- | --- | --- |
 | `status` | `ok`/`need_date`/`need_time`/`day_over` | `payload.status`（run_plan_day） |
 | `date` | ISO か `null`（相対の `+N` も可） | `applied.state.conditions.visit_date.value` |
-| `start`・`end` | int（分）／`null`／`"sunset"` | `applied.state.conditions.start_time/end_time.value`。`"sunset"` は `dates.sun_times(その日).sunset`（その日＝visit_date、無ければ today）と、`min(17:00, 日の入り)` のどちらかに一致すれば合格（設計書 2026-10-17 §5.2 の「17:00 か日の入り」） |
+| `start`・`end` | int（分）／`null`／`"sunset"` | `applied.state.conditions.start_time/end_time.value`。`"sunset"` は `dates.sun_times(その日).sunset`（その日＝visit_date、無ければ today）と、`min(17:00, 日の入り)` のどちらかに一致すれば合格（設計書 field-experiment-design §5.2 の「17:00 か日の入り」） |
 | `dropped` | list[str] | **前方一致**。`[]` は `applied.dropped` が空。`["start_text"]` は「`start_text` で始まる項目が1つ以上ある」。項目が複数あれば全部が前方一致すること（ほかの項目があってもよい） |
 | `hints` | int | `len(applied.hints)` |
 | `warnings` | int | `len(applied.warnings)`（遅すぎる出発の1行） |

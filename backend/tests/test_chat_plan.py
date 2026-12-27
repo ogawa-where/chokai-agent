@@ -1,4 +1,4 @@
-"""/chat の plan イベントとコードが書く説明文（21編 §7.1・§7.4・17編 §3.5）。LLM はフェイク、気象は固定。"""
+"""/chat の plan イベントとコードが書く説明文（21編 §7.1・§7.4）。LLM はフェイク、気象は固定。"""
 from __future__ import annotations
 
 from datetime import date
@@ -352,7 +352,7 @@ def test_text_empty_island_plan_states_the_reasons(data):
     assert named and all(f"「{e.title}" in text or f"「{e.title}」" in text or e.title in text for e in named)
 
 
-# --- 出発時刻の聞き返し（need_time。設計書 2026-10-17 §5.2） ----------------------
+# --- 出発時刻の聞き返し（need_time。設計書 field-experiment-design §5.2） ----------------------
 
 TOMORROW = date(2026, 10, 12)  # NOW は 2026-10-11 10:00
 
@@ -426,7 +426,7 @@ def test_need_time_keeps_the_too_late_start_note_first():
     assert text.endswith("何時ごろ出発しますか？")
 
 
-# --- 計画中の質問・要望・検索回数・新しい相談（設計書 2026-10-17 §5.3） -------------------
+# --- 計画中の質問・要望・検索回数・新しい相談（設計書 field-experiment-design §5.3） -------------------
 
 Q_MSG = "元滝の駐車場は？"
 Q_STEP = {"tool_calls": [{"name": "plan_day", "id": "call_q0", "args": {}}]}

@@ -13,7 +13,7 @@ import { deviceHere } from "./geo";
 // 「data の JSON に type を持つ」形も後方互換で受ける。
 //
 // 会話の履歴とプランの状態はサーバが持つ（spec
-// docs/superpowers/specs/2026-10-17-field-experiment-design.md §4）。送るのは
+// docs/design/field-experiment-design.md §4）。送るのは
 // {conversation_id, message, client_turn_id} で、履歴の切り詰めもサーバが行う。
 import { ApiError, DisplayError, API_BASE, detailMessage, errorCodeOf, safeJson, type ErrorCode } from "./api";
 import { AuthError } from "./auth";
@@ -152,7 +152,7 @@ export interface ErrorPayload {
 export const ERROR_CODE_HEADER = "X-Error-Code";
 
 /**
- * サーバのエラーの文を利用者の言語で（最終レビュー I3・設計書 2026-10-17 §7.1）。
+ * サーバのエラーの文を利用者の言語で（最終レビュー I3・設計書 field-experiment-design §7.1）。
  * 辞書に chat.err.<code> があれば英語はその文。日本語はサーバの文（今までと同じ。上限の字数も入る）を
  * そのまま出し、無いときだけ辞書の文。chat_busy/chat_capacity は両言語とも辞書の文。
  * 知らない code・code が無いときはサーバの文のまま。

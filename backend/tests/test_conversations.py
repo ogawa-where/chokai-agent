@@ -1,4 +1,4 @@
-"""会話・プランの保存と /chat /plan の切替（docs/superpowers/specs/2026-10-17-field-experiment-design.md §4.3）。
+"""会話・プランの保存と /chat /plan の切替（docs/design/field-experiment-design.md §4.3）。
 
 DB は使わない：MemoryRepos を set_repos で差す。TestClient をコンテキストマネージャで使わない＝lifespan
 （DB 移行・インデックス構築）を走らせない。/chat の usecase（stream_chat_turn）は router のモジュールで
@@ -633,7 +633,7 @@ async def test_prepare_turn_ignores_a_snapshot_payload_it_cannot_read(repos):
 
 
 
-# --- 利用者の言語（計画6 Task 4。設計書 2026-10-17 §7） -------------------------------------
+# --- 利用者の言語（計画6 Task 4。設計書 field-experiment-design §7） -------------------------------------
 # users.lang はプラン・注記・見出し・道順の誤り・登録名などコードが書く文の言語。LLM の答えは発話の言語のまま。
 
 import re

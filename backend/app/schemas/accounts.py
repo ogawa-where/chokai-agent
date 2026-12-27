@@ -1,4 +1,4 @@
-"""登録・ログインの入出力（schemas層。docs/superpowers/specs/2026-10-17-field-experiment-design.md §3.1）。
+"""登録・ログインの入出力（schemas層。docs/design/field-experiment-design.md §3.1）。
 
 入力は呼び名。旧クライアントの login_id も受け付ける。
 """
@@ -61,7 +61,7 @@ class MeResponse(BaseModel):
 
 
 class LangRequest(BaseModel):
-    """PUT /auth/lang の本文。コードが書く文（プラン・注記・見出し）の言語（設計書 2026-10-17 §7）。"""
+    """PUT /auth/lang の本文。コードが書く文（プラン・注記・見出し）の言語（設計書 field-experiment-design §7）。"""
 
     model_config = ConfigDict(extra="forbid")
 

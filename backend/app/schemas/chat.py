@@ -34,7 +34,7 @@ class ChatMessage(BaseModel):
 
 
 class ChatRequest(BaseModel):
-    """POST /chat のリクエスト（設計書 2026-10-17 §4.3）。ログイン必須。
+    """POST /chat のリクエスト（設計書 field-experiment-design §4.3）。ログイン必須。
 
     履歴と状態はサーバが会話（conversation_id）から読む。conversation_id が無ければサーバが会話を作り、
     応答ヘッダ `X-Conversation-Id` で返す。
@@ -156,7 +156,7 @@ class ErrorEvent(BaseModel):
     """event: error（04編 §5）。
 
     message は日本語の文（今までどおり）。code は変わらない識別子で、画面は code から利用者の言語の文を選ぶ
-    （無い code は message を出す。最終レビュー I3・設計書 2026-10-17 §7.1）。
+    （無い code は message を出す。最終レビュー I3・設計書 field-experiment-design §7.1）。
     """
 
     message: str

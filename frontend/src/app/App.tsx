@@ -3,7 +3,7 @@
 // Stage 2 で1日プランを足した（docs/21 §8）。
 //
 // 会話とプランの状態はサーバが持つ（spec
-// docs/superpowers/specs/2026-10-17-field-experiment-design.md §4）。ここは今の会話の id
+// docs/design/field-experiment-design.md §4）。ここは今の会話の id
 // だけを持ち、/chat には {conversation_id, message} を送る。id は ChatScreen が復元した
 // 会話か、新しい会話でサーバが返したもの（応答ヘッダ）を onConversation で受け取る。
 //

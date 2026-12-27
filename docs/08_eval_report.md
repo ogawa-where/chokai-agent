@@ -108,4 +108,4 @@ backend/.venv/bin/python eval/e2e_runner.py --run-name <名前>
 | LLM選定 | docs/05_llm.md |
 | 実装 | backend/（テスト107件）、frontend/（テスト90件） |
 | 評価 | eval/（44+2問セット・E2Eランナー・結果は eval/e2e_results/） |
-| 再現ハーネス | spike/（モデル・技術の差し替え検証に継続使用） |
+| 再現ハーネス | 比較実験のスクリプト（公開版には含めない） |

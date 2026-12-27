@@ -1,4 +1,4 @@
-"""状態の分割と合成（docs/superpowers/specs/2026-10-17-field-experiment-design.md §4.3）。
+"""状態の分割と合成（docs/design/field-experiment-design.md §4.3）。
 
 嗜好（interests・「行ったことがある」の dismissed・prompted_avoid）は preferences に、残りは会話の snapshot に。
 読み出しでは snapshot を土台に preferences を上書きする。
