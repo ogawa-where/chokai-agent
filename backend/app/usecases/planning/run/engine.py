@@ -104,7 +104,7 @@ ASK_TIME_NOTE = t("note.ask_time")
 
 
 def _needs_time(state: PlanState, now: datetime) -> bool:
-    """出発時刻を聞くか（設計書 2026-10-17 §5.2：今日・明日で出発が未定なら、聞いてからプランを出す）。
+    """出発時刻を聞くか（設計書 field-experiment-design §5.2：今日・明日で出発が未定なら、聞いてからプランを出す）。
 
     会話で1回だけ（prompted_time）。今日で 9:00 を過ぎていれば「今から」で組み、聞かない。
     """
@@ -129,7 +129,7 @@ DAY_OVER_NOTE_LATE = t("note.day_over_late")
 
 
 def _day_over(state: PlanState, now: datetime, data: PlanningData) -> bool:
-    """組める時間が無い（今日の行程の時間が過ぎた、または出発が遅すぎる。設計書 2026-10-17 §5.2）。"""
+    """組める時間が無い（今日の行程の時間が過ぎた、または出発が遅すぎる。設計書 field-experiment-design §5.2）。"""
     d = state.conditions.visit_date.value
     if d is None or d < now.date():
         return False

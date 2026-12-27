@@ -1,5 +1,5 @@
 // 入力は12px、主ボタンは丸く揃える。
-// ログインの画面（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §3.1・§3.3）。
+// ログインの画面（spec docs/design/field-experiment-design.md §3.1・§3.3）。
 //
 // 呼び名をそのまま送り、照合はサーバで行う。
 import { useRef, useState } from "react";

@@ -89,7 +89,7 @@ MAPS_URL = "https://www.google.com/maps/search/?api=1&query={lat},{lon}"
 def rule_text(rule: Rule, lang: str = "ja") -> tuple[str, str, str]:
     """規則の文 (what, do, why)。lang="en" で英訳（text_en）があれば英語、無ければ日本語のまま（空にしない）。
 
-    設計書 docs/superpowers/specs/2026-10-17-field-experiment-design.md §7（英語対応。英訳の無い規則は日本語のまま）。
+    設計書 docs/design/field-experiment-design.md §7（英語対応。英訳の無い規則は日本語のまま）。
     """
     en = rule.text_en if lang == "en" else None
     if not en:
@@ -127,7 +127,7 @@ def what_text(h: Hit, lang: str = "ja") -> str | None:
 
 
 def do_text(h: Hit, lang: str = "ja") -> str | None:
-    """判定が組み立てた do（h.do_key があれば辞書から lang で、無ければ h.do のまま。設計書 2026-10-17 §7）。"""
+    """判定が組み立てた do（h.do_key があれば辞書から lang で、無ければ h.do のまま。設計書 field-experiment-design §7）。"""
     if h.do_key is None:
         return h.do
     _, rule_do, _ = rule_text(h.rule, lang)
@@ -728,7 +728,7 @@ END_OPTIONS = ("12:00", "13:00", "15:00", "16:00")
 
 
 def time_assumptions(c, today, lang: str = "ja", evening_until: int | None = None) -> list[Assumption]:
-    """前提の1行の「出発」「終了」（設計書 2026-10-17 §5.2）。
+    """前提の1行の「出発」「終了」（設計書 field-experiment-design §5.2）。
 
     出発の既定は 9:00（推定の印。今日なら「今から」）。終了の既定は 17:00 と日の入りの早い方で、
     日の入りで切れるときは「16:58（日の入り）まで」と書く（終了時刻が日の入りで切られたときも同じ）。
@@ -763,7 +763,7 @@ def weather_assumption(w: WeatherSummary, mode: str, lang: str = "ja") -> Assump
     """前提の1行の「天気」（気象庁の予報。8日以上先は「予報はまだ出ていません」：§5.3）。
 
     天気の文（w.text）は気象庁の日本語のデータ。英語では語の表で訳す（i18n.weather_text。知らない語はそのまま。
-    設計書 2026-10-17 §7）。
+    設計書 field-experiment-design §7）。
     """
     if w.available:
         val = f"{weather_text(w.text, lang)}" + (t("val.pop", lang, pop=w.pop) if w.pop is not None else "")
@@ -872,7 +872,7 @@ TIME_MORNING = ("time.morning", 9 * 60)  # 朝から（9時）
 
 
 def time_chips(is_today: bool, lang: str = "ja") -> list[TimeChip]:
-    """出発時刻の候補（need_time。設計書 2026-10-17 §5.2）。先頭は、今日なら「今から」、
+    """出発時刻の候補（need_time。設計書 field-experiment-design §5.2）。先頭は、今日なら「今から」、
     今日でない日（明日）なら「朝から（9時）」（前の晩に聞かれた人の多くは朝に出る）。"""
     if is_today:
         first = TimeChip(id=TIME_NOW_CHIP, label=t("time.now", lang), minutes=None)

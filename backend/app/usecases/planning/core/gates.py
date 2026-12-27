@@ -447,7 +447,7 @@ def service_usable(svc: dict, ctx: PlanContext) -> tuple[bool, list[str]]:
 
 def _svc_hit(svc: dict, act: Activity, site_id: str) -> Hit:
     """車なしで使える交通1件の注意。文は辞書の key と値（render が lang で文にする。データの名前・受付・運賃は
-    日本語のまま。英語では引用符に入れる。設計書 2026-10-17 §7）。what・do・why は同じ日本語の文。"""
+    日本語のまま。英語では引用符に入れる。設計書 field-experiment-design §7）。what・do・why は同じ日本語の文。"""
     b = svc.get("booking") or {}
     parts: list[tuple] = []
     walk = next((w for w in svc.get("walk_access") or [] if w.get("site_id") == site_id), None)
@@ -490,7 +490,7 @@ def _taxi_hit(act: Activity, ctx: PlanContext, taxis: list[dict]) -> Hit:
     fares = tuple(("msg", "fare.item", (("label", ("q", c["label"])), ("amount", f"{c['amount_jpy']:,}")))
                   for c in act.raw.get("additional_costs") or []
                   if "タクシー" in c.get("label", "") and c.get("amount_jpy"))
-    # 文は辞書の key と値（render が lang で文にする。設計書 2026-10-17 §7）。do・why は同じ日本語の文
+    # 文は辞書の key と値（render が lang で文にする。設計書 field-experiment-design §7）。do・why は同じ日本語の文
     do_args = (("phones", ("msgs", phones, "sep.slash")),) if phones else ()
     why_args = (("fares", ("msgs", fares, "sep.clause")),) if fares else ()
     r = T["PLAN-TAXI"]
@@ -955,7 +955,7 @@ def _time_placements(act: Activity, ctx: PlanContext) -> dict[tuple[int, int], l
     """枠の時刻で評価する規則（営業時間・DAY-1/2/3/5・WX-7）。置ける枠が無ければ理由の Hit。
 
     長さ0の枠（今日の過ぎた枠・出発より前・終了より後：ctx.passed）にかかる置き方はしない。
-    枠の時刻は ctx.bounds（出発・終了時刻と今の時刻を織り込んだ境目。設計書 2026-10-17 §5.2）。
+    枠の時刻は ctx.bounds（出発・終了時刻と今の時刻を織り込んだ境目。設計書 field-experiment-design §5.2）。
     """
     R = ctx.data.rules
     if "GATE-DAY-3" in act.rule_ids and ctx.start > ctx.sun.dawn:

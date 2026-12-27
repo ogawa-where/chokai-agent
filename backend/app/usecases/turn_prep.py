@@ -1,4 +1,4 @@
-"""/chat の 1 ターンの前後：準備（会話・履歴・状態）と、プラン・答えの保存（usecases層。設計書 2026-10-17 §4.3）。
+"""/chat の 1 ターンの前後：準備（会話・履歴・状態）と、プラン・答えの保存（usecases層。設計書 field-experiment-design §4.3）。
 
 /chat は {conversation_id, message, client_turn_id?} を受ける。ここで会話の履歴を messages から読み、履歴の切り詰め
 （20往復／6,000字。HISTORY_MAX_TURNS・HISTORY_MAX_CHARS）と同じロールの結合をサーバ側で行う。状態は
@@ -287,7 +287,7 @@ async def record_plan(repos: Repos, prep: TurnPrep, payload: PlanPayload, trigge
 
 
 def same_plan(a: PlanPayload, b: PlanPayload) -> bool:
-    """2つの payload が同じプランか（日付・状態・枠の体験 id・会話側の state。設計書 2026-10-17 §5.3）。
+    """2つの payload が同じプランか（日付・状態・枠の体験 id・会話側の state。設計書 field-experiment-design §5.3）。
 
     別の日を言われて組み直さなかったターン（suggest_new_conversation）の plan イベントは、画面へ
     「新しい相談」を届けるために出すが、プランは変わっていないので snapshot を増やさない（/chat の router）。

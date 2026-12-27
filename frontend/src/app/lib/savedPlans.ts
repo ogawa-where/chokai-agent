@@ -1,4 +1,4 @@
-// プランの登録とマイプラン（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §5.1）。
+// プランの登録とマイプラン（spec docs/design/field-experiment-design.md §5.1）。
 //
 // 「このプランを登録」は会話の snapshot への参照を1行足す（POST /plans/saved）。同じ内容
 // （日付・枠の体験 ID 列）が登録済みならサーバは 200 {id, duplicate: true} を返す。

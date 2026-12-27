@@ -1,4 +1,4 @@
-"""プランの登録・マイプランの入出力（schemas層。設計書 2026-10-17 §5.1 C）。
+"""プランの登録・マイプランの入出力（schemas層。設計書 field-experiment-design §5.1 C）。
 
 app.* は import しない（payload は snapshot に保存した dict をそのまま返す）。
 """

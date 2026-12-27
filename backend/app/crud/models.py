@@ -1,4 +1,4 @@
-"""永続化の表（crud層。docs/superpowers/specs/2026-10-17-field-experiment-design.md §4.2）。
+"""永続化の表（crud層。docs/design/field-experiment-design.md §4.2）。
 
 表: users・sessions・preferences・conversations・messages・plan_snapshots・saved_plans・events・app_settings。
 列は設計書 §4.2 の表に、repos.py の行が持つ列（users.role・sessions.is_admin・conversations の pinned・

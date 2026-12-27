@@ -1,4 +1,4 @@
-"""会話の作成・読み出し（routers層。設計書 2026-10-17 §4.3）。ログイン必須、他人の会話は 404。
+"""会話の作成・読み出し（routers層。設計書 field-experiment-design §4.3）。ログイン必須、他人の会話は 404。
 
 GET  /conversations          発話のある会話の一覧（最大200件）
 POST /conversations          新しい会話（「新しい相談」）

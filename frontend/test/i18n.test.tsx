@@ -1,4 +1,4 @@
-// 画面の英語辞書と切り替えのテスト（spec 2026-10-17-field-experiment-design.md §7・計画6 Task 5）。
+// 画面の英語辞書と切り替えのテスト（spec docs/design/field-experiment-design.md §7・計画6 Task 5）。
 //
 // - 辞書：全 key に ja/en があり、差し込み {name} の名前が両方で同じ
 // - en で各画面の主要な文が英語（スナップショットではなく文言の有無）

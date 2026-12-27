@@ -1,4 +1,4 @@
-"""永続化の口（crud層。docs/superpowers/specs/2026-10-17-field-experiment-design.md §4.2）。
+"""永続化の口（crud層。docs/design/field-experiment-design.md §4.2）。
 
 行の dataclass（UserRow・AdminUserRow・SessionRow・ConversationRow・ConversationItemRow・MessageRow・SnapshotRow・
 SavedPlanRow・EventRow）と、PostgreSQL 実装（repos_pg.py）・in-memory 実装（repos_memory.py）が共に満たす

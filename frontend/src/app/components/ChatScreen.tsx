@@ -5,7 +5,7 @@
 //   useChatTurn（送信・停止）／usePlanActions（/plan の操作）／usePlanPanel・usePlanView（プランの表示）／
 //   useChatScroll（アンカー・スペーサー）／useComposer（入力欄）。表示のかたまりは同じ場所の部品。
 //
-// 会話はサーバが持つ（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §4）。
+// 会話はサーバが持つ（spec docs/design/field-experiment-design.md §4）。
 // 起動時に GET /conversations/latest で最新の会話（発話・プラン・会話の id）を並べ直し、
 // 送信は今回の発話だけ（履歴・プランの状態はサーバが会話から組み立てる）。
 // Stage 2（docs/21 §8・D4）: 1日プラン。/chat の `plan` イベントでプランを受け取り、

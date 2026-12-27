@@ -35,7 +35,6 @@ LLM は vLLM でローカルに動かします。外に出る通信は気象庁�
 | `stt/` | 音声入力のサービス |
 | `model-switcher/` | モデル切り替えのサービス |
 | `scripts/` | 体験データの検査、OSM の抽出、画像の生成、開発用証明書の作成 |
-| `spike/` | 検索方式の比較実験 |
 | `docs/` | 設計・調査・手順書 |
 | `data/` | 実行時に作るデータ（`osrm/`、`certs/`）。git には入れない |
 
@@ -174,13 +173,10 @@ make index          # 検索インデックスを GPU で作り直す（vLLM を
 | 場所 | 内容 |
 |---|---|
 | `docs/00_design_overview.md` 〜 `docs/08_eval_report.md` | 質問応答の設計・要件・API（`04_api.md`）・LLM 選定（`05_llm.md`） |
-| `docs/09_…` 〜 `docs/20b_…` | 調査（検索、旅行 AI、嗜好学習、地図、自然公園） |
 | `docs/12_stage2_requirements.md`、`docs/21_stage2_design.md` | プラン提案の要件と設計 |
-| `docs/24_tech_audit.md` | 技術監査（2026-11-19）。課題の一覧、技術選定の見直し、判断待ちの変更 |
-| `docs/25_clean_code_survey.md` | コードの書き方のサーベイ（2026-12-06） |
 | `docs/26_data_dictionary.md` | 研究記録のデータ辞書（表・JSONB・イベント・書き出し） |
 | `docs/27_migration_rules.md` | 研究データを残す移行の運用規則 |
-| `docs/superpowers/specs/` | 機能ごとの設計書 |
+| `docs/design/` | 実地実験とモデル切り替えの設計書 |
 | `chokai_knowledge/README.md` | ナレッジの構成と整備の経緯 |
 | `CHANGELOG.md` | 変更の記録 |
 
