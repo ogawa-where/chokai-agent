@@ -1,4 +1,4 @@
-"""data_audit.md の A（データが正本の本文と食い違う）を activities_seed.json に当てる。
+"""データが正本の本文と食い違う項目（data_audit.py の旗）を activities_seed.json に当てる。
 
 何度流しても同じ結果になる（値を代入するだけ）。
     backend/.venv/bin/python eval/stage2/data_audit_fixes.py

@@ -21,7 +21,7 @@ class RouteLeg(BaseModel):
     geometry: dict  # GeoJSON LineString（OSRM の geometries=geojson をそのまま）
     distance_m: int
     duration_s: int
-    # 設計書 2026-10-20 §4：区間ラベルの移動手段。
+    # 区間ラベルの移動手段。
     profile: Literal["driving", "foot"] = "driving"
 
 
@@ -55,11 +55,11 @@ class RouteRequest(BaseModel):
 
     conversation_id: int = Field(ge=1, le=INT64_MAX)
     snapshot_id: int = Field(ge=1, le=INT64_MAX)
-    # 設計書 2026-10-20 §4：省略した既存の要求は車・利用者の操作。
+    # 省略した既存の要求は車・利用者の操作。
     profile: Literal["driving", "foot"] = "driving"
     trigger: Literal["auto", "user"] = "user"
     origin: LatLon | None = None
-    # 出発点の選び方と候補の id（"station" のとき）。events に残すだけで道順には使わない（§6.3・§4.2）
+    # 出発点の選び方と候補の id（"station" のとき）。events に残すだけで道順には使わない
     destination: LatLon | None = None
     destination_mode: OriginMode | None = None
     destination_ref: Utf8Str | None = Field(default=None, max_length=64)

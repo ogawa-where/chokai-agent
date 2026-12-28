@@ -1,21 +1,18 @@
 """電話番号→持ち主の台帳と、組織名・部署名の語彙（catalog層。読み取り専用）。
 
-事実監査（eval/stage2/fact_audit.md §4）でくり返し出た誤り
-  - 電話番号の持ち主の取り違え（D03・E06・S012・B03）
-  - 地名・部署名の字の誤り（S033「かほ市」・S054「矢島産業課」）
-を決定的に捕まえるための資料を作る。照合そのものは usecases/contact_check.py。
+電話番号の持ち主の取り違えや、地名・部署名の字の誤りを決定的に捕まえるための資料を作る。
+照合そのものは usecases/contact_check.py。
 
 読むもの:
-  chokai_knowledge/data/operators.json       事業者の窓口（label・phone.value）
-  chokai_knowledge/data/access_services.json phone 欄の「番号（持ち主）」
-  chokai_knowledge/{01〜12,15}_*.md          表の行（番号のあるセルの前の文字列、なければ行の先頭セル）と
-                                             地の文（「名称（番号）」「名称 TEL 番号」「名称：番号」）
+  chokai_knowledge/data/operators.json        事業者の窓口（label・phone.value）
+  chokai_knowledge/data/access_services.json  phone 欄の「番号（持ち主）」
+  chokai_knowledge/{01〜12,15}_*.md           表の行と地の文（「名称（番号）」「名称 TEL 番号」「名称：番号」）
 
 台帳: {番号: ContactEntry(owners=[見た名前…], sources=[(ファイル, 行 or ID)…])}
 一つの番号に別名（遊佐町役場企画課観光物産係＝遊佐町企画課観光物産係…）が並ぶのは正常。
 別名どうしかは same_org() で見る（包含・市町村を除いた残りの包含・括弧内の別名）。
 
-依存規則: この層は LLM・上位層を一切知らない。参照するのは core.settings のみ。
+依存規則: LLM・上位層を知らない。参照するのは core.settings のみ。
 文字列処理（番号の取り出し・名前の取り出し・別名判定）は回答側の照合でも同じものを使う。
 """
 from __future__ import annotations
@@ -29,10 +26,6 @@ from functools import lru_cache
 from pathlib import Path
 
 from app.core.settings import Settings, get_settings
-
-# ---------------------------------------------------------------------------
-# 正規化
-# ---------------------------------------------------------------------------
 
 
 def norm_chars(text: str) -> str:
@@ -76,10 +69,6 @@ def normalize_number(raw: str) -> str:
     """'０２３４ー７２ー５８８６' → '0234-72-5886'"""
     return "-".join(re.findall(r"\d+", norm_chars(raw)))
 
-
-# ---------------------------------------------------------------------------
-# 名前の取り出し
-# ---------------------------------------------------------------------------
 
 MUNICIPALITIES = ("秋田県", "山形県", "由利本荘市", "にかほ市", "酒田市", "遊佐町", "鶴岡市", "秋田市", "山形市")
 _LEGAL = re.compile(
@@ -303,7 +292,7 @@ class PhoneMention:
     after: str | None  # 直後の括弧書き
 
 
-_CHAIN = re.compile(r"[\s・、,]*")  # 「または」「／」で並ぶ番号は別の持ち主のことがある（10編 7.6 の表）
+_CHAIN = re.compile(r"[\s・、,]*")  # 「または」「／」で並ぶ番号は別の持ち主のことがある
 
 
 def phone_mentions(text: str) -> list[PhoneMention]:
@@ -327,11 +316,6 @@ def phone_mentions(text: str) -> list[PhoneMention]:
         out.append(PhoneMention(normalize_number(m.group()), m.group(), m.start(), m.end(), names, name_after(t, m.end())))
         prev_end, prev_names = m.end(), names
     return out
-
-
-# ---------------------------------------------------------------------------
-# 別名の判定
-# ---------------------------------------------------------------------------
 
 
 def _norm_org(name: str) -> str:
@@ -416,10 +400,6 @@ def alias_groups(names: list[str]) -> list[list[str]]:
     return groups
 
 
-# ---------------------------------------------------------------------------
-# 部署名の語彙
-# ---------------------------------------------------------------------------
-
 _KANJI_RUN = re.compile(r"[一-龥々〆ヵヶァ-ヴー]+")
 _UNIT = re.compile(r".*?(?:県|市|町|村|役場|支所|支庁|委員会|部|局|課|係|室|署)|.+$")
 
@@ -475,11 +455,6 @@ def dept_units(text: str) -> list[tuple[str, int, int]]:
     ]
 
 
-# ---------------------------------------------------------------------------
-# 台帳
-# ---------------------------------------------------------------------------
-
-
 @dataclass
 class ContactEntry:
     owners: list[str] = field(default_factory=list)
@@ -516,7 +491,7 @@ class ContactBook:
     departments: set[str]  # 「…課」「…係」の単位（ナレッジとoperators.jsonに現れたもの。suspect は除く）
     department_counts: Counter = field(default_factory=Counter)
     # ナレッジに1回だけ現れ、3回以上現れる部署名と編集距離2以内のもの（ナレッジ側の誤記の候補）
-    # 例: 07編 L278「由利本荘市矢島産業課」 ↔ 05編ほか「矢島産業建設課」
+    # 例: 由利本荘市矢島産業課 ↔ 矢島産業建設課
     suspect_departments: dict[str, str] = field(default_factory=dict)
 
     def owners_of(self, number: str) -> ContactEntry | None:

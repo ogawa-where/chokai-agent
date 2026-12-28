@@ -2,12 +2,12 @@
 
 core 層は名目上は crud・usecases の下だが、この module は実質「組み立て役」で、catalog の
 KnowledgeStore・activity_store と crud の Repos（と db.get_repos）を import して、プロセスで1つの
-インスタンスを持つ（core→catalog・crud の向きはここと build_index.py に集まる）。移動はしていない。
+インスタンスを持つ。
 
 - 検索ナレッジ: init_knowledge_store / get_knowledge_store（usecases 層のツールが使う）
 - 計画データ: init_planning_data / data_freshness
-- 永続化（docs/design/field-experiment-design.md §4.2・§4.4）:
-  init_db で alembic 移行してから Repos を1つ作り、get_repos() で配る（テストは set_repos で差し替え）。
+- 永続化: init_db で alembic 移行してから Repos を1つ作り、get_repos() で配る（テストは set_repos で差し替え）
+
 FastAPI の lifespan は app/main.py にある（core 層は fastapi を知らない）。
 """
 from __future__ import annotations
@@ -89,7 +89,7 @@ def data_freshness() -> DataFreshness:
     return get_data_freshness()
 
 
-# --- 永続化（設計書 §4.4：backend の起動時に alembic upgrade head） ---
+# 永続化: backend の起動時に alembic upgrade head
 
 _ALEMBIC_INI = Path(__file__).resolve().parents[2] / "alembic.ini"
 _repos: Repos | None = None

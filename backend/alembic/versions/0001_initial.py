@@ -1,4 +1,4 @@
-"""初期の表（docs/design/field-experiment-design.md §4.2）。
+"""初期の表。
 
 autogenerate ではなく手書きで列を固定する（app/crud/models.py と一致させる）。
 
