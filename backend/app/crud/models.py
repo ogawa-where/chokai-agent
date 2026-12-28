@@ -1,9 +1,7 @@
-"""永続化の表（crud層。docs/design/field-experiment-design.md §4.2）。
+"""永続化の表（crud層）。
 
 表: users・sessions・preferences・conversations・messages・plan_snapshots・saved_plans・events・app_settings。
-列は設計書 §4.2 の表に、repos.py の行が持つ列（users.role・sessions.is_admin・conversations の pinned・
-title_source・deleted_at、plan_snapshots の seq・undo_of・trigger・proposal_no、saved_plans の content_hash・
-deleted_at）を足したもの。JSON は JSONB。時刻はすべて timestamptz。
+JSON は JSONB、時刻はすべて timestamptz。
 移行は alembic/versions/ に手書きで固定する（ここを変えたら移行も足す）。
 """
 from __future__ import annotations
@@ -151,7 +149,7 @@ class PlanSnapshot(Base):
 class SavedPlan(Base):
     __tablename__ = "saved_plans"
     __table_args__ = (
-        # 削除していない登録の中で、同じ内容（ハッシュ）は1つだけ（設計書 §5.1）
+        # 削除していない登録の中で、同じ内容（ハッシュ）は1つだけ
         Index(
             "uq_saved_plans_user_hash_active",
             "user_id",

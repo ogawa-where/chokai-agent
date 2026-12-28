@@ -1,4 +1,4 @@
-"""PostgreSQL への接続（crud層。docs/design/field-experiment-design.md §4.2）。
+"""PostgreSQL への接続（crud層）。
 
 非同期エンジン（asyncpg）とセッションの工場を作り、PgRepos を返す。プロセスで1回だけ呼ぶ
 （app.core.startup.init_db）。

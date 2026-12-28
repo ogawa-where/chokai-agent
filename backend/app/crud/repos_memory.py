@@ -1,9 +1,11 @@
-"""Repos の in-memory 実装（テスト・DB なしの起動用。docs/design/field-experiment-design.md §4.2）。
+"""Repos の in-memory 実装（テスト・DB なしの起動用）。
 
 dict と連番で持つ。プロセスを閉じると消える。期限切れの判定はここではしない（セッションは持つだけ）。
-PgRepos と同じく、login_id の重複と削除していない登録の内容（ハッシュ）の重複は ValueError、返す dict（meta・payload・state・action）は毎回の複製。
-外部キー（利用者・会話・スナップショットの存在）、sessions の token の重複、CHECK 制約（role・title_source・trigger・proposal_no）も
-PgRepos と同じ種類（sqlalchemy の IntegrityError）で失敗させる。メソッドの並びは repos.py の Protocol と同じ。
+PgRepos と同じく、login_id の重複と削除していない登録の内容（ハッシュ）の重複は ValueError、
+返す dict（meta・payload・state・action）は毎回の複製。
+外部キー（利用者・会話・スナップショットの存在）、sessions の token の重複、
+CHECK 制約（role・title_source・trigger・proposal_no）も PgRepos と同じ種類（sqlalchemy の IntegrityError）で失敗させる。
+メソッドの並びは repos.py の Protocol と同じ。
 """
 from __future__ import annotations
 
@@ -144,7 +146,6 @@ class MemoryRepos:
         self._next[kind] = self._next.get(kind, 0) + 1
         return self._next[kind]
 
-    # --- users（利用者） ---
     async def create_user(self, login_id: str, display_name: str, lang: str) -> UserRow:
         """利用者を作って返す。login_id が重複していれば ValueError。"""
         if await self.get_user_by_login(login_id) is not None:
@@ -192,7 +193,6 @@ class MemoryRepos:
             rows.append(AdminUserRow(u.id, u.login_id, u.display_name, u.role, u.created_at, max(times, default=None), count))
         return rows
 
-    # --- sessions（ログインのセッション） ---
     async def create_session(self, token: str, user_id: int, expires_at: datetime, is_admin: bool = False) -> SessionRow:
         """セッションを作って返す（expires_at は呼び出し側が決める）。同じ token があれば、利用者が無ければ IntegrityError（PgRepos と同じ）。"""
         if user_id not in self._users:
@@ -212,7 +212,6 @@ class MemoryRepos:
         if token in self._sessions:
             self._sessions[token] = dataclasses.replace(self._sessions[token], revoked_at=at)
 
-    # --- preferences（嗜好） ---
     async def get_preferences(self, user_id: int) -> dict | None:
         """利用者の嗜好の状態を返す。未保存なら None。"""
         state = self._prefs.get(user_id)
@@ -227,7 +226,6 @@ class MemoryRepos:
             _foreign_key_violation("preferences_user_id_fkey")
         self._prefs[user_id] = copy.deepcopy(state)
 
-    # --- conversations（会話） ---
     async def create_conversation(self, user_id: int, title: str) -> ConversationRow:
         """空の会話を作って返す（started_at と last_at は作成時刻）。利用者が無ければ IntegrityError。"""
         if user_id not in self._users:
@@ -290,7 +288,6 @@ class MemoryRepos:
             self._convs[conversation_id], last_at=at
         )
 
-    # --- messages（発話） ---
     async def add_message(
         self, conversation_id: int, role: str, content: str, meta: dict
     ) -> MessageRow:
@@ -351,7 +348,6 @@ class MemoryRepos:
             )
         ]
 
-    # --- snapshots（プランの履歴） ---
     async def add_snapshot(
         self,
         conversation_id: int,
@@ -406,7 +402,6 @@ class MemoryRepos:
         row = self._snapshots.get(snapshot_id)
         return None if row is None else _snap_out(row)
 
-    # --- saved plans（登録したプラン） ---
     async def save_plan(
         self, user_id: int, conversation_id: int, snapshot_id: int, title: str, content_hash: str
     ) -> SavedPlanRow:
@@ -464,7 +459,6 @@ class MemoryRepos:
         """登録の題を変える。id が無ければ KeyError。"""
         self._saved[saved_id] = dataclasses.replace(self._saved[saved_id], title=title)
 
-    # --- events（実験のイベント） ---
     async def add_event(
         self, user_id: int, conversation_id: int | None, kind: str, data: dict
     ) -> None:
@@ -479,7 +473,6 @@ class MemoryRepos:
             )
         )
 
-    # --- settings（アプリ設定） ---
     async def get_setting(self, key: str) -> dict | None:
         """key のアプリ設定（dict）を返す。未設定なら None。"""
         return copy.deepcopy(self._settings.get(key))
@@ -488,11 +481,10 @@ class MemoryRepos:
         """key のアプリ設定を上書きする（未設定なら作る）。"""
         self._settings[key] = copy.deepcopy(value)
 
-    # --- 実験データの書き出し ---
     async def list_users(
         self, since: datetime | None, until: datetime | None, login_ids: list[str] | None
     ) -> list[UserRow]:
-        """作成日時 since 以上 until 未満・ログインIDで絞り、作成日時昇順（設計書 2026-10-18 §3.3）。"""
+        """作成日時 since 以上 until 未満・ログインIDで絞り、作成日時昇順。"""
         return sorted(
             (
                 u for u in self._users.values()
@@ -504,7 +496,7 @@ class MemoryRepos:
         )
 
     async def list_events(self, user_id: int) -> list[EventRow]:
-        """利用者のイベントを id 昇順で複製して返す（設計書 2026-10-18 §3.3）。"""
+        """利用者のイベントを id 昇順で複製して返す。"""
         return [
             dataclasses.replace(e, data=copy.deepcopy(e.data))
             for e in sorted(self._events, key=lambda e: e.id)
@@ -512,7 +504,7 @@ class MemoryRepos:
         ]
 
     async def list_user_snapshots(self, user_id: int) -> list[SnapshotRow]:
-        """利用者の全会話のスナップショットを id 昇順で返す（設計書 2026-10-18 §3.3）。"""
+        """利用者の全会話のスナップショットを id 昇順で返す。"""
         conv_ids = {c.id for c in self._convs.values() if c.user_id == user_id}
         return [
             _snap_out(s)
@@ -521,7 +513,7 @@ class MemoryRepos:
         ]
 
     async def list_user_saved(self, user_id: int) -> list[SavedPlanRow]:
-        """利用者の登録を削除済みも含め id 昇順で返す（設計書 2026-10-18 §3.3）。"""
+        """利用者の登録を削除済みも含め id 昇順で返す。"""
         return sorted(
             (p for p in self._saved.values() if p.user_id == user_id),
             key=lambda p: p.id,

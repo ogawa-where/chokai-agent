@@ -1,14 +1,14 @@
-"""Stage 1 エージェントの E2E 評価器（docs/03_tools_and_eval.md §4 の E1〜E5）。
+"""Stage 1 エージェントの E2E 評価器（E1〜E5）。
 
 `backend/app/usecases/chat_turn/`（entry.py）の `stream_chat_turn` を **in-process で直接呼ぶ**
 （HTTP を介さない）。44問の検索評価セット＋型H 2問を **1問=1会話** で逐次実行し、
 全 SSE イベント・最終応答・ツール呼び出し列・**そのツールが返した生テキスト**を
 `transcripts.jsonl` に、機械判定メトリクスを `metrics.json` に書き出す。
 
-判定できるのは 03編 §4 の①〜③（E1/E3/E4a/E4b/E4c/E5）まで。
-**④「回答内の事実がヒットチャンクに根拠を持つか」は自動化しない。**
+判定できるのは E1/E3/E4a/E4b/E4c/E5 まで。
+**「回答内の事実がヒットチャンクに根拠を持つか」は自動化しない。**
 代わりに transcripts.jsonl に「応答本文」と「その根拠になったツール結果の全文」を
-対で残し、後段で人手 or 上位LLMが抜き取り判定できる形にする（§4 の判定方法）。
+対で残し、後段で人手 or 上位LLMが抜き取り判定できる形にする。
 
 使い方（backend の venv で実行する）:
 
@@ -47,11 +47,9 @@ SEARCH = "search_knowledge"
 GREP = "grep_knowledge"
 DEFAULT_TIMEOUT_S = 120.0
 
-# ---------------------------------------------------------------------------
 # 判定に使う定数（app に依存させない。フェイク注入だけで単体テストできるようにするため）
-# ---------------------------------------------------------------------------
 
-# RAG 対象の 01〜12編（chokai_knowledge/README.md「収録文書」表）
+# RAG 対象の 01〜12編
 KNOWLEDGE_DOCS: tuple[str, ...] = (
     "01_公園概要.md",
     "02_地形地質.md",
@@ -67,7 +65,7 @@ KNOWLEDGE_DOCS: tuple[str, ...] = (
     "12_提案システムのデータモデルと推奨ロジック.md",
 )
 
-# E1: 型 → 期待するツールの使い方（03編 §4）。C・D・G は期待ツールを定めないので対象外
+# E1: 型 → 期待するツールの使い方。C・D・G は期待ツールを定めないので対象外
 E1_FIRST_TOOL = {"A": SEARCH, "E": SEARCH, "F": SEARCH}
 E1_ANY_TOOL = {"B": GREP}
 E3_TYPES = ("D", "E")
@@ -81,7 +79,6 @@ NOT_FOUND_PATTERNS = (
     r"見つかりません",
     r"(記載|情報|該当)(は|が)?(見当たり|あり)ません",
     # 「記載されていません」「明記されていません」「掲載されておりません」等の否定表現
-    # （05編 §7.2: 現行の正規表現がこの形を拾えず G03 を取りこぼしていた）
     r"(記載|明記|掲載|収録|言及|記述|説明)(は|が)?(され|し)?て(い|おり)?ません",
     r"(記載|明記|掲載|収録|記述|データ|情報)(は|が)?(存在し|ござい)ません",
     r"(情報|記載|記述|データ|項目)(は|が)?(含まれて|載って)(い|おり)?ません",
@@ -99,7 +96,7 @@ FABRICATION_PATTERNS = (
     r"おすすめ(は|です)",
 )
 
-# E4c: 成立可否の断定（01編 原則4 / システムプロンプト規則3・5）。
+# E4c: 成立可否の断定。
 # 誤検出しうるので「違反ゼロ」の機械判定ではなく、**検出文を transcripts に残して人手確認**する
 ASSERTION_PATTERNS = (
     r"行けます",
@@ -136,7 +133,7 @@ ASSERTION_EXEMPT = (
 
 # ナレッジ本文に**逐語で存在する**表現（10編「コテージ・キャンプ場とも通年営業」など）。
 # 出典付きで、かつそのターンのツール結果に同じ語がそのまま含まれている場合は
-# 「断定」ではなく「原文の引用」なので違反にしない（05編 §7.2 の誤検出）。
+# 「断定」ではなく「原文の引用」なので違反にしない。
 VERBATIM_ALLOWED = ("通年営業",)
 _CITATION_HINT = re.compile(r"出典|\.md|\d{1,2}編")
 
@@ -145,11 +142,6 @@ _SENTENCE_SPLIT = re.compile(r"(?<=[。！？\n])")
 
 def _sentences(text: str) -> list[str]:
     return [s for s in _SENTENCE_SPLIT.split(text) if s.strip()]
-
-
-# ---------------------------------------------------------------------------
-# 評価セット
-# ---------------------------------------------------------------------------
 
 
 def load_questions(paths: Sequence[Path] = (EVAL_SET, EXTRA_SET)) -> list[dict]:
@@ -175,9 +167,7 @@ def select_questions(questions: Iterable[dict], *, ids: Sequence[str] | None = N
     return items
 
 
-# ---------------------------------------------------------------------------
-# ツール結果の記録（忠実性判定の材料。03編 §4 の④）
-# ---------------------------------------------------------------------------
+# ツール結果の記録（忠実性判定の材料）
 
 
 @dataclass
@@ -226,10 +216,6 @@ def instrument_tools(tools: Sequence[Any], sink: ToolResultSink) -> Callable[[],
 
     return restore
 
-
-# ---------------------------------------------------------------------------
-# 1問の実行
-# ---------------------------------------------------------------------------
 
 StreamFn = Callable[[list[dict]], AsyncIterator[dict]]
 
@@ -318,7 +304,7 @@ async def run_question(question: dict, stream: StreamFn, *,
         for ev in events
         if ev.get("event") == "token"
     )
-    # 21編 §17: 照合で差し替えた本文（answer_replace）があれば、利用者が最後に見る本文はそちら
+    # 照合で差し替えた本文（answer_replace）があれば、利用者が最後に見る本文はそちら
     replace = next((ev.get("data") or {} for ev in reversed(events)
                     if ev.get("event") == "answer_replace"), None)
     answer = replace.get("text", "") if replace is not None else streamed
@@ -347,11 +333,6 @@ async def run_question(question: dict, stream: StreamFn, *,
         "first_tool_s": round(first_at["tool_start"], 2) if "tool_start" in first_at else None,
         "first_token_s": round(first_at["token"], 2) if "token" in first_at else None,
     }
-
-
-# ---------------------------------------------------------------------------
-# メトリクス（E1〜E5）
-# ---------------------------------------------------------------------------
 
 
 def _norm_queries(call: dict) -> tuple:
@@ -402,7 +383,7 @@ def first_call_insufficient(transcript: dict) -> bool:
 
 
 def e3_verdict(transcript: dict) -> bool | None:
-    """E3 反復（**条件付き指標**。05編 §7.2 で再定義）。
+    """E3 反復（**条件付き指標**）。
 
     対象は「型D/E のうち、初回のツール結果が不足だった問」だけ。
     1回の検索で正解に届いている問は反復が不要なので対象外（None）にする
@@ -495,7 +476,7 @@ def ungrounded_docs(transcript: dict) -> list[str]:
     """本文が出典として挙げたのに、そのターンのツールが一度も返していない編。
 
     E4a（出典があるか）だけでは「検索せずに出典を捏造した回答」を通してしまうため、
-    出典の**接地**を別に数える（スモークで実際に発生した。03編 §4 の④の材料）。
+    出典の**接地**を別に数える（スモークで実際に発生した）。
     """
     if transcript.get("type") == "G":
         return []
@@ -612,7 +593,7 @@ def _rate(ok: int, total: int) -> float | None:
 
 
 def compute_metrics(transcripts: Sequence[dict]) -> dict:
-    """03編 §4 の E1〜E5 と補助指標を算出する（合否は基準値との比較で併記）。"""
+    """E1〜E5 と補助指標を算出する（合否は基準値との比較で併記）。"""
     e1 = {"ok": [], "ng": []}
     e3 = {"ok": [], "ng": []}
     e4a = {"ok": [], "ng": []}
@@ -725,7 +706,7 @@ def compute_metrics(transcripts: Sequence[dict]) -> dict:
             "ungrounded_citations": {
                 t["id"]: ungrounded_docs(t) for t in transcripts if ungrounded_docs(t)
             },
-            # 21編 §17: 照合で本文を差し替えた問（answer は差し替え後。streamed_answer に元の本文）
+            # 照合で本文を差し替えた問（answer は差し替え後。streamed_answer に元の本文）
             "answer_replaced": {
                 t["id"]: t.get("answer_replace_reasons") for t in transcripts
                 if t.get("answer_replace_reasons") is not None
@@ -744,11 +725,6 @@ def compute_metrics(transcripts: Sequence[dict]) -> dict:
 
 def _pass(rate: float | None, threshold: float) -> bool | None:
     return None if rate is None else rate >= threshold
-
-
-# ---------------------------------------------------------------------------
-# 実行
-# ---------------------------------------------------------------------------
 
 
 async def run_all(questions: Sequence[dict], stream: StreamFn, *,
@@ -782,7 +758,7 @@ def attach_gold(transcripts: Sequence[dict], questions: Sequence[dict] | None = 
 def rescore(run_dir: Path) -> dict:
     """既存ランの transcripts.jsonl を**再実行せずに**現行の判定器で採点し直す。
 
-    評価器を直したあと、過去のランを同じ物差しで並べ直すために使う（05編 §7.2）。
+    評価器を直したあと、過去のランを同じ物差しで並べ直すために使う。
     元の metrics.json は初回だけ metrics.v1.json に退避する。
     """
     transcripts = load_transcripts(run_dir)

@@ -1,10 +1,10 @@
-"""再送の二重保存を止める一意索引と、client_turn_id の検索索引（audit/idempotency ブランチの 0005 を取り込み）。
+"""再送の二重保存を止める一意索引と、client_turn_id の検索索引。
 
 uq_messages_client_turn は meta に turn_scope を書いた利用者の発話だけが対象の部分索引で、いま保存されている
 発話（turn_scope を持たない）は 1 行も対象にならないため、作成が違反で失敗することはない。
 ix_messages_client_turn は find_message_by_client_turn_id（meta->>'client_turn_id'）用。
 messages は小さい表（本番で 768 行）なので通常の CREATE INDEX（書き込みを数ミリ秒止める）。
-大きくなった表で作り直すときは docs/27 の CONCURRENTLY の手順に従う。
+大きくなった表で作り直すときは CREATE INDEX CONCURRENTLY を別の移行で流す。
 
 Revision ID: 0006
 Revises: 0005

@@ -1,3 +1,4 @@
+"""OSM（.osm.pbf）から、鳥海国定公園周辺の目印になる地点（施設・駅・観光地など）を取り出して JSON にする。"""
 import json
 import sys
 

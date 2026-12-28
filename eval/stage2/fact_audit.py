@@ -41,7 +41,6 @@ def nfkc(s: str) -> str:
     return s
 
 
-# ---------------------------------------------------------------- コーパス
 class Section:
     def __init__(self, doc, level, title, start):
         self.doc, self.level, self.title, self.start = doc, level, title, start
@@ -89,7 +88,6 @@ def find_sections(sections, doc, heading):
     return out
 
 
-# ---------------------------------------------------------------- 主張の取り出し
 UNIT = r"(?:円|名|人|台|分|時間|km|m|℃|%|日間|日|年|ヶ月|か月|歳|cm|mm|ha|m2|m²|km2|件|回|泊|合目|往復|便|ヶ所|か所|カ所|種|L|t)"
 NUM_RE = re.compile(r"(?<![\d.:])(\d+(?:\.\d+)?)\s*(" + UNIT + r")")
 TIME_RE = re.compile(r"(?<!\d)(\d{1,2}:\d{2})(?!\d)")
@@ -301,8 +299,7 @@ def run(write_jsonl: str | None):
                 print(f"  K: {ev['doc']}:{ev['line']} {ev['text'][:160]}")
 
 
-# ---------------------------------------------------------------- 人が確かめた判定
-# 自動の候補と回答全文を読み、本文で確かめたものだけをここに書く（2026-10-12）。
+# 自動の候補と回答全文を読み、本文で確かめたものだけをここに書く。
 # match=(kind, value) があるものは、その主張の単位の判定を置き換える。無いもの（分類・関係の主張）は単位を足す。
 FINDINGS = [
     # set, id, class, severity, match, answer span, knowledge

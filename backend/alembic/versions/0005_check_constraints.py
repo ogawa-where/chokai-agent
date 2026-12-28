@@ -37,7 +37,7 @@ def upgrade() -> None:
     for table, name, condition in CHECKS:
         # 追加と既存行の検査は 1 文（その間は表への読み書きを待たせる）。env.py は 1 本のトランザクションで
         # upgrade head を流すので、NOT VALID で足して別の移行で VALIDATE しても、ロックはコミットまで残り得る。
-        # 小さい表（本番で最大 768 行）なので 1 文で足す。大きい表の手順は docs/27 を参照。
+        # 小さい表（本番で最大 768 行）なので 1 文で足す。大きい表では NOT VALID で足して別の移行で VALIDATE する。
         op.create_check_constraint(op.f(name), table, condition)
 
 

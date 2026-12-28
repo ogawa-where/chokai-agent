@@ -1,4 +1,4 @@
-"""Plan 59 regression predicates and POST /plan answer normalization."""
+"""Regression predicates and POST /plan answer normalization."""
 import asyncio
 import json
 import sys

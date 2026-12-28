@@ -1,4 +1,4 @@
-"""体験価値の被覆率（目的のミスマッチの代理指標。計画32、設計 2026-10-25 §6）。LLM・ネットワークは使わない。
+"""体験価値の被覆率（目的のミスマッチの代理指標）。LLM・ネットワークは使わない。
 
     cd backend && .venv/bin/python ../eval/stage2/value_coverage.py --run-name plan32
     → eval/stage2/results/value_coverage/<run-name>/{metrics.json,report.md}（32コアで1〜2分）
@@ -7,7 +7,7 @@
 天井 = その日・その条件で、判定を通る（組める）体験のどれかがその価値にタグ 2 を持つ日の割合（被覆率の上限）。
 
 比べる3つ:
-  A before  価値の状態なし（計画31 と同じ条件で組んだプラン）
+    A before  価値の状態なし（価値を使わない従来の条件で組んだプラン）
   B scoring 価値を選んだ（値の問いと同じ apply_action set_condition values。採点だけ）
   C cards   B に加えて体験の札（experience.decide）の最初の札を選んだ（set_condition focus）とき
 
@@ -178,7 +178,7 @@ def run(dates=DATES, visitors=None, conds=tuple(COND_SETS), pool=None, progress=
         return out
 
     keys_all = sorted(base)
-    # 計画33: 体験0件の ok（あってはならない）と、プランの体験の数・お昼の行の分布
+    # 体験0件の ok（あってはならない）と、プランの体験の数・お昼の行の分布
     all_rows = [r["A"] for r in base.values()] + [r[k] for r in by_vis.values() for k in ("B", "C")]
     empty_ok = sum(1 for r in all_rows if r["status"] == "ok" and not r["ids"])
     hist: dict = {}

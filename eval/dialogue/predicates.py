@@ -1,4 +1,4 @@
-"""対話試験設計書 §3.3・§5.1 の決定的な述語（アプリ・I/O への依存なし）。"""
+"""対話試験の決定的な述語（アプリ・I/O への依存なし）。"""
 from __future__ import annotations
 
 import re
@@ -9,7 +9,7 @@ JST = ZoneInfo('Asia/Tokyo')
 
 
 def resolve_date(value, today=None):
-    """§3.2 の相対日付。next は当日を含めない次の曜日。"""
+    """相対日付。next は当日を含めない次の曜日。"""
     today = today or datetime.now(JST).date()
     if isinstance(today, datetime):
         today = today.astimezone(JST).date()
@@ -28,7 +28,7 @@ def resolve_date(value, today=None):
 
 
 def resolve_refs(value, plan=None, prev=None, *, today=None, activity_tags=None):
-    """§3.2 の体験参照。未解決の参照は黙って通さない。"""
+    """体験参照。未解決の参照は黙って通さない。"""
     if isinstance(value, dict):
         return {k: resolve_refs(v, plan, prev, today=today, activity_tags=activity_tags) for k, v in value.items()}
     if isinstance(value, list):
@@ -38,7 +38,7 @@ def resolve_refs(value, plan=None, prev=None, *, today=None, activity_tags=None)
     if isinstance(value, str) and value.startswith('$date_id.'):
         return 'date:' + resolve_date(value[len('$date_id.'):], today)
     if isinstance(value, str) and value.startswith('$option.'):
-        # 計画30：体験・関心の札の N 番目（action の value か chip_id）
+        # 体験・関心の札の N 番目（action の value か chip_id）
         option = ((plan or {}).get('question') or {})['options'][int(value.rsplit('.', 1)[1])]
         action = option['action']
         return action.get('value') if action.get('value') is not None else action.get('chip_id')
@@ -56,8 +56,8 @@ def resolve_refs(value, plan=None, prev=None, *, today=None, activity_tags=None)
 
 
 def unquoted(text):
-    """引用内のデータ名を言語判定から除く（§5.1）。英単語の apostrophe は引用開始にしない。"""
-    # 対話試験 2026-10-19：対のある curly quotes だけを除き、don't / don’t は残す。
+    """引用内のデータ名を言語判定から除く。英単語の apostrophe は引用開始にしない。"""
+    # 対のある curly quotes だけを除き、don't / don’t は残す。
     text = re.sub(r'“[^“”]*”', '', text)
     text = re.sub(r"(?<!\S)‘[^‘’]*’(?=$|[\s.,!?;:。、！？])", '', text)
     pairs = {'「': '」', '『': '』', '"': '"', "'": "'", '`': '`'}
@@ -202,7 +202,7 @@ def check(name, expected, record, *, today=None, prev=None):
     if name == 'answer.differs_prev':
         return record.get('prev_answer') is not None and (answer.strip() != record['prev_answer'].strip()) == expected
     if name == 'answer.max_sentences':
-        # 計画52：時刻・小数・略語の点は文末に数えない。末尾の句点省略も一文。
+        # 時刻・小数・略語の点は文末に数えない。末尾の句点省略も一文。
         text = re.sub(r'(?<=\d)\.(?=\d)', '', answer)
         text = re.sub(r'\b(?:a\.m\.|p\.m\.)(?=\s+[A-Z])',
                       lambda m: m.group().replace('.', '') + '.', text)
@@ -215,7 +215,7 @@ def check(name, expected, record, *, today=None, prev=None):
         sentences = [x for x in sentences if x]
         return (len(sentences) == len(set(sentences))) == expected
     if name == 'plan.status':
-        # 一覧なら、どれか（計画33：天気しだいで no_plan が正直な答えになる日）
+        # 一覧なら、どれか（天気しだいで no_plan が正直な答えになる日）
         return p.get('status', 'none') in expected if isinstance(expected, list) else p.get('status', 'none') == expected
     if name == 'plan.date':
         return (p.get('date') or conditions.get('visit_date', {}).get('value')) == resolve_date(expected, today)
@@ -313,7 +313,7 @@ def check(name, expected, record, *, today=None, prev=None):
         return record.get('status') == expected
     if name == 'event.kind_logged':
         return all(v in record.get('logged_kinds', []) for v in _list(expected))
-    # 計画39：直し（体験の出入り・夕方・種類）
+    # 直し（体験の出入り・夕方・種類）
     if name in ('plan.has_activity', 'plan.lacks_activity'):
         ids = {s.get('activity_id') for s in slots if s.get('activity_id')}
         return all((v in ids) == (name == 'plan.has_activity') for v in _list(expected))
@@ -324,7 +324,7 @@ def check(name, expected, record, *, today=None, prev=None):
         return any(set(_list(expected)) & set(tags.get(s.get('activity_id'), [])) for s in slots if s.get('activity_id'))
     if name == 'plan.activities_min':
         return sum(bool(s.get('activity_id')) for s in slots) >= expected
-    # 計画58：会話545（体験の札をめくる・聞き取り中の名指し・見ごろ）
+    # 体験の札をめくる・聞き取り中の名指し・見ごろ
     if name == 'plan.options_disjoint_prev':
         def option_ids(plan):
             ids = set()

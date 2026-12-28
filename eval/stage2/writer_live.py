@@ -1,4 +1,4 @@
-"""計画41：問いを選び言う LLM（question_writer）を実際のモデルで試す。sim_intake の B41 で候補が出た場面を集め、
+"""問いを選び言う LLM（question_writer）を実際のモデルで試す。sim_intake の B41 で候補が出た場面を集め、
 日英で choose_and_phrase を呼び、採用率・落ちた理由・言い方の種類・選び直しを数える。
 Run (docker, vLLM): python eval/stage2/writer_live.py --run-name plan41 --n 240"""
 from __future__ import annotations

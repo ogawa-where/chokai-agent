@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 生成した PNG（.superpowers/images/out または引数のディレクトリ）を frontend/public/images/activities/ の JPEG（幅 1280・品質 82）に変換し、
-# manifest.json を書く（計画14）。Pillow はホストに無いので docker の python:3.12-slim で動かす。
+# manifest.json を書く。Pillow はホストに無いので docker の python:3.12-slim で動かす。
 set -euo pipefail
 SRC=${1:-.superpowers/images/out}
 DST=frontend/public/images/activities

@@ -1,4 +1,4 @@
-"""data/ のマスタを検証する（HANDOVER T4）。
+"""data/ のマスタを検証する。
 
 1. 各マスタと activities_seed.json を JSON Schema（Draft 2020-12）で検証
 2. ID の重複、参照（OPR-/CNT-/SITE-）のダングリングを検査。体験・規則・場所・関心タグ・
@@ -6,7 +6,7 @@
 3. 出典ID（S番号／N編-番号）が 14編の台帳または各編「## 出典」に実在するか
 4. 随時情報の鮮度：notices の checked_at と、毎年・随時の値の valid_until が今日より古いものを警告。
    体験の valid_until が今日から60日以内に切れるものも警告（backend の /health の data と同じ考え方）
-5. ルート検索の出発点の候補（route_origins.json。設計書 field-experiment-design §6.3）：label が空でない・kind・
+5. ルート検索の出発点の候補（route_origins.json）：label が空でない・kind・
    site_id が site_geo.json にある・点が東北の範囲・直接の point に出典がある（backend の起動時の検査と同じ）
 6. 判定規則の英訳（text_en）と確認先の英語名（label_en）：英訳の what・do が空でない、原文の数（14時・2,236m・
    11〜12月…）が英訳に全部ある。backend の起動時の検査と同じ関数（app.catalog.activity_store.text_en_errors）を使う

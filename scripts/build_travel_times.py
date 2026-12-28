@@ -1,4 +1,4 @@
-"""場所の代表点どうしの車の移動時間（分）を OSRM の table で前計算する（計画33）。
+"""場所の代表点どうしの車の移動時間（分）を OSRM の table で前計算する。
 
     python3 scripts/build_travel_times.py [--osrm http://127.0.0.1:5000]
     # ホストから OSRM に届かないとき（サンドボックス）はコンテナの中で:

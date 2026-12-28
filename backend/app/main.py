@@ -40,12 +40,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     if not settings.cookie_secure:
         logger.warning("COOKIE_SECURE が false（開発用）。本番・実験では COOKIE_SECURE=true と HTTPS にすること")
-    # DB の移行（alembic upgrade head）と Repos の用意。失敗したら起動しない（設計書 §4.4）
+    # DB の移行（alembic upgrade head）と Repos の用意。失敗したら起動しない
     await init_db(settings)
     await initialize_admins(get_repos())
     await state.initialize(get_repos())
     init_knowledge_store()
-    # 計画データの読み込みと検査（定型文・座標の欠けがあれば起動しない：21編 §4.1）
+    # 計画データの読み込みと検査（定型文・座標の欠けがあれば起動しない）
     init_planning_data()
 
     if settings.vllm_extra_base_urls.strip():
