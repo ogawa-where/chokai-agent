@@ -1,6 +1,6 @@
 import type { Element, Root, Text } from "hast";
 
-/** Match displayed text, retaining a mapping back to the original HAST offsets. */
+/** 表示される文字列で照合し、元の HAST の位置へ戻す対応を残す */
 function searchable(value: string, collapse: boolean) {
   let text = "";
   const starts: number[] = [], ends: number[] = [];
@@ -38,8 +38,8 @@ export function rehypeAnswerHighlights(spans: readonly string[] = []) {
     const ranges: { start: number; end: number }[] = [];
     for (const span of spans.slice(0, 3)) {
       if (!span) continue;
-      // Saved Markdown slices may include only one side of an emphasis pair.
-      // Preserve single markers within words (snake_case, 2*3).
+      // 保存した Markdown の断片には、強調の片側だけが含まれることがある
+      // 語中の単独の記号（snake_case、2*3）は残す
       const displayedSpan = span.replace(/\u200b/g, "").replace(
         /\*\*|__|(?<![\p{L}\p{N}_])[*_]|[*_](?![\p{L}\p{N}_])/gu, "",
       );
@@ -56,8 +56,7 @@ export function rehypeAnswerHighlights(spans: readonly string[] = []) {
             if (first) {
               const boundary = nodes.find(n => n.start >= first.end && n.block !== first.block);
               if (boundary) end = Math.min(end, boundary.start);
-              // Keep edge punctuation outside, except closing brackets paired
-              // with an opening bracket inside the marked range.
+              // 両端の約物はマークの外に出す。ただしマーク内に開き括弧があるときの閉じ括弧は内に残す
               while (start < end && /[\s\p{P}\u200b]/u.test(plain[start]!)) start++;
               const pairs: Record<string, string> = {
                 "(": ")", "[": "]", "{": "}", "（": "）", "［": "］", "｛": "｝",
@@ -74,8 +73,7 @@ export function rehypeAnswerHighlights(spans: readonly string[] = []) {
                 }
               }
               while (end > start && /[\s\p{P}\u200b]/u.test(plain[end - 1]!) && !balancedClosings.has(end - 1)) end--;
-              // A sentence-final stop right after the span goes inside the mark,
-              // so it is not left alone outside the highlight.
+              // スパンの直後の句点はマークの内に入れる（ハイライトの外に 1 つだけ残さない）
               if (end > start) {
                 let at = end;
                 while (plain[at] === "\u200b") at++;

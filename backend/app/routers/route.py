@@ -1,9 +1,9 @@
-"""ルート検索（routers層。設計書 field-experiment-design §6.3・§4.2）。ログイン必須。
+"""ルート検索（routers層）。ログイン必須。
 
 POST /route          {conversation_id, snapshot_id, origin?, origin_mode?, origin_ref?} → RoutePayload
                      点は本人の会話の snapshot のプランからだけ取る（任意の点は受けない）。会話が他人のもの・
                      snapshot がその会話のものでなければ 404。OSRM が取れなくても 200（legs から落とし error に書く）。
-                     error の文は利用者の言語（users.lang。設計書 field-experiment-design §7）。
+                     error の文は利用者の言語（users.lang）。
 GET  /route/origins  出発点の候補（道の駅・主な施設）[{id, label, lat, lon, kind}]。先頭が既定（道の駅おおうち「ぽぽろっこ」）
 GET  /route/places   場所の検索 ?q=&limit=。圏外の地名なら {out_of_area}、それ以外は候補の一覧
 """

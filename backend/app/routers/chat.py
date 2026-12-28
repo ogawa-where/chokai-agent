@@ -1,4 +1,4 @@
-"""POST /chat — SSE 配信と会話の保存（routers層 / 04編 §2、設計書 field-experiment-design §4.3）。
+"""POST /chat — SSE 配信と会話の保存（routers層）。
 
 ログイン必須（Cookie が無ければ SSE を開く前に 401）。turn_prep.prepare_turn で会話を用意して
 user message を保存し、既存の stream_chat_turn（シグネチャは変えない）のイベントをそのまま流しながら、
@@ -50,7 +50,7 @@ CONVERSATION_HEADER = "X-Conversation-Id"
 
 
 def validate_request(payload: ChatRequest, settings: Settings) -> None:
-    """04編 §2.1 の上限（1発話の文字数）。履歴の上限は prepare_turn の切り詰めで守る。"""
+    """1発話の文字数の上限を超えたら 413 にする。履歴の上限は prepare_turn の切り詰めで守る。"""
     if len(payload.message) > settings.max_request_chars:
         raise ApiError(413,  # Content Too Large
                        f"文字数の上限（{settings.max_request_chars}字）を超えています", "too_long")
@@ -211,7 +211,7 @@ def _chat_errors() -> dict[int | str, dict[str, Any]]:
 @router.post("/chat", responses=_chat_errors())
 async def chat(payload: ChatRequest,
                user: CurrentUser) -> StreamingResponse:
-    """チャット1ターン。未ログイン・バリデーション失敗・他人の会話・保存先の停止は SSE を開く前に返す（04編 §5）。"""
+    """チャット1ターン。未ログイン・バリデーション失敗・他人の会話・保存先の停止は SSE を開く前に返す。"""
     settings = get_settings()
     if llm_profile.state.switching:
         raise ApiError(503, t("model.switching", user.lang), "model_switching")

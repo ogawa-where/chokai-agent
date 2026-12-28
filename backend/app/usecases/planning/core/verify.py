@@ -147,9 +147,11 @@ def _spot_ok(spot, ctx, begin, end):
     if spot.open_windows and not _window_ok(SimpleNamespace(raw={"open_windows": spot.open_windows}),ctx.day):
         return False
     rule, d = spot.closed_rule or {}, ctx.day
+    # 定休（曜日・第n曜日）に当たる日か
     def scheduled(x):
         return x.weekday() in (rule.get("weekdays") or []) or any(
             x.weekday()==n["weekday"] and (x.day-1)//7+1==n["nth"] for n in rule.get("nth_weekdays") or [])
+    # 休業の期間（年をまたぐ指定を含む）
     for row in rule.get("closed_ranges") or []:
         a,b=tuple(map(int,row["start"].split("-"))),tuple(map(int,row["end"].split("-")))
         md=(d.month,d.day)
@@ -160,6 +162,7 @@ def _spot_ok(spot, ctx, begin, end):
     for row in rule.get("extra") or []:
         if d.month in (row.get("months") or range(1,13)) and (d.weekday() in (row.get("weekdays") or []) or (row.get("holidays") and is_holiday(d))):
             return False
+    # 定休が祝日に当たると翌平日に休む指定。直前の連続する祝日に定休があれば今日が休み
     shift=rule.get("holiday_shift")=="next_weekday"
     if scheduled(d) and not (shift and is_holiday(d)):
         return False
@@ -169,6 +172,7 @@ def _spot_ok(spot, ctx, begin, end):
             if scheduled(previous):
                 return False
             previous-=timedelta(days=1)
+    # 営業時間に、置いた時間帯がすべて入るか
     if spot.hours:
         rows=[r for r in spot.hours if not r.get("months") or d.month in r["months"]]
         def minutes(s):
@@ -180,6 +184,7 @@ def _spot_ok(spot, ctx, begin, end):
 
 def _check_timeline(plan: Assembled, ctx: PlanContext, v: list[str]) -> None:
     """時刻の検査：件数・お昼の数、行ごとの重なり・移動の間隔・お昼の窓（違反は v に足す）"""
+    # 時刻の順に並べ、体験の件数とお昼の数を確かめる
     rows = sorted(plan.items, key=lambda it: (it.begin if it.begin is not None else -1, it.start))
     previous_end, located = ctx.start, None
     activities = [it for it in rows if it.act]
@@ -189,6 +194,7 @@ def _check_timeline(plan: Assembled, ctx: PlanContext, v: list[str]) -> None:
     lunch_rows = [it for it in rows if getattr(it, "kind", None) == "lunch"]
     if ctx.start < 720 and ctx.end >= 810 and not ctx.day_shape.lunch_skip and len(lunch_rows) != 1:
         v.append("lunch required")
+    # 行ごとの時刻・昼の場所・弁当・重なりを確かめる
     for it in rows:
         if it.begin is None or it.end is None:
             v.append("missing timeline")
@@ -206,6 +212,7 @@ def _check_timeline(plan: Assembled, ctx: PlanContext, v: list[str]) -> None:
         previous_end = it.end
         spot = getattr(it, "spot", None)
         site = it.act.first_site if it.act else spot.site_id if spot else None
+        # 前の行（無ければ出発点）からの移動と、帰りの移動が時間に収まるか
         if site:
             if located:
                 prev, prev_site = located

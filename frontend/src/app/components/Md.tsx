@@ -17,7 +17,7 @@ interface MdProps {
   highlights?: readonly string[];
 }
 
-// Stable component identities preserve the message DOM when marks arrive.
+// マーク到着時にメッセージの DOM を保つため、コンポーネントの参照は固定する
 const MARKDOWN_COMPONENTS: Components = {
   p: ({ children: c }) => <p className="my-1 first:mt-0 last:mb-0">{k(c)}</p>,
   strong: ({ children: c }) => <strong className="font-bold">{k(c)}</strong>,

@@ -622,7 +622,7 @@ def test_unparsed_datetime_need_time(data, text, has_hint, start):
 def test_bare_number_answer_ignores_llm_start_text(data, lang, status, time_args):
     """聞き返しへの裸の数字の答えに LLM が時刻を補っても採らない。
 
-    実機で、need_time への "2" に LLM が start_text を入れ、14:00 で組んでいた。
+    need_time への "2" に LLM が start_text を入れ、14:00 で組んでいた。
     """
     from app.usecases.planning.write.answer_text import plan_answer_text
 

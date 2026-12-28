@@ -200,7 +200,7 @@ export interface ChatStreamHandlers {
   askOnly?: boolean;
   onQueue?: (position: number | null) => void;
   onTurn?: (payload: TurnPayload) => void;
-  /** Server persistence is complete, independently of typewriter animation. */
+  /** サーバへの保存が済んだ（タイプライターの表示とは別） */
   onDone?: (payload: DonePayload) => void;
   onToken?: (text: string) => void;
   onToolStart?: (payload: ToolStartPayload) => void;

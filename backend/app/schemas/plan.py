@@ -1,7 +1,7 @@
-"""1日プランの状態・操作・応答（docs/21_stage2_design.md §3.3・§6.1・§7.2）。
+"""1日プランの状態・操作・応答。
 
 依存の終点。全層から参照可、この層は何も import しない（R11）。
-サーバは状態を持たない。PlanState はクライアントが持ち、毎回送る（21編 §1.2）。
+サーバは状態を持たない。PlanState はクライアントが持ち、毎回送る。
 """
 from __future__ import annotations
 
@@ -54,7 +54,7 @@ class EffortCond(BaseModel):
 
 
 class TimeCond(BaseModel):
-    """時刻（0時からの分）。None は既定（出発 9:00・終了 17:00 と日の入りの早い方）。設計書 field-experiment-design §5.2。"""
+    """時刻（0時からの分）。None は既定（出発 9:00・終了 17:00 と日の入りの早い方）。"""
 
     value: int | None = Field(default=None, ge=0, le=24 * 60)
     status: CondStatus = "default"
@@ -66,7 +66,7 @@ class AreasCond(BaseModel):
 
 
 class Conditions(BaseModel):
-    """条件（判定＝ふるい分けに使う）。既定値は §6.2。"""
+    """条件（判定＝ふるい分けに使う）。"""
 
     areas: AreasCond = Field(default_factory=AreasCond, exclude_if=lambda v: not v.value)
     visit_date: DateCond = Field(default_factory=DateCond)
@@ -82,7 +82,7 @@ class Conditions(BaseModel):
 
 
 class Interest(BaseModel):
-    """関心1つの嗜好（並べ替えにだけ使う）。初期値は mean=0, n=0（§6.3）。"""
+    """関心1つの嗜好（並べ替えにだけ使う）。初期値は mean=0, n=0。"""
 
     mean: float = Field(default=0.0, ge=-1.0, le=2.0)
     n: float = Field(default=0.0, ge=0.0)
@@ -150,7 +150,7 @@ class Origin(BaseModel):
 
     @model_validator(mode="after")
     def private_coordinates(self) -> Self:
-        # OSM landmarks are public points; retain their exact coordinates for routing.
+        # OSM の目印は公開の地点なので、ルート検索のために正確な座標を残す
         if self.kind != "station" and not (self.ref or "").startswith("osm:"):
             self.lat, self.lon = round(self.lat, 2), round(self.lon, 2)
         return self
@@ -293,7 +293,7 @@ class Question(BaseModel):
 
 
 class QuestionCandidate(BaseModel):
-    """計画41：最初のプランの前に、コードが作る問いの候補（情報の価値で答えがプランを変えるものだけ）。
+    """最初のプランの前に、コードが作る問いの候補（情報の価値で答えがプランを変えるものだけ）。
 
     事実は why・facts・text にあるものだけ（すべてデータと状態から）。エージェント（LLM）は候補から1つを選び、
     facts をすべて含む自然な問いの文を書く。検証に落ちたら text（コードの文）を使う。"""
@@ -311,7 +311,7 @@ class QuestionCandidate(BaseModel):
 
 
 class PlanRequest(BaseModel):
-    """POST /plan（設計書 field-experiment-design §4.3）。状態はサーバが会話の最新 snapshot と嗜好から合成する。"""
+    """POST /plan。状態はサーバが会話の最新 snapshot と嗜好から合成する。"""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -327,7 +327,7 @@ class Link(BaseModel):
 
 
 class Notice(BaseModel):
-    """定型文（gate_rules.json の text をそのまま）。LLM は言い換えない（§4.2）。"""
+    """定型文（gate_rules.json の text をそのまま）。LLM は言い換えない。"""
 
     rule_id: str
     level: Level
@@ -593,7 +593,7 @@ class PlanPayload(BaseModel):
     )
     @model_validator(mode="after")
     def visit_numbers(self) -> "PlanPayload":
-        # Also repairs snapshots created before lunch shared the visit sequence.
+        # 昼食が訪問順に含まれる前に作った snapshot も、ここで補う
         self.slots = number_stays(self.slots)
         return self
 
@@ -606,7 +606,7 @@ class PlanTraceRow(BaseModel):
 
 
 class Highlight(BaseModel):
-    # Keep schemas independent (R11); same wire format as chat.Highlight.
+    # schemas は互いに依存させない（R11）。形は chat.Highlight と同じ
     start: int
     end: int
     kind: Literal["answer", "fact", "plan"]

@@ -1,4 +1,4 @@
-"""チャットAPIの入出力スキーマ（docs/04_api.md §2）。
+"""チャットAPIの入出力スキーマ。
 
 依存の終点。全層から参照可、この層は何も import しない（R11）。
 """
@@ -34,7 +34,7 @@ class ChatMessage(BaseModel):
 
 
 class ChatRequest(BaseModel):
-    """POST /chat のリクエスト（設計書 field-experiment-design §4.3）。ログイン必須。
+    """POST /chat のリクエスト。ログイン必須。
 
     履歴と状態はサーバが会話（conversation_id）から読む。conversation_id が無ければサーバが会話を作り、
     応答ヘッダ `X-Conversation-Id` で返す。
@@ -63,7 +63,7 @@ class ChatRequest(BaseModel):
 
 
 class Citation(BaseModel):
-    """done イベントの出典（04編 §4.5-4）。"""
+    """done イベントの出典。"""
 
     doc: str
     heading_path: list[str] = Field(default_factory=list)
@@ -83,7 +83,7 @@ class QueueEvent(BaseModel):
 
 
 class ToolStartEvent(BaseModel):
-    """event: tool_start（04編 §2.2）。id は astream_events の run_id（§4.5-2）。"""
+    """event: tool_start。id は astream_events の run_id。"""
 
     id: str
     tool: str
@@ -100,7 +100,7 @@ class ToolStartEvent(BaseModel):
 
 
 class ToolEndEvent(BaseModel):
-    """event: tool_end（フィールドは 04編 §4.5-3 で確定）。"""
+    """event: tool_end。"""
 
     id: str
     tool: str
@@ -120,7 +120,7 @@ class TokenEvent(BaseModel):
 
 
 class AnswerReplaceEvent(BaseModel):
-    """event: answer_replace（21編 §17）。流し終えた本文が照合に落ちたとき、`done` の直前に1回だけ送る。
+    """event: answer_replace。流し終えた本文が照合に落ちたとき、`done` の直前に1回だけ送る。
 
     クライアントは、そのターンの吹き出しの本文（それまでの token の連結）を `text` で**置き換える**。
     `done.citations` は置き換えた本文から作る。
@@ -138,7 +138,7 @@ class Highlight(BaseModel):
 
 
 class DoneEvent(BaseModel):
-    """event: done（04編 §2.2）。"""
+    """event: done。"""
 
     highlights: list[Highlight] = Field(default_factory=list)
     thought: str | None = None
@@ -153,10 +153,10 @@ class DoneEvent(BaseModel):
 
 
 class ErrorEvent(BaseModel):
-    """event: error（04編 §5）。
+    """event: error。
 
     message は日本語の文（今までどおり）。code は変わらない識別子で、画面は code から利用者の言語の文を選ぶ
-    （無い code は message を出す。最終レビュー I3・設計書 field-experiment-design §7.1）。
+    （無い code は message を出す）。
     """
 
     message: str

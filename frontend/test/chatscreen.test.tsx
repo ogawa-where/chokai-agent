@@ -682,7 +682,7 @@ describe("チャットのスクロール制御", () => {
     render(<ChatScreen onSend={d.onSend} />);
     const offsetTop = stubLayout();
 
-    // 実測 160px ＋ 余白 16px。固定 padding では伸びた入力欄に最終行が隠れる。
+    // 入力欄 160px ＋ 余白 16px。固定 padding では伸びた入力欄に最終行が隠れる。
     expect(screen.getByTestId("chat-scroll-container")).toHaveStyle({
       paddingBottom: "176px",
     });

@@ -94,7 +94,7 @@ function visibleEntries(entries: ToolTraceEntry[], planOnly = false): ToolTraceE
   return out;
 }
 
-/** Events remain visible for a reading beat, independent of answer rendering. */
+/** イベントは、本文の描画とは別に、読める間だけ表示を残す */
 export function ThinkingLine({ entries, status }: { entries: ToolTraceEntry[]; status?: BeechStatus }) {
   return <ToolTrace entries={entries} status={status} />;
 }
@@ -122,7 +122,7 @@ const SUMMARY_MS = 900;        // 考えの要約の 1 文ずつ
 const MIN_TOTAL_MS = 1500;     // 全体の最短
 const STEPS_AFTER_DONE = 3;    // 終わった後に見せる段は最後の 3 つまで
 
-/** Historical messages open immediately; only the current turn plays its queue. */
+/** 過去のメッセージはすぐ開く。キューを順に流すのは今のターンだけ */
 export function ToolTrace({ collapsed = false, replay = false, ...props }: ToolTraceProps) {
   useLang();
   const entries = visibleEntries(props.entries, isPlanOnly(props.entries));

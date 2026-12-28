@@ -50,7 +50,7 @@ def test_no_hit_out_of_knowledge(indexed_store):
 
 
 def test_no_hit_threshold_sensitivity(indexed_store, settings):
-    """閾値 0.85 の実測感度を固定する回帰テスト。
+    """閾値 0.85 の感度を固定する回帰テスト。
 
     判定は仕様どおり「返却する全ヒットの密コサイン（融合前）が閾値未満」。
     ナレッジ外でも語彙が汎用的なクエリ（「予約」「登山ルート」）は密コサインが
@@ -58,7 +58,7 @@ def test_no_hit_threshold_sensitivity(indexed_store, settings):
     ナレッジ外 0.85 と分布が重なる）。閾値調整の基準値。
     """
     assert settings.no_hit_threshold == 0.85
-    # 型G（ナレッジ外）でも閾値をすり抜ける実測例
+    # 型G（ナレッジ外）でも閾値をすり抜ける例
     leak = indexed_store.search(["銀山温泉の予約"], top_k=5)
     assert leak.no_hit is False
     assert leak.hits[0].score > settings.no_hit_threshold

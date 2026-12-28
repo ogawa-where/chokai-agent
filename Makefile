@@ -43,7 +43,7 @@ help: ## ターゲット一覧を表示する
 	@echo ""
 	@echo "  例: make up / make logs-backend / make eval RUN=v8"
 	@echo "  PROD=1 を付けると公開用の上書き（compose.prod.yaml）を重ねる（例: make up PROD=1）"
-	@echo "  手動起動（venv 直叩き）は docs/08_eval_report.md §7"
+	@echo "  手動起動（venv 直叩き）は docs/08_eval_report.md"
 
 # Docker 一括起動
 
