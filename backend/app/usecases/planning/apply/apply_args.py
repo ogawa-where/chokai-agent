@@ -84,8 +84,8 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
 
     now_minutes は今の時刻（JST の0時からの分）。「今から」を今日の出発にするのに使う。
     time_from_text は、start_text・end_text が無いとき発話の時刻の語句を読むか（聞き返しへの打ち込みの答え：
-    設計書 2026-10-17 §5.2・§5.3。「午後からで」）。
-    lang は注記・チップ・警告の文の言語だけ（設計書 2026-10-17 §7）。
+    設計書 field-experiment-design §5.2・§5.3。「午後からで」）。
+    lang は注記・チップ・警告の文の言語だけ（設計書 field-experiment-design §7）。
     """
     ctx = ApplyContext(args=args, state=state, user_text=user_text, today=today, data=data, now_minutes=now_minutes,
                     date_from_text=date_from_text, time_from_text=time_from_text, lang=lang, shown_status=shown_status,
@@ -153,7 +153,7 @@ def _apply_date(ctx: ApplyContext) -> None:
     shown_status, today, user_text = ctx.shown_status, ctx.today, ctx.user_text
     act = ctx.act
     # date_from_text=False（表示中のプランがある）なら、date_text の無い発話の日付の語句は日付にしない
-    # （設計書 2026-10-17 §5.3：「明日は雨ですか？」「10月25日の駐車場は？」は質問。明日で組み直さない）
+    # （設計書 field-experiment-design §5.3：「明日は雨ですか？」「10月25日の駐車場は？」は質問。明日で組み直さない）
     # 月を言わない「21日にして」は、今の日付（決まっていなければ、聞いている期間の月、それも無ければ今日）の月の日として読む
     anchor = out.state.conditions.visit_date.value or out.state.pending_period or today
     d = resolve_date(args.date_text, user_text, today, anchor) if args.date_text or date_from_text else None
@@ -436,7 +436,7 @@ def _finish(ctx: ApplyContext) -> None:
     args, data, explicit_values, lang = ctx.args, ctx.data, ctx.explicit_values, ctx.lang
     out, preference_text, state, today = ctx.out, ctx.preference_text, ctx.state, ctx.today
     user_text, values_card = ctx.user_text, ctx.values_card
-    # 条件・嗜好・時刻・日付（と雨の日版）のどれかが変わったか（設計書 2026-10-17 §5.3。変わらなければ
+    # 条件・嗜好・時刻・日付（と雨の日版）のどれかが変わったか（設計書 field-experiment-design §5.3。変わらなければ
     # 質問のターンになりうる）。地域は数えない：地名の照合は発話の地名から地域を決めるので、「元滝の駐車場は？」
     # のような場所の事実の問いでも地域が替わってしまう（質問で組み直さない）
     apply_values(args, out, state, preference_text, lang, data, explicit=explicit_values)
@@ -459,7 +459,7 @@ def without_area(state: PlanState) -> dict:
 
 def apply_time_texts(args: PlanDayArgs, out: Applied, today: Date, now_minutes: int | None, act: Callable[[str, Any], bool],
                       user_text: str | None = None, lang: str = "ja") -> bool:
-    """出発・終了の語句をコードが解いて条件にする（設計書 2026-10-17 §5.2。LLM に計算させない）。
+    """出発・終了の語句をコードが解いて条件にする（設計書 field-experiment-design §5.2。LLM に計算させない）。
 
     start_text・end_text のどちらに書かれていても、出発は出発、終了は終了として読む
     （「14時に出て夕方まで」を start_text に入れることがある）。解けない語句は捨てる。

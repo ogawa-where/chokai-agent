@@ -6,7 +6,7 @@ export interface PlanTraceRow { key: string }
 // 1日プランの型と POST /plan（docs/21_stage2_design.md §3.3・§6.1・§7.2）。
 //
 // 型は backend/app/schemas/plan.py の写し。PlanState はサーバが会話のスナップショット
-// として持ち、/plan には会話の id だけを送る（spec 2026-10-17-field-experiment-design.md §4）。
+// として持ち、/plan には会話の id だけを送る（spec docs/design/field-experiment-design.md §4）。
 // 文言（注意・理由・変化の1行）はサーバの定型文をそのまま出す。ここで言い換えない。
 import { ApiError, DisplayError, API_BASE, detailMessage, safeJson } from "./api";
 import { AuthError } from "./auth";

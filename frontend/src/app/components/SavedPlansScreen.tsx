@@ -1,5 +1,5 @@
 // 登録した題名はゴシック、操作は角丸と輪郭で示す。
-// マイプラン（/my-plans。spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §5.1）。
+// マイプラン（/my-plans。spec docs/design/field-experiment-design.md §5.1）。
 //
 // 登録したプランの一覧（サーバの並び＝登録の新しい順）。1行は題（日付・地域）・登録日時・
 // 保存時の行程の名前。開くと登録時の snapshot の payload をそのまま PlanPanel（readOnly）で描く

@@ -1,4 +1,4 @@
-"""会話そのものの取得・更新・削除と、/chat の取消の予約表（usecases層。設計書 2026-10-17 §4.3）。
+"""会話そのものの取得・更新・削除と、/chat の取消の予約表（usecases層。設計書 field-experiment-design §4.3）。
 
 自分の会話・snapshot を引く（他人のものは ConversationNotFound）、新しい会話・一覧・詳細・提案の一覧、題・ピン・復元・論理削除、
 そして /chat の取消（cancel_turn・cancel_client_turn）。ターンの準備は turn_prep、snapshot の保存は snapshot_store、

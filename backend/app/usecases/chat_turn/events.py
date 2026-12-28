@@ -44,7 +44,7 @@ EMPTY_ANSWER_EN = t("answer.empty", "en")
 NO_GROUNDED_ANSWER_EN = t("answer.no_grounded", "en")
 
 
-# plan_day と同時・以後に実行できる検索（search・grep）の回数（設計書 2026-10-17 §5.3）。3回目は実行せず
+# plan_day と同時・以後に実行できる検索（search・grep）の回数（設計書 field-experiment-design §5.3）。3回目は実行せず
 # POST_PLAN_INSTRUCTION を返す
 POST_PLAN_SEARCH_MAX = 2
 

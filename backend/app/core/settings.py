@@ -61,7 +61,7 @@ class Settings(BaseSettings):
     knowledge_dir: Path = _REPO_ROOT / "chokai_knowledge"
     cache_dir: Path = _BACKEND_DIR / ".cache"
     # RAG対象は01〜12編と15編（要件D3。13・14編とREADMEは対象外）。15編（獅子ヶ鼻湿原フィールドガイド）は
-    # 2026-10-12 に追加: 64問 46→52・46問は退行なし（eval/results/2026-10-12-k-*）
+    # 2026-10-12 に追加: 64問 46→52・46問は退行なし（2026-10-12-k-*）
     corpus_file_pattern: str = r"^(0[1-9]|1[0-2]|15)_.*\.md$"
 
     # --- モデル（02R §1 の採用構成。アダプタ層の背後で差し替え可能に保つ） ---
@@ -176,7 +176,7 @@ class Settings(BaseSettings):
     # 体験・場所・判定規則・二次交通・確認先の JSON の置き場所
     knowledge_data_dir: Path = _REPO_ROOT / "chokai_knowledge" / "data"
 
-    # --- 永続化（実地実験の設計書: docs/superpowers/specs/ の登録・保存の章。PostgreSQL） ---
+    # --- 永続化（実地実験の設計書: docs/design/field-experiment-design.md の登録・保存の章。PostgreSQL） ---
     # ホストから使う既定は compose の公開ポート 5433。compose 内の backend は DATABASE_URL で postgres:5432 に向ける
     database_url: str = "postgresql+asyncpg://chokai:chokai@localhost:5433/chokai"
     db_echo: bool = False

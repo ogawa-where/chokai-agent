@@ -1,4 +1,4 @@
-// ルート検索（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §6.3）。
+// ルート検索（spec docs/design/field-experiment-design.md §6.3）。
 //
 // - postRoute: POST /route {conversation_id, snapshot_id, origin, origin_mode, origin_ref}。点はサーバが
 //   snapshot から取る。origin_mode（here|tap|station）と origin_ref（候補の id）は events に残すだけ。

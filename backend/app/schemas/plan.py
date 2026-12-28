@@ -58,7 +58,7 @@ class EffortCond(BaseModel):
 
 
 class TimeCond(BaseModel):
-    """時刻（0時からの分）。None は既定（出発 9:00・終了 17:00 と日の入りの早い方）。設計書 2026-10-17 §5.2。"""
+    """時刻（0時からの分）。None は既定（出発 9:00・終了 17:00 と日の入りの早い方）。設計書 field-experiment-design §5.2。"""
 
     value: int | None = Field(default=None, ge=0, le=24 * 60)
     status: CondStatus = "default"
@@ -320,7 +320,7 @@ class QuestionCandidate(BaseModel):
 
 
 class PlanRequest(BaseModel):
-    """POST /plan（設計書 2026-10-17 §4.3）。状態はサーバが会話の最新 snapshot と嗜好から合成する。"""
+    """POST /plan（設計書 field-experiment-design §4.3）。状態はサーバが会話の最新 snapshot と嗜好から合成する。"""
 
     model_config = ConfigDict(extra="forbid")
 

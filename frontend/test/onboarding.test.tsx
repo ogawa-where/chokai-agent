@@ -1,4 +1,4 @@
-// 関心のオンボーディングのテスト（spec 2026-10-17-field-experiment-design.md §3.2）。
+// 関心のオンボーディングのテスト（spec docs/design/field-experiment-design.md §3.2）。
 // チップは chokai_knowledge/data/interest_tags.json の写し（fixtures）と同じ順・同じ表記。
 // 0個で「あとで決める」は PUT を呼ばない（計画2 Review Focus 3）。PUT は送信1回につき1回。
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";

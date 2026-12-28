@@ -1,4 +1,4 @@
-"""コードが作る文の辞書（計画6 Task 3。設計書 2026-10-17-field-experiment-design.md §7）。
+"""コードが作る文の辞書（計画6 Task 3。設計書 docs/design/field-experiment-design.md §7）。
 
 - 全 key に ja・en の両方があり、空でなく、{placeholder} が両方で同じ
 - t() は kw で埋める。知らない key はテストでは KeyError、知らない言語は日本語に落とす

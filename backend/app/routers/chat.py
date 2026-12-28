@@ -1,4 +1,4 @@
-"""POST /chat — SSE 配信と会話の保存（routers層 / 04編 §2、設計書 2026-10-17 §4.3）。
+"""POST /chat — SSE 配信と会話の保存（routers層 / 04編 §2、設計書 field-experiment-design §4.3）。
 
 ログイン必須（Cookie が無ければ SSE を開く前に 401）。turn_prep.prepare_turn で会話を用意して
 user message を保存し、既存の stream_chat_turn（シグネチャは変えない）のイベントをそのまま流しながら、
@@ -124,7 +124,7 @@ async def _sse_stream(repos: Repos, prep: turn_prep.TurnPrep, settings: Settings
                         if edit_log:
                             payload.__pydantic_private__['_edit_tool_log'] = edit_log
                         # 別の日を言われて組み直さなかったターン（新しい相談の勧め）は、表示中のプランと
-                        # 同じ payload なので保存しない（snapshot を増やさない。設計書 2026-10-17 §5.3）
+                        # 同じ payload なので保存しない（snapshot を増やさない。設計書 field-experiment-design §5.3）
                         if turn_prep.should_record_plan(prep, payload):
                             snap = await turn_prep.record_plan(repos, prep, payload, trigger="chat")
                             record.payload = payload

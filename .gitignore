@@ -5,8 +5,6 @@ __pycache__/
 .venv
 .venv-*/
 
-# 埋め込みキャッシュ（数十MB・再生成可能: spike/run_eval.py が自動生成）
-spike/cache/
 # インデックスキャッシュ（起動時に再生成可能: backend/app/core/startup.py）
 backend/.cache/
 backend/.cache
@@ -25,10 +23,14 @@ frontend/playwright-report/
 # E2E評価の生成物（レポートに要約を残す）
 eval/e2e_results/
 
+# 評価の出力（実行すれば作り直せる。追跡しない）
+eval/results/
+eval/stage2/results/
+eval/live_qa/round*.jsonl
+
 # vLLM実行環境とログ
 llm/.venv-vllm/
 llm/*.log
-spike/cache_gpu/
 
 # ルート検索（OSRM）の前処理済みグラフ（make osrm-build で再生成。数GB）
 data/osrm/

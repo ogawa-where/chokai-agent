@@ -1,6 +1,6 @@
 # Stage 2 の評価（E1'・E3・E5・E6 と［仮説］の値の決定）
 
-docs/21 §9.2・§11、docs/19 §5、docs/19b §3 の評価。
+docs/21 §9.2・§11 の評価。
 
 ## 0. 決め方（結果を見る前に書いた規則）
 
@@ -53,7 +53,7 @@ docker run --rm --network chokai-agent_default --user "$(id -u):$(id -g)" \
 | `sim.py` | 規則の模擬利用者（18型）と、プランの形の指標 |
 | `grid.py` | 値のグリッド |
 | `e5_retention.py` | E5 |
-| `results/prelim/` | 雨の日の「埋まり方」の修正（下の §5）の前の結果（参考） |
+| `results/` | 実験の出力の置き場（実行時に作る。git 管理外。本文に出る `results/…` はこの下の出力） |
 
 ## 2. 模擬利用者（E3・E6）
 
