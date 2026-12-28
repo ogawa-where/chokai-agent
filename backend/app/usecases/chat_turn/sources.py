@@ -31,7 +31,7 @@ logger = logging.getLogger(__name__)
 async def placeless_hint_for_turn(turn: PlanTurn, messages: Sequence[Any], settings: Settings) -> PlacelessHint | None:
     """場所の書かれていない設備・きまりの問いなら指示を作る（表示中のプランがあればその場所）。
 
-    表示中のプランは保存済み snapshot の payload（§4.3）。組み直さないので気象も取りに行かない。
+    表示中のプランは保存済み snapshot の payload。組み直さないので気象も取りに行かない。
     """
     texts = [m["content"] if isinstance(m, dict) else m.content for m in messages]
     try:
@@ -45,7 +45,6 @@ async def placeless_hint_for_turn(turn: PlanTurn, messages: Sequence[Any], setti
 
 
 # 問いの対象の場所（地域の取り違えの照合・「無い」の裏取りの絞り込み）
-# ---------------------------------------------------------------------------
 # 県をまたぐ場所（山頂・ブルーライン）は県を決めない
 _CROSS_PREF_ZONES = {"summit"}
 

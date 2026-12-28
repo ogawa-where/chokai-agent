@@ -1,4 +1,4 @@
-"""「ナレッジに無い」と答えた点の裏取り（fact_audit S005・E02）。コードが検索を1回だけやり直す。"""
+"""「ナレッジに無い」と答えた点の裏取り。コードが検索を1回だけやり直す。"""
 from __future__ import annotations
 
 import asyncio
@@ -47,8 +47,6 @@ from app.usecases.tools import (
 logger = logging.getLogger(__name__)
 
 
-# 「ナレッジに無い」と答えた点の裏取り（fact_audit S005・E02）
-# ---------------------------------------------------------------------------
 # 裏取りの結果（行＋意味検索）の上限と、文字数の予算を超えていても裏取りをする幅
 RECHECK_MAX_CHARS = 2400
 
@@ -76,8 +74,8 @@ def recheck_needed(answer_text: str, user_text: str, sources_texts: list[str], s
         return []
     state = state or {}
     # 呼び出しの予算が尽きたターンはしない。文字数の予算は、書き直しの生成にツール定義（約3kトークン）を
-    # 積まないぶんの余裕があるので、超過が RECHECK_CHAR_SLACK 以内なら行う（46問 E02 は 4回・10,050字で
-    # 強制回答になり、ガイド料を「確認できませんでした」と答えた）
+    # 積まないぶんの余裕があるので、超過が RECHECK_CHAR_SLACK 以内なら行う（4回・10,050字で
+    # 強制回答になり、ガイド料を「確認できませんでした」と答えた例がある）
     if state.get("tool_call_count", 0) >= settings.loop_max_tool_calls:
         return []
     if state.get("context_chars_used", 0) > settings.turn_budget_chars + RECHECK_CHAR_SLACK:
@@ -196,7 +194,7 @@ async def regenerate_with(state_messages: Sequence[Any], rc: Recheck, llm, setti
     answered = ""
     while msgs and isinstance(msgs[-1], AIMessage) and not getattr(msgs[-1], "tool_calls", None):
         answered = str(msgs.pop().content or "")  # 「無い」と答えた最後の本文（裏取りの呼び出しと1つにする）
-    # 元の本文を見せる（代わりの文で、ほかの文にある事実を繰り返さないため。ライブ E06 で運行期間を2回書いた）
+    # 元の本文を見せる（代わりの文で、ほかの文にある事実を繰り返さないため。運行期間を2回書いた例がある）
     answered = re.sub(r"<think>.*?(?:</think>|$)", "", answered, flags=re.S).strip()
     msgs.append(AIMessage(content=answered, tool_calls=rc.calls))
     for call, out in zip(rc.calls, rc.outputs):
