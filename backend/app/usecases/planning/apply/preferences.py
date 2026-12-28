@@ -1,12 +1,11 @@
-"""嗜好の更新の式と反応の規則表（docs/21 §6.3・§6.4・§6.6）。LLM を通さず、コードが適用する。
+"""操作（PlanAction）を状態へ当てる。嗜好の更新の式と反応の規則表もここ。LLM を通さず、コードが適用する。
 
 更新: mean ← (mean·n + v·w)/(n + w)、n ← n + w。mean は −1〜+2 に収める。
-  チップ「もっと◯◯を」・前提の1行で関心を選ぶ  v=+2, w=W_CHIP=1（confirmed。E3 で {1,2,4} から決めた）
+  チップ「もっと◯◯を」・前提の1行で関心を選ぶ  v=+2, w=W_CHIP=1（confirmed）
   「外す」＋興味がない                          主タグに v=−1, w=1（confirmed）
   「◯◯は外して」                                avoid=true（confirmed）
   チップ「◯◯を中心に」（好みを同じ地域で組めない日） ◯◯に v=+2, w=W_CHIP、ほかの好みを1段下げる
                                                 （mean を FOCUS_LOWERED に。好みの数え方 LIKED_MIN を下回る）
-変化の1行は状態の差分からコードが作る（LLM は作らない）。
 """
 from __future__ import annotations
 
@@ -29,12 +28,11 @@ from app.usecases.planning.core.plan_context import (
     tag_label,
 )
 
-# E3（eval/stage2・規則の模擬利用者 18型×365日）で {1,2,4} から決めた。往復数 1 は 1.31〜1.32、2 は 1.37〜1.38、
-# 4 は 1.40。「チップでは湿原を選んだが実際は神社」型が早く直る分が、好きな関心の中で1件ずつ外す人の遅れを上回った
+# 観測の重み。チップの選択は確かな表明なので 1（外す・反応も同じ）
 W_CHIP = 1.0
 W_REACTION = 1.0
 # 「◯◯を中心に」で、ほかの好みを下げる先。LIKED_MIN（好みとして網羅を数える）を下回るが、関心としては残る
-# （0 より上なので、空いた枠では引き続き点が上がる）。好みから「1段」外す、という意味で 0.5
+# （0 より上なので、空いた枠では引き続き点が上がる）。好みから1段外す、という意味で 0.5
 FOCUS_LOWERED = LIKED_MIN - 0.5
 EFFORT_ORDER = ("easy", "normal", "hard")
 HISTORY_MAX = 40
@@ -51,7 +49,7 @@ CONDITION_LABELS = {k: t(f"label.{k}") for k in (
     "start_time", "end_time")}
 
 
-# 終了時刻の「日の入りまで」（前提の1行の選択肢）。値は None（17:00 と日の入りの早い方）にする
+# 終了時刻の「日の入りまで」の選択肢。値は None（17:00 と日の入りの早い方）にする
 END_SUNSET = "sunset"
 
 
@@ -71,7 +69,7 @@ def observe(state: PlanState, tag: str, v: float, w: float, status: str = "confi
     cur = state.interests.get(tag) or Interest()
     n = cur.n + w
     mean = (cur.mean * cur.n + v * w) / n if n > 0 else 0.0
-    # confirmed は inferred より強い。一度 confirmed になった関心は confirmed のまま
+    # 一度 confirmed になった関心は confirmed のまま
     st = "confirmed" if "confirmed" in (cur.status, status) else status
     state.interests[tag] = Interest(mean=max(-1.0, min(2.0, mean)), n=n, status=st, avoid=cur.avoid, evidence=cur.evidence, registered=cur.registered)
 
@@ -177,7 +175,7 @@ def _skip_question(env: _ActionEnv) -> ActionResult:
 
 
 def _undo(env: _ActionEnv) -> ActionResult:
-    """元に戻すは usecase（plan_action.apply_plan_action）が snapshot から組み直す（§4.3）。"""
+    """元に戻すは usecase（plan_action.apply_plan_action）が snapshot から組み直すので、ここでは拒む。"""
     lang = env.lang
     raise ActionError(t("err.undo_here", lang))
 
@@ -290,7 +288,7 @@ def _chip_condition(env: _ActionEnv, cid: str) -> bool:
         res.change_note = t("change.no_car", lang)
     elif cid == "other_area":
         if current_area is None and st.excluded_areas:
-            # no_plan has no current area: remove the restriction that failed.
+            # no_plan には今の地域が無いので、失敗した制限を外す
             st.excluded_areas = []
         if current_area:
             st.excluded_areas = [*[a for a in st.excluded_areas if a != current_area], current_area]
@@ -315,7 +313,7 @@ def _chip_interest(env: _ActionEnv, cid: str) -> bool:
         res.change_note = t("change.more", lang, tag=lab(tag))
     elif cid.startswith("focus:"):
         # 好みを同じ地域で一緒に組めない日に、どれを中心にするかを選ぶ（render.chips が出す）。利用者の明示の
-        # 選択なので confirmed の値を動かしてよい（E5：confirmed は明示の操作でだけ変わる）
+        # 選択なので confirmed の値を動かしてよい
         tag = cid[6:]
         if tag not in labels:
             raise ActionError(t("err.interest_of", lang, tag=tag))
@@ -372,7 +370,7 @@ def _origin_condition(env: _ActionEnv) -> ActionResult:
     if action.key == 'return_trip':
         if st.origin:
             st.origin.return_trip = coerce_bool(action.value,lang)
-        # 計画59：「戻る／決めずに」は以前の別の到着地を引き継がない。
+        # 「戻る／決めずに」は以前の別の到着地を引き継がない
         st.destination = None
     elif action.key == 'destination_same':
         if coerce_bool(action.value, lang):
@@ -411,7 +409,7 @@ def _areas(env: _ActionEnv) -> ActionResult:
 def _set_conditions(env: _ActionEnv) -> ActionResult:
     """条件のまとめ（コピーへ順に適用し、失敗時は全体を捨てる）。"""
     st, res, action, data, lang, today, current_area, current_slots, lab = env.st, env.res, env.action, env.data, env.lang, env.today, env.current_area, env.current_slots, env.lab
-    # 設計書 2026-10-20 計画11：コピーへ順に適用し、失敗時は全体を捨てる。組み直しは呼び出し側で1回。
+    # 組み直しは呼び出し側で1回
     notes = []
     for item in action.items or []:
         if item.key in {"areas", "origin", "return_trip", "destination", "destination_same", "addon", "pace", "count_morning", "count_afternoon", "count_total", "period_tag", "lunch_position", "lunch_spot", "lunch_near"}:
@@ -451,7 +449,7 @@ def _day_shape(env: _ActionEnv) -> ActionResult:
             target = sum(shown.values()) + int(value) if relative else value
             if not 0 <= target <= 4:
                 raise ActionError("total count must be 0..4")
-            # Displayed durations determine which period has more free time.
+            # 表示中の所要時間から、どちらの時間帯に余りが多いかを決める
             free = {p: (max(0, 720-max(540,st.conditions.start_time.value or 540)) if p == "morning" else max(0,min(day_end_of(st.conditions.visit_date.value),st.conditions.end_time.value or 1020)-780)) - sum((data.activities[a].dmax or 60) for k, a in current_slots.items() if k.split("#")[0] == p and a in data.activities) for p in shown}
             while sum(shown.values()) != target:
                 adding = sum(shown.values()) < target
@@ -580,7 +578,7 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
     """操作を状態に当てる（元の state は変えない）。種類ごとのハンドラ（上）へ振り分ける。
 
     current_area / current_slots は、操作の前の状態で組んだプランの地域と枠（固定・ほかの地域で に使う）。
-    lang は変化の1行・エラーの文の言語だけ（状態の変え方は変えない。設計書 field-experiment-design §7）。
+    lang は変化の1行・エラーの文の言語だけ（状態の変え方は変えない）。
     """
     st = state.model_copy(deep=True)
     handler = _HANDLERS.get(action.kind)
@@ -637,14 +635,13 @@ def _set_visit_date(st: PlanState, res: ActionResult, value, today: Date, lang: 
     st.excluded_areas = []
     res.change_note = t("change.date", lang, date=md_label(d, lang))
     if changed:
-        # 設計書 field-experiment-design §5.3：日付が変わったら固定は前の日のもの。外し、出発時刻の聞き返しも新しい日でやり直す
+        # 日付が変わったら固定は前の日のものなので外し、出発時刻の聞き返しも新しい日でやり直す
         had_pins = bool(st.pinned)
         st.pinned = {}
         st.prompted_time = False
         if "stay" in st.asked:
-            # 計画36：滞在の札で決めた出発・終わりは前の日のもの（今日の「今から」など）。新しい日で聞き直す
-            # （聞き取りの間は滞在の問い、そのあとは今までの出発の選び方）。黙って前の日の時刻を残さない
-            # 計画71 R7：滞在の札で決めたときだけ。「13時になりそう」と言った時刻は前の日のものではない
+            # 滞在のチップで決めた出発・終わりは前の日のもの（今日の「今から」など）なので、新しい日で聞き直す。
+            # 「13時になりそう」と言った時刻は前の日のものではないので、滞在のチップで決めたときだけ
             stay_seq = max((h.seq for h in st.history if h.kind == "stay"), default=None)
             if stay_seq is not None:
                 # そのあとに自分で言った時刻は、日付を変えても残す（「出発は11時にして」のあとの日付の変更）
@@ -711,7 +708,7 @@ def set_condition(st: PlanState, res: ActionResult, key: str, value, today: Date
     elif key in ("start_time", "end_time"):
         _set_time(st, res, key, value, lang)
     elif key == "interest":
-        # 設計書 2026-10-20 計画11：中立化でも avoid と観測数は維持する。
+        # 中立化でも avoid と観測数は維持する
         neutral = isinstance(value, str) and value.endswith(":neutral")
         tag = value[:-8] if neutral else str(value)
         if tag not in ("mountain", "wetland_forest", "water", "faith_history", "food", "onsen", "snow", "drive_cycle"):
@@ -733,7 +730,7 @@ def set_condition(st: PlanState, res: ActionResult, key: str, value, today: Date
 
 
 def day_end_of(d: Date | None) -> int:
-    """その日の終わりの上限＝17:00 と日の入りの早い方（日付が未定なら 17:00）。設計書 field-experiment-design §5.2。"""
+    """その日の終わりの上限（17:00 と日の入りの早い方。日付が未定なら 17:00）。"""
     return DAY_END_MAX if d is None else min(DAY_END_MAX, sun_times(d).sunset)
 
 
@@ -755,7 +752,7 @@ def parse_minutes(value, lang: str = "ja") -> int:
 
 
 def _set_time(st: PlanState, res: ActionResult, key: str, value, lang: str = "ja") -> None:
-    """出発・終了時刻（§5.2）。出発は 6:00 以降、終了は 17:00 と日の入りの早い方で切る。
+    """出発・終了時刻を条件に当てる。出発は 6:00 以降、終了は 17:00 と日の入りの早い方で切る。
 
     今日の計画で出発が今より前なら今から組む（PlanContext.start）。ここは今の時刻を知らないので切らない。
     """
@@ -791,7 +788,7 @@ def weather_changed_note(prev_sig: str | None, sig: str, lang: str = "ja") -> st
 
 
 def has_weak_member(st: PlanState) -> bool:
-    """75歳以上の方か、未就学の子どもがいる（要件 §7.4「一番弱い人に合わせる」）。"""
+    """75歳以上の方か、未就学の子どもがいる（一番弱い人に合わせる対象）。"""
     c = st.conditions
     return bool(c.has_75plus.value) or c.youngest.value == "preschool"
 

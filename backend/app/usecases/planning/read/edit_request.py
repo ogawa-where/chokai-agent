@@ -37,12 +37,12 @@ from app.usecases.planning.read.request_kind import is_question, lunch_request
 from app.usecases.planning.read.wish_kind import kind_wish
 from app.usecases.question_intent import topic
 
-# count_morning / count_afternoon の「morning」「afternoon」部分（一日の形の件数の指定）
 # 発話を節に分ける（外して／各操作の動詞の前の読点）
 # 「and」は次に操作の語が続くときだけ切る（「add salmon and a waterfall」の「a waterfall」は入れたい物の続き）
 _NEXT_OP = r'(?:then\s+)?(?:please\s+)?(?:don.?t|do not|never|no|not|remove|add|drop|skip|move|replace|swap|keep|include|put|make|extend|shorten|start|end|finish|leave|take|change|switch|fit|stay|go|visit|i|let|can|could|also|have)\b'
 SENTENCES = rf'[。．!?！？;；、,]|(?<=\.)(?=\s)|\bbut\b|\band\b(?=\s+{_NEXT_OP})|(?<=外して)(?=.+(?:入れて|足して|追加))|(?<=はずして)(?=.+(?:入れて|足して|追加))|(?:(?<=[しれえい]て)|(?<=たい))(?=(?:お昼|昼食|ランチ|昼ご飯|昼ごはん|出発|終わり|帰り|帰着))'
 CLAUSES = r'[。;；]|(?<=外して)[、 ]*|(?<=入れて)(?=.*(?:外して|はずして|消して|削って|抜いて|除いて|やめて))|(?:、|,|\band\b)(?=\s*(?:remove|add|move|replace|keep))'
+# count_morning / count_afternoon の「morning」「afternoon」部分（一日の形の件数の指定）
 COUNT_PERIODS: dict[str, Literal['morning', 'afternoon']] = {'morning': 'morning', 'afternoon': 'afternoon'}
 
 OpName = Literal['add', 'remove', 'replace', 'move', 'set_start', 'set_end', 'extend_evening', 'more', 'fewer', 'set_lunch', 'keep_only']
@@ -136,10 +136,12 @@ def absent_noun_removal(text, shown, data):
 
 
 def late_consent(text):
+    """帰りが遅くなってよいという同意の言い方か。"""
     return bool(re.search(r'(?:帰る?|帰り[がは]?)?遅くなって(?:も)?(?:良い|いい|大丈夫|構わない)|暗くなっても(?:平気|大丈夫|いい)|夜まで|遅くなっても|延ばして|伸ばして|(?:stay )?out late|don.t mind (?:being|getting back) late|late is fine|(?:getting |get )back (?:late|later) is (?:okay|ok|fine)|(?:fine|okay|ok) if we get back later|extend', text, re.I))
 
 
 def from_spec(spec):
+    """EditSpec を PlanEditOp に直す。"""
     return PlanEditOp(proposal=spec if ((spec.op == 'extend' and spec.until is not None) or (spec.op == 'shorten' and spec.target) or bool(spec.counts)) else None, op={'add_one': 'more', 'extend': 'extend_evening', 'shorten': 'set_end', 'keep': 'keep_only', 'lunch': 'set_lunch'}.get(spec.op, spec.op), target=','.join(spec.keep) if spec.op in ('keep', 'extend') and spec.keep else spec.target, with_=spec.with_id, kind=','.join(spec.tags) or ('other' if spec.op == 'replace' and not spec.with_id else None), when=spec.when if spec.when != 'any' else None, time=clock(spec.until) if spec.until is not None else None)
 
 
@@ -176,7 +178,7 @@ def _lunch_phrase_ops(text: str, shown, data) -> list[PlanEditOp] | None:
     """お昼の言い回し（軽め・いらない・入れる・お弁当・場所の指定・長さ・早め・地元）の操作。お昼の話でなければ None。"""
     if topic(text, 'light_meal') and re.search(r'お昼|昼食|昼は|ランチ|軽食|lunch', text):
         return [PlanEditOp(op='set_lunch', kind='light')]
-    # 計画71 第2周：お昼の枠を外す・お弁当にする（「お昼いらない」を「お弁当の案」に読み替えない）
+    # お昼の枠を外す。「お昼いらない」をお弁当の案に読み替えない
     if _NO_LUNCH.search(text):
         return [PlanEditOp(op='set_lunch', kind='none')]
     if _ADD_LUNCH.search(text) and not re.search(r'[?？]', text):  # お昼がもうあるなら、そのお昼のまま（もう入っている）と言う。無いなら入れ直す
@@ -210,7 +212,7 @@ def _ops_clauses_and_special(r: _OpsRun) -> Any:
     text = unicodedata.normalize('NFKC', user_text).casefold()
     if turn.ask_only or is_plan_question(text) or is_plan_reflection(text):
         return []
-    # Read independent requests separately, including those following a special pattern.
+    # 独立した頼みは節ごとに読む（決まった言い回しのあとに続くものも）
     clauses = [c.strip() for c in re.split(SENTENCES, text) if c.strip()]
     if len(clauses) > 1 and (sum(explicit_operation(c) for c in clauses) >= 2
                              or re.search(r'[。．!?！？;；]|(?<=\.)(?=\s)', text)
@@ -238,7 +240,7 @@ def _ops_clauses_and_special(r: _OpsRun) -> Any:
             edge = ordered[0 if first else -1]
             pick = edge if edge in matching else (matching[0] if first else matching[-1])
             return [PlanEditOp(op='move', target=pick.activity_id, when=when)]
-        # その種類がプランに無いときは、足す案を出す従来の経路へ（ここでは直接足さない）
+        # その種類がプランに無いときは、ここでは足さず、足す案を出す経路に任せる
     gone = absent_kind_removal(text, shown, data)
     if gone:
         return [PlanEditOp(op='remove', kind=','.join(gone))]
@@ -321,8 +323,9 @@ def _ops_conditions(r: _OpsRun) -> Any:
     ordinal = re.search(r'swap the (first|second|third) stop.*indoors', text)
     if ordinal:
         out.append(PlanEditOp(op='replace', target=str(('first', 'second', 'third').index(ordinal[1]) + 1), kind='indoor'))
+    # 出発・終了の時刻の指定
     parsed = parse_time_text(text, sun_times(shown.date)) if shown.date else None
-    # 計画71 第2周：「もっと早く終わりたい」は時刻が無くても終わりを早める直し（今の帰着の1時間前を案にする）
+    # 「もっと早く終わりたい」は時刻が無くても終わりを早める直し（今の帰着の1時間前を案にする）
     if (not parsed and not out and shown.return_leg
             and re.search(r'早(?:め|く)(?:に)?(?:終わ|帰|切り上げ)|\b(?:finish|end|wrap up|get back|be back|head back)\s+(?:a bit |a little |much )?(?:earlier|sooner)\b', text)):
         h, m = map(int, shown.return_leg.time.split(':'))
@@ -335,7 +338,7 @@ def _ops_conditions(r: _OpsRun) -> Any:
         out.insert(0, PlanEditOp(op='set_end', time=user_text))
     elif parsed and parsed[0] is not None and parsed[1] is not None and (_MORNING_ONLY.search(text) or _MORNING_ONLY_EN.search(text)):
         out.insert(0, PlanEditOp(op='set_start', time=user_text))  # 「午前中だけにして、温泉は入りたくない」：午前中だけの頼みを、ほかの読みで落とさない
-    # 複数の名指し操作は節ごとに読み、種類と時間帯は既存の辞書を使う。
+    # 複数の名指し操作は節ごとに読む
     for clause in re.split(CLAUSES, text):
         spec = None if out and any(o.kind in ('sea', 'other', 'indoor', 'shorter') for o in out) else parse_edit(clause, edit_context(shown, turn), data, turn.lang)
         if spec is None and any(o.op == 'remove' for o in out) and mentioned_tags(clause) and re.search(r'[123１２３]つ|[123１２３]か所|足して|追加', clause):
@@ -345,6 +348,7 @@ def _ops_conditions(r: _OpsRun) -> Any:
             op = _kind_word_op(clause, from_spec(spec), data)
             if op and op not in out:
                 out.append(op)
+    # 読めなかったときのやり直し（対象の無い頼み・プランに無い場所を外す・時刻の提案・一日の形）
     _add_wishes(re.split(CLAUSES, text), out, turn, data, shown)  # 「温泉を外して鮭に関するものを入れて」の入れる側：候補から1つに決まるなら入れる（決まらないときは unmatched_wishes が言う）
     if not out:
         out.extend(unaimed_request(text, shown, turn, data))
@@ -424,11 +428,13 @@ def ops_from_text(user_text: str, turn: PlanTurn) -> list[PlanEditOp]:
 
 
 def edit_context(shown, turn):
+    """表示中のプランと前の発話から、直しの読み取りに渡す文脈を作る。"""
     return EditContext(shown_ids=list(activities(shown)), shown_titles={a: s.title for a, s in activities(shown).items()}, prev_assistant=turn.prev_assistant, prev_user=turn.prev_user,
                        periods={a: period(s, 'en') for a, s in activities(shown).items()})
 
 
 def starts(row):
+    """行の開始時刻（HHMM の整数）。"""
     return int(row.start.replace(':', ''))
 
 

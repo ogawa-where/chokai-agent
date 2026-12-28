@@ -1,5 +1,4 @@
-"""§6.5 の検査：LLM の引数を発話と照合して、条件・嗜好・日付・時刻を状態に当てる（元の state は変えない）。
-"""
+"""LLM の引数を発話と照合して、条件・嗜好・日付・時刻を状態に当てる。"""
 from __future__ import annotations
 
 import re
@@ -69,8 +68,9 @@ from app.usecases.planning.read.request_kind import QUESTION, bare_number_while_
 from app.usecases.planning.read.value_mentions import OMAKASE_VALUES, mask_value_names, value_mentions
 
 MAX_INTEREST_CHANGES = 2
-# §6.3: LLM の差分の提案（inferred）。強い＝w 1、弱い＝w 0.5。好き v=+2、苦手 v=−1
-W_STRONG, W_WEAK = 0.5, 0.25  # E3（eval/stage2 README）で決めた値
+# LLM が提案した関心の差分（inferred）の重み。強い・弱い
+W_STRONG, W_WEAK = 0.5, 0.25
+# 好き・苦手の向きの値
 V_LIKE, V_DISLIKE = 2.0, -1.0
 
 
@@ -80,12 +80,11 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
                shown_status: str | None = None, shown_activity_names: tuple[str, ...] = (),
                explicit_values: bool = False, current_slots: dict | None = None,
                values_card: bool = False, origin_answer: bool = False) -> Applied:
-    """§6.5 の検査をして状態に当てる（元の state は変えない）。
+    """LLM の引数を発話と照合して状態に当てる（元の state は変えない）。
 
     now_minutes は今の時刻（JST の0時からの分）。「今から」を今日の出発にするのに使う。
-    time_from_text は、start_text・end_text が無いとき発話の時刻の語句を読むか（聞き返しへの打ち込みの答え：
-    設計書 field-experiment-design §5.2・§5.3。「午後からで」）。
-    lang は注記・チップ・警告の文の言語だけ（設計書 field-experiment-design §7）。
+    time_from_text は、start_text・end_text が無いとき発話の時刻の語句を読むか（「午後からで」）。
+    lang は注記・チップ・警告の文の言語だけ。
     """
     ctx = ApplyContext(args=args, state=state, user_text=user_text, today=today, data=data, now_minutes=now_minutes,
                     date_from_text=date_from_text, time_from_text=time_from_text, lang=lang, shown_status=shown_status,
@@ -119,7 +118,7 @@ def _scope_utterance(ctx: ApplyContext) -> None:
         state.interests.clear()
         state.focus = None
         args = args.model_copy(update={'interest_changes': [c for c in args.interest_changes if evidence_ok(c.evidence, preference_scope)]})
-    # Mask only the lunch clause, preserving independent wishes in other clauses.
+    # 昼の句だけを除き、ほかの句の独立した希望は残す
     lunch_pattern = r"(?:お昼|昼食|\blunch\b)[^。、,.;；!！\n]*?(?=[。、,.;；!！\n]|\s+\b(?:and|but)\b|$)"
     lunch_matches = list(re.finditer(lunch_pattern, user_text, re.I)) if any(k.startswith('lunch_') for k, _ in day_shape_actions(user_text, data, state, current_slots)) else []
     preference_text = preference_scope
@@ -131,8 +130,7 @@ def _scope_utterance(ctx: ApplyContext) -> None:
     shape = day_shape_actions(user_text, data, state, current_slots)
     if shape and not any(k == "period_tag" for k, _ in shape) and not explicit_interest_mentions(user_text, lang) \
             and args.interest_changes:
-        # 「午前にもう1つ入れたい」「Add one more stop in the morning」に LLM が関心を付けた（実機：More wetlands…）。
-        # 一日の形の言葉で、関心の語が無ければ関心は変えない（計画33）
+        # 「午前にもう1つ入れたい」のような一日の形の言葉に LLM が関心を付けても、関心の語が無ければ関心は変えない
         out_dropped = [f"interest:{x.tag}" for x in args.interest_changes]
         args = args.model_copy(update={"interest_changes": []})
     else:
@@ -153,7 +151,7 @@ def _apply_date(ctx: ApplyContext) -> None:
     shown_status, today, user_text = ctx.shown_status, ctx.today, ctx.user_text
     act = ctx.act
     # date_from_text=False（表示中のプランがある）なら、date_text の無い発話の日付の語句は日付にしない
-    # （設計書 field-experiment-design §5.3：「明日は雨ですか？」「10月25日の駐車場は？」は質問。明日で組み直さない）
+    # （「明日は雨ですか？」「10月25日の駐車場は？」は質問で、組み直さない）
     # 月を言わない「21日にして」は、今の日付（決まっていなければ、聞いている期間の月、それも無ければ今日）の月の日として読む
     anchor = out.state.conditions.visit_date.value or out.state.pending_period or today
     d = resolve_date(args.date_text, user_text, today, anchor) if args.date_text or date_from_text else None
@@ -168,7 +166,8 @@ def _apply_date(ctx: ApplyContext) -> None:
         out.state.pending_period = None
     elif out.state.conditions.visit_date.value is None and (date_from_text or args.date_text):
         period = find_period(user_text, today) or find_period(args.date_text, today)
-        if period is not None:  # 「10月に行きたい」：日はまだ決まらないが、あとの「24日」は 10 月の日
+        # 「10月に行きたい」：日はまだ決まらないが、あとの「24日」は 10 月の日
+        if period is not None:
             out.state.pending_period = period.start
     if d is not None and (d != out.state.conditions.visit_date.value
                           or out.state.conditions.visit_date.status != "confirmed"):
@@ -176,7 +175,7 @@ def _apply_date(ctx: ApplyContext) -> None:
     elif (d is None and shown_status == "ok" and out.state.conditions.visit_date.value is not None
             and not is_question(user_text)):
         # 「やっぱり来週」「11月中旬にしたい」：表示中のプランの日付と重ならない幅のある期間が言われ、1日に解けない
-        # ときは、日付を未定に戻して聞き直す（期間の候補のチップと会話の中のカレンダー。実機 2026-10-21）。
+        # ときは、日付を未定に戻して聞き直す。
         # 質問（「来週は雨ですか？」）は対象外
         period = find_period(user_text, today) or find_period(args.date_text, today)
         current = out.state.conditions.visit_date.value
@@ -195,12 +194,11 @@ def _apply_time(ctx: ApplyContext) -> None:
     shown_status, time_from_text, today, user_text = ctx.shown_status, ctx.time_from_text, ctx.today, ctx.user_text
     act = ctx.act
     if bare_number_while_asking(user_text, shown_status) and (args.start_text or args.end_text):
-        # 聞き返しへの裸の数字（"2"）に LLM が補った時刻（"2 pm"）は発話に無いので採らない。
-        # チップで選んでもらい、§4.6 の1行を出す（設計書 2026-10-18 §4.2）
+        # 聞き返しへの裸の数字（"2"）に LLM が補った時刻（"2 pm"）は発話に無いので採らない。チップで選んでもらう
         out.dropped.extend(f"{k}:{v}" for k, v in (("start_text", args.start_text),
                                                    ("end_text", args.end_text)) if v)
         args = args.model_copy(update={"start_text": None, "end_text": None})
-    # 最新発話に時刻の根拠が無ければ、LLM の補った時刻を確定しない。
+    # 最新発話に時刻の根拠が無ければ、LLM の補った時刻を確定しない
     parsed_utterance = parse_time_text(user_text, sun_times(out.state.conditions.visit_date.value or today))
     updates = {}
     for key in ("start_text", "end_text"):
@@ -217,16 +215,15 @@ def _apply_time(ctx: ApplyContext) -> None:
 
 
 def _hint_unparsed_datetime(ctx: ApplyContext) -> None:
-    """日付・時刻・期間のどれにも解けない本文なら、その案内（hint）を足す（設計書 2026-10-18 §4.6）。"""
+    """日付・時刻・期間のどれにも解けない本文なら、その案内（hint）を足す。"""
     args, choices, d, date_from_text = ctx.args, ctx.choices, ctx.d, ctx.date_from_text
     lang, out, shown_status, time_from_text = ctx.lang, ctx.out, ctx.shown_status, ctx.time_from_text
     time_resolved, today, user_text = ctx.time_resolved, ctx.today, ctx.user_text
-    # 本文を読んだが日付・時刻・期間のどれにも解けない場合だけ案内する（設計書 2026-10-18 §4.6）。
     if ((date_from_text or time_from_text) and (looks_like_datetime(user_text)
             or bare_number_while_asking(user_text, shown_status))
             and d is None and not choices and not time_resolved
             and find_period(user_text, today) is None and find_period(args.date_text, today) is None
-            # 宿泊・複数日の案内が出る手では、数字（2泊3日）の説明はその案内に任せる（対話試験 2026-10-19）
+            # 宿泊・複数日の案内が出る手では、数字（2泊3日）の説明はその案内に任せる
             and tr("answer.day_trip_only", lang) not in out.hints):
         out.hints.append(tr("answer.unparsed_datetime", lang))
 
@@ -235,16 +232,15 @@ def _apply_effort(ctx: ApplyContext) -> None:
     """体力の名指しと、ゆっくり・しっかりの言い方を、体力と価値（rest↔move）に当てる。"""
     args, explicit_values, out, user_text = ctx.args, ctx.explicit_values, ctx.out, ctx.user_text
     act = ctx.act
-    # Pace wishes only: 「ゆっくり休める温泉」 describes a facility, not pace.
-    # Explicit model effort wins. Questions and negated wishes never infer effort.
-    # 価値の移り（rest↔move）は LLM が体力を渡したときも同じに当てる（計画32 の実機：「もっとゆっくりしたい」で move が下がらなかった）
+    # ペースの希望だけを見る（「ゆっくり休める温泉」は施設の話でペースではない）
+    # LLM が体力を渡していればそれが優先。質問と否定の希望からは体力を推定しない
+    # 価値の移り（rest↔move）は LLM が体力を渡したときも同じに当てる
     if not is_question(user_text):
         pace_text = unicodedata.normalize("NFKC", user_text).lower()
-        # 計画57：条件の語（画面の「体力」の値）をそのまま言ったときは、LLM が体力を渡さなくても当てる
-        # （実機の評価：「Change the activity level to Active」で effort が渡らず、プランが変わらなかった）
+        # 条件の語（画面の「体力」の値）をそのまま言ったときは、LLM が体力を渡さなくても当てる
         named = named_effort(pace_text)
         if named:
-            # 文の名指しが LLM の値より優先（LLM が「normal」を渡して変わらなかった）
+            # 文の名指しが LLM の値より優先
             args = args.model_copy(update={"effort": None})
             act("effort", named)
         elif re.search(r'(?:ゆったり|らく|楽|ふつう|普通|しっかり|\b(?:easy|normal|moderate|active|hard)\b)', pace_text) and re.search(r'じゃなく|ではなく|じゃない|ではない|でなく|\b(?:not|no|rather than|instead of)\b', pace_text):
@@ -300,7 +296,7 @@ def _apply_weather_and_areas(ctx: ApplyContext) -> None:
     args, data, lang, origin_answer = ctx.args, ctx.data, ctx.lang, ctx.origin_answer
     out, preference_text, user_text = ctx.out, ctx.preference_text, ctx.user_text
     if args.weather_mode is not None and args.weather_mode.value == "fair":
-        # 「晴れの日版」の指定は E1' で 1/7 しか正しくなかった。雨だけを受ける
+        # LLM の「晴れの日版」の指定は取り違えが多いので、雨だけを受ける
         out.dropped.append(f"weather_mode:fair:{args.weather_mode.evidence}")
     elif args.weather_mode is not None:
         if evidence_ok(args.weather_mode.evidence, user_text):
@@ -311,9 +307,9 @@ def _apply_weather_and_areas(ctx: ApplyContext) -> None:
             out.dropped.append(f"weather_mode:{args.weather_mode.evidence}")
 
     if args.area_hint is not None:
-        # 地域の指定は E1' の適合率 0.60（「象潟の方」を鉾立にした）。LLM の経路から外し、下の地名の照合で決める
+        # LLM の地域の指定は取り違えが多い（「象潟の方」を鉾立にした）ので、下の地名の照合で決める
         out.dropped.append(f"area_hint:{args.area_hint.value}:{args.area_hint.evidence}")
-    # 到着地の言い方（「到着を〜駅に」）の地名は一日の終わりの場所で、巡りたい地域ではない（出発地の答えと同じ）
+    # 到着地の言い方（「到着を〜駅に」）の地名は一日の終わりの場所で、巡りたい地域ではない
     areas = [] if origin_answer or stated_destination(preference_text, data, lang) else area_mentions(preference_text, data)
     clear_areas = bool(re.search(r"エリア(?:は|を)?(?:外して|解除)|どこでもいい|anywhere|(?:clear|remove|reset).{0,15}areas?", preference_text, re.I))
     if areas or clear_areas:
@@ -324,15 +320,15 @@ def _apply_weather_and_areas(ctx: ApplyContext) -> None:
 
 
 def _apply_llm_interests(ctx: ApplyContext) -> None:
-    """LLM が渡した関心の変化を、根拠の照合・1回2つまで・確定済みの逆向きはチップ、の規則で当てる。"""
+    """LLM が渡した関心の変化を当てる。根拠の照合・1回2つまで・確定済みの逆向きはチップにする。"""
     args, lang, out, user_text = ctx.args, ctx.lang, ctx.out, ctx.user_text
     lab = ctx.lab
     # 関心（嗜好）。1回に2つまで。嫌い・苦手の向きは、根拠の語句に否定・嫌いの言葉があるときだけ
-    # （「車がない」から「ドライブ・自転車を控える」を作った実例。車が無いことは嫌いの表明ではない）
+    # （「車がない」は嫌いの表明ではない）
     changes = [c for c in args.interest_changes if c.direction == "like" or has_negative_cue(c.evidence)]
     out.dropped += [f"interest:{c.tag}:no_negative_cue" for c in args.interest_changes if c not in changes]
     args = args.model_copy(update={"interest_changes": changes})
-    # confirmed を逆向きに動かす提案はチップにする（§6.5）
+    # confirmed を逆向きに動かす提案はチップにする
     changes = [c for c in args.interest_changes if evidence_ok(c.evidence, user_text)]
     out.dropped += [f"interest:{c.tag}:{c.evidence}" for c in args.interest_changes if c not in changes]
     applied_tags: list[str] = []
@@ -358,7 +354,7 @@ def _apply_llm_interests(ctx: ApplyContext) -> None:
                 out.chips.append(Chip(id=f"more:{c.tag}", label=tr("chip.more", lang, tag=lab(c.tag))))
                 continue
         if c.direction == "dislike":
-            # 嫌いの向きは E1' の適合率 0.64（「人混みは苦手」を食にした）。適用せず、確かめるチップにする
+            # 嫌いの向きは取り違えが多い（「人混みは苦手」を食にした）ので、適用せず確かめるチップにする
             out.chips.append(Chip(id=f"avoid:{c.tag}", label=tr("chip.avoid", lang, tag=lab(c.tag))))
             continue
         w = W_STRONG if c.strength == "strong" else W_WEAK
@@ -383,9 +379,9 @@ def _apply_explicit_interests(ctx: ApplyContext) -> None:
         if not evidence_ok(a.evidence, user_text) or not has_negative_cue(a.evidence):
             out.dropped.append(f"avoid:{a.tag}:{a.evidence}")
             continue
-        # 同上。苦手の除外は利用者がチップで確かめてから（確定の除外は強いので、取り違えの害が大きい）
+        # 苦手の除外は利用者がチップで確かめてから（確定の除外は強いので、取り違えの害が大きい）
         out.chips.append(Chip(id=f"avoid:{a.tag}", label=tr("chip.avoid", lang, tag=lab(a.tag))))
-    # 対話試験 2026-10-19 追加ラウンド：LLM が空引数でも明示の要望を反映する。
+    # LLM の引数が空でも、発話の明示の要望を反映する
     raw = unicodedata.normalize("NFKC", preference_text).lower()
     stripped = mask_place_names(raw)
     for name in sorted(shown_activity_names, key=len, reverse=True):
@@ -395,7 +391,7 @@ def _apply_explicit_interests(ctx: ApplyContext) -> None:
     for tag, direction in mentions:
         if tag in applied_tags:
             # LLM が同じ関心を推定で入れた回でも、明示の好み（「温泉が好き」）は確定にして本人の言葉を残す
-            # （観測は二重にしない。実機の指摘 2026-10-21：引用が出ず「関心がありそう」になっていた）
+            # （観測は二重にしない）
             phrase = explicit_preference_phrase(tag, user_text, lang) if direction == "like" else ""
             cur = out.state.interests.get(tag)
             if phrase and cur is not None and not cur.avoid:
@@ -406,7 +402,8 @@ def _apply_explicit_interests(ctx: ApplyContext) -> None:
             continue
         if direction == "decline":
             if not any(c.id == f"avoid:{tag}" for c in out.chips):
-                out.chips.append(Chip(id=f"avoid:{tag}", label=tr("chip.avoid", lang, tag=lab(tag))))  # 「入りたくない」は、控えるかを確かめる（そのまま好みにも、そのまま外すにもしない）
+                # 「入りたくない」は、控えるかを確かめる（そのまま好みにも、そのまま外すにもしない）
+                out.chips.append(Chip(id=f"avoid:{tag}", label=tr("chip.avoid", lang, tag=lab(tag))))
             continue
         res = apply_action(out.state, PlanAction(kind="chip", chip_id=f"{'more' if direction == 'like' else 'avoid'}:{tag}"),
                            today=today, data=data, current_area=None, current_slots={}, lang=lang)
@@ -420,7 +417,7 @@ def _apply_explicit_interests(ctx: ApplyContext) -> None:
         applied_tags.append(tag)
     for tag in ([] if QUESTION.search(raw) or DAY_TRIP_ONLY.search(raw) or "日帰り" in raw
                 else wish_interest_mentions(stripped, lang)):
-        # 願望（「子どもと滝を見たい」）：LLM が入れていなければ推定の重みで観測し、言葉は残す（確定にはしない）
+        # 願望（「子どもと滝を見たい」）は LLM が入れていなければ推定の重みで観測し、言葉は残す（確定にはしない）
         phrase = explicit_preference_phrase(tag, user_text, lang, wish=True)
         if tag not in applied_tags and len(applied_tags) < MAX_INTEREST_CHANGES:
             observe(out.state, tag, V_LIKE, W_STRONG, status="inferred")
@@ -436,9 +433,8 @@ def _finish(ctx: ApplyContext) -> None:
     args, data, explicit_values, lang = ctx.args, ctx.data, ctx.explicit_values, ctx.lang
     out, preference_text, state, today = ctx.out, ctx.preference_text, ctx.state, ctx.today
     user_text, values_card = ctx.user_text, ctx.values_card
-    # 条件・嗜好・時刻・日付（と雨の日版）のどれかが変わったか（設計書 field-experiment-design §5.3。変わらなければ
-    # 質問のターンになりうる）。地域は数えない：地名の照合は発話の地名から地域を決めるので、「元滝の駐車場は？」
-    # のような場所の事実の問いでも地域が替わってしまう（質問で組み直さない）
+    # 条件・嗜好・時刻・日付（と雨の日版）のどれかが変わったかを out.changed にする。変わらなければ質問のターンになりうる。
+    # 地域は数えない（地名の照合は地域を決めるので、「元滝の駐車場は？」のような質問でも替わってしまう）
     apply_values(args, out, state, preference_text, lang, data, explicit=explicit_values)
     if values_card:
         observe_intake(out.state, preference_text)
@@ -449,33 +445,33 @@ def _finish(ctx: ApplyContext) -> None:
 
 
 def without_area(state: PlanState) -> dict:
+    """地域に関わる項目を除いた state の辞書（変更の有無の比較用）。"""
     d = state.model_dump(mode="json")
     d.pop("excluded_areas", None)
-    # 地名の照合だけでは変更扱いにしない（例: 「元滝の駐車場は？」）。
-    # 地域を移動する処理は状態全体の差分を見る。従来の excluded_areas と同じ扱い。
+    # 地名の照合だけでは変更扱いにしない（例: 「元滝の駐車場は？」）。excluded_areas と同じ扱い
     d["conditions"].pop("areas", None)
     return d
 
 
 def apply_time_texts(args: PlanDayArgs, out: Applied, today: Date, now_minutes: int | None, act: Callable[[str, Any], bool],
                       user_text: str | None = None, lang: str = "ja") -> bool:
-    """出発・終了の語句をコードが解いて条件にする（設計書 field-experiment-design §5.2。LLM に計算させない）。
+    """出発・終了の語句をコードが解いて条件にする（LLM に計算させない）。
 
     start_text・end_text のどちらに書かれていても、出発は出発、終了は終了として読む
     （「14時に出て夕方まで」を start_text に入れることがある）。解けない語句は捨てる。
     遅すぎる出発（ActionError）は条件にせず dropped に入れ、ターンは続ける。プランを組めたときは
-    warnings の注記（「18:00 の出発では…」）で伝える（黙って 9:00 で組まない）。
-    日付・時刻の未解決の案内用に、採否によらず時刻が解けたかを返す（設計書 2026-10-18 §4.6）。
+    warnings の注記で伝える（黙って 9:00 で組まない）。
+    採否によらず時刻が解けたかを返す（未解決の案内用）。
     """
     texts = [("start_text", args.start_text), ("end_text", args.end_text)]
     if not args.start_text and not args.end_text:
         if not user_text:
             return False
-        # 聞き返し（need_time など）に打ち込みで答え、LLM が start_text を入れなかった（「午後からで」）。
-        # 発話の時刻の語句を読む。解けなければ何もしない（捨てた項目にも入れない）
+        # 聞き返しへの打ち込みの答え（「午後からで」）で LLM が start_text を入れなかった回は、発話の時刻の語句を読む。
+        # 解けなければ何もしない（捨てた項目にも入れない）
         texts = [("user_text", user_text)]
     elif user_text:
-        # LLM の語句が解けない回（start_text「午前」）の保険に、発話そのものも最後に読む（実機 2026-10-21）
+        # LLM の語句が解けない回（start_text「午前」）の保険に、発話そのものも最後に読む
         texts.append(("user_text", user_text))
     day = out.state.conditions.visit_date.value
     sun = sun_times(day or today)
@@ -515,11 +511,12 @@ def apply_time_texts(args: PlanDayArgs, out: Applied, today: Date, now_minutes: 
 
 def apply_values(args: PlanDayArgs, out: Applied, state: PlanState, text: str, lang: str, data: PlanningData, *,
                   explicit: bool) -> None:
+    """価値（rest・move など）の言い方を、LLM の引数との照合も含めて当てる。"""
     likes, dislikes = value_mentions(text, lang)
     for item in args.values:
         evidence = mask_value_names(item.evidence, data).strip()
         if OMAKASE_VALUES.search(item.evidence or ""):
-            # 「おまかせで」から価値を推さない（計画32 の対話の台本 EXP-003：「景色を大事にしますね」と出た）
+            # 「おまかせで」から価値を推さない
             out.dropped.append("values:" + item.value)
             continue
         if (item.value in (likes if item.direction == "like" else dislikes) or item.value in value_mentions(item.evidence, lang)[item.direction != "like"]) and evidence_ok(item.evidence, text) and evidence and evidence_ok(evidence, mask_value_names(text, data)):

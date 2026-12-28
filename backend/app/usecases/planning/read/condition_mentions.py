@@ -1,5 +1,4 @@
-"""安全に関わる条件・同行者・車の有無の語を、LLM が引数を埋めなくても発話からコードが拾う（ライブ試験の誤り）。
-"""
+"""安全に関わる条件・同行者・車の有無の語を、LLM に頼らず発話からコードが拾う"""
 from __future__ import annotations
 
 import re
@@ -34,7 +33,7 @@ _SAFETY_WORDS: tuple[tuple[str, object, re.Pattern], ...] = (
 )
 
 
-# 21編 §17.3・英語設計 §4：安全条件は LLM に任せず、空白と語境界を残して照合する。
+# 安全条件は LLM に任せず、空白と語境界を残して照合する（英語版）
 _SAFETY_WORDS_EN: tuple[tuple[str, object, re.Pattern], ...] = (
     ("wheelchair", True, re.compile(r"\bwheel\s?chair\b")),
     ("has_75plus", True, re.compile(
@@ -48,7 +47,7 @@ _SAFETY_WORDS_EN: tuple[tuple[str, object, re.Pattern], ...] = (
 )
 
 
-# 対話試験 2026-10-19：料理・施設名や solo の修飾先を同行条件と誤認しない。
+# 料理・施設名（hot dog・pet cafe）や solo の修飾先（solo exhibition）を同行条件と誤認しない
 _PET_COMPOUND_BEFORE_EN = re.compile(r"\b(?:hot|corn|chili)\s+$")
 
 
@@ -92,7 +91,7 @@ DAY_TRIP_ONLY = re.compile(
 )
 
 
-# 車の有無も LLM が引数を埋めない回がある（実機 2026-10-21：「車あり」「we have a car」で車を聞き返した）。
+# 車の有無も LLM が引数を埋めない回があるので、コードで拾う。
 # 否定（なし・ない・公共交通）を先に見る。「電車で」「駐車場」「車椅子」の「車」は拾わない
 _CAR_NO_JA = re.compile(
     r"(?<!電)(?<!列)(?<!駐)(?<!転)(?:車|くるま|クルマ)(?:が|は|を)?(?:ない|無い|なし|無し|使わない|持ってない|持っていない|出せない)"
@@ -119,6 +118,7 @@ def car_mention(user_text: str) -> tuple[bool, str] | None:
     """発話から車の有無を拾う。(値, 根拠の語句)。無ければ None。否定が勝つ。"""
     t = re.sub(r"\s+", "", nfkc(user_text))
     english = nfkc(user_text).lower().replace("’", "'")
+    # 日本語を先に、次に英語。どちらも否定を先に見る
     for pat, value in ((_CAR_NO_JA, False), (_CAR_YES_JA, True)):
         m = pat.search(t)
         if m:
@@ -140,6 +140,7 @@ def safety_mentions(user_text: str) -> dict[str, tuple[object, str]]:
     english = t.lower().replace("’", "'")
     t = re.sub(r"\s+", "", t)
     out: dict[str, tuple[object, str]] = {}
+    # 日本語の語
     for key, value, pat in _SAFETY_WORDS:
         for m in pat.finditer(t):
             negated = bool(NEG_AFTER_JA.search(t[m.end(): m.end() + 12]))
@@ -153,6 +154,7 @@ def safety_mentions(user_text: str) -> dict[str, tuple[object, str]]:
                 continue  # 「小学生1人で」は子どもの人数で、ひとりで行く意味ではない
             out[key] = (value, m.group(0))
             break
+    # 英語の語
     for key, value, pat in _SAFETY_WORDS_EN:
         for m in pat.finditer(english):
             if key == "pets" and (
@@ -185,7 +187,7 @@ _CHILD_AGE = re.compile(r"(?<![\d.])\d{1,2}(?:歳|才|さい)|小学(?:生|[1-6�
 
 def companion_statement(user_text: str) -> bool:
     """同行者の知らせ（「祖母（80歳）も一緒です」「子どもが小学2年生です」「犬を連れていきます」）か。
-    これは条件（同行者・ペット・車椅子）で、「歩く量は少なめがよい」のような好みではないので、LLM の意図の判定が好みに取り違えても採らない。"""
+    条件であって好みではないので、LLM の意図の判定が好みに取り違えても好みとして採らない。"""
     mentions = safety_mentions(user_text)
     if any(key in mentions and mentions[key][0] is True for key in ("has_75plus", "youngest", "pets", "wheelchair")):
         return True
