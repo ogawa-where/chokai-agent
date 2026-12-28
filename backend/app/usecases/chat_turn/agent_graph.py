@@ -40,7 +40,7 @@ logger = logging.getLogger(__name__)
 
 def system_text(deps: GraphDeps, conf: dict, state: TurnState, may_search: bool = False) -> str:
     """システムプロンプト＋今日の日付・プランの要約・場所の書かれていない問いの指示・言語の指示。"""
-    # 21編 §7.1: 今のプランの要約（600字以内）をシステムプロンプトの末尾に足す
+    # 今のプランの要約（600字以内）をシステムプロンプトの末尾に足す
     # 場所の書かれていない設備・きまりの問いへの指示（placeless.py）はプランの要約のあと
     hint = conf.get("placeless")
     place_hint = (hint.block(presearched=bool(state.get("presearched")), may_search=may_search)
@@ -57,7 +57,7 @@ async def agent_node(deps: GraphDeps, state: TurnState, config: RunnableConfig) 
     reply = await model_for(deps, state, config).ainvoke(messages, config)
     if state.get("presearched") and not state.get("forced") and unanswered(
             reply, deps.settings.stream_token_grace_chars):
-        # 先の検索のあとのツール無しの生成が空だった（実測 S023・S052: Qwen がツール無しの生成で
+        # 先の検索のあとのツール無しの生成が空だった（Qwen がツール無しの生成で
         # 検索を呼ぼうとし、tool_call の文字列だけ・思考だけを出して本文が空になった）。
         # 通常の流れ（ツールあり）で1回だけ生成し直す。以後は presearched を外す
         logger.warning("placeless: 先の検索のあとの本文が空だった（ツールありで生成し直す）")
@@ -79,7 +79,7 @@ async def budget_check(state: TurnState) -> dict:
 
 
 def route_budget(deps: GraphDeps, state: TurnState) -> str:
-    """二重予算（03編 §3）。呼び出し回数・累積文字数のどちらかが尽きたら強制回答へ。"""
+    """二重予算。呼び出し回数・累積文字数のどちらかが尽きたら強制回答へ。"""
     settings = deps.settings
     if state.get("tool_call_count", 0) >= settings.loop_max_tool_calls:
         return "force_answer"
@@ -97,7 +97,7 @@ async def presearch_node(deps: GraphDeps, state: TurnState, config: RunnableConf
     ツールは通常の経路（tool.ainvoke）で呼ぶので、SSE の tool_start／tool_end も普段どおり出る。
     結果が空・失敗なら何も足さず、従来どおり LLM に検索させる。
     """
-    # 対話試験 2026-10-19 E5: 通常の実行経路で記録し、描写用のツールは残す。
+    # 通常の実行経路で記録し、描写用のツールは残す。
     tools_by_name = deps.tools_by_name
     head = h_shape_head(config_user_text(config))
     if head and "grep_knowledge" in tools_by_name and not state.get("planned"):
@@ -168,7 +168,7 @@ def make_deps(llm: Any, settings: Settings, tools: Sequence[Any] | None, store: 
         tools_by_name["edit_plan"] = edit_plan
     llm = llm if llm is not None else llm_factory.build_llm(settings)
     bound = llm.bind_tools(tools) if tools else llm
-    # ターン最初の1回だけツール呼び出しを強制する（05編 §7.1-1）。
+    # ターン最初の1回だけツール呼び出しを強制する。
     # 「検索せずに事前知識で答え、それらしい出典を書く」失敗をプロンプトでは塞げなかったため、
     # 構造で塞ぐ。挨拶・範囲外は scope_note を選べるので不自然にはならない。
     forced_first = (
@@ -176,8 +176,8 @@ def make_deps(llm: Any, settings: Settings, tools: Sequence[Any] | None, store: 
         if tools and settings.force_first_tool_call
         else bound
     )
-    # プランのあとに渡すのは検索（search・grep）だけ。回数は POST_PLAN_SEARCH_MAX まで（§5.3。以前は search
-    # 1回きり：grep「獅子ヶ鼻湿原」が 01〜03編の行で上限に達し駐車場の行に届かなかったため。2回あれば言い換えられる）
+    # プランのあとに渡すのは検索（search・grep）だけ。回数は POST_PLAN_SEARCH_MAX まで
+    # （1回きりだと、grep「獅子ヶ鼻湿原」が 01〜03編の行で上限に達し駐車場の行に届かない。2回あれば言い換えられる）
     search_tools = [t for t in tools if t.name in SEARCH_TOOL_NAMES]
     post_plan = llm.bind_tools(search_tools) if search_tools else llm
     return GraphDeps(llm=llm, bound=bound, forced_first=forced_first, post_plan=post_plan, tools=tools,

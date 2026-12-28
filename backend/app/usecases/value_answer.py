@@ -1,4 +1,4 @@
-"""Focused fallback for a typed answer to the values question."""
+"""価値の問いに自由文で答えられたときの、絞った代替の解釈。"""
 import asyncio
 import json
 import unicodedata

@@ -1,6 +1,6 @@
 """訪問日（visit_date）として受ける日付の範囲（今日から前後 1 年。外は 422）と、保存済みの扱えない日付を読むときに未定へ戻す処理。
 
-9999-12-31 のような日付は日の出・日没の計算（astral）が OverflowError になり、その会話の /plan が以後 500 になった（監査 B9）。
+9999-12-31 のような日付は日の出・日没の計算（astral）が OverflowError になり、その会話の /plan が以後 500 になる。
 """
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""流した本文の照合と直し（言い切り・根拠の無い記述・重複）、事実の段落、空の本文の取り直し（21編 §17）。"""
+"""流した本文の照合と直し（言い切り・根拠の無い記述・重複）、事実の段落、空の本文の取り直し。"""
 from __future__ import annotations
 
 import asyncio
@@ -74,7 +74,7 @@ _FACT_HINT = re.compile(r"出典|\.md|\d{1,2}編|確認できませんでした"
 
 
 def empty_intake_promise(text: str) -> bool:
-    """聞くという予告だけで、問い・選択肢が無い返事（計画60追補）。"""
+    """聞くという予告だけで、問い・選択肢が無い返事。"""
     if re.search(r'[?？]|(?:^|\n)\s*(?:[-*・●]|[0-9①-⑨]+[.)．、])|または|それとも|\bor\b', text, re.I):
         return False
     # 安全の説明・拒否は聞き取りに置き換えない（検索無しで返す場合も含む）。
@@ -153,7 +153,7 @@ def dedupe_repeated_answer(text: str) -> str:
         seen.add(k)
         out.append(p)
     result = "\n\n".join(out) if len(out) != len(paras) else text
-    # Long prose sentences can also repeat within a single paragraph.
+    # 1つの段落の中でも、長い文が繰り返されることがある
     sentences = re.split(r'(?<=[。！？])|(?<=[.!?])(?=\s)', result)
     kept, prose = [], []
     for sentence in sentences:
@@ -176,7 +176,7 @@ async def repair_turn_answer(text: str, sources: TurnSources, *, data, rewrite_l
                              empty_text: str = NO_GROUNDED_ANSWER) -> tuple[str, list[str]] | None:
     """通常のターンの本文を照合し、直した本文と理由（違反の種類）を返す。違反が無ければ None。
 
-    最後に連絡先・固有名を照合する（contact_check.py。fact_audit §4）: 電話番号に付けた組織名の取り違えは
+    最後に連絡先・固有名を照合する（contact_check.py。contact_check）: 電話番号に付けた組織名の取り違えは
     その番号の持ち主の名前に、市町村名・部署名の字の誤りは正しい表記に置き換える（理由 phone_owner・
     name_form）。ほかの照合のあとにするのは、置き換えた名前（このターンのツール結果に無いことがある）で
     施設名の照合に落ちないため。
@@ -195,7 +195,7 @@ async def repair_turn_answer(text: str, sources: TurnSources, *, data, rewrite_l
     except Exception:  # 台帳が読めなくても照合の結果は返す
         logger.exception("answer_check(turn): 連絡先の照合に失敗した")
     try:
-        # 内部の ID（「CNT-0002」）を名前・電話番号に（fact_audit_r2 §2 S023）
+        # 内部の ID（「CNT-0002」）を名前・電話番号に
         fixed = replace_internal_ids(base, internal_id_table(settings))
         if fixed != base:
             logger.info("answer_check(turn): 内部の ID を名前に置き換えた")
@@ -203,7 +203,7 @@ async def repair_turn_answer(text: str, sources: TurnSources, *, data, rewrite_l
     except Exception:
         logger.exception("answer_check(turn): 内部の ID の置き換えに失敗した")
     try:
-        # 英語の答え: 英語の地名表にも根拠にも無いローマ字の地名の括弧書きを外す（fact_audit_r2 §5 S063）
+        # 英語の答え: 英語の地名表にも根拠にも無いローマ字の地名の括弧書きを外す
         fixed = fix_english_place_names(base, english_place_vocabulary(sources, settings))
         if fixed != base:
             logger.info("answer_check(turn): 英語の答えの作った地名を外した")
@@ -220,8 +220,8 @@ async def _repair_turn_answer(text: str, sources: TurnSources, *, data, rewrite_
                               empty_text: str = NO_GROUNDED_ANSWER) -> tuple[str, list[str]] | None:
     """照合と直し（連絡先・固有名の照合の前まで）。
 
-    根拠のある情報を壊さないことを優先する（ライブ: B06 で、ナレッジの「通年営業」を引いた営業期間の
-    食い違いの文が、言い切りの決まった直し方が無いために落ちた）。
+    根拠のある情報を壊さないことを優先する（ナレッジの「通年営業」を引いた営業期間の
+    食い違いの文が、言い切りの決まった直し方が無いために落ちたことがある）。
     1. 決まった直し方: 言い切りは必ず言い換える（「〜と記載されています」／「〜とは限りません」。
        文は落とさない）。根拠の無い電話番号・人数・施設名・時期、範囲外の推測の文だけを落とす
     2. 1 で本文が空になった → LLM の書き直し1回（温度0）。照合を通り、かつ元の本文の根拠のある
@@ -233,7 +233,7 @@ async def _repair_turn_answer(text: str, sources: TurnSources, *, data, rewrite_
 
     sources = replace(sources, name_text=sources.name_text + "\n" + known_place_names(data))
     deduped = dedupe_repeated_answer(text)
-    # 出典の接地: このターンのツール結果に無い編・見出しを外す／直す（46問 H02。answer_check.fix_citations）
+    # 出典の接地: このターンのツール結果に無い編・見出しを外す／直す（answer_check.fix_citations）
     cited, cite_kinds = fix_citations(deduped, sources.tool_texts)
     if cite_kinds:
         logger.info("answer_check(turn): 接地していない出典を直した kinds=%s", cite_kinds)
@@ -270,7 +270,7 @@ async def _repair_turn_answer(text: str, sources: TurnSources, *, data, rewrite_
     if not has_answer_body(fixed):
         fixed = text if set(check.kinds) <= {"name", "citation"} and has_answer_body(text) else empty_text
     elif fixed != text and _FRAGMENT_OPENING.match(fixed) and not _FRAGMENT_OPENING.match(text):
-        # 先頭の答えの文を落として、「※…」「なお、…」の添え書きだけが残った断片は、答えとして出さない（e2e6 H6）
+        # 先頭の答えの文を落として、「※…」「なお、…」の添え書きだけが残った断片は、答えとして出さない
         logger.info("answer_check(turn): 答えの文が落ちて添え書きの断片だけが残ったので定型文にした")
         fixed = empty_text
     logger.info("answer_check(turn): 差し替え method=%s kinds=%s violations=%s",
@@ -313,7 +313,7 @@ def strip_plan_narration(text: str) -> str:
 
 
 def keeps_fact_before_question(payload: PlanPayload, tools_used: Sequence[str], text_before_plan: str) -> bool:
-    """plan_day の前に LLM が書いた本文を事実の段落として残すか（設計書 2026-10-18 §4.2 の3条件）。
+    """plan_day の前に LLM が書いた本文を事実の段落として残すか（次の3条件）。
 
     1. plan_day の結果が聞き返しだけ（status が need_date か need_time で、枠が無い）。
     2. このターンで最初の plan_day より前に検索系のツール（SEARCH_TOOL_NAMES）が走った。
