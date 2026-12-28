@@ -71,7 +71,7 @@ def dedupe_calls(tool_calls: list[dict], batch: ToolBatch) -> None:
         calls.append((idx, call))
     if batch.out_by_id:
         logger.debug("同じバッチのツール呼び出しを %d 件省略", len(batch.out_by_id))
-    # plan_day を同じ生成の検索より先に実行する（plan イベントを先に出す。21編 §7.1）
+    # plan_day を同じ生成の検索より先に実行する（plan イベントを先に出す）
     calls.sort(key=lambda ic: ic[1]["name"] not in PLAN_TOOL_NAMES)
     batch.calls = calls
 
@@ -84,7 +84,7 @@ async def execute_calls(deps: GraphDeps, state: TurnState, config: RunnableConfi
         for idx, call in batch.calls:
             if planning and call["name"] in SEARCH_TOOL_NAMES:
                 # plan_day と同時・以後の検索は、事実を聞かれたときの search・grep を
-                # POST_PLAN_SEARCH_MAX 回まで（21編 §17・設計書 field-experiment-design §5.3）。超えた分は実行せず
+                # POST_PLAN_SEARCH_MAX 回まで。超えた分は実行せず
                 # POST_PLAN_INSTRUCTION を返す（書くことを明示する）
                 # 質問のターン（plan_day が turn.question を立てた）も事実の問いとして検索を許す
                 if not (settings.allow_search_after_plan and (fact or getattr(ctx.plan_turn, "question", False))):
@@ -110,17 +110,17 @@ async def execute_calls(deps: GraphDeps, state: TurnState, config: RunnableConfi
             if call["name"] == "scope_note" and (
                     state.get("planned") or any(c["name"] in PLAN_TOOL_NAMES for c in last.tool_calls)):
                 # plan_day のあと（同時も含む）の scope_note は意味が無い。定義から外しても
-                # モデルが名前を出すことがあった（D3 の実測）ので、実行せず閉じる
+                # モデルが名前を出すことがあった（実測）ので、実行せず閉じる
                 batch.out_by_id[idx] = ToolMessage(content='{"skipped": true}', tool_call_id=call["id"],
                                                     name=call["name"])
                 continue
-            ctx.tool_call_count += 1  # 実行分だけ数える。2回目以降は top_k を縮小（03編 §3）
+            ctx.tool_call_count += 1  # 実行分だけ数える。2回目以降は top_k を縮小
             failures = len(ctx.errors)
             try:
                 message = await tool.ainvoke(filter_tool_args(tool, call), config)
             except asyncio.CancelledError:
                 raise
-            except Exception:  # ツール側で拾えなかった異常（04編 §5）
+            except Exception:  # ツール側で拾えなかった異常
                 logger.exception("ツール実行に失敗: %s", call["name"])
                 ctx.errors.append(call["name"])
                 message = ToolMessage(
@@ -134,7 +134,7 @@ async def execute_calls(deps: GraphDeps, state: TurnState, config: RunnableConfi
             ctx.context_chars_used += len(str(message.content))
             batch.out_by_id[idx] = message
             if len(ctx.errors) > failures:
-                # 同一ツールが2連続で失敗したらターンを打ち切る（04編 §5）
+                # 同一ツールが2連続で失敗したらターンを打ち切る
                 batch.error_streak = batch.error_streak + 1 if batch.error_tool == call["name"] else 1
                 batch.error_tool = call["name"]
                 if batch.error_streak >= 2:
@@ -144,7 +144,7 @@ async def execute_calls(deps: GraphDeps, state: TurnState, config: RunnableConfi
 
 
 async def run_tools(deps: GraphDeps, state: TurnState, config: RunnableConfig) -> dict:
-    """対話試験 2026-10-19（L2-JA-PREF-002）：同じバッチの重複と plan_day の多重実行を防ぐ。"""
+    """同じバッチの重複と plan_day の多重実行を防ぐ。"""
     last: Any = state["messages"][-1]
     ctx = ToolContext(
         settings=deps.settings,

@@ -1,4 +1,4 @@
-"""Pure output guards shared by ordinary and plan replies."""
+"""通常の答えとプランの答えに共通の出力の番人（純粋な関数）。"""
 import re
 
 from app.usecases.text import reply_key
@@ -40,7 +40,7 @@ def activity_hint_known(addition, user_text, history, names=()):
 
 
 def novel_caveats(caveats, history, user_text, lang, render):
-    # A direct risk question keeps the current warning, even after repetition.
+    # 危険を直接聞かれたら、くり返しでも今の注意を残す
     direct = re.search(r'クマ|熊|くま|雪|火山|単独|一人|日没|航路|早朝|電波|圏外|子ども|子供|安全|危険|注意|bear|snow|volcan|alone|solo|sunset|ferry|signal|child|safe|danger|precaution', user_text, re.I)
     return [c for c in caveats if direct or not any(c.rule_id in old or reply_key(c.text(lang) if callable(getattr(c, 'text', None)) else render([c], lang=lang)) in reply_key(old) for old in history[-6:])]
 
@@ -49,7 +49,7 @@ def dedupe_confirmation(text):
     parts = re.split(r'(?<=[。！？!?])|(?<=\.)(?=\s)|(?<=\n)', text)
     indices = [i for i, p in enumerate(parts) if re.search(r'一次情報.*(?:確認|参照)|(?:check|confirm|consult|verify).*?(?:official|primary)', p, re.I)]
     for i in indices[:-1]:
-        # Only remove standalone prompts; retain factual/safety conditions.
+        # 単独の確認の促しだけを落とし、事実・安全の条件は残す
         if len(parts[i]) < 100 and not _SAFETY.search(parts[i]) and '【注意】' not in text and not re.search(r'\d|必須|禁止|閉鎖|警戒|危険|注意|安全|クマ|熊|雪|火山|単独|一人|日没|航路|must not|closed|risk|danger|bear|snow|volcan|alone|sunset|ferry|warning|caution', parts[i], re.I):
             parts[i] = ''
     return ''.join(parts) if len(indices) > 1 else text
@@ -60,7 +60,7 @@ _STILL_OPEN = {'ja': '答えは、決まったらで大丈夫です。', 'en': '
 
 
 def omit_repeated_pending_question(text, payload, previous, lang='ja'):
-    """計画54：待っている問いは、直前の返事がその問いでなかったときだけ繰り返す（カードに見えている）。
+    """待っている問いは、直前の返事がその問いでなかったときだけ繰り返す（カードに見えている）。
 
     問いの文を落として受け答えの定型（「では、そのまま進めます」）しか残らなければ、急がなくてよいことを短く言う
     （空の返事にも、同じ定型の繰り返しにもしない）。"""
@@ -88,7 +88,7 @@ def _grams(text, n=4):
 
 
 def repeats_recent(text, history, *, last=3, threshold=0.5):
-    """計画54：返事が直近の返事のどれかと似すぎている（同じ文がある・文字 4-gram の Jaccard が高い）。"""
+    """返事が直近の返事のどれかと似すぎている（同じ文がある・文字 4-gram の Jaccard が高い）。"""
     recent = [h for h in history[-last:] if h]
     if text and any(reply_key(text) == reply_key(h) for h in recent):
         return True  # 短い返事（「ええ。」）でも、まるごと同じなら繰り返し
@@ -148,7 +148,7 @@ def plan_ack(history, lang='ja', kind='ack'):
 
 
 def minimal_ack(history, lang='ja', kind='ack'):
-    """計画54：相づちの返事の最後の受け皿。種類（お礼・締め・感想・相づち）に合わせ、直近3件と違うものを選ぶ。"""
+    """相づちの返事の最後の受け皿。種類（お礼・締め・感想・相づち）に合わせ、直近3件と違うものを選ぶ。"""
     table = _MINIMAL['en' if lang == 'en' else 'ja']
     options = table.get(kind) or table['ack']
     recent = {reply_key(h) for h in history[-3:] if h}
@@ -161,7 +161,7 @@ _SAFETY = re.compile(r'【注意】|ないでください|を控えて|避けて
 
 
 def drop_repeated_confirmation(text, history, *, last=2):
-    """計画54：「最新情報は一次情報でご確認ください」を毎ターン付けない。
+    """「最新情報は一次情報でご確認ください」を毎ターン付けない。
 
     直近の返事にすでに確認の促しがあり、今の返事が変わりうる値（料金・営業・運行・予約）を書いていなければ、
     確認の促しだけの短い文を落とす。安全に関わる文・数値を含む文は残す。"""
@@ -179,7 +179,7 @@ _ALREADY_SAID = {'ja': '先ほどお伝えしたとおりで、そこは変え�
 
 
 def drop_consecutive_repeats(text, previous, *, keep_safety=True):
-    """計画54：直前の返事と一字一句同じ文（8字以上）を今の返事から落とす。
+    """直前の返事と一字一句同じ文（8字以上）を今の返事から落とす。
 
     モデルが前の返事の口癖（「…はもうプランに入っています」）を真似る・コードの返事が同じ一文を毎回添えるのを止める。
     出典の行・安全に関わる文は残す。全部落ちたら空文字（呼び出し側が決める）。"""
@@ -207,7 +207,7 @@ def already_said(lang='ja'):
 
 
 def drop_scope_intake(text, lang='ja'):
-    """計画55：scope_note が勝手に始めた宿泊・行き先の聞き取りを残さない。"""
+    """scope_note が勝手に始めた宿泊・行き先の聞き取りを残さない。"""
     forbidden = re.compile(r'何の(?:企画|計画|ご依頼|プラン)か|どういったご依頼|鳥海国定公園での[^。！？?]*でしょうか|何の企画|何の計画|何のプラン|どんなご依頼'
                            r'|what (?:kind of|sort of) (?:plan|request)|do you mean[^.!?]*chokai|宿泊|何泊|どこへ(?:の)?旅行|どこへの旅行|別の地域|\bovernight\b|how many nights|where.*(?:trip|travel)|another (?:area|region)', re.I)
     kept = [s for s in _sentences(text) if not forbidden.search(s)]

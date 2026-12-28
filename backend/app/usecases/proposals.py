@@ -1,4 +1,4 @@
-"""Deterministic proposal comparison; keep grouping/identity aligned with frontend proposals.ts."""
+"""決定的な提案の比較。畳み方・同一性は画面の proposals.ts と揃える。"""
 import re
 import unicodedata
 
@@ -29,7 +29,7 @@ def diff_proposals(a: dict, b: dict) -> list[dict]:
 
 def comparison_answer(text: str, proposals: list[dict], current: int, lang='ja') -> str | None:
     text = unicodedata.normalize('NFKC', text).lower()
-    # Requests to restore/edit a proposal must continue through normal planning.
+    # 提案の復元・編集の依頼は、通常のプラン作成の経路を通す
     if re.search(r'戻して|にして|登録して|入れ替|変更して|restore|switch to', text):
         return None
     # 「案」への言及が無い比較（丸池様と元滝の違いは？ など）は場所の質問なので触らない

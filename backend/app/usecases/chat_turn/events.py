@@ -19,9 +19,6 @@ from app.schemas.chat import (
 )
 from app.usecases.i18n import t
 
-# 定型文・定数
-# ---------------------------------------------------------------------------
-
 ERROR_UNREACHABLE = t("error.unreachable")
 
 
@@ -44,7 +41,7 @@ EMPTY_ANSWER_EN = t("answer.empty", "en")
 NO_GROUNDED_ANSWER_EN = t("answer.no_grounded", "en")
 
 
-# plan_day と同時・以後に実行できる検索（search・grep）の回数（設計書 field-experiment-design §5.3）。3回目は実行せず
+# plan_day と同時・以後に実行できる検索（search・grep）の回数。3回目は実行せず
 # POST_PLAN_INSTRUCTION を返す
 POST_PLAN_SEARCH_MAX = 2
 
@@ -53,10 +50,6 @@ FACT_NOT_GROUNDED = t("answer.fact_not_grounded")
 
 
 PLAN_TOOL_NAMES = frozenset({'plan_day', 'edit_plan'})
-
-
-# エラーの分類
-# ---------------------------------------------------------------------------
 
 
 def _network_failures(exc: BaseException) -> list[BaseException]:
@@ -69,18 +62,14 @@ def _network_failures(exc: BaseException) -> list[BaseException]:
 
 
 def looks_unreachable(exc: BaseException) -> bool:
-    """vLLM 不達か（04編 §5: recoverable: false で返す）。openai の APIConnectionError・APITimeoutError と httpx の接続・時間切れだけ。"""
+    """vLLM 不達か（recoverable: false で返す）。openai の APIConnectionError・APITimeoutError と httpx の接続・時間切れだけ。"""
     return bool(_network_failures(exc))
 
 
 def error_code(exc: BaseException) -> Literal["llm_timeout", "llm_unreachable"]:
-    """不達のうち、時間切れは llm_timeout、ほかは llm_unreachable（ErrorEvent.code。最終レビュー I3）。"""
+    """不達のうち、時間切れは llm_timeout、ほかは llm_unreachable（ErrorEvent.code）。"""
     timed_out = any(isinstance(e, (openai.APITimeoutError, httpx.TimeoutException)) for e in _network_failures(exc))
     return "llm_timeout" if timed_out else "llm_unreachable"
-
-
-# SSE イベント
-# ---------------------------------------------------------------------------
 
 
 def sse_event(name: str, model: Any) -> dict:

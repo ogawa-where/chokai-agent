@@ -40,7 +40,7 @@ from app.usecases.question_intent import conditional_consultation, question_not_
 
 
 def bind_plan_first(llm: Any, tools: Any, name: str = "plan_day") -> Any:
-    """対話試験 2026-10-19（L2-EN-DATE-003）：OpenAI 互換の名前指定、非対応なら従来束縛。"""
+    """OpenAI 互換の名前指定、非対応なら従来束縛。"""
     try:
         return llm.bind_tools(
             tools, tool_choice={"type": "function", "function": {"name": name}},
@@ -50,7 +50,7 @@ def bind_plan_first(llm: Any, tools: Any, name: str = "plan_day") -> Any:
 
 
 def may_search_after_plan(deps: GraphDeps, state: TurnState, config: RunnableConfig | None) -> bool:
-    """対話試験 2026-10-19 追加ラウンド：plan_day のあとに検索を許すか（POST_PLAN_SEARCH_MAX 回まで。§5.3）。発話が個別の事実を聞いていて、予算が残っている。"""
+    """plan_day のあとに検索を許すか（POST_PLAN_SEARCH_MAX 回まで）。発話が個別の事実を聞いていて、予算が残っている。"""
     settings = deps.settings
     return (settings.allow_search_after_plan
             and state.get("post_plan_searches", 0) < POST_PLAN_SEARCH_MAX
@@ -68,11 +68,11 @@ def _state_model(deps: GraphDeps, state: TurnState, config: RunnableConfig | Non
         # 場所の書かれていない質問: 場所ごとの検索はコードが済ませた。書くだけ（追加の検索で遅くしない）
         return deps.llm
     if state.get("planned"):
-        # plan_day のあとはツール無しで短い説明文を書かせる（21編 §14）。ツールを残すと
+        # plan_day のあとはツール無しで短い説明文を書かせる。ツールを残すと
         # scope_note・plan_day の再呼び出しや検索を挟み、説明文が10〜20秒遅れ、
-        # 検索結果の体験名で照合に落ちることがあった（D3 の実測）。
+        # 検索結果の体験名で照合に落ちることがあった。
         # ただし発話がプランと一緒に個別の事実を聞いているときは、検索（search・grep）だけを
-        # POST_PLAN_SEARCH_MAX 回まで渡す（21編 §17・§5.3。事実を次のターンに回さない）
+        # POST_PLAN_SEARCH_MAX 回まで渡す（事実を次のターンに回さない）
         return deps.post_plan if may_search_after_plan(deps, state, config) else deps.llm
     return None
 
@@ -96,12 +96,12 @@ def _question_model(deps: GraphDeps, state: TurnState, turn: Any) -> Any | None:
 
 
 def _intake_gate(deps: GraphDeps, state: TurnState, turn: Any, pending: bool) -> tuple[Any | None, bool | None]:
-    """計画60：プラン無しの曖昧な相談・肯定は聞き取りへ。ツールを絞るときはそのモデルを返す。
+    """プラン無しの曖昧な相談・肯定は聞き取りへ。ツールを絞るときはそのモデルを返す。
 
     戻り値は (絞ったモデル or None, plan_day を使ってよいか or None)。
     """
     llm, tools, settings = deps.llm, deps.tools, deps.settings
-    # 計画60：プラン無しの曖昧な相談・肯定は聞き取りへ。質問待ちは計画54どおり、
+    # プラン無しの曖昧な相談・肯定は聞き取りへ。質問待ちは、
     # 問いへの答え・条件の変更だけを通し、雑談・検索の間もカードを残す
     if not (turn and (pending or not turn.plan_payload)):
         return None, None
@@ -146,7 +146,7 @@ def _plan_tool_model(deps: GraphDeps, state: TurnState, turn: Any) -> Any:
     if turn and turn.plan_payload and not pending and not new_plan_request(turn.user_text) and (
             is_plan_question(turn.user_text) or info_request(turn.user_text)
             or (is_question(turn.user_text) and not recognized_plan_request(turn))):
-        # 表示中のプランへの問いは検索だけを渡す。最初の1回は検索を強制する（計画54：強制が無いと
+        # 表示中のプランへの問いは検索だけを渡す。最初の1回は検索を強制する（強制が無いと
         # 検索せずに「確認できませんでした」と答えた）
         if not state.get("tool_call_count", 0) and search_tools and settings.force_first_tool_call:
             return llm.bind_tools(search_tools, tool_choice="required")
@@ -161,7 +161,7 @@ def _plan_tool_model(deps: GraphDeps, state: TurnState, turn: Any) -> Any:
                     turn.plan_payload.question and turn.plan_payload.question.kind == "lunch"
                     and day_shape_request("lunch " + turn.user_text))) and "plan_day" in tools_by_name):
             return bind_plan_first(llm, tools)
-        # 対話試験 2026-10-19（L2-EN-DATE-003）：表示済みプランでは判定しない。
+        # 表示済みプランでは判定しない。
         if (turn is not None and turn.plan_payload is None
                 and "plan_day" in tools_by_name and (wants_plan_first(turn.user_text) or bare_recommendation(turn.user_text))):
             return bind_plan_first(llm, tools)

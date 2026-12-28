@@ -49,8 +49,8 @@ def _known(payload, lang, data=None):
 
 
 def writer_prompt(payload, lang, data=None):
-    # 計画41：例文（コードの文）を見せると写してしまう（実モデルで 90 件中 76 件がそのまま）。例文は渡さず、材料だけを渡す。
-    # 「今組む」はモデルに選ばせない（実モデルで 4 割が雨の問いも飛ばした。推定するならユーザーに聞く）。止めるのは利用者の「もう組んで」。
+    # 例文（コードの文）を見せると写してしまう。例文は渡さず、材料だけを渡す。
+    # 「今組む」はモデルに選ばせない（雨の問いまで飛ばす）。止めるのは利用者の「もう組んで」。
     instruction = ('You are the day-trip planning agent for Mt. Chokai, talking with this user before making their first plan. '
         'From the candidates, choose the ONE question whose answer matters most for this user right now, '
         'and ask it in your own words, as a friendly local guide would: '
@@ -181,8 +181,8 @@ async def finalize_question(payload: PlanPayload, *, settings, lang, replan, llm
         payload = await replan(payload.plan_state)
     else:
         lead = payload.question.lead.rstrip()
-        # Keep the old guard for an oversized filler lead; genuine condition
-        # acknowledgements stay separate from the question body's sentence limit.
+        # 長すぎる前置きには従来の歯止めを残す。条件の受け止めの本物の前置きは、
+        # 問い本文の文数の上限とは別に数える
         if len(lead) > (160 if lang == 'en' else 80) and not re.search(r'\d', lead):
             lead = ''
         if result.id != current.id:
@@ -190,8 +190,8 @@ async def finalize_question(payload: PlanPayload, *, settings, lang, replan, llm
             payload.question.lead = lead
         chosen = next(c for c in candidates if c.id == result.id)
         body = result.text if result.by == 'llm' else chosen.text
-        # Validate the question body separately: acknowledgements may add sentences.
-        # Dropping the lead here silently lost already-read times and corrections.
+        # 問い本文は別に検証する：前置きは文を足してよい。
+        # ここで前置きを落とすと、読み取り済みの時刻・訂正が黙って消えた
         if not question_shape(body, lang):
             body = chosen.text
             result = WriterResult(chosen.id, 'fallback', body, 'final_shape')

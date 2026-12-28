@@ -60,7 +60,7 @@ class RunInputs:
 
 @dataclass
 class PlanHold:
-    """plan_day・edit_plan が走ったターンの本文の扱い（照合してから流す：21編 §7.4）。
+    """plan_day・edit_plan が走ったターンの本文の扱い（照合してから流す）。
 
     agent_run の `on_*` が書き、finalize の `settle_plan_turn` が読む。
     """
@@ -76,7 +76,7 @@ class PlanHold:
     prepared_plan_text: str = ""
     streamed_runs: set[str] = field(default_factory=set)  # 本文を流した生成（plan_day を呼んだ生成の前置きが流れたかを見る）
     preamble_leaked: bool = False
-    # このターンで最初に plan_day を呼んだ生成の本文（流れた前置き＋猶予窓に残っていた文。設計書 2026-10-18 §4.2）
+    # このターンで最初に plan_day を呼んだ生成の本文（流れた前置き＋猶予窓に残っていた文）
     run_text: dict[str, list[str]] = field(default_factory=dict)
     text_before_plan: str = ""
 
@@ -108,7 +108,7 @@ class AgentRun:
     started_at: dict[str, float] = field(default_factory=dict)
     answer: list[str] = field(default_factory=list)  # ここまでに流した本文
     tool_texts: list[str] = field(default_factory=list)
-    search_outputs: list[str] = field(default_factory=list)  # Query metadata stays out of factual grounding.
+    search_outputs: list[str] = field(default_factory=list)  # 検索のメタ情報は事実の照合に入れない
     final_state: dict | None = None
     tool_calls_seen: int = 0
     tools_used: list[str] = field(default_factory=list)  # このターンで走ったツール（安全の注意を足すかの判定）
@@ -143,7 +143,7 @@ async def start_agent_run(ctx: TurnContext) -> AgentRun:
         except Exception:  # 指示が作れなくても会話は続ける
             logger.exception("言語の指示を作れなかった")
     plan_block = None
-    if turn.plan_payload is not None:  # 表示中のプランがあるときだけ（§4.3。保存済み payload の要約）
+    if turn.plan_payload is not None:  # 表示中のプランがあるときだけ（保存済み payload の要約）
         try:
             if turn.plan_payload.status == 'ok':
                 plan_block = await plan_edit_tool.shown_plan_block(turn, settings)
@@ -240,13 +240,13 @@ def _on_plan_tool_end(run: AgentRun, run_id: str, event: dict, elapsed: int) -> 
     out: list[dict] = []
     payload = turn.latest
     if payload is None and turn.question:
-        # 表示中のプランへの質問（組み直していない。§5.3）：plan イベントを出さず（保存もされない）、
+        # 表示中のプランへの質問（組み直していない）：plan イベントを出さず（保存もされない）、
         # 以後は普通の検索のターンとして本文を流す（照合・裏取りも普段どおり）
         out.extend(_edit_log_events(turn.plan_payload))
         if (event["name"] == 'edit_plan' and not asks_fact_beyond_plan(turn.user_text)
                 and turn.plan_payload is not None and turn.plan_payload.status == 'ok'):
-            # Delegation returned the shown plan as a question, without an edit payload.
-            # There is no edit narration for the model to write: don't let it echo history.
+            # 委任が、編集の payload なしで表示中のプランを問いとして返した。
+            # モデルに書かせる編集の説明は無い：履歴を真似させない
             text = 'The plan remains unchanged.' if run.inputs.lang == EN else 'プランは変えていません。'
             out.append(sse_event("tool_end", plan_tool_end(run_id, turn.plan_payload, elapsed).model_copy(update={"tool": event["name"]})))
             out.append(sse_event('token', TokenEvent(text=text)))
@@ -259,9 +259,9 @@ def _on_plan_tool_end(run: AgentRun, run_id: str, event: dict, elapsed: int) -> 
         out.append(sse_event("tool_end", plan_tool_end(run_id, turn.plan_payload, elapsed).model_copy(update={"tool": event["name"]})))
         return out
     if payload is not None:
-        # Compose before persistence so premise_shown is in the plan event.
+        # 永続化の前に組み立て、premise_shown を plan イベントに入れる
         run.hold.prepared_plan_text = plan_narration.chat_plan_text(payload, turn, settings)
-        # カードは本文より先に（21編 §7.1）
+        # カードは本文より先に
         out.extend(_edit_log_events(payload))
         out.append({"event": "plan", "data": plan_event_data(payload)})
     out.append(sse_event("tool_end", plan_tool_end(run_id, payload, elapsed).model_copy(update={"tool": event["name"]})))
@@ -314,7 +314,7 @@ async def stream_agent_events(run: AgentRun) -> AsyncIterator[dict]:
         logger.warning("同一ツールが連続で失敗したためターンを打ち切った")
         run.finished = True
         yield sse_event("error", ErrorEvent(message=ERROR_GENERIC, recoverable=True, code="generic"))
-    except Exception as exc:  # 内部例外文字列は流さない（06編 §5）
+    except Exception as exc:  # 内部例外文字列は流さない
         unreachable = looks_unreachable(exc)
         if unreachable:  # 想定内（vLLM に届かない）：1 行だけ。スタックトレースは想定外のときだけ
             logger.warning("チャットターンが失敗した（LLM に届かない）: %s", describe_failure(exc))
@@ -326,7 +326,7 @@ async def stream_agent_events(run: AgentRun) -> AsyncIterator[dict]:
             ErrorEvent(
                 message=ERROR_UNREACHABLE if unreachable else ERROR_GENERIC,
                 recoverable=not unreachable,
-                # 画面は code で利用者の言語の文を選ぶ（message は日本語のまま。最終レビュー I3・§7.1）
+                # 画面は code で利用者の言語の文を選ぶ（message は日本語のまま）
                 code=error_code(exc) if unreachable else "generic",
             ),
         )
