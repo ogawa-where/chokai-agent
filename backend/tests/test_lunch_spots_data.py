@@ -1,4 +1,4 @@
-"""Validate the lunch data contract without importing the application."""
+"""アプリを import せずに、昼食データの契約を検証する"""
 import json
 import re
 from pathlib import Path

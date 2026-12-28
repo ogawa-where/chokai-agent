@@ -1,8 +1,4 @@
-"""エラー応答の形（HTTP は {detail, code}＋X-Error-Code、SSE は {message, recoverable, code}）と、互換の固定。
-
-detail・ステータスは今までと同じ（古い画面が読める）。code は足しただけ（新しい画面が読む）。
-対応表は routers/_errors.py の 1 か所。docs/04_api.md §6 の一覧と ErrorCode が合っていることも見る。
-"""
+"""エラー応答の形（HTTP は {detail, code}＋X-Error-Code、SSE は {message, recoverable, code}）と、互換の固定。detail・ステータスは今までと同じ（古い画面が読める）。対応表は routers/_errors.py の 1 か所"""
 from __future__ import annotations
 
 import json

@@ -1,4 +1,4 @@
-"""e2e4 の残りの粗の修正（clean/fix12）。"""
+"""プランの粗の修正の回帰：/plan の操作・古い保存状態・お昼・英語の継ぎ目"""
 from datetime import date
 
 import pytest
@@ -17,7 +17,7 @@ DAY_SET = PlanAction(kind='set_condition', key='visit_date', value='2026-12-26')
 
 
 async def _world(monkeypatch, actions, lang='ja', seed=None, empty=None):
-    """12/26 の遊佐のプラン（edit8 の本物の会話のプラン）を最初の案として保存してから、操作を順に /plan で適用する（LLM なし）。"""
+    """12/26 の遊佐のプランを最初の案として保存してから、操作を順に /plan で適用する（LLM なし）"""
     from app.core.settings import Settings
     from app.crud.repos_memory import MemoryRepos
     from app.usecases import plan_action
@@ -50,7 +50,7 @@ def _times(start, end):
     return PlanAction(kind='set_conditions', items=[ConditionItem(key='start_time', value=start), ConditionItem(key='end_time', value=end)])
 
 
-# ---- M12: /plan の操作で結果が空になるとき、表示中のプランを残して理由と問いを返す ----
+# /plan の操作で結果が空になるとき、表示中のプランを残して理由と問いを返す
 
 def _same_plan(a, b):
     return [(x.activity_id, x.start) for x in a.slots] == [(x.activity_id, x.start) for x in b.slots]
@@ -107,7 +107,7 @@ async def test_a_date_change_that_finds_no_experience_still_replaces_the_plan_as
     assert out[-1].payload.status == 'no_plan'
 
 
-# ---- 古い保存状態（cross_area の印が無い）を、取り消し以外（チップ・条件シート）で組み直す ----
+# 古い保存状態（cross_area の印が無い）を、取り消し以外（チップ・条件シート）で組み直す
 
 async def _old_cross_area_world(monkeypatch):
     """夏の遊佐で「丸池様を入れて」（地域をまたぐ追加）のあとの行程を、cross_area の印が無い古い形で保存した会話。"""
@@ -160,7 +160,7 @@ async def test_undo_rebuilds_a_stored_state_without_the_cross_area_mark(monkeypa
 
 
 
-# ---- M10: 今と同じ地域への「組み直す」を選択肢にしない ----
+# 今と同じ地域への「組み直す」を選択肢にしない
 
 def _dec20_plan():
     import json
@@ -178,7 +178,7 @@ async def test_adding_a_hot_spring_never_offers_to_replan_in_the_area_the_plan_i
     assert shown.area.name not in out.change_note and not any(shown.area.name in label for label in labels)
 
 
-# ---- M11: 日付の聞き返し（どの日にしますか？）への「はい」 ----
+# 日付の聞き返し（どの日にしますか？）への「はい」
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('lang,text', [('ja', 'はい'), ('ja', 'それでいい'), ('en', 'yes')])
@@ -199,7 +199,7 @@ async def test_yes_to_a_which_day_question_asks_again_instead_of_confirming_the_
     assert said == ask and 'このプランを登録' not in said and 'Save this plan' not in said
 
 
-# ---- M9: 「なぜこの順番？」 ----
+# 「なぜこの順番？」
 
 @pytest.mark.parametrize('lang,text', [('ja', 'なぜこの順番なの？'), ('ja', 'この順番の理由は？'), ('en', 'Why this order?')])
 def test_why_this_order_says_the_order_first(lang, text):
@@ -219,7 +219,7 @@ def test_why_is_this_plan_like_this_still_gives_the_reasons_for_each_stop():
     assert '一日として組みました' in why_plan_answer('なぜこのプランなの？', shown, 'ja')
 
 
-# ---- L1: 出発地・人数を変えても行程が同じなら、変更の文だけで答える ----
+# 出発地・人数を変えても行程が同じなら、変更の文だけで答える
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('lang,text', [('ja', '出発地を遊佐駅にして')])
@@ -237,11 +237,11 @@ async def test_a_change_that_keeps_the_same_stops_is_answered_with_the_change_no
     assert said == out.change_note and '3 件のプランを組みました' not in said and 'I put together' not in said
 
 
-# ---- L10: 「Next, 」のあとの大文字 ----
+# 「Next, 」のあとの大文字
 
 @pytest.mark.parametrize('question,expected', [
     ("If you're unsure, just the closest one is fine. Please tell me the date.", "Next, if you're unsure, just the closest one is fine. Please tell me the date."),
-    ('Sat, Dec 26, 2 adults — got it. How would you like to spend the day?', 'Next, How would you like to spend the day?'),  # 前置きしてきた「— got it.」の受け止めは、「Next, 」のあとに重ねない（M7）
+    ('Sat, Dec 26, 2 adults — got it. How would you like to spend the day?', 'Next, How would you like to spend the day?'),  # 前置きしてきた「— got it.」の受け止めは、「Next, 」のあとに重ねない
     ("I'll plan it for you.", "Next, I'll plan it for you."),
     ('How long would you like to stay?', 'Next, How long would you like to stay?'),
     ('Please tell me the date you want to go.', 'Next, please tell me the date you want to go.')])
@@ -251,7 +251,7 @@ def test_follow_on_does_not_leave_a_capital_after_next(question, expected):
     assert follow_on('ja', '何時に出発しますか？') == '続けて、何時に出発しますか？'
 
 
-# ---- L4: お昼を外したあとの「お昼はどこで食べるの？」 ----
+# お昼を外したあとの「お昼はどこで食べるの？」
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('lang,text', [('ja', 'お昼はどこで食べるの？')])
@@ -280,7 +280,7 @@ async def test_a_winter_closed_trailhead_as_the_origin_on_the_sheet_keeps_the_sh
     assert got.change_note and got.question is not None and got.plan_state.origin == shown.plan_state.origin
 
 
-# ---- M14: 「今のプランを見せて」は表示中のプランの要約で答える（LLM の自由文にしない） ----
+# 「今のプランを見せて」は表示中のプランの要約で答える（LLM の自由文にしない）
 
 @pytest.mark.parametrize('text', ['今のプランを見せて', 'プランを教えて', 'プランを教えてください', '今のプランを見せてください'])
 def test_show_me_the_plan_is_answered_from_the_shown_plan(text):

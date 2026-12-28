@@ -1,4 +1,4 @@
-"""計画61：探索用の表示述語と手動ターン（モデル・I/O 不要）。"""
+"""探索用の表示述語と手動ターン（モデル・I/O 不要）"""
 import asyncio
 import json
 import sys
@@ -46,7 +46,7 @@ def test_question_predicates():
     assert check('question.not_repeat_prev', True, r)
     r['prev_question_key'] = 'party'
     assert not check('question.not_repeat_prev', True, r)
-    assert check('question.not_repeat_prev', True, {})  # 計画61 B3：設問が無ければ繰り返していない
+    assert check('question.not_repeat_prev', True, {})  # 設問が無ければ繰り返していない
     assert check('question.not_repeat_prev', True, {'prev_question_key': 'party', 'plan': {'status': 'ok'}})
     assert check('question.regex', '何人', r)
     assert check('question.not_regex', '属性', r)

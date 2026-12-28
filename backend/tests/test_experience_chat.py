@@ -1,4 +1,4 @@
-"""Actual chat graph bindings and deterministic experience answers, with a scripted LLM."""
+"""本物のチャットグラフの束縛と、決まった体験の答え（LLM は台本）"""
 from datetime import date, datetime
 
 import pytest

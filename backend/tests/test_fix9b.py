@@ -1,4 +1,4 @@
-"""本物の LLM での通し 3 回目（fix9b）が見つけた、返答・答え・カードの食い違い。"""
+"""返答・答え・カードの食い違いの回帰"""
 import pytest
 from edit8_support import base_plan, turn_of
 
@@ -15,7 +15,7 @@ def test_putting_lunch_back_reads_as_a_lunch_request_in_both_languages(text, lan
     assert [o.op for o in ops] == ['set_lunch'], text
 
 
-# ---- M-3: 相づち・感想への返事は、プランの中身を言い直さない決まった短い返事 ----
+# 相づち・感想への返事は、プランの中身を言い直さない決まった短い返事
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('text,lang', [
@@ -49,7 +49,7 @@ async def test_an_acknowledgement_that_carries_a_request_is_not_an_acknowledgeme
     assert events is None or (payload and 'ACT-1001' not in [s['activity_id'] for s in payload['slots']])
 
 
-# ---- M-5: 雨の前提で行程が変わったら、何を何に替えたかを言う（ja・en 同じ） ----
+# 雨の前提で行程が変わったら、何を何に替えたかを言う（ja・en 同じ）
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_a_rain_rebuild_that_changes_the_plan_says_what_was_replaced(lang):
@@ -68,7 +68,7 @@ def test_a_rain_rebuild_that_changes_the_plan_says_what_was_replaced(lang):
     assert ('Bicycle' if lang == 'en' else 'レンタサイクル') in result.change_note  # 外した体験の名前
 
 
-# ---- M-8: 季節の質問のカードと一覧 ----
+# 季節の質問のカードと一覧
 
 def test_a_one_day_summer_event_is_not_a_card_for_a_winter_question():
     from datetime import date
@@ -97,7 +97,7 @@ def test_the_season_list_tells_the_model_which_experiences_are_outdoors():
         assert len(hint['note']) <= 120
 
 
-# ---- 低: 理由文が途中で切れない ----
+# 理由文が途中で切れない
 
 def test_a_ja_reason_does_not_stop_at_a_dangling_node():
     from test_reasons import render
@@ -133,7 +133,7 @@ def test_an_english_wish_cut_at_the_evidence_limit_is_not_quoted_in_the_reason()
     assert st.said == ['I want to go to Maruike Pond']  # 接続の語の前で終わる句は引用してよい
 
 
-# ---- 低: プランそのものへの質問に、知識のカードを付けない ----
+# プランそのものへの質問に、知識のカードを付けない
 
 @pytest.mark.parametrize('question,lang,cards', [
     ('何時に帰れる？', 'ja', 0), ('全部でいくらかかる？', 'ja', 0), ('What time do we get back?', 'en', 0),

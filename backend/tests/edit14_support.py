@@ -1,4 +1,4 @@
-"""編集の返事が、同じ一巡で返すプランの事実と合うことの検査（clean/fix14b）。操作の種類 × 代表のプラン（冬・夏・地域またぎ）で回す。"""
+"""編集の返事が、同じ一巡で返すプランの事実と合うことの検査。操作の種類 × 代表のプラン（冬・夏・地域またぎ）で回す"""
 import re
 import unicodedata
 from datetime import date, datetime

@@ -1,9 +1,4 @@
-"""会話・プランの保存と /chat /plan の切替（docs/design/field-experiment-design.md §4.3）。
-
-DB は使わない：MemoryRepos を set_repos で差す。TestClient をコンテキストマネージャで使わない＝lifespan
-（DB 移行・インデックス構築）を走らせない。/chat の usecase（stream_chat_turn）は router のモジュールで
-差し替え、/plan の build_plan は固定の現在時刻・晴れの気象で組む（ネットワークを使わない）。
-"""
+"""会話・プランの保存と /chat /plan の切替。DB は使わず MemoryRepos を差し、TestClient はコンテキストマネージャで使わない（lifespan を走らせない）。/chat の stream_chat_turn は router のモジュールで差し替え、/plan の build_plan は固定の現在時刻・晴れの気象で組む"""
 from __future__ import annotations
 
 import asyncio
@@ -31,7 +26,6 @@ DAY = date(2026, 10, 18)
 T0 = datetime(2026, 10, 17, 1, 0, tzinfo=UTC)
 
 
-# --- 道具 ----------------------------------------------------------------------
 
 
 @pytest.fixture
@@ -106,7 +100,7 @@ def scripted(monkeypatch):
 
 
 def _acts(repos):
-    """計画33 で ok のプランごとに activity_count が1件増えた。操作の event だけを数える。"""
+    """ok のプランごとに activity_count が1件増える。操作の event だけを数える"""
     return [e for e in repos._events if e.kind != "activity_count"]
 
 
@@ -122,7 +116,6 @@ def _plan_turn_events(payload: PlanPayload) -> list[dict]:
     ]
 
 
-# --- prepare_turn（単体） ---------------------------------------------------------
 
 
 @pytest.mark.asyncio
@@ -150,7 +143,7 @@ async def test_prepare_turn_plan_state_carries_preferences(repos):
 
 @pytest.mark.asyncio
 async def test_prepare_turn_merges_latest_snapshot_and_preferences(repos):
-    """旧 test_plan_state_is_passed_through の移し替え：会話の最新 snapshot の state が usecase へ渡る。"""
+    """会話の最新 snapshot の state が usecase へ渡る"""
     user = await _user(repos)
     first = await turn_prep.prepare_turn(repos, user, None, "10月18日に", T0)
     await turn_prep.record_plan(repos, first, _payload(state(DAY, has_car=False)), trigger="chat")
@@ -211,7 +204,6 @@ async def test_prepare_turn_rejects_another_users_conversation(repos):
     assert await repos.list_messages(conv.id) == []
 
 
-# --- /chat ----------------------------------------------------------------------
 
 
 def test_chat_without_login_is_401_before_sse(client, scripted):
@@ -237,7 +229,7 @@ def test_chat_plan_turn_saves_snapshot_prefs_and_final_answer(client, repos, scr
     events = parse_sse(res.text)
     # イベントはそのまま流す
     assert [n for n, _ in events] == ["turn", "tool_start", "plan", "tool_end", "token", "token", "answer_replace", "done"]
-    # 流す plan には書いた snapshot の id が載る（登録で使う：§5.1 C）。それ以外は usecase のまま
+    # 流す plan には書いた snapshot の id が載る（登録で使う）。それ以外は usecase のまま
     assert events[2][1] == {**payload.model_dump(mode="json"), "snapshot_id": events[2][1]["snapshot_id"]}
     assert events[2][1]["snapshot_id"] is not None
     conv_id = int(res.headers["x-conversation-id"])
@@ -264,19 +256,19 @@ def test_chat_plan_turn_saves_snapshot_prefs_and_final_answer(client, repos, scr
     assert meta["citations"] == DONE["data"]["citations"]
     assert meta["tools"] == [{"tool": "plan_day", "hit_count": 3}]
 
-    # 2ターン目：同じ会話の履歴と、保存した state が usecase へ渡る（旧 test_history_is_passed_through）
+    # 2ターン目：同じ会話の履歴と、保存した state が usecase へ渡る
     res2 = client.post("/chat", json={"conversation_id": conv_id, "message": "駐車場は？"})
     assert res2.status_code == 200
     second = calls[1]
     assert [(m.role, m.content) for m in second["messages"]] == [
-        # 計画30：保留中の問い（何人で行きますか？）は次の発話の前に assistant として残り、履歴では前の答えに合わさる
+        # 保留中の問い（何人で行きますか？）は次の発話の前に assistant として残り、履歴では前の答えに合わさる
         ("user", "10月18日に水辺へ"), ("assistant", "［前のプラン：記録済み］最終の文\n何人で行きますか？"), ("user", "駐車場は？")]
     assert second["plan_state"].conditions.visit_date.value == DAY
     assert "water" in second["plan_state"].interests
-    # 表示中のプラン＝保存した snapshot の payload（§4.3）。1ターン目は snapshot が無いので None
+    # 表示中のプラン＝保存した snapshot の payload。1ターン目は snapshot が無いので None
     assert calls[0]["plan_payload"] is None
-    # snapshot_id は保存した行には無く、読み込むときに今の snapshot の id を入れる（計画4 リベース R1）
-    # 計画80・81：読み込み時に付く案の比較用の材料（exclude=True）は比べない
+    # snapshot_id は保存した行には無く、読み込むときに今の snapshot の id を入れる
+    # 読み込み時に付く案の比較用の材料（exclude=True）は比べない
     assert second["plan_payload"].model_dump() == PlanPayload.model_validate(
         {**payload.model_dump(mode="json"), "snapshot_id": snap.id}).model_dump()
 
@@ -331,7 +323,7 @@ def test_chat_with_another_users_conversation_is_404(client, repos, scripted):
     assert other.post("/chat", json={"conversation_id": conv_id, "message": "x"}).status_code == 404
     res = other.post("/chat", json={"conversation_id": 9999, "message": "x"})
     assert res.status_code == 404 and res.json()["detail"] == "会話が見つかりません"
-    assert res.headers["X-Error-Code"] == "conversation_not_found"  # 最終レビュー I3
+    assert res.headers["X-Error-Code"] == "conversation_not_found"
 
 
 class FailingRepos(MemoryRepos):
@@ -434,7 +426,6 @@ def test_plan_programming_error_is_500_not_masked_as_503(scripted):
         set_repos(None)
 
 
-# --- /plan ----------------------------------------------------------------------
 
 
 def _chat_with_plan(client, scripted, payload: PlanPayload | None = None) -> int:
@@ -487,7 +478,7 @@ def test_plan_note_text_trims_and_skips_blank():
 
 
 def test_preferences_carry_over_to_another_conversation(client, repos, scripted):
-    """会話A の「もっと水辺を」が、会話B の recompute に効く（§4.3 の合成）。"""
+    """会話A の「もっと水辺を」が、会話B の recompute に効く"""
     _register(client)
     conv_a = _chat_with_plan(client, scripted)
     assert client.post("/plan", json={"conversation_id": conv_a,
@@ -521,7 +512,7 @@ def test_plan_bad_action_is_422_and_saves_nothing(client, repos, scripted):
     assert len(asyncio_run(repos.list_snapshots(conv_id))) == 1
 
 
-# --- events（G1：利用者をまたぐ記録。snapshot 1つにつき1件） -------------------------
+# events（利用者をまたぐ記録。snapshot 1つにつき1件）
 
 
 def test_chat_plan_turn_writes_one_plan_event(client, repos, scripted):
@@ -580,7 +571,6 @@ def test_event_write_failure_does_not_fail_the_turn(client, repos, scripted, mon
     assert [n for n, _ in parse_sse(res2.text)][-1] == "done"
 
 
-# --- /conversations ----------------------------------------------------------------
 
 
 def test_conversations_endpoints(client, repos, scripted):
@@ -605,7 +595,7 @@ def test_conversations_endpoints(client, repos, scripted):
     assert body["messages"][1]["meta"]["plan"] is True
     snap = asyncio_run(repos.latest_snapshot(conv_id))
     assert body["snapshot_id"] == snap.id
-    # 送り出す payload はどれも snapshot_id を持つ（計画3 最終レビュー M1）。保存した行には入らない。
+    # 送り出す payload はどれも snapshot_id を持つ。保存した行には入らない
     assert body["plan"] == {**snap.payload, "snapshot_id": snap.id}
     assert body["plan"]["snapshot_id"] == body["snapshot_id"]
     assert snap.payload["snapshot_id"] is None
@@ -633,8 +623,7 @@ async def test_prepare_turn_ignores_a_snapshot_payload_it_cannot_read(repos):
 
 
 
-# --- 利用者の言語（計画6 Task 4。設計書 field-experiment-design §7） -------------------------------------
-# users.lang はプラン・注記・見出し・道順の誤り・登録名などコードが書く文の言語。LLM の答えは発話の言語のまま。
+# users.lang はプラン・注記・見出し・道順の誤り・登録名などコードが書く文の言語。LLM の答えは発話の言語のまま
 
 import re
 
@@ -661,7 +650,7 @@ def _register_en(client, name: str = "Haruka") -> dict:
 
 @pytest.mark.parametrize("header,lang", [
     ("en-US,en;q=0.9", "en"), ("en", "en"), ("EN-gb", "en"), ("ja-JP", "ja"), ("ja,en;q=0.8", "ja"),
-    # 最終レビュー I2：ja* だけが日本語。ほかの言語（中・韓・独・仏・でたらめな値）は英語。無い・空は日本語
+    # ja* だけが日本語。ほかの言語（中・韓・独・仏・でたらめな値）は英語。無い・空は日本語
     ("fr-FR,en;q=0.5", "en"), ("zh-CN,zh;q=0.9", "en"), ("ko-KR", "en"), ("de-DE,de;q=0.9", "en"),
     ("JA", "ja"), ("garbage!!", "en"), ("*", "en"), (None, "ja"), ("", "ja"), ("   ", "ja"),
 ])
@@ -694,7 +683,7 @@ async def test_set_lang_usecase(repos):
 
 
 def test_plan_payload_and_note_follow_user_lang(client, repos, scripted):
-    """users.lang=en → /plan の前提・チップ・注記・変化の1行と、会話に残す1行が英語（Review Focus 1）。"""
+    """users.lang=en → /plan の前提・チップ・注記・変化の1行と、会話に残す1行が英語"""
     _register(client)
     assert client.put("/auth/lang", json={"lang": "en"}).status_code == 204
     conv_id = _chat_with_plan(client, scripted)
@@ -708,7 +697,7 @@ def test_plan_payload_and_note_follow_user_lang(client, repos, scripted):
     assert by["weather"]["label"] == "Weather" and by["weather"]["value_label"] == "Sunny (rain 10%)"
     assert all(_no_ja(a["label"]) and _no_ja(a["value_label"]) for a in p["assumptions"])
     assert p["chips"] and all(_no_ja(c["label"]) for c in p["chips"])
-    # 計画36：移動の注意は travel_note の1行（notes は安全・プランの事実だけで、空のこともある）
+    # 移動の注意は travel_note の1行（notes は安全・プランの事実だけで、空のこともある）
     assert all(_no_ja(n) for n in p["notes"]) and p["travel_note"] and _no_ja(p["travel_note"])
     assert p["change_note"] and _no_ja(p["change_note"])
     for s in p["slots"]:
@@ -756,7 +745,7 @@ def _texts(events) -> str:
 
 
 def test_chat_plan_text_follows_user_lang_but_llm_answer_follows_the_utterance(client, repos, real_chat, monkeypatch):
-    """Review Focus 1：en の利用者が日本語で話すと、プランと説明文は英語、LLM の答え（と指示）は日本語。"""
+    """en の利用者が日本語で話すと、プランと説明文は英語、LLM の答え（と指示）は日本語"""
     from app.core.settings import get_settings
     monkeypatch.setattr(get_settings(), "intake_questions", False)
     _register_en(client)
@@ -791,7 +780,7 @@ def test_chat_plan_text_follows_user_lang_but_llm_answer_follows_the_utterance(c
 
 
 def test_en_user_writing_english_gets_the_answer_language_block(client, repos, real_chat):
-    """Review Focus 1 の反対の場合：en の利用者が英語で話すと、答えの言語の指示が入る（発話の言語で決まる）。"""
+    """反対に、en の利用者が英語で話すと、答えの言語の指示が入る（発話の言語で決まる）"""
     _register_en(client)
     llm = ScriptedChatModel(script=[SEARCH_STEP, {"content": "Maruike-sama looks blue because of the spring water."}])
     real_chat["llm"] = llm
@@ -830,7 +819,7 @@ def test_route_error_follows_user_lang(client, repos, scripted, monkeypatch):
     assert res.json()["error"] == "Route search is not available"
 
 
-# 設計書 2026-10-20 計画11：1回の要求で保存・イベント・更新行を1つだけ増やす。
+# 1回の要求で保存・イベント・更新行を1つだけ増やす
 def test_plan_set_conditions_saves_once(client, repos, scripted):
     _register(client)
     conv_id = _chat_with_plan(client, scripted)
@@ -875,7 +864,7 @@ def test_plan_set_conditions_invalid_saves_nothing(client, repos, scripted, item
 
 @pytest.mark.asyncio
 async def test_set_conditions_usecase_atomic_save(repos, monkeypatch):
-    """設計書 2026-10-20 計画11：TestClientなしでも組み直し・保存の回数を検証する。"""
+    """TestClientなしでも組み直し・保存の回数を検証する"""
     from app.schemas.plan import PlanAction
     from app.usecases.planning.apply.preferences import ActionError
 
@@ -1180,8 +1169,7 @@ async def test_cancel_before_insert_aborts_chat(repos, scripted, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_cancel_that_consumes_the_marker_after_insert_still_aborts_chat(repos, scripted, monkeypatch):
-    """保存の直後に cancel が発話を見つけて消し、予約を消費する順序でも、prepare_turn は取消済みの記録を見て中止する
-    （再レビュー 2026-10-21：見逃すとモデルを呼んで宙に浮いた assistant を保存する）。"""
+    """保存の直後に cancel が発話を見つけて消し、予約を消費する順序でも、prepare_turn は取消済みの記録を見て中止する（見逃すとモデルを呼んで宙に浮いた assistant を保存する）"""
     from httpx import ASGITransport, AsyncClient
     inserted = asyncio.Event()
     release = asyncio.Event()
@@ -1311,7 +1299,6 @@ async def test_turn_cancelled_event_does_not_break_the_export(repos):
     assert '"deleted": true' in row['detail']
 
 
-# --- GET /conversations ---------------------------------------------------------
 
 
 def test_list_conversations_orders_by_last_at_and_hides_empty_and_others(client, repos):
@@ -1425,7 +1412,7 @@ async def test_prepare_precreated_title_only_changes_before_first_user_message(r
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_plan_history_compression_preserves_storage(lang):
     from types import SimpleNamespace
-    # 計画54：240字を超える長いプランの説明だけを印＋最初の1文に圧縮する（短い直しの返事はそのまま残す）
+    # 240字を超える長いプランの説明だけを印＋最初の1文に圧縮する（短い直しの返事はそのまま残す）
     content = ('午後の温泉を外しました。長い行程の説明。' + 'あ' * 240 if lang == 'ja'
                else 'Removed the afternoon hot spring. A long itinerary narrative. ' + 'x' * 240)
     row = SimpleNamespace(role='assistant', content=content, meta={'plan':True, 'change_note':content})
@@ -1532,7 +1519,7 @@ def test_non_connection_db_errors_are_500_not_503(scripted, error):
 
 @pytest.mark.parametrize("day", ["9999-12-31", "0001-01-01", "2200-01-01"])
 def test_plan_visit_date_out_of_range_is_422_and_saves_nothing(client, repos, scripted, day):
-    """遠すぎる日付（9999-12-31 など）は 422。以前は保存されて、以後その会話の /plan が 500 になった。"""
+    """遠すぎる日付（9999-12-31 など）は 422"""
     _register(client)
     conv_id = _chat_with_plan(client, scripted)
     before = asyncio_run(repos.list_snapshots(conv_id))
@@ -1561,7 +1548,7 @@ def test_plan_survives_an_already_stored_out_of_range_visit_date(client, repos, 
 
 @pytest.mark.parametrize("days", [-400, -367, 400])
 def test_old_or_far_but_usable_visit_date_is_kept_when_reading(client, repos, scripted, days):
-    """1 年以上前（先）の日付でも扱える日付は読み替えない。壊れた値（扱えない日付）だけ未定にする（監査 B9 の読む側）。"""
+    """1 年以上前（先）の日付でも扱える日付は読み替えない。壊れた値（扱えない日付）だけ未定にする"""
     from datetime import date, timedelta
     _register(client)
     conv_id = _chat_with_plan(client, scripted)
@@ -1588,7 +1575,7 @@ def test_undo_survives_an_unusable_visit_date_in_history(client, repos, scripted
     assert client.post("/plan", json={"conversation_id": conv_id, "action": {"kind": "chip", "chip_id": "more:water"}}).status_code == 200
     before = asyncio_run(repos.latest_snapshot(conv_id)).id
     res = client.post("/plan", json={"conversation_id": conv_id, "action": {"kind": "undo"}})
-    # 戻り先の日付が使えず、前の案を組み直すと空（日付の聞き返し）になる：落ちずに、取り消さず今のプランのままにする（fix11）
+    # 戻り先の日付が使えず、前の案を組み直すと空（日付の聞き返し）になる：落ちずに、取り消さず今のプランのままにする
     assert res.status_code == 422 and res.json()["code"] == "invalid_action", res.text
     assert asyncio_run(repos.latest_snapshot(conv_id)).id == before
 
@@ -1612,7 +1599,7 @@ def test_conversation_detail_reports_whether_the_user_is_generating(client, repo
 
 
 def test_nul_in_llm_output_is_stripped_before_save_and_stream(client, repos, scripted):
-    """B2: PostgreSQL の text は NUL（U+0000）を持てない。LLM の出力に混じっても、保存でターンが落ちない。"""
+    """PostgreSQL の text は NUL（U+0000）を持てない。LLM の出力に混じっても、保存でターンが落ちない"""
     _calls, script = scripted
     script.append([{"event": "token", "data": {"text": "あ\x00い"}}, {"event": "token", "data": {"text": "う\x00"}}, DONE])
     _register(client)

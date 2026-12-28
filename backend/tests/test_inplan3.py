@@ -1,4 +1,4 @@
-"""残り7発話の回帰テスト（保存行程、生成モック）。"""
+"""保存行程と生成モックによる回帰テスト"""
 from pathlib import Path
 
 import pytest

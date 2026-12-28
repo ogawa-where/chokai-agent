@@ -1,4 +1,4 @@
-"""e2e6 の読み残し・出発地と日付の自由文・友人の人数（clean/fix14a）。LLM はフェイク（頼みの読み取りと返事の組み立てはコード）。"""
+"""読み残し・出発地と日付の自由文・友人の人数。LLM はフェイク（頼みの読み取りと返事の組み立てはコード）"""
 from datetime import date
 
 import pytest
@@ -51,7 +51,7 @@ async def _turn(text, lang='ja', shown=None, weather=None, args=None, prev='プ�
     return (replace[-1] if replace else reply), plan
 
 
-# ---- 読み残しの検出：節の分け方と、数える節・数えない節 ----
+# 読み残しの検出：節の分け方と、数える節・数えない節
 
 @pytest.mark.parametrize('text,expected', [
     ('旧青山本邸を外して、丸池様を1時間にして、お昼を30分遅くして', ['旧青山本邸を外して', '丸池様を1時間にして', 'お昼を30分遅くして']),
@@ -89,7 +89,7 @@ def test_a_clause_the_llm_arguments_stood_on_is_read():
     assert not unread_clauses('ヘリコプターに乗りたい', Reader(DATA, 'ja', today, evidence=['ヘリコプターに乗りたい']))
 
 
-# ---- H1：複数の頼みのうち読まれなかった節を、返事の最後に引用して言う ----
+# 複数の頼みのうち読まれなかった節を、返事の最後に引用して言う
 
 @pytest.mark.asyncio
 async def test_unread_requests_in_a_compound_edit_are_quoted_and_the_applied_one_is_said():
@@ -147,7 +147,7 @@ async def test_a_first_message_that_is_all_read_gets_no_note():
     assert '反映できていません' not in reply
 
 
-# ---- H8：出発地・来月の日付の自由文 ----
+# 出発地・来月の日付の自由文
 
 @pytest.mark.parametrize('text,label', [
     ('出発は道の駅象潟だ', '道の駅象潟'),
@@ -207,7 +207,7 @@ async def test_a_date_sentence_is_read_while_the_origin_question_is_waiting():
     assert plan['plan_state']['conditions']['visit_date']['value'] == '2027-01-10'
 
 
-# ---- H9：友人の人数 ----
+# 友人の人数
 
 @pytest.mark.parametrize('text,expected', [
     ('友人3人と行きます', 3), ('友人3人と車2台で', 3), ('大学の友人3人と', 3), ('私と友人3人です', 3), ('友人3人と私で行く', 3),
@@ -244,7 +244,7 @@ def test_the_party_size_does_not_depend_on_the_word_or_on_how_the_llm_filled_it(
     assert _party(text, llm).value == size
 
 
-# ---- 返事の最後に足す位置（answer_replace があれば、その本文へ。無ければ done の直前の token） ----
+# 返事の最後に足す位置（answer_replace があれば、その本文へ。無ければ done の直前の token）
 
 @pytest.mark.asyncio
 async def test_the_note_goes_into_the_replacement_text_or_before_done(monkeypatch):

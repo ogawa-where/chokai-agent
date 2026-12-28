@@ -1,4 +1,4 @@
-"""計画73: 固定した気象庁応答による会話経路。"""
+"""固定した気象庁応答による会話経路"""
 import json
 from datetime import date, datetime
 

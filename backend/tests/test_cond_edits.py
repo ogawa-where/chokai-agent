@@ -1,4 +1,4 @@
-"""条件の変更（人数の言い直し・出発時刻・日付・雨・過ぎた日）の実 LLM 通し確認で見つかった不具合（2026-12-17）。"""
+"""条件の変更（人数の言い直し・出発時刻・日付・雨・過ぎた日）の実 LLM 通しで見つかった不具合の回帰"""
 from __future__ import annotations
 
 from datetime import date
@@ -149,7 +149,7 @@ def test_past_weekday_of_this_month_is_asked_not_moved_a_year(text, parsed, choi
 async def test_past_weekday_of_this_month_asks_back_in_a_chat_turn(store):
     st = state(DAY, party_size=2, has_car=True, youngest="none")
     body, p = await converse(st, "10月の第一土曜に変えて", {"date_text": "10月の第一土曜"}, store=store)
-    # 表示中のプランがあるので、プランと日付はそのまま、来年のその日は問いとして出すだけ（clean/fix9a）
+    # 表示中のプランがあるので、プランと日付はそのまま、来年のその日は問いとして出すだけ
     assert p["status"] == "ok" and p["plan_state"]["conditions"]["visit_date"]["value"] == DAY.isoformat()
     assert [o["action"]["value"] for o in p["question"]["options"] if o["action"]["kind"] == "set_condition"] == ["2027-10-02"]
     assert "過ぎ" in body
@@ -190,7 +190,7 @@ def test_past_date_of_this_month_is_asked_not_moved_a_year(text, parsed, choices
 async def test_past_date_of_this_month_asks_back_in_a_chat_turn_too(store, text, arg, chip):
     st = state(DAY, party_size=2, has_car=True, youngest="none")
     body, p = await converse(st, text, {"date_text": arg}, store=store)
-    assert p["status"] == "ok" and p["plan_state"]["conditions"]["visit_date"]["value"] == DAY.isoformat()  # プランと日付はそのまま（clean/fix9a）
+    assert p["status"] == "ok" and p["plan_state"]["conditions"]["visit_date"]["value"] == DAY.isoformat()  # プランと日付はそのまま
     assert [o["action"]["value"] for o in p["question"]["options"] if o["action"]["kind"] == "set_condition"] == [chip]
 
 
@@ -215,7 +215,7 @@ def test_english_month_day_with_a_year_keeps_that_year(text, parsed, choices):
     {},
 ])
 async def test_restated_party_is_asked_again_even_when_the_weather_changed(store, args):
-    """H4: 表示中のプランを組んだあとに天気が変わっていると、「天気の情報が更新されました」だけが返り、人数の聞き直しが消えた。"""
+    """表示中のプランを組んだあとに天気が変わっていると、「天気の情報が更新されました」だけが返り、人数の聞き直しが消えた"""
     st = state(DAY, party_size=2, has_car=True, youngest="none")
     t = PlanTurn(now=NOW, weather=fair(DAY))
     shown = _shown(st)
@@ -241,7 +241,7 @@ class _NoLLM(ScriptedChatModel):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("reply", ["大人3人です", "3人です", "大人三人", "大人3人で。"])
 async def test_answer_to_the_party_question_is_applied_without_the_llm(store, reply):
-    """H4(b): 人数の聞き直しへの「大人3人です」は、LLM を通さず（約40秒かかっていた）人数に反映する。"""
+    """人数の聞き直しへの「大人3人です」は、LLM を通さず人数に反映する"""
     st = state(DAY, party_size=2, has_car=True, youngest="none")
     shown = _shown(st)
     messages = [{"role": "user", "content": "大人2人子ども2人、いや大人3人"},

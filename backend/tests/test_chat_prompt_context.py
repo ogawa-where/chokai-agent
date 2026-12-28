@@ -1,8 +1,4 @@
-"""「現在のプラン」の要約は保存済み snapshot の payload から作る（設計書 §4.3、最終レビュー #1・#2）。
-
-prepare_turn → 本物の stream_chat_turn（LLM はフェイク）を通して、LLM が受け取るシステムプロンプトを確かめる。
-嗜好だけの利用者（オンボーディング後・2つ目以降の会話）には表示中のプランが無いので、ブロックを足さない。
-"""
+"""「現在のプラン」の要約は保存済み snapshot の payload から作る。prepare_turn → 本物の stream_chat_turn（LLM はフェイク）で、LLM が受け取るシステムプロンプトを確かめる"""
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, timezone
@@ -148,7 +144,7 @@ async def test_plan_on_a_displayed_plan_shows_the_change_note(repos, store):
 
 @pytest.mark.asyncio
 async def test_change_line_compares_with_the_saved_payload():
-    """変化の1行は保存済み payload（参加者が見たカード）と比べる（§4.3）。組み直した計画とは比べない。"""
+    """変化の1行は保存済み payload（参加者が見たカード）と比べる。組み直した計画とは比べない"""
     data = get_planning_data()
     st = state(DAY)
     shown = attach_dismissed(plan(st, NOW, fair(DAY), data=data), data)

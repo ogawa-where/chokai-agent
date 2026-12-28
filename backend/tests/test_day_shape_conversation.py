@@ -335,7 +335,7 @@ async def test_live_rain_morning_unavailable_is_one_honest_sentence(lang):
     text = '午前にもう1つ入れたい' if lang == 'ja' else 'add one more in the morning'
     chat = await run_plan_day(PlanDayArgs(), PlanTurn(plan_state=shown.plan_state, plan_payload=shown, user_text=text, now=NOW, weather=rain(day), lang=lang))
     expected = '午前にもう1つ入れようとしましたが、この日の時間と条件に合う体験が見つかりませんでした' if lang == 'ja' else 'I tried to add one more stop in the morning, but nothing else fits the time and conditions that day'
-    # 計画39：会話の「もう1つ」は直しの経路（edits.run_edit）。雨の日は雨を理由に1文で言い、行き止まりの
+    # 会話の「もう1つ」は直しの経路（edits.run_edit）。雨の日は雨を理由に1文で言い、行き止まりの
     # 「見つかりませんでした」ではなく、組めると確かめた案があればボタンで出す（チップの /plan は今までの1行）
     chat_expected = '雨の日は屋根のある体験に絞っているので、もう1つは入りません。' if lang == 'ja' else 'Another experience does not fit: on a rainy day the plan keeps to sheltered experiences.'
     assert direct.change_note == expected
@@ -347,7 +347,7 @@ async def test_live_rain_morning_unavailable_is_one_honest_sentence(lang):
 
 
 def test_count_request_ignores_llm_interest_without_interest_words():
-    """実機（計画33）: "Add one more stop in the morning" で LLM が wetland を付け「More wetlands…」が出た。"""
+    """"Add one more stop in the morning" で LLM が wetland を付け「More wetlands…」が出た"""
     from datetime import date
 
     from app.catalog.activity_store import get_planning_data

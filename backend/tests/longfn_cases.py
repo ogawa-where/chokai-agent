@@ -1,10 +1,4 @@
-"""長い関数を分けるときの挙動の固定用：シードから入力を作り、出力の全体をハッシュにする。
-
-対象は assemble・verify_plan・build_candidates・decide・plan_thought（状態・天気・言語をシードから決めて流す）、
-compute_highlights・repair_deterministic（文の部品をシードで組む）、contextual_reply・rebuild_preferences（表示中のプランに依頼や好みを当てる）。
-ハッシュは出力の model_dump 全体（リストは順序込み）を JSON にしたもの。期待値は分ける前（c51c67e8）の実際の出力。
-tests/test_longfn_characterization.py が使う。
-"""
+"""長い関数を分けるときの挙動の固定用：シードから入力を作り、出力の全体をハッシュにする（test_longfn_characterization.py が使う）"""
 
 from __future__ import annotations
 

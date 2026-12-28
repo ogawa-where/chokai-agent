@@ -78,7 +78,7 @@ def test_review_generation_and_join(tmp_path):
     assert reliability.report(records)['groups']['overall']['coder1_vs_coder2']['alpha'] is None
     with pytest.raises(FileExistsError):
         sheets.generate(ROOT, tmp_path)
-    # Join on activity/dimension, independent of CSV row ordering; 0 is not missing.
+    # 活動・次元で結合し、CSV の行順に依存しない。0 は欠測ではない
     review[0]['coder1_value'] = '0'
     blind[0]['coder2_value'] = '0'
     for path, fields, rows in zip(paths, (sheets.REVIEW_FIELDS, sheets.BLIND_FIELDS), (review, list(reversed(blind)))):
@@ -99,7 +99,7 @@ def test_rules_do_not_equate_driving_with_exercise():
     assert rules.draft({**base, 'subcategory': 'レンタサイクル'})['values']['move'] == 1
     assert rules.draft({**base, 'difficulty': 'L3'})['values']['move'] == 2
     assert rules.draft({**base, 'elevation_gain_m': 300})['values']['move'] == 2
-    # Merely belonging to a narrative is insufficient without an established node.
+    # 物語に属するだけでは、確立したノードが無ければ足りない
     assert rules.draft({**base, 'season_tags': [], 'narrative_ids': ['NAR-0001']})['values']['unique'] == 0
 
 
@@ -109,7 +109,7 @@ def test_checker_rejects_invalid_content(tmp_path):
     tags = json.loads(path.read_text())
     entry = tags['activities']['ACT-0106']
     entry['why']['view'] = '存在しない引用xyz'
-    entry['values']['learn'] = 2  # third central value
+    entry['values']['learn'] = 2  # 3つ目の中心値
     entry['lines']['en'] = 'Visit 元滝 in 999999999.'
     entry['lines']['ja'] = '歩きます。見ます。感じます。'
     entry['reviewed_by'] = 'pending'

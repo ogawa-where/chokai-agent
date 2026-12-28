@@ -1,4 +1,4 @@
-"""プランの直しの不具合（clean/edit8）: 確認への返事・足したものの言い方・昼食・変更なしの返答・頼んでいない変更・聞き返し。"""
+"""プランの直しの不具合：確認への返事・足したものの言い方・昼食・変更なしの返答・頼んでいない変更・聞き返し"""
 import pytest
 from edit5_support import acts, shown_plan
 from edit8_support import NOW as NOW_E8
@@ -27,7 +27,7 @@ async def second_turn(first, text, lang='ja', prev=None):
     return (out if ctx.answered else None), shown
 
 
-# ---- B-1: 確認への返事（断りは何も変えない） ----
+# 確認への返事（断りは何も変えない）
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('text,lang', [
@@ -63,7 +63,7 @@ async def test_declining_a_date_confirmation_asks_for_the_date_instead_of_saying
         assert plan_of(out) is None  # 日付の問いは残る（新しいプランの札は出さない）
 
 
-# ---- B-5: 変えていない返答でプランの札を新しく出さない ----
+# 変えていない返答でプランの札を新しく出さない
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('text', ['温泉は外さなくていいよ', '海はいらないかな？'])
@@ -81,7 +81,7 @@ async def test_a_reply_that_takes_down_a_pending_question_still_sends_the_plan()
     assert plan_of(out)['question'] is None
 
 
-# ---- B-2: 「もう少し詰め込みたい」は、足せたなら足したものを言い、足せないなら足さない ----
+# 「もう少し詰め込みたい」は、足せたなら足したものを言い、足せないなら足さない
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('text', ['もう少し詰め込みたい', 'もっと詰め込みたい', '詰め込みたい'])
@@ -97,7 +97,7 @@ async def test_pack_more_reply_and_plan_agree(text):
         assert 'ました' not in result.change_note or '見つかりませんでした' in result.change_note
 
 
-# ---- B-8: 「別のものにして」のボタンは、替えられるものが複数あれば最大 3 つ ----
+# 「別のものにして」のボタンは、替えられるものが複数あれば最大 3 つ
 
 @pytest.mark.parametrize('text', ['別のものにして', '入れ替えたいんだけど'])
 def test_swap_something_offers_up_to_three_replacements(text):
@@ -122,7 +122,7 @@ async def test_a_reorder_request_that_cannot_be_read_asks_what_to_change(text, l
     assert ('どこを変えたい' in reply or 'What would you like to change' in reply), reply
 
 
-# ---- B-4: 昼食の頼みは、好み（地元の味）にしない ----
+# 昼食の頼みは、好み（地元の味）にしない
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('text', ['お昼はお弁当にする', 'お昼はそばがいい', 'お昼はラーメンがいい'])
@@ -150,7 +150,7 @@ async def test_a_lunch_request_is_not_read_as_a_taste_preference(text):
     assert ctx.preference_keys == []
 
 
-# ---- B-6: 頼んでいない変更 ----
+# 頼んでいない変更
 
 @pytest.mark.parametrize('text,lang,word', [('滝を外して', 'ja', '滝'), ('川を外して', 'ja', '川'), ('Remove the waterfall', 'en', 'waterfall'),
                                             ('海は外して', 'ja', '海')])
@@ -167,7 +167,7 @@ def test_removing_a_kind_that_is_not_in_the_plan_changes_nothing(text, lang, wor
 
 
 def test_adding_a_waterfall_is_read_as_before():
-    """入れる側は変えない（外す側だけ種類の語を足した）。"""
+    """入れる側は変えない（外す側だけ種類の語を足した）"""
     from edit8_support import turn_of
 
     from app.usecases.planning.read.edit_request import ops_from_text
@@ -280,7 +280,7 @@ def test_english_bento_is_a_packed_lunch(text):
 
 
 def test_adding_a_waterfall_after_removing_the_hot_spring_is_read_as_before():
-    """外す側だけ種類の語（滝）を足した。入れる側の読みは変えない（外して入れる文で、入れる側に滝の候補の問いを出さない）。"""
+    """外す側だけ種類の語（滝）を足す。入れる側の読みは変えない（外して入れる文で、入れる側に滝の候補の問いを出さない）"""
     from edit5_support import run
     _, result, _ = run('温泉を外して滝を入れて', 'ja')
     assert result.question is None or all('滝' not in o.label for o in result.question.options)
@@ -303,7 +303,7 @@ async def test_asking_twice_with_an_offer_keeps_saying_the_offer():
     assert '延ばせば' in text and '行程はこのままです' not in text, text
 
 
-# ---- 実験ログ: プランを出さない返答でも edit_requested / edit_result を残す ----
+# プランを出さない返答でも edit_requested / edit_result を残す
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('text,kind', [('温泉は外さなくていいよ', 'keep_as_is'), ('海はいらないかな？', 'confirm_removal'), ('別のものにして', 'ask_what_to_change')])
@@ -316,7 +316,7 @@ async def test_a_reply_without_a_plan_still_hands_over_the_edit_record(text, kin
     assert records and records[0]['request']['intent'] == kind and records[0]['result']['status']
 
 
-# ---- 日付の確認への「はい」は、その日付に決める ----
+# 日付の確認への「はい」は、その日付に決める
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('text', ['はい', 'お願い', 'お願いします', 'yes'])
@@ -341,7 +341,7 @@ async def test_yes_to_a_date_confirmation_picks_that_date(text):
     assert 'いちばん近い' not in reply_of(out)
 
 
-# ---- 昼食先は lunch_spots の料理・種類の欄だけから選ぶ。体験（そば打ち）を昼食先にしない ----
+# 昼食先は lunch_spots の料理・種類の欄だけから選ぶ。体験（そば打ち）を昼食先にしない
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('text', ['お昼はそばがいい', 'お昼はそばが食べたいな'])
@@ -374,7 +374,7 @@ async def test_an_unchanged_reply_does_not_attach_a_proposal_card_to_the_history
     assert ('plan_payload' in saved) is attached
 
 
-# ---- ボタン操作の「考えた過程」は、利用者の希望の文を引用しない ----
+# ボタン操作の「考えた過程」は、利用者の希望の文を引用しない
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_the_thought_for_a_button_edit_does_not_quote_a_wish(lang):

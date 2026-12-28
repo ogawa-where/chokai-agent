@@ -1,4 +1,4 @@
-"""Dialogue runner auto answers use the public /plan contract."""
+"""対話ランナーの自動回答は公開の /plan の契約を使う"""
 import asyncio
 import sys
 from pathlib import Path

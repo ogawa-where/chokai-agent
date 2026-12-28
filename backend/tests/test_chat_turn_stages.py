@@ -1,8 +1,4 @@
-"""chat_turn パッケージの段（finalize・agent_run・entry）を単体で固定するテスト。
-
-stream_chat_turn 全体では通りにくい分岐（質問のターンの補足・変更なしの返事・前置きの破棄・
-段の打ち切り）を、段の関数を直接呼んで確かめる。LLM とネットワークは使わない。
-"""
+"""chat_turn パッケージの段（finalize・agent_run・entry）を、段の関数を直接呼んで単体で固定するテスト。LLM とネットワークは使わない"""
 from __future__ import annotations
 
 import pytest

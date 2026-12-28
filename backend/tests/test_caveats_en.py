@@ -1,7 +1,4 @@
-"""英語の問いに添える安全上の注意（usecases/caveats.py の *_EN・規則の英訳 text_en・PRESENT_EN・英語の地名）。
-
-test_caveats.py の監査の5件（fact_audit 3章）の英語版と、出さない場合（歴史の問い・答えにすでにある・冬）。
-"""
+"""英語の問いに添える安全上の注意（usecases/caveats.py の *_EN・規則の英訳 text_en・PRESENT_EN・英語の地名）。出さない場合も日本語版と同じ"""
 from __future__ import annotations
 
 import re
@@ -26,7 +23,7 @@ OCT = datetime(2026, 10, 12, 10, 0, tzinfo=JST)
 JAN = datetime(2027, 1, 15, 10, 0, tzinfo=JST)
 JUL = datetime(2026, 7, 20, 10, 0, tzinfo=JST)
 
-# 英語の文（旧 EN_LEADS。計画6 Task 2 で gate_rules.json の text_en の what＋do に一本化）
+# 英語の文（gate_rules.json の text_en の what＋do）
 EN_LEADS = {rid: get_planning_data().rules[rid].text_en["what"] + " " + get_planning_data().rules[rid].text_en["do"]
             for rid, _ in CATALOG if get_planning_data().rules[rid].text_en}
 
@@ -52,14 +49,13 @@ def site_names(question: str, data) -> list[str]:
     return [s.name for s in subject_sites(question, data)]
 
 
-# --- 英語の地名 -------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("q,site", [
     ("Is Shishigahana Wetland open?", "獅子ヶ鼻湿原"),
     ("How do I get to Nakajimadai?", "獅子ヶ鼻湿原"),
     ("Where is the Agariko-daio?", "獅子ヶ鼻湿原"),
-    ("What is Chokai marimo?", "獅子ヶ鼻湿原"),  # 15編 12章の表
+    ("What is Chokai marimo?", "獅子ヶ鼻湿原"),  # 英語の地名の表
     ("Mototaki Falls", "元滝伏流水"),
     ("Shinzan", "新山"),
     ("Hokodate parking", "鉾立"),
@@ -75,7 +71,7 @@ def test_english_place_names(q, site, data):
 
 
 def test_english_place_words_from_section12_and_aliases():
-    # 15編 12章の表（"Mt. Chokai" "Chokai marimo"）と別称のどちらでも引ける
+    # 英語の地名の表（"Mt. Chokai" "Chokai marimo"）と別称のどちらでも引ける
     assert english_place_words("Can I climb Mt. Chokai?") == ["鳥海山"]
     assert english_place_words("Shishigahana Wetland's marimo") == ["獅子ヶ鼻湿原"]
     # 長い語が先（"Chokai Blue Line" の中の "Blue Line" を別に数えない）
@@ -92,7 +88,6 @@ def test_ambiguous_names_stay_unresolved_like_japanese(data):
                                                   "Mt. Chokai": "鳥海山"}[q], data)
 
 
-# --- 監査の5件（英語） ------------------------------------------------------------
 
 
 def test_s044_solo_early_morning_shishigahana(data):
@@ -128,7 +123,6 @@ def test_solo_climb(data):
     assert ids("I want to climb Mt. Chokai alone and reach the summit at Shinzan.", data)[0] == "GATE-SOLO-1"
 
 
-# --- 出さない場合 ------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("q", [
@@ -171,7 +165,6 @@ def test_winter_no_bear(data):
         assert not [r for r in ids(q, data, now=JAN) if r.startswith("GATE-BEAR")], q
 
 
-# --- 英語の文 ------------------------------------------------------------------------
 
 _MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September",
            "October", "November", "December"]
@@ -213,13 +206,12 @@ def test_render_english(data):
     assert render_caveats(required_caveats(E06, "", OCT, data)).startswith("【注意】")
 
 
-# --- 第2回の監査（fact_audit_r2 3章）の英語版 --------------------------------------------
 
 S061 = "Can I bring my dog to Shishigahana Wetland?"
 
 
 def test_r2_bring_and_get_to_are_doing_words(data):
-    """S061（犬を連れて行けるか）は日本語の S001 と同じく、入山14時とクマの注意。"""
+    """犬を連れて行けるかの問いは日本語と同じく、入山14時とクマの注意"""
     assert ids(S061, data) == ["GATE-DAY-5", "GATE-BEAR-2"]
     assert ids("獅子ヶ鼻湿原に犬を連れて入れますか", data) == ids(S061, data)
     assert is_doing_question("How do I get to Mototaki Falls?")
