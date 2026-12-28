@@ -1,4 +1,4 @@
-"""Plan 71-A: reproduced mobile utterances, through offline readers and chat SSE."""
+"""reproduced mobile utterances, through offline readers and chat SSE."""
 import time
 from datetime import date, datetime
 

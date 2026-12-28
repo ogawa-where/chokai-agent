@@ -1,4 +1,4 @@
-"""設計書 2026-10-20 計画11：複数条件の原子的な更新と関心の中立化。"""
+"""複数条件の原子的な更新と関心の中立化。"""
 import pytest
 from planning_fakes import NOW, state
 from pydantic import ValidationError

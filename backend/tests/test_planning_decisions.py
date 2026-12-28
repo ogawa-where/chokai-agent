@@ -245,7 +245,7 @@ def test_area_text_uses_actual_search_restriction_and_fallback(lang):
 
 
 def test_english_rows_have_no_trailing_space_and_use_ascii_separators():
-    """英語の文は末尾に空白を残さず、理由の区切りは「; 」（実機の確認 2026-10-21）。"""
+    """英語の文は末尾に空白を残さず、理由の区切りは「; 」。"""
     p = plan(state(date(2026, 10, 18)), NOW, fair(date(2026, 10, 18)), lang="en")
     rows = {d.key: d.text for d in p.decisions}
     for text in rows.values():

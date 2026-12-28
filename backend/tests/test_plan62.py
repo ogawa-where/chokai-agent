@@ -1,4 +1,4 @@
-"""計画62：順番の優先と早い出発。"""
+"""順番の優先と早い出発。"""
 import json
 from datetime import date
 from pathlib import Path

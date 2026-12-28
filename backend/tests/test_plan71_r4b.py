@@ -1,4 +1,4 @@
-"""第4周-B：出発地・受け入れ・種類・発話に基づく説明（ja/en）。"""
+"""出発地・受け入れ・種類・発話に基づく説明（ja/en）。"""
 import re
 from datetime import date
 

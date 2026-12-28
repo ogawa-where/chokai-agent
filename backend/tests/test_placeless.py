@@ -44,7 +44,7 @@ def test_placeless_questions_are_detected(data, text):
 @pytest.mark.parametrize("text", [
     "獅子ヶ鼻湿原のトイレはどこ？",        # 既知の場所
     "元滝の駐車場は何台？",                # 短い呼び方
-    "鳥海山にトイレはある？",              # 山（07編の山中トイレの表が答え）
+    "鳥海山にトイレはある？",              # 山
     "岩木山に犬を連れて行ける？",          # 範囲外でも場所は言っている
     "今度の土曜、犬と行けるところはある？",  # プランの相談
     "丸池様はなぜ青いの？",                # 設備・きまりの問いでない
@@ -72,7 +72,7 @@ def test_candidates_come_from_the_knowledge(data):
     toilets = candidate_places("トイレ", data)
     pets = candidate_places("ペット|犬", data)
     assert 1 <= len(toilets) <= 4 and 1 <= len(pets) <= 4
-    assert "獅子ヶ鼻湿原" in pets  # 15編・08編の「ペット禁止」
+    assert "獅子ヶ鼻湿原" in pets  # 「ペット禁止」
     assert "獅子ヶ鼻湿原" in toilets
     assert all("（" not in n and "(" not in n for n in toilets + pets)  # 短い名前
 
@@ -110,7 +110,7 @@ def test_placeless_hint_prefers_the_plan(data):
     assert h2 is not None and not h2.from_plan
 
 
-# --- chat_turn の配線 -----------------------------------------------------------
+# chat_turn の配線
 
 TOILET_SEARCH = {"tool_calls": [{"name": "search_knowledge", "id": "s1",
                                  "args": {"queries": ["獅子ヶ鼻湿原 トイレ"]}}]}
@@ -220,7 +220,7 @@ async def test_plan_state_turns_the_hint_to_the_plan_places(store_toilet, data):
     assert len(starts) == 1 and starts[0]["queries"] == [f"{p}のトイレ" for p in places]
 
 
-# --- 交通・予約の問い／ほぼ1か所の話の語（S010・S020・S023）-----------------------------
+# 交通・予約の問い／ほぼ1か所の話の語（S010・S020・S023）
 
 @pytest.mark.parametrize("text", [
     "乗合タクシーは何時までに予約すればいいですか",   # S010: 予約の締切
@@ -279,11 +279,11 @@ def test_term_site_needs_a_strong_share():
 
 
 def test_water_candidates_include_a_place_whose_section_talks_about_it(data):
-    """行に場所の名前が無くても、編の題の場所に数える（15編の「水場（飲料水）の有無」。S052）。"""
+    """行に場所の名前が無くても、編の題の場所に数える（「水場（飲料水）の有無」）。"""
     assert "獅子ヶ鼻湿原" in candidate_places("水場|給水|飲み水|飲料水", data)
 
 
-# --- 先の検索のあとの本文が空（S023・S052）---------------------------------------------
+# 先の検索のあとの本文が空（S023・S052）
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("first", [

@@ -1,4 +1,4 @@
-"""T5 日付の解釈・日の入り（docs/21 §9.1）。日の入りは09編 10.3 の表と±2分以内。"""
+"""日付の解釈・日の入り。日の入りは公表の表と±2分以内。"""
 from __future__ import annotations
 
 from datetime import date as Date
@@ -24,7 +24,7 @@ WED = Date(2026, 10, 14)  # 水曜
     ("tonight", "2026-10-18", "2026-10-18"),
     ("this Saturday", "2026-10-20", "2026-10-24"), ("on Saturday", "2026-10-20", "2026-10-24"), ("Saturday", "2026-10-20", "2026-10-24"),
 
-    ("this weekend", "2026-10-20", None), ("the weekend", "2026-10-20", None),  # 週末は土日どちらか聞く（2026-11-08）
+    ("this weekend", "2026-10-20", None), ("the weekend", "2026-10-20", None),  # 週末は土日どちらか聞く
     ("in 3 days", "2026-10-18", "2026-10-21"), ("Oct 25", "2026-10-18", "2026-10-25"),
     ("October 25", "2026-10-18", "2026-10-25"), ("Oct. 25th", "2026-10-18", "2026-10-25"),
     ("25 Oct", "2026-10-18", "2026-10-25"), ("10/25", "2026-10-18", "2026-10-25"),
@@ -45,7 +45,7 @@ WED = Date(2026, 10, 14)  # 水曜
     ("この土曜", WED, Date(2026, 10, 17)),
     ("今週の月曜", WED, Date(2026, 10, 19)),  # 過ぎていれば次の月曜
     ("再来週の水曜", WED, Date(2026, 10, 28)),
-    ("週末", WED, None),  # 週末は土日どちらか聞く（2026-11-08）
+    ("週末", WED, None),  # 週末は土日どちらか聞く
     ("10月18日", SUN, Date(2026, 10, 18)),
     ("１０月１８日", SUN, Date(2026, 10, 18)),
     ("10/18", SUN, Date(2026, 10, 18)),
@@ -67,7 +67,7 @@ def test_parse_date_text_unresolvable(text):
 
 
 @pytest.mark.parametrize("day,sunrise,sunset,dawn,dusk", [
-    # 09編 10.3（酒田）
+    # 酒田
     (Date(2026, 7, 15), "4:27", "19:06", "3:56", "19:37"),
     (Date(2026, 8, 15), "4:54", "18:36", "4:25", "19:04"),
     (Date(2026, 9, 15), "5:22", "17:50", "4:55", "18:16"),
@@ -98,7 +98,7 @@ def test_date_chips_are_unique_and_upcoming():
     assert [l for l, _ in sat] == ["今日", "明日", "今度の日曜"]
 
 
-# --- 月の語句（ライブ試験:「1月の第3土曜」が「今度の土曜」になった） ----------------
+# 月の語句（「1月の第3土曜」が「今度の土曜」になった）
 
 
 @pytest.mark.parametrize("text,expected", [
@@ -236,7 +236,7 @@ def test_fix_round_1_hyphenated_period():
     "too early", "a.m. 9", "9-5",
 ])
 def test_english_must_not_be_dates_or_times(text):
-    """数え名詞・通常の散文を日付や時刻にしない（設計書 2026-10-18 §2・§4.1・§4.2）。"""
+    """数え名詞・通常の散文を日付や時刻にしない。"""
     from app.usecases.planning.core.dates import find_date_phrases, parse_time_text
 
     assert find_date_phrases(text, SUN) == []
@@ -246,7 +246,7 @@ def test_english_must_not_be_dates_or_times(text):
 
 @pytest.mark.parametrize("text", ["25/10", "13/10", "2026-10-05", "25 Oct"])
 def test_final_review_numeric_datetime_markers(text):
-    """数値の日付表記にも未解決時の案内を用意する（設計書 2026-10-18 §4.6）。"""
+    """数値の日付表記にも未解決時の案内を用意する。"""
     from app.usecases.planning.core.dates import looks_like_datetime
 
     assert looks_like_datetime(text)
@@ -263,6 +263,6 @@ def test_round2_relative_days(text, offset):
 
 
 def test_plan52_approximate_time():
-    """計画52：逐語の時刻指定 around も既存の時刻解決器で読む。"""
+    """逐語の時刻指定 around も既存の時刻解決器で読む。"""
     from app.usecases.planning.core.dates import parse_time_text
     assert parse_time_text('around 10', sun_times(SUN)) == (600, None)

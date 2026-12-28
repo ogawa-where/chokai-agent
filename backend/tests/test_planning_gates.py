@@ -1,6 +1,6 @@
-"""T1 判定する規則ごとの正しさ（docs/21 §9.1）。GATE-VOL-2 は独立のテストを持つ（12編 3.2 の誤り対策）。
+"""判定する規則ごとの正しさ。GATE-VOL-2 は独立のテストを持つ。
 
-各テストは evaluate()（1件の判定）を直接呼ぶ。気象は作り物、現在時刻は固定。
+各テストは evaluate（1件の判定）を直接呼ぶ。気象は作り物、現在時刻は固定。
 """
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ def notice_ids(e) -> set[str]:
     return ids
 
 
-# --- ③ 火山 -----------------------------------------------------------------
+# 火山
 
 AUG = Date(2027, 8, 20)
 OCT = Date(2026, 10, 14)
@@ -72,7 +72,7 @@ def test_volcano_unknown_adds_check_on_mountain_only():
     assert "PLAN-VOL-UNKNOWN" not in notice_ids(ev("ACT-0214", AUG, unknown()))
 
 
-# --- ④ 気象 -----------------------------------------------------------------
+# 気象
 
 
 def _today(day: Date) -> datetime:
@@ -167,7 +167,7 @@ def test_gate_snow_5_and_7():
     assert blocked_by(ev("ACT-0205", Date(2027, 1, 16))) == "GATE-SNOW-7"
 
 
-# --- ④ クマ -----------------------------------------------------------------
+# クマ
 
 
 def test_gate_bear_1_entry_ban_from_notices():
@@ -195,7 +195,7 @@ def test_gate_bear_2_by_month_and_bear_3_in_warning_period():
     assert "GATE-BEAR-3" not in notice_ids(ev("ACT-0214", Date(2026, 10, 18), data=dw))  # 山形県は対象外
 
 
-# --- ⑤ 道路・航路・施設 --------------------------------------------------------
+# 道路・航路・施設
 
 
 def test_gate_road_1_blueline_winter_closure():
@@ -222,7 +222,7 @@ def test_gate_fac_1_suspended_and_fac_2_raptor_center():
     assert blocked_by(ev("ACT-0809", Date(2027, 1, 16))) is None
 
 
-# --- ⑥ 期間・休業日・時刻 -----------------------------------------------------
+# 期間・休業日・時刻
 
 
 def test_season_typical_boundary_is_excluded_with_text():
@@ -237,7 +237,7 @@ def test_season_typical_boundary_is_excluded_with_text():
 
 
 def test_season_typical_edge_is_ten_days():
-    """境目の幅は10日（§4.4。09編の年度の値と例年の値のずれは遅れる側で最大7日、旬の表記の幅10日を覆う）。"""
+    """境目の幅は10日。"""
     from app.usecases.planning.core.gates import TYPICAL_EDGE_DAYS
 
     assert TYPICAL_EDGE_DAYS == 10
@@ -255,7 +255,7 @@ def test_season_typical_edge_is_ten_days():
 def test_season_dated_window_overrides_typical_and_unknown_year():
     a = D.activities["ACT-0605"]  # 2026 年の実績 4/24〜11/3 があれば例年の境目は見ない
     assert season_check(a, Date(2026, 10, 30))[0] == "ok"
-    a = D.activities["ACT-0501"]  # スキー場: 2025-26 の実績と 2026-27 の予定（2026-12-18〜2027-03-22）
+    a = D.activities["ACT-0501"]  # スキー場: 2025-26 の実績と 2026-27 の予定
     assert season_check(a, Date(2027, 1, 16))[0] == "ok"
     assert season_check(a, Date(2026, 12, 10))[0] == "out"  # 2026-27 の営業開始前
     assert season_check(a, Date(2028, 1, 15))[0] == "unknown"  # 2027-28 は未公表
@@ -302,7 +302,7 @@ def test_gate_day_3_summit_daytrip_and_day_5_entry_deadline():
     assert list(e.placements) == [(0, 1)]  # 獅子ヶ鼻湿原は午前だけ（14時入山・16時下山）
 
 
-# --- ⑦ 予約・定員 -------------------------------------------------------------
+# 予約・定員
 
 
 def test_gate_lead_1_cutoff_boundary():
@@ -328,7 +328,7 @@ def test_gate_cap_1_and_solo_4():
     assert blocked_by(ev("ACT-0302", sunday, party_size=3)) is None
 
 
-# --- ⑧ 参加者 -----------------------------------------------------------------
+# 参加者
 
 
 def test_age_gates():
@@ -357,7 +357,7 @@ def test_solo_gates():
 def test_mobility_gates():
     day = Date(2026, 10, 18)
     assert blocked_by(ev("ACT-0205", day, wheelchair=True)) == "GATE-MOBILITY-1"
-    # 屋外で車椅子の可否が不明なものは除外（§13.5。12編の WARN からの逸脱）。屋内は注意のまま
+    # 屋外で車椅子の可否が不明なものは除外。屋内は注意のまま
     assert blocked_by(ev("ACT-0106", day, wheelchair=True)) == "PLAN-WHEELCHAIR-UNKNOWN"
     e = ev("ACT-0809", day, wheelchair=True)
     assert e.block is None and "GATE-MOBILITY-2" in notice_ids(e)
@@ -378,7 +378,7 @@ def test_effort_caps_and_steep():
     assert evaluate(D.activities["ACT-0205"], ctx, rain_mode=False).block.rule.id == "PLAN-STEEP"
 
 
-# --- ⑧ 車なし（§4.6） ---------------------------------------------------------
+# 車なし
 
 
 def test_no_car_shared_taxi_rules():
@@ -399,7 +399,7 @@ def test_no_car_shared_taxi_rules():
 def test_no_car_without_any_means_is_excluded():
     # 桑ノ木台（シャトル期間外・林道は一般車も不可）、飛島（航路は運航状況が未確認）
     assert blocked_by(ev("ACT-0406", Date(2027, 8, 10), has_car=False, effort="hard")) == "PLAN-NOCAR"
-    # 飛島は車の有無に関係なく航路で判定する（§13.5）: 10月は FERRY-2、9月は運航を確認できない
+    # 飛島は車の有無に関係なく航路で判定する: 10月は FERRY-2、9月は運航を確認できない
     assert blocked_by(ev("ACT-0602", Date(2026, 10, 18), has_car=False)) == "GATE-FERRY-2"
     assert blocked_by(ev("ACT-0602", Date(2026, 9, 10), has_car=False)) == "PLAN-FERRY-UNCONFIRMED"
 
@@ -411,7 +411,7 @@ def test_no_car_train_walk_access():
 
 def test_taxi_note_carries_fare_from_additional_costs():
     e = ev("ACT-0205", Date(2026, 10, 18), has_car=False, party_size=1)
-    assert "2,200円" in e.access[0].why  # 2026-08-01 改定後の運賃（10編 5.4。eval/stage2/data_audit.md）
+    assert "2,200円" in e.access[0].why  # 2026-08-01 改定後の運賃
 
 
 def test_participant_conditional_rules_attach_only_when_relevant():
@@ -420,7 +420,7 @@ def test_participant_conditional_rules_attach_only_when_relevant():
     assert "GATE-SOLO-5" in notice_ids(ev("ACT-0205", day, party_size=1))
 
 
-# --- 年をまたぐ日付つきの窓（スキー 2026-12-18〜2027-03-22）は開始の年のシーズン -----------------
+# 年をまたぐ日付つきの窓（スキー 2026-12-18〜2027-03-22）は開始の年のシーズン
 
 
 def test_cross_year_window_belongs_to_its_start_season():

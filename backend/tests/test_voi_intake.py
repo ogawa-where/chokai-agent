@@ -135,7 +135,7 @@ def test_chat_premise_before_snapshot_and_events():
 
 
 def test_car_only_default_and_winter_solo_gate():
-    # 計画37：長い日は空き時間の少ない組を先にするので、1/15 の既定（スキー場 9〜15時＋自由時間）は3件の組に変わった。
+    # 長い日は空き時間の少ない組を先にするので、1/15 の既定（スキー場 9〜15時＋自由時間）は3件の組に変わった。
     # 同じ形（車でしか行けないスキー場だけの日）の 12/31 で確かめる
     st = initial(date(2026,12,31))
     weather = fair(date(2026,12,31))

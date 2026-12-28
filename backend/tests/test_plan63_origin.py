@@ -1,4 +1,4 @@
-"""計画63：聞き取りの近道でも出発地を落とさない。"""
+"""聞き取りの近道でも出発地を落とさない。"""
 from datetime import datetime
 
 import pytest

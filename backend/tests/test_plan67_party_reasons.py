@@ -1,4 +1,4 @@
-"""計画67：子どもの同行と人数を分け、名指しを外す根拠を返す。"""
+"""子どもの同行と人数を分け、名指しを外す根拠を返す。"""
 from datetime import date, datetime
 from types import SimpleNamespace
 

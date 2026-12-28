@@ -1,4 +1,4 @@
-"""Live QA round 3 regressions."""
+"""Regressions found in live QA."""
 import asyncio
 from datetime import date, datetime
 

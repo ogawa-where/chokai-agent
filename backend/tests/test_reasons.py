@@ -1,4 +1,4 @@
-"""Plan 15: deterministic preference reasons and grounded evidence, both languages."""
+"""Deterministic preference reasons and grounded evidence, both languages."""
 from dataclasses import replace
 from datetime import date
 
