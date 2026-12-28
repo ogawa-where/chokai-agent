@@ -28,7 +28,7 @@ def test_annotated_phrases(item):
     got = {(v, p) for p, vs in [('like', likes), ('dislike', dislikes)] for v in vs}
     gold = {tuple(x) for x in item['gold']['values']}
     optional = {tuple(x) for x in item.get('optional', {}).get('values', [])}
-    # 計画31 owns the literal pace wish, deliberately excluded by value_mentions.
+    # The literal pace wish is deliberately excluded from value_mentions.
     if item['id'] == 'V003':
         gold.remove(('move', 'like'))
     assert gold <= got <= gold | optional
@@ -104,7 +104,7 @@ def test_unrecognized_or_dislike_only_does_not_skip_question(text):
     'Views for two adults', 'Views with my parents', 'Views with children',
     'Views, no car', 'Views with a pet', 'Views with a wheelchair',
     'Views; what are the opening hours?', 'Views at 10', 'Surprise me tomorrow',
-    '景色' * 81,  # 計画35：「のんびり、由来を知りたい」は価値の答え（知りたい は問いではない）として近道へ
+    '景色' * 81,  # 「のんびり、由来を知りたい」は価値の答え（知りたい は問いではない）として近道へ
 ])
 @pytest.mark.asyncio
 async def test_mixed_value_answer_reaches_llm_path(monkeypatch, text):
@@ -146,7 +146,7 @@ def test_topics_require_values_answer_context(text, noun, value):
     assert value_mentions(text) == ([], [])
     assert value_mentions(noun, broad=True) == ([value], [])
     action = pending_values_action(PlanTurn(plan_payload=chat(), user_text=noun))
-    assert action is not None and action.value == value  # 計画35：自転車 の「車」は車の条件ではない
+    assert action is not None and action.value == value  # 自転車 の「車」は車の条件ではない
 
 
 @pytest.mark.parametrize('broad', [False, True])

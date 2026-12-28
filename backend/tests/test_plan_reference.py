@@ -1,4 +1,4 @@
-"""「この温泉は何時まで？」のように種類の語でプランの中の体験を指す質問（B-3）。"""
+"""「この温泉は何時まで？」のように種類の語でプランの中の体験を指す質問。"""
 import pytest
 from chat_fakes import ScriptedChatModel
 from edit5_support import shown_plan, turn_for

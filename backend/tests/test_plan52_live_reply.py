@@ -1,4 +1,4 @@
-"""計画52 task6：実機で見えた返答の形を純粋な計画で再現する。"""
+"""返答の形を純粋な計画で再現する。"""
 import re
 from datetime import date
 from time import perf_counter

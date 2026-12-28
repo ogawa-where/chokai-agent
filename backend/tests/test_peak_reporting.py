@@ -1,4 +1,4 @@
-"""計画58-C：会話545。見ごろを選んだ結果を場所とともに伝える。"""
+"""会話545。見ごろを選んだ結果を場所とともに伝える。"""
 from datetime import date, datetime
 
 import pytest
@@ -72,7 +72,7 @@ def test_no_peak_explains_time_constraints(monkeypatch, lang):
             return ['見ごろの行程は時間が足りない']
         return original(plan, ctx)
     monkeypatch.setattr(engine, 'verify_plan', reject_peak)
-    monkeypatch.setattr(verify, 'verify_plan', reject_peak)  # assemble_day（旧 engine._assemble）が使う側
+    monkeypatch.setattr(verify, 'verify_plan', reject_peak)  # assemble_dayが使う側
     p = engine.plan(st, NOW, fair(DAY), data=D, lang=lang)
     assert not signature(p, D)
     sentence = next(d.text for d in p.decisions if d.key == 'peak')
@@ -178,7 +178,7 @@ def test_chat_reply_announces_changed_peak_without_repeating(lang):
 
 
 def test_peak_sentence_names_each_activity_under_one_season():
-    """計画58 の再現：サケの遡上の見学（salmon_run・autumn_leaves）を「紅葉の見ごろは…」にも並べない。"""
+    """サケの遡上の見学（salmon_run・autumn_leaves）を「紅葉の見ごろは…」にも並べない。"""
     from datetime import date
     from types import SimpleNamespace
 
@@ -202,7 +202,7 @@ def test_peak_sentence_names_each_activity_under_one_season():
 
 @pytest.mark.parametrize("lang", ["ja", "en"])
 def test_named_reason_not_repeated_by_focus_note(lang):
-    """計画58 実機（11/1、竜ヶ原湿原は期間外）：「「竜ヶ原…」は入れていません。…」のあとに
+    """竜ヶ原湿原が期間外のとき：「「竜ヶ原…」は入れていません。…」のあとに
     「…はこの日は組めないため、ほかの体験で組みました」を重ねない。"""
     from datetime import date, datetime
 
@@ -222,7 +222,7 @@ def test_named_reason_not_repeated_by_focus_note(lang):
     p = plan(st, datetime(2026, 10, 30, 10, tzinfo=JST), fair(day), data=data, lang=lang)
     assert p.status == "ok"
     title = data.activities["ACT-0407"].name(lang)
-    # 実機（遊佐で組んだ日）と同じく、除外の欄にも竜ヶ原湿原が入った形にする（欄は5件までなので組む地域で変わる）
+    # 遊佐で組んだ日と同じく、除外の欄にも竜ヶ原湿原が入った形にする（欄は5件までなので組む地域で変わる）
     from app.schemas.plan import Excluded
     reason = p.excluded[0].reason.model_copy(update={"text": "この日は、体験の期間の外です" if lang == "ja" else "Outside its season", "rule_id": "PLAN-SEASON"})
     p = p.model_copy(update={"excluded": [Excluded(activity_id="ACT-0407", title=title, reason=reason), *p.excluded[:4]],

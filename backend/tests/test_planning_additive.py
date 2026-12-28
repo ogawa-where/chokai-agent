@@ -1,4 +1,4 @@
-"""好みを足すのは「足し算」（Stage 2 の確認で見つかった誤り）。
+"""好みを足すのは「足し算」。
 
 「もう少しお寺や神社も入れて」で、それまでの湿原の体験が全部入れ替わった。好みの関心が2つ以上あるときは、
 件数より先に「好みの種類がいくつ入っているか」（assemble.pref_coverage）で比べる。
@@ -104,7 +104,7 @@ def test_note_when_liked_tags_cannot_be_combined():
     assert both or any("一緒に組める体験がありませんでした" in n for n in (d.text for d in p.decisions))
 
 
-# --- 「◯◯を中心に」のチップ（好みを同じ地域で一緒に組めない日） ---
+# 「◯◯を中心に」のチップ（好みを同じ地域で一緒に組めない日）
 
 
 def _uncombinable(tags, d=None):

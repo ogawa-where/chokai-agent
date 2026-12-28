@@ -1,4 +1,4 @@
-"""D1b（docs/21 §13.x）: 1枠に2件・今日の計画（過ぎた枠・day_over）。"""
+"""1枠に2件・今日の計画（過ぎた枠・day_over）。"""
 from __future__ import annotations
 
 from datetime import date as Date
@@ -33,7 +33,7 @@ def _pairs(p):
     return [(a, b) for a, b in zip(acts, acts[1:]) if a.slot == b.slot]
 
 
-# --- 1枠に2件 ------------------------------------------------------------------
+# 1枠に2件
 
 
 def test_sample_day_has_a_pair_with_flat_backward_compatible_shape():
@@ -106,7 +106,7 @@ def test_pin_keeps_slot_with_pairs():
 
 
 
-# --- 今日の計画 ------------------------------------------------------------------
+# 今日の計画
 
 
 TODAY = Date(2026, 10, 11)
@@ -148,7 +148,7 @@ def test_today_after_day_end_is_day_over_with_chips_from_tomorrow():
     c = p.date_chips[0]
     p2 = plan(p.plan_state, now, fair(c.date, now=now),
               PlanAction(kind="set_condition", key="visit_date", value=c.date.isoformat()))
-    assert p2.status == "need_time"  # 明日で出発が未定なら、時刻を聞いてから組む（§5.2）
+    assert p2.status == "need_time"  # 明日で出発が未定なら、時刻を聞いてから組む
     p3 = plan(p2.plan_state, now, fair(c.date, now=now), PlanAction(kind="chip", chip_id="time:780"))
     assert p3.status == "ok" and p3.slots
 

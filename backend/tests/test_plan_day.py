@@ -1,4 +1,4 @@
-"""plan_day（21編 §6.5・§7.3）: evidence の照合・日付・関心の検査・要約の大きさ。LLM は使わない。"""
+"""plan_day: evidence の照合・日付・関心の検査・要約の大きさ。LLM は使わない。"""
 from __future__ import annotations
 
 import asyncio
@@ -19,7 +19,7 @@ from app.usecases.planning.write.plan_summary import SUMMARY_MAX_CHARS, plan_blo
 from app.usecases.tools import ToolContext, plan_day, use_tool_context
 from tests.planning_fakes import NOW, fair, state
 
-TODAY = NOW.date()  # 2026-10-11（日）
+TODAY = NOW.date()  # 日曜
 DAY = date(2026, 10, 18)
 
 
@@ -32,7 +32,7 @@ def args(**kw) -> PlanDayArgs:
     return PlanDayArgs.model_validate(kw)
 
 
-# --- evidence の照合 ----------------------------------------------------------
+# evidence の照合
 
 
 def test_evidence_is_normalized_for_width_and_spaces():
@@ -70,9 +70,9 @@ def test_at_most_two_interest_changes(data):
     ])
     out = apply_args(a, state(DAY), msg, TODAY, data)
     assert set(out.state.interests) == {"faith_history", "water"}
-    # 「〜が好き」と明示しているので確定にし、本人の言葉を残す（計画15。以前は inferred）
+    # 「〜が好き」と明示しているので確定にし、本人の言葉を残す
     assert all(i.status == "confirmed" and i.evidence == msg for i in out.state.interests.values())
-    # 強い提案は w=W_STRONG（E3 で 0.5）、好き v=+2
+    # 強い提案は w=W_STRONG、好き v=+2
     assert out.state.interests["water"].n == 0.5 and out.state.interests["water"].mean == 2.0
 
 
@@ -88,7 +88,7 @@ def test_confirmed_interest_is_not_reversed_but_becomes_a_chip(data):
 
 
 def test_llm_avoid_becomes_a_chip(data):
-    """LLM の苦手の指定は適用せず、確かめるチップにする（E1' の適合率 0.64）。"""
+    """LLM の苦手の指定は適用せず、確かめるチップにする。"""
     a = args(avoid=[{"tag": "mountain", "evidence": "山登りはしない"}])
     out = apply_args(a, state(DAY), "山登りはしないです", TODAY, data)
     assert "mountain" not in out.state.interests or not out.state.interests["mountain"].avoid
@@ -96,7 +96,7 @@ def test_llm_avoid_becomes_a_chip(data):
 
 
 def test_lack_of_car_is_not_a_dislike(data):
-    """「車がない」は事実で、ドライブ・自転車が嫌いという表明ではない（実際に起きた誤り）。"""
+    """「車がない」は事実で、ドライブ・自転車が嫌いという表明ではない。"""
     a = args(avoid=[{"tag": "drive_cycle", "evidence": "車がない"}],
              interest_changes=[{"tag": "drive_cycle", "direction": "dislike", "strength": "strong",
                                 "evidence": "車がない"}])
@@ -114,7 +114,7 @@ def test_dislike_with_negative_cue_becomes_a_chip(data):
 
 
 def test_area_hint_ignored_and_weather_mode_rain_only(data):
-    """地域の指定は LLM の経路から外す。天気は根拠つきの「雨」だけ受ける（E1'）。"""
+    """地域の指定は LLM の経路から外す。天気は根拠つきの「雨」だけ受ける。"""
     a = args(area_hint={"value": "tobishima", "evidence": "飛島"},
              weather_mode={"value": "rain", "evidence": "雨でも"})
     out = apply_args(a, state(DAY), "飛島に行きたい", TODAY, data)
@@ -135,7 +135,7 @@ def test_pet_left_at_home_is_not_a_pet(data):
     assert safety_mentions("犬を連れて行きたい")["pets"][0] is True
 
 
-# --- 日付 -------------------------------------------------------------------
+# 日付
 
 
 def test_date_is_resolved_by_code_not_by_the_llm():
@@ -159,7 +159,7 @@ def test_unresolved_date_without_state_gives_need_date():
 
 def test_existing_date_in_state_is_kept_when_the_message_has_none(data):
     st = state(DAY)
-    # 表示中のプラン（保存済み snapshot の payload）があるので「◯◯にしました」を出す（§4.3）
+    # 表示中のプラン（保存済み snapshot の payload）があるので「◯◯にしました」を出す
     turn = PlanTurn(plan_state=st, plan_payload=plan(st, NOW, fair(DAY), data=data), user_text="もっと楽にして",
                     now=NOW, weather=fair(DAY))
     p = asyncio.run(run_plan_day(args(effort={"value": "easy", "evidence": "もっと楽に"}), turn))
@@ -168,7 +168,7 @@ def test_existing_date_in_state_is_kept_when_the_message_has_none(data):
     assert p.change_note and "らく" in p.change_note
 
 
-# --- ツールと要約 ------------------------------------------------------------
+# ツールと要約
 
 
 def test_tool_stores_payload_and_returns_a_short_summary():
@@ -201,7 +201,7 @@ def test_tool_schema_is_compact():
     from langchain_core.utils.function_calling import convert_to_openai_tool
 
     schema = json.dumps(convert_to_openai_tool(plan_day), ensure_ascii=False)
-    assert len(schema) < 3200  # 文脈の予算（21編 §7.3）。増やすなら settings の予算も見直す
+    assert len(schema) < 3200  # 文脈の予算。増やすなら settings の予算も見直す
     for tag in ("mountain", "wetland_forest", "water", "faith_history", "food", "onsen", "snow", "drive_cycle"):
         assert tag in schema
 
@@ -246,7 +246,7 @@ def test_vague_child_evidence_marks_youngest_as_inferred(data):
     assert out.state.conditions.youngest.status == "confirmed"
 
 
-# --- ライブ試験後の修正 ------------------------------------------------------------
+# 日付・地域の取りこぼし
 
 
 def test_month_weekday_is_not_replaced_by_the_weekday_inside_it():
@@ -295,7 +295,7 @@ def test_negations_and_near_misses_do_not_raise_conditions(data, msg):
 
 
 def test_child_with_one_adult_keeps_the_party_and_infers_the_child(data):
-    """「子どもを一人で連れて」：「一人で」で人数を 1 にしない。子どもの語は年齢未確定の子ども（推定）にする（2026-10-21）。"""
+    """「子どもを一人で連れて」：「一人で」で人数を 1 にしない。子どもの語は年齢未確定の子ども（推定）にする。"""
     from app.schemas.plan import PlanState
     c = apply_args(PlanDayArgs(), PlanState(), "子どもを一人で連れて", TODAY, data, now_minutes=600).state.conditions
     assert c.party_size.value == 2
@@ -317,7 +317,7 @@ def test_confirmed_safety_condition_is_not_lowered_without_explicit_negation(dat
 
 
 def test_pet_mention_keeps_pet_prohibited_places_out_of_the_plan():
-    """ライブ試験: 犬連れの発話で、ペット不可の場所がプランに入った（LLM が pets を埋めなかった）。"""
+    """犬連れの発話で、ペット不可の場所がプランに入った（LLM が pets を埋めなかった）。"""
     d = date(2026, 10, 18)
     turn = PlanTurn(user_text="今度の日曜、犬を連れて獅子ヶ鼻湿原に行きたい", now=NOW, weather=fair(d))
     p = asyncio.run(run_plan_day(args(date_text="今度の日曜"), turn))
@@ -336,7 +336,7 @@ def test_pet_mention_keeps_pet_prohibited_places_out_of_the_plan():
 
 
 def test_area_from_place_names(data):
-    """地域は LLM でなく発話の地名で決める（E1' で LLM の地域の指定は適合率 0.60）。"""
+    """地域は LLM でなく発話の地名で決める。"""
     from app.usecases.planning.read.area_mentions import area_mention
 
     assert area_mention("10月20日に飛島へ日帰りで行きたい", data) == "tobishima"
@@ -388,7 +388,7 @@ def test_area_mention_phrasings(data, text, area):
     assert area_mention(text, data) == area
 
 
-# --- 出発・終了の語句（計画 2026-10-17-04 Task 2）-------------------------------
+# 出発・終了の語句
 
 
 def test_start_text_afternoon_sets_confirmed_start(data):
@@ -494,7 +494,7 @@ def test_too_late_start_keeps_the_earlier_confirmed_start(data):
     assert TOO_LATE_NOTE in p.notes and TOO_LATE_NOTE in plan_answer_text(p, turn.user_text, data)
 
 
-# --- 英語の質問・別の日の合図（設計書 2026-10-18 §4.3–4.4） ------------------------------
+# 英語の質問・別の日の合図
 
 
 @pytest.mark.parametrize("msg", [
@@ -555,7 +555,7 @@ def test_english_asks_about_shown_plan(msg, expected):
     ("Is it open tomorrow, ok?", False), ("Will it rain rather than snow tomorrow?", False),
 ])
 def test_english_proposes_date(msg, expected):
-    """英語の日付の提案の合図と、日付の語句だけの発話（設計書 2026-10-18 §4.4）。天気の問いは提案ではない。"""
+    """英語の日付の提案の合図と、日付の語句だけの発話。天気の問いは提案ではない。"""
     from app.usecases.planning.read.date_proposals import proposes_date
 
     assert proposes_date(msg, TODAY) is expected
@@ -570,7 +570,7 @@ UNPARSED_JA = "日付や時刻の語句を読み取れませんでした。日�
     ('２月３０日に行きたい', 'ja', UNPARSED_JA),
 ])
 def test_unparsed_datetime_without_shown_plan(data, text, lang, hint):
-    """未解決の語句は既存の答えに一行足す（設計書 2026-10-18 §4.6）。"""
+    """未解決の語句は既存の答えに一行足す。"""
     from app.usecases.planning.write.answer_text import plan_answer_text
 
     turn = PlanTurn(user_text=text, now=NOW, weather=fair(DAY), lang=lang)
@@ -620,9 +620,9 @@ def test_unparsed_datetime_need_time(data, text, has_hint, start):
     {'end_text': '4 pm'}, {'start_text': '2 pm', 'end_text': '4 pm'},
 ])
 def test_bare_number_answer_ignores_llm_start_text(data, lang, status, time_args):
-    """聞き返しへの裸の数字の答えに LLM が時刻を補っても採らない（設計書 2026-10-18 §4.2・§4.6）。
+    """聞き返しへの裸の数字の答えに LLM が時刻を補っても採らない。
 
-    実機（計画7 Task 6）で、need_time への "2" に LLM が start_text を入れ、14:00 で組んでいた。
+    実機で、need_time への "2" に LLM が start_text を入れ、14:00 で組んでいた。
     """
     from app.usecases.planning.write.answer_text import plan_answer_text
 
@@ -651,7 +651,7 @@ def test_unparsed_datetime_shown_ok_does_not_read_text(data, text):
     p = asyncio.run(run_plan_day(args(), turn))
     assert UNPARSED_EN not in p.notes
     assert turn.question is text.startswith('What')
-    # 計画52：明示の帰着時刻は、表示中のプランへの直しとして読む。
+    # 明示の帰着時刻は、表示中のプランへの直しとして読む。
     if text.startswith("We'll"):
         assert p.plan_state.conditions.end_time.value == 16 * 60
         assert p.edit_result['changed']
@@ -710,7 +710,7 @@ def test_unparsed_datetime_bare_number_only_while_asking(text, status, expected)
 
 @pytest.mark.parametrize('text', ['25/10', '13/10'])
 def test_final_review_unresolved_numeric_date_keeps_asking(data, text):
-    """解けない月日で既定の9時に進まない（設計書 2026-10-18 §4.6）。"""
+    """解けない月日で既定の9時に進まない。"""
     shown = plan(state(date(2026, 10, 12)), NOW, fair(TODAY), data=data, lang='en')
     turn = PlanTurn(plan_state=shown.plan_state, plan_payload=shown, user_text=text,
                     now=NOW, weather=fair(TODAY), lang='en')
@@ -722,7 +722,7 @@ def test_final_review_unresolved_numeric_date_keeps_asking(data, text):
 @pytest.mark.parametrize('lang,hint', [('en', UNPARSED_EN), ('ja', UNPARSED_JA)])
 @pytest.mark.parametrize('warnings', [[], ['warning']])
 def test_final_review_need_time_notes_order(data, monkeypatch, lang, hint, warnings):
-    """警告・問い・ヒントの順を守る（設計書 2026-10-18 §4.6）。"""
+    """警告・問い・ヒントの順を守る。"""
 
     original = apply_args
 
@@ -753,11 +753,11 @@ def test_final_review_need_time_notes_order(data, monkeypatch, lang, hint, warni
     ('5 years old', {'youngest': 'preschool'}),
     ("I'm travelling alone", {'party_size': 1}),
     ('alone with my mother', {}),
-    # 21編 §17.3：アクセシビリティの質問も車椅子の条件を示すものとして扱う。
+    # アクセシビリティの質問も車椅子の条件を示すものとして扱う。
     ('Is the trail wheelchair accessible?', {'wheelchair': True}),
 ])
 def test_round1_safety_word_parity(data, text, expected):
-    """21編 §17.3・英語設計 §4：安全条件は空の LLM 引数でも語から決める。"""
+    """安全条件は空の LLM 引数でも語から決める。"""
     from app.usecases.planning.read.condition_mentions import safety_mentions
     assert {k: v[0] for k, v in safety_mentions(text).items()} == expected
     out = apply_args(args(), state(DAY), text, TODAY, data)
@@ -770,13 +770,13 @@ def test_round1_safety_word_parity(data, text, expected):
     ('日曜にして', False), ('日曜も晴れる？', False),
 ])
 def test_round1_additional_day(text, expected):
-    """21編 §21.4：曜日・週も追加の合図にし、質問は優先する。"""
+    """曜日・週も追加の合図にし、質問は優先する。"""
     from app.usecases.planning.read.request_kind import wants_another_plan
     assert wants_another_plan(text, date_changed=True) is expected
 
 
 def test_round1_fact_question_keeps_shown_payload(data):
-    """21編 §21.4：変更のない事実質問は plan イベント用の payload を積まない。"""
+    """変更のない事実質問は plan イベント用の payload を積まない。"""
     st = state(DAY)
     shown = plan(st, NOW, fair(DAY), data=data)
     turn = PlanTurn(plan_state=st, plan_payload=shown, user_text='丸池様の水はなぜ青いの？',
@@ -844,7 +844,7 @@ def test_round2_hint_does_not_restart_time_question(data):
                                   'album', 'show', 'performance', 'climb', 'climber', 'climbing')],
 ])
 def test_review_safety_compounds(data, text):
-    """対話試験 2026-10-19：観光対象を確認済みの同行条件にしない。"""
+    """観光対象を確認済みの同行条件にしない。"""
     from app.usecases.planning.read.condition_mentions import safety_mentions
     assert safety_mentions(text) == {}
     previous = state(DAY, party_size=3, pets=False)
@@ -865,7 +865,7 @@ def test_review_solo_safety_positive(text):
     ('Can we stay overnight?', 'en', EN_DAY_TRIP),
 ])
 def test_review_question_keeps_day_trip_hint(data, text, lang, hint):
-    """対話試験 2026-10-19：表示済みプランへの質問でも説明を保持する。"""
+    """表示済みプランへの質問でも説明を保持する。"""
     st = state(DAY)
     shown = plan(st, NOW, fair(DAY), data=data, lang=lang)
     turn = PlanTurn(plan_state=st, plan_payload=shown, user_text=text,
@@ -883,14 +883,14 @@ def test_review_question_keeps_day_trip_hint(data, text, lang, hint):
     ('Less food please', 'en', 'food', 'avoid'),
 ])
 def test_explicit_preference_without_llm_matches_chip(data, text, lang, tag, direction):
-    """対話試験 2026-10-19 追加ラウンド：空引数でも明示の好みはチップと同じ。"""
+    """空引数でも明示の好みはチップと同じ。"""
     from app.schemas.plan import PlanAction
     from app.usecases.planning.apply.preferences import apply_action
     st = state(DAY)
     out = apply_args(args(), st, text, TODAY, data, lang=lang)
     chip = apply_action(st, PlanAction(kind='chip', chip_id=f"{'more' if direction == 'like' else 'avoid'}:{tag}"),
                         today=TODAY, data=data, current_area=None, current_slots={}, lang=lang)
-    # Plan 15: spoken preferences retain evidence; chips have no spoken words.
+    # spoken preferences retain evidence; chips have no spoken words.
     assert {k: v.model_dump(exclude={"evidence"}) for k, v in out.state.interests.items()} == {
         k: v.model_dump(exclude={"evidence"}) for k, v in chip.state.interests.items()}
     assert out.state.interests[tag].evidence == (text if direction == 'like' else None)
@@ -915,7 +915,7 @@ def test_explicit_preference_does_not_double_llm_observation(data):
     a = args(interest_changes=[dict(tag='faith_history', direction='like', strength='strong', evidence='歴史')])
     out = apply_args(a, state(DAY), 'もっと歴史のある所がいい', TODAY, data)
     assert out.state.interests['faith_history'].n == 0.5  # 観測は 1 回
-    # 明示の好みの語があるので確定にし、本人の言葉を残す（計画15。以前は inferred のまま）
+    # 明示の好みの語があるので確定にし、本人の言葉を残す
     assert out.state.interests['faith_history'].status == 'confirmed'
     assert out.state.interests['faith_history'].evidence == 'もっと歴史のある所がいい'
     assert len(out.notes) == 1
@@ -941,12 +941,12 @@ def test_explicit_preference_ignores_words_only_in_shown_activity_name(data):
     ('温泉にして。静かな所がいい。', False),
 ])
 def test_question_clause_after_request(text, expected):
-    """対話試験 2026-10-19 追加ラウンド：単節の疑問形要望は別節に数えない。"""
+    """単節の疑問形要望は別節に数えない。"""
     from app.usecases.planning.read.request_kind import has_question_clause_after_request
     assert has_question_clause_after_request(text) is expected
 
 
-# --- 車の有無と「午前から」を発話の語から拾う（実機 2026-10-21） ----------------------------
+# 車の有無と「午前から」を発話の語から拾う
 
 @pytest.mark.parametrize("text,value", [
     ("来週の土曜、雨でも子どもと滝を見たい。車あり", True),

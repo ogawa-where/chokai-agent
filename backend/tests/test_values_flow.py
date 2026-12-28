@@ -48,7 +48,7 @@ def test_first_values_question_and_tap_cards(lang):
     assert p.plan_state.model_dump() == before
     assert cards.status == 'need_experience' and cards.question.kind == 'experience'
     assert cards.question.text.startswith('景色と、のんびりを大事にしますね。' if lang == 'ja' else "I'll keep the scenery and taking it easy at the heart of the day.")
-    # 確認の1文のあとで価値を繰り返さない（計画32 の実機）
+    # 確認の1文のあとで価値を繰り返さない
     assert cards.question.text.count('のんびり' if lang == 'ja' else 'taking it easy') == 1
     reasons = [o.reason for o in cards.question.options if o.activity_id]
     for value in ('view', 'rest'):
@@ -73,7 +73,7 @@ def test_typed_values_and_first_utterance_ack():
     assert p.status == 'need_experience'
     p = chat('のんびり温泉に行きたい')
     assert p.plan_state.chosen_values == ['rest'] and 'values' in p.plan_state.asked
-    # 計画61 B2-3：利用者の語（温泉）と価値を1文で受ける。
+    # 利用者の語（温泉）と価値を1文で受ける。
     assert p.status == 'need_date' and p.notes[0].startswith('温泉、のんびりを大事にしますね。')
 
 
@@ -184,7 +184,7 @@ def test_values_argument_reaches_tool():
 
 
 @pytest.mark.parametrize('text,likes,dislikes', [
-    ('のんびりはしたくないです', [], ['rest']),          # 「は」を挟んだ打ち消し（計画32 の抽出の例 V006）
+    ('のんびりはしたくないです', [], ['rest']),          # 「は」を挟んだ打ち消し
     ('地元の友だちと4人で行きます', [], []),             # 「地元の」だけでは土地の暮らしにしない（V009）
     ('地元の食や祭りにふれたい', ['local'], []),
 ])
@@ -194,11 +194,11 @@ def test_value_mentions_negation_and_local(text, likes, dislikes):
 
 
 def test_values_question_keeps_hints_and_omakase_is_not_a_value():
-    # 読み取れない日付の語句があれば、先に日付を聞き直す（価値は条件の前に安全網で聞く。対話の台本 L2-JA-DATE-005）
+    # 読み取れない日付の語句があれば、先に日付を聞き直す（価値は条件の前に安全網で聞く）
     p = chat('2月30日に行きたい')
     assert p.status == 'need_date' and '読み取れ' in ' '.join(p.notes)
     assert 'values' not in p.plan_state.asked and 'experience' in p.plan_state.asked
-    # 「おまかせで」を根拠にした LLM の価値は捨てる（L2-JA-EXP-003）
+    # 「おまかせで」を根拠にした LLM の価値は捨てる
     from app.usecases.planning.core.turn_args import ValueArg
     q = chat('おまかせで', args=PlanDayArgs(values=[ValueArg(value='view', direction='like', evidence='おまかせ')]))
     assert 'view' not in q.plan_state.chosen_values

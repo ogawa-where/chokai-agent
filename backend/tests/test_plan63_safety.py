@@ -1,4 +1,4 @@
-"""計画63：価値の問いを飛ばしても初回の注意を残す。"""
+"""価値の問いを飛ばしても初回の注意を残す。"""
 from datetime import datetime
 
 import pytest

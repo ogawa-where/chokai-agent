@@ -1,4 +1,4 @@
-"""状態の分割と合成（docs/design/field-experiment-design.md §4.3）。
+"""状態の分割と合成。
 
 嗜好（interests・「行ったことがある」の dismissed・prompted_avoid）は preferences に、残りは会話の snapshot に。
 読み出しでは snapshot を土台に preferences を上書きする。
@@ -67,7 +67,7 @@ def test_merge_prefs_interests_win_over_snapshot():
 
 
 def test_merge_e5_overlay_confirmed_preference_beats_stale_snapshot():
-    """E5 相当：preferences の water（confirmed・mean 2）が snapshot の water（mean 0.5）を上書きする。"""
+    """preferences の water（confirmed・mean 2）が snapshot の water（mean 0.5）を上書きする。"""
     snapshot = PlanState(interests={"water": Interest(mean=0.5, n=1.0, status="inferred")}).model_dump(mode="json")
     prefs = {"interests": {"water": {"mean": 2.0, "n": 1.0, "status": "confirmed", "avoid": False}}}
     merged = merge_state(snapshot, prefs)

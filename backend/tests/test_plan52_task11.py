@@ -1,4 +1,4 @@
-"""計画52 task11：表示済みプランへの質問と編集の回帰。外部接続は使わない。"""
+"""表示済みプランへの質問と編集の回帰。外部接続は使わない。"""
 import re
 import sys
 from pathlib import Path
@@ -51,7 +51,7 @@ async def test_shown_question_never_forces_or_rebuilds(store, monkeypatch, case_
     from app.usecases.planning.write.why_plan import why_plan_answer
     lunch = case_id.startswith('L2-JA') and re.search(r'(?:お昼|昼食|ランチ).*?(?:どこ|場所|おすすめ|何)', text)
     if why_plan_answer(text, shown, 'en' if case_id.startswith('L2-EN') else 'ja') or lunch:
-        # 「なぜこのプラン？」とお昼の候補はコードが表示中のプランと資料から答える（LLM は呼ばない。2026-11-08）。組み直さないことだけ確かめる
+        # 「なぜこのプラン？」とお昼の候補はコードが表示中のプランと資料から答える（LLM は呼ばない）。組み直さないことだけ確かめる
         assert not llm.seen_tool_choice
         assert not only(events, 'plan')
         assert shown.model_dump() == original
@@ -166,7 +166,7 @@ async def test_modification_phrasings_use_short_verified_reply(text, op):
     if op == 'add':
         added = set(activities(p)) - set(activities(shown))
         from app.usecases.planning.run.plan_edit import near_sea
-        # 海辺の町の区分の場所（あぽん西浜・ねむの丘）も海の近く（計画52 の実機の直し）。
+        # 海辺の町の区分の場所（あぽん西浜・ねむの丘）も海の近く。
         assert all(near_sea(D.activities[a], D) for a in added)
         assert added or any(x in reply for x in ('移動が合いません', 'travel time', '入りません', 'does not fit'))
     if op == 'set_lunch':
