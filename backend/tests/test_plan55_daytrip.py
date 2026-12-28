@@ -1,4 +1,4 @@
-"""計画55：条件なしの企画依頼も日帰りの聞き取りへ。"""
+"""条件なしの企画依頼も日帰りの聞き取りへ。"""
 import pytest
 
 from app.usecases.conversation_memory import drop_scope_intake

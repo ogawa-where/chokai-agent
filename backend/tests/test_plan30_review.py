@@ -87,7 +87,7 @@ def test_natural_first_sentence(lang, kind):
     assert ('10時30分から' if lang == 'ja' else ' from 10:30') in text
     assert not re.search('ありそう|may be interested|中心にしました|The day centres', text)
     if kind in ('focus', 'interest', 'quote'):
-        assert 'を中心に' in text if lang == 'ja' else not re.search('[\u3040-\u30ff\u4e00-\u9fff]', text)  # 計画31：英語に日本語の体験名を入れない
+        assert 'を中心に' in text if lang == 'ja' else not re.search('[\u3040-\u30ff\u4e00-\u9fff]', text)  # 英語に日本語の体験名を入れない
     if kind == 'quote':
         assert ('『滝を見に行きたい』とのことなので、' if lang == 'ja' else 'You mentioned “I want to see waterfalls”, so') in text
     if kind == 'interest':
@@ -106,7 +106,7 @@ def test_warm_header_and_card(lang):
         if option.activity_id:
             a = D.activities[option.activity_id]
             if a.primary_tag in ('food', 'onsen') or a.secondary_tag in ('food', 'onsen'):
-                # 理由の1文（reason）が作れた札は detail を出さない（2026-11-08）
+                # 理由の1文（reason）が作れた札は detail を出さない
                 assert option.reason or ('がお好きな方に' if lang == 'ja' else ' lovers') in option.detail
 
 

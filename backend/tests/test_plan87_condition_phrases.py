@@ -1,4 +1,4 @@
-"""計画87：同じ表で条件の表明を読む。"""
+"""同じ表で条件の表明を読む。"""
 import asyncio
 
 import pytest

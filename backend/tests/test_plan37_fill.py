@@ -199,7 +199,7 @@ def test_focus_is_respected_in_intake_probe():
 
 
 def test_offer_only_matches_chosen_values():
-    # 計画37：選んだ価値（タグ1以上）に合わない寄り道は勧めない。のんびりだけの人に、価値の合わない体験を出さない
+    # 選んだ価値（タグ1以上）に合わない寄り道は勧めない。のんびりだけの人に、価値の合わない体験を出さない
     p = call(initial(['rest']))
     if p.addon_offer:
         assert D.value_tags[p.addon_offer.activity_id].get('rest', 0) >= 1

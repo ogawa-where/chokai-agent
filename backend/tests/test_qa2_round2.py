@@ -1,4 +1,4 @@
-"""Live QA round 2: closed origins, pending changes and self-description."""
+"""closed origins, pending changes and self-description."""
 import asyncio
 from datetime import date
 

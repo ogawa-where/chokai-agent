@@ -1,4 +1,4 @@
-"""ライブ試験後の修正（docs/21 §13.5）の回帰テスト。
+"""飛島・車椅子・曜日・雨の日・午前の自由時間の回帰テスト。
 
 1. 飛島は船でしか行けない（体験の規則に関係なく航路で判定）
 2. 車椅子: 屋外で可否が不明なものは除外、屋内は注意
@@ -55,7 +55,7 @@ def only_area(st, area: str):
     return st
 
 
-# --- 1. 飛島 ----------------------------------------------------------------
+# 1. 飛島
 
 
 def _with_ferry(start: str, end: str, status: str = "operating"):
@@ -130,7 +130,7 @@ def test_no_tobishima_in_any_plan_sep_to_mar():
         day += timedelta(days=9)
 
 
-# --- 2. 車椅子 ---------------------------------------------------------------
+# 2. 車椅子
 
 
 def test_wheelchair_unknown_outdoor_blocked_indoor_caution():
@@ -163,7 +163,7 @@ def test_wheelchair_plan_has_no_unverified_outdoor():
                 assert "GATE-MOBILITY-2" in ids, (day, a.id)
 
 
-# --- 3. 一番弱い人に合わせる ---------------------------------------------------
+# 3. 一番弱い人に合わせる
 
 
 def _effort(p):
@@ -206,7 +206,7 @@ def test_weakest_member_reverts_when_condition_removed():
     assert (e.value, e.status) == ("normal", "default")
 
 
-# --- 4. 曜日・休業日の除外理由 -----------------------------------------------------
+# 4. 曜日・休業日の除外理由
 
 
 def test_weekdays_only_reason():
@@ -241,7 +241,7 @@ def test_closed_weekday_reason():
     assert blocked_by(e) == "PLAN-HOURS-CLOSED" and e.block.text_what == "祝日の翌日（振替の休み）です"
 
 
-# --- 5. 雨の日版 -----------------------------------------------------------------
+# 5. 雨の日版
 
 
 def test_rain_plan_uses_indoor_items_and_is_full():
@@ -257,7 +257,7 @@ def test_rain_plan_uses_indoor_items_and_is_full():
     assert all(a.weather <= 1 or (a.weather == 2 and a.difficulty <= 1 and a.band <= 2) for a in acts)
 
 
-# --- 6. 午前の自由時間 -------------------------------------------------------------
+# 6. 午前の自由時間
 
 
 def test_morning_not_empty_when_equal_alternative_exists():

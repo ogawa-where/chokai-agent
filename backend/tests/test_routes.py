@@ -1,4 +1,4 @@
-"""ルート検索（OSRM）のクライアントと区間の組み立て（設計書 §6.2・§6.4、計画5 Task 2）。
+"""ルート検索（OSRM）のクライアントと区間の組み立て。
 
 OSRM の応答は `tests/fixtures/osrm/` に固定し、`httpx.MockTransport` で返す（ネットワークを使わない）。
 """
@@ -73,9 +73,7 @@ def _payload(slots: list[Slot]) -> PlanPayload:
     return PlanPayload(status="ok", plan_state=PlanState(), slots=slots)
 
 
-# ---------------------------------------------------------------------------
 # clients/osrm_client.route
-# ---------------------------------------------------------------------------
 
 
 @pytest.mark.asyncio
@@ -104,7 +102,7 @@ async def test_client_noroute_is_none():
 
 @pytest.mark.asyncio
 async def test_client_nosegment_400_is_none():
-    # 実機で radiuses を付けて海の点を投げたときの応答（HTTP 400）
+    # radiuses を付けて海の点を投げたときの応答（HTTP 400）
     body = {"message": "Could not find a matching segment for coordinate 0", "code": "NoSegment"}
     transport = httpx.MockTransport(lambda r: httpx.Response(400, json=body))
     assert await osrm_client.route([MOTOTAKI, HOKODATE], settings=_settings(), transport=transport) is None
@@ -136,9 +134,7 @@ async def test_client_disabled_makes_no_request():
     assert out is None and calls == []
 
 
-# ---------------------------------------------------------------------------
-# usecases/routes.stops_from_payload（Review Focus 5）
-# ---------------------------------------------------------------------------
+# usecases/routes.stops_from_payload
 
 
 def test_stops_skip_lunch_and_free_and_follow_order_in_slot():
@@ -166,9 +162,7 @@ def test_stops_lunch_slot_with_activity_is_kept_between_morning_and_afternoon():
     assert [s[0] for s in routes.stops_from_payload(_payload(slots))] == [1, 2, 3]
 
 
-# ---------------------------------------------------------------------------
 # usecases/routes.build_route
-# ---------------------------------------------------------------------------
 
 
 def _three_stops() -> PlanPayload:
@@ -216,7 +210,7 @@ async def test_build_route_fixture_duration_is_used():
 
 
 @pytest.mark.asyncio
-async def test_build_route_skips_same_place():  # Review Focus 1
+async def test_build_route_skips_same_place():
     calls: list[list[tuple[float, float]]] = []
 
     def handler(request):
@@ -237,7 +231,7 @@ async def test_build_route_skips_same_place():  # Review Focus 1
 
 
 @pytest.mark.asyncio
-async def test_build_route_noroute_drops_only_that_leg():  # Review Focus 2
+async def test_build_route_noroute_drops_only_that_leg():
     def handler(request):
         coords = _coords(request.url)
         return httpx.Response(200, json=NOROUTE if coords[0] == MOTOTAKI else OK)
@@ -254,7 +248,7 @@ async def test_build_route_timeout_gives_empty_legs_and_error():
 
     out = await routes.build_route(_three_stops(), ORIGIN, _settings(), transport=httpx.MockTransport(handler))
     assert out.legs == []
-    # 全部の区間が取れなければ「一部」ではない（最終レビュー Minor #1）
+    # 全部の区間が取れなければ「一部」ではない
     assert out.error == FAILED and out.error_code == "failed"
     assert out.origin == ORIGIN
 
@@ -303,9 +297,7 @@ def test_haversine_same_place_threshold():
     assert routes.haversine_m(*MOTOTAKI, *HOKODATE) > 5000
 
 
-# ---------------------------------------------------------------------------
-# POST /route・GET /route/origins（計画5 Task 3。設計書 §6.3・§4.2）
-# ---------------------------------------------------------------------------
+# POST /route・GET /route/origins
 import asyncio
 import shutil
 
@@ -383,7 +375,7 @@ def _me(api) -> int:
 
 
 def test_post_route_rejects_arbitrary_points(api, mrepos):
-    """任意の点は受けない（知らない項目は 422。以前は黙って無視していた。Review Focus 3）。"""
+    """任意の点は受けない（知らない項目は 422）。"""
     _login(api)
     conv_id, snap_id = _conv_with_snapshot(mrepos, _me(api))
     res = api.post("/route", json={"conversation_id": conv_id, "snapshot_id": snap_id, "points": [[1.0, 2.0]]})
@@ -488,7 +480,7 @@ def test_get_route_origins(api, mrepos):
     assert len(items) >= 6
     assert len({i["id"] for i in items}) == len(items)
     for i in items:
-        assert set(i) == {"id", "label", "lat", "lon", "kind", "name_en", "aliases"}  # 計画40：検索用に name_en・aliases
+        assert set(i) == {"id", "label", "lat", "lon", "kind", "name_en", "aliases"}  # 検索用に name_en・aliases
         assert i["label"].strip()
         assert i["kind"] in ("michinoeki", "facility", "office", "trailhead", "station")
         assert TOHOKU["lat"][0] <= i["lat"] <= TOHOKU["lat"][1]
@@ -532,7 +524,7 @@ def test_origins_empty_label_fails_the_data_check(tmp_path):
         load_planning_data(dst)
 
 
-# --- 計画5 Task 4：入力の範囲・壊れた snapshot・ok でないプラン（Task 3 レビューの Minor） ---
+# 入力の範囲・壊れた snapshot・ok でないプラン
 
 NO_ROUTE = "このプランの道順は出せません"
 
@@ -581,7 +573,7 @@ def test_post_route_non_ok_plan_is_200_with_message(api, mrepos, osrm_calls):
     assert osrm_calls["calls"] == []
 
 
-# --- 最終レビューの修正：道路から離れた点・区間の並列取得・全部失敗の文・出発点の選び方（§6.2・§6.3） ---
+# 道路から離れた点・区間の並列取得・全部失敗の文・出発点の選び方
 
 
 def _ok_snap(d_from: float, d_to: float, duration: float = 600.0) -> dict:
@@ -593,14 +585,14 @@ def _ok_snap(d_from: float, d_to: float, duration: float = 600.0) -> dict:
 
 
 def test_fixture_waypoints_are_near_the_road():
-    # route_ok.json は実機の応答（道路まで 166 m・12 m）。どちらも閾値の内側
+    # route_ok.json は実際の応答（道路まで 166 m・12 m）。どちらも閾値の内側
     assert [w["distance"] for w in OK["waypoints"]] == pytest.approx([166.006571068, 12.288610962])
     assert all(w["distance"] <= routes.STOP_SNAP_MAX_M for w in OK["waypoints"])
 
 
 @pytest.mark.asyncio
 async def test_build_route_far_origin_drops_every_leg():
-    # 実機：海（39.1,139.5）は 31.5 km 先、東京は 141.7 km 先の道路に寄せられて Ok が返る
+    # 海（39.1,139.5）は 31.5 km 先、東京は 141.7 km 先の道路に寄せられて Ok が返る
     def handler(request):
         coords = _coords(request.url)
         if coords[0] == (ORIGIN.lat, ORIGIN.lon):
@@ -664,7 +656,7 @@ async def test_build_route_noroute_and_timeout_mixed_is_failed():
 
 @pytest.mark.asyncio
 async def test_build_route_fetches_legs_concurrently_and_keeps_order():
-    """区間は同時に問い合わせる（最悪でもタイムアウト1回分。§6.3 の画面の 10 秒に収める）。"""
+    """区間は同時に問い合わせる（最悪でもタイムアウト1回分。画面の 10 秒に収める）。"""
     in_flight = {"now": 0, "max": 0}
     delays = {(ORIGIN.lat, ORIGIN.lon): 0.15, MOTOTAKI: 0.10, HOKODATE: 0.0}  # 後の区間ほど早く返す
 
@@ -749,7 +741,7 @@ def test_post_route_disabled_and_non_ok_plan_have_codes(api, mrepos, osrm_calls)
     assert out["error"] == UNROUTABLE and out["error_code"] == "unroutable"
 
 
-# 設計書 2026-10-20 §3・§4：徒歩・長距離の注記・自動要求の記録。
+# 徒歩・長距離の注記・自動要求の記録。
 def test_road_profiles_defaults_and_validation():
     req = RouteRequest(conversation_id=1, snapshot_id=2)
     assert req.profile == "driving" and req.trigger == "user"
@@ -782,8 +774,8 @@ async def test_road_profiles_warning_boundary(monkeypatch, profile, distance):
     assert out.warnings == (["walk_long"] if profile == "foot" and distance > 8000 else [])
 
 
-# 計画10 Task 4 の実機の確認：徒歩の OSRM が落ちて線が1本も出ないとき、walk_long の行が誤りの行と並んで
-# 2行になった。注記は「線を出した長い区間」があるときだけ（設計書 2026-10-20 §4「線を出すが warnings に」）。
+# 徒歩の OSRM が落ちて線が1本も出ないとき、walk_long の行が誤りの行と並んで
+# 2行になった。注記は「線を出した長い区間」があるときだけ。
 @pytest.mark.asyncio
 async def test_road_profiles_walk_long_only_for_drawn_legs(monkeypatch):
     monkeypatch.setattr(routes, "haversine_m", lambda *a: 9000)
@@ -882,7 +874,7 @@ def test_road_profiles_warning_translations():
 
 
 def test_post_route_records_origin_rounded_to_about_1km(api, mrepos, osrm_calls):
-    """個人を特定できる位置を残さない（2026-10-26）：記録は小数2桁、道順の計算は元の座標。"""
+    """個人を特定できる位置を残さない：記録は小数2桁、道順の計算は元の座標。"""
     _login(api)
     conv_id, snap_id = _conv_with_snapshot(mrepos, _me(api))
     precise = {"lat": 39.20437, "lon": 139.90381}

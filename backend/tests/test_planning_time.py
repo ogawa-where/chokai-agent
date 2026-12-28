@@ -1,4 +1,4 @@
-"""出発・終了時刻（設計書 field-experiment-design §5.2）: 枠の境目・検査・条件の操作・前提の1行。
+"""出発・終了時刻: 枠の境目・検査・条件の操作・前提の1行。
 
 出発は 9:00 以後、終了は 17:00 と日の入りの早い方まで。今日の計画で出発が今より前なら今から。
 PlanContext.bounds が枠の境目の唯一の出所で、verify もそれを読む。
@@ -43,9 +43,7 @@ def test_sunset_of_the_fixture_days():
     assert sun_times(DAY_1703).sunset == 17 * 60 + 3
 
 
-# ---------------------------------------------------------------------------
 # 枠の境目（bounds）・長さ0の枠（passed）
-# ---------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("start,end,bounds,passed", [
@@ -94,9 +92,7 @@ def test_end_before_start_today_is_day_over():
     assert p.status == "day_over" and not p.slots
 
 
-# ---------------------------------------------------------------------------
-# Review Focus 1–3
-# ---------------------------------------------------------------------------
+# 前の出発時刻の確認・日の入りの上限・午前だけ
 
 
 def test_focus1_start_before_now_today_starts_now():
@@ -165,9 +161,7 @@ def test_start_13_is_afternoon_only():
     assert verify_plan(_Plan(p, ctx), ctx) + verify_payload(p, ctx) == []
 
 
-# ---------------------------------------------------------------------------
 # verify: 長さ0の枠に置いたら違反
-# ---------------------------------------------------------------------------
 
 
 def test_verify_flags_item_in_zero_length_slot():
@@ -187,9 +181,7 @@ def test_verify_has_no_end_before_13_violation():
     assert verify_plan(_Plan(p, ctx), ctx) == []
 
 
-# ---------------------------------------------------------------------------
 # _set_condition（start_time / end_time）
-# ---------------------------------------------------------------------------
 
 
 def _set(key, value, day=DAY):
@@ -236,9 +228,7 @@ def test_set_time_invalid(key, value):
         _set(key, value)
 
 
-# ---------------------------------------------------------------------------
 # 前提の1行
-# ---------------------------------------------------------------------------
 
 
 def _row(rows, key):
@@ -272,9 +262,7 @@ def test_assumptions_today_default_start_is_now():
     assert _row(rows, "start_time").value_label == "今から"
 
 
-# ---------------------------------------------------------------------------
-# 遅い出発（Fix round 1）: どの日でも、出発から終わりまでが短ければ day_over
-# ---------------------------------------------------------------------------
+# 遅い出発: どの日でも、出発から終わりまでが短ければ day_over
 
 LATE_DAY = Date(2026, 10, 25)  # 日の入り 16:49
 
@@ -318,7 +306,7 @@ def test_zero_minutes_is_a_value_not_unset():
     assert ctx.bounds == (540, 540, 540, 540) and ctx.day_over
 
 
-# --- 時刻の語句の解釈（Task 2。§5.2：LLM に計算させない）------------------------
+# 時刻の語句の解釈
 
 SUN = sun_times(DAY)
 
@@ -368,7 +356,7 @@ SUN = sun_times(DAY)
     ("2", None), ("We're 3 people", None), ("in 2 days", None), ("Oct 25", None),   # 目印なし
     ("I know the way", None), ("the sunset is nice", None),                         # now/sun の部分一致なし
     ("14:00まで", (None, 840)), ("2時から", (840, None)),                            # 日本語は不変
-    # 設計書 2026-10-18 §4.2 の残りの語句・境界・既存処理との共存。
+    # 残りの語句・境界・既存処理との共存
     ("2 p.m.", (840, None)), ("9a.m.", (540, None)),
     ("starting at 2", (840, None)), ("start at 2", (840, None)),
     ("leave at 2", (840, None)), ("depart at 2", (840, None)),
@@ -396,9 +384,7 @@ def test_parse_time_text_unknown_is_none(text):
     assert parse_time_text(text, SUN) is None
 
 
-# ---------------------------------------------------------------------------
-# 出発時刻の聞き返し（need_time。設計書 field-experiment-design §5.2：聞いてからプランを出す）
-# ---------------------------------------------------------------------------
+# 出発時刻の聞き返し（need_time。聞いてからプランを出す）
 
 T_DAY = Date(2026, 10, 18)
 AT_0800 = datetime(2026, 10, 18, 8, 0, tzinfo=JST)
@@ -507,7 +493,7 @@ def test_verify_payload_need_time_has_no_slots():
     assert verify_payload(bad, ctx)
     nd = _plan_at(state(None), AT_1000)
     assert verify_payload(nd.model_copy(update={"slots": ok.slots}), ctx)
-    # 時刻を聞くのに候補のチップが無い（Task 3 のレビュー）
+    # 時刻を聞くのに候補のチップが無い
     assert verify_payload(p.model_copy(update={"time_chips": []}), ctx)
 
 
@@ -539,15 +525,13 @@ def test_apply_plan_action_resolves_time_now(monkeypatch):
             repos, user, conv.id, PlanAction(kind="chip", chip_id="time:now"), at.astimezone(JST))
 
     payload, _ = asyncio.run(go())
-    # 計画36：「今から」は10分単位に切り上げる（10:25 → 10:30。問いの文「今（10時30分ごろ）」と合わせる）
+    # 「今から」は10分単位に切り上げる（10:25 → 10:30。問いの文「今（10時30分ごろ）」と合わせる）
     assert seen[0] is not None and seen[0].chip_id == "time:630"
     c = payload.plan_state.conditions.start_time
     assert (c.value, c.status) == (630, "confirmed")
 
 
-# ---------------------------------------------------------------------------
-# 日付変更で固定と時刻の聞き返しをリセット（§5.3）
-# ---------------------------------------------------------------------------
+# 日付変更で固定と時刻の聞き返しをリセット
 
 
 def _pinned_state(day=DAY):
@@ -639,5 +623,5 @@ def test_fix_round_1_counts(unit):
     ("at 14:00", (840, None)), ("by 14:00", (None, 840)),
 ])
 def test_final_review_english_time(text, expected):
-    """誤った時刻を確定せず、目印を解釈する（設計書 2026-10-18 §2・§4.2）。"""
+    """誤った時刻を確定せず、目印を解釈する。"""
     assert parse_time_text(text, sun_times(DAY)) == expected

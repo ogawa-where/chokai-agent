@@ -1,4 +1,4 @@
-"""計画62-C：列挙・否定・維持理由。"""
+"""列挙・否定・維持理由。"""
 import pytest
 
 from app.catalog.activity_store import get_planning_data
@@ -150,7 +150,7 @@ def test_named_effort_negation_review(text, expected):
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_logistics_note_says_when_lunch_drops(lang):
-    """時間を縮めてお昼の枠だけが消えたとき、「行程も時刻もそのまま」と言わない（実 LLM 確認で見つけた不具合）。"""
+    """時間を縮めてお昼の枠だけが消えたとき、「行程も時刻もそのまま」と言わない。"""
     from app.usecases.planning.run.engine import plan
     from tests.planning_fakes import fair
     before = plan(state(NOW.date()), NOW, fair(NOW.date()))

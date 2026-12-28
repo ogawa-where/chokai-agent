@@ -90,18 +90,18 @@ def test_offer_keeps_updated_conditions_and_unmodified_input():
 
 
 def test_plan_day_tool_accepts_every_schema_property():
-    """計画39 の実機：schema に edit を足したのにツールの関数が受けず、plan_day が毎回失敗した。"""
+    """schema に edit を足したのにツールの関数が受けず、plan_day が毎回失敗した。"""
     import inspect
 
     from app.usecases.planning.core.turn_args import PLAN_DAY_SCHEMA
     from app.usecases.tools import plan_day
     params = set(inspect.signature(plan_day.coroutine).parameters)
     assert set(PLAN_DAY_SCHEMA["properties"]) <= params
-    # edit は LLM に見せない（時刻の変更を edit に入れた。計画39 の対話試験）
+    # edit は LLM に見せない（時刻の変更を edit に入れた）
     assert "edit" not in PLAN_DAY_SCHEMA["properties"]
 
 
-# --- 計画39 の対話試験で見つかった3点 ----------------------------------------------------------
+# 日付の写し・短い名前・追加の3点
 
 def test_short_replies_accept_and_decline():
     from app.usecases.planning.read.request_kind import NO, YES, short_reply
@@ -127,7 +127,7 @@ def test_another_day_is_not_an_edit():
 
 @pytest.mark.asyncio
 async def test_llm_echoing_shown_date_still_edits():
-    """実機：LLM が表示中の日付を date_text に写しても、「自然体験も」は直しのまま。"""
+    """LLM が表示中の日付を date_text に写しても、「自然体験も」は直しのまま。"""
     from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
     from app.usecases.planning.run.run_plan_day import run_plan_day
     shown = run(setup())
@@ -151,7 +151,7 @@ async def test_typed_polite_extend_accepts_offer():
 
 
 def test_bare_wish_is_a_preference_not_an_edit():
-    """「もっと温泉に行きたい」は関心の経路（対話試験 L2-JA-PREF-001）。「温泉にも行きたい」「あぽん西浜に寄りたい」は直し。"""
+    """「もっと温泉に行きたい」は関心の経路。「温泉にも行きたい」「あぽん西浜に寄りたい」は直し。"""
     from app.usecases.planning.read.edit_parse import EditContext, parse_edit
     ctx = EditContext(shown_ids=[], shown_titles={})
     assert parse_edit("もっと温泉に行きたい", ctx, D) is None
@@ -198,7 +198,7 @@ async def test_period_add_one_keeps_existing_stops():
 
 @pytest.mark.asyncio
 async def test_start_change_read_from_text_when_llm_omits_it():
-    """「Let's start early afternoon」で LLM が start_text を入れなかった（L2-EN-TIME-003）。"""
+    """「Let's start early afternoon」で LLM が start_text を入れなかった。"""
     from planning_fakes import state
 
     from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn

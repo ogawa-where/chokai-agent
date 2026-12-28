@@ -1,4 +1,4 @@
-"""Round 10 offline regressions."""
+"""Offline regressions."""
 from datetime import datetime
 from types import SimpleNamespace
 
@@ -50,7 +50,7 @@ async def test_shown_area_edits(text, areas):
     shown = run(setup(540))
     shown.plan_state.conditions.areas.value = ['yuza']
     t = turn(text, shown)
-    t.now, t.weather = EDIT_NOW, fair(EDIT_DAY, now=EDIT_NOW)  # 表示中のプランの日（10/29）が過ぎていない今（組み直しができる日）で試す。以前は今が 11/9 で、日が過ぎて組めない結果が通っていた（fix14b：組めない結果はプランを残す）
+    t.now, t.weather = EDIT_NOW, fair(EDIT_DAY, now=EDIT_NOW)  # 表示中のプランの日（10/29）が過ぎていない今（組み直しができる日）で試す。以前は今が 11/9 で、日が過ぎて組めない結果が通っていた
     result = await run_plan_day(PlanDayArgs(), t, Settings())
     assert result is not shown and result.plan_state.conditions.areas.value == areas
     assert result.edit_result['reply'] == result.change_note
