@@ -1,4 +1,4 @@
-"""コードが作る文の辞書（ja / en。設計書 docs/design/field-experiment-design.md §7.2）。
+"""コードが作る文の辞書（ja / en）。
 
 利用者に見せる文のうち、コードが組み立てるもの（プランの注記・チップ・前提の1行・変化の1行・聞き返し・
 エラーの文・計画の定型文の規則）はここに1つにまとめ、`t(key, lang, **kw)` で選ぶ。日本語は今までの文と
@@ -8,7 +8,7 @@
 - LLM に向けた文（INSTRUCTION_*・POST_PLAN_INSTRUCTION・plan_block_text・summarize_payload・ツールの結果・
   システムプロンプト）。LLM は発話の言語で答える（lang.py）
 - 判定規則103件の文（gate_rules.json の text / text_en。render.rule_text が選ぶ）
-- データの名前（体験名・場所名・気象庁の天気の文・出典の名前）。体験名に英語名は無い（§7.2）
+- データの名前（体験名・場所名・気象庁の天気の文・出典の名前）。体験名に英語名は無い
   （気象庁の天気の文は、英語の前提の1行でだけ weather_text の語の表で訳す。判定の文に入るデータの文
   ——交通の名前・受付・運賃・休業日の原文——は英語の文の中で引用符に入れる：arg_text の ("q", …)）
 """
@@ -47,7 +47,7 @@ _RULES: dict[str, dict[str, str]] = {
     "intake.ask.interest": {"ja": "どんなことをしてみたいですか？", "en": "What would you like to do?"},
     "intake.ask.default": {"ja": "どちらにしますか？", "en": "Which would you prefer?"},
 
-    # カードの見出し（「近いものを2つまで選んでください」）と重ならない1文（計画62）
+    # カードの見出し（「近いものを2つまで選んでください」）と重ならない1文
     "intake.help.choose": {"ja": "迷ったら、いちばん近いものだけで大丈夫です。", "en": "If you're unsure, just the closest one is fine."},
     "intake.help.omakase": {"ja": "決めにくければ「おまかせ」で進めます。", "en": "If choosing is difficult, you can leave it to me."},
     "intake.help.values": {"ja": "どんなふうに過ごしたいかで、立ち寄る場所を選びます。", "en": "This helps me choose places for the kind of day you want."},
@@ -148,7 +148,7 @@ _RULES: dict[str, dict[str, str]] = {
                         "en": "That name is already in use. Please choose another."},
     "auth.name_not_found": {"ja": "その名前は見つかりませんでした",
                             "en": "No one is registered with that name."},
-    # --- planning/core/templates.py の定型文（規則の表に無い、計画の仕組みから出る文） ---
+    # planning/core/templates.py の定型文（規則の表に無い、計画の仕組みから出る文）
     **_rule("PLAN-STAY",
             ("宿泊を伴う体験のため、1日プランには入れていません",
              "This experience involves an overnight stay, so it is not in a day plan."),
@@ -308,7 +308,6 @@ T: dict[str, dict[str, str]] = {
     "addon.nearby": {"ja": "すぐそば", "en": "right nearby"},
     "addon.car": {"ja": "車で約{n}分", "en": "about {n} min by car"},
     "addon.unavailable": {"ja": "寄り道はこの日の時間と条件に合わないため、元のプランにしました。", "en": "That stop no longer fits this day's time and conditions, so I've kept your plan."},
-    # 計画32 Task 4
     "question.values": {"ja": "その日を、どんな時間にしたいですか？近いものを2つまで選んでください。", "en": "How would you like to spend the day? Choose up to two."},
     "values.answer": {"ja": "「{label}」がいいです", "en": '"{label}", please'},
     "values.omakase": {"ja": "おまかせ", "en": "Leave it to you"},
@@ -354,7 +353,7 @@ T: dict[str, dict[str, str]] = {
 
     **_RULES,
     **_kv({
-        # --- 区切り（文をつなぐ記号） ---
+        # 区切り（文をつなぐ記号）
         "sep.list": ("・", " / "),  # 英語の関心名の中に「,」があるので " / "
         "sep.clause": ("、", ", "),
         "sep.sentence": ("。", ". "),
@@ -363,7 +362,7 @@ T: dict[str, dict[str, str]] = {
         "sep.and": ("と", " and "),
         "sep.or": ("か", " or "),
         "quote": ("「{s}」", '"{s}"'),
-        # --- 地域・関心（データの日本語と同じ。英語は site_geo のローマ字表記） ---
+        # 地域・関心（データの日本語と同じ。英語は site_geo のローマ字表記）
         "area.kisakata_nakajimadai": ("象潟・中島台", "Kisakata & Nakajimadai"),
         "area.nikaho_north": ("仁賀保・金浦", "Nikaho & Konoura"),
         "area.honjo_yurihara": ("本荘・西目・由利原", "Honjo, Nishime & Yurihara"),
@@ -380,7 +379,7 @@ T: dict[str, dict[str, str]] = {
         "tag.onsen": ("温泉・ひと休み", "hot springs & rest"),
         "tag.snow": ("雪あそび", "snow play"),
         "tag.drive_cycle": ("ドライブ・自転車", "driving & cycling"),
-        # --- 枠・体力・同行者・見ごろ ---
+        # 枠・体力・同行者・見ごろ
         "slot.morning": ("午前", "Morning"),
         "slot.lunch": ("昼", "Lunch"),
         "slot.afternoon": ("午後", "Afternoon"),
@@ -411,7 +410,7 @@ T: dict[str, dict[str, str]] = {
         "dismiss.too_hard": ("きつそう", "Too hard"),
         "dismiss.visited": ("行ったことがある", "Been there"),
         "dismiss.none": ("理由なし", "No reason"),
-        # --- 日付・時刻 ---
+        # 日付・時刻
         "wd.0": ("月", "Mon"), "wd.1": ("火", "Tue"), "wd.2": ("水", "Wed"), "wd.3": ("木", "Thu"),
         "wd.4": ("金", "Fri"), "wd.5": ("土", "Sat"), "wd.6": ("日", "Sun"),
         "month.1": ("1月", "Jan"), "month.2": ("2月", "Feb"), "month.3": ("3月", "Mar"), "month.4": ("4月", "Apr"),
@@ -431,7 +430,7 @@ T: dict[str, dict[str, str]] = {
         "time.afternoon": ("午後から", "From 1 pm"),
         "time.14": ("14時", "From 2 pm"),
         "time.15": ("15時", "From 3 pm"),
-        # --- 前提の1行（render.assumptions） ---
+        # 前提の1行（render.assumptions）
         "label.visit_date": ("日付", "Date"),
         "label.party_size": ("人数", "People"),
         "label.youngest": ("同行者", "Group"),
@@ -460,7 +459,7 @@ T: dict[str, dict[str, str]] = {
         "val.rain_mode": ("・雨の予報に沿うプラン", " · rain forecast plan"),
         "weather.no_forecast": ("予報はまだ出ていません", "No forecast yet"),
         "weather.failed": ("予報を取得できませんでした", "Could not get the forecast"),
-        # --- カード（理由 §8.3・所要・枠） ---
+        # カード（理由・所要・枠）
         "reason.quote": ("『{evidence}』と伺いました", 'You said “{evidence}”'),
         "reason.rain_walk": ("雨でも短い散策で済みます", "Only a short walk in the rain"),
         "reason.child": ("お子さん連れでも{duration}で回れます", "Manageable with children in {duration}"),
@@ -517,7 +516,7 @@ T: dict[str, dict[str, str]] = {
         "free.hours": ("約{h}時間", "about {h} h"),
         "free.hours_half": ("約{h}時間半", "about {h}.5 h"),
         "free.note": ("この枠は短めです（自由時間 {free}）", "This slot is short (free time {free})"),
-        # --- 判定が組み立てた理由（gates の Hit.why_key。{rule_why} は規則の why） ---
+        # 判定が組み立てた理由（gates の Hit.why_key。{rule_why} は規則の why）
         "why.effort_now": ("今の目安は「{label}」です", 'Your current level is "{label}".'),
         "why.deadline": ("{rule_why}（締切 {d}）", "{rule_why} (Deadline: {d}.)"),
         "why.hours": ("営業時間は{hrs}です", "Opening hours: {hrs}."),
@@ -551,7 +550,7 @@ T: dict[str, dict[str, str]] = {
                                   "Weather-sensitive experiences were left out because rain looks likely."),
         "what.rain_mode_asked": ("雨の日向けにするご希望のため、天気の影響を受けやすい体験は外しました",
                                  "Weather-sensitive experiences were left out because you asked for a rainy-day plan."),
-        # 計画6 Task 4：残っていた判定の文（交通・タクシー・運行日・クマ警報・休業日の原文・予約の受付・日の入り・
+        # 残っていた判定の文（交通・タクシー・運行日・クマ警報・休業日の原文・予約の受付・日の入り・
         # 猛暑）。{name} などデータの値は arg_text の ("q", …) で英語では引用符に入れる（データは日本語のまま）
         "what.svc_station": ("{name}のすぐそば（駅舎内）です", "Right next to {name} (inside the station building)"),
         "what.svc_walk_min": ("{name}から歩いて{m}分です", "Walk {m} min from {name}"),
@@ -576,7 +575,7 @@ T: dict[str, dict[str, str]] = {
                              "{rule_why} ({title}: {start} to {end}, {issuer})"),
         "why.unparsed": ("{text}", "As published: {text}"),
         "what.booking_opens": ("予約の受付は{d}からです", "Bookings open on {d}"),
-        # 最終レビュー I1：予約の締切（PLAN-BOOKING）と、期間外の曜日の直し方（PLAN-SEASON の do）
+        # 予約の締切（PLAN-BOOKING）と、期間外の曜日の直し方（PLAN-SEASON の do）
         "what.booking_deadline": ("予約が必要です。締切は{d}までです", "Booking required. Deadline: {d}"),
         "do.season_days": ("実施する曜日の日を選ぶか、別の体験を選んでください",
                            "Pick a day it runs, or choose another experience"),
@@ -596,7 +595,7 @@ T: dict[str, dict[str, str]] = {
         "days.weekend": ("土日", "weekends"),
         "days.list": ("{names}曜", "{names}"),
         "hours.range": ("{open}〜{close}", "{open}–{close}"),
-        # --- 直し方のチップ（§6.4） ---
+        # 直し方のチップ
         "chip.no_pets": ("ペットを連れずに", "Without pets"),
         "chip.focus": ("{tag}を中心に", "Focus on {tag}"),
         "chip.other_area": ("ほかの地域で", "Another area"),
@@ -608,7 +607,7 @@ T: dict[str, dict[str, str]] = {
         "chip.more": ("もっと{tag}を", "More {tag}"),
         "chip.steep": ("急な道を避ける", "Avoid steep paths"),
         "chip.avoid": ("{tag}を控えますか？", "Skip {tag}?"),
-        # --- 注記（render.notes・templates の NOTE_*） ---
+        # 注記（render.notes・templates の NOTE_*）
         "note.wish_solo_winter": ("{label}は、この時期の屋外は1人で歩かず複数で行動するよう呼びかけがあるので入れていません",
                                   "I left out {label} because outdoor walks this time of year are advised not to be done alone"),
         "note.wish_blocked": ("{label}は入れていません（{reason}）", "I left out {label} ({reason})"),
@@ -648,7 +647,7 @@ T: dict[str, dict[str, str]] = {
                             "A start at {start} leaves no time for a plan that day (the day ends at {end}). "
                             "Start earlier or choose another day"),
         "note.plan_updated": ("（プランを更新しました：{note}）", "(Plan updated: {note})"),
-        # --- 変化の1行（preferences・engine・restore・plan_action） ---
+        # 変化の1行（preferences・engine・restore・plan_action）
         "diff.unchanged_area": ("（この日の地域の候補では、プランは変わりませんでした）",
                                 "(The plan did not change with this area's candidates for the day)"),
         "diff.unchanged": ("（プランは変わりませんでした）", "(The plan did not change)"),
@@ -676,7 +675,7 @@ T: dict[str, dict[str, str]] = {
         "change.no_pets": ("ペットを連れない前提で組み直しました", "Rebuilt assuming no pets"),
         "change.no_car": ("車なしで行ける体験で組み直しました", "Rebuilt with places reachable without a car"),
         "change.other_area": ("{area}以外の地域で組みました", "Planned in an area other than {area}"),
-        # 設計書 2026-10-20 計画11：関心を外すと中立に戻す。
+        # 関心を外すと中立に戻す
         "change.interest_reset": ("{tag}の関心を元に戻しました", "Reset the interest in {tag}"),
         "change.more": ("{tag}を多めにしました", "More {tag}"),
         "change.less": ("{tag}を控えめにしました", "Less {tag}"),
@@ -708,7 +707,7 @@ T: dict[str, dict[str, str]] = {
         "change.restored": ("「{title}」を候補に戻しました", 'Put "{title}" back in the candidates'),
         "change.undo_proposal": ("案{no}に戻しました", "Returned to proposal {no}"),
         "change.undo": ("1つ前のプランに戻しました", "Went back to the previous plan"),
-        # --- 操作のエラー（ActionError。routers が 422 の文にする） ---
+        # 操作のエラー（ActionError。routers が 422 の文にする）
         "err.edit_here": ("この操作はここでは使えません", "This action is not available here"),
         "err.undo_here": ("元に戻すはここでは扱いません", "Undo is not handled here"),
         "err.activity_id": ("activity_id が不正です", "Invalid activity_id"),
@@ -734,7 +733,7 @@ T: dict[str, dict[str, str]] = {
         "err.nothing_to_undo": ("戻せるプランがありません", "There is no plan to go back to"),
         "err.not_savable": ("このプランは登録できません（日付の決まったプランだけ登録できます）",
                             "This plan cannot be saved (only plans with a set date can be saved)"),
-        # --- 本文（planning/write/answer_text.py の plan_answer_text など。コードが書く） ---
+        # 本文（planning/write/answer_text.py の plan_answer_text など。コードが書く）
         "answer.day_trip_only": (
             "このシステムは日帰りのプランだけを組みます。宿泊は含めず、1日分としてご案内します",
             "This assistant plans a single day trip. I'll plan one day and leave the overnight stay out."),
@@ -815,13 +814,13 @@ T: dict[str, dict[str, str]] = {
         "answer.others_end": ("{items}です。", "{items}."),
         "answer.variety": ("いつもと違うものとして選びました", "picked as something different"),
         "answer.excluded": ("「{names}」は入れていません。{text}", 'Not included: "{names}". {text}'),
-        # --- 場所の書かれていない質問の聞き返し（placeless.clarification） ---
+        # 場所の書かれていない質問の聞き返し（placeless.clarification）
         "clarify.from_plan": ("ほかの場所のことでしたら、場所の名前を教えてください。",
                               "If you mean another place, please tell me its name."),
         "clarify.ask": ("どちらの場所のことですか？（例: {names}）",
                         "Which place do you mean? (e.g., {names})"),
         "clarify.names_sep": ("・", " / "),
-        # --- 会話の定型文（chat_turn。照合で本文が落ちた・エラー） ---
+        # 会話の定型文（chat_turn。照合で本文が落ちた・エラー）
         "answer.empty": ("答えを作れませんでした。資料から回答をまとめられなかったため、もう一度質問してください。"
                          "安全に関わること（入山の可否・クマ・天候・火山）は、現地の掲示や管理者の指示、"
                          "最新の公式発表を優先してください。",
@@ -838,8 +837,8 @@ T: dict[str, dict[str, str]] = {
         "error.generic": ("答えを作れませんでした。原因を確認できていません。入力した内容は残っています。もう一度送ってください。", "Could not create an answer. The cause is unclear. Your input is still here. Please send again."),
         "conv.new_title": ("新しい相談", "New conversation"),
         "saved.title": ("{label} {name}", "{label} · {name}"),
-        # --- 道順（routes。error_code ごと） ---
-        # 設計書 2026-10-20 §4：徒歩の長距離の注記。
+        # 道順（routes。error_code ごと）
+        # 徒歩の長距離の注記
         "route.walk_long": ("徒歩では遠い区間があります（車の利用を想定した行程です）",
                             "Some legs are long on foot; this plan assumes a car."),
         "route.partial": ("一部の区間の経路を取得できませんでした", "Some route sections could not be retrieved"),
@@ -896,7 +895,7 @@ T.update(_kv({
 
 
 def english_rule_text(text: str) -> str:
-    """Keep English rule wording, omitting parenthetical Japanese glosses."""
+    """英語の規則の文を残し、括弧書きの日本語の注を除く。"""
     text = re.sub(r"\([^()]*[ぁ-ゖァ-ヺ一-龯][^()]*\)", "", text)
     return re.sub(r"\s+([,.;:])", r"\1", re.sub(r" {2,}", " ", text)).strip()
 
@@ -1196,7 +1195,6 @@ def norm_lang(lang: str | None) -> str:
     return lang if lang in LANGS else "ja"
 
 
-# 計画32 Task 5
 T.update({
     "theme.narrative": {"ja": "{title}：{first}から、{last}へ", "en": "{title}: from {first} to {last}"},
     "theme.values.one": {"ja": "{a}を大事にした1日", "en": "A day built around {a}"},
@@ -1298,10 +1296,9 @@ T.update(_kv({
     "change.day.lunch_selected": ("お昼は{place}の近くの{name}にしました{travel}", "I set lunch at {name} near {place}{travel}."),
 }))
 
-# 計画41
 T.update(_kv({"dismiss.booking": ("予約なしを希望", "Prefer no booking")}))
 
-# 計画57：条件シートの表示語に合わせる。
+# 条件シートの表示語に合わせる
 T.update({
     'req.adults': {'ja': '大人だけ', 'en': 'Adults only'},
     'req.preschool': {'ja': '未就学', 'en': 'Preschool'},

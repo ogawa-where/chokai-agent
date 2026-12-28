@@ -1,12 +1,11 @@
 """回答の連絡先・固有名の照合（決定的。LLM を使わない）。
 
-事実監査（eval/stage2/fact_audit.md §4）でくり返し出た2つの型を捕まえる。
+くり返し出た2つの型を捕まえる。
 
   phone_owner  電話番号に付けた組織名が、ナレッジでその番号に結び付く名前（別名を含む）のどれでもない
-               D03「遊佐鳥海観光協会(0234-72-5886)」→ 0234-72-5886 は遊佐町役場企画課観光物産係
-               E06・S012「にかほ市観光協会(0184-43-2030)」→ にかほ市観光二次アクセス協議会事務局（象潟合同交通内）
+               例: 「遊佐鳥海観光協会(0234-72-5886)」→ その番号は遊佐町役場企画課観光物産係
   name_form    市町村名・部署名の字の誤り
-               S033「かほ市」→ にかほ市、S054「由利本荘市矢島産業課」→ 矢島産業建設課
+               例: 「かほ市」→ にかほ市、「由利本荘市矢島産業課」→ 矢島産業建設課
 
 台帳・語彙は catalog/contact_book.py（get_contact_book()）。ここは純粋な関数だけ。
 answer_check への組み込みは呼び出し側で行う: `contact_violations(answer, get_contact_book())`。
@@ -47,7 +46,7 @@ class Violation:
         """span の中の誤りを suggestion に置き換えたもの（置換で直すときに使う）。
 
         名前の括弧書きのすぐあとに番号の括弧が続くときは、1つの括弧にまとめる
-        （S013「…事務局（象潟合同交通内）（0184-43-2030）」→「…事務局（象潟合同交通内、0184-43-2030）」）。
+        （「…事務局（象潟合同交通内）（0184-43-2030）」→「…事務局（象潟合同交通内、0184-43-2030）」）。
         """
         return self.fixed_span_with(self.suggestion)
 
@@ -78,9 +77,7 @@ def _inside_paren(text: str, pos: int) -> bool:
     return line.count("（") + line.count("(") > line.count("）") + line.count(")")
 
 
-# ---------------------------------------------------------------------------
 # 電話番号→持ち主
-# ---------------------------------------------------------------------------
 
 
 def _numbers_of(name: str, book: ContactBook) -> list[str]:
@@ -130,9 +127,7 @@ def phone_owner_violations(text: str, book: ContactBook) -> list[Violation]:
     return out
 
 
-# ---------------------------------------------------------------------------
 # 市町村名・部署名の表記
-# ---------------------------------------------------------------------------
 
 # (誤りの形, 正しい形, 説明)。脱字・誤字・市町の取り違え・県の取り違え
 _MUNI_RULES: list[tuple[re.Pattern, str, str]] = [
@@ -198,7 +193,6 @@ def name_form_violations(text: str, book: ContactBook) -> list[Violation]:
     return out
 
 
-# ---------------------------------------------------------------------------
 
 
 def contact_violations(text: str, data: ContactBook | None = None) -> list[Violation]:

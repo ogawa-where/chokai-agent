@@ -1,4 +1,4 @@
-"""保存済み行から実験用の表を作る（設計書 2026-10-18 §3.2）。"""
+"""保存済み行から実験用の表を作る。"""
 from __future__ import annotations
 
 import json
@@ -39,7 +39,7 @@ EVENT_COLUMNS = ('login_id', 'conversation_id', 'event_id', 'created_at', 'kind'
 
 @dataclass(frozen=True)
 class ParticipantData:
-    """参加者1人の読み出し済み行（設計書 2026-10-18 §3.2）。"""
+    """参加者1人の読み出し済み行。"""
     user: UserRow
     conversations: list[ConversationRow]
     messages: dict[int, list[MessageRow]]
@@ -50,7 +50,7 @@ class ParticipantData:
 
 
 def fmt_jst(d: datetime | None) -> str:
-    """タイムゾーンなしの日時は UTC とみなし、JST の秒までに整える（設計書 2026-10-18 §3.2）。"""
+    """タイムゾーンなしの日時は UTC とみなし、JST の秒までに整える。"""
     if d is None:
         return ''
     if d.tzinfo is None:
@@ -59,12 +59,12 @@ def fmt_jst(d: datetime | None) -> str:
 
 
 def participant_columns(with_names: bool = False) -> tuple[str, ...]:
-    """氏名の指定に応じた列順を返す（設計書 2026-10-18 §3.2）。"""
+    """氏名の指定に応じた列順を返す。"""
     return (PARTICIPANT_COLUMNS[0], 'display_name', *PARTICIPANT_COLUMNS[1:]) if with_names else PARTICIPANT_COLUMNS
 
 
 async def load_participant(repos: Repos, user: UserRow) -> ParticipantData:
-    """Repos から参加者の行を読み出す（設計書 2026-10-18 §3.2）。"""
+    """Repos から参加者の行を読み出す。"""
     conversations = await repos.list_conversations(user.id)
     messages = {c.id: await repos.list_messages(c.id) for c in conversations}
     return ParticipantData(user, conversations, messages,
@@ -78,7 +78,7 @@ async def load_participants(
     repos: Repos, since: datetime | None, until: datetime | None,
     login_ids: list[str] | None,
 ) -> list[ParticipantData]:
-    """登録日時の範囲・IDで絞り登録順に読み出す（設計書 2026-10-18 §3.2）。"""
+    """登録日時の範囲・IDで絞り登録順に読み出す。"""
     users = await repos.list_users(since, until, login_ids)
     return [await load_participant(repos, u) for u in sorted(users, key=lambda u: (u.created_at, u.id))]
 
@@ -125,7 +125,7 @@ def _turn_pairs(d):
 
 
 def turn_rows(d: ParticipantData) -> list[dict[str, object]]:
-    """操作メモを除いた発話と回答の表を作る（設計書 2026-10-18 §3.2）。"""
+    """操作メモを除いた発話と回答の表を作る。"""
     snapshots = {s.id: s for s in d.snapshots}
     rows = []
     for conv_id, number, user, assistant in _turn_pairs(d):
@@ -155,7 +155,7 @@ def _initial_interests(snap) -> str:
 
 
 def participant_row(d: ParticipantData, with_names: bool = False) -> dict[str, object]:
-    """参加者の累計と現在の登録・嗜好を集計する（設計書 2026-10-18 §3.2）。"""
+    """参加者の累計と現在の登録・嗜好を集計する。"""
     pairs = list(_turn_pairs(d))
     snaps = _snapshots(d)
     by_id = {s.id: s for s in snaps}
@@ -199,7 +199,7 @@ def participant_row(d: ParticipantData, with_names: bool = False) -> dict[str, o
 
 
 def plan_rows(d: ParticipantData) -> list[dict[str, object]]:
-    """表示された payload の枠・却下・登録を返す（設計書 2026-10-18 §3.2）。"""
+    """表示された payload の枠・却下・登録を返す。"""
     saved = {s.snapshot_id for s in d.saved if s.deleted_at is None}
     rows = []
     for s in _snapshots(d):
@@ -220,7 +220,7 @@ def plan_rows(d: ParticipantData) -> list[dict[str, object]]:
 
 
 def event_rows(d: ParticipantData) -> list[dict[str, object]]:
-    """操作を snapshot の action と結んで表にする（設計書 2026-10-18 §3.2）。"""
+    """操作を snapshot の action と結んで表にする。"""
     snapshots = {s.id: s for s in d.snapshots}
     rows = []
     for e in sorted(d.events, key=lambda e: e.id):
@@ -241,7 +241,7 @@ def event_rows(d: ParticipantData) -> list[dict[str, object]]:
 
 
 def summary_markdown(rows: list[dict], *, generated_at: datetime, filters: dict[str, str]) -> str:
-    """研究者用の合計・参加者表・列の短縮説明を作る（設計書 2026-10-18 §3.2）。"""
+    """研究者用の合計・参加者表・列の短縮説明を作る。"""
     total = lambda key: sum(r[key] for r in rows)
     lines = ['# 実験データ書き出し', '', f'生成日時: {fmt_jst(generated_at)} JST',
              '絞り込み: ' + ('、'.join(f'{k}: {v}' for k, v in filters.items()) or 'なし'), '',

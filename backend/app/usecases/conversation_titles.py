@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 def shorten_title(value: str, limit: int, lang: str) -> str:
     if len(value) <= limit:
         return value
-    # Prefer a complete clause; never keep an arbitrary prefix of a word.
+    # 文節の切れ目で切り、単語の途中までは残さない
     if lang == 'en':
         return value[:limit + 1].rsplit(' ', 1)[0] if ' ' in value[:limit + 1] else ''
     clauses = re.split(r'[、,。．.!！?？;；]', value)

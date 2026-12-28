@@ -1,4 +1,4 @@
-"""会話用の気象庁予報。日付は計画と同じ規則で解く（計画73）。"""
+"""会話用の気象庁予報。日付は計画と同じ規則で解く。"""
 from __future__ import annotations
 
 import logging

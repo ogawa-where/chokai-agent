@@ -74,8 +74,8 @@ def lunch_answer(turn, data):
     text = turn.user_text
     if not re.search(r'(?:お昼|昼食|ランチ).*?(?:どこ|場所|おすすめ|何)|(?:lunch).*?(?:where|options|recommend)|(?:where|options|recommend).*?lunch', text, re.I):
         return None
-    # Shown English plans keep the established search/edit routing.
-    # During intake, lunch wishes must reach the preference parser.
+    # 表示中の英語のプランは、これまでどおり検索・編集の経路へ回す
+    # 聞き取りの間は、昼食の希望を嗜好の解析へ渡す
     if re.search(r'\blunch\b', text, re.I) and (turn.plan_payload or not re.search(r'\b(?:where|options|recommend)\b', text, re.I)):
         return None
     if re.search(r'組んで|替えて|変えて|外して|\b(?:pick|choose|select)\b', text, re.I):
