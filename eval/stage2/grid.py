@@ -1,4 +1,4 @@
-"""［仮説］の値のグリッド（README §0 の規則で選ぶ）。結果は eval/stage2/results/grid.json。"""
+"""［仮説］の値のグリッド。結果は eval/stage2/results/grid.json。"""
 from __future__ import annotations
 
 import json

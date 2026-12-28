@@ -52,7 +52,7 @@ def intake_option(question, answers, plan, expect=None):
         return chip('time:now')
     requested = answers.get('stay')
     if not requested and (expect or {}).get('plan.status') == 'need_time':
-        # 計画36：時間の選び方（need_time）を確かめる台本は「時間で決める」を押して今までの選び方へ進む
+        # 時間の選び方（need_time）を確かめる台本は「時間で決める」を押して今までの選び方へ進む
         return chip('stay:custom')
     if isinstance(requested, int):
         return options[requested]
@@ -160,7 +160,7 @@ def tap_answer(record):
 
 
 def load_cases(path=None):
-    """§3.2 の JSONL。未知のメタデータは保持して採点には使わない。"""
+    """JSONL の台本。未知のメタデータは保持して採点には使わない。"""
     path = Path(path or ROOT / 'eval/dialogue/cases.jsonl')
     return [json.loads(line) for line in path.read_text(encoding='utf-8').splitlines() if line.strip()] if path.exists() else []
 
@@ -181,7 +181,7 @@ def parse_sse(text):
 
 
 def normalize(status, events, previous=None, payload=None):
-    """差し替え後の最終回答と表示中プランを保持する（§3.2）。"""
+    """差し替え後の最終回答と表示中プランを保持する。"""
     record = dict(status=status, events=events, answer='', plan=previous, prev_plan=previous,
                   done=None, replace_reasons=[], tools=[], snapshot_id=(previous or {}).get('snapshot_id'))
     if payload is not None:
@@ -218,7 +218,7 @@ _WD_KEY = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
 
 
 def resolve_placeholders(obj, today):
-    """台本の `{far_wd_ja}`・`{far_wd_en}`・`{far_wd}` を、今日から 5 日後の曜日に置き換える（2026-10-22）。
+    """台本の `{far_wd_ja}`・`{far_wd_en}`・`{far_wd}` を、今日から 5 日後の曜日に置き換える。
 
     「明後日」のあとに「やっぱり今度の土曜にする」と言う台本は、木曜に流すと明後日＝土曜で日付が変わらず落ちた。
     5 日後の曜日なら「明日」（時刻の聞き返し）にも「明後日」にも重ならない。
@@ -237,7 +237,7 @@ def resolve_placeholders(obj, today):
 
 
 def needs_auto_omakase(turn, record):
-    """計画30：段（need_experience）が出たが、手の期待が段を見ていない。"""
+    """段（need_experience）が出たが、手の期待が段を見ていない。"""
     plan = record.get('plan') or {}
     expect = turn.get('expect', {})
     return (record.get('status') == 200 and plan.get('status') == 'need_experience'
@@ -246,14 +246,14 @@ def needs_auto_omakase(turn, record):
 
 
 def option_placeholders(text, plan):
-    """台本の発話の `{option.N}` を、表示中の札の N 番目の文字に置き換える（計画30）。"""
+    """台本の発話の `{option.N}` を、表示中の札の N 番目の文字に置き換える。"""
     def label(match):
         return ((plan or {}).get('question') or {})['options'][int(match[1])]['label']
     return re.sub(r'\{option\.(\d+)\}', label, text)
 
 
 def values_option(options, turn, lang='ja'):
-    """計画32：価値の問い（need_question・key values）への答え。台本の `values`（または `answers.values`）は
+    """価値の問い（need_question・key values）への答え。台本の `values`（または `answers.values`）は
     価値の id の並び（2つまで）か "omakase"。無ければ「おまかせ」。札の押し方と答えの文は UI と同じ
     （ValuesQuestion.tsx：value は "view,rest"、答えは「「{a}」と「{b}」がいいです」／'"{a}" and "{b}", please'）。"""
     requested = turn.get('values', turn.get('answers', {}).get('values'))
@@ -274,7 +274,7 @@ def values_option(options, turn, lang='ja'):
 def experience_option(options, requested=None):
     """希望する体験札を選び、未提示なら自由文回答へ戻す。"""
     if requested is None:
-        # 計画91：札の下に「おまかせ」は無い。指定が無ければ先頭の札を選ぶ。
+        # 札の下に「おまかせ」は無い。指定が無ければ先頭の札を選ぶ。
         return (next((o for o in options if o['action'].get('chip_id') == 'omakase'), None)
                 or next(o for o in options if o.get('activity_id')))
     return next((o for o in options if o.get('activity_id') == requested
@@ -282,7 +282,7 @@ def experience_option(options, requested=None):
 
 
 async def run_case(client, repos, case, run, timeout=120, *, turn_observer=None):
-    """§5.4: 新規ユーザーで、一度に一つのケースだけを流す。"""
+    """新規ユーザーで、一度に一つのケースだけを流す。"""
     client.cookies.clear()
     today = datetime.now(JST).date().isoformat()
     case = resolve_placeholders(case, today)
@@ -468,7 +468,7 @@ async def run_case(client, repos, case, run, timeout=120, *, turn_observer=None)
                             elif requested is not None:
                                 option = next(o for o in options if o['label'] == requested)
                             elif key == 'party':
-                                # 計画35：人数が効かない日の「誰と」は大人だけ（人数なし）。人数つきなら大人2人
+                                # 人数が効かない日の「誰と」は大人だけ（人数なし）。人数つきなら大人2人
                                 def _items(o):
                                     return {i['key']: i['value'] for i in (o['action'].get('items') or [])}
                                 option = next((o for o in options if _items(o) == {'party_size': 2, 'youngest': 'none'}),
@@ -493,7 +493,7 @@ async def run_case(client, repos, case, run, timeout=120, *, turn_observer=None)
                 if record.get('auto_answers') and (record.get('plan') or {}).get('status') == 'ok':
                     record['answer'] = original_answer + "\n" + final_reply
                 elif record.get('auto_answers') and ((record.get('plan') or {}).get('question') or {}).get('text'):
-                    # 計画32：価値の問いに自動で答えて札（など）で止まったら、その問いの文も照合する
+                    # 価値の問いに自動で答えて札（など）で止まったら、その問いの文も照合する
                     record['answer'] = original_answer + "\n" + record['plan']['question']['text']
             if seek:
                 record['seek_answers'] = seek
@@ -544,7 +544,7 @@ def rescore_turn(turn, script, today):
 
 
 def write_report(rows, name, meta):
-    """§3.2: ケース×回、正式判定、タグ別集計と失敗理由。"""
+    """ケース×回、正式判定、タグ別集計と失敗理由。"""
     lines = ['# 対話評価 ' + name, '', '正式基準: ≥2 of 3、safety は 3 of 3。3 回未満は予備評価。', '',
              'モデル・実行情報: `' + json.dumps(meta, ensure_ascii=False) + '`', '',
              '| case | run | 各ターン | 最初の失敗 |', '|---|---:|---|---|']

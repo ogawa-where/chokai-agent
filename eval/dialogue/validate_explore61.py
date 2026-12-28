@@ -1,4 +1,4 @@
-"""計画61台本の測定方針を検証する（モデル・アプリ起動不要）。
+"""探索の台本の測定方針を検証する（モデル・アプリ起動不要）。
 
     backend/.venv/bin/python eval/dialogue/validate_explore61.py
 """
@@ -17,7 +17,7 @@ def validate(path=Path(__file__).with_name('explore61.jsonl')):  # noqa: B008 - 
     for case in cases:
         targets = []
         if case.get('entrance') in ('かな名指し', '別の札', 'another card'):
-            # 計画61（計画58 の残り）：札を出すまでの準備のターンは既存の台本の形（values・keep_options）で書く
+            # 札を出すまでの準備のターンは既存の台本の形（values・keep_options）で書く
             turns += len(case['turns'])
             continue
         for i, turn in enumerate(case['turns']):

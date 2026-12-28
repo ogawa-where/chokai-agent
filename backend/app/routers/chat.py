@@ -77,21 +77,21 @@ async def _sse_stream(repos: Repos, prep: turn_prep.TurnPrep, settings: Settings
     started = monotonic()
     record = TurnRecord()
     avoid = await turn_prep.last_thought(repos, prep.conversation.id)
-    # コードが書く文（プラン・説明文）は利用者の言語（users.lang）。LLM の答えは発話の言語のまま（設計書 §7）
+    # コードが書く文（プラン・説明文）は利用者の言語（users.lang）。LLM の答えは発話の言語のまま
     plan_turn = PlanTurn(
         previous_plan=prep.previous_plan, lang=prep.lang, ask_only=ask_only, offer_options=settings.experience_options,
         intake_questions=settings.intake_questions,
         intake_voi=settings.intake_voi,
         intake_agent_questions=settings.intake_agent_questions,
         # 根拠の照合は今の発話だけに当てる（直前の plan_note と同じ役割の行が合わさると、
-        # 「（◯◯を選びました）」から関心や地域を拾った。計画30 の実機）
+        # 「（◯◯を選びました）」から関心や地域を拾ってしまう）
         user_text=user_text)
     stream = stream_chat_turn(prep.messages, settings=settings, plan_state=prep.plan_state,
                               plan_payload=prep.plan_payload, plan_turn=plan_turn)
     stream = with_progress(stream)
     try:
         turn_data = {"user_message_id": prep.user_message_id}
-        if prep.question_message:  # 計画30：保留中の問いを会話に残した（画面は発話の前に出す）
+        if prep.question_message:  # 保留中の問いを会話に残した（画面は発話の前に出す）
             turn_data["question_message"] = prep.question_message
         yield format_sse({"event": "turn", "data": turn_data})
         async with aclosing(stream):
@@ -124,7 +124,7 @@ async def _sse_stream(repos: Repos, prep: turn_prep.TurnPrep, settings: Settings
                         if edit_log:
                             payload.__pydantic_private__['_edit_tool_log'] = edit_log
                         # 別の日を言われて組み直さなかったターン（新しい相談の勧め）は、表示中のプランと
-                        # 同じ payload なので保存しない（snapshot を増やさない。設計書 field-experiment-design §5.3）
+                        # 同じ payload なので保存しない（snapshot を増やさない）
                         if turn_prep.should_record_plan(prep, payload):
                             snap = await turn_prep.record_plan(repos, prep, payload, trigger="chat")
                             record.payload = payload
@@ -137,7 +137,7 @@ async def _sse_stream(repos: Repos, prep: turn_prep.TurnPrep, settings: Settings
                         thought = chat_turn_thought(record.tools, record.payload, prep.plan_payload,
                                                     settings, prep.lang, avoid=avoid, user_text=user_text)
                         data = {**data, "thought": thought, "elapsed_ms": max(0, int((monotonic() - started) * 1000))}
-                        # 計画83：答えの下のカード（天気・本文に出た体験）。作れなければ載せない
+                        # 答えの下のカード（天気・本文に出た体験）。作れなければ載せない
                         cards = answer_cards.turn_cards(plan_turn, "".join(record.parts), record.payload or prep.plan_payload,
                                                         prep.lang, planned=record.snapshot_id is not None, settings=settings)
                         if cards:

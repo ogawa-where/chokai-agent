@@ -12,14 +12,14 @@ from app.schemas.coordinates import LatLon
 from app.schemas.errors import SseErrorCode
 from app.schemas.limits import INT64_MAX, UUID_PATTERN, ensure_utf8
 
-# --- SSE イベント種別（04編 §2.2。`plan` は 21編 §7.1、`answer_replace` は 21編 §17 で追加） ---
+# SSE イベント種別。
 # `turn`（最初に1回）・`queue`（生成枠の順番待ち）は /chat と /plan の SSE、`result` は /plan の SSE だけ（routers/chat.py・plan.py）
 SSEEventType = Literal["turn", "queue", "tool_start", "plan", "tool_end", "token", "answer_replace", "done", "error", "result"]
 # answer_replace の理由（照合で見つかった違反の種類。duplicate＝同じ本文の繰り返しを1回に、
 # period＝根拠に無い時期の言い方、relation＝根拠に無い位置の関係（「管理棟付近の」）、
 # plan_updated＝同じターンでプランを組み直した・前置きが流れた、phone_owner＝電話番号に付けた組織名の
 # 取り違え、name_form＝市町村名・部署名の字の誤り（contact_check.py）、caveat＝安全上の注意を末尾に足した（caveats.py））
-# 21編 §21.8：地名・内部 ID の置き換え理由も型に含める。
+# 地名・内部 ID の置き換え理由も型に含める
 AnswerReplaceReason = Literal["assertion", "out_of_scope", "phone", "count", "name", "period", "relation",
                               "citation", "duplicate", "plan_updated", "region", "volcano", "absence_recheck",
                               "phone_owner", "name_form", "caveat", "place_name", "internal_id", "language_cleanup"]
@@ -91,7 +91,7 @@ class ToolStartEvent(BaseModel):
     queries: list[str] | None = None
     pattern: str | None = None
     # 場所の書かれていない質問で、LLM より先にコードが候補の場所ごとに検索した（placeless.py）。画面はこれを
-    # 「場所が書かれていないので、候補の場所ごとに探しています」と出す（2026-10-20、足すだけ）
+    # 「場所が書かれていないので、候補の場所ごとに探しています」と出す
     presearch: bool = False
     # scope_note が公園と無関係な話題（範囲外）と判定したとき。画面はこのときだけ「ご案内できる範囲かを確かめています」を出す
     out_of_scope: bool = False
@@ -148,7 +148,7 @@ class DoneEvent(BaseModel):
     citations: list[Citation] = Field(default_factory=list)
     tool_calls: int = 0
     context_chars_used: int = 0
-    # 答えの下のカード（天気・本文に出た体験。usecases/answer_cards.py の dict）。作れたときだけ routers/chat.py が足す（計画83）
+    # 答えの下のカード（天気・本文に出た体験。usecases/answer_cards.py の dict）。作れたときだけ routers/chat.py が足す
     cards: list[dict[str, Any]] | None = None
 
 

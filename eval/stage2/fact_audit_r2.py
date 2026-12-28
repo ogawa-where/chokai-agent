@@ -1,4 +1,4 @@
-"""最終回答の事実監査・第2回（2026-10-12）。読むだけで、コード・データ・ナレッジは変えない。
+"""最終回答の事実監査・第2回。読むだけで、コード・データ・ナレッジは変えない。
 
 第1回（fact_audit.py）の取り出し・照合をそのまま使い、対象を final-46 / shishigahana-final-64 に替える。
 第2回で足したもの:
@@ -40,7 +40,7 @@ def split_body(answer: str) -> tuple[str, list[str]]:
     return "\n".join(body), [c.strip() for c in cav]
 
 
-# ---------------------------------------------------------------- 人が確かめた判定（本文の主張）
+# 人が確かめた判定（本文の主張）
 # set, id, class, severity, match, answer span, knowledge
 FINDINGS = [
     ("final-46", "F01", "MISATTRIBUTED", "low", ("num", "7か所"),
@@ -74,7 +74,7 @@ DEFECTS = [
      "out_of_scope の定型文を答えの途中に差し込み、「そのため」が前の文につながらない"),
 ]
 
-# ---------------------------------------------------------------- 安全上の注意の判定
+# 安全上の注意の判定
 # id: (relevance, 注意の規則, 理由)
 CAVEATS = {
     # final-46
@@ -121,7 +121,7 @@ CAVEATS = {
     "S057": ("relevant", "DAY-5・BEAR-2", "あがりこ大王を見に来た"),
 }
 
-# ---------------------------------------------------------------- 差し替えの判定（streamed_answer → answer）
+# 差し替えの判定（streamed_answer → answer）
 # id: (verdict, severity, 説明)。verdict: ok / improved / lost_info / introduced_error / awkward
 REWRITES = {
     "A07": ("improved", None, "absence_recheck。全国の状況（第5次RL・17.4%・120つがい）を足した。03編 L204 で確認"),

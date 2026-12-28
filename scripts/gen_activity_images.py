@@ -1,4 +1,4 @@
-"""体験ごとに1枚、Codex の image_gen で生成する（計画14）。出力: out/ACT-xxxx.png と out/manifest.json。"""
+"""体験ごとに1枚、Codex の image_gen で生成する。出力: out/ACT-xxxx.png と out/manifest.json。"""
 import json
 import subprocess
 import sys

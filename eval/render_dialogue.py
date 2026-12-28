@@ -1,4 +1,4 @@
-"""計画54：対話の結果（transcripts.jsonl）を人が読む Markdown にする。
+"""対話の結果（transcripts.jsonl）を人が読む Markdown にする。
 
     python3 eval/render_dialogue.py <結果ディレクトリ|transcripts.jsonl> --ids L3-JA-NAT-001 --out docs/research/x.md [--title ...]
 

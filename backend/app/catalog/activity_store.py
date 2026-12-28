@@ -1,28 +1,20 @@
-"""計画エンジンが使うデータの読み込みと起動時の検査（catalog層。docs/21_stage2_design.md §4.1・§7.5）。
+"""計画エンジンが使うデータ（chokai_knowledge/data/）の読み込みと起動時の検査。
 
-読むもの（chokai_knowledge/data/）:
-  activities_seed.json  体験76件         site_geo.json     場所の代表点・地域・標高帯・市町村
-  interest_tags.json    関心タグ          gate_rules.json   判定規則（定型文つき）
-  access_services.json  車なしの二次交通  check_links.json  確認先の公式 URL
-  notices.json          随時情報（クマ）  facilities.json   設備（休止中の施設）
-  route_origins.json    ルート検索の出発点の候補（道の駅・主な施設。設計書 field-experiment-design §6.3）
+読むもの: activities_seed・site_geo・interest_tags・gate_rules・access_services・check_links・
+notices・facilities・route_origins（いずれも .json）
 
-検査（違反があれば DataIntegrityError。起動させない：12編 3.11「警告文の省略を許さない」）:
-  - 体験が参照する規則 ID がすべて gate_rules.json にあり、定型文（what・do）を持つ
-  - 体験が参照する場所がすべて site_geo.json にあり、座標・地域・標高帯・市町村を持つ
+検査（違反は DataIntegrityError で起動させない。警告文の省略を許さないため）:
+  - 体験が参照する規則 ID・場所がすべてあり、定型文（what・do）・座標・地域・標高帯・市町村を持つ
   - 規則・交通が参照する確認先・場所が存在する／全体験に関心タグがある
-  - 規則の英訳（text_en。設計書 field-experiment-design §7.1）：what・do が空でない、why は原文に理由がある規則だけ。
-    原文の数（14時・2,236m・11〜12月・100万円…）が英訳のどこかに、認めた書き方で全部ある（en_number_gaps）。
-    text_en の無い規則は検査しない（英語の画面でも日本語のまま出す）
-  - 出発点の候補：名前が空でない・site_id が site_geo.json にある（点はそこから引く）・
-    点が東北の範囲（緯度 37.5〜41.5、経度 138.5〜142.5）に入る（§6.3）
+  - 規則の英訳（text_en）: what・do が空でない、why は原文に理由がある規則だけ。
+    原文の数（14時・2,236m・11〜12月…）が英訳に認めた書き方で全部ある。text_en の無い規則は検査しない
+  - 出発点の候補: 名前が空でない・site_id が site_geo.json にある・点が東北の範囲に入る
 
-鮮度（data_freshness。起動時に警告を出し、/health の data に載せる）:
-  - valid_until が今日より前（expired。計画では PLAN-EXPIRED で外れる）か、今日から60日以内（expiring_soon）
-  - 年の日付つきの期間しか持たない（例年の期間＝year:null が無い）体験の、最後の期間の終わりが
-    今日より前（expired。翌年の日程が未登録で、どの日にも組めない）か、60日以内（expiring_soon）
+鮮度（data_freshness。起動時に警告し、/health の data に載せる）:
+  - valid_until が今日より前（expired）か、今日から60日以内（expiring_soon）
+  - 年の日付つきの期間しか持たない体験は、最後の期間の終わりで同じく判定する
 
-依存規則: この層は LLM・上位層を一切知らない。参照するのは core（settings・errors）と schemas.plan（VALUE_IDS・ValueId）のみ。
+依存規則: LLM・上位層を知らない。参照するのは core（settings・errors）と schemas.plan のみ。
 """
 from __future__ import annotations
 
@@ -55,7 +47,7 @@ ORIGIN_KINDS = ("michinoeki", "facility", "office", "trailhead", "station")
 
 
 class DataIntegrityError(ChokaiError, RuntimeError):
-    """データの欠け（定型文・座標）。計画の失敗として扱い、起動しない（21編 §4.1）。"""
+    """データの欠け（定型文・座標）。計画の失敗として扱い、起動しない"""
 
 
 @dataclass(frozen=True)
@@ -76,7 +68,7 @@ class Site:
 
 @dataclass(frozen=True)
 class RouteOrigin:
-    """ルート検索の出発点の候補（§6.3「地名から選ぶ」）。点は site_geo.json から引くか、出典つきで直接持つ。"""
+    """ルート検索の出発点の候補。点は site_geo.json から引くか、出典つきで直接持つ"""
 
     id: str
     label: str
@@ -161,7 +153,7 @@ class LunchSpot:
     open_windows: list[dict] | None
     value_tags: dict[str, int]
     sources: list[dict]
-    named_only: bool = False  # 名指しされたときだけ選ぶ（申込が要る体験など。計画33）
+    named_only: bool = False  # 名指しされたときだけ選ぶ（申込が要る体験など）
 
 
 @dataclass(frozen=True)
@@ -212,7 +204,7 @@ def _level_int(s: str | None, prefix: str, default: int) -> int:
         return default
 
 
-# --- 規則の英訳の検査（設計書 field-experiment-design §7.1。chokai_knowledge/tools/validate_data.py もこれを使う） ---
+# 規則の英訳の検査（chokai_knowledge/tools/validate_data.py もこれを使う）
 # 原文の数を1つずつ取り出し、英訳（what・do・why の連結）に認めた書き方で現れるかを見る。
 # 書き方の対応（単位）: 時 ↔ 14:00／2 pm、HH:MM ↔ そのまま／5 pm・8 am、月 ↔ 月の名前（October・Oct）、
 # 万 ↔ 1,000,000／1 million、割 ↔ 80%、円 ↔ ¥／yen、m・km・mm・m/s・℃・％ は数のすぐ後に単位、
@@ -256,7 +248,7 @@ def _en_norm(en: str) -> str:
 
 
 def _hour_forms(n: int, minute: int | None) -> list[str]:
-    """「N時（M分）」の英訳の書き方（最終レビュー M1。24時制 N:00 か、12時制の am・pm。am・pm を取り違えない）。
+    """「N時（M分）」の英訳の書き方（24時制 N:00 か、12時制の am・pm。am・pm を取り違えない）。
 
     N<12 は "N am"・"N a.m."・"N:00"（pm を後ろに付けない）。N≥12 は "(N−12) pm"・"N:00"。
     12時は "12 pm"・"noon"、0時・24時は "0:00"・"24:00"・"12 am"・"midnight"。分は ":MM" で（時だけなら ":00" のみ）。
@@ -363,7 +355,7 @@ def text_en_errors(r: dict[str, Any]) -> list[str]:
 
 
 def interest_tag_errors(tags: dict[str, Any]) -> list[str]:
-    """関心タグの表示名の検査（計画6 Task 5）：label_ja と label_en（画面のチップ）が非空。"""
+    """関心タグの表示名の検査: label_ja と label_en（画面のチップ）が非空。"""
     return [
         f"interest_tags {tag.get('id')}: {k} が空"
         for tag in tags.get("tags", [])
@@ -561,7 +553,7 @@ def load_planning_data(data_dir: Path) -> PlanningData:
 
 
 def _load_origins(raw: list[dict[str, Any]], sites: dict[str, Site], errors: list[str]) -> list[RouteOrigin]:
-    """出発点の候補を検査して読む（§6.3）。違反は errors に足す（起動させない）。"""
+    """出発点の候補を検査して読む。違反は errors に足す（起動させない）。"""
     out: list[RouteOrigin] = []
     seen: set[str] = set()
     for o in raw:
@@ -609,9 +601,6 @@ def get_planning_data(settings: Settings | None = None) -> PlanningData:
     """読み込み・検査は1プロセス1回（lru_cache）。"""
     s = settings or get_settings()
     return _cached(str(s.knowledge_data_dir))
-
-
-# --- データの鮮度 -------------------------------------------------------------
 
 
 @dataclass(frozen=True)
