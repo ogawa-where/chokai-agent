@@ -1,4 +1,4 @@
-"""同じ会話への /plan が同時に 2 本来たときの扱い（監査 B4）。build_plan に待ちを入れて、読みと書きの間に割り込ませる。"""
+"""同じ会話への /plan が同時に 2 本来たときの扱い。build_plan に待ちを入れて、読みと書きの間に割り込ませる。"""
 from __future__ import annotations
 
 import asyncio

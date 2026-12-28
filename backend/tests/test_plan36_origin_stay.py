@@ -1,4 +1,4 @@
-"""Plan36 pure contracts, with persistence tested through MemoryRepos."""
+"""Pure contracts, with persistence tested through MemoryRepos."""
 import asyncio
 import re
 from datetime import date, datetime, timedelta
@@ -119,7 +119,7 @@ def test_origin_schedule_and_travel_note(return_trip):
     st.origin=resolve_place('道の駅象潟',D)
     st.origin.return_trip=return_trip
     p=call(st)
-    assert p.status=='ok' and p.departure.time=='9:00'  # 計画36：行程の時刻と同じ書き方（9:45 と並ぶ）
+    assert p.status=='ok' and p.departure.time=='9:00'  # 行程の時刻と同じ書き方（9:45 と並ぶ）
     located=[s for s in p.slots if s.activity_id or (s.lunch and s.lunch.spot_id)]
     first=located[0]
     site=D.activities[first.activity_id].first_site if first.activity_id else D.lunch_spots[first.lunch.spot_id].site_id
@@ -278,7 +278,7 @@ def test_waiting_before_first_activity_starts_after_origin_travel():
 
 @pytest.mark.parametrize('lang,want', [('ja', '道の駅おおうちから'), ('en', 'Roadside Station Ouchi Poporokko')])
 def test_origin_answer_is_acknowledged(lang, want):
-    # 実機：出発地を答えたあとの返答が「では、そのまま進めます。」だった
+    # 出発地を答えたあとの返答が「では、そのまま進めます。」だった
     p = call(initial(), chip('stay:180'), lang=lang)
     p = call(p.plan_state, chip('origin:ORG-0006'), lang=lang)
     assert p.question.key == 'party'
@@ -308,7 +308,7 @@ def test_current_location_next_to_a_station_uses_its_road_table():
 
 
 def test_stated_end_time_is_not_replaced_by_the_stay_question():
-    # 対話の台本 L2-JA-TIME-004：「明後日、15時までに帰りたい」に「一日」の札が答えられ、終わり 15:00 が日の入りに置き換わった
+    # 「明後日、15時までに帰りたい」に「一日」の札が答えられ、終わり 15:00 が日の入りに置き換わった
     st = initial(DAY + timedelta(days=2))
     st.conditions.end_time.value, st.conditions.end_time.status = 900, 'confirmed'
     p = call(st)
@@ -317,7 +317,7 @@ def test_stated_end_time_is_not_replaced_by_the_stay_question():
 
 
 def test_date_change_after_stay_asks_time_again():
-    # 対話の台本 L2-JA-DATE-004・L2-JA-OD-003：プランのあと「やっぱり明日」で、前の日の滞在の時刻のまま組んでいた
+    # プランのあと「やっぱり明日」で、前の日の滞在の時刻のまま組んでいた
     p = call(initial(), chip('stay:180'))
     p = call(p.plan_state, chip('origin:ORG-0006'))
     st = p.plan_state

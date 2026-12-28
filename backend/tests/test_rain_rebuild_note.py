@@ -1,4 +1,4 @@
-"""「雨の日にしたい」の組み直し（M3）: 行程が変わらないときは「組みました」と言わない。"""
+"""「雨の日にしたい」の組み直し: 行程が変わらないときは「組みました」と言わない。"""
 import pytest
 from edit5_support import DAY, NOW, fair, get_planning_data, plan, state
 

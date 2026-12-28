@@ -1,4 +1,4 @@
-"""計画41：候補の根拠、状態遷移、成立条件を純粋なエンジンで確かめる。"""
+"""候補の根拠、状態遷移、成立条件を純粋なエンジンで確かめる。"""
 import re
 from datetime import date, datetime
 
@@ -210,7 +210,7 @@ def test_catalog_context_and_facts(monkeypatch, lang, key):
         st.previous_activities = [it.act.id for it in res.plan.items if it.act]
     candidates = offered(st, weather, lang)
     candidate = next(c for c in candidates if c.key == key)
-    # 計画58-D：ボタンに出る発話を文で送っても同じ操作になる。
+    # ボタンに出る発話を文で送っても同じ操作になる。
     if key not in sq.LEGACY:
         from app.schemas.plan import Question
         from app.usecases.planning.run.pending_answers import pending_intake_action
@@ -321,7 +321,7 @@ def test_peak_prefers_usable_season_over_value_cover_and_falls_back(monkeypatch)
             return ['見ごろ入りは成立しない']
         return original_verify(plan, ctx)
     monkeypatch.setattr(engine, 'verify_plan', reject_peak)
-    monkeypatch.setattr(verify, 'verify_plan', reject_peak)  # assemble_day（旧 engine._assemble）が使う側
+    monkeypatch.setattr(verify, 'verify_plan', reject_peak)  # assemble_dayが使う側
     fallback = verify.assemble_day(accepted, NOW, wet, D)[1]
     assert rejected
     assert fallback.plan
@@ -348,7 +348,7 @@ def test_walk_answer_normal_sticks_and_changes_plan(member):
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_answer_to_situational_question_gets_its_own_ack(lang):
-    """計画41：予約の問いに答えたあとの次の問い（雨など）が「では、そのまま進めます」で始まらない。"""
+    """予約の問いに答えたあとの次の問い（雨など）が「では、そのまま進めます」で始まらない。"""
     booked = next(a for a in D.activities.values() if (a.raw.get('booking') or {}).get('required'))
     st = initial(DAY)
     st.focus = booked.id

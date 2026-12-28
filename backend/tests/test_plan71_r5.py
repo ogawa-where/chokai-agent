@@ -1,4 +1,4 @@
-"""第5周：種類を最後へ（K1・K2）、プランに無い種類を外す（K1）、おまかせの返事（K3）。ja/en。"""
+"""種類を最後へ、プランに無い種類を外す、おまかせの返事。ja/en。"""
 import pytest
 from test_plan52_edit_ops import turn
 from test_planning_edit_engine import NOW, D, run, setup
@@ -97,7 +97,7 @@ def test_claim_without_change_is_replaced():
 @pytest.mark.asyncio
 @pytest.mark.parametrize('lang,text', [('ja', '帰りに温泉よりたい'), ('ja', '温泉は最後にして'), ('en', 'put hot springs last')])
 async def test_bubble_through_plan_day(lang, text):
-    """実機の入口（plan_day）でも、記録された「もう最後です」の文が返事になり、外す・並べ直すと言わない。"""
+    """入口（plan_day）でも、記録された「もう最後です」の文が返事になり、外す・並べ直すと言わない。"""
     from app.core.settings import Settings
     from app.usecases.chat_turn.plan_narration import chat_plan_text
     shown = with_second_bath(lang)
@@ -157,7 +157,7 @@ async def test_omakase_bubble_has_no_unspoken_place(lang, first, text):
         assert '鳥海山なら' not in bubble and 'Mt. Chokai' not in bubble
 
 
-# --- 登録の関心は引用してよい（L2-JA-EXP-001・003）。言っていない関心は引用しない（E3） ---------------
+# 登録の関心は引用してよい。言っていない関心は引用しない
 
 def _registered_state(tags, lang_day=None):
     from datetime import date
@@ -204,7 +204,7 @@ def test_registered_mountain_out_of_season_is_said(lang):
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_unregistered_unspoken_interest_is_not_quoted(lang):
-    """登録は滝・湧水・海だけ。言っていない山（推測・既定値）は引用しない（E3）。"""
+    """登録は滝・湧水・海だけ。言っていない山（推測・既定値）は引用しない。"""
     from planning_fakes import fair
     from test_plan71_r2a import DAY
     from test_plan71_r2a import NOW as N

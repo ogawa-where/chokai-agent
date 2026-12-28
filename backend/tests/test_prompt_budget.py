@@ -1,4 +1,4 @@
-"""固定プロンプト＋ツール定義のトークン数（計画 2026-10-17-04 Global Constraints：≤ 6,400）。
+"""固定プロンプト＋ツール定義のトークン数。
 
 vLLM が受け取るものと同じに測る：build_graph と同じく ChatOpenAI.bind_tools(TOOLS) で作った
 ツールの定義（bind の kwargs["tools"]）と SYSTEM_PROMPT を、実モデルのトークナイザーの

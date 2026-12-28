@@ -115,7 +115,7 @@ async def test_switch(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_model_cannot_skip_questions():
-    """計画41：「今組む」はモデルに選ばせない（実モデルで4割が雨の問いも飛ばした）。止めるのは利用者の「もう組んで」だけ。"""
+    """「今組む」はモデルに選ばせない（実モデルで4割が雨の問いも飛ばした）。止めるのは利用者の「もう組んで」だけ。"""
     async def replan(st):
         raise AssertionError('再計画しない')
     p, log = await finalize_question(payload(), settings=Settings(question_writer=True), lang='ja', replan=replan, llm=Fake({'id':'none'}))

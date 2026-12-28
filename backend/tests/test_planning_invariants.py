@@ -1,4 +1,4 @@
-"""T2 安全の不変条件・T3 決定的であること（docs/21 §9.1）。
+"""安全の不変条件と、計画が決定的であること。
 
 日付×条件×天気で全部計画し、判定とは別に書いた検査器（verify）で、除外すべき体験が枠に
 入っていないか・必須の注意が欠けていないかを調べる。違反0件が合格。
@@ -104,7 +104,7 @@ def test_safety_invariants_full_year(capsys):
     assert not violations, violations[:10]
 
 
-# 出発・終了時刻の格子（§5.2）。None は既定（9:00・17:00 と日の入りの早い方）
+# 出発・終了時刻の格子。None は既定（9:00・17:00 と日の入りの早い方）
 TIME_GRID = [(st, en) for st in (9 * 60, 13 * 60, 15 * 60, 16 * 60 + 40)
              for en in (12 * 60 + 30, 15 * 60, None)]
 
@@ -148,7 +148,7 @@ def test_safety_invariants_time_grid_full_year(capsys):
 
 
 def test_deterministic_same_input_same_json():
-    """T3: 同じ入力で2回計画し、JSON が一致する。"""
+    """同じ入力で2回計画し、JSON が一致する。"""
     from planning_fakes import NOW
 
     for day in (Date(2026, 10, 18), Date(2027, 1, 16), Date(2027, 5, 3), Date(2027, 8, 1)):
@@ -160,7 +160,7 @@ def test_deterministic_same_input_same_json():
 
 
 def test_safety_invariants_hot_days():
-    """暑い日（GATE-WX-7 の 31℃・35℃の両方。§19）も違反0件。35℃以上の午後の低標高の屋外には強い文が付く。"""
+    """暑い日（GATE-WX-7 の 31℃・35℃の両方）も違反0件。35℃以上の午後の低標高の屋外には強い文が付く。"""
     data = get_planning_data()
     violations, strong = [], 0
     for i in range(0, 77, 4):  # 7/1〜9/15

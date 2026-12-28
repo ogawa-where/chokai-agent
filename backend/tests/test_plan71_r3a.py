@@ -1,4 +1,4 @@
-"""第3周-A：表示本文の保持と、提案から受け入れまでの往復（ja/en）。"""
+"""表示本文の保持と、提案から受け入れまでの往復（ja/en）。"""
 from copy import deepcopy
 
 import pytest

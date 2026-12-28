@@ -1,4 +1,4 @@
-"""全体レビューの境界値と純粋関数の回帰。外部サービスは使わない。"""
+"""境界値と純粋関数の回帰。外部サービスは使わない。"""
 import asyncio
 import dataclasses
 import logging
@@ -49,7 +49,7 @@ def test_invalid_request(cls, kw):
 
 def test_account_normalization():
     assert RegisterRequest(display_name='  花子  ').display_name == '花子'
-    # 計画20：ログインは呼び名。旧 ID の正規化は usecases.accounts.login が行う（schema は値を保つ）。
+    # ログインは呼び名。旧 ID の正規化は usecases.accounts.login が行う（schema は値を保つ）。
     assert LoginRequest(login_id=' abcd1234 ').name == ' abcd1234 '
     assert LoginRequest(name='花子').name == '花子'
     assert len(ChatRequest(message='a'*2000).message) == 2000

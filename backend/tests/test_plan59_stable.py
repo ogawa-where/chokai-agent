@@ -1,4 +1,4 @@
-"""計画59：移動・時刻の変更では体験を増やさない。"""
+"""移動・時刻の変更では体験を増やさない。"""
 import json
 from pathlib import Path
 
@@ -224,7 +224,7 @@ def test_finish_back_at_start_matches_requested_label(kind, key):
     assert after.plan_state.origin.return_trip is True
     assert after.return_leg.label == after.departure.label
 
-# 計画59：会話545の早期返却・到着地・時間短縮の回帰を防ぐ。
+# 会話545の早期返却・到着地・時間短縮の回帰を防ぐ。
 def _shown_545():
     st = PlanState.model_validate(json.loads((Path(__file__).parent / 'fixtures/plan59_545.json').read_text())['plan_state'])
     st.conditions.start_time.value = 560
@@ -242,7 +242,7 @@ async def test_start_past_clears_keep_only():
     now = datetime.combine(before.date, datetime.min.time(), JST).replace(hour=10, minute=30)
     after = await run_plan_day(PlanDayArgs(start_text='9時'), PlanTurn(
         plan_payload=before, user_text='出発を9時にして', now=now, weather=w, lang='ja'))
-    assert after.status == 'ok' and after.slots  # clean/fix10: プランが出ているあいだは、聞き返しでプランを消さない
+    assert after.status == 'ok' and after.slots  # プランが出ているあいだは、聞き返しでプランを消さない
     assert after.question.key == 'start_past'
     assert after.plan_state.day.keep_only is None
     assert 'keep_only' not in after.plan_state.day.model_dump()
@@ -256,7 +256,7 @@ async def test_chat_destination_preserves_stops(text, monkeypatch):
     from app.schemas.plan import AddonOffer
     offer = AddonOffer(activity_id='ACT-1002', sentence='寄り道',
                        action=PlanAction(kind='set_condition', key='addon', value='ACT-1002'), spare_minutes=90)
-    # 計画59：エンジンが返した提案を専用分岐が消さないことも確かめる。
+    # エンジンが返した提案を専用分岐が消さないことも確かめる。
     def with_offer(*args, **kwargs):
         payload = plan(*args, **kwargs)
         payload.addon_offer = offer

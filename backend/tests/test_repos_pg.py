@@ -1,4 +1,4 @@
-"""PgRepos の往復テスト（docs/design/field-experiment-design.md §4.2）。
+"""PgRepos の往復テスト。
 
 tests/repo_contract.py の同じ関数を PostgreSQL で流す。DATABASE_URL_TEST が無いか接続できなければ skip
 （tests/conftest.py）。各テストは1トランザクションで巻き戻す。
@@ -32,7 +32,7 @@ async def test_add_snapshot_concurrent_seq_has_no_gaps_or_duplicates(pg_repos_co
 
 
 async def test_outer_repos_inside_transaction_is_outside_the_transaction(pg_repos_committing: PgRepos):
-    """transaction() のブロックの中で外側の repos に書くと、ブロックが失敗しても残る（MemoryRepos は検出して失敗させる）。"""
+    """transaction のブロックの中で外側の repos に書くと、ブロックが失敗しても残る（MemoryRepos は検出して失敗させる）。"""
     r = pg_repos_committing
     u = await r.create_user("o01", "O", "ja")
     with pytest.raises(RuntimeError):

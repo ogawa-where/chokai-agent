@@ -1,4 +1,4 @@
-"""計画52 task15：実機の行き止まりを実データと固定気象で再現する。"""
+"""行き止まりを実データと固定気象で再現する。"""
 from dataclasses import replace
 from datetime import date
 

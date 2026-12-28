@@ -46,7 +46,7 @@ def test_mismatch_counts_usable_defaults_and_batch_fix():
     mismatch = si.premise_mismatch(p, person, [], si.now_for(state.conditions.visit_date.value))
     assert set(mismatch['shown']) == {'party_size', 'has_car', 'effort'}
     assert set(mismatch['silent']) == {'has_75plus', 'wheelchair', 'start_time'}
-    # 計画62：08:00の希望と既定の09:00は別の時間窓。
+    # 08:00の希望と既定の09:00は別の時間窓。
     assert 'start_time' in mismatch['wrong']
     row = si.job((person, 'C'))
     fixed_keys = {i['key'] for i in row['assumption_fix']['action']['items']}
@@ -62,7 +62,7 @@ def test_stay_chips_custom_and_today():
     now = si.now_for(si.date.fromisoformat(person['visit_date']))
     ctx = si.PlanContext.build(si.D, state, now, None)
     from types import SimpleNamespace
-    # 札を出す時点の状態は、答え（出発時刻）をまだ持たない（計画71 R7：言われた開始時刻は滞在の答えが引き継ぐ）
+    # 札を出す時点の状態は、答え（出発時刻）をまだ持たない
     card_state = state.model_copy(deep=True)
     card_state.conditions.start_time = type(card_state.conditions.start_time)()
     card_state.conditions.end_time = type(card_state.conditions.end_time)()

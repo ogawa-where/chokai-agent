@@ -1,4 +1,4 @@
-"""MemoryRepos の往復テスト（docs/design/field-experiment-design.md §4.2）。
+"""MemoryRepos の往復テスト。
 
 本体は tests/repo_contract.py（PgRepos と共通）。
 """
@@ -32,7 +32,7 @@ def test_list_conversation_item_is_frozen():
 
 
 def test_outer_repos_inside_transaction_is_detected():
-    """transaction() のブロックの中で外側の repos を使うと RuntimeError（PgRepos では別の接続になり、書き込みが外に出る）。"""
+    """transaction のブロックの中で外側の repos を使うと RuntimeError（PgRepos では別の接続になり、書き込みが外に出る）。"""
     async def check():
         repos = MemoryRepos()
         user = await repos.create_user("a", "A", "ja")
@@ -57,7 +57,7 @@ def test_outer_repos_inside_transaction_is_detected():
 
 
 def test_conversation_list_returns_up_to_200_newest_first():
-    """会話の一覧は 50 件で切らない（上限は 200。docs/04 §1.3）。"""
+    """会話の一覧は 50 件で切らない（上限は 200）。"""
     from app.usecases import conversations
 
     async def check():

@@ -1,4 +1,4 @@
-"""Plan 32 output: explicit values explain; feasibility remains authoritative."""
+"""explicit values explain; feasibility remains authoritative."""
 import re
 from dataclasses import replace
 from datetime import date
@@ -131,7 +131,7 @@ def test_pillar_one_unchanged_for_same_slots(weather):
     st = state(DAY, effort="normal", has_car=True)
     st.day.pace = "normal"  # Hold pace fixed while testing value explanations.
     base = plan(st, NOW, weather(DAY))
-    # 計画33: 選んだ価値は順位（value_cover）に効く。base のプランがすでに中心の体験を持つ価値を選べば、組は同じ
+    # 選んだ価値は順位（value_cover）に効く。base のプランがすでに中心の体験を持つ価値を選べば、組は同じ
     data = get_planning_data()
     covered = [v for v in ("view", "rest", "learn", "local", "unique", "move")
                if any(data.value_tags.get(s.activity_id, {}).get(v) == 2 for s in base.slots if s.activity_id)]
@@ -241,7 +241,7 @@ def test_sunset_gate_rejects_best_match_at_late_placement():
 
 @pytest.mark.parametrize("lang", ["ja", "en"])
 def test_pinned_chosen_card_also_names_the_value(lang):
-    # 札で選んで固定した体験も、選んだ価値に触れる（計画32 の実機）。価値を選んでいなければ従来どおり
+    # 札で選んで固定した体験も、選んだ価値に触れる。価値を選んでいなければ従来どおり
     it = Item(start=0, span=1, act=D.activities["ACT-1002"], pinned=True)
     r = render.reason_for(it, context(["rest"]), "fair", lang=lang)
     assert r.code == "pinned" and len(r.clauses) == 2

@@ -1,4 +1,4 @@
-"""第4周の実発話を通す回帰テスト（LLM・ネットワークは使わない）。"""
+"""実発話を通す回帰テスト（LLM・ネットワークは使わない）。"""
 from datetime import date, datetime
 
 import pytest

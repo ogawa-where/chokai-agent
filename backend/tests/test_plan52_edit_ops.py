@@ -1,4 +1,4 @@
-"""計画52：純粋な編集、返答、文脈の回帰試験。"""
+"""純粋な編集、返答、文脈の回帰試験。"""
 import re
 from time import perf_counter
 
@@ -49,7 +49,7 @@ def test_explicit_ops_are_recorded_and_short(lang, op, kwargs):
     assert t.plan_payload.model_dump() == saved
     assert p.edit_result and p.plan_state.edits
     if op == 'extend_evening':
-        # 計画59：延長だけでは足さず、余裕は［足す］で示す。
+        # 延長だけでは足さず、余裕は［足す］で示す。
         assert set(activities(p)) == set(activities(t.plan_payload))
         assert p.addon_offer
     elif op not in ('set_start', 'set_end'):
@@ -366,7 +366,7 @@ def replay_shown(lang):
     p = plan(st, NOW, fair(st.conditions.visit_date.value, now=NOW), data=D, lang=lang)
     assert p.status == 'ok'
     p.plan_state.day.edit_area = None
-    p.plan_state.day.cross_area = False  # 地域をまたぐ印（fix11）が無い、それ以前に保存された状態の形
+    p.plan_state.day.cross_area = False  # 地域をまたぐ印が無い、それ以前に保存された状態の形
     return p
 
 

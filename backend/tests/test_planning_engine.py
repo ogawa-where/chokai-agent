@@ -1,4 +1,4 @@
-"""計画エンジン全体（docs/21 §3・§6・§7.2）: T4 固定・元に戻す、嗜好の更新、体力、検査器、POST /plan。"""
+"""計画エンジン全体: 固定・元に戻す、嗜好の更新、体力、検査器、POST /plan。"""
 from __future__ import annotations
 
 from datetime import date as Date
@@ -31,7 +31,7 @@ def act(aid):
     return D.activities[aid]
 
 
-# --- 日付 --------------------------------------------------------------------
+# 日付
 
 
 def test_no_date_asks_only_the_date():
@@ -52,7 +52,7 @@ def test_past_date_asks_again():
     assert p.status == "need_date"
 
 
-# --- 体力（§6.2） --------------------------------------------------------------
+# 体力
 
 
 def test_default_conditions_never_place_l4_or_l5():
@@ -72,7 +72,7 @@ def test_hard_allows_l4():
     assert not any(act(a).difficulty >= 5 for a in acts_of(p))
 
 
-# --- 枠の組み立て ----------------------------------------------------------------
+# 枠の組み立て
 
 
 def test_slots_cover_three_parts_with_times_and_maps():
@@ -138,7 +138,7 @@ def test_tozan_links_for_climbing():
         assert s.tozan and s.tozan.required and any("登山届" in l.label for l in s.tozan.links)
 
 
-# --- T4 固定と元に戻す（§6.6） -------------------------------------------------
+# T4 固定と元に戻す
 
 
 def test_pin_survives_recompute_and_other_changes():
@@ -183,11 +183,11 @@ def test_pinned_activity_that_becomes_invalid_is_dropped_with_note():
     assert any("固定を外しました" in n for n in p.notes)
 
 
-# --- 嗜好の更新（§6.3・§6.4） ---------------------------------------------------
+# 嗜好の更新
 
 
 def test_preference_update_formula_example():
-    """チップで湿原（+2, w=W_CHIP=1。E3 で決めた）→「興味がない」を2回 → (2×1 −1 −1)/3 = 0。"""
+    """チップで湿原（+2, w=W_CHIP=1）→「興味がない」を2回 → (2×1 −1 −1)/3 = 0。"""
     from app.usecases.planning.apply.preferences import W_CHIP
 
     assert W_CHIP == 1.0
@@ -232,7 +232,7 @@ def test_avoid_removes_tag_from_slots():
 
 
 def test_reason_does_not_credit_preference_for_season():
-    """季節で選んだものを嗜好のおかげにしない（§8.3）。"""
+    """季節で選んだものを嗜好のおかげにしない。"""
     p = plan(state(OCT18), NOW, fair(OCT18))
     assert all(s.reason.code != "interest" for s in p.slots if s.reason)
 
@@ -252,7 +252,7 @@ def test_invalid_action_raises():
         plan(state(OCT18), NOW, fair(OCT18), PlanAction(kind="chip", chip_id="nope"))
 
 
-# --- 検査器そのものの確かめ（違反を入れたら必ず見つける） ------------------------------
+# 検査器そのものの確かめ（違反を入れたら必ず見つける）
 
 
 def _ctx(day, **cond):
@@ -289,12 +289,12 @@ def test_verify_accepts_a_correct_item():
     assert verify_plan(_plan_with("ACT-0214", 0, 1, ctx, hits=hits), ctx) == []
 
 
-# --- POST /plan -------------------------------------------------------------------
+# POST /plan
 
 
 @pytest.fixture
 def client(monkeypatch):
-    """ログイン済みのクライアント（/plan はログイン必須：設計書 field-experiment-design §4.3）。気象と現在時刻は固定。"""
+    """ログイン済みのクライアント（/plan はログイン必須）。気象と現在時刻は固定。"""
     import app.routers.plan as plan_router
     from app.core.startup import set_repos
     from app.crud.repos_memory import MemoryRepos

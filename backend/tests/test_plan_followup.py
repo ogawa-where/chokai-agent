@@ -28,7 +28,7 @@ def data():
     return get_planning_data()
 
 
-# --- 期間（「1月中旬」「来月」「年末」）--------------------------------------
+# 期間（「1月中旬」「来月」「年末」）
 
 
 @pytest.mark.parametrize("text,label,start,end", [
@@ -59,7 +59,7 @@ def test_no_period_for_single_days_or_nothing(text):
 
 
 def test_next_weekend_is_not_this_weekend():
-    """「来週末」の中の「週末」を今週末として拾わない。週末は土日のどちらか聞く（2026-11-08）。"""
+    """「来週末」の中の「週末」を今週末として拾わない。週末は土日のどちらか聞く。"""
     from app.usecases.planning.core.dates import ambiguous_date_choices
     assert parse_date_text("来週末", TODAY) is None
     assert ambiguous_date_choices("来週末", TODAY) == [Date(2026, 10, 24), Date(2026, 10, 25)]
@@ -124,7 +124,7 @@ def test_period_chip_is_accepted_by_plan(data):
     assert q.status == "ok" and q.date == chip.date
 
 
-# --- 短い枠 ----------------------------------------------------------------------
+# 短い枠
 
 
 @pytest.mark.parametrize("minutes,label", [(120, "約2時間"), (150, "約2時間半"), (105, "約2時間"),
@@ -159,7 +159,7 @@ def test_free_note_only_on_single_short_items(data):
                     assert s.free_minutes==parse_hm(s.end)-parse_hm(s.start)>=60
 
 
-# --- 外した体験を戻す ------------------------------------------------------------
+# 外した体験を戻す
 
 
 def test_restore_puts_a_dismissed_item_back(data):
@@ -198,7 +198,7 @@ def test_dismissed_items_are_newest_first(data):
 
 
 def test_plan_api_returns_dismissed_items_and_accepts_restore(data, monkeypatch):
-    """/plan は {conversation_id, action}（設計書 field-experiment-design §4.3）。状態は会話の最新 snapshot から読む。"""
+    """/plan は {conversation_id, action}。状態は会話の最新 snapshot から読む。"""
     from app.core.settings import get_settings
     monkeypatch.setattr(get_settings(), "intake_questions", False)
     from fastapi.testclient import TestClient
@@ -237,7 +237,7 @@ def test_plan_api_returns_dismissed_items_and_accepts_restore(data, monkeypatch)
         set_repos(None)
 
 
-# --- 日付変更で固定を外す（設計書 field-experiment-design §5.3）-------------------------------
+# 日付変更で固定を外す
 
 
 def test_date_change_clears_pins_and_drops_the_activity():

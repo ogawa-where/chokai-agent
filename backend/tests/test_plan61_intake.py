@@ -1,4 +1,4 @@
-"""計画61：自由文・聞き返し・おまかせの回帰試験。"""
+"""自由文・聞き返し・おまかせの回帰試験。"""
 import asyncio
 from datetime import date, datetime
 
@@ -593,7 +593,7 @@ def test_b2_delegated_date_single_ack(lang):
             user_text='任せる' if lang == 'ja' else 'up to you', now=NOW, weather=fair(DAY), lang=lang),
             Settings(question_writer=False))
         text = result.question.text if result.question else ' '.join(result.notes)
-        # 計画71：チップの Today 10/30 を会話の文に流用しない。
+        # チップの Today 10/30 を会話の文に流用しない。
         label = 'today, Oct 30' if lang == 'en' else shown.date_chips[0].label
         assert text.count(label) == 1
         if lang == 'en':
@@ -842,7 +842,7 @@ def test_b4_scenery_wish_is_a_view_cue(text, value):
 
 
 def test_b4_day002_first_turn_keeps_model_view_without_values_card():
-    """L2-JA-DAY-002：言った「景色」をモデルの価値で受け、価値の設問を出さない（develop と同じ顔ぶれ）。"""
+    """言った「景色」をモデルの価値で受け、価値の設問を出さない。"""
     text = '2027年5月15日の9時から17時まで、車で象潟の景色を見に行きたい'
     async def run():
         turn = PlanTurn(user_text=text, now=NOW, weather=fair(date(2027, 5, 15)),
@@ -942,7 +942,7 @@ def test_b5_rain_question_keeps_selected_shrine():
 
 @pytest.mark.parametrize('lang,yes', [('ja', 'はい'), ('en', 'yes')])
 def test_plan62_yes_reply_is_one_sentence_without_card_heading(lang, yes):
-    """計画62：設問カードの最中の「はい」の返事は1文で、カードの見出し（問いの文）を繰り返さない。"""
+    """設問カードの最中の「はい」の返事は1文で、カードの見出し（問いの文）を繰り返さない。"""
     from app.usecases.conversation_memory import omit_repeated_pending_question
     from app.usecases.i18n import t
     heading = t('question.values', lang)
