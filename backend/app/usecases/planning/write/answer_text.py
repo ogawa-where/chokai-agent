@@ -1,5 +1,4 @@
-"""プランの答えの文をコードが書く（LLM に任せない）。定型文・除外した体験の理由・直しの返事。
-"""
+"""プランの答えの文をコードが書く（定型文・除外した体験の理由・直しの返事）。"""
 from __future__ import annotations
 
 import re
@@ -41,10 +40,7 @@ def _join_sentences(parts: list[str], lang: str = "ja") -> str:
 
 
 def need_time_text(p: PlanPayload, lang: str = "ja") -> str:
-    """need_time の本文：出発時刻を質問する（時刻の選択肢はピッカーに表示）。
-
-    遅すぎて採らなかった出発の注記（run_plan_day が notes の先に置く）があれば、その後に聞く。
-    """
+    """need_time の本文。出発時刻を聞く（遅すぎて採らなかった出発の注記があれば、その後に聞く）。"""
     if intake_active(p.plan_state) and p.notes:
         return p.notes[0]
     ask = tr("note.ask_time", lang)
@@ -72,7 +68,7 @@ EMPTY_CLOSING = tr("answer.empty_closing")
 MAX_EXCLUDED_MENTIONS = 2  # 理由の文の数（同じ理由の体験はまとめる）
 
 
-_GENERIC_NOTES = set()  # Travel guidance is rendered once in payload.travel_note.
+_GENERIC_NOTES = set()  # 移動の案内は payload.travel_note で 1 回だけ出す
 
 
 _NOT_FOUND = "見つかりませんでした"
@@ -170,7 +166,7 @@ NEW_CONVERSATION_TEXT = tr("answer.new_conversation")
 
 
 def new_conversation_text(p: PlanPayload, lang: str = "ja") -> str:
-    """別の日のプランを求められたターンの本文（§5.3 の「新しい相談」。組み直していない）。"""
+    """別の日のプランを求められたターンの本文（組み直さず、新しい相談を促す）。"""
     text = tr("answer.new_conversation", lang)
     if p.date is None:
         return tr("answer.kept_plan_shown", lang, text=text)
@@ -178,15 +174,14 @@ def new_conversation_text(p: PlanPayload, lang: str = "ja") -> str:
 
 
 def _unwrap(note: str, lang: str = "ja") -> str:
-    """括弧1組だけで包まれた変化の1行（「（プランは変わりませんでした）」）は括弧を外す。"""
+    """括弧 1 組だけで包まれた変化の文は括弧を外す。"""
     o, c = ("(", ")") if lang == "en" else ("（", "）")
     if note.startswith(o) and note.endswith(c) and note.count(o) == 1:
         return note[1:-1]
     return note
 
 
-# 計画39：会話の返答に「変化の記録」の言い回しを出さない（研究者の実機：「温泉・ひと休みを多めにしました
-# （プランは変わりませんでした）」）。括弧つき・括弧を外した形・en の形を消す
+# 会話の返答に出さない「変化の記録」の言い回し（括弧つき・括弧を外した形・英語）
 _CHANGE_LOG = {
     "ja": re.compile(r"[（(]?(?:この日の地域の候補では、)?プランは変わりませんでした[）)]?[。]?"
                      r"|[^。、\n]*を(?:多め|少なめ|控えめ)にしました[。、]?|指定の体験数では組めないため、時間内で最も近い数にしました。?"),
@@ -196,7 +191,7 @@ _CHANGE_LOG = {
 
 
 def strip_change_log(text: str, lang: str = "ja") -> str:
-    # 計画52：括弧内の変更ログを除くときも、前後の文を区切る句点を残す。
+    # 括弧内の変更ログを除くときも、前後の文を区切る句点を残す
     def remove_log(match):
         if lang != 'en' and 'プランは変わりませんでした' in match.group() and match.group().endswith('。'):
             prefix = text[:match.start()].rstrip()
@@ -209,8 +204,7 @@ def strip_change_log(text: str, lang: str = "ja") -> str:
 
 
 def kept_reason(text: str, p: PlanPayload, lang: str = "ja") -> str:
-    """計画57：条件を変えたのに体験が同じだったとき、条件の文のすぐ後ろに「そのままにした理由」を足す
-    （「体力の目安を「しっかり」にしました」だけで終わり、組み直したのか分からなかった）。"""
+    """条件を変えても体験が同じだったとき、条件の文のすぐ後ろに「そのままにした理由」を足す。"""
     note = p.change_note or ''
     if not _CHANGE_LOG["en" if lang == "en" else "ja"].search(note) or not re.search(r"プランは変わりませんでした|plan did not change", note):
         return text
@@ -236,7 +230,7 @@ def kept_reason(text: str, p: PlanPayload, lang: str = "ja") -> str:
 
 
 def remembered_something(before: PlanState | None, after: PlanState) -> bool:
-    """この発話で、条件か好みが実際に変わったか（行程が同じでも「次の案から効く」と言ってよいのはこのときだけ）。"""
+    """この発話で条件か好みが実際に変わったか（変わったときだけ「次の案から効く」と言える）。"""
     if before is None:
         return True
 
@@ -254,9 +248,7 @@ def remembered_something(before: PlanState | None, after: PlanState) -> bool:
 
 def unchanged_preference_text(p: PlanPayload, data: PlanningData | None, lang: str = "ja", *, remembered: bool = True,
                               user_text: str = "") -> str:
-    """行程が変わらなかったときの短い返事。
-    好みや条件が実際に変わったときだけ「次の案から効く」と言う（「好みとして覚えました」のような機械的な言い回しは使わない。研究者 2026-11-06）。
-    何も変わらなかったときは、変わらなかったことを正直に言う（すでにその条件なら、そう言う。読めなかったなら、言える形の例を添える）。"""
+    """行程が変わらなかったときの短い返事。変わらなかったことは正直に言う（すでにその条件ならそう言い、読めなかったなら言える形の例を添える）。"""
     if remembered:
         return "Got it. I'll keep that in mind for the next plans." if lang == "en" else "わかりました。この先の案に反映します。"
     declined = declined_chip(p, user_text, lang)
@@ -312,10 +304,9 @@ def plan_answer_text(p: PlanPayload, user_text: str = "", data: PlanningData | N
 
 
 def _base_plan_answer_text(p: PlanPayload, user_text: str = "", data: PlanningData | None = None, lang: str = "ja", *, first_ok: bool = True) -> str:
-    """既存の本文に未解決の案内を一行足す（設計書 2026-10-18 §4.6）。"""
-
+    """本文を作り、変更記録・重複文を除いて、未解決の案内を足す。"""
     if p.status == "ok" and _edit_turn(p):
-        # 計画52：直しの文にも変更の記録（「…を多めにしました（プランは変わりませんでした）」）を出さない
+        # 直しの文にも変更の記録を出さない
         note = kept_reason(strip_change_log(p.change_note or '', lang), p, lang)
         return clean_english_answer(note) if lang == 'en' else note
     hint = tr("answer.unparsed_datetime", lang)
@@ -327,7 +318,7 @@ def _base_plan_answer_text(p: PlanPayload, user_text: str = "", data: PlanningDa
     else:
         text = _plan_answer_text(p, user_text, data, lang, first_ok=first_ok)
     text = strip_change_log(text, lang)
-    # 計画52：昼の仮置き行と注記に同じ文がある場合は一度だけ出す。
+    # 昼の仮置き行と注記に同じ文がある場合は一度だけ出す
     seen = set()
     parts = re.split(r'(?<=。)|(?<=[.!?])(?=\s)', text)
     kept = []
@@ -345,8 +336,7 @@ def _base_plan_answer_text(p: PlanPayload, user_text: str = "", data: PlanningDa
 
 
 def bare_question(card: PlanPayload, lang: str = "ja") -> str:
-    """表示中の聞き返しから、問いだけを取り出す（前の受け止めを次の返事に持ち越さない。計画71 R3）。
-    日付の聞き返しは、保存した文に受け止めが混じり lead も空になることがある。"""
+    """表示中の聞き返しから問いだけを取り出す。日付の聞き返しは、保存した文に受け止めが混じり lead が空のことがある。"""
     q = card.question
     if q is None:
         return ""
@@ -390,14 +380,14 @@ def _plan_answer_text(p: PlanPayload, user_text: str = "", data: PlanningData | 
     else:
         _made_sentences(p, data, day, n, first_ok, lang, out)
     if any(s.lunch and not s.lunch.spot_id and not s.lunch.packed for s in p.slots):
-        # 計画52：昼の仮置き行で説明するので、同じ理由の注記は重ねない。
+        # 昼の仮置き行で説明するので、同じ理由の注記は重ねない
         notes = [note for note in notes if note.rstrip('。.') != tr('lunch.none_near', lang).rstrip('。.')]
     out += slot_sentences(p, lang)
     excluded = named_excluded(p, user_text, data)
     for e in excluded:
         act = data.activities.get(e.activity_id)
         title = act.name(lang) if act else e.activity_id
-        # 具体的な理由を言ったら、同じ体験の一般的な注記（固定を外した・この日は組めない）は重ねない（計画58 実機）
+        # 具体的な理由を言ったら、同じ体験の一般的な注記（固定を外した・この日は組めない）は重ねない
         for key in ("note.pin_dropped", "note.focus_unavailable"):
             prefix, suffix = tr(key, lang, title=title, reason="__reason__").split("__reason__")
             notes = [note for note in notes if not (note.startswith(prefix) and note.endswith(suffix))]
@@ -437,7 +427,7 @@ def _status_answer(p: PlanPayload, lang: str) -> str | None:
 
 
 def _none_found_sentences(p: PlanPayload, day: str, notes: list[str], out: list[str], lang: str) -> list[str]:
-    """体験が1件も入らなかったときの文を out に足し、残りの注記を返す。"""
+    """体験が 1 件も入らなかったときの文を out に足し、残りの注記を返す。"""
     direction = tr("note.none_in_areas", lang, names="").split("。" if lang == "ja" else ". ")[-1]
     notes = [x.removesuffix(direction).rstrip() for x in notes]
     found = next((x for x in notes if _is_not_found(x)), None)
@@ -465,14 +455,14 @@ def _made_sentences(p: PlanPayload, data: PlanningData, day: str, n: int, first_
     elif not p.weather.available:
         out.append(tr("answer.made_no_forecast", lang))
     if first_ok and p.plan_state.conditions.has_car.value is False:
-        # 計画71 第2周：車なしの移動は、タクシーなどを見込んでいることを1回だけ言う（待ち時間は含まない）
+        # 車なしの移動は、タクシーなどを見込んでいることを 1 回だけ言う（待ち時間は含まない）
         station = bool(p.plan_state.origin and p.plan_state.origin.kind == "station")
         out.append("Since you are traveling without a car, I have assumed a taxi or similar for getting around." if lang == "en"
                    else ("車なしなので、駅からはタクシーなどの利用を見込んでいます。" if station else "車なしなので、移動はタクシーなどの利用を見込んでいます。"))
 
 
 def _made_sentence(p: PlanPayload, data: PlanningData, day: str, n: int, lang: str) -> str:
-    """最初のプランの1文目（日付・出発・件数と、好み・選んだ体験を中心にした理由）。"""
+    """最初のプランの 1 文目（日付・出発・件数と、好み・選んだ体験を中心にした理由）。"""
     choices = {h.target for h in p.plan_state.history if h.kind == "choose"}
     focused = next((s for s in p.slots if s.activity_id in choices and s.reason and s.reason.code == "pinned"), None)
     reasoned = [s for s in p.slots if s.reason and s.reason.code in ("interest", "interest_inferred") and s.reason.clauses]

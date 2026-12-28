@@ -1,4 +1,4 @@
-"""Deterministic value-of-information probes; memoization never changes state."""
+"""質問の価値判定。条件を変えてプランが実質変わるかを決定的に調べる（結果はキャッシュ）。"""
 from collections import Counter, OrderedDict
 
 from app.schemas.plan import Interest
@@ -39,10 +39,11 @@ def material(base_ctx, base_res, alt_ctx, alt_res):
 
 
 def matters(state, key, now, weather, data):
+    # 状態・天気・時刻・しきい値が同じなら前回の結果を返す
     cache_key = (state.model_dump_json(exclude={"history"}), key, now.date(),
                  change_notes.weather_signature(weather, state.conditions.visit_date.value or now.date()),
                  weather.model_dump_json() if weather else None, id(data), VOI_MODE, VOI_MIN_CHANGED, VOI_MAX_CALLS,
-                 # Today's available time changes within the day.
+                 # 今日の使える時間は時刻で変わるので、時刻もキーに入れる
                  now.hour, now.minute, now.second, now.microsecond)
     if cache_key in _CACHE:
         _CACHE.move_to_end(cache_key)
@@ -72,7 +73,7 @@ def matters(state, key, now, weather, data):
         if reason:
             result = True, reason
             break
-    _CACHE[cache_key] = (data, result)  # Retain identity until eviction.
+    _CACHE[cache_key] = (data, result)  # data を一緒に持ち、id(data) の再利用による取り違えを防ぐ
     if len(_CACHE) > 256:
         _CACHE.popitem(last=False)
     return result

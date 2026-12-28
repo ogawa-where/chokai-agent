@@ -5,7 +5,7 @@ import unicodedata
 from app.schemas.plan import Decision
 from app.usecases.places import search_places
 
-# 表示名、緯度、経度、読み・英語。県名だけの秋田・山形は範囲内も含むため登録しない。
+# 表示名、緯度、経度、読み・英語。県名だけの秋田・山形は範囲内も含むため登録しない
 PLACES = (
     ('秋田駅',39.717,140.130,'あきたえき','Akita Station'),
     ('秋田市',39.720,140.103,'あきたし','秋田市内','Akita City'),

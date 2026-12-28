@@ -1,4 +1,4 @@
-"""計画58-C：見ごろの行き先と、返事で伝えるタイミング。I/O は行わない。"""
+"""見ごろの行き先と、返事で伝えるタイミング（I/O は行わない）"""
 from collections import Counter
 
 from app.usecases.i18n import t
@@ -19,7 +19,7 @@ def signature(payload, data):
 
 
 def should_announce(payload, previous, data):
-    """履歴の seq と前の行程だけで決める。同じ結果の説明を毎回は繰り返さない。"""
+    # 履歴の seq と前の行程だけで決める。同じ結果の説明を毎回は繰り返さない
     if payload.plan_state.peak_first is not True or payload.status not in ("ok", "no_plan"):
         return False
     if previous is None or previous.status not in ("ok", "no_plan"):
@@ -31,13 +31,14 @@ def should_announce(payload, previous, data):
 
 
 def _chose_what_to_see(payload, previous):
-    """日・地域・関心・価値のどれかを変えた発話か（出発・交通・人数の変更で行程が変わっても、見ごろの話は足さない）。"""
+    # 日・地域・関心・価値のどれかを変えた発話か。出発・交通・人数の変更で行程が変わっても見ごろの話は足さない
     a, b = payload.plan_state, previous.plan_state
     return (a.interests, a.values, a.focus, a.conditions.visit_date.value, a.conditions.areas.value) != (
         b.interests, b.values, b.focus, b.conditions.visit_date.value, b.conditions.areas.value)
 
 
 def result_text(res, ctx, slots, lang="ja"):
+    # 見ごろの体験をタグごとにまとめる
     groups = {}
     for slot in slots:
         act = ctx.data.activities.get(slot.activity_id)
@@ -55,7 +56,7 @@ def result_text(res, ctx, slots, lang="ja"):
                  for tag, names in groups.items()]
         return "、".join(parts) + "で楽しめます。"
 
-    # experience.unavailable と同じ rid の分類。使えるが組めない場合は距離・時間。
+    # 見ごろなのに入れられなかった理由を、ブロックした規則の id から分類する（規則なしは距離・時間）
     evaluator = Evaluator(ctx)
     candidates = []
     for act in ctx.data.activities.values():

@@ -1,10 +1,4 @@
-"""出力の組み立て（docs/21 §3.3・§6.4・§8.3・§8.5）。定型文・理由・チップ・前提の1行。
-
-- 注意は gate_rules.json（とコードの定型文）の文をそのまま出す。同じ文の規則は1つにまとめ、
-  4件を超えるカードは「確認」をたたむ（中止・注意は常に見せる）。2枚以上のカードに共通の
-  確認・注意は「当日に確かめること」へ1回だけ出す
-- 理由はコードが選ぶ（季節で選んだものを嗜好のおかげにしない）
-"""
+"""プランの枠・注意・理由・チップ・前提・天気・除外の説明を組み立てる。"""
 from __future__ import annotations
 
 import re
@@ -81,16 +75,8 @@ MAX_OPEN_NOTICES = 4
 MAPS_URL = "https://www.google.com/maps/search/?api=1&query={lat},{lon}"
 
 
-# ---------------------------------------------------------------------------
-# 注意
-# ---------------------------------------------------------------------------
-
-
 def rule_text(rule: Rule, lang: str = "ja") -> tuple[str, str, str]:
-    """規則の文 (what, do, why)。lang="en" で英訳（text_en）があれば英語、無ければ日本語のまま（空にしない）。
-
-    設計書 docs/design/field-experiment-design.md §7（英語対応。英訳の無い規則は日本語のまま）。
-    """
+    """規則の文 (what, do, why)。lang="en" で英訳があれば英語、無ければ日本語のまま（空にしない）。"""
     en = rule.text_en if lang == "en" else None
     if not en:
         return rule.what, rule.do, rule.why
@@ -127,7 +113,7 @@ def what_text(h: Hit, lang: str = "ja") -> str | None:
 
 
 def do_text(h: Hit, lang: str = "ja") -> str | None:
-    """判定が組み立てた do（h.do_key があれば辞書から lang で、無ければ h.do のまま。設計書 field-experiment-design §7）。"""
+    """判定が組み立てた do（h.do_key があれば辞書から lang で、無ければ h.do のまま）。"""
     if h.do_key is None:
         return h.do
     _, rule_do, _ = rule_text(h.rule, lang)
@@ -150,7 +136,7 @@ def notice_of(h: Hit, ctx: PlanContext, act: Activity | None, lang: str = "ja") 
 
 
 def merge_notices(notices: list[Notice]) -> list[Notice]:
-    """同じ文（what・do）の規則は1つにまとめ、中止→注意→確認の順に並べる。"""
+    """同じ文（what・do）の規則は 1 つにまとめ、中止→注意→確認の順に並べる。"""
     out: dict[tuple[str, str], Notice] = {}
     for n in notices:
         k = (n.what, n.do)
@@ -174,16 +160,11 @@ def _collapse(notices: list[Notice]) -> list[Notice]:
     return notices
 
 
-# ---------------------------------------------------------------------------
-# 理由（§8.3）
-# ---------------------------------------------------------------------------
-
-
 def _liked(ctx: PlanContext) -> list[str]:
     return [t for t, i in sorted(ctx.interests.items(), key=lambda x: (-x[1].mean, x[0])) if i.mean > 0 and not i.avoid]
 
 
-# プランの中で 1 回だけ言えばよい副句（同行者・体力・交通・段差）。全カードで繰り返すと単調になる（統括の判断 2026-10-21）
+# プランの中で 1 回だけ言えばよい副句（同行者・体力・交通・段差）。全カードで繰り返すと単調になる
 _ONCE_PER_PLAN = {"child", "effort", "transit", "accessibility"}
 # 主句の長さの上限（日本語の全角 40 字、英語は半角 60 字でほぼ同じ幅）
 _MAIN_CLAUSE_MAX = (40, 60)
@@ -200,7 +181,7 @@ def _quotable(evidence: str, lang: str) -> bool:
 
 
 def join_clauses(clauses: list[str], lang: str) -> str:
-    """理由の句を文につなぐ。「…ので」で終わる句は次の句へ「、」でつなぐ（「…とのことなので。午前の…」と文の途中で切らない）。"""
+    """理由の句を文につなぐ。「…ので」で終わる句は次の句へ「、」でつなぐ。"""
     if lang == "en":
         return ". ".join(clauses)
     out = ""
@@ -255,7 +236,7 @@ class _ReasonParts:
         chose = a.id not in ctx.explicit_pins
         text = self.add("pinned", "reason.chosen" if chose else "reason.pinned", t("fit.chosen" if chose else "fit.pinned", lang))
         clauses = [text]
-        # 選んだ価値が中心の体験を固定したときは、その価値にも触れる（計画32 の実機：札で選んだ体験が「固定した予定です」だけだった）
+        # 選んだ価値が中心の体験を固定したときは、その価値にも触れる
         pinned_value = next((v for v in ctx.chosen_values if ctx.data.value_tags.get(a.id, {}).get(v) == 2), None)
         if pinned_value:
             clauses.append(self.value_clause(pinned_value))
@@ -278,8 +259,8 @@ class _ReasonParts:
             interest = ctx.interests[tag_hit]
             code = "interest" if interest.status == "confirmed" else "interest_inferred"
             label = tag_label(ctx.data, tag_hit, lang)
-            # 本人の言葉は発話に実在する語句（evidence_ok 済み）なので、推定の関心でも引く（研究者の指示 2026-10-21）。
-            # ただし一語だけ（『滝』）は引かずタグで言う。主句は日本語 40 字・英語 60 字まで（引用は枠の分を引いて切る）
+            # 本人の言葉は発話に実在する語句なので、推定の関心でも引く。ただし一語だけ（『滝』）は引かずタグで言う。
+            # 主句は日本語 40 字・英語 60 字までなので、引用は枠の分を引いて切る
             if interest.evidence and interest.evidence in ctx.said and _quotable(interest.evidence, lang):
                 budget = _MAIN_CLAUSE_MAX[lang == "en"] - len(t("reason.quote", lang, evidence=""))
                 evidence = clip_words(interest.evidence, budget)
@@ -297,7 +278,7 @@ class _ReasonParts:
     def add_secondary_clauses(self, mode: str) -> None:
         """副句：見ごろ・雨・子ども・体力・公共交通・時間帯・バリアフリーを、最大 2 つまで。"""
         a, it, ctx, lang, secondary = self.a, self.it, self.ctx, self.lang, self.secondary
-        # 計画58-C：会話545。価値の主句でも見ごろを副句の先頭に残す。
+        # 価値の主句でも見ごろを副句の先頭に残す
         if ctx.peak_first is True and in_peak(a, ctx) and "season" not in self.codes:
             self.sub.insert(0, self.peak_clause())
             self.sub = self.sub[:2]
@@ -309,7 +290,7 @@ class _ReasonParts:
         if ctx.youngest != "none" and a.difficulty == 1:
             suffix = "_inferred" if ctx.youngest_status != "confirmed" else ""
             secondary("child", "reason.child" + suffix, t("fit.child" + suffix, lang), duration=duration_label(a, lang))
-        # 体力の句は歩く体験にだけ（入浴・ひと休みに「平らな道」は合わない）。推定の体力は言い切らない（実機の指摘 2026-10-21）
+        # 体力の句は歩く体験にだけ（入浴・ひと休みに「平らな道」は合わない）。推定の体力は言い切らない
         walk = a.category != "rest" and "onsen" not in (a.primary_tag, a.secondary_tag)
         inferred = "" if ctx.effort_status == "confirmed" else "_inferred"
         if walk and ctx.effort == "easy" and a.difficulty == 1:
@@ -339,7 +320,7 @@ def reason_for(it: Item, ctx: PlanContext, mode: str, allow_variety: bool = True
         return parts.pinned()
     clauses, value_hit = parts.main(allow_variety)
     main_code = parts.codes[0] if parts.codes else None
-    # Interest becomes the first secondary clause when an explicit value leads.
+    # 価値が主句のときは、関心が副句の先頭になる
     parts.sub = clauses[1:] if value_hit else []
     if value_hit:
         clauses = clauses[:1]
@@ -373,11 +354,6 @@ def duration_label(a: Activity, lang: str = "ja") -> str:
     if hi or lo:
         return t("dur.about", lang, d=f(hi or lo))
     return t(f"band.{a.band}", lang) if a.band in (1, 2, 3, 4) else ""
-
-
-# ---------------------------------------------------------------------------
-# 枠・入れなかった体験・当日の確認
-# ---------------------------------------------------------------------------
 
 
 def _tozan(a: Activity, ctx: PlanContext, lang: str = "ja") -> Tozan | None:
@@ -416,7 +392,7 @@ def _lunch_links(spot, lang: str) -> list[Link]:
 def _lunch_closed(rule: dict | None, day: Date, lang: str) -> str | None:
     if not rule:
         return None
-    # Reuse the calendar rule wording for every closure pattern in the year.
+    # 1 年分の日付を調べ、休みの規則の文言を日付ごとの文に使い回す
     texts = []
     for offset in range(366):
         date = Date(day.year, 1, 1) + timedelta(days=offset)
@@ -438,12 +414,13 @@ def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list
     liked_tags = _liked(ctx)
     has_liked = any(x.act and (x.act.primary_tag in liked_tags or x.act.secondary_tag in liked_tags) for x in (plan.items if plan is not None else ()))
     variety_used = False
-    used_secondary: set[str] = set()  # 同行者・体力・交通の副句はプランで1回だけ
+    used_secondary: set[str] = set()  # 同行者・体力・交通の副句はプランで 1 回だけ
     for it in sorted(plan.items, key=lambda x: (x.begin if x.begin is not None else bounds[x.start], x.start, x.order)):
         name = SLOT_NAMES[it.start]
-        # 1枠に2件のときは、それぞれの時刻（1件目＝枠の開始〜所要、2件目＝その後〜枠の終わり）
+        # 1 枠に 2 件のときは、それぞれの時刻（1 件目＝枠の開始〜所要、2 件目＝その後〜枠の終わり）
         start = hm(it.begin if it.begin is not None else bounds[it.start])
         end = hm(it.end if it.end is not None else bounds[it.start + it.span])
+        # 昼食・自由時間の行
         if it.act is None:
             lunch = it.kind == "lunch"
             spot = it.spot
@@ -460,7 +437,7 @@ def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list
                             if nearby.site_id in owner.site_ids:
                                 checks.append(f"{nearby.name['en']} has {nearby.food['en']} (check opening hours)." if lang == "en" else f"{nearby.name['ja']}に{nearby.food['ja']}があります（営業は要確認）")
                 pos = ctx.day_shape.lunch_position or "between"
-                # Keep the original five lunch cards compatible with saved payloads.
+                # 最初の 5 件の昼食カードは保存済みの payload との互換のため従来の文を使う
                 info = LunchInfo(links=_lunch_links(spot, lang) if spot else [],
                     kind_label=t("lunch.kind." + spot.kind, lang) if spot else None,
                     closed=_lunch_closed(spot.closed_rule, ctx.day, lang) if spot else None, spot_id=spot.id if spot else None, name=spot.name[lang] if spot else None,
@@ -480,6 +457,7 @@ def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list
                 maps_url=MAPS_URL.format(lat=site.lat, lon=site.lon) if site else None,
             ))
             continue
+        # 体験の行
         a = it.act
         site = ctx.data.site_of(a)
         reason = reason_for(it, ctx, plan.mode, allow_variety=not variety_used and has_liked, lang=lang, used=used_secondary)
@@ -504,7 +482,7 @@ def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list
 
 
 def theme(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> Theme | None:
-    """Use only phrases belonging to the scheduled activities, in their time order."""
+    """組んだ体験に属する語句だけを、時間順に使ってテーマの一文を作る。"""
     if res.plan is None:
         return None
     acts = [it.act for it in sorted(res.plan.items, key=lambda it: (it.start, it.order)) if it.act]
@@ -534,7 +512,7 @@ def theme(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> Theme | No
 
 
 def free_label(minutes: int, lang: str = "ja") -> str:
-    """自由時間の目安（30分単位に丸める）。「約2時間」「約1時間半」「約30分」。"""
+    """自由時間の目安（30 分単位に丸める）。「約2時間」「約1時間半」「約30分」。"""
     q = max(1, round(minutes / 30))
     h, half = divmod(q, 2)
     if h == 0:
@@ -543,7 +521,7 @@ def free_label(minutes: int, lang: str = "ja") -> str:
 
 
 def lift_common(slots: list[Slot]) -> list[Notice]:
-    """2枚以上のカードに同じ文で出る確認・注意を、当日に確かめることへ1回だけ移す。"""
+    """2 枚以上のカードに同じ文で出る確認・注意を、当日に確かめることへ 1 回だけ移す。"""
     count: dict[tuple[str, str, str], list[int]] = {}
     for s in slots:
         for n in s.notices:
@@ -596,8 +574,7 @@ def day_checks(res: AssembleResult, ctx: PlanContext, slots: list[Slot], lifted:
 
 
 def _excluded_candidates(res: AssembleResult, ctx: PlanContext, placed: set[str]):
-    # The decision count is all candidates considered by build_excluded BEFORE its
-    # five-row display limit, excluding dismissed, avoided and already placed IDs.
+    # build_excluded が 5 件に絞る前の候補すべて（却下済み・避ける関心・配置済みは除く）
     return [(aid, ev) for aid, ev in res.evals.items()
             if ev.block is not None and aid not in ctx.dismissed
             and ev.act.primary_tag not in ctx.avoid and aid not in placed]
@@ -605,7 +582,7 @@ def _excluded_candidates(res: AssembleResult, ctx: PlanContext, placed: set[str]
 
 def _block_reason_text(h: Any, lang: str) -> tuple[bool, str]:
     """判定が体験を外した理由の文。戻りは（英訳の what を使ったか, 文）。"""
-    # 1文の中で言語を混ぜない：判定が組み立てた what（日本語）や英訳の無い規則は、理由も日本語にする
+    # 1 文の中で言語を混ぜない：判定が組み立てた what（日本語）や英訳の無い規則は、理由も日本語にする
     keyed = (h.what is None or h.what_key is not None) and (h.why is None or h.why_key is not None)
     en_what = lang == "en" and keyed and bool(h.rule.text_en)
     sl = "en" if en_what else "ja"
@@ -619,7 +596,7 @@ def _block_reason_text(h: Any, lang: str) -> tuple[bool, str]:
 
 
 def build_excluded(res: AssembleResult, ctx: PlanContext, placed: set[str], lang: str = "ja") -> list[Excluded]:
-    """入れなかった体験（判定で除外したもの）を、嗜好の点の高い順に最大5件。"""
+    """入れなかった体験（判定で除外したもの）を、嗜好の点の高い順に最大 5 件。"""
     evals = res.evals
     focus = set(res.search_areas) if res.search_areas and set(res.search_areas) != set(ctx.data.areas) else set()
     rows = []
@@ -627,7 +604,7 @@ def build_excluded(res: AssembleResult, ctx: PlanContext, placed: set[str], lang
         a = ev.act
         fs, _ = season_fit(a, ctx.day)
         near = 0.0 if ev.block.rule.id in ("PLAN-SEASON", "PLAN-SEASON-UNKNOWN", "PLAN-EXPIRED") else 0.3
-        # 地域を絞って組んだとき（「飛島で」など）は、その地域の体験の理由を先に出す（§13.5）
+        # 地域を絞って組んだとき（「飛島で」など）は、その地域の体験の理由を先に出す
         other = 1 if focus and ctx.data.site_of(a).area not in focus else 0
         rows.append((other, -(interest_fit(a, ctx) + 0.5 * fs + near), aid, ev))
     rows.sort(key=lambda x: (x[0], x[1], x[2]))
@@ -651,13 +628,8 @@ def build_excluded(res: AssembleResult, ctx: PlanContext, placed: set[str], lang
     return out
 
 
-# ---------------------------------------------------------------------------
-# 前提の1行・チップ・天気
-# ---------------------------------------------------------------------------
-
-
 def assumptions(ctx_state, today, data, lang: str = "ja") -> list[Assumption]:
-    """前提の1行の各語。default・inferred の語には印（inferred=True）。"""
+    """前提の各語。default・inferred の語には印（inferred=True）。"""
     c = ctx_state.conditions
     out = []
     d = c.visit_date.value
@@ -728,11 +700,7 @@ END_OPTIONS = ("12:00", "13:00", "15:00", "16:00")
 
 
 def time_assumptions(c, today, lang: str = "ja", evening_until: int | None = None) -> list[Assumption]:
-    """前提の1行の「出発」「終了」（設計書 field-experiment-design §5.2）。
-
-    出発の既定は 9:00（推定の印。今日なら「今から」）。終了の既定は 17:00 と日の入りの早い方で、
-    日の入りで切れるときは「16:58（日の入り）まで」と書く（終了時刻が日の入りで切られたときも同じ）。
-    """
+    """前提の「出発」「終了」。出発の既定は 9:00（今日なら「今から」）、終了の既定は 17:00 と日の入りの早い方（日の入りで切れるときはそう書く）。"""
     d = c.visit_date.value
     st = c.start_time
     if st.value is not None:
@@ -742,8 +710,7 @@ def time_assumptions(c, today, lang: str = "ja", evening_until: int | None = Non
     cap = day_end_of(d)
     end = min(cap, c.end_time.value) if c.end_time.value is not None else cap
     if evening_until is not None:
-        # 計画52：同意して日の終わりを延ばした行程は、延ばした帰りの時刻まで（条件の行が日の入りのままだった）。
-        # 計画の窓（PlanContext.end）と同じく、終了時刻を超えない。
+        # 同意して日の終わりを延ばした行程は、延ばした帰りの時刻まで。PlanContext.end と同じく終了時刻は超えない
         extended = evening_until if c.end_time.value is None else min(evening_until, c.end_time.value)
         end = max(end, extended)
     sunset = d is not None and end == cap and cap < DAY_END_MAX
@@ -760,11 +727,7 @@ def time_assumptions(c, today, lang: str = "ja", evening_until: int | None = Non
 
 
 def weather_assumption(w: WeatherSummary, mode: str, lang: str = "ja") -> Assumption:
-    """前提の1行の「天気」（気象庁の予報。8日以上先は「予報はまだ出ていません」：§5.3）。
-
-    天気の文（w.text）は気象庁の日本語のデータ。英語では語の表で訳す（i18n.weather_text。知らない語はそのまま。
-    設計書 field-experiment-design §7）。
-    """
+    """前提の「天気」（気象庁の予報）。天気の文は日本語のデータなので、英語では語の表で訳す（知らない語はそのまま）。"""
     if w.available:
         val = f"{weather_text(w.text, lang)}" + (t("val.pop", lang, pop=w.pop) if w.pop is not None else "")
     else:
@@ -773,10 +736,7 @@ def weather_assumption(w: WeatherSummary, mode: str, lang: str = "ja") -> Assump
 
 
 def uncombined_liked(res: AssembleResult, ctx: PlanContext) -> tuple[list[str], list[str]]:
-    """(好み, プランに入らなかった好み)。好みが2つ以上あって入らないものがあるときだけ中身を返す。
-
-    「この日に同じ地域で一緒に組める体験がありませんでした」の注記と「◯◯を中心に」のチップの条件。
-    """
+    """(好み, プランに入らなかった好み)。好みが 2 つ以上あって入らないものがあるときだけ中身を返す。"""
     if res.plan is None:
         return [], []
     liked = [t for t in _liked(ctx) if ctx.interests[t].mean >= LIKED_MIN]
@@ -789,10 +749,7 @@ def uncombined_liked(res: AssembleResult, ctx: PlanContext) -> tuple[list[str], 
 
 
 def focus_tags(liked: list[str], missing: list[str]) -> list[str]:
-    """「◯◯を中心に」で選べる2つ：入らなかった好みの1番目と、入った好みの1番目（好みの順に並べる）。
-
-    好みが2つなら上位2つと同じ。3つ以上のときに、上位2つだけだと入らなかった関心を選べないことがある。
-    """
+    """「◯◯を中心に」で選べる 2 つ：入らなかった好みの先頭と入った好みの先頭（好みの順）。3 つ以上でも入らなかった関心を選べるようにする。"""
     placed = [t for t in liked if t not in missing]
     pick = set(missing[:1] + placed[:1]) or set(liked[:2])
     if len(pick) < 2:
@@ -801,7 +758,7 @@ def focus_tags(liked: list[str], missing: list[str]) -> list[str]:
 
 
 def chips(res: AssembleResult, ctx: PlanContext, extra: list[tuple[str, str]], lang: str = "ja") -> list[Chip]:
-    """直し方のチップ（§6.4 の順に、条件を満たす4つまで）。"""
+    """直し方のチップ（条件を満たすものを順に、4 つまで）。"""
     out: list[Chip] = [Chip(id=i, label=l) for i, l in extra]
     plan = res.plan
 
@@ -809,12 +766,12 @@ def chips(res: AssembleResult, ctx: PlanContext, extra: list[tuple[str, str]], l
         return tag_label(ctx.data, x, lang)
 
     if ctx.pets and (plan is None or not any(it.act for it in plan.items)):
-        # ペット同伴だと、同伴できると確認できる体験が無く1件も組めない（GATE-MOBILITY-4）。条件を外す道を先に示す
+        # ペット同伴だと、同伴できると確認できる体験が無く 1 件も組めない（GATE-MOBILITY-4）。条件を外す道を先に示す
         out.append(Chip(id="no_pets", label=t("chip.no_pets", lang)))
     liked, missing = uncombined_liked(res, ctx)
     if liked:
-        # 好みを同じ地域で一緒に組めない日は、どれを中心にするかを選んでもらう（2つ）。注記が名指しする
-        # 「ほかの地域で」も、4つの上限で落ちないようにここで足す
+        # 好みを同じ地域で一緒に組めない日は、どれを中心にするかを選んでもらう。注記が名指しする
+        # 「ほかの地域で」も、4 つの上限で落ちないようにここで足す
         out += [Chip(id=f"focus:{x}", label=t("chip.focus", lang, tag=lab(x))) for x in focus_tags(liked, missing)]
         if res.other_area_ok:
             out.append(Chip(id="other_area", label=t("chip.other_area", lang)))
@@ -826,7 +783,7 @@ def chips(res: AssembleResult, ctx: PlanContext, extra: list[tuple[str, str]], l
             out.append(Chip(id="fair_mode", label=t("chip.fair_mode", lang)))
     mountain = ctx.interests.get("mountain")
     if ctx.effort != "hard" and mountain is not None and mountain.mean > 0 and not mountain.avoid:
-        # 山が好きでも、体力「ふつう」以下では登山（L4）は出ない（§6.2）。上げる道をチップで示す
+        # 山が好きでも、体力「ふつう」以下では登山（L4）は出ないので、上げる道をチップで示す
         out.append(Chip(id="harder", label=t("chip.harder", lang)))
     if ctx.effort != "easy":
         out.append(Chip(id="easier", label=t("chip.easier", lang)))
@@ -872,8 +829,7 @@ TIME_MORNING = ("time.morning", 9 * 60)  # 朝から（9時）
 
 
 def time_chips(is_today: bool, lang: str = "ja") -> list[TimeChip]:
-    """出発時刻の候補（need_time。設計書 field-experiment-design §5.2）。先頭は、今日なら「今から」、
-    今日でない日（明日）なら「朝から（9時）」（前の晩に聞かれた人の多くは朝に出る）。"""
+    """出発時刻の候補。先頭は、今日なら「今から」、明日以降なら「朝から（9時）」。"""
     if is_today:
         first = TimeChip(id=TIME_NOW_CHIP, label=t("time.now", lang), minutes=None)
     else:
@@ -900,7 +856,7 @@ def weather_summary(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> 
 
 
 def _said_word(tag: str, evidence: str, lang: str) -> str:
-    """利用者が言った関心の語（「滝を見に行きたい」なら「滝」）。タグ名（「滝・湧水・海」）より本人の言葉で言う。"""
+    """利用者が言った関心の語（「滝を見に行きたい」なら「滝」）。タグ名より本人の言葉で言うために使う。"""
     from app.usecases.planning.read.preference_mentions import INTEREST_WORDS, en_word, mask_place_names
     ja, en = INTEREST_WORDS[cast(Any, tag)]
     evidence = mask_place_names(evidence)  # 「鳥海の滝」の「海」を拾わない
@@ -909,7 +865,7 @@ def _said_word(tag: str, evidence: str, lang: str) -> str:
 
 
 def blocked_wish_notes(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list[str]:
-    """利用者がこの会話で言った関心の体験が、安全の規則（GATE-*）でどれも入らなかったとき、その理由を1文で言う（黙って外さない）。"""
+    """言われた関心の体験が安全の規則（GATE-*）でどれも入らなかったとき、その理由を 1 文で言う。"""
     if res.plan is None:
         return []
     placed = {it.act.id for it in res.plan.items if it.act}
@@ -1004,7 +960,7 @@ def _decisions_weather_and_safety(r: _DecisionsRun) -> Any:
     def tr(key: str, **args) -> str:
         return t("decision." + key, lang, **args)
 
-    # 好みが2つ以上あるのに、この日の地域では全部を入れられないとき（「〜も入れて」で前の好みが消えたように見えないように）
+    # 好みが 2 つ以上あるのに、この日の地域では全部を入れられないとき（前の好みが消えたように見えないように）
     liked, missing = uncombined_liked(res, ctx)
     if missing:
         focus = t("sep.or", lang).join(
@@ -1025,7 +981,7 @@ def _decisions_weather_and_safety(r: _DecisionsRun) -> Any:
         weather_line = tr("no_forecast", day=md_label(ctx.day, lang))
     else:
         weather_line = tr("failed")
-    # An empty result has no selected mode: do not claim a rainy plan was built.
+    # 結果が空なら選ばれたモードは無いので、雨の日版を組んだとは言わない
     if res.plan is None:
         weather_line += tr("none")
     else:
@@ -1039,6 +995,7 @@ def _decisions_weather_and_safety(r: _DecisionsRun) -> Any:
     if not weather.available:
         weather_line += tr("check_forecast")
 
+    # 気象警報・火山・クマの安全の判断
     areas = {ctx.data.site_of(it.act).area for it in res.plan.items if it.act} if res.plan else set(res.search_areas)
     municipalities = sorted({s.municipality for s in ctx.data.sites.values() if s.area in areas})
     safety = []
@@ -1065,6 +1022,7 @@ def _decisions_weather_and_safety(r: _DecisionsRun) -> Any:
             safety.append(tr("bear"))
             break
 
+    # 条件と制約の判断
     constraints = []
     mountain = ctx.interests.get("mountain")
     if ctx.effort != "hard" and mountain and mountain.mean > 0 and not mountain.avoid:
@@ -1131,8 +1089,7 @@ def _decisions_conditions(r: _DecisionsRun) -> Any:
         reasons = list(dict.fromkeys(e.reason.text for e in excluded))[:2]
         if lang == "en":
             reasons = [reason.removesuffix(".") for reason in reasons]
-        # 件数は出さない：候補の総数（他の地域も含む）は利用者に意味が薄く、行程の「入れなかった体験 N 件」（表示した数）と
-        # 食い違って見える（実機の確認 2026-10-21）
+        # 件数は出さない：候補の総数（他の地域も含む）は、行程の「入れなかった体験 N 件」（表示した数）と食い違って見える
         out.append(Decision(key="excluded", text=tr("excluded", reasons=("／" if lang == "ja" else "; ").join(reasons))))
     activities = [s for s in slots if s.kind == "activity"]
     placed = tr("none")
@@ -1158,7 +1115,7 @@ def _decisions_result(r: _DecisionsRun) -> Any:
 def decisions(res: AssembleResult, ctx: PlanContext, state: PlanState,
               weather: WeatherSummary, excluded: list[Excluded], slots: list[Slot],
               lang: str = "ja") -> list[Decision]:
-    """Describe the actual result without changing planning or gate decisions."""
+    """実際の結果を説明する判断の文を作る（組み立てや門の判定は変えない）。"""
     r = _DecisionsRun(res, ctx, state, weather, excluded, slots, lang)
     for step in (_decisions_weather_and_safety, _decisions_conditions):
         result = step(r)
@@ -1177,14 +1134,14 @@ def travel_note(ctx, lang='ja'):
 
 
 def unavailable_reason(ctx, act, ev, lang="ja"):
-    """計画67：判定の Hit を根拠に、札・固定解除・返答で同じ理由を使う。"""
+    """判定の Hit を根拠に、札・固定解除・返答で共通に使う「組めない理由」の文を返す。"""
     hit = ev.block
     if hit is None:
         return t("experience.reason.time", lang)
     rid = hit.rule.id
     key = None
     if rid == "GATE-ROAD-1":
-        # 開通の実績日は、訪問日がその前（春の閉鎖中）のときだけ添える。11月の閉鎖に春の開通日は要らない。
+        # 開通の実績日は、訪問日がその前（春の閉鎖中）のときだけ添える（11 月の閉鎖に春の開通日は要らない）
         road = ctx.data.activities.get("ACT-0605")
         for w in (road.raw.get("open_windows") or []) if road else []:
             s = _iso_date(w.get("start"))
@@ -1238,7 +1195,7 @@ def unavailable_reason(ctx, act, ev, lang="ja"):
     if key == "rain":  # 予報の文が雪・くもり、または利用者の指定のときは「雨の予報の」と言わない
         key = {"snow": "rain_snow", "likely": "rain_likely", "asked": "rain_asked"}.get(ctx.rain_basis(PREF_CODE.get(ctx.data.site_of(act).prefecture, "")), "rain")
     reason = t("experience.reason." + (key or "conditions"), lang)
-    # 曜日・営業時間・締切など、判定で得た具体的な文を翻訳済みの形で添える。
+    # 曜日・営業時間・締切など、判定で得た具体的な文を翻訳済みの形で添える
     detail = None if (key or "").startswith("rain") else what_text(hit, lang) or why_text(hit, lang)
     if not detail and key in ("weather", "volcano", "booking", "ferry", "closed", "snow", "bear", "age", "party", "mobility", "pets"):
         what, _, why = rule_text(hit.rule, lang)

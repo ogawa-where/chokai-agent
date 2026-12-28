@@ -217,7 +217,7 @@ def sunset_reply(turn, settings=None):
     options = []
     reply = None
     for act in sunset_candidates(data, old):
-        # 日の入りの前後に当たるよう、終わりを延ばして夕方の枠に入れる
+        # 日の入りの前後に当たるよう、終わりを21:30（1290分）まで延ばして夕方の枠に入れてみる
         spec = EditSpec(op='add', target=act.id, when='evening')
         trial = prepare(spec, state, shown, data)
         trial.day.evening_until = 1290
@@ -229,6 +229,7 @@ def sunset_reply(turn, settings=None):
             continue
         if not (minutes(row.start) <= sunset <= minutes(row.end) + 15):
             continue
+        # 帰着を10分単位に切り上げて終わりの時刻にし、その時刻で組み直して確かめる
         until = ((minutes(candidate.return_leg.time) + 9) // 10) * 10
         trial.day.evening_until = until
         trial.conditions.end_time.value = until

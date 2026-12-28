@@ -1,7 +1,7 @@
-"""採点（docs/21 §5.1。12編 4.4 の式から、データの無い因子を外して重みを比例で配り直したもの）。
+"""体験の採点
 
 score(a) = (0.40·f_interest + 0.27·f_season + 0.20·f_effort + 0.13·f_narrative) × Π penalty
-人気（採用数）では並べない（要件 §8.1）。f_narrative はプランの組み合わせで決まるので assemble が足す。
+人気（採用数）では並べない。f_narrative はプランの組み合わせで決まるので assemble が足す。
 """
 from __future__ import annotations
 
@@ -14,13 +14,12 @@ from app.usecases.i18n import t as _t
 from app.usecases.planning.core.plan_context import EFFORT_CAPS, Hit, PlanContext
 
 W_INTEREST = 0.40
-# Design §4.4; check this split with the coverage eval.
-W_EXP_SPLIT = 0.5
+W_EXP_SPLIT = 0.5  # 体験価値の一致を関心の一致と半々で混ぜる
 W_SEASON = 0.27
 W_EFFORT = 0.20
 W_NARRATIVE = 0.13
 
-# 12編 2.9 の見ごろ（例年のレンジ）。月日の範囲で持つ。年をまたぐものは start > end
+# 見ごろ（例年）を月日の範囲で持つ。年をまたぐものは start > end
 SEASON_RANGES: dict[str, tuple[tuple[int, int], tuple[int, int]]] = {
     "snow": ((12, 1), (3, 31)),            # 12月〜3月
     "thaw": ((4, 21), (5, 20)),            # 4月下旬〜5月中旬
@@ -33,18 +32,12 @@ SEASON_RANGES: dict[str, tuple[tuple[int, int], tuple[int, int]]] = {
 }
 # 通年（sunset）・未確認（starry_sky）のタグは見ごろとして数えない（「今が見ごろ」の理由にしない）
 SEASON_LABELS = {k: _t(f"season.{k}") for k in SEASON_RANGES}  # 雪・雪どけ・新緑…（英語は t(key, "en")）
-# 季節タグ無しの f_season。1年×10条件×6嗜好（21,900プラン）の感度（eval/stage2/hypotheses.py sensitivity）:
-# 0.2〜0.5 のどれでも好みの体験の数は同じ。0.25 以下ではタグ無しの体験の点が PAIR_MIN_SCORE を割って
-# 2件目が減り（体験数／プラン 3.04→2.94、27〜30%のプランが変わる）、0.35 以上では見ごろの体験の割合が
-# 下がる（35.9%→34.7〜34.5%）。2件目を減らさない値のうち見ごろの割合が最も高い 0.3 のまま
+# 季節タグ無しの f_season。低すぎるとタグ無しの体験の点が下がって 2 件目が減り、高すぎると見ごろの体験の割合が下がる。2 件目を減らさない値のうち見ごろの割合が最も高い 0.3
 NO_SEASON_TAG = 0.3
-# 車なしで乗合・鉄道が使えず、一般のタクシーだけで行く体験（実装メモ §13）。同じ感度: 0.75〜1.0 で
-# 車なしのプランのタクシーだけの体験の割合が 52.7%〜59.0% とほぼ直線に動き、好みの体験の数・空のプランは
-# 変わらない（段差が無い）。値は「定期の手段を先に」をどれだけ強くするかの判断で、データでは決まらないので 0.85 のまま
+# 車なしで乗合・鉄道が使えず、一般のタクシーだけで行く体験の乗数。「定期の手段を先に」をどれだけ強くするかの判断で、データでは決まらない
 TAXI_ONLY = 0.85
 SEASON_MARGIN_DAYS = 14
-# 雨の日版の W2（屋外の短い散策）。§13.5 の 0.7［仮説］を、eval/stage2 の雨の日の365日×条件で
-# {0.5,0.7,0.85,1.0} から決めた（W0・W1 の割合 0.562／0.540／0.540／0.536、自由時間の割合は同じ）
+# 雨の日版の W2（屋外の短い散策）の乗数。屋内・雨でもよい体験（W0・W1）を先に出すため
 RAIN_OUTDOOR = 0.5
 
 
@@ -118,7 +111,7 @@ def _crowded_peak(act: Activity, d: Date) -> bool:
 
 def penalty(act: Activity, ctx: PlanContext, notices: list[Hit], rain_mode: bool,
             access: list[Hit] | None = None) -> float:
-    """12編 4.4 のペナルティ乗数。"""
+    """点にかけるペナルティの乗数（前の案との重複・混雑・情報の古さ・雨など）"""
     p = 0.3 if ctx.avoid_previous and act.id in ctx.previous_activities else 1.0
     if "quiet" in ctx.preferences and act.raw.get("crowding"):
         p *= 0.5
@@ -133,7 +126,7 @@ def penalty(act: Activity, ctx: PlanContext, notices: list[Hit], rain_mode: bool
     if oldest and (ctx.now.date() - oldest) >= timedelta(days=365):
         p *= 0.8
     pref = PREF_CODE.get(ctx.data.site_of(act).prefecture, "")
-    # 雨でも外を歩くという明示の希望には、通常版の雨天減点を重ねない。
+    # 雨でも外を歩くという明示の希望（weather_mode が fair）には、通常版の雨天減点を重ねない
     if ctx.weather_mode != "fair" and not rain_mode and act.weather >= 3 and ctx.rainy(pref):
         p *= 0.5
     if rain_mode and act.weather >= 2:
@@ -158,8 +151,8 @@ def experience_fit(act: Activity, ctx: PlanContext) -> float | None:
 
 
 def base_score(act: Activity, ctx: PlanContext) -> dict[str, float | None]:
-    """物語を除いた因子（重みをかける前）。"""
-    # 計画41：明示の希望があるときだけ季節成分を3倍にする。成立判定は変えない。
+    """物語を除いた因子（重みをかける前）"""
+    # 見ごろを先にという明示の希望があるときだけ、季節の点を 3 倍にする（成立判定は変えない）
     fs, _ = season_fit(act, ctx.day)
     return {"interest": interest_fit(act, ctx), "season": fs * (3 if ctx.peak_first else 1), "effort": effort_fit(act, ctx), "experience": experience_fit(act, ctx)}
 
