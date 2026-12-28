@@ -27,7 +27,7 @@ it("renders cards with image attribution and metadata and passes action and labe
   expect(screen.queryByText("古い説明")).toBeNull();
   expect(screen.getByText("仁賀保").closest(".experience-heading")).toHaveTextContent("土田牧場");
   expect(screen.getByText("所要時間 約2時間")).toBeInTheDocument();
-  // 「写真はイメージ（AI 生成）」の注記は出さない（研究者の指示 2026-11-10）
+  // 「写真はイメージ（AI 生成）」の注記は出さない
   expect(screen.queryByText("写真はイメージ（AI 生成）")).toBeNull();
   expect(screen.getByRole("button", { name: "ほかの候補を見る" })).toHaveClass("experience-pill");
   fireEvent.click(screen.getByRole("button", { name: /土田牧場/ }));

@@ -1,4 +1,4 @@
-// 設計書 2026-10-20 計画11／計画89：1 行の要約 → 条件の一覧 → 選び方。編集・確定・取消と API 操作を確認する。
+// 1 行の要約 → 条件の一覧 → 選び方。編集・確定・取消と API 操作を確認する。
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ConditionSummary } from "../src/app/components/ConditionList";
@@ -96,7 +96,7 @@ it("過去と61日目は選べず、月送りができる", () => {
   expect(screen.getByRole("button", { name: "12月20日" })).toBeDisabled();
   expect(select).not.toHaveBeenCalled();
 });
-// 2026-11-06 B6：390px でも日付ボタンは幅・高さとも44px以上（7列×44px＋隙間2px×6＝320px、390pxの画面の余白が35px以内なら収まる）。
+// 390px でも日付ボタンは幅・高さとも44px以上（7列×44px＋隙間2px×6＝320px、390pxの画面の余白が35px以内なら収まる）。
 it("日付のボタンは各列44px以上・高さ44px以上で、隙間を詰める", () => {
   render(<Calendar value="2026-10-21" min="2026-10-20" max="2026-12-19" onSelect={vi.fn()} />);
   const grid = screen.getByTestId("calendar-grid");
@@ -479,7 +479,7 @@ it("行の値は短く（日の入りの但し書きと体力の説明を外す�
     options: [],
   });
   setup();
-  // サーバーが組んだ言語の語（Moderate）ではなく、条件の値から画面の言語の語を出す（F12）
+  // サーバーが組んだ言語の語（Moderate）ではなく、条件の値から画面の言語の語を出す
   expect(chip("effort")).toHaveTextContent(/^体力ふつう$/);
   expect(chip("time")).toHaveTextContent(/16:49$/);
   expect(chip("time")).not.toHaveTextContent("日の入り");

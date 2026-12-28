@@ -1,4 +1,4 @@
-// 画面を離れたら、進行中の送信を止める（分割で落ちた後始末の回帰）。
+// 画面を離れたら、進行中の送信を止める（後始末の回帰）。
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 

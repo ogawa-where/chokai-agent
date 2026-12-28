@@ -1,3 +1,4 @@
+// 「どれを入れますか？」の問いに出す、体験の候補ボタン（写真つき）
 import { ValuesQuestion } from "./ValuesQuestion";
 import { keepHyphenated } from "../lib/nowrap";
 import { useLang } from "../lib/i18n";

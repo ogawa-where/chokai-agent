@@ -1,3 +1,4 @@
+// エリアを地図の境界から選ぶシート
 import { Suspense, useEffect, useRef, useState } from "react";
 import * as LeafletNS from "leaflet";
 import type { FeatureCollection, Geometry } from "geojson";

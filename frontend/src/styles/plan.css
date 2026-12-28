@@ -1,5 +1,5 @@
 /**
- * プランのパネル・カード・地図（docs/21 §8）。
+ * プランのパネル・カード・地図。
  * 行程の共通表示。丸い角と注意の三段階を揃える。
  * （中止＝赤／注意＝琥珀／確認＝灰。文字色は AA を満たす濃さにする）。
  */
@@ -104,7 +104,7 @@
     min-width: 420px;
     max-width: 640px;
   }
-  /* マイプランの詳細（spec §5.1）。画面いっぱいに使う（スマホ幅で 420px の下限があふれないように）。 */
+  /* マイプランの詳細。画面いっぱいに使う（スマホ幅で 420px の下限があふれないように）。 */
   .saved-detail .plan-panel {
     width: 100%;
     min-width: 0;
@@ -374,7 +374,7 @@
     align-items: center;
     gap: 4px;
     padding: 6px 10px;
-    min-height: 44px; /* 押しやすさ（「チャットへ戻る」「一覧へ戻る」「会話に戻る」。M4） */
+    min-height: 44px; /* 押しやすさ（「チャットへ戻る」「一覧へ戻る」「会話に戻る」） */
     border-radius: 9999px;
     font-size: 0.875rem;
     color: var(--foreground);
@@ -412,7 +412,7 @@
     flex-direction: column;
     min-width: 0;
   }
-  /* 計画83：答えの下のカード（天気・場所）。要約カードと同じ面で、幅は読みやすい長さまで */
+  /* 答えの下のカード（天気・場所）。要約カードと同じ面で、幅は読みやすい長さまで */
   .answer-cards { width: 100%; max-width: 480px; }
   .answer-card { padding: 14px 16px; }
   .answer-pops { display: grid; gap: 4px; margin: 0; }
@@ -543,7 +543,7 @@
     font-size: 0.625rem;
   }
 
-  /* ルート検索（spec 2026-10-17 §6.3）: 地図の上のボタン群・道なりの線のラベル・出発点のピン */
+  /* ルート検索: 地図の上のボタン群・道なりの線のラベル・出発点のピン */
   .route-controls {
     margin-bottom: 8px;
   }
@@ -908,7 +908,7 @@ body { font-variant-numeric: tabular-nums; }
 .condition-pill:hover:not(:disabled) { background: var(--condition-hover); }
 .condition-pill:disabled { opacity: 0.5; }
 .condition-pill.font-bold { border: 1.5px solid var(--primary); }
-/* 項目名は小さく薄く、値だけを読ませる。右端の小さな鉛筆が「押すと変えられる」の印（文で説明しない。2026-11-03） */
+/* 項目名は小さく薄く、値だけを読ませる。右端の小さな鉛筆が「押すと変えられる」の印（文で説明しない） */
 .condition-pill-label { font-size: 0.875rem; color: var(--muted-foreground); }
 .condition-pill-value { min-width: 0; font-size: 0.9375rem; font-weight: 500; color: var(--foreground); }
 .condition-pill-icon { flex: none; align-self: center; opacity: .55; }
@@ -1121,7 +1121,7 @@ body { font-variant-numeric: tabular-nums; }
 .values-question button:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
 .slot-experience { margin-top: 4px; line-height: 1.5; overflow-wrap: anywhere; }
 
-/* 計画38：会話を後ろに残し、プランを下から開く。 */
+/* 会話を後ろに残し、プランを下から開く。 */
 @keyframes plan-sheet-open {
   from { transform: translateY(100%); }
   to { transform: translateY(0); }
@@ -1151,7 +1151,7 @@ body { font-variant-numeric: tabular-nums; }
 /* 暗い画面は dark.css の地の色（primary-disabled）のまま。 */
 .plan-map .leaflet-gl-layer { pointer-events: none; }
 
-/* 計画40：時刻・流れ・体験を一つの縦軸で読む。 */
+/* 時刻・流れ・体験を一つの縦軸で読む。 */
 .timeline-row { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); gap: 20px; position: relative; }
 .timeline-row > time { padding-top: 20px; font-size: 0.875rem; font-variant-numeric: tabular-nums; color: var(--muted-foreground); }
 .timeline-card-wrap { position: relative; border-left: 1px solid var(--border); padding-left: 16px; min-width: 0; }
@@ -1165,7 +1165,7 @@ body { font-variant-numeric: tabular-nums; }
 .timeline-row .slot-layout { display: block; min-height: 44px; }
 .timeline-row .slot-clock { display: none; }
 .timeline-details { margin-top: 12px; font-size: 0.875rem; }
-/* 2026-11-06 B8：狭い画面（スマホ）では時刻をカードの上に置き、カードの本文に幅を残す（時刻の列と間隔で約76px取られていた）。
+/* 狭い画面（スマホ）では時刻をカードの上に置き、カードの本文に幅を残す（時刻の列と間隔で約76px取られていた）。
    出発・帰着の短い行は2列のまま。点は罫線の上に半分はみ出すので、罫線を12px内側に寄せる。 */
 @media (max-width: 419px) {
   .timeline-row:not(.timeline-terminal) { grid-template-columns: minmax(0, 1fr); gap: 0; }
@@ -1180,11 +1180,11 @@ body { font-variant-numeric: tabular-nums; }
 .route-controls { padding: 4px 0; }
 .overlay-map-canvas { height: 30dvh; min-height: 200px; flex-shrink: 0; }
 @media (min-width: 1200px) {
-  /* 会話の列に 420px 以上を残す（1280 で左の一覧があると会話が 272px になり、入力欄の上の行が縦に1字ずつ折れた。計画40 の実機） */
+  /* 会話の列に 420px 以上を残す（1280 で左の一覧があると会話が 272px になり、入力欄の上の行が縦に1字ずつ折れた） */
   .plan-panel { flex: 0 1 920px; width: auto; min-width: 600px; max-width: 920px; }
   .chat-column { min-width: 420px; } /* 会話の列を 420px 以上（1280 で左の一覧があっても）。パネルは 600〜920px で縮む */
 }
-/* 時間軸と地図の2列は、パネルが 760px 以上取れる幅（1440px 以上）だけ。1280 では地図の列が 200px になり、地図と「ルートを変更」が詰まった（計画40 の実機）ので、上に地図・下に時間軸 */
+/* 時間軸と地図の2列は、パネルが 760px 以上取れる幅（1440px 以上）だけ。1280 では地図の列が 200px になり、地図と「ルートを変更」が詰まったので、上に地図・下に時間軸 */
 @media (min-width: 1440px) {
   .plan-workspace { display: grid; grid-template-columns: minmax(320px, 400px) minmax(0, 1fr); }
   .plan-map-column { grid-column: 2; grid-row: 1; padding: 8px; min-width: 0; }
@@ -1239,7 +1239,7 @@ body { font-variant-numeric: tabular-nums; }
 .route-segments [aria-checked="true"] { background: var(--primary); color: #fff; }
 .route-segments [role="radio"]:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 /* スマホ：入力欄は 1 行の丸い枠で、マイクと送信は右端に並べる（ChatGPT / Claude と同じ型）。
-   操作の列を下に置く 66px の余白は無くす。モデルの札（管理者だけ）は狭い画面では出さない。2026-11-05 */
+   操作の列を下に置く 66px の余白は無くす。モデルの札（管理者だけ）は狭い画面では出さない */
 @media (max-width: 419px) {
   .composer:has(.model-badge) .composer-input { padding-right: 100px; }
   .composer .model-badge { display: none; }
@@ -1297,7 +1297,7 @@ body { font-variant-numeric: tabular-nums; }
   .slot-card .slot-title { width: 100%; word-break: normal; overflow-wrap: anywhere; text-wrap: wrap; }
 }
 
-/* 計画89：条件は 1 行の要約（押すと一覧）。枠なしの文字で、当たり判定は 44px。 */
+/* 条件は 1 行の要約（押すと一覧）。枠なしの文字で、当たり判定は 44px。 */
 .condition-line { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 44px; padding: 0; font-size: 0.875rem; line-height: 1.4; text-align: left; color: var(--muted-foreground); background: transparent; border: none; }
 .condition-line:disabled { opacity: 0.6; }
 .condition-line:focus-visible, .condition-row:focus-visible, .plan-text-button:focus-visible, .proposal-nav-arrow:focus-visible, .condition-back:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 8px; }
@@ -1322,7 +1322,7 @@ body { font-variant-numeric: tabular-nums; }
 .condition-row-static { justify-content: space-between; }
 .condition-back { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; margin: -8px 0 8px -6px; padding: 0 6px 0 0; font-size: 0.875rem; color: var(--primary); background: transparent; border: none; }
 
-/* 計画89：プラン画面の見出し。案の切り替えと比べるは小さな文字の操作にする。 */
+/* プラン画面の見出し。案の切り替えと比べるは小さな文字の操作にする。 */
 .plan-heading-sub { display: flex; align-items: center; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap; min-width: 0; }
 .proposal-nav { display: inline-flex; align-items: center; flex-wrap: wrap; margin-left: auto; font-size: 0.875rem; color: var(--muted-foreground); }
 .proposal-nav-arrow { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: 0 -8px; color: var(--muted-foreground); background: transparent; border: none; }

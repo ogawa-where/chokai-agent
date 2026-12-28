@@ -1,27 +1,8 @@
-// アプリのルート（06編 §5 Step 8）。
-//
-// Stage 2 で1日プランを足した（docs/21 §8）。
-//
-// 会話とプランの状態はサーバが持つ（spec
-// docs/design/field-experiment-design.md §4）。ここは今の会話の id
-// だけを持ち、/chat には {conversation_id, message} を送る。id は ChatScreen が復元した
-// 会話か、新しい会話でサーバが返したもの（応答ヘッダ）を onConversation で受け取る。
-//
-// 登録・ログイン（同 §3.1〜§3.3）。画面は /register・/login・
-// /onboarding（関心のチップ）・/（チャット、要ログイン）。
-// ルーターは入れず useRoute（pathname + pushState/replaceState + popstate）で切り替える。
-// 起動時に GET /auth/me で判定。未ログインの / は TOP、保護されたパスは /login へ。
-// 通信断・5xx は未ログインと見なさず「接続できませんでした」と再試行を出す。電波の悪い
-// 場所で /login に落ちると、登録し直してしまう（最終レビュー I2）。
-// リダイレクトと認証まわりの移動は replace（戻るで登録フォームへ戻らない。最終レビュー I3）。
-// 使っている途中の 401（/chat・/plan・会話の読み込み・関心の送信）は /login へ戻し、
-// 「もう一度ログインしてください」を1回だけ出す。ログアウトはチャット画面の右上から。
-// マイプラン（spec §5.1・計画3 Task 3）は /my-plans（要ログイン）。/plans は /plan の中継の
-// 前方一致に呑まれるので使わない。チャットのサイドバーから push。詳細は /my-plans/{id}。
-// 「チャットへ戻る」は push で来たなら history.back()（/ を2つ積まない）、URL を直接開いたなら / へ
-// replace（計画3 最終レビュー M3）。
-// 画面の言語（spec §7・計画6 Task 5）: LangProvider で包む。ログイン前は navigator.language、
-// /auth/me・ログインの応答に lang があればそれに合わせる。切り替えはチャットの UserMenu。
+// アプリのルート。ルーターは入れず useRoute で画面を切り替える
+// 起動時に GET /auth/me で判定。通信断・5xx は未ログインと見なさず再試行を出す（電波の悪い場所で /login に落ちると登録し直してしまう）
+// 認証まわりの移動は replace（戻るで登録フォームへ戻らない）。使っている途中の 401 は /login へ戻し、「もう一度ログインしてください」を1回だけ出す
+// マイプランは /my-plans（/plans は /plan の中継の前方一致に呑まれるので使わない）。「チャットへ戻る」は push で来たなら history.back()、URL を直接開いたなら / へ replace
+// 画面の言語は LangProvider で包む。ログイン前は navigator.language、/auth/me・ログインの応答に lang があればそれに合わせる
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
@@ -110,12 +91,9 @@ function AppBody() {
   const handleSend = (text: string, handlers: ChatStreamHandlers) =>
     sendChatStream(text, conversationId, handlers);
 
-  // セッションを確定させてから画面を移る。navigate（useSyncExternalStore）の更新は同期レーン、
-  // promise の後の setUser は既定レーンなので、そのままだと新しい path が古い user のまま描画され、
-  // 上のリダイレクトが走って / と /login を行き来する（ブラウザで確認。計画2 Task 5・最終レビュー I1）。
-  // flushSync の中で state と移動を同じ同期レーンに載せ、1回の描画で揃えて出す
-  // （user だけ先に描画すると /register にログイン済みで居る瞬間ができ、リダイレクトが走る）。
-  // 移動は replace。
+  // セッションを確定させてから画面を移る。navigate は同期レーン、promise の後の setUser は既定レーンなので、
+  // そのままだと新しい path が古い user のまま描画され、リダイレクトが走って / と /login を行き来する。
+  // flushSync で state と移動を同じレーンに載せ、1回の描画で揃える（user だけ先に描画すると /register にログイン済みで居る瞬間ができる）。移動は replace
   const setSessionAndGo = useCallback(
     (next: User | null, nextNotice: string | null, to: string) => {
       flushSync(() => {
@@ -128,7 +106,7 @@ function AppBody() {
     [navigate],
   );
 
-  // 401（セッション切れ）。ログイン画面へ戻し、もう一度ログインしてもらう（計画2 Review Focus 4）。
+  // 401（セッション切れ）。ログイン画面へ戻し、もう一度ログインしてもらう。
   const handleAuthError = () => setSessionAndGo(null, t("app.login_again"), "/login");
 
   // ログアウト。サーバのセッションを消せたときだけログインへ戻す。失敗したらログインしたままにして知らせる。
@@ -149,7 +127,7 @@ function AppBody() {
   if (authCheck === "failed") {
     screen = <ConnectionFailed onRetry={() => setAuthAttempt((n) => n + 1)} />;
   } else if (user === undefined) {
-    // /auth/me の応答待ち。ログイン画面を一瞬出さない（最終レビュー M3）。
+    // /auth/me の応答待ち。ログイン画面を一瞬出さない。
     screen = (
       <div
         className="flex h-full items-center justify-center text-muted-foreground"

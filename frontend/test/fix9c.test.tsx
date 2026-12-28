@@ -1,4 +1,4 @@
-// 本物の LLM での 3 回目の通し確認（e2e3）で見つかった画面の粗。
+// 本物の LLM での通し確認で見つかった画面の粗。
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";

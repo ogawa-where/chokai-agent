@@ -125,7 +125,7 @@ export function useLatestUserAnchor(o: Options) {
     if (!hasSubmittedRef.current || !container || !latestUser || !tail) return;
 
     if (preservedScrollTopRef.current !== null) {
-      // 滑らかに動かしている最中（約 0.8 秒）は位置を戻さない：戻すと動きが途中で止まる（実機 2026-10-31）。
+      // 滑らかに動かしている最中（約 0.8 秒）は位置を戻さない：戻すと動きが途中で止まる。
       if (!pinnedRef.current && Date.now() >= animatingUntilRef.current && container.scrollTop !== preservedScrollTopRef.current) container.scrollTop = preservedScrollTopRef.current;
       preservedScrollTopRef.current = null;
     }

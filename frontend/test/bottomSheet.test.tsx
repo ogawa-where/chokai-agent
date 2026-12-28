@@ -1,4 +1,4 @@
-// 設計書 2026-10-20 計画11：シートの Tab は見えている操作だけを巡る。
+// シートの Tab は見えている操作だけを巡る。
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { BottomSheet } from "../src/app/components/BottomSheet";

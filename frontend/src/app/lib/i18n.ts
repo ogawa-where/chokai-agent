@@ -1,16 +1,9 @@
-// 画面の固定の文の辞書（spec docs/design/field-experiment-design.md §7・計画6 Task 5）。
-//
-// §7（F）: 国際学会の参加者が英語で使えるよう、画面の枠組み（見出し・ボタン・注記・エラーの1行）を
-// ja/en の2つで持つ。サーバが作る文（プランの注意・理由・チップ・変化の1行・エラー）は組んだときの
-// 言語のまま届くので、ここでは言い換えない（表示中のプランは切り替えても言語が変わらない。
-// Review Focus 5）。ルートのエラーだけは error_code があればここの route.err.<code> で引く。
-//
-// - 辞書は1つのオブジェクト（key → {ja, en}）。差し込みは {name}。test/i18n.test.tsx が全 key の
-//   ja/en の有無と差し込みの名前の一致を確かめる。
-// - 言語の初期値：ログイン後は /auth/me の lang、ログイン前は navigator.language（ja* なら ja、
-//   ほかの言語は en、無い・空は ja）。切り替えは UserMenu の JA | EN（PUT /auth/lang）。
-// - t() はモジュールの「今の言語」を読む。lib の中で投げるエラーの文（通信断など）もこれで作る。
-//   画面は useLang() で購読し、言語が変わったら描き直す（LangProvider の状態）。
+// 画面の固定の文の辞書（ja/en）。見出し・ボタン・注記・エラーの1行を持つ
+// サーバが作る文（プランの注意・理由・チップ・変化の1行）は組んだときの言語のまま届くので、ここでは言い換えない
+// （表示中のプランは切り替えても言語が変わらない）。ルートのエラーだけは error_code があれば route.err.<code> で引く
+// - 辞書は1つのオブジェクト（key → {ja, en}）。差し込みは {name}。test/i18n.test.tsx が全 key の ja/en の有無と差し込みの名前の一致を確かめる
+// - 言語の初期値：ログイン後は /auth/me の lang、ログイン前は navigator.language（ja* なら ja、ほかは en、無い・空は ja）
+// - t() はモジュールの「今の言語」を読む。lib の中で投げるエラーの文もこれで作る。画面は useLang() で購読し、言語が変わったら描き直す
 import {
   createContext,
   createElement,
@@ -129,10 +122,8 @@ const DICT = {
   "admin.retry": { ja: "再読み込み", en: "Reload" },
   "admin.confirm": { ja: "変更する", en: "Confirm" },
   "admin.cancel": { ja: "キャンセル", en: "Cancel" },
-  // 計画40 会話
   "thought.title": { ja: "考えた内容", en: "Thoughts" },
   "thought.elapsed": { ja: "{n}秒考えました", en: "Thought for {n}s" },
-  // 計画40 行程
   "timeline.evening": { ja: "夕方", en: "Evening" },
   "timeline.departure": { ja: "出発", en: "Departure" },
   "timeline.return": { ja: "帰着", en: "Return" },
@@ -190,9 +181,9 @@ const DICT = {
   "plan.lunch_pin": { ja: "昼", en: "L" },
   "plan.excluded_heading": { ja: "入れなかった体験", en: "Excluded activities" },
   "trace.plan.need_experience": { ja: "あなたに合いそうな体験を探しました", en: "Looked for experiences that might suit you" },
-  // 札の時間が何の時間か分かるように（研究者の指摘 2026-11-10）
+  // 札の時間が何の時間か分かるように
   "experience.duration": { ja: "所要時間 {d}", en: "Takes {d}" },
-  // 設計書 2026-10-20 計画11：条件シートの日本語・英語。
+  // 条件シートの日本語・英語。
   "conditions.adults": { ja: "大人だけ", en: "Adults only" },
   "conditions.preschool": { ja: "未就学", en: "Preschool" },
   "conditions.elementary_low": { ja: "小学1〜3年", en: "Grades 1\u20133" },
@@ -365,7 +356,6 @@ const DICT = {
     ja: "行きたい場所や、やってみたいことから、鳥海国定公園での一日をいっしょに考えます。",
     en: "Tell me where you'd like to go or what you'd like to do. I'll help you plan a day in Chokai Quasi-National Park.",
   },
-  // 2026-11-06
   "chat.scope": {
     ja: "宿泊・ほかの地域は対象外です",
     en: "Overnight stays and other regions are outside the scope.",
@@ -375,7 +365,7 @@ const DICT = {
   "map.show_whole": { ja: "出発地を含めて全体を表示", en: "Show whole trip" },
   "map.load_failed": { ja: "地図を読み込めません。行程の一覧は使えます", en: "The map can't load. The itinerary list still works." },
   "map.retry": { ja: "もう一度", en: "Try again" },
-  // 例は「プランの相談」2つと「質問」2つ（研究者 2026-11-01：質問と計画の両方のシステムだと分かるように）。
+  // 例は「プランの相談」2つと「質問」2つ（質問と計画の両方のシステムだと分かるように）。
   // 季節で変わらない例にする（祓川ヒュッテなどは期間外になる）。
   "chat.plan_entry": { ja: "日帰りプランを組む", en: "Plan a day trip" },
   "chat.plan_description": { ja: "日にちや出発地を聞きながら、1 日の行程を組みます", en: "I'll ask about the date and starting point, then build a one-day itinerary." },
@@ -409,7 +399,7 @@ const DICT = {
     ja: "通信エラーが発生しました。もう一度お試しください。",
     en: "A connection error occurred. Please try again.",
   },
-  // サーバのエラーの code（ErrorEvent.code・X-Error-Code）。日本語はサーバの文と同じ（最終レビュー I3）
+  // サーバのエラーの code（ErrorEvent.code・X-Error-Code）。日本語はサーバの文と同じ
   "chat.err.chat_busy": {
     ja: "前の返答を作っています。少し待ってから送ってください",
     en: "Still working on the previous reply. Please wait a moment and send again.",
@@ -798,7 +788,7 @@ const DICT = {
   "map.aria": { ja: "プランの地図（番号はカードの番号）", en: "Plan map (numbers match the cards)" },
   "map.show_attribution": { ja: "地図の出典を表示", en: "Show map attribution" },
   "map.gsi": { ja: "地理院タイル", en: "GSI Tiles" },
-  // 設計書 2026-10-20 §5：車・徒歩の表示。
+  // 車・徒歩の表示。
   "route.mode_car": { ja: "車", en: "Car" },
   "route.mode_walk": { ja: "徒歩", en: "Walk" },
   "route.leg_label_walk": { ja: "徒歩 約{min}分", en: "approx. {min} min on foot" },
@@ -842,15 +832,13 @@ const DICT = {
   "saved.delete": { ja: "削除", en: "Delete" },
   "saved.back_to_list": { ja: "一覧へ戻る", en: "Back to list" },
   "saved.detail": { ja: "登録したプラン", en: "Saved plan" },
-  // 計画86b
   "app.logout_failed": { ja: "ログアウトできませんでした。通信を確認して、もう一度お試しください", en: "Couldn't log out. Check your connection and try again." },
-  // 計画86a
   "saved.start": { ja: "相談を始める", en: "Start a conversation" },
   "login.pending": { ja: "ログイン中…", en: "Logging in…" },
   "register.pending": { ja: "登録中…", en: "Registering…" },
   "plan.saving": { ja: "登録中…", en: "Saving…" },
   "side.retry": { ja: "もう一度読み込む", en: "Load again" },
-  // 2026-11-06 隠し機能：ホームの木
+  // 隠し機能：ホームの木
   "home.tree": { ja: "ブナの木", en: "Beech tree" },
 } as const satisfies Record<string, { ja: string; en: string }>;
 
@@ -907,7 +895,7 @@ export function asLang(v: unknown): Lang | null {
 
 /**
  * ログイン前の初期値：navigator.language が ja* なら ja、ほかの言語は en（無い・空は ja）。
- * 中国語・韓国語などの端末で日本語の登録画面にしない（最終レビュー I2。サーバの Accept-Language と同じ規則）。
+ * 中国語・韓国語などの端末で日本語の登録画面にしない（サーバの Accept-Language と同じ規則）。
  */
 export function detectLang(navLang?: string | null): Lang {
   const l = (

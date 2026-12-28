@@ -1,4 +1,4 @@
-// プランの登録とマイプラン（spec docs/design/field-experiment-design.md §5.1）。
+// プランの登録とマイプラン。
 //
 // 「このプランを登録」は会話の snapshot への参照を1行足す（POST /plans/saved）。同じ内容
 // （日付・枠の体験 ID 列）が登録済みならサーバは 200 {id, duplicate: true} を返す。
@@ -23,7 +23,7 @@ export interface SavedDetail {
   id: number;
   title: string;
   saved_at: string;
-  /** 登録の元の会話と snapshot（マイプランから POST /route を呼ぶため。§6.3）。backend は常に返す（null にならない）。 */
+  /** 登録の元の会話と snapshot（マイプランから POST /route を呼ぶため）。backend は常に返す（null にならない）。 */
   conversation_id: number;
   snapshot_id: number;
   /** 登録時の snapshot の payload（再計算しない）。 */

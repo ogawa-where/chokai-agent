@@ -1,5 +1,4 @@
-// ChatScreen のレイアウト計算とタイプライターの純粋関数（oc2026 ChatScreen.tsx から抽出）。
-// DOM とタイマーから切り離してあるので、jsdom でも境界値をそのまま固定できる。
+// ChatScreen のレイアウト計算とタイプライターの純粋関数。DOM とタイマーから切り離してあるので、jsdom でも境界値を固定できる
 
 /** 最下部ボタンを出す距離。composer の高さより少し大きく取り、誤表示を防ぐ。 */
 export const SCROLL_BOTTOM_THRESHOLD = 120;
@@ -60,11 +59,7 @@ export function isFarFromChatBottom(
 
 /**
  * タイプライターの一回分（16ms tick）。
- *
- * oc2026 は固定 3字/tick だった。あちらのバックエンドは確定本文を40字ずつ流す
- * 疑似ストリームなので固定速度で破綻しなかったが、本システムはローカル LLM の
- * 実トークン出力で到着レートが大きく変動する。バッファが溜まるほど速く吐く
- * 適応式にして、追いつかない／追い越すの両方を避ける（06編 F7 / §4.2）。
+ * ローカル LLM の実トークン出力は到着レートが大きく変動するので、バッファが溜まるほど速く吐く適応式にする。
  * `buffer.length / 8` は「約8tick（≒130ms）で溜まりを吐き切る」目安の調整弁。
  */
 export function takeTypewriterStep(buffer: string, fast = false): [string, string] {

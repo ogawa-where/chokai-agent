@@ -14,18 +14,18 @@ export interface ChatMessage {
   revealId?: string;
   replayThought?: boolean;
   highlights?: Highlight[];
-  /** 答えの下のカード（天気・場所。計画83）。done と保存された meta の cards。 */
+  /** 答えの下のカード（天気・場所）。done と保存された meta の cards。 */
   cards?: AnswerCard[];
   thought?: string | null;
   elapsed_ms?: number | null;
-  /** done.citations（04編 §4.5-4）。データとして保持し、画面には表示しない。 */
+  /** done.citations。データとして保持し、画面には表示しない。 */
   citations?: Citation[];
   finishReason?: FinishReason;
   /** 通信・サーバ側の失敗を会話の中に置いたバブル（表示専用。サーバには残らない）。 */
   failed?: boolean;
   /**
    * /plan の操作の「（プランを更新しました：…）」の1行（role は user・meta.kind plan_note）。
-   * 画面には表示せず、プランを移動するアンカーとして保持する。会話への保存はサーバが行う（§7.2）。
+   * 画面には表示せず、プランを移動するアンカーとして保持する。会話への保存はサーバが行う。
    */
   note?: boolean;
   /** 復元した「返事のない発話」のサーバ上の message id。再送の前にこの発話を取り消して、同じ文が 2 つ並ばないようにする。 */

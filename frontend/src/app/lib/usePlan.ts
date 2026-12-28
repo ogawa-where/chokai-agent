@@ -1,8 +1,4 @@
-// 今のプラン（21編 §6.6・§7.2）。
-//
-// プランの状態はサーバが会話のスナップショットとして持つ（spec
-// docs/design/field-experiment-design.md §4）。操作（チップ・外す・
-// 固定・前提の変更）は会話の id を添えて POST /plan へ送り、返ってきたプランを出す。
+// 今のプラン。操作（チップ・外す・固定・前提の変更）は会話の id を添えて POST /plan へ送り、返ってきたプランを出す
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ApiError, DisplayError } from "./api";
@@ -26,7 +22,7 @@ export interface UsePlan {
   receive: (payload: PlanPayload) => void;
   /**
    * 操作を /plan へ送る。成功したら変化の1行（会話に出す文。無ければ空文字）を返し、失敗なら null。
-   * 401（AuthError）だけは null にせず投げ直す（呼び出し側がログインへ戻す。計画2 Task 4）。
+   * 401（AuthError）だけは null にせず投げ直す（呼び出し側がログインへ戻す）。
    */
   apply: (action: PlanAction, answer?: string, onMessages?: (payload: PlanPayload) => void) => Promise<string | null>;
   /** 表示中のプランを消す（新しい会話に切り替えたとき）。 */

@@ -16,7 +16,7 @@ export function useConversationLoader({ session, planner, anchor, io }: { sessio
   const { messages, conversationId, loadEpoch, selectedIdRef, reconcileRef, mountedRef } = session;
   const { setMessages, setConversationId, setConversationTitle, setLoadState } = session;
 
-  // 起動時に最新の会話を読む（spec §4）。無ければ（null）空の状態から始め、最初の /chat でサーバが会話を作る。
+  // 起動時に最新の会話を読む。無ければ（null）空の状態から始め、最初の /chat でサーバが会話を作る。
   // 読み終える前に送信が始まっていたら上書きしない。「再読み込み」は loadEpoch を進めて読み直す。
   useEffect(() => {
     if (reconcileRef.current) {
@@ -45,7 +45,7 @@ export function useConversationLoader({ session, planner, anchor, io }: { sessio
         anchor.restoreScrollRef.current = true;
         setConversationId(detail.conversation.id);
         io.onConversation?.(detail.conversation.id);
-        // plan.snapshot_id はサーバが会話の最新 snapshot の id を載せている（§5.1・M1）。
+        // plan.snapshot_id はサーバが会話の最新 snapshot の id を載せている。
         if (detail.plan) planner.receive(detail.plan);
       },
       (e: unknown) => {
