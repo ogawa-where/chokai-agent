@@ -67,8 +67,7 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     payload = await _run_plan_day(args, turn, settings)
     payload = await _keep_shown_when_emptied(shown, payload, turn, settings)
     _drop_stale_edit_result(shown, payload)
-    # Before acknowledging an unchanged interest-only turn, give the intent reader
-    # the opportunity to recognize a disclosure outside the small rule vocabulary.
+    # 関心を言い足しただけで何も変わらなかったターンは、決まった語の外の好みの表明が無いか意図の判定にも見てもらう
     if (shown and shown.status == payload.status == 'ok' and not turn.ask_only
             and not turn.question and eligible(turn.user_text) and not companion_statement(turn.user_text)  # 同行者の知らせ（祖母（80歳））を好みに取り違えない
             and (args.interest_changes or (payload.change_note and ('More ' in payload.change_note or '多め' in payload.change_note)))
@@ -147,17 +146,13 @@ async def answer_pending_intake(turn: PlanTurn, settings: Settings | None = None
 async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | None = None) -> PlanPayload:
     """引数を照合して状態に当て、計画エンジンで組む。結果は turn.payloads に積む。
 
-    表示中のプランがあるとき（設計書 field-experiment-design §5.3）:
-    - ask_only が真で表示中のプランが ok → 条件・嗜好を更新せず、質問として表示中のプランを返す。
-    - 日付の変更（date_text が別の日。「やっぱり明日にする」）→ 条件の変更として組み直す（日が変われば固定を
-      外す：preferences の visit_date。変化の1行「日付を…にしました。固定を外しました」）。
-    - 新しい相談（「別の日のプランも作って」：wants_another_plan の追加の合図）→ 組み直さず、表示中のプランの
-      写しに suggest_new_conversation を立てて積む。
-    - 条件・嗜好・時刻・日付が何も変わらず、発話が個別の事実を聞いている → 質問のターン。組み直さず積まず
-      （turn.question を立てる）、表示中のプランを返す。
-    表示中のプランが無ければ（保存済みの payload が無いか、need_date・need_time・day_over の聞き返し）、
-    いつもどおり組む。聞き返しへの打ち込みの答え（「10月20日でお願いします」「午後からで」）は、date_text・
-    start_text が無くても発話の日付・時刻の語句から読む。
+    表示中のプランがあるときの扱い:
+    - ask_only で表示中のプランが ok なら、条件・嗜好を更新せず質問として表示中のプランを返す
+    - date_text が別の日なら条件の変更として組み直す（日が変われば固定を外す）
+    - 新しい相談（wants_another_plan）は組み直さず、表示中のプランの写しに suggest_new_conversation を立てて積む
+    - 何も変わらず個別の事実を聞いているなら質問のターン。組み直さず積まず（turn.question を立てる）、表示中のプランを返す
+    表示中のプランが無い（保存済みの payload が無いか、need_date・need_time・day_over の聞き返し）ときは、
+    date_text・start_text が無くても発話の日付・時刻の語句から読む。
     """
     ctx = RunContext(args=args, turn=turn, settings=settings)
     steps: tuple[Stage | Prepare, ...] = (
@@ -168,7 +163,7 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
         answer_question_on_shown,        # 表示中のプランへの質問
         edit_shown_plan,                 # 表示中のプランへの直し
         prepare_shown_names_and_time,    # 表示中の名前と、時刻の提案か（plan_build_stages）
-        prepare_request,                 # 引数を発話と照合して状態に当てる（apply_args、§6.5）
+        prepare_request,                 # 引数を発話と照合して状態に当てる（apply_args）
         destination_and_origin,          # 出発地・到着地（shown_plan_stages）
         spec_edit,                       # 決まった直しの操作で組み直す
         # 2. 決める：何を聞くか。変わらなければ表示中のプランを返す
@@ -196,8 +191,7 @@ async def _early_shortcuts(ctx: RunContext) -> PlanPayload | None:
     """問いの形の発話・避けたい語・聞き取りの途中の答えは、プランを組まずに返す（返せたらその payload）。"""
     args, settings, turn = ctx.args, ctx.settings, ctx.turn
     s = settings or get_settings()
-    # Place information questions restrict tool selection, but an actual plan_day
-    # call keeps the existing planning contract. Topic questions must never start intake.
+    # 場所の情報の問い（include_place=False）は別扱い。話題の質問は聞き取りを始めない
     if question_not_plan(turn.user_text, turn.lang, include_place=False) and not conditional_consultation(turn.user_text) and not (turn.plan_payload and turn.plan_payload.status == 'ok'):
         turn.question = True
         return turn.latest or turn.plan_payload or PlanPayload(status='no_plan', plan_state=turn.current_state().model_copy(deep=True))
@@ -225,9 +219,9 @@ async def prepare_turn(ctx: RunContext) -> None:
         if turn.intake_agent_questions and 'agentq' not in prev.asked:
             prev.asked.append('agentq')
         if turn.intake_voi and "voi" not in prev.asked:
-            prev.asked.append("voi")  # Flow marker, like intake_done.
+            prev.asked.append("voi")  # 流れの印（intake_done と同じ）
     # 表示中のプラン（status ok）があるときは、日付・時刻は date_text・start_text（明示の語句）からだけ取る
-    # （§5.3）。最初のプランと聞き返し（need_date・need_time・day_over）の答えは発話の語句も読む
+    # 最初のプランと聞き返し（need_date・need_time・day_over）の答えは発話の語句も読む
     asking = turn.plan_payload is not None and turn.plan_payload.status != "ok"
     lang = turn.lang
     shown = turn.latest if turn.latest is not None else turn.plan_payload
@@ -245,10 +239,8 @@ async def current_plan_block(state: PlanState, *, now: datetime | None = None,
                              weather: WeatherContext | None = None,
                              settings: Settings | None = None,
                              payload: PlanPayload | None = None, lang: str = "ja") -> str:
-    """今のプランの要約。payload（保存済み snapshot の payload）があればそれを要約し、組み直さない
-    （§4.3：参加者が見たものと一致させる。天気の再取得で変わらない）。
-
-    payload が無いときだけ state から組み直す（eval の stage2 の抽出評価が使う。/chat は payload を渡す）。
+    """今のプランの要約。payload があればそれを要約し、組み直さない（参加者が見たものと一致させる。天気の再取得で変わらない）。
+    payload が無いときだけ state から組み直す（eval の抽出評価が使う。/chat は payload を渡す）。
     """
     s = settings or get_settings()
     data = get_planning_data(s)

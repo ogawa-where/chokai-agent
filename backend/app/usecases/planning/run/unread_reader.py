@@ -53,9 +53,9 @@ class Reader:
         data, lang, today = self.data, self.lang, self.today
         if any(e in folded or (len(folded) >= 4 and folded in e) for e in self.evidence):
             return True
-        # 表示中のプランがあるとき、体験の名前の字（丸池様の池・様）や種類の語は、関心・地域として読まれても、プランへの頼みを
-        # 読んだことにはならない。直しの読み取りと、結果の差（run/unread_check.py）で見る
-        named = self.shown is not None  # 表示中のプランがあるなら、関心・地域などの語は直しの文にも出る。読まれたかは結果の差（ablation）で見る
+        # 表示中のプランがあるとき、関心・地域などの語は直しの文にも出る。
+        # 読まれたかは直しの読み取りと、結果の差（run/unread_check.py）で見る
+        named = self.shown is not None
         checks = [
             lambda: phrase_matches(c), lambda: read_conditions(c, today),
             lambda: find_date_phrases(c, today), lambda: ambiguous_date_choices(c, today), lambda: find_period(c, today),

@@ -1,4 +1,4 @@
-"""Offline time-ordered day search; feasibility precedes preferences."""
+"""1 日の行程を時刻順に探して組み立てる（成立するかを先に、好みは順位で比べる）"""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -28,7 +28,7 @@ PEAK_TAGS = {"autumn_leaves", "fresh_green", "alpine_flower", "salmon_run", "sno
 
 
 def in_peak(act: Activity, ctx: PlanContext) -> bool:
-    """指定した見ごろタグが訪問日に最盛期の体験だけを数える。"""
+    """指定した見ごろタグが訪問日に最盛期の体験か"""
     fit, tag = season_fit(act, ctx.day)
     return fit == 1 and tag in PEAK_TAGS
 
@@ -94,7 +94,7 @@ def mode_for(ctx: PlanContext, area: str) -> str:
 
 
 class Evaluator:
-    """判定のキャッシュ（モードごと）。"""
+    """判定のキャッシュ（モードごと）"""
 
     def __init__(self, ctx: PlanContext):
         self.ctx = ctx
@@ -127,8 +127,8 @@ def _evening_fits(act, ctx, begin, end):
 
 
 def _includes_fit(items, includes, ctx):
-    """午前・午後は行の枠、夕方は延長前の終わりを超える終了で判定する。"""
-    # 計画59：保持中の体験は時間に入る部分集合を選び、既存の必須指定を緩める。
+    """午前・午後は行の枠、夕方は延長前の終わりを超える終了で判定する"""
+    # 保持中の体験は時間に入る部分集合を選ぶので、その分の必須指定は緩める
     if ctx.day_shape.keep_only is not None:
         includes = {aid: when for aid, when in includes.items() if aid not in ctx.day_shape.keep_only}
     placed = {it.act.id: it for it in items if it.act}
@@ -145,14 +145,13 @@ def _finalize(items, ctx, mode):
     for it in acts:
         narrative = float(any(set(it.act.narrative_ids) & set(o.act.narrative_ids) for o in acts if o is not it))
         parts.append((it.score + W_NARRATIVE * narrative * it.multiplier) * time_weight(it.act, ctx))
-    # 3件目・4件目は点の低い順に EXTRA_WEIGHT 倍（計画21 までの「1枠の2件目は 0.5」と同じ考え）。数で埋めるだけの
-    # 体験が、価値に合う体験に勝たないように（計画33 の被覆率：learn・local の B が大きく下がった）
+    # 3件目・4件目は点の低い順に EXTRA_WEIGHT 倍にする。数で埋めるだけの体験が価値に合う体験に勝たないように
     parts.sort(reverse=True)
     return sum(p * (1.0 if i < 2 else EXTRA_WEIGHT) for i, p in enumerate(parts))
 
 
-LIKED_MIN = 1.0  # この平均以上の関心を「好み」として数える。E3 で 0.5 は往復数が悪化、1.5 は同点 → そのまま
-SECONDARY_MATCH = 0.3  # 副タグの一致の数え方（主タグの一致1件が副タグ2件に勝つ）。E3 で {0.2,0.3,0.5} は同点 → そのまま
+LIKED_MIN = 1.0  # この平均以上の関心を「好み」として数える
+SECONDARY_MATCH = 0.3  # 副タグの一致の数え方（主タグの一致1件が副タグ2件に勝つ）
 
 
 def _liked(ctx: PlanContext) -> dict[str, float]:
@@ -160,11 +159,9 @@ def _liked(ctx: PlanContext) -> dict[str, float]:
 
 
 def pref_match(items: list[Item], ctx: PlanContext) -> float:
-    """好みの一致の量（docs/21 §5.2 追記）。好みの関心に合う体験を、枠の重みつきで数える。
+    """好みの一致の量。好みの関心に合う体験を、重みつきで数える
 
-    合計点だけで比べると、短い体験が多い地域が、好みにぴったり合う体験の地域に勝ってしまう
-    （10/18・湿原が好きでも遊佐の4件が選ばれた）。嗜好を踏まえた企画が肝（要件 §6）なので、
-    好みの一致を合計点より先に比べる。副タグの一致は SECONDARY_MATCH として数える。
+    合計点だけで比べると、短い体験が多い地域が好みにぴったり合う体験の地域に勝ってしまうので、合計点より先に比べる。
     """
     liked = _liked(ctx)
     if not liked:
@@ -181,21 +178,17 @@ def pref_match(items: list[Item], ctx: PlanContext) -> float:
 
 
 def value_cover(items: list[Item], ctx: PlanContext) -> float:
-    """本人が選んだ体験価値（chosen_values）のうち、中心（タグ 2）の体験がプランにあるものの数。
+    """本人が選んだ体験価値（chosen_values）のうち、中心（タグ 2）の体験がプランにあるものの数
 
-    計画33 で一日の体験が増えると、価値に合う1件の点が数で薄まり、「知る」「土地の暮らし」を選んだ人のプランに
-    中心の体験が入らなくなった（被覆率 B: learn 75%→34%）。関心の好みの一致（pref_match）と同じ段で数える。
-    成立判定は先に済んでいる（嗜好は順位だけ）。"""
+    体験が増えると価値に合う1件の点が数で薄まるので、pref_match と同じ段で数える。"""
     tags = ctx.data.value_tags
     return float(sum(any(tags.get(it.act.id, {}).get(v, 0) >= 2 for it in items if it.act) for v in ctx.chosen_values))
 
 
 def pref_coverage(items: list[Item], ctx: PlanContext) -> float:
-    """好みの関心のうち、プランに入っているものの数（種類で数える。副タグだけなら SECONDARY_MATCH）。
+    """好みの関心のうち、プランに入っているものの数（種類で数える。副タグだけなら SECONDARY_MATCH）
 
-    件数だけで比べると、好みが2つ以上あるとき「もっと◯◯を」で前の好みの体験が全部入れ替わる
-    （湿原が好き →「お寺や神社も入れて」で湿原が消えた）。好みを足すのは「足し算」になるように、
-    種類の数を件数より先に比べる（どの地域でも両方は入らないときは件数の比べ方に戻る）。
+    件数だけで比べると、好みを足したときに前の好みの体験が全部入れ替わるので、種類の数を件数より先に比べる。
     """
     liked = _liked(ctx)
     if len(liked) < 2:
@@ -213,11 +206,9 @@ def pref_coverage(items: list[Item], ctx: PlanContext) -> float:
 
 
 def rain_fullness(items: list[Item], mode: str) -> int:
-    """雨の日版で、体験で埋まった枠の数（0〜3。昼の「昼食・休憩」・自由時間は数えない）。晴れの日版は 3。
+    """雨の日版で、屋内などの体験で埋まった時間（分）。晴れの日版は常に一日分
 
-    雨の日版は候補が少なく、点の高い体験2件＋昼の休憩の地域が、雨でも楽しめる体験で3枠が埋まる地域に
-    合計点で勝つことがある（10/14 雨: 鉾立・ブルーラインのドライブ＋ビジターセンターだけ）。
-    雨の日は「1日を屋内などで過ごせる」ことを点より先に比べる。晴れの日版の地域とは比べ方を変えない（3）。
+    雨の日は候補が少なく、点の高い体験だけの地域が、雨でも楽しめる体験で埋まる地域に勝つことがあるので、点より先に比べる。
     """
     if mode != "rain":
         return 24 * 60  # 晴れの日版は「埋まっている」とみなす（雨の日版の分と比べて負けないように）
@@ -225,24 +216,22 @@ def rain_fullness(items: list[Item], mode: str) -> int:
 
 
 def time_weight(act, ctx=None) -> float:
-    """体験の重み＝計画21 までの枠の重み（D1・D2＝1、D3＝2、D4＝3）。
+    """体験の重み（所要の帯 D1・D2＝1、D3＝2、D4＝3）
 
-    所要に比例（/120）や √ にすると、6時間の体験が1日を必ず占めたり、1時間の見学が2時間の散策に負けたりした
-    （計画33 の確認・被覆率）。3件目からは EXTRA_WEIGHT、価値の中心は value_cover で先に比べる。"""
+    所要に比例させると、長い体験が1日を必ず占めたり短い見学が散策に負けたりするので、帯ごとの段階にしている。"""
     return {1: 1.0, 2: 1.0, 3: 2.0, 4: 3.0}.get(act.band, 1.0)
 
 
-# 体験に絡むお昼の場所が入る組に足す点（研究者の希望：ねむの丘のような場所をルートに組み込む）［仮説］
-EXTRA_WEIGHT = 0.5  # 3件目からの重み［仮説］
-W_LUNCH_SPOT = 0.3
+EXTRA_WEIGHT = 0.5  # 3件目からの重み
+W_LUNCH_SPOT = 0.3  # 体験に絡むお昼の場所が入る組に足す点
 LUNCH_RERANK_PER_AREA = 12  # お昼の場所まで決めて比べ直す、地域ごとの上位の組の数（速さのため）
-LUNCH_LATEST = 13 * 60  # 組むときのお昼の開始の遅い側（お昼の場所への寄り道で 13:30 までずれてよい）［仮説］
-PACKED_MIN_MINUTES = 300  # これ以上の体験だけ「行程の途中でお昼」。短い体験は昼の前か後に置く（3時間のガイド散策が 10:35〜13:35 でお昼を飛ばした）［仮説］
-SLOW_MAX_MINUTES = 240  # のんびりの日に入れる体験の所要の上限（固定した体験は別）［仮説］
+LUNCH_LATEST = 13 * 60  # 組むときのお昼の開始の遅い側（お昼の場所への寄り道で 13:30 までずれてよい）
+PACKED_MIN_MINUTES = 300  # これ以上の体験だけ「行程の途中でお昼」。短い体験は昼の前か後に置く
+SLOW_MAX_MINUTES = 240  # のんびりの日に入れる体験の所要の上限（固定した体験は別）
 
-# ［仮説］Pace caps, recovery gaps and minimum occupied minutes; evaluate against use.
+# ペースごとの（体験の件数の上限, 移動の間隔の分, 埋めるべき所要の下限の分）
 PACE_TABLE = {"slow": (2, 20, 60), "normal": (3, 10, 150), "full": (4, 0, 210)}
-FILL_TRAVEL_CAP = 40  # 午後に隣の地域へ移る上限［仮説］
+FILL_TRAVEL_CAP = 40  # 午後に隣の地域へ移る上限（分）
 CANDIDATE_LIMIT = 12
 
 
@@ -281,9 +270,11 @@ def lunch_choice(items, ctx, position, named=None, search_areas=None):
     if lunch is None or lunch.packed:
         return None
     stage("lunch")
+    # お昼の前後の体験の場所
     prev = next((it for it in reversed(items[:items.index(lunch)]) if it.act), None)
     nxt = next((it for it in items[items.index(lunch)+1:] if it.act), None)
     a, b = item_site(prev) if prev else None, item_site(nxt) if nxt else None
+    # お昼の場所の候補を、寄り道の長さ・営業・後ろの体験が間に合うかで絞る
     choices = []
     for spot in ctx.data.lunch_spots.values():
         if (named and spot.id != named) or (not named and spot.named_only):
@@ -303,7 +294,7 @@ def lunch_choice(items, ctx, position, named=None, search_areas=None):
         ok, checks = lunch_rules.spot_open(spot, ctx, begin, begin + 60)
         if not ok:
             continue
-        # Reflow only the suffix after the fixed activity sequence is selected.
+        # お昼の場所を決めたら、その後ろの体験の時刻だけ組み直す
         suffix, clock, last = [], begin + 60, spot.site_id
         valid = True
         for it in items[items.index(lunch)+1:]:
@@ -354,7 +345,7 @@ def finish(items, ctx, search_areas=None):
         else:
             lunch.lunch_checks = (["lunch.named_unavailable"] if ctx.day_shape.lunch_spot else
                                   ["lunch.none_near"] if ctx.data.lunch_spots else [])
-    # Travel follows the previous located row, even across free/placeholder rows.
+    # 移動は、空き行をまたいで直前の場所のある行から数える
     prev = None
     for it in items:
         site = item_site(it)
@@ -362,6 +353,7 @@ def finish(items, ctx, search_areas=None):
             if prev or ctx.origin:
                 it.travel, it.travel_est = travel_leg(ctx, prev, site)
             prev = site
+    # 体験の間に 60 分以上の空きがあれば自由時間の行を入れる
     out, clock = [], ctx.start
     first_located = True
     for it in items:
@@ -370,7 +362,7 @@ def finish(items, ctx, search_areas=None):
             continue
         gap_start, gap_end = clock, it.begin - (it.travel or 0)
         if first_located and item_site(it) and ctx.origin:
-            # Waiting at the first place starts after arrival from the origin.
+            # 最初の場所での待ちは、出発地から着いたあとに始まる
             gap_start, gap_end = clock + (it.travel or 0), it.begin
         if item_site(it):
             first_located = False
@@ -379,8 +371,7 @@ def finish(items, ctx, search_areas=None):
         out.append(it)
         clock = it.end
     free_end = min(ctx.base_end, ctx.end - travel_leg(ctx, prev, None)[0])
-    # 計画36：帰りの行があるときは最後の自由時間を出さない（「自由時間 〜16:03」の上に「帰着 15:10」が並んで食い違う）。
-    # 最後の体験のあとに帰り、帰着の時刻がそのまま見える
+    # 帰りの行があるときは最後の自由時間を出さない（帰着の時刻と食い違うため）
     returning = bool(return_point(ctx) and prev)
     if free_end - clock >= 90 and not returning:
         out.append(Item(start=0 if clock < 720 else 2, span=1, kind="free", begin=clock, end=free_end))
@@ -399,10 +390,9 @@ def spare_minutes(plan, ctx):
 
 
 def unused_minutes(items, ctx):
-    """窓のうち、体験・お昼・移動（出発地との往復を含む）で埋まっていない分。順位だけに使う。
+    """窓のうち、体験・お昼・移動（出発地との往復を含む）で埋まっていない分。順位だけに使う
 
-    帰着の余りだけで比べると、朝に2時間半の自由時間を置いて午後に寄せた組が「一日を使う」組に見えた
-    （計画37 の実機：11/5・道の駅鳥海・元滝・のんびり）。"""
+    帰着の余りだけで比べると、朝に長い自由時間を置いて午後に寄せた組が「一日を使う」組に見えるため。"""
     rows = [it for it in items if it.act or it.kind == "lunch"]
     if not rows:
         return ctx.end - ctx.start
@@ -422,7 +412,7 @@ def preference_key(plan, ctx):
 
 
 def extensions(plan, ctx, evaluator, *, offer=False, only=None, excluded=()):
-    """確定済みの行の後ろに置ける実在の体験。成立判定と時刻の検査は地域ごと。"""
+    """確定済みの行の後ろに置ける体験の候補（組, 追加の移動, 移動）。成立判定と時刻の検査は地域ごと"""
     rows = [it for it in plan.items if not it.is_free]
     acts = [it for it in rows if it.act]
     if not acts:
@@ -486,7 +476,7 @@ def extensions(plan, ctx, evaluator, *, offer=False, only=None, excluded=()):
 
 
 def fill_afternoon(plan, ctx, evaluator, verify_fn, cap, excluded):
-    """長い日の空きを、元の体験を保ったまま午後の近隣地域で補う。"""
+    """長い日の空きを、元の体験を保ったまま午後の近隣地域で補う"""
     best = plan
     def visit(current):
         nonlocal best
@@ -503,7 +493,7 @@ def fill_afternoon(plan, ctx, evaluator, verify_fn, cap, excluded):
 
 
 class _Placed(Protocol):
-    """体験の入った行（act が None でないと分かっているものだけ）。型を絞るためだけの名前。"""
+    """体験の入った行（act が None でないと分かっているもの）。型を絞るための名前"""
 
     act: Activity
     start: int
@@ -512,7 +502,7 @@ class _Placed(Protocol):
 
 @dataclass
 class _Brief:
-    """組む前に決まる条件（件数の上限・間隔・固定と追加の体験・探す地域）。探索の間は変えない。"""
+    """組む前に決まる条件（件数の上限・間隔・固定と追加の体験・探す地域）。探索の間は変えない"""
     cap: int
     gap: int
     minimum: float
@@ -533,7 +523,7 @@ def _wish_usable(ctx: PlanContext, evaluator: Evaluator, aid: str) -> bool:
 
 
 def _pace_limits(ctx: PlanContext) -> tuple[int, int, float, bool]:
-    """ペースと日の長さ・件数の指定から、件数の上限・移動の間隔・所要の下限・のんびりかを決める。"""
+    """ペースと日の長さ・件数の指定から、件数の上限・移動の間隔・所要の下限・のんびりかを決める"""
     cap, gap, minimum = PACE_TABLE[pace_for(ctx)]
     slow = pace_for(ctx) == "slow"
     if ctx.end - ctx.start < 240:
@@ -552,7 +542,7 @@ def _search_areas_for(ctx: PlanContext, areas: list[str], excluded_areas: list[s
     search_areas = sorted(pin_areas) if required_ids else ([a for a in areas if a not in excluded_areas] or areas)
     if ctx.day_shape.edit_area in ctx.data.areas:
         search_areas = [ctx.day_shape.edit_area]
-    # 計画59：空いた時間に別の体験を足さず、元の体験を地域をまたいで探す。
+    # 保持する体験があるときは、別の体験を足さず元の体験を地域をまたいで探す
     keep = ctx.day_shape.keep_only
     if keep:
         search_areas = [ctx.day_shape.edit_area or ctx.data.site_of(ctx.data.activities[keep[0]]).area]
@@ -587,7 +577,7 @@ def _make_brief(ctx: PlanContext, evaluator: Evaluator, pinned_ids: dict[str, st
 
 @dataclass
 class _Area:
-    """探す地域 1 つ分の入力：地域名・天気のモード・候補（点の高い順）・体験ごとの基礎点。"""
+    """探す地域 1 つ分の入力（地域名・天気のモード・候補・体験ごとの基礎点）"""
     name: str
     mode: str
     cands: list[Evaluated]
@@ -595,7 +585,7 @@ class _Area:
 
 
 class _AreaSearch:
-    """1 つの地域について、時刻順に体験を並べる全探索。完成した組は ranked に（順位キー, 組）で足す。"""
+    """1 つの地域について、時刻順に体験を並べる全探索。完成した組は ranked に（順位キー, 組）で足す"""
 
     def __init__(self, ctx: PlanContext, evaluator: Evaluator, brief: _Brief, area: _Area, ranked: list[tuple[tuple, Assembled]]):
         self.ctx, self.evaluator, self.brief, self.ranked = ctx, evaluator, brief, ranked
@@ -612,7 +602,7 @@ class _AreaSearch:
         return self.leg_cache[key]
 
     def record(self, items: list[Item], acts: list[_Placed]) -> None:
-        """条件（固定・追加・好みのタグ）を満たす完成した組を、順位キーを付けて ranked に足す。"""
+        """条件（固定・追加・好みのタグ）を満たす完成した組を、順位キーを付けて ranked に足す"""
         ctx, brief, counts, mode = self.ctx, self.brief, self.ctx.day_shape.counts, self.mode
         present = {it.act.id: "morning" if it.start == 0 else "afternoon" for it in acts}
         if (all(aid in present and (p == "lunch" or present[aid] == p) for p, aid in brief.pins.items() if brief.keep is None or aid not in brief.keep)
@@ -629,21 +619,21 @@ class _AreaSearch:
             self.ranked.append((key, Assembled(self.area, mode, list(items), total, 0)))
 
     def start_times(self, a: Activity, acts: list[_Placed], begin: int, need: int) -> list[int]:
-        """体験を始められる時刻の候補（到着直後に加え、営業開始・日の出・夕方の指定まで待つ場合）。"""
+        """体験を始められる時刻の候補（到着直後に加え、営業開始・日の出・夕方の指定まで待つ場合）"""
         ctx = self.ctx
-        # 早い出発の最初だけは、営業開始まで待てる。
+        # 早い出発の最初の体験だけは、営業開始まで待てる
         opens = self.opens_by_id[a.id]
         wait_until = ctx.end if not acts and ctx.start < DAY_START else begin + 60
         starts = sorted({begin, *(o for o in opens if o is not None and begin <= o <= wait_until)})
         if a.indoor_outdoor != "indoor" and begin <= ctx.sun.sunrise:
             starts = sorted(set(starts) | {ctx.sun.sunrise})
-        # 夕方の指定は、到着が早くても延長前の終わりまで待てる。
+        # 夕方の指定は、到着が早くても延長前の終わりまで待てる
         if self.brief.includes.get(a.id) == "evening" and ctx.day_shape.evening_until is not None:
             starts = sorted(set(starts) | {max(begin, ctx.base_end)})
         return starts
 
     def first_fit(self, a: Activity, acts: list[_Placed], begin: int, need: int) -> tuple[int, list[Hit]] | None:
-        """時間・営業・夕方の条件を満たす最初の開始時刻と、そのときの注意（なければ None）。"""
+        """時間・営業・夕方の条件を満たす最初の開始時刻と、そのときの注意（なければ None）"""
         ctx = self.ctx
         for start in self.start_times(a, acts, begin, need):
             if self.brief.includes.get(a.id) == "evening" and start + need <= ctx.base_end:
@@ -708,12 +698,10 @@ class _AreaSearch:
 
 
 def _rerank_by_lunch(ranked: list[tuple[tuple, Assembled]], ctx: PlanContext, search_areas: list[str]) -> tuple[list[tuple[tuple, Assembled]], set[int]]:
-    """上位の組はお昼の場所まで決めてから比べ直す（体験に絡むお昼が入る組に W_LUNCH_SPOT を足す）。
-    戻りは（並べ直した組, お昼まで決め済みの組の id）。"""
+    """上位の組はお昼の場所まで決めてから比べ直す（体験に絡むお昼が入る組に W_LUNCH_SPOT を足す）。戻りは（並べ直した組, お昼まで決め済みの組の id）"""
     head, per_area, rest = [], {}, []
     for key, candidate in ranked:
-        # 地域ごとに上位 LUNCH_RERANK_PER_AREA 組（同じ体験の並べ替えで上位が1つの地域に埋まり、ほかの地域の組が
-        # お昼の点を受けられなかった。計画33 の被覆率）
+        # 地域ごとに上位 LUNCH_RERANK_PER_AREA 組だけ比べ直す（1つの地域が上位を埋めて、ほかの地域の組がお昼の点を受けられないのを避ける）
         if per_area.get(candidate.area, 0) < LUNCH_RERANK_PER_AREA:
             per_area[candidate.area] = per_area.get(candidate.area, 0) + 1
             head.append((key, candidate))
@@ -728,8 +716,7 @@ def _rerank_by_lunch(ranked: list[tuple[tuple, Assembled]], ctx: PlanContext, se
             key = (*key[:4], unused_minutes(candidate.items, ctx) >= 90, *key[5:])
         bonus = W_LUNCH_SPOT if any(it.kind == "lunch" and it.spot and ("local_food" not in ctx.preferences or local_food(it.spot)) for it in candidate.items) else 0.0
         candidate.total += bonus
-        # 本人がお昼の場所・位置・近くを言ったら、お昼の場所が入る組を先に（行程の途中のお昼の組に「見つかりません」と
-        # 答えていた。計画33 の対話の台本 L2-JA-DAY-003）。件数の指定・埋まった時間の段は先のまま
+        # 本人がお昼の場所・位置・近くを言ったら、お昼の場所が入る組を先にする（件数の指定・埋まった時間の段は先のまま）
         miss = int(lunch_wish and not bonus)
         score_index = 6 if ctx.end-ctx.start >= 360 else 5
         head.append(((*key[:2], miss, *key[2:score_index], -round(-key[score_index] + bonus, 9), *key[score_index+1:]), candidate))
@@ -738,14 +725,13 @@ def _rerank_by_lunch(ranked: list[tuple[tuple, Assembled]], ctx: PlanContext, se
 
 
 def _choose(ranked: list[tuple[tuple, Assembled]], finished: set[int], brief: _Brief, ctx: PlanContext, verify_fn: Callable) -> tuple[Assembled | None, tuple | None]:
-    """順位の高い組から、お昼を決めて検証を通る最初の組を選ぶ。戻りは（組, その順位キー）。通る組がなければ (None, None)。"""
+    """順位の高い組から、お昼を決めて検証を通る最初の組を選ぶ。戻りは（組, その順位キー）。通る組がなければ (None, None)"""
     keep = brief.keep
     if ctx.peak_first is True and not keep:
-        # 見ごろ入りを先に検証し、時間・安全条件を満たす組がなければ通常の順位に戻る。
-        # 点数や被覆率にかかわらず希望を反映する。既存の順位キーは変えない。
+        # 見ごろ入りの組を先に検証する（点数にかかわらず希望を反映）。満たす組がなければ通常の順位に戻る
         ranked.sort(key=lambda row: not any(in_peak(it.act, ctx) for it in row[1].items if it.act))
     if keep:
-        # 元の順で全件入る組を先に検証し、無理なら従来の順位に戻る。
+        # 元の順で全件入る組を先に検証し、無理なら通常の順位に戻る
         ranked.sort(key=lambda row: ([it.act.id for it in row[1].items if it.act] != keep, -sum(bool(it.act) for it in row[1].items)))
     chosen, chosen_key = None, None
     for key, candidate in ranked:
@@ -764,7 +750,7 @@ def _choose(ranked: list[tuple[tuple, Assembled]], finished: set[int], brief: _B
 
 
 def _fill_and_add(chosen: Assembled | None, brief: _Brief, ctx: PlanContext, evaluator: Evaluator, verify_fn: Callable, excluded_areas: list[str]) -> Assembled | None:
-    """選んだ組に、長い日の空きの補充と、本人が頼んだ追加の体験を足せれば足す。"""
+    """選んだ組に、長い日の空きの補充と、本人が頼んだ追加の体験を足せれば足す"""
     keep = brief.keep
     if chosen and not keep and ctx.end-ctx.start >= 360 and spare_minutes(chosen, ctx) >= 90:
         chosen = fill_afternoon(chosen, ctx, evaluator, verify_fn, brief.cap, excluded_areas)
@@ -803,7 +789,7 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
     chosen, chosen_key = _choose(ranked, finished, brief, ctx, verify_fn)
     chosen = _fill_and_add(chosen, brief, ctx, evaluator, verify_fn, excluded_areas)
     if chosen:
-        # 計画59：時間に入らなかった固定・追加済み体験は既存の解除経路へ渡す。
+        # 時間に入らなかった固定・追加済みの体験は dropped に渡す
         if keep is not None:
             present = {it.act.id for it in chosen.items if it.act}
             brief.dropped.extend(aid for aid in brief.required_order if aid in keep and aid not in present)

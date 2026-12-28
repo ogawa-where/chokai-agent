@@ -1,4 +1,4 @@
-"""Lunch opening checks, with explicit uncertainty for missing evidence."""
+"""昼食の店の営業判定と、足りない根拠の確認項目"""
 import re
 from types import SimpleNamespace
 
@@ -9,6 +9,7 @@ from app.usecases.planning.core.plan_context import PlanContext
 
 
 def spot_open(spot: LunchSpot, ctx: PlanContext, begin: int, end: int) -> tuple[bool, list[str]]:
+    # 閉まっていれば False、営業時間などが不確かなら確認項目を返す
     checks = []
     site = ctx.data.sites.get(spot.site_id)
     if site and (site.area == "hokodate_blueline" or any(w in site.name for w in gates.ROAD1_SITE_WORDS)) and gates.blueline_closed(ctx):
@@ -28,8 +29,7 @@ def spot_open(spot: LunchSpot, ctx: PlanContext, begin: int, end: int) -> tuple[
     return True, checks
 
 
-# Shared boundaries in the existing site_geo areas. Flying or ferry travel is not
-# a neighbouring-area lunch detour; Tobishima stays isolated.
+# site_geo の地域どうしの隣接。飛行・船は隣の地域への昼食の寄り道に数えないので、飛島は孤立させる
 NEIGHBOURS = {
     'kisakata_nakajimadai': {'nikaho_north', 'hokodate_blueline', 'yuza'},
     'nikaho_north': {'kisakata_nakajimadai', 'honjo_yurihara'},
@@ -65,6 +65,6 @@ def food_line(spot, data, lang='ja'):
 
 
 def local_food(spot: LunchSpot) -> bool:
-    """Only use a local tag or a named regional ingredient in the meal evidence."""
+    # 地元タグか、食事の説明に地域の名前がある場合だけ地元の食事とみなす
     return bool(spot.value_tags.get('local') or re.search(
         r'地元|郷土|鳥海高原|\blocal\b|Chokai Highland', ' '.join(spot.food.values()), re.I))

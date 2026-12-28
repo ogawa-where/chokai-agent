@@ -17,6 +17,7 @@ def requested(text):
 
 def direction(text):
     """具体的な方向は選び直さず、そのまま既存操作にする。"""
+    # 具体的な方向の語を拾う
     if re.search(r'ゆったり|のんびり|ゆっくり|relax|leisure|slower', text, re.I):
         return 'relaxed'
     if re.search(r'体を動か|もっと歩|more active|more exercise', text, re.I):
@@ -45,6 +46,7 @@ def question(shown, data, lang):
         add('active', 'もっと体を動かす', 'More active')
     if state.weather_mode != 'rain':
         add('rain', '雨でも楽しめる', 'Enjoyable even in rain')
+    # 今の行程に少ない興味の種類を最大 2 つ足す
     counts = Counter(data.activities[a].primary_tag for a in ids if a in data.activities)
     tags = [t for t in data.tag_labels if not (state.interests.get(t) and state.interests[t].avoid)]
     for tag in sorted(tags, key=lambda t: counts[t])[:min(2, 4 - len(options))]:

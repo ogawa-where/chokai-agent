@@ -66,7 +66,7 @@ def normal_plan_readers(turn: PlanTurn) -> bool:
         return True
     if turn.ask_only or is_plan_question(text):
         return True
-    # 計画71 第5周：種類を最後・最初へ置く依頼、プランに無い種類を外す依頼は、関心の語を含んでも好みの経路にしない
+    # 種類を最後・最初へ置く依頼、プランに無い種類を外す依頼は、関心の語を含んでも好みの経路にしない
     if ((boundary_request(text, get_planning_data()) and any(o.op == 'move' for o in ops_from_text(text, turn)))
             or absent_kind_removal(text, turn.latest or turn.plan_payload, get_planning_data())
             or restore_request(text, turn.latest or turn.plan_payload, get_planning_data())

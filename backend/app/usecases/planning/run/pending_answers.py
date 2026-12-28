@@ -91,7 +91,7 @@ def pending_intake_action(shown: PlanPayload | None, text: str, lang: str = 'ja'
         word = short_reply(text)
         index = 0 if word in YES else 1 if word in NO else None
         if index is None:
-            # 計画58-D：否定の文も、曖昧な語の部分一致より発話の一致を先に読む。
+            # 否定の文も、曖昧な語の部分一致より発話の一致を先に読む
             def answer_text(value):
                 return re.sub(r"^[。.!！?？\s]+|[。.!！?？\s]+$", "", value.casefold())
             matches = [i for i, o in enumerate(options) if o.answer and answer_text(o.answer) == answer_text(text)]
@@ -111,7 +111,7 @@ def pending_intake_action(shown: PlanPayload | None, text: str, lang: str = 'ja'
             return PlanAction(kind='set_condition',key='stay',value=text)
     if key == 'origin':
         if is_edit_request(text) and mentioned_activities(text, get_planning_data()):
-            # 「湿原も入れたい」を出発地そのものにしない。通常経路で答えと名指しを別々に読む。計画58
+            # 「湿原も入れたい」を出発地そのものにしない。通常経路で答えと名指しを別々に読む
             return None
         if (re.search(r'[?？]|どこ|いつ|何|どう|ですか|ますか|教えて|\b(?:what|where|when|how|can|is|are)\b',text,re.I)
                 or find_date_phrases(text,today or datetime.now(JST).date())):
@@ -122,13 +122,13 @@ def pending_intake_action(shown: PlanPayload | None, text: str, lang: str = 'ja'
             return PlanAction(kind='chip', chip_id='origin:here')
         found = stated_origin(text, get_planning_data(), lang)
         if found:
-            return None  # Read the original phrase so representative labels survive.
+            return None  # 元の言い方のまま読むと、代表のラベルが残る
         return PlanAction(kind='set_condition',key='origin',value=text.strip())
     return None
 
 
 def remember_intake_names(state: PlanState, text: str, data: PlanningData) -> None:
-    """計画58：問いの答えとは別に、明示された体験を覚える（会話545）。"""
+    """問いの答えとは別に、明示された体験を覚える。"""
     for clause in edit_clauses(text):
         # 日本語の読点も操作の境界。外す依頼は引き続き扱わない。
         for body in re.split(r"[、,]", clause):
@@ -144,7 +144,7 @@ def remember_intake_names(state: PlanState, text: str, data: PlanningData) -> No
 
 
 def _ack_intake_names(payload: PlanPayload, before_names: int, data: PlanningData, lang: str) -> None:
-    """決定的な回答経路でも、名指しを覚えたことを一文で返す。計画58"""
+    """決定的な回答経路でも、名指しを覚えたことを一文で返す。"""
     names = [h.target for h in payload.plan_state.history if h.kind == "named" and h.seq > before_names and h.target is not None]
     ack = (" " if lang == "en" else "").join(tr("intake.named_add", lang, title=data.activities[aid].name(lang)) for aid in dict.fromkeys(names))
     if ack:
@@ -321,7 +321,7 @@ async def _read_pending_answer(turn: PlanTurn, settings: Settings | None, shown:
     if payload is None and shown and intake_active(shown.plan_state):
         # 質問と条件が別の句なら、読めた答えを優先して反映する。
         clauses = re.split(r'[?？。!！]', turn.user_text)
-        # 句のどれかが質問のときだけ分ける（「写真を撮りたい。元滝伏流水へ」のような希望の文は従来どおり）
+        # 句のどれかが質問のときだけ分ける（「写真を撮りたい。元滝伏流水へ」のような希望の文は分けない）
         asked = any(c.strip() and is_plan_question(c.strip(), intake=True) for c in clauses)
         answers = [c.strip() for c in clauses if c.strip() and fully_read(c.strip(), now.date(), data, turn.lang)]
         if asked and len(clauses) > 1 and answers:
@@ -375,7 +375,7 @@ async def _apply_pending_action(turn: PlanTurn, settings: Settings | None, shown
 
 
 def pending_values_answer_guard(turn: PlanTurn) -> bool:
-    """Only a short answer to the displayed values question, without other intake facts."""
+    """表示中の価値の問いへの短い答えだけか（ほかの聞き取りの情報を含まない）。"""
     shown = turn.plan_payload
     if not (shown and shown.status == "need_question" and shown.question
             and shown.question.key == "values"):
@@ -386,7 +386,7 @@ def pending_values_answer_guard(turn: PlanTurn) -> bool:
         return False
     text = nfkc(turn.user_text).lower()
     today = (turn.now or datetime.now(JST)).date()
-    # A shortcut must not swallow other requests or intake facts.
+    # 近道が、ほかの依頼や聞き取りの情報を飲み込まないようにする
     # 価値の問いへの答えでは「〜を知りたい」は問いではない（learn の答え）。疑問の形・疑問詞だけを問いとみる
     asks = bool(re.search(r"[?？]|どこ|いつ|なに|何|どう|どれ|いくら|ですか|ますか|でしょうか|教えて|\b(?:what|where|when|which|how (?:much|long|far|do|can)|is there|are there|can i|can we)\b", text))
     if (len(text) > 160 or asks or re.search(r"\d", text)
@@ -400,7 +400,7 @@ def pending_values_answer_guard(turn: PlanTurn) -> bool:
 
 
 def pending_values_action(turn: PlanTurn) -> PlanAction | None:
-    """Recognized free text answers the latest values question just like a tap."""
+    """自由文でも、価値の問いへの答えと読めれば、ボタンを押したときと同じ操作にする。"""
     if not pending_values_answer_guard(turn):
         return None
     text = turn.user_text
@@ -423,7 +423,7 @@ async def answer_pending_values(turn: PlanTurn, settings: Settings) -> PlanPaylo
 async def apply_pending_values_answer(
     turn: PlanTurn, settings: Settings, action: PlanAction, dislikes: list[ValueId],
 ) -> PlanPayload:
-    """Shared tap-equivalent application; router persists observations and transcript."""
+    """ボタンを押したときと共通の適用。観測と発話の保存は router が行う。"""
     now = turn.now or datetime.now(JST)
     state = turn.current_state()
     apply_value_words(state, [], dislikes, source="text")
@@ -431,7 +431,7 @@ async def apply_pending_values_answer(
         payload = plan(state, now, turn.weather, action, data=get_planning_data(settings), lang=turn.lang)
     else:
         payload = await build_plan(state, action, now=now, settings=settings, lang=turn.lang)
-    # 計画61：価値の札に話題の語で答えたときも、受け止めではその語を映す。
+    # 価値の札に話題の語で答えたときも、受け止めではその語を映す
     if payload.question and not any(value_mentions(turn.user_text, turn.lang)):
         topic = re.search(r'紅葉|温泉|滝|autumn leaves|fall colors|hot springs?|waterfalls?', turn.user_text, re.I)
         if topic:

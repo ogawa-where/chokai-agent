@@ -1,5 +1,4 @@
-"""会話からプランの直しを読む（EditSpec）。直しの案への短い返事（はい・このまま）を保存された操作へ戻す関数もここ。
-プランやデータは変更しない。"""
+"""会話からプランの直しを読む（EditSpec）。直しの案への短い返事を保存された操作へ戻す関数もここ"""
 from __future__ import annotations
 
 import re
@@ -26,7 +25,7 @@ class EditContext(BaseModel):
     shown_titles: dict[str, str]
     prev_assistant: str = ''
     prev_user: str = ''
-    # 計画71 第2周：体験ごとの時間帯（「午前のを替えて」「the morning one」の特定に使う）
+    # 体験ごとの時間帯（「午前のを替えて」「the morning one」の特定に使う）
     periods: dict[str, str] = Field(default_factory=dict)
 
 
@@ -35,7 +34,7 @@ def _norm(text: str) -> str:
 
 
 def mentioned_tags(text: str) -> list[InterestTag]:
-    # 「hot spring」は温泉で、水（湧水の spring）ではない（英語で「hot spring を外して」が丸池様を外していた）
+    # 「hot spring」は温泉で、水（湧水の spring）ではない
     t = re.sub(r'\bhot[ -]?springs?\b', 'onsen', mask_place_names(_norm(text)))
     if re.search(r'自然|アウトドア|\b(?:nature|outdoors?)\b', t):
         return list(NATURE_TAGS)
@@ -52,6 +51,7 @@ _ORIGIN_USE = re.compile(r'(?:から|より|発|を出発|出発|スタート|�
 
 
 def mentions(text: str, data, ctx: EditContext | None = None) -> list[str]:
+    """文に名前が出た体験の ID を、出現順に1つずつ返す（同じ場所の候補は表示中・関心・データ順で1つ）。"""
     @cache
     def fold(value):
         return kana(mention_fold(value))
@@ -85,7 +85,7 @@ def mentions(text: str, data, ctx: EditContext | None = None) -> list[str]:
     # 同じ場所の候補は、表示中・種類・データ順で1つにする。
     out = []
     covered = []
-    # 関心は元の文から読む（「さいくりんぐ」ではタグの語に当たらない）。計画58
+    # 関心は元の文から読む（「さいくりんぐ」ではタグの語に当たらない）
     tags = mentioned_tags(text) if hits else []
     for pos, length, _, _aid in sorted(hits):
         if any(lo <= pos < hi for lo, hi in covered):
@@ -186,7 +186,7 @@ def resolve_reference(text: str, ctx: EditContext, data,
 
 
 ADD = r'入れ(?:て(?!いません|いない|ない)|たい|られ|ません(?=か)|ましょう)|組み込(?:んで|みたい|め)|追加(?:して|したい|でき)|加え(?:て|たい|られ)|足し(?:て|たい)|足せ(?:る|ます)|寄りたい|行きたい|増やして|増やしてください'
-# 計画52：「温泉は最後にして、午後に入れるようにしてね」は移す依頼（関心の表明ではない）。
+# 「温泉は最後にして、午後に入れるようにしてね」は移す依頼（関心の表明ではない）
 _MOVE = r'移して|(?:夜|夕方|午後|午前|朝)にして|最後に(?:して|回して)|後回しに|(?:夜|夕方|午後|午前|朝)に(?:入れる|回して|回す|行ける|寄れる)'
 _OTHER = r'入れなくて(?:いい|よい)|別の(?:もの|体験|場所|やつ)?に(?:して|変更|$)|外して|なしで|やめて|替えて|換えて|変えて|入れ替え|代わりに|' + _MOVE + r'|残して|延ばして|伸ばして|遅くまで|帰りたい|早めに終わりたい|早(?:め|く)(?:に)?(?:終わ|帰|切り上げ)'
 _EN = r'\b(?:finish|end|wrap up|get back|be back|head back)\s+(?:a bit |a little |much )?(?:earlier|sooner)\b|\b(?:add|include|put|fit\s+in|one\s+more|another|remove|drop|skip|take\s+out|replace|swap|switch|move|stay\s+until|extend|shorten|keep)\b'
@@ -214,7 +214,7 @@ def explicit_operation(text):
     if quoted_question(text):
         return False
     text = _operation_text(text)
-    # An advice question in one clause must not mask an imperative in another.
+    # 1つの節の助言の問いが、別の節の依頼を打ち消さないようにする
     return any((re.search(ADD + '|' + _OTHER + '|' + _EN + '|早めて|にして', re.sub(r'季節を変えて', '', c)) or (removal_requested(c) and removal_requested(text)))
                and not re.search(r'何|どう|[?？]|\b(?:should|how|what|why)\b', c)
                for c in edit_clauses(text))
@@ -259,7 +259,7 @@ def is_edit_request(text: str, lang: str = 'ja') -> bool:
         return False
     if re.search(r'どうですか|営業時間|(?:場所|ところ|温泉|滝).*はありませんか|どこか寄れる', t):
         return False
-    # 別の日・別のプランの相談（「another day」「別の日も」）は直しではなく新しい相談（§5.3）
+    # 別の日・別のプランの相談（「another day」「別の日も」）は直しではなく新しい相談
     if re.search(r'別の日|ほかの日|他の日|\banother\s+(?:day|date|plan|trip|weekend)\b|\b(?:a|one)\s+more\s+(?:day|plan|trip)\b', t):
         return False
     if re.search(r'入れないで|追加しないで|組み込まないで|\b(?:do not|don.t)\s+(?:add|include|remove|move)', t) or negated_removal(t):
@@ -420,6 +420,8 @@ def wish_activities(word: str, ctx: EditContext, data) -> list[tuple[str, str | 
 
 
 def edit_target(t: str, ctx: EditContext, data) -> str | None:
+    """直しの対象の体験を、序数・名前・枠・指示語・種類の順に探す。決まらなければ None。"""
+    # 順番での指し方（最後・真ん中・N 番目・次の）
     if ctx.shown_ids and re.search(r'最後の(?:場所|体験|立ち寄り)|\blast stop\b', t):
         return ctx.shown_ids[-1]
     if '真ん中' in t and len(ctx.shown_ids) % 2 == 1:
@@ -437,6 +439,7 @@ def edit_target(t: str, ctx: EditContext, data) -> str | None:
             return ctx.shown_ids[number - 1]
     if re.search(r'次の', t) and len(ctx.shown_ids) > 1:
         return ctx.shown_ids[1]
+    # 名前・枠・指示語・種類での指し方
     named = mentions(t, data, ctx)
     if named:
         return named[0]
@@ -473,6 +476,7 @@ def _until(t: str) -> int | None:
 
 
 def _text_edit(t: str, ctx: EditContext, data) -> EditSpec | None:
+    """発話の文だけから直し（EditSpec）を読む。読めなければ None。"""
     when = _when(t)
     target = edit_target(t, ctx, data)
     if re.search(r'残して.*(?:ほか|他)|\bkeep\b.*\b(?:rest|change)\b', t):
@@ -480,10 +484,12 @@ def _text_edit(t: str, ctx: EditContext, data) -> EditSpec | None:
         if not kept and target in ctx.shown_ids:
             kept = [target]
         return EditSpec(op='keep', keep=kept) if kept else None
+    # 帰着時刻の変更
     if re.search(r'延ば|伸ば|遅くまで|\b(?:extend|stay until)\b', t):
         return EditSpec(op='extend', until=_until(t))
     if re.search(r'帰りたい|早めに終わりたい|早(?:め|く)(?:に)?(?:終わ|帰|切り上げ)|\bshorten\b|\b(?:finish|end|wrap up|get back|be back|head back)\s+(?:a bit |a little |much )?(?:earlier|sooner)\b', t):
         return EditSpec(op='shorten', until=_until(t))
+    # 入れ替え
     if re.search(r'別の(?:もの|体験|場所|やつ)?に(?:して|変更|入れ替え|替え|換え|変え|$)|(?:を|は)(?:替えて|換えて|変えて|入れ替えて)$', t) and target in ctx.shown_ids:
         return EditSpec(op='replace', target=target)
     replacement = re.search(r'(.+?)(?:を)(.+?)(?:に(?:替えて|換えて|変えて))', t)
@@ -502,6 +508,7 @@ def _text_edit(t: str, ctx: EditContext, data) -> EditSpec | None:
             names = [aid for _, aid in wish_activities(noun, ctx, data) if aid] if noun else []
             names = names if len(names) == 1 else []
         return EditSpec(op='replace', target=old_id, with_id=names[0] if names else None, tags=tags)
+    # 外す・移す
     if removal_requested(t):
         target = removal_target(t, target, ctx, data)
         return EditSpec(op='remove', target=target) if target in ctx.shown_ids else None
@@ -518,6 +525,7 @@ def _text_edit(t: str, ctx: EditContext, data) -> EditSpec | None:
         old, body = addition.groups() if addition else (en_addition.group(2), en_addition.group(1))
         old_id = edit_target(old, ctx, data)
         keep = [old_id] if old_id in ctx.shown_ids else []
+    # 足す
     target = edit_target(body, ctx, data)
     tags = mentioned_tags(body)
     if re.search(_MORE, body):
@@ -543,6 +551,7 @@ def parse_edit(text: str, ctx: EditContext, data, lang: str = 'ja',
             and re.search(r'行きたい|寄りたい', t)
             and not re.search(_MORE + r'|入れ|組み込|追加|加え|足し|増や|にも|も(?:行き|寄り|見)', t)):
         return None
+    # LLM の操作指定は、発話に根拠があり対象が決まるときだけ採る
     if not isinstance(llm, dict):
         return parsed
     phrase = llm.get('target')

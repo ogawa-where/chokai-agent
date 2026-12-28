@@ -1,9 +1,4 @@
-"""日付の解釈・曜日・祝日・日の出／日の入り（docs/21_stage2_design.md §3.2 #2・§6.5）。
-
-日付は LLM に計算させない。発話の語句（date_text）を、今日の日付からコードが解く。
-日の入り・市民薄明は酒田（38.9137N 139.8436E）で計算し、09編 10.3 の表と±2分以内で一致する
-ことをテストで確かめる（tests/test_planning_dates.py）。
-"""
+"""日付・時刻の語句の解釈、曜日・祝日、日の出日の入りの計算（日付は LLM に計算させず、今日の日付からコードが解く）"""
 from __future__ import annotations
 
 import re
@@ -23,7 +18,7 @@ from app.usecases.i18n import t
 from app.usecases.text import nfkc
 
 JST = ZoneInfo("Asia/Tokyo")
-# 09編 10.3 の基準点（酒田）
+# 日の出・日の入りの基準点（酒田）
 SAKATA = Observer(latitude=38.9137, longitude=139.8436, elevation=0.0)
 
 WEEKDAY_JA = ("月", "火", "水", "木", "金", "土", "日")
@@ -35,7 +30,6 @@ def weekday_ja(d: Date) -> str:
 
 
 def is_holiday(d: Date) -> bool:
-    """国民の祝日・振替休日（jpholiday）。"""
     return jpholiday.is_holiday(d)
 
 
@@ -48,11 +42,7 @@ def md_label(d: Date, lang: str = "ja") -> str:
     return t("date.md", lang, mon=t(f"month.{d.month}", lang), d=d.day, wd=t(f"wd.{d.weekday()}", lang))
 
 
-# ---------------------------------------------------------------------------
 # 日の出・日の入り（分＝0時からの分。JST）
-# ---------------------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class SunTimes:
     dawn: int  # 市民薄明の始まり
@@ -84,10 +74,7 @@ def parse_hm(s: str | None) -> int | None:
     return int(m.group(1)) * 60 + int(m.group(2)) if m else None
 
 
-# ---------------------------------------------------------------------------
 # 日付の語句の解釈
-# ---------------------------------------------------------------------------
-
 _REL = {"今日": 0, "本日": 0, "きょう": 0, "明日": 1, "あした": 1, "あす": 1, "明後日": 2, "あさって": 2}
 
 
@@ -99,14 +86,13 @@ def _next_weekday(today: Date, wd: int, include_today: bool) -> Date:
 
 
 def _day_only(today: Date, anchor: Date, day: int) -> Date | None:
-    """月を言わない日付（「21日にして」）。今の日付（anchor）と同じ月のその日。その月に無い日・過ぎた日は None
-    （過ぎた日は ambiguous_date_choices が来月のその日を聞き返す）。"""
+    """月を言わない日（「21日にして」）を anchor と同じ月の日にする。その月に無い日・過ぎた日は None（過ぎた日は ambiguous_date_choices が聞き返す）"""
     d = _ymd_or_none(anchor.year, anchor.month, day)
     return d if d is not None and d >= today else None
 
 
 def _md(today: Date, month: int, day: int) -> Date | None:
-    """年の無い月日。月ごと過ぎていれば来年とみなす。今月で過ぎた日は None（ambiguous_date_choices が聞き返す）。"""
+    """年の無い月日。月ごと過ぎていれば来年とみなす。今月で過ぎた日は None（ambiguous_date_choices が聞き返す）"""
     for y in (today.year, today.year + 1):
         try:
             d = Date(y, month, day)
@@ -179,7 +165,7 @@ _DAY_JA = re.compile(r"(?<![\d月/第年.:\-＿泊])(?<!もう)(?<!あと)(?<!�
 _DAY_ONE_DATE = re.compile(r"に|なら|だと|へ|の?[月火水木金土日]曜|[(（][月火水木金土日][)）]")
 
 
-# 英語は空白を消す前に単語境界で照合する（設計書 2026-10-18 §4.1）。
+# 英語は空白を消す前に、単語境界で照合する
 _REL_EN = {"today": 0, "tonight": 0, "tomorrow": 1, "the day after tomorrow": 2}
 _MONTH_NAMES_EN = (
     "jan(?:uary)?", "feb(?:ruary)?", "mar(?:ch)?", "apr(?:il)?", "may", "jun(?:e)?",
@@ -212,7 +198,7 @@ _REL_PATTERN_EN = re.compile(
 
 
 def _nth_en(m: re.Match, today: Date, *, next_year: bool = False) -> Date | None:
-    """"the first Saturday of December" を日付に（日本語の「12月の第1土曜」と同じ読み方。月ごと過ぎていれば来年、今月で過ぎたものは None）。"""
+    """"the first Saturday of December" を日付にする（「12月の第1土曜」と同じ読み方）"""
     month = next(i for i, name in enumerate(_MONTH_NAMES_EN, 1) if re.fullmatch(name, m.group("month")))
     wd = next(i for i, name in enumerate(_WEEKDAY_NAMES_EN) if re.fullmatch(name, m.group("wd")))
     nth = _NTH_NAMES_EN[m.group("nth")]
@@ -226,7 +212,7 @@ def _nth_en(m: re.Match, today: Date, *, next_year: bool = False) -> Date | None
 
 
 def _english_date_pass(text: str, today: Date, anchor: Date | None = None) -> tuple[list[tuple[str, Date | None]], str]:
-    """英語の語句を解き、同じ長さで伏せた残りを返す（設計書 2026-10-18 §4.1）。月を言わない "the 21st" は、今の日付（anchor）があるときだけ解く。"""
+    """英語の語句を解き、同じ長さで伏せた残りを返す。月を言わない "the 21st" は anchor があるときだけ解く"""
     remaining = unicodedata.normalize("NFKC", text)
     out: list[tuple[str, Date | None]] = []
     for pattern in (_NTH_EN, _MD_EN, *((_DAY_EN,) if anchor is not None else ()), _VAGUE_EN, _REL_PATTERN_EN, _WEEKDAY_EN):
@@ -258,7 +244,7 @@ def _english_date_pass(text: str, today: Date, anchor: Date | None = None) -> tu
                 else:
                     d = _next_weekday(today, 5, include_today=True)
             elif pattern is _WEEKDAY_EN:
-                # 通常の散文と混同しないよう、句読点つき略記は大文字だけ（設計書 2026-10-18 §4.1）。
+                # 通常の散文と混同しないよう、句読点つき略記（"Sat."）は大文字で始まるときだけ
                 if (m.group(1) is None and m.group(2) not in _WEEKDAY_FULL_EN
                         and (remaining[m.end():m.end() + 1] not in (".", ",")
                              or not remaining[m.start()].isupper())):
@@ -286,19 +272,17 @@ _DATETIME_JA = re.compile(r"\d+時|\d+月\d+日|曜|\d+日")
 
 
 def looks_like_datetime(text: str | None) -> bool:
-    """日付・時刻らしい目印の有無を正規表現で返す（設計書 2026-10-18 §4.1）。"""
+    """日付・時刻らしい目印があるか"""
     normalized = nfkc(text).lower()
     return bool(_DATETIME_EN.search(normalized) or _VAGUE_EN.search(normalized) or _DATETIME_JA.search(normalized))
 
 
 def find_date_phrases(text: str | None, today: Date, anchor: Date | None = None) -> list[tuple[str, Date | None]]:
-    """発話の中の日付の語句と、解いた日付（解けない・幅のある語句は None）。
+    """発話の中の日付の語句と、解いた日付（解けない・幅のある語句は None）
 
-    長い語句から順に取り出し、取り出した部分は伏せる。「1月の第3土曜」の中の「土曜」を
-    「今度の土曜」として別に拾わないため。並びは優先の順（日付の明示 → 月の第◯曜 → 月日 →
-    幅のある語句 → 今日・明日 → 曜日 → 週末）。
-    月を言わない日（「21日」「the 21st」）は、今の日付（anchor。表示中のプランや決まっている日付）があるときだけ、その月の日として読む。
-    日の後ろに曜日があれば（「24日の日曜日」）一つの語句にして日で決める。曜日が合わなければ None（聞き返しは ambiguous_date_choices）。
+    優先の順に取り出し、取り出した部分は伏せる（「1月の第3土曜」の「土曜」を別に拾わないため）。
+    月を言わない日（「21日」）は anchor（表示中のプランの日付など）があるときだけ、その月の日と読む。
+    日の後ろの曜日（「24日の日曜日」）は一つの語句にして日で決め、合わなければ None（聞き返しは ambiguous_date_choices）。
     """
     return _find_date_phrases(text, today, anchor, [])
 
@@ -324,12 +308,14 @@ def _find_date_phrases(text: str | None, today: Date, anchor: Date | None, confl
         out.append((t[start:end], d))
         t = t[:start] + "＿" * (end - start) + t[end:]
 
+    # 年月日
     for m in list(_YMD.finditer(t)):
         try:
             d = Date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
         except ValueError:
             d = None
         take(m, d, weekday_tail=True)
+    # 月の第N曜日
     for m in list(_MONTH_NTH.finditer(t)):
         year, next_year, month, nth, wd = m.group(1), m.group(2), m.group(3), int(m.group(4) or 1), _WD[m.group(5)]
         d = None
@@ -344,10 +330,12 @@ def _find_date_phrases(text: str | None, today: Date, anchor: Date | None, confl
         if d is not None and d < today:
             d = None  # 今月の第1土曜が過ぎている、など（ambiguous_date_choices が来年のその日を聞き返す）
         take(m, d)
+    # 来月の10日など
     for m in list(_REL_MD.finditer(t)):
         ym = _month_of(m.group(1), today)
         d = _ymd_or_none(ym[0], ym[1], int(m.group(2))) if ym else None
         take(m, d if d is not None and d >= today else None, weekday_tail=True)
+    # 月日
     for m in list(_MD.finditer(t)):
         mo, dd = (m.group(2), m.group(3)) if m.group(2) else (m.group(4), m.group(5))
         if m.group(1):  # 来年の1月16日
@@ -358,6 +346,7 @@ def _find_date_phrases(text: str | None, today: Date, anchor: Date | None, confl
         else:
             d = _md(today, int(mo), int(dd))
         take(m, d, weekday_tail=True)
+    # 月を言わない日
     for m in list(_DAY_JA.finditer(t)):
         if int(m.group(1)) == 1 and not _DAY_ONE_DATE.match(t, m.end()):
             continue
@@ -366,11 +355,14 @@ def _find_date_phrases(text: str | None, today: Date, anchor: Date | None, confl
         if anchor is None and not tailed:
             continue
         take(m, _day_only(today, anchor or today, int(m.group(1))), weekday_tail=True, head=head)
+    # 解けない語句は None のまま伏せる
     for m in list(_VAGUE.finditer(t)):
         take(m, None)
+    # 今日・明日など
     for word, n in sorted(_REL.items(), key=lambda x: -len(x[0])):
         for m in list(re.finditer(re.escape(word), t)):
             take(m, today + timedelta(days=n))
+    # 曜日
     for m in list(_WEEKDAY.finditer(t)):
         prefix, wd = m.group(1), _WD[m.group(2)]
         monday = today - timedelta(days=today.weekday())
@@ -399,8 +391,7 @@ def _find_date_phrases(text: str | None, today: Date, anchor: Date | None, confl
 
 
 def weekend_choices(text: str | None, today: Date) -> list[Date]:
-    """「週末」（今度の・今週末・来週末も）は土曜と日曜のどちらか分からないので両方を返す。
-    「週末の土曜」「土日の日曜」のように曜日まで言っていれば決めない（研究者 2026-11-08）。"""
+    """「週末」（今週末・来週末も）は土曜と日曜のどちらか分からないので両方を返す。「週末の土曜」のように曜日まで言っていれば返さない"""
     t = text or ""
     m = re.search(r"(再来週|来週|今週)?末|週末|土日|\b(?:this|the|next)\s+weekend\b", t, re.I)
     if not m or ("週末" not in t and "土日" not in t and "weekend" not in t.lower()) or re.search(r"[土日]曜|saturday|sunday", t, re.I):
@@ -427,8 +418,7 @@ def _ymd_or_none(year: int, month: int, day: int) -> Date | None:
 
 
 def _past_next_year(phrase: str, today: Date, anchor: Date | None = None) -> Date | None:
-    """今月の中で、もう過ぎた日（第N◯曜・月日）の言い方のとき、来年のその日。年を言っていない語句だけ。
-    1年先に黙って飛ばさず聞き返す。月ごと過ぎている語句は find_date_phrases が来年に読むのでここには来ない。"""
+    """今月の中で、もう過ぎた日（第N◯曜・月日）の言い方のとき、来年のその日を返す。年を言っていない語句だけ（月ごと過ぎていれば find_date_phrases が来年に読む）"""
     tail = _WD_TAIL_END.search(phrase)
     if tail:  # 「12月1日の日曜」：曜日の添え書きは外して日を見る。来年のその日が同じ曜日のときだけ提案する
         wd = _WD[tail.group(1) or tail.group(2)]
@@ -467,7 +457,7 @@ _DAY_PAIR_EN = re.compile(r"\b(" + _MONTH_EN + r")\.?\s+(\d{1,2})(?:st|nd|rd|th)
 
 
 def _day_pair(text: str | None, today: Date, anchor: Date | None) -> list[Date]:
-    """「4月17日か18日」「April 17th or 18th」：同じ月の 2 つの日の候補。2 つとも決まるときだけ、どちらかを聞き返す候補にする（2 つ目の日を今の月の日と読まない）。"""
+    """「4月17日か18日」「April 17th or 18th」の同じ月の 2 つの日。2 つとも決まるときだけ返す"""
     folded = unicodedata.normalize("NFKC", text or "").lower()
     m = _DAY_PAIR_JA.search(_normalize(folded)) if text else None
     if m:
@@ -484,7 +474,7 @@ def _day_pair(text: str | None, today: Date, anchor: Date | None) -> list[Date]:
 
 
 def ambiguous_date_choices(text: str | None, today: Date, anchor: Date | None = None) -> list[Date]:
-    """Return both readings only for an unresolved next weekday in the current week, or a day whose weekday does not match."""
+    """曖昧な日付の候補を返す（今週の「次の◯曜」・週末・過ぎた日・曜日が合わない日）"""
     weekend = weekend_choices(text, today)
     if weekend:
         return weekend
@@ -530,17 +520,12 @@ def date_choice_question(days: list[Date], lang: str = "ja", today: Date | None 
 
 
 def parse_date_text(text: str | None, today: Date, anchor: Date | None = None) -> Date | None:
-    """発話の日付の語句を日付にする。解けなければ None（日付だけを聞く：§3.2 #1）。
+    """発話の日付の語句を日付にする。解けなければ None（日付だけを聞き返す）
 
-    解くもの: 今日／明日／明後日、（今度の・次の・この・今週の・来週の・再来週の）◯曜（日）、週末、
-    M月D日、M/D、YYYY-MM-DD、YYYY/M/D、YYYY年M月D日、M月（の）第K◯曜（今月・来月・再来月も）。
-    - 「今度の◯曜」は今日より後の最初の◯曜（今日が◯曜なら1週間後）
+    - 「今度の◯曜」は今日より後の最初の◯曜、「◯曜」だけなら今日を含めて最初の◯曜
     - 「次の◯曜」・next weekday は今週の未来の曜日なら曖昧なので None
-    - 「この・今週の◯曜」は今週（月曜始まり）の◯曜。過ぎていれば次の◯曜
-    - 「◯曜」だけなら今日を含めて最初の◯曜
-    - 「来週の◯曜」は次の週（月曜始まり）の◯曜
-    - 月の語句（M月・来月）は今日より前なら来年。「1月中旬」「来月の土曜」「2月30日」のように
-      解けない語句が1つでもあれば None。中の「土曜」などを拾って別の日にしない（ライブ試験の誤り）
+    - 「この・今週の◯曜」は今週（月曜始まり）の◯曜、過ぎていれば次の◯曜。「来週の◯曜」は次の週
+    - M月・来月は今日より前なら来年。「1月中旬」「2月30日」のように解けない語句が 1 つでもあれば None
     """
     found = find_date_phrases(text, today, anchor)
     if not found or any(d is None for _, d in found) or weekend_choices(text, today):
@@ -562,11 +547,7 @@ def date_chip_candidates(today: Date, lang: str = "ja") -> list[tuple[str, Date]
     return out
 
 
-# ---------------------------------------------------------------------------
-# 幅のある日付の語句（「1月中旬」「来月」「年末」）→ 期間。日付の候補チップに使う（実装メモ §17）
-# ---------------------------------------------------------------------------
-
-
+# 幅のある日付の語句（「1月中旬」「来月」「年末」）を期間にする。日付の候補チップに使う
 @dataclass(frozen=True)
 class Period:
     label: str  # 発話の語句（「1月中旬」）
@@ -604,12 +585,10 @@ def _month_end(y: int, m: int) -> int:
 
 
 def find_period(text: str | None, today: Date) -> Period | None:
-    """発話の中の幅のある日付の語句を、今日以降の期間にする。無ければ None。
+    """発話の中の幅のある日付の語句（M月の上旬、来月、来週、年末、GW、お盆、夏休みなど）を、今日以降の期間にする。無ければ None
 
-    解くもの: M月（上旬・中旬・下旬・初め・半ば・末…）、今月・来月・再来月（同）、来年のM月、
-    今週・来週・再来週（曜日の無いもの）、年末・年始・正月・年末年始・GW・お盆・夏休み・冬休み・春休み。
     数字の月・季節の語句は、期間の終わりが今日より前なら来年。期間が今日をまたげば今日から。
-    1日に決まる語句（「1月16日」「1月の第3土曜」）はここでは扱わない（parse_date_text）。
+    1日に決まる語句（「1月16日」）は parse_date_text が扱う。
     """
     if not text:
         return None
@@ -680,10 +659,9 @@ _SEASON_MONTHS = (
 
 
 def question_period(text: str | None, today: Date) -> Period | None:
-    """知識の質問（「10月の見どころは？」）で聞かれている期間。find_period に、英語の「in October」と季節の語を足したもの。
+    """知識の質問（「10月の見どころは？」）で聞かれている期間。find_period に英語の「in October」と季節の語を足したもの
 
-    find_period は計画の日付の聞き返しにも使うので、そちらの読み方は変えない。
-    "May I …" の may は月ではない（in・during などの前置詞が前にあるときだけ月とみなす）。
+    "May I …" の may は月ではないので、in・during などの前置詞が前にあるときだけ月とみなす。
     季節の最中なら今日から、そうでなければ次の季節（冬は12〜2月）。
     """
     period = find_period(text, today)
@@ -732,9 +710,7 @@ def period_chip_candidates(period: Period, first: Date, lang: str = "ja") -> lis
     return [(short_label(x, lang), x) for x in sorted(picked)[:PERIOD_CHIPS_MAX]]
 
 
-# ---------------------------------------------------------------------------
-# 出発・終了の語句の解釈（設計書 field-experiment-design §5.2。LLM に計算させない）
-# ---------------------------------------------------------------------------
+# 出発・終了の語句の解釈
 
 NOW = -1  # 「今から」。呼び出し側が今の時刻（今日のとき）か 9:00 に読み替える
 
@@ -770,7 +746,7 @@ _END_BEFORE = re.compile(r"(?:終わり|終了|帰り|帰着|戻り|帰宅|解�
 _END_AFTER = re.compile(r"^(?:(?:くらい|ぐらい|ごろ|頃)?(?:まで|には(?=帰|戻|終))|(?:に|には|頃に|ごろに|頃には|ごろには)?(?:戻(?!して|そう|したい)|帰|終))")
 
 
-# 英語は空白を消す前に照合する（設計書 2026-10-18 §4.2）。
+# 英語は空白を消す前に照合する
 _CUE_EN = r"end\s+at|finish\s+at|be\s+back\s+at|starting\s+at|start\s+at|leave\s+at|depart\s+at|back\s+by|return\s+by|finish\s+by|around|from|at|by|before|until|till"
 _END_CUE_EN = re.compile(r"(?:end\s+at|finish\s+at|by|before|until|till|back\s+by|return\s+by|finish\s+by|be\s+back\s+at)\Z")
 _TIME_EN = r"(?P<{0}hour>\d{{1,2}})(?::(?P<{0}minute>\d{{2}}))?(?:\s*(?P<{0}marker>[ap]\.?m\.?|o'clock))?(?![\w:])"
@@ -791,7 +767,7 @@ _END_WORDS_EN = re.compile(r"\b(?:until|till|before|to)\s+(?:sunset|dark|evening
 
 
 def _english_time_pass(text: str, sun: SunTimes) -> tuple[int | None, int | None, str]:
-    """英語の時刻を解き、同じ長さで伏せた残りを返す（設計書 2026-10-18 §4.2）。"""
+    """英語の時刻を解き、同じ長さで伏せた残りを返す"""
     remaining = unicodedata.normalize("NFKC", text).lower()
     start = end = None
 
@@ -814,7 +790,7 @@ def _english_time_pass(text: str, sun: SunTimes) -> tuple[int | None, int | None
         return h * 60 + minute
 
     for m in list(_RANGE_EN.finditer(remaining)):
-        # 人数・所要時間を時刻の範囲にしない（設計書 2026-10-18 §2・§4.2）。
+        # 人数・所要時間を時刻の範囲にしない
         if _COUNT_EN.match(remaining, m.end()):
             blank(m)
             continue
@@ -849,7 +825,7 @@ def _english_time_pass(text: str, sun: SunTimes) -> tuple[int | None, int | None
         blank(m)
     for pattern, value in _START_WORDS_EN:
         for m in list(pattern.finditer(remaining)):
-            # 否定・程度の early を出発時刻にしない（設計書 2026-10-18 §2・§4.2）。
+            # 否定・程度の early を出発時刻にしない
             if m.group(0) == "early" and re.search(
                     r"\b(?:too|not|no\s+need\s+to(?:\s+start)?)\s+$", remaining[:m.start()]):
                 continue
@@ -865,14 +841,10 @@ def _english_time_pass(text: str, sun: SunTimes) -> tuple[int | None, int | None
 
 
 def parse_time_text(text: str | None, sun: SunTimes) -> tuple[int | None, int | None] | None:
-    """出発・終了の語句を（出発, 終了）の分にする。言っていない側は None。何も解けなければ None。
+    """出発・終了の語句を（出発, 終了）の分にする。言っていない側は None、何も解けなければ None
 
-    英語は目印つきの時刻・範囲・語句を先に読む（設計書 2026-10-18 §4.2）。
-    解くもの（§5.2 の表）: 今から → NOW、朝イチ・朝一・朝から・午前中に出る → 9:00、
-    お昼過ぎ・昼から・午後から・午後に → 13:00、N時（半・M分）・N:MM → その時刻（あとに「まで」
-    「までに帰る・戻る」が続けば終了）、夕方まで・日没まで・暗くなる前・夜まで → 終了 日の入り。
-    午後・夕方の指定と、指定のない1〜4時・終了の5〜6時は午後とみなす。
-    出発の5〜6時は朝として読み、下限の判定は条件の側（preferences._set_time）でする。
+    今から → NOW、N時・N:MM → その時刻（あとに「まで」「までに帰る」が続けば終了）、夕方まで・夜まで → 終了は日の入り。
+    午後・夕方の指定と、指定のない1〜4時・終了の5〜6時は午後とみなす。出発の5〜6時は朝と読み、下限の判定は条件の側でする。
     """
     if not text:
         return None

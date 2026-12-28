@@ -1,7 +1,7 @@
-"""「AとBを入れ替えて」「2番目と3番目を入れ替えて」「Swap the first two stops」：プランの 2 つの体験の入れ替え（e2e6 H2）。
+"""「AとBを入れ替えて」「Swap the first two stops」のような、プランの 2 つの体験の入れ替えを読む
 
-別の体験への置き換えとは別の頼み。両方がプランに入っているときだけ、入れ替えとして読む。実行できる入れ替えは時間帯の交換だけで
-（同じ時間帯の中の順番は、移動の少ない順でエンジンが決める）、時間帯が同じなら入れ替えられないと言う。
+置き換えとは別の頼みで、両方がプランに入っているときだけ読む。入れ替えは時間帯の交換だけで、
+同じ時間帯の中の順番は移動の少ない順でエンジンが決めるので、時間帯が同じなら入れ替えられないと言う。
 """
 from __future__ import annotations
 
@@ -24,6 +24,7 @@ _PERIOD_SWAP = re.compile(r'午前.*午後.*入れ替|\b(?:switch|swap)\b.*morni
 def _two_ids(text: str, ctx: EditContext, data) -> tuple[str | None, str | None, bool]:
     """入れ替える 2 つ（体験ID）と、入れ替えの頼みを読めたか。名前の体験がプランに無いときは None。"""
     ids = ctx.shown_ids
+    # 「最初の2つ」「最後の2つ」
     first_two = _JA_FIRST_TWO.search(text) or _EN_FIRST_TWO.search(text)
     if first_two:
         last = first_two.group(1) in ('最後', 'last')
@@ -62,6 +63,7 @@ def swap_ops(text: str, shown, ctx: EditContext, data, make_op):
         return [make_op(op='move', target=a or b, kind='swap_unresolved')]  # 片方がプランに無い・読めない：入れ替えられないと言う
     else:
         return None  # 2 つとも読めない・「AをBに入れ替えて」で B が無い：ほかの読み方（置き換え）に任せる
+    # 時間帯が違えば時間帯を交換する
     rows = activities(shown)
     pa, pb = period(rows[a], 'en'), period(rows[b], 'en')
     if pa == pb:

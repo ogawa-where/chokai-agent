@@ -1,5 +1,4 @@
-"""発話から「何を大切にしたいか」（価値）の語を読む。聞き返し・状態への反映は run/pending_answers.py。
-"""
+"""発話から「何を大切にしたいか」（価値）の語を読む。聞き返し・状態への反映は run/pending_answers.py"""
 from __future__ import annotations
 
 import re
@@ -11,8 +10,8 @@ from app.usecases.planning.read.preference_mentions import mask_place_names
 from app.usecases.planning.read.request_kind import is_question
 from app.usecases.text import nfkc
 
-# Lexical families: Japanese stems cover inflections; English alternatives keep word boundaries.
-# Bare seeing/walking and biographical "一人暮らし" are deliberately not value cues.
+# 価値ごとの語。日本語は語幹で活用を拾い、英語は語境界で当てる。
+# 「見る」「歩く」だけの語や、身の上の「一人暮らし」はわざと価値の合図にしない。
 _VALUE_BROAD_CUES = {
     "view": r"景色|風景|眺[めむ]|ながめ|見渡|絶景|夕日|夕陽|朝日|朝焼け|夕焼け|紅葉|花(?!火大会)|星空|海を見|きれいな|綺麗な|美し|写真|五感|自然を感じ|\b(?:scenery|scenic|views?|vistas?|sunsets?|sunrises?|beautiful|photograph\w*|photos?|pictures?|soak in)\b(?!\s+hotel\b)",
     "learn": r"知[るりろ]|学[ぶびべばん]|まな[ぶびべばん]|解説|ガイドの話|仕組み|成り立ち|由来|歴史|なぜ|なるほど|\b(?:learn\w*|discover\w*|histor\w*|stories behind|explain\w*|guides?|understand\w*|how .{0,30}formed)\b",
@@ -23,7 +22,7 @@ _VALUE_BROAD_CUES = {
 }
 
 
-# Strong cues describe how to spend the day; subjects/activities require the values question.
+# 強い合図は一日の過ごし方を言う語。話題・活動の語は、価値を聞いた答えのときだけ（broad）使う
 _VALUE_STRONG_CUES = {
     "view": r"景色を(?:見[たにる]|眺め|ながめ|楽し)|風景を(?:見[たにる]|眺め|楽し)|眺[めむ]|ながめ|見渡|絶景|五感|自然を感じ|\b(?:scenery|views?|vistas?|soak in)\b(?!\s+hotel\b)",
     "learn": r"知りたい|学[ぶびべばん]|まな[ぶびべばん]|解説を聞|ガイドの話を聞|仕組み|成り立ちを知|由来を知|なるほど|\b(?:learn\w*|discover\w*|stories behind|understand\w*|how .{0,30}formed)\b",
@@ -54,6 +53,7 @@ OMAKASE_VALUES = re.compile(r"おまかせ|お任せ|任せ|なんでも|何で�
 
 
 def mask_value_names(text: str, data: PlanningData | None = None) -> str:
+    """体験名・場所名・別名を空白にする（名前の中の語を価値の語と取り違えない）。"""
     text = mask_place_names(nfkc(text).lower())
     data = data or get_planning_data()
     names = {a.title for a in data.activities.values()} | {s.name for s in data.sites.values()}
@@ -68,19 +68,19 @@ def mask_value_names(text: str, data: PlanningData | None = None) -> str:
 
 
 def value_mentions(text: str, lang: str = "ja", broad: bool = False) -> tuple[list[ValueId], list[ValueId]]:
-    """Extract explicit values; broad topics are valid only as values-question answers."""
+    """明示の価値（好む, 退ける）を読む。話題の語（broad）は、価値を聞いた答えのときだけ使う。"""
     text = mask_value_names(text).replace("’", "'")
-    # Pace wishes are already observed together with effort (計画31).
+    # ペースの願いは体力と一緒に別に読むので、ここでは価値にしない
     text = re.sub(r"しっかり歩(?:きたい|きたくない)?|体を動かしたい|ゆっくり歩きたい", "", text)
     cues = ({v: f"(?:{cue})|(?:{_VALUE_BROAD_CUES[v]})"
              for v, cue in _VALUE_STRONG_CUES.items()} if broad else _VALUE_STRONG_CUES)
     likes, dislikes = [], []
-    # Scope negation to a clause, so "don't relax, learn instead" stays positive for learn.
+    # 否定は節ごとに見る（"don't relax, learn instead" の learn は好みのまま）
     for clause in re.split(r"[。.!、,;\n]|\bbut\b|けど|ですが", text):
         if (_VALUE_FACT_QUESTION.search(clause) or is_question(clause)
                 or re.search(r"一人暮らし|ひとり暮らし", clause)) and not re.search(r"知りたい", clause):
             continue
-        # A bare compound describes a subject rather than a travel preference.
+        # "solo climber" のような名詞は旅の好みではなく人の説明
         if re.fullmatch(r"\s*solo climb(?:er|ing)?\s*", clause):
             continue
         hits = sorted((m.start(), v, m) for v, cue in cues.items()
@@ -90,7 +90,7 @@ def value_mentions(text: str, lang: str = "ja", broad: bool = False) -> tuple[li
             neg = (_VALUE_NEG_AFTER.search(after) or _VALUE_NEG_BEFORE_EN.search(before)
                    or re.search(r"^.{0,18}(?:興味[がは]ない|いらない|要らない|結構です|したくない|たくない)", after)
                    or re.search(r"^\s*(?:is |are )?(?:not for me|doesn't interest me|isn't for me)", after))
-            # Walking aversion is clear; walking difficulty alone is an effort constraint.
+            # 歩くのが嫌いは価値の否定。歩くのがきついだけなら体力の制約で、価値ではない
             dest = dislikes if neg else likes
             if value not in dest:
                 dest.append(value)

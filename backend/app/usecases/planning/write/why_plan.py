@@ -13,6 +13,7 @@ _LABELS = {
 def why_plan_answer(text: str, payload: PlanPayload, lang: str = 'ja') -> str | None:
     if payload.status != 'ok':
         return None
+    # 「なぜ」の質問か、料金など別の質問かを見分ける
     q = re.sub(r'\s+', '', text.casefold())
     why = bool(re.search(r'なんで|なぜ|どうして|理由|\bwhy\b', text.casefold()))
     if re.search(r'無料|料金|休館|営業時間|入場料|\b(?:free|cost|price|closed|opening)\b', text.casefold()):
@@ -25,6 +26,7 @@ def why_plan_answer(text: str, payload: PlanPayload, lang: str = 'ja') -> str | 
         # 「旧青山本邸の見学」への「旧青山本邸」のように、体験種別だけ省いた呼び方。
         short = re.sub(r'(?:の見学|の体験|周辺散策|の散策|の観賞)$', '', title)
         return title in q or (len(short) >= 3 and short in q)
+    # 名指しされた体験があるか
     specific = [s for s in activities if named(s)]
     # 施設自体の歴史・料金等の「なぜ」は奪わない。
     included = bool(re.search(r'入って|入れた|含まれ|選ん|組ん|選ば|included|include|chosen|pick', text.casefold()))
@@ -32,6 +34,7 @@ def why_plan_answer(text: str, payload: PlanPayload, lang: str = 'ja') -> str | 
     order = bool(re.search(r'(?:この)?(?:順番|順序)|\border\b', text.casefold()))
     if not ((specific and included) or general or order):
         return None
+    # 条件の要約文（誰が・どう・いつ）を作る
     en = lang == 'en'
     st, c = payload.plan_state, payload.plan_state.conditions
     values = (' / ' if en else '・').join(_LABELS['en' if en else 'ja'][v] for v in st.chosen_values)
@@ -67,6 +70,7 @@ def why_plan_answer(text: str, payload: PlanPayload, lang: str = 'ja') -> str | 
         schedule = (route + times).strip()
         conditions = (day + '、' if day else '') + group + ('、' + schedule if schedule else '')
         lead = (f'「{values}」を大事にしたいとのことで、' if values else '') + conditions.strip() + 'の一日として組みました。'
+    # 体験ごとの理由を並べる
     lines = [] if specific else [lead]
     stated_order = order and not specific  # 順番を聞かれたら、並びそのもの（時間帯の順）を先に答える
     if stated_order:
@@ -106,7 +110,7 @@ _PERIOD_REASON = {'morning': ('{title}は午前の明るいうちに回れるの
 
 
 def _order_answer(payload: PlanPayload, en: bool) -> str:
-    """「なぜこの順番？」：並びは時間帯（午前・お昼・午後）の順であることと、時間帯の理由が記録されている体験の分だけを答える。選んだ理由は言わない。"""
+    """「なぜこの順番？」に、時間帯の順であることと記録済みの時間帯の理由だけで答える（選んだ理由は言わない）。"""
     rows = [s for s in payload.slots if s.kind in ('activity', 'lunch')]
     words = _PERIOD['en' if en else 'ja']
     groups: list[tuple[str, list[str]]] = []
