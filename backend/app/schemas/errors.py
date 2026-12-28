@@ -1,4 +1,4 @@
-"""エラーの code の一覧と、エラー応答の本文のモデル（HTTP の本文と SSE の error イベントで共通。docs/04_api.md §6）。
+"""エラーの code の一覧と、エラー応答の本文のモデル（HTTP の本文と SSE の error イベントで共通）。
 
 依存の終点。code は機械が読む変わらない名前で、利用者に見せる文は detail（HTTP）・message（SSE）に入れる。
 """

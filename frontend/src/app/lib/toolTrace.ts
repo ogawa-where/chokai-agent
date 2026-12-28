@@ -24,7 +24,7 @@ function mayChangeLunch(action: PlanAction): boolean {
 }
 
 /**
- * API keys are localized here, including durable meta.trace on reload.
+ * API のキーはここで利用者の言語にする。再読み込み時の保存済みの meta.trace も同じ
  * action を渡すと（ボタンの直後）、その操作と関係ない「お昼の場所を選んでいます」は、中立の「プランを直しています」にする。
  * サーバの行は組み直しの全工程（お昼を含む）を記録するため、外す・日付・ピン止めのたびに昼の文が出てしまう。
  */

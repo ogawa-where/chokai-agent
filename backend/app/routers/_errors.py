@@ -1,4 +1,4 @@
-"""エラー応答の対応表（例外 → HTTP のステータス・code・detail）と、その例外ハンドラ（docs/04_api.md §6）。
+"""エラー応答の対応表（例外 → HTTP のステータス・code・detail）と、その例外ハンドラ。
 
 HTTP のエラーはすべて `{"detail": <文面>, "code": <ErrorCode>}` と `X-Error-Code: <code>` で返す。
 detail の文面と形は変えず、code を足しただけ（古い画面は detail とステータスで読める）。
@@ -162,7 +162,7 @@ async def _validation_handler(request: Request, exc: Exception) -> Response:
 
 
 async def _db_unavailable_handler(request: Request, exc: Exception) -> Response:
-    """どの経路でも保存先の停止は 503 で同じ文面にする（§4.4）。停止でない DB の失敗（制約違反・データの誤り）は 500。"""
+    """どの経路でも保存先の停止は 503 で同じ文面にする。停止でない DB の失敗（制約違反・データの誤り）は 500。"""
     if not is_db_unavailable(exc):
         logger.error("DB の想定外の失敗: %s %s", request.method, request.url.path, exc_info=exc)
         return _response(Problem(500, "internal_error", "Internal Server Error"))
@@ -176,7 +176,7 @@ async def _internal_error_handler(request: Request, exc: Exception) -> Response:
 
 
 def db_unavailable() -> ApiError:
-    """保存先（Repos）が例外を投げたときの 503（§4.4。SSE を開く前に JSON で返す）。"""
+    """保存先（Repos）が例外を投げたときの 503（SSE を開く前に JSON で返す）。"""
     return ApiError(503, DB_UNAVAILABLE, "db_unavailable")
 
 

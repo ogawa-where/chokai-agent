@@ -270,7 +270,7 @@ def promote_covering_hit(hits: list[SearchHit], k: int, queries: list[str]) -> l
     """上位 k 件の**どの行にも**「主題＋ほかの語」がそろって現れないとき、k+1 位以下でそろう行を
     持つヒットを1件だけ k 位に入れる（k 件のまま。文脈の量は変えない）。
 
-    実測: 「獅子ヶ鼻湿原のトイレ」の唯一の記述は言い回しによって5〜8位になり、
+    例: 「獅子ヶ鼻湿原のトイレ」の唯一の記述は言い回しによって5〜8位になり、
     5位に入らない回は 08編の表（トイレ・駐車場の列にトイレの記載が無い）だけを見て
     「確認できませんでした」と答えていた。語が2つ以上のクエリだけを対象にする。
     """
@@ -909,7 +909,7 @@ def grep_knowledge(pattern: str, max_matches: int | None = None) -> str:
     concept 的な問い（「なぜ」「どんな」「おすすめ」）にこのツールを使ってはいけない。
     """
     ctx = current_context()
-    # 既定より小さい値は無視する。実測で max_matches=1 を渡して 187件中1件しか読まず、
+    # 既定より小さい値は無視する。max_matches=1 を渡して 187件中1件しか読まず、
     # 「記載がありません」と誤答した例があった
     default_matches = ctx.settings.grep_max_matches_default
     max_matches = max(max_matches, default_matches) if max_matches else default_matches

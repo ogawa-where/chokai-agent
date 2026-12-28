@@ -40,7 +40,7 @@ export interface ChatMessage {
 }
 
 /** 保存された会話を画面のメッセージ列に戻す。
- * cancelled assistant messages are normal replies, including their durable plan anchor. */
+ * 取り消された assistant の発話も通常の返答として戻す（保存済みのプランの位置も含む）。 */
 export function restoredMessages(detail: ConversationDetail, { offerResend = false }: { offerResend?: boolean } = {}): ChatMessage[] {
   const replied = new Set((detail.messages ?? []).filter(m => m.role === "assistant")
     .map(m => (m.meta?.plan_payload as PlanPayload | undefined)?.snapshot_id).filter(Boolean));

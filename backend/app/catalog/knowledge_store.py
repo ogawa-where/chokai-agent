@@ -455,14 +455,17 @@ class KnowledgeStore:
         self.ensure_index()
         assert self._dense_docs is not None and self._lex_docs is not None
 
+        # 密ベクトルの順位
         qv = self.dense.encode_queries(queries)
         dscore = (qv @ self._dense_docs.T).max(axis=0)  # クエリ間は max 融合
         rankings = [np.argsort(-dscore)]
 
+        # 疎（語彙）の順位
         q_lex = self.sparse.encode_queries_sparse(queries)
         sscore = np.max([sparse_scores(ql, self._lex_docs) for ql in q_lex], axis=0)
         rankings.append(np.argsort(-sscore))
 
+        # 2 つの順位を RRF で融合し、必要なら上位だけ再ランクする
         fused = rrf_fuse(rankings, len(self.chunks), self.settings.rrf_k)
         order = np.argsort(-fused)
 
@@ -471,6 +474,7 @@ class KnowledgeStore:
             rscore = self.reranker.score(queries[0], [self.chunks[i].embed_text for i in pool])
             order = np.concatenate([pool[np.argsort(-rscore)], order[self.settings.rerank_pool:]])
 
+        # 上位 k 件を返す。密コサインがどれも閾値未満なら no_hit（候補は low_hits に残す）
         hits = [self._make_hit(int(i), float(dscore[i])) for i in order[:k]]
         if all(h.score < self.settings.no_hit_threshold for h in hits):
             term = suggest_term(queries)
@@ -563,7 +567,7 @@ class KnowledgeStore:
 
         taken = [False] * len(pattern)
         spans: list[tuple[int, int, str]] = []
-        # Lookup-only 1:1 folding preserves offsets and leaves literal grep untouched.
+        # 検索用の 1 対 1 の正規化なので、位置はずれず、文字どおりの grep の結果は変わらない
         lookup_fold = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
         lookup_fold.update({c: c - 0x60 for c in range(0x30A1, 0x30F7)})
         lookup_pattern = pattern.translate(lookup_fold)

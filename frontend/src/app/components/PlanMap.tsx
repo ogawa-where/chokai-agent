@@ -29,7 +29,7 @@ interface PlanMapProps {
   autoLocate?: boolean;
   showRoute?: boolean;
   selectedLeg?: TimelineLeg | null;
-  /** Schedule minutes shared with the itinerary, matched by endpoint numbers. */
+  /** 行程と共通の所要分。区間の両端の番号で対応づける */
   planLegs?: TimelineLeg[];
   destination?: LatLon | null;
   onClear?: () => void;

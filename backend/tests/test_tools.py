@@ -264,7 +264,7 @@ def test_context_is_isolated_per_turn():
 
 @pytest.mark.parametrize("payload", [{"queries": []}, {"queries": ["  "]}])
 def test_empty_queries_reach_the_store_untouched(payload):
-    """空クエリの扱いは crud 層の責務（検索精度の実測済みロジック）に委ねる。"""
+    """空クエリの扱いは crud 層の責務（検索精度のロジック）に委ねる。"""
     store = FakeStore(SearchResult(hits=[], no_hit=True))
     out = run_search(ToolContext(store=store), **payload)
     assert out["no_hit"] is True

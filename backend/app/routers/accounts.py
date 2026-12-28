@@ -1,6 +1,6 @@
 """登録・ログイン・ログアウト・ログイン中の利用者（routers層）。
 
-docs/design/field-experiment-design.md §3.1。管理者はパスワードで確認する。
+管理者はパスワードで確認する。
 POST /auth/register・/login・/logout、GET /auth/me、PUT /auth/interests・/auth/lang。
 セッションのトークンは HttpOnly Cookie `session`（SameSite=Lax・Path=/・7日。公開時は Secure）。
 """
@@ -45,7 +45,7 @@ def _client_ip(request: Request) -> str:
 @router.post("/register", response_model=RegisterResponse, status_code=201, responses=errors(401, 409, 422, 429, 503))
 async def register(payload: RegisterRequest, response: Response, request: Request,
                    accept_language: str | None = Header(default=None)) -> RegisterResponse:
-    """登録。言語は Accept-Language の先頭のタグが ja なら ja、ほかは en（無指定は ja）（設計書 field-experiment-design §7）。"""
+    """登録。言語は Accept-Language の先頭のタグが ja なら ja、ほかは en（無指定は ja）。"""
     lang = accounts.lang_from_accept_language(accept_language)
     try:
         user, token = await accounts.register(get_repos(), payload.display_name, lang, utcnow(), payload.password,
@@ -90,7 +90,7 @@ async def me(pair: tuple[accounts.UserRow, accounts.SessionRow] = Depends(curren
 @router.put("/interests", status_code=204, responses=errors(401, 422, 503))
 async def put_interests(user: CurrentUser,
                         tags: list[InterestTag] = Body(embed=True)) -> Response:
-    """オンボーディングで選んだ関心を嗜好に保存する（§3.2・§4.3）。ログイン必須。
+    """オンボーディングで選んだ関心を嗜好に保存する。ログイン必須。
 
     本文は {tags: list[InterestTag]}。知らないタグは 422。
     """
@@ -100,6 +100,6 @@ async def put_interests(user: CurrentUser,
 
 @router.put("/lang", status_code=204, responses=errors(401, 422, 503))
 async def put_lang(payload: LangRequest, user: CurrentUser) -> Response:
-    """利用者の言語を変える（設計書 field-experiment-design §7）。本文は {lang: "ja"|"en"}。それ以外は 422。ログイン必須。"""
+    """利用者の言語を変える。本文は {lang: "ja"|"en"}。それ以外は 422。ログイン必須。"""
     await accounts.set_lang(get_repos(), user.id, payload.lang)
     return Response(status_code=204)
