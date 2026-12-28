@@ -1,18 +1,15 @@
-"""LLM に渡すツールの実装（usecases層 / 03編 §2）。
+"""LLM に渡すツールの実装。
 
 - `search_knowledge`: 意味検索（密＋疎ハイブリッド）
 - `grep_knowledge`: 完全一致検索
-- `scope_note`: 検索しないことの申告（実体なし。05編 §7.1 の tool_choice 強制の逃げ道）
-- `plan_day`: 1日プランを組む（21編 §7.3。引数の照合と計画は usecases/planning/run/run_plan_day.py）
+- `scope_note`: 検索しないことの申告（実体なし。tool_choice 強制の逃げ道）
+- `plan_day`: 1日プランを組む（引数の照合と計画は usecases/planning/run/run_plan_day.py）
 
-**この2つの docstring は本システムで最も重要なテキスト**である。LLM のツール選択と
-引数生成はここだけを読んで行われる（03編 §2.1.1「規約の各条項の根拠」および
-「ツール定義文の推敲が最も効率的な改善手段」）。文面を変える場合は 03編 §2.1.1 の
-実文と同期させること。
+ツール関数の docstring は LLM へのツール説明そのもの（ツール選択と引数生成はここだけを読んで行う）。
+文面を変えると挙動が変わるので、変えるときは評価を見ながら行う。
 
-ターン状態（既出チャンク・呼び出し回数・残り予算）は `ToolContext` を
-contextvar で渡す。catalog 層（知識の検索）はターンを知らず（ステートレス）、LangGraph の
-ノードがコンテキストを張る（03編 §3）。
+ターン状態（既出チャンク・呼び出し回数・残り予算）は `ToolContext` を contextvar で渡す。
+catalog 層（知識の検索）はターンを知らず（ステートレス）、LangGraph のノードがコンテキストを張る。
 """
 from __future__ import annotations
 
@@ -48,9 +45,6 @@ LOW_CONFIDENCE_SUGGESTION = (
     "一致の弱い候補です。質問に答えている記述だけを使い、無ければ言い換えて検索し直してください。"
 )
 
-# ---------------------------------------------------------------------------
-# ツールコンテキスト（同一ターンの状態。03編 §3）
-# ---------------------------------------------------------------------------
 
 
 @dataclass
@@ -59,7 +53,7 @@ class ToolContext:
 
     - `seen_chunk_ids`: 既出チャンクの重複排除（本文を再送せず参照に置換）
     - `tool_call_count`: 実行中の呼び出しが同一ターンの何回目か（1始まり）。
-      2回目以降は top_k 既定を縮小する（03編 §3）
+      2回目以降は top_k 既定を縮小する
     - `context_chars_used`: ツール結果として既に LLM へ渡した累積文字数
     """
 
@@ -69,7 +63,7 @@ class ToolContext:
     tool_call_count: int = 0
     context_chars_used: int = 0
     errors: list[str] = field(default_factory=list)  # 例外を出したツール名（ループ側が連続失敗を見る）
-    # 21編 §7.1: plan_day の入出力（受け取った状態・最新の発話・組んだプラン）。ターン全体で共有
+    # plan_day の入出力（受け取った状態・最新の発話・組んだプラン）。ターン全体で共有
     plan_turn: PlanTurn | None = None
     # >0 なら search_knowledge は queries を1本ずつ別に検索し、各上位この件数をまとめて返す
     # （場所の書かれていない質問でコードが先に呼ぶとき。LLM には見せない。placeless.py）
@@ -117,9 +111,6 @@ def current_context() -> ToolContext:
     return ctx
 
 
-# ---------------------------------------------------------------------------
-# 整形ヘルパ
-# ---------------------------------------------------------------------------
 
 
 def chunk_id(hit: SearchHit) -> str:
@@ -138,7 +129,7 @@ def _encode(payload: dict) -> str:
 
 
 def _fit(payload: dict, items_key: str, limit: int) -> str:
-    """戻り値を上限内に収める（03編 §3「1回の戻り値は最大約6,000字」）。
+    """戻り値を上限内に収める（1回の戻り値は最大約6,000字）。
 
     削る順序: ①末尾の項目から長い補助テキストを短縮 → ②それでも超えたら末尾の項目を落とす。
     上位ヒットの本文は最後まで残す（中間位置の劣化を避けるため、先頭を優先して守る）。
@@ -163,7 +154,7 @@ def _fit(payload: dict, items_key: str, limit: int) -> str:
         payload["truncated_by_budget"] = True
         text = _encode(payload)
     # 残り1件でも超える（予算の残りが少ない）→ その本文を縮める。JSON の途中で切ると、LLM には
-    # 壊れた結果、tool_end には「該当なし」、出典の材料からは編が消える（実測: 46問 H02 の3回目の検索）
+    # 壊れた結果、tool_end には「該当なし」、出典の材料からは編が消える
     for key in ("chunk_text", "line", "context"):
         for _ in range(4):
             if len(text) <= limit or not items or not isinstance(items[0].get(key), str) \
@@ -181,7 +172,7 @@ def _fit(payload: dict, items_key: str, limit: int) -> str:
 
 
 def _finalize(payload: dict, items_key: str, ctx: ToolContext) -> str:
-    """上限に収めたうえで budget_remaining を実値に差し替える（03編 §3）。"""
+    """上限に収めたうえで budget_remaining を実値に差し替える。"""
     limit = max(600, min(ctx.settings.tool_result_max_chars, ctx.budget_remaining))
     if ctx.plan_turn and (ctx.plan_turn.lang == "en" or (ctx.plan_turn.user_text and answer_language(ctx.plan_turn.user_text) == EN)):
         from app.catalog.activity_store import get_planning_data
@@ -204,9 +195,6 @@ def _finalize(payload: dict, items_key: str, ctx: ToolContext) -> str:
     return text
 
 
-# ---------------------------------------------------------------------------
-# 語の取りこぼしの補い（21編 §17。獅子ヶ鼻湿原のトイレの調査）
-# ---------------------------------------------------------------------------
 
 # 漢字の連続（「ヶ」「ノ」をはさむ地名を含む）とカタカナの連続
 _TERM = re.compile(r"[一-龯々〆]+(?:[ヶヵケノ][一-龯々〆]+)*|[ァ-ヺー]{2,}")
@@ -286,7 +274,7 @@ def promote_covering_hit(hits: list[SearchHit], k: int, queries: list[str]) -> l
     """上位 k 件の**どの行にも**「主題＋ほかの語」がそろって現れないとき、k+1 位以下でそろう行を
     持つヒットを1件だけ k 位に入れる（k 件のまま。文脈の量は変えない）。
 
-    実測: 「獅子ヶ鼻湿原のトイレ」の唯一の記述（11編 3.4 の1文）は言い回しによって5〜8位になり、
+    実測: 「獅子ヶ鼻湿原のトイレ」の唯一の記述は言い回しによって5〜8位になり、
     5位に入らない回は 08編の表（トイレ・駐車場の列にトイレの記載が無い）だけを見て
     「確認できませんでした」と答えていた。語が2つ以上のクエリだけを対象にする。
     """
@@ -329,9 +317,7 @@ def rank_grep_matches(matches: list, pattern: str, question: str) -> list:
     return [m for _, m in sorted(enumerate(matches), key=key)]
 
 
-# ---------------------------------------------------------------------------
-# 「ナレッジに無い」と答えた点の裏取り（fact_audit S005・E02。chat_turn がコードで1回だけ使う）
-# ---------------------------------------------------------------------------
+# 「ナレッジに無い」と答えた点の裏取り（chat_turn がコードで1回だけ使う）
 # 設備・きまりの話題の言い換え（どれかが問い・「無い」と述べた文にあれば、組の語すべてで探す）。
 # 「円」は1字で広すぎるので、話題を見つけるのには使わず、場所の決まった問いの行の照合だけに使う
 TOPIC_SYNONYMS: tuple[tuple[str, ...], ...] = (
@@ -498,9 +484,6 @@ def recheck_search_hits(ctx: ToolContext, question: str, terms: list[str], place
     return out
 
 
-# ---------------------------------------------------------------------------
-# 引数スキーマ
-# ---------------------------------------------------------------------------
 
 
 class SearchKnowledgeArgs(BaseModel):
@@ -544,12 +527,10 @@ def _retrieve(ctx: ToolContext, queries: list[str], top_k: int):
     return result
 
 
-# ---------------------------------------------------------------------------
-# 珍しい語の取りこぼしの補い（eval/stage2/fail64_analysis.md 3章 a）
-# ---------------------------------------------------------------------------
-# 15編 8.1 の表の1行（「喫煙｜森の中は禁煙」）のような短い記述は意味ベクトルが弱く、問いに語があっても
-# 上位に出ない（S005 は「喫煙」で2回検索して15編0件）。問い・クエリの内容語のうち、ナレッジの
-# 少数の編（search_rare_term_max_docs 以下）にしか出ない語は、その語を含む節を1件、結果に入れる。
+# 珍しい語の取りこぼしの補い。
+# 表の1行（「喫煙｜森の中は禁煙」）のような短い記述は意味ベクトルが弱く、問いに語があっても
+# 上位に出ない。問い・クエリの内容語のうち、ナレッジの少数の編（search_rare_term_max_docs 以下）
+# にしか出ない語は、その語を含む節を1件、結果に入れる。
 
 _KANJI_OR_KATA = re.compile(r"[一-龯々〆ァ-ヺ]")
 _KANJI_RUN = re.compile(r"[一-龯々〆]")
@@ -798,9 +779,6 @@ def _search_each(ctx: ToolContext, queries: list[str], k: int) -> str:
     return _finalize(payload, "hits", ctx)
 
 
-# ---------------------------------------------------------------------------
-# ツール本体
-# ---------------------------------------------------------------------------
 
 
 @tool("search_knowledge", args_schema=SearchKnowledgeArgs)
@@ -856,7 +834,7 @@ def search_knowledge(queries: list[str], top_k: int | None = None) -> str:
         return _search_each(ctx, list(queries), ctx.per_query_top_k)
     try:
         result = _retrieve(ctx, list(queries), top_k)
-    except Exception:  # 04編 §5: LLM には失敗として返し、ループは継続する
+    except Exception:  # LLM には失敗として返し、ループは継続する
         logger.exception("search_knowledge が失敗した")
         ctx.errors.append("search_knowledge")
         return _finalize(
@@ -870,7 +848,7 @@ def search_knowledge(queries: list[str], top_k: int | None = None) -> str:
     found = list(result.hits)
     if result.no_hit and result.low_hits:
         # 閾値以上の一致が無い: 何も返さないと、すぐに「確認できない」・scope_note に進んでしまう
-        # （64問 S044 は2回とも no_hit）。閾値未満の上位を low_confidence として返す
+        # 閾値未満の上位を low_confidence として返す
         found = list(result.low_hits)[: settings.top_k_retry]
         low = True
     found, rare = add_rare_term_hits(found, max(top_k, len(found)), list(queries), question, settings,
@@ -940,13 +918,13 @@ def grep_knowledge(pattern: str, max_matches: int | None = None) -> str:
     """
     ctx = current_context()
     # 既定より小さい値は無視する。実測で max_matches=1 を渡して 187件中1件しか読まず、
-    # 「記載がありません」と誤答した例があった（05編 §7 のプロンプト反復で観測）
+    # 「記載がありません」と誤答した例があった
     default_matches = ctx.settings.grep_max_matches_default
     max_matches = max(max_matches, default_matches) if max_matches else default_matches
     question = getattr(ctx.plan_turn, "user_text", "") or ""
     try:
         if question:
-            # 問いに沿う行を先に（46問 H02: 「鉾立山荘」の38行のうち編の順に先頭8行を返し、料金の行
+            # 問いに沿う行を先に（「鉾立山荘」の38行のうち編の順に先頭8行を返すと、料金の行
             # （05編・10編）に届かず「料金は確認できませんでした」と答えた）。多めに取って並べ替えて切る
             pool = max(max_matches, ctx.settings.grep_max_matches_limit)
             result = ctx.get_store().grep(pattern, max_matches=pool)
@@ -954,7 +932,7 @@ def grep_knowledge(pattern: str, max_matches: int | None = None) -> str:
                 "matches": rank_grep_matches(list(result.matches), pattern, question)[:max_matches]})
         else:
             result = ctx.get_store().grep(pattern, max_matches=max_matches)
-    except Exception:  # 04編 §5: LLM には失敗として返し、ループは継続する
+    except Exception:  # LLM には失敗として返し、ループは継続する
         logger.exception("grep_knowledge が失敗した")
         ctx.errors.append("grep_knowledge")
         return _finalize(
@@ -1003,7 +981,7 @@ PLAN_ERROR_MESSAGE = "プランを組めませんでした。もう一度お試�
 
 
 def validate_plan_args(raw: dict) -> PlanDayArgs:
-    """計画54：LLM の引数の一部が範囲外（party_size=0 など）でも、その項目だけ捨てて組む
+    """LLM の引数の一部が範囲外（party_size=0 など）でも、その項目だけ捨てて組む
     （発話の読み取りが先。「プランの作成でエラーが出ました」で会話を止めない）。"""
     try:
         return PlanDayArgs.model_validate(raw)
@@ -1045,7 +1023,7 @@ async def plan_day(
         "weather_mode": weather_mode, "area_hint": area_hint, "values": values or [],
     }
     raw = {k: _plain(v) for k, v in raw.items()}
-    # 計画39：直しの引数は補助（発話の読み取りが先）。形が崩れていても plan_day 全体は落とさない
+    # 直しの引数は補助（発話の読み取りが先）。形が崩れていても plan_day 全体は落とさない
     try:
         from app.usecases.planning.core.turn_args import EditArg
         raw["edit"] = EditArg.model_validate(_plain(edit)).model_dump() if edit else None
@@ -1066,11 +1044,11 @@ async def plan_day(
         if payload.edit_result:
             from app.usecases.plan_edit_tool import record_edit
             record_edit(payload, text_ops, source='text', started=started)
-    except Exception:  # 04編 §5: LLM には失敗として返し、ループは継続する
+    except Exception:  # LLM には失敗として返し、ループは継続する
         logger.exception("plan_day が失敗した")
         ctx.errors.append("plan_day")
         return _encode({"status": "error", "error": PLAN_ERROR_MESSAGE})
-    # 表示中のプランへの質問（組み直していない。§5.3）は、今のプランの要約と検索して答える指示を返す
+    # 表示中のプランへの質問（組み直していない）は、今のプランの要約と検索して答える指示を返す
     if turn.plan_payload:
         payload.other_proposals = turn.plan_payload.other_proposals
     text = question_summary(turn.plan_payload or payload, lang=turn.lang, user_text=turn.user_text) if turn.question else summarize_payload(payload, lang=turn.lang, previous=next((p for p in reversed(turn.payloads) if p is not payload), turn.plan_payload))
