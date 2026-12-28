@@ -1,4 +1,4 @@
-"""Deterministic explanation of route-time estimates, only when asked about their basis."""
+"""移動時間の見積もりの根拠の決定的な説明（聞かれたときだけ）。"""
 import re
 
 from app.usecases.planning.core.travel import round5
@@ -34,7 +34,7 @@ def known_route_answer(text, data):
 
 
 async def live_route_answer(text, data, settings):
-    """Use the existing road router only for a resolved, uncached pair."""
+    """解決済みでキャッシュに無い2地点の組にだけ、既存の道路経路を使う。"""
     if not settings.osrm_enabled:
         return None
     from app.clients.osrm_client import route

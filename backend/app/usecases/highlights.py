@@ -1,4 +1,4 @@
-"""Deterministic highlights of the final, grounded answer (no model calls)."""
+"""最終的な根拠つきの答えの強調（決定的。モデルは呼ばない）。"""
 from __future__ import annotations
 
 import re
@@ -56,7 +56,7 @@ def _normal(text: str) -> str:
 def compute_highlights(text: str, user_text: str, *, lang: str,
                        tool_texts: Sequence[str] = (), exclude_from: int | None = None,
                        plan_payload=None, plan_mode: bool = False) -> list[dict]:
-    """Return at most three nonoverlapping spans; malformed input fails closed."""
+    """重ならない範囲を最大3つ返す。入力が壊れていれば強調なし（安全側）。"""
     try:
         return _compute(text, user_text, lang, tool_texts, exclude_from, plan_payload, plan_mode)
     except Exception:  # noqa: BLE001 - 強調の計算に失敗したら空で返す
@@ -91,8 +91,8 @@ class _Spans:
         dangling = re.search(r'\*\*[ぁ-ゖァ-ヺ]{1,2}$', text[start:end])
         if dangling:
             end = start + dangling.start()
-        # Keep balanced pairs, but cut before an opening whose close was lost
-        # at a clause/source boundary. Drop stray closing brackets at the edge.
+        # 括弧の対は残すが、閉じが節・出典の境で失われた開きの手前で切る。
+        # 端に残った閉じ括弧は落とす
         while start < end and text[start] in _BRACKETS.values():
             start += 1
             start += len(text[start:end]) - len(text[start:end].lstrip(trim))
@@ -220,7 +220,7 @@ def _add_fact(spans: _Spans, s: re.Match[str], clause: re.Match[str], matches: l
     token = min(matches, key=lambda m: m.start())
     token_start = s.start() + clause.start() + token.start()
     token_end = s.start() + clause.start() + token.end()
-    # Include a directly attached parenthetical, including nested pairs.
+    # 直接付いた括弧書き（入れ子も）を含める
     token_end = _attached_paren_end(text, token_end, end)
     keywords = list(_INTENT_KEYWORD.finditer(text[a:token_start]))
     phrase_start = a + keywords[-1].start() if keywords else token_start
@@ -234,8 +234,7 @@ def _fact_spans(spans: _Spans, sentences: list[re.Match[str]], intents: set[str]
                 limit: int) -> bool:
     """聞かれた種類の事実（ツールの本文に裏づくもの）を最大 3 つ足す。3 つ揃ったら True。"""
     for s in sentences:
-        # Check the whole sentence before extracting clauses or tokens: quoted
-        # facts can be the subject of a later uncertainty statement.
+        # 節や語を取り出す前に文全体を調べる：引用された事実が、あとの「不明」の文の主語になりうる
         if _UNCERTAIN.search(s.group()) or '不明' in s.group():
             continue
         sentence = _ANNOTATION.split(s.group(), maxsplit=1)[0]

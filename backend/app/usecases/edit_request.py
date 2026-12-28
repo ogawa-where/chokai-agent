@@ -42,7 +42,7 @@ def edit_requested(turn):
         return False
     if is_plan_question(turn.user_text) or is_plan_reflection(turn.user_text):
         return False
-    # 計画62：体力の値の言い直し（「しっかりじゃなくて普通で」）は条件の変更。plan_day が読む（edit_plan の fewer にしない）
+    # 体力の値の言い直し（「しっかりじゃなくて普通で」）は条件の変更。plan_day が読む（edit_plan の fewer にしない）
     if named_effort(turn.user_text):
         return False
     data = get_planning_data()

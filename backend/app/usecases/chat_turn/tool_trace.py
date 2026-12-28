@@ -38,10 +38,6 @@ def grounding_text(text: str) -> str:
     return json.dumps({k: v for k, v in payload.items() if k not in _ECHO_KEYS}, ensure_ascii=False)
 
 
-# ツール結果 → tool_end / citations
-# ---------------------------------------------------------------------------
-
-
 def tool_output_text(output: Any) -> str:
     if isinstance(output, ToolMessage):
         return str(output.content)
@@ -64,7 +60,7 @@ class ToolTrace:
 
 def summarize_tool_output(tool: str, run_id: str, output: Any, elapsed_ms: int,
                           trace: ToolTrace | None = None) -> ToolEndEvent:
-    """ツール戻り値（JSON文字列）から tool_end のフィールドを作る（04編 §4.5-3）。"""
+    """ツール戻り値（JSON文字列）から tool_end のフィールドを作る。"""
     event = ToolEndEvent(id=run_id, tool=tool, elapsed_ms=elapsed_ms)
     try:
         payload = json.loads(tool_output_text(output))
@@ -114,7 +110,7 @@ def _doc_mentioned(answer: str, doc: str) -> bool:
 
 
 def extract_citations(answer: str, trace: ToolTrace, per_doc_limit: int = 5) -> list[Citation]:
-    """「ツール結果の doc 集合 ∩ 本文中の編名マッチ」の機械抽出（04編 §4.5-4）。
+    """「ツール結果の doc 集合 ∩ 本文中の編名マッチ」の機械抽出。
 
     見出しまで本文に現れていればそれを、編名だけなら**その編の最上位ヒット**を出典にする
     （全ヒットを並べると「未確認・要検証事項」のような無関係な見出しが混ざるため）。

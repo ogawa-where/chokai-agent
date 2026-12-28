@@ -17,7 +17,7 @@ from app.core.settings import Settings, get_settings
 from app.usecases.llm_profile import active_profile
 
 logger = logging.getLogger(__name__)
-# probe_vllm は元 routers/health.py にあった。「vLLM 疎通失敗」のログは元の logger 名のまま出す（運用側のログ絞り込みを変えない）
+# 「vLLM 疎通失敗」のログは app.routers.health の logger 名で出す（運用側のログ絞り込みを変えない）
 health_logger = logging.getLogger("app.routers.health")
 
 

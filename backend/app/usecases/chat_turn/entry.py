@@ -106,7 +106,7 @@ def prepare_context(messages: Iterable[Any], *, llm: Any, settings: Settings | N
     """履歴の長さに合わせて予算を絞り、PlanTurn に表示中のプランと発話を載せて TurnContext にする。"""
     settings = settings or get_settings()
     messages = list(messages)
-    # 全体レビュー A-I1: 履歴の分だけ初期予算を減らす。設定値を超えず検索用に最低2,000字を残す。
+    # 履歴の分だけ初期予算を減らす。設定値を超えず検索用に最低2,000字を残す。
     base = settings.turn_budget_chars
     settings = settings.model_copy(update={
         "context_char_budget": min(base, max(2_000, base - history_char_count(messages))),
@@ -119,8 +119,8 @@ def prepare_context(messages: Iterable[Any], *, llm: Any, settings: Settings | N
         turn.plan_payload = plan_payload
     if turn.plan_payload is not None and turn.plan_payload.question and turn.plan_payload.question.key == "values":
         turn.user_text = turn.user_text or last_user_text(messages)
-    # prepare_turn has already saved the user bubble; emit the next question through
-    # the normal plan/answer events so the router persists it after that bubble.
+    # prepare_turn がすでに利用者の吹き出しを保存したので、次の問いは通常の plan/answer イベントとして出し、
+    # router がその吹き出しの後ろに保存できるようにする
     turn.user_text = turn.user_text or last_user_text(messages)
     return TurnContext(messages=messages, settings=settings, turn=turn, llm=llm, rewrite_llm=rewrite_llm,
                        store=store, graph=graph)
@@ -155,16 +155,16 @@ async def stream_chat_turn(
     rewrite_llm=None,
     plan_payload: PlanPayload | None = None,
 ) -> AsyncIterator[dict]:
-    """1ターンを実行し、04編 §2.2 の SSE イベントを `{"event", "data"}` で順に返す。
+    """1ターンを実行し、SSE イベントを `{"event", "data"}` で順に返す。
 
     クライアント切断時は呼び出し側でこのジェネレータを閉じる（asyncio のキャンセルが
-    LangGraph と vLLM への生成要求に伝播する。04編 §2.3）。
+    LangGraph と vLLM への生成要求に伝播する）。
     `plan_turn` はテスト用（現在時刻・気象を固定する）。普段は plan_state から作る。
     `rewrite_llm` は照合に落ちた本文の書き直しに使う（既定: `llm` を渡されていればそれ、
-    無ければ温度0・短い出力枠の ChatOpenAI。21編 §17）。
+    無ければ温度0・短い出力枠の ChatOpenAI）。
     `plan_payload` は表示中のプラン（会話の最新 snapshot の payload。無ければ None）。「現在のプラン」の
-    要約・場所の書かれていない問いの場所・変化の1行はこれから作り、天気や時刻で組み直さない（設計書 §4.3：
-    参加者が見たものと一致させる）。None なら要約は足さない（plan_state が嗜好だけで入っていても）。
+    要約・場所の書かれていない問いの場所・変化の1行はこれから作り、天気や時刻で組み直さない
+    （参加者が見たものと一致させる）。None なら要約は足さない（plan_state が嗜好だけで入っていても）。
     """
     ctx = prepare_context(messages, llm=llm, settings=settings, store=store, graph=graph, plan_state=plan_state,
                           plan_turn=plan_turn, rewrite_llm=rewrite_llm, plan_payload=plan_payload)

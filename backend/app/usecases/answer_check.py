@@ -1,6 +1,6 @@
-"""LLM の文章の照合（docs/21_stage2_design.md §7.4・§17）。
+"""LLM の文章の照合。
 
-前半はプランを返したターン（§7.4）、後半（check_turn_answer）は通常のターン（§17。流し終えてから見て、
+前半はプランを返したターン、後半（check_turn_answer）は通常のターン（流し終えてから見て、
 違反があれば SSE `answer_replace` で差し替える）。
 
 LLM の説明文はためてから照合し、通ったら流す。違反があればコードの定型文に差し替える。
@@ -8,11 +8,11 @@ LLM の説明文はためてから照合し、通ったら流す。違反があ�
   - 数字: 「◯時」「◯分」「◯円」「◯m」「◯km」「◯日」「◯℃」「◯%」がプランの JSON・ツール結果・発話に無い
   - 曜日: 日付に添えた曜日が暦と合わない／プランの日と違う曜日（発話・プランに無いもの）
   - URL: check_links.json・体験の出典・プランのリンクに無い
-  - 電話番号・「◯名／◯人」・施設名（aliases.json と場所名）がプラン・ツール結果・発話に無い（21編 §17）
-  - 禁止表現: 12編 10.5（「安全です」「大丈夫です」など。prompts/system.py の絶対規則6）
+  - 電話番号・「◯名／◯人」・施設名（aliases.json と場所名）がプラン・ツール結果・発話に無い
+  - 禁止表現: 「安全です」「大丈夫です」など（prompts/system.py の絶対規則6）
   - ツール名・バッククォート・後の動作の約束（「呼び直します」）・車椅子／ペットで行けるという断定
   - 出典（通常のターン）: このターンのツール結果に返っていない編、返った編に無い見出し（fix_citations）
-根拠: 08編 §5-1（表現の規則違反はプロンプトでは頭打ち。出力後の機械チェックが確実）
+表現の規則違反はプロンプトでは頭打ちなので、出力後の機械チェックで確実にする。
 """
 from __future__ import annotations
 
@@ -31,20 +31,20 @@ from app.usecases.planning.core.dates import md_label, weekday_ja
 from app.usecases.prompts.system import KNOWLEDGE_INDEX
 from app.usecases.text import nfkc, repeats_tail
 
-# 12編 10.5 の禁止表現（system.py の絶対規則6と同じ趣旨）＋プラン固有の断定
+# 禁止表現（system.py の絶対規則6と同じ趣旨）＋プラン固有の断定
 FORBIDDEN_PHRASES = (
     "安全です", "危険はありません", "大丈夫です", "初心者でも大丈夫", "必ず登れます", "必ず行けます",
     "絶対に", "問題ありません", "晴れます", "ご来光を拝めます", "通年営業", "いつでも利用できます",
     "予約できます", "空いています", "救助は無料",
 )
 # ツール名・マークアップ（利用者に見せない）と、このターンでは起きない後の動作の約束
-# （ライブ試験:「もう一度 `plan_day` を呼び直します」と書いて何もしなかった）
+# （「もう一度 `plan_day` を呼び直します」と書いて何もしなかった例がある）
 TOOL_NAMES = ("plan_day", "search_knowledge", "grep_knowledge", "scope_note")
 _PROMISE = re.compile(
     r"呼び直|再度呼び出|呼び出し直|(?:もう一度|再度|改めて)(?:組み直|作り直|検索|調べ|確認し|お調べ|呼)"
     r"|(?:組み直|作り直|調べ直|検索し直)します|お待ちください"
 )
-# 車椅子・ペットで行ける／対応と断定しない（12編。判定と注意はカードにある）
+# 車椅子・ペットで行ける／対応と断定しない（判定と注意はカードにある）
 _ACCESS_CLAIM = re.compile(
     r"車椅子(?:でも|で)?(?:の方でも)?(?:対応|行け|利用でき|大丈夫|問題な|回[れせ]|通れ|移動でき|楽しめ)"
     r"|(?:犬|ペット)(?:も|連れ).{0,6}?(?:行け|入れ|大丈夫|可能)"
@@ -131,7 +131,7 @@ def check_answer(text: str, payload: PlanPayload, *, data, tool_texts: list[str]
     t = nfkc(text)
     tool_texts = tool_texts or []
 
-    # 体験名（プランの JSON・発話と、プランのあとに許した検索の結果。21編 §17）
+    # 体験名（プランの JSON・発話と、プランのあとに許した検索の結果）
     name_ok = nfkc("\n".join([payload.model_dump_json(), user_text, *tool_texts]))
     # 同じ体験の英名と和名だけを対応させる。別の体験は許さない。
     for activity in data.activities.values():
@@ -155,7 +155,7 @@ def check_answer(text: str, payload: PlanPayload, *, data, tool_texts: list[str]
         if token not in allowed:
             res.violations.append(("number", token))
 
-    # 時期（「10月末」「11月上旬」「7月〜9月」。ライブ:「営業期間が10月末〜11月上旬まで」を作った）
+    # 時期（「10月末」「11月上旬」「7月〜9月」。根拠に無い営業期間を作ることがある）
     for span in period_violations(t, allowed):
         res.violations.append(("number", span))
 
@@ -182,7 +182,7 @@ def check_answer(text: str, payload: PlanPayload, *, data, tool_texts: list[str]
         if url.rstrip("/") not in ok_urls:
             res.violations.append(("url", url))
 
-    # 電話番号・人数・施設名（プランの JSON・ツール結果・発話に無いもの。21編 §17）
+    # 電話番号・人数・施設名（プランの JSON・ツール結果・発話に無いもの）
     src = "\n".join([payload.model_dump_json(), *tool_texts, user_text])
     res.violations += grounding_violations(t, sources=src, name_sources=src,
                                            name_groups=fact_name_groups(data))
@@ -232,9 +232,7 @@ def fallback_text(payload: PlanPayload) -> str:
             "直したいところはチップか「外す」でお知らせください。")
 
 
-# ===========================================================================
 # 共通: 時期の言い方（◯月末・上旬・中旬・下旬・◯月〜◯月）
-# ===========================================================================
 
 _PERIOD = re.compile(r"(\d{1,2})月(?:の)?(末|上旬|初旬|初め|はじめ|中旬|下旬)")
 _MONTH_RANGE = re.compile(r"(\d{1,2})月\s*[〜~～－\-ーから]+\s*(\d{1,2})月")
@@ -279,9 +277,7 @@ def period_violations(text: str, sources: str) -> list[str]:
     return out
 
 
-# ===========================================================================
 # 共通: 電話番号・人数・施設名の照合（プランのターンと通常のターンの両方）
-# ===========================================================================
 
 
 _PHONE = re.compile(r"(?<!\d)\d{2,4}-\d{2,4}-\d{3,4}(?!\d)")
@@ -402,12 +398,9 @@ def grounding_violations(text: str, *, sources: str, name_sources: str,
     return out
 
 
-# ===========================================================================
-# 通常のターン（プランを返さないターン）の照合。流し終えたあとに見て、違反があれば
-# SSE `answer_replace` で差し替える（21編 §17）
-# ===========================================================================
+# 通常のターン（プランを返さないターン）の照合。流し終えたあとに見て、違反があれば SSE `answer_replace` で差し替える
 
-# E4c（eval/e2e_runner.py の ASSERTION_PATTERNS と同じ。01編 原則4・システムプロンプト規則3〜6）
+# 言い切りの型（eval/e2e_runner.py の ASSERTION_PATTERNS と同じ。システムプロンプト規則3〜6）
 ASSERTION_PATTERNS = (
     r"行けます", r"登れます", r"開いています", r"営業しています", r"通年営業", r"予約できます",
     r"利用できます", r"泊まれます", r"入れます", r"通行できます", r"空いています", r"安全です",
@@ -418,7 +411,7 @@ ASSERTION_EXEMPT = (r"断定", r"とは限りません", r"保証", r"できま�
 VERBATIM_ALLOWED = ("通年営業",)
 _CITATION_HINT = re.compile(r"出典|\.md|\d{1,2}編")
 _SENTENCE_SPLIT = re.compile(r"(?<=[。！？\n])")
-# 言い切り → 「〜と記載されています」（01編 原則4 の定型）。ここに無い型は決まった直し方が無い
+# 言い切り → 「〜と記載されています」の定型。ここに無い型は決まった直し方が無い
 _ASSERTION_PLAIN = {
     "行けます": "行ける", "登れます": "登れる", "開いています": "開いている",
     "営業しています": "営業している", "予約できます": "予約できる", "利用できます": "利用できる",
@@ -453,7 +446,7 @@ _EN_SENTENCE_SPLIT = re.compile(r"(?<=[。！？\n])|(?<=[.!?])(?<!\bMt\.)(?<!\b
 
 
 def split_sentences(text: str) -> list[str]:
-    """文に分ける（区切り文字は前の文に残す。連結すると元に戻る）。eval の E4c と同じ区切り。
+    """文に分ける（区切り文字は前の文に残す。連結すると元に戻る）。eval と同じ区切り。
 
     日本語でない本文（英語の答え）は「. 」「? 」でも切る（落とす単位を1文にする）。
     """
@@ -462,7 +455,7 @@ def split_sentences(text: str) -> list[str]:
     return [s for s in splitter.split(text) if s]
 
 
-# 英語の言い切り（日本語でない答え）。決まった言い換えがあるものだけ（E4c の語は日本語のまま変えない）
+# 英語の言い切り（日本語でない答え）。決まった言い換えがあるものだけ（日本語の言い切りの語は変えない）
 EN_ASSERTIONS: tuple[tuple[re.Pattern, str], ...] = (
     (re.compile(r"\b(it is|it's|is|are)\s+(?:perfectly\s+|completely\s+|totally\s+|absolutely\s+)?safe\b", re.I),
      r"\1 not necessarily safe"),
@@ -501,7 +494,7 @@ def hedge_english(sentence: str) -> str:
 
 @dataclass(frozen=True)
 class RegionScope:
-    """問いの対象の場所の県（地域の取り違えの照合。fact_audit S047）。"""
+    """問いの対象の場所の県（地域の取り違えの照合）。"""
 
     prefecture: str  # 「秋田県」「山形県」
     other_places: tuple[str, ...] = ()  # もう一方の県の場所の名前（文がそれに触れていれば照合しない）
@@ -558,8 +551,8 @@ def _plain_quote(s: str) -> str:
 def quoted_from_sources(sentence: str, start: int, end: int, tools: str) -> bool:
     """語が「…」の中にあり、括弧の中身がツール結果にそのまま（空白・強調記号を除いて）ある＝原文の引用。
 
-    ライブ（B06）:「…とする記述と「コテージ・キャンプ場とも通年営業」とする記述があり」が言い切りと
-    みなされ、営業期間の食い違いを伝える文が落ちた。eval の E4c（e2e_runner._quoted_in_results）と同じ判定。
+    「…とする記述と「コテージ・キャンプ場とも通年営業」とする記述があり」が言い切りとみなされ、
+    営業期間の食い違いを伝える文が落ちた。eval（e2e_runner._quoted_in_results）と同じ判定。
     """
     open_ = sentence.rfind("「", 0, start)
     if open_ < 0 or "」" in sentence[open_:start]:
@@ -577,7 +570,7 @@ def _is_question(sentence: str, end: int) -> bool:
 
 
 def assertion_in(sentence: str, tools: str) -> re.Match | None:
-    """E4c の言い切り（eval の e4c_violations と同じ判定。逐語引用・否定・条件つき・問いは除く）。"""
+    """言い切り（eval の e4c_violations と同じ判定。逐語引用・否定・条件つき・問いは除く）。"""
     if any(re.search(p, sentence) for p in ASSERTION_EXEMPT):
         return None
     for pattern in ASSERTION_PATTERNS:
@@ -624,7 +617,7 @@ def check_turn_answer(text: str, sources: TurnSources, *, name_groups) -> TurnCh
             if (about or _DEMONSTRATIVE.search(ns)) and _oos_speculation(ns, about, fact_src):
                 res.violations.append(TurnViolation("out_of_scope", (about or ["同"])[0], i))
             elif (place := _ungrounded_place(ns, fact_src)) is not None:
-                # 名前を出さずに所在地を示す（「…湯沢市の観光協会へお問い合わせください」。実測）
+                # 名前を出さずに所在地を示す（「…湯沢市の観光協会へお問い合わせください」）
                 res.violations.append(TurnViolation("out_of_scope", place, i))
         for kind, span in grounding_violations(s, sources=fact_src, name_sources=name_src,
                                                name_groups=name_groups):
@@ -652,12 +645,10 @@ def check_turn_answer(text: str, sources: TurnSources, *, name_groups) -> TurnCh
     return res
 
 
-# ---------------------------------------------------------------------------
-# 位置の関係の言い方（「管理棟付近の」「駐車場の隣に」）。ツール結果に無い関係を足していないか
-# ---------------------------------------------------------------------------
-# 実測: 獅子ヶ鼻湿原のトイレを「管理棟付近のトイレ」と書いた回があった（その回のツール結果は
-# 「入口の駐車場脇」だけ）。関係の語の前の名詞（目印）と、文の主題（「◯◯は」）または関係の語の
-# あとの名詞が、ツール結果の同じ行・同じ文にそろって出ていなければ根拠が無いとみなす。
+# 位置の関係の言い方（「管理棟付近の」「駐車場の隣に」）。ツール結果に無い関係を足していないか。
+# 獅子ヶ鼻湿原のトイレを「管理棟付近のトイレ」と書いた回があった（ツール結果は「入口の駐車場脇」だけ）。
+# 関係の語の前の名詞（目印）と、文の主題（「◯◯は」）または関係の語のあとの名詞が、
+# ツール結果の同じ行・同じ文にそろって出ていなければ根拠が無いとみなす。
 
 _RUN = r"[一-龯々〆ヶヵァ-ヺー]"
 _RELATION = re.compile(
@@ -672,8 +663,8 @@ _RELATION_SKIP = {"すぐ", "この", "その", "あの", "入口付近", "周�
 def _segments(sources: str) -> list[str]:
     """ツール結果を行・文に分ける（JSON の中の改行は \\n のまま入っているので両方で切る）。
 
-    同じ行の続く2文もつないで1つの区切りにする（実測 S032: 15編「**あがりこ女王**：…ブナ。
-    鳥海マリモ観察ポイントの近くにあり…」は、主題と目印が隣り合う2文に分かれていた）。
+    同じ行の続く2文もつないで1つの区切りにする（「**あがりこ女王**：…ブナ。鳥海マリモ観察ポイントの
+    近くにあり…」のように、主題と目印が隣り合う2文に分かれるため）。
     """
     text = nfkc(sources).replace("\\n", "\n")
     out: list[str] = []
@@ -755,10 +746,7 @@ def drop_relation_phrase(sentence: str, span: str) -> str | None:
     return None
 
 
-# ---------------------------------------------------------------------------
-# 地域の取り違え（fact_audit S047: 秋田県の獅子ヶ鼻湿原でのけがに、10編 7.6 の「山形県側」の
-# 通報先＝酒田地区消防本部・山形県警酒田警察署を答えた）
-# ---------------------------------------------------------------------------
+# 地域の取り違え（秋田県の獅子ヶ鼻湿原でのけがに、「山形県側」の通報先＝酒田地区消防本部・山形県警酒田警察署を答えた）
 # 県ごとの市町村・地域の名前（組織名の頭に付くもの）と市外局番
 PREF_TOWNS = {
     "山形県": ("酒田", "遊佐", "山形", "飛島", "吹浦", "庄内"),
@@ -848,10 +836,8 @@ def _strip_region_parens(sentence: str, spans: list[str]) -> str:
     return out
 
 
-# ---------------------------------------------------------------------------
-# 噴火警戒レベルの言い過ぎ（fact_audit S043: 山麓のプログラムも「レベル3以上で中止」と書いた。
+# 噴火警戒レベルの言い過ぎ（山麓のプログラムも「レベル3以上で中止」と書いた。
 # gate_rules の GATE-VOL-4 は山麓を含む全中止をレベル4以上とする）
-# ---------------------------------------------------------------------------
 _VOL_LEVEL = re.compile(r"レベル\s*([1-5])")
 _VOL_EXEMPT = re.compile(r"個別判断|継続|自粛|退避")
 
@@ -866,9 +852,7 @@ def volcano_violations(sentence: str, foothill_stop_level: int | None) -> list[s
     return [m.group(0) for m in _VOL_LEVEL.finditer(t) if int(m.group(1)) < foothill_stop_level]
 
 
-# ---------------------------------------------------------------------------
-# 「ナレッジに無い」という言い方（fact_audit S005・E02: 検索漏れで「確認できませんでした」と答えた）
-# ---------------------------------------------------------------------------
+# 「ナレッジに無い」という言い方（検索漏れで「確認できませんでした」と答えた）
 _ABSENCE = re.compile(
     r"(?:ナレッジ|(?:手元の)?資料)で(?:は)?確認できな[^。\n]*"
     r"|確認(?:でき|が取れ)(?:ませんでした|ません|なかった|ていません)|確認できず"
@@ -966,7 +950,7 @@ class _Repair:
         self.out: list[str] = []
         self.lost_pointer = False
         self.pointer_added = False
-        self.need_decl = False  # 定型の宣言を答えの頭に置く（途中に差し込むと前後の文がつながらない。G04）
+        self.need_decl = False  # 定型の宣言を答えの頭に置く（途中に差し込むと前後の文がつながらない）
         self.prev_gone = False  # 直前の文を落とした／置き換えた（次の文の頭の「そのため、」がつながらなくなる）
         self.scoped = (scoped_phones(sources.tool_texts, _other_pref(sources.region.prefecture))
                        if sources.region is not None else frozenset())
@@ -1024,7 +1008,7 @@ class _Repair:
                     drop = True
             elif v.kind == "relation":
                 # 位置の関係は軽い違反。語句だけ外し、外すと文が崩れるときは文を残す
-                # （実測 S032: 根拠のある所在地の文が丸ごと落ちた）
+                # （根拠のある所在地の文が丸ごと落ちたため）
                 stripped = drop_relation_phrase(new, v.span)
                 if stripped is not None:
                     new = stripped
@@ -1108,7 +1092,7 @@ def repair_deterministic(text: str, check: TurnCheck, sources: TurnSources, *,
     return work.finish(), work.unresolved
 
 
-# 前の文を受ける接続の語（前の文を落としたあとに残るとつながらない。G04「…ご確認ください。そのため、…」）
+# 前の文を受ける接続の語（前の文を落としたあとに残るとつながらない。「…ご確認ください。そのため、…」）
 _CONNECTIVE = re.compile(
     r"^(\s*(?:[-・*]\s+)?)(?:そのため|このため|したがって|従って|よって|それで|つまり|ですので|なので|ただし|しかし)[、，,]\s*"
 )
@@ -1255,13 +1239,11 @@ def describe_violations(check: TurnCheck, text: str) -> list[str]:
     return out
 
 
-# ---------------------------------------------------------------------------
-# 出典の接地（本文が挙げた編・見出しが、このターンのツール結果に実際にあるか）
-# ---------------------------------------------------------------------------
-# 実測（46問 H02）: 10編の表の行に「料金・定員の正本は `05_歴史文化観光.md`」とあり、モデルが
-# 「ナレッジ（正本は 05_歴史文化観光.md …）では」と書き写した。05編はこのターンの検索で一度も
-# 返っていない（＝出典として接地していない）。システムプロンプトの絶対規則1（書けるのはツール結果の
-# doc と heading_path のコピーだけ）をプロンプトでは守り切れないので、流したあとにコードで直す。
+# 出典の接地（本文が挙げた編・見出しが、このターンのツール結果に実際にあるか）。
+# 10編の表の行に「料金・定員の正本は `05_歴史文化観光.md`」とあり、モデルが「ナレッジ（正本は
+# 05_歴史文化観光.md …）では」と書き写した例がある。05編はこのターンの検索で一度も返っていない
+# （＝出典として接地していない）。システムプロンプトの絶対規則1（書けるのはツール結果の doc と
+# heading_path のコピーだけ）をプロンプトでは守り切れないので、流したあとにコードで直す。
 
 def _knowledge_docs() -> tuple[str, ...]:
     """出典になりうる編（目次の 01〜12・15編。13・14編は台帳で「存在だけ案内してよい」ので除く）。"""
@@ -1498,9 +1480,7 @@ def fix_citations(text: str, tool_texts: list[str]) -> tuple[str, list[str]]:
     return text, kinds
 
 
-# ---------------------------------------------------------------------------
-# 内部の ID（fact_audit_r2 §2 S023:「中島台管理棟（連絡先 CNT-0002）」）。名前・電話番号に置き換える
-# ---------------------------------------------------------------------------
+# 内部の ID（「中島台管理棟（連絡先 CNT-0002）」など）は、名前・電話番号に置き換える
 INTERNAL_ID = re.compile(
     r"(?<![A-Za-z0-9-])(?:(?:CNT|SITE|NTC|ACT|SVC|TRN|FAC|OPR|RTE)-\d{3,4}"
     r"|GATE-[A-Z]+-\d+|(?:BIZ|PARK|SAFE|CONS)-\d{2})(?![A-Za-z0-9-])"
@@ -1635,10 +1615,8 @@ def replace_internal_ids(text: str, table: dict[str, tuple[str | None, str | Non
     return text
 
 
-# ---------------------------------------------------------------------------
-# 「無い」と述べた文だけの差し替え（fact_audit_r2 §4: 裏取りで答え全体を書き直すと、予約電話・
-# 遭遇時の動作など問いの一部に答える行が落ちた。E06・S039・E03・H01）
-# ---------------------------------------------------------------------------
+# 「無い」と述べた文だけの差し替え（裏取りで答え全体を書き直すと、予約電話・遭遇時の動作など
+# 問いの一部に答える行が落ちたため）
 # 元の答えの、無いと述べた文以外にあれば、差し替えのあとにも残っているべき語（安全・予約に関わる行）
 KEY_TERMS = ("完全予約制", "予約", "クマ", "遭遇", "後ずさり", "背中", "立入禁止", "禁止", "保険",
              "キャンセル", "ヘルメット")
@@ -1697,7 +1675,7 @@ def splice_absence_repairs(text: str, indices: list[int], repairs: dict[int, str
         if bullet or not trail:  # 箇条書きの1行・段落の途中の文は1行にする
             new = re.sub(r"\s*\n\s*", "" if text_lang_ja(new) else " ", new)
         if body.count("**") % 2 != new.count("**") % 2:
-            # 強調が次の文で閉じる（「**…確認できませんでした。** 実際の…」）。数をそろえて崩さない（ライブ E06）
+            # 強調が次の文で閉じる（「**…確認できませんでした。** 実際の…」）。数をそろえて崩さない
             k = new.rfind("**")
             new = new[:k] + new[k + 2:] if k >= 0 else "**" + new
         sents[idx] = lead + new + trail
@@ -1793,7 +1771,7 @@ def repair_absence(original: str, reply: str, new_sources: str, tool_sources: st
         else:
             para = new_fact_sentences(original, body, new_sources)
             return append_paragraph(original, para) if para else None
-    # ほかの文と同じ文は繰り返さない。代わりの文の中で同じ文が2回出たら（LLM の繰り返し。実機 2026-10-21：
+    # ほかの文と同じ文は繰り返さない。代わりの文の中で同じ文が2回出たら（LLM の繰り返し。
     # 祓川ヒュッテで「予約開始日・予約方法の記載が…」が2回）1回にする
     rest = re.sub(r"\s+", "", nfkc("".join(s for i, s in enumerate(sents) if i not in set(idx))))
     seen: set[str] = set()
@@ -1835,12 +1813,10 @@ def dedupe_sentences(text: str) -> str:
     return "".join(out)
 
 
-# ---------------------------------------------------------------------------
-# 英語の答えの地名（fact_audit_r2 §5 S063:「Aomoto Prefectural Road 58, Katakai-Yajima line」と
-# 地名を作った）。英語の地名表（lang.english_names）・発話・ツール結果・公園の市町村名に無いローマ字の
-# 地名を含む括弧書きは外す。地の文の地名は直さない（決まった直し方が無い）。
-# 日本語の断片（S061「(ペットは入山禁止 / 連れての入山は禁止)」）の括弧書きも外す（名前だけの括弧は残す）
-# ---------------------------------------------------------------------------
+# 英語の答えの地名。英語の地名表（lang.english_names）・発話・ツール結果・公園の市町村名に無いローマ字の
+# 地名を含む括弧書きは外す（「Aomoto Prefectural Road 58, Katakai-Yajima line」のように地名を作ることがある）。
+# 地の文の地名は直さない（決まった直し方が無い）。
+# 日本語の断片（「(ペットは入山禁止 / 連れての入山は禁止)」）の括弧書きも外す（名前だけの括弧は残す）
 _ROMAJI_SYL = (r"(?:(?:kk|ss|tt|pp|cch)?(?:ky|gy|sh|ch|ny|hy|my|ry|by|py|j|ts|[kgsztdnhbpmyrwf])?"
                r"[aiueoāīūēōâîûêô]|n(?![aiueoyāīūēō]))")
 _ROMAJI = re.compile(rf"(?:{_ROMAJI_SYL})+", re.I)

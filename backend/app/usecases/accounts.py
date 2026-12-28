@@ -1,8 +1,4 @@
-"""登録・ログイン・セッション（usecases層。docs/design/field-experiment-design.md §3.1）。
-
-呼び名の照合キーで登録・ログインする。旧ランダム ID も引き続き照合する。
-セッションは7日間有効で、ログアウトで無効化する。
-"""
+"""登録・ログイン・セッション。呼び名の照合キーで登録・ログインし、旧ランダム ID も照合する（セッションは7日間有効）。"""
 from __future__ import annotations
 
 import hmac
@@ -127,12 +123,10 @@ async def register(repos: Repos, display_name: str, lang: str, now: datetime, pa
                    ip: str = "") -> tuple[UserRow, str]:
     """利用者とセッションを作る。名前の重複は Repos の ValueError をそのまま上げる（routers が 409 にする）。
 
-    ValueError を出すのは create_user の login_id の重複だけ（ほかの Repos 呼び出しは KeyError・IntegrityError。
-    空・NUL・長すぎる名前は routers の入力検査 RegisterRequest が先に 422 にする）。
-    呼び名の照合キーが ADMIN_NAMES に入っていれば、作った利用者を管理者（role="admin"）にする。ただし管理機能が有効
-    （ADMIN_PASSPHRASE が設定済み）のときは、管理者の呼び名はログインと同じ合言葉が要る（無ければ LoginFailure
-    password_required、違えば password_wrong）。先に登録しただけの人が管理者名を取れないようにする（監査 B8 b）。
-    利用者・役割・セッションは 1 つのトランザクション（セッションが作れずに、登録だけ残って「名前が使われています」になる状態を残さない）。
+    ValueError は create_user の login_id の重複だけ（空・NUL・長すぎる名前は routers の入力検査が先に 422 にする）。
+    呼び名が ADMIN_NAMES にあれば管理者にする。管理機能が有効（ADMIN_PASSPHRASE が設定済み）のときは合言葉が要り、
+    無ければ LoginFailure password_required、違えば password_wrong（先に登録しただけで管理者名を取れないようにする）。
+    利用者・役割・セッションは 1 つのトランザクション（登録だけ残って「名前が使われています」になるのを防ぐ）。
     """
     key = name_key(display_name)
     privileged = key in admin_keys() and admin_enabled()
@@ -201,18 +195,12 @@ async def token_is_admin(repos: Repos, user: UserRow, token: str) -> bool:
 
 
 async def set_lang(repos: Repos, user_id: int, lang: str) -> None:
-    """利用者の言語（ja / en）を変える（設計書 field-experiment-design §7）。値の妥当性は routers の入力で検査済み。
-
-    以後のプラン・注記・見出し・道順の誤り・登録名がこの言語になる。LLM の答えは発話の言語のまま。
-    """
+    """利用者の言語（ja / en）を変える。以後のプラン・注記・見出しはこの言語になる（LLM の答えは発話の言語のまま）。"""
     await repos.set_user_lang(user_id, lang)
 
 
 def lang_from_accept_language(header: str | None) -> str:
-    """登録時の言語：Accept-Language の先頭の言語タグが ja で始まれば "ja"、ほかの言語は "en"（§7）。
-
-    無い・空のときは "ja"（今までの既定）。中国語・韓国語などの端末で日本語の画面にしない（最終レビュー I2）。
-    """
+    """登録時の言語。Accept-Language の先頭が ja で始まれば "ja"、ほかは "en"。無い・空なら "ja"。"""
     first = (header or "").split(",", 1)[0].split(";", 1)[0].strip().lower()
     if not first:
         return "ja"
