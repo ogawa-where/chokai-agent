@@ -1,4 +1,4 @@
-"""プランの登録・マイプランの入出力（schemas層。設計書 field-experiment-design §5.1 C）。
+"""プランの登録・マイプランの入出力（schemas層）。
 
 app.* は import しない（payload は snapshot に保存した dict をそのまま返す）。
 """
@@ -48,7 +48,7 @@ class SavedPlanItem(BaseModel):
 class SavedPlanDetail(BaseModel):
     """登録したプラン1件。payload は登録時の snapshot の payload（再計算しない）。
 
-    conversation_id・snapshot_id はマイプランの詳細から `POST /route` を呼ぶため（§6.3 読み取り専用でも使える）。
+    conversation_id・snapshot_id はマイプランの詳細から `POST /route` を呼ぶため（読み取り専用でも使える）。
     """
 
     id: int

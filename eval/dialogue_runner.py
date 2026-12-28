@@ -1,4 +1,4 @@
-"""対話台本 L2 の逐次評価（対話試験設計書 §3.2・§5.1・§5.4）。
+"""対話台本 L2 の逐次評価。
 
 コンテナ内で backend の環境変数・venv を使う。vLLM 接続・検索索引は
 既存 e2e_runner と同じ get_settings / init_knowledge_store を再利用する。

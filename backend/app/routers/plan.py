@@ -1,9 +1,9 @@
-"""POST /plan — チップ・外す・固定・元に戻す（routers層。docs/21 §7.2、§21.64）。質問文生成時だけ LLM の枠を取る。
+"""POST /plan — チップ・外す・固定・元に戻す（routers層）。質問文生成時だけ LLM の枠を取る。
 
 ログイン必須。{conversation_id, action} を受け、サーバが合成した最新状態（会話の最新 snapshot＋嗜好）に
 操作を適用して組み直し、新しい snapshot（trigger="plan"）と「（プランを更新しました：…）」の1行を保存する。
 応答は JSON、Accept: text/event-stream なら待機通知と結果を SSE で返す。
-プラン・変化の1行・会話に残す1行は利用者の言語（users.lang。設計書 field-experiment-design §7）。
+プラン・変化の1行・会話に残す1行は利用者の言語（users.lang）。
 """
 from __future__ import annotations
 

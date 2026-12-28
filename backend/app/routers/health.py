@@ -1,4 +1,4 @@
-"""GET /health — 死活＋インデックス状態＋vLLM 疎通＋データの鮮度（routers層 / 04編 §1）。"""
+"""GET /health — 死活＋インデックス状態＋vLLM 疎通＋データの鮮度（routers層）。"""
 from __future__ import annotations
 
 import asyncio

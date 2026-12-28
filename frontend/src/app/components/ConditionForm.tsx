@@ -220,7 +220,7 @@ export function ConditionForm({
         <>
           <div className="flex flex-wrap gap-2">
             {/* サーバの候補（「来週」「11月中旬」のような期間の日。need_date のとき）があればそれを近道にし、
-                無ければ今日・明日・今度の土日（実機 2026-10-21：期間の候補が画面に出ていなかった）。 */}
+                無ければ今日・明日・今度の土日。 */}
             {plan.date_chips && plan.date_chips.length > 0
               ? plan.date_chips.map((c) => option("visit_date", c.date, c.label))
               : (["today", "tomorrow", "saturday", "sunday"] as const).map((key, i) => {

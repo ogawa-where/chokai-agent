@@ -164,7 +164,7 @@ export interface Assumption {
 export interface Reason {
   code: string;
   text: string;
-  /** Older payloads provide only code and the full text. */
+  /** 古い payload には code と全文しか無い */
   clauses?: string[];
   fits?: { key: string; label: string }[];
   codes?: string[];
@@ -304,7 +304,7 @@ export interface PlanPayload {
   return_leg?: { label: string; time: string; travel_minutes: number; travel_estimated: boolean } | null;
   travel_note?: string | null;
   theme?: { kind: "narrative" | "values"; id?: string | null; text: string } | null;
-  /** Transient /plan response messages, merged by postPlan for usePlan callers. */
+  /** /plan の応答の一時的なメッセージ。postPlan が usePlan の呼び出し側向けに合成する */
   trace?: PlanTraceRow[];
   question_message?: string | null;
   request_message?: string | null;
@@ -591,7 +591,7 @@ export async function cancelTurn({ clientTurnId }: { clientTurnId: string }): Pr
   return payload as { deleted: boolean; pending?: boolean };
 }
 
-/** Keep the map's former day-of safety reminder without duplicating specific notices. */
+/** 地図にあった当日の安全の注意を、個別の注意と重複させずに残す */
 export function sheetDayChecks(plan: PlanPayload): Notice[] {
   const hasSafety = plan.day_checks.some(n =>
     /通行止|季節閉鎖|クマ|熊|road.{0,20}clos|seasonal.{0,20}clos|bear/i.test(`${n.rule_id} ${n.what} ${n.do}`),
@@ -610,7 +610,7 @@ export function showLunchHours(lunch: { hours?: string | null; food?: string | n
   return !!lunch.hours && !(lunch.food ?? "").includes(lunch.hours);
 }
 
-/** Forecast wording comes from the forecast, never from the itinerary's rain mode. */
+/** 予報の言い回しは予報から取る。行程の雨モードからは取らない */
 export function forecastLabel(weather: WeatherSummary, lang: "ja" | "en"): string {
   const raw = weather.text?.trim() ?? "";
   const match = raw.match(/^(晴れ?|くもり|曇り?|雨|雪)/);

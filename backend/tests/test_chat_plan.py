@@ -1288,7 +1288,7 @@ def test_japanese_child_words_infer_the_youngest(text, expected):
 
 @pytest.mark.asyncio
 async def test_first_plan_reads_the_time_phrase_when_the_llm_omits_start_text(store):
-    """最初のプランの発話に時刻があり LLM が start_text を入れなくても、出発を読む（「from 10 am」が落ちた実機の例）。"""
+    """最初のプランの発話に時刻があり LLM が start_text を入れなくても、出発を読む（「from 10 am」が落ちた例）。"""
     from app.usecases.planning.core.turn_args import PlanDayArgs
     from app.usecases.planning.run.run_plan_day import run_plan_day
     t = turn(plan_state=state(DAY), plan_payload=None, user_text="Tomorrow, just me and my wife, from 10 am")

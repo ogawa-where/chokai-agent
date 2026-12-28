@@ -6,7 +6,7 @@ let ids: ReadonlySet<string> = new Set();
 let request: Promise<void> | undefined;
 const listeners = new Set<() => void>();
 
-/** Load once, including on failure: unavailable illustrations never block a plan. */
+/** 失敗も含めて 1 回だけ読む。挿絵が無くてもプランは止めない */
 export function loadImageManifest(): Promise<void> {
   request ??= (async () => {
     try {
@@ -29,7 +29,7 @@ export function loadImageManifest(): Promise<void> {
       );
       listeners.forEach((listener) => listener());
     } catch {
-      // Static assets are optional; keep the existing text-only experience.
+      // 静的な画像は無くてもよい。無ければ今までの文字だけの表示にする
     }
   })();
   return request;
@@ -74,7 +74,7 @@ export function loadLunchImageManifest(): Promise<void> {
       ).map(([id]) => id));
       listeners.forEach(listener => listener());
     } catch {
-      // Optional illustrations may be installed after deployment.
+      // 挿絵は公開後に置かれることがある
     }
   })();
   return lunchRequest;

@@ -110,7 +110,7 @@ async def execute_calls(deps: GraphDeps, state: TurnState, config: RunnableConfi
             if call["name"] == "scope_note" and (
                     state.get("planned") or any(c["name"] in PLAN_TOOL_NAMES for c in last.tool_calls)):
                 # plan_day のあと（同時も含む）の scope_note は意味が無い。定義から外しても
-                # モデルが名前を出すことがあった（実測）ので、実行せず閉じる
+                # モデルが名前を出すことがあったので、実行せず閉じる
                 batch.out_by_id[idx] = ToolMessage(content='{"skipped": true}', tool_call_id=call["id"],
                                                     name=call["name"])
                 continue
@@ -176,7 +176,7 @@ async def run_tools(deps: GraphDeps, state: TurnState, config: RunnableConfig) -
                     and not fact)
     if (planning and batch.post_plan_searches > state.get("post_plan_searches", 0)
             and batch.post_plan_searches >= POST_PLAN_SEARCH_MAX):
-        # 検索はこれで最後。ツールの無い生成でツールを呼ぼうとして本文が空になった（実測）ので、
+        # 検索はこれで最後。ツールの無い生成でツールを呼ぼうとして本文が空になったので、
         # 書くことを明示する（force_answer と同じ形）
         out.append(HumanMessage(content=POST_PLAN_INSTRUCTION))
     return {

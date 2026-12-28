@@ -1,7 +1,7 @@
 import type { Map } from "leaflet";
 let attributionId = 0;
 
-/** Keep Leaflet's live source list, including asynchronous basemap changes. */
+/** Leaflet の出典の一覧を、背景地図の非同期の切り替えも含めて追従させる */
 export function installMapAttribution(map: Map, label: () => string) {
   const text = map.attributionControl.getContainer?.();
   if (!text?.parentElement) return () => {};
@@ -45,17 +45,17 @@ export function installMapAttribution(map: Map, label: () => string) {
     update();
   };
   button.onclick = toggle;
-  // Native buttons provide Enter and Space activation, including assistive technology.
+  // 標準の button なので、Enter・Space や支援技術からの操作もそのまま効く
   const stop = (event: Event) => event.stopPropagation();
   for (const name of ["click", "dblclick", "pointerdown", "mousedown", "touchstart", "keydown", "wheel"]) {
     wrapper.addEventListener(name, stop);
   }
-  // zoomstart also fires for fitBounds/flyTo. Listen to user input instead.
+  // zoomstart は fitBounds・flyTo でも起きるので、利用者の入力を聞く
   const mapEvents = ["dragstart", "click"];
   const inputEvents = ["pointerdown", "wheel", "click", "keydown"];
   const container = map.getContainer();
   for (const name of mapEvents) map.on(name, collapse);
-  // Capture sees zoom-control clicks even though Leaflet stops their propagation.
+  // Leaflet はズームの操作の伝播を止めるので、capture で受ける
   for (const name of inputEvents) container.addEventListener(name, onInput, true);
   function onInput(event: Event) {
     if (event.target instanceof Node && wrapper.contains(event.target)) return;
