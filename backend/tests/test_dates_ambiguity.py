@@ -1,4 +1,4 @@
-"""Weekday ambiguity is confirmed by the user, never guessed."""
+"""曜日の曖昧さは利用者に確かめ、推測しない"""
 from datetime import date, datetime, timedelta
 
 import pytest
@@ -101,7 +101,7 @@ def test_chat_path_keeps_two_choices_and_one_line(intake, with_args):
         assert result.notes == ["Do you mean Sat, Oct 31 or Sat, Nov 7?"]
         assert [c.date for c in result.date_chips] == [date(2026, 10, 31), date(2026, 11, 7)]
         return
-    # 表示中のプランがあるので、プランと日付はそのまま、二つの候補は問いとして出すだけ（clean/fix9a）
+    # 表示中のプランがあるので、プランと日付はそのまま、二つの候補は問いとして出すだけ
     assert result.status == "ok" and result.date == date(2026, 10, 28)
     assert result.change_note == "Do you mean Sat, Oct 31 or Sat, Nov 7?"
     assert [o.action.value for o in result.question.options if o.action.kind == "set_condition"] == ["2026-10-31", "2026-11-07"]

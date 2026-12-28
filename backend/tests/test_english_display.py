@@ -1,4 +1,4 @@
-"""Real planner, fixture weather, no LLM or network."""
+"""本物のプランナー・固定の気象で、LLM もネットワークも使わない"""
 import re
 from datetime import date, datetime
 
@@ -9,7 +9,7 @@ from app.usecases.planning.core.dates import JST
 from app.usecases.planning.run.engine import plan
 
 JA = re.compile(r'[ぁ-ゖァ-ヺ一-龯]')
-# Metadata/actions are not prose. Origin/destination labels are checked separately.
+# メタデータ・アクションは文章ではない。出発地・到着地のラベルは別に調べる
 HIDDEN = {'plan_state', 'weekday_ja', 'action', 'value_tags', 'debug', 'edit_result',
           'url', 'maps_url', 'id', 'activity_id', 'rule_id', 'merged_rule_ids',
           'source', 'alternatives', 'key', 'code', 'codes', 'value', 'rule_ids'}

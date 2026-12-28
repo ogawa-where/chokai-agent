@@ -1,9 +1,4 @@
-"""OpenAPI が宣言するエラーのステータスと、各ルートが実際に返すステータスが一致していること。
-
-全 36 操作に、認証・管理者・保存先の停止・入力の誤り・業務の失敗を実際に起こし、返った 4xx・5xx の集合が
-宣言（responses=errors(...)）と等しいことを見る。宣言に無い状態が返れば「宣言漏れ」、宣言したのにどの入力でも
-返らなければ「返らない宣言」で、どちらも失敗する。
-"""
+"""OpenAPI が宣言するエラーのステータスと、各ルートが実際に返すステータスが一致していること。全操作に、認証・管理者・保存先の停止・入力の誤り・業務の失敗を実際に起こし、返った 4xx・5xx の集合が宣言（responses=errors(...)）と等しいことを見る"""
 from __future__ import annotations
 
 import re
@@ -104,7 +99,7 @@ def test_openapi_declares_exactly_what_the_routes_return(env):
     assert boss.post("/auth/login", json={"name": "boss", "password": "secret"}).status_code == 200
     me = boss.get("/admin/users").json()["me"]
 
-    # --- どの操作にも、未ログイン・一般の利用者・管理者・保存先の停止で「入力が誤り」の要求を送る ---
+    # どの操作にも、未ログイン・一般の利用者・管理者・保存先の停止で「入力が誤り」の要求を送る
     bodies = {("POST", "/auth/register"): {"display_name": "x" * 500}}
     queries = {("GET", "/route/places"): {"limit": 0}, ("POST", "/stt"): {"lang": "zz"}}
 
@@ -142,7 +137,7 @@ def test_openapi_declares_exactly_what_the_routes_return(env):
     boss.post("/auth/login", json={"name": "boss", "password": "secret"})
     me = boss.get("/admin/users").json()["me"]
 
-    # --- 業務の失敗 ---
+    # 業務の失敗
     anon = new_client()
 
     async def dead_probe(*args, **kwargs):
@@ -226,7 +221,7 @@ def test_openapi_declares_exactly_what_the_routes_return(env):
     send(member, "PATCH", "/plans/saved/{saved_id}", 409, ident=1, json={"restore": True})
     send(member, "PATCH", "/saved-plans/{saved_id}", 409, ident=1, json={"restore": True})
 
-    # --- 突き合わせ ---
+    # 突き合わせ
     problems = []
     for key, op in ops.items():
         declared = _declared(op)

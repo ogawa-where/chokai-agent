@@ -1,4 +1,4 @@
-"""routers 層（04編 §2.1 バリデーション・§2.2 SSE・§4.5-5 ヘッダ）。LLM もモデルも起動しない。"""
+"""routers 層（バリデーション・SSE・ヘッダ）。LLM もモデルも起動しない"""
 from __future__ import annotations
 
 import json
@@ -50,7 +50,7 @@ def parse_sse(body: str) -> list[tuple[str, dict]]:
 
 @pytest.fixture
 def chat_client():
-    """MemoryRepos を差し、登録して Cookie を持ったクライアント（/chat はログイン必須：設計書 field-experiment-design §4.3）。"""
+    """MemoryRepos を差し、登録して Cookie を持ったクライアント（/chat はログイン必須）"""
     set_repos(MemoryRepos())
     c = TestClient(create_app())
     assert c.post("/auth/register", json={"display_name": "はるか"}).status_code == 201
@@ -58,7 +58,6 @@ def chat_client():
     set_repos(None)
 
 
-# --- 正常系 ------------------------------------------------------------------
 
 
 def test_chat_streams_sse_with_required_headers(fake_turn, chat_client):
@@ -71,7 +70,7 @@ def test_chat_streams_sse_with_required_headers(fake_turn, chat_client):
     assert int(res.headers["x-conversation-id"]) > 0
 
     events = parse_sse(res.text)
-    # 計画13 G5: 最初に turn（このターンの user message の id。停止時の cancel に使う）
+    # 最初に turn（このターンの user message の id。停止時の cancel に使う）
     assert [name for name, _ in events] == ["turn", "tool_start", "tool_end", "token", "done"]
     assert int(events[0][1]["user_message_id"]) > 0
     events = events[1:]  # 以降は従来の並び
@@ -132,7 +131,6 @@ def test_chat_with_unknown_or_missing_cookie_never_reaches_llm(fake_turn, monkey
         set_repos(None)
 
 
-# --- バリデーション（04編 §2.1）---------------------------------------------
 
 
 def test_old_messages_body_is_rejected(chat_client):
@@ -149,14 +147,13 @@ def test_too_many_chars(chat_client):
     res = chat_client.post("/chat", json={"message": "あ" * 2001})
     assert res.status_code == 413
     assert "2000" in res.json()["detail"]
-    assert res.headers["X-Error-Code"] == "too_long"  # 画面は code で利用者の言語の文を選ぶ（最終レビュー I3）
+    assert res.headers["X-Error-Code"] == "too_long"  # 画面は code で利用者の言語の文を選ぶ
 
 
 def test_at_the_limit_is_accepted(fake_turn, chat_client):
     assert chat_client.post("/chat", json={"message": "あ" * 2000}).status_code == 200
 
 
-# --- /health -----------------------------------------------------------------
 
 
 def test_health_reports_index_and_llm(monkeypatch):

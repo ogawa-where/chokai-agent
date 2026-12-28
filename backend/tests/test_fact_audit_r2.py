@@ -1,13 +1,4 @@
-"""答えの事実の検証・第2回（eval/stage2/fact_audit_r2.md §2・§4・§5）で見つかった後処理の不具合。
-
-- absence_recheck が答え全体を書き直し、正しい行が落ちた（E06・S039・E03・H01）→ 「無い」と述べた文だけ差し替える
-- 範囲外の定型文を答えの途中に差し込み、「そのため、」がつながらない（G04）→ 頭に置き、接続の語を外す
-- 内部の ID が答えに出た（S023「CNT-0002」）→ 名前・電話番号に
-- 電話番号の持ち主の直しで括弧が二重（S013）→ 短い名前・1つの括弧に
-- 英語の答えの作った地名・日本語の断片（S063・S061）→ 括弧書きを外す
-
-答えの本文は実際のトランスクリプト（final-46・shishigahana-final-64）から写した fixtures/fact_audit_r2.json。
-"""
+"""答えの事実の検証で見つかった後処理の不具合の回帰：「無い」と述べた文だけの差し替え、範囲外の定型文の位置、内部の ID、電話番号の持ち主の括弧、英語の答えの地名。答えの本文は実際のトランスクリプトから写した fixtures/fact_audit_r2.json"""
 from __future__ import annotations
 
 import json
@@ -57,7 +48,6 @@ def others(text: str) -> list[str]:
     return [s for i, s in enumerate(split_sentences(text)) if i not in idx and s.strip()]
 
 
-# --- 1. 「無い」と述べた文だけの差し替え ------------------------------------------------
 
 E06_REPAIR = ("[1] 路線バスについては、乗合タクシーのほかに定期の路線バスは案内されていないと記載されています"
               "（出典: 15_獅子ヶ鼻湿原フィールドガイド.md > 2. 現地に着くまで > 2.2 乗合タクシー）。")
@@ -168,7 +158,7 @@ async def test_turn_replaces_only_the_absence_sentence():
 
 
 def test_bold_that_closes_in_the_next_sentence_stays_balanced():
-    """ライブ E06: 「ただし、**…確認できませんでした。** 実際の…」の文を差し替えて「**」が余った。"""
+    """「ただし、**…確認できませんでした。** 実際の…」の文を差し替えて「**」が余った。"""
     original = ("ただし、**乗合タクシーの運賃は、今回の検索結果では確認できませんでした。** "
                 "実際の運賃は事業者へご確認ください。")
     reply = ("[1] ただし、**乗合タクシーの運賃は片道2,200円と記載されています。**"
@@ -184,7 +174,6 @@ def test_replacement_does_not_repeat_sentences_already_in_the_answer():
     assert fixed.count("6月1日") == 1 and "路線バスは無いと記載されています" in fixed
 
 
-# --- 2. 範囲外の定型文の位置（G04） ---------------------------------------------------
 
 G04_TOOLS = ['{"hits":[{"doc":"09_年間カレンダーと運行営業期間.md","heading_path":["8. 年中行事・祭事・イベント年間表"],'
              '"chunk_text":"年中行事"},{"doc":"08_体験アクティビティ総覧.md","heading_path":["6.2 民俗芸能の鑑賞"],'
@@ -204,7 +193,6 @@ def test_g04_out_of_scope_declaration_goes_first_without_dangling_connective():
     assert fixed.count("対象外のため") == 1
 
 
-# --- 3. 内部の ID（S023） -----------------------------------------------------------
 
 
 def test_s023_contact_ids_become_phone_numbers():
@@ -226,7 +214,6 @@ def test_internal_ids_are_replaced_or_removed(text, expected):
     assert replace_internal_ids(text, internal_id_table()) == expected
 
 
-# --- 4. 電話番号の持ち主の直し（S013） ------------------------------------------------
 
 
 def test_s013_owner_fix_uses_the_short_name_and_one_bracket():
@@ -247,7 +234,6 @@ def test_short_label():
     assert short_label("中島台管理棟（中島台レクリエーションの森）") == "中島台管理棟（中島台レクリエーションの森）"
 
 
-# --- 5. 英語の答えの地名・日本語の断片（S063・S061）・読み仮名（A01） ----------------------
 
 
 def test_s063_invented_road_name_is_removed():
@@ -283,7 +269,7 @@ def test_prompt_rules_for_readings_and_english_names():
 
 
 def test_repeated_sentence_in_the_repair_is_kept_once():
-    """代わりの文の中で同じ文が2回出ても（LLM の繰り返し。実機 2026-10-21 祓川ヒュッテ）、1回だけ残す。"""
+    """代わりの文の中で同じ文が2回出ても（LLM の繰り返し）、1回だけ残す"""
     original = ("祓川ヒュッテは、「予約が必要かどうか」はナレッジでは確認できていません。\n\n"
                 "確認できたのは次の点です。\n\n利用期間: 4月24日〜10月31日。")
     s2 = "予約開始日・予約方法の記載が由利本荘市の公式ページにもなく、「予約開始日が公表されていないのか、開始日を設けず随時受付なのか」が未確認とされています。"

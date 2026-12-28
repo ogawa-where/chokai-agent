@@ -1,4 +1,4 @@
-"""「◯◯を外して△△を入れて」の後半を、黙って捨てない（実 LLM 確認 2026-12-14）。"""
+"""「◯◯を外して△△を入れて」の後半を、黙って捨てない"""
 from datetime import date, datetime
 
 import pytest

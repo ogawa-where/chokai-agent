@@ -1,8 +1,4 @@
-"""気象庁クライアント（clients/jma_client.py。21編 §5.3）のテスト。ネットワークは使わない。
-
-見本は tests/fixtures/jma/ の実データ（2026-10-11 取得）。*_synthetic.xml だけは合成で、
-対象市町村に警報が出ている場合・鳥海山に噴火警報が出ている場合を作ったもの。
-"""
+"""気象庁クライアント（clients/jma_client.py）のテスト。ネットワークは使わない。見本は tests/fixtures/jma/ の実データ。*_synthetic.xml だけは合成で、対象市町村に警報が出ている場合・鳥海山に噴火警報が出ている場合を作ったもの"""
 from __future__ import annotations
 
 import asyncio
@@ -29,9 +25,7 @@ def _forecast(pref: str) -> list:
     return json.loads(_bytes(f"forecast_{pref}.json"))
 
 
-# ---------------------------------------------------------------------------
 # 予報
-# ---------------------------------------------------------------------------
 
 
 def test_forecast_merges_three_day_area_and_weekly():
@@ -85,7 +79,7 @@ def _day(code: str, pop: int | None) -> DayForecast:
     [
         ("300", None, True), ("313", 30, True), ("400", 10, True),  # 雨・雪は降水確率によらず
         ("203", 50, True), ("200", 49, False), ("202", None, False),  # 曇りは50%以上
-        ("103", 80, False), ("100", 0, False),  # 晴れは対象外（§5.3）
+        ("103", 80, False), ("100", 0, False),  # 晴れは対象外
     ],
 )
 def test_is_rainy(code, pop, rainy):
@@ -93,7 +87,7 @@ def test_is_rainy(code, pop, rainy):
 
 
 def test_rain_threshold_splits_cloudy_days_by_rain_in_the_text():
-    """50%: 取得した予報で、曇り（200）は40%、曇り一時雨（202）は50%、曇り時々雨（203）は70%（docs/21 §19）。"""
+    """50%: 取得した予報で、曇り（200）は40%、曇り一時雨（202）は50%、曇り時々雨（203）は70%。"""
     assert jma.RAIN_POP_CLOUDY == 50
     import json
     from pathlib import Path
@@ -120,9 +114,7 @@ def test_is_rainy_none_and_forecast_for():
     assert jma.forecast_for(ctx, "060000", date(2026, 10, 14)) is None  # 取得できていない県
 
 
-# ---------------------------------------------------------------------------
 # 警報・注意報
-# ---------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -134,7 +126,7 @@ def test_is_rainy_none_and_forecast_for():
         ("強風注意報", ("強風", "advisory")),
         ("濃霧注意報", ("濃霧", "advisory")),
         ("なだれ注意報", ("なだれ", "advisory")),
-        # 2026-05-29 からの新しい名前（レベル付き・危険警報）
+        # 新しい名前（レベル付き・危険警報）
         ("レベル４土砂災害危険警報", ("土砂災害", "warning")),
         ("レベル5大雨特別警報", ("大雨", "special")),
         ("レベル3大雨警報", ("大雨", "warning")),
@@ -200,9 +192,7 @@ def test_feed_picks_latest_h27_per_office():
     assert jma.pick_warning_entry(entries, "存在しない気象台") is None
 
 
-# ---------------------------------------------------------------------------
 # 火山
-# ---------------------------------------------------------------------------
 
 
 def test_volcano_normal_times_level1():
@@ -226,9 +216,7 @@ def test_volcano_synthetic_chokai_warning():
     assert st.issued_at.isoformat() == "2026-10-11T08:00:00+09:00"
 
 
-# ---------------------------------------------------------------------------
 # 取得・キャッシュ・失敗の扱い（httpx.MockTransport）
-# ---------------------------------------------------------------------------
 
 ROUTES = {
     jma.FORECAST_URL.format(pref="050000"): "forecast_050000.json",

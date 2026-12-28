@@ -1,4 +1,4 @@
-"""Flexible days use injected lunch data; no dependence on the parallel data task."""
+"""ゆとりのある日は、注入した昼食データで組む。ほかのデータ作業に依存しない"""
 import ast
 from dataclasses import replace
 from datetime import date, timedelta
@@ -66,7 +66,7 @@ def test_spot_open_unknown_closed_hours_season_food():
 
 
 def test_real_data_if_present_loads():
-    # Use the loader's configured data directory, without creating the optional file.
+    # ローダーに設定されたデータのディレクトリを使い、任意のファイルは作らない
     from app.catalog.activity_store import get_planning_data
     from app.core.settings import get_settings
     data=load_planning_data(get_settings().knowledge_data_dir)
@@ -165,7 +165,7 @@ def test_unavailable_focus_offers_rain_alternatives_once():
 
 @pytest.fixture
 def small_data():
-    """Six short experiences and three lunch points with known offline legs."""
+    """短い体験6つと、オフラインで移動時間の分かる昼食地点3つ"""
     sites=list(D.sites.values())[:9]
     sites={s.id:replace(s,area=sites[0].area,lat=39+i*.01,lon=140) for i,s in enumerate(sites)}
     ids=list(sites)
@@ -203,7 +203,7 @@ def test_lunch_positions_near_and_no_spot_in_range(small_data):
     from app.usecases.planning.core.assemble import lunch_choice
     acts=list(small_data.activities.values())
     a,b=acts[:2]; spots=list(small_data.lunch_spots.values()); travel=dict(small_data.travel)
-    # between detours: 10, 10, 0; morning costs: 0, 20, 5; afternoon: 20, 0, 5.
+    # 寄り道どうし: 10, 10, 0。午前のコスト: 0, 20, 5。午後: 20, 0, 5
     for sp,am,mb in zip(spots,(0,20,5),(20,0,5)):
         travel[a.first_site,sp.site_id]=travel[sp.site_id,a.first_site]=am
         travel[b.first_site,sp.site_id]=travel[sp.site_id,b.first_site]=mb
@@ -344,8 +344,7 @@ def test_slot_map_numbers_activities_even_after_free_rows(small_data):
 
 
 def test_lunch_wish_prefers_a_plan_with_a_lunch_spot_over_a_packed_lunch():
-    """計画33 の台本 L2-JA-DAY-003：行程の途中のお昼の日に「お昼は九十九島の近くで」と言われたら、
-    お昼の場所が入る組に組み直す（「見つかりませんでした」と答えない）。"""
+    """行程の途中のお昼の日に「お昼は九十九島の近くで」と言われたら、お昼の場所が入る組に組み直す（「見つかりませんでした」と答えない）"""
     import sys
     sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[2] / "eval" / "stage2"))
     import value_coverage as vc
@@ -371,8 +370,8 @@ def test_render_numbers_all_stays_after_time_ordering():
     ctx = context()
     res = assemble(ctx, {}, [], verify_plan)
     act = next(it for it in res.plan.items if it.act)
-    # Selection order differs from time order: pinned afternoon first, evening
-    # edit next, then morning and an experience lunch inserted between them.
+    # 選択順は時刻順と違う：固定した午後が先、次に夜の直し、
+    # そのあと午前と、その間に入れた体験の昼食
     sp = spot(act.act.first_site)
     res.plan.items = [
         replace(act, begin=840, end=900, start=2, pinned=True),
@@ -384,7 +383,7 @@ def test_render_numbers_all_stays_after_time_ordering():
     assert [(s.start, s.no) for s in slots] == [("10:00", 1), ("12:00", 2), ("14:00", 3), ("18:00", 4)]
     payload = PlanPayload(status="ok", slots=slots, plan_state=state(DAY, has_car=True))
     assert [n for n, *_ in stops_from_payload(payload)] == [1, 2, 3, 4]
-    # Old saved snapshots used the final number for lunch.
+    # 古い保存済み snapshot は昼食の番号に最後の番号を使っていた
     raw = payload.model_dump()
     raw["slots"][1]["no"] = 4
     raw["slots"][2]["no"] = 2

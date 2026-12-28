@@ -1,4 +1,4 @@
-"""編集の対象の指し方（ja/en）。「hot spring を外して」が丸池様（spring＝湧水）を外していた不具合（実 LLM 確認 2026-12-14）。"""
+"""編集の対象の指し方（ja/en）。「hot spring を外して」が丸池様（spring＝湧水）を外さない"""
 import pytest
 
 from app.catalog.activity_store import get_planning_data
@@ -64,7 +64,7 @@ def test_hot_spring_is_onsen_not_water():
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_no_room_to_add_does_not_name_the_lunch_slot(lang):
-    """「元滝も入れて」で枠が無いとき、対象なし(None)が昼食の枠（activity_id が None）に当たって「昼食・休憩（地域内で）の代わりに…」と言っていた。"""
+    """「元滝も入れて」で枠が無いとき、対象なし(None)が昼食の枠（activity_id が None）に当たって「昼食・休憩（地域内で）の代わりに…」と言わない"""
     from datetime import date
 
     from planning_fakes import NOW, fair, state

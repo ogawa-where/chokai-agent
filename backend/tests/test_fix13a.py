@@ -1,4 +1,4 @@
-"""e2e5 の粗の修正：日付・時刻・戻す・取り消し・出発地（clean/fix13a）。"""
+"""プランの粗の修正の回帰：日付・時刻・戻す・取り消し・出発地"""
 from datetime import date, datetime
 
 import pytest
@@ -24,7 +24,7 @@ async def _first(text, lang='ja', **args):
     return await run_plan_day(PlanDayArgs(**args), turn)
 
 
-# ---- H1: 時間帯の指定「午前中だけ」 ----
+# 時間帯の指定「午前中だけ」
 
 @pytest.mark.parametrize('text', ['午前中だけ', '午前だけにして', '土曜日の午前中だけ、道の駅象潟から', '午前中のみで', '午前のみ', '12月20日 午前中だけ 2人 車 のんびり',
                                   'Mt. Chokai Sunday 12/20 morning only, 1 adult, car', 'morning only', 'Make it morning only', 'only the morning please',
@@ -59,7 +59,7 @@ async def test_morning_only_after_the_plan_ends_at_one(text, lang, args):
     assert 'already' not in (out.change_note or '') and 'すでに' not in (out.change_note or '')
 
 
-# ---- M5: 終了時刻の変更 ----
+# 終了時刻の変更
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('text,lang,end', [('終わりを16時にして', 'ja', 960), ('終わりを14時にして', 'ja', 840), ('終了を15時にして', 'ja', 900), ('9時から14時にして', 'ja', 840),
@@ -78,7 +78,7 @@ async def test_a_range_that_changes_only_the_end_is_not_answered_with_the_unchan
     assert '出発はすでに' not in (out.change_note or '') and out.return_leg.time <= '14:00'
 
 
-# ---- H5: 月を言わない日付が最初の日付 ----
+# 月を言わない日付が最初の日付
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('text,lang,day', [
@@ -108,7 +108,7 @@ async def test_durations_are_not_a_day_of_the_month_when_no_date_is_set(text):
     assert out.plan_state.conditions.visit_date.value is None
 
 
-# ---- H7: 泊まり ----
+# 泊まり
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('text,lang', [('2泊3日にしたい', 'ja'), ('1泊2日で行きたい', 'ja'), ('二泊三日で', 'ja'), ('3泊4日がいい', 'ja'), ('泊まりで行きたい', 'ja'),
@@ -148,7 +148,7 @@ async def test_a_stay_mentioned_with_another_request_or_a_question_is_not_declin
     assert said != tr('answer.day_trip_only', lang)
 
 
-# ---- H2: 値を指して戻す ----
+# 値を指して戻す
 
 @pytest.mark.parametrize('text,fields', [
     ('日付を元に戻して', ('visit_date',)), ('出発地を元に戻して', ('origin',)), ('やっぱり日付を元に戻して', ('visit_date',)), ('元の出発地に戻して', ('origin',)),
@@ -181,7 +181,7 @@ async def test_staying_at_the_date_keeps_the_date_and_does_not_read_the_day_as_a
     assert out.date == date(2026, 12, 26) and out.plan_state.conditions.start_time.value == shown.plan_state.conditions.start_time.value
 
 
-# ---- H3 / H2: 取り消し ----
+# H3 / H2: 取り消し
 
 async def _chat_world(texts, lang='ja'):
     """12/20 の最初の案を保存し、チャットの直し（LLM なし）を順に当てて保存する。"""
@@ -226,7 +226,7 @@ async def _undo(repos, user, conv, s, text='取り消して', fields=()):
 
 
 UNDO_SEQUENCES = [
-    ['3月14日にして', '出発を10時にして', '__RM__'],  # e2e5 の H3
+    ['3月14日にして', '出発を10時にして', '__RM__'],
     ['3月14日にして', '出発を10時にして'], ['出発を8時にして', '12月27日にして'], ['出発を10時にして', '終わりを14時にして'], ['出発を8時にして', '出発を10時にして'],
     ['12月27日にして', '出発地を象潟駅にして'], ['出発を8時にして', '終わりを15時にして'], ['出発を8時にして', '人数を3人にして'],
     ['12月27日にして', '出発を10時にして', '終わりを14時にして'], ['出発を10時にして', '12月27日にして', '出発を8時にして'],
@@ -284,7 +284,7 @@ async def test_the_chat_asks_for_the_revert_with_the_named_values():
     assert request['data'] == {'fields': ['visit_date']}
 
 
-# ---- M2: お昼の時刻 ----
+# お昼の時刻
 
 @pytest.mark.parametrize('text', ['お昼を12時にして', '昼食を13時にして', 'ランチは12時半で', 'お昼は11時半にしてほしい', '昼食は12時から', 'お昼の時間を12時にして',
                                   'Make lunch at 12', 'lunch at noon please', 'Move lunch to 1 pm'])
@@ -311,7 +311,7 @@ async def test_a_lunch_time_with_a_start_time_still_changes_the_start():
     assert out.plan_state.conditions.start_time.value == 600
 
 
-# ---- M4: 駅を出発地に ----
+# 駅を出発地に
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('text,ref', [('出発は遊佐駅にして', 'ORG-0025'), ('出発地を遊佐駅にして', 'ORG-0025'), ('遊佐駅から出発したい', 'ORG-0025'),

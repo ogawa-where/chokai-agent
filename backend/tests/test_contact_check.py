@@ -1,8 +1,4 @@
-"""連絡先・固有名の照合（usecases/contact_check.py・catalog/contact_book.py）。
-
-事実監査 eval/stage2/fact_audit.md §2・§4 の実例（D03・E06・S012・B03・S033・S054）と、
-ナレッジにある正しい組み合わせで確かめる。台帳は実ナレッジ（chokai_knowledge/）から作る。
-"""
+"""連絡先・固有名の照合（usecases/contact_check.py・catalog/contact_book.py）。実例と、ナレッジにある正しい組み合わせで確かめる。台帳は実ナレッジから作る"""
 from __future__ import annotations
 
 import json
@@ -34,9 +30,6 @@ def _form(vs):
     return [v for v in vs if v.kind == "name_form"]
 
 
-# ---------------------------------------------------------------------------
-# 台帳
-# ---------------------------------------------------------------------------
 
 
 def test_normalize_number_variants():
@@ -89,9 +82,6 @@ def test_contact_book_is_catalog_only():
         assert bad not in src
 
 
-# ---------------------------------------------------------------------------
-# 電話番号→持ち主（fact_audit の実例）
-# ---------------------------------------------------------------------------
 
 D03 = (
     "ただし、正式名称が「太平山荘」なのか「大平山荘」なのかは表記ゆれのため、"
@@ -174,9 +164,6 @@ def test_correct_pairs_pass(book, text):
     assert contact_violations(text, book) == []
 
 
-# ---------------------------------------------------------------------------
-# 市町村名・部署名の表記
-# ---------------------------------------------------------------------------
 
 S033 = "なお、同じブナ林について、秋田県側のかほ市・中島台には「あがりこ」と呼ばれる奇形ブナ林があり"
 S054 = "正確な台数は各管理者（にかほ市観光課、由利本荘市矢島産業課など）や一次情報でご確認ください。"
@@ -237,9 +224,6 @@ def test_name_form_negatives(book, text):
     assert _form(contact_violations(text, book)) == []
 
 
-# ---------------------------------------------------------------------------
-# 評価の回答全体（46問・64問）：監査で見つけた誤りだけを拾い、他を拾わない
-# ---------------------------------------------------------------------------
 
 SETS = [
     REPO / "eval/e2e_results/items-8-12-46/transcripts.jsonl",
@@ -265,7 +249,7 @@ def test_audited_answers(book):
 
 
 def test_place_prefixed_owner_name_is_not_flagged():
-    """「獅子ヶ鼻湿原の中島台管理棟」は台帳の「にかほ市 中島台管理棟」と同じ（場所を前に付けた呼び方）。S019。"""
+    """「獅子ヶ鼻湿原の中島台管理棟」は台帳の「にかほ市 中島台管理棟」と同じ（場所を前に付けた呼び方）"""
     from app.catalog.contact_book import get_contact_book
     from app.usecases.contact_check import contact_violations
 

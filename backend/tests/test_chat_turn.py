@@ -1,4 +1,4 @@
-"""LangGraph ループと SSE 変換（03編 §3・04編 §2.2）。LLM はフェイクに差し替える。"""
+"""LangGraph ループと SSE 変換。LLM はフェイクに差し替える"""
 from __future__ import annotations
 
 import json
@@ -21,8 +21,6 @@ from app.usecases.chat_turn.tool_trace import ToolTrace, extract_citations, summ
 from tests.chat_fakes import ANSWER, SEARCH_STEP, ScriptedChatModel, collect, kinds, only, store
 from tests.test_tools import FakeStore, hit
 
-# --- SSE イベント列（04編 §2.2）----------------------------------------------
-
 
 @pytest.mark.asyncio
 async def test_tool_call_then_answer(store):
@@ -41,7 +39,7 @@ async def test_tool_call_then_answer(store):
     assert start["label"].startswith("鳥海の情報を探しています: ")
 
     (end,) = only(events, "tool_end")
-    assert end["id"] == start["id"]  # run_id で start/end が対応する（04編 §4.5-2）
+    assert end["id"] == start["id"]  # run_id で start/end が対応する
     assert end["hit_count"] == 1 and end["no_hit"] is False
     assert end["top_score"] == 0.91
     assert end["docs"] == ["06_水環境と湧水.md"]
@@ -72,7 +70,7 @@ async def test_no_tool_call_for_out_of_scope(store):
 
 @pytest.mark.asyncio
 async def test_first_llm_call_forces_a_tool_call(store):
-    """05編 §7.1-1: ターン最初の生成だけ tool_choice=required（未検索回答の構造的防止）。"""
+    """ターン最初の生成だけ tool_choice=required（未検索回答の構造的防止）"""
     llm = ScriptedChatModel(script=[SEARCH_STEP, {"content": ANSWER}])
     await collect(messages=[{"role": "user", "content": "丸池様はなぜ青いの？"}],
                   llm=llm, store=store)
@@ -116,7 +114,7 @@ async def test_grep_tool_end_fields(store):
 
 @pytest.mark.asyncio
 async def test_two_tools_in_one_turn(store):
-    """03編 §3 制約⑥: 同一ターンでの search と grep の併用。"""
+    """同一ターンでの search と grep の併用"""
     step = {"tool_calls": [
         {"name": "grep_knowledge", "args": {"pattern": "祓川ヒュッテ"}, "id": "c1"},
         {"name": "search_knowledge", "args": {"queries": ["祓川ヒュッテの雰囲気"]}, "id": "c2"},
@@ -128,12 +126,11 @@ async def test_two_tools_in_one_turn(store):
     assert only(events, "done")[0]["tool_calls"] == 2
 
 
-# --- token は最終応答のみ（04編 §2.2）----------------------------------------
 
 
 @pytest.mark.asyncio
 async def test_identical_search_calls_in_one_batch_run_once(store):
-    """対話試験 2026-10-19（L2-JA-PREF-002）：重複検索も全 ID に応答し、実行は1回。"""
+    """重複検索も全 ID に応答し、実行は1回"""
     step = {"tool_calls": [
         {"name": "search_knowledge", "id": f"s{i}", "args": args}
         for i, args in enumerate([
@@ -180,7 +177,7 @@ def test_streamer_drops_thinking_and_tool_runs():
 
 
 def test_streamer_drops_tool_call_json_leaked_into_the_body():
-    """05編 §2.2.1: `<tool_call>` 開始タグを欠いた生成は本文として流さない。"""
+    """`<tool_call>` 開始タグを欠いた生成は本文として流さない"""
     streamer = AnswerStreamer(grace_chars=48)
     out: list[str] = []
     for piece in [' slugg\n{"name": "grep_knowledge", ', '"arguments": {"pattern": "滝の小屋"}}\n</tool_call>']:
@@ -203,7 +200,6 @@ def test_streamer_ignores_reasoning_content():
     assert streamer.feed("r", chunk) == ["本文"]
 
 
-# --- 二重予算（03編 §3）------------------------------------------------------
 
 
 @pytest.mark.asyncio
@@ -249,7 +245,6 @@ async def test_seen_chunks_survive_across_tool_calls(store):
     assert len(only(events, "tool_end")) == 2
 
 
-# --- 例外（04編 §5）----------------------------------------------------------
 
 
 class BoomStore(FakeStore):
@@ -299,7 +294,7 @@ async def test_vllm_unreachable_is_not_recoverable(store):
     assert kinds(events) == ["error"]
     assert only(events, "error")[0]["recoverable"] is False
     assert "接続" in only(events, "error")[0]["message"]
-    # 画面は code で利用者の言語の文を選ぶ（最終レビュー I3）。message は日本語のまま
+    # 画面は code で利用者の言語の文を選ぶ。message は日本語のまま
     assert only(events, "error")[0]["code"] == "llm_unreachable"
 
 
@@ -325,7 +320,6 @@ async def test_error_events_carry_a_stable_code(store):
     assert err["code"] == "generic" and err["message"] == "答えを作れませんでした。原因を確認できていません。入力した内容は残っています。もう一度送ってください。"
 
 
-# --- citations（04編 §4.5-4）-------------------------------------------------
 
 
 def test_citations_are_the_intersection_of_hits_and_the_answer():
@@ -354,7 +348,6 @@ def test_summarize_tool_output_handles_broken_payloads():
     assert event.no_hit is True and event.hit_count == 0
 
 
-# --- Qwen3.8（thinking 既定 ON）対応（05編 §8）-------------------------------
 
 
 @pytest.mark.asyncio
@@ -383,7 +376,7 @@ def test_default_model_is_qwen38():
 
 @pytest.mark.asyncio
 async def test_non_h_grep_tool_message_ends_with_combo_hint(store):
-    """対話試験 2026-10-19 E5: 事前grep対象外でも既存の併用案内を残す。"""
+    """事前grep対象外でも既存の併用案内を残す"""
     from langchain_core.messages import ToolMessage
 
     question = "祓川ヒュッテってどんな雰囲気の小屋なんでしょう。"
@@ -402,7 +395,7 @@ async def test_non_h_grep_tool_message_ends_with_combo_hint(store):
 
 @pytest.mark.asyncio
 async def test_h_shape_grep_before_first_model_call(store):
-    """対話試験 2026-10-19 E5: H01の事前grepのイベントとToolMessageを生成前に届ける。"""
+    """H01の事前grepのイベントとToolMessageを生成前に届ける"""
     from langchain_core.messages import ToolMessage
 
     llm = ScriptedChatModel(script=[

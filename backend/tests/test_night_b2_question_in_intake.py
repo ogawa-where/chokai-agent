@@ -1,4 +1,4 @@
-"""B2: 情報の質問には答え、保留中の問いを保つ。"""
+"""情報の質問には答え、保留中の問いを保つ"""
 from datetime import datetime
 
 import pytest
@@ -40,7 +40,7 @@ async def test_question_answers_without_new_plan(lang, text, answer, prefix):
 
     class Graph:
         async def astream_events(self, *args, **kwargs):
-            # A model may call plan_day during a factual question: it must stay read-only.
+            # 事実の質問のあいだにモデルが plan_day を呼んでも、読み取り専用のままにする
             result = await run_plan_day(PlanDayArgs(), turn, SETTINGS)
             assert result is turn.plan_payload
             yield {'event': 'on_chat_model_stream', 'run_id': 'answer',
@@ -53,7 +53,7 @@ async def test_question_answers_without_new_plan(lang, text, answer, prefix):
     assert answer in replacement
     assert replacement.endswith('\n' + prefix + turn.plan_payload.question.text)
     assert turn.plan_payload.model_dump() == before
-    assert not turn.payloads  # No plan event means no snapshot or asked/answered event.
+    assert not turn.payloads  # plan イベントが無ければ、snapshot も asked/answered イベントも無い
     assert not any(e['event'] == 'plan' for e in events)
     turn.user_text = '道の駅おおうち'
     turn.intake_question = False

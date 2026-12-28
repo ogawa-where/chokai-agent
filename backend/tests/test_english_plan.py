@@ -1,10 +1,4 @@
-"""英語のプラン（計画6 Task 2。設計書 docs/design/field-experiment-design.md §7）:
-判定の文・確認先を lang="en" で英語にする（text_en・label_en）。
-
-- 英訳の無い規則は日本語のまま出て、空文字や "None" にならない（Review Focus 3）
-- lang="ja"（既定）のpayloadは計画13の文言・追加フィールドを含むgoldenで固定する
-- 旧 EN_LEADS の12規則は text_en の what（状況）と do（指示）に分けてあり、答えの注意の英語の文は what＋do
-"""
+"""英語のプラン：判定の文・確認先を lang="en" で英語にする（text_en・label_en）。英訳の無い規則は日本語のまま出て、空文字や "None" にならない。lang="ja"（既定）の payload は golden で固定する"""
 from __future__ import annotations
 
 import dataclasses
@@ -34,12 +28,7 @@ OCT18 = Date(2026, 10, 18)
 JA = re.compile(r"[ぁ-ゖァ-ヺ一-龯]")
 DAY5_STATE = dict(start_time=13 * 60)  # 13時出発 → ACT-0205 が GATE-DAY-5 で入らない
 
-# 計画67：子どもの札の action を party_children=True に（3表を再計算）。
-# 計画69：昼食詳細の links/kind_label/closed と選択肢の文言だけを変更し、旧形式への復元で以前のハッシュとの一致を確認。
-# 計画33のタイムライン・移動・昼食を含む日本語payloadのsha256先頭16字（体験価値タグ v2・v3（move）で slots.value_tags だけ更新。行程は不変＝下の TASK2・LEGACY は同じ）。
-# 計画37：(OCT18, "none", "fair") は一日を使う組に変わった（丸池様・サケ・遊楽里・レンタサイクル 〜15:50 → 一ノ滝二ノ滝・丸池様・遊楽里・レンタサイクル 〜16:40）。3つの表の同じ鍵を更新
-# Stop numbering includes lunch. Notice applies_to references follow the same
-# renumbering; all other payload fields were compared with the previous renderer.
+# 日本語 payload（タイムライン・移動・昼食を含む）の sha256 先頭16字の期待値。停止の番号には昼食を含む
 GOLDEN_PLAN = {
     (OCT18, "start_time", "fair"): "8944d7c52065c8c5",
     (OCT18, "start_time", "rain"): "02924e54bfcf1865",
@@ -50,7 +39,7 @@ GOLDEN_PLAN = {
     (OCT18, "none", "fair"): "543bdab82fcb331d",
     (OCT18, "none", "rain"): "6830941edf07c23e",
 }
-# Compatibility projection with value lines/tags/theme reset.
+# 価値の行・タグ・テーマを初期化した互換の射影
 GOLDEN_PLAN_TASK2 = {
     (Date(2026, 10, 18), 'start_time', 'fair'): '1e0234e024ccc5ce',
     (Date(2026, 10, 18), 'start_time', 'rain'): '891e5338994f4589',
@@ -92,7 +81,6 @@ def _texts(p):
     return out
 
 
-# --- 日本語は今までどおり（golden） -----------------------------------------------------
 
 
 @pytest.mark.parametrize("key", sorted(GOLDEN_PLAN, key=str))
@@ -101,18 +89,18 @@ def test_japanese_plan_is_byte_identical(key):
     w = {"fair": fair, "rain": rain}[wname]
     p = plan(state(day, **_COND[cond]), NOW, w(day))
     fresh = p.model_copy(deep=True)
-    p.weather.weather_code = None  # 天気アイコンの符号（2026-11-08 追加）は golden の外
+    p.weather.weather_code = None  # 天気アイコンの符号は golden の外
     assert p.edit_result is None and p.plan_state.edits == []
     assert p.plan_state.day.edit_area is None and p.plan_state.day.edit_protected is None
     assert not p.plan_state.day.lunch_packed and p.plan_state.day.lunch_search_extra == 0
-    # decisions（計画12で足した「どう組んだか」の文）は別のテストで見る。ここは既存の項目が不変であることを固定する
-    # Lock the flexible-day payload while omitting conversation-only fields.
+    # decisions（どう組んだかの文）は別のテストで見る。ここは既存の項目が不変であることを固定する
+    # 会話だけの項目を除いて、ゆとりのある日の payload を固定する
     assert _hash(p.model_dump_json(exclude={
         "proposal_no": True, "proposal_note": True, "undo_proposal_no": True,
         "edit_result": True, "addon_offer": True, "question_candidates": True, "decisions": True, "sunset": True, "departure": True, "return_leg": True, "travel_note": True, "plan_state": {"edits": True, "intake": True, "pending_date_choices": True, "peak_first": True, "avoid_previous": True, "previous_activities": True, "learned": True, "origin": True, "destination": True, "day": {"edit_area", "edit_protected", "lunch_packed", "lunch_skip", "lunch_search_extra", "addon", "include", "evening_until", "want_tags"}}, "first_ok": True, "slots": {"__all__": {"after_sunset"}},
         "question": {"lead": True, "candidate_id": True, "options": {"__all__": {"answer", "skip"}}},
     })) == GOLDEN_PLAN[key]
-    # Lock the projection with optional value outputs reset.
+    # 任意の価値の出力を初期化した射影を固定する
     old = p.model_copy(deep=True)
     old.theme = None
     for slot in old.slots:
@@ -122,7 +110,7 @@ def test_japanese_plan_is_byte_identical(key):
         "edit_result": True, "addon_offer": True, "question_candidates": True, "decisions": True, "sunset": True, "departure": True, "return_leg": True, "travel_note": True, "plan_state": {"edits": True, "intake": True, "pending_date_choices": True, "peak_first": True, "avoid_previous": True, "previous_activities": True, "learned": True, "origin": True, "destination": True, "day": {"edit_area", "edit_protected", "lunch_packed", "lunch_skip", "lunch_search_extra", "addon", "include", "evening_until", "want_tags"}}, "first_ok": True, "slots": {"__all__": {"after_sunset"}},
         "question": {"lead": True, "candidate_id": True, "options": {"__all__": {"answer", "skip"}}},
     })) == GOLDEN_PLAN_TASK2[key]
-    # Lock the projection that omits optional value fields too.
+    # 任意の価値の項目も除いた射影を固定する
     assert _hash(p.model_dump_json(exclude={
         "proposal_no": True, "proposal_note": True, "undo_proposal_no": True,
         "edit_result": True, "addon_offer": True, "question_candidates": True, "decisions": True, "sunset": True, "departure": True, "return_leg": True, "travel_note": True, "theme": True,
@@ -131,7 +119,7 @@ def test_japanese_plan_is_byte_identical(key):
         "question": {"max_choices": True, "lead": True, "candidate_id": True, "options": {"__all__": {"answer", "skip", "value_id"}}},
     })) == GOLDEN_PLAN_LEGACY[key]
     assert plan(state(day, **_COND[cond]), NOW, w(day), lang="ja") == fresh
-    # 計画52より前の本文とバイト単位で照合する（8件には重複した昼食文がない）。
+    # 子どもの体験の本文とバイト単位で照合する（8件には重複した昼食文がない）
     import json
     narratives = json.loads((Path(__file__).parent / 'fixtures/plan52_first_narratives.json').read_text())
     assert plan_answer_text(p) == narratives[f'{day}/{cond}/{wname}']
@@ -147,7 +135,6 @@ def test_japanese_caveats_are_unchanged():
     assert out == "\n---\n".join(render_caveats(required_caveats(q, "", E.OCT, D), lang="ja") for q in qs)
 
 
-# --- 英語 ----------------------------------------------------------------------
 
 
 def test_rule_text_english_and_fallback():
@@ -251,7 +238,6 @@ async def test_build_plan_passes_lang(monkeypatch):
     assert {e.activity_id: e.reason.text for e in p.excluded}["ACT-0205"].startswith("Entry to")
 
 
-# --- 答えに添える注意（caveats.py） ----------------------------------------------------
 
 
 def test_en_leads_table_is_gone():
@@ -295,7 +281,6 @@ def test_english_plan_keeps_required_notices(day):
         assert [s.activity_id for s in p.slots] == [s.activity_id for s in plan(st, NOW, fair(day)).slots]
 
 
-# --- コードが作る文（計画6 Task 3） --------------------------------------------------
 # 体験名・場所名・気象庁の天気の文はデータのまま（日本語）。それ以外の枠組みの文は英語
 
 
@@ -537,7 +522,7 @@ def test_chat_fallbacks_from_dictionary():
 
 
 
-# --- 修正1回目：判定が組み立てた理由も英語に（レビューの6例：10/24 × 3条件 × 晴れ・雨） ---
+# 判定が組み立てた理由も英語にする（10/24 × 3条件 × 晴れ・雨）
 
 OCT24 = Date(2026, 10, 24)
 
@@ -604,7 +589,7 @@ def test_closed_and_season_texts_have_english_versions():
     assert seen
 
 
-# --- 計画6 Task 4：天気の語の英訳・残っていた判定の文の key -----------------------------------
+# 天気の語の英訳と、残っていた判定の文の key
 
 from app.usecases.i18n import weather_text
 from app.usecases.planning.core import gates as G
@@ -695,7 +680,7 @@ def test_newly_keyed_reasons_round_trip_in_japanese_and_are_english():
             assert render.what_text(h) == h.what and render.do_text(h) == h.do and render.why_text(h) == h.why
             n = render.notice_of(h, ctx, a, "en")
             for s in (n.what, n.do, n.why):
-                for part in render.rule_text(h.rule, "en"):  # 規則の英訳の地名の注記「(秋田県)」は Task 1 の文
+                for part in render.rule_text(h.rule, "en"):  # 規則の英訳の地名の注記「(秋田県)」
                     s = (s or "").replace(part, "")
                 assert _no_ja(s), (rid, s)
     assert seen == KEYED_T4
@@ -739,7 +724,7 @@ def test_heat_danger_text_dictionary_matches_the_data():
         assert _t(f"heat.danger_{k}") == dt[k]
 
 
-# --- 最終レビュー I1：英語のプランに、引用符の外の日本語が残らない（設計書 §7.1） ---------------
+# 英語のプランに、引用符の外の日本語が残らない
 # 不変条件の格子（test_planning_invariants）の見本：12日 × 晴れ・雨 × 3条件。利用者に見せる文を全部集め、
 # 引用符の中（データの原文）とデータの名前（体験名・場所名）を除いて、日本語の字が残らないことを見る
 

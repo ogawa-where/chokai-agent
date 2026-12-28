@@ -1,4 +1,4 @@
-"""e2e5 の返事の文・同行者・否定・複数の頼み・画面まわりの修正（clean/fix13b）。LLM はフェイク（頼みの読み取りと返事の組み立てはコード）。"""
+"""プランの粗の修正の回帰：返事の文・同行者・否定・複数の頼み・画面まわり。LLM はフェイク（頼みの読み取りと返事の組み立てはコード）"""
 import pytest
 from chat_fakes import ScriptedChatModel, collect
 from edit8_support import NOW, base_plan, chat_plan, turn_of
@@ -36,7 +36,7 @@ async def _chat(text, lang='ja', args=None, shown=None, weather=None, prev='プ�
     return reply, plan
 
 
-# ---- H4: 何も変わらないのに「この先の案に反映します」と言わない ----
+# 何も変わらないのに「この先の案に反映します」と言わない
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('text,lang', [('人数を0人にして', 'ja'), ('出発地を月にして', 'ja')])
@@ -72,7 +72,7 @@ async def test_a_preference_that_really_changed_is_still_acknowledged_as_for_the
     assert unchanged_preference_text(shown, None, 'ja', remembered=True) == 'わかりました。この先の案に反映します。'
 
 
-# ---- H6: 同行者の知らせは条件で、好みではない ----
+# 同行者の知らせは条件で、好みではない
 
 @pytest.mark.parametrize('text,expected', [
     ('祖母（80歳）も一緒です', True), ('子どもが小学2年生です', True), ('ペットの犬も連れていきます', True), ('母が78歳です', True),
@@ -145,7 +145,7 @@ async def test_a_snapshot_of_a_no_plan_result_can_be_undone_when_a_plan_came_bef
     assert only.can_undo is False  # 戻る先が無い
 
 
-# ---- M1: 「温泉は入りたくない」は温泉の希望ではない ----
+# 「温泉は入りたくない」は温泉の希望ではない
 
 NEGATIONS = ['温泉は入りたくない', '温泉には入りたくないです', '温泉は行きたくない', '温泉は入れたくない', '温泉は気分じゃない', '温泉は結構です', '温泉は遠慮します',
              '温泉に興味がない', '温泉は入らない', '温泉は要らない', '温泉は避けたい', '温泉は抜きで', '温泉はNG', '温泉は無理', '温泉が苦手', '温泉は好きじゃない',
@@ -199,7 +199,7 @@ async def test_a_negated_kind_on_a_shown_plan_asks_whether_to_skip_it():
     assert any(c['id'] == 'avoid:onsen' for c in plan['chips'])  # 控えるかをボタンで確かめる（そのまま外さない・そのまま希望にしない）
 
 
-# ---- M3: 1 文の 2 つの頼みは両方やる（片方を黙って落とさない） ----
+# 1 文の 2 つの頼みは両方やる（片方を黙って落とさない）
 
 async def _edit(text, lang='ja'):
     from app.usecases.planning.read.edit_request import ops_from_text
@@ -259,7 +259,7 @@ def test_make_lunch_lighter_is_a_light_meal_request(text):
     assert topic(text, 'light_meal')
 
 
-# ---- M6: ボタンの選択肢を本文の箇条書きで二重に出さない ----
+# ボタンの選択肢を本文の箇条書きで二重に出さない
 
 def test_a_bulleted_copy_of_the_buttons_is_removed_from_the_text():
     from app.schemas.plan import PlanAction, Question, QuestionOption
@@ -274,7 +274,7 @@ def test_a_bulleted_copy_of_the_buttons_is_removed_from_the_text():
     assert drop_option_bullets(other, shown) == other
 
 
-# ---- M7: 英語の継ぎ目 ----
+# 英語の継ぎ目
 
 @pytest.mark.parametrize('question,expected', [
     ("Understood. I couldn't read the date or time in your message. Choose a suggested date or write it like 'tomorrow' or 'from 2 pm'.",
@@ -303,7 +303,7 @@ async def test_the_acknowledgement_of_an_interest_is_not_doubled_in_english():
     assert len(re.findall(r'— got it', text)) <= 1, text
 
 
-# ---- M8: 範囲外の出発地の返事に、前のターンの問いと文を残さない ----
+# 範囲外の出発地の返事に、前のターンの問いと文を残さない
 
 def test_a_refused_departure_place_does_not_keep_the_question_and_edit_reply_of_the_previous_turn():
     from app.schemas.plan import PlanAction, Question, QuestionOption
@@ -317,7 +317,7 @@ def test_a_refused_departure_place_does_not_keep_the_question_and_edit_reply_of_
     assert any(d.key == 'out_of_area_origin' for d in out.decisions)
 
 
-# ---- M9: プランが無いときの「プランを見せて」は、決まった文で（架空のプランを作らせない） ----
+# プランが無いときの「プランを見せて」は、決まった文で（架空のプランを作らせない）
 
 @pytest.mark.parametrize('lang,text', [('ja', 'プランを見せて'), ('ja', '今のプランを見せて'), ('en', 'Show me the plan'), ('en', 'show me my plan')])
 def test_show_me_the_plan_before_there_is_a_plan_says_there_is_none(lang, text):
@@ -341,7 +341,7 @@ async def test_show_me_the_plan_during_the_questions_says_so_and_keeps_asking():
     assert 'まだプランはできていません' in reply and '続けて、' in reply and '- ' not in reply
 
 
-# ---- M10: 「今のプランを見せて」に、プランに無い体験のカードを付けない ----
+# 「今のプランを見せて」に、プランに無い体験のカードを付けない
 
 def test_show_me_the_plan_gets_no_experience_card_for_a_place_named_in_the_summary():
     from app.usecases import answer_cards
@@ -354,7 +354,7 @@ def test_show_me_the_plan_gets_no_experience_card_for_a_place_named_in_the_summa
     assert answer_cards.turn_cards(turn_en, 'Yuza (Fukura / Maruike Pond): ...', shown, 'en', planned=False) == []
 
 
-# ---- M13: 「別の店にして」はお昼の別の店 ----
+# 「別の店にして」はお昼の別の店
 
 @pytest.mark.parametrize('text', ['別の店にして', '別のお店がいい', '他の店にして', 'Pick another restaurant'])
 @pytest.mark.asyncio
@@ -375,7 +375,7 @@ async def test_another_place_is_still_a_question_about_what_to_change():
     assert 'どの体験を替えますか' in reply
 
 
-# ---- chat_plan の再利用（edit8 の材料が使えること） ----
+# chat_plan の材料が使えること
 
 @pytest.mark.asyncio
 async def test_the_base_plan_still_reads_a_plain_edit():

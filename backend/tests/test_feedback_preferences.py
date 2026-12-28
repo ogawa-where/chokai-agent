@@ -355,11 +355,11 @@ def test_walking_criterion_is_on_foot_only():
     from test_planning_edit_engine import D
 
     from app.usecases.planning.run.preference_feedback import duration_text, kids_conflict, walk_reason
-    assert walk_reason(D.activities['ACT-0311']) is None      # oyster experience: farm_food, 120 min
-    assert walk_reason(D.activities['ACT-0604']) is None      # bicycle rental: cycling_drive
-    assert walk_reason(D.activities['ACT-0901']) == 'duration'  # nature_observation, L1, F2, 120 min
-    assert walk_reason(D.activities['ACT-0141']) == 'demanding'  # hiking_mountaineering, L4
-    assert kids_conflict(D.activities['ACT-0311'])            # kids keeps the old criterion
+    assert walk_reason(D.activities['ACT-0311']) is None  # 牡蠣の体験: farm_food・120分
+    assert walk_reason(D.activities['ACT-0604']) is None  # レンタサイクル: cycling_drive
+    assert walk_reason(D.activities['ACT-0901']) == 'duration'  # nature_observation・L1・F2・120分
+    assert walk_reason(D.activities['ACT-0141']) == 'demanding'  # hiking_mountaineering・L4
+    assert kids_conflict(D.activities['ACT-0311'])  # 子どもは古い基準のまま
     assert not kids_conflict(D.activities['ACT-0604'])
     assert [duration_text(m, True) for m in (60, 120, 90)] == ['1 hour', '2 hours', '90 minutes']
     assert [duration_text(m, False) for m in (120, 90)] == ['2時間', '90分']

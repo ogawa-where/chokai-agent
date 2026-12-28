@@ -89,7 +89,7 @@ def test_keeping_with_another_operation_is_still_an_edit_request(lang, text):
 
 @pytest.mark.parametrize('lang,text', [('en', "I don't need a guide"), ('ja', 'ガイドはいらないです'), ('en', 'no problem'), ('ja', '雨はいらないなあ')])
 def test_an_llm_remove_without_support_in_the_text_is_not_run(lang, text):
-    """文が直しの依頼と読めないとき、LLM が作った「外す」は実行しない（forced tool call が関係ない体験を外した、実機 2026-12-17）。"""
+    """文が直しの依頼と読めないとき、LLM が作った「外す」は実行しない（forced tool call が関係ない体験を外した）。"""
     from app.usecases.plan_edit_tool import supported_ops
     from app.usecases.planning.read.edit_request import PlanEditOp
     shown, weather = shown_plan(lang)
@@ -114,14 +114,14 @@ def test_an_llm_remove_is_kept_when_the_text_asks_for_a_removal(lang, text):
     ("I don't want to miss the hot spring", []), ("I don't want to skip the hot spring", []), ("I don't need a guide", []),
 ])
 def test_dont_want_is_not_a_like(text, expected):
-    """「I don't want to drive」を、運転が好きという好みにしない（実機 2026-12-17：More driving & cycling になった）。"""
+    """「I don't want to drive」を、運転が好きという好みにしない（More driving & cycling になった）。"""
     from app.usecases.planning.read.preference_mentions import explicit_interest_mentions
     assert explicit_interest_mentions(text, 'en') == expected
 
 
 @pytest.mark.parametrize('lang,text', [('ja', '温泉は要らない'), ('ja', '温泉はいらない'), ('ja', 'あぽん西浜はいらない'), ('en', 'no hot spring please'), ('en', "I don't want the hot spring")])
 def test_a_weak_removal_goes_to_the_edit_route_not_the_preference_route(lang, text):
-    """「温泉は要らない」は好みの経路（嫌いな種類にして組み直す）ではなく、その体験を外す直し（外した一覧に入り、戻せる）へ行く（実機 2026-12-17）。"""
+    """「温泉は要らない」は好みの経路（嫌いな種類にして組み直す）ではなく、その体験を外す直し（外した一覧に入り、戻せる）へ行く。"""
     from app.usecases.planning.run.plan_readers import normal_plan_readers
     shown, weather = shown_plan(lang)
     assert not normal_plan_readers(turn_for(shown, weather, text, lang))
@@ -137,6 +137,6 @@ def test_preference_statements_still_go_to_the_preference_route(lang, text):
 
 @pytest.mark.parametrize('text', ['温泉ってやめた方がいいかな', '温泉はやめたほうがいい？'])
 def test_a_suggestion_to_stop_is_not_a_like(text):
-    """「やめた方がいいかな」を、温泉を多めにする好みにしない（実機 2026-12-17：逆の意味になった）。"""
+    """「やめた方がいいかな」を、温泉を多めにする好みにしない（逆の意味にしない）。"""
     from app.usecases.planning.read.preference_mentions import explicit_interest_mentions
     assert ('onsen', 'like') not in explicit_interest_mentions(text, 'ja')

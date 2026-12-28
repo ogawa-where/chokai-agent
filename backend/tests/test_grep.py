@@ -1,4 +1,4 @@
-"""grep_knowledge（03編 §2.2）。モデルロード不要。"""
+"""grep_knowledge。モデルロード不要"""
 from __future__ import annotations
 
 import pytest
@@ -21,7 +21,7 @@ def test_grep_hits_harai_hutte(store):
     [("獅子が鼻湿原", "獅子ヶ鼻湿原"), ("丸池さま", "丸池様"), ("湯の台温泉鳥海山荘", "湯の台温泉 鳥海山荘")],
 )
 def test_grep_alias_expansion(store, alias, canon):
-    """別称は正式表記へ展開して検索する（R12: 0件か否かに関わらず常時）。正式表記が先頭。"""
+    """別称は正式表記へ展開して検索する（0件か否かに関わらず常時）。正式表記が先頭"""
     res = store.grep(alias)
     assert res.expanded_from == {"入力": alias, "展開": canon}
     assert res.total_matches > 0
@@ -29,11 +29,7 @@ def test_grep_alias_expansion(store, alias, canon):
 
 
 def test_grep_takinokoya_is_expanded_even_though_alias_exists(store):
-    """R12: 別称がコーパスに実在しても展開する（旧仕様は0件時のみで発火しなかった）。
-
-    「滝ノ小屋」は路線名「湯ノ台滝ノ小屋線」として実在するが、施設の本文は正式表記
-    「滝の小屋」で書かれている。正式表記のヒットを先に、原表記のヒットを後に返す。
-    """
+    """別称がコーパスに実在しても展開する。「滝ノ小屋」は路線名「湯ノ台滝ノ小屋線」として実在するが、施設の本文は正式表記「滝の小屋」で書かれているので、正式表記のヒットを先に、原表記のヒットを後に返す"""
     assert any("滝ノ小屋" in e.text for e in store._lines), "前提: 別称が実在する"
     res = store.grep("滝ノ小屋", max_matches=20)
     assert res.expanded_from == {"入力": "滝ノ小屋", "展開": "滝の小屋"}

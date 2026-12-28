@@ -1,4 +1,4 @@
-"""集計用の共通データ（設計書 2026-10-18 §3.2）。"""
+"""集計用の共通データ"""
 from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
@@ -13,7 +13,7 @@ def repos():
 
 
 async def seed(repos):
-    """3人の発話・操作・登録を作る（設計書 2026-10-18 §3.2）。"""
+    """3人の発話・操作・登録を作る"""
     a = await repos.create_user('EXPA0001', 'A', 'ja')
     conv = await repos.create_conversation(a.id, '旅')
     # 実の snapshot と同じ形：state は会話の分だけ（嗜好は split_state で外れる）、関心は payload の plan_state にある
