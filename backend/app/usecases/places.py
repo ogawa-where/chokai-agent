@@ -1,4 +1,4 @@
-"""Offline, normalized place search shared by route UI and chat resolution."""
+"""オフラインの正規化済み場所検索（route UI とチャットの場所解決で共有する）。"""
 import json
 import re
 import unicodedata
@@ -74,8 +74,8 @@ def search_places(q, limit=10, lang='ja', data=None):
             key = row['kind'].split('=')[-1]
             weight = 0 if key in {'townhall', 'university', 'station', 'community_centre', 'viewpoint', 'peak'} or row['kind'].startswith('tourism=') else 2 if key in {'clinic', 'fire_station', 'hamlet'} else 1
             matches.append(((quality, row['priority'], weight, len(row['label']), row['id']), row))
-    # Resolve cross-source duplicates before ranking: even an exact OSM label
-    # must yield to a nearby curated origin with a longer display name.
+    # 順位づけの前に、出典をまたぐ重複を解く：OSM の表示名が完全一致でも、
+    # 近くにある、より長い表示名の手持ちの出発点に譲る
     origins = [row for _, row in matches if row['priority'] == 0]
     result = []
     for _, row in sorted(matches, key=lambda item: item[0]):

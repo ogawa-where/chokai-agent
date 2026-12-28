@@ -1,7 +1,6 @@
-"""計画54：質問待ち・プラン無しのときに plan_day へ回すかの純粋な判定（状態は変えない・モデルは呼ばない）。
+"""質問待ち・プラン無しのときに plan_day へ回すかの純粋な判定（状態は変えない・モデルは呼ばない）。
 
-線の引き方（L3-EN-NAT-003：日付待ちのあと、質問・相づち・雑談がすべて plan_day に回り、定型の
-「日付を教えてください」が13回続いた）:
+線の引き方:
 - 質問待ち（need_*）では、発話がその問いへの答えらしいとき（pending_answer）か、プランの依頼・
   条件の変更（日付・時刻・人数・車・行き先）を含むときだけ plan_day に回す。疑問文・相づち・雑談は
   ふつうの経路（検索・scope_note・相づち）で答え、カードは表示のまま残す。
@@ -28,7 +27,7 @@ _QUESTION_JA = re.compile(
 _QUESTION_EN = re.compile(
     r"(?:^|[.!;,]\s*|\b(?:so|and|but|okay|ok|oh|hmm|well)\s*,?\s+)"
     r"(?:what|when|where|which|who|whose|why|how)\b"
-    # 計画58：助動詞は主語が続くときだけ問い（「... and do something I can only do here」は答え。英語の価値の答えが LLM に回り内部の文が漏れた）
+    # 助動詞は主語が続くときだけ問い（「... and do something I can only do here」は答え）
     r"|(?:^|[.!;,]\s*|\b(?:so|and|but|okay|ok|oh|hmm|well)\s*,?\s+)"
     r"(?:is|are|was|were|do|does|did|can|could|would|will|should|shall|may|isn't|aren't|don't|doesn't)\s+(?:i|you|we|they|he|she|it|there|this|that|these|those|the|a|an|my|your|our|any|anything|someone|somebody|people|kids|children)\b"
     r"|\bi wonder\b|\bwondering\b|\btell me\b|\bi'd like to know\b")
@@ -40,7 +39,7 @@ def question(text):
     return bool(_QUESTION_JA.search(t) or _QUESTION_EN.search(t))
 
 
-# 計画55：感想の「旅行が好き」ではなく、企画・相談の依頼を拾う。
+# 感想の「旅行が好き」ではなく、企画・相談の依頼を拾う
 _PLAN_REQUEST = re.compile(
     r'旅行を企画|企画して|計画して|旅行(?:の)?(?:企画|計画|相談|プラン)'
     r'|観光(?:したい|して|の相談)|案内して|遊びたい|回りたい|めぐりたい'
@@ -109,7 +108,7 @@ def plan_intent(text, today=date(2000, 1, 1)):
     if _TRIP_REFLECTION.fullmatch(t):
         return False
     if _NOT_GOING.search(t) and not (_STRONG_PLAN.search(t) or _PLAN_REQUEST.search(t)):
-        return False  # 「寒くて出かける気にならなかった」は相談ではない（L3-EN-NAT-004）
+        return False  # 「寒くて出かける気にならなかった」は相談ではない
     if re.search(r'いい(?:感じの)?(?:とこ|ところ).*ない|おすすめ(?:ある|は|ですか)|どこがいい|何がおすすめ|\b(?:any good spots|what do you recommend)\b', t) and not p_fact(text):
         return True
     if _PLAN_REQUEST.search(t) or _VAGUE_PLAN.search(t) or _PLAN_ONLY.fullmatch(t) or _DESTINATION_ONLY.fullmatch(t):
@@ -121,7 +120,7 @@ def plan_intent(text, today=date(2000, 1, 1)):
 
 
 def bare_affirmative(text):
-    """計画60：聞き返しへの肯定だけ（感謝・感想を混ぜた返事は除く）。"""
+    """聞き返しへの肯定だけ（感謝・感想を混ぜた返事は除く）。"""
     return bool(re.fullmatch(r'(?:はい|お願いします|そうです|それで|yes|please|sure)[。.!！]*', _text(text)))
 
 
@@ -208,7 +207,7 @@ def pending_answer(shown, text, lang='ja', today=date(2000, 1, 1), data=None):
                     or _ORIGIN_WORDS.search(text.strip()))
     if key in ('values', 'interest'):
         # 価値の問いには自由な願い（「とにかく休みたい」「のどかな時間を過ごしたい」）も答え。読めなければ
-        # 分類（value_answer）に回る。疑問・相づちでなければ答えとして読む（従来の pending_values_answer_guard）
+        # 分類（value_answer）に回る。疑問・相づちでなければ答えとして読む
         return True
     if key in ('experience', 'focus'):
         from app.usecases.planning.read.edit_parse import mentioned_activities
@@ -255,7 +254,7 @@ def pending_plan_allowed(shown, text, lang='ja', today=date(2000, 1, 1), data=No
 
 
 _MORE_JA = re.compile(r'^(?:(?:もう少し|もうちょっと)(?:他|ほか|別)?|他|ほか|別|それ以外|もっと|違う|ちがう)')
-# 計画61：「まだある？」「まだほかにありますか」は、あるかを尋ねる形だけ（「まだない」「まだいい」は拾わない）
+# 「まだある？」「まだほかにありますか」は、あるかを尋ねる形だけ（「まだない」「まだいい」は拾わない）
 _MORE_JA_STILL = re.compile(r'まだ(?:他|ほか|別)?(?:に|の)?(?:候補|体験)?(?:は|が|って)?(?:ある|あります|ありますか|あるの|ありそう|見せて(?:ください)?)')
 # 先頭の語のあとが、めくる依頼の語だけでできているときに限る（「もっとゆっくり」「他に行きたい場所」は答え）
 _MORE_JA_REST = re.compile(r'(?:に|の|は|が|を|で|も|か|って|ない|ありませ[んか]*|ある|あります|ありますか|ですか|でしょうか|候補|体験|場所|ところ|もの|見せ(?:て)?(?:ください)?|見たい|教え(?:て)?(?:ください)?|お願い(?:します)?|いい|ください|案|プラン)*')
@@ -269,7 +268,7 @@ _MORE_NOT = re.compile(r'日|時|人|歩|車|天気|雨|曜|\b(?:day|time|walk|c
 
 
 def more_experiences(text):
-    """計画58：札をめくる依頼だけ（「他にないですか？」「別のはありますか」「Are there any other options?」）。
+    """札をめくる依頼だけ（「他にないですか？」「別のはありますか」「Are there any other options?」）。
     条件の続き（「もっと歩きたい」「別の日」）は拾わない。名指しは呼び出し側で先に除く。"""
     word = _text(text).strip('。.!！?？ ')
     if not word or len(word) > 40 or _MORE_NOT.search(word):
@@ -279,7 +278,7 @@ def more_experiences(text):
                 or (not re.search(r"\b(?:not|don't|no)\b", word) and _MORE_EN.fullmatch(word)))
 
 
-# 計画61：カードの説明・おまかせはモデルへ渡す前に判定する。
+# カードの説明・おまかせはモデルへ渡す前に判定する
 def omakase_reply(text):
     t = _text(text).strip('。.!！?？ ')
     return bool(re.fullmatch(r"(?:いつでも|わからん|わかんない|未定|わからない|分からない|どれでもいい|なんでもいい|どっちでもいい|どれでも|なんでも|何でも|任せる|任せます|お任せ|おまかせ|おすすめで|決めて|特にない)(?:で|に|お願い|お願いします|お願いしたい|ください|します|して|です|いいです)*|(?:(?:start )?whenever|any day|i don't know|not sure|no idea|(?:anything|any|whatever|either) is fine|i'm fine with anything|no preference|anything|whatever|you decide|up to you|surprise me|(?:just )?recommend(?: something)?)(?:[,.]? please)?", t))
@@ -350,7 +349,7 @@ def clarification_payload(shown, text, lang, *, kind=None):
     q = payload.question
     help_key = q.key if kind == 'explain' and 'intake.help.' + q.key in _RULES else 'default' if kind == 'explain' else 'choose'
     lead = t('intake.help.' + help_key, lang)
-    # 聞き直しの返事は1文。おまかせがあるカードは「決めにくければ「おまかせ」で進めます。」だけ（計画62）
+    # 聞き直しの返事は1文。おまかせがあるカードは「決めにくければ「おまかせ」で進めます。」だけ
     if kind == 'choose' and any(o.skip or o.action.value == 'omakase' or o.action.chip_id == 'omakase' for o in q.options):
         lead = t('intake.help.omakase', lang)
     # 元の受け止めは繰り返さず、問いと選択肢を保つ。

@@ -1,4 +1,4 @@
-"""/plan（apply_plan_action）と元に戻す（usecases層。設計書 field-experiment-design §4.3・2026-10-20 計画11）。
+"""/plan（apply_plan_action）と元に戻す。
 
 合成した最新状態に操作（チップ・条件の変更・編集・undo）を適用して組み直し、snapshot（trigger="plan"／"undo"）と
 会話に残す 1 行（plan_note）・返信を書く。LLM・天気を待つ組み立てを先に済ませ、保存は最後に 1 つのトランザクションで行う。
@@ -70,7 +70,7 @@ logger = logging.getLogger(__name__)
 def plan_note_text(change_note: str | None, lang: str = "ja") -> str | None:
     """/plan 成功時に会話へ残す1行。変化の文が None・空白だけなら残さない（None）。フロントの表示と同じ文面。
 
-    lang は書く時の利用者の言語（保存した文は後で言語を切り替えても変わらない。設計書 field-experiment-design §7）。
+    lang は書く時の利用者の言語（保存した文は後で言語を切り替えても変わらない）。
     """
     note = (change_note or "").strip()
     return t("note.plan_updated", lang, note=note) if note else None
@@ -98,17 +98,17 @@ class PlanActionResult:
 def plan_action_trace(payload: PlanPayload, previous: PlanPayload | None,
                       action: PlanAction | None, answered: bool, *,
                       now: datetime | None = None) -> list[PlanTraceRow]:
-    """Mirror engine branches; selecting an experience does not score candidates again.
+    """エンジンの分岐に合わせる。体験の選択では候補を採点し直さない。
 
-    build_plan fetches weather on every call. Dated payloads also build a
-    PlanContext (season/sun windows); intake returns before Evaluator/assembly.
+    build_plan は呼ぶたびに天気を取る。日付つきの payload は PlanContext（季節・日の出入りの窓）も作る。
+    聞き取りは Evaluator・組み立ての前に返る。
     """
     keys = ["read"] if answered else []
     if payload.status == "need_experience" and payload.question and payload.question.options:
         keys.append("experience")
     if payload.date is not None and not (payload.question and payload.question.key == "values"):
         keys.append("weather")
-    # An existing completed plan may also be assembled for change comparisons.
+    # 完了済みのプランも、変更前後の比較のために組み立ててよい
     compared = (previous is not None and previous.status == "ok" and action is not None
                 and action.kind != "undo"
                 and not (action.kind == "chip" and (action.chip_id or "").startswith("time:")))
@@ -285,7 +285,7 @@ class _Built:
 
 async def _build_undo(repos: Repos, user_id: int, conversation_id: int, action: PlanAction, now: datetime,
                       settings: Settings | None, lang: str) -> _Built:
-    """元に戻す（§4.3）：1つ前のプランの state を undo 操作で組み直す。天気が変わっていればそれも1行に足す。"""
+    """元に戻す：1つ前のプランの state を undo 操作で組み直す。天気が変わっていればそれも1行に足す。"""
     latest = await repos.latest_snapshot(conversation_id)
     prev = await previous_state(repos, conversation_id)
     if latest is None or prev is None:
@@ -358,8 +358,8 @@ async def undo_in_chat(repos: Repos, prep: TurnPrep, now: datetime, settings: Se
 def _now_chip(action: PlanAction, now: datetime) -> PlanAction:
     """「今から」（TIME_NOW_CHIP）を今の時刻（JST）の time:<分> に置き換える。
 
-    計画エンジンは純粋なので、時刻を知るここで直す。計画36：問いの文（「今（12時40分ごろ）」）・プランの出発と同じく
-    10分単位に切り上げる（返答が「12時34分から」と食い違った）。
+    計画エンジンは純粋なので、時刻を知るここで直す。問いの文（「今（12時40分ごろ）」）・プランの出発と同じく
+    10分単位に切り上げる（返答が「12時34分から」と食い違うのを防ぐ）。
     """
     j = now.astimezone(JST)
     m = j.hour * 60 + j.minute + (1 if j.second or j.microsecond else 0)
@@ -371,7 +371,7 @@ async def _initial_state(repos: Repos, user: UserRow, conv_id: int, previous_pay
                          settings: Settings | None, lang: str, data: PlanningData) -> PlanState:
     """操作を適用する前の状態：合成した最新状態に、最初の質問の目印・出発点・地域を入れる。"""
     state, _ = await current_state(repos, user.id, conv_id)
-    # 設計書 2026-10-20 計画11：set_conditions も1回で組み直し、成功後だけ保存する。
+    # set_conditions も1回で組み直し、成功後だけ保存する。
     state = state or PlanState()
     if previous_payload is None and (settings or get_settings()).intake_questions:
         state.intake = True
@@ -379,7 +379,7 @@ async def _initial_state(repos: Repos, user: UserRow, conv_id: int, previous_pay
         if (settings or get_settings()).intake_agent_questions and 'agentq' not in state.asked:
             state.asked.append('agentq')
         if (settings or get_settings()).intake_voi and "voi" not in state.asked:
-            state.asked.append("voi")  # Flow marker, like intake_done.
+            state.asked.append("voi")  # 聞き取りの済んだ印（intake_done と同じ）
     device_origin(state, here, lang)
     if start_plan and action and action.areas:
         if any(area not in data.areas for area in action.areas):
@@ -506,7 +506,7 @@ class _Turn:
 
 
 def _request_message(turn: _Turn, data: PlanningData) -> tuple[str | None, Sequence[ConditionItem | PlanAction]]:
-    """条件の変更（set_conditions など）を、依頼として会話に残す文と、その項目。計画59：地図・現在地の変更も残す。"""
+    """条件の変更（set_conditions など）を、依頼として会話に残す文と、その項目。地図・現在地の変更も残す。"""
     action, previous_payload = turn.action, turn.previous_payload
     if not turn.answer and previous_payload is not None and action and (
             action.kind == "set_conditions" or (action.kind == "set_condition" and action.key in SHEET_KEYS
@@ -627,14 +627,14 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
 
     他人の会話なら ConversationNotFound。操作が不正なら ActionError（何も保存しない）。
     action.kind == "undo" は1つ前の snapshot の state から組み直し、trigger="undo"・undo_of=戻す前の最新で
-    書く（§4.3）。戻せる行が無ければ ActionError（「戻せるプランがありません」。何も保存しない）。
+    書く。戻せる行が無ければ ActionError（「戻せるプランがありません」。何も保存しない）。
     それ以外で chip_id が「今から」（TIME_NOW_CHIP）なら、今の時刻（JST）の time:<分> に置き換えてから組み直す。
 
     前半（組み立て）は LLM・天気を待つので保存しない。後半は snapshot・嗜好・会話の行・返信・touch を 1 つの
     トランザクションで書く（途中で失敗したら、どれも残さない）。
     """
     # 同じ利用者の /plan は順番に通す。最新の snapshot と嗜好を読んでから書くまでに別の /plan が割り込むと、
-    # 片方の変更が上書きで消える・undo が 2 つ戻らない（監査 B4。嗜好は利用者単位なので、会話をまたぐ場合も）。
+    # 片方の変更が上書きで消える・undo が 2 つ戻らない（嗜好は利用者単位なので、会話をまたぐ場合も）。
     # /chat は生成の間は持たない（数十秒の LLM の応答の間 /plan を止めない。画面は /chat の応答中の /plan を止めている）。
     # /chat も前提を読む準備の間だけ同じ鍵を取る（生成中の確認を通った /plan の保存と、/chat の前提の読みが入れ違わない）。単一プロセス前提
     async with user_state_lock(user.id):
@@ -642,7 +642,7 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
 
 
 def _check_visit_dates(action: PlanAction | None, now: datetime, lang: str) -> None:
-    """visit_date に ISO の日付が来たら、今日から前後 1 年の範囲だけ受ける（範囲の外は ActionError。監査 B9）。"""
+    """visit_date に ISO の日付が来たら、今日から前後 1 年の範囲だけ受ける（範囲の外は ActionError）。"""
     if action is None:
         return
     pairs = [(action.key, action.value)] if action.kind == "set_condition" else [(i.key, i.value) for i in action.items or []]
