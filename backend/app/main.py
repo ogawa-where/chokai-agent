@@ -1,4 +1,4 @@
-"""FastAPI アプリ本体（04編 §1）。起動時にインデックスをロードし、/health・/chat・/plan・/auth・/conversations・/plans/saved を公開する。"""
+"""FastAPI アプリ本体。起動時にインデックスをロードし、/health・/chat・/plan・/auth・/conversations・/plans/saved を公開する。"""
 from __future__ import annotations
 
 import asyncio

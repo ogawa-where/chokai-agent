@@ -1,8 +1,8 @@
-/** Extract display-only citations; the original answer remains untouched. */
+/** 表示用の出典だけを取り出す。元の回答は変えない */
 export function splitInlineSources(text: string): { body: string; sources: string[] } {
   const sources: string[] = [];
   const code: string[] = [];
-  // Protect fenced blocks (including partial streams) and matching backtick spans.
+  // コードブロック（途中のストリームも）とバッククォートの範囲は触らない
   const protectedText = text.replace(
     /(^[ \t]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^[ \t]*\2[^\S\n]*(?:\n|$)|(?![\s\S])))|(`+)([^`]|(?!\3)`)*?\3/gm,
     (value) => `\uE000${code.push(value) - 1}\uE000`,
@@ -15,13 +15,13 @@ export function splitInlineSources(text: string): { body: string; sources: strin
       if (label && !sources.includes(label)) sources.push(label);
     }
   };
-  // One combined pass preserves first-seen order across both citation forms.
-  // Inline headings may contain one nested pair of Japanese or ASCII parentheses.
+  // 2 つの書式を 1 回で走査し、出てきた順を保つ
+  // 題の中に全角・半角の括弧が 1 組だけ入れ子になってよい
   const pattern = /^[ \t]*(?:[-+*][ \t]+)?(?:\*\*)?(?:出典|sources?)(?:\*\*)?[:：](?:\*\*)?[ \t]*([^\n]*)(?:\n|$)|[（(]\s*(?:\*\*)?(?:出典|sources?)(?:\*\*)?[:：](?:\*\*)?\s*((?:[^（）()\uE000]|（[^（）\uE000]*）|\([^()\uE000]*\))*)(?:[）)]|$)/gim;
   let changed = false;
   let body = protectedText.replace(pattern, (match, line: string | undefined, inline: string | undefined) => {
     changed = true;
-    // Unclosed citation tails are hidden but not listed until complete.
+    // 閉じていない出典の末尾は、隠すが、完成するまで一覧には出さない
     if (line !== undefined) collect(line);
     else if (/[）)]$/.test(match)) collect(inline ?? "");
     return "";

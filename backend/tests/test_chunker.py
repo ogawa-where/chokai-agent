@@ -13,7 +13,7 @@ def test_corpus_is_01_to_12_and_15(store):
 
 
 def test_chunk_count_matches_baseline(store):
-    """チャンク数がコーパスの変更なしに変わっていないこと（チャンカーの退行検知）。ナレッジを編集したら実測値に更新する"""
+    """チャンク数がコーパスの変更なしに変わっていないこと（チャンカーの退行検知）。ナレッジを編集したら現在の値に更新する"""
     assert len(store.chunks) == 1574
     mean = sum(len(c.text) for c in store.chunks) / len(store.chunks)
     assert 600 < mean < 660

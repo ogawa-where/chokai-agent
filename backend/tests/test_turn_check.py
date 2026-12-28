@@ -587,7 +587,7 @@ def test_e2e_runner_uses_the_replaced_answer():
 
 
 def test_out_of_scope_place_hint_without_the_name_is_dropped(groups):
-    """実測: 所在地の文を落としても「湯沢市の観光協会へ」が残った。根拠に無い市町村名の文も落とす。"""
+    """例: 所在地の文を落としても「湯沢市の観光協会へ」が残った。根拠に無い市町村名の文も落とす。"""
     s = TurnSources(tool_texts=['{"hits": [{"chunk_text": "遊佐町・にかほ市の宿泊施設"}]}'],
                     user_text="銀山温泉の旅館の空室を教えて")
     text = ("銀山温泉は鳥海国定公園のナレッジの対象外です。"
@@ -601,7 +601,7 @@ def test_out_of_scope_place_hint_without_the_name_is_dropped(groups):
 
 
 def test_out_of_scope_prefecture_guess_is_dropped(groups):
-    """実測:「岩木山は青森県・秋田県にまたがる山なので、…一次情報でご確認ください」。"""
+    """例:「岩木山は青森県・秋田県にまたがる山なので、…一次情報でご確認ください」。"""
     s = TurnSources(tool_texts=['{"hits": [{"chunk_text": "鳥海山は秋田県と山形県にまたがる"}]}'], user_text=IWAKI)
     text = ("岩木山は本ナレッジの対象外です。"
             "岩木山は青森県・秋田県にまたがる山なので、青森県の観光協会などの一次情報でご確認ください。")
@@ -612,7 +612,7 @@ def test_out_of_scope_prefecture_guess_is_dropped(groups):
 
 
 def test_park_side_place_names_are_not_speculation(groups):
-    """実測: 「ナレッジは鳥海国定公園（…酒田市・にかほ市…）に限られ、岩木山は確認できませんでした」を落とした。"""
+    """例: 「ナレッジは鳥海国定公園（…酒田市・にかほ市…）に限られ、岩木山は確認できませんでした」を落とした。"""
     s = TurnSources(tool_texts=['{"hits": [{"chunk_text": "酒田市・にかほ市・遊佐町"}]}'], user_text=IWAKI)
     text = ("岩木山はナレッジの対象外です。手元の資料は鳥海国定公園（遊佐町・酒田市・にかほ市周辺）の案内に"
             "限られており、岩木山の登山ルートは確認できませんでした。")
@@ -694,7 +694,7 @@ async def test_repair_drops_only_the_relation_phrase(data, groups):
                      "遊歩道の途中にはありません。")
 
 
-# 実測: 本文（主題と目印が同じ行の隣り合う2文に分かれている）
+# 本文（主題と目印が同じ行の隣り合う2文に分かれている）
 AGARIKO_TEXT = json.dumps({"hits": [
     {"doc": "15_獅子ヶ鼻湿原フィールドガイド.md",
      "heading_path": ["5. 見どころの解説", "5.5 あがりこ大王と「あがりこ」の森（指定地外）"],

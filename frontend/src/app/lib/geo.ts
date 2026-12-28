@@ -27,7 +27,7 @@ export async function originHereAction(): Promise<PlanAction> {
   return point ? { kind: "set_condition", key: "origin", value: `here:${point.lat.toFixed(2)},${point.lon.toFixed(2)}` }
     : { kind: "chip", chip_id: "origin:here_unavailable" };
 }
-/** Permission queries and location lookups share a three second budget; never prompt. */
+/** 許可の確認と現在地の取得は合わせて 3 秒まで。許可のダイアログは出さない */
 export async function deviceHere(): Promise<{ here?: LatLon }> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {

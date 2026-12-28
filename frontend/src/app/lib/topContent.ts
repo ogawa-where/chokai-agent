@@ -1,4 +1,4 @@
-// AI-generated watercolor illustration for the app start screen.
+// 開始画面の水彩の挿絵（AI で生成）
 export const topIllustration = {
   src: "/images/top/hero-watercolor-1600.webp",
   width: 1600,

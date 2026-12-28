@@ -1,4 +1,4 @@
-"""ナレッジ検索ツールの入出力スキーマ（docs/03_tools_and_eval.md §2）。
+"""ナレッジ検索ツールの入出力スキーマ。
 
 依存の終点。全層から参照可、この層は何も import しない（R11）。
 """
@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 
 class SearchHit(BaseModel):
-    """search_knowledge の1ヒット（03編 §2.1）。"""
+    """search_knowledge の1ヒット。"""
 
     doc: str = Field(description="編のファイル名（例: 06_水環境と湧水.md）")
     heading_path: list[str] = Field(
@@ -25,7 +25,7 @@ class SearchHit(BaseModel):
 
 
 class SearchResult(BaseModel):
-    """search_knowledge の戻り値（03編 §2.1）。"""
+    """search_knowledge の戻り値。"""
 
     hits: list[SearchHit] = Field(default_factory=list)
     no_hit: bool = Field(default=False, description="全ヒットが閾値未満なら true（hits は空）")
@@ -46,7 +46,7 @@ class SearchResult(BaseModel):
 
 
 class GrepMatch(BaseModel):
-    """grep_knowledge の1マッチ（03編 §2.2）。"""
+    """grep_knowledge の1マッチ。"""
 
     doc: str
     heading_path: list[str] = Field(default_factory=list)
@@ -56,7 +56,7 @@ class GrepMatch(BaseModel):
 
 
 class GrepResult(BaseModel):
-    """grep_knowledge の戻り値（03編 §2.2）。"""
+    """grep_knowledge の戻り値。"""
 
     matches: list[GrepMatch] = Field(default_factory=list)
     total_matches: int = Field(default=0, description="全編でのマッチ行数（max_matches で切る前）")

@@ -30,7 +30,7 @@ export function BottomSheet({
     const previous = document.activeElement as HTMLElement | null;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    ref.current?.focus({ preventScroll: true }); // 開いたときに後ろの会話を動かさない（実機：会話が先頭へ飛んだ）
+    ref.current?.focus({ preventScroll: true }); // 開いたときに後ろの会話を動かさない
     const isTop = () => Array.from(document.querySelectorAll('[role="dialog"][aria-modal="true"]')).at(-1) === ref.current;
     const key = (event: KeyboardEvent) => {
       if (!isTop()) return;
