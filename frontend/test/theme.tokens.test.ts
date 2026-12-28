@@ -7,7 +7,7 @@ const SRC = path.resolve(__dirname, "../src");
 const THEME_CSS = path.join(SRC, "styles/theme.css");
 const FONTS_CSS = path.join(SRC, "../index.html");
 
-/** 計画21「やわらかい対話」の全指定値。 */
+/** 「やわらかい対話」の全指定値。 */
 const FOREST_TOKENS: Record<string, string> = {
   "--background": "#FAF9F6",
   "--surface-soft": "#F2F0EB",

@@ -25,7 +25,7 @@ import {
 } from "../src/app/lib/chat-stream";
 import { planUpdateNote, slotFreeNote, type PlanPayload } from "../src/app/lib/plan";
 
-// 読み込み中は composer が押せない（計画2 Task 4）。描画の直後に打つテストのため、
+// 読み込み中は composer が押せない。描画の直後に打つテストのため、
 // 「会話なし」をその場で（同期で）返す thenable にする。Promise だと解決が次の tick になる。
 const noConversationNow = () =>
   ({ then: (ok: (v: null) => unknown) => ok(null) }) as unknown as Promise<null>;
@@ -161,7 +161,6 @@ async function send(onSend: ReturnType<typeof sendWith>, text = "今度の日曜
   await screen.findByTestId("chat-message-assistant", {}, { timeout: 3000 });
 }
 
-// ---------------------------------------------------------------------------
 
 describe("短い枠の注記", () => {
   it("カードに「この枠は短めです（自由時間 約◯時間）」を出す（その枠のカードだけ）", () => {
@@ -306,9 +305,7 @@ describe("プランの後の表示", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // answer_replace
-// ---------------------------------------------------------------------------
 
 function eventStream(chunks: string[]): Response {
   const encoder = new TextEncoder();

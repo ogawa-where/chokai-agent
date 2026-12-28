@@ -41,7 +41,7 @@ export function ChatHeader({ desktop, menuRef, drawerOpen, onOpenDrawer, convers
             {t("chat.show_plan")}
           </button>
         )}
-        {/* 右端に ID のボタン。押すと名前・ID・「ログアウト」のメニュー（spec §3.3）。 */}
+        {/* 右端に ID のボタン。押すと名前・ID・「ログアウト」のメニュー。 */}
         {user && (
           <UserMenu
             user={user}

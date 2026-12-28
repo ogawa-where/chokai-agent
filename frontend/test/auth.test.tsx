@@ -1,5 +1,5 @@
 import { getChatSend } from "./helpers/chat";
-// 認証クライアントと登録・ログイン画面のテスト（spec docs/design/field-experiment-design.md §3.1）。
+// 認証クライアントと登録・ログイン画面のテスト。
 // fetch は chat-stream.test.ts と同じく vi.stubGlobal で差し替え、呼んだ回数・送った中身・
 // 画面に出た文言を確かめる。
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -374,7 +374,7 @@ describe("App: チャットのログイン連携とログアウト（計画2 Tas
     );
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
-    // 名前・ID・「ログアウト」は ID のボタンのメニューの中（計画3 Task 3）。
+    // 名前・ID・「ログアウト」は ID のボタンのメニューの中。
     fireEvent.click(await screen.findByTestId("chat-user-menu"));
     const userBox = await screen.findByTestId("chat-user");
     expect(userBox).toHaveTextContent("はるか");

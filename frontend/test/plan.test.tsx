@@ -1,5 +1,5 @@
 import { getChatInput, getChatSend } from "./helpers/chat";
-// 1日プランの画面（docs/21 §8・D4）のテスト。
+// 1日プランの画面のテスト。
 // 器: backend の計画エンジンで作った本物の応答（test/fixtures/plan_*.json）。
 // Leaflet は jsdom で動かないので、地図は呼び出しを記録するだけの偽物に差し替える。
 import { openConditionRow } from "./helpers/conditions";
@@ -30,7 +30,7 @@ import {
   type PlanPayload,
 } from "../src/app/lib/plan";
 
-// 読み込み中は composer が押せない（計画2 Task 4）。描画の直後に打つテストのため、
+// 読み込み中は composer が押せない。描画の直後に打つテストのため、
 // 「会話なし」をその場で（同期で）返す thenable にする。Promise だと解決が次の tick になる。
 const noConversationNow = () =>
   ({ then: (ok: (v: null) => unknown) => ok(null) }) as unknown as Promise<null>;
@@ -196,7 +196,6 @@ function controls(plan: PlanPayload, over: Partial<PlanControls> = {}): PlanCont
   };
 }
 
-// ---------------------------------------------------------------------------
 
 describe("SSE の plan イベントと /plan", () => {
   function eventStream(chunks: string[]): Response {
@@ -316,7 +315,7 @@ describe("PlanPanel（パソコン）", () => {
       "10月18日（日）",
     );
     expect(within(panel).getByText("エリア：遊佐（吹浦・丸池様）")).toBeInTheDocument();
-    // 設計書 2026-10-20 計画11：条件と詳細は行程から移す。
+    // 条件と詳細は行程から移す。
     expect(screen.queryByTestId("plan-assumptions")).toBeNull();
     expect(screen.getByTestId("plan-weather")).toHaveTextContent("10%");
     expect(screen.getByTestId("plan-weather")).toHaveAttribute("aria-label", "晴れ・降水確率10%");
@@ -341,7 +340,7 @@ describe("PlanPanel（パソコン）", () => {
         .getAllByTestId("plan-slot-card")
         .map((c) => c.getAttribute("data-no")),
     ).toEqual(["3", "4"]);
-    // 設計書 2026-10-20 計画11：公式・地図リンクは詳細へ移る。
+    // 公式・地図リンクは詳細へ移る。
     fireEvent.click(within(cards[0]!).getByRole("button"));
     fireEvent.click(screen.getByRole("button", { name: "詳しく見る" }));
     expect(within(screen.getByRole("dialog")).getByRole("link", { name: /Google マップで開く/ }))
@@ -593,8 +592,8 @@ describe("会話の画面とプラン", () => {
     expect(screen.getByTestId("chat-plan-notes")).toHaveTextContent(
       "行く日を教えてください",
     );
-    // 計画13：聞き返しには会話内にフォームを出す。
-    fireEvent.click(screen.getByRole("button", { name: "明日（10/12）" }));  // サーバの候補の名前（計画13の直し：期間の候補を優先）
+    // 聞き返しには会話内にフォームを出す。
+    fireEvent.click(screen.getByRole("button", { name: "明日（10/12）" }));  // サーバの候補の名前（期間の候補を優先）
     fireEvent.click(screen.getByRole("button", { name: "決定" }));
     expect(postPlanMock).toHaveBeenCalledWith(CONV_ID, {
       kind: "set_condition", key: "visit_date", value: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
@@ -739,7 +738,7 @@ describe("会話の画面とプラン", () => {
     expect(within(overlay).getAllByTestId("plan-slot-card")[1]).toHaveClass("is-active");
     expect(screen.getByRole("dialog", { name: OK.slots[1]!.title })).toBeInTheDocument();
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
-    // 設計書 2026-10-20 計画11：詳細を閉じても行程は開いたまま、カードへフォーカスを戻す。
+    // 詳細を閉じても行程は開いたまま、カードへフォーカスを戻す。
     const activity = within(within(overlay).getAllByTestId("plan-slot-card")[0]!).getByRole("button");
     activity.focus();
     fireEvent.click(activity);

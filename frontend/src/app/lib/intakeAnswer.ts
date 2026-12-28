@@ -1,3 +1,4 @@
+// 日付・時刻の選択を、会話に出す答えの文にする
 import type { Lang } from "./i18n";
 
 export function dateAnswer(value: string, lang: Lang): string {

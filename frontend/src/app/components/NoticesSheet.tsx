@@ -1,3 +1,4 @@
+// 「当日の注意」の一覧シート
 import { t, useLang } from "../lib/i18n";
 import { sheetDayChecks, type Notice, type PlanPayload } from "../lib/plan";
 import { NoticeItem } from "./ActivitySheet";
@@ -6,7 +7,7 @@ const circled = (n: number) => (n <= 0 ? "" : ("①②③④⑤⑥⑦⑧⑨"[n -
 function DayChecks({ items }: { items: Notice[] }) {
   if (items.length === 0) return null;
   return (
-    // シートの見出しが「当日の注意」なので、中で畳む段は作らない（研究者 2026-11-08）
+    // シートの見出しが「当日の注意」なので、中で畳む段は作らない
     <div data-testid="plan-day-checks">
       <ul className="flex flex-col gap-1.5">
         {items.map((n) => (

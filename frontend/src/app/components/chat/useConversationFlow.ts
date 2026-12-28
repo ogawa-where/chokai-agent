@@ -23,7 +23,7 @@ export function useConversationFlow({ session, planner, anchor, io, busy, resetF
   const { loadState, selectedIdRef, reconcileRef, mountedRef } = session;
   const { setMessages, setConversationId, setConversationTitle, setLoadState, setLoadEpoch, setRefreshKey } = session;
 
-  // 別の日の相談は新しい会話で（設計書 field-experiment-design §5.3）。会話を作って切り替え、発話とプランを消す
+  // 別の日の相談は新しい会話で。会話を作って切り替え、発話とプランを消す
   const startNewConversation = async () => {
     if (busy || loadState === "loading") return;
     closeDrawer();

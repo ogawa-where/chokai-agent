@@ -1,3 +1,4 @@
+// 体験の詳細シート（注意・外す理由・リンク）と、その部品
 import { activityImage, useImageManifest } from "../lib/images";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
@@ -11,7 +12,7 @@ import {
   type Slot,
 } from "../lib/plan";
 import { BottomSheet } from "./BottomSheet";
-// 設計書 2026-10-20 計画11：既存の安全情報と外す理由を詳細シートに保つ。
+// 既存の安全情報と外す理由を詳細シートに保つ。
 export function ExtLink({ link, className }: { link: Link; className?: string }) {
   return (
     <a
@@ -118,7 +119,7 @@ function ActivityDetails({
   }, [removing]);
 
   const meta = [
-    // 答えの場所カード（計画83）から開くときは時刻が無い
+    // 答えの場所カードから開くときは時刻が無い
     slot.start ? t("plan.range", { a: slot.start, b: slot.end }) : null,
     slot.duration_label,
     slot.interest_label,
@@ -294,7 +295,7 @@ export function ActivitySheet({
   slot: Slot;
   busy?: boolean;
   readOnly?: boolean;
-  /** 詳細の前に置く短い説明（答えの場所カードから開くとき。計画83）。 */
+  /** 詳細の前に置く短い説明（答えの場所カードから開くとき）。 */
   lead?: ReactNode;
   onAction: (action: PlanAction) => void;
   onClose: () => void;

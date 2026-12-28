@@ -1,6 +1,5 @@
-// SSE クライアントの単体テスト（oc2026 test/lib.api-stream.test.ts の改修流用）。
-// チャンク跨ぎ・JSON 途中分割・error の reject という「SSE で一番間違えやすい所」を
-// そのまま引き継ぎ、イベント体系を 04編 §2.2（event: 行 + data: JSON）へ差し替えた。
+// SSE クライアントの単体テスト
+// チャンク跨ぎ・JSON 途中分割・error の reject という「SSE で一番間違えやすい所」を固定する
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "../src/app/lib/api";
@@ -75,7 +74,7 @@ describe("sendChatStream", () => {
     const start = onToolStart.mock.calls[0]![0] as ToolStartPayload;
     expect(start).toMatchObject({ id: "run-1", tool: "search_knowledge", queries: ["丸池様"] });
     const end = onToolEnd.mock.calls[0]![0] as ToolEndPayload;
-    // start/end の対応付けは id（= astream_events の run_id。04編 §4.5-2）で行う。
+    // start/end の対応付けは id（= astream_events の run_id）で行う。
     expect(end.id).toBe(start.id);
     expect(end).toMatchObject({ hit_count: 5, no_hit: false });
     expect(done).toMatchObject({ finish_reason: "stop", tool_calls: 1 });
@@ -210,7 +209,7 @@ describe("sendChatStream", () => {
     const init = fetchMock.mock.calls[0]![1] as RequestInit;
     expect(init.method).toBe("POST");
     expect(init.credentials).toBe("include");
-    // 履歴・plan_state はサーバが会話から組み立てる（spec §4）。
+    // 履歴・plan_state はサーバが会話から組み立てる。
     expect(JSON.parse(String(init.body))).toEqual({ conversation_id: 7, message: USER, client_turn_id: expect.any(String) });
     expect((init.headers as Record<string, string>).accept).toBe("text/event-stream");
   });

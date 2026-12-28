@@ -90,7 +90,7 @@ it("近接する別座標の2へ、分離する縮尺まで寄せる", () => {
 });
 
 
-// 2026-11-06 B5：見た目30pxのまま、触れる範囲を44pxにする。重ねた札は中心の真ん中で当たりを分ける。
+// 見た目30pxのまま、触れる範囲を44pxにする。重ねた札は中心の真ん中で当たりを分ける。
 it("番号ピンの当たり判定を44px四方に広げ、重ねた札では隣との境で分ける", () => {
   const css = readFileSync(path.resolve(__dirname, "../../styles/plan.css"), "utf8");
   expect(css).toMatch(/\.plan-pin-number::before \{[^}]*inset: -9px/);
@@ -101,7 +101,7 @@ it("番号ピンの当たり判定を44px四方に広げ、重ねた札では隣
   expect(css).toMatch(/--pin-size: 30px/);
 });
 
-// 2026-11-06 B9：まとめた札は番号ごとに Tab で止まり、Enter/Space で選べる。作り直してもフォーカスが残る。
+// まとめた札は番号ごとに Tab で止まり、Enter/Space で選べる。作り直してもフォーカスが残る。
 it("まとめた札は番号ごとに操作でき、縮尺の変更でフォーカスが同じ番号に残る", () => {
   let scale = 1;
   const original = L.Map.prototype.latLngToContainerPoint;
@@ -134,7 +134,7 @@ it("まとめた札は番号ごとに操作でき、縮尺の変更でフォー�
   expect((document.activeElement as HTMLElement).dataset.no).toBe("2");
 });
 
-// 2026-11-06 B4：背景（国土地理院の代替も）が読めないとき、一覧は使えると伝えて再試行できる。
+// 背景（国土地理院の代替も）が読めないとき、一覧は使えると伝えて再試行できる。
 it("代替の地図タイルも読めないとき、案内と「もう一度」を出す", () => {
   vi.useFakeTimers();
   try {
@@ -164,7 +164,7 @@ it("代替の地図タイルも読めないとき、案内と「もう一度」�
   }
 });
 
-// 2026-11-06 B3：遠い出発地が表示範囲から外れたら、全体を表示する操作を出す。
+// 遠い出発地が表示範囲から外れたら、全体を表示する操作を出す。
 it("出発地が範囲から外れているとき「出発地を含めて全体を表示」で全体に合わせ、押したら消す", () => {
   vi.spyOn(L.Map.prototype, "getBoundsZoom").mockReturnValue(6);
   const fit = vi.spyOn(L.Map.prototype, "fitBounds");

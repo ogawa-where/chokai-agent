@@ -1,9 +1,10 @@
+// 1ターンのツール実行トレースの型と、表示用の補助
 import type { ToolEndPayload, ToolStartPayload } from "./chat-stream";
 import type { Decision, PlanAction } from "./plan";
 
 export interface ToolTraceEntry extends ToolStartPayload {
   status: "running" | "done";
-  /** tool_end の要約（04編 §4.5-3）。running のあいだは未定義。 */
+  /** tool_end の要約。running のあいだは未定義。 */
   result?: ToolEndPayload;
   decisions?: Decision[];
   planKey?: string;

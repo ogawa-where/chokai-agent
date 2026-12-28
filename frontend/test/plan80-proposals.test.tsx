@@ -41,7 +41,7 @@ it("復元した各返答の案を残し、切り替えと過去の案の登録�
   await waitFor(() => expect(screen.getAllByTestId("plan-summary")).toHaveLength(2));
   fireEvent.click(screen.getAllByTestId("plan-summary-open")[0]!);
   const nav = await screen.findByTestId("proposal-navigation");
-  // 計画89：見出しの右に小さく「案1 ‹ › 比べる 最新へ」（丸いボタンは使わない）
+  // 見出しの右に小さく「案1 ‹ › 比べる 最新へ」（丸いボタンは使わない）
   expect(nav.closest('[data-testid="plan-sheet-header"]')).not.toBeNull();
   expect(within(nav).getByText("案1")).toBeInTheDocument();
   expect(within(nav).getByRole("button", { name: "比べる" })).toHaveClass("plan-text-button");
@@ -101,7 +101,7 @@ it("会話で次の案を受け取っても前のカードを上書きしない"
   expect(cards[1]).toHaveTextContent("案2 — 車なし");
 });
 
-// 2026-11-06 B7：案の一覧の取得に失敗したら、黙って「比べる」を消さず、1行と「もう一度」を出す。
+// 案の一覧の取得に失敗したら、黙って「比べる」を消さず、1行と「もう一度」を出す。
 it("案の一覧を取れなかったら失敗の1行と「もう一度」を出し、押すと取り直して「比べる」が出る", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => new Response("[]", { status: 200 })));
   failProposals = 1;

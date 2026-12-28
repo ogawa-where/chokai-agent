@@ -1,8 +1,5 @@
-// 登録・ログインの API クライアント（spec docs/design/field-experiment-design.md §3.1）。
-//
-// 管理者は呼び名とパスワードでログインする。セッションは
-// サーバが HttpOnly Cookie に入れるので、ここでは全 fetch に credentials: "include" を付ける
-// だけで、トークンには触らない。応答の形は backend/app/schemas の auth が正。
+// 登録・ログインの API クライアント
+// セッションはサーバが HttpOnly Cookie に入れるので、全 fetch に credentials: "include" を付けるだけでトークンには触らない
 import { ApiError, request } from "./api";
 import { getLang, t, type Lang } from "./i18n";
 import type { InterestTag } from "./plan";
@@ -68,14 +65,14 @@ export async function logout(): Promise<void> {
 }
 
 /**
- * PUT /auth/interests（spec §3.2）。登録時の関心（チップ）を送る。204 で本文なし。
+ * PUT /auth/interests。登録時の関心（チップ）を送る。204 で本文なし。
  * サーバは呼ぶたびにチップの観測を1回ずつ足す（上書きではない）ので、呼ぶのは送信1回につき1回。
  */
 export async function setInterests(tags: InterestTag[]): Promise<void> {
   await call<unknown>("PUT", "/auth/interests", { tags });
 }
 
-/** PUT /auth/lang（計画6 Task 5）。以後に組むプランと説明文の言語。204 で本文なし。 */
+/** PUT /auth/lang。以後に組むプランと説明文の言語。204 で本文なし。 */
 export async function setLangApi(lang: Lang): Promise<void> {
   await call<unknown>("PUT", "/auth/lang", { lang });
 }

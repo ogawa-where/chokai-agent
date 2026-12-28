@@ -1,3 +1,4 @@
+// プランの時間軸の、体験の間の移動区間
 import { t } from "./i18n";
 import { groupSlots, type PlanPayload } from "./plan";
 export interface TimelineLeg {

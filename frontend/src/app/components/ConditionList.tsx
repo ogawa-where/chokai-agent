@@ -1,7 +1,7 @@
 import { AREA_IDS } from "../lib/areas";
 import { keepHyphenated } from "../lib/nowrap";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-// 条件は 1 行の要約で示し、押すと設定の一覧（縦の行）で直す（計画89。検索条件の要約バー→一覧の型）。
+// 条件は 1 行の要約で示し、押すと設定の一覧（縦の行）で直す（検索条件の要約バー→一覧の型）。
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getOrigins } from "../lib/route";
 import { useLang, type TKey } from "../lib/i18n";
@@ -207,7 +207,7 @@ export function ConditionList({
   const [draft, setDraft] = useState<Item[]>([]);
   const [view, setView] = useState<ConditionKind | null>(null);
   const { valueOf } = useConditionValues(plan, draft);
-  // 組み直しに成功して新しいプランが届いたら下書きを消す。失敗したときは残す（計画86b）。
+  // 組み直しに成功して新しいプランが届いたら下書きを消す。失敗したときは残す。
   useEffect(() => { setDraft([]); setView(null); }, [plan]);
   const submitted = useRef(false);
   const viewRef = useRef(view);
