@@ -1,3 +1,4 @@
+// 考えた過程（ツール実行の段）の表示。ターン確定後は畳んで残す
 import { useEffect, useRef, useState } from "react";
 import { statusFromTool, type BeechStatus } from "../lib/beech";
 import { BeechThinking } from "./BeechThinking";
@@ -152,7 +153,7 @@ export function ToolTrace({ collapsed = false, replay = false, ...props }: ToolT
       const now = Date.now();
       const current = playback.current;
       if (current.visible < entries.length) {
-        // 研究者 2026-11-05：段が 400ms ごとに切り替わると急かされて見える。
+        // 段が 400ms ごとに切り替わると急かされて見える。
         // 1段ずつゆっくり見せ（処理中 1.2 秒・終わった後 0.8 秒）、終わった後に段が多く残っていれば
         // 最後の3段だけを見せて全体が長引かないようにする。
         if (now - beat.current >= (complete ? STEP_MS_SETTLE : STEP_MS_LIVE)) {

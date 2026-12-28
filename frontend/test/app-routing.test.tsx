@@ -1,9 +1,7 @@
-// App の遷移の順序と履歴のテスト（計画2 最終レビュー I1〜I3）。
-//
-// I1 の再現は act の外で行う。testing-library の render は act の中で更新をまとめて流すので、
-// setUser（既定レーン）と navigate（useSyncExternalStore、同期レーン）の順序の入れ替わりが
-// 起きない。ここでは createRoot で直接描画し、IS_REACT_ACT_ENVIRONMENT を描画の前に false にし、
-// fetch は setTimeout の後に返す（ブラウザと同じく応答が act の外で届く）。
+// App の遷移の順序と履歴のテスト
+// 登録・ログイン直後の移動は act の外で再現する。testing-library の render は act の中で更新をまとめて流すので、
+// setUser（既定レーン）と navigate（同期レーン）の順序の入れ替わりが起きない。
+// ここでは createRoot で直接描画し、IS_REACT_ACT_ENVIRONMENT を描画の前に false にし、fetch は setTimeout の後に返す
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -86,7 +84,7 @@ describe("I1: 401・ログアウトの遷移の順序（act の外）", () => {
     root.render(<App />);
     await sleep(200);
 
-    // 遷移の並び（push か replace かは I3 のテストで見る）。/ を挟まず /login だけ。
+    // 遷移の並び（push か replace かは別のテストで見る）。/ を挟まず /login だけ。
     expect(navs.map(urlOf)).toEqual(["/login"]);
     expect(fetched.filter((u) => u === "/conversations/latest")).toHaveLength(1);
     expect(window.location.pathname).toBe("/login");
@@ -108,7 +106,7 @@ describe("I1: 401・ログアウトの遷移の順序（act の外）", () => {
     root.render(<App />);
     await sleep(100);
     recordHistory();
-    // 名前・ID・「ログアウト」は ID のボタンのメニューの中（計画3 Task 3）。
+    // 名前・ID・「ログアウト」は ID のボタンのメニューの中。
     (document.querySelector('[data-testid="chat-user-menu"]') as HTMLButtonElement).click();
     await sleep(20);
     const button = Array.from(document.querySelectorAll("button")).find(
@@ -149,7 +147,7 @@ describe("I1: 401・ログアウトの遷移の順序（act の外）", () => {
     expect(document.querySelector('[data-testid="chat-user-menu"]')).not.toBeNull();
   });
 
-  // 計画2 Task 5 で直した登録の順序（もとの見張りは act の中で、入れ替わりを再現できなかった）。
+  // 登録の順序（act の中では入れ替わりを再現できないので、act の外で確かめる）。
   it("登録の応答が act の外で返っても /login・/ を経由せず /onboarding へ", async () => {
     window.history.replaceState(null, "", "/register");
     const fetched: string[] = [];

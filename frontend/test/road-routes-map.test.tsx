@@ -1,5 +1,5 @@
-// ルート検索の画面（spec docs/design/field-experiment-design.md §6.3、計画5 Task 4）。
-// - lib/route.ts: postRoute の本文、getOrigins、getCurrentPosition が null になる場合（Review Focus 4）
+// ルート検索の画面。
+// - lib/route.ts: postRoute の本文、getOrigins、getCurrentPosition が null になる場合
 // - PlanPanel の「ルートを出す」: 現在地が使えなければタップに切り替える／道なりの線と区間ラベル／
 //   取れなければ直線のまま注記／道の駅の既定は先頭
 // Leaflet は jsdom で動かないので、描いた線・ラベル・地図のクリックを記録する偽物に差し替える。
@@ -209,7 +209,7 @@ afterEach(() => {
   setCurrentLang("ja");
 });
 
-// 設計書 2026-10-20 §5：表示中の線・ラベル・失敗時の補完を実際のパネルで確かめる。
+// 表示中の線・ラベル・失敗時の補完を実際のパネルで確かめる。
 it.each(["ja", "en"] as const)("%s：徒歩ラベルと長距離の注記は1行", async (lang) => {
   setCurrentLang(lang);
   const route: RoutePayload = {

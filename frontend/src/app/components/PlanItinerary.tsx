@@ -26,7 +26,7 @@ import { PlanTheme, PlanPreferences } from "./PlanTheme";
 import { WeatherIcon } from "./WeatherIcon";
 import { NoticesSheet } from "./NoticesSheet";
 
-// 設計書 2026-10-20 計画11：行程には短い理由と注意の印だけ残し、全文はシートで読む。
+// 行程には短い理由と注意の印だけ残し、全文はシートで読む。
 export function PlanItinerary({
   plan,
   onAction,
@@ -110,7 +110,7 @@ export function PlanItinerary({
   const slot =
     selected === null ? undefined : plan.slots.find((s) => s.no === selected && ((s.kind === "activity" && s.activity_id) || hasLunchDetail(s)));
   // 赤にするのは当日の注意の中止だけ。
-  // 入れなかった体験は画面に出さない（利用者は候補の全体を知らないので一覧は要らない。2026-11-03 研究者の判断）。
+  // 入れなかった体験は画面に出さない（利用者は候補の全体を知らないので一覧は要らない）。
   // データ（plan.excluded）は残し、「レンタサイクルも入れたい」と聞かれたときに理由を答えるのに使う。
   const stop = plan.day_checks.some((n) => n.level === "stop");
   const dayChecks = sheetDayChecks(plan);
@@ -164,8 +164,7 @@ export function PlanItinerary({
                     ? "stop"
                     : levels.includes("caution")
                       ? "caution"
-                      : // 判定だけの「確認」（当日の確認が必要です、の一般論）は印にしない。全カードに付いて印にならないため
-                        // （研究者の判断 2026-10-20）。詳細には「要確認」の1行を残す。
+                      : // 判定だけの「確認」（当日の確認が必要です、の一般論）は印にしない。全カードに付いて印にならないため。詳細には「要確認」の1行を残す。
                         levels.length || s.tozan?.required
                         ? "check"
                         : null;
@@ -217,7 +216,7 @@ export function PlanItinerary({
                                 }}
                               >
                                 <span className="slot-content">
-                                  {/* サムネイルは右端（番号と本文の位置を画像の無いカードと揃える。実機 2026-10-21） */}
+                                  {/* サムネイルは右端（番号と本文の位置を画像の無いカードと揃える） */}
                                   {image && (
                                     <img
                                       src={image.url}
@@ -253,7 +252,7 @@ export function PlanItinerary({
                                     </span>
                                     {s.reason && (
                                       <span className={`itinerary-reason block text-sm text-body ${openNo === s.no ? "" : "line-clamp-2"}`}>
-                                        {/* 開いたときは理由の全文（下の詳しい欄で同じ文を繰り返さない。計画40 の実機） */}
+                                        {/* 開いたときは理由の全文（下の詳しい欄で同じ文を繰り返さない） */}
                                         {openNo === s.no ? s.reason.text : s.reason.clauses?.[0] ?? s.reason.text}
                                       </span>
                                     )}
@@ -273,7 +272,7 @@ export function PlanItinerary({
                                 <div className="slot-content">
                                   {image && s.kind !== "lunch" && <img src={image.url} alt={image.alt} width={64} height={48} loading="lazy" className="float-right ml-2 rounded-[12px] object-cover" />}
                                   {s.kind === "lunch" ? (
-                                    // お昼の札の名前を押しても、体験と同じく地図のピンへ寄る（研究者 2026-10-31：まとまったピンの2番目）
+                                    // お昼の札の名前を押しても、体験と同じく地図のピンへ寄る（まとまったピンの2番目）
                                     <button
                                       type="button"
                                       className="w-full text-left"
@@ -317,7 +316,7 @@ export function PlanItinerary({
                                     onAction={onAction}
                                     withoutSummary={s.kind === "lunch"}
                                   />
-                                  {/* 詳しく見るは本文と選択肢の後に1行で（「お昼」の札の横に並ぶと読みにくい。計画69 の実機） */}
+                                  {/* 詳しく見るは本文と選択肢の後に1行で（「お昼」の札の横に並ぶと読みにくい） */}
                                   {hasLunchDetail(s) && <div className="timeline-details"><button type="button" className="plan-action" onClick={() => setSelected(s.no)}>{t("timeline.details")}</button></div>}
                                 </div>
                               </div>

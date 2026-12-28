@@ -1,3 +1,4 @@
+// お昼の店の詳細シート
 import { useLang } from "../lib/i18n";
 import { lunchImage, useImageManifest } from "../lib/images";
 import { showLunchHours, type Slot } from "../lib/plan";

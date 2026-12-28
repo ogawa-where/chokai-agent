@@ -1,8 +1,5 @@
-// 会話の読み出し（spec docs/design/field-experiment-design.md §4）。
-//
-// 会話とプランはサーバが持つ（Cookie のセッションで本人の会話だけを読む）。
-// 画面は起動時に GET /conversations/latest で最新の会話を読み、発話とプランを並べ直す。
-// 応答の形は backend/app/schemas/conversations.py の ConversationDetail が正。
+// 会話の読み出し。Cookie のセッションで本人の会話だけを読む
+// 起動時に GET /conversations/latest で最新の会話を読み、発話とプランを並べ直す
 import { request } from "./api";
 import { AuthError } from "./auth";
 import { t } from "./i18n";

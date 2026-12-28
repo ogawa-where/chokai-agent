@@ -1,3 +1,4 @@
+// プランの題の一文と、反映した好みの一行
 import { useLang } from "../lib/i18n";
 import type { PlanPayload } from "../lib/plan";
 

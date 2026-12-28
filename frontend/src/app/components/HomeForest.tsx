@@ -3,7 +3,7 @@ import { BeechThinking } from "./BeechThinking";
 import { useLang } from "../lib/i18n";
 import { COUNT_MAX, KEY, readForest } from "../lib/forest";
 
-// 隠し機能（研究者 2026-11-06）：ホームのブナの木を押すたびに稜線に小さな木が植わる。
+// 隠し機能：ホームのブナの木を押すたびに稜線に小さな木が植わる。
 // 12 本で稜線の奥に鳥海山が浮かび、30 本で山頂に雪が積もる。数は端末に残る（localStorage）。
 // 文字は出さない。見つけた人だけが気づく、静かな仕掛け。
 

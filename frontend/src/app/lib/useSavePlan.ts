@@ -6,9 +6,9 @@ import type { SaveResult } from "./savedPlans";
 type SaveState = "idle" | "saving" | "saved" | "duplicate" | "error";
 
 /**
- * 「このプランを登録」（§5.1。POST /plans/saved）。登録の状態はどの snapshot のものかと組で持ち、
+ * 「このプランを登録」（POST /plans/saved）。登録の状態はどの snapshot のものかと組で持ち、
  * 今の snapshot のものだけ出す。応答が届く前にプランが変わったら、古い結果（「登録しました」）は
- * 新しいプランに出さない（計画3 最終レビュー M2）。
+ * 新しいプランに出さない。
  */
 export function useSavePlan(
   conversationId: number | null,
@@ -23,7 +23,7 @@ export function useSavePlan(
     state: "idle",
   });
   const saveState: SaveState = save.snapshotId === currentSnapshotId ? save.state : "idle";
-  // 送信中の snapshot の id。同じフレームの2回押しで2回 POST しない（M2）。
+  // 送信中の snapshot の id。同じフレームの2回押しで2回 POST しない。
   const savingRef = useRef<number | null>(null);
   const handleSave = useCallback(() => {
     // 押した時点の id を掴む（応答はこの id の結果として扱う）。

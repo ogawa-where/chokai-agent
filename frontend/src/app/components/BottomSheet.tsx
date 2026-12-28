@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useLang } from "../lib/i18n";
 
 // 各シートで共有する中立の面・上端12pxの角丸・細い罫。ボタンとフォーカスも共通規則に揃える。
-// 設計書 2026-10-20 計画11：下から開き、フォーカスと閉じる操作を一枚に閉じ込める。
+// 下から開き、フォーカスと閉じる操作を一枚に閉じ込める。
 export function BottomSheet({
   open,
   title,

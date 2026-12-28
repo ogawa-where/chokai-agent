@@ -1,4 +1,4 @@
-// レイアウト計算とタイプライターの純粋関数（oc2026 chatscreen.test.tsx から分離）。
+// レイアウト計算とタイプライターの純粋関数。
 import { describe, expect, it, vi } from "vitest";
 
 import {

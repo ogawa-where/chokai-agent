@@ -5,7 +5,7 @@ import type { PlanPayload } from "./plan";
 
 /**
  * 案の一覧の取得と、案の選択・比較の状態。会話かプランの案が変わったら選択を外して取り直す。
- * 失敗を黙って隠さず、1行と「もう一度」を出す（2026-11-06 B7）。
+ * 失敗を黙って隠さず、1行と「もう一度」を出す。
  */
 export function useProposalList(
   conversationId: number | null,

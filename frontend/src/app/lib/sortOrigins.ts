@@ -1,4 +1,4 @@
-// 出発地の並び：現在地（先頭の釦）→ 登山口 → 道の駅 → その他の主要な場所（研究者 2026-11-01）。
+// 出発地の並び：現在地（先頭の釦）→ 登山口 → 道の駅 → その他の主要な場所。
 // 中島台・獅子ヶ鼻湿原は登山口ではなく湿原の起点なので「その他」に回す
 const ORIGIN_KIND_ORDER = ["trailhead", "michinoeki", "facility", "office", "station"];
 export const NOT_TRAILHEAD = new Set(["ORG-0017"]);

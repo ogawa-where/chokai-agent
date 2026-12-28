@@ -1,4 +1,4 @@
-// 設計書 2026-10-20 §5：自動検索と手段ごとのキャッシュ。
+// 自動検索と手段ごとのキャッシュ。
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { useRouteSearch } from "../src/app/lib/useRouteSearch";

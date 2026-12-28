@@ -113,7 +113,7 @@ it("keeps live questions, answers and the first plan reply in chronological orde
   expect(screen.queryByTestId("condition-summary")).toBeNull();
   expect(screen.getByTestId("chat-thinking")).toBeInTheDocument();
   expect(screen.getAllByTestId("chat-thinking-line").at(-1)).toHaveTextContent("ご要望を読んでいます…");
-  // 2026-11-05：段は 0.8 秒ずつ。段が多いときは最後の 3 段だけを 1 行から積み上げる
+  // 段は 0.8 秒ずつ。段が多いときは最後の 3 段だけを 1 行から積み上げる
   void act(() => vi.advanceTimersByTime(800));
   expect(screen.getAllByTestId("chat-thinking-line").length).toBeGreaterThanOrEqual(1);
   void act(() => vi.advanceTimersByTime(1000));

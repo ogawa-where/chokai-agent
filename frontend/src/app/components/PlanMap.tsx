@@ -1,11 +1,7 @@
-// プランの地図（21編 §8.4 段階1）。
-//
-// Leaflet 1.9.4 を useEffect で直接使う薄い部品（react-leaflet 5 は React 19 が必要）。
-// PlanPanel から React.lazy で読み込み、会話だけの利用者には Leaflet を読ませない。
-// 背景は OpenFreeMap（失敗時は国土地理院の淡色地図）。番号つきピン（カードの番号と同じ）を置き、順に直線で
-// 結ぶ（移動の経路ではない＝線は目安）。出典は右下に表示し、情報ボタンで開閉する。
-//
-// 選んだ区間だけに分数・距離の札を出す。取得できない区間は点線と目安で補う。
+// プランの地図。Leaflet 1.9.4 を useEffect で直接使う薄い部品（react-leaflet 5 は React 19 が必要）
+// PlanPanel から React.lazy で読み込み、会話だけの利用者には Leaflet を読ませない
+// 背景は OpenFreeMap（失敗時は国土地理院の淡色地図）。番号つきピンを順に直線で結ぶ（移動の経路ではない＝線は目安）。出典は右下に表示し、情報ボタンで開閉する
+// 選んだ区間だけに分数・距離の札を出す。取得できない区間は点線と目安で補う
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { LocateFixed, LocateOff } from "lucide-react";
@@ -44,7 +40,7 @@ interface PlanMapProps {
   activeNo?: number | null;
   onSelect?: (no: number) => void;
   className?: string;
-  /** 道なりの区間（§6.3）。あれば直線を消してこれを描く。 */
+  /** 道なりの区間。あれば直線を消してこれを描く。 */
   legs?: RouteLeg[];
   /** 出発点（番号なしの「出発」ピン）。 */
   origin?: LatLon | null;
@@ -61,7 +57,7 @@ const routeStyle = () => ({
   weight: 5,
   opacity: 0.85,
   interactive: false,
-  // 計画38：暗い画面では地図（明るい地を少し落としただけ）の上で淡い緑の線が沈むので、CSS で濃い緑にする。
+  // 暗い画面では地図（明るい地を少し落としただけ）の上で淡い緑の線が沈むので、CSS で濃い緑にする。
   className: "route-line",
 });
 
@@ -184,10 +180,10 @@ export default function PlanMap({
   const obstaclesRef = useRef<ObstaclePoint[]>([]);
   // 作り直しの前にフォーカスのあった番号（後始末で控え、次の描き直しで戻す）。
   const pendingFocusRef = useRef<number | null>(null);
-  // B3：遠い出発点が初期の表示範囲から外れているとき、全体を表示するための範囲。
+  // 遠い出発点が初期の表示範囲から外れているとき、全体を表示するための範囲。
   const wholeBoundsRef = useRef<LeafletNS.LatLngBounds | null>(null);
   const [originOutside, setOriginOutside] = useState(false);
-  // B4：背景地図（国土地理院の代替も）が読み込めないとき。
+  // 背景地図（国土地理院の代替も）が読み込めないとき。
   const tileLayerRef = useRef<LeafletNS.TileLayer | null>(null);
   const [tilesFailed, setTilesFailed] = useState(false);
 
@@ -220,7 +216,7 @@ export default function PlanMap({
       attributionControl: true,
     });
     map.attributionControl.setPrefix(false);
-    // 地点の一部は OSM から取った座標（21編 §2.2）なので、ODbL の出典も常に出す。
+    // 地点の一部は OSM から取った座標なので、ODbL の出典も常に出す。
     map.attributionControl.addAttribution(OSM_ATTRIBUTION);
     const removeAttribution = installMapAttribution(map, () =>
       tRef.current("map.show_attribution"),
@@ -229,7 +225,7 @@ export default function PlanMap({
     mapRef.current = map;
     const removeOverlay = onMapReadyRef.current?.(map);
     setZoomContainer(map.zoomControl?.getContainer() ?? null);
-    // 出発点を選んでいる間だけ、タップした点を返す（§6.3「地図をタップして選ぶ」）。
+    // 出発点を選んでいる間だけ、タップした点を返す（「地図をタップして選ぶ」）。
     map.on("click", (e: LeafletNS.LeafletMouseEvent) => {
       // 地図の上の案内・ボタンの押下は、地図の押下（選択の解除・出発点の指定）として扱わない。
       const target = e?.originalEvent?.target as HTMLElement | null | undefined;
@@ -439,7 +435,7 @@ export default function PlanMap({
       terminalMarkersRef.current.set(100, marker);
       allBounds.push(L.latLng(destination.lat, destination.lon));
     }
-    // 設計書 2026-10-20 §5：取れない区間だけ点線で補い、順路を途切れさせない。
+    // 取れない区間だけ点線で補い、順路を途切れさせない。
     const stops = [
       ...(origin ? [{ no: 0, ...origin }] : []),
       ...ordered,
@@ -477,7 +473,7 @@ export default function PlanMap({
     else {
       // 遠い出発点で広域（縮尺 10 未満）になるなら、行程のピンが読める範囲だけに合わせる。
       // fitBounds は動きつきで次のフレームに反映されるので、合わせたあとの getZoom は当てにならない
-      // → 合わせる前に getBoundsZoom で縮尺を求めて決める（実機の指摘 2026-10-23）。
+      // → 合わせる前に getBoundsZoom で縮尺を求めて決める。
       const all = L.latLngBounds(allBounds);
       const wide = map.getBoundsZoom(all, false, [36, 36] as unknown as L.Point) < 10; // Leaflet は配列も Point に読む
       wholeBoundsRef.current = wide ? all : null;
@@ -571,7 +567,7 @@ export default function PlanMap({
     };
   }, [locating]);
 
-  // B3：出発点が見えるところまで動かしたら、「全体を表示」は出さない。
+  // 出発点が見えるところまで動かしたら、「全体を表示」は出さない。
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !originOutside || originLat === undefined || originLon === undefined) return;
@@ -612,7 +608,7 @@ export default function PlanMap({
     const pinNos = pinNosRef.current;
     const titleOf = (no: number) => points.find((p) => p.no === no)?.title ?? "";
     const redraw = () => {
-      // 作り直すとフォーカスのある札が消えるので、番号を控えて同じ札へ戻す（B9）。
+      // 作り直すとフォーカスのある札が消えるので、番号を控えて同じ札へ戻す。
       const focusedNo = focusedPinNo(containerRef.current) ?? pendingFocusRef.current;
       pendingFocusRef.current = null;
       pins.clearLayers();
@@ -725,7 +721,7 @@ export default function PlanMap({
     const point = points.find((p) => p.no === focus.no);
     if (!map || !point) return;
     const animate = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    // flyTo は MapLibre の地の層と動きがずれて、途中の絵（大きく伸びた記号）が残った（計画40 の実機）。setView の拡大で寄せる
+    // flyTo は MapLibre の地の層と動きがずれて、途中の絵（大きく伸びた記号）が残った。setView の拡大で寄せる
     const samePlace = points.some((p) => p.no !== point.no && distanceMeters(p, point) < SAME_PLACE_METERS);
     let zoom = samePlace ? 16 : 15;
     if (!samePlace) {

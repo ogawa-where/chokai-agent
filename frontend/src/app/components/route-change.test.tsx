@@ -81,7 +81,7 @@ function show(readOnly = false, destination?: Origin, missing = false) {
   );
   return { onAction, ...view };
 }
-// 計画89：経路のシートは条件の一覧の「出発・到着」の行から開く
+// 経路のシートは条件の一覧の「出発・到着」の行から開く
 function open() {
   openConditionRow("origin");
 }

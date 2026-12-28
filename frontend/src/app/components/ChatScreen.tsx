@@ -1,24 +1,13 @@
-// チャット画面（oc2026 frontend/src/app/components/ChatScreen.tsx の移植・06編 §5 Step 6）。
-//
-// この画面は「組み立て」だけを行う。状態と副作用は components/chat/ の hook に分けてある：
+// チャット画面。状態と副作用は components/chat/ の hook に分け、ここは組み立てだけを行う
 //   useChatSession（発話の列・会話の id）／useConversationFlow（会話の読み込み・生成中の読み直し・切り替え）／
 //   useChatTurn（送信・停止）／usePlanActions（/plan の操作）／usePlanPanel・usePlanView（プランの表示）／
-//   useChatScroll（アンカー・スペーサー）／useComposer（入力欄）。表示のかたまりは同じ場所の部品。
-//
-// 会話はサーバが持つ（spec docs/design/field-experiment-design.md §4）。
-// 起動時に GET /conversations/latest で最新の会話（発話・プラン・会話の id）を並べ直し、
-// 送信は今回の発話だけ（履歴・プランの状態はサーバが会話から組み立てる）。
-// Stage 2（docs/21 §8・D4）: 1日プラン。/chat の `plan` イベントでプランを受け取り、
-// パソコンは右のパネル、スマホは会話の中の要約カード＋全画面で見せる。チップ・外す・
-// 固定・前提の変更は /plan へ送り（LLM を通さない）、変化の1行を
-// 「（プランを更新しました：…）」として会話に出す（§7.2。保存はサーバが行う）。
-// ログイン（spec §3.3・計画2 Task 4）: 右上に名前・ID・「ログアウト」。401 は onAuthError で
-// App へ返し、ログイン画面へ戻す。最新の会話を読み終えるまでは入力できない。
-// 登録とマイプラン（spec §5.1・計画3 Task 3）: 登録したプランはサイドバーから開く。名前・ID・
-// 「ログアウト」は ID のボタン（44px）で開く小さなメニューへ移した（390px 幅に収めるため）。
-// 英語（spec §7・計画6 Task 5）: 固定の文は lib/i18n の t。UserMenu の中に JA | EN（44px）を置き、
-// 押したら PUT /auth/lang → 画面の言語を替える（切り替えの案内文は出さない。研究者 2026-10-29）。
-// 表示中のプラン・会話の文（payload）は組んだときの言語のまま（Review Focus 5）。
+//   useChatScroll（アンカー・スペーサー）／useComposer（入力欄）
+// 起動時に GET /conversations/latest で最新の会話を並べ直し、送信は今回の発話だけ（履歴・プランの状態はサーバが会話から組み立てる）
+// プランはパソコンは右のパネル、スマホは会話の中の要約カード＋全画面で見せる。チップ・外す・固定・前提の変更は
+// /plan へ送り（LLM を通さない）、変化の1行を「（プランを更新しました：…）」として会話に出す
+// 401 は onAuthError で App へ返す。最新の会話を読み終えるまでは入力できない
+// 名前・ID・「ログアウト」・JA | EN は ID のボタン（44px）で開く小さなメニューに置く（390px 幅に収めるため）
+// 表示中のプラン・会話の文（payload）は組んだときの言語のまま
 import { useState } from "react";
 
 import type { ChatStreamHandlers, DonePayload } from "../lib/chat-stream";
@@ -73,7 +62,7 @@ interface ChatScreenProps {
   loadConversation?: (id: number) => Promise<ConversationDetail | null>;
   /** 今の会話の id が決まった（復元した・サーバが作った）ことを親へ知らせる。 */
   onConversation?: (conversationId: number) => void;
-  /** ログイン中の利用者。右上に名前と ID を出す（spec §3.3）。 */
+  /** ログイン中の利用者。右上に名前と ID を出す。 */
   user?: User;
   /** 右上の「ログアウト」。 */
   onLogout?: () => void;
@@ -287,7 +276,7 @@ export function ChatScreen({
                     onRowSettled={handleRowSettled}
                   />
 
-                  {/* 進行中のターンで届いたプラン（本文より先に届く：§7.1）。 */}
+                  {/* 進行中のターンで届いたプラン（本文より先に届く）。 */}
                   {pending && turn.planThisTurn && planBlock}
                   {loadState === "failed" && !empty && loadFailedBlock}
                   {turn.cancelNote && <p role="status" className="text-muted-foreground text-sm">{t("chat.cancel_failed")}</p>}
@@ -313,7 +302,7 @@ export function ChatScreen({
               {messages.length > 0 && scroll.showScrollBottom && <ScrollBottomButton t={t} scrollContainerRef={anchor.scrollContainerRef} />}
               <div className="w-full max-w-[680px] mx-auto">
                 {composerBox}
-                {/* 免責は ChatGPT / Claude と同じく入力欄の下に 1 行だけ（2026-11-05） */}
+                {/* 免責は ChatGPT / Claude と同じく入力欄の下に 1 行だけ */}
                 {started && (
                   <p
                     className="chat-disclaimer text-muted-foreground pt-1.5"

@@ -1,26 +1,16 @@
 import { hasLunchDetail } from "../lib/plan";
 // 行程の題はゴシック、操作は輪郭で示す。
-// プランのパネル（21編 §8）。
-//
+// プランのパネル
 // - PlanPanel: パソコン（幅1024px以上）の右側のパネル。上に地図、下に枠ごとのカード。
 // - PlanOverlay: スマホのシート表示（常設の地図と時間軸）。
 // - PlanSummaryCard: スマホの会話の中に出す要約カード。
 // - PlanChips: 直し方のチップ（会話の中とパネルの両方で使う）。
-//
 // 注意・理由はサーバの文をそのまま出す。変化の帯と undo の操作は表示しない。
 // 操作はすべて onAction（POST /plan）に渡す。会話（/chat）には送らない。
-//
-// 登録とマイプラン（spec docs/design/field-experiment-design.md §5.1）:
-// - onSave / saveState: 「このプランを登録」（status ok で snapshot_id が分かるときだけ）。
-//   押した後は「登録しました」／同じ内容なら「登録済みです」をその場に出す（止めない）。
-// ルート検索: snapshot の出発地・到着地から自動表示する。RouteControls で地点を変更する。
-// 読み取り専用（マイプラン）では経路を表示し、地点変更の入口は出さない。
-//
-// - readOnly: マイプランの詳細。登録時の payload をそのまま描き、チップ・外す・固定・
-//   前提の切り替え・登録ボタンなど操作は出さない。
-//
-// 英語（spec §7・計画6 Task 5）: 枠の文（見出し・ボタン・注記）は lib/i18n の t。payload の文は
-// 組んだときの言語のまま出す（言語を切り替えても表示中のプランは変えない。Review Focus 5）。
+// onSave / saveState: 「このプランを登録」（status ok で snapshot_id が分かるときだけ）。押した後は「登録しました」／同じ内容なら「登録済みです」をその場に出す（止めない）。
+// ルート検索: snapshot の出発地・到着地から自動表示し、RouteControls で地点を変更する。
+// readOnly（マイプランの詳細）: 登録時の payload をそのまま描き、チップ・外す・固定・前提の切り替え・登録ボタン・地点変更の入口は出さない。
+// 枠の文（見出し・ボタン・注記）は lib/i18n の t。payload の文は組んだときの言語のまま出す。
 // 外へ出す部品（PlanPanel・PlanOverlay・PlanSummaryCard・PlanChips・NewConversationSuggest）が useLang() で購読し、中の小部品は親と一緒に描き直す（モジュールの t を読む）。
 import {
   PLAN_ROW_STAGGER_MS,
@@ -75,7 +65,7 @@ export interface PlanControls {
   onNewConversation?: () => void;
 }
 
-/** 「このプランを登録」の状態（§5.1）。 */
+/** 「このプランを登録」の状態。 */
 export type SaveState = "idle" | "saving" | "saved" | "duplicate" | "error";
 
 /** 登録まわりの props（PlanPanel・PlanOverlay 共通）。 */
@@ -87,15 +77,13 @@ export interface PlanSaveProps {
   saveState?: SaveState;
   /** 今のプランの snapshot の id。省略時は plan.snapshot_id（復元した会話の payload は null なので渡す）。 */
   snapshotId?: number | null;
-  /** 会話の id（§6.3 ルート検索）。snapshot の id と揃ったときだけ「ルートを出す」を出す。 */
+  /** 会話の id（ルート検索）。snapshot の id と揃ったときだけ「ルートを出す」を出す。 */
   conversationId?: number | null;
   /** ルート検索が 401 のとき（ログインへ戻す）。 */
   onAuthError?: () => void;
 }
 
-// ---------------------------------------------------------------------------
 // 直し方のチップ（日付のチップを含む）
-// ---------------------------------------------------------------------------
 
 export function PlanChips({
   plan,
@@ -112,7 +100,7 @@ export function PlanChips({
 }) {
   const { t } = useLang();
   const heading = label ?? t("plan.chips");
-  // 条件のチップ（💪 体力・🚗 車・♨ 関心）と同じ操作のものは出さない（研究者の判断 2026-10-20）。
+  // 条件のチップ（💪 体力・🚗 車・♨ 関心）と同じ操作のものは出さない。
   // 残るのはほかの地域で・どれを中心に・ペットなし・急な道を避ける。
   const filteredChips =
     plan.status === "ok" || plan.status === "no_plan"
@@ -245,7 +233,7 @@ function DismissedList({
 }
 
 /**
- * 別の日の相談を新しい会話で始める勧め（設計書 field-experiment-design §5.3）。パネル・オーバーレイの行程と、
+ * 別の日の相談を新しい会話で始める勧め。パネル・オーバーレイの行程と、
  * チャット側のプランの塊（スマホはここでしか見えない）の両方に出す。
  */
 export function NewConversationSuggest({ controls }: { controls: PlanControls }) {
@@ -270,9 +258,7 @@ export function NewConversationSuggest({ controls }: { controls: PlanControls })
   );
 }
 
-// ---------------------------------------------------------------------------
-// 「このプランを登録」（§5.1）
-// ---------------------------------------------------------------------------
+// 「このプランを登録」
 
 /** 登録ボタン。status ok で snapshot_id が分かるときだけ出す。結果はその場の1行（止めない）。 */
 function SavePlan({
@@ -328,9 +314,7 @@ function SavePlan({
   );
 }
 
-// ---------------------------------------------------------------------------
 // 行程（カードの一覧）。パソコンのパネルとスマホのシートで共通
-// ---------------------------------------------------------------------------
 
 function Itinerary({
   controls,
@@ -436,7 +420,7 @@ function MapBlock({
   className: string;
   /** 親の残りの高さを埋める。 */
   fill?: boolean;
-  /** ルート検索（§6.3）。無ければ今までどおり。 */
+  /** ルート検索。無ければ今までどおり。 */
   route?: RouteSearch;
   onRouteAction?: (action: PlanAction) => void;
 }) {
@@ -481,7 +465,7 @@ function MapBlock({
   );
 }
 
-// 計画89：見出し（日付）／エリアと案の切り替え／条件の 1 行の要約（右端に「変える」）。
+// 見出し（日付）／エリアと案の切り替え／条件の 1 行の要約（右端に「変える」）。
 // 経路の出発・到着と移動手段は条件の一覧の行で直す（地図の下の操作の行は置かない）。
 function PlanHeading({
   controls,
@@ -603,9 +587,7 @@ function useCardMapLink(plan: PlanPayload, conversationId?: number | null) {
   };
 }
 
-// ---------------------------------------------------------------------------
 // パソコン: 右側のパネル
-// ---------------------------------------------------------------------------
 
 // パネルとシートの準備は同じ順序で実行する。
 function usePlanWorkspace(
@@ -731,9 +713,7 @@ export function PlanPanel({
   );
 }
 
-// ---------------------------------------------------------------------------
 // スマホ: 下からのシート（地図の下で時間軸をスクロール）
-// ---------------------------------------------------------------------------
 
 export function PlanOverlay({
   controls,
@@ -949,9 +929,7 @@ export function PlanOverlay({
   );
 }
 
-// ---------------------------------------------------------------------------
 // スマホ: 会話の中の要約カード
-// ---------------------------------------------------------------------------
 
 export function PlanSummaryCard({
   plan,
@@ -999,10 +977,10 @@ export function PlanSummaryCard({
       aria-label={t("plan.summary")}
       data-testid="plan-summary"
     >
-      {/* サムネイルは見出しの右端（行程の一覧を右に押さない。実機 2026-10-21） */}
+      {/* サムネイルは見出しの右端（行程の一覧を右に押さない） */}
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          {/* 計画80：案の番号と違いの一言は日付の上に小さく。日付・エリアの見出しはそのまま */}
+          {/* 案の番号と違いの一言は日付の上に小さく。日付・エリアの見出しはそのまま */}
           {plan.proposal_no && <p {...row("text-sm text-muted-foreground line-clamp-2")} data-testid="plan-proposal-label">
             {proposalLabel(plan, lang)}
           </p>}
@@ -1022,7 +1000,7 @@ export function PlanSummaryCard({
           />
         )}
       </div>
-      {/* 計画89：条件は見出しの下の 1 行（押すと一覧）。過去の案のカードには出さない */}
+      {/* 条件は見出しの下の 1 行（押すと一覧）。過去の案のカードには出さない */}
       {onAction && <ConditionSummary plan={plan} disabled={busy} onAction={onAction} />}
       <ul className="mt-2 flex flex-col gap-1 list-disc pl-5">
         {experiences.map(s => {

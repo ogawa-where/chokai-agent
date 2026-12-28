@@ -1,4 +1,4 @@
-// 設計書 2026-10-20 計画11：日英の行程と詳細、安全の入口を確認する。
+// 日英の行程と詳細、安全の入口を確認する。
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { PlanItinerary } from "../src/app/components/PlanItinerary";
