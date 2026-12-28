@@ -1,4 +1,4 @@
-"""アプリケーションロジック（usecases層。Web フレームワークは知らない）。LangGraph ループとツール実装（R11 / 03編 §5）。
+"""アプリケーションロジック（usecases層。Web フレームワークは知らない）。LangGraph ループとツール実装。
 
 依存は routers → usecases → crud の向きだけ（routers は crud を直接 import しない。tests/test_layering.py）。
 直下のモジュールの地図（どこに何があるか）：

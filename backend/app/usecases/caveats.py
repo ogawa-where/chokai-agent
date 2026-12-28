@@ -1,16 +1,8 @@
 """ふつうの答え（プランでない答え）に必ず添える安全上の注意を、コードで選ぶ。
 
-評価の抜き取り検証（eval/stage2/fact_audit.md 3章「安全上の注意の抜け」）で、答えに入っていなかった注意:
-  S044 一人で早朝に散策 → 早朝・深夜と単独での入山は遠慮（15編 8.1、GATE-SOLO-5）／早朝のクマ
-  E02 桑ノ木台湿原 → 携帯電話は圏外（08編 1.4、10編 7.4、GATE-FAC-4）
-  D06 竹嶋潟のカヌー → 小学3年生以下は保護者同伴（08編 3.1、GATE-AGE-2）
-  E04 飛島に日帰り（10〜3月）→ 1日1航海で島の滞在は約3時間（09編 2.2、GATE-FERRY-2）
-  E06 あがりこ大王を訪ねる → 中島台はクマの出る時期（15編 9.1、GATE-BEAR-2）
-
-選び方（LLM は使わない。文は gate_rules.json の what・do をそのまま使い、言い換えない）:
-  1. 問いの場所: 場所名・別称（aliases.json）・見どころ（planning/read/area_mentions.py の AREA_LANDMARKS）・読みで場所を引く。
-     英語の問いは、15編 12章の英語表記と EN_PLACE_ALIASES（ローマ字表記）で日本語の語にしてから引く。
-     無ければ planning の area_mention（read/area_mentions.py。場所が1つの地域だけ）、placeless.associated_place の順に見る
+LLM は使わない。文は gate_rules.json の what・do をそのまま使い、言い換えない。選び方:
+  1. 問いの場所: 場所名・別称・見どころ（AREA_LANDMARKS）・読みで引く。英語の問いは英語表記と EN_PLACE_ALIASES で日本語の語にしてから引く。
+     無ければ planning の area_mention（場所が1つの地域だけ）、placeless.associated_place の順に見る
   2. 問いの行為・話題: 一人・早朝・子ども・カヌー・日帰り・登山・湿原や森・雪・クマ・電波の語（英語の語は *_EN）
   3. その場所の体験の gating_rule_ids（添える規則）と、行為の語・場所の zone・今の月で規則を選ぶ（CATALOG）
   4. 行く・する話でなければ（歴史・由来・数値だけの問い）出さない
@@ -18,17 +10,16 @@
   6. 段の重い順（stop > caution > check）、同じ段では「問いの語で決まった」→「その場所の規則」→ 一般の順で最大2件
      （同じ系統の規則は1件だけ。クマの BEAR-2 と BEAR-4 を両方は出さない）
 
-クマの規則には、notices.json の秋田県の出没警報・注意報（期間内のもの）を添える（場所が秋田県のとき）。
-
-第2回の監査（eval/stage2/fact_audit_r2.md 3章）を受けて:
-  - 時期は問いの語（「12月」「冬」「4月下旬」「GW」「in December」）から取り、無ければ今日の月。規則の月と重ならなければ
-    出さない。問いの時期が今日の月でなければ、今の警報・注意報も添えない（S015・S035・E05）
+個別の扱い:
+  - クマの規則には、notices.json の秋田県の出没警報・注意報（期間内のもの）を添える（場所が秋田県のとき）
+  - 時期は問いの語（「12月」「冬」「4月下旬」「GW」「in December」）から取り、無ければ今日の月。規則の月と重ならなければ出さない。
+    問いの時期が今日の月でなければ、今の警報・注意報も添えない
   - 電話番号・連絡先・定員・料金だけの問い（ADMIN があり ACT が無い）、「渡り鳥」「素泊まり」は行く話にしない
   - 問いに地名が無く推した場所（associated_place）では、その場所の規則（入山14時など）・注意報を足さない。
-    航路の規則は問いに飛島の語があるときだけ（S046・E03・A10）
+    航路の規則は問いに飛島の語があるときだけ
   - VOL-1 は答えが「ヘルメットが条件・必須」と言っているときだけ入っているとみなす（「推奨」では足りない）
-英語の問い（lang.answer_language が EN）は、語の照合に *_EN を、注意の文に規則の英訳（gate_rules.json の text_en。
-選び方は planning/write/render.py の rule_text と同じ）を、確認先に label_en を使う。
+  - 英語の問い（lang.answer_language が EN）は、語の照合に *_EN を、注意の文に規則の英訳（text_en。
+    選び方は planning/write/render.py の rule_text と同じ）を、確認先に label_en を使う
 """
 from __future__ import annotations
 
@@ -53,9 +44,6 @@ OUTDOOR_ZONES = frozenset({"foothill", "mountain", "summit"})
 MOUNTAIN_ZONES = frozenset({"mountain", "summit"})
 
 
-# ---------------------------------------------------------------------------
-# 問いの語
-# ---------------------------------------------------------------------------
 
 # 料金・人数の「1人」（「1人あたり」「大人1人につき」「1人500円」）は一人で行く話ではない
 SOLO = re.compile(r"(?:一人|ひとり|独り|1人|単独|ソロ|おひとり)(?!あたり|当たり|につき|分|[0-9]|いくら|何円|ずつ|ひとり)")
@@ -80,14 +68,14 @@ DOING = re.compile(
 HISTORY = re.compile(r"歴史|由来|伝説|成り立ち|語源|起源|いわれ|謂れ|名前の意味|何年前|いつ頃|いつごろ|誰が|ゆかり|祭神|創建|開山")
 # 歴史の語があっても、これがあれば行く話とみなす
 STRONG_DOING = re.compile(r"たい|予定|つもり|行く|行って|行き|計画|プラン|日帰り|(?<!素)泊ま|大丈夫|注意|気をつけ|気を付け")
-# 電話番号・連絡先・定員・料金・受付時間だけを聞く問い（fact_audit_r2 3章 B03・B05・S019・C05）。
-# 下の ACT（行く・する行為そのものの語）が無ければ注意を足さない（「登山ガイド協会」「素泊まり」は行為ではない）
+# 電話番号・連絡先・定員・料金・受付時間だけを聞く問い。下の ACT（行く・する行為そのものの語）が無ければ
+# 注意を足さない（「登山ガイド協会」「素泊まり」は行為ではない）
 ADMIN = re.compile(r"電話|番号|問い合わせ|問合せ|連絡先|定員|料金|運賃|いくら|何円|受付時間|営業時間|予約")
 ACT = re.compile(r"行き|行っ|行く|行け|訪ね|訪れ|歩き|歩く|歩け|散策|登り|登っ|登る|登れ|ハイク|トレッキング|見に|借り|乗り(?!場)"
                  r"|体験|参加|日帰り|(?<!素)泊ま|宿泊|入山|入れ|キャンプ|泳|予定|つもり|計画|出かけ|出掛け|遊び|渡る"
                  r"|ガイドを(?:頼|お願い|依頼|頼み)|(?:山頂|頂上)まで")
 
-# 問いに出る時期（「12月」「冬」「4月下旬」「GW」「紅葉の時期」）→ 月。無ければ今日の月で見る（fact_audit_r2 3章 S015・S035・E05）
+# 問いに出る時期（「12月」「冬」「4月下旬」「GW」「紅葉の時期」）→ 月。無ければ今日の月で見る
 _SEASON_MONTHS: tuple[tuple[re.Pattern, tuple[int, ...]], ...] = (
     (re.compile(r"ゴールデンウィーク|ゴールデンウイーク|GW|大型連休|\bgolden week\b", re.I), (4, 5)),
     (re.compile(r"夏休み|\bsummer (?:vacation|holidays?|break)\b", re.I), (7, 8)),
@@ -122,10 +110,10 @@ def question_months(question: str) -> tuple[int, ...]:
     return tuple(dict.fromkeys(months))
 
 
-# 飛島の語（航路の注意は、問いに飛島が出るときだけ。fact_audit_r2 3章 E03・A10）
+# 飛島の語（航路の注意は、問いに飛島が出るときだけ）
 TOBISHIMA = re.compile(r"飛島|とびしま|トビシマ|tobishima|tobi[ -]?(?:shima|island)", re.I)
 
-# --- 英語の問いの語（_en_text で小文字・長音記号なしにした文に当てる。日本語の語と同じ意味の範囲にとどめる）---
+# 英語の問いの語（_en_text で小文字・長音記号なしにした文に当てる。日本語の語と同じ意味の範囲にとどめる）
 # 料金の "per person" "one person" は一人で行く話ではないので入れない
 SOLO_EN = re.compile(r"\b(?:alone|solo|by myself|by ourselves|on my own|just me|single hiker|travel(?:l?ing)? single)\b")
 EARLY_EN = re.compile(
@@ -277,9 +265,7 @@ class _Ctx:
         return self.months or (self.month,)
 
 
-# ---------------------------------------------------------------------------
 # 規則の選び方（id → 条件。条件は (当たるか, 問いの語で決まったか)）
-# ---------------------------------------------------------------------------
 
 Trigger = Callable[[_Ctx, object], tuple[bool, bool]]
 
@@ -361,7 +347,7 @@ CATALOG: tuple[tuple[str, Trigger], ...] = (
     ("GATE-BEAR-1", _t_bear1),  # クマの入山禁止地域（notices.json の entry_restriction）
     ("GATE-FERRY-2", _t_ferry2),  # 飛島に日帰り AND 10〜3月
     ("GATE-DAY-5", _t_day5),  # 獅子ヶ鼻湿原の入山14時・下山16時（その場所の体験の規則）
-    ("GATE-SOLO-5", _t_solo5),  # 獅子ヶ鼻湿原の早朝深夜・単独入山の自粛（15編 8.1）
+    ("GATE-SOLO-5", _t_solo5),  # 獅子ヶ鼻湿原の早朝深夜・単独入山の自粛
     ("GATE-SOLO-1", _t_solo1),  # 1人での登山
     ("GATE-FAC-4", _t_fac4),  # 山中は圏外（桑ノ木台湿原は体験の規則に載る）
     ("GATE-BEAR-4", _t_bear4),  # 春・秋の早朝と夕方のクマ
@@ -387,7 +373,7 @@ PRESENT: dict[str, tuple[tuple[str, ...], ...]] = {
     "GATE-BEAR-2": ((r"クマ|熊", r"鈴|クマダス|出没"),),
     "GATE-SNOW-2": ((r"雪崩",),),
     "GATE-AGE-2": ((r"小学(?:校)?3年|小学(?:校)?三年|小3|低学年", r"保護者|同伴"),),
-    # 「推奨」だけでは足りない（条件・必須と言っているときだけ。fact_audit_r2 3章 E03）
+    # 「推奨」だけでは足りない（条件・必須と言っているときだけ）
     "GATE-VOL-1": ((r"ヘルメット[^。\n]{0,30}(?:必須|条件|義務|必要|(?:着用|持参)してください|持参・着用|着用が)",),),
 }
 
@@ -424,9 +410,6 @@ def is_present(rule_id: str, answer: str) -> bool:
     return any(all(re.search(p, e) for p in group) for group in PRESENT_EN.get(rule_id, ()))
 
 
-# ---------------------------------------------------------------------------
-# 問いの場所
-# ---------------------------------------------------------------------------
 
 _SITE_SPLIT = re.compile(r"[・／/（）()「」\s]+")
 _SHORT_SUFFIX = re.compile(r"(伏流水|湿原|渓谷|高原|海岸|海水浴場|園地|牧場|神社|の滝|カヌーパーク)$")
@@ -484,9 +467,8 @@ def _site_terms(data) -> dict[str, str]:
     return terms
 
 
-# 英語の問いの地名（_en_text 済みの語 → 日本語の場所の語）。15編 12章「外国語での表記」の表（lang.english_names）を
-# 実行時に読み、表に無いローマ字表記・英語の呼び方をここに足す。日本語の語は _site_terms で場所に引けるものにする
-# （「象潟」「遊佐」「鳥海山」のように日本語でも1か所に決まらない語は、英語でも場所を決めない）
+# 英語の問いの地名（_en_text 済みの語 → 日本語の場所の語）。lang.english_names の表に無い表記・呼び方をここに足す。
+# 日本語の語は _site_terms で場所に引けるものにする（「象潟」「遊佐」のように1か所に決まらない語は、英語でも決めない）
 EN_PLACE_ALIASES: dict[str, str] = {
     "shishigahana": "獅子ヶ鼻湿原", "shishigahana wetland": "獅子ヶ鼻湿原", "shishigahana wetlands": "獅子ヶ鼻湿原",
     "shishigahana marsh": "獅子ヶ鼻湿原", "shishigahana moor": "獅子ヶ鼻湿原", "shishigahana shitsugen": "獅子ヶ鼻湿原",
@@ -513,7 +495,7 @@ _EN_PLACE_CACHE: dict[str, object] = {}
 
 
 def _en_place_terms() -> dict[str, str]:
-    """英語の地名（_en_text 済み）→ 日本語の語。15編 12章の表 + EN_PLACE_ALIASES（表が読めなければ別称だけ）。"""
+    """英語の地名（_en_text 済み）→ 日本語の語。lang.english_names の表 + EN_PLACE_ALIASES（表が読めなければ別称だけ）。"""
     try:
 
         _src, pairs = english_names()
@@ -594,8 +576,7 @@ def _subject_sites(question: str, data) -> tuple[list, bool]:
                 ids = in_area
     named = bool(ids)
     if not ids:
-        # ナレッジでほぼ1か所の話にしか出ない語（「管理棟」）。推した場所なので、その場所の規則（入山14時・航路）は
-        # 足さない（fact_audit_r2 3章 S046「クマに出会ったら」→ 入山14時、E03「山頂の登山ガイド」→ 飛島航路）
+        # ナレッジでほぼ1か所の話にしか出ない語（「管理棟」）。推した場所なので、その場所の規則（入山14時・航路）は足さない
         try:
             from app.usecases.placeless import associated_place
 
@@ -608,9 +589,6 @@ def _subject_sites(question: str, data) -> tuple[list, bool]:
     return [data.sites[i] for i in ids], named
 
 
-# ---------------------------------------------------------------------------
-# 本体
-# ---------------------------------------------------------------------------
 
 
 def is_doing_question(question: str) -> bool:
