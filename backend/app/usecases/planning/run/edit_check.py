@@ -21,7 +21,7 @@ def prepare(spec, state, shown, data):
         d.counts = dict(spec.counts)
     if spec.op != 'keep' and shown.area and len({data.site_of(data.activities[a]).area for a in old if a in data.activities}) > 1:
         d.edit_area = shown.area.id
-    # 計画52：体験の削除でも、表示中のお昼の希望を引き継ぐ。
+    # 体験の削除でも、表示中のお昼の希望を引き継ぐ
     lunch = next((s.lunch for s in shown.slots if s.lunch and s.lunch.spot_id), None)
     if lunch:
         d.lunch_spot = lunch.spot_id

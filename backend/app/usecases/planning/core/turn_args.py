@@ -1,6 +1,4 @@
-"""LLM が plan_day に渡す引数のモデルとスキーマ、1ターン分の入出力（PlanTurn）、引数を当てた結果（Applied）。
-他の planning モジュールを実行時には import しない、データの型だけの下位モジュール。
-"""
+"""plan_day の引数のモデルとスキーマ、1ターン分の入出力（PlanTurn）、引数を当てた結果（Applied）。実行時には他の planning モジュールを import しない"""
 from __future__ import annotations
 
 import json
@@ -83,8 +81,8 @@ class EditArg(BaseModel):
 
 
 class PlanDayArgs(BaseModel):
-    # 計画39：直しの意図はコードが発話から読む。LLM に edit の引数を見せると、時刻の変更（「やっぱり10時から」）を
-    # edit に入れて start_text を空にした（実機の対話試験）。schema には出さず、受け口だけ残す
+    # 直しの意図はコードが発話から読む。LLM に edit の引数を見せると、時刻の変更を edit に入れて
+    # start_text を空にするので、schema には出さず受け口だけ残す
     edit: EditArg | None = None
     values: list[ValueArg] = Field(default_factory=list)
     date_text: str | None = Field(default=None, description="日付の語句を発話のまま（今度の土曜/10月18日）。計算しない")
@@ -103,7 +101,7 @@ class PlanDayArgs(BaseModel):
     area_hint: AreaArg | None = None
 
     def evidence_texts(self) -> list[str]:
-        """引数が根拠にした発話の語句（日付・時刻の語句と、各引数の evidence）。"""
+        """引数が根拠にした発話の語句（日付・時刻の語句と、各引数の evidence）"""
         out = [self.date_text, self.start_text, self.end_text]
         for name in ('party_size', 'youngest', 'has_75plus', 'has_car', 'pets', 'wheelchair', 'effort', 'weather_mode', 'area_hint'):
             arg = getattr(self, name)
@@ -124,8 +122,7 @@ def _ev_obj(value: dict) -> dict:
             "required": ["value", "evidence"]}
 
 
-# LLM に見せる引数の JSON スキーマ。pydantic の自動生成（約3,900字）は anyOf/null/title で
-# 冗長なので手で書く（約1,500字）。受け取った値の検査は PlanDayArgs で行う
+# LLM に見せる引数の JSON スキーマ。pydantic の自動生成は anyOf/null/title で長くなるので手で書く。受け取った値の検査は PlanDayArgs で行う
 PLAN_DAY_SCHEMA: dict = {
     "type": "object",
     "properties": {
@@ -164,23 +161,22 @@ _FULLWIDTH_PUNCT = re.compile(r'(?<![0-9０-９])([．，])|([．，])(?![0-9０
 
 
 def normalize_punctuation(text: Any) -> Any:
-    """全角のピリオド・カンマ（．，）を句点・読点に揃える。数字の間（9．5km、1，000）は触らない。"""
+    """全角のピリオド・カンマ（．，）を句点・読点に揃える。数字の間（9．5km、1，000）は触らない"""
     if not isinstance(text, str):
         return text
     return _FULLWIDTH_PUNCT.sub(lambda m: '。' if (m[1] or m[2]) == '．' else '、', text)
 
 
-# run_plan_day と同じ形の呼び出し。聞き取りの答えの後処理が、条件を当てた turn で組み直しを呼び戻すために受け取る
-# （run/pending_answers.py が run_plan_day を import しないで済むように、run_plan_day 側から渡す）
+# run_plan_day と同じ形の呼び出し。聞き取りの答えの後処理が組み直しを呼び戻すために、run_plan_day 側から渡す（循環 import を避ける）
 Replan = Callable[[PlanDayArgs, 'PlanTurn', 'Settings | None'], Awaitable[PlanPayload]]
 
 
 @dataclass
 class PlanTurn:
-    """1ターン分の plan_day の入出力。chat_turn が作り、ツールが結果を置く。"""
+    """1ターン分の plan_day の入出力。chat_turn が作り、ツールが結果を置く"""
 
     plan_state: PlanState | None = None  # 会話の状態（snapshot と嗜好の合成。嗜好があれば表示中のプランが無くても入る）
-    # 表示中のプラン＝最新 snapshot の payload（§4.3）。「最初のプラン」と変化の1行の基準はこちら
+    # 表示中のプラン＝最新 snapshot の payload。「最初のプラン」と変化の1行の基準はこちら
     plan_payload: PlanPayload | None = None
     previous_plan: dict | None = None
     prev_assistant: str = ""
@@ -190,7 +186,7 @@ class PlanTurn:
     user_text: str = ""  # 最新の利用者の発話（evidence の照合先）
     now: datetime | None = None  # テスト用。None なら現在時刻（JST）
     weather: WeatherContext | None = None  # テスト用。None なら気象庁（キャッシュつき）
-    # コードが書く文（プラン・注記・本文）の言語（users.lang。設計書 field-experiment-design §7.1）。LLM の答えは発話の言語
+    # コードが書く文（プラン・注記・本文）の言語（users.lang）。LLM の答えは発話の言語
     lang: str = "ja"
     intake_question: bool = False  # 聞き取りを保ったまま情報の質問に答える
     intake_reading: bool = False
@@ -200,14 +196,14 @@ class PlanTurn:
     offer_options: bool = False
     ask_only: bool = False  # 表示中の ok のプランがあれば、状態もプランも変えず質問として扱う
     payloads: list[PlanPayload] = field(default_factory=list)
-    # 直近の plan_day を「表示中のプランへの質問」として扱った（組み直さず payloads に積まない。§5.3）
+    # 直近の plan_day を「表示中のプランへの質問」として扱った（組み直さず payloads に積まない）
     question: bool = False
-    # 対話試験 2026-10-19：質問の早期 return でも決定的な説明を保持する。
+    # 質問の早期 return でも、決定的な説明を保持する
     hints: list[str] = field(default_factory=list)
     summaries: list[str] = field(default_factory=list)  # LLM に返した要約（照合に使う）
     dropped: list[str] = field(default_factory=list)  # 照合で捨てた項目（記録用）
-    cards: list[dict] = field(default_factory=list)  # 答えの下のカード（天気。計画83）
-    read_evidence: list[str] = field(default_factory=list)  # LLM の引数が根拠にした発話の語句（読み残しの検出が「読まれた」と数える。read/unread.py）
+    cards: list[dict] = field(default_factory=list)  # 答えの下のカード（天気）
+    read_evidence: list[str] = field(default_factory=list)  # LLM の引数が根拠にした発話の語句（読み残しの検出が「読まれた」と数える）
 
     def __setattr__(self, name, value):
         # 規則で読む発話はここで一度だけ整える。保存・表示する本文は別の経路で原文のまま
@@ -235,9 +231,9 @@ class Applied:
     dropped: list[str] = field(default_factory=list)
     # プランの注記に必ず出す文（最初のプランでも。「◯◯にしました」の notes とは別）
     warnings: list[str] = field(default_factory=list)
-    # 未解決の語句の案内（警告とは別。設計書 2026-10-18 §4.6）
+    # 未解決の語句の案内（警告とは別）
     hints: list[str] = field(default_factory=list)
-    # 条件・嗜好・時刻・日付のどれかが変わったか（設計書 field-experiment-design §5.3：変わらなければ質問のターン）
+    # 条件・嗜好・時刻・日付のどれかが変わったか（変わらなければ質問のターン）
     changed: bool = False
 
 
@@ -263,7 +259,7 @@ class EditSpec(BaseModel):
     source: Literal['text', 'llm', 'both'] = 'text'
 
     def dumps(self) -> str:
-        """操作の短い JSON。出所は会話に再適用する情報ではないので保存しない。"""
+        """操作の短い JSON（出所 source は会話に再適用する情報ではないので保存しない）"""
         payload = {_KEYS[k]: v for k, v in self.model_dump().items()
                    if k in _KEYS and v is not None and v != [] and v != {}}
         result = json.dumps(payload, ensure_ascii=False, separators=(',', ':'))

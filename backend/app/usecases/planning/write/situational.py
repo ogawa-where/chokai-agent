@@ -1,4 +1,4 @@
-"""計画41：状況の事実と試し組みから、聞く価値のある問いを作る。I/O は行わない。"""
+"""状況の事実と試し組みから、聞く価値のある問いを作る（I/O はしない）。"""
 import re
 from collections import Counter
 from collections.abc import Sequence
@@ -29,7 +29,7 @@ from app.usecases.planning.write.intake_cards import fill_answers
 
 PREF_BUDGET = 1
 MAX_ASSEMBLIES = 8
-# 計画41：状況の好みの問いは、計画35 と同じく入れ替わる体験が1件以上で聞く（模擬利用で 7.26 問・fit 最良）。
+# 好みの問いは、入れ替わる体験が 1 件以上のときに聞く
 PREF_MIN_CHANGED = 1
 # クマの注意確認は対象が広いため、4体験以上の変更に絞る。禁止の門は常に維持。
 BEAR_MIN_CHANGED = 4
@@ -44,7 +44,7 @@ def _premise(state, key, reason):
             state.asked.append(marker)
 
 
-# 計画58-D：札は短く、会話に出る答えは依頼・返答の文にする。key → ((日本語の答え 2 つ), (English answers 2))
+# 会話に出る答えの文。key → ((日本語の答え 2 つ), (English answers 2))
 _ANSWERS = {
     "peak": (("見ごろを優先してください", "見ごろにはこだわりません"), ("Please prioritize seasonal spots.", "No need to prioritize them.")),
     "rain": (("屋内中心でお願いします", "雨でも外を歩きたいです"), ("Please keep it mostly indoors.", "I'd like to walk outside even in rain.")),
@@ -168,7 +168,7 @@ class _Candidates:
         concern = "rain_concern" in state.asked
         if state.weather_mode == "auto" and base[1].plan and (base[1].plan.mode == "rain" or concern):
             rain, fair = self.probe(self.changed("weather_mode", "rain")), self.probe(self.changed("weather_mode", "fair"))
-            # 名指しした体験1件の可否も、雨の方針を尋ねる理由になる。
+            # 名指しした体験の可否が雨で変わる場合も、雨の方針を尋ねる理由になる
             requested = {h.target for h in state.history if h.kind in ("choose", "named") and h.target in ctx.data.activities}
             def requested_in(result):
                 return {it.act.id for it in result[1].plan.items if it.act and it.act.id in requested} if result and result[1].plan else set()
@@ -200,7 +200,7 @@ class _Candidates:
         if state.peak_first is None and peaks and self.changes([self.changed("peak_first", True)], preference=True):
             tag = sorted(peaks, key=lambda x: (-peaks[x], x))[0]
             label = t("season." + tag, lang)
-            # 計画58-C：雨でも使える代表を示す。writer にも名前を残す。
+            # 見ごろの代表を、場所が重ならないよう 2 件選んで問いに示す
             representatives, sites = [], set()
             for a in sorted(usable, key=lambda a: (-weighted(base_score(a, ctx), 0), a.id)):
                 if not in_peak(a, ctx) or tag not in a.season_tags or a.first_site in sites:
@@ -210,7 +210,7 @@ class _Candidates:
                 if len(representatives) == 2:
                     break
             examples = (", ".join(representatives) if en else "、".join(representatives))
-            verb = "are" if tag in ("autumn_leaves", "alpine_flower") else "is"  # 計画58：「The salmon run are」を直す
+            verb = "are" if tag in ("autumn_leaves", "alpine_flower") else "is"
             reason = f"Around {day} the {label} {verb} at {'their' if verb == 'are' else 'its'} best" if en else f"{day}ごろは{label}の見ごろです"
             examples_text = f" (such as {examples})" if en else f"（{examples}など）"
             text = f"{reason}{examples_text}. Shall I put the best seasonal spots first?" if en else f"{reason}{examples_text}。見ごろの場所を優先しますか？"
@@ -269,7 +269,7 @@ class _Candidates:
 
 
 def build_candidates(state: PlanState, ctx: PlanContext, lang: str = "ja") -> list[QuestionCandidate]:
-    """候補生成では入力の状態を変更しない。各試し組みを共有し、8回までにする。"""
+    """聞く価値のある問いの候補を作る。入力の状態は変えず、試し組みは共有して 8 回までにする。"""
     if not (state.intake and "voi" in state.asked and "agentq" in state.asked):
         return []
     work = _Candidates(state, ctx, lang)
@@ -339,7 +339,7 @@ def apply_choice(payload: PlanPayload, candidate_id: str) -> bool:
 def stop_asking(state: PlanState) -> None:
     if "q:stop" not in state.asked:
         state.asked.append("q:stop")
-    # 成立条件は引き続き判定する。key 自体は追加せず、聞かない値だけを前提に出す。
+    # key 自体は asked に足さず、聞かない値だけを前提として出す
     for key in ("has_car", "effort"):
         if getattr(state.conditions, key).status != "confirmed":
             for marker in (f"premise:{key}", f"skip:{key}:budget"):

@@ -23,7 +23,7 @@ PATTERNS = {
 
 def eligible(text):
     text = re.sub(r"what locals (?:actually )?eat", "local food", text, flags=re.I)
-    # Quotes, information questions and rejected preferences are not disclosures.
+    # 引用・情報の質問・否定された好みは、好みの表明として数えない
     if re.search(r'景色.*(?:眺め|楽し).*(?:たくない|たくありません)|(?:静か|地元).*(?:たくない|たくありません)', text):
         return False
     if re.search(r"(?:^|\s)'[^']+'(?:\s|[.,]|$)", text):
@@ -65,7 +65,7 @@ WALKING = {'lowland_walk', 'hiking_mountaineering', 'nature_observation'}
 
 
 def walk_reason(a):
-    """Why an on-foot activity conflicts with less walking: 'duration', 'demanding' or None."""
+    """歩きの体験が「歩く量は少なめ」に合わない理由。'duration'・'demanding'・None のどれか。"""
     if a.category not in WALKING:
         return None
     if a.difficulty > 1 or a.fitness >= 3:

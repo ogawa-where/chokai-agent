@@ -1,4 +1,4 @@
-"""Describe requested day changes using the assembled result."""
+"""依頼で変わった一日の中身を、組み直した結果から短い文にする。"""
 import hashlib
 import json
 
@@ -21,7 +21,7 @@ def join_en(items):
 
 
 def date_swap_note(old_ids, new_ids, ctx, data: PlanningData, lang='ja'):
-    """日付を変えて体験が入れ替わったとき、何が何に替わったかと、外れた体験の理由（新しい日の判定）を言う。入れ替わらなければ空。"""
+    """日付変更で体験が入れ替わったとき、替わった内容と外れた理由を言う。入れ替わらなければ空。"""
     gone = [a for a in dict.fromkeys(old_ids) if a not in new_ids]
     came = [data.activities[a].name(lang) for a in dict.fromkeys(new_ids) if a not in old_ids]
     if not gone:
@@ -96,7 +96,7 @@ def outcome_notes(before, after, requests, targets, data, lang='ja', *, count_un
     return join_notes(notes, lang)
 
 
-# 計画59：移動・時刻だけを変える入口で共通に使う。
+# 移動・時刻だけを変える入口で共通に使うキー
 LOGISTICS_KEYS = {'origin', 'destination', 'destination_same', 'return_trip', 'start_time', 'end_time'}
 
 
@@ -112,9 +112,10 @@ def logistics_only(before, after):
 
 
 def logistics_note(before, after, keys, data, lang='ja'):
-    """計画59：条件の変更を先に言い、表示中の行程との差を続ける。"""
+    """条件の変更を先に言い、表示中の行程との差を続ける。"""
     en = lang == 'en'
     notes = []
+    # 終わり時刻（未指定なら日の入りか 17:00 の早い方）
     clock = lambda n: f'{n//60}:{n%60:02}'
     st = after.plan_state
     end = st.conditions.end_time.value
@@ -141,6 +142,7 @@ def logistics_note(before, after, keys, data, lang='ja'):
             notes.append(f'Departure set to {departure}.' if en else f'出発を{departure}にしました。')
         elif key == 'end_time':
             notes.append(f'The day ends at {finish}.' if en else f'終わりを{finish}にしました。')
+    # 外れた・入った体験と昼食の変化を言う
     lunch = lambda p: next((s for s in p.slots if s.lunch), None)
     b, a = lunch(before), lunch(after)
     lunch_dropped = bool(b and not a)
@@ -175,7 +177,7 @@ def logistics_note(before, after, keys, data, lang='ja'):
 
 
 def classified_diff(before, after, lang='ja'):
-    """計画59：枠をまたいだ移動を追加・入れ替えと呼ばない。"""
+    """枠をまたいだ移動を追加・入れ替えと呼ばない。"""
     old = {x for values in before.values() for x in values}
     new = {x for values in after.values() for x in values}
     removed = old - new
@@ -202,7 +204,7 @@ def classified_diff(before, after, lang='ja'):
 
 
 def slot_titles(p: PlanPayload) -> dict[str, list[str]]:
-    """枠ごとの体験名（1つの枠に2件入ることがある：order_in_slot）。"""
+    """枠ごとの体験名（1 つの枠に 2 件入ることがある）。"""
     out: dict[str, list[str]] = {}
     for s in p.slots:
         if s.activity_id:
@@ -211,7 +213,7 @@ def slot_titles(p: PlanPayload) -> dict[str, list[str]]:
 
 
 def diff_note(before: PlanPayload | None, after: PlanPayload, lang: str = "ja") -> str:
-    """表示中のプランから替わった枠（§6.6 の後半）。"""
+    """表示中のプランから替わった枠を言う。"""
     if before is None or before.status != "ok" or after.status != "ok" or before.date != after.date:
         return ""
     old_order = [s.activity_id for s in before.slots if s.activity_id]
@@ -227,7 +229,7 @@ def diff_note(before: PlanPayload | None, after: PlanPayload, lang: str = "ja") 
 
 
 def weather_signature(w: WeatherContext | None, day) -> str:
-    """変化の1行のための気象の要約（訪問日の予報・警報・火山）。"""
+    """気象の変化を検知するための要約（訪問日の予報・警報・火山）。"""
     if w is None:
         return "none"
     parts = [
@@ -239,7 +241,7 @@ def weather_signature(w: WeatherContext | None, day) -> str:
 
 
 def slot_map(items) -> dict[str, str]:
-    """枠 → 体験 ID。1枠に2件なら2件目は「morning#2」のキー（固定には1件目の「morning」を使う）。"""
+    """枠 → 体験 ID。1 枠に 2 件なら 2 件目のキーは「morning#2」になる。"""
     out, counts = {}, {}
     for it in sorted(items,key=lambda it: (it.begin if it.begin is not None else it.start*720,it.order)):
         if it.act:
@@ -251,7 +253,7 @@ def slot_map(items) -> dict[str, str]:
 
 
 def slot_diff_note(before: dict[str, str], res: AssembleResult, data: PlanningData, lang: str = "ja", *, before_times=None) -> str:
-    """計画59：変化の1行の後半（どの枠が何に替わったか）。変わらなければそう書く。"""
+    """どの枠が何に替わったかを言う。変わらなければそう書く。"""
     from app.usecases.planning.write.change_notes import classified_diff
     def titles(mapping):
         out = {}
@@ -269,14 +271,14 @@ def slot_diff_note(before: dict[str, str], res: AssembleResult, data: PlanningDa
 
 
 def join_diff(note: str | None, diff: str, lang: str = "ja") -> str | None:
-    """変化の1行に、枠の差分（「（午前を「A」に替えました）」）を続ける。差分だけなら括弧を外す。"""
+    """変化の文に枠の差分を続ける。差分だけなら括弧を外す。"""
     if not diff:
         return note
     if note:
         return f"{note}{diff}" if lang != "en" else f"{note} {diff}"
     opening, closing = ("（", "）") if lang != "en" else ("(", ")")
     groups, depth, start = [], 0, 0
-    for i, ch in enumerate(diff):  # 括弧のまとまり（体験の名前の中の括弧は入れ子として数える）を、1つずつ括弧を外して並べる
+    for i, ch in enumerate(diff):  # 括弧書きを 1 つずつ外して並べる（体験名の中の括弧は入れ子として数える）
         if ch == opening:
             if depth == 0:
                 start = i + 1

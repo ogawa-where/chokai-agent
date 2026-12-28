@@ -1,4 +1,4 @@
-"""Request-local observations of executed planning work; no synthetic stages."""
+"""実行した計画の処理を、リクエストごとに観測して進捗として流す"""
 import asyncio
 from contextlib import aclosing, suppress
 from contextvars import ContextVar
@@ -14,7 +14,7 @@ def stage(key: str) -> None:
 
 
 async def with_progress(stream):
-    """Merge observations and stream events in occurrence order; cancel on disconnect."""
+    # 観測とストリームのイベントを発生順に混ぜて流す。切断されたら取り消す
     queue = asyncio.Queue()
     seen = set()
 
@@ -53,7 +53,7 @@ async def with_progress(stream):
 
 
 def capture_actions(fn):
-    """Observe /plan work using the same hooks as /chat, scoped to the request."""
+    # /chat と同じフックで /plan の処理を観測する（リクエスト内だけ）
 
     @wraps(fn)
     async def wrapped(*args, **kwargs):
@@ -71,6 +71,6 @@ def capture_actions(fn):
 
 
 def recorded_keys():
-    # /plan observer owns the list; keep retrieval explicit through an attribute.
+    # キーの一覧は /plan の観測関数が持つ
     observer = _observer.get()
     return getattr(observer, 'keys', None)

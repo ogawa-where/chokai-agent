@@ -1,4 +1,4 @@
-"""Offline place resolution and localized origin questions."""
+"""出発地・到着地の読み取り（地名の解決）と、出発地の問い"""
 import re
 import unicodedata
 
@@ -13,16 +13,17 @@ EN_ORIGINS = {'ORG-0006':'Michi-no-Eki Ouchi', 'ORG-0001':'Michi-no-Eki Kisakata
               'ORG-0003':'Hokodate Visitor Center', 'ORG-0004':'Apon Nishihama', 'ORG-0005':'Chokai Raptor Center'}
 
 
-# 計画36 の出発地の問いの選択肢（計画40 で候補の道の駅を増やしても、問いの選択肢は変えない）
+# 出発地の問いに並べる道の駅（候補の出発点が増えても問いの選択肢は変えない）
 QUESTION_ORIGINS = ('ORG-0006', 'ORG-0001', 'ORG-0002')
-# 出発地の問いに並べる登山口（研究者 2026-11-01：現在地 → 登山口 → 道の駅の順）。中島台（ORG-0017）は湿原の起点なので入れない
+# 出発地の問いに並べる登山口（現在地 → 登山口 → 道の駅の順）。中島台（ORG-0017）は湿原の起点なので入れない
 QUESTION_TRAILHEADS = ('ORG-0013', 'ORG-0014', 'ORG-0015', 'ORG-0016')
 
 
 def fold_kana_drop_michinoeki(text):
     s = unicodedata.normalize('NFKC',text).lower()
     s = ''.join(chr(ord(c)-0x60) if 'ァ'<=c<='ヶ' else c for c in s)
-    return re.sub(r'(?<!にかほ)(?<!由利本荘)(?<!酒田)の?(?:道の駅|みちのえき|michinoeki)', '', re.sub(r'[\s「」『』（）()・-]', '', s))  # 「象潟のみちのえき」「象潟の道の駅」も「道の駅象潟」と同じ（市の名前の「にかほの道の駅」は、どの駅か決まらない）
+    # 「象潟のみちのえき」「象潟の道の駅」も「道の駅象潟」と同じにする（市名の「にかほの道の駅」は、どの駅か決まらないので外さない）
+    return re.sub(r'(?<!にかほ)(?<!由利本荘)(?<!酒田)の?(?:道の駅|みちのえき|michinoeki)', '', re.sub(r'[\s「」『』（）()・-]', '', s))
 
 
 def origin_label(o, lang):
@@ -35,17 +36,20 @@ _FRAME_TAIL = re.compile(r'(?:の(?:近く|あたり|周辺|付近))?(?:で(?:�
 
 
 def strip_origin_frame(text):
-    """出発地を文で言う形から場所の名前だけを取り出す。枠が無ければそのまま。"""
+    """出発地を文で言う形から場所の名前だけを取り出す（枠が無ければそのまま）"""
     plain = text.strip()
-    plain_no_marks = re.sub(r'[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B50\uFE0F]+', '', plain).strip()  # 「道の駅鳥海で✨」の絵文字
+    # 「道の駅鳥海で✨」の絵文字を外す
+    plain_no_marks = re.sub(r'[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B50\uFE0F]+', '', plain).strip()
     stripped = _FRAME_TAIL.sub('', _FRAME_HEAD.sub('', plain_no_marks, count=1), count=1).strip()
     return stripped if stripped and stripped != plain and not re.fullmatch(r'[\d\s:年月日時分半午前後]+', stripped) else plain
 
 
 def resolve_place(text, data, lang='ja'):
+    # 範囲外と分かっている地名は解決しない
     text = strip_origin_lead(str(text))
     if known_place(text):
         return None
+    # 現在地・地図で選んだ地点（here:緯度,経度 / tap:緯度,経度）
     if text.startswith(('here:', 'tap:')):
         try:
             lat, lon = map(float,text.split(':', 1)[1].split(','))
@@ -54,10 +58,12 @@ def resolve_place(text, data, lang='ja'):
         except ValueError:
             pass
         return None
+    # 「〜から」「from 〜」「〜の自宅」などの飾りを外して名前を取り出す
     text = re.sub(r"^(?:starting |leaving )?from\s+", "", text, flags=re.I)
     text = re.sub(r"(?:から(?:出発|行く)?|より|発)[。.!！]*$", "", text).strip()
     text = strip_origin_frame(text)
     text = re.sub(r"(?:の自宅|の家|\s+home)$", "", text, flags=re.I)
+    # 候補の出発点の名前・別名と照合する
     n = fold_kana_drop_michinoeki(text)
     representative = {'鳥海山荘': 'ORG-0015', 'chokai sanso': 'ORG-0015', 'にかほ市': 'ORG-0010', 'nikaho': 'ORG-0010'}
     representative = {fold_kana_drop_michinoeki(k): v for k, v in representative.items()}
@@ -72,13 +78,13 @@ def resolve_place(text, data, lang='ja'):
         names = [o.label, re.split('「',o.label)[0], *re.findall('「([^」]+)」',o.label), EN_ORIGINS.get(o.id,''), o.name_en, *o.aliases]
         if text == o.id or any(n == fold_kana_drop_michinoeki(s) for s in names if s):
             return Origin(kind='station',ref=o.id,label=((f'{text} ({origin_label(o,lang)})' if lang == 'en' else f'{text}（{origin_label(o,lang)}）') if n != fold_kana_drop_michinoeki(origin_label(o,lang)) and n in {fold_kana_drop_michinoeki('遊佐'), fold_kana_drop_michinoeki('象潟'), fold_kana_drop_michinoeki('にかほ市'), fold_kana_drop_michinoeki('Sakata'), fold_kana_drop_michinoeki('Yuza'), fold_kana_drop_michinoeki('Kisakata')} else origin_label(o,lang)),lat=o.lat,lon=o.lon)
+    # 場所の名前、無ければ市町村・地域の名前と照合する
     sites = sorted(data.sites.values(),key=lambda site:site.id)
     matches = [site for site in sites if text==site.id or n in {fold_kana_drop_michinoeki(site.name), fold_kana_drop_michinoeki(site.name_en)}]
     if not matches:
         matches = [site for site in sites if n in {fold_kana_drop_michinoeki(site.municipality),fold_kana_drop_michinoeki(area_name(data,site.area,lang))}]
     if matches:
-        # Areas have no single address: use the known point nearest their centroid,
-        # retaining its name so the user can see the exact departure selected.
+        # 地域には 1 つの住所が無いので、重心に一番近い既知の点を使い、選ばれた出発地が分かるようその名前を残す
         lat = sum(site.lat for site in matches)/len(matches)
         lon = sum(site.lon for site in matches)/len(matches)
         site = min(matches,key=lambda site:((site.lat-lat)**2+(site.lon-lon)**2,site.id))
@@ -91,7 +97,7 @@ def resolve_place(text, data, lang='ja'):
 
 
 def origin_context(data, state, now, weather):
-    """日付未指定の候補は今日で判定し、旅行日は確定しない。"""
+    """日付未指定のときは今日として文脈を作る（旅行日は確定しない）"""
     if state.conditions.visit_date.value is None:
         state = state.model_copy(deep=True)
         state.conditions.visit_date.value = now.astimezone(JST).date()
@@ -112,7 +118,7 @@ def origin_question(st, data, lang='ja', unavailable=False, unknown=None, ctx=No
             text = refusal(outside, lang)
     opts = [] if unavailable else [QuestionOption(label='Current location' if lang=='en' else '現在地',action=PlanAction(kind='chip',chip_id='origin:here'))]
     by_id = {o.id: o for o in data.origins}
-    # 登山口：その日に冬期閉鎖で出発地にできないもの（鉾立など）は出さない
+    # 登山口は、その日に冬期閉鎖で出発地にできないもの（鉾立など）を出さない
     trailheads = [by_id[i] for i in QUESTION_TRAILHEADS if i in by_id
                   and not (ctx is not None and (winter_closed_origin(by_id[i], ctx, data) or _trailhead_road_closed(i, ctx)))]
     opts += [QuestionOption(label=origin_label(o,lang),action=PlanAction(kind='chip',chip_id='origin:'+o.id)) for o in trailheads]
@@ -123,8 +129,8 @@ def origin_question(st, data, lang='ja', unavailable=False, unknown=None, ctx=No
     return Question(key='origin',text=text,options=opts)
 
 
-# 祓川線・湯ノ台（県道368号）は冬期閉鎖でブルーラインより遅く開く（ナレッジ：湯ノ台口は6月上旬）。
-# 年ごとの実績が無いので、11月〜5月は出発地の候補から外す（控えめに）。
+# 祓川線・湯ノ台（県道368号）は冬期閉鎖でブルーラインより遅く開く（湯ノ台口は6月上旬）。
+# 年ごとの実績が無いので、11月〜5月は出発地の候補から外す
 _LATE_OPENING_TRAILHEADS = ('ORG-0014', 'ORG-0015')
 
 
@@ -133,7 +139,7 @@ def _trailhead_road_closed(origin_id, ctx):
 
 
 def winter_closed_origin(origin, ctx, data):
-    """冬期閉鎖中のブルーライン沿い（鉾立・山上の地域）にある出発地か。この日は出発地にできない（計画71 R6）。"""
+    """冬期閉鎖中のブルーライン沿い（鉾立・山上の地域）にある出発地か。この日は出発地にできない"""
     if origin is None or origin.lat is None or origin.lon is None or ctx.day is None:
         return False
     near = [site for site in data.sites.values() if site.area == 'hokodate_blueline'
@@ -163,11 +169,11 @@ def stated_origin(text, data, lang='ja'):
     text = re.sub(r"(?:^|(?<=[、。,\s]))(?:朝|午前|午後)?\d{1,2}時(?:半|\d{1,2}分)?(?:に|ごろ|頃)?(?=[^、。,\s]+から)", "", text)
     text = re.sub(r"(.+?)(?:ってとこ)?泊まってるからそっから", r"\1から", text)
     candidates = [(m[1].strip(), False, bool(m[2])) for m in re.finditer(r'([^、。,.!?]{1,160}?)から(出発|行く)?', text)]
-    # 「出発地を遊佐駅にして」「スタートは象潟駅に変更」「遊佐駅を出発地に」：出発地の言い方（から、の無い形）
+    # 「出発地を遊佐駅にして」「スタートは象潟駅に変更」「遊佐駅を出発地に」（から、の無い形）
     candidates += [(m[1].strip(), False, True) for m in re.finditer(
         rf'(?:出発地|出発点|出発|スタート地点|スタート|始点|起点)(?:を|は|も)?([^、。,.!?]{{1,40}}?)(?:に|へ)(?:{_CHANGE_TAIL})', text)]
     candidates += [(m[1].strip(), False, True) for m in re.finditer(r'([^、。,.!?]{1,40}?)(?:を|は)(?:出発地|出発点|スタート地点|始点)(?:に|へ|として)', text)]
-    # 「出発は道の駅象潟だ」「遊佐町の吹浦駅集合です」：から・に の無い言い方
+    # 「出発は道の駅象潟だ」「遊佐町の吹浦駅集合です」（から・に の無い形）
     candidates += [(strip_origin_frame(m[0]), False, True) for m in re.finditer(r'(?:出発(?:地|点)?|スタート(?:地点)?|集合(?:場所)?)(?:は|を|も|が)[^、。,.!?]{1,40}', text)]
     candidates += [(m[1].strip(), False, True) for m in re.finditer(r'([^、。,.!?]{1,40}?)(?:に)?集合(?:です|だ|します)?(?=[、。,.!?]|$)', text)]
     candidates += [(m[1].strip(), True, False) for m in re.finditer(r'\bstaying at\s+([^,.!?]+)', text, re.I)]
@@ -225,7 +231,7 @@ def state_origin_label(origin, data, lang='ja'):
 
 
 def return_point(state_or_ctx):
-    """現地解散なら帰りなし。それ以外は到着地、未指定なら出発地。"""
+    """帰りの行き先。現地解散なら None、それ以外は到着地、未指定なら出発地"""
     origin = state_or_ctx.origin
     if origin is not None and not origin.return_trip:
         return None
@@ -233,12 +239,12 @@ def return_point(state_or_ctx):
 
 
 def same_point(a, b):
-    """候補の参照または座標が同じ地点。"""
+    """候補の参照または座標が同じ地点か"""
     return bool(a and b and ((a.ref and a.ref == b.ref) or (a.lat == b.lat and a.lon == b.lon)))
 
 
 def destination_phrase(text):
-    """到着依頼の場所を取り出す。質問・出発の指定は除く。"""
+    """到着の頼みから場所を取り出す。質問・出発の指定は除く"""
     if re.search(r'から|出発|[?？]|ですか|ますか|でしょうか|\b(?:from|can|could|where|would|should)\b', text, re.I):
         return None
     text = text.strip().rstrip('。！!.．')
@@ -254,7 +260,7 @@ def destination_phrase(text):
         match = re.search(pattern, text, re.I)
         if match:
             phrase = match[1].strip()
-            # These endings also describe a time or pace, rather than a place.
+            # 「ゆっくり」「17時」などは場所ではなく時刻・ペースの言い方
             value = unicodedata.normalize('NFKC', phrase)
             if re.search(r"のんびり|ゆっくり|詰めず|ゆったり|(?:^|\s)\d|[\d一二三四五六七八九十〇零]+\s*時|\b(?:[ap]\.?m\.?|o['’]clock)\b", value, re.I):
                 return None
@@ -267,7 +273,7 @@ def stated_destination(text, data, lang='ja'):
     return resolve_place(phrase, data, lang) if phrase else None
 
 
-# 範囲外と分かっている地名だけ。未知の固有名詞から範囲外とは推測しない。
+# 範囲外と分かっている地名だけ（未知の固有名詞から範囲外とは推測しない）
 OUTSIDE_PLACES = (
     ('北海道', 'Hokkaido'), ('青森', 'Aomori'), ('岩手', 'Iwate'), ('宮城', 'Miyagi'),
     ('福島', 'Fukushima'), ('茨城', 'Ibaraki'), ('栃木', 'Tochigi'), ('群馬', 'Gunma'),
@@ -287,7 +293,7 @@ OUTSIDE_PLACES = (
 
 
 def outside_destination(text, data):
-    """観光先が既知の範囲外地名に当たる場合だけ案内する。出発地や未知の名前は除く。"""
+    """観光先が既知の範囲外の地名に当たるか。出発地や未知の名前は除く"""
     matches = re.finditer(
         r"(?:^|[、。\s])([^、。\s]{2,30}?)(?:の(?:観光|旅|日帰り)|で(?:観光|遊|過ご|日帰り|一日)|を観光)"
         r"|\b(?:in|around)\s+([A-Za-zÀ-ž]+(?:[. ]+[A-Za-zÀ-ž]+){0,3})", text, re.I)
@@ -304,7 +310,7 @@ def outside_destination(text, data):
 
 
 def explicit_origin(text, data, lang='ja'):
-    """直しの文の中の出発地。候補の出発点（駅・道の駅など）か「出発」の語があるときだけ。順番の言葉は出発地にしない。"""
+    """直しの文の中の出発地。候補の出発点（駅・道の駅など）か「出発」の語があるときだけ。順番の言葉は出発地にしない"""
     if re.search(r'順番|順序|最初|先に|まず|午前は|午後は|\b(?:first|order|start with|begin with)\b', text or '', re.I):
         return None
     found = stated_origin(text, data, lang)
@@ -314,7 +320,7 @@ def explicit_origin(text, data, lang='ja'):
 
 
 def remember_origin(state, texts, data, lang='ja'):
-    """読めた出発地を保持する。履歴は古い発話から渡す。"""
+    """読めた出発地を state に保持する（texts は古い発話から渡す）"""
     for text in texts:
         origin = stated_origin(text, data, lang)
         if origin:

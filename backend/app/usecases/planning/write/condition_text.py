@@ -1,4 +1,4 @@
-"""計画57：条件シートの依頼と組み直した結果を会話に残す。"""
+"""条件シートの依頼文と、組み直した結果の返事を作る。"""
 import re
 from datetime import date
 from types import SimpleNamespace
@@ -19,6 +19,7 @@ def condition_request_text(items, plan_state_before, data, lang="ja", plan_state
         key, value = item.key, item.value
         label_key = {"visit_date": "label_date", "start_time": "start", "end_time": "end",
                      "party_size": "size", "has_car": "car", "has_75plus": "senior"}.get(key, key)
+        # 項目ごとに「〜を〜にして」の句を作る
         label = t("req." + label_key, lang) if key in SHEET_KEYS else key
         if lang == "ja":
             label = {"youngest": "同行者", "has_75plus": "75歳以上の方", "end_time": "終わり"}.get(key, label)
@@ -58,7 +59,7 @@ def condition_request_text(items, plan_state_before, data, lang="ja", plan_state
         else:
             shown = str(value)
         if lang == "en":
-            # 計画59：画面の出発地・到着地を、自然な依頼の句にする。
+            # 出発地・到着地は自然な依頼の句にする
             prefix = label if key in ('origin', 'destination') else (
                 ('with ' if key in ('start_time', 'end_time') else '')
                 + {'start_time': 'departure', 'end_time': 'the end'}.get(key, label.lower()) + ' set to')
@@ -95,6 +96,7 @@ def condition_reply_text(payload, previous, lang="ja", request_message=None, key
     note = (payload.change_note or '').strip()
     if keys and set(keys) <= LOGISTICS_KEYS and note:
         return note
+    # 差分の括弧書きを返事の文に整える
     unchanged = ([(s.activity_id, s.start) for s in previous.slots] == [(s.activity_id, s.start) for s in payload.slots])
     # 差分を囲む括弧だけを外し、体験名の中の括弧は残す。
     match = re.search(r'（(?=午前|午後|昼食|プラン|この日の|「|順番|時刻)|\((?=Changed|Replaced|Added|Removed|Updated|The plan)', note)
@@ -135,15 +137,13 @@ def condition_reply_text(payload, previous, lang="ja", request_message=None, key
 
 
 def kept_condition_reason(payload, keys=None, lang='ja'):
-    """条件を変えても同じプランだったときの理由。条件ごとの定型で、組み直しで確かめたことだけを言う
-    （今の体験が新しい条件の判定を通ったことは確か。候補全体の性質は断定しない）。"""
+    """条件を変えても同じプランだったときの理由。組み直しで確かめたことだけを言う。"""
     cond = payload.plan_state.conditions if getattr(payload, 'plan_state', None) else None
     value = lambda key: getattr(getattr(cond, key, None), 'value', None) if cond else None
     effort = value('effort')
     size = value('party_size')
     phrases = {
-        # 「しっかり」に上げたのに同じ：探した結果、歩きごたえのある組が無かった（組み直しの結果そのもの）。
-        # 下げたのに同じ：今の体験はどれも新しい体力の判定を通っている。
+        # 上げても同じなら歩きごたえのある組が無かった、下げても同じなら今の体験は判定を通っている
         'effort': ((f'体力を「{t("req.hard", "ja")}」にしても、この日に組める体験では、今より歩きごたえのある組み合わせは見つかりませんでした'
                     if effort == 'hard' else
                     f'体力を「{t("req." + effort, "ja")}」にしても、今の体験はどれも体力の目安に収まります' if effort else

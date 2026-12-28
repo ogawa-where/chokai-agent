@@ -1,5 +1,4 @@
-"""1 文に頼みが 2 つ以上あるとき（「丸池様を入れて昼食を軽くして」「出発地を象潟駅にして昼食を外して」）、
-片方だけ直して残りを黙って落とさない。直した結果を見て、反映できなかった頼みを返事に添える。"""
+"""1 文に複数の頼みがあるとき、反映されなかった頼みを見つけて返事に添える。"""
 from __future__ import annotations
 
 import copy
@@ -34,7 +33,7 @@ def _clock(leg) -> str | None:
 
 
 def dropped_requests(text: str, before: PlanPayload, after: PlanPayload, data, lang: str = 'ja', turn=None) -> list[str]:
-    """頼みの節のうち、読めたのに結果に反映されていないもの。節が 1 つなら何も返さない（この判定は複合の頼みの落ちを見るだけ）。"""
+    """読めたのに結果に反映されていない頼みの節を返す。節が 1 つなら空。"""
     from app.usecases.planning.read.edit_request import _lunch_phrase_ops, ops_from_text
     parts = pieces(text)
     if len(parts) < 2 or is_question(text) or before.status != 'ok' or after.status != 'ok':
@@ -46,6 +45,7 @@ def dropped_requests(text: str, before: PlanPayload, after: PlanPayload, data, l
     was_ids = {s.activity_id for s in before.slots if s.activity_id}
     lost: list[str] = []
     note = after.change_note or ''  # 返事がその頼みに触れていれば（できない理由を言っていれば）、落としたのではない
+    # 節ごとに、出発地・昼食・時刻・体験の追加削除の順で反映を確かめる
     for part in parts:
         folded = unicodedata.normalize('NFKC', part).casefold()
         origin = explicit_origin(part, data, lang)
