@@ -1,5 +1,4 @@
-"""LLM に返すプランの要約（1,500字以内）と、会話に差し込む今のプランの一節。
-"""
+"""LLM に返すプランの要約（1,500 字以内）と、会話に差し込む今のプランの一節を作る。"""
 from __future__ import annotations
 
 import json
@@ -42,14 +41,10 @@ def _grouped_slots(p: PlanPayload) -> str:
 
 def summarize_payload(p: PlanPayload, limit: int = SUMMARY_MAX_CHARS, lang: str = "ja",
                       previous: PlanPayload | None = None) -> str:
-    """LLM に返す要約。カードの全体は送らない（文脈の予算）。
-
-    本文はコードが書くので、ここに載せるのは「何を組んだか」の骨組みだけ（日付・地域・枠の体験名・
-    前提）。入れなかった体験の理由は載せない（LLM が言い換えて誤った：ライブ試験）。
-    """
+    """LLM に返す要約。本文はコードが書くので、日付・地域・枠の体験名・前提の骨組みだけを載せる。"""
     if previous is not None and previous.status == "ok" and p.status == "ok":
-        # Tools return their summary before the router persists the snapshot.
-        # Use the same activity-set rule so the LLM sees the upcoming number.
+        # ツールの要約はルーターがスナップショットを保存する前に返るので、
+        # 保存時と同じ体験の集合の規則で、これから付く案の番号を先に計算する
         p.other_proposals = list(previous.other_proposals)
         ids = lambda plan: {s.activity_id for s in plan.slots if s.activity_id}
         if ids(p) == ids(previous):
@@ -95,7 +90,7 @@ def summarize_payload(p: PlanPayload, limit: int = SUMMARY_MAX_CHARS, lang: str 
         "area": p.area.name if p.area else None,
         "assumptions": assumptions,
         "slots": [{"slot": SLOT_JA.get(s.slot, s.slot), "title": s.title, "start": s.start, "kind": s.kind, **({"experience": s.lunch.experience} if s.lunch and s.lunch.experience else {})} for s in p.slots],
-        # 画面には出さない（2026-11-03）。聞かれたときに理由を答えられるよう、理由も渡す
+        # 画面には出さないが、聞かれたときに理由を答えられるよう渡す
         "excluded": [{"title": e.title, "reason": e.reason.text} for e in p.excluded],
         "proposal_no": p.proposal_no,
         "other_proposals": p.other_proposals,
@@ -111,7 +106,7 @@ def summarize_payload(p: PlanPayload, limit: int = SUMMARY_MAX_CHARS, lang: str 
 
 
 def question_summary(p: PlanPayload, data: PlanningData | None = None, lang: str = "ja", user_text: str = "") -> str:
-    """質問のターンで plan_day が返す結果（§5.3）：保存済みのプランの要約と、検索して答える指示。"""
+    """質問のターンで plan_day が返す結果。保存済みのプランの要約と、検索して答える指示。"""
     answer = travel_estimate_answer(user_text, lang)
     if answer:
         return json.dumps({"status": "unchanged", "answer": answer}, ensure_ascii=False)
@@ -129,7 +124,7 @@ def question_summary(p: PlanPayload, data: PlanningData | None = None, lang: str
 
 def plan_block_text(p: PlanPayload, state: PlanState, data: PlanningData, lang: str = "ja") -> str:
     if p.status == "ok":
-        # The conversation summary is also used before any tool is called.
+        # 会話の要約はツールを呼ぶ前にも使われる
         context = json.dumps({"proposal_no": p.proposal_no, "other_proposals": p.other_proposals}, ensure_ascii=False, separators=(",", ":"))
     else:
         context = ""

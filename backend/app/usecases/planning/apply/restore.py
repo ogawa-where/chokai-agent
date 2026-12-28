@@ -1,9 +1,4 @@
-"""外した体験を候補に戻す（操作 `restore`）と、外した体験の一覧（画面の「外した体験」）。
-
-「外す」で入った state.dismissed から1件を取り除くだけ。「興味がない」「きつそう」で動いた嗜好・体力は
-戻さない（それは「元に戻す」の役目。戻した体験が今の条件でプランに入るとは限らない）。
-変化の1行はコードが作る（LLM は作らない）。
-"""
+"""外した体験を候補に戻す（restore）と、外した体験の一覧を作る。"""
 from __future__ import annotations
 
 from datetime import date as Date
@@ -13,13 +8,14 @@ from app.usecases.i18n import t
 from app.usecases.planning.apply.preferences import HISTORY_MAX, ActionError, ActionResult
 
 REASON_KEYS = ("not_interested", "too_hard", "visited", "none", "booking")
-REASON_LABELS = {k: t(f"dismiss.{k}") for k in REASON_KEYS}  # 日本語（英語は t(f"dismiss.{k}", "en")）
+REASON_LABELS = {k: t(f"dismiss.{k}") for k in REASON_KEYS}
 
 
 def apply_restore(state: PlanState, action: PlanAction, *, today: Date, data, current_area: str | None = None,
                   current_slots: dict[str, str] | None = None, lang: str = "ja") -> ActionResult:
-    """外した体験 action.activity_id を候補に戻す（元の state は変えない）。"""
-    del today, current_area, current_slots  # apply_action と同じ呼び方にそろえるため
+    """外した体験を候補に戻す。嗜好・体力の変化は戻さない（元の state は変えない）。"""
+    # apply_action と同じ呼び方にそろえるための引数
+    del today, current_area, current_slots
     aid = action.activity_id
     if not aid or all(d.id != aid for d in state.dismissed):
         raise ActionError(t("err.restore", lang))
@@ -45,6 +41,6 @@ def dismissed_items(state: PlanState, data, lang: str = "ja") -> list[DismissedI
 
 
 def attach_dismissed(payload: PlanPayload, data, lang: str = "ja") -> PlanPayload:
-    """応答に外した体験の一覧を添える（plan_state から作る。何度呼んでも同じ）。"""
+    """応答に外した体験の一覧を添える（何度呼んでも同じ）。"""
     payload.dismissed_items = dismissed_items(payload.plan_state, data, lang)
     return payload

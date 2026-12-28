@@ -1,5 +1,4 @@
-"""聞き取りの自由な答え（LLM なし）を読んで状態へ当てる。読めない句・事実の問いはエージェントへ回す。
-組み直しは run_plan_day を replan として受け取って呼ぶ（run/pending_answers.py が渡す）。"""
+"""聞き取りの自由な答え（LLM なし）を読んで状態へ当てる。読めない句・事実の問いは呼び出し側がエージェントへ回す。"""
 import re
 import unicodedata
 from datetime import datetime
@@ -23,12 +22,12 @@ TOPICS = r"紅葉|滝|海|温泉|景色|写真|夕日|山|登山|登りたい|�
 
 
 def interest_text(text):
-    """退けた側（山じゃなくて海の「山」・「温泉は入りたくない」）を除いた、希望の語を拾う文。"""
+    """退けた側（「山じゃなくて海」の山、「温泉は入りたくない」）を除いた、希望の語を拾う文。"""
     return drop_negated(text)
 
 
 def topic(text):
-    # 地名（鳥海山・鳥海・鳥海ブルーライン）の中の字は関心の語にしない（計画71 R4：「鳥海山のぼりたい」→「海ですね」）
+    # 地名（鳥海山・鳥海ブルーライン）の中の字は関心の語にしない（「鳥海山のぼりたい」を「海」と読まない）
     return None if question(text) else re.search(TOPICS, mask_place_names(interest_text(text)), re.I)
 
 
@@ -39,14 +38,14 @@ def has_interest_words(text):
 
 
 def correction(text):
-    """A correction replaces an interest; additive wishes (also/も) keep it."""
+    """言い直しは関心を置き換える。付け足し（also/も）は置き換えない。"""
     return bool(re.search(r"いや|やっぱ|じゃなくて|\b(?:actually|instead)\b", text, re.I) and topic(text)
                 and not re.search(r'温泉なし|no hot springs?', text, re.I)
                 and not re.search(r"も(?:ちょっと)?(?:入れ|見|行)|\b(?:also|too|add)\b", text, re.I))
 
 
 def observe(state, text):
-    """A stated interest answers the purpose question without inventing a value."""
+    """言われた関心を state に当て、目的の問いに答えたことにする（値は作らない）。"""
     if active(state) and '日帰り' not in text and topic(mask_place_names(text)) and 'values' not in state.asked:
         state.asked.append('values')
     if active(state) and topic(text):
@@ -62,14 +61,14 @@ def observe(state, text):
         note_said(state, text)
 
 
-# 計画71 R8：プランの前の希望の言い方（雨・子ども向け・お昼）。条件として受け止め、組むときに使う
+# プランの前の希望の言い方（雨・子ども向け・お昼）。条件として受け止め、組むときに使う
 RAIN_REMARK = r"雨(?:っぽい|になりそう|が降りそう|降りそう|の予報|予報|模様|みたい|かも|でも|なら|の日|だと)|\b(?:rain(?:y| is (?:forecast|likely))|if it rains|even in (?:the )?rain)\b"
 KIDS_REMARK = r"子(?:ども|供)が(?:飽きない|楽しめる|喜ぶ|遊べる|食べられる)|\bkids? (?:like|can eat|won'?t get bored)\b"
 LUNCH_REMARK = r"お?昼(?:ご飯|ごはん)?は.*(?:食べられる|食べやす|とこ|ところ)"
 
 
 def remarks(text):
-    """この発話の希望の語（rain・kids・lunch）。地名・体験名は見ない。"""
+    """この発話の希望の語（rain・kids・lunch）を返す。地名・体験名は見ない。"""
     t = unicodedata.normalize('NFKC', text).lower()
     found = []
     if re.search(RAIN_REMARK, t):
@@ -100,13 +99,14 @@ def remark_ack(text, lang):
 
 
 def fully_read(text, today, data, lang):
+    """発話の全体が既知の条件・希望の語だけでできているか（読み残しがあれば False）。"""
     if question(text) or len(text) > 120 or re.fullmatch(r'\s*\d+\s*', text):
         return False
     t = unicodedata.normalize('NFKC', text).lower()
     matches = phrase_matches(t)
     if not (matches or topic(t) or stated_origin(text, data, lang) or car_mention(t) or safety_mentions(t) or remarks(t) or resolve_date(None, t, today) or parse_time_text(t, sun_times(today)) or re.search(r'人|にん|ふたり|二人|さい|歳|小[1-6]|\b(?:people|adults?|kids?|children|of us|easy|normal|active)\b', t)):
         return False
-    # Remove whole recognized clauses first; never accept an arbitrary suffix.
+    # 句ごとに、読めた部分を順に削る。何か残れば読み残しとして False
     for part in re.split(r'[、。,;！!]', t):
         part = part.strip()
         if not part:
@@ -114,7 +114,7 @@ def fully_read(text, today, data, lang):
         if resolve_place(part, data, lang) or stated_origin(part, data, lang):
             continue
         if resolve_date(None, part, today):
-            # Date reader locates dates in prose: check the remainder as well.
+            # 日付の読み取りは文中の日付を拾うので、日付の語を削って残りも調べる
             part = re.sub(r'(?:来週の?|今週の?)?[月火水木金土日]曜(?:日)?|明後日|あさって|明日|あした|あす|今日|きょう|tomorrow|today|(?:next )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|\d{4}-\d{2}-\d{2}|\d{1,2}月\d{1,2}日', '', part)
         part = re.sub(r'早朝|朝早く|朝イチ|朝いち|朝一|朝から|午前中から|午前から|午後から', '', mask_place_names(part))
         for m, _, _ in reversed(sorted(phrase_matches(part), key=lambda x: x[0].start())):  # noqa: C413 - reverse=True だと同位置の並びが変わるため reversed のまま
@@ -131,6 +131,7 @@ def fully_read(text, today, data, lang):
 
 
 def no_plan_change(text, today, data, lang):
+    """プランを組み直さずに受け止められる発話か。"""
     if question(text):
         return False
     return fully_read(text, today, data, lang) or bool(re.fullmatch(
@@ -139,7 +140,7 @@ def no_plan_change(text, today, data, lang):
 
 
 async def read_pending(turn, settings, replan: Replan):
-
+    """問いの待ちへの自由な答えを読んで状態へ当て、組み直した（または問いを保った）応答を返す。読めなければ None。"""
     from app.catalog.activity_store import get_planning_data
     shown = turn.plan_payload
     if not shown or not shown.status.startswith('need_') or not active(shown.plan_state):
@@ -183,7 +184,7 @@ async def read_pending(turn, settings, replan: Replan):
             state.learned['lunch_children'] = True
     rem = remarks(text)
     if rem:
-        # 計画71 R8：プランの前の雨・子ども向け・お昼の希望は条件として覚え、組むときに使う
+        # プランの前の雨・子ども向け・お昼の希望は条件として覚え、組むときに使う
         if 'rain' in rem and 'rain_concern' not in state.asked:
             state.asked.append('rain_concern')
         if 'rain' in rem and ('kids' in rem or 'lunch' in rem) and re.search(r'雨でも|雨なら|even in (?:the )?rain|if it rains', text, re.I):
@@ -191,7 +192,7 @@ async def read_pending(turn, settings, replan: Replan):
         if 'lunch' in rem:
             state.learned['lunch_children'] = True
     turn.plan_state = state
-    # current_state prefers the supplied payload, so carry the updated copy there.
+    # current_state は渡した payload を優先するので、更新した state をそこへ載せる
     saved = turn.plan_payload
     turn.plan_payload = shown.model_copy(update={'plan_state': state})
     turn.intake_reading = True
@@ -202,7 +203,7 @@ async def read_pending(turn, settings, replan: Replan):
             efforts: dict[str, Effort] = {'active': 'hard', 'normal': 'normal', 'easy': 'easy'}
             args.effort = EffortArg(value=efforts[effort[1].lower()], evidence=text)
         if end is not None:
-            # 条件だけ更新し、まだ答えていない問いを保つ（B2 と同じカード）。
+            # 条件だけ更新し、まだ答えていない問いを保つ
             payload = with_pending_card(shown).model_copy(deep=True)
             payload.plan_state = state
             if payload.question:

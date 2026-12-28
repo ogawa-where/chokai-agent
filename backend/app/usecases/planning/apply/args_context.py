@@ -1,5 +1,4 @@
-"""apply_args の段（apply_args・apply_party）が共有する文脈と、ログの名前。
-"""
+"""apply_args の各段が共有する文脈（ApplyContext）とロガー。"""
 from __future__ import annotations
 
 import logging
@@ -13,7 +12,7 @@ from app.usecases.planning.apply.preferences import ActionError, apply_action
 from app.usecases.planning.core.plan_context import tag_label
 from app.usecases.planning.core.turn_args import Applied, PlanDayArgs
 
-logger = logging.getLogger("app.usecases.plan_day")  # ログの名前は分割前のまま
+logger = logging.getLogger("app.usecases.plan_day")
 
 
 @dataclass

@@ -1,9 +1,8 @@
-"""続柄の語と人数の足し算で総人数と子どもの人数を決める（「娘2人と夫婦」→4人、"my wife and two kids" → 4人）。
+"""続柄の語と人数の足し算で総人数と子どもの人数を決める（「娘2人と夫婦」→4人、"my wife and two kids" → 4人）
 
-決められるときだけ答える。語の意味が一つに決まらない（「母と娘」は母と娘の2人かもしれないし、話し手を含む3人かもしれない・
-「孫2人」は話し手が祖父母かもしれない・人数の無い「子どもたち」）ときは None を返し、人数は聞き直す。
+決められるときだけ答える。意味が一つに決まらない（「母と娘」「孫2人」「人数の無い子どもたち」）ときは None を返し、人数は聞き直す。
 話し手は、「私・me・I」か「夫婦・couple」で数えるか、「妻・夫・wife・husband・友達」の相手として1人足す。
-子どもがいる言い方（子ども・娘・息子・小学生…）だけを扱う（大人だけの人数は既存の読み取りに任せる）。
+子どもがいる言い方（子ども・娘・息子・小学生…）だけを扱う。
 """
 from __future__ import annotations
 
@@ -130,10 +129,12 @@ def roster_total(text: str) -> tuple[int, int] | None:
 
 
 def _roster_ja(t: str) -> tuple[int, int] | None:
+    """日本語の文の（総人数, 子どもの人数）。"""
     if _AMBIGUOUS_JA.search(t) or _RESTATED_JA.search(t) or _APPROX_JA.search(t):
         return None
     t = re.sub(r"(?:小学生|中学生|高校生|幼児|園児)の(?=子ども|子供|こども)", "", t)  # 「小学生の子ども2人」の「小学生の」は修飾
     t = re.sub(rf"({_N_JA})(人|名)の({_KID_JA})", r"\3\1\2", t)  # 「2人の娘」は「娘2人」
+    # 子ども → 大人 → 友人 → 夫婦・配偶者・話し手・親の順に数え、数えた語を除いていく
     kids = sum(_num(m[2] or m[4]) for m in _KID_COUNT_JA.finditer(t))
     rest = _KID_COUNT_JA.sub("", t)
     kids += len(_KID_ONE_JA.findall(rest))
@@ -165,8 +166,10 @@ def _roster_ja(t: str) -> tuple[int, int] | None:
 
 
 def _roster_en(t: str) -> tuple[int, int] | None:
+    """英語の文の（総人数, 子どもの人数）。"""
     if _AMBIGUOUS_EN.search(t) or _RESTATED_EN.search(t) or _APPROX_EN.search(t):
         return None
+    # 日本語版と同じ順に数える
     kids = sum(_num(m[1]) for m in _KID_COUNT_EN.finditer(t))
     rest = _KID_COUNT_EN.sub("", t)
     kids += len(_KID_SINGLE_EN.findall(rest))
@@ -200,9 +203,9 @@ def _roster_en(t: str) -> tuple[int, int] | None:
     return adults + kids, kids
 
 
-# 友人の人数を言った発話（「友達4人で行きたい」「友人3人と車2台で」「大学の友人3人と」「私と友人3人」）。
-# 友達・友人・ともだち・仲間・同僚は同じに読み、話し手とあわせて N+1 人（既存の決まり。「お友だち4人とあなたの5人」と返事で言う）。
-# 総人数を言っている（「全部で5人」「私を含めて4人」）・おおよそ・言い直し・来ない人がいる・ほかの同行者（足し算は roster_total）は、ここでは読まない。
+# 友人の人数だけを言った発話（「友達4人で行きたい」「友人3人と車2台で」「私と友人3人」）。
+# 友達・友人・仲間・同僚は同じに読み、話し手とあわせて N+1 人にする。
+# 総人数を言っている・おおよそ・言い直し・来ない人がいる・ほかの同行者（足し算は roster_total）は、ここでは読まない。
 _F_WORDS = r"(?:友人|友達|友だち|ともだち|仲間|同僚)"
 _FRIENDS_JA = re.compile(rf"{_F_WORDS}(?:たち)?({_N_JA})(?:人|名|にん)")
 _TOTAL_STATED_JA = re.compile(r"全部で|合計|計\d|みんなで|全員で|皆で|私(?:を|も)(?:入れ|含め)|自分(?:を|も)(?:入れ|含め)|含め(?:て|ると)|入れて\d|込み")

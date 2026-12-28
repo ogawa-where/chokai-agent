@@ -1,4 +1,4 @@
-"""聞き取り（intake）の文と問い：受け止めの一文（utterance）、問いのカード（question・values_question）、選択肢の答えの文。"""
+"""聞き取りの受け止めの文（utterance）と、問いのカード・選択肢の答えの文を作る。"""
 import re
 from collections import Counter
 from dataclasses import dataclass, field
@@ -38,7 +38,7 @@ def fill_answers(q, lang):
         elif q.key == "party_size":
             o.answer = t("answer.party_count", lang, n=a.value)
         elif q.key == "youngest":
-            # English labels are age ranges, suitable after "is".
+            # 英語のラベルは年齢の範囲で、"is" のあとに続けられる形
             o.answer = t("answer.youngest", lang, label=youngest_label(a.value, lang))
         elif q.key == "has_car":
             o.answer = t("answer.car_yes" if a.value else "answer.car_no", lang)
@@ -62,7 +62,7 @@ def date_label(d, lang):
 
 
 def safety_prefix(user_text, now, data, lang="ja", *, solo_time=False, answer=""):
-    """初回の注意は知識の文を使い、既出なら重ねない。"""
+    """初回の注意の一文を知識から引く。回答にすでに入っていれば空。"""
     if solo_time and not (
         re.search(r"一人|ひとり|1人|単独|\b(?:alone|solo|by myself)\b", user_text, re.I)
         and re.search(r"早朝|朝早く|夕方|夜|\b(?:early|dusk|evening)\b", user_text, re.I)
@@ -129,7 +129,7 @@ def _say_values(u: _Say) -> None:
                     value = "sunset" if lang == "en" else "日の入りごろ"
             values.append(("until " if key == "end_time" else "from ") + value if lang == "en" else value + ("まで" if key == "end_time" else "から"))
     if len(values) >= 2 and values[-2].endswith("から") and values[-1].endswith("まで"):
-        values[-2:] = [values[-2] + values[-1]]  # 範囲は1つの語で（「10時から15時まで」）
+        values[-2:] = [values[-2] + values[-1]]  # 範囲は 1 つの語で（「10時から15時まで」）
     elif len(values) >= 2 and values[-2].startswith("from ") and values[-1].startswith("until "):
         values[-2:] = [values[-2] + " to " + values[-1].removeprefix("until ")]
     if c.has_75plus != old.has_75plus and c.has_75plus.value:
@@ -138,7 +138,7 @@ def _say_values(u: _Say) -> None:
     if friends and c.party_size != old.party_size:
         values.append(f"お友だち{friends[1]}人とあなたの{c.party_size.value}人")
     children_added = "party_children" in st.asked and "party_children" not in before.asked
-    # 計画71 R8：「雨でも子どもが飽きないとこ」は希望の一文（read_pending）で受ける。「お子さんも一緒」を重ねない
+    # 「雨でも子どもが飽きないとこ」は希望の一文で受けるので、「お子さんも一緒」を重ねない
     kid_remark = bool({"kids", "lunch"} & set(remarks(user_text or "")))
     if children_added and not kid_remark:
         values.append("coming with children" if lang == "en" else "お子さんも一緒")
@@ -147,12 +147,12 @@ def _say_values(u: _Say) -> None:
     if c.youngest != old.youngest and c.youngest.value != "none" and c.youngest.status == "confirmed":
         values.append(t("answer.youngest", lang, label=youngest_label(c.youngest.value, lang)).removesuffix("です").replace("の子ども", ""))
     if any("お子さんも入れて" in v or "including the children" in v for v in values):
-        # 「お子さんも入れて4人」で子どもの同行は言えている（計画71 R3：「…、お子さんも一緒ですね」の重なり）
+        # 「お子さんも入れて4人」で子どもの同行は言えているので重ねない
         values = [v for v in values if v not in ("お子さんも一緒", "coming with children")]
     if c.has_car != old.has_car:
         values.append(("by car" if c.has_car.value else "without a car") if lang == "en" else ("車で" if c.has_car.value else "車なし"))
     if st.origin != before.origin and st.origin is not None and st.origin.status == "confirmed":
-        # 計画36：出発地の答えにも受け答えを返す（「では、そのまま進めます」にならないように）
+        # 出発地の答えにも受け答えを返す
         values.append(f"from {state_origin_label(st.origin, data, lang)}" if lang == "en" else f"{st.origin.label}から")
     if c.effort != old.effort and c.effort.status == "confirmed":
         values.append(("easy walking" if lang == "en" else "ゆっくり歩ける程度")
@@ -170,7 +170,7 @@ def _say_values(u: _Say) -> None:
         ack = t(f"intake.car_{'yes' if c.has_car.value else 'no'}{index}", lang)
     situational_ack = _SITUATIONAL_ACK.get((action.key, str(action.value))) if action and action.kind == "set_condition" else None
     if situational_ack:
-        # 計画41：状況の問いへの答えには、その答えの受け答えを返す（「では、そのまま進めます」にしない）
+        # 状況の問いへの答えには、その答えの受け答えを返す
         ack = situational_ack[1 if lang == "en" else 0]
     if action and action.kind == "skip_question":
         ack = t(f"intake.skip{index}", lang)
@@ -202,7 +202,7 @@ def _say_skip_and_values(u: _Say) -> None:
     closed_origin = is_closed_origin_question(question_text)
     if not ack and not stay_answer and not closed_origin and KEYS.intersection(before.asked):
         ack = t(f"intake.skip{index}", lang)
-    # 計画61：価値の文で日付・人数などの受け止めを消さない。
+    # 価値の文で日付・人数などの受け止めを消さない
     value_ack = values_ack(before, st, data, lang)
     if value_ack:
         if question_text:
@@ -217,19 +217,19 @@ def _say_skip_and_values(u: _Say) -> None:
 
 
 def _say_names_and_topics(u: _Say) -> None:
-    """名指しの体験・場所と話題の語を1文で受ける。"""
+    """名指しの体験・場所と話題の語を 1 文で受ける。"""
     ack, before, choice, closed_origin, data, kid_remark, lang, named, st, user_text, value_ack, values = u.ack, u.before, u.choice, u.closed_origin, u.data, u.kid_remark, u.lang, u.named, u.st, u.user_text, u.value_ack, u.values
     named = [h.target for h in st.history if h.kind == "named" and h.seq > max((x.seq for x in before.history), default=0)]
     named_site_ids = {sid for aid in named if aid in data.activities for sid in data.activities[aid].site_ids}
     if choice and choice.seq > max((h.seq for h in before.history), default=0) and choice.target in data.activities:
         named_site_ids.update(data.activities[choice.target].site_ids)
     if user_text:
-        # 名指しの体験は「…も入れますね。」で正式名を返すので、その場所の名前は重ねない。
+        # 名指しの体験は「…も入れますね。」で正式名を返すので、その場所の名前は重ねない
         named_sites = [site.display_name(lang) for site in data.sites.values()
                        if site.id not in named_site_ids
                        and any(name and len(name) >= 2 and name.casefold() in user_text.casefold()
                                for name in (site.name, site.name_en))]
-        # 計画61：かな書きの名指し（「りゅうがはら」）や英語の別名（Mototaki Underflow）も、その場所の正式名で受け止める。
+        # かな書きの名指しや英語の別名も、その場所の正式名で受け止める
         chosen = choice.target if choice and choice.seq > max((h.seq for h in before.history), default=0) else None
         # 出発地を言った文の地名（「にかほ市の自宅から」）は、その市の名を持つ体験の名指しではない
         origin_set = (st.origin != before.origin and st.origin is not None) or closed_origin or stated_origin(user_text, data, lang) is not None
@@ -260,7 +260,7 @@ def _say_names_and_topics(u: _Say) -> None:
             topics = [label if v.casefold() in ('with children', '子どもと一緒', 'coming with children', 'お子さんも一緒') else v for v in topics]
         parts = list(dict.fromkeys([*values, *named_sites, *topics]))
         if parts:
-            # 利用者の語を1文で受ける。プロフィールの差分から話題を作らない。
+            # 利用者の語を 1 文で受ける（プロフィールの差分から話題を作らない）
             joined = (", " if lang == "en" else "、").join(parts)
             joined = joined[:1].upper() + joined[1:] if lang == "en" else joined
             ack = (joined + (" — " if lang == "en" else "、") + value_ack if value_ack
@@ -310,7 +310,7 @@ def _say_remarks(u: _Say) -> None:
         ack = ""
     rem_ack = remark_ack(user_text, lang).strip() if user_text and not outside else ""
     if rem_ack:
-        # 計画71 R8：雨・子ども向け・お昼の希望は、言ったとおりに受け止める
+        # 雨・子ども向け・お昼の希望は、言ったとおりに受け止める
         if ack in {t(f"intake.skip{i}", lang) for i in range(3)}:
             ack = ""
         ack = ack + (" " if lang == "en" and ack else "") + rem_ack
@@ -326,15 +326,14 @@ def _say_touch(u: _Say) -> None:
         forecast_ctx, res = verify.assemble_day(st, now, weather, data)
         summary = render.weather_summary(res, forecast_ctx, lang)
         if summary.available:
-            # Match the selected plan's prefecture and rain mode, not the first forecast.
+            # 先頭の予報ではなく、選んだプランの県と雨モードに合う予報を使う
             match = re.match(r"\s*(晴れ?|くもり|曇り?|雨|雪)", summary.text or "")
             if match:
                 category = match[1]
                 fc_pop = summary.pop
                 category = "晴れ" if category.startswith("晴") else "くもり" if category.startswith("曇") else category
                 text = {"晴れ": "Clear skies", "くもり": "Cloudy skies", "雨": "Rain", "雪": "Snow"}[category] if lang == "en" else category
-                # 「くもり時々雨」の「時々雨」まで言う（先頭の「くもり」だけ言うと、あとの「雨の日版」の文と食い違う）。
-                # 「所により霧」などの長い補足は、従来どおり言わない
+                # 「くもり時々雨」の「時々雨」まで言う（「くもり」だけだと雨の日版の文と食い違う）。「所により霧」などの長い補足は言わない
                 plural = category in ("晴れ", "くもり")
                 more = re.match(r"\s*(?:晴れ?|くもり|曇り?)(一時|時々|後)(雨|雪)(?![かで])", summary.text or "")
                 if more and category in ("晴れ", "くもり"):
@@ -384,10 +383,7 @@ def _say_compose(u: _Say) -> None:
 
 
 def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), question_text=None, user_text=""):
-    """Compose a single question; never include a change note. Mutate only result state.
-
-    段（_say_*）が受け止めの文 ack を順に作り直し、最後の _say_compose が問いの文とつなげて p に書く。
-    """
+    """問いを 1 つ作る（変更の注記は入れない）。各段（_say_*）が受け止めの文を作り、最後に問いとつなげて p に書く。"""
     u = _Say(p, before, now, weather, data, lang, action, hints, question_text, user_text)
     for stage in (_say_values, _say_choice, _say_skip_and_values, _say_names_and_topics, _say_interest_word,
                   _say_remarks, _say_touch, _say_compose):
@@ -435,7 +431,7 @@ def values_question(state, data, lang="ja"):
 
 
 def premise_line(state, data, lang="ja"):
-    """Explain only omitted conditions, using their current values."""
+    """聞かずに置いた条件だけを、現在の値で前提として説明する。"""
     c, items = state.conditions, []
     if state.origin and state.origin.status == "device":
         items.append("setting off from your current location" if lang == "en" else "現在地から出発")
@@ -472,11 +468,11 @@ def premise_line(state, data, lang="ja"):
 
 
 def first_premise(payload, before, data, lang="ja"):
-    """Mark the first completed intake reply before its snapshot is saved."""
+    """聞き取りが初めて終わった返事に、前提の一文を付ける（スナップショットの保存前に印を付ける）。"""
     st = payload.plan_state
     if (payload.status == "ok" and ("voi" in st.asked or (st.origin and st.origin.status == "device")) and "intake_done" in st.asked
             and "intake_done" not in before.asked and "premise_shown" not in st.asked):
-        # 言葉で同行者（「子どもと」）が分かって「誰と」を聞かなかったとき、人数は既定か推した値のまま：前提に出す
+        # 言葉で同行者が分かって人数を聞かなかったときは、人数が既定か推した値のままなので前提に出す
         for cond, marker in (("party_size", "premise:party_count"), ("has_car", "premise:has_car"), ("effort", "premise:effort")):
             if getattr(st.conditions, cond).status != "confirmed" and marker not in st.asked:
                 st.asked.append(marker)  # 聞かずに置いた値（既定・言葉から推した値）はすべて前提として見せる
@@ -496,10 +492,10 @@ def skip_requested(text):
 
 
 def question(state: PlanState, res: AssembleResult | None, ctx: PlanContext, lang: str = "ja") -> Question | None:
-    """Ask one useful, previously unasked condition; persist its key in this conversation."""
+    """まだ聞いていない条件を 1 つ選んで問いにする（聞いたキーは asked に残す）。"""
     c = state.conditions
     mountain = state.interests.get("mountain")
-    # 計画67：子どもの同行は人数・年齢を確定しない。
+    # 子どもの同行は人数・年齢を確定しない
     party_options = []
     for size, label_key, adults_only in (
         (1, "solo", True), (2, "two", True), (3, "group", True), (None, "children", False),
@@ -584,7 +580,7 @@ def question(state: PlanState, res: AssembleResult | None, ctx: PlanContext, lan
 
 
 def intake_question(state: PlanState, ctx: PlanContext, lang: str = "ja") -> Question | None:
-    """Ask before assembly, counting interests over all activities."""
+    """組む前の問い。関心の選択肢は全体験から数える。"""
     if state.intake and "values" not in state.asked:
         from app.usecases.planning.write.intake_cards import values_question
         return values_question(state, ctx.data, lang)

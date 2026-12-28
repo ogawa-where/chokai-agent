@@ -1,4 +1,4 @@
-"""Strict, pure stay answers. Full matches keep dates, places and questions out."""
+"""滞在の長さの聞き取りと、その答えの解釈・適用。"""
 import re
 import unicodedata
 from dataclasses import dataclass
@@ -16,7 +16,7 @@ class StayParse:
     end: int | None = None
 
 
-# 滞在の答えの言い回し（「10時くらいからで大丈夫です」「一日のんびり過ごしたいです」）。決まった形の外側の添え物だけを外して、決まった形に当てる
+# 滞在の答えの添え物（「10時くらいからで大丈夫です」「一日のんびり過ごしたいです」）。決まった形の外側だけを外す
 _STAY_WORDS = re.compile(r'くらい|ぐらい|ごろ|頃|ほど|あたり|だいたい|約|のんびり|ゆっくり|過ごしたい|過ごす|いたい')
 _STAY_TAIL = re.compile(r'(?:(?<!ま)で|に|を|は|が|も)?(?:お願い(?:します|いたします)?|大丈夫(?:です)?|いい(?:です)?|ok|です|ます|にします|にしたい(?:です)?|したい(?:です)?)$|(?<!ま)で$')
 _STAY_EN_HEAD = re.compile(r"^(?:i(?:'d| would) like (?:to )?(?:go |have |stay )?|let's (?:go )?|how about |maybe |around |about |roughly )")
@@ -24,7 +24,7 @@ _STAY_EN_TAIL = re.compile(r"(?: (?:is|would be) (?:fine|good|ok|okay|great)|,? 
 
 
 def _stay_clauses(text: str, lang: str) -> list[str]:
-    """答えの文を句に分け、各句から添え物を外したもの。"""
+    """答えの文を句に分け、各句から添え物を外す。"""
     out = []
     for clause in re.split(r'[、,。.!！?？]', text):
         clause = clause.strip()
@@ -41,7 +41,7 @@ def _stay_clauses(text: str, lang: str) -> list[str]:
 
 
 def parse_stay(text: str, lang: str = 'ja', today: bool = False) -> StayParse | None:
-    """滞在の答え。決まった形（strict）に当たればそれ、なければ句ごとに添え物を外して当て、当たる句がちょうど 1 種類のときだけ採る。"""
+    """滞在の答えを読む。全体が決まった形ならそれ、でなければ句ごとに当て、結果が 1 種類のときだけ採る。"""
     folded = unicodedata.normalize('NFKC', text).strip().lower()
     found = _parse_stay_strict(folded, lang, today)
     if found is not None:
@@ -60,7 +60,7 @@ def _parse_stay_strict(text: str, lang: str = 'ja', today: bool = False) -> Stay
         if h > 23 or minute > 59:
             return None
         start, text = h*60+minute, text[m.end():]
-    # 今日の「夕方まで」は従来どおり17時。ほかの日だけ開始時刻の札にする。
+    # 今日の「夕方まで」は17時。ほかの日だけ開始時刻のチップにする
     if not today:
         english = re.fullmatch(r'from (9|1[0-5])(?: (am|pm))?', text)
         if english and start is None:
@@ -89,7 +89,7 @@ def _parse_stay_strict(text: str, lang: str = 'ja', today: bool = False) -> Stay
 
 
 def _kept_start(st, ctx):
-    """すでに言われた開始時刻（13時）。滞在の長さの答えはここから数える（計画71 R7）。"""
+    """すでに言われた開始時刻。滞在の長さの答えはここから数える。"""
     c = st.conditions.start_time
     if c.status != 'confirmed' or c.value is None:
         return None
@@ -103,7 +103,8 @@ def stay_question(st, ctx, lang='ja'):
         text = (f"I'll plan it starting now (around {clock_label(ctx.earliest or DAY_START, lang)}). How long would you like to stay?" if lang == 'en' else
                 f'今から（{clock_label(ctx.earliest or DAY_START, lang)}ごろ）出発で組みます。どのくらい過ごしますか？')
     else:
-        text = plain  # 開始時刻が決まっているときに「今から」と言わない
+        # 開始時刻が決まっているときに「今から」と言わない
+        text = plain
     options = [('180','2〜3時間','2–3 hours'),('240','半日（4時間ほど）','Half a day (about 4 hours)'),('full','日の入りまで','Until sunset')] if today else [
         ('full','一日（9時〜日の入り）','All day (9 am to sunset)'),('from600','10時から（日の入りまで）','From 10 am (to sunset)'),('am','午前だけ（9時〜13時）','Morning only (9 am to 1 pm)'),('pm','午後だけ（13時〜日の入り）','Afternoon only (1 pm to sunset)')]
     options.append(('custom','時間で決める','Choose times'))

@@ -1,5 +1,4 @@
-"""発話の地名から地域を決める照合（landmark・読み・市町村・否定・出発地の言い方を除く）。
-"""
+"""発話の地名から地域を決める照合"""
 from __future__ import annotations
 
 import re
@@ -21,18 +20,18 @@ _AREA_SPLIT = re.compile(r"[・（）()「」／/\s]+")
 # 場所の中の見どころ・施設の名前（site_geo の場所名に出ない語）。地域は含む場所から決めた
 AREA_LANDMARKS = {
     "あがりこ大王": "SITE-0004", "出つぼ": "SITE-0004", "出壺": "SITE-0004", "鳥海マリモ": "SITE-0004",
-    "末端崖": "SITE-0004",  # 獅子ヶ鼻湿原（15編・04編。aliases.json の末端崖の別称もここで地域が決まる）
-    "蚶満寺": "SITE-0008",  # 象潟・九十九島（04編）
-    "鳥海湖": "SITE-0005",  # 御浜の脇（04編）
-    "大平山荘": "SITE-0058", "鳥海山荘": "SITE-0030", "河原宿小屋": "SITE-0057",  # 10編・facilities.json
-    "花立": "SITE-0025",  # 花立牧場・花立ゲート（09編 3.2）
-    "杉沢比山": "SITE-0038",  # 杉沢熊野神社で奉納（09編 8.2）
+    "末端崖": "SITE-0004",  # 獅子ヶ鼻湿原。aliases.json の末端崖の別称もここで地域が決まる
+    "蚶満寺": "SITE-0008",  # 象潟・九十九島
+    "鳥海湖": "SITE-0005",  # 御浜の脇
+    "大平山荘": "SITE-0058", "鳥海山荘": "SITE-0030", "河原宿小屋": "SITE-0057",  # 山小屋・宿泊施設
+    "花立": "SITE-0025",  # 花立牧場・花立ゲート
+    "杉沢比山": "SITE-0038",  # 杉沢熊野神社で奉納
     "イヌワシみらい館": "SITE-0043", "ハーブワールド": "SITE-0034",  # 場所名の中の短い呼び方
-    "勝浦港": "SITE-0028",  # 飛島の港（09編 5.2）
+    "勝浦港": "SITE-0028",  # 飛島の港
     "胴腹": "SITE-0015",  # 「胴腹の滝」とも書く
     "南由利原": "SITE-0022",  # 南由利原青少年旅行村（矢島の場所。「由利原」だけでは決めない）
-    "十里塚": "SITE-0026",  # 十里塚海水浴場（遊佐町。09編 6.3）
-    "鳥海高原ライン": "SITE-0030",  # 湯ノ台口への県道368号（09編 3.2）
+    "十里塚": "SITE-0026",  # 十里塚海水浴場（遊佐町）
+    "鳥海高原ライン": "SITE-0030",  # 湯ノ台口への県道368号
     # 駅（JR羽越本線・由利高原鉄道）。駅の市町村の地域が1つに決まるものだけ。酒田駅は出発地が多いので弱い語（下）
     "象潟駅": "SITE-0008", "金浦駅": "SITE-0023", "仁賀保駅": "SITE-0020", "遊佐駅": "SITE-0054",
     "吹浦駅": "SITE-0058", "矢島駅": "SITE-0053", "羽後本荘駅": "SITE-0051", "西目駅": "SITE-0051",
@@ -184,7 +183,7 @@ _GENERIC_FOLDED = {fold(w) for w in AREA_GENERIC}
 def area_mention(user_text: str, data: PlanningData, *, allow_origin: bool = True) -> str | None:
     """発話の地名から地域を1つに決める（「飛島へ」「獅子ヶ鼻湿原に」「ししがはな」）。決まらなければ None。
 
-    E1' で LLM の地域の指定は適合率 0.60 だったので、語の照合だけで決める。
+    LLM の地域の指定は適合率が低かったので、語の照合だけで決める。
     - 長い語を先に当て、その中の短い語は数えない（「象潟口」は鉾立。中の「象潟」は数えない）
     - 「◯◯以外」「◯◯は避けて」は使わない。2つ以上の地域が出たら決めない
     - 市町村名は弱い。プランの地域指定では allow_origin=False で出発地を除く。
@@ -198,8 +197,10 @@ def area_mention(user_text: str, data: PlanningData, *, allow_origin: bool = Tru
 
 
 def area_mentions(user_text: str, data: PlanningData, *, allow_origin: bool = False) -> list[str]:
+    """発話に出た地域をすべて返す（市町村名は含む地域に広げる）。data.areas の順。"""
     text = fold(user_text)
     terms = dict(_area_terms(data))
+    # 地域コードの綴りでも当てる
     aliases = {
         "nikaho_north": ["konoura"],
         "yuza": ["yuza"],
@@ -213,8 +214,7 @@ def area_mentions(user_text: str, data: PlanningData, *, allow_origin: bool = Fa
     for area, words in aliases.items():
         for word in words:
             terms[fold(word)] = _AreaTerm(area, False)
-    # 出典: chokai_knowledge/data/site_geo.json の sites[].municipality と area。
-    # 山上の鉾立・ブルーラインと、名指し専用の飛島は市町村指定から除く。
+    # site_geo.json の municipality と area に合わせる。山上の鉾立・ブルーラインと、名指し専用の飛島は市町村指定から除く
     municipalities = {
         "nikaho": (["にかほ市", "にかほ", "nikaho"], ["kisakata_nakajimadai", "nikaho_north"]),
         "yurihonjo": (["由利本荘市", "由利本荘", "ゆりほんじょう", "yurihonjo"], ["honjo_yurihara", "yashima_haraigawa"]),
