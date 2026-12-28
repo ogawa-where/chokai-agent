@@ -1,4 +1,4 @@
-"""利用者が言った関心（滝）の体験が安全の規則で全部外れたとき、理由を言う（黙って別の体験にしない。実 LLM 確認 2026-12-14）。"""
+"""利用者が言った関心（滝）の体験が安全の規則で全部外れたとき、理由を言う（黙って別の体験にしない）"""
 from datetime import date
 
 import pytest
@@ -74,7 +74,7 @@ def test_said_stays_within_the_stored_limit():
 
 
 def test_place_name_in_the_wish_is_not_taken_for_the_word():
-    """「鳥海の滝」の「海」を言った語にしない（実 LLM 確認：滝を言ったのに「海は…入れていません」）。"""
+    """「鳥海の滝」の「海」を言った語にしない（滝を言ったのに「海は…入れていません」と言わない）"""
     st = state(DAY, party_size=1)
     st.interests['water'] = Interest(mean=1.5, n=1, status='inferred', evidence='鳥海の滝を見に行きたいです')
     st.said.append('鳥海の滝を見に行きたいです')

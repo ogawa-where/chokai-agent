@@ -1,4 +1,4 @@
-"""answer_replace の理由は schema の AnswerReplaceReason の値だけ（本文が確認の案内だけのとき SSE が落ちなかった）。"""
+"""answer_replace の理由は schema の AnswerReplaceReason の値だけ（本文が確認の案内だけのときも SSE が落ちない）"""
 from __future__ import annotations
 
 from typing import get_args

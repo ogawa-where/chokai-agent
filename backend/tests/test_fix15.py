@@ -1,5 +1,4 @@
-"""e2e7 の「高」の修正（clean/fix15）：日付（日と曜日・一日）、滞在の自由な答え、外す頼みの対象、英語のお昼の時刻、帰着の古い値、
-今のプランの日付・日の入り・条件、ペットの単語、読み残しの一言の誤検出。LLM はフェイク（読み取りと返事の組み立てはコード）。"""
+"""日付（日と曜日・一日）、滞在の自由な答え、外す頼みの対象、英語のお昼の時刻、帰着の古い値、今のプランの日付・日の入り・条件、ペットの単語、読み残しの一言の誤検出。LLM はフェイク（読み取りと返事の組み立てはコード）"""
 import json
 from datetime import date
 from pathlib import Path
@@ -28,7 +27,7 @@ TODAY = date(2026, 12, 18)  # 金曜日
 FIXTURES = Path(__file__).parent / 'fixtures'
 
 
-# ---- H1：日と曜日が両方あるときは日で決める。合わなければ聞き返す ----
+# 日と曜日が両方あるときは日で決める。合わなければ聞き返す
 
 @pytest.mark.parametrize('text,anchor,parsed', [
     ('24日の日曜日で', date(2027, 10, 1), date(2027, 10, 24)),
@@ -86,7 +85,7 @@ async def test_an_answer_to_which_day_of_the_month_uses_that_month(first, month,
     assert result.plan_state.conditions.visit_date.value == expected
 
 
-# ---- H2：「一日」は終日。1 日（ついたち）にしない ----
+# 「一日」は終日。1 日（ついたち）にしない
 
 @pytest.mark.parametrize('text', ['一日でお願い', '1日でお願い', '一日のんびり', '一日で', '一日に', '12月20日、一日', '12月20日、夫婦2人、車で、一日', '1日で回れる'])
 def test_one_day_in_the_sense_of_all_day_is_not_the_first_of_the_month(text):
@@ -109,7 +108,7 @@ def test_the_first_of_next_month_is_still_a_date_when_it_is_written_as_a_date():
     assert parse_date_text('1日にして', TODAY, date(2027, 3, 27)) == date(2027, 3, 1)
 
 
-# ---- H3：滞在の問いへの自由な答え ----
+# 滞在の問いへの自由な答え
 
 @pytest.mark.parametrize('text,chip', [
     ('朝ゆっくり出て、10時くらいからで大丈夫です。', 'stay:from600'),
@@ -179,7 +178,7 @@ async def test_the_llm_text_that_claims_a_plan_is_dropped_while_the_question_is_
     assert 'プランにしました' not in final and '確定します' not in final
 
 
-# ---- H4：外す頼みの対象 ----
+# 外す頼みの対象
 
 def _fixture(name) -> PlanPayload:
     payload = PlanPayload.model_validate(json.loads((FIXTURES / name).read_text()))
@@ -245,7 +244,7 @@ def test_a_generic_word_before_not_needed_is_not_a_removal(text):
     assert not removal_requested(text, D)
 
 
-# ---- H5：英語でも、お昼の時刻は指定できない ----
+# 英語でも、お昼の時刻は指定できない
 
 @pytest.mark.parametrize('text', ['Make lunch later, around 1 pm', 'Move lunch earlier, around 11:30', 'Move lunch to around 1 pm', "Let's have lunch at 1 pm"])
 def test_an_english_lunch_time_is_a_lunch_time_not_a_departure(text):
@@ -283,7 +282,7 @@ async def test_asking_to_move_lunch_in_english_answers_that_lunch_time_cannot_be
     assert activities(kept) == activities(shown)
 
 
-# ---- H7：外したあとの帰着（一部だけ成り立つ頼みでも、古い値を返さない） ----
+# 外したあとの帰着（一部だけ成り立つ頼みでも、古い値を返さない）
 
 @pytest.mark.asyncio
 async def test_a_partial_edit_reports_the_return_time_of_the_plan_it_returns_and_says_what_was_not_added():
@@ -300,7 +299,7 @@ async def test_a_partial_edit_reports_the_return_time_of_the_plan_it_returns_and
     assert '足せたのは0か所' in result.change_note  # 入らなかった頼みを三文に収めるときも落とさない
 
 
-# ---- H8：今のプランの日付・日の入り・条件 ----
+# 今のプランの日付・日の入り・条件
 
 @pytest.mark.parametrize('text,expected', [
     ('日付を教えて', '12月26日'), ('今のプランの日付は？', '12月26日'), ('何日のプラン？', '12月26日'),
@@ -329,7 +328,7 @@ def test_a_sunset_or_date_question_about_another_day_is_not_taken_for_the_plan_d
     assert plan_condition_answer(shown, text, 'ja') is None
 
 
-# ---- H9：ペットの単語 ----
+# ペットの単語
 
 @pytest.mark.parametrize('text', ['夏 犬 ふたり 車 日帰り', '犬', '犬がいます', '犬でも大丈夫なところで', '犬連れOKのとこだけ', 'わんこと一緒', 'ペットの小型犬と一緒に'])
 def test_a_dog_in_any_wording_is_the_pets_condition(text):
@@ -351,7 +350,7 @@ async def test_the_pets_condition_is_kept_before_the_first_plan(first):
     assert payload.plan_state.conditions.pets.value is True
 
 
-# ---- H6：読み残しの一言 ----
+# 読み残しの一言
 
 def test_a_clause_that_only_restates_or_continues_is_not_a_request():
     from app.usecases.planning.read.unread import substantive
@@ -408,7 +407,7 @@ def test_an_outdoor_wish_is_read_by_the_rain_mode_reading():
     assert reader.claimed('外歩きたい')
 
 
-# ---- 新しい検査：返事の帰着・出発・見出しが返すプランと合う（edit14_support の広げた検査が実際に拾う） ----
+# 返事の帰着・出発・見出しが返すプランと合う（edit14_support の広げた検査が実際に拾う）
 
 def test_the_widened_reply_check_catches_a_stale_return_time():
     from edit14_support import leg_problems
@@ -420,7 +419,7 @@ def test_the_widened_reply_check_catches_a_stale_return_time():
     assert not leg_problems(shown, note, '丸池様を外して')
 
 
-# ---- H10（一部）：出発地の答えの頭の相づち・理由は場所の名前ではない ----
+# H10（一部）：出発地の答えの頭の相づち・理由は場所の名前ではない
 
 @pytest.mark.parametrize('text,label', [
     ('じゃあ象潟駅', '象潟駅'), ('それなら象潟駅から', '象潟駅'), ('えっと象潟駅', '象潟駅'), ('現在位置わからんから道の駅象潟で', '道の駅象潟'),
@@ -445,7 +444,7 @@ def test_a_place_outside_the_area_is_still_refused_after_a_filler(text):
     ('3月に夫婦で車で行きたい', 3, '27日', date(2027, 3, 27)),
 ])
 async def test_the_month_said_first_is_kept_while_other_questions_come_before_the_day(first, month, answer, expected):
-    """実機は日付の前に価値・体験の問いが来る。月を言ったあとの「27日」は、その月の日（今日の月ではない）。"""
+    """日付の前に価値・体験の問いが来ても、月を言ったあとの「27日」は、その月の日（今日の月ではない）"""
     weather = fair(expected, now=NOW)
     payload = await run_plan_day(PlanDayArgs(), PlanTurn(user_text=first, now=NOW, weather=weather, lang='ja', intake_questions=True, offer_options=True))
     for _ in range(4):
@@ -469,7 +468,7 @@ def test_a_roadside_station_said_in_the_other_order_is_the_same_place(text):
 
 @pytest.mark.asyncio
 async def test_the_rain_version_reason_says_snow_on_a_snowy_day():
-    """雨の日版は雪の日にも使う。雪の予報の日に「雨の日は屋根のある体験に絞っている」と言わない（e2e7 H8）。"""
+    """雨の日版は雪の日にも使う。雪の予報の日に「雨の日は屋根のある体験に絞っている」と言わない。"""
     from edit14_support import plans, run_request
     shown, weather = plans()['winter']
     shown = shown.model_copy(deep=True)
@@ -484,7 +483,7 @@ async def test_the_rain_version_reason_says_snow_on_a_snowy_day():
 
 
 def test_a_wish_word_is_not_cut_at_the_to_of_tokoro():
-    """「景色のいいところ」の「と」で語を切ると、返事の引用が「ころに」のように切れる（e2e7 H8）。"""
+    """「景色のいいところ」の「と」で語を切ると、返事の引用が「ころに」のように切れる。"""
     from app.usecases.planning.read.edit_parse import wish_activities, wish_word
     assert wish_word('午後に鳥海山がきれいに見える展望のところを入れたい') == '午後に鳥海山がきれいに見える展望'
     assert wish_word('鮭と牧場を入れて') == '鮭と牧場'
@@ -542,7 +541,7 @@ async def test_the_same_time_change_read_twice_is_said_once():
 
 @pytest.mark.asyncio
 async def test_two_parenthesized_diffs_are_told_as_two_sentences_without_stray_brackets():
-    """「（午前を…に替えました）（「ポニー乗馬（…）」を外しました）」を、括弧が残る 1 文にしない（e2e7 live：ペット同伴で組み直したときの返事）。"""
+    """「（午前を…に替えました）（「ポニー乗馬（…）」を外しました）」を、括弧が残る 1 文にしない（ペット同伴で組み直したときの返事）。"""
     from app.usecases.chat_turn.plan_narration import base_chat_plan_text
     shown = _fixture('fix15_pony_plan.json')
     settled, result = await _edit('犬連れOKのとこだけにして', shown)
@@ -564,7 +563,7 @@ async def _chat_turns(text, shown, script):
 
 @pytest.mark.asyncio
 async def test_a_rain_wish_with_a_date_change_in_the_same_sentence_changes_the_date_too():
-    """「日付を8月21日に変えて。雨でもいいよ、外歩きたい」が、雨の組み直しだけで返り、日付の変更が黙って落ちた（e2e7 live）。"""
+    """「日付を8月21日に変えて。雨でもいいよ、外歩きたい」が、雨の組み直しだけで返り、日付の変更が黙って落ちた。"""
     shown = _fixture('fix15_p1_plan.json')
     plan_event, _ = await _chat_turns('日付を8月21日に変えて。雨でもいいよ、外歩きたい', shown, [{'tool_calls': [{'name': 'plan_day', 'id': 'p', 'args': {}}]}, {'content': 'はい。'}])
     assert plan_event is not None and plan_event['date'] == '2027-08-21' and plan_event['mode'] == 'rain'
@@ -582,7 +581,7 @@ async def test_a_plain_rain_request_is_still_answered_by_the_rain_rebuild_withou
     ('8月21日は雨？', True), ('明日の天気は？', True), ('明日は雨ですか', True), ('天気を教えて', True),
 ])
 def test_a_change_request_that_mentions_rain_is_not_a_forecast_question(text, question):
-    """雨の語があるだけで予報の問いにすると、get_forecast だけを渡され、同じ文の日付の変更が実行されず「変更します」と言うだけになった（e2e7 live）。"""
+    """雨の語があるだけで予報の問いにすると、get_forecast だけを渡され、同じ文の日付の変更が実行されず「変更します」と言うだけになった。"""
     from app.usecases.forecast import forecast_question
     assert forecast_question(text) is question
 

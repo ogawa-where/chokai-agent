@@ -1,4 +1,4 @@
-"""対話試験 2026-10-19 E5: H型の事前 grep 判定を純粋テストで固定する。"""
+"""H型の事前 grep 判定を純粋テストで固定する"""
 import pytest
 
 from app.usecases.chat_turn.prompt_blocks import h_shape_head
@@ -17,5 +17,5 @@ from app.usecases.chat_turn.prompt_blocks import h_shape_head
     ("Haraikawa Hut reservation and atmosphere?", "祓川ヒュッテ"),
 ])
 def test_h_shape_head(text, expected):
-    """対話試験 2026-10-19 E5: 両方の合図・単一見出し・プラン除外を確認する。"""
+    """両方の合図・単一見出し・プラン除外を確認する"""
     assert h_shape_head(text) == expected

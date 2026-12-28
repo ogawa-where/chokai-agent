@@ -1,8 +1,4 @@
-"""「保存先に接続できません」503 にする失敗の判定（core/errors.is_db_unavailable）。実 PostgreSQL（asyncpg）が投げる型で確かめる。
-
-SQLAlchemy の asyncpg 方言は、接続の切断・起動中・接続数の上限・タイムアウト・デッドロックを素の DBAPIError（一部 InternalError）で
-投げる。型でなく connection_invalidated と SQLSTATE で判定する。合成の例外は上の判定表、db マークは実機の例外。
-"""
+"""「保存先に接続できません」503 にする失敗の判定（core/errors.is_db_unavailable）。asyncpg は接続切断・タイムアウト・デッドロックなどを素の DBAPIError で投げるので、型でなく connection_invalidated と SQLSTATE で判定する。合成の例外は判定表、db マークは実機の例外"""
 from __future__ import annotations
 
 import asyncio

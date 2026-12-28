@@ -140,7 +140,7 @@ def test_chat_rebuild_and_short_reply(text, lang):
     assert p.return_leg
     assert p.plan_state.destination is None if '戻りたい' in text else p.plan_state.destination is not None
     assert plan_answer_text(p, lang=lang) == p.change_note
-    # 計画59：帰着時刻が同じなら、条件変更と行程・時刻の維持を伝える。
+    # 帰着時刻が同じなら、条件変更と行程・時刻の維持を伝える
     if p.return_leg.time != shown.return_leg.time or p.plan_state.destination is None:
         assert p.return_leg.time in p.change_note
     else:

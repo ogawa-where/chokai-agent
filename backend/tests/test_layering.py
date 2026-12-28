@@ -1,4 +1,4 @@
-"""依存規則（R11 / 03編 §5）の機械的検証。"""
+"""依存規則の機械的検証"""
 from __future__ import annotations
 
 import ast
@@ -9,7 +9,7 @@ APP = Path(__file__).resolve().parents[1] / "app"
 FORBIDDEN_IN_LOWER = ("langchain", "langgraph", "openai", "app.usecases", "app.routers", "fastapi")
 # DB（crud）・静的な知識（catalog）・外部 API（clients）は互いに import しない（いまの実際の依存どおり）
 LOWER_LAYERS = ("crud", "catalog", "clients")
-# usecases は LLM を持つが Web フレームワークは知らない（03編 §5）
+# usecases は LLM を持つが Web フレームワークは知らない
 FORBIDDEN_IN_USECASES = ("fastapi", "starlette", "app.routers")
 # routers は薄く保つ。crud・catalog・clients への直接アクセスは usecases を飛ばすことになる
 FORBIDDEN_IN_ROUTERS = ("langchain", "langgraph", "openai", "app.crud", "app.catalog", "app.clients")
@@ -62,7 +62,7 @@ def test_core_does_not_know_upper_layers():
 
 
 def test_llm_client_lives_only_in_usecases():
-    """langchain-openai を保持するのは usecases 層だけ（03編 §5 の依存規則）。"""
+    """langchain-openai を保持するのは usecases 層だけ"""
     holders = {
         path.relative_to(APP).parts[0]
         for path in APP.rglob("*.py")
@@ -82,11 +82,11 @@ def test_settings_defaults_match_design_docs():
     from app.core.settings import Settings
 
     s = Settings()
-    assert s.rerank_enabled is False  # R2: 単機構成の既定
-    assert s.no_hit_threshold == 0.85  # R3
-    assert s.top_k_default == 5  # R1
-    assert s.top_k_retry == 3  # 03編 §3
-    assert s.embed_device == "cpu"  # 03編 §1.2（GPUは LLM が使う）
+    assert s.rerank_enabled is False  # 単機構成の既定
+    assert s.no_hit_threshold == 0.85
+    assert s.top_k_default == 5
+    assert s.top_k_retry == 3
+    assert s.embed_device == "cpu"  # GPU は LLM が使うので、埋め込みは cpu
     assert s.rrf_k == 60
     assert s.dense_model == "cl-nagoya/ruri-v3-310m"
     assert s.sparse_model == "BAAI/bge-m3"
@@ -94,11 +94,11 @@ def test_settings_defaults_match_design_docs():
 
 
 def test_cli_goes_through_usecases():
-    """CLI も薄い入口に保つ（設計書 2026-10-18 §3.3）。"""
+    """CLI も薄い入口に保つ"""
     _assert_layer("cli", FORBIDDEN_IN_ROUTERS)
 
 
-# --- planning/ の向き：core → read → apply → write → run（上は下を import してよい。下は上を import しない） ---
+# planning/ の向き：core → read → apply → write → run（上は下を import してよい。下は上を import しない）
 PLANNING = APP / "usecases" / "planning"
 PLANNING_LAYERS = ("core", "read", "apply", "write", "run")
 PLANNING_PKG = "app.usecases.planning"

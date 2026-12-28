@@ -42,7 +42,7 @@ def eval_questions() -> list[dict]:
     ]
 
 
-# --- PostgreSQL の統合テスト（@pytest.mark.db。設計書 §4.4：DB が無ければ skip） ---
+# PostgreSQL の統合テスト（@pytest.mark.db。DB が無ければ skip）
 
 DB_URL_ENV = "DATABASE_URL_TEST"
 _db_unreachable: str | None = None  # None=未確認、""=到達できる、それ以外=skip の理由

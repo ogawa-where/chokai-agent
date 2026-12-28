@@ -1,4 +1,4 @@
-"""LLM の文章の照合（21編 §7.4）。"""
+"""LLM の文章の照合"""
 from __future__ import annotations
 
 from datetime import date
@@ -85,7 +85,6 @@ def test_fallback_texts(payload):
     assert "いつ行きますか？ 下のカレンダーで選ぶか、「25日」のように教えてください。" in fallback_text(need)
 
 
-# --- ライブ試験で見逃した書き方 ---------------------------------------------------
 
 
 @pytest.mark.parametrize("text,kind", [
@@ -97,7 +96,7 @@ def test_fallback_texts(payload):
     ("改めて検索してお伝えします。", "promise"),
     ("車椅子でも行けるコースです。", "access_claim"),
     ("車いす対応の木道です。", "access_claim"),
-    ("車椅子で回せる範囲に絞っています。", "access_claim"),  # ライブ試験の実例
+    ("車椅子で回せる範囲に絞っています。", "access_claim"),  # 実際の例
     ("犬も一緒に入れます。", "access_claim"),
     ("ペット連れでも大丈夫な場所です。", "access_claim"),
 ])
@@ -111,7 +110,7 @@ def test_past_tense_rebuild_is_not_a_promise(data, payload):
 
 
 def test_access_claim_sentence_level(data, payload):
-    """型に当たらない可否の言い切り（ライブ試験ですり抜けた文）も止める。否定の文は止めない。"""
+    """型に当たらない可否の言い切りも止める。否定の文は止めない"""
     bad = "明日は、車椅子の母と一緒でも無理なく過ごせるプランです。"
     assert "access_claim" in check_answer(bad, payload, data=data).kinds
     ok = "犬を連れての散策は、ペット同伴禁止のため組めませんでした。"

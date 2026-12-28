@@ -1,4 +1,4 @@
-"""Card reasons use recorded content, with values before peak before interests."""
+"""カードの理由は記録した内容から作り、価値・見ごろ・関心の順にする"""
 from datetime import date
 from types import SimpleNamespace
 

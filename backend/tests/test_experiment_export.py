@@ -1,4 +1,4 @@
-"""書き出し集計の検証（設計書 2026-10-18 §3.2）。"""
+"""書き出し集計の検証"""
 from datetime import UTC, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -178,7 +178,7 @@ def test_summary_empty():
 
 @pytest.mark.asyncio
 async def test_plan_note_does_not_end_pending_turn(repos):
-    """操作メモを挟んでも次の答えと対応する（設計書 2026-10-18 §3.2）。"""
+    """操作メモを挟んでも次の答えと対応する"""
     user = await repos.create_user('NOTE0001', 'A', 'ja')
     conv = await repos.create_conversation(user.id, '旅')
     await repos.add_message(conv.id, 'user', '質問', {})

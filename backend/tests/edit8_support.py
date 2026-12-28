@@ -1,4 +1,4 @@
-"""プランの直し（clean/edit8）の試験の材料。本物の会話（12/26・大人2人・車・道の駅鳥海発の遊佐）で出たプランを表示中のプランにする。"""
+"""プランの直しの試験の材料。本物の会話（大人2人・車・道の駅鳥海発の遊佐）で出たプランを表示中のプランにする"""
 import json
 from datetime import date, datetime
 from pathlib import Path
