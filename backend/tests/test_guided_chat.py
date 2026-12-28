@@ -1,4 +1,4 @@
-"""Guided chat: concise answers, optional questions and cancelling an unanswered turn."""
+"""ガイド付きの会話：簡潔な答え・任意の質問・答えのない質問のターンの取り消し"""
 from datetime import timedelta
 
 import pytest
@@ -26,7 +26,7 @@ def test_short_answer_keeps_change_and_hint(lang, weather):
     p = plan(state(DAY), NOW, weather(DAY), lang=lang)
     text = plan_answer_text(p, lang=lang)
     assert str(sum(bool(s.activity_id) for s in p.slots)) in text
-    assert all(s.title in text for s in p.slots if s.activity_id)  # 計画37：英語も英名で言う
+    assert all(s.title in text for s in p.slots if s.activity_id)  # 英語も英名で言う
     assert t('answer.plan_closing', lang) not in text
     assert '雨の日版' not in p.model_dump_json()
     assert '晴れの日版' not in p.model_dump_json()
@@ -221,7 +221,7 @@ async def test_intake_undo_only_after_plans_and_does_not_repeat_questions(monkey
     repos = MemoryRepos()
     user = await repos.create_user('intake-owner', 'Owner', 'ja')
     conv = await repos.create_conversation(user.id, 'Trip')
-    settings = Settings(intake_questions=True, intake_voi=False)  # 計画31/32 の流れ（A）の元に戻すを見る
+    settings = Settings(intake_questions=True, intake_voi=False)  # 元に戻すの流れを見る
 
     async def act(action):
         result = await plan_action.apply_plan_action(repos, user, conv.id, action, now=NOW, settings=settings)
@@ -232,7 +232,7 @@ async def test_intake_undo_only_after_plans_and_does_not_repeat_questions(monkey
     with pytest.raises(ActionError):
         await act(PlanAction(kind='undo'))
     p = await act(PlanAction(kind='skip_question', key='start_time'))
-    # 計画32：日付から入った会話でも、条件の前に体験価値の問いを1回だけ聞く（安全網）。おまかせ → 体験の札もおまかせ
+    # 日付から入った会話でも、条件の前に体験価値の問いを1回だけ聞く（安全網）。おまかせ → 体験の札もおまかせ
     assert p.status == 'need_question' and p.question.key == 'values' and not p.slots and not p.can_undo
     p = await act(next(o.action for o in p.question.options if o.value_id is None))
     if p.status == 'need_experience':

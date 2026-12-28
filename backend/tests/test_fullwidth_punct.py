@@ -53,7 +53,7 @@ def test_departure_statement_sets_no_area(text, mark):
     assert result.plan_state.conditions.areas.value == []
     if text.startswith('象潟駅'):
         assert _stops(result) == _stops(shown)
-    else:  # 出発地が遠い羽後本荘駅になれば、時間が合う立ち寄りは変わる（fix13a 以前は「出発を羽後本荘駅」が範囲外の出発地と誤って断られ、行程が変わらなかった）
+    else:  # 出発地が遠い羽後本荘駅になれば、時間が合う立ち寄りは変わる
         assert result.plan_state.origin is not None and result.plan_state.origin.ref == 'ORG-0023'
 
 

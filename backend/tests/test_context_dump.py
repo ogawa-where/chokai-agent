@@ -1,4 +1,4 @@
-"""計画52：外部接続なしで HTTP 記録の透過性と usage の採取を確かめる。"""
+"""外部接続なしで HTTP 記録の透過性と usage の採取を確かめる"""
 import asyncio
 import io
 import json

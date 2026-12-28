@@ -1,11 +1,4 @@
-"""答えの事実の誤り（eval/stage2/fact_audit.md）への対策。
-
-- 「ナレッジに無い」の裏取り（S005 喫煙・E02 桑ノ木台湿原のガイド料）: コードが1回だけ探し、新しい根拠があれば書き直す
-- 地域の取り違え（S047 秋田県の獅子ヶ鼻湿原に山形県側の通報先）: 照合で落とす／定型の1文にする
-- 噴火警戒レベルの言い過ぎ（S043 山麓もレベル3で中止）: gate_rules のレベルに直す
-
-ナレッジの行は実ファイル（chokai_knowledge）を読む。LLM はフェイク。
-"""
+"""答えの事実の誤りへの対策：「ナレッジに無い」の裏取り、地域の取り違え、噴火警戒レベルの言い過ぎ。ナレッジの行は実ファイルを読み、LLM はフェイク"""
 from __future__ import annotations
 
 import json
@@ -43,7 +36,6 @@ def groups(data):
     return fact_name_groups(data)
 
 
-# --- 「無い」と述べた文 ---------------------------------------------------------
 
 S005_Q = "森の中でタバコを吸ってもいいですか"
 S005_ANSWER = (
@@ -108,7 +100,6 @@ def test_e02_recheck_finds_the_guide_fee_in_place_sections(data, groups):
     assert not any("御室" in l["line"] for l in lines)
 
 
-# --- ターン全体（裏取り → 書き直し → answer_replace） ------------------------------
 
 SEARCH_STEP = {"tool_calls": [{"name": "search_knowledge",
                                "args": {"queries": ["鳥海国定公園の森林での喫煙"]}, "id": "call_a"}]}
@@ -179,7 +170,6 @@ async def test_recheck_is_skipped_when_disabled_or_budget_is_gone():
     assert not any("absence_recheck" in r["reasons"] for r in only(events, "answer_replace"))
 
 
-# --- 地域の取り違え（S047） -----------------------------------------------------
 
 S047_TOOL = json.dumps({"hits": [{
     "doc": "10_事業者ガイド受入体制.md", "heading_path": ["7. 受入環境", "7.6 医療機関・緊急連絡先"],
@@ -243,7 +233,6 @@ def test_scoped_phones_reads_the_prefecture_labels():
     assert "0234-72-5882" in phones and "090-8202-2787" not in phones
 
 
-# --- 噴火警戒レベル（S043） ------------------------------------------------------
 
 S043_ANSWER = (
     "- 五合目以上のプログラムはすべて中止とされています。\n"
@@ -273,7 +262,7 @@ def test_recheck_needed_respects_the_call_budget_and_the_char_slack():
 
     settings = Settings()
     budget = settings.turn_budget_chars
-    ok = {"tool_call_count": 4, "context_chars_used": budget + 500, "forced": True}  # 46問 E02 の形
+    ok = {"tool_call_count": 4, "context_chars_used": budget + 500, "forced": True}  # 桑ノ木台湿原のガイド料の問いの形
     assert recheck_needed(S005_ANSWER, S005_Q, [], ok, settings, None)
     assert not recheck_needed(S005_ANSWER, S005_Q, [], {**ok, "tool_call_count": settings.loop_max_tool_calls},
                               settings, None)
@@ -311,7 +300,7 @@ def test_recheck_reuses_identical_search_but_still_checks_original_lines(monkeyp
     assert calls == ['lines']
     assert rc.new_items == 1
     assert [c['name'] for c in rc.calls] == ['grep_knowledge']
-    # Failed retrieval must be retried; a differently phrased query remains useful.
+    # 失敗した検索は再試行する。言い換えた検索語も有効
     for source in [{'queries': [question], 'hits': [], 'error': 'failed'}, {'queries': ['other query'], 'hits': []}]:
         calls.clear()
         rc = recheck.run_recheck(question, ['確認できませんでした。'], [json.dumps(source)], settings, None)
@@ -329,7 +318,7 @@ async def test_same_query_search_not_repeated_after_answer_but_absence_repaired(
 
 
 def test_repair_absence_does_not_repeat_the_absence_phrase():
-    """裏取りの返事が「…は確認できませんでした。確認できませんでした。」と重なっても、本文に重ねて入れない（実 LLM 確認）。"""
+    """裏取りの返事が「…は確認できませんでした。確認できませんでした。」と重なっても、本文に重ねて入れない"""
     from app.usecases.answer_check import repair_absence
     original = ('元滝伏流水の駐車場にはトイレがあると記載されています。月光川水系のサケ遡上・採捕見学については、'
                 '手元の資料では確認できませんでした。\n\n当日は、現地案内でご確認ください。')

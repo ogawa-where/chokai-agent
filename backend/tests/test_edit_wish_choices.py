@@ -1,10 +1,9 @@
-"""種類の語（神社・海）は語に当たる体験だけを入れ、候補が複数ある語（カヌー・馬・farm）は聞き返す（プランの編集に残っていた粗 2・3）。"""
+"""種類の語（神社・海）は語に当たる体験だけを入れ、候補が複数ある語（カヌー・馬・farm）は聞き返す"""
 import pytest
 from edit5_support import D, acts, run
 
 from app.usecases.planning.core.turn_args import EditSpec
 
-# --- 2. 種類の語は、語に当たる体験だけ -----------------------------------------------------------
 
 def test_shrine_word_adds_the_shrine_not_another_history_place():
     ops, _, _ = run('神社を入れて', 'ja')
@@ -35,7 +34,6 @@ def test_broad_words_still_pick_by_the_tag():
 
 
 
-# --- 3. 候補が複数ある語は聞き返す ---------------------------------------------------------------
 
 @pytest.mark.parametrize('text,lang,word,ids', [
     ('馬を入れて', 'ja', '馬', ['ACT-0702', 'ACT-0703']),
@@ -168,7 +166,7 @@ def test_something_else_after_the_question_is_not_taken_as_an_answer(text):
 @pytest.mark.asyncio
 @pytest.mark.parametrize('text,lang,answer', [('add a farm', 'en', 'Tsuchida Farm'), ('馬を入れて', 'ja', 'ポニー乗馬')])
 async def test_the_intent_judge_does_not_turn_a_candidate_answer_into_a_question(monkeypatch, text, lang, answer):
-    """聞き返しへの候補名の答えを、LLM の意図判定が「質問」に変えない（実機 2026-12-17：farm の情報を答えて選択が流れた）。"""
+    """聞き返しへの候補名の答えを、LLM の意図判定が「質問」に変えない。"""
     from types import SimpleNamespace
 
     from edit5_support import shown_plan, turn_for
@@ -191,7 +189,7 @@ async def test_the_intent_judge_does_not_turn_a_candidate_answer_into_a_question
 
 @pytest.mark.parametrize('text,lang,answer,target', [('馬を入れて', 'ja', '乗馬体験', 'ACT-0703'), ('馬を入れて', 'ja', 'ポニー乗馬', 'ACT-0702'), ('add a farm', 'en', 'Tsuchida Farm', 'ACT-0701')])
 def test_the_edit_tool_runs_the_named_candidate_even_if_the_llm_wrote_another_operation(text, lang, answer, target):
-    """edit_plan の強制呼び出しで LLM が別の操作を書いても、聞き返しへの候補名の答えはその候補を入れる操作にする（実機 2026-12-17）。"""
+    """edit_plan の強制呼び出しで LLM が別の操作を書いても、聞き返しへの候補名の答えはその候補を入れる操作にする。"""
     from edit5_support import shown_plan, turn_for
 
     from app.usecases.plan_edit_tool import answered_candidate_ops

@@ -1,9 +1,4 @@
-"""分けた長い関数の挙動の固定（assemble・verify_plan・build_candidates・decide・plan_thought・compute_highlights・
-repair_deterministic・reason_for・contextual_reply・rebuild_preferences）。
-
-期待値は分ける前（c51c67e8）の実際の出力。シードから入力を作る表は tests/longfn_cases.py が出力の全体をハッシュにして比べ、
-文字列で書ける小さな場合（違反の一覧・直した本文・強調の範囲・考えの文）は期待値をそのまま書く。
-"""
+"""分けた長い関数の挙動の固定。シードから入力を作る表は tests/longfn_cases.py が出力の全体をハッシュにして比べ、文字列で書ける小さな場合（違反の一覧・直した本文・強調の範囲・考えの文）は期待値をそのまま書く"""
 from __future__ import annotations
 
 import copy
@@ -44,7 +39,7 @@ from app.usecases.planning.core.verify import verify_plan
 from app.usecases.planning.run import preference_feedback
 from app.usecases.planning.run.shown_plan_replies import contextual_reply
 
-# --- シードから作る入力：出力の全体を tests/snapshots/longfn_<種類>.json と比べる（UPDATE_SNAPSHOT=1 で書き直す）----------------------------------------------
+# シードから作る入力：出力の全体を tests/snapshots/longfn_<種類>.json と比べる（UPDATE_SNAPSHOT=1 で書き直す）
 
 # plan（assemble・verify・reason_for を通る）・verify_plan（壊した組）・decide・build_candidates・plan_thought
 SEEDS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 29, 30, 33, 34, 35, 37, 38, 40, 41, 42, 44, 48, 50, 53, 56, 61, 63, 64, 65, 68, 74, 77, 78, 83, 86, 93, 122, 140, 147, 148, 204, 210, 252, 263, 264, 271, 351, 361, 388, 529, 542, 579, 688, 763, 800, 805, 1029, 1080, 1110, 1337, 1424, 1584, 1728, 1841, 1882, 2000, 2089, 2108, 2279, 2370, 2449]
@@ -74,7 +69,7 @@ def test_reply_cases_keep_their_whole_output(seed):
     check_snapshot(kind, seed, val)
 
 
-# --- verify_plan：表がカバーしにくい違反 ------------------------------------------------------------------
+# verify_plan：表がカバーしにくい違反
 
 
 def test_verify_plan_reports_an_end_after_the_window():
@@ -106,7 +101,7 @@ def test_verify_plan_advisory_for_a_high_alpine_experience():
     assert verify_plan(plan, ctx) == ["missing origin travel time", "missing travel time", "ACT-0101: insufficient duration", "ACT-0101: 期間外（または例年の境目）", "ACT-0101: 注意報の中の高山帯", "ACT-0101: 雨の日版に天気の影響の大きい体験", "ACT-0101: 体力の上限を超える", "ACT-0101: 山頂日帰りを9時発で", "ACT-0101: 必須の注意が無い ['CONS-01', 'CONS-02', 'CONS-07', 'GATE-DAY-4', 'GATE-DAY-7', 'GATE-VOL-1', 'GATE-VOL-5', 'GATE-WX-10', 'SAFE-04', 'SAFE-06', 'SAFE-09', 'SAFE-10', 'SAFE-12', 'SAFE-13']"]
 
 
-# --- 状況の問い・体験の札・考えの文 ------------------------------------------------------------------------
+# 状況の問い・体験の札・考えの文
 
 REPEAT_TEXTS = {
     (True, "ja"): ("前回のプランでは乗馬体験（ゆり高原ホースパーク）を入れていました。前回は別の場所を選びましたが、今回も同じ方針で組みますか？"),
@@ -171,7 +166,7 @@ def test_thought_mentions_at_most_two_answered_questions():
         "I left out Mount Chokai Outer Rim Day Hike from Yunodai, Mount Chokai Hiking Program (Rondo) because they were out of season.")
 
 
-# --- compute_highlights：長い節・括弧・直接の答え ---------------------------------------------------------------
+# compute_highlights：長い節・括弧・直接の答え
 
 TOOLS = ["入場料 大人500円 営業時間 9:00〜17:00"]
 
@@ -193,7 +188,7 @@ def test_highlights_for_long_clauses(text, user, lang, expected):
     assert compute_highlights(text, user, lang=lang, tool_texts=TOOLS) == expected
 
 
-# --- repair_deterministic：箇条書きの改行・直せない言い切り・重ねた通報先 ---------------------------------------------------
+# repair_deterministic：箇条書きの改行・直せない言い切り・重ねた通報先
 
 _TOOL = '{"hits":[{"chunk_text":"| 滝の小屋 | 定員30名 | 予約 0234-72-5886 | 湯ノ台口 |"}]}'
 _OOS_TOOL = '{"hits": [{"chunk_text": "鳥海山は秋田県と山形県にまたがる"}]}'
@@ -228,7 +223,7 @@ def test_repair_deterministic_edge_cases(text, user, tools, region, fixed, unres
     assert [(v.kind, v.span, v.sentence) for v in left] == unresolved
 
 
-# --- contextual_reply・rebuild_preferences：データに無い分岐を、差し替えで通す -----------------------------------------------
+# contextual_reply・rebuild_preferences：データに無い分岐を、差し替えで通す
 
 
 @pytest.mark.parametrize("lang, text, note, labels", [

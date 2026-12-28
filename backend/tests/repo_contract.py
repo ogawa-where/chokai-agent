@@ -1,9 +1,4 @@
-"""Repos の契約テスト（docs/design/field-experiment-design.md §4.2）。
-
-MemoryRepos（tests/test_repos_memory.py）と PgRepos（tests/test_repos_pg.py）の両方から同じ関数を呼び、
-2つの実装が同じ振る舞いをすることを確かめる。各関数は空の Repos を受け取る。
-連番の id は実装ごとに違う（PostgreSQL の連番は巻き戻しても戻らない）ので、無い id には十分大きな値を使う。
-"""
+"""Repos の契約テスト：MemoryRepos と PgRepos の両方から同じ関数を呼び、同じ振る舞いかを確かめる。連番の id は実装ごとに違うので、無い id には十分大きな値を使う"""
 from __future__ import annotations
 
 import datetime as dt
@@ -124,7 +119,7 @@ async def list_conversation_items(r: Repos) -> None:
     assert items[0].last_at == at
     assert await r.list_conversation_items(user.id, limit=1) == items[:1]
     assert await r.list_conversation_items(user.id, limit=0) == []
-    # last_at takes precedence over id.
+    # last_at を id より優先する
     await r.touch_conversation(rows[0].id, at + dt.timedelta(days=1))
     assert (await r.list_conversation_items(user.id, limit=1))[0].id == rows[0].id
 

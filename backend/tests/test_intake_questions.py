@@ -1,4 +1,4 @@
-"""First-plan intake, localized utterances, persistence and logical undo."""
+"""最初のプランの聞き取り・各言語の発話・保存・論理的な取り消し"""
 import asyncio
 import re
 from datetime import date, datetime
@@ -31,7 +31,7 @@ def call(st, action=None, lang='ja', weather=None):
 def intake(day=DAY, **kwargs):
     st = state(day, **kwargs)
     st.intake = True
-    st.asked = ["values"]  # Values already answered; these tests isolate condition intake.
+    st.asked = ["values"]  # 答え済みの値。これらのテストは条件の聞き取りだけを切り出す
     return st
 
 
@@ -71,7 +71,7 @@ def test_children_then_youngest_weakest_member():
     p = call(p.plan_state, p.question.options[1].action)
     assert p.question.key == 'has_car'
     p = call(p.plan_state, p.question.options[0].action)
-    assert p.question.key == 'interest'  # inferred easy is never asked
+    assert p.question.key == 'interest'  # 推定した easy は聞かない
 
 
 def test_skip_action_changes_only_tracking():
@@ -153,11 +153,11 @@ def test_events_and_undo_past_questions(monkeypatch):
         assert not p.can_undo and result.reply_message
         first_id = result.snapshot.id
         assert await snapshot_store.previous_state(repos, conv.id) is None
-        # A question row between two complete plans must never become an undo target.
+        # 完成した2つのプランの間の質問の行は、取り消しの対象にならない
         q = call(intake(None))
         await snapshot_store.save_snapshot(repos, user.id, conv.id, q, 'chat', None, None)
         later = p.plan_state.model_copy(deep=True)
-        later.conditions.start_time.value, later.conditions.start_time.status = 600, 'confirmed'  # 同じプランの一巡は取り消しの1手にならない（fix11）ので、出発を変えた別のプラン
+        later.conditions.start_time.value, later.conditions.start_time.status = 600, 'confirmed'  # 同じプランの一巡は取り消しの1手にならないので、出発を変えた別のプラン
         p2 = call(later)
         await snapshot_store.save_snapshot(repos, user.id, conv.id, p2, 'chat', None, None)
         assert p2.can_undo
@@ -358,7 +358,7 @@ def test_completed_intake_date_changes_follow_legacy(lang):
     original = st.model_copy(deep=True)
     p = call(st, lang=lang)
     assert p.status == 'ok' and 'intake_done' in p.plan_state.asked
-    assert st == original  # completion belongs to the returned copy
+    assert st == original  # 完成は返したコピーに属する
     action = PlanAction(kind='set_condition', key='visit_date', value='2026-10-30')
     changed = call(p.plan_state, action, lang)
     legacy = p.plan_state.model_copy(deep=True)

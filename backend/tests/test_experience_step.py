@@ -1,4 +1,4 @@
-"""Experience choices, code-driven dialogue, focus and event persistence (no HTTP client)."""
+"""体験の選択肢・コード主導の対話・focus とイベントの保存（HTTP クライアントなし）"""
 import asyncio
 import re
 from datetime import date, datetime
@@ -157,7 +157,7 @@ def test_focus_pin_and_unavailable_are_pure():
     assert p.plan_state.focus is None and aid in p.plan_state.pinned.values()
     assert any(s.activity_id == aid and s.reason.code == 'pinned' for s in p.slots)
     assert plan(st, NOW, fair(DAY), data=D) == p and before == st.model_dump()
-    # Find an actually season-blocked activity in the representative date.
+    # 代表の日付で、実際に季節外れの体験を探す
     from app.usecases.planning.core.assemble import Evaluator
     from app.usecases.planning.core.plan_context import PlanContext
     ctx = PlanContext.build(D, st, NOW, None)
@@ -200,7 +200,7 @@ def test_first_ok_explains_focus_and_interest(lang):
 @pytest.mark.parametrize('lang', ['ja','en'])
 def test_follow_more_uses_liked_missing_tag_and_existing_chip(lang):
     from app.schemas.plan import Chip
-    # Controlled response: an existing onsen chip, a liked onsen and no onsen in slots.
+    # 制御した返答：既存の温泉のチップ、好きな温泉、slots に温泉なし
     st = state(DAY, start_time=540)
     st.interests['onsen'] = Interest(mean=2, n=1)
     p = plan(st, NOW, fair(DAY), data=D, lang=lang)
@@ -282,7 +282,7 @@ def test_tap_events_and_answer_plan_note(monkeypatch,lang):
         assert len(chosen) == 1
         assert chosen[0].data['choice'] == aid and chosen[0].data['via'] == 'tap'
         assert p.plan_state.focus == aid
-        # answer is also retained when there is an existing change note.
+        # 変更の注記が既にあるときも、答えを残す
         await plan_action.apply_plan_action(repos,user,conv.id,
             PlanAction(kind='set_condition',key='party_size',value=3),NOW,lang=lang,answer='3人')
         messages = await repos.list_messages(conv.id)
@@ -411,7 +411,6 @@ def test_area_only_request_offers_local_options():
                for o in p.question.options if o.activity_id)
 
 
-# 実機の確認（2026-10-24）で直したこと
 def test_water_is_not_reported_out_of_season_when_several_remain():
     d = decision(liked('water', 'onsen'))
     assert d.kind == 'options' and d.season_out == []
@@ -478,7 +477,7 @@ def test_period_survives_tap(monkeypatch):
 
 
 def test_period_survives_intake_omakase_tap():
-    """計画31：聞き取りの文（句点つき）でも「来月上旬」の期間と候補日を引き継ぐ（対話の台本 L2-JA-DATE-003）。"""
+    """聞き取りの文（句点つき）でも「来月上旬」の期間と候補日を引き継ぐ"""
     from app.usecases.planning.read.date_proposals import carry_period
     shown = _period_options()
     st = shown.plan_state.model_copy(deep=True)
@@ -713,7 +712,7 @@ def test_chosen_exclusion_explained_again_after_being_in_plan(lang):
 
 
 def test_experience_question_ends_with_single_more_chip_and_no_free_text():
-    """計画91：札の下は「ほかの候補を見る」の1つだけ。おまかせと自由に書くは出さない。"""
+    """札の下は「ほかの候補を見る」の1つだけ。おまかせと自由に書くは出さない"""
     q = decision(liked('water')).question
     assert q.kind == 'experience' and q.free_text is False
     last = q.options[-1]

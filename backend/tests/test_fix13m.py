@@ -1,4 +1,4 @@
-"""fix13a と fix13b が重なる箇所（clean/fix13m）。LLM はフェイク。"""
+"""fix13a と fix13b が重なる箇所。LLM はフェイク"""
 from datetime import date
 
 import pytest

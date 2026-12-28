@@ -1,4 +1,4 @@
-"""プランの直しの誤読（clean/edit7）: 質問の形の「外す」は確認する・昼食の場所の頼み・否定・昼食の外す／入れる・午後の入れ替え・対象のない頼み。"""
+"""プランの直しの誤読：質問の形の「外す」は確認する・昼食の場所の頼み・否定・昼食の外す／入れる・午後の入れ替え・対象のない頼み"""
 import pytest
 from edit5_support import NOW, D, acts, run, shown_plan, turn_for
 
@@ -30,7 +30,7 @@ def option_specs(plan):
     return [EditSpec.loads(o['action']['value']) for o in plan['question']['options'] if o['action']['kind'] == 'edit']
 
 
-# ---- H1: プランの中の体験を外す言い方が質問・相談の形で出たら、決まった文で確認する ----
+# プランの中の体験を外す言い方が質問・相談の形で出たら、決まった文で確認する
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('text,lang', [
@@ -78,7 +78,7 @@ async def test_general_questions_and_plain_requests_do_not_get_the_confirmation(
     assert 'ACT-1001' not in reply and '外しますか' not in reply and not reply.startswith('Remove ')
 
 
-# ---- H2: お昼の場所の頼みは、好み（地元の味）でなく場所の指定として読む ----
+# お昼の場所の頼みは、好み（地元の味）でなく場所の指定として読む
 
 def lunch_plan(spot, lang='ja', include=None):
     from edit5_support import DAY
@@ -153,7 +153,7 @@ async def test_a_question_about_a_lunch_place_is_not_a_request(text):
     assert edit_asks.lunch_place_reply(turn, D) is None
 
 
-# ---- H3: 否定・昼食を外す／入れる・午後の入れ替え ----
+# 否定・昼食を外す／入れる・午後の入れ替え
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('text,lang', [('温泉は外さなくていいよ', 'ja'), ('温泉は外さないで', 'ja'), ('あぽん西浜はそのままでいいよ', 'ja'),
@@ -237,7 +237,7 @@ async def test_replacing_the_one_afternoon_stop_offers_what_could_replace_it():
     assert 'を外す' not in reply_of(events)
 
 
-# ---- M4・M5: 対象の無い頼みは、無関係な体験を外す案を勧めず、聞き返す ----
+# 対象の無い頼みは、無関係な体験を外す案を勧めず、聞き返す
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('text,lang,said', [('いい感じにして', 'ja', '変えたい'), ('make it better', 'en', 'change')])
@@ -364,7 +364,7 @@ def test_an_english_wish_with_an_article_is_read_and_never_answered_with_remove(
     assert 'Remove' not in result.change_note and 'could not tell' not in result.change_note
 
 
-# ---- 誤読の探索で見つけた、相談・拒否・頼みに読んではいけない文 ----
+# 相談・拒否・頼みに読んではいけない文
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('text,lang', [

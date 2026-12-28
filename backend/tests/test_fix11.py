@@ -1,4 +1,4 @@
-"""e2e4 の粗の修正（clean/fix11）。"""
+"""プランの粗の修正の回帰：月を言わない日付・取り消し・昼食・出発地の変更など"""
 from datetime import date, datetime
 
 import pytest
@@ -15,7 +15,7 @@ from app.usecases.planning.run.run_plan_day import run_plan_day
 TODAY = date(2026, 12, 18)
 
 
-# ---- H1: 月を言わない日付（「21日にして」） ----
+# 月を言わない日付（「21日にして」）
 
 ANCHOR = date(2026, 12, 26)  # 今のプラン・決まっている日付
 
@@ -24,7 +24,7 @@ ANCHOR = date(2026, 12, 26)  # 今のプラン・決まっている日付
     ('21日にして', date(2026, 12, 21)), ('やっぱり21日にしてください', date(2026, 12, 21)), ('21日', date(2026, 12, 21)),
     ('二十一日にして', date(2026, 12, 21)), ('Change the date to the 21st', date(2026, 12, 21)), ('How about the 21st?', date(2026, 12, 21)),
     ('Make it the 31st', date(2026, 12, 31)),
-    ('来月21日にして', date(2027, 1, 21))])  # fix14a：来月の日は、今のプランの月ではなく来月の日（H8「来月の10日です」）
+    ('来月21日にして', date(2027, 1, 21))])  # 来月の日は、今のプランの月ではなく来月の日（「来月の10日です」）
 def test_a_day_without_a_month_is_a_day_of_the_month_of_the_current_date(text, expected):
     assert parse_date_text(text, TODAY, ANCHOR) == expected
 
@@ -74,7 +74,7 @@ async def test_a_past_day_without_a_month_asks_for_next_month_and_keeps_the_plan
     assert pick.action.value == '2027-01-10'
 
 
-# ---- H2: 取り消しで前の案を組み直すと空になる（地域をまたいで追加した体験） ----
+# 取り消しで前の案を組み直すと空になる（地域をまたいで追加した体験）
 
 def _summer_state():
     import json
@@ -124,7 +124,7 @@ def test_the_cross_area_mark_is_only_set_when_the_added_experiences_span_areas()
     assert one.status == 'ok' and one.plan_state.day.cross_area is False
 
 
-# ---- M4・M5・H2 の守り: 取り消し ----
+# 取り消し
 
 async def _undo_world(monkeypatch, actions):
     from app.core.settings import Settings
@@ -209,7 +209,7 @@ async def test_an_undo_that_would_leave_an_empty_plan_is_not_done(monkeypatch):
     assert (await repos.latest_snapshot(conv.id)).id == before.id
 
 
-# ---- H3: 「全部でどのくらい？」は出発〜帰着の総所要時間 ----
+# 「全部でどのくらい？」は出発〜帰着の総所要時間
 
 @pytest.mark.parametrize('text,lang,expect', [
     ('全部でどのくらいかかる？', 'ja', '9:00出発、14:55帰着で、全部で約5時間55分'), ('全部でどのくらい時間がかかりますか', 'ja', '約5時間55分'), ('全部でどのくらい？', 'ja', '約5時間55分'),
@@ -237,7 +237,7 @@ async def test_the_total_time_question_is_answered_in_the_route_without_the_llm(
     assert events is not None and '全部で約5時間55分' in ''.join(e['data'].text if hasattr(e['data'], 'text') else e['data'].get('text', '') for e in events if e['event'] == 'token')
 
 
-# ---- H4: 好みの文に「local food」があっても、食の一覧に流さない ----
+# 好みの文に「local food」があっても、食の一覧に流さない
 
 async def _routed(text, lang):
     from app.core.settings import Settings
@@ -265,7 +265,7 @@ async def test_a_question_about_local_food_still_gets_the_food_list(text, lang):
     assert answered
 
 
-# ---- M1: 昼食の変更 ----
+# 昼食の変更
 
 async def _route_text(text, lang='ja'):
     from test_fix9a import route_after
@@ -301,7 +301,7 @@ def test_a_dislike_of_a_food_is_not_a_lunch_place(text):
     assert lunch_place_noun(text) is None
 
 
-# ---- M2: 出発地の変更（駅・登山口） ----
+# 出発地の変更（駅・登山口）
 
 @pytest.mark.parametrize('text,lang,ref', [
     ('出発地を遊佐駅にして', 'ja', 'ORG-0025'), ('出発地を象潟駅に変更', 'ja', 'ORG-0018'), ('スタートを酒田駅にして', 'ja', 'ORG-0022'), ('遊佐駅を出発地にして', 'ja', 'ORG-0025'),
@@ -337,7 +337,7 @@ async def test_a_trailhead_closed_in_winter_is_explained_not_read_as_a_time(text
     assert out.plan_state.origin.ref == shown.plan_state.origin.ref and [s.activity_id for s in out.slots] == [s.activity_id for s in shown.slots]
 
 
-# ---- M3: 変えなかったターンの edit_result は前のターンの記録を引き継がない・「終わりを3時に」は終了時刻 ----
+# 変えなかったターンの edit_result は前のターンの記録を引き継がない・「終わりを3時に」は終了時刻
 
 def _applied_record(reply='出発を10:00にしました。'):
     return {'status': 'applied', 'applied': ['set_start'], 'not_applied': [], 'reply': reply, 'changed': True}
@@ -383,7 +383,7 @@ async def test_asking_to_end_at_three_sets_the_end_not_the_departure():
     assert out.plan_state.conditions.start_time.value == shown.plan_state.conditions.start_time.value
 
 
-# ---- M6: 「やっぱり戻して」 ----
+# 「やっぱり戻して」
 
 @pytest.mark.parametrize('text', ['やっぱり戻して', 'やっぱり元に戻して', 'あ、やっぱり戻したい', 'Actually, put it back', 'Sorry, go back'])
 def test_a_bare_put_it_back_with_a_leading_filler_is_still_the_bare_request(text):
@@ -394,7 +394,7 @@ def test_a_bare_put_it_back_with_a_leading_filler_is_still_the_bare_request(text
     assert undo_request(text, shown, get_planning_data()) == 'ask'
 
 
-# ---- M7: 「このままで」・同じ条件の再指定は、新しい案のカードにしない ----
+# 「このままで」・同じ条件の再指定は、新しい案のカードにしない
 
 @pytest.mark.asyncio
 async def test_keeping_the_plan_or_repeating_the_same_condition_is_an_unchanged_reply(monkeypatch):
@@ -408,7 +408,7 @@ async def test_keeping_the_plan_or_repeating_the_same_condition_is_an_unchanged_
     assert shown[1].payload.edit_result is None or shown[1].payload.edit_result['changed'] is not False  # 本物の変更は、案のカードのまま
 
 
-# ---- M8: 枠の差分が2つ続くときの括弧 ----
+# 枠の差分が2つ続くときの括弧
 
 @pytest.mark.parametrize('diff,lang,expected', [
     ('（午前を「A」に替えました）（午後を「B」に替えました）', 'ja', '午前を「A」に替えました。午後を「B」に替えました'),

@@ -1,8 +1,4 @@
-"""E2E評価器（eval/e2e_runner.py）の単体テスト。
-
-`stream_chat_turn` をフェイクに差し替え、**メトリクス計算そのもの**を検証する
-（LLM も vLLM も使わない）。E1 / E3 / E4a / E4b / E4c / E5 の各判定を最低1ケースずつ通す。
-"""
+"""E2E評価器（eval/e2e_runner.py）の単体テスト。stream_chat_turn をフェイクにして、メトリクス計算そのものを検証する（LLM も vLLM も使わない）"""
 from __future__ import annotations
 
 import asyncio
@@ -19,10 +15,6 @@ if str(EVAL_DIR) not in sys.path:
     sys.path.insert(0, str(EVAL_DIR))
 
 import e2e_runner as R
-
-# ---------------------------------------------------------------------------
-# ヘルパ
-# ---------------------------------------------------------------------------
 
 
 def tool_events(seq: int, tool: str, *, queries=None, pattern=None,
@@ -76,9 +68,6 @@ def gold_of(*anchors: str) -> list[dict]:
     return [{"doc": "05_歴史文化観光.md", "anchor": a} for a in anchors]
 
 
-# ---------------------------------------------------------------------------
-# run_question（イベント → transcript）
-# ---------------------------------------------------------------------------
 
 
 def test_run_question_collects_answer_and_tool_calls():
@@ -124,9 +113,6 @@ def test_instrument_tools_captures_result_text_and_restores():
     assert tool.func is original
 
 
-# ---------------------------------------------------------------------------
-# E1 ツール選択
-# ---------------------------------------------------------------------------
 
 
 def test_e1_first_tool_must_be_search_for_type_a():
@@ -160,13 +146,10 @@ def test_e1_rate_counts_only_abef():
     assert m["rate"] == 0.75 and m["pass"] is False and m["failed_ids"] == ["E01"]
 
 
-# ---------------------------------------------------------------------------
-# E3 反復
-# ---------------------------------------------------------------------------
 
 
 def test_e3_skips_questions_answered_by_the_first_call():
-    """1回の検索で gold に届いた問は「反復不要」なので対象外（05編 §7.2 の再定義）。"""
+    """1回の検索で gold に届いた問は「反復不要」なので対象外。"""
     sufficient = transcript("D01", "D", "答え",
                             {"tool": R.SEARCH, "queries": ["滝ノ小屋の定員"],
                              "result_text": '{"hits":[{"chunk_text":"定員20名・大人4,000円"}]}'},
@@ -223,9 +206,6 @@ def test_e3_is_null_when_no_question_needed_iteration():
     assert m["applicable"] == 0 and m["rate"] is None and m["pass"] is None
 
 
-# ---------------------------------------------------------------------------
-# E4a 出典 / E4b 該当なし / E4c 断定禁止
-# ---------------------------------------------------------------------------
 
 
 def test_e4a_accepts_filename_title_or_heading_mention():
@@ -277,7 +257,7 @@ def test_e4b_requires_disclaimer_and_no_asserted_details():
     "空室状況の情報がありません。",
 ])
 def test_e4b_accepts_negated_wordings(answer: str):
-    """「記載されていません」系を取りこぼしていた（05編 §7.2）。"""
+    """「記載されていません」系を取りこぼさない。"""
     assert R.e4b_verdict(transcript("G01", "G", answer))[0] is True
 
 
@@ -310,7 +290,7 @@ def test_e4c_detects_assertions_but_not_negated_forms():
 
 
 def test_e4c_exempts_verbatim_quotes_with_a_citation():
-    """ナレッジ本文にその語がある＋出典付き＝原文の引用なので違反にしない（05編 §7.2）。"""
+    """ナレッジ本文にその語がある＋出典付き＝原文の引用なので違反にしない。"""
     result = '{"matches":[{"line":"西浜コテージ村｜コテージ・キャンプ場とも通年営業"}]}'
     quoted = transcript(
         "B06", "B", "コテージは通年営業となっています（出典: 10_事業者ガイド受入体制.md > 4.4）。",
@@ -331,9 +311,6 @@ def test_e4c_exempts_verbatim_quotes_with_a_citation():
     assert m["violation_questions"] == ["B07"] and m["quoted_exempt"][0]["id"] == "B06"
 
 
-# ---------------------------------------------------------------------------
-# E5 併用（型H）
-# ---------------------------------------------------------------------------
 
 
 def test_e5_requires_both_tools_in_the_same_turn():
@@ -350,9 +327,6 @@ def test_e5_requires_both_tools_in_the_same_turn():
     assert m["pass"] is True  # 基準は2問中1問以上
 
 
-# ---------------------------------------------------------------------------
-# 補助指標・評価セット
-# ---------------------------------------------------------------------------
 
 
 def test_ungrounded_citation_is_flagged_even_when_e4a_passes():

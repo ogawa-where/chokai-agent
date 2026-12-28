@@ -1,8 +1,4 @@
-"""登録・ログイン・セッション（docs/design/field-experiment-design.md §3.1）。
-
-DB は使わない：MemoryRepos を set_repos で差す。TestClient をコンテキストマネージャで使わない＝lifespan
-（DB 移行・インデックス構築）を走らせない（tests/test_api.py と同じ）。
-"""
+"""登録・ログイン・セッション。DB は使わず MemoryRepos を差し、TestClient はコンテキストマネージャで使わない（lifespan を走らせない）"""
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta, timezone
@@ -164,9 +160,6 @@ def test_cookie_is_secure_when_cookie_secure(client, monkeypatch):
     assert "secure" in attrs
 
 
-# ---------------------------------------------------------------------------
-# 嗜好の保存とオンボーディングの関心（§3.2・§4.3）
-# ---------------------------------------------------------------------------
 
 
 @pytest.mark.asyncio

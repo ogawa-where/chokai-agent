@@ -65,7 +65,7 @@ async def test_final_display_and_saved_answer_cleaned_after_checks(monkeypatch, 
     events = [json.loads(chunk.split('data: ', 1)[1]) for chunk in chunks]
     assert checked == [original]
     expected = clean_english_answer(repaired)
-    assert events[-2]['text'] == expected  # final replacement immediately before done
+    assert events[-2]['text'] == expected  # done の直前の最終置換
     assert 'language_cleanup' in events[-2]['reasons']
     saved = await repos.list_messages(prep.conversation.id)
     assert saved[-1].content == expected
@@ -102,7 +102,7 @@ def test_leading_japanese_gloss_inside_mixed_parentheses_is_dropped():
     assert clean_english_answer(
         'Mototaki Falls (元滝伏流水, "Mototaki underground spring") is a spring.'
     ) == 'Mototaki Falls ("Mototaki underground spring") is a spring.'
-    # Japanese on both sides of the comma is Japanese only: the whole gloss goes
+    # 読点の両側が日本語なら日本語だけの注釈で、注釈の全体を取り除く
     assert clean_english_answer("Yuza (遊佐、吹浦) is here.") == "Yuza is here."
 
 from app.usecases.answer_check import hedge_english

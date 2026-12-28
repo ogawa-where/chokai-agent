@@ -1,8 +1,4 @@
-"""activities_seed.json と導出元の Markdown（08・09・10編）の突き合わせ（eval/stage2/data_audit.md）。
-
-- 曜日の数え方：open_windows[].weekdays_only は日曜=0、operating_hours[].closed_rule は月曜=0
-- 監査で直した値：データの値が、正本の編のその行から読める値と同じであること（行は引用文で探す）
-"""
+"""activities_seed.json と導出元の Markdown（08・09・10編）の突き合わせ。曜日の数え方と、データの値が正本の編のその行から読める値と同じであること（行は引用文で探す）"""
 from __future__ import annotations
 
 import json
@@ -37,7 +33,6 @@ def _yen(s: str) -> int:
     return int(s.replace(",", "").replace("円", ""))
 
 
-# ---- 曜日の数え方 ----
 
 def test_closed_rule_weekdays_match_closed_days_text_monday0():
     """closed_days の「◯曜」（毎週の休み）が closed_rule.weekdays（月曜=0）と一致する。"""
@@ -77,7 +72,6 @@ def test_weekdays_only_is_sunday0():
                 assert 0 <= d <= 6, a["id"]
 
 
-# ---- 監査で直した値（eval/stage2/data_audit.md の A） ----
 
 def test_0205_shared_taxi_fare_is_post_revision_10():
     ln = _line("10", "象潟駅 → 中島台", "獅子ヶ鼻湿原")
@@ -177,7 +171,7 @@ def test_1104_guardian_covers_under_15():
     assert ap["consent_form_required_under_18"] is True
 
 
-# ---- 編どうしの食い違いの解消（data_audit.md の B と法体の滝。2026-10-12） ----
+# 編どうしの食い違いの解消と法体の滝
 
 def test_0213_difficulty_l2_matches_08():
     ln = _line("08", "| 法体の滝・玉田渓谷 |")

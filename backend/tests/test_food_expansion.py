@@ -1,4 +1,4 @@
-"""Document-only food additions, seasonal answers and local lunch selection."""
+"""ドキュメントだけの食の追加、季節の答え、地元の昼食の選択"""
 import json
 from dataclasses import replace
 from datetime import date, datetime
@@ -135,7 +135,7 @@ def test_rendered_lunch_payload_keeps_food_visible(monkeypatch):
 def test_no_nonadjacent_lunch_detour(monkeypatch):
     data, st, ctx, items = lunch_context(monkeypatch)
     assert assemble.lunch_choice(items, ctx, 'between', search_areas=['tobishima']) is None
-    # An explicit restaurant request can override automatic area ranking.
+    # 明示の店の頼みは、自動の地域順位より優先できる
     chosen = assemble.lunch_choice(items, ctx, 'between', 'LUNCH-0006', ['tobishima'])
     assert chosen[1].id == 'LUNCH-0006'
 
