@@ -1,4 +1,4 @@
-// 生成中の読み直し（ChatScreen の分割前に挙動を固定する特性化テスト）。
+// 生成中の読み直しの挙動を固定するテスト。
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

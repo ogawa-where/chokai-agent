@@ -18,7 +18,7 @@ afterEach(async () => {
   setCurrentLang("ja");
 });
 
-// jsdom の navigator.language は en-US。ログイン前の言語はこれで決まる（計画6 Task 5）ので、
+// jsdom の navigator.language は en-US。ログイン前の言語はこれで決まるので、
 // 既存の日本語のテストのために ja-JP にしておく（英語は test/i18n.test.tsx が spyOn で替える）。
 if (typeof navigator !== "undefined") {
   Object.defineProperty(navigator, "language", { get: () => "ja-JP", configurable: true });
@@ -43,8 +43,7 @@ if (typeof globalThis.ResizeObserver === "undefined") {
 }
 
 // jsdom は matchMedia を実装しない。sonner（Toaster）等が参照するため、
-// 常に「一致しない」静的メディアクエリとして埋める（9.1 で App を直接
-// レンダリングするテストが必要になった）。
+// 常に「一致しない」静的メディアクエリとして埋める
 if (typeof window !== "undefined" && !window.matchMedia) {
   window.matchMedia = (query: string): MediaQueryList =>
     ({

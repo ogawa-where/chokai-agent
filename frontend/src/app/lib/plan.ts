@@ -3,11 +3,9 @@ import { chatErrorText, type Highlight } from "./chat-stream";
 import { deviceHere } from "./geo";
 export interface PlanTraceRow { key: string }
 
-// 1日プランの型と POST /plan（docs/21_stage2_design.md §3.3・§6.1・§7.2）。
-//
-// 型は backend/app/schemas/plan.py の写し。PlanState はサーバが会話のスナップショット
-// として持ち、/plan には会話の id だけを送る（spec docs/design/field-experiment-design.md §4）。
-// 文言（注意・理由・変化の1行）はサーバの定型文をそのまま出す。ここで言い換えない。
+// 1日プランの型と POST /plan
+// 型は backend/app/schemas/plan.py の写し。/plan には会話の id だけを送る（プランの状態はサーバが会話のスナップショットとして持つ）
+// 文言（注意・理由・変化の1行）はサーバの定型文をそのまま出す。ここで言い換えない
 import { ApiError, DisplayError, API_BASE, detailMessage, safeJson } from "./api";
 import { AuthError } from "./auth";
 import { getLang, t, type Lang, type TKey } from "./i18n";
@@ -27,9 +25,9 @@ export type InterestTag =
   | "drive_cycle";
 
 /**
- * 関心8種のチップ（オンボーディング、spec §3.2）。chokai_knowledge/data/interest_tags.json の
+ * 関心8種のチップ（オンボーディング）。chokai_knowledge/data/interest_tags.json の
  * tags[].id・label_ja・label_en と同じ順・同じ表記（バックエンドの tag_labels と一致させる。
- * test/onboarding.test.tsx が fixtures の写しと比べる）。チップは今の言語の方を出す（計画6 Task 5）。
+ * test/onboarding.test.tsx が fixtures の写しと比べる）。チップは今の言語の方を出す。
  */
 export const INTEREST_TAGS: { id: InterestTag; label: string; label_en: string }[] = [
   { id: "mountain", label: "山歩き・登山", label_en: "Hiking & climbing" },
@@ -51,7 +49,7 @@ export type SlotName = "morning" | "lunch" | "afternoon";
 export type DismissReason = "not_interested" | "too_hard" | "visited" | "none";
 export type Level = "stop" | "caution" | "check";
 
-// --- 状態（§6.1） -----------------------------------------------------------
+// 状態
 
 export interface Cond<T> {
   value: T;
@@ -111,7 +109,7 @@ export interface PlanState {
   }[];
 }
 
-// --- 操作（§7.2） -----------------------------------------------------------
+// 操作
 
 export type PlanAction =
   | { kind: "edit"; value: string }
@@ -121,17 +119,17 @@ export type PlanAction =
   | { kind: "pin"; slot: SlotName; activity_id?: string }
   | { kind: "unpin"; slot: SlotName }
   | { kind: "set_condition"; key: string; value: string | number | boolean | string[] }
-  // 設計書 2026-10-20 計画11：複数の条件を一度に更新する。
+  // 複数の条件を一度に更新する。
   | { kind: "set_conditions"; items: { key: string; value: string | number | boolean | string[] }[] }
   // key は backend の PlanAction.skip_question が受ける一覧（schemas/plan.py）と同じ。問いの option の action はサーバが作るので、全部が来うる。
   | { kind: "skip_question"; key: "edit" | "origin" | "start_time" | "party" | "party_size" | "youngest" | "has_car" | "effort" | "interest" | "values" | "rain" | "peak" | "booking" | "bear" | "walk" | "repeat" }
   | { kind: "recompute" }
   /** 外した体験を候補に戻す（「外した体験」の一覧の「戻す」）。 */
   | { kind: "restore"; activity_id: string }
-  /** 会話の1つ前のプランに戻す（サーバが snapshot から組み直す。計画3 Task 1・spec §4.3）。 */
+  /** 会話の1つ前のプランに戻す（サーバが snapshot から組み直す）。 */
   | { kind: "undo" };
 
-// --- 応答（§3.3） -----------------------------------------------------------
+// 応答
 
 export interface Link {
   label: string;
@@ -336,16 +334,14 @@ export interface PlanPayload {
   dismissed_items?: DismissedItem[];
   /** このプランから「元に戻す」ができるか（サーバが保存時に立てる。古いサーバは返さない＝false）。 */
   can_undo?: boolean;
-  /** このプランの snapshot の id（/plan・/chat の応答だけが持つ。保存した payload は null。§5.1 登録）。 */
+  /** このプランの snapshot の id（/plan・/chat の応答だけが持つ。保存した payload は null）。 */
   snapshot_id?: number | null;
   plan_state: PlanState;
   /** 表示中のプランと別の日を言われた（組み直していない）。「新しい相談を始める」を出す。古いサーバは返さない。 */
   suggest_new_conversation?: boolean;
 }
 
-// ---------------------------------------------------------------------------
-// ルート検索（spec §6.3・§6.4。backend/app/schemas/route.py が正）。移動時間は表示だけに使う
-// ---------------------------------------------------------------------------
+// ルート検索。移動時間は表示だけに使う
 
 /** 出発点などの座標。 */
 export interface LatLon {
@@ -354,7 +350,7 @@ export interface LatLon {
 }
 
 /** 1つの区間。from_no=0 は出発点、1以降はカードの番号。geometry は GeoJSON の LineString（[lon, lat]）。 */
-// 設計書 2026-10-20 §5：旧応答では車として扱う。
+// 旧応答では車として扱う。
 export type RouteProfile = "driving" | "foot";
 export interface RouteLeg {
   profile?: RouteProfile;
@@ -365,7 +361,7 @@ export interface RouteLeg {
   duration_s: number;
 }
 
-/** POST /route の応答。取れなかった区間は legs に無く、error に1行（error_code はその種類。計画6 の言い換え用）。 */
+/** POST /route の応答。取れなかった区間は legs に無く、error に1行（error_code はその種類。言い換え用）。 */
 export interface RoutePayload {
   warnings?: string[];
   legs: RouteLeg[];
@@ -374,7 +370,7 @@ export interface RoutePayload {
   error_code?: "origin_far" | "stop_far" | "partial" | "failed" | "disabled" | "unroutable" | null;
 }
 
-/** 出発点の選び方（§6.3）。events に残す（現在地・地図のタップ・道の駅の候補）。 */
+/** 出発点の選び方。events に残す（現在地・地図のタップ・道の駅の候補）。 */
 export type RouteOriginMode = "here" | "tap" | "station" | "search" | "chat" | "question";
 
 /** GET /route/origins の1件（先頭が既定＝道の駅象潟）。 */
@@ -409,7 +405,7 @@ export interface PlanResponse {
 /**
  * POST /plan（LLM を通さない。目標1秒以内）。不正な操作は 422 → ApiError、401 は AuthError。
  * プランの状態はサーバがその会話の最新のスナップショットから読み、変化の1行
- * （plan_note）もサーバが会話に保存する（spec §4）。
+ * （plan_note）もサーバが会話に保存する。
  */
 export async function postPlan(
   conversationId: number,
@@ -463,7 +459,7 @@ export async function postPlan(
   return { ...result.plan, thought: result.thought, elapsed_ms: result.elapsed_ms, trace: result.trace, question_message: result.question_message, request_message: result.request_message, reply_message: result.reply_message, reply_highlights: result.reply_highlights ?? [] };
 }
 
-// --- 表示の補助 ---------------------------------------------------------------
+// 表示の補助
 
 /** 枠の見出し（午前・昼・午後）。今の言語で作る。 */
 export function slotLabel(s: SlotName): string {
@@ -574,7 +570,7 @@ export function countChecks(plan: PlanPayload): number {
 }
 
 /**
- * 変化の1行を会話に出す形（§7.2）。会話への保存はサーバが同じ文面で行う
+ * 変化の1行を会話に出す形。会話への保存はサーバが同じ文面で行う
  * （plan_note）ので、ここは操作の直後に画面へ出す表示専用。変化の文が空（null・空白）なら
  * サーバは plan_note を保存しないので、ここも出さない（null を返す）。
  */

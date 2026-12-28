@@ -1,3 +1,4 @@
+// SSE のフレーム分解と、ストリームの読み取り
 import { DisplayError } from "./api";
 import { t } from "./i18n";
 

@@ -1,3 +1,4 @@
+// 条件（日付・出発地・体力など）を1項目ずつ直す下からのシート
 import { useLang } from "../lib/i18n";
 import type { PlanAction, PlanPayload } from "../lib/plan";
 import { BottomSheet } from "./BottomSheet";

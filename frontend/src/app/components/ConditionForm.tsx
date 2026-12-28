@@ -1,3 +1,4 @@
+// 条件の選び方のフォーム（日付・時刻・エリア・出発地など）。編集はシート内に留め、確定時だけ送る
 import { AreaMapSheet } from "./AreaMapSheet";
 import { AREA_IDS } from "../lib/areas";
 import { PlaceSearch } from "./PlaceSearch";
@@ -22,7 +23,7 @@ type Value = string | number | boolean | string[];
 function calendarDate(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
-// 設計書 2026-10-20 計画11：編集はシート内に留め、確定時だけ一度送る。
+// 編集はシート内に留め、確定時だけ一度送る。
 export function ConditionForm({
   kind,
   plan,

@@ -44,7 +44,7 @@ export function useChatScroll(options: Options) {
   composerInsetRef.current = composerInset;
   const viewportEpoch = useViewportEpoch(scrollContainerRef, desktopEmptyLayout);
 
-  // 分割前と同じ順（アンカーが動かしたあとに最下部ボタンを測る）。レイアウト効果は宣言の順に走る。
+  // アンカーが動かしたあとに最下部ボタンを測る（レイアウト効果は宣言の順に走る）。
   useLatestUserAnchor({ ...options, latestUserRef, bottomRef, composerInset, tailSpacerHeight, setTailSpacerHeight, viewportEpoch });
   const showScrollBottom = useScrollBottomVisible(scrollContainerRef, { messages, pending, tailSpacerHeight, relayoutKey: desktopEmptyLayout });
 
@@ -90,8 +90,8 @@ export function useChatScroll(options: Options) {
     const block = planBlockRef.current;
     if (!box || !block) return;
     let overflow = block.getBoundingClientRect().bottom - (box.getBoundingClientRect().bottom - composerInset - 56);
-    // 計画38：文のあとに要約カードが出たら、カードの末尾ではなく頭（日付と最初の行）まで送る。
-    // 末尾まで送ると返答の文とカードの頭が上へ流れ、行がふわっと出るところが見えない（実機 390×844）。
+    // 文のあとに要約カードが出たら、カードの末尾ではなく頭（日付と最初の行）まで送る。
+    // 末尾まで送ると返答の文とカードの頭が上へ流れ、行がふわっと出るところが見えない（390×844）。
     const card = revealing ? null : block.querySelector('[data-testid="plan-summary"]');
     if (card) overflow = Math.min(overflow, Math.max(0, card.getBoundingClientRect().top - box.getBoundingClientRect().top - TOP_OFFSET));
     if (overflow > 0) box.scrollTop += overflow;

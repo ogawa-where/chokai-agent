@@ -71,7 +71,7 @@ async function completeTurn(deps: TurnDeps, ctx: TurnContext, done: DonePayload,
   }
   if (!session.mountedRef.current || ctx.controller.signal.aborted) return;
   // あとからのツール呼び出しで外した「まとめています」が、本文が一括で差し替わって戻らないことがある。
-  // ツールを使ったターンなら、確定時に必ず「まとめました」を（言い直しの行の前に）置く（実機 2026-10-20）。
+  // ツールを使ったターンなら、確定時に必ず「まとめました」を（言い直しの行の前に）置く。
   turn.toolTraceRef.current = traceOnFinish(turn.toolTraceRef.current, { replaced: turn.replacedRef.current !== null && turn.revisedNoteRef.current });
   turn.setToolTrace(turn.toolTraceRef.current);
   typewriter.setStreamingText(null);

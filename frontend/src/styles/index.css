@@ -5,7 +5,7 @@
 @import "./dark.css";
 @import "./chat-thought.css";
 
-/* 計画42 管理画面 */
+/* 管理画面 */
 .admin-users { border-collapse: collapse; table-layout: fixed; }
 .admin-users th { text-align: left; font-weight: 500; color: var(--muted-foreground); }
 .admin-users th, .admin-users td { padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }

@@ -61,7 +61,7 @@ export function PlanBlock({
       {revealRequest && !hasReplyFor(m => m.revealId === revealRequest.id) && <ToolTrace key={revealRequest.id} entries={planTraceEntries(revealRequest.payload.trace, revealRequest.action)} thought={plan.thought} elapsed_ms={plan.elapsed_ms} collapsed replay onSettled={() => reveal.markPlanSettled(revealRequest.id)} />}
       {!revealing && !chatTraceWaiting && <div className="contents">
         {!revealRequest && !hasReplyFor(m => m.text === plan.question?.text || m.text === plan.reply_message || m.text === plan.notes?.[0]) && <ToolTrace entries={planTraceEntries(plan.trace)} thought={plan.thought} elapsed_ms={plan.elapsed_ms} collapsed />}
-        {/* 待たせるときは、チップが薄くなるだけでは分からない（実機の確認 2026-10-20）。 */}
+        {/* 待たせるときは、チップが薄くなるだけでは分からない。 */}
         {planner.queuePosition != null && !pending && <ToolTrace entries={[]} queuePosition={planner.queuePosition} />}
         {showRebuilding && !pending && planner.queuePosition == null && (
           <p
@@ -77,7 +77,7 @@ export function PlanBlock({
             {(!wide || plan.proposal_no) && isNewProposal(plan) && !messages.some(m => m.proposalPlan && m.proposalPlan.snapshot_id === plan.snapshot_id) && (
               <PartErrorBoundary resetKey={`${conversationId}:${plan.snapshot_id}`}><PlanSummaryCard animateRows={revealRequest?.payload === plan && revealRequest.kind === "plan" && !revealing} plan={plan} onOpen={() => openProposal(plan)} onAction={historical ? undefined : onAction} busy={controls.busy} /></PartErrorBoundary>
             )}
-            {/* 案のカード（「プランを見る」）が出るプランでは、同じ意味の「プランを開く」は出さない（研究者 2026-11-06） */}
+            {/* 案のカード（「プランを見る」）が出るプランでは、同じ意味の「プランを開く」は出さない */}
             {wide && !panelOpen && !plan.proposal_no && (
               <button
                 type="button"

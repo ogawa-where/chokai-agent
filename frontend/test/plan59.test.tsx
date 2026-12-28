@@ -1,4 +1,4 @@
-// 計画59：地図からの単独操作も依頼文があれば会話に出す。
+// 地図からの単独操作も依頼文があれば会話に出す。
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { ChatScreen } from "../src/app/components/ChatScreen";

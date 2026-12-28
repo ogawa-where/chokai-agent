@@ -1,3 +1,4 @@
+// プランの snapshot から経路を自動で取得する hook
 import { useEffect, useRef, useState } from "react";
 
 import { AuthError } from "./auth";

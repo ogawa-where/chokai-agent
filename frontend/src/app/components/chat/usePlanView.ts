@@ -32,7 +32,7 @@ export function usePlanView({ plan, messages, pending, planThisTurn, reveal, pan
   const planAnchor = !pending && intake ? latestReply : lastPlanReply;
   // 聞き返し（日付・出発時刻など）は、プランの区画が問いの文とチップを出す。同じ問いで始まる吹き出しは、
   // その問いの段落を除いた残り（同じターンの事実の段落。chat_turn は「説明文\n\n事実」でつなぐ）だけを出し、
-  // 何も残らなければ吹き出しを出さない（スマホで同じ文が2回並ぶのを避ける。履歴の本文はそのまま。計画6 Task 6）。
+  // 何も残らなければ吹き出しを出さない（スマホで同じ文が2回並ぶのを避ける。履歴の本文はそのまま）。
   const askInBlock = plan !== null && plan.status !== "ok" ? (plan.status === "need_question" ? plan.question?.text ?? "" : plan.notes?.[0] ?? "") : "";
   const cardQuestion = plan?.question && intake && messages[latestReply]?.text
     ? { ...plan.question, text: questionBody(plan.question), lead: "" } : plan?.question;

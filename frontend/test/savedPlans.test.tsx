@@ -1,5 +1,4 @@
-// プランの登録と登録したプラン（spec docs/design/field-experiment-design.md §5.1・
-// 計画3 Task 3）のテスト。
+// プランの登録と登録したプランのテスト。
 // 器: backend の計画エンジンで作った本物の応答（test/fixtures/plan_ok.json）。
 // Leaflet は jsdom で動かないので、地図は何もしない偽物に差し替える。
 import { cloneElement, isValidElement, type ReactElement } from "react";
@@ -82,7 +81,7 @@ vi.mock("leaflet/dist/leaflet.css", () => ({}));
 
 const OK = { ...(okFixture as unknown as PlanPayload), snapshot_id: 42 };
 const REMOVED = { ...(removedFixture as unknown as PlanPayload), snapshot_id: 43 };
-/** 日付が過ぎたプラン（Review Focus 4）。payload をそのまま描くので need_date にはならない。 */
+/** 日付が過ぎたプラン。payload をそのまま描くので need_date にはならない。 */
 const PAST: PlanPayload = {
   ...(okFixture as unknown as PlanPayload),
   date: "2025-08-10",
@@ -171,7 +170,6 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-// ---------------------------------------------------------------------------
 
 describe("lib/savedPlans", () => {
   it("savePlan は {conversation_id, snapshot_id} を Cookie 付きで POST、201 は duplicate=false", async () => {
@@ -244,7 +242,6 @@ describe("lib/savedPlans", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 
 describe("PlanPanel: 登録ボタンと読み取り専用", () => {
   it("status ok と snapshot_id があれば「このプランを登録」（44px 以上）、押すと onSave", () => {
@@ -294,13 +291,12 @@ describe("PlanPanel: 登録ボタンと読み取り専用", () => {
     expect(screen.queryByRole("button", { name: /を外す/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /押すと変えられます/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "このプランを登録" })).not.toBeInTheDocument();
-    // カードは出る（過去の日付でも。Review Focus 4）。
+    // カードは出る（過去の日付でも）。
     expect(screen.getAllByTestId("plan-slot-card").length).toBeGreaterThan(0);
     expect(screen.getByText("8月10日（日）のプラン")).toBeInTheDocument();
   });
 });
 
-// ---------------------------------------------------------------------------
 
 function sendWithPlan(plan: PlanPayload) {
   return vi.fn(async (_text: string, handlers: ChatStreamHandlers) => {
@@ -360,7 +356,7 @@ describe("ChatScreen: 「このプランを登録」", () => {
     const overlay = await openPlan({ savePlan: save, postPlan: post });
     fireEvent.click(within(overlay).getByRole("button", { name: "このプランを登録" }));
     await within(overlay).findByText("登録しました");
-    // 設計書 2026-10-20 計画11：組み直す操作はカードの詳細から。
+    // 組み直す操作はカードの詳細から。
     fireEvent.click(within(within(overlay).getAllByTestId("plan-slot-card")[0]!).getByRole("button"));
     fireEvent.click(screen.getByRole("button", { name: "詳しく見る" }));
     fireEvent.click(screen.getByRole("button", { name: /を固定する$/ }));
@@ -381,7 +377,7 @@ describe("ChatScreen: 「このプランを登録」", () => {
         { id: 1, role: "user", content: "今度の日曜", created_at: "x", meta: {} },
         { id: 2, role: "assistant", content: "どうでしょう。", created_at: "x", meta: { plan: true } },
       ],
-      // GET /conversations/{id} は plan にも snapshot_id を載せる（計画3 最終レビュー M1）。
+      // GET /conversations/{id} は plan にも snapshot_id を載せる。
       plan: { ...OK, snapshot_id: 7 },
       snapshot_id: 7,
     };
@@ -433,7 +429,7 @@ describe("ChatScreen: 「このプランを登録」", () => {
     const overlay = await openPlan({ savePlan: save, postPlan: post });
     fireEvent.click(within(overlay).getByRole("button", { name: "このプランを登録" }));
     expect(save).toHaveBeenCalledWith(CONV_ID, 42);
-    // 設計書 2026-10-20 計画11：組み直す操作はカードの詳細から。
+    // 組み直す操作はカードの詳細から。
     fireEvent.click(within(within(overlay).getAllByTestId("plan-slot-card")[0]!).getByRole("button"));
     fireEvent.click(screen.getByRole("button", { name: "詳しく見る" }));
     fireEvent.click(screen.getByRole("button", { name: /を固定する$/ }));
@@ -471,7 +467,6 @@ describe("ChatScreen: 右上の「登録したプラン」とメニュー", () =
   });
 });
 
-// ---------------------------------------------------------------------------
 
 const LIST: SavedSummary[] = [
   {
@@ -675,7 +670,6 @@ describe("SavedPlansScreen（/my-plans）", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 
 describe("App: /my-plans", () => {
   const ME = { login_id: "K7M2P9QX", display_name: "はるか", lang: "ja" };
