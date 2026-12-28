@@ -1,5 +1,4 @@
-"""発話から関心（嗜好）と体力の値を読む語の照合。明示の好み・願望・名指しの体力。
-"""
+"""発話から関心（嗜好）と体力の値を読む語の照合（明示の好み・願望・名指しの体力）"""
 from __future__ import annotations
 
 import re
@@ -26,11 +25,12 @@ PLACE_NAMES = re.compile(r"鳥海(?:山麓|山|高原|ブルーライン)?|湯�
 
 
 def mask_place_names(text: str) -> str:
+    """「鳥海」などの地名を同じ長さの空白にする（山・水の関心の語と取り違えない）。"""
     return PLACE_NAMES.sub(lambda m: " " * len(m.group()), text)
 
 
 def en_word(en: str) -> str:
-    """英語の関心の語を語境界で、複数形（waterfalls・lakes）も拾う（実機の指摘 2026-10-21）。"""
+    """英語の関心の語を語境界で、複数形（waterfalls・lakes）も拾う。"""
     return r"\b(?:" + en + r")s?\b"
 
 
@@ -41,7 +41,7 @@ _NEGATIVE_CUE = (r"少なめ|減らし|はいらない|は要らない|は避け
 _POSITIVE_CUE = (r"もっと|多め|中心|重視|メイン|好き|がいい|にして|を増や", r"\b(?:more|prefer|love|focus on|mostly|want(?:s|ed)?)\b")
 
 
-# 「見たい・行きたい」は願望の合図（研究者の指示 2026-10-22）：確定ではなく推定の重み（W_STRONG）で観測し、言葉は残す
+# 「見たい・行きたい」は願望の合図。確定ではなく推定の重み（W_STRONG）で観測し、言葉は残す
 _WISH_CUE = (r"見たい|行きたい|入りたい|食べたい|歩きたい|楽しみたい|やりたい|したい|登[りるれろ]|のぼ[りるれろ]",
              r"\b(?:would like|'d like|hoping|hope to|looking forward|keen on|interested in)\b")
 
@@ -81,10 +81,10 @@ def drop_negated(text: str) -> str:
 
 
 def explicit_preference_phrase(tag: InterestTag, user_text: str, lang: str = "ja", wish: bool = False) -> str:
-    """明示の好みの語句（「もっと滝を」「温泉が好き」）を発話の文の部分から取る（計画15）。
+    """明示の好みの語句（「もっと滝を」「温泉が好き」）を発話の文の部分から取る。
 
     タグの語と好みの合図（もっと・好き…。wish=True なら「見たい・行きたい」も）が同じ文の部分にあるものだけ。
-    「滝は昨日見た。もっと滝を」で「滝は昨日見た」を引かない（レビューの指摘 2026-10-21）。無ければ空（本人の言葉は残さない）。
+    「滝は昨日見た。もっと滝を」で「滝は昨日見た」を引かない。無ければ空（本人の言葉は残さない）。
     """
     ja, en = INTEREST_WORDS[tag]
     word = ja if lang != "en" else en_word(en)
@@ -97,7 +97,7 @@ def explicit_preference_phrase(tag: InterestTag, user_text: str, lang: str = "ja
 
 
 def explicit_interest_mentions(user_text: str, lang: str = "ja") -> list[tuple[InterestTag, str]]:
-    """対話試験 2026-10-19 追加ラウンド：明示の好みだけをチップ相当で拾う。
+    """明示の好みだけをチップ相当で拾う。
 
     日本語は体験名を除いた文の部分一致、英語は空白を保ち語境界で照合する。
     """
@@ -156,7 +156,7 @@ _EFFORT_NEG_AFTER = re.compile(r"[」』\"'\s]*(?:に|で)?(?:は)?(?:じゃな�
 
 def named_effort(text: str) -> str | None:
     """「体力をしっかりに」「activity level to Active」のように、体力の値を名指ししたときだけ値を返す。
-    否定した値（「しっかりじゃなくて」「not (too) active」）は採らず、最後に肯定した値を採る（計画62）。
+    否定した値（「しっかりじゃなくて」「not (too) active」）は採らず、最後に肯定した値を採る。
     肯定の値が無ければ None（今の値のまま）。"""
     text = unicodedata.normalize("NFKC", text).lower()
     # 体力の句から後ろだけを見る（「楽しい場所で、体力は普通」の前半を拾わない）
