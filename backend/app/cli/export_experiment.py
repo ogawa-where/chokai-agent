@@ -1,4 +1,4 @@
-"""実験記録の引数解釈と書き出し（設計書 2026-10-18 §3.1/§3.3）。"""
+"""実験記録の引数解釈と書き出し。"""
 from __future__ import annotations
 
 import argparse
@@ -22,7 +22,7 @@ DB_ERRORS = (DBAPIError, OSError)
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
-    """JST の登録日と出力先を受け取る（設計書 2026-10-18 §3.1）。"""
+    """JST の登録日と出力先を受け取る。"""
     parser = argparse.ArgumentParser(description="実験の記録を CSV に書き出す")
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--since", type=date.fromisoformat)
@@ -47,7 +47,7 @@ def safe_csv_cell(value: object) -> object:
 
 
 def write_csv(path: Path, columns: Sequence[str], rows: Iterable[Mapping[str, object]]) -> None:
-    """BOM・改行を保ち、真偽値と空値を整える（設計書 2026-10-18 §3.1/§3.3）。"""
+    """BOM・改行を保ち、真偽値と空値を整える。"""
     with path.open("w", encoding="utf-8-sig", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=columns, extrasaction="ignore")
         writer.writeheader()
@@ -60,13 +60,13 @@ def write_csv(path: Path, columns: Sequence[str], rows: Iterable[Mapping[str, ob
 
 
 def _db_error(error: Exception) -> int:
-    """DB の失敗を必ず1行にする（設計書 2026-10-18 §3.1）。"""
+    """DB の失敗を必ず1行にする。"""
     print("DB に届きません: " + " ".join(str(error).splitlines()), file=sys.stderr)
     return 2
 
 
 async def run(args: argparse.Namespace, repos: Repos, *, now: datetime | None = None) -> int:
-    """参加者を読み、空でも5ファイルを書く（設計書 2026-10-18 §3.1/§3.3）。"""
+    """参加者を読み、空でも5ファイルを書く。"""
     since = datetime.combine(args.since, time.min, JST) if args.since else None
     until = datetime.combine(args.until + timedelta(days=1), time.min, JST) if args.until else None
     ids = [item.strip() for item in args.ids.split(",") if item.strip()] if args.ids is not None else None
@@ -104,7 +104,7 @@ async def run(args: argparse.Namespace, repos: Repos, *, now: datetime | None = 
 
 
 def main(argv: list[str] | None = None) -> int:
-    """設定と DB を初期化して実行する（設計書 2026-10-18 §3.1/§3.3）。"""
+    """設定と DB を初期化して実行する。"""
     args = parse_args(argv if argv is not None else sys.argv[1:])
 
     async def execute() -> int:

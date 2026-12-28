@@ -97,7 +97,7 @@ async def _post_plan(payload: PlanRequest, background_tasks: BackgroundTasks, us
                 get_repos(), user, payload.conversation_id, payload.action, utcnow(), get_settings(),
                 lang=user.lang, answer=payload.answer, here=payload.here)
     except ActionError as e:
-        # 設計書 2026-10-20 計画11：複数条件の意味的な不正は400。既存操作の422は維持。
+        # 複数条件の意味的な不正は400。既存操作の422は維持。
         status = 400 if payload.action is not None and payload.action.kind == "set_conditions" else 422
         raise ApiError(status, str(e), "invalid_action") from e
     plan, snap = result.payload, result.snapshot  # PlanActionResult の __iter__ は型が付かないので、項目で受ける

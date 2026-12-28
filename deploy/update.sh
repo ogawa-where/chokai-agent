@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 公開後の更新（deploy/README.md の B）。使い方：
+# 公開後の更新。使い方：
 #   ./deploy/update.sh frontend   画面をビルドして /var/www/chokai-agent/dist へ置く
 #   ./deploy/update.sh backend    backend を作り直す（compose、公開用の上書きつき）
 #   ./deploy/update.sh stt        音声認識を作り直す

@@ -7,7 +7,7 @@ from app.routers._errors import problem_of
 from app.schemas.chat import ErrorEvent
 from app.schemas.errors import SseErrorCode, is_sse_code
 
-# 04編 §4.5-5: この3つは必須
+# SSE を途中で溜めさせないためのヘッダ（nginx のバッファも切る）
 SSE_HEADERS = {
     "Cache-Control": "no-cache",
     "X-Accel-Buffering": "no",

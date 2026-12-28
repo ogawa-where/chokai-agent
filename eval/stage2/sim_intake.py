@@ -43,7 +43,7 @@ def personas(n=240, seed=35):
                          effort=rng.choices(['easy', 'normal', 'hard'], [30, 45, 25])[0],
                          interests=rng.sample(tags, rng.randint(1, 2)),
                          values=rng.sample(list(VALUE_IDS), rng.randint(1, 2))))
-    # Separate RNG preserves every plan35 date/time/party/value preference.
+    # Separate RNG preserves every date/time/party/value preference.
     origins = random.Random(seed + 3600)
     stations = {o.id: o for o in D.origins}
     sites = sorted(D.sites.values(), key=lambda site: site.id)
@@ -363,7 +363,7 @@ def job(args):
             h, m = map(int, text.split(':')); return h*60+m
         first['spare_minutes'] = truth.end-minutes(end) if long_day and end else None
         first['addon_offered'] = bool(getattr(p, 'addon_offer', None))
-        # 窓のうち体験・お昼・移動（往復を含む）で埋まっていない分（朝の空きも数える。計画37）
+        # 窓のうち体験・お昼・移動（往復を含む）で埋まっていない分（朝の空きも数える）
         if long_day and rows:
             window = truth.end - max(person['start_time'], 540)
             used = sum(minutes(s.end)-minutes(s.start) for s in rows) + sum(s.travel_minutes or 0 for s in rows)

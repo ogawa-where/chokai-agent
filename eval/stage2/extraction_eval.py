@@ -1,4 +1,4 @@
-"""E1': 自由文からの取り出し（plan_day の引数）の正確さ（docs/21 §6.5・§9.2）。
+"""E1': 自由文からの取り出し（plan_day の引数）の正確さ。
 
 アプリと同じ呼び方で LLM を1回呼ぶ（chat_turn のグラフの最初の1手と同じ）:
   システムプロンプト（＋plan_state があれば「現在のプラン」）＋会話 → ツール4つを bind・tool_choice=required
@@ -17,7 +17,7 @@ vLLM にはホストから届かないので、backend のイメージでコン�
 
 結果: eval/stage2/results/extraction/<run-name>/{raw.jsonl,metrics.json}
 
-体験価値（計画32。gold に `values` がある項目だけを採点する。V001〜V020）:
+体験価値（gold に `values` がある項目だけを採点する。V001〜V020）:
   before: plan_day の引数 values（value, like/dislike）そのまま
   after : apply_args（キーワード value_mentions ∪ evidence を照合した LLM の values）のあとに state.values の平均が
           上がった＝like、下がった＝dislike（chosen_values に入った価値も like）
@@ -48,11 +48,6 @@ FIELDS = ("date", *COND_FIELDS, "weather_mode", "area_hint")
 CHILD = {"preschool", "elementary_low", "elementary_high", "junior_high_plus"}
 
 
-# ---------------------------------------------------------------------------
-# 状態の組み立て（prior）
-# ---------------------------------------------------------------------------
-
-
 def build_state(prior: dict | None):
     from app.schemas.plan import Interest, PlanState
 
@@ -69,11 +64,6 @@ def build_state(prior: dict | None):
         status = "confirmed" if kind.endswith("confirmed") else "inferred"
         st.interests[tag] = Interest(mean=2.0, n=2.0 if status == "confirmed" else 1.0, status=status)
     return st
-
-
-# ---------------------------------------------------------------------------
-# 取り出した値（before / after）
-# ---------------------------------------------------------------------------
 
 
 def before_values(args, today: Date) -> dict:
@@ -171,11 +161,6 @@ def evidence_items(args) -> list[tuple[str, str]]:
     return items
 
 
-# ---------------------------------------------------------------------------
-# 採点
-# ---------------------------------------------------------------------------
-
-
 def _match(field: str, got, gold) -> bool:
     if field == "youngest" and gold == "child_any":
         return got in CHILD
@@ -234,11 +219,6 @@ def aggregate(rows: list[dict], key: str) -> dict:
         rc = t["tp"] / (t["tp"] + t["fn"]) if t["tp"] + t["fn"] else None
         out[f] = {**t, "precision": None if p is None else round(p, 3), "recall": None if rc is None else round(rc, 3)}
     return out
-
-
-# ---------------------------------------------------------------------------
-# 実行
-# ---------------------------------------------------------------------------
 
 
 async def run_one(item: dict, llm_required, settings, data, now: datetime) -> dict:

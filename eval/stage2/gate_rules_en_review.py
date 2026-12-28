@@ -1,4 +1,4 @@
-"""判定規則103件と確認先31件の英訳を、原文と並べた表にする（人が抜き取りで読む用。計画6 Task 1）。
+"""判定規則103件と確認先31件の英訳を、原文と並べた表にする（人が抜き取りで読む用）。
 
 使い方: backend/.venv/bin/python eval/stage2/gate_rules_en_review.py
 出力: eval/stage2/gate_rules_en_review.md（データを直したら作り直す）

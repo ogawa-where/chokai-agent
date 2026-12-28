@@ -43,7 +43,7 @@ def _detail(conv: conversations.ConversationRow, messages: Sequence[conversation
                                      last_at=conv.last_at),
         messages=[MessageOut(id=m.id, role=m.role, content=m.content, created_at=m.created_at, meta=m.meta)
                   for m in messages],
-        # 送り出す payload にはどれも snapshot_id を載せる（保存した payload は null。計画3 最終レビュー M1）。
+        # 送り出す payload にはどれも snapshot_id を載せる（保存した payload は null）。
         # 復元した会話のプランもそのまま「このプランを登録」に使える。
         plan={**snap.payload, "proposal_no": snap.proposal_no, "proposal_note": snap.payload.get("proposal_note", ""), "snapshot_id": snap.id} if snap is not None else None,
         snapshot_id=snap.id if snap is not None else None,

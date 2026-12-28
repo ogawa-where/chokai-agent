@@ -26,7 +26,7 @@ async def post_route(req: RouteRequest, user: CurrentUser) -> RoutePayload:
     try:
         return await routes.route_for_snapshot(
             get_repos(), user, req.conversation_id, req.snapshot_id, req.origin, get_settings(),
-            # 設計書 2026-10-20 §4：手段と要求のきっかけを usecases に渡す。
+            # 手段と要求のきっかけを usecases に渡す。
             destination=req.destination, destination_mode=req.destination_mode, destination_ref=req.destination_ref,
             profile=req.profile, trigger=req.trigger, origin_mode=req.origin_mode, origin_ref=req.origin_ref, lang=user.lang)
     except (conversations.ConversationNotFound, conversations.SnapshotNotFound) as e:

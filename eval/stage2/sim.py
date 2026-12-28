@@ -1,4 +1,4 @@
-"""規則で作る模擬利用者（docs/21 §9.2 E3・E6。LLM は使わない）。
+"""規則で作る模擬利用者（LLM は使わない）。
 
 模擬利用者は隠れた嗜好（関心タグごとに +1 好き／0 どちらでもない／−1 要らない）と体力の上限を持ち、
 計画エンジン（`engine.plan`。POST /plan と同じ入口）にチップ・「外す」＋理由で反応する。
@@ -75,7 +75,7 @@ def _picky_bad(p: Persona, aid: str) -> bool:
 
 PERSONAS = [
     Persona("faith_chip", {"faith_history": 1}, (("chip", "faith_history"),)),
-    # 「チップでは湿原を選んだが、実際には神社を採る」型（19b §3.1）
+    # 「チップでは湿原を選んだが、実際には神社を採る」型
     Persona("mismatch_wetland_to_faith", {"faith_history": 1, "wetland_forest": -1}, (("chip", "wetland_forest"),)),
     Persona("mismatch_water_to_food", {"food": 1, "water": -1}, (("chip", "water"),), chip_user=False),
     Persona("water_inferred", {"water": 1}, (("infer", "water", 1),)),
@@ -99,9 +99,7 @@ PERSONAS = [
 ]
 
 
-# ---------------------------------------------------------------------------
 # 設定（モジュールの定数を差し替える）
-# ---------------------------------------------------------------------------
 
 _ORIG_OBSERVE = prefs.observe
 
@@ -126,10 +124,6 @@ def apply_cfg(cfg: dict) -> None:
     scoring.RAIN_OUTDOOR = cfg["RAIN_OUTDOOR"]
     prefs.observe = observe_hard if cfg.get("method") == "A" else _ORIG_OBSERVE
 
-
-# ---------------------------------------------------------------------------
-# 1回の会話
-# ---------------------------------------------------------------------------
 
 D = get_planning_data()
 
@@ -293,11 +287,6 @@ def run_session(p: Persona, day: Date, cfg: dict) -> SessionResult:
                          first, ids)
 
 
-# ---------------------------------------------------------------------------
-# 集計
-# ---------------------------------------------------------------------------
-
-
 def _job(args):
     cfg, pi, di = args
     apply_cfg(cfg)
@@ -325,9 +314,7 @@ def summarize(rs: list[SessionResult]) -> dict:
     }
 
 
-# ---------------------------------------------------------------------------
 # プランの形の指標（雨の日版・午前の空き）
-# ---------------------------------------------------------------------------
 
 STATE_VARIANTS = [
     {}, {"youngest": "preschool"}, {"has_car": False}, {"effort": "easy"}, {"effort": "hard"},
