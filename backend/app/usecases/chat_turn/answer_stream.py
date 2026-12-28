@@ -9,7 +9,6 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 
-
 _THINK_OPEN = "<think>"
 
 

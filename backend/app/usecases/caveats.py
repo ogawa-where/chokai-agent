@@ -44,7 +44,6 @@ OUTDOOR_ZONES = frozenset({"foothill", "mountain", "summit"})
 MOUNTAIN_ZONES = frozenset({"mountain", "summit"})
 
 
-
 # 料金・人数の「1人」（「1人あたり」「大人1人につき」「1人500円」）は一人で行く話ではない
 SOLO = re.compile(r"(?:一人|ひとり|独り|1人|単独|ソロ|おひとり)(?!あたり|当たり|につき|分|[0-9]|いくら|何円|ずつ|ひとり)")
 EARLY = re.compile(r"早朝|朝早|夜明け|明け方|未明|深夜|夜中|夜間|ご来光|御来光|日の出|夕方|日没|薄暗")
@@ -410,7 +409,6 @@ def is_present(rule_id: str, answer: str) -> bool:
     return any(all(re.search(p, e) for p in group) for group in PRESENT_EN.get(rule_id, ()))
 
 
-
 _SITE_SPLIT = re.compile(r"[・／/（）()「」\s]+")
 _SHORT_SUFFIX = re.compile(r"(伏流水|湿原|渓谷|高原|海岸|海水浴場|園地|牧場|神社|の滝|カヌーパーク)$")
 _TERMS_CACHE: dict[int, tuple[object, dict[str, str]]] = {}
@@ -587,8 +585,6 @@ def _subject_sites(question: str, data) -> tuple[list, bool]:
         if name:
             ids = [sid for sid, s in data.sites.items() if name in nfkc(s.name)][:1]
     return [data.sites[i] for i in ids], named
-
-
 
 
 def is_doing_question(question: str) -> bool:

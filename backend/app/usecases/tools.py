@@ -46,7 +46,6 @@ LOW_CONFIDENCE_SUGGESTION = (
 )
 
 
-
 @dataclass
 class ToolContext:
     """1ユーザーターンのあいだ共有される状態。
@@ -109,8 +108,6 @@ def current_context() -> ToolContext:
         ctx = ToolContext()
         _context.set(ctx)
     return ctx
-
-
 
 
 def chunk_id(hit: SearchHit) -> str:
@@ -193,7 +190,6 @@ def _finalize(payload: dict, items_key: str, ctx: ToolContext) -> str:
         payload["budget_remaining"] = remaining
         text = _encode(payload)
     return text
-
 
 
 # 漢字の連続（「ヶ」「ノ」をはさむ地名を含む）とカタカナの連続
@@ -484,8 +480,6 @@ def recheck_search_hits(ctx: ToolContext, question: str, terms: list[str], place
     return out
 
 
-
-
 class SearchKnowledgeArgs(BaseModel):
     queries: list[str] = Field(
         description=(
@@ -544,7 +538,7 @@ _RARE_INNER = re.compile(r"[のはがをにでへ]")  # 語の中の助詞（「
 _COUNTER = re.compile(r"^[一二三四五六七八九十〇0-9]+[人名回日時分歳泊台枚本]?$|^[一二三四五六七八九十]+[人名]$")
 _RARE_STOP = _TERM_STOP | {"ナレッジ", "検索", "質問", "注意", "教え", "大丈夫", "禁止", "可能", "以外", "気温",
                            "今年", "来年", "去年", "昨年", "今回", "今日", "明日", "今度", "利用時間", "注意事項"}
-# 問いの言い回しの語（「注意点」「安全上」「〜的」）。ナレッジに少ないが主題ではない（ライブで観測）
+# 問いの言い回しの語（「注意点」「安全上」「〜的」）。ナレッジに少ないが主題ではない
 _RARE_PHRASING = re.compile(r"(?:点|上|的|性|面|方|際|頃|ごろ|以上|以下|以内|程度|全般|関係|関連)$")
 RARE_MAX_TERMS = 2
 RARE_WINDOW = 600
@@ -779,8 +773,6 @@ def _search_each(ctx: ToolContext, queries: list[str], k: int) -> str:
     return _finalize(payload, "hits", ctx)
 
 
-
-
 @tool("search_knowledge", args_schema=SearchKnowledgeArgs)
 def search_knowledge(queries: list[str], top_k: int | None = None) -> str:
     """鳥海国定公園ナレッジ（01〜12・15編）を意味検索する。概念・理由・説明・言い換えを含む問いに使う。
@@ -957,8 +949,6 @@ def grep_knowledge(pattern: str, max_matches: int | None = None) -> str:
         "expanded_from": result.expanded_from,
     }
     return _finalize(payload, "matches", ctx)
-
-
 
 
 @tool("scope_note", args_schema=ScopeNoteArgs)

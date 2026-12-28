@@ -276,8 +276,6 @@ async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None,
                     base_preferences=split_state(plan_state or PlanState())[0])
 
 
-
-
 async def record_plan(repos: Repos, prep: TurnPrep, payload: PlanPayload, trigger: str,
                       undo_of: int | None = None, action: PlanAction | None = None) -> SnapshotRow:
     """組まれたプランを保存する：嗜好側は preferences へ、残りは新しい snapshot へ。events にも1件。"""

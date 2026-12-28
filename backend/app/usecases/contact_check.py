@@ -193,8 +193,6 @@ def name_form_violations(text: str, book: ContactBook) -> list[Violation]:
     return out
 
 
-
-
 def contact_violations(text: str, data: ContactBook | None = None) -> list[Violation]:
     """回答本文の連絡先・固有名の誤り。data を省くとナレッジから作った台帳（キャッシュ）を使う。"""
     book = data if data is not None else get_contact_book()

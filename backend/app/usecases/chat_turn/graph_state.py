@@ -40,8 +40,6 @@ class ToolFailure(ChokaiError, RuntimeError):
     """同一ツールが2回連続で例外（error で打ち切り）。"""
 
 
-
-
 def to_lc_messages(messages: Iterable[Any]) -> list[BaseMessage]:
     """API の {role, content} 列を LangChain メッセージへ（system は受け付けない）。"""
     out: list[BaseMessage] = []
@@ -58,7 +56,6 @@ def to_lc_messages(messages: Iterable[Any]) -> list[BaseMessage]:
         else:  # pragma: no cover - routers 層で 422 にしている
             raise ValueError(f"未対応の role: {role}")
     return out
-
 
 
 def budget_instruction(lang: str = JA) -> str:
@@ -81,8 +78,6 @@ def initial_state(messages: Iterable[Any], presearch_queries: Sequence[str] = ()
         post_plan_searches=0,
         plan_end=False,
     )
-
-
 
 
 @dataclass
