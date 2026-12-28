@@ -1,4 +1,4 @@
-"""プランの登録・マイプラン（usecases層。設計書 field-experiment-design §5.1 C、§4.3 二重登録）。
+"""プランの登録・マイプラン。
 
 登録は snapshot への参照と内容のハッシュ（saved_plans）。一覧・詳細は snapshot の payload をそのまま使う
 （再計算しない：登録後にプランを直しても登録済みの内容は変わらない）。二重登録は内容のハッシュ
@@ -65,11 +65,10 @@ def _activities(payload: PlanPayload) -> list[Slot]:
 
 
 def content_hash(payload: PlanPayload) -> str:
-    """内容のハッシュ（§4.3 二重登録）：sha256(「日付|体験ID@開始-終了 の列」)。
+    """内容のハッシュ（二重登録の判定）：sha256(「日付|体験ID@開始-終了 の列」)。
 
     明示した項目だけを使う（JSONB はキーの順を保たないので payload 全体の dump は使わない）。
-    同じ体験でも並ぶ枠が違えば別の内容（Review Focus 5）。出発・終了の時刻で枠の時刻が動いたプランも
-    別の内容（計画3 最終レビュー I2。計画4 で時刻を変えられるようになったため）。
+    同じ体験でも並ぶ枠が違えば別の内容。出発・終了の時刻で枠の時刻が動いたプランも別の内容。
     """
     day = payload.date.isoformat() if payload.date is not None else ""
     items = ",".join(f"{s.activity_id or ''}@{s.start}-{s.end}" for s in _activities(payload))
@@ -132,7 +131,7 @@ async def _own_snapshot(repos: Repos, user: UserRow, conversation_id: int, snaps
 
 async def save(repos: Repos, user: UserRow, conversation_id: int, snapshot_id: int, now: datetime,
                lang: str = "ja") -> SaveResult:
-    """snapshot をマイプランへ登録する（§5.1 C）。同じ内容が登録済みならその行を duplicate=True で返す。
+    """snapshot をマイプランへ登録する。同じ内容が登録済みならその行を duplicate=True で返す。
 
     他人の会話・その会話に無い snapshot は SnapshotNotFound。status が ok でなければ NotSavable。
     """

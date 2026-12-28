@@ -1,16 +1,16 @@
-"""プランの体験の地点から区間ごとの道順と移動時間を組み立てる（設計書 §6.2・§6.4）。
+"""プランの体験の地点から区間ごとの道順と移動時間を組み立てる。
 
 - 点は snapshot の体験とお昼の場所（point あり）。場所なしの昼と自由時間は飛ばす
 - 順は開始時刻、同時刻なら order_in_slot
-- 出発点があれば no=0 として先頭に足す（§6.3）
-- 連続する2点ごとに OSRM に1回問い合わせる（区間は同時に問い合わせ、最悪でもタイムアウト1回分。§6.3 の
+- 出発点があれば no=0 として先頭に足す
+- 連続する2点ごとに OSRM に1回問い合わせる（区間は同時に問い合わせ、最悪でもタイムアウト1回分。
   画面は 10 秒で諦めるので、それより先に答える）。100m 未満は同じ場所として区間を作らない
-- 取れなかった区間は入れず `error`／`error_code` を立てる。例外は投げない（§6.2）
+- 取れなかった区間は入れず `error`／`error_code` を立てる。例外は投げない
 - OSRM は点を最寄りの道路に寄せる（上限なし）。寄せた距離（`waypoints[i].distance`）が出発点で
-  1,000 m・体験の地点で 300 m を超えたら、自信ありげな誤った線と時間を出さない（§6.2・§1.4）
+  1,000 m・体験の地点で 300 m を超えたら、自信ありげな誤った線と時間を出さない
 
-`route_for_snapshot` は `POST /route` の本体（§6.3）：本人の会話の snapshot の点だけを使い（任意の点は
-受けない）、出発点の座標ごと events に1件残す（§4.2）。`origin_candidates` は「道の駅を選ぶ」の候補。
+`route_for_snapshot` は `POST /route` の本体：本人の会話の snapshot の点だけを使い（任意の点は
+受けない）、出発点の座標ごと events に1件残す。`origin_candidates` は「道の駅を選ぶ」の候補。
 
 経路取得は表示用。計画の計算と検査には前計算の travel_times.json を使う。
 """
@@ -35,7 +35,7 @@ from app.usecases.planning.core.origin import return_point
 logger = logging.getLogger(__name__)
 
 SAME_PLACE_M = 100
-# 設計書 2026-10-20 §4：直線で 8 km を超える徒歩の区間に注記する。
+# 直線で 8 km を超える徒歩の区間に注記する
 WALK_LONG_M = 8000
 ORIGIN_SNAP_MAX_M = 1_000  # 出発点から寄せた道路までの上限（海・東京などの誤った出発点を拒む）
 STOP_SNAP_MAX_M = 300  # 体験の地点から寄せた道路までの上限
@@ -60,7 +60,7 @@ def haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 
 
 def stops_from_payload(payload: PlanPayload) -> list[tuple[int, float, float]]:
-    """プランの体験の地点を (no, lat, lon) の列にする（§6.4）。出発点（no=0）は含めない。"""
+    """プランの体験の地点を (no, lat, lon) の列にする。出発点（no=0）は含めない。"""
     slots = [s for s in payload.slots if s.kind in ("activity", "lunch") and s.point is not None]
     slots.sort(key=lambda s: (tuple(map(int, s.start.split(":"))), s.order_in_slot))
     return [(s.no, s.point.lat, s.point.lon) for s in slots]
@@ -76,7 +76,7 @@ async def build_route(
     destination: LatLon | None = None,
     lang: str = "ja",
 ) -> RoutePayload:
-    """出発点（あれば）と体験の地点を順につないだ区間を返す（§6.2・§6.3・§6.4）。例外は投げない。
+    """出発点（あれば）と体験の地点を順につないだ区間を返す。例外は投げない。
 
     区間は `asyncio.gather` で同時に問い合わせ、並びは元の順のまま。1区間の失敗はその区間だけ落とす。
     error の決め方（`error_code`）:
@@ -101,7 +101,7 @@ async def build_route(
     results = await asyncio.gather(*(_fetch_leg(a, b, settings, transport, profile) for a, b in pairs))
 
     def finish(result: RoutePayload) -> RoutePayload:
-        # 注記は線を出した長い区間があるときだけ（線が1本も無いと誤りの行と2行になる。計画10 Task 4）。
+        # 注記は線を出した長い区間があるときだけ（線が1本も無いと誤りの行と2行になる）。
         drawn = {(leg.from_no, leg.to_no) for leg in result.legs}
         long_drawn = any(
             (a[0], b[0]) in drawn and haversine_m(a[1], a[2], b[1], b[2]) > WALK_LONG_M for a, b in pairs
@@ -130,7 +130,7 @@ async def _fetch_leg(
     a: tuple[int, float, float], b: tuple[int, float, float], settings: Any, transport: Any,
     profile: Literal["driving", "foot"] = "driving",
 ) -> tuple[RouteLeg | None, str]:
-    """1区間を問い合わせ、(区間, 結果) を返す。結果は ok・not_ok・failed・origin_far・stop_far（§6.2）。"""
+    """1区間を問い合わせ、(区間, 結果) を返す。結果は ok・not_ok・failed・origin_far・stop_far。"""
     (a_no, a_lat, a_lon), (b_no, b_lat, b_lon) = a, b
     try:
         body, why = await osrm_client.route_with_reason(
@@ -198,14 +198,14 @@ async def route_for_snapshot(
     destination_ref: str | None = None,
     lang: str = "ja",
 ) -> RoutePayload:
-    """本人の会話の snapshot のプランから道順を組む（§6.3）。OSRM の失敗は例外にせず error に書く。
+    """本人の会話の snapshot のプランから道順を組む。OSRM の失敗は例外にせず error に書く。
 
     - 会話が無い・他人のもの → ConversationNotFound／snapshot がその会話のものでない → SnapshotNotFound
-    - 点は snapshot の payload の体験だけ（要求の本文から任意の点は受けない。Review Focus 3）
+    - 点は snapshot の payload の体験だけ（要求の本文から任意の点は受けない）
     - `osrm_enabled=False` は問い合わせず legs=[]・error「ルート検索は使えません」
     - payload が読めない・status が ok でない → 問い合わせず legs=[]・error「このプランの道順は出せません」
     - events に kind="route" を1件（出発点の座標・選び方 origin_mode（here|tap|station）・候補の id
-      origin_ref・error_code を残す。§4.2・§6.3）。書けなくても道順は返す
+      origin_ref・error_code を残す）。書けなくても道順は返す
     """
     snap = await _snapshot_for_route(repos, user, conversation_id, snapshot_id)
     try:
@@ -225,7 +225,7 @@ async def route_for_snapshot(
     elif not getattr(settings, "osrm_enabled", True):
         result = _err([], origin, "disabled", lang)
     else:
-        # 設計書 2026-10-20 §4：既定の車は既存の呼び出し方を維持する。
+        # 既定の車は既存の呼び出し方を維持する
         result = await build_route(payload, origin, settings, lang=lang,
                                    **({"destination": destination} if destination else {}),
                                    **({"profile": profile} if profile != "driving" else {}))
@@ -233,21 +233,21 @@ async def route_for_snapshot(
         "snapshot_id": snap.id,
         "profile": profile,
         "trigger": trigger,
-        # 個人を特定できる位置を残さない（2026-10-26 研究者の方針）：記録の座標は小数2桁（約1km）に丸める。
+        # 個人を特定できる位置を残さない：記録の座標は小数2桁（約1km）に丸める。
         # 道順の計算は丸める前の座標で行う。道の駅（station）は公共の場所なので丸めても困らない
         "origin": ({"lat": round(origin.lat, 2), "lon": round(origin.lon, 2)}
                    if origin is not None else None),
         "origin_mode": origin_mode,
         "origin_ref": origin_ref,
         "legs": len(result.legs),
-        # 計画40：到着地を画面で選んだときだけ（無い要求の記録は今までと同じ形）
+        # 到着地を画面で選んだときだけ（無い要求の記録は今までと同じ形）
         **({"destination": {"lat": round(destination.lat, 2), "lon": round(destination.lon, 2)},
             "destination_mode": destination_mode, "destination_ref": destination_ref} if destination else {}),
         "error": result.error,
         "error_code": result.error_code,
     }
     try:
-        # 設計書 2026-10-20 §4：同じ会話の events で自動要求の重複を抑える。
+        # 同じ会話の events で自動要求の重複を抑える
         duplicate = trigger == "auto" and origin is None and any(
             e.conversation_id == snap.conversation_id and e.kind == "route"
             and e.data.get("snapshot_id") == snap.id
@@ -264,7 +264,7 @@ async def route_for_snapshot(
 
 
 def origin_candidates(settings: Any = None, lang: str = "ja") -> list[RouteOriginItem]:
-    """出発点の候補（route_origins.json。起動時に検査済み）。先頭が実験会場の道の駅おおうち「ぽぽろっこ」（§6.3）。"""
+    """出発点の候補（route_origins.json。起動時に検査済み）。先頭が実験会場の道の駅おおうち「ぽぽろっこ」。"""
     return [
         RouteOriginItem(id=o.id, label=o.display_name(lang), lat=o.lat, lon=o.lon, kind=o.kind, aliases=list(o.aliases), name_en=o.name_en)
         for o in get_planning_data(settings).origins

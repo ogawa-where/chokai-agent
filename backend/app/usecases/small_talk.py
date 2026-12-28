@@ -1,4 +1,4 @@
-"""Conservative, vocabulary-only recognition; unknown words always take the factual path."""
+"""語彙だけの控えめな認識。知らない語は必ず事実の経路へ回す。"""
 import re
 import unicodedata
 
@@ -14,7 +14,7 @@ _PHRASES = {
 _FILLERS = tuple(sorted(('ですね', 'です', 'ねえ', 'ね', 'よ', 'な', 'わ', 'それ', 'ほんと', '本当に', 'とても', 'すごく', 'really', 'so', 'very', 'oh', 'wow', 'ah', 'one', 'that', 'okthen', 'then'), key=len, reverse=True))
 
 
-# 計画54：天気・気分の一言（「今日は寒いね」「It's cold today」）。公園の注意を並べず短く応じる。
+# 天気・気分の一言（「今日は寒いね」「It's cold today」）。公園の注意を並べず短く応じる。
 # 文全体がこの形のときだけ（「寒いけど滝は見られる？」などは事実の経路）
 _WEATHER_MOOD = re.compile(
     r"(?:今日は|きょうは|今日も|きょうも|なんだか|ちょっと|すごく|本当に)?"
@@ -63,7 +63,7 @@ def small_talk_instruction(lang):
 
 
 def grounded_ack(text, user_text, history, data):
-    """Keep reactions only: no new numbers/names or assertions of availability/safety."""
+    """相づちだけを残す：新しい数・名前や、空き・安全の断定は足さない。"""
     from app.usecases.conversation_memory import _sentences
     context = unicodedata.normalize('NFKC', ' '.join([user_text, *history[-2:]])).casefold()
     names = set()

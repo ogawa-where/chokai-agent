@@ -1,4 +1,4 @@
-"""snapshot（プランの履歴）の読み書きと、前後の差から作る events（usecases層。設計書 field-experiment-design §4.3）。
+"""snapshot（プランの履歴）の読み書きと、前後の差から作る events。
 
 読む側：最新の payload・会話の今の状態（最新 snapshot の state を土台に嗜好を上書き）・「元に戻す」の行き先（previous_state）。
 書く側：save_snapshot が proposal_no・can_undo などを求めて snapshot と嗜好を書き、その差から events を作る。
@@ -59,7 +59,7 @@ async def latest_payload(repos: Repos, conv_id: int) -> PlanPayload | None:
 
 
 async def current_state(repos: Repos, user_id: int, conversation_id: int) -> tuple[PlanState | None, SnapshotRow | None]:
-    """会話の今の状態：最新 snapshot の state を土台に嗜好を上書きする（§4.3）。
+    """会話の今の状態：最新 snapshot の state を土台に嗜好を上書きする。
 
     snapshot も嗜好も無ければ None（プランの要約をプロンプトに足さない、今までの「plan_state 無し」と同じ）。
     """
@@ -73,7 +73,6 @@ async def current_state(repos: Repos, user_id: int, conversation_id: int) -> tup
     return state, snap
 
 
-# ── undo の行き先の計算 ──
 
 
 class _HistoryRow(Protocol):
@@ -115,7 +114,7 @@ def _plan_walk(rows: Sequence[_HistoryRow]):
     """rows の「同じプランの行」(same) と「1つ前の行」(before) を求める関数の組。
 
     undo の行 U は「U.undo_of の1つ前」と同じプラン。プランも条件も変わらなかった一巡（聞き返しだけ・変更なしの返事）は、
-    その前のプランと同じ行として数える（取り消しの1手にしない。研究者 2026-12-18）。
+    その前のプランと同じ行として数える（取り消しの1手にしない）。
     """
     pos = {r.id: k for k, r in enumerate(rows)}
 
@@ -152,7 +151,7 @@ def _plan_walk(rows: Sequence[_HistoryRow]):
 
 
 def _previous_index(rows: Sequence[_HistoryRow], i: int) -> int | None:
-    """rows[i] の「1つ前」に当たる行の位置（§4.3。無ければ None）。
+    """rows[i] の「1つ前」に当たる行の位置。
 
     undo の行 U は「U.undo_of の1つ前」と同じプランなので、その1つ前を返す（undo を2回押すと2つ前）。
     undo でない行 R の1つ前は、R の直前の行（それが undo ならそれと同じプラン）。返す行は undo でない行。
@@ -167,7 +166,7 @@ def current_plan_index(rows: Sequence[_HistoryRow]) -> int | None:
 
 
 async def previous_state(repos: Repos, conversation_id: int) -> tuple[dict, int] | None:
-    """最新 snapshot の「1つ前」のプランの state と snapshot_id（§4.3 元に戻す）。戻せなければ None。
+    """最新 snapshot の「1つ前」のプランの state と snapshot_id。戻せなければ None。
 
     state はその snapshot の payload.plan_state（会話の項目＋その時の嗜好）。嗜好も戻す（チップで変わった
     関心を元に戻す）。payload に無い古い行は会話の項目（snapshot.state）だけを返す。
@@ -190,7 +189,6 @@ async def _can_undo_after(repos: Repos, conversation_id: int, trigger: str, undo
     return _previous_index(history, len(history) - 1) is not None
 
 
-# ── snapshot の保存（保存と、前後の payload の差から作る events） ──
 
 
 def _question_key(raw: dict) -> str | None:
@@ -276,7 +274,7 @@ def _intake_events(payload: PlanPayload, previous: SnapshotRow | None, trigger: 
     for marker in dict.fromkeys(m for m in payload.plan_state.asked if m not in old_asked):  # 問いを出した順（set の反復順にしない）
         if marker.startswith('start_past:'):
             stated = int(marker.split(':')[1])
-            # Capture the engine's answer-time clock, without consulting a clock here.
+            # エンジンが答えた時点の時刻を使う（ここで時計は見ない）
             now_value = next((int(h.change) for h in reversed(payload.plan_state.history)  # pyright: ignore[reportArgumentType] - start_past 行の change は必ずある
                           if h.kind == 'start_past' and h.target == str(stated)), stated)
             yield 'start_time_past_asked', {'stated': stated, 'now': now_value}
@@ -400,7 +398,7 @@ async def _decide_and_add(repos: Repos, user_id: int, conversation_id: int, payl
     previous_history = ((previous.payload.get("plan_state") or {}).get("history") or []) if previous else []
     previous_seq = max((h["seq"] for h in previous_history), default=0)
     payload.can_undo = payload.status in ("ok", "no_plan") and await _can_undo_after(repos, conversation_id, trigger, undo_of, payload, rows)
-    payload.snapshot_id = None  # 写した payload の古い id を保存しない（計画3 最終レビュー M1）
+    payload.snapshot_id = None  # 写した payload の古い id を保存しない
     if answer_via and previous and (previous.payload.get("question") or {}).get("key") == "lunch":
         for h in payload.plan_state.history:
             if h.seq > previous_seq and h.kind == "lunch":
@@ -425,7 +423,7 @@ async def save_snapshot(repos: Repos, user_id: int, conversation_id: int, payloa
                          base_preferences: dict | None = None) -> SnapshotRow:
     """snapshot と嗜好を 1 つのトランザクションで書く（どちらかが書けなければ両方書かない）。
 
-    payload.can_undo は、この行が最新になったときに元に戻せるか（§4.3）。書く前に求めて payload に立てる。
+    payload.can_undo は、この行が最新になったときに元に戻せるか。書く前に求めて payload に立てる。
     payload.snapshot_id は書いた後に立てる（保存した payload には入らない：行の id は書くまで決まらない）。
     """
     # 履歴の読みから snapshot と嗜好の書き込みまでを 1 つのトランザクションにし、会話の行を先にロックする。
@@ -434,7 +432,7 @@ async def save_snapshot(repos: Repos, user_id: int, conversation_id: int, payloa
         await tx.lock_conversation(conversation_id)
         snap, previous, previous_seq = await _decide_and_add(
             tx, user_id, conversation_id, payload, trigger, action, undo_of, answer_via, base_preferences)
-    payload.snapshot_id = snap.id  # 応答（/plan・/chat の plan）に載せる。登録はこの id を送る（§5.1 C）
+    payload.snapshot_id = snap.id  # 応答（/plan・/chat の plan）に載せる。登録はこの id を送る
     await _record_event(repos, user_id, conversation_id, snap, trigger, action, undo_of)
     for kind, data in _edit_events(payload, previous_seq):
         await repos.add_event(user_id, conversation_id, kind, data)
@@ -443,7 +441,7 @@ async def save_snapshot(repos: Repos, user_id: int, conversation_id: int, payloa
     try:
         for kind, data in _intake_events(payload, previous, trigger, action, previous_seq, old_key):
             await repos.add_event(user_id, conversation_id, kind, data)
-        # Each earlier snapshot is durable evidence that its question was logged.
+        # 前の snapshot はどれも、その問いを記録済みだった証拠になる
         rows = await repos.list_snapshots(conversation_id)
         logged = {_question_key(r.payload) for r in rows if r.id != snap.id}
         for kind, data in _question_events(payload, snap.id, trigger, action, answer_via, key, old_key, logged):
@@ -464,7 +462,7 @@ async def save_snapshot(repos: Repos, user_id: int, conversation_id: int, payloa
 
 async def _record_event(repos: Repos, user_id: int, conversation_id: int, snap: SnapshotRow, trigger: str,
                         action: PlanAction | None, undo_of: int | None) -> None:
-    """G1（利用者をまたぐ記録）：snapshot 1つにつき events を1件。書けなくてもターンは止めない。
+    """snapshot 1つにつき events を1件。書けなくてもターンは止めない。
 
     kind は操作の種類（chip・recompute など）。操作の無いプランは "plan"（/chat のプランのターンも含む）。
     """

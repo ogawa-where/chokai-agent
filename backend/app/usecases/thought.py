@@ -280,7 +280,7 @@ def _need_input(p: PlanPayload, previous: PlanPayload | None, trace: list[PlanTr
             forecast, en = _checked_weather_words(p)
             add([f'{day}の天気を確かめました（{forecast}）。', f'{day}について天気を確認しました（{forecast}）。'], [f'I checked the weather for {day}: {en}.', f'My weather check for {day} showed {en}.'])
         else:
-            # 計画41：問いのターンの payload は予報の要約を持たない。「予報はまだありません」と言わない（実機で雨の問いと食い違った）
+            # 問いのターンの payload は予報の要約を持たない。「予報はまだありません」と言わない（雨の問いと食い違った）
             add([f'{day}の天気と季節を確かめました。', f'{day}について天気と季節を確認しました。'], [f'I checked the weather and season for {day}.', f'I looked at the weather and season for {day}.'])
     _need_facts(p, previous, data, lang, add)
     key = p.question.key if p.question else 'visit_date' if p.status == 'need_date' else 'start_time'
