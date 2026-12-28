@@ -38,8 +38,6 @@ def grounding_text(text: str) -> str:
     return json.dumps({k: v for k, v in payload.items() if k not in _ECHO_KEYS}, ensure_ascii=False)
 
 
-
-
 def tool_output_text(output: Any) -> str:
     if isinstance(output, ToolMessage):
         return str(output.content)

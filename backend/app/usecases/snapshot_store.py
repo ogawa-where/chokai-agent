@@ -73,8 +73,6 @@ async def current_state(repos: Repos, user_id: int, conversation_id: int) -> tup
     return state, snap
 
 
-
-
 class _HistoryRow(Protocol):
     @property
     def id(self) -> int: ...
@@ -187,8 +185,6 @@ async def _can_undo_after(repos: Repos, conversation_id: int, trigger: str, undo
     history: list[_HistoryRow] = list(rows if rows is not None else await repos.list_snapshots(conversation_id))
     history.append(_Pending(id=-1, trigger=trigger, undo_of=undo_of, payload=_pending_payload(payload)))
     return _previous_index(history, len(history) - 1) is not None
-
-
 
 
 def _question_key(raw: dict) -> str | None:

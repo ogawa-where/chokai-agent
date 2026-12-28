@@ -19,7 +19,6 @@ from app.schemas.chat import (
 )
 from app.usecases.i18n import t
 
-
 ERROR_UNREACHABLE = t("error.unreachable")
 
 
@@ -53,8 +52,6 @@ FACT_NOT_GROUNDED = t("answer.fact_not_grounded")
 PLAN_TOOL_NAMES = frozenset({'plan_day', 'edit_plan'})
 
 
-
-
 def _network_failures(exc: BaseException) -> list[BaseException]:
     """vLLM との通信の失敗とみなす例外：例外そのもの、または openai の例外の直接の原因（httpx の接続・時間切れ）。
     原因の連鎖を奥までたどらない（DB の接続リセットや、通信エラーの処理中に出た別の誤りまで「不達」にしない）。"""
@@ -73,8 +70,6 @@ def error_code(exc: BaseException) -> Literal["llm_timeout", "llm_unreachable"]:
     """不達のうち、時間切れは llm_timeout、ほかは llm_unreachable（ErrorEvent.code）。"""
     timed_out = any(isinstance(e, (openai.APITimeoutError, httpx.TimeoutException)) for e in _network_failures(exc))
     return "llm_timeout" if timed_out else "llm_unreachable"
-
-
 
 
 def sse_event(name: str, model: Any) -> dict:
