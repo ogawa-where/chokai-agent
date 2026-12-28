@@ -18,8 +18,8 @@ from app.usecases.planning.core.dates import JST, weekday_ja
 logger = logging.getLogger(__name__)
 
 
-# 日本語でない発話のターンの、固有名の書き方（fact_audit_r2 §5: S063 は「象潟矢島線」を「Katakai-Yajima line」と
-# 作り、S061・S062 は日本語の文の断片を残した）。lang.language_block のあとに足す（固定のプロンプトには入れない）
+# 日本語でない発話のターンの、固有名の書き方（路線名を勝手に英訳したり、日本語の文の断片を残したりしないため）。
+# lang.language_block のあとに足す（固定のプロンプトには入れない）
 EN_NAME_RULES = (
     "Names: use the English names above as written. For other Japanese names, romanize only a reading you are "
     "sure of; if unsure, write the Japanese name as it appears in the tool results. Never invent or translate "
@@ -53,7 +53,7 @@ _FACILITY_DETAIL_CUE = re.compile(
 
 
 def facility_alias_heads(user_text: str) -> set[str]:
-    """対話試験 2026-10-19 E5: 併用案内と事前 grep で同じ施設別名を解決する。"""
+    """併用案内と事前 grep で同じ施設別名を解決する。"""
     text = unicodedata.normalize("NFKC", user_text).casefold()
     return {head for head, alts in load_aliases().items()
             if any(unicodedata.normalize("NFKC", name).casefold() in text
@@ -68,7 +68,7 @@ _H_PLAN_CUE = re.compile(r"\b(?:plan|itinerary|trip|course)\b", re.I)
 
 
 def h_shape_head(user_text: str) -> str | None:
-    """対話試験 2026-10-19 E5: 単一施設の諸元と描写を聞くH型だけ事前 grep する。"""
+    """単一施設の諸元と描写を聞くH型だけ事前 grep する。"""
     if (_PLAN_REQUEST.search(user_text) or _H_PLAN_CUE.search(user_text)
             or not _FACILITY_DETAIL_CUE.search(user_text)
             or not _H_DESCRIPTIVE_CUE.search(user_text)):

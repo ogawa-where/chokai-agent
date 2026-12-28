@@ -5,7 +5,7 @@ from app.schemas.plan import PlanPayload
 
 
 class TurnRecord:
-    """ストリームから、保存する assistant の文と meta を積む（§4.3 の messages.meta）。"""
+    """ストリームから、保存する assistant の文と meta を積む（messages.meta）。"""
 
     def __init__(self) -> None:
         self.parts: list[str] = []

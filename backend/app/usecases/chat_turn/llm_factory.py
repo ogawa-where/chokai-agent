@@ -1,4 +1,4 @@
-"""LLM（vLLM の OpenAI 互換）の組み立て。LLM を知るのは usecases 層だけ（R11）。"""
+"""LLM（vLLM の OpenAI 互換）の組み立て。LLM を知るのは usecases 層だけ。"""
 from __future__ import annotations
 
 import logging
@@ -11,7 +11,7 @@ logger = logging.getLogger(__name__)
 
 
 def build_llm(settings: Settings):
-    """vLLM（OpenAI互換）へ接続する ChatModel。LLM を知るのは usecases 層だけ（R11）。"""
+    """vLLM（OpenAI互換）へ接続する ChatModel。LLM を知るのは usecases 層だけ。"""
 
     return build_endpoint_model(settings,
         temperature=settings.llm_temperature,
@@ -25,7 +25,7 @@ def build_llm(settings: Settings):
 
 
 def build_rewrite_llm(settings: Settings):
-    """照合に落ちた本文の書き直し用（21編 §17。温度0・短い出力枠・流さない）。"""
+    """照合に落ちた本文の書き直し用（温度0・短い出力枠・流さない）。"""
 
     return build_endpoint_model(settings,
         temperature=0.0,
