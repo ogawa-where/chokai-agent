@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas.coordinates import LatLon
 from app.schemas.errors import SseErrorCode
+from app.schemas.highlight import Highlight
 from app.schemas.limits import INT64_MAX, UUID_PATTERN, ensure_utf8
 
 # SSE イベント種別。
@@ -27,7 +28,7 @@ FinishReason = Literal["stop", "budget", "error"]
 
 
 class ChatMessage(BaseModel):
-    """クライアントが送る1メッセージ。system はサーバー側で付与するため受け付けない。"""
+    """LLM に渡す1メッセージ（サーバ内部の型）。system はサーバー側で付与する。"""
 
     role: Literal["user", "assistant"]
     content: str
@@ -128,13 +129,6 @@ class AnswerReplaceEvent(BaseModel):
 
     text: str
     reasons: list[AnswerReplaceReason] = Field(default_factory=list)
-
-
-class Highlight(BaseModel):
-    start: int
-    end: int
-    kind: Literal["answer", "fact", "plan"]
-    text: str
 
 
 class DoneEvent(BaseModel):
