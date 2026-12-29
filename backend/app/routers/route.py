@@ -15,13 +15,14 @@ from app.core.settings import get_settings
 from app.core.startup import get_repos
 from app.routers._deps import CurrentUser
 from app.routers._errors import SNAPSHOT_NOT_FOUND, ApiError, errors
-from app.schemas.route import RouteOriginItem, RoutePayload, RouteRequest
+from app.schemas.route import PlaceSearchResult, RouteOriginItem, RoutePayload, RouteRequest
 from app.usecases import conversations, place_lookup, routes
 
 router = APIRouter(prefix="/route", tags=["route"], responses=errors(401, 503))
 
 
-@router.post("", response_model=RoutePayload, responses=errors(404, 422))
+@router.post("", response_model=RoutePayload, responses=errors(404, 422),
+             operation_id="compute_route", summary="プランの道順を求める")
 async def post_route(req: RouteRequest, user: CurrentUser) -> RoutePayload:
     try:
         return await routes.route_for_snapshot(
@@ -34,11 +35,14 @@ async def post_route(req: RouteRequest, user: CurrentUser) -> RoutePayload:
         raise ApiError(404, SNAPSHOT_NOT_FOUND, "snapshot_not_found") from e
 
 
-@router.get("/origins", response_model=list[RouteOriginItem])
+@router.get("/origins", response_model=list[RouteOriginItem], operation_id="list_route_origins",
+            summary="出発点の候補を取る")
 async def get_origins(user: CurrentUser) -> list[RouteOriginItem]:
     return routes.origin_candidates(get_settings(), lang=user.lang)
 
 
-@router.get("/places", responses=errors(422))
-async def get_places(user: CurrentUser, q: str = Query(default="", max_length=200), limit: int = Query(default=10, ge=1, le=50)):  # noqa: ANN201  # ルートの戻り値は注釈にしない（FastAPI が応答モデルとして扱う）
+@router.get("/places", response_model=PlaceSearchResult, responses=errors(422),
+            operation_id="search_route_places", summary="場所を名前で検索する")
+async def get_places(user: CurrentUser, q: str = Query(default="", max_length=200),
+                     limit: int = Query(default=10, ge=1, le=50)) -> dict[str, str] | list[dict]:
     return place_lookup.lookup_places(q, limit, user.lang)

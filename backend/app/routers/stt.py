@@ -8,6 +8,7 @@ from app.core.settings import get_settings
 from app.core.startup import get_repos
 from app.routers._deps import CurrentUser
 from app.routers._errors import VOICE_PROBLEMS, ApiError, errors
+from app.schemas.stt import SttResponse
 from app.usecases import voice
 from app.usecases.i18n import t
 
@@ -23,9 +24,10 @@ def get_limiter(request: Request) -> voice.VoiceLimiter:
     return request.app.state.voice_limiter
 
 
-@router.post('/stt', responses=errors(400, 413, 415, 422, 429, plain_422=True))
-async def post_stt(request: Request, response: Response, user: CurrentUser,  # noqa: ANN201  # ルートの戻り値は注釈にしない（FastAPI が応答モデルとして扱う）
-                   lang: Literal['ja', 'en', 'auto'] = 'ja'):
+@router.post('/stt', response_model=SttResponse, responses=errors(400, 413, 415, 422, 429, plain_422=True),
+             operation_id='transcribe_audio', summary='音声を文字に起こす')
+async def post_stt(request: Request, response: Response, user: CurrentUser,
+                   lang: Literal['ja', 'en', 'auto'] = 'ja') -> dict:
     started = time.monotonic()
     content_type = request.headers.get('content-type', '')
     if content_type.split(';', 1)[0].strip().lower() not in TYPES:

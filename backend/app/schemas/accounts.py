@@ -10,6 +10,7 @@ from typing import Literal
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas.limits import Utf8Str, ensure_utf8
+from app.schemas.plan import InterestTag
 
 
 class RegisterRequest(BaseModel):
@@ -66,3 +67,9 @@ class LangRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     lang: Literal["ja", "en"]
+
+
+class InterestsRequest(BaseModel):
+    """PUT /auth/interests の本文。知らないタグは 422。"""
+
+    tags: list[InterestTag]

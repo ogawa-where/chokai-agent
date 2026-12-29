@@ -77,3 +77,26 @@ class RouteOriginItem(BaseModel):
     aliases: list[str] = Field(default_factory=list)
     name_en: str = ""
     kind: str  # 候補の分類
+
+
+class PlaceCandidate(BaseModel):
+    """`GET /route/places` の候補 1 件。"""
+
+    id: str
+    label: str
+    kind: str
+    lat: float
+    lon: float
+    category: str
+    municipality: str
+    name_en: str
+
+
+class OutOfAreaPlace(BaseModel):
+    """`GET /route/places` で、圏外と分かっている地名を引いたときの応答。"""
+
+    out_of_area: str
+
+
+# 候補の配列、または圏外の知らせ
+PlaceSearchResult = list[PlaceCandidate] | OutOfAreaPlace
