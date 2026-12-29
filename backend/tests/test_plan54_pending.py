@@ -1,6 +1,6 @@
-"""計画54：質問待ち・プラン無しのとき plan_day に回すかの線（pending_reply.py）と、問いの繰り返しの抑え。
+"""質問待ち・プラン無しのとき plan_day に回すかの線（pending_reply.py）と、問いの繰り返しの抑え。
 
-基準の実測 L3-EN-NAT-003（dialogue-p54-base-long-en）：日付待ちのあと質問・相づち・雑談がすべて plan_day に
+L3-EN-NAT-003（dialogue-p54-base-long-en）：日付待ちのあと質問・相づち・雑談がすべて plan_day に
 回り、「Let's carry on. Please tell me the date you want to go.」が13ターン続いた。
 """
 import json
@@ -27,7 +27,7 @@ def lang(text):
     return 'en' if text.isascii() else 'ja'
 
 
-# L3-EN-NAT-003 で日付待ちのまま plan_day に回った発話（質問・相づち・雑談・感想・好み）
+# 日付待ちのまま plan_day に回った発話（質問・相づち・雑談・感想・好み）
 NAT_003 = ['How tall is Mount Chokai?', 'I see', 'Are the Kujukushima in Kisakata islands out at sea?',
            "So they're more like islands on land now?", "Oh that's interesting",
            'I wonder what the beech forest smells like', 'Must feel different in spring and autumn',
@@ -60,7 +60,7 @@ def _script_answers():
         prev = None
         for turn in case['turns']:
             status = (turn.get('expect') or {}).get('plan.status')
-            # 計画58：札をめくる依頼（plan_day を呼ばないと期待する手）は答えではない
+            # 札をめくる依頼（plan_day を呼ばないと期待する手）は答えではない
             skips_plan = 'plan_day' in ((turn.get('expect') or {}).get('tools_none') or [])
             if isinstance(prev, str) and prev.startswith('need') and turn.get('say') and 'PEND' not in case['id'] and not skips_plan:
                 key = {'need_date': 'visit_date', 'need_time': 'start_time', 'need_experience': 'experience'}.get(prev, 'values')

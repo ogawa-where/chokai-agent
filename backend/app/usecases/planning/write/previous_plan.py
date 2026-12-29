@@ -24,6 +24,7 @@ def label(payload, lang='ja'):
 
 
 def reuse_state(previous, current, text, today, lang='ja'):
+    # 前回の状態を元に、今回の対話に固有のものを初期化する
     state = PlanState.model_validate(previous.get('plan_state') or {})
     current = current or PlanState()
     # 日付と時間は過去のプランから引き継がない。
@@ -44,6 +45,7 @@ def reuse_state(previous, current, text, today, lang='ja'):
     state.avoid_previous = False
     state.weather_sig = None
     state.pinned = {}
+    # 前回の体験を枠ごとに固定する
     ids = list(dict.fromkeys(s['activity_id'] for s in previous.get('slots', []) if s.get('activity_id')))
     state.repeat_plan_ids = ids
     state.repeat_plan_label = label(previous, lang)

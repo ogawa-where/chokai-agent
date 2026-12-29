@@ -1,4 +1,4 @@
-"""ツール（usecases層）の整形・既出置換・予算計算（03編 §2・§3）。LLM もモデルも使わない。"""
+"""ツール（usecases層）の整形・既出置換・予算計算。LLM もモデルも使わない。"""
 from __future__ import annotations
 
 import json
@@ -104,11 +104,11 @@ def test_grep_alias_finds_corpus_lines(corpus_grep_store, pattern, canonical):
     assert any(canonical in m["line"] for m in out["matches"])
 
 
-# --- docstring（LLM が読む最重要テキスト）------------------------------------
+# ツールの説明文（LLM が読む）
 
 
 def test_search_description_carries_the_query_rules():
-    """03編 §2.1.1 の規約がツール定義文に入っていること。"""
+    """クエリの書き方の規約がツール定義文に入っていること。"""
     d = search_knowledge.description
     assert "1回目は1本だけ" in d
     assert "キーワードの羅列にしない" in d
@@ -131,7 +131,7 @@ def test_search_args_schema():
     assert set(grep_knowledge.args) == {"pattern", "max_matches"}
 
 
-# --- 整形 --------------------------------------------------------------------
+# 整形
 
 
 def test_search_returns_source_score_and_context():
@@ -171,7 +171,7 @@ def test_grep_returns_line_context_and_expansion():
     assert out["matches"][0]["match_count_in_doc"] == 3
 
 
-# --- 既出チャンクの置換（03編 §3）--------------------------------------------
+# 既出チャンクの置換
 
 
 def test_seen_chunk_is_replaced_by_a_reference():
@@ -193,7 +193,7 @@ def test_different_chunks_of_the_same_section_are_not_deduped():
     assert [h["chunk_text"] for h in out["hits"]] == ["A", "B"]
 
 
-# --- 予算（03編 §3）----------------------------------------------------------
+# 予算
 
 
 def test_retry_shrinks_top_k():
@@ -264,14 +264,14 @@ def test_context_is_isolated_per_turn():
 
 @pytest.mark.parametrize("payload", [{"queries": []}, {"queries": ["  "]}])
 def test_empty_queries_reach_the_store_untouched(payload):
-    """空クエリの扱いは crud 層の責務（検索精度の実測済みロジック）に委ねる。"""
+    """空クエリの扱いは crud 層の責務（検索精度のロジック）に委ねる。"""
     store = FakeStore(SearchResult(hits=[], no_hit=True))
     out = run_search(ToolContext(store=store), **payload)
     assert out["no_hit"] is True
     assert store.search_calls
 
 
-# --- 1本ずつの検索（場所の書かれていない質問の先の検索。placeless.py）---------------
+# 1本ずつの検索（場所の書かれていない質問の先の検索。placeless.py）
 
 
 class PerQueryStore(FakeStore):
@@ -310,7 +310,7 @@ def test_per_query_search_with_no_hits_reports_no_hit():
     assert out["hits"] == [] and out["no_hit"] is True
 
 
-# --- grep の並べ替え（46問 H02: 編の順の先頭8行に料金の行が入らなかった）-------------------
+# grep の並べ替え（先頭8行に料金の行が入るようにする）
 
 
 def _m(doc, line, heading=("本文",)):

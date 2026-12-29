@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLang } from "../lib/i18n";
 
-// 設計書 2026-10-20 計画11：日付をローカル暦で扱い、範囲外は選べない。
+// 日付をローカル暦で扱い、範囲外は選べない。
 function calendarDate(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
@@ -23,7 +23,7 @@ export function Calendar({
   const start = (v: string) =>
     v >= min && v <= max ? v : initial && initial >= min && initial <= max ? initial : min;
   const [month, setMonth] = useState(() => new Date(`${start(value)}T00:00:00`));
-  // 設計書 2026-10-20 計画11：近道で日を変えたら、その月へ戻す。
+  // 近道で日を変えたら、その月へ戻す。
   useEffect(() => {
     setMonth(new Date(`${start(value)}T00:00:00`));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- start は min・max・initial だけから決まる（その 3 つは依存にある）。入れ替わる関数そのものは依存にしない

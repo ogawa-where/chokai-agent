@@ -1,4 +1,4 @@
-"""計画52 task16：全台本（08fcc71）で落ちた直しのターンを、実データと固定気象で再現する。外部接続は使わない。"""
+"""全台本で落ちた直しのターンを、実データと固定気象で再現する。外部接続は使わない。"""
 import io
 import re
 import sys
@@ -50,7 +50,7 @@ async def _say(shown, wx, text, lang='ja', prev=''):
 
 @pytest.fixture
 def onsen_only():
-    """L2-JA-EDIT-002/005 の1ターン目：道の駅おおうち発 13:00・大人3人・温泉 → あぽん西浜だけ。"""
+    """1ターン目：道の駅おおうち発 13:00・大人3人・温泉 → あぽん西浜だけ。"""
     st = state(CASE_DAY, party_size=3, start_time=780, has_car=True)
     observe(st, 'onsen', 2.0, 1.0)
     _origin(st, 'ORG-0006')
@@ -63,7 +63,7 @@ def onsen_only():
 
 @pytest.fixture
 def two_named():
-    """L2-JA-EDIT-009/013 の1ターン目（全台本と同じ形）：滝めぐり・お昼ねむの丘・眺海の湯。"""
+    """1ターン目：滝めぐり・お昼ねむの丘・眺海の湯。"""
     st = state(CASE_DAY, party_size=2, start_time=540, end_time=990, has_car=True)
     _origin(st, 'ORG-0018')
     st.chosen_values = ['view']
@@ -75,7 +75,7 @@ def two_named():
     return shown, wx
 
 
-# --- 1. 入れ替え・移動を好みの経路にしない／変更の記録を出さない ---------------------------------
+# 1. 入れ替え・移動を好みの経路にしない／変更の記録を出さない
 
 @pytest.mark.asyncio
 async def test_edit005_replace_onsen_with_waterfall(onsen_only):
@@ -139,7 +139,7 @@ def test_change_log_never_reaches_the_reply(two_named):
     assert chat_plan_text(payload, t, Settings()) == '眺海の湯を外しました。'
 
 
-# --- 2. 名指しの追加は名前と理由・その場所への入れ替え ------------------------------------------
+# 2. 名指しの追加は名前と理由・その場所への入れ替え
 
 @pytest.mark.asyncio
 async def test_edit002_named_add_names_target_and_offers_swap_to_it(onsen_only):
@@ -156,7 +156,7 @@ async def test_edit002_named_add_names_target_and_offers_swap_to_it(onsen_only):
     assert _sentences(reply) <= 3
 
 
-# --- 3. ゆったり＝減らす（名指しだけの行程でも）・理由の無い拒否文を出さない ----------------------
+# 3. ゆったり＝減らす（名指しだけの行程でも）・理由の無い拒否文を出さない
 
 @pytest.mark.asyncio
 async def test_edit009_relax_removes_one_keeps_lunch_and_slow(two_named):
@@ -179,7 +179,7 @@ def test_card_pinned_stops_are_not_removed_and_reason_is_given(two_named):
     assert GENERIC not in p.change_note and '選んでいただいた' in p.change_note
 
 
-# --- 4. 出発の変更は組み直し・削除の案を出さない ---------------------------------------------------
+# 4. 出発の変更は組み直し・削除の案を出さない
 
 def test_en_time004_from_2pm_rebuilds_without_removal_offer():
     day = date(2026, 10, 28)
@@ -199,7 +199,7 @@ def test_en_time004_from_2pm_rebuilds_without_removal_offer():
     assert p.change_note.count('no longer fits the new time window') == 3  # 体験2件＋お昼1件
 
 
-# --- 5. 「お昼を選んで」は直し、「どこで食べればいい？」は問い ---------------------------------
+# 5. 「お昼を選んで」は直し、「どこで食べればいい？」は問い
 
 @pytest.mark.parametrize('text,expected', [
     ('Where do we eat? Pick a lunch place for us.', True),
@@ -265,11 +265,11 @@ async def test_en_edit008_chat_turn_routes_pick_lunch_to_code_reply():
     assert len(llm.seen_messages) == 1
 
 
-# --- 6. 海の近く：入れば入れる／入らなければ理由と確かめた案 -------------------------------------
+# 6. 海の近く：入れば入れる／入らなければ理由と確かめた案
 
 @pytest.fixture
 def yuza_morning():
-    """L2-JA-EDIT-010 の1ターン目（全台本と同じ形）：丸池様・サケ・旧青山本邸・お昼、帰着 13:45。"""
+    """1ターン目：丸池様・サケ・旧青山本邸・お昼、帰着 13:45。"""
     st = state(CASE_DAY, party_size=2, start_time=540, end_time=990, has_car=True)
     _origin(st, 'ORG-0011')
     st.chosen_values = ['local', 'view']
@@ -319,7 +319,7 @@ def test_near_sea_includes_seaside_town_venues_only():
         assert not near_sea(D.activities[aid], D)
 
 
-# --- 7. 日本語の時刻の範囲は「〜」 -----------------------------------------------------------------
+# 7. 日本語の時刻の範囲は「〜」
 
 @pytest.mark.parametrize('module', ['app/usecases/planning/run/plan_edit.py', 'app/usecases/planning/run/edit_check.py', 'app/usecases/i18n.py'])
 def test_japanese_strings_never_use_en_dash(module):
@@ -333,7 +333,7 @@ def test_japanese_strings_never_use_en_dash(module):
     assert not bad, bad
 
 
-# --- 8. 延ばした帰りは条件の行にも出す --------------------------------------------------------------
+# 8. 延ばした帰りは条件の行にも出す
 
 def test_consent_extension_updates_condition_end():
     from test_plan52_task15 import LATER, MORE, edit

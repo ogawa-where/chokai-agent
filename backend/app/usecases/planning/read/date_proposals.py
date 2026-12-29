@@ -1,5 +1,4 @@
-"""日付・時刻の提案の判定と、日付の聞き返しに期間のチップを出す処理。
-"""
+"""日付・時刻の提案の判定と、日付の聞き返しに期間のチップを出す処理"""
 from __future__ import annotations
 
 import re
@@ -25,8 +24,7 @@ from app.usecases.text import nfkc
 
 
 def turn_anchor(turn) -> Date:
-    """月を言わない日付（「21日にして」）の月を決める、今の日付：表示中のプランの日、無ければ決まっている訪問日、
-    日付が1つも決まっていなければ今日（今月のその日）。"""
+    """月を言わない日付（「21日にして」）の月を決める基準の日。表示中のプランの日、決まっている訪問日、今日の順"""
     shown = turn.latest or turn.plan_payload
     if shown is not None and shown.status == 'ok' and shown.date is not None:
         return shown.date
@@ -34,7 +32,7 @@ def turn_anchor(turn) -> Date:
 
 
 def resolve_date(date_text: str | None, user_text: str, today: Date, anchor: Date | None = None) -> Date | None:
-    """日付の語句を解く（LLM に計算させない：§6.5）。
+    """日付の語句を解く（LLM に計算させない）。
 
     date_text は、解いた日付が発話の中の日付の語句（長い語句から取り出したもの）のどれかと同じ
     ときだけ採る。「今度の土曜日」と「今度の土曜」のような書き換えは通り、「1月の第3土曜」の中の
@@ -52,7 +50,7 @@ def resolve_date(date_text: str | None, user_text: str, today: Date, anchor: Dat
 
 
 # 日付の提案（「明日はどう？」「明日にできますか」「明日にして」）。質問の形でも日付の変更として組み直す
-# 英語（設計書 2026-10-18 §4.4）は大文字小文字を問わず語の境界で当てる。"Is tomorrow sunny?" は提案ではない
+# 英語は大文字小文字を問わず語の境界で当てる。"Is tomorrow sunny?" は提案ではない
 _DATE_PROPOSAL = re.compile(
     r"どう|変更|に(?:する|して|しよ|した|変え|かえ|でき|ずら)|で(?:お願い|いい|いけ|組)|でも(?:いい|いけ|大丈夫)|がいい"
     r"|(?i:\b(?:how\s+about|what\s+about|can\s+we\s+change|can\s+we\s+do|change\s+(?:it\s+|the\s+(?:date|day)\s+)?to|let['’]?s\s+make\s+it"
@@ -60,7 +58,7 @@ _DATE_PROPOSAL = re.compile(
 )
 
 
-# 範囲の合図（is … ok / would … work / 'd rather …）は日付の語句がその範囲の中にあるときだけ（§4.4）。
+# 範囲の合図（is … ok / would … work / 'd rather …）は日付の語句がその範囲の中にあるときだけ
 # "Is it OK to bring a dog tomorrow?" "Will it rain rather than snow tomorrow?" は提案ではない
 _DATE_SPAN_PROPOSAL_EN = (
     r"\bis\s+{p}\s+(?:ok|okay)\b|\bwould\s+{p}\s+work\b"
@@ -72,7 +70,7 @@ _DATE_SPAN_PROPOSAL_EN = (
 _BARE_DATE_TAIL = re.compile(r"日?(?:は|なら|では|だと|だったら)?")  # 「日曜」の後ろの「日」も許す
 
 
-# 英語の日付の語句だけの発話（"Sunday?" "Sunday then" "Tomorrow instead?" "Saturday, please"。§4.4）
+# 英語の日付の語句だけの発話（"Sunday?" "Sunday then" "Tomorrow instead?" "Saturday, please"）
 _BARE_DATE_TAIL_EN = re.compile(r"[\s,]*(?:(?:then|instead|please|ok|okay)[\s,]*)?[?.!]*\s*")
 
 
@@ -89,8 +87,7 @@ _TIME_PROPOSAL_FILLER = re.compile(
 def looks_like_time_proposal(user_text: str, sun: SunTimes) -> bool:
     """発話が出発・終了の時刻の提案か（「14時から」「午後2時に出発」「from 2 pm」）。
 
-    表示中のプランがあるときは時刻を LLM の start_text からだけ読むが、LLM が入れない回があり
-    「from 2 pm」が無視された（対話試験 2026-10-21）。質問でなく、時刻が解け、時刻と決まり文句を除いた
+    LLM が start_text を入れない回があるので、コードでも見る。質問でなく、時刻が解け、時刻と決まり文句を除いた
     残りがほぼ無い発話だけを提案と見る（「14時のバスは何時ですか？」「14時に着く電車で行きたい」は違う）。
     """
     t = nfkc(user_text)
@@ -103,18 +100,20 @@ def looks_like_time_proposal(user_text: str, sun: SunTimes) -> bool:
 def proposes_date(user_text: str, today: Date, anchor: Date | None = None) -> bool:
     """発話が日付の提案か（「明日はどう？」「明日に変更できますか？」「日曜日は？」）。事実の問いは False。
 
-    英語（設計書 2026-10-18 §4.4）は日付の語句があり、提案の合図（"How about tomorrow?"）があるか、
+    英語は日付の語句があり、提案の合図（"How about tomorrow?"）があるか、
     日付の語句だけの発話（"Sunday?"）のとき。英語は語の境界（空白）が要るので strip_punct_lower 前の文に当てる。
     """
     t = strip_punct_lower(user_text)
     if _DATE_PROPOSAL.search(t):
         return True
+    # 日付の語句を除いた残りが「は」「なら」だけなら、語句だけの問い
     phrases = find_date_phrases(user_text, today, anchor)
     rest = t
     for phrase, _ in phrases:
         rest = rest.replace(strip_punct_lower(phrase), "", 1)
     if bool(t) and rest != t and _BARE_DATE_TAIL.fullmatch(rest) is not None:
         return True
+    # 英語の判定
     raw = nfkc(user_text).lower()  # 英語の語句は小文字で返る
     if not phrases or not raw.strip():
         return False
@@ -154,18 +153,18 @@ def apply_period_chips(payload: PlanPayload, user_text: str, date_text: str | No
         return
     payload.date_chips = chips
     if len(payload.notes) == 1 and payload.notes[0] in ASK_DATE_NOTES:
-        # 例の日付は期間の中の候補から（「25日」が期間の外にならないように。実機 2026-10-21）
+        # 例の日付は期間の中の候補から（期間の外の日を例に出さない）
         first = chips[0].date
         example = f"{first.day}日" if lang == "ja" else f"{first.month}/{first.day}"
         payload.notes = [tr("note.period", lang, label=period.label, example=example)]
 
 
 def carry_period(prev: PlanPayload, payload: PlanPayload, lang: str = "ja") -> None:
-    """体験を選ぶ段（need_experience）の前に言われた期間（「来月上旬」）を、選んだあとの日付の聞き返しに引き継ぐ（計画30）。"""
+    """体験を選ぶ段（need_experience）の前に言われた期間（「来月上旬」）を、選んだあとの日付の聞き返しに引き継ぐ"""
     if prev.status not in ("need_experience", "need_question") or not prev.notes or payload.status != "need_date" or not payload.notes:
         return
     generic = tr("note.need_date", lang)
-    head = payload.notes[0].rstrip("。.")  # 聞き取りの文は句点で終わる（計画31）
+    head = payload.notes[0].rstrip("。.")  # 聞き取りの文は句点で終わる
     if head.endswith(generic):
         payload.date_chips = list(prev.date_chips)
         payload.notes = [head[:-len(generic)] + prev.notes[0], *payload.notes[1:]]

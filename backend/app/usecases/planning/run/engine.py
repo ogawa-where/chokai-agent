@@ -1,4 +1,4 @@
-"""計画エンジン（docs/21 §3.2）。LLM を使わない。同じ入力には同じプランを返す（決定的）。
+"""計画エンジン。LLM を使わない。同じ入力には同じプランを返す（決定的）。
 
 plan(state, now, weather_ctx, action) は純粋な関数（入出力以外の状態を持たない）。
 build_plan は気象庁の取得（10分キャッシュ）を挟む非同期の入口（POST /plan・plan_day が使う）。
@@ -104,7 +104,7 @@ ASK_TIME_NOTE = t("note.ask_time")
 
 
 def _needs_time(state: PlanState, now: datetime) -> bool:
-    """出発時刻を聞くか（設計書 field-experiment-design §5.2：今日・明日で出発が未定なら、聞いてからプランを出す）。
+    """出発時刻を聞くか。今日・明日で出発が未定なら、聞いてからプランを出す。
 
     会話で1回だけ（prompted_time）。今日で 9:00 を過ぎていれば「今から」で組み、聞かない。
     """
@@ -129,7 +129,7 @@ DAY_OVER_NOTE_LATE = t("note.day_over_late")
 
 
 def _day_over(state: PlanState, now: datetime, data: PlanningData) -> bool:
-    """組める時間が無い（今日の行程の時間が過ぎた、または出発が遅すぎる。設計書 field-experiment-design §5.2）。"""
+    """組める時間が無い（今日の行程の時間が過ぎた、または出発が遅すぎる）。"""
     d = state.conditions.visit_date.value
     if d is None or d < now.date():
         return False
@@ -145,8 +145,7 @@ def _today_over(now: datetime, data: PlanningData) -> bool:
 
 def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
          action: PlanAction | None = None, data: PlanningData | None = None, lang: str = "ja") -> PlanPayload:
-    """プランごとに名指しの除外説明を決め、次回との比較を履歴に残す（計画58）。"""
-    # 計画59：確認待ちを含むすべての出口で、一時の保持指定を返却状態から外す。
+    """プランを組む。名指しした体験が入ったか・入らなかった理由を決め、次回との比較を履歴に残す。"""
     if action and action.kind == 'chip' and (action.chip_id or '').startswith('direction:'):
         data = data or get_planning_data()
         shown = plan(state, now, weather, data=data, lang=lang)
@@ -168,6 +167,7 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         stage("experience" if payload.status == "need_experience" else "next_question")
     elif payload.status == "ok":
         stage("plan")
+    # 確認待ちを含むすべての出口で、一時の保持指定を返却状態から外す
     payload.plan_state.day.keep_only = None
     if payload.status not in ("ok", "no_plan"):
         return payload
@@ -190,7 +190,7 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
 
 
 def _no_plan_advice(payload: PlanPayload, st: PlanState, res, now: datetime, weather, data, lang: str) -> None:
-    """組めなかった（no_plan）ときは、何を変えると組めるかを1文で言い、変え方のチップを出す（計画71 R6）。
+    """組めなかった（no_plan）ときは、何を変えると組めるかを1文で言い、変え方のチップを出す。
     実際に組み直して組めると確かめた変え方だけを言う。"""
     start = st.conditions.start_time
     sentence = ""
@@ -279,7 +279,7 @@ def _plan_start(r: _PlanRun) -> Any:
                          or (action.kind == 'set_condition' and action.key in ('stay', 'origin', 'return_trip', 'destination', 'destination_same')))
     original_action = action
     if special:
-        action = None  # Pure answer-time resolution needs now, unlike preference actions.
+        action = None  # 回答時の解決は現在時刻が要るので、ここでは外し、あとで original_action を当てる
     repick = action and action.kind == 'chip' and action.chip_id == 'time:repick'
     if repick:
         action = None
@@ -362,7 +362,7 @@ def _plan_apply_action(r: _PlanRun) -> Any:
         elif action.key == 'return_trip':
             if st.origin:
                 st.origin.return_trip = coerce_bool(action.value, lang)
-            # 計画59：「戻る／決めずに」は以前の別の到着地を引き継がない。
+            # 「戻る／決めずに」は以前の別の到着地を引き継がない
             st.destination = None
         else:
             value = str(action.value) if action.key == 'origin' else cid[7:]
@@ -398,7 +398,7 @@ def _plan_intake_questions(r: _PlanRun) -> Any:
                 st.asked.append("premise:party_count")
     if st.origin is not None and st.conditions.visit_date.value is not None:
         if winter_closed_origin(st.origin, PlanContext.build(data, st, now, weather), data):
-            # 計画71 R6：閉鎖中の山上は出発地にできない。受け止めたふりをせず、理由を言って別の出発地を聞く
+            # 閉鎖中の山上は出発地にできない。受け止めたふりをせず、理由を言って別の出発地を聞く
             closed = st.origin
             st.origin = None
             payload = PlanPayload(status='need_question', plan_state=st, question=closed_origin_question(st, closed, data, lang, ctx=origin_context(data, st, now, weather)))
@@ -518,13 +518,13 @@ def _plan_time_questions(r: _PlanRun) -> Any:
 
     if active(st):
         ctx = PlanContext.build(data, st, now, weather)
-        # Origin always changes arrival/return times, so it is never omitted by VOI.
+        # 出発地は到着・帰着の時刻を必ず変えるので、VOI（聞く価値の判定）では省かない
         if 'voi' in st.asked and 'values' in st.asked and st.origin is None and 'origin' not in st.asked:
             payload = PlanPayload(status='need_question',plan_state=st,question=origin_question(st,data,lang,ctx=ctx))
             utterance(payload,state,now,weather,data,lang,action,question_text=payload.question.text,
                       hints=(stay_ack,) if stay_ack else ())
             return payload
-        # 計画41：同行者・年齢の後は、状況と試し組みで任意の問いを選ぶ。
+        # 同行者・年齢の後は、状況と試し組みで任意の問いを選ぶ
         q = intake_cards.intake_question(st, ctx, lang)
         offered = []
         if q is None and "voi" in st.asked and "agentq" in st.asked:
@@ -581,7 +581,7 @@ def _mark_cross_area(st: PlanState, res, data: PlanningData) -> None:
 
 
 def infer_cross_area(st: PlanState, payload: dict | None, data: PlanningData) -> PlanState:
-    """印（cross_area）を付ける前の版が保存した状態を、保存した行程から補う：行程に入っている追加・固定の体験が複数の地域にまたがれば印を立てる。
+    """保存した行程から cross_area の印を補う。行程に入っている追加・固定の体験が複数の地域にまたがれば印を立てる。
     保存した状態から組み直す経路（チップ・条件シート・取り消し）が、地域をまたいで追加した体験を探せるように。"""
     if st.day.cross_area or not payload or payload.get('status') != 'ok':
         return st
@@ -617,7 +617,7 @@ def _plan_assemble(r: _PlanRun) -> Any:
             focus_notes.append(f"The mountain area is closed for winter, so I planned your day in {area}." if lang == 'en' else f"山上は冬期閉鎖なので、{area}で組みました。")
     if res.dropped_pins:
         st.pinned = {s: a for s, a in st.pinned.items() if a not in res.dropped_pins}
-    # 計画58：代替の札を一度出した後も、元の名指しを外したことは返事に残す。
+    # 代替の札を一度出した後も、元の名指しを外したことは返事に残す
     for h in st.history:
         if h.kind == "experience" and h.target == "unavailable" and h.reason in data.activities:
             act = data.activities[h.reason]
@@ -769,7 +769,7 @@ def _plan_decorate(r: _PlanRun) -> Any:
         added = data.activities[st.day.addon]
         end = payload.return_leg.time if payload.return_leg else render.hm(max(it.end for it in res.plan.items if it.act))
         payload.change_note = join_notes([t("addon.added", lang, title=added.name(lang), time=end), wnote], lang)
-    # An unachievable stored target must not keep driving later edits.
+    # 達成できなかった保存済みの目標が、あとの直しを左右し続けないようにする
     if st.day.counts:
         for period, target in list(st.day.counts.items()):
             actual = sum(s.slot == period and bool(s.activity_id) for s in slots)

@@ -1,7 +1,4 @@
-"""ふつうの答えに添える安全上の注意（usecases/caveats.py）。
-
-eval/stage2/fact_audit.md 3章「安全上の注意の抜け」の5件と、出さない場合（歴史の問い・答えにすでにある・冬）。
-"""
+"""ふつうの答えに添える安全上の注意（usecases/caveats.py）。添える場合と、出さない場合（歴史の問い・答えにすでにある・冬）"""
 from __future__ import annotations
 
 from datetime import datetime
@@ -34,13 +31,12 @@ def ids(question: str, data, answer: str = "", now: datetime = OCT) -> list[str]
     return [c.rule_id for c in required_caveats(question, answer, now, data)]
 
 
-# --- 監査の5件 -----------------------------------------------------------------
 
 
 def test_s044_solo_early_morning(data):
     """場所の無い「一人で早朝に散策」: 春・秋の早朝のクマ（早朝の山歩きは避けるか複数で）。"""
     assert ids(S044, data) == ["GATE-BEAR-4"]
-    # 場所が獅子ヶ鼻湿原なら、観光協会の早朝深夜・単独入山の自粛（15編 8.1、GATE-SOLO-5）
+    # 場所が獅子ヶ鼻湿原なら、観光協会の早朝深夜・単独入山の自粛
     got = ids("獅子ヶ鼻湿原を一人で早朝に散策したいのですが", data)
     assert "GATE-SOLO-5" in got
     c = next(c for c in required_caveats("獅子ヶ鼻湿原を一人で早朝に散策したいのですが", "", OCT, data)
@@ -81,7 +77,6 @@ def test_e06_agariko_bear(data):
     assert bear.note and "出没注意報" in bear.note  # notices.json NTC-0013（10月1日〜31日）
 
 
-# --- 出さない場合 ------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("q", [
@@ -113,7 +108,6 @@ def test_winter_no_bear(data):
         assert not [r for r in ids(q, data, now=JAN) if r.startswith("GATE-BEAR")], q
 
 
-# --- 選び方・表示 ------------------------------------------------------------------
 
 
 def test_priority_and_limit(data):
@@ -147,7 +141,6 @@ def test_render(data):
     assert "確認先" not in render_caveats(required_caveats(D06, "", OCT, data))
 
 
-# --- 第2回の監査（eval/stage2/fact_audit_r2.md 3章）の回帰。問いは final-46・shishigahana-final-64 のまま ------------
 
 A10 = "飛島には暖かい地方の植物や珍しい渡り鳥がいると聞きました。同じ山形県なのに、どうしてそんな島になっているのですか？"
 B03 = "鳥海山登山ガイド協会に問い合わせたいのですが、電話番号はありますか。"
@@ -165,14 +158,14 @@ S046 = "クマに出会ったらどうすればいいですか"
 
 @pytest.mark.parametrize("q", [S015, S035])
 def test_r2_month_from_the_question(q, data):
-    """12月・冬の問いに、4〜11月のクマと、今日（10月）の出没注意報を付けない（S015・S035）。"""
+    """12月・冬の問いに、4〜11月のクマと、今日（10月）の出没注意報を付けない"""
     got = required_caveats(q, "", OCT, data)
     assert not [c for c in got if c.rule_id.startswith("GATE-BEAR")]
     assert not [c for c in got if c.note]
 
 
 def test_r2_late_april_drive_has_no_october_notice(data):
-    """4月下旬の問い（E05）は 4月のクマの規則は残すが、10月の出没注意報は添えない。"""
+    """4月下旬の問いは 4月のクマの規則は残すが、10月の出没注意報は添えない"""
     got = required_caveats(E05, "", OCT, data)
     bear = [c for c in got if c.rule_id == "GATE-BEAR-2"]
     assert bear and bear[0].note is None
@@ -196,7 +189,7 @@ def test_r2_question_months():
 
 @pytest.mark.parametrize("q", [A10, B03, B05, C05, S019])
 def test_r2_not_a_doing_question(q, data):
-    """渡り鳥・素泊まり・電話番号・定員・料金だけの問いには注意を付けない（A10・B03・B05・C05・S019）。"""
+    """渡り鳥・素泊まり・電話番号・定員・料金だけの問いには注意を付けない"""
     assert ids(q, data) == []
 
 
@@ -207,14 +200,14 @@ def test_r2_fee_question_with_an_action_still_gets_caveats(data):
 
 
 def test_r2_no_place_specific_rule_without_a_place(data):
-    """場所の語の無い問いに、推した場所の規則（入山14時・飛島航路）を付けない（S046・E03）。"""
+    """場所の語の無い問いに、推した場所の規則（入山14時・飛島航路）を付けない"""
     assert not [r for r in ids(S046, data) if r in ("GATE-DAY-5", "GATE-SOLO-5")]
     assert not [r for r in ids(E03, data) if r.startswith("GATE-FERRY")]
     assert not [c for c in required_caveats(S046, "", OCT, data) if c.note]  # 推した場所の県の注意報も添えない
 
 
 def test_r2_helmet_recommended_is_not_enough(data):
-    """「ヘルメット推奨」だけなら VOL-1（持参・着用が条件）を足す（E03）。"""
+    """「ヘルメット推奨」だけなら VOL-1（持参・着用が条件）を足す"""
     base = "山中は携帯電話が圏外です。クマダスで出没を確認し、鈴を持ってください。"
     assert "GATE-VOL-1" in ids(E03, data, answer=base + "山頂付近ではヘルメットの着用を推奨します。")
     assert "GATE-VOL-1" not in ids(E03, data, answer=base + "山頂・新山周辺ではヘルメットの持参・着用が条件です。")
@@ -222,7 +215,7 @@ def test_r2_helmet_recommended_is_not_enough(data):
 
 
 def test_summit_question_keeps_helmet_over_generic_cautions(data):
-    """山頂登山の質問では、質問の言葉で選ばれるヘルメット（VOL-1）を一般のクマ・圏外より先にする（E03）。"""
+    """山頂登山の質問では、質問の言葉で選ばれるヘルメット（VOL-1）を一般のクマ・圏外より先にする"""
     q = "鳥海山の山頂まで登山ガイドを頼みたいのですが、料金はいくらで、申し込みはどうやってすればいいですか。保険には入っておく必要がありますか。"
     ids = [c.rule_id for c in required_caveats(q, "ガイド料は…です。", datetime(2026, 10, 12, 10, 0, tzinfo=JST), data)]
     assert "GATE-VOL-1" in ids

@@ -102,8 +102,8 @@ async def edit_shown_plan(ctx: RunContext) -> PlanPayload | None:
     condition_turn = bool(stated_destination(turn.user_text, data, lang)) or (condition_only(turn.user_text, now.date()) and not is_question(turn.user_text))
     direct_ops = [] if condition_turn else ops_from_text(turn.user_text, turn)
     mixed_conditions = bool(direct_ops and read_conditions(turn.user_text))
-    # 計画52：表示中の場所を名指しした入れ替え・移動（「温泉の代わりに滝や湧き水を」「温泉は最後にして」）は、
-    # 関心の語を含んでも好みの経路にしない（好みとして組み直すと「多めにしました」の記録だけが残った）。
+    # 表示中の場所を名指しした入れ替え・移動（「温泉の代わりに滝や湧き水を」「温泉は最後にして」）は、
+    # 関心の語を含んでも好みの経路にしない（好みとして組み直すと「多めにしました」の記録だけが残る）
     direct_edit = any(o.kind in ('sea', 'other', 'indoor', 'scenic', 'short_walk', 'water_break', 'relaxed', 'one', 'longer', 'earlier', 'local', 'none', 'shorter') or (o.op == 'set_lunch' and '景色' in turn.user_text)
                       or (o.op in ('replace', 'move') and o.target)
                       or (o.op in ('add', 'remove') and o.kind and not o.target and (boundary_request(turn.user_text, data) or absent_kind_removal(turn.user_text, shown, data)))
@@ -111,20 +111,19 @@ async def edit_shown_plan(ctx: RunContext) -> PlanPayload | None:
                       or (o.op == 'more' and o.when in ('morning', 'afternoon') and not o.kind)
                       or (o.op == 'fewer' and re.search(r'ゆったり|詰まっている', turn.user_text)) for o in direct_ops)
     # 別の日の語句（発話にあり、表示中と別の日に解ける）があるときだけ直しにしない。LLM が表示中の日付を
-    # date_text に写しただけの回（実機の対話試験：「入浴の他に自然体験を…」）は直しのまま
+    # date_text に写しただけの回（例：「入浴の他に自然体験を…」）は直しのまま
     if not args.date_text and proposes_date(turn.user_text, now.date(), turn_anchor(turn)):
         args = args.model_copy(update={'date_text': turn.user_text})
     other_date = bool(args.date_text and args.date_text in turn.user_text and shown is not None
                       and resolve_date(args.date_text, turn.user_text, now.date(), turn_anchor(turn)) not in (None, shown.date))
-    # 計画71 R6：行程が組めなかった（no_plan）ときの発話は、直す行程が無いので、条件の変更として読んで組み直す
     # 出した確認の問い（「延ばす」「あぽん西浜を足す」）への「はい」「延ばしてください」は、その操作を実行する答え。
-    # 条件や別の直しとして読み替えない（「延ばしてください」が帰りの上限を 21:30 に動かすだけで、問いの操作が実行されなかった：e2e6 H3/H4）
+    # 条件や別の直しとして読み替えない（読み替えると「延ばしてください」が帰りの上限を動かすだけで、問いの操作が実行されない）
     answers_offer = shown is not None and shown.status == 'ok' and _answers_offer(shown, turn.user_text, data)
     if (shown is not None and shown.status == 'ok' and (not other_date or mixed_conditions)
             and not wants_another_plan(turn.user_text, date_changed=False)
             and not condition_turn
             and (mixed_conditions or direct_edit or answers_offer or not normal_plan_readers(turn))):
-        # 計画52：表示中の行程への操作は同じ検証・返答の入口を通す。
+        # 表示中の行程への操作は同じ検証・返答の入口を通す
         edit_ops = ops_from_text(turn.user_text, turn)
         if not edit_ops:
             for name in ('start', 'end'):
@@ -200,7 +199,7 @@ async def destination_and_origin(ctx: RunContext) -> PlanPayload | None:
         if shown and shown.status in ('ok', 'no_plan'):
             # 表示中の行程への到着地変更は、直しと同じ短い返答にする。
             weather = turn.weather if turn.weather is not None else await fetch_weather_context(settings=s)
-            # 計画59：到着地の専用経路でも表示中の体験だけを組み直す。
+            # 到着地の専用経路でも、表示中の体験だけを組み直す
             stable = shown.status == 'ok' and shown.date == applied.state.conditions.visit_date.value
             if stable:
                 applied.state.day.keep_only = [s.activity_id for s in shown.slots if s.activity_id]
@@ -268,7 +267,7 @@ async def keep_shown_plan(ctx: RunContext) -> PlanPayload | None:
             shown.date is not None and new_day is None and prev.conditions.visit_date.value is not None)
         if (shown.status == "ok" and shown.date is not None
                 and wants_another_plan(turn.user_text, date_changed=other_day)):
-            # 新しい相談（§5.3「別の日のプランも作って」）：組み直さず、新しい相談を勧める。プランは変えない
+            # 新しい相談（「別の日のプランも作って」）：組み直さず、新しい相談を勧める。プランは変えない
             # （router は変わっていない payload を保存しない：turn_prep.same_plan）。追加の合図の無い
             # 日付の変更（「やっぱり明日にする」）は下の通常の経路で組み直す
             payload = shown.model_copy(deep=True, update={"suggest_new_conversation": True, "change_note": None})
@@ -276,7 +275,7 @@ async def keep_shown_plan(ctx: RunContext) -> PlanPayload | None:
             return payload
         if (shown.status not in ("need_experience", "need_question") and not applied.changed and not applied.chips and not applied.warnings and not args.date_text
                 and (asks_about_shown_plan(turn.user_text, now.date()) or is_question(turn.user_text))):
-            # 表示中のプランへの質問・変更のない事実質問（21編 §21.4）：何も変わらない plan_day は組み直さず、積まない
+            # 表示中のプランへの質問・変更のない事実質問：何も変わらない plan_day は組み直さず、積まない
             # （plan イベントが出ない＝保存もされない）。ツールは今のプランの要約と検索の指示を返す
             turn.question = True
             return shown
@@ -285,7 +284,7 @@ async def keep_shown_plan(ctx: RunContext) -> PlanPayload | None:
                 and only_date_changed(args, prev, turn.user_text, now, data)):
             # 日付の語句のある質問（「明日も晴れますか」）で LLM が date_text を埋めても、日付の変更として
             # 組み直さない（固定・時刻を外さない）。日付のほかに何も変わらないときだけ。「明日はどう？」
-            # 「明日にできますか」のような日付の提案は上の通常の経路で組み直す（計画4 リベースの guard）
+            # 「明日にできますか」のような日付の提案は上の通常の経路で組み直す
             turn.question = True
             return shown
     return None

@@ -114,7 +114,7 @@ async def accept_offered_edit(ctx: TurnContext) -> AsyncIterator[dict]:
         accepted_spec = None
     ctx.accepted_spec = accepted_spec
     if accepted_spec is not None:
-        # 計画71 第2周：案（替える・延ばす・足す）が出ているときの「それで」は、最初の案を選んだのと同じ
+        # 案（替える・延ばす・足す）が出ているときの「それで」は、最初の案を選んだのと同じ
         if turn.weather is None:
             turn.weather = await jma_client.fetch_weather_context(settings=settings)
         accepted = run_plan_edit([from_spec(accepted_spec)], turn, settings, user_text=turn.user_text)
@@ -138,7 +138,7 @@ def read_reply_shape(ctx: TurnContext) -> None:
     if not talk and not ctx.force_question:
         talk = 'feeling' if is_plan_reflection(turn.user_text) else None  # 感想（ツール無しの生成が空になることがあった）
     ctx.talk = talk
-    # Preserve meaningful yes/no choices and consent to an edit/evening offer.
+    # 意味のある はい／いいえ の選択と、編集・夕方の提案への同意は残す
     short = short_reply(turn.user_text)
     ctx.choice = bool(shown and shown.question
                       and short in (*YES, *NO, 'ok', 'okay')
@@ -179,8 +179,8 @@ async def answer_clarification(ctx: TurnContext) -> AsyncIterator[dict]:
     clarified = None if ctx.force_question or ctx.intake_payload or turn.intake_question else clarification_payload(ctx.shown, turn.user_text, turn.lang)
     if clarified is not None:
         turn.payloads.append(clarified)
-        # 計画60のカードを維持する。説明だけでは新しいプランを発行しない。
-        # 直前の返事で言った問いの文（カードの見出し）は繰り返さない（計画62：「はい」で二重に見えた）
+        # 聞き取りのカードを維持する。説明だけでは新しいプランを発行しない。
+        # 直前の返事で言った問いの文（カードの見出し）は繰り返さない（「はい」で二重に見えるため）
         said = omit_repeated_pending_question(clarified.question.text, clarified, turn.prev_assistant, turn.lang)
         yield sse_event('token', TokenEvent(text=said or clarified.question.text))
         yield done_event()
@@ -215,7 +215,7 @@ async def reply_to_small_talk(ctx: TurnContext) -> AsyncIterator[dict]:
             text = grounded_ack(text, turn.user_text, recent, get_planning_data(settings))
             if text and not repeats_recent(text, recent):
                 break
-            # 計画54：相づちが続くと同じ返事・同じ締めになりやすい。1回だけ言い換えさせ、だめなら重なる文を落とす
+            # 相づちが続くと同じ返事・同じ締めになりやすい。1回だけ言い換えさせ、だめなら重なる文を落とす
             system_text = (SYSTEM_PROMPT + "\n\n" + small_talk_instruction(lang) + "\n\n"
                            + small_talk_retry_instruction(recent[-1] if recent else '', lang))
         if repeats_recent(text, recent):

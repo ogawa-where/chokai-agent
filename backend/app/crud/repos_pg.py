@@ -1,4 +1,4 @@
-"""Repos の PostgreSQL 実装（crud層。docs/design/field-experiment-design.md §4.2）。
+"""Repos の PostgreSQL 実装（crud層）。
 
 1メソッド1トランザクション（async_sessionmaker.begin()）。行は repos.py の dataclass で返す
 （ORM の物はこの層の外に出さない）。時刻の既定はサーバの now()。振る舞いは MemoryRepos と同じで、
@@ -139,7 +139,6 @@ class PgRepos:
             if (await s.execute(stmt)).first() is None:
                 raise KeyError(key)
 
-    # --- users（利用者） ---
     async def create_user(self, login_id: str, display_name: str, lang: str) -> UserRow:
         """利用者を作って返す。login_id が重複していれば ValueError。"""
         stmt = (
@@ -220,7 +219,6 @@ class PgRepos:
         ).order_by(_users.c.created_at.desc(), _users.c.id.desc())
         return await self._all(stmt, AdminUserRow)
 
-    # --- sessions（ログインのセッション） ---
     async def create_session(self, token: str, user_id: int, expires_at: datetime, is_admin: bool = False) -> SessionRow:
         """セッションを作って返す（expires_at は呼び出し側が決める）。"""
         stmt = (
@@ -241,7 +239,6 @@ class PgRepos:
                 update(_sessions).where(_sessions.c.token == token).values(revoked_at=at)
             )
 
-    # --- preferences（嗜好） ---
     async def get_preferences(self, user_id: int) -> dict | None:
         """利用者の嗜好の状態を返す。未保存なら None。"""
         async with self._sm.begin() as s:
@@ -262,7 +259,6 @@ class PgRepos:
         async with self._sm.begin() as s:
             await s.execute(stmt)
 
-    # --- conversations（会話） ---
     async def create_conversation(self, user_id: int, title: str) -> ConversationRow:
         """空の会話を作って返す（started_at と last_at は作成時刻）。"""
         # started_at と last_at は同じ時刻（どちらもトランザクションの now()）
@@ -336,7 +332,6 @@ class PgRepos:
             conversation_id,
         )
 
-    # --- messages（発話） ---
     async def add_message(
         self, conversation_id: int, role: str, content: str, meta: dict
     ) -> MessageRow:
@@ -398,7 +393,6 @@ class PgRepos:
         )
         return await self._all(stmt, MessageRow)
 
-    # --- snapshots（プランの履歴） ---
     async def add_snapshot(
         self,
         conversation_id: int,
@@ -465,7 +459,6 @@ class PgRepos:
         """id のスナップショットを返す。無ければ None。"""
         return await self._one(select(_snapshots).where(_snapshots.c.id == snapshot_id), SnapshotRow)
 
-    # --- saved plans（登録したプラン） ---
     async def save_plan(
         self, user_id: int, conversation_id: int, snapshot_id: int, title: str, content_hash: str
     ) -> SavedPlanRow:
@@ -523,7 +516,6 @@ class PgRepos:
         """登録の題を変える。id が無ければ KeyError。"""
         await self._update_existing(update(_saved).where(_saved.c.id == saved_id).values(title=title).returning(_saved.c.id), saved_id)
 
-    # --- events（実験のイベント） ---
     async def add_event(
         self, user_id: int, conversation_id: int | None, kind: str, data: dict
     ) -> None:
@@ -535,7 +527,6 @@ class PgRepos:
                 )
             )
 
-    # --- settings（アプリ設定） ---
     async def get_setting(self, key: str) -> dict | None:
         """key のアプリ設定（dict）を返す。未設定なら None。"""
         async with self._sm.begin() as s:
@@ -550,11 +541,10 @@ class PgRepos:
         async with self._sm.begin() as s:
             await s.execute(stmt)
 
-    # --- 実験データの書き出し ---
     async def list_users(
         self, since: datetime | None, until: datetime | None, login_ids: list[str] | None
     ) -> list[UserRow]:
-        """作成日時 since 以上 until 未満・ログインIDで絞り、作成日時昇順（設計書 2026-10-18 §3.3）。"""
+        """作成日時 since 以上 until 未満・ログインIDで絞り、作成日時昇順。"""
         stmt = select(_users)
         if since is not None:
             stmt = stmt.where(_users.c.created_at >= since)
@@ -565,12 +555,12 @@ class PgRepos:
         return await self._all(stmt.order_by(_users.c.created_at, _users.c.id), UserRow)
 
     async def list_events(self, user_id: int) -> list[EventRow]:
-        """利用者のイベントを id 昇順で返す（設計書 2026-10-18 §3.3）。"""
+        """利用者のイベントを id 昇順で返す。"""
         stmt = select(_events).where(_events.c.user_id == user_id).order_by(_events.c.id)
         return await self._all(stmt, EventRow)
 
     async def list_user_snapshots(self, user_id: int) -> list[SnapshotRow]:
-        """利用者の全会話のスナップショットを id 昇順で返す（設計書 2026-10-18 §3.3）。"""
+        """利用者の全会話のスナップショットを id 昇順で返す。"""
         stmt = (
             select(_snapshots)
             .join(_convs, _snapshots.c.conversation_id == _convs.c.id)
@@ -580,6 +570,6 @@ class PgRepos:
         return await self._all(stmt, SnapshotRow)
 
     async def list_user_saved(self, user_id: int) -> list[SavedPlanRow]:
-        """利用者の登録を削除済みも含め id 昇順で返す（設計書 2026-10-18 §3.3）。"""
+        """利用者の登録を削除済みも含め id 昇順で返す。"""
         stmt = select(_saved).where(_saved.c.user_id == user_id).order_by(_saved.c.id)
         return await self._all(stmt, SavedPlanRow)

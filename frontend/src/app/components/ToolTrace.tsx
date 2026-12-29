@@ -1,3 +1,4 @@
+// 考えた過程（ツール実行の段）の表示。ターン確定後は畳んで残す
 import { useEffect, useRef, useState } from "react";
 import { statusFromTool, type BeechStatus } from "../lib/beech";
 import { BeechThinking } from "./BeechThinking";
@@ -93,7 +94,7 @@ function visibleEntries(entries: ToolTraceEntry[], planOnly = false): ToolTraceE
   return out;
 }
 
-/** Events remain visible for a reading beat, independent of answer rendering. */
+/** イベントは、本文の描画とは別に、読める間だけ表示を残す */
 export function ThinkingLine({ entries, status }: { entries: ToolTraceEntry[]; status?: BeechStatus }) {
   return <ToolTrace entries={entries} status={status} />;
 }
@@ -121,7 +122,7 @@ const SUMMARY_MS = 900;        // 考えの要約の 1 文ずつ
 const MIN_TOTAL_MS = 1500;     // 全体の最短
 const STEPS_AFTER_DONE = 3;    // 終わった後に見せる段は最後の 3 つまで
 
-/** Historical messages open immediately; only the current turn plays its queue. */
+/** 過去のメッセージはすぐ開く。キューを順に流すのは今のターンだけ */
 export function ToolTrace({ collapsed = false, replay = false, ...props }: ToolTraceProps) {
   useLang();
   const entries = visibleEntries(props.entries, isPlanOnly(props.entries));
@@ -152,7 +153,7 @@ export function ToolTrace({ collapsed = false, replay = false, ...props }: ToolT
       const now = Date.now();
       const current = playback.current;
       if (current.visible < entries.length) {
-        // 研究者 2026-11-05：段が 400ms ごとに切り替わると急かされて見える。
+        // 段が 400ms ごとに切り替わると急かされて見える。
         // 1段ずつゆっくり見せ（処理中 1.2 秒・終わった後 0.8 秒）、終わった後に段が多く残っていれば
         // 最後の3段だけを見せて全体が長引かないようにする。
         if (now - beat.current >= (complete ? STEP_MS_SETTLE : STEP_MS_LIVE)) {

@@ -1,4 +1,4 @@
-"""Pure offline travel estimates. Scheduling and display share five-minute rounding."""
+"""オフラインの移動時間の見積もり（組み立てと表示で 5 分単位の切り上げを共有する）"""
 from math import asin, ceil, cos, radians, sin, sqrt
 
 from app.catalog.activity_store import PlanningData
@@ -9,6 +9,7 @@ def round5(minutes: float) -> int:
 
 
 def travel_minutes(data: PlanningData, site_a: str, site_b: str) -> tuple[int, bool]:
+    # 戻りは（分, 直線距離からの見積もりか）。道路の表にあればそれを使う
     if site_a == site_b:
         return 0, False
     a, b = data.sites[site_a], data.sites[site_b]
@@ -24,7 +25,7 @@ def travel_minutes(data: PlanningData, site_a: str, site_b: str) -> tuple[int, b
 
 
 def origin_minutes(data, origin, site_id) -> tuple[int, bool]:
-    """Offline origin leg, using the same fallback as site-to-site travel."""
+    # 出発地から場所までの移動。表に無ければ場所間と同じ直線の見積もりに落とす
     if origin.ref in data.sites:
         return travel_minutes(data, origin.ref, site_id)
     b = data.sites[site_id]
@@ -35,8 +36,8 @@ def origin_minutes(data, origin, site_id) -> tuple[int, bool]:
     for key in ((origin.ref, site_id), (site_id, origin.ref)):
         if key in data.travel:
             return data.travel[key], False
-    # 任意の点（現在地・地名）は、ANCHOR_KM 以内の一番近い既知の点（出発点の候補・場所）の道路の表に
-    # その点までの直線の見積もりを足す（計画36：道の駅の横の現在地が直線だけで2倍の90分になった）
+    # 任意の点（現在地・地名）は、ANCHOR_KM 以内で一番近い既知の点の道路の表に、
+    # その点までの直線の見積もりを足す。直線だけだと近くの現在地でも大きく過大になる
     anchor = _nearest_anchor(data, origin.lat, origin.lon)
     if anchor is not None:
         ref, d = anchor

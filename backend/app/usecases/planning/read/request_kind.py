@@ -1,6 +1,4 @@
-"""発話の種類を決める判定（質問か・追加の相談か・先にプランを出すか・昼の依頼か・短い返事か）。
-文面だけで決める純粋な関数で、状態は見ない。
-"""
+"""発話の種類を決める判定（質問か・追加の相談か・先にプランを出すか・昼の依頼か・短い返事か）。文面だけで決める"""
 from __future__ import annotations
 
 import re
@@ -14,14 +12,14 @@ from app.usecases.text import nfkc
 
 
 def bare_number_while_asking(user_text: str, shown_status: str | None) -> bool:
-    """日付・時刻の聞き返し中だけ裸の数字も案内対象にする（設計書 2026-10-18 §4.6）。"""
+    """日付・時刻の聞き返し中だけ裸の数字も案内対象にする。"""
     return shown_status in ("need_time", "need_date", "need_question") and re.fullmatch(
         r"\s*\d{1,2}\s*", unicodedata.normalize("NFKC", user_text)
     ) is not None
 
 
 def has_question_clause_after_request(text: str) -> bool:
-    """対話試験 2026-10-19 追加ラウンド：要望の後の独立した質問節を拾う。"""
+    """要望の後の独立した質問節があるか。"""
     clauses = [m.group().strip() for m in re.finditer(r"[^。．.!！?？\n]+[。．.!！?？\n]*", text or "")
                if m.group().strip()]
     return len(clauses) >= 2 and any(QUESTION.search(c) for c in clauses[1:])
@@ -41,7 +39,7 @@ _LUNCH_REQUEST = re.compile(
 
 def lunch_request(text: str) -> bool:
     """お昼の場所を決める依頼（「お昼を決めて」「Pick a lunch place for us」）。依頼の動詞の無い問い
-    （「お昼はどこで食べればいい？」）は問いのまま（L2-JA-Q-003）。"""
+    （「お昼はどこで食べればいい？」）は問いのまま。"""
     t = unicodedata.normalize("NFKC", text)
     if _LUNCH_REQUEST.search(t):
         return True
@@ -54,7 +52,7 @@ FACT_WORDS = re.compile(
     r"駐車場|トイレ|電話|連絡先|問い?合わせ|営業時間|開館|休館|定休|料金|入館料|入場料|運賃|いくら|何台|何時|何分"
     r"|何円|何人|予約|売店|自販機|自動販売機|水場|シャワー|更衣室|授乳|おむつ|レンタル|貸し?出し|バス|タクシー"
     r"|時刻|標高|距離|何キロ|何km|所要|混雑|携帯|電波"
-    # 英語（設計書 2026-10-18 §4.3）。大文字小文字を問わず語の境界で当てる（"waterfall" は water に当たらない）
+    # 英語。大文字小文字を問わず語の境界で当てる（"waterfall" は water に当たらない）
     r"|(?i:\b(?:parking|toilets?|restrooms?|bathrooms?|phone|contact|hours|opens?|clos(?:e|es|ed|ing)|until"
     r"|fees?|price|cost|how\s+much|how\s+many|tickets?|admission|fare|reservations?|reserve|booking|book|shops?"
     r"|stores?|vending|water|showers?|changing\s+rooms?|nursing|diapers?|rental|rent|bus|taxi|train|timetable"
@@ -62,7 +60,7 @@ FACT_WORDS = re.compile(
 )
 
 
-# 英語は「?」か、文頭・文の区切りのあとの疑問語に限る（"I want to…" や "make the afternoon an onsen" は要望。§4.3）
+# 英語は「?」か、文頭・文の区切りのあとの疑問語に限る（"I want to…" や "make the afternoon an onsen" は要望）
 QUESTION = re.compile(
     r"[？?]|(?:です|ます|ある|あります|でしょう)か|教えて|知りたい|わかる|分かる"
     r"|(?i:(?:^|[.!;])\s*(?:what|when|where|which|why|how|is\s+there|are\s+there|do\s+they|does\s+it|can\s+i"
@@ -70,11 +68,11 @@ QUESTION = re.compile(
 )
 
 
-# 新しい相談の合図（設計書 field-experiment-design §5.3「別の日のプランも作って」。LLM に判断させない）。
+# 新しい相談の合図（「別の日のプランも作って」。LLM に判断させない）。
 # - _OTHER_DAY_CUE：それだけで別の日の追加の相談（「別の日のプラン」「他の日も」「ほかの日の分」「もう1日」）
 # - _ADDITIVE_CUE：date_text が別の日のときだけ追加の相談（「10月25日のプランも作って」「明日のもお願い」
 #   「明日の分も組んで」「もう一つ」）。「〜も」の前が日・曜・週・末・の・分・プランのときに限る（「温泉も見たい」は要望）
-# 英語（設計書 2026-10-18 §4.4）は語の境界で当てるため、空白を消す strip_punct_lower 前の文にも当てる
+# 英語は語の境界で当てるため、空白を消す strip_punct_lower 前の文にも当てる
 _OTHER_DAY_CUE = re.compile(
     r"(?:別|他|ほか)の日(?:のプラン|の分|も)|もう(?:一|1)日"
     r"|(?i:\b(?:another|other|a\s+different|one\s+more|an\s+extra|a\s+second)\s+day\b)"
@@ -88,15 +86,15 @@ _ADDITIVE_CUE = re.compile(
 
 
 def wants_another_plan(user_text: str, date_changed: bool) -> bool:
-    """表示中のプランに加えて別の日のプランを求める発話か（§5.3 の「新しい相談」。単純な規則）。
+    """表示中のプランに加えて別の日のプランを求める発話か（単純な規則）。
 
-    英語の too は文末だけ、instead は追加より日付変更を優先する（設計書 2026-10-18 §4.4）。
+    英語の too は文末だけ、instead は追加より日付変更を優先する。
     date_changed は date_text が表示中のプランと別の日に解けたか。合図の無い日付の変更（「やっぱり明日に
     する」「10月25日はどう？」）は False（条件の変更として組み直す）。
     """
     t = strip_punct_lower(user_text)
     raw = nfkc(user_text)  # 英語の語の境界（空白）を残した文
-    # 21編 §21.4：日本語の追加の合図より質問を優先する。
+    # 日本語の追加の合図より質問を優先する
     if re.search(r"[日曜週末]も", t) and is_question(raw):
         return False
     return (bool(_OTHER_DAY_CUE.search(t) or _OTHER_DAY_CUE.search(raw))
@@ -110,12 +108,12 @@ def safety_question(text: str) -> bool:
 
 
 def is_question(user_text: str) -> bool:
-    """英語設計 §4.3 の既存の疑問表現を照合する。"""
+    """質問の形（日本語の問い・英語の疑問語）か。"""
     return bool(QUESTION.search(user_text or ""))
 
 
 def asks_about_shown_plan(user_text: str, today: Date) -> bool:
-    """表示中のプランがあり何も変わらない plan_day の発話が、質問か（設計書 field-experiment-design §5.3）。
+    """表示中のプランがあり何も変わらない plan_day の発話が、質問か。
 
     個別の事実の問い（asks_fact_beyond_plan）に加え、日付の語句のある問い（「明日は雨ですか？」）も質問とする
     （表示中のプランがあるときは date_text の無い日付の語句で組み直さないので、組み直しても同じプランになる）。
@@ -125,7 +123,7 @@ def asks_about_shown_plan(user_text: str, today: Date) -> bool:
 
 
 def asks_fact_beyond_plan(user_text: str) -> bool:
-    """発話がプランの相談に加えて個別の事実を聞いているか（単純な規則。21編 §17）。"""
+    """発話がプランの相談に加えて個別の事実を聞いているか（単純な規則）。"""
     return bool(FACT_WORDS.search(user_text or "")) and bool(QUESTION.search(user_text or ""))
 
 
@@ -139,7 +137,7 @@ _WEATHER_REQUEST = re.compile(r"天気|予報|雨|\b(?:weather|forecast|rain)\b"
 
 
 def wants_plan_first(user_text: str) -> bool:
-    """日時付き旅行相談と、計画55の条件なしの企画依頼を初回 plan_day に送る。
+    """日時付き旅行相談と、条件なしの企画依頼を初回 plan_day に送るか。
 
     placeless._PLAN_REQUEST の日付だけの語は旅行意図に含めず、事実・天気の問いを除く。
     日付解析の基準日は固定し、現在時刻や外部サービスに依存しない純粋判定とする。

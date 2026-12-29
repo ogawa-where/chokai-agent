@@ -1,5 +1,4 @@
-"""「外す」依頼の言い回し（外したい・やめたい・いらない・drop・no hot spring）とその否定（外さないで・don't drop）。
-正規表現だけで文を見る（edit_parse が使う）。名前・種類が文に出ているかの判定は edit_parse.removal_requested。"""
+"""「外す」依頼の言い回しとその否定を、正規表現だけで見分ける（名前・種類が文に出ているかの判定は edit_parse.removal_requested）"""
 from __future__ import annotations
 
 import re

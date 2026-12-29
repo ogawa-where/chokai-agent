@@ -1,11 +1,11 @@
-"""C4 チャンク分割の移植検証（比較実験のチャンカー相当）。"""
+"""チャンク分割の検証"""
 from __future__ import annotations
 
 import re
 
 
 def test_corpus_is_01_to_12_and_15(store):
-    """検索対象は01〜12編と15編（2026-10-12 に15編を追加。64問で46→52・46問は退行なし）。"""
+    """検索対象は01〜12編と15編"""
     docs = sorted({c.doc for c in store.chunks})
     assert len(docs) == 13
     assert all(re.match(r"^(0[1-9]|1[0-2]|15)_", d) for d in docs)
@@ -13,19 +13,7 @@ def test_corpus_is_01_to_12_and_15(store):
 
 
 def test_chunk_count_matches_baseline(store):
-    """チャンク数がコーパスの変更なしに変わっていないこと（チャンカーの退行検知）。
-
-    02R §1 の比較実験の実測は 1,419チャンク・平均629字。2026-09-23 のナレッジ整備
-    （節の分割・meta 注記・行内出典ID）で 1,460 になった。
-    2026-10-12 に04・08編へ獅子ヶ鼻湿原の設備を足して 1,462（01〜12編）、15編を検索対象に
-    加えて 1,534。同日の随時情報の更新（0eaabf9）で 1,538、編どうしの食い違いの解消
-    （eval/stage2/data_audit.md の B1〜B12 ほか）で 1,559、時点に依存する記述の見直しと
-    電話番号の照合（eval/stage2/stale_audit.md・contact_book_report.md）で 1,569、
-        2026-27年冬の日程の更新（09編 8.3 を冬のプログラムの節に分割、08・09編の矢島スキー場の
-        2026-27シーズン）で 1,572、答えの事実の検証（2回目）のナレッジ修正（eval/stage2/fact_audit_r2.md
-        の12：15編の連絡先 ID を名前と電話番号に、07編の鳥獣保護区「7か所」の注記、15編6章の日没）で 1,574。
-        ナレッジを編集したらここを実測値に更新する。
-    """
+    """チャンク数がコーパスの変更なしに変わっていないこと（チャンカーの退行検知）。ナレッジを編集したら現在の値に更新する"""
     assert len(store.chunks) == 1574
     mean = sum(len(c.text) for c in store.chunks) / len(store.chunks)
     assert 600 < mean < 660

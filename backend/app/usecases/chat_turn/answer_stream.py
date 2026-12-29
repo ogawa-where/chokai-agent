@@ -1,4 +1,4 @@
-"""on_chat_model_stream から最終応答の本文だけを取り出す（AnswerStreamer。04編 §2.2）。"""
+"""on_chat_model_stream から最終応答の本文だけを取り出す（AnswerStreamer）。"""
 from __future__ import annotations
 
 import logging
@@ -9,16 +9,13 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 
-# 応答トークンの取り出し（04編 §2.2: 最終応答のみを流す）
-# ---------------------------------------------------------------------------
-
 _THINK_OPEN = "<think>"
 
 
 _THINK_CLOSE = "</think>"
 
 
-# 05編 §2.2.1: モデルが `<tool_call>` 開始タグを欠いた出力をすると、vLLM の hermes パーサーが
+# モデルが `<tool_call>` 開始タグを欠いた出力をすると、vLLM の hermes パーサーが
 # 拾えず tool_call の JSON が本文として流れる（50ターンに1回未満）。猶予窓の中で見つけて捨てる
 _TOOL_CALL_LEAK = re.compile(r'\{\s*"name"\s*:|</tool_call>')
 
@@ -63,7 +60,7 @@ class AnswerStreamer:
     """`on_chat_model_stream` から「最終応答の本文だけ」を取り出す。
 
     ツール呼び出しの生成では本文を1文字も流さないため、生成の先頭 `grace_chars` 字は
-    保留する。その間に tool_call が現れたらその生成は丸ごと破棄する（04編 §2.2）。
+    保留する。その間に tool_call が現れたらその生成は丸ごと破棄する。
     `reasoning_content` は `chunk.text` に含まれないため自然に無視され、
     `<think>…</think>` が本文に混ざる構成向けにタグ内も落とす。
     """
@@ -76,7 +73,7 @@ class AnswerStreamer:
     def withheld(self, run_id: str) -> str:
         """その生成で tool_call が現れたときに猶予窓から捨てた本文（流していない分）。取り出すと消える。
 
-        plan_day を呼んだ生成の前に書かれた事実の答えを残すため（設計書 2026-10-18 §4.2）。
+        plan_day を呼んだ生成の前に書かれた事実の答えを残すため。
         """
         return self._withheld.pop(run_id, "")
 

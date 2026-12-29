@@ -1,4 +1,4 @@
-"""計画71 第3周-B：聞き取り・組めない日の継続。"""
+"""聞き取り・組めない日の継続。"""
 from datetime import date, datetime
 
 import pytest

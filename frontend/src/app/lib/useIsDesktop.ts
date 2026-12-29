@@ -1,8 +1,4 @@
-// デスクトップ判定（AppShell と ChatScreen が共有。旧 AppShell 内 private フックを
-// 抽出した — ChatScreen の空状態レイアウト（縦中央 composer）も同じ閾値で分岐する
-// 必要が出たため）。
-// min-width:1024px を追従する。jsdom には matchMedia が無いので、その場合は
-// 常にモバイル扱い（desktop=false）に倒す（既存の単体テストはこの前提で動く）。
+// デスクトップ判定（min-width:1024px に追従）。jsdom には matchMedia が無いので常にモバイル扱い（desktop=false）
 import { useEffect, useState } from "react";
 
 export function useIsDesktop(): boolean {

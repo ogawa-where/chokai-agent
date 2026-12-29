@@ -1,4 +1,4 @@
-"""Pure, deterministic experience choices before asking for travel conditions."""
+"""移動の条件を聞く前に、体験の札（候補カード）を決定的に選ぶ。"""
 from __future__ import annotations
 
 import re
@@ -29,7 +29,7 @@ class ExperienceDecision:
     option_ids: list[str] = field(default_factory=list)
 
 
-# 鳥海山へ行く・登る・歩く意図は、地名を伏せる前の文で山の意図として読む（L2-JA-EXP-003）。「あたりで」「Mt. Chokai」だけは読まない
+# 鳥海山へ行く・登る・歩く意図は、地名を伏せる前の文で山の意図として読む。「あたりで」「Mt. Chokai」だけは読まない
 _GO_TO_CHOKAI = (r'鳥海山\s*へ|鳥海(?:山)?\s*(?:に|へ|を|まで)\s*(?:行|い[きくけこ]|登|のぼ|歩|あるき|あるく|向か)'
                  r'|\b(?:go(?:ing)? to|climb(?:ing)?|hik(?:e|ing)|walk(?:ing)? (?:up|on|in)|head(?:ing)? (?:to|up))\s+(?:mt\.?\s*|mount\s+)?chokai\b')
 
@@ -80,8 +80,7 @@ def _score_candidates(state: PlanState, data: PlanningData, ctx: PlanContext, ar
 
 
 def _season_out_tags(state: PlanState, liked: list[str], candidates: list[_Candidate], blocked: Counter[str]) -> list[str]:
-    # 季節外：その関心が主タグの体験が期間外で2件以上外れ、組める体験（主・副タグ）が1件以下（実機：滝が5件組めるのに
-    # 「多くが季節外」と出た。2026-10-24）
+    # 季節外：その関心が主タグの体験が期間外で 2 件以上外れ、組める体験（主・副タグ）が 1 件以下
     usable = Counter(tag for c in candidates for tag in {c[1].act.primary_tag, c[1].act.secondary_tag} if tag)
     return [tag for tag in liked if blocked[tag] >= 2 and usable[tag] <= 1
             and (tag != 'mountain'
@@ -104,13 +103,13 @@ def _interest_question(counts: Counter[str], data: PlanningData, lang: str, plac
 def _pick_cards(state: PlanState, data: PlanningData, candidates: list[_Candidate], liked: list[str]) -> list[_Candidate]:
     """札に出す体験を最大 3 つ：関心の主タグ→選んだ価値→関心の副タグ→点の順に埋める。"""
     picks = []
+
     def pick(pool, fill=False, also=()):
         pool = [c for c in pool if c not in picks]
         if pool:
             areas = {c[2] for c in picks}
             tags = {c[1].act.primary_tag for c in picks}
-            # 2つ選んだ人には、もう一方の価値も持つ体験を先に（札が1つの価値だけに寄ると、組んだ日にもう一方が入らない。
-            # 計画32 の被覆率の評価：両方の被覆が A 30% → C 37%）
+            # 2 つ選んだ人には、もう一方の価値も持つ体験を先に（札が 1 つの価値に寄ると、組んだ日にもう一方が入らない）
             pool.sort(key=lambda c: (c[2] in areas, c[1].act.primary_tag in tags if fill else False,
                                      -sum(data.value_tags.get(c[1].act.id, {}).get(v, 0) for v in also),
                                      -c[0], c[1].act.id))
@@ -196,11 +195,11 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
 
 
 def card_reason(act, state, ctx, lang="ja"):
-    """Quote one complete data sentence; only the selection context is templated."""
+    """データの 1 文をそのまま引用し、選んだ文脈だけ定型で添える。"""
     data = ctx.data
     line = (data.experience_lines.get(act.id, {}).get(lang)
             or (act.raw.get("summary") or {}).get(lang) or "").strip()
-    # Keep a complete sentence rather than truncating a fact or translating missing data.
+    # 事実を途中で切ったり欠けたデータを訳したりせず、完結した 1 文だけ残す
     content = re.split(r"(?<=。)|(?<=[.!?])\s+", line, maxsplit=1)[0].rstrip("。.!?")
     central = next((v for v in state.chosen_values
                     if data.value_tags.get(act.id, {}).get(v) == 2), None)
@@ -219,13 +218,13 @@ def card_reason(act, state, ctx, lang="ja"):
 
 
 def allowed(state, *, offer_options, first, added_tags, named, fact, warnings, hints):
-    """One gate shared by values-first intake and the original experience step."""
+    """価値先行の聞き取りと従来の体験の札の、共通の出し分け条件。"""
     return (offer_options and first and "experience" not in state.asked and not state.pinned
             and state.focus is None and not added_tags and not named and not fact and not warnings and not hints)
 
 
 def payload(state, before, now, weather, data, lang="ja", *, area=None, place_label=None):
-    """Pure card selection shared by chat and /plan; no weather fetch here."""
+    """チャットと /plan で共通の札の選択（天気の取得はしない）。"""
     if area is None:
         remaining = [a for a in (state.conditions.areas.value or data.areas) if a not in state.excluded_areas]
         area = remaining[0] if len(remaining) == 1 else None
@@ -241,7 +240,7 @@ def payload(state, before, now, weather, data, lang="ja", *, area=None, place_la
         state.asked.append("interest")
     ack = intake_cards.values_ack(before, state, data, lang)
     if ack:
-        # 確認の1文のあとで価値を繰り返さない（「景色と、のんびりを大事にしますね。景色とのんびりを…」。計画32 の実機）
+        # 確認の 1 文のあとで価値を繰り返さない
         text = decision.question.text
         if state.chosen_values:
             shorts = (" and " if lang == "en" else "と").join(
@@ -255,19 +254,19 @@ def payload(state, before, now, weather, data, lang="ja", *, area=None, place_la
 
 
 def more_option(lang="ja"):
-    """計画91：札の下の小さな1つのチップ。「他にないですか」と同じく、ほかの札をめくる。"""
+    """札の下に置く小さなチップ。押すとほかの札をめくる。"""
     return QuestionOption(label=t('option.more_experiences', lang), answer=t('answer.more_experiences', lang),
                           action=PlanAction(kind='chip', chip_id='experience_more'))
 
 
 def more_payload(shown, now, weather, data, lang="ja"):
-    """計画58：既出の札を除いてめくる。尽きたら直前の札を残す。"""
+    """既出の札を除いてめくる。尽きたら直前の札を残す。"""
     state = shown.plan_state.model_copy(deep=True)
     seen = {aid for h in state.history if h.kind == "experience" and h.target == "options"
             for aid in (h.change or "").split(",") if aid}
     shown_ids = [o.activity_id for o in shown.question.options if o.activity_id]
     if set(shown_ids) - seen:
-        # 代替の札や古い snapshot も、次にめくった後で戻ってこないよう記録する。計画58
+        # 代替の札や古い snapshot も、次にめくった後で戻ってこないよう記録する
         push_history(state, "experience", "options", None, ",".join(shown_ids))
     seen.update(shown_ids)
     remaining = [a for a in (state.conditions.areas.value or data.areas) if a not in state.excluded_areas]
@@ -289,7 +288,7 @@ def more_payload(shown, now, weather, data, lang="ja"):
 
 
 def unavailable(state, ctx, act, ev, lang="ja"):
-    """Offer nearby usable experiences once for a blocked focus."""
+    """選んだ体験が組めないとき、近い代わりの体験を 1 度だけ出す。"""
     if any(h.kind == "experience" and h.target == "unavailable" and h.reason == act.id for h in state.history):
         return None
     evaluator = assemble.Evaluator(ctx)

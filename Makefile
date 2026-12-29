@@ -4,7 +4,7 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-# PROD=1 で公開用の上書き（compose.prod.yaml）を重ねる。make up PROD=1 など（設計書 2026-10-18 配備 §4）
+# PROD=1 で公開用の上書き（compose.prod.yaml）を重ねる。make up PROD=1 など
 PROD ?=
 COMPOSE_FILES := -f compose.yaml $(if $(PROD),-f compose.prod.yaml,)
 COMPOSE := docker compose $(COMPOSE_FILES)
@@ -17,7 +17,7 @@ export HF_CACHE_DIR
 export DOCKER_UID := $(shell id -u)
 export DOCKER_GID := $(shell id -g)
 
-# ルート検索（OSRM。計画5）。前処理済みのグラフは data/osrm/（.gitignore 済み）に置き、compose がバインドする
+# ルート検索（OSRM）。前処理済みのグラフは data/osrm/（.gitignore 済み）に置き、compose がバインドする
 OSRM_IMAGE := ghcr.io/project-osrm/osrm-backend:v5.27.1
 OSRM_DIR := data/osrm
 OSRM_FOOT_DIR := $(OSRM_DIR)/foot
@@ -43,9 +43,9 @@ help: ## ターゲット一覧を表示する
 	@echo ""
 	@echo "  例: make up / make logs-backend / make eval RUN=v8"
 	@echo "  PROD=1 を付けると公開用の上書き（compose.prod.yaml）を重ねる（例: make up PROD=1）"
-	@echo "  手動起動（venv 直叩き）は docs/08_eval_report.md §7"
+	@echo "  手動起動（venv 直叩き）は docs/08_eval_report.md"
 
-# --- Docker 一括起動 -------------------------------------------------------
+# Docker 一括起動
 
 up: ## 全サービスを起動（ビルド込み・ヘルシーになるまで待つ）
 	@echo "==> ビルドと起動（初回は vLLM イメージ約9GB の取得あり）"
@@ -85,7 +85,7 @@ logs-backend: ## バックエンドのログを追う
 logs-frontend: ## フロントエンド（nginx）のログを追う
 	$(COMPOSE) logs -f --tail=100 frontend
 
-# --- 前提診断 --------------------------------------------------------------
+# 前提診断
 
 doctor: ## 起動に必要な前提を1つずつ診断する
 	@echo "==> 前提診断"
@@ -132,7 +132,7 @@ doctor: ## 起動に必要な前提を1つずつ診断する
 			'http://osrm-foot:5000/nearest/v1/foot/139.9,39.1' 2>/dev/null | grep -q '"code":"Ok"'; then echo "OK"; \
 		elif [ ! -f $(OSRM_FOOT_DIR)/tohoku-latest.osrm.mldgr ]; then echo "WARN 未構築（make osrm-build PROFILE=foot）"; \
 		else echo "WARN 未起動（docker compose up -d osrm-foot。ルートは任意機能）"; fi
-# PROD=1 のときだけ公開用の設定を診断する（設計書 2026-10-18 配備 §4）
+# PROD=1 のときだけ公開用の設定を診断する
 	@$(if $(PROD),\
 		printf '  %-52s ' "COOKIE_SECURE (backend の環境変数)"; \
 		if [ "$$($(COMPOSE) exec -T backend sh -c 'echo $$COOKIE_SECURE' 2>/dev/null | tr -d '\r')" = "true" ]; then echo "OK"; \
@@ -187,7 +187,7 @@ db-shell: ## postgres に psql で入る
 	@case "$(DB)" in ""|*[!a-zA-Z0-9_]*) echo "DB= は英数字と _ だけ"; exit 1;; esac
 	$(COMPOSE) exec postgres psql -U chokai -d chokai
 
-# --- テスト・評価（ホストの venv で実行する） -------------------------------
+# テスト・評価（ホストの venv で実行する）
 
 test: test-backend test-frontend ## backend pytest（fast）と frontend vitest を実行する
 
@@ -232,7 +232,7 @@ index: ## 検索インデックスを GPU で作り直す（ナレッジ更新�
 			&& echo "==> 再開完了" || echo "!! 再開の確認に失敗。make ps で状態を見る"; \
 		exit $$status
 
-# --- 開発用のホスト起動（docs/08_eval_report.md §7 相当） --------------------
+# 開発用のホスト起動
 
 dev-vllm: ## ホストの venv で vLLM を起動する（Docker を使わない）
 	VLLM_HOST_IP=127.0.0.1 VLLM_USE_FLASHINFER_SAMPLER=0 \
@@ -254,7 +254,7 @@ export-experiment: ## 実験の記録を CSV に書き出す（./export/<日時>
 	  $(if $(SINCE),--since $(SINCE),) $(if $(UNTIL),--until $(UNTIL),) $(if $(IDS),--ids $(IDS),) $(if $(WITH_NAMES),--with-names,) \
 	  && mkdir -p $$out && $(COMPOSE) cp backend:/tmp/export/. $$out && echo "書き出し: $$out"
 
-# --- DB のバックアップ・復元・初期化（計画9。設計書 2026-10-18 配備 §5）---------
+# DB のバックアップ・復元・初期化
 # 操作は postgres コンテナの中で行う。DB= で対象を変えられる（検証は DB=chokai_test）
 
 DB ?= chokai

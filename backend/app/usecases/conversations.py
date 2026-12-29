@@ -1,8 +1,8 @@
-"""会話そのものの取得・更新・削除と、/chat の取消の予約表（usecases層。設計書 field-experiment-design §4.3）。
+"""会話そのものの取得・更新・削除と、/chat の取消の予約表。
 
 自分の会話・snapshot を引く（他人のものは ConversationNotFound）、新しい会話・一覧・詳細・提案の一覧、題・ピン・復元・論理削除、
 そして /chat の取消（cancel_turn・cancel_client_turn）。ターンの準備は turn_prep、snapshot の保存は snapshot_store、
-/plan は plan_action にある（usecases/__init__.py の地図）。Web フレームワークは知らない。
+/plan は plan_action にある。
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from app.core.errors import ChokaiError
 from app.crud.repos import ConversationItemRow, ConversationRow, MessageRow, Repos, SnapshotRow, UserRow
 from app.usecases.i18n import t
 
-TITLE_MAX_CHARS = 30  # 会話の title は最初の発話の先頭30字（§4.3）
+TITLE_MAX_CHARS = 30  # 会話の title は最初の発話の先頭30字
 
 
 TITLE_SOURCE_MANUAL = "manual"  # 利用者が付けた題（自動の題で上書きしない）
@@ -39,9 +39,8 @@ class TurnAlreadySent(ChokaiError):
     """同じ client_turn_id の発話がもう保存されている（二重送信。routers は 409 turn_already_sent にする）。"""
 
 
-# ── 取消の予約表（/chat の取消。単一プロセス） ──
-# Single-process backend only: multiple workers need a shared cancellation store.
-# Pending IDs and completed-deletion tombstones both expire after ten minutes.
+# /chat の取消の予約表（単一プロセスのみ。複数ワーカーなら共有ストアが要る）
+# 予約中の ID と取消済みの記録は、どちらも10分で期限切れになる
 _CANCEL_TTL = 600
 
 
@@ -95,7 +94,7 @@ async def get_own_snapshot(repos: Repos, user: UserRow, conversation_id: int, sn
 
 
 async def create_conversation(repos: Repos, user: UserRow, title: str | None = None) -> ConversationRow:
-    """新しい会話（「新しい相談」）を作る。題を渡さなければ利用者の言語の「新しい相談」（§7）。"""
+    """新しい会話（「新しい相談」）を作る。題を渡さなければ利用者の言語の「新しい相談」。"""
     return await repos.create_conversation(user.id, title if title is not None else t("conv.new_title", user.lang))
 
 
@@ -124,7 +123,7 @@ async def drop_unanswered_turn(repos: Repos, user_id: int, conversation_id: int,
 
 
 async def cancel_turn(repos: Repos, user: UserRow, conversation_id: int, message_id: int) -> bool:
-    """Remove the final unanswered user message from an owned conversation."""
+    """自分の会話の、最後の答えのない利用者の発話を消す。"""
     conv = await get_own_conversation(repos, user, conversation_id)
     sent = next((m for m in await repos.list_messages(conv.id) if m.id == message_id), None)
     if sent is None:  # 会話に無い発話は特定できない。何も消せず、取消の記録も残さない（events を無制限に作らせない）
@@ -133,11 +132,11 @@ async def cancel_turn(repos: Repos, user: UserRow, conversation_id: int, message
 
 
 async def cancel_client_turn(repos: Repos, user: UserRow, client_turn_id: str) -> tuple[bool, bool]:
-    """Return (deleted, pending), scoped to the caller, including pre-insert stops."""
+    """(deleted, pending) を返す。呼び出した利用者の分だけで、発話の保存前に届いた取消も扱う。"""
     _expire_cancellations()
     if client_turn_id in _completed_cancellations.get(user.id, {}):
         return False, False
-    # Publish before the lookup awaits, so an insert completing during it sees the stop.
+    # 検索の await より前に予約を出し、その間に保存が終わった発話にも取消が見えるようにする
     _cancelled_turns.setdefault(user.id, {})[client_turn_id] = monotonic()
     msg = await repos.find_message_by_client_turn_id(user.id, client_turn_id)
     if msg is None:
@@ -189,7 +188,7 @@ async def delete_conversation(repos: Repos, user: UserRow, conversation_id: int,
     await _log_event(repos, user.id, conversation_id, 'conversation_deleted')
 
 
-CONVERSATION_LIST_LIMIT = 200  # 一覧の最大件数（ページ送りは作らない。docs/04 §1.3）
+CONVERSATION_LIST_LIMIT = 200  # 一覧の最大件数（ページ送りは作らない）
 
 
 async def list_conversation_items(repos: Repos, user: UserRow) -> list[ConversationItemRow]:

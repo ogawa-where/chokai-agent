@@ -132,7 +132,7 @@ async def settle_plan_turn(run: AgentRun) -> AsyncIterator[dict]:
     payload = turn.latest
     if payload is None:
         # plan_day が失敗した（プランが無い）。LLM の短いお詫びをそのまま流す
-        # 計画71 第5周：行程が表示されていて、直しの記録が無いのに「並べ直します」「入れました」のように変えたと
+        # 行程が表示されていて、直しの記録が無いのに「並べ直します」「入れました」のように変えたと
         # 言う文は流さない（何もしていない）
         if (llm_text and turn.plan_payload is not None and turn.plan_payload.status == 'ok'
                 and CLAIMS_CHANGE.search(llm_text)):
@@ -148,7 +148,7 @@ async def settle_plan_turn(run: AgentRun) -> AsyncIterator[dict]:
                                                   rewrite_llm if rewrite_llm is not None else llm, settings, turn.lang)
     elif answer_repair.keeps_fact_before_question(payload, run.tools_used, run.hold.text_before_plan):
         # 検索して答えを書いてから plan_day が日付・時刻を聞き返しただけ。答えを聞き返しの下に残す
-        # （根拠の無い定型文になったら付けない。設計書 2026-10-18 §4.2・S044）
+        # （根拠の無い定型文になったら付けない）
         fact = await answer_repair.fact_paragraph(run.hold.text_before_plan, run.tool_texts, turn.user_text, ctx.messages,
                                                   rewrite_llm if rewrite_llm is not None else llm, settings, turn.lang)
         if fact == t("answer.fact_not_grounded", turn.lang):
@@ -188,14 +188,14 @@ async def salvage_empty_answer(run: AgentRun) -> AsyncIterator[dict]:
 
 
 async def recheck_absence(run: AgentRun) -> AsyncIterator[dict]:
-    """「手元の資料では確認できませんでした」の裏取り（1ターン1回。fact_audit S005・E02）。"""
+    """「手元の資料では確認できませんでした」の裏取り（1ターン1回）。"""
     ctx = run.ctx
     turn, settings = ctx.turn, ctx.settings
     absence = (recheck.recheck_needed("".join(run.answer), turn.user_text, run.tool_texts, run.final_state, settings, run.inputs.hint)
                if not run.hold.plan_mode and "".join(run.answer).strip() else [])
     if not absence:
         return
-    # 「手元の資料では確認できませんでした」の裏取り（1ターン1回。fact_audit S005・E02）
+    # 「手元の資料では確認できませんでした」の裏取り（1ターン1回）
     t0 = time.monotonic()
     try:
         rc = recheck.run_recheck(turn.user_text, absence, run.tool_texts, settings, ctx.store, search_outputs=run.search_outputs)
@@ -218,7 +218,7 @@ async def recheck_absence(run: AgentRun) -> AsyncIterator[dict]:
         reply = await recheck.regenerate_with((run.final_state or {}).get("messages") or [], rc,
                                               ctx.llm, settings, run.inputs.plan_block, run.inputs.lang_block, absence)
         original = "".join(run.answer)
-        # 答え全体は書き直さない。「無い」と述べた文だけを差し替える（fact_audit_r2 §4）
+        # 答え全体は書き直さない。「無い」と述べた文だけを差し替える
         repaired = repair_absence(original, reply, "\n".join(rc.outputs), "\n".join(run.tool_texts)) \
             if reply else None
         if repaired and repaired.strip() != original.strip():
@@ -229,7 +229,7 @@ async def recheck_absence(run: AgentRun) -> AsyncIterator[dict]:
 
 
 async def check_answer(run: AgentRun, body: FinalBody) -> Staged:
-    """流し終えた本文を照合する（21編 §17）。空なら定型文、違反があれば直した本文を body の差し替えに置く。"""
+    """流し終えた本文を照合する。空なら定型文、違反があれば直した本文を body の差し替えに置く。"""
     ctx = run.ctx
     turn, settings, lang, hint = ctx.turn, ctx.settings, run.inputs.lang, run.inputs.hint
     answer = run.answer
@@ -241,7 +241,7 @@ async def check_answer(run: AgentRun, body: FinalBody) -> Staged:
         run.notes.fallback = True
         events.append(sse_event("token", TokenEvent(text=empty)))
     elif not run.hold.plan_mode and settings.answer_check_enabled:
-        # 21編 §17: 流し終えた本文を照合し、違反があれば差し替える
+        # 流し終えた本文を照合し、違反があれば差し替える
         streamed = "".join(answer)
         turn_sources = sources.turn_sources(run.tool_texts, turn.user_text, ctx.messages, settings)
         turn_sources.name_text = "\n".join(run.search_outputs)
@@ -283,12 +283,12 @@ async def check_answer(run: AgentRun, body: FinalBody) -> Staged:
 
 
 async def append_caveats(run: AgentRun, body: FinalBody) -> Staged:
-    """fact_audit 3章: 問いの場所・行為に合う安全上の注意（規則の文のまま、最大2件）を末尾に足す。"""
+    """問いの場所・行為に合う安全上の注意（規則の文のまま、最大2件）を末尾に足す。"""
     ctx = run.ctx
     turn, settings, lang = ctx.turn, ctx.settings, run.inputs.lang
     if not run.hold.plan_mode and not run.notes.fallback and settings.caveats_enabled and caveat_notes.caveats_apply(
             turn.user_text, run.tools_used, run.inputs.hint, run.tool_texts, settings):
-        # fact_audit 3章: 問いの場所・行為に合う安全上の注意（規則の文のまま、最大2件）を末尾に足す
+        # 問いの場所・行為に合う安全上の注意（規則の文のまま、最大2件）を末尾に足す
         current = body.text(run.answer)
         caveat_history = assistant_texts(ctx.previous_messages)
         block = (caveat_notes.caveat_block(turn.user_text, current, turn.now, settings, lang, history=caveat_history)
@@ -300,7 +300,7 @@ async def append_caveats(run: AgentRun, body: FinalBody) -> Staged:
 
 
 async def append_shown_activity_hint(run: AgentRun, body: FinalBody) -> Staged:
-    """計画71-C：名指しの追加依頼に限り、すでに行程にあることを伝える。"""
+    """名指しの追加依頼に限り、すでに行程にあることを伝える。"""
     ctx = run.ctx
     turn, settings, lang = ctx.turn, ctx.settings, run.inputs.lang
     if not run.hold.plan_mode and turn.plan_payload and turn.plan_payload.status == 'ok':
@@ -335,8 +335,8 @@ async def clean_final_text(run: AgentRun, body: FinalBody) -> Staged:
     """最終本文の言い回しを掃除し（英語・口癖・重複・保留の問い）、変わったら差し替えに置く。掃除前の本文は body.pre_cleanup に残す。"""
     ctx = run.ctx
     turn, lang, shown, plan_mode = ctx.turn, run.inputs.lang, ctx.shown, run.hold.plan_mode
-    # Grounding/repairs above must see the original Japanese names. This final
-    # replacement also reaches the router's saved message and plan narration.
+    # 上の照合・直しは元の日本語の名前を見る必要がある。この最後の置き換えは
+    # router が保存する本文とプランの説明文にも及ぶ
     current = body.text(run.answer)
     cleaned = dedupe_confirmation(answer_repair.dedupe_repeated_answer(strip_history_markers(clean_user_wording(clean_english_answer(current)), lang)))
     cleaned = preserve_answer_body(current, cleaned)
@@ -352,7 +352,7 @@ async def clean_final_text(run: AgentRun, body: FinalBody) -> Staged:
     cleaned = preserve_answer_body(cleaned, drop_repeated_confirmation(cleaned, assistant_texts(ctx.previous_messages)))
     cleaned = keep_first_question(cleaned, lang) if not plan_mode else cleaned
     if not plan_mode and not set(run.tools_used) & SEARCH_TOOL_NAMES:
-        # 計画54：直前の返事と同じ文（モデルが真似た口癖・同じ添え書き）を落とす。全部落ちるなら元のまま。
+        # 直前の返事と同じ文（モデルが真似た口癖・同じ添え書き）を落とす。全部落ちるなら元のまま。
         # 検索して答えたターンは落とさない（聞き直しで、前と同じ事実の文まで落ちて「確認できません」だけが残った）
         cleaned = preserve_answer_body(cleaned, drop_consecutive_repeats(cleaned, turn.prev_assistant) or cleaned)
     if not plan_mode and not ctx.talk and current.strip() and not has_answer_body(cleaned):
@@ -366,7 +366,7 @@ async def clean_final_text(run: AgentRun, body: FinalBody) -> Staged:
 
 
 async def rescue_dead_end(run: AgentRun, body: FinalBody) -> Staged:
-    """計画60追補：最終本文（掃除前）で行き止まり（聞き取りを約束しただけ等）なら、plan_day を呼んで聞き取りカードを出す。
+    """最終本文（掃除前）で行き止まり（聞き取りを約束しただけ等）なら、plan_day を呼んで聞き取りカードを出す。
 
     検索・雑談・安全応答と予算枯渇は除く。
     """
@@ -420,7 +420,7 @@ async def emit_final_events(run: AgentRun, body: FinalBody) -> AsyncIterator[dic
             highlights = compute_highlights("".join(run.answer), turn.user_text, lang=run.inputs.lang,
                 tool_texts=run.tool_texts, exclude_from=body.exclude_from,
                 plan_mode=run.hold.plan_mode, plan_payload=turn.latest if run.hold.plan_mode else None)
-    except Exception:  # Display metadata must never interrupt a reply.
+    except Exception:  # 表示用の付加情報で返事を止めない
         logger.exception("highlights: computation failed")
     logger.info("highlights: %d", len(highlights))
     state = run.final_state or {}

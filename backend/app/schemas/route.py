@@ -1,6 +1,6 @@
-"""ルート検索（OSRM）の入出力（設計書 §6.2・§6.3・§6.4）。
+"""ルート検索（OSRM）の入出力。
 
-移動時間は表示だけに使う。プランの枠の計算・判定・検査はこれを読まない（§6.1）。
+移動時間は表示だけに使う。プランの枠の計算・判定・検査はこれを読まない。
 schemas は依存の終点なので app.* を import しない（出発点の座標はここで定義する）。
 """
 from __future__ import annotations
@@ -14,14 +14,14 @@ from app.schemas.limits import INT64_MAX, Utf8Str
 
 
 class RouteLeg(BaseModel):
-    """1つの区間。no=0 は出発点、1以降はプランの体験の no（§6.4）。"""
+    """1つの区間。no=0 は出発点、1以降はプランの体験の no。"""
 
     from_no: int
     to_no: int
     geometry: dict  # GeoJSON LineString（OSRM の geometries=geojson をそのまま）
     distance_m: int
     duration_s: int
-    # 設計書 2026-10-20 §4：区間ラベルの移動手段。
+    # 区間ラベルの移動手段。
     profile: Literal["driving", "foot"] = "driving"
 
 
@@ -39,7 +39,7 @@ OriginMode = Literal["here", "tap", "station", "search", "chat", "question"]
 
 
 class RoutePayload(BaseModel):
-    """`POST /route` の応答。取れなかった区間は legs に入れず error に書く（§6.2）。"""
+    """`POST /route` の応答。取れなかった区間は legs に入れず error に書く。"""
 
     legs: list[RouteLeg]
     warnings: list[str] = Field(default_factory=list)
@@ -49,17 +49,17 @@ class RoutePayload(BaseModel):
 
 
 class RouteRequest(BaseModel):
-    """`POST /route` の要求。点は snapshot のプランからだけ取る（任意の点は受けない。§6.3）。"""
+    """`POST /route` の要求。点は snapshot のプランからだけ取る（任意の点は受けない）。"""
 
     model_config = ConfigDict(extra="forbid")
 
     conversation_id: int = Field(ge=1, le=INT64_MAX)
     snapshot_id: int = Field(ge=1, le=INT64_MAX)
-    # 設計書 2026-10-20 §4：省略した既存の要求は車・利用者の操作。
+    # 省略した既存の要求は車・利用者の操作。
     profile: Literal["driving", "foot"] = "driving"
     trigger: Literal["auto", "user"] = "user"
     origin: LatLon | None = None
-    # 出発点の選び方と候補の id（"station" のとき）。events に残すだけで道順には使わない（§6.3・§4.2）
+    # 出発点の選び方と候補の id（"station" のとき）。events に残すだけで道順には使わない
     destination: LatLon | None = None
     destination_mode: OriginMode | None = None
     destination_ref: Utf8Str | None = Field(default=None, max_length=64)
@@ -68,7 +68,7 @@ class RouteRequest(BaseModel):
 
 
 class RouteOriginItem(BaseModel):
-    """`GET /route/origins` の1件（§6.3「道の駅を選ぶ」）。先頭が既定（実験会場の道の駅おおうち「ぽぽろっこ」）。"""
+    """`GET /route/origins` の1件。先頭が既定（実験会場の道の駅おおうち「ぽぽろっこ」）。"""
 
     id: str
     label: str

@@ -1,6 +1,6 @@
 import type { Item } from "./ConditionList";
 import { PlaceSearch } from "./PlaceSearch";
-// 出発地・到着地を保存する小さなシート。条件の一覧の「出発・到着」の行から開く（計画89）。
+// 出発地・到着地を保存する小さなシート。条件の一覧の「出発・到着」の行から開く。
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { useLang } from "../lib/i18n";

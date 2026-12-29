@@ -1,10 +1,10 @@
-"""/chat の 1 ターンの前後：準備（会話・履歴・状態）と、プラン・答えの保存（usecases層。設計書 field-experiment-design §4.3）。
+"""/chat の 1 ターンの前後：準備（会話・履歴・状態）と、プラン・答えの保存。
 
 /chat は {conversation_id, message, client_turn_id?} を受ける。ここで会話の履歴を messages から読み、履歴の切り詰め
 （20往復／6,000字。HISTORY_MAX_TURNS・HISTORY_MAX_CHARS）と同じロールの結合をサーバ側で行う。状態は
 「最新 snapshot の state を土台に preferences を上書き」して作る（snapshot_store.current_state）。
 保存は stream_chat_turn・build_plan の外側で行い、表示中のプランは plan_payload として渡す
-（§4.3「今のプラン」の要約は保存済み snapshot の payload から作る）。Web フレームワークは知らない。
+（「今のプラン」の要約は保存済み snapshot の payload から作る）。Web フレームワークは知らない。
 """
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ from app.usecases.state_merge import split_state
 HISTORY_MAX_TURNS = 20
 
 
-# 全体レビュー A-I1: 日本語は最悪1字≒1 token と見積もり、履歴を6,000字に制限する。
+# 日本語は最悪1字≒1 token と見積もり、履歴を6,000字に制限する。
 # ツール結果は max(2,000, 9,500−履歴字数)。固定 system/tools 6,393 tokens と合わせて
 # 6,393 + max(6,000 + 3,500, 9,500) = 15,893、返信込みで極端な場合のみ約16kとなる。
 HISTORY_MAX_CHARS = 6_000
@@ -61,9 +61,9 @@ class TurnPrep:
     plan_state: PlanState | None
     user_message_id: int
     # 表示中のプラン＝最新 snapshot の payload（無ければ None）。「現在のプラン」の要約と変化の1行はこれから作る
-    # （§4.3：参加者が見たものと一致させる。plan_state は嗜好があれば snapshot が無くても None にならない）
+    # （参加者が見たものと一致させる。plan_state は嗜好があれば snapshot が無くても None にならない）
     plan_payload: PlanPayload | None = None
-    # コードが書く文（プラン・説明文）の言語＝利用者の users.lang（§7。LLM の答えは発話の言語のまま）
+    # コードが書く文（プラン・説明文）の言語＝利用者の users.lang（LLM の答えは発話の言語のまま）
     lang: str = "ja"
     question_message: str | None = None
     previous_plan: dict | None = None
@@ -108,7 +108,7 @@ def history_message(row: MessageRow, lang: str) -> ChatMessage:
             note = text
         short = re.sub(r'（プランを表示しました。[^）]*）|\(Plan displayed\.[^)]*\)', '', text or '').strip()
         if short and len(short) <= 240:
-            # 計画54：直しの短い返事（2〜3文）はそのまま残す。最初の1文だけだと、次のターンで同じ2文目を繰り返しても気づけない
+            # 直しの短い返事（2〜3文）はそのまま残す。最初の1文だけだと、次のターンで同じ2文目を繰り返しても気づけない
             note, first = None, short
             marker += (' ' if lang == 'en' else '') + first
         if note:
@@ -207,7 +207,7 @@ async def _drop_if_cancelled(repos: Repos, user: UserRow, conv: ConversationRow,
     """保存の前に取消が届いていれば（cancellation_requested）その発話を消して TurnCancelled。
 
     取消の予約（pending）だけでなく、取消済みの記録（tombstone）も見る：保存の直後に cancel が先に発話を見つけて
-    消し、予約を消費してしまう順序があり、それを見逃すとモデルを呼んで宙に浮いた assistant を保存する（再レビュー 2026-10-21）。
+    消し、予約を消費してしまう順序があり、それを見逃すとモデルを呼んで宙に浮いた assistant を保存する。
     発話の保存は取消の確認より前に確定させる（cancel_client_turn が見つけられるように。確認までを 1 つのトランザクションにまとめない）。
     """
     if client_turn_id is not None and cancellation_requested(user.id, client_turn_id):
@@ -230,7 +230,7 @@ async def _plan_state_for_turn(repos: Repos, user: UserRow, conv: ConversationRo
         try:
             plan_payload = PlanPayload.model_validate(snap.payload)
             # 保存した行は snapshot_id を持たない（save_snapshot が外す）。今の snapshot の id を入れて、
-            # 組み直さないターン（新しい相談の勧め）でもその id のまま流す（計画4 リベース R1）
+            # 組み直さないターン（新しい相談の勧め）でもその id のまま流す
             plan_payload.snapshot_id = snap.id
             plan_payload.proposal_no = snap.proposal_no
             plan_payload.comparison_proposals = await list_proposals(repos, user, conv.id)
@@ -253,7 +253,7 @@ async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None,
     """会話を用意して user message を保存し、usecase へ渡す履歴と状態を作る。
 
     conversation_id が無ければ会話を作る（title=text の先頭30字。発話そのものなので利用者の言語に訳さない）。
-    他人の会話なら ConversationNotFound。TurnPrep.lang は利用者の言語（§7。プランと説明文の言語）。
+    他人の会話なら ConversationNotFound。TurnPrep.lang は利用者の言語（プランと説明文の言語）。
     """
     if client_turn_id is not None and await repos.find_sent_turn(turn_scope(user), client_turn_id) is not None:
         raise TurnAlreadySent(client_turn_id)  # 保存も生成もしない
@@ -276,18 +276,15 @@ async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None,
                     base_preferences=split_state(plan_state or PlanState())[0])
 
 
-# ── /chat のプラン・答えの保存 ──
-
-
 async def record_plan(repos: Repos, prep: TurnPrep, payload: PlanPayload, trigger: str,
                       undo_of: int | None = None, action: PlanAction | None = None) -> SnapshotRow:
-    """組まれたプランを保存する：嗜好側は preferences へ、残りは新しい snapshot へ（§4.3）。events にも1件。"""
+    """組まれたプランを保存する：嗜好側は preferences へ、残りは新しい snapshot へ。events にも1件。"""
     return await save_snapshot(repos, prep.conversation.user_id, prep.conversation.id, payload, trigger,
                                 action, undo_of, base_preferences=prep.base_preferences)
 
 
 def same_plan(a: PlanPayload, b: PlanPayload) -> bool:
-    """2つの payload が同じプランか（日付・状態・枠の体験 id・会話側の state。設計書 field-experiment-design §5.3）。
+    """2つの payload が同じプランか（日付・状態・枠の体験 id・会話側の state）。
 
     別の日を言われて組み直さなかったターン（suggest_new_conversation）の plan イベントは、画面へ
     「新しい相談」を届けるために出すが、プランは変わっていないので snapshot を増やさない（/chat の router）。

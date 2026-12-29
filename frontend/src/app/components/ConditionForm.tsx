@@ -1,3 +1,4 @@
+// 条件の選び方のフォーム（日付・時刻・エリア・出発地など）。編集はシート内に留め、確定時だけ送る
 import { AreaMapSheet } from "./AreaMapSheet";
 import { AREA_IDS } from "../lib/areas";
 import { PlaceSearch } from "./PlaceSearch";
@@ -22,7 +23,7 @@ type Value = string | number | boolean | string[];
 function calendarDate(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
-// 設計書 2026-10-20 計画11：編集はシート内に留め、確定時だけ一度送る。
+// 編集はシート内に留め、確定時だけ一度送る。
 export function ConditionForm({
   kind,
   plan,
@@ -219,7 +220,7 @@ export function ConditionForm({
         <>
           <div className="flex flex-wrap gap-2">
             {/* サーバの候補（「来週」「11月中旬」のような期間の日。need_date のとき）があればそれを近道にし、
-                無ければ今日・明日・今度の土日（実機 2026-10-21：期間の候補が画面に出ていなかった）。 */}
+                無ければ今日・明日・今度の土日。 */}
             {plan.date_chips && plan.date_chips.length > 0
               ? plan.date_chips.map((c) => option("visit_date", c.date, c.label))
               : (["today", "tomorrow", "saturday", "sunday"] as const).map((key, i) => {

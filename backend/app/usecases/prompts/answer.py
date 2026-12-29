@@ -24,7 +24,7 @@ BUDGET_INSTRUCTION_EN = (
     "do not fill gaps with guesses. Do not mention internal search limits or budgets; start with the answer."
 )
 
-# 21編 §17: 照合に落ちた本文の書き直し（LLM 1回。温度0・短い出力枠）
+# 照合に落ちた本文の書き直し（LLM 1回。温度0・短い出力枠）
 REWRITE_INSTRUCTION = (
     "あなたは観光案内の回答の校正係です。下の「回答文」を、「指摘」の箇所だけ直して書き直してください。"
     "指摘の無い文と出典の表記はそのまま残す。新しい事実・数値・電話番号・施設名を足さない。"

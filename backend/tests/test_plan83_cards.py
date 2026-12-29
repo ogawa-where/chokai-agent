@@ -1,4 +1,4 @@
-"""計画83：答えの下のカード（天気・場所）。値は予報とナレッジから写すだけ。"""
+"""答えの下のカード（天気・場所）。値は予報とナレッジから写すだけ。"""
 import json
 from datetime import UTC, date, datetime, timezone
 
@@ -135,7 +135,7 @@ def test_jma_target_municipalities_cover_both_prefectures():
 
 
 def test_out_of_season_activity_gets_no_card():
-    """12月に7〜8月だけの海水浴場を「プランに入れる」付きのカードにしない（実 LLM 確認）。夏の日付なら出る。"""
+    """12月に7〜8月だけの海水浴場を「プランに入れる」付きのカードにしない。夏の日付なら出る。"""
     from datetime import date
 
     from app.catalog.activity_store import get_planning_data

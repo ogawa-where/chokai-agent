@@ -107,7 +107,7 @@ function Row({ p, m, i }: { p: MessageListProps; m: ChatMessage; i: number }) {
           {t("chat.budget")}
         </p>
       )}
-      {/* 計画83：答えの下のカード。プランが表示中（ok・最新の案）なら、入っていない体験に「プランに入れる」 */}
+      {/* 答えの下のカード。プランが表示中（ok・最新の案）なら、入っていない体験に「プランに入れる」 */}
       {m.role === "assistant" && i < messages.length && !!m.cards?.length && !(m.revealId ? !settledPlan.has(m.revealId) : m.replayThought && !settledRows.has(i)) && (
         <AnswerCards
           cards={m.cards}

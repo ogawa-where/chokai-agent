@@ -21,7 +21,7 @@ try:
 except ModuleNotFoundError as exc:
     if exc.name != 'app.usecases.planning.read.edit_request':
         raise
-    # 並行実装のエンジンがまだ無い場合にも、検索・新規プランは利用できる。
+    # エンジンが無くても、検索・新規プランは利用できる
     class PlanEditOp(BaseModel):
         op: Literal['fewer', 'more', 'remove', 'replace', 'add', 'move', 'set_start', 'set_end', 'set_lunch', 'extend_evening', 'keep_only']
         target: str | None = None

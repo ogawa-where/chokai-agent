@@ -1,9 +1,9 @@
-"""「元に戻す」をサーバの記録（snapshot）で動かす（docs/design/field-experiment-design.md §4.3）。
+"""「元に戻す」をサーバの記録（snapshot）で動かす。
 
 undo は PlanAction.kind="undo"。会話の snapshot 列の「1つ前」の state から組み直し、新しい snapshot
 （trigger="undo", undo_of=戻す前の最新）を書く。trigger="undo" の行は「1つ前」の数え上げで飛ばす
 （2回押すと2つ前）。DB は使わない（MemoryRepos）。build_plan は固定の現在時刻で、気象だけ差し替えられる
-本物の plan() に置き換える（入力の state をそのまま反映する）。
+本物の plan に置き換える（入力の state をそのまま反映する）。
 """
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ def client(repos):
 
 @pytest.fixture
 def weather(monkeypatch):
-    """build_plan を、固定の現在時刻・差し替えられる気象（既定は晴れ）で組む本物の plan() にする。"""
+    """build_plan を、固定の現在時刻・差し替えられる気象（既定は晴れ）で組む本物の plan にする。"""
     data = get_planning_data()
     box = {"w": fair(DAY)}
 
@@ -94,7 +94,7 @@ def _snaps(repos, conv_id):
     return run(repos.list_snapshots(conv_id))
 
 
-# --- chip → undo ------------------------------------------------------------------
+# chip → undo
 
 
 def test_undo_after_chip_restores_the_state_before_the_chip(client, repos, chat_plan):
@@ -118,13 +118,13 @@ def test_undo_after_chip_restores_the_state_before_the_chip(client, repos, chat_
     assert body["plan"]["change_note"] == "案1に戻しました"
     notes = [m.content for m in run(repos.list_messages(conv_id)) if m.meta.get("kind") == "plan_note"]
     assert notes[-1] == "（プランを更新しました：案1に戻しました）"
-    undo = [e for e in repos._events if e.kind != "activity_count"][-1]  # 計画33: ok ごとに activity_count
+    undo = [e for e in repos._events if e.kind != "activity_count"][-1]  # ok ごとに activity_count
     assert undo.kind == "undo"
     assert undo.data["undo_of"] == s2.id
 
 
 def test_chip_after_undo_applies_to_the_undone_state(client, repos, chat_plan):
-    """Review Focus 1：undo の後の chip は undo 後の状態に当たる（undo 前の state に戻らない）。"""
+    """undo の後の chip は undo 後の状態に当たる（undo 前の state に戻らない）。"""
     conv_id = chat_plan
     first = _snaps(repos, conv_id)[0].payload["plan_state"]
     water = _ok(client, conv_id, WATER)["plan"]["plan_state"]
@@ -148,12 +148,12 @@ def test_undo_twice_goes_two_steps_back(client, repos, chat_plan):
     u1 = _ok(client, conv_id, UNDO)
     assert u1["plan"]["plan_state"] == s2.payload["plan_state"]
     u2 = _ok(client, conv_id, UNDO)
-    # §21.16: undo restores the plan but retains asked questions to never re-ask.
+    # undo restores the plan but retains asked questions to never re-ask.
     expected = {**s1.payload["plan_state"], "asked": ["party", "has_car"]}
     assert u2["plan"]["plan_state"] == expected
     rows = _snaps(repos, conv_id)
     assert rows[-1].undo_of == u1["snapshot_id"]
-    # 保存される状態も同じ：asked だけは和集合（§21.16）
+    # 保存される状態も同じ：asked だけは和集合
     assert {**rows[-1].state, "asked": None} == {**s1.state, "asked": None}
     assert rows[-1].state["asked"] == ["party", "has_car"]
     # 最初より前には戻れない
@@ -161,7 +161,7 @@ def test_undo_twice_goes_two_steps_back(client, repos, chat_plan):
     assert len(_snaps(repos, conv_id)) == 5
 
 
-# --- 戻せないとき（Review Focus 2） ----------------------------------------------------
+# 戻せないとき
 
 
 def test_undo_on_the_first_snapshot_is_422_and_changes_nothing(client, repos, chat_plan):
@@ -192,7 +192,7 @@ def test_apply_action_rejects_undo():
                      current_area=None, current_slots={})
 
 
-# --- can_undo ----------------------------------------------------------------------
+# can_undo
 
 
 def test_can_undo_follows_the_history(client, repos, chat_plan):
@@ -215,7 +215,7 @@ def test_chat_plan_event_carries_can_undo(client, repos, chat_plan, monkeypatch,
     conv_id = chat_plan
     data = get_planning_data()
 
-    async def later_plan(messages, **kwargs):  # 2つ目は出発を10時にした別のプラン（同じプランの一巡は取り消しの1手にならない。fix11）
+    async def later_plan(messages, **kwargs):  # 2つ目は出発を10時にした別のプラン（同じプランの一巡は取り消しの1手にならない）
         payload = attach_dismissed(plan(state(DAY, start_time=600), NOW, weather["w"], data=data), data)
         yield {"event": "plan", "data": payload.model_dump(mode="json")}
         yield {"event": "token", "data": {"text": "はい"}}
@@ -229,7 +229,7 @@ def test_chat_plan_event_carries_can_undo(client, repos, chat_plan, monkeypatch,
     assert _snaps(repos, conv_id)[-1].payload["can_undo"] is True
 
 
-# --- 天気 ---------------------------------------------------------------------------
+# 天気
 
 
 def test_undo_notes_a_weather_update(client, repos, chat_plan, weather):
@@ -245,7 +245,7 @@ def test_previous_state_skips_undo_rows(repos):
     async def go():
         user = await repos.create_user("prev-state", "A", "ja")
         conv = await repos.create_conversation(user.id, "t")
-        # 行ごとに違うプラン（日付が違う）。同じプランの行は「変えていない一巡」として数えない（fix11）
+        # 行ごとに違うプラン（日付が違う）。同じプランの行は「変えていない一巡」として数えない
         da, db, dc = (PlanPayload(status="ok", plan_state=state(DAY + timedelta(days=n))).model_dump(mode="json") for n in range(3))
         a = await repos.add_snapshot(conv.id, da, {"tag": "a"}, None, "chat", None)
         assert await snapshot_store.previous_state(repos, conv.id) is None
@@ -261,7 +261,7 @@ def test_previous_state_skips_undo_rows(repos):
     run(go())
 
 
-# === 登録 API（§5.1 C、§4.3 二重登録） =================================================
+# 登録 API
 
 
 
@@ -316,7 +316,7 @@ def _shifted(p: PlanPayload, minutes: int = 60) -> PlanPayload:
 
 
 def test_content_hash_depends_on_the_activity_times(repos, chat_plan):
-    """計画3 I2（計画4 のリベースで対応）：同じ体験・同じ順でも、枠の時刻が違えば別の内容。"""
+    """同じ体験・同じ順でも、枠の時刻が違えば別の内容。"""
     p = _first_payload(repos, chat_plan)
     assert saved_plans.content_hash(p) != saved_plans.content_hash(_shifted(p))
     # 終了だけが違っても別の内容
@@ -352,7 +352,7 @@ def test_undo_back_to_same_content_is_duplicate(client, repos, chat_plan):
 
 
 def test_same_activities_in_another_order_is_a_different_plan(client, repos, chat_plan):
-    """Review Focus 5：同じ体験を別の順で並べたプランは別の内容（201）。"""
+    """同じ体験を別の順で並べたプランは別の内容（201）。"""
     conv_id = chat_plan
     first = _snaps(repos, conv_id)[0]
     assert _save(client, conv_id, first.id).status_code == 201
@@ -374,7 +374,7 @@ def test_same_activities_at_other_times_is_a_different_plan(client, repos, chat_
 
 
 def test_saved_payload_does_not_change_after_editing_the_plan(client, repos, chat_plan):
-    """Review Focus 3：登録後に chip で直しても、登録済みの内容は登録時のまま。"""
+    """登録後に chip で直しても、登録済みの内容は登録時のまま。"""
     conv_id = chat_plan
     first = _snaps(repos, conv_id)[0]
     saved_id = _save(client, conv_id, first.id).json()["id"]
@@ -387,7 +387,7 @@ def test_saved_payload_does_not_change_after_editing_the_plan(client, repos, cha
     assert body["id"] == saved_id
     assert body["title"].startswith("10/18（日） ")
     assert body["title"] == saved_plans.title_of(PlanPayload.model_validate(first.payload))
-    # 計画5 Task 4：マイプランから POST /route を呼ぶための2つ（§6.3 読み取り専用でも使える）
+    # マイプランから POST /route を呼ぶための2つ
     assert body["conversation_id"] == conv_id
     assert body["snapshot_id"] == first.id
     assert body["payload"]["slots"] == first.payload["slots"]
@@ -435,7 +435,7 @@ def test_save_and_delete_write_one_event_each(client, repos, chat_plan):
     first = _snaps(repos, conv_id)[0]
     n = len(repos._events)
     saved_id = _save(client, conv_id, first.id).json()["id"]
-    # 計画32：登録は体験価値の観測（value_observed, source save）も書く。登録の行は1件だけ
+    # 登録は体験価値の観測（value_observed, source save）も書く。登録の行は1件だけ
     values = [e for e in repos._events[n:] if e.kind == "value_observed"]
     assert all(e.data["source"] == "save" for e in values)
     kinds = [e.kind for e in repos._events[n:] if e.kind != "value_observed"]

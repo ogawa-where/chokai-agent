@@ -1,7 +1,7 @@
-"""1日プランの状態・操作・応答（docs/21_stage2_design.md §3.3・§6.1・§7.2）。
+"""1日プランの状態・操作・応答。
 
 依存の終点。全層から参照可、この層は何も import しない（R11）。
-サーバは状態を持たない。PlanState はクライアントが持ち、毎回送る（21編 §1.2）。
+サーバは状態を持たない。PlanState はクライアントが持ち、毎回送る。
 """
 from __future__ import annotations
 
@@ -26,10 +26,6 @@ InterestTag = Literal[
 SlotName = Literal["morning", "lunch", "afternoon"]
 DismissReason = Literal["not_interested", "too_hard", "visited", "none", "booking"]
 Level = Literal["stop", "caution", "check"]
-
-# ---------------------------------------------------------------------------
-# 状態（§6.1）
-# ---------------------------------------------------------------------------
 
 
 class DateCond(BaseModel):
@@ -58,7 +54,7 @@ class EffortCond(BaseModel):
 
 
 class TimeCond(BaseModel):
-    """時刻（0時からの分）。None は既定（出発 9:00・終了 17:00 と日の入りの早い方）。設計書 field-experiment-design §5.2。"""
+    """時刻（0時からの分）。None は既定（出発 9:00・終了 17:00 と日の入りの早い方）。"""
 
     value: int | None = Field(default=None, ge=0, le=24 * 60)
     status: CondStatus = "default"
@@ -70,7 +66,7 @@ class AreasCond(BaseModel):
 
 
 class Conditions(BaseModel):
-    """条件（判定＝ふるい分けに使う）。既定値は §6.2。"""
+    """条件（判定＝ふるい分けに使う）。"""
 
     areas: AreasCond = Field(default_factory=AreasCond, exclude_if=lambda v: not v.value)
     visit_date: DateCond = Field(default_factory=DateCond)
@@ -86,14 +82,14 @@ class Conditions(BaseModel):
 
 
 class Interest(BaseModel):
-    """関心1つの嗜好（並べ替えにだけ使う）。初期値は mean=0, n=0（§6.3）。"""
+    """関心1つの嗜好（並べ替えにだけ使う）。初期値は mean=0, n=0。"""
 
     mean: float = Field(default=0.0, ge=-1.0, le=2.0)
     n: float = Field(default=0.0, ge=0.0)
     status: CondStatus = "unknown"
     avoid: bool = False
     evidence: str | None = Field(default=None, max_length=40)
-    # 登録（オンボーディング）で利用者が選んだ関心。会話で言っていなくても「お好きと伺った」と言ってよい（計画71 第5周）
+    # 登録（オンボーディング）で利用者が選んだ関心。会話で言っていなくても「お好きと伺った」と言ってよい
     registered: bool = Field(default=False, exclude_if=lambda value: not value)
 
 
@@ -112,16 +108,16 @@ class HistoryEntry(BaseModel):
 
 
 class DayShape(BaseModel):
-    # 計画59：移動・時刻だけの組み直しで残す体験。出力前に外す一時の印。
+    # 移動・時刻だけの組み直しで残す体験。出力前に外す一時の印。
     keep_only: list[str] | None = Field(default=None, exclude_if=lambda v: v is None)
-    # 計画52：表示中の地域を保ち、隣接地域の既存の立ち寄りも残す。
+    # 表示中の地域を保ち、隣接地域の既存の立ち寄りも残す。
     edit_area: str | None = None
     # 所要時間の範囲がある体験を、確認済みの最短版で組む。
     short_activities: list[str] = Field(default_factory=list, max_length=4, exclude_if=lambda v: not v)
     # 追加した体験が複数の地域にまたがる行程（直しの組み直しだけが組める）。状態から組み直すとき（取り消し・チップ）も、
     # その体験を地域をまたいで探す。組み直しのたびに、行程から求め直す。
     cross_area: bool = Field(default=False, exclude_if=lambda v: not v)
-    # 計画52：組み直し用の include と、本人が選んだ体験を区別する。
+    # 組み直し用の include と、本人が選んだ体験を区別する。
     edit_protected: list[str] | None = None
     # 必ず含める体験と時間帯（最大4件）。固定と同じく成立する組だけを採る。
     include: dict[str, Literal["any", "morning", "afternoon", "evening"]] = Field(default_factory=dict, max_length=4)
@@ -136,9 +132,9 @@ class DayShape(BaseModel):
     lunch_position: Literal["between", "morning", "afternoon"] | None = None
     lunch_near: str | None = None
     lunch_spot: str | None = None
-    # 計画52：昼食の依頼時だけ探索する寄り道の追加分。
+    # 昼食の依頼時だけ探索する寄り道の追加分。
     lunch_packed: bool = False
-    # 計画71 第2周：「お昼いらない」。お昼の枠を置かない。
+    # 「お昼いらない」。お昼の枠を置かない。
     lunch_skip: bool = False
     lunch_search_extra: int = Field(default=0, ge=0, le=30)
 
@@ -154,7 +150,7 @@ class Origin(BaseModel):
 
     @model_validator(mode="after")
     def private_coordinates(self) -> Self:
-        # OSM landmarks are public points; retain their exact coordinates for routing.
+        # OSM の目印は公開の地点なので、ルート検索のために正確な座標を残す
         if self.kind != "station" and not (self.ref or "").startswith("osm:"):
             self.lat, self.lon = round(self.lat, 2), round(self.lon, 2)
         return self
@@ -176,7 +172,7 @@ class PlanState(BaseModel):
     day: DayShape = Field(default_factory=DayShape)
     intake: bool = False
     version: int = 1
-    # 計画67：明示された子どもの人数。大人の人数には転用しない。
+    # 明示された子どもの人数。大人の人数には転用しない。
     child_count: int | None = Field(default=None, ge=0, le=50)
     conditions: Conditions = Field(default_factory=Conditions)
     interests: dict[InterestTag, Interest] = Field(default_factory=dict)
@@ -202,25 +198,20 @@ class PlanState(BaseModel):
     )
     prompted_time: bool = Field(default=False, description="出発時刻を聞いたか（会話で1回だけ。§5.2）")
     asked: list[str] = Field(default_factory=list)
-    # 計画41：状況に合わせた問いの答え（None は聞いていない＝今までどおり）
+    # 状況に合わせた問いの答え（None は聞いていない＝今までどおり）
     peak_first: bool | None = Field(default=None, description="見ごろの体験を優先する（問い peak の答え）")
     avoid_previous: bool | None = Field(default=None, description="前の会話のプランの体験を避ける（問い repeat の答え）")
     previous_activities: list[str] = Field(default_factory=list, max_length=12,
                                            description="前の会話の最後のプランにあった体験（会話の始めに入れる）")
-    # 計画41：会話をまたいで覚える状況の答え（preferences。次の会話では確かめの問いになる）
+    # 会話をまたいで覚える状況の答え（preferences。次の会話では確かめの問いになる）
     learned: dict[str, bool] = Field(default_factory=dict)
     weather_sig: str | None = Field(default=None, description="前回の計画に使った気象の要約（変化の1行用）")
-    # 計画52：直しの構造化記録。
+    # 直しの構造化記録。
     edits: list[dict] = Field(default_factory=list)
     history: list[HistoryEntry] = Field(default_factory=list, max_length=40)
 
 
-# ---------------------------------------------------------------------------
-# 操作（§7.2）
-# ---------------------------------------------------------------------------
-
-
-# 設計書 2026-10-20 計画11：シートの複数条件を1回の操作にまとめる。
+# シートの複数条件を1回の操作にまとめる。
 class ConditionItem(BaseModel):
     key: str = Field(max_length=40)
     value: Annotated[str, Field(max_length=200)] | int | bool | list[str]
@@ -283,7 +274,7 @@ class QuestionOption(BaseModel):
     action: PlanAction
     activity_id: str | None = None
     detail: str | None = None
-    reason: str | None = Field(default=None, exclude_if=lambda v: v is None)  # 札の「なぜこの提案か」の1文（2026-11-08）
+    reason: str | None = Field(default=None, exclude_if=lambda v: v is None)  # 札の「なぜこの提案か」の1文
     area: str | None = None
     duration: str | None = None
 
@@ -295,14 +286,14 @@ class Question(BaseModel):
     options: list[QuestionOption]
     free_text: bool = True
     max_choices: int | None = None
-    # 計画41：コードが作った問いの候補のうち、この問いがどれか（None は計画40 までの問い）
+    # コードが作った問いの候補のうち、この問いがどれか（None は候補を持たない問い）
     candidate_id: str | None = None
-    # 計画41：問いの前の文（相づち・案内・予報の1言）。問いの文を書き直すとき lead＋新しい問いにする
+    # 問いの前の文（相づち・案内・予報の1言）。問いの文を書き直すとき lead＋新しい問いにする
     lead: str = ""
 
 
 class QuestionCandidate(BaseModel):
-    """計画41：最初のプランの前に、コードが作る問いの候補（情報の価値で答えがプランを変えるものだけ）。
+    """最初のプランの前に、コードが作る問いの候補（情報の価値で答えがプランを変えるものだけ）。
 
     事実は why・facts・text にあるものだけ（すべてデータと状態から）。エージェント（LLM）は候補から1つを選び、
     facts をすべて含む自然な問いの文を書く。検証に落ちたら text（コードの文）を使う。"""
@@ -320,7 +311,7 @@ class QuestionCandidate(BaseModel):
 
 
 class PlanRequest(BaseModel):
-    """POST /plan（設計書 field-experiment-design §4.3）。状態はサーバが会話の最新 snapshot と嗜好から合成する。"""
+    """POST /plan。状態はサーバが会話の最新 snapshot と嗜好から合成する。"""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -330,18 +321,13 @@ class PlanRequest(BaseModel):
     action: PlanAction | None = None
 
 
-# ---------------------------------------------------------------------------
-# 応答（§3.3）
-# ---------------------------------------------------------------------------
-
-
 class Link(BaseModel):
     label: str
     url: str
 
 
 class Notice(BaseModel):
-    """定型文（gate_rules.json の text をそのまま）。LLM は言い換えない（§4.2）。"""
+    """定型文（gate_rules.json の text をそのまま）。LLM は言い換えない。"""
 
     rule_id: str
     level: Level
@@ -594,7 +580,7 @@ class PlanPayload(BaseModel):
     )
     plan_state: PlanState
     question: Question | None = None
-    # 計画41：この問いを選んだ候補の一覧（エージェントが選び直し・言い直すための材料。画面は使わない）
+    # この問いを選んだ候補の一覧（エージェントが選び直し・言い直すための材料。画面は使わない）
     question_candidates: list[QuestionCandidate] = Field(default_factory=list)
     proposal_no: int = Field(default=1, ge=1)
     proposal_note: str = ""
@@ -607,11 +593,11 @@ class PlanPayload(BaseModel):
     )
     @model_validator(mode="after")
     def visit_numbers(self) -> "PlanPayload":
-        # Also repairs snapshots created before lunch shared the visit sequence.
+        # 昼食が訪問順に含まれる前に作った snapshot も、ここで補う
         self.slots = number_stays(self.slots)
         return self
 
-    # 表示中のプランと別の日を言われた（組み直していない）。画面に「新しい相談を始める」を出す（§5.3）
+    # 表示中のプランと別の日を言われた（組み直していない）。画面に「新しい相談を始める」を出す
     suggest_new_conversation: bool = False
 
 
@@ -620,7 +606,7 @@ class PlanTraceRow(BaseModel):
 
 
 class Highlight(BaseModel):
-    # Keep schemas independent (R11); same wire format as chat.Highlight.
+    # schemas は互いに依存させない（R11）。形は chat.Highlight と同じ
     start: int
     end: int
     kind: Literal["answer", "fact", "plan"]

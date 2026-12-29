@@ -1,4 +1,4 @@
-"""対話試験 2026-10-19（L2-EN-DATE-003）：初回ルーティングの純粋テスト。"""
+"""初回ルーティングの純粋テスト。"""
 import pytest
 from langchain_openai import ChatOpenAI
 

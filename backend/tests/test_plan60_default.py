@@ -1,4 +1,4 @@
-"""計画60：曖昧な相談はアプリの文脈で日帰りの聞き取りへ。"""
+"""曖昧な相談はアプリの文脈で日帰りの聞き取りへ。"""
 import pytest
 
 from app.usecases.conversation_memory import drop_scope_intake

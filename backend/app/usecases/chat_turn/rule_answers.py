@@ -148,7 +148,7 @@ async def answer_direct_question(ctx: TurnContext) -> AsyncIterator[dict]:
 
 
 def strip_leading_filler(ctx: TurnContext) -> None:
-    """計画71 第2周：先頭の相づち（「ふーん。お昼はどこ？」）は前置きにせず、続く問いを読む。"""
+    """先頭の相づち（「ふーん。お昼はどこ？」）は前置きにせず、続く問いを読む。"""
     stripped = strip_filler(ctx.turn.user_text)
     if stripped != ctx.turn.user_text:
         ctx.set_user_text(stripped)

@@ -1,4 +1,4 @@
-"""計画42 速さの測定：生きている backend（/chat SSE、nginx 経由）に新しい会話で質問を送り、最初の文字と全体の時間を測る。
+"""速さの測定：生きている backend（/chat SSE、nginx 経由）に新しい会話で質問を送り、最初の文字と全体の時間を測る。
 
     backend/.venv/bin/python eval/latency_live.py http://127.0.0.1:5173 <ラベル> 2
 """

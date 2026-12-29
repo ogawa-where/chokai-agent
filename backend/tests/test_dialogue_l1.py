@@ -1,4 +1,4 @@
-"""対話試験設計書 §3.1・§5.1 の JSONL 駆動 L1。外部 LLM/HTTP は使わない。"""
+"""対話試験の JSONL 駆動 L1。外部 LLM/HTTP は使わない"""
 from __future__ import annotations
 
 import asyncio
@@ -27,7 +27,7 @@ from tests.chat_fakes import ScriptedChatModel, collect, store
 
 
 def load_cases():
-    """ケース未到着でも seed は収集する。空のファイルも許容（§3.1）。"""
+    """ケース未到着でも seed は収集する。空のファイルも許容"""
     cases = []
     for filename in (('l1_cases.jsonl',) if (ROOT / 'eval/dialogue/l1_cases.jsonl').exists() else ('l1_seed.jsonl',)):
         path = ROOT / 'eval/dialogue' / filename
@@ -90,7 +90,7 @@ def match(actual, expected):
 @pytest.mark.parametrize('case', CASES or [pytest.param(None, marks=pytest.mark.skip(reason='L1 ケース未到着'))],
                          ids=[c['kind'] + ':' + c['id'] for c in CASES] or ['no-cases'])
 def test_dialogue_l1(case, store):
-    """全失敗に id と仕様上の why を添える（§5.2）。"""
+    """全失敗に id と仕様上の why を添える"""
     try:
         _run_case(case, store)
     except Exception as exc:  # noqa: BLE001 - 失敗に case の id と why を添えて pytest.fail にする
@@ -217,7 +217,7 @@ def _run_case(case, store):
                                  plan_state=st, plan_payload=turn.plan_payload))
     from eval.dialogue_runner import normalize
     record = normalize(200, events, turn.plan_payload.model_dump(mode='json') if turn.plan_payload else None)
-    # 21編 §21.4：done にツール名は無い。開始イベントをすべて記録する。
+    # done にツール名は無い。開始イベントをすべて記録する
     record['tools'] = started_tools(events)
     predicates = {}
     for key, value in expected.items():
@@ -239,12 +239,12 @@ def _run_case(case, store):
 
 
 def started_tools(events):
-    """21編 §21.4：同じターンで開始した計画・検索ツールを順に保持する。"""
+    """done に載せるのでなく、同じターンで開始した計画・検索ツールを順に保持する"""
     return [e['data']['tool'] for e in events if e['event'] == 'tool_start']
 
 
 def test_plan_and_search_tool_names_are_collected():
-    """21編 §21.4：done に名前がなくても、後続の検索を取り落とさない（pure test）。"""
+    """done に名前がなくても、後続の検索を取り落とさない（pure test）"""
     events = [
         {'event': 'tool_start', 'data': {'tool': 'plan_day'}},
         {'event': 'tool_start', 'data': {'tool': 'search_knowledge'}},

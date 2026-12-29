@@ -1,4 +1,4 @@
-"""会話を削除したあとのマイプランと、読めない snapshot を含むマイプラン（監査 B1・B2）。MemoryRepos だけ。"""
+"""会話を削除したあとのマイプランと、読めない snapshot を含むマイプラン。MemoryRepos だけ。"""
 from datetime import UTC, date, datetime
 
 import httpx

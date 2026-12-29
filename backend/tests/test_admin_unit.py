@@ -30,7 +30,7 @@ async def test_admin_registration_promotion_and_session(configured, caplog):
     user, token = await accounts.register(repos, "Haruka", "ja", NOW, configured.admin_passphrase)
     assert user.role == "admin"
     session = await repos.get_session(token)
-    assert session.is_admin and accounts.session_is_admin(user, session)  # 合言葉を確かめて登録したので、最初から管理者（B3）
+    assert session.is_admin and accounts.session_is_admin(user, session)  # 合言葉を確かめて登録したので、最初から管理者
     other = await repos.create_user("second admin", "Second Admin", "en")
     await accounts.initialize_admins(repos)
     assert (await repos.get_user(other.id)).role == "admin"
@@ -68,7 +68,7 @@ def test_limiter_ip_name_expiry_and_success():
     for _ in range(5):
         assert not limiter.blocked("ip1", "name1")
         limiter.fail("ip1", "name1")
-    # 同じ接続元は、別の名前でも止まる。別の接続元は、その名前を 5 回失敗しただけでは止められない（監査 B8 a）
+    # 同じ接続元は、別の名前でも止まる。別の接続元は、その名前を 5 回失敗しただけでは止められない
     assert limiter.blocked("ip1", "name2")
     assert not limiter.blocked("ip2", "name1")
     assert not limiter.blocked("ip2", "name2")
@@ -237,7 +237,7 @@ def test_all_llm_builders_use_active_profile(configured, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_admin_name_needs_the_passphrase_to_register(configured):
-    """先に登録しただけの人が管理者名を取れない（監査 B8 b）。合言葉があれば登録でき、管理者になる。"""
+    """先に登録しただけの人が管理者名を取れない。合言葉があれば登録でき、管理者になる"""
     repos = MemoryRepos()
     for password, code in [(None, "password_required"), ("", "password_required"), ("違う", "password_wrong")]:
         with pytest.raises(accounts.LoginFailure) as caught:

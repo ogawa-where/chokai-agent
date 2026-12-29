@@ -1,4 +1,4 @@
-"""Round 6: paraphrases must reach grounded answers and actual plan edits."""
+"""Paraphrases must reach grounded answers and actual plan edits."""
 import asyncio
 from datetime import date, datetime
 

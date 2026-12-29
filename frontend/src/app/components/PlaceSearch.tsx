@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from "react";
 import { useLang } from "../lib/i18n";
 import { searchPlaces, type Place } from "../lib/route";
 
-// A typed query never becomes a condition: only a selected search result does.
+// 入力した文字列は条件にならない。条件になるのは選んだ検索結果だけ
 export function PlaceSearch({
   onSelect,
   disabled = false,

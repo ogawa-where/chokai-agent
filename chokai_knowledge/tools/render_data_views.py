@@ -1,4 +1,4 @@
-"""data/ のマスタから、Markdown 中の「データ表示ブロック」を生成する（HANDOVER T4）。
+"""data/ のマスタから、Markdown 中の「データ表示ブロック」を生成する。
 
 値の正本は data/*.json。Markdown には次のマーカーで囲んだ自動生成ブロックだけを置き、手で編集しない。
 
@@ -69,7 +69,7 @@ def contacts() -> dict[str, dict]:
 def contact_name(cid: str) -> str:
     """読み手向けの窓口名と電話番号（例：「にかほ市 中島台管理棟（090-8202-2787）」）。
 
-    本文には内部の連絡先 ID（CNT-…）を出さない（事実監査 fact_audit_r2 S023：答えが ID を写して電話番号を出さなかった）。
+    本文には内部の連絡先 ID（CNT-…）を出さない（答えが ID を写して電話番号を出さなかったため）。
     """
     c = contacts()[cid]
     label = re.sub(r"（[^（）]*）", "", c["label"]).strip()

@@ -1,4 +1,4 @@
-"""計画57：シートの組み直しを会話にも残す。"""
+"""シートの組み直しを会話にも残す。"""
 import asyncio
 import json
 import re
@@ -236,7 +236,7 @@ def test_origin_and_return(api):
 
 
 def test_single_origin_action_records_request(api):
-    """計画59：地図・現在地からの出発地の変更も会話に残す。"""
+    """地図・現在地からの出発地の変更も会話に残す。"""
     client, repos, cid = api
     initial(api)
     before = len(asyncio.run(repos.list_messages(cid)))
@@ -274,7 +274,7 @@ def test_three_conditions_and_mixed_interest():
     ('Activity level: Normal', 'normal'),
 ])
 def test_named_effort_in_text_sets_effort(text, expected):
-    """計画57：画面の体力の値を名指しした文は、LLM が体力を渡さなくても当てる。"""
+    """画面の体力の値を名指しした文は、LLM が体力を渡さなくても当てる。"""
     from app.catalog.activity_store import get_planning_data
     from app.usecases.planning.apply.apply_args import apply_args
     from app.usecases.planning.core.turn_args import PlanDayArgs
@@ -304,7 +304,7 @@ def test_no_named_effort(text):
     ('ja', '温泉・ひと休みを多めにしました（プランは変わりませんでした）', '好みとして覚えました。', '好みとして覚えました。'),
 ])
 def test_typed_condition_change_says_why_kept(lang, note, text, expected):
-    """計画57：文で条件を変えて体験が同じだったときも、そのままにした理由を言う。"""
+    """文で条件を変えて体験が同じだったときも、そのままにした理由を言う。"""
     from types import SimpleNamespace
 
     from app.schemas.plan import PlanPayload

@@ -1,4 +1,4 @@
-"""通し確認のあとの粗（clean/fix10）。1: 表示中のプランがあるあいだ、聞き返しでプランを消さない。"""
+"""通し確認のあとの粗の回帰：表示中のプランがあるあいだ、聞き返しでプランを消さない"""
 from datetime import date, datetime
 
 import pytest
@@ -23,7 +23,7 @@ def assert_kept(asked, shown):
     assert asked.plan_state.conditions.visit_date.value == shown.plan_state.conditions.visit_date.value
 
 
-# ---- 1: 幅のある期間・出発時刻・今日の時間切れ・閉じた出発地の聞き返し ----
+# 幅のある期間・出発時刻・今日の時間切れ・閉じた出発地の聞き返し
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('text,lang', [('1月中旬にしたい', 'ja'), ('来月にして', 'ja'), ('再来月にして', 'ja'), ('Make it mid January', 'en'), ('Next month please', 'en')])
@@ -105,7 +105,7 @@ async def test_a_closed_origin_keeps_the_shown_plan_and_asks_for_another(text, l
     assert out.plan_state.origin == shown.plan_state.origin
 
 
-# ---- 2: 直前の変更の取り消しをチャットにつなぐ ----
+# 直前の変更の取り消しをチャットにつなぐ
 
 UNDO_TEXTS = ['さっきの変更を取り消して', '今のをやめて、前に戻して', '1つ前に戻して', '一つ前に戻して', 'undo', 'Undo that', 'go back to the previous plan', 'Go back one step',
               '直前の変更を取り消したい', '前のプランに戻して', '前の案に戻したい', 'さっきの案に戻して', 'Take me back to the previous proposal', 'cancel that change']
@@ -229,7 +229,7 @@ async def test_the_router_turns_the_undo_into_a_plan_event_and_a_sentence(monkey
     assert [e['event'] for e in again] == ['token'] and again[0]['data']['text'] == '取り消せる変更がありません。'
 
 
-# ---- 3: 相づちのあとに頼みが続く発話は、頼みをふつうに読む ----
+# 相づちのあとに頼みが続く発話は、頼みをふつうに読む
 
 @pytest.mark.parametrize('text,rest', [
     ('楽しそう、お昼は軽くして', 'お昼は軽くして'), ('いいですね、出発を10時にして', '出発を10時にして'), ('ありがとう！丸池様を外して', '丸池様を外して'),
@@ -260,7 +260,7 @@ async def test_a_request_after_a_reaction_is_not_answered_as_small_talk(text, la
     assert turn.user_text == {'ja': {'楽しそう、お昼は軽くして': 'お昼は軽くして', 'いいですね、出発を10時にして': '出発を10時にして'}.get(text), 'en': 'skip lunch'}[lang]
 
 
-# ---- 4: 日付の聞き返しは、新しい案のカードにしない ----
+# 日付の聞き返しは、新しい案のカードにしない
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('text', ['12月5日にして', '1月中旬にしたい'])
@@ -281,7 +281,7 @@ async def test_a_date_question_leaves_no_new_plan_card_in_the_saved_reply(text):
     assert 'plan_payload' not in msg.meta
 
 
-# ---- 5: プランそのものの時刻の質問は、直前の話題に引きずられず、プランの値で答える ----
+# プランそのものの時刻の質問は、直前の話題に引きずられず、プランの値で答える
 
 PLAN_TIME_ASKS = [('何時に帰れる？', 'ja'), ('何時に帰れますか', 'ja'), ('帰りは何時？', 'ja'), ('帰着は何時ですか', 'ja'),
                   ('何時に出発？', 'ja'), ('何時に出る？', 'ja'), ('出発時刻は？', 'ja'),
@@ -314,7 +314,7 @@ async def test_other_time_questions_are_not_taken_by_the_plan_time_answer(text):
     assert plan_time_answer(shown, text, 'ja') is None
 
 
-# ---- 6: 理由の句は、どれも文として終わる（展開したカード・why の答えに句がそのまま出る） ----
+# 理由の句は、どれも文として終わる（展開したカード・why の答えに句がそのまま出る）
 
 def test_every_reason_clause_ends_as_a_sentence():
     import re

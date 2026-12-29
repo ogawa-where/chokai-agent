@@ -205,7 +205,7 @@ def test_minimal_ack_by_kind_and_whole_reply_repeat():
 
 
 def test_dedupe_drops_short_sentence_that_only_repeats_the_previous_phrase():
-    """実 LLM 確認：「…については、手元の資料では確認できませんでした。手元の資料では確認できませんでした。」"""
+    """同じ文を重ねない：「…については、手元の資料では確認できませんでした。手元の資料では確認できませんでした。」"""
     text = '元滝伏流水の駐車場にはトイレがあります。月光川水系のサケ遡上については、手元の資料では確認できませんでした。手元の資料では確認できませんでした。'
     assert dedupe_repeated_answer(text) == '元滝伏流水の駐車場にはトイレがあります。月光川水系のサケ遡上については、手元の資料では確認できませんでした。'
     short = '駐車場があります。トイレもあります。'

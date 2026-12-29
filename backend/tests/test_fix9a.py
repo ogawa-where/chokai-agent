@@ -1,4 +1,4 @@
-"""日付・確認・案のボタンまわりの不具合（clean/fix9a）。"""
+"""日付・確認・案のボタンまわりの不具合の回帰"""
 import pytest
 from edit8_support import base_plan, chat_plan, turn_of
 from test_edit7 import plan_of, reply_of
@@ -24,7 +24,7 @@ async def route_after(shown, weather, text, prev):
     return (events if ctx.answered else None), turn
 
 
-# ---- H-1: 過ぎた日付の聞き返しは、表示中のプランと日付を変えない ----
+# 過ぎた日付の聞き返しは、表示中のプランと日付を変えない
 
 @pytest.mark.asyncio
 async def test_past_date_question_keeps_the_shown_plan_and_its_date():
@@ -76,7 +76,7 @@ async def test_yes_after_an_unrelated_turn_does_not_apply_the_pending_date():
     assert events is None or plan_of(events) is None or plan_of(events)['date'] != '2027-12-05'
 
 
-# ---- M-2: 日付を変えて体験が入れ替わったら、何が何に替わったかと理由を言う ----
+# 日付を変えて体験が入れ替わったら、何が何に替わったかと理由を言う
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('lang', ['ja', 'en'])
@@ -106,7 +106,7 @@ async def test_date_change_without_a_swap_adds_no_swap_sentence():
         assert '替え' not in out.change_note
 
 
-# ---- M-4: 案そのものを戻す頼みに、できないことを正直に言う。天気の更新は頼みへの返事のあとに添える ----
+# 案そのものを戻す頼みに、できないことを正直に言う。天気の更新は頼みへの返事のあとに添える
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('text,lang', [
@@ -143,7 +143,7 @@ async def test_a_hint_for_the_request_comes_before_the_weather_update_sentence()
     assert '天気の情報が更新されました' in text and text.index('日帰り') < text.index('天気の情報')
 
 
-# ---- 「延ばす」ボタン: 押したら、その案どおりに延ばして入れる ----
+# 「延ばす」ボタン: 押したら、その案どおりに延ばして入れる
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('text', ['もう少し詰め込みたい', 'もう1つ足して'])
@@ -166,7 +166,7 @@ async def test_extend_button_applies_the_offered_extension(text):
     assert after.question is None
 
 
-# ---- H-1 の続き: プランが無いとき、外した・入れたと言わない ----
+# H-1 の続き: プランが無いとき、外した・入れたと言わない
 
 def _no_plan_turn(text, lang='ja', status='need_date'):
     shown, weather = base_plan()
@@ -189,7 +189,7 @@ async def test_removing_something_without_a_plan_does_not_say_it_was_removed(tex
     assert plan_of(events) is None  # 日付の問いはそのまま残る（新しいカードは出さない）
 
 
-# ---- M-7: 先頭の体験を外して朝が空いたら、黙って長い自由時間を置かず、返答で言う ----
+# 先頭の体験を外して朝が空いたら、黙って長い自由時間を置かず、返答で言う
 
 def _edit_reply(shown, weather, text, ops, lang='ja'):
     from app.usecases.planning.run.plan_edit import run_plan_edit

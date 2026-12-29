@@ -1,4 +1,4 @@
-"""設計書 §5.1 の述語を I/O なしで検証する。"""
+"""対話試験の述語を I/O なしで検証する"""
 import json
 import sys
 from datetime import UTC, date, datetime, timezone
@@ -160,11 +160,11 @@ def test_unknown_predicate_reason():
     ('確認 ‘unpaired English quotation', 'en'),
 ])
 def test_review_curly_quotes(text, lang):
-    """対話試験 2026-10-19：対のある引用だけを言語判定から除く。"""
+    """対のある引用だけを言語判定から除く"""
     assert answer_language(text) == lang
 
 
-# 計画30：体験・関心の札の述語と、段を期待していない手の「おまかせ」
+# 体験・関心の札の述語と、段を期待していない手の「おまかせ」
 def _options_plan():
     return {'status': 'need_experience', 'plan_state': {'pinned': {}},
             'question': {'kind': 'experience', 'key': 'experience', 'text': 'どれが気になりますか？', 'options': [
@@ -208,7 +208,7 @@ def test_day_predicates_count_only_activities(record):
 
 
 def test_plan_status_accepts_a_list(record):
-    """計画33：天気しだいで no_plan も正しい答えになる台本（犬連れ・雨）。"""
+    """天気しだいで no_plan も正しい答えになる台本（犬連れ・雨）"""
     assert check('plan.status', ['ok', 'no_plan'], record)
     assert not check('plan.status', ['need_date', 'no_plan'], record)
 
@@ -332,13 +332,12 @@ def test_context_duplicate_sentence(answer,passed):
     ('一文目。二文目。三文目。四文目。', 4),
 ])
 def test_answer_max_sentences(answer, count):
-    """計画52：文数の境界、小数・時刻・略語、末尾句点の省略を検証する。"""
     assert check('answer.max_sentences', count, {'answer': answer})
     if count:
         assert not check('answer.max_sentences', count - 1, {'answer': answer})
 
 
-# 計画58：会話545（札をめくる・聞き取り中の名指し・見ごろ）
+# 札をめくる・聞き取り中の名指し・見ごろ
 def _cards(*ids):
     return {'status': 'need_experience', 'plan_state': {},
             'question': {'kind': 'experience', 'key': 'experience', 'text': '', 'options': [

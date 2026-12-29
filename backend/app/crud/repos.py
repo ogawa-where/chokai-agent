@@ -1,11 +1,11 @@
-"""永続化の口（crud層。docs/design/field-experiment-design.md §4.2）。
+"""永続化の口（crud層）。
 
 行の dataclass（UserRow・AdminUserRow・SessionRow・ConversationRow・ConversationItemRow・MessageRow・SnapshotRow・
 SavedPlanRow・EventRow）と、PostgreSQL 実装（repos_pg.py）・in-memory 実装（repos_memory.py）が共に満たす
 Repos の Protocol を定める。全メソッドは async。この層は LLM・上位層を一切知らない（標準ライブラリのみ）。
 
 Protocol・2 実装のメソッドは、users・sessions・preferences・conversations・messages・snapshots・saved plans・
-events・settings・実験データの書き出しの順に同じ節で並べる（新しいメソッドも該当の節へ足す）。
+events・settings・実験データの書き出しの順に同じ並びで置く（新しいメソッドも該当の位置へ足す）。
 """
 from __future__ import annotations
 
@@ -19,11 +19,10 @@ from typing import Any, Literal, Protocol
 PLAN_NOTE_KIND = "plan_note"
 
 
-
 class DuplicateTurn(Exception):
     """同じ client_turn_id・turn_scope の利用者の発話がすでに保存されている（add_message が出す）。
 
-    usecases/turn_prep.py が TurnAlreadySent（409 turn_already_sent）に変える。docs/27 を参照。
+    usecases/turn_prep.py が TurnAlreadySent（409 turn_already_sent）に変える。
     """
 
 
@@ -123,7 +122,7 @@ class SavedPlanRow:
 
 @dataclass(frozen=True)
 class EventRow:
-    """実験データのイベント行（設計書 2026-10-18 §3.3）。"""
+    """実験データのイベント行。"""
 
     id: int
     user_id: int
@@ -134,7 +133,6 @@ class EventRow:
 
 
 class Repos(Protocol):
-    # --- transaction（まとまった保存） ---
     def transaction(self) -> AbstractAsyncContextManager[Repos]:
         """`async with repos.transaction() as tx:` の中の tx の書き込みを 1 つにまとめる。
 
@@ -146,7 +144,6 @@ class Repos(Protocol):
         """
         ...
 
-    # --- users（利用者） ---
     async def create_user(self, login_id: str, display_name: str, lang: str) -> UserRow:
         """利用者を作って返す。login_id が重複していれば ValueError。"""
         ...
@@ -179,7 +176,6 @@ class Repos(Protocol):
         """管理画面用の利用者一覧を、登録の新しい順（同時刻は id 降順）で返す。最終アクティブと、発話のある会話の数つき。"""
         ...
 
-    # --- sessions（ログインのセッション） ---
     async def create_session(self, token: str, user_id: int, expires_at: datetime, is_admin: bool = False) -> SessionRow:
         """セッションを作って返す（expires_at は呼び出し側が決める）。"""
         ...
@@ -192,7 +188,6 @@ class Repos(Protocol):
         """セッションの revoked_at を at にする。token が無ければ何もしない。"""
         ...
 
-    # --- preferences（嗜好） ---
     async def get_preferences(self, user_id: int) -> dict | None:
         """利用者の嗜好の状態を返す。未保存なら None。"""
         ...
@@ -205,7 +200,6 @@ class Repos(Protocol):
         """利用者の行を SELECT ... FOR NO KEY UPDATE でトランザクションの終わりまでロックする（嗜好を読んでから書く処理の先頭で呼ぶ。別の保存と順番に通す）。トランザクションの外では何も保持しない。無い id は何もしない。"""
         ...
 
-    # --- conversations（会話） ---
     async def create_conversation(self, user_id: int, title: str) -> ConversationRow:
         """空の会話を作って返す（started_at と last_at は作成時刻）。"""
         ...
@@ -242,7 +236,6 @@ class Repos(Protocol):
         """会話の last_at を at にする。id が無ければ KeyError。"""
         ...
 
-    # --- messages（発話） ---
     async def add_message(
         self, conversation_id: int, role: str, content: str, meta: dict
     ) -> MessageRow:
@@ -269,7 +262,6 @@ class Repos(Protocol):
         """会話の発話を id 昇順で返す。"""
         ...
 
-    # --- snapshots（プランの履歴） ---
     async def add_snapshot(
         self,
         conversation_id: int,
@@ -294,7 +286,6 @@ class Repos(Protocol):
         """id のスナップショットを返す。無ければ None。"""
         ...
 
-    # --- saved plans（登録したプラン） ---
     async def save_plan(
         self, user_id: int, conversation_id: int, snapshot_id: int, title: str, content_hash: str
     ) -> SavedPlanRow:
@@ -325,14 +316,12 @@ class Repos(Protocol):
         """登録の題を変える。id が無ければ KeyError。"""
         ...
 
-    # --- events（実験のイベント） ---
     async def add_event(
         self, user_id: int, conversation_id: int | None, kind: str, data: dict
     ) -> None:
         """実験のイベントを 1 行足す（時刻は書き込み時）。"""
         ...
 
-    # --- settings（アプリ設定） ---
     async def get_setting(self, key: str) -> dict | None:
         """key のアプリ設定（dict）を返す。未設定なら None。"""
         ...
@@ -341,21 +330,20 @@ class Repos(Protocol):
         """key のアプリ設定を上書きする（未設定なら作る）。"""
         ...
 
-    # --- 実験データの書き出し ---
     async def list_users(
         self, since: datetime | None, until: datetime | None, login_ids: list[str] | None
     ) -> list[UserRow]:
-        """作成日時 since 以上 until 未満・ログインIDで絞り、作成日時昇順（設計書 2026-10-18 §3.3）。"""
+        """作成日時 since 以上 until 未満・ログインIDで絞り、作成日時昇順。"""
         ...
 
     async def list_events(self, user_id: int) -> list[EventRow]:
-        """利用者のイベントを id 昇順で返す（設計書 2026-10-18 §3.3）。"""
+        """利用者のイベントを id 昇順で返す。"""
         ...
 
     async def list_user_snapshots(self, user_id: int) -> list[SnapshotRow]:
-        """利用者の全会話のスナップショットを id 昇順で返す（設計書 2026-10-18 §3.3）。"""
+        """利用者の全会話のスナップショットを id 昇順で返す。"""
         ...
 
     async def list_user_saved(self, user_id: int) -> list[SavedPlanRow]:
-        """利用者の登録を削除済みも含め id 昇順で返す（設計書 2026-10-18 §3.3）。"""
+        """利用者の登録を削除済みも含め id 昇順で返す。"""
         ...

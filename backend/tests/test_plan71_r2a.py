@@ -1,4 +1,4 @@
-"""計画71 第2周-A：聞き取り（プランの前）の残り。段ごと（過ごし方・体験・日付・時間・出発地のカード中）に ja/en で確かめる。"""
+"""聞き取り（プランの前）の残り。段ごと（過ごし方・体験・日付・時間・出発地のカード中）に ja/en で確かめる。"""
 from datetime import date, datetime
 
 import pytest
@@ -22,7 +22,7 @@ DAY = date(2026, 10, 31)
 
 
 class Talk:
-    """実機の通しと同じ入口（answer_pending_intake → 読めなければ plan_day）で1ターンずつ進める。"""
+    """通しと同じ入口（answer_pending_intake → 読めなければ plan_day）で1ターンずつ進める。"""
 
     def __init__(self, lang='ja', now=NOW, weather=None, offer=True):
         self.shown, self.lang, self.now, self.offer = None, lang, now, offer
@@ -55,7 +55,7 @@ class Talk:
         return self.shown.question.key if self.shown.question else self.shown.status
 
 
-# --- R5：早朝・朝早く・朝イチ -----------------------------------------------------------------
+# 早朝・朝早く・朝イチ
 
 @pytest.mark.parametrize('text,start', [('ひとりで早朝から歩きたい', 360), ('早朝に出たい', 360), ('朝早くから行きたい', 420),
                                          ('朝イチで', 480), ('朝一で行きたい', 480), ('朝から', 540)])
@@ -70,7 +70,7 @@ async def test_solo_early_is_six_not_nine():
     assert t.c.start_time.value == 360 and '6時から' in t.bubble and '9時から' not in t.bubble
 
 
-# --- R4：地名の中の字を関心の語にしない ---------------------------------------------------------
+# 地名の中の字を関心の語にしない
 
 @pytest.mark.parametrize('text', ['鳥海山のぼりたい', '鳥海山に登りたい', '鳥海ブルーラインを走りたい', '鳥海山に行きたい'])
 def test_place_name_is_not_sea(text):
@@ -88,7 +88,7 @@ async def test_climb_is_mountain(text):
     assert 'mountain' in t.shown.plan_state.interests and 'water' not in t.shown.plan_state.interests
 
 
-# --- R2：一人、車 ----------------------------------------------------------------------------
+# 一人、車
 
 @pytest.mark.parametrize('text,size,car', [('一人、車', 1, True), ('ひとり 車で', 1, True), ('1人車', 1, True), ('大人1人 車', 1, True),
                                            ('ともだち3にん、くるまなし', 4, False), ('2 of us', 2, None), ('car yes', None, True),
@@ -125,7 +125,7 @@ async def test_time_card_reads_solo_and_car_together():
     assert t.bubble.startswith('ひとり、車ですね。') and '迷ったら' not in t.bubble
 
 
-# --- R1：設問カードが出ている間の発話は、読めた条件を状態に入れて必ず受け止める ------------------------------
+# 設問カードが出ている間の発話は、読めた条件を状態に入れて必ず受け止める
 
 @pytest.mark.asyncio
 async def test_experience_card_date_and_rain():
@@ -193,7 +193,7 @@ async def test_values_card_waterfall_too_has_bubble():
     assert t.card == 'visit_date' and '滝ですね' in t.bubble
 
 
-# --- R3：受け止めはそのターンで読めたものだけ ---------------------------------------------------------
+# 受け止めはそのターンで読めたものだけ
 
 @pytest.mark.asyncio
 async def test_acknowledgement_is_not_repeated_while_date_card_waits():
@@ -220,7 +220,7 @@ async def test_acknowledgement_is_not_repeated_en():
     assert 'kids' not in t.bubble.lower() and 'children' not in t.bubble.lower()
 
 
-# --- R7：13時が「今から」で消えない ----------------------------------------------------------------
+# 13時が「今から」で消えない
 
 @pytest.mark.asyncio
 async def test_unsure_time_then_noon_then_thirteen_survives_date_omakase():
@@ -255,7 +255,7 @@ def test_stay_length_counts_from_the_stated_start():
     assert apply_stay(en, '180', now, DATA, rain(now.date(), now=now), 'en') == 'From 13:00 for 3 hours.'
 
 
-# --- R8：プランの前のお昼・雨・子ども向け ---------------------------------------------------------------
+# プランの前のお昼・雨・子ども向け
 
 @pytest.mark.asyncio
 async def test_rain_and_lunch_wishes_before_plan_are_acknowledged():
@@ -282,7 +282,7 @@ async def test_rain_wish_en():
     assert 'Rain is looking likely' in t.bubble and t.c.visit_date.value == DAY
 
 
-# --- R6：出発地・組めない理由 -------------------------------------------------------------------------
+# 出発地・組めない理由
 
 def test_origin_with_leading_time_is_read():
     origin = stated_origin('6時に鉾立から', DATA, 'ja')

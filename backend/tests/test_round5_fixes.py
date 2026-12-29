@@ -1,4 +1,4 @@
-"""第5周の実発話の回帰（LLM・ネットワークなし）。"""
+"""実発話の回帰（LLM・ネットワークなし）。"""
 from datetime import date, datetime
 
 import pytest

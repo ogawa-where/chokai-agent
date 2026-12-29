@@ -64,7 +64,6 @@ OUT_PNG = ROOT / "docs" / "research" / "area_boundaries_preview.png"
 DEFAULT_CACHE = ROOT / "backend" / ".cache" / "area_boundaries"
 UA = "chokai-agent-research/1.0 (area_boundaries builder)"
 
-# ---- 出典 -----------------------------------------------------------------
 ESTAT_URL = ("https://www.e-stat.go.jp/gis/statmap-search/data?dlserveyId=A002005212020"
              "&code={code}&coordSys=1&format=shape&downloadType=5&datum=2011")
 ESTAT_BLOCK_URL = ESTAT_URL.replace("A002005212020", "B002005212020")  # 基本単位区（町丁字より細かい）
@@ -129,7 +128,6 @@ AREA_METHOD = {
 }
 
 
-# ---- ダウンロード（キャッシュ付き） -----------------------------------------
 def http_get(url: str, dest: Path, binary: bool, session: requests.Session, sleep: float = 0.1) -> bytes | str:
     if dest.exists():
         return dest.read_bytes() if binary else dest.read_text(encoding="utf-8")
@@ -215,7 +213,6 @@ def former_town_areas(cache: Path, session: requests.Session, sakata: str, inclu
     return parts
 
 
-# ---- 標高 -------------------------------------------------------------------
 def tile_xy(lon: float, lat: float, z: int) -> tuple[int, int]:
     n = 2 ** z
     x = int((lon + 180.0) / 360.0 * n)
@@ -277,7 +274,6 @@ def sector_polygon(center: tuple[float, float], bearings: tuple[float, float], r
     return Polygon(pts)
 
 
-# ---- 簡略化（隣接境界を共有したまま） -------------------------------------
 def simplify_shared(areas: dict[str, Polygon | MultiPolygon], tol: float) -> dict[str, Polygon | MultiPolygon]:
     """全ポリゴンの境界線をノード分割 → 線ごとに簡略化 → 面に戻して元のエリアに割り当てる。"""
     lines = unary_union([g.boundary for g in areas.values()])
@@ -309,7 +305,6 @@ def round_geom(geom, nd: int = 5):
     return shape(json.loads(json.dumps(mapping(geom)), parse_float=lambda s: round(float(s), nd)))
 
 
-# ---- 検査 -------------------------------------------------------------------
 def check(areas: dict, sites: list[dict]) -> list[str]:
     problems = []
     for s in sites:
@@ -329,7 +324,6 @@ def check(areas: dict, sites: list[dict]) -> list[str]:
     return problems
 
 
-# ---- 描画 -------------------------------------------------------------------
 def render(areas: dict, area_names: dict, sites: list[dict], png: Path) -> None:
     import matplotlib
     matplotlib.use("Agg")
@@ -372,7 +366,6 @@ def render(areas: dict, area_names: dict, sites: list[dict], png: Path) -> None:
     print(f"  preview: {png}")
 
 
-# ---- main -------------------------------------------------------------------
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--cache-dir", type=Path, default=DEFAULT_CACHE)

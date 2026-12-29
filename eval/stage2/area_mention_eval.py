@@ -1,4 +1,4 @@
-"""area_mention（発話の地名 → 地域）の正解率（README §6.7）。
+"""area_mention（発話の地名 → 地域）の正解率。
 
     backend/.venv/bin/python eval/stage2/area_mention_eval.py [--out results/area_mention_<name>.json]
 """

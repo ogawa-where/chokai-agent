@@ -1,4 +1,4 @@
-"""保存先（DB）が使えないときの共通の定義（docs/design/field-experiment-design.md §4.4）。
+"""保存先（DB）が使えないときの共通の定義。
 
 fastapi を import しない（core 層）。HTTP への対応づけ（503）は main.py と routers/_deps.py が行う。
 """

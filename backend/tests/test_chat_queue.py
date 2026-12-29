@@ -1,4 +1,4 @@
-"""計画75: FIFO、待機通知、期限、切断、プールに合わせた枠。"""
+"""FIFO、待機通知、期限、切断、プールに合わせた枠"""
 import asyncio
 
 import pytest

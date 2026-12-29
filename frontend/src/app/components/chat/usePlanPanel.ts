@@ -19,7 +19,7 @@ interface Options {
 export function usePlanPanel({ session, plan, onAuthError, savePlan, overlayOpen, openOverlay }: Options) {
   const { conversationId, mountedRef, setRefreshKey } = session;
   const [panelOpen, setPanelOpen] = useState(true);
-  // 案の一覧の取得：失敗を黙って隠さず、1行と「もう一度」を出す（2026-11-06 B7）。
+  // 案の一覧の取得：失敗を黙って隠さず、1行と「もう一度」を出す。
   const list = useProposalList(conversationId, plan?.snapshot_id, plan?.proposal_no, onAuthError);
   const { setComparing, selectedProposal, setSelectedProposal } = list;
   const displayedPlan = selectedProposal ?? plan;
@@ -30,7 +30,7 @@ export function usePlanPanel({ session, plan, onAuthError, savePlan, overlayOpen
     setPanelOpen(true);
     if (!overlayOpen) openOverlay();
   };
-  // 「このプランを登録」（§5.1。POST /plans/saved）。今のプランの snapshot の id は、サーバが送る plan はどれも持つ（M1）。
+  // 「このプランを登録」（POST /plans/saved）。今のプランの snapshot の id は、サーバが送る plan はどれも持つ。
   const currentSnapshotId = displayedPlan?.snapshot_id ?? null;
   const save = useSavePlan(conversationId, currentSnapshotId, savePlan, onAuthError, mountedRef, setRefreshKey);
 

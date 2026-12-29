@@ -1,4 +1,4 @@
-// 計画89：見出しの右に小さく「案2 ‹ › 比べる」。過去の案を見ているときだけ「最新へ」。
+// 見出しの右に小さく「案2 ‹ › 比べる」。過去の案を見ているときだけ「最新へ」。
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { useLang } from "../../lib/i18n";

@@ -1,4 +1,4 @@
-"""/chat の plan イベントとコードが書く説明文（21編 §7.1・§7.4）。LLM はフェイク、気象は固定。"""
+"""/chat の plan イベントとコードが書く説明文。LLM はフェイク、気象は固定"""
 from __future__ import annotations
 
 from datetime import date
@@ -31,14 +31,14 @@ def turn(**kw) -> PlanTurn:
 
 
 def shown(st) -> PlanPayload:
-    """画面に表示中のプラン（保存済み snapshot の payload に当たる。§4.3）。"""
+    """画面に表示中のプラン（保存済み snapshot の payload に当たる）"""
     return plan(st, NOW, fair(DAY), data=get_planning_data())
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("second_args", [{}, {"date_text": "10月25日"}])
 async def test_plan_day_batch_runs_only_first_call(store, second_args):
-    """対話試験 2026-10-19（L2-JA-PREF-002）：同一・別引数でも plan_day はバッチで1回。"""
+    """同一・別引数でも plan_day はバッチで1回"""
     step = {"tool_calls": [
         {"name": "plan_day", "id": "p1", "args": {}},
         {"name": "plan_day", "id": "p2", "args": second_args},
@@ -56,7 +56,7 @@ async def test_plan_day_batch_runs_only_first_call(store, second_args):
 
 @pytest.mark.asyncio
 async def test_search_and_plan_day_batch_both_run(store):
-    """対話試験 2026-10-19（L2-JA-PREF-002）：異なるツールの併用は従来どおり。"""
+    """異なるツールの併用は従来どおり"""
     step = {"tool_calls": [*SEARCH_STEP["tool_calls"], *PLAN_STEP["tool_calls"]]}
     llm = ScriptedChatModel(script=[step, {"content": ANSWER}])
     events = await collect(
@@ -228,7 +228,6 @@ async def test_second_plan_day_in_the_same_turn_replaces_the_text(store):
     assert final.startswith(plan_answer_text(t.latest, msg))
 
 
-# --- コードが書く説明文（payload → 文） ------------------------------------------
 
 
 def _payload(st, weather, data):
@@ -300,7 +299,7 @@ def test_text_uncombinable_preference_note(data):
     for tag in ("onsen", "snow", "faith_history"):
         observe(st, tag, 2, 1, status="confirmed")
     p = _payload(st, fair(DAY), data)
-    # 計画36：組み合わせられなかった関心の案内は注記（notes）でなく「どう組んだか」（decisions）に置く
+    # 組み合わせられなかった関心の案内は注記（notes）でなく「どう組んだか」（decisions）に置く
     assert not any("一緒に組める体験がありませんでした" in n for n in p.notes)
     assert any(d.key == "uncombined" for d in p.decisions)
     assert "一緒に組める体験がありませんでした" not in plan_answer_text(p, "温泉と雪あそびと神社", data)
@@ -312,7 +311,7 @@ def test_text_explicit_excluded_mention_is_verbatim(data):
     assert climb
     text = plan_answer_text(p, "今度の日曜、鳥海山に登りたい", data)
     assert f"「{climb[0].title}」は入れていません。{climb[0].reason.text}" in text
-    # 名前で名指しした体験（例年の期間の境目は10日：§19。10/18 の竜ヶ原湿原〈例年〜10/31〉は境目に入らない）
+    # 名前で名指しした体験（例年の期間の境目は10日。10/18 の竜ヶ原湿原〈例年〜10/31〉は境目に入らない）
     e = next(x for x in p.excluded if "獅子ヶ鼻湿原 ジオガイド" in x.title)
     text = plan_answer_text(p, "獅子ヶ鼻湿原のジオガイド散策にも行きたい", data)
     assert f"「{e.title}」は入れていません。{e.reason.text}" in text
@@ -338,7 +337,7 @@ def test_text_change_note_comes_first(data):
 
 
 def test_text_empty_island_plan_states_the_reasons(data):
-    """（ライブ）「10月20日に飛島へ」で0件 → 飛島の体験を入れなかった理由の文をそのまま述べる。"""
+    """「10月20日に飛島へ」で0件 → 飛島の体験を入れなかった理由の文をそのまま述べる。"""
     from datetime import date as Date
 
     day = Date(2026, 10, 20)
@@ -352,7 +351,6 @@ def test_text_empty_island_plan_states_the_reasons(data):
     assert named and all(f"「{e.title}" in text or f"「{e.title}」" in text or e.title in text for e in named)
 
 
-# --- 出発時刻の聞き返し（need_time。設計書 field-experiment-design §5.2） ----------------------
 
 TOMORROW = date(2026, 10, 12)  # NOW は 2026-10-11 10:00
 
@@ -426,7 +424,6 @@ def test_need_time_keeps_the_too_late_start_note_first():
     assert text.endswith("何時ごろ出発しますか？")
 
 
-# --- 計画中の質問・要望・検索回数・新しい相談（設計書 field-experiment-design §5.3） -------------------
 
 Q_MSG = "元滝の駐車場は？"
 Q_STEP = {"tool_calls": [{"name": "plan_day", "id": "call_q0", "args": {}}]}
@@ -449,7 +446,7 @@ def _shown_turn():
 
 @pytest.mark.asyncio
 async def test_question_turn_with_unchanged_plan_day_emits_no_plan(store_mototaki):
-    """（Review Focus 4）表示中のプランがあり、空引数の plan_day＋事実の問い → plan イベント無し・検索して出典つきで答える。"""
+    """表示中のプランがあり、空引数の plan_day＋事実の問い → plan イベント無し・検索して出典つきで答える"""
     st, p = _shown_turn()
     t = turn()
     llm = ScriptedChatModel(script=[Q_STEP, MOTOTAKI_STEP, {"content": MOTOTAKI_ANSWER}])
@@ -525,7 +522,7 @@ async def test_two_searches_in_the_same_step_as_plan_day_both_run(store_mototaki
 
 @pytest.mark.asyncio
 async def test_different_date_replans_on_the_new_day(store):
-    """（Final review I2）表示中のプランがあり date_text が別の日 → 条件の変更として組み直す（§5.3「日付や時刻の変更」）。"""
+    """表示中のプランがあり date_text が別の日 → 条件の変更として組み直す"""
     st, p = _shown_turn()
     msg = "10月25日はどう？"
     step = {"tool_calls": [{"name": "plan_day", "id": "call_d", "args": {"date_text": "10月25日"}}]}
@@ -547,7 +544,7 @@ async def test_date_on_a_first_plan_is_normal(store):
 
 
 def test_run_plan_day_date_and_start_in_one_call():
-    """（Task 3 から）「明日14時に」→ 1回の plan_day で ok・出発 840。"""
+    """「明日14時に」→ 1回の plan_day で ok・出発 840"""
     import asyncio
 
     from app.usecases.planning.core.turn_args import PlanDayArgs
@@ -574,7 +571,6 @@ def test_applied_changed():
     assert other_day.changed is True
 
 
-# --- /chat（router）を通して：質問・別の日のターンは snapshot を増やさない --------------------
 
 
 @pytest.fixture
@@ -646,13 +642,13 @@ def test_router_question_and_other_date_turns_add_no_snapshot(chat_client, store
     assert p["suggest_new_conversation"] is True and p["date"] == DAY.isoformat()
     assert len(snaps()) == 1  # 変わっていないプラン（新しい相談の勧めだけ）は保存しない
     assert asyncio.run(repos.list_messages(conv))[-1].meta["plan"] is False
-    # 保存しなくても、最新の snapshot の id と保存済みの can_undo を持って流す（リベース R1。
-    # null だと「このプランを登録」が消え、「登録しました」が消える）
+    # 保存しなくても、最新の snapshot の id と保存済みの can_undo を持って流す
+    # （null だと「このプランを登録」が消え、「登録しました」が消える）
     latest = snaps()[-1]
     assert p["snapshot_id"] == latest.id
     assert p["can_undo"] == latest.payload["can_undo"]
 
-    # 日付の変更（追加の合図なし）は組み直して保存する（Final review I2）
+    # 日付の変更（追加の合図なし）は組み直して保存する
     res = client.post("/chat", json={"conversation_id": conv, "message": "10月25日はどう？"})
     (p,) = [d for n, d in _sse(res.text) if n == "plan"]
     assert p["suggest_new_conversation"] is False and p["date"] == "2026-10-25"
@@ -662,7 +658,6 @@ def test_router_question_and_other_date_turns_add_no_snapshot(chat_client, store
     assert all(s.payload.get("snapshot_id") is None for s in snaps())
 
 
-# --- Fix round 1: 別の日の勧めは明示の日付の語句（date_text）だけで出す ---------------------------
 
 
 @pytest.mark.asyncio
@@ -682,7 +677,7 @@ async def test_date_words_without_date_text_are_a_question_not_another_day(store
 
 @pytest.mark.asyncio
 async def test_explicit_date_text_replans_instead_of_suggesting(store):
-    """（Final review I2）「明日はどう？」の date_text → 明日で組み直す（勧めは出さない）。"""
+    """「明日はどう？」の date_text → 明日で組み直す（勧めは出さない）"""
     st, p = _shown_turn()
     step = {"tool_calls": [{"name": "plan_day", "id": "call_t", "args": {"date_text": "明日"}}]}
     llm = ScriptedChatModel(script=[step, {"content": " "}])
@@ -704,7 +699,6 @@ def test_first_plan_still_reads_the_date_from_the_utterance():
     assert p.date == DAY and not p.suggest_new_conversation
 
 
-# --- Final review I1: 聞き返し（need_date・need_time・day_over）への打ち込みの答えは発話から読む -----------
 
 
 def _run(args, t):
@@ -716,7 +710,7 @@ def _run(args, t):
 
 
 def test_typed_date_answers_need_date_without_date_text():
-    """need_date を表示中に「10月20日でお願いします」（date_text 無し）→ 10/20 のプラン（§5.3：表示中のプランではない）。"""
+    """need_date を表示中に「10月20日でお願いします」（date_text 無し）→ 10/20 のプラン（表示中のプランではない）"""
     from app.usecases.planning.core.turn_args import PlanDayArgs
     from tests.planning_fakes import PlanState
 
@@ -763,7 +757,6 @@ def test_shown_ok_plan_does_not_read_time_or_date_from_the_utterance():
     assert q.date == DAY and q.plan_state.conditions.start_time.status != "confirmed"
 
 
-# --- Final review I2: 日付の変更は組み直す。新しい相談の勧めは追加の合図だけ（§5.3） ----------------------
 
 
 def _pinned_shown():
@@ -802,8 +795,7 @@ async def test_date_change_replans_and_clears_pins(store, msg, date_text, day):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("msg", ["明日も晴れますか", "明日は雨ですか？", "明日の元滝の駐車場は？", "明日は空いてますか"])
 async def test_date_question_with_date_text_keeps_the_plan_and_pins(store, msg):
-    """（計画4 リベースの guard）日付の語句のある質問に LLM が date_text を埋めても、ほかに何も変わらなければ
-    質問のターン：組み直さず（plan イベント無し）、固定も外さない。"""
+    """日付の語句のある質問に LLM が date_text を埋めても、ほかに何も変わらなければ質問のターン：組み直さず（plan イベント無し）、固定も外さない"""
     st, p = _pinned_shown()
     t = turn(plan_state=st, plan_payload=p, user_text=msg)
     from app.usecases.planning.core.turn_args import PlanDayArgs
@@ -873,7 +865,7 @@ def test_additive_cue_without_another_day_needs_the_other_day_words():
 
 
 async def _english_script(*, without_llm_args: bool):
-    """設計書 2026-10-18 §6：保存済み payload を引き継いで英語の台本を通す。"""
+    """保存済み payload を引き継いで英語の台本を通す"""
     import re
     from datetime import datetime
 
@@ -979,17 +971,16 @@ async def _english_script(*, without_llm_args: bool):
 
 @pytest.mark.asyncio
 async def test_english_script_end_to_end():
-    """設計書 2026-10-18 §6：LLM が英語の語句を引数で渡す台本。"""
+    """LLM が英語の語句を引数で渡す台本"""
     await _english_script(without_llm_args=False)
 
 
 @pytest.mark.asyncio
 async def test_english_script_without_llm_args():
-    """設計書 2026-10-18 §6・§4.5：最初の2ターンは本文だけで日付・時刻を読む。"""
+    """最初の2ターンは本文だけで日付・時刻を読む"""
     await _english_script(without_llm_args=True)
 
 
-# --- 事実の答えのあとの日付・時刻の聞き返し（設計書 2026-10-18 §4.2。64問 S044） ---
 
 FACT = "獅子ヶ鼻湿原は入山14時・下山16時までが目安です（出典: 09_獅子ヶ鼻.md > 2. 注意）。"
 FACT_EN = ("Shishigahana Marsh is best entered by 14:00 and left by 16:00 "
@@ -1012,7 +1003,7 @@ def _fact_kept(events, t: PlanTurn, user_text: str, fact: str, status: str, lang
 
 @pytest.mark.asyncio
 async def test_fact_before_need_date_is_kept(store):
-    """日付の聞き返しでも先行する事実を残す（設計書 2026-10-18 §4.2）。"""
+    """日付の聞き返しでも先行する事実を残す"""
     t = turn()
     llm = ScriptedChatModel(script=[SEARCH_STEP, {"preamble": FACT, **NEED_DATE_STEP}, {"content": " "}])
     events = await collect(messages=[{"role": "user", "content": S044}], llm=llm, store=store, plan_turn=t,
@@ -1023,7 +1014,7 @@ async def test_fact_before_need_date_is_kept(store):
 
 @pytest.mark.asyncio
 async def test_fact_before_need_time_is_kept(store):
-    """時刻の聞き返しでも先行する事実を残す（設計書 2026-10-18 §4.2）。"""
+    """時刻の聞き返しでも先行する事実を残す"""
     t = turn()
     user = "明日、獅子ヶ鼻湿原を一人で散策したいのですが"
     llm = ScriptedChatModel(script=[SEARCH_STEP, {"preamble": FACT, **NEED_TIME_STEP}, {"content": " "}])
@@ -1034,7 +1025,7 @@ async def test_fact_before_need_time_is_kept(store):
 
 @pytest.mark.asyncio
 async def test_fact_held_in_grace_window_is_kept(store):
-    """猶予窓（48字）に収まる短い答えも事実の段落として残す（設計書 2026-10-18 §4.2）。"""
+    """猶予窓（48字）に収まる短い答えも事実の段落として残す"""
     t = turn()
     short = "入山は14時までが目安です（出典: 09_獅子ヶ鼻.md）。"
     assert len(short) < Settings().stream_token_grace_chars
@@ -1048,7 +1039,7 @@ async def test_fact_held_in_grace_window_is_kept(store):
 
 @pytest.mark.asyncio
 async def test_no_search_before_plan_day_keeps_old_behaviour(store):
-    """先行する検索がなければ従来の応答を保つ（設計書 2026-10-18 §4.2）。"""
+    """先行する検索がなければ従来の応答を保つ"""
     t = turn()
     llm = ScriptedChatModel(script=[{"preamble": FACT, **NEED_DATE_STEP}, {"content": " "}])
     events = await collect(messages=[{"role": "user", "content": S044}], llm=llm, store=store, plan_turn=t,
@@ -1059,7 +1050,7 @@ async def test_no_search_before_plan_day_keeps_old_behaviour(store):
 
 @pytest.mark.asyncio
 async def test_narration_only_preamble_gives_question_only(store):
-    """前置きが案内だけなら聞き返しだけを返す（設計書 2026-10-18 §4.2）。"""
+    """前置きが案内だけなら聞き返しだけを返す"""
     t = turn()
     llm = ScriptedChatModel(script=[SEARCH_STEP, {"preamble": "それでは日程を決めてプランを組みますね。", **NEED_DATE_STEP},
                                     {"content": " "}])
@@ -1072,7 +1063,7 @@ async def test_narration_only_preamble_gives_question_only(store):
 
 @pytest.mark.asyncio
 async def test_ok_plan_discards_llm_text_even_after_search(store):
-    """確定プランでは検索後も LLM の本文を破棄する（設計書 2026-10-18 §4.2）。"""
+    """確定プランでは検索後も LLM の本文を破棄する"""
     t = turn()
     llm = ScriptedChatModel(script=[SEARCH_STEP, {"preamble": FACT, **PLAN_STEP}, {"content": " "}])
     events = await collect(messages=[{"role": "user", "content": MSG}], llm=llm, store=store, plan_turn=t,
@@ -1085,7 +1076,7 @@ async def test_ok_plan_discards_llm_text_even_after_search(store):
 
 @pytest.mark.asyncio
 async def test_not_grounded_fact_is_dropped(store, monkeypatch):
-    """根拠のない事実は残さない（設計書 2026-10-18 §4.2）。"""
+    """根拠のない事実は残さない"""
     from app.usecases.chat_turn import answer_repair
     from app.usecases.chat_turn import events as turn_events
 
@@ -1104,7 +1095,7 @@ async def test_not_grounded_fact_is_dropped(store, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_fact_before_need_date_english(store):
-    """英語でも日付の聞き返しに先行する事実を残す（設計書 2026-10-18 §4.2）。"""
+    """英語でも日付の聞き返しに先行する事実を残す"""
     t = turn(lang="en")
     user = "I'd like to walk Shishigahana Marsh alone early in the morning"
     llm = ScriptedChatModel(script=[SEARCH_STEP, {"preamble": FACT_EN, **NEED_DATE_STEP}, {"content": " "}])
@@ -1115,7 +1106,7 @@ async def test_fact_before_need_date_english(store):
 
 
 def test_keeps_fact_before_question_rules():
-    """聞き返しの前に事実を残す条件を検証する（設計書 2026-10-18 §4.2）。"""
+    """聞き返しの前に事実を残す条件を検証する"""
     from app.usecases.chat_turn.answer_repair import keeps_fact_before_question
 
     need = PlanPayload(status="need_date", plan_state=state(DAY))
@@ -1142,7 +1133,7 @@ def test_keeps_fact_before_question_rules():
      "This assistant plans a single day trip. I'll plan one day and leave the overnight stay out."),
 ])
 async def test_review_question_appends_day_trip_hint(store, monkeypatch, replace, msg, lang, hint):
-    """対話試験 2026-10-19：照合後の最終回答にも説明を一度だけ付ける。"""
+    """照合後の最終回答にも説明を一度だけ付ける"""
     from app.usecases import chat_turn
     from app.usecases.chat_turn import answer_repair, caveat_notes
 
@@ -1172,7 +1163,7 @@ async def test_review_question_appends_day_trip_hint(store, monkeypatch, replace
 
 @pytest.mark.asyncio
 async def test_dated_trip_first_binding_forces_plan_day(store):
-    """対話試験 2026-10-19（L2-EN-DATE-003）：検索を選ぶ台本でも初回束縛は plan_day 指定。"""
+    """検索を選ぶ台本でも初回束縛は plan_day 指定"""
     llm = ScriptedChatModel(script=[SEARCH_STEP, {"content": ANSWER}])
     await collect(messages=[{"role": "user", "content": "Can we go on the 25th?"}],
                   llm=llm, store=store, plan_turn=turn())
@@ -1184,7 +1175,7 @@ async def test_dated_trip_first_binding_forces_plan_day(store):
 
 @pytest.mark.asyncio
 async def test_shown_plan_does_not_consult_plan_first_detector(store, monkeypatch):
-    """対話試験 2026-10-19（L2-EN-DATE-003）：表示中のプランがあれば既存経路を保つ。"""
+    """表示中のプランがあれば既存経路を保つ"""
     def unexpected(_):
         raise AssertionError("表示済みプランでは日時付き旅行判定を呼ばない")
 
@@ -1195,7 +1186,6 @@ async def test_shown_plan_does_not_consult_plan_first_detector(store, monkeypatc
     assert llm.seen_tool_choice[0]["function"]["name"] == "plan_day"
 
 
-# --- 「やっぱり来週」：幅のある別の期間は日付を未定に戻して聞き直す（実機 2026-10-21） ---------------------
 
 
 @pytest.mark.asyncio
@@ -1206,9 +1196,7 @@ async def test_shown_plan_does_not_consult_plan_first_detector(store, monkeypatc
     ("Actually, mid November would be better", "mid November", "mid November"),
 ])
 async def test_vague_other_period_resets_the_date_and_asks(store, msg, date_text, label):
-    """表示中のプラン（10/18）と重ならない幅のある期間（再来週・11月中旬）が言われ、1日に解けないときは、
-    表示中のプランと日付・固定は変えず、期間の中の候補日を選ぶ問いとして出す（clean/fix10。以前は日付を未定に戻してプランが消えた）。
-    来週（10/12〜18）は 10/18 を含むので対象外。"""
+    """表示中のプランと重ならない幅のある期間（再来週・11月中旬）が言われ、1日に解けないときは、表示中のプランと日付・固定は変えず、期間の中の候補日を選ぶ問いとして出す。来週（10/12〜18）は 10/18 を含むので対象外"""
     st, p = _pinned_shown()
     step = {"tool_calls": [{"name": "plan_day", "id": "call_d", "args": {"date_text": date_text}}]}
     llm = ScriptedChatModel(script=[step, {"content": " "}])
@@ -1246,7 +1234,6 @@ async def test_vague_period_with_additive_cue_suggests_a_new_conversation(store)
     assert ev["suggest_new_conversation"] is True and ev["date"] == DAY.isoformat()
 
 
-# --- 時刻の提案は、表示中のプランがあっても発話から読む（対話試験 2026-10-21：LLM が start_text を入れない回） ---
 
 
 @pytest.mark.parametrize("text,expected", [
@@ -1272,7 +1259,6 @@ async def test_time_proposal_without_start_text_sets_the_start(store):
     assert q.plan_state.conditions.start_time.status == "confirmed"
 
 
-# --- 日本語の子どもの語：LLM が年齢を渡さなくても推定する（実機 2026-10-21） ---------------------------
 
 
 @pytest.mark.parametrize("text,expected", [
@@ -1302,7 +1288,7 @@ def test_japanese_child_words_infer_the_youngest(text, expected):
 
 @pytest.mark.asyncio
 async def test_first_plan_reads_the_time_phrase_when_the_llm_omits_start_text(store):
-    """最初のプランの発話に時刻があり LLM が start_text を入れなくても、出発を読む（「from 10 am」が落ちた実機の例）。"""
+    """最初のプランの発話に時刻があり LLM が start_text を入れなくても、出発を読む（「from 10 am」が落ちた例）。"""
     from app.usecases.planning.core.turn_args import PlanDayArgs
     from app.usecases.planning.run.run_plan_day import run_plan_day
     t = turn(plan_state=state(DAY), plan_payload=None, user_text="Tomorrow, just me and my wife, from 10 am")

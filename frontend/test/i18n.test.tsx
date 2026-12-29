@@ -1,9 +1,9 @@
-// 画面の英語辞書と切り替えのテスト（spec docs/design/field-experiment-design.md §7・計画6 Task 5）。
+// 画面の英語辞書と切り替えのテスト。
 //
 // - 辞書：全 key に ja/en があり、差し込み {name} の名前が両方で同じ
 // - en で各画面の主要な文が英語（スナップショットではなく文言の有無）
-// - UserMenu の JA | EN：PUT /auth/lang（切り替えの案内文は出さない。研究者 2026-10-29）。表示中のプラン（payload）の
-//   文は切り替えても変わらない（Review Focus 5）
+// - UserMenu の JA | EN：PUT /auth/lang（切り替えの案内文は出さない）。表示中のプラン（payload）の
+//   文は切り替えても変わらない
 // - ルートの error_code は辞書で引き、無ければサーバの文のまま
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -165,7 +165,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-// ---------------------------------------------------------------------------
 
 describe("辞書", () => {
   const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
@@ -216,7 +215,6 @@ describe("辞書", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 
 describe("en で各画面の固定の文が英語", () => {
   it("登録", () => {
@@ -330,7 +328,6 @@ describe("en で各画面の固定の文が英語", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 
 describe("JA | EN の切り替え（UserMenu）", () => {
   const PLAN_NOTE = "（プランを更新しました：水辺を増やしました）";
@@ -478,7 +475,6 @@ describe("JA | EN の切り替え（UserMenu）", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 
 describe("ルート（en）", () => {
   function stubRoute(route: RoutePayload) {

@@ -1,9 +1,9 @@
-"""ルート検索（routers層。設計書 field-experiment-design §6.3・§4.2）。ログイン必須。
+"""ルート検索（routers層）。ログイン必須。
 
 POST /route          {conversation_id, snapshot_id, origin?, origin_mode?, origin_ref?} → RoutePayload
                      点は本人の会話の snapshot のプランからだけ取る（任意の点は受けない）。会話が他人のもの・
                      snapshot がその会話のものでなければ 404。OSRM が取れなくても 200（legs から落とし error に書く）。
-                     error の文は利用者の言語（users.lang。設計書 field-experiment-design §7）。
+                     error の文は利用者の言語（users.lang）。
 GET  /route/origins  出発点の候補（道の駅・主な施設）[{id, label, lat, lon, kind}]。先頭が既定（道の駅おおうち「ぽぽろっこ」）
 GET  /route/places   場所の検索 ?q=&limit=。圏外の地名なら {out_of_area}、それ以外は候補の一覧
 """
@@ -26,7 +26,7 @@ async def post_route(req: RouteRequest, user: CurrentUser) -> RoutePayload:
     try:
         return await routes.route_for_snapshot(
             get_repos(), user, req.conversation_id, req.snapshot_id, req.origin, get_settings(),
-            # 設計書 2026-10-20 §4：手段と要求のきっかけを usecases に渡す。
+            # 手段と要求のきっかけを usecases に渡す。
             destination=req.destination, destination_mode=req.destination_mode, destination_ref=req.destination_ref,
             profile=req.profile, trigger=req.trigger, origin_mode=req.origin_mode, origin_ref=req.origin_ref, lang=user.lang)
     except (conversations.ConversationNotFound, conversations.SnapshotNotFound) as e:

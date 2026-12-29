@@ -97,7 +97,7 @@ export function makeStreamHandlers(deps: TurnDeps, ctx: TurnContext): ChatStream
     onToolStart: (payload) => {
       if (!current()) return;
       turn.setThinkingStatus(statusFromTool(payload.tool));
-      // 行は積む（消さない）。同一ターンで同じツールが何度も呼ばれるので対応付けは id（= run_id）で行う（04編 §4.5-2）。
+      // 行は積む（消さない）。同一ターンで同じツールが何度も呼ばれるので対応付けは id（= run_id）で行う。
       setTrace(traceOnToolStart(turn.toolTraceRef.current, payload, pendingPlan));
       if (payload.tool === "plan_day") {
         pendingPlan.decisions = undefined;

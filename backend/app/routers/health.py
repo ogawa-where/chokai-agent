@@ -1,4 +1,4 @@
-"""GET /health — 死活＋インデックス状態＋vLLM 疎通＋データの鮮度（routers層 / 04編 §1）。"""
+"""GET /health — 死活＋インデックス状態＋vLLM 疎通＋データの鮮度（routers層）。"""
 from __future__ import annotations
 
 import asyncio
@@ -70,7 +70,7 @@ async def health(response: Response) -> dict:
         )
     llm = await probe_cached(str(pool.pick(settings)), endpoint_profile(settings)[2])
     ok = ready and llm["reachable"]
-    if not ok:  # 04編 §5: vLLM 不達ならヘルスは 503
+    if not ok:  # vLLM 不達ならヘルスは 503
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
     return {"status": "ok" if ok else "degraded", "index": index, "llm": llm, "data": data_section()}
 

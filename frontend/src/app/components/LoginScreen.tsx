@@ -1,7 +1,5 @@
 // 入力は12px、主ボタンは丸く揃える。
-// ログインの画面（spec docs/design/field-experiment-design.md §3.1・§3.3）。
-//
-// 呼び名をそのまま送り、照合はサーバで行う。
+// ログインの画面。呼び名をそのまま送り、照合はサーバで行う
 import { useRef, useState } from "react";
 
 import { ApiError } from "../lib/api";

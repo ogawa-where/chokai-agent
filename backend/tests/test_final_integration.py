@@ -1,14 +1,4 @@
-"""最終の組み込み: 連絡先の照合・安全上の注意・答えの言語・珍しい語の取りこぼしの補い。
-
-- contact_check（fact_audit §4）: 通常の答えとプランのターンの事実の段落で、電話番号の持ち主の取り違え
-  （D03・E06）と市町村名の字の誤り（S033）を決まった形で直し、answer_replace の理由に phone_owner・name_form
-- caveats（fact_audit 3章）: ふつうの答えの末尾に注意を最大2件（S044 に場所を足した問い → GATE-SOLO-5、
-  E04 → GATE-FERRY-2）。歴史の問い・場所の聞き返し・範囲外の問いには足さない
-- 言語（fail64_analysis S062・S063）: 英語の問いには英語の指示・英語の定型文・"Caution:" の見出し
-- 珍しい語（fail64_analysis 3章 a）: ナレッジの少数の編にしか出ない語は、その語を含む節を検索結果に入れる。
-  閾値未満しか無いときは low_confidence として上位を返す
-LLM はフェイク。ナレッジ・データは実物（chokai_knowledge/）。
-"""
+"""最終の組み込み：連絡先の照合・安全上の注意（ふつうの答えの末尾に最大2件）・答えの言語・珍しい語の取りこぼしの補い。LLM はフェイク。ナレッジ・データは実物（chokai_knowledge/）"""
 from __future__ import annotations
 
 import json
@@ -58,9 +48,6 @@ def no_caveats(**kw) -> Settings:
     return Settings(caveats_enabled=False, **kw)
 
 
-# ===========================================================================
-# 1. 連絡先・固有名（contact_check の組み込み）
-# ===========================================================================
 
 D03 = ("ただし、正式名称が「太平山荘」なのか「大平山荘」なのかは表記ゆれのため、"
        "念のため遊佐鳥海観光協会(0234-72-5886)に確認されることをおすすめします。")
@@ -138,9 +125,6 @@ async def test_plan_turn_fact_paragraph_gets_the_contact_fix():
     assert "【注意】" not in "".join(t["text"] for t in only(events, "token"))  # プランのターンは注意を足さない
 
 
-# ===========================================================================
-# 2. 安全上の注意（caveats の組み込み）
-# ===========================================================================
 
 S044 = "獅子ヶ鼻湿原を一人で早朝に散策したいのですが"
 E04 = "飛島に日帰りで行ってみたいのですが、船は1日に何便あって運賃はいくらですか。島では何が見られますか。"
@@ -162,7 +146,7 @@ async def test_s044_with_place_gets_solo5_caveat():
     assert rep["text"].startswith(answer)
     lines = rep["text"].split("\n\n", 1)[1].splitlines()
     assert 1 <= len(lines) <= 2 and all(l.startswith("【注意】") for l in lines)
-    assert any("単独入山の自粛" in l for l in lines)  # GATE-SOLO-5（15編 8.1）
+    assert any("単独入山の自粛" in l for l in lines)  # GATE-SOLO-5
 
 
 @pytest.mark.asyncio
@@ -221,9 +205,6 @@ def test_caveats_render_in_english(data):
     assert not __import__("re").search(r"[ぁ-ゖァ-ヺ一-龯]", out)
 
 
-# ===========================================================================
-# 3. 答えの言語
-# ===========================================================================
 
 S062 = "What is Chokai marimo?"
 S063 = "Is there parking at Shishigahana Wetland?"
@@ -332,9 +313,6 @@ def test_english_assertions_are_hedged_without_false_positives(data):
         assert check_turn_answer(ok, src, name_groups=groups).ok, ok
 
 
-# ===========================================================================
-# 4. 珍しい語の取りこぼしの補い・閾値未満の候補
-# ===========================================================================
 
 
 def test_rare_terms_from_the_question_and_queries():

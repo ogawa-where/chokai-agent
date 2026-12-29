@@ -1,4 +1,4 @@
-"""Alembic の実行環境（docs/design/field-experiment-design.md §4.4）。
+"""Alembic の実行環境。
 
 接続先は config.attributes["database_url"]（app.core.startup.upgrade_head が渡す）、無ければ
 app.core.settings.Settings().database_url。asyncpg のエンジンで流す。

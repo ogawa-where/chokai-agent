@@ -1,4 +1,4 @@
-"""会話の入出力（schemas層。docs/design/field-experiment-design.md §4.3）。
+"""会話の入出力（schemas層）。
 
 依存の終点（app.* を import しない）。プランの payload は保存した JSON（PlanPayload の dump）をそのまま返す。
 """
@@ -80,5 +80,5 @@ class ProposalOut(BaseModel):
     activities: list[ProposalActivity]
     created_at: datetime
     saved: bool
-    # Stored itinerary for opening an earlier proposal without rebuilding it.
+    # 以前の案を組み直さずに開くために、保存した行程
     payload: dict

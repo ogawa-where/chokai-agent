@@ -1,4 +1,4 @@
-"""通常のターンの照合と差し替え（21編 §17）・プランのあとの検索1回・検索の語の取りこぼしの補い。
+"""通常のターンの照合と差し替え・プランのあとの検索1回・検索の語の取りこぼしの補い。
 
 LLM はフェイク。照合のフィクスチャは違反の種類ごとに1つ以上（言い切り・範囲外の推測・電話番号・
 人数・施設名）。
@@ -63,7 +63,7 @@ def src(user: str = "滝の小屋に泊まりたい", history: str = "", tools: 
     return TurnSources(tool_texts=[tools], user_text=user, history_text=history)
 
 
-# --- 照合の種類ごと -----------------------------------------------------------
+# 照合の種類ごと
 
 
 def test_grounded_answer_passes(groups):
@@ -73,7 +73,7 @@ def test_grounded_answer_passes(groups):
 
 
 def test_assertion_is_rewritten_with_the_fixed_hedge(groups):
-    """E4c の言い切り（実例「約30名まで泊まれます」）→「〜と記載されています（最新は…）」。"""
+    """言い切り（実例「約30名まで泊まれます」）→「〜と記載されています（最新は…）」。"""
     text = "滝の小屋には約30名まで泊まれます（出典: 05_歴史文化観光.md > 7. 山小屋）。"
     check = check_turn_answer(text, src(), name_groups=groups)
     assert check.kinds == ["assertion"]
@@ -93,7 +93,7 @@ def test_second_assertion_is_not_hedged_twice(groups):
 
 
 def test_assertion_exemptions_match_the_eval(groups):
-    """否定・逐語引用（出典つき・ツール結果にある「通年営業」）は E4c と同じく違反にしない。"""
+    """否定・逐語引用（出典つき・ツール結果にある「通年営業」）は同じく違反にしない。"""
     s = src(tools=TOOL_TEXT + "コテージ村は通年営業")
     for ok in ("冬は通行できません。", "必ず登れるとは限りません。",
                "コテージ村は通年営業と記載されています（出典: 05_歴史文化観光.md）。"):
@@ -117,7 +117,7 @@ def test_assertion_patterns_are_the_same_as_the_eval():
     ("明日は晴れます。", "明日は晴れるとは限りません。"),
 ])
 def test_every_assertion_has_a_deterministic_hedge(groups, text, expected):
-    """言い切りは決まった形で必ず言い換え、文は落とさない（21編 §17 のあと。B06 の回帰）。"""
+    """言い切りは決まった形で必ず言い換え、文は落とさない。"""
     check = check_turn_answer(text, src(), name_groups=groups)
     assert check.kinds == ["assertion"]
     fixed, unresolved = repair_deterministic(text, check, src(), name_groups=groups)
@@ -215,7 +215,7 @@ def test_phone_dashes_and_name_aliases_are_normalized(groups):
                              name_groups=groups).ok
 
 
-# --- 差し替えの流れ（決まった直し方 → LLM 1回 → 文を落とす） -------------------
+# 差し替えの流れ（決まった直し方 → LLM 1回 → 文を落とす）
 
 
 class Rewriter(ScriptedChatModel):
@@ -239,7 +239,7 @@ async def test_assertion_only_answers_are_hedged_without_the_llm(data):
     assert llm.seen_messages == []
 
 
-# 実例（eval/e2e_results/followup-A2 の B06）。「通年営業」を括弧で引いた営業期間の食い違いの文が、
+# 実例。「通年営業」を括弧で引いた営業期間の食い違いの文が、
 # 言い切りの決まった直し方が無いために落ちた
 B06_Q = "遊佐町の西浜コテージ村・キャンプ場を利用したいのですが、所在地と連絡先を教えてください。"
 B06_TOOL = json.dumps({"pattern": "西浜コテージ村", "matches": [
@@ -332,7 +332,7 @@ async def test_clean_answer_is_not_replaced(data):
     assert await repair_turn_answer("滝の小屋の定員は30名です。", src(), data=data) is None
 
 
-# --- SSE（answer_replace） ------------------------------------------------------
+# SSE（answer_replace）
 
 SEARCH = {"tool_calls": [{"name": "search_knowledge", "args": {"queries": ["岩木山の登山"]}, "id": "s1"}]}
 
@@ -374,7 +374,7 @@ def store_iwaki() -> FakeStore:
                                             text="鳥海山は秋田県と山形県にまたがる", context="")]))
 
 
-# --- プランのあとの検索1回（21編 §17） --------------------------------------------
+# プランのあとの検索1回
 
 PLAN_MSG = "今度の日曜、子どもと行きたい。獅子ヶ鼻湿原の駐車場は何台？"
 PLAN_STEP = {"tool_calls": [{"name": "plan_day", "id": "p1", "args": {"date_text": "10月18日"}}]}
@@ -406,7 +406,7 @@ def test_fact_question_rule():
 
 
 def test_strip_plan_narration_keeps_english_fact_sentences_and_japanese_is_unchanged():
-    """FACT_WORDS に英語の語が増えても日本語の整形は同じ。英語の事実の文は残る（設計書 2026-10-18 §4.3）。"""
+    """FACT_WORDS に英語の語が増えても日本語の整形は同じ。英語の事実の文は残る。"""
     from app.usecases.chat_turn.answer_repair import strip_plan_narration
 
     ja = ("10月18日のプランを組みました。カードの注意をご確認ください。"
@@ -431,7 +431,7 @@ async def test_search_is_allowed_after_plan_day_for_a_fact(store_parking):
     k = kinds(events)
     assert k.index("plan") < k.index("token")
     assert [e["tool"] for e in only(events, "tool_start")] == ["plan_day", "search_knowledge"]
-    # plan_day のあとの生成に渡したのは検索（search・grep）だけ。上限（2回）まではその次も渡す（§5.3）
+    # plan_day のあとの生成に渡したのは検索（search・grep）だけ。上限（2回）まではその次も渡す
     names = [[t["function"]["name"] for t in (tools or [])] for tools in llm.seen_tools]
     assert names[1] == ["search_knowledge", "grep_knowledge"] and names[2] == names[1]
     # 「これ以上は検索できない」は上限に達したときだけ
@@ -477,7 +477,7 @@ async def test_no_search_after_plan_day_without_a_fact_question(store_parking):
 
 @pytest.mark.asyncio
 async def test_two_searches_run_with_plan_day_in_the_same_step(store_parking):
-    """同じ生成で plan_day と検索2つ → plan_day を先に実行し、検索は上限の2回まで（grep も。§5.3）。"""
+    """同じ生成で plan_day と検索2つ → plan_day を先に実行し、検索は上限の2回まで（grep も）。"""
     step = {"tool_calls": [FACT_STEP["tool_calls"][0], PLAN_STEP["tool_calls"][0],
                            {"name": "grep_knowledge", "id": "g1", "args": {"pattern": "獅子ヶ鼻湿原"}}]}
     llm = ScriptedChatModel(script=[step, {"content": "カードの注意をご確認ください。"}])
@@ -491,7 +491,7 @@ async def test_two_searches_run_with_plan_day_in_the_same_step(store_parking):
 
 @pytest.mark.asyncio
 async def test_grep_with_plan_day_runs_and_one_more_search_is_offered(store_parking):
-    """plan_day と同時の grep も実行し（上限2回の1回目。§5.3）、次の生成で検索をもう1回渡す。"""
+    """plan_day と同時の grep も実行し（上限2回の1回目）、次の生成で検索をもう1回渡す。"""
     step = {"tool_calls": [PLAN_STEP["tool_calls"][0],
                            {"name": "grep_knowledge", "id": "g1", "args": {"pattern": "獅子ヶ鼻湿原"}}]}
     llm = ScriptedChatModel(script=[step, FACT_STEP, {"content": "カードの注意をご確認ください。"}])
@@ -511,7 +511,7 @@ def test_plan_turn_check_covers_phone_count_and_facility_names(data):
     assert {"phone", "count", "name"} <= set(bad.kinds)
 
 
-# --- 検索の語の取りこぼしの補い（獅子ヶ鼻湿原のトイレ） ---------------------------
+# 検索の語の取りこぼしの補い（獅子ヶ鼻湿原のトイレ）
 
 
 def _h(doc: str, text: str):
@@ -558,7 +558,7 @@ def test_search_tool_swaps_in_the_covering_hit():
     assert [h["doc"] for h in out2["hits"]][-1] == "05" and len(store2.search_calls) == 1
 
 
-# --- 評価器は差し替え後の本文で E4c を数える ------------------------------------
+# 評価器は差し替え後の本文で言い切りを数える
 
 
 def test_e2e_runner_uses_the_replaced_answer():
@@ -587,7 +587,7 @@ def test_e2e_runner_uses_the_replaced_answer():
 
 
 def test_out_of_scope_place_hint_without_the_name_is_dropped(groups):
-    """実測（G01）: 所在地の文を落としても「湯沢市の観光協会へ」が残った。根拠に無い市町村名の文も落とす。"""
+    """例: 所在地の文を落としても「湯沢市の観光協会へ」が残った。根拠に無い市町村名の文も落とす。"""
     s = TurnSources(tool_texts=['{"hits": [{"chunk_text": "遊佐町・にかほ市の宿泊施設"}]}'],
                     user_text="銀山温泉の旅館の空室を教えて")
     text = ("銀山温泉は鳥海国定公園のナレッジの対象外です。"
@@ -601,7 +601,7 @@ def test_out_of_scope_place_hint_without_the_name_is_dropped(groups):
 
 
 def test_out_of_scope_prefecture_guess_is_dropped(groups):
-    """実測（G02）:「岩木山は青森県・秋田県にまたがる山なので、…一次情報でご確認ください」。"""
+    """例:「岩木山は青森県・秋田県にまたがる山なので、…一次情報でご確認ください」。"""
     s = TurnSources(tool_texts=['{"hits": [{"chunk_text": "鳥海山は秋田県と山形県にまたがる"}]}'], user_text=IWAKI)
     text = ("岩木山は本ナレッジの対象外です。"
             "岩木山は青森県・秋田県にまたがる山なので、青森県の観光協会などの一次情報でご確認ください。")
@@ -612,7 +612,7 @@ def test_out_of_scope_prefecture_guess_is_dropped(groups):
 
 
 def test_park_side_place_names_are_not_speculation(groups):
-    """実測: 「ナレッジは鳥海国定公園（…酒田市・にかほ市…）に限られ、岩木山は確認できませんでした」を落とした。"""
+    """例: 「ナレッジは鳥海国定公園（…酒田市・にかほ市…）に限られ、岩木山は確認できませんでした」を落とした。"""
     s = TurnSources(tool_texts=['{"hits": [{"chunk_text": "酒田市・にかほ市・遊佐町"}]}'], user_text=IWAKI)
     text = ("岩木山はナレッジの対象外です。手元の資料は鳥海国定公園（遊佐町・酒田市・にかほ市周辺）の案内に"
             "限られており、岩木山の登山ルートは確認できませんでした。")
@@ -637,7 +637,7 @@ def test_dedupe_repeated_answer():
     assert dedupe_repeated_answer(two) == two
 
 
-# --- 位置の関係の言い方（「管理棟付近の」）-------------------------------------------
+# 位置の関係の言い方（「管理棟付近の」）
 
 from app.usecases.answer_check import drop_relation_phrase, relation_violations
 
@@ -694,7 +694,7 @@ async def test_repair_drops_only_the_relation_phrase(data, groups):
                      "遊歩道の途中にはありません。")
 
 
-# 実測 S032: 15編 5.5 の本文（主題と目印が同じ行の隣り合う2文に分かれている）
+# 本文（主題と目印が同じ行の隣り合う2文に分かれている）
 AGARIKO_TEXT = json.dumps({"hits": [
     {"doc": "15_獅子ヶ鼻湿原フィールドガイド.md",
      "heading_path": ["5. 見どころの解説", "5.5 あがりこ大王と「あがりこ」の森（指定地外）"],
@@ -736,7 +736,7 @@ async def test_relation_never_drops_the_whole_sentence(data, groups):
     assert got is None or got[0] == text
 
 
-# --- 出典の接地（46問 H02: 10編の本文の「正本は 05_歴史文化観光.md」を出典のように書き写した）------
+# 出典の接地（本文の「正本は 05_歴史文化観光.md」を出典のように書き写した）
 
 from app.usecases.answer_check import citation_violations, doc_mentions, fix_citations, retrieved_sources
 
@@ -757,7 +757,7 @@ def test_retrieved_sources_are_the_hit_docs_not_docs_named_in_the_text():
 def test_doc_mentions_forms():
     found = [d for d, _, _ in doc_mentions("05編と第4編、`10_事業者ガイド受入体制.md`、15編、主要景勝地")]
     assert found == ["05_歴史文化観光.md", "04_主要景勝地.md", "10_事業者ガイド受入体制.md",
-                     "15_獅子ヶ鼻湿原フィールドガイド.md", "04_主要景勝地.md"]  # 「15編」は05編ではない
+                     "15_獅子ヶ鼻湿原フィールドガイド.md", "04_主要景勝地.md"]
 
 
 @pytest.mark.parametrize("text,fixed", [
@@ -841,7 +841,7 @@ async def test_stream_replaces_an_answer_citing_a_doc_not_retrieved():
     'Make the afternoon an onsen. Why is the water of Maruike blue?',
 ])
 async def test_separate_question_clause_searches_after_plan(user_text, store_parking):
-    """対話試験 2026-10-19 追加ラウンド：要望の後の別節質問も検索経路に戻す。"""
+    """要望の後の別節質問も検索経路に戻す。"""
     llm = ScriptedChatModel(script=[
         {'tool_calls': [{'name': 'plan_day', 'id': 'p1', 'args': {
             'date_text': '10月18日',
@@ -901,7 +901,7 @@ async def test_name_repair_restores_body_instead_of_only_citation(data, monkeypa
     assert result[1] == ['name']
 
 
-# --- 計画71 第6周: 実在の名前を「作った地名」として消さない ----------------------
+# 実在の名前を「作った地名」として消さない
 
 def _names(text, data, groups, user="おすすめのランチってどこ？"):
     from dataclasses import replace

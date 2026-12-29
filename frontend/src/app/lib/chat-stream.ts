@@ -1,20 +1,10 @@
 import { parseFrame, readSSEFrames } from "./sse";
 import { deviceHere } from "./geo";
-// POST /chat（SSE）のクライアント。04編 §2.2 のイベント形式が正。
-//
-// EventSource は GET しか送れず POST ボディに履歴を載せられないので、
-// oc2026 と同じく fetch + ReadableStream の手読みにする（06編 F3）。
-// フレーム分解ループは oc2026 `sendChatStream` から無改造で流用した資産で、
-// TCP チャンク境界が JSON や行の途中に落ちても壊れない（06編 F4）。
-//
-// バックエンドのフレームは
-//     event: token\ndata: {"text":"..."}\n\n
-// の形（`event:` 行にイベント名、`data:` 行にペイロード）。06編 §3.2 が想定していた
-// 「data の JSON に type を持つ」形も後方互換で受ける。
-//
-// 会話の履歴とプランの状態はサーバが持つ（spec
-// docs/design/field-experiment-design.md §4）。送るのは
-// {conversation_id, message, client_turn_id} で、履歴の切り詰めもサーバが行う。
+// POST /chat（SSE）のクライアント
+// EventSource は GET しか送れず POST ボディに履歴を載せられないので、fetch + ReadableStream の手読みにする。
+// フレーム分解は TCP チャンク境界が JSON や行の途中に落ちても壊れない。
+// フレームは `event: token\ndata: {"text":"..."}\n\n` の形。data の JSON に type を持つ形も後方互換で受ける。
+// 会話の履歴とプランの状態はサーバが持つ。送るのは {conversation_id, message, client_turn_id}
 import { ApiError, DisplayError, API_BASE, detailMessage, errorCodeOf, safeJson, type ErrorCode } from "./api";
 import { AuthError } from "./auth";
 import { errorText, t } from "./i18n";
@@ -23,7 +13,7 @@ import type { PlanPayload, PlanResponse } from "./plan";
 /** /chat の応答ヘッダ。conversation_id: null で送ったとき、サーバが作った会話の id が載る。 */
 export const CONVERSATION_HEADER = "X-Conversation-Id";
 
-/** event: tool_start（04編 §2.2 / schemas.ToolStartEvent）。id は astream_events の run_id。 */
+/** event: tool_start（schemas.ToolStartEvent）。id は astream_events の run_id。 */
 export interface ToolStartPayload {
   id: string;
   tool: string;
@@ -36,7 +26,7 @@ export interface ToolStartPayload {
   planKey?: string;
 }
 
-/** event: tool_end（フィールドは 04編 §4.5-3 で確定）。表示専用の要約でチャンク本文は載らない。 */
+/** event: tool_end。表示専用の要約でチャンク本文は載らない。 */
 export interface ToolEndPayload {
   id: string;
   tool: string;
@@ -73,7 +63,7 @@ export function parseHighlights(value: unknown): Highlight[] {
   }).slice(0, 3);
 }
 
-/** 計画83：答えの下のカード。天気は気象庁の予報の値、場所はナレッジの体験（サーバが写したもの）。 */
+/** 答えの下のカード。天気は気象庁の予報の値、場所はナレッジの体験（サーバが写したもの）。 */
 export interface WeatherCard {
   kind: "weather";
   date: string;
@@ -132,7 +122,7 @@ export interface DonePayload {
 }
 
 /**
- * event: answer_replace（21編 §7.4 の照合の後段）。token で流した本文の一部をサーバが
+ * event: answer_replace。token で流した本文の一部をサーバが
  * 直したとき、最新の応答の本文を text に置き換える。reasons は記録用（画面には出さない）。
  * 来ないこともある（来なければ token の累積がそのまま正）。
  */
@@ -152,7 +142,7 @@ export interface ErrorPayload {
 export const ERROR_CODE_HEADER = "X-Error-Code";
 
 /**
- * サーバのエラーの文を利用者の言語で（最終レビュー I3・設計書 field-experiment-design §7.1）。
+ * サーバのエラーの文を利用者の言語で。
  * 辞書に chat.err.<code> があれば英語はその文。日本語はサーバの文（今までと同じ。上限の字数も入る）を
  * そのまま出し、無いときだけ辞書の文。chat_busy/chat_capacity は両言語とも辞書の文。
  * 知らない code・code が無いときはサーバの文のまま。
@@ -210,12 +200,12 @@ export interface ChatStreamHandlers {
   askOnly?: boolean;
   onQueue?: (position: number | null) => void;
   onTurn?: (payload: TurnPayload) => void;
-  /** Server persistence is complete, independently of typewriter animation. */
+  /** サーバへの保存が済んだ（タイプライターの表示とは別） */
   onDone?: (payload: DonePayload) => void;
   onToken?: (text: string) => void;
   onToolStart?: (payload: ToolStartPayload) => void;
   onToolEnd?: (payload: ToolEndPayload) => void;
-  /** event: plan（21編 §7.1）。LLM の文章より先に、確定したプランが1回届く。 */
+  /** event: plan。LLM の文章より先に、確定したプランが1回届く。 */
   onPlan?: (payload: PlanPayload) => void;
   /** event: answer_replace。token の後（done の前でも後でも）に最大1回届く。 */
   onAnswerReplace?: (payload: AnswerReplacePayload) => void;
@@ -272,7 +262,7 @@ export async function sendChatStream(
     );
   }
 
-  // 401（セッション切れ）は AuthError。画面はログインへ戻す（計画2 Task 4）。
+  // 401（セッション切れ）は AuthError。画面はログインへ戻す。
   if (response.status === 401) throw new AuthError();
   // SSE を開く前のエラー（413 上限超過・422 バリデーション）は通常の JSON で来る。
   if (!response.ok) {
@@ -306,7 +296,7 @@ export async function sendChatStream(
     let payload: Record<string, unknown>;
     try { payload = JSON.parse(data) as Record<string, unknown>; }
     catch (cause) { console.error(cause); throw new ChatStreamError(t("err.stream_cut"), true); }
-    // event: 行があればそれが正。無ければ data 側の type を見る（06編 §3.2 互換）。
+    // event: 行があればそれが正。無ければ data 側の type を見る。
     const type = name || (typeof payload.type === "string" ? payload.type : "");
     if (type === "queue") handlers.onQueue?.(typeof payload.position === "number" ? payload.position : null);
     else if (isChatEvent(type, payload, "turn")) handlers.onTurn?.(payload);

@@ -1,4 +1,4 @@
-"""計画52：対話 runner と同じ経路を通し、LLM の HTTP コンテキストを保存する。
+"""対話 runner と同じ経路を通し、LLM の HTTP コンテキストを保存する。
 
 python eval/context_dump.py --ids L2-JA-EDIT-CTX-001 --run-name before
 ストリームの usage を得るため stream_options.include_usage だけを補う。

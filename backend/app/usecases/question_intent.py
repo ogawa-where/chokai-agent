@@ -1,4 +1,4 @@
-"""Shared boundary between information questions and explicit itinerary requests."""
+"""情報の質問と、行程の明示的な依頼との境目（共有）。"""
 import re
 import unicodedata
 
@@ -44,13 +44,13 @@ def question_not_plan(text, lang='ja', *, include_place=True):
 
     if not is_question:
         return False
-    # A bare recommendation request starts experience intake, even with a question
-    # mark. Only questions about a concrete topic or place bypass that intake.
+    # 単なるおすすめの依頼は、疑問符があっても体験の聞き取りを始める。
+    # 具体的な話題・場所についての質問だけが、その聞き取りを飛ばす
     if any(topic(text, name) for name in ('pets', 'accessibility', 'rain', 'ai_names', 'self')):
         return True
     if current_visit_question(text):
         return True
-    # These information questions can refer to a place from the preceding turn.
+    # これらの情報の質問は、直前のやりとりの場所を指せる
     if re.search(r'何が見られる|いつ開|どう行く|(?:どれくらい|どのくらい)歩く|\bhow long\b.*\bwalk\b|\bis it open\b', text, re.I):
         return True
     if not include_place:
@@ -65,7 +65,7 @@ _RAIN_DAY_WISH = re.compile(r'雨(?:の日|天)?(?:版)?(?:に|で|を)?(?:し�
 
 
 def rain_change_request(text):
-    """A desired weather adaptation is an edit even when phrased as a question."""
+    """希望の天気への対応は、疑問の形でも編集として扱う。"""
     target = topic(text, 'indoor') or topic(text, 'rain') or (topic(text, 'outdoor') and '減ら' in text)
     request = topic(text, 'change') or (topic(text, 'indoor') and any(w in text for w in ('できる', 'できます'))) or bool(_RAIN_DAY_WISH.search(text))
     return bool(target and request and not any(w in text for w in ('しない', '変えない', '減らさない')))
@@ -82,7 +82,7 @@ def place_category(text):
 
 
 def current_visit_question(text):
-    """Seasonal access questions exclude advice about preparing for a visit."""
+    """季節のアクセスの質問に、訪問の準備の助言は含めない。"""
     visit_text = re.sub(r'(?:今の|この)時期', '', text)
     return (topic(text, 'current') and topic(visit_text, 'visit')
             and not re.search(r'服装|持ち物|注意|装備|靴|着て|格好|準備|気を[つ付]け|wear|clothing|bring|equipment|precaution', text, re.I))

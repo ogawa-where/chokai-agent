@@ -1,9 +1,4 @@
-"""コードが作る文の辞書（計画6 Task 3。設計書 docs/design/field-experiment-design.md §7）。
-
-- 全 key に ja・en の両方があり、空でなく、{placeholder} が両方で同じ
-- t() は kw で埋める。知らない key はテストでは KeyError、知らない言語は日本語に落とす
-- データの表示名（関心・地域）と同じ日本語を持つ（辞書とデータが食い違わない）
-"""
+"""コードが作る文の辞書：全 key に ja・en があり、空でなく {placeholder} が両方で同じ。t() は kw で埋め、知らない key は KeyError、知らない言語は日本語に落とす。データの表示名（関心・地域）と同じ日本語を持つ"""
 from __future__ import annotations
 
 import string

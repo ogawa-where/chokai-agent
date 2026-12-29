@@ -80,7 +80,7 @@ def d():
     return run(setup(480))
 
 
-# --- 計画データ・状態の入口 -----------------------------------------------------------------
+# 計画データ・状態の入口
 
 def test_no_shown_plan_raises():
     with pytest.raises(ValueError, match='A shown plan is required'):
@@ -106,7 +106,7 @@ def sea_closed_in_english(a, mp):
     return edit(a, [op('add', kind='sea')], lang='en')
 
 
-# --- 操作が読めない・もう満たしている -----------------------------------------------------------
+# 操作が読めない・もう満たしている
 
 @case
 def unresolved_kind(a, mp):
@@ -153,7 +153,7 @@ def time_failure_falls_back_to_reader_ops(a, mp):
     return edit(a, [op('extend_evening', target='ACT-0809', time='zzz')], text='帰りが遅くなってもいい')
 
 
-# --- 時刻の変更 -------------------------------------------------------------------------------
+# 時刻の変更
 
 @case
 def start_time_rejected_by_condition(a, mp):
@@ -190,7 +190,7 @@ def start_time_too_late_keeps_plan(a, mp):
     return edit(a, [op('set_start', time='15:00')])
 
 
-# --- 施設属性の依頼 -----------------------------------------------------------------------------
+# 施設属性の依頼
 
 @case
 def replace_by_the_sea_when_single_stop(b, mp):
@@ -207,7 +207,7 @@ def replace_waterfall_target_protected(a, mp):
     return edit(a, [op('replace', kind='waterfall', target='1')])
 
 
-# --- 1 か所だけのときの「減らす」・お昼の組み直し -----------------------------------------------
+# 1 か所だけのときの「減らす」・お昼の組み直し
 
 @case
 def single_fewer_without_shorter_replacement(b, mp):
@@ -237,7 +237,7 @@ def lunch_searched_again_when_first_build_loses_it(a, mp):
     return edit(a, [op('fewer')])
 
 
-# --- 案の数・同意つきの追加・お昼の案（on_route を差し替えて届かせる）-------------------------------
+# 案の数・同意つきの追加・お昼の案（on_route を差し替えて届かせる）
 
 @case
 def add_with_three_options_shows_two(a, mp):
@@ -267,7 +267,7 @@ def lunch_search_extra_when_plan_has_no_lunch(b, mp):
     return edit(b, [op('set_lunch')])
 
 
-# --- run_edit（ボタンの操作を適用する側）---------------------------------------------------------
+# run_edit（ボタンの操作を適用する側）
 
 def applied(shown, spec, lang='ja'):
     out = pe.run_edit(spec, shown.plan_state, shown, NOW, fair(DAY, now=NOW), D, lang)
@@ -3222,7 +3222,7 @@ EXPECTED = {'preferences_sort_facility_candidates': {'note': '今の時間と移
 # END EXPECTED
 
 
-# --- 条件だけ受け取り、行程が変わらなかったとき、返答がそれを言う ------------------------------------
+# 条件だけ受け取り、行程が変わらなかったとき、返答がそれを言う
 
 EVENING_OPS = [[op('extend_evening')], [op('more'), op('extend_evening')], [op('fewer')], [op('set_lunch')], [op('add', kind='sea')]]
 

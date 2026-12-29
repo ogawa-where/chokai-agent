@@ -1,4 +1,4 @@
-"""T6 データの検査（docs/21 §9.1）と起動時の検査（§4.1）。"""
+"""T6 データの検査と起動時の検査。"""
 from __future__ import annotations
 
 import itertools
@@ -42,7 +42,7 @@ def test_every_site_has_point_area_zone_and_municipality():
 
 
 def test_sites_in_an_area_are_within_20km():
-    """同じ地域の2点は直線20km以内（§2.3［仮説］）。"""
+    """同じ地域の2点は直線20km以内。"""
     d = get_planning_data()
     for area in d.areas:
         sites = [s for s in d.sites.values() if s.area == area]
@@ -96,7 +96,7 @@ def test_startup_check_fails_on_missing_site_point(tmp_path):
         load_planning_data(dst)
 
 
-# --- データの整合（2026-10-12 のデータ整備：facilities の status・クマの随時情報・航路・関心タグ・定型文） ---
+# データの整合
 
 
 def _raw(name):
@@ -104,7 +104,7 @@ def _raw(name):
 
 
 def test_facility_status_is_tracked_and_points_at_real_activities():
-    """休止中の施設は status（TrackedValue）と、成り立たなくなる体験の一覧を持つ（GATE-FAC-1）。"""
+    """休止中の施設は status（TrackedValue）と、成り立たなくなる体験の一覧を持つ。"""
     d = get_planning_data()
     acts = {a["id"] for a in _raw("activities_seed.json")["activities"]}
     with_status = [f for f in d.facilities if "status" in f]
@@ -119,7 +119,7 @@ def test_facility_status_is_tracked_and_points_at_real_activities():
 
 
 def test_only_real_bear_warnings_have_type_bear_warning():
-    """GATE-BEAR-3（出没警報）が見る type は、県の「出没警報」だけに付ける（強化期間・注意報は別の type）。"""
+    """出没警報（GATE-BEAR-3）が見る type は、県の「出没警報」だけに付ける（強化期間・注意報は別の type）。"""
     for n in _raw("notices.json")["notices"]:
         if n["type"] == "bear_warning":
             assert "出没警報" in n["title"], n["id"]
@@ -187,9 +187,8 @@ def test_gate_fac_1_blocks_only_listed_activities():
         assert ev.block is None or ev.block.rule.id != "GATE-FAC-1", aid
 
 
-# ペット・車椅子の値は根拠つきでだけ埋める（docs/21 §4.3 MOBILITY、12編 2.13・3.8、11編 CONS-08）
-# ACT-1001・ACT-1002 の prohibited は出典が無いまま当初から入っている値（2026-10-12 時点で施設公式・条例に記載を確認できず）
-_PETS_UNSOURCED: set[str] = set()  # 2026-10-12: 出典の無い prohibited（ACT-1001・1002）は unknown に戻した
+# ペット・車椅子の値は根拠つきでだけ埋める
+_PETS_UNSOURCED: set[str] = set()  # 出典の無い prohibited（ACT-1001・1002）は unknown にしてあるので空
 
 
 def _cites(a, field):
@@ -209,14 +208,14 @@ def test_pets_and_wheelchair_values_come_from_sources():
             assert acc.get("note"), a["id"]
         if acc.get("assistance_dog") == "allowed":
             assert _cites(a, "accessibility") or _cites(a, "pets") or acc.get("note"), a["id"]
-        # 2026-10-12 以降に足したペット・バリアフリー専用の出典は原文の引用を持つ
+        # 後から足したペット・バリアフリー専用の出典は原文の引用を持つ
         for s in _cites(a, "pets") + _cites(a, "accessibility"):
             if s["retrieved_at"] >= "2026-10-12" and set(s["applies_to_fields"]) <= {"pets", "accessibility"}:
                 assert s.get("quote"), (a["id"], s["url"])
 
 
 def test_pets_and_wheelchair_spot_values():
-    """出典で確かめた値（2026-10-12）。"""
+    """出典で確かめた値。"""
     acts = {a["id"]: a for a in _raw("activities_seed.json")["activities"]}
     # 猛禽類保護センター：ペット入館不可・補助犬のみ可
     assert acts["ACT-0903"]["pets"] == "prohibited"
@@ -249,7 +248,7 @@ def test_pets_plan_uses_only_confirmed_activities():
                 assert data.activities[s.activity_id].raw.get("pets") in ("allowed", "leashed_only"), (d, s.activity_id)
 
 
-# --- 検証ツール（chokai_knowledge/tools/validate_data.py）を同じテストで回す ---
+# 検証ツール（chokai_knowledge/tools/validate_data.py）を同じテストで回す
 
 
 def _validator():
@@ -290,7 +289,7 @@ def test_validate_data_tool_catches_schema_and_reference_errors(tmp_path, monkey
     assert "GATE-NOPE-1" in out
 
 
-# --- 海水浴場の期間（2026-10-12 に公式で再確認） ---
+# 海水浴場の期間
 
 
 def test_beach_swimming_windows_match_official_pages():
@@ -319,7 +318,7 @@ def test_kisakata_beach_is_out_after_the_season_ended():
     assert season_check(a, date(2026, 7, 26))[0] == "out"  # トライアスロンで終日遊泳不可
 
 
-# --- データの鮮度（起動時の警告と /health の data） ---
+# データの鮮度（起動時の警告と /health の data）
 
 
 def test_data_freshness_lists_expired_and_expiring_items():
@@ -362,7 +361,7 @@ def test_data_freshness_is_logged_at_startup(caplog):
     assert "ACT-0904" in text and "年の期間の終わり 2026-10-31" in text
 
 
-# --- 判定規則と確認先の英訳（計画6 Task 1。設計書 field-experiment-design §7.1／Review Focus 2） ---
+# 判定規則と確認先の英訳
 
 
 def _outside_parens(t: str) -> str:
@@ -407,7 +406,7 @@ def test_loaded_rules_and_links_carry_english():
     assert all(link.get("label_en") for link in d.links.values())
 
 
-# 旧 caveats.EN_LEADS（Task 2 で消した）の12件。text_en の what（状況）＋ do（指示）にそのまま入っている
+# 旧 caveats.EN_LEADS の12件。text_en の what（状況）＋ do（指示）にそのまま入っている
 _OLD_EN_LEADS = {
     "GATE-BEAR-1": "This place is inside a bear no-entry area set by Akita Prefecture. "
                    "Cancel this activity, and do not enter even by switching to another course.",
@@ -445,7 +444,7 @@ def _norm_en(s: str) -> str:
 
 
 def test_en_leads_are_the_rules_english_what_and_do():
-    """caveats.py の EN_LEADS は Task 2 で消した。12件は text_en の what＋do にそのまま入っている（指示は do だけ）。"""
+    """caveats.py の EN_LEADS は消した。12件は text_en の what＋do にそのまま入っている（指示は do だけ）。"""
     from app.usecases import caveats
 
     rules = {r["id"]: r for r in _raw("gate_rules.json")["rules"]}
@@ -495,7 +494,7 @@ def test_english_keeps_every_number_of_the_rule():
     ("装備不十分", "insufficient gear", True),  # 十分は数ではない
     ("15.3％", "15.3%", True),
     ("15.3％", "15%", False),
-    # 最終レビュー M1：時の am・pm と、分の単位を取り違えない
+    # 時の am・pm と、分の単位を取り違えない
     ("9時に出発", "start at 9 am", True),
     ("9時に出発", "start at 9 a.m.", True),
     ("9時に出発", "start at 9:00", True),
@@ -558,7 +557,7 @@ def test_startup_check_fails_on_empty_english_text(tmp_path):
 
 
 def test_startup_check_skips_rules_without_english(tmp_path):
-    """text_en の無い規則は検査しない（日本語のまま出す。Task 2）。"""
+    """text_en の無い規則は検査しない（日本語のまま出す）。"""
     dst = _copy_data(tmp_path)
     p = dst / "gate_rules.json"
     data = json.loads(p.read_text(encoding="utf-8"))
@@ -578,7 +577,7 @@ def test_validate_data_tool_catches_a_dropped_number(tmp_path, monkeypatch, caps
     assert "GATE-DAY-5" in out and "14" in out
 
 
-# --- 関心タグの英語名（計画6 Task 5。オンボーディングのチップを英語で出す） ---
+# 関心タグの英語名
 
 
 def test_interest_tags_have_english_labels_matching_the_dictionary():

@@ -1,14 +1,9 @@
 // 登録した題名はゴシック、操作は角丸と輪郭で示す。
-// マイプラン（/my-plans。spec docs/design/field-experiment-design.md §5.1）。
-//
-// 登録したプランの一覧（サーバの並び＝登録の新しい順）。1行は題（日付・地域）・登録日時・
-// 保存時の行程の名前。開くと登録時の snapshot の payload をそのまま PlanPanel（readOnly）で描く
-// （再計算しない。日付が過ぎていてもそのときのカードが出る。計画3 Review Focus 4）。
-// 削除後は画面下の通知から8秒間取り消せる。
-// 401 は onAuthError（App がログインへ戻す）、5xx・通信断は共通の1行と「もう一度試す」。
-// 詳細は /my-plans/{id}（一覧から push。ブラウザの「戻る」で一覧へ戻る。計画3 最終レビュー M3）。
-// 「一覧へ戻る」は一覧から push で来たなら history.back()、URL を直接開いたなら /my-plans へ replace
-// （履歴に一覧を2つ積まない）。別の端末で削除済み（詳細・削除の 404）は一覧へ戻してその行を消す（M5）。
+// マイプラン（/my-plans）。登録したプランの一覧（サーバの並び＝登録の新しい順）と、詳細（/my-plans/{id}）
+// 詳細は登録時の snapshot の payload をそのまま PlanPanel（readOnly）で描く（再計算しない。日付が過ぎていてもそのときのカードが出る）
+// 削除後は画面下の通知から8秒間取り消せる。401 は onAuthError、5xx・通信断は共通の1行と「もう一度試す」
+// 「一覧へ戻る」は一覧から push で来たなら history.back()、URL を直接開いたなら /my-plans へ replace（履歴に一覧を2つ積まない）
+// 別の端末で削除済み（詳細・削除の 404）は一覧へ戻してその行を消す
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 
@@ -28,7 +23,7 @@ import { useRoute } from "../lib/useRoute";
 import { PlanPanel, type PlanControls } from "./PlanPanel";
 
 const LIST_PATH = "/my-plans";
-/** 削除済みのプランを開こうとしたとき（別の端末で削除。M5）の1行。今の言語で作る。 */
+/** 削除済みのプランを開こうとしたとき（別の端末で削除）の1行。今の言語で作る。 */
 const goneMessage = (): string => t("saved.gone");
 
 /** /my-plans/{id} の id。一覧（/my-plans）なら null。 */
@@ -87,7 +82,7 @@ export function SavedPlansScreen({
   const openId = detailIdOf(path);
   // 詳細へ一覧から push で来たか（「一覧へ戻る」を history.back() にするか）。
   const detailPushedRef = useRef(false);
-  // 一覧の上に出す1行（削除済みのプランを開いた。M5）。
+  // 一覧の上に出す1行（削除済みのプランを開いた）。
   const [notice, setNotice] = useState<string | null>(null);
 
   const fail = useCallback(
@@ -254,7 +249,7 @@ function SavedRow({
       showDeleted(async () => { await changeSidebarItem(`/plans/saved/${row.id}`, "PATCH", { restore: true }); onRestored(); });
       onDeleted();
     }, (e: unknown) => {
-      // 404 は別の端末で削除済み。消えたものとして扱う（M5）。
+      // 404 は別の端末で削除済み。消えたものとして扱う。
       if (isNotFound(e)) {
         onDeleted();
         return;
@@ -319,7 +314,7 @@ function SavedDetailView({
   id: number;
   backToChat: boolean;
   onClose: () => void;
-  /** 404（削除済み）。一覧へ戻してその行を消す（M5）。 */
+  /** 404（削除済み）。一覧へ戻してその行を消す。 */
   onGone: () => void;
   fail: (e: unknown) => string | null;
 }) {

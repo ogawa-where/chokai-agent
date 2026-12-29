@@ -1,4 +1,4 @@
-"""snapshot_store を実 PostgreSQL で同時に流す（監査 B3：proposal_no の重複）。DATABASE_URL_TEST が無ければ skip。"""
+"""snapshot_store を実 PostgreSQL で同時に流す。DATABASE_URL_TEST が無ければ skip。"""
 from __future__ import annotations
 
 import asyncio

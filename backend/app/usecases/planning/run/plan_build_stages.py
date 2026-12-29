@@ -55,7 +55,7 @@ async def prepare_shown_names_and_time(ctx: RunContext) -> None:
     """表示中の名前（好みにしない語）と、時刻の提案かどうかを決める。"""
     args, asking, data, now = ctx.args, ctx.asking, ctx.data, ctx.now
     prev, shown, spec, turn = ctx.prev, ctx.shown, ctx.spec, ctx.turn
-    # 対話試験 2026-10-19 追加ラウンド：表示名・別名・場所名の中だけのタグ語は好みにしない。
+    # 表示名・別名・場所名の中だけのタグ語は好みにしない
     shown_names: list[str] = []
     for slot in shown.slots if shown else ():
         activity = data.activities.get(slot.activity_id or '')
@@ -71,15 +71,14 @@ async def prepare_shown_names_and_time(ctx: RunContext) -> None:
     # 時刻の提案（「from 2 pm」「14時から」）は、表示中のプランがあっても発話から読む（LLM の start_text が無い回の保険）
     time_proposal = (turn.plan_payload is not None and not asking
                      and looks_like_time_proposal(turn.user_text, sun_times(prev.conditions.visit_date.value or now.date())))
-    # 計画39 の対話試験：「Let's start early afternoon」「やっぱり10時から」で LLM が start_text を入れない回がある。
+    # 「Let's start early afternoon」「やっぱり10時から」で LLM が start_text を入れない回がある。
     # 表示中のプランへの問いでない発話に、出発・終了の語句が解けて、LLM の時刻が無ければ発話を読む
     if (not time_proposal and turn.plan_payload is not None and not asking and spec is None
             and not args.start_text and not args.end_text and not is_question(turn.user_text)
             and re.search(r"から|出たい|出発|\b(?:start|leave|depart|set off|from)\b", turn.user_text, re.I)
             and (parse_time_text(turn.user_text, sun_times(prev.conditions.visit_date.value or now.date())) or (None,))[0] is not None):
-        # 出発の語句だけ（「We'll be back by 4 pm」のような終わりの言い方は今までどおり LLM の end_text だけ。§5.3）
+        # 出発の語句だけ読む（「We'll be back by 4 pm」のような終わりの言い方は LLM の end_text だけ）
         time_proposal = True
-    # 最初のプランの発話（「明日、夫婦で、from 10 am」）も、LLM が start_text を入れなければ発話の時刻の語句を読む
     ctx.shown_names = shown_names
     ctx.time_proposal = time_proposal
     return
@@ -91,7 +90,7 @@ async def prepare_request(ctx: RunContext) -> None:
     now, prev, shown, shown_names = ctx.now, ctx.prev, ctx.shown, ctx.shown_names
     time_proposal, turn = ctx.time_proposal, ctx.turn
     if bare_recommendation(turn.user_text) and (args.interest_changes or args.avoid):
-        # 「おすすめは？」には関心の手がかりが無い。LLM の推した関心（実機：湿原を「おすすめは」から）は捨て、段で聞く（計画30）
+        # 「おすすめは？」には関心の手がかりが無い。LLM が推した関心（「おすすめは」から湿原など）は捨てて、段で聞く
         turn.dropped += [f"interest:{c.tag}:bare_recommendation" for c in args.interest_changes]
         args = args.model_copy(update={"interest_changes": [], "avoid": []})
     request_text = turn.user_text
@@ -151,7 +150,7 @@ async def prepare_diff_from_prev(ctx: RunContext) -> None:
         remember_intake_names(applied.state, turn.user_text, data)
     normalized = unicodedata.normalize("NFKC", turn.user_text).casefold()
     masked = mask_place_names(normalized)
-    # 発話に関心の語がある関心だけを「この発話で言った体験」と数える（LLM が「おすすめ」から滝を推した回を除く。計画30 の実機）
+    # 発話に関心の語がある関心だけを「この発話で言った体験」と数える（LLM が「おすすめ」から滝を推した回を除く）
     added_tags: list[InterestTag] = [tag for tag, i in applied.state.interests.items()
                   if (i.mean > prev.interests.get(tag, Interest()).mean or i.n > prev.interests.get(tag, Interest()).n)
                   and re.search(INTEREST_WORDS[tag][0] + "|" + en_word(INTEREST_WORDS[tag][1]), masked, re.I)]
@@ -187,10 +186,9 @@ async def prepare_experience_choice(ctx: RunContext) -> None:
 
 
 async def hold_pending_card(ctx: RunContext) -> PlanPayload | None:
-    """別の条件を読んでも、まだ答えていない問いのカードを勝手に進めない（計画61）。"""
+    """別の条件を読んでも、まだ答えていない問いのカードを勝手に進めない。"""
     applied, data, lang, now = ctx.applied, ctx.data, ctx.lang, ctx.now
     prev, rain_concern, shown, turn = ctx.prev, ctx.rain_concern, ctx.shown, ctx.turn
-    # 計画61：別の条件を読んでも、まだ答えていないカードを勝手に進めない。
     if shown and shown.status.startswith('need_') and ('voi' in applied.state.asked or (rain_concern and shown.status in ('need_time', 'need_date'))) and not applied.warnings and not applied.hints:
         current = with_pending_card(shown)
         key = current.question.key if current.question else None
@@ -235,7 +233,7 @@ async def ask_experience_or_values(ctx: RunContext) -> PlanPayload | None:
         applied.state.asked.append("experience")
     if first and intake_active(applied.state) and not FACT_WORDS.search(turn.user_text) and not asks_fact_beyond_plan(turn.user_text):
         # 読み取れない語句・日帰りだけ等の案内があるターンは、先にその問い（日付など）へ。価値は条件の前に聞く（安全網）
-        # （計画32 の対話の台本 DATE-005・ROB-001：案内が価値の問いのあとで消えた）
+        # 案内が価値の問いのあとで消えないようにする
         if "values" not in applied.state.asked and not applied.warnings and not applied.hints:
             question = values_question(applied.state, data, lang)
             payload = PlanPayload(status="need_question", plan_state=applied.state, question=question)
@@ -251,7 +249,7 @@ async def ask_experience_or_values(ctx: RunContext) -> PlanPayload | None:
         st = applied.state
         if st.conditions.visit_date.value is not None and decision_weather is None:
             decision_weather = await fetch_weather_context(settings=s)
-        # 計画71 第5周：場所の名は、利用者がこの発話で地域を言ったときだけ入れる（言っていない「鳥海山なら」を出さない）
+        # 場所の名は、利用者がこの発話で地域を言ったときだけ入れる（言っていない「鳥海山なら」を出さない）
         said_area = area_mention(turn.user_text, data, allow_origin=False)
         said_label = re.split(r'[（(]', data.areas[said_area])[0].strip() if lang != 'en' and said_area in data.areas else None
         payload = experience.payload(st, prev, now, decision_weather, data, lang, place_label=said_label or None)
@@ -281,7 +279,7 @@ async def rebuild_plan(ctx: RunContext) -> PlanPayload | None:
     added_tags, applied, data, decision_weather = ctx.added_tags, ctx.applied, ctx.data, ctx.decision_weather
     lang, now, other_date, prev = ctx.lang, ctx.now, ctx.other_date, ctx.prev
     request_text, s, shown, turn = ctx.request_text, ctx.s, ctx.shown, ctx.turn
-    # 未解決の時刻への答えでは既定の9時へ進めず、もう一度尋ねる（設計書 2026-10-18 §4.6）。
+    # 未解決の時刻への答えでは既定の9時へ進めず、もう一度尋ねる
     if (tr("answer.unparsed_datetime", lang) in applied.hints
             and shown is not None and shown.status == "need_time"):
         applied.state.prompted_time = False
@@ -290,7 +288,7 @@ async def rebuild_plan(ctx: RunContext) -> PlanPayload | None:
     if weather is None:
         weather = await fetch_weather_context(settings=s)
     # 変化の1行の基準：このターンで組んだプランがあればそれ、無ければ保存済み snapshot の payload
-    # （§4.3：参加者が見たカードと比べる。天気・時刻で組み直さない）。どちらも無ければ表示中のプランは無い
+    # （参加者が見たカードと比べる。天気・時刻で組み直さない）。どちらも無ければ表示中のプランは無い
     before = turn.latest if turn.latest is not None else turn.plan_payload
     stable = bool(shown and shown.status == 'ok' and shown.date == applied.state.conditions.visit_date.value
                   and logistics_only(prev, applied.state) and not added_tags
@@ -332,7 +330,7 @@ async def add_one_for_count(ctx: RunContext) -> PlanPayload | None:
     data, lang, now, payload = ctx.data, ctx.lang, ctx.now, ctx.payload
     prev, request_text, shown, turn = ctx.prev, ctx.request_text, ctx.shown, ctx.turn
     weather = ctx.weather
-    # 時間帯の件数を先に試し、入らないときだけ従来の検証済み代案を返す。
+    # 時間帯の件数を先に試し、入らないときだけ検証済みの代案を返す。
     # 一日の件数（「もう少し詰め込みたい」= count_total）も同じ。組み直しで件数が増えなかったのに、行程だけが入れ替わった返事にしない
     count_key = next((key for key, value in day_shape_actions(request_text) if key in ('count_morning', 'count_afternoon', 'count_total') and value == '+1'), None)
     count_period: Literal['morning', 'afternoon'] | None = COUNT_PERIODS.get(count_key[6:]) if count_key else None
@@ -370,11 +368,11 @@ async def prepare_question_and_notes(ctx: RunContext) -> None:
         elif payload.question and payload.question.key == "stay":
             question_text = stay_question(payload.plan_state, PlanContext.build(data,payload.plan_state,now,weather),lang).text
         elif payload.question and payload.question.key in ("origin", "start_past"):
-            # Engine already composed these questions; preserve their localized text.
+            # エンジンが組み立て済みの問いなので、言語に合わせた文をそのまま使う
             question_text = payload.question.text
             bare = "Where will you set off from?" if lang == "en" else "どこから出発しますか？"
             if payload.question.key == "origin" and question_text.endswith(bare):
-                # 計画36：エンジンの受け答えは会話の前の状態を知らない（「では、そのまま進めます」）。
+                # エンジンの受け答えは会話の前の状態を知らない（「では、そのまま進めます」）。
                 # 問いだけを渡し、受け答えはここで前の状態と比べて作る（「13時から、いいですね。」）
                 question_text = bare
         utterance(payload, prev, now, weather, data, lang, hints=extra_notes, question_text=question_text, user_text=turn.user_text)
@@ -385,7 +383,7 @@ async def prepare_question_and_notes(ctx: RunContext) -> None:
         payload.notes = [*applied.warnings, *[n for n in payload.notes if n not in extra_notes], *applied.hints]
 
     payload = await finalize_turn_question(payload, turn, s)
-    # 計画60追補：日付チップにも問いの本文を持たせ、行き止まり救済と同じカードを返す。
+    # 日付チップにも問いの本文を持たせ、行き止まり救済と同じカードを返す
     if payload.status == 'need_date' and payload.question is None:
         payload.question = Question(key='visit_date', text=plan_answer_text(payload, lang=lang),
             options=[QuestionOption(label=c.label, action=PlanAction(
@@ -400,7 +398,7 @@ async def prepare_change_note(ctx: RunContext) -> None:
     now, payload, prev, request_text = ctx.now, ctx.payload, ctx.prev, ctx.request_text
     shown, stable, turn = ctx.shown, ctx.stable, ctx.turn
     # 最初のプラン（表示中のプランが無い）では「◯◯にしました」は出さない。嗜好だけの state は
-    # 表示中のプランではない（§4.3。表示中かは保存済み snapshot の payload で決める）
+    # 表示中のプランではない（表示中かは保存済み snapshot の payload で決める）
     first = (turn.plan_payload is None or turn.plan_payload.status != "ok") and not turn.payloads
     requests = day_shape_actions(request_text, data, prev, {f"{x.slot}#{i}": x.activity_id for i, x in enumerate(before.slots) if x.activity_id} if before else {})
     targets = dict(applied.state.day.counts)
@@ -469,7 +467,7 @@ async def describe_priority(ctx: RunContext) -> PlanPayload | None:
         payload.change_note = text
         push_edit(payload.plan_state, 'add_one:' + ','.join(added_tags), 'applied', {}, text)
     if shown and shown.status == 'ok' and payload.status == 'ok' and shown.date == payload.date and requests:
-        # 計画52：件数やペースなどの従来の入口も、カードの行程を本文で言い直さない。
+        # 件数やペースなどの入口も、カードの行程を本文で言い直さない
         text = outcome or describe_change(shown, payload, data, lang)
         payload.change_note = text
         payload.addon_offer = None

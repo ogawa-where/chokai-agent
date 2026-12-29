@@ -1,4 +1,4 @@
-"""システムプロンプトと定型文（03編 §3・§5）。"""
+"""システムプロンプトと定型文。"""
 
 from app.usecases.prompts.system import SYSTEM_PROMPT, build_system_prompt
 

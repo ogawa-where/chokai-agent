@@ -99,7 +99,7 @@ it("待機中の破棄で層を外す", async () => {
   expect(onFailure).not.toHaveBeenCalled();
 });
 
-// 計画38 実機：式の誤りは style 全体を落とし、地理院へ戻ってしまう。本物の liberty（2026-10-28 取得）で確かめる。
+// 式の誤りは style 全体を落とし、地理院へ戻ってしまう。本物の liberty で確かめる。
 it.each(["ja", "en"] as const)("本物の liberty を %s に直しても style として正しい", lang => {
   const errors = validateStyleMin(localizeStyle(liberty as unknown as StyleSpecification, lang));
   expect(errors.map(e => e.message)).toEqual([]);

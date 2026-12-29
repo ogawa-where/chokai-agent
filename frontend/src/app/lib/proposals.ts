@@ -1,3 +1,4 @@
+// 2つの案の違いを、枠ごとの行にまとめる
 import { groupSlots, slotLabel, type PlanPayload, type Slot } from "./plan";
 import { t } from "./i18n";
 

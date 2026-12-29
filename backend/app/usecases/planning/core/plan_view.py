@@ -16,10 +16,9 @@ def rain_text_basis(text: str) -> str:
 
 
 def rain_basis(p) -> str:
-    """雨の日版（mode == "rain"）で組んだ根拠の言い方。forecast=雨の予報、snow=雪の予報、asked=利用者が雨の日を選んだ、
-    likely=予報の文は雨でないくもりで降水確率が高い。予報の文を言い換えない（くもりを「雨の予報」と言わない）ために文を選ぶのに使う。"""
+    """雨の日版で組んだ根拠。forecast=雨の予報、snow=雪の予報、asked=利用者が雨の日を選んだ、likely=くもりで降水確率が高い（くもりを「雨の予報」と言わないために使う）"""
     if not p.weather.available:
-        return "asked" if p.plan_state.weather_mode == "rain" else "forecast"  # 予報が無いのに雨の日版にするのは、利用者の指定のとき
+        return "asked" if p.plan_state.weather_mode == "rain" else "forecast"  # 予報が無いのに雨の日版にするのは利用者の指定のとき
     kind = rain_text_basis(p.weather.text or "")
     if kind == "cloudy":
         return "asked" if p.plan_state.weather_mode == "rain" else "likely"
@@ -52,7 +51,7 @@ def title(slot, data, lang='ja'):
     if quoted:
         return min(reversed(quoted), key=len)
     site = data.sites.get(act.first_site)
-    # 受け取ったデータの場所名・別名だけを使い、辞書を追加で読み込まない。
+    # 受け取ったデータの場所名・別名だけを使い、辞書を追加で読み込まない
     sources = [site.name] if site else [slot.title]
     sources += list(act.raw.get('aliases') or [])
     terms = list(dict.fromkeys(term.strip() for source in sources for term in [source, *re.split(r'[\s（）、()・]+', source)]))
@@ -75,7 +74,7 @@ def by_period(slots, data, lang):
 
 
 def _back_at(after, lang):
-    """帰着の時刻は括弧にせず、独立した短い文にする（括弧が続いて読みにくくなる）。"""
+    """帰着の時刻は括弧にせず、独立した短い文にする"""
     if not after.return_leg:
         return ''
     return f' Back at {after.return_leg.time}.' if lang == 'en' else f'帰着は{after.return_leg.time}です。'
@@ -98,7 +97,7 @@ def describe_change(before, after, data, lang='ja', op=None):
             if (before.plan_state.conditions.start_time.value == after.plan_state.conditions.start_time.value
                     and after.plan_state.conditions.end_time.value is not None
                     and before.plan_state.conditions.end_time.value != after.plan_state.conditions.end_time.value):
-                # 帰りの時刻だけを変えたときは「〜までには」（「9:00からでは」と出発の言い方にしない）。
+                # 帰りの時刻だけを変えたときは「〜までには」と言う（出発の言い方にしない）
                 end = clock(after.plan_state.conditions.end_time.value)
                 return (f'{gone} {"do" if plural else "does"} not fit before {end}, so I replaced {"them" if plural else "it"} with {names}.' if lang == 'en' else f'{gone}は{end}までには入らないので、{names}にしました。')
             return (f'{gone} {"do" if plural else "does"} not fit from {start}, so I replaced {"them" if plural else "it"} with {names}.' if lang == 'en' else f'{gone}は{start}からでは入らないので、{names}にしました。')

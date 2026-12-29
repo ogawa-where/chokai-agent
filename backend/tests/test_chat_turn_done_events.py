@@ -1,9 +1,4 @@
-"""stream_chat_turn が各経路で流すイベント列と done の全項目を固定する特性化テスト。
-
-done を作る箇所ごとに 1 件ずつ、経路を通す入力を用意し、流れるイベントの種類の列・token の本文・
-plan の status・done の全項目を、変更前の実装で観測した値と突き合わせる（done の組み立てを
-まとめても各経路の出力が変わらないことの確認）。LLM とネットワークは使わない。
-"""
+"""stream_chat_turn が各経路で流すイベント列と done の全項目を固定する特性化テスト。done を作る箇所ごとに入力を用意し、イベントの種類の列・token の本文・plan の status・done の全項目を突き合わせる。LLM とネットワークは使わない"""
 from __future__ import annotations
 
 import json

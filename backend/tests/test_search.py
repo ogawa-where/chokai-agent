@@ -1,4 +1,4 @@
-"""search_knowledge（03編 §2.1）。モデルロードを伴うため slow。"""
+"""search_knowledge。モデルロードを伴うため slow。"""
 from __future__ import annotations
 
 import pytest
@@ -38,7 +38,7 @@ def test_hit_shape(indexed_store, settings):
 def test_no_hit_out_of_knowledge(indexed_store):
     """ナレッジ外（銀山温泉）で no_hit=true・hits空・suggestion付きになること。
 
-    2026-10-18: 元のクエリ「銀山温泉の旅館の空室」は、ナレッジが増えて（09編 4章 山小屋の予約）密コサインの最大が
+    元のクエリ「銀山温泉の旅館の空室」は、ナレッジが増えて密コサインの最大が
     0.851 になり、閾値 0.85 をすり抜けるようになった（下の感度テストの「予約」と同じ型）。閾値は変えず、語彙が
     汎用的でないクエリ（最大 0.820）に替えた。
     """
@@ -50,19 +50,19 @@ def test_no_hit_out_of_knowledge(indexed_store):
 
 
 def test_no_hit_threshold_sensitivity(indexed_store, settings):
-    """閾値 0.85（R3）の実測感度を固定する回帰テスト。
+    """閾値 0.85 の感度を固定する回帰テスト。
 
     判定は仕様どおり「返却する全ヒットの密コサイン（融合前）が閾値未満」。
     ナレッジ外でも語彙が汎用的なクエリ（「予約」「登山ルート」）は密コサインが
-    0.85 を超えるため、閾値だけでは門前払いできない（02R §6-3: 正解時 top1 平均 0.90 /
-    ナレッジ外 0.85 と分布が重なる）。E2E（フェーズ8）での閾値調整の基準値。
+    0.85 を超えるため、閾値だけでは門前払いできない（正解時 top1 平均 0.90 /
+    ナレッジ外 0.85 と分布が重なる）。閾値調整の基準値。
     """
     assert settings.no_hit_threshold == 0.85
-    # 型G（ナレッジ外）でも閾値をすり抜ける実測例
+    # 型G（ナレッジ外）でも閾値をすり抜ける例
     leak = indexed_store.search(["銀山温泉の予約"], top_k=5)
     assert leak.no_hit is False
     assert leak.hits[0].score > settings.no_hit_threshold
-    # 2026-10-18 から同じ型（「空室」で 09編 4章 山小屋の予約に 0.851）
+    # 同じ型（「空室」で 山小屋の予約に 0.851）
     assert indexed_store.search(["銀山温泉の旅館の空室"], top_k=5).no_hit is False
     # 逆に、ナレッジ内でも記述がない論点は no_hit になる（本コーパスに丸池様の水色の説明はない）
     absent = indexed_store.search(["丸池様はなぜ青い"], top_k=5)
@@ -100,7 +100,7 @@ def test_startup_returns_singleton():
 
 
 def test_section_context_rescues_sibling_chunk_split(indexed_store):
-    """02R §5 の F02（県別面積の表が兄弟チャンクに割れる）を親セクション返却で救えること。"""
+    """県別面積の表が兄弟チャンクに割れてもを親セクション返却で救えること。"""
     res = indexed_store.search(["鳥海国定公園の県別の面積内訳"], top_k=5)
     assert not res.no_hit
     joined = "\n".join(h.section_context for h in res.hits)

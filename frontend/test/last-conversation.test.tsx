@@ -1,4 +1,4 @@
-// 再読み込みで、最後に開いていた会話へ戻る（B-9）。「新しい相談」で作った空の会話が「最新」のままでも。
+// 再読み込みで、最後に開いていた会話へ戻る。「新しい相談」で作った空の会話が「最新」のままでも。
 import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

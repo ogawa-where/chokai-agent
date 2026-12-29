@@ -2,10 +2,7 @@ import { getChatInput, getChatSend } from "./helpers/chat";
 import { openConditionRow } from "./helpers/conditions";
 import { configure } from "@testing-library/react";
 configure({ asyncUtilTimeout: 5000 });
-// ChatScreen の単体テスト（oc2026 test/chatscreen.test.tsx の改修流用）。
-// 残した describe: 挨拶／送信→応答／思考中表示／通信失敗の縮退／スクロール制御。
-// 削った describe: 履歴復元・スレッド切替・縮退帯・プランカード・嗜好パネル。
-// 新規: ツールトレース（FR-1.4）・履歴の全量送信・出典リスト。
+// ChatScreen の単体テスト。挨拶／送信→応答／思考中表示／通信失敗の縮退／スクロール制御／ツールトレース・出典リスト・会話の復元
 import { cloneElement, isValidElement, type ReactElement } from "react";
 import { act, fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,7 +18,7 @@ import { NotLoggedInError, type ConversationDetail } from "../src/app/lib/conver
 import type { PlanPayload } from "../src/app/lib/plan";
 import okFixture from "./fixtures/plan_ok.json";
 
-// 読み込み中は composer が押せない（計画2 Task 4）。描画の直後に打つテストのため、
+// 読み込み中は composer が押せない。描画の直後に打つテストのため、
 // 「会話なし」をその場で（同期で）返す thenable にする。Promise だと解決が次の tick になる。
 const noConversationNow = () =>
   ({ then: (ok: (v: null) => unknown) => ok(null) }) as unknown as Promise<null>;
@@ -159,7 +156,7 @@ describe("送信と応答", () => {
     );
     expect(await screen.findByTestId("chat-thinking")).toBeInTheDocument();
     expect(screen.queryByTestId("empty-ridge")).not.toBeInTheDocument();
-    // 履歴・プランの状態は送らない（サーバが会話から組み立てる。spec §4）。
+    // 履歴・プランの状態は送らない（サーバが会話から組み立てる）。
     expect(d.onSend).toHaveBeenCalledWith("丸池様ってどんなところ？", expect.any(Object));
     // 送信済みの入力は消える。挨拶も消える（会話が始まった）。
     expect(getChatInput()).toHaveValue("");
@@ -685,7 +682,7 @@ describe("チャットのスクロール制御", () => {
     render(<ChatScreen onSend={d.onSend} />);
     const offsetTop = stubLayout();
 
-    // 実測 160px ＋ 余白 16px。固定 padding では伸びた入力欄に最終行が隠れる。
+    // 入力欄 160px ＋ 余白 16px。固定 padding では伸びた入力欄に最終行が隠れる。
     expect(screen.getByTestId("chat-scroll-container")).toHaveStyle({
       paddingBottom: "176px",
     });
@@ -734,7 +731,7 @@ describe("チャットのスクロール制御", () => {
   });
 });
 
-// --- 会話の復元（spec §4: 会話はサーバが持ち、起動時に最新の会話を読む） ---
+// --- 会話の復元（会話はサーバが持ち、起動時に最新の会話を読む） ---
 
 function detail(overrides: Partial<ConversationDetail> = {}): ConversationDetail {
   return {
@@ -1033,7 +1030,7 @@ describe("ログイン連携（計画2 Task 4・spec §3.3）", () => {
   it("右上にユーザー名と ID を出し、「ログアウト」で onLogout", () => {
     const onLogout = vi.fn();
     render(<ChatScreen onSend={vi.fn()} user={USER} onLogout={onLogout} />);
-    // 名前・ID・「ログアウト」は ID のボタン（44px）のメニューの中（計画3 Task 3）。
+    // 名前・ID・「ログアウト」は ID のボタン（44px）のメニューの中。
     expect(screen.getByTestId("chat-user-menu")).toHaveClass("min-h-[44px]");
     fireEvent.click(screen.getByTestId("chat-user-menu"));
     const header = screen.getByTestId("chat-user");

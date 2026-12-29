@@ -37,7 +37,7 @@ function makeReconcile(deps: TurnDeps, record: TurnRecord): () => Promise<void> 
       turn.setCancelNote(Boolean(present));
       session.reconcileRef.current = null;
       session.setLoadState("ready");
-      // 読み直した履歴の末尾（残った発話と注記）が見えるように下へ送る（実機 2026-10-21）
+      // 読み直した履歴の末尾（残った発話と注記）が見えるように下へ送る
       requestAnimationFrame(() => {
         const el = deps.anchor.scrollContainerRef.current;
         if (el && typeof el.scrollTo === "function") el.scrollTo({ top: el.scrollHeight });
@@ -70,7 +70,7 @@ async function stopBeforeAnswer(deps: TurnDeps, controller: AbortController, rec
   let deleted = false;
   try {
     const result = await cancelTurn({ clientTurnId: record.clientTurnId });
-    // Pending guarantees deletion once the in-flight prompt is saved.
+    // pending なら、送信中の発話が保存された時点で削除される
     deleted = result.deleted === true || result.pending === true;
   }
   catch { /* Reconcile uncertain cancellation with persisted history. */ }
@@ -97,7 +97,7 @@ export function useStopTurn(deps: TurnDeps) {
     reveal.setSettledRows(rows => new Set([...rows, rowCount]));
     turn.setThinkingStatus("done");
     if (record.serverDone) {
-      // Finish the animation; submit owns final bubble creation and cleanup.
+      // アニメーションを終わらせる。最後の吹き出しの作成と後始末は submit 側
       typewriter.showAll(turn.answerRef.current);
       return;
     }

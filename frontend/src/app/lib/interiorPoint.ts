@@ -1,7 +1,7 @@
 import type { Geometry } from "geojson";
 
-// Search every polygon, subtract holes, and refine the grid around the point
-// furthest from any boundary. Longitude is scaled to local ground distance.
+// 全ポリゴンを探し、穴を除き、境界から最も遠い点の周りでグリッドを細かくする。
+// 経度は現地の距離に合わせて縮める。
 export function interiorPoint(geometry: Geometry): [number, number] {
   if (geometry.type !== "Polygon" && geometry.type !== "MultiPolygon")
     throw new Error("polygon required");

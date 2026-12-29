@@ -1,4 +1,4 @@
-"""計画52 task7：既存の意味を操作の推測で置き換えない。"""
+"""既存の意味を操作の推測で置き換えない。"""
 import json
 from datetime import date
 
@@ -74,7 +74,7 @@ async def test_voluntary_edit_question_does_not_rebuild(text, lang):
     turn = PlanTurn(plan_payload=shown, user_text=text, now=NOW, weather=wx, lang=lang)
     with use_tool_context(ToolContext(plan_turn=turn)):
         summary = json.loads(await execute_edit([{'op': 'set_lunch'}]))
-    # 「なぜこのプラン？」は表示中のプランから決定的に答える（answer。2026-11-08）。ほかは要約と検索の指示
+    # 「なぜこのプラン？」は表示中のプランから決定的に答える。ほかは要約と検索の指示
     assert summary['status'] == 'unchanged' and ('current_plan' in summary or 'answer' in summary)
     if lang == 'en' and 'current_plan' in summary:
         assert 'Current plan:' in summary['current_plan']
@@ -127,7 +127,7 @@ async def test_new_ambiguous_date_is_not_a_start_time():
     turn = PlanTurn(plan_payload=shown, user_text="Actually, let's make it next Sunday", now=now, weather=wx, lang='en')
     with use_tool_context(ToolContext(plan_turn=turn)):
         await execute_edit([{'op': 'set_start', 'time': 'next Sunday'}])
-    # 表示中のプランがあるので、プランと日付はそのまま、二つの候補は問いとして出すだけ（clean/fix9a）
+    # 表示中のプランがあるので、プランと日付はそのまま、二つの候補は問いとして出すだけ
     assert turn.latest.status == 'ok' and turn.latest.date == date(2026, 10, 29)
     assert len([o for o in turn.latest.question.options if o.action.kind == 'set_condition']) == 2
     assert 'Do you mean' in turn.latest.change_note

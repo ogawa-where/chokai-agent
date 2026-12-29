@@ -3,7 +3,7 @@ import { API_BASE, detailMessage, safeJson } from "./api";
 import { errorText, useLang, type TKey } from "./i18n";
 
 export type SilenceState = { smoothed: number; heard: boolean; lastSpeech: number };
-/** Sample every 100ms. Smooth brief noise while retaining a short speech onset. */
+/** 100ms ごとに測る。短い雑音はならし、話し始めは残す */
 export function voiceDecision(state: SilenceState, rms: number, elapsed: number) {
   const smoothed = state.smoothed * 0.6 + rms * 0.4;
   const speech = smoothed >= 0.02;
@@ -109,7 +109,7 @@ export function useVoiceInput(disabled: boolean, onText: (text: string) => void)
       },
     };
     try {
-      // Keep creation and resume inside the initiating user gesture (iOS Safari).
+      // 作成と再開は、利用者の操作の中で行う（iOS Safari）
       try {
         const Audio =
           window.AudioContext ||

@@ -53,13 +53,13 @@ def base_chat_plan_text(payload, turn, settings):
         return time_ack
     text = raw_chat_plan_text(payload, turn, settings)
     if payload.status == 'no_plan':
-        # Keep the actual failure and verified recovery visible on every turn.
-        # A previous question or an edit record must not replace this narration.
+        # 実際の失敗と、確かめた回復の案は毎ターン見えるようにする。
+        # 前の問いや編集の記録で、この説明を置き換えない
         if turn.user_text and turn.plan_payload and turn.plan_payload.status == 'no_plan':
             recovery = next((d.text for d in payload.decisions if d.key == 'no_plan_recovery'), '')
             if recovery:
-                # Tie the failure to this request instead of repeating the previous
-                # full narration and the unrelated winter-road footnote.
+                # 前の説明の全文と、関係ない冬季閉鎖の注記を繰り返さず、
+                # 失敗をこの依頼に結びつける
                 if turn.lang == 'en':
                     text = f'With “{turn.user_text}”, ' + recovery[:1].lower() + recovery[1:]
                 else:
@@ -73,23 +73,23 @@ def base_chat_plan_text(payload, turn, settings):
     changed = bool(before and (before.date != payload.date or _stops(before) != _stops(payload)))
     text = strip_history_markers(text, turn.lang, changed=changed)
     if payload.question is not None and payload.question.kind == 'edit':
-        # 計画54：延ばす・替えるの案（ボタン）を添えた返事は、同じ文でも消さない（案の説明が要る）。
+        # 延ばす・替えるの案（ボタン）を添えた返事は、同じ文でも消さない（案の説明が要る）。
         # 直前と同じなら「さきほどと同じで、」と前置きして、同じ返事の繰り返しに見えないようにする
         if getattr(payload.question, 'key', None) != 'wish' and reply_key(text) and reply_key(text) == reply_key(_plain(turn.prev_assistant or '')):  # 候補を挙げる聞き返しは、二巡目も同じ文のまま
             text = ('As before, ' + text[:1].lower() + text[1:]) if turn.lang == 'en' else 'さきほどと同じで、' + text
         return text
     if payload.status == 'ok' and not (changed and payload.edit_result):  # 行程を変えた直しの返答は事実なので、前と同じ文でも言い換えない
-        # 計画71：行程が無い（組めなかった・聞き返し）ときに「行程はこのままです」と言わない
+        # 行程が無い（組めなかった・聞き返し）ときに「行程はこのままです」と言わない
         text = distinct_plan_reply(text, getattr(turn, 'recent_assistant', []), turn.lang, changed=changed)
     if before is not None and before.status == 'ok' and payload.status == 'ok':
-        # 計画54：直しの返事で直前と同じ一文（「お昼は…のままです」・同じ断りの並べ替え）を繰り返さない
+        # 直しの返事で直前と同じ一文（「お昼は…のままです」・同じ断りの並べ替え）を繰り返さない
         trimmed = drop_consecutive_repeats(text, _plain(turn.prev_assistant or ''))
         text = trimmed or (text if changed else already_said(turn.lang))
     return text
 
 
 def raw_chat_plan_text(payload, turn, settings):
-    """Add the values acknowledgement to a completed plan's first reply."""
+    """完了したプランの最初の返事に、価値の受け止めを足す。"""
     data = get_planning_data(settings)
     def distinct_edit_reply(text, previous, lang):
         before = turn.plan_payload
@@ -99,7 +99,7 @@ def raw_chat_plan_text(payload, turn, settings):
     offering = payload.question is not None and payload.question.kind == 'edit' and any(o.action.kind == 'edit' for o in payload.question.options)  # 案（ボタン）を添えた聞き返しは、二巡目も案を言う文のまま（言い換えて案の説明を消さない）
     stale = bool(turn.plan_payload is not None and turn.plan_payload.edit_result == payload.edit_result and not asking)
     if payload.status == 'ok' and payload.edit_result and payload.edit_result.get('reply') and not stale:
-        # 計画54：前のターンの直しの記録が残ったままのプラン（組み直さずに返った）では、前の返事を繰り返さない
+        # 前のターンの直しの記録が残ったままのプラン（組み直さずに返った）では、前の返事を繰り返さない
         said = strip_change_log(payload.edit_result['reply'], turn.lang) or payload.edit_result['reply']
         if asking or (turn.plan_payload is not None and turn.plan_payload.slots != payload.slots):
             return said  # 行程を変えた直しの返答は事実なので、前と同じ文でも「プランを更新しました」に言い換えない（外す→戻す→また外す）
@@ -111,13 +111,13 @@ def raw_chat_plan_text(payload, turn, settings):
             and (same_stops or (before.plan_state.conditions.party_size.value == payload.plan_state.conditions.party_size.value
                                 and before.plan_state.origin == payload.plan_state.origin))  # 人数・出発地を変えても行程が同じなら、変更の文だけで答える（初回の要約を付け直さない）
             and not payload.suggest_new_conversation):
-        # 計画52：好みの経路の変更の記録（「温泉・ひと休みを多めにしました（プランは変わりませんでした）」）は
+        # 好みの経路の変更の記録（「温泉・ひと休みを多めにしました（プランは変わりませんでした）」）は
         # 会話に出さない。消して何も残らなければ、行程の差分か、変わらなかったことを短く言う
         if tr("answer.party_restated", turn.lang) in turn.hints:
             return tr("answer.party_restated", turn.lang)  # 人数の言い直しが決められなかったとき、人数は聞き直す（天気の更新の文より先）
         text = strip_change_log(payload.change_note or '', turn.lang)
         if text:
-            # 計画57：条件の文のあとに、替えた点を括弧なしの文で、同じだったときは理由を続ける
+            # 条件の文のあとに、替えた点を括弧なしの文で、同じだったときは理由を続ける
             text = re.sub(r"、(?=[（(])", "", text)
             # 括弧の差分が続くとき（「（午前を…に替えました）（「ポニー乗馬」を外しました）」）は、1 つずつ文にする（欲張りに 1 つにつなげて括弧が残らないように）
             for _ in range(4):

@@ -1,7 +1,6 @@
 # 鳥海国定公園 観光AIエージェント（Stage 1）— ローカル一括起動
 #
 #   make up     で 8サービス（vLLM / model-switcher / postgres / stt / backend / osrm / osrm-foot / frontend）が立ち上がる。
-#   手動起動（venv 直叩き）は docs/08_eval_report.md §7 に残してある。
 #
 # 「はやい」は初回だけ docker compose --profile fast create vllm-fast でコンテナを作る。
 # 「はやい」の稼働中は全体の docker compose up -d をしない（vllm と GPU を取り合う）。
@@ -12,7 +11,7 @@
 name: chokai-agent
 
 services:
-  # --- LLM（GPU 専有。docs/08 §7 の vllm serve と同じ引数） -------------------
+  # LLM（GPU 専有）
   vllm: &vllm-common
     image: vllm/vllm-openai:v0.26.0
     container_name: chokai-vllm
@@ -22,15 +21,15 @@ services:
       - ${HF_CACHE_DIR:-/home/haruka/.cache/huggingface}:/root/.cache/huggingface
     environment:
       HF_HOME: /root/.cache/huggingface
-      # 05編: FlashInfer サンプラは使わない（起動時 JIT と精度差の回避）
+      # FlashInfer サンプラは使わない（起動時 JIT と精度差の回避）
       VLLM_USE_FLASHINFER_SAMPLER: "0"
     # ENTRYPOINT は ["vllm","serve"] なので、ここは serve の引数だけを書く。
     # --host は既定の 0.0.0.0 のまま（コンテナ外からの到達に必要）。
     #
-    # Qwen3.8-27B（AWQ INT4・重み約21GB）を 24GB に載せる構成（docs/05_llm.md §8）。
+    # Qwen3.8-27B（AWQ INT4・重み約21GB）を 24GB に載せる構成。
     # - --kv-cache-dtype fp8 / --max-num-seqs 4: 重み21GBの残りで 16k context を確保する（KV 23,405 tokens）
-    # - --enforce-eager は外した（2026-10-12。CUDA グラフ 0.48GiB で 16k を保ったまま、46問の平均 29.8→23.7秒・
-    #   全指標合格・メモリ不足0件。docs/21 §18）
+    # - --enforce-eager は外した（CUDA グラフ 0.48GiB で 16k を保ったまま、46問の平均 29.8→23.7秒・
+    #   メモリ不足0件）
     # - --language-model-only: 視覚エンコーダを載せない（本システムは文字だけ）
     # - --reasoning-parser qwen3: テンプレートが <think> を開くため必須。thinking 自体は backend が
     #   リクエストごとに chat_template_kwargs.enable_thinking=false で切る（LLM_ENABLE_THINKING）
@@ -46,7 +45,7 @@ services:
       - --max-num-seqs
       - "4"
       - --language-model-only
-      # 同じターンの2回目以降の呼び出しで、共通の前置き（ツール・指示文・履歴）を読み直さない（2026-11-01、6人同時で
+      # 同じターンの2回目以降の呼び出しで、共通の前置き（ツール・指示文・履歴）を読み直さない（6人同時で
       # 質問の返事が 48〜72 秒かかったため）。v0.26 はこのモデルの種類で既定が無効なので明示する
       - --enable-prefix-caching
       - --reasoning-parser
@@ -124,7 +123,7 @@ services:
       timeout: 10s
       retries: 3
 
-  # --- DB（実地実験の登録・保存・マイプラン。ホストからは 127.0.0.1:5433） ---
+  # DB（実地実験の登録・保存・マイプラン。ホストからは 127.0.0.1:5433）
   postgres:
     image: postgres:16
     container_name: chokai-postgres
@@ -144,7 +143,7 @@ services:
       retries: 10
       start_period: 10s
 
-  # --- 音声入力（GPU は LLM で埋まっているため CPU のみ） ------------------
+  # 音声入力（GPU は LLM で埋まっているため CPU のみ）
   # 音声はメモリで処理して破棄し、保存しない。ポートは公開せず内部通信だけ。
   stt:
     build:
@@ -161,7 +160,7 @@ services:
       HF_HOME: /hf-cache
       HF_HUB_OFFLINE: "1"
       HF_HUB_DISABLE_TELEMETRY: "1"
-      # 計画50 の比較（21編 §21.45）：medium＋固有名詞の初期プロンプトが日本語の地名と速さの釣り合いが最もよい
+      # medium＋固有名詞の初期プロンプトが、日本語の地名と速さの釣り合いが最もよい（比較して選んだ）
       STT_MODEL: ${STT_MODEL:-Systran/faster-whisper-medium}
       STT_CPU_THREADS: "12"
       OMP_NUM_THREADS: "12"
@@ -172,7 +171,7 @@ services:
       retries: 3
       start_period: 120s
 
-  # --- API（FastAPI + LangGraph。埋め込みは CPU） ----------------------------
+  # API（FastAPI + LangGraph。埋め込みは CPU）
   backend:
     build:
       context: ./backend
@@ -191,7 +190,7 @@ services:
         condition: service_started
       postgres:
         condition: service_healthy
-      # ルートは表示だけの任意機能（計画5）。OSRM が落ちていても backend は起動する
+      # ルートは表示だけの任意機能。OSRM が落ちていても backend は起動する
       osrm:
         condition: service_started
     volumes:
@@ -217,7 +216,7 @@ services:
       # COOKIE_SECURE=true  # 実験(HTTPS)では有効にする
       EMBED_DEVICE: cpu
       KNOWLEDGE_DIR: /knowledge
-      # 計画エンジンのデータ（21編 §7.5。既定はリポジトリ直下の chokai_knowledge/data でコンテナに無い）
+      # 計画エンジンのデータ（既定はリポジトリ直下の chokai_knowledge/data でコンテナに無い）
       KNOWLEDGE_DATA_DIR: /knowledge/data
       CACHE_DIR: /app/.cache
       HF_HOME: /hf-cache
@@ -231,7 +230,7 @@ services:
     ports:
       - "127.0.0.1:8100:8100"
     healthcheck:
-      # /health は vLLM 不達・インデックス未構築なら 503（04編 §5）。
+      # /health は vLLM 不達・インデックス未構築なら 503。
       # urlopen は 503 で例外になるので、そのまま unhealthy 判定に使える
       test:
         - CMD
@@ -244,7 +243,7 @@ services:
       # キャッシュがあれば約10秒、無ければインデックス構築で最大18分かかる
       start_period: 180s
 
-  # --- ルート検索（OSRM。東北の道路網・車。表示だけに使う） -------------------
+  # ルート検索（OSRM。東北の道路網・車。表示だけに使う）
   # 先に make osrm-build で data/osrm/ に前処理済みのグラフを作っておく（README「ルート検索（OSRM）」）
   osrm:
     image: ghcr.io/project-osrm/osrm-backend:v5.27.1
@@ -291,7 +290,7 @@ services:
       retries: 3
       start_period: 30s
 
-  # --- UI（Vite ビルド → nginx。/chat・/health を backend へ中継） ------------
+  # UI（Vite ビルド → nginx。/chat・/health を backend へ中継）
   frontend:
     build:
       context: ./frontend

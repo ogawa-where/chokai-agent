@@ -1,9 +1,5 @@
-// バックエンド呼び出しの共通土台（oc2026 frontend/src/app/lib/api.ts から縮小移植）。
-// Stage 1 のエンドポイントは POST /chat（SSE。chat-stream.ts が担当）と GET /health の
-// 2つだけなので、ここには例外型と非ストリーミングの薄い request ラッパだけを置く。
-//
-// dev は Vite の proxy 経由で同一オリジン（VITE_API_BASE 未設定＝空文字）。
-// 別オリジンのバックエンドを叩くときだけ VITE_API_BASE を設定する。
+// バックエンド呼び出しの共通土台。例外型と、非ストリーミングの薄い request ラッパを置く
+// dev は Vite の proxy 経由で同一オリジン（VITE_API_BASE 空）。別オリジンのバックエンドを叩くときだけ設定する
 import { errorText, t } from "./i18n";
 
 export const API_BASE = (import.meta.env.VITE_API_BASE ?? "").replace(/\/$/, "");

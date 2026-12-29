@@ -16,7 +16,7 @@ router = APIRouter(tags=['events'], responses=errors(401, 503))
 class TimelineTap(BaseModel):
     model_config = ConfigDict(extra='forbid')
     kind: Literal['activity', 'leg', 'pin']
-    # 0 は出発、100 は到着（帰着）の印。帰りの区間を押すと to_no=100 で届く（2026-11-05 に 422 になっていた）
+    # 0 は出発、100 は到着（帰着）の印。帰りの区間を押すと to_no=100 で届く
     no: int | None = Field(default=None, ge=0, le=100, strict=True)
     from_no: int | None = Field(default=None, ge=0, le=100, strict=True)
     to_no: int | None = Field(default=None, ge=0, le=100, strict=True)

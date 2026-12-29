@@ -1,13 +1,10 @@
 """ナレッジ検索の実体（catalog層）。読み取り専用リポジトリ。
 
-責務（docs/03_tools_and_eval.md §5）:
-  C4チャンク分割 / 密＋疎インデックス / RRF融合 / 再ランク（着脱可）/ 閾値判定 /
-  親セクション逆引き / grep走査 / エイリアス展開
+C4チャンク分割 / 密＋疎インデックス / RRF融合 / 再ランク（着脱可）/ 閾値判定 /
+親セクション逆引き / grep走査 / エイリアス展開。
+検索方式の比較実験で実証したロジックで、挙動（分割位置・スコア・融合順）を変えない。
 
-検索の中身は検索方式の比較実験（docs/02R_retrieval_results.md）で実証したロジックであり、
-挙動（分割位置・スコア・融合順）を変えていない（R10: LangChain 抽象は使わない）。
-
-依存規則: この層は LLM・LangChain を一切知らない。参照するのは schemas と core.settings のみ。
+依存規則: LLM・LangChain を知らない。参照するのは schemas と core.settings のみ。
 """
 from __future__ import annotations
 
@@ -27,11 +24,8 @@ from app.schemas.knowledge import GrepMatch, GrepResult, SearchHit, SearchResult
 
 ALIASES_PATH = Path(__file__).resolve().parent / "aliases.json"
 
-# ---------------------------------------------------------------------------
-# チャンク分割（比較実験の C4 モード相当）
-# すべての分割は行境界で行う。評価アンカーは改行を含まない一意な部分文字列なので、
-# 行を跨いで切らない限りアンカーがチャンク間で分断されることはない。
-# ---------------------------------------------------------------------------
+# チャンク分割（C4）。すべて行境界で切る。評価アンカーは改行を含まない一意な部分文字列なので、
+# 行を跨いで切らない限りチャンク間で分断されない。
 
 
 @dataclass
@@ -195,11 +189,6 @@ def build_corpus(settings: Settings) -> tuple[list[Chunk], list[Section]]:
     return chunks, sections
 
 
-# ---------------------------------------------------------------------------
-# 埋め込みアダプタ（比較実験と同じ構造。差し替え検証に備える）
-# ---------------------------------------------------------------------------
-
-
 def _l2_normalize(x: np.ndarray) -> np.ndarray:
     x = np.asarray(x, dtype=np.float32)
     return x / np.clip(np.linalg.norm(x, axis=1, keepdims=True), 1e-12, None)
@@ -261,7 +250,7 @@ class SparseEmbedder:
 
 
 class Reranker:
-    """ruri-v3-reranker-310m（CrossEncoder）。既定 off（03編 §1.2、R12で bge から差し替え）。"""
+    """ruri-v3-reranker-310m（CrossEncoder）。既定 off。"""
 
     def __init__(self, settings: Settings) -> None:
         from sentence_transformers import CrossEncoder
@@ -277,11 +266,6 @@ class Reranker:
             self.model.predict([(query, t) for t in texts], show_progress_bar=False),
             dtype=np.float32,
         )
-
-
-# ---------------------------------------------------------------------------
-# スコアリング補助（比較実験と同一）
-# ---------------------------------------------------------------------------
 
 
 def sparse_scores(q_lex: dict, doc_lex: list[dict]) -> np.ndarray:
@@ -337,11 +321,6 @@ def load_aliases(path: Path = ALIASES_PATH) -> dict[str, list[str]]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-# ---------------------------------------------------------------------------
-# 本体
-# ---------------------------------------------------------------------------
-
-
 @dataclass
 class _LineEntry:
     doc: str
@@ -373,7 +352,6 @@ class KnowledgeStore:
         """密ベクトルのインデックスを構築済みか（/health の表示用）。"""
         return self._dense_docs is not None
 
-    # --- インデックス構築 -------------------------------------------------
 
     def _fingerprint(self) -> str:
         h = hashlib.sha256()
@@ -425,7 +403,6 @@ class KnowledgeStore:
 
             self._dense_docs, self._lex_docs = dense, lex
 
-    # --- モデル（遅延ロード） ---------------------------------------------
 
     @property
     def dense(self) -> DenseEmbedder:
@@ -459,10 +436,9 @@ class KnowledgeStore:
         if self.settings.rerank_enabled:
             self.reranker.score("起動確認", ["起動確認"])
 
-    # --- search -----------------------------------------------------------
 
     def search(self, queries: list[str] | str, top_k: int | None = None) -> SearchResult:
-        """密＋疎ハイブリッド検索（03編 §2.1）。
+        """密＋疎ハイブリッド検索。
 
         - クエリが複数のときは密・疎ともスコアを max 融合してから RRF（k=60）
         - 再ランクは RERANK_ENABLED のときのみ top-20 に適用（戻り値には露出しない）
@@ -479,14 +455,17 @@ class KnowledgeStore:
         self.ensure_index()
         assert self._dense_docs is not None and self._lex_docs is not None
 
+        # 密ベクトルの順位
         qv = self.dense.encode_queries(queries)
         dscore = (qv @ self._dense_docs.T).max(axis=0)  # クエリ間は max 融合
         rankings = [np.argsort(-dscore)]
 
+        # 疎（語彙）の順位
         q_lex = self.sparse.encode_queries_sparse(queries)
         sscore = np.max([sparse_scores(ql, self._lex_docs) for ql in q_lex], axis=0)
         rankings.append(np.argsort(-sscore))
 
+        # 2 つの順位を RRF で融合し、必要なら上位だけ再ランクする
         fused = rrf_fuse(rankings, len(self.chunks), self.settings.rrf_k)
         order = np.argsort(-fused)
 
@@ -495,6 +474,7 @@ class KnowledgeStore:
             rscore = self.reranker.score(queries[0], [self.chunks[i].embed_text for i in pool])
             order = np.concatenate([pool[np.argsort(-rscore)], order[self.settings.rerank_pool:]])
 
+        # 上位 k 件を返す。密コサインがどれも閾値未満なら no_hit（候補は low_hits に残す）
         hits = [self._make_hit(int(i), float(dscore[i])) for i in order[:k]]
         if all(h.score < self.settings.no_hit_threshold for h in hits):
             term = suggest_term(queries)
@@ -527,7 +507,6 @@ class KnowledgeStore:
             score=score,
         )
 
-    # --- grep -------------------------------------------------------------
 
     def _build_line_index(self) -> None:
         """01〜12編の全行に「編・見出しパス・所属ブロック」を紐づける。"""
@@ -545,11 +524,10 @@ class KnowledgeStore:
                 self._lines.append(_LineEntry(sec.doc, hp, line, block_of[i]))
 
     def grep(self, pattern: str, max_matches: int | None = None) -> GrepResult:
-        """リテラル部分一致（03編 §2.2）。別称を含むときは常に正式表記へ展開し、両方で検索する。
+        """リテラル部分一致。別称を含むときは常に正式表記へ展開し、両方で検索する。
 
-        R12（2026-10-08）: 旧仕様は「0件時のみ」展開だったため、別称がコーパスに1件でも
-        実在すると展開されなかった（例: 「滝ノ小屋」は路線名「湯ノ台滝ノ小屋線」として実在）。
-        常時展開に改め、正式表記のヒットを先に、原表記のヒットを後に並べて重複を除く。
+        別称がコーパスに1件でも実在すると展開されない作りだと取りこぼすため（例: 「滝ノ小屋」は
+        路線名「湯ノ台滝ノ小屋線」として実在）、常時展開する。正式表記のヒットを先に、原表記のヒットを後に並べて重複を除く。
         """
         limit = max_matches or self.settings.grep_max_matches_default
         limit = max(1, min(int(limit), self.settings.grep_max_matches_limit))
@@ -589,7 +567,7 @@ class KnowledgeStore:
 
         taken = [False] * len(pattern)
         spans: list[tuple[int, int, str]] = []
-        # Lookup-only 1:1 folding preserves offsets and leaves literal grep untouched.
+        # 検索用の 1 対 1 の正規化なので、位置はずれず、文字どおりの grep の結果は変わらない
         lookup_fold = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
         lookup_fold.update({c: c - 0x60 for c in range(0x30A1, 0x30F7)})
         lookup_pattern = pattern.translate(lookup_fold)
@@ -649,9 +627,7 @@ class KnowledgeStore:
         return matches
 
 
-# ---------------------------------------------------------------------------
 # CLI（動作確認用）: python -m app.catalog.knowledge_store "丸池様はなぜ青い"
-# ---------------------------------------------------------------------------
 
 
 def find_section_indices(store: KnowledgeStore, path: str, heading: str) -> set[int]:

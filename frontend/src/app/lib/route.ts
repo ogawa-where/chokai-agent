@@ -1,10 +1,10 @@
-// ルート検索（spec docs/design/field-experiment-design.md §6.3）。
+// ルート検索。
 //
 // - postRoute: POST /route {conversation_id, snapshot_id, origin, origin_mode, origin_ref}。点はサーバが
 //   snapshot から取る。origin_mode（here|tap|station）と origin_ref（候補の id）は events に残すだけ。
 // - getOrigins: GET /route/origins（地点の検索候補、英語名・読み・種類）。
 // - getCurrentPosition: 現在地。使えない（非対応・HTTP・拒否・10秒で返事なし）ときは null で、
-//   画面は「地図をタップして選ぶ」に切り替える（Review Focus 4）。
+//   画面は「地図をタップして選ぶ」に切り替える。
 // 401 は AuthError、ほかの失敗（タイムアウトを含む）は ApiError（savedPlans.ts と同じ考え）。
 import { request } from "./api";
 import { AuthError, unavailableMessage } from "./auth";
@@ -18,7 +18,7 @@ import type {
 
 /** 山道の弱い電波で「出しています…」のまま止まらないよう、超えたら通信断と同じ扱い。 */
 const ROUTE_TIMEOUT_MS = 10_000;
-/** 現在地の待ち時間の上限（§6.3）。 */
+/** 現在地の待ち時間の上限。 */
 const GEO_TIMEOUT_MS = 10_000;
 
 async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
@@ -41,7 +41,7 @@ export function postRoute(
   profile: RouteProfile = "driving",
   trigger: "auto" | "user" = "user",
 ): Promise<RoutePayload> {
-  // 設計書 2026-10-20 §4：手段と検索の契機を記録する。
+  // 手段と検索の契機を記録する。
   return call<RoutePayload>("POST", "/route", {
     profile,
     trigger,

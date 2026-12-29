@@ -26,7 +26,7 @@ def _legacy_pool_urls(raw: str) -> list[str]:
 def test_extra_base_urls_matches_existing_parsing(raw: str) -> None:
     s = Settings(vllm_extra_base_urls=raw)
     assert s.extra_base_urls == _legacy_pool_urls(raw)
-    # main.py・llm_pool の「extra があるか」の判定（.strip() の真偽）と一致する（"," だけの値は除く）
+    # main.py・llm_pool の「extra があるか」の判定（.strip の真偽）と一致する（"," だけの値は除く）
     assert bool(s.extra_base_urls) == bool(raw.strip())
 
 

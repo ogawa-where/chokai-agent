@@ -1,12 +1,10 @@
-"""「外して」以外の言い方で外す依頼と、外した体験を「戻して」で戻す依頼（プランの編集に残っていた粗 4・5）。"""
+"""「外して」以外の言い方で外す依頼と、外した体験を「戻して」で戻す依頼"""
 import pytest
 from edit5_support import acts, run, shown_plan, turn_for
 
 from app.usecases.edit_request import edit_requested
 from app.usecases.planning.read.edit_parse import is_edit_request
 from app.usecases.planning.read.edit_request import ops_from_text
-
-# --- 4. 「外して」以外の言い方で外す -------------------------------------------------------------
 
 REMOVE_JA = ['温泉を外したい', '温泉はやめたい', '温泉はいらない', '温泉は要らない', '温泉は不要です', '温泉は省いて', '温泉を抜いて', '温泉を削って',
              '温泉を消して', '温泉をキャンセルして', '温泉は行かなくていい', '温泉はパスで', '温泉はなしにして', '温泉を除いて', '温泉をはずして',
@@ -47,7 +45,6 @@ def test_weak_removal_words_need_a_kind_or_a_name(text):
 
 
 
-# --- 5. 外した直後に戻す --------------------------------------------------------------------------
 
 @pytest.mark.parametrize('first,second,lang', [
     ('温泉を外して', 'やっぱり温泉を戻して', 'ja'), ('あぽん西浜を外して', 'あぽん西浜を戻して', 'ja'), ('温泉を外して', 'それを戻して', 'ja'),

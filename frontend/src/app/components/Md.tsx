@@ -1,9 +1,6 @@
-// アシスタント本文用の制限付き Markdown レンダラ（「もっとリッチに」要望対応）。
-// なぜ制限するか: 自由文で来る返答をそのまま HTML 化する経路なので、許可する
-// 要素を地の文の装飾（段落・強調・箇条書き・引用）だけに絞る。リンクは外部誘導を
-// 作れてしまうため、見出し・表・画像・コードと同じく「その要素だけ剥がしてテキ
-// ストは残す」（unwrapDisallowed）扱いにし、飾りの作り込みや逸脱の余地を増やさ
-// ない（安全方針: 企画情報はエンジンの推薦データのみ、LLM は自由生成しない）。
+// アシスタント本文用の制限付き Markdown レンダラ
+// 自由文の返答をそのまま HTML 化する経路なので、許可する要素を地の文の装飾（段落・強調・箇条書き・引用）だけに絞る。
+// リンク・見出し・表・画像・コードは、その要素だけ剥がしてテキストは残す（unwrapDisallowed）
 import type { ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import { rehypeAnswerHighlights } from "../lib/answer-highlights";
@@ -20,7 +17,7 @@ interface MdProps {
   highlights?: readonly string[];
 }
 
-// Stable component identities preserve the message DOM when marks arrive.
+// マーク到着時にメッセージの DOM を保つため、コンポーネントの参照は固定する
 const MARKDOWN_COMPONENTS: Components = {
   p: ({ children: c }) => <p className="my-1 first:mt-0 last:mb-0">{k(c)}</p>,
   strong: ({ children: c }) => <strong className="font-bold">{k(c)}</strong>,

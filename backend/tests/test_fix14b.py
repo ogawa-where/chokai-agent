@@ -1,5 +1,4 @@
-"""e2e6 の操作・返事の修正（clean/fix14b）：H2 入れ替え、H3/H4 確認の問いへの返事・理由の文、H5 プランを保つ、H6 今の条件への答え、H7 シートの値、
-返事がプランの事実と合う検査（操作の種類 × 冬・夏・地域またぎのプラン）。LLM はフェイク（読み取りと返事の組み立てはコード）。"""
+"""操作・返事の修正：入れ替え、確認の問いへの返事・理由の文、プランを保つ、今の条件への答え、シートの値、返事がプランの事実と合う検査（操作の種類 × 冬・夏・地域またぎのプラン）。LLM はフェイク（読み取りと返事の組み立てはコード）"""
 import pytest
 from chat_fakes import ScriptedChatModel, collect
 from edit8_support import NOW, base_plan
@@ -18,7 +17,7 @@ def _periods(payload):
     return {s.activity_id: ('morning' if int(s.start.split(':')[0]) < 12 else 'afternoon') for s in payload.slots if s.activity_id}
 
 
-# ---- H2：入れ替えは順番（時間帯）の入れ替え。別の体験への置き換えにしない ----
+# 入れ替えは順番（時間帯）の入れ替え。別の体験への置き換えにしない
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('text', ['あぽん西浜と丸池様を入れ替えて', '丸池様とあぽん西浜の順番を入れ替えて', '丸池様をあぽん西浜と入れ替えて'])
@@ -79,7 +78,7 @@ async def test_swap_in_english_trades_periods_or_says_why():
     assert activities(result) == activities(shown2) or reply_problems(shown2, result, '') == []
 
 
-# ---- H4：理由の文は事実に合う（屋内の体験を「雨の日は屋根のある体験に絞っているので入りません」と言わない） ----
+# 理由の文は事実に合う（屋内の体験を「雨の日は屋根のある体験に絞っているので入りません」と言わない）
 
 @pytest.mark.asyncio
 async def test_an_indoor_experience_that_does_not_fit_is_not_blamed_on_the_rain():
@@ -100,7 +99,7 @@ async def test_an_indoor_experience_that_does_not_fit_is_not_blamed_on_the_rain(
     assert activities(result) == activities(shown)
 
 
-# ---- H3/H4：出した確認の問いへの返事は、その操作を実行する ----
+# 出した確認の問いへの返事は、その操作を実行する
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('answer', ['はい', 'はい、入れてください', '延ばしてください', 'お願いします', 'いいよ'])
@@ -159,7 +158,7 @@ async def test_an_offered_request_is_not_reported_as_unreflected_and_the_note_ha
     assert '反映していません' not in result.change_note and '？。' not in result.change_note
 
 
-# ---- H6：今の条件への質問は、プランの値で決まった文で答える ----
+# 今の条件への質問は、プランの値で決まった文で答える
 
 def _answer_case(shown, text, lang='ja'):
     from app.usecases.consultation_answers import plan_time_answer
@@ -221,7 +220,7 @@ async def test_a_checked_answer_that_loses_its_first_sentence_is_not_left_as_a_f
     assert replaced and not replaced[-1].startswith(('※', 'なお'))
 
 
-# ---- H7：シートで変えた値と、チャットの答えが食い違わない ----
+# シートで変えた値と、チャットの答えが食い違わない
 
 @pytest.mark.asyncio
 async def test_the_car_question_is_answered_from_the_current_conditions():
@@ -237,7 +236,7 @@ async def test_the_car_question_is_answered_from_the_current_conditions():
     assert '車を使わない' in text and 'はい、車を使います' not in text
 
 
-# ---- 返事がプランの事実と合う検査：操作の種類 × 代表のプラン ----
+# 返事がプランの事実と合う検査：操作の種類 × 代表のプラン
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('lang', ['ja', 'en'])
@@ -253,7 +252,7 @@ async def test_every_edit_reply_matches_the_plan_it_returns(name, lang):
     assert checked >= 20
 
 
-# ---- H3/H4（会話の入口）：出した案への「延ばしてください」「はい、入れてください」は、LLM を通さず案を実行する ----
+# H3/H4（会話の入口）：出した案への「延ばしてください」「はい、入れてください」は、LLM を通さず案を実行する
 
 async def _chat_after_offer(answer):
     from datetime import date
@@ -288,7 +287,7 @@ async def test_chat_answer_to_the_offer_runs_the_offered_edit(answer):
     assert '21:30' not in text
 
 
-# ---- H5：表示中のプランは、どの経路で結果が空になっても消さない ----
+# 表示中のプランは、どの経路で結果が空になっても消さない
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('status', ['no_plan', 'need_question', 'need_date', 'day_over', 'need_time', 'need_experience'])
@@ -333,7 +332,7 @@ async def test_moving_a_stop_that_is_not_in_the_plan_says_so():
     assert '今のプランに入っていない' in result.change_note and '読み取れない' not in result.change_note
 
 
-# ---- 小さな直し ----
+# 小さな直し
 
 def test_a_place_name_used_as_the_origin_is_not_an_experience_mention():
     from app.usecases.planning.read.edit_parse import mentions
@@ -351,7 +350,7 @@ def test_a_wrong_iso_weekday_is_corrected():
 
 @pytest.mark.asyncio
 async def test_a_named_beach_request_is_not_answered_with_an_unrelated_proposal():
-    """「海水浴場を入れて」に、水のタグだけで選んだ別の体験（元滝伏流水）を足せると言わない。入れられない理由を言う（e2e6 H4 p08）。"""
+    """「海水浴場を入れて」に、水のタグだけで選んだ別の体験（元滝伏流水）を足せると言わない。入れられない理由を言う"""
     shown, weather = WINTER
     result = await run_request('海水浴場を入れて', shown, weather)
     assert activities(result) == activities(shown)
