@@ -79,7 +79,7 @@ def test_openapi_declares_exactly_what_the_routes_return(env):
     app, new_client, monkeypatch = env
     spec = app.openapi()
     ops = {(m, p): op for m, p, op in _operations(spec)}
-    assert len(ops) == 36
+    assert len(ops) == 35  # 別名 /saved-plans は OpenAPI に出さない（下で別に確かめる）
     observed: dict[tuple[str, str], set[int]] = {key: set() for key in ops}
 
     def send(who: TestClient, method: str, tmpl: str, expect: int | None = None, ident: object = 999, **kw):
@@ -171,10 +171,10 @@ def test_openapi_declares_exactly_what_the_routes_return(env):
         send(member, method, path, 404, **kw)
     for method, path, kw in [("GET", "/plans/saved/{saved_id}", {}), ("DELETE", "/plans/saved/{saved_id}", {}),
                              ("PATCH", "/plans/saved/{saved_id}", {"json": {"title": "x"}}),
-                             ("PATCH", "/saved-plans/{saved_id}", {"json": {"title": "x"}}),
                              ("POST", "/plans/saved", {"json": {"conversation_id": 999, "snapshot_id": 1}})]:
         send(member, method, path, 404, **kw)
     send(member, "POST", "/route", 404, json={"conversation_id": 999, "snapshot_id": 1})
+    assert member.patch("/saved-plans/999", json={"title": "x"}).status_code == 404  # OpenAPI に出さない別名も同じ応答
 
     # 音声入力
     send(member, "POST", "/stt", 415, content=b"x", headers={"content-type": "text/plain"})
@@ -219,7 +219,7 @@ def test_openapi_declares_exactly_what_the_routes_return(env):
     send(member, "POST", "/plans/saved", 422, json={"conversation_id": 1, "snapshot_id": 1})
     monkeypatch.setattr(saved_plans, "rename", duplicate)
     send(member, "PATCH", "/plans/saved/{saved_id}", 409, ident=1, json={"restore": True})
-    send(member, "PATCH", "/saved-plans/{saved_id}", 409, ident=1, json={"restore": True})
+    assert member.patch("/saved-plans/1", json={"restore": True}).status_code == 409
 
     # 突き合わせ
     problems = []

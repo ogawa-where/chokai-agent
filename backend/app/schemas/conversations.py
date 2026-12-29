@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.schemas.limits import INT64_MAX, UUID_PATTERN, Utf8Str
 
 
-class ConversationOut(BaseModel):
+class ConversationSummary(BaseModel):
     id: int
     title: str
     started_at: datetime
@@ -25,12 +25,12 @@ class ConversationPatch(BaseModel):
     pinned: bool | None = None
 
 
-class ConversationItem(ConversationOut):
+class ConversationItem(ConversationSummary):
     pinned: bool = False
     has_plan: bool
 
 
-class MessageOut(BaseModel):
+class MessageItem(BaseModel):
     id: int
     role: str
     content: str
@@ -41,8 +41,8 @@ class MessageOut(BaseModel):
 class ConversationDetail(BaseModel):
     """GET /conversations/{id}・/latest、POST /conversations の応答。plan は最新 snapshot の payload（無ければ null）。"""
 
-    conversation: ConversationOut
-    messages: list[MessageOut] = Field(default_factory=list)
+    conversation: ConversationSummary
+    messages: list[MessageItem] = Field(default_factory=list)
     plan: dict | None = None
     snapshot_id: int | None = None
     # この会話の生成（/chat・/plan）が進行中か。生成枠は利用者ごとに 1 つで、/chat は生成中の会話が分かる（別の会話の生成中は false）。古い画面は無視してよい
@@ -72,7 +72,7 @@ class ProposalActivity(BaseModel):
     title: str
 
 
-class ProposalOut(BaseModel):
+class ProposalItem(BaseModel):
     proposal_no: int = Field(ge=1)
     snapshot_id: int
     seq: int

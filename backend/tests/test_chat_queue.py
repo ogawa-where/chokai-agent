@@ -96,16 +96,17 @@ async def test_plan_admits_only_at_llm_boundary(monkeypatch):
     first = await limiter.acquire(1)
     monkeypatch.setattr(plan, 'configured_limiter', lambda s: limiter)
     user = SimpleNamespace(id=2)
+    request = SimpleNamespace(headers={})  # Accept が無い要求（JSON の応答）
     payload = PlanRequest(conversation_id=1, action={'kind': 'recompute'})
     async def without_llm(*args):
         return 'ok'
     monkeypatch.setattr(plan, '_post_plan', without_llm)
-    assert await plan.post_plan(payload, None, user) == 'ok'
+    assert await plan.post_plan(payload, None, user, request) == 'ok'
     async def with_llm(*args):
         async with llm_slot():
             return 'llm'
     monkeypatch.setattr(plan, '_post_plan', with_llm)
-    task = asyncio.create_task(plan.post_plan(payload, None, user))
+    task = asyncio.create_task(plan.post_plan(payload, None, user, request))
     await asyncio.sleep(0.01)
     assert not task.done() and len(limiter.waiters) == 1
     first.release()

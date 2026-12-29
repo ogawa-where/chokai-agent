@@ -66,3 +66,4 @@ class LangRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     lang: Literal["ja", "en"]
+

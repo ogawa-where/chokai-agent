@@ -208,7 +208,7 @@ def _chat_errors() -> dict[int | str, dict[str, Any]]:
     return out
 
 
-@router.post("/chat", responses=_chat_errors())
+@router.post("/chat", responses=_chat_errors(), operation_id="chat", summary="チャットを 1 ターン進める（SSE）")
 async def chat(payload: ChatRequest,
                user: CurrentUser) -> StreamingResponse:
     """チャット1ターン。未ログイン・バリデーション失敗・他人の会話・保存先の停止は SSE を開く前に返す。"""

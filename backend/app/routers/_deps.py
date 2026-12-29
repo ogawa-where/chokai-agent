@@ -50,7 +50,11 @@ async def current_session(request: Request) -> tuple[accounts.UserRow, accounts.
     return result
 
 
-async def require_admin(pair: tuple[accounts.UserRow, accounts.SessionRow] = Depends(current_session)) -> accounts.UserRow:
+# ログイン中の利用者とそのセッションの組（管理者かどうかの判定にセッションが要る）
+CurrentSession = Annotated[tuple[accounts.UserRow, accounts.SessionRow], Depends(current_session)]
+
+
+async def require_admin(pair: CurrentSession) -> accounts.UserRow:
     user, session = pair
     if not accounts.session_is_admin(user, session):
         raise ApiError(403, "管理者のみ使えます", "admin_required")
@@ -59,6 +63,9 @@ async def require_admin(pair: tuple[accounts.UserRow, accounts.SessionRow] = Dep
 
 # 引数の型に使う別名（`user: CurrentUser`、`conversation_id: ConversationId`）。
 CurrentUser = Annotated[accounts.UserRow, Depends(current_user)]
+CurrentAdmin = Annotated[accounts.UserRow, Depends(require_admin)]
 # パスの id は int64 の正の範囲（0 以下・上限超えは 422）。
-ConversationId = Annotated[int, Path(ge=1, le=INT64_MAX)]
-SavedPlanId = Annotated[int, Path(ge=1, le=INT64_MAX)]
+PathId = Annotated[int, Path(ge=1, le=INT64_MAX)]
+ConversationId = PathId
+SavedPlanId = PathId
+UserId = PathId

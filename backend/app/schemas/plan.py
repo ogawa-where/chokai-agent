@@ -12,6 +12,7 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.schemas.coordinates import Latitude, LatLon, Longitude
+from app.schemas.highlight import Highlight
 from app.schemas.limits import INT64_MAX, Utf8Str
 
 ValueId = Literal["view", "learn", "move", "rest", "local", "unique"]
@@ -603,14 +604,6 @@ class PlanPayload(BaseModel):
 
 class PlanTraceRow(BaseModel):
     key: str
-
-
-class Highlight(BaseModel):
-    # schemas は互いに依存させない（R11）。形は chat.Highlight と同じ
-    start: int
-    end: int
-    kind: Literal["answer", "fact", "plan"]
-    text: str
 
 
 class PlanResponse(BaseModel):

@@ -31,14 +31,14 @@
 | `GET /plans/saved/{id}` | 登録したプラン1件（登録時の payload のまま）。他人・無い id は 404 | routers/saved_plans.py |
 | `DELETE /plans/saved/{id}` | 削除 → 204。他人・無い id は 404 | routers/saved_plans.py |
 | `POST /route` | プランの道順（OSRM）。`{conversation_id, snapshot_id, origin?, origin_mode?, origin_ref?, destination?, destination_mode?, destination_ref?, profile?, trigger?}` → `RoutePayload`（§2.6） | routers/route.py |
-| `GET /route/origins` | 出発点の候補（道の駅・主な施設）`[{id, label, lat, lon, kind, aliases, name_en}]`。先頭が既定（道の駅象潟） | routers/route.py |
+| `GET /route/origins` | 出発点の候補（道の駅・主な施設）`[{id, label, lat, lon, kind, aliases, name_en}]`。先頭が既定（道の駅おおうち「ぽぽろっこ」） | routers/route.py |
 | `GET /route/places` | 出発点の地名検索。クエリ `q`（200字まで）・`limit`（1〜50、既定10）→ 候補の配列。範囲外の既知の地名は `{out_of_area: "…"}` | routers/route.py |
-| `GET /conversations/{id}/proposals` | 会話の過去の案の一覧（`ProposalOut`）。無い・他人の会話は 404 | routers/conversations.py |
+| `GET /conversations/{id}/proposals` | 会話の過去の案の一覧（`ProposalItem`）。無い・他人の会話は 404 | routers/conversations.py |
 | `PATCH /conversations/{id}` | 相談の題・ピン・復元。`{title?, pinned?, restore?}` → 204（§計画53） | routers/conversations.py |
 | `DELETE /conversations/{id}` | 相談の論理削除 → 204（§計画53） | routers/conversations.py |
 | `PATCH /plans/saved/{id}` | 登録プランの題・復元。`{title?, restore?}` → 204。`/saved-plans/{id}` も同じ（別名）。復元で同じ内容が登録済みなら 409 | routers/saved_plans.py |
 | `POST /events` | 画面の操作（タイムラインのタップ）の記録。`{conversation_id?, kind: "timeline_tap", data}` → 204 | routers/events.py |
-| `POST /stt` | 音声入力。本文は音声（Content-Type が音声）、クエリ `lang`（`ja`・`en`・`auto`）→ `{text}`。400・413・415・422・429・503（§5.1） | routers/stt.py |
+| `POST /stt` | 音声入力。本文は音声（Content-Type が音声）、クエリ `lang`（`ja`・`en`・`auto`）→ `{text, language, duration_ms}`。400・413・415・422・429・503（§5.1） | routers/stt.py |
 | `GET /model` | 画面用のモデル情報 `{active, switching, models}` | routers/model.py |
 | `GET /areas/boundaries` | 地域の境界の GeoJSON（ETag。`If-None-Match` が合えば 304）。ログイン不要 | routers/areas.py |
 | `GET /knowledge/section` | 出典の本文。クエリ `path`・`heading` → `{path, heading, text}`。無ければ 404（`source_not_found`）。nginx では中継しない | routers/knowledge.py |
@@ -48,8 +48,7 @@
 | `POST /admin/model` | 管理者のみ。`{target: "detailed" \| "fast"}` → 切り替えを始めたら 202、もう同じなら 200（本文は `{active, switching, target}`） | routers/admin.py |
 
 Stage 1 は `/chat`・`/health` の2つのみ。認証なし（非スコープ）、セッション管理なし。
-（2026-10-17 改訂）実地実験に向けて登録・ログインと会話の保存を入れた。`/health`・`/auth/register`・`/auth/login`・`/auth/logout`
-を除くすべてがログイン必須で、未ログインは 401。
+（2026-10-17 改訂）実地実験に向けて登録・ログインと会話の保存を入れた。`/health`・`/auth/register`・`/auth/login`・`/auth/logout`・`/areas/boundaries` を除くすべてがログイン必須で、未ログインは 401。
 
 会話の詳細（`POST /conversations`・`GET /conversations/latest`・`GET /conversations/{id}` の応答）:
 
@@ -324,7 +323,12 @@ data: {
 
 ```
 リクエスト: { "conversation_id": 12, "action": {"kind": "chip", "chip_id": "easier"} | null, "answer"?: "…"（160字まで）, "here"?: {"lat": …, "lon": …} }
-応答（JSON）: { "plan": { ...PlanPayload... }, "snapshot_id": 35, "conversation_id": 12 }
+応答（JSON）: { "plan": { ...PlanPayload... }, "snapshot_id": 35, "conversation_id": 12,
+              "request_message": "…" | null, "question_message": "…" | null, "reply_message": "…" | null,
+              "reply_highlights": [ {"start": 0, "end": 4, "kind": "plan", "text": "…"} ],
+              "trace": [ {"key": "…", …} ], "thought": "…" | null, "elapsed_ms": 820 | null }
+応答（SSE）: リクエストの `Accept` が `text/event-stream` のとき。`queue`（生成枠の順番待ち。待ち終わりは `position: null`）、
+            続いて `result`（上の JSON と同じ中身）か `error`
 ```
 
 `action.kind`: `edit`（`value`。自由記述の直し）/ `skip_question`（`key`。問いを飛ばす）/ `chip` / `remove`（`activity_id`, `reason`）/ `pin`・`unpin`（`slot`）/ `set_condition`（`key`, `value`。`start_time`・`end_time` は `"HH:MM"`・分・`"sunset"`）/ `recompute` / `restore`（`activity_id`。外した体験を候補に戻す）/ `undo`（会話の1つ前の snapshot から組み直す。最初の snapshot では 422。21編 §21.3）。
@@ -332,7 +336,7 @@ data: {
 操作を適用して組み直す。成功すると新しい snapshot（trigger `plan`）・嗜好・会話の1行
 （role=user、`meta.kind == "plan_note"`、「（プランを更新しました：…）」）を保存する。
 他人の会話・存在しない `conversation_id` は 404。不正な操作は 422（何も保存しない）。
-LLM を使わない（目標 1秒以内）。フロントの nginx は `/chat`・`/plan`・`/health`・`/auth/`・`/conversations`・`/plans/saved`・`/route`・`/route/` を backend へ中継する。
+LLM を使わない（目標 1秒以内）。フロントの nginx は `/auth/`・`/chat`・`/stt`・`/plan`・`/admin/`・`/conversations`・`/plans/saved`・`/saved-plans`・`/areas/boundaries`・`/route`・`/route/`・`/events`・`/model`・`/health` を backend へ中継する（`/knowledge/section` は中継しない）。
 
 ### 2.5 プランの登録・マイプラン（2026-10-18。21編 §21.3）
 
@@ -536,9 +540,9 @@ SSE の `error` イベントに載せる code はその部分集合 `SseErrorCod
 
 | API | 本文 | 成功 |
 | --- | --- | --- |
-| `PATCH /conversations/{id}` | `{title?: string, pinned?: boolean}` | 204 |
+| `PATCH /conversations/{id}` | `{title?: string, pinned?: boolean, restore?: boolean}` | 204 |
 | `DELETE /conversations/{id}` | なし | 204 |
-| `PATCH /saved-plans/{id}` | `{title: string}` | 204 |
+| `PATCH /saved-plans/{id}` | `{title?: string, restore?: boolean}` | 204 |
 | `PATCH /plans/saved/{id}` | 同上（既存の登録プラン API に揃えた別名） | 204 |
 | `DELETE /plans/saved/{id}` | なし（既存の登録取り消し） | 204 |
 
