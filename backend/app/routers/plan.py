@@ -31,9 +31,11 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["plan"], responses=errors(401, 503))
 
 
-@router.post("/plan", response_model=PlanResponse, responses=errors(400, 404, 409, 422, plain_422=True))
-async def post_plan(payload: PlanRequest, background_tasks: BackgroundTasks, user: CurrentUser, request: Request = None):
-    if request is not None and "text/event-stream" in request.headers.get("accept", ""):
+@router.post("/plan", response_model=PlanResponse, responses=errors(400, 404, 409, 422, plain_422=True),
+             operation_id="update_plan", summary="プランを組み直す（Accept が text/event-stream なら SSE）")
+async def post_plan(payload: PlanRequest, background_tasks: BackgroundTasks, user: CurrentUser,
+                    request: Request) -> PlanResponse | StreamingResponse:
+    if "text/event-stream" in request.headers.get("accept", ""):
         return StreamingResponse(_plan_stream(payload, background_tasks, user), media_type="text/event-stream", headers=SSE_HEADERS)
     lease = None
     async def admit() -> None:
