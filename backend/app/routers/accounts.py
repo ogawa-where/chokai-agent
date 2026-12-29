@@ -6,20 +6,14 @@ POST /auth/register・/login・/logout、GET /auth/me、PUT /auth/interests・/a
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Header, Request, Response
+from fastapi import APIRouter, Body, Header, Request, Response
 
 from app.core.settings import get_settings
 from app.core.startup import get_repos
 from app.routers._deps import SESSION_COOKIE, CurrentSession, CurrentUser, utcnow
 from app.routers._errors import ApiError, errors
-from app.schemas.accounts import (
-    InterestsRequest,
-    LangRequest,
-    LoginRequest,
-    MeResponse,
-    RegisterRequest,
-    RegisterResponse,
-)
+from app.schemas.accounts import LangRequest, LoginRequest, MeResponse, RegisterRequest, RegisterResponse
+from app.schemas.plan import InterestTag
 from app.usecases import accounts, user_preferences
 from app.usecases.i18n import t
 
@@ -98,12 +92,13 @@ async def me(pair: CurrentSession) -> MeResponse:
 
 @router.put("/interests", status_code=204, responses=errors(401, 422, 503), operation_id="update_interests",
             summary="関心を保存する")
-async def put_interests(payload: InterestsRequest, user: CurrentUser) -> Response:
+async def put_interests(user: CurrentUser,
+                        tags: list[InterestTag] = Body(embed=True)) -> Response:
     """オンボーディングで選んだ関心を嗜好に保存する。ログイン必須。
 
     本文は {tags: list[InterestTag]}。知らないタグは 422。
     """
-    await user_preferences.set_onboarding_interests(get_repos(), user.id, list(payload.tags))
+    await user_preferences.set_onboarding_interests(get_repos(), user.id, list(tags))
     return Response(status_code=204)
 
 
