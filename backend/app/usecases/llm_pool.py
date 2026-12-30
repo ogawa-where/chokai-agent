@@ -154,13 +154,13 @@ def endpoint_profile(settings):
     return (turn.profile[0], turn.url, turn.profile[2]) if turn else (key, url, model)
 
 
-def endpoint_turn(*, stream=False, settings_arg=None, conversation_arg=None):
+def endpoint_turn(*, stream=False, settings_arg=None, conversation_arg=None, conversation_of=None):
     def decorate(fn):
         def context(args, kwargs):
             settings = kwargs.get('settings') or (args[settings_arg] if settings_arg is not None else None)
             cid = kwargs.get('conversation_id') or (args[conversation_arg] if conversation_arg is not None else None)
-            if fn.__name__ == '_sse_stream':
-                cid = args[1].conversation.id
+            if conversation_of is not None:
+                cid = conversation_of(args)
             return pick_llm_endpoint(settings, cid)
         if stream:
             @wraps(fn)

@@ -833,7 +833,7 @@ def _gate_booking(g: _Gate) -> Hit | None:
 
 def _gate_party(g: _Gate) -> Hit | None:
     """⑧ 参加者・体力・車なし。"""
-    act, ctx, R, sites, site, outdoor, notices, ev = g.act, g.ctx, g.R, g.sites, g.site, g.outdoor, g.notices, g.ev
+    act, ctx, R, site, outdoor, notices, ev = g.act, g.ctx, g.R, g.site, g.outdoor, g.notices, g.ev
     if act.difficulty >= 5 and ctx.party == 1:
         return Hit(R["GATE-SOLO-2"], block=True)
     if ctx.party == 1 and outdoor and (ctx.day.month in WINTER_MONTHS or act.category == "snow"):

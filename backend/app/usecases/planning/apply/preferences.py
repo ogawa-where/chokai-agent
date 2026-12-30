@@ -340,8 +340,7 @@ def _chip_interest(env: _ActionEnv, cid: str) -> bool:
 
 def _chip(env: _ActionEnv) -> ActionResult:
     """チップ（札）の操作。"""
-    st, res, action, data, lang, today, current_area, current_slots, lab, eff = env.st, env.res, env.action, env.data, env.lang, env.today, env.current_area, env.current_slots, env.lab, env.eff
-    labels = env.data.tag_labels
+    st, res, action, data, lang, today, current_area, current_slots = env.st, env.res, env.action, env.data, env.lang, env.today, env.current_area, env.current_slots
     cid = action.chip_id or ""
     if cid.startswith("origin:"):
         return apply_action(st, PlanAction(kind="set_condition",key="origin",value=cid[7:]),
@@ -431,7 +430,6 @@ def _set_conditions(env: _ActionEnv) -> ActionResult:
 def _day_shape(env: _ActionEnv) -> ActionResult:
     """一日の形（ペース・件数・時間帯の関心・昼の位置）。"""
     st, res, action, data, lang, current_slots = env.st, env.res, env.action, env.data, env.lang, env.current_slots
-    k = env.action.kind
     key, value = action.key, action.value
     assert key is not None  # _set_condition_action の振り分けで key は決まっている
     d = st.day

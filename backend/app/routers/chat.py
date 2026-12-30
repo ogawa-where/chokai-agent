@@ -71,7 +71,7 @@ async def _undo_events(repos: Repos, prep: turn_prep.TurnPrep, settings: Setting
     return [{"event": "plan", "data": payload.model_dump(mode="json")}, {"event": "token", "data": {"text": text}}]
 
 
-@endpoint_turn(stream=True, settings_arg=2)
+@endpoint_turn(stream=True, settings_arg=2, conversation_of=lambda args: args[1].conversation.id)
 async def _sse_stream(repos: Repos, prep: turn_prep.TurnPrep, settings: Settings,
                       ask_only: bool = False, user_text: str = "") -> AsyncIterator[str]:
     started = monotonic()

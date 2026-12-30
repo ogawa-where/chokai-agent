@@ -6,30 +6,15 @@ import inspect
 import json
 import logging
 import time
-from typing import Literal
 
 from langchain_core.tools import StructuredTool, tool
 from pydantic import BaseModel, Field, ValidationError
 
 from app.clients.jma_client import fetch_weather_context
 from app.usecases.planning.core.dates import JST
+from app.usecases.planning.read.edit_request import PlanEditOp
 
 logger = logging.getLogger(__name__)
-
-try:
-    from app.usecases.planning.read.edit_request import PlanEditOp
-except ModuleNotFoundError as exc:
-    if exc.name != 'app.usecases.planning.read.edit_request':
-        raise
-    # エンジンが無くても、検索・新規プランは利用できる
-    class PlanEditOp(BaseModel):
-        op: Literal['fewer', 'more', 'remove', 'replace', 'add', 'move', 'set_start', 'set_end', 'set_lunch', 'extend_evening', 'keep_only']
-        target: str | None = None
-        with_: str | None = Field(None, alias="with")
-        kind: str | None = None
-        count: int | None = Field(None, ge=1, le=3)
-        time: str | None = None
-        when: Literal['morning', 'afternoon', 'evening'] | None = None
 
 
 class EditPlanArgs(BaseModel):

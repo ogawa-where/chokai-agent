@@ -389,7 +389,7 @@ def _plan_apply_action(r: _PlanRun) -> Any:
 
 def _plan_intake_questions(r: _PlanRun) -> Any:
     """聞き取りの途中の問い（日付が要る・価値・体験・出発地など）。聞き返す場合は payload を返す。"""
-    action, choice, data, h, lang, now, payload, result, st, state, today, warm, weather = r.action, r.choice, r.data, r.h, r.lang, r.now, r.payload, r.result, r.st, r.state, r.today, r.warm, r.weather
+    action, choice, data, lang, now, payload, result, st, state, today, warm, weather = r.action, r.choice, r.data, r.lang, r.now, r.payload, r.result, r.st, r.state, r.today, r.warm, r.weather
     if active(st) and "voi" in st.asked and action and action.kind == "set_conditions" and "party" in state.asked:
         keys = {i.key for i in action.items or []}
         if (keys & {"has_75plus", "wheelchair"} and "party_size" not in keys
@@ -418,9 +418,6 @@ def _plan_intake_questions(r: _PlanRun) -> Any:
         warm = t("note.omakase", lang)
     elif choice and choice.kind == "choose" and choice.target in data.tag_labels:
         warm = t("note.choice", lang, what=render.tag_label(data, choice.target, lang))
-
-    if active(st):
-        pass
 
     if active(st) and "voi" in st.asked and "values" not in st.asked and "experience" not in st.asked:
         return PlanPayload(status="need_question", plan_state=st,
@@ -544,7 +541,7 @@ def _plan_time_questions(r: _PlanRun) -> Any:
 
 def _plan_focus(r: _PlanRun) -> Any:
     """中心の体験が組めないときの案内。返す場合は payload。"""
-    a, act, action, alternative, ctx, data, ev, focus_notes, lang, now, st, state, weather = r.a, r.act, r.action, r.alternative, r.ctx, r.data, r.ev, r.focus_notes, r.lang, r.now, r.st, r.state, r.weather
+    act, action, alternative, ctx, data, ev, focus_notes, lang, now, st, state, weather = r.act, r.action, r.alternative, r.ctx, r.data, r.ev, r.focus_notes, r.lang, r.now, r.st, r.state, r.weather
     focus_notes = []
     if st.focus:
         aid = st.focus
@@ -593,7 +590,7 @@ def infer_cross_area(st: PlanState, payload: dict | None, data: PlanningData) ->
 
 def _plan_assemble(r: _PlanRun) -> Any:
     """組み立て（assemble_day）と天気の変化・変化の1行の準備。"""
-    a, act, action, adding, alternative, before, ctx, cur_slots, data, ev, focus_notes, h, lang, note, now, previous_payload, res, result, st, stable, state, weather, wnote = r.a, r.act, r.action, r.adding, r.alternative, r.before, r.ctx, r.cur_slots, r.data, r.ev, r.focus_notes, r.h, r.lang, r.note, r.now, r.previous_payload, r.res, r.result, r.st, r.stable, r.state, r.weather, r.wnote
+    act, action, adding, alternative, before, ctx, cur_slots, data, ev, focus_notes, h, lang, note, now, previous_payload, res, result, st, stable, state, weather, wnote = r.act, r.action, r.adding, r.alternative, r.before, r.ctx, r.cur_slots, r.data, r.ev, r.focus_notes, r.h, r.lang, r.note, r.now, r.previous_payload, r.res, r.result, r.st, r.stable, r.state, r.weather, r.wnote
     if stable and previous_payload and previous_payload.status == 'ok' and previous_payload.date == st.conditions.visit_date.value:
         st.day.keep_only = [s.activity_id for s in previous_payload.slots if s.activity_id]
     keeping = st.day.keep_only is not None
@@ -778,10 +775,6 @@ def _plan_decorate(r: _PlanRun) -> Any:
     if stable and previous_payload and previous_payload.status == 'ok' and payload.status == 'ok':
         payload.change_note = logistics_note(previous_payload, payload, [k for k, _ in requests], data, lang)
     return payload
-    r._ = _
-    r.a = a
-    r.requests = requests
-    return _CONTINUE
 
 
 def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,

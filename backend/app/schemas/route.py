@@ -26,7 +26,7 @@ class RouteLeg(BaseModel):
 
 
 RouteErrorCode = Literal["origin_far", "stop_far", "partial", "failed", "disabled", "unroutable"]
-"""`error` の種類（§6.2・§6.3）。画面の文の言い換え（計画6 の英語）はこれで引く。
+"""`error` の種類。画面の文の英語への言い換えはこれで引く。
 
 - origin_far: 出発点が道路から 1,000 m より遠い（区間はすべて出さない）
 - stop_far: 体験の地点が道路から 300 m より遠い（その区間だけ出さない）
@@ -35,7 +35,7 @@ RouteErrorCode = Literal["origin_far", "stop_far", "partial", "failed", "disable
 """
 
 OriginMode = Literal["here", "tap", "station", "search", "chat", "question"]
-"""出発点の選び方（§6.3）：現在地・地図のタップ・道の駅（候補）から。"""
+"""出発点の選び方：現在地（here）・地図のタップ（tap）・道の駅の候補（station）・場所の検索（search）・チャットでの指定（chat）・質問カードでの回答（question）。"""
 
 
 class RoutePayload(BaseModel):
