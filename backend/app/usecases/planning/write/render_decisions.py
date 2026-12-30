@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date as Date
 from typing import Any
 
@@ -63,39 +64,10 @@ class _DecisionsRun:
         self.weather_line: Any = None
 
 
-def _decisions_weather_and_safety(r: _DecisionsRun) -> Any:
-    """地域・好み・天気・安全の判断の文を集める。"""
-    area_line, conditions, ctx, focus, lang, res, safety, state, uncombined, weather, weather_line = (
-        r.area_line,
-        r.conditions,
-        r.ctx,
-        r.focus,
-        r.lang,
-        r.res,
-        r.safety,
-        r.state,
-        r.uncombined,
-        r.weather,
-        r.weather_line,
-    )
-
-    def tr(key: str, **args) -> str:
-        return t("decision." + key, lang, **args)
-
-    # 好みが 2 つ以上あるのに、この日の地域では全部を入れられないとき（前の好みが消えたように見えないように）
-    liked, missing = uncombined_liked(res, ctx)
-    if missing:
-        focus = t("sep.or", lang).join(
-            t("note.focus_chip", lang, chip=t("chip.focus", lang, tag=tag_label(ctx.data, x, lang)))
-            for x in focus_tags(liked, missing)
-        )
-        other = t("note.other_area", lang) if res.other_area_ok else ""
-        names = t("sep.list", lang).join(tag_label(ctx.data, x, lang) for x in missing)
-        uncombined = Decision(
-            key="uncombined", text=t("note.uncombined", lang, missing=names, focus=focus, other=other)
-        )
-    else:
-        uncombined = None
+def _weather_line(
+    res: AssembleResult, ctx: PlanContext, weather: WeatherSummary, state: PlanState, tr: Callable[..., str], lang: str
+) -> str:
+    """天気の判断の一文（予報・降水確率・組んだモード）を組む。"""
     mode = res.plan.mode if res.plan else "fair"
     if weather.available:
         forecast = weather_text(weather.text or "", lang)
@@ -125,8 +97,11 @@ def _decisions_weather_and_safety(r: _DecisionsRun) -> Any:
             )
     if not weather.available:
         weather_line += tr("check_forecast")
+    return weather_line
 
-    # 気象警報・火山・クマの安全の判断
+
+def _safety_lines(res: AssembleResult, ctx: PlanContext, tr: Callable[..., str], lang: str) -> list[str]:
+    """気象警報・火山・クマの安全の判断の文を集める。"""
     areas = {ctx.data.site_of(it.act).area for it in res.plan.items if it.act} if res.plan else set(res.search_areas)
     municipalities = sorted({s.municipality for s in ctx.data.sites.values() if s.area in areas})
     safety = []
@@ -160,8 +135,11 @@ def _decisions_weather_and_safety(r: _DecisionsRun) -> Any:
         ):
             safety.append(tr("bear"))
             break
+    return safety
 
-    # 条件と制約の判断
+
+def _conditions_line(ctx: PlanContext, tr: Callable[..., str], lang: str) -> str:
+    """条件と制約の判断の一文（同行者・車・体力・制約）を組む。"""
     constraints = []
     mountain = ctx.interests.get("mountain")
     if ctx.effort != "hard" and mountain and mountain.mean > 0 and not mountain.avoid:
@@ -178,6 +156,49 @@ def _decisions_weather_and_safety(r: _DecisionsRun) -> Any:
         effort=t(f"effort.{ctx.effort}", lang),
         constraints="".join(constraints),
     ).rstrip()
+    return conditions
+
+
+def _decisions_weather_and_safety(r: _DecisionsRun) -> Any:
+    """地域・好み・天気・安全の判断の文を集める。"""
+    area_line, conditions, ctx, focus, lang, res, safety, state, uncombined, weather, weather_line = (
+        r.area_line,
+        r.conditions,
+        r.ctx,
+        r.focus,
+        r.lang,
+        r.res,
+        r.safety,
+        r.state,
+        r.uncombined,
+        r.weather,
+        r.weather_line,
+    )
+
+    def tr(key: str, **args) -> str:
+        return t("decision." + key, lang, **args)
+
+    # 好みが 2 つ以上あるのに、この日の地域では全部を入れられないとき（前の好みが消えたように見えないように）
+    liked, missing = uncombined_liked(res, ctx)
+    if missing:
+        focus = t("sep.or", lang).join(
+            t("note.focus_chip", lang, chip=t("chip.focus", lang, tag=tag_label(ctx.data, x, lang)))
+            for x in focus_tags(liked, missing)
+        )
+        other = t("note.other_area", lang) if res.other_area_ok else ""
+        names = t("sep.list", lang).join(tag_label(ctx.data, x, lang) for x in missing)
+        uncombined = Decision(
+            key="uncombined", text=t("note.uncombined", lang, missing=names, focus=focus, other=other)
+        )
+    else:
+        uncombined = None
+    weather_line = _weather_line(res, ctx, weather, state, tr, lang)
+
+    # 気象警報・火山・クマの安全の判断
+    safety = _safety_lines(res, ctx, tr, lang)
+
+    # 条件と制約の判断
+    conditions = _conditions_line(ctx, tr, lang)
 
     liked = liked_interests(ctx)
     area_line = (

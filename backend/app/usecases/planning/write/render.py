@@ -6,7 +6,7 @@ from datetime import date as Date
 from datetime import timedelta
 from urllib.parse import urlsplit
 
-from app.catalog.activity_store import PREF_KEY, Activity
+from app.catalog.activity_store import PREF_KEY, Activity, LunchSpot
 from app.schemas.plan import (
     Link,
     LunchInfo,
@@ -19,7 +19,9 @@ from app.schemas.plan import (
 )
 from app.usecases.i18n import arg_text, t
 from app.usecases.planning.core.assemble import (
+    Assembled,
     AssembleResult,
+    Item,
 )
 from app.usecases.planning.core.dates import hm, parse_hm
 from app.usecases.planning.core.gates import closed_rule_msg
@@ -89,6 +91,67 @@ def _lunch_closed(rule: dict | None, day: Date, lang: str) -> str | None:
     return t("sep.list", lang).join(texts) or None
 
 
+def _lunch_info(it: Item, plan: Assembled | None, ctx: PlanContext, spot: LunchSpot | None, lang: str) -> LunchInfo:
+    """昼食の行の中身（確認事項・場所・営業時間・位置の選択肢）を組む。"""
+    checks = [t(k, lang) for k in it.lunch_checks]
+    if it.packed:
+        owner = next((x.act for x in plan.items if x.act and x.begin <= 720 and x.end >= 780), None)
+        included = owner and any(
+            w in str({k: owner.raw.get(k) for k in ("subcategory", "summary", "notes", "price")})
+            for w in ("昼食付", "昼食つき")
+        )
+        checks.append(t("lunch.included" if included else "lunch.packed", lang))
+        if owner:
+            for nearby in ctx.data.lunch_spots.values():
+                if nearby.site_id in owner.site_ids:
+                    checks.append(
+                        f"{nearby.name['en']} has {nearby.food['en']} (check opening hours)."
+                        if lang == "en"
+                        else f"{nearby.name['ja']}に{nearby.food['ja']}があります（営業は要確認）"
+                    )
+    pos = ctx.day_shape.lunch_position or "between"
+    # 最初の 5 件の昼食カードは保存済みの payload との互換のため従来の文を使う
+    info = LunchInfo(
+        links=_lunch_links(spot, lang) if spot else [],
+        kind_label=t("lunch.kind." + spot.kind, lang) if spot else None,
+        closed=_lunch_closed(spot.closed_rule, ctx.day, lang) if spot else None,
+        spot_id=spot.id if spot else None,
+        name=spot.name[lang] if spot else None,
+        food=(
+            food_line(spot, ctx.data, lang)
+            if spot.id not in {"LUNCH-0001", "LUNCH-0002", "LUNCH-0003", "LUNCH-0004", "LUNCH-0005"}
+            else spot.food[lang]
+        )
+        if spot
+        else None,
+        experience=spot.experience[lang] if spot else None,
+        hours=" / ".join(
+            r["open"] + ("–" if lang == "en" else "〜") + r["close"]
+            for r in (spot.hours or [])
+            if not r.get("months") or ctx.day.month in r["months"]
+        )
+        or None
+        if spot
+        else None,
+        checks=checks,
+        packed=it.packed,
+        position=pos,
+        near_label=ctx.data.sites[ctx.day_shape.lunch_near].display_name(lang) if ctx.day_shape.lunch_near else None,
+        options=[
+            LunchOption(
+                position=p,
+                label=t("lunch.option." + p, lang),
+                spot_name=s.name[lang] if s else None,
+                selected=p == pos,
+            )
+            for p, s in it.lunch_options.items()
+        ]
+        if len({s.id if s else None for s in it.lunch_options.values()}) >= 2
+        else [],
+    )
+    return info
+
+
 def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list[Slot]:
     plan = res.plan
     bounds = ctx.bounds
@@ -113,64 +176,7 @@ def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list
             site = ctx.data.sites[spot.site_id] if spot else None
             info = None
             if lunch:
-                checks = [t(k, lang) for k in it.lunch_checks]
-                if it.packed:
-                    owner = next((x.act for x in plan.items if x.act and x.begin <= 720 and x.end >= 780), None)
-                    included = owner and any(
-                        w in str({k: owner.raw.get(k) for k in ("subcategory", "summary", "notes", "price")})
-                        for w in ("昼食付", "昼食つき")
-                    )
-                    checks.append(t("lunch.included" if included else "lunch.packed", lang))
-                    if owner:
-                        for nearby in ctx.data.lunch_spots.values():
-                            if nearby.site_id in owner.site_ids:
-                                checks.append(
-                                    f"{nearby.name['en']} has {nearby.food['en']} (check opening hours)."
-                                    if lang == "en"
-                                    else f"{nearby.name['ja']}に{nearby.food['ja']}があります（営業は要確認）"
-                                )
-                pos = ctx.day_shape.lunch_position or "between"
-                # 最初の 5 件の昼食カードは保存済みの payload との互換のため従来の文を使う
-                info = LunchInfo(
-                    links=_lunch_links(spot, lang) if spot else [],
-                    kind_label=t("lunch.kind." + spot.kind, lang) if spot else None,
-                    closed=_lunch_closed(spot.closed_rule, ctx.day, lang) if spot else None,
-                    spot_id=spot.id if spot else None,
-                    name=spot.name[lang] if spot else None,
-                    food=(
-                        food_line(spot, ctx.data, lang)
-                        if spot.id not in {"LUNCH-0001", "LUNCH-0002", "LUNCH-0003", "LUNCH-0004", "LUNCH-0005"}
-                        else spot.food[lang]
-                    )
-                    if spot
-                    else None,
-                    experience=spot.experience[lang] if spot else None,
-                    hours=" / ".join(
-                        r["open"] + ("–" if lang == "en" else "〜") + r["close"]
-                        for r in (spot.hours or [])
-                        if not r.get("months") or ctx.day.month in r["months"]
-                    )
-                    or None
-                    if spot
-                    else None,
-                    checks=checks,
-                    packed=it.packed,
-                    position=pos,
-                    near_label=ctx.data.sites[ctx.day_shape.lunch_near].display_name(lang)
-                    if ctx.day_shape.lunch_near
-                    else None,
-                    options=[
-                        LunchOption(
-                            position=p,
-                            label=t("lunch.option." + p, lang),
-                            spot_name=s.name[lang] if s else None,
-                            selected=p == pos,
-                        )
-                        for p, s in it.lunch_options.items()
-                    ]
-                    if len({s.id if s else None for s in it.lunch_options.values()}) >= 2
-                    else [],
-                )
+                info = _lunch_info(it, plan, ctx, spot, lang)
             slots.append(
                 Slot(
                     slot=name,
