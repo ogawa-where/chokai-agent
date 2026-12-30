@@ -6,7 +6,7 @@ from datetime import date as Date
 from datetime import datetime
 from typing import cast
 
-from app.catalog.activity_store import PlanningData
+from app.catalog.activity_store import LunchSpot, PlanningData
 from app.core.settings import Settings
 from app.schemas.plan import PlanAction, PlanPayload, Question, QuestionOption, ReturnLeg
 from app.schemas.weather import WeatherContext
@@ -513,47 +513,35 @@ def _trial(
     )
 
 
-def lunch_options(
-    turn: PlanTurn,
-    shown: PlanPayload,
-    data: PlanningData,
-    old: dict,
-    text: str,
-    lang: str,
-    en: bool,
-    settings: Settings | None,
-    other_than: str | None = None,
-) -> PlanPayload:
-    """お昼の希望（子ども・安い・座れる）に、行程に入る店を最大 3 つ並べる。入る店がなければお弁当を勧める。
-    other_than があれば、その昼食先を除いた「ほかの店」の候補（資料の食事の説明を添える）。"""
-    child = bool(_CHILD.search(text))
-
-    def evidence(spot):
-        food = spot.food.get(lang, "")
-        if other_than:
-            return food
-        relevant = re.search(
-            r"子ども|子供|お子様|座敷|\b(?:kids?|children|child|tatami)\b"
+def _lunch_evidence(spot: LunchSpot, child: bool, other_than: str | None, lang: str, en: bool) -> str:
+    """昼食先の食事の説明を答える。希望（子ども・安い）に合う記述が無ければ、資料で確認できないと言う。"""
+    food = spot.food.get(lang, "")
+    if other_than:
+        return food
+    relevant = re.search(
+        r"子ども|子供|お子様|座敷|\b(?:kids?|children|child|tatami)\b"
+        if child
+        else r"安い|円|\b(?:cheap|yen|affordable)\b",
+        food,
+        re.I,
+    )
+    return (
+        food
+        if relevant
+        else (
+            "The materials do not confirm child-friendly meals or seating."
+            if child and en
+            else "子ども向けの食事や席は資料では確認できません。"
             if child
-            else r"安い|円|\b(?:cheap|yen|affordable)\b",
-            food,
-            re.I,
+            else "Prices are not confirmed in the materials."
+            if en
+            else "値段は資料では確認できません。"
         )
-        return (
-            food
-            if relevant
-            else (
-                "The materials do not confirm child-friendly meals or seating."
-                if child and en
-                else "子ども向けの食事や席は資料では確認できません。"
-                if child
-                else "Prices are not confirmed in the materials."
-                if en
-                else "値段は資料では確認できません。"
-            )
-        )
+    )
 
-    choices, details = [], []
+
+def _lunch_spots_by_fit(data: PlanningData, child: bool, lang: str) -> list[LunchSpot]:
+    """昼食先を、希望（子ども・安い）に合う記述のあるものから順に並べる。"""
     spots = sorted(
         data.lunch_spots.values(),
         key=lambda s: (
@@ -569,6 +557,26 @@ def lunch_options(
             s.id,
         ),
     )
+    return spots
+
+
+def lunch_options(
+    turn: PlanTurn,
+    shown: PlanPayload,
+    data: PlanningData,
+    old: dict,
+    text: str,
+    lang: str,
+    en: bool,
+    settings: Settings | None,
+    other_than: str | None = None,
+) -> PlanPayload:
+    """お昼の希望（子ども・安い・座れる）に、行程に入る店を最大 3 つ並べる。入る店がなければお弁当を勧める。
+    other_than があれば、その昼食先を除いた「ほかの店」の候補（資料の食事の説明を添える）。"""
+    child = bool(_CHILD.search(text))
+
+    choices, details = [], []
+    spots = _lunch_spots_by_fit(data, child, lang)
     for spot in spots:
         if spot.named_only or spot.id == other_than:
             continue
@@ -587,7 +595,7 @@ def lunch_options(
             continue
         name = spot.name.get(lang, spot.id)
         choices.append((f"Lunch at {name}" if en else f"{name}でお昼にする", spec))
-        details.append(f"{name}: {evidence(spot)}")
+        details.append(f"{name}: {_lunch_evidence(spot, child, other_than, lang, en)}")
         if len(choices) == 3:
             break
     if choices:
