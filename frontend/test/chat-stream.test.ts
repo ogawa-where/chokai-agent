@@ -238,7 +238,7 @@ describe("sendChatStream", () => {
     expect(onConversation).not.toHaveBeenCalled();
   });
 
-  it("data の JSON に type を持つ形（06編 §3.2 互換）も読める", async () => {
+  it("data の JSON に type を持つ形も読める", async () => {
     const onToken = vi.fn();
     vi.stubGlobal(
       "fetch",

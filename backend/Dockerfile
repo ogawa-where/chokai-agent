@@ -1,7 +1,7 @@
 # 鳥海国定公園 観光AIエージェント — バックエンド（FastAPI + uvicorn）
 #
 # 方針:
-#  - GPU は vLLM が専有する（03編 §1.2）。埋め込みは CPU（EMBED_DEVICE=cpu）で回すので、
+#  - GPU は vLLM が専有する。埋め込みは CPU（EMBED_DEVICE=cpu）で回すので、
 #    torch は **CPU ホイール**を入れる。pyproject/uv.lock のままだと linux では
 #    cuda-toolkit 一式（数GB）を引くため、uv の `--torch-backend=cpu` で
 #    https://download.pytorch.org/whl/cpu から torch を取る。

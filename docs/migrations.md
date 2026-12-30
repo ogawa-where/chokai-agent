@@ -4,7 +4,7 @@
 
 - 移行は実験の合間に行います。参加者が操作している間には配備・backendの再起動をしません。
 - 追加する移行の目的、対象の表・列、残すデータ、失敗時の回復手順をレビューに書きます。適用済みの移行は書き換えず、新しいrevisionを足します。
-- 作業を始める前と、本番に適用する直前に、リポジトリのルートで `make db-backup` を実行します。本番用の指定は既存の運用手順どおり `PROD=1 make db-backup` です。終了コードと出力ファイルを確認し、バックアップを確保してから進めます。定義は `Makefile` の db-backup、運用は [23_operations.md](23_operations.md) を参照します。
+- 作業を始める前と、本番に適用する直前に、リポジトリのルートで `make db-backup` を実行します。本番用の指定は既存の運用手順どおり `PROD=1 make db-backup` です。終了コードと出力ファイルを確認し、バックアップを確保してから進めます。定義は `Makefile` の db-backup、運用は [operations.md](operations.md) を参照します。
 - PostgreSQL 16を対象にします。`compose.yaml` のpostgresは `postgres:16` です。新しい版だけの構文を使いません。
 - 起動だけでも移行されることを前提に配備します。`backend/app/main.py` のlifespanは `init_db` を呼び、`backend/app/core/startup.py` は `alembic upgrade head` 相当の処理を別スレッドで実行してからReposを作ります。移行の失敗はbackendの起動を止めます。
 
@@ -18,10 +18,9 @@
 - autocommit中はSET LOCALのタイムアウトを引き継げません。必要なlock_timeoutはブロック内で通常のSETにより設定し、finallyでRESETします。失敗後はINVALIDな索引が残っていないか、次の運用作業として確認し、再作成の手順を決めます。IF NOT EXISTSだけで成功扱いにしません。[PostgreSQL 16のCREATE INDEX](https://www.postgresql.org/docs/16/sql-createindex.html)、[Alembicのautocommit_block](https://alembic.sqlalchemy.org/en/latest/api/runtime.html#alembic.runtime.migration.MigrationContext.autocommit_block)を参照します。
 - CHECKは名前を付け、NOT VALIDで追加してから、別revision・別の適用段階でVALIDATEします（小さい表の現行の 0005 は例外で、下記のとおり 1 本にしています）。NOT VALIDでも新規の書き込みは直ちに検査されます。実験の合間に既存値と全書き込み経路を確認し、許す値の漏れをなくします。増え続けるevents.kindには固定一覧のCHECKを付けません。
 - 制約・索引の名前は `backend/app/crud/models.py` の `naming_convention` が決めます（主キー `<表>_pkey`、外部キー `<表>_<列>_fkey`、索引 `ix_<表>_<列>`、一意制約 `uq_<表>_<列>`、CHECK `ck_<表>_<名前>`）。移行は alembic がこの規則を通すので、CHECK・制約名は `op.f("ck_users_role_valid")` のように完全な名前を `op.f()` で包んで渡します（規則が二重に付かないように）。models.py に足した制約・索引は、移行にも同じ名前・同じ条件で足し、`tests/test_schema_migrations.py` に照合を足します。
-- 現行の 0005 は CHECK を既存行の検査つきで足します（NOT VALID と VALIDATE に分けていません）。起動時の `upgrade head` は 1 本のトランザクションで流すので、分けても ADD CONSTRAINT が取る強いロックはコミットまで残り、VALIDATE の間も表への読み書きは待たされるためです。表が小さいこと（本番で最大 768 行）と、追加前に実データで違反が 0 件であることを確かめたことが前提です。大きな表や違反の恐れがある制約では、NOT VALID で足す移行だけを先に配備し、別の機会に VALIDATE の移行を配備します（そのときは `transaction_per_migration` を指定するか、別々の `upgrade` として流します）。
-- 失敗の仕方（使い捨て PostgreSQL 16 で確認、2026-12-08）: 違反する行があると `check constraint "ck_..." of relation "..." is violated by some row` で `alembic upgrade head` が失敗し、1 本のトランザクションなので 0005 以降が全部巻き戻って DB は 0004 のまま（`alembic_version` も 0004、制約も索引も残らない）。backend は起動しません。ロック待ちが 5 秒を超えると `canceling statement due to lock timeout` で同じように巻き戻ります。
-- `audit/idempotency` ブランチ（ローカル）には自前の 0005 があり、これを取り込むと移行の番号が現在の 0005・0006 と重複します。取り込むときに番号と `down_revision` を付け替えます（0006 の索引は、そのブランチの索引移行を取り込んだものです）。
-- `DuplicateTurn`（0006 の一意索引 `uq_messages_client_turn` の違反を `add_message` が変換する例外）は、`usecases/turn_prep.py` が `meta.turn_scope`（利用者の id）を書くので到達します。`TurnAlreadySent` に変え、routers の対応表で 409 `turn_already_sent` にします。移行は 0006 のままで、0007 は要りません。
+- 現行の 0005 は CHECK を既存行の検査つきで足します（NOT VALID と VALIDATE に分けていません）。起動時の `upgrade head` は 1 本のトランザクションで流すので、分けても ADD CONSTRAINT が取る強いロックはコミットまで残り、VALIDATE の間も表への読み書きは待たされるためです。表が小さいことと、追加前に実データで違反が 0 件であることを確かめたことが前提です。大きな表や違反の恐れがある制約では、NOT VALID で足す移行だけを先に配備し、別の機会に VALIDATE の移行を配備します（そのときは `transaction_per_migration` を指定するか、別々の `upgrade` として流します）。
+- 失敗の仕方（使い捨て PostgreSQL 16 で確認）: 違反する行があると `check constraint "ck_..." of relation "..." is violated by some row` で `alembic upgrade head` が失敗し、1 本のトランザクションなので 0005 以降が全部巻き戻って DB は 0004 のまま（`alembic_version` も 0004、制約も索引も残らない）。backend は起動しません。ロック待ちが 5 秒を超えると `canceling statement due to lock timeout` で同じように巻き戻ります。
+- `DuplicateTurn`（0006 の一意索引 `uq_messages_client_turn` の違反を `add_message` が変換する例外）は、`usecases/turn_prep.py` が `meta.turn_scope`（利用者の id）を書くので到達します。`usecases/conversations.py` の `TurnAlreadySent` に変え、routers の対応表で 409 `turn_already_sent` にします。
 - 列は原則としてNULL可・既定値なしで追加します。必須化する場合は、別段階で既存行を少量ずつ埋め、`CHECK (列 IS NOT NULL) NOT VALID`、VALIDATE、SET NOT NULLの順で進めます。有効なCHECKによってSET NOT NULL時の走査を省けます。CHECKの削除は同じALTER TABLEにまとめません。
 - PostgreSQL 16では非揮発の既定値つきの列追加で表全体の書き換えを避けられますが、ロックは必要です。揮発する既定値や型変更は別に検討します。新旧のコードが共存できる形で列を足し、名前変更・型変更・大量の書き換えを一度に行いません。[PostgreSQL 16のALTER TABLE](https://www.postgresql.org/docs/16/sql-altertable.html)を参照します。
 

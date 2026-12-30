@@ -1,7 +1,7 @@
 # 運用の細部
 
 音声入力と HTTPS、ルート検索（OSRM）、管理画面とモデルの切り替え、自前で TLS を終端する場合の配備、バックアップと復元、記録の書き出し、DB の直接確認をまとめた文書です。
-公開の手順は `deploy/README.md`、当日の手順は `docs/22_field_runbook.md` にあり、ここには重ねて書いていません。
+公開の手順は `deploy/README.md`、当日の手順は [field-runbook.md](field-runbook.md) にあり、ここには重ねて書いていません。
 
 ## 音声入力と HTTPS
 
@@ -63,10 +63,10 @@ make doctor          # 「osrm (/nearest …)」「osrm-foot (/nearest …)」�
 
 | 変数 | 既定 | 内容 |
 |---|---|---|
-| `ADMIN_NAMES` | `haruka` | 起動時に Admin にする呼び名（カンマ区切り）。降格はしない。登録時は `ADMIN_PASSPHRASE` が設定されていれば合言葉が要る（usecase の `register(password=)`。`/auth/register` はまだ合言葉を受けないので、新しい環境では管理者名を API からは登録できない） |
+| `ADMIN_NAMES` | （`backend/app/core/settings.py` の既定） | 起動時に Admin にする呼び名（カンマ区切り）。降格はしない。登録時も `ADMIN_PASSPHRASE` が設定されていれば合言葉が要る（`/auth/register` の `password`） |
 | `ADMIN_PASSPHRASE` | （空） | 管理者のパスワード（全管理者で共通）。**空なら管理機能は無効**（backend のログに1行）で、Admin の人も一般の利用者として入る |
 
-- ログイン：呼び名だけで入れるのは今までどおり。**Admin のアカウントの呼び名を入れるとパスワード欄が出て、正しいパスワードが無いと入れない**（研究者の決定）。失敗は IP ごと・呼び名ごとに 15 分で 5 回まで（超えると 429）。`admin_login`・`role_changed`・`model_changed` を events に記録
+- ログイン：呼び名だけで入れるのは今までどおり。**Admin のアカウントの呼び名を入れるとパスワード欄が出て、正しいパスワードが無いと入れない**。失敗は接続元ごとに 15 分で 5 回、呼び名ごとに 15 分で 20 回まで（超えると 429）。`admin_login`・`role_changed`・`model_changed` を events に記録
 - 既知の危険（研究室の試作として受け入れている）：呼び名を打てば Admin のアカウントだと分かる。弱いパスワードのままにしないこと。**外に公開する前に長い乱数に変える**
 - 管理者を 0 人にする変更（最後の管理者の降格）はできない
 
@@ -78,7 +78,7 @@ docker compose up -d --build model-switcher backend frontend
 ```
 
 - くわしく＝`vllm`（`cyankiwi/Qwen3.8-27B-AWQ-INT4`、既定・実地実験はこれに固定）、はやい＝`vllm-fast`（`cyankiwi/Qwen3.5-9B-AWQ-4bit`、profile `fast`）。重みはホストの HF キャッシュ（`hf download cyankiwi/Qwen3.5-9B-AWQ-4bit`、約 8.5GB）
-- 管理画面の「切り替える」→ 内部の `model-switcher`（ポート公開なし、Docker ソケットを使う。危険と理由は `docs/design/model-switch-design.md` §8.1）が片方を止めて片方を起こし、`/health` と `/v1/models` を待つ。**この間（実測：2回目以降は約40秒、コンテナを作った直後の初回はコンパイルで約2分）は全員の会話が止まり**、チャットは「いまモデルを切り替えています。少し待ってからもう一度送ってください。」を返す
+- 管理画面の「切り替える」→ 内部の `model-switcher`（ポート公開なし、Docker ソケットを使う。危険と理由は `docs/design/model-switch-design.md` §3.1）が片方を止めて片方を起こし、`/health` と `/v1/models` を待つ。**この間（実測：2回目以降は約40秒、コンテナを作った直後の初回はコンパイルで約2分）は全員の会話が止まり**、チャットは「いまモデルを切り替えています。少し待ってからもう一度送ってください。」を返す
 - **「はやい」が動いている間に全体の `docker compose up -d`（`make up`）をしない**（27B も起きて GPU を取り合う）。サービス名を指定する。戻すときは管理画面で「くわしく」へ
 - 各 assistant の発話の meta と実験の書き出し（turns.csv）に `llm_profile`・`llm_model` が入る
 
@@ -87,7 +87,7 @@ docker compose up -d --build model-switcher backend frontend
 管理者の呼び名のログイン・登録は、誤った合言葉を **同じ接続元から 5 回**、または **同じ呼び名に 20 回** 失敗すると 15 分止まる（`usecases/accounts.py`）。
 接続元は backend が `X-Real-IP` から読む。経路は 研究室の入口（TLS 終端）→ 外側 nginx（ホスト、`chokai-proxy.conf` が `X-Real-IP $remote_addr`）→ compose の frontend nginx（`frontend/nginx-shared.conf`）→ backend。
 
-- 内側の nginx は `set_real_ip_from`（docker の橋・ホストの私的アドレス）＋ `real_ip_header X-Real-IP` で、外側が付けた値を引き継ぐ（以前は内側が自分の `$remote_addr` で上書きし、全員が同じ値になっていた）。`compose.prod.yaml` は frontend を `127.0.0.1:5173` にしか公開しないので、信頼する送り手は外側 nginx だけ。`compose.yaml` のままだと 5173 が全インターフェースに開き、直接届いた接続は X-Real-IP を偽装できる（接続元の枠を逃れられるだけで、呼び名の枠 20 回は逃れられない）。
+- 内側の nginx は `set_real_ip_from`（docker の橋・ホストの私的アドレス）＋ `real_ip_header X-Real-IP` で、外側が付けた値を引き継ぎます。`compose.prod.yaml` は frontend を `127.0.0.1:5173` にしか公開しないので、信頼する送り手は外側 nginx だけ。`compose.yaml` のままだと 5173 が全インターフェースに開き、直接届いた接続は X-Real-IP を偽装できる（接続元の枠を逃れられるだけで、呼び名の枠 20 回は逃れられない）。
 - 外側 nginx の `$remote_addr` が研究室の入口の IP のままなら、全員が 1 つの内部アドレスに見える。その場合に備え、backend は **内部のアドレス（私的・ループバック・リンクローカル）の接続元は接続元の枠に数えない**（呼び名の枠だけ）。誰でも 5 回で管理者を止められる状態には戻らない。
 - 残る危険：接続元が区別できない環境では、誤った合言葉を 20 回送ると管理者の呼び名のログイン・登録を 15 分止められる（総当たりを許さないため、止まっている間は正しい合言葉も通さない）。合言葉は強いものにし、止められたら 15 分待つ。外側 nginx で入口の IP から実クライアントを取り出すには、`set_real_ip_from <入口の IP>; real_ip_header X-Forwarded-For;` を外側に足す（入口が XFF を付けるかは未確認）。
 - 手元で確かめたのは `nginx -t`（nginx:alpine）の構文だけ。本番の二段 nginx で backend が受ける `X-Real-IP` の実値は未確認。確認は backend のログか `docker compose exec backend` から、ログイン失敗を 1 回送って接続元を出して見る。
@@ -182,9 +182,6 @@ server { listen 80; server_name example.jp; return 301 https://$host$request_uri
    `./backend/.cache` を書き込みでマウントし、backend のイメージはビルド時の `DOCKER_UID`／`DOCKER_GID` で動くので、
    所有者をそれにそろえる
 7. PostgreSQL のデータは compose のボリュームにある。`make down` は消さない（`docker compose down -v` は消す）
-8. 確かめること（利用者）：出発点の候補 ORG-0002 道の駅鳥海「ふらっと」の座標（OSM と国土地理院の住所検索で約300m 差。
-   `chokai_knowledge/data/route_origins.json`）、ORG-0006 道の駅おおうち「ぽぽろっこ」の座標（OSM の駐車場の点。地理院は町丁目まで）とローマ字（Ouchi／Popolocco）、判定規則の英訳のローマ字の読み（手代 ほか。
-   `eval/stage2/gate_rules_en_review.md` の冒頭）
 
 ## バックアップと復元
 
@@ -194,7 +191,7 @@ server { listen 80; server_name example.jp; return 301 https://$host$request_uri
 復元後は `PROD=1 make restart`。初日前だけ `PROD=1 make db-reset` で試用データを消す（バックアップと確認あり）。
 `backups/` は Git の対象外。2日目以降はリセットせず、参加者数は累計で照合する。
 
-当日の手順は [22_field_runbook.md](22_field_runbook.md)。
+当日の手順は [field-runbook.md](field-runbook.md)。
 
 ## 記録の書き出し
 
@@ -210,19 +207,19 @@ make export-experiment WITH_NAMES=1
 ```
 
 `participants.csv`（参加者）、`turns.csv`（発話）、`plans.csv`（提示したプラン）、
-`events.csv`（操作）、`summary.md`（要約）の5ファイルが出る。
+`events.csv`（操作）、`value_plans.csv`（成立したプランごとの価値の網羅）、`summary.md`（要約）の6ファイルが出る。
 CSV は BOM 付き UTF-8、時刻は JST。空でもヘッダと要約を出す。
 Excel で開くときは「データ → テキストまたは CSV から」で読み込む（自由記述が `=`・`+`・`-`・`@` で始まることがあり、ダブルクリックで開くと数式として解釈されうる。R で読む場合は問題ない）。
 `SINCE`・`UNTIL` は登録日の JST 日付（UNTIL の当日を含む）、`IDS` はカンマ区切りのログイン ID。
 表示名は既定では含まず、`WITH_NAMES=1` で追加する。`export/` は Git の対象外。
-列の定義は `docs/21_stage2_design.md` の §21.8（`interests_initial` は最初のプランの時点の関心で、オンボーディングの選択の近似）。
+列の定義は [data-dictionary.md](data-dictionary.md) にあります（`interests_initial` は最初のプランの時点の関心で、オンボーディングの選択の近似）。
 
 ## DB を直接見る
 
 読むだけです。`docker exec` で compose の postgres に入ります。
 
 ```bash
-# 操作の記録（G1。プランを組むたび・登録・ルートで1件）
+# 操作の記録（プランを組むたび・登録・ルートで1件）
 docker exec chokai-postgres psql -U chokai -d chokai -c \
   "select u.login_id, e.conversation_id, e.kind, e.data, e.created_at
      from events e join users u on u.id = e.user_id order by e.id;"

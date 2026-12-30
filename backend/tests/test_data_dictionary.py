@@ -15,7 +15,7 @@ def test_export_event_kinds_match_data_dictionary():
         if isinstance(node, ast.Assign)
         and any(isinstance(target, ast.Name) and target.id == "EVENT_KINDS" for target in node.targets)
     )
-    document = (root / "docs/26_data_dictionary.md").read_text(encoding="utf-8")
+    document = (root / "docs/data-dictionary.md").read_text(encoding="utf-8")
     table = document.split("<!-- export-event-kinds:start -->")[1].split("<!-- export-event-kinds:end -->")[0]
     documented = re.findall(r"^\| `([^`]+)` \|", table, re.MULTILINE)
     assert len(documented) == len(set(documented))

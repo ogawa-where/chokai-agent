@@ -1,6 +1,6 @@
-# データ辞書（2026-12-06）
+# データ辞書
 
-研究で保存記録を読み直すための辞書です。コードが保存しうる形を記載しています。DBには接続していないため、実データの値・件数・本番のスキーマとの一致は未確認です。古い記録には現在のキーがない場合があります。JSONBはDB側でキーを制約していません。省略とJSONのnullとSQLのNULLは区別してください。
+研究で保存記録を読み直すための辞書です。コードが保存しうる形を記載しています。古い記録には現在のキーがない場合があります。JSONBはDB側でキーを制約していません。省略とJSONのnullとSQLのNULLは区別してください。
 
 ## 表と列
 
@@ -108,7 +108,7 @@
 | `updated_at` | timestamptz | 不可 | 最終更新日時 |
 
 6表の id だけが連番です。sessions.token、preferences.user_id、app_settings.key は別の形の主キーです。外部キーは11本・7表にあり、ON DELETEの指定はありません。
-取りうる値が決まっている列には CHECK 制約があります（移行 0005 で、既存行を検査しながら足します）。実データの確認は 2026-12-07 に本番で行い、違反する行は 0 件でした。`events.kind` は種類が増えるため制約を付けていません。
+取りうる値が決まっている列には CHECK 制約があります（移行 0005 で、既存行を検査しながら足します）。追加前に実データで違反する行が 0 件であることを確かめています。`events.kind` は種類が増えるため制約を付けていません。
 
 | 制約名 | 表 | 条件 |
 |---|---|---|
@@ -123,19 +123,19 @@
 会話内の seq は `(conversation_id, seq)` で一意です。保存プランは `deleted_at IS NULL` の行だけ `(user_id, content_hash)` が一意です。会話・保存プランの削除は論理削除ですが、取り消し経路では messages の物理削除もあります。完全な追記専用ログとは解釈しないでください。
 
 索引は、主キーに付く索引（PostgreSQL が自動で作る）のほかに次があります。PostgreSQL は外部キーの列に索引を自動では作りません。`ix_sessions_user_id`、`ix_conversations_user_id`、`ix_messages_conversation_id`、`ix_events_user_id`、`uq_plan_snapshots_conversation_seq`（`conversation_id` 先頭なのでその外部キーの検索も兼ねる）、`uq_saved_plans_user_hash_active`（部分一意。`user_id` 先頭）、移行 0006 の `uq_messages_client_turn`（利用者の発話のうち `meta.turn_scope` と `meta.client_turn_id` が両方ある行だけの部分一意。再送の二重保存を止める）と `ix_messages_client_turn`（`meta->>'client_turn_id'` の検索用）。`turn_scope`（利用者の id）は `client_turn_id` つきの発話を保存するとき `usecases/turn_prep.py` が書きます。それ以前の行と `client_turn_id` を送らない発話は書かないので、一意索引の対象外です。
-外部キーの列のうち索引が無いのは `events.conversation_id`、`plan_snapshots.undo_of`、`saved_plans.conversation_id`、`saved_plans.snapshot_id` です。どれも、その列で検索する問い合わせがなく（親行の物理削除もしない）、行数は本番で数百行なので、索引は足しません。
+外部キーの列のうち索引が無いのは `events.conversation_id`、`plan_snapshots.undo_of`、`saved_plans.conversation_id`、`saved_plans.snapshot_id` です。どれも、その列で検索する問い合わせがなく（親行の物理削除もしない）、行数が少ないので、索引は足しません。
 
-### messages の物理削除と取り消しの記録（論理削除にしない判断 2026-12-07、turn_cancelled の実装 2026-12-08）
+### messages の物理削除と取り消しの記録
 
 物理削除されるのは、`cancel_turn`（画面の取り消し）と `cancel_client_turn`（取り消しが先に届いた場合の後始末、および `prepare_turn` の先取り取消）が、`drop_unanswered_turn` を通して消す「会話の最後の、答えの付いていない利用者の発話」1 件だけです（`delete_unanswered_user_message`。plan_note は対象外）。論理削除にしなかった理由は次のとおりです。
 - 消える行は、利用者が自分で取り下げた発話で、答え（assistant の発話）・プランの履歴・events が付く前のものです。研究で読む嗜好・プラン・操作の記録（plan_snapshots、events）は変わりません。残らないのは「入力して取り下げた」という事実だけです。
-- 論理化すると、messages を読む全クエリが取り下げ済みを除く必要があります（`list_messages` の 8 か所の呼び出し、`list_conversation_items` と `list_admin_users` の「発話のある会話」の判定、`find_message_by_client_turn_id`、「最後の 1 件」の判定、書き出し）。1 か所の書き忘れで、取り下げた発話が LLM の履歴や書き出しに混ざります。`uq_messages_client_turn` も `deleted_at IS NULL` を条件に足さないと、同じ client_turn_id の再送が拒否されます。
-- 取り下げの事実は、内容を持たない events の 1 行 `turn_cancelled` として残します（実装済み）。`usecases/conversations.py` の `drop_unanswered_turn` が、発話の削除と同じトランザクションで書きます（片方だけ残りません。`cancel_turn`・`cancel_client_turn`・`prepare_turn` の先取り取消の 3 経路が共通で通ります）。`data` は `client_turn_id`（送っていなければ null）と `deleted`（実際に消せたか）だけで、発話の本文・表示名・位置情報は入れません。`events.kind` に CHECK 制約や列挙は無いので移行は要りません。消せなかった取り消し（すでに答えが付いた・もう無い）も `deleted: false` で 1 行残るので、同じ発話で `deleted: true` と `false` が並ぶことがあります（取り消しが先に届いて `cancel_client_turn` が消したあと、`prepare_turn` が確認する場合など）。書き出し（`experiment_export.py`）は kind を決め打ちしないので、`events.csv` の `kind` 列にそのまま出て、`detail` に `{"client_turn_id": …, "deleted": …}` が入ります（参加者表の `ev_*` 列には含めません）。発話の内容まで残すなら、`messages.deleted_at`（NULL 可・既定値なし）を足し、上の全クエリに条件を足して、テストで固定します。
+- 論理化すると、messages を読む全クエリが取り下げ済みを除く必要があります（`list_messages` の呼び出し 9 か所（書き出しを含む）、`list_conversation_items` と `list_admin_users` の「発話のある会話」の判定、`find_message_by_client_turn_id`、「最後の 1 件」の判定、書き出し）。1 か所の書き忘れで、取り下げた発話が LLM の履歴や書き出しに混ざります。`uq_messages_client_turn` も `deleted_at IS NULL` を条件に足さないと、同じ client_turn_id の再送が拒否されます。
+- 取り下げの事実は、内容を持たない events の 1 行 `turn_cancelled` として残します。`usecases/conversations.py` の `drop_unanswered_turn` が、発話の削除と同じトランザクションで書きます（片方だけ残りません。`cancel_turn`・`cancel_client_turn`・`prepare_turn` の先取り取消の 3 経路が共通で通ります）。`data` は `client_turn_id`（送っていなければ null）と `deleted`（実際に消せたか）だけで、発話の本文・表示名・位置情報は入れません。`events.kind` に CHECK 制約や列挙は無いので移行は要りません。消せなかった取り消し（すでに答えが付いた・もう無い）も `deleted: false` で 1 行残るので、同じ発話で `deleted: true` と `false` が並ぶことがあります（取り消しが先に届いて `cancel_client_turn` が消したあと、`prepare_turn` が確認する場合など）。書き出し（`experiment_export.py`）は kind を決め打ちしないので、`events.csv` の `kind` 列にそのまま出て、`detail` に `{"client_turn_id": …, "deleted": …}` が入ります（参加者表の `ev_*` 列には含めません）。発話の内容まで残すなら、`messages.deleted_at`（NULL 可・既定値なし）を足し、上の全クエリに条件を足して、テストで固定します。
 
 ### 保存の単位（トランザクション）
 
 `Repos.transaction()` の中の書き込みは 1 つにまとめて確定され、例外で終われば全部取り消されます。現在これを使うのは次の 6 か所です。
-- プランの保存（`usecases/snapshot_store.py` の `save_snapshot`：履歴の読み・proposal_no の決定・snapshot・嗜好）。先頭で `lock_conversation`（会話の行の `SELECT ... FOR UPDATE`）を取り、同じ会話への同時の保存が同じ履歴を読んで同じ `proposal_no` を取らないよう順番に通します（実 PostgreSQL で重複を再現し、直しました）。
+- プランの保存（`usecases/snapshot_store.py` の `save_snapshot`：履歴の読み・proposal_no の決定・snapshot・嗜好）。先頭で `lock_conversation`（会話の行の `SELECT ... FOR UPDATE`）を取り、同じ会話への同時の保存が同じ履歴を読んで同じ `proposal_no` を取らないよう順番に通します。
 - `/plan`（`usecases/plan_action.py` の `apply_plan_action`）：snapshot・嗜好・会話の行（plan_note・返信・保留中の問い）・touch・その間の events を 1 つにします。LLM・天気を待つ組み立ては先に済ませ、トランザクションの中は DB と純粋な計算だけです。`save_snapshot` はその中で入れ子（savepoint）になります。
 - マイプラン登録（`usecases/saved_plans.py` の `save`：登録と嗜好）と、復元＋題の変更（`rename`）。
 - 会話の復元＋題・ピンの変更（`usecases/conversations.py` の `update_conversation`）。
@@ -845,8 +845,3 @@ comparison_proposals と other_proposals はモデルにあってもJSON出力�
 | `end` | int |
 | `kind` | Literal['answer', 'fact', 'plan'] |
 | `text` | str |
-
-## 既存文書との食い違い
-
-`docs/23_operations.md` の「記録の書き出し」は5ファイルとしていますが、現在のCLIは value_plans.csv も出すため計6ファイルです。また末尾のSQLの説明「state が条件・嗜好」は省略された説明で、実際のsnapshot.stateからは会話をまたぐ嗜好が分離されています。提示時の全状態はpayload.plan_stateです。既存文書は今回変更していません。
-調査レポートの「全表の主キーがBIGSERIAL」「JSONBの断片的な説明もない」は採りませんでした。9表のうち連番は6表で、既存のAPI・設計・運用文書にも断片があります。

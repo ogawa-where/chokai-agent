@@ -192,7 +192,7 @@ class PlanState(BaseModel):
         default=None, description="チップ「急な道を避ける」で足す難易度の上限（体力は変えない）"
     )
     excluded_areas: list[str] = Field(
-        default_factory=list, description="チップ「ほかの地域で」で外した地域（実装メモ §13 参照）"
+        default_factory=list, description="チップ「ほかの地域で」で外した地域"
     )
     prompted_avoid: list[InterestTag] = Field(
         default_factory=list, description="「◯◯を控えますか？」を出した関心（1回だけ出す）"

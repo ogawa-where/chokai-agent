@@ -656,7 +656,7 @@ describe("会話の画面とプラン", () => {
     expect(screen.queryByTestId("chat-message-assistant")).toBeNull();
   });
 
-  it.each(["en", "ja"] as const)("%s の聞き返しとヒントは区画に一度ずつ出す（設計書 §4.6）", async (lang) => {
+  it.each(["en", "ja"] as const)("%s の聞き返しとヒントは区画に一度ずつ出す", async (lang) => {
     setDesktop(false);
     const ask = lang === "en" ? "What time will you set off?" : "何時ごろ出発しますか？";
     const hint = lang === "en"

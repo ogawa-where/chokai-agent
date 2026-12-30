@@ -69,7 +69,7 @@ describe("isFarFromChatBottom", () => {
   });
 });
 
-describe("takeTypewriterStep（実トークン向けの適応式。06編 F7）", () => {
+describe("takeTypewriterStep（実トークン向けの適応式）", () => {
   it("溜まりが少ないうちは最低3字ずつ吐く", () => {
     expect(takeTypewriterStep("丸池様は神秘")).toEqual(["丸池様", "は神秘"]);
   });

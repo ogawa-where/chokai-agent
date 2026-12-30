@@ -6,7 +6,7 @@
 好みを聞いてプラン（午前・昼・午後）に反映し、操作や返答から好みを学びます。日本語と英語に対応しています。
 
 商業化が進んでいない自然公園で「自分に合う体験に出会えない」ミスマッチを減らせるかを、汎用 LLM との比較で検証する研究用の試作です。
-LLM は vLLM でローカルに動かします。外に出る通信は気象庁の予報・警報と国土地理院の地図タイルだけです。
+LLM は vLLM でローカルに動かします。外に出る通信は、気象庁の予報・警報の取得と、画面が読む地図の背景（OpenFreeMap。読めないときは国土地理院）・Web フォント（Google Fonts）だけです。
 
 ## 構成
 
@@ -35,7 +35,7 @@ LLM は vLLM でローカルに動かします。外に出る通信は気象庁�
 | `stt/` | 音声入力のサービス |
 | `model-switcher/` | モデル切り替えのサービス |
 | `scripts/` | 体験データの検査、OSM の抽出、画像の生成、開発用証明書の作成 |
-| `docs/` | 設計・調査・手順書 |
+| `docs/` | 設計・API・運用の文書 |
 | `data/` | 実行時に作るデータ（`osrm/`、`certs/`）。git には入れない |
 
 ## 前提
@@ -76,7 +76,7 @@ make up             # ビルドして起動し、ヘルシーになるまで待�
 - ホストで vLLM や uvicorn を動かしたままだと 8000・8100・5173 が衝突します（`make doctor` が見つけます）。
 - `make osrm-build` より先に `make up` すると `osrm` が再起動を繰り返し、`make up` が失敗します。
 - `backend/.cache/`（検索インデックス）が無いと、初回の起動に約 18 分かかります。あれば約 10 秒です。
-- スマホの音声入力と現在地は HTTPS が要ります。LAN で試すには `make cert`（`docs/23_operations.md`）。
+- スマホの音声入力と現在地は HTTPS が要ります。LAN で試すには `make cert`（[operations.md](operations.md)）。
 
 ## 開発
 
@@ -89,6 +89,18 @@ docker compose up -d vllm postgres
 make dev-backend                           # http://localhost:8100（--reload）
 make dev-frontend                          # http://localhost:5173（API は 8100 へ中継）
 ```
+
+### 手動起動（vLLM を含まない backend と frontend）
+
+GPU を使わずに画面と API だけ確かめるときは、postgres だけを compose で起こし、backend と frontend を venv と npm で直接起動します（`make dev-backend`・`make dev-frontend` はこの 2 行を包んだものです）。
+
+```bash
+docker compose up -d postgres                                       # 127.0.0.1:5433
+cd backend && .venv/bin/uvicorn app.main:app --port 8100 --reload   # DB の移行は起動時に流れる
+cd frontend && npm run dev                                          # API は 8100 へ中継
+```
+
+backend の接続先の既定は `postgresql+asyncpg://chokai:chokai@localhost:5433/chokai`、vLLM は `http://localhost:8000/v1` です（`backend/app/core/settings.py`。`backend/.env` か環境変数 `DATABASE_URL`・`VLLM_BASE_URL` で変えられます）。vLLM を起動していない間は、LLM を使う応答（チャットの生成）は失敗しますが、ログイン・会話の一覧・プランの履歴などは動きます。検索インデックス（`backend/.cache/`）が無いと初回の起動に時間がかかります。
 
 テスト：
 
@@ -138,7 +150,7 @@ make index          # 検索インデックスを GPU で作り直す（vLLM を
 
 | 変数 | 内容 |
 |---|---|
-| `ADMIN_NAMES` | 管理者にする呼び名（カンマ区切り。既定 `haruka`） |
+| `ADMIN_NAMES` | 管理者にする呼び名（カンマ区切り。既定は `backend/app/core/settings.py`） |
 | `ADMIN_PASSPHRASE` | 管理者のパスワード。空または旧例示値なら管理画面は無効。使うなら自分で長い値を入れる |
 | `HF_CACHE_DIR` | HF キャッシュの場所（既定 `~/.cache/huggingface`） |
 | `VLLM_EXTRA_BASE_URLS` | 2台目以降の vLLM（カンマ区切り。空なら1台） |
@@ -157,26 +169,34 @@ make index          # 検索インデックスを GPU で作り直す（vLLM を
 | 対話の台本 | `eval/dialogue/README.md` |
 | 安全の不変条件 | `backend/tests/test_planning_invariants.py`（`pytest -m slow`） |
 
+測定の方法と数字は [evaluation.md](evaluation.md) にあります。
+
 ## 配備と運用
 
 | 文書 | 内容 |
 |---|---|
 | `deploy/README.md` | 研究室の入口の後ろで公開する手順と、公開後の更新（`deploy/update.sh`） |
-| `deploy/qilin/README.md` | 2台目の AI サーバ（qilin）の設定 |
-| `docs/22_field_runbook.md` | 実地実験の当日の手順書（前日、受付、トラブル、終了） |
-| `docs/23_operations.md` | 音声入力と HTTPS、OSRM の詳細、管理画面とモデルの切り替え、nginx の見本、バックアップ、記録の書き出し、DB の確認 |
+| `deploy/qilin/README.md` | 2台目の AI サーバの設定 |
+| [field-runbook.md](field-runbook.md) | 実地実験の当日の手順書（前日、受付、トラブル、終了） |
+| [operations.md](operations.md) | 音声入力と HTTPS、OSRM の詳細、管理画面とモデルの切り替え、nginx の見本、バックアップ、記録の書き出し、DB の確認 |
+| [migrations.md](migrations.md) | 研究データを残す DB 移行の運用規則 |
 
 ## ドキュメント
 
 | 場所 | 内容 |
 |---|---|
-| `docs/00_design_overview.md` 〜 `docs/08_eval_report.md` | 質問応答の設計・要件・API（`04_api.md`）・LLM 選定（`05_llm.md`） |
-| `docs/12_stage2_requirements.md`、`docs/21_stage2_design.md` | プラン提案の要件と設計 |
-| `docs/26_data_dictionary.md` | 研究記録のデータ辞書（表・JSONB・イベント・書き出し） |
-| `docs/27_migration_rules.md` | 研究データを残す移行の運用規則 |
-| `docs/design/` | 実地実験とモデル切り替えの設計書 |
-| `chokai_knowledge/README.md` | ナレッジの構成と整備の経緯 |
-| `CHANGELOG.md` | 変更の記録 |
+| [README.md](README.md) | 文書の目次 |
+| [architecture.md](architecture.md) | 全体の構成、1 ターンの流れ、検索の内部 |
+| [api.md](api.md) | HTTP API、SSE イベント、エラーの形 |
+| [llm.md](llm.md) | LLM の構成、vLLM の起動、プロンプトとトークンの予算 |
+| [frontend.md](frontend.md) | フロントエンドの構成、画面、状態、SSE の受け方 |
+| [evaluation.md](evaluation.md) | 評価の方法と測定した数字 |
+| [engineering.md](engineering.md) | 実装の工夫、構成、限界の概説 |
+| [data-dictionary.md](data-dictionary.md) | 研究記録のデータ辞書（表・JSONB・イベント・書き出し） |
+| [design/](design/) | 実地実験（`field-experiment-design.md`）とモデル切り替え（`model-switch-design.md`）の設計書 |
+| [../eval/README.md](../eval/README.md) | 評価の問題集と実行 |
+| [../deploy/README.md](../deploy/README.md) | 公開の手順と更新 |
+| [../chokai_knowledge/README.md](../chokai_knowledge/README.md) | ナレッジの構成 |
 
 ## データの出典
 

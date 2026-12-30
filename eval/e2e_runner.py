@@ -718,7 +718,7 @@ def compute_metrics(transcripts: Sequence[dict]) -> dict:
         },
         "faithfulness_note": (
             "E4④（忠実性）は自動判定しない。transcripts.jsonl の answer と "
-            "tool_calls[].result_text の対を10問抜き取り、人手 or 上位LLMで判定する（03編 §4）。"
+            "tool_calls[].result_text の対を10問抜き取り、人手 or 上位LLMで判定する。"
         ),
     }
 
@@ -788,7 +788,7 @@ def write_outputs(run_dir: Path, transcripts: Sequence[dict], metrics: dict) -> 
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description="Stage 1 エージェントの E2E 評価（03編 §4）")
+    p = argparse.ArgumentParser(description="Stage 1 エージェントの E2E 評価")
     p.add_argument("--strict", action="store_true", help="実行エラー・評価未達が1件でもあれば終了コード1")
     p.add_argument("--limit", type=int, default=None, help="先頭N問だけ実行する")
     p.add_argument("--ids", type=str, default=None, help="実行する質問ID（カンマ区切り）")
