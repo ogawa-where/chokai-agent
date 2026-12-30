@@ -1,4 +1,4 @@
-"""分けた長い関数の挙動の固定。シードから入力を作る表は tests/longfn_cases.py が出力の全体をハッシュにして比べ、文字列で書ける小さな場合（違反の一覧・直した本文・強調の範囲・考えの文）は期待値をそのまま書く"""
+"""関数の出力の固定。シードから入力を作る表は tests/snapshot_cases.py が出力の全体をハッシュにして比べ、文字列で書ける小さな場合（違反の一覧・直した本文・強調の範囲・考えの文）は期待値をそのまま書く"""
 
 from __future__ import annotations
 
@@ -8,7 +8,8 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from longfn_cases import (
+from planning_fakes import fair, state, warning_all
+from snapshot_cases import (
     check_snapshot,
     repeat_question_case,
     run_case,
@@ -17,7 +18,6 @@ from longfn_cases import (
     thought_with_focus_case,
     three_liked_tags_case,
 )
-from planning_fakes import fair, state, warning_all
 from test_edit_ops import turn
 from test_planning_edit_engine import DAY, NOW, D, context, run, setup
 
@@ -40,7 +40,7 @@ from app.usecases.planning.core.verify import verify_plan
 from app.usecases.planning.run import preference_feedback
 from app.usecases.planning.run.shown_plan_replies import contextual_reply
 
-# シードから作る入力：出力の全体を tests/snapshots/longfn_<種類>.json と比べる（UPDATE_SNAPSHOT=1 で書き直す）
+# シードから作る入力：出力の全体を tests/snapshots/output_<種類>.json と比べる（UPDATE_SNAPSHOT=1 で書き直す）
 
 # plan（assemble・verify・reason_for を通る）・verify_plan（壊した組）・decide・build_candidates・plan_thought
 SEEDS = [

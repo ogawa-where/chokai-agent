@@ -1,4 +1,4 @@
-"""長い関数を分けるときの挙動の固定用：シードから入力を作り、出力の全体をハッシュにする（test_longfn_characterization.py が使う）"""
+"""シードから入力を作り、出力の全体をハッシュにして保存値と比べる（test_output_snapshots.py が使う）"""
 
 from __future__ import annotations
 
@@ -190,8 +190,8 @@ SNAPSHOT_DIR = Path(__file__).parent / "snapshots"
 
 
 def check_snapshot(kind, key, got):
-    """tests/snapshots/longfn_<kind>.json の保存値と出力の全体を比べる。UPDATE_SNAPSHOT=1 のときだけ書く。"""
-    path = SNAPSHOT_DIR / f"longfn_{kind}.json"
+    """tests/snapshots/output_<kind>.json の保存値と出力の全体を比べる。UPDATE_SNAPSHOT=1 のときだけ書く。"""
+    path = SNAPSHOT_DIR / f"output_{kind}.json"
     got = snap(got)
     if os.environ.get("UPDATE_SNAPSHOT") == "1":
         saved = json.loads(path.read_text()) if path.exists() else {}

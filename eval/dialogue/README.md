@@ -4,7 +4,7 @@
 
 | ファイル | 中身 | 読む側 |
 | --- | --- | --- |
-| `l1_cases.jsonl` | L1 決定的（229件：apply_args 184・plan 30・chat_turn 15） | `backend/tests/test_dialogue_l1.py` |
+| `l1_cases.jsonl` | L1 決定的（229件：apply_args 184・plan 30・chat_turn 15） | `backend/tests/test_dialogue_deterministic_cases.py` |
 | `l1_seed.jsonl` | L1 の最小の見本（15件）。`l1_cases.jsonl` が無いときだけ読む | 同上 |
 | `cases.jsonl` | L2 実 LLM（158件：ja 90・en 68、safety 8、llm_dependent 104） | `eval/dialogue_runner.py` |
 | `long_cases.jsonl` | L3 長期会話（14本・352ターン） | `eval/dialogue_runner.py` |
