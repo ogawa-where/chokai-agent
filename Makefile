@@ -199,13 +199,15 @@ test-frontend: ## frontend の vitest
 check-db: ## PostgreSQL の統合テスト（pytest -m db）を使い捨ての postgres:16 で流す（docker が要る。pull しない。make check には含めない）
 	@scripts/check-db.sh
 
-check: ## 静的検査（backend の ruff、frontend の typecheck と lint。テストは含まない）
+check: ## 静的検査（backend の ruff と整形、frontend の typecheck・lint・整形。テストは含まない）
 	@command -v uvx >/dev/null 2>&1 || { echo "uvx が無い（uv を入れる: https://docs.astral.sh/uv/）"; exit 1; }
 	@test -d frontend/node_modules || { echo "frontend/node_modules が無い。cd frontend && npm ci を先に実行する"; exit 1; }
 	@rc=0; \
 	echo "==> backend: ruff"; (cd backend && uvx ruff check app tests ../eval ../scripts) || rc=1; \
+	echo "==> backend: ruff format"; (cd backend && uvx ruff format --config pyproject.toml --check app tests ../eval ../scripts ../stt ../model-switcher ../chokai_knowledge/tools) || rc=1; \
 	echo "==> frontend: typecheck"; (cd frontend && npm run -s typecheck) || rc=1; \
 	echo "==> frontend: lint"; (cd frontend && npm run -s lint) || rc=1; \
+	echo "==> frontend: prettier"; (cd frontend && npm run -s fmt:check) || rc=1; \
 	exit $$rc
 
 validate: ## chokai_knowledge/data をスキーマと参照で検証する（鮮度の警告つき。TODAY=YYYY-MM-DD で基準日）

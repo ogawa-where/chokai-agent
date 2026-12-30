@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint . --max-warnings 0",
-    "fmt": "prettier --write src test *.config.ts"
+    "fmt": "prettier --write src test *.config.ts",
+    "fmt:check": "prettier --check src test *.config.ts"
   },
   "dependencies": {
     "@maplibre/maplibre-gl-leaflet": "0.1.4",
