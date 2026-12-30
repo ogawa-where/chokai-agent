@@ -202,7 +202,7 @@ class PlanState(BaseModel):
     prompted_avoid: list[InterestTag] = Field(
         default_factory=list, description="「◯◯を控えますか？」を出した関心（1回だけ出す）"
     )
-    prompted_time: bool = Field(default=False, description="出発時刻を聞いたか（会話で1回だけ。§5.2）")
+    prompted_time: bool = Field(default=False, description="出発時刻を聞いたか（会話で1回だけ）")
     asked: list[str] = Field(default_factory=list)
     # 状況に合わせた問いの答え（None は聞いていない＝今までどおり）
     peak_first: bool | None = Field(default=None, description="見ごろの体験を優先する（問い peak の答え）")
@@ -245,7 +245,7 @@ class PlanAction(BaseModel):
         "restore",
         "undo",
         "skip_question",
-    ] = Field(description="restore は外した体験（activity_id）を候補に戻す。undo は会話の1つ前のプランに戻す（§4.3）")
+    ] = Field(description="restore は外した体験（activity_id）を候補に戻す。undo は会話の1つ前のプランに戻す")
     chip_id: str | None = Field(default=None, max_length=200)
     activity_id: str | None = Field(default=None, max_length=200)
     reason: DismissReason | None = None
@@ -637,11 +637,9 @@ class PlanPayload(BaseModel):
     comparison_proposals: list[dict] = Field(default_factory=list, exclude=True)
     other_proposals: list[dict] = Field(default_factory=list, exclude=True)
     undo_proposal_no: int | None = None
-    can_undo: bool = Field(
-        default=False, description="このプランから「元に戻す」ができるか（サーバが保存時に立てる。§4.3）"
-    )
+    can_undo: bool = Field(default=False, description="このプランから「元に戻す」ができるか（サーバが保存時に立てる）")
     snapshot_id: int | None = Field(
-        default=None, description="このプランを書いた snapshot の id（保存後にサーバが立てる。登録で使う：§5.1 C）"
+        default=None, description="このプランを書いた snapshot の id（保存後にサーバが立てる。登録で使う）"
     )
 
     @model_validator(mode="after")
