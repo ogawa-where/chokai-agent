@@ -368,12 +368,6 @@ def _ops_conditions(r: _OpsRun) -> Any:
                 if delta:
                     out.append(PlanEditOp(op='more' if delta > 0 else 'fewer', count=min(3, abs(delta)), when=when))
     return out
-    r.clause = clause
-    r.current = current
-    r.op = op
-    r.target = target
-    r.when = when
-    return _CONTINUE
 
 
 # 何を替えるか言っていない入れ替えの頼み（「別のものにして」「入れ替えたいんだけど」）と、中身の無い頼み（「いい感じにして」）

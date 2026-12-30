@@ -57,11 +57,9 @@ def swap_ops(text: str, shown, ctx: EditContext, data, make_op):
     a, b, read = _two_ids(text, ctx, data)
     if not read:
         return None
-    if a and b and a != b:
-        pass
-    elif (a or b) and not re.search(r'\b(?:with|for)\b', text):
-        return [make_op(op='move', target=a or b, kind='swap_unresolved')]  # 片方がプランに無い・読めない：入れ替えられないと言う
-    else:
+    if not (a and b and a != b):
+        if (a or b) and not re.search(r'\b(?:with|for)\b', text):
+            return [make_op(op='move', target=a or b, kind='swap_unresolved')]  # 片方がプランに無い・読めない：入れ替えられないと言う
         return None  # 2 つとも読めない・「AをBに入れ替えて」で B が無い：ほかの読み方（置き換え）に任せる
     # 時間帯が違えば時間帯を交換する
     rows = activities(shown)
