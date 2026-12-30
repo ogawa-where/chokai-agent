@@ -1,0 +1,104 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: "0.12.1"
+
+jobs:
+  backend-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: ruff
+        working-directory: backend
+        run: uvx ruff check app tests ../eval ../scripts
+      # 型検査は依存（torch など）の型を解決するため、テストと同じ CPU 版の環境を使う
+      - name: 依存を入れる（CPU 版 torch）
+        working-directory: backend
+        run: |
+          uv venv .venv --python 3.12
+          uv pip install --python .venv/bin/python --torch-backend=cpu -r pyproject.toml --group dev
+      - name: basedpyright
+        working-directory: backend
+        run: uvx basedpyright --pythonpath .venv/bin/python
+
+  backend-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: pw
+          POSTGRES_DB: chokai_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # GPU・モデル・検索の索引（backend/.cache）は無い。-m slow（10 本）は pyproject の既定で外れる。
+      # 索引の構築（CPU で約 18 分）を起こす test_error_openapi の 1 本（/knowledge/section を叩く）は --deselect で外す
+      CUDA_VISIBLE_DEVICES: ""
+      EMBED_DEVICE: cpu
+      HF_HUB_OFFLINE: "1"
+      DATABASE_URL_TEST: postgresql+asyncpg://postgres:pw@127.0.0.1:5432/chokai_test
+      REQUIRE_DB: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      # uv.lock のままだと Linux で CUDA 一式（数 GB）を引くので、Dockerfile と同じく CPU 版 torch を入れる
+      - name: 依存を入れる（CPU 版 torch）
+        working-directory: backend
+        run: |
+          uv venv .venv --python 3.12
+          uv pip install --python .venv/bin/python --torch-backend=cpu -r pyproject.toml --group dev
+      - name: pytest
+        working-directory: backend
+        run: >-
+          .venv/bin/python -m pytest -q -p no:cacheprovider
+          --deselect tests/test_error_openapi.py::test_openapi_declares_exactly_what_the_routes_return
+      - name: 知識データの検証
+        run: backend/.venv/bin/python chokai_knowledge/tools/validate_data.py
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npx vitest run
+      - run: npx vite build
