@@ -12,11 +12,11 @@ import re
 from datetime import date
 
 from app.schemas.plan import PlanAction, Question, QuestionOption
-from app.usecases.i18n import _RULES, t
+from app.usecases.i18n import MESSAGES, t
 from app.usecases.text import nfkc
 
 
-def _text(text):
+def fold_text(text):
     return nfkc(text).casefold().replace("’", "'").strip()
 
 
@@ -38,12 +38,12 @@ _QUESTION_EN = re.compile(
 
 def question(text):
     """疑問文か（？、疑問詞、文頭の助動詞、「〜ですか」「I wonder」）。「どこでもいい」は疑問にしない。"""
-    t = _ANY.sub("", _text(text))
+    t = _ANY.sub("", fold_text(text))
     return bool(_QUESTION_JA.search(t) or _QUESTION_EN.search(t))
 
 
 # 感想の「旅行が好き」ではなく、企画・相談の依頼を拾う
-_PLAN_REQUEST = re.compile(
+PLAN_REQUEST = re.compile(
     r"旅行を企画|企画して|計画して|旅行(?:の)?(?:企画|計画|相談|プラン)"
     r"|観光(?:したい|して|の相談)|案内して|遊びたい|回りたい|めぐりたい"
     r"|\b(?:plan (?:my|a) trip|organize|put together (?:a|an) (?:day|trip|outing)"
@@ -59,12 +59,12 @@ _PLAN_ONLY = re.compile(
     r"(?:企画|計画|プラン|旅|旅行|観光|ドライブ|散策|ハイキング|トレッキング|遊び|お出かけ|日程|行程|スケジュール)[。.!?]*"
 )
 
-_TRIP_REFLECTION = re.compile(
+TRIP_REFLECTION = re.compile(
     r"(?:旅行|観光|企画|計画|プラン)(?:が好き|は楽しかった|の思い出|の仕事(?:をしています|です))[。.!]*"
     r"|i (?:love|like|enjoy) (?:traveling|trips|sightseeing|excursions|outings)[.!]*"
     r"|(?:my|our|the) (?:last )?(?:trip|excursion|outing) was (?:fun|great|lovely)[.!]*"
 )
-_DESTINATION_ONLY = re.compile(
+DESTINATION_ONLY = re.compile(
     r"(?:鳥海国定公園|鳥海山)(?:です|でお願いします)?[。.!]*"
     r"|(?:chokai quasi-national park|mount chokai|mt\.? chokai)[.!]*"
 )
@@ -75,7 +75,7 @@ _PLAN_WORDS = re.compile(
     r"|\b(?:plan|planning|itinerary|trip|visit|go to|go on|want to go|like to walk|like to start|recommend.*places|see waterfalls)\b"
 )
 # 依頼の形（疑問の形でも依頼として読む：「Can we plan ...?」「明日にしてもらえますか」）
-_STRONG_PLAN = re.compile(r"プラン|日帰り|組んで|作って|\b(?:plan|itinerary|day trip)\b")
+STRONG_PLAN = re.compile(r"プラン|日帰り|組んで|作って|\b(?:plan|itinerary|day trip)\b")
 _SMALL_TALK_DATE = re.compile(
     r"天気|寒|暑|雨|雪|晴れ|\b(?:cold|hot(?!\s*springs?)|rain|snow|sunny|weather|forecast|was|yesterday)\b"
 )
@@ -92,7 +92,7 @@ _INFO = re.compile(
 
 
 def info_request(text):
-    return bool(_INFO.search(_text(text)))
+    return bool(_INFO.search(fold_text(text)))
 
 
 def new_plan_request(text):
@@ -101,7 +101,7 @@ def new_plan_request(text):
 
     if question_not_plan(text):
         return False
-    t = _text(text)
+    t = fold_text(text)
     return bool(
         re.search(
             r"\bplan (?:a|an|another|our|the)? ?(?:day|trip|outing)|\b(?:a|another) day trip\b|\bnew plan\b"
@@ -114,7 +114,7 @@ def new_plan_request(text):
 def conditional_consultation(text):
     from app.usecases.question_intent import conditional_consultation as matches
 
-    return matches(_text(text))
+    return matches(fold_text(text))
 
 
 def plan_intent(text, today=date(2000, 1, 1)):
@@ -128,17 +128,17 @@ def plan_intent(text, today=date(2000, 1, 1)):
     from app.usecases.planning.core.dates import find_date_phrases
     from app.usecases.planning.read.request_kind import bare_recommendation, wants_plan_first
 
-    t = _text(text)
-    if _TRIP_REFLECTION.fullmatch(t):
+    t = fold_text(text)
+    if TRIP_REFLECTION.fullmatch(t):
         return False
-    if _NOT_GOING.search(t) and not (_STRONG_PLAN.search(t) or _PLAN_REQUEST.search(t)):
+    if _NOT_GOING.search(t) and not (STRONG_PLAN.search(t) or PLAN_REQUEST.search(t)):
         return False  # 「寒くて出かける気にならなかった」は相談ではない
     if re.search(
         r"いい(?:感じの)?(?:とこ|ところ).*ない|おすすめ(?:ある|は|ですか)|どこがいい|何がおすすめ|\b(?:any good spots|what do you recommend)\b",
         t,
     ) and not p_fact(text):
         return True
-    if _PLAN_REQUEST.search(t) or _VAGUE_PLAN.search(t) or _PLAN_ONLY.fullmatch(t) or _DESTINATION_ONLY.fullmatch(t):
+    if PLAN_REQUEST.search(t) or _VAGUE_PLAN.search(t) or _PLAN_ONLY.fullmatch(t) or DESTINATION_ONLY.fullmatch(t):
         return True
     if _PLAN_WORDS.search(t) or bare_recommendation(t) or wants_plan_first(text):
         return True
@@ -148,7 +148,7 @@ def plan_intent(text, today=date(2000, 1, 1)):
 
 def bare_affirmative(text):
     """聞き返しへの肯定だけ（感謝・感想を混ぜた返事は除く）。"""
-    return bool(re.fullmatch(r"(?:はい|お願いします|そうです|それで|yes|please|sure)[。.!！]*", _text(text)))
+    return bool(re.fullmatch(r"(?:はい|お願いします|そうです|それで|yes|please|sure)[。.!！]*", fold_text(text)))
 
 
 def resume_plan_request(text, previous, lang="ja"):
@@ -166,8 +166,8 @@ def default_plan_request(text, lang="ja", today=date(2000, 1, 1)):
         return False
     from app.usecases.small_talk import small_talk_kind
 
-    t = _text(text)
-    if not t or small_talk_kind(t, lang) or _TRIP_REFLECTION.fullmatch(t):
+    t = fold_text(text)
+    if not t or small_talk_kind(t, lang) or TRIP_REFLECTION.fullmatch(t):
         return False
     # 好み・経験・挨拶と、明らかに公園外の相談は従来の経路に残す。
     if re.search(
@@ -219,7 +219,7 @@ def pending_answer(shown, text, lang="ja", today=date(2000, 1, 1), data=None):
     from app.usecases.planning.run.pending_answers import SITUATIONAL_WORDS
     from app.usecases.small_talk import small_talk_kind
 
-    t = _text(text)
+    t = fold_text(text)
     if not shown or not shown.status.startswith("need_") or not t:
         return False
     q = shown.question
@@ -287,7 +287,7 @@ def condition_change(text, today=date(2000, 1, 1), *, origin_words=True):
     from app.usecases.planning.read.condition_mentions import car_mention
     from app.usecases.planning.read.request_kind import stop_questions_requested
 
-    t = _text(text)
+    t = fold_text(text)
     return bool(
         plan_intent(text, today)
         or stop_questions_requested(text)
@@ -314,17 +314,17 @@ def pending_plan_allowed(shown, text, lang="ja", today=date(2000, 1, 1), data=No
             return True
     if pending_answer(shown, text, lang, today, data):
         return True
-    t = _text(text)
+    t = fold_text(text)
     if question(text):
         return bool(
-            _PLAN_REQUEST.search(t)
+            PLAN_REQUEST.search(t)
             or (
                 re.search(
                     r"組んで|作って|にして|変えて|して(?:ください|ほしい|もらえ)|お願い|\b(?:can|could|would) (?:you|we) (?:plan|make|change|switch to)\b|^(?:please )?(?:plan|make|change|switch to)\b|\blet's\b",
                     t,
                 )
                 and (
-                    _STRONG_PLAN.search(t)
+                    STRONG_PLAN.search(t)
                     or condition_change(text, today)
                     or find_date_phrases(t, today)
                     or wants_plan_first(text)
@@ -356,7 +356,7 @@ _MORE_NOT = re.compile(r"日|時|人|歩|車|天気|雨|曜|\b(?:day|time|walk|c
 def more_experiences(text):
     """札をめくる依頼だけ（「他にないですか？」「別のはありますか」「Are there any other options?」）。
     条件の続き（「もっと歩きたい」「別の日」）は拾わない。名指しは呼び出し側で先に除く。"""
-    word = _text(text).strip("。.!！?？ ")
+    word = fold_text(text).strip("。.!！?？ ")
     if not word or len(word) > 40 or _MORE_NOT.search(word):
         return False
     head = _MORE_JA.search(word)
@@ -369,7 +369,7 @@ def more_experiences(text):
 
 # カードの説明・おまかせはモデルへ渡す前に判定する
 def omakase_reply(text):
-    t = _text(text).strip("。.!！?？ ")
+    t = fold_text(text).strip("。.!！?？ ")
     return bool(
         re.fullmatch(
             r"(?:いつでも|わからん|わかんない|未定|わからない|分からない|どれでもいい|なんでもいい|どっちでもいい|どれでも|なんでも|何でも|任せる|任せます|お任せ|おまかせ|おすすめで|決めて|特にない)(?:で|に|お願い|お願いします|お願いしたい|ください|します|して|です|いいです)*|(?:(?:start )?whenever|any day|i don't know|not sure|no idea|(?:anything|any|whatever|either) is fine|i'm fine with anything|no preference|anything|whatever|you decide|up to you|surprise me|(?:just )?recommend(?: something)?)(?:[,.]? please)?",
@@ -384,7 +384,7 @@ def proceed_reply(text):
         re.fullmatch(
             r"(?:じゃあそれで|それで|それでいい|ok|okay|プランを作って|組んでください|それで組んで)(?:ください|お願い(?:します)?)?"
             r"|(?:please )?(?:make (?:a|the) plan|go ahead)(?: please)?",
-            _text(text).strip("。.!！?？ "),
+            fold_text(text).strip("。.!！?？ "),
         )
     )
 
@@ -393,11 +393,11 @@ def pending_clarification(shown, text):
     shown = with_pending_card(shown)
     if not shown or not shown.status.startswith("need_") or not shown.question:
         return None
-    t = _text(text).strip("。.!！?？ ")
+    t = fold_text(text).strip("。.!！?？ ")
     if re.fullmatch(
         r"どういう意味(?:ですか)?|何が変わる(?:の|んですか)?|(?:なぜ|なんで)(?:聞くの|必要なの|ですか)?|希望|価値|軸|what do you mean|why(?: do you (?:ask|need (?:this|that)))?|what does that change|preferences?",
         t,
-    ) or (not t and "?" in _text(text)):
+    ) or (not t and "?" in fold_text(text)):
         return "explain"
     from app.usecases.planning.run.pending_answers import SITUATIONAL_WORDS
 
@@ -480,7 +480,7 @@ def clarification_payload(shown, text, lang, *, kind=None):
     q = payload.question
     help_key = (
         q.key
-        if kind == "explain" and "intake.help." + q.key in _RULES
+        if kind == "explain" and "intake.help." + q.key in MESSAGES
         else "default"
         if kind == "explain"
         else "choose"

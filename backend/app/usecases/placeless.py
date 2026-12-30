@@ -90,7 +90,7 @@ _PLACE_STOP = {
     "何合目",
 }
 # プランの相談（場所を聞き返さない。plan_day に任せる）
-_PLAN_REQUEST = re.compile(
+PLAN_REQUEST_HINT = re.compile(
     r"プラン|日帰り|行きたい|行こうと|出かけ|過ごし|コース|組んで|おすすめ|オススメ|どこに行|どこへ行|予定"
     r"|明日|明後日|あさって|今日|今度の|来週|週末|土曜|日曜|祝日|連休|\d{1,2}月\d{1,2}日"
 )
@@ -208,7 +208,7 @@ def names_place(text: str, data) -> bool:
 def is_placeless_question(user_text: str, history: list[str], data) -> tuple[str, str] | None:
     """場所が要る設備・きまりの問いで、発話にも直前の会話にも場所が無いか。当たれば問いの語を返す。"""
     t = nfkc(user_text)
-    if not user_text or _PLAN_REQUEST.search(t) or not _QUESTION.search(t) or _NOT_FACILITY.search(t):
+    if not user_text or PLAN_REQUEST_HINT.search(t) or not _QUESTION.search(t) or _NOT_FACILITY.search(t):
         return None
     topic = topic_of(user_text)
     if topic is None or names_place(user_text, data):
@@ -222,7 +222,7 @@ def is_placeless_question(user_text: str, history: list[str], data) -> tuple[str
     return topic
 
 
-def _site_terms(name: str, groups) -> set[str]:
+def site_terms(name: str, groups) -> set[str]:
     parts = {p for p in re.split(r"[・／/（）()「」\s]", nfkc(name)) if len(p) >= 2}
     parts = {re.sub(r"[0-9]+合目$", "", p) for p in parts}
     parts = {p for p in parts if len(p) >= 2 and p not in _TOWN_WORDS}
@@ -265,7 +265,7 @@ def _line_index(
     15編（獅子ヶ鼻湿原フィールドガイド）の「管理棟」の行のように、行に場所の名前が無くても
     その節・編がその場所の話であることが多い。見出しは近い順（###→##→#）に見て、最初に場所の出たもの。
     """
-    terms = {sid: _site_terms(name, groups) for sid, name, _ in site_names}
+    terms = {sid: site_terms(name, groups) for sid, name, _ in site_names}
 
     def sites_in(text: str) -> frozenset:
         return frozenset(sid for sid, ts in terms.items() if any(t in text for t in ts)) if text else frozenset()

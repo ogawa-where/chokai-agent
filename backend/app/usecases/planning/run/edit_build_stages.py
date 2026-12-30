@@ -15,18 +15,18 @@ from app.usecases.planning.read.edit_parse import mentioned_tags, mentions, remo
 from app.usecases.planning.read.edit_request import CLAUSES
 from app.usecases.planning.run import engine
 from app.usecases.planning.run.edit_check import edit_satisfied
-from app.usecases.planning.run.edit_state import _EditRun, _resolve, on_route
+from app.usecases.planning.run.edit_state import EditRun, on_route, resolve_target
 from app.usecases.planning.run.edit_texts import unchanged_time_reply
 
 
-def _decide_flags(run: _EditRun) -> None:
-    """成立した操作（valid）から、お昼の依頼・景色のお昼・「もっと」を決める。_apply_ops のあと、以降の段より前に行う。"""
+def decide_flags(run: EditRun) -> None:
+    """成立した操作（valid）から、お昼の依頼・景色のお昼・「もっと」を決める。apply_ops のあと、以降の段より前に行う。"""
     run.lunch_requested = any(o.op == "set_lunch" for o in run.valid)
     run.scenic_lunch = run.lunch_requested and bool(re.search(r"景色|scenic|view", run.text, re.I))
     run.wants_more = any(o.op in ("more", "add") for o in run.valid)
 
 
-def _kind_removed(run: _EditRun) -> set[str]:
+def _kind_removed(run: EditRun) -> set[str]:
     """利用者が名前でなく種類で外した（「温泉を外して」）体験の種類のうち、同じ文で入れたいと言っていないもの。"""
     data, ctx = run.data, run.ctx
     kinds: set[str] = set()
@@ -41,11 +41,11 @@ def _kind_removed(run: _EditRun) -> set[str]:
     return kinds - wanted
 
 
-def _exclude_same_kind(run: _EditRun) -> None:
+def _exclude_same_kind(run: EditRun) -> None:
     """種類で外して別のものを入れるとき、組み直しの空きに、外した種類の別の体験を自動で足さない（この編集の組み直しの間だけ）。"""
     if not any(o.op in ("add", "more") for o in run.valid):
         return
-    removed = {a for o in run.valid if o.op == "remove" and (a := _resolve(run, o.target)) in run.old}
+    removed = {a for o in run.valid if o.op == "remove" and (a := resolve_target(run, o.target)) in run.old}
     kinds = _kind_removed(run) & {
         x for a in removed for x in (run.data.activities[a].primary_tag, run.data.activities[a].secondary_tag)
     }
@@ -61,12 +61,12 @@ def _exclude_same_kind(run: _EditRun) -> None:
     ]  # automatic にしない（先ほど外した体験を戻す案に出さない）
 
 
-def _rebuild_without_unplaceable(run: _EditRun) -> None:
+def _rebuild_without_unplaceable(run: EditRun) -> None:
     """外して名指しで入れる・名指しの体験に替える依頼で、入れたい体験が入らなかった（季節外など）とき、その空きに頼んでいない体験を足さない。
-    入れたい体験を除き、外すだけの依頼と同じに、残る体験の数を保って組み直す（入らない理由は _say_what_was_dropped が言う）。"""
+    入れたい体験を除き、外すだけの依頼と同じに、残る体験の数を保って組み直す（入らない理由は say_what_was_dropped が言う）。"""
     st, old = run.st, run.old
     wanted = {o.target for o in run.valid if o.op == "add"} | {
-        _resolve(run, o.with_) for o in run.valid if o.op == "replace"
+        resolve_target(run, o.with_) for o in run.valid if o.op == "replace"
     }
     missing = {a for a in wanted if a in run.included and a not in old} - set(activities(run.result))
     if (
@@ -84,7 +84,7 @@ def _rebuild_without_unplaceable(run: _EditRun) -> None:
         run.result = rebuilt
 
 
-def _first_build(run: _EditRun) -> None:
+def first_build(run: EditRun) -> None:
     """成立した操作をまとめて 1 回組み、最初の result を作る（時刻だけの変更は条件だけを更新する）。"""
     st, old, shown, ops, lang = run.st, run.old, run.shown, run.ops, run.lang
     st.day.include = run.included
@@ -92,7 +92,7 @@ def _first_build(run: _EditRun) -> None:
     if any(
         o.op in ("add", "more") for o in run.valid
     ):  # 外して入れる操作では、組み直しの空きに外した体験が戻らないよう、外したものを却下にする
-        removed = {a for o in run.valid if o.op == "remove" and (a := _resolve(run, o.target)) in old}
+        removed = {a for o in run.valid if o.op == "remove" and (a := resolve_target(run, o.target)) in old}
         st.dismissed = [x for x in st.dismissed if x.id not in removed] + [Dismissed(id=a) for a in sorted(removed)]
         _exclude_same_kind(run)
     if any(o.op in ("fewer", "remove", "keep_only") for o in run.valid) and not any(
@@ -123,7 +123,7 @@ def _first_build(run: _EditRun) -> None:
         _rebuild_without_unplaceable(run)
 
 
-def _rebuild_keeping_chosen(run: _EditRun):
+def _rebuild_keeping_chosen(run: EditRun):
     """時間に収まる利用者の選択を優先し、収まらない体験を外して組み直せた行程を返す（無ければ None）。"""
     st, shown, lang = run.st, run.shown, run.lang
     included = run.included
@@ -144,7 +144,7 @@ def _rebuild_keeping_chosen(run: _EditRun):
     return None
 
 
-def _fit_time_change(run: _EditRun) -> None:
+def fit_time_change(run: EditRun) -> None:
     """時刻を変えて行程が収まらなくなったとき、体験を外して組み直す（選んだものは最後まで残す）。"""
     result = run.result
     if run.time_notes and (
@@ -168,7 +168,7 @@ def _fit_time_change(run: _EditRun) -> None:
                 break
 
 
-def _lunch_options(run: _EditRun) -> None:
+def lunch_options(run: EditRun) -> None:
     """お昼の依頼（lunch_requested）で、行程の途中で寄れるお昼の場所を最大 2 つ試して、選べる案（options）にする。
     先頭の案で result を差し替えることがある。"""
     st, data, lunch, lang = run.st, run.data, run.lunch, run.lang
@@ -220,17 +220,17 @@ def _lunch_options(run: _EditRun) -> None:
             run.result = run.shown.model_copy(deep=True)
 
 
-def _base_for(run: _EditRun, spec):
+def base_for(run: EditRun, spec):
     """spec の成立を確かめる基準の行程（追加・移動・延長・短縮は、外す体験を除いた行程）。"""
     return run.baseline if spec.op in ("add", "add_one", "move", "extend", "shorten") else run.shown
 
 
-def _satisfied(run: _EditRun, spec, after) -> bool:
-    return edit_satisfied(spec, _base_for(run, spec), after, run.data)
+def satisfied(run: EditRun, spec, after) -> bool:
+    return edit_satisfied(spec, base_for(run, spec), after, run.data)
 
 
-def _make_baseline(run: _EditRun) -> None:
-    """外す体験を除いた表示中の行程（baseline）を作る。included が確定した（_fit_time_change のあと）で行う。"""
+def make_baseline(run: EditRun) -> None:
+    """外す体験を除いた表示中の行程（baseline）を作る。included が確定した（fit_time_change のあと）で行う。"""
     run.baseline = run.shown.model_copy(deep=True)
     run.baseline.slots = [s for s in run.baseline.slots if not s.activity_id or s.activity_id in run.included]
     removed = set(run.old) - set(run.included)
@@ -248,7 +248,7 @@ def _make_baseline(run: _EditRun) -> None:
             run.baseline = rebuilt
 
 
-def _more_with_consent(run: _EditRun) -> None:
+def more_with_consent(run: EditRun) -> None:
     """複数追加は、昼に一つ入っただけでも残りを同意済みの夕方まで試す。"""
     st, data, lang = run.st, run.data, run.lang
     baseline = run.baseline
@@ -273,7 +273,7 @@ def _more_with_consent(run: _EditRun) -> None:
                 run.result = verified
 
 
-def _keep_lunch_nearby(run: _EditRun) -> None:
+def keep_lunch_nearby(run: EditRun) -> None:
     """元のお昼だけが営業時間・移動に合わなくなったら、体験を保持して近くを探す。"""
     result = run.result
     if run.lunch and result.status == "ok" and not any(s.lunch and s.lunch.spot_id for s in result.slots):

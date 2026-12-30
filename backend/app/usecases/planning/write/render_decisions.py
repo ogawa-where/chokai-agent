@@ -28,7 +28,7 @@ from app.usecases.planning.core.plan_context import (
 )
 from app.usecases.planning.core.plan_view import rain_text_basis
 from app.usecases.planning.write.render_assumptions import focus_tags, uncombined_liked
-from app.usecases.planning.write.render_reason import _liked
+from app.usecases.planning.write.render_reason import liked_interests
 
 _CONTINUE = object()  # 段が結果を返さずに次の段へ進むときの印（None も正当な結果なので別に持つ）
 
@@ -179,7 +179,7 @@ def _decisions_weather_and_safety(r: _DecisionsRun) -> Any:
         constraints="".join(constraints),
     ).rstrip()
 
-    liked = _liked(ctx)
+    liked = liked_interests(ctx)
     area_line = (
         tr("interests", tags=t("sep.list", lang).join(tag_label(ctx.data, tag, lang) for tag in liked))
         if liked

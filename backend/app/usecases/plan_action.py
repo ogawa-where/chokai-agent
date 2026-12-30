@@ -35,7 +35,13 @@ from app.usecases.planning.core.progress import capture_actions, recorded_keys, 
 from app.usecases.planning.core.turn_args import EditSpec, PlanTurn
 from app.usecases.planning.read.date_proposals import carry_period
 from app.usecases.planning.read.edit_request import PlanEditOp, PlanEditResult
-from app.usecases.planning.run.engine import _day_over, _needs_date, build_plan, infer_cross_area, rebuild_for_direction
+from app.usecases.planning.run.engine import (
+    build_plan,
+    day_is_over,
+    infer_cross_area,
+    needs_date,
+    rebuild_for_direction,
+)
 from app.usecases.planning.run.pending_answers import pending_intake_action
 from app.usecases.planning.run.plan_edit import run_edit, run_plan_edit
 from app.usecases.planning.write.answer_text import pending_question_text
@@ -128,8 +134,8 @@ def plan_action_trace(
         before = previous.plan_state
         local_now = now.astimezone(JST)
         compared = (
-            not _needs_date(before, local_now.date())
-            and not _day_over(before, local_now, get_planning_data())
+            not needs_date(before, local_now.date())
+            and not day_is_over(before, local_now, get_planning_data())
             and (not before.intake or before.weather_sig is not None)
         )
     if payload.status == "ok" or compared:

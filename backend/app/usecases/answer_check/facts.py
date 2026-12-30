@@ -6,7 +6,7 @@ import re
 from functools import lru_cache
 
 from app.catalog.contact_book import phone_digits, phone_matches
-from app.usecases.answer_check.common import _ISO, _PHONE, _phone_norm
+from app.usecases.answer_check.common import ISO_DATE, PHONE_NUMBER, phone_norm
 from app.usecases.text import nfkc
 
 # 共通: 時期の言い方（◯月末・上旬・中旬・下旬・◯月〜◯月）
@@ -55,7 +55,7 @@ def period_violations(text: str, sources: str) -> list[str]:
     days: dict[int, set[int]] = {}
     for mo, d in [*_MD.findall(src), *_SLASH_MD.findall(src)]:
         days.setdefault(int(mo), set()).add(int(d))
-    for _y, mo, d in _ISO.findall(src):
+    for _y, mo, d in ISO_DATE.findall(src):
         days.setdefault(int(mo), set()).add(int(d))
 
     def has(pattern: str) -> bool:
@@ -170,10 +170,10 @@ def grounding_violations(
     - 施設名: 名前の組のどれか1つが name_sources に出ていればよい
     """
     out: list[tuple[str, str]] = []
-    t = _phone_norm(text)
-    src = _phone_norm(sources).replace(",", "")
+    t = phone_norm(text)
+    src = phone_norm(sources).replace(",", "")
     canonical_src = re.sub(r"(?<=\d)-(?=\d)", "", src)
-    for m in phone_matches(t, _PHONE):
+    for m in phone_matches(t, PHONE_NUMBER):
         # 根拠側の区切りを除いた数字境界で比較する（番号の部分一致は認めない）。
         if not re.search(r"(?<!\d)" + re.escape(phone_digits(m.group())) + r"(?!\d)", canonical_src):
             out.append(("phone", m.group(0)))

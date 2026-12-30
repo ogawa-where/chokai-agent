@@ -23,7 +23,7 @@ def spot_open(spot: LunchSpot, ctx: PlanContext, begin: int, end: int) -> tuple[
         0
     ] in {"out", "edge"}:
         return False, checks
-    if spot.closed_rule and gates._closed_by_rule(spot.closed_rule, ctx.day):
+    if spot.closed_rule and gates.closed_by_rule(spot.closed_rule, ctx.day):
         return False, checks
     if spot.hours:
         rows = [r for r in spot.hours if not r.get("months") or ctx.day.month in r["months"]]

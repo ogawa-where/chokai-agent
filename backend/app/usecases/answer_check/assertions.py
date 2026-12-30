@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from app.usecases.answer_check.common import _CITATION_HINT
+from app.usecases.answer_check.common import CITATION_HINT
 from app.usecases.text import nfkc
 
 # 通常のターン（プランを返さないターン）の照合。流し終えたあとに見て、違反があれば SSE `answer_replace` で差し替える
@@ -109,7 +109,7 @@ def hedge_english(sentence: str) -> str:
 
 
 def _quoted_verbatim(term: str, sentence: str, tools: str) -> bool:
-    return term in VERBATIM_ALLOWED and bool(_CITATION_HINT.search(sentence)) and term in tools
+    return term in VERBATIM_ALLOWED and bool(CITATION_HINT.search(sentence)) and term in tools
 
 
 def _plain_quote(s: str) -> str:

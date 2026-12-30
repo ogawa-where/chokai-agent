@@ -105,7 +105,7 @@ from app.usecases.planning.write.previous_plan import apply_repeat_note
 from app.usecases.planning.write.render_notices import unavailable_reason
 
 
-def _needs_date(state: PlanState, today) -> bool:
+def needs_date(state: PlanState, today) -> bool:
     d = state.conditions.visit_date.value
     return bool(state.pending_date_choices) or d is None or d < today
 
@@ -138,7 +138,7 @@ DAY_OVER_NOTE_TODAY = t("note.day_over_today")
 DAY_OVER_NOTE_LATE = t("note.day_over_late")
 
 
-def _day_over(state: PlanState, now: datetime, data: PlanningData) -> bool:
+def day_is_over(state: PlanState, now: datetime, data: PlanningData) -> bool:
     """組める時間が無い（今日の行程の時間が過ぎた、または出発が遅すぎる）。"""
     d = state.conditions.visit_date.value
     if d is None or d < now.date():
@@ -150,7 +150,7 @@ def _today_over(now: datetime, data: PlanningData) -> bool:
     """今日の行程の時間が過ぎているか（日付の候補に「今日」を出さないため）。"""
     probe = PlanState()
     probe.conditions.visit_date.value = now.date()
-    return _day_over(probe, now, data)
+    return day_is_over(probe, now, data)
 
 
 def plan(
@@ -388,7 +388,7 @@ def _plan_start(r: _PlanRun) -> Any:
     )
     stable = bool(requests) and all(k in LOGISTICS_KEYS for k, _ in requests)
     previous_payload = None
-    if stable and not _needs_date(state, today):
+    if stable and not needs_date(state, today):
         previous_payload = plan(state, now, weather, data=data, lang=lang)
     cur_slots: dict[str, str] = {}
     r.action = action
@@ -453,8 +453,8 @@ def _plan_apply_action(r: _PlanRun) -> Any:
         cur_area = None
         # 時刻のチップは need_time の問いへの答え（表示中のプランは無いので、比べない）
         if (
-            not _needs_date(state, today)
-            and not _day_over(state, now, data)
+            not needs_date(state, today)
+            and not day_is_over(state, now, data)
             and not _is_time_chip(action)
             and (not state.intake or state.weather_sig is not None)
         ):
@@ -613,7 +613,7 @@ def _plan_intake_questions(r: _PlanRun) -> Any:
         if cards is not None:
             return cards
 
-    if _needs_date(st, today):
+    if needs_date(st, today):
         past = st.conditions.visit_date.value is not None
         payload = PlanPayload(
             status="need_date",
@@ -721,7 +721,7 @@ def _plan_time_questions(r: _PlanRun) -> Any:
         and "voi" in st.asked
         and "stay_custom" not in st.asked
         and "stay" not in st.asked
-        and not _day_over(st, now, data)
+        and not day_is_over(st, now, data)
         # 終わりを言った人（「15時までに帰りたい」）には滞在の札を出さない。札は終わりを置き換えるので、
         # 出発だけを今までの選び方で聞く（言った時刻を黙って置き換えない）
         and st.conditions.end_time.status not in ("confirmed", "inferred")
@@ -732,7 +732,7 @@ def _plan_time_questions(r: _PlanRun) -> Any:
         return payload
 
     force_picker = repick or bool(special and original_action.chip_id == "stay:custom")
-    if (force_picker or _needs_time(st, now)) and not (active(st) and _day_over(st, now, data)):
+    if (force_picker or _needs_time(st, now)) and not (active(st) and day_is_over(st, now, data)):
         st.prompted_time = True  # 会話で1回だけ聞く（state は snapshot と一緒に保存される）
         day = st.conditions.visit_date.value
         payload = PlanPayload(
@@ -753,7 +753,7 @@ def _plan_time_questions(r: _PlanRun) -> Any:
             utterance(payload, state, now, weather, data, lang, action)
         return payload
 
-    if _day_over(st, now, data):
+    if day_is_over(st, now, data):
         day = st.conditions.visit_date.value
         is_today = day == today
         return PlanPayload(

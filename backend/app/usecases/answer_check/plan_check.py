@@ -8,7 +8,7 @@ from datetime import date as Date
 from functools import lru_cache
 
 from app.schemas.plan import PlanPayload
-from app.usecases.answer_check.common import _ISO, _URL
+from app.usecases.answer_check.common import ISO_DATE, URL_PATTERN
 from app.usecases.answer_check.facts import fact_name_groups, grounding_violations, period_violations
 from app.usecases.planning.core.dates import md_label, weekday_ja
 from app.usecases.text import nfkc
@@ -122,7 +122,7 @@ def allowed_urls(data, payload: PlanPayload) -> set[str]:
         for src in a.raw.get("sources") or []:
             if src.get("url"):
                 urls.add(str(src["url"]))
-    urls |= set(_URL.findall(payload.model_dump_json()))
+    urls |= set(URL_PATTERN.findall(payload.model_dump_json()))
     return {u.rstrip("/") for u in urls if u}
 
 
@@ -134,7 +134,7 @@ def _allowed_text(payload: PlanPayload, tool_texts: list[str], user_text: str) -
         extra.append(f"{int(h)}時")
         if m != "00":
             extra.append(f"{int(m)}分")
-    for _, mo, d in _ISO.findall(base):
+    for _, mo, d in ISO_DATE.findall(base):
         extra.append(f"{int(mo)}月{int(d)}日")
     if payload.date:
         extra.append(md_label(payload.date))
@@ -197,7 +197,7 @@ def check_answer(
 
     # URL
     ok_urls = allowed_urls(data, payload)
-    for url in _URL.findall(t):
+    for url in URL_PATTERN.findall(t):
         if url.rstrip("/") not in ok_urls:
             res.violations.append(("url", url))
 

@@ -23,7 +23,7 @@ from app.usecases.planning.run.edit_texts import failure_text
 from app.usecases.planning.write.compound_requests import dropped_note, dropped_requests, origin_note, pieces
 
 
-def _blocked_add_notes(
+def blocked_add_notes(
     ops, result, turn, data, now, wished: Collection[str] = (), blocked_ids: list[str] | None = None
 ) -> list[str]:
     """名指しで入れたかった体験（add の target）が入らなかったとき、その理由の文。判定で入れられないなら理由、
@@ -58,7 +58,7 @@ def _blocked_add_notes(
     return notes
 
 
-def _alternatives_offer(blocked_id: str, result, turn, data, now) -> tuple[str, Question | None]:
+def alternatives_offer(blocked_id: str, result, turn, data, now) -> tuple[str, Question | None]:
     """入れたかった体験が入らなかったとき、同じ種類（subcategory）かタグで、今日実際に入れられるものを案として出す（プランには足さない）。
     判定で入れられ、足したプランが条件に収まると確かめたものだけ。無ければ出さない。"""
     want = data.activities[blocked_id]
@@ -100,7 +100,7 @@ def _alternatives_offer(blocked_id: str, result, turn, data, now) -> tuple[str, 
     )
 
 
-def _which_question(
+def which_question(
     value: str, data, lang: str, ctx: PlanContext, placed: Collection[str], *, rain: bool = False
 ) -> tuple[str, Question | None]:
     """複数の候補がある語（unmatched_wishes の 'ask'）の聞き返しの文と、候補を入れるボタン。
@@ -138,7 +138,7 @@ def _which_question(
     ), Question(kind="edit", key="wish", text="", free_text=False, options=options)
 
 
-def _say_what_was_dropped(ops, result, turn, shown, data, text) -> None:
+def say_what_was_dropped(ops, result, turn, shown, data, text) -> None:
     """一部だけ実行して残りを黙って捨てない。外すだけ入ったとき・名指しの体験が入らなかったとき・「◯◯を入れて」が決まらなかったときに、
     入れられなかったことと理由を返答に添える（入らず案だけのときは、案より先に）。"""
     record = result.edit_result
@@ -168,7 +168,7 @@ def _say_what_was_dropped(ops, result, turn, shown, data, text) -> None:
         and (a := o.with_ if o.with_ in data.activities else next(iter(mentions(o.with_, data)), None))
     }  # 「A を B に替えて」の B も、入らなかった理由を言う
     blocked: list[str] = []
-    notes = _blocked_add_notes(
+    notes = blocked_add_notes(
         [*ops, *(PlanEditOp(op="add", target=w) for w in sorted((wished | replaced_with) - asked))],
         result,
         turn,
@@ -184,7 +184,7 @@ def _say_what_was_dropped(ops, result, turn, shown, data, text) -> None:
         elif kind == "present":
             after.append(t("edit.wish_present", turn.lang, name=data.activities[w].name(turn.lang)))
         elif kind == "ask":
-            sentence, result.question = _which_question(
+            sentence, result.question = which_question(
                 w,
                 data,
                 turn.lang,
@@ -194,7 +194,7 @@ def _say_what_was_dropped(ops, result, turn, shown, data, text) -> None:
             )
             after.append(sentence)
     if blocked and result.question is None and (after or before) and result.change_note:
-        offer, result.question = _alternatives_offer(blocked[0], result, turn, data, now)
+        offer, result.question = alternatives_offer(blocked[0], result, turn, data, now)
         after.append(offer) if offer else None
     if not (after or before) or not result.change_note:
         return
@@ -213,7 +213,7 @@ _TIME_DEPENDENT_SENTENCE = re.compile(
 )
 
 
-def _applied_sentences(note: str) -> str:
+def applied_sentences(note: str) -> str:
     """変えた内容を言う文（「旧青山本邸を外しました。」「出発を10:00にしました。」）。あとの直しで変わる文（帰着・詰めた・そのまま）は除く。全部が除かれるときは先頭の 1 文。"""
     sentences = [x.strip() for x in re.split(r"(?<=。)|(?<=\.)\s", note) if x.strip()]
     kept = [x for x in sentences if not _TIME_DEPENDENT_SENTENCE.search(x)]
@@ -235,7 +235,7 @@ def _offered_in_question(part: str, result: PlanPayload, data) -> bool:
     return bool(named) and all(a in offered for a in named)
 
 
-def _say_dropped_requests(result, turn, shown, data, text) -> None:
+def say_dropped_requests(result, turn, shown, data, text) -> None:
     """1 文に頼みが 2 つ以上あって、片方が反映されなかったとき、反映しなかった頼みを返答に添える（黙って落とさない）。
     反映された出発地の変更が返答に出ていなければ、それも言う。"""
     if result.status != "ok" or not result.change_note:

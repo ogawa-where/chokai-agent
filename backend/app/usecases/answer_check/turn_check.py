@@ -7,13 +7,13 @@ from app.usecases.answer_check.citations import citation_violations, retrieved_s
 from app.usecases.answer_check.common import split_sentences
 from app.usecases.answer_check.facts import grounding_violations, period_violations, relation_violations
 from app.usecases.answer_check.scope import (
-    _DEMONSTRATIVE,
-    _oos_speculation,
-    _other_pref,
-    _ungrounded_place,
+    DEMONSTRATIVE,
+    oos_speculation,
+    other_pref,
     out_of_scope_terms,
     region_violations,
     scoped_phones,
+    ungrounded_place,
     volcano_violations,
 )
 from app.usecases.answer_check.turn_types import TurnCheck, TurnSources, TurnViolation
@@ -29,7 +29,7 @@ def check_turn_answer(text: str, sources: TurnSources, *, name_groups) -> TurnCh
     name_src = fact_src + "\n" + sources.history_text + "\n" + sources.name_text
     oos = out_of_scope_terms(sources.user_text, sources, name_groups)
     scoped = (
-        scoped_phones(sources.tool_texts, _other_pref(sources.region.prefecture))
+        scoped_phones(sources.tool_texts, other_pref(sources.region.prefecture))
         if sources.region is not None
         else frozenset()
     )
@@ -40,9 +40,9 @@ def check_turn_answer(text: str, sources: TurnSources, *, name_groups) -> TurnCh
         if oos:
             ns = nfkc(s)
             about = [t for t in oos if t in ns]
-            if (about or _DEMONSTRATIVE.search(ns)) and _oos_speculation(ns, about, fact_src):
+            if (about or DEMONSTRATIVE.search(ns)) and oos_speculation(ns, about, fact_src):
                 res.violations.append(TurnViolation("out_of_scope", (about or ["同"])[0], i))
-            elif (place := _ungrounded_place(ns, fact_src)) is not None:
+            elif (place := ungrounded_place(ns, fact_src)) is not None:
                 # 名前を出さずに所在地を示す（「…湯沢市の観光協会へお問い合わせください」）
                 res.violations.append(TurnViolation("out_of_scope", place, i))
         for kind, span in grounding_violations(s, sources=fact_src, name_sources=name_src, name_groups=name_groups):

@@ -19,7 +19,7 @@ from app.usecases.planning.core.turn_args import Applied, EditSpec, PlanDayArgs
 from app.usecases.planning.read.edit_parse import mentioned_tags, mentions
 from app.usecases.planning.run import engine
 from app.usecases.planning.run.edit_check import edit_satisfied, prepare
-from app.usecases.planning.run.edit_state import _FACILITY_KINDS, _TAG_KINDS, _TIME_OPS, _EditRun, _resolve, near_sea
+from app.usecases.planning.run.edit_state import FACILITY_KINDS, TAG_KINDS, TIME_OPS, EditRun, near_sea, resolve_target
 
 
 def _facility_matches(op, activity, target, data) -> bool:
@@ -49,7 +49,7 @@ def _facility_matches(op, activity, target, data) -> bool:
     return not (op.kind != "other" and activity.indoor_outdoor != "indoor")
 
 
-def _facility_candidates(run: _EditRun) -> list:
+def _facility_candidates(run: EditRun) -> list:
     """施設属性の依頼で試す体験を、今の行程の最初の場所に近い順（好みがあれば好み順）に並べる。"""
     data, st = run.data, run.st
     anchor = next((data.activities[a].first_site for a in run.old), None)
@@ -64,7 +64,7 @@ def _facility_candidates(run: _EditRun) -> list:
     return candidates
 
 
-def _resolve_facility_kind(run: _EditRun, op, target):
+def _resolve_facility_kind(run: EditRun, op, target):
     """海沿い・屋内などの施設属性を、実際に入る候補の ID へ解決する。入る場所が無ければ失敗を記録して None。
     戻り値は (op, target, tags)。施設属性で決めた場所は種類の条件で絞り直さないので tags は空。"""
     data, st, shown, old, lang = run.data, run.st, run.shown, run.old, run.lang
@@ -101,7 +101,7 @@ def _resolve_facility_kind(run: _EditRun, op, target):
                 if op.op == "replace"
                 else {"kind": None, "target": activity.id}
             )
-            target = _resolve(run, op.target)
+            target = resolve_target(run, op.target)
             st.day.edit_area = trial.day.edit_area
             # 施設属性で決めた場所は種類の条件で絞り直さない（「海」が滝・湧水の種類に読まれると温泉が落ちる）
             return op, target, []
@@ -123,7 +123,7 @@ def _resolve_facility_kind(run: _EditRun, op, target):
     return None
 
 
-def _rejected(run: _EditRun, op, target, tags) -> bool:
+def _rejected(run: EditRun, op, target, tags) -> bool:
     """この操作を読めない・もう満たしている場合に、失敗か「もうそうなっている」の一文を記録して True を返す。"""
     old, lang, failures, already_notes = run.old, run.lang, run.failures, run.already_notes
     if op.kind and op.kind != "one" and not tags and op.op in ("add", "more", "replace"):
@@ -180,13 +180,13 @@ def _rejected(run: _EditRun, op, target, tags) -> bool:
     if op.op == "move" and not op.when:
         failures.append({"op": op.op, "reason": "missing_period"})
         return True
-    if op.op == "replace" and not _resolve(run, op.with_) and not (mentioned_tags(op.with_ or "") or tags):
+    if op.op == "replace" and not resolve_target(run, op.with_) and not (mentioned_tags(op.with_ or "") or tags):
         failures.append({"op": op.op, "reason": "unresolved_replacement"})
         return True
     return False
 
 
-def _set_condition(run: _EditRun, applied: Applied, k, value) -> bool:
+def _set_condition(run: EditRun, applied: Applied, k, value) -> bool:
     """時刻の条件を 1 つ状態へ反映する（apply_time_texts に渡す act）。反映できなければ False。"""
     if k == "end_time" and run.consent:
         run.st.day.evening_until = min(value, 1290)
@@ -207,7 +207,7 @@ def _set_condition(run: _EditRun, applied: Applied, k, value) -> bool:
         return False
 
 
-def _time_condition(run: _EditRun, op) -> bool:
+def _time_condition(run: EditRun, op) -> bool:
     """出発・帰りの時刻の操作を条件へ反映する。読めない・変わらないときは失敗を記録して False。"""
     now, lang, text = run.now, run.lang, run.text
     key = "start" if op.op == "set_start" else "end"
@@ -255,7 +255,7 @@ def _time_condition(run: _EditRun, op) -> bool:
     return True
 
 
-def _extend_evening_spec(run: _EditRun, op):
+def _extend_evening_spec(run: EditRun, op):
     """時刻のない「遅くなってもいい」。許可だけでは新しい体験を足さない。(続けるか, 試す操作) を返す。"""
     if not re.search(r"もっと|入れて|足して|寄りたい|追加|\b(?:more|add|visit)\b", run.text, re.I) and not any(
         x.op in ("more", "add") for x in run.ops
@@ -269,7 +269,7 @@ def _extend_evening_spec(run: _EditRun, op):
     return True, EditSpec(op="add_one")
 
 
-def _single_fewer_spec(run: _EditRun, op):
+def _single_fewer_spec(run: EditRun, op):
     """1 か所しかないときの「減らす」。短いコースがあれば短くし、無ければ失敗にする。"""
     aid = next(iter(run.old))
     activity = run.data.activities[aid]
@@ -279,7 +279,7 @@ def _single_fewer_spec(run: _EditRun, op):
     return False, None
 
 
-def _fewer_spec(run: _EditRun, op):
+def _fewer_spec(run: EditRun, op):
     """複数あるときの「減らす」。名指しや選んだ体験を残し、後ろの時間帯から外す。"""
     st, old, data = run.st, run.old, run.data
     protected = set(st.day.edit_protected or []) | set(st.pinned.values())
@@ -308,12 +308,12 @@ def _fewer_spec(run: _EditRun, op):
     return True, EditSpec(op="keep", keep=list(run.included))
 
 
-def _named_spec(run: _EditRun, op, target, tags):
+def _named_spec(run: EditRun, op, target, tags):
     """場所を名指しした追加・外す・替える・移すの操作と、残す体験の表への反映。"""
     spec = EditSpec(
         op=op.op,
         target=target,
-        with_id=_resolve(run, op.with_),
+        with_id=resolve_target(run, op.with_),
         tags=mentioned_tags(op.with_ or "") or tags,
         when=op.when,
     )
@@ -329,7 +329,7 @@ def _named_spec(run: _EditRun, op, target, tags):
     return spec
 
 
-def _lunch_op(run: _EditRun, op) -> None:
+def _lunch_op(run: EditRun, op) -> None:
     """お昼の操作を条件へ反映して valid に積む。読めないお昼の名前は失敗にする。"""
     st, data, lunch = run.st, run.data, run.lunch
     st.day.lunch_skip = False
@@ -361,7 +361,7 @@ def _lunch_op(run: _EditRun, op) -> None:
     run.valid.append(op)
 
 
-def _spec_for_op(run: _EditRun, op, target, tags):
+def _spec_for_op(run: EditRun, op, target, tags):
     """操作の種類ごとに、組み直しで試す操作（EditSpec）を作る。
     戻り値は (共通の後処理へ進むか, spec)。False のときは失敗の記録か valid への追加までこの中で済んでいる。"""
     old = run.old
@@ -374,7 +374,7 @@ def _spec_for_op(run: _EditRun, op, target, tags):
     if op.op == "fewer":
         return _fewer_spec(run, op)
     if op.op == "keep_only":
-        keep = [_resolve(run, v.strip(), allow_kind=True) for v in (op.target or "").split(",")]
+        keep = [resolve_target(run, v.strip(), allow_kind=True) for v in (op.target or "").split(",")]
         keep = [a for a in keep if a]
         if keep:
             run.included = dict.fromkeys(keep, "any")
@@ -399,7 +399,7 @@ def _spec_for_op(run: _EditRun, op, target, tags):
     return True, None
 
 
-def _commit_spec(run: _EditRun, op, spec) -> None:
+def _commit_spec(run: EditRun, op, spec) -> None:
     """試す操作を状態へ反映し、組み直しの対象（specs）に積む。"""
     run.st = prepare(spec, run.st, run.shown, run.data)
     st = run.st
@@ -415,14 +415,14 @@ def _commit_spec(run: _EditRun, op, spec) -> None:
     run.specs.append((op, spec))
 
 
-def _apply_op(run: _EditRun, op) -> None:
+def _apply_op(run: EditRun, op) -> None:
     """操作を 1 つ読み、組み直す内容（specs）・成立した操作（valid）・失敗（failures）・「もうそうなっている」の文へ振り分ける。"""
     if op.op == "remove" and not op.target and op.kind in run.absent_kinds:
         return
-    tags = [x for x in (op.kind or "").split(",") if x in _TAG_KINDS] or mentioned_tags(op.kind or "")
-    target = _resolve(run, op.target, allow_kind=True)
+    tags = [x for x in (op.kind or "").split(",") if x in TAG_KINDS] or mentioned_tags(op.kind or "")
+    target = resolve_target(run, op.target, allow_kind=True)
     if op.op in ("add", "replace") and (
-        op.kind in _FACILITY_KINDS or (op.kind and re.search(r"屋内|室内|\bindoor(?:s)?\b", op.kind, re.I))
+        op.kind in FACILITY_KINDS or (op.kind and re.search(r"屋内|室内|\bindoor(?:s)?\b", op.kind, re.I))
     ):
         # 海沿い・屋内などの施設属性は、実際に入る候補のIDへ解決する。
         resolved = _resolve_facility_kind(run, op, target)
@@ -436,13 +436,13 @@ def _apply_op(run: _EditRun, op) -> None:
         return
     if spec:
         _commit_spec(run, op, spec)
-    elif op.op not in _TIME_OPS:
+    elif op.op not in TIME_OPS:
         run.failures.append({"op": op.op, "reason": "unresolved_target"})
         return
     run.valid.append(op)
 
 
-def _apply_ops(run: _EditRun) -> None:
+def apply_ops(run: EditRun) -> None:
     """時刻の変更を先に、内容はまとめて一度だけ組む。"""
-    for op in sorted(run.ops, key=lambda o: o.op not in _TIME_OPS):
+    for op in sorted(run.ops, key=lambda o: o.op not in TIME_OPS):
         _apply_op(run, op)

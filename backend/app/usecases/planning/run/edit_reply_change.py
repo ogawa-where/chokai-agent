@@ -11,11 +11,11 @@ from app.usecases.planning.core.plan_view import Named, activities, clock, descr
 from app.usecases.planning.core.turn_args import EditSpec
 from app.usecases.planning.run import engine
 from app.usecases.planning.run.edit_check import edit_satisfied, prepare
-from app.usecases.planning.run.edit_state import _EditRun, _slot_signature
+from app.usecases.planning.run.edit_state import EditRun, slot_signature
 from app.usecases.planning.run.edit_texts import failure_text
 
 
-def _change_summary(run: _EditRun) -> None:
+def _change_summary(run: EditRun) -> None:
     """変えた内容（短縮・変更の説明・帰りの延長）を reply に足す。"""
     shown, result, data, lang, old, specs = run.shown, run.result, run.data, run.lang, run.old, run.specs
     shortened = next(
@@ -50,7 +50,7 @@ def _change_summary(run: _EditRun) -> None:
         ) + run.reply
 
 
-def _lunch_sentences(run: _EditRun) -> None:
+def _lunch_sentences(run: EditRun) -> None:
     """お昼がそのまま・替わった・選んだ・お弁当になったことを reply に足す。"""
     result, data, lang, lunch = run.result, run.data, run.lang, run.lunch
     new_lunch = next((s.lunch for s in result.slots if s.lunch and s.lunch.spot_id), None)
@@ -81,7 +81,7 @@ def _lunch_sentences(run: _EditRun) -> None:
         run.reply += " Lunch will be a packed lunch." if lang == "en" else "お昼はお弁当を持っていく形にしました。"
 
 
-def _after_sunset_sentence(run: _EditRun) -> None:
+def _after_sunset_sentence(run: EditRun) -> None:
     """日の入り後に入る屋内の体験へ注意書きを付ける。"""
     lang = run.lang
     evening = [title(s, run.data, lang) for s in run.result.slots if s.activity_id and s.after_sunset]
@@ -99,7 +99,7 @@ def _after_sunset_sentence(run: _EditRun) -> None:
             )
 
 
-def _offer_restore(run: _EditRun, dismissed_night) -> None:
+def _offer_restore(run: EditRun, dismissed_night) -> None:
     """同意があるとき、先ほど外した体験を夕方に戻せるなら、その案を質問にして reply に足す。"""
     result, data, lang, now, weather = run.result, run.data, run.lang, run.now, run.weather
     for activity in dismissed_night[:2]:
@@ -142,7 +142,7 @@ def _offer_restore(run: _EditRun, dismissed_night) -> None:
         break
 
 
-def _shortfall_note(run: _EditRun) -> None:
+def _shortfall_note(run: EditRun) -> None:
     """頼まれたことの一部が入らなかったとき、足せた数と理由（日の入り後の施設・時間の窓）を reply に足す。"""
     result, data, lang, old = run.result, run.data, run.lang, run.old
     context = PlanContext.build(data, result.plan_state, run.now, run.weather)
@@ -187,7 +187,7 @@ def _shortfall_note(run: _EditRun) -> None:
         )
 
 
-def _free_time_notice(run: _EditRun) -> None:
+def free_time_notice(run: EditRun) -> None:
     """行程が変わって、朝いちばん（出発を動かした直しなら途中も）に新しく 1 時間以上の自由時間の行が入ったら、黙らずに言う。朝いちばんの空きは、出発を遅らせる案も添える（出発は変えない）。"""
     result, shown, lang = run.result, run.shown, run.lang
     if not run.changed:
@@ -218,7 +218,7 @@ def _free_time_notice(run: _EditRun) -> None:
         run.reply += (" " if run.reply and lang == "en" else "") + text
 
 
-def _reply_for_change(run: _EditRun) -> None:
+def _reply_for_change(run: EditRun) -> None:
     """行程が変わったときの reply の続き（変更・お昼・日の入り・入らなかった分）。"""
     _change_summary(run)
     _lunch_sentences(run)
@@ -229,7 +229,7 @@ def _reply_for_change(run: _EditRun) -> None:
         _shortfall_note(run)
 
 
-def _reply_for_refusal(run: _EditRun) -> None:
+def _reply_for_refusal(run: EditRun) -> None:
     """行程が変わらなかったときの reply と、選べる案の質問を作る。result は表示中の行程の写しに差し替える。"""
     shown, data, lang, lunch, options = run.shown, run.data, run.lang, run.lunch, run.options
     run.reply = failure_text(run.failures, shown, data, run.now, run.weather, lang)
@@ -287,14 +287,14 @@ def _reply_for_refusal(run: _EditRun) -> None:
     )
 
 
-def _compose_reply(run: _EditRun) -> None:
+def compose_reply(run: EditRun) -> None:
     """行程が変わったかを決め、時刻の変更の文を土台に、変わった場合・変わらなかった場合の reply を作る。"""
     result, shown, lang = run.result, run.shown, run.lang
     run.time_notes = list(
         dict.fromkeys(run.time_notes)
     )  # 同じ時刻の直しを 2 つの読みで拾っても、同じ文を 2 回言わない（「出発を9:30に、出発を9:30に」）
     run.changed = (
-        _slot_signature(result) != _slot_signature(shown)
+        slot_signature(result) != slot_signature(shown)
         or result.plan_state.conditions != shown.plan_state.conditions
         or (run.stable and result.plan_state.day.evening_until != shown.plan_state.day.evening_until)
     )

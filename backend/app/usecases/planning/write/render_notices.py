@@ -42,7 +42,7 @@ def rule_text(rule: Rule, lang: str = "ja") -> tuple[str, str, str]:
     return what, do, why
 
 
-def _link(ctx: PlanContext, link_id: str | None, lang: str = "ja") -> Link | None:
+def link_for(ctx: PlanContext, link_id: str | None, lang: str = "ja") -> Link | None:
     l = ctx.data.links.get(link_id or "")
     if not l:
         return None
@@ -88,7 +88,7 @@ def notice_of(h: Hit, ctx: PlanContext, act: Activity | None, lang: str = "ja") 
         what=what_text(h, lang) if h.what is not None else what,
         do=do_text(h, lang) if h.do is not None else do,
         why=why_text(h, lang) if h.why is not None else why,
-        link=_link(ctx, link_id, lang),
+        link=link_for(ctx, link_id, lang),
     )
 
 

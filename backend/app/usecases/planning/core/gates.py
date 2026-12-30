@@ -245,7 +245,7 @@ def closed_msg(act: Activity, d: Date) -> tuple | None:
     msgs = []
     for row in hours_rows(act, d):
         rule = row.get("closed_rule")
-        if rule is None or not _closed_by_rule(rule, d):
+        if rule is None or not closed_by_rule(rule, d):
             continue
         m = closed_rule_msg(rule, d)
         if m:
@@ -305,7 +305,7 @@ def _nth_weekday(d: Date) -> int:
     return (d.day - 1) // 7 + 1
 
 
-def _closed_by_rule(rule: dict, d: Date) -> bool:
+def closed_by_rule(rule: dict, d: Date) -> bool:
     """closed_rule（曜日は月曜=0）で、その日が休業日か。"""
     wd = d.weekday()
     hol = is_holiday(d)
@@ -360,7 +360,7 @@ def hours_check(act: Activity, d: Date) -> tuple[bool, bool]:
             continue
         if rule.get("unparsed"):
             unparsed = True
-        if not _closed_by_rule(rule, d):
+        if not closed_by_rule(rule, d):
             open_any = True
     return (not open_any), unparsed
 

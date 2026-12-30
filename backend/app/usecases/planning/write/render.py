@@ -30,11 +30,11 @@ from app.usecases.planning.core.plan_context import (
     tag_label,
 )
 from app.usecases.planning.core.templates import NOTE_WINTER_ROAD, TOZAN_NOTE, T  # noqa: F401
-from app.usecases.planning.write.render_assumptions import _cap
-from app.usecases.planning.write.render_notices import _link, merge_notices, notice_of
+from app.usecases.planning.write.render_assumptions import capitalize_first
+from app.usecases.planning.write.render_notices import link_for, merge_notices, notice_of
 from app.usecases.planning.write.render_notices import rule_text as rule_text
 from app.usecases.planning.write.render_notices import unavailable_reason as unavailable_reason
-from app.usecases.planning.write.render_reason import _liked, duration_label, reason_for
+from app.usecases.planning.write.render_reason import duration_label, liked_interests, reason_for
 
 MAPS_URL = "https://www.google.com/maps/search/?api=1&query={lat},{lon}"
 
@@ -47,7 +47,7 @@ def _tozan(a: Activity, ctx: PlanContext, lang: str = "ja") -> Tozan | None:
     ids = [i for p in ("akita", "yamagata") if p in prefs for i in (f"tozan_{p}",)]
     ids += ["tozan_akita_eshinsei"] if "akita" in prefs else []
     ids += ["yamap"]
-    return Tozan(required=True, links=[l for i in ids if (l := _link(ctx, i, lang))], note=t("note.tozan", lang))
+    return Tozan(required=True, links=[l for i in ids if (l := link_for(ctx, i, lang))], note=t("note.tozan", lang))
 
 
 def source_links(a: Activity, lang: str = "ja") -> list[Link]:
@@ -94,7 +94,7 @@ def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list
     bounds = ctx.bounds
     slots: list[Slot] = []
     # 「◯◯のほかに…」と言えるのは、◯◯の体験が行程に入っているときだけ（安全の規則などで外れたのに前提にしない）
-    liked_tags = _liked(ctx)
+    liked_tags = liked_interests(ctx)
     has_liked = any(
         x.act and (x.act.primary_tag in liked_tags or x.act.secondary_tag in liked_tags)
         for x in (plan.items if plan is not None else ())
@@ -220,7 +220,7 @@ def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list
                 travel_estimated=it.travel_est,
                 title=a.name(lang),
                 duration_label=duration_label(a, lang),
-                interest_label=_cap(tag_label(ctx.data, a.primary_tag, lang)),
+                interest_label=capitalize_first(tag_label(ctx.data, a.primary_tag, lang)),
                 experience=ctx.data.experience_lines.get(a.id, {}).get(lang),
                 value_tags=dict(ctx.data.value_tags[a.id]) if a.id in ctx.data.value_tags else None,
                 reason=reason,

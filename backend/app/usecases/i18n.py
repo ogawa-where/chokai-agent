@@ -35,7 +35,7 @@ def _rule(
     return out
 
 
-_RULES: dict[str, dict[str, str]] = {
+MESSAGES: dict[str, dict[str, str]] = {
     "intake.topic": {"ja": "{topic}ですね。", "en": "{topic}, then."},
     "intake.rain_concern": {"ja": "雨が心配なんですね", "en": "You are worried about rain"},
     "intake.ask.effort": {"ja": "どのくらい歩きますか？", "en": "How much walking suits you?"},
@@ -692,7 +692,7 @@ T: dict[str, dict[str, str]] = {
     "follow.onsen": {"ja": "温泉", "en": "an onsen"},
     "follow.snow": {"ja": "雪あそび", "en": "snow play"},
     "follow.drive_cycle": {"ja": "ドライブ", "en": "a drive"},
-    **_RULES,
+    **MESSAGES,
     **_kv(
         {
             # 区切り（文をつなぐ記号）

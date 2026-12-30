@@ -12,21 +12,21 @@ from app.usecases.answer_check.assertions import (
     hedge_english,
     hedge_sentence,
 )
-from app.usecases.answer_check.common import _NUM_TOKEN, _phone_norm, split_sentences, tidy
+from app.usecases.answer_check.common import NUM_TOKEN, phone_norm, split_sentences, tidy
 from app.usecases.answer_check.facts import drop_relation_phrase
 from app.usecases.answer_check.scope import (
-    _EMERGENCY,
-    _OOS_DECL,
-    _POINTER,
+    CONTACT_POINTER,
+    EMERGENCY_WORDS,
+    OOS_DECL,
     OOS_POINTER,
     REGION_EMERGENCY_POINTER,
     VOLCANO_SHISHIGAHANA_NOTE,
-    _other_pref,
-    _strip_region_parens,
     oos_declaration,
+    other_pref,
     out_of_scope_terms,
     region_violations,
     scoped_phones,
+    strip_region_parens,
 )
 from app.usecases.answer_check.turn_types import TurnCheck, TurnSources, TurnViolation
 from app.usecases.text import nfkc
@@ -44,14 +44,14 @@ class _Repair:
         self.unresolved: list[TurnViolation] = []
         self.hedged = "確認ください" in text
         self.oos_terms = out_of_scope_terms(sources.user_text, sources, name_groups)
-        self.declared = bool(_OOS_DECL.search(nfkc(text)))
+        self.declared = bool(OOS_DECL.search(nfkc(text)))
         self.out: list[str] = []
         self.lost_pointer = False
         self.pointer_added = False
         self.need_decl = False  # 定型の宣言を答えの頭に置く（途中に差し込むと前後の文がつながらない）
         self.prev_gone = False  # 直前の文を落とした／置き換えた（次の文の頭の「そのため、」がつながらなくなる）
         self.scoped = (
-            scoped_phones(sources.tool_texts, _other_pref(sources.region.prefecture))
+            scoped_phones(sources.tool_texts, other_pref(sources.region.prefecture))
             if sources.region is not None
             else frozenset()
         )
@@ -80,8 +80,8 @@ class _Repair:
             out.append(s)
             self.prev_gone = False
             return
-        if kinds & {"count", "name", "period"} or ("out_of_scope" in kinds and not _OOS_DECL.search(nfkc(s))):
-            if "out_of_scope" in kinds and _POINTER.search(s):
+        if kinds & {"count", "name", "period"} or ("out_of_scope" in kinds and not OOS_DECL.search(nfkc(s))):
+            if "out_of_scope" in kinds and CONTACT_POINTER.search(s):
                 self.lost_pointer = True
             self._keep_paragraph_break(s)
             return  # 文ごと落とす
@@ -107,8 +107,8 @@ class _Repair:
         drop = False
         for v in vs:
             if v.kind == "phone":
-                stripped = re.sub(r"[（(][^）)]*" + re.escape(v.span) + r"[^）)]*[）)]", "", _phone_norm(new))
-                if stripped != _phone_norm(new):
+                stripped = re.sub(r"[（(][^）)]*" + re.escape(v.span) + r"[^）)]*[）)]", "", phone_norm(new))
+                if stripped != phone_norm(new):
                     new = stripped
                 else:
                     drop = True
@@ -136,10 +136,12 @@ class _Repair:
         if "region" in kinds and sources.region is not None:
             # 別の県の連絡先: 括弧の補足なら括弧ごと外す。文の中心なら、緊急の話は定型の1文に、それ以外は落とす
             spans = [v.span for v in vs if v.kind == "region"]
-            stripped = _strip_region_parens(new, spans)
+            stripped = strip_region_parens(new, spans)
             if not region_violations(stripped, sources.region, self.scoped):
                 new = stripped
-            elif (_EMERGENCY.search(nfkc(s)) or _EMERGENCY.search(nfkc(sources.user_text))) and not self.pointer_added:
+            elif (
+                EMERGENCY_WORDS.search(nfkc(s)) or EMERGENCY_WORDS.search(nfkc(sources.user_text))
+            ) and not self.pointer_added:
                 new = REGION_EMERGENCY_POINTER + ("\n" if s.endswith("\n") else "")
                 self.pointer_added = True
             else:
@@ -174,12 +176,12 @@ class _Repair:
             self.oos_terms and not self.declared and any(v.kind == "out_of_scope" for v in self.check.violations)
         ):
             rest = tidy(fixed_text)
-            if not self.need_decl or not _OOS_DECL.search(nfkc(rest)):
+            if not self.need_decl or not OOS_DECL.search(nfkc(rest)):
                 sep = "\n\n" if "\n" in rest else "\n"
                 fixed_text = oos_declaration(self.oos_terms) + (sep + rest if rest else "")
             else:
                 fixed_text = rest
-        if self.lost_pointer and not _POINTER.search(fixed_text):
+        if self.lost_pointer and not CONTACT_POINTER.search(fixed_text):
             fixed_text = _insert_after_declaration(fixed_text, OOS_POINTER)
         return fixed_text
 
@@ -218,7 +220,7 @@ def _strip_connective(sentence: str) -> str:
 def _insert_after_declaration(text: str, sentence: str) -> str:
     """対象外の宣言の文のあとに1文を入れる（宣言が無ければ先頭の文のあと）。"""
     sents = split_sentences(text)
-    at = next((i for i, s in enumerate(sents) if _OOS_DECL.search(nfkc(s))), 0)
+    at = next((i for i, s in enumerate(sents) if OOS_DECL.search(nfkc(s))), 0)
     sents.insert(at + 1, sentence)
     return "".join(sents)
 
@@ -249,9 +251,9 @@ def rewrite_keeps_grounded(
     """LLM の書き直しが、元の本文の根拠のある数字・名前（違反の文のものを除く）を残しているか。"""
     bad = {v.sentence for v in check.violations if v.kind in UNGROUNDED_KINDS}
     kept = nfkc("".join(s for i, s in enumerate(split_sentences(original)) if i not in bad)).replace(",", "")
-    src = _phone_norm(sources.tools + "\n" + sources.user_text).replace(",", "")
-    new = _phone_norm(rewritten).replace(",", "")
-    for tok in set(_NUM_TOKEN.findall(_phone_norm(kept))):
+    src = phone_norm(sources.tools + "\n" + sources.user_text).replace(",", "")
+    new = phone_norm(rewritten).replace(",", "")
+    for tok in set(NUM_TOKEN.findall(phone_norm(kept))):
         if len(tok) >= 2 and tok in src and tok not in new:
             return False
     names_src = nfkc(sources.tools + "\n" + sources.user_text + "\n" + sources.history_text)

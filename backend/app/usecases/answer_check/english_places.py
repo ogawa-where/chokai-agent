@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from app.usecases.answer_check.common import _CITATION_HINT
+from app.usecases.answer_check.common import CITATION_HINT
 from app.usecases.answer_check.turn_types import TurnSources
 from app.usecases.lang import EN, english_names, text_language
 
@@ -197,7 +197,7 @@ def fix_english_place_names(text: str, vocabulary: frozenset[str]) -> str:
         line_start = text.rfind("\n", 0, m.start()) + 1
         line_end = text.find("\n", m.end())
         line = text[line_start : line_end if line_end >= 0 else len(text)]
-        if _CITATION_HINT.search(line) or re.search(r"https?://", inner):
+        if CITATION_HINT.search(line) or re.search(r"https?://", inner):
             return m.group(0)  # 出典の見出しの括弧・URL はそのまま
         if unknown_place_words(inner, vocabulary):
             return ""

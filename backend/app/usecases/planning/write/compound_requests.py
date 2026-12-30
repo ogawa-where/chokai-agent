@@ -45,7 +45,7 @@ def dropped_requests(
     text: str, before: PlanPayload, after: PlanPayload, data, lang: str = "ja", turn=None
 ) -> list[str]:
     """読めたのに結果に反映されていない頼みの節を返す。節が 1 つなら空。"""
-    from app.usecases.planning.read.edit_request import _lunch_phrase_ops, ops_from_text
+    from app.usecases.planning.read.edit_request import lunch_phrase_ops, ops_from_text
 
     parts = pieces(text)
     if len(parts) < 2 or is_question(text) or before.status != "ok" or after.status != "ok":
@@ -68,7 +68,7 @@ def dropped_requests(
             ):
                 lost.append(part)
             continue
-        lunch_ops = _lunch_phrase_ops(folded, before, data)
+        lunch_ops = lunch_phrase_ops(folded, before, data)
         if lunch_ops:
             if _lunch_sig(before) == _lunch_sig(after) and not re.search(r"昼|ランチ|弁当|lunch", note, re.I):
                 if not (

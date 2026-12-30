@@ -63,7 +63,7 @@ def test_real_probes_and_cache(day, key, expected):
     st = initial(day)
     weather = rain(day) if day == DAY else fair(day)
     original = st.model_copy(deep=True)
-    voi._CACHE.clear()
+    voi.RESULT_CACHE.clear()
     assert voi.matters(st, key, NOW, weather, D) == expected
     assert voi.matters(st, key, NOW, weather, D) == expected
     assert st == original
@@ -282,7 +282,7 @@ def test_cache_avoids_assembly_and_feasibility_variant(monkeypatch):
         return original(*args)
 
     monkeypatch.setattr(voi.verify, "assemble_day", assemble)
-    voi._CACHE.clear()
+    voi.RESULT_CACHE.clear()
     expected = voi.matters(st, "has_car", NOW, weather, D)
     count = len(calls)
     assert 2 <= count <= voi.VOI_MAX_CALLS

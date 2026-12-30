@@ -1143,12 +1143,12 @@ async def plan_day(
         "area_hint": area_hint,
         "values": values or [],
     }
-    raw = {k: _plain(v) for k, v in raw.items()}
+    raw = {k: to_plain_data(v) for k, v in raw.items()}
     # 直しの引数は補助（発話の読み取りが先）。形が崩れていても plan_day 全体は落とさない
     try:
         from app.usecases.planning.core.turn_args import EditArg
 
-        raw["edit"] = EditArg.model_validate(_plain(edit)).model_dump() if edit else None
+        raw["edit"] = EditArg.model_validate(to_plain_data(edit)).model_dump() if edit else None
     except Exception:  # noqa: BLE001
         logger.info("plan_day: 形の崩れた edit を捨てた %r", edit)
         raw["edit"] = None
@@ -1192,13 +1192,13 @@ def ensure_plan_turn(ctx: ToolContext) -> PlanTurn:
     return ctx.plan_turn
 
 
-def _plain(v: Any) -> Any:
+def to_plain_data(v: Any) -> Any:
     if isinstance(v, BaseModel):
         return v.model_dump()
     if isinstance(v, list):
-        return [_plain(x) for x in v]
+        return [to_plain_data(x) for x in v]
     if isinstance(v, dict):
-        return {k: _plain(x) for k, x in v.items()}
+        return {k: to_plain_data(x) for k, x in v.items()}
     return v
 
 

@@ -5,7 +5,7 @@ import re
 from app.usecases.text import reply_key
 
 
-def _plain(old):
+def strip_plan_marks(old):
     return re.sub(
         r"（プランを表示しました。[^）]*）|\(Plan displayed\.[^)]*\)|［前のプラン：[^］]*］|\[Previous plan:[^\]]*\]",
         "",
@@ -16,9 +16,9 @@ def _plain(old):
 def distinct_plan_reply(text, history, lang="ja", *, changed=False):
     # 履歴のプランの返事は印＋最初の1文（history_message）なので、印を除いて「同じか、最初の文が同じ」を見る
     key = reply_key(text or "")
-    first = reply_key(_sentences(text)[0]) if text and _sentences(text) else ""
+    first = reply_key(sentences(text)[0]) if text and sentences(text) else ""
     if text and any(
-        (k := reply_key(_plain(old))) and (key == k or (len(first) >= 8 and first == k) or key in k)
+        (k := reply_key(strip_plan_marks(old))) and (key == k or (len(first) >= 8 and first == k) or key in k)
         for old in history[-3:]
     ):
         if changed:
@@ -137,7 +137,7 @@ def omit_repeated_pending_question(text, payload, previous, lang="ja"):
     return rest
 
 
-def _sentences(text):
+def sentences(text):
     return [s.strip() for s in re.split(r"(?<=[。！？!?])|(?<=\.)(?=\s)|\n+", text or "") if s.strip()]
 
 
@@ -151,8 +151,8 @@ def repeats_recent(text, history, *, last=3, threshold=0.5):
     recent = [h for h in history[-last:] if h]
     if text and any(reply_key(text) == reply_key(h) for h in recent):
         return True  # 短い返事（「ええ。」）でも、まるごと同じなら繰り返し
-    keys = {reply_key(s) for h in recent for s in _sentences(h) if len(reply_key(s)) >= 6}
-    if any(reply_key(s) in keys for s in _sentences(text) if len(reply_key(s)) >= 6):
+    keys = {reply_key(s) for h in recent for s in sentences(h) if len(reply_key(s)) >= 6}
+    if any(reply_key(s) in keys for s in sentences(text) if len(reply_key(s)) >= 6):
         return True
     mine = _grams(text)
     return any(mine and (g := _grams(h)) and len(mine & g) / len(mine | g) >= threshold for h in recent)
@@ -160,7 +160,7 @@ def repeats_recent(text, history, *, last=3, threshold=0.5):
 
 def drop_recent_sentences(text, history, *, last=3):
     """直近の返事にすでにある文（6字以上）を落とす。全部落ちたら空文字。"""
-    keys = {reply_key(s) for h in history[-last:] if h for s in _sentences(h) if len(reply_key(s)) >= 6}
+    keys = {reply_key(s) for h in history[-last:] if h for s in sentences(h) if len(reply_key(s)) >= 6}
     return "".join(
         s
         for s in re.split(r"(?<=[。！？!?])|(?<=\.)(?=\s)", text or "")
@@ -296,7 +296,7 @@ def drop_consecutive_repeats(text, previous, *, keep_safety=True):
     出典の行・安全に関わる文は残す。全部落ちたら空文字（呼び出し側が決める）。"""
     if not text or not previous or "【注意】" in text:
         return text
-    keys = {reply_key(s) for s in _sentences(previous) if len(reply_key(s)) >= 8}
+    keys = {reply_key(s) for s in sentences(previous) if len(reply_key(s)) >= 8}
     if not keys:
         return text
     out = []
@@ -332,7 +332,7 @@ def drop_scope_intake(text, lang="ja"):
         r"|what (?:kind of|sort of) (?:plan|request)|do you mean[^.!?]*chokai|宿泊|何泊|どこへ(?:の)?旅行|どこへの旅行|別の地域|\bovernight\b|how many nights|where.*(?:trip|travel)|another (?:area|region)",
         re.I,
     )
-    kept = [s for s in _sentences(text) if not forbidden.search(s)]
+    kept = [s for s in sentences(text) if not forbidden.search(s)]
     return (" " if lang == "en" else "").join(kept).strip() or (
         "What would you like to do in Chokai Quasi-National Park?"
         if lang == "en"
@@ -352,7 +352,7 @@ def drop_pending_prompt(text, payload, lang="ja"):
         "visit_date": r"日付|何日|いつ|\b(?:date|which day|when)\b",
         "start_time": r"時刻|何時|\b(?:time|start|leave)\b",
     }.get(q.key)
-    tail = _sentences(q.text)[-1] if _sentences(q.text) else ""
+    tail = sentences(q.text)[-1] if sentences(q.text) else ""
     # 問いかけ・頼みの文だけ（「雪解けの時期（when）が見頃」のような事実の文は残す）。
     ask = r"教え|選ん|決め|知らせ|[？?]|\b(?:tell me|let me know|choose|pick|give me|could you|would you)\b"
     parts = re.split(r"(?<=[。！？!?])|(?<=\.)(?=\s)|(?<=\n\n)", text)

@@ -1,4 +1,4 @@
-"""1 回の編集の状態（_EditRun）と、段が共有する記録・解決・場所の近さの補助。"""
+"""1 回の編集の状態（EditRun）と、段が共有する記録・解決・場所の近さの補助。"""
 
 from __future__ import annotations
 
@@ -45,7 +45,7 @@ def near_sea(activity, data) -> bool:
     )
 
 
-def _record(turn, shown, result, reply, changed, ops, read_ops, valid_ops, failures=()):
+def record_simple_edit(turn, shown, result, reply, changed, ops, read_ops, valid_ops, failures=()):
     """単純な直し（お昼を外す など）の記録を、通常の直しと同じ形で残す。"""
     failures = list(failures)
     record = PlanEditResult(
@@ -67,22 +67,22 @@ def _record(turn, shown, result, reply, changed, ops, read_ops, valid_ops, failu
     return result
 
 
-_TAG_KINDS = ("mountain", "wetland_forest", "water", "faith_history", "food", "onsen", "snow", "drive_cycle")
+TAG_KINDS = ("mountain", "wetland_forest", "water", "faith_history", "food", "onsen", "snow", "drive_cycle")
 
 
-_FACILITY_KINDS = ("sea", "waterfall", "other", "indoor", "scenic", "short_walk", "water_break", "shorter")
+FACILITY_KINDS = ("sea", "waterfall", "other", "indoor", "scenic", "short_walk", "water_break", "shorter")
 
 
-_TIME_OPS = ("set_start", "set_end", "extend_evening")
+TIME_OPS = ("set_start", "set_end", "extend_evening")
 
 
 @dataclass
-class _EditRun:
+class EditRun:
     """edit_plan 1 回分の作業状態。段の関数（_STAGES）が順に読み書きする。
     st・included・result・reply・options は段をまたいで作り直されるので、必ず run の属性として読む。
     included は st.day.include と同じ dict を指すことがある（コピーせず共有する）。"""
 
-    # --- 入力（_start_run で決まり、以後は読むだけ。ops・st は _start_run のあとも段が書き換える）---
+    # --- 入力（start_run で決まり、以後は読むだけ。ops・st は start_run のあとも段が書き換える）---
     turn: PlanTurn
     settings: Settings | None
     text: str
@@ -98,42 +98,42 @@ class _EditRun:
     scoped_replace: bool
     consent: bool  # 延長への同意（文・直前の返答・操作から）
     # --- 作業状態（段が順に書く。書く段は各フィールドの右に）---
-    st: Any  # PlanState。_start_run で作り、_apply_ops・_commit_spec が作り直す。day.edit_protected が Optional で、型を付けると None の検査が要る
-    included: dict[str, Any]  # 残す体験の表。_start_run で作り、_apply_ops が書き換える
-    result: Any  # PlanPayload。_first_build まで shown の写し。以後、段が差し替える。question・return_leg などが Optional で、型を付けると検査が要る
-    baseline: PlanPayload  # _make_baseline まで shown（外す体験を除いた行程は、そこで作る）
-    ctx: Any = None  # _read_context（edit_context の結果）
-    specs: list[tuple[PlanEditOp, EditSpec]] = field(default_factory=list)  # _apply_ops
-    valid: list[PlanEditOp] = field(default_factory=list)  # _apply_ops
-    failures: list[dict[str, Any]] = field(default_factory=list)  # _apply_ops 以降
-    time_notes: list[str] = field(default_factory=list)  # _apply_ops
-    already_notes: list[str] = field(default_factory=list)  # _apply_ops
-    requested_removals: set[str] = field(default_factory=set)  # _first_build
-    time_removals: set[str] = field(default_factory=set)  # _fit_time_change
+    st: Any  # PlanState。start_run で作り、apply_ops・_commit_spec が作り直す。day.edit_protected が Optional で、型を付けると None の検査が要る
+    included: dict[str, Any]  # 残す体験の表。start_run で作り、apply_ops が書き換える
+    result: Any  # PlanPayload。first_build まで shown の写し。以後、段が差し替える。question・return_leg などが Optional で、型を付けると検査が要る
+    baseline: PlanPayload  # make_baseline まで shown（外す体験を除いた行程は、そこで作る）
+    ctx: Any = None  # read_context（edit_context の結果）
+    specs: list[tuple[PlanEditOp, EditSpec]] = field(default_factory=list)  # apply_ops
+    valid: list[PlanEditOp] = field(default_factory=list)  # apply_ops
+    failures: list[dict[str, Any]] = field(default_factory=list)  # apply_ops 以降
+    time_notes: list[str] = field(default_factory=list)  # apply_ops
+    already_notes: list[str] = field(default_factory=list)  # apply_ops
+    requested_removals: set[str] = field(default_factory=set)  # first_build
+    time_removals: set[str] = field(default_factory=set)  # fit_time_change
     kind_excluded: set[str] = field(
         default_factory=set
-    )  # _first_build（種類で外したときの、同じ種類の別の体験。この編集の組み直しだけで除く）
-    stable: bool = False  # _first_build
-    lunch_requested: bool = False  # _decide_flags
-    scenic_lunch: bool = False  # _decide_flags
-    wants_more: bool = False  # _decide_flags
-    options: list[Any] = field(default_factory=list)  # _lunch_options 以降
+    )  # first_build（種類で外したときの、同じ種類の別の体験。この編集の組み直しだけで除く）
+    stable: bool = False  # first_build
+    lunch_requested: bool = False  # decide_flags
+    scenic_lunch: bool = False  # decide_flags
+    wants_more: bool = False  # decide_flags
+    options: list[Any] = field(default_factory=list)  # lunch_options 以降
     refusal_text: str = ""
     guarded: EditOutcome | None = None  # _guard_result
-    changed: bool = False  # _compose_reply（_offer_proposal が書き換えることがある）
-    reply: str = ""  # _compose_reply 以降
-    pristine: bool = False  # _start_run（文の条件が状態を何も変えなかった）
-    lead: str = ""  # _absent_kind_note（外す対象がもう無い、の文。ほかの操作の返答の前に付ける）
+    changed: bool = False  # compose_reply（offer_proposal が書き換えることがある）
+    reply: str = ""  # compose_reply 以降
+    pristine: bool = False  # start_run（文の条件が状態を何も変えなかった）
+    lead: str = ""  # absent_kind_note（外す対象がもう無い、の文。ほかの操作の返答の前に付ける）
     absent_kinds: set[str] = field(
         default_factory=set
-    )  # _absent_kind_note（もう入っていない種類・名前を外す操作。_apply_op は何もしない）
+    )  # absent_kind_note（もう入っていない種類・名前を外す操作。_apply_op は何もしない）
     recent: list[str] = field(default_factory=list)  # _propose_addition
-    lunch_failure: str | None = None  # _lunch_failure_reply
-    time_ack: str | None = None  # _time_ack_reply
+    lunch_failure: str | None = None  # lunch_failure_reply
+    time_ack: str | None = None  # time_ack_reply
 
 
 @dataclass
-class _Proposal:
+class Proposal:
     """足す（短くして足す）案の探索で見つかった 1 件。"""
 
     label: str
@@ -145,7 +145,7 @@ class _Proposal:
     used_tags: list[str] = field(default_factory=list)
 
 
-def _start_run(ops, turn, settings, user_text) -> _EditRun:
+def start_run(ops, turn, settings, user_text) -> EditRun:
     """表示中の行程・計画データ・文から読み直した操作・文の条件を反映した状態を用意する。"""
     from app.catalog.activity_store import get_planning_data
 
@@ -194,7 +194,7 @@ def _start_run(ops, turn, settings, user_text) -> _EditRun:
         or any(o.op in ("extend_evening", "set_end") for o in ops)
     )
     pristine = st == turn.current_state()
-    return _EditRun(
+    return EditRun(
         turn=turn,
         settings=settings,
         text=text,
@@ -219,12 +219,14 @@ def _start_run(ops, turn, settings, user_text) -> _EditRun:
     )
 
 
-def _unchanged_record(run: _EditRun, note: str) -> PlanPayload:
+def unchanged_record(run: EditRun, note: str) -> PlanPayload:
     """表示中の行程のまま、理由の一文だけを記録して返す。"""
-    return _record(run.turn, run.shown, run.shown.model_copy(deep=True), note, False, run.ops, run.read_ops, [])
+    return record_simple_edit(
+        run.turn, run.shown, run.shown.model_copy(deep=True), note, False, run.ops, run.read_ops, []
+    )
 
 
-def _resolve(run: _EditRun, value, allow_kind=False):
+def resolve_target(run: EditRun, value, allow_kind=False):
     """操作の対象（ID・番号・名前・種類・「そこ」）を、今の行程の体験 ID へ読む。読めなければ None。"""
     data, old = run.data, run.old
     if not value:
@@ -248,7 +250,7 @@ def _resolve(run: _EditRun, value, allow_kind=False):
     )
 
 
-def _slot_signature(plan: PlanPayload) -> list:
+def slot_signature(plan: PlanPayload) -> list:
     """行程が変わったかを比べるための、枠ごとの（体験・時刻・お昼）の並び。"""
     return [(s.activity_id, s.start, s.end, (s.lunch.spot_id, s.lunch.packed) if s.lunch else None) for s in plan.slots]
 

@@ -12,7 +12,7 @@ from app.catalog.knowledge_store import load_aliases
 from app.core.settings import Settings
 from app.usecases.lang import EN, language_block
 from app.usecases.placeless import (
-    _PLAN_REQUEST,
+    PLAN_REQUEST_HINT,
 )
 from app.usecases.planning.core.dates import JST, weekday_ja
 
@@ -77,7 +77,7 @@ _H_PLAN_CUE = re.compile(r"\b(?:plan|itinerary|trip|course)\b", re.I)
 def h_shape_head(user_text: str) -> str | None:
     """単一施設の諸元と描写を聞くH型だけ事前 grep する。"""
     if (
-        _PLAN_REQUEST.search(user_text)
+        PLAN_REQUEST_HINT.search(user_text)
         or _H_PLAN_CUE.search(user_text)
         or not _FACILITY_DETAIL_CUE.search(user_text)
         or not _H_DESCRIPTIVE_CUE.search(user_text)

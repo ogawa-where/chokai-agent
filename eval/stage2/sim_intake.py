@@ -463,7 +463,7 @@ def job(args):
     person, flow = args
     original = voi.VOI_MODE, voi.VOI_MIN_CHANGED
     try:
-        voi._CACHE.clear()
+        voi.RESULT_CACHE.clear()
         st = PlanState(
             intake=True,
             asked=["voi", "agentq"] if flow == "B41" else ["voi"] if flow == "B40" else [],
@@ -553,7 +553,7 @@ def job(args):
         )
     finally:
         voi.VOI_MODE, voi.VOI_MIN_CHANGED = original
-        voi._CACHE.clear()
+        voi.RESULT_CACHE.clear()
 
 
 def summarize(rows):
