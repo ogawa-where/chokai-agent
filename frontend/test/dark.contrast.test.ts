@@ -14,11 +14,7 @@ function channel(v: number): number {
 
 function luminance(hex: string): number {
   const n = parseInt(/^#([0-9a-f]{6})$/i.exec(hex.trim())![1]!, 16);
-  return (
-    0.2126 * channel((n >> 16) & 0xff) +
-    0.7152 * channel((n >> 8) & 0xff) +
-    0.0722 * channel(n & 0xff)
-  );
+  return 0.2126 * channel((n >> 16) & 0xff) + 0.7152 * channel((n >> 8) & 0xff) + 0.0722 * channel(n & 0xff);
 }
 
 function contrast(a: string, b: string): number {
@@ -35,8 +31,7 @@ function darkTokens(source = DARK_CSS): Record<string, string> {
       : /\.dark\s*\{([\s\S]*?)\n\}/.exec(css);
   if (!block) throw new Error("dark.css に :root が見つからない");
   const out: Record<string, string> = {};
-  for (const m of block[1]!.matchAll(/(--[\w-]+)\s*:\s*(#[0-9a-f]{6}|var\(--[\w-]+\))\s*;/gi))
-    out[m[1]!] = m[2]!;
+  for (const m of block[1]!.matchAll(/(--[\w-]+)\s*:\s*(#[0-9a-f]{6}|var\(--[\w-]+\))\s*;/gi)) out[m[1]!] = m[2]!;
   // 参照先の色も解決し、部品用トークンのコントラストを検証する。
   for (const key of Object.keys(out)) {
     const ref = /^var\((--[\w-]+)\)$/.exec(out[key]!);
@@ -128,7 +123,7 @@ describe.each([DARK_CSS, path.join(SRC, "styles/theme.css")])("暗い配色 %s",
 it("ダークテーマのトークンが両ファイルで一致する", () => {
   const tokens = (source: string, pattern: RegExp) => {
     const block = pattern.exec(readFileSync(source, "utf8"))![1]!;
-    return Object.fromEntries([...block.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map(m => [m[1], m[2]!.trim()]));
+    return Object.fromEntries([...block.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2]!.trim()]));
   };
   const os = tokens(DARK_CSS, /:root\s*\{([\s\S]*?)\n {2}\}/);
   const manual = tokens(path.join(SRC, "styles/theme.css"), /\.dark\s*\{([\s\S]*?)\n\}/);

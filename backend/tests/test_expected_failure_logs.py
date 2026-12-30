@@ -1,4 +1,5 @@
 """想定内の失敗（LLM 不達・題の生成の失敗・DB 停止でのセッション取得）は 1 行だけ、想定外はスタックトレースつきでログに残す。"""
+
 from __future__ import annotations
 
 import logging
@@ -33,7 +34,9 @@ def test_describe_failure_has_type_names_only():
 @pytest.mark.asyncio
 async def test_llm_unreachable_logs_one_line_without_traceback(store, caplog):
     with caplog.at_level(logging.DEBUG):
-        events = await collect(messages=[{"role": "user", "content": SECRET}], llm=DeadModel(script=[{"content": "x"}]), store=store)
+        events = await collect(
+            messages=[{"role": "user", "content": SECRET}], llm=DeadModel(script=[{"content": "x"}]), store=store
+        )
     assert [e["event"] for e in events] == ["error"]
     (rec,) = _records(caplog, "チャットターンが失敗した")
     assert rec.exc_info is None and rec.levelno == logging.WARNING
@@ -55,6 +58,7 @@ async def test_unexpected_turn_failure_keeps_the_traceback(store, caplog):
 
 def _title_conv(repos):
     import asyncio
+
     user, _ = asyncio.run(accounts.register(repos, "はるか", "ja", __import__("datetime").datetime(2026, 11, 1)))
     conv = asyncio.run(repos.create_conversation(user.id, "仮"))
     asyncio.run(repos.add_message(conv.id, "user", "丸池様について教えてください", {}))
@@ -112,7 +116,10 @@ def test_unreachable_is_narrow():
 
     req = httpx.Request("POST", "http://llm/v1")
     assert looks_unreachable(openai.APIConnectionError(request=req))
-    assert looks_unreachable(openai.APITimeoutError(request=req)) and error_code(openai.APITimeoutError(request=req)) == "llm_timeout"
+    assert (
+        looks_unreachable(openai.APITimeoutError(request=req))
+        and error_code(openai.APITimeoutError(request=req)) == "llm_timeout"
+    )
     wrapped = openai.APIConnectionError(request=req)
     wrapped.__cause__ = httpx.ConnectError("refused")
     assert looks_unreachable(wrapped) and error_code(wrapped) == "llm_unreachable"
@@ -123,8 +130,10 @@ def test_unreachable_is_narrow():
     assert not looks_unreachable(later)
 
 
-@pytest.mark.parametrize("error_name, level", [("AuthenticationError", logging.ERROR), ("NotFoundError", logging.ERROR),
-                                                ("RateLimitError", logging.WARNING)])
+@pytest.mark.parametrize(
+    "error_name, level",
+    [("AuthenticationError", logging.ERROR), ("NotFoundError", logging.ERROR), ("RateLimitError", logging.WARNING)],
+)
 def test_title_llm_config_errors_log_at_error_without_traceback(error_name, level, monkeypatch, caplog):
     import asyncio
 

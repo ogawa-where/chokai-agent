@@ -2,6 +2,7 @@
 
 依存の終点（app.* を import しない）。プランの payload は保存した JSON（PlanPayload の dump）をそのまま返す。
 """
+
 from __future__ import annotations
 
 from datetime import datetime

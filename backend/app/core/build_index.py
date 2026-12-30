@@ -6,6 +6,7 @@ CPU では約20分かかる再構築が、GPU では数分で終わる（ナレ�
 
     EMBED_DEVICE=cuda python -m app.core.build_index [--force]
 """
+
 from __future__ import annotations
 
 import argparse

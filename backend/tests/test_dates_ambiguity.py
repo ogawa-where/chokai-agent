@@ -1,4 +1,5 @@
 """曜日の曖昧さは利用者に確かめ、推測しない"""
+
 from datetime import date, datetime, timedelta
 
 import pytest
@@ -35,8 +36,13 @@ def test_weekday_matrix(today_wd, target_wd, prefix, lang):
     direct = today if prefix == "this" and target_wd == today_wd else coming
     assert parse_date_text(text, today) == (None if ambiguous else direct)
     original = PlanState()
-    payload = plan(original, datetime.combine(today, datetime.min.time(), JST), None,
-                   PlanAction(kind="set_condition", key="visit_date", value=text), lang=lang)
+    payload = plan(
+        original,
+        datetime.combine(today, datetime.min.time(), JST),
+        None,
+        PlanAction(kind="set_condition", key="visit_date", value=text),
+        lang=lang,
+    )
     assert original == PlanState()  # plan remains pure
     if ambiguous:
         assert payload.status == "need_date"
@@ -48,10 +54,13 @@ def test_weekday_matrix(today_wd, target_wd, prefix, lang):
         assert payload.plan_state.conditions.visit_date.value == direct
 
 
-@pytest.mark.parametrize("lang,text,question", [
-    ("en", "next Saturday", "Do you mean Sat, Oct 31 or Sat, Nov 7?"),
-    ("ja", "次の土曜", "10月31日（土）と11月7日（土）のどちらですか？"),
-])
+@pytest.mark.parametrize(
+    "lang,text,question",
+    [
+        ("en", "next Saturday", "Do you mean Sat, Oct 31 or Sat, Nov 7?"),
+        ("ja", "次の土曜", "10月31日（土）と11月7日（土）のどちらですか？"),
+    ],
+)
 def test_existing_plan_change_and_confirmation(lang, text, question):
     today = date(2026, 10, 26)
     now = datetime(2026, 10, 26, 10, tzinfo=JST)
@@ -61,16 +70,16 @@ def test_existing_plan_change_and_confirmation(lang, text, question):
     st.conditions.visit_date.status = "confirmed"
     st.pinned = {"morning": "old-pin"}
     before = st.model_copy(deep=True)
-    applied = apply_args(PlanDayArgs(date_text="2026-11-07"), st, text, today, data,
-                         shown_status="ok", lang=lang)
+    applied = apply_args(PlanDayArgs(date_text="2026-11-07"), st, text, today, data, shown_status="ok", lang=lang)
     assert resolve_date("2026-11-07", text, today) is None
     payload = plan(applied.state, now, None, data=data, lang=lang)
     assert payload.status == "need_date"
     assert payload.notes == [question]
     assert payload.plan_state.pinned == st.pinned
     assert st == before
-    confirmed = plan(payload.plan_state, now, None,
-                     PlanAction(kind="chip", chip_id=payload.date_chips[0].id), data=data, lang=lang)
+    confirmed = plan(
+        payload.plan_state, now, None, PlanAction(kind="chip", chip_id=payload.date_chips[0].id), data=data, lang=lang
+    )
     assert confirmed.date == date(2026, 10, 31)
     assert confirmed.status == "ok"
     assert confirmed.plan_state.pinned == {}
@@ -92,9 +101,14 @@ def test_chat_path_keeps_two_choices_and_one_line(intake, with_args):
     st.conditions.visit_date.value = date(2026, 10, 28)
     st.conditions.visit_date.status = "confirmed"
     shown = plan(st, now, fair(date(2026, 10, 28)), lang="en")
-    turn = PlanTurn(plan_state=shown.plan_state, plan_payload=shown,
-                    user_text="Actually, let's make it next Saturday", now=now,
-                    weather=fair(date(2026, 10, 31)), lang="en")
+    turn = PlanTurn(
+        plan_state=shown.plan_state,
+        plan_payload=shown,
+        user_text="Actually, let's make it next Saturday",
+        now=now,
+        weather=fair(date(2026, 10, 31)),
+        lang="en",
+    )
     result = asyncio.run(run_plan_day(PlanDayArgs(date_text="next Saturday" if with_args else None), turn))
     if intake:  # 聞き取りの途中（まだプランが無い）は、従来どおり日付を聞く
         assert result.status == "need_date"
@@ -104,7 +118,10 @@ def test_chat_path_keeps_two_choices_and_one_line(intake, with_args):
     # 表示中のプランがあるので、プランと日付はそのまま、二つの候補は問いとして出すだけ
     assert result.status == "ok" and result.date == date(2026, 10, 28)
     assert result.change_note == "Do you mean Sat, Oct 31 or Sat, Nov 7?"
-    assert [o.action.value for o in result.question.options if o.action.kind == "set_condition"] == ["2026-10-31", "2026-11-07"]
+    assert [o.action.value for o in result.question.options if o.action.kind == "set_condition"] == [
+        "2026-10-31",
+        "2026-11-07",
+    ]
 
 
 def test_text_confirmation_of_existing_date_clears_pending_choice():

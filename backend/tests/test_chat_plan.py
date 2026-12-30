@@ -1,4 +1,5 @@
 """/chat の plan イベントとコードが書く説明文。LLM はフェイク、気象は固定"""
+
 from __future__ import annotations
 
 from datetime import date
@@ -18,12 +19,21 @@ from tests.test_tools import FakeStore, hit
 
 DAY = date(2026, 10, 18)
 MSG = "10月18日に車なしで、神社やお寺が好き"
-PLAN_STEP = {"tool_calls": [{"name": "plan_day", "id": "call_p", "args": {
-    "date_text": "10月18日",
-    "has_car": {"value": False, "evidence": "車なしで"},
-    "interest_changes": [{"tag": "faith_history", "direction": "like", "strength": "strong",
-                          "evidence": "神社やお寺が好き"}],
-}}]}
+PLAN_STEP = {
+    "tool_calls": [
+        {
+            "name": "plan_day",
+            "id": "call_p",
+            "args": {
+                "date_text": "10月18日",
+                "has_car": {"value": False, "evidence": "車なしで"},
+                "interest_changes": [
+                    {"tag": "faith_history", "direction": "like", "strength": "strong", "evidence": "神社やお寺が好き"}
+                ],
+            },
+        }
+    ]
+}
 
 
 def turn(**kw) -> PlanTurn:
@@ -39,13 +49,16 @@ def shown(st) -> PlanPayload:
 @pytest.mark.parametrize("second_args", [{}, {"date_text": "10月25日"}])
 async def test_plan_day_batch_runs_only_first_call(store, second_args):
     """同一・別引数でも plan_day はバッチで1回"""
-    step = {"tool_calls": [
-        {"name": "plan_day", "id": "p1", "args": {}},
-        {"name": "plan_day", "id": "p2", "args": second_args},
-    ]}
+    step = {
+        "tool_calls": [
+            {"name": "plan_day", "id": "p1", "args": {}},
+            {"name": "plan_day", "id": "p2", "args": second_args},
+        ]
+    }
     llm = ScriptedChatModel(script=[step, {"content": ANSWER}])
-    events = await collect(messages=[{"role": "user", "content": "丸池様の駐車場は？"}],
-                           llm=llm, store=store, plan_turn=turn())
+    events = await collect(
+        messages=[{"role": "user", "content": "丸池様の駐車場は？"}], llm=llm, store=store, plan_turn=turn()
+    )
     assert len(only(events, "plan")) == 1
     assert [e["tool"] for e in only(events, "tool_start")] == ["plan_day"]
     assert only(events, "done")[0]["tool_calls"] == 1
@@ -60,8 +73,8 @@ async def test_search_and_plan_day_batch_both_run(store):
     step = {"tool_calls": [*SEARCH_STEP["tool_calls"], *PLAN_STEP["tool_calls"]]}
     llm = ScriptedChatModel(script=[step, {"content": ANSWER}])
     events = await collect(
-        messages=[{"role": "user", "content": MSG + "。丸池様の駐車場は？"}],
-        llm=llm, store=store, plan_turn=turn())
+        messages=[{"role": "user", "content": MSG + "。丸池様の駐車場は？"}], llm=llm, store=store, plan_turn=turn()
+    )
     assert [e["tool"] for e in only(events, "tool_start")] == ["plan_day", "search_knowledge"]
     assert len(only(events, "plan")) == 1
     assert only(events, "done")[0]["tool_calls"] == 2
@@ -120,22 +133,34 @@ async def test_llm_text_after_plan_day_is_never_shown(store):
 @pytest.mark.asyncio
 async def test_need_date_turn(store):
     t = turn()
-    step = {"tool_calls": [{"name": "plan_day", "id": "c1", "args": {
-        "youngest": {"value": "elementary_low", "evidence": "子ども"}}}]}
+    step = {
+        "tool_calls": [
+            {"name": "plan_day", "id": "c1", "args": {"youngest": {"value": "elementary_low", "evidence": "子ども"}}}
+        ]
+    }
     llm = ScriptedChatModel(script=[step, {"content": " "}])
-    events = await collect(messages=[{"role": "user", "content": "子どもと日帰りで行きたい"}],
-                           llm=llm, store=store, plan_turn=t)
+    events = await collect(
+        messages=[{"role": "user", "content": "子どもと日帰りで行きたい"}], llm=llm, store=store, plan_turn=t
+    )
     (p,) = only(events, "plan")
     assert p["status"] == "need_date" and p["date_chips"]
-    assert "いつ行きますか？ 下のカレンダーで選ぶか、「25日」のように教えてください。" in "".join(x["text"] for x in only(events, "token"))
+    assert "いつ行きますか？ 下のカレンダーで選ぶか、「25日」のように教えてください。" in "".join(
+        x["text"] for x in only(events, "token")
+    )
     assert len(llm.seen_messages) == 1
 
 
 @pytest.mark.asyncio
 async def test_plan_state_adds_the_current_plan_to_the_system_prompt(store):
     llm = ScriptedChatModel(script=[SEARCH_STEP, {"content": ANSWER}])
-    await collect(messages=[{"role": "user", "content": "午後のやつの駐車場は？"}], llm=llm, store=store,
-                  plan_state=state(DAY), plan_payload=shown(state(DAY)), plan_turn=turn())
+    await collect(
+        messages=[{"role": "user", "content": "午後のやつの駐車場は？"}],
+        llm=llm,
+        store=store,
+        plan_state=state(DAY),
+        plan_payload=shown(state(DAY)),
+        plan_turn=turn(),
+    )
     system = llm.seen_messages[0][0].content
     assert "## 表示中のプラン（edit_plan）" in system and "2026-10-18" in system
     payload = shown(state(DAY))
@@ -155,11 +180,21 @@ async def test_non_plan_turn_streams_as_before(store):
 @pytest.mark.asyncio
 async def test_follow_up_uses_the_incoming_state(store):
     st = state(DAY, has_car=False)
-    step = {"tool_calls": [{"name": "plan_day", "id": "c1", "args": {
-        "effort": {"value": "easy", "evidence": "もっと楽に"}}}]}
+    step = {
+        "tool_calls": [
+            {"name": "plan_day", "id": "c1", "args": {"effort": {"value": "easy", "evidence": "もっと楽に"}}}
+        ]
+    }
     llm = ScriptedChatModel(script=[step, {"content": "カードの注意をご確認ください。"}])
-    events = await collect(messages=[{"role": "user", "content": "もっと楽にして"}], llm=llm, store=store,
-                           plan_state=st, plan_payload=shown(st), plan_turn=turn(), settings=Settings())
+    events = await collect(
+        messages=[{"role": "user", "content": "もっと楽にして"}],
+        llm=llm,
+        store=store,
+        plan_state=st,
+        plan_payload=shown(st),
+        plan_turn=turn(),
+        settings=Settings(),
+    )
     (p,) = only(events, "plan")
     c = p["plan_state"]["conditions"]
     assert c["effort"]["value"] == "easy" and c["has_car"]["value"] is False
@@ -216,18 +251,20 @@ async def test_failed_plan_day_lets_the_llm_apologize(store, monkeypatch):
 async def test_second_plan_day_in_the_same_turn_replaces_the_text(store):
     """同じターンで plan_day が2回走ったら（事実の検索のあとに組み直した）、最新のプランの説明に差し替える。"""
     msg = "10月18日に車なしで、神社やお寺が好き。駐車場はありますか？"
-    second = {"tool_calls": [{"name": "plan_day", "id": "call_q", "args": {
-        "has_car": {"value": True, "evidence": "車"}}}]}
+    second = {
+        "tool_calls": [{"name": "plan_day", "id": "call_q", "args": {"has_car": {"value": True, "evidence": "車"}}}]
+    }
     t = turn()
     llm = ScriptedChatModel(script=[PLAN_STEP, second, {"content": "駐車場は手元の資料では確認できませんでした。"}])
     events = await collect(messages=[{"role": "user", "content": msg}], llm=llm, store=store, plan_turn=t)
     k = kinds(events)
     assert k.count("plan") == 2 and k.count("token") >= 1
-    final = only(events, "answer_replace")[-1]["text"] if "answer_replace" in k else \
-        "".join(x["text"] for x in only(events, "token"))
+    final = (
+        only(events, "answer_replace")[-1]["text"]
+        if "answer_replace" in k
+        else "".join(x["text"] for x in only(events, "token"))
+    )
     assert final.startswith(plan_answer_text(t.latest, msg))
-
-
 
 
 def _payload(st, weather, data):
@@ -247,9 +284,9 @@ def test_text_ok_with_two_items_in_a_slot(data):
     for s in p.slots:
         if s.activity_id:
             by_slot.setdefault(s.slot, []).append(s)
-    assert by_slot and 1 <= sum(map(len,by_slot.values())) <= 3  # Normal pace caps the flexible day.
+    assert by_slot and 1 <= sum(map(len, by_slot.values())) <= 3  # Normal pace caps the flexible day.
     text = plan_answer_text(p, "今度の日曜に行きたい", data)
-    prefix=p.theme.text + "。" if p.theme else ""
+    prefix = p.theme.text + "。" if p.theme else ""
     assert text.startswith(prefix)
     assert text.removeprefix(prefix).startswith("10月18日（日）、") and p.area.name in text
     for s in p.slots:
@@ -332,7 +369,9 @@ def test_text_need_date_and_day_over(data):
 
 def test_text_change_note_comes_first(data):
     p = _payload(state(DAY), fair(DAY), data)
-    p = PlanPayload.model_validate({**p.model_dump(), "change_note": "体力を「らく」にしました（午前を「X」に替えました）"})
+    p = PlanPayload.model_validate(
+        {**p.model_dump(), "change_note": "体力を「らく」にしました（午前を「X」に替えました）"}
+    )
     assert plan_answer_text(p, "", data).startswith("体力を「らく」にしました（午前を「X」に替えました）。")
 
 
@@ -349,7 +388,6 @@ def test_text_empty_island_plan_states_the_reasons(data):
     text = plan_answer_text(p, "10月20日に飛島へ日帰りで行きたい", data)
     named = [e for e in p.excluded if e.reason.text in text]
     assert named and all(f"「{e.title}" in text or f"「{e.title}」" in text or e.title in text for e in named)
-
 
 
 TOMORROW = date(2026, 10, 12)  # NOW は 2026-10-11 10:00
@@ -390,11 +428,17 @@ def test_text_need_time_today_omits_choices(data):
 async def test_need_time_turn_then_afternoon(store):
     """「明日、子どもと」→ 時刻を聞く → 「午後から」→ プラン。"""
     t = PlanTurn(now=NOW, weather=fair(TOMORROW))
-    step = {"tool_calls": [{"name": "plan_day", "id": "c1", "args": {
-        "date_text": "明日", "youngest": {"value": "elementary_low", "evidence": "子ども"}}}]}
+    step = {
+        "tool_calls": [
+            {
+                "name": "plan_day",
+                "id": "c1",
+                "args": {"date_text": "明日", "youngest": {"value": "elementary_low", "evidence": "子ども"}},
+            }
+        ]
+    }
     llm = ScriptedChatModel(script=[step, {"content": " "}])
-    events = await collect(messages=[{"role": "user", "content": "明日、子どもと"}],
-                           llm=llm, store=store, plan_turn=t)
+    events = await collect(messages=[{"role": "user", "content": "明日、子どもと"}], llm=llm, store=store, plan_turn=t)
     (p,) = only(events, "plan")
     assert p["status"] == "need_time"
     assert [c["id"] for c in p["time_chips"]] == ["time:540", "time:780", "time:840", "time:900"]
@@ -424,19 +468,30 @@ def test_need_time_keeps_the_too_late_start_note_first():
     assert text.endswith("何時ごろ出発しますか？")
 
 
-
 Q_MSG = "元滝の駐車場は？"
 Q_STEP = {"tool_calls": [{"name": "plan_day", "id": "call_q0", "args": {}}]}
-MOTOTAKI_STEP = {"tool_calls": [{"name": "search_knowledge", "id": "call_s1",
-                                 "args": {"queries": ["元滝伏流水の駐車場"]}}]}
-MOTOTAKI_ANSWER = ("元滝伏流水には駐車場があると記載されています"
-                   "（出典: 06_水環境と湧水.md > 4. 主要湧水地 > 4.5 元滝伏流水）。")
+MOTOTAKI_STEP = {
+    "tool_calls": [{"name": "search_knowledge", "id": "call_s1", "args": {"queries": ["元滝伏流水の駐車場"]}}]
+}
+MOTOTAKI_ANSWER = (
+    "元滝伏流水には駐車場があると記載されています（出典: 06_水環境と湧水.md > 4. 主要湧水地 > 4.5 元滝伏流水）。"
+)
 
 
 @pytest.fixture
 def store_mototaki() -> FakeStore:
-    return FakeStore(SearchResult(hits=[hit(doc="06_水環境と湧水.md", heading=("4. 主要湧水地", "4.5 元滝伏流水"),
-                                            text="元滝伏流水には駐車場があります。", context="")]))
+    return FakeStore(
+        SearchResult(
+            hits=[
+                hit(
+                    doc="06_水環境と湧水.md",
+                    heading=("4. 主要湧水地", "4.5 元滝伏流水"),
+                    text="元滝伏流水には駐車場があります。",
+                    context="",
+                )
+            ]
+        )
+    )
 
 
 def _shown_turn():
@@ -450,8 +505,14 @@ async def test_question_turn_with_unchanged_plan_day_emits_no_plan(store_mototak
     st, p = _shown_turn()
     t = turn()
     llm = ScriptedChatModel(script=[Q_STEP, MOTOTAKI_STEP, {"content": MOTOTAKI_ANSWER}])
-    events = await collect(messages=[{"role": "user", "content": Q_MSG}], llm=llm, store=store_mototaki,
-                           plan_state=st, plan_payload=p, plan_turn=t)
+    events = await collect(
+        messages=[{"role": "user", "content": Q_MSG}],
+        llm=llm,
+        store=store_mototaki,
+        plan_state=st,
+        plan_payload=p,
+        plan_turn=t,
+    )
     k = kinds(events)
     assert "plan" not in k
     assert t.payloads == []  # 積まない（保存も起きない）
@@ -473,26 +534,44 @@ async def test_plan_day_without_a_plan_on_screen_always_plans(store_mototaki):
     """表示中のプランが無ければ、事実の問いがあっても plan_day は組む（今日として）。"""
     t = turn()
     llm = ScriptedChatModel(script=[Q_STEP, MOTOTAKI_STEP, {"content": MOTOTAKI_ANSWER}])
-    events = await collect(messages=[{"role": "user", "content": Q_MSG}], llm=llm, store=store_mototaki,
-                           plan_turn=t)
+    events = await collect(messages=[{"role": "user", "content": Q_MSG}], llm=llm, store=store_mototaki, plan_turn=t)
     assert kinds(events).count("plan") == 1
     assert len(llm.seen_messages) == 3
-    assert [e['tool'] for e in only(events, 'tool_start')] == ['plan_day', 'search_knowledge']
+    assert [e["tool"] for e in only(events, "tool_start")] == ["plan_day", "search_knowledge"]
     assert len(store_mototaki.search_calls) == 1
-    assert MOTOTAKI_ANSWER in ''.join(e['text'] for e in only(events, 'token'))
+    assert MOTOTAKI_ANSWER in "".join(e["text"] for e in only(events, "token"))
 
 
 @pytest.mark.asyncio
 async def test_request_and_question_rebuild_once_then_at_most_two_searches(store_mototaki):
     st, p = _shown_turn()
     msg = "午後は温泉にして。あぽん西浜は何時まで？"
-    req = {"tool_calls": [{"name": "plan_day", "id": "call_r", "args": {"interest_changes": [
-        {"tag": "onsen", "direction": "like", "strength": "strong", "evidence": "温泉にして"}]}}]}
+    req = {
+        "tool_calls": [
+            {
+                "name": "plan_day",
+                "id": "call_r",
+                "args": {
+                    "interest_changes": [
+                        {"tag": "onsen", "direction": "like", "strength": "strong", "evidence": "温泉にして"}
+                    ]
+                },
+            }
+        ]
+    }
     grep = {"tool_calls": [{"name": "grep_knowledge", "id": "call_g", "args": {"pattern": "あぽん西浜"}}]}
     third = {"tool_calls": [{"name": "search_knowledge", "id": "call_s3", "args": {"queries": ["あぽん西浜"]}}]}
-    llm = ScriptedChatModel(script=[req, MOTOTAKI_STEP, grep, third, {"content": "手元の資料では確認できませんでした。"}])
-    events = await collect(messages=[{"role": "user", "content": msg}], llm=llm, store=store_mototaki,
-                           plan_state=st, plan_payload=p, plan_turn=turn())
+    llm = ScriptedChatModel(
+        script=[req, MOTOTAKI_STEP, grep, third, {"content": "手元の資料では確認できませんでした。"}]
+    )
+    events = await collect(
+        messages=[{"role": "user", "content": msg}],
+        llm=llm,
+        store=store_mototaki,
+        plan_state=st,
+        plan_payload=p,
+        plan_turn=turn(),
+    )
     assert kinds(events).count("plan") == 1
     assert len(store_mototaki.search_calls) + len(store_mototaki.grep_calls) == 2
     assert len(store_mototaki.grep_calls) == 1  # grep もプランのあとに使える
@@ -509,12 +588,16 @@ async def test_request_and_question_rebuild_once_then_at_most_two_searches(store
 async def test_two_searches_in_the_same_step_as_plan_day_both_run(store_mototaki):
     """plan_day と同じ生成の search・grep は上限（2回）まで実行する。3つ目は実行しない。"""
     msg = "10月18日に車なしで、神社やお寺が好き。元滝の駐車場は？"
-    step = {"tool_calls": [MOTOTAKI_STEP["tool_calls"][0], PLAN_STEP["tool_calls"][0],
-                           {"name": "grep_knowledge", "id": "g1", "args": {"pattern": "元滝"}},
-                           {"name": "search_knowledge", "id": "s9", "args": {"queries": ["元滝"]}}]}
+    step = {
+        "tool_calls": [
+            MOTOTAKI_STEP["tool_calls"][0],
+            PLAN_STEP["tool_calls"][0],
+            {"name": "grep_knowledge", "id": "g1", "args": {"pattern": "元滝"}},
+            {"name": "search_knowledge", "id": "s9", "args": {"queries": ["元滝"]}},
+        ]
+    }
     llm = ScriptedChatModel(script=[step, {"content": MOTOTAKI_ANSWER}])
-    events = await collect(messages=[{"role": "user", "content": msg}], llm=llm, store=store_mototaki,
-                           plan_turn=turn())
+    events = await collect(messages=[{"role": "user", "content": msg}], llm=llm, store=store_mototaki, plan_turn=turn())
     assert [e["tool"] for e in only(events, "tool_start")][:3] == ["plan_day", "search_knowledge", "grep_knowledge"]
     assert len(store_mototaki.search_calls) + len(store_mototaki.grep_calls) == 2
     assert llm.seen_tools[1] in (None, [])  # 上限に達したのでもう渡さない
@@ -527,8 +610,14 @@ async def test_different_date_replans_on_the_new_day(store):
     msg = "10月25日はどう？"
     step = {"tool_calls": [{"name": "plan_day", "id": "call_d", "args": {"date_text": "10月25日"}}]}
     llm = ScriptedChatModel(script=[step, {"content": " "}])
-    events = await collect(messages=[{"role": "user", "content": msg}], llm=llm, store=store,
-                           plan_state=st, plan_payload=p, plan_turn=turn())
+    events = await collect(
+        messages=[{"role": "user", "content": msg}],
+        llm=llm,
+        store=store,
+        plan_state=st,
+        plan_payload=p,
+        plan_turn=turn(),
+    )
     (ev,) = only(events, "plan")
     assert ev["suggest_new_conversation"] is False
     assert ev["date"] == "2026-10-25" and ev["status"] == "ok"
@@ -537,8 +626,12 @@ async def test_different_date_replans_on_the_new_day(store):
 
 @pytest.mark.asyncio
 async def test_date_on_a_first_plan_is_normal(store):
-    events = await collect(messages=[{"role": "user", "content": MSG}],
-                           llm=ScriptedChatModel(script=[PLAN_STEP]), store=store, plan_turn=turn())
+    events = await collect(
+        messages=[{"role": "user", "content": MSG}],
+        llm=ScriptedChatModel(script=[PLAN_STEP]),
+        store=store,
+        plan_turn=turn(),
+    )
     (ev,) = only(events, "plan")
     assert ev["status"] == "ok" and ev["suggest_new_conversation"] is False
 
@@ -564,13 +657,16 @@ def test_applied_changed():
     st = state(DAY)
     same = apply_args(PlanDayArgs(), st, "元滝の駐車場は？", NOW.date(), data)
     assert same.changed is False
-    req = apply_args(PlanDayArgs.model_validate({"effort": {"value": "easy", "evidence": "楽に"}}), st,
-                     "もっと楽に", NOW.date(), data)
+    req = apply_args(
+        PlanDayArgs.model_validate({"effort": {"value": "easy", "evidence": "楽に"}}),
+        st,
+        "もっと楽に",
+        NOW.date(),
+        data,
+    )
     assert req.changed is True
     other_day = apply_args(PlanDayArgs(date_text="10月25日"), st, "10月25日はどう？", NOW.date(), data)
     assert other_day.changed is True
-
-
 
 
 @pytest.fixture
@@ -619,8 +715,9 @@ def test_router_question_and_other_date_turns_add_no_snapshot(chat_client, store
     other = {"tool_calls": [{"name": "plan_day", "id": "call_d", "args": {"date_text": "10月25日"}}]}
     box["store"] = store_mototaki
     other_day = {"tool_calls": [{"name": "plan_day", "id": "call_r", "args": {"date_text": "10月25日"}}]}
-    box["llm"] = ScriptedChatModel(script=[PLAN_STEP, Q_STEP, MOTOTAKI_STEP, {"content": MOTOTAKI_ANSWER},
-                                           other, other_day])
+    box["llm"] = ScriptedChatModel(
+        script=[PLAN_STEP, Q_STEP, MOTOTAKI_STEP, {"content": MOTOTAKI_ANSWER}, other, other_day]
+    )
     res = client.post("/chat", json={"message": MSG})
     conv = int(res.headers["x-conversation-id"])
     assert [n for n, _ in _sse(res.text)].count("plan") == 1
@@ -658,8 +755,6 @@ def test_router_question_and_other_date_turns_add_no_snapshot(chat_client, store
     assert all(s.payload.get("snapshot_id") is None for s in snaps())
 
 
-
-
 @pytest.mark.asyncio
 @pytest.mark.parametrize("msg", ["明日は雨ですか？", "10月25日の駐車場は？"])
 async def test_date_words_without_date_text_are_a_question_not_another_day(store_mototaki, msg):
@@ -667,8 +762,14 @@ async def test_date_words_without_date_text_are_a_question_not_another_day(store
     st, p = _shown_turn()
     t = turn()
     llm = ScriptedChatModel(script=[Q_STEP, MOTOTAKI_STEP, {"content": MOTOTAKI_ANSWER}])
-    events = await collect(messages=[{"role": "user", "content": msg}], llm=llm, store=store_mototaki,
-                           plan_state=st, plan_payload=p, plan_turn=t)
+    events = await collect(
+        messages=[{"role": "user", "content": msg}],
+        llm=llm,
+        store=store_mototaki,
+        plan_state=st,
+        plan_payload=p,
+        plan_turn=t,
+    )
     assert "plan" not in kinds(events)
     assert t.payloads == [] and t.question is True
     assert [e["tool"] for e in only(events, "tool_start")] == ["plan_day", "search_knowledge"]
@@ -681,8 +782,14 @@ async def test_explicit_date_text_replans_instead_of_suggesting(store):
     st, p = _shown_turn()
     step = {"tool_calls": [{"name": "plan_day", "id": "call_t", "args": {"date_text": "明日"}}]}
     llm = ScriptedChatModel(script=[step, {"content": " "}])
-    events = await collect(messages=[{"role": "user", "content": "明日はどう？"}], llm=llm, store=store,
-                           plan_state=st, plan_payload=p, plan_turn=turn())
+    events = await collect(
+        messages=[{"role": "user", "content": "明日はどう？"}],
+        llm=llm,
+        store=store,
+        plan_state=st,
+        plan_payload=p,
+        plan_turn=turn(),
+    )
     (ev,) = only(events, "plan")
     assert ev["suggest_new_conversation"] is False and ev["date"] == TOMORROW.isoformat()
 
@@ -697,8 +804,6 @@ def test_first_plan_still_reads_the_date_from_the_utterance():
     t = PlanTurn(user_text="10月18日に行きたい", now=NOW, weather=fair(DAY))
     p = asyncio.run(run_plan_day(PlanDayArgs(), t))
     assert p.date == DAY and not p.suggest_new_conversation
-
-
 
 
 def _run(args, t):
@@ -717,7 +822,9 @@ def test_typed_date_answers_need_date_without_date_text():
     d20 = date(2026, 10, 20)
     q = plan(PlanState(), NOW, fair(d20), data=get_planning_data())
     assert q.status == "need_date"
-    t = PlanTurn(user_text="10月20日でお願いします", plan_state=q.plan_state, plan_payload=q, now=NOW, weather=fair(d20))
+    t = PlanTurn(
+        user_text="10月20日でお願いします", plan_state=q.plan_state, plan_payload=q, now=NOW, weather=fair(d20)
+    )
     p = _run(PlanDayArgs(), t)
     assert p.status == "ok" and p.date == d20
 
@@ -757,8 +864,6 @@ def test_shown_ok_plan_does_not_read_time_or_date_from_the_utterance():
     assert q.date == DAY and q.plan_state.conditions.start_time.status != "confirmed"
 
 
-
-
 def _pinned_shown():
     st = state(DAY)
     p = shown(st)
@@ -768,22 +873,26 @@ def _pinned_shown():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("msg,date_text,day", [
-    ("10月25日はどう？", "10月25日", date(2026, 10, 25)),
-    ("やっぱり10月25日にする", "10月25日", date(2026, 10, 25)),
-    ("やっぱり明日にする", "明日", TOMORROW),
-    ("明日に変更できますか？", "明日", TOMORROW),
-    ("明日でもいい？", "明日", TOMORROW),
-    ("日曜日は？", "日曜日", date(2026, 10, 11)),  # NOW（10/11）は日曜
-])
+@pytest.mark.parametrize(
+    "msg,date_text,day",
+    [
+        ("10月25日はどう？", "10月25日", date(2026, 10, 25)),
+        ("やっぱり10月25日にする", "10月25日", date(2026, 10, 25)),
+        ("やっぱり明日にする", "明日", TOMORROW),
+        ("明日に変更できますか？", "明日", TOMORROW),
+        ("明日でもいい？", "明日", TOMORROW),
+        ("日曜日は？", "日曜日", date(2026, 10, 11)),  # NOW（10/11）は日曜
+    ],
+)
 async def test_date_change_replans_and_clears_pins(store, msg, date_text, day):
     st, p = _pinned_shown()
     assert st.pinned
     step = {"tool_calls": [{"name": "plan_day", "id": "call_d", "args": {"date_text": date_text}}]}
     llm = ScriptedChatModel(script=[step, {"content": " "}])
     t = PlanTurn(now=NOW, weather=fair(day))
-    events = await collect(messages=[{"role": "user", "content": msg}], llm=llm, store=store,
-                           plan_state=st, plan_payload=p, plan_turn=t)
+    events = await collect(
+        messages=[{"role": "user", "content": msg}], llm=llm, store=store, plan_state=st, plan_payload=p, plan_turn=t
+    )
     (ev,) = only(events, "plan")
     assert ev["suggest_new_conversation"] is False
     assert ev["date"] == day.isoformat() and ev["plan_state"]["pinned"] == {}
@@ -793,7 +902,9 @@ async def test_date_change_replans_and_clears_pins(store, msg, date_text, day):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("msg", ["明日も晴れますか", "明日は雨ですか？", "明日の元滝の駐車場は？", "明日は空いてますか"])
+@pytest.mark.parametrize(
+    "msg", ["明日も晴れますか", "明日は雨ですか？", "明日の元滝の駐車場は？", "明日は空いてますか"]
+)
 async def test_date_question_with_date_text_keeps_the_plan_and_pins(store, msg):
     """日付の語句のある質問に LLM が date_text を埋めても、ほかに何も変わらなければ質問のターン：組み直さず（plan イベント無し）、固定も外さない"""
     st, p = _pinned_shown()
@@ -807,8 +918,14 @@ async def test_date_question_with_date_text_keeps_the_plan_and_pins(store, msg):
 
     step = {"tool_calls": [{"name": "plan_day", "id": "call_q", "args": {"date_text": "明日"}}]}
     llm = ScriptedChatModel(script=[step, {"content": "晴れの予報です。"}])
-    events = await collect(messages=[{"role": "user", "content": msg}], llm=llm, store=store,
-                           plan_state=st, plan_payload=p, plan_turn=turn())
+    events = await collect(
+        messages=[{"role": "user", "content": msg}],
+        llm=llm,
+        store=store,
+        plan_state=st,
+        plan_payload=p,
+        plan_turn=turn(),
+    )
     assert "plan" not in kinds(events)
 
 
@@ -824,32 +941,49 @@ def test_date_question_with_other_changes_still_replans():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("msg,args", [
-    ("別の日のプランも作って", {}),
-    ("10月25日のプランも作って", {"date_text": "10月25日"}),
-    ("明日のもお願い", {"date_text": "明日"}),
-    ("もう1日、10月25日も組んでほしい", {"date_text": "10月25日"}),
-])
+@pytest.mark.parametrize(
+    "msg,args",
+    [
+        ("別の日のプランも作って", {}),
+        ("10月25日のプランも作って", {"date_text": "10月25日"}),
+        ("明日のもお願い", {"date_text": "明日"}),
+        ("もう1日、10月25日も組んでほしい", {"date_text": "10月25日"}),
+    ],
+)
 async def test_additive_cue_suggests_a_new_conversation(store, msg, args):
     st, p = _shown_turn()
     step = {"tool_calls": [{"name": "plan_day", "id": "call_d", "args": args}]}
     llm = ScriptedChatModel(script=[step, {"content": " "}])
-    events = await collect(messages=[{"role": "user", "content": msg}], llm=llm, store=store,
-                           plan_state=st, plan_payload=p, plan_turn=turn())
+    events = await collect(
+        messages=[{"role": "user", "content": msg}],
+        llm=llm,
+        store=store,
+        plan_state=st,
+        plan_payload=p,
+        plan_turn=turn(),
+    )
     (ev,) = only(events, "plan")
     assert ev["suggest_new_conversation"] is True
     assert ev["date"] == DAY.isoformat() and ev["change_note"] is None
     assert [s["activity_id"] for s in ev["slots"]] == [s.activity_id for s in p.slots]
     assert ev["plan_state"] == p.plan_state.model_dump(mode="json")
     assert "別の日の相談は新しい相談として始めると、前の予定と混ざりません" in "".join(
-        x["text"] for x in only(events, "token"))
+        x["text"] for x in only(events, "token")
+    )
 
 
-@pytest.mark.parametrize("msg,expected", [
-    ("別の日のプランも作って", True), ("他の日も見たい", True), ("10月25日のプランも作って", True),
-    ("もう一つ明日の分もお願い", True), ("やっぱり明日にする", False), ("10月25日はどう？", False),
-    ("温泉も見たい", False),
-])
+@pytest.mark.parametrize(
+    "msg,expected",
+    [
+        ("別の日のプランも作って", True),
+        ("他の日も見たい", True),
+        ("10月25日のプランも作って", True),
+        ("もう一つ明日の分もお願い", True),
+        ("やっぱり明日にする", False),
+        ("10月25日はどう？", False),
+        ("温泉も見たい", False),
+    ],
+)
 def test_additive_cue_words(msg, expected):
     from app.usecases.planning.read.request_kind import wants_another_plan
 
@@ -883,16 +1017,21 @@ async def _english_script(*, without_llm_args: bool):
     knowledge = FakeStore(SearchResult(hits=[hit(doc=doc, heading=heading, text=source, context=source)]))
     utterances = [
         "I want to go on a trip tomorrow, please make a plan.",
-        "From 2 pm.", "Make the afternoon an onsen.",
+        "From 2 pm.",
+        "Make the afternoon an onsen.",
         "What time does Apon Nishihama close?",
         "Could you also make a plan for Sunday?",
     ]
     arguments = [
         {} if without_llm_args else {"date_text": "tomorrow"},
         {} if without_llm_args else {"start_text": "From 2 pm"},
-        {"interest_changes": [{"tag": "onsen", "direction": "like", "strength": "strong",
-                               "evidence": "Make the afternoon an onsen"}]},
-        {}, {"date_text": "Sunday"},
+        {
+            "interest_changes": [
+                {"tag": "onsen", "direction": "like", "strength": "strong", "evidence": "Make the afternoon an onsen"}
+            ]
+        },
+        {},
+        {"date_text": "Sunday"},
     ]
     conv_id = None
     for index, (utterance, args) in enumerate(zip(utterances, arguments, strict=True), 1):
@@ -904,15 +1043,26 @@ async def _english_script(*, without_llm_args: bool):
         searches_before = len(knowledge.search_calls)
         script = [{"tool_calls": [{"name": "plan_day", "id": f"english_{index}", "args": args}]}]
         if index == 4:
-            script.extend([
-                {"tool_calls": [{"name": "search_knowledge", "id": "english_search",
-                                 "args": {"queries": [utterance]}}]},
-                {"content": f"{source} (出典: {doc} > {heading[0]})"},
-            ])
+            script.extend(
+                [
+                    {
+                        "tool_calls": [
+                            {"name": "search_knowledge", "id": "english_search", "args": {"queries": [utterance]}}
+                        ]
+                    },
+                    {"content": f"{source} (出典: {doc} > {heading[0]})"},
+                ]
+            )
         t = PlanTurn(now=now, weather=fair(tomorrow), lang=prep.lang)
         llm = ScriptedChatModel(script=script)
-        events = await collect(messages=prep.messages, plan_state=prep.plan_state,
-                               plan_payload=prep.plan_payload, plan_turn=t, llm=llm, store=knowledge)
+        events = await collect(
+            messages=prep.messages,
+            plan_state=prep.plan_state,
+            plan_payload=prep.plan_payload,
+            plan_turn=t,
+            llm=llm,
+            store=knowledge,
+        )
         assert not only(events, "error"), (index, events)
         text = ""
         for event in events:
@@ -941,8 +1091,7 @@ async def _english_script(*, without_llm_args: bool):
                 assert p["date"] == tomorrow.isoformat()
                 assert p["plan_state"]["conditions"]["start_time"]["value"] == 840
                 assert p["assumptions"]
-                assert all(not re.search(r"[ぁ-んァ-ヶ一-龯]", a["label"] + a["value_label"])
-                           for a in p["assumptions"])
+                assert all(not re.search(r"[ぁ-んァ-ヶ一-龯]", a["label"] + a["value_label"]) for a in p["assumptions"])
                 assert next(a for a in p["assumptions"] if a["key"] == "visit_date")["label"] == "Date"
             elif index == 3:
                 assert p["status"] == "ok"
@@ -981,15 +1130,14 @@ async def test_english_script_without_llm_args():
     await _english_script(without_llm_args=True)
 
 
-
 FACT = "獅子ヶ鼻湿原は入山14時・下山16時までが目安です（出典: 09_獅子ヶ鼻.md > 2. 注意）。"
-FACT_EN = ("Shishigahana Marsh is best entered by 14:00 and left by 16:00 "
-           "(source: 09_獅子ヶ鼻.md > 2. 注意).")
+FACT_EN = "Shishigahana Marsh is best entered by 14:00 and left by 16:00 (source: 09_獅子ヶ鼻.md > 2. 注意)."
 S044 = "獅子ヶ鼻湿原を一人で早朝に散策したいのですが"
 _WALK = [{"tag": "wetland_forest", "direction": "like", "strength": "weak", "evidence": "散策"}]
 NEED_DATE_STEP = {"tool_calls": [{"name": "plan_day", "id": "c2", "args": {"interest_changes": _WALK}}]}
-NEED_TIME_STEP = {"tool_calls": [{"name": "plan_day", "id": "c2", "args": {
-    "date_text": "明日", "interest_changes": _WALK}}]}
+NEED_TIME_STEP = {
+    "tool_calls": [{"name": "plan_day", "id": "c2", "args": {"date_text": "明日", "interest_changes": _WALK}}]
+}
 
 
 def _fact_kept(events, t: PlanTurn, user_text: str, fact: str, status: str, lang: str = "ja") -> None:
@@ -1006,8 +1154,13 @@ async def test_fact_before_need_date_is_kept(store):
     """日付の聞き返しでも先行する事実を残す"""
     t = turn()
     llm = ScriptedChatModel(script=[SEARCH_STEP, {"preamble": FACT, **NEED_DATE_STEP}, {"content": " "}])
-    events = await collect(messages=[{"role": "user", "content": S044}], llm=llm, store=store, plan_turn=t,
-                           settings=Settings(answer_check_enabled=False))
+    events = await collect(
+        messages=[{"role": "user", "content": S044}],
+        llm=llm,
+        store=store,
+        plan_turn=t,
+        settings=Settings(answer_check_enabled=False),
+    )
     _fact_kept(events, t, S044, FACT, "need_date")
     assert len(llm.seen_messages) == 2
 
@@ -1018,8 +1171,13 @@ async def test_fact_before_need_time_is_kept(store):
     t = turn()
     user = "明日、獅子ヶ鼻湿原を一人で散策したいのですが"
     llm = ScriptedChatModel(script=[SEARCH_STEP, {"preamble": FACT, **NEED_TIME_STEP}, {"content": " "}])
-    events = await collect(messages=[{"role": "user", "content": user}], llm=llm, store=store, plan_turn=t,
-                           settings=Settings(answer_check_enabled=False))
+    events = await collect(
+        messages=[{"role": "user", "content": user}],
+        llm=llm,
+        store=store,
+        plan_turn=t,
+        settings=Settings(answer_check_enabled=False),
+    )
     _fact_kept(events, t, user, FACT, "need_time")
 
 
@@ -1030,8 +1188,13 @@ async def test_fact_held_in_grace_window_is_kept(store):
     short = "入山は14時までが目安です（出典: 09_獅子ヶ鼻.md）。"
     assert len(short) < Settings().stream_token_grace_chars
     llm = ScriptedChatModel(script=[SEARCH_STEP, {"preamble": short, **NEED_DATE_STEP}, {"content": " "}])
-    events = await collect(messages=[{"role": "user", "content": S044}], llm=llm, store=store, plan_turn=t,
-                           settings=Settings(answer_check_enabled=False))
+    events = await collect(
+        messages=[{"role": "user", "content": S044}],
+        llm=llm,
+        store=store,
+        plan_turn=t,
+        settings=Settings(answer_check_enabled=False),
+    )
     assert not only(events, "answer_replace")
     text = "".join(x["text"] for x in only(events, "token"))
     assert text == plan_answer_text(t.latest, S044) + "\n\n" + short
@@ -1042,8 +1205,13 @@ async def test_no_search_before_plan_day_keeps_old_behaviour(store):
     """先行する検索がなければ従来の応答を保つ"""
     t = turn()
     llm = ScriptedChatModel(script=[{"preamble": FACT, **NEED_DATE_STEP}, {"content": " "}])
-    events = await collect(messages=[{"role": "user", "content": S044}], llm=llm, store=store, plan_turn=t,
-                           settings=Settings(answer_check_enabled=False))
+    events = await collect(
+        messages=[{"role": "user", "content": S044}],
+        llm=llm,
+        store=store,
+        plan_turn=t,
+        settings=Settings(answer_check_enabled=False),
+    )
     (rep,) = only(events, "answer_replace")
     assert rep["text"] == plan_answer_text(t.latest, S044) and rep["reasons"] == ["plan_updated"]
 
@@ -1052,10 +1220,20 @@ async def test_no_search_before_plan_day_keeps_old_behaviour(store):
 async def test_narration_only_preamble_gives_question_only(store):
     """前置きが案内だけなら聞き返しだけを返す"""
     t = turn()
-    llm = ScriptedChatModel(script=[SEARCH_STEP, {"preamble": "それでは日程を決めてプランを組みますね。", **NEED_DATE_STEP},
-                                    {"content": " "}])
-    events = await collect(messages=[{"role": "user", "content": S044}], llm=llm, store=store, plan_turn=t,
-                           settings=Settings(answer_check_enabled=False))
+    llm = ScriptedChatModel(
+        script=[
+            SEARCH_STEP,
+            {"preamble": "それでは日程を決めてプランを組みますね。", **NEED_DATE_STEP},
+            {"content": " "},
+        ]
+    )
+    events = await collect(
+        messages=[{"role": "user", "content": S044}],
+        llm=llm,
+        store=store,
+        plan_turn=t,
+        settings=Settings(answer_check_enabled=False),
+    )
     assert not only(events, "answer_replace")
     text = "".join(x["text"] for x in only(events, "token"))
     assert text == plan_answer_text(t.latest, S044)
@@ -1066,8 +1244,13 @@ async def test_ok_plan_discards_llm_text_even_after_search(store):
     """確定プランでは検索後も LLM の本文を破棄する"""
     t = turn()
     llm = ScriptedChatModel(script=[SEARCH_STEP, {"preamble": FACT, **PLAN_STEP}, {"content": " "}])
-    events = await collect(messages=[{"role": "user", "content": MSG}], llm=llm, store=store, plan_turn=t,
-                           settings=Settings(answer_check_enabled=False))
+    events = await collect(
+        messages=[{"role": "user", "content": MSG}],
+        llm=llm,
+        store=store,
+        plan_turn=t,
+        settings=Settings(answer_check_enabled=False),
+    )
     (p,) = only(events, "plan")
     assert p["status"] == "ok"
     (rep,) = only(events, "answer_replace")
@@ -1086,8 +1269,13 @@ async def test_not_grounded_fact_is_dropped(store, monkeypatch):
     monkeypatch.setattr(answer_repair, "repair_turn_answer", not_grounded)
     t = turn()
     llm = ScriptedChatModel(script=[SEARCH_STEP, {"preamble": FACT, **NEED_DATE_STEP}, {"content": " "}])
-    events = await collect(messages=[{"role": "user", "content": S044}], llm=llm, store=store, plan_turn=t,
-                           settings=Settings(answer_check_enabled=True))
+    events = await collect(
+        messages=[{"role": "user", "content": S044}],
+        llm=llm,
+        store=store,
+        plan_turn=t,
+        settings=Settings(answer_check_enabled=True),
+    )
     (rep,) = only(events, "answer_replace")
     assert rep["text"] == plan_answer_text(t.latest, S044) and rep["reasons"] == ["plan_updated"]
     assert turn_events.FACT_NOT_GROUNDED not in rep["text"]
@@ -1099,8 +1287,13 @@ async def test_fact_before_need_date_english(store):
     t = turn(lang="en")
     user = "I'd like to walk Shishigahana Marsh alone early in the morning"
     llm = ScriptedChatModel(script=[SEARCH_STEP, {"preamble": FACT_EN, **NEED_DATE_STEP}, {"content": " "}])
-    events = await collect(messages=[{"role": "user", "content": user}], llm=llm, store=store, plan_turn=t,
-                           settings=Settings(answer_check_enabled=False))
+    events = await collect(
+        messages=[{"role": "user", "content": user}],
+        llm=llm,
+        store=store,
+        plan_turn=t,
+        settings=Settings(answer_check_enabled=False),
+    )
     _fact_kept(events, t, user, FACT_EN, "need_date", lang="en")
     assert "date" in plan_answer_text(t.latest, user, get_planning_data(), "en").lower()
 
@@ -1120,55 +1313,72 @@ def test_keeps_fact_before_question_rules():
     assert not keeps_fact_before_question(need, ["scope_note", "plan_day"], "x")
     assert not keeps_fact_before_question(need, ["grep_knowledge", "plan_day"], "  ")
     assert not keeps_fact_before_question(ok, ["grep_knowledge", "plan_day"], "x")
-    assert not keeps_fact_before_question(need.model_copy(update={"status": "day_over"}),
-                                          ["grep_knowledge", "plan_day"], "x")
+    assert not keeps_fact_before_question(
+        need.model_copy(update={"status": "day_over"}), ["grep_knowledge", "plan_day"], "x"
+    )
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('replace', [False, True])
-@pytest.mark.parametrize('msg,lang,hint', [
-    ('泊まりはできますか？', 'ja',
-     'このシステムは日帰りのプランだけを組みます。宿泊は含めず、1日分としてご案内します'),
-    ('Can we stay overnight?', 'en',
-     "This assistant plans a single day trip. I'll plan one day and leave the overnight stay out."),
-])
+@pytest.mark.parametrize("replace", [False, True])
+@pytest.mark.parametrize(
+    "msg,lang,hint",
+    [
+        (
+            "泊まりはできますか？",
+            "ja",
+            "このシステムは日帰りのプランだけを組みます。宿泊は含めず、1日分としてご案内します",
+        ),
+        (
+            "Can we stay overnight?",
+            "en",
+            "This assistant plans a single day trip. I'll plan one day and leave the overnight stay out.",
+        ),
+    ],
+)
 async def test_review_question_appends_day_trip_hint(store, monkeypatch, replace, msg, lang, hint):
     """照合後の最終回答にも説明を一度だけ付ける"""
     from app.usecases import chat_turn
     from app.usecases.chat_turn import answer_repair, caveat_notes
 
     async def repair(*args, **kwargs):
-        return ('Checked fact.', ['assertion']) if replace else None
+        return ("Checked fact.", ["assertion"]) if replace else None
 
-    monkeypatch.setattr(answer_repair, 'repair_turn_answer', repair)
-    monkeypatch.setattr(caveat_notes, 'caveats_apply', lambda *args: True)
-    monkeypatch.setattr(caveat_notes, 'caveat_block', lambda *args: 'Safety caveat.')
+    monkeypatch.setattr(answer_repair, "repair_turn_answer", repair)
+    monkeypatch.setattr(caveat_notes, "caveats_apply", lambda *args: True)
+    monkeypatch.setattr(caveat_notes, "caveat_block", lambda *args: "Safety caveat.")
     st, p = _shown_turn()
     t = turn(lang=lang)
-    llm = ScriptedChatModel(script=[Q_STEP, {'content': 'Original fact.'}])
-    events = await collect(messages=[{'role': 'user', 'content': msg}], llm=llm, store=store,
-                           plan_state=st, plan_payload=p, plan_turn=t,
-                           settings=Settings(answer_check_enabled=True, caveats_enabled=True))
+    llm = ScriptedChatModel(script=[Q_STEP, {"content": "Original fact."}])
+    events = await collect(
+        messages=[{"role": "user", "content": msg}],
+        llm=llm,
+        store=store,
+        plan_state=st,
+        plan_payload=p,
+        plan_turn=t,
+        settings=Settings(answer_check_enabled=True, caveats_enabled=True),
+    )
     assert t.question is True and t.hints == [hint]
-    assert not only(events, 'plan')
-    replacements = only(events, 'answer_replace')
-    text = replacements[-1]['text'] if replacements else ''.join(
-        event['text'] for event in only(events, 'token'))
-    assert text == ('Checked fact.' if replace else 'Original fact.') + '\n\nSafety caveat.\n\n' + hint
+    assert not only(events, "plan")
+    replacements = only(events, "answer_replace")
+    text = replacements[-1]["text"] if replacements else "".join(event["text"] for event in only(events, "token"))
+    assert text == ("Checked fact." if replace else "Original fact.") + "\n\nSafety caveat.\n\n" + hint
     assert text.count(hint) == 1
-    assert kinds(events)[-1] == 'done'
+    assert kinds(events)[-1] == "done"
     if replace:
-        assert kinds(events)[-2] == 'answer_replace'
+        assert kinds(events)[-2] == "answer_replace"
 
 
 @pytest.mark.asyncio
 async def test_dated_trip_first_binding_forces_plan_day(store):
     """検索を選ぶ台本でも初回束縛は plan_day 指定"""
     llm = ScriptedChatModel(script=[SEARCH_STEP, {"content": ANSWER}])
-    await collect(messages=[{"role": "user", "content": "Can we go on the 25th?"}],
-                  llm=llm, store=store, plan_turn=turn())
+    await collect(
+        messages=[{"role": "user", "content": "Can we go on the 25th?"}], llm=llm, store=store, plan_turn=turn()
+    )
     assert llm.seen_tool_choice[0] == {
-        "type": "function", "function": {"name": "plan_day"},
+        "type": "function",
+        "function": {"name": "plan_day"},
     }
     assert llm.seen_tool_choice[1] is None
 
@@ -1176,38 +1386,54 @@ async def test_dated_trip_first_binding_forces_plan_day(store):
 @pytest.mark.asyncio
 async def test_shown_plan_does_not_consult_plan_first_detector(store, monkeypatch):
     """表示中のプランがあれば既存経路を保つ"""
+
     def unexpected(_):
         raise AssertionError("表示済みプランでは日時付き旅行判定を呼ばない")
 
     monkeypatch.setattr("app.usecases.chat_turn.model_choice.wants_plan_first", unexpected)
     llm = ScriptedChatModel(script=[SEARCH_STEP, {"content": ANSWER}])
-    await collect(messages=[{"role": "user", "content": "Can we go on the 25th?"}],
-                  llm=llm, store=store, plan_turn=turn(plan_payload=shown(state(DAY))))
+    await collect(
+        messages=[{"role": "user", "content": "Can we go on the 25th?"}],
+        llm=llm,
+        store=store,
+        plan_turn=turn(plan_payload=shown(state(DAY))),
+    )
     assert llm.seen_tool_choice[0]["function"]["name"] == "plan_day"
 
 
-
-
 @pytest.mark.asyncio
-@pytest.mark.parametrize("msg,date_text,label", [
-    ("やっぱり再来週にする", "再来週", "再来週"),
-    ("11月中旬にしたい", "11月中旬", "11月中旬"),
-    ("やっぱり10月下旬に行きたい", "10月下旬", "10月下旬"),
-    ("Actually, mid November would be better", "mid November", "mid November"),
-])
+@pytest.mark.parametrize(
+    "msg,date_text,label",
+    [
+        ("やっぱり再来週にする", "再来週", "再来週"),
+        ("11月中旬にしたい", "11月中旬", "11月中旬"),
+        ("やっぱり10月下旬に行きたい", "10月下旬", "10月下旬"),
+        ("Actually, mid November would be better", "mid November", "mid November"),
+    ],
+)
 async def test_vague_other_period_resets_the_date_and_asks(store, msg, date_text, label):
     """表示中のプランと重ならない幅のある期間（再来週・11月中旬）が言われ、1日に解けないときは、表示中のプランと日付・固定は変えず、期間の中の候補日を選ぶ問いとして出す。来週（10/12〜18）は 10/18 を含むので対象外"""
     st, p = _pinned_shown()
     step = {"tool_calls": [{"name": "plan_day", "id": "call_d", "args": {"date_text": date_text}}]}
     llm = ScriptedChatModel(script=[step, {"content": " "}])
-    events = await collect(messages=[{"role": "user", "content": msg}], llm=llm, store=store,
-                           plan_state=st, plan_payload=p, plan_turn=turn())
+    events = await collect(
+        messages=[{"role": "user", "content": msg}],
+        llm=llm,
+        store=store,
+        plan_state=st,
+        plan_payload=p,
+        plan_turn=turn(),
+    )
     (ev,) = only(events, "plan")
     assert ev["status"] == "ok" and ev["date"] == DAY.isoformat() and ev["slots"]
-    assert ev["suggest_new_conversation"] is False and ev["plan_state"]["pinned"] == st.model_dump(mode="json")["pinned"]
+    assert (
+        ev["suggest_new_conversation"] is False and ev["plan_state"]["pinned"] == st.model_dump(mode="json")["pinned"]
+    )
     assert ev["plan_state"]["conditions"]["visit_date"]["status"] != "unknown"
     q = ev["question"]
-    assert q["key"] == "visit_date" and all(o["action"]["value"] > DAY.isoformat() for o in q["options"] if o["action"]["kind"] == "set_condition")
+    assert q["key"] == "visit_date" and all(
+        o["action"]["value"] > DAY.isoformat() for o in q["options"] if o["action"]["kind"] == "set_condition"
+    )
     assert label.lower() in ev["change_note"].lower()  # 英語の期間名は find_period が小文字にする
 
 
@@ -1218,6 +1444,7 @@ async def test_vague_period_question_keeps_the_plan(store):
     t = turn(plan_state=st, plan_payload=p, user_text="再来週は雨ですか？")
     from app.usecases.planning.core.turn_args import PlanDayArgs
     from app.usecases.planning.run.run_plan_day import run_plan_day
+
     q = await run_plan_day(PlanDayArgs(date_text="再来週"), t)
     assert q.status == "ok" and q.date == DAY and q.plan_state.pinned == st.pinned
 
@@ -1228,22 +1455,37 @@ async def test_vague_period_with_additive_cue_suggests_a_new_conversation(store)
     st, p = _pinned_shown()
     step = {"tool_calls": [{"name": "plan_day", "id": "call_d", "args": {"date_text": "再来週"}}]}
     llm = ScriptedChatModel(script=[step, {"content": " "}])
-    events = await collect(messages=[{"role": "user", "content": "再来週のプランも作って"}], llm=llm, store=store,
-                           plan_state=st, plan_payload=p, plan_turn=turn())
+    events = await collect(
+        messages=[{"role": "user", "content": "再来週のプランも作って"}],
+        llm=llm,
+        store=store,
+        plan_state=st,
+        plan_payload=p,
+        plan_turn=turn(),
+    )
     (ev,) = only(events, "plan")
     assert ev["suggest_new_conversation"] is True and ev["date"] == DAY.isoformat()
 
 
-
-
-@pytest.mark.parametrize("text,expected", [
-    ("from 2 pm", True), ("14時から", True), ("午後2時に出発", True), ("2時からでお願いします", True),
-    ("From 2 pm, please", True), ("14時のバスは何時ですか？", False), ("明日は14時から晴れますか", False),
-    ("14時に着く電車で行きたい", False), ("2時間歩きたい", False), ("温泉に行きたい", False),
-])
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("from 2 pm", True),
+        ("14時から", True),
+        ("午後2時に出発", True),
+        ("2時からでお願いします", True),
+        ("From 2 pm, please", True),
+        ("14時のバスは何時ですか？", False),
+        ("明日は14時から晴れますか", False),
+        ("14時に着く電車で行きたい", False),
+        ("2時間歩きたい", False),
+        ("温泉に行きたい", False),
+    ],
+)
 def test_looks_like_time_proposal(text, expected):
     from app.usecases.planning.core.dates import sun_times
     from app.usecases.planning.read.date_proposals import looks_like_time_proposal
+
     assert looks_like_time_proposal(text, sun_times(DAY)) is expected
 
 
@@ -1254,30 +1496,42 @@ async def test_time_proposal_without_start_text_sets_the_start(store):
     t = turn(plan_state=st, plan_payload=p, user_text="from 2 pm")
     from app.usecases.planning.core.turn_args import PlanDayArgs
     from app.usecases.planning.run.run_plan_day import run_plan_day
+
     q = await run_plan_day(PlanDayArgs(), t)
     assert q.plan_state.conditions.start_time.value == 840
     assert q.plan_state.conditions.start_time.status == "confirmed"
 
 
-
-
-@pytest.mark.parametrize("text,expected", [
-    ("明日、子どもと滝を見に行きたい。10時から", "elementary_low"),
-    ("明日、子供と滝を見に行きたい", "elementary_low"),
-    ("娘と温泉に行きたい", "elementary_low"),
-    ("小学生の息子と", "elementary_low"),
-    ("中学生の子と登山", "junior_high_plus"),
-    ("幼児を連れて", "preschool"),
-    ("子ども抜きで夫婦で", "none"),
-    ("子どもは留守番なので大人だけで", "none"),
-    ("夫婦で温泉に行きたい", "none"),
-])
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("明日、子どもと滝を見に行きたい。10時から", "elementary_low"),
+        ("明日、子供と滝を見に行きたい", "elementary_low"),
+        ("娘と温泉に行きたい", "elementary_low"),
+        ("小学生の息子と", "elementary_low"),
+        ("中学生の子と登山", "junior_high_plus"),
+        ("幼児を連れて", "preschool"),
+        ("子ども抜きで夫婦で", "none"),
+        ("子どもは留守番なので大人だけで", "none"),
+        ("夫婦で温泉に行きたい", "none"),
+    ],
+)
 def test_japanese_child_words_infer_the_youngest(text, expected):
     from app.schemas.plan import PlanState
     from app.usecases.planning.apply.apply_args import apply_args
     from app.usecases.planning.core.turn_args import PlanDayArgs
-    a = apply_args(PlanDayArgs(), PlanState(), text, DAY, get_planning_data(), now_minutes=600,
-                   date_from_text=True, time_from_text=True, lang="ja")
+
+    a = apply_args(
+        PlanDayArgs(),
+        PlanState(),
+        text,
+        DAY,
+        get_planning_data(),
+        now_minutes=600,
+        date_from_text=True,
+        time_from_text=True,
+        lang="ja",
+    )
     c = a.state.conditions
     assert c.youngest.value == expected
     if expected != "none":
@@ -1291,6 +1545,7 @@ async def test_first_plan_reads_the_time_phrase_when_the_llm_omits_start_text(st
     """最初のプランの発話に時刻があり LLM が start_text を入れなくても、出発を読む（「from 10 am」が落ちた例）。"""
     from app.usecases.planning.core.turn_args import PlanDayArgs
     from app.usecases.planning.run.run_plan_day import run_plan_day
+
     t = turn(plan_state=state(DAY), plan_payload=None, user_text="Tomorrow, just me and my wife, from 10 am")
     q = await run_plan_day(PlanDayArgs(date_text="Tomorrow"), t)
     assert q.plan_state.conditions.start_time.value == 600
@@ -1310,11 +1565,22 @@ async def test_ask_only_returns_shown_plan_and_changes_nothing():
     shown = t.latest
     assert shown.status == "ok"
     before = shown.model_dump()
-    t2 = PlanTurn(plan_state=shown.plan_state, plan_payload=shown,
-                  user_text="静かな所が好き。駐車場はありますか？",
-                  now=NOW, weather=fair(TOMORROW), ask_only=True)
-    out = await run_plan_day(PlanDayArgs(interest_changes=[InterestChange(
-        tag="wetland_forest", direction="like", strength="strong", evidence="静かな所が好き")]), t2)
+    t2 = PlanTurn(
+        plan_state=shown.plan_state,
+        plan_payload=shown,
+        user_text="静かな所が好き。駐車場はありますか？",
+        now=NOW,
+        weather=fair(TOMORROW),
+        ask_only=True,
+    )
+    out = await run_plan_day(
+        PlanDayArgs(
+            interest_changes=[
+                InterestChange(tag="wetland_forest", direction="like", strength="strong", evidence="静かな所が好き")
+            ]
+        ),
+        t2,
+    )
     assert out is shown and t2.question is True and t2.payloads == []
     assert t2.hints == []
     assert t2.current_state().model_dump() == shown.plan_state.model_dump()
@@ -1329,9 +1595,14 @@ async def test_ask_only_is_ignored_without_an_ok_plan(has_payload):
 
     q = plan(state(TOMORROW), NOW, fair(TOMORROW), data=get_planning_data())
     assert q.status == "need_time"
-    t = PlanTurn(plan_state=q.plan_state if has_payload else None,
-                 plan_payload=q if has_payload else None, user_text="明日午後からで",
-                 now=NOW, weather=fair(TOMORROW), ask_only=True)
+    t = PlanTurn(
+        plan_state=q.plan_state if has_payload else None,
+        plan_payload=q if has_payload else None,
+        user_text="明日午後からで",
+        now=NOW,
+        weather=fair(TOMORROW),
+        ask_only=True,
+    )
     out = await run_plan_day(PlanDayArgs(date_text="明日", start_text="午後から"), t)
     assert out.status == "ok" and t.payloads == [out] and t.question is False
 
@@ -1342,18 +1613,33 @@ def test_router_ask_only_turn_adds_no_snapshot(chat_client, store_mototaki):
     client, repos, box = chat_client
     box["store"] = store_mototaki
     # 好みを変更する引数があっても、質問モードなら学習・組み直しをしない。
-    change = {"tool_calls": [{"name": "plan_day", "id": "call_q", "args": {
-        "interest_changes": [{"tag": "wetland_forest", "direction": "like", "strength": "strong",
-                              "evidence": "静かな所が好き"}],
-    }}]}
+    change = {
+        "tool_calls": [
+            {
+                "name": "plan_day",
+                "id": "call_q",
+                "args": {
+                    "interest_changes": [
+                        {
+                            "tag": "wetland_forest",
+                            "direction": "like",
+                            "strength": "strong",
+                            "evidence": "静かな所が好き",
+                        }
+                    ],
+                },
+            }
+        ]
+    }
     box["llm"] = ScriptedChatModel(script=[PLAN_STEP, change, MOTOTAKI_STEP, {"content": MOTOTAKI_ANSWER}])
     res = client.post("/chat", json={"message": MSG})
     cid = int(res.headers["x-conversation-id"])
     assert "plan" in [n for n, _ in _sse(res.text)]
     before = client.get(f"/conversations/{cid}").json()
     snapshots = asyncio.run(repos.list_snapshots(cid))
-    res = client.post("/chat", json={"conversation_id": cid,
-                                    "message": "静かな所が好き。元滝の駐車場は？", "ask_only": True})
+    res = client.post(
+        "/chat", json={"conversation_id": cid, "message": "静かな所が好き。元滝の駐車場は？", "ask_only": True}
+    )
     assert res.status_code == 200
     assert "plan" not in [n for n, _ in _sse(res.text)]
     after = client.get(f"/conversations/{cid}").json()

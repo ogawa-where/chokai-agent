@@ -9,7 +9,12 @@ afterEach(() => vi.restoreAllMocks());
 
 it("onAuthError が描画のたびに作り直されても取り直さず、401 のときは最新の onAuthError を呼ぶ", async () => {
   let reject!: (e: unknown) => void;
-  const get = vi.spyOn(conversations, "getProposals").mockImplementation(() => new Promise((_ok, ng) => { reject = ng; }));
+  const get = vi.spyOn(conversations, "getProposals").mockImplementation(
+    () =>
+      new Promise((_ok, ng) => {
+        reject = ng;
+      }),
+  );
   const first = vi.fn();
   const latest = vi.fn();
   const { rerender } = renderHook(({ cb }) => useProposalList(5, 9, 2, cb), { initialProps: { cb: first } });

@@ -9,6 +9,7 @@
 
 使い方: python3 tools/check_knowledge.py   （対象でエラーがあれば終了コード1）
 """
+
 from __future__ import annotations
 
 import glob
@@ -18,7 +19,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 META = re.compile(r"訂正|本改訂|再監査|前回|従前|指示|本調査で|2026年7月2[78]日の")
-LEGIT = re.compile(r"職員の指示|管理人の指示|避難指示|委員会指示|監視員の指示|中止を指示|中止指示|指示に従|前回調査|前回運航|前回使用|前回別山域|従前値")
+LEGIT = re.compile(
+    r"職員の指示|管理人の指示|避難指示|委員会指示|監視員の指示|中止を指示|中止指示|指示に従|前回調査|前回運航|前回使用|前回別山域|従前値"
+)
 INSTR = re.compile(r"てください|しないでください|と答え")
 KW = re.compile(r"獅子ヶ鼻|獅子ケ鼻|中島台|出つぼ|あがりこ|鳥海マリモ")
 SCOPE = ["02", "03", "04", "06", "07", "08", "09", "10", "11", "15"]
@@ -57,11 +60,13 @@ def main() -> int:
                 errors.append(f"{name}: 作業記録の語が残っている: {l.strip()[:60]}")
             for u in unresolved:
                 errors.append(f"{name}: 行内出典IDが出典一覧にない: {u}")
-        print(f"{name[:30]:30s} {len(L):4d} {len(S):3d} {b:5d} {max(map(len, L)):6d} {len(meta_all):5d}/{len(meta_real):<3d} {sum(bool(INSTR.search(l)) for l in L):6d} {len(unresolved):6d}")
+        print(
+            f"{name[:30]:30s} {len(L):4d} {len(S):3d} {b:5d} {max(map(len, L)):6d} {len(meta_all):5d}/{len(meta_real):<3d} {sum(bool(INSTR.search(l)) for l in L):6d} {len(unresolved):6d}"
+        )
         for l in head.split("\n"):
             if l.strip():
                 body += 1
-                url += ("http" in l or "［S" in l or "［N" in l)
+                url += "http" in l or "［S" in l or "［N" in l
         # 獅子ヶ鼻湿原の対象節
         if name[:2] in SCOPE:
             for s in re.split(r"\n(?=#{2,3} )", head):
@@ -81,7 +86,10 @@ def main() -> int:
     print(f"\n全節 {secs} / 4000字超 {big} / 本文で出典IDかURLを持つ行 {url}/{body} ({100 * url / body:.1f}%)")
     for kw in ["0184-43-3230", "090-8202-2787", "象潟合同交通", "26.11ha"]:
         print(kw, sum(kw in t for t in texts.values()), "編")
-    print("令和8年/2026年を含む行:", sum(bool(re.search("令和8年|2026年", l)) for t in texts.values() for l in t.split("\n")))
+    print(
+        "令和8年/2026年を含む行:",
+        sum(bool(re.search("令和8年|2026年", l)) for t in texts.values() for l in t.split("\n")),
+    )
     g = BLOCK.sub("", texts["15_獅子ヶ鼻湿原フィールドガイド.md"].split("\n## 出典")[0])
     yl = [l for l in g.split("\n") if re.search("令和8年|2026年", l) and not l.startswith("最終確認日")]
     print("15編 データ表示ブロック外の年度依存行:", len(yl))

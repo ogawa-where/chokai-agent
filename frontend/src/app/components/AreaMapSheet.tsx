@@ -8,14 +8,13 @@ import { BottomSheet } from "./BottomSheet";
 import { API_BASE } from "../lib/api";
 import { useLang } from "../lib/i18n";
 
-const L: typeof LeafletNS =
-  (LeafletNS as unknown as { default?: typeof LeafletNS }).default ?? LeafletNS;
+const L: typeof LeafletNS = (LeafletNS as unknown as { default?: typeof LeafletNS }).default ?? LeafletNS;
 type Properties = { id: string; name_ja: string; name_en: string };
 type Boundaries = FeatureCollection<Geometry, Properties> & {
   sources: { name: string; url: string }[];
 };
 const SOURCE_NAMES_EN: Record<string, string> = {
-  "国土地理院": "GSI (Geospatial Information Authority of Japan)",
+  国土地理院: "GSI (Geospatial Information Authority of Japan)",
   "e-Stat 国勢調査（2020年）小地域境界データ": "e-Stat 2020 Census small-area boundaries",
   "国土地理院 標高タイル（dem, z=13）": "GSI elevation tiles",
 };
@@ -66,11 +65,7 @@ export function AreaMapSheet({
       })
       .then((value) => {
         if (controller.signal.aborted) return;
-        if (
-          value?.type !== "FeatureCollection" ||
-          !Array.isArray(value.features) ||
-          !Array.isArray(value.sources)
-        )
+        if (value?.type !== "FeatureCollection" || !Array.isArray(value.features) || !Array.isArray(value.sources))
           throw new Error("invalid boundaries");
         setData(value);
       })
@@ -79,8 +74,7 @@ export function AreaMapSheet({
       });
     return () => controller.abort();
   }, [open]);
-  const toggle = (id: string) =>
-    setSelected((old) => (old.includes(id) ? old.filter((a) => a !== id) : [...old, id]));
+  const toggle = (id: string) => setSelected((old) => (old.includes(id) ? old.filter((a) => a !== id) : [...old, id]));
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
   const [islandView, setIslandView] = useState(false);
@@ -111,8 +105,7 @@ export function AreaMapSheet({
     }[] = [];
     for (const feature of data.features) {
       const { id } = feature.properties;
-      const name =
-        lang === "en" ? feature.properties.name_en : feature.properties.name_ja;
+      const name = lang === "en" ? feature.properties.name_en : feature.properties.name_ja;
       const polygon = L.geoJSON(feature, {
         interactive: true,
         style: style(selectedRef.current.includes(id)),
@@ -164,8 +157,7 @@ export function AreaMapSheet({
     });
     observer.observe(map.getContainer());
     const themeObserver = new MutationObserver(() => {
-      for (const [id, layer] of layersRef.current)
-        layer.setStyle(style(selectedRef.current.includes(id)));
+      for (const [id, layer] of layersRef.current) layer.setStyle(style(selectedRef.current.includes(id)));
     });
     themeObserver.observe(document.documentElement, {
       attributes: true,
@@ -181,8 +173,7 @@ export function AreaMapSheet({
     };
   }, [map, data, lang, open]);
   useEffect(() => {
-    for (const [id, layer] of layersRef.current)
-      layer.setStyle(style(selected.includes(id)));
+    for (const [id, layer] of layersRef.current) layer.setStyle(style(selected.includes(id)));
   }, [selected]);
   return (
     <BottomSheet open={open} title={t("area.map_title")} tall onClose={onClose}>
@@ -205,9 +196,7 @@ export function AreaMapSheet({
           type="button"
           className="area-map-island"
           onClick={() => {
-            const target = islandView
-              ? mainlandRef.current
-              : layersRef.current.get("tobishima");
+            const target = islandView ? mainlandRef.current : layersRef.current.get("tobishima");
             if (target && mapRef.current) {
               mapRef.current.fitBounds(target.getBounds(), { padding: [12, 12] });
               setIslandView(!islandView);
@@ -217,17 +206,20 @@ export function AreaMapSheet({
           {t(islandView ? "area.whole" : "area.island")}
         </button>
       </div>
-      {error && (
-        <p role="alert">{t("area.error")}</p>
-      )}
+      {error && <p role="alert">{t("area.error")}</p>}
       {!data && !error && <p role="status">{t("area.loading")}</p>}
       <p className="text-sm">
         ©OpenStreetMap ·{" "}
         {data?.sources.map((source, i) => (
           <span key={source.url}>
             {i > 0 && " · "}
-            <a href={source.url} target="_blank" rel="noreferrer" title={lang === "en" ? SOURCE_NAMES_EN[source.name] ?? source.name : source.name}>
-              {lang === "en" ? SOURCE_NAMES_EN[source.name] ?? source.name : source.name.split(" ")[0]}
+            <a
+              href={source.url}
+              target="_blank"
+              rel="noreferrer"
+              title={lang === "en" ? (SOURCE_NAMES_EN[source.name] ?? source.name) : source.name}
+            >
+              {lang === "en" ? (SOURCE_NAMES_EN[source.name] ?? source.name) : source.name.split(" ")[0]}
             </a>
           </span>
         ))}
@@ -238,7 +230,9 @@ export function AreaMapSheet({
             type="button"
             key={id}
             className="area-map-toggle"
-            aria-label={t(selected.includes(id) ? "area.remove" : "area.select", { name: lang === "en" ? name_en : name_ja })}
+            aria-label={t(selected.includes(id) ? "area.remove" : "area.select", {
+              name: lang === "en" ? name_en : name_ja,
+            })}
             aria-pressed={selected.includes(id)}
             onClick={() => toggle(id)}
           >

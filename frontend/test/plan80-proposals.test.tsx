@@ -9,10 +9,13 @@ import fixture from "./fixtures/plan_ok.json";
 
 vi.mock("../src/app/components/PlanMap", () => ({ default: () => <div /> }));
 vi.mock("../src/app/components/BeechThinking", () => ({ BeechThinking: () => <div /> }));
-vi.mock("../src/app/lib/conversations", async importOriginal => ({
-  ...await importOriginal<typeof import("../src/app/lib/conversations")>(),
+vi.mock("../src/app/lib/conversations", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/app/lib/conversations")>()),
   getProposals: async () => {
-    if (failProposals > 0) { failProposals--; throw new Error("network"); }
+    if (failProposals > 0) {
+      failProposals--;
+      throw new Error("network");
+    }
     return [first, second].map((payload, i) => ({ proposal_no: i + 1, snapshot_id: payload.snapshot_id, payload }));
   },
 }));
@@ -30,12 +33,22 @@ it("要約カードに案の番号と短い違いを表示する", () => {
 });
 
 it("復元した各返答の案を残し、切り替えと過去の案の登録ができる", async () => {
-  vi.stubGlobal("fetch", vi.fn(async () => new Response("[]", { status: 200 })));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response("[]", { status: 200 })),
+  );
   const save = vi.fn(async () => ({ duplicate: false, id: 1 }));
   const detail = {
     conversation: { id: 10, title: "案の相談", started_at: "2026-11-03", last_at: "2026-11-03" },
-    messages: [first, second].map((p, i) => ({ id: i + 1, role: "assistant" as const, content: `提案${i + 1}`, created_at: "2026-11-03", meta: { kind: "plan_reply", plan_payload: p } })),
-    plan: second, snapshot_id: 102,
+    messages: [first, second].map((p, i) => ({
+      id: i + 1,
+      role: "assistant" as const,
+      content: `提案${i + 1}`,
+      created_at: "2026-11-03",
+      meta: { kind: "plan_reply", plan_payload: p },
+    })),
+    plan: second,
+    snapshot_id: 102,
   };
   render(<ChatScreen onSend={vi.fn()} loadLatest={async () => detail} savePlan={save} />);
   await waitFor(() => expect(screen.getAllByTestId("plan-summary")).toHaveLength(2));
@@ -62,23 +75,41 @@ it("復元した各返答の案を残し、切り替えと過去の案の登録�
   expect(within(nav).getByText("案2")).toBeInTheDocument();
 });
 
-
 it("最新のプランが不成立でも過去の案のカードを開ける", async () => {
-  vi.stubGlobal("fetch", vi.fn(async () => new Response("[]", { status: 200 })));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response("[]", { status: 200 })),
+  );
   const latest = { ...second, status: "no_plan" as const, snapshot_id: 103, slots: [] };
-  render(<ChatScreen onSend={vi.fn()} loadLatest={async () => ({
-    conversation: { id: 10, title: "案の相談", started_at: "2026-11-03", last_at: "2026-11-03" },
-    messages: [{ id: 1, role: "assistant", content: "最初の案です", created_at: "2026-11-03", meta: { plan: true, plan_payload: first } }],
-    plan: latest, snapshot_id: 103,
-  })} />);
+  render(
+    <ChatScreen
+      onSend={vi.fn()}
+      loadLatest={async () => ({
+        conversation: { id: 10, title: "案の相談", started_at: "2026-11-03", last_at: "2026-11-03" },
+        messages: [
+          {
+            id: 1,
+            role: "assistant",
+            content: "最初の案です",
+            created_at: "2026-11-03",
+            meta: { plan: true, plan_payload: first },
+          },
+        ],
+        plan: latest,
+        snapshot_id: 103,
+      })}
+    />,
+  );
   fireEvent.click(await screen.findByTestId("plan-summary-open"));
   expect(await screen.findByTestId("proposal-navigation")).toHaveTextContent("案1");
   expect(screen.getByRole("button", { name: "このプランを登録" })).toBeInTheDocument();
 });
 
-
 it("会話で次の案を受け取っても前のカードを上書きしない", async () => {
-  vi.stubGlobal("fetch", vi.fn(async () => new Response("[]", { status: 200 })));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response("[]", { status: 200 })),
+  );
   let turn = 0;
   const onSend = vi.fn(async (_text: string, handlers: ChatStreamHandlers) => {
     handlers.onConversation?.(10);
@@ -103,13 +134,28 @@ it("会話で次の案を受け取っても前のカードを上書きしない"
 
 // 案の一覧の取得に失敗したら、黙って「比べる」を消さず、1行と「もう一度」を出す。
 it("案の一覧を取れなかったら失敗の1行と「もう一度」を出し、押すと取り直して「比べる」が出る", async () => {
-  vi.stubGlobal("fetch", vi.fn(async () => new Response("[]", { status: 200 })));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response("[]", { status: 200 })),
+  );
   failProposals = 1;
-  render(<ChatScreen onSend={vi.fn()} loadLatest={async () => ({
-    conversation: { id: 10, title: "案の相談", started_at: "2026-11-03", last_at: "2026-11-03" },
-    messages: [first, second].map((p, i) => ({ id: i + 1, role: "assistant" as const, content: `提案${i + 1}`, created_at: "2026-11-03", meta: { kind: "plan_reply", plan_payload: p } })),
-    plan: second, snapshot_id: 102,
-  })} />);
+  render(
+    <ChatScreen
+      onSend={vi.fn()}
+      loadLatest={async () => ({
+        conversation: { id: 10, title: "案の相談", started_at: "2026-11-03", last_at: "2026-11-03" },
+        messages: [first, second].map((p, i) => ({
+          id: i + 1,
+          role: "assistant" as const,
+          content: `提案${i + 1}`,
+          created_at: "2026-11-03",
+          meta: { kind: "plan_reply", plan_payload: p },
+        })),
+        plan: second,
+        snapshot_id: 102,
+      })}
+    />,
+  );
   fireEvent.click((await screen.findAllByTestId("plan-summary-open"))[0]!);
   const nav = await screen.findByTestId("proposal-navigation");
   expect(await within(nav).findByRole("status")).toHaveTextContent("案の一覧を読み込めませんでした");

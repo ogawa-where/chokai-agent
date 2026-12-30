@@ -1,4 +1,5 @@
 """snapshot_store が履歴から作るイベントの並びが、set の反復順（PYTHONHASHSEED）に左右されないこと。"""
+
 from __future__ import annotations
 
 from app.schemas.plan import PlanPayload, PlanState

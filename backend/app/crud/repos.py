@@ -7,6 +7,7 @@ Repos の Protocol を定める。全メソッドは async。この層は LLM・
 Protocol・2 実装のメソッドは、users・sessions・preferences・conversations・messages・snapshots・saved plans・
 events・settings・実験データの書き出しの順に同じ並びで置く（新しいメソッドも該当の位置へ足す）。
 """
+
 from __future__ import annotations
 
 from contextlib import AbstractAsyncContextManager
@@ -76,6 +77,7 @@ class ConversationRow:
 @dataclass(frozen=True)
 class ConversationItemRow:
     """一覧用。発話のある会話だけ。"""
+
     id: int
     title: str
     started_at: datetime
@@ -176,7 +178,9 @@ class Repos(Protocol):
         """管理画面用の利用者一覧を、登録の新しい順（同時刻は id 降順）で返す。最終アクティブと、発話のある会話の数つき。"""
         ...
 
-    async def create_session(self, token: str, user_id: int, expires_at: datetime, is_admin: bool = False) -> SessionRow:
+    async def create_session(
+        self, token: str, user_id: int, expires_at: datetime, is_admin: bool = False
+    ) -> SessionRow:
         """セッションを作って返す（expires_at は呼び出し側が決める）。"""
         ...
 
@@ -236,9 +240,7 @@ class Repos(Protocol):
         """会話の last_at を at にする。id が無ければ KeyError。"""
         ...
 
-    async def add_message(
-        self, conversation_id: int, role: str, content: str, meta: dict
-    ) -> MessageRow:
+    async def add_message(self, conversation_id: int, role: str, content: str, meta: dict) -> MessageRow:
         """発話を追加して返す（meta は複製して保存する）。利用者の発話で meta の turn_scope と client_turn_id が両方あり、同じ組の発話がすでにあれば DuplicateTurn。会話が無ければ ForeignKeyViolation 相当の ValueError。"""
         ...
 
@@ -316,9 +318,7 @@ class Repos(Protocol):
         """登録の題を変える。id が無ければ KeyError。"""
         ...
 
-    async def add_event(
-        self, user_id: int, conversation_id: int | None, kind: str, data: dict
-    ) -> None:
+    async def add_event(self, user_id: int, conversation_id: int | None, kind: str, data: dict) -> None:
         """実験のイベントを 1 行足す（時刻は書き込み時）。"""
         ...
 

@@ -1,5 +1,5 @@
-"""plan_day の1ターン分の処理（_run_plan_day）の段が共有する文脈。
-"""
+"""plan_day の1ターン分の処理（_run_plan_day）の段が共有する文脈。"""
+
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
@@ -59,7 +59,6 @@ class RunContext:
         # 体験名の切れ端（「から鳥海山」）や地名だけの語は体験の名指しに数えない
         terms = [term for term in titles | sites if len(mask_place_names(term.casefold()).strip(" ・から")) >= 2]
         return any(kana(mention_fold(term)) in kana(mention_fold(self.normalized)) for term in terms)
-
 
 
 # 段は 2 種類。Stage は PlanPayload を返せばそこで終わり（None なら次の段へ）、Prepare は ctx に書くだけ（名前は prepare_）

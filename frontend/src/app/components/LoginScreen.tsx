@@ -36,9 +36,7 @@ export function LoginScreen({
       onLoggedIn(user);
     } catch (e) {
       if (e instanceof ApiError && e.code === "password_required") setPasswordRequired(true);
-      setError(
-        e instanceof ApiError && e.status === 404 ? t("login.not_found") : authErrorMessage(e),
-      );
+      setError(e instanceof ApiError && e.status === 404 ? t("login.not_found") : authErrorMessage(e));
     } finally {
       inFlight.current = false;
       setPending(false);
@@ -69,7 +67,12 @@ export function LoginScreen({
           <input
             type="text"
             value={name}
-            onChange={(e) => { setName(e.target.value); setPasswordRequired(false); setPassword(""); setError(null); }}
+            onChange={(e) => {
+              setName(e.target.value);
+              setPasswordRequired(false);
+              setPassword("");
+              setError(null);
+            }}
             disabled={pending}
             autoComplete="nickname"
             autoCorrect="off"
@@ -78,11 +81,20 @@ export function LoginScreen({
             style={{ fontSize: "1rem" }}
           />
         </label>
-        {passwordRequired && <label className="flex flex-col gap-2">
-          <span>{t("login.password")}</span>
-          <input type="password" autoComplete="current-password" autoFocus value={password}
-            onChange={(e) => setPassword(e.target.value)} disabled={pending} className="input-pill min-h-11" />
-        </label>}
+        {passwordRequired && (
+          <label className="flex flex-col gap-2">
+            <span>{t("login.password")}</span>
+            <input
+              type="password"
+              autoComplete="current-password"
+              autoFocus
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              disabled={pending}
+              className="input-pill min-h-11"
+            />
+          </label>
+        )}
         {error && (
           <p role="alert" className="text-destructive" style={{ fontSize: "0.875rem" }}>
             {error}

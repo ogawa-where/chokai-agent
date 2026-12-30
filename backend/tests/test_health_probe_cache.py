@@ -1,4 +1,5 @@
 """/health の vLLM 確認は、数秒だけ使い回し、同時に来た確認は 1 本にまとめる（呼ぶたびに最大 3 秒かけない）。"""
+
 from __future__ import annotations
 
 import asyncio

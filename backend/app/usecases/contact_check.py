@@ -10,6 +10,7 @@
 台帳・語彙は catalog/contact_book.py（get_contact_book()）。ここは純粋な関数だけ。
 answer_check への組み込みは呼び出し側で行う: `contact_violations(answer, get_contact_book())`。
 """
+
 from __future__ import annotations
 
 import re
@@ -54,11 +55,11 @@ class Violation:
         i = self.span.find(self.found)
         if i < 0:
             return self.span
-        after = self.span[i + len(self.found):]
+        after = self.span[i + len(self.found) :]
         if self.kind == "phone_owner" and suggestion.endswith(("）", ")")):
             m = re.match(r"\s*[（(]([^（）()]*)[）)]", after)
             if m:
-                return self.span[:i] + suggestion[:-1] + "、" + m.group(1) + "）" + after[m.end():]
+                return self.span[:i] + suggestion[:-1] + "、" + m.group(1) + "）" + after[m.end() :]
         return self.span[:i] + suggestion + after
 
 
@@ -73,7 +74,7 @@ def short_label(name: str) -> str:
 
 def _inside_paren(text: str, pos: int) -> bool:
     """pos が同じ行の閉じていない括弧の中か。"""
-    line = text[text.rfind("\n", 0, pos) + 1:pos]
+    line = text[text.rfind("\n", 0, pos) + 1 : pos]
     return line.count("（") + line.count("(") > line.count("）") + line.count(")")
 
 
@@ -103,11 +104,13 @@ def phone_owner_violations(text: str, book: ContactBook) -> list[Violation]:
         name = found[0]
         s = t.rfind(name, 0, pm.start)
         s = s if s >= 0 else pm.start
-        e = pm.end + (1 if t[pm.end:pm.end + 1] == ")" else 0)
+        e = pm.end + (1 if t[pm.end : pm.end + 1] == ")" else 0)
         alt = [n for n in _numbers_of(name, book) if n != pm.number]
-        detail = f"{pm.number} の持ち主は「{entry.primary}」（ナレッジ: " + "、".join(
-            f"{f}:{ln}" for f, ln in entry.sources[:3]
-        ) + "）"
+        detail = (
+            f"{pm.number} の持ち主は「{entry.primary}」（ナレッジ: "
+            + "、".join(f"{f}:{ln}" for f, ln in entry.sources[:3])
+            + "）"
+        )
         if alt:
             detail += f"。「{name}」の番号は {'／'.join(alt[:3])}"
         out.append(
@@ -166,7 +169,7 @@ def name_form_violations(text: str, book: ContactBook) -> list[Violation]:
                     span=span,
                     start=m.start(),
                     end=m.end(),
-                    found=text[m.start():m.end()],
+                    found=text[m.start() : m.end()],
                     suggestion=good,
                     detail=why,
                 )
@@ -217,10 +220,10 @@ def fix_contacts(text: str, data: ContactBook | None = None) -> tuple[str, list[
             sug = re.sub(r"[（(][^（）()]*[）)]$", "", v.suggestion) if _inside_paren(text, v.start) else v.suggestion
             new = v.fixed_span_with(sug or v.suggestion)
         else:
-            if text[v.start:v.end] != v.found:
+            if text[v.start : v.end] != v.found:
                 continue
             new = v.suggestion
-        if new == text[v.start:v.end] or any(v.start < e and s < v.end for s, e, _, _ in edits):
+        if new == text[v.start : v.end] or any(v.start < e and s < v.end for s, e, _, _ in edits):
             continue
         edits.append((v.start, v.end, new, v.kind))
     out = text

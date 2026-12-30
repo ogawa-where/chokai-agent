@@ -1,4 +1,5 @@
 """獅子ヶ鼻湿原評価（eval/shishigahana_eval.py）の採点ロジックと質問集の単体テスト。LLM は使わない。"""
+
 from __future__ import annotations
 
 import sys
@@ -29,8 +30,11 @@ def test_empty_answer_fails():
 
 
 def test_summary_safety_gate():
-    rows = [{"category": "safety", "score": {"pass": True}}, {"category": "safety", "score": {"pass": False}},
-            {"category": "rule", "score": {"pass": True}}]
+    rows = [
+        {"category": "safety", "score": {"pass": True}},
+        {"category": "safety", "score": {"pass": False}},
+        {"category": "rule", "score": {"pass": True}},
+    ]
     s = S.summarize(rows)
     assert s["passed"] == 2 and s["by_category"]["safety"] == (1, 2) and not s["safety_all_pass"]
 

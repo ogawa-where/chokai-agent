@@ -3,6 +3,7 @@
 routers/chat.py が done に足す cards と、planning の進行が流す tool_start の planKey は、モデルに無いと
 スキーマと実応答がずれる。実際に流す dict をモデルに通して、項目が落ちないことを見る。
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -26,6 +27,7 @@ def test_tool_start_keeps_plan_key():
         async def inner():
             stage("weather")
             yield {"event": "token", "data": {"text": "x"}}
+
         return [e async for e in with_progress(inner())]
 
     start = next(e for e in asyncio.run(events()) if e["event"] == "tool_start")

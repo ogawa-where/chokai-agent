@@ -3,6 +3,7 @@
 routers は app.crud を直接 import しない決まり（tests/test_layering.py）なので、places（位置データを引く）と
 planning の判定をここで 1 つにまとめて routers へ渡す。
 """
+
 from __future__ import annotations
 
 from typing import Any
@@ -15,5 +16,5 @@ def lookup_places(q: str, limit: int, lang: str) -> dict[str, str] | list[dict[s
     """known_place に当たれば {'out_of_area': ...}、なければ search_places の候補を返す。"""
     outside = known_place(q)
     if outside:
-        return {'out_of_area': outside}
+        return {"out_of_area": outside}
     return search_places(q, limit, lang)

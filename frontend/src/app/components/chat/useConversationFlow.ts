@@ -18,7 +18,16 @@ interface Options {
   closeDrawer: () => void;
 }
 
-export function useConversationFlow({ session, planner, anchor, io, busy, resetForNew, resetForOpened, closeDrawer }: Options) {
+export function useConversationFlow({
+  session,
+  planner,
+  anchor,
+  io,
+  busy,
+  resetForNew,
+  resetForOpened,
+  closeDrawer,
+}: Options) {
   const { t } = useLang();
   const { loadState, selectedIdRef, reconcileRef, mountedRef } = session;
   const { setMessages, setConversationId, setConversationTitle, setLoadState, setLoadEpoch, setRefreshKey } = session;
@@ -45,7 +54,9 @@ export function useConversationFlow({ session, planner, anchor, io, busy, resetF
     } catch (e) {
       if (e instanceof AuthError) io.onAuthError?.();
       else setMessages((m) => [...m, { role: "assistant", text: t("chat.error"), failed: true }]);
-    } finally { if (mountedRef.current) setLoadState("ready"); }
+    } finally {
+      if (mountedRef.current) setLoadState("ready");
+    }
   };
 
   const openConversation = (id: number) => {

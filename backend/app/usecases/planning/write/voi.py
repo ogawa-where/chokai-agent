@@ -1,4 +1,5 @@
 """質問の価値判定。条件を変えてプランが実質変わるかを決定的に調べる（結果はキャッシュ）。"""
+
 from collections import Counter, OrderedDict
 
 from app.schemas.plan import Interest
@@ -14,8 +15,9 @@ _CACHE = OrderedDict()
 
 
 def interest_tags(data):
-    counts = Counter(tag for a in data.activities.values()
-                     for tag in (a.primary_tag, a.secondary_tag) if tag is not None)
+    counts = Counter(
+        tag for a in data.activities.values() for tag in (a.primary_tag, a.secondary_tag) if tag is not None
+    )
     return sorted(counts, key=lambda tag: (-counts[tag], tag))[:4]
 
 
@@ -40,16 +42,28 @@ def material(base_ctx, base_res, alt_ctx, alt_res):
 
 def matters(state, key, now, weather, data):
     # 状態・天気・時刻・しきい値が同じなら前回の結果を返す
-    cache_key = (state.model_dump_json(exclude={"history"}), key, now.date(),
-                 change_notes.weather_signature(weather, state.conditions.visit_date.value or now.date()),
-                 weather.model_dump_json() if weather else None, id(data), VOI_MODE, VOI_MIN_CHANGED, VOI_MAX_CALLS,
-                 # 今日の使える時間は時刻で変わるので、時刻もキーに入れる
-                 now.hour, now.minute, now.second, now.microsecond)
+    cache_key = (
+        state.model_dump_json(exclude={"history"}),
+        key,
+        now.date(),
+        change_notes.weather_signature(weather, state.conditions.visit_date.value or now.date()),
+        weather.model_dump_json() if weather else None,
+        id(data),
+        VOI_MODE,
+        VOI_MIN_CHANGED,
+        VOI_MAX_CALLS,
+        # 今日の使える時間は時刻で変わるので、時刻もキーに入れる
+        now.hour,
+        now.minute,
+        now.second,
+        now.microsecond,
+    )
     if cache_key in _CACHE:
         _CACHE.move_to_end(cache_key)
         return _CACHE[cache_key][1]
-    values = {"party_count": (1, 3), "has_car": (False,),
-              "effort": ("easy", "hard"), "interest": interest_tags(data)}[key]
+    values = {"party_count": (1, 3), "has_car": (False,), "effort": ("easy", "hard"), "interest": interest_tags(data)}[
+        key
+    ]
     if 1 + len(values) > VOI_MAX_CALLS:
         return True, "cap"
     base = state.model_copy(deep=True)

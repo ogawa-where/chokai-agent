@@ -1,4 +1,5 @@
 """Settings.extra_base_urls・model_display_name が、呼び出し側に直書きされている解析と同じ結果になることを固定する。"""
+
 from __future__ import annotations
 
 import pytest

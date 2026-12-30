@@ -1,4 +1,5 @@
 """ツール（usecases層）の整形・既出置換・予算計算。LLM もモデルも使わない。"""
+
 from __future__ import annotations
 
 import json
@@ -19,8 +20,7 @@ from app.usecases.tools import (
 class FakeStore:
     """crud 層の KnowledgeStore の代役（呼ばれた引数を記録するだけ）。"""
 
-    def __init__(self, search_result: SearchResult | None = None,
-                 grep_result: GrepResult | None = None):
+    def __init__(self, search_result: SearchResult | None = None, grep_result: GrepResult | None = None):
         self.search_result = search_result or SearchResult()
         self.grep_result = grep_result or GrepResult()
         self.search_calls: list[tuple[list[str], int | None]] = []
@@ -35,8 +35,13 @@ class FakeStore:
         return self.grep_result
 
 
-def hit(doc="06_水環境と湧水.md", heading=("4. 主要湧水地", "4.3 丸池様"),
-        text="丸池様は…", context="### 4.3 丸池様\n丸池様は…", score=0.91) -> SearchHit:
+def hit(
+    doc="06_水環境と湧水.md",
+    heading=("4. 主要湧水地", "4.3 丸池様"),
+    text="丸池様は…",
+    context="### 4.3 丸池様\n丸池様は…",
+    score=0.91,
+) -> SearchHit:
     return SearchHit(
         doc=doc,
         heading_path=list(heading),
@@ -68,15 +73,17 @@ def corpus_grep_store():
 def test_grep_english_apon_alias_finds_actual_hours(corpus_grep_store, pattern):
     out = run_grep(ToolContext(store=corpus_grep_store), pattern=pattern, max_matches=20)
     assert out["expanded_from"]["展開"] == "あぽん西浜"
-    assert any(m["doc"].startswith("08") and "あぽん西浜" in m["line"]
-               and "6:00〜21:30" in m["line"] for m in out["matches"])
+    assert any(
+        m["doc"].startswith("08") and "あぽん西浜" in m["line"] and "6:00〜21:30" in m["line"] for m in out["matches"]
+    )
 
 
 @pytest.mark.parametrize("pattern", ["アポン西浜", "あぽん西浜"])
 def test_grep_kana_apon_finds_actual_hours(corpus_grep_store, pattern):
     out = run_grep(ToolContext(store=corpus_grep_store), pattern=pattern, max_matches=20)
-    assert any(m["doc"].startswith("08") and "あぽん西浜" in m["line"]
-               and "6:00〜21:30" in m["line"] for m in out["matches"])
+    assert any(
+        m["doc"].startswith("08") and "あぽん西浜" in m["line"] and "6:00〜21:30" in m["line"] for m in out["matches"]
+    )
     if pattern == "アポン西浜":
         assert out["expanded_from"]["展開"] == "あぽん西浜"
     else:
@@ -92,12 +99,15 @@ def test_grep_non_alias_katakana_is_literal(corpus_grep_store):
     assert all(pattern in m["line"] for m in out["matches"])
 
 
-@pytest.mark.parametrize("pattern, canonical", [
-    ("Hokodate", "鉾立"),
-    ("hokodate", "鉾立"),
-    ("滝ノ小屋", "滝の小屋"),
-    ("Nemunooka", "ねむの丘"),
-])
+@pytest.mark.parametrize(
+    "pattern, canonical",
+    [
+        ("Hokodate", "鉾立"),
+        ("hokodate", "鉾立"),
+        ("滝ノ小屋", "滝の小屋"),
+        ("Nemunooka", "ねむの丘"),
+    ],
+)
 def test_grep_alias_finds_corpus_lines(corpus_grep_store, pattern, canonical):
     out = run_grep(ToolContext(store=corpus_grep_store), pattern=pattern)
     assert out["expanded_from"]["展開"] == canonical
@@ -155,15 +165,21 @@ def test_search_no_hit_passes_suggestion_through():
 
 
 def test_grep_returns_line_context_and_expansion():
-    store = FakeStore(grep_result=GrepResult(
-        matches=[GrepMatch(doc="09_年間カレンダーと運行営業期間.md",
-                           heading_path=["5. 山小屋の開設期間"],
-                           line="| 祓川ヒュッテ | 通年（無人開放）|",
-                           context="| 施設 | 期間 |\n| 祓川ヒュッテ | 通年（無人開放）|",
-                           match_count_in_doc=3)],
-        total_matches=12,
-        expanded_from={"入力": "滝ノ小屋", "展開": "滝の小屋"},
-    ))
+    store = FakeStore(
+        grep_result=GrepResult(
+            matches=[
+                GrepMatch(
+                    doc="09_年間カレンダーと運行営業期間.md",
+                    heading_path=["5. 山小屋の開設期間"],
+                    line="| 祓川ヒュッテ | 通年（無人開放）|",
+                    context="| 施設 | 期間 |\n| 祓川ヒュッテ | 通年（無人開放）|",
+                    match_count_in_doc=3,
+                )
+            ],
+            total_matches=12,
+            expanded_from={"入力": "滝ノ小屋", "展開": "滝の小屋"},
+        )
+    )
     out = run_grep(ToolContext(store=store), pattern="滝ノ小屋")
     assert store.grep_calls == [("滝ノ小屋", 8)]  # 省略時は既定8で呼ぶ
     assert out["total_matches"] == 12
@@ -289,12 +305,17 @@ class PerQueryStore(FakeStore):
 
 def test_per_query_search_interleaves_ranks_and_dedupes():
     shared = hit(doc="07_保全管理と防災・利用ルール.md", heading=("利用ルール",), text="共通のきまり")
-    store = PerQueryStore({
-        "Aのトイレ": [hit(doc="04_主要景勝地.md", heading=("A",), text="Aの1位"), shared,
-                      hit(doc="04_主要景勝地.md", heading=("A",), text="Aの3位")],
-        "Bのトイレ": [hit(doc="05_歴史文化観光.md", heading=("B",), text="Bの1位"), shared],
-        "Cのトイレ": [],
-    })
+    store = PerQueryStore(
+        {
+            "Aのトイレ": [
+                hit(doc="04_主要景勝地.md", heading=("A",), text="Aの1位"),
+                shared,
+                hit(doc="04_主要景勝地.md", heading=("A",), text="Aの3位"),
+            ],
+            "Bのトイレ": [hit(doc="05_歴史文化観光.md", heading=("B",), text="Bの1位"), shared],
+            "Cのトイレ": [],
+        }
+    )
     ctx = ToolContext(settings=Settings(), store=store, per_query_top_k=2)
     out = run_search(ctx, queries=["Aのトイレ", "Bのトイレ", "Cのトイレ"])
     # 1本ずつ別に検索した（融合しない）
@@ -317,17 +338,19 @@ def _m(doc, line, heading=("本文",)):
     return GrepMatch(doc=doc, heading_path=list(heading), line=line, context="", match_count_in_doc=1)
 
 
-H02_GREP = GrepResult(matches=[
-    _m("01_公園概要.md", "| 県営鉾立山荘 | 638人 | 877人 |"),
-    _m("01_公園概要.md", "- 指定管理者制度導入施設評価票 鉾立山荘 宿泊料金", heading=("出典",)),
-    _m("05_歴史文化観光.md", "| 象潟口（鉾立） | 鉾立山荘の前から登る |"),
-    _m("10_事業者ガイド受入体制.md", "| 鉾立山荘 | 宿泊。1泊2,200円。料金・定員の正本は05編 |"),
-], total_matches=38)
+H02_GREP = GrepResult(
+    matches=[
+        _m("01_公園概要.md", "| 県営鉾立山荘 | 638人 | 877人 |"),
+        _m("01_公園概要.md", "- 指定管理者制度導入施設評価票 鉾立山荘 宿泊料金", heading=("出典",)),
+        _m("05_歴史文化観光.md", "| 象潟口（鉾立） | 鉾立山荘の前から登る |"),
+        _m("10_事業者ガイド受入体制.md", "| 鉾立山荘 | 宿泊。1泊2,200円。料金・定員の正本は05編 |"),
+    ],
+    total_matches=38,
+)
 
 
 def test_rank_grep_matches_puts_lines_with_the_question_terms_first():
-    ranked = tools_mod.rank_grep_matches(list(H02_GREP.matches), "鉾立山荘",
-                                         "鉾立山荘の宿泊料金を教えてください。")
+    ranked = tools_mod.rank_grep_matches(list(H02_GREP.matches), "鉾立山荘", "鉾立山荘の宿泊料金を教えてください。")
     assert ranked[0].doc == "10_事業者ガイド受入体制.md"
     assert ranked[-1].heading_path == ["出典"]  # 出典の一覧の行は後ろ
     assert [m.line for m in ranked[1:3]] == [H02_GREP.matches[0].line, H02_GREP.matches[2].line]  # 同点は元の順
@@ -337,8 +360,9 @@ def test_grep_tool_reranks_with_the_users_question():
     from app.usecases.planning.core.turn_args import PlanTurn
 
     store = FakeStore(grep_result=H02_GREP)
-    ctx = ToolContext(settings=Settings(), store=store,
-                      plan_turn=PlanTurn(user_text="鉾立山荘の宿泊料金を教えてください。"))
+    ctx = ToolContext(
+        settings=Settings(), store=store, plan_turn=PlanTurn(user_text="鉾立山荘の宿泊料金を教えてください。")
+    )
     out = run_grep(ctx, pattern="鉾立山荘")
     assert store.grep_calls == [("鉾立山荘", Settings().grep_max_matches_limit)]  # 多めに取って切る
     assert out["matches"][0]["doc"] == "10_事業者ガイド受入体制.md"
@@ -353,11 +377,11 @@ def test_grep_tool_without_a_question_keeps_the_store_order():
 
 def test_tiny_budget_still_returns_valid_json_with_the_doc():
     """予算の残りが少なくても JSON を途中で切らない（tool_end の docs・出典の材料が消えないように）。"""
-    long_hit = hit(doc="01_公園概要.md", heading=("利用の状況",), text="鉾立山荘の設置目的は…" * 200,
-                   context="")
+    long_hit = hit(doc="01_公園概要.md", heading=("利用の状況",), text="鉾立山荘の設置目的は…" * 200, context="")
     s = Settings()
-    ctx = ToolContext(settings=s, store=FakeStore(SearchResult(hits=[long_hit])),
-                      context_chars_used=s.turn_budget_chars - 100)
+    ctx = ToolContext(
+        settings=s, store=FakeStore(SearchResult(hits=[long_hit])), context_chars_used=s.turn_budget_chars - 100
+    )
     with use_tool_context(ctx):
         raw = search_knowledge.invoke({"queries": ["鉾立山荘の宿泊料金"]})
     out = json.loads(raw)  # 壊れていない

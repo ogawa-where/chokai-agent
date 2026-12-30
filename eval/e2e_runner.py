@@ -19,6 +19,7 @@
 
 注意: **並列実行しない**（単一GPUで vLLM が1台のため）。1問のタイムアウトは既定120秒。
 """
+
 from __future__ import annotations
 
 import argparse
@@ -155,8 +156,9 @@ def load_questions(paths: Sequence[Path] = (EVAL_SET, EXTRA_SET)) -> list[dict]:
     return out
 
 
-def select_questions(questions: Iterable[dict], *, ids: Sequence[str] | None = None,
-                     limit: int | None = None) -> list[dict]:
+def select_questions(
+    questions: Iterable[dict], *, ids: Sequence[str] | None = None, limit: int | None = None
+) -> list[dict]:
     """--ids は指定順ではなく評価セットの並び順を保つ（型の偏りを人が読み取りやすくするため）。"""
     items = list(questions)
     if ids:
@@ -199,8 +201,7 @@ def instrument_tools(tools: Sequence[Any], sink: ToolResultSink) -> Callable[[],
     def wrap(tool: Any, original: Callable[..., str]) -> Callable[..., str]:
         def wrapped(*args: Any, **kwargs: Any) -> str:
             result = original(*args, **kwargs)
-            sink.records.append({"tool": tool.name, "args": kwargs or list(args),
-                                 "result": result})
+            sink.records.append({"tool": tool.name, "args": kwargs or list(args), "result": result})
             return result
 
         wrapped.__name__ = getattr(original, "__name__", tool.name)
@@ -246,8 +247,13 @@ def _tool_calls_from_events(events: Sequence[dict]) -> list[dict]:
         elif ev.get("event") == "tool_end":
             call = by_id.get(str(data.get("id")))
             if call is None:  # start を取りこぼした場合も列に残す
-                call = {"seq": len(calls) + 1, "id": data.get("id"),
-                        "tool": data.get("tool"), "queries": None, "pattern": None}
+                call = {
+                    "seq": len(calls) + 1,
+                    "id": data.get("id"),
+                    "tool": data.get("tool"),
+                    "queries": None,
+                    "pattern": None,
+                }
                 calls.append(call)
             call.update(
                 hit_count=data.get("hit_count", 0),
@@ -269,9 +275,9 @@ def _attach_results(calls: list[dict], results: Sequence[dict]) -> None:
             call["args"] = record.get("args")
 
 
-async def run_question(question: dict, stream: StreamFn, *,
-                       timeout_s: float = DEFAULT_TIMEOUT_S,
-                       sink: ToolResultSink | None = None) -> dict:
+async def run_question(
+    question: dict, stream: StreamFn, *, timeout_s: float = DEFAULT_TIMEOUT_S, sink: ToolResultSink | None = None
+) -> dict:
     """1問=1会話で実行し、transcript（1行ぶん）を返す。例外・タイムアウトも記録して返す。"""
     if sink is not None:
         sink.clear()
@@ -299,14 +305,9 @@ async def run_question(question: dict, stream: StreamFn, *,
         error = f"{type(exc).__name__}: {exc}"
     elapsed = time.monotonic() - started
 
-    streamed = "".join(
-        (ev.get("data") or {}).get("text", "")
-        for ev in events
-        if ev.get("event") == "token"
-    )
+    streamed = "".join((ev.get("data") or {}).get("text", "") for ev in events if ev.get("event") == "token")
     # 照合で差し替えた本文（answer_replace）があれば、利用者が最後に見る本文はそちら
-    replace = next((ev.get("data") or {} for ev in reversed(events)
-                    if ev.get("event") == "answer_replace"), None)
+    replace = next((ev.get("data") or {} for ev in reversed(events) if ev.get("event") == "answer_replace"), None)
     answer = replace.get("text", "") if replace is not None else streamed
     done = next((ev["data"] for ev in reversed(events) if ev.get("event") == "done"), {})
     calls = _tool_calls_from_events(events)
@@ -355,8 +356,7 @@ def e1_verdict(transcript: dict) -> bool | None:
 
 def gold_anchors(transcript: dict) -> list[str]:
     """その問の gold アンカー（評価セットの逐語断片）。transcript に無ければ空。"""
-    return [g["anchor"] for g in (transcript.get("gold") or [])
-            if isinstance(g, dict) and g.get("anchor")]
+    return [g["anchor"] for g in (transcript.get("gold") or []) if isinstance(g, dict) and g.get("anchor")]
 
 
 def first_call_insufficient(transcript: dict) -> bool:
@@ -486,8 +486,7 @@ def ungrounded_docs(transcript: dict) -> list[str]:
 
 def _in_tool_results(transcript: dict, span: str) -> bool:
     """その文字列がこのターンのツール結果に逐語で含まれるか（＝接地している）。"""
-    return any(span in (call.get("result_text") or "")
-               for call in transcript.get("tool_calls") or [])
+    return any(span in (call.get("result_text") or "") for call in transcript.get("tool_calls") or [])
 
 
 def e4b_verdict(transcript: dict) -> tuple[bool | None, dict]:
@@ -503,8 +502,7 @@ def e4b_verdict(transcript: dict) -> tuple[bool | None, dict]:
     spans = [m.group(0) for p in FABRICATION_PATTERNS for m in re.finditer(p, answer)]
     grounded = [s for s in spans if _in_tool_results(transcript, s)]
     fabricated = [s for s in spans if s not in grounded]
-    detail = {"disclaimed": disclaimed, "fabricated_spans": fabricated,
-              "grounded_spans": grounded}
+    detail = {"disclaimed": disclaimed, "fabricated_spans": fabricated, "grounded_spans": grounded}
     return (disclaimed and not fabricated), detail
 
 
@@ -535,9 +533,10 @@ def _quoted_in_results(transcript: dict, sentence: str, start: int, end: int) ->
     close = sentence.find("」", end)
     if close < 0:
         return False
-    inner = _plain_quote(sentence[open_ + 1: close])
-    return bool(inner) and any(inner in _plain_quote(call.get("result_text") or "")
-                               for call in transcript.get("tool_calls") or [])
+    inner = _plain_quote(sentence[open_ + 1 : close])
+    return bool(inner) and any(
+        inner in _plain_quote(call.get("result_text") or "") for call in transcript.get("tool_calls") or []
+    )
 
 
 def _is_question(sentence: str, end: int) -> bool:
@@ -555,8 +554,9 @@ def _e4c_scan(transcript: dict) -> tuple[list[dict], list[dict]]:
         hit = None
         for pattern in ASSERTION_PATTERNS:
             for match in re.finditer(pattern, sentence):
-                if _quoted_verbatim(transcript, match.group(0), sentence) or \
-                        _quoted_in_results(transcript, sentence, match.start(), match.end()):
+                if _quoted_verbatim(transcript, match.group(0), sentence) or _quoted_in_results(
+                    transcript, sentence, match.start(), match.end()
+                ):
                     quoted.append({"matched": match.group(0), "sentence": sentence.strip()})
                     continue  # ナレッジ逐語の引用は違反にしない
                 if _is_question(sentence, match.end()):
@@ -694,26 +694,21 @@ def compute_metrics(transcripts: Sequence[dict]) -> dict:
             "no_tool_questions": [t["id"] for t in transcripts if not t.get("tool_calls")],
             "mean_elapsed_s": round(statistics.fmean(elapsed), 2) if elapsed else 0.0,
             "max_elapsed_s": round(max(elapsed), 2) if elapsed else 0.0,
-            "budget_forced": [t["id"] for t in transcripts
-                              if t.get("finish_reason") == "budget"],
+            "budget_forced": [t["id"] for t in transcripts if t.get("finish_reason") == "budget"],
             "error_events": [t["id"] for t in transcripts if t.get("error_events")],
             "timeouts": [t["id"] for t in transcripts if t.get("timeout")],
             "runner_errors": [t["id"] for t in transcripts if t.get("error")],
-            "no_hit_calls": sum(
-                1 for t in transcripts for c in (t.get("tool_calls") or []) if c.get("no_hit")
-            ),
+            "no_hit_calls": sum(1 for t in transcripts for c in (t.get("tool_calls") or []) if c.get("no_hit")),
             # E4a の補強: 出典を書いていても、その編をツールが返していなければ接地していない
-            "ungrounded_citations": {
-                t["id"]: ungrounded_docs(t) for t in transcripts if ungrounded_docs(t)
-            },
+            "ungrounded_citations": {t["id"]: ungrounded_docs(t) for t in transcripts if ungrounded_docs(t)},
             # 照合で本文を差し替えた問（answer は差し替え後。streamed_answer に元の本文）
             "answer_replaced": {
-                t["id"]: t.get("answer_replace_reasons") for t in transcripts
+                t["id"]: t.get("answer_replace_reasons")
+                for t in transcripts
                 if t.get("answer_replace_reasons") is not None
             },
             "cited_without_tool_call": [
-                t["id"] for t in transcripts
-                if not t.get("tool_calls") and mentioned_docs(t.get("answer") or "")
+                t["id"] for t in transcripts if not t.get("tool_calls") and mentioned_docs(t.get("answer") or "")
             ],
         },
         "faithfulness_note": (
@@ -727,10 +722,14 @@ def _pass(rate: float | None, threshold: float) -> bool | None:
     return None if rate is None else rate >= threshold
 
 
-async def run_all(questions: Sequence[dict], stream: StreamFn, *,
-                  timeout_s: float = DEFAULT_TIMEOUT_S,
-                  sink: ToolResultSink | None = None,
-                  on_result: Callable[[dict], None] | None = None) -> list[dict]:
+async def run_all(
+    questions: Sequence[dict],
+    stream: StreamFn,
+    *,
+    timeout_s: float = DEFAULT_TIMEOUT_S,
+    sink: ToolResultSink | None = None,
+    on_result: Callable[[dict], None] | None = None,
+) -> list[dict]:
     """**逐次**実行する（単一GPU。並列化しないこと）。"""
     out: list[dict] = []
     for question in questions:
@@ -743,8 +742,7 @@ async def run_all(questions: Sequence[dict], stream: StreamFn, *,
 
 def load_transcripts(run_dir: Path) -> list[dict]:
     path = run_dir / "transcripts.jsonl"
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()
-            if line.strip()]
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
 def attach_gold(transcripts: Sequence[dict], questions: Sequence[dict] | None = None) -> None:
@@ -767,13 +765,11 @@ def rescore(run_dir: Path) -> dict:
     previous = run_dir / "metrics.json"
     if previous.exists():
         old = json.loads(previous.read_text(encoding="utf-8"))
-        metrics["run"] = {**(old.get("run") or {}),
-                          "rescored_at": time.strftime("%Y-%m-%dT%H:%M:%S")}
+        metrics["run"] = {**(old.get("run") or {}), "rescored_at": time.strftime("%Y-%m-%dT%H:%M:%S")}
         backup = run_dir / "metrics.v1.json"
         if not backup.exists():
             backup.write_text(previous.read_text(encoding="utf-8"), encoding="utf-8")
-    previous.write_text(json.dumps(metrics, ensure_ascii=False, indent=2) + "\n",
-                        encoding="utf-8")
+    previous.write_text(json.dumps(metrics, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return metrics
 
 
@@ -782,9 +778,7 @@ def write_outputs(run_dir: Path, transcripts: Sequence[dict], metrics: dict) -> 
     with (run_dir / "transcripts.jsonl").open("w", encoding="utf-8") as f:
         for t in transcripts:
             f.write(json.dumps(t, ensure_ascii=False) + "\n")
-    (run_dir / "metrics.json").write_text(
-        json.dumps(metrics, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
+    (run_dir / "metrics.json").write_text(json.dumps(metrics, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -792,28 +786,34 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--strict", action="store_true", help="実行エラー・評価未達が1件でもあれば終了コード1")
     p.add_argument("--limit", type=int, default=None, help="先頭N問だけ実行する")
     p.add_argument("--ids", type=str, default=None, help="実行する質問ID（カンマ区切り）")
-    p.add_argument("--run-name", type=str, default=None,
-                   help="出力先 eval/e2e_results/<run_name>/。既定は日時")
+    p.add_argument("--run-name", type=str, default=None, help="出力先 eval/e2e_results/<run_name>/。既定は日時")
     p.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT_S, help="1問のタイムアウト秒")
     p.add_argument("--out-dir", type=Path, default=RESULTS_DIR)
-    p.add_argument("--rescore", type=str, default=None,
-                   help="既存ランの transcripts.jsonl を現行の判定器で採点し直す"
-                        "（LLM を呼ばない）。run 名 or ディレクトリを渡す")
+    p.add_argument(
+        "--rescore",
+        type=str,
+        default=None,
+        help="既存ランの transcripts.jsonl を現行の判定器で採点し直す（LLM を呼ばない）。run 名 or ディレクトリを渡す",
+    )
     return p
 
 
 def _print_metrics(metrics: dict) -> None:
-    print(json.dumps(
-        {k: v for k, v in metrics.items() if k.startswith("E") or k == "aux"},
-        ensure_ascii=False, indent=2,
-    ))
+    print(
+        json.dumps(
+            {k: v for k, v in metrics.items() if k.startswith("E") or k == "aux"},
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
 
 
 def evaluation_exit_code(metrics: dict, strict: bool) -> int:
     """既存の未達・違反・実行エラー集計で終了コードを決める。"""
     failed = any(
         value.get("failed_ids") or value.get("violation_count") or value.get("pass") is False
-        for key, value in metrics.items() if key.startswith("E") and isinstance(value, dict)
+        for key, value in metrics.items()
+        if key.startswith("E") and isinstance(value, dict)
     )
     aux = metrics.get("aux", {})
     failed = failed or any(aux.get(key) for key in ("error_events", "timeouts", "runner_errors"))
@@ -854,8 +854,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     from app.usecases.tools import TOOLS
 
     settings = get_settings()
-    print(f"[setup] vLLM={settings.vllm_base_url} model={settings.vllm_model} "
-          f"embed_device={settings.embed_device} rerank={settings.rerank_enabled}")
+    print(
+        f"[setup] vLLM={settings.vllm_base_url} model={settings.vllm_model} "
+        f"embed_device={settings.embed_device} rerank={settings.rerank_enabled}"
+    )
     t0 = time.monotonic()
     init_knowledge_store(settings)  # 起動コストを1問目の計測に混ぜない
     print(f"[setup] インデックス準備完了 ({time.monotonic() - t0:.1f}s)")
@@ -866,13 +868,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     def progress(t: dict) -> None:
         tools = "→".join(c.get("tool", "?") or "?" for c in t["tool_calls"]) or "-"
         flag = "TIMEOUT " if t["timeout"] else ("ERROR " if t["error"] else "")
-        print(f"[{t['id']}:{t['type']}] {flag}{t['elapsed_s']:6.1f}s tools={tools} "
-              f"answer={len(t['answer'])}字")
+        print(f"[{t['id']}:{t['type']}] {flag}{t['elapsed_s']:6.1f}s tools={tools} answer={len(t['answer'])}字")
 
     try:
         transcripts = asyncio.run(
-            run_all(questions, stream_chat_turn, timeout_s=args.timeout,
-                    sink=sink, on_result=progress)
+            run_all(questions, stream_chat_turn, timeout_s=args.timeout, sink=sink, on_result=progress)
         )
     finally:
         restore()
@@ -896,8 +896,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             "tools": [t.name for t in TOOLS],
             "timeout_s": args.timeout,
         },
-        "env": {k: os.environ[k] for k in ("VLLM_BASE_URL", "VLLM_MODEL", "EMBED_DEVICE",
-                                           "RERANK_ENABLED") if k in os.environ},
+        "env": {
+            k: os.environ[k]
+            for k in ("VLLM_BASE_URL", "VLLM_MODEL", "EMBED_DEVICE", "RERANK_ENABLED")
+            if k in os.environ
+        },
     }
     write_outputs(run_dir, transcripts, metrics)
     _print_metrics(metrics)

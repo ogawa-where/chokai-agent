@@ -2,6 +2,7 @@
 
 app.* は import しない（payload は snapshot に保存した dict をそのまま返す）。
 """
+
 from __future__ import annotations
 
 from datetime import date as Date

@@ -1,4 +1,5 @@
 """出発地の問いに登山口を並べる（現在地 → 登山口 → 道の駅の順。冬期閉鎖の登山口は出さない）。"""
+
 from datetime import date, datetime
 
 from app.catalog.activity_store import get_planning_data

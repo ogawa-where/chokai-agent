@@ -1,4 +1,5 @@
 """T6 データの検査と起動時の検査。"""
+
 from __future__ import annotations
 
 import itertools
@@ -295,8 +296,11 @@ def test_validate_data_tool_catches_schema_and_reference_errors(tmp_path, monkey
 def test_beach_swimming_windows_match_official_pages():
     """象潟は遊泳期間 7/18〜8/16（8/16 で終了＝実績）。7/1〜8/31 はキャンプ場の期間で遊泳ではない。"""
     acts = {a["id"]: a for a in _raw("activities_seed.json")["activities"]}
-    expect = {"ACT-0306": ("2026-07-17", "2026-08-16"), "ACT-0307": ("2026-07-18", "2026-08-16"),
-              "ACT-0308": ("2026-07-18", "2026-08-16")}
+    expect = {
+        "ACT-0306": ("2026-07-17", "2026-08-16"),
+        "ACT-0307": ("2026-07-18", "2026-08-16"),
+        "ACT-0308": ("2026-07-18", "2026-08-16"),
+    }
     for aid, (s, e) in expect.items():
         (w,) = acts[aid]["open_windows"]
         assert (w["start"], w["end"]) == (s, e), aid
@@ -409,33 +413,33 @@ def test_loaded_rules_and_links_carry_english():
 # 旧 caveats.EN_LEADS の12件。text_en の what（状況）＋ do（指示）にそのまま入っている
 _OLD_EN_LEADS = {
     "GATE-BEAR-1": "This place is inside a bear no-entry area set by Akita Prefecture. "
-                   "Cancel this activity, and do not enter even by switching to another course.",
+    "Cancel this activity, and do not enter even by switching to another course.",
     "GATE-BEAR-2": "April to November is the season when Asian black bears appear in the mountains and satoyama "
-                   "(village woodlands). Check recent sightings on Kumadas, carry a bear bell, and move in a group.",
+    "(village woodlands). Check recent sightings on Kumadas, carry a bear bell, and move in a group.",
     "GATE-BEAR-4": "In spring and autumn, bear sightings concentrate in the early morning and evening, "
-                   "which also overlaps with the wild-vegetable and mushroom seasons. "
-                   "Avoid mountain walks in the early morning and evening, or move in a group.",
+    "which also overlaps with the wild-vegetable and mushroom seasons. "
+    "Avoid mountain walks in the early morning and evening, or move in a group.",
     "GATE-FERRY-1": "The Tobishima ferry may be cancelled due to weather, and the number of sailings changes by season "
-                    "(one sailing per day from October to March). "
-                    "Before you go, check the day's information from the Sakata City ferry office.",
+    "(one sailing per day from October to March). "
+    "Before you go, check the day's information from the Sakata City ferry office.",
     "GATE-FERRY-2": "From October to March the Tobishima ferry runs one sailing per day, and your time on the island "
-                    "is about 3 hours. Plan to stay overnight on the island instead of a day trip.",
+    "is about 3 hours. Plan to stay overnight on the island instead of a day trip.",
     "GATE-DAY-5": "Entry to the Shishigahana Wetland (Nakajimadai Recreation Forest) trail is until 14:00 "
-                  "and you must be out by 16:00. Do not plan to enter in the afternoon.",
+    "and you must be out by 16:00. Do not plan to enter in the afternoon.",
     "GATE-SOLO-1": "In mountain accidents, the rate of death or going missing is 15.3% for solo climbers, "
-                   "about 2.8 times that of groups (5.5%). If you are alone, find a companion or arrange a guide.",
+    "about 2.8 times that of groups (5.5%). If you are alone, find a companion or arrange a guide.",
     "GATE-SOLO-5": "The Nikaho City Tourism Association asks visitors to refrain from entering Shishigahana Wetland "
-                   "alone or in the early morning or late at night. "
-                   "Do not enter alone, or in the early morning or late at night.",
+    "alone or in the early morning or late at night. "
+    "Do not enter alone, or in the early morning or late at night.",
     "GATE-FAC-4": "In the mountains, plan on the assumption that your cell phone will have no signal. "
-                  "Before you go, share with someone the time by which you will report that you are back down, "
-                  "and the steps for calling for help if that time passes.",
+    "Before you go, share with someone the time by which you will report that you are back down, "
+    "and the steps for calling for help if that time passes.",
     "GATE-SNOW-2": "Right after snowfall, or when the temperature rises sharply, snow-covered slopes are at risk of "
-                   "avalanches. At those times, stop any activity on snow-covered slopes.",
+    "avalanches. At those times, stop any activity on snow-covered slopes.",
     "GATE-AGE-2": "Children in 3rd grade of elementary school or younger need a guardian with them to take part in "
-                  "paddle sports. If a child in 3rd grade or younger takes part, a guardian must accompany them.",
+    "paddle sports. If a child in 3rd grade or younger takes part, a guardian must accompany them.",
     "GATE-VOL-1": "Mt. Chokai is an active volcano. Around the summit and Shinzan, bringing and wearing a helmet is "
-                  "required. Bring and wear a helmet, and get a briefing about volcanic gases.",
+    "required. Bring and wear a helmet, and get a briefing about volcanic gases.",
 }
 
 
@@ -464,66 +468,69 @@ def test_english_keeps_every_number_of_the_rule():
         assert text_en_errors(r) == [], r["id"]
 
 
-@pytest.mark.parametrize("ja, en, ok", [
-    ("入山14時まで", "Entry is until 14:00", True),
-    ("入山14時まで", "Entry is until 2 pm", True),
-    ("入山14時まで", "Entry is until 2:00 p.m.", True),
-    ("入山14時まで", "Entry is until 4 pm", False),
-    ("4時25分ごろ", "around 4:25", True),
-    ("11〜12月", "November to December", True),
-    ("11〜12月", "Nov to Dec", True),
-    ("11〜12月", "October to December", False),
-    ("2,236m", "2,236 m", True),
-    ("2,236m", "2236 m", True),
-    ("2,236m", "2,263 m", False),
-    ("7,700円", "¥7,700", True),
-    ("100万円以下の罰金", "a fine of up to 1 million yen", True),
-    ("100万円以下の罰金", "a fine of up to ¥1,000,000", True),
-    ("100万円以下の罰金", "a fine of up to 100 yen", False),
-    ("8割", "80%", True),
-    ("1人での登山", "climbing alone", True),
-    ("1日1航海", "one sailing per day", True),
-    ("3週間", "three weeks", True),
-    ("3週間", "two weeks", False),
-    ("17:00〜翌8:00", "from 5 pm to 8:00 the next morning", True),
-    ("17:00〜翌8:00", "from 17:00 to 8 am the next morning", True),
-    ("17:00〜翌8:00", "from 16:00 to 8:00", False),
-    ("5合目", "the 5th station", True),
-    ("三人で", "with three people", True),
-    ("三人で", "with two people", False),
-    ("装備不十分", "insufficient gear", True),  # 十分は数ではない
-    ("15.3％", "15.3%", True),
-    ("15.3％", "15%", False),
-    # 時の am・pm と、分の単位を取り違えない
-    ("9時に出発", "start at 9 am", True),
-    ("9時に出発", "start at 9 a.m.", True),
-    ("9時に出発", "start at 9:00", True),
-    ("9時に出発", "start at 09:00", True),
-    ("9時に出発", "start at 9 pm", False),
-    ("9時に出発", "start at 9:00 pm", False),
-    ("9時に出発", "start at 9:30", False),
-    ("午後2時から", "from 2 pm", True),
-    ("午後2時から", "from 2 am", False),
-    ("入山14時まで", "Entry is until 2:30 pm", False),
-    ("入山14時まで", "Entry is until 14 km", False),
-    ("入山14時まで", "Entry is until 14:30", False),
-    ("12時まで", "until noon", True),
-    ("12時まで", "until 12 pm", True),
-    ("12時まで", "until 12 am", False),
-    ("0時まで", "until midnight", True),
-    ("24時まで", "until 24:00", True),
-    ("24時まで", "until 12 am", True),
-    ("4時25分ごろ", "around 4:25 am", True),
-    ("4時25分ごろ", "around 4:25 pm", False),
-    ("4時25分ごろ", "around 4 am, 25 minutes", False),
-    ("9時半に", "at 9:30", True),
-    ("9時半に", "at 9 am", False),
-    ("30分前", "30 minutes before", True),
-    ("30分前", "30 min before", True),
-    ("30分前", "a 30-minute walk", True),
-    ("30分前", "30 hours before", False),
-    ("30分前", "30 days before", False),
-])
+@pytest.mark.parametrize(
+    "ja, en, ok",
+    [
+        ("入山14時まで", "Entry is until 14:00", True),
+        ("入山14時まで", "Entry is until 2 pm", True),
+        ("入山14時まで", "Entry is until 2:00 p.m.", True),
+        ("入山14時まで", "Entry is until 4 pm", False),
+        ("4時25分ごろ", "around 4:25", True),
+        ("11〜12月", "November to December", True),
+        ("11〜12月", "Nov to Dec", True),
+        ("11〜12月", "October to December", False),
+        ("2,236m", "2,236 m", True),
+        ("2,236m", "2236 m", True),
+        ("2,236m", "2,263 m", False),
+        ("7,700円", "¥7,700", True),
+        ("100万円以下の罰金", "a fine of up to 1 million yen", True),
+        ("100万円以下の罰金", "a fine of up to ¥1,000,000", True),
+        ("100万円以下の罰金", "a fine of up to 100 yen", False),
+        ("8割", "80%", True),
+        ("1人での登山", "climbing alone", True),
+        ("1日1航海", "one sailing per day", True),
+        ("3週間", "three weeks", True),
+        ("3週間", "two weeks", False),
+        ("17:00〜翌8:00", "from 5 pm to 8:00 the next morning", True),
+        ("17:00〜翌8:00", "from 17:00 to 8 am the next morning", True),
+        ("17:00〜翌8:00", "from 16:00 to 8:00", False),
+        ("5合目", "the 5th station", True),
+        ("三人で", "with three people", True),
+        ("三人で", "with two people", False),
+        ("装備不十分", "insufficient gear", True),  # 十分は数ではない
+        ("15.3％", "15.3%", True),
+        ("15.3％", "15%", False),
+        # 時の am・pm と、分の単位を取り違えない
+        ("9時に出発", "start at 9 am", True),
+        ("9時に出発", "start at 9 a.m.", True),
+        ("9時に出発", "start at 9:00", True),
+        ("9時に出発", "start at 09:00", True),
+        ("9時に出発", "start at 9 pm", False),
+        ("9時に出発", "start at 9:00 pm", False),
+        ("9時に出発", "start at 9:30", False),
+        ("午後2時から", "from 2 pm", True),
+        ("午後2時から", "from 2 am", False),
+        ("入山14時まで", "Entry is until 2:30 pm", False),
+        ("入山14時まで", "Entry is until 14 km", False),
+        ("入山14時まで", "Entry is until 14:30", False),
+        ("12時まで", "until noon", True),
+        ("12時まで", "until 12 pm", True),
+        ("12時まで", "until 12 am", False),
+        ("0時まで", "until midnight", True),
+        ("24時まで", "until 24:00", True),
+        ("24時まで", "until 12 am", True),
+        ("4時25分ごろ", "around 4:25 am", True),
+        ("4時25分ごろ", "around 4:25 pm", False),
+        ("4時25分ごろ", "around 4 am, 25 minutes", False),
+        ("9時半に", "at 9:30", True),
+        ("9時半に", "at 9 am", False),
+        ("30分前", "30 minutes before", True),
+        ("30分前", "30 min before", True),
+        ("30分前", "a 30-minute walk", True),
+        ("30分前", "30 hours before", False),
+        ("30分前", "30 days before", False),
+    ],
+)
 def test_number_check_normalises_units(ja, en, ok):
     from app.catalog.activity_store import en_number_gaps
 

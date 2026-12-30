@@ -16,7 +16,13 @@ import type { TurnDeps } from "./useTurnState";
 /** このターンでプランが出たときに、応答の行へ載せる分。 */
 function planFields({ turn }: TurnDeps) {
   const hasPlan = turn.planThisTurnRef.current;
-  return { hasPlan, proposalPlan: hasPlan && turn.receivedPlanRef.current?.proposal_no && isNewProposal(turn.receivedPlanRef.current) ? turn.receivedPlanRef.current : undefined };
+  return {
+    hasPlan,
+    proposalPlan:
+      hasPlan && turn.receivedPlanRef.current?.proposal_no && isNewProposal(turn.receivedPlanRef.current)
+        ? turn.receivedPlanRef.current
+        : undefined,
+  };
 }
 
 /** ターンの始まり：画面の状態を「考え中」へ戻し、利用者の発話を並べる。 */
@@ -29,9 +35,21 @@ function beginTurn(deps: TurnDeps, raw: string, retry: ChatMessage | undefined):
   const clientTurnId = createClientTurnId();
   turn.setCancelNote(false);
   turn.setRetrying(retry !== undefined);
-  turn.turnRef.current = { text: raw, clientTurnId, user: userMessage, conversationId: session.conversationId, messageId: null, serverDone: false };
-  session.setMessages((m) => retry ? m.filter((item, index) => !(item.role === "assistant" && item.failed && m[index - 1] === retry))
-    .map(item => item === retry ? userMessage : item) : [...m, userMessage]);
+  turn.turnRef.current = {
+    text: raw,
+    clientTurnId,
+    user: userMessage,
+    conversationId: session.conversationId,
+    messageId: null,
+    serverDone: false,
+  };
+  session.setMessages((m) =>
+    retry
+      ? m
+          .filter((item, index) => !(item.role === "assistant" && item.failed && m[index - 1] === retry))
+          .map((item) => (item === retry ? userMessage : item))
+      : [...m, userMessage],
+  );
   if (!retry) composer.setInput("");
   deps.setFreeAnswer(false);
   turn.setQueuePosition(null);
@@ -72,7 +90,9 @@ async function completeTurn(deps: TurnDeps, ctx: TurnContext, done: DonePayload,
   if (!session.mountedRef.current || ctx.controller.signal.aborted) return;
   // あとからのツール呼び出しで外した「まとめています」が、本文が一括で差し替わって戻らないことがある。
   // ツールを使ったターンなら、確定時に必ず「まとめました」を（言い直しの行の前に）置く。
-  turn.toolTraceRef.current = traceOnFinish(turn.toolTraceRef.current, { replaced: turn.replacedRef.current !== null && turn.revisedNoteRef.current });
+  turn.toolTraceRef.current = traceOnFinish(turn.toolTraceRef.current, {
+    replaced: turn.replacedRef.current !== null && turn.revisedNoteRef.current,
+  });
   turn.setToolTrace(turn.toolTraceRef.current);
   typewriter.setStreamingText(null);
   session.setMessages((m) => [
@@ -117,15 +137,25 @@ async function recoverDuplicate(deps: TurnDeps, ctx: TurnContext) {
 }
 
 /** 送信が失敗した：断られた発話は入力欄へ戻し、通信失敗は会話に残して再送できるようにする。 */
-async function failTurn(deps: TurnDeps, ctx: TurnContext, e: unknown, raw: string, retry: ChatMessage | undefined, errorText: string) {
+async function failTurn(
+  deps: TurnDeps,
+  ctx: TurnContext,
+  e: unknown,
+  raw: string,
+  retry: ChatMessage | undefined,
+  errorText: string,
+) {
   const { turn, typewriter, session, composer, io } = deps;
-  if (!session.mountedRef.current || ctx.controller.signal.aborted || (e instanceof Error && e.name === "AbortError")) return;
+  if (!session.mountedRef.current || ctx.controller.signal.aborted || (e instanceof Error && e.name === "AbortError"))
+    return;
   if (!isCurrentTurn(deps, ctx)) return;
   if (e instanceof ApiError && e.code === "turn_already_sent") return recoverDuplicate(deps, ctx);
   if (e instanceof ApiError && (e.code === "too_long" || e.status === 413 || e.status === 422)) {
     // 断られた発話は失敗の吹き出しにしない。発話を取り下げ、文を入力欄へ戻して直せるようにする
     typewriter.setStreamingText(null);
-    session.setMessages((m) => retry ? m.map((item) => item === ctx.userMessage ? retry : item) : m.filter((item) => item !== ctx.userMessage));
+    session.setMessages((m) =>
+      retry ? m.map((item) => (item === ctx.userMessage ? retry : item)) : m.filter((item) => item !== ctx.userMessage),
+    );
     composer.setInput(raw);
     composer.setRejected({ long: e.code === "too_long" || e.status === 413, text: e.message });
     return;
@@ -143,8 +173,15 @@ async function failTurn(deps: TurnDeps, ctx: TurnContext, e: unknown, raw: strin
   turn.toolTraceRef.current = settleScaffold(turn.toolTraceRef.current);
   typewriter.setStreamingText(null);
   session.setMessages((m) => [
-    ...m.map(item => item === ctx.userMessage ? { ...item, failed: true } : item),
-    { role: "assistant", text: displayText(e, errorText), toolTrace: turn.toolTraceRef.current, replayThought: true, failed: true, ...planFields(deps) },
+    ...m.map((item) => (item === ctx.userMessage ? { ...item, failed: true } : item)),
+    {
+      role: "assistant",
+      text: displayText(e, errorText),
+      toolTrace: turn.toolTraceRef.current,
+      replayThought: true,
+      failed: true,
+      ...planFields(deps),
+    },
   ]);
 }
 
@@ -161,15 +198,19 @@ export function useSubmitTurn(deps: TurnDeps) {
     const latest = await io.loadConversation(session.conversationId!).catch(() => null);
     resendCheckRef.current = false;
     // 生成中なら再送せず「返答を作っています」に戻す（読み直しが返事を表示する）。
-    if (latest?.generating && session.mountedRef.current) { session.setMessages(restoredMessages(latest, { offerResend: true })); return true; }
+    if (latest?.generating && session.mountedRef.current) {
+      session.setMessages(restoredMessages(latest, { offerResend: true }));
+      return true;
+    }
     return false;
   };
 
   return async (raw: string, retry?: ChatMessage) => {
     const text = raw.trim();
-    if (!text || busy || turn.abortRef.current || session.loadState !== "ready" || [...text].length > MAX_MESSAGE_CHARS) return;
+    if (!text || busy || turn.abortRef.current || session.loadState !== "ready" || [...text].length > MAX_MESSAGE_CHARS)
+      return;
     const resend = retry?.serverId != null && session.conversationId != null;
-    if (resend && await resendBlocked()) return;
+    if (resend && (await resendBlocked())) return;
     deps.composer.setRejected(null);
     const firstTurn = !session.messages.some((message) => message.role === "user");
     const ctx = beginTurn(deps, raw, retry);
@@ -177,15 +218,24 @@ export function useSubmitTurn(deps: TurnDeps) {
       // 再読み込みで戻した発話の再送：サーバに返事のない古い発話が残っているので、先に取り消す
       // （再送は新しい発話になるため、そのままだと同じ文が 2 つ並ぶ）。取り消せなくても送信は続ける。
       if (resend) {
-        try { await cancelUnansweredMessage(session.conversationId!, retry.serverId!); }
-        catch (e) { if (e instanceof AuthError) throw e; }
+        try {
+          await cancelUnansweredMessage(session.conversationId!, retry.serverId!);
+        } catch (e) {
+          if (e instanceof AuthError) throw e;
+        }
       }
       const done = await io.onSend(text, makeStreamHandlers(deps, ctx));
       await completeTurn(deps, ctx, done, t("chat.empty_answer"));
     } catch (e) {
       await failTurn(deps, ctx, e, raw, retry, t("chat.error"));
     } finally {
-      if (firstTurn && turn.turnRef.current?.conversationId != null && session.mountedRef.current && !ctx.controller.signal.aborted) session.setRefreshKey((k) => k + 1);
+      if (
+        firstTurn &&
+        turn.turnRef.current?.conversationId != null &&
+        session.mountedRef.current &&
+        !ctx.controller.signal.aborted
+      )
+        session.setRefreshKey((k) => k + 1);
       if (turn.abortRef.current === ctx.controller && session.mountedRef.current) {
         turn.abortRef.current = null;
         turn.setPending(false);

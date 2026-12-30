@@ -5,6 +5,7 @@ detail の文面と形は変えず、code を足しただけ（古い画面は d
 usecases の例外は HTTP を知らないので、ステータスと code はこのファイルの表だけで決める。
 SSE の error イベントも同じ表から作る（routers/_sse.py の sse_error_for）。
 """
+
 from __future__ import annotations
 
 import logging
@@ -40,8 +41,16 @@ ERROR_CODE_HEADER = "X-Error-Code"
 # 422 は FastAPI が検証エラーの形で自動で足すが、本文に code が無いので、ここで {detail の配列, code} の形に差し替える。
 # "default" や "4XX" は使わない（自動の 422 が消えるだけで、返らない状態も並ぶ）
 _STATUS_TEXT = {
-    400: "リクエストが不正", 401: "ログインしていない", 403: "管理者のみ", 404: "見つからない", 409: "競合・実行中",
-    413: "大きすぎる", 415: "対応していない形式", 422: "入力の誤り", 429: "回数の上限", 503: "一時的に使えない",
+    400: "リクエストが不正",
+    401: "ログインしていない",
+    403: "管理者のみ",
+    404: "見つからない",
+    409: "競合・実行中",
+    413: "大きすぎる",
+    415: "対応していない形式",
+    422: "入力の誤り",
+    429: "回数の上限",
+    503: "一時的に使えない",
 }
 
 
@@ -72,7 +81,9 @@ class Problem:
 class ApiError(HTTPException):
     """例外の表に載らない（文面や状態がその場で決まる）エラー。code を必ず付けて投げる。"""
 
-    def __init__(self, status_code: int, detail: Any, code: ErrorCode, headers: Mapping[str, str] | None = None) -> None:
+    def __init__(
+        self, status_code: int, detail: Any, code: ErrorCode, headers: Mapping[str, str] | None = None
+    ) -> None:
         super().__init__(status_code=status_code, detail=detail, headers=dict(headers) if headers else None)
         self.code: ErrorCode = code
 
@@ -88,14 +99,18 @@ TURN_ALREADY_SENT = "同じ発話はもう送ってあります"
 # 全値が表にあることを取り込み時に確かめる（足し忘れは 500 でなく起動の失敗で気づく）
 _Row = tuple[int, ErrorCode]
 _LOGIN_PROBLEMS: Mapping[LoginCode, _Row] = {
-    "password_required": (401, "password_required"), "password_wrong": (401, "password_wrong"),
+    "password_required": (401, "password_required"),
+    "password_wrong": (401, "password_wrong"),
     "too_many_attempts": (429, "too_many_attempts"),
 }
 _ROLE_PROBLEMS: Mapping[RoleCode, _Row] = {"user_not_found": (404, "user_not_found"), "last_admin": (409, "last_admin")}
 # 音声入力は文面が呼び出し側の言語に依るので、ルートが ApiError にする（例外の表 _PROBLEMS には載せない）
 VOICE_PROBLEMS: Mapping[VoiceKey, _Row] = {
-    "too_many": (429, "stt_too_many"), "unavailable": (503, "stt_unavailable"), "failed": (422, "stt_failed"),
-    "too_long": (413, "stt_too_long"), "too_large": (413, "stt_too_large"),
+    "too_many": (429, "stt_too_many"),
+    "unavailable": (503, "stt_unavailable"),
+    "failed": (422, "stt_failed"),
+    "too_long": (413, "stt_too_long"),
+    "too_large": (413, "stt_too_large"),
 }
 for _table, _keys in ((_LOGIN_PROBLEMS, LoginCode), (_ROLE_PROBLEMS, RoleCode), (VOICE_PROBLEMS, VoiceKey)):
     assert set(_table) == set(get_args(_keys)), (_keys, set(get_args(_keys)) ^ set(_table))

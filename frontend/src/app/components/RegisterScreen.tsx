@@ -9,13 +9,7 @@ import { useLang } from "../lib/i18n";
 
 const MAX_NAME = 40;
 
-export function RegisterScreen({
-  onRegistered,
-  onLogin,
-}: {
-  onRegistered: (user: User) => void;
-  onLogin: () => void;
-}) {
+export function RegisterScreen({ onRegistered, onLogin }: { onRegistered: (user: User) => void; onLogin: () => void }) {
   const { t } = useLang();
   const [name, setName] = useState("");
   const [passwordRequired, setPasswordRequired] = useState(false);
@@ -68,7 +62,12 @@ export function RegisterScreen({
           <input
             type="text"
             value={name}
-            onChange={(e) => { setName(e.target.value); setPasswordRequired(false); setPassword(""); setError(null); }}
+            onChange={(e) => {
+              setName(e.target.value);
+              setPasswordRequired(false);
+              setPassword("");
+              setError(null);
+            }}
             disabled={pending}
             maxLength={MAX_NAME}
             autoComplete="nickname"
@@ -76,11 +75,22 @@ export function RegisterScreen({
             style={{ fontSize: "1rem" }}
           />
         </label>
-        {passwordRequired && <label className="flex flex-col gap-2">
-          <span className="text-foreground" style={{ fontSize: "0.875rem" }}>{t("login.password")}</span>
-          <input type="password" autoComplete="current-password" autoFocus value={password}
-            onChange={(e) => setPassword(e.target.value)} disabled={pending} className="input-pill min-h-11" />
-        </label>}
+        {passwordRequired && (
+          <label className="flex flex-col gap-2">
+            <span className="text-foreground" style={{ fontSize: "0.875rem" }}>
+              {t("login.password")}
+            </span>
+            <input
+              type="password"
+              autoComplete="current-password"
+              autoFocus
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              disabled={pending}
+              className="input-pill min-h-11"
+            />
+          </label>
+        )}
         <p className="text-muted-foreground" style={{ fontSize: "0.875rem" }}>
           {t("register.help")}
         </p>

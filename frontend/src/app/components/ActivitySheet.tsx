@@ -3,24 +3,12 @@ import { activityImage, useImageManifest } from "../lib/images";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
 import { t, useLang } from "../lib/i18n";
-import {
-  REMOVE_REASONS,
-  levelLabel,
-  type Link,
-  type Notice,
-  type PlanAction,
-  type Slot,
-} from "../lib/plan";
+import { REMOVE_REASONS, levelLabel, type Link, type Notice, type PlanAction, type Slot } from "../lib/plan";
 import { BottomSheet } from "./BottomSheet";
 // 既存の安全情報と外す理由を詳細シートに保つ。
 export function ExtLink({ link, className }: { link: Link; className?: string }) {
   return (
-    <a
-      href={link.url}
-      target="_blank"
-      rel="noopener noreferrer"
-      className={`plan-link ${className ?? ""}`}
-    >
+    <a href={link.url} target="_blank" rel="noopener noreferrer" className={`plan-link ${className ?? ""}`}>
       {link.label}
       <ExternalLink size={12} aria-hidden className="inline ml-0.5 -mt-0.5" />
       <span className="sr-only">{t("plan.new_tab")}</span>
@@ -36,11 +24,7 @@ function LevelTag({ level }: { level: Notice["level"] }) {
 export function NoticeItem({ notice, extra }: { notice: Notice; extra?: ReactNode }) {
   useLang();
   return (
-    <li
-      className={`notice notice-${notice.level}`}
-      data-testid="plan-notice"
-      data-level={notice.level}
-    >
+    <li className={`notice notice-${notice.level}`} data-testid="plan-notice" data-level={notice.level}>
       <div className="flex items-start gap-2">
         <LevelTag level={notice.level} />
         <div className="min-w-0 flex-1">
@@ -75,9 +59,7 @@ function NoticeList({ notices, label }: { notices: Notice[]; label: string }) {
   if (notices.length === 0) return null;
   return (
     <div className="mt-2" aria-label={label} role="group">
-      {shown.length > 0 && (
-        <ul className="flex flex-col gap-1.5">{shown.map(noticeEl)}</ul>
-      )}
+      {shown.length > 0 && <ul className="flex flex-col gap-1.5">{shown.map(noticeEl)}</ul>}
       {folded.length > 0 && (
         <details className="plan-fold mt-1.5">
           <summary>
@@ -114,8 +96,7 @@ function ActivityDetails({
 
   // 理由のチップがスクロール領域の下に隠れないように寄せる。
   useEffect(() => {
-    if (removing)
-      removeRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    if (removing) removeRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [removing]);
 
   const meta = [
@@ -133,7 +114,9 @@ function ActivityDetails({
           <p className="text-sm text-muted-foreground">{t("plan.reason_matches")}</p>
           <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-body" data-testid="plan-reason-fits">
             {slot.reason.fits.map((fit) => (
-              <li key={fit.key} data-key={fit.key}>✓ {fit.label}</li>
+              <li key={fit.key} data-key={fit.key}>
+                ✓ {fit.label}
+              </li>
             ))}
           </ul>
         </div>
@@ -200,9 +183,7 @@ function ActivityDetails({
                 </a>
               )}
               {slot.maps_url && slot.point?.label && (
-                <span className="ml-1 text-muted-foreground">
-                  {t("paren", { x: slot.point.label })}
-                </span>
+                <span className="ml-1 text-muted-foreground">{t("paren", { x: slot.point.label })}</span>
               )}
             </div>
           )}
@@ -268,11 +249,7 @@ function ActivityDetails({
                     {t(r.key)}
                   </button>
                 ))}
-                <button
-                  type="button"
-                  className="plan-chip is-small is-ghost"
-                  onClick={() => setRemoving(false)}
-                >
+                <button type="button" className="plan-chip is-small is-ghost" onClick={() => setRemoving(false)}>
                   {t("plan.cancel")}
                 </button>
               </div>

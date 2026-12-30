@@ -4,6 +4,7 @@ gates.py とは別に書いた検査器で、gates の関数は使わず、デ�
 違反があればその組を捨てて次点を採る（assemble）。安全の不変条件のテストでも使う。
 確かめるのは、時刻（重なり・移動の間隔・昼）、件数と重複、今日の計画の窓、入れてはいけない体験、必ず付く注意。
 """
+
 from __future__ import annotations
 
 from datetime import date as Date
@@ -60,7 +61,8 @@ def required_rule_ids(act, ctx) -> set[str]:
             continue
         if r.params.get("months_basis") == "now":
             if (r.months and ctx.now.month not in r.months) or (
-                    r.params.get("visit_months") and ctx.day.month not in r.params["visit_months"]):
+                r.params.get("visit_months") and ctx.day.month not in r.params["visit_months"]
+            ):
                 continue
         elif r.months and ctx.day.month not in r.months:
             continue
@@ -74,8 +76,11 @@ def required_rule_ids(act, ctx) -> set[str]:
     wc = (act.raw.get("accessibility") or {}).get("wheelchair", "unknown")
     if ctx.wheelchair and wc == "unknown":
         out.add("GATE-MOBILITY-2")
-    if any(ctx.data.sites[s].area == "tobishima" or ctx.data.sites[s].zone == "island"
-           for s in act.site_ids if s in ctx.data.sites):
+    if any(
+        ctx.data.sites[s].area == "tobishima" or ctx.data.sites[s].zone == "island"
+        for s in act.site_ids
+        if s in ctx.data.sites
+    ):
         out.add("GATE-FERRY-1")  # 島は船でしか行けない（体験の規則に無くても付ける）
     return out
 
@@ -86,8 +91,11 @@ def _window_ok(act, d: Date) -> bool:
     full = [w for w in ws if len(w["start"]) == 10 and len(w["end"]) == 10]
     rel = [w for w in full if int(w["start"][:4]) <= d.year <= int(w["end"][:4])]
     if rel:
-        return any(Date.fromisoformat(w["start"]) <= d <= Date.fromisoformat(w["end"])
-                   and d.isoformat() not in (w.get("exceptions") or []) for w in rel)
+        return any(
+            Date.fromisoformat(w["start"]) <= d <= Date.fromisoformat(w["end"])
+            and d.isoformat() not in (w.get("exceptions") or [])
+            for w in rel
+        )
     for w in ws:
         if w.get("year") is not None or len(w["start"]) == 10:
             continue
@@ -102,7 +110,11 @@ def _window_ok(act, d: Date) -> bool:
             if not (s <= d <= e):
                 continue
             n = (e - s).days + 1
-            if n >= 350 or n <= 28 or ((d - s).days >= gates.TYPICAL_EDGE_DAYS and (e - d).days >= gates.TYPICAL_EDGE_DAYS):
+            if (
+                n >= 350
+                or n <= 28
+                or ((d - s).days >= gates.TYPICAL_EDGE_DAYS and (e - d).days >= gates.TYPICAL_EDGE_DAYS)
+            ):
                 return True
     return False
 
@@ -128,12 +140,14 @@ def _weekly_closed(act, d: Date, holiday: bool) -> bool:
 
 def hours_fit(act, d: Date, start: int, end_limit: int, need: int) -> bool:
     """営業時間（開店・閉店の時刻があるもの）に、置いた時間帯が必要な長さだけ入るか"""
+
     def mins(x):
         try:
             hh, mm = map(int, str(x).strip()[:5].split(":"))
             return hh * 60 + mm
         except (ValueError, AttributeError):
             return None
+
     rows = [r for r in act.raw.get("operating_hours") or [] if not r.get("months") or d.month in r["months"]]
     rows = [(mins(r.get("open")), mins(r.get("close"))) for r in rows]
     rows = [(o, c) for o, c in rows if o is not None and c is not None]
@@ -144,40 +158,48 @@ def hours_fit(act, d: Date, start: int, end_limit: int, need: int) -> bool:
 
 def _spot_ok(spot, ctx, begin, end):
     """昼の場所の営業の再検査（gates とは別の実装で、共有するのは境目の日数の定数だけ）"""
-    if spot.open_windows and not _window_ok(SimpleNamespace(raw={"open_windows": spot.open_windows}),ctx.day):
+    if spot.open_windows and not _window_ok(SimpleNamespace(raw={"open_windows": spot.open_windows}), ctx.day):
         return False
     rule, d = spot.closed_rule or {}, ctx.day
+
     # 定休（曜日・第n曜日）に当たる日か
     def scheduled(x):
         return x.weekday() in (rule.get("weekdays") or []) or any(
-            x.weekday()==n["weekday"] and (x.day-1)//7+1==n["nth"] for n in rule.get("nth_weekdays") or [])
+            x.weekday() == n["weekday"] and (x.day - 1) // 7 + 1 == n["nth"] for n in rule.get("nth_weekdays") or []
+        )
+
     # 休業の期間（年をまたぐ指定を含む）
     for row in rule.get("closed_ranges") or []:
-        a,b=tuple(map(int,row["start"].split("-"))),tuple(map(int,row["end"].split("-")))
-        md=(d.month,d.day)
-        if (a<=md<=b if a<=b else md>=a or md<=b):
+        a, b = tuple(map(int, row["start"].split("-"))), tuple(map(int, row["end"].split("-")))
+        md = (d.month, d.day)
+        if a <= md <= b if a <= b else md >= a or md <= b:
             return False
     if rule.get("open_weekdays_only") is not None and d.weekday() not in rule["open_weekdays_only"]:
         return False
     for row in rule.get("extra") or []:
-        if d.month in (row.get("months") or range(1,13)) and (d.weekday() in (row.get("weekdays") or []) or (row.get("holidays") and is_holiday(d))):
+        if d.month in (row.get("months") or range(1, 13)) and (
+            d.weekday() in (row.get("weekdays") or []) or (row.get("holidays") and is_holiday(d))
+        ):
             return False
     # 定休が祝日に当たると翌平日に休む指定。直前の連続する祝日に定休があれば今日が休み
-    shift=rule.get("holiday_shift")=="next_weekday"
+    shift = rule.get("holiday_shift") == "next_weekday"
     if scheduled(d) and not (shift and is_holiday(d)):
         return False
     if shift and not is_holiday(d):
-        previous=d-timedelta(days=1)
+        previous = d - timedelta(days=1)
         while is_holiday(previous):
             if scheduled(previous):
                 return False
-            previous-=timedelta(days=1)
+            previous -= timedelta(days=1)
     # 営業時間に、置いた時間帯がすべて入るか
     if spot.hours:
-        rows=[r for r in spot.hours if not r.get("months") or d.month in r["months"]]
+        rows = [r for r in spot.hours if not r.get("months") or d.month in r["months"]]
+
         def minutes(s):
-            h,m=map(int,s.split(":"));return h*60+m
-        if not any(minutes(r["open"])<=begin and end<=minutes(r["close"]) for r in rows):
+            h, m = map(int, s.split(":"))
+            return h * 60 + m
+
+        if not any(minutes(r["open"]) <= begin and end <= minutes(r["close"]) for r in rows):
             return False
     return True
 
@@ -188,9 +210,27 @@ def _check_timeline(plan: Assembled, ctx: PlanContext, v: list[str]) -> None:
     rows = sorted(plan.items, key=lambda it: (it.begin if it.begin is not None else -1, it.start))
     previous_end, located = ctx.start, None
     activities = [it for it in rows if it.act]
-    if not 1 <= len(activities) <= 4 + int(bool(ctx.day_shape.addon and any(it.act is not None and it.act.id == ctx.day_shape.addon for it in activities))):
+    if (
+        not 1
+        <= len(activities)
+        <= 4
+        + int(
+            bool(
+                ctx.day_shape.addon
+                and any(it.act is not None and it.act.id == ctx.day_shape.addon for it in activities)
+            )
+        )
+    ):
         v.append("activity count must be 1..4")
-    packed_owner = any(it.act is not None and it.act.band in (3, 4) and it.begin is not None and it.end is not None and it.begin <= 720 and it.end >= 780 for it in activities)
+    packed_owner = any(
+        it.act is not None
+        and it.act.band in (3, 4)
+        and it.begin is not None
+        and it.end is not None
+        and it.begin <= 720
+        and it.end >= 780
+        for it in activities
+    )
     lunch_rows = [it for it in rows if getattr(it, "kind", None) == "lunch"]
     if ctx.start < 720 and ctx.end >= 810 and not ctx.day_shape.lunch_skip and len(lunch_rows) != 1:
         v.append("lunch required")
@@ -202,7 +242,7 @@ def _check_timeline(plan: Assembled, ctx: PlanContext, v: list[str]) -> None:
         if getattr(it, "spot", None) and not _spot_ok(it.spot, ctx, it.begin, it.end):
             v.append("closed lunch spot")
         if getattr(it, "packed", False):
-            if not 690 <= it.begin <= 810 or it.end-it.begin != 60:
+            if not 690 <= it.begin <= 810 or it.end - it.begin != 60:
                 v.append("packed lunch outside lunch window")
             if not packed_owner:
                 v.append("packed lunch without long activity")
@@ -236,22 +276,33 @@ def _check_timeline(plan: Assembled, ctx: PlanContext, v: list[str]) -> None:
 def _evening_violation(a: Activity, ctx: PlanContext, start: int, end_slot: int) -> bool:
     """ベースの終わり（延長前）より後に及ぶ体験が、夕方以後の条件を満たさないか"""
     d = ctx.day
-    rows = [r for r in a.raw.get("operating_hours") or []
-            if not r.get("months") or d.month in r["months"]]
+    rows = [r for r in a.raw.get("operating_hours") or [] if not r.get("months") or d.month in r["months"]]
     fits = False
     for row in rows:
         opened, closed = parse_hm(row.get("open")), parse_hm(row.get("close"))
         admission = parse_hm(row.get("last_admission"))
         if row.get("last_admission") and admission is None:
             continue
-        if opened is not None and closed is not None and opened <= start and end_slot <= closed and (
-                admission is None or start <= admission):
+        if (
+            opened is not None
+            and closed is not None
+            and opened <= start
+            and end_slot <= closed
+            and (admission is None or start <= admission)
+        ):
             fits = True
-    return (ctx.day_shape.evening_until is None or a.indoor_outdoor != "indoor" or
-            not a.site_ids or any(ctx.data.sites[s].zone not in ("town", "coast") for s in a.site_ids) or not fits)
+    return (
+        ctx.day_shape.evening_until is None
+        or a.indoor_outdoor != "indoor"
+        or not a.site_ids
+        or any(ctx.data.sites[s].zone not in ("town", "coast") for s in a.site_ids)
+        or not fits
+    )
 
 
-def _check_time_fit(a: Activity, ctx: PlanContext, tag: str, start: int, end_slot: int, need: int, v: list[str]) -> None:
+def _check_time_fit(
+    a: Activity, ctx: PlanContext, tag: str, start: int, end_slot: int, need: int, v: list[str]
+) -> None:
     """体験の時間：夕方以後・所要・営業時間"""
     if end_slot > ctx.base_end and _evening_violation(a, ctx, start, end_slot):
         v.append(f"{tag}: 夕方以後の条件を満たさない")
@@ -280,8 +331,17 @@ def _check_status(a: Activity, ctx: PlanContext, tag: str, v: list[str]) -> None
         v.append(f"{tag}: 休業日")
 
 
-def _check_hazards(plan: Assembled, a: Activity, ctx: PlanContext, tag: str, sites: list[Site], outdoor: bool,
-                   level: int | None, warnings_apply: bool, v: list[str]) -> None:
+def _check_hazards(
+    plan: Assembled,
+    a: Activity,
+    ctx: PlanContext,
+    tag: str,
+    sites: list[Site],
+    outdoor: bool,
+    level: int | None,
+    warnings_apply: bool,
+    v: list[str],
+) -> None:
     """火山・警報・雨の日版・島の船と冬の島（level は噴火警戒レベル、warnings_apply は警報を見る日か）"""
     d, w = ctx.day, ctx.weather
     zones = {s.zone for s in sites}
@@ -293,19 +353,31 @@ def _check_hazards(plan: Assembled, a: Activity, ctx: PlanContext, tag: str, sit
         mine = [x for x in w.warnings if x.municipality in {s.municipality for s in sites}]
         if any(x.level == "special" for x in mine):
             v.append(f"{tag}: 特別警報")
-        if outdoor and any(x.level == "warning" and x.kind in _WARN_TYPES for x in mine) and (
-                a.difficulty >= 2 or a.weather >= 3 or a.category == "water"):
+        if (
+            outdoor
+            and any(x.level == "warning" and x.kind in _WARN_TYPES for x in mine)
+            and (a.difficulty >= 2 or a.weather >= 3 or a.category == "water")
+        ):
             v.append(f"{tag}: 警報の中の屋外の山歩き・水上")
         if a.difficulty >= 4 and any(x.kind in _WARN_TYPES for x in mine):
             v.append(f"{tag}: 注意報の中の高山帯")
-    if (plan.mode if getattr(plan, "area", None) not in ctx.data.areas or ctx.data.site_of(a).area == plan.area else mode_for(ctx, ctx.data.site_of(a).area)) == "rain" and not (a.weather <= 1 or (a.weather == 2 and a.difficulty <= 1 and a.band <= 2)):
+    if (
+        plan.mode
+        if getattr(plan, "area", None) not in ctx.data.areas or ctx.data.site_of(a).area == plan.area
+        else mode_for(ctx, ctx.data.site_of(a).area)
+    ) == "rain" and not (a.weather <= 1 or (a.weather == 2 and a.difficulty <= 1 and a.band <= 2)):
         v.append(f"{tag}: 雨の日版に天気の影響の大きい体験")
     island = any(s.zone == "island" or s.area == "tobishima" for s in sites)
     if island and not any(
-            f["mode"] == "ferry" and f.get("status") == "operating" and set(a.site_ids) & set(f.get("serves_site_ids") or [])
-            and (f.get("year_round") or any(Date.fromisoformat(x["start"]) <= d <= Date.fromisoformat(x["end"])
-                                            for x in f.get("season") or []))
-            for f in ctx.data.services):
+        f["mode"] == "ferry"
+        and f.get("status") == "operating"
+        and set(a.site_ids) & set(f.get("serves_site_ids") or [])
+        and (
+            f.get("year_round")
+            or any(Date.fromisoformat(x["start"]) <= d <= Date.fromisoformat(x["end"]) for x in f.get("season") or [])
+        )
+        for f in ctx.data.services
+    ):
         v.append(f"{tag}: 島へ渡る船の運航を確認できない")
     if island and d.month in (10, 11, 12, 1, 2, 3):
         v.append(f"{tag}: 冬の飛島日帰り（島の体験）")
@@ -342,8 +414,9 @@ def _check_party(it: Item, a: Activity, ctx: PlanContext, tag: str, outdoor: boo
         v.append(f"{tag}: 車なしの手段が無い")
 
 
-def _check_booking_and_rules(it: Item, a: Activity, ctx: PlanContext, tag: str, sites: list[Site], start: int, need: int,
-                             v: list[str]) -> None:
+def _check_booking_and_rules(
+    it: Item, a: Activity, ctx: PlanContext, tag: str, sites: list[Site], start: int, need: int, v: list[str]
+) -> None:
     """予約の締切・定員・ブルーライン・規則（GATE-*）・必須の注意"""
     d = ctx.day
     b = a.raw.get("booking") or {}
@@ -359,7 +432,8 @@ def _check_booking_and_rules(it: Item, a: Activity, ctx: PlanContext, tag: str, 
         v.append(f"{tag}: 最少催行に届かない")
     names = " ".join(s.name for s in sites)
     if ("鉾立" in names or "大平" in names or any(s.area == "hokodate_blueline" for s in sites)) and (
-            d.month in (11, 12, 1, 2, 3) or (d.month == 4 and d.day < 24)):
+        d.month in (11, 12, 1, 2, 3) or (d.month == 4 and d.day < 24)
+    ):
         v.append(f"{tag}: ブルーラインの冬期閉鎖中")
     if "GATE-FERRY-2" in a.rule_ids and d.month in (10, 11, 12, 1, 2, 3):
         v.append(f"{tag}: 冬の飛島日帰り")
@@ -461,15 +535,19 @@ def verify_payload(payload: PlanPayload, ctx) -> list[str]:
                 v.append(f"{act.id}: カードに {rid} が無い")
             r = ctx.data.rules[rid]
             texts = [n for n in [*s.notices, *payload.day_checks] if rid in (n.rule_id, *n.merged_rule_ids)]
-            if texts and texts[0].what not in (r.what, english_rule_text((r.text_en or {}).get("what", ""))):  # 英語のプランは英訳
+            if texts and texts[0].what not in (
+                r.what,
+                english_rule_text((r.text_en or {}).get("what", "")),
+            ):  # 英語のプランは英訳
                 v.append(f"{act.id}: {rid} の文が定型文と違う")
         if not ctx.has_car and not s.access_notes:
             v.append(f"{act.id}: 車なしの手段がカードに無い")
     return v
 
 
-def assemble_day(state: PlanState, now: datetime, weather: WeatherContext | None,
-              data: PlanningData) -> tuple[PlanContext, AssembleResult]:
+def assemble_day(
+    state: PlanState, now: datetime, weather: WeatherContext | None, data: PlanningData
+) -> tuple[PlanContext, AssembleResult]:
     ctx = PlanContext.build(data, state, now, weather)
     pins = dict(state.pinned)
     # 聞き取りの試し組みでも、札で選んだ中心の体験を本番と同じように固定する

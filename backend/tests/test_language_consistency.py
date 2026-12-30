@@ -1,4 +1,5 @@
 """英語の発話のターンでツール結果の定型文が日本語だと、英語の答えの末尾に日本語を写す"""
+
 import asyncio
 
 from langchain_core.messages import AIMessage
@@ -13,6 +14,6 @@ def _forced(lang):
 
 
 def test_budget_tool_message_follows_the_answer_language():
-    assert '検索の上限' in _forced('ja')
-    english = _forced('en')
-    assert 'search limit' in english and not any('぀' <= c <= 'ヿ' or '一' <= c <= '鿿' for c in english)
+    assert "検索の上限" in _forced("ja")
+    english = _forced("en")
+    assert "search limit" in english and not any("぀" <= c <= "ヿ" or "一" <= c <= "鿿" for c in english)

@@ -33,9 +33,7 @@ export function voiceSupported() {
 
 export function useVoiceInput(disabled: boolean, onText: (text: string) => void) {
   const { lang, t } = useLang();
-  const [state, setState] = useState<
-    "idle" | "requesting" | "recording" | "transcribing"
-  >("idle");
+  const [state, setState] = useState<"idle" | "requesting" | "recording" | "transcribing">("idle");
   const [elapsed, setElapsed] = useState(0);
   const [level, setLevel] = useState<number | null>(null);
   const [error, setError] = useState<TKey | null>(null);
@@ -112,9 +110,7 @@ export function useVoiceInput(disabled: boolean, onText: (text: string) => void)
       // 作成と再開は、利用者の操作の中で行う（iOS Safari）
       try {
         const Audio =
-          window.AudioContext ||
-          (window as unknown as { webkitAudioContext?: typeof AudioContext })
-            .webkitAudioContext;
+          window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
         if (Audio) {
           context = new Audio();
           void context.resume().catch(() => {});
@@ -128,12 +124,9 @@ export function useVoiceInput(disabled: boolean, onText: (text: string) => void)
         release();
         return;
       }
-      const mimeType = [
-        "audio/webm;codecs=opus",
-        "audio/webm",
-        "audio/ogg;codecs=opus",
-        "audio/mp4",
-      ].find((type) => MediaRecorder.isTypeSupported?.(type));
+      const mimeType = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"].find((type) =>
+        MediaRecorder.isTypeSupported?.(type),
+      );
       recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
       recorder.ondataavailable = (event) => {
         if (!discarded && event.data.size) chunks.push(event.data);
@@ -163,24 +156,23 @@ export function useVoiceInput(disabled: boolean, onText: (text: string) => void)
           if (!response.ok) {
             const text = await response.text().catch(() => "");
             const body: unknown = text ? safeJson(text) : undefined;
-            const code = body && typeof body === "object" && typeof (body as { code?: unknown }).code === "string" ? (body as { code: string }).code : undefined;
-            throw { status: response.status, shown: code ? errorText(code, detailMessage(response.status, body)) : undefined };
+            const code =
+              body && typeof body === "object" && typeof (body as { code?: unknown }).code === "string"
+                ? (body as { code: string }).code
+                : undefined;
+            throw {
+              status: response.status,
+              shown: code ? errorText(code, detailMessage(response.status, body)) : undefined,
+            };
           }
           const data = await response.json();
-          if (typeof data.text !== "string" || !data.text.trim())
-            throw new Error("empty");
+          if (typeof data.text !== "string" || !data.text.trim()) throw new Error("empty");
           if (valid()) onTextRef.current(data.text.trim());
         } catch (e) {
           if (valid()) {
             const { status, shown } = e as { status?: number; shown?: string };
             if (status !== 429 && status !== 503 && shown) setErrorMessage(shown);
-            else setError(
-              status === 429
-                ? "voice.too_many"
-                : status === 503
-                  ? "voice.unavailable"
-                  : "voice.failed",
-            );
+            else setError(status === 429 ? "voice.too_many" : status === 503 ? "voice.unavailable" : "voice.failed");
           }
         } finally {
           if (valid()) {
@@ -219,9 +211,7 @@ export function useVoiceInput(disabled: boolean, onText: (text: string) => void)
         setElapsed(Math.floor(ms / 1000));
         if (context?.state === "running" && analyser && samples) {
           analyser.getFloatTimeDomainData(samples);
-          const rms = Math.sqrt(
-            samples.reduce((sum, value) => sum + value * value, 0) / samples.length,
-          );
+          const rms = Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length);
           const decision = voiceDecision(silence, rms, ms);
           silence = decision;
           setLevel(Math.min(1, decision.smoothed * 8));
@@ -256,11 +246,11 @@ export function useVoiceInput(disabled: boolean, onText: (text: string) => void)
     : errorMessage
       ? errorMessage
       : state === "recording"
-      ? `${t("voice.listening")} ${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}`
-      : state === "transcribing"
-        ? t("voice.transcribing")
-        : state === "requesting"
-          ? t("voice.requesting")
-          : "";
+        ? `${t("voice.listening")} ${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}`
+        : state === "transcribing"
+          ? t("voice.transcribing")
+          : state === "requesting"
+            ? t("voice.requesting")
+            : "";
   return { state, level, status, tap };
 }

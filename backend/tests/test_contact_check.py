@@ -1,4 +1,5 @@
 """連絡先・固有名の照合（usecases/contact_check.py・catalog/contact_book.py）。実例と、ナレッジにある正しい組み合わせで確かめる。台帳は実ナレッジから作る"""
+
 from __future__ import annotations
 
 import json
@@ -28,8 +29,6 @@ def _phone(vs):
 
 def _form(vs):
     return [v for v in vs if v.kind == "name_form"]
-
-
 
 
 def test_normalize_number_variants():
@@ -82,7 +81,6 @@ def test_contact_book_is_catalog_only():
         assert bad not in src
 
 
-
 D03 = (
     "ただし、正式名称が「太平山荘」なのか「大平山荘」なのかは表記ゆれのため、"
     "念のため遊佐鳥海観光協会(0234-72-5886)に確認されることをおすすめします。"
@@ -109,7 +107,7 @@ def test_d03_wrong_owner(book):
     assert v.found == "遊佐鳥海観光協会"
     assert v.suggestion == "遊佐町役場企画課観光物産係"
     assert v.span == "遊佐鳥海観光協会(0234-72-5886)"
-    assert D03[v.start:v.end] == v.span
+    assert D03[v.start : v.end] == v.span
     assert "0234-72-5666" in v.found_numbers  # 協会の番号の案内
     assert v.fixed_span == "遊佐町役場企画課観光物産係(0234-72-5886)"
 
@@ -129,7 +127,7 @@ def test_full_width_answer(book):
     text = "最新情報はにかほ市観光協会（０１８４－４３－２０３０）へ。"
     vs = _phone(contact_violations(text, book))
     assert len(vs) == 1 and vs[0].number == "0184-43-2030"
-    assert text[vs[0].start:vs[0].end] == "にかほ市観光協会（０１８４－４３－２０３０）"
+    assert text[vs[0].start : vs[0].end] == "にかほ市観光協会（０１８４－４３－２０３０）"
 
 
 def test_b03_numbers_are_correctly_paired(book):
@@ -164,7 +162,6 @@ def test_correct_pairs_pass(book, text):
     assert contact_violations(text, book) == []
 
 
-
 S033 = "なお、同じブナ林について、秋田県側のかほ市・中島台には「あがりこ」と呼ばれる奇形ブナ林があり"
 S054 = "正確な台数は各管理者（にかほ市観光課、由利本荘市矢島産業課など）や一次情報でご確認ください。"
 
@@ -173,7 +170,7 @@ def test_s033_truncated_city(book):
     vs = _form(contact_violations(S033, book))
     assert len(vs) == 1
     assert (vs[0].found, vs[0].suggestion) == ("かほ市", "にかほ市")
-    assert S033[vs[0].start:vs[0].end] == "かほ市"
+    assert S033[vs[0].start : vs[0].end] == "かほ市"
 
 
 def test_s054_wrong_department(book):
@@ -222,7 +219,6 @@ def test_name_form_variants(book, text, found, good):
 )
 def test_name_form_negatives(book, text):
     assert _form(contact_violations(text, book)) == []
-
 
 
 SETS = [

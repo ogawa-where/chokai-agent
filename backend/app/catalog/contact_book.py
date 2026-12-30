@@ -15,6 +15,7 @@
 依存規則: LLM・上位層を知らない。参照するのは core.settings のみ。
 文字列処理（番号の取り出し・名前の取り出し・別名判定）は回答側の照合でも同じものを使う。
 """
+
 from __future__ import annotations
 
 import json
@@ -51,10 +52,10 @@ def phone_matches(text: str, separated: re.Pattern[str] = PHONE_RE) -> list[re.M
     """日付・ID を電話扱いせず、従来の区切り番号と明示された数字列を返す。"""
     matches = list(separated.finditer(text))
     for match in _PLAIN_PHONE.finditer(text):
-        prefix = text[max(0, match.start() - 12):match.start()]
+        prefix = text[max(0, match.start() - 12) : match.start()]
         labels = list(_PHONE_LABEL.finditer(prefix))
         if labels:
-            tail = prefix[labels[-1].end():]
+            tail = prefix[labels[-1].end() :]
             if len(tail) <= 8 and not re.search(r"[\n\r]|\bID\b|識別|日付", tail, re.IGNORECASE):
                 matches.append(match)
     return sorted(matches, key=lambda m: m.start())
@@ -93,8 +94,32 @@ _TRAIL_WORDS = re.compile(
 )
 _ADDRESS = re.compile(r"〒|字|丁目|番地|郡|\d+-\d+|[町村]\S*\d")
 GENERIC = {
-    "TEL", "FAX", "電話", "問合せ", "予約", "代表", "事務局", "施設", "店舗", "本社", "窓口", "管理人", "管理棟",
-    "公式", "現地", "同協会", "同", "協会", "観光協会", "事業者公式", "事業者", "市", "町", "県", "役場", "支所",
+    "TEL",
+    "FAX",
+    "電話",
+    "問合せ",
+    "予約",
+    "代表",
+    "事務局",
+    "施設",
+    "店舗",
+    "本社",
+    "窓口",
+    "管理人",
+    "管理棟",
+    "公式",
+    "現地",
+    "同協会",
+    "同",
+    "協会",
+    "観光協会",
+    "事業者公式",
+    "事業者",
+    "市",
+    "町",
+    "県",
+    "役場",
+    "支所",
 }
 # 組織名らしい語尾（回答側で名前とみなす条件）
 ORG_SUFFIX = re.compile(
@@ -109,7 +134,7 @@ def _clean_name(seg: str) -> str:
     s = seg.replace("**", "").strip()
     m = _CUT_MARKERS.match(s)
     if m and m.end() < len(s):
-        tail = s[m.end():]
+        tail = s[m.end() :]
         # 「にかほ市」の「に」・「遊佐町」の前の「や」など、切った残りが名前として短すぎないこと
         if len(tail) >= 2:
             s = tail
@@ -191,7 +216,7 @@ def names_before(text: str, start: int, floor: int = 0) -> list[str]:
         for k, (a, b) in enumerate(cells):
             if not (a <= rel < b):
                 continue
-            before = line[max(a, lo_abs - ls):rel]
+            before = line[max(a, lo_abs - ls) : rel]
             if _PUBLISHED.search(before):
                 return []
             if "同上" in before:
@@ -202,16 +227,16 @@ def names_before(text: str, start: int, floor: int = 0) -> list[str]:
             cands: list[str] = []
             cell = line[a:b]
             items = [m.start() for m in _ITEM.finditer(cell)]
-            if k + 1 < len(cells) and items and not _ITEM.search(line[cells[k + 1][0]:cells[k + 1][1]]):
-                parts = [x for x in re.split(r"[/]", line[cells[k + 1][0]:cells[k + 1][1]]) if x.strip()]
+            if k + 1 < len(cells) and items and not _ITEM.search(line[cells[k + 1][0] : cells[k + 1][1]]):
+                parts = [x for x in re.split(r"[/]", line[cells[k + 1][0] : cells[k + 1][1]]) if x.strip()]
                 if len(parts) == len(items) > 1:
                     idx = sum(1 for i in items if i < rel - a)
                     if idx < len(parts):
                         cands.append(_cell_name(re.sub(r"\(.*?\)", "", parts[idx])))
             if k - 1 >= 1:
-                cands.append(_cell_name(line[cells[k - 1][0]:cells[k - 1][1]]))
+                cands.append(_cell_name(line[cells[k - 1][0] : cells[k - 1][1]]))
             if k > 0:
-                cands.append(_cell_name(line[cells[0][0]:cells[0][1]]))
+                cands.append(_cell_name(line[cells[0][0] : cells[0][1]]))
             # 表の別のセルから取った名前は、近い順に最初の妥当なものだけ
             return [c for c in cands if valid_owner(c)][:1]
         return []
@@ -231,7 +256,7 @@ def _names_in(before: str) -> list[str]:
     stripped = re.sub(r"[\s:*]*(?:TEL|Tel|tel|電話)?[\s:*.]*$", "", before)
     if stripped.endswith(")") and "(" in stripped:
         open_ = stripped.rfind("(")
-        inner = stripped[open_ + 1:-1]
+        inner = stripped[open_ + 1 : -1]
         if _PUBLISHED.search(inner):
             return []
         inner_names = [x for x in (_clean_name(y) for y in re.split(r"[、,/]", inner)) if x]
@@ -242,7 +267,7 @@ def _names_in(before: str) -> list[str]:
     parts: list[tuple[int, str]] = []
     last = 0
     for m in _SEG_SPLIT.finditer(before):
-        parts.append((last, before[last:m.start()]))
+        parts.append((last, before[last : m.start()]))
         last = m.end()
     parts.append((last, before[last:]))
     looked = 0
@@ -305,15 +330,17 @@ def phone_mentions(text: str) -> list[PhoneMention]:
     prev_end = -1
     prev_names: list[str] = []
     for m in phone_matches(t):
-        if re.search(r"FAX[\s:(]*$", t[max(0, m.start() - 6):m.start()]):
+        if re.search(r"FAX[\s:(]*$", t[max(0, m.start() - 6) : m.start()]):
             prev_end = m.end()
             continue
-        same_line = prev_end >= 0 and "\n" not in t[prev_end:m.start()]
-        if same_line and prev_names and _CHAIN.fullmatch(t[prev_end:m.start()]):
+        same_line = prev_end >= 0 and "\n" not in t[prev_end : m.start()]
+        if same_line and prev_names and _CHAIN.fullmatch(t[prev_end : m.start()]):
             names = prev_names
         else:
             names = names_before(t, m.start(), floor=prev_end if same_line else 0)
-        out.append(PhoneMention(normalize_number(m.group()), m.group(), m.start(), m.end(), names, name_after(t, m.end())))
+        out.append(
+            PhoneMention(normalize_number(m.group()), m.group(), m.start(), m.end(), names, name_after(t, m.end()))
+        )
         prev_end, prev_names = m.end(), names
     return out
 
@@ -342,7 +369,7 @@ def _variants(name: str) -> set[str]:
 def _split_muni(s: str) -> tuple[str | None, str]:
     for m in MUNICIPALITIES:
         if s.startswith(m):
-            return m, s[len(m):]
+            return m, s[len(m) :]
     return None, s
 
 
@@ -414,7 +441,7 @@ def org_units(text: str) -> list[tuple[str, int, int]]:
             u = _UNIT.match(run, i)
             if not u or u.end() == i:
                 break
-            out.append((run[i:u.end()], pos + i, pos + u.end()))
+            out.append((run[i : u.end()], pos + i, pos + u.end()))
             i = u.end()
     return out
 
@@ -450,7 +477,8 @@ def _is_subsequence(short: str, long: str) -> bool:
 
 def dept_units(text: str) -> list[tuple[str, int, int]]:
     return [
-        (u, a, b) for u, a, b in org_units(norm_chars(text))
+        (u, a, b)
+        for u, a, b in org_units(norm_chars(text))
         if len(u) >= 3 and u[-1] in "課係" and not u.endswith("関係")  # 「無関係」「林業関係」は部署ではない
     ]
 
@@ -511,7 +539,7 @@ def _scan_text(book: dict[str, ContactEntry], text: str, fname: str) -> None:
     line_starts = [0] + [i + 1 for i, c in enumerate(text) if c == "\n"]
     for pm in phone_mentions(text):
         lineno = bisect.bisect_right(line_starts, pm.start)
-        line = norm_chars(text[line_starts[lineno - 1]:pm.start])
+        line = norm_chars(text[line_starts[lineno - 1] : pm.start])
         if re.match(r"\s*-\s*\[[A-Z]\d", line):
             continue  # 出典台帳の行（「- ［N10-14］ にかほ市観光協会「…」…」）は掲載元の名前で、持ち主ではない
         # 直後の括弧書きは md では出典の注のことがある
@@ -539,9 +567,12 @@ def build_contact_book(settings: Settings | None = None) -> ContactBook:
                 label = c.get("label") or ""
                 op_name = _LEGAL.sub("", norm_chars(op.get("name", ""))).strip()
                 # 窓口の label が組織名を含まない部署名（「商工観光部 観光課」）なら事業者名を前に付ける
-                if label and not same_org(op_name.split("/")[0], label) and not any(
-                    label.startswith(m) for m in MUNICIPALITIES
-                ) and op.get("kind") == "municipality":
+                if (
+                    label
+                    and not same_org(op_name.split("/")[0], label)
+                    and not any(label.startswith(m) for m in MUNICIPALITIES)
+                    and op.get("kind") == "municipality"
+                ):
                     e.add(op_name + label.replace(" ", ""), src, official=True)
                     e.add(label, src)
                 elif label:
@@ -559,7 +590,9 @@ def build_contact_book(settings: Settings | None = None) -> ContactBook:
             for m in phone_matches(t):
                 nm = name_after(t, m.end())
                 if nm and valid_owner(nm) and org_like(nm):
-                    book.setdefault(normalize_number(m.group()), ContactEntry()).add(nm, ("data/access_services.json", i))
+                    book.setdefault(normalize_number(m.group()), ContactEntry()).add(
+                        nm, ("data/access_services.json", i)
+                    )
 
     pattern = re.compile(settings.corpus_file_pattern)
     departments: Counter = Counter()
@@ -578,7 +611,8 @@ def build_contact_book(settings: Settings | None = None) -> ContactBook:
         if c == 1:
             # 字が抜けた形だけを誤記とみなす（矢島産業建設課 → 矢島産業課）。別の部署（地域生活課／地域企画課）は残す
             near = [
-                k for k in common
+                k
+                for k in common
                 if len(k) > len(u) and len(k) - len(u) <= 2 and _is_subsequence(u, k) and not k.endswith(u)
             ]
             if near:
@@ -619,7 +653,7 @@ def write_report(book: ContactBook, path: Path) -> None:
     nums = sorted(book.entries)
     pairs = []
     for i, a in enumerate(nums):
-        for b in nums[i + 1:]:
+        for b in nums[i + 1 :]:
             if len(a) == len(b) and sum(x != y for x, y in zip(a, b)) == 1:
                 ea, eb = book.entries[a], book.entries[b]
                 if any(same_org(x, y) or same_org(y, x) for x in ea.owners for y in eb.owners):

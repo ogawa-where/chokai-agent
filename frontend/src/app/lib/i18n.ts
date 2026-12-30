@@ -24,7 +24,10 @@ const DICT = {
   "area.loading": { ja: "地図を読み込み中", en: "Loading map" },
   "area.whole": { ja: "全体へ", en: "Whole park" },
   "area.island": { ja: "飛島へ", en: "To Tobishima" },
-  "area.error": { ja: "境界を読み込めませんでした。閉じてもう一度お試しください。", en: "Could not load boundaries. Close and try again." },
+  "area.error": {
+    ja: "境界を読み込めませんでした。閉じてもう一度お試しください。",
+    en: "Could not load boundaries. Close and try again.",
+  },
   "area.names": { ja: "名前からエリアを選ぶ", en: "Choose areas by name" },
   "area.select": { ja: "{name}を選ぶ", en: "Select {name}" },
   "area.remove": { ja: "{name}を外す", en: "Deselect {name}" },
@@ -33,11 +36,17 @@ const DICT = {
   "area.choose_map": { ja: "地図で選ぶ", en: "Choose on map" },
   "map.show_location": { ja: "現在地を表示", en: "Show current location" },
   "map.hide_location": { ja: "現在地を隠す", en: "Hide current location" },
-  "map.location_error": { ja: "現在地を取得できませんでした（位置情報の許可を確認）", en: "Could not get your location (check location permissions)" },
+  "map.location_error": {
+    ja: "現在地を取得できませんでした（位置情報の許可を確認）",
+    en: "Could not get your location (check location permissions)",
+  },
 
   "chat.resend": { ja: "もう一度送る", en: "Send again" },
   "delete.done": { ja: "削除しました", en: "Deleted" },
-  "chat.conversation_missing": { ja: "その相談は見つかりませんでした。最新の相談を開きました", en: "That conversation wasn't found. Opened your latest one." },
+  "chat.conversation_missing": {
+    ja: "その相談は見つかりませんでした。最新の相談を開きました",
+    en: "That conversation wasn't found. Opened your latest one.",
+  },
   "delete.undo": { ja: "元に戻す", en: "Undo" },
   "compare.title": { ja: "比べる", en: "Compare" },
   "compare.differences": { ja: "何が違う", en: "What differs" },
@@ -66,7 +75,10 @@ const DICT = {
   "side.cancel": { ja: "キャンセル", en: "Cancel" },
   "side.delete_conv": { ja: "相談を削除しますか？", en: "Delete this conversation?" },
   "side.delete_saved": { ja: "登録を取り消しますか？", en: "Unsave this plan?" },
-  "side.delete_note": { ja: "この相談は一覧から消えます。元には戻せません。研究用の記録は、匿名のまま残ります。", en: "This conversation will disappear from the list and cannot be restored. The anonymous research record is kept." },
+  "side.delete_note": {
+    ja: "この相談は一覧から消えます。元には戻せません。研究用の記録は、匿名のまま残ります。",
+    en: "This conversation will disappear from the list and cannot be restored. The anonymous research record is kept.",
+  },
   "voice.input": { ja: "音声で入力", en: "Voice input" },
   "voice.stop": { ja: "録音を止める", en: "Stop recording" },
   "voice.listening": { ja: "聴いています…", en: "Listening…" },
@@ -74,10 +86,19 @@ const DICT = {
   "voice.transcribing": { ja: "文字にしています…", en: "Transcribing…" },
   "voice.permission": { ja: "マイクの使用を許可してください", en: "Please allow microphone access." },
   "voice.no_device": { ja: "マイクが見つかりません", en: "No microphone found." },
-  "voice.no_speech": { ja: "声が聞こえませんでした。もう一度お試しください", en: "No speech was detected. Please try again." },
-  "voice.too_many": { ja: "音声入力の回数が多すぎます。少し待ってからお試しください", en: "Too many voice input requests. Please wait and try again." },
+  "voice.no_speech": {
+    ja: "声が聞こえませんでした。もう一度お試しください",
+    en: "No speech was detected. Please try again.",
+  },
+  "voice.too_many": {
+    ja: "音声入力の回数が多すぎます。少し待ってからお試しください",
+    en: "Too many voice input requests. Please wait and try again.",
+  },
   "voice.unavailable": { ja: "音声入力は今使えません", en: "Voice input is currently unavailable." },
-  "voice.failed": { ja: "うまく聞き取れませんでした。もう一度お試しください", en: "Couldn’t transcribe your speech. Please try again." },
+  "voice.failed": {
+    ja: "うまく聞き取れませんでした。もう一度お試しください",
+    en: "Couldn’t transcribe your speech. Please try again.",
+  },
   "login.password": { ja: "パスワード", en: "Password" },
   "admin.summary": { ja: "登録者 {n}人・管理者 {m}人", en: "{n} users · {m} administrators" },
   "admin.elapsed": { ja: "経過 {n}秒", en: "Elapsed {n}s" },
@@ -91,7 +112,10 @@ const DICT = {
   "admin.active_short": { ja: "最終", en: "Active" },
   "admin.count_short": { ja: "会話", en: "Chats" },
   "admin.confirm_title": { ja: "変更の確認", en: "Confirm change" },
-  "admin.demote_warning": { ja: "この人は管理画面を使えなくなります", en: "This person will lose access to the admin screen." },
+  "admin.demote_warning": {
+    ja: "この人は管理画面を使えなくなります",
+    en: "This person will lose access to the admin screen.",
+  },
   "admin.title": { ja: "管理", en: "Admin" },
   "admin.denied": { ja: "管理者のみ使えます", en: "Administrators only" },
   "admin.back": { ja: "戻る", en: "Back" },
@@ -111,12 +135,21 @@ const DICT = {
   "admin.detailed": { ja: "くわしく", en: "Detailed" },
   "admin.fast": { ja: "はやい", en: "Fast" },
   "admin.switch": { ja: "切り替える", en: "Switch" },
-  "admin.confirm_model": { ja: "「{model}」に切り替えます。この間は全員の会話が止まります。よろしいですか？", en: "Switch to {model}? Everyone’s conversations will pause during the switch." },
-  "admin.switching": { ja: "切り替え中…40秒〜2分ほどかかります。この間は全員の会話が止まります", en: "Switching… this takes 40 seconds to 2 minutes. Everyone’s conversations are paused." },
+  "admin.confirm_model": {
+    ja: "「{model}」に切り替えます。この間は全員の会話が止まります。よろしいですか？",
+    en: "Switch to {model}? Everyone’s conversations will pause during the switch.",
+  },
+  "admin.switching": {
+    ja: "切り替え中…40秒〜2分ほどかかります。この間は全員の会話が止まります",
+    en: "Switching… this takes 40 seconds to 2 minutes. Everyone’s conversations are paused.",
+  },
   "admin.starting": { ja: "起動中", en: "Starting" },
   "admin.switched_at": { ja: "最後の切り替え", en: "Last switched" },
   "admin.disabled": { ja: "モデル切り替えが設定されていないため使えません", en: "Model switching is not configured" },
-  "admin.warning": { ja: "実地実験の期間中はモデルを固定してください（くわしく）。", en: "Keep the model fixed during field experiments (Detailed)." },
+  "admin.warning": {
+    ja: "実地実験の期間中はモデルを固定してください（くわしく）。",
+    en: "Keep the model fixed during field experiments (Detailed).",
+  },
   "admin.current": { ja: "現在のモデル", en: "Current model" },
   "admin.loading": { ja: "読み込み中…", en: "Loading…" },
   "admin.retry": { ja: "再読み込み", en: "Reload" },
@@ -144,18 +177,30 @@ const DICT = {
   "timeline.same_place": { ja: "前の場所と同じ建物・敷地です", en: "Same place as the previous stop" },
   "timeline.travel": { ja: "タクシー・バスなどで約{n}分", en: "About {n} min by taxi or bus" },
   "timeline.estimate": { ja: "{label}（目安）", en: "{label} (estimate)" },
-  "timeline.leg_aria": { ja: "{from}から{to}まで、{travel}。地図に経路を出す", en: "From {from} to {to}, {travel}. Show route on map" },
+  "timeline.leg_aria": {
+    ja: "{from}から{to}まで、{travel}。地図に経路を出す",
+    en: "From {from} to {to}, {travel}. Show route on map",
+  },
   "values.limit": { ja: "{n}つまで選べます", en: "You can choose up to {n}" },
   "values.done": { ja: "決定", en: "Done" },
   "values.answer_one": { ja: "「{a}」がいいです", en: '"{a}", please' },
   "values.answer_two": { ja: "「{a}」と「{b}」がいいです", en: '"{a}" and "{b}", please' },
   "plan.theme": { ja: "この日のテーマ", en: "Theme of the day" },
-  "top.hero_alt": { ja: "水を張った象潟の田と島々の向こうに雪の残る鳥海山を描いた水彩イラスト", en: "Watercolor illustration of snow-capped Mt. Chokai beyond flooded rice fields and Kisakata islets" },
+  "top.hero_alt": {
+    ja: "水を張った象潟の田と島々の向こうに雪の残る鳥海山を描いた水彩イラスト",
+    en: "Watercolor illustration of snow-capped Mt. Chokai beyond flooded rice fields and Kisakata islets",
+  },
 
-  "top.lead": { ja: "行きたい場所ややりたいことを話すと、鳥海での一日を一緒に考えます。", en: "Tell me where you'd like to go or what you'd like to do, and we'll plan your day in Chokai together." },
+  "top.lead": {
+    ja: "行きたい場所ややりたいことを話すと、鳥海での一日を一緒に考えます。",
+    en: "Tell me where you'd like to go or what you'd like to do, and we'll plan your day in Chokai together.",
+  },
   "top.start": { ja: "はじめる", en: "Get started" },
   "top.login": { ja: "登録済みの方はこちら", en: "Already registered? Sign in" },
-  "top.research": { ja: "会話とプランは研究のために保存します。氏名や連絡先は入力しません。", en: "Conversations and plans are saved for research. Do not enter your real name or contact details." },
+  "top.research": {
+    ja: "会話とプランは研究のために保存します。氏名や連絡先は入力しません。",
+    en: "Conversations and plans are saved for research. Do not enter your real name or contact details.",
+  },
   "top.ja": { ja: "JA", en: "JA" },
   "top.en": { ja: "EN", en: "EN" },
 
@@ -180,7 +225,10 @@ const DICT = {
   "plan.lunch_tag": { ja: "お昼", en: "Lunch" },
   "plan.lunch_pin": { ja: "昼", en: "L" },
   "plan.excluded_heading": { ja: "入れなかった体験", en: "Excluded activities" },
-  "trace.plan.need_experience": { ja: "あなたに合いそうな体験を探しました", en: "Looked for experiences that might suit you" },
+  "trace.plan.need_experience": {
+    ja: "あなたに合いそうな体験を探しました",
+    en: "Looked for experiences that might suit you",
+  },
   // 札の時間が何の時間か分かるように
   "experience.duration": { ja: "所要時間 {d}", en: "Takes {d}" },
   // 条件シートの日本語・英語。
@@ -289,7 +337,10 @@ const DICT = {
     ja: "接続できませんでした。通信が不安定な可能性があります。接続を確かめて、もう一度送れます。",
     en: "Couldn't connect. Your connection may be unstable. Check it and send again.",
   },
-  "err.http": { ja: "答えを受け取れませんでした。処理を完了できなかったため、もう一度送ってください。", en: "Couldn't receive an answer because processing did not complete. Please send again." },
+  "err.http": {
+    ja: "答えを受け取れませんでした。処理を完了できなかったため、もう一度送ってください。",
+    en: "Couldn't receive an answer because processing did not complete. Please send again.",
+  },
   "err.stream_failed": {
     ja: "答えを受け取れませんでした。通信が不安定な可能性があります。もう一度送れます。",
     en: "Couldn't receive an answer. Your connection may be unstable. You can send again.",
@@ -306,7 +357,10 @@ const DICT = {
     ja: "答えが途中で途切れました。通信が不安定なときに起きます。もう一度送ってください。",
     en: "The answer was cut off. This can happen when the connection is unstable. Please send again.",
   },
-  "err.plan_update": { ja: "プランを更新できませんでした。変更を反映できなかったため、このプランの条件を確かめて、もう一度試せます。", en: "Couldn't update the plan because the changes could not be applied. Check the plan conditions and try again." },
+  "err.plan_update": {
+    ja: "プランを更新できませんでした。変更を反映できなかったため、このプランの条件を確かめて、もう一度試せます。",
+    en: "Couldn't update the plan because the changes could not be applied. Check the plan conditions and try again.",
+  },
   "err.plan_update_detail": {
     ja: "プランを更新できませんでした。変更を反映できなかったため、このプランの条件を確かめて、もう一度試せます。",
     en: "Couldn't update the plan because the changes could not be applied. Check the plan conditions and try again.",
@@ -323,7 +377,10 @@ const DICT = {
     en: "Choose a name to register.",
   },
   "register.name": { ja: "呼び名（次回のログインに使います）", en: "Name (you'll use it to sign in next time)" },
-  "register.help": { ja: "ほかの人と重ならない名前にします。アンケートにもこの名前を書きます", en: "Pick a name others are unlikely to use. You'll also write it on the survey." },
+  "register.help": {
+    ja: "ほかの人と重ならない名前にします。アンケートにもこの名前を書きます",
+    en: "Pick a name others are unlikely to use. You'll also write it on the survey.",
+  },
   "register.research": {
     ja: "会話とプランは研究のために保存します",
     en: "Conversations and plans are stored for research",
@@ -363,15 +420,27 @@ const DICT = {
   "proposal.load_failed": { ja: "案の一覧を読み込めませんでした", en: "Couldn't load the list of proposals" },
   "proposal.retry": { ja: "もう一度", en: "Try again" },
   "map.show_whole": { ja: "出発地を含めて全体を表示", en: "Show whole trip" },
-  "map.load_failed": { ja: "地図を読み込めません。行程の一覧は使えます", en: "The map can't load. The itinerary list still works." },
+  "map.load_failed": {
+    ja: "地図を読み込めません。行程の一覧は使えます",
+    en: "The map can't load. The itinerary list still works.",
+  },
   "map.retry": { ja: "もう一度", en: "Try again" },
   // 例は「プランの相談」2つと「質問」2つ（質問と計画の両方のシステムだと分かるように）。
   // 季節で変わらない例にする（祓川ヒュッテなどは期間外になる）。
   "chat.plan_entry": { ja: "日帰りプランを組む", en: "Plan a day trip" },
-  "chat.plan_description": { ja: "日にちや出発地を聞きながら、1 日の行程を組みます", en: "I'll ask about the date and starting point, then build a one-day itinerary." },
+  "chat.plan_description": {
+    ja: "日にちや出発地を聞きながら、1 日の行程を組みます",
+    en: "I'll ask about the date and starting point, then build a one-day itinerary.",
+  },
   "chat.ask_entry": { ja: "鳥海国定公園について聞く", en: "Ask about the park" },
-  "chat.ask_description": { ja: "場所・行き方・天気・季節の見どころなど", en: "Places, access, weather, what's in season." },
-  "chat.ask_placeholder": { ja: "例：元滝伏流水までどれくらい歩く？", en: "For example: How long is the walk to Mototaki Falls?" },
+  "chat.ask_description": {
+    ja: "場所・行き方・天気・季節の見どころなど",
+    en: "Places, access, weather, what's in season.",
+  },
+  "chat.ask_placeholder": {
+    ja: "例：元滝伏流水までどれくらい歩く？",
+    en: "For example: How long is the walk to Mototaki Falls?",
+  },
   "chat.season_question": { ja: "今の時期の見どころは？", en: "What's in season now?" },
   "chat.starter1": {
     ja: "今度の週末、車で日帰りのプランを組んで",
@@ -606,12 +675,24 @@ const DICT = {
   // --- ツールのトレース・出典 ---
   "trace.search.running": { ja: "公園の資料を調べています：{q}", en: "Searching park information: {q}" },
   "trace.search.running.no_query": { ja: "公園の資料を調べています", en: "Searching park information" },
-  "trace.search.presearch": { ja: "場所が書かれていないので、候補の場所ごとに探しています：{q}", en: "No place was named, so I'm searching each likely place: {q}" },
-  "trace.search.presearch.no_query": { ja: "場所が書かれていないので、候補の場所ごとに探しています", en: "No place was named, so I'm searching each likely place" },
+  "trace.search.presearch": {
+    ja: "場所が書かれていないので、候補の場所ごとに探しています：{q}",
+    en: "No place was named, so I'm searching each likely place: {q}",
+  },
+  "trace.search.presearch.no_query": {
+    ja: "場所が書かれていないので、候補の場所ごとに探しています",
+    en: "No place was named, so I'm searching each likely place",
+  },
   "trace.search.done": { ja: "公園の資料を調べました：{q}", en: "Searched park information: {q}" },
   "trace.search.done.no_query": { ja: "公園の資料を調べました", en: "Searched park information" },
-  "trace.search.presearch_done": { ja: "場所が書かれていないので、候補の場所ごとに探しました：{q}", en: "No place was named, so I searched each likely place: {q}" },
-  "trace.search.presearch_done.no_query": { ja: "場所が書かれていないので、候補の場所ごとに探しました", en: "No place was named, so I searched each likely place" },
+  "trace.search.presearch_done": {
+    ja: "場所が書かれていないので、候補の場所ごとに探しました：{q}",
+    en: "No place was named, so I searched each likely place: {q}",
+  },
+  "trace.search.presearch_done.no_query": {
+    ja: "場所が書かれていないので、候補の場所ごとに探しました",
+    en: "No place was named, so I searched each likely place",
+  },
   "trace.edit.running": { ja: "プランを直しています…", en: "Updating the plan…" },
   "trace.edit.done": { ja: "プランを直しました", en: "Updated the plan" },
   "trace.weather.running": { ja: "予報を確かめています…", en: "Checking the forecast…" },
@@ -620,10 +701,19 @@ const DICT = {
   "trace.plan.done": { ja: "プランを組みました", en: "Built the plan" },
   "trace.plan.need_date": { ja: "次に伺うことを決めました", en: "Decided what to ask next" },
   "trace.plan.need_time": { ja: "次に伺うことを決めました", en: "Decided what to ask next" },
-  "trace.plan.day_over": { ja: "その日はもう組めないので、別の日を伺うことにしました", en: "That day is nearly over, so I decided to ask for another day" },
+  "trace.plan.day_over": {
+    ja: "その日はもう組めないので、別の日を伺うことにしました",
+    en: "That day is nearly over, so I decided to ask for another day",
+  },
   "trace.plan.none": { ja: "この条件では組めませんでした", en: "Couldn't build one under these conditions" },
-  "trace.scope.running": { ja: "ご案内できる範囲かを確かめています", en: "Checking whether this is something we can help with" },
-  "trace.scope.done": { ja: "ご案内できる範囲かを確かめました", en: "Checked whether this is something we can help with" },
+  "trace.scope.running": {
+    ja: "ご案内できる範囲かを確かめています",
+    en: "Checking whether this is something we can help with",
+  },
+  "trace.scope.done": {
+    ja: "ご案内できる範囲かを確かめました",
+    en: "Checked whether this is something we can help with",
+  },
   "trace.compose_plan.running": { ja: "プランの説明を書いています", en: "Writing up the plan" },
   "trace.compose_plan.done": { ja: "プランの説明を書きました", en: "Wrote up the plan" },
   "trace.grep.running": { ja: "原文で確かめています：{q}", en: "Checking the source text: {q}" },
@@ -636,7 +726,7 @@ const DICT = {
   "trace.retry": { ja: "見つからなかったので、別の言葉で探し直します", en: "Nothing found, so I'll try other words" },
   "trace.alias": {
     ja: "「{from}」は別称なので「{to}」で確かめました",
-    en: "\"{from}\" is an alias, so I checked \"{to}\"",
+    en: '"{from}" is an alias, so I checked "{to}"',
   },
   "trace.queue": { ja: "順番待ち：あと {n} 人", en: "In queue: {n} people ahead" },
   "trace.read.running": { ja: "ご要望を読んでいます…", en: "Reading your request…" },
@@ -645,16 +735,37 @@ const DICT = {
   "trace.compose.done": { ja: "調べた内容をまとめました", en: "Put together what I found" },
   "trace.reply.running": { ja: "返事を書いています", en: "Writing the reply" },
   "trace.reply.done": { ja: "返事を書きました", en: "Wrote the reply" },
-  "trace.revise": { ja: "資料と突き合わせて言い直しました", en: "Re-checked against the park's materials and reworded" },
+  "trace.revise": {
+    ja: "資料と突き合わせて言い直しました",
+    en: "Re-checked against the park's materials and reworded",
+  },
   "trace.summary_plan": { ja: "どう組んだか", en: "How I planned it" },
   "trace.action.read.running": { ja: "ご要望を読んでいます…", en: "Reading your answer…" },
   "trace.action.read.done": { ja: "ご要望を読みました", en: "Read your answer" },
-  "trace.action.experience.running": { ja: "あなたの関心に合う体験を探しています…", en: "Looking for experiences that match your interests…" },
-  "trace.action.experience.done": { ja: "あなたの関心に合う体験を探しました", en: "Looked for experiences that match your interests" },
-  "trace.action.weather.running": { ja: "その日の天気と季節を確かめています…", en: "Checking the weather and season for that day…" },
-  "trace.action.weather.done": { ja: "その日の天気と季節を確かめました", en: "Checked the weather and season for that day" },
-  "trace.action.availability.running": { ja: "条件に合う体験を選んでいます…", en: "Choosing experiences that fit your conditions…" },
-  "trace.action.availability.done": { ja: "この日に行ける体験にしぼりました", en: "Narrowed down to experiences available that day" },
+  "trace.action.experience.running": {
+    ja: "あなたの関心に合う体験を探しています…",
+    en: "Looking for experiences that match your interests…",
+  },
+  "trace.action.experience.done": {
+    ja: "あなたの関心に合う体験を探しました",
+    en: "Looked for experiences that match your interests",
+  },
+  "trace.action.weather.running": {
+    ja: "その日の天気と季節を確かめています…",
+    en: "Checking the weather and season for that day…",
+  },
+  "trace.action.weather.done": {
+    ja: "その日の天気と季節を確かめました",
+    en: "Checked the weather and season for that day",
+  },
+  "trace.action.availability.running": {
+    ja: "条件に合う体験を選んでいます…",
+    en: "Choosing experiences that fit your conditions…",
+  },
+  "trace.action.availability.done": {
+    ja: "この日に行ける体験にしぼりました",
+    en: "Narrowed down to experiences available that day",
+  },
   "trace.action.travel.running": { ja: "移動の時間を計算しています…", en: "Calculating travel times…" },
   "trace.action.travel.done": { ja: "移動の時間を計算しました", en: "Calculated travel times" },
   "trace.action.lunch.running": { ja: "お昼の場所を選んでいます…", en: "Choosing a lunch spot…" },
@@ -670,12 +781,18 @@ const DICT = {
   // --- プランの共通部品 ---
   "plan.dated_title": { ja: "{date}のプラン", en: "Plan for {date}" },
   "plan.area_label": { ja: "エリア：{area}", en: "Area: {area}" },
-  "map.travel_estimate": { ja: "移動時間は道路の距離からの目安です。", en: "Travel times are estimates based on road distance." },
-  "plan.day_safety": { ja: "通行止め・季節閉鎖・クマの出没は当日に確認してください。", en: "Check road closures, seasonal closures and bear sightings on the day." },
+  "map.travel_estimate": {
+    ja: "移動時間は道路の距離からの目安です。",
+    en: "Travel times are estimates based on road distance.",
+  },
+  "plan.day_safety": {
+    ja: "通行止め・季節閉鎖・クマの出没は当日に確認してください。",
+    en: "Check road closures, seasonal closures and bear sightings on the day.",
+  },
   "plan.title": { ja: "プラン", en: "Plan" },
-  "paren": { ja: "（{x}）", en: " ({x})" },
-  "sep": { ja: "・", en: "·" },
-  "colon": { ja: "：", en: ": " },
+  paren: { ja: "（{x}）", en: " ({x})" },
+  sep: { ja: "・", en: "·" },
+  colon: { ja: "：", en: ": " },
   "plan.new_tab": { ja: "（新しいタブで開きます）", en: " (opens in a new tab)" },
   "plan.reason_matches": { ja: "合っている条件", en: "Matches" },
   "plan.why": { ja: "理由", en: "Why" },
@@ -687,14 +804,23 @@ const DICT = {
   "plan.level.check": { ja: "確認", en: "Check" },
   "chat.count_left": { ja: "あと{n}字", en: "{n} characters left" },
   "chat.count_over": { ja: "{n}字超えています（上限{max}字）", en: "{n} characters over (limit {max})" },
-  "chat.too_long": { ja: "長すぎます。{max}字までにして、もう一度送ってください", en: "That's too long. Please keep it within {max} characters and send again." },
+  "chat.too_long": {
+    ja: "長すぎます。{max}字までにして、もう一度送ってください",
+    en: "That's too long. Please keep it within {max} characters and send again.",
+  },
   "side.action_failed": { ja: "操作できませんでした", en: "Couldn't do that" },
   // 狭い画面（320〜430px）で 1 行に収まる短い案内文
   "chat.ask_placeholder_short": { ja: "例：元滝まで何分？", en: "e.g. Mototaki walk?" },
   "chat.free_answer_placeholder_short": { ja: "この問いへの答え", en: "Your answer" },
   "chat.working": { ja: "返答を作っています", en: "Working on the reply" },
-  "chat.stopped_unsaved": { ja: "途中で止めたので、この返答は会話に残りません", en: "You stopped this reply, so it won't be kept in the conversation." },
-  "chat.cancel_failed": { ja: "送信を取り消せませんでした。この発話は履歴に残ります", en: "Couldn't cancel; this message stays in the history" },
+  "chat.stopped_unsaved": {
+    ja: "途中で止めたので、この返答は会話に残りません",
+    en: "You stopped this reply, so it won't be kept in the conversation.",
+  },
+  "chat.cancel_failed": {
+    ja: "送信を取り消せませんでした。この発話は履歴に残ります",
+    en: "Couldn't cancel; this message stays in the history",
+  },
   "chat.stop": { ja: "止める", en: "Stop" },
   "chat.free_answer_placeholder": { ja: "この問いへの答え", en: "Type your answer to this question" },
   "chat.free_answer": { ja: "自由に書く", en: "Write my own" },
@@ -702,7 +828,10 @@ const DICT = {
   "plan.forecast_rain": { ja: "雨の予報", en: "Rain forecast" },
   "plan.forecast_fair": { ja: "晴れの予報", en: "Fair forecast" },
   "plan.weather_pop": { ja: "降水確率{pop}%", en: "{pop}%" },
-  "plan.weather_none": { ja: "予報はまだ出ていません（晴れの前提で組んでいます）", en: "No forecast yet (planned assuming fair weather)" },
+  "plan.weather_none": {
+    ja: "予報はまだ出ていません（晴れの前提で組んでいます）",
+    en: "No forecast yet (planned assuming fair weather)",
+  },
   "plan.chips": { ja: "直し方", en: "Adjust" },
   "plan.choose_day": { ja: "行く日を選ぶ", en: "Choose a day" },
   "plan.choose_time": { ja: "出発時刻を選ぶ", en: "Choose a start time" },
@@ -719,11 +848,11 @@ const DICT = {
   "plan.tozan": { ja: "登山届が必要です", en: "A climbing plan must be submitted" },
   "plan.official": { ja: "公式・確認先: ", en: "Official / check: " },
   "plan.gmaps": { ja: "Google マップで開く", en: "Open in Google Maps" },
-  "plan.unpin_aria": { ja: "「{title}」の固定を外す", en: "Unpin \"{title}\"" },
-  "plan.pin_aria": { ja: "「{title}」を固定する", en: "Pin \"{title}\"" },
+  "plan.unpin_aria": { ja: "「{title}」の固定を外す", en: 'Unpin "{title}"' },
+  "plan.pin_aria": { ja: "「{title}」を固定する", en: 'Pin "{title}"' },
   "plan.pinned": { ja: "固定中", en: "Pinned" },
   "plan.pin": { ja: "固定", en: "Pin" },
-  "plan.remove_aria": { ja: "「{title}」を外す", en: "Remove \"{title}\"" },
+  "plan.remove_aria": { ja: "「{title}」を外す", en: 'Remove "{title}"' },
   "plan.remove": { ja: "外す", en: "Remove" },
   "plan.remove_reasons": { ja: "外す理由", en: "Reason for removing" },
   "plan.remove_lead": {
@@ -738,7 +867,7 @@ const DICT = {
   "plan.instead": { ja: "代わりに: ", en: "Instead: " },
   "plan.dismissed": { ja: "外した体験（{n}件）", en: "Removed ({n})" },
   "plan.dismissed_reason": { ja: "外した理由: ", en: "Reason: " },
-  "plan.restore_aria": { ja: "「{title}」を候補に戻す", en: "Put \"{title}\" back" },
+  "plan.restore_aria": { ja: "「{title}」を候補に戻す", en: 'Put "{title}" back' },
   "plan.restore": { ja: "戻す", en: "Restore" },
   "plan.day_checks": { ja: "当日に確かめること（{n}件）", en: "Check on the day ({n})" },
   "plan.applies_to": { ja: "対象: ", en: "For: " },
@@ -751,7 +880,7 @@ const DICT = {
   "plan.already_saved": { ja: "登録済みです", en: "Already saved" },
   "plan.saved_where": {
     ja: "（メニューの「登録したプラン」で見られます）",
-    en: "(see \"Saved plans\" in the menu)",
+    en: '(see "Saved plans" in the menu)',
   },
   "plan.save": { ja: "このプランを登録", en: "Save this plan" },
   "plan.save_failed": {
@@ -824,7 +953,10 @@ const DICT = {
   "saved.gone": { ja: "このプランは削除されています", en: "This plan has been deleted" },
   "saved.back_to_chat": { ja: "チャットへ戻る", en: "Back to chat" },
   "saved.title": { ja: "登録したプラン", en: "Saved plans" },
-  "saved.empty": { ja: "まだ登録したプランはありません。相談でプランを組み、「このプランを登録」で残せます", en: "No saved plans yet. Build a plan in a conversation and keep it with “Save this plan”." },
+  "saved.empty": {
+    ja: "まだ登録したプランはありません。相談でプランを組み、「このプランを登録」で残せます",
+    en: "No saved plans yet. Build a plan in a conversation and keep it with “Save this plan”.",
+  },
   "saved.at": { ja: "{at} に登録", en: "Saved {at}" },
   "saved.confirm": { ja: "このプランを削除しますか？", en: "Delete this plan?" },
   "saved.cancel": { ja: "やめる", en: "Cancel" },
@@ -832,7 +964,10 @@ const DICT = {
   "saved.delete": { ja: "削除", en: "Delete" },
   "saved.back_to_list": { ja: "一覧へ戻る", en: "Back to list" },
   "saved.detail": { ja: "登録したプラン", en: "Saved plan" },
-  "app.logout_failed": { ja: "ログアウトできませんでした。通信を確認して、もう一度お試しください", en: "Couldn't log out. Check your connection and try again." },
+  "app.logout_failed": {
+    ja: "ログアウトできませんでした。通信を確認して、もう一度お試しください",
+    en: "Couldn't log out. Check your connection and try again.",
+  },
   "saved.start": { ja: "相談を始める", en: "Start a conversation" },
   "login.pending": { ja: "ログイン中…", en: "Logging in…" },
   "register.pending": { ja: "登録中…", en: "Registering…" },
@@ -868,9 +1003,7 @@ export function setCurrentLang(lang: Lang): void {
 export function t(key: TKey, params?: TParams, lang: Lang = current): string {
   const text: string = DICT[key][lang];
   if (!params) return text;
-  return text.replace(/\{(\w+)\}/g, (m, name: string) =>
-    name in params ? String(params[name]) : m,
-  );
+  return text.replace(/\{(\w+)\}/g, (m, name: string) => (name in params ? String(params[name]) : m));
 }
 
 /** サーバの文が文でない code（コードそのもの・検証エラーの英語メッセージ）。日本語でも辞書の文を使う。 */
@@ -898,11 +1031,7 @@ export function asLang(v: unknown): Lang | null {
  * 中国語・韓国語などの端末で日本語の登録画面にしない（サーバの Accept-Language と同じ規則）。
  */
 export function detectLang(navLang?: string | null): Lang {
-  const l = (
-    navLang ?? (typeof navigator !== "undefined" ? navigator.language : undefined) ?? ""
-  )
-    .trim()
-    .toLowerCase();
+  const l = (navLang ?? (typeof navigator !== "undefined" ? navigator.language : undefined) ?? "").trim().toLowerCase();
   if (!l) return "ja";
   return l.startsWith("ja") ? "ja" : "en";
 }

@@ -3,10 +3,26 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BeechThinking } from "../src/app/components/BeechThinking";
 import { BEECH_DETAILS, BeechScene, DARK_BEECH_PALETTE, DEFAULT_BEECH_PALETTE } from "../src/app/lib/beech";
 
-const context = Object.fromEntries([
-  "clearRect", "setTransform", "save", "restore", "scale", "translate", "rotate",
-  "beginPath", "moveTo", "lineTo", "quadraticCurveTo", "bezierCurveTo", "stroke", "fill", "closePath", "ellipse",
-].map(key => [key, vi.fn()])) as unknown as CanvasRenderingContext2D;
+const context = Object.fromEntries(
+  [
+    "clearRect",
+    "setTransform",
+    "save",
+    "restore",
+    "scale",
+    "translate",
+    "rotate",
+    "beginPath",
+    "moveTo",
+    "lineTo",
+    "quadraticCurveTo",
+    "bezierCurveTo",
+    "stroke",
+    "fill",
+    "closePath",
+    "ellipse",
+  ].map((key) => [key, vi.fn()]),
+) as unknown as CanvasRenderingContext2D;
 beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(vi.fn(() => context));
   vi.spyOn(window, "requestAnimationFrame").mockReturnValue(7);
@@ -24,10 +40,10 @@ function advance(scene: BeechScene, ms: number) {
 // 固定シードで落葉の軌道を再現する。
 function mulberry32(seed: number) {
   return () => {
-    let t = seed += 0x6D2B79F5;
-    t = Math.imul(t ^ t >>> 15, t | 1);
-    t ^= t + Math.imul(t ^ t >>> 7, t | 61);
-    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    let t = (seed += 0x6d2b79f5);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
 // 着地まで待ちつつ、排出が止まる不具合は上限で検出する。
@@ -37,12 +53,31 @@ function drain(scene: BeechScene) {
 }
 describe("BeechScene", () => {
   it("uses warm beech palettes", () => {
-    expect(DEFAULT_BEECH_PALETTE).toMatchObject({ trunkDark: "#8A7F72", trunkLight: "#A89C8C", crown: "#7FA486", crownHighlight: "#A3C2A6", leaves: ["#3E7656", "#B07A2E", "#9CB59F"] });
-    expect(DARK_BEECH_PALETTE).toMatchObject({ trunkDark: "#A39886", trunkLight: "#BDB2A2", crown: "#6E9479", crownHighlight: "#8DB096" });
+    expect(DEFAULT_BEECH_PALETTE).toMatchObject({
+      trunkDark: "#8A7F72",
+      trunkLight: "#A89C8C",
+      crown: "#7FA486",
+      crownHighlight: "#A3C2A6",
+      leaves: ["#3E7656", "#B07A2E", "#9CB59F"],
+    });
+    expect(DARK_BEECH_PALETTE).toMatchObject({
+      trunkDark: "#A39886",
+      trunkLight: "#BDB2A2",
+      crown: "#6E9479",
+      crownHighlight: "#8DB096",
+    });
     expect(DARK_BEECH_PALETTE.leaves).toEqual(["#9CCBA8", "#D9A85A", "#7FA486"]);
   });
   it("caps xs leaves at three throughout all animated states", () => {
-    const scene = new BeechScene(context, 160, 100, DEFAULT_BEECH_PALETTE, () => 0, mulberry32(12345), BEECH_DETAILS.xs);
+    const scene = new BeechScene(
+      context,
+      160,
+      100,
+      DEFAULT_BEECH_PALETTE,
+      () => 0,
+      mulberry32(12345),
+      BEECH_DETAILS.xs,
+    );
     let peak = 0;
     for (const status of ["searching", "thinking", "organizing", "generating", "done"] as const) {
       scene.setStatus(status);
@@ -150,7 +185,7 @@ describe("BeechThinking", () => {
     const palette = { ...DEFAULT_BEECH_PALETTE, crown: "#abcdef" };
     rerender(<BeechThinking status="searching" size="md" palette={palette} />);
     expect(tree.leafCount).toBe(count);
-    expect(scenes.every(instance => instance === tree)).toBe(true);
+    expect(scenes.every((instance) => instance === tree)).toBe(true);
     expect(initialize).toHaveBeenCalledTimes(1);
     expect(setPalette).toHaveBeenCalledWith(palette);
     expect(requestAnimationFrame).toHaveBeenCalledTimes(1);
@@ -159,8 +194,14 @@ describe("BeechThinking", () => {
   });
   it("uses the dark palette and follows OS theme changes without rebuilding", () => {
     const theme = { matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() };
-    vi.stubGlobal("matchMedia", vi.fn(query => query === "(prefers-color-scheme: dark)"
-      ? theme : { matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn((query) =>
+        query === "(prefers-color-scheme: dark)"
+          ? theme
+          : { matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() },
+      ),
+    );
     const draw = vi.spyOn(BeechScene.prototype, "drawStatic");
     const setPalette = vi.spyOn(BeechScene.prototype, "setPalette");
     const initialize = vi.spyOn(context, "setTransform");
@@ -174,13 +215,16 @@ describe("BeechThinking", () => {
     theme.matches = true;
     void act(() => change());
     expect(setPalette).toHaveBeenLastCalledWith(DARK_BEECH_PALETTE);
-    expect(draw.mock.contexts.every(scene => scene === tree)).toBe(true);
+    expect(draw.mock.contexts.every((scene) => scene === tree)).toBe(true);
     expect(initialize).toHaveBeenCalledTimes(1);
     unmount();
     expect(theme.removeEventListener).toHaveBeenCalledWith("change", change);
   });
   it("reads the OS motion preference", () => {
-    vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+    );
     render(<BeechThinking status="thinking" />);
     expect(requestAnimationFrame).not.toHaveBeenCalled();
   });

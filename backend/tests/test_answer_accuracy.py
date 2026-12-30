@@ -1,4 +1,5 @@
 """答えの事実の誤りへの対策：「ナレッジに無い」の裏取り、地域の取り違え、噴火警戒レベルの言い過ぎ。ナレッジの行は実ファイルを読み、LLM はフェイク"""
+
 from __future__ import annotations
 
 import json
@@ -36,7 +37,6 @@ def groups(data):
     return fact_name_groups(data)
 
 
-
 S005_Q = "森の中でタバコを吸ってもいいですか"
 S005_ANSWER = (
     "ナレッジに「喫煙」そのものの明確な禁止規定は見つかりませんでしたが、火気に関するルールは確認できます。\n\n"
@@ -48,8 +48,10 @@ S005_REWRITTEN = (
     "獅子ヶ鼻湿原の来訪者向けのルールでは、喫煙について「森の中は禁煙」と記載されています"
     "（出典: 15_獅子ヶ鼻湿原フィールドガイド.md > 8. 利用ルール）。"
 )
-E02_Q = ("桑ノ木台湿原に行きたいのですが、シャトルバスはいつ運行していて予約はどうすればいいですか。"
-         "歩くとどれくらいかかるかと、ガイドをお願いする場合の料金も知りたいです。")
+E02_Q = (
+    "桑ノ木台湿原に行きたいのですが、シャトルバスはいつ運行していて予約はどうすればいいですか。"
+    "歩くとどれくらいかかるかと、ガイドをお願いする場合の料金も知りたいです。"
+)
 E02_ABSENCE = ["桑ノ木台湿原専用のガイド料金は、手元の資料では確認できませんでした。"]
 
 
@@ -73,8 +75,7 @@ def test_topic_terms_use_the_synonym_group():
 def test_s005_recheck_finds_the_no_smoking_row():
     settings = Settings()
     terms, _ = recheck_topic_terms(S005_Q, absence_sentences(S005_ANSWER), [])
-    lines = recheck_lines(settings, terms, [], question=S005_Q, absence=absence_sentences(S005_ANSWER),
-                          already="")
+    lines = recheck_lines(settings, terms, [], question=S005_Q, absence=absence_sentences(S005_ANSWER), already="")
     assert any(l["doc"].startswith("15_") and "禁煙" in l["line"] for l in lines)
 
 
@@ -83,8 +84,7 @@ def test_recheck_lines_skip_rows_already_returned():
     terms, _ = recheck_topic_terms(S005_Q, absence_sentences(S005_ANSWER), [])
     first = recheck_lines(settings, terms, [], question=S005_Q, absence=[], already="")
     already = "\n".join(l["line"] for l in first)
-    assert not any(l in recheck_lines(settings, terms, [], question=S005_Q, absence=[], already=already)
-                   for l in first)
+    assert not any(l in recheck_lines(settings, terms, [], question=S005_Q, absence=[], already=already) for l in first)
 
 
 def test_e02_recheck_finds_the_guide_fee_in_place_sections(data, groups):
@@ -92,6 +92,7 @@ def test_e02_recheck_finds_the_guide_fee_in_place_sections(data, groups):
     sites = subject_sites(E02_Q, data)
     assert [s.id for s in sites] == ["SITE-0009"]
     from app.usecases.placeless import _site_terms
+
     places = sorted({t for s in sites for t in _site_terms(s.name, groups)})
     terms, _ = recheck_topic_terms(E02_Q, E02_ABSENCE, places)
     lines = recheck_lines(settings, terms, places, question=E02_Q, absence=E02_ABSENCE, already="")
@@ -100,9 +101,9 @@ def test_e02_recheck_finds_the_guide_fee_in_place_sections(data, groups):
     assert not any("御室" in l["line"] for l in lines)
 
 
-
-SEARCH_STEP = {"tool_calls": [{"name": "search_knowledge",
-                               "args": {"queries": ["鳥海国定公園の森林での喫煙"]}, "id": "call_a"}]}
+SEARCH_STEP = {
+    "tool_calls": [{"name": "search_knowledge", "args": {"queries": ["鳥海国定公園の森林での喫煙"]}, "id": "call_a"}]
+}
 
 
 @pytest.mark.asyncio
@@ -110,8 +111,12 @@ async def test_absence_claim_triggers_one_recheck_and_rewrite():
     store = FakeStore(SearchResult(hits=[hit()]))
     llm = ScriptedChatModel(script=[SEARCH_STEP, {"content": S005_ANSWER}, {"content": S005_REWRITTEN}])
     # 珍しい語の補い（search の結果に禁煙の行が入る）を切って、裏取りだけを確かめる
-    events = await collect(messages=[{"role": "user", "content": S005_Q}], llm=llm, store=store,
-                           settings=Settings(search_rare_term_max_docs=0, caveats_enabled=False))
+    events = await collect(
+        messages=[{"role": "user", "content": S005_Q}],
+        llm=llm,
+        store=store,
+        settings=Settings(search_rare_term_max_docs=0, caveats_enabled=False),
+    )
 
     names = kinds(events)
     first_token = names.index("token")
@@ -139,13 +144,21 @@ async def test_absence_claim_triggers_one_recheck_and_rewrite():
 async def test_no_rewrite_when_the_recheck_finds_nothing_new():
     # このターンのツール結果に、もう禁煙の行がある → 書き直さない（LLM は2回だけ）
     row = "| 喫煙 | 森の中は禁煙［N15-05］ |"
-    store = FakeStore(SearchResult(hits=[hit(doc="15_獅子ヶ鼻湿原フィールドガイド.md",
-                                             heading=("8. 利用ルール", "8.1 来訪者に伝えるルール"),
-                                             text=row, context=row)]))
+    store = FakeStore(
+        SearchResult(
+            hits=[
+                hit(
+                    doc="15_獅子ヶ鼻湿原フィールドガイド.md",
+                    heading=("8. 利用ルール", "8.1 来訪者に伝えるルール"),
+                    text=row,
+                    context=row,
+                )
+            ]
+        )
+    )
     llm = ScriptedChatModel(script=[SEARCH_STEP, {"content": S005_ANSWER}, {"content": "使われない"}])
     settings = Settings(answer_check_enabled=False)
-    events = await collect(messages=[{"role": "user", "content": S005_Q}], llm=llm, store=store,
-                           settings=settings)
+    events = await collect(messages=[{"role": "user", "content": S005_Q}], llm=llm, store=store, settings=settings)
     # 裏取りの行は「既に返した行」を除くので、禁煙の行は新しくない（ナレッジの喫煙の行はこの1行だけ）
     assert [s["tool"] for s in only(events, "tool_start")][1:] == ["grep_knowledge", "search_knowledge"]
     replacements = only(events, "answer_replace")
@@ -158,29 +171,42 @@ async def test_no_rewrite_when_the_recheck_finds_nothing_new():
 async def test_recheck_is_skipped_when_disabled_or_budget_is_gone():
     store = FakeStore(SearchResult(hits=[hit()]))
     llm = ScriptedChatModel(script=[SEARCH_STEP, {"content": S005_ANSWER}, {"content": S005_REWRITTEN}])
-    events = await collect(messages=[{"role": "user", "content": S005_Q}], llm=llm, store=store,
-                           settings=Settings(absence_recheck_enabled=False))
+    events = await collect(
+        messages=[{"role": "user", "content": S005_Q}],
+        llm=llm,
+        store=store,
+        settings=Settings(absence_recheck_enabled=False),
+    )
     assert [s["tool"] for s in only(events, "tool_start")] == ["search_knowledge"]
     assert not any("absence_recheck" in r["reasons"] for r in only(events, "answer_replace"))
 
     llm = ScriptedChatModel(script=[SEARCH_STEP, {"content": S005_ANSWER}, {"content": S005_REWRITTEN}])
-    events = await collect(messages=[{"role": "user", "content": S005_Q}], llm=llm, store=store,
-                           settings=Settings(loop_max_tool_calls=1))
+    events = await collect(
+        messages=[{"role": "user", "content": S005_Q}], llm=llm, store=store, settings=Settings(loop_max_tool_calls=1)
+    )
     assert all(s["tool"] != "grep_knowledge" for s in only(events, "tool_start"))
     assert not any("absence_recheck" in r["reasons"] for r in only(events, "answer_replace"))
 
 
-
-S047_TOOL = json.dumps({"hits": [{
-    "doc": "10_事業者ガイド受入体制.md", "heading_path": ["7. 受入環境", "7.6 医療機関・緊急連絡先"],
-    "chunk_text": (
-        "### 7.6 医療機関・緊急連絡先\n**山形県側（遊佐町・酒田市。遊佐鳥海観光協会公表）の通報先**。\n"
-        "| 情報種別（山形県側） | 通報先 | 担当 |\n| --- | --- | --- |\n"
-        "| **山形県側**：事件・事故、行方不明・道迷いによる捜索救助要請 | **110番** | 山形県警 酒田警察署 地域課 |\n"
-        "| **山形県側**：ケガ・急病等による救助要請 | **119番** | 酒田地区消防本部 |\n"
-        "| **山形県側**：熊出没通報 | 110番 または 0234-72-5882 | 遊佐町役場 産業課 農業振興係 |\n"
-        "**秋田県側（にかほ市・由利本荘市）**：緊急通報は**110番／119番**。中島台管理棟 090-8202-2787\n"),
-}]}, ensure_ascii=False)
+S047_TOOL = json.dumps(
+    {
+        "hits": [
+            {
+                "doc": "10_事業者ガイド受入体制.md",
+                "heading_path": ["7. 受入環境", "7.6 医療機関・緊急連絡先"],
+                "chunk_text": (
+                    "### 7.6 医療機関・緊急連絡先\n**山形県側（遊佐町・酒田市。遊佐鳥海観光協会公表）の通報先**。\n"
+                    "| 情報種別（山形県側） | 通報先 | 担当 |\n| --- | --- | --- |\n"
+                    "| **山形県側**：事件・事故、行方不明・道迷いによる捜索救助要請 | **110番** | 山形県警 酒田警察署 地域課 |\n"
+                    "| **山形県側**：ケガ・急病等による救助要請 | **119番** | 酒田地区消防本部 |\n"
+                    "| **山形県側**：熊出没通報 | 110番 または 0234-72-5882 | 遊佐町役場 産業課 農業振興係 |\n"
+                    "**秋田県側（にかほ市・由利本荘市）**：緊急通報は**110番／119番**。中島台管理棟 090-8202-2787\n"
+                ),
+            }
+        ]
+    },
+    ensure_ascii=False,
+)
 S047_Q = "獅子ヶ鼻湿原で怪我をしたらどこに連絡すればいいですか"
 S047_ANSWER = (
     "園内で怪我をした場合は、**119番（酒田地区消防本部）**に救助要請を出してください。"
@@ -217,15 +243,16 @@ def test_s047_other_prefecture_contacts_are_flagged_and_removed(data, groups):
 def test_region_check_leaves_unscoped_and_explicit_answers_alone(data, groups):
     # 場所の分からない問いでは照合しない
     sources = TurnSources(tool_texts=[S047_TOOL], user_text="園内で怪我をしたら？")
-    assert not [v for v in check_turn_answer(S047_ANSWER, sources, name_groups=groups).violations
-                if v.kind == "region"]
+    assert not [v for v in check_turn_answer(S047_ANSWER, sources, name_groups=groups).violations if v.kind == "region"]
     region = RegionScope("秋田県", ("丸池様",))
     assert region_violations("なお山形県側では、119番は酒田地区消防本部につながります。", region) == []
     assert region_violations("丸池様は遊佐鳥海観光協会へお問い合わせください。", region) == []
     assert region_violations("秋田県警やにかほ市消防本部につながる場合があります。", region) == []
     # 山形県の場所には、秋田県側の組織が当たる
     assert region_violations("にかほ市観光協会（0184-43-6608）へ。", RegionScope("山形県")) == [
-        "にかほ市観光協会", "0184-43-6608"]
+        "にかほ市観光協会",
+        "0184-43-6608",
+    ]
 
 
 def test_scoped_phones_reads_the_prefecture_labels():
@@ -233,13 +260,14 @@ def test_scoped_phones_reads_the_prefecture_labels():
     assert "0234-72-5882" in phones and "090-8202-2787" not in phones
 
 
-
 S043_ANSWER = (
     "- 五合目以上のプログラムはすべて中止とされています。\n"
     "- 山麓のプログラム（元滝伏流水・丸池様・獅子ヶ鼻湿原・海辺）も、レベル3以上では中止の方向です。\n"
 )
-S043_TOOL = ("| 2 | 山麓（元滝伏流水・丸池様・獅子ヶ鼻湿原・海辺）のプログラムは個別判断で継続可 |\n"
-             "| 4 | 高齢者等避難 | 山麓プログラムも**中止** |\n獅子ヶ鼻湿原はレベル3以上は即時退避")
+S043_TOOL = (
+    "| 2 | 山麓（元滝伏流水・丸池様・獅子ヶ鼻湿原・海辺）のプログラムは個別判断で継続可 |\n"
+    "| 4 | 高齢者等避難 | 山麓プログラムも**中止** |\n獅子ヶ鼻湿原はレベル3以上は即時退避"
+)
 
 
 def test_foothill_stop_level_comes_from_gate_rules(data):
@@ -264,10 +292,12 @@ def test_recheck_needed_respects_the_call_budget_and_the_char_slack():
     budget = settings.turn_budget_chars
     ok = {"tool_call_count": 4, "context_chars_used": budget + 500, "forced": True}  # 桑ノ木台湿原のガイド料の問いの形
     assert recheck_needed(S005_ANSWER, S005_Q, [], ok, settings, None)
-    assert not recheck_needed(S005_ANSWER, S005_Q, [], {**ok, "tool_call_count": settings.loop_max_tool_calls},
-                              settings, None)
-    assert not recheck_needed(S005_ANSWER, S005_Q, [],
-                              {**ok, "context_chars_used": budget + RECHECK_CHAR_SLACK + 1}, settings, None)
+    assert not recheck_needed(
+        S005_ANSWER, S005_Q, [], {**ok, "tool_call_count": settings.loop_max_tool_calls}, settings, None
+    )
+    assert not recheck_needed(
+        S005_ANSWER, S005_Q, [], {**ok, "context_chars_used": budget + RECHECK_CHAR_SLACK + 1}, settings, None
+    )
     assert not recheck_needed("丸池様は青く見えると記載されています。", S005_Q, [], ok, settings, None)
     assert not recheck_needed(S005_ANSWER, "岩木山でタバコを吸ってもいい？", [], ok, settings, None)  # 範囲外
 
@@ -281,50 +311,68 @@ def test_absence_detector_accepts_legacy_and_materials_wording(source, particle,
 
 
 def test_recheck_terms_exclude_materials_wording():
-    terms, grep_terms = recheck_topic_terms(
-        "トイレの数は？", ["トイレの数は手元の資料では確認できませんでした。"], []
-    )
+    terms, grep_terms = recheck_topic_terms("トイレの数は？", ["トイレの数は手元の資料では確認できませんでした。"], [])
     assert not ({"ナレッジ", "資料", "手元"} & set(terms + grep_terms))
 
-@pytest.mark.parametrize('question', [S005_Q, 'Are there toilets at Mototaki?'])
+
+@pytest.mark.parametrize("question", [S005_Q, "Are there toilets at Mototaki?"])
 def test_recheck_reuses_identical_search_but_still_checks_original_lines(monkeypatch, question):
     from app.usecases import chat_turn
     from app.usecases.chat_turn import recheck
+
     settings = Settings()
     calls = []
-    monkeypatch.setattr(recheck, 'recheck_lines', lambda *a, **kw: calls.append('lines') or [{'line': 'new evidence'}])
-    monkeypatch.setattr(recheck, 'recheck_topic_terms', lambda *a, **kw: (['トイレ'], ['トイレ']))
-    monkeypatch.setattr(recheck, 'recheck_search_hits', lambda *a, **kw: calls.append('search') or [])
-    sources = [json.dumps({'queries': [question], 'hits': [{'chunk_text': 'old evidence'}]})]
-    rc = recheck.run_recheck(question, ['確認できませんでした。'], sources, settings, None)
-    assert calls == ['lines']
+    monkeypatch.setattr(recheck, "recheck_lines", lambda *a, **kw: calls.append("lines") or [{"line": "new evidence"}])
+    monkeypatch.setattr(recheck, "recheck_topic_terms", lambda *a, **kw: (["トイレ"], ["トイレ"]))
+    monkeypatch.setattr(recheck, "recheck_search_hits", lambda *a, **kw: calls.append("search") or [])
+    sources = [json.dumps({"queries": [question], "hits": [{"chunk_text": "old evidence"}]})]
+    rc = recheck.run_recheck(question, ["確認できませんでした。"], sources, settings, None)
+    assert calls == ["lines"]
     assert rc.new_items == 1
-    assert [c['name'] for c in rc.calls] == ['grep_knowledge']
+    assert [c["name"] for c in rc.calls] == ["grep_knowledge"]
     # 失敗した検索は再試行する。言い換えた検索語も有効
-    for source in [{'queries': [question], 'hits': [], 'error': 'failed'}, {'queries': ['other query'], 'hits': []}]:
+    for source in [{"queries": [question], "hits": [], "error": "failed"}, {"queries": ["other query"], "hits": []}]:
         calls.clear()
-        rc = recheck.run_recheck(question, ['確認できませんでした。'], [json.dumps(source)], settings, None)
-        assert calls == ['lines', 'search']
+        rc = recheck.run_recheck(question, ["確認できませんでした。"], [json.dumps(source)], settings, None)
+        assert calls == ["lines", "search"]
+
 
 @pytest.mark.asyncio
 async def test_same_query_search_not_repeated_after_answer_but_absence_repaired():
     store = FakeStore(SearchResult(hits=[hit()]))
-    step = {'tool_calls': [{'name': 'search_knowledge', 'args': {'queries': [S005_Q]}, 'id': 'same'}]}
-    llm = ScriptedChatModel(script=[step, {'content': S005_ANSWER}, {'content': S005_REWRITTEN}])
-    events = await collect(messages=[{'role': 'user', 'content': S005_Q}], llm=llm, store=store,
-                           settings=Settings(search_rare_term_max_docs=0, caveats_enabled=False))
-    assert [s['tool'] for s in only(events, 'tool_start')] == ['search_knowledge', 'grep_knowledge']
-    assert any('absence_recheck' in r['reasons'] and '森の中は禁煙' in r['text'] for r in only(events, 'answer_replace'))
+    step = {"tool_calls": [{"name": "search_knowledge", "args": {"queries": [S005_Q]}, "id": "same"}]}
+    llm = ScriptedChatModel(script=[step, {"content": S005_ANSWER}, {"content": S005_REWRITTEN}])
+    events = await collect(
+        messages=[{"role": "user", "content": S005_Q}],
+        llm=llm,
+        store=store,
+        settings=Settings(search_rare_term_max_docs=0, caveats_enabled=False),
+    )
+    assert [s["tool"] for s in only(events, "tool_start")] == ["search_knowledge", "grep_knowledge"]
+    assert any(
+        "absence_recheck" in r["reasons"] and "森の中は禁煙" in r["text"] for r in only(events, "answer_replace")
+    )
 
 
 def test_repair_absence_does_not_repeat_the_absence_phrase():
     """裏取りの返事が「…は確認できませんでした。確認できませんでした。」と重なっても、本文に重ねて入れない"""
     from app.usecases.answer_check import repair_absence
-    original = ('元滝伏流水の駐車場にはトイレがあると記載されています。月光川水系のサケ遡上・採捕見学については、'
-                '手元の資料では確認できませんでした。\n\n当日は、現地案内でご確認ください。')
-    reply = '月光川水系のサケ遡上・採捕見学については、手元の資料では確認できませんでした。手元の資料では確認できませんでした。'
-    fixed = repair_absence(original, reply, '', '')
-    assert fixed is None or fixed.count('手元の資料では確認できませんでした') == 1
-    marked = original.replace('見学については、手元の資料では確認できませんでした。', '見学については、手元の資料では確認できませんでした。手元の資料では確認できませんでした。')
-    fixed = repair_absence(marked, '[1] 月光川水系の見学については、手元の資料では確認できませんでした。\n[2] 手元の資料では確認できませんでした。', '', '')
-    assert fixed is not None and fixed.count('手元の資料では確認できませんでした') == 1
+
+    original = (
+        "元滝伏流水の駐車場にはトイレがあると記載されています。月光川水系のサケ遡上・採捕見学については、"
+        "手元の資料では確認できませんでした。\n\n当日は、現地案内でご確認ください。"
+    )
+    reply = "月光川水系のサケ遡上・採捕見学については、手元の資料では確認できませんでした。手元の資料では確認できませんでした。"
+    fixed = repair_absence(original, reply, "", "")
+    assert fixed is None or fixed.count("手元の資料では確認できませんでした") == 1
+    marked = original.replace(
+        "見学については、手元の資料では確認できませんでした。",
+        "見学については、手元の資料では確認できませんでした。手元の資料では確認できませんでした。",
+    )
+    fixed = repair_absence(
+        marked,
+        "[1] 月光川水系の見学については、手元の資料では確認できませんでした。\n[2] 手元の資料では確認できませんでした。",
+        "",
+        "",
+    )
+    assert fixed is not None and fixed.count("手元の資料では確認できませんでした") == 1

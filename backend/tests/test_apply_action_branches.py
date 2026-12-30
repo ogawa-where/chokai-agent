@@ -1,4 +1,5 @@
 """apply_action の分岐の特性化テスト：種類ごとのハンドラへ分ける前の挙動を固定する。各ケースは「ActionError の文」か「状態＋変化の1行の指紋」を返す"""
+
 from __future__ import annotations
 
 import hashlib
@@ -19,7 +20,12 @@ SLOTS = {"morning": FIRST}
 
 
 def _digest(res):
-    body = json.dumps([res.state.model_dump(mode="json"), res.change_note, res.extra_chips], ensure_ascii=False, sort_keys=True, default=str)
+    body = json.dumps(
+        [res.state.model_dump(mode="json"), res.change_note, res.extra_chips],
+        ensure_ascii=False,
+        sort_keys=True,
+        default=str,
+    )
     return hashlib.sha1(body.encode()).hexdigest()[:10]
 
 
@@ -47,7 +53,9 @@ def _all_excluded():
 
 def _avoiding():
     st = state(DAY)
-    st.interests["onsen"] = st.interests.get("onsen") or __import__("app.schemas.plan", fromlist=["Interest"]).Interest()
+    st.interests["onsen"] = (
+        st.interests.get("onsen") or __import__("app.schemas.plan", fromlist=["Interest"]).Interest()
+    )
     st.interests["onsen"] = st.interests["onsen"].model_copy(update={"avoid": True})
     return st
 
@@ -83,33 +91,33 @@ CASES = {
     "undo_kind": (A(kind="undo"), None, None, None),
 }
 EXPECTED = {
-    'chip_avoid_unknown': 'ERR:関心が不正です: nope',
-    'chip_easier_at_easy': '3c64200a7a',
-    'chip_focus_unknown': 'ERR:関心が不正です: nope',
-    'chip_more_avoiding': 'f4cfdd08bf',
-    'chip_more_unknown': 'ERR:関心が不正です: nope',
-    'chip_no_pets': '0512525021',
-    'chip_origin': '369958b1f9',
-    'chip_other_area_all_excluded': '85d3edaa0b',
-    'chip_other_area_with_area': '288e03812f',
-    'chip_steep': '84d6ea272d',
-    'chip_unknown': 'ERR:この選択肢は使えなくなりました。最新の選択肢から選び直せます',
-    'count_period_out_of_range': 'ERR:count must be an integer 0..4 or +1/-1',
-    'count_total_out_of_range': 'ERR:count must be an integer 0..4 or +1/-1',
-    'edit_kind': 'ERR:この操作はここでは使えません',
-    'focus_invalid': 'ERR:その体験は選べません',
-    'lunch_near_unknown': 'ERR:unknown lunch location',
-    'origin_stated': 'c1126f1d2b',
-    'origin_unknown': 'ERR:出発地が分かりません',
-    'period_tag_bad': 'ERR:period_tag requires period:tag',
-    'period_tag_clear': '9535fb4ebb',
-    'pin_nothing': 'ERR:固定する体験がありません',
-    'pin_without_slot': 'ERR:slot が必要です',
-    'remove_too_hard_at_easy': '264f8d9bcb',
-    'remove_unknown': 'ERR:activity_id が不正です',
-    'restore_kind': 'ERR:操作が不正です: restore',
-    'undo_kind': 'ERR:元に戻すはここでは扱いません',
-    'unpin': '78b9967166',
+    "chip_avoid_unknown": "ERR:関心が不正です: nope",
+    "chip_easier_at_easy": "3c64200a7a",
+    "chip_focus_unknown": "ERR:関心が不正です: nope",
+    "chip_more_avoiding": "f4cfdd08bf",
+    "chip_more_unknown": "ERR:関心が不正です: nope",
+    "chip_no_pets": "0512525021",
+    "chip_origin": "369958b1f9",
+    "chip_other_area_all_excluded": "85d3edaa0b",
+    "chip_other_area_with_area": "288e03812f",
+    "chip_steep": "84d6ea272d",
+    "chip_unknown": "ERR:この選択肢は使えなくなりました。最新の選択肢から選び直せます",
+    "count_period_out_of_range": "ERR:count must be an integer 0..4 or +1/-1",
+    "count_total_out_of_range": "ERR:count must be an integer 0..4 or +1/-1",
+    "edit_kind": "ERR:この操作はここでは使えません",
+    "focus_invalid": "ERR:その体験は選べません",
+    "lunch_near_unknown": "ERR:unknown lunch location",
+    "origin_stated": "c1126f1d2b",
+    "origin_unknown": "ERR:出発地が分かりません",
+    "period_tag_bad": "ERR:period_tag requires period:tag",
+    "period_tag_clear": "9535fb4ebb",
+    "pin_nothing": "ERR:固定する体験がありません",
+    "pin_without_slot": "ERR:slot が必要です",
+    "remove_too_hard_at_easy": "264f8d9bcb",
+    "remove_unknown": "ERR:activity_id が不正です",
+    "restore_kind": "ERR:操作が不正です: restore",
+    "undo_kind": "ERR:元に戻すはここでは扱いません",
+    "unpin": "78b9967166",
 }
 
 

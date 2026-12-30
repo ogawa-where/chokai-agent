@@ -1,4 +1,5 @@
 """エラーの対応表・code の型・500 とログの扱いの固定（routers/_errors.py、schemas/errors.py）。"""
+
 from __future__ import annotations
 
 import logging
@@ -26,8 +27,11 @@ APP = Path(__file__).resolve().parents[1] / "app"
 
 def test_keyed_tables_cover_every_key_of_their_exception():
     """例外側の Literal の全値が表にある（足し忘れが実行時の KeyError＝500 にならない）。"""
-    for table, keys in ((_errors._LOGIN_PROBLEMS, accounts.LoginCode), (_errors._ROLE_PROBLEMS, admin.RoleCode),
-                        (_errors.VOICE_PROBLEMS, voice.VoiceKey)):
+    for table, keys in (
+        (_errors._LOGIN_PROBLEMS, accounts.LoginCode),
+        (_errors._ROLE_PROBLEMS, admin.RoleCode),
+        (_errors.VOICE_PROBLEMS, voice.VoiceKey),
+    ):
         assert set(table) == set(get_args(keys))
         assert all(code in get_args(ErrorCode) for _, code in table.values())
     for code in get_args(accounts.LoginCode):
@@ -76,7 +80,9 @@ def test_unexpected_exception_gets_a_json_500_and_is_reraised_for_the_server_to_
         raise RuntimeError("boom")
 
     assert TestClient(app, raise_server_exceptions=False).get("/boom").json() == {
-        "detail": "Internal Server Error", "code": "internal_error"}
+        "detail": "Internal Server Error",
+        "code": "internal_error",
+    }
     with pytest.raises(RuntimeError, match="boom"):
         TestClient(app, raise_server_exceptions=True).get("/boom")
 

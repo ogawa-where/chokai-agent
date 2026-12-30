@@ -1,4 +1,5 @@
 """照合の根拠（TurnSources）の組み立てと、問いの対象の場所（県・施設）の判定、場所の書かれていない問いの指示。"""
+
 from __future__ import annotations
 
 import asyncio
@@ -91,8 +92,15 @@ def region_scope(user_text: str, data, settings: Settings | None = None) -> Regi
         return None
     (pref,) = prefs
     towns = {w for ws in PREF_TOWNS.values() for w in ws}
-    others = sorted({term for site, terms in _site_term_map(data) if site.prefecture != pref
-                     for term in terms if term not in towns and len(term) >= 2})
+    others = sorted(
+        {
+            term
+            for site, terms in _site_term_map(data)
+            if site.prefecture != pref
+            for term in terms
+            if term not in towns and len(term) >= 2
+        }
+    )
     return RegionScope(prefecture=pref, other_places=tuple(others))
 
 
@@ -101,8 +109,11 @@ def foothill_stop_level(data) -> int | None:
     levels = []
     for rule in getattr(data, "rules", {}).values():
         params = rule.params or {}
-        if rule.family == "GATE-VOL" and params.get("min_level") and (
-                params.get("zones") == "all" or "foothill" in (params.get("zones") or [])):
+        if (
+            rule.family == "GATE-VOL"
+            and params.get("min_level")
+            and (params.get("zones") == "all" or "foothill" in (params.get("zones") or []))
+        ):
             levels.append(int(params["min_level"]))
     return min(levels) if levels else None
 
@@ -113,13 +124,17 @@ def _history_text(messages: Sequence[Any]) -> str:
     return "\n".join(texts[:-1])
 
 
-def turn_sources(tool_texts: list[str], user_text: str, messages: Sequence[Any],
-                  settings: Settings) -> TurnSources:
+def turn_sources(tool_texts: list[str], user_text: str, messages: Sequence[Any], settings: Settings) -> TurnSources:
     data = get_planning_data(settings)
     try:
         region = region_scope(user_text, data, settings)
     except Exception:  # 県が決められなくても照合は続ける
         logger.exception("region_scope に失敗した")
         region = None
-    return TurnSources(tool_texts=tool_texts, user_text=user_text, history_text=_history_text(messages),
-                       region=region, foothill_stop_level=foothill_stop_level(data))
+    return TurnSources(
+        tool_texts=tool_texts,
+        user_text=user_text,
+        history_text=_history_text(messages),
+        region=region,
+        foothill_stop_level=foothill_stop_level(data),
+    )

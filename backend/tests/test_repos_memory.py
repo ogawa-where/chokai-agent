@@ -2,6 +2,7 @@
 
 本体は tests/repo_contract.py（PgRepos と共通）。
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -33,6 +34,7 @@ def test_list_conversation_item_is_frozen():
 
 def test_outer_repos_inside_transaction_is_detected():
     """transaction のブロックの中で外側の repos を使うと RuntimeError（PgRepos では別の接続になり、書き込みが外に出る）。"""
+
     async def check():
         repos = MemoryRepos()
         user = await repos.create_user("a", "A", "ja")
@@ -47,6 +49,7 @@ def test_outer_repos_inside_transaction_is_detected():
         assert await repos.get_preferences(user.id) == {"x": 3}  # ブロックを出れば外側も使える
         # 別のタスクがブロックの外で使うのは妨げない
         async with repos.transaction() as tx:
+
             async def other():
                 return await repos.get_user(user.id)
 

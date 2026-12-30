@@ -1,4 +1,5 @@
 """流した本文の照合と直し（言い切り・根拠の無い記述・重複）、事実の段落、空の本文の取り直し。"""
+
 from __future__ import annotations
 
 import asyncio
@@ -75,32 +76,55 @@ _FACT_HINT = re.compile(r"出典|\.md|\d{1,2}編|確認できませんでした"
 
 def empty_intake_promise(text: str) -> bool:
     """聞くという予告だけで、問い・選択肢が無い返事。"""
-    if re.search(r'[?？]|(?:^|\n)\s*(?:[-*・●]|[0-9①-⑨]+[.)．、])|または|それとも|\bor\b', text, re.I):
+    if re.search(r"[?？]|(?:^|\n)\s*(?:[-*・●]|[0-9①-⑨]+[.)．、])|または|それとも|\bor\b", text, re.I):
         return False
     # 安全の説明・拒否は聞き取りに置き換えない（検索無しで返す場合も含む）。
-    if re.search(r'安全|危険|遭難|救助|緊急|立入|禁止|できません|自傷|自殺|'
-                 r'\b(?:safe|safety|danger|dangerous|emergency|rescue|prohibited|cannot|suicide|self.harm)\b', text, re.I):
+    if re.search(
+        r"安全|危険|遭難|救助|緊急|立入|禁止|できません|自傷|自殺|"
+        r"\b(?:safe|safety|danger|dangerous|emergency|rescue|prohibited|cannot|suicide|self.harm)\b",
+        text,
+        re.I,
+    ):
         return False
-    return bool(re.search(
-        r'(?:伺います|お聞きします|教えてください|聞かせてください|確認させてください)[。．！!…\s]*$'
-        r"|\b(?:let me ask|tell me|i[’']ll ask)\b[^.!?\n]*[.!…\s]*$", text, re.I))
+    return bool(
+        re.search(
+            r"(?:伺います|お聞きします|教えてください|聞かせてください|確認させてください)[。．！!…\s]*$"
+            r"|\b(?:let me ask|tell me|i[’']ll ask)\b[^.!?\n]*[.!…\s]*$",
+            text,
+            re.I,
+        )
+    )
 
 
-async def salvage_answer(state_messages: Sequence[Any], hint: PlacelessHint | None, llm,
-                         settings: Settings, plan_block: str | None = None, lang: str = JA) -> str:
+async def salvage_answer(
+    state_messages: Sequence[Any],
+    hint: PlacelessHint | None,
+    llm,
+    settings: Settings,
+    plan_block: str | None = None,
+    lang: str = JA,
+) -> str:
     """ツール結果はあるのに本文が空で終わったターンの、最後の1回の生成（ツール無し）。失敗・空は ""。"""
     msgs = [m for m in state_messages if not isinstance(m, SystemMessage)]
     while msgs and isinstance(msgs[-1], AIMessage):
         msgs.pop()  # 本文の無い最後の生成（未実行の tool_calls を含む）は渡さない
     if not any(isinstance(m, ToolMessage) for m in msgs):
         return ""
-    extra = [b for b in (plan_block, hint.block(presearched=True) if hint is not None else None,
-                         english_turn_block(settings) if lang == EN else None) if b]
+    extra = [
+        b
+        for b in (
+            plan_block,
+            hint.block(presearched=True) if hint is not None else None,
+            english_turn_block(settings) if lang == EN else None,
+        )
+        if b
+    ]
     system = "\n\n".join([SYSTEM_PROMPT, *extra])
     try:
         model = llm if llm is not None else llm_factory.build_llm(settings)
-        reply = await model.ainvoke([SystemMessage(content=system), *msgs,
-                                     HumanMessage(content=budget_instruction(lang))])
+        reply = await model.ainvoke(
+            [SystemMessage(content=system), *msgs, HumanMessage(content=budget_instruction(lang))]
+        )
     except asyncio.CancelledError:
         raise
     except Exception:  # 書けなければ定型文
@@ -122,13 +146,13 @@ def _similar(a: str, b: str) -> bool:
     """2つの段落・文がほぼ同じか（数字・否定が同じで、4文字連続の重なりが75%以上）。"""
     if min(len(a), len(b)) < 40:
         return False
-    if re.findall(r'\d+(?:[.:：]\d+)*', a) != re.findall(r'\d+(?:[.:：]\d+)*', b):
+    if re.findall(r"\d+(?:[.:：]\d+)*", a) != re.findall(r"\d+(?:[.:：]\d+)*", b):
         return False
-    negatives = r'ない|ません|禁止|不可|not|never|closed'
+    negatives = r"ない|ません|禁止|不可|not|never|closed"
     if re.findall(negatives, a, re.I) != re.findall(negatives, b, re.I):
         return False
-    aa, bb = {a[i:i+4] for i in range(len(a)-3)}, {b[i:i+4] for i in range(len(b)-3)}
-    return len(aa & bb) / len(aa | bb) >= .75
+    aa, bb = {a[i : i + 4] for i in range(len(a) - 3)}, {b[i : i + 4] for i in range(len(b) - 3)}
+    return len(aa & bb) / len(aa | bb) >= 0.75
 
 
 def dedupe_repeated_answer(text: str) -> str:
@@ -141,24 +165,35 @@ def dedupe_repeated_answer(text: str) -> str:
     n = len(t)
     # 全文がそのまま2回（間に空白・改行）
     for cut in range(n // 2 - 2, n // 2 + 3):
-        if n >= 40 and not t.lstrip().startswith(("-", "*", "出典", "Source")) and 0 < cut < n and _norm_para(t[:cut]) and _norm_para(t[:cut]) == _norm_para(t[cut:]):
+        if (
+            n >= 40
+            and not t.lstrip().startswith(("-", "*", "出典", "Source"))
+            and 0 < cut < n
+            and _norm_para(t[:cut])
+            and _norm_para(t[:cut]) == _norm_para(t[cut:])
+        ):
             return t[:cut].strip()
     paras = list(re.split(r"\n\s*\n", t))
     out: list[str] = []
     seen: set[str] = set()
     for p in paras:
         k = _norm_para(p)
-        if k and len(k) >= 20 and not p.lstrip().startswith(('-', '*', '出典', 'Source')) and (k in seen or any(_similar(k, old) for old in seen)):
+        if (
+            k
+            and len(k) >= 20
+            and not p.lstrip().startswith(("-", "*", "出典", "Source"))
+            and (k in seen or any(_similar(k, old) for old in seen))
+        ):
             continue
         seen.add(k)
         out.append(p)
     result = "\n\n".join(out) if len(out) != len(paras) else text
     # 1つの段落の中でも、長い文が繰り返されることがある
-    sentences = re.split(r'(?<=[。！？])|(?<=[.!?])(?=\s)', result)
+    sentences = re.split(r"(?<=[。！？])|(?<=[.!?])(?=\s)", result)
     kept, prose = [], []
     for sentence in sentences:
         key = _norm_para(sentence)
-        protected = sentence.lstrip().startswith(('-', '*', '出典', 'Source')) or '\n' in sentence
+        protected = sentence.lstrip().startswith(("-", "*", "出典", "Source")) or "\n" in sentence
         if not protected and len(key) >= 40 and any(_similar(key, old) for old in prose):
             continue
         # 前の文の言い回しをそのまま繰り返しただけの短い文（「…については、手元の資料では確認できませんでした。
@@ -168,12 +203,18 @@ def dedupe_repeated_answer(text: str) -> str:
         kept.append(sentence)
         if not protected:
             prose.append(key)
-    return ''.join(kept)
+    return "".join(kept)
 
 
-async def repair_turn_answer(text: str, sources: TurnSources, *, data, rewrite_llm=None,
-                             settings: Settings | None = None,
-                             empty_text: str = NO_GROUNDED_ANSWER) -> tuple[str, list[str]] | None:
+async def repair_turn_answer(
+    text: str,
+    sources: TurnSources,
+    *,
+    data,
+    rewrite_llm=None,
+    settings: Settings | None = None,
+    empty_text: str = NO_GROUNDED_ANSWER,
+) -> tuple[str, list[str]] | None:
     """通常のターンの本文を照合し、直した本文と理由（違反の種類）を返す。違反が無ければ None。
 
     最後に連絡先・固有名を照合する（contact_check.py。contact_check）: 電話番号に付けた組織名の取り違えは
@@ -181,8 +222,9 @@ async def repair_turn_answer(text: str, sources: TurnSources, *, data, rewrite_l
     name_form）。ほかの照合のあとにするのは、置き換えた名前（このターンのツール結果に無いことがある）で
     施設名の照合に落ちないため。
     """
-    result = await _repair_turn_answer(text, sources, data=data, rewrite_llm=rewrite_llm, settings=settings,
-                                       empty_text=empty_text)
+    result = await _repair_turn_answer(
+        text, sources, data=data, rewrite_llm=rewrite_llm, settings=settings, empty_text=empty_text
+    )
     base, reasons = result if result is not None else (text, [])
     if base == empty_text:
         return result
@@ -215,9 +257,15 @@ async def repair_turn_answer(text: str, sources: TurnSources, *, data, rewrite_l
     return base, sorted(set(reasons) | set(extra))
 
 
-async def _repair_turn_answer(text: str, sources: TurnSources, *, data, rewrite_llm=None,
-                              settings: Settings | None = None,
-                              empty_text: str = NO_GROUNDED_ANSWER) -> tuple[str, list[str]] | None:
+async def _repair_turn_answer(
+    text: str,
+    sources: TurnSources,
+    *,
+    data,
+    rewrite_llm=None,
+    settings: Settings | None = None,
+    empty_text: str = NO_GROUNDED_ANSWER,
+) -> tuple[str, list[str]] | None:
     """照合と直し（連絡先・固有名の照合の前まで）。
 
     根拠のある情報を壊さないことを優先する（ナレッジの「通年営業」を引いた営業期間の
@@ -258,8 +306,12 @@ async def _repair_turn_answer(text: str, sources: TurnSources, *, data, rewrite_
     if unresolved or not fixed.strip():
         rewritten = await _llm_rewrite(text, check, rewrite_llm, settings)
         recheck = check_turn_answer(rewritten, sources, name_groups=groups) if rewritten else None
-        if rewritten and recheck is not None and recheck.ok and \
-                rewrite_keeps_grounded(text, rewritten, check, sources, name_groups=groups):
+        if (
+            rewritten
+            and recheck is not None
+            and recheck.ok
+            and rewrite_keeps_grounded(text, rewritten, check, sources, name_groups=groups)
+        ):
             method, fixed = "llm", rewritten
         else:
             if rewritten:
@@ -273,8 +325,7 @@ async def _repair_turn_answer(text: str, sources: TurnSources, *, data, rewrite_
         # 先頭の答えの文を落として、「※…」「なお、…」の添え書きだけが残った断片は、答えとして出さない
         logger.info("answer_check(turn): 答えの文が落ちて添え書きの断片だけが残ったので定型文にした")
         fixed = empty_text
-    logger.info("answer_check(turn): 差し替え method=%s kinds=%s violations=%s",
-                method, reasons, check.dumps())
+    logger.info("answer_check(turn): 差し替え method=%s kinds=%s violations=%s", method, reasons, check.dumps())
     return fixed, reasons
 
 
@@ -307,8 +358,11 @@ async def _llm_rewrite(text: str, check: TurnCheck, llm, settings: Settings) -> 
 
 def strip_plan_narration(text: str) -> str:
     """事実の段落からプランの説明の文を除く（説明はコードが書く。LLM には書かせない）。"""
-    kept = [s for s in split_sentences(text)
-            if not (_PLAN_NARRATION.search(s) and not _FACT_HINT.search(s) and not FACT_WORDS.search(s))]
+    kept = [
+        s
+        for s in split_sentences(text)
+        if not (_PLAN_NARRATION.search(s) and not _FACT_HINT.search(s) and not FACT_WORDS.search(s))
+    ]
     return tidy("".join(kept))
 
 
@@ -323,14 +377,21 @@ def keeps_fact_before_question(payload: PlanPayload, tools_used: Sequence[str], 
         return False
     before = list(tools_used)
     if "plan_day" in before:
-        before = before[:before.index("plan_day")]
+        before = before[: before.index("plan_day")]
     if not any(name in SEARCH_TOOL_NAMES for name in before):
         return False
     return bool(text_before_plan.strip())
 
 
-async def fact_paragraph(text: str, tool_texts: list[str], user_text: str, messages: Sequence[Any],
-                          rewrite_llm, settings: Settings, lang: str = "ja") -> str:
+async def fact_paragraph(
+    text: str,
+    tool_texts: list[str],
+    user_text: str,
+    messages: Sequence[Any],
+    rewrite_llm,
+    settings: Settings,
+    lang: str = "ja",
+) -> str:
     """プランと一緒に聞かれた事実の段落（LLM が書いたもの）を、通常のターンと同じ照合に通す。"""
     fact = strip_plan_narration(dedupe_repeated_answer(text))
     if not fact.strip():
@@ -339,9 +400,14 @@ async def fact_paragraph(text: str, tool_texts: list[str], user_text: str, messa
         return fact
     sources = turn_sources(tool_texts, user_text, messages, settings)
     try:
-        replaced = await repair_turn_answer(fact, sources, data=get_planning_data(settings),
-                                            rewrite_llm=rewrite_llm, settings=settings,
-                                            empty_text=t("answer.fact_not_grounded", lang))
+        replaced = await repair_turn_answer(
+            fact,
+            sources,
+            data=get_planning_data(settings),
+            rewrite_llm=rewrite_llm,
+            settings=settings,
+            empty_text=t("answer.fact_not_grounded", lang),
+        )
     except asyncio.CancelledError:
         raise
     except Exception:  # 照合の失敗で会話を止めない

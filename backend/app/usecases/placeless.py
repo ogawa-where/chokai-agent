@@ -15,6 +15,7 @@
 先の検索で何も当たらなければ、LLM に場所ごとに検索させる（block(presearched=False)）。
 聞き返しの1文が本文に無ければ、コードが最後に足す（chat_turn）。
 """
+
 from __future__ import annotations
 
 import logging
@@ -44,8 +45,14 @@ TOPICS: tuple[tuple[str, re.Pattern, str], ...] = (
     ("ペット", re.compile(r"ペット|犬|わんこ|ワンちゃん|猫"), r"ペット|犬"),
     ("駐車場", re.compile(r"駐車場|駐車|車を(?:停|止|と)め"), r"駐車場"),
     # 施設の開いている時間の問いだけ（「何時までに予約」「何時の便」は交通・締切の問い）
-    ("開館時間", re.compile(r"営業時間|開館|閉館|休館|定休|何時から|何時まで(?!に)|開いて|閉ま(?:る|り|って)"
-                         r"|営業して"), r"開館|営業時間|定休|休館"),
+    (
+        "開館時間",
+        re.compile(
+            r"営業時間|開館|閉館|休館|定休|何時から|何時まで(?!に)|開いて|閉ま(?:る|り|って)"
+            r"|営業して"
+        ),
+        r"開館|営業時間|定休|休館",
+    ),
     ("売店", re.compile(r"売店|自販機|自動販売機|飲み物を買"), r"売店|自動販売機|自販機"),
     ("水場", re.compile(r"水場|飲み水|飲料水|給水|水道"), r"水場|給水|飲み水|飲料水"),
     ("更衣室・シャワー", re.compile(r"更衣室|シャワー|着替え"), r"更衣室|シャワー"),
@@ -54,7 +61,9 @@ TOPICS: tuple[tuple[str, re.Pattern, str], ...] = (
 )
 # 先の検索のクエリ（「◯◯の」に続ける語。無ければ表示名）
 _QUERY_PHRASE = {
-    "ペット": "ペット・犬の同伴", "開館時間": "開館時間・営業時間", "売店": "売店・自動販売機",
+    "ペット": "ペット・犬の同伴",
+    "開館時間": "開館時間・営業時間",
+    "売店": "売店・自動販売機",
     "携帯の電波": "携帯電話の電波",
 }
 # 公園全体（場所の名前とみなさない語）
@@ -65,13 +74,29 @@ _PLACE_LIKE = re.compile(
     r"(?:山|岳|温泉|湖|沼|滝|神社|寺|島|川|高原|湿原|峠|駅|岬|海岸|渓谷|池|牧場|園地|小屋|山荘|ヒュッテ"
     r"|キャンプ場|海水浴場|口|合目|展望台|センター|館)"
 )
-_PLACE_STOP = {"登山口", "入口", "出口", "窓口", "人口", "火口", "河口", "合目", "開館", "閉館", "休館", "入館", "何合目"}
+_PLACE_STOP = {
+    "登山口",
+    "入口",
+    "出口",
+    "窓口",
+    "人口",
+    "火口",
+    "河口",
+    "合目",
+    "開館",
+    "閉館",
+    "休館",
+    "入館",
+    "何合目",
+}
 # プランの相談（場所を聞き返さない。plan_day に任せる）
 _PLAN_REQUEST = re.compile(
     r"プラン|日帰り|行きたい|行こうと|出かけ|過ごし|コース|組んで|おすすめ|オススメ|どこに行|どこへ行|予定"
     r"|明日|明後日|あさって|今日|今度の|来週|週末|土曜|日曜|祝日|連休|\d{1,2}月\d{1,2}日"
 )
-_QUESTION = re.compile(r"[？?]|(?:です|ます|ある|あります|でしょう|できる|いい|よい)か|教えて|知りたい|どこ|ありますか|いけ")
+_QUESTION = re.compile(
+    r"[？?]|(?:です|ます|ある|あります|でしょう|できる|いい|よい)か|教えて|知りたい|どこ|ありますか|いけ"
+)
 # 設備・きまりの問いではない（交通・予約・締切・時刻の問い）。問いの語があっても場所を聞き返さない
 # （「乗合タクシーは何時までに予約すれば」を開館時間の問いと読み、無関係な施設の時間を検索したため）
 _NOT_FACILITY = re.compile(
@@ -102,21 +127,28 @@ class PlacelessHint:
         先の検索結果を読んだうえで、足りなければ検索してよいことにする。"""
         names = "・".join(self.places)
         if presearched and may_search:
-            how = ("場所ごとの検索結果は直前のツール結果にあります。まずそれを読み、足りないときだけ "
-                   "search_knowledge で追加の検索をしてよい。その場所の記述だけを根拠にする"
-                   "（別の場所の記述を当てはめない）。")
+            how = (
+                "場所ごとの検索結果は直前のツール結果にあります。まずそれを読み、足りないときだけ "
+                "search_knowledge で追加の検索をしてよい。その場所の記述だけを根拠にする"
+                "（別の場所の記述を当てはめない）。"
+            )
         elif presearched:
-            how = ("場所ごとの検索結果は直前のツール結果にあります（これ以上は検索しない）。"
-                   "その場所の記述だけを根拠にする（別の場所の記述を当てはめない）。")
+            how = (
+                "場所ごとの検索結果は直前のツール結果にあります（これ以上は検索しない）。"
+                "その場所の記述だけを根拠にする（別の場所の記述を当てはめない）。"
+            )
         else:
-            how = (f"場所ごとに search_knowledge を1回ずつ呼ぶ（queries は「{self.places[0]} {self.topic}」"
-                   "の形で1本。同時に呼んでよい）。検索はこの候補の分だけにする。")
+            how = (
+                f"場所ごとに search_knowledge を1回ずつ呼ぶ（queries は「{self.places[0]} {self.topic}」"
+                "の形で1本。同時に呼んでよい）。検索はこの候補の分だけにする。"
+            )
         if self.from_plan:
             return (
                 "## 場所の書かれていない質問\n"
                 f"この質問（{self.topic}）には場所の名前がありません。表示中のプランの場所（{names}）のことと読む"
-                "（発話が枠（午前・午後など）を指していれば、その枠の場所だけ）。" + how +
-                "場所ごとに1〜2文で出典を添えて答える。ツール結果に無い場所は"
+                "（発話が枠（午前・午後など）を指していれば、その枠の場所だけ）。"
+                + how
+                + "場所ごとに1〜2文で出典を添えて答える。ツール結果に無い場所は"
                 "「手元の資料では確認できませんでした」と1行で書く。公園全体の一覧は作らない。"
             )
         return (
@@ -225,8 +257,9 @@ class _Index:
 
 
 @lru_cache(maxsize=4)
-def _line_index(files: tuple[str, ...], site_names: tuple[tuple[str, str, int], ...],
-                groups: tuple[tuple[str, ...], ...]) -> _Index:
+def _line_index(
+    files: tuple[str, ...], site_names: tuple[tuple[str, str, int], ...], groups: tuple[tuple[str, ...], ...]
+) -> _Index:
     """ナレッジの各行（編, 行, 行に名前の出る場所, 行に無ければ見出し・編の題の場所）。
 
     15編（獅子ヶ鼻湿原フィールドガイド）の「管理棟」の行のように、行に場所の名前が無くても
@@ -364,9 +397,13 @@ def associated_place(user_text: str, data, *, settings: Settings | None = None) 
     seen: set[str] = set()
     for length in range(min(10, len(t)), 1, -1):
         for i in range(len(t) - length + 1):
-            term = t[i:i + length]
-            if term in seen or any(blocked[i:i + length]) or not _TERM_CHAR.search(term) \
-                    or not _word_like(t, i, i + length):
+            term = t[i : i + length]
+            if (
+                term in seen
+                or any(blocked[i : i + length])
+                or not _TERM_CHAR.search(term)
+                or not _word_like(t, i, i + length)
+            ):
                 continue
             seen.add(term)
             if not re.fullmatch(r"[一-龯々〆ァ-ヺーぁ-ゖ]+", term) or term not in blob:
@@ -377,8 +414,7 @@ def associated_place(user_text: str, data, *, settings: Settings | None = None) 
     return None
 
 
-def candidate_places(keyword: str, data, settings: Settings | None = None,
-                     limit: int = MAX_CANDIDATES) -> list[str]:
+def candidate_places(keyword: str, data, settings: Settings | None = None, limit: int = MAX_CANDIDATES) -> list[str]:
     """問いの語について、ナレッジに記述のある場所を最大 limit 件（短い名前）。"""
     index, sites = _index_for(data, settings)
     out: list[str] = []
@@ -408,8 +444,9 @@ def plan_places(payload: PlanPayload | None, data, limit: int = MAX_CANDIDATES) 
     return out[:limit]
 
 
-def placeless_hint(user_text: str, history: list[str], *, payload: PlanPayload | None = None,
-                   settings: Settings | None = None) -> PlacelessHint | None:
+def placeless_hint(
+    user_text: str, history: list[str], *, payload: PlanPayload | None = None, settings: Settings | None = None
+) -> PlacelessHint | None:
     """場所の書かれていない設備・きまりの問いなら、足す指示を返す。違えば None。"""
     s = settings or get_settings()
     try:
@@ -434,9 +471,11 @@ def placeless_hint(user_text: str, history: list[str], *, payload: PlanPayload |
     return PlacelessHint(topic=label, places=places)
 
 
-_ASKS_BACK = re.compile(r"(?:どちら|どこ|どの)[^。\n]{0,30}(?:[？?]|ですか|でしょうか|ください)|教えてください|お知らせください"
-                       r"|(?i:\b(?:which|what)\b[^.\n]{0,40}\b(?:place|location|area|spot)\b[^.\n]{0,40}\?"
-                       r"|please (?:tell|let) me)")
+_ASKS_BACK = re.compile(
+    r"(?:どちら|どこ|どの)[^。\n]{0,30}(?:[？?]|ですか|でしょうか|ください)|教えてください|お知らせください"
+    r"|(?i:\b(?:which|what)\b[^.\n]{0,40}\b(?:place|location|area|spot)\b[^.\n]{0,40}\?"
+    r"|please (?:tell|let) me)"
+)
 
 
 def asks_back(text: str) -> bool:

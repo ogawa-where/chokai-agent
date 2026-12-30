@@ -55,7 +55,9 @@ async function call<T = ConversationDetail>(
 ): Promise<T | null> {
   return request<T | null>(method, path, undefined, {
     credentials: "include",
-    unauthorized: () => { throw new AuthError(); },
+    unauthorized: () => {
+      throw new AuthError();
+    },
     notFoundAsNull,
     skip204: false,
   });
@@ -83,10 +85,17 @@ export function getConversationOrNull(id: number): Promise<ConversationDetail | 
 
 /** POST /conversations/{id}/cancel。会話の最後の「返事のない自分の発話」を取り消す（消せたら true）。 */
 export async function cancelUnansweredMessage(conversationId: number, messageId: number): Promise<boolean> {
-  const out = await request<{ deleted: boolean }>("POST", `/conversations/${conversationId}/cancel`, { message_id: messageId }, {
-    credentials: "include",
-    unauthorized: () => { throw new AuthError(); },
-  });
+  const out = await request<{ deleted: boolean }>(
+    "POST",
+    `/conversations/${conversationId}/cancel`,
+    { message_id: messageId },
+    {
+      credentials: "include",
+      unauthorized: () => {
+        throw new AuthError();
+      },
+    },
+  );
   return out.deleted;
 }
 
@@ -100,14 +109,15 @@ export async function changeSidebarItem(path: string, method: "PATCH" | "DELETE"
     credentials: "include",
     headers: { "content-type": "application/json" },
     timeoutMs: 10000,
-    unauthorized: () => { throw new AuthError(); },
+    unauthorized: () => {
+      throw new AuthError();
+    },
     wrapNetworkError: false,
     skip204: false,
     response: "none",
     errorMessage: () => t("err.network"),
   });
 }
-
 
 export interface Proposal {
   proposal_no: number;

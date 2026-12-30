@@ -2,6 +2,7 @@
 
 入力は呼び名。旧クライアントの login_id も受け付ける。
 """
+
 from __future__ import annotations
 
 import unicodedata
@@ -66,4 +67,3 @@ class LangRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     lang: Literal["ja", "en"]
-

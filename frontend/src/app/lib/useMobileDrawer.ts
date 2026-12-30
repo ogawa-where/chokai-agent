@@ -12,9 +12,14 @@ export function useMobileDrawer() {
     if (!drawerOpen) return;
     const menu = menuRef.current; // ヘッダーのボタンは開いている間も同じ要素
     drawerRef.current?.querySelector<HTMLButtonElement>('[data-testid="sidebar-new"]')?.focus();
-    const close = (event: KeyboardEvent) => { if (event.key === "Escape" && !event.defaultPrevented) setDrawerOpen(false); };
+    const close = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) setDrawerOpen(false);
+    };
     document.addEventListener("keydown", close);
-    return () => { document.removeEventListener("keydown", close); menu?.focus(); };
+    return () => {
+      document.removeEventListener("keydown", close);
+      menu?.focus();
+    };
   }, [drawerOpen]);
   return { drawerOpen, setDrawerOpen, menuRef, drawerRef };
 }

@@ -1,4 +1,5 @@
 """scripts/check-nginx-limits.sh の中で動く、回数制限の確認用の小さな HTTP クライアント（標準ライブラリだけ）。"""
+
 import http.client
 import os
 import secrets
@@ -9,7 +10,9 @@ LABEL = os.environ["LABEL"]
 failed = False
 
 
-def post(path: str, cookie: str | None = None, headers: dict | None = None, conn: http.client.HTTPConnection | None = None):
+def post(
+    path: str, cookie: str | None = None, headers: dict | None = None, conn: http.client.HTTPConnection | None = None
+):
     own = conn or http.client.HTTPConnection("127.0.0.1", PORT, timeout=10)
     h = dict(headers or {})
     if cookie:
@@ -63,8 +66,13 @@ check(set(burst("/chat", 5)) == {429}, "/chat cookie なしは接続元単位で
 check(burst("/chat", 20, token()) == {200: 20}, "/chat cookie なしが当たっても cookie 付きの別利用者は通る")
 status, headers, body = post("/chat", ca)
 lower = {k.lower(): v for k, v in headers.items()}
-check(status == 429 and lower.get("content-type", "").startswith("application/json") and '"code":"chat_capacity"' in body
-      and lower.get("x-error-code") == "chat_capacity", f"/chat の 429 は JSON（code chat_capacity） {status} {body[:60]}")
+check(
+    status == 429
+    and lower.get("content-type", "").startswith("application/json")
+    and '"code":"chat_capacity"' in body
+    and lower.get("x-error-code") == "chat_capacity",
+    f"/chat の 429 は JSON（code chat_capacity） {status} {body[:60]}",
+)
 # 制限に当たった応答は JSON {detail, code}
 status, headers, body = 0, {}, ""
 for _ in range(400):
@@ -72,8 +80,13 @@ for _ in range(400):
     if status == 429:
         break
 lower = {k.lower(): v for k, v in headers.items()}
-check(status == 429 and lower.get("content-type", "").startswith("application/json") and '"code":"chat_capacity"' in body
-      and lower.get("x-error-code") == "chat_capacity", f"429 は JSON（detail・code・X-Error-Code） {status} {body[:60]}")
+check(
+    status == 429
+    and lower.get("content-type", "").startswith("application/json")
+    and '"code":"chat_capacity"' in body
+    and lower.get("x-error-code") == "chat_capacity",
+    f"429 は JSON（detail・code・X-Error-Code） {status} {body[:60]}",
+)
 # 制限の無い経路は巻き込まれない・backend 自身の 429 は上書きされず素通し
 check(burst("/conversations", 200) == {200: 200}, "/conversations は影響されない")
 status, headers, body = post("/conversations", headers={"X-Fake-429": "1"})

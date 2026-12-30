@@ -1,4 +1,5 @@
 """被覆率の評価（eval/stage2/value_coverage.py）が動き続けることの確認（1日×2つの価値）。"""
+
 import importlib.util
 from datetime import date
 from pathlib import Path

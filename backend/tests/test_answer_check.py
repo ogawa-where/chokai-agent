@@ -1,4 +1,5 @@
 """LLM の文章の照合"""
+
 from __future__ import annotations
 
 from datetime import date
@@ -35,8 +36,9 @@ def outside_title(data, payload) -> str:
 
 
 def test_good_answer_passes(data, payload):
-    text = (f"10月18日（日）は「{first_title(payload)}」を中心に組みました。"
-            "9時から始めます。カードの注意をご確認ください。")
+    text = (
+        f"10月18日（日）は「{first_title(payload)}」を中心に組みました。9時から始めます。カードの注意をご確認ください。"
+    )
     res = check_answer(text, payload, data=data, user_text="来週の日曜")
     assert res.ok, res.violations
 
@@ -48,8 +50,12 @@ def test_name_not_in_the_plan_is_a_violation(data, payload):
 
 
 def test_name_mentioned_by_the_user_is_allowed(data, payload):
-    res = check_answer("鳥海湖への登山は今回は入れていません。", payload, data=data,
-                       user_text="象潟口（鉾立）から御浜・鳥海湖 往復はできる？")
+    res = check_answer(
+        "鳥海湖への登山は今回は入れていません。",
+        payload,
+        data=data,
+        user_text="象潟口（鉾立）から御浜・鳥海湖 往復はできる？",
+    )
     assert "name" not in res.kinds
 
 
@@ -85,21 +91,22 @@ def test_fallback_texts(payload):
     assert "いつ行きますか？ 下のカレンダーで選ぶか、「25日」のように教えてください。" in fallback_text(need)
 
 
-
-
-@pytest.mark.parametrize("text,kind", [
-    ("条件を変えて、もう一度 `plan_day` を呼び直します。", "tool_name"),
-    ("条件を変えて、もう一度 `plan_day` を呼び直します。", "markup"),
-    ("条件を変えて、もう一度 `plan_day` を呼び直します。", "promise"),
-    ("search_knowledge で調べた結果です。", "tool_name"),
-    ("少々お待ちください。", "promise"),
-    ("改めて検索してお伝えします。", "promise"),
-    ("車椅子でも行けるコースです。", "access_claim"),
-    ("車いす対応の木道です。", "access_claim"),
-    ("車椅子で回せる範囲に絞っています。", "access_claim"),  # 実際の例
-    ("犬も一緒に入れます。", "access_claim"),
-    ("ペット連れでも大丈夫な場所です。", "access_claim"),
-])
+@pytest.mark.parametrize(
+    "text,kind",
+    [
+        ("条件を変えて、もう一度 `plan_day` を呼び直します。", "tool_name"),
+        ("条件を変えて、もう一度 `plan_day` を呼び直します。", "markup"),
+        ("条件を変えて、もう一度 `plan_day` を呼び直します。", "promise"),
+        ("search_knowledge で調べた結果です。", "tool_name"),
+        ("少々お待ちください。", "promise"),
+        ("改めて検索してお伝えします。", "promise"),
+        ("車椅子でも行けるコースです。", "access_claim"),
+        ("車いす対応の木道です。", "access_claim"),
+        ("車椅子で回せる範囲に絞っています。", "access_claim"),  # 実際の例
+        ("犬も一緒に入れます。", "access_claim"),
+        ("ペット連れでも大丈夫な場所です。", "access_claim"),
+    ],
+)
 def test_tool_names_promises_and_access_claims_are_violations(data, payload, text, kind):
     assert kind in check_answer(text, payload, data=data).kinds
 

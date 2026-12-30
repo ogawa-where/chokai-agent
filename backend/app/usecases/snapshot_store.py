@@ -4,6 +4,7 @@
 書く側：save_snapshot が proposal_no・can_undo などを求めて snapshot と嗜好を書き、その差から events を作る。
 /chat のターン（turn_prep.record_plan）と /plan・undo（plan_action）が同じ保存を通る。Web フレームワークは知らない。
 """
+
 from __future__ import annotations
 
 import json
@@ -58,7 +59,9 @@ async def latest_payload(repos: Repos, conv_id: int) -> PlanPayload | None:
     return None
 
 
-async def current_state(repos: Repos, user_id: int, conversation_id: int) -> tuple[PlanState | None, SnapshotRow | None]:
+async def current_state(
+    repos: Repos, user_id: int, conversation_id: int
+) -> tuple[PlanState | None, SnapshotRow | None]:
     """会話の今の状態：最新 snapshot の state を土台に嗜好を上書きする。
 
     snapshot も嗜好も無ければ None（プランの要約をプロンプトに足さない、今までの「plan_state 無し」と同じ）。
@@ -69,7 +72,9 @@ async def current_state(repos: Repos, user_id: int, conversation_id: int) -> tup
         return None, None
     state = reset_unusable(merge_state(snap.state if snap else None, prefs or None))
     if snap is not None:
-        infer_cross_area(state, snap.payload, get_planning_data())  # 古い保存状態（印が無い）でも、地域をまたいだ追加を組み直せる
+        infer_cross_area(
+            state, snap.payload, get_planning_data()
+        )  # 古い保存状態（印が無い）でも、地域をまたいだ追加を組み直せる
     return state, snap
 
 
@@ -94,8 +99,21 @@ class _Pending:
 
 # 「変えていない一巡」の判定に使う項目（出発・日付などの条件・好み・外した体験・一日の形）。
 # 履歴・聞いたことの記録・天気の署名のような、読み取りのたびに変わる記録は含めない。
-_PLAN_KEYS = ("origin", "destination", "conditions", "interests", "values", "chosen_values", "weather_mode", "dismissed",
-              "pinned", "focus", "difficulty_cap", "excluded_areas", "day")
+_PLAN_KEYS = (
+    "origin",
+    "destination",
+    "conditions",
+    "interests",
+    "values",
+    "chosen_values",
+    "weather_mode",
+    "dismissed",
+    "pinned",
+    "focus",
+    "difficulty_cap",
+    "excluded_areas",
+    "day",
+)
 
 
 def _pending_payload(payload: PlanPayload) -> dict:
@@ -132,7 +150,9 @@ def _plan_walk(rows: Sequence[_HistoryRow]):
             return same(k - 1) if k > 0 else None
         if k > 0 and payload.get("slots") is not None:
             earlier = same(k - 1)
-            if earlier is not None and _plan_signature(getattr(rows[earlier], "payload", {})) == _plan_signature(payload):
+            if earlier is not None and _plan_signature(getattr(rows[earlier], "payload", {})) == _plan_signature(
+                payload
+            ):
                 return earlier
         return k
 
@@ -179,8 +199,14 @@ async def previous_state(repos: Repos, conversation_id: int) -> tuple[dict, int]
     return (row.payload.get("plan_state") or row.state), row.id
 
 
-async def _can_undo_after(repos: Repos, conversation_id: int, trigger: str, undo_of: int | None, payload: PlanPayload,
-                          rows: Sequence[_HistoryRow] | None = None) -> bool:
+async def _can_undo_after(
+    repos: Repos,
+    conversation_id: int,
+    trigger: str,
+    undo_of: int | None,
+    payload: PlanPayload,
+    rows: Sequence[_HistoryRow] | None = None,
+) -> bool:
     """これから書く行が最新になったとき、元に戻せるか（previous_state と同じ数え方）。履歴を読んだ rows があれば読み直さない。"""
     history: list[_HistoryRow] = list(rows if rows is not None else await repos.list_snapshots(conversation_id))
     history.append(_Pending(id=-1, trigger=trigger, undo_of=undo_of, payload=_pending_payload(payload)))
@@ -190,8 +216,15 @@ async def _can_undo_after(repos: Repos, conversation_id: int, trigger: str, undo
 def _question_key(raw: dict) -> str | None:
     """payload（dict）が今出している問いのキー。日付・開始時刻の問いはその名前、need_question の問いと昼食の問い（kind が lunch）はその question.key、どれでもなければ None。"""
     status = raw.get("status")
-    return ("visit_date" if status == "need_date" else "start_time" if status == "need_time"
-            else (raw.get("question") or {}).get("key") if status == "need_question" or (raw.get("question") or {}).get("kind") == "lunch" else None)
+    return (
+        "visit_date"
+        if status == "need_date"
+        else "start_time"
+        if status == "need_time"
+        else (raw.get("question") or {}).get("key")
+        if status == "need_question" or (raw.get("question") or {}).get("kind") == "lunch"
+        else None
+    )
 
 
 EventSpec = tuple[str, dict]  # (events の kind, data)
@@ -199,33 +232,53 @@ EventSpec = tuple[str, dict]  # (events の kind, data)
 
 def _edit_events(payload: PlanPayload, previous_seq: int) -> Iterator[EventSpec]:
     """編集の依頼と結果のイベント。編集ツールの記録があればそれを、無ければ履歴の edit 行から作る。"""
-    edit_log = (payload.__pydantic_private__ or {}).get('_edit_tool_log')
+    edit_log = (payload.__pydantic_private__ or {}).get("_edit_tool_log")
     if edit_log:
-        yield 'edit_requested', edit_log['request']
-        yield 'edit_result', edit_log['result']
+        yield "edit_requested", edit_log["request"]
+        yield "edit_result", edit_log["result"]
     for entry in payload.plan_state.history:
-        if not edit_log and entry.kind == 'edit' and entry.seq > previous_seq:
-            intent, _, target = (entry.target or '').partition(':')
-            detail = json.loads(entry.change or '{}')
-            yield 'edit_requested', {'source': 'text', 'ops': detail.get('ops', []), 'intent': intent, 'target': target}
-            yield 'edit_result', {'status': entry.reason, 'applied': detail.get('applied', []), 'not_applied': detail.get('not_applied', []), 'reason': detail.get('reason', 'already'), 'options': detail.get('options', [])}
+        if not edit_log and entry.kind == "edit" and entry.seq > previous_seq:
+            intent, _, target = (entry.target or "").partition(":")
+            detail = json.loads(entry.change or "{}")
+            yield "edit_requested", {"source": "text", "ops": detail.get("ops", []), "intent": intent, "target": target}
+            yield (
+                "edit_result",
+                {
+                    "status": entry.reason,
+                    "applied": detail.get("applied", []),
+                    "not_applied": detail.get("not_applied", []),
+                    "reason": detail.get("reason", "already"),
+                    "options": detail.get("options", []),
+                },
+            )
 
 
-def _intake_events(payload: PlanPayload, previous: SnapshotRow | None, trigger: str, action: PlanAction | None,
-                   previous_seq: int, old_key: str | None) -> Iterator[EventSpec]:
+def _intake_events(
+    payload: PlanPayload,
+    previous: SnapshotRow | None,
+    trigger: str,
+    action: PlanAction | None,
+    previous_seq: int,
+    old_key: str | None,
+) -> Iterator[EventSpec]:
     """前の snapshot との差から作る問いまわりのイベント（質問文の候補・質問の打ち切り要求（question_stop）・見送り・前提の提示（premise_shown）・目的地・出発点・滞在・開始時刻）。
 
     書く側が途中で失敗したときに、それまでの分は書けているよう、遅延評価の generator にしてある。
     """
-    writer_log = (payload.__pydantic_private__ or {}).get('_question_writer_log')
+    writer_log = (payload.__pydantic_private__ or {}).get("_question_writer_log")
     if writer_log:
-        yield 'question_candidates', {
-            'ids': [c['id'] for c in writer_log['candidates']], 'kinds': [c['kind'] for c in writer_log['candidates']]}
-        yield 'question_chosen', writer_log['chosen']
-        yield 'question_text', {'text': writer_log['text'], 'reason': writer_log['reason']}
-    old_asked = ((previous.payload.get('plan_state') or {}).get('asked') or []) if previous else []
-    if 'agentq_stop_requested' in payload.plan_state.asked and 'agentq_stop_requested' not in old_asked:
-        yield 'question_stop', {}
+        yield (
+            "question_candidates",
+            {
+                "ids": [c["id"] for c in writer_log["candidates"]],
+                "kinds": [c["kind"] for c in writer_log["candidates"]],
+            },
+        )
+        yield "question_chosen", writer_log["chosen"]
+        yield "question_text", {"text": writer_log["text"], "reason": writer_log["reason"]}
+    old_asked = ((previous.payload.get("plan_state") or {}).get("asked") or []) if previous else []
+    if "agentq_stop_requested" in payload.plan_state.asked and "agentq_stop_requested" not in old_asked:
+        yield "question_stop", {}
     old_asked = set((previous.payload.get("plan_state") or {}).get("asked", [])) if previous else set()
     for marker in payload.plan_state.asked:
         if marker in old_asked:
@@ -235,60 +288,132 @@ def _intake_events(payload: PlanPayload, previous: SnapshotRow | None, trigger: 
             if reason != "known":
                 yield "question_skipped", {"key": skipped_key, "reason": reason}
         elif marker == "premise_shown":
-            yield "premise_shown", {
-                "keys": [k for k in ("party_count", "has_car", "effort", "origin") if "premise:" + k in payload.plan_state.asked]}
+            yield (
+                "premise_shown",
+                {
+                    "keys": [
+                        k
+                        for k in ("party_count", "has_car", "effort", "origin")
+                        if "premise:" + k in payload.plan_state.asked
+                    ]
+                },
+            )
 
     def point_mode(key: str, point: Origin | None) -> str:
-        value = str(action.value) if action and action.key == key else ''
-        if value.startswith(('here:', 'tap:')):
-            return value.split(':', 1)[0]
+        value = str(action.value) if action and action.key == key else ""
+        if value.startswith(("here:", "tap:")):
+            return value.split(":", 1)[0]
         if old_key == key:
-            return 'question'
-        if trigger == 'chat':
-            return 'chat'
-        return 'here' if point and point.status == 'device' else 'search'
+            return "question"
+        if trigger == "chat":
+            return "chat"
+        return "here" if point and point.status == "device" else "search"
 
     destination = payload.plan_state.destination
-    old_destination = (previous.payload.get('plan_state') or {}).get('destination') if previous else None
-    if (destination.model_dump(mode='json') if destination else None) != old_destination or (action and action.key in ('destination', 'destination_same')) or any(h.seq > previous_seq and (h.kind == 'destination' or (h.kind == 'edit' and h.target == 'destination')) for h in payload.plan_state.history):
-        detail = {'mode': point_mode('destination', destination), 'same': destination is None}
+    old_destination = (previous.payload.get("plan_state") or {}).get("destination") if previous else None
+    if (
+        (destination.model_dump(mode="json") if destination else None) != old_destination
+        or (action and action.key in ("destination", "destination_same"))
+        or any(
+            h.seq > previous_seq and (h.kind == "destination" or (h.kind == "edit" and h.target == "destination"))
+            for h in payload.plan_state.history
+        )
+    ):
+        detail = {"mode": point_mode("destination", destination), "same": destination is None}
         if destination:
             detail.update(ref=destination.ref, lat=round(destination.lat, 2), lon=round(destination.lon, 2))
-        yield 'destination_set', detail
+        yield "destination_set", detail
     origin = payload.plan_state.origin
-    old_origin = (previous.payload.get('plan_state') or {}).get('origin') if previous else None
-    if origin and origin.model_dump(mode='json') != old_origin:
-        yield 'origin_set', {
-            'kind': origin.kind, 'ref': origin.ref, 'lat': round(origin.lat, 2), 'lon': round(origin.lon, 2),
-            'mode': point_mode('origin', origin),
-            'via': 'device' if origin.status == 'device' else 'text' if trigger == 'chat' or (action and action.key == 'origin' and not str(action.value).startswith(('here:', 'tap:', 'ORG-', 'SITE-'))) else 'tap'}
+    old_origin = (previous.payload.get("plan_state") or {}).get("origin") if previous else None
+    if origin and origin.model_dump(mode="json") != old_origin:
+        yield (
+            "origin_set",
+            {
+                "kind": origin.kind,
+                "ref": origin.ref,
+                "lat": round(origin.lat, 2),
+                "lon": round(origin.lon, 2),
+                "mode": point_mode("origin", origin),
+                "via": "device"
+                if origin.status == "device"
+                else "text"
+                if trigger == "chat"
+                or (
+                    action
+                    and action.key == "origin"
+                    and not str(action.value).startswith(("here:", "tap:", "ORG-", "SITE-"))
+                )
+                else "tap",
+            },
+        )
     for h in payload.plan_state.history:
-        if h.seq > previous_seq and h.kind == 'stay':
-            yield 'stay_length_set', {
-                'choice': h.target, 'start': payload.plan_state.conditions.start_time.value,
-                'end': payload.plan_state.conditions.end_time.value, 'capped': h.reason == 'capped'}
-    for marker in dict.fromkeys(m for m in payload.plan_state.asked if m not in old_asked):  # 問いを出した順（set の反復順にしない）
-        if marker.startswith('start_past:'):
-            stated = int(marker.split(':')[1])
+        if h.seq > previous_seq and h.kind == "stay":
+            yield (
+                "stay_length_set",
+                {
+                    "choice": h.target,
+                    "start": payload.plan_state.conditions.start_time.value,
+                    "end": payload.plan_state.conditions.end_time.value,
+                    "capped": h.reason == "capped",
+                },
+            )
+    for marker in dict.fromkeys(
+        m for m in payload.plan_state.asked if m not in old_asked
+    ):  # 問いを出した順（set の反復順にしない）
+        if marker.startswith("start_past:"):
+            stated = int(marker.split(":")[1])
             # エンジンが答えた時点の時刻を使う（ここで時計は見ない）
-            now_value = next((int(h.change) for h in reversed(payload.plan_state.history)  # pyright: ignore[reportArgumentType] - start_past 行の change は必ずある
-                          if h.kind == 'start_past' and h.target == str(stated)), stated)
-            yield 'start_time_past_asked', {'stated': stated, 'now': now_value}
+            now_value = next(
+                (
+                    int(h.change)  # pyright: ignore[reportArgumentType] - start_past 行の change は必ずある
+                    for h in reversed(payload.plan_state.history)
+                    if h.kind == "start_past" and h.target == str(stated)
+                ),
+                stated,
+            )
+            yield "start_time_past_asked", {"stated": stated, "now": now_value}
 
 
-def _question_events(payload: PlanPayload, snapshot_id: int, trigger: str, action: PlanAction | None,
-                     answer_via: str | None, key: str | None, old_key: str | None,
-                     logged: set[str | None]) -> Iterator[EventSpec]:
+def _question_events(
+    payload: PlanPayload,
+    snapshot_id: int,
+    trigger: str,
+    action: PlanAction | None,
+    answer_via: str | None,
+    key: str | None,
+    old_key: str | None,
+    logged: set[str | None],
+) -> Iterator[EventSpec]:
     """問いを出した・答えられたイベント。logged は、これまでの snapshot で記録済みの問いのキー。"""
     if key and key not in logged:
         yield "question_asked", {"key": key, "index": len(logged - {None})}
-    if old_key and (trigger == "chat" or answer_via or (action and (action.kind == "skip_question" or action.key == "values"))):
-        via = "skip" if action and action.kind == "skip_question" else "text" if trigger == "chat" else answer_via or "tap"
-        yield "question_answered", {"key": old_key, "via": via, **({"snapshot_id": snapshot_id, "chosen_values": payload.plan_state.chosen_values} if old_key == "values" else {})}
+    if old_key and (
+        trigger == "chat" or answer_via or (action and (action.kind == "skip_question" or action.key == "values"))
+    ):
+        via = (
+            "skip"
+            if action and action.kind == "skip_question"
+            else "text"
+            if trigger == "chat"
+            else answer_via or "tap"
+        )
+        yield (
+            "question_answered",
+            {
+                "key": old_key,
+                "via": via,
+                **(
+                    {"snapshot_id": snapshot_id, "chosen_values": payload.plan_state.chosen_values}
+                    if old_key == "values"
+                    else {}
+                ),
+            },
+        )
 
 
-def _experience_events(payload: PlanPayload, previous: SnapshotRow | None, snapshot_id: int, previous_seq: int,
-                       answer_via: str | None) -> Iterator[EventSpec]:
+def _experience_events(
+    payload: PlanPayload, previous: SnapshotRow | None, snapshot_id: int, previous_seq: int, answer_via: str | None
+) -> Iterator[EventSpec]:
     """今回の履歴（plan_state.history の新しい行）のうち、体験・選択・価値・昼食の行から作るイベント。"""
     liked = sorted(tag for tag, i in payload.plan_state.interests.items() if i.mean >= 1.0 and not i.avoid)
     for h in payload.plan_state.history:
@@ -311,8 +436,13 @@ def _experience_events(payload: PlanPayload, previous: SnapshotRow | None, snaps
             if len(parts) != 3:
                 continue
             kind = "value_observed"
-            event.update(value=h.target, v=float(parts[0].removeprefix("v=")),
-                         w=float(parts[1].removeprefix("w=")), status=parts[2], source=h.reason)
+            event.update(
+                value=h.target,
+                v=float(parts[0].removeprefix("v=")),
+                w=float(parts[1].removeprefix("w=")),
+                status=parts[2],
+                source=h.reason,
+            )
         elif h.kind == "experience":
             event["liked"] = liked
             if h.target in ("options", "ask"):
@@ -337,27 +467,45 @@ def _activity_count_event(payload: PlanPayload, snapshot_id: int) -> EventSpec:
     activities = [x for x in payload.slots if x.activity_id]
     lunch = next((x.lunch for x in payload.slots if x.lunch), None)
     return "activity_count", {
-        "snapshot_id": snapshot_id, "total": len(activities),
+        "snapshot_id": snapshot_id,
+        "total": len(activities),
         "morning": sum(x.slot == "morning" for x in activities),
         "afternoon": sum(x.slot == "afternoon" for x in activities),
-        "pace": pace_for(SimpleNamespace(day_shape=st.day, chosen_values=st.chosen_values, effort=st.conditions.effort.value)),
-        "lunch_spot_id": lunch.spot_id if lunch else None, "packed": bool(lunch and lunch.packed)}
+        "pace": pace_for(
+            SimpleNamespace(day_shape=st.day, chosen_values=st.chosen_values, effort=st.conditions.effort.value)
+        ),
+        "lunch_spot_id": lunch.spot_id if lunch else None,
+        "packed": bool(lunch and lunch.packed),
+    }
 
 
 def _addon_events(payload: PlanPayload, previous: SnapshotRow | None) -> Iterator[EventSpec]:
     """追加の提案・追加（addon_offered・addon_added）のイベント。組み立てる途中の例外は呼び出し側の try で捕まえる。"""
     st = payload.plan_state
     if payload.addon_offer:
-        yield "addon_offered", {
-            "activity_id": payload.addon_offer.activity_id, "spare_minutes": payload.addon_offer.spare_minutes}
-    if (st.day.addon and st.day.addon in {x.activity_id for x in payload.slots if x.activity_id}
-            and (not previous or st.day.addon not in {x.get("activity_id") for x in previous.payload.get("slots", [])})):
+        yield (
+            "addon_offered",
+            {"activity_id": payload.addon_offer.activity_id, "spare_minutes": payload.addon_offer.spare_minutes},
+        )
+    if (
+        st.day.addon
+        and st.day.addon in {x.activity_id for x in payload.slots if x.activity_id}
+        and (not previous or st.day.addon not in {x.get("activity_id") for x in previous.payload.get("slots", [])})
+    ):
         yield "addon_added", {"activity_id": st.day.addon}
 
 
-async def _decide_and_add(repos: Repos, user_id: int, conversation_id: int, payload: PlanPayload, trigger: str,
-                          action: PlanAction | None, undo_of: int | None, answer_via: str | None,
-                          base_preferences: dict | None) -> tuple[SnapshotRow, SnapshotRow | None, int]:
+async def _decide_and_add(
+    repos: Repos,
+    user_id: int,
+    conversation_id: int,
+    payload: PlanPayload,
+    trigger: str,
+    action: PlanAction | None,
+    undo_of: int | None,
+    answer_via: str | None,
+    base_preferences: dict | None,
+) -> tuple[SnapshotRow, SnapshotRow | None, int]:
     """会話の履歴を読んで proposal_no・can_undo を決め、snapshot と嗜好を書く。(書いた行, 書く前の最新, その履歴の最大 seq) を返す。
 
     読みから書きまでが 1 つのトランザクションの中で、会話の行を先にロックしている前提（save_snapshot）。
@@ -373,18 +521,31 @@ async def _decide_and_add(repos: Repos, user_id: int, conversation_id: int, payl
             payload.proposal_no = target.proposal_no
             payload.proposal_note = target.payload.get("proposal_note", "")
     elif payload.status == "ok":
+
         def ids(raw: dict) -> set[str]:
             return {s["activity_id"] for s in raw.get("slots", []) if s.get("activity_id")}
+
         if prior and ids(prior.payload) == ids(payload.model_dump()):
             payload.proposal_no = prior.proposal_no
             # 同じ案の改訂：番号は引き継ぎ、見出しの note は今回の変更の先頭の文に更新する（変更の文が無ければ前のまま）
             # 何も変えなかった返答（確認の質問・「変更なし」）の文は見出しにしない
-            if (payload.edit_result is None and not payload.suggest_new_conversation
-                    and _plan_signature(prior.payload) == _plan_signature(_pending_payload(payload))):
+            if (
+                payload.edit_result is None
+                and not payload.suggest_new_conversation
+                and _plan_signature(prior.payload) == _plan_signature(_pending_payload(payload))
+            ):
                 # 前の案と同じ行程・同じ条件（「このままで」・同じ日付をもう一度・変更なしの返事）は、変えていない返答。新しい案のカードにしない
-                payload.edit_result = {"status": "unchanged", "applied": [], "not_applied": [], "reply": payload.change_note or "", "changed": False}
+                payload.edit_result = {
+                    "status": "unchanged",
+                    "applied": [],
+                    "not_applied": [],
+                    "reply": payload.change_note or "",
+                    "changed": False,
+                }
             kept = bool(payload.edit_result) and not payload.edit_result.get("changed")
-            payload.proposal_note = ("" if kept else proposal_heading(payload.change_note)) or prior.payload.get("proposal_note", "")
+            payload.proposal_note = ("" if kept else proposal_heading(payload.change_note)) or prior.payload.get(
+                "proposal_note", ""
+            )
         else:
             payload.proposal_no = max((r.proposal_no for r in plans), default=0) + 1
             payload.proposal_note = proposal_heading(payload.change_note) if prior else ""
@@ -393,7 +554,9 @@ async def _decide_and_add(repos: Repos, user_id: int, conversation_id: int, payl
     payload.undo_proposal_no = rows[k].proposal_no if k is not None else None
     previous_history = ((previous.payload.get("plan_state") or {}).get("history") or []) if previous else []
     previous_seq = max((h["seq"] for h in previous_history), default=0)
-    payload.can_undo = payload.status in ("ok", "no_plan") and await _can_undo_after(repos, conversation_id, trigger, undo_of, payload, rows)
+    payload.can_undo = payload.status in ("ok", "no_plan") and await _can_undo_after(
+        repos, conversation_id, trigger, undo_of, payload, rows
+    )
     payload.snapshot_id = None  # 写した payload の古い id を保存しない
     if answer_via and previous and (previous.payload.get("question") or {}).get("key") == "lunch":
         for h in payload.plan_state.history:
@@ -414,9 +577,18 @@ async def _decide_and_add(repos: Repos, user_id: int, conversation_id: int, payl
     return snap, previous, previous_seq
 
 
-async def save_snapshot(repos: Repos, user_id: int, conversation_id: int, payload: PlanPayload, trigger: str,
-                         action: PlanAction | None, undo_of: int | None, *, answer_via: str | None = None,
-                         base_preferences: dict | None = None) -> SnapshotRow:
+async def save_snapshot(
+    repos: Repos,
+    user_id: int,
+    conversation_id: int,
+    payload: PlanPayload,
+    trigger: str,
+    action: PlanAction | None,
+    undo_of: int | None,
+    *,
+    answer_via: str | None = None,
+    base_preferences: dict | None = None,
+) -> SnapshotRow:
     """snapshot と嗜好を 1 つのトランザクションで書く（どちらかが書けなければ両方書かない）。
 
     payload.can_undo は、この行が最新になったときに元に戻せるか。書く前に求めて payload に立てる。
@@ -427,7 +599,8 @@ async def save_snapshot(repos: Repos, user_id: int, conversation_id: int, payloa
     async with repos.transaction() as tx:
         await tx.lock_conversation(conversation_id)
         snap, previous, previous_seq = await _decide_and_add(
-            tx, user_id, conversation_id, payload, trigger, action, undo_of, answer_via, base_preferences)
+            tx, user_id, conversation_id, payload, trigger, action, undo_of, answer_via, base_preferences
+        )
     payload.snapshot_id = snap.id  # 応答（/plan・/chat の plan）に載せる。登録はこの id を送る
     await _record_event(repos, user_id, conversation_id, snap, trigger, action, undo_of)
     for kind, data in _edit_events(payload, previous_seq):
@@ -445,7 +618,9 @@ async def save_snapshot(repos: Repos, user_id: int, conversation_id: int, payloa
     except Exception as e:  # noqa: BLE001 - 意図イベントの保存失敗は記録して続ける
         logger.warning("intake event write failed: %s", e)
     for kind, data in _experience_events(payload, previous, snap.id, previous_seq, answer_via):
-        await add_event_quietly(repos, logger, "experience event write failed: %s", user_id, conversation_id, kind, data)
+        await add_event_quietly(
+            repos, logger, "experience event write failed: %s", user_id, conversation_id, kind, data
+        )
     if payload.status == "ok":
         count_event = _activity_count_event(payload, snap.id)
         try:
@@ -456,13 +631,24 @@ async def save_snapshot(repos: Repos, user_id: int, conversation_id: int, payloa
     return snap
 
 
-async def _record_event(repos: Repos, user_id: int, conversation_id: int, snap: SnapshotRow, trigger: str,
-                        action: PlanAction | None, undo_of: int | None) -> None:
+async def _record_event(
+    repos: Repos,
+    user_id: int,
+    conversation_id: int,
+    snap: SnapshotRow,
+    trigger: str,
+    action: PlanAction | None,
+    undo_of: int | None,
+) -> None:
     """snapshot 1つにつき events を1件。書けなくてもターンは止めない。
 
     kind は操作の種類（chip・recompute など）。操作の無いプランは "plan"（/chat のプランのターンも含む）。
     """
     kind = action.kind if action else ("plan" if trigger == "chat" else trigger)
-    data = {"snapshot_id": snap.id, "trigger": trigger, "action_kind": action.kind if action else None,
-            "undo_of": undo_of}
+    data = {
+        "snapshot_id": snap.id,
+        "trigger": trigger,
+        "action_kind": action.kind if action else None,
+        "undo_of": undo_of,
+    }
     await add_event_quietly(repos, logger, "events の書き込みに失敗: %s", user_id, conversation_id, kind, data)

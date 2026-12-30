@@ -2,6 +2,7 @@
 
 依存の終点。全層から参照可、この層は何も import しない（R11）。
 """
+
 from __future__ import annotations
 
 from datetime import date as Date

@@ -10,6 +10,7 @@
 plan() はネットワークを使わない（純粋）。このファイルを読み、無い組は直線距離から見積もる
 （backend/app/usecases/planning/core/travel.py）。site_geo.json と lunch_spots.json の場所が増えたら作り直す。
 """
+
 from __future__ import annotations
 
 import argparse
@@ -25,7 +26,9 @@ DATA = Path(__file__).resolve().parents[1] / "chokai_knowledge" / "data"
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--osrm", default="http://127.0.0.1:5000")
-    ap.add_argument("--data", default=str(DATA), help="site_geo.json のあるところ・書き出し先（コンテナの中で動かすとき）")
+    ap.add_argument(
+        "--data", default=str(DATA), help="site_geo.json のあるところ・書き出し先（コンテナの中で動かすとき）"
+    )
     args = ap.parse_args()
     data = Path(args.data)
     sites = json.loads((data / "site_geo.json").read_text())["sites"]
@@ -41,8 +44,8 @@ def main() -> None:
     assert body.get("code") == "Ok", body.get("code")
     dur, dist = body["durations"], body["distances"]
     out: dict[str, dict[str, list[float]]] = {}
-    for i, (a, *_ ) in enumerate(pts):
-        for j, (b, *_ ) in enumerate(pts):
+    for i, (a, *_) in enumerate(pts):
+        for j, (b, *_) in enumerate(pts):
             if i >= j or dur[i][j] is None or dur[j][i] is None:
                 continue
             # 行きと帰りの長い方（一方通行・寄せの違いで差が出る。安全側）
@@ -51,8 +54,8 @@ def main() -> None:
             out.setdefault(a, {})[b] = [m, km]
     doc = {
         "_comment": "場所（site_geo.json の SITE-xxxx）どうしの車の移動時間。値は [分（切り上げ）, km]。行きと帰りの長い方。"
-                    "OSRM（OpenStreetMap contributors, ODbL）の table API で前計算した目安で、渋滞・通行止め・冬季閉鎖は含まない。"
-                    "片側（a<b の順）だけを持つ。scripts/build_travel_times.py で作り直す（計画33）。",
+        "OSRM（OpenStreetMap contributors, ODbL）の table API で前計算した目安で、渋滞・通行止め・冬季閉鎖は含まない。"
+        "片側（a<b の順）だけを持つ。scripts/build_travel_times.py で作り直す（計画33）。",
         "generated_at": date.today().isoformat(),
         "source": "OSRM v5.27.1 driving profile, tohoku-latest (Geofabrik, OpenStreetMap contributors)",
         "pairs": out,

@@ -1,4 +1,5 @@
 """同じ会話への /plan が同時に 2 本来たときの扱い。build_plan に待ちを入れて、読みと書きの間に割り込ませる。"""
+
 from __future__ import annotations
 
 import asyncio
@@ -32,12 +33,14 @@ def slow_build(monkeypatch):
 @pytest.mark.asyncio
 async def test_two_different_chips_at_once_both_end_up_in_the_state(repos, client, chat_plan, weather, slow_build):
     from datetime import UTC, datetime
+
     conv = await repos.get_conversation(chat_plan)
     user = await repos.get_user(conv.user_id)
     now = datetime.now(UTC)
     await asyncio.gather(
         plan_action.apply_plan_action(repos, user, conv.id, PlanAction(**WATER), now),
-        plan_action.apply_plan_action(repos, user, conv.id, PlanAction(**EASIER), now))
+        plan_action.apply_plan_action(repos, user, conv.id, PlanAction(**EASIER), now),
+    )
     final = (await repos.latest_snapshot(conv.id)).payload["plan_state"]
     first = (await repos.list_snapshots(conv.id))[0].payload["plan_state"]
     assert final["interests"] != first["interests"], "水辺のチップが上書きで消えた"
@@ -47,6 +50,7 @@ async def test_two_different_chips_at_once_both_end_up_in_the_state(repos, clien
 @pytest.mark.asyncio
 async def test_two_undos_at_once_go_two_steps_back(repos, client, chat_plan, weather, slow_build):
     from datetime import UTC, datetime
+
     conv = await repos.get_conversation(chat_plan)
     user = await repos.get_user(conv.user_id)
     now = datetime.now(UTC)
@@ -55,6 +59,7 @@ async def test_two_undos_at_once_go_two_steps_back(repos, client, chat_plan, wea
     first = (await repos.list_snapshots(conv.id))[0].payload["plan_state"]
     await asyncio.gather(
         plan_action.apply_plan_action(repos, user, conv.id, PlanAction(**UNDO), now),
-        plan_action.apply_plan_action(repos, user, conv.id, PlanAction(**UNDO), now))
+        plan_action.apply_plan_action(repos, user, conv.id, PlanAction(**UNDO), now),
+    )
     final = (await repos.latest_snapshot(conv.id)).payload["plan_state"]
     assert final["interests"] == first["interests"] and final["conditions"] == first["conditions"]

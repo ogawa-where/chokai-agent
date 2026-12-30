@@ -12,13 +12,10 @@ vi.mock("../src/app/lib/route", () => ({
 afterEach(() => vi.resetAllMocks());
 it("表示時に既定の徒歩を1回、切り替えと snapshot ごとに検索する", async () => {
   vi.mocked(postRoute).mockResolvedValue({ legs: [], origin: null, error: null });
-  const { result, rerender } = renderHook(
-    ({ id }) => useRouteSearch(5, id, undefined, false),
-    { initialProps: { id: 42 } },
-  );
-  await waitFor(() =>
-    expect(postRoute).toHaveBeenCalledWith(5, 42, null, undefined, "foot", "auto"),
-  );
+  const { result, rerender } = renderHook(({ id }) => useRouteSearch(5, id, undefined, false), {
+    initialProps: { id: 42 },
+  });
+  await waitFor(() => expect(postRoute).toHaveBeenCalledWith(5, 42, null, undefined, "foot", "auto"));
   act(() => result.current.setProfile("driving"));
   await waitFor(() => expect(postRoute).toHaveBeenCalledTimes(2));
   act(() => result.current.setProfile("foot"));
@@ -41,7 +38,9 @@ it("地点変更後の snapshot で再取得し、手段ごとのキャッシュ
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => { resolve = done; });
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
   return { promise, resolve };
 }
 
@@ -80,7 +79,13 @@ it("新しい snapshot の要求は同じ会話の古いキャッシュだけを
 it.each(["reject", "error", "error_code"])("失敗した要求は再表示で取り直す: %s", async (failure) => {
   const mock = vi.mocked(postRoute);
   if (failure === "reject") mock.mockRejectedValueOnce(new Error("offline"));
-  else mock.mockResolvedValueOnce({ legs: [], origin: null, error: failure === "error" ? "failed" : null, ...(failure === "error_code" ? { error_code: "failed" } : {}) });
+  else
+    mock.mockResolvedValueOnce({
+      legs: [],
+      origin: null,
+      error: failure === "error" ? "failed" : null,
+      ...(failure === "error_code" ? { error_code: "failed" } : {}),
+    });
   mock.mockResolvedValue({ legs: [], origin: null, error: null });
   const first = renderHook(() => useRouteSearch(50, 420));
   await waitFor(() => expect(first.result.current.autoRoute).not.toBeNull());

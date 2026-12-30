@@ -17,11 +17,7 @@ function luminance(hex: string): number {
   const m = /^#([0-9a-f]{6})$/i.exec(hex.trim());
   if (!m) throw new Error(`hex 6桁のみ対応: ${hex}`);
   const n = parseInt(m[1]!, 16);
-  return (
-    0.2126 * channel((n >> 16) & 0xff) +
-    0.7152 * channel((n >> 8) & 0xff) +
-    0.0722 * channel(n & 0xff)
-  );
+  return 0.2126 * channel((n >> 16) & 0xff) + 0.7152 * channel((n >> 8) & 0xff) + 0.0722 * channel(n & 0xff);
 }
 
 function contrast(a: string, b: string): number {
@@ -55,18 +51,13 @@ describe("本文・見出しインクは明色面すべてで AA(4.5:1) を満�
     "--primary-foreground",
   ] as const;
 
-  it.each(lightSurfaces.map((s) => [s, t[s]] as const))(
-    "--foreground × %s (%s)",
-    (_name, surface) => {
-      expect(surface).toBeDefined();
-      expect(contrast(t["--foreground"]!, surface!)).toBeGreaterThanOrEqual(4.5);
-    },
-  );
+  it.each(lightSurfaces.map((s) => [s, t[s]] as const))("--foreground × %s (%s)", (_name, surface) => {
+    expect(surface).toBeDefined();
+    expect(contrast(t["--foreground"]!, surface!)).toBeGreaterThanOrEqual(4.5);
+  });
 
   it("テキストリンク色 --primary-active は canvas 上で AA を満たす", () => {
-    expect(contrast(t["--primary-active"]!, t["--background"]!)).toBeGreaterThanOrEqual(
-      4.5,
-    );
+    expect(contrast(t["--primary-active"]!, t["--background"]!)).toBeGreaterThanOrEqual(4.5);
   });
 
   it("無効ボタンのラベルと面は 3:1 以上", () => {

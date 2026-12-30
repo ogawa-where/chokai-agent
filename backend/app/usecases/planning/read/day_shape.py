@@ -1,4 +1,5 @@
 """一日の形（件数・お昼の位置・ペース）の言葉を操作に読む"""
+
 from __future__ import annotations
 
 import re
@@ -17,18 +18,25 @@ def day_shape_request(text: str) -> bool:
     return bool(day_shape_actions(text))
 
 
-_DECLINED_CLAUSE = re.compile(r'たくな|たくあり|好きじゃ|好きでは|苦手|嫌い|嫌だ')
+_DECLINED_CLAUSE = re.compile(r"たくな|たくあり|好きじゃ|好きでは|苦手|嫌い|嫌だ")
 
 
-def day_shape_actions(text: str, data: PlanningData | None = None, state: PlanState | None = None,
-                       current_slots: dict | None = None) -> list[tuple[str, str | int | bool | list[str] | None]]:
+def day_shape_actions(
+    text: str, data: PlanningData | None = None, state: PlanState | None = None, current_slots: dict | None = None
+) -> list[tuple[str, str | int | bool | list[str] | None]]:
     """発話から一日の形の操作（種類, 値）を読む。質問や否定の発話は読まない。"""
     text = unicodedata.normalize("NFKC", text).lower()
-    text = '、'.join(c for c in re.split(r'[、。]', text) if c and not _DECLINED_CLAUSE.search(c)) or text  # 「午前中だけにして、温泉は入りたくない」：退けた節は「午前に温泉を1つ」と読まない
-    if is_question(text) or re.search(r"しなくていい|なくていい|入れない|追加しない|増やさない|減らさない|don't|do not|\bnot\b", text):
+    text = (
+        "、".join(c for c in re.split(r"[、。]", text) if c and not _DECLINED_CLAUSE.search(c)) or text
+    )  # 「午前中だけにして、温泉は入りたくない」：退けた節は「午前に温泉を1つ」と読まない
+    if is_question(text) or re.search(
+        r"しなくていい|なくていい|入れない|追加しない|増やさない|減らさない|don't|do not|\bnot\b", text
+    ):
         return []
     actions = []
-    period = "morning" if re.search(r"午前|morning", text) else "afternoon" if re.search(r"午後|afternoon", text) else None
+    period = (
+        "morning" if re.search(r"午前|morning", text) else "afternoon" if re.search(r"午後|afternoon", text) else None
+    )
     lunch = bool(re.search(r"お昼|昼食|lunch", text))
     # 昼の位置・近く・昼の場所の指定
     if lunch:
@@ -59,11 +67,26 @@ def day_shape_actions(text: str, data: PlanningData | None = None, state: PlanSt
             if matches:
                 return [("lunch_near", max(matches)[1])]
             for sid, site in data.sites.items():
-                if site.name.lower() in text or site.display_name("en").lower() in text or any(alias.lower() in text for alias in place_aliases().get(site.name, [])):
+                if (
+                    site.name.lower() in text
+                    or site.display_name("en").lower() in text
+                    or any(alias.lower() in text for alias in place_aliases().get(site.name, []))
+                ):
                     return [("lunch_near", sid)]
         # 昼の場所の種類の語から、前後の体験に近い場所を選ぶ
-        kinds = {"farm": r"牧場|farm", "michinoeki": r"道の駅|roadside station", "visitor_center": r"ビジターセンター|visitor cent(?:er|re)", "lodge": r"山荘|小屋|lodge|hut", "onsen": r"温泉|onsen|hot spring", "food_experience": r"そば|soba"}
-        spots = [x for x in data.lunch_spots.values() if any(n.lower() in text for n in x.name.values()) or re.search(kinds.get(x.kind, r"(?!)"), text)]
+        kinds = {
+            "farm": r"牧場|farm",
+            "michinoeki": r"道の駅|roadside station",
+            "visitor_center": r"ビジターセンター|visitor cent(?:er|re)",
+            "lodge": r"山荘|小屋|lodge|hut",
+            "onsen": r"温泉|onsen|hot spring",
+            "food_experience": r"そば|soba",
+        }
+        spots = [
+            x
+            for x in data.lunch_spots.values()
+            if any(n.lower() in text for n in x.name.values()) or re.search(kinds.get(x.kind, r"(?!)"), text)
+        ]
         if spots:
             rows = current_slots or {}
             before = [a for k, a in rows.items() if k.split("#")[0] == "morning" and a in data.activities]
@@ -78,13 +101,15 @@ def day_shape_actions(text: str, data: PlanningData | None = None, state: PlanSt
     if period and re.search(r"だけ|\bonly\b", text):
         for tag, patterns in INTEREST_WORDS.items():
             if any(re.search(p, text, re.I) for p in patterns):
-                return [("period_tag", period+":"+tag), ("count_"+period, 1)]
-    if re.search(r"もう(?:1|一)つ|もっと入れ|詰め込|(?:add|one more|another).*?(?:stop|morning|afternoon)|one more", text):
-        actions.append(("count_"+(period or "total"), "+1"))
+                return [("period_tag", period + ":" + tag), ("count_" + period, 1)]
+    if re.search(
+        r"もう(?:1|一)つ|もっと入れ|詰め込|(?:add|one more|another).*?(?:stop|morning|afternoon)|one more", text
+    ):
+        actions.append(("count_" + (period or "total"), "+1"))
         if "詰め込" in text or "pack" in text:
             actions.append(("pace", "full"))
     elif re.search(r"もっと少なく|減らして|少なめ|fewer stops|less stops|remove.*stop", text):
-        actions.append(("count_"+(period or "total"), "-1"))
+        actions.append(("count_" + (period or "total"), "-1"))
         if re.search(r"ゆっくり|のんびり|relax|slow|easy", text):
             actions.append(("pace", "slow"))
     return actions

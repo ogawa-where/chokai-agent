@@ -57,8 +57,14 @@ export function RouteControls({
     if (!onAction) return;
     // 閉じたら開く前の場所（「変える」）へ戻す
     button.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setDraft(pending.filter(i => ["origin", "destination", "destination_same"].includes(i.key)));
-    setSeparate(pending.some(i => i.key === "destination_same") ? false : pending.some(i => i.key === "destination") ? true : null);
+    setDraft(pending.filter((i) => ["origin", "destination", "destination_same"].includes(i.key)));
+    setSeparate(
+      pending.some((i) => i.key === "destination_same")
+        ? false
+        : pending.some((i) => i.key === "destination")
+          ? true
+          : null,
+    );
     setField(plan?.plan_state.origin ? null : "origin");
     setOpen(true);
   }, [openRequest, onAction, plan, pending]);
@@ -72,10 +78,7 @@ export function RouteControls({
         close();
       }
       if (event.key === "Tab") {
-        const items = Array.from(
-          dialog.current?.querySelectorAll<HTMLElement>("button:not(:disabled), input") ??
-            [],
-        );
+        const items = Array.from(dialog.current?.querySelectorAll<HTMLElement>("button:not(:disabled), input") ?? []);
         const first = items[0],
           last = items.at(-1);
         if (event.shiftKey && document.activeElement === first) {
@@ -113,33 +116,41 @@ export function RouteControls({
   const destination = plan?.plan_state.destination ?? origin;
   const same = separate === null ? !plan?.plan_state.destination : !separate;
   const name = (key: "origin" | "destination", point?: Origin | null) => {
-    const pending = draft.find(i => i.key === key);
+    const pending = draft.find((i) => i.key === key);
     if (pending) {
-      const found = origins.find(o => o.id === pending.value);
-      return found ? (en ? found.name_en || found.label : found.label) : String(pending.value).startsWith("here:") ? t("conditions.here") : (en ? "Map location" : "地図で選んだ地点");
+      const found = origins.find((o) => o.id === pending.value);
+      return found
+        ? en
+          ? found.name_en || found.label
+          : found.label
+        : String(pending.value).startsWith("here:")
+          ? t("conditions.here")
+          : en
+            ? "Map location"
+            : "地図で選んだ地点";
     }
     if (!point) return en ? "Not selected" : "未選択";
     if (!en) return point.label;
     return (
       origins.find((o) => o.id === point.ref)?.name_en ||
-      (point.kind === "here"
-        ? "current location"
-        : point.ref
-          ? point.label
-          : "Map location")
+      (point.kind === "here" ? "current location" : point.ref ? point.label : "Map location")
     );
   };
   const title = en ? "Change route" : "ルートを変更";
   const fieldName = (key: "origin" | "destination") =>
     key === "origin" ? (en ? "Start" : "出発地") : en ? "Destination" : "到着地";
   const save = (key: "origin" | "destination", value: string) => {
-    setDraft(old => [...old.filter(i => i.key !== key && !(key === "destination" && i.key === "destination_same")), { key, value }]);
+    setDraft((old) => [
+      ...old.filter((i) => i.key !== key && !(key === "destination" && i.key === "destination_same")),
+      { key, value },
+    ]);
     setPicking(null);
     setField(null);
     setOpen(true);
   };
-  const groupName = (kind: string) => kind === "trailhead" ? (en ? "Trailheads" : "登山口") : (en ? "Roadside stations" : "道の駅");
-  const filtered = origins.filter(o => o.id !== "ORG-0017");
+  const groupName = (kind: string) =>
+    kind === "trailhead" ? (en ? "Trailheads" : "登山口") : en ? "Roadside stations" : "道の駅";
+  const filtered = origins.filter((o) => o.id !== "ORG-0017");
   return (
     <div className="route-controls" data-testid="route-controls">
       {picking && (
@@ -166,20 +177,10 @@ export function RouteControls({
             if (e.target === e.currentTarget) close();
           }}
         >
-          <div
-            ref={dialog}
-            role="dialog"
-            aria-modal="true"
-            aria-label={title}
-            className="route-change-sheet"
-          >
+          <div ref={dialog} role="dialog" aria-modal="true" aria-label={title} className="route-change-sheet">
             <div className="route-change-heading">
               <strong>{title}</strong>
-              <button
-                className="icon-button"
-                aria-label={t("plan.close")}
-                onClick={close}
-              >
+              <button className="icon-button" aria-label={t("plan.close")} onClick={close}>
                 <X size={18} />
               </button>
             </div>
@@ -199,11 +200,14 @@ export function RouteControls({
                 onChange={(e) => {
                   if (e.target.checked) {
                     setSeparate(false);
-                    setDraft(old => [...old.filter(i => i.key !== "destination" && i.key !== "destination_same"), { key: "destination_same", value: true }]);
+                    setDraft((old) => [
+                      ...old.filter((i) => i.key !== "destination" && i.key !== "destination_same"),
+                      { key: "destination_same", value: true },
+                    ]);
                     setField(null);
                   } else {
                     setSeparate(true);
-                    setDraft(old => old.filter(i => i.key !== "destination_same"));
+                    setDraft((old) => old.filter((i) => i.key !== "destination_same"));
                     setField("destination");
                   }
                 }}
@@ -220,20 +224,22 @@ export function RouteControls({
                 <button
                   className="route-choice"
                   disabled={locating}
-                  onClick={() => { void (async () => {
-                    const request = ++locatingRequest.current;
-                    setLocating(true);
-                    const point = await getCurrentPosition();
-                    if (!alive.current || request !== locatingRequest.current) return;
-                    setLocating(false);
-                    if (point) save(field, `here:${point.lat},${point.lon}`);
-                    else
-                      setError(
-                        en
-                          ? "Location unavailable. Choose a place or tap the map."
-                          : "位置情報が使えません。地点を探すか、地図をタップして選んでください。",
-                      );
-                  })(); }}
+                  onClick={() => {
+                    void (async () => {
+                      const request = ++locatingRequest.current;
+                      setLocating(true);
+                      const point = await getCurrentPosition();
+                      if (!alive.current || request !== locatingRequest.current) return;
+                      setLocating(false);
+                      if (point) save(field, `here:${point.lat},${point.lon}`);
+                      else
+                        setError(
+                          en
+                            ? "Location unavailable. Choose a place or tap the map."
+                            : "位置情報が使えません。地点を探すか、地図をタップして選んでください。",
+                        );
+                    })();
+                  }}
                 >
                   {en ? "current location" : "現在地"}
                 </button>
@@ -260,7 +266,7 @@ export function RouteControls({
                     );
                   })}
                 </div>
-                <PlaceSearch key={field} onSelect={p => save(field, p.id)} />
+                <PlaceSearch key={field} onSelect={(p) => save(field, p.id)} />
                 <button
                   className="route-choice"
                   onClick={() => {
@@ -277,20 +283,33 @@ export function RouteControls({
                 </button>
               </section>
             )}
-            {draft.length > 0 && <button type="button"
-              className="mt-5 min-h-11 w-full rounded-full bg-primary p-3 font-bold text-primary-foreground"
-              disabled={!same && !draft.some(i => i.key === "destination") && !plan?.plan_state.destination}
-              onClick={() => { onAction?.({ kind: "set_conditions", items: draft }); close(); }}>
-              {t("conditions.apply")}
-            </button>}
+            {draft.length > 0 && (
+              <button
+                type="button"
+                className="mt-5 min-h-11 w-full rounded-full bg-primary p-3 font-bold text-primary-foreground"
+                disabled={!same && !draft.some((i) => i.key === "destination") && !plan?.plan_state.destination}
+                onClick={() => {
+                  onAction?.({ kind: "set_conditions", items: draft });
+                  close();
+                }}
+              >
+                {t("conditions.apply")}
+              </button>
+            )}
             {error && <p role="alert">{error}</p>}
           </div>
         </div>
       )}
       {route.warnings.includes("walk_long") && (
-        <p role="status" className="route-walk-note">{t("route.walk_long")}</p>
+        <p role="status" className="route-walk-note">
+          {t("route.walk_long")}
+        </p>
       )}
-      {route.error && <p role="alert" className="route-walk-note">{route.error}</p>}
+      {route.error && (
+        <p role="alert" className="route-walk-note">
+          {route.error}
+        </p>
+      )}
     </div>
   );
 }

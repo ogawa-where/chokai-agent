@@ -1,4 +1,5 @@
 """短い意図判定。失敗時は既存規則を保ち、質問から編集へは昇格しない。"""
+
 from __future__ import annotations
 
 import asyncio
@@ -17,16 +18,14 @@ logger = logging.getLogger(__name__)
 # 意図判定の待ち時間（秒）。クライアントの時間切れと全体の打ち切りで同じ値を使う
 INTENT_TIMEOUT_S = 3
 
-IntentName = Literal['question', 'edit', 'new_plan', 'answer', 'feedback', 'chat']
+IntentName = Literal["question", "edit", "new_plan", "answer", "feedback", "chat"]
 
 
 class Intent(BaseModel):
-    model_config = ConfigDict(extra='forbid', strict=True)
+    model_config = ConfigDict(extra="forbid", strict=True)
     preference: Literal["quiet", "less_walking", "scenery", "local_food", "kids", "none"] = "none"
     intent: IntentName
     confidence: float = Field(ge=0, le=1, allow_inf_nan=False)
-
-
 
 
 def build_intent_llm(settings):
@@ -34,29 +33,42 @@ def build_intent_llm(settings):
     schema["required"] = list(schema["properties"])
     return build_endpoint_model(
         settings,
-        temperature=0, max_tokens=64, timeout=INTENT_TIMEOUT_S, max_retries=0, streaming=False,
-        extra_body={'chat_template_kwargs': {'enable_thinking': False}},
+        temperature=0,
+        max_tokens=64,
+        timeout=INTENT_TIMEOUT_S,
+        max_retries=0,
+        streaming=False,
+        extra_body={"chat_template_kwargs": {"enable_thinking": False}},
         # response_format は ChatOpenAI の既定の引数ではないので、model_kwargs で渡す（直接渡すと毎回 UserWarning が出る）
-        model_kwargs={'response_format': {'type': 'json_schema', 'json_schema': {
-            'name': 'intent', 'strict': True, 'schema': schema}}},
+        model_kwargs={
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {"name": "intent", "strict": True, "schema": schema},
+            }
+        },
     )
 
 
 async def classify_intent(text: str, context: dict, *, llm=None, settings=None) -> Intent | None:
     """context は状況・直前の問い。3秒以内に検証できた結果だけを返す。"""
+
     async def invoke():
         nonlocal settings
         if settings is None:
             from app.core.settings import get_settings
+
             settings = get_settings()
         model = llm if llm is not None else build_intent_llm(settings)
-        if callable(getattr(model, 'bind', None)):
+        if callable(getattr(model, "bind", None)):
             model = model.bind(temperature=0, max_tokens=64)
-        reply = await model.ainvoke([
-            SystemMessage(content=SYSTEM),
-            HumanMessage(content=json.dumps({'context': context, 'text': text}, ensure_ascii=False)),
-        ])
+        reply = await model.ainvoke(
+            [
+                SystemMessage(content=SYSTEM),
+                HumanMessage(content=json.dumps({"context": context, "text": text}, ensure_ascii=False)),
+            ]
+        )
         return Intent.model_validate_json(reply.content)
+
     try:
         return await asyncio.wait_for(invoke(), timeout=INTENT_TIMEOUT_S)
     except Exception as exc:  # noqa: BLE001 - 意図判定の失敗・時間切れは記録して None で続ける
@@ -72,28 +84,34 @@ def rule_intent(turn) -> IntentName:
     from app.usecases.planning.run.plan_readers import recognized_plan_request
     from app.usecases.question_intent import question_not_plan
     from app.usecases.small_talk import small_talk_kind
+
     shown = turn.plan_payload
     if turn.ask_only or is_plan_question(turn.user_text):
-        return 'question'
+        return "question"
     if new_plan_request(turn.user_text):
-        return 'new_plan'
-    if shown and shown.status == 'ok' and (edit_requested(turn) or recognized_plan_request(turn)):
-        return 'edit'
+        return "new_plan"
+    if shown and shown.status == "ok" and (edit_requested(turn) or recognized_plan_request(turn)):
+        return "edit"
     if plan_intent(turn.user_text):
-        return 'new_plan'
+        return "new_plan"
     if info_request(turn.user_text) or question_not_plan(turn.user_text, turn.lang):
-        return 'question'
+        return "question"
     if small_talk_kind(turn.user_text, turn.lang):
-        return 'chat'
+        return "chat"
     if is_plan_reflection(turn.user_text):
-        return 'feedback'
-    return 'answer' if shown and shown.status.startswith('need_') else 'feedback'
+        return "feedback"
+    return "answer" if shown and shown.status.startswith("need_") else "feedback"
 
 
 def resolve_intent(rule: IntentName, result: Intent | None) -> tuple[IntentName, dict | None]:
     if result is None or rule == result.intent:
         return rule, None
-    override = rule in ('edit', 'new_plan') and result.intent == 'question' and result.confidence >= .7
+    override = rule in ("edit", "new_plan") and result.intent == "question" and result.confidence >= 0.7
     selected = result.intent if override else rule
-    return selected, dict(rule=rule, llm=result.intent, confidence=result.confidence,
-                          selected=selected, adopted='llm' if override else 'rule')
+    return selected, dict(
+        rule=rule,
+        llm=result.intent,
+        confidence=result.confidence,
+        selected=selected,
+        adopted="llm" if override else "rule",
+    )

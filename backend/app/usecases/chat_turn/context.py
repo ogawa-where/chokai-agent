@@ -3,6 +3,7 @@
 stream_chat_turn が段から段へ渡す状態を 1 つの dataclass にまとめる。段（rule_answers・dialogue_replies・
 agent_run・finalize）は引数でこれを受け取り、外側の変数を直接は読まない。
 """
+
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
@@ -24,8 +25,11 @@ def last_user_text(messages: Iterable[Any]) -> str:
     text = ""
     for m in messages:
         # LangChain の HumanMessage（role ではなく type="human"）も受ける
-        role = m.get("role") if isinstance(m, dict) else getattr(m, "role", None) or (
-            "user" if getattr(m, "type", None) == "human" else None)
+        role = (
+            m.get("role")
+            if isinstance(m, dict)
+            else getattr(m, "role", None) or ("user" if getattr(m, "type", None) == "human" else None)
+        )
         if role == "user":
             content = m.get("content") if isinstance(m, dict) else getattr(m, "content", "")
             text = content if isinstance(content, str) else ""
@@ -34,17 +38,21 @@ def last_user_text(messages: Iterable[Any]) -> str:
 
 def message_role(m: Any) -> str | None:
     """メッセージ（dict または LangChain）の役割を user / assistant に揃えて返す。"""
-    return m.get('role') if isinstance(m, dict) else getattr(m, 'role', None) or {'human': 'user', 'ai': 'assistant'}.get(getattr(m, 'type', ''))
+    return (
+        m.get("role")
+        if isinstance(m, dict)
+        else getattr(m, "role", None) or {"human": "user", "ai": "assistant"}.get(getattr(m, "type", ""))
+    )
 
 
 def message_text(m: Any) -> Any:
     """メッセージの本文。"""
-    return m.get('content', '') if isinstance(m, dict) else m.content
+    return m.get("content", "") if isinstance(m, dict) else m.content
 
 
 def assistant_texts(messages: Sequence[Any]) -> list[Any]:
     """履歴のうち assistant の発話の本文を古い順に返す。"""
-    return [message_text(m) for m in messages if message_role(m) == 'assistant']
+    return [message_text(m) for m in messages if message_role(m) == "assistant"]
 
 
 def history_char_count(messages: Sequence[Any]) -> int:
@@ -81,18 +89,22 @@ class TurnContext:
     resume: bool = False
     intake_payload: PlanPayload | None = None
     payload: PlanPayload | None = None
-    dry_run: bool = False  # 読み残しの検出の試し読み。LLM を呼ぶ段（雑談・価値の分類）は走らせない（chat_turn/unread_note.py）
-    said: list[str] = field(default_factory=list)  # このターンで流した token の本文（読み残しの一言を足すかの判断に使う）
+    dry_run: bool = (
+        False  # 読み残しの検出の試し読み。LLM を呼ぶ段（雑談・価値の分類）は走らせない（chat_turn/unread_note.py）
+    )
+    said: list[str] = field(
+        default_factory=list
+    )  # このターンで流した token の本文（読み残しの一言を足すかの判断に使う）
 
     def set_user_text(self, text: str) -> None:
         """このターンの発話の本文を差し替える（保存済みの吹き出しは変えない。LLM と後の段が読む本文だけ）。"""
         for index in range(len(self.messages) - 1, -1, -1):
             m = self.messages[index]
             if isinstance(m, Mapping):
-                if m.get('role') == 'user':
-                    self.messages[index] = {**m, 'content': text}
+                if m.get("role") == "user":
+                    self.messages[index] = {**m, "content": text}
                     break
-            elif getattr(m, 'type', None) == 'human' or getattr(m, 'role', None) == 'user':
+            elif getattr(m, "type", None) == "human" or getattr(m, "role", None) == "user":
                 self.messages[index] = HumanMessage(content=text)
                 break
         self.turn.user_text = text
@@ -100,8 +112,8 @@ class TurnContext:
     def pending_answer_text(self, text: str) -> str:
         """質問待ちのカードがあるとき、返答の後ろにその問いを続ける。"""
         shown = self.turn.plan_payload
-        if shown and shown.status.startswith('need_') and shown.question:
+        if shown and shown.status.startswith("need_") and shown.question:
             pending = with_pending_card(shown)
             if pending.question:
-                return text.rstrip() + '\n' + follow_on(self.turn.lang, pending.question.text)
+                return text.rstrip() + "\n" + follow_on(self.turn.lang, pending.question.text)
         return text

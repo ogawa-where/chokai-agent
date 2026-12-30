@@ -3,6 +3,7 @@
 TurnState は1ユーザーターンの状態。GraphDeps は build_graph が1回だけ作り、各ノード（agent・presearch・
 force_answer・tools）へ引数で渡す束ねたモデルと設定。
 """
+
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence

@@ -10,6 +10,7 @@
 雨の日版／晴れの日版・別の関心のチップ）と、自由文の経路（plan_day.apply_args。LLM の誤った引数を模したもの：
 根拠の無い否定・発話に無い evidence・否定の語の無い「嫌い」）。
 """
+
 from __future__ import annotations
 
 import json
@@ -49,8 +50,14 @@ INITIAL = [
 FREE_TEXT = [
     ("午後はもう少しゆっくりしたい", {"pets": {"value": False, "evidence": "ゆっくり"}}),
     ("景色の良いところがいい", {"has_car": {"value": True, "evidence": "車で行きます"}}),
-    ("車がないので近いところで", {"interest_changes": [{"tag": "drive_cycle", "direction": "dislike",
-                                                       "strength": "strong", "evidence": "車がない"}]}),
+    (
+        "車がないので近いところで",
+        {
+            "interest_changes": [
+                {"tag": "drive_cycle", "direction": "dislike", "strength": "strong", "evidence": "車がない"}
+            ]
+        },
+    ),
     ("写真を撮りたい", {"wheelchair": {"value": False, "evidence": "写真"}}),
     ("お昼はどこで食べられる？", {"youngest": {"value": "none", "evidence": "大人だけ"}}),
     ("別の場所も見たい", {"area_hint": {"value": "tobishima", "evidence": "飛島"}}),
@@ -106,8 +113,9 @@ def run(seed: int, ci: int, day: Date, weather_kind: str) -> dict:
         st.interests[t] = Interest(mean=0.0, n=0.0, status="confirmed", avoid=True)
     p = plan(st, NOW, w, data=D)
     st = p.plan_state
-    confirmed_conds = {k: (getattr(st.conditions, k).value, getattr(st.conditions, k).status)
-                       for k in ("visit_date", *conds.keys())}
+    confirmed_conds = {
+        k: (getattr(st.conditions, k).value, getattr(st.conditions, k).status) for k in ("visit_date", *conds.keys())
+    }
     confirmed_ints = {t: (i.mean, i.avoid) for t, i in st.interests.items() if i.status == "confirmed"}
     pinned: dict[str, str] = {}
     violations = check(st, p, confirmed_conds, confirmed_ints, pinned, day, w)
@@ -166,13 +174,24 @@ def run(seed: int, ci: int, day: Date, weather_kind: str) -> dict:
 
 def main() -> None:
     days = [Date(2026, 10, 13) + timedelta(days=i) for i in range(0, 365, 5)]
-    rows = [run(seed, ci, d, wk) for seed in (0, 1) for ci in range(len(INITIAL)) for d in days for wk in ("fair", "rain")]
+    rows = [
+        run(seed, ci, d, wk) for seed in (0, 1) for ci in range(len(INITIAL)) for d in days for wk in ("fair", "rain")
+    ]
     viol = [r for r in rows if r["violations"]]
     out = Path(__file__).resolve().parent / "results"
     out.mkdir(exist_ok=True)
-    (out / "e5.json").write_text(json.dumps({"sessions": len(rows), "steps": sum(len(r["steps"]) for r in rows),
-                                             "violating_sessions": len(viol), "examples": viol[:20]},
-                                            ensure_ascii=False, indent=1))
+    (out / "e5.json").write_text(
+        json.dumps(
+            {
+                "sessions": len(rows),
+                "steps": sum(len(r["steps"]) for r in rows),
+                "violating_sessions": len(viol),
+                "examples": viol[:20],
+            },
+            ensure_ascii=False,
+            indent=1,
+        )
+    )
     print(f"sessions={len(rows)} steps={sum(len(r['steps']) for r in rows)} violating_sessions={len(viol)}")
     for r in viol[:10]:
         print(r["cond"], r["day"], r["weather"], r["violations"][:3], r["steps"])

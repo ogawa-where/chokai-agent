@@ -1,4 +1,5 @@
 """問いの場所・行為に合う安全上の注意（caveats.py の規則の文）を本文に足すかの判定と組み立て。"""
+
 from __future__ import annotations
 
 import logging
@@ -28,8 +29,9 @@ from app.usecases.tools import (
 logger = logging.getLogger(__name__)
 
 
-def caveats_apply(user_text: str, tools_used: Sequence[str], hint: PlacelessHint | None,
-                   tool_texts: list[str], settings: Settings) -> bool:
+def caveats_apply(
+    user_text: str, tools_used: Sequence[str], hint: PlacelessHint | None, tool_texts: list[str], settings: Settings
+) -> bool:
     """安全上の注意を足すターンか。場所を聞き返すターン・検索しなかったターン（挨拶・範囲外の申告）・
     範囲外の対象の問い（岩木山など）には足さない。"""
     if hint is not None and not hint.from_plan:

@@ -52,7 +52,7 @@ const leaflet = vi.hoisted(() => {
       return map;
     }),
     tileLayer: vi.fn(() => ({ addTo: () => undefined })),
-    layerGroup: vi.fn(() => layerCount++ === 0 ? layer : pinLayer),
+    layerGroup: vi.fn(() => (layerCount++ === 0 ? layer : pinLayer)),
     divIcon: vi.fn((o: { html: string }) => o),
     latLng: vi.fn((lat: number, lon: number) => ({ lat, lng: lon })),
     latLngBounds: vi.fn((x: unknown) => x),
@@ -93,7 +93,18 @@ vi.mock("leaflet", () => ({ ...leaflet.api, default: leaflet.api }));
 vi.mock("leaflet/dist/leaflet.css", () => ({}));
 
 const OK = okFixture as unknown as PlanPayload;
-OK.plan_state = { ...OK.plan_state, origin: { kind: "station" as const, ref: "ORG-0001", label: "道の駅象潟", lat: 39.2, lon: 139.9, status: "confirmed" as const, return_trip: true } };
+OK.plan_state = {
+  ...OK.plan_state,
+  origin: {
+    kind: "station" as const,
+    ref: "ORG-0001",
+    label: "道の駅象潟",
+    lat: 39.2,
+    lon: 139.9,
+    status: "confirmed" as const,
+    return_trip: true,
+  },
+};
 const ORIGINS = [
   { id: "ORG-0001", label: "道の駅象潟「ねむの丘」", lat: 39.220182, lon: 139.900623, kind: "michinoeki" },
   { id: "ORG-0002", label: "道の駅鳥海「ふらっと」", lat: 39.0, lon: 139.86, kind: "michinoeki" },
@@ -103,14 +114,26 @@ const LEGS: RoutePayload = {
     {
       from_no: 0,
       to_no: 1,
-      geometry: { type: "LineString", coordinates: [[139.9, 39.2], [139.88, 39.07]] },
+      geometry: {
+        type: "LineString",
+        coordinates: [
+          [139.9, 39.2],
+          [139.88, 39.07],
+        ],
+      },
       distance_m: 15000,
       duration_s: 900,
     },
     {
       from_no: 1,
       to_no: 2,
-      geometry: { type: "LineString", coordinates: [[139.88, 39.07], [139.95, 39.16]] },
+      geometry: {
+        type: "LineString",
+        coordinates: [
+          [139.88, 39.07],
+          [139.95, 39.16],
+        ],
+      },
       distance_m: 12000,
       duration_s: 640,
     },
@@ -131,10 +154,7 @@ function jsonResponse(body: unknown, status = 200) {
 }
 
 /** /route/origins と POST /route に答える fetch。POST の本文を記録する。 */
-function stubFetch(
-  route: RoutePayload = LEGS,
-  automatic: RoutePayload = { legs: [], origin: null, error: null },
-) {
+function stubFetch(route: RoutePayload = LEGS, automatic: RoutePayload = { legs: [], origin: null, error: null }) {
   const posts: Record<string, unknown>[] = [];
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (url.endsWith("/route/origins")) return jsonResponse(ORIGINS);
@@ -198,7 +218,10 @@ describe("lib/route", () => {
       origin_mode: null,
       origin_ref: null,
     });
-    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ detail: "x" }, 401)));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse({ detail: "x" }, 401)),
+    );
     await expect(postRoute(5, 42)).rejects.toBeInstanceOf(AuthError);
   });
 
@@ -215,7 +238,13 @@ describe("lib/route", () => {
     await getOrigins();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     resetOriginsCache();
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue(new Response("[]", { status: 200 })));
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockRejectedValueOnce(new Error("offline"))
+        .mockResolvedValue(new Response("[]", { status: 200 })),
+    );
     await expect(getOrigins()).rejects.toBeDefined();
     await expect(getOrigins()).resolves.toEqual([]);
   });
@@ -261,21 +290,24 @@ describe("lib/route", () => {
 
 describe("PlanPanel の自動経路", () => {
   it("会話と snapshot が分からなければ操作を出さない", async () => {
-    stubFetch(); render(<PlanPanel controls={controls(OK)} onClose={() => {}} />);
+    stubFetch();
+    render(<PlanPanel controls={controls(OK)} onClose={() => {}} />);
     expect(screen.queryByTestId("route-controls")).toBeNull();
   });
   it("表示時に道なりの線を取得し、出発のピンを出す", async () => {
     const { posts } = stubFetch(LEGS, LEGS);
     render(<PlanPanel controls={controls(OK)} onClose={() => {}} conversationId={5} snapshotId={42} />);
     await waitFor(() => expect(routeLines().length).toBeGreaterThan(0));
-    expect(posts).toHaveLength(1); expect(posts[0]!.trigger).toBe("auto");
+    expect(posts).toHaveLength(1);
+    expect(posts[0]!.trigger).toBe("auto");
     expect(screen.queryByRole("combobox")).toBeNull();
     expect(screen.queryByRole("button", { name: "この道の駅から出す" })).toBeNull();
   });
-  it.each(["failed", "origin_far"] as const)("自動経路のエラーを表示し、直線を残す: %s", async code => {
+  it.each(["failed", "origin_far"] as const)("自動経路のエラーを表示し、直線を残す: %s", async (code) => {
     stubFetch(LEGS, { legs: [], origin: null, error: "失敗", error_code: code });
     render(<PlanPanel controls={controls(OK)} onClose={() => {}} conversationId={5} snapshotId={42} />);
-    const alert = await screen.findByRole("alert"); expect(routeLines()).toHaveLength(0);
+    const alert = await screen.findByRole("alert");
+    expect(routeLines()).toHaveLength(0);
     // 左端に貼りつかないよう、左右の余白を持つ（.route-walk-note）
     expect(alert).toHaveClass("route-walk-note");
   });

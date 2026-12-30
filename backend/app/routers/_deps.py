@@ -3,6 +3,7 @@
 core 層は fastapi を import できないので、ログイン中の利用者を引く FastAPI 依存はここに置く。
 routers は crud を直接 import しないので、行の型は usecases.accounts 経由で参照する。
 """
+
 from __future__ import annotations
 
 import logging
@@ -25,9 +26,7 @@ SESSION_COOKIE = "session"
 async def current_user(request: Request) -> accounts.UserRow:
     """Cookie `session` からログイン中の利用者を引く。無い・無効・期限切れなら 401。保存先が落ちていれば 503。"""
     try:
-        user = await accounts.resolve_session(
-            get_repos(), request.cookies.get(SESSION_COOKIE), utcnow()
-        )
+        user = await accounts.resolve_session(get_repos(), request.cookies.get(SESSION_COOKIE), utcnow())
     except Exception as e:  # DB の停止は 500 でなく 503 にする
         if not is_db_unavailable(e):
             raise

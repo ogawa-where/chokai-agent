@@ -1,4 +1,5 @@
 """チャット 1 ターンのストリームから、保存する assistant の文と meta を組み立てる。"""
+
 from __future__ import annotations
 
 from app.schemas.plan import PlanPayload
@@ -27,7 +28,16 @@ class TurnRecord:
             self.trace.append({"key": data["planKey"]})
             self.tools.append({"tool": "_plan_action", "planKey": data["planKey"]})
         elif name == "tool_start":
-            self.trace.append({"id": data.get("id", ""), "tool": data.get("tool", ""), "label": data.get("label", ""), "queries": data.get("queries", []), "pattern": data.get("pattern", ""), "presearch": data.get("presearch", False)})
+            self.trace.append(
+                {
+                    "id": data.get("id", ""),
+                    "tool": data.get("tool", ""),
+                    "label": data.get("label", ""),
+                    "queries": data.get("queries", []),
+                    "pattern": data.get("pattern", ""),
+                    "presearch": data.get("presearch", False),
+                }
+            )
             if data.get("queries"):
                 self.queries[data.get("id", "")] = list(data["queries"])
         elif name == "tool_end":
@@ -37,7 +47,14 @@ class TurnRecord:
             self.tools.append(summary)
 
     def meta(self, done: dict) -> dict:
-        return {**done, "highlights": done.get("highlights", []),
-                "highlight_count": len(done.get("highlights", [])), "plan": self.snapshot_id is not None, "snapshot_id": self.snapshot_id,
-                "replace_reasons": self.replace_reasons, "tools": self.tools, "trace": self.trace,
-                **({"change_note": self.payload.change_note} if self.payload and self.payload.change_note else {})}
+        return {
+            **done,
+            "highlights": done.get("highlights", []),
+            "highlight_count": len(done.get("highlights", [])),
+            "plan": self.snapshot_id is not None,
+            "snapshot_id": self.snapshot_id,
+            "replace_reasons": self.replace_reasons,
+            "tools": self.tools,
+            "trace": self.trace,
+            **({"change_note": self.payload.change_note} if self.payload and self.payload.change_note else {}),
+        }

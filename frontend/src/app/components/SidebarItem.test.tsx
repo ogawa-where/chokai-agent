@@ -6,7 +6,18 @@ import { setCurrentLang } from "../lib/i18n";
 function show() {
   setCurrentLang("en");
   const onRename = vi.fn().mockResolvedValue(undefined);
-  render(<SidebarItem title="Old title" busy={false} testId="item" onOpen={() => {}} onRename={onRename} onDelete={async () => {}}>preview</SidebarItem>);
+  render(
+    <SidebarItem
+      title="Old title"
+      busy={false}
+      testId="item"
+      onOpen={() => {}}
+      onRename={onRename}
+      onDelete={async () => {}}
+    >
+      preview
+    </SidebarItem>,
+  );
   fireEvent.click(screen.getByRole("button", { name: "Menu for Old title" }));
   return onRename;
 }
@@ -37,5 +48,7 @@ it.each([false, true])("handles Escape without closing the parent drawer (editin
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(rename).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Menu for Old title" })).toHaveFocus();
-  } finally { document.removeEventListener("keydown", parentEscape); }
+  } finally {
+    document.removeEventListener("keydown", parentEscape);
+  }
 });

@@ -3,6 +3,7 @@
 出発は 9:00 以後、終了は 17:00 と日の入りの早い方まで。今日の計画で出発が今より前なら今から。
 PlanContext.bounds が枠の境目の唯一の出所で、verify もそれを読む。
 """
+
 from __future__ import annotations
 
 from datetime import date as Date
@@ -46,17 +47,20 @@ def test_sunset_of_the_fixture_days():
 # 枠の境目（bounds）・長さ0の枠（passed）
 
 
-@pytest.mark.parametrize("start,end,bounds,passed", [
-    (None, None, (540, 720, 780, SUNSET), set()),
-    (780, None, (780, 780, 780, SUNSET), {0, 1}),
-    (840, None, (840, 840, 840, SUNSET), {0, 1}),
-    (750, None, (750, 750, 780, SUNSET), {0}),
-    (600, 900, (600, 720, 780, 900), set()),
-    (540, 780, (540, 720, 780, 780), {2}),
-    (540, 750, (540, 720, 720, 720), {1, 2}),
-    (None, 18 * 60, (540, 720, 780, SUNSET), set()),  # 日の入りを超えない
-    (8 * 60, None, (480, 720, 780, SUNSET), set()),  # 6:00 以降は指定どおり
-])
+@pytest.mark.parametrize(
+    "start,end,bounds,passed",
+    [
+        (None, None, (540, 720, 780, SUNSET), set()),
+        (780, None, (780, 780, 780, SUNSET), {0, 1}),
+        (840, None, (840, 840, 840, SUNSET), {0, 1}),
+        (750, None, (750, 750, 780, SUNSET), {0}),
+        (600, 900, (600, 720, 780, 900), set()),
+        (540, 780, (540, 720, 780, 780), {2}),
+        (540, 750, (540, 720, 720, 720), {1, 2}),
+        (None, 18 * 60, (540, 720, 780, SUNSET), set()),  # 日の入りを超えない
+        (8 * 60, None, (480, 720, 780, SUNSET), set()),  # 6:00 以降は指定どおり
+    ],
+)
 def test_bounds_table(start, end, bounds, passed):
     kw = {}
     if start is not None:
@@ -166,16 +170,18 @@ def test_start_13_is_afternoon_only():
 
 def test_verify_flags_item_in_zero_length_slot():
     ctx = _ctx(state(DAY, end_time=750))  # 昼・午後は長さ0
-    bad = Assembled(area="chokai", mode="fair", items=[Item(start=0, span=1), Item(start=1, span=1)],
-                    total=0.0, free_slots=2)
+    bad = Assembled(
+        area="chokai", mode="fair", items=[Item(start=0, span=1), Item(start=1, span=1)], total=0.0, free_slots=2
+    )
     v = verify_plan(bad, ctx)
     assert "missing timeline" in v, v
 
 
 def test_verify_has_no_end_before_13_violation():
     ctx = _ctx(state(DAY, end_time=780))
-    ok = Assembled(area="chokai", mode="fair", items=[Item(start=0, span=1), Item(start=1, span=1)],
-                   total=0.0, free_slots=2)
+    ok = Assembled(
+        area="chokai", mode="fair", items=[Item(start=0, span=1), Item(start=1, span=1)], total=0.0, free_slots=2
+    )
     p = plan(state(DAY, end_time=780), NOW, fair(DAY))
     assert p.status == "ok"
     assert verify_plan(_Plan(p, ctx), ctx) == []
@@ -311,75 +317,118 @@ def test_zero_minutes_is_a_value_not_unset():
 SUN = sun_times(DAY)
 
 
-@pytest.mark.parametrize("text, expected", [
-    ("今から", (NOW_MARK, None)),
-    ("いまから出ます", (NOW_MARK, None)),
-    ("朝イチで", (480, None)),
-    ("朝一で行きたい", (480, None)),
-    ("朝から", (540, None)),
-    ("午前中に出る", (540, None)),
-    ("お昼過ぎに出発", (780, None)),
-    ("昼過ぎから", (780, None)),
-    ("昼から", (720, None)),
-    ("午後から", (780, None)),
-    ("午後に出る", (780, None)),
-    ("10時に出発", (600, None)),
-    ("10時半から", (630, None)),
-    ("10:30から", (630, None)),
-    ("１０：３０に出る", (630, None)),
-    ("10時15分に出る", (615, None)),
-    ("十時から", (600, None)),
-    ("午後2時から", (840, None)),
-    ("2時に出る", (840, None)),
-    ("15時までに帰る", (None, 900)),
-    ("15時までに戻りたい", (None, 900)),
-    ("15時まで", (None, 900)),
-    ("15時には帰りたい", (None, 900)),
-    ("夕方まで", (None, SUN.sunset)),
-    ("日没まで", (None, SUN.sunset)),
-    ("暗くなる前に帰る", (None, SUN.sunset)),
-    ("夜まで", (None, SUN.sunset)),
-    ("14時に出て夕方まで", (840, SUN.sunset)),
-    ("10時から15時まで", (600, 900)),
-    ("午後から16時まで", (780, 960)),
-    ("13:00-16:00", (780, 960)),
-    ("13時〜16時", (780, 960)),
-    ("10時~15時", (600, 900)),
-    ("from 2 pm", (840, None)), ("From 2 pm.", (840, None)), ("at 2pm", (840, None)), ("2 pm", (840, None)),
-    ("2:30 pm", (870, None)), ("14:00", (840, None)), ("9 o'clock", (540, None)), ("from 9 am", (540, None)),
-    ("from 2", (840, None)),            # 手がかり語あり・am/pm なしの 1〜6 は午後
-    ("by 4 pm", (None, 960)), ("until 4 pm", (None, 960)), ("back by 4", (None, 960)), ("be back at 3 pm", (None, 900)),
-    ("from 9 am to 3 pm", (540, 900)), ("9 am - 3 pm", (540, 900)), ("between 1 and 4 pm", (780, 960)),
-    ("now", (NOW_MARK, None)), ("right now", (NOW_MARK, None)), ("this morning", (540, None)), ("this afternoon", (780, None)),
-    ("after lunch", (780, None)), ("from noon", (720, None)), ("until sunset", (None, 1018)), ("before dark", (None, 1018)),
-    ("till evening", (None, 1018)), ("from 2 pm until sunset", (840, 1018)),
-    ("2", None), ("We're 3 people", None), ("in 2 days", None), ("Oct 25", None),   # 目印なし
-    ("I know the way", None), ("the sunset is nice", None),                         # now/sun の部分一致なし
-    ("14:00まで", (None, 840)), ("2時から", (840, None)),                            # 日本語は不変
-    # 残りの語句・境界・既存処理との共存
-    ("2 p.m.", (840, None)), ("9a.m.", (540, None)),
-    ("starting at 2", (840, None)), ("start at 2", (840, None)),
-    ("leave at 2", (840, None)), ("depart at 2", (840, None)),
-    ("return by 4", (None, 960)), ("finish by 4", (None, 960)),
-    ("till 4", (None, 960)), ("at 12 am", (0, None)),
-    ("12 pm", (720, None)), ("from 9 to 3", (540, 900)),
-    ("1 to 4 pm", (780, 960)), ("between 7 and 9 pm", (420, 1260)),
-    ("in the morning", (540, None)), ("early", (540, None)),
-    ("in the afternoon", (780, None)), ("noon", (720, None)),
-    ("midday", (720, None)), ("until dark", (None, 1018)),
-    ("until evening", (None, 1018)), ("before night", (None, 1018)),
-    ("Ｆｒｏｍ ２ ｐｍ", (840, None)), ("unknown", None),
-    ("afternoon", None), ("2-3", None), ("2 pmish", None),
-    ("25 pm", None), ("2:99 pm", None),
-    ("10時~15:00", (600, 900)), ("午後2:00", (840, None)),
-    ("14:00 まで", (None, 840)),
-])
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("今から", (NOW_MARK, None)),
+        ("いまから出ます", (NOW_MARK, None)),
+        ("朝イチで", (480, None)),
+        ("朝一で行きたい", (480, None)),
+        ("朝から", (540, None)),
+        ("午前中に出る", (540, None)),
+        ("お昼過ぎに出発", (780, None)),
+        ("昼過ぎから", (780, None)),
+        ("昼から", (720, None)),
+        ("午後から", (780, None)),
+        ("午後に出る", (780, None)),
+        ("10時に出発", (600, None)),
+        ("10時半から", (630, None)),
+        ("10:30から", (630, None)),
+        ("１０：３０に出る", (630, None)),
+        ("10時15分に出る", (615, None)),
+        ("十時から", (600, None)),
+        ("午後2時から", (840, None)),
+        ("2時に出る", (840, None)),
+        ("15時までに帰る", (None, 900)),
+        ("15時までに戻りたい", (None, 900)),
+        ("15時まで", (None, 900)),
+        ("15時には帰りたい", (None, 900)),
+        ("夕方まで", (None, SUN.sunset)),
+        ("日没まで", (None, SUN.sunset)),
+        ("暗くなる前に帰る", (None, SUN.sunset)),
+        ("夜まで", (None, SUN.sunset)),
+        ("14時に出て夕方まで", (840, SUN.sunset)),
+        ("10時から15時まで", (600, 900)),
+        ("午後から16時まで", (780, 960)),
+        ("13:00-16:00", (780, 960)),
+        ("13時〜16時", (780, 960)),
+        ("10時~15時", (600, 900)),
+        ("from 2 pm", (840, None)),
+        ("From 2 pm.", (840, None)),
+        ("at 2pm", (840, None)),
+        ("2 pm", (840, None)),
+        ("2:30 pm", (870, None)),
+        ("14:00", (840, None)),
+        ("9 o'clock", (540, None)),
+        ("from 9 am", (540, None)),
+        ("from 2", (840, None)),  # 手がかり語あり・am/pm なしの 1〜6 は午後
+        ("by 4 pm", (None, 960)),
+        ("until 4 pm", (None, 960)),
+        ("back by 4", (None, 960)),
+        ("be back at 3 pm", (None, 900)),
+        ("from 9 am to 3 pm", (540, 900)),
+        ("9 am - 3 pm", (540, 900)),
+        ("between 1 and 4 pm", (780, 960)),
+        ("now", (NOW_MARK, None)),
+        ("right now", (NOW_MARK, None)),
+        ("this morning", (540, None)),
+        ("this afternoon", (780, None)),
+        ("after lunch", (780, None)),
+        ("from noon", (720, None)),
+        ("until sunset", (None, 1018)),
+        ("before dark", (None, 1018)),
+        ("till evening", (None, 1018)),
+        ("from 2 pm until sunset", (840, 1018)),
+        ("2", None),
+        ("We're 3 people", None),
+        ("in 2 days", None),
+        ("Oct 25", None),  # 目印なし
+        ("I know the way", None),
+        ("the sunset is nice", None),  # now/sun の部分一致なし
+        ("14:00まで", (None, 840)),
+        ("2時から", (840, None)),  # 日本語は不変
+        # 残りの語句・境界・既存処理との共存
+        ("2 p.m.", (840, None)),
+        ("9a.m.", (540, None)),
+        ("starting at 2", (840, None)),
+        ("start at 2", (840, None)),
+        ("leave at 2", (840, None)),
+        ("depart at 2", (840, None)),
+        ("return by 4", (None, 960)),
+        ("finish by 4", (None, 960)),
+        ("till 4", (None, 960)),
+        ("at 12 am", (0, None)),
+        ("12 pm", (720, None)),
+        ("from 9 to 3", (540, 900)),
+        ("1 to 4 pm", (780, 960)),
+        ("between 7 and 9 pm", (420, 1260)),
+        ("in the morning", (540, None)),
+        ("early", (540, None)),
+        ("in the afternoon", (780, None)),
+        ("noon", (720, None)),
+        ("midday", (720, None)),
+        ("until dark", (None, 1018)),
+        ("until evening", (None, 1018)),
+        ("before night", (None, 1018)),
+        ("Ｆｒｏｍ ２ ｐｍ", (840, None)),
+        ("unknown", None),
+        ("afternoon", None),
+        ("2-3", None),
+        ("2 pmish", None),
+        ("25 pm", None),
+        ("2:99 pm", None),
+        ("10時~15:00", (600, 900)),
+        ("午後2:00", (840, None)),
+        ("14:00 まで", (None, 840)),
+    ],
+)
 def test_parse_time_text_table(text, expected):
     assert parse_time_text(text, SUN) == expected
 
 
-@pytest.mark.parametrize("text", ["そのうち", "", "3時間くらい", "10月18日", "ゆっくりしたい",
-                                  "2人で行く", "3歳の子", "2,236m", "2時間半"])
+@pytest.mark.parametrize(
+    "text", ["そのうち", "", "3時間くらい", "10月18日", "ゆっくりしたい", "2人で行く", "3歳の子", "2,236m", "2時間半"]
+)
 def test_parse_time_text_unknown_is_none(text):
     assert parse_time_text(text, SUN) is None
 
@@ -396,8 +445,7 @@ MORNING_IDS = ["time:540", *TIME_IDS]  # 今日でない日は「朝から（9�
 
 
 def _plan_at(st, now, action=None):
-    return plan(st, now, fair(st.conditions.visit_date.value or now.date(), now=now), action,
-                data=get_planning_data())
+    return plan(st, now, fair(st.conditions.visit_date.value or now.date(), now=now), action, data=get_planning_data())
 
 
 def test_today_before_nine_without_time_asks_for_time():
@@ -522,7 +570,8 @@ def test_apply_plan_action_resolves_time_now(monkeypatch):
         st.prompted_time = True
         await repos.add_snapshot(conv.id, {}, split_state(st)[1], None, "chat", None)
         return await plan_action.apply_plan_action(
-            repos, user, conv.id, PlanAction(kind="chip", chip_id="time:now"), at.astimezone(JST))
+            repos, user, conv.id, PlanAction(kind="chip", chip_id="time:now"), at.astimezone(JST)
+        )
 
     payload, _ = asyncio.run(go())
     # 「今から」は10分単位に切り上げる（10:25 → 10:30。問いの文「今（10時30分ごろ）」と合わせる）
@@ -588,40 +637,78 @@ def test_need_time_asks_again_after_date_change():
     assert move(p, tomorrow).status == "need_time"  # 日付が変わったので、明日はまた聞く
 
 
-@pytest.mark.parametrize("text,expected", [
-    ("early October", None), ("early in October", None),
-    ("leave early on Oct 25", None), ("early", (540, None)),
-    ("this morning early", (540, None)),
-    ("before 4 pm", (None, 960)), ("before 16:00", (None, 960)),
-    ("before dark", (None, SUNSET)),
-    ("from 2 adults", None), ("by 2 people", None),
-    ("for 3 persons", None), ("in 2 hours", None),
-    ("2 pm to sunset", (840, SUNSET)),
-    ("from 2 pm to sunset", (840, SUNSET)),
-])
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("early October", None),
+        ("early in October", None),
+        ("leave early on Oct 25", None),
+        ("early", (540, None)),
+        ("this morning early", (540, None)),
+        ("before 4 pm", (None, 960)),
+        ("before 16:00", (None, 960)),
+        ("before dark", (None, SUNSET)),
+        ("from 2 adults", None),
+        ("by 2 people", None),
+        ("for 3 persons", None),
+        ("in 2 hours", None),
+        ("2 pm to sunset", (840, SUNSET)),
+        ("from 2 pm to sunset", (840, SUNSET)),
+    ],
+)
 def test_fix_round_1_time(text, expected):
     assert parse_time_text(text, sun_times(DAY)) == expected
 
 
-@pytest.mark.parametrize("unit", [
-    "people", "person", "persons", "adult", "adults", "kid", "kids",
-    "children", "hour", "hours", "day", "days", "minute", "minutes",
-    "night", "nights", "car", "cars",
-])
+@pytest.mark.parametrize(
+    "unit",
+    [
+        "people",
+        "person",
+        "persons",
+        "adult",
+        "adults",
+        "kid",
+        "kids",
+        "children",
+        "hour",
+        "hours",
+        "day",
+        "days",
+        "minute",
+        "minutes",
+        "night",
+        "nights",
+        "car",
+        "cars",
+    ],
+)
 def test_fix_round_1_counts(unit):
     assert parse_time_text(f"from 2 {unit}", sun_times(DAY)) is None
 
 
-@pytest.mark.parametrize("text,expected", [
-    ("from 2 o'clock", (840, None)), ("until 3 o'clock", (None, 900)),
-    ("Let's start in the early afternoon", (780, None)),
-    ("early afternoon", (780, None)), ("early evening", None), ("early night", None),
-    ("not too early please", None), ("no need to start early", None),
-    ("too early", None), ("not early", None), ("early", (540, None)),
-    ("We want to hike 1 to 2 hours", None), ("2 to 3 hours", None),
-    ("between 2 and 3 hours", None), ("we have 2 to 4 people", None),
-    ("at 14:00", (840, None)), ("by 14:00", (None, 840)),
-])
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("from 2 o'clock", (840, None)),
+        ("until 3 o'clock", (None, 900)),
+        ("Let's start in the early afternoon", (780, None)),
+        ("early afternoon", (780, None)),
+        ("early evening", None),
+        ("early night", None),
+        ("not too early please", None),
+        ("no need to start early", None),
+        ("too early", None),
+        ("not early", None),
+        ("early", (540, None)),
+        ("We want to hike 1 to 2 hours", None),
+        ("2 to 3 hours", None),
+        ("between 2 and 3 hours", None),
+        ("we have 2 to 4 people", None),
+        ("at 14:00", (840, None)),
+        ("by 14:00", (None, 840)),
+    ],
+)
 def test_final_review_english_time(text, expected):
     """誤った時刻を確定せず、目印を解釈する。"""
     assert parse_time_text(text, sun_times(DAY)) == expected

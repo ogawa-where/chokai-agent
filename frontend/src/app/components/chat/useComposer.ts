@@ -27,7 +27,15 @@ export function useComposer(questionKey: string) {
   }, [input]);
 
   return {
-    input, setInput, rejected, setRejected, inputRef, freeAnswer, setFreeAnswer, askMode, setAskMode,
+    input,
+    setInput,
+    rejected,
+    setRejected,
+    inputRef,
+    freeAnswer,
+    setFreeAnswer,
+    askMode,
+    setAskMode,
     inputChars: [...input].length,
     onChange(value: string) {
       setInput(value);

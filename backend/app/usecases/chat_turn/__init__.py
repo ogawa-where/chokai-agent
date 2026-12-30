@@ -44,6 +44,7 @@ LLM にはプランの説明を書かせない（入れなかった理由の言�
 文を残す。根拠の無い記述の文だけ落とす）で直し、それで本文が空になったときだけ LLM の短い書き直し1回
 （根拠のある数字・名前を残しているときだけ採る）を挟み、SSE `answer_replace` で差し替える。
 """
+
 from app.usecases.chat_turn.entry import stream_chat_turn
 from app.usecases.chat_turn.events import ERROR_GENERIC
 from app.usecases.chat_turn.llm_factory import build_llm

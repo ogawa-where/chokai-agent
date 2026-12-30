@@ -33,6 +33,7 @@
     e-Stat 政府統計の総合窓口「国勢調査 小地域境界データ」 https://www.e-stat.go.jp/gis/  （利用規約に従い出典を表示）
     国土地理院 標高タイル https://maps.gsi.go.jp/development/ichiran.html#dem （国土地理院コンテンツ利用規約。出典「国土地理院」）
 """
+
 from __future__ import annotations
 
 import argparse
@@ -64,8 +65,10 @@ OUT_PNG = ROOT / "docs" / "research" / "area_boundaries_preview.png"
 DEFAULT_CACHE = ROOT / "backend" / ".cache" / "area_boundaries"
 UA = "chokai-agent-research/1.0 (area_boundaries builder)"
 
-ESTAT_URL = ("https://www.e-stat.go.jp/gis/statmap-search/data?dlserveyId=A002005212020"
-             "&code={code}&coordSys=1&format=shape&downloadType=5&datum=2011")
+ESTAT_URL = (
+    "https://www.e-stat.go.jp/gis/statmap-search/data?dlserveyId=A002005212020"
+    "&code={code}&coordSys=1&format=shape&downloadType=5&datum=2011"
+)
 ESTAT_BLOCK_URL = ESTAT_URL.replace("A002005212020", "B002005212020")  # 基本単位区（町丁字より細かい）
 ESTAT_PAGE = "https://www.e-stat.go.jp/gis/statmap-search?page=1&type=2&aggregateUnitForBoundary=A&toukeiCode=00200521"
 ESTAT_LICENSE = "政府統計の総合窓口（e-Stat）利用規約（出典の記載が必要）"
@@ -92,29 +95,44 @@ YURIHONJO_BLOCKS = [
     (1940, 1950, "本荘市", None),  # 「本荘」「大門」（後から追加された大字）
 ]
 # 旧市町 → エリア id。None は 8 区分の外（鳥海山から遠い旧岩城町・旧東由利町・旧大内町）。
-YURIHONJO_AREA = {"本荘市": "honjo_yurihara", "西目町": "honjo_yurihara", "由利町": "honjo_yurihara",
-                  "矢島町": "yashima_haraigawa", "鳥海町": "yashima_haraigawa",
-                  "岩城町": None, "東由利町": None, "大内町": None}
+YURIHONJO_AREA = {
+    "本荘市": "honjo_yurihara",
+    "西目町": "honjo_yurihara",
+    "由利町": "honjo_yurihara",
+    "矢島町": "yashima_haraigawa",
+    "鳥海町": "yashima_haraigawa",
+    "岩城町": None,
+    "東由利町": None,
+    "大内町": None,
+}
 # 酒田市の町丁字コード区間（2005 年合併: 酒田市・八幡町・松山町・平田町の順）。既定（--sakata hachiman）はこの区間だけ
 SAKATA_HACHIMAN_BLOCK = (1480, 1770)  # 市条〜下黒川（湯ノ台・草津・升田を含む旧八幡町）
 # 地点の所属に合わせた例外（旧市町の規則から外す）
-NISHIZAWA_TO_YASHIMA = ("05210", "西沢", "西沢字南由利原")  # 旧由利町 大字西沢のうち基本単位区「南由利原」→ 矢島・祓川・百宅
+NISHIZAWA_TO_YASHIMA = (
+    "05210",
+    "西沢",
+    "西沢字南由利原",
+)  # 旧由利町 大字西沢のうち基本単位区「南由利原」→ 矢島・祓川・百宅
 MIN_HOLE_KM2 = 0.05  # これより小さい穴は町丁字の継ぎ目のすき間とみなして埋める
-BABA_SPLIT = ("05214", "馬場", 39.20)            # 旧仁賀保町 大字馬場の北緯 39.20 度以南（中島台・獅子ヶ鼻湿原）→ 象潟・中島台
+BABA_SPLIT = ("05214", "馬場", 39.20)  # 旧仁賀保町 大字馬場の北緯 39.20 度以南（中島台・獅子ヶ鼻湿原）→ 象潟・中島台
 
 SUMMIT = (140.048723, 39.099412)  # 新山（lon, lat）
-MOUNTAIN_M = 1000.0   # zone=mountain（5合目以上）の目安
-SUMMIT_M = 1600.0     # zone=summit（御浜以上）の目安
+MOUNTAIN_M = 1000.0  # zone=mountain（5合目以上）の目安
+SUMMIT_M = 1600.0  # zone=summit（御浜以上）の目安
 YUNODAI_SECTOR = (160.0, 230.0)  # 遊佐町内で「湯ノ台口側」とみなす、山頂からの方位（度、北=0 時計回り）
 DEM_Z = 13
 DEM_BBOX = (139.88, 38.96, 140.22, 39.24)  # lon0, lat0, lon1, lat1（鳥海山の 1,000 m 以上を余裕で含む）
 SIMPLIFY_DEG = 0.0004  # 約 40 m
 
 AREA_EN = {
-    "kisakata_nakajimadai": "Kisakata & Nakajimadai", "nikaho_north": "Nikaho & Konoura",
-    "honjo_yurihara": "Honjo, Nishime & Yurihara", "hokodate_blueline": "Hokodate & Blue Line (mountain)",
-    "yashima_haraigawa": "Yashima, Haraigawa & Momoyake", "yuza": "Yuza (Fukura & Maruike-sama)",
-    "sakata_yunodai": "Sakata & Yunodai", "tobishima": "Tobishima",
+    "kisakata_nakajimadai": "Kisakata & Nakajimadai",
+    "nikaho_north": "Nikaho & Konoura",
+    "honjo_yurihara": "Honjo, Nishime & Yurihara",
+    "hokodate_blueline": "Hokodate & Blue Line (mountain)",
+    "yashima_haraigawa": "Yashima, Haraigawa & Momoyake",
+    "yuza": "Yuza (Fukura & Maruike-sama)",
+    "sakata_yunodai": "Sakata & Yunodai",
+    "tobishima": "Tobishima",
 }
 AREA_METHOD = {
     "kisakata_nakajimadai": "にかほ市の町丁字のうち名前が「象潟町」で始まるもの（旧象潟町）に、大字馬場の北緯 39.20 度以南（中島台・獅子ヶ鼻湿原。直線で切る近似）を加え、山上（1,000 m 以上）を除いた",
@@ -142,15 +160,20 @@ def http_get(url: str, dest: Path, binary: bool, session: requests.Session, slee
     return r.text
 
 
-def load_estat(code: str, cache: Path, session: requests.Session, blocks: bool = False
-               ) -> list[tuple[str, int, Polygon | MultiPolygon]]:
+def load_estat(
+    code: str, cache: Path, session: requests.Session, blocks: bool = False
+) -> list[tuple[str, int, Polygon | MultiPolygon]]:
     """(町丁字名, KIHON1 の整数, geometry) のリスト。zip はキャッシュから読む。blocks=True で基本単位区。"""
     zpath = cache / "estat" / (f"b{code}.zip" if blocks else f"{code}.zip")
     raw = http_get((ESTAT_BLOCK_URL if blocks else ESTAT_URL).format(code=code), zpath, True, session, sleep=1.0)
     zf = zipfile.ZipFile(io.BytesIO(raw))
     names = {Path(n).suffix.lower(): n for n in zf.namelist()}
-    reader = shapefile.Reader(shp=io.BytesIO(zf.read(names[".shp"])), shx=io.BytesIO(zf.read(names[".shx"])),
-                              dbf=io.BytesIO(zf.read(names[".dbf"])), encoding="cp932")
+    reader = shapefile.Reader(
+        shp=io.BytesIO(zf.read(names[".shp"])),
+        shx=io.BytesIO(zf.read(names[".shx"])),
+        dbf=io.BytesIO(zf.read(names[".dbf"])),
+        encoding="cp932",
+    )
     out = []
     for sr in reader.shapeRecords():
         geom = shape(sr.shape.__geo_interface__)
@@ -169,7 +192,9 @@ def former_town_areas(cache: Path, session: requests.Session, sakata: str, inclu
         print(f"  e-Stat {code} {muni}: {len(recs)} 町丁字")
         for name, kihon, geom in recs:
             if (code, name) == NISHIZAWA_TO_YASHIMA[:2]:
-                blocks = [g for n, _, g in load_estat(code, cache, session, blocks=True) if n == NISHIZAWA_TO_YASHIMA[2]]
+                blocks = [
+                    g for n, _, g in load_estat(code, cache, session, blocks=True) if n == NISHIZAWA_TO_YASHIMA[2]
+                ]
                 if len(blocks) != 1:
                     raise SystemExit(f"基本単位区 {NISHIZAWA_TO_YASHIMA[2]} が {len(blocks)} 件")
                 parts["yashima_haraigawa"].append(geom.intersection(blocks[0]))
@@ -214,7 +239,7 @@ def former_town_areas(cache: Path, session: requests.Session, sakata: str, inclu
 
 
 def tile_xy(lon: float, lat: float, z: int) -> tuple[int, int]:
-    n = 2 ** z
+    n = 2**z
     x = int((lon + 180.0) / 360.0 * n)
     la = math.radians(lat)
     y = int((1.0 - math.log(math.tan(la) + 1.0 / math.cos(la)) / math.pi) / 2.0 * n)
@@ -240,11 +265,15 @@ def load_dem(cache: Path, session: requests.Session):
             if not text.strip():
                 continue
             rows = [[float(v) if v != "e" else np.nan for v in line.split(",")] for line in text.strip().split("\n")]
-            grid[j * 256:(j + 1) * 256, i * 256:(i + 1) * 256] = np.array(rows)
-    n = 2 ** DEM_Z
+            grid[j * 256 : (j + 1) * 256, i * 256 : (i + 1) * 256] = np.array(rows)
+    n = 2**DEM_Z
     lons = np.array([(x0 + (k + 0.5) / 256) / n * 360.0 - 180.0 for k in range(grid.shape[1])])
-    lats = np.array([math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * (y0 + (k + 0.5) / 256) / n))))
-                     for k in range(grid.shape[0])])
+    lats = np.array(
+        [
+            math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * (y0 + (k + 0.5) / 256) / n))))
+            for k in range(grid.shape[0])
+        ]
+    )
     print(f"  DEM: {len(xs) * len(ys)} タイル, {grid.shape[1]}x{grid.shape[0]} px")
     # contourpy は y 昇順が扱いやすいので上下を反転
     return lons, lats[::-1], grid[::-1, :]
@@ -252,12 +281,13 @@ def load_dem(cache: Path, session: requests.Session):
 
 def contour_polygon(lons, lats, grid, level: float) -> Polygon:
     """level 以上の領域のうち、山頂を含むポリゴン（穴は埋める）。"""
-    cg = contourpy.contour_generator(x=lons, y=lats, z=np.ma.masked_invalid(grid),
-                                     fill_type=contourpy.FillType.OuterOffset)
+    cg = contourpy.contour_generator(
+        x=lons, y=lats, z=np.ma.masked_invalid(grid), fill_type=contourpy.FillType.OuterOffset
+    )
     pts_list, off_list = cg.filled(level, 1e6)
     summit = Point(SUMMIT)
     for pts, offs in zip(pts_list, off_list):
-        outer = Polygon(pts[offs[0]:offs[1]])
+        outer = Polygon(pts[offs[0] : offs[1]])
         if outer.contains(summit):
             return outer  # 外周だけ（穴は埋める）
     raise SystemExit(f"{level} m の等高線ポリゴンに山頂が含まれない")
@@ -269,8 +299,12 @@ def sector_polygon(center: tuple[float, float], bearings: tuple[float, float], r
     b0, b1 = bearings
     for b in np.linspace(b0, b1, 141):
         rad = math.radians(b)
-        pts.append((lon0 + radius_km * math.sin(rad) / (111.32 * math.cos(math.radians(lat0))),
-                    lat0 + radius_km * math.cos(rad) / 110.57))
+        pts.append(
+            (
+                lon0 + radius_km * math.sin(rad) / (111.32 * math.cos(math.radians(lat0))),
+                lat0 + radius_km * math.cos(rad) / 110.57,
+            )
+        )
     return Polygon(pts)
 
 
@@ -314,7 +348,7 @@ def check(areas: dict, sites: list[dict]) -> list[str]:
             problems.append(f"{s['id']} {s['name_ja']} は {s['area']} の外（入っているのは {inside or 'なし'}）")
     keys = list(areas)
     for i, a in enumerate(keys):
-        for b in keys[i + 1:]:
+        for b in keys[i + 1 :]:
             ov = areas[a].intersection(areas[b]).area
             if ov > 1e-10:
                 problems.append(f"{a} と {b} が重なる（{ov * 111.32 * 110.57:.4f} km2）")
@@ -326,6 +360,7 @@ def check(areas: dict, sites: list[dict]) -> list[str]:
 
 def render(areas: dict, area_names: dict, sites: list[dict], png: Path) -> None:
     import matplotlib
+
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     from matplotlib import font_manager
@@ -336,9 +371,16 @@ def render(areas: dict, area_names: dict, sites: list[dict], png: Path) -> None:
         if any(f.name == cand for f in font_manager.fontManager.ttflist):
             plt.rcParams["font.family"] = cand
             break
-    colors = {"kisakata_nakajimadai": "#4e9a9b", "nikaho_north": "#7fb069", "honjo_yurihara": "#c9b458",
-              "hokodate_blueline": "#8c6bb1", "yashima_haraigawa": "#d98c5f", "yuza": "#5b8fd9",
-              "sakata_yunodai": "#d9657a", "tobishima": "#3a7d7e"}
+    colors = {
+        "kisakata_nakajimadai": "#4e9a9b",
+        "nikaho_north": "#7fb069",
+        "honjo_yurihara": "#c9b458",
+        "hokodate_blueline": "#8c6bb1",
+        "yashima_haraigawa": "#d98c5f",
+        "yuza": "#5b8fd9",
+        "sakata_yunodai": "#d9657a",
+        "tobishima": "#3a7d7e",
+    }
     fig, ax = plt.subplots(figsize=(11, 12))
     for k, g in areas.items():
         polys = g.geoms if hasattr(g, "geoms") else [g]
@@ -350,8 +392,16 @@ def render(areas: dict, area_names: dict, sites: list[dict], png: Path) -> None:
                 codes.extend([MPath.MOVETO] + [MPath.LINETO] * (len(xy) - 2) + [MPath.CLOSEPOLY])
             ax.add_patch(PathPatch(MPath(verts, codes), facecolor=colors[k], edgecolor="white", lw=0.8, alpha=0.55))
         c = g.representative_point()
-        ax.annotate(area_names[k], (c.x, c.y), ha="center", va="center", fontsize=10, fontweight="bold",
-                    color="#222", bbox=dict(boxstyle="round,pad=0.25", fc="white", ec="none", alpha=0.75))
+        ax.annotate(
+            area_names[k],
+            (c.x, c.y),
+            ha="center",
+            va="center",
+            fontsize=10,
+            fontweight="bold",
+            color="#222",
+            bbox=dict(boxstyle="round,pad=0.25", fc="white", ec="none", alpha=0.75),
+        )
     for s in sites:
         ax.plot(s["point"]["lon"], s["point"]["lat"], "o", ms=5, mfc=colors[s["area"]], mec="black", mew=0.6)
     ax.plot(*SUMMIT, "^", ms=9, mfc="white", mec="black")
@@ -370,10 +420,17 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--cache-dir", type=Path, default=DEFAULT_CACHE)
     ap.add_argument("--no-png", action="store_true")
-    ap.add_argument("--sakata", choices=["mainland", "hachiman"], default="hachiman",
-                    help="酒田・湯ノ台の範囲: hachiman=旧八幡町だけ（既定） / mainland=酒田市本土すべて")
-    ap.add_argument("--include-outer-yurihonjo", action="store_true",
-                    help="旧岩城町・旧東由利町・旧大内町も本荘・西目・由利原に含める（既定は 8 区分の外）")
+    ap.add_argument(
+        "--sakata",
+        choices=["mainland", "hachiman"],
+        default="hachiman",
+        help="酒田・湯ノ台の範囲: hachiman=旧八幡町だけ（既定） / mainland=酒田市本土すべて",
+    )
+    ap.add_argument(
+        "--include-outer-yurihonjo",
+        action="store_true",
+        help="旧岩城町・旧東由利町・旧大内町も本荘・西目・由利原に含める（既定は 8 区分の外）",
+    )
     args = ap.parse_args()
     cache: Path = args.cache_dir
     cache.mkdir(parents=True, exist_ok=True)
@@ -395,16 +452,20 @@ def main() -> int:
     m1600 = contour_polygon(lons, lats, grid, SUMMIT_M)
     band = m1000.difference(m1600)
     yunodai_sector = sector_polygon(SUMMIT, YUNODAI_SECTOR)
-    hokodate = unary_union([
-        m1600,
-        band.intersection(admin["kisakata_nakajimadai"]),
-        band.intersection(admin["nikaho_north"]),
-        band.intersection(admin["yuza"]).difference(yunodai_sector),
-    ])
+    hokodate = unary_union(
+        [
+            m1600,
+            band.intersection(admin["kisakata_nakajimadai"]),
+            band.intersection(admin["nikaho_north"]),
+            band.intersection(admin["yuza"]).difference(yunodai_sector),
+        ]
+    )
     yunodai_upper = band.intersection(admin["yuza"]).intersection(yunodai_sector)
     km2 = 111.32 * 110.57 * math.cos(math.radians(39.1))
-    print(f"  1,000 m 以上 {m1000.area * km2:.1f} km2 / 1,600 m 以上 {m1600.area * km2:.1f} km2 / "
-          f"山上エリア {hokodate.area * km2:.1f} km2 / 遊佐町側の湯ノ台口中腹 {yunodai_upper.area * km2:.1f} km2")
+    print(
+        f"  1,000 m 以上 {m1000.area * km2:.1f} km2 / 1,600 m 以上 {m1600.area * km2:.1f} km2 / "
+        f"山上エリア {hokodate.area * km2:.1f} km2 / 遊佐町側の湯ノ台口中腹 {yunodai_upper.area * km2:.1f} km2"
+    )
 
     print("3. 組み立て")
     areas = {k: g.difference(hokodate) for k, g in admin.items()}
@@ -422,8 +483,10 @@ def main() -> int:
     for k in areas:
         if not areas[k].is_valid:
             areas[k] = areas[k].buffer(0)
-        print(f"  {k:22s} {areas[k].area * km2:8.1f} km2  (簡略化前比 {areas[k].area / before[k] * 100:6.2f} %)"
-              f"  頂点 {sum(len(p.exterior.coords) + sum(len(i.coords) for i in p.interiors) for p in (areas[k].geoms if hasattr(areas[k], 'geoms') else [areas[k]]))}")
+        print(
+            f"  {k:22s} {areas[k].area * km2:8.1f} km2  (簡略化前比 {areas[k].area / before[k] * 100:6.2f} %)"
+            f"  頂点 {sum(len(p.exterior.coords) + sum(len(i.coords) for i in p.interiors) for p in (areas[k].geoms if hasattr(areas[k], 'geoms') else [areas[k]]))}"
+        )
 
     print("4. 検査")
     problems = check(areas, sites)
@@ -432,26 +495,32 @@ def main() -> int:
 
     counts = {k: sum(1 for s in sites if s["area"] == k) for k in areas}
     if args.sakata == "mainland":
-        AREA_METHOD["sakata_yunodai"] = ("酒田市の町丁字のうち飛島以外（本土。旧酒田市・旧八幡町・旧松山町・旧平田町）を結合し、1,600 m 以上の山頂部を除いた。"
-                                         "遊佐町側の湯ノ台口中腹（1,000〜1,600 m、山頂から方位 160〜230 度）を加えた")
+        AREA_METHOD["sakata_yunodai"] = (
+            "酒田市の町丁字のうち飛島以外（本土。旧酒田市・旧八幡町・旧松山町・旧平田町）を結合し、1,600 m 以上の山頂部を除いた。"
+            "遊佐町側の湯ノ台口中腹（1,000〜1,600 m、山頂から方位 160〜230 度）を加えた"
+        )
     features = []
     for a in geo["areas"]:
         k = a["id"]
         src = GSI_SOURCE if k == "hokodate_blueline" else ESTAT_SOURCE
         if k == "hokodate_blueline":
             src = f"{GSI_SOURCE}＋{ESTAT_SOURCE}"
-        features.append({
-            "type": "Feature",
-            "properties": {
-                "id": k, "name_ja": a["name_ja"], "name_en": AREA_EN[k],
-                "source": src,
-                "source_url": GSI_PAGE if k == "hokodate_blueline" else ESTAT_PAGE,
-                "license": f"{GSI_LICENSE}／{ESTAT_LICENSE}" if k == "hokodate_blueline" else ESTAT_LICENSE,
-                "method": AREA_METHOD[k],
-                "site_count": counts[k],
-            },
-            "geometry": mapping(areas[k]),
-        })
+        features.append(
+            {
+                "type": "Feature",
+                "properties": {
+                    "id": k,
+                    "name_ja": a["name_ja"],
+                    "name_en": AREA_EN[k],
+                    "source": src,
+                    "source_url": GSI_PAGE if k == "hokodate_blueline" else ESTAT_PAGE,
+                    "license": f"{GSI_LICENSE}／{ESTAT_LICENSE}" if k == "hokodate_blueline" else ESTAT_LICENSE,
+                    "method": AREA_METHOD[k],
+                    "site_count": counts[k],
+                },
+                "geometry": mapping(areas[k]),
+            }
+        )
     fc = {
         "type": "FeatureCollection",
         "name": "chokai_planning_areas",
@@ -460,10 +529,18 @@ def main() -> int:
         "generator": "chokai_knowledge/tools/build_area_boundaries.py",
         "description": "鳥海国定公園の計画エリア 8 区分の境界。行政界（旧市町）と鳥海山の標高（1,000 m／1,600 m）から作成。山上以外の 1,000 m 以上は登山口の側（矢島口・湯ノ台口）のエリアに残す。",
         "sources": [
-            {"name": ESTAT_SOURCE, "url": ESTAT_PAGE, "license": ESTAT_LICENSE,
-             "note": "町丁・字等 境界データ（世界測地系緯度経度・Shapefile）。にかほ市 05214・由利本荘市 05210・遊佐町 06461・酒田市 06204。由利本荘市は基本単位区データも 1 区画（西沢字南由利原）に使用"},
-            {"name": GSI_SOURCE, "url": GSI_PAGE, "license": GSI_LICENSE,
-             "note": "1,000 m と 1,600 m の等高線ポリゴン（山頂を含む最大のもの）"},
+            {
+                "name": ESTAT_SOURCE,
+                "url": ESTAT_PAGE,
+                "license": ESTAT_LICENSE,
+                "note": "町丁・字等 境界データ（世界測地系緯度経度・Shapefile）。にかほ市 05214・由利本荘市 05210・遊佐町 06461・酒田市 06204。由利本荘市は基本単位区データも 1 区画（西沢字南由利原）に使用",
+            },
+            {
+                "name": GSI_SOURCE,
+                "url": GSI_PAGE,
+                "license": GSI_LICENSE,
+                "note": "1,000 m と 1,600 m の等高線ポリゴン（山頂を含む最大のもの）",
+            },
         ],
         "features": features,
     }

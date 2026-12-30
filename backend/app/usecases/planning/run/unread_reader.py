@@ -1,4 +1,5 @@
 """節が既存の読み取りに使われるかを調べる環境（read/unread.py の節を、apply・read の読み取りに当てる）。"""
+
 from __future__ import annotations
 
 import copy
@@ -15,11 +16,16 @@ from app.usecases.planning.core.dates import (
 from app.usecases.planning.read.unread import _REQUEST, _norm
 
 # 人数の言い方（「4人です」「大人5人」「3 adults」）。人数は LLM の引数と、聞き取りの途中の規則が読む
-_PARTY_COUNT = re.compile(r'(?:\d+|[一二三四五六七八九十])\s*(?:人|名|にん)|大人\s*\d+|\b\d+\s*(?:people|adults?|persons?)\b', re.I)
+_PARTY_COUNT = re.compile(
+    r"(?:\d+|[一二三四五六七八九十])\s*(?:人|名|にん)|大人\s*\d+|\b\d+\s*(?:people|adults?|persons?)\b", re.I
+)
 
 
 # 雨でも外を歩く、という言い方（雨の日の前提・屋外の体験の読み取りが受ける。「雨でもいいよ、外歩きたい」）
-_OUTDOOR = re.compile(r'外(?:を|も)?歩|屋外(?:で|を|も)?(?:いい|大丈夫|歩|が)|外(?:で|でも)(?:いい|大丈夫)|\b(?:walk(?:ing)? outside|outdoors? is fine)\b', re.I)
+_OUTDOOR = re.compile(
+    r"外(?:を|も)?歩|屋外(?:で|を|も)?(?:いい|大丈夫|歩|が)|外(?:で|でも)(?:いい|大丈夫)|\b(?:walk(?:ing)? outside|outdoors? is fine)\b",
+    re.I,
+)
 
 
 class Reader:
@@ -57,20 +63,36 @@ class Reader:
         # 読まれたかは直しの読み取りと、結果の差（run/unread_check.py）で見る
         named = self.shown is not None
         checks = [
-            lambda: phrase_matches(c), lambda: read_conditions(c, today),
-            lambda: find_date_phrases(c, today), lambda: ambiguous_date_choices(c, today), lambda: find_period(c, today),
+            lambda: phrase_matches(c),
+            lambda: read_conditions(c, today),
+            lambda: find_date_phrases(c, today),
+            lambda: ambiguous_date_choices(c, today),
+            lambda: find_period(c, today),
             lambda: parse_time_text(folded, sun_times(today)),
-            lambda: stated_origin(c, data, lang), lambda: explicit_origin(c, data, lang),
-            lambda: safety_mentions(folded), lambda: car_mention(folded), lambda: companion_statement(c),
-            lambda: roster_total(c), lambda: _PARTY_COUNT.search(folded), lambda: friends_count(c), lambda: named_effort(folded), lambda: lunch_request(c), lambda: parse_stay(c, lang),
-            lambda: resolve_place(c, data, lang), lambda: _OUTDOOR.search(folded),
+            lambda: stated_origin(c, data, lang),
+            lambda: explicit_origin(c, data, lang),
+            lambda: safety_mentions(folded),
+            lambda: car_mention(folded),
+            lambda: companion_statement(c),
+            lambda: roster_total(c),
+            lambda: _PARTY_COUNT.search(folded),
+            lambda: friends_count(c),
+            lambda: named_effort(folded),
+            lambda: lunch_request(c),
+            lambda: parse_stay(c, lang),
+            lambda: resolve_place(c, data, lang),
+            lambda: _OUTDOOR.search(folded),
             lambda: mentioned_activities(c, data) if (not self.shown and _REQUEST.search(c)) else None,
         ]
         if not named:
             checks += [
-                lambda: explicit_interest_mentions(c, lang), lambda: wish_interest_mentions(c, lang),
-                lambda: any(value_mentions(c, lang)), lambda: topic(c),
-                lambda: day_shape_actions(c, data, None, None), lambda: area_mentions(c, data), lambda: remarks(c),
+                lambda: explicit_interest_mentions(c, lang),
+                lambda: wish_interest_mentions(c, lang),
+                lambda: any(value_mentions(c, lang)),
+                lambda: topic(c),
+                lambda: day_shape_actions(c, data, None, None),
+                lambda: area_mentions(c, data),
+                lambda: remarks(c),
             ]
         for check in checks:
             try:
@@ -85,6 +107,7 @@ class Reader:
         if self.shown is None or self.turn is None:
             return []
         from app.usecases.planning.read.edit_request import ops_from_text
+
         probe = copy.copy(self.turn)
         probe.payloads = []
         probe.plan_payload = self.shown
@@ -99,6 +122,7 @@ class Reader:
         if self.shown is None or self.turn is None:
             return False
         from app.usecases.planning.read.edit_request import _lunch_phrase_ops, ops_from_text
+
         probe = copy.copy(self.turn)
         probe.payloads = []
         probe.plan_payload = self.shown

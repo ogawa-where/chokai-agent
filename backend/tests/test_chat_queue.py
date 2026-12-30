@@ -1,4 +1,5 @@
 """FIFO、待機通知、期限、切断、プールに合わせた枠"""
+
 import asyncio
 
 import pytest
@@ -56,6 +57,7 @@ async def test_timeout_default_and_cleanup():
 @pytest.mark.asyncio
 async def test_queue_events_update_and_close(monkeypatch):
     from app.routers import chat
+
     limiter = ChatLimiter(1)
     first = await limiter.acquire(1)
     second = limiter.reserve(2)
@@ -72,17 +74,22 @@ async def test_queue_events_update_and_close(monkeypatch):
 def test_pool_capacity(monkeypatch):
     from app.usecases import llm_profile
     from app.usecases.llm_pool import pool
-    monkeypatch.setattr(llm_profile.state, 'active', 'detailed', raising=False)
-    monkeypatch.setattr('app.usecases.llm_pool.active_profile', lambda s: ('detailed', s.vllm_base_url, s.vllm_model))
-    monkeypatch.setattr(pool, 'healthy', {})
-    settings = Settings(chat_max_concurrent=None, vllm_base_url='http://mafu/v1', vllm_extra_base_urls='http://qilin/v1')
+
+    monkeypatch.setattr(llm_profile.state, "active", "detailed", raising=False)
+    monkeypatch.setattr("app.usecases.llm_pool.active_profile", lambda s: ("detailed", s.vllm_base_url, s.vllm_model))
+    monkeypatch.setattr(pool, "healthy", {})
+    settings = Settings(
+        chat_max_concurrent=None, vllm_base_url="http://mafu/v1", vllm_extra_base_urls="http://qilin/v1"
+    )
     assert chat_capacity(settings) == 8
-    pool.healthy['http://qilin/v1'] = False
+    pool.healthy["http://qilin/v1"] = False
     assert chat_capacity(settings) == 4
     pool.healthy.clear()
-    monkeypatch.setattr('app.usecases.llm_pool.active_profile', lambda s: ('fast', s.vllm_fast_base_url, s.vllm_fast_model))
+    monkeypatch.setattr(
+        "app.usecases.llm_pool.active_profile", lambda s: ("fast", s.vllm_fast_base_url, s.vllm_fast_model)
+    )
     assert chat_capacity(settings) == 4
-    assert chat_capacity(settings.model_copy(update={'chat_max_concurrent': 6})) == 6
+    assert chat_capacity(settings.model_copy(update={"chat_max_concurrent": 6})) == 6
 
 
 @pytest.mark.asyncio
@@ -92,25 +99,30 @@ async def test_plan_admits_only_at_llm_boundary(monkeypatch):
     from app.routers import plan
     from app.schemas.plan import PlanRequest
     from app.usecases.chat_limit import llm_slot
+
     limiter = ChatLimiter(1)
     first = await limiter.acquire(1)
-    monkeypatch.setattr(plan, 'configured_limiter', lambda s: limiter)
+    monkeypatch.setattr(plan, "configured_limiter", lambda s: limiter)
     user = SimpleNamespace(id=2)
     request = SimpleNamespace(headers={})  # Accept が無い要求（JSON の応答）
-    payload = PlanRequest(conversation_id=1, action={'kind': 'recompute'})
+    payload = PlanRequest(conversation_id=1, action={"kind": "recompute"})
+
     async def without_llm(*args):
-        return 'ok'
-    monkeypatch.setattr(plan, '_post_plan', without_llm)
-    assert await plan.post_plan(payload, None, user, request) == 'ok'
+        return "ok"
+
+    monkeypatch.setattr(plan, "_post_plan", without_llm)
+    assert await plan.post_plan(payload, None, user, request) == "ok"
+
     async def with_llm(*args):
         async with llm_slot():
-            return 'llm'
-    monkeypatch.setattr(plan, '_post_plan', with_llm)
+            return "llm"
+
+    monkeypatch.setattr(plan, "_post_plan", with_llm)
     task = asyncio.create_task(plan.post_plan(payload, None, user, request))
     await asyncio.sleep(0.01)
     assert not task.done() and len(limiter.waiters) == 1
     first.release()
-    assert await task == 'llm'
+    assert await task == "llm"
     assert not limiter.users
 
 
@@ -120,23 +132,26 @@ async def test_plan_sse_queue_and_disconnect(monkeypatch):
 
     from app.routers import plan
     from app.usecases.chat_limit import llm_slot
+
     limiter = ChatLimiter(1)
     first = await limiter.acquire(1)
-    monkeypatch.setattr(plan, 'configured_limiter', lambda s: limiter)
+    monkeypatch.setattr(plan, "configured_limiter", lambda s: limiter)
+
     async def operation(*args):
         async with llm_slot():
-            return SimpleNamespace(model_dump=lambda **kw: {'plan': {}})
-    monkeypatch.setattr(plan, '_post_plan', operation)
+            return SimpleNamespace(model_dump=lambda **kw: {"plan": {}})
+
+    monkeypatch.setattr(plan, "_post_plan", operation)
     stream = plan._plan_stream(None, None, SimpleNamespace(id=2))
     assert '"position": 1' in await anext(stream)
     await stream.aclose()
     assert limiter.users == {1} and not limiter.waiters
     stream = plan._plan_stream(None, None, SimpleNamespace(id=2))
-    assert 'event: queue' in await anext(stream)
+    assert "event: queue" in await anext(stream)
     first.release()
     frames = [frame async for frame in stream]
     assert '"position": null' in frames[0]
-    assert 'event: result' in frames[1]
+    assert "event: result" in frames[1]
     assert not limiter.users
 
 
@@ -145,20 +160,23 @@ async def test_chat_queue_handoff(monkeypatch):
     from types import SimpleNamespace
 
     from app.routers import chat
+
     limiter = ChatLimiter(1)
     first = await limiter.acquire(1)
     waiting = limiter.reserve(2)
     called = []
+
     async def generate(*args, **kwargs):
         called.append(True)
-        yield 'generated'
-    monkeypatch.setattr(chat, '_sse_stream', generate)
-    stream = chat._queued_stream(waiting, None, None, None, SimpleNamespace(ask_only=False, message='q'))
-    assert 'event: queue' in await anext(stream)
+        yield "generated"
+
+    monkeypatch.setattr(chat, "_sse_stream", generate)
+    stream = chat._queued_stream(waiting, None, None, None, SimpleNamespace(ask_only=False, message="q"))
+    assert "event: queue" in await anext(stream)
     assert not called
     first.release()
     assert '"position": null' in await anext(stream)
-    assert await anext(stream) == 'generated'
+    assert await anext(stream) == "generated"
     await stream.aclose()
     assert not limiter.users
 

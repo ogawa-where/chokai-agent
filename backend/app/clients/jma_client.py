@@ -10,6 +10,7 @@
 
 依存規則: LLM・LangChain を知らない。参照するのは schemas と core.settings のみ。
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -70,28 +71,124 @@ _USER_AGENT = "chokai-agent/0.1 (+https://github.com/; JMA open data client)"
 # 表記は日本語の文に合わせ「晴」→「晴れ」「曇」→「くもり」。表にないコードだけ百の位で丸める
 
 _WEATHER_TEXT = {
-    "100": "晴れ", "101": "晴れ時々くもり", "102": "晴れ一時雨", "103": "晴れ時々雨", "104": "晴れ一時雪", "105": "晴れ時々雪",
-    "106": "晴れ一時雨か雪", "107": "晴れ時々雨か雪", "108": "晴れ一時雨か雷雨", "110": "晴れ後時々くもり", "111": "晴れ後くもり",
-    "112": "晴れ後一時雨", "113": "晴れ後時々雨", "114": "晴れ後雨", "115": "晴れ後一時雪", "116": "晴れ後時々雪", "117": "晴れ後雪",
-    "118": "晴れ後雨か雪", "119": "晴れ後雨か雷雨", "120": "晴れ朝夕一時雨", "121": "晴れ朝の内一時雨", "122": "晴れ夕方一時雨",
-    "123": "晴れ山沿い雷雨", "124": "晴れ山沿い雪", "125": "晴れ午後は雷雨", "126": "晴れ昼頃から雨", "127": "晴れ夕方から雨", "128": "晴れ夜は雨",
-    "130": "朝の内霧後晴れ", "131": "晴れ明け方霧", "132": "晴れ朝夕くもり", "140": "晴れ時々雨で雷を伴う", "160": "晴れ一時雪か雨",
-    "170": "晴れ時々雪か雨", "181": "晴れ後雪か雨",
-    "200": "くもり", "201": "くもり時々晴れ", "202": "くもり一時雨", "203": "くもり時々雨", "204": "くもり一時雪", "205": "くもり時々雪",
-    "206": "くもり一時雨か雪", "207": "くもり時々雨か雪", "208": "くもり一時雨か雷雨", "209": "霧", "210": "くもり後時々晴れ",
-    "211": "くもり後晴れ", "212": "くもり後一時雨", "213": "くもり後時々雨", "214": "くもり後雨", "215": "くもり後一時雪", "216": "くもり後時々雪",
-    "217": "くもり後雪", "218": "くもり後雨か雪", "219": "くもり後雨か雷雨", "220": "くもり朝夕一時雨", "221": "くもり朝の内一時雨",
-    "222": "くもり夕方一時雨", "223": "くもり日中時々晴れ", "224": "くもり昼頃から雨", "225": "くもり夕方から雨", "226": "くもり夜は雨",
-    "228": "くもり昼頃から雪", "229": "くもり夕方から雪", "230": "くもり夜は雪", "231": "くもり海上海岸は霧か霧雨", "240": "くもり時々雨で雷を伴う",
-    "250": "くもり時々雪で雷を伴う", "260": "くもり一時雪か雨", "270": "くもり時々雪か雨", "281": "くもり後雪か雨",
-    "300": "雨", "301": "雨時々晴れ", "302": "雨時々止む", "303": "雨時々雪", "304": "雨か雪", "306": "大雨", "308": "雨で暴風を伴う",
-    "309": "雨一時雪", "311": "雨後晴れ", "313": "雨後くもり", "314": "雨後時々雪", "315": "雨後雪", "316": "雨か雪後晴れ",
-    "317": "雨か雪後くもり", "320": "朝の内雨後晴れ", "321": "朝の内雨後くもり", "322": "雨朝晩一時雪", "323": "雨昼頃から晴れ",
-    "324": "雨夕方から晴れ", "325": "雨夜は晴れ", "326": "雨夕方から雪", "327": "雨夜は雪", "328": "雨一時強く降る", "329": "雨一時みぞれ",
-    "340": "雪か雨", "350": "雨で雷を伴う", "361": "雪か雨後晴れ", "371": "雪か雨後くもり",
-    "400": "雪", "401": "雪時々晴れ", "402": "雪時々止む", "403": "雪時々雨", "405": "大雪", "406": "風雪強い", "407": "暴風雪",
-    "409": "雪一時雨", "411": "雪後晴れ", "413": "雪後くもり", "414": "雪後雨", "420": "朝の内雪後晴れ", "421": "朝の内雪後くもり",
-    "422": "雪昼頃から雨", "423": "雪夕方から雨", "425": "雪一時強く降る", "426": "雪後みぞれ", "427": "雪一時みぞれ", "450": "雪で雷を伴う",
+    "100": "晴れ",
+    "101": "晴れ時々くもり",
+    "102": "晴れ一時雨",
+    "103": "晴れ時々雨",
+    "104": "晴れ一時雪",
+    "105": "晴れ時々雪",
+    "106": "晴れ一時雨か雪",
+    "107": "晴れ時々雨か雪",
+    "108": "晴れ一時雨か雷雨",
+    "110": "晴れ後時々くもり",
+    "111": "晴れ後くもり",
+    "112": "晴れ後一時雨",
+    "113": "晴れ後時々雨",
+    "114": "晴れ後雨",
+    "115": "晴れ後一時雪",
+    "116": "晴れ後時々雪",
+    "117": "晴れ後雪",
+    "118": "晴れ後雨か雪",
+    "119": "晴れ後雨か雷雨",
+    "120": "晴れ朝夕一時雨",
+    "121": "晴れ朝の内一時雨",
+    "122": "晴れ夕方一時雨",
+    "123": "晴れ山沿い雷雨",
+    "124": "晴れ山沿い雪",
+    "125": "晴れ午後は雷雨",
+    "126": "晴れ昼頃から雨",
+    "127": "晴れ夕方から雨",
+    "128": "晴れ夜は雨",
+    "130": "朝の内霧後晴れ",
+    "131": "晴れ明け方霧",
+    "132": "晴れ朝夕くもり",
+    "140": "晴れ時々雨で雷を伴う",
+    "160": "晴れ一時雪か雨",
+    "170": "晴れ時々雪か雨",
+    "181": "晴れ後雪か雨",
+    "200": "くもり",
+    "201": "くもり時々晴れ",
+    "202": "くもり一時雨",
+    "203": "くもり時々雨",
+    "204": "くもり一時雪",
+    "205": "くもり時々雪",
+    "206": "くもり一時雨か雪",
+    "207": "くもり時々雨か雪",
+    "208": "くもり一時雨か雷雨",
+    "209": "霧",
+    "210": "くもり後時々晴れ",
+    "211": "くもり後晴れ",
+    "212": "くもり後一時雨",
+    "213": "くもり後時々雨",
+    "214": "くもり後雨",
+    "215": "くもり後一時雪",
+    "216": "くもり後時々雪",
+    "217": "くもり後雪",
+    "218": "くもり後雨か雪",
+    "219": "くもり後雨か雷雨",
+    "220": "くもり朝夕一時雨",
+    "221": "くもり朝の内一時雨",
+    "222": "くもり夕方一時雨",
+    "223": "くもり日中時々晴れ",
+    "224": "くもり昼頃から雨",
+    "225": "くもり夕方から雨",
+    "226": "くもり夜は雨",
+    "228": "くもり昼頃から雪",
+    "229": "くもり夕方から雪",
+    "230": "くもり夜は雪",
+    "231": "くもり海上海岸は霧か霧雨",
+    "240": "くもり時々雨で雷を伴う",
+    "250": "くもり時々雪で雷を伴う",
+    "260": "くもり一時雪か雨",
+    "270": "くもり時々雪か雨",
+    "281": "くもり後雪か雨",
+    "300": "雨",
+    "301": "雨時々晴れ",
+    "302": "雨時々止む",
+    "303": "雨時々雪",
+    "304": "雨か雪",
+    "306": "大雨",
+    "308": "雨で暴風を伴う",
+    "309": "雨一時雪",
+    "311": "雨後晴れ",
+    "313": "雨後くもり",
+    "314": "雨後時々雪",
+    "315": "雨後雪",
+    "316": "雨か雪後晴れ",
+    "317": "雨か雪後くもり",
+    "320": "朝の内雨後晴れ",
+    "321": "朝の内雨後くもり",
+    "322": "雨朝晩一時雪",
+    "323": "雨昼頃から晴れ",
+    "324": "雨夕方から晴れ",
+    "325": "雨夜は晴れ",
+    "326": "雨夕方から雪",
+    "327": "雨夜は雪",
+    "328": "雨一時強く降る",
+    "329": "雨一時みぞれ",
+    "340": "雪か雨",
+    "350": "雨で雷を伴う",
+    "361": "雪か雨後晴れ",
+    "371": "雪か雨後くもり",
+    "400": "雪",
+    "401": "雪時々晴れ",
+    "402": "雪時々止む",
+    "403": "雪時々雨",
+    "405": "大雪",
+    "406": "風雪強い",
+    "407": "暴風雪",
+    "409": "雪一時雨",
+    "411": "雪後晴れ",
+    "413": "雪後くもり",
+    "414": "雪後雨",
+    "420": "朝の内雪後晴れ",
+    "421": "朝の内雪後くもり",
+    "422": "雪昼頃から雨",
+    "423": "雪夕方から雨",
+    "425": "雪一時強く降る",
+    "426": "雪後みぞれ",
+    "427": "雪一時みぞれ",
+    "450": "雪で雷を伴う",
 }
 _WEATHER_FALLBACK = {"1": "晴れ", "2": "くもり", "3": "雨", "4": "雪"}
 
@@ -190,9 +287,14 @@ def parse_forecast(data: list, pref_code: str) -> list[DayForecast]:
 
     return [
         DayForecast(
-            date=day, weather_code=d["code"], weather_text=d["text"], pop=d.get("pop"),
-            temp_max=d.get("temp"), temp_min=d.get("min"),
-            pop_periods=d.get("periods", {}), source_area=d["area"],
+            date=day,
+            weather_code=d["code"],
+            weather_text=d["text"],
+            pop=d.get("pop"),
+            temp_max=d.get("temp"),
+            temp_min=d.get("min"),
+            pop_periods=d.get("periods", {}),
+            source_area=d["area"],
         )
         for day, d in sorted(days.items())
         if "code" in d  # 天気の無い日（夜間の降水確率だけ等）は予報として扱わない
@@ -208,8 +310,26 @@ def forecast_report_time(data: list) -> datetime | None:
 
 # 長いものから順に照合する（暴風雪 を 暴風 より先に、土砂災害 を 土砂 より先に）
 _HAZARDS = (
-    "暴風雪", "土砂災害", "大雨", "洪水", "暴風", "大雪", "波浪", "高潮", "強風", "風雪",
-    "濃霧", "乾燥", "なだれ", "着氷", "着雪", "融雪", "低温", "霜", "氾濫", "雷",
+    "暴風雪",
+    "土砂災害",
+    "大雨",
+    "洪水",
+    "暴風",
+    "大雪",
+    "波浪",
+    "高潮",
+    "強風",
+    "風雪",
+    "濃霧",
+    "乾燥",
+    "なだれ",
+    "着氷",
+    "着雪",
+    "融雪",
+    "低温",
+    "霜",
+    "氾濫",
+    "雷",
 )
 _INACTIVE_STATUSES = ("解除", "発表警報・注意報はなし", "なし")
 
@@ -242,13 +362,15 @@ def parse_feed(xml_text: str | bytes) -> list[dict[str, Any]]:
     for e in root.findall(f"{_ATOM}entry"):
         link = e.find(f"{_ATOM}link")
         updated = e.findtext(f"{_ATOM}updated") or ""
-        entries.append({
-            "title": e.findtext(f"{_ATOM}title") or "",
-            "author": (e.findtext(f"{_ATOM}author/{_ATOM}name") or "").strip(),
-            "url": link.get("href") if link is not None else "",
-            "updated": _parse_dt(updated) if updated else None,
-            "content": e.findtext(f"{_ATOM}content") or "",
-        })
+        entries.append(
+            {
+                "title": e.findtext(f"{_ATOM}title") or "",
+                "author": (e.findtext(f"{_ATOM}author/{_ATOM}name") or "").strip(),
+                "url": link.get("href") if link is not None else "",
+                "updated": _parse_dt(updated) if updated else None,
+                "content": e.findtext(f"{_ATOM}content") or "",
+            }
+        )
     entries.sort(key=lambda x: x["updated"] or datetime.min.replace(tzinfo=JST), reverse=True)
     return entries
 
@@ -289,9 +411,15 @@ def parse_warnings_xml(
                     continue
                 if (c := classify_warning(name)) is None:
                     continue
-                out.append(WarningItem(
-                    municipality=muni, kind=c[0], level=c[1], name=name, issued_at=issued_at,
-                ))
+                out.append(
+                    WarningItem(
+                        municipality=muni,
+                        kind=c[0],
+                        level=c[1],
+                        name=name,
+                        issued_at=issued_at,
+                    )
+                )
     return out
 
 
@@ -432,20 +560,27 @@ async def fetch_weather_context(
     s = settings or get_settings()
     now = datetime.now(JST)
     if not s.jma_enabled:
-        return WeatherContext(
-            fetched_at=now, errors=["jma disabled"], volcano=VolcanoStatus(level=None)
-        )
+        return WeatherContext(fetched_at=now, errors=["jma disabled"], volcano=VolcanoStatus(level=None))
     own_client = client is None
     client = client or httpx.AsyncClient(headers={"User-Agent": _USER_AGENT}, follow_redirects=True)
     t = s.jma_timeout_s
     try:
         (fc, fc_err), (wn, wn_err), (vo, vo_err) = await asyncio.gather(
-            _guard(_cached("forecast", TTL_FORECAST, lambda: _load_forecasts(client, t)),
-                   t * 3, ({}, {}, [], False), "forecast"),
-            _guard(_cached("warnings", TTL_WARNINGS, lambda: _load_warnings(client, t)),
-                   t * 4, ([], [], False), "warnings"),
-            _guard(_cached("volcano", TTL_VOLCANO, lambda: _load_volcano(client, t)),
-                   t * 2, (VolcanoStatus(level=None), [], False), "volcano"),
+            _guard(
+                _cached("forecast", TTL_FORECAST, lambda: _load_forecasts(client, t)),
+                t * 3,
+                ({}, {}, [], False),
+                "forecast",
+            ),
+            _guard(
+                _cached("warnings", TTL_WARNINGS, lambda: _load_warnings(client, t)), t * 4, ([], [], False), "warnings"
+            ),
+            _guard(
+                _cached("volcano", TTL_VOLCANO, lambda: _load_volcano(client, t)),
+                t * 2,
+                (VolcanoStatus(level=None), [], False),
+                "volcano",
+            ),
         )
     finally:
         if own_client:
@@ -454,9 +589,15 @@ async def fetch_weather_context(
     warnings, w_errs, w_ok = wn
     volcano, v_errs, v_ok = vo
     return WeatherContext(
-        forecasts=forecasts, forecast_issued=issued, warnings=warnings, volcano=volcano,
-        fetched_at=now, errors=[*f_errs, *fc_err, *w_errs, *wn_err, *v_errs, *vo_err],
-        forecast_ok=f_ok and not fc_err, warnings_ok=w_ok and not wn_err, volcano_ok=v_ok and not vo_err,
+        forecasts=forecasts,
+        forecast_issued=issued,
+        warnings=warnings,
+        volcano=volcano,
+        fetched_at=now,
+        errors=[*f_errs, *fc_err, *w_errs, *wn_err, *v_errs, *vo_err],
+        forecast_ok=f_ok and not fc_err,
+        warnings_ok=w_ok and not wn_err,
+        volcano_ok=v_ok and not vo_err,
     )
 
 

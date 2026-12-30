@@ -6,6 +6,7 @@
 
 使い方: python3 tools/label_sources.py 02 03 04 ...   （引数なしは対象10編）
 """
+
 from __future__ import annotations
 
 import re
@@ -17,8 +18,10 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT = ["02", "03", "04", "06", "07", "08", "09", "10", "11", "15"]
 URL = re.compile(r"https?://[^\s)）＞>、，]+")
 LABEL = re.compile(r"^(\s*[-*] )［((?:S\d+)|(?:N\d\d-\d{2,3}))(?:・S\d+)*］ ?")
-NOTE = ("出典の各項目の先頭の［…］は出典IDです。［S番号］は `14_文献サーベイと出典台帳.md` の台帳番号、"
-        "［N編-番号］はこの編に固有の出典です。本文中の［…］はこのIDを指します。")
+NOTE = (
+    "出典の各項目の先頭の［…］は出典IDです。［S番号］は `14_文献サーベイと出典台帳.md` の台帳番号、"
+    "［N編-番号］はこの編に固有の出典です。本文中の［…］はこのIDを指します。"
+)
 
 
 def norm(url: str) -> str:

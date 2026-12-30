@@ -3,6 +3,7 @@
 tests/repo_contract.py の同じ関数を PostgreSQL で流す。DATABASE_URL_TEST が無いか接続できなければ skip
 （tests/conftest.py）。各テストは1トランザクションで巻き戻す。
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -24,9 +25,7 @@ async def test_add_snapshot_concurrent_seq_has_no_gaps_or_duplicates(pg_repos_co
     r = pg_repos_committing
     u = await r.create_user("c01", "C", "ja")
     c = await r.create_conversation(u.id, "t")
-    rows = await asyncio.gather(
-        *(r.add_snapshot(c.id, {"i": i}, {}, None, "chat", None) for i in range(10))
-    )
+    rows = await asyncio.gather(*(r.add_snapshot(c.id, {"i": i}, {}, None, "chat", None) for i in range(10)))
     assert sorted(s.seq for s in rows) == list(range(1, 11))
     assert [s.seq for s in await r.list_snapshots(c.id)] == list(range(1, 11))
 
@@ -98,7 +97,9 @@ async def test_every_preference_writer_mixed_concurrently_loses_nothing(pg_repos
     u = await r.create_user("mix01", "M", "ja")
     n = 10
     convs = [await r.create_conversation(u.id, str(i)) for i in range(n * 2)]
-    ok = await save_snapshot(r, u.id, convs[0].id, _payload(), "chat", None, None)  # 登録する snapshot（登録は価値の嗜好を足す）
+    ok = await save_snapshot(
+        r, u.id, convs[0].id, _payload(), "chat", None, None
+    )  # 登録する snapshot（登録は価値の嗜好を足す）
     base = split_state(_payload().plan_state)[0]
     tags = ["water", "food", "snow", "onsen"]
 
@@ -109,11 +110,15 @@ async def test_every_preference_writer_mixed_concurrently_loses_nothing(pg_repos
 
     async def plan(i: int):
         action = PlanAction(kind="chip", chip_id=f"more:{tags[i % len(tags)]}")
-        await plan_action.apply_plan_action(r, u, convs[n + i].id, action, datetime.now(UTC), settings=Settings(intake_questions=False))
+        await plan_action.apply_plan_action(
+            r, u, convs[n + i].id, action, datetime.now(UTC), settings=Settings(intake_questions=False)
+        )
 
     jobs = [chat(i) for i in range(n)] + [plan(i) for i in range(n)]
-    jobs += [saved_plans.save(r, u, convs[0].id, ok.id, datetime.now(UTC)),
-             user_preferences.set_onboarding_interests(r, u.id, ["mountain", "faith_history"])]
+    jobs += [
+        saved_plans.save(r, u, convs[0].id, ok.id, datetime.now(UTC)),
+        user_preferences.set_onboarding_interests(r, u.id, ["mountain", "faith_history"]),
+    ]
     results = await asyncio.gather(*jobs, return_exceptions=True)
     assert not [x for x in results if isinstance(x, Exception)], results
     prefs = await r.get_preferences(u.id)
@@ -185,9 +190,14 @@ async def test_concurrent_plans_in_one_conversation_keep_both_changes(pg_repos_c
     u = await r.create_user("seq01", "Q", "ja")
     conv = await r.create_conversation(u.id, "A")
     settings = Settings(intake_questions=False)
-    await asyncio.gather(*(
-        plan_action.apply_plan_action(r, u, conv.id, PlanAction(kind="chip", chip_id=f"more:{tag}"), datetime.now(UTC), settings=settings)
-        for tag in ("water", "food", "snow")))
+    await asyncio.gather(
+        *(
+            plan_action.apply_plan_action(
+                r, u, conv.id, PlanAction(kind="chip", chip_id=f"more:{tag}"), datetime.now(UTC), settings=settings
+            )
+            for tag in ("water", "food", "snow")
+        )
+    )
     interests = (await r.latest_snapshot(conv.id)).payload["plan_state"]["interests"]
     assert {"water", "food", "snow"} <= set(interests)
 
@@ -227,8 +237,16 @@ async def test_chat_prepare_waits_for_a_plan_already_past_the_busy_check(pg_repo
     monkeypatch.setattr(chat_router, "get_repos", lambda: r)
     limiter = get_chat_limiter(0)
     limiter.capacity = 4
-    plan = asyncio.create_task(plan_action.apply_plan_action(
-        r, u, conv.id, PlanAction(kind="chip", chip_id="more:water"), datetime.now(UTC), settings=Settings(intake_questions=False)))
+    plan = asyncio.create_task(
+        plan_action.apply_plan_action(
+            r,
+            u,
+            conv.id,
+            PlanAction(kind="chip", chip_id="more:water"),
+            datetime.now(UTC),
+            settings=Settings(intake_questions=False),
+        )
+    )
     await asyncio.wait_for(reached.wait(), 5)
     chat = asyncio.create_task(chat_router.chat(ChatRequest(conversation_id=conv.id, message="こんにちは"), u))
     await asyncio.sleep(0.3)  # 直す前は、この間に /chat が古い状態を読み終える

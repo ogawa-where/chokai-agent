@@ -29,9 +29,7 @@ describe("Md", () => {
   });
 
   it("リンクは無害化され、テキストだけが残り <a> は出ない", () => {
-    const { container } = render(
-      <Md>{"[こちら](https://example.com/evil)を見てください"}</Md>,
-    );
+    const { container } = render(<Md>{"[こちら](https://example.com/evil)を見てください"}</Md>);
     expect(container.querySelector("a")).toBeNull();
     expect(container.textContent).toContain("こちら");
     expect(container.textContent).not.toContain("example.com");
@@ -45,11 +43,7 @@ describe("Md", () => {
 
   it("画像・コード・表は要素として残らずテキストへ剥がれる", () => {
     const { container } = render(
-      <Md>
-        {
-          "![alt](https://example.com/x.png) と `code` と\n\n| a | b |\n|---|---|\n| 1 | 2 |"
-        }
-      </Md>,
+      <Md>{"![alt](https://example.com/x.png) と `code` と\n\n| a | b |\n|---|---|\n| 1 | 2 |"}</Md>,
     );
     expect(container.querySelector("img")).toBeNull();
     expect(container.querySelector("code")).toBeNull();
@@ -73,9 +67,11 @@ describe("全角の約物に接した強調（実機 2026-10-21）", () => {
 
 describe("Md の「・」行", () => {
   it("「・」で始まる行は、前後の文と混ざらず箇条書きになる", () => {
-    render(<Md>{"雨の日は屋内の候補があります。\n・猛禽類保護センター\n・眺海の湯\n開館状況は各施設にご確認ください。"}</Md>);
+    render(
+      <Md>{"雨の日は屋内の候補があります。\n・猛禽類保護センター\n・眺海の湯\n開館状況は各施設にご確認ください。"}</Md>,
+    );
     const items = screen.getAllByRole("listitem");
-    expect(items.map(x => x.textContent)).toEqual(["猛禽類保護センター", "眺海の湯"]);
+    expect(items.map((x) => x.textContent)).toEqual(["猛禽類保護センター", "眺海の湯"]);
     expect(screen.getByText("開館状況は各施設にご確認ください。").tagName).toBe("P");
   });
   it("文中の「・」は触らない", () => {

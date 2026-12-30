@@ -38,11 +38,19 @@ export function makeStreamHandlers(deps: TurnDeps, ctx: TurnContext): ChatStream
   return {
     clientTurnId: ctx.clientTurnId,
     signal: ctx.controller.signal,
-    onQueue: (position) => { if (current()) turn.setQueuePosition(position); },
+    onQueue: (position) => {
+      if (current()) turn.setQueuePosition(position);
+    },
     onTurn: ({ user_message_id, question_message }) => {
       if (current() && question_message) {
-        session.setMessages(messages => messages.flatMap((m, index) => m === ctx.userMessage && !(messages[index - 1]?.role === "assistant" && messages[index - 1]?.text === question_message)
-          ? [{ role: "assistant" as const, text: question_message }, m] : [m]));
+        session.setMessages((messages) =>
+          messages.flatMap((m, index) =>
+            m === ctx.userMessage &&
+            !(messages[index - 1]?.role === "assistant" && messages[index - 1]?.text === question_message)
+              ? [{ role: "assistant" as const, text: question_message }, m]
+              : [m],
+          ),
+        );
       }
       if (current() && turn.turnRef.current) turn.turnRef.current.messageId = user_message_id;
     },

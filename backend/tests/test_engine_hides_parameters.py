@@ -1,4 +1,5 @@
 """SQL エラーの文字列に、バインドした値（発話の本文など）が入らない"""
+
 import logging
 
 import pytest
@@ -23,8 +24,10 @@ async def test_sql_error_text_and_log_do_not_contain_bound_values(db_url, caplog
         async with engine.connect() as conn:
             with pytest.raises(DBAPIError) as caught:
                 # users.role の CHECK に違反させる（値は束縛パラメータで渡す）
-                await conn.execute(text("insert into users (login_id, display_name, lang, role) values (:a, :b, 'ja', :c)"),
-                                   {"a": SECRET, "b": SECRET, "c": SECRET})
+                await conn.execute(
+                    text("insert into users (login_id, display_name, lang, role) values (:a, :b, 'ja', :c)"),
+                    {"a": SECRET, "b": SECRET, "c": SECRET},
+                )
         message = str(caught.value)
         assert SECRET not in message
         logging.getLogger("t").error("失敗: %s", caught.value)

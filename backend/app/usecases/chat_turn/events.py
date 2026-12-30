@@ -4,6 +4,7 @@
 - エラーの分類: vLLM 不達・時間切れ（error イベントの code を決める）
 - SSE イベント: `{"event", "data"}` の組み立て
 """
+
 from __future__ import annotations
 
 import re
@@ -49,7 +50,7 @@ POST_PLAN_SEARCH_MAX = 2
 FACT_NOT_GROUNDED = t("answer.fact_not_grounded")
 
 
-PLAN_TOOL_NAMES = frozenset({'plan_day', 'edit_plan'})
+PLAN_TOOL_NAMES = frozenset({"plan_day", "edit_plan"})
 
 
 def _network_failures(exc: BaseException) -> list[BaseException]:
@@ -78,8 +79,16 @@ def sse_event(name: str, model: Any) -> dict:
 
 def done_event(*, highlights: list[Any] | None = None, tool_calls: int = 0) -> dict:
     """途中で返す経路の done。finish_reason=stop・citations 空・context_chars_used=0 は全経路で同じ。"""
-    return sse_event('done', DoneEvent(highlights=[] if highlights is None else highlights, finish_reason='stop',
-                                    citations=[], tool_calls=tool_calls, context_chars_used=0))
+    return sse_event(
+        "done",
+        DoneEvent(
+            highlights=[] if highlights is None else highlights,
+            finish_reason="stop",
+            citations=[],
+            tool_calls=tool_calls,
+            context_chars_used=0,
+        ),
+    )
 
 
 def tool_start_event(run_id: str, tool: str, args: Any, *, presearch: bool = False) -> ToolStartEvent:
@@ -103,8 +112,14 @@ def tool_start_event(run_id: str, tool: str, args: Any, *, presearch: bool = Fal
         queries=[str(q) for q in queries] if queries else None,
         pattern=str(pattern) if pattern else None,
         presearch=presearch,
-        out_of_scope=tool == "scope_note" and bool(re.search(
-            r"無関係|関係な|範囲外|関連(?:が)?な|unrelated|out of scope|not related|irrelevant", str(args.get("reason") or ""), re.I)),
+        out_of_scope=tool == "scope_note"
+        and bool(
+            re.search(
+                r"無関係|関係な|範囲外|関連(?:が)?な|unrelated|out of scope|not related|irrelevant",
+                str(args.get("reason") or ""),
+                re.I,
+            )
+        ),
     )
 
 

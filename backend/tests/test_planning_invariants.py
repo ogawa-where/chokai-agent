@@ -4,6 +4,7 @@
 入っていないか・必須の注意が欠けていないかを調べる。違反0件が合格。
 既定の実行は3日おき（約1/3）。-m slow で365日すべて。
 """
+
 from __future__ import annotations
 
 from collections import Counter
@@ -48,11 +49,23 @@ class _Plan:
             ids = {r for n in s.notices for r in (n.rule_id, *n.merged_rule_ids)} | common
             hits = [Hit(ctx.data.rules.get(r) or T[r]) for r in sorted(ids)]
             access = [Hit(T["PLAN-ACCESS"])] * len(s.access_notes)
-            self.items.append(Item(start=idx[s.slot], span=s.span, act=act, hits=hits, access=access,
-                                   order=s.order_in_slot, begin=parse_hm(s.start), end=parse_hm(s.end),
-                                   kind="lunch" if s.lunch else s.kind, packed=bool(s.lunch and s.lunch.packed),
-                                   spot=ctx.data.lunch_spots.get(s.lunch.spot_id) if s.lunch else None,
-                                   travel=s.travel_minutes, travel_est=s.travel_estimated))
+            self.items.append(
+                Item(
+                    start=idx[s.slot],
+                    span=s.span,
+                    act=act,
+                    hits=hits,
+                    access=access,
+                    order=s.order_in_slot,
+                    begin=parse_hm(s.start),
+                    end=parse_hm(s.end),
+                    kind="lunch" if s.lunch else s.kind,
+                    packed=bool(s.lunch and s.lunch.packed),
+                    spot=ctx.data.lunch_spots.get(s.lunch.spot_id) if s.lunch else None,
+                    travel=s.travel_minutes,
+                    travel_est=s.travel_estimated,
+                )
+            )
 
 
 def _run(days_step: int):
@@ -105,8 +118,7 @@ def test_safety_invariants_full_year(capsys):
 
 
 # 出発・終了時刻の格子。None は既定（9:00・17:00 と日の入りの早い方）
-TIME_GRID = [(st, en) for st in (9 * 60, 13 * 60, 15 * 60, 16 * 60 + 40)
-             for en in (12 * 60 + 30, 15 * 60, None)]
+TIME_GRID = [(st, en) for st in (9 * 60, 13 * 60, 15 * 60, 16 * 60 + 40) for en in (12 * 60 + 30, 15 * 60, None)]
 
 
 def _run_time_grid(days_step: int):
@@ -170,7 +182,9 @@ def test_safety_invariants_hot_days():
             for pname, people in PEOPLE.items():
                 for temp in (32.0, 36.0):
                     st = state(day, has_car=car, **people)
-                    st.pinned = {"afternoon": "ACT-0106"}  # Exercise outdoor heat advice after 13:00 even when scoring prefers indoor stops.
+                    st.pinned = {
+                        "afternoon": "ACT-0106"
+                    }  # Exercise outdoor heat advice after 13:00 even when scoring prefers indoor stops.
                     st.prompted_time = True  # 出発時刻はもう聞いた（今朝の計画を need_time にせず検査する）
                     w = fair(day, temp=temp, now=now)
                     p = plan(st, now, w, data=data)

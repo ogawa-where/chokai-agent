@@ -2,6 +2,7 @@
 
 9999-12-31 のような日付は日の出・日没の計算（astral）が OverflowError になり、その会話の /plan が以後 500 になる。
 """
+
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta

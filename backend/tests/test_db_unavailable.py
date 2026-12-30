@@ -1,4 +1,5 @@
 """「保存先に接続できません」503 にする失敗の判定（core/errors.is_db_unavailable）。asyncpg は接続切断・タイムアウト・デッドロックなどを素の DBAPIError で投げるので、型でなく connection_invalidated と SQLSTATE で判定する。合成の例外は判定表、db マークは本物の例外"""
+
 from __future__ import annotations
 
 import asyncio
@@ -25,24 +26,45 @@ def _dbapi(sqlstate: str | None, cls=DBAPIError, invalidated: bool = False):
     return exc
 
 
-@pytest.mark.parametrize("exc", [
-    ConnectionRefusedError(), TimeoutError(), socket.gaierror(), PoolTimeoutError("pool"),
-    OperationalError("s", {}, Exception()), InterfaceError("s", {}, Exception()),
-    _dbapi("08003"), _dbapi("57P03"), _dbapi("53300"), _dbapi("57014"), _dbapi("55P03"), _dbapi("40P01"), _dbapi("40001"),
-    _dbapi(None, invalidated=True), _dbapi(None, InternalError, invalidated=True),
-])
+@pytest.mark.parametrize(
+    "exc",
+    [
+        ConnectionRefusedError(),
+        TimeoutError(),
+        socket.gaierror(),
+        PoolTimeoutError("pool"),
+        OperationalError("s", {}, Exception()),
+        InterfaceError("s", {}, Exception()),
+        _dbapi("08003"),
+        _dbapi("57P03"),
+        _dbapi("53300"),
+        _dbapi("57014"),
+        _dbapi("55P03"),
+        _dbapi("40P01"),
+        _dbapi("40001"),
+        _dbapi(None, invalidated=True),
+        _dbapi(None, InternalError, invalidated=True),
+    ],
+)
 def test_temporary_failures_are_db_unavailable(exc):
     assert is_db_unavailable(exc)
 
 
-@pytest.mark.parametrize("exc", [
-    _dbapi("23505", IntegrityError), _dbapi("22003"), _dbapi("22012"), _dbapi("42P01"), _dbapi(None),
-    OSError("file missing"), RuntimeError("bug"), ValueError(),
-])
+@pytest.mark.parametrize(
+    "exc",
+    [
+        _dbapi("23505", IntegrityError),
+        _dbapi("22003"),
+        _dbapi("22012"),
+        _dbapi("42P01"),
+        _dbapi(None),
+        OSError("file missing"),
+        RuntimeError("bug"),
+        ValueError(),
+    ],
+)
 def test_bugs_and_data_errors_are_not(exc):
     assert not is_db_unavailable(exc)
-
-
 
 
 @pytest.mark.db
@@ -100,7 +122,9 @@ async def test_real_postgres_data_errors_are_not_db_unavailable(db_url):
         await engine.dispose()
 
 
-@pytest.mark.parametrize("sqlstate,status", [("57P03", 503), ("53300", 503), ("40P01", 503), ("55P03", 503), ("23505", 500), ("22003", 500)])
+@pytest.mark.parametrize(
+    "sqlstate,status", [("57P03", 503), ("53300", 503), ("40P01", 503), ("55P03", 503), ("23505", 500), ("22003", 500)]
+)
 def test_http_status_follows_the_sqlstate_of_a_bare_dbapi_error(sqlstate, status):
     """asyncpg の例外は素の DBAPIError で届く。ハンドラ・セッション解決・SSE 前の準備のどれでも SQLSTATE で 503 か 500 を決める。"""
     from app.core.startup import set_repos

@@ -4,6 +4,7 @@
 そして /chat の取消（cancel_turn・cancel_client_turn）。ターンの準備は turn_prep、snapshot の保存は snapshot_store、
 /plan は plan_action にある。
 """
+
 from __future__ import annotations
 
 import logging
@@ -98,8 +99,9 @@ async def create_conversation(repos: Repos, user: UserRow, title: str | None = N
     return await repos.create_conversation(user.id, title if title is not None else t("conv.new_title", user.lang))
 
 
-async def conversation_detail(repos: Repos, user: UserRow, conversation_id: int
-                              ) -> tuple[ConversationRow, list[MessageRow], SnapshotRow | None]:
+async def conversation_detail(
+    repos: Repos, user: UserRow, conversation_id: int
+) -> tuple[ConversationRow, list[MessageRow], SnapshotRow | None]:
     """会話・その messages・最新 snapshot。他人の会話なら ConversationNotFound。"""
     conv = await get_own_conversation(repos, user, conversation_id)
     return conv, await repos.list_messages(conv.id), await repos.latest_snapshot(conv.id)
@@ -109,8 +111,9 @@ async def latest_conversation(repos: Repos, user: UserRow) -> ConversationRow | 
     return await repos.latest_conversation(user.id)
 
 
-async def drop_unanswered_turn(repos: Repos, user_id: int, conversation_id: int, message_id: int,
-                               client_turn_id: str | None) -> bool:
+async def drop_unanswered_turn(
+    repos: Repos, user_id: int, conversation_id: int, message_id: int, client_turn_id: str | None
+) -> bool:
     """会話の最後の答えのない利用者の発話を消し、その事実を本文なしの events（turn_cancelled）に 1 件残す。
 
     発話の削除とイベントは 1 つのトランザクション（片方だけ残らない）。イベントには発話の本文・表示名・位置を入れず、
@@ -118,7 +121,9 @@ async def drop_unanswered_turn(repos: Repos, user_id: int, conversation_id: int,
     """
     async with repos.transaction() as tx:
         deleted = await tx.delete_unanswered_user_message(conversation_id, message_id)
-        await tx.add_event(user_id, conversation_id, 'turn_cancelled', {'client_turn_id': client_turn_id, 'deleted': deleted})
+        await tx.add_event(
+            user_id, conversation_id, "turn_cancelled", {"client_turn_id": client_turn_id, "deleted": deleted}
+        )
     return deleted
 
 
@@ -128,7 +133,7 @@ async def cancel_turn(repos: Repos, user: UserRow, conversation_id: int, message
     sent = next((m for m in await repos.list_messages(conv.id) if m.id == message_id), None)
     if sent is None:  # 会話に無い発話は特定できない。何も消せず、取消の記録も残さない（events を無制限に作らせない）
         return False
-    return await drop_unanswered_turn(repos, user.id, conv.id, message_id, sent.meta.get('client_turn_id'))
+    return await drop_unanswered_turn(repos, user.id, conv.id, message_id, sent.meta.get("client_turn_id"))
 
 
 async def cancel_client_turn(repos: Repos, user: UserRow, client_turn_id: str) -> tuple[bool, bool]:
@@ -155,11 +160,12 @@ async def _log_event(repos: Repos, user_id: int, conversation_id: int, kind: str
     try:
         await repos.add_event(user_id, conversation_id, kind, {})
     except Exception:
-        logger.exception('conversation event write failed')
+        logger.exception("conversation event write failed")
 
 
-async def update_conversation(repos: Repos, user: UserRow, conversation_id: int, *, title: str | None,
-                              pinned: bool | None, restore: bool) -> None:
+async def update_conversation(
+    repos: Repos, user: UserRow, conversation_id: int, *, title: str | None, pinned: bool | None, restore: bool
+) -> None:
     """題・ピン・復元。他人・無い会話は ConversationNotFound（削除済みは復元のときだけ通す）。"""
     row = await repos.get_conversation(conversation_id)
     if row is None or row.user_id != user.id or (row.deleted_at is not None and not restore):
@@ -168,7 +174,7 @@ async def update_conversation(repos: Repos, user: UserRow, conversation_id: int,
     if title is not None:
         values.update(title=title.strip(), title_source=TITLE_SOURCE_MANUAL)
     if pinned is not None:
-        values['pinned'] = pinned
+        values["pinned"] = pinned
     # 復元と題・ピンの変更は 1 つのトランザクション（復元だけ入って題が古いままの状態を残さない）。events はその後に書く
     async with repos.transaction() as tx:
         if restore:
@@ -176,16 +182,16 @@ async def update_conversation(repos: Repos, user: UserRow, conversation_id: int,
         if values:
             await tx.update_conversation(conversation_id, **values)
     if restore:
-        await _log_event(repos, user.id, conversation_id, 'conversation_restored')
+        await _log_event(repos, user.id, conversation_id, "conversation_restored")
     if title is not None:
-        await _log_event(repos, user.id, conversation_id, 'conversation_renamed')
+        await _log_event(repos, user.id, conversation_id, "conversation_renamed")
 
 
 async def delete_conversation(repos: Repos, user: UserRow, conversation_id: int, now: datetime) -> None:
     """会話を論理削除する。他人・無い・削除済みなら ConversationNotFound。"""
     await get_own_conversation(repos, user, conversation_id)
     await repos.update_conversation(conversation_id, deleted_at=now)
-    await _log_event(repos, user.id, conversation_id, 'conversation_deleted')
+    await _log_event(repos, user.id, conversation_id, "conversation_deleted")
 
 
 CONVERSATION_LIST_LIMIT = 200  # 一覧の最大件数（ページ送りは作らない）
@@ -202,10 +208,20 @@ async def list_proposals(repos: Repos, user: UserRow, conversation_id: int) -> l
         if row.payload.get("status") == "ok":
             latest[row.proposal_no] = row
     saved = {r.snapshot_id for r in await repos.list_saved(user.id)}
-    return [{"proposal_no": no, "snapshot_id": row.id, "seq": row.seq,
-             "note": row.payload.get("proposal_note", ""),
-             "activities": [{"no": s.get("no", i + 1), "title": s.get("title", "")}
-                            for i, s in enumerate(row.payload.get("slots", [])) if s.get("activity_id")],
-             "created_at": row.created_at, "saved": row.id in saved,
-             "payload": {**row.payload, "proposal_no": no, "snapshot_id": row.id}}
-            for no, row in sorted(latest.items())]
+    return [
+        {
+            "proposal_no": no,
+            "snapshot_id": row.id,
+            "seq": row.seq,
+            "note": row.payload.get("proposal_note", ""),
+            "activities": [
+                {"no": s.get("no", i + 1), "title": s.get("title", "")}
+                for i, s in enumerate(row.payload.get("slots", []))
+                if s.get("activity_id")
+            ],
+            "created_at": row.created_at,
+            "saved": row.id in saved,
+            "payload": {**row.payload, "proposal_no": no, "snapshot_id": row.id},
+        }
+        for no, row in sorted(latest.items())
+    ]

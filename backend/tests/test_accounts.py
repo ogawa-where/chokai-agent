@@ -1,4 +1,5 @@
 """登録・ログイン・セッション。DB は使わず MemoryRepos を差し、TestClient はコンテキストマネージャで使わない（lifespan を走らせない）"""
+
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta, timezone
@@ -109,7 +110,13 @@ def test_me_with_cookie_returns_user(client):
     body = _register(client, "鳥海")
     res = client.get("/auth/me")
     assert res.status_code == 200
-    assert res.json() == {"login_id": body["login_id"], "display_name": "鳥海", "lang": "ja", "role": "member", "is_admin": False}
+    assert res.json() == {
+        "login_id": body["login_id"],
+        "display_name": "鳥海",
+        "lang": "ja",
+        "role": "member",
+        "is_admin": False,
+    }
 
 
 def test_logout_revokes_the_same_cookie(client, repos):
@@ -160,8 +167,6 @@ def test_cookie_is_secure_when_cookie_secure(client, monkeypatch):
     assert "secure" in attrs
 
 
-
-
 @pytest.mark.asyncio
 async def test_set_onboarding_interests_observes_selected_tags(repos):
     user = await repos.create_user("AAAAAAAA", "はるか", "ja")
@@ -180,12 +185,22 @@ async def test_set_onboarding_interests_observes_selected_tags(repos):
 @pytest.mark.asyncio
 async def test_set_onboarding_interests_keeps_existing_preferences(repos):
     user = await repos.create_user("AAAAAAAA", "はるか", "ja")
-    await repos.set_preferences(user.id, {
-        "interests": {"mountain": {"mean": -1.0, "n": 1.0, "status": "confirmed", "avoid": True}},
-        "dismissed": [{"id": "a1", "reason": "visited"}], "prompted_avoid": ["snow"]})
+    await repos.set_preferences(
+        user.id,
+        {
+            "interests": {"mountain": {"mean": -1.0, "n": 1.0, "status": "confirmed", "avoid": True}},
+            "dismissed": [{"id": "a1", "reason": "visited"}],
+            "prompted_avoid": ["snow"],
+        },
+    )
     await user_preferences.set_onboarding_interests(repos, user.id, ["water"])
     prefs = await user_preferences.get_preferences(repos, user.id)
-    assert prefs["interests"]["mountain"] == {"mean": -1.0, "n": 1.0, "status": "confirmed", "avoid": True}  # 変えていない項目は保存のまま（書き直さない）
+    assert prefs["interests"]["mountain"] == {
+        "mean": -1.0,
+        "n": 1.0,
+        "status": "confirmed",
+        "avoid": True,
+    }  # 変えていない項目は保存のまま（書き直さない）
     assert prefs["interests"]["water"]["mean"] == 2.0
     assert prefs["dismissed"] == [{"id": "a1", "reason": "visited"}]
     assert prefs["prompted_avoid"] == ["snow"]
@@ -205,7 +220,14 @@ async def test_put_interests_with_login_is_204_and_saved(client, repos):
     user = await repos.get_user_by_login(login_id)
     prefs = await user_preferences.get_preferences(repos, user.id)
     assert set(prefs["interests"]) == {"water", "onsen"}
-    assert prefs["interests"]["water"] == {"mean": 2.0, "n": 1.0, "status": "inferred", "avoid": False, "evidence": None, "registered": True}
+    assert prefs["interests"]["water"] == {
+        "mean": 2.0,
+        "n": 1.0,
+        "status": "inferred",
+        "avoid": False,
+        "evidence": None,
+        "registered": True,
+    }
 
 
 def test_put_interests_rejects_unknown_tag(client):
@@ -214,10 +236,13 @@ def test_put_interests_rejects_unknown_tag(client):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("lang,taken,missing", [
-    ("ja", "その名前はもう使われています。ほかの名前にしてください", "その名前は見つかりませんでした"),
-    ("en", "That name is already in use. Please choose another.", "No one is registered with that name."),
-])
+@pytest.mark.parametrize(
+    "lang,taken,missing",
+    [
+        ("ja", "その名前はもう使われています。ほかの名前にしてください", "その名前は見つかりませんでした"),
+        ("en", "That name is already in use. Please choose another.", "No one is registered with that name."),
+    ],
+)
 async def test_name_auth_router_direct(repos, lang, taken, missing):
     """HTTPの境界を直接呼ぶ。TestClientやASGIスレッドは使わない。"""
     from fastapi import HTTPException, Request, Response

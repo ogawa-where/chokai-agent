@@ -27,14 +27,31 @@ export function useProposalList(
     setComparing(false);
     setProposals([]);
     setProposalsState("loading");
-    if (conversationId !== null && proposalNo) getProposals(conversationId).then(rows => {
-      if (active) { setProposals(rows); setProposalsState("ready"); }
-    }).catch(e => {
-      if (!active) return;
-      if (e instanceof AuthError) onAuthErrorRef.current?.();
-      else setProposalsState("error");
-    });
-    return () => { active = false; };
+    if (conversationId !== null && proposalNo)
+      getProposals(conversationId)
+        .then((rows) => {
+          if (active) {
+            setProposals(rows);
+            setProposalsState("ready");
+          }
+        })
+        .catch((e) => {
+          if (!active) return;
+          if (e instanceof AuthError) onAuthErrorRef.current?.();
+          else setProposalsState("error");
+        });
+    return () => {
+      active = false;
+    };
   }, [conversationId, snapshotId, proposalNo, proposalsRetry]);
-  return { comparing, setComparing, proposals, setProposals, proposalsState, setProposalsRetry, selectedProposal, setSelectedProposal };
+  return {
+    comparing,
+    setComparing,
+    proposals,
+    setProposals,
+    proposalsState,
+    setProposalsRetry,
+    selectedProposal,
+    setSelectedProposal,
+  };
 }

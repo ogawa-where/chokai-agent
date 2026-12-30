@@ -3,6 +3,7 @@
 score(a) = (0.40·f_interest + 0.27·f_season + 0.20·f_effort + 0.13·f_narrative) × Π penalty
 人気（採用数）では並べない。f_narrative はプランの組み合わせで決まるので assemble が足す。
 """
+
 from __future__ import annotations
 
 import re
@@ -20,6 +21,7 @@ W_EFFORT = 0.20
 W_NARRATIVE = 0.13
 
 # 見ごろ（例年）を月日の範囲で持つ。年をまたぐものは start > end
+# fmt: off
 SEASON_RANGES: dict[str, tuple[tuple[int, int], tuple[int, int]]] = {
     "snow": ((12, 1), (3, 31)),            # 12月〜3月
     "thaw": ((4, 21), (5, 20)),            # 4月下旬〜5月中旬
@@ -30,6 +32,7 @@ SEASON_RANGES: dict[str, tuple[tuple[int, int], tuple[int, int]]] = {
     "salmon_run": ((9, 21), (1, 10)),      # 9月下旬〜1月上旬
     "sunrise": ((7, 1), (8, 31)),          # 御室参籠所の営業期間内
 }
+# fmt: on
 # 通年（sunset）・未確認（starry_sky）のタグは見ごろとして数えない（「今が見ごろ」の理由にしない）
 SEASON_LABELS = {k: _t(f"season.{k}") for k in SEASON_RANGES}  # 雪・雪どけ・新緑…（英語は t(key, "en")）
 # 季節タグ無しの f_season。低すぎるとタグ無しの体験の点が下がって 2 件目が減り、高すぎると見ごろの体験の割合が下がる。2 件目を減らさない値のうち見ごろの割合が最も高い 0.3
@@ -109,8 +112,9 @@ def _crowded_peak(act: Activity, d: Date) -> bool:
     return False
 
 
-def penalty(act: Activity, ctx: PlanContext, notices: list[Hit], rain_mode: bool,
-            access: list[Hit] | None = None) -> float:
+def penalty(
+    act: Activity, ctx: PlanContext, notices: list[Hit], rain_mode: bool, access: list[Hit] | None = None
+) -> float:
     """点にかけるペナルティの乗数（前の案との重複・混雑・情報の古さ・雨など）"""
     p = 0.3 if ctx.avoid_previous and act.id in ctx.previous_activities else 1.0
     if "quiet" in ctx.preferences and act.raw.get("crowding"):
@@ -154,7 +158,12 @@ def base_score(act: Activity, ctx: PlanContext) -> dict[str, float | None]:
     """物語を除いた因子（重みをかける前）"""
     # 見ごろを先にという明示の希望があるときだけ、季節の点を 3 倍にする（成立判定は変えない）
     fs, _ = season_fit(act, ctx.day)
-    return {"interest": interest_fit(act, ctx), "season": fs * (3 if ctx.peak_first else 1), "effort": effort_fit(act, ctx), "experience": experience_fit(act, ctx)}
+    return {
+        "interest": interest_fit(act, ctx),
+        "season": fs * (3 if ctx.peak_first else 1),
+        "effort": effort_fit(act, ctx),
+        "experience": experience_fit(act, ctx),
+    }
 
 
 def weighted(f: dict[str, float | None], narrative: float) -> float:
@@ -162,4 +171,3 @@ def weighted(f: dict[str, float | None], narrative: float) -> float:
     if f.get("experience") is not None:
         interest = W_EXP_SPLIT * interest + (1 - W_EXP_SPLIT) * f["experience"]
     return W_INTEREST * interest + W_SEASON * f["season"] + W_EFFORT * f["effort"] + W_NARRATIVE * narrative
-

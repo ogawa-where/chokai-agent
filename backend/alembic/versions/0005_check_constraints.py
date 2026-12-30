@@ -9,6 +9,7 @@ plan_snapshots 324 行）、すべて許す値の中にあることを確かめ�
 Revision ID: 0005
 Revises: 0004
 """
+
 from __future__ import annotations
 
 from alembic import op

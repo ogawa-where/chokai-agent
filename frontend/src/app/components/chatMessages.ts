@@ -41,15 +41,46 @@ export interface ChatMessage {
 
 /** 保存された会話を画面のメッセージ列に戻す。
  * 取り消された assistant の発話も通常の返答として戻す（保存済みのプランの位置も含む）。 */
-export function restoredMessages(detail: ConversationDetail, { offerResend = false }: { offerResend?: boolean } = {}): ChatMessage[] {
-  const replied = new Set((detail.messages ?? []).filter(m => m.role === "assistant")
-    .map(m => (m.meta?.plan_payload as PlanPayload | undefined)?.snapshot_id).filter(Boolean));
+export function restoredMessages(
+  detail: ConversationDetail,
+  { offerResend = false }: { offerResend?: boolean } = {},
+): ChatMessage[] {
+  const replied = new Set(
+    (detail.messages ?? [])
+      .filter((m) => m.role === "assistant")
+      .map((m) => (m.meta?.plan_payload as PlanPayload | undefined)?.snapshot_id)
+      .filter(Boolean),
+  );
   const restored: ChatMessage[] = (detail.messages ?? []).map((m) =>
     isPlanNote(m)
       ? typeof m.meta.answer === "string"
-        ? { role: "user", text: m.meta.answer, hasPlan: true, proposalPlan: replied.has((m.meta.plan_payload as PlanPayload | undefined)?.snapshot_id) ? undefined : m.meta.plan_payload as PlanPayload | undefined }
-        : { role: "user", text: m.content, note: true, proposalPlan: replied.has((m.meta.plan_payload as PlanPayload | undefined)?.snapshot_id) ? undefined : m.meta.plan_payload as PlanPayload | undefined }
-      : { role: m.role, text: m.content, proposalPlan: m.meta?.plan_payload as PlanPayload | undefined, toolTrace: planTraceEntries(m.meta?.trace), highlights: parseHighlights(m.meta?.highlights), cards: parseCards(m.meta?.cards), thought: typeof m.meta?.thought === "string" ? m.meta.thought : undefined, elapsed_ms: typeof m.meta?.elapsed_ms === "number" ? m.meta.elapsed_ms : undefined, hasPlan: m.meta?.plan === true || m.meta?.kind === "plan_reply" || m.meta?.kind === "plan_question" },
+        ? {
+            role: "user",
+            text: m.meta.answer,
+            hasPlan: true,
+            proposalPlan: replied.has((m.meta.plan_payload as PlanPayload | undefined)?.snapshot_id)
+              ? undefined
+              : (m.meta.plan_payload as PlanPayload | undefined),
+          }
+        : {
+            role: "user",
+            text: m.content,
+            note: true,
+            proposalPlan: replied.has((m.meta.plan_payload as PlanPayload | undefined)?.snapshot_id)
+              ? undefined
+              : (m.meta.plan_payload as PlanPayload | undefined),
+          }
+      : {
+          role: m.role,
+          text: m.content,
+          proposalPlan: m.meta?.plan_payload as PlanPayload | undefined,
+          toolTrace: planTraceEntries(m.meta?.trace),
+          highlights: parseHighlights(m.meta?.highlights),
+          cards: parseCards(m.meta?.cards),
+          thought: typeof m.meta?.thought === "string" ? m.meta.thought : undefined,
+          elapsed_ms: typeof m.meta?.elapsed_ms === "number" ? m.meta.elapsed_ms : undefined,
+          hasPlan: m.meta?.plan === true || m.meta?.kind === "plan_reply" || m.meta?.kind === "plan_question",
+        },
   );
   const last = (detail.messages ?? []).at(-1);
   // 失敗した応答は画面だけの表示でサーバに残らない。再読み込みで返事のない自分の発話が末尾に残ったら、
@@ -58,8 +89,11 @@ export function restoredMessages(detail: ConversationDetail, { offerResend = fal
     const index = restored.length - 1;
     // 生成中なら失敗ではない。再送（cancel）は生成中の発話を消してしまうので出さず、返事を待つ
     if (detail.generating) return [...restored, { role: "assistant", text: t("chat.working"), working: true }];
-    return [...restored.slice(0, index), { ...restored[index]!, failed: true, serverId: last.id },
-      { role: "assistant", text: t("err.stream_failed"), failed: true }];
+    return [
+      ...restored.slice(0, index),
+      { ...restored[index]!, failed: true, serverId: last.id },
+      { role: "assistant", text: t("err.stream_failed"), failed: true },
+    ];
   }
   return restored;
 }

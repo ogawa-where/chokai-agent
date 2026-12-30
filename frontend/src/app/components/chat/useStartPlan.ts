@@ -35,7 +35,7 @@ export function useStartPlan({ session, planner, anchor, io, postPlan, inputLock
       const action: PlanAction = { kind: "chip", key: "start_plan", ...(areas.length ? { areas } : {}) };
       const payload = await (postPlan ? postPlan(id, action) : defaultPostPlan(id, action));
       planner.receive(payload);
-      session.setRefreshKey(k => k + 1);
+      session.setRefreshKey((k) => k + 1);
       anchor.hasSubmittedRef.current = true;
       const text = payload.reply_message ?? payload.question?.text ?? payload.notes?.[0] ?? "";
       setMessages([{ role: "assistant", text, hasPlan: true }]);

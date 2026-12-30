@@ -1,4 +1,5 @@
 """activities_seed.json と導出元の Markdown（08・09・10編）の突き合わせ。曜日の数え方と、データの値が正本の編のその行から読める値と同じであること（行は引用文で探す）"""
+
 from __future__ import annotations
 
 import json
@@ -33,7 +34,6 @@ def _yen(s: str) -> int:
     return int(s.replace(",", "").replace("円", ""))
 
 
-
 def test_closed_rule_weekdays_match_closed_days_text_monday0():
     """closed_days の「◯曜」（毎週の休み）が closed_rule.weekdays（月曜=0）と一致する。"""
     for a in _acts().values():
@@ -57,8 +57,10 @@ def test_nth_monday_rules_use_monday0():
             text = "".join(r.get("closed_days") or [])
             rule = r.get("closed_rule") or {}
             for m in re.finditer(r"第(\d)([月火水木金土日])曜", text):
-                assert {"weekday": WD_MON0.index(m.group(2)), "nth": int(m.group(1))} in rule.get(
-                    "nth_weekdays", []), (a["id"], text)
+                assert {"weekday": WD_MON0.index(m.group(2)), "nth": int(m.group(1))} in rule.get("nth_weekdays", []), (
+                    a["id"],
+                    text,
+                )
 
 
 def test_weekdays_only_is_sunday0():
@@ -70,7 +72,6 @@ def test_weekdays_only_is_sunday0():
         for w in a.get("open_windows") or []:
             for d in w.get("weekdays_only") or []:
                 assert 0 <= d <= 6, a["id"]
-
 
 
 def test_0205_shared_taxi_fare_is_post_revision_10():
@@ -130,13 +131,16 @@ def test_1002_open_on_third_monday_in_july_august():
     from app.catalog.activity_store import get_planning_data
     from app.usecases.planning.core.gates import hours_check
 
-    for book, needles in (("08", ("眺海の湯", "7・8月は営業")), ("09", ("ねむの丘", "7・8月を除く毎月第3月曜")),
-                          ("10", ("7・8月を除く毎月第3月曜",))):
+    for book, needles in (
+        ("08", ("眺海の湯", "7・8月は営業")),
+        ("09", ("ねむの丘", "7・8月を除く毎月第3月曜")),
+        ("10", ("7・8月を除く毎月第3月曜",)),
+    ):
         assert _line(book, *needles)
     act = get_planning_data().activities["ACT-1002"]
     assert hours_check(act, date(2026, 8, 17))[0] is False  # 8月の第3月曜（祝日でない）
-    assert hours_check(act, date(2026, 7, 20))[0] is False   # 7月の第3月曜（海の日）
-    assert hours_check(act, date(2026, 6, 15))[0] is True    # 6月の第3月曜は休み
+    assert hours_check(act, date(2026, 7, 20))[0] is False  # 7月の第3月曜（海の日）
+    assert hours_check(act, date(2026, 6, 15))[0] is True  # 6月の第3月曜は休み
     assert hours_check(act, date(2026, 11, 16))[0] is True
 
 
@@ -173,6 +177,7 @@ def test_1104_guardian_covers_under_15():
 
 # 編どうしの食い違いの解消と法体の滝
 
+
 def test_0213_difficulty_l2_matches_08():
     ln = _line("08", "| 法体の滝・玉田渓谷 |")
     assert "**L2**" in ln and "L1〜L2" not in ln
@@ -190,9 +195,11 @@ def test_hut_capacities_from_council_in_08_09():
 
 
 def test_canoe_park_hours_agree_08_09_10():
-    for book, needles in (("08", ("竹嶋潟カヌーパーク（金浦B&G海洋センター） | にかほ市",)),
-                          ("09", ("| 竹嶋潟カヌーパーク（金浦B&G海洋センター） |",)),
-                          ("10", ("**竹嶋潟カヌーパーク** |",))):
+    for book, needles in (
+        ("08", ("竹嶋潟カヌーパーク（金浦B&G海洋センター） | にかほ市",)),
+        ("09", ("| 竹嶋潟カヌーパーク（金浦B&G海洋センター） |",)),
+        ("10", ("**竹嶋潟カヌーパーク** |",)),
+    ):
         ln = _line(book, *needles)
         assert "9:00〜17:00" in ln and "9:00〜16:00（17:00）（CSV素材・未検証）" not in ln, book
     row = _acts()["ACT-0301"]["operating_hours"][0]

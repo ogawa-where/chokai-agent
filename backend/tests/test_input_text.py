@@ -1,4 +1,5 @@
 """文字列の入力の検査：UTF-8 にできない文字（サロゲート単体）と空白だけの発話は 422（500 にも保存にもしない）。"""
+
 from __future__ import annotations
 
 import pytest
@@ -14,7 +15,10 @@ SURROGATE = "a\ud83d"
 def _send(client, method, path, body):
     """サロゲートは httpx の json= では UTF-8 にできず送れない。JSON の \\u エスケープのまま本文に載せる。"""
     import json
-    return client.request(method, path, content=json.dumps(body).encode("ascii"), headers={"content-type": "application/json"})
+
+    return client.request(
+        method, path, content=json.dumps(body).encode("ascii"), headers={"content-type": "application/json"}
+    )
 
 
 @pytest.fixture
@@ -57,4 +61,9 @@ def test_plan_answer_and_titles_reject_a_lone_surrogate(client):
     assert _send(client, "POST", "/plan", {"conversation_id": conv, "answer": SURROGATE}).status_code == 422
     assert _send(client, "PATCH", f"/conversations/{conv}", {"title": SURROGATE}).status_code == 422
     assert _send(client, "PATCH", "/plans/saved/1", {"title": SURROGATE}).status_code == 422
-    assert _send(client, "POST", "/route", {"conversation_id": conv, "snapshot_id": 1, "origin_ref": SURROGATE}).status_code == 422
+    assert (
+        _send(
+            client, "POST", "/route", {"conversation_id": conv, "snapshot_id": 1, "origin_ref": SURROGATE}
+        ).status_code
+        == 422
+    )

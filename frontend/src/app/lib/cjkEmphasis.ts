@@ -4,9 +4,11 @@
 const CJK_PUNCT = "）」』】》〕｝。、・：；！？（「『【《〔｛";
 export function cjkSafeEmphasis(text: string): string {
   const cls = `[${CJK_PUNCT.replace(/[\]^\\-]/g, "\\$&")}]`;
-  return text
-    // 閉じる「**」の直前が約物 → 約物と「**」の間にゼロ幅スペース
-    .replace(new RegExp(`(${cls})(\\*\\*|\\*)(?=[^\\s*])`, "g"), "$1\u200B$2")
-    // 開く「**」の直後が約物（直前は空白以外） → 「**」と約物の間にゼロ幅スペース
-    .replace(new RegExp(`(?<=[^\\s*])(\\*\\*|\\*)(${cls})`, "g"), "$1\u200B$2");
+  return (
+    text
+      // 閉じる「**」の直前が約物 → 約物と「**」の間にゼロ幅スペース
+      .replace(new RegExp(`(${cls})(\\*\\*|\\*)(?=[^\\s*])`, "g"), "$1\u200B$2")
+      // 開く「**」の直後が約物（直前は空白以外） → 「**」と約物の間にゼロ幅スペース
+      .replace(new RegExp(`(?<=[^\\s*])(\\*\\*|\\*)(${cls})`, "g"), "$1\u200B$2")
+  );
 }

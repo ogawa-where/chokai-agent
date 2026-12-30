@@ -3,6 +3,7 @@
 移動時間は表示だけに使う。プランの枠の計算・判定・検査はこれを読まない。
 schemas は依存の終点なので app.* を import しない（出発点の座標はここで定義する）。
 """
+
 from __future__ import annotations
 
 from typing import Literal

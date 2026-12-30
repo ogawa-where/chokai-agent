@@ -1,4 +1,5 @@
 """気象庁クライアント（clients/jma_client.py）のテスト。ネットワークは使わない。見本は tests/fixtures/jma/ の実データ。*_synthetic.xml だけは合成で、対象市町村に警報が出ている場合・鳥海山に噴火警報が出ている場合を作ったもの"""
+
 from __future__ import annotations
 
 import asyncio
@@ -47,7 +48,11 @@ def test_forecast_merges_three_day_area_and_weekly():
     # 4日目以降は週間予報（県単位）。文はコードから引く
     d14 = by[date(2026, 10, 14)]
     assert (d14.source_area, d14.weather_code, d14.weather_text, d14.pop, d14.temp_max) == (
-        "050000", "203", "くもり時々雨", 70, 20.0,
+        "050000",
+        "203",
+        "くもり時々雨",
+        70,
+        20.0,
     )
 
 
@@ -70,16 +75,20 @@ def test_forecast_tolerates_missing_parts():
 
 
 def _day(code: str, pop: int | None) -> DayForecast:
-    return DayForecast(date=date(2026, 10, 14), weather_code=code, weather_text="", pop=pop,
-                       source_area="050000")
+    return DayForecast(date=date(2026, 10, 14), weather_code=code, weather_text="", pop=pop, source_area="050000")
 
 
 @pytest.mark.parametrize(
     ("code", "pop", "rainy"),
     [
-        ("300", None, True), ("313", 30, True), ("400", 10, True),  # 雨・雪は降水確率によらず
-        ("203", 50, True), ("200", 49, False), ("202", None, False),  # 曇りは50%以上
-        ("103", 80, False), ("100", 0, False),  # 晴れは対象外
+        ("300", None, True),
+        ("313", 30, True),
+        ("400", 10, True),  # 雨・雪は降水確率によらず
+        ("203", 50, True),
+        ("200", 49, False),
+        ("202", None, False),  # 曇りは50%以上
+        ("103", 80, False),
+        ("100", 0, False),  # 晴れは対象外
     ],
 )
 def test_is_rainy(code, pop, rainy):
@@ -167,9 +176,7 @@ def test_r06_hazard_specific_xml_has_same_structure():
 
 
 def test_synthetic_target_municipalities():
-    items = jma.parse_warnings_xml(
-        _bytes("warnings_synthetic_akita.xml"), list(jma.TARGET_MUNICIPALITIES)
-    )
+    items = jma.parse_warnings_xml(_bytes("warnings_synthetic_akita.xml"), list(jma.TARGET_MUNICIPALITIES))
     got = {(w.municipality, w.kind, w.level) for w in items}
     assert got == {
         ("にかほ市", "土砂災害", "warning"),
@@ -379,11 +386,12 @@ def test_warning_item_schema_rejects_unknown_level():
 def test_weather_table_covers_every_jma_code():
     """気象庁の天気予報ページの全 118 コードを持つ。抜けるとフォールバックで別の天気になる（206 は「くもり一時雨か雪」）。"""
     from app.clients.jma_client import _WEATHER_TEXT, weather_text_for
+
     assert len(_WEATHER_TEXT) >= 118
-    assert weather_text_for('206') == 'くもり一時雨か雪'
-    assert weather_text_for('308') == '雨で暴風を伴う'  # 大雨は 306
-    assert weather_text_for('306') == '大雨'
-    assert weather_text_for('406') == '風雪強い'  # 大雪は 405
-    assert weather_text_for('405') == '大雪'
+    assert weather_text_for("206") == "くもり一時雨か雪"
+    assert weather_text_for("308") == "雨で暴風を伴う"  # 大雨は 306
+    assert weather_text_for("306") == "大雨"
+    assert weather_text_for("406") == "風雪強い"  # 大雪は 405
+    assert weather_text_for("405") == "大雪"
     for code, text in _WEATHER_TEXT.items():
-        assert text and '晴' not in text.replace('晴れ', '') and '曇' not in text, code
+        assert text and "晴" not in text.replace("晴れ", "") and "曇" not in text, code

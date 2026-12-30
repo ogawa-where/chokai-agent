@@ -1,4 +1,5 @@
 """管理認証・権限・モデル状態の非 HTTP テスト。外部接続は行わない。"""
+
 import asyncio
 from datetime import UTC, datetime, timezone
 from types import SimpleNamespace
@@ -17,7 +18,9 @@ NOW = datetime.now(UTC)
 
 @pytest.fixture
 def configured(monkeypatch):
-    settings = Settings(admin_names=" ＨＡＲＵＫＡ , Second Admin ", admin_passphrase="秘密の合言葉", model_switcher_url="http://fake")
+    settings = Settings(
+        admin_names=" ＨＡＲＵＫＡ , Second Admin ", admin_passphrase="秘密の合言葉", model_switcher_url="http://fake"
+    )
     monkeypatch.setattr(accounts, "get_settings", lambda: settings)
     monkeypatch.setattr(llm_profile, "get_settings", lambda: settings)
     monkeypatch.setattr(accounts, "attempts", accounts.LoginAttempts())
@@ -132,18 +135,27 @@ class FakeSwitcher:
     def client(self, timeout):
         self.timeouts.append(timeout)
         owner = self
+
         class Client:
             async def __aenter__(self):
                 return self
+
             async def __aexit__(self, *args):
                 pass
+
             async def post(self, url, json):
                 assert url == "http://fake/switch" and json == {"target": "fast"}
                 owner.entered.set()
                 await owner.release.wait()
-                return httpx.Response(500 if owner.fail else 200, json={"ok": not owner.fail}, request=httpx.Request("POST", url))
+                return httpx.Response(
+                    500 if owner.fail else 200, json={"ok": not owner.fail}, request=httpx.Request("POST", url)
+                )
+
             async def get(self, url):
-                return httpx.Response(200, json={"active": "detailed" if owner.fail else "fast"}, request=httpx.Request("GET", url))
+                return httpx.Response(
+                    200, json={"active": "detailed" if owner.fail else "fast"}, request=httpx.Request("GET", url)
+                )
+
         return Client()
 
 
@@ -203,17 +215,23 @@ async def test_switch_failure_and_disabled(configured):
 async def test_failed_switch_recovers_remote_active(configured):
     repos = MemoryRepos()
     user = await repos.create_user("a", "A", "ja")
+
     class RecoveringClient:
         def __init__(self, **kwargs):
             pass
+
         async def __aenter__(self):
             return self
+
         async def __aexit__(self, *args):
             pass
+
         async def post(self, *args, **kwargs):
             raise TimeoutError("応答がありません")
+
         async def get(self, url):
             return httpx.Response(200, json={"active": "fast"}, request=httpx.Request("GET", url))
+
     state = llm_profile.ProfileState(RecoveringClient)
     await state.start(repos, configured, user.id, "fast")
     await state.task
@@ -225,6 +243,7 @@ def test_all_llm_builders_use_active_profile(configured, monkeypatch):
     from app.usecases.chat_turn import build_llm
     from app.usecases.chat_turn.llm_factory import build_rewrite_llm
     from app.usecases.llm_pool import build_writer_llm
+
     state = llm_profile.ProfileState()
     state.active = "fast"
     monkeypatch.setattr(llm_profile, "state", state)

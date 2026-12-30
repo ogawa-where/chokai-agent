@@ -12,32 +12,15 @@ import { hasLunchDetail } from "../lib/plan";
 // readOnly（マイプランの詳細）: 登録時の payload をそのまま描き、チップ・外す・固定・前提の切り替え・登録ボタン・地点変更の入口は出さない。
 // 枠の文（見出し・ボタン・注記）は lib/i18n の t。payload の文は組んだときの言語のまま出す。
 // 外へ出す部品（PlanPanel・PlanOverlay・PlanSummaryCard・PlanChips・NewConversationSuggest）が useLang() で購読し、中の小部品は親と一緒に描き直す（モジュールの t を読む）。
-import {
-  PLAN_ROW_STAGGER_MS,
-  PLAN_ROW_FADE_MS,
-  PLAN_ROWS_MAX_MS,
-} from "../lib/revealTiming";
+import { PLAN_ROW_STAGGER_MS, PLAN_ROW_FADE_MS, PLAN_ROWS_MAX_MS } from "../lib/revealTiming";
 import { activityImage, useImageManifest } from "../lib/images";
-import {
-  type ReactNode,
-  type CSSProperties,
-  Suspense,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, type CSSProperties, Suspense, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useBackToClose } from "../lib/useBackToClose";
 import { Loader2, X } from "lucide-react";
 
 import { t, useLang } from "../lib/i18n";
-import {
-  dateLabel,
-  groupSlots,
-  type DismissedItem,
-  type PlanAction,
-  type PlanPayload,
-} from "../lib/plan";
+import { dateLabel, groupSlots, type DismissedItem, type PlanAction, type PlanPayload } from "../lib/plan";
 import { NoPlanDetails, PlanItinerary } from "./PlanItinerary";
 import type { MapPoint } from "../lib/pinGroups";
 import { proposalLabel } from "../lib/proposalLabel";
@@ -105,32 +88,18 @@ export function PlanChips({
   const filteredChips =
     plan.status === "ok" || plan.status === "no_plan"
       ? plan.chips.filter(
-          (c) =>
-            !["easier", "harder", "no_car", "rain_mode", "fair_mode"].includes(c.id) &&
-            !c.id.startsWith("more:"),
+          (c) => !["easier", "harder", "no_car", "rain_mode", "fair_mode"].includes(c.id) && !c.id.startsWith("more:"),
         )
       : [];
-  const chips =
-    plan.question?.kind === "edit"
-      ? []
-      : plan.first_ok
-        ? filteredChips
-        : filteredChips.slice(0, 2);
+  const chips = plan.question?.kind === "edit" ? [] : plan.first_ok ? filteredChips : filteredChips.slice(0, 2);
   const dates = plan.date_chips ?? [];
   // 出発時刻を聞く（need_time）。日付のチップと同じ見た目・同じ送り方（chip_id "time:840" など）。
   const times = plan.status === "need_time" ? (plan.time_chips ?? []) : [];
-  if (chips.length === 0 && dates.length === 0 && times.length === 0 && !extra)
-    return null;
+  if (chips.length === 0 && dates.length === 0 && times.length === 0 && !extra) return null;
   return (
     <div
       role="group"
-      aria-label={
-        dates.length > 0
-          ? t("plan.choose_day")
-          : times.length > 0
-            ? t("plan.choose_time")
-            : heading
-      }
+      aria-label={dates.length > 0 ? t("plan.choose_day") : times.length > 0 ? t("plan.choose_time") : heading}
       data-testid="plan-chips"
     >
       {dates.length > 0 ? (
@@ -199,11 +168,7 @@ function DismissedList({
       <summary>{t("plan.dismissed", { n: items.length })}</summary>
       <ul className="flex flex-col gap-2 mt-2">
         {items.map((x) => (
-          <li
-            key={x.activity_id}
-            className="flex items-center gap-2"
-            data-testid="plan-dismissed-item"
-          >
+          <li key={x.activity_id} className="flex items-center gap-2" data-testid="plan-dismissed-item">
             <div className="min-w-0 flex-1">
               <p className="text-foreground" style={{ fontSize: "0.875rem" }}>
                 {x.title}
@@ -274,8 +239,7 @@ function SavePlan({
   snapshotId?: number | null;
   disabled: boolean;
 }) {
-  if (!onSave || plan.status !== "ok" || (snapshotId ?? plan.snapshot_id) == null)
-    return null;
+  if (!onSave || plan.status !== "ok" || (snapshotId ?? plan.snapshot_id) == null) return null;
   const done = saveState === "saved" || saveState === "duplicate";
   return (
     <div className="save-plan flex flex-wrap items-center gap-2" data-testid="plan-save">
@@ -301,7 +265,9 @@ function SavePlan({
             disabled={disabled || saveState === "saving"}
             aria-busy={saveState === "saving"}
           >
-            <span role={saveState === "saving" ? "status" : undefined}>{t(saveState === "saving" ? "plan.saving" : "plan.save")}</span>
+            <span role={saveState === "saving" ? "status" : undefined}>
+              {t(saveState === "saving" ? "plan.saving" : "plan.save")}
+            </span>
           </button>
           {saveState === "error" && (
             <p role="alert" className="text-destructive" style={{ fontSize: "0.875rem" }}>
@@ -363,13 +329,7 @@ function Itinerary({
         conversationId={conversationId}
       />
       {!readOnly && (
-        <SavePlan
-          plan={plan}
-          onSave={onSave}
-          saveState={saveState}
-          snapshotId={snapshotId}
-          disabled={busy}
-        />
+        <SavePlan plan={plan} onSave={onSave} saveState={saveState} snapshotId={snapshotId} disabled={busy} />
       )}
       <DismissedList
         items={plan.dismissed_items ?? []}
@@ -439,16 +399,14 @@ function MapBlock({
             const planned = plan.plan_state.origin;
             const drawn = route ? route.origin : planned;
             const sameOrigin = planned?.lat === drawn?.lat && planned?.lon === drawn?.lon;
-            return (leg.from_no !== 0 || sameOrigin) &&
-              (leg.to_no !== 100 || !!plan.plan_state.destination || sameOrigin);
+            return (
+              (leg.from_no !== 0 || sameOrigin) && (leg.to_no !== 100 || !!plan.plan_state.destination || sameOrigin)
+            );
           })}
           selectedLeg={selectedLeg}
           showRoute={!!plan.plan_state.origin}
           onClear={onClear}
-          destination={
-            plan.plan_state.destination ??
-            plan.plan_state.origin
-          }
+          destination={plan.plan_state.destination ?? plan.plan_state.origin}
           points={mapPoints(plan)}
           focus={focus}
           activeNo={activeNo}
@@ -460,7 +418,16 @@ function MapBlock({
           onPickOrigin={route?.pick}
         />
       </Suspense>
-      {route && <RouteControls key={plan.snapshot_id} route={route} plan={plan} onAction={onRouteAction} openRequest={routeOpen} pending={routeDraft} />}
+      {route && (
+        <RouteControls
+          key={plan.snapshot_id}
+          route={route}
+          plan={plan}
+          onAction={onRouteAction}
+          openRequest={routeOpen}
+          pending={routeDraft}
+        />
+      )}
     </div>
   );
 }
@@ -493,12 +460,18 @@ function PlanHeading({
   return (
     <div className="min-w-0 flex flex-col">
       <div className="flex items-center gap-2 min-h-11">
-        <Tag className="plan-title whitespace-normal min-w-0 flex-1">{savedTitle || (date ? t("plan.dated_title", { date }) : t("plan.title"))}</Tag>
+        <Tag className="plan-title whitespace-normal min-w-0 flex-1">
+          {savedTitle || (date ? t("plan.dated_title", { date }) : t("plan.title"))}
+        </Tag>
         {trailing}
       </div>
       {(subDate || plan.area?.name || controls.proposalNavigation) && (
         <div className="plan-heading-sub">
-          {subDate && <p className="text-muted-foreground whitespace-normal min-w-0" style={{ fontSize: "0.875rem" }}>{subDate}</p>}
+          {subDate && (
+            <p className="text-muted-foreground whitespace-normal min-w-0" style={{ fontSize: "0.875rem" }}>
+              {subDate}
+            </p>
+          )}
           {plan.area?.name && (
             <p className="text-muted-foreground whitespace-normal min-w-0" style={{ fontSize: "0.875rem" }}>
               {t("plan.area_label", { area: plan.area.name })}
@@ -530,9 +503,7 @@ function useCardMapLink(plan: PlanPayload, conversationId?: number | null) {
   const focusLeg = (leg: TimelineLeg) => {
     setActiveNo(null);
     setFocus(null);
-    setSelectedLeg((old) =>
-      old?.from_no === leg.from_no && old.to_no === leg.to_no ? null : leg,
-    );
+    setSelectedLeg((old) => (old?.from_no === leg.from_no && old.to_no === leg.to_no ? null : leg));
   };
   const cards = useRef(new Map<number, HTMLElement>());
   const [detailNo, setDetailNo] = useState<number | null>(null);
@@ -556,9 +527,7 @@ function useCardMapLink(plan: PlanPayload, conversationId?: number | null) {
     logEvent(conversationId, { kind: "pin", no });
     const el = cards.current.get(no);
     el?.scrollIntoView?.({
-      behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-        ? "auto"
-        : "smooth",
+      behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
       block: "nearest",
     });
   };
@@ -610,7 +579,7 @@ function usePlanWorkspace(
   const onOpenRoute = (save: (action: PlanAction) => void, pending: Item[]) => {
     routeSave.current = save;
     setRouteDraft(pending);
-    setRouteOpen(n => n + 1);
+    setRouteOpen((n) => n + 1);
   };
   return { link, route, routeOpen, routeSave, routeDraft, onOpenRoute };
 }
@@ -632,7 +601,12 @@ export function PlanPanel({
 }) {
   useLang();
   const { plan, busy } = controls;
-  const { link, route, routeOpen, routeSave, routeDraft, onOpenRoute } = usePlanWorkspace(plan, snapshotId, conversationId, onAuthError);
+  const { link, route, routeOpen, routeSave, routeDraft, onOpenRoute } = usePlanWorkspace(
+    plan,
+    snapshotId,
+    conversationId,
+    onAuthError,
+  );
   return (
     <aside
       aria-label={t("plan.title")}
@@ -646,31 +620,37 @@ export function PlanPanel({
           editable={!readOnly && !controls.historical}
           route={route}
           onOpenRoute={onOpenRoute}
-          trailing={<>
-            {busy && (
-              <span
-                className="flex items-center gap-1 text-muted-foreground shrink-0"
-                style={{ fontSize: "0.875rem" }}
-                role="status"
+          trailing={
+            <>
+              {busy && (
+                <span
+                  className="flex items-center gap-1 text-muted-foreground shrink-0"
+                  style={{ fontSize: "0.875rem" }}
+                  role="status"
+                >
+                  <Loader2 size={14} className="animate-spin" aria-hidden />
+                  {t("plan.updating")}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label={t("plan.close")}
+                className="icon-button shrink-0"
+                data-testid="plan-close"
+                hidden={readOnly}
               >
-                <Loader2 size={14} className="animate-spin" aria-hidden />
-                {t("plan.updating")}
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label={t("plan.close")}
-              className="icon-button shrink-0"
-              data-testid="plan-close"
-              hidden={readOnly}
-            >
-              <X size={18} />
-            </button>
-          </>}
+                <X size={18} />
+              </button>
+            </>
+          }
         />
       </header>
-      {controls.error && <p role="alert" className="route-walk-note">{controls.error}</p>}
+      {controls.error && (
+        <p role="alert" className="route-walk-note">
+          {controls.error}
+        </p>
+      )}
       <div className="plan-workspace">
         <div className="plan-map-column shrink-0 px-4 pt-3 pb-1 border-b border-border">
           <MapBlock
@@ -684,13 +664,10 @@ export function PlanPanel({
             route={route}
             routeOpen={routeOpen}
             routeDraft={routeDraft}
-            onRouteAction={readOnly || controls.historical ? undefined : action => routeSave.current?.(action)}
+            onRouteAction={readOnly || controls.historical ? undefined : (action) => routeSave.current?.(action)}
           />
         </div>
-        <div
-          className={`flex-1 min-h-0 overflow-y-auto ${busy ? "opacity-70" : ""}`}
-          data-testid="plan-scroll"
-        >
+        <div className={`flex-1 min-h-0 overflow-y-auto ${busy ? "opacity-70" : ""}`} data-testid="plan-scroll">
           <Itinerary
             controls={controls}
             readOnly={readOnly}
@@ -729,7 +706,12 @@ export function PlanOverlay({
 }) {
   useLang();
   const { plan, busy } = controls;
-  const { link, route, routeOpen, routeSave, routeDraft, onOpenRoute } = usePlanWorkspace(plan, snapshotId, conversationId, onAuthError);
+  const { link, route, routeOpen, routeSave, routeDraft, onOpenRoute } = usePlanWorkspace(
+    plan,
+    snapshotId,
+    conversationId,
+    onAuthError,
+  );
   const backRef = useRef<HTMLButtonElement>(null);
 
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -742,17 +724,14 @@ export function PlanOverlay({
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
-    const opener =
-      document.querySelector<HTMLElement>('[data-testid="plan-summary-open"]') ??
-      previous;
+    const opener = document.querySelector<HTMLElement>('[data-testid="plan-summary-open"]') ?? previous;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     backRef.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       // 詳細の Escape と Tab は詳細自身に任せる。
       const target = e.target instanceof Element ? e.target : document.activeElement;
-      if (e.defaultPrevented || target?.closest('[role="dialog"]') !== sheetRef.current)
-        return;
+      if (e.defaultPrevented || target?.closest('[role="dialog"]') !== sheetRef.current) return;
       if (e.key === "Escape") closeRef.current();
       if (e.key !== "Tab") return;
       const elements = Array.from(
@@ -762,9 +741,7 @@ export function PlanOverlay({
       ).filter(
         (el) =>
           !el.closest("[hidden]") &&
-          !(el.tagName === "SUMMARY" ? el.parentElement?.parentElement : el)?.closest(
-            "details:not([open])",
-          ),
+          !(el.tagName === "SUMMARY" ? el.parentElement?.parentElement : el)?.closest("details:not([open])"),
       );
       const first = elements[0];
       const last = elements.at(-1);
@@ -817,11 +794,7 @@ export function PlanOverlay({
           className="shrink-0 touch-none border-b border-border"
           data-testid="plan-sheet-header"
           onPointerDown={(e) => {
-            if (
-              (e.target as Element).closest("button, a, input, select, textarea") ||
-              e.button > 0
-            )
-              return;
+            if ((e.target as Element).closest("button, a, input, select, textarea") || e.button > 0) return;
             drag.current = { id: e.pointerId, y: e.clientY, time: e.timeStamp };
             setDragging(true);
             e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -837,11 +810,7 @@ export function PlanOverlay({
             drag.current = null;
             setDragging(false);
             setOffset(0);
-            if (
-              distance >= 80 ||
-              (distance > 0 && elapsed > 0 && distance / elapsed >= 0.5)
-            )
-              onClose();
+            if (distance >= 80 || (distance > 0 && elapsed > 0 && distance / elapsed >= 0.5)) onClose();
           }}
           onPointerCancel={() => {
             drag.current = null;
@@ -857,40 +826,34 @@ export function PlanOverlay({
               editable={!controls.historical}
               route={route}
               onOpenRoute={onOpenRoute}
-              trailing={<>
-                {busy && (
-                  <>
-                    <Loader2
-                      size={16}
-                      className="animate-spin shrink-0 text-muted-foreground"
-                      aria-hidden
-                    />
-                    <span role="status" className="sr-only" data-testid="plan-updating-status">
-                      {t("plan.updating")}
-                    </span>
-                  </>
-                )}
-                <button
-                  ref={backRef}
-                  type="button"
-                  onClick={onClose}
-                  className="back-button shrink-0 inline-flex items-center gap-1 min-h-[44px] min-w-[44px] border border-input-border"
-                  data-testid="plan-overlay-back"
-                >
-                  <X size={18} aria-hidden />
-                  {t("plan.back_to_chat")}
-                </button>
-              </>}
+              trailing={
+                <>
+                  {busy && (
+                    <>
+                      <Loader2 size={16} className="animate-spin shrink-0 text-muted-foreground" aria-hidden />
+                      <span role="status" className="sr-only" data-testid="plan-updating-status">
+                        {t("plan.updating")}
+                      </span>
+                    </>
+                  )}
+                  <button
+                    ref={backRef}
+                    type="button"
+                    onClick={onClose}
+                    className="back-button shrink-0 inline-flex items-center gap-1 min-h-[44px] min-w-[44px] border border-input-border"
+                    data-testid="plan-overlay-back"
+                  >
+                    <X size={18} aria-hidden />
+                    {t("plan.back_to_chat")}
+                  </button>
+                </>
+              }
             />
           </div>
         </header>
         {/* 地図・経路の操作・行程を 1 つのスクロール領域に入れる（地図は読み進めると
             上へ流れ、行程が全高を使える）。ヘッダーは固定。 */}
-        <div
-          className="flex-1 min-h-0 overflow-y-auto overscroll-contain"
-          aria-busy={busy}
-          data-testid="plan-scroll"
-        >
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain" aria-busy={busy} data-testid="plan-scroll">
           <div className="overlay-map">
             <MapBlock
               plan={plan}
@@ -903,10 +866,14 @@ export function PlanOverlay({
               route={route}
               routeOpen={routeOpen}
               routeDraft={routeDraft}
-              onRouteAction={controls.historical ? undefined : action => routeSave.current?.(action)}
+              onRouteAction={controls.historical ? undefined : (action) => routeSave.current?.(action)}
             />
           </div>
-          {controls.error && <p role="alert" className="route-walk-note">{controls.error}</p>}
+          {controls.error && (
+            <p role="alert" className="route-walk-note">
+              {controls.error}
+            </p>
+          )}
           <Itinerary
             controls={controls}
             onSave={onSave}
@@ -945,9 +912,7 @@ export function PlanSummaryCard({
   animateRows?: boolean;
 }) {
   const { lang } = useLang();
-  const reduced =
-    typeof window !== "undefined" &&
-    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   let rowIndex = 0;
   // 行番号は描画ごとに同じ順序で割り当てる。復元や組み直しでは動かさない。
   const row = (className: string, style: CSSProperties = {}) =>
@@ -968,22 +933,22 @@ export function PlanSummaryCard({
     .filter((slot) => slot.kind === "activity")
     .map((slot) => activityImage(slot.activity_id, slot.title))
     .find((image) => image !== null);
-  const experiences = groupSlots(plan.slots).flatMap(g => g.items)
-    .filter(s => s.kind === "activity" || (s.kind === "lunch" && !s.lunch?.packed && !!s.lunch?.experience)).slice(0, 5);
+  const experiences = groupSlots(plan.slots)
+    .flatMap((g) => g.items)
+    .filter((s) => s.kind === "activity" || (s.kind === "lunch" && !s.lunch?.packed && !!s.lunch?.experience))
+    .slice(0, 5);
   if (plan.status === "no_plan") return <NoPlanDetails plan={plan} />;
   return (
-    <section
-      className="summary-card"
-      aria-label={t("plan.summary")}
-      data-testid="plan-summary"
-    >
+    <section className="summary-card" aria-label={t("plan.summary")} data-testid="plan-summary">
       {/* サムネイルは見出しの右端（行程の一覧を右に押さない） */}
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           {/* 案の番号と違いの一言は日付の上に小さく。日付・エリアの見出しはそのまま */}
-          {plan.proposal_no && <p {...row("text-sm text-muted-foreground line-clamp-2")} data-testid="plan-proposal-label">
-            {proposalLabel(plan, lang)}
-          </p>}
+          {plan.proposal_no && (
+            <p {...row("text-sm text-muted-foreground line-clamp-2")} data-testid="plan-proposal-label">
+              {proposalLabel(plan, lang)}
+            </p>
+          )}
           <p {...row("text-foreground font-bold font-sans", { fontSize: "1.125rem" })}>
             {dateLabel(plan) ?? t("plan.title")}
             {plan.area?.name && `${lang === "ja" ? "・" : " · "}${plan.area.name}`}
@@ -1003,24 +968,31 @@ export function PlanSummaryCard({
       {/* 条件は見出しの下の 1 行（押すと一覧）。過去の案のカードには出さない */}
       {onAction && <ConditionSummary plan={plan} disabled={busy} onAction={onAction} />}
       <ul className="mt-2 flex flex-col gap-1 list-disc pl-5">
-        {experiences.map(s => {
+        {experiences.map((s) => {
           const sentence = (s.experience || s.lunch?.experience || "").match(/^[^。.!?]+[。.!?]?/)?.[0]?.trim();
-          return <li key={`${s.kind}-${s.no}`} {...row("text-body")}>
-            {keepHyphenated(s.title)}{sentence && <span data-testid="slot-experience"> — {sentence}</span>}
-          </li>;
+          return (
+            <li key={`${s.kind}-${s.no}`} {...row("text-body")}>
+              {keepHyphenated(s.title)}
+              {sentence && <span data-testid="slot-experience"> — {sentence}</span>}
+            </li>
+          );
         })}
       </ul>
-      {(plan.departure || plan.return_leg) && <p {...row("mt-2 text-sm text-muted-foreground")}>
-        {plan.departure && (lang === "ja" ? `${plan.departure.time} ${plan.departure.label}発` : <>{plan.departure.time} Depart {keepHyphenated(plan.departure.label)}</>)}
-        {plan.departure && plan.return_leg && " → "}
-        {plan.return_leg && (lang === "ja" ? `${plan.return_leg.time} 帰着` : `${plan.return_leg.time} Return`)}
-      </p>}
-      <button
-        type="button"
-        className="summary-open mt-3 self-start"
-        onClick={onOpen}
-        data-testid="plan-summary-open"
-      >
+      {(plan.departure || plan.return_leg) && (
+        <p {...row("mt-2 text-sm text-muted-foreground")}>
+          {plan.departure &&
+            (lang === "ja" ? (
+              `${plan.departure.time} ${plan.departure.label}発`
+            ) : (
+              <>
+                {plan.departure.time} Depart {keepHyphenated(plan.departure.label)}
+              </>
+            ))}
+          {plan.departure && plan.return_leg && " → "}
+          {plan.return_leg && (lang === "ja" ? `${plan.return_leg.time} 帰着` : `${plan.return_leg.time} Return`)}
+        </p>
+      )}
+      <button type="button" className="summary-open mt-3 self-start" onClick={onOpen} data-testid="plan-summary-open">
         {t("plan.view_full")}
       </button>
     </section>

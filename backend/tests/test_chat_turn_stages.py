@@ -1,4 +1,5 @@
 """chat_turn パッケージの段（finalize・agent_run・entry）を、段の関数を直接呼んで単体で固定するテスト。LLM とネットワークは使わない"""
+
 from __future__ import annotations
 
 import pytest
@@ -11,8 +12,14 @@ from app.usecases.chat_turn.entry import run_stages
 from app.usecases.planning.core.turn_args import PlanTurn
 
 
-def make_run(turn: PlanTurn | None = None, *, plan_mode: bool = False, held: dict | None = None,
-             held_order: list | None = None, **fields) -> agent_run.AgentRun:
+def make_run(
+    turn: PlanTurn | None = None,
+    *,
+    plan_mode: bool = False,
+    held: dict | None = None,
+    held_order: list | None = None,
+    **fields,
+) -> agent_run.AgentRun:
     ctx = TurnContext(messages=[], settings=Settings(), turn=turn or PlanTurn())
     inputs = agent_run.RunInputs(graph=None, lang="ja", lang_block=None, plan_block=None, sun_text=None, hint=None)
     run = agent_run.AgentRun(ctx=ctx, inputs=inputs, streamer=AnswerStreamer(48))
@@ -45,7 +52,8 @@ async def test_question_hints_are_appended_to_the_replacement_text():
     turn = PlanTurn(question=True, hints=["補足"])
     run = make_run(turn, answer=["元の本文"])
     body, events = await finalize.append_question_hints(
-        run, finalize.FinalBody().replaced_by("直した本文", ["assertion"]))
+        run, finalize.FinalBody().replaced_by("直した本文", ["assertion"])
+    )
     assert events == []
     assert body.replacement == finalize.Replacement("直した本文\n\n補足", ("assertion",))
     assert body.exclude_from == len("直した本文")

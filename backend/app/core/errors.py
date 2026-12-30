@@ -2,6 +2,7 @@
 
 fastapi を import しない（core 層）。HTTP への対応づけ（503）は main.py と routers/_deps.py が行う。
 """
+
 from __future__ import annotations
 
 import socket
@@ -14,7 +15,13 @@ DB_UNAVAILABLE = "保存先に接続できません。しばらくしてから�
 # 保存先の停止とみなす例外の型（接続できない・時間切れ）。asyncpg の接続の切断・起動中・接続数の上限・ロック待ちの時間切れ・
 # デッドロックは SQLAlchemy が素の DBAPIError で投げるので、型だけでは足りず is_db_unavailable が SQLSTATE も見る
 DB_ERRORS: tuple[type[Exception], ...] = (
-    OperationalError, InterfaceError, DisconnectionError, PoolTimeoutError, ConnectionError, TimeoutError, socket.gaierror,
+    OperationalError,
+    InterfaceError,
+    DisconnectionError,
+    PoolTimeoutError,
+    ConnectionError,
+    TimeoutError,
+    socket.gaierror,
 )
 # 一時的な失敗の SQLSTATE：08 接続の例外・53 資源の不足（接続数など）・57 運用者の介入（停止・起動中・取消）・
 # 55P03 ロック待ちの時間切れ・40P01 デッドロック・40001 直列化の失敗。23（制約違反）・22（データの誤り）は含めない

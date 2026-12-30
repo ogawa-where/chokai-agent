@@ -14,6 +14,7 @@
 
 経路取得は表示用。計画の計算と検査には前計算の travel_times.json を使う。
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -95,7 +96,8 @@ async def build_route(
         seq.append((100, destination.lat, destination.lon))
 
     pairs = [
-        (a, b) for a, b in zip(seq, seq[1:])
+        (a, b)
+        for a, b in zip(seq, seq[1:])
         if haversine_m(a[1], a[2], b[1], b[2]) >= SAME_PLACE_M  # 同じ場所（丸池様とサケ採捕場など）は線を引かない
     ]
     results = await asyncio.gather(*(_fetch_leg(a, b, settings, transport, profile) for a, b in pairs))
@@ -103,10 +105,12 @@ async def build_route(
     def finish(result: RoutePayload) -> RoutePayload:
         # 注記は線を出した長い区間があるときだけ（線が1本も無いと誤りの行と2行になる）。
         drawn = {(leg.from_no, leg.to_no) for leg in result.legs}
-        long_drawn = any(
-            (a[0], b[0]) in drawn and haversine_m(a[1], a[2], b[1], b[2]) > WALK_LONG_M for a, b in pairs
+        long_drawn = any((a[0], b[0]) in drawn and haversine_m(a[1], a[2], b[1], b[2]) > WALK_LONG_M for a, b in pairs)
+        result.warnings = (
+            ["walk_long"]
+            if profile == "foot" and long_drawn and payload.plan_state.conditions.has_car.value is not False
+            else []
         )
-        result.warnings = ["walk_long"] if profile == "foot" and long_drawn and payload.plan_state.conditions.has_car.value is not False else []
         return result
 
     legs = [leg for leg, _ in results if leg is not None]
@@ -127,7 +131,10 @@ async def build_route(
 
 
 async def _fetch_leg(
-    a: tuple[int, float, float], b: tuple[int, float, float], settings: Any, transport: Any,
+    a: tuple[int, float, float],
+    b: tuple[int, float, float],
+    settings: Any,
+    transport: Any,
     profile: Literal["driving", "foot"] = "driving",
 ) -> tuple[RouteLeg | None, str]:
     """1区間を問い合わせ、(区間, 結果) を返す。結果は ok・not_ok・failed・origin_far・stop_far。"""
@@ -226,35 +233,52 @@ async def route_for_snapshot(
         result = _err([], origin, "disabled", lang)
     else:
         # 既定の車は既存の呼び出し方を維持する
-        result = await build_route(payload, origin, settings, lang=lang,
-                                   **({"destination": destination} if destination else {}),
-                                   **({"profile": profile} if profile != "driving" else {}))
+        result = await build_route(
+            payload,
+            origin,
+            settings,
+            lang=lang,
+            **({"destination": destination} if destination else {}),
+            **({"profile": profile} if profile != "driving" else {}),
+        )
     data = {
         "snapshot_id": snap.id,
         "profile": profile,
         "trigger": trigger,
         # 個人を特定できる位置を残さない：記録の座標は小数2桁（約1km）に丸める。
         # 道順の計算は丸める前の座標で行う。道の駅（station）は公共の場所なので丸めても困らない
-        "origin": ({"lat": round(origin.lat, 2), "lon": round(origin.lon, 2)}
-                   if origin is not None else None),
+        "origin": ({"lat": round(origin.lat, 2), "lon": round(origin.lon, 2)} if origin is not None else None),
         "origin_mode": origin_mode,
         "origin_ref": origin_ref,
         "legs": len(result.legs),
         # 到着地を画面で選んだときだけ（無い要求の記録は今までと同じ形）
-        **({"destination": {"lat": round(destination.lat, 2), "lon": round(destination.lon, 2)},
-            "destination_mode": destination_mode, "destination_ref": destination_ref} if destination else {}),
+        **(
+            {
+                "destination": {"lat": round(destination.lat, 2), "lon": round(destination.lon, 2)},
+                "destination_mode": destination_mode,
+                "destination_ref": destination_ref,
+            }
+            if destination
+            else {}
+        ),
         "error": result.error,
         "error_code": result.error_code,
     }
     try:
         # 同じ会話の events で自動要求の重複を抑える
-        duplicate = trigger == "auto" and origin is None and any(
-            e.conversation_id == snap.conversation_id and e.kind == "route"
-            and e.data.get("snapshot_id") == snap.id
-            and e.data.get("profile") == profile
-            and e.data.get("trigger") == "auto" and e.data.get("origin") is None
-            and e.data.get("destination") == data["destination"]
-            for e in await repos.list_events(user.id)
+        duplicate = (
+            trigger == "auto"
+            and origin is None
+            and any(
+                e.conversation_id == snap.conversation_id
+                and e.kind == "route"
+                and e.data.get("snapshot_id") == snap.id
+                and e.data.get("profile") == profile
+                and e.data.get("trigger") == "auto"
+                and e.data.get("origin") is None
+                and e.data.get("destination") == data["destination"]
+                for e in await repos.list_events(user.id)
+            )
         )
         if not duplicate:
             await repos.add_event(user.id, snap.conversation_id, "route", data)
@@ -266,6 +290,14 @@ async def route_for_snapshot(
 def origin_candidates(settings: Any = None, lang: str = "ja") -> list[RouteOriginItem]:
     """出発点の候補（route_origins.json。起動時に検査済み）。先頭が実験会場の道の駅おおうち「ぽぽろっこ」。"""
     return [
-        RouteOriginItem(id=o.id, label=o.display_name(lang), lat=o.lat, lon=o.lon, kind=o.kind, aliases=list(o.aliases), name_en=o.name_en)
+        RouteOriginItem(
+            id=o.id,
+            label=o.display_name(lang),
+            lat=o.lat,
+            lon=o.lon,
+            kind=o.kind,
+            aliases=list(o.aliases),
+            name_en=o.name_en,
+        )
         for o in get_planning_data(settings).origins
     ]

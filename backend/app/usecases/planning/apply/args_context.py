@@ -1,4 +1,5 @@
 """apply_args の各段が共有する文脈（ApplyContext）とロガー。"""
+
 from __future__ import annotations
 
 import logging
@@ -48,8 +49,15 @@ class ApplyContext:
         """条件を1つ当てる。拒まれた値（ActionError）は dropped に入れて False を返す。"""
         before = self.out.state.model_copy(deep=True)
         try:
-            res = apply_action(self.out.state, PlanAction(kind="set_condition", key=key, value=value),
-                               today=self.today, data=self.data, current_area=None, current_slots={}, lang=self.lang)
+            res = apply_action(
+                self.out.state,
+                PlanAction(kind="set_condition", key=key, value=value),
+                today=self.today,
+                data=self.data,
+                current_area=None,
+                current_slots={},
+                lang=self.lang,
+            )
         except ActionError as e:
             self.out.dropped.append(f"{key}:{e}")
             return False

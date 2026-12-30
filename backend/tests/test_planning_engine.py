@@ -1,4 +1,5 @@
 """計画エンジン全体: 固定・元に戻す、嗜好の更新、体力、検査器、POST /plan。"""
+
 from __future__ import annotations
 
 from datetime import date as Date
@@ -19,8 +20,17 @@ from app.usecases.planning.run.engine import plan
 
 D = get_planning_data()
 OCT18 = Date(2026, 10, 18)
-SEASONS = [Date(2026, 10, 18), Date(2026, 11, 21), Date(2027, 1, 16), Date(2027, 3, 20), Date(2027, 5, 15),
-           Date(2027, 6, 19), Date(2027, 7, 24), Date(2027, 8, 21), Date(2027, 9, 18)]
+SEASONS = [
+    Date(2026, 10, 18),
+    Date(2026, 11, 21),
+    Date(2027, 1, 16),
+    Date(2027, 3, 20),
+    Date(2027, 5, 15),
+    Date(2027, 6, 19),
+    Date(2027, 7, 24),
+    Date(2027, 8, 21),
+    Date(2027, 9, 18),
+]
 
 
 def acts_of(p):
@@ -66,7 +76,8 @@ def test_default_conditions_never_place_l4_or_l5():
 def test_hard_allows_l4():
     st = state(Date(2027, 8, 21), effort="hard")
     st.interests["mountain"] = st.interests.get("mountain") or __import__(
-        "app.schemas.plan", fromlist=["Interest"]).Interest(mean=2.0, n=2.0, status="confirmed")
+        "app.schemas.plan", fromlist=["Interest"]
+    ).Interest(mean=2.0, n=2.0, status="confirmed")
     p = plan(st, NOW, fair(Date(2027, 8, 21)))
     assert any(act(a).difficulty == 4 for a in acts_of(p)), acts_of(p)
     assert not any(act(a).difficulty >= 5 for a in acts_of(p))
@@ -79,8 +90,9 @@ def test_slots_cover_three_parts_with_times_and_maps():
     p = plan(state(OCT18), NOW, fair(OCT18))
     assert [s.slot for s in p.slots][0] == "morning"
     from test_planning_invariants import _Plan
+
     ctx = _ctx(OCT18)
-    assert not verify_plan(_Plan(p,ctx),ctx)
+    assert not verify_plan(_Plan(p, ctx), ctx)
     for s in p.slots:
         if s.kind == "activity":
             assert s.maps_url.startswith("https://www.google.com/maps/search/?api=1&query=")
@@ -119,8 +131,11 @@ def test_notices_are_verbatim_and_sorted():
         assert [order[n.level] for n in s.notices] == sorted(order[n.level] for n in s.notices)
         for n in s.notices:
             r = D.rules.get(n.rule_id)
-            if r and n.rule_id.startswith(("GATE-", "SAFE-", "CONS-", "PARK-", "BIZ-")) and n.rule_id not in (
-                    "GATE-LEAD-2", "GATE-DAY-1"):
+            if (
+                r
+                and n.rule_id.startswith(("GATE-", "SAFE-", "CONS-", "PARK-", "BIZ-"))
+                and n.rule_id not in ("GATE-LEAD-2", "GATE-DAY-1")
+            ):
                 assert n.what == r.what and n.do == r.do
         if len(s.notices) > 4:
             assert all(n.collapsed == (n.level == "check") for n in s.notices)
@@ -151,7 +166,9 @@ def test_pin_survives_recompute_and_other_changes():
     for chip in ("more:faith_history", "easier", "no_car"):
         p3 = plan(p2.plan_state, NOW, w, PlanAction(kind="chip", chip_id=chip))
         if p3.plan_state.pinned:
-            assert any(s.activity_id == morning.activity_id and s.pinned and s.slot == "morning" for s in p3.slots), chip
+            assert any(s.activity_id == morning.activity_id and s.pinned and s.slot == "morning" for s in p3.slots), (
+                chip
+            )
     p4 = plan(p2.plan_state, NOW, w, PlanAction(kind="unpin", slot="morning"))
     assert p4.plan_state.pinned == {}
 
@@ -261,12 +278,15 @@ def _ctx(day, **cond):
 
 def _plan_with(aid, start, span, ctx, hits=None, mode="fair"):
     from app.usecases.planning.core.gates import required_minutes
-    activity=act(aid); begin=ctx.bounds[start]; end=begin+required_minutes(activity)
-    items=[Item(start=start,span=span,act=activity,hits=hits or [],begin=begin,end=end)]
-    if ctx.start<720 and ctx.end>=810:
-        packed=activity.band in (3,4) and begin<=720 and end>=780
-        items.append(Item(start=1,span=1,kind="lunch",begin=720,end=780,packed=packed))
-    return Assembled(area="x",mode=mode,items=items,total=0,free_slots=0)
+
+    activity = act(aid)
+    begin = ctx.bounds[start]
+    end = begin + required_minutes(activity)
+    items = [Item(start=start, span=span, act=activity, hits=hits or [], begin=begin, end=end)]
+    if ctx.start < 720 and ctx.end >= 810:
+        packed = activity.band in (3, 4) and begin <= 720 and end >= 780
+        items.append(Item(start=1, span=1, kind="lunch", begin=720, end=780, packed=packed))
+    return Assembled(area="x", mode=mode, items=items, total=0, free_slots=0)
 
 
 def test_verify_detects_forbidden_items():
@@ -327,6 +347,7 @@ def _conversation(client, st: PlanState | None = None) -> int:
 
 def test_post_plan_returns_plan_json(client, monkeypatch):
     from app.core.settings import get_settings
+
     monkeypatch.setattr(get_settings(), "intake_questions", False)
     conv_id = _conversation(client, state(OCT18))
     res = client.post("/plan", json={"conversation_id": conv_id})
@@ -355,6 +376,7 @@ def test_post_plan_reply_highlights_match_saved_message(client, monkeypatch):
         return payload
 
     from app.usecases import conversations, plan_action
+
     monkeypatch.setattr(plan_action, "build_plan", themed_plan)
     conv_id = _conversation(client, state(OCT18))
     res = client.post("/plan", json={"conversation_id": conv_id, "answer": "お願いします"})

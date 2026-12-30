@@ -1,4 +1,5 @@
 """Repos の契約テスト：MemoryRepos と PgRepos の両方から同じ関数を呼び、同じ振る舞いかを確かめる。連番の id は実装ごとに違うので、無い id には十分大きな値を使う"""
+
 from __future__ import annotations
 
 import datetime as dt
@@ -225,9 +226,7 @@ async def export_listing(r: Repos) -> None:
     assert await r.list_users(a.created_at, None, [a.login_id]) == [a]
     assert await r.list_users(None, a.created_at, [a.login_id]) == []
     assert await r.list_users(a.created_at, a.created_at, None) == []
-    assert await r.list_users(
-        a.created_at, b.created_at + dt.timedelta(seconds=1), [b.login_id]
-    ) == [b]
+    assert await r.list_users(a.created_at, b.created_at + dt.timedelta(seconds=1), [b.login_id]) == [b]
     assert [u.created_at for u in users] == sorted(u.created_at for u in users)
     assert a.created_at.utcoffset() == dt.timedelta(0)
 
@@ -266,7 +265,6 @@ async def export_listing(r: Repos) -> None:
     assert [p.id for p in await r.list_user_saved(a.id)] == [saved.id, active.id]
     assert [p.id for p in await r.list_user_saved(b.id)] == [other_saved.id]
     assert await r.list_user_saved(MISSING) == []
-
 
 
 async def client_turn_lookup_is_owned_and_cross_conversation(r: Repos) -> None:
@@ -326,21 +324,21 @@ async def admin_roles_settings_and_activity(r: Repos) -> None:
 
 
 async def conversation_titles_and_deletion(r: Repos) -> None:
-    user = await r.create_user('titles-contract', 'A', 'ja')
-    first = await r.create_conversation(user.id, 'first')
-    second = await r.create_conversation(user.id, 'second')
+    user = await r.create_user("titles-contract", "A", "ja")
+    first = await r.create_conversation(user.id, "first")
+    second = await r.create_conversation(user.id, "second")
     for conv in (first, second):
-        await r.add_message(conv.id, 'user', 'hello', {})
+        await r.add_message(conv.id, "user", "hello", {})
     await r.touch_conversation(second.id, T0)
-    await r.update_conversation(second.id, pinned=True, title='manual', title_source='manual')
-    await r.update_conversation(second.id, title='auto', title_source='answer', expected_source=('temporary',))
-    assert (await r.get_conversation(second.id)).title == 'manual'
+    await r.update_conversation(second.id, pinned=True, title="manual", title_source="manual")
+    await r.update_conversation(second.id, title="auto", title_source="answer", expected_source=("temporary",))
+    assert (await r.get_conversation(second.id)).title == "manual"
     assert [c.id for c in await r.list_conversation_items(user.id)] == [second.id, first.id]
-    snap = await r.add_snapshot(second.id, {}, {}, None, 'chat', None)
-    saved = await r.save_plan(user.id, second.id, snap.id, 'saved', 'title-hash')
-    await r.rename_saved(saved.id, 'renamed')
-    assert (await r.get_saved(saved.id)).title == 'renamed'
-    deleted_snap = await r.add_snapshot(first.id, {}, {}, None, 'chat', None)
+    snap = await r.add_snapshot(second.id, {}, {}, None, "chat", None)
+    saved = await r.save_plan(user.id, second.id, snap.id, "saved", "title-hash")
+    await r.rename_saved(saved.id, "renamed")
+    assert (await r.get_saved(saved.id)).title == "renamed"
+    deleted_snap = await r.add_snapshot(first.id, {}, {}, None, "chat", None)
     await r.update_conversation(first.id, deleted_at=T0)
     assert [c.id for c in await r.list_conversation_items(user.id)] == [second.id]
     assert (await r.latest_conversation(user.id)).id == second.id

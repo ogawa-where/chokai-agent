@@ -4,6 +4,7 @@
 各段は `async def stage(ctx) -> AsyncIterator[dict]` で、イベントを返した段でターンが終わる
 （entry.run_stages が止める）。何も返さなければ次の段へ進む。
 """
+
 from __future__ import annotations
 
 import re
@@ -46,11 +47,18 @@ async def adopt_preferences(ctx: TurnContext) -> AsyncIterator[dict]:
     turn, settings = ctx.turn, ctx.settings
     if ctx.preference_keys:
         payload = rebuild_preferences(turn, ctx.preference_keys, get_planning_data(settings))
-        yield {'event': 'preference_adopted', 'data': dict(keys=ctx.preference_keys, source='rule' if read_preferences(turn.user_text) else 'llm')}
-        yield {'event': 'plan', 'data': plan_event_data(payload)}
-        yield sse_event('token', TokenEvent(text=payload.change_note or ''))
+        yield {
+            "event": "preference_adopted",
+            "data": dict(keys=ctx.preference_keys, source="rule" if read_preferences(turn.user_text) else "llm"),
+        }
+        yield {"event": "plan", "data": plan_event_data(payload)}
+        yield sse_event("token", TokenEvent(text=payload.change_note or ""))
         # 好みへの返答も、変えた内容の文に黄色の強調を付ける（ほかの返答と同じ規則）
-        yield done_event(highlights=compute_highlights(payload.change_note or '', turn.user_text, lang=turn.lang, plan_mode=True, plan_payload=payload))
+        yield done_event(
+            highlights=compute_highlights(
+                payload.change_note or "", turn.user_text, lang=turn.lang, plan_mode=True, plan_payload=payload
+            )
+        )
 
 
 async def answer_from_shown_plan(ctx: TurnContext) -> AsyncIterator[dict]:
@@ -60,8 +68,10 @@ async def answer_from_shown_plan(ctx: TurnContext) -> AsyncIterator[dict]:
     if reply:
         if confirmation:
             turn.payloads.append(confirmation)
-            yield {'event': 'plan', 'data': plan_event_data(confirmation)}
-        yield sse_event('token', TokenEvent(text=ctx.pending_answer_text(reply)))  # 質問待ちのカードがあれば、その問いを続ける
+            yield {"event": "plan", "data": plan_event_data(confirmation)}
+        yield sse_event(
+            "token", TokenEvent(text=ctx.pending_answer_text(reply))
+        )  # 質問待ちのカードがあれば、その問いを続ける
         yield done_event()
 
 
@@ -70,11 +80,11 @@ async def apply_area_request(ctx: TurnContext) -> AsyncIterator[dict]:
     turn, settings = ctx.turn, ctx.settings
     area_data = get_planning_data(settings)
     selected_areas = area_change_request(turn.user_text, area_data)
-    if not ctx.force_question and turn.plan_payload and turn.plan_payload.status == 'ok' and selected_areas is not None:
+    if not ctx.force_question and turn.plan_payload and turn.plan_payload.status == "ok" and selected_areas is not None:
         payload = rebuild_areas(turn, selected_areas, area_data)
-        yield {'event': 'plan', 'data': plan_event_data(payload)}
+        yield {"event": "plan", "data": plan_event_data(payload)}
         # rebuild_areas は change_note を必ず付ける。万一 None なら、元と同じく TokenEvent の検証で落とす
-        yield sse_event('token', TokenEvent.model_validate({'text': payload.change_note}))
+        yield sse_event("token", TokenEvent.model_validate({"text": payload.change_note}))
         yield done_event()
         return
     if not ctx.force_question and turn.plan_payload is None and explicit_plan_request(turn.user_text):
@@ -82,25 +92,27 @@ async def apply_area_request(ctx: TurnContext) -> AsyncIterator[dict]:
         if areas:
             turn.plan_state = turn.current_state()
             turn.plan_state.conditions.areas.value = areas
-            turn.plan_state.conditions.areas.status = 'confirmed'
+            turn.plan_state.conditions.areas.status = "confirmed"
 
 
 async def answer_area_help(ctx: TurnContext) -> AsyncIterator[dict]:
     """エリアの選び方の相談に定型で答える。"""
     area_help = area_help_answer(ctx.turn.user_text)
     if area_help:
-        yield sse_event('token', TokenEvent(text=ctx.pending_answer_text(area_help)))
+        yield sse_event("token", TokenEvent(text=ctx.pending_answer_text(area_help)))
         yield done_event()
 
 
 async def answer_about_agent(ctx: TurnContext) -> AsyncIterator[dict]:
     """「他の AI との違いは？」に定型で答える。"""
     turn = ctx.turn
-    if topic(turn.user_text, 'ai_names') and topic(turn.user_text, 'difference'):
-        text = ('I build day trips using Chokai Quasi-National Park materials, Japan Meteorological Agency forecasts, road travel times, and facility opening seasons. I remember your preferences from our conversation and use them in the next suggestion.'
-                if answer_language(turn.user_text) == 'en' else
-                '鳥海国定公園の資料や気象庁の予報、道路の所要時間、施設の営業期間をもとに、日帰りの案を組みます。会話から好みを覚えて、次の案に生かします。')
-        yield sse_event('token', TokenEvent(text=ctx.pending_answer_text(text)))
+    if topic(turn.user_text, "ai_names") and topic(turn.user_text, "difference"):
+        text = (
+            "I build day trips using Chokai Quasi-National Park materials, Japan Meteorological Agency forecasts, road travel times, and facility opening seasons. I remember your preferences from our conversation and use them in the next suggestion."
+            if answer_language(turn.user_text) == "en"
+            else "鳥海国定公園の資料や気象庁の予報、道路の所要時間、施設の営業期間をもとに、日帰りの案を組みます。会話から好みを覚えて、次の案に生かします。"
+        )
+        yield sse_event("token", TokenEvent(text=ctx.pending_answer_text(text)))
         yield done_event()
 
 
@@ -108,26 +120,46 @@ async def rebuild_for_rain(ctx: TurnContext) -> AsyncIterator[dict]:
     """「雨なら？」で、表示中のプランを雨の日向けに組み直す。"""
     turn, settings = ctx.turn, ctx.settings
     shown = turn.plan_payload
-    if (not ctx.force_question and shown and shown.status == 'ok' and rain_change_request(turn.user_text)
-            # 雨の頼みに別の日が一緒に言われたら（「日付を8月21日に変えて。雨でもいいよ」）、雨だけで組み直して日付を黙って落とさず、通常の経路で一緒に読む
-            and not any(d is None or d != shown.date for _, d in find_date_phrases(turn.user_text, (turn.now or datetime.now(JST)).date(), shown.date))):
-        payload = rebuild_for_direction(turn.plan_payload, 'rain', turn.now or datetime.now(JST), turn.weather, get_planning_data(settings), turn.lang)
+    if (
+        not ctx.force_question
+        and shown
+        and shown.status == "ok"
+        and rain_change_request(turn.user_text)
+        # 雨の頼みに別の日が一緒に言われたら（「日付を8月21日に変えて。雨でもいいよ」）、雨だけで組み直して日付を黙って落とさず、通常の経路で一緒に読む
+        and not any(
+            d is None or d != shown.date
+            for _, d in find_date_phrases(turn.user_text, (turn.now or datetime.now(JST)).date(), shown.date)
+        )
+    ):
+        payload = rebuild_for_direction(
+            turn.plan_payload,
+            "rain",
+            turn.now or datetime.now(JST),
+            turn.weather,
+            get_planning_data(settings),
+            turn.lang,
+        )
         turn.payloads.append(payload)
-        yield {'event': 'plan', 'data': plan_event_data(payload)}
-        yield sse_event('token', TokenEvent(text=payload.change_note or plan_answer_text(payload, lang=turn.lang)))
+        yield {"event": "plan", "data": plan_event_data(payload)}
+        yield sse_event("token", TokenEvent(text=payload.change_note or plan_answer_text(payload, lang=turn.lang)))
         yield done_event()
 
 
 async def apply_light_meal(ctx: TurnContext) -> AsyncIterator[dict]:
     """「お昼は軽めに」だけの依頼を、昼食の編集としてそのまま適用する。"""
     turn, settings = ctx.turn, ctx.settings
-    if not ctx.force_question and turn.plan_payload and turn.plan_payload.status == 'ok' and topic(turn.user_text, 'light_meal'):
+    if (
+        not ctx.force_question
+        and turn.plan_payload
+        and turn.plan_payload.status == "ok"
+        and topic(turn.user_text, "light_meal")
+    ):
         ops = edit_read.ops_from_text(turn.user_text, turn)
-        if len(ops) == 1 and ops[0].op == 'set_lunch' and ops[0].kind == 'light':
+        if len(ops) == 1 and ops[0].op == "set_lunch" and ops[0].kind == "light":
             payload = run_plan_edit(ops, turn, settings=settings)
             turn.payloads.append(payload)
-            yield {'event': 'plan', 'data': plan_event_data(payload)}
-            yield sse_event('token', TokenEvent(text=payload.change_note))
+            yield {"event": "plan", "data": plan_event_data(payload)}
+            yield sse_event("token", TokenEvent(text=payload.change_note))
             yield done_event()
 
 
@@ -135,15 +167,20 @@ async def answer_direct_question(ctx: TurnContext) -> AsyncIterator[dict]:
     """出典・好みの確認・雨の日の案など、規則で書ける答えを返す。"""
     turn, settings = ctx.turn, ctx.settings
     direct = None
-    if topic(turn.user_text, 'sources') and (topic(turn.user_text, 'self') or re.search(r'出典|情報源|根拠|基づ|情報.*(?:もと|元)|データ.*どこ', turn.user_text)):
-        direct = ('鳥海国定公園の自治体・観光協会などの公開情報をもとにまとめた資料を使っています。'
-                  '天気は気象庁の予報、移動時間は道路地図（OpenStreetMap）の経路の距離から出した目安です。')
-    if direct and answer_language(turn.user_text) == 'en':
-        direct = ('I use public information from local authorities and tourism associations around Chokai Quasi-National Park, Japan Meteorological Agency forecasts, and road-distance estimates from OpenStreetMap.')
+    if topic(turn.user_text, "sources") and (
+        topic(turn.user_text, "self")
+        or re.search(r"出典|情報源|根拠|基づ|情報.*(?:もと|元)|データ.*どこ", turn.user_text)
+    ):
+        direct = (
+            "鳥海国定公園の自治体・観光協会などの公開情報をもとにまとめた資料を使っています。"
+            "天気は気象庁の予報、移動時間は道路地図（OpenStreetMap）の経路の距離から出した目安です。"
+        )
+    if direct and answer_language(turn.user_text) == "en":
+        direct = "I use public information from local authorities and tourism associations around Chokai Quasi-National Park, Japan Meteorological Agency forecasts, and road-distance estimates from OpenStreetMap."
     direct = direct or preference_answer(turn, get_planning_data(settings))
     direct = direct or rain_plan_answer(turn.user_text, turn.plan_payload, get_planning_data(settings), turn.lang)
     if direct:
-        yield sse_event('token', TokenEvent(text=ctx.pending_answer_text(direct)))
+        yield sse_event("token", TokenEvent(text=ctx.pending_answer_text(direct)))
         yield done_event()
 
 
@@ -165,7 +202,7 @@ async def answer_from_catalog(ctx: TurnContext) -> AsyncIterator[dict]:
     """施設のカタログ（種類・営業）から答える。"""
     catalog = catalog_answers.catalog_answer(ctx.turn, get_planning_data(ctx.settings))
     if catalog:
-        yield sse_event('token', TokenEvent(text=ctx.pending_answer_text(catalog)))
+        yield sse_event("token", TokenEvent(text=ctx.pending_answer_text(catalog)))
         yield done_event()
 
 
@@ -188,24 +225,33 @@ async def reuse_previous_plan(ctx: TurnContext) -> AsyncIterator[dict]:
             state = reuse_state(turn.previous_plan, state, turn.user_text, now.date(), turn.lang)
         else:
             state.intake = settings.intake_questions
-        payload = (engine.plan(state, now, turn.weather, data=get_planning_data(settings), lang=turn.lang)
-                   if turn.weather is not None else
-                   await engine.build_plan(state, now=now, settings=settings, lang=turn.lang))
+        payload = (
+            engine.plan(state, now, turn.weather, data=get_planning_data(settings), lang=turn.lang)
+            if turn.weather is not None
+            else await engine.build_plan(state, now=now, settings=settings, lang=turn.lang)
+        )
         if not turn.previous_plan:
-            payload.change_note = ('I couldn’t find your last plan. Let’s make a plan as usual.' if turn.lang == 'en'
-                                   else '前回のプランが見つかりません。ふつうに組みますね')
+            payload.change_note = (
+                "I couldn’t find your last plan. Let’s make a plan as usual."
+                if turn.lang == "en"
+                else "前回のプランが見つかりません。ふつうに組みますね"
+            )
         turn.payloads.append(payload)
         yield {"event": "plan", "data": plan_event_data(payload)}
-        yield sse_event('token', TokenEvent(text=payload.change_note or plan_answer_text(payload, lang=turn.lang)))
+        yield sse_event("token", TokenEvent(text=payload.change_note or plan_answer_text(payload, lang=turn.lang)))
         yield done_event()
 
 
 async def answer_travel_time(ctx: TurnContext) -> AsyncIterator[dict]:
     """移動時間の問いに、既知の経路か道路距離の目安で答える。"""
     turn, settings = ctx.turn, ctx.settings
-    travel_answer = travel_estimate_answer(turn.user_text, turn.lang) or known_route_answer(turn.user_text, get_planning_data(settings)) or await live_route_answer(turn.user_text, get_planning_data(settings), settings)
+    travel_answer = (
+        travel_estimate_answer(turn.user_text, turn.lang)
+        or known_route_answer(turn.user_text, get_planning_data(settings))
+        or await live_route_answer(turn.user_text, get_planning_data(settings), settings)
+    )
     if travel_answer:
-        yield sse_event('token', TokenEvent(text=travel_answer))
+        yield sse_event("token", TokenEvent(text=travel_answer))
         yield done_event()
 
 
@@ -215,11 +261,12 @@ async def explain_shown_plan(ctx: TurnContext) -> AsyncIterator[dict]:
     if turn.plan_payload is not None:
         explanation = why_plan_answer(turn.user_text, turn.plan_payload, turn.lang)
         if explanation:
-            yield sse_event('token', TokenEvent(text=explanation))
+            yield sse_event("token", TokenEvent(text=explanation))
             yield done_event()
             return
-        comparison = comparison_answer(turn.user_text, turn.plan_payload.comparison_proposals,
-                                       turn.plan_payload.proposal_no, turn.lang)
+        comparison = comparison_answer(
+            turn.user_text, turn.plan_payload.comparison_proposals, turn.plan_payload.proposal_no, turn.lang
+        )
         if comparison:
-            yield sse_event('token', TokenEvent(text=comparison))
+            yield sse_event("token", TokenEvent(text=comparison))
             yield done_event()

@@ -1,4 +1,5 @@
 """発話の地名 → 地域（plan_day.area_mention）の評価セット（eval/stage2/area_mention_set.jsonl）。駅・道の駅・登山口・見どころ・かなとの混ぜ書き・並べた地名を含む。誤った地域に決めたものは0件であること"""
+
 from __future__ import annotations
 
 import json

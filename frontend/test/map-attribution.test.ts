@@ -13,10 +13,16 @@ function setup(theme = "") {
   el.className = "plan-map";
   document.body.append(el);
   map = L.map(el).setView([39, 140], 10);
-  map.attributionControl.setPrefix(false).addAttribution('© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors');
+  map.attributionControl
+    .setPrefix(false)
+    .addAttribution('© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors');
   map.attributionControl.addAttribution(OFM_ATTRIBUTION);
   dispose = installMapAttribution(map, () => "地図の出典を表示");
-  return { el, button: getByRole(el, "button", { name: "地図の出典を表示" }), text: map.attributionControl.getContainer()! };
+  return {
+    el,
+    button: getByRole(el, "button", { name: "地図の出典を表示" }),
+    text: map.attributionControl.getContainer()!,
+  };
 }
 afterEach(() => {
   dispose?.();
@@ -78,8 +84,7 @@ it("does not collapse on the initial map load and zoom", () => {
   map.attributionControl.addAttribution("© OpenStreetMap contributors");
   dispose = installMapAttribution(map, () => "Show map attribution");
   map.setView([39, 140], 10);
-  expect(getByRole(el, "button", { name: "Show map attribution" }))
-    .toHaveAttribute("aria-expanded", "false");
+  expect(getByRole(el, "button", { name: "Show map attribution" })).toHaveAttribute("aria-expanded", "false");
 });
 it("keeps live fallback attribution and isolates control clicks from the map", async () => {
   const { button, text } = setup();
@@ -131,8 +136,7 @@ it("ignores programmatic move and zoom events on a fake map", () => {
   };
   dispose = installMapAttribution(fake as unknown as L.Map, () => "Attribution");
   fireEvent.click(getByRole(el, "button", { name: "Attribution" }));
-  for (const name of ["movestart", "zoomstart", "move", "zoom", "moveend", "zoomend"])
-    handlers.get(name)?.();
+  for (const name of ["movestart", "zoomstart", "move", "zoom", "moveend", "zoomend"]) handlers.get(name)?.();
   expect(text).toBeVisible();
   handlers.get("dragstart")?.();
   expect(text).not.toBeVisible();

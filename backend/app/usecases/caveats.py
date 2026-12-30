@@ -21,6 +21,7 @@ LLM は使わない。文は gate_rules.json の what・do をそのまま使い
   - 英語の問い（lang.answer_language が EN）は、語の照合に *_EN を、注意の文に規則の英訳（text_en。
     選び方は planning/write/render.py の rule_text と同じ）を、確認先に label_en を使う
 """
+
 from __future__ import annotations
 
 import logging
@@ -45,15 +46,21 @@ MOUNTAIN_ZONES = frozenset({"mountain", "summit"})
 
 
 # 料金・人数の「1人」（「1人あたり」「大人1人につき」「1人500円」）は一人で行く話ではない
-SOLO = re.compile(r"(?:一人|ひとり|独り|1人|単独|ソロ|おひとり)(?!あたり|当たり|につき|分|[0-9]|いくら|何円|ずつ|ひとり)")
+SOLO = re.compile(
+    r"(?:一人|ひとり|独り|1人|単独|ソロ|おひとり)(?!あたり|当たり|につき|分|[0-9]|いくら|何円|ずつ|ひとり)"
+)
 EARLY = re.compile(r"早朝|朝早|夜明け|明け方|未明|深夜|夜中|夜間|ご来光|御来光|日の出|夕方|日没|薄暗")
-KIDS = re.compile(r"子ども|子供|こども|子連れ|小学生|小学[1-3一二三]年|小[1-3一二三](?:の|と|を|が|は|$)|低学年|幼児|未就学|園児"
-                  r"|保育園|幼稚園|キッズ|息子|娘")
+KIDS = re.compile(
+    r"子ども|子供|こども|子連れ|小学生|小学[1-3一二三]年|小[1-3一二三](?:の|と|を|が|は|$)|低学年|幼児|未就学|園児"
+    r"|保育園|幼稚園|キッズ|息子|娘"
+)
 PADDLE = re.compile(r"カヌー|カヤック|SUP|サップ|パドル|ボート遊び")
 DAYTRIP = re.compile(r"日帰り|その日のうちに|当日中に|日中だけ")
 CLIMB = re.compile(r"登山|登頂|山頂|頂上|新山|七高山|ご来光|御来光|登りたい|登る|登れ|登って|登り|縦走|山登り|登拝")
 SUMMIT = re.compile(r"山頂|頂上|新山|七高山|登頂|ご来光|御来光|登拝|御室")
-NATURE = re.compile(r"湿原|森|沢|渓谷|滝|散策|ハイキング|ハイク|トレッキング|山歩き|自然観察|ブナ|きのこ|キノコ|山菜|林道|遊歩道|木道")
+NATURE = re.compile(
+    r"湿原|森|沢|渓谷|滝|散策|ハイキング|ハイク|トレッキング|山歩き|自然観察|ブナ|きのこ|キノコ|山菜|林道|遊歩道|木道"
+)
 SNOW = re.compile(r"スノーシュー|スノーハイク|雪山|雪上|バックカントリー|山スキー|春スキー|残雪|かんじき|冬山")
 BEAR = re.compile(r"熊|クマ|くま(?:が|は|に|の|よけ|鈴)")
 SIGNAL = re.compile(r"電波|圏外|携帯(?:電話)?(?:が|は|の)?(?:つなが|使え|入|通じ)|スマホ(?:が|は)?(?:つなが|使え)|通信")
@@ -64,15 +71,21 @@ DOING = re.compile(
     r"|できますか|できる\?|どうすれば|注意|気をつけ|気を付け|出かけ|出掛け|遊び|渡り(?!鳥)|渡る"
 )
 # 話の中心が歴史・由来・名前など（行く・する話ではない）
-HISTORY = re.compile(r"歴史|由来|伝説|成り立ち|語源|起源|いわれ|謂れ|名前の意味|何年前|いつ頃|いつごろ|誰が|ゆかり|祭神|創建|開山")
+HISTORY = re.compile(
+    r"歴史|由来|伝説|成り立ち|語源|起源|いわれ|謂れ|名前の意味|何年前|いつ頃|いつごろ|誰が|ゆかり|祭神|創建|開山"
+)
 # 歴史の語があっても、これがあれば行く話とみなす
-STRONG_DOING = re.compile(r"たい|予定|つもり|行く|行って|行き|計画|プラン|日帰り|(?<!素)泊ま|大丈夫|注意|気をつけ|気を付け")
+STRONG_DOING = re.compile(
+    r"たい|予定|つもり|行く|行って|行き|計画|プラン|日帰り|(?<!素)泊ま|大丈夫|注意|気をつけ|気を付け"
+)
 # 電話番号・連絡先・定員・料金・受付時間だけを聞く問い。下の ACT（行く・する行為そのものの語）が無ければ
 # 注意を足さない（「登山ガイド協会」「素泊まり」は行為ではない）
 ADMIN = re.compile(r"電話|番号|問い合わせ|問合せ|連絡先|定員|料金|運賃|いくら|何円|受付時間|営業時間|予約")
-ACT = re.compile(r"行き|行っ|行く|行け|訪ね|訪れ|歩き|歩く|歩け|散策|登り|登っ|登る|登れ|ハイク|トレッキング|見に|借り|乗り(?!場)"
-                 r"|体験|参加|日帰り|(?<!素)泊ま|宿泊|入山|入れ|キャンプ|泳|予定|つもり|計画|出かけ|出掛け|遊び|渡る"
-                 r"|ガイドを(?:頼|お願い|依頼|頼み)|(?:山頂|頂上)まで")
+ACT = re.compile(
+    r"行き|行っ|行く|行け|訪ね|訪れ|歩き|歩く|歩け|散策|登り|登っ|登る|登れ|ハイク|トレッキング|見に|借り|乗り(?!場)"
+    r"|体験|参加|日帰り|(?<!素)泊ま|宿泊|入山|入れ|キャンプ|泳|予定|つもり|計画|出かけ|出掛け|遊び|渡る"
+    r"|ガイドを(?:頼|お願い|依頼|頼み)|(?:山頂|頂上)まで"
+)
 
 # 問いに出る時期（「12月」「冬」「4月下旬」「GW」「紅葉の時期」）→ 月。無ければ今日の月で見る
 _SEASON_MONTHS: tuple[tuple[re.Pattern, tuple[int, ...]], ...] = (
@@ -87,10 +100,27 @@ _SEASON_MONTHS: tuple[tuple[re.Pattern, tuple[int, ...]], ...] = (
     (re.compile(r"(?<![0-9一-龯])夏|\bsummer\b", re.I), (6, 7, 8)),
     (re.compile(r"(?<![0-9一-龯])秋(?!田)|\b(?:autumn|fall season|in the fall|in fall)\b", re.I), (9, 10, 11)),
 )
-_MONTH_EN = ("january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
-             "november", "december")
-_MONTH_EN_RE = re.compile(r"\b(?:(?:in|during|early|mid|late|end of|beginning of|of|next|this) (?:" + "|".join(_MONTH_EN)
-                          + r")|(?:" + "|".join(m for m in _MONTH_EN if m != "may") + r"))\b")
+_MONTH_EN = (
+    "january",
+    "february",
+    "march",
+    "april",
+    "may",
+    "june",
+    "july",
+    "august",
+    "september",
+    "october",
+    "november",
+    "december",
+)
+_MONTH_EN_RE = re.compile(
+    r"\b(?:(?:in|during|early|mid|late|end of|beginning of|of|next|this) (?:"
+    + "|".join(_MONTH_EN)
+    + r")|(?:"
+    + "|".join(m for m in _MONTH_EN if m != "may")
+    + r"))\b"
+)
 
 
 def question_months(question: str) -> tuple[int, ...]:
@@ -114,53 +144,77 @@ TOBISHIMA = re.compile(r"飛島|とびしま|トビシマ|tobishima|tobi[ -]?(?:
 
 # 英語の問いの語（_en_text で小文字・長音記号なしにした文に当てる。日本語の語と同じ意味の範囲にとどめる）
 # 料金の "per person" "one person" は一人で行く話ではないので入れない
-SOLO_EN = re.compile(r"\b(?:alone|solo|by myself|by ourselves|on my own|just me|single hiker|travel(?:l?ing)? single)\b")
+SOLO_EN = re.compile(
+    r"\b(?:alone|solo|by myself|by ourselves|on my own|just me|single hiker|travel(?:l?ing)? single)\b"
+)
 EARLY_EN = re.compile(
     r"\b(?:early morning|early in the morning|early hours|dawn|daybreak|first light|sunrise|before sunrise|goraiko"
     r"|at night|night ?time|late at night|late night|night (?:hike|walk|climb)|midnight|after dark|in the dark"
-    r"|dusk|sunset|evening|twilight)\b")
+    r"|dusk|sunset|evening|twilight)\b"
+)
 KIDS_EN = re.compile(
     r"\b(?:kids?|children|child|toddlers?|little ones?|infants?|bab(?:y|ies)|preschool(?:er|ers)?|kindergart(?:en|ner|ners)"
     r"|elementary school(?:er|ers)?|grade ?schoolers?|(?:1st|2nd|3rd|first|second|third) grade(?:rs?)?"
-    r"|sons?|daughters?|famil(?:y|ies)|\d{1,2}[ -]?(?:year|yr)s?[ -]?olds?)\b")
-PADDLE_EN = re.compile(r"\b(?:canoe(?:s|ing)?|kayak(?:s|ing)?|sup|stand ?up paddle(?: ?board(?:ing)?)?|paddle ?board(?:s|ing)?"
-                       r"|paddl(?:e|es|ing)|row ?boats?|rowing)\b")
-DAYTRIP_EN = re.compile(r"\b(?:day ?trips?|day visit|same day|in (?:one|a single) day|back (?:on )?the same day"
-                        r"|without staying(?: overnight)?|come back the same day|return the same day)\b")
-CLIMB_EN = re.compile(r"\b(?:climb(?:s|ing|ed)?|ascen(?:t|d|ding)|summit(?:s|ing)?|mountaineering|hike up|hiking up"
-                      r"|reach the (?:top|peak)|top of (?:the )?(?:mt|mount|mountain)|goraiko|shinzan|shichikozan|nanakozan)\b")
-SUMMIT_EN = re.compile(r"\b(?:summit(?:s|ing)?|reach the (?:top|peak)|top of (?:the )?(?:mt|mount|mountain)|goraiko|sunrise from the top"
-                       r"|shinzan|shichikozan|nanakozan|omuro)\b")
+    r"|sons?|daughters?|famil(?:y|ies)|\d{1,2}[ -]?(?:year|yr)s?[ -]?olds?)\b"
+)
+PADDLE_EN = re.compile(
+    r"\b(?:canoe(?:s|ing)?|kayak(?:s|ing)?|sup|stand ?up paddle(?: ?board(?:ing)?)?|paddle ?board(?:s|ing)?"
+    r"|paddl(?:e|es|ing)|row ?boats?|rowing)\b"
+)
+DAYTRIP_EN = re.compile(
+    r"\b(?:day ?trips?|day visit|same day|in (?:one|a single) day|back (?:on )?the same day"
+    r"|without staying(?: overnight)?|come back the same day|return the same day)\b"
+)
+CLIMB_EN = re.compile(
+    r"\b(?:climb(?:s|ing|ed)?|ascen(?:t|d|ding)|summit(?:s|ing)?|mountaineering|hike up|hiking up"
+    r"|reach the (?:top|peak)|top of (?:the )?(?:mt|mount|mountain)|goraiko|shinzan|shichikozan|nanakozan)\b"
+)
+SUMMIT_EN = re.compile(
+    r"\b(?:summit(?:s|ing)?|reach the (?:top|peak)|top of (?:the )?(?:mt|mount|mountain)|goraiko|sunrise from the top"
+    r"|shinzan|shichikozan|nanakozan|omuro)\b"
+)
 NATURE_EN = re.compile(
     r"\b(?:wetlands?|marsh(?:es)?|moors?|bogs?|forests?|woods|gorges?|ravines?|waterfalls?|falls|streams?|hik(?:e|es|ing)"
     r"|trek(?:s|king)?|strolls?|strolling|walk around|walking around|go for a walk|take a walk|nature (?:walk|trail|observation)"
-    r"|trails?|boardwalks?|beech(?:es)?|mushrooms?|wild (?:plants|vegetables)|forest roads?)\b")
-SNOW_EN = re.compile(r"\b(?:snowshoe(?:s|ing)?|snow ?(?:hike|hiking|trek|trekking|walk|walking)|snowy mountains?|backcountry"
-                     r"|ski touring|spring ski(?:ing)?|mountain ski(?:ing)?|remaining snow|snow ?fields?|on the snow"
-                     r"|winter (?:climb|climbing|hike|hiking|mountain|mountaineering))\b")
+    r"|trails?|boardwalks?|beech(?:es)?|mushrooms?|wild (?:plants|vegetables)|forest roads?)\b"
+)
+SNOW_EN = re.compile(
+    r"\b(?:snowshoe(?:s|ing)?|snow ?(?:hike|hiking|trek|trekking|walk|walking)|snowy mountains?|backcountry"
+    r"|ski touring|spring ski(?:ing)?|mountain ski(?:ing)?|remaining snow|snow ?fields?|on the snow"
+    r"|winter (?:climb|climbing|hike|hiking|mountain|mountaineering))\b"
+)
 BEAR_EN = re.compile(r"\bbears?\b(?! in mind| with)")
 SIGNAL_EN = re.compile(
     r"\b(?:(?:cell|cellular|mobile|phone|smartphone|network)(?: phone)? (?:signal|reception|service|coverage)|signal"
-    r"|no service|out of range|no bars|will my phone work|can i (?:use|call with) my (?:phone|mobile|cell))\b")
+    r"|no service|out of range|no bars|will my phone work|can i (?:use|call with) my (?:phone|mobile|cell))\b"
+)
 DOING_EN = re.compile(
     r"\b(?:want to|wanna|would like to|i'?d like to|plan|plans|planning|going to|go to|go there|going|visit|visiting"
     r"|can i|could i|can we|could we|may i|is it ok|is it okay|is it safe|safe|dangerous|should i|should we|careful"
     r"|walk|walking|hike|hiking|climb|climbing|trek|trekking|stroll|trip|tour|stay|staying|camp|camping|swim|swimming"
     r"|rent|borrow|join|participate|take part|try|explore|head(?:ing)? to|enter|entering"
     r"|can (?:my|our) (?:kids?|children|child|son|daughter|family)|can (?:kids|children)"
-    r"|paddl(?:e|ing)|canoeing|kayaking|snowshoeing|day trip|bring|bringing|get to|getting to|access to)\b")
-ADMIN_EN = re.compile(r"\b(?:phone|telephone|number|contact|call|how much|price|prices|fee|fees|fare|fares|cost|costs"
-                      r"|capacity|how many people|opening hours|business hours|book|booking|reservations?|reserve)\b")
-ACT_EN = re.compile(r"\b(?:go|going|visit|visiting|walk|walking|hike|hiking|climb|climbing|trek|trekking|stroll|stay|staying"
-                    r"|rent|borrow|paddle|paddling|canoe|canoeing|kayak|kayaking|sup|ski|skiing|snowshoe|snowshoeing|camp"
-                    r"|camping|swim|swimming|enter|entering|bring|day trip|explore|get to|drive|driving)\b")
+    r"|paddl(?:e|ing)|canoeing|kayaking|snowshoeing|day trip|bring|bringing|get to|getting to|access to)\b"
+)
+ADMIN_EN = re.compile(
+    r"\b(?:phone|telephone|number|contact|call|how much|price|prices|fee|fees|fare|fares|cost|costs"
+    r"|capacity|how many people|opening hours|business hours|book|booking|reservations?|reserve)\b"
+)
+ACT_EN = re.compile(
+    r"\b(?:go|going|visit|visiting|walk|walking|hike|hiking|climb|climbing|trek|trekking|stroll|stay|staying"
+    r"|rent|borrow|paddle|paddling|canoe|canoeing|kayak|kayaking|sup|ski|skiing|snowshoe|snowshoeing|camp"
+    r"|camping|swim|swimming|enter|entering|bring|day trip|explore|get to|drive|driving)\b"
+)
 HISTORY_EN = re.compile(
     r"\b(?:history|historical|origins?|etymology|legends?|myths?|folklore|why is (?:it|this|that|the \w+) (?:called|named)"
     r"|what does (?:the )?name mean|meaning of (?:the |its )?name|name come from|named after|how old is"
     r"|when was (?:it|this|that|the \w+) (?:built|founded|formed|made|established)|who (?:built|founded|named|made)"
-    r"|enshrined|deity|founded)\b")
-STRONG_DOING_EN = re.compile(r"\b(?:want to|wanna|would like to|i'?d like to|plan|plans|planning|going to|visit|visiting"
-                             r"|day trip|stay|staying|is it safe|safe to|careful|ok to|okay to|before (?:i|we) go)\b")
+    r"|enshrined|deity|founded)\b"
+)
+STRONG_DOING_EN = re.compile(
+    r"\b(?:want to|wanna|would like to|i'?d like to|plan|plans|planning|going to|visit|visiting"
+    r"|day trip|stay|staying|is it safe|safe to|careful|ok to|okay to|before (?:i|we) go)\b"
+)
 
 
 def _en_text(s: str) -> str:
@@ -213,7 +267,8 @@ class Caveat:
             if lang == "en":
                 # 英語の名前（label_en）を使う。無くて名前が日本語なら英語のターンでは URL だけにする
                 en_label = (self.link_label_en or "").strip() or (
-                    label if label and not re.search(r"[ぁ-ゖァ-ヺ一-龯]", label) else "")
+                    label if label and not re.search(r"[ぁ-ゖァ-ヺ一-龯]", label) else ""
+                )
                 body += f" (Check: {en_label + ' ' if en_label else ''}{self.link_url})"
             else:
                 body += f"（確認先: {label + ' ' if label else ''}{self.link_url}）"
@@ -367,7 +422,10 @@ PRESENT: dict[str, tuple[tuple[str, ...], ...]] = {
     "GATE-DAY-5": ((r"14時|14:00|午後2時",),),
     "GATE-SOLO-5": ((r"単独|一人|ひとり|1人", r"自粛|遠慮|控え|避け|しないで"),),
     "GATE-SOLO-1": ((r"単独|一人|ひとり|1人", r"同行者|ガイド|複数"),),
-    "GATE-FAC-4": ((r"圏外",), (r"電波", r"届|通じ|入ら|つなが"),),
+    "GATE-FAC-4": (
+        (r"圏外",),
+        (r"電波", r"届|通じ|入ら|つなが"),
+    ),
     "GATE-BEAR-4": ((r"クマ|熊", r"早朝|夕方"),),
     "GATE-BEAR-2": ((r"クマ|熊", r"鈴|クマダス|出没"),),
     "GATE-SNOW-2": ((r"雪崩",),),
@@ -379,25 +437,43 @@ PRESENT: dict[str, tuple[tuple[str, ...], ...]] = {
 
 # 英語の答えで同じ要点を言っている語（小文字にした答えに当てる）
 PRESENT_EN: dict[str, tuple[tuple[str, ...], ...]] = {
-    "GATE-BEAR-1": ((r"\bno[- ]entry\b|closed to (?:entry|the public|visitors)|entry is (?:banned|prohibited|forbidden)",),),
-    "GATE-FERRY-2": ((r"\bstay|on the island|time on", r"\b(?:about |around |only |roughly )?(?:3|three) hours?\b"),
-                     (r"\b(?:stay|staying|spend) (?:the night|overnight)|\bovernight\b|stay on the island",),),
+    "GATE-BEAR-1": (
+        (r"\bno[- ]entry\b|closed to (?:entry|the public|visitors)|entry is (?:banned|prohibited|forbidden)",),
+    ),
+    "GATE-FERRY-2": (
+        (r"\bstay|on the island|time on", r"\b(?:about |around |only |roughly )?(?:3|three) hours?\b"),
+        (r"\b(?:stay|staying|spend) (?:the night|overnight)|\bovernight\b|stay on the island",),
+    ),
     "GATE-FERRY-1": ((r"\bcancel+(?:ed|ation|ations)?\b|\bsuspended\b",),),
     "GATE-DAY-5": ((r"\b14:00\b|\b2(?::00)? ?p\.?m\b|\b2 o'?clock\b",),),
-    "GATE-SOLO-5": ((r"\balone\b|\bsolo\b|by yourself|on your own",
-                     r"refrain|avoid|discourag|do not|don't|should not|shouldn't|not (?:to )?(?:go|enter)"),),
+    "GATE-SOLO-5": (
+        (
+            r"\balone\b|\bsolo\b|by yourself|on your own",
+            r"refrain|avoid|discourag|do not|don't|should not|shouldn't|not (?:to )?(?:go|enter)",
+        ),
+    ),
     "GATE-SOLO-1": ((r"\balone\b|\bsolo\b|by yourself|on your own", r"companion|\bguide|\bgroup|partner|others"),),
-    "GATE-FAC-4": ((r"\bno (?:cell(?:ular)? |phone |mobile )?(?:signal|reception|service|coverage)\b|out of range"
-                    r"|out of (?:service|coverage)",),
-                   (r"(?:signal|reception|coverage)\W+(?:\w+\W+){0,4}?(?:weak|limited|unreliable|spotty|unavailable|patchy"
-                    r"|not available|may not|might not|does not|doesn't|is not|isn't)"
-                    r"|\b(?:no|not|weak|limited|poor|spotty|unreliable|patchy)\W+(?:\w+\W+){0,3}?(?:signal|reception|coverage)\b",),),
+    "GATE-FAC-4": (
+        (
+            r"\bno (?:cell(?:ular)? |phone |mobile )?(?:signal|reception|service|coverage)\b|out of range"
+            r"|out of (?:service|coverage)",
+        ),
+        (
+            r"(?:signal|reception|coverage)\W+(?:\w+\W+){0,4}?(?:weak|limited|unreliable|spotty|unavailable|patchy"
+            r"|not available|may not|might not|does not|doesn't|is not|isn't)"
+            r"|\b(?:no|not|weak|limited|poor|spotty|unreliable|patchy)\W+(?:\w+\W+){0,3}?(?:signal|reception|coverage)\b",
+        ),
+    ),
     "GATE-BEAR-4": ((r"\bbears?\b", r"early morning|dawn|dusk|evening"),),
     "GATE-BEAR-2": ((r"\bbears?\b", r"\bbells?\b|kumadas|sightings?|\bspray\b"),),
     "GATE-SNOW-2": ((r"avalanche",),),
     "GATE-AGE-2": ((r"\bchild|\bkids?\b|grade|elementary", r"guardian|parent|adult", r"accompan"),),
-    "GATE-VOL-1": ((r"helmets?\b[^.\n]{0,40}(?:required|mandatory|compulsory|must)|(?:must|need to|required to) "
-                    r"(?:bring|wear|carry)[^.\n]{0,30}helmet",),),
+    "GATE-VOL-1": (
+        (
+            r"helmets?\b[^.\n]{0,40}(?:required|mandatory|compulsory|must)|(?:must|need to|required to) "
+            r"(?:bring|wear|carry)[^.\n]{0,30}helmet",
+        ),
+    ),
 }
 
 
@@ -422,8 +498,24 @@ def _site_terms(data) -> dict[str, str]:
     from app.usecases.planning.read.area_mentions import AREA_GENERIC, AREA_LANDMARKS, AREA_READINGS
     from app.usecases.planning.read.matching import fold
 
-    generic = {fold(w) for w in AREA_GENERIC} | {fold(w) for w in (
-        "象潟", "矢島", "遊佐", "酒田", "本荘", "仁賀保", "金浦", "吹浦", "鳥海", "西目", "百宅", "にかほ", "由利本荘")}
+    generic = {fold(w) for w in AREA_GENERIC} | {
+        fold(w)
+        for w in (
+            "象潟",
+            "矢島",
+            "遊佐",
+            "酒田",
+            "本荘",
+            "仁賀保",
+            "金浦",
+            "吹浦",
+            "鳥海",
+            "西目",
+            "百宅",
+            "にかほ",
+            "由利本荘",
+        )
+    }
     seen: dict[str, set[str]] = {}
 
     def add(word: str, sid: str) -> None:
@@ -468,26 +560,76 @@ def _site_terms(data) -> dict[str, str]:
 # 英語の問いの地名（_en_text 済みの語 → 日本語の場所の語）。lang.english_names の表に無い表記・呼び方をここに足す。
 # 日本語の語は _site_terms で場所に引けるものにする（「象潟」「遊佐」のように1か所に決まらない語は、英語でも決めない）
 EN_PLACE_ALIASES: dict[str, str] = {
-    "shishigahana": "獅子ヶ鼻湿原", "shishigahana wetland": "獅子ヶ鼻湿原", "shishigahana wetlands": "獅子ヶ鼻湿原",
-    "shishigahana marsh": "獅子ヶ鼻湿原", "shishigahana moor": "獅子ヶ鼻湿原", "shishigahana shitsugen": "獅子ヶ鼻湿原",
-    "nakajimadai": "中島台", "nakajima dai": "中島台", "nakajimadai recreation forest": "中島台",
-    "agariko": "あがりこ大王", "agariko daio": "あがりこ大王", "agariko daiou": "あがりこ大王",
-    "detsubo": "出つぼ", "chokai marimo": "鳥海マリモ",
-    "mototaki": "元滝", "moto taki": "元滝", "motodaki": "元滝", "moto daki": "元滝", "motodaki falls": "元滝", "mototaki falls": "元滝", "mototaki fukuryusui": "元滝",
-    "mt chokai": "鳥海山", "mount chokai": "鳥海山", "chokaisan": "鳥海山", "chokai san": "鳥海山",
-    "mt chokaisan": "鳥海山", "chokai quasi national park": "鳥海国定公園",
-    "shinzan": "新山", "shinzan peak": "新山", "shichikozan": "七高山", "nanakozan": "七高山", "omuro": "御室",
-    "ohama": "御浜", "hokodate": "鉾立", "hokodate visitor center": "鉾立ビジターセンター",
-    "tobishima": "飛島", "tobishima island": "飛島", "tobi shima": "飛島", "tobi island": "飛島",
-    "kisakata": "象潟", "kujukushima": "九十九島", "kujuku shima": "九十九島", "yuza": "遊佐",
-    "haraigawa": "祓川", "takinokoya": "滝ノ小屋", "taki no koya": "滝ノ小屋",
-    "blue line": "鳥海ブルーライン", "blueline": "鳥海ブルーライン", "chokai blue line": "鳥海ブルーライン",
-    "kuwanokidai": "桑ノ木台湿原", "kuwanokidai wetland": "桑ノ木台湿原", "kuwanoki dai": "桑ノ木台湿原",
-    "ryugahara": "竜ヶ原湿原", "takeshimagata": "竹嶋潟", "takenoshimagata": "竹嶋潟",
-    "maruike": "丸池様", "maruike sama": "丸池様", "maruikesama": "丸池様", "ushiwatari": "牛渡川",
-    "dobara falls": "胴腹滝", "dobaradaki": "胴腹滝", "naso no shirataki": "奈曽の白滝", "nasonoshirataki": "奈曽の白滝",
-    "hottai falls": "法体の滝", "hottai no taki": "法体の滝", "tamada gorge": "玉田渓谷",
-    "juroku rakan": "十六羅漢", "jurokurakan": "十六羅漢", "kamaiso": "釜磯海岸", "ohira": "大平",
+    "shishigahana": "獅子ヶ鼻湿原",
+    "shishigahana wetland": "獅子ヶ鼻湿原",
+    "shishigahana wetlands": "獅子ヶ鼻湿原",
+    "shishigahana marsh": "獅子ヶ鼻湿原",
+    "shishigahana moor": "獅子ヶ鼻湿原",
+    "shishigahana shitsugen": "獅子ヶ鼻湿原",
+    "nakajimadai": "中島台",
+    "nakajima dai": "中島台",
+    "nakajimadai recreation forest": "中島台",
+    "agariko": "あがりこ大王",
+    "agariko daio": "あがりこ大王",
+    "agariko daiou": "あがりこ大王",
+    "detsubo": "出つぼ",
+    "chokai marimo": "鳥海マリモ",
+    "mototaki": "元滝",
+    "moto taki": "元滝",
+    "motodaki": "元滝",
+    "moto daki": "元滝",
+    "motodaki falls": "元滝",
+    "mototaki falls": "元滝",
+    "mototaki fukuryusui": "元滝",
+    "mt chokai": "鳥海山",
+    "mount chokai": "鳥海山",
+    "chokaisan": "鳥海山",
+    "chokai san": "鳥海山",
+    "mt chokaisan": "鳥海山",
+    "chokai quasi national park": "鳥海国定公園",
+    "shinzan": "新山",
+    "shinzan peak": "新山",
+    "shichikozan": "七高山",
+    "nanakozan": "七高山",
+    "omuro": "御室",
+    "ohama": "御浜",
+    "hokodate": "鉾立",
+    "hokodate visitor center": "鉾立ビジターセンター",
+    "tobishima": "飛島",
+    "tobishima island": "飛島",
+    "tobi shima": "飛島",
+    "tobi island": "飛島",
+    "kisakata": "象潟",
+    "kujukushima": "九十九島",
+    "kujuku shima": "九十九島",
+    "yuza": "遊佐",
+    "haraigawa": "祓川",
+    "takinokoya": "滝ノ小屋",
+    "taki no koya": "滝ノ小屋",
+    "blue line": "鳥海ブルーライン",
+    "blueline": "鳥海ブルーライン",
+    "chokai blue line": "鳥海ブルーライン",
+    "kuwanokidai": "桑ノ木台湿原",
+    "kuwanokidai wetland": "桑ノ木台湿原",
+    "kuwanoki dai": "桑ノ木台湿原",
+    "ryugahara": "竜ヶ原湿原",
+    "takeshimagata": "竹嶋潟",
+    "takenoshimagata": "竹嶋潟",
+    "maruike": "丸池様",
+    "maruike sama": "丸池様",
+    "maruikesama": "丸池様",
+    "ushiwatari": "牛渡川",
+    "dobara falls": "胴腹滝",
+    "dobaradaki": "胴腹滝",
+    "naso no shirataki": "奈曽の白滝",
+    "nasonoshirataki": "奈曽の白滝",
+    "hottai falls": "法体の滝",
+    "hottai no taki": "法体の滝",
+    "tamada gorge": "玉田渓谷",
+    "juroku rakan": "十六羅漢",
+    "jurokurakan": "十六羅漢",
+    "kamaiso": "釜磯海岸",
+    "ohira": "大平",
 }
 _EN_PLACE_CACHE: dict[str, object] = {}
 
@@ -495,7 +637,6 @@ _EN_PLACE_CACHE: dict[str, object] = {}
 def _en_place_terms() -> dict[str, str]:
     """英語の地名（_en_text 済み）→ 日本語の語。lang.english_names の表 + EN_PLACE_ALIASES（表が読めなければ別称だけ）。"""
     try:
-
         _src, pairs = english_names()
     except Exception:  # ナレッジが読めなくても別称で引く
         logger.debug("caveats: 外国語での表記の表を読めなかった", exc_info=True)
@@ -607,12 +748,24 @@ def _context(question: str, now: datetime, data) -> _Ctx:
     site_rules = frozenset(r for a in data.activities.values() if sids & set(a.site_ids) for r in a.rule_ids)
     e = _en_text(question)
     return _Ctx(
-        question=t, month=now.month, day=now.date(), months=question_months(question), named=named,
-        sites=sites, site_rules=site_rules,
-        solo=_has(SOLO, SOLO_EN, t, e), early=_has(EARLY, EARLY_EN, t, e), kids=_has(KIDS, KIDS_EN, t, e),
-        paddle=_has(PADDLE, PADDLE_EN, t, e), daytrip=_has(DAYTRIP, DAYTRIP_EN, t, e),
-        climb=_has(CLIMB, CLIMB_EN, t, e), summit=_has(SUMMIT, SUMMIT_EN, t, e), nature=_has(NATURE, NATURE_EN, t, e),
-        snow=_has(SNOW, SNOW_EN, t, e), bear=_has(BEAR, BEAR_EN, t, e), signal=_has(SIGNAL, SIGNAL_EN, t, e),
+        question=t,
+        month=now.month,
+        day=now.date(),
+        months=question_months(question),
+        named=named,
+        sites=sites,
+        site_rules=site_rules,
+        solo=_has(SOLO, SOLO_EN, t, e),
+        early=_has(EARLY, EARLY_EN, t, e),
+        kids=_has(KIDS, KIDS_EN, t, e),
+        paddle=_has(PADDLE, PADDLE_EN, t, e),
+        daytrip=_has(DAYTRIP, DAYTRIP_EN, t, e),
+        climb=_has(CLIMB, CLIMB_EN, t, e),
+        summit=_has(SUMMIT, SUMMIT_EN, t, e),
+        nature=_has(NATURE, NATURE_EN, t, e),
+        snow=_has(SNOW, SNOW_EN, t, e),
+        bear=_has(BEAR, BEAR_EN, t, e),
+        signal=_has(SIGNAL, SIGNAL_EN, t, e),
     )
 
 
@@ -630,8 +783,10 @@ def _bear_note(ctx: _Ctx, data) -> tuple[str, str] | None:
             if Date.fromisoformat(p["start"]) <= ctx.day <= Date.fromisoformat(p["end"]):
                 issuer = n.get("issuer", "")
                 ja = f"{n['title']}が出ています（{p['start']}〜{p['end']}、{issuer}）"
-                en = (f"A {_NOTICE_KIND_EN[kind]} is currently in effect ({p['start']} to {p['end']}, "
-                      f"{_ISSUER_EN.get(issuer, issuer)}).")
+                en = (
+                    f"A {_NOTICE_KIND_EN[kind]} is currently in effect ({p['start']} to {p['end']}, "
+                    f"{_ISSUER_EN.get(issuer, issuer)})."
+                )
                 return ja, en
     return None
 
@@ -639,15 +794,25 @@ def _bear_note(ctx: _Ctx, data) -> tuple[str, str] | None:
 def _caveat(rule, ctx: _Ctx, data) -> Caveat:
     link_id = rule.check_link_id
     # クマダスは秋田県の情報。山形県だけの場所なら山形県のクマの情報にする
-    if link_id == "kumadas" and ctx.sites and all(s.prefecture == "山形県" for s in ctx.sites) \
-            and "yamagata_bear" in data.links:
+    if (
+        link_id == "kumadas"
+        and ctx.sites
+        and all(s.prefecture == "山形県" for s in ctx.sites)
+        and "yamagata_bear" in data.links
+    ):
         link_id = "yamagata_bear"
     link = data.links.get(link_id) if link_id else None
     note = _bear_note(ctx, data) if rule.family == "GATE-BEAR" else None
     return Caveat(
-        rule_id=rule.id, level=rule.level, what=rule.what, do=rule.do, why=rule.why,
-        link_label=(link or {}).get("label"), link_url=(link or {}).get("url"),
-        note=note[0] if note else None, note_en=note[1] if note else None,
+        rule_id=rule.id,
+        level=rule.level,
+        what=rule.what,
+        do=rule.do,
+        why=rule.why,
+        link_label=(link or {}).get("label"),
+        link_url=(link or {}).get("url"),
+        note=note[0] if note else None,
+        note_en=note[1] if note else None,
         lead_en=" ".join(rule_text(rule, "en")[:2]) if rule.text_en else None,
         link_label_en=(link or {}).get("label_en"),
     )
@@ -678,7 +843,14 @@ def required_caveats(question: str, answer: str, now: datetime, data) -> list[Ca
         stop_first = 0 if rule.level == "stop" else 1
         # クマ・圏外はどこの山歩きにも付く一般の注意。場所に紐づかないときは、山頂・航路などの固有の注意の後ろ
         generic = 1 if (rid in _GENERIC_RULES and not site_specific) else 0
-        key = (stop_first, 0 if explicit else 1, generic, LEVEL_RANK.get(rule.level, 9), 0 if site_specific else 1, order)
+        key = (
+            stop_first,
+            0 if explicit else 1,
+            generic,
+            LEVEL_RANK.get(rule.level, 9),
+            0 if site_specific else 1,
+            order,
+        )
         picked.append((key, rid))
     picked.sort()
     out: list[Caveat] = []

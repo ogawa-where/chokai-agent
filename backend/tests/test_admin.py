@@ -1,4 +1,5 @@
 """管理 API の HTTP テスト。実行は統括側で行う。"""
+
 import asyncio
 from datetime import UTC, datetime, timezone
 
@@ -31,7 +32,9 @@ def setup(monkeypatch):
 def register(client, name="haruka"):
     """管理者の呼び名は合言葉が要る。/auth/register の API は合言葉を受けないので、管理者名は usecase で作ってセッションを引き継ぐ。"""
     if accounts.name_key(name) in accounts.admin_keys() and accounts.admin_enabled():
-        user, token = asyncio.run(accounts.register(get_repos(), name, "ja", datetime.now(UTC), accounts.get_settings().admin_passphrase))
+        user, token = asyncio.run(
+            accounts.register(get_repos(), name, "ja", datetime.now(UTC), accounts.get_settings().admin_passphrase)
+        )
         client.cookies.set("session", token)
         return {"login_id": user.login_id, "role": user.role}
     response = client.post("/auth/register", json={"display_name": name})
@@ -112,12 +115,15 @@ async def test_model_202_completion_and_saved_meta(setup):
     import httpx
 
     from app.usecases import conversations, turn_prep
+
     client, repos, settings, state = setup
     user, _ = await accounts.register(repos, "haruka", "ja", datetime.now(UTC), settings.admin_passphrase)
     _, token = await accounts.login(repos, "haruka", datetime.now(UTC), "秘密")
     fake = FakeSwitcher()
     state.client_factory = fake.client
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app()), base_url="http://test", cookies={"session": token}) as http:
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=create_app()), base_url="http://test", cookies={"session": token}
+    ) as http:
         response = await http.post("/admin/model", json={"target": "fast"})
         assert response.status_code == 202 and response.json()["switching"]
         await fake.entered.wait()

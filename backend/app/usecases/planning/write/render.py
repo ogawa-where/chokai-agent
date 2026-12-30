@@ -1,4 +1,5 @@
 """プランの枠・注意・理由・チップ・前提・天気・除外の説明を組み立てる。"""
+
 from __future__ import annotations
 
 import re
@@ -71,6 +72,8 @@ LEVEL_ORDER = {"stop": 0, "caution": 1, "check": 2}
 def _cap(s: str) -> str:
     """見出し・選択肢の語は先頭を大文字に（英語の関心名は文の中で使うので小文字で持つ。日本語は変わらない）。"""
     return s[:1].upper() + s[1:]
+
+
 MAX_OPEN_NOTICES = 4
 MAPS_URL = "https://www.google.com/maps/search/?api=1&query={lat},{lon}"
 
@@ -129,9 +132,12 @@ def notice_of(h: Hit, ctx: PlanContext, act: Activity | None, lang: str = "ja") 
     # 判定が組み立てた文は、辞書の key（what_key・why_key）があれば lang で、無ければ日本語のまま
     what, do, why = rule_text(r, lang)
     return Notice(
-        rule_id=r.id, level=r.level, what=what_text(h, lang) if h.what is not None else what,
+        rule_id=r.id,
+        level=r.level,
+        what=what_text(h, lang) if h.what is not None else what,
         do=do_text(h, lang) if h.do is not None else do,
-        why=why_text(h, lang) if h.why is not None else why, link=_link(ctx, link_id, lang),
+        why=why_text(h, lang) if h.why is not None else why,
+        link=_link(ctx, link_id, lang),
     )
 
 
@@ -176,7 +182,11 @@ _QUOTE_MAX = (20, 40)
 
 def _quotable(evidence: str, lang: str) -> bool:
     if lang == "en":
-        return len(evidence.split()) >= 2 and not re.search(r"[ぁ-ゖァ-ヺ一-龯]", evidence) and len(evidence) <= _QUOTE_MAX[1]
+        return (
+            len(evidence.split()) >= 2
+            and not re.search(r"[ぁ-ゖァ-ヺ一-龯]", evidence)
+            and len(evidence) <= _QUOTE_MAX[1]
+        )
     return 4 <= len(evidence) <= _QUOTE_MAX[0]
 
 
@@ -212,13 +222,22 @@ class _ReasonParts:
         tag = season_fit(self.a, self.ctx.day)[1]
         season = t("season." + tag, self.lang)
         plural = tag in ("autumn_leaves", "alpine_flower")
-        return self.add("season", "reason.peak" if plural else "reason.peak_single",
-                        t("fit.peak", self.lang, season=season), season=season)
+        return self.add(
+            "season",
+            "reason.peak" if plural else "reason.peak_single",
+            t("fit.peak", self.lang, season=season),
+            season=season,
+        )
 
     def value_clause(self, value: str) -> str:
         ctx, lang = self.ctx, self.lang
-        return self.add("value", "reason.value", ctx.data.value_labels[value][f"short_{lang}"],
-                        fit_key=f"value:{value}", wish=t(f"value.wish.{value}", lang))
+        return self.add(
+            "value",
+            "reason.value",
+            ctx.data.value_labels[value][f"short_{lang}"],
+            fit_key=f"value:{value}",
+            wish=t(f"value.wish.{value}", lang),
+        )
 
     def secondary(self, code: str, key: str, label: str | None = None, **args: Any) -> None:
         if len(self.sub) >= 2:
@@ -234,7 +253,9 @@ class _ReasonParts:
         a, ctx, lang = self.a, self.ctx, self.lang
         # 体験カードで選んだ体験は、利用者がピン留めしたのではないので「あなたが選んだ体験」と書く。
         chose = a.id not in ctx.explicit_pins
-        text = self.add("pinned", "reason.chosen" if chose else "reason.pinned", t("fit.chosen" if chose else "fit.pinned", lang))
+        text = self.add(
+            "pinned", "reason.chosen" if chose else "reason.pinned", t("fit.chosen" if chose else "fit.pinned", lang)
+        )
         clauses = [text]
         # 選んだ価値が中心の体験を固定したときは、その価値にも触れる
         pinned_value = next((v for v in ctx.chosen_values if ctx.data.value_tags.get(a.id, {}).get(v) == 2), None)
@@ -242,8 +263,13 @@ class _ReasonParts:
             clauses.append(self.value_clause(pinned_value))
         if ctx.peak_first is True and in_peak(a, ctx):
             clauses.insert(1, self.peak_clause())
-        return Reason(code="pinned", text=(". " if lang == "en" else "。").join(clauses), codes=self.codes,
-                      clauses=clauses, fits=self.fits)
+        return Reason(
+            code="pinned",
+            text=(". " if lang == "en" else "。").join(clauses),
+            codes=self.codes,
+            clauses=clauses,
+            fits=self.fits,
+        )
 
     def main(self, allow_variety: bool) -> tuple[list[str], str | None]:
         """主句（価値・関心・季節・ばらつきのいずれか）。戻りは（句, 価値で選ばれたか）。"""
@@ -307,14 +333,16 @@ class _ReasonParts:
             secondary("morning", "reason.morning")
         accessibility = a.raw.get("accessibility") or {}
         if (ctx.has_75plus or ctx.wheelchair) and accessibility.get("wheelchair") == "accessible":
-            confirmed = ((ctx.has_75plus and ctx.has_75plus_status == "confirmed") or
-                         (ctx.wheelchair and ctx.wheelchair_status == "confirmed"))
+            confirmed = (ctx.has_75plus and ctx.has_75plus_status == "confirmed") or (
+                ctx.wheelchair and ctx.wheelchair_status == "confirmed"
+            )
             suffix = "" if confirmed else "_inferred"
             secondary("accessibility", "reason.accessibility" + suffix, t("fit.accessibility" + suffix, lang))
 
 
-def reason_for(it: Item, ctx: PlanContext, mode: str, allow_variety: bool = True, lang: str = "ja",
-               used: set[str] | None = None) -> Reason:
+def reason_for(
+    it: Item, ctx: PlanContext, mode: str, allow_variety: bool = True, lang: str = "ja", used: set[str] | None = None
+) -> Reason:
     parts = _ReasonParts(it, ctx, lang, used)
     if it.pinned:
         return parts.pinned()
@@ -331,9 +359,10 @@ def reason_for(it: Item, ctx: PlanContext, mode: str, allow_variety: bool = True
         clauses.append(parts.add("duration", "reason.duration", duration=duration_label(it.act, lang)))
     code = main_code or "none"
     if lang != "en" and clauses[-1].endswith("ので"):
-        clauses[-1] += "選びました"  # 続く句が無いのに「…ので」で切れた文にしない（続く句があれば join_clauses が「、」でつなぐ）
-    return Reason(code=code, text=join_clauses(clauses, lang),
-                  codes=parts.codes, clauses=clauses, fits=parts.fits)
+        clauses[-1] += (
+            "選びました"  # 続く句が無いのに「…ので」で切れた文にしない（続く句があれば join_clauses が「、」でつなぐ）
+        )
+    return Reason(code=code, text=join_clauses(clauses, lang), codes=parts.codes, clauses=clauses, fits=parts.fits)
 
 
 def duration_label(a: Activity, lang: str = "ja") -> str:
@@ -412,7 +441,10 @@ def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list
     slots: list[Slot] = []
     # 「◯◯のほかに…」と言えるのは、◯◯の体験が行程に入っているときだけ（安全の規則などで外れたのに前提にしない）
     liked_tags = _liked(ctx)
-    has_liked = any(x.act and (x.act.primary_tag in liked_tags or x.act.secondary_tag in liked_tags) for x in (plan.items if plan is not None else ()))
+    has_liked = any(
+        x.act and (x.act.primary_tag in liked_tags or x.act.secondary_tag in liked_tags)
+        for x in (plan.items if plan is not None else ())
+    )
     variety_used = False
     used_secondary: set[str] = set()  # 同行者・体力・交通の副句はプランで 1 回だけ
     for it in sorted(plan.items, key=lambda x: (x.begin if x.begin is not None else bounds[x.start], x.start, x.order)):
@@ -430,54 +462,124 @@ def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list
                 checks = [t(k, lang) for k in it.lunch_checks]
                 if it.packed:
                     owner = next((x.act for x in plan.items if x.act and x.begin <= 720 and x.end >= 780), None)
-                    included = owner and any(w in str({k: owner.raw.get(k) for k in ("subcategory", "summary", "notes", "price")}) for w in ("昼食付", "昼食つき"))
+                    included = owner and any(
+                        w in str({k: owner.raw.get(k) for k in ("subcategory", "summary", "notes", "price")})
+                        for w in ("昼食付", "昼食つき")
+                    )
                     checks.append(t("lunch.included" if included else "lunch.packed", lang))
                     if owner:
                         for nearby in ctx.data.lunch_spots.values():
                             if nearby.site_id in owner.site_ids:
-                                checks.append(f"{nearby.name['en']} has {nearby.food['en']} (check opening hours)." if lang == "en" else f"{nearby.name['ja']}に{nearby.food['ja']}があります（営業は要確認）")
+                                checks.append(
+                                    f"{nearby.name['en']} has {nearby.food['en']} (check opening hours)."
+                                    if lang == "en"
+                                    else f"{nearby.name['ja']}に{nearby.food['ja']}があります（営業は要確認）"
+                                )
                 pos = ctx.day_shape.lunch_position or "between"
                 # 最初の 5 件の昼食カードは保存済みの payload との互換のため従来の文を使う
-                info = LunchInfo(links=_lunch_links(spot, lang) if spot else [],
+                info = LunchInfo(
+                    links=_lunch_links(spot, lang) if spot else [],
                     kind_label=t("lunch.kind." + spot.kind, lang) if spot else None,
-                    closed=_lunch_closed(spot.closed_rule, ctx.day, lang) if spot else None, spot_id=spot.id if spot else None, name=spot.name[lang] if spot else None,
-                    food=(food_line(spot, ctx.data, lang) if spot.id not in {"LUNCH-0001", "LUNCH-0002", "LUNCH-0003", "LUNCH-0004", "LUNCH-0005"} else spot.food[lang]) if spot else None, experience=spot.experience[lang] if spot else None,
-                    hours=" / ".join(r["open"]+("–" if lang == "en" else "〜")+r["close"] for r in (spot.hours or []) if not r.get("months") or ctx.day.month in r["months"]) or None if spot else None,
-                    checks=checks, packed=it.packed, position=pos,
-                    near_label=ctx.data.sites[ctx.day_shape.lunch_near].display_name(lang) if ctx.day_shape.lunch_near else None,
-                    options=[LunchOption(position=p, label=t("lunch.option."+p, lang),
-                             spot_name=s.name[lang] if s else None, selected=p == pos) for p, s in it.lunch_options.items()] if len({s.id if s else None for s in it.lunch_options.values()}) >= 2 else [])
-            slots.append(Slot(
-                slot=name, no=0, span=1, start=start, end=end, order_in_slot=it.order,
-                kind=("lunch" if spot else "lunch_placeholder") if lunch else "free",
-                title=spot.name[lang] if spot else t("slot.lunch_title" if lunch else "slot.free_title", lang),
-                lunch=info, travel_minutes=it.travel, travel_estimated=it.travel_est,
-                free_minutes=it.end-it.begin if not lunch else None,
-                point=Point(lat=site.lat, lon=site.lon, label=spot.name[lang]) if site else None,
-                maps_url=MAPS_URL.format(lat=site.lat, lon=site.lon) if site else None,
-            ))
+                    closed=_lunch_closed(spot.closed_rule, ctx.day, lang) if spot else None,
+                    spot_id=spot.id if spot else None,
+                    name=spot.name[lang] if spot else None,
+                    food=(
+                        food_line(spot, ctx.data, lang)
+                        if spot.id not in {"LUNCH-0001", "LUNCH-0002", "LUNCH-0003", "LUNCH-0004", "LUNCH-0005"}
+                        else spot.food[lang]
+                    )
+                    if spot
+                    else None,
+                    experience=spot.experience[lang] if spot else None,
+                    hours=" / ".join(
+                        r["open"] + ("–" if lang == "en" else "〜") + r["close"]
+                        for r in (spot.hours or [])
+                        if not r.get("months") or ctx.day.month in r["months"]
+                    )
+                    or None
+                    if spot
+                    else None,
+                    checks=checks,
+                    packed=it.packed,
+                    position=pos,
+                    near_label=ctx.data.sites[ctx.day_shape.lunch_near].display_name(lang)
+                    if ctx.day_shape.lunch_near
+                    else None,
+                    options=[
+                        LunchOption(
+                            position=p,
+                            label=t("lunch.option." + p, lang),
+                            spot_name=s.name[lang] if s else None,
+                            selected=p == pos,
+                        )
+                        for p, s in it.lunch_options.items()
+                    ]
+                    if len({s.id if s else None for s in it.lunch_options.values()}) >= 2
+                    else [],
+                )
+            slots.append(
+                Slot(
+                    slot=name,
+                    no=0,
+                    span=1,
+                    start=start,
+                    end=end,
+                    order_in_slot=it.order,
+                    kind=("lunch" if spot else "lunch_placeholder") if lunch else "free",
+                    title=spot.name[lang] if spot else t("slot.lunch_title" if lunch else "slot.free_title", lang),
+                    lunch=info,
+                    travel_minutes=it.travel,
+                    travel_estimated=it.travel_est,
+                    free_minutes=it.end - it.begin if not lunch else None,
+                    point=Point(lat=site.lat, lon=site.lon, label=spot.name[lang]) if site else None,
+                    maps_url=MAPS_URL.format(lat=site.lat, lon=site.lon) if site else None,
+                )
+            )
             continue
         # 体験の行
         a = it.act
         site = ctx.data.site_of(a)
-        reason = reason_for(it, ctx, plan.mode, allow_variety=not variety_used and has_liked, lang=lang, used=used_secondary)
+        reason = reason_for(
+            it, ctx, plan.mode, allow_variety=not variety_used and has_liked, lang=lang, used=used_secondary
+        )
         variety_used = variety_used or reason.code == "variety"
         notices = merge_notices([notice_of(h, ctx, a, lang) for h in it.hits])
         access = [notice_of(h, ctx, a, lang) for h in it.access]
-        verdict = "check" if any(n.level in ("stop", "caution") for n in notices) or any(
-            h.rule.id in ("PLAN-TAXI", "PLAN-ACCESS-DAYS") for h in it.access) else "ok"
-        slots.append(Slot(
-            slot=name, no=0, span=it.span, start=start, end=end, kind="activity", activity_id=a.id,
-            after_sunset=parse_hm(end) > ctx.base_end,
-            order_in_slot=it.order, travel_minutes=it.travel, travel_estimated=it.travel_est,
-            title=a.name(lang), duration_label=duration_label(a, lang),
-            interest_label=_cap(tag_label(ctx.data, a.primary_tag, lang)),
-            experience=ctx.data.experience_lines.get(a.id, {}).get(lang),
-            value_tags=dict(ctx.data.value_tags[a.id]) if a.id in ctx.data.value_tags else None,
-            reason=reason, verdict=verdict, pinned=it.pinned, notices=notices,
-            access_notes=access, point=Point(lat=site.lat, lon=site.lon, label=site.display_name(lang)),
-            maps_url=MAPS_URL.format(lat=site.lat, lon=site.lon), links=source_links(a, lang), tozan=_tozan(a, ctx, lang),
-        ))
+        verdict = (
+            "check"
+            if any(n.level in ("stop", "caution") for n in notices)
+            or any(h.rule.id in ("PLAN-TAXI", "PLAN-ACCESS-DAYS") for h in it.access)
+            else "ok"
+        )
+        slots.append(
+            Slot(
+                slot=name,
+                no=0,
+                span=it.span,
+                start=start,
+                end=end,
+                kind="activity",
+                activity_id=a.id,
+                after_sunset=parse_hm(end) > ctx.base_end,
+                order_in_slot=it.order,
+                travel_minutes=it.travel,
+                travel_estimated=it.travel_est,
+                title=a.name(lang),
+                duration_label=duration_label(a, lang),
+                interest_label=_cap(tag_label(ctx.data, a.primary_tag, lang)),
+                experience=ctx.data.experience_lines.get(a.id, {}).get(lang),
+                value_tags=dict(ctx.data.value_tags[a.id]) if a.id in ctx.data.value_tags else None,
+                reason=reason,
+                verdict=verdict,
+                pinned=it.pinned,
+                notices=notices,
+                access_notes=access,
+                point=Point(lat=site.lat, lon=site.lon, label=site.display_name(lang)),
+                maps_url=MAPS_URL.format(lat=site.lat, lon=site.lon),
+                links=source_links(a, lang),
+                tozan=_tozan(a, ctx, lang),
+            )
+        )
     return number_stays(slots)
 
 
@@ -492,23 +594,39 @@ def theme(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> Theme | No
         members = [a for a in acts if nid in a.narrative_ids and phrases.get(a.id, {}).get(lang)]
         if len(members) < 2 or not row.get("title", {}).get(lang):
             continue
-        matching = sum(any(ctx.data.value_tags.get(a.id, {}).get(v, 0) >= 1
-                           for v in ctx.chosen_values) for a in members)
+        matching = sum(
+            any(ctx.data.value_tags.get(a.id, {}).get(v, 0) >= 1 for v in ctx.chosen_values) for a in members
+        )
         candidates.append((-len(members), -matching, nid, row, members))
     if candidates:
         _, _, nid, row, members = min(candidates, key=lambda x: x[:3])
-        return Theme(kind="narrative", id=nid, text=t("theme.narrative", lang,
-                     title=row["title"][lang], first=row["phrases"][members[0].id][lang],
-                     last=row["phrases"][members[-1].id][lang]))
-    values = list(dict.fromkeys(v for v in ctx.chosen_values
-                  if ctx.data.value_labels.get(v, {}).get(f"short_{lang}") and
-                  any(ctx.data.value_tags.get(a.id, {}).get(v, 0) >= 1 for a in acts)))
+        return Theme(
+            kind="narrative",
+            id=nid,
+            text=t(
+                "theme.narrative",
+                lang,
+                title=row["title"][lang],
+                first=row["phrases"][members[0].id][lang],
+                last=row["phrases"][members[-1].id][lang],
+            ),
+        )
+    values = list(
+        dict.fromkeys(
+            v
+            for v in ctx.chosen_values
+            if ctx.data.value_labels.get(v, {}).get(f"short_{lang}")
+            and any(ctx.data.value_tags.get(a.id, {}).get(v, 0) >= 1 for a in acts)
+        )
+    )
     if not values:
         return None
     labels = [ctx.data.value_labels[v][f"short_{lang}"] for v in values]
-    return Theme(kind="values", id=",".join(values), text=t(
-        "theme.values.two" if len(labels) > 1 else "theme.values.one", lang,
-        a=labels[0], b=labels[-1]))
+    return Theme(
+        kind="values",
+        id=",".join(values),
+        text=t("theme.values.two" if len(labels) > 1 else "theme.values.one", lang, a=labels[0], b=labels[-1]),
+    )
 
 
 def free_label(minutes: int, lang: str = "ja") -> str:
@@ -546,8 +664,9 @@ def lift_common(slots: list[Slot]) -> list[Notice]:
     return list(lifted.values())
 
 
-def day_checks(res: AssembleResult, ctx: PlanContext, slots: list[Slot], lifted: list[Notice],
-               lang: str = "ja") -> list[Notice]:
+def day_checks(
+    res: AssembleResult, ctx: PlanContext, slots: list[Slot], lifted: list[Notice], lang: str = "ja"
+) -> list[Notice]:
     acts = [ctx.data.activities[s.activity_id] for s in slots if s.kind == "activity"]
     prefs = sorted({PREF_KEY.get(ctx.data.site_of(a).prefecture, "") for a in acts} - {""})
     out: list[Notice] = []
@@ -555,12 +674,16 @@ def day_checks(res: AssembleResult, ctx: PlanContext, slots: list[Slot], lifted:
     def add(rule_id: str, link_id: str | None = None) -> None:
         out.append(notice_of(Hit(T[rule_id], link_id=link_id), ctx, None, lang))
 
-    outdoor_nature = [a for a in acts if a.indoor_outdoor != "indoor" and
-                      ctx.data.site_of(a).zone in ("foothill", "mountain", "summit")]
+    outdoor_nature = [
+        a
+        for a in acts
+        if a.indoor_outdoor != "indoor" and ctx.data.site_of(a).zone in ("foothill", "mountain", "summit")
+    ]
     if outdoor_nature and 4 <= ctx.day.month <= 11:
         add("DAY-CHECK-BEAR", "kumadas" if "akita" in prefs else "yamagata_bear")
     if any(ctx.data.site_of(a).zone in ("mountain", "summit") for a in acts) or (
-            ctx.day.month in (11, 12, 1, 2, 3, 4) and any(a.indoor_outdoor != "indoor" for a in acts)):
+        ctx.day.month in (11, 12, 1, 2, 3, 4) and any(a.indoor_outdoor != "indoor" for a in acts)
+    ):
         add("DAY-CHECK-ROAD", "akita_road" if "akita" in prefs else "yamagata_road")
     if any(ctx.data.site_of(a).zone == "island" for a in acts):
         add("DAY-CHECK-FERRY")
@@ -568,16 +691,24 @@ def day_checks(res: AssembleResult, ctx: PlanContext, slots: list[Slot], lifted:
     if ctx.forecast(pref) is None:
         add("DAY-CHECK-FORECAST", "jma_forecast_akita" if pref == "050000" else "jma_forecast_yamagata")
     if any(s.after_sunset for s in slots):
-        out.append(Notice(rule_id="PLAN-EVENING", level="check",
-                          what=t("note.evening", lang, sunset=hm(ctx.sun.sunset)), do=""))
+        out.append(
+            Notice(
+                rule_id="PLAN-EVENING", level="check", what=t("note.evening", lang, sunset=hm(ctx.sun.sunset)), do=""
+            )
+        )
     return merge_notices(lifted) + out
 
 
 def _excluded_candidates(res: AssembleResult, ctx: PlanContext, placed: set[str]):
     # build_excluded が 5 件に絞る前の候補すべて（却下済み・避ける関心・配置済みは除く）
-    return [(aid, ev) for aid, ev in res.evals.items()
-            if ev.block is not None and aid not in ctx.dismissed
-            and ev.act.primary_tag not in ctx.avoid and aid not in placed]
+    return [
+        (aid, ev)
+        for aid, ev in res.evals.items()
+        if ev.block is not None
+        and aid not in ctx.dismissed
+        and ev.act.primary_tag not in ctx.avoid
+        and aid not in placed
+    ]
 
 
 def _block_reason_text(h: Any, lang: str) -> tuple[bool, str]:
@@ -620,11 +751,21 @@ def build_excluded(res: AssembleResult, ctx: PlanContext, placed: set[str], lang
             if alt_id in placed or (alt_ev is not None and alt_ev.block is None and alt_id not in ctx.dismissed):
                 # 代わりの案の注記は英訳が無ければ公式ページの確認を促す
                 note = alt.get("note")
-                alts.append(Alternative(activity_id=alt_id, title=ctx.data.activities[alt_id].name(lang),
-                                        note=arg_text(("q", note), lang) if note else note))
-        out.append(Excluded(activity_id=aid, title=a.name(lang),
-                            reason=ExcludedReason(rule_id=h.rule.id, level=h.rule.level, text=text),
-                            alternatives=alts))
+                alts.append(
+                    Alternative(
+                        activity_id=alt_id,
+                        title=ctx.data.activities[alt_id].name(lang),
+                        note=arg_text(("q", note), lang) if note else note,
+                    )
+                )
+        out.append(
+            Excluded(
+                activity_id=aid,
+                title=a.name(lang),
+                reason=ExcludedReason(rule_id=h.rule.id, level=h.rule.level, text=text),
+                alternatives=alts,
+            )
+        )
     return out
 
 
@@ -634,64 +775,103 @@ def assumptions(ctx_state, today, data, lang: str = "ja") -> list[Assumption]:
     out = []
     d = c.visit_date.value
     yes, no = t("val.yes", lang), t("val.no", lang)
-    out.append(Assumption(
-        key="visit_date", label=t("label.visit_date", lang), value_label=md_label(d, lang) if d else t("val.undecided", lang),
-        inferred=c.visit_date.status != "confirmed",
-        options=[OptionItem(value=x.isoformat(), label=t("date.chip", lang, lab=lab, m=x.month, d=x.day))
-                 for lab, x in date_chip_candidates(today, lang)],
-    ))
+    out.append(
+        Assumption(
+            key="visit_date",
+            label=t("label.visit_date", lang),
+            value_label=md_label(d, lang) if d else t("val.undecided", lang),
+            inferred=c.visit_date.status != "confirmed",
+            options=[
+                OptionItem(value=x.isoformat(), label=t("date.chip", lang, lab=lab, m=x.month, d=x.day))
+                for lab, x in date_chip_candidates(today, lang)
+            ],
+        )
+    )
     out += time_assumptions(c, today, lang, evening_until=ctx_state.day.evening_until)
-    out.append(Assumption(
-        key="party_size", label=t("label.party_size", lang), value_label=t("val.people", lang, n=c.party_size.value),
-        inferred=c.party_size.status != "confirmed",
-        options=[OptionItem(value=str(n), label=t("val.people", lang, n=n)) for n in range(1, 7)],
-    ))
-    out.append(Assumption(
-        key="youngest", label=t("label.youngest", lang), value_label=t(f"youngest.{c.youngest.value}", lang),
-        inferred=c.youngest.status != "confirmed",
-        options=[OptionItem(value=k, label=t(f"youngest.{k}", lang)) for k in YOUNGEST_LABELS],
-    ))
+    out.append(
+        Assumption(
+            key="party_size",
+            label=t("label.party_size", lang),
+            value_label=t("val.people", lang, n=c.party_size.value),
+            inferred=c.party_size.status != "confirmed",
+            options=[OptionItem(value=str(n), label=t("val.people", lang, n=n)) for n in range(1, 7)],
+        )
+    )
+    out.append(
+        Assumption(
+            key="youngest",
+            label=t("label.youngest", lang),
+            value_label=t(f"youngest.{c.youngest.value}", lang),
+            inferred=c.youngest.status != "confirmed",
+            options=[OptionItem(value=k, label=t(f"youngest.{k}", lang)) for k in YOUNGEST_LABELS],
+        )
+    )
     if c.has_75plus.value or c.has_75plus.status == "confirmed":
-        out.append(Assumption(
-            key="has_75plus", label=t("label.has_75plus", lang), value_label=yes if c.has_75plus.value else no,
-            inferred=c.has_75plus.status != "confirmed",
-            options=[OptionItem(value="true", label=yes), OptionItem(value="false", label=no)],
-        ))
+        out.append(
+            Assumption(
+                key="has_75plus",
+                label=t("label.has_75plus", lang),
+                value_label=yes if c.has_75plus.value else no,
+                inferred=c.has_75plus.status != "confirmed",
+                options=[OptionItem(value="true", label=yes), OptionItem(value="false", label=no)],
+            )
+        )
     car_yes, car_no = t("val.car_yes", lang), t("val.car_no", lang)
-    out.append(Assumption(
-        key="has_car", label=t("label.has_car", lang), value_label=car_yes if c.has_car.value else car_no,
-        inferred=c.has_car.status != "confirmed",
-        options=[OptionItem(value="true", label=car_yes), OptionItem(value="false", label=car_no)],
-    ))
+    out.append(
+        Assumption(
+            key="has_car",
+            label=t("label.has_car", lang),
+            value_label=car_yes if c.has_car.value else car_no,
+            inferred=c.has_car.status != "confirmed",
+            options=[OptionItem(value="true", label=car_yes), OptionItem(value="false", label=car_no)],
+        )
+    )
     for key in ("pets", "wheelchair"):
         cond = getattr(c, key)
         if cond.value:
-            out.append(Assumption(
-                key=key, label=t(f"label.{key}", lang), value_label=yes, inferred=cond.status != "confirmed",
-                options=[OptionItem(value="true", label=yes), OptionItem(value="false", label=no)],
-            ))
+            out.append(
+                Assumption(
+                    key=key,
+                    label=t(f"label.{key}", lang),
+                    value_label=yes,
+                    inferred=cond.status != "confirmed",
+                    options=[OptionItem(value="true", label=yes), OptionItem(value="false", label=no)],
+                )
+            )
     e = c.effort.value
 
     def effort_label(k: str) -> str:
         return t("val.effort", lang, label=t(f"effort.{k}", lang), desc=t(f"effort_desc.{k}", lang))
 
-    out.append(Assumption(
-        key="effort", label=t("label.effort", lang), value_label=effort_label(e),
-        inferred=c.effort.status != "confirmed",
-        options=[OptionItem(value=k, label=effort_label(k)) for k in EFFORT_LABELS],
-    ))
-    liked = [x for x, i in sorted(ctx_state.interests.items(), key=lambda y: (-y[1].mean, y[0]))
-             if i.mean > 0 and not i.avoid]
+    out.append(
+        Assumption(
+            key="effort",
+            label=t("label.effort", lang),
+            value_label=effort_label(e),
+            inferred=c.effort.status != "confirmed",
+            options=[OptionItem(value=k, label=effort_label(k)) for k in EFFORT_LABELS],
+        )
+    )
+    liked = [
+        x
+        for x, i in sorted(ctx_state.interests.items(), key=lambda y: (-y[1].mean, y[0]))
+        if i.mean > 0 and not i.avoid
+    ]
     avoid = [x for x, i in sorted(ctx_state.interests.items()) if i.avoid]
     sep = t("sep.list", lang)
     val = sep.join(_cap(tag_label(data, x, lang)) for x in liked) if liked else t("val.no_interest", lang)
     if avoid:
         val += t("val.avoid", lang, tags=sep.join(tag_label(data, x, lang) for x in avoid))
     inferred = not liked or any(ctx_state.interests[x].status != "confirmed" for x in liked)
-    out.append(Assumption(
-        key="interest", label=t("label.interest", lang), value_label=val, inferred=inferred,
-        options=[OptionItem(value=k, label=_cap(tag_label(data, k, lang))) for k in data.tag_labels],
-    ))
+    out.append(
+        Assumption(
+            key="interest",
+            label=t("label.interest", lang),
+            value_label=val,
+            inferred=inferred,
+            options=[OptionItem(value=k, label=_cap(tag_label(data, k, lang))) for k in data.tag_labels],
+        )
+    )
     return out
 
 
@@ -716,13 +896,23 @@ def time_assumptions(c, today, lang: str = "ja", evening_until: int | None = Non
     sunset = d is not None and end == cap and cap < DAY_END_MAX
     end_label = t("val.until_sunset" if sunset else "val.until", lang, t=hm(end))
     return [
-        Assumption(key="start_time", label=t("label.start_time", lang), value_label=start_label,
-                   inferred=st.status != "confirmed",
-                   options=[OptionItem(value=x, label=x) for x in START_OPTIONS]),
-        Assumption(key="end_time", label=t("label.end_time", lang), value_label=end_label,
-                   inferred=c.end_time.status != "confirmed",
-                   options=[*(OptionItem(value=x, label=x) for x in END_OPTIONS),
-                            OptionItem(value=END_SUNSET, label=t("val.sunset", lang))]),
+        Assumption(
+            key="start_time",
+            label=t("label.start_time", lang),
+            value_label=start_label,
+            inferred=st.status != "confirmed",
+            options=[OptionItem(value=x, label=x) for x in START_OPTIONS],
+        ),
+        Assumption(
+            key="end_time",
+            label=t("label.end_time", lang),
+            value_label=end_label,
+            inferred=c.end_time.status != "confirmed",
+            options=[
+                *(OptionItem(value=x, label=x) for x in END_OPTIONS),
+                OptionItem(value=END_SUNSET, label=t("val.sunset", lang)),
+            ],
+        ),
     ]
 
 
@@ -741,7 +931,8 @@ def uncombined_liked(res: AssembleResult, ctx: PlanContext) -> tuple[list[str], 
         return [], []
     liked = [t for t in _liked(ctx) if ctx.interests[t].mean >= LIKED_MIN]
     placed = {it.act.primary_tag for it in res.plan.items if it.act} | {
-        it.act.secondary_tag for it in res.plan.items if it.act and it.act.secondary_tag}
+        it.act.secondary_tag for it in res.plan.items if it.act and it.act.secondary_tag
+    }
     missing = [t for t in liked if t not in placed]
     if len(liked) >= 2 and missing:
         return liked, missing
@@ -753,7 +944,7 @@ def focus_tags(liked: list[str], missing: list[str]) -> list[str]:
     placed = [t for t in liked if t not in missing]
     pick = set(missing[:1] + placed[:1]) or set(liked[:2])
     if len(pick) < 2:
-        pick |= set([t for t in liked if t not in pick][:2 - len(pick)])
+        pick |= set([t for t in liked if t not in pick][: 2 - len(pick)])
     return [t for t in liked if t in pick]
 
 
@@ -800,16 +991,24 @@ def chips(res: AssembleResult, ctx: PlanContext, extra: list[tuple[str, str]], l
                 in_plan = {a.primary_tag for a in placed}
                 counts: dict[str, int] = {}
                 for ev in res.evals.values():
-                    if ev.block is None and ev.act.primary_tag not in in_plan and \
-                            ctx.data.site_of(ev.act).area == plan.area and ev.act.primary_tag not in ctx.avoid:
+                    if (
+                        ev.block is None
+                        and ev.act.primary_tag not in in_plan
+                        and ctx.data.site_of(ev.act).area == plan.area
+                        and ev.act.primary_tag not in ctx.avoid
+                    ):
                         counts[ev.act.primary_tag] = counts.get(ev.act.primary_tag, 0) + 1
                 tag = min(counts, key=lambda x: (-counts[x], x)) if counts else None
             if tag:
                 out.append(Chip(id=f"more:{tag}", label=t("chip.more", lang, tag=lab(tag))))
     if res.other_area_ok:
         out.append(Chip(id="other_area", label=t("chip.other_area", lang)))
-    if len(out) < 2 and ctx.difficulty_cap is None and plan is not None and any(
-            it.act and it.act.difficulty >= 2 for it in plan.items):
+    if (
+        len(out) < 2
+        and ctx.difficulty_cap is None
+        and plan is not None
+        and any(it.act and it.act.difficulty >= 2 for it in plan.items)
+    ):
         out.append(Chip(id="steep", label=t("chip.steep", lang)))
     seen: set[str] = set()
     uniq = [c for c in out if not (c.id in seen or seen.add(c.id))]
@@ -818,8 +1017,11 @@ def chips(res: AssembleResult, ctx: PlanContext, extra: list[tuple[str, str]], l
 
 def date_chips(today, from_tomorrow: bool = False, lang: str = "ja") -> list[DateChip]:
     """日付の候補。from_tomorrow は今日の行程が終わったとき（今日を出さない）。英語は "Sat 10/18"。"""
-    return [DateChip(id=f"date:{d.isoformat()}", label=t("date.chip", lang, lab=lab, m=d.month, d=d.day), date=d)
-            for lab, d in date_chip_candidates(today, lang) if not (from_tomorrow and d <= today)]
+    return [
+        DateChip(id=f"date:{d.isoformat()}", label=t("date.chip", lang, lab=lab, m=d.month, d=d.day), date=d)
+        for lab, d in date_chip_candidates(today, lang)
+        if not (from_tomorrow and d <= today)
+    ]
 
 
 TIME_NOW_CHIP = "time:now"  # 「今から」。/plan（plan_action.apply_plan_action）が今の時刻の「time:<分>」に直す
@@ -846,21 +1048,31 @@ def weather_summary(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> 
     if fc is None:
         far = (ctx.day - ctx.now.date()).days >= 7
         return WeatherSummary(
-            fetched_at=w.fetched_at, available=False,
+            fetched_at=w.fetched_at,
+            available=False,
             note=t("weather.no_forecast" if far or w.forecast_ok else "weather.failed", lang),
         )
     return WeatherSummary(
-        fetched_at=w.fetched_at, issued_at=w.forecast_issued.get(pref), text=fc.weather_text, weather_code=fc.weather_code, pop=fc.pop,
-        temp_max=fc.temp_max, rainy=ctx.rainy(pref), available=True,
+        fetched_at=w.fetched_at,
+        issued_at=w.forecast_issued.get(pref),
+        text=fc.weather_text,
+        weather_code=fc.weather_code,
+        pop=fc.pop,
+        temp_max=fc.temp_max,
+        rainy=ctx.rainy(pref),
+        available=True,
     )
 
 
 def _said_word(tag: str, evidence: str, lang: str) -> str:
     """利用者が言った関心の語（「滝を見に行きたい」なら「滝」）。タグ名より本人の言葉で言うために使う。"""
     from app.usecases.planning.read.preference_mentions import INTEREST_WORDS, en_word, mask_place_names
+
     ja, en = INTEREST_WORDS[cast(Any, tag)]
     evidence = mask_place_names(evidence)  # 「鳥海の滝」の「海」を拾わない
-    match = re.search(en_word(en) if lang == "en" or not re.search(r"[ぁ-ゖァ-ヺ一-龯]", evidence) else ja, evidence, re.I)
+    match = re.search(
+        en_word(en) if lang == "en" or not re.search(r"[ぁ-ゖァ-ヺ一-龯]", evidence) else ja, evidence, re.I
+    )
     return match[0] if match else ""
 
 
@@ -872,14 +1084,31 @@ def blocked_wish_notes(res: AssembleResult, ctx: PlanContext, lang: str = "ja") 
     placed_tags = {tag for it in res.plan.items if it.act for tag in (it.act.primary_tag, it.act.secondary_tag) if tag}
     out = []
     for tag, interest in ctx.interests.items():
-        if not interest.evidence or interest.evidence not in ctx.said or interest.avoid or interest.mean <= 0 or tag in placed_tags:
+        if (
+            not interest.evidence
+            or interest.evidence not in ctx.said
+            or interest.avoid
+            or interest.mean <= 0
+            or tag in placed_tags
+        ):
             continue
-        blocked = [ev for aid, ev in res.evals.items()
-                   if ev.block is not None and ev.block.rule.id.startswith("GATE-") and aid not in placed
-                   and tag in (ev.act.primary_tag, ev.act.secondary_tag) and aid not in ctx.dismissed]
+        blocked = [
+            ev
+            for aid, ev in res.evals.items()
+            if ev.block is not None
+            and ev.block.rule.id.startswith("GATE-")
+            and aid not in placed
+            and tag in (ev.act.primary_tag, ev.act.secondary_tag)
+            and aid not in ctx.dismissed
+        ]
         # 安全の規則以外の理由（時間・点数）で入らなかった候補があるなら、規則のせいとは言えない
-        spare = any(ev.block is None and aid not in placed and aid not in ctx.dismissed and tag in (ev.act.primary_tag, ev.act.secondary_tag)
-                    for aid, ev in res.evals.items())
+        spare = any(
+            ev.block is None
+            and aid not in placed
+            and aid not in ctx.dismissed
+            and tag in (ev.act.primary_tag, ev.act.secondary_tag)
+            for aid, ev in res.evals.items()
+        )
         if not blocked or spare:
             continue
         hit = blocked[0].block
@@ -903,7 +1132,12 @@ def notes(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list[str]:
             travel = assemble.travel_leg(ctx, None, first.act.first_site)[0]
             if first.begin - ctx.start - travel >= 30:
                 out.append(t("note.early_wait", lang, t=hm(first.begin)))
-        out.extend(t(k, lang) for it in res.plan.items for k in it.lunch_checks if k in ("lunch.named_unavailable", "lunch.none_near"))
+        out.extend(
+            t(k, lang)
+            for it in res.plan.items
+            for k in it.lunch_checks
+            if k in ("lunch.named_unavailable", "lunch.none_near")
+        )
     if res.count_unavailable:
         out.append(t("note.count_unavailable", lang))
     if res.winter_road_closed:
@@ -935,8 +1169,16 @@ _CONTINUE = object()  # 段が結果を返さずに次の段へ進むときの�
 class _DecisionsRun:
     """decisions の各段が共有する入力と途中の値。段が書いた値を、あとの段が読む。"""
 
-    def __init__(self, res: AssembleResult, ctx: PlanContext, state: PlanState, weather: WeatherSummary,
-                 excluded: list[Excluded], slots: list[Slot], lang: str) -> None:
+    def __init__(
+        self,
+        res: AssembleResult,
+        ctx: PlanContext,
+        state: PlanState,
+        weather: WeatherSummary,
+        excluded: list[Excluded],
+        slots: list[Slot],
+        lang: str,
+    ) -> None:
         self.res = res
         self.ctx = ctx
         self.state = state
@@ -956,7 +1198,20 @@ class _DecisionsRun:
 
 def _decisions_weather_and_safety(r: _DecisionsRun) -> Any:
     """地域・好み・天気・安全の判断の文を集める。"""
-    area_line, conditions, ctx, focus, lang, res, safety, state, uncombined, weather, weather_line = r.area_line, r.conditions, r.ctx, r.focus, r.lang, r.res, r.safety, r.state, r.uncombined, r.weather, r.weather_line
+    area_line, conditions, ctx, focus, lang, res, safety, state, uncombined, weather, weather_line = (
+        r.area_line,
+        r.conditions,
+        r.ctx,
+        r.focus,
+        r.lang,
+        r.res,
+        r.safety,
+        r.state,
+        r.uncombined,
+        r.weather,
+        r.weather_line,
+    )
+
     def tr(key: str, **args) -> str:
         return t("decision." + key, lang, **args)
 
@@ -965,10 +1220,13 @@ def _decisions_weather_and_safety(r: _DecisionsRun) -> Any:
     if missing:
         focus = t("sep.or", lang).join(
             t("note.focus_chip", lang, chip=t("chip.focus", lang, tag=tag_label(ctx.data, x, lang)))
-            for x in focus_tags(liked, missing))
+            for x in focus_tags(liked, missing)
+        )
         other = t("note.other_area", lang) if res.other_area_ok else ""
         names = t("sep.list", lang).join(tag_label(ctx.data, x, lang) for x in missing)
-        uncombined = Decision(key="uncombined", text=t("note.uncombined", lang, missing=names, focus=focus, other=other))
+        uncombined = Decision(
+            key="uncombined", text=t("note.uncombined", lang, missing=names, focus=focus, other=other)
+        )
     else:
         uncombined = None
     mode = res.plan.mode if res.plan else "fair"
@@ -991,7 +1249,13 @@ def _decisions_weather_and_safety(r: _DecisionsRun) -> Any:
             weather_line += tr("assume_fair")
         else:
             # 予報の文が雨でない（くもり・雪）のに雨の日版で組むときは、「雨の予報」と言い換えない
-            weather_line += tr({"cloudy": "mode_rain_likely", "snow": "mode_snow"}.get(rain_text_basis(weather.text or ""), "mode_rain") if mode == "rain" else f"mode_{mode}")
+            weather_line += tr(
+                {"cloudy": "mode_rain_likely", "snow": "mode_snow"}.get(
+                    rain_text_basis(weather.text or ""), "mode_rain"
+                )
+                if mode == "rain"
+                else f"mode_{mode}"
+            )
     if not weather.available:
         weather_line += tr("check_forecast")
 
@@ -1004,10 +1268,14 @@ def _decisions_weather_and_safety(r: _DecisionsRun) -> Any:
     elif not ctx.warnings_apply:
         safety.append(tr("warnings_later"))
     else:
-        warnings = [w for m in municipalities for w in warnings_for(ctx.weather, m)
-                    if w.level in ("special", "warning")]
-        safety.append(t("sep.list", lang).join(dict.fromkeys(
-            f"{w.municipality}: {w.name}" for w in warnings)) if warnings else tr("no_warnings"))
+        warnings = [
+            w for m in municipalities for w in warnings_for(ctx.weather, m) if w.level in ("special", "warning")
+        ]
+        safety.append(
+            t("sep.list", lang).join(dict.fromkeys(f"{w.municipality}: {w.name}" for w in warnings))
+            if warnings
+            else tr("no_warnings")
+        )
     level = ctx.volcano_level()
     if level is None:
         safety.append(tr("volcano_unknown"))
@@ -1016,9 +1284,13 @@ def _decisions_weather_and_safety(r: _DecisionsRun) -> Any:
         safety.append(tr(key, level=level))
     for notice in ctx.data.notices:
         period = notice.get("period") or {}
-        if notice.get("type") == "bear_warning" and notice.get("status") == "active" and \
-                period.get("start") and period.get("end") and \
-                Date.fromisoformat(period["start"]) <= ctx.day <= Date.fromisoformat(period["end"]):
+        if (
+            notice.get("type") == "bear_warning"
+            and notice.get("status") == "active"
+            and period.get("start")
+            and period.get("end")
+            and Date.fromisoformat(period["start"]) <= ctx.day <= Date.fromisoformat(period["end"])
+        ):
             safety.append(tr("bear"))
             break
 
@@ -1031,14 +1303,21 @@ def _decisions_weather_and_safety(r: _DecisionsRun) -> Any:
         constraints.append(tr("steep"))
     if not ctx.has_car:
         constraints.append(tr("no_car"))
-    conditions = tr("conditions", party=ctx.party, youngest=t(f"youngest.{ctx.youngest}", lang),
-                    car=t("val.car_yes" if ctx.has_car else "val.car_no", lang),
-                    effort=t(f"effort.{ctx.effort}", lang),
-                    constraints="".join(constraints)).rstrip()
+    conditions = tr(
+        "conditions",
+        party=ctx.party,
+        youngest=t(f"youngest.{ctx.youngest}", lang),
+        car=t("val.car_yes" if ctx.has_car else "val.car_no", lang),
+        effort=t(f"effort.{ctx.effort}", lang),
+        constraints="".join(constraints),
+    ).rstrip()
 
     liked = _liked(ctx)
-    area_line = tr("interests", tags=t("sep.list", lang).join(
-        tag_label(ctx.data, tag, lang) for tag in liked)) if liked else tr("no_interests")
+    area_line = (
+        tr("interests", tags=t("sep.list", lang).join(tag_label(ctx.data, tag, lang) for tag in liked))
+        if liked
+        else tr("no_interests")
+    )
     r.area_line = area_line
     r.conditions = conditions
     r.focus = focus
@@ -1051,7 +1330,20 @@ def _decisions_weather_and_safety(r: _DecisionsRun) -> Any:
 
 def _decisions_conditions(r: _DecisionsRun) -> Any:
     """条件（体力・年齢・車・同行者）の判断の文。"""
-    area_line, conditions, ctx, excluded, focus, lang, out, res, safety, slots, tr, weather_line = r.area_line, r.conditions, r.ctx, r.excluded, r.focus, r.lang, r.out, r.res, r.safety, r.slots, r.tr, r.weather_line
+    area_line, conditions, ctx, excluded, focus, lang, out, res, safety, slots, tr, weather_line = (
+        r.area_line,
+        r.conditions,
+        r.ctx,
+        r.excluded,
+        r.focus,
+        r.lang,
+        r.out,
+        r.res,
+        r.safety,
+        r.slots,
+        r.tr,
+        r.weather_line,
+    )
     if res.plan is None:
         area_line += tr("no_area")
     else:
@@ -1059,29 +1351,47 @@ def _decisions_conditions(r: _DecisionsRun) -> Any:
         if any(it.pinned for it in res.plan.items):
             area_line += tr("pinned", area=area)
         elif res.search_areas and set(res.search_areas) != set(ctx.data.areas):
-            area_line += tr("other_area", area=area, excluded=t("sep.list", lang).join(
-                area_name(ctx.data, a, lang) for a in ctx.data.areas if a not in res.search_areas))
+            area_line += tr(
+                "other_area",
+                area=area,
+                excluded=t("sep.list", lang).join(
+                    area_name(ctx.data, a, lang) for a in ctx.data.areas if a not in res.search_areas
+                ),
+            )
         else:
             area_line += tr("area", area=area)
-    out = [Decision(key="weather", text=weather_line),
-           Decision(key="safety", text=tr("safety", parts=t("sep.list", lang).join(safety))),
-           Decision(key="conditions", text=conditions), Decision(key="area", text=area_line)]
+    out = [
+        Decision(key="weather", text=weather_line),
+        Decision(key="safety", text=tr("safety", parts=t("sep.list", lang).join(safety))),
+        Decision(key="conditions", text=conditions),
+        Decision(key="area", text=area_line),
+    ]
     if res.plan:
         focus = lunch_areas(res.plan.items, ctx, res.search_areas)
         meal = next((it for it in res.plan.items if it.spot), None)
         if meal is not None and meal.spot is not None and ctx.data.sites[meal.spot.site_id].area not in focus:
-            previous = next((it for it in reversed(res.plan.items[:res.plan.items.index(meal)]) if it.act), None)
-            following = next((it for it in res.plan.items[res.plan.items.index(meal)+1:] if it.act), None)
+            previous = next((it for it in reversed(res.plan.items[: res.plan.items.index(meal)]) if it.act), None)
+            following = next((it for it in res.plan.items[res.plan.items.index(meal) + 1 :] if it.act), None)
             anchor = previous or following
-            minutes, estimated = assemble.travel_leg(ctx, anchor.act.first_site if anchor and anchor.act else None, meal.spot.site_id)
+            minutes, estimated = assemble.travel_leg(
+                ctx, anchor.act.first_site if anchor and anchor.act else None, meal.spot.site_id
+            )
             explicit = bool(ctx.day_shape.lunch_spot or ctx.day_shape.lunch_near)
-            if lang == 'en':
-                reason = 'For your requested lunch location' if explicit else 'No documented lunch option fits this itinerary in this area'
-                text = f'{reason}, travel to {meal.spot.name[lang]} (about {minutes} minutes by car).'
+            if lang == "en":
+                reason = (
+                    "For your requested lunch location"
+                    if explicit
+                    else "No documented lunch option fits this itinerary in this area"
+                )
+                text = f"{reason}, travel to {meal.spot.name[lang]} (about {minutes} minutes by car)."
             else:
-                reason = 'ご希望の昼食の場所に合わせて' if explicit else 'この辺りには資料にある昼食の場所で行程に合う候補がないので'
-                text = f'{reason}、{meal.spot.name[lang]}まで出ます（車 約{minutes}分）。'
-            out.append(Decision(key='lunch_area', text=text))
+                reason = (
+                    "ご希望の昼食の場所に合わせて"
+                    if explicit
+                    else "この辺りには資料にある昼食の場所で行程に合う候補がないので"
+                )
+                text = f"{reason}、{meal.spot.name[lang]}まで出ます（車 約{minutes}分）。"
+            out.append(Decision(key="lunch_area", text=text))
     if ctx.peak_first is True:
         out.append(Decision(key="peak", text=result_text(res, ctx, slots, lang)))
     if excluded:
@@ -1089,13 +1399,20 @@ def _decisions_conditions(r: _DecisionsRun) -> Any:
         if lang == "en":
             reasons = [reason.removesuffix(".") for reason in reasons]
         # 件数は出さない：候補の総数（他の地域も含む）は、行程の「入れなかった体験 N 件」（表示した数）と食い違って見える
-        out.append(Decision(key="excluded", text=tr("excluded", reasons=("／" if lang == "ja" else "; ").join(reasons))))
+        out.append(
+            Decision(key="excluded", text=tr("excluded", reasons=("／" if lang == "ja" else "; ").join(reasons)))
+        )
     activities = [s for s in slots if s.kind == "activity"]
     placed = tr("none")
     if activities:
         lunch = next((s for s in slots if s.lunch and not s.lunch.packed), None)
-        placed = tr("placed", count=len(activities), start=min(slots, key=lambda s: parse_hm(s.start)).start,
-                    end=max(slots, key=lambda s: parse_hm(s.end)).end, lunch=tr("lunch", time=lunch.start) if lunch else "")
+        placed = tr(
+            "placed",
+            count=len(activities),
+            start=min(slots, key=lambda s: parse_hm(s.start)).start,
+            end=max(slots, key=lambda s: parse_hm(s.end)).end,
+            lunch=tr("lunch", time=lunch.start) if lunch else "",
+        )
     out.append(Decision(key="placed", text=placed))
     r.area_line = area_line
     r.focus = focus
@@ -1111,9 +1428,15 @@ def _decisions_result(r: _DecisionsRun) -> Any:
     return out
 
 
-def decisions(res: AssembleResult, ctx: PlanContext, state: PlanState,
-              weather: WeatherSummary, excluded: list[Excluded], slots: list[Slot],
-              lang: str = "ja") -> list[Decision]:
+def decisions(
+    res: AssembleResult,
+    ctx: PlanContext,
+    state: PlanState,
+    weather: WeatherSummary,
+    excluded: list[Excluded],
+    slots: list[Slot],
+    lang: str = "ja",
+) -> list[Decision]:
     """実際の結果を説明する判断の文を作る（組み立てや門の判定は変えない）。"""
     r = _DecisionsRun(res, ctx, state, weather, excluded, slots, lang)
     for step in (_decisions_weather_and_safety, _decisions_conditions):
@@ -1123,12 +1446,18 @@ def decisions(res: AssembleResult, ctx: PlanContext, state: PlanState,
     return _decisions_result(r)
 
 
-def travel_note(ctx, lang='ja'):
-    text = ('Travel times are estimates from road distances. Check road closures, seasonal closures and bear sightings on the day.' if lang=='en' else
-            '移動時間は道路の距離からの目安です。通行止め・季節閉鎖・クマの出没は当日に確認してください。')
+def travel_note(ctx, lang="ja"):
+    text = (
+        "Travel times are estimates from road distances. Check road closures, seasonal closures and bear sightings on the day."
+        if lang == "en"
+        else "移動時間は道路の距離からの目安です。通行止め・季節閉鎖・クマの出没は当日に確認してください。"
+    )
     if not ctx.has_car:
-        text += (' Without a car, driving times are still used (bus and taxi waits are not included).' if lang=='en' else
-                 '車なしでも車の所要時間で組んでいます（バス・タクシーの待ち時間は含みません）。')
+        text += (
+            " Without a car, driving times are still used (bus and taxi waits are not included)."
+            if lang == "en"
+            else "車なしでも車の所要時間で組んでいます（バス・タクシーの待ち時間は含みません）。"
+        )
     return text
 
 
@@ -1192,11 +1521,25 @@ def unavailable_reason(ctx, act, ev, lang="ja"):
     elif "PETS" in rid:
         key = "pets"
     if key == "rain":  # 予報の文が雪・くもり、または利用者の指定のときは「雨の予報の」と言わない
-        key = {"snow": "rain_snow", "likely": "rain_likely", "asked": "rain_asked"}.get(ctx.rain_basis(PREF_CODE.get(ctx.data.site_of(act).prefecture, "")), "rain")
+        key = {"snow": "rain_snow", "likely": "rain_likely", "asked": "rain_asked"}.get(
+            ctx.rain_basis(PREF_CODE.get(ctx.data.site_of(act).prefecture, "")), "rain"
+        )
     reason = t("experience.reason." + (key or "conditions"), lang)
     # 曜日・営業時間・締切など、判定で得た具体的な文を翻訳済みの形で添える
     detail = None if (key or "").startswith("rain") else what_text(hit, lang) or why_text(hit, lang)
-    if not detail and key in ("weather", "volcano", "booking", "ferry", "closed", "snow", "bear", "age", "party", "mobility", "pets"):
+    if not detail and key in (
+        "weather",
+        "volcano",
+        "booking",
+        "ferry",
+        "closed",
+        "snow",
+        "bear",
+        "age",
+        "party",
+        "mobility",
+        "pets",
+    ):
         what, _, why = rule_text(hit.rule, lang)
         detail = what or why
     if key == "season" and not detail:
@@ -1210,7 +1553,9 @@ def unavailable_reason(ctx, act, ev, lang="ja"):
             a, b = _md_label(w["start"], lang), _md_label(w["end"], lang)
             spans.append(a if a == b else (f"{a}〜{b}" if lang != "en" else f"{a} to {b}"))
         if spans:
-            detail = t("experience.reason.range", lang, dates=("・" if lang != "en" else ", ").join(dict.fromkeys(spans)))
+            detail = t(
+                "experience.reason.range", lang, dates=("・" if lang != "en" else ", ").join(dict.fromkeys(spans))
+            )
     if detail:
         detail = detail.rstrip("。.")
         if lang != "en" and reason.endswith("の"):
@@ -1225,8 +1570,20 @@ def unavailable_reason(ctx, act, ev, lang="ja"):
     return reason
 
 
-_MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September",
-           "October", "November", "December")
+_MONTHS = (
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+)
 
 
 def _iso_date(value):

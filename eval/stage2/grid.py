@@ -1,4 +1,5 @@
 """［仮説］の値のグリッド。結果は eval/stage2/results/grid.json。"""
+
 from __future__ import annotations
 
 import json
@@ -20,6 +21,7 @@ def main(which: str = "all") -> None:
         res = json.loads(path.read_text())
     t0 = time.time()
     with sim.cpu_pool() as pool:
+
         def run(name, cfg, **kw):
             rs = sim.run_config(cfg, pool, **kw)
             s = sim.summarize(rs)
@@ -38,8 +40,12 @@ def main(which: str = "all") -> None:
                     run(f"E3rain W_CHIP={wc} W_INF={wi}", {"W_CHIP": wc, "W_INF": wi, "weather": "rain"})
         base = json.loads(sys.argv[2]) if len(sys.argv) > 2 else {}
         if which in ("all", "engine"):
-            for k, vals in (("SECONDARY_MATCH", (0.2, 0.3, 0.5)), ("PAIR_MIN_SCORE", (0.3, 0.35, 0.4)),
-                            ("PAIR_WEIGHT", (0.3, 0.5, 0.7)), ("LIKED_MIN", (0.5, 1.0, 1.5))):
+            for k, vals in (
+                ("SECONDARY_MATCH", (0.2, 0.3, 0.5)),
+                ("PAIR_MIN_SCORE", (0.3, 0.35, 0.4)),
+                ("PAIR_WEIGHT", (0.3, 0.5, 0.7)),
+                ("LIKED_MIN", (0.5, 1.0, 1.5)),
+            ):
                 for v in vals:
                     cfg = {**base, k: v}
                     run(f"{k}={v}", cfg)
@@ -67,8 +73,10 @@ def main(which: str = "all") -> None:
             for method in ("CD", "A"):
                 for flip in (0.0, 0.1, 0.2):
                     for seed in (0, 1, 2):
-                        run(f"E6 method={method} flip={flip} seed={seed}",
-                            {**base, "method": method, "flip": flip, "seed": seed})
+                        run(
+                            f"E6 method={method} flip={flip} seed={seed}",
+                            {**base, "method": method, "flip": flip, "seed": seed},
+                        )
     path.write_text(json.dumps(res, ensure_ascii=False, indent=1))
     print(f"done {time.time() - t0:.0f}s")
 

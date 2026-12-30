@@ -1,4 +1,5 @@
 """会話・プランの保存と /chat /plan の切替。DB は使わず MemoryRepos を差し、TestClient はコンテキストマネージャで使わない（lifespan を走らせない）。/chat の stream_chat_turn は router のモジュールで差し替え、/plan の build_plan は固定の現在時刻・晴れの気象で組む"""
+
 from __future__ import annotations
 
 import asyncio
@@ -24,8 +25,6 @@ from tests.planning_fakes import NOW, fair, state
 
 DAY = date(2026, 10, 18)
 T0 = datetime(2026, 10, 17, 1, 0, tzinfo=UTC)
-
-
 
 
 @pytest.fixture
@@ -78,9 +77,16 @@ def parse_sse(body: str) -> list[tuple[str, dict]]:
     return out
 
 
-DONE = {"event": "done", "data": {"finish_reason": "stop", "citations": [{"doc": "a.md", "heading_path": ["x"]}],
-                                  "tool_calls": 1, "context_chars_used": 100,
-                                  "highlights": [{"start": 0, "end": 2, "kind": "plan", "text": "最終"}]}}
+DONE = {
+    "event": "done",
+    "data": {
+        "finish_reason": "stop",
+        "citations": [{"doc": "a.md", "heading_path": ["x"]}],
+        "tool_calls": 1,
+        "context_chars_used": 100,
+        "highlights": [{"start": 0, "end": 2, "kind": "plan", "text": "最終"}],
+    },
+}
 
 
 @pytest.fixture
@@ -114,8 +120,6 @@ def _plan_turn_events(payload: PlanPayload) -> list[dict]:
         {"event": "answer_replace", "data": {"text": "最終の文", "reasons": ["plan_updated"]}},
         DONE,
     ]
-
-
 
 
 @pytest.mark.asyncio
@@ -204,8 +208,6 @@ async def test_prepare_turn_rejects_another_users_conversation(repos):
     assert await repos.list_messages(conv.id) == []
 
 
-
-
 def test_chat_without_login_is_401_before_sse(client, scripted):
     calls, _ = scripted
     res = client.post("/chat", json={"message": "こんにちは"})
@@ -220,6 +222,7 @@ def test_chat_plan_turn_saves_snapshot_prefs_and_final_answer(client, repos, scr
     st = state(DAY)
     st.interests = {}
     from app.usecases.planning.apply.preferences import W_CHIP, observe
+
     observe(st, "water", 2.0, W_CHIP)
     payload = _payload(st)
     script.append(_plan_turn_events(payload))
@@ -228,7 +231,16 @@ def test_chat_plan_turn_saves_snapshot_prefs_and_final_answer(client, repos, scr
     assert res.status_code == 200
     events = parse_sse(res.text)
     # イベントはそのまま流す
-    assert [n for n, _ in events] == ["turn", "tool_start", "plan", "tool_end", "token", "token", "answer_replace", "done"]
+    assert [n for n, _ in events] == [
+        "turn",
+        "tool_start",
+        "plan",
+        "tool_end",
+        "token",
+        "token",
+        "answer_replace",
+        "done",
+    ]
     # 流す plan には書いた snapshot の id が載る（登録で使う）。それ以外は usecase のまま
     assert events[2][1] == {**payload.model_dump(mode="json"), "snapshot_id": events[2][1]["snapshot_id"]}
     assert events[2][1]["snapshot_id"] is not None
@@ -262,15 +274,20 @@ def test_chat_plan_turn_saves_snapshot_prefs_and_final_answer(client, repos, scr
     second = calls[1]
     assert [(m.role, m.content) for m in second["messages"]] == [
         # 保留中の問い（何人で行きますか？）は次の発話の前に assistant として残り、履歴では前の答えに合わさる
-        ("user", "10月18日に水辺へ"), ("assistant", "［前のプラン：記録済み］最終の文\n何人で行きますか？"), ("user", "駐車場は？")]
+        ("user", "10月18日に水辺へ"),
+        ("assistant", "［前のプラン：記録済み］最終の文\n何人で行きますか？"),
+        ("user", "駐車場は？"),
+    ]
     assert second["plan_state"].conditions.visit_date.value == DAY
     assert "water" in second["plan_state"].interests
     # 表示中のプラン＝保存した snapshot の payload。1ターン目は snapshot が無いので None
     assert calls[0]["plan_payload"] is None
     # snapshot_id は保存した行には無く、読み込むときに今の snapshot の id を入れる
     # 読み込み時に付く案の比較用の材料（exclude=True）は比べない
-    assert second["plan_payload"].model_dump() == PlanPayload.model_validate(
-        {**payload.model_dump(mode="json"), "snapshot_id": snap.id}).model_dump()
+    assert (
+        second["plan_payload"].model_dump()
+        == PlanPayload.model_validate({**payload.model_dump(mode="json"), "snapshot_id": snap.id}).model_dump()
+    )
 
 
 def test_chat_streams_sse_with_required_headers_and_tokens_are_saved(client, repos, scripted):
@@ -288,8 +305,12 @@ def test_chat_streams_sse_with_required_headers_and_tokens_are_saved(client, rep
 def test_chat_error_event_saves_no_answer(client, repos, scripted):
     _, script = scripted
     _register(client)
-    script.append([{"event": "token", "data": {"text": "途中"}},
-                   {"event": "error", "data": {"message": "失敗", "recoverable": True}}])
+    script.append(
+        [
+            {"event": "token", "data": {"text": "途中"}},
+            {"event": "error", "data": {"message": "失敗", "recoverable": True}},
+        ]
+    )
     res = client.post("/chat", json={"message": "質問"})
     assert [n for n, _ in parse_sse(res.text)] == ["turn", "token", "error"]
     msgs = asyncio_run(repos.list_messages(int(res.headers["x-conversation-id"])))
@@ -334,8 +355,10 @@ class FailingRepos(MemoryRepos):
     def __getattribute__(self, name):
         attr = super().__getattribute__(name)
         if not name.startswith("_") and callable(attr) and super().__getattribute__("fail"):
+
             async def broken(*a, **kw):
                 raise ConnectionError("db down")
+
             return broken
         return attr
 
@@ -369,20 +392,27 @@ def test_chat_is_503_when_only_conversation_store_fails(client, repos, scripted,
 
 def _failing_client(exc: Exception):
     """repos の全メソッドが exc を投げるクライアント（登録は fail を立てる前に済ませる）。"""
+
     class Boom(MemoryRepos):
         fail = False
 
         def __getattribute__(self, name):
             attr = super().__getattribute__(name)
             if not name.startswith("_") and callable(attr) and super().__getattribute__("fail"):
-                if name == "transaction":  # transaction() は非同期のコンテキストマネージャ：入る時点で失敗する（接続できない）
+                if (
+                    name == "transaction"
+                ):  # transaction() は非同期のコンテキストマネージャ：入る時点で失敗する（接続できない）
+
                     @asynccontextmanager
                     async def broken_tx():
                         raise exc
                         yield
+
                     return broken_tx
+
                 async def broken(*a, **kw):
                     raise exc
+
                 return broken
             return attr
 
@@ -398,7 +428,10 @@ def test_plan_is_503_when_repos_fail(scripted):
         r.fail = True
         res = c.post("/plan", json={"conversation_id": 1})
         assert res.status_code == 503
-        assert res.json() == {"detail": "保存先に接続できません。しばらくしてからもう一度お試しください。", "code": "db_unavailable"}
+        assert res.json() == {
+            "detail": "保存先に接続できません。しばらくしてからもう一度お試しください。",
+            "code": "db_unavailable",
+        }
     finally:
         set_repos(None)
 
@@ -426,8 +459,6 @@ def test_plan_programming_error_is_500_not_masked_as_503(scripted):
         set_repos(None)
 
 
-
-
 def _chat_with_plan(client, scripted, payload: PlanPayload | None = None) -> int:
     _, script = scripted
     script.append(_plan_turn_events(payload or _payload()))
@@ -439,8 +470,7 @@ def _chat_with_plan(client, scripted, payload: PlanPayload | None = None) -> int
 def test_plan_chip_adds_a_snapshot_and_one_plan_note(client, repos, scripted):
     _register(client)
     conv_id = _chat_with_plan(client, scripted)
-    res = client.post("/plan", json={"conversation_id": conv_id,
-                                     "action": {"kind": "chip", "chip_id": "more:water"}})
+    res = client.post("/plan", json={"conversation_id": conv_id, "action": {"kind": "chip", "chip_id": "more:water"}})
     assert res.status_code == 200, res.text
     body = res.json()
     assert body["conversation_id"] == conv_id
@@ -481,8 +511,12 @@ def test_preferences_carry_over_to_another_conversation(client, repos, scripted)
     """会話A の「もっと水辺を」が、会話B の recompute に効く"""
     _register(client)
     conv_a = _chat_with_plan(client, scripted)
-    assert client.post("/plan", json={"conversation_id": conv_a,
-                                      "action": {"kind": "chip", "chip_id": "more:water"}}).status_code == 200
+    assert (
+        client.post(
+            "/plan", json={"conversation_id": conv_a, "action": {"kind": "chip", "chip_id": "more:water"}}
+        ).status_code
+        == 200
+    )
     conv_b = client.post("/conversations").json()["conversation"]["id"]
     assert conv_b != conv_a
     res = client.post("/plan", json={"conversation_id": conv_b, "action": {"kind": "recompute"}})
@@ -506,8 +540,7 @@ def test_plan_requires_login_and_own_conversation(client, repos, scripted):
 def test_plan_bad_action_is_422_and_saves_nothing(client, repos, scripted):
     _register(client)
     conv_id = _chat_with_plan(client, scripted)
-    res = client.post("/plan", json={"conversation_id": conv_id,
-                                     "action": {"kind": "chip", "chip_id": "more:nope"}})
+    res = client.post("/plan", json={"conversation_id": conv_id, "action": {"kind": "chip", "chip_id": "more:nope"}})
     assert res.status_code == 422
     assert len(asyncio_run(repos.list_snapshots(conv_id))) == 1
 
@@ -531,16 +564,19 @@ def test_plan_chip_writes_one_chip_event(client, repos, scripted):
     _register(client)
     conv_id = _chat_with_plan(client, scripted)
     repos._events.clear()
-    res = client.post("/plan", json={"conversation_id": conv_id,
-                                     "action": {"kind": "chip", "chip_id": "more:water"}})
+    res = client.post("/plan", json={"conversation_id": conv_id, "action": {"kind": "chip", "chip_id": "more:water"}})
     assert res.status_code == 200, res.text
     assert len(_acts(repos)) == 1
     ev = _acts(repos)[0]
     assert ev.kind == "chip"
     assert ev.conversation_id == conv_id
     assert ev.user_id == next(iter(repos._users))
-    assert ev.data == {"snapshot_id": res.json()["snapshot_id"], "trigger": "plan", "action_kind": "chip",
-                          "undo_of": None}
+    assert ev.data == {
+        "snapshot_id": res.json()["snapshot_id"],
+        "trigger": "plan",
+        "action_kind": "chip",
+        "undo_of": None,
+    }
 
 
 def test_plan_without_action_writes_plan_event(client, repos, scripted):
@@ -560,8 +596,7 @@ def test_event_write_failure_does_not_fail_the_turn(client, repos, scripted, mon
         raise ConnectionError("db down")
 
     monkeypatch.setattr(repos, "add_event", boom)
-    res = client.post("/plan", json={"conversation_id": conv_id,
-                                     "action": {"kind": "chip", "chip_id": "more:water"}})
+    res = client.post("/plan", json={"conversation_id": conv_id, "action": {"kind": "chip", "chip_id": "more:water"}})
     assert res.status_code == 200, res.text
     assert asyncio_run(repos.latest_snapshot(conv_id)).id == res.json()["snapshot_id"]
     # /chat のプランのターンも止めない
@@ -569,8 +604,6 @@ def test_event_write_failure_does_not_fail_the_turn(client, repos, scripted, mon
     script.append(_plan_turn_events(_payload()))
     res2 = client.post("/chat", json={"conversation_id": conv_id, "message": "もう一度"})
     assert [n for n, _ in parse_sse(res2.text)][-1] == "done"
-
-
 
 
 def test_conversations_endpoints(client, repos, scripted):
@@ -622,7 +655,6 @@ async def test_prepare_turn_ignores_a_snapshot_payload_it_cannot_read(repos):
     assert prep.messages[-1].content == "こんにちは"
 
 
-
 # users.lang はプラン・注記・見出し・道順の誤り・登録名などコードが書く文の言語。LLM の答えは発話の言語のまま
 
 import re
@@ -648,12 +680,27 @@ def _register_en(client, name: str = "Haruka") -> dict:
     return res.json()
 
 
-@pytest.mark.parametrize("header,lang", [
-    ("en-US,en;q=0.9", "en"), ("en", "en"), ("EN-gb", "en"), ("ja-JP", "ja"), ("ja,en;q=0.8", "ja"),
-    # ja* だけが日本語。ほかの言語（中・韓・独・仏・でたらめな値）は英語。無い・空は日本語
-    ("fr-FR,en;q=0.5", "en"), ("zh-CN,zh;q=0.9", "en"), ("ko-KR", "en"), ("de-DE,de;q=0.9", "en"),
-    ("JA", "ja"), ("garbage!!", "en"), ("*", "en"), (None, "ja"), ("", "ja"), ("   ", "ja"),
-])
+@pytest.mark.parametrize(
+    "header,lang",
+    [
+        ("en-US,en;q=0.9", "en"),
+        ("en", "en"),
+        ("EN-gb", "en"),
+        ("ja-JP", "ja"),
+        ("ja,en;q=0.8", "ja"),
+        # ja* だけが日本語。ほかの言語（中・韓・独・仏・でたらめな値）は英語。無い・空は日本語
+        ("fr-FR,en;q=0.5", "en"),
+        ("zh-CN,zh;q=0.9", "en"),
+        ("ko-KR", "en"),
+        ("de-DE,de;q=0.9", "en"),
+        ("JA", "ja"),
+        ("garbage!!", "en"),
+        ("*", "en"),
+        (None, "ja"),
+        ("", "ja"),
+        ("   ", "ja"),
+    ],
+)
 def test_register_lang_follows_the_first_accept_language_tag(client, header, lang):
     headers = {"Accept-Language": header} if header is not None else {}
     assert client.post("/auth/register", json={"display_name": "x"}, headers=headers).status_code == 201
@@ -687,8 +734,7 @@ def test_plan_payload_and_note_follow_user_lang(client, repos, scripted):
     _register(client)
     assert client.put("/auth/lang", json={"lang": "en"}).status_code == 204
     conv_id = _chat_with_plan(client, scripted)
-    res = client.post("/plan", json={"conversation_id": conv_id,
-                                     "action": {"kind": "chip", "chip_id": "more:water"}})
+    res = client.post("/plan", json={"conversation_id": conv_id, "action": {"kind": "chip", "chip_id": "more:water"}})
     assert res.status_code == 200, res.text
     p = res.json()["plan"]
     titles = {s["title"] for s in p["slots"] if s["activity_id"]} | {e["title"] for e in p["excluded"]}
@@ -709,8 +755,9 @@ def test_plan_payload_and_note_follow_user_lang(client, repos, scripted):
 def test_plan_stays_japanese_for_a_japanese_user(client, repos, scripted):
     _register(client)
     conv_id = _chat_with_plan(client, scripted)
-    p = client.post("/plan", json={"conversation_id": conv_id,
-                                   "action": {"kind": "chip", "chip_id": "more:water"}}).json()["plan"]
+    p = client.post(
+        "/plan", json={"conversation_id": conv_id, "action": {"kind": "chip", "chip_id": "more:water"}}
+    ).json()["plan"]
     by = {a["key"]: a for a in p["assumptions"]}
     assert by["visit_date"]["label"] == "日付" and by["weather"]["value_label"] == "晴れ（降水確率10%）"
 
@@ -747,6 +794,7 @@ def _texts(events) -> str:
 def test_chat_plan_text_follows_user_lang_but_llm_answer_follows_the_utterance(client, repos, real_chat, monkeypatch):
     """en の利用者が日本語で話すと、プランと説明文は英語、LLM の答え（と指示）は日本語"""
     from app.core.settings import get_settings
+
     monkeypatch.setattr(get_settings(), "intake_questions", False)
     _register_en(client)
     # 1ターン目：プランのターン（説明文はコードが書く＝users.lang）
@@ -824,8 +872,10 @@ def test_plan_set_conditions_saves_once(client, repos, scripted):
     _register(client)
     conv_id = _chat_with_plan(client, scripted)
     repos._events.clear()
-    action = {"kind": "set_conditions", "items": [
-        {"key": "party_size", "value": 4}, {"key": "youngest", "value": "preschool"}]}
+    action = {
+        "kind": "set_conditions",
+        "items": [{"key": "party_size", "value": 4}, {"key": "youngest", "value": "preschool"}],
+    }
     response = client.post("/plan", json={"conversation_id": conv_id, "action": action})
     assert response.status_code == 200, response.text
     payload = response.json()["plan"]
@@ -843,9 +893,14 @@ def test_plan_set_conditions_saves_once(client, repos, scripted):
     assert notes[0].meta["request"] is True
 
 
-@pytest.mark.parametrize("items,status", [
-    ([{"key": "party_size", "value": 4}, {"key": "invalid", "value": True}], 400),
-    ([], 422), ([{"key": "pets", "value": True}] * 9, 422)])
+@pytest.mark.parametrize(
+    "items,status",
+    [
+        ([{"key": "party_size", "value": 4}, {"key": "invalid", "value": True}], 400),
+        ([], 422),
+        ([{"key": "pets", "value": True}] * 9, 422),
+    ],
+)
 def test_plan_set_conditions_invalid_saves_nothing(client, repos, scripted, items, status):
     _register(client)
     conv_id = _chat_with_plan(client, scripted)
@@ -853,8 +908,9 @@ def test_plan_set_conditions_invalid_saves_nothing(client, repos, scripted, item
     messages = asyncio_run(repos.list_messages(conv_id))
     prefs = asyncio_run(repos.get_preferences(next(iter(repos._users))))
     repos._events.clear()
-    response = client.post("/plan", json={"conversation_id": conv_id,
-        "action": {"kind": "set_conditions", "items": items}})
+    response = client.post(
+        "/plan", json={"conversation_id": conv_id, "action": {"kind": "set_conditions", "items": items}}
+    )
     assert response.status_code == status, response.text
     assert asyncio_run(repos.list_snapshots(conv_id)) == before
     assert asyncio_run(repos.list_messages(conv_id)) == messages
@@ -871,8 +927,8 @@ async def test_set_conditions_usecase_atomic_save(repos, monkeypatch):
     user = await _user(repos)
     conv = await repos.create_conversation(user.id, "条件のテスト")
     from app.core.settings import Settings
-    await plan_action.apply_plan_action(repos, user, conv.id, None, T0,
-                                         settings=Settings(intake_questions=False))
+
+    await plan_action.apply_plan_action(repos, user, conv.id, None, T0, settings=Settings(intake_questions=False))
     before = await repos.list_snapshots(conv.id)
     repos._events.clear()
     build = plan_action.build_plan
@@ -883,8 +939,9 @@ async def test_set_conditions_usecase_atomic_save(repos, monkeypatch):
         return await build(*args, **kwargs)
 
     monkeypatch.setattr(plan_action, "build_plan", counted)
-    action = PlanAction(kind="set_conditions", items=[
-        {"key": "party_size", "value": 4}, {"key": "youngest", "value": "preschool"}])
+    action = PlanAction(
+        kind="set_conditions", items=[{"key": "party_size", "value": 4}, {"key": "youngest", "value": "preschool"}]
+    )
     payload, snap = await plan_action.apply_plan_action(repos, user, conv.id, action, T0)
     assert len(calls) == 1
     assert len(await repos.list_snapshots(conv.id)) == len(before) + 1
@@ -900,61 +957,72 @@ async def test_set_conditions_usecase_atomic_save(repos, monkeypatch):
     prefs = await repos.get_preferences(user.id)
     events = list(repos._events)
     with pytest.raises(ActionError):
-        await plan_action.apply_plan_action(repos, user, conv.id, PlanAction(kind="set_conditions", items=[
-            {"key": "party_size", "value": 5}, {"key": "invalid", "value": True}]), T0)
+        await plan_action.apply_plan_action(
+            repos,
+            user,
+            conv.id,
+            PlanAction(
+                kind="set_conditions", items=[{"key": "party_size", "value": 5}, {"key": "invalid", "value": True}]
+            ),
+            T0,
+        )
     assert await repos.list_snapshots(conv.id) == snapshots
     assert await repos.get_preferences(user.id) == prefs
     assert repos._events == events
     assert [m for m in await repos.list_messages(conv.id) if m.meta.get("kind") == "plan_note"] == notes
 
+
 @pytest.mark.asyncio
-@pytest.mark.parametrize('ending', ['close', 'cancel'])
-@pytest.mark.parametrize('text', ['', 'partial answer'])
+@pytest.mark.parametrize("ending", ["close", "cancel"])
+@pytest.mark.parametrize("text", ["", "partial answer"])
 async def test_cancelled_plan_stream_keeps_durable_anchor(repos, scripted, ending, text):
     from app.core.settings import get_settings
     from app.usecases.planning.write.answer_text import plan_answer_text
+
     user = await _user(repos)
-    prep = await turn_prep.prepare_turn(repos, user, None, 'plan', T0)
+    prep = await turn_prep.prepare_turn(repos, user, None, "plan", T0)
     payload = _payload()
 
     async def events(*args, **kwargs):
-        yield {'event': 'plan', 'data': payload.model_dump(mode='json')}
+        yield {"event": "plan", "data": payload.model_dump(mode="json")}
         if text:
-            yield {'event': 'token', 'data': {'text': text}}
-        if ending == 'cancel':
+            yield {"event": "token", "data": {"text": text}}
+        if ending == "cancel":
             raise asyncio.CancelledError
 
     from unittest.mock import patch
-    with patch.object(chat_router, 'stream_chat_turn', events):
+
+    with patch.object(chat_router, "stream_chat_turn", events):
         stream = chat_router._sse_stream(repos, prep, get_settings())
         first = parse_sse(await anext(stream))
-        assert first == [('turn', {'user_message_id': prep.user_message_id})]
+        assert first == [("turn", {"user_message_id": prep.user_message_id})]
         await anext(stream)  # snapshot saved and plan delivered
         if text:
             await anext(stream)
-        if ending == 'cancel':
+        if ending == "cancel":
             with pytest.raises(asyncio.CancelledError):
                 await anext(stream)
         else:
             await stream.aclose()
     messages = await repos.list_messages(prep.conversation.id)
     anchor = messages[-1]
-    assert anchor.role == 'assistant'
+    assert anchor.role == "assistant"
     assert anchor.content == (text or plan_answer_text(payload, lang=prep.lang))
-    assert anchor.meta['plan'] is True and anchor.meta['cancelled'] is True
-    assert anchor.meta['snapshot_id'] == (await repos.latest_snapshot(prep.conversation.id)).id
+    assert anchor.meta["plan"] is True and anchor.meta["cancelled"] is True
+    assert anchor.meta["snapshot_id"] == (await repos.latest_snapshot(prep.conversation.id)).id
 
 
 @pytest.mark.asyncio
 async def test_closed_stream_without_plan_saves_no_answer(repos, scripted):
     from app.core.settings import get_settings
+
     user = await _user(repos)
-    prep = await turn_prep.prepare_turn(repos, user, None, 'hello', T0)
+    prep = await turn_prep.prepare_turn(repos, user, None, "hello", T0)
     stream = chat_router._sse_stream(repos, prep, get_settings())
     await anext(stream)
     await anext(stream)
     await stream.aclose()
-    assert [m.role for m in await repos.list_messages(prep.conversation.id)] == ['user']
+    assert [m.role for m in await repos.list_messages(prep.conversation.id)] == ["user"]
 
 
 @pytest.mark.asyncio
@@ -962,13 +1030,16 @@ async def test_cancel_endpoint_targets_message_and_checks_ownership(repos):
 
     from app.routers.conversations import cancel
     from app.schemas.conversations import CancelRequest
+
     user = await _user(repos)
-    conv = await repos.create_conversation(user.id, 'Trip')
-    other = await _user(repos, 'Other')
-    foreign = await repos.create_conversation(other.id, 'Other trip')
-    msg = await repos.add_message(conv.id, 'user', 'hello', {})
+    conv = await repos.create_conversation(user.id, "Trip")
+    other = await _user(repos, "Other")
+    foreign = await repos.create_conversation(other.id, "Other trip")
+    msg = await repos.add_message(conv.id, "user", "hello", {})
     body = CancelRequest(message_id=msg.id)
-    with pytest.raises(conversations.ConversationNotFound):  # 404 への対応は routers/_errors.py の表（tests/test_error_shape.py）
+    with pytest.raises(
+        conversations.ConversationNotFound
+    ):  # 404 への対応は routers/_errors.py の表（tests/test_error_shape.py）
         await cancel(body, foreign.id, user)
     assert (await cancel(body, conv.id, user)).deleted is True
     assert (await cancel(body, conv.id, user)).deleted is False
@@ -976,39 +1047,42 @@ async def test_cancel_endpoint_targets_message_and_checks_ownership(repos):
         await cancel(body, 999999, user)
 
 
-CLIENT_TURN_ID = '12345678-1234-1234-1234-123456789abc'
+CLIENT_TURN_ID = "12345678-1234-1234-1234-123456789abc"
 
 
 @pytest.mark.asyncio
 async def test_prepare_turn_stores_optional_client_turn_id(repos):
     user = await _user(repos)
-    prep = await turn_prep.prepare_turn(repos, user, None, 'hello', T0,
-                                            client_turn_id=CLIENT_TURN_ID)
+    prep = await turn_prep.prepare_turn(repos, user, None, "hello", T0, client_turn_id=CLIENT_TURN_ID)
     rows = await repos.list_messages(prep.conversation.id)
-    assert rows[0].meta == {'client_turn_id': CLIENT_TURN_ID, 'turn_scope': str(user.id)}
+    assert rows[0].meta == {"client_turn_id": CLIENT_TURN_ID, "turn_scope": str(user.id)}
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('case', ['unanswered', 'answered', 'plan_note', 'unknown', 'other_user', 'later_user', 'assistant'])
+@pytest.mark.parametrize(
+    "case", ["unanswered", "answered", "plan_note", "unknown", "other_user", "later_user", "assistant"]
+)
 async def test_cancel_by_client_id_only_matching_unanswered_prompt(repos, case):
     from app.routers.conversations import cancel_by_client_turn
     from app.schemas.conversations import CancelByClientTurnRequest
+
     user = await _user(repos)
-    owner = await _user(repos, 'Other') if case == 'other_user' else user
-    conv = await repos.create_conversation(owner.id, 'Trip')
-    meta = {'client_turn_id': CLIENT_TURN_ID}
-    if case == 'plan_note':
-        meta['kind'] = 'plan_note'
-    await repos.add_message(conv.id, 'assistant' if case == 'assistant' else 'user', 'target', meta)
-    if case in ('answered', 'later_user'):
-        await repos.add_message(conv.id, 'assistant' if case == 'answered' else 'user', 'later', {})
-    unrelated = await repos.create_conversation(user.id, 'Unrelated')
-    untouched = await repos.add_message(unrelated.id, 'user', 'keep', {})
+    owner = await _user(repos, "Other") if case == "other_user" else user
+    conv = await repos.create_conversation(owner.id, "Trip")
+    meta = {"client_turn_id": CLIENT_TURN_ID}
+    if case == "plan_note":
+        meta["kind"] = "plan_note"
+    await repos.add_message(conv.id, "assistant" if case == "assistant" else "user", "target", meta)
+    if case in ("answered", "later_user"):
+        await repos.add_message(conv.id, "assistant" if case == "answered" else "user", "later", {})
+    unrelated = await repos.create_conversation(user.id, "Unrelated")
+    untouched = await repos.add_message(unrelated.id, "user", "keep", {})
     before = await repos.list_messages(conv.id)
-    body = CancelByClientTurnRequest(client_turn_id=(
-        '00000000-0000-0000-0000-000000000000' if case == 'unknown' else CLIENT_TURN_ID))
-    assert (await cancel_by_client_turn(body, user)).deleted is (case == 'unanswered')
-    assert await repos.list_messages(conv.id) == ([] if case == 'unanswered' else before)
+    body = CancelByClientTurnRequest(
+        client_turn_id=("00000000-0000-0000-0000-000000000000" if case == "unknown" else CLIENT_TURN_ID)
+    )
+    assert (await cancel_by_client_turn(body, user)).deleted is (case == "unanswered")
+    assert await repos.list_messages(conv.id) == ([] if case == "unanswered" else before)
     assert await repos.list_messages(unrelated.id) == [untouched]
     assert (await cancel_by_client_turn(body, user)).deleted is False
 
@@ -1016,119 +1090,138 @@ async def test_cancel_by_client_id_only_matching_unanswered_prompt(repos, case):
 @pytest.mark.asyncio
 async def test_client_cancel_http_auth_and_idempotence(repos):
     from httpx import ASGITransport, AsyncClient
+
     async with AsyncClient(transport=ASGITransport(app=create_app()), base_url="http://test") as client:
-        body = {'client_turn_id': CLIENT_TURN_ID}
-        assert (await client.post('/conversations/cancel', json=body)).status_code == 401
-        response = await client.post('/auth/register', json={'display_name': 'Test'})
+        body = {"client_turn_id": CLIENT_TURN_ID}
+        assert (await client.post("/conversations/cancel", json=body)).status_code == 401
+        response = await client.post("/auth/register", json={"display_name": "Test"})
         assert response.status_code == 201
-        user = await repos.get_user_by_login(response.json()['login_id'])
-        prep = await turn_prep.prepare_turn(repos, user, None, 'hello', T0,
-                                                client_turn_id=CLIENT_TURN_ID)
-        assert (await client.post('/conversations/cancel', json=body)).json() == {'deleted': True, 'pending': False}
+        user = await repos.get_user_by_login(response.json()["login_id"])
+        prep = await turn_prep.prepare_turn(repos, user, None, "hello", T0, client_turn_id=CLIENT_TURN_ID)
+        assert (await client.post("/conversations/cancel", json=body)).json() == {"deleted": True, "pending": False}
         assert await repos.list_messages(prep.conversation.id) == []
-        assert (await client.post('/conversations/cancel', json=body)).json() == {'deleted': False, 'pending': False}
+        assert (await client.post("/conversations/cancel", json=body)).json() == {"deleted": False, "pending": False}
 
 
 @pytest.mark.asyncio
 async def test_chat_client_turn_id_reaches_storage_and_turn_event(repos, scripted):
     from httpx import ASGITransport, AsyncClient
+
     async with AsyncClient(transport=ASGITransport(app=create_app()), base_url="http://test") as client:
-        assert (await client.post('/auth/register', json={'display_name': 'Test'})).status_code == 201
-        response = await client.post('/chat', json={'message': 'hello', 'client_turn_id': CLIENT_TURN_ID})
+        assert (await client.post("/auth/register", json={"display_name": "Test"})).status_code == 201
+        response = await client.post("/chat", json={"message": "hello", "client_turn_id": CLIENT_TURN_ID})
         assert response.status_code == 200
         events = parse_sse(response.text)
         turn = events[0]
-        assert turn[0] == 'turn'
-        rows = await repos.list_messages(int(response.headers['X-Conversation-Id']))
-        assert rows[0].id == turn[1]['user_message_id']
-        assert rows[0].meta['client_turn_id'] == CLIENT_TURN_ID
+        assert turn[0] == "turn"
+        rows = await repos.list_messages(int(response.headers["X-Conversation-Id"]))
+        assert rows[0].id == turn[1]["user_message_id"]
+        assert rows[0].meta["client_turn_id"] == CLIENT_TURN_ID
 
 
 @pytest.mark.asyncio
 async def test_chat_same_client_turn_id_twice_is_409_without_saving_or_calling_the_model(repos, scripted):
     from httpx import ASGITransport, AsyncClient
+
     async with AsyncClient(transport=ASGITransport(app=create_app()), base_url="http://test") as client:
-        assert (await client.post('/auth/register', json={'display_name': 'Test'})).status_code == 201
-        body = {'message': 'hello', 'client_turn_id': CLIENT_TURN_ID}
-        first = await client.post('/chat', json=body)
-        conv = int(first.headers['X-Conversation-Id'])
+        assert (await client.post("/auth/register", json={"display_name": "Test"})).status_code == 201
+        body = {"message": "hello", "client_turn_id": CLIENT_TURN_ID}
+        first = await client.post("/chat", json=body)
+        conv = int(first.headers["X-Conversation-Id"])
         calls = len(scripted[0])
         before = await repos.list_messages(conv)
         for conversation_id in (conv, None):  # 同じ会話へも、会話を指さない（新規扱い）送信でも止まる
-            second = await client.post('/chat', json={**body, 'conversation_id': conversation_id})
+            second = await client.post("/chat", json={**body, "conversation_id": conversation_id})
             assert second.status_code == 409
-            assert second.json()['code'] == 'turn_already_sent'
-            assert second.headers['X-Error-Code'] == 'turn_already_sent'
+            assert second.json()["code"] == "turn_already_sent"
+            assert second.headers["X-Error-Code"] == "turn_already_sent"
         assert await repos.list_messages(conv) == before
         assert len(scripted[0]) == calls  # モデルは呼ばれない
-        assert len(await repos.list_conversations((await repos.get_user_by_login(
-            (await client.get('/auth/me')).json()['login_id'])).id)) == 1
+        assert (
+            len(
+                await repos.list_conversations(
+                    (await repos.get_user_by_login((await client.get("/auth/me")).json()["login_id"])).id
+                )
+            )
+            == 1
+        )
 
 
 @pytest.mark.asyncio
 async def test_prepare_turn_concurrent_duplicate_is_turn_already_sent(repos, monkeypatch):
     """事前の確認をすり抜けた同時の 2 本目は、保存で DuplicateTurn になり、同じ TurnAlreadySent で止まる。"""
     user = await _user(repos)
-    conv = await repos.create_conversation(user.id, 'Trip')
-    await turn_prep.prepare_turn(repos, user, conv.id, 'first', T0, client_turn_id=CLIENT_TURN_ID)
+    conv = await repos.create_conversation(user.id, "Trip")
+    await turn_prep.prepare_turn(repos, user, conv.id, "first", T0, client_turn_id=CLIENT_TURN_ID)
 
     async def not_found(turn_scope, client_turn_id):
         return None
 
-    monkeypatch.setattr(repos, 'find_sent_turn', not_found)
+    monkeypatch.setattr(repos, "find_sent_turn", not_found)
     with pytest.raises(conversations.TurnAlreadySent):
-        await turn_prep.prepare_turn(repos, user, conv.id, 'second', T0, client_turn_id=CLIENT_TURN_ID)
-    assert [m.content for m in await repos.list_messages(conv.id)] == ['first']
+        await turn_prep.prepare_turn(repos, user, conv.id, "second", T0, client_turn_id=CLIENT_TURN_ID)
+    assert [m.content for m in await repos.list_messages(conv.id)] == ["first"]
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('existing', [True, False])
+@pytest.mark.parametrize("existing", [True, False])
 async def test_concurrent_duplicate_leaves_nothing_behind(repos, monkeypatch, existing):
     """事前の確認の後に先発が保存した場合、後発が作った会話・確認の問いは残らない（会話・発話・イベントの数が増えない）。"""
     user = await _user(repos)
-    first_conv = await repos.create_conversation(user.id, 'Trip')
+    first_conv = await repos.create_conversation(user.id, "Trip")
     if existing:  # 確認の問いが立つ会話（直前のプランが日付を聞いたまま）
         from app.schemas.plan import PlanPayload, PlanState
         from app.usecases import snapshot_store
-        await snapshot_store.save_snapshot(repos, user.id, first_conv.id, PlanPayload(
-            status='need_date', plan_state=PlanState(), notes=['行く日を教えてください']), 'chat', None, None)
-    first = await turn_prep.prepare_turn(repos, user, first_conv.id, 'first', T0, client_turn_id=CLIENT_TURN_ID)
+
+        await snapshot_store.save_snapshot(
+            repos,
+            user.id,
+            first_conv.id,
+            PlanPayload(status="need_date", plan_state=PlanState(), notes=["行く日を教えてください"]),
+            "chat",
+            None,
+            None,
+        )
+    first = await turn_prep.prepare_turn(repos, user, first_conv.id, "first", T0, client_turn_id=CLIENT_TURN_ID)
     real_find = repos.find_sent_turn
 
     async def blind(turn_scope, client_turn_id):
         return None
 
-    monkeypatch.setattr(repos, 'find_sent_turn', blind)
+    monkeypatch.setattr(repos, "find_sent_turn", blind)
+
     def counts():
         return len(repos._convs), len(repos._messages), len(repos._events)
 
     before = counts()
     with pytest.raises(conversations.TurnAlreadySent):
-        await turn_prep.prepare_turn(repos, user, first_conv.id if existing else None, 'second', T0,
-                                     client_turn_id=CLIENT_TURN_ID)
+        await turn_prep.prepare_turn(
+            repos, user, first_conv.id if existing else None, "second", T0, client_turn_id=CLIENT_TURN_ID
+        )
     assert counts() == before
-    assert [m.content for m in await repos.list_messages(first.conversation.id) if m.role == 'user'] == ['first']
+    assert [m.content for m in await repos.list_messages(first.conversation.id) if m.role == "user"] == ["first"]
     assert await real_find(str(user.id), CLIENT_TURN_ID) is not None
 
 
 @pytest.mark.asyncio
 async def test_prepare_turn_without_client_turn_id_is_never_a_duplicate(repos):
     user = await _user(repos)
-    conv = await repos.create_conversation(user.id, 'Trip')
+    conv = await repos.create_conversation(user.id, "Trip")
     for _ in range(2):
-        await turn_prep.prepare_turn(repos, user, conv.id, 'same', T0)
+        await turn_prep.prepare_turn(repos, user, conv.id, "same", T0)
     rows = await repos.list_messages(conv.id)
-    assert [m.meta for m in rows if m.role == 'user'] == [{}, {}]
+    assert [m.meta for m in rows if m.role == "user"] == [{}, {}]
 
 
-@pytest.mark.parametrize('invalid', ['', 'not a uuid', 'a' * 65])
+@pytest.mark.parametrize("invalid", ["", "not a uuid", "a" * 65])
 def test_client_turn_id_validation(invalid):
     from pydantic import ValidationError
 
     from app.schemas.chat import ChatRequest
     from app.schemas.conversations import CancelByClientTurnRequest
+
     with pytest.raises(ValidationError):
-        ChatRequest(message='hello', client_turn_id=invalid)
+        ChatRequest(message="hello", client_turn_id=invalid)
     with pytest.raises(ValidationError):
         CancelByClientTurnRequest(client_turn_id=invalid)
 
@@ -1136,6 +1229,7 @@ def test_client_turn_id_validation(invalid):
 @pytest.mark.asyncio
 async def test_cancel_before_insert_aborts_chat(repos, scripted, monkeypatch):
     from httpx import ASGITransport, AsyncClient
+
     inserted = asyncio.Event()
     release = asyncio.Event()
     original = repos.add_message
@@ -1145,32 +1239,34 @@ async def test_cancel_before_insert_aborts_chat(repos, scripted, monkeypatch):
         await release.wait()
         return await original(*args, **kwargs)
 
-    monkeypatch.setattr(repos, 'add_message', paused)
-    async with AsyncClient(transport=ASGITransport(app=create_app()), base_url='http://test') as client:
-        await client.post('/auth/register', json={'display_name': 'Test'})
-        conv = (await client.post('/conversations')).json()['conversation']['id']
-        task = asyncio.create_task(client.post('/chat', json={
-            'message': 'original', 'conversation_id': conv, 'client_turn_id': CLIENT_TURN_ID}))
+    monkeypatch.setattr(repos, "add_message", paused)
+    async with AsyncClient(transport=ASGITransport(app=create_app()), base_url="http://test") as client:
+        await client.post("/auth/register", json={"display_name": "Test"})
+        conv = (await client.post("/conversations")).json()["conversation"]["id"]
+        task = asyncio.create_task(
+            client.post(
+                "/chat", json={"message": "original", "conversation_id": conv, "client_turn_id": CLIENT_TURN_ID}
+            )
+        )
         await inserted.wait()
-        body = {'client_turn_id': CLIENT_TURN_ID}
-        assert (await client.post('/conversations/cancel', json=body)).json() == {
-            'deleted': False, 'pending': True}
-        assert (await client.get(f'/conversations/{conv}')).json()['messages'] == []
+        body = {"client_turn_id": CLIENT_TURN_ID}
+        assert (await client.post("/conversations/cancel", json=body)).json() == {"deleted": False, "pending": True}
+        assert (await client.get(f"/conversations/{conv}")).json()["messages"] == []
         release.set()
         response = await task
         assert response.status_code == 409
-        assert response.json() == {'detail': {'code': 'cancelled'}, 'code': 'cancelled'}
+        assert response.json() == {"detail": {"code": "cancelled"}, "code": "cancelled"}
         assert await repos.list_messages(conv) == []
         assert scripted[0] == []
         assert not conversations._cancelled_turns
-        assert (await client.post('/conversations/cancel', json=body)).json() == {
-            'deleted': False, 'pending': False}
+        assert (await client.post("/conversations/cancel", json=body)).json() == {"deleted": False, "pending": False}
 
 
 @pytest.mark.asyncio
 async def test_cancel_that_consumes_the_marker_after_insert_still_aborts_chat(repos, scripted, monkeypatch):
     """保存の直後に cancel が発話を見つけて消し、予約を消費する順序でも、prepare_turn は取消済みの記録を見て中止する（見逃すとモデルを呼んで宙に浮いた assistant を保存する）"""
     from httpx import ASGITransport, AsyncClient
+
     inserted = asyncio.Event()
     release = asyncio.Event()
     original = repos.add_message
@@ -1181,21 +1277,23 @@ async def test_cancel_that_consumes_the_marker_after_insert_still_aborts_chat(re
         await release.wait()  # 保存は済んだが prepare_turn にはまだ戻っていない
         return row
 
-    monkeypatch.setattr(repos, 'add_message', paused_after)
-    async with AsyncClient(transport=ASGITransport(app=create_app()), base_url='http://test') as client:
-        await client.post('/auth/register', json={'display_name': 'Test'})
-        conv = (await client.post('/conversations')).json()['conversation']['id']
-        task = asyncio.create_task(client.post('/chat', json={
-            'message': 'original', 'conversation_id': conv, 'client_turn_id': CLIENT_TURN_ID}))
+    monkeypatch.setattr(repos, "add_message", paused_after)
+    async with AsyncClient(transport=ASGITransport(app=create_app()), base_url="http://test") as client:
+        await client.post("/auth/register", json={"display_name": "Test"})
+        conv = (await client.post("/conversations")).json()["conversation"]["id"]
+        task = asyncio.create_task(
+            client.post(
+                "/chat", json={"message": "original", "conversation_id": conv, "client_turn_id": CLIENT_TURN_ID}
+            )
+        )
         await inserted.wait()
-        body = {'client_turn_id': CLIENT_TURN_ID}
+        body = {"client_turn_id": CLIENT_TURN_ID}
         # cancel は保存済みの発話を見つけて消す（予約ではなく削除）
-        assert (await client.post('/conversations/cancel', json=body)).json() == {
-            'deleted': True, 'pending': False}
+        assert (await client.post("/conversations/cancel", json=body)).json() == {"deleted": True, "pending": False}
         release.set()
         response = await task
         assert response.status_code == 409
-        assert response.json() == {'detail': {'code': 'cancelled'}, 'code': 'cancelled'}
+        assert response.json() == {"detail": {"code": "cancelled"}, "code": "cancelled"}
         assert await repos.list_messages(conv) == []
         assert scripted[0] == []  # モデルは呼ばれない
 
@@ -1203,16 +1301,14 @@ async def test_cancel_that_consumes_the_marker_after_insert_still_aborts_chat(re
 @pytest.mark.asyncio
 async def test_pending_cancel_expiry_and_user_scope(repos, monkeypatch):
     clock = [1000.0]
-    monkeypatch.setattr(conversations, 'monotonic', lambda: clock[0])
+    monkeypatch.setattr(conversations, "monotonic", lambda: clock[0])
     user = await _user(repos)
-    other = await _user(repos, 'Other')
+    other = await _user(repos, "Other")
     assert await conversations.cancel_client_turn(repos, user, CLIENT_TURN_ID) == (False, True)
-    prep = await turn_prep.prepare_turn(repos, other, None, 'other', T0,
-                                            client_turn_id=CLIENT_TURN_ID)
+    prep = await turn_prep.prepare_turn(repos, other, None, "other", T0, client_turn_id=CLIENT_TURN_ID)
     assert len(await repos.list_messages(prep.conversation.id)) == 1
     clock[0] += 600
-    prep = await turn_prep.prepare_turn(repos, user, None, 'normal', T0,
-                                            client_turn_id=CLIENT_TURN_ID)
+    prep = await turn_prep.prepare_turn(repos, user, None, "normal", T0, client_turn_id=CLIENT_TURN_ID)
     assert len(await repos.list_messages(prep.conversation.id)) == 1
     assert not conversations._cancelled_turns
 
@@ -1220,85 +1316,85 @@ async def test_pending_cancel_expiry_and_user_scope(repos, monkeypatch):
 @pytest.mark.asyncio
 async def test_prepare_turn_consumes_early_cancel(repos):
     user = await _user(repos)
-    conv = await repos.create_conversation(user.id, 'Trip')
+    conv = await repos.create_conversation(user.id, "Trip")
     assert await conversations.cancel_client_turn(repos, user, CLIENT_TURN_ID) == (False, True)
     with pytest.raises(conversations.TurnCancelled):
-        await turn_prep.prepare_turn(repos, user, conv.id, 'original', T0,
-                                         client_turn_id=CLIENT_TURN_ID)
+        await turn_prep.prepare_turn(repos, user, conv.id, "original", T0, client_turn_id=CLIENT_TURN_ID)
     assert await repos.list_messages(conv.id) == []
     assert not conversations._cancelled_turns
     assert await conversations.cancel_client_turn(repos, user, CLIENT_TURN_ID) == (False, False)
 
 
 def _cancel_events(repos):
-    return [e for e in repos._events if e.kind == 'turn_cancelled']
+    return [e for e in repos._events if e.kind == "turn_cancelled"]
 
 
 @pytest.mark.asyncio
 async def test_cancel_records_turn_cancelled_without_the_text(repos):
     """取り消しは発話を消し、本文を持たない turn_cancelled を 1 件残す（会話 id・利用者 id・client_turn_id・消せたか）。"""
     user = await _user(repos)
-    conv = await repos.create_conversation(user.id, 'Trip')
-    msg = await repos.add_message(conv.id, 'user', '秘密の本文', {'client_turn_id': CLIENT_TURN_ID, 'turn_scope': str(user.id)})
+    conv = await repos.create_conversation(user.id, "Trip")
+    msg = await repos.add_message(
+        conv.id, "user", "秘密の本文", {"client_turn_id": CLIENT_TURN_ID, "turn_scope": str(user.id)}
+    )
     assert await conversations.cancel_turn(repos, user, conv.id, msg.id)
     (event,) = _cancel_events(repos)
     assert (event.user_id, event.conversation_id) == (user.id, conv.id)
-    assert event.data == {'client_turn_id': CLIENT_TURN_ID, 'deleted': True}
-    assert '秘密の本文' not in repr(event) and user.display_name not in repr(event.data)
+    assert event.data == {"client_turn_id": CLIENT_TURN_ID, "deleted": True}
+    assert "秘密の本文" not in repr(event) and user.display_name not in repr(event.data)
     # もう無い（存在しない）発話の取消は何も記録しない（対象が特定できないため。イベントを無制限に作らせない）
     assert not await conversations.cancel_turn(repos, user, conv.id, msg.id)
     assert not await conversations.cancel_turn(repos, user, conv.id, 10**9)
-    assert [e.data['deleted'] for e in _cancel_events(repos)] == [True]
+    assert [e.data["deleted"] for e in _cancel_events(repos)] == [True]
 
 
 @pytest.mark.asyncio
 async def test_cancel_of_an_existing_but_answered_message_is_still_recorded(repos):
     """対象の発話が特定できて消せなかった取消（答え済み）は deleted=False で残る。"""
     user = await _user(repos)
-    conv = await repos.create_conversation(user.id, 'Trip')
-    msg = await repos.add_message(conv.id, 'user', '本文', {})
-    await repos.add_message(conv.id, 'assistant', '答え', {})
+    conv = await repos.create_conversation(user.id, "Trip")
+    msg = await repos.add_message(conv.id, "user", "本文", {})
+    await repos.add_message(conv.id, "assistant", "答え", {})
     assert not await conversations.cancel_turn(repos, user, conv.id, msg.id)
-    assert [e.data for e in _cancel_events(repos)] == [{'client_turn_id': None, 'deleted': False}]
+    assert [e.data for e in _cancel_events(repos)] == [{"client_turn_id": None, "deleted": False}]
 
 
 @pytest.mark.asyncio
 async def test_cancel_client_turn_records_turn_cancelled(repos):
     user = await _user(repos)
-    conv = await repos.create_conversation(user.id, 'Trip')
-    await repos.add_message(conv.id, 'user', '本文', {'client_turn_id': CLIENT_TURN_ID, 'turn_scope': str(user.id)})
+    conv = await repos.create_conversation(user.id, "Trip")
+    await repos.add_message(conv.id, "user", "本文", {"client_turn_id": CLIENT_TURN_ID, "turn_scope": str(user.id)})
     assert await conversations.cancel_client_turn(repos, user, CLIENT_TURN_ID) == (True, False)
     (event,) = _cancel_events(repos)
-    assert event.data == {'client_turn_id': CLIENT_TURN_ID, 'deleted': True}
+    assert event.data == {"client_turn_id": CLIENT_TURN_ID, "deleted": True}
     assert event.conversation_id == conv.id
 
 
 @pytest.mark.asyncio
 async def test_early_cancel_consumed_by_prepare_turn_records_turn_cancelled(repos):
     user = await _user(repos)
-    conv = await repos.create_conversation(user.id, 'Trip')
+    conv = await repos.create_conversation(user.id, "Trip")
     assert await conversations.cancel_client_turn(repos, user, CLIENT_TURN_ID) == (False, True)
     assert _cancel_events(repos) == []  # 発話がまだ無いので、この時点では何も消えていない
     with pytest.raises(conversations.TurnCancelled):
-        await turn_prep.prepare_turn(repos, user, conv.id, '本文', T0, client_turn_id=CLIENT_TURN_ID)
+        await turn_prep.prepare_turn(repos, user, conv.id, "本文", T0, client_turn_id=CLIENT_TURN_ID)
     (event,) = _cancel_events(repos)
-    assert event.data == {'client_turn_id': CLIENT_TURN_ID, 'deleted': True}
+    assert event.data == {"client_turn_id": CLIENT_TURN_ID, "deleted": True}
 
 
 @pytest.mark.asyncio
 async def test_turn_cancelled_event_does_not_break_the_export(repos):
     from app.usecases.experiment_export import event_rows, load_participants, participant_row
+
     user = await _user(repos)
-    conv = await repos.create_conversation(user.id, 'Trip')
-    msg = await repos.add_message(conv.id, 'user', '本文', {})
+    conv = await repos.create_conversation(user.id, "Trip")
+    msg = await repos.add_message(conv.id, "user", "本文", {})
     await conversations.cancel_turn(repos, user, conv.id, msg.id)
     (data,) = await load_participants(repos, None, None, None)
-    assert participant_row(data)['login_id'] == user.login_id
+    assert participant_row(data)["login_id"] == user.login_id
     (row,) = event_rows(data)
-    assert row['kind'] == 'turn_cancelled' and '本文' not in str(row)
-    assert '"deleted": true' in row['detail']
-
-
+    assert row["kind"] == "turn_cancelled" and "本文" not in str(row)
+    assert '"deleted": true' in row["detail"]
 
 
 def test_list_conversations_orders_by_last_at_and_hides_empty_and_others(client, repos):
@@ -1380,8 +1476,9 @@ async def test_precreated_conversation_title_uses_first_chat(repos, scripted, la
     from httpx import ASGITransport, AsyncClient
 
     async with AsyncClient(transport=ASGITransport(app=create_app()), base_url="http://test") as client:
-        response = await client.post("/auth/register", json={"display_name": "Title"},
-                                     headers={"Accept-Language": lang})
+        response = await client.post(
+            "/auth/register", json={"display_name": "Title"}, headers={"Accept-Language": lang}
+        )
         assert response.status_code == 201
         conv = (await client.post("/conversations")).json()["conversation"]
         assert conv["title"] == ("新しい相談" if lang == "ja" else "New conversation")
@@ -1389,6 +1486,7 @@ async def test_precreated_conversation_title_uses_first_chat(repos, scripted, la
         response = await client.post("/chat", json={"conversation_id": conv["id"], "message": text})
         assert response.status_code == 200
         from app.usecases.conversation_titles import fallback_title
+
         assert (await client.get("/conversations")).json()[0]["title"] == fallback_title(text, None, lang)
         response = await client.post("/chat", json={"conversation_id": conv["id"], "message": "次の相談"})
         assert response.status_code == 200
@@ -1409,64 +1507,80 @@ async def test_prepare_precreated_title_only_changes_before_first_user_message(r
     assert (await repos.get_conversation(conv.id)).title == text[:30]
 
 
-@pytest.mark.parametrize('lang', ['ja', 'en'])
+@pytest.mark.parametrize("lang", ["ja", "en"])
 def test_plan_history_compression_preserves_storage(lang):
     from types import SimpleNamespace
+
     # 240字を超える長いプランの説明だけを印＋最初の1文に圧縮する（短い直しの返事はそのまま残す）
-    content = ('午後の温泉を外しました。長い行程の説明。' + 'あ' * 240 if lang == 'ja'
-               else 'Removed the afternoon hot spring. A long itinerary narrative. ' + 'x' * 240)
-    row = SimpleNamespace(role='assistant', content=content, meta={'plan':True, 'change_note':content})
+    content = (
+        "午後の温泉を外しました。長い行程の説明。" + "あ" * 240
+        if lang == "ja"
+        else "Removed the afternoon hot spring. A long itinerary narrative. " + "x" * 240
+    )
+    row = SimpleNamespace(role="assistant", content=content, meta={"plan": True, "change_note": content})
     result = turn_prep.history_message(row, lang)
-    assert ('［前のプラン：' if lang == 'ja' else '[Previous plan:') in result.content
-    assert ('午後の温泉を外しました。' if lang == 'ja' else 'Removed the afternoon hot spring.') in result.content
-    assert ('長い行程' if lang == 'ja' else 'long itinerary') not in result.content
+    assert ("［前のプラン：" if lang == "ja" else "[Previous plan:") in result.content
+    assert ("午後の温泉を外しました。" if lang == "ja" else "Removed the afternoon hot spring.") in result.content
+    assert ("長い行程" if lang == "ja" else "long itinerary") not in result.content
     assert row.content == content
 
 
-@pytest.mark.parametrize('role,meta', [('user', {'plan':True}), ('assistant', {}), ('assistant', {'kind':'plan_question'})])
+@pytest.mark.parametrize(
+    "role,meta", [("user", {"plan": True}), ("assistant", {}), ("assistant", {"kind": "plan_question"})]
+)
 def test_non_plan_history_unchanged(role, meta):
     from types import SimpleNamespace
-    row = SimpleNamespace(role=role, content='料金の説明です。', meta=meta)
-    assert turn_prep.history_message(row, 'ja').content == row.content
+
+    row = SimpleNamespace(role=role, content="料金の説明です。", meta=meta)
+    assert turn_prep.history_message(row, "ja").content == row.content
 
 
 def test_edit_events_persist_without_internal_log_leaking(client, repos, scripted):
     from app.usecases.question_writer import plan_event_data
+
     _, script = scripted
     _register(client)
     payload = _payload()
-    payload.change_note = '午後の行き先を減らしました。'
-    log = {'request': {'source':'llm', 'ops':[{'op':'fewer'}]},
-           'result': {'status':'applied', 'applied':['fewer'], 'not_applied':[]}}
-    payload.__pydantic_private__ = {'_edit_tool_log':log}
+    payload.change_note = "午後の行き先を減らしました。"
+    log = {
+        "request": {"source": "llm", "ops": [{"op": "fewer"}]},
+        "result": {"status": "applied", "applied": ["fewer"], "not_applied": []},
+    }
+    payload.__pydantic_private__ = {"_edit_tool_log": log}
     events = _plan_turn_events(payload)
-    events[1]['data'] = plan_event_data(payload)
+    events[1]["data"] = plan_event_data(payload)
     script.append(events)
-    res = client.post('/chat', json={'message':'行き先を減らして'})
+    res = client.post("/chat", json={"message": "行き先を減らして"})
     assert res.status_code == 200
-    assert '_edit_tool_log' not in res.text
-    requested = [e for e in repos._events if e.kind == 'edit_requested']
-    results = [e for e in repos._events if e.kind == 'edit_result']
+    assert "_edit_tool_log" not in res.text
+    requested = [e for e in repos._events if e.kind == "edit_requested"]
+    results = [e for e in repos._events if e.kind == "edit_result"]
     assert len(requested) == len(results) == 1
-    assert requested[0].data == log['request']
-    assert results[0].data == log['result']
-    conv_id = int(res.headers['x-conversation-id'])
+    assert requested[0].data == log["request"]
+    assert results[0].data == log["result"]
+    conv_id = int(res.headers["x-conversation-id"])
     snap = asyncio_run(repos.latest_snapshot(conv_id))
-    assert '_edit_tool_log' not in snap.payload
+    assert "_edit_tool_log" not in snap.payload
 
 
-@pytest.mark.parametrize('lang', ['ja', 'en'])
+@pytest.mark.parametrize("lang", ["ja", "en"])
 def test_short_plan_reply_kept_whole_in_history(lang):
     from types import SimpleNamespace
-    content = ('今のプランでは昼食の長さが固定のため、昼食だけは延ばせません。午後の立ち寄りを減らして食事に余裕を作る案があります。'
-               if lang == 'ja' else 'Lunch duration is fixed. You could reduce an afternoon stop to leave more time for your meal.')
-    row = SimpleNamespace(role='assistant', content=content, meta={'plan': True})
+
+    content = (
+        "今のプランでは昼食の長さが固定のため、昼食だけは延ばせません。午後の立ち寄りを減らして食事に余裕を作る案があります。"
+        if lang == "ja"
+        else "Lunch duration is fixed. You could reduce an afternoon stop to leave more time for your meal."
+    )
+    row = SimpleNamespace(role="assistant", content=content, meta={"plan": True})
     out = turn_prep.history_message(row, lang).content
-    assert content in out and out.startswith('［前のプラン：' if lang == 'ja' else '[Previous plan:')
+    assert content in out and out.startswith("［前のプラン：" if lang == "ja" else "[Previous plan:")
+
 
 @pytest.mark.parametrize("lang", ["ja", "en"])
 def test_home_start_plan_saves_only_assistant_and_operation(client, repos, monkeypatch, lang):
     from app.core.settings import get_settings
+
     monkeypatch.setattr(get_settings(), "question_writer", False)
     _register(client)
     if lang == "en":
@@ -1481,29 +1595,39 @@ def test_home_start_plan_saves_only_assistant_and_operation(client, repos, monke
     assert messages and all(m.role == "assistant" for m in messages)
     assert messages[-1].content == body["reply_message"]
     events = repos._events
-    assert any(e.kind == "start_plan" and e.conversation_id == conv_id and e.data == {"kind": "chip", "key": "start_plan"} for e in events)
+    assert any(
+        e.kind == "start_plan" and e.conversation_id == conv_id and e.data == {"kind": "chip", "key": "start_plan"}
+        for e in events
+    )
 
 
 def test_home_start_plan_with_areas(client, repos, monkeypatch):
     from app.core.settings import get_settings
+
     monkeypatch.setattr(get_settings(), "question_writer", False)
     _register(client)
     conv_id = client.post("/conversations").json()["conversation"]["id"]
     action = {"kind": "chip", "key": "start_plan", "areas": ["yuza", "tobishima"]}
     response = client.post("/plan", json={"conversation_id": conv_id, "action": action})
     assert response.status_code == 200, response.text
-    assert response.json()["plan"]["plan_state"]["conditions"]["areas"] == {"value": action["areas"], "status": "confirmed"}
+    assert response.json()["plan"]["plan_state"]["conditions"]["areas"] == {
+        "value": action["areas"],
+        "status": "confirmed",
+    }
     assert response.json()["plan"]["question"]
     assert any(e.kind == "start_plan" and e.data == action for e in repos._events)
     action["areas"] = ["unknown"]
     assert client.post("/plan", json={"conversation_id": conv_id, "action": action}).status_code == 422
 
 
-@pytest.mark.parametrize("error", [
-    IntegrityError("insert", {}, Exception("duplicate key")),
-    DataError("insert", {}, Exception("value out of range")),
-    OSError("file missing"),
-])
+@pytest.mark.parametrize(
+    "error",
+    [
+        IntegrityError("insert", {}, Exception("duplicate key")),
+        DataError("insert", {}, Exception("value out of range")),
+        OSError("file missing"),
+    ],
+)
 def test_non_connection_db_errors_are_500_not_503(scripted, error):
     """制約違反・データの誤り・一般の OSError はバグ。「保存先に接続できません」503 にせず 500 にする（内部情報は出さない）。"""
     try:
@@ -1550,6 +1674,7 @@ def test_plan_survives_an_already_stored_out_of_range_visit_date(client, repos, 
 def test_old_or_far_but_usable_visit_date_is_kept_when_reading(client, repos, scripted, days):
     """1 年以上前（先）の日付でも扱える日付は読み替えない。壊れた値（扱えない日付）だけ未定にする"""
     from datetime import date, timedelta
+
     _register(client)
     conv_id = _chat_with_plan(client, scripted)
     snap = asyncio_run(repos.latest_snapshot(conv_id))
@@ -1572,7 +1697,12 @@ def test_undo_survives_an_unusable_visit_date_in_history(client, repos, scripted
     for d in (payload["plan_state"], state):
         d["conditions"]["visit_date"] = {"value": "9999-12-31", "status": "confirmed"}
     asyncio_run(repos.add_snapshot(conv_id, payload, state, None, "plan", None))
-    assert client.post("/plan", json={"conversation_id": conv_id, "action": {"kind": "chip", "chip_id": "more:water"}}).status_code == 200
+    assert (
+        client.post(
+            "/plan", json={"conversation_id": conv_id, "action": {"kind": "chip", "chip_id": "more:water"}}
+        ).status_code
+        == 200
+    )
     before = asyncio_run(repos.latest_snapshot(conv_id)).id
     res = client.post("/plan", json={"conversation_id": conv_id, "action": {"kind": "undo"}})
     # 戻り先の日付が使えず、前の案を組み直すと空（日付の聞き返し）になる：落ちずに、取り消さず今のプランのままにする
@@ -1582,6 +1712,7 @@ def test_undo_survives_an_unusable_visit_date_in_history(client, repos, scripted
 
 def test_conversation_detail_reports_whether_the_user_is_generating(client, repos):
     from app.usecases.chat_limit import get_chat_limiter
+
     _register(client)
     user_id = next(iter(repos._users))
     conv = client.post("/conversations").json()["conversation"]["id"]
@@ -1589,7 +1720,9 @@ def test_conversation_detail_reports_whether_the_user_is_generating(client, repo
     assert client.get(f"/conversations/{conv}").json()["generating"] is False
     lease = get_chat_limiter(0).reserve(user_id)
     try:
-        assert client.get(f"/conversations/{conv}").json()["generating"] is True  # 生成中の会話が不明（/plan・準備中）なら、どの会話も true
+        assert (
+            client.get(f"/conversations/{conv}").json()["generating"] is True
+        )  # 生成中の会話が不明（/plan・準備中）なら、どの会話も true
         lease.conversation_id = conv
         assert client.get(f"/conversations/{conv}").json()["generating"] is True
         assert client.get(f"/conversations/{other}").json()["generating"] is False  # 別の会話を生成中
@@ -1601,7 +1734,9 @@ def test_conversation_detail_reports_whether_the_user_is_generating(client, repo
 def test_nul_in_llm_output_is_stripped_before_save_and_stream(client, repos, scripted):
     """PostgreSQL の text は NUL（U+0000）を持てない。LLM の出力に混じっても、保存でターンが落ちない"""
     _calls, script = scripted
-    script.append([{"event": "token", "data": {"text": "あ\x00い"}}, {"event": "token", "data": {"text": "う\x00"}}, DONE])
+    script.append(
+        [{"event": "token", "data": {"text": "あ\x00い"}}, {"event": "token", "data": {"text": "う\x00"}}, DONE]
+    )
     _register(client)
     res = client.post("/chat", json={"message": "こんにちは"})
     assert "\\u0000" not in res.text and "\x00" not in res.text

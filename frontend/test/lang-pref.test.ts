@@ -34,8 +34,12 @@ it("送れなかったときは pending のまま残して次の機会に送る"
 });
 
 it("端末の記憶が使えなくても動く", () => {
-  vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("blocked"); });
-  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("blocked"); });
+  vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+    throw new Error("blocked");
+  });
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new Error("blocked");
+  });
   expect(readStoredLang()).toBeNull();
   expect(reconcileLang("en", vi.fn())).toBe("en");
   expect(() => rememberLang("ja", true)).not.toThrow();

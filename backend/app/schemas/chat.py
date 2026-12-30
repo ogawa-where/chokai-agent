@@ -2,6 +2,7 @@
 
 依存の終点。全層から参照可、この層は何も import しない（R11）。
 """
+
 from __future__ import annotations
 
 from typing import Any, Literal
@@ -15,15 +16,35 @@ from app.schemas.limits import INT64_MAX, UUID_PATTERN, ensure_utf8
 
 # SSE イベント種別。
 # `turn`（最初に1回）・`queue`（生成枠の順番待ち）は /chat と /plan の SSE、`result` は /plan の SSE だけ（routers/chat.py・plan.py）
-SSEEventType = Literal["turn", "queue", "tool_start", "plan", "tool_end", "token", "answer_replace", "done", "error", "result"]
+SSEEventType = Literal[
+    "turn", "queue", "tool_start", "plan", "tool_end", "token", "answer_replace", "done", "error", "result"
+]
 # answer_replace の理由（照合で見つかった違反の種類。duplicate＝同じ本文の繰り返しを1回に、
 # period＝根拠に無い時期の言い方、relation＝根拠に無い位置の関係（「管理棟付近の」）、
 # plan_updated＝同じターンでプランを組み直した・前置きが流れた、phone_owner＝電話番号に付けた組織名の
 # 取り違え、name_form＝市町村名・部署名の字の誤り（contact_check.py）、caveat＝安全上の注意を末尾に足した（caveats.py））
 # 地名・内部 ID の置き換え理由も型に含める
-AnswerReplaceReason = Literal["assertion", "out_of_scope", "phone", "count", "name", "period", "relation",
-                              "citation", "duplicate", "plan_updated", "region", "volcano", "absence_recheck",
-                              "phone_owner", "name_form", "caveat", "place_name", "internal_id", "language_cleanup"]
+AnswerReplaceReason = Literal[
+    "assertion",
+    "out_of_scope",
+    "phone",
+    "count",
+    "name",
+    "period",
+    "relation",
+    "citation",
+    "duplicate",
+    "plan_updated",
+    "region",
+    "volcano",
+    "absence_recheck",
+    "phone_owner",
+    "name_form",
+    "caveat",
+    "place_name",
+    "internal_id",
+    "language_cleanup",
+]
 FinishReason = Literal["stop", "budget", "error"]
 
 
@@ -48,7 +69,8 @@ class ChatRequest(BaseModel):
     ask_only: bool = False
     here: LatLon | None = None
     client_turn_id: str | None = Field(
-        default=None, max_length=64,
+        default=None,
+        max_length=64,
         pattern=UUID_PATTERN,
     )
 

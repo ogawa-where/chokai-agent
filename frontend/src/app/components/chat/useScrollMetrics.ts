@@ -49,11 +49,19 @@ export function useViewportEpoch(scrollContainerRef: RefObject<HTMLDivElement>, 
  */
 export function useScrollBottomVisible(
   scrollContainerRef: RefObject<HTMLDivElement>,
-  { messages, pending, tailSpacerHeight, relayoutKey }: { messages: ChatMessage[]; pending: boolean; tailSpacerHeight: number; relayoutKey: boolean },
+  {
+    messages,
+    pending,
+    tailSpacerHeight,
+    relayoutKey,
+  }: { messages: ChatMessage[]; pending: boolean; tailSpacerHeight: number; relayoutKey: boolean },
 ) {
   const [visible, setVisible] = useState(false);
   const measure = (container: HTMLElement) =>
-    setVisible(messages.length > 0 && isFarFromChatBottom(contentScrollHeight(container), container.clientHeight, container.scrollTop));
+    setVisible(
+      messages.length > 0 &&
+        isFarFromChatBottom(contentScrollHeight(container), container.clientHeight, container.scrollTop),
+    );
   useEffect(() => {
     const container = scrollContainerRef.current;
     if (!container) return;

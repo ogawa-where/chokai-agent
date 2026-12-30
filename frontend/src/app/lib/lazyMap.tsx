@@ -9,8 +9,10 @@ export function createLazyMap(load: MapLoader) {
   const InitialMap = lazy(load);
   return function LazyMap(props: MapProps) {
     const [{ Map, attempt }, setMap] = useState(() => ({ Map: InitialMap, attempt: 0 }));
-    return <MapErrorBoundary key={attempt} retry={() => setMap({ Map: lazy(load), attempt: attempt + 1 })}>
-      <Map {...props} />
-    </MapErrorBoundary>;
+    return (
+      <MapErrorBoundary key={attempt} retry={() => setMap({ Map: lazy(load), attempt: attempt + 1 })}>
+        <Map {...props} />
+      </MapErrorBoundary>
+    );
   };
 }

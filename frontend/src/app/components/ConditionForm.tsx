@@ -10,12 +10,7 @@ import type { RouteOrigin } from "../lib/plan";
 import { dateAnswer, timeAnswer } from "../lib/intakeAnswer";
 import { useEffect, useState } from "react";
 import { useLang } from "../lib/i18n";
-import {
-  INTEREST_TAGS,
-  interestLabel,
-  type PlanAction,
-  type PlanPayload,
-} from "../lib/plan";
+import { INTEREST_TAGS, interestLabel, type PlanAction, type PlanPayload } from "../lib/plan";
 import { Calendar } from "./Calendar";
 
 export type ConditionKind = "areas" | "origin" | "date" | "time" | "party" | "car" | "effort" | "interest";
@@ -45,8 +40,15 @@ export function ConditionForm({
   useEffect(() => {
     if (kind !== "origin") return;
     let active = true;
-    void getOrigins().then(list => { if (active) setOrigins(list); }, () => {});
-    return () => { active = false; };
+    void getOrigins().then(
+      (list) => {
+        if (active) setOrigins(list);
+      },
+      () => {},
+    );
+    return () => {
+      active = false;
+    };
   }, [kind]);
   const c = plan.plan_state.conditions;
   const today = new Date();
@@ -55,10 +57,14 @@ export function ConditionForm({
   const last = new Date(today);
   last.setDate(last.getDate() + 60);
   const max = calendarDate(last);
-  const isToday = (pending.find(i => i.key === "visit_date")?.value ?? c.visit_date.value ?? plan.date) === min;
+  const isToday = (pending.find((i) => i.key === "visit_date")?.value ?? c.visit_date.value ?? plan.date) === min;
   const initial: Record<string, Value> = {
     areas: c.areas?.value ?? [],
-    origin: plan.plan_state.origin ? (plan.plan_state.origin.kind === "here" ? `here:${plan.plan_state.origin.lat},${plan.plan_state.origin.lon}` : plan.plan_state.origin.ref ?? `tap:${plan.plan_state.origin.lat},${plan.plan_state.origin.lon}`) : "",
+    origin: plan.plan_state.origin
+      ? plan.plan_state.origin.kind === "here"
+        ? `here:${plan.plan_state.origin.lat},${plan.plan_state.origin.lon}`
+        : (plan.plan_state.origin.ref ?? `tap:${plan.plan_state.origin.lat},${plan.plan_state.origin.lon}`)
+      : "",
     return_trip: plan.plan_state.origin?.return_trip ?? true,
     visit_date: c.visit_date.value ?? "",
     start_time: c.start_time?.value ?? (isToday ? "now" : 540),
@@ -72,26 +78,32 @@ export function ConditionForm({
     effort: c.effort.value,
   };
   const [areaMapOpen, setAreaMapOpen] = useState(false);
-  const [values, setValues] = useState({ ...initial, ...Object.fromEntries(pending.filter(i => i.key !== "interest").map(i => [i.key, i.value])) });
+  const [values, setValues] = useState({
+    ...initial,
+    ...Object.fromEntries(pending.filter((i) => i.key !== "interest").map((i) => [i.key, i.value])),
+  });
   const liked = INTEREST_TAGS.filter((tag) => {
     const i = plan.plan_state.interests[tag.id];
     return i && i.mean > 0 && !i.avoid;
   }).map((tag) => tag.id);
   const [selected, setSelected] = useState<string[]>(() => {
     const result: string[] = [...liked];
-    for (const item of pending.filter(i => i.key === "interest")) {
+    for (const item of pending.filter((i) => i.key === "interest")) {
       const [id, mode] = String(item.value).split(":");
       const index = result.indexOf(id!);
-      if (mode === "neutral") { if (index >= 0) result.splice(index, 1); }
-      else if (index < 0) result.push(id!);
+      if (mode === "neutral") {
+        if (index >= 0) result.splice(index, 1);
+      } else if (index < 0) result.push(id!);
     }
     return result;
   });
-  const [clearedAvoid, setClearedAvoid] = useState<string[]>(() => pending
-    .filter(i => i.key === "interest" && String(i.value).endsWith(":neutral"))
-    .map(i => String(i.value).split(":")[0]!).filter(id => INTEREST_TAGS.some(tag => tag.id === id && plan.plan_state.interests[tag.id]?.avoid)));
-  const set = (key: string, value: Value) =>
-    setValues((old) => ({ ...old, [key]: value }));
+  const [clearedAvoid, setClearedAvoid] = useState<string[]>(() =>
+    pending
+      .filter((i) => i.key === "interest" && String(i.value).endsWith(":neutral"))
+      .map((i) => String(i.value).split(":")[0]!)
+      .filter((id) => INTEREST_TAGS.some((tag) => tag.id === id && plan.plan_state.interests[tag.id]?.avoid)),
+  );
+  const set = (key: string, value: Value) => setValues((old) => ({ ...old, [key]: value }));
   const option = (key: string, value: Value, label: string) => (
     <button
       type="button"
@@ -103,9 +115,7 @@ export function ConditionForm({
       {label}
     </button>
   );
-  const label = (text: string) => (
-    <p className="mb-2 mt-4 text-sm text-muted-foreground">{text}</p>
-  );
+  const label = (text: string) => <p className="mb-2 mt-4 text-sm text-muted-foreground">{text}</p>;
   const timeInput = (key: string) => (
     <input
       aria-label={t(key === "start_time" ? "conditions.start" : "conditions.end")}
@@ -133,9 +143,11 @@ export function ConditionForm({
       action = { kind: "set_condition", key, value: values[key]! };
     } else {
       const keys =
-        kind === "origin" ? ["origin", "return_trip"] : kind === "time"
-          ? ["start_time", "end_time"]
-          : ["party_size", "youngest", "has_75plus", "wheelchair", "pets"];
+        kind === "origin"
+          ? ["origin", "return_trip"]
+          : kind === "time"
+            ? ["start_time", "end_time"]
+            : ["party_size", "youngest", "has_75plus", "wheelchair", "pets"];
       const items =
         kind === "interest"
           ? [
@@ -144,12 +156,12 @@ export function ConditionForm({
                 .filter(
                   (id) =>
                     !liked.includes(id as (typeof liked)[number]) ||
-                    plan.plan_state.interests[id as (typeof liked)[number]]?.status !==
-                      "confirmed",
+                    plan.plan_state.interests[id as (typeof liked)[number]]?.status !== "confirmed",
                 )
                 .map((id) => ({ key: "interest", value: id })),
-              ...clearedAvoid.filter(id => !selected.includes(id))
-                .map(id => ({ key: "interest", value: `${id}:neutral` })),
+              ...clearedAvoid
+                .filter((id) => !selected.includes(id))
+                .map((id) => ({ key: "interest", value: `${id}:neutral` })),
               ...liked
                 .filter((id) => !selected.includes(id))
                 .map((id) => ({ key: "interest", value: `${id}:neutral` })),
@@ -157,7 +169,8 @@ export function ConditionForm({
           : keys
               .filter(
                 (key) =>
-                  (kind === "origin" && (key === "return_trip" || values[key] !== initial[key])) || kind === "time" ||
+                  (kind === "origin" && (key === "return_trip" || values[key] !== initial[key])) ||
+                  kind === "time" ||
                   key === "party_size" ||
                   key === "youngest" ||
                   values[key] !== initial[key],
@@ -169,7 +182,7 @@ export function ConditionForm({
                     ? new Date().getHours() * 60 + new Date().getMinutes()
                     : values[key]!,
               }));
-      if (!items.length && !pending.some(i => i.key === "interest")) {
+      if (!items.length && !pending.some((i) => i.key === "interest")) {
         onClose();
         return;
       }
@@ -187,34 +200,78 @@ export function ConditionForm({
   };
   return (
     <fieldset disabled={disabled || locating} aria-label={t(`conditions.${kind}`)}>
-      {kind === "areas" && <div className="flex flex-wrap gap-2">
-        <button type="button" className="plan-chip min-h-11 px-3 text-base" onClick={() => setAreaMapOpen(true)}>{t("area.choose_map")}</button>
-        <AreaMapSheet open={areaMapOpen} initial={values.areas as string[]} onClose={() => setAreaMapOpen(false)} onApply={areas => { set("areas", areas); setAreaMapOpen(false); }} />
-        {AREA_IDS.map(id => {
-          const ids = values.areas as string[];
-          const pressed = ids.includes(id);
-          return <button type="button" key={id} aria-pressed={pressed}
-            className="plan-chip min-h-11 px-3 py-2 text-base"
-            onClick={() => set("areas", pressed ? ids.filter(a => a !== id) : [...ids, id])}>
-            {t(`area.${id}`)}
-          </button>;
-        })}
-        <button type="button" className="plan-chip min-h-11 px-3 py-2 text-base" onClick={() => set("areas", [])}>{t("conditions.reset_areas")}</button>
-      </div>}
-      {kind === "origin" && <>
+      {kind === "areas" && (
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="plan-chip min-h-11 px-3 py-2" aria-pressed={String(values.origin).startsWith("here:")} onClick={() => { void (async () => {
-            setLocating(true);
-            const action = await originHereAction();
-            setLocating(false);
-            if (action.kind === "set_condition") { set("origin", action.value); }
-            else { onAction(action, t("origin.answer")); onClose(); }
-          })(); }}>{t("conditions.here")}</button>
-          {sortOrigins(origins.filter(o => o.kind === "michinoeki" || (o.kind === "trailhead" && !NOT_TRAILHEAD.has(o.id)))).map(origin => option("origin", origin.id, origin.label.replace(/「.*?」|『.*?』/g, "").trim()))}
+          <button type="button" className="plan-chip min-h-11 px-3 text-base" onClick={() => setAreaMapOpen(true)}>
+            {t("area.choose_map")}
+          </button>
+          <AreaMapSheet
+            open={areaMapOpen}
+            initial={values.areas as string[]}
+            onClose={() => setAreaMapOpen(false)}
+            onApply={(areas) => {
+              set("areas", areas);
+              setAreaMapOpen(false);
+            }}
+          />
+          {AREA_IDS.map((id) => {
+            const ids = values.areas as string[];
+            const pressed = ids.includes(id);
+            return (
+              <button
+                type="button"
+                key={id}
+                aria-pressed={pressed}
+                className="plan-chip min-h-11 px-3 py-2 text-base"
+                onClick={() => set("areas", pressed ? ids.filter((a) => a !== id) : [...ids, id])}
+              >
+                {t(`area.${id}`)}
+              </button>
+            );
+          })}
+          <button type="button" className="plan-chip min-h-11 px-3 py-2 text-base" onClick={() => set("areas", [])}>
+            {t("conditions.reset_areas")}
+          </button>
         </div>
-        <PlaceSearch disabled={disabled} onSelect={p => set("origin", p.id)} />
-        <label className="mt-4 flex min-h-11 items-center gap-2"><input type="checkbox" checked={Boolean(values.return_trip)} onChange={e => set("return_trip", e.target.checked)} />{t("conditions.return_trip")}</label>
-      </>}
+      )}
+      {kind === "origin" && (
+        <>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="plan-chip min-h-11 px-3 py-2"
+              aria-pressed={String(values.origin).startsWith("here:")}
+              onClick={() => {
+                void (async () => {
+                  setLocating(true);
+                  const action = await originHereAction();
+                  setLocating(false);
+                  if (action.kind === "set_condition") {
+                    set("origin", action.value);
+                  } else {
+                    onAction(action, t("origin.answer"));
+                    onClose();
+                  }
+                })();
+              }}
+            >
+              {t("conditions.here")}
+            </button>
+            {sortOrigins(
+              origins.filter((o) => o.kind === "michinoeki" || (o.kind === "trailhead" && !NOT_TRAILHEAD.has(o.id))),
+            ).map((origin) => option("origin", origin.id, origin.label.replace(/「.*?」|『.*?』/g, "").trim()))}
+          </div>
+          <PlaceSearch disabled={disabled} onSelect={(p) => set("origin", p.id)} />
+          <label className="mt-4 flex min-h-11 items-center gap-2">
+            <input
+              type="checkbox"
+              checked={Boolean(values.return_trip)}
+              onChange={(e) => set("return_trip", e.target.checked)}
+            />
+            {t("conditions.return_trip")}
+          </label>
+        </>
+      )}
       {locating && <p role="status">{t("route.locating")}</p>}
       {kind === "date" && (
         <>
@@ -225,10 +282,7 @@ export function ConditionForm({
               ? plan.date_chips.map((c) => option("visit_date", c.date, c.label))
               : (["today", "tomorrow", "saturday", "sunday"] as const).map((key, i) => {
                   const date = new Date(today);
-                  date.setDate(
-                    date.getDate() +
-                      (i < 2 ? i : ((i === 2 ? 6 : 0) - date.getDay() + 7) % 7 || 7),
-                  );
+                  date.setDate(date.getDate() + (i < 2 ? i : ((i === 2 ? 6 : 0) - date.getDay() + 7) % 7 || 7));
                   return option("visit_date", calendarDate(date), t(`conditions.${key}`));
                 })}
           </div>
@@ -283,15 +337,7 @@ export function ConditionForm({
           </div>
           {label(t("conditions.youngest"))}
           <div className="flex flex-wrap gap-2">
-            {(
-              [
-                "none",
-                "preschool",
-                "elementary_low",
-                "elementary_high",
-                "junior_high_plus",
-              ] as const
-            ).map((v) =>
+            {(["none", "preschool", "elementary_low", "elementary_high", "junior_high_plus"] as const).map((v) =>
               option("youngest", v, t(`conditions.${v === "none" ? "adults" : v}`)),
             )}
           </div>
@@ -325,10 +371,12 @@ export function ConditionForm({
       )}
       {kind === "effort" && (
         <div className="space-y-3">
-          {(["easy", "normal", "hard"] as const).map((v) => <div key={v}>
-            {option("effort", v, t(`conditions.${v}`))}
-            <p className="mt-1 text-sm text-muted-foreground">{t(`conditions.effort_desc_${v}`)}</p>
-          </div>)}
+          {(["easy", "normal", "hard"] as const).map((v) => (
+            <div key={v}>
+              {option("effort", v, t(`conditions.${v}`))}
+              <p className="mt-1 text-sm text-muted-foreground">{t(`conditions.effort_desc_${v}`)}</p>
+            </div>
+          ))}
         </div>
       )}
       {kind === "interest" && (
@@ -342,12 +390,11 @@ export function ConditionForm({
                 aria-pressed={selected.includes(tag.id)}
                 className="plan-chip min-h-11 px-3 py-2 text-base disabled:opacity-50"
                 onClick={() => {
-                  if (avoid) { setClearedAvoid(old => [...old, tag.id]); return; }
-                  setSelected((old) =>
-                    old.includes(tag.id)
-                      ? old.filter((v) => v !== tag.id)
-                      : [...old, tag.id],
-                  );
+                  if (avoid) {
+                    setClearedAvoid((old) => [...old, tag.id]);
+                    return;
+                  }
+                  setSelected((old) => (old.includes(tag.id) ? old.filter((v) => v !== tag.id) : [...old, tag.id]));
                 }}
               >
                 {interestLabel(tag, lang)}
@@ -360,7 +407,9 @@ export function ConditionForm({
       <button
         type="button"
         disabled={
-          disabled || locating || (kind === "origin" && !values.origin) ||
+          disabled ||
+          locating ||
+          (kind === "origin" && !values.origin) ||
           (kind === "date" &&
             (!values.visit_date ||
               // サーバの候補（期間の日）はサーバが有効性を見ているので範囲の確認は省く

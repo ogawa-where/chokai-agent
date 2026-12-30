@@ -1,4 +1,5 @@
 """on_chat_model_stream から最終応答の本文だけを取り出す（AnswerStreamer）。"""
+
 from __future__ import annotations
 
 import logging
@@ -124,7 +125,7 @@ class AnswerStreamer:
                 if i < 0:
                     _, run.pending = _split_partial_tag(run.pending, _THINK_CLOSE)
                     break
-                run.pending = run.pending[i + len(_THINK_CLOSE):]
+                run.pending = run.pending[i + len(_THINK_CLOSE) :]
                 run.in_think = False
                 continue
             i = run.pending.find(_THINK_OPEN)
@@ -133,6 +134,6 @@ class AnswerStreamer:
                 out += safe
                 break
             out += run.pending[:i]
-            run.pending = run.pending[i + len(_THINK_OPEN):]
+            run.pending = run.pending[i + len(_THINK_OPEN) :]
             run.in_think = True
         return out

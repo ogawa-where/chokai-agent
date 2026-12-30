@@ -1,4 +1,5 @@
 """英語のプラン：判定の文・確認先を lang="en" で英語にする（text_en・label_en）。英訳の無い規則は日本語のまま出て、空文字や "None" にならない。lang="ja"（既定）の payload は golden で固定する"""
+
 from __future__ import annotations
 
 import dataclasses
@@ -41,14 +42,14 @@ GOLDEN_PLAN = {
 }
 # 価値の行・タグ・テーマを初期化した互換の射影
 GOLDEN_PLAN_TASK2 = {
-    (Date(2026, 10, 18), 'start_time', 'fair'): '1e0234e024ccc5ce',
-    (Date(2026, 10, 18), 'start_time', 'rain'): '891e5338994f4589',
-    (Date(2027, 5, 15), 'effort', 'fair'): '42718bf777af375e',
-    (Date(2027, 5, 15), 'effort', 'rain'): '9bbc3a52b8fc848e',
-    (Date(2027, 7, 24), 'effort+car', 'fair'): 'a69710c5f32dee64',
-    (Date(2027, 7, 24), 'effort+car', 'rain'): 'd845c259b0bbc496',
-    (Date(2026, 10, 18), 'none', 'fair'): 'be98472552ed1023',
-    (Date(2026, 10, 18), 'none', 'rain'): 'e44cddd63ec92a91',
+    (Date(2026, 10, 18), "start_time", "fair"): "1e0234e024ccc5ce",
+    (Date(2026, 10, 18), "start_time", "rain"): "891e5338994f4589",
+    (Date(2027, 5, 15), "effort", "fair"): "42718bf777af375e",
+    (Date(2027, 5, 15), "effort", "rain"): "9bbc3a52b8fc848e",
+    (Date(2027, 7, 24), "effort+car", "fair"): "a69710c5f32dee64",
+    (Date(2027, 7, 24), "effort+car", "rain"): "d845c259b0bbc496",
+    (Date(2026, 10, 18), "none", "fair"): "be98472552ed1023",
+    (Date(2026, 10, 18), "none", "rain"): "e44cddd63ec92a91",
 }
 GOLDEN_PLAN_LEGACY = {
     (OCT18, "start_time", "fair"): "4dd7cb22e3ffcd91",
@@ -60,8 +61,12 @@ GOLDEN_PLAN_LEGACY = {
     (OCT18, "none", "fair"): "b7d0977331118cd8",
     (OCT18, "none", "rain"): "63a527beda7d60ba",
 }
-_COND = {"start_time": DAY5_STATE, "effort": dict(effort="normal"), "effort+car": dict(effort="hard", has_car=True),
-         "none": {}}
+_COND = {
+    "start_time": DAY5_STATE,
+    "effort": dict(effort="normal"),
+    "effort+car": dict(effort="hard", has_car=True),
+    "none": {},
+}
 GOLDEN_CAVEATS_JA = "3bb8adb87e064e54"
 
 
@@ -81,8 +86,6 @@ def _texts(p):
     return out
 
 
-
-
 @pytest.mark.parametrize("key", sorted(GOLDEN_PLAN, key=str))
 def test_japanese_plan_is_byte_identical(key):
     day, cond, wname = key
@@ -95,34 +98,161 @@ def test_japanese_plan_is_byte_identical(key):
     assert not p.plan_state.day.lunch_packed and p.plan_state.day.lunch_search_extra == 0
     # decisions（どう組んだかの文）は別のテストで見る。ここは既存の項目が不変であることを固定する
     # 会話だけの項目を除いて、ゆとりのある日の payload を固定する
-    assert _hash(p.model_dump_json(exclude={
-        "proposal_no": True, "proposal_note": True, "undo_proposal_no": True,
-        "edit_result": True, "addon_offer": True, "question_candidates": True, "decisions": True, "sunset": True, "departure": True, "return_leg": True, "travel_note": True, "plan_state": {"edits": True, "intake": True, "pending_date_choices": True, "peak_first": True, "avoid_previous": True, "previous_activities": True, "learned": True, "origin": True, "destination": True, "day": {"edit_area", "edit_protected", "lunch_packed", "lunch_skip", "lunch_search_extra", "addon", "include", "evening_until", "want_tags"}}, "first_ok": True, "slots": {"__all__": {"after_sunset"}},
-        "question": {"lead": True, "candidate_id": True, "options": {"__all__": {"answer", "skip"}}},
-    })) == GOLDEN_PLAN[key]
+    assert (
+        _hash(
+            p.model_dump_json(
+                exclude={
+                    "proposal_no": True,
+                    "proposal_note": True,
+                    "undo_proposal_no": True,
+                    "edit_result": True,
+                    "addon_offer": True,
+                    "question_candidates": True,
+                    "decisions": True,
+                    "sunset": True,
+                    "departure": True,
+                    "return_leg": True,
+                    "travel_note": True,
+                    "plan_state": {
+                        "edits": True,
+                        "intake": True,
+                        "pending_date_choices": True,
+                        "peak_first": True,
+                        "avoid_previous": True,
+                        "previous_activities": True,
+                        "learned": True,
+                        "origin": True,
+                        "destination": True,
+                        "day": {
+                            "edit_area",
+                            "edit_protected",
+                            "lunch_packed",
+                            "lunch_skip",
+                            "lunch_search_extra",
+                            "addon",
+                            "include",
+                            "evening_until",
+                            "want_tags",
+                        },
+                    },
+                    "first_ok": True,
+                    "slots": {"__all__": {"after_sunset"}},
+                    "question": {"lead": True, "candidate_id": True, "options": {"__all__": {"answer", "skip"}}},
+                }
+            )
+        )
+        == GOLDEN_PLAN[key]
+    )
     # 任意の価値の出力を初期化した射影を固定する
     old = p.model_copy(deep=True)
     old.theme = None
     for slot in old.slots:
         slot.experience = slot.value_tags = None
-    assert _hash(old.model_dump_json(exclude={
-        "proposal_no": True, "proposal_note": True, "undo_proposal_no": True,
-        "edit_result": True, "addon_offer": True, "question_candidates": True, "decisions": True, "sunset": True, "departure": True, "return_leg": True, "travel_note": True, "plan_state": {"edits": True, "intake": True, "pending_date_choices": True, "peak_first": True, "avoid_previous": True, "previous_activities": True, "learned": True, "origin": True, "destination": True, "day": {"edit_area", "edit_protected", "lunch_packed", "lunch_skip", "lunch_search_extra", "addon", "include", "evening_until", "want_tags"}}, "first_ok": True, "slots": {"__all__": {"after_sunset"}},
-        "question": {"lead": True, "candidate_id": True, "options": {"__all__": {"answer", "skip"}}},
-    })) == GOLDEN_PLAN_TASK2[key]
+    assert (
+        _hash(
+            old.model_dump_json(
+                exclude={
+                    "proposal_no": True,
+                    "proposal_note": True,
+                    "undo_proposal_no": True,
+                    "edit_result": True,
+                    "addon_offer": True,
+                    "question_candidates": True,
+                    "decisions": True,
+                    "sunset": True,
+                    "departure": True,
+                    "return_leg": True,
+                    "travel_note": True,
+                    "plan_state": {
+                        "edits": True,
+                        "intake": True,
+                        "pending_date_choices": True,
+                        "peak_first": True,
+                        "avoid_previous": True,
+                        "previous_activities": True,
+                        "learned": True,
+                        "origin": True,
+                        "destination": True,
+                        "day": {
+                            "edit_area",
+                            "edit_protected",
+                            "lunch_packed",
+                            "lunch_skip",
+                            "lunch_search_extra",
+                            "addon",
+                            "include",
+                            "evening_until",
+                            "want_tags",
+                        },
+                    },
+                    "first_ok": True,
+                    "slots": {"__all__": {"after_sunset"}},
+                    "question": {"lead": True, "candidate_id": True, "options": {"__all__": {"answer", "skip"}}},
+                }
+            )
+        )
+        == GOLDEN_PLAN_TASK2[key]
+    )
     # 任意の価値の項目も除いた射影を固定する
-    assert _hash(p.model_dump_json(exclude={
-        "proposal_no": True, "proposal_note": True, "undo_proposal_no": True,
-        "edit_result": True, "addon_offer": True, "question_candidates": True, "decisions": True, "sunset": True, "departure": True, "return_leg": True, "travel_note": True, "theme": True,
-        "plan_state": {"edits": True, "intake": True, "pending_date_choices": True, "peak_first": True, "avoid_previous": True, "previous_activities": True, "learned": True, "origin": True, "destination": True, "values": True, "chosen_values": True, "day": {"edit_area", "edit_protected", "lunch_packed", "lunch_skip", "lunch_search_extra", "addon", "include", "evening_until", "want_tags"}}, "first_ok": True,
-        "slots": {"__all__": {"experience", "value_tags", "after_sunset"}},
-        "question": {"max_choices": True, "lead": True, "candidate_id": True, "options": {"__all__": {"answer", "skip", "value_id"}}},
-    })) == GOLDEN_PLAN_LEGACY[key]
+    assert (
+        _hash(
+            p.model_dump_json(
+                exclude={
+                    "proposal_no": True,
+                    "proposal_note": True,
+                    "undo_proposal_no": True,
+                    "edit_result": True,
+                    "addon_offer": True,
+                    "question_candidates": True,
+                    "decisions": True,
+                    "sunset": True,
+                    "departure": True,
+                    "return_leg": True,
+                    "travel_note": True,
+                    "theme": True,
+                    "plan_state": {
+                        "edits": True,
+                        "intake": True,
+                        "pending_date_choices": True,
+                        "peak_first": True,
+                        "avoid_previous": True,
+                        "previous_activities": True,
+                        "learned": True,
+                        "origin": True,
+                        "destination": True,
+                        "values": True,
+                        "chosen_values": True,
+                        "day": {
+                            "edit_area",
+                            "edit_protected",
+                            "lunch_packed",
+                            "lunch_skip",
+                            "lunch_search_extra",
+                            "addon",
+                            "include",
+                            "evening_until",
+                            "want_tags",
+                        },
+                    },
+                    "first_ok": True,
+                    "slots": {"__all__": {"experience", "value_tags", "after_sunset"}},
+                    "question": {
+                        "max_choices": True,
+                        "lead": True,
+                        "candidate_id": True,
+                        "options": {"__all__": {"answer", "skip", "value_id"}},
+                    },
+                }
+            )
+        )
+        == GOLDEN_PLAN_LEGACY[key]
+    )
     assert plan(state(day, **_COND[cond]), NOW, w(day), lang="ja") == fresh
     # 子どもの体験の本文とバイト単位で照合する（8件には重複した昼食文がない）
     import json
-    narratives = json.loads((Path(__file__).parent / 'fixtures/plan52_first_narratives.json').read_text())
-    assert plan_answer_text(p) == narratives[f'{day}/{cond}/{wname}']
+
+    narratives = json.loads((Path(__file__).parent / "fixtures/plan52_first_narratives.json").read_text())
+    assert plan_answer_text(p) == narratives[f"{day}/{cond}/{wname}"]
 
 
 def test_japanese_caveats_are_unchanged():
@@ -133,8 +263,6 @@ def test_japanese_caveats_are_unchanged():
     out = "\n---\n".join(render_caveats(required_caveats(q, "", E.OCT, D)) for q in qs)
     assert _hash(out) == GOLDEN_CAVEATS_JA
     assert out == "\n---\n".join(render_caveats(required_caveats(q, "", E.OCT, D), lang="ja") for q in qs)
-
-
 
 
 def test_rule_text_english_and_fallback():
@@ -236,8 +364,6 @@ async def test_build_plan_passes_lang(monkeypatch):
     monkeypatch.setattr(engine, "fetch_weather_context", no_weather)
     p = await build_plan(state(OCT18, **DAY5_STATE), now=NOW, lang="en")
     assert {e.activity_id: e.reason.text for e in p.excluded}["ACT-0205"].startswith("Entry to")
-
-
 
 
 def test_en_leads_table_is_gone():
@@ -347,7 +473,11 @@ def test_english_date_chips_are_weekday_and_md():
     chips = render.date_chips(OCT18, lang="en")
     assert [c.label for c in chips] == ["Today 10/18", "Tomorrow 10/19", "Sat 10/24", "Sun 10/25"]
     assert [c.label for c in render.date_chips(OCT18)] == [
-        "今日（10/18）", "明日（10/19）", "今度の土曜（10/24）", "今度の日曜（10/25）"]
+        "今日（10/18）",
+        "明日（10/19）",
+        "今度の土曜（10/24）",
+        "今度の日曜（10/25）",
+    ]
 
 
 def test_english_period_chips():
@@ -378,11 +508,17 @@ def test_english_change_note_after_chip():
 def test_english_change_note_for_date_and_time():
     st = state(OCT18)
     st.pinned = {"morning": "ACT-0205"}
-    p = plan(st, NOW, fair(Date(2026, 10, 25)), PlanAction(kind="set_condition", key="visit_date",
-                                                          value="2026-10-25"), lang="en")
+    p = plan(
+        st,
+        NOW,
+        fair(Date(2026, 10, 25)),
+        PlanAction(kind="set_condition", key="visit_date", value="2026-10-25"),
+        lang="en",
+    )
     assert p.change_note.startswith("Date set to Sun, Oct 25. Pins removed")
-    p = plan(state(OCT18), NOW, fair(OCT18), PlanAction(kind="set_condition", key="start_time", value="14:00"),
-             lang="en")
+    p = plan(
+        state(OCT18), NOW, fair(OCT18), PlanAction(kind="set_condition", key="start_time", value="14:00"), lang="en"
+    )
     assert p.change_note.startswith("Departure set to 14:00")
 
 
@@ -390,13 +526,13 @@ def test_english_action_errors():
     from app.usecases.planning.apply.preferences import ActionError
 
     with pytest.raises(ActionError, match="Start is too late"):
-        plan(state(OCT18), NOW, fair(OCT18), PlanAction(kind="set_condition", key="start_time", value="16:50"),
-             lang="en")
+        plan(
+            state(OCT18), NOW, fair(OCT18), PlanAction(kind="set_condition", key="start_time", value="16:50"), lang="en"
+        )
     with pytest.raises(ActionError, match="出発が遅すぎます"):
         plan(state(OCT18), NOW, fair(OCT18), PlanAction(kind="set_condition", key="start_time", value="16:50"))
     with pytest.raises(ActionError, match="Invalid time"):
-        plan(state(OCT18), NOW, fair(OCT18), PlanAction(kind="set_condition", key="end_time", value="xx"),
-             lang="en")
+        plan(state(OCT18), NOW, fair(OCT18), PlanAction(kind="set_condition", key="end_time", value="xx"), lang="en")
 
 
 def test_english_dismissed_items_and_restore():
@@ -459,8 +595,10 @@ def test_new_conversation_text_english():
 
     p = PlanPayload(status="ok", plan_state=PlanState(), date=OCT18, suggest_new_conversation=True)
     assert new_conversation_text(p, "en").startswith("I kept the plan for Sun, Oct 18 on screen as is.")
-    assert new_conversation_text(p) == ("画面の10月18日（日）のプランはそのままにしています。"
-                                        "別の日の相談は新しい相談として始めると、前の予定と混ざりません。")
+    assert new_conversation_text(p) == (
+        "画面の10月18日（日）のプランはそのままにしています。"
+        "別の日の相談は新しい相談として始めると、前の予定と混ざりません。"
+    )
 
 
 def test_late_start_warning_english():
@@ -521,7 +659,6 @@ def test_chat_fallbacks_from_dictionary():
     assert tr("answer.empty", "en") == events.EMPTY_ANSWER_EN
 
 
-
 # 判定が組み立てた理由も英語にする（10/24 × 3条件 × 晴れ・雨）
 
 OCT24 = Date(2026, 10, 24)
@@ -548,10 +685,15 @@ def test_dynamic_why_keys_round_trip_in_japanese():
     assert render.why_text(h) == h.why
     en = render.why_text(h, "en")
     assert en.startswith(r.text_en["why"]) and en.endswith("(Deadline: 10/10.)")
-    h = H(D.rules["PLAN-HOURS-TIME"] if "PLAN-HOURS-TIME" in D.rules else __import__(
-        "app.usecases.planning.core.templates", fromlist=["T"]).T["PLAN-HOURS-TIME"], block=True,
-          why="営業時間は9:00〜16:00、10:00〜15:00です", why_key="why.hours",
-          why_args=(("hrs", ("hours", (("9:00", "16:00"), ("10:00", "15:00")))),))
+    h = H(
+        D.rules["PLAN-HOURS-TIME"]
+        if "PLAN-HOURS-TIME" in D.rules
+        else __import__("app.usecases.planning.core.templates", fromlist=["T"]).T["PLAN-HOURS-TIME"],
+        block=True,
+        why="営業時間は9:00〜16:00、10:00〜15:00です",
+        why_key="why.hours",
+        why_args=(("hrs", ("hours", (("9:00", "16:00"), ("10:00", "15:00")))),),
+    )
     assert render.why_text(h) == h.why
     assert render.why_text(h, "en") == "Opening hours: 9:00–16:00, 10:00–15:00."
 
@@ -596,27 +738,33 @@ from app.usecases.planning.core import gates as G
 from app.usecases.planning.write.answer_text import NOT_FOUND_EN
 
 
-@pytest.mark.parametrize("ja,en", [
-    ("晴れ", "Sunny"),
-    ("くもり", "Cloudy"),
-    ("曇り", "Cloudy"),
-    ("雨", "Rain"),
-    ("雪", "Snow"),
-    ("晴れ時々くもり", "Sunny, occasionally cloudy"),
-    ("くもり一時雨", "Cloudy with brief rain"),
-    ("晴れ後くもり", "Sunny, later cloudy"),
-    ("くもりのち雨", "Cloudy, later rain"),
-    ("晴れ後時々くもり", "Sunny, later occasionally cloudy"),
-    ("雨時々止む", "Rain, occasionally stopping"),
-    ("大雨", "Heavy rain"),
-    ("晴れ午後くもり", "Sunny, cloudy in the afternoon"),  # 「午後」を「後」で切らない
-    ("晴れ夜くもり", "Sunny, cloudy at night"),
-    ("くもり夕方から雨", "Cloudy, rain from the evening"),
-    ("雨で雷を伴う", "Rain with thunder"),
-    ("晴れ所により霧", "Sunny, fog in places"),
-    ("くもり昼過ぎまで雨", "Cloudy, with some changes"),  # 表に無い語（まで）が残る文は、先頭の語だけ英語にして変化があると言う（半端に訳さない）
-    ("不明", "不明"),
-])
+@pytest.mark.parametrize(
+    "ja,en",
+    [
+        ("晴れ", "Sunny"),
+        ("くもり", "Cloudy"),
+        ("曇り", "Cloudy"),
+        ("雨", "Rain"),
+        ("雪", "Snow"),
+        ("晴れ時々くもり", "Sunny, occasionally cloudy"),
+        ("くもり一時雨", "Cloudy with brief rain"),
+        ("晴れ後くもり", "Sunny, later cloudy"),
+        ("くもりのち雨", "Cloudy, later rain"),
+        ("晴れ後時々くもり", "Sunny, later occasionally cloudy"),
+        ("雨時々止む", "Rain, occasionally stopping"),
+        ("大雨", "Heavy rain"),
+        ("晴れ午後くもり", "Sunny, cloudy in the afternoon"),  # 「午後」を「後」で切らない
+        ("晴れ夜くもり", "Sunny, cloudy at night"),
+        ("くもり夕方から雨", "Cloudy, rain from the evening"),
+        ("雨で雷を伴う", "Rain with thunder"),
+        ("晴れ所により霧", "Sunny, fog in places"),
+        (
+            "くもり昼過ぎまで雨",
+            "Cloudy, with some changes",
+        ),  # 表に無い語（まで）が残る文は、先頭の語だけ英語にして変化があると言う（半端に訳さない）
+        ("不明", "不明"),
+    ],
+)
 def test_weather_words_map_to_english(ja, en):
     assert weather_text(ja, "en") == en
     assert weather_text(ja, "ja") == ja == weather_text(ja)
@@ -631,25 +779,47 @@ def test_weather_assumption_value_is_english():
     assert by["weather"].value_label == "晴れ（降水確率10%）"
 
 
-KEYED_T4 = {"PLAN-ACCESS", "PLAN-TAXI", "PLAN-ACCESS-DAYS", "GATE-BEAR-3", "PLAN-HOURS-UNPARSED", "GATE-LEAD-2",
-            "GATE-DAY-1", "GATE-WX-7"}
+KEYED_T4 = {
+    "PLAN-ACCESS",
+    "PLAN-TAXI",
+    "PLAN-ACCESS-DAYS",
+    "GATE-BEAR-3",
+    "PLAN-HOURS-UNPARSED",
+    "GATE-LEAD-2",
+    "GATE-DAY-1",
+    "GATE-WX-7",
+}
 # 秋田県のクマ出没警報（今のデータは終了済み）を発令中にした材料
-BEAR_WARNING = {"id": "NTC-T4", "site_ids": ["*"], "type": "bear_warning", "status": "active",
-                "title": "ツキノワグマ出没警報（秋田県全域）", "issuer": "秋田県",
-                "period": {"start": "2026-10-01", "end": "2026-10-31"}}
+BEAR_WARNING = {
+    "id": "NTC-T4",
+    "site_ids": ["*"],
+    "type": "bear_warning",
+    "status": "active",
+    "title": "ツキノワグマ出没警報（秋田県全域）",
+    "issuer": "秋田県",
+    "period": {"start": "2026-10-01", "end": "2026-10-31"},
+}
 
 
 def _t4_contexts():
     data = dataclasses.replace(D, notices=[*D.notices, BEAR_WARNING])
-    for day, temp in ((OCT18, 20.0), (Date(2027, 5, 15), 20.0), (Date(2027, 7, 24), 36.0),
-                      (Date(2027, 8, 7), 33.0), (Date(2026, 12, 5), 5.0)):
+    for day, temp in (
+        (OCT18, 20.0),
+        (Date(2027, 5, 15), 20.0),
+        (Date(2027, 7, 24), 36.0),
+        (Date(2027, 8, 7), 33.0),
+        (Date(2026, 12, 5), 5.0),
+    ):
         for kw in ({"has_car": False}, {"has_car": False, "start_time": 13 * 60}, {"has_car": True}):
             yield PlanContext.build(data, state(day, **kw), NOW, fair(day, temp=temp))
     # 予約の受付がまだ始まっていない体験（今のデータで受付開始日のある3件は宿泊・期間外で外れる）：
     # 10月18日に入る体験の1つに、受付開始 10月15日10時 を足した材料
     ctx = PlanContext.build(data, state(OCT18, has_car=True), NOW, fair(OCT18))
-    act = next(a for a in data.activities.values()
-               if G.evaluate(a, ctx, rain_mode=False).block is None and not (a.raw.get("booking") or {}).get("required"))
+    act = next(
+        a
+        for a in data.activities.values()
+        if G.evaluate(a, ctx, rain_mode=False).block is None and not (a.raw.get("booking") or {}).get("required")
+    )
     raw = {**act.raw, "booking": {**(act.raw.get("booking") or {}), "opens_at": "2026-10-15T10:00"}}
     acts = {**data.activities, act.id: dataclasses.replace(act, raw=raw)}
     yield PlanContext.build(dataclasses.replace(data, activities=acts), state(OCT18, has_car=True), NOW, fair(OCT18))
@@ -701,11 +871,13 @@ def test_keyed_access_texts_in_english():
         assert JA.search(render.what_text(hit, "ja"))
 
 
-
 def test_taxi_hit_without_fares_uses_the_rule_why():
     """PLAN-TAXI：タクシーの運賃の参考が無い体験は why を持たず、render が規則の why を lang で出す。"""
-    act = next(a for a in D.activities.values() if not any(
-        "タクシー" in c.get("label", "") for c in a.raw.get("additional_costs") or []))
+    act = next(
+        a
+        for a in D.activities.values()
+        if not any("タクシー" in c.get("label", "") for c in a.raw.get("additional_costs") or [])
+    )
     ctx = PlanContext.build(D, state(OCT18, has_car=False), NOW, fair(OCT18))
     taxis = [s for s in D.services if s["mode"] == "taxi"]
     h = G._taxi_hit(act, ctx, taxis)
@@ -759,9 +931,16 @@ def _user_strings(p) -> list[tuple[str, str]]:
         out += [(f"option:{a.key}", o.label) for o in a.options]
     out += [("chip", c.label) for c in (*p.chips, *p.date_chips, *p.time_chips)]
     for s in p.slots:
-        out += [(f"slot:{s.no}", x or "") for x in (s.duration_label, s.interest_label, s.free_note,
-                                                     s.reason.text if s.reason else None,
-                                                     s.tozan.note if s.tozan else None)]
+        out += [
+            (f"slot:{s.no}", x or "")
+            for x in (
+                s.duration_label,
+                s.interest_label,
+                s.free_note,
+                s.reason.text if s.reason else None,
+                s.tozan.note if s.tozan else None,
+            )
+        ]
         if not s.activity_id:
             out.append((f"slot:{s.no}", s.title))
     out += [("dismissed", d.reason_label) for d in p.dismissed_items]
