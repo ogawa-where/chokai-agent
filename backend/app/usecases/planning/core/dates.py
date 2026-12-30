@@ -348,6 +348,42 @@ def find_date_phrases(text: str | None, today: Date, anchor: Date | None = None)
     return _find_date_phrases(text, today, anchor, [])
 
 
+def _month_nth_date(m: re.Match, today: Date) -> Date | None:
+    """「◯月の第N◯曜日」の語句を日付にする。過ぎた日・解けない日は None。"""
+    year, next_year, month, nth, wd = m.group(1), m.group(2), m.group(3), int(m.group(4) or 1), _WD[m.group(5)]
+    d = None
+    ym = _month_of(month, today)
+    if ym and (year or next_year):
+        ym = (int(year) if year else today.year + 1, ym[1]) if month[0].isdigit() else None
+        d = _nth_weekday(*ym, nth, wd) if ym else None
+    elif ym:
+        d = _nth_weekday(*ym, nth, wd)
+        if d is not None and d < today and month[0].isdigit() and ym[1] != today.month:
+            d = _nth_weekday(ym[0] + 1, ym[1], nth, wd)  # 月ごと過ぎていれば来年のその月。今月で過ぎたものは聞き返す
+    if d is not None and d < today:
+        d = None  # 今月の第1土曜が過ぎている、など（ambiguous_date_choices が来年のその日を聞き返す）
+    return d
+
+
+def _weekday_date(prefix: str, wd: int, today: Date) -> Date | None:
+    """「来週の◯曜日」などの語句を日付にする。次の◯曜日が今週にあるときは None。"""
+    monday = today - timedelta(days=today.weekday())
+    if prefix == "来週":
+        d = monday + timedelta(days=7 + wd)
+    elif prefix == "再来週":
+        d = monday + timedelta(days=14 + wd)
+    elif prefix in ("今週", "この"):
+        d = monday + timedelta(days=wd)
+        d = d if d >= today else _next_weekday(today, wd, include_today=False)
+    elif prefix == "次" and wd > today.weekday():
+        d = None
+    elif prefix in ("今度", "次"):
+        d = _next_weekday(today, wd, include_today=False)
+    else:
+        d = _next_weekday(today, wd, include_today=True)
+    return d
+
+
 def _find_date_phrases(
     text: str | None, today: Date, anchor: Date | None, conflicts: list[tuple[Date, int]]
 ) -> list[tuple[str, Date | None]]:
@@ -380,20 +416,7 @@ def _find_date_phrases(
         take(m, d, weekday_tail=True)
     # 月の第N曜日
     for m in list(_MONTH_NTH.finditer(t)):
-        year, next_year, month, nth, wd = m.group(1), m.group(2), m.group(3), int(m.group(4) or 1), _WD[m.group(5)]
-        d = None
-        ym = _month_of(month, today)
-        if ym and (year or next_year):
-            ym = (int(year) if year else today.year + 1, ym[1]) if month[0].isdigit() else None
-            d = _nth_weekday(*ym, nth, wd) if ym else None
-        elif ym:
-            d = _nth_weekday(*ym, nth, wd)
-            if d is not None and d < today and month[0].isdigit() and ym[1] != today.month:
-                d = _nth_weekday(
-                    ym[0] + 1, ym[1], nth, wd
-                )  # 月ごと過ぎていれば来年のその月。今月で過ぎたものは聞き返す
-        if d is not None and d < today:
-            d = None  # 今月の第1土曜が過ぎている、など（ambiguous_date_choices が来年のその日を聞き返す）
+        d = _month_nth_date(m, today)
         take(m, d)
     # 来月の10日など
     for m in list(_REL_MD.finditer(t)):
@@ -430,20 +453,7 @@ def _find_date_phrases(
     # 曜日
     for m in list(_WEEKDAY.finditer(t)):
         prefix, wd = m.group(1), _WD[m.group(2)]
-        monday = today - timedelta(days=today.weekday())
-        if prefix == "来週":
-            d = monday + timedelta(days=7 + wd)
-        elif prefix == "再来週":
-            d = monday + timedelta(days=14 + wd)
-        elif prefix in ("今週", "この"):
-            d = monday + timedelta(days=wd)
-            d = d if d >= today else _next_weekday(today, wd, include_today=False)
-        elif prefix == "次" and wd > today.weekday():
-            d = None
-        elif prefix in ("今度", "次"):
-            d = _next_weekday(today, wd, include_today=False)
-        else:
-            d = _next_weekday(today, wd, include_today=True)
+        d = _weekday_date(prefix, wd, today)
         take(m, d)
     for m in list(re.finditer("(再来週|来週|今週)末", t)):
         # 「来週末」の中の「週末」を今週末として拾わない。その週（月曜始まり）の土曜
