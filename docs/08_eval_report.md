@@ -79,7 +79,7 @@ compose.yaml が下の3プロセスをそのままサービス化している（
 モデルの重みはホストの HF キャッシュ、検索インデックスは `backend/.cache/` を共有するので、
 初回起動も約10秒で立ち上がる。詳細は README.md。
 
-以下は Docker を使わない手動手順（`make dev-vllm` / `make dev-backend` / `make dev-frontend` が同じことをする）。
+以下は Docker を使わない手動手順（backend と frontend は `make dev-backend` / `make dev-frontend` が同じことをする）。
 
 ```bash
 # 1. vLLM（GPU）

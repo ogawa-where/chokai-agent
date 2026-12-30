@@ -26,7 +26,6 @@ OSRM_RUN := docker run --rm --user $(DOCKER_UID):$(DOCKER_GID) -v $(CURDIR)/$(OS
 # docker の一時ネットワークから compose のサービス名で叩く（ホストから公開ポートに届かない環境があるため）
 CURL_IMAGE := curlimages/curl:8.10.1
 
-VLLM_MODEL := cyankiwi/Qwen3.8-27B-AWQ-INT4
 HF_MODELS := models--cyankiwi--Qwen3.8-27B-AWQ-INT4 \
              models--cl-nagoya--ruri-v3-310m \
              models--BAAI--bge-m3
