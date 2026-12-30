@@ -4,6 +4,7 @@
 - 実験計画: `docs/02_retrieval_spike.md`
 - 再現手段: 比較実験のスクリプトと全ラン結果 JSON は公開版に含めない（実装は `backend/app/catalog/knowledge_store.py` に移した）
 - 評価セット: `eval/retrieval_eval_set.jsonl`（44問・gold 63アンカー・全数機械検証済み）
+- 注（2026-12-31）：現在の既定は再ランク無効（`backend/app/core/settings.py` の `rerank_enabled=False`）。backend が CPU 専用で、CPU での再ランクは約17秒/クエリのため（`03_tools_and_eval.md` R12）。以下の「採用」「既定 on」は当時の評価時点の記述
 
 ---
 
@@ -187,6 +188,7 @@ C01（面積）の正解は融合順位84位、F02（県別面積）は44位。*
 | 合計 | **約3.2GB** | 残り約20GBは将来の実験・差し替え検証用の余裕 |
 
 - 検索サーバーがある場合: R2（再ランク既定）を **on** とする2プロファイル目を定義（03編に反映）
+- 注（2026-12-31）：現在の既定は無効（`rerank_enabled=False`）。2台構成の設定（`compose.yaml`・`deploy/`）にも有効化はない
 - 上位1件精度を極めたい将来局面では Qwen3-Reranker-4B（+8GB）への切替が候補（R@1 +5pt、ただし R@5 -2.5pt のトレードオフを理解の上で）
 - 検索スタック合計3.2GBに対し24GBは過剰であり、**検索サーバーは他用途（将来の Stage 2 構造化検索、実験環境）と兼用可能**
 
