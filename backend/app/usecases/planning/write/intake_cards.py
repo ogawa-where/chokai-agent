@@ -118,6 +118,88 @@ class _Say:
         self.date_changed = self.c.visit_date != self.old.visit_date and self.c.visit_date.value is not None
 
 
+def _add_time_values(u: _Say, stay_answer: object) -> None:
+    """出発・終わりの時刻の受け止めを values に足し、範囲は 1 つの語にまとめる。"""
+    c, data, lang, now, old, st, values, weather = u.c, u.data, u.lang, u.now, u.old, u.st, u.values, u.weather
+    for key in () if stay_answer else ("start_time", "end_time"):
+        v, prev = getattr(c, key), getattr(old, key)
+        if v != prev and v.value is not None:
+            value = clock_label(v.value, lang)
+            if key == "end_time" and c.visit_date.value:
+                ctx = PlanContext.build(data, st, now, weather)
+                if v.value == ctx.sun.sunset:
+                    value = "sunset" if lang == "en" else "日の入りごろ"
+            values.append(
+                ("until " if key == "end_time" else "from ") + value
+                if lang == "en"
+                else value + ("まで" if key == "end_time" else "から")
+            )
+    if len(values) >= 2 and values[-2].endswith("から") and values[-1].endswith("まで"):
+        values[-2:] = [values[-2] + values[-1]]  # 範囲は 1 つの語で（「10時から15時まで」）
+    elif len(values) >= 2 and values[-2].startswith("from ") and values[-1].startswith("until "):
+        values[-2:] = [values[-2] + " to " + values[-1].removeprefix("until ")]
+
+
+def _add_party_values(u: _Say, values: list[str]) -> tuple[list[str], bool, bool]:
+    """人数・年齢・同行者の受け止めを values に足す。values と、子どもの同行を言ったか・希望で受けたかを返す。"""
+    before, c, lang, old, st, user_text = u.before, u.c, u.lang, u.old, u.st, u.user_text
+    if c.has_75plus != old.has_75plus and c.has_75plus.value:
+        values.append("someone aged 75 or over" if lang == "en" else "75歳以上の方も一緒")
+    friends = re.search(r"(?:ともだち|友だち|友達|友人)\s*(\d+)(?:人|にん)", user_text)
+    if friends and c.party_size != old.party_size:
+        values.append(f"お友だち{friends[1]}人とあなたの{c.party_size.value}人")
+    children_added = "party_children" in st.asked and "party_children" not in before.asked
+    # 「雨でも子どもが飽きないとこ」は希望の一文で受けるので、「お子さんも一緒」を重ねない
+    kid_remark = bool({"kids", "lunch"} & set(remarks(user_text or "")))
+    if children_added and not kid_remark:
+        values.append("coming with children" if lang == "en" else "お子さんも一緒")
+    if c.party_size != old.party_size and not (friends and lang != "en"):
+        values.append(
+            (
+                ("just you" if c.party_size.value == 1 else f"{c.party_size.value} adults")
+                if lang == "en"
+                else ("ひとり" if c.party_size.value == 1 else f"大人{c.party_size.value}人")
+            )
+            if c.youngest.value == "none"
+            else (
+                f"{c.party_size.value} of you including the children"
+                if lang == "en"
+                else f"お子さんも入れて{c.party_size.value}人"
+            )
+        )
+    if c.youngest != old.youngest and c.youngest.value != "none" and c.youngest.status == "confirmed":
+        values.append(
+            t("answer.youngest", lang, label=youngest_label(c.youngest.value, lang))
+            .removesuffix("です")
+            .replace("の子ども", "")
+        )
+    if any("お子さんも入れて" in v or "including the children" in v for v in values):
+        # 「お子さんも入れて4人」で子どもの同行は言えているので重ねない
+        values = [v for v in values if v not in ("お子さんも一緒", "coming with children")]
+    return values, children_added, kid_remark
+
+
+def _values_ack(u: _Say, values: list[str], children_added: bool, kid_remark: bool) -> str:
+    """受け止める値から、基本の一文を決める（札の答えには、その答えの文に置き換える）。"""
+    action, c, index, lang, old = u.action, u.c, u.index, u.lang, u.old
+    ack = t(f"intake.ack{index}", lang, value=(", " if lang == "en" else "、").join(values)) if values else ""
+    if children_added and len(values) == 1 and not kid_remark:
+        ack = "Coming with children, then." if lang == "en" else "お子さんも一緒ですね。"
+    if c.effort != old.effort and c.effort.status == "confirmed" and c.effort.value == "easy":
+        ack = "Easy walking, then." if lang == "en" else "ゆっくり歩ける程度ですね。"
+    if len(values) == 1 and c.has_car != old.has_car:
+        ack = t(f"intake.car_{'yes' if c.has_car.value else 'no'}{index}", lang)
+    situational_ack = (
+        _SITUATIONAL_ACK.get((action.key, str(action.value))) if action and action.kind == "set_condition" else None
+    )
+    if situational_ack:
+        # 状況の問いへの答えには、その答えの受け答えを返す
+        ack = situational_ack[1 if lang == "en" else 0]
+    if action and action.kind == "skip_question":
+        ack = t(f"intake.skip{index}", lang)
+    return ack
+
+
 def _say_values(u: _Say) -> None:
     """受け止める値（日付・時刻・人数・年齢・車・出発地・体力）を集め、基本の一文を決める。"""
     (
@@ -160,56 +242,8 @@ def _say_values(u: _Say) -> None:
     if date_changed:
         values.append(date_label(c.visit_date.value, lang))
     stay_answer = action and ((action.chip_id or "").startswith("stay:") or action.key == "stay")
-    for key in () if stay_answer else ("start_time", "end_time"):
-        v, prev = getattr(c, key), getattr(old, key)
-        if v != prev and v.value is not None:
-            value = clock_label(v.value, lang)
-            if key == "end_time" and c.visit_date.value:
-                ctx = PlanContext.build(data, st, now, weather)
-                if v.value == ctx.sun.sunset:
-                    value = "sunset" if lang == "en" else "日の入りごろ"
-            values.append(
-                ("until " if key == "end_time" else "from ") + value
-                if lang == "en"
-                else value + ("まで" if key == "end_time" else "から")
-            )
-    if len(values) >= 2 and values[-2].endswith("から") and values[-1].endswith("まで"):
-        values[-2:] = [values[-2] + values[-1]]  # 範囲は 1 つの語で（「10時から15時まで」）
-    elif len(values) >= 2 and values[-2].startswith("from ") and values[-1].startswith("until "):
-        values[-2:] = [values[-2] + " to " + values[-1].removeprefix("until ")]
-    if c.has_75plus != old.has_75plus and c.has_75plus.value:
-        values.append("someone aged 75 or over" if lang == "en" else "75歳以上の方も一緒")
-    friends = re.search(r"(?:ともだち|友だち|友達|友人)\s*(\d+)(?:人|にん)", user_text)
-    if friends and c.party_size != old.party_size:
-        values.append(f"お友だち{friends[1]}人とあなたの{c.party_size.value}人")
-    children_added = "party_children" in st.asked and "party_children" not in before.asked
-    # 「雨でも子どもが飽きないとこ」は希望の一文で受けるので、「お子さんも一緒」を重ねない
-    kid_remark = bool({"kids", "lunch"} & set(remarks(user_text or "")))
-    if children_added and not kid_remark:
-        values.append("coming with children" if lang == "en" else "お子さんも一緒")
-    if c.party_size != old.party_size and not (friends and lang != "en"):
-        values.append(
-            (
-                ("just you" if c.party_size.value == 1 else f"{c.party_size.value} adults")
-                if lang == "en"
-                else ("ひとり" if c.party_size.value == 1 else f"大人{c.party_size.value}人")
-            )
-            if c.youngest.value == "none"
-            else (
-                f"{c.party_size.value} of you including the children"
-                if lang == "en"
-                else f"お子さんも入れて{c.party_size.value}人"
-            )
-        )
-    if c.youngest != old.youngest and c.youngest.value != "none" and c.youngest.status == "confirmed":
-        values.append(
-            t("answer.youngest", lang, label=youngest_label(c.youngest.value, lang))
-            .removesuffix("です")
-            .replace("の子ども", "")
-        )
-    if any("お子さんも入れて" in v or "including the children" in v for v in values):
-        # 「お子さんも入れて4人」で子どもの同行は言えているので重ねない
-        values = [v for v in values if v not in ("お子さんも一緒", "coming with children")]
+    _add_time_values(u, stay_answer)
+    values, children_added, kid_remark = _add_party_values(u, values)
     if c.has_car != old.has_car:
         values.append(
             ("by car" if c.has_car.value else "without a car")
@@ -229,21 +263,7 @@ def _say_values(u: _Say) -> None:
         values[0] = values[0][:1].upper() + values[0][1:]
     if lang != "en" and values and values[-1] == "車で":
         values[-1] = "車"  # 「車でですね」にしない（あとに続く語があるときは「車で、…」のまま）
-    ack = t(f"intake.ack{index}", lang, value=(", " if lang == "en" else "、").join(values)) if values else ""
-    if children_added and len(values) == 1 and not kid_remark:
-        ack = "Coming with children, then." if lang == "en" else "お子さんも一緒ですね。"
-    if c.effort != old.effort and c.effort.status == "confirmed" and c.effort.value == "easy":
-        ack = "Easy walking, then." if lang == "en" else "ゆっくり歩ける程度ですね。"
-    if len(values) == 1 and c.has_car != old.has_car:
-        ack = t(f"intake.car_{'yes' if c.has_car.value else 'no'}{index}", lang)
-    situational_ack = (
-        _SITUATIONAL_ACK.get((action.key, str(action.value))) if action and action.kind == "set_condition" else None
-    )
-    if situational_ack:
-        # 状況の問いへの答えには、その答えの受け答えを返す
-        ack = situational_ack[1 if lang == "en" else 0]
-    if action and action.kind == "skip_question":
-        ack = t(f"intake.skip{index}", lang)
+    ack = _values_ack(u, values, children_added, kid_remark)
     u.ack = ack
     u.children_added = children_added
     u.kid_remark = kid_remark
@@ -297,6 +317,85 @@ def _say_skip_and_values(u: _Say) -> None:
     u.value_ack = value_ack
 
 
+def _mentioned_site_names(u: _Say, named_site_ids: set[str]) -> list[str]:
+    """利用者の文に出た場所の名前を、名指しの体験の場所を除いて集める。"""
+    before, choice, closed_origin, data, lang, st, user_text = (
+        u.before,
+        u.choice,
+        u.closed_origin,
+        u.data,
+        u.lang,
+        u.st,
+        u.user_text,
+    )
+    # 名指しの体験は「…も入れますね。」で正式名を返すので、その場所の名前は重ねない
+    named_sites = [
+        site.display_name(lang)
+        for site in data.sites.values()
+        if site.id not in named_site_ids
+        and any(
+            name and len(name) >= 2 and name.casefold() in user_text.casefold() for name in (site.name, site.name_en)
+        )
+    ]
+    # かな書きの名指しや英語の別名も、その場所の正式名で受け止める
+    chosen = choice.target if choice and choice.seq > max((h.seq for h in before.history), default=0) else None
+    # 出発地を言った文の地名（「にかほ市の自宅から」）は、その市の名を持つ体験の名指しではない
+    origin_set = (
+        (st.origin != before.origin and st.origin is not None)
+        or closed_origin
+        or stated_origin(user_text, data, lang) is not None
+    )
+    named_text = (
+        re.sub(r"[^、。,.!?]*?から(?:出発|行く)?|\bfrom\s+[^,.!?]+", "", user_text) if origin_set else user_text
+    )
+    for aid in mentioned_activities(named_text, data):
+        if aid == chosen:
+            continue  # 札で選んだ体験は「…ですね。」で正式名を返している
+        site = data.sites.get(data.activities[aid].first_site) if data.activities[aid].site_ids else None
+        if site is not None and site.id not in named_site_ids and site.display_name(lang) not in named_sites:
+            named_sites.append(site.display_name(lang))
+    return named_sites
+
+
+def _topic_words(user_text: str, lang: str, kid_remark: bool, values: list[str]) -> list[str]:
+    """利用者の文から、受け止める話題の語（紅葉・温泉・子ども・雨）を集める。"""
+    topics = []
+    wanted = drop_negated(user_text)  # 「温泉は入りたくない」の温泉は、受け止める話題にしない
+    for pattern, ja, en in (
+        (r"紅葉|autumn leaves|fall colors", "紅葉", "autumn leaves"),
+        (r"温泉|hot springs?", "温泉", "hot springs"),
+        (r"子ども|子供|子連れ|children|kids?", "お子さんも一緒", "coming with children"),
+        (r"雨が心配|worried about rain", "雨が心配なんですね", "you're worried about rain"),
+    ):
+        if re.search(pattern, wanted, re.I) and not (
+            (kid_remark or any("お子さんも入れて" in v or "including the children" in v for v in values))
+            and ja == "お子さんも一緒"
+        ):
+            topic = en if lang == "en" else ja
+            if topic.casefold() not in {v.casefold() for v in values}:
+                topics.append(topic)
+    return topics
+
+
+def _relabel_children(user_text: str, lang: str, values: list[str], topics: list[str]) -> tuple[list[str], list[str]]:
+    """子どもの人数を言ったとき、「子どもと一緒」の語を人数入りの語に置き換える。"""
+    child_count = re.search(
+        r"子(?:ども|供)([1-9]\d*)人|\b(one|two|three|four|\d+) (?:children|kids?)\b", user_text, re.I
+    )
+    if child_count:
+        count = child_count[1] or child_count[2]
+        label = f"with {count} children" if lang == "en" else f"子ども{count}人と一緒"
+        values = [
+            label if v.casefold() in ("with children", "子どもと一緒", "coming with children", "お子さんも一緒") else v
+            for v in values
+        ]
+        topics = [
+            label if v.casefold() in ("with children", "子どもと一緒", "coming with children", "お子さんも一緒") else v
+            for v in topics
+        ]
+    return values, topics
+
+
 def _say_names_and_topics(u: _Say) -> None:
     """名指しの体験・場所と話題の語を 1 文で受ける。"""
     ack, before, choice, closed_origin, data, kid_remark, lang, named, st, user_text, value_ack, values = (
@@ -320,66 +419,9 @@ def _say_names_and_topics(u: _Say) -> None:
     if choice and choice.seq > max((h.seq for h in before.history), default=0) and choice.target in data.activities:
         named_site_ids.update(data.activities[choice.target].site_ids)
     if user_text:
-        # 名指しの体験は「…も入れますね。」で正式名を返すので、その場所の名前は重ねない
-        named_sites = [
-            site.display_name(lang)
-            for site in data.sites.values()
-            if site.id not in named_site_ids
-            and any(
-                name and len(name) >= 2 and name.casefold() in user_text.casefold()
-                for name in (site.name, site.name_en)
-            )
-        ]
-        # かな書きの名指しや英語の別名も、その場所の正式名で受け止める
-        chosen = choice.target if choice and choice.seq > max((h.seq for h in before.history), default=0) else None
-        # 出発地を言った文の地名（「にかほ市の自宅から」）は、その市の名を持つ体験の名指しではない
-        origin_set = (
-            (st.origin != before.origin and st.origin is not None)
-            or closed_origin
-            or stated_origin(user_text, data, lang) is not None
-        )
-        named_text = (
-            re.sub(r"[^、。,.!?]*?から(?:出発|行く)?|\bfrom\s+[^,.!?]+", "", user_text) if origin_set else user_text
-        )
-        for aid in mentioned_activities(named_text, data):
-            if aid == chosen:
-                continue  # 札で選んだ体験は「…ですね。」で正式名を返している
-            site = data.sites.get(data.activities[aid].first_site) if data.activities[aid].site_ids else None
-            if site is not None and site.id not in named_site_ids and site.display_name(lang) not in named_sites:
-                named_sites.append(site.display_name(lang))
-        topics = []
-        wanted = drop_negated(user_text)  # 「温泉は入りたくない」の温泉は、受け止める話題にしない
-        for pattern, ja, en in (
-            (r"紅葉|autumn leaves|fall colors", "紅葉", "autumn leaves"),
-            (r"温泉|hot springs?", "温泉", "hot springs"),
-            (r"子ども|子供|子連れ|children|kids?", "お子さんも一緒", "coming with children"),
-            (r"雨が心配|worried about rain", "雨が心配なんですね", "you're worried about rain"),
-        ):
-            if re.search(pattern, wanted, re.I) and not (
-                (kid_remark or any("お子さんも入れて" in v or "including the children" in v for v in values))
-                and ja == "お子さんも一緒"
-            ):
-                topic = en if lang == "en" else ja
-                if topic.casefold() not in {v.casefold() for v in values}:
-                    topics.append(topic)
-        child_count = re.search(
-            r"子(?:ども|供)([1-9]\d*)人|\b(one|two|three|four|\d+) (?:children|kids?)\b", user_text, re.I
-        )
-        if child_count:
-            count = child_count[1] or child_count[2]
-            label = f"with {count} children" if lang == "en" else f"子ども{count}人と一緒"
-            values = [
-                label
-                if v.casefold() in ("with children", "子どもと一緒", "coming with children", "お子さんも一緒")
-                else v
-                for v in values
-            ]
-            topics = [
-                label
-                if v.casefold() in ("with children", "子どもと一緒", "coming with children", "お子さんも一緒")
-                else v
-                for v in topics
-            ]
+        named_sites = _mentioned_site_names(u, named_site_ids)
+        topics = _topic_words(user_text, lang, kid_remark, values)
+        values, topics = _relabel_children(user_text, lang, values, topics)
         parts = list(dict.fromkeys([*values, *named_sites, *topics]))
         if parts:
             # 利用者の語を 1 文で受ける（プロフィールの差分から話題を作らない）
