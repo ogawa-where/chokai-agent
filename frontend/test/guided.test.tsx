@@ -444,7 +444,8 @@ it("hides the scroll button after stopping the first message, including later em
   Object.defineProperties(container, {
     scrollHeight: { configurable: true, value: 1000 },
     clientHeight: { configurable: true, value: 500 },
-    scrollTop: { configurable: true, value: 0 },
+    // 画面側が後から位置を書き込むので、書き込める値にしておく
+    scrollTop: { configurable: true, writable: true, value: 0 },
   });
   fireEvent.scroll(container);
   expect(screen.getByTestId("chat-scroll-bottom")).toBeInTheDocument();
