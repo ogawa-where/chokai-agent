@@ -1,15 +1,15 @@
 # 公開（デプロイ）の手順書
 
-2026-10-31 に `https://mafu.cps.akita-pu.ac.jp/` で公開した手順と、公開後に更新するときの手順。
+`https://mafu.cps.akita-pu.ac.jp/` で公開する手順と、公開後に更新するときの手順です。
 研究室の手順書「NginxでWebアプリを公開する」に沿い、sudo が要る操作と要らない操作を分けて書く。
 
 ## 構成
 
 ```
-参加者のブラウザ ──HTTPS──▶ 研究室の入口 (mafu.cps.akita-pu.ac.jp = gateway.internal、TLS を終端)
+参加者のブラウザ ──HTTPS──▶ 研究室の入口 (mafu.cps.akita-pu.ac.jp、TLS を終端)
                                    │ HTTP
                                    ▼
-                      このサーバ (mafu, mafu.internal) の nginx :80
+                      このサーバ (mafu) の nginx :80
                       ├─ 画面: /var/www/chokai-agent/dist（frontend のビルド）を直接配る
                       └─ API (/chat /auth /plan /conversations …): 127.0.0.1:5173 へ中継
                                    │
@@ -18,16 +18,16 @@
 ```
 
 - 証明書はこのサーバには不要（入口が持つ）。ブラウザは HTTPS で開くので「現在地から」と音声入力が使える。
-- このサーバの iptables は既定 DROP。入口（gateway.internal）からの 80 番だけを受ける。
+- このサーバの iptables は既定 DROP。入口サーバからの 80 番だけを受ける。
 - 設定ファイルはこのディレクトリが正本：`nginx/chokai-agent-http.conf`（server）、`nginx/chokai-proxy.conf`（中継の共通設定）、`nginx/chokai-limits.conf`（レート制限。chat・plan・route・events はセッションの cookie ごと、auth は接続元ごと）。
 
-## A. 最初のデプロイ（2026-10-31 に実施済み）
+## A. 最初のデプロイ
 
 ### A-1. compose を起動しておく（sudo 不要）
 
 ```bash
 make osrm-build          # 初回だけ（道路網）
-make up                  # 7サービス。モデルは「くわしい（Qwen3.8 27B）」
+make up                  # 8サービス。モデルは「くわしい（Qwen3.8 27B）」
 make doctor
 ```
 
@@ -54,16 +54,16 @@ sudo nginx -t && sudo systemctl enable --now nginx && sudo systemctl reload ngin
 ### A-4. ファイアウォールで 80 番を開ける（入口のサーバからだけ）
 
 ```bash
-sudo iptables -A INPUT -p tcp -s gateway.internal --dport 80 -j ACCEPT      # 即時
+sudo iptables -A INPUT -p tcp -s <入口サーバ> --dport 80 -j ACCEPT      # 即時
 sudo sed -i '/^#（以下に、ルールを追加）/a\
-## 体験ガイドAI（研究室の入口 gateway.internal からの HTTP だけ受ける。2026-10-31）\
-iptables -A INPUT -p tcp -s gateway.internal --dport 80 -j ACCEPT' /etc/init.d/my_iptables_on.sh   # 再起動後も残す
+## 体験ガイドAI（研究室の入口サーバからの HTTP だけ受ける）\
+iptables -A INPUT -p tcp -s <入口サーバ> --dport 80 -j ACCEPT' /etc/init.d/my_iptables_on.sh   # 再起動後も残す
 ```
 
 ### A-5. 確かめる
 
 - サーバ内：`curl -s -H "Host: mafu.cps.akita-pu.ac.jp" http://127.0.0.1/health`（200）、`curl -s -H "Host: mafu.cps.akita-pu.ac.jp" http://127.0.0.1/ | grep -o "<title>[^<]*"`
-- 入口から届いているか：`sudo tail -f /var/log/nginx/access.log`（gateway.internal からの行が出る）
+- 入口から届いているか：`sudo tail -f /var/log/nginx/access.log`（入口サーバからの行が出る）
 - スマホで `https://mafu.cps.akita-pu.ac.jp/` を開き、登録→相談→プラン→「現在地から」→音声入力。
 
 ### A-6. compose を公開用に（sudo 不要。A-5 のあと）
@@ -100,7 +100,7 @@ sudo chown -R "$USER":"$USER" /var/www/chokai-agent
 
 | 変えたもの | やること | sudo |
 |---|---|---|
-| qilin を足す・外す | `.env` の `VLLM_EXTRA_BASE_URLS` に `http://qilin.internal:8000/v1` を設定／空にし、`docker compose up -d backend` で反映する。詳細モデルだけが対象 | 不要 |
+| qilin を足す・外す | `.env` の `VLLM_EXTRA_BASE_URLS` に `http://<qilin のホスト名>:8000/v1` を設定／空にし、`docker compose up -d backend` で反映する。詳細モデルだけが対象 | 不要 |
 | 画面（frontend/） | `./deploy/update.sh frontend` | 不要（chown 済みなら） |
 | backend（backend/、ナレッジの読み込み含む） | `./deploy/update.sh backend` | 不要 |
 | 画面と backend の両方 | `./deploy/update.sh all` | 不要 |
@@ -108,7 +108,7 @@ sudo chown -R "$USER":"$USER" /var/www/chokai-agent
 | 音声認識（stt/） | `./deploy/update.sh stt` | 不要 |
 | nginx の設定（deploy/nginx/） | `./deploy/update.sh nginx` | 要 |
 | .env（ADMIN_PASSPHRASE 等） | `docker compose -f compose.yaml -f compose.prod.yaml up -d --no-deps backend` | 不要 |
-| モデルの切り替え | 管理画面（/admin）か `docs/development.md`「管理画面とモデルの切り替え」。実験中は「くわしい」に固定 | 不要 |
+| モデルの切り替え | 管理画面（/admin）か `docs/operations.md`「管理画面とモデルの切り替え」。実験中は「くわしい」に固定 | 不要 |
 
 - compose の中の frontend イメージも `up -d --build` で更新されるが、参加者が見るのは /var/www の方。**画面を変えたら必ず /var/www へコピーする**（コピーを忘れると API だけ新しくなる）。
 - `index.html` は `Cache-Control: no-store` で配っているので、コピーすれば次の読み込みから新しくなる。`assets/` はファイル名にハッシュが付くので古いキャッシュと衝突しない。
@@ -132,16 +132,16 @@ docker compose ps                                                           # �
 
 ## C. 実験の当日
 
-`docs/22_field_runbook.md`（前日の確認、初日前の `make db-reset`、日末の `make day-end`）。
+`docs/field-runbook.md`（前日の確認、初日前の `make db-reset`、日末の `make day-end`）。
 
 ## D. 困ったとき
 
 | 症状 | 見るところ |
 |---|---|
-| 504 Gateway Time-out（入口から） | このサーバの nginx に届いていない：`sudo iptables -S INPUT \| grep 80`、`systemctl status nginx`、`sudo tail /var/log/nginx/access.log` に gateway.internal の行があるか |
+| 504 Gateway Time-out（入口から） | このサーバの nginx に届いていない：`sudo iptables -S INPUT \| grep 80`、`systemctl status nginx`、`sudo tail /var/log/nginx/access.log` に入口サーバの行があるか |
 | 「混み合っています」が出る | 順番待ちは最長180秒。qilin が止まっていないか、backend の死活確認と `VLLM_EXTRA_BASE_URLS` を確認。枠は健全なサーバ数 × 4（詳細2台=8、はやいモデル=4）。`CHAT_MAX_CONCURRENT` を明示しているとその値が優先されるので、古い4固定が残っていないか確認 |
 | 画面は出るが相談で止まる | `docker compose ps`（backend・vllm が healthy か）、`docker compose logs --tail 100 backend` |
 | ログインが保てない | compose を公開用にしたか（COOKIE_SECURE）。HTTP で開いていないか |
 | 返事が途中で切れる／まとめて届く | nginx の `/chat`・`/plan` の `proxy_buffering off` と `proxy_read_timeout 600s` が残っているか（`sudo nginx -T \| grep -A12 "location = /chat"`） |
-| 地図が地理院の淡色地図になる（OpenFreeMap の色つきの地図が出ない） | `.mjs` の MIME。`./deploy/update.sh check` で `content-type: text/javascript` か。`application/octet-stream` なら `./deploy/update.sh nginx` で `chokai-agent-http.conf` の `.mjs` の location を置く（2026-11-03 に追加） |
+| 地図が地理院の淡色地図になる（OpenFreeMap の色つきの地図が出ない） | `.mjs` の MIME。`./deploy/update.sh check` で `content-type: text/javascript` か。`application/octet-stream` なら `./deploy/update.sh nginx` で `chokai-agent-http.conf` の `.mjs` の location を置く |
 | nginx の設定を変えたのに効かない | `sudo nginx -t` → `sudo systemctl reload nginx`。`sudo nginx -T` で実際に読まれている設定を見る |
