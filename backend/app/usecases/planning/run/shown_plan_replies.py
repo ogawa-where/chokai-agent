@@ -321,6 +321,24 @@ def sunset_candidates(data, old):
     return found
 
 
+def _extend_offer_question(options: list, en: bool) -> Question:
+    """日の入りに合わせて延ばす案（と「このままで」）の選択肢つきの問いを組む。"""
+    return Question(
+        kind="edit",
+        key="edit",
+        text="",
+        free_text=True,
+        options=[
+            QuestionOption(label=label, action=PlanAction(kind="edit", value=spec.dumps())) for label, spec in options
+        ]
+        + [
+            QuestionOption(
+                label="Keep as is" if en else "このままで", action=PlanAction(kind="skip_question", key="edit")
+            )
+        ],
+    )
+
+
 def sunset_reply(turn, settings=None):
     """夕日を見たい依頼：その日の日の入りに合わせて、日の入りが見える体験を入れる案（延ばす・替える）にする。"""
 
@@ -401,24 +419,7 @@ def sunset_reply(turn, settings=None):
             if en
             else f"この日の日の入りは{clock(sunset)}です。日の入りが見える場所は、今の営業時間や移動の条件では入れられませんでした。プランはそのままです。"
         )
-    if options:
-        result.question = Question(
-            kind="edit",
-            key="edit",
-            text="",
-            free_text=True,
-            options=[
-                QuestionOption(label=label, action=PlanAction(kind="edit", value=spec.dumps()))
-                for label, spec in options
-            ]
-            + [
-                QuestionOption(
-                    label="Keep as is" if en else "このままで", action=PlanAction(kind="skip_question", key="edit")
-                )
-            ],
-        )
-    else:
-        result.question = None
+    result.question = _extend_offer_question(options, en) if options else None
     result.change_note = reply
     push_edit(result.plan_state, "sunset", "offered" if options else "unchanged", {}, reply)
     return result
