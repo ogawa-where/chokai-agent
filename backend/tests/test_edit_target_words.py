@@ -88,8 +88,8 @@ def test_no_room_to_add_does_not_name_the_lunch_slot(lang):
 
     from planning_fakes import NOW, fair, state
 
+    from app.usecases.planning.run.edit_texts import failure_text
     from app.usecases.planning.run.engine import plan
-    from app.usecases.planning.run.plan_edit import failure_text
 
     day = date(2026, 12, 19)
     shown = plan(state(day), NOW, fair(day), lang=lang)

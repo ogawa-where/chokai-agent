@@ -27,7 +27,9 @@ from app.usecases.planning.read.lunch_place import lunch_place_noun, lunch_spot_
 from app.usecases.planning.read.request_kind import declined
 from app.usecases.planning.run import engine
 from app.usecases.planning.run.edit_check import edit_satisfied, prepare
-from app.usecases.planning.run.plan_edit import _TAG_NAMES, _record, failure_text, run_plan_edit
+from app.usecases.planning.run.edit_state import _record
+from app.usecases.planning.run.edit_texts import _TAG_NAMES, failure_text
+from app.usecases.planning.run.plan_edit import run_plan_edit
 
 MAX_OPTIONS = 4
 MAX_ASK_OPTIONS = 3  # 「どれを替えますか？」の替え先のボタンの数

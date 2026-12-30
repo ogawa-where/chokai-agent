@@ -20,7 +20,8 @@ from app.usecases.planning.read.edit_parse import EditContext, resolve_reference
 from app.usecases.planning.read.edit_request import PlanEditOp, from_spec
 from app.usecases.planning.run import engine
 from app.usecases.planning.run.edit_check import prepare
-from app.usecases.planning.run.plan_edit import near_sea, on_route, run_edit, run_plan_edit
+from app.usecases.planning.run.edit_state import near_sea, on_route
+from app.usecases.planning.run.plan_edit import run_edit, run_plan_edit
 from app.usecases.text import nfkc
 
 

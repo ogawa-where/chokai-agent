@@ -24,8 +24,9 @@ from app.usecases.planning.core.plan_view import activities, minutes
 from app.usecases.planning.core.turn_args import EditSpec, PlanDayArgs, PlanTurn
 from app.usecases.planning.read.edit_request import ops_from_text
 from app.usecases.planning.read.request_kind import lunch_request
+from app.usecases.planning.run.edit_state import near_sea
 from app.usecases.planning.run.engine import plan
-from app.usecases.planning.run.plan_edit import near_sea, run_edit, run_plan_edit
+from app.usecases.planning.run.plan_edit import run_edit, run_plan_edit
 from app.usecases.planning.run.run_plan_day import run_plan_day
 from app.usecases.planning.write.answer_text import strip_change_log
 
@@ -354,7 +355,21 @@ def test_near_sea_includes_seaside_town_venues_only():
 
 @pytest.mark.parametrize(
     "module",
-    ["app/usecases/planning/run/plan_edit.py", "app/usecases/planning/run/edit_check.py", "app/usecases/i18n.py"],
+    [
+        "app/usecases/planning/run/plan_edit.py",
+        "app/usecases/planning/run/edit_check.py",
+        "app/usecases/planning/run/edit_texts.py",
+        "app/usecases/planning/run/edit_state.py",
+        "app/usecases/planning/run/edit_dropped.py",
+        "app/usecases/planning/run/edit_read_stages.py",
+        "app/usecases/planning/run/edit_apply_ops.py",
+        "app/usecases/planning/run/edit_build_stages.py",
+        "app/usecases/planning/run/edit_reply_change.py",
+        "app/usecases/planning/run/edit_offers.py",
+        "app/usecases/planning/run/edit_closing.py",
+        "app/usecases/planning/run/edit_spec_offers.py",
+        "app/usecases/i18n.py",
+    ],
 )
 def test_japanese_strings_never_use_en_dash(module):
     source = (Path(__file__).resolve().parents[1] / module).read_text()

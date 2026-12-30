@@ -13,8 +13,9 @@ from app.usecases.planning.core.plan_context import PlanContext
 from app.usecases.planning.core.plan_view import activities, minutes
 from app.usecases.planning.core.turn_args import EditSpec, PlanTurn
 from app.usecases.planning.read.edit_request import late_consent
+from app.usecases.planning.run.edit_state import on_route
 from app.usecases.planning.run.engine import plan
-from app.usecases.planning.run.plan_edit import on_route, run_edit, run_plan_edit
+from app.usecases.planning.run.plan_edit import run_edit, run_plan_edit
 
 DAY = date(2026, 10, 31)
 FEWER = "行く場所をちょっと減らしてください"

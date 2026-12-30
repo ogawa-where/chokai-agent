@@ -221,7 +221,7 @@ async def test_modification_phrasings_use_short_verified_reply(text, op):
         assert added and all(D.activities[a].indoor_outdoor == "indoor" for a in added)
     if op == "add":
         added = set(activities(p)) - set(activities(shown))
-        from app.usecases.planning.run.plan_edit import near_sea
+        from app.usecases.planning.run.edit_state import near_sea
 
         # 海辺の町の区分の場所（あぽん西浜・ねむの丘）も海の近く。
         assert all(near_sea(D.activities[a], D) for a in added)

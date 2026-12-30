@@ -20,8 +20,7 @@ from app.usecases.i18n import t as tr
 from app.usecases.planning.core.peak import append_answer
 from app.usecases.planning.core.plan_view import describe_change
 from app.usecases.planning.read import edit_request as edit_read
-from app.usecases.planning.run import plan_edit
-from app.usecases.planning.run.plan_edit import compact_edit_reply
+from app.usecases.planning.run.edit_texts import compact_edit_reply, unchanged_time_reply
 from app.usecases.planning.write import intake_cards
 from app.usecases.planning.write.answer_text import (
     kept_reason,
@@ -49,7 +48,7 @@ def _stops(p) -> list[tuple]:
 
 
 def base_chat_plan_text(payload, turn, settings):
-    time_ack = plan_edit.unchanged_time_reply(
+    time_ack = unchanged_time_reply(
         turn.plan_payload, payload, edit_read.ops_from_text(turn.user_text, turn), turn.lang
     )
     if time_ack:

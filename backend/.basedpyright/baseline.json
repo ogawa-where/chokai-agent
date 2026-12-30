@@ -1138,6 +1138,16 @@
                 }
             }
         ],
+        "./app/usecases/planning/run/edit_read_stages.py": [
+            {
+                "code": "reportOptionalMemberAccess",
+                "range": {
+                    "startColumn": 110,
+                    "endColumn": 116,
+                    "lineCount": 1
+                }
+            }
+        ],
         "./app/usecases/planning/run/engine.py": [
             {
                 "code": "reportArgumentType",
@@ -1208,16 +1218,6 @@
                 "range": {
                     "startColumn": 21,
                     "endColumn": 31,
-                    "lineCount": 1
-                }
-            }
-        ],
-        "./app/usecases/planning/run/plan_edit.py": [
-            {
-                "code": "reportOptionalMemberAccess",
-                "range": {
-                    "startColumn": 110,
-                    "endColumn": 116,
                     "lineCount": 1
                 }
             }
