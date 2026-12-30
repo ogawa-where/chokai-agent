@@ -63,7 +63,7 @@ frontend/test/       vitest（jsdom）。fixtures/ にプランの応答の例
 
 - 画面は幅で切り替えます。1024px 以上で左にサイドバー（これまでの相談・登録したプラン・管理画面への入口）を常設し、未満ではドロワーにします。1080px 以上ではプランを右のパネルに出し、未満では会話の中の要約カードを押して全画面のシートで見ます。390px 幅のスマホを基準にし、タップ領域は 44px を目安にします。
 - 空の会話には挨拶と入口（「プランを相談する」「質問する」）と例文を出します。「プランを相談する」はエリアを地図の境界から選ぶシート（`AreaMapSheet`、`GET /areas/boundaries`）を開き、選んだら `start_plan` を送ります。
-- 入力欄は、送る・止めるのボタン、声の入力（`VoiceInputButton`、`POST /stt`）、いま使っているモデルの表示（`ModelBadge`、`GET /model`）を持ちます。日本語の IME の変換確定の Enter では送信しません。
+- 入力欄は、送る・止めるのボタン、声の入力（`VoiceInputButton`、`POST /stt`）、いま使っているモデルの表示（`ModelBadge`、`GET /model`。管理者にだけ出します）を持ちます。日本語の IME の変換確定の Enter では送信しません。
 - 回答の下には、天気（気象庁の予報の値）と場所（ナレッジの体験）のカードを出します（`AnswerCards`）。値はサーバが写したもので、文は足しません。答えの中の重要な箇所は `highlights`（文字位置）で強調します（`lib/answer-highlights.ts`）。出典は `done` の `citations` から出します。
 - プランは、行程の時間軸（`PlanItinerary`）、地図（`PlanMap`）、条件の一覧（`ConditionList`・`ConditionForm`）、経路の検索（`RouteControls`、`POST /route`）、体験の詳細シート（`ActivitySheet`）、複数の案の比較（`ProposalComparison`）で構成します。注意・理由・変化の 1 行はサーバの文をそのまま出します。
 - 直し方のチップ・外す・固定・条件の変更は `POST /plan` に送ります（LLM を通しません）。変化の 1 行はサーバが会話に保存します。
