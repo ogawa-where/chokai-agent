@@ -63,7 +63,7 @@ make doctor          # 「osrm (/nearest …)」「osrm-foot (/nearest …)」�
 
 | 変数 | 既定 | 内容 |
 |---|---|---|
-| `ADMIN_NAMES` | `haruka` | 起動時に Admin にする呼び名（カンマ区切り）。降格はしない。登録時も `ADMIN_PASSPHRASE` が設定されていれば合言葉が要る（`/auth/register` の `password`） |
+| `ADMIN_NAMES` | （`backend/app/core/settings.py` の既定） | 起動時に Admin にする呼び名（カンマ区切り）。降格はしない。登録時も `ADMIN_PASSPHRASE` が設定されていれば合言葉が要る（`/auth/register` の `password`） |
 | `ADMIN_PASSPHRASE` | （空） | 管理者のパスワード（全管理者で共通）。**空なら管理機能は無効**（backend のログに1行）で、Admin の人も一般の利用者として入る |
 
 - ログイン：呼び名だけで入れるのは今までどおり。**Admin のアカウントの呼び名を入れるとパスワード欄が出て、正しいパスワードが無いと入れない**。失敗は接続元ごとに 15 分で 5 回、呼び名ごとに 15 分で 20 回まで（超えると 429）。`admin_login`・`role_changed`・`model_changed` を events に記録
@@ -78,7 +78,7 @@ docker compose up -d --build model-switcher backend frontend
 ```
 
 - くわしく＝`vllm`（`cyankiwi/Qwen3.8-27B-AWQ-INT4`、既定・実地実験はこれに固定）、はやい＝`vllm-fast`（`cyankiwi/Qwen3.5-9B-AWQ-4bit`、profile `fast`）。重みはホストの HF キャッシュ（`hf download cyankiwi/Qwen3.5-9B-AWQ-4bit`、約 8.5GB）
-- 管理画面の「切り替える」→ 内部の `model-switcher`（ポート公開なし、Docker ソケットを使う。危険と理由は `docs/design/model-switch-design.md` §8.1）が片方を止めて片方を起こし、`/health` と `/v1/models` を待つ。**この間（実測：2回目以降は約40秒、コンテナを作った直後の初回はコンパイルで約2分）は全員の会話が止まり**、チャットは「いまモデルを切り替えています。少し待ってからもう一度送ってください。」を返す
+- 管理画面の「切り替える」→ 内部の `model-switcher`（ポート公開なし、Docker ソケットを使う。危険と理由は `docs/design/model-switch-design.md` §3.1）が片方を止めて片方を起こし、`/health` と `/v1/models` を待つ。**この間（実測：2回目以降は約40秒、コンテナを作った直後の初回はコンパイルで約2分）は全員の会話が止まり**、チャットは「いまモデルを切り替えています。少し待ってからもう一度送ってください。」を返す
 - **「はやい」が動いている間に全体の `docker compose up -d`（`make up`）をしない**（27B も起きて GPU を取り合う）。サービス名を指定する。戻すときは管理画面で「くわしく」へ
 - 各 assistant の発話の meta と実験の書き出し（turns.csv）に `llm_profile`・`llm_model` が入る
 
@@ -219,7 +219,7 @@ Excel で開くときは「データ → テキストまたは CSV から」で�
 読むだけです。`docker exec` で compose の postgres に入ります。
 
 ```bash
-# 操作の記録（G1。プランを組むたび・登録・ルートで1件）
+# 操作の記録（プランを組むたび・登録・ルートで1件）
 docker exec chokai-postgres psql -U chokai -d chokai -c \
   "select u.login_id, e.conversation_id, e.kind, e.data, e.created_at
      from events e join users u on u.id = e.user_id order by e.id;"

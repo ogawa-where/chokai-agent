@@ -129,7 +129,7 @@
 
 物理削除されるのは、`cancel_turn`（画面の取り消し）と `cancel_client_turn`（取り消しが先に届いた場合の後始末、および `prepare_turn` の先取り取消）が、`drop_unanswered_turn` を通して消す「会話の最後の、答えの付いていない利用者の発話」1 件だけです（`delete_unanswered_user_message`。plan_note は対象外）。論理削除にしなかった理由は次のとおりです。
 - 消える行は、利用者が自分で取り下げた発話で、答え（assistant の発話）・プランの履歴・events が付く前のものです。研究で読む嗜好・プラン・操作の記録（plan_snapshots、events）は変わりません。残らないのは「入力して取り下げた」という事実だけです。
-- 論理化すると、messages を読む全クエリが取り下げ済みを除く必要があります（`list_messages` の 8 か所の呼び出し、`list_conversation_items` と `list_admin_users` の「発話のある会話」の判定、`find_message_by_client_turn_id`、「最後の 1 件」の判定、書き出し）。1 か所の書き忘れで、取り下げた発話が LLM の履歴や書き出しに混ざります。`uq_messages_client_turn` も `deleted_at IS NULL` を条件に足さないと、同じ client_turn_id の再送が拒否されます。
+- 論理化すると、messages を読む全クエリが取り下げ済みを除く必要があります（`list_messages` の呼び出し 9 か所（書き出しを含む）、`list_conversation_items` と `list_admin_users` の「発話のある会話」の判定、`find_message_by_client_turn_id`、「最後の 1 件」の判定、書き出し）。1 か所の書き忘れで、取り下げた発話が LLM の履歴や書き出しに混ざります。`uq_messages_client_turn` も `deleted_at IS NULL` を条件に足さないと、同じ client_turn_id の再送が拒否されます。
 - 取り下げの事実は、内容を持たない events の 1 行 `turn_cancelled` として残します。`usecases/conversations.py` の `drop_unanswered_turn` が、発話の削除と同じトランザクションで書きます（片方だけ残りません。`cancel_turn`・`cancel_client_turn`・`prepare_turn` の先取り取消の 3 経路が共通で通ります）。`data` は `client_turn_id`（送っていなければ null）と `deleted`（実際に消せたか）だけで、発話の本文・表示名・位置情報は入れません。`events.kind` に CHECK 制約や列挙は無いので移行は要りません。消せなかった取り消し（すでに答えが付いた・もう無い）も `deleted: false` で 1 行残るので、同じ発話で `deleted: true` と `false` が並ぶことがあります（取り消しが先に届いて `cancel_client_turn` が消したあと、`prepare_turn` が確認する場合など）。書き出し（`experiment_export.py`）は kind を決め打ちしないので、`events.csv` の `kind` 列にそのまま出て、`detail` に `{"client_turn_id": …, "deleted": …}` が入ります（参加者表の `ev_*` 列には含めません）。発話の内容まで残すなら、`messages.deleted_at`（NULL 可・既定値なし）を足し、上の全クエリに条件を足して、テストで固定します。
 
 ### 保存の単位（トランザクション）
