@@ -29,95 +29,92 @@ SHEET_KEYS = {
 }
 
 
-def condition_request_text(items, plan_state_before, data, lang="ja", plan_state_after=None):
-    phrases = []
-    for item in items:
-        key, value = item.key, item.value
-        label_key = {
-            "visit_date": "label_date",
-            "start_time": "start",
-            "end_time": "end",
-            "party_size": "size",
-            "has_car": "car",
-            "has_75plus": "senior",
-        }.get(key, key)
-        # 項目ごとに「〜を〜にして」の句を作る
-        label = t("req." + label_key, lang) if key in SHEET_KEYS else key
-        if lang == "ja":
-            label = {"youngest": "同行者", "has_75plus": "75歳以上の方", "end_time": "終わり"}.get(key, label)
-        if key == "interest":
-            tag, _, suffix = str(value).partition(":")
-            name = t("req.tag." + tag, lang)
-            if lang == "en":
-                phrases.append(
-                    '"' + name + '" ' + ("removed from" if suffix == "neutral" else "added to") + " interests"
-                )
-            else:
-                phrases.append(f"関心から「{name}」を外して" if suffix == "neutral" else f"関心に「{name}」を加えて")
-            continue
-        if key in ("return_trip", "destination_same"):
-            enabled = coerce_bool(value, lang)
-            phrases.append(
-                ("with the finish back at the start" if enabled else "with no set finish point")
-                if lang == "en"
-                else (
-                    ("到着地を出発地と同じにして" if key == "destination_same" else "到着地は出発地と同じにして")
-                    if enabled
-                    else "到着地は決めずに"
-                )
-            )
-            continue
-        quoted = True
-        if key == "visit_date":
-            try:
-                day = date.fromisoformat(str(value))
-            except ValueError:
-                day = (plan_state_after or plan_state_before).conditions.visit_date.value
-            shown, quoted = date_label(day, lang), False
-        elif key in ("start_time", "end_time"):
-            shown = (
-                t("req.sunset", lang)
-                if str(value) in ("sunset", "default", "None", "")
-                else f"{parse_minutes(value, lang) // 60}:{parse_minutes(value, lang) % 60:02}"
-            )
-            quoted = False
-        elif key == "party_size":
-            shown, quoted = str(value) + ("人" if lang == "ja" else ""), False
-        elif key in ("effort", "youngest"):
-            shown = t("req." + ("adults" if value == "none" else str(value)), lang)
-        elif key in ("has_car", "has_75plus", "wheelchair", "pets"):
-            shown = t(
-                "req.available"
-                if coerce_bool(value, lang)
-                else "req.no_car"
-                if key == "has_car"
-                else "req.unavailable",
-                lang,
-            )
-        elif key in ("origin", "destination"):
-            origin = resolve_place(value, data, lang)
-            shown = origin.label if origin else str(value)
-            label = (
-                ("starting from" if key == "origin" else "finishing at")
-                if lang == "en"
-                else ("出発地" if key == "origin" else "到着地")
-            )
-        else:
-            shown = str(value)
+def _add_condition_phrase(phrases: list[str], item, plan_state_before, plan_state_after, data, lang: str) -> None:
+    """条件 1 項目の「〜を〜にして」の句を作って phrases に足す。"""
+    key, value = item.key, item.value
+    label_key = {
+        "visit_date": "label_date",
+        "start_time": "start",
+        "end_time": "end",
+        "party_size": "size",
+        "has_car": "car",
+        "has_75plus": "senior",
+    }.get(key, key)
+    # 項目ごとに「〜を〜にして」の句を作る
+    label = t("req." + label_key, lang) if key in SHEET_KEYS else key
+    if lang == "ja":
+        label = {"youngest": "同行者", "has_75plus": "75歳以上の方", "end_time": "終わり"}.get(key, label)
+    if key == "interest":
+        tag, _, suffix = str(value).partition(":")
+        name = t("req.tag." + tag, lang)
         if lang == "en":
-            # 出発地・到着地は自然な依頼の句にする
-            prefix = (
-                label
-                if key in ("origin", "destination")
-                else (
-                    ("with " if key in ("start_time", "end_time") else "")
-                    + {"start_time": "departure", "end_time": "the end"}.get(key, label.lower())
-                    + " set to"
-                )
-            )
-            phrases.append(prefix + " " + (f'"{shown}"' if quoted else shown))
+            phrases.append('"' + name + '" ' + ("removed from" if suffix == "neutral" else "added to") + " interests")
         else:
-            phrases.append(f"{label}を" + (f"「{shown}」" if quoted else shown))
+            phrases.append(f"関心から「{name}」を外して" if suffix == "neutral" else f"関心に「{name}」を加えて")
+        return
+    if key in ("return_trip", "destination_same"):
+        enabled = coerce_bool(value, lang)
+        phrases.append(
+            ("with the finish back at the start" if enabled else "with no set finish point")
+            if lang == "en"
+            else (
+                ("到着地を出発地と同じにして" if key == "destination_same" else "到着地は出発地と同じにして")
+                if enabled
+                else "到着地は決めずに"
+            )
+        )
+        return
+    quoted = True
+    if key == "visit_date":
+        try:
+            day = date.fromisoformat(str(value))
+        except ValueError:
+            day = (plan_state_after or plan_state_before).conditions.visit_date.value
+        shown, quoted = date_label(day, lang), False
+    elif key in ("start_time", "end_time"):
+        shown = (
+            t("req.sunset", lang)
+            if str(value) in ("sunset", "default", "None", "")
+            else f"{parse_minutes(value, lang) // 60}:{parse_minutes(value, lang) % 60:02}"
+        )
+        quoted = False
+    elif key == "party_size":
+        shown, quoted = str(value) + ("人" if lang == "ja" else ""), False
+    elif key in ("effort", "youngest"):
+        shown = t("req." + ("adults" if value == "none" else str(value)), lang)
+    elif key in ("has_car", "has_75plus", "wheelchair", "pets"):
+        shown = t(
+            "req.available" if coerce_bool(value, lang) else "req.no_car" if key == "has_car" else "req.unavailable",
+            lang,
+        )
+    elif key in ("origin", "destination"):
+        origin = resolve_place(value, data, lang)
+        shown = origin.label if origin else str(value)
+        label = (
+            ("starting from" if key == "origin" else "finishing at")
+            if lang == "en"
+            else ("出発地" if key == "origin" else "到着地")
+        )
+    else:
+        shown = str(value)
+    if lang == "en":
+        # 出発地・到着地は自然な依頼の句にする
+        prefix = (
+            label
+            if key in ("origin", "destination")
+            else (
+                ("with " if key in ("start_time", "end_time") else "")
+                + {"start_time": "departure", "end_time": "the end"}.get(key, label.lower())
+                + " set to"
+            )
+        )
+        phrases.append(prefix + " " + (f'"{shown}"' if quoted else shown))
+    else:
+        phrases.append(f"{label}を" + (f"「{shown}」" if quoted else shown))
+
+
+def _join_condition_phrases(phrases: list[str], lang: str) -> str:
+    """条件の句を、「組み直して」の一文につなぐ。"""
     if lang == "en":
         if len(phrases) == 2 and phrases[0].startswith(("starting ", "finishing ")) and phrases[1].startswith("with "):
             joined = ", ".join(phrases)
@@ -139,6 +136,13 @@ def condition_request_text(items, plan_state_before, data, lang="ja", plan_state
     if pending:
         parts.append("、".join(pending) + "にして")
     return "、".join(parts) + "組み直して"
+
+
+def condition_request_text(items, plan_state_before, data, lang="ja", plan_state_after=None):
+    phrases = []
+    for item in items:
+        _add_condition_phrase(phrases, item, plan_state_before, plan_state_after, data, lang)
+    return _join_condition_phrases(phrases, lang)
 
 
 def condition_reply_text(payload, previous, lang="ja", request_message=None, keys=None):

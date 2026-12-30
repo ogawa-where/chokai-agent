@@ -2,7 +2,7 @@
 
 import re
 
-from app.schemas.plan import PlanPayload
+from app.schemas.plan import PlanPayload, PlanState, Slot
 from app.usecases.planning.write.intake_cards import date_label
 
 _LABELS = {
@@ -25,37 +25,8 @@ _LABELS = {
 }
 
 
-def why_plan_answer(text: str, payload: PlanPayload, lang: str = "ja") -> str | None:
-    if payload.status != "ok":
-        return None
-    # 「なぜ」の質問か、料金など別の質問かを見分ける
-    q = re.sub(r"\s+", "", text.casefold())
-    why = bool(re.search(r"なんで|なぜ|どうして|理由|\bwhy\b", text.casefold()))
-    if re.search(r"無料|料金|休館|営業時間|入場料|\b(?:free|cost|price|closed|opening)\b", text.casefold()):
-        return None
-    if not why:
-        return None
-    activities = [s for s in payload.slots if s.kind == "activity"]
-
-    def named(slot):
-        title = re.sub(r"\s+", "", slot.title.casefold())
-        # 「旧青山本邸の見学」への「旧青山本邸」のように、体験種別だけ省いた呼び方。
-        short = re.sub(r"(?:の見学|の体験|周辺散策|の散策|の観賞)$", "", title)
-        return title in q or (len(short) >= 3 and short in q)
-
-    # 名指しされた体験があるか
-    specific = [s for s in activities if named(s)]
-    # 施設自体の歴史・料金等の「なぜ」は奪わない。
-    included = bool(re.search(r"入って|入れた|含まれ|選ん|組ん|選ば|included|include|chosen|pick", text.casefold()))
-    general = bool(
-        re.search(
-            r"(?:この|今の|今回の|その)(?:プラン|案|順番|順序)|(?:this|the|current)\s+(?:plan|order|itinerary)",
-            text.casefold(),
-        )
-    )
-    order = bool(re.search(r"(?:この)?(?:順番|順序)|\border\b", text.casefold()))
-    if not ((specific and included) or general or order):
-        return None
+def _plan_lead(payload: PlanPayload, lang: str) -> str:
+    """条件の要約文（誰が・どう・いつ）から、答えの最初の一文を組む。"""
     # 条件の要約文（誰が・どう・いつ）を作る
     en = lang == "en"
     st, c = payload.plan_state, payload.plan_state.conditions
@@ -115,12 +86,12 @@ def why_plan_answer(text: str, payload: PlanPayload, lang: str = "ja") -> str | 
             + conditions.strip()
             + "の一日として組みました。"
         )
-    # 体験ごとの理由を並べる
-    lines = [] if specific else [lead]
-    stated_order = order and not specific  # 順番を聞かれたら、並びそのもの（時間帯の順）を先に答える
-    if stated_order:
-        lines.insert(0, _order_answer(payload, en))
-    rows = specific or activities
+    return lead
+
+
+def _slot_reason_lines(rows: list[Slot], specific: list[Slot], st: PlanState, en: bool) -> list[str]:
+    """体験ごとの選定理由の行を組む。"""
+    lines = []
     for slot in rows:
         facts = []
         if slot.reason and slot.reason.text:
@@ -138,6 +109,50 @@ def why_plan_answer(text: str, payload: PlanPayload, lang: str = "ja") -> str | 
                 "No selection reason is recorded in this plan." if en else "このプランには選定理由の記録がありません。"
             )
         lines.append(f"・{slot.start} {slot.title} — " + " ".join(facts))
+    return lines
+
+
+def why_plan_answer(text: str, payload: PlanPayload, lang: str = "ja") -> str | None:
+    if payload.status != "ok":
+        return None
+    # 「なぜ」の質問か、料金など別の質問かを見分ける
+    q = re.sub(r"\s+", "", text.casefold())
+    why = bool(re.search(r"なんで|なぜ|どうして|理由|\bwhy\b", text.casefold()))
+    if re.search(r"無料|料金|休館|営業時間|入場料|\b(?:free|cost|price|closed|opening)\b", text.casefold()):
+        return None
+    if not why:
+        return None
+    activities = [s for s in payload.slots if s.kind == "activity"]
+
+    def named(slot):
+        title = re.sub(r"\s+", "", slot.title.casefold())
+        # 「旧青山本邸の見学」への「旧青山本邸」のように、体験種別だけ省いた呼び方。
+        short = re.sub(r"(?:の見学|の体験|周辺散策|の散策|の観賞)$", "", title)
+        return title in q or (len(short) >= 3 and short in q)
+
+    # 名指しされた体験があるか
+    specific = [s for s in activities if named(s)]
+    # 施設自体の歴史・料金等の「なぜ」は奪わない。
+    included = bool(re.search(r"入って|入れた|含まれ|選ん|組ん|選ば|included|include|chosen|pick", text.casefold()))
+    general = bool(
+        re.search(
+            r"(?:この|今の|今回の|その)(?:プラン|案|順番|順序)|(?:this|the|current)\s+(?:plan|order|itinerary)",
+            text.casefold(),
+        )
+    )
+    order = bool(re.search(r"(?:この)?(?:順番|順序)|\border\b", text.casefold()))
+    if not ((specific and included) or general or order):
+        return None
+    en = lang == "en"
+    st = payload.plan_state
+    lead = _plan_lead(payload, lang)
+    # 体験ごとの理由を並べる
+    lines = [] if specific else [lead]
+    stated_order = order and not specific  # 順番を聞かれたら、並びそのもの（時間帯の順）を先に答える
+    if stated_order:
+        lines.insert(0, _order_answer(payload, en))
+    rows = specific or activities
+    lines.extend(_slot_reason_lines(rows, specific, st, en))
     if not specific:
         # placed は昼食の位置と時刻。最短経路などの最適性は推測しない。
         decision = next((d for d in payload.decisions if d.key in ("order", "route", "lunch_position")), None)
