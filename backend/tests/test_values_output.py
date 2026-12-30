@@ -12,7 +12,7 @@ from app.schemas.plan import Interest, Theme
 from app.usecases.planning.core.assemble import Assembled, AssembleResult, Item
 from app.usecases.planning.core.plan_context import PlanContext
 from app.usecases.planning.run.engine import plan
-from app.usecases.planning.write import render
+from app.usecases.planning.write import render, render_reason
 from app.usecases.planning.write.answer_text import plan_answer_text
 
 D = get_planning_data()
@@ -106,7 +106,7 @@ def test_value_reason_central_only_and_pinned_priority(value, lang):
     aid = next(aid for aid, tags in D.value_tags.items() if tags[value] == 2 and aid in D.activities)
     it = Item(0, 1, D.activities[aid])
     ctx = context([value])
-    got = render.reason_for(it, ctx, "fair", lang=lang)
+    got = render_reason.reason_for(it, ctx, "fair", lang=lang)
     assert got.code == "value" and got.codes[0] == "value"
     from app.usecases.i18n import t
 
@@ -117,22 +117,22 @@ def test_value_reason_central_only_and_pinned_priority(value, lang):
     if lang == "en":
         assert not JA.search(got.text)
     it.pinned = True
-    assert render.reason_for(it, ctx, "fair", lang=lang).code == "pinned"
+    assert render_reason.reason_for(it, ctx, "fair", lang=lang).code == "pinned"
 
 
 def test_interest_is_first_secondary_and_implicit_values_are_silent():
     it = result("ACT-0106").plan.items[0]
     ctx = context(["view"])
     ctx.interests[it.act.primary_tag] = Interest(mean=2, n=2, status="confirmed")
-    got = render.reason_for(it, ctx, "rain")
+    got = render_reason.reason_for(it, ctx, "rain")
     assert got.codes[:2] == ["value", "interest"]
     assert len(got.clauses) == 3
     ctx.chosen_values = []
-    baseline = render.reason_for(it, ctx, "rain")
+    baseline = render_reason.reason_for(it, ctx, "rain")
     ctx.values["view"] = Interest(mean=2, n=2, status="inferred")
-    assert render.reason_for(it, ctx, "rain") == baseline
+    assert render_reason.reason_for(it, ctx, "rain") == baseline
     ctx.chosen_values = ["learn"]  # Mototaki carries learn=1, not central.
-    assert render.reason_for(it, ctx, "rain") == baseline
+    assert render_reason.reason_for(it, ctx, "rain") == baseline
 
 
 @pytest.mark.parametrize("lang", ["ja", "en"])
@@ -281,14 +281,14 @@ def test_sunset_gate_rejects_best_match_at_late_placement():
 def test_pinned_chosen_card_also_names_the_value(lang):
     # 札で選んで固定した体験も、選んだ価値に触れる。価値を選んでいなければ従来どおり
     it = Item(start=0, span=1, act=D.activities["ACT-1002"], pinned=True)
-    r = render.reason_for(it, context(["rest"]), "fair", lang=lang)
+    r = render_reason.reason_for(it, context(["rest"]), "fair", lang=lang)
     assert r.code == "pinned" and len(r.clauses) == 2
     assert r.clauses[1] == (
         "「のんびりしたい」というご希望に合わせて選びました"
         if lang == "ja"
         else "Chosen for your wish to slow down and catch your breath"
     )
-    assert len(render.reason_for(it, context(), "fair", lang=lang).clauses) == 1
+    assert len(render_reason.reason_for(it, context(), "fair", lang=lang).clauses) == 1
 
 
 @pytest.mark.parametrize(
@@ -302,7 +302,7 @@ def test_card_choice_is_not_described_as_a_pin(lang, chosen, pinned):
     it = Item(0, 1, D.activities[aid])
     it.pinned = True
     ctx = context(["view"])
-    assert render.reason_for(it, ctx, "fair", lang=lang).text.startswith(chosen)
+    assert render_reason.reason_for(it, ctx, "fair", lang=lang).text.startswith(chosen)
     explicit = dataclasses.replace(ctx, explicit_pins=frozenset({aid}))
-    got = render.reason_for(it, explicit, "fair", lang=lang)
+    got = render_reason.reason_for(it, explicit, "fair", lang=lang)
     assert got.text.startswith(pinned) and got.code == "pinned"

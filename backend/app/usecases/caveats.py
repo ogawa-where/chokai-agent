@@ -34,7 +34,7 @@ from datetime import datetime
 
 from app.catalog.knowledge_store import load_aliases
 from app.usecases.lang import english_names
-from app.usecases.planning.write.render import rule_text  # 規則の文の選び方は計画と同じ（1か所）
+from app.usecases.planning.write.render_notices import rule_text  # 規則の文の選び方は計画と同じ（1か所）
 from app.usecases.text import nfkc
 
 logger = logging.getLogger(__name__)

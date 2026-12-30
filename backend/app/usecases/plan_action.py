@@ -42,7 +42,7 @@ from app.usecases.planning.write.answer_text import pending_question_text
 from app.usecases.planning.write.condition_text import SHEET_KEYS, condition_reply_text, condition_request_text
 from app.usecases.planning.write.experience import more_payload
 from app.usecases.planning.write.intake_cards import first_premise
-from app.usecases.planning.write.render import TIME_NOW_CHIP
+from app.usecases.planning.write.render_assumptions import TIME_NOW_CHIP
 from app.usecases.question_writer import write_question
 from app.usecases.snapshot_store import (
     UNDO_TRIGGER,

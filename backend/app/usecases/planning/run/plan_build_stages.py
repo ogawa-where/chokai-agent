@@ -37,7 +37,7 @@ from app.usecases.planning.run.engine import build_plan, plan
 from app.usecases.planning.run.pending_answers import finalize_turn_question, remember_intake_names
 from app.usecases.planning.run.plan_edit import guard_rebuild, run_edit
 from app.usecases.planning.run.stage_context import RunContext
-from app.usecases.planning.write import experience, render
+from app.usecases.planning.write import experience, render_assumptions
 from app.usecases.planning.write.answer_text import bare_question, plan_answer_text
 from app.usecases.planning.write.change_notes import (
     date_swap_note,
@@ -321,7 +321,7 @@ async def ask_experience_or_values(ctx: RunContext) -> PlanPayload | None:
                 status="need_date",
                 plan_state=applied.state,
                 notes=[tr("note.need_date", lang)],
-                date_chips=render.date_chips(now.date(), from_tomorrow=True, lang=lang),
+                date_chips=render_assumptions.date_chips(now.date(), from_tomorrow=True, lang=lang),
             )
             apply_period_chips(probe, turn.user_text, args.date_text, now.date(), lang)
             if probe.notes != [tr("note.need_date", lang)]:
@@ -350,7 +350,7 @@ async def ask_experience_or_values(ctx: RunContext) -> PlanPayload | None:
                     status="need_date",
                     plan_state=st,
                     notes=[tr("note.need_date", lang)],
-                    date_chips=render.date_chips(now.date(), from_tomorrow=True, lang=lang),
+                    date_chips=render_assumptions.date_chips(now.date(), from_tomorrow=True, lang=lang),
                 )
                 apply_period_chips(probe, turn.user_text, args.date_text, now.date(), lang)
                 if probe.notes != [tr("note.need_date", lang)]:

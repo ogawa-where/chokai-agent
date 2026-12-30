@@ -16,7 +16,7 @@ from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.run_plan_day import run_plan_day
 from app.usecases.planning.write.answer_text import plan_answer_text
-from app.usecases.planning.write.render import unavailable_reason
+from app.usecases.planning.write.render_notices import unavailable_reason
 
 DATA = get_planning_data()
 NOW = datetime(2026, 10, 31, 8, tzinfo=JST)

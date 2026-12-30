@@ -12,7 +12,7 @@ from app.schemas.plan import PlanAction, PlanState
 from app.usecases.planning.apply.preferences import ActionError, apply_action
 from app.usecases.planning.core.plan_context import PlanContext
 from app.usecases.planning.run.engine import plan
-from app.usecases.planning.write.render import notes
+from app.usecases.planning.write.render_notes import notes
 
 
 def fixture_state():

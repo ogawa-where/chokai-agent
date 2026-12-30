@@ -22,7 +22,7 @@ from app.usecases.planning.core.dates import NOW as NOW_MARK
 from app.usecases.planning.core.plan_context import PlanContext
 from app.usecases.planning.core.verify import verify_payload, verify_plan
 from app.usecases.planning.run.engine import plan
-from app.usecases.planning.write.render import assumptions
+from app.usecases.planning.write.render_assumptions import assumptions
 
 DAY = Date(2026, 10, 18)  # 日の入り 16:58（10月中旬。17:00 より早いので終了の上限は日の入り）
 SUNSET = sun_times(DAY).sunset

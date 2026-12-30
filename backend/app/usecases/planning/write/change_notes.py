@@ -13,7 +13,7 @@ from app.usecases.planning.core.origin import state_origin_label
 from app.usecases.planning.core.plan_context import SLOT_NAMES
 from app.usecases.planning.core.plan_view import title
 from app.usecases.planning.core.travel import round5, travel_minutes
-from app.usecases.planning.write import render
+from app.usecases.planning.write import render, render_notices
 
 
 def join_en(items):
@@ -38,7 +38,7 @@ def date_swap_note(old_ids, new_ids, ctx, data: PlanningData, lang="ja"):
         parts.append(
             (
                 act.name(lang),
-                t("change.date_reselected", lang) if usable else render.unavailable_reason(ctx, act, ev, lang),
+                t("change.date_reselected", lang) if usable else render_notices.unavailable_reason(ctx, act, ev, lang),
             )
         )
     quote = lambda xs: ("、".join if lang == "ja" else join_en)(t("quote", lang, s=x) for x in xs)
