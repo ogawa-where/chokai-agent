@@ -36,7 +36,7 @@
 チャットの答え（chat_turn/ がターンの流れ。ここは部品）
 - chat_turn/        1 ターンのストリーム（LangGraph）　- tools.py  LLM に渡すツールの実装　- prompts/  プロンプト
 - intent_router.py・question_intent.py・small_talk.py・lang.py  意図・言語の判定
-- answer_check.py・contact_check.py・highlights.py・answer_display.py  LLM の文章の照合・連絡先の照合・強調・表示の整え
+- answer_check/・contact_check.py・highlights.py・answer_display.py  LLM の文章の照合・連絡先の照合・強調・表示の整え
 - answer_cards.py・catalog_answers.py・consultation_answers.py・placeless.py・value_answer.py  コードで作る答えとカード
 - caveats.py・forecast.py  安全上の注意・気象庁予報
 
