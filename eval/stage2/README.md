@@ -46,19 +46,19 @@ backend/.venv/bin/python eval/stage2/hypotheses.py season        # 例年の期�
 backend/.venv/bin/python eval/stage2/hypotheses.py radius        # 地域内の最大距離
 backend/.venv/bin/python eval/stage2/hypotheses.py sensitivity   # 1年×10条件×6嗜好＝21,900プラン×16設定（32コアで約1.5分）
 backend/.venv/bin/python eval/stage2/area_mention_eval.py --out results/area_mention_after.json
-# 比較したいとき: AREA_MENTION_MODULE=<別の plan_day.py> を付けて --out results/area_mention_before.json
+# 比較したいとき: AREA_MENTION_MODULE=<別の `area_mention` を持つファイル> を付けて --out results/area_mention_before.json
 # → results/hypotheses.json・area_mention_{before,after}.json
 ```
 
 | ファイル | 中身 |
 | --- | --- |
 | `extraction_set.jsonl` | E1' の発話の集合（最初の依頼・表示中のプランへの直し・体験価値の取り出し V001〜V020）と正解。`gold` は発話から取り出すべき値、`optional` はどちらでもよい値（取り出しても誤りに数えない）。`youngest: child_any` は「子ども」だけで年齢の無い発話（未就学〜中学のどれでも正解） |
-| `extraction_eval.py` | E1' の実行器。アプリと同じ LLM の呼び方（`build_llm`・ツール・`tool_choice=required`・システムプロンプト＋「現在のプラン」）の最初の1手の `plan_day` の引数を、そのまま（before）と、コードの照合 `plan_day.apply_args` のあと（after）で採点。gold に `values` がある項目は、before＝plan_day の引数 values、after＝apply_args（キーワード ∪ 照合した LLM）のあとの state.values の向きで採点し（`value_like`・`value_dislike`）、作り話は `values_no_evidence_*` に別に数える |
+| `extraction_eval.py` | E1' の実行器。アプリと同じ LLM の呼び方（`build_llm`・ツール・`tool_choice=required`・システムプロンプト＋「現在のプラン」）の最初の1手の `plan_day` の引数を、そのまま（before）と、コードの照合 `apply_args`（`backend/app/usecases/planning/apply/apply_args.py`）のあと（after）で採点。gold に `values` がある項目は、before＝plan_day の引数 values、after＝apply_args（キーワード ∪ 照合した LLM）のあとの state.values の向きで採点し（`value_like`・`value_dislike`）、作り話は `values_no_evidence_*` に別に数える |
 | `sim.py` | 規則の模擬利用者（18型）と、プランの形の指標 |
 | `grid.py` | 値のグリッド |
 | `e5_retention.py` | E5 |
 | `hypotheses.py` | 例年の期間の境目・地域内の距離・季節タグ無し／タクシーだけの感度の集計 |
-| `area_mention_eval.py`・`area_mention_set.jsonl` | 発話の地名 → 地域（`plan_day.area_mention`）の正解率。かな・混ぜ書き・誤記、駅、道の駅、登山口、見どころ、道路、出発地、並べた地名、地域にまたがる語・一般語・ふつうの言葉を含む |
+| `area_mention_eval.py`・`area_mention_set.jsonl` | 発話の地名 → 地域（`area_mention`。`backend/app/usecases/planning/read/area_mentions.py`）の正解率。かな・混ぜ書き・誤記、駅、道の駅、登山口、見どころ、道路、出発地、並べた地名、地域にまたがる語・一般語・ふつうの言葉を含む |
 | `value_coverage.py` | 体験価値の被覆率（§4） |
 | `value_answer_eval.py`・`value_keyword_eval.py`・`value_set_plan35.jsonl` | 体験価値の取り出し（保留中の問いの扱い → キーワード → 分類器の流れ、キーワードだけ）の評価 |
 | `sim_intake.py`・`writer_live.py` | 聞き取りの模擬利用者による比較（LLM なし）と、問いを選び言う LLM を実モデルで試す評価 |
