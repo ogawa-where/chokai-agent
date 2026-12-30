@@ -4,7 +4,7 @@ import re
 import unicodedata
 from datetime import datetime
 
-from app.schemas.plan import Effort, PlanAction
+from app.schemas.plan import Effort, PlanAction, PlanPayload, PlanState
 from app.usecases.i18n import t
 from app.usecases.pending_reply import clarification_payload, question, with_pending_card
 from app.usecases.planning.apply.condition_phrases import earlier_end, phrase_matches
@@ -176,6 +176,75 @@ def no_plan_change(text, today, data, lang):
     )
 
 
+def _edit_clarification(turn, shown, text: str) -> PlanPayload | None:
+    """プランができる前の直しの頼みに、「できてから直せます」を添えた聞き返しを組む。"""
+    payload = clarification_payload(shown, text, turn.lang, kind="choose")
+    ack = "You can change that once the plan is ready. " if turn.lang == "en" else "プランができてから直せます。"
+    body = payload.question.text.removeprefix(payload.question.lead)
+    payload.question.lead, payload.question.text = ack, ack + body
+    turn.payloads.append(payload)
+    return payload
+
+
+def _remember_remarks(state: PlanState, text: str) -> None:
+    """プランの前の雨・子ども向け・お昼の希望を条件として覚える。"""
+    rem = remarks(text)
+    if rem:
+        # プランの前の雨・子ども向け・お昼の希望は条件として覚え、組むときに使う
+        if "rain" in rem and "rain_concern" not in state.asked:
+            state.asked.append("rain_concern")
+        if (
+            "rain" in rem
+            and ("kids" in rem or "lunch" in rem)
+            and re.search(r"雨でも|雨なら|even in (?:the )?rain|if it rains", text, re.I)
+        ):
+            state.weather_mode = "rain"
+        if "lunch" in rem:
+            state.learned["lunch_children"] = True
+
+
+def _pending_ack(turn, text: str, end: int | None, auto: bool, unknown_time: bool, lunch: bool) -> str:
+    """読めた答え（帰る時刻・おまかせ・到着未定・お昼）の受け止めの文を組む。"""
+    ack = (
+        (
+            f"I'll aim to finish by {end // 60}:{end % 60:02d}. "
+            if turn.lang == "en"
+            else (f"{end // 60}時" + (f"{end % 60}分" if end % 60 else "") + "までに帰れるようにしますね。")
+        )
+        if end is not None
+        else ""
+    )
+    if auto:
+        ack = "I'll choose how to spend the day. " if turn.lang == "en" else "過ごし方はおまかせで進めますね。"
+    if unknown_time:
+        ack += (
+            "I'll leave the arrival time undecided for now. " if turn.lang == "en" else "到着時刻は未定で進めますね。"
+        )
+    if lunch:
+        ack += (
+            "Lunch suitable for children — got it. "
+            if turn.lang == "en"
+            else "お昼は持っていく、ですね。"
+            if "持" in text
+            else "お昼は不要ですね。"
+        )
+    return ack
+
+
+def _prepend_ack(payload: PlanPayload, ack: str, lang: str) -> None:
+    """受け止めの文を、問い（なければ注記）の先頭に付ける。"""
+    if ack and payload.question:
+        for stale in {t("intake.help.omakase", lang), t("intake.help.choose", lang)}:
+            payload.question.lead = payload.question.lead.replace(stale, "")
+            payload.question.text = payload.question.text.replace(stale, "", 1)
+    if ack:
+        if payload.question:
+            payload.question.text = ack + payload.question.text
+            payload.question.lead = ack + payload.question.lead
+        else:
+            payload.notes.insert(0, ack.strip())
+
+
 async def read_pending(turn, settings, replan: Replan):
     """問いの待ちへの自由な答えを読んで状態へ当て、組み直した（または問いを保った）応答を返す。読めなければ None。"""
     from app.catalog.activity_store import get_planning_data
@@ -201,14 +270,7 @@ async def read_pending(turn, settings, replan: Replan):
     edit = bool(re.search(r"戻して|ちがう|swap .*shorter|finish earlier", text, re.I))
     if not (readable or unknown_time or lunch):
         if edit:
-            payload = clarification_payload(shown, text, turn.lang, kind="choose")
-            ack = (
-                "You can change that once the plan is ready. " if turn.lang == "en" else "プランができてから直せます。"
-            )
-            body = payload.question.text.removeprefix(payload.question.lead)
-            payload.question.lead, payload.question.text = ack, ack + body
-            turn.payloads.append(payload)
-            return payload
+            return _edit_clarification(turn, shown, text)
         return None
     before = turn.current_state()
     state = before.model_copy(deep=True)
@@ -237,19 +299,7 @@ async def read_pending(turn, settings, replan: Replan):
         state.day.lunch_packed = turn.lang != "en"
         if turn.lang == "en":
             state.learned["lunch_children"] = True
-    rem = remarks(text)
-    if rem:
-        # プランの前の雨・子ども向け・お昼の希望は条件として覚え、組むときに使う
-        if "rain" in rem and "rain_concern" not in state.asked:
-            state.asked.append("rain_concern")
-        if (
-            "rain" in rem
-            and ("kids" in rem or "lunch" in rem)
-            and re.search(r"雨でも|雨なら|even in (?:the )?rain|if it rains", text, re.I)
-        ):
-            state.weather_mode = "rain"
-        if "lunch" in rem:
-            state.learned["lunch_children"] = True
+    _remember_remarks(state, text)
     turn.plan_state = state
     # current_state は渡した payload を優先するので、更新した state をそこへ載せる
     saved = turn.plan_payload
@@ -274,37 +324,6 @@ async def read_pending(turn, settings, replan: Replan):
     finally:
         turn.intake_reading = False
         turn.plan_payload = saved
-    ack = (
-        (
-            f"I'll aim to finish by {end // 60}:{end % 60:02d}. "
-            if turn.lang == "en"
-            else (f"{end // 60}時" + (f"{end % 60}分" if end % 60 else "") + "までに帰れるようにしますね。")
-        )
-        if end is not None
-        else ""
-    )
-    if auto:
-        ack = "I'll choose how to spend the day. " if turn.lang == "en" else "過ごし方はおまかせで進めますね。"
-    if unknown_time:
-        ack += (
-            "I'll leave the arrival time undecided for now. " if turn.lang == "en" else "到着時刻は未定で進めますね。"
-        )
-    if lunch:
-        ack += (
-            "Lunch suitable for children — got it. "
-            if turn.lang == "en"
-            else "お昼は持っていく、ですね。"
-            if "持" in text
-            else "お昼は不要ですね。"
-        )
-    if ack and payload.question:
-        for stale in {t("intake.help.omakase", turn.lang), t("intake.help.choose", turn.lang)}:
-            payload.question.lead = payload.question.lead.replace(stale, "")
-            payload.question.text = payload.question.text.replace(stale, "", 1)
-    if ack:
-        if payload.question:
-            payload.question.text = ack + payload.question.text
-            payload.question.lead = ack + payload.question.lead
-        else:
-            payload.notes.insert(0, ack.strip())
+    ack = _pending_ack(turn, text, end, auto, unknown_time, lunch)
+    _prepend_ack(payload, ack, turn.lang)
     return payload
