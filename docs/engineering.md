@@ -8,9 +8,7 @@
 
 商業化が進んでいない自然公園で、訪れる人と体験のミスマッチを減らせるかを検証する研究用の試作です。
 
-## 触ってみる
-
-公開 URL: https://mafu.cps.akita-pu.ac.jp/
+## 使い方の例
 
 - 登録は呼び名だけです。招待や合言葉は要りません（`backend/app/usecases/accounts.py` の `register`。合言葉が要るのは管理者の呼び名だけです）。
 - 日本語でも英語でも使えます。次のように打つと、足りない条件だけを聞き返してプランを組みます。
@@ -143,9 +141,9 @@ flowchart LR
 | `docs/` | 設計・評価・手順書 |
 | `deploy/`、`stt/`、`model-switcher/` | 公開の設定、音声認識、モデル切り替え |
 
-## 前作と経緯
+## 前作
 
-本リポジトリは、前作 [travel-ai-agent](https://github.com/ogawa-where/travel-ai-agent)（複数のサービス提供者の協力が要る旅程を組むエージェント）に続く試作です。前作は日本経営工学会 優秀学生賞と Hyper Net Akita 企業賞を受賞しています。これらは前作の成果で、本リポジトリの評価ではありません。
+本リポジトリは、前作 [travel-ai-agent](https://github.com/ogawa-where/travel-ai-agent)（複数のサービス提供者の協力が要る旅程を組むエージェント）に続く試作です。
 
 ## データの出典
 
