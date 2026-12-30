@@ -805,10 +805,8 @@ def skip_requested(text):
     return bool(re.fullmatch(r"(?:決めずに進め(?:る|てください)|skip(?: this)? for now)[。.!！]*", text.strip(), re.I))
 
 
-def question(state: PlanState, res: AssembleResult | None, ctx: PlanContext, lang: str = "ja") -> Question | None:
-    """まだ聞いていない条件を 1 つ選んで問いにする（聞いたキーは asked に残す）。"""
-    c = state.conditions
-    mountain = state.interests.get("mountain")
+def _party_options(state: PlanState, voi: bool, lang: str) -> list[tuple[PlanAction, str]]:
+    """同行者の問いの選択肢を組む（聞き取りの途中は、子ども・年配・車いすの札に差し替える）。"""
     # 子どもの同行は人数・年齢を確定しない
     party_options = []
     for size, label_key, adults_only in (
@@ -823,7 +821,6 @@ def question(state: PlanState, res: AssembleResult | None, ctx: PlanContext, lan
         if adults_only:
             items.append({"key": "youngest", "value": "none"})
         party_options.append((PlanAction(kind="set_conditions", items=items), t(f"question.party_{label_key}", lang)))
-    voi = state.intake and "voi" in state.asked
     if voi:
         party_options[3] = (party_options[3][0], t("voi.children", lang))
         for key in ("older", "wheelchair"):
@@ -832,6 +829,86 @@ def question(state: PlanState, res: AssembleResult | None, ctx: PlanContext, lan
                 {"key": "youngest", "value": "none"},
             ]
             party_options.append((PlanAction(kind="set_conditions", items=items), t("voi." + key, lang)))
+    return party_options
+
+
+def _top_interest_tags(res: AssembleResult | None, ctx: PlanContext) -> list[str]:
+    """計画の地域にある体験の関心タグを、多い順に 4 つ選ぶ。"""
+    counts = Counter(
+        tag
+        for a in ctx.data.activities.values()
+        if res is None or res.plan is None or ctx.data.site_of(a).area == res.plan.area
+        for tag in (a.primary_tag, a.secondary_tag)
+        if tag is not None
+    )
+    tags = sorted(counts, key=lambda tag: (-counts[tag], tag))[:4]
+    return tags
+
+
+def _key_question(state: PlanState, key: str, options: list[tuple[Any, str]], voi: bool, lang: str) -> Question:
+    """選んだ条件の問い（本文・選択肢・飛ばす札）を組む。"""
+    q = Question(
+        key=key,
+        text=t(f"question.{key}", lang),
+        options=[
+            QuestionOption(
+                label=label,
+                action=(
+                    value if isinstance(value, PlanAction) else PlanAction(kind="set_condition", key=key, value=value)
+                ),
+            )
+            for value, label in options
+        ],
+    )
+    from app.usecases.planning.write.intake_cards import fill_answers
+
+    fill_answers(q, lang)
+    if voi and key == "party":
+        q.text = t("voi.party", lang)
+        for option, name in zip(q.options[4:], ("older", "wheelchair")):
+            option.answer = t("voi.answer_" + name, lang)
+    if state.intake and key in ("effort", "interest"):
+        q.options.append(
+            QuestionOption(
+                label=t("intake.skip", lang),
+                answer=t("answer.skip", lang),
+                skip=True,
+                action=PlanAction(kind="skip_question", key=key),
+            )
+        )
+    if state.intake and key == "effort":
+        q.text = t("intake.effort", lang)
+    return q
+
+
+def _lunch_question(res: AssembleResult, ctx: PlanContext, lang: str) -> Question | None:
+    """昼食の場所が 2 か所以上あるとき、どのあたりで食べるかを聞く問いを組む。"""
+    row = next((x for x in build_slots(res, ctx, lang) if x.lunch), None)
+    options = row.lunch.options if row else []
+    if len({o.spot_name for o in options if o.spot_name}) >= 2:
+        return Question(
+            kind="lunch",
+            key="lunch",
+            text="Where would you like to have lunch?" if lang == "en" else "お昼はどのあたりがいいですか？",
+            options=[
+                QuestionOption(
+                    label=o.label + (f" ({o.spot_name})" if lang == "en" else f"（{o.spot_name}）")
+                    if o.spot_name
+                    else o.label,
+                    action=PlanAction(kind="set_condition", key="lunch_position", value=o.position),
+                )
+                for o in options
+            ],
+        )
+    return None
+
+
+def question(state: PlanState, res: AssembleResult | None, ctx: PlanContext, lang: str = "ja") -> Question | None:
+    """まだ聞いていない条件を 1 つ選んで問いにする（聞いたキーは asked に残す）。"""
+    c = state.conditions
+    mountain = state.interests.get("mountain")
+    voi = state.intake and "voi" in state.asked
+    party_options = _party_options(state, voi, lang)
     agentq = voi and "agentq" in state.asked
     if voi and not agentq and c.effort.status == "inferred" and c.effort.value == "easy":
         if has_weak_member(state):
@@ -871,14 +948,7 @@ def question(state: PlanState, res: AssembleResult | None, ctx: PlanContext, lan
             [(v, t(f"effort.{v}", lang)) for v in ("easy", "normal", "hard")],
         ),
     ]
-    counts = Counter(
-        tag
-        for a in ctx.data.activities.values()
-        if res is None or res.plan is None or ctx.data.site_of(a).area == res.plan.area
-        for tag in (a.primary_tag, a.secondary_tag)
-        if tag is not None
-    )
-    tags = sorted(counts, key=lambda tag: (-counts[tag], tag))[:4]
+    tags = _top_interest_tags(res, ctx)
     candidates.append(
         (
             "interest",
@@ -900,58 +970,9 @@ def question(state: PlanState, res: AssembleResult | None, ctx: PlanContext, lan
                     state.asked.append(f"skip:{key}:{reason}")
                     continue
             state.asked.append(key)
-            q = Question(
-                key=key,
-                text=t(f"question.{key}", lang),
-                options=[
-                    QuestionOption(
-                        label=label,
-                        action=(
-                            value
-                            if isinstance(value, PlanAction)
-                            else PlanAction(kind="set_condition", key=key, value=value)
-                        ),
-                    )
-                    for value, label in options
-                ],
-            )
-            from app.usecases.planning.write.intake_cards import fill_answers
-
-            fill_answers(q, lang)
-            if voi and key == "party":
-                q.text = t("voi.party", lang)
-                for option, name in zip(q.options[4:], ("older", "wheelchair")):
-                    option.answer = t("voi.answer_" + name, lang)
-            if state.intake and key in ("effort", "interest"):
-                q.options.append(
-                    QuestionOption(
-                        label=t("intake.skip", lang),
-                        answer=t("answer.skip", lang),
-                        skip=True,
-                        action=PlanAction(kind="skip_question", key=key),
-                    )
-                )
-            if state.intake and key == "effort":
-                q.text = t("intake.effort", lang)
-            return q
+            return _key_question(state, key, options, voi, lang)
     if not active(state) and res and res.plan and "lunch" not in state.asked:
-        row = next((x for x in build_slots(res, ctx, lang) if x.lunch), None)
-        options = row.lunch.options if row else []
-        if len({o.spot_name for o in options if o.spot_name}) >= 2:
-            return Question(
-                kind="lunch",
-                key="lunch",
-                text="Where would you like to have lunch?" if lang == "en" else "お昼はどのあたりがいいですか？",
-                options=[
-                    QuestionOption(
-                        label=o.label + (f" ({o.spot_name})" if lang == "en" else f"（{o.spot_name}）")
-                        if o.spot_name
-                        else o.label,
-                        action=PlanAction(kind="set_condition", key="lunch_position", value=o.position),
-                    )
-                    for o in options
-                ],
-            )
+        return _lunch_question(res, ctx, lang)
     return None
 
 
