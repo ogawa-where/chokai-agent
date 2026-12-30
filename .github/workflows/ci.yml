@@ -16,6 +16,8 @@ env:
   UV_VERSION: "0.12.1"
   # Makefile の RUFF_VERSION と同じ版にする
   RUFF_VERSION: "0.17.8"
+  # 型検査の版（手元の uvx basedpyright と同じ）
+  BASEDPYRIGHT_VERSION: "1.40.3"
 
 jobs:
   backend-lint:
@@ -46,7 +48,7 @@ jobs:
           uv pip check --python .venv/bin/python
       - name: basedpyright
         working-directory: backend
-        run: uvx basedpyright --pythonpath .venv/bin/python
+        run: uvx basedpyright@${{ env.BASEDPYRIGHT_VERSION }} --pythonpath .venv/bin/python
 
   backend-test:
     runs-on: ubuntu-latest
@@ -66,7 +68,6 @@ jobs:
           --health-retries 10
     env:
       # GPU・モデル・検索の索引（backend/.cache）は無い。-m slow（10 本）は pyproject の既定で外れる。
-      # 索引の構築（CPU で約 18 分）を起こす test_error_openapi の 1 本（/knowledge/section を叩く）は --deselect で外す
       CUDA_VISIBLE_DEVICES: ""
       EMBED_DEVICE: cpu
       HF_HUB_OFFLINE: "1"
@@ -90,11 +91,32 @@ jobs:
           uv pip check --python .venv/bin/python
       - name: pytest
         working-directory: backend
-        run: >-
-          .venv/bin/python -m pytest -q -p no:cacheprovider
-          --deselect tests/test_error_openapi.py::test_openapi_declares_exactly_what_the_routes_return
+        run: .venv/bin/python -m pytest -q -p no:cacheprovider
+      # backend の環境で動く（モデル・DB は使わない）
+      - name: pytest（eval・model-switcher）
+        run: backend/.venv/bin/python -m pytest -q -p no:cacheprovider eval/tests model-switcher
       - name: 知識データの検証
         run: backend/.venv/bin/python chokai_knowledge/tools/validate_data.py
+
+  # stt は自前の依存（faster-whisper・PyAV）。モデルは取得せず、テストは CPU で数秒
+  stt-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HF_HUB_OFFLINE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: 依存を入れる
+        working-directory: stt
+        run: |
+          uv venv .venv --python 3.12
+          uv pip install --python .venv/bin/python -r requirements.txt pytest==9.1.1 httpx==0.28.1
+      - name: pytest
+        working-directory: stt
+        run: .venv/bin/python -m pytest -q -p no:cacheprovider tests
 
   frontend:
     runs-on: ubuntu-latest
