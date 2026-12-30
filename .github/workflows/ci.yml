@@ -14,6 +14,8 @@ concurrency:
 
 env:
   UV_VERSION: "0.12.1"
+  # Makefile の RUFF_VERSION と同じ版にする
+  RUFF_VERSION: "0.17.8"
 
 jobs:
   backend-lint:
@@ -28,7 +30,12 @@ jobs:
           cache-dependency-glob: backend/uv.lock
       - name: ruff
         working-directory: backend
-        run: uvx ruff check app tests ../eval ../scripts
+        run: uvx ruff@${{ env.RUFF_VERSION }} check app tests ../eval ../scripts
+      - name: ruff format
+        working-directory: backend
+        run: >-
+          uvx ruff@${{ env.RUFF_VERSION }} format --config pyproject.toml --check
+          app tests ../eval ../scripts ../stt ../model-switcher ../chokai_knowledge/tools
       # 型検査は依存（torch など）の型を解決するため、テストと同じ CPU 版の環境を使う
       - name: 依存を入れる（CPU 版 torch）
         working-directory: backend
@@ -100,5 +107,6 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
+      - run: npm run fmt:check
       - run: npx vitest run
       - run: npx vite build
