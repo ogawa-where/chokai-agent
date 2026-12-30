@@ -2,8 +2,8 @@
 
 import pytest
 from chat_fakes import ScriptedChatModel, collect
-from edit8_support import NOW, base_plan
-from edit14_support import D, plans, reply_problems, requests, run_request
+from reply_fact_support import D, plans, reply_problems, requests, run_request
+from shown_plan_support import NOW, base_plan
 
 from app.core.settings import Settings
 from app.schemas.knowledge import SearchResult

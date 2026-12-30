@@ -3,8 +3,8 @@
 from datetime import date
 
 import pytest
-from edit8_support import NOW, base_plan
 from planning_fakes import fair, unknown
+from shown_plan_support import NOW, base_plan
 from test_day_without_month_and_cancel import _summer_state
 
 from app.catalog.activity_store import get_planning_data
@@ -220,7 +220,7 @@ def _dec20_plan():
 @pytest.mark.asyncio
 @pytest.mark.parametrize("text", ["いいね、温泉も入れて", "温泉も入れて"])
 async def test_adding_a_hot_spring_never_offers_to_replan_in_the_area_the_plan_is_already_in(text):
-    from edit8_support import chat_plan
+    from shown_plan_support import chat_plan
 
     shown = _dec20_plan()
     out = await chat_plan(text, shown, fair(shown.date, now=NOW))
@@ -303,7 +303,7 @@ def test_why_is_this_plan_like_this_still_gives_the_reasons_for_each_stop():
 @pytest.mark.asyncio
 @pytest.mark.parametrize("lang,text", [("ja", "出発地を遊佐駅にして")])
 async def test_a_change_that_keeps_the_same_stops_is_answered_with_the_change_note_only(lang, text):
-    from edit8_support import chat_plan, turn_of
+    from shown_plan_support import chat_plan, turn_of
 
     from app.core.settings import Settings
     from app.usecases.chat_turn import plan_narration
@@ -349,7 +349,7 @@ def test_follow_on_does_not_leave_a_capital_after_next(question, expected):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("lang,text", [("ja", "お昼はどこで食べるの？")])
 async def test_lunch_options_say_when_the_plan_has_no_lunch_slot(lang, text):
-    from edit8_support import chat_plan, turn_of
+    from shown_plan_support import chat_plan, turn_of
 
     from app.usecases.catalog_answers import lunch_answer
 
@@ -384,7 +384,7 @@ async def test_a_winter_closed_trailhead_as_the_origin_on_the_sheet_keeps_the_sh
     "text", ["今のプランを見せて", "プランを教えて", "プランを教えてください", "今のプランを見せてください"]
 )
 def test_show_me_the_plan_is_answered_from_the_shown_plan(text):
-    from edit8_support import turn_of
+    from shown_plan_support import turn_of
 
     from app.usecases.consultation_answers import shown_plan_answer
 
@@ -398,7 +398,7 @@ def test_show_me_the_plan_is_answered_from_the_shown_plan(text):
     "text", ["プランを変えて", "プランを教えて、なぜ丸池様？", "このプランの料金を教えて", "お昼を教えて"]
 )
 def test_other_requests_about_the_plan_are_not_taken_as_show_me_the_plan(text):
-    from edit8_support import turn_of
+    from shown_plan_support import turn_of
 
     from app.usecases.consultation_answers import shown_plan_answer
 

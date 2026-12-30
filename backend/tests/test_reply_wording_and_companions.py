@@ -2,8 +2,8 @@
 
 import pytest
 from chat_fakes import ScriptedChatModel, collect
-from edit8_support import NOW, base_plan, chat_plan, turn_of
 from planning_fakes import fair
+from shown_plan_support import NOW, base_plan, chat_plan, turn_of
 from test_date_question_and_buttons import route_after
 
 from app.catalog.activity_store import get_planning_data

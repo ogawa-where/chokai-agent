@@ -1,7 +1,7 @@
 """返答・答え・カードの食い違いの回帰"""
 
 import pytest
-from edit8_support import base_plan, turn_of
+from shown_plan_support import base_plan, turn_of
 
 from app.usecases.planning.read.edit_request import ops_from_text
 
@@ -40,8 +40,8 @@ def test_putting_lunch_back_reads_as_a_lunch_request_in_both_languages(text, lan
     ],
 )
 async def test_an_acknowledgement_of_a_shown_plan_gets_a_fixed_reply_that_does_not_retell_the_plan(text, lang):
-    from edit5_support import shown_plan
-    from test_edit7 import reply_of, route
+    from plan_edit_support import shown_plan
+    from test_plan_edit_misreads_and_lunch_place import reply_of, route
 
     from tests.chat_fakes import ScriptedChatModel
 
@@ -60,8 +60,8 @@ async def test_an_acknowledgement_of_a_shown_plan_gets_a_fixed_reply_that_does_n
     "text,lang", [("いいですね、でも温泉は外して", "ja"), ("Thanks, but skip the hot spring", "en")]
 )
 async def test_an_acknowledgement_that_carries_a_request_is_not_an_acknowledgement(text, lang):
-    from edit5_support import shown_plan
-    from test_edit7 import plan_of, route
+    from plan_edit_support import shown_plan
+    from test_plan_edit_misreads_and_lunch_place import plan_of, route
 
     from app.usecases.small_talk import small_talk_kind
 
@@ -77,7 +77,7 @@ async def test_an_acknowledgement_that_carries_a_request_is_not_an_acknowledgeme
 
 @pytest.mark.parametrize("lang", ["ja", "en"])
 def test_a_rain_rebuild_that_changes_the_plan_says_what_was_replaced(lang):
-    from edit5_support import NOW, shown_plan
+    from plan_edit_support import NOW, shown_plan
 
     from app.catalog.activity_store import get_planning_data
     from app.usecases.planning.run.engine import rebuild_for_direction
@@ -159,7 +159,7 @@ def test_a_main_reason_clause_is_a_complete_phrase_in_ja(field):
 
 
 def test_an_english_wish_cut_at_the_evidence_limit_is_not_quoted_in_the_reason():
-    from edit5_support import DAY
+    from plan_edit_support import DAY
     from planning_fakes import state
 
     from app.usecases.planning.read.matching import note_said
@@ -190,7 +190,7 @@ def test_an_english_wish_cut_at_the_evidence_limit_is_not_quoted_in_the_reason()
     ],
 )
 def test_a_question_about_the_plan_itself_gets_no_knowledge_card(question, lang, cards):
-    from edit5_support import shown_plan, turn_for
+    from plan_edit_support import shown_plan, turn_for
 
     from app.usecases.answer_cards import turn_cards
 

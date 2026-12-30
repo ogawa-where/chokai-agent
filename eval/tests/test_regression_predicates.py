@@ -74,7 +74,7 @@ def test_action_without_reply_stays_empty(reply):
 
 def test_regression_cases():
     cases = load_cases()
-    selected = [c for c in cases if "plan59" in c.get("tags", [])]
+    selected = [c for c in cases if "keep_experiences" in c.get("tags", [])]
     assert {c["id"] for c in selected} == {
         "L2-JA-ROUTE-059",
         "L2-EN-ROUTE-059",

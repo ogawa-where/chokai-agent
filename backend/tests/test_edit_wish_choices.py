@@ -1,7 +1,7 @@
 """種類の語（神社・海）は語に当たる体験だけを入れ、候補が複数ある語（カヌー・馬・farm）は聞き返す"""
 
 import pytest
-from edit5_support import D, acts, run
+from plan_edit_support import D, acts, run
 
 from app.usecases.planning.core.turn_args import EditSpec
 
@@ -101,7 +101,7 @@ def test_word_with_no_match_is_still_said():
 @pytest.mark.parametrize("word", ["酒", "島", "町", "社"])
 def test_one_character_words_do_not_match_place_names_or_stray_characters(word):
     """1字の語は、種類（subcategory）に入っているときだけ候補にする。酒田・矢島・遊佐町のような地名や名前の一部では当てない。"""
-    from edit5_support import shown_plan, turn_for
+    from plan_edit_support import shown_plan, turn_for
 
     from app.usecases.planning.read.edit_parse import wish_choices
     from app.usecases.planning.read.edit_request import edit_context
@@ -114,7 +114,7 @@ def test_one_character_words_do_not_match_place_names_or_stray_characters(word):
 @pytest.mark.parametrize("word", ["sing", "king", "spr", "a", "s", "ing"])
 def test_english_endings_s_and_ing_do_not_match_other_words(word):
     """語尾の s・ing は、その語そのものの変化形にだけ当てる（sing・king・spring の語の一部には当てない）。"""
-    from edit5_support import shown_plan, turn_for
+    from plan_edit_support import shown_plan, turn_for
 
     from app.usecases.planning.read.edit_parse import wish_choices
     from app.usecases.planning.read.edit_request import edit_context
@@ -140,7 +140,7 @@ def test_a_bare_yes_to_which_one_does_not_pick_the_first_candidate(answer):
 @pytest.mark.parametrize("text,lang", [("馬を入れて", "ja"), ("カヌーを入れて", "ja"), ("add a farm", "en")])
 def test_the_option_of_a_wish_question_adds_that_experience(text, lang):
     """ボタンを押したときの edit action（EditSpec）が、その体験を入れるか、入らない理由を言う（黙って別のものを入れない）。"""
-    from edit5_support import NOW, shown_plan
+    from plan_edit_support import NOW, shown_plan
 
     from app.catalog.activity_store import get_planning_data
     from app.usecases.planning.run.plan_edit import run_edit
@@ -169,7 +169,7 @@ def test_the_option_of_a_wish_question_adds_that_experience(text, lang):
 )
 def test_typing_a_candidate_name_picks_that_candidate(answer, target):
     """聞き返しのあと、候補の名前だけを打ったら、その候補を入れる選択として読む。"""
-    from edit5_support import shown_plan, turn_for
+    from plan_edit_support import shown_plan, turn_for
 
     from app.usecases.edit_request import edit_requested
     from app.usecases.planning.read.edit_parse import edit_answer
@@ -194,7 +194,7 @@ def test_typing_a_candidate_name_picks_that_candidate(answer, target):
 )
 def test_something_else_after_the_question_is_not_taken_as_an_answer(text):
     """候補名に当たらない発話・候補の名前を挙げた問いは、聞き返しの答えにしない（聞き返しを引きずらない）。"""
-    from edit5_support import shown_plan
+    from plan_edit_support import shown_plan
 
     from app.usecases.planning.read.edit_parse import edit_answer
 
@@ -213,7 +213,7 @@ async def test_the_intent_judge_does_not_turn_a_candidate_answer_into_a_question
     """聞き返しへの候補名の答えを、LLM の意図判定が「質問」に変えない。"""
     from types import SimpleNamespace
 
-    from edit5_support import shown_plan, turn_for
+    from plan_edit_support import shown_plan, turn_for
 
     from app.usecases import intent_router
     from app.usecases.chat_turn.intent import judge_intent
@@ -244,7 +244,7 @@ async def test_the_intent_judge_does_not_turn_a_candidate_answer_into_a_question
 )
 def test_the_edit_tool_runs_the_named_candidate_even_if_the_llm_wrote_another_operation(text, lang, answer, target):
     """edit_plan の強制呼び出しで LLM が別の操作を書いても、聞き返しへの候補名の答えはその候補を入れる操作にする。"""
-    from edit5_support import shown_plan, turn_for
+    from plan_edit_support import shown_plan, turn_for
 
     from app.usecases.plan_edit_tool import answered_candidate_ops
 

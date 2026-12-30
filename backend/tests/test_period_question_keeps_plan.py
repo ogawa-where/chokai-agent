@@ -3,9 +3,9 @@
 from datetime import date, datetime
 
 import pytest
-from edit8_support import JST, NOW, base_plan, chat_plan, turn_of
 from planning_fakes import fair
-from test_edit7 import plan_of, reply_of
+from shown_plan_support import JST, NOW, base_plan, chat_plan, turn_of
+from test_plan_edit_misreads_and_lunch_place import plan_of, reply_of
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import Dismissed, PlanAction, PlanPayload
@@ -180,7 +180,7 @@ def test_a_bare_put_it_back_is_undo_unless_a_removed_stop_could_also_be_meant(te
 
 
 async def _route(text, shown, weather, lang="ja"):
-    from test_edit7 import route
+    from test_plan_edit_misreads_and_lunch_place import route
 
     return await route(text, lang, shown, weather)
 
@@ -349,8 +349,8 @@ def test_a_reaction_alone_is_left_as_it_is(text):
     [("楽しそう、お昼は軽くして", "ja"), ("いいですね、出発を10時にして", "ja"), ("Sounds fun, skip lunch", "en")],
 )
 async def test_a_request_after_a_reaction_is_not_answered_as_small_talk(text, lang):
-    from edit5_support import shown_plan
-    from test_edit7 import route
+    from plan_edit_support import shown_plan
+    from test_plan_edit_misreads_and_lunch_place import route
 
     from tests.chat_fakes import ScriptedChatModel
 

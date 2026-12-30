@@ -1,7 +1,7 @@
 """「外して」以外の言い方で外す依頼と、外した体験を「戻して」で戻す依頼"""
 
 import pytest
-from edit5_support import acts, run, shown_plan, turn_for
+from plan_edit_support import acts, run, shown_plan, turn_for
 
 from app.usecases.edit_request import edit_requested
 from app.usecases.planning.read.edit_parse import is_edit_request

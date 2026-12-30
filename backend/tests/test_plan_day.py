@@ -864,7 +864,7 @@ def test_final_review_need_time_notes_order(data, monkeypatch, lang, hint, warni
         ("Is the trail wheelchair accessible?", {"wheelchair": True}),
     ],
 )
-def test_round1_safety_word_parity(data, text, expected):
+def test_safety_word_parity(data, text, expected):
     """安全条件は空の LLM 引数でも語から決める。"""
     from app.usecases.planning.read.condition_mentions import safety_mentions
 
@@ -884,14 +884,14 @@ def test_round1_safety_word_parity(data, text, expected):
         ("日曜も晴れる？", False),
     ],
 )
-def test_round1_additional_day(text, expected):
+def test_additional_day(text, expected):
     """曜日・週も追加の合図にし、質問は優先する。"""
     from app.usecases.planning.read.request_kind import wants_another_plan
 
     assert wants_another_plan(text, date_changed=True) is expected
 
 
-def test_round1_fact_question_keeps_shown_payload(data):
+def test_fact_question_keeps_shown_payload(data):
     """変更のない事実質問は plan イベント用の payload を積まない。"""
     st = state(DAY)
     shown = plan(st, NOW, fair(DAY), data=data)
@@ -912,7 +912,7 @@ def test_round1_fact_question_keeps_shown_payload(data):
         ("the dog is coming with us but will stay home", "pets", True),
     ],
 )
-def test_round2_safety_after(data, text, key, value):
+def test_safety_after(data, text, key, value):
     out = apply_args(args(), state(DAY, **{key: True}), text, TODAY, data)
     assert getattr(out.state.conditions, key).value is value
 
@@ -935,7 +935,7 @@ EN_DAY_TRIP = "This assistant plans a single day trip. I'll plan one day and lea
         ("明後日に一泊で", "ja", JA_DAY_TRIP, 2),
     ],
 )
-def test_round2_day_trip_hint(data, text, lang, hint, offset):
+def test_day_trip_hint(data, text, lang, hint, offset):
     from datetime import timedelta
 
     out = apply_args(args(), state(None), text, TODAY, data, lang=lang)
@@ -951,7 +951,7 @@ def test_round2_day_trip_hint(data, text, lang, hint, offset):
             assert len(payload.notes) >= 2
 
 
-def test_round2_hint_does_not_restart_time_question(data):
+def test_hint_does_not_restart_time_question(data):
     shown = plan(state(TODAY), NOW, fair(TODAY), data=data, lang="en")
     turn = PlanTurn(
         plan_state=shown.plan_state,

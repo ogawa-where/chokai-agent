@@ -80,7 +80,7 @@ def two_named():
 
 
 @pytest.mark.asyncio
-async def test_edit005_replace_onsen_with_waterfall(onsen_only):
+async def test_replace_onsen_with_waterfall(onsen_only):
     shown, wx = onsen_only
     text = "温泉の代わりに滝や湧き水を見たいです。替えてください"
     t = PlanTurn(plan_payload=shown, user_text=text, now=NOW, weather=wx)
@@ -93,7 +93,7 @@ async def test_edit005_replace_onsen_with_waterfall(onsen_only):
 
 
 @pytest.mark.asyncio
-async def test_edit013_onsen_last_already_in_afternoon(two_named):
+async def test_onsen_last_already_in_afternoon(two_named):
     shown, wx = two_named
     p, reply = await _say(shown, wx, "温泉は最後にして、午後に入れるようにしてね")
     assert not LOG.search(reply) and GENERIC not in reply
@@ -102,7 +102,7 @@ async def test_edit013_onsen_last_already_in_afternoon(two_named):
 
 
 @pytest.mark.asyncio
-async def test_edit013_onsen_moves_to_last_afternoon():
+async def test_onsen_moves_to_last_afternoon():
     st = state(CASE_DAY, party_size=2, start_time=540, end_time=990, has_car=True)
     _origin(st, "ORG-0018")
     st.chosen_values = ["view"]
@@ -150,7 +150,7 @@ def test_change_log_never_reaches_the_reply(two_named):
 
 
 @pytest.mark.asyncio
-async def test_edit002_named_add_names_target_and_offers_swap_to_it(onsen_only):
+async def test_named_add_names_target_and_offers_swap_to_it(onsen_only):
     shown, wx = onsen_only
     p, reply = await _say(shown, wx, "丸池様も入れてください")
     assert reply.startswith("今の時間（13:00〜") and "丸池様は入りません" in reply
@@ -168,7 +168,7 @@ async def test_edit002_named_add_names_target_and_offers_swap_to_it(onsen_only):
 
 
 @pytest.mark.asyncio
-async def test_edit009_relax_removes_one_keeps_lunch_and_slow(two_named):
+async def test_relax_removes_one_keeps_lunch_and_slow(two_named):
     shown, wx = two_named
     p, reply = await _say(shown, wx, "ちょっと詰まっているので、もう少しゆったりにしたいです")
     assert len(activities(p)) == 1 and "ACT-0901" in activities(p)
@@ -235,7 +235,7 @@ def test_lunch_request_needs_a_request_verb(text, expected):
 
 
 @pytest.mark.asyncio
-async def test_en_edit008_pick_lunch_is_set_lunch_and_repeat_differs():
+async def test_en_pick_lunch_is_set_lunch_and_repeat_differs():
     from app.usecases.planning.run.plan_readers import normal_plan_readers
 
     day = date(2026, 10, 28)
@@ -259,7 +259,7 @@ async def test_en_edit008_pick_lunch_is_set_lunch_and_repeat_differs():
 
 
 @pytest.mark.asyncio
-async def test_en_edit008_chat_turn_routes_pick_lunch_to_code_reply():
+async def test_en_chat_turn_routes_pick_lunch_to_code_reply():
     from app.schemas.knowledge import GrepResult, SearchResult
     from tests.chat_fakes import ScriptedChatModel, collect, only
     from tests.test_tools import FakeStore, hit
@@ -312,7 +312,7 @@ def yuza_morning():
 
 
 @pytest.mark.asyncio
-async def test_edit010_sea_stop_is_added_when_it_fits(yuza_morning):
+async def test_sea_stop_is_added_when_it_fits(yuza_morning):
     shown, wx = yuza_morning
     p, reply = await _say(shown, wx, "せっかくだから海の近くも寄りたいな")
     added = set(activities(p)) - set(activities(shown))
@@ -323,7 +323,7 @@ async def test_edit010_sea_stop_is_added_when_it_fits(yuza_morning):
 
 
 @pytest.mark.asyncio
-async def test_edit010_sea_stop_that_does_not_fit_gives_verified_option():
+async def test_sea_stop_that_does_not_fit_gives_verified_option():
     st = state(CASE_DAY, party_size=2, start_time=540, end_time=990, has_car=True)
     _origin(st, "ORG-0011")
     st.chosen_values = ["local", "view"]

@@ -4,8 +4,8 @@ import re
 import unicodedata
 from datetime import date, datetime
 
-from edit8_support import base_plan
 from planning_fakes import fair, state
+from shown_plan_support import base_plan
 
 from app.catalog.activity_store import get_planning_data
 from app.usecases.planning.core.dates import JST

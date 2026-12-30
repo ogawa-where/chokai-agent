@@ -4,8 +4,8 @@ from datetime import date
 
 import pytest
 from chat_fakes import ScriptedChatModel, collect
-from edit8_support import NOW, base_plan, turn_of
 from planning_fakes import fair, state
+from shown_plan_support import NOW, base_plan, turn_of
 
 from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings

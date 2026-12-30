@@ -3,7 +3,7 @@
 from datetime import date
 
 import pytest
-from edit5_support import acts, run, shown_plan
+from plan_edit_support import acts, run, shown_plan
 
 from app.usecases.planning.run import plan_edit
 

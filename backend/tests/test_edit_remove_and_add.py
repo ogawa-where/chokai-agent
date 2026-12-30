@@ -1,7 +1,7 @@
 """外して入れる依頼（読点なし）と、入れたいものが入らないときに頼んでいないものを足さない。"""
 
 import pytest
-from edit5_support import acts, run, shown_plan
+from plan_edit_support import acts, run, shown_plan
 
 
 @pytest.mark.parametrize(
@@ -72,7 +72,7 @@ def test_removing_again_after_putting_back_says_what_was_done(lang, remove, back
 )
 def test_the_chat_text_of_a_repeated_removal_is_the_real_reply(lang, remove, back):
     """会話に出す文も、前と同じ文だからと「プランを更新しました」に変えない（行程が変わったので）。"""
-    from edit5_support import turn_for
+    from plan_edit_support import turn_for
 
     from app.usecases.chat_turn.plan_narration import raw_chat_plan_text
 

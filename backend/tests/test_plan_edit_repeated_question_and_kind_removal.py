@@ -1,7 +1,7 @@
 """プランの編集の粗の回帰：同じ聞き返しの繰り返し・入らない理由のあとの代わりの案・種類の語で外す"""
 
 import pytest
-from edit5_support import D, acts, run, turn_for
+from plan_edit_support import D, acts, run, turn_for
 
 
 @pytest.mark.parametrize("text,lang", [("馬を入れて", "ja"), ("温泉を外して馬を入れて", "ja")])
@@ -25,7 +25,7 @@ def test_the_same_question_twice_lists_the_candidates_again(text, lang):
 )
 def test_a_wish_that_cannot_be_added_offers_what_can_be_added_today(text, lang, blocked):
     """入らない理由を言ったあと、同じ種類・タグで今日入れられるものを案として出す（プランには足さない）。"""
-    from edit5_support import NOW, shown_plan
+    from plan_edit_support import NOW, shown_plan
 
     from app.usecases.planning.core.gates import evaluate
     from app.usecases.planning.core.plan_context import PlanContext
@@ -70,7 +70,7 @@ def test_no_offer_when_nothing_of_the_kind_can_be_added(text, lang):
 )
 def test_removing_by_a_kind_word_needs_an_experience_that_matches_the_word(text, lang, word):
     """種類の語で外すときも、入れる側と同じに語が名前か subcategory に当たる体験だけ。水のタグだけの丸池様（池）は外さない。"""
-    from edit5_support import shown_plan
+    from plan_edit_support import shown_plan
 
     shown, weather = shown_plan(lang)
     assert "ACT-0214" in acts(shown)
@@ -91,7 +91,7 @@ def test_removing_by_a_kind_word_needs_an_experience_that_matches_the_word(text,
     ],
 )
 def test_removing_by_a_kind_word_still_removes_what_matches(text, lang, gone):
-    from edit5_support import shown_plan
+    from plan_edit_support import shown_plan
 
     shown, weather = shown_plan(lang)
     _, result, _ = run(text, lang, shown, weather)
@@ -103,7 +103,7 @@ def test_removing_by_a_kind_word_still_removes_what_matches(text, lang, gone):
 )
 def test_a_single_wish_that_cannot_be_added_says_why_and_offers_what_can(text, lang, removal):
     """入れたい体験が1つに決まるが季節外のとき、「この直しが入りません」ではなく入らない理由を言い、空きがあれば同じ種類の入れられるものを案に出す。"""
-    from edit5_support import shown_plan
+    from plan_edit_support import shown_plan
 
     shown, weather = shown_plan(lang)
     name = D.activities["ACT-0302"].name(lang)

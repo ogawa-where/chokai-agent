@@ -3,8 +3,8 @@
 from datetime import date, datetime
 
 import pytest
-from edit8_support import JST, NOW, base_plan, chat_plan, turn_of
 from planning_fakes import fair, unknown
+from shown_plan_support import JST, NOW, base_plan, chat_plan, turn_of
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanAction, PlanState

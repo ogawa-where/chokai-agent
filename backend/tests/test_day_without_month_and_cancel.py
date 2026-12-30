@@ -3,8 +3,8 @@
 from datetime import date, datetime
 
 import pytest
-from edit8_support import JST, NOW, base_plan, chat_plan, turn_of
 from planning_fakes import fair, state, unknown
+from shown_plan_support import JST, NOW, base_plan, chat_plan, turn_of
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import Dismissed, PlanAction, PlanPayload
@@ -372,7 +372,7 @@ async def _route_text(text, lang="ja"):
     shown, weather = base_plan(lang)
     events, _ = await route_after(shown, weather, text, "プランです。")
     assert events is not None, text
-    from test_edit7 import plan_of, reply_of
+    from test_plan_edit_misreads_and_lunch_place import plan_of, reply_of
 
     return reply_of(events), plan_of(events), shown
 

@@ -1,11 +1,11 @@
 """プランの直しの不具合：確認への返事・足したものの言い方・昼食・変更なしの返答・頼んでいない変更・聞き返し"""
 
 import pytest
-from edit5_support import acts, shown_plan
-from edit8_support import NOW as NOW_E8
-from edit8_support import D as D_E8
-from edit8_support import base_plan
-from test_edit7 import plan_of, reply_of, route
+from plan_edit_support import acts, shown_plan
+from shown_plan_support import NOW as NOW_E8
+from shown_plan_support import D as D_E8
+from shown_plan_support import base_plan
+from test_plan_edit_misreads_and_lunch_place import plan_of, reply_of, route
 
 from app.core.settings import Settings
 from app.usecases.chat_turn.context import TurnContext
@@ -20,7 +20,7 @@ async def second_turn(first, text, lang="ja", prev=None):
     from app.schemas.plan import PlanPayload
 
     payload = PlanPayload.model_validate(asked)
-    from edit5_support import turn_for
+    from plan_edit_support import turn_for
 
     turn = turn_for(payload, weather, text, lang)
     turn.prev_assistant = reply_of(events) if prev is None else prev
@@ -63,7 +63,7 @@ async def test_declining_a_confirmation_changes_nothing_and_says_so(text, lang):
 
 @pytest.mark.asyncio
 async def test_declining_a_date_confirmation_asks_for_the_date_instead_of_saying_the_plan_stays():
-    from edit5_support import turn_for
+    from plan_edit_support import turn_for
 
     from app.schemas.plan import PlanAction, PlanPayload, Question, QuestionOption
 
@@ -122,7 +122,7 @@ async def test_a_reply_that_takes_down_a_pending_question_still_sends_the_plan()
 @pytest.mark.asyncio
 @pytest.mark.parametrize("text", ["もう少し詰め込みたい", "もっと詰め込みたい", "詰め込みたい"])
 async def test_pack_more_reply_and_plan_agree(text):
-    from edit8_support import D, chat_plan
+    from shown_plan_support import D, chat_plan
 
     shown, weather = base_plan()
     result = await chat_plan(text, shown, weather)
@@ -139,7 +139,7 @@ async def test_pack_more_reply_and_plan_agree(text):
 
 @pytest.mark.parametrize("text", ["別のものにして", "入れ替えたいんだけど"])
 def test_swap_something_offers_up_to_three_replacements(text):
-    from edit8_support import D, turn_of
+    from shown_plan_support import D, turn_of
 
     from app.usecases.planning.core.turn_args import EditSpec
     from app.usecases.planning.run.edit_asks import unaimed_reply
@@ -172,7 +172,7 @@ async def test_a_reorder_request_that_cannot_be_read_asks_what_to_change(text, l
 @pytest.mark.asyncio
 @pytest.mark.parametrize("text", ["お昼はお弁当にする", "お昼はそばがいい", "お昼はラーメンがいい"])
 async def test_a_lunch_request_is_not_read_as_a_taste_preference(text):
-    from edit5_support import turn_for
+    from plan_edit_support import turn_for
 
     from app.core.settings import Settings
     from app.usecases.chat_turn.context import TurnContext
@@ -212,7 +212,7 @@ async def test_a_lunch_request_is_not_read_as_a_taste_preference(text):
     ],
 )
 def test_removing_a_kind_that_is_not_in_the_plan_changes_nothing(text, lang, word):
-    from edit8_support import turn_of
+    from shown_plan_support import turn_of
 
     from app.usecases.planning.read.edit_request import ops_from_text
     from app.usecases.planning.run.plan_edit import run_plan_edit
@@ -228,7 +228,7 @@ def test_removing_a_kind_that_is_not_in_the_plan_changes_nothing(text, lang, wor
 
 def test_adding_a_waterfall_is_read_as_before():
     """入れる側は変えない（外す側だけ種類の語を足した）"""
-    from edit8_support import turn_of
+    from shown_plan_support import turn_of
 
     from app.usecases.planning.read.edit_request import ops_from_text
 
@@ -248,7 +248,7 @@ async def test_asking_whether_to_remove_a_kind_that_is_not_in_the_plan_says_it_i
 @pytest.mark.asyncio
 @pytest.mark.parametrize("text", ["子ども向けにして", "子供向けのプランにして", "キッズ向けにしたい"])
 async def test_child_friendly_request_does_not_invent_a_grade(text):
-    from edit8_support import chat_plan
+    from shown_plan_support import chat_plan
 
     shown, weather = base_plan()
     result = await chat_plan(text, shown, weather)
@@ -285,7 +285,7 @@ async def test_a_budget_wish_changes_nothing_and_asks_what_to_change(text):
 @pytest.mark.parametrize("text", ["温泉を別のにして", "Replace the hot spring with another one"])
 def test_another_of_a_kind_stays_in_that_kind(text):
     """「温泉を別のにして」は、温泉でない体験（学習館）に替えない。同じ種類で今日入るものが無ければ、替えずにそう言う。"""
-    from edit8_support import D, turn_of
+    from shown_plan_support import D, turn_of
 
     from app.usecases.planning.read.edit_request import ops_from_text
     from app.usecases.planning.run.plan_edit import run_plan_edit
@@ -305,7 +305,7 @@ async def test_the_remove_button_only_removes_like_the_sentence_does(monkeypatch
     """「外す」ボタン（確認・外す案）は、外したあとの空き時間に、頼んでいない体験を足さない（文での「外して」と同じ結果）。"""
     from types import SimpleNamespace
 
-    from edit8_support import turn_of
+    from shown_plan_support import turn_of
 
     import app.clients.jma_client as jma
     from app.schemas.plan import PlanAction
@@ -338,7 +338,7 @@ async def test_the_remove_button_only_removes_like_the_sentence_does(monkeypatch
 @pytest.mark.parametrize("text", ["子ども向けにして", "Make it kid friendly"])
 async def test_a_youngest_the_model_guessed_from_child_friendly_is_dropped(text):
     """LLM が「子ども向け」から youngest（小学1〜3年生）を渡しても、同行者の学年にしない。"""
-    from edit8_support import turn_of
+    from shown_plan_support import turn_of
 
     from app.usecases.planning.core.turn_args import PlanDayArgs
     from app.usecases.planning.run.run_plan_day import run_plan_day
@@ -366,7 +366,7 @@ async def test_a_youngest_the_model_guessed_from_child_friendly_is_dropped(text)
     ],
 )
 def test_english_bento_is_a_packed_lunch(text):
-    from edit8_support import turn_of
+    from shown_plan_support import turn_of
 
     from app.usecases.planning.read.edit_request import ops_from_text
 
@@ -377,7 +377,7 @@ def test_english_bento_is_a_packed_lunch(text):
 
 def test_adding_a_waterfall_after_removing_the_hot_spring_is_read_as_before():
     """外す側だけ種類の語（滝）を足す。入れる側の読みは変えない（外して入れる文で、入れる側に滝の候補の問いを出さない）"""
-    from edit5_support import run
+    from plan_edit_support import run
 
     _, result, _ = run("温泉を外して滝を入れて", "ja")
     assert result.question is None or all("滝" not in o.label for o in result.question.options)
@@ -386,7 +386,7 @@ def test_adding_a_waterfall_after_removing_the_hot_spring_is_read_as_before():
 @pytest.mark.asyncio
 async def test_asking_twice_with_an_offer_keeps_saying_the_offer():
     """案（ボタン）を添えた聞き返しを同じ頼みで繰り返しても、案を言う文のまま（「行程はこのままです」に言い換えて、ボタンの説明を消さない）。"""
-    from edit8_support import chat_plan, turn_of
+    from shown_plan_support import chat_plan, turn_of
 
     from app.usecases.chat_turn.plan_narration import chat_plan_text
 
@@ -430,7 +430,7 @@ async def test_a_reply_without_a_plan_still_hands_over_the_edit_record(text, kin
 async def test_yes_to_a_date_confirmation_picks_that_date(text):
     from datetime import date as Date
 
-    from edit5_support import turn_for
+    from plan_edit_support import turn_for
 
     from app.schemas.plan import PlanAction, PlanPayload, Question, QuestionOption
 
@@ -507,7 +507,7 @@ async def test_an_unchanged_reply_does_not_attach_a_proposal_card_to_the_history
 
 @pytest.mark.parametrize("lang", ["ja", "en"])
 def test_the_thought_for_a_button_edit_does_not_quote_a_wish(lang):
-    from edit8_support import D, turn_of
+    from shown_plan_support import D, turn_of
 
     from app.schemas.plan import PlanTraceRow
     from app.usecases.planning.read.edit_request import ops_from_text
