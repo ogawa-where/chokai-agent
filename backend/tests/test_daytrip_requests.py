@@ -133,7 +133,7 @@ async def test_scope_guard_replaces_saved_answer(lang, text):
 @pytest.mark.parametrize(
     "text,lang", [("明日、宿泊、一人、自然観察", "ja"), ("Tomorrow, overnight, alone, nature observation.", "en")]
 )
-async def test_conversation532_overnight_uses_existing_hint(text, lang):
+async def test_overnight_uses_existing_hint(text, lang):
     from app.usecases.i18n import t as tr
     from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
     from app.usecases.planning.run.run_plan_day import run_plan_day

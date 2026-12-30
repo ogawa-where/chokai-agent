@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 from chat_fakes import ScriptedChatModel, collect
-from edit8_support import NOW, base_plan, turn_of
 from planning_fakes import fair
+from shown_plan_support import NOW, base_plan, turn_of
 
 from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
@@ -650,11 +650,11 @@ def test_an_outdoor_wish_is_read_by_the_rain_mode_reading():
     assert reader.claimed("外歩きたい")
 
 
-# 返事の帰着・出発・見出しが返すプランと合う（edit14_support の広げた検査が実際に拾う）
+# 返事の帰着・出発・見出しが返すプランと合う（reply_fact_support の広げた検査が実際に拾う）
 
 
 def test_the_widened_reply_check_catches_a_stale_return_time():
-    from edit14_support import leg_problems
+    from reply_fact_support import leg_problems
 
     shown, _ = base_plan("ja")
     note = f"丸池様を外しました。帰着は{shown.return_leg.time}です。"
@@ -752,7 +752,7 @@ def test_a_roadside_station_said_in_the_other_order_is_the_same_place(text):
 @pytest.mark.asyncio
 async def test_the_rain_version_reason_says_snow_on_a_snowy_day():
     """雨の日版は雪の日にも使う。雪の予報の日に「雨の日は屋根のある体験に絞っている」と言わない。"""
-    from edit14_support import plans, run_request
+    from reply_fact_support import plans, run_request
 
     shown, weather = plans()["winter"]
     shown = shown.model_copy(deep=True)
@@ -886,7 +886,7 @@ async def _chat_turns(text, shown, script):
 @pytest.mark.asyncio
 async def test_a_rain_wish_with_a_date_change_in_the_same_sentence_changes_the_date_too():
     """「日付を8月21日に変えて。雨でもいいよ、外歩きたい」が、雨の組み直しだけで返り、日付の変更が黙って落ちた。"""
-    shown = _fixture("p1_plan.json")
+    shown = _fixture("shown_plan_weekday.json")
     plan_event, _ = await _chat_turns(
         "日付を8月21日に変えて。雨でもいいよ、外歩きたい",
         shown,
@@ -897,7 +897,7 @@ async def test_a_rain_wish_with_a_date_change_in_the_same_sentence_changes_the_d
 
 @pytest.mark.asyncio
 async def test_a_plain_rain_request_is_still_answered_by_the_rain_rebuild_without_the_llm():
-    shown = _fixture("p1_plan.json")
+    shown = _fixture("shown_plan_weekday.json")
     plan_event, events = await _chat_turns("雨なら屋内にして", shown, [{"content": "使われない"}])
     assert plan_event is not None and plan_event["mode"] == "rain" and plan_event["date"] == "2027-08-14"
 

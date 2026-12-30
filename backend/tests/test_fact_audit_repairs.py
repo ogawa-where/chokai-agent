@@ -1,5 +1,5 @@
 """答えの事実の検証で見つかった後処理の不具合の回帰：「無い」と述べた文だけの差し替え、範囲外の定型文の位置、内部の ID、電話番号の持ち主の括弧、英語の答えの地名。
-答えの本文は実際のトランスクリプトから写した fixtures/fact_audit_r2.json"""
+答えの本文は実際のトランスクリプトから写した fixtures/fact_audit_answers.json"""
 
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ from tests.chat_fakes import ScriptedChatModel, collect, only
 from tests.test_answer_accuracy import S005_ANSWER, S005_Q, SEARCH_STEP
 from tests.test_tools import FakeStore, hit
 
-FIX = json.loads((Path(__file__).parent / "fixtures" / "fact_audit_r2.json").read_text(encoding="utf-8"))
+FIX = json.loads((Path(__file__).parent / "fixtures" / "fact_audit_answers.json").read_text(encoding="utf-8"))
 
 
 def body(answer: str) -> str:

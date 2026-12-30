@@ -18,7 +18,7 @@ from tests.chat_fakes import ScriptedChatModel, store
 
 @pytest.fixture
 def shown():
-    return PlanPayload.model_validate_json((Path(__file__).parent / "fixtures/inplan_intent2.json").read_text())
+    return PlanPayload.model_validate_json((Path(__file__).parent / "fixtures/inplan_utterances.json").read_text())
 
 
 @pytest.mark.asyncio

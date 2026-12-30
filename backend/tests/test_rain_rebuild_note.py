@@ -1,7 +1,7 @@
 """「雨の日にしたい」の組み直し: 行程が変わらないときは「組みました」と言わない。"""
 
 import pytest
-from edit5_support import DAY, NOW, fair, get_planning_data, plan, state
+from plan_edit_support import DAY, NOW, fair, get_planning_data, plan, state
 
 from app.usecases.chat_turn import stream_chat_turn
 from app.usecases.planning.core.turn_args import PlanTurn

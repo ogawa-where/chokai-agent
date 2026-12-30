@@ -204,14 +204,14 @@ async def test_disabled_live_route_never_calls_router(monkeypatch):
 
 @pytest.mark.parametrize("text", QUESTIONS[:5])
 @pytest.mark.asyncio
-async def test_round7_answers_do_not_call_external_services(monkeypatch, text):
+async def test_answers_do_not_call_external_services(monkeypatch, text):
     import httpx
 
     from app.usecases import chat_turn
     from app.usecases.chat_turn import llm_factory
 
     def forbidden(*args, **kwargs):
-        raise AssertionError("Round 7 information answer must stay offline")
+        raise AssertionError("information answer must stay offline")
 
     monkeypatch.setattr(llm_factory, "build_llm", forbidden)
     monkeypatch.setattr(httpx.AsyncClient, "send", forbidden)

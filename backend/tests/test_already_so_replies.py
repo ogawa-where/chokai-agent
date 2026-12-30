@@ -3,7 +3,7 @@
 from datetime import date
 
 import pytest
-from edit8_support import turn_of
+from shown_plan_support import turn_of
 from test_reply_wording_and_companions import _chat, _edit, _settled
 
 from app.catalog.activity_store import get_planning_data
@@ -94,7 +94,7 @@ async def test_a_named_revert_of_a_value_the_no_plan_change_did_not_touch_says_s
         monkeypatch, [PlanAction(kind="set_condition", key="has_75plus", value=True)]
     )
     monkeypatch.setattr(plan_action, "build_plan", _no_plan_for_pets)
-    from edit8_support import NOW
+    from shown_plan_support import NOW
 
     await plan_action.apply_plan_action(
         repos,

@@ -15,7 +15,7 @@ from app.usecases.planning.run.run_plan_day import run_plan_day
 D = get_planning_data()
 NOW = datetime(2026, 12, 18, 10, tzinfo=JST)
 DAY = date(2026, 12, 26)
-RAW = json.loads((Path(__file__).parent / "fixtures" / "edit8_base_plan.json").read_text())
+RAW = json.loads((Path(__file__).parent / "fixtures" / "shown_plan_base.json").read_text())
 
 
 def base_plan(lang="ja") -> tuple[PlanPayload, object]:

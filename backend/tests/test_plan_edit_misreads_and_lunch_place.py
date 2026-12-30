@@ -1,7 +1,7 @@
 """プランの直しの誤読：質問の形の「外す」は確認する・昼食の場所の頼み・否定・昼食の外す／入れる・午後の入れ替え・対象のない頼み"""
 
 import pytest
-from edit5_support import NOW, D, acts, run, shown_plan, turn_for
+from plan_edit_support import NOW, D, acts, run, shown_plan, turn_for
 
 from app.core.settings import Settings
 from app.usecases.chat_turn.context import TurnContext
@@ -117,7 +117,7 @@ async def test_general_questions_and_plain_requests_do_not_get_the_confirmation(
 
 
 def lunch_plan(spot, lang="ja", include=None):
-    from edit5_support import DAY
+    from plan_edit_support import DAY
     from planning_fakes import fair, state
 
     from app.usecases.planning.run.engine import plan

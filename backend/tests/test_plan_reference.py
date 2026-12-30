@@ -2,7 +2,7 @@
 
 import pytest
 from chat_fakes import ScriptedChatModel
-from edit5_support import shown_plan, turn_for
+from plan_edit_support import shown_plan, turn_for
 
 from app.core.settings import Settings
 from app.usecases.chat_turn import stream_chat_turn

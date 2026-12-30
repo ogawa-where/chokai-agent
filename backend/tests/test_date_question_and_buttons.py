@@ -1,8 +1,8 @@
 """日付・確認・案のボタンまわりの不具合の回帰"""
 
 import pytest
-from edit8_support import base_plan, chat_plan, turn_of
-from test_edit7 import plan_of, reply_of
+from shown_plan_support import base_plan, chat_plan, turn_of
+from test_plan_edit_misreads_and_lunch_place import plan_of, reply_of
 
 from app.core.settings import Settings
 from app.schemas.plan import PlanPayload
@@ -130,7 +130,7 @@ async def test_date_change_without_a_swap_adds_no_swap_sentence():
     ],
 )
 async def test_going_back_to_an_earlier_proposal_is_answered_honestly(text, lang):
-    from test_edit7 import route
+    from test_plan_edit_misreads_and_lunch_place import route
 
     shown, weather = base_plan()
     events, _ = await route(text, lang, shown, weather)
@@ -147,7 +147,7 @@ async def test_going_back_to_an_earlier_proposal_is_answered_honestly(text, lang
 
 @pytest.mark.asyncio
 async def test_restoring_a_removed_experience_still_goes_the_normal_way():
-    from test_edit7 import route
+    from test_plan_edit_misreads_and_lunch_place import route
 
     shown, weather = base_plan()
     events, _ = await route("丸池様を外して", "ja", shown, weather)
@@ -172,7 +172,7 @@ async def test_a_hint_for_the_request_comes_before_the_weather_update_sentence()
 @pytest.mark.asyncio
 @pytest.mark.parametrize("text", ["もう少し詰め込みたい", "もう1つ足して"])
 async def test_extend_button_applies_the_offered_extension(text):
-    from edit8_support import NOW
+    from shown_plan_support import NOW
 
     from app.catalog.activity_store import get_planning_data
     from app.usecases.planning.core.turn_args import EditSpec

@@ -1,7 +1,7 @@
 """編集の依頼ではない発話（質問・条件・感想・否定の否定）を、外す・入れる・戻すと読まない。"""
 
 import pytest
-from edit5_support import acts, run, shown_plan, turn_for
+from plan_edit_support import acts, run, shown_plan, turn_for
 
 from app.usecases.edit_request import edit_requested
 from app.usecases.planning.read.edit_request import ops_from_text
@@ -114,7 +114,7 @@ def test_other_meanings_of_going_back_do_not_restore_the_removed_experience(lang
 
 
 def test_restore_ignores_dismissals_the_user_did_not_make():
-    from edit5_support import D
+    from plan_edit_support import D
 
     from app.schemas.plan import Dismissed
     from app.usecases.planning.read.edit_restore import restore_request

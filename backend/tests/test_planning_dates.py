@@ -363,7 +363,7 @@ def test_final_review_numeric_datetime_markers(text):
         ("2 days", None),
     ],
 )
-def test_round2_relative_days(text, offset):
+def test_relative_days(text, offset):
     from datetime import timedelta
 
     assert parse_date_text(text, SUN) == (None if offset is None else SUN + timedelta(days=offset))
