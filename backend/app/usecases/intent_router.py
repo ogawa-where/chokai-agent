@@ -14,6 +14,9 @@ from app.usecases.prompts.intent import SYSTEM
 
 logger = logging.getLogger(__name__)
 
+# 意図判定の待ち時間（秒）。クライアントの時間切れと全体の打ち切りで同じ値を使う
+INTENT_TIMEOUT_S = 3
+
 IntentName = Literal['question', 'edit', 'new_plan', 'answer', 'feedback', 'chat']
 
 
@@ -31,7 +34,7 @@ def build_intent_llm(settings):
     schema["required"] = list(schema["properties"])
     return build_endpoint_model(
         settings,
-        temperature=0, max_tokens=64, timeout=3, max_retries=0, streaming=False,
+        temperature=0, max_tokens=64, timeout=INTENT_TIMEOUT_S, max_retries=0, streaming=False,
         extra_body={'chat_template_kwargs': {'enable_thinking': False}},
         # response_format は ChatOpenAI の既定の引数ではないので、model_kwargs で渡す（直接渡すと毎回 UserWarning が出る）
         model_kwargs={'response_format': {'type': 'json_schema', 'json_schema': {
@@ -55,7 +58,7 @@ async def classify_intent(text: str, context: dict, *, llm=None, settings=None) 
         ])
         return Intent.model_validate_json(reply.content)
     try:
-        return await asyncio.wait_for(invoke(), timeout=3)
+        return await asyncio.wait_for(invoke(), timeout=INTENT_TIMEOUT_S)
     except Exception as exc:  # noqa: BLE001 - 意図判定の失敗・時間切れは記録して None で続ける
         logger.warning("意図判定を省略: %s", type(exc).__name__)
         return None

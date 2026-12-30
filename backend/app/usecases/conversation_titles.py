@@ -14,6 +14,9 @@ from app.usecases.prompts.title import TITLE_SYSTEM
 
 logger = logging.getLogger(__name__)
 
+# タイトル生成の LLM の待ち時間（秒）
+TITLE_TIMEOUT_S = 20.0
+
 
 def shorten_title(value: str, limit: int, lang: str) -> str:
     if len(value) <= limit:
@@ -157,6 +160,6 @@ def build_title_llm(settings):
 
     return build_endpoint_model(settings,
         temperature=0.1, max_tokens=80,
-        timeout=20.0, max_retries=0, streaming=False,
+        timeout=TITLE_TIMEOUT_S, max_retries=0, streaming=False,
         extra_body={"chat_template_kwargs": {"enable_thinking": False}},
     )

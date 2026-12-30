@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
 from datetime import UTC, datetime
 
@@ -9,6 +10,13 @@ import httpx
 
 from app.core.errors import ChokaiError
 from app.core.settings import get_settings
+
+logger = logging.getLogger(__name__)
+
+# 切替機の状態取得の待ち時間（秒）
+STATUS_TIMEOUT_S = 3
+# 切替の完了待ち（秒）。switcher 側の上限（準備待ち 840 秒＋停止・ロールバック）より長くする
+SWITCH_TIMEOUT_S = 1200
 
 
 class ProfileState:
@@ -37,7 +45,7 @@ class ProfileState:
         if not settings.model_switcher_url:
             return None
         try:
-            async with self.client_factory(timeout=3) as client:
+            async with self.client_factory(timeout=STATUS_TIMEOUT_S) as client:
                 response = await client.get(settings.model_switcher_url.rstrip("/") + "/status")
                 response.raise_for_status()
                 return response.json()
@@ -73,8 +81,7 @@ class ProfileState:
         started = time.monotonic()
         status, error = "failed", None
         try:
-            # switcher 側の上限（準備待ち 840 秒＋停止・ロールバック）より長く待つ
-            async with self.client_factory(timeout=1200) as client:
+            async with self.client_factory(timeout=SWITCH_TIMEOUT_S) as client:
                 response = await client.post(settings.model_switcher_url.rstrip("/") + "/switch", json={"target": target})
                 if response.status_code != 200 or response.json().get("ok") is not True:
                     raise RuntimeError(f"切り替えに失敗しました (HTTP {response.status_code})")
@@ -95,8 +102,7 @@ class ProfileState:
             try:
                 await repos.add_event(user_id, None, "model_changed", {"from": original, "to": target, "status": status, "elapsed_s": time.monotonic() - started, "error": error})
             except Exception:
-                import logging
-                logging.getLogger(__name__).exception("モデル切り替えの完了イベントを保存できませんでした")
+                logger.exception("モデル切り替えの完了イベントを保存できませんでした")
 
 
 class ProfileConflict(ChokaiError):

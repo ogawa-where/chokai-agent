@@ -8,6 +8,9 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import VALUE_IDS, ValueId
 
+# 価値の回答を読み取る LLM の待ち時間（秒）
+VALUES_ANSWER_TIMEOUT_S = 20
+
 GLOSSES = {
     'ja': ('風景・音', '自然・歴史の理解', '歩く・漕ぐ達成感',
            '休息・気分転換', '地域文化', '珍しい体験'),
@@ -39,7 +42,7 @@ async def classify_values_answer(llm, text: str, lang: str) -> tuple[list[ValueI
         model = llm.bind(temperature=0) if callable(getattr(llm, 'bind', None)) else llm
         reply = await asyncio.wait_for(model.ainvoke([
             SystemMessage(content=values_answer_prompt(lang)), HumanMessage(content=text),
-        ]), timeout=20)
+        ]), timeout=VALUES_ANSWER_TIMEOUT_S)
         data = json.loads(reply.content)
         if not isinstance(data, dict) or any(not isinstance(data.get(k), list) for k in ('like', 'dislike')):
             return None
