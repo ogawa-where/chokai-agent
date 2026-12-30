@@ -25,10 +25,10 @@ from app.usecases.planning.core.plan_context import (
     PlanContext,
     tag_label,
 )
-from app.usecases.planning.write.render_reason import _liked
+from app.usecases.planning.write.render_reason import liked_interests
 
 
-def _cap(s: str) -> str:
+def capitalize_first(s: str) -> str:
     """見出し・選択肢の語は先頭を大文字に（英語の関心名は文の中で使うので小文字で持つ。日本語は変わらない）。"""
     return s[:1].upper() + s[1:]
 
@@ -123,7 +123,7 @@ def assumptions(ctx_state, today, data, lang: str = "ja") -> list[Assumption]:
     ]
     avoid = [x for x, i in sorted(ctx_state.interests.items()) if i.avoid]
     sep = t("sep.list", lang)
-    val = sep.join(_cap(tag_label(data, x, lang)) for x in liked) if liked else t("val.no_interest", lang)
+    val = sep.join(capitalize_first(tag_label(data, x, lang)) for x in liked) if liked else t("val.no_interest", lang)
     if avoid:
         val += t("val.avoid", lang, tags=sep.join(tag_label(data, x, lang) for x in avoid))
     inferred = not liked or any(ctx_state.interests[x].status != "confirmed" for x in liked)
@@ -133,7 +133,7 @@ def assumptions(ctx_state, today, data, lang: str = "ja") -> list[Assumption]:
             label=t("label.interest", lang),
             value_label=val,
             inferred=inferred,
-            options=[OptionItem(value=k, label=_cap(tag_label(data, k, lang))) for k in data.tag_labels],
+            options=[OptionItem(value=k, label=capitalize_first(tag_label(data, k, lang))) for k in data.tag_labels],
         )
     )
     return out
@@ -193,7 +193,7 @@ def uncombined_liked(res: AssembleResult, ctx: PlanContext) -> tuple[list[str], 
     """(好み, プランに入らなかった好み)。好みが 2 つ以上あって入らないものがあるときだけ中身を返す。"""
     if res.plan is None:
         return [], []
-    liked = [t for t in _liked(ctx) if ctx.interests[t].mean >= LIKED_MIN]
+    liked = [t for t in liked_interests(ctx) if ctx.interests[t].mean >= LIKED_MIN]
     placed = {it.act.primary_tag for it in res.plan.items if it.act} | {
         it.act.secondary_tag for it in res.plan.items if it.act and it.act.secondary_tag
     }
@@ -245,7 +245,7 @@ def chips(res: AssembleResult, ctx: PlanContext, extra: list[tuple[str, str]], l
     if ctx.has_car:
         out.append(Chip(id="no_car", label=t("chip.no_car", lang)))
     if plan is not None:
-        liked = _liked(ctx)
+        liked = liked_interests(ctx)
         placed = [it.act for it in plan.items if it.act]
         off = [a for a in placed if a.primary_tag not in liked]
         if off:

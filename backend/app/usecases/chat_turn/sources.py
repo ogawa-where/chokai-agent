@@ -18,9 +18,9 @@ from app.usecases.answer_check import (
 )
 from app.usecases.placeless import (
     PlacelessHint,
-    _site_terms,
     associated_place,
     placeless_hint,
+    site_terms,
     topic_of,
 )
 from app.usecases.planning.core.turn_args import PlanTurn
@@ -58,7 +58,7 @@ _BARE_PREF_WORDS = {"秋田", "山形"}  # 「秋田駅」「山形新幹線」�
 
 def _site_term_map(data) -> list[tuple[Any, set[str]]]:
     groups = fact_name_groups(data)
-    return [(site, _site_terms(site.name, groups)) for site in data.sites.values()]
+    return [(site, site_terms(site.name, groups)) for site in data.sites.values()]
 
 
 def subject_sites(user_text: str, data, settings: Settings | None = None) -> list[Any]:

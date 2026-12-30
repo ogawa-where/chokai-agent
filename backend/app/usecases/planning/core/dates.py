@@ -829,7 +829,7 @@ LUNCH_TIME = re.compile(
     r"|\b(?:lunch|lunchtime)\b(?:(?!\b(?:start|leave|depart|back|return|finish|end|until|till|by)\b)[^.!?\n]){0,40}?\b(?:at|to|around|about)\s+(?:noon|midday|\d{1,2}(?::\d{2})?\s*(?:[ap]\.?m\.?)?)(?![\w:])"
 )
 # 「午前中だけ」は 9時から13時まで（滞在の問いの「午前だけ（9時〜13時）」と同じ）
-_MORNING_ONLY = re.compile(r"午前(?:中)?(?:だけ|のみ)")
+MORNING_ONLY = re.compile(r"午前(?:中)?(?:だけ|のみ)")
 _MORNING_START, _MORNING_END = 9 * 60, 13 * 60
 _END_WORDS = re.compile(r"夕方まで|日没まで|日暮れまで|暗くなる(?:前|まで)|夜まで")
 # 「午後2時」「10時半」「10時15分」「10:30」。「3時間」は時刻ではない
@@ -871,7 +871,7 @@ _START_WORDS_EN = (
     (re.compile(r"\b(?:early\s+afternoon|this\s+afternoon|in\s+the\s+afternoon|after\s+lunch)\b"), 780),
     (re.compile(r"\b(?:from\s+)?(?:noon|midday)\b"), 720),
 )
-_MORNING_ONLY_EN = re.compile(
+MORNING_ONLY_EN = re.compile(
     r"\b(?:morning\s+only|only\s+(?:in\s+)?the\s+morning|just\s+(?:in\s+)?the\s+morning|(?:in\s+)?the\s+morning\s+only)\b"
 )
 _END_WORDS_EN = re.compile(r"\b(?:until|till|before|to)\s+(?:sunset|dark|evening|night)\b")
@@ -935,7 +935,7 @@ def _english_time_pass(text: str, sun: SunTimes) -> tuple[int | None, int | None
             else:
                 start = v if start is None else start
         blank(m)
-    for m in list(_MORNING_ONLY_EN.finditer(remaining)):
+    for m in list(MORNING_ONLY_EN.finditer(remaining)):
         start, end = _MORNING_START if start is None else start, _MORNING_END if end is None else end
         blank(m)
     for pattern, value in _START_WORDS_EN:
@@ -989,7 +989,7 @@ def parse_time_text(text: str | None, sun: SunTimes) -> tuple[int | None, int | 
         else:
             start = v if start is None else start
         t = t[: m.start()] + "＿" * (m.end() - m.start()) + t[m.end() :]
-    morning_only = _MORNING_ONLY.search(t)
+    morning_only = MORNING_ONLY.search(t)
     if morning_only:
         start = (
             _MORNING_START if start is None else start

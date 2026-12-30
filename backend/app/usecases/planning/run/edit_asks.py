@@ -27,8 +27,8 @@ from app.usecases.planning.read.lunch_place import lunch_place_noun, lunch_spot_
 from app.usecases.planning.read.request_kind import declined
 from app.usecases.planning.run import engine
 from app.usecases.planning.run.edit_check import edit_satisfied, prepare
-from app.usecases.planning.run.edit_state import _record
-from app.usecases.planning.run.edit_texts import _TAG_NAMES, failure_text
+from app.usecases.planning.run.edit_state import record_simple_edit
+from app.usecases.planning.run.edit_texts import TAG_NAMES, failure_text
 from app.usecases.planning.run.plan_edit import run_plan_edit
 
 MAX_OPTIONS = 4
@@ -37,7 +37,7 @@ MAX_ASK_OPTIONS = 3  # 「どれを替えますか？」の替え先のボタン
 
 def _unchanged(turn: PlanTurn, shown: PlanPayload, note: str, question: Question | None = None) -> PlanPayload:
     """表示中のプランのまま、返す文（と聞き返し）だけを記録して返す。"""
-    result = _record(turn, shown, shown.model_copy(deep=True), note, False, [], [], [])
+    result = record_simple_edit(turn, shown, shown.model_copy(deep=True), note, False, [], [], [])
     result.question = question
     return result
 
@@ -61,7 +61,7 @@ def _consulted(text: str, shown: PlanPayload, data, lang: str) -> tuple[list[str
         return None
     same = [a for a in placed if {data.activities[a].primary_tag, data.activities[a].secondary_tag} & set(tags)]
     word = said_kind(t_, removal=True) or (" / " if lang == "en" else "・").join(
-        _TAG_NAMES[x][lang == "en"] for x in tags
+        TAG_NAMES[x][lang == "en"] for x in tags
     )
     return narrow_to_kind(t_, tags, same, data), word
 
@@ -269,9 +269,9 @@ def lunch_place_reply(turn: PlanTurn, data, settings=None) -> PlanPayload | None
     if (
         not ids and lunch and other_lunch_place(text)
     ):  # 「お昼を別の店にして」：今のお昼を除いた、行程に入る候補を並べる
-        from app.usecases.planning.run.shown_plan_replies import _lunch_options
+        from app.usecases.planning.run.shown_plan_replies import lunch_options
 
-        return _lunch_options(
+        return lunch_options(
             turn, shown, data, activities(shown), text, lang, lang == "en", settings, other_than=lunch.spot_id
         )
     word = None if ids else lunch_place_noun(text)

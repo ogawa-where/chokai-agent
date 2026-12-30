@@ -7,7 +7,7 @@ import re
 from functools import lru_cache
 
 from app.catalog.contact_book import phone_digits, phone_matches
-from app.usecases.answer_check.common import _PHONE, _phone_norm
+from app.usecases.answer_check.common import PHONE_NUMBER, phone_norm
 from app.usecases.answer_check.turn_types import RegionScope, TurnSources
 from app.usecases.text import nfkc
 
@@ -15,7 +15,7 @@ from app.usecases.text import nfkc
 OOS_POINTER = "最新の情報は、公式の観光案内など一次情報でご確認ください。"
 
 
-_POINTER = re.compile(r"確認ください|問い合わせ|お問合せ")
+CONTACT_POINTER = re.compile(r"確認ください|問い合わせ|お問合せ")
 
 
 # 範囲外の対象（質問の固有名詞がツール結果に無い）の説明を推測で書いたか
@@ -28,7 +28,7 @@ _OOS_TERM = re.compile(
 _OOS_GENERIC = {"登山", "温泉", "神社", "お寺", "火山", "雪山", "里山", "本山", "下山", "入山", "開山", "山頂"}
 
 
-_OOS_DECL = re.compile(
+OOS_DECL = re.compile(
     r"対象外|範囲外|(?:含まれ|収録され|載っ)て(?:い|お)?(?:ない|ません)"
     r"|ナレッジ(?:に|では|には)[^。\n]{0,24}(?:ありません|ございません|確認でき(?:ません|ない))"
 )
@@ -41,7 +41,7 @@ _GEO = re.compile(
 )
 
 
-_DEMONSTRATIVE = re.compile(r"^\s*(?:同山|この山|その山|同地|同所|こちらは|そちらは|当地|当該|同温泉|この温泉)")
+DEMONSTRATIVE = re.compile(r"^\s*(?:同山|この山|その山|同地|同所|こちらは|そちらは|当地|当該|同温泉|この温泉)")
 
 
 def out_of_scope_terms(user_text: str, sources: TurnSources, name_groups) -> list[str]:
@@ -82,10 +82,10 @@ REGION_EMERGENCY_POINTER = "緊急時は110番・119番へ通報してくださ�
 VOLCANO_SHISHIGAHANA_NOTE = "（獅子ヶ鼻湿原は、にかほ市の計画でレベル3以上は即時退避とされています）"
 
 
-_EMERGENCY = re.compile(r"110|119|救助|救急|通報|怪我|けが|ケガ|負傷|急病|事故|遭難|緊急")
+EMERGENCY_WORDS = re.compile(r"110|119|救助|救急|通報|怪我|けが|ケガ|負傷|急病|事故|遭難|緊急")
 
 
-def _other_pref(pref: str) -> str:
+def other_pref(pref: str) -> str:
     return "山形県" if pref == "秋田県" else "秋田県"
 
 
@@ -119,18 +119,18 @@ def plain_tool_strings(tool_texts: list[str]) -> list[str]:
 
 def scoped_phones(tool_texts: list[str], pref: str) -> frozenset[str]:
     """ツール結果で「◯◯県側」と書かれた行・表（その見出しの下）にある電話番号。"""
-    label, other_label = f"{pref}側", f"{_other_pref(pref)}側"
+    label, other_label = f"{pref}側", f"{other_pref(pref)}側"
     out: set[str] = set()
     for text in plain_tool_strings(tool_texts):
         under = False
-        for line in _phone_norm(text).splitlines():
+        for line in phone_norm(text).splitlines():
             head = line.lstrip()
             if label in line and other_label not in line:
                 under = True
             elif other_label in line or head.startswith(("#", "**")):
                 under = False  # 別の県・別の見出し・別の太字の表題
             if under:
-                out.update(m.group() for m in phone_matches(line, _PHONE))
+                out.update(m.group() for m in phone_matches(line, PHONE_NUMBER))
     return frozenset(out)
 
 
@@ -139,25 +139,25 @@ def region_violations(sentence: str, region: RegionScope, scoped: frozenset[str]
 
     文がその県を明示している（「山形県側では」）か、その県の場所に触れているときは見ない。
     """
-    other = _other_pref(region.prefecture)
-    t = _phone_norm(sentence)
+    other = other_pref(region.prefecture)
+    t = phone_norm(sentence)
     if f"{other}側" in t or re.search(rf"{other}(?:では|の場合)", t):
         return []
     if any(p in t for p in region.other_places):
         return []
     out = [m.group(0) for m in _org_pattern(other).finditer(t)]
-    for m in phone_matches(t, _PHONE):
+    for m in phone_matches(t, PHONE_NUMBER):
         num = m.group(0)
         if num.startswith(PREF_AREA_CODES[other]) or phone_digits(num) in {phone_digits(n) for n in scoped}:
             out.append(num)
     return out
 
 
-def _strip_region_parens(sentence: str, spans: list[str]) -> str:
+def strip_region_parens(sentence: str, spans: list[str]) -> str:
     """別の県の組織・番号を含む括弧（「119番（酒田地区消防本部）」の括弧）を外す。"""
     out = sentence
     for span in spans:
-        out = re.sub(r"[（(][^（）()\n]*?" + re.escape(span) + r"[^（）()\n]*[）)]", "", _phone_norm(out))
+        out = re.sub(r"[（(][^（）()\n]*?" + re.escape(span) + r"[^（）()\n]*[）)]", "", phone_norm(out))
     return out
 
 
@@ -182,7 +182,7 @@ def volcano_violations(sentence: str, foothill_stop_level: int | None) -> list[s
 _PLACE = re.compile(r"[一-龯]{1,4}(?:都|道|府|県|市|町|村)(?![長役場民内外])")
 
 
-def _ungrounded_place(sentence: str, sources: str) -> str | None:
+def ungrounded_place(sentence: str, sources: str) -> str | None:
     """範囲外の対象を聞かれたターンで、ツール結果・発話に無い市町村・都道府県の名前。"""
     src = nfkc(sources)
     for m in _PLACE.finditer(sentence):
@@ -202,14 +202,14 @@ def _geo_claim(text: str, sources: str) -> bool:
     return False
 
 
-def _oos_speculation(sentence: str, terms: list[str], sources: str = "") -> bool:
+def oos_speculation(sentence: str, terms: list[str], sources: str = "") -> bool:
     """範囲外の対象について、所在地・特徴を述べているか。
 
     「岩木山は対象外です」は違反にしない。宣言の文では、宣言の語より前（主語側）と、
     対象の名前の直後の括弧の中だけを見る（「…ですが、鳥海山なら〜市の…」の後半は見ない）。
     公園側の地名（ツール結果にある「酒田市」など）は説明に数えない。
     """
-    decl = _OOS_DECL.search(sentence)
+    decl = OOS_DECL.search(sentence)
     if decl is None:
         return _geo_claim(sentence, sources)
     head = sentence[: decl.start()]

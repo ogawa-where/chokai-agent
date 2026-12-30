@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import re
 
-from app.usecases.answer_check.citations import _SOURCE_LINE
+from app.usecases.answer_check.citations import SOURCE_LINE
 from app.usecases.answer_check.common import (
-    _CITATION_HINT,
-    _NUM_TOKEN,
-    _PHONE,
-    _URL,
-    _phone_norm,
+    CITATION_HINT,
+    NUM_TOKEN,
+    PHONE_NUMBER,
+    URL_PATTERN,
     dedupe_sentences,
+    phone_norm,
     split_sentences,
 )
 from app.usecases.lang import JA, text_language
@@ -137,10 +137,10 @@ def key_facts(text: str, skip: list[int], sources: str = "") -> set[str]:
     sources を渡すと、数値はそこにあるもの（根拠のある数値）だけにする。
     """
     kept = "".join(s for i, s in enumerate(split_sentences(text)) if i not in set(skip))
-    norm = _phone_norm(kept)
-    facts: set[str] = set(_PHONE.findall(norm)) | set(_URL.findall(norm))
-    src = _phone_norm(sources).replace(",", "") if sources else ""
-    for tok in _NUM_TOKEN.findall(norm.replace(",", "")):
+    norm = phone_norm(kept)
+    facts: set[str] = set(PHONE_NUMBER.findall(norm)) | set(URL_PATTERN.findall(norm))
+    src = phone_norm(sources).replace(",", "") if sources else ""
+    for tok in NUM_TOKEN.findall(norm.replace(",", "")):
         if len(tok) >= 2 and (not sources or tok in src):
             facts.add(tok)
     facts |= {t for t in KEY_TERMS if t in kept}
@@ -149,7 +149,7 @@ def key_facts(text: str, skip: list[int], sources: str = "") -> set[str]:
 
 def missing_key_facts(original: str, skip: list[int], candidate: str, sources: str = "") -> list[str]:
     """元の答えにあった大事な事実（key_facts）のうち、candidate に無いもの。"""
-    cand = _phone_norm(candidate).replace(",", "")
+    cand = phone_norm(candidate).replace(",", "")
     return sorted(f for f in key_facts(original, skip, sources) if f.replace(",", "") not in cand)
 
 
@@ -165,9 +165,9 @@ def new_fact_sentences(original: str, candidate: str, new_sources: str) -> str:
     out: list[str] = []
     for s in split_sentences(candidate):
         ns = nfkc(s).strip()
-        if not ns or ns in orig or (_ABSENCE.search(ns) and not _CITATION_HINT.search(ns)):
+        if not ns or ns in orig or (_ABSENCE.search(ns) and not CITATION_HINT.search(ns)):
             continue
-        if _SOURCE_LINE.match(ns) or re.match(r"^\s*[-・*]\s*`?\d{2}_[^\s]*\.md", ns):
+        if SOURCE_LINE.match(ns) or re.match(r"^\s*[-・*]\s*`?\d{2}_[^\s]*\.md", ns):
             continue  # 出典の一覧の行
         if _has_new_fact(ns, orig, src):
             out.append(s.strip())
@@ -183,7 +183,7 @@ def append_paragraph(text: str, para: str) -> str:
     at = len(lines)
     for k in range(len(lines) - 1, -1, -1):
         ln = lines[k]
-        if _SOURCE_LINE.match(ln):
+        if SOURCE_LINE.match(ln):
             at = k
             break
         if ln.strip() and not re.match(r"^\s*[-・*]\s*", ln):

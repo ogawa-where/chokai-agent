@@ -7,25 +7,25 @@ import re
 from app.usecases.lang import EN, text_language
 from app.usecases.text import nfkc, repeats_tail
 
-_URL = re.compile(r"https?://[^\s)）」』>\]、。]+")
+URL_PATTERN = re.compile(r"https?://[^\s)）」』>\]、。]+")
 
 
-_ISO = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
+ISO_DATE = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
 
 
 # 共通: 電話番号・人数・施設名の照合（プランのターンと通常のターンの両方）
 
 
-_PHONE = re.compile(r"(?<!\d)\d{2,4}-\d{2,4}-\d{3,4}(?!\d)")
+PHONE_NUMBER = re.compile(r"(?<!\d)\d{2,4}-\d{2,4}-\d{3,4}(?!\d)")
 
 
-def _phone_norm(s: str) -> str:
+def phone_norm(s: str) -> str:
     """数字の間のハイフンの揺れ（ー・－・‐）をそろえる。"""
     s = nfkc(s)
     return re.sub(r"(?<=\d)[‐‑‒–—―−ー－](?=\d)", "-", s)
 
 
-_CITATION_HINT = re.compile(r"出典|\.md|\d{1,2}編")
+CITATION_HINT = re.compile(r"出典|\.md|\d{1,2}編")
 
 
 _SENTENCE_SPLIT = re.compile(r"(?<=[。！？\n])")
@@ -53,7 +53,7 @@ def tidy(text: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
-_NUM_TOKEN = re.compile(r"\d+(?:[.:：]\d+)*")
+NUM_TOKEN = re.compile(r"\d+(?:[.:：]\d+)*")
 
 
 def dedupe_sentences(text: str) -> str:

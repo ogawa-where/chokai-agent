@@ -9,35 +9,35 @@ from app.usecases.planning.core.plan_context import PlanContext
 from app.usecases.planning.core.plan_view import activities, clock
 from app.usecases.planning.core.turn_args import EditOutcome
 from app.usecases.planning.read.edit_request import PlanEditResult
-from app.usecases.planning.run.edit_state import _EditRun, _resolve
+from app.usecases.planning.run.edit_state import EditRun, resolve_target
 from app.usecases.planning.run.edit_texts import (
-    _lunch_failure_texts,
     compact_edit_reply,
     distinct_edit_reply,
     failure_text,
+    lunch_failure_texts,
     unchanged_time_reply,
 )
 from app.usecases.planning.write.change_notes import logistics_note
 from app.usecases.text import reply_key
 
 
-def _already_reply(run: _EditRun) -> None:
+def already_reply(run: EditRun) -> None:
     """頼まれた形にもうなっているときは、その文だけを返し、案のボタンは出さない。"""
     if run.already_notes and not run.changed and not run.specs and not run.time_notes and not run.lunch_requested:
         run.reply = (" " if run.lang == "en" else "").join(run.already_notes)
         run.result.question = None
 
 
-def _lunch_failure_reply(run: _EditRun) -> None:
+def lunch_failure_reply(run: EditRun) -> None:
     """お昼だけの変更ができないときは、その理由と代わりの案だけを返す。"""
     run.lunch_failure = next((f["reason"] for f in run.failures if f["reason"].startswith("lunch_")), None)
     if run.lunch_failure:
-        explanation, alternative = _lunch_failure_texts(run.lunch_failure, run.lunch, run.lang)
+        explanation, alternative = lunch_failure_texts(run.lunch_failure, run.lunch, run.lang)
         run.reply = explanation + alternative
         run.result.question = None
 
 
-def _time_ack_reply(run: _EditRun) -> None:
+def time_ack_reply(run: EditRun) -> None:
     """時刻がもう満たされている返答、時刻だけの変更（stable）の返答を決める。それ以外は最大三文に収める。いずれも reply を書き換える。"""
     lang, result = run.lang, run.result
     run.time_ack = unchanged_time_reply(run.shown, result, run.ops, lang)
@@ -61,7 +61,7 @@ def _time_ack_reply(run: _EditRun) -> None:
         run.reply = compact_edit_reply(run.reply, lang, shortfall=any(f["op"] == "more" for f in run.failures))
 
 
-def _avoid_repeat(run: _EditRun) -> None:
+def avoid_repeat(run: EditRun) -> None:
     """直近の返答と同じになるときは、言い直す（お昼の依頼は事情と選べる案で、それ以外は一般の案内で）。"""
     lang, lunch = run.lang, run.lunch
     previous = run.recent
@@ -109,7 +109,7 @@ def _avoid_repeat(run: _EditRun) -> None:
             (v for v in variants if not any(reply_key(v) == reply_key(p) for p in previous if p)), run.reply
         )
     if run.lunch_failure and any(reply_key(run.reply) == reply_key(p) for p in previous if p):
-        explanation, alternative = _lunch_failure_texts(run.lunch_failure, lunch, lang)
+        explanation, alternative = lunch_failure_texts(run.lunch_failure, lunch, lang)
         run.reply = alternative.strip() + (" " if lang == "en" else "") + explanation
     if (
         not run.changed
@@ -123,7 +123,7 @@ def _avoid_repeat(run: _EditRun) -> None:
         )
 
 
-def _evening_notice(run: _EditRun) -> None:
+def evening_notice(run: EditRun) -> None:
     """帰路だけが日の入りを越える場合も、同じ注意を一度だけ表示する。"""
     result, lang = run.result, run.lang
     context = PlanContext.build(run.data, result.plan_state, run.now, run.weather)
@@ -143,7 +143,7 @@ def _evening_notice(run: _EditRun) -> None:
         )
 
 
-def _refusal_reasons(run: _EditRun) -> None:
+def refusal_reasons(run: EditRun) -> None:
     """変えられなかった理由が決まっているもの（出発が早すぎる・守る体験の差し替え・入る場所が無い）は、その文で返す。"""
     shown, data, lang, now, weather, result = run.shown, run.data, run.lang, run.now, run.weather, run.result
     if any(f["reason"] == "start_early" for f in run.failures):
@@ -161,13 +161,14 @@ def _refusal_reasons(run: _EditRun) -> None:
                 for o in run.valid
                 if o.op == "replace"
                 and o.target in run.old
-                and (_resolve(run, o.with_) or o.target in protected or run.old[o.target].pinned)
+                and (resolve_target(run, o.with_) or o.target in protected or run.old[o.target].pinned)
             ),
             None,
         )
         if target:
             explicit = next(
-                (o for o in run.valid if o.op == "replace" and o.target == target and _resolve(run, o.with_)), None
+                (o for o in run.valid if o.op == "replace" and o.target == target and resolve_target(run, o.with_)),
+                None,
             )
             run.reply = (
                 (
@@ -183,7 +184,7 @@ def _refusal_reasons(run: _EditRun) -> None:
         run.reply = failure_text(run.failures, shown, data, now, weather, lang)
 
 
-def _record_result(run: _EditRun) -> PlanPayload:
+def record_result(run: EditRun) -> PlanPayload:
     """結果を edit_result・編集の履歴・turn に記録して返す。"""
     result, valid, failures, ops = run.result, run.valid, run.failures, run.ops
     if run.lead:  # 外す対象がもう無い、の文を、実行したほかの操作の返答の前に付ける（記録の reply にも入れる）

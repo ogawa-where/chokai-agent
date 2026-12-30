@@ -41,7 +41,7 @@ _REASON_TAIL = re.compile(r"(?:なので|ですので|ので|だから|ですか
 _REASON_HEAD = re.compile(r"^.*?(?:なので|ですので|ので|だから|ですから|だし|のため|ため)[、,\s]*")
 
 # 頼みの動詞
-_REQUEST = re.compile(
+EDIT_REQUEST = re.compile(
     r"入れ(?:て|たい|られ|ましょう)|入りたい|足し(?:て|たい)|追加|加え(?:て|たい)|組み込|外し(?:て|たい)|はずし(?:て|たい)|抜い(?:て|たい)|消し(?:て|たい)|やめ(?:て|たい)|取り消|削(?:って|りたい)|カット|"
     r"変え(?:て|たい)|替え(?:て|たい)|換え(?:て|たい)|代え(?:て|たい)|にして|にしたい|に変更|したい|してほしい|してください|して下さい|ほしい|欲しい|戻し(?:て|たい)|移し(?:て|たい)|回し(?:て|たい)|延ばし|伸ばし|"
     r"短く|長く|早く|遅く|早め|遅め|増や(?:し|して|したい)|減ら(?:し|して|したい)|[いきしちにひみりぎじびぴえけせてねへめれげぜでべぺ]たい|行って|見て|寄って|立ち寄|入って|の方がいい|のほうがいい|がいい|でいい|にする|にします|"
@@ -81,13 +81,13 @@ _CAN_ASK_AND_REQUEST = re.compile(
 
 
 # 明示の直しの言い方（質問と一緒に言われた「〜したいんだけど、〜できる？」の前置きと区別する）
-_EDIT_VERB = re.compile(
+EDIT_VERB = re.compile(
     r"外し|はずし|抜い|消し|やめ|入れて|足して|追加|替え|変えて|換え|にして|戻して|移し|延ばし|伸ばし|増やして|減らして|\b(?:remove|drop|skip|add|swap|replace|change|move|make)\b",
     re.I,
 )
 
 
-def _norm(text: str) -> str:
+def nfkc_strip(text: str) -> str:
     return unicodedata.normalize("NFKC", text or "").strip()
 
 
@@ -107,7 +107,7 @@ def _request_text(clause: str) -> str:
     """理由（「〜なので」）を除いた、頼みの側。理由だけの節は空。"""
     if _REASON_HEAD.match(clause):
         return _REASON_HEAD.sub("", clause, count=1)
-    if _REASON_TAIL.search(clause) and not _REQUEST.search(clause):
+    if _REASON_TAIL.search(clause) and not EDIT_REQUEST.search(clause):
         return ""
     return clause
 
@@ -121,19 +121,19 @@ _BARE_IMPERATIVE = re.compile(
 
 def substantive(clause: str) -> bool:
     """節に中身のある頼み・条件があるか。"""
-    c = _request_text(_norm(clause))
+    c = _request_text(nfkc_strip(clause))
     if _BARE_IMPERATIVE.match(c):
         return False
-    if not c or _SOCIAL.match(c) or (_FEELING.search(c) and not _REQUEST.search(c) and not _STRONG.search(c)):
+    if not c or _SOCIAL.match(c) or (_FEELING.search(c) and not EDIT_REQUEST.search(c) and not _STRONG.search(c)):
         return False
     if (
         (_ASKING.search(c) and not _CAN_ASK_AND_REQUEST.search(c))
-        or (_ASK_WORD.search(c) and not _EDIT_VERB.search(c))
+        or (_ASK_WORD.search(c) and not EDIT_VERB.search(c))
         or _CONDITIONAL.search(c)
         or _NO_CHANGE.search(c)
     ):
         return False
-    if _REQUEST.search(c):
+    if EDIT_REQUEST.search(c):
         return True
     return bool(_STRONG.search(c))
 
@@ -144,10 +144,10 @@ def unread_clauses(text: str, reader: Any) -> list[str]:
     parts = clauses(text)
     # 質問が一緒にあれば、直しの動詞の無い節（前置き）は数えない
     asking = any(
-        _ASKING.search(_norm(c)) or (_ASK_WORD.search(c) and not _EDIT_VERB.search(c)) for c in parts
+        _ASKING.search(nfkc_strip(c)) or (_ASK_WORD.search(c) and not EDIT_VERB.search(c)) for c in parts
     )  # 質問と一緒に言われた前置き（「山にのぼりたいんだけど、1月でものぼれる？」）は頼みに数えない
     for clause in parts:
-        if not substantive(clause) or (asking and not _EDIT_VERB.search(clause)):
+        if not substantive(clause) or (asking and not EDIT_VERB.search(clause)):
             continue
         request = _request_text(clause)
         if reader.claimed(clause) or (request != clause and reader.claimed(request)):

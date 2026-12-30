@@ -17,7 +17,7 @@ from app.usecases.planning.run.edit_check import edit_satisfied, prepare
 from app.usecases.planning.write.render import rule_text
 
 
-def _already_outcome(spec, state, shown, data, lang, old) -> EditOutcome:
+def already_outcome(spec, state, shown, data, lang, old) -> EditOutcome:
     """もう入っている場所を入れてと言われたとき、入っている時刻だけを言う（延ばす・替える案は添えない）。"""
     s = old[spec.target]
     text = (
@@ -37,7 +37,7 @@ def _already_outcome(spec, state, shown, data, lang, old) -> EditOutcome:
     return EditOutcome("offered", payload, text, "already", [])
 
 
-def _edit_refusal(spec, state, shown, result, st, now, weather, data, lang, old, already) -> tuple[str, str]:
+def edit_refusal(spec, state, shown, result, st, now, weather, data, lang, old, already) -> tuple[str, str]:
     """入らなかった理由の文と理由の種別（rain・season・closed・travel・time_window・not_found）を決める。"""
     start = clock(state.conditions.start_time.value or 540)
     end = clock(PlanContext.build(data, state, now, weather).end)
@@ -125,7 +125,7 @@ def _edit_refusal(spec, state, shown, result, st, now, weather, data, lang, old,
     return text, reason
 
 
-def _extension_offer(spec, state, shown, st, now, weather, data, lang, already, options) -> str:
+def extension_offer(spec, state, shown, st, now, weather, data, lang, already, options) -> str:
     """終わりを延ばせば入るなら「延ばす」を options に足し、その説明の一文を返す。"""
     trial_spec = (
         EditSpec(op="add_one", tags=spec.tags) if already or (spec.op == "extend" and spec.until is None) else spec
@@ -168,7 +168,7 @@ def _extension_offer(spec, state, shown, st, now, weather, data, lang, already, 
     return ""
 
 
-def _replace_offers(spec, state, shown, now, weather, data, lang, old, options) -> str:
+def replace_offers(spec, state, shown, now, weather, data, lang, old, options) -> str:
     """延長しなくても入れ替えられる相手を、現在の 1 件ずつを外して探し、options に足す。説明の文を返す。"""
     text = ""
     for aid in old:
@@ -199,7 +199,7 @@ def _replace_offers(spec, state, shown, now, weather, data, lang, old, options) 
     return text
 
 
-def _area_offer(spec, state, shown, now, weather, data, lang, options) -> None:
+def area_offer(spec, state, shown, now, weather, data, lang, options) -> None:
     """別の地域なら入る案があれば、options に足す。"""
     alternate = prepare(spec, state, shown, data)
     # 現在の体験を固定すると別地域の探索を妨げるため、地域案だけは保持を解除する。
@@ -218,7 +218,7 @@ def _area_offer(spec, state, shown, now, weather, data, lang, options) -> None:
             options.append((t("edit.area_offer", lang, area=alternative.area.name), option))
 
 
-def _restore_offers(spec, state, shown, now, weather, data, lang, old, options) -> None:
+def restore_offers(spec, state, shown, now, weather, data, lang, old, options) -> None:
     """先ほど自動で外した体験を戻せるなら、options の先頭に足す。"""
     for dismissed in state.dismissed:
         if not dismissed.automatic or dismissed.id not in data.activities or dismissed.id in old:

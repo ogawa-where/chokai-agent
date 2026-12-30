@@ -17,7 +17,7 @@ from app.schemas.plan import PlanPayload, PlanState
 from app.usecases.i18n import t
 from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
-from app.usecases.planning.read.unread import _EDIT_VERB, clauses, substantive, unread_clauses
+from app.usecases.planning.read.unread import EDIT_VERB, clauses, substantive, unread_clauses
 from app.usecases.planning.run.run_plan_day import run_plan_day
 from app.usecases.planning.run.unread_reader import Reader
 
@@ -285,7 +285,7 @@ def _silent_failures(text: str, parts: list[str], reader: Reader, real: PlanPayl
             continue  # 実行された操作を生んだ節（その節だけでも、その操作に読める節）
         if any(op[0] in failed for op in made):
             out.append(clause)  # できなかった操作を生んだ節
-        elif _EDIT_VERB.search(clause) and not _named_in(clause, final):
+        elif EDIT_VERB.search(clause) and not _named_in(clause, final):
             out.append(clause)  # 実行された操作のどれにも当たらず、返事にも名前の出てこない直しの言い方の節
     return out
 

@@ -72,15 +72,15 @@ def supported_ops(parsed, read_ops, turn):
 
 async def execute_edit(ops):
     from app.usecases.prompts.plan import INSTRUCTION_OK
-    from app.usecases.tools import _plain, current_context, ensure_plan_turn
+    from app.usecases.tools import current_context, ensure_plan_turn, to_plain_data
 
     ctx = current_context()
     turn = ensure_plan_turn(ctx)
     started = time.monotonic()
     edit_ops = engine()
     try:
-        parsed = EditPlanArgs.model_validate({"ops": _plain(ops)}).ops
-        parsed = [edit_ops.PlanEditOp.model_validate(_plain(op)) for op in parsed]
+        parsed = EditPlanArgs.model_validate({"ops": to_plain_data(ops)}).ops
+        parsed = [edit_ops.PlanEditOp.model_validate(to_plain_data(op)) for op in parsed]
     except (ValidationError, TypeError, ValueError):
         parsed = []
     from app.usecases.planning.core.turn_args import PlanDayArgs
@@ -135,13 +135,15 @@ async def execute_edit(ops):
 
 
 def record_edit(payload, ops, *, source, started):
-    from app.usecases.tools import _plain
+    from app.usecases.tools import to_plain_data
 
-    summary = {k: _plain(payload.edit_result[k]) for k in ("status", "applied", "not_applied")}
+    summary = {k: to_plain_data(payload.edit_result[k]) for k in ("status", "applied", "not_applied")}
     request = {
         "source": source,
         "ops": [
-            op.model_dump(mode="json", by_alias=True, exclude_none=True) if isinstance(op, BaseModel) else _plain(op)
+            op.model_dump(mode="json", by_alias=True, exclude_none=True)
+            if isinstance(op, BaseModel)
+            else to_plain_data(op)
             for op in ops
         ],
     }

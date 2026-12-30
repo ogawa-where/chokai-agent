@@ -13,7 +13,7 @@ from app.usecases.planning.core.dates import (
     parse_time_text,
     sun_times,
 )
-from app.usecases.planning.read.unread import _REQUEST, _norm
+from app.usecases.planning.read.unread import EDIT_REQUEST, nfkc_strip
 
 # 人数の言い方（「4人です」「大人5人」「3 adults」）。人数は LLM の引数と、聞き取りの途中の規則が読む
 _PARTY_COUNT = re.compile(
@@ -33,7 +33,7 @@ class Reader:
 
     def __init__(self, data, lang: str, today: Date, shown=None, turn=None, evidence: list[str] | None = None) -> None:
         self.data, self.lang, self.today, self.shown, self.turn = data, lang, today, shown, turn
-        self.evidence = [_norm(e).casefold() for e in (evidence or []) if e and _norm(e)]
+        self.evidence = [nfkc_strip(e).casefold() for e in (evidence or []) if e and nfkc_strip(e)]
 
     def claimed(self, clause: str) -> bool:
         """節のどこかを、既存の読み取りのどれかが読めるか。"""
@@ -54,7 +54,7 @@ class Reader:
         from app.usecases.planning.read.request_kind import lunch_request
         from app.usecases.planning.read.value_mentions import value_mentions
 
-        c = _norm(clause)
+        c = nfkc_strip(clause)
         folded = c.casefold()
         data, lang, today = self.data, self.lang, self.today
         if any(e in folded or (len(folded) >= 4 and folded in e) for e in self.evidence):
@@ -82,7 +82,7 @@ class Reader:
             lambda: parse_stay(c, lang),
             lambda: resolve_place(c, data, lang),
             lambda: _OUTDOOR.search(folded),
-            lambda: mentioned_activities(c, data) if (not self.shown and _REQUEST.search(c)) else None,
+            lambda: mentioned_activities(c, data) if (not self.shown and EDIT_REQUEST.search(c)) else None,
         ]
         if not named:
             checks += [
@@ -121,13 +121,13 @@ class Reader:
         """表示中のプランがあるとき、直しの読み取り（操作・お昼）が読めるか。"""
         if self.shown is None or self.turn is None:
             return False
-        from app.usecases.planning.read.edit_request import _lunch_phrase_ops, ops_from_text
+        from app.usecases.planning.read.edit_request import lunch_phrase_ops, ops_from_text
 
         probe = copy.copy(self.turn)
         probe.payloads = []
         probe.plan_payload = self.shown
         probe.user_text = c
         try:
-            return bool(ops_from_text(c, probe) or _lunch_phrase_ops(c.casefold(), self.shown, self.data))
+            return bool(ops_from_text(c, probe) or lunch_phrase_ops(c.casefold(), self.shown, self.data))
         except Exception:  # noqa: BLE001 - 直しの読み取りの失敗は「読めた」とは数えない
             return False

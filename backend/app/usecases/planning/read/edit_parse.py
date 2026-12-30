@@ -260,7 +260,7 @@ def quoted_question(text: str) -> bool:
     )
 
 
-def _operation_text(text: str) -> str:
+def operation_text(text: str) -> str:
     return re.sub(
         r"入れて(?:いません|いない|ない)|入れ(?:ません(?!か)|ない)|入らない|"
         r"組み込まれて(?:いない|いません)|組み込まない|追加しない",
@@ -272,7 +272,7 @@ def _operation_text(text: str) -> str:
 def explicit_operation(text):
     if quoted_question(text):
         return False
-    text = _operation_text(text)
+    text = operation_text(text)
     # 1つの節の助言の問いが、別の節の依頼を打ち消さないようにする
     return any(
         (
@@ -342,7 +342,7 @@ def is_edit_request(text: str, lang: str = "ja") -> bool:
         r"入れないで|追加しないで|組み込まないで|\b(?:do not|don.t)\s+(?:add|include|remove|move)", t
     ) or negated_removal(t):
         return False
-    operation = _operation_text(t)
+    operation = operation_text(t)
     if not re.search(_KEEP_SCOPE, t):
         operation = re.sub(
             _KEEP, " ", operation
@@ -700,7 +700,7 @@ def parse_edit(text: str, ctx: EditContext, data, lang: str = "ja", llm: dict | 
     t = _norm(text)
     if not is_edit_request(t, lang):
         return None
-    parsed = _text_edit(_operation_text(t), ctx, data)
+    parsed = _text_edit(operation_text(t), ctx, data)
     # 「もっと温泉に行きたい」「滝を見に行きたい」は好みの表明（関心の経路で組み直し、変わらなければ
     # add_one の案になる）。名指しが無く、足す動詞・「も」「もう1つ」が無い願望は直しにしない
     if (

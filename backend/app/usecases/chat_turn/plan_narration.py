@@ -8,13 +8,13 @@ import re
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanState
 from app.usecases.conversation_memory import (
-    _plain,
     already_said,
     distinct_plan_reply,
     drop_consecutive_repeats,
     omit_repeated_pending_question,
     reply_key,
     strip_history_markers,
+    strip_plan_marks,
 )
 from app.usecases.i18n import t as tr
 from app.usecases.planning.core.peak import append_answer
@@ -84,7 +84,7 @@ def base_chat_plan_text(payload, turn, settings):
         if (
             getattr(payload.question, "key", None) != "wish"
             and reply_key(text)
-            and reply_key(text) == reply_key(_plain(turn.prev_assistant or ""))
+            and reply_key(text) == reply_key(strip_plan_marks(turn.prev_assistant or ""))
         ):  # 候補を挙げる聞き返しは、二巡目も同じ文のまま
             text = ("As before, " + text[:1].lower() + text[1:]) if turn.lang == "en" else "さきほどと同じで、" + text
         return text
@@ -95,7 +95,7 @@ def base_chat_plan_text(payload, turn, settings):
         text = distinct_plan_reply(text, getattr(turn, "recent_assistant", []), turn.lang, changed=changed)
     if before is not None and before.status == "ok" and payload.status == "ok":
         # 直しの返事で直前と同じ一文（「お昼は…のままです」・同じ断りの並べ替え）を繰り返さない
-        trimmed = drop_consecutive_repeats(text, _plain(turn.prev_assistant or ""))
+        trimmed = drop_consecutive_repeats(text, strip_plan_marks(turn.prev_assistant or ""))
         text = trimmed or (text if changed else already_said(turn.lang))
     return text
 

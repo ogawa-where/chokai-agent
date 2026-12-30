@@ -19,63 +19,63 @@ from app.usecases.planning.core.scoring import base_score, weighted
 from app.usecases.planning.core.turn_args import EditOutcome, EditSpec, PlanTurn
 from app.usecases.planning.read.edit_request import PlanEditOp, ops_from_text
 from app.usecases.planning.run import engine
-from app.usecases.planning.run.edit_apply_ops import _apply_ops
+from app.usecases.planning.run.edit_apply_ops import apply_ops
 from app.usecases.planning.run.edit_build_stages import (
-    _base_for,
-    _decide_flags,
-    _first_build,
-    _fit_time_change,
-    _keep_lunch_nearby,
-    _lunch_options,
-    _make_baseline,
-    _more_with_consent,
-    _satisfied,
+    base_for,
+    decide_flags,
+    first_build,
+    fit_time_change,
+    keep_lunch_nearby,
+    lunch_options,
+    make_baseline,
+    more_with_consent,
+    satisfied,
 )
 from app.usecases.planning.run.edit_check import edit_satisfied, prepare
 from app.usecases.planning.run.edit_closing import (
-    _already_reply,
-    _avoid_repeat,
-    _evening_notice,
-    _lunch_failure_reply,
-    _record_result,
-    _refusal_reasons,
-    _time_ack_reply,
+    already_reply,
+    avoid_repeat,
+    evening_notice,
+    lunch_failure_reply,
+    record_result,
+    refusal_reasons,
+    time_ack_reply,
 )
-from app.usecases.planning.run.edit_dropped import _applied_sentences, _say_dropped_requests, _say_what_was_dropped
+from app.usecases.planning.run.edit_dropped import applied_sentences, say_dropped_requests, say_what_was_dropped
 from app.usecases.planning.run.edit_offers import (
-    _explicit_lunch_note,
-    _guarded_time_reply,
-    _no_proposal_reply,
-    _nothing_more_to_add,
-    _offer_choices,
-    _offer_proposal,
-    _offer_removal,
-    _only_additions,
-    _question_for_lunch,
-    _sea_reply,
-    _tidy_result,
+    explicit_lunch_note,
+    guarded_time_reply,
+    no_proposal_reply,
+    nothing_more_to_add,
+    offer_choices,
+    offer_proposal,
+    offer_removal,
+    only_additions,
+    question_for_lunch,
+    sea_reply,
+    tidy_result,
 )
 from app.usecases.planning.run.edit_read_stages import (
-    _absent_kind_note,
-    _already_in_plan,
-    _ask_what_to_change,
-    _boundary_note,
-    _confirmed_proposal,
-    _init_edit_state,
-    _lunch_shortcuts,
-    _read_context,
-    _unresolved_wish_only,
+    absent_kind_note,
+    already_in_plan,
+    ask_what_to_change,
+    boundary_note,
+    confirmed_proposal,
+    init_edit_state,
+    lunch_shortcuts,
+    read_context,
+    unresolved_wish_only,
 )
-from app.usecases.planning.run.edit_reply_change import _compose_reply, _free_time_notice
+from app.usecases.planning.run.edit_reply_change import compose_reply, free_time_notice
 from app.usecases.planning.run.edit_spec_offers import (
-    _already_outcome,
-    _area_offer,
-    _edit_refusal,
-    _extension_offer,
-    _replace_offers,
-    _restore_offers,
+    already_outcome,
+    area_offer,
+    edit_refusal,
+    extension_offer,
+    replace_offers,
+    restore_offers,
 )
-from app.usecases.planning.run.edit_state import _TAG_KINDS, _TIME_OPS, _EditRun, _Proposal, _start_run
+from app.usecases.planning.run.edit_state import TAG_KINDS, TIME_OPS, EditRun, Proposal, start_run
 from app.usecases.planning.run.edit_texts import short_name
 from app.usecases.planning.write.compound_requests import pieces
 from app.usecases.planning.write.condition_text import natural_condition_note
@@ -85,35 +85,35 @@ if TYPE_CHECKING:
     from app.core.settings import Settings
 
 
-def _retry_with_readers(run: _EditRun) -> PlanPayload | None:
+def _retry_with_readers(run: EditRun) -> PlanPayload | None:
     """LLM の操作が 1 つも成り立たず、文から読んだ操作が別にあるときは、そちらでやり直す。"""
     if not run.valid and run.ops and (fallback := ops_from_text(run.text, run.turn)) and fallback != run.ops:
         return run_plan_edit(fallback, run.turn, run.settings, user_text=run.text)
     return None
 
 
-def _verify_specs(run: _EditRun) -> None:
+def _verify_specs(run: EditRun) -> None:
     """追加が入らなければ既存の延長試行を使う。同意がある場合だけ自動で採用する。"""
     st, shown, data, lang = run.st, run.shown, run.data, run.lang
     baseline = run.baseline
     for op, spec in run.specs:
         if spec.op in ("add_one", "add", "move") and (
-            not _satisfied(run, spec, run.result) or (spec.op == "add" and spec.target in run.old)
+            not satisfied(run, spec, run.result) or (spec.op == "add" and spec.target in run.old)
         ):
-            outcome = run_edit(spec, st, _base_for(run, spec), run.now, run.weather, data, lang)
+            outcome = run_edit(spec, st, base_for(run, spec), run.now, run.weather, data, lang)
             run.options = outcome.options
             run.refusal_text = re.sub(r"\.([A-Z])", r". \1", outcome.text) if lang == "en" else outcome.text
             extension = next((s for _, s in run.options if s and s.op == "extend"), None)
             if run.consent and extension:
-                outcome = run_edit(extension, st, _base_for(run, spec), run.now, run.weather, data, lang)
+                outcome = run_edit(extension, st, base_for(run, spec), run.now, run.weather, data, lang)
             candidate = outcome.payload
-            if all(_satisfied(run, other, candidate) for _, other in run.specs if other.op != "add_one"):
+            if all(satisfied(run, other, candidate) for _, other in run.specs if other.op != "add_one"):
                 run.result = candidate
             elif outcome.status != "applied" and run.result.status != "ok" and not run.time_notes:
                 # 名指しの追加が入らないときは、まとめて組んだ失敗の行程（no_plan）で一般の拒否文に
                 # 置き換えない。その場所の理由（「丸池様は今の時間では入りません」）と確かめた案を残す。
                 run.result = shown.model_copy(deep=True)
-        if not _satisfied(run, spec, run.result) or (
+        if not satisfied(run, spec, run.result) or (
             spec.op == "add_one" and len(activities(run.result)) - len(activities(baseline)) < (op.count or 1)
         ):
             run.failures.append({"op": op.op, "reason": "time_window_or_gate"})
@@ -121,13 +121,13 @@ def _verify_specs(run: _EditRun) -> None:
     settled = {
         op.op
         for op, spec in run.specs
-        if _satisfied(run, spec, run.result)
+        if satisfied(run, spec, run.result)
         and not (spec.op == "add_one" and len(activities(run.result)) - len(activities(baseline)) < (op.count or 1))
     }
     run.failures = [f for f in run.failures if not (f["reason"] == "time_window_or_gate" and f["op"] in settled)]
 
 
-def _guard_result(run: _EditRun) -> None:
+def _guard_result(run: EditRun) -> None:
     """成立済みの行程を失敗した組み直しで置き換えない。地域が変わる・組めないときは表示中の行程のままにする。"""
     shown = run.shown
     run.guarded = guard_rebuild(
@@ -139,7 +139,7 @@ def _guard_result(run: _EditRun) -> None:
         run.data,
         run.lang,
         allowed_removals=run.requested_removals | run.time_removals,
-        timed=bool(run.time_notes) or any(o.op in _TIME_OPS for o in run.ops),
+        timed=bool(run.time_notes) or any(o.op in TIME_OPS for o in run.ops),
     )
     if run.guarded:
         run.result = run.guarded.payload
@@ -153,7 +153,7 @@ def _guard_result(run: _EditRun) -> None:
         run.failures += [{"op": o.op, "reason": "no_feasible_plan"} for o in run.valid]
 
 
-def _proposal_for(run: _EditRun, activity, single_fewer: bool) -> _Proposal | None:
+def _proposal_for(run: EditRun, activity, single_fewer: bool) -> Proposal | None:
     """この体験を足す（1 か所だけのときは短い体験へ替える）案が成立するか試す。成立すれば案を返す。"""
     shown, old, data, lang, now, weather = run.shown, run.old, run.data, run.lang, run.now, run.weather
     spec = (
@@ -213,10 +213,10 @@ def _proposal_for(run: _EditRun, activity, single_fewer: bool) -> _Proposal | No
         button = f"Shorten and add {name}" if lang == "en" else f"短くして{short_name(name)}を足す"
     if any(label in p for p in run.recent):
         return None
-    return _Proposal(label, spec, button, lead, candidate, shortened_ids)
+    return Proposal(label, spec, button, lead, candidate, shortened_ids)
 
 
-def _search_proposal(run: _EditRun, single_fewer: bool, wanted_tags: list[str]) -> _Proposal | None:
+def _search_proposal(run: EditRun, single_fewer: bool, wanted_tags: list[str]) -> Proposal | None:
     """足せる体験を、近い地域・短い順に探す。山の希望は、無ければ森・湿原へ広げる。"""
     shown, old, data = run.shown, run.old, run.data
     candidates = sorted(
@@ -241,7 +241,7 @@ def _search_proposal(run: _EditRun, single_fewer: bool, wanted_tags: list[str]) 
     return None
 
 
-def _propose_addition(run: _EditRun) -> None:
+def _propose_addition(run: EditRun) -> None:
     """足せなかった「もっと」と、1 か所だけの「減らす」には、成立を確かめた案を 1 つ出す。直近と同じ案は避ける。"""
     shown, ops = run.shown, run.ops
     run.recent = [e.get("reply", "") for e in shown.plan_state.edits[-3:]]
@@ -254,77 +254,77 @@ def _propose_addition(run: _EditRun) -> None:
         or (run.wants_more and not run.changed and (not concrete or repeated) and not any(o.kind == "sea" for o in ops))
     ):
         return
-    wanted_tags = [x for o in run.valid for x in (o.kind or "").split(",") if x in _TAG_KINDS] if run.wants_more else []
+    wanted_tags = [x for o in run.valid for x in (o.kind or "").split(",") if x in TAG_KINDS] if run.wants_more else []
     proposal = _search_proposal(run, single_fewer, wanted_tags)
     if proposal:
-        _offer_proposal(run, proposal, single_fewer, wanted_tags)
+        offer_proposal(run, proposal, single_fewer, wanted_tags)
     else:
-        _no_proposal_reply(run, single_fewer, concrete, wanted_tags)
+        no_proposal_reply(run, single_fewer, concrete, wanted_tags)
 
 
 # 段の並び。「返す」と書いた段（-> PlanPayload | None）は、結果が決まれば PlanPayload を返してそこで終わる。
 # ほかの段（-> None）は run の状態を書くだけ。順序に依存するもの:
-#   _init_edit_state は _lunch_shortcuts のあと（お昼の組み直しは、お昼の希望を書く前の st を使う）
-#   _decide_flags は _apply_ops のあと（valid から決める。以降の段が lunch_requested・wants_more を読む）
-#   _make_baseline は _fit_time_change のあと（included の確定後に作る。_more_with_consent 以降が読む）
-#   _compose_reply が changed・reply を作る。それ以降の段は reply を書き換える
+#   init_edit_state は lunch_shortcuts のあと（お昼の組み直しは、お昼の希望を書く前の st を使う）
+#   decide_flags は apply_ops のあと（valid から決める。以降の段が lunch_requested・wants_more を読む）
+#   make_baseline は fit_time_change のあと（included の確定後に作る。more_with_consent 以降が読む）
+#   compose_reply が changed・reply を作る。それ以降の段は reply を書き換える
 _STAGES = (
     # 読む：状態と文脈を用意し、直さず答えられる場合は返す
-    _confirmed_proposal,  # 返す：確認済みの案がそのまま成立するなら、その行程
-    _read_context,
-    _already_in_plan,  # 返す：入っている場所をまた入れてと言われた
-    _unresolved_wish_only,  # 返す：入れたい語に当たる体験が無い・複数ある（操作が読めない）
-    _lunch_shortcuts,  # 返す：お昼いらない・お弁当
-    _init_edit_state,
-    _absent_kind_note,  # 返す：端に寄せる種類がもう入っていない
-    _boundary_note,  # 返す：端がもうその種類
-    _ask_what_to_change,  # 返す：変える操作が1つも読めない
+    confirmed_proposal,  # 返す：確認済みの案がそのまま成立するなら、その行程
+    read_context,
+    already_in_plan,  # 返す：入っている場所をまた入れてと言われた
+    unresolved_wish_only,  # 返す：入れたい語に当たる体験が無い・複数ある（操作が読めない）
+    lunch_shortcuts,  # 返す：お昼いらない・お弁当
+    init_edit_state,
+    absent_kind_note,  # 返す：端に寄せる種類がもう入っていない
+    boundary_note,  # 返す：端がもうその種類
+    ask_what_to_change,  # 返す：変える操作が1つも読めない
     # 組む：操作を読み、まとめて一度だけ組む
-    _apply_ops,  # 操作を 1 つずつ読む（specs・valid・failures・時刻の条件）
+    apply_ops,  # 操作を 1 つずつ読む（specs・valid・failures・時刻の条件）
     _retry_with_readers,  # 返す：成立した操作が無ければ、文から読んだ操作でやり直した結果
-    _decide_flags,
-    _first_build,
-    _fit_time_change,
-    _lunch_options,
-    _make_baseline,
-    _more_with_consent,
+    decide_flags,
+    first_build,
+    fit_time_change,
+    lunch_options,
+    make_baseline,
+    more_with_consent,
     # 検証：組んだ行程が頼まれた形か確かめ、成立済みの行程を守る
     _verify_specs,
     _guard_result,
-    _keep_lunch_nearby,
+    keep_lunch_nearby,
     # 返答：changed と reply を決め、質問・案・言い直しを整える
-    _compose_reply,
-    _explicit_lunch_note,
-    _question_for_lunch,
-    _offer_removal,
-    _only_additions,
-    _tidy_result,
-    _offer_choices,
-    _nothing_more_to_add,
-    _sea_reply,
-    _guarded_time_reply,
+    compose_reply,
+    explicit_lunch_note,
+    question_for_lunch,
+    offer_removal,
+    only_additions,
+    tidy_result,
+    offer_choices,
+    nothing_more_to_add,
+    sea_reply,
+    guarded_time_reply,
     _propose_addition,
-    _already_reply,
-    _lunch_failure_reply,
-    _time_ack_reply,
-    _avoid_repeat,
-    _evening_notice,
-    _free_time_notice,
-    _refusal_reasons,
-    # 記録は表のあと（_record_result が result を返す）
+    already_reply,
+    lunch_failure_reply,
+    time_ack_reply,
+    avoid_repeat,
+    evening_notice,
+    free_time_notice,
+    refusal_reasons,
+    # 記録は表のあと（record_result が result を返す）
 )
 
 
 def _run_plan_edit(
     ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | None = None, *, user_text: str = ""
 ) -> PlanPayload:
-    """_STAGES を順に走らせ、結果を返す段があればそこで終わる。最後は _record_result の結果を返す。"""
-    run = _start_run(ops, turn, settings, user_text)
+    """_STAGES を順に走らせ、結果を返す段があればそこで終わる。最後は record_result の結果を返す。"""
+    run = start_run(ops, turn, settings, user_text)
     for stage in _STAGES:
         done = stage(run)
         if done is not None:
             return done
-    return _record_result(run)
+    return record_result(run)
 
 
 def plan_context_block(payload: PlanPayload, state: PlanState, data, *, now, weather, lang: str = "ja") -> str:
@@ -498,7 +498,7 @@ def _run_lunch_apart(turn, settings, text) -> PlanPayload | None:
         ops_from_text(" ".join(other_parts), turn), turn, settings, user_text=(", " if en else "、").join(other_parts)
     )
     second = _run_plan_edit(ops_from_text(lunch_parts[0], turn), turn, settings, user_text=lunch_parts[0])
-    lead = _applied_sentences(
+    lead = applied_sentences(
         first.change_note or ""
     )  # あとのお昼の直しで時刻が動くので、最初の直しは変えた内容の文だけ言う（帰着・詰めた・そのままの文は、お昼の直しのあとで変わる）
     notes = [n for n in (lead, second.change_note) if n]
@@ -528,9 +528,9 @@ def run_plan_edit(ops, turn, settings=None, *, user_text=""):
         ops, turn, settings, user_text=user_text
     )
     if shown:
-        _say_what_was_dropped(ops, result, turn, shown, get_planning_data(settings), user_text or turn.user_text)
+        say_what_was_dropped(ops, result, turn, shown, get_planning_data(settings), user_text or turn.user_text)
         if not confirmed:
-            _say_dropped_requests(result, turn, shown, get_planning_data(settings), user_text or turn.user_text)
+            say_dropped_requests(result, turn, shown, get_planning_data(settings), user_text or turn.user_text)
     if (
         any(o.op == "more" and o.when in ("morning", "afternoon") for o in ops)
         and result.edit_result
@@ -586,20 +586,20 @@ def run_edit(spec, state, shown, now, weather, data, lang="ja"):
         status, payload, text = "applied", result, describe_change(shown, result, data, lang, spec.op)
     else:
         if already:
-            return _already_outcome(spec, state, shown, data, lang, old)
-        text, reason = _edit_refusal(spec, state, shown, result, st, now, weather, data, lang, old, already)
-        text += _extension_offer(spec, state, shown, st, now, weather, data, lang, already, options)
+            return already_outcome(spec, state, shown, data, lang, old)
+        text, reason = edit_refusal(spec, state, shown, result, st, now, weather, data, lang, old, already)
+        text += extension_offer(spec, state, shown, st, now, weather, data, lang, already, options)
         if spec.op in ("add", "add_one") and not already and (not spec.target or spec.target in data.activities):
-            text += _replace_offers(spec, state, shown, now, weather, data, lang, old, options)
+            text += replace_offers(spec, state, shown, now, weather, data, lang, old, options)
         if (
             len(options) < 3
             and spec.op in ("add", "add_one")
             and not already
             and (not spec.target or spec.target in data.activities)
         ):
-            _area_offer(spec, state, shown, now, weather, data, lang, options)
+            area_offer(spec, state, shown, now, weather, data, lang, options)
         if spec.op in ("add", "add_one") and not already:
-            _restore_offers(spec, state, shown, now, weather, data, lang, old, options)
+            restore_offers(spec, state, shown, now, weather, data, lang, old, options)
         status = "offered" if options or already else "refused"
 
         # 問いは最後に1つ（延ばすだけ→延ばしますか？／替えるだけ→替えますか？／いくつか→どれにしますか？）

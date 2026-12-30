@@ -24,7 +24,7 @@ from app.usecases.planning.core.scoring import season_fit
 from app.usecases.text import clip_words
 
 
-def _liked(ctx: PlanContext) -> list[str]:
+def liked_interests(ctx: PlanContext) -> list[str]:
     return [t for t, i in sorted(ctx.interests.items(), key=lambda x: (-x[1].mean, x[0])) if i.mean > 0 and not i.avoid]
 
 
@@ -133,7 +133,7 @@ class _ReasonParts:
         """主句（価値・関心・季節・ばらつきのいずれか）。戻りは（句, 価値で選ばれたか）。"""
         a, ctx, lang = self.a, self.ctx, self.lang
         clauses = []
-        liked = _liked(ctx)
+        liked = liked_interests(ctx)
         tag_hit = next((tag for tag in (a.primary_tag, a.secondary_tag) if tag in liked), None)
         _, season_tag = season_fit(a, ctx.day)
         value_hit = next((v for v in ctx.chosen_values if ctx.data.value_tags.get(a.id, {}).get(v) == 2), None)

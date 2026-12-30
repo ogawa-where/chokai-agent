@@ -222,7 +222,7 @@ def failure_text(failures, shown, data, now, weather, lang):
     )
 
 
-_TAG_NAMES = {
+TAG_NAMES = {
     "mountain": ("山", "mountain"),
     "wetland_forest": ("森・湿原", "forest or wetland"),
     "water": ("水辺", "water"),
@@ -243,23 +243,23 @@ def short_name(name):
     return name
 
 
-def _tag_none_note(tags, lang):
-    ja = "・".join(_TAG_NAMES[x][0] for x in tags)
-    en = " / ".join(_TAG_NAMES[x][1] for x in tags)
+def tag_none_note(tags, lang):
+    ja = "・".join(TAG_NAMES[x][0] for x in tags)
+    en = " / ".join(TAG_NAMES[x][1] for x in tags)
     if lang == "en":
         return f"No {en} experience fits this day: it is closed for the season or does not fit the time window, so I did not add one."
     return f"{ja}の体験は、この時期・この時間では季節の閉鎖や営業・移動の条件で入れられないため、足していません。"
 
 
-def _tag_fallback_note(tags, lang):
-    ja = "・".join(_TAG_NAMES[x][0] for x in tags)
-    en = " / ".join(_TAG_NAMES[x][1] for x in tags)
+def tag_fallback_note(tags, lang):
+    ja = "・".join(TAG_NAMES[x][0] for x in tags)
+    en = " / ".join(TAG_NAMES[x][1] for x in tags)
     if lang == "en":
         return f"{en.capitalize()} experiences do not fit this day (season or time), so here is a nearby alternative, a forest or wetland walk."
     return f"{ja}の体験は、この時期・この時間には入れられません。近い代わりに、麓の森・湿原の散策を選びました。"
 
 
-def _lunch_failure_texts(failure: str, lunch, lang: str) -> tuple[str, str]:
+def lunch_failure_texts(failure: str, lunch, lang: str) -> tuple[str, str]:
     """お昼だけの変更（長く・早く・軽く・地元料理）ができない理由と、代わりの案の一文。"""
     reason = {
         "lunch_light": ("Lunch cannot be shortened by the current planner.", "昼食だけの時間短縮はできません。"),

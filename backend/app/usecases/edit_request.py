@@ -13,10 +13,10 @@ from app.usecases.planning.apply.condition_phrases import condition_only
 from app.usecases.planning.read import edit_request as edit_read
 from app.usecases.planning.read.day_shape import day_shape_request
 from app.usecases.planning.read.edit_parse import (
-    _operation_text,
     edit_turn_requested,
     is_plan_question,
     is_plan_reflection,
+    operation_text,
 )
 from app.usecases.planning.read.edit_remove import negated_removal
 from app.usecases.planning.read.edit_request import absent_kind_removal, boundary_request
@@ -85,6 +85,6 @@ def edit_requested(turn):
     return bool(
         edit_turn_requested(turn)
         or day_shape_request(turn.user_text)
-        or _EDIT_CUES.search(_operation_text(turn.user_text))
+        or _EDIT_CUES.search(operation_text(turn.user_text))
         or re.search(r"やっぱり.*(?:時|[:：]).*から", turn.user_text)
     )

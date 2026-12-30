@@ -187,7 +187,7 @@ def _enclosing_paren(text: str, pos: int) -> tuple[int, int] | None:
 _SOURCE_WORD = r"(?:出典|参照|[Ss]ources?|[Rr]eferences?)"  # 英語の答え（lang.py）の「Source:」も
 
 
-_SOURCE_LINE = re.compile(rf"^\s*(?:[-・*]\s*)?(?:\*\*)?{_SOURCE_WORD}(?:\*\*)?\s*[:：]?\s*$")
+SOURCE_LINE = re.compile(rf"^\s*(?:[-・*]\s*)?(?:\*\*)?{_SOURCE_WORD}(?:\*\*)?\s*[:：]?\s*$")
 
 
 def _remove_doc_mention(text: str, s: int, e: int, retrieved) -> str:
@@ -214,7 +214,7 @@ def _remove_doc_mention(text: str, s: int, e: int, retrieved) -> str:
     line_end = text.find("\n", item_end)
     line_end = len(text) if line_end < 0 else line_end
     rest = text[line_start:s] + text[item_end:line_end]
-    if _SOURCE_LINE.match(re.sub(r"[／;；、,，\s]+$", "", rest)) or re.fullmatch(
+    if SOURCE_LINE.match(re.sub(r"[／;；、,，\s]+$", "", rest)) or re.fullmatch(
         r"\s*(?:[-・*]\s*)?[／;；、,，]?\s*", rest
     ):
         # 「出典: 05_….md > …」だけの行 → 行ごと

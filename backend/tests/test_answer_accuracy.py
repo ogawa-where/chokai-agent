@@ -91,9 +91,9 @@ def test_e02_recheck_finds_the_guide_fee_in_place_sections(data, groups):
     settings = Settings()
     sites = subject_sites(E02_Q, data)
     assert [s.id for s in sites] == ["SITE-0009"]
-    from app.usecases.placeless import _site_terms
+    from app.usecases.placeless import site_terms
 
-    places = sorted({t for s in sites for t in _site_terms(s.name, groups)})
+    places = sorted({t for s in sites for t in site_terms(s.name, groups)})
     terms, _ = recheck_topic_terms(E02_Q, E02_ABSENCE, places)
     lines = recheck_lines(settings, terms, places, question=E02_Q, absence=E02_ABSENCE, already="")
     assert any("7,700円" in l["line"] and "案内人の会" in l["line"] for l in lines)

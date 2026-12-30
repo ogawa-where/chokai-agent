@@ -7,7 +7,7 @@ from typing import Any, Literal, cast
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.json_schema import SkipJsonSchema
 
-from app.usecases.planning.core.dates import _MORNING_ONLY, _MORNING_ONLY_EN, parse_time_text, sun_times
+from app.usecases.planning.core.dates import MORNING_ONLY, MORNING_ONLY_EN, parse_time_text, sun_times
 from app.usecases.planning.core.plan_view import activities, clock, period
 from app.usecases.planning.core.turn_args import EditSpec, PlanTurn
 from app.usecases.planning.read.date_proposals import looks_like_time_proposal
@@ -242,7 +242,7 @@ class _OpsRun:
         self.when: Any = None
 
 
-def _lunch_phrase_ops(text: str, shown, data) -> list[PlanEditOp] | None:
+def lunch_phrase_ops(text: str, shown, data) -> list[PlanEditOp] | None:
     """お昼の言い回し（軽め・いらない・入れる・お弁当・場所の指定・長さ・早め・地元）の操作。お昼の話でなければ None。"""
     if topic(text, "light_meal") and re.search(r"お昼|昼食|昼は|ランチ|軽食|lunch", text):
         return [PlanEditOp(op="set_lunch", kind="light")]
@@ -350,7 +350,7 @@ def _ops_clauses_and_special(r: _OpsRun) -> Any:
         and not mentioned_activities(text, data)
     ):
         return [PlanEditOp(op="add", kind="waterfall")]
-    lunch_ops = _lunch_phrase_ops(text, shown, data)
+    lunch_ops = lunch_phrase_ops(text, shown, data)
     if lunch_ops:
         return lunch_ops
     if re.search(r"午前.*午後.*入れ替|\b(?:switch|swap)\b.*morning.*afternoon", text):
@@ -502,7 +502,7 @@ def _ops_conditions(r: _OpsRun) -> Any:
         parsed
         and parsed[0] is not None
         and parsed[1] is not None
-        and (_MORNING_ONLY.search(text) or _MORNING_ONLY_EN.search(text))
+        and (MORNING_ONLY.search(text) or MORNING_ONLY_EN.search(text))
     ):
         out.insert(
             0, PlanEditOp(op="set_start", time=user_text)

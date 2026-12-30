@@ -12,11 +12,11 @@ from app.usecases.planning.core.plan_view import Named, activities, clock, title
 from app.usecases.planning.core.turn_args import EditSpec
 from app.usecases.planning.run import engine
 from app.usecases.planning.run.edit_check import edit_satisfied, prepare
-from app.usecases.planning.run.edit_state import _EditRun, _Proposal, near_sea
-from app.usecases.planning.run.edit_texts import _tag_fallback_note, _tag_none_note
+from app.usecases.planning.run.edit_state import EditRun, Proposal, near_sea
+from app.usecases.planning.run.edit_texts import tag_fallback_note, tag_none_note
 
 
-def _explicit_lunch_note(run: _EditRun) -> None:
+def explicit_lunch_note(run: EditRun) -> None:
     """お昼の場所を名指しされたのに、その場所に決まらなかったとき、表示中のお昼のままだと言う。"""
     data, lang = run.data, run.lang
     explicit_lunch = next((o for o in run.ops if o.op == "set_lunch" and o.target in data.lunch_spots), None)
@@ -31,7 +31,7 @@ def _explicit_lunch_note(run: _EditRun) -> None:
             )
 
 
-def _question_for_lunch(run: _EditRun) -> None:
+def question_for_lunch(run: EditRun) -> None:
     """「もうそうなっている」の文だけを返す場合と、お昼の案を選ぶ質問を決める。"""
     result = run.result
     if run.already_notes and not run.valid:
@@ -51,7 +51,7 @@ def _question_for_lunch(run: _EditRun) -> None:
         )
 
 
-def _offer_removal(run: _EditRun) -> None:
+def offer_removal(run: EditRun) -> None:
     """何も変えられないとき、実際に成立した最小の削除案を一つ示す。時刻の変更には削除の案を出さない。"""
     result, shown, old, data, lang, st = run.result, run.shown, run.old, run.data, run.lang, run.st
     # 時刻の変更には削除の案を出さない（入らなければ新しい時間で組み直す）。
@@ -84,7 +84,7 @@ def _offer_removal(run: _EditRun) -> None:
                 break
 
 
-def _only_additions(run: _EditRun) -> None:
+def only_additions(run: EditRun) -> None:
     """「もっと」だけの依頼には、足す案だけを残す（外す・替える案は出さない）。"""
     result, lang = run.result, run.lang
     if run.wants_more and not any(o.kind or o.target for o in run.ops):
@@ -107,7 +107,7 @@ def _only_additions(run: _EditRun) -> None:
                 ]
 
 
-def _tidy_result(run: _EditRun) -> None:
+def tidy_result(run: EditRun) -> None:
     """result の編集用の一時の値を片付け、英語の文の継ぎ目を整える。"""
     result = run.result
     if run.already_notes:
@@ -124,7 +124,7 @@ def _tidy_result(run: _EditRun) -> None:
         run.reply = re.sub(r"\.([A-Z])", r". \1", run.reply)
 
 
-def _offer_choices(run: _EditRun) -> None:
+def offer_choices(run: EditRun) -> None:
     """変えられなかったとき、理由の一文のあとに、選べる案を二つまで添える。"""
     if run.changed or run.lunch_requested:
         return
@@ -167,7 +167,7 @@ def _offer_choices(run: _EditRun) -> None:
         )
 
 
-def _nothing_more_to_add(run: _EditRun) -> None:
+def nothing_more_to_add(run: EditRun) -> None:
     """「もっと」で何も足せず、案も無いとき、この地域の場所がもう全部入っていると言う。"""
     shown, data, lang = run.shown, run.data, run.lang
     if (
@@ -193,7 +193,7 @@ def _nothing_more_to_add(run: _EditRun) -> None:
             )
 
 
-def _sea_reply(run: _EditRun) -> None:
+def sea_reply(run: EditRun) -> None:
     """海の近くの追加が入らないときは、本当の理由（季節・営業か、時間と移動か）と確かめた案を言う。"""
     lang, data, result, failures = run.lang, run.data, run.result, run.failures
     if not run.changed and any(o.kind == "sea" for o in run.ops):
@@ -239,7 +239,7 @@ def _sea_reply(run: _EditRun) -> None:
         run.reply = head + (" " if lang == "en" else "") + (" " if lang == "en" else "").join(tail)
 
 
-def _guarded_time_reply(run: _EditRun) -> None:
+def guarded_time_reply(run: EditRun) -> None:
     """時刻の変更で組み直せなかったとき、成立しなかった理由を言い、表示中のプランを残す。"""
     if run.guarded and run.time_notes:
         data, lang, result = run.data, run.lang, run.result
@@ -266,7 +266,7 @@ def _guarded_time_reply(run: _EditRun) -> None:
             )
 
 
-def _offer_proposal(run: _EditRun, proposal: _Proposal, single_fewer: bool, wanted_tags: list[str]) -> None:
+def offer_proposal(run: EditRun, proposal: Proposal, single_fewer: bool, wanted_tags: list[str]) -> None:
     """見つけた案を、options・質問・reply にする。同意があり 1 か所だけなら result を案の行程に替え、changed も True にする。"""
     lang, old = run.lang, run.old
     label, spec, button, lead, candidate = (
@@ -310,13 +310,13 @@ def _offer_proposal(run: _EditRun, proposal: _Proposal, single_fewer: bool, want
             else f"{lead}{label}を足せます（帰着 {arrival}）。入れますか？"
         )
         if wanted_tags and proposal.used_tags != wanted_tags:
-            run.reply = _tag_fallback_note(wanted_tags, lang) + (" " if lang == "en" else "") + run.reply
+            run.reply = tag_fallback_note(wanted_tags, lang) + (" " if lang == "en" else "") + run.reply
         if run.consent and len(old) >= 2 and run.refusal_text:
             first = re.split(r"(?<=。)|(?<=\.)\s+", run.refusal_text)[0]
             run.reply = first + (" " if lang == "en" else "") + run.reply
 
 
-def _no_proposal_reply(run: _EditRun, single_fewer: bool, concrete, wanted_tags: list[str]) -> None:
+def no_proposal_reply(run: EditRun, single_fewer: bool, concrete, wanted_tags: list[str]) -> None:
     """足す案が見つからなかったときの reply。確かめた案があればそれを、無ければ入らない理由を言う。"""
     lang = run.lang
     if single_fewer:
@@ -335,7 +335,7 @@ def _no_proposal_reply(run: _EditRun, single_fewer: bool, concrete, wanted_tags:
             else "移動と営業時間を確かめて成立した案は「" + "」か「".join(choices) + "」です。この案で組み直しますか？"
         )
     elif run.wants_more and wanted_tags:
-        run.reply = _tag_none_note(wanted_tags, lang)
+        run.reply = tag_none_note(wanted_tags, lang)
     elif run.wants_more:
         context = PlanContext.build(run.data, run.result.plan_state, run.now, run.weather)
         window = (

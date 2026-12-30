@@ -11,7 +11,7 @@ from app.usecases.planning.write import change_notes
 VOI_MIN_CHANGED = 1
 VOI_MODE = "any"
 VOI_MAX_CALLS = 6
-_CACHE = OrderedDict()
+RESULT_CACHE = OrderedDict()
 
 
 def interest_tags(data):
@@ -58,9 +58,9 @@ def matters(state, key, now, weather, data):
         now.second,
         now.microsecond,
     )
-    if cache_key in _CACHE:
-        _CACHE.move_to_end(cache_key)
-        return _CACHE[cache_key][1]
+    if cache_key in RESULT_CACHE:
+        RESULT_CACHE.move_to_end(cache_key)
+        return RESULT_CACHE[cache_key][1]
     values = {"party_count": (1, 3), "has_car": (False,), "effort": ("easy", "hard"), "interest": interest_tags(data)}[
         key
     ]
@@ -87,7 +87,7 @@ def matters(state, key, now, weather, data):
         if reason:
             result = True, reason
             break
-    _CACHE[cache_key] = (data, result)  # data を一緒に持ち、id(data) の再利用による取り違えを防ぐ
-    if len(_CACHE) > 256:
-        _CACHE.popitem(last=False)
+    RESULT_CACHE[cache_key] = (data, result)  # data を一緒に持ち、id(data) の再利用による取り違えを防ぐ
+    if len(RESULT_CACHE) > 256:
+        RESULT_CACHE.popitem(last=False)
     return result

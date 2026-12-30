@@ -31,7 +31,7 @@ from app.usecases.chat_turn.answer_stream import unanswered
 from app.usecases.chat_turn.sources import subject_sites
 from app.usecases.placeless import (
     PlacelessHint,
-    _site_terms,
+    site_terms,
 )
 from app.usecases.prompts import SYSTEM_PROMPT
 from app.usecases.prompts.answer import (
@@ -143,7 +143,7 @@ def run_recheck(
     data = get_planning_data(settings)
     sites = subject_sites(user_text, data, settings)
     groups = fact_name_groups(data)
-    place_terms = sorted({t for site in sites for t in _site_terms(site.name, groups)}, key=len, reverse=True)
+    place_terms = sorted({t for site in sites for t in site_terms(site.name, groups)}, key=len, reverse=True)
     terms, grep_terms = recheck_topic_terms(user_text, absence, place_terms)
     if not terms:
         return None

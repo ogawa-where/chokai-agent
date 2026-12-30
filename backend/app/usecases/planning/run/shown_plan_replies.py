@@ -513,7 +513,7 @@ def _trial(
     )
 
 
-def _lunch_options(
+def lunch_options(
     turn: PlanTurn,
     shown: PlanPayload,
     data: PlanningData,
@@ -761,7 +761,7 @@ def contextual_reply(turn, settings=None):
     if _LUNCH.search(text) and re.search(
         r"子ども|子供|安い|やすい|座って|店で|\b(?:kids?|children|cheap|affordable|seated|restaurant)\b", text, re.I
     ):
-        return _lunch_options(turn, shown, data, old, text, lang, en, settings)
+        return lunch_options(turn, shown, data, old, text, lang, en, settings)
     if _CHILD.search(text) and re.search(r"雨|屋内|\brain|indoors?\b", text, re.I):
         return _rain_child_offer(turn, shown, data, old, lang, en, settings)
     if not re.search(r"\d|[０-９]", text) and re.search(
