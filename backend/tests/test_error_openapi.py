@@ -7,6 +7,7 @@ import re
 import uuid
 from collections.abc import Callable
 from contextlib import asynccontextmanager
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -15,6 +16,7 @@ from app.core.settings import Settings
 from app.core.startup import set_repos
 from app.crud.repos_memory import MemoryRepos
 from app.main import create_app
+from app.routers import knowledge
 from app.usecases import accounts, conversations, llm_profile, plan_action, saved_plans, voice
 from app.usecases.chat_limit import ChatBusy
 from app.usecases.planning.apply.preferences import ActionError
@@ -58,6 +60,8 @@ def env(monkeypatch):
     monkeypatch.setattr("app.routers.admin.get_settings", lambda: settings)
     monkeypatch.setattr(accounts, "attempts", accounts.LoginAttempts())
     monkeypatch.setattr(llm_profile, "state", llm_profile.ProfileState())
+    # 検索の索引と埋め込みモデルが無い環境でも通るよう、資料は空の代役にする（/knowledge/section は 404 になる）
+    monkeypatch.setattr(knowledge, "get_knowledge_store", lambda: SimpleNamespace(chunks=[], sections=[]))
     repos = MemoryRepos()
     set_repos(repos)
     app = create_app()
