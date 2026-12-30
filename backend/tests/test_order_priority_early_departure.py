@@ -17,7 +17,7 @@ from app.usecases.planning.write.render import notes
 
 def fixture_state():
     return PlanState.model_validate(
-        json.loads((Path(__file__).parent / "fixtures/plan59_545.json").read_text())["plan_state"]
+        json.loads((Path(__file__).parent / "fixtures/stable_545_plan.json").read_text())["plan_state"]
     )
 
 

@@ -195,7 +195,7 @@ describe("lib/savedPlans", () => {
     for (const [, init] of fetchMock.mock.calls) expect(init.credentials).toBe("include");
   });
 
-  it("どの呼び出しにも 10 秒の AbortSignal が付く（計画3 最終レビュー I1）", async () => {
+  it("どの呼び出しにも 10 秒の AbortSignal が付く", async () => {
     const timeout = vi.spyOn(AbortSignal, "timeout");
     const fetchMock = vi
       .fn()

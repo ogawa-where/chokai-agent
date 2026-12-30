@@ -146,7 +146,7 @@ def test_context_rain_probability_no_fair_label_or_empty_candidates(researcher, 
 
 @pytest.mark.parametrize("lang", ["ja", "en"])
 def test_explicit_old_end_does_not_block_extension_trial(lang):
-    from test_plan52_edit_ops import turn
+    from test_edit_ops import turn
     from test_planning_edit_engine import run, setup
 
     st = setup()

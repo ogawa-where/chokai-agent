@@ -1,7 +1,7 @@
 """自然な言い方を、表示中の行程への操作として検証する。"""
 
 import pytest
-from test_plan52_edit_ops import turn as base_turn
+from test_edit_ops import turn as base_turn
 from test_planning_edit_engine import D
 
 from app.core.settings import Settings

@@ -132,7 +132,7 @@ def test_budget_instruction_hides_internal_limits():
 
 @pytest.mark.asyncio
 async def test_same_yuza_itinerary_and_chat_persistence():
-    from test_plan52_edit_ops import turn as edit_turn
+    from test_edit_ops import turn as edit_turn
 
     st = setup(540)
     st.conditions.areas.value = ["yuza"]

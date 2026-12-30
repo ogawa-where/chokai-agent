@@ -324,7 +324,7 @@ async def _chat_world(texts, lang="ja"):
 
     plan_action.build_plan, saved = build, plan_action.build_plan
     repos = MemoryRepos()
-    user = await repos.create_user("fix13a", "Owner", lang)
+    user = await repos.create_user("edit_owner", "Owner", lang)
     conv = await repos.create_conversation(user.id, "Trip")
     s = Settings(intake_questions=False)
     shown = [

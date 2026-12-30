@@ -369,7 +369,7 @@ def test_round2_relative_days(text, offset):
     assert parse_date_text(text, SUN) == (None if offset is None else SUN + timedelta(days=offset))
 
 
-def test_plan52_approximate_time():
+def test_approximate_time():
     """逐語の時刻指定 around も既存の時刻解決器で読む。"""
     from app.usecases.planning.core.dates import parse_time_text
 

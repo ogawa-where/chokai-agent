@@ -238,7 +238,7 @@ def test_minimal_payload_still_has_two_sentences():
         grounded(text, p)
 
 
-def test_plan41_reason_clauses_join_naturally():
+def test_reason_clauses_join_naturally():
     from app.usecases.thought import _why_en, _why_ja
 
     assert _why_ja("乗馬体験は予約が必要です") == "乗馬体験は予約が必要なので"

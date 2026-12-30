@@ -4,8 +4,8 @@ import asyncio
 from datetime import date, datetime
 
 import pytest
+from test_edit_ops import turn as edit_turn
 from test_forecast import weather
-from test_plan52_edit_ops import turn as edit_turn
 
 from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings

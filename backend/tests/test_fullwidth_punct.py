@@ -4,7 +4,7 @@ import asyncio
 from datetime import UTC, datetime, timezone
 
 import pytest
-import test_plan52_edit_ops as edit_tests
+import test_edit_ops as edit_tests
 from planning_fakes import fair
 from test_destination import DAY, NOW, D, plan, ready
 from test_planning_edit_engine import run, setup

@@ -120,7 +120,7 @@ describe("sendChatStream", () => {
     await expect(sendChatStream(USER, null)).rejects.toBeInstanceOf(ChatStreamError);
   });
 
-  it("error の code から利用者の言語の文を出す（英語。知らない code はサーバの文。最終レビュー I3）", async () => {
+  it("error の code から利用者の言語の文を出す（英語。知らない code はサーバの文）", async () => {
     const frame = (code: string) =>
       eventStream([
         `event: error\ndata: {"message":"AIサーバーに接続できませんでした。しばらくしてからお試しください。","recoverable":false,"code":"${code}"}\n\n`,

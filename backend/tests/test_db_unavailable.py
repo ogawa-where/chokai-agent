@@ -1,4 +1,6 @@
-"""「保存先に接続できません」503 にする失敗の判定（core/errors.is_db_unavailable）。asyncpg は接続切断・タイムアウト・デッドロックなどを素の DBAPIError で投げるので、型でなく connection_invalidated と SQLSTATE で判定する。合成の例外は判定表、db マークは本物の例外"""
+"""「保存先に接続できません」503 にする失敗の判定（core/errors.is_db_unavailable）。
+asyncpg は接続切断・タイムアウト・デッドロックなどを素の DBAPIError で投げるので、型でなく connection_invalidated と SQLSTATE で判定する。
+合成の例外は判定表、db マークは本物の例外"""
 
 from __future__ import annotations
 

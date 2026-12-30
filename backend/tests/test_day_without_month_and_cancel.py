@@ -113,9 +113,7 @@ def _summer_state():
 
     from app.schemas.plan import PlanState
 
-    return PlanState.model_validate(
-        json.loads((Path(__file__).parent / "fixtures" / "fix11_summer_state.json").read_text())
-    )
+    return PlanState.model_validate(json.loads((Path(__file__).parent / "fixtures" / "summer_state.json").read_text()))
 
 
 async def _summer_snapshots(texts):
@@ -312,7 +310,7 @@ def test_questions_about_cost_or_one_thing_are_not_the_total_time(text, lang):
 
 @pytest.mark.asyncio
 async def test_the_total_time_question_is_answered_in_the_route_without_the_llm():
-    from test_fix9a import route_after
+    from test_date_question_and_buttons import route_after
 
     shown, weather = base_plan()
     events, _ = await route_after(shown, weather, "全部でどのくらいかかる？", "プランです。")
@@ -369,7 +367,7 @@ async def test_a_question_about_local_food_still_gets_the_food_list(text, lang):
 
 
 async def _route_text(text, lang="ja"):
-    from test_fix9a import route_after
+    from test_date_question_and_buttons import route_after
 
     shown, weather = base_plan(lang)
     events, _ = await route_after(shown, weather, text, "プランです。")

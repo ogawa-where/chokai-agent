@@ -15,7 +15,7 @@ from app.usecases.planning.write.condition_text import condition_request_text
 @pytest.mark.parametrize("lang", ["ja", "en"])
 def test_545_stable(lang):
     st = PlanState.model_validate(
-        json.loads((Path(__file__).parent / "fixtures/plan59_545.json").read_text())["plan_state"]
+        json.loads((Path(__file__).parent / "fixtures/stable_545_plan.json").read_text())["plan_state"]
     )
     st.conditions.start_time.value = 560
     before = plan(st, NOW, rain(st.conditions.visit_date.value), lang=lang)
@@ -88,7 +88,7 @@ def test_diff_classification(old, new, word):
 )
 def test_logistics_window_does_not_add(kind, key, value):
     st = PlanState.model_validate(
-        json.loads((Path(__file__).parent / "fixtures/plan59_545.json").read_text())["plan_state"]
+        json.loads((Path(__file__).parent / "fixtures/stable_545_plan.json").read_text())["plan_state"]
     )
     st.conditions.start_time.value = 560
     w = rain(st.conditions.visit_date.value)
@@ -108,7 +108,7 @@ def test_545_blank_rebuild_adds_but_stable_does_not():
     from app.usecases.planning.apply.preferences import apply_action
 
     st = PlanState.model_validate(
-        json.loads((Path(__file__).parent / "fixtures/plan59_545.json").read_text())["plan_state"]
+        json.loads((Path(__file__).parent / "fixtures/stable_545_plan.json").read_text())["plan_state"]
     )
     st.conditions.start_time.value = 560
     w = rain(st.conditions.visit_date.value)
@@ -142,7 +142,7 @@ async def test_chat_time_only_preserves_stops(field, text, value):
     from app.usecases.planning.run.run_plan_day import run_plan_day
 
     st = PlanState.model_validate(
-        json.loads((Path(__file__).parent / "fixtures/plan59_545.json").read_text())["plan_state"]
+        json.loads((Path(__file__).parent / "fixtures/stable_545_plan.json").read_text())["plan_state"]
     )
     st.conditions.start_time.value = 560
     w = rain(st.conditions.visit_date.value)
@@ -163,7 +163,7 @@ def test_edit_time_only_preserves_stops(op, value):
     from app.usecases.planning.run.plan_edit import run_plan_edit
 
     st = PlanState.model_validate(
-        json.loads((Path(__file__).parent / "fixtures/plan59_545.json").read_text())["plan_state"]
+        json.loads((Path(__file__).parent / "fixtures/stable_545_plan.json").read_text())["plan_state"]
     )
     st.conditions.start_time.value = 560
     w = rain(st.conditions.visit_date.value)
@@ -180,7 +180,7 @@ def test_return_permission_does_not_add():
     from app.usecases.planning.run.plan_edit import run_plan_edit
 
     st = PlanState.model_validate(
-        json.loads((Path(__file__).parent / "fixtures/plan59_545.json").read_text())["plan_state"]
+        json.loads((Path(__file__).parent / "fixtures/stable_545_plan.json").read_text())["plan_state"]
     )
     st.conditions.start_time.value = 560
     w = rain(st.conditions.visit_date.value)
@@ -242,7 +242,7 @@ def test_diff_entry_points(lang, mode, word):
 
 def test_shorter_window_explains_removed_stop():
     st = PlanState.model_validate(
-        json.loads((Path(__file__).parent / "fixtures/plan59_545.json").read_text())["plan_state"]
+        json.loads((Path(__file__).parent / "fixtures/stable_545_plan.json").read_text())["plan_state"]
     )
     st.conditions.start_time.value = 560
     w = rain(st.conditions.visit_date.value)
@@ -264,7 +264,7 @@ def test_day_shape_keep_only_is_transient_in_dump():
 
 def test_shorter_window_keeps_fitting_part_of_previous_include():
     st = PlanState.model_validate(
-        json.loads((Path(__file__).parent / "fixtures/plan59_545.json").read_text())["plan_state"]
+        json.loads((Path(__file__).parent / "fixtures/stable_545_plan.json").read_text())["plan_state"]
     )
     st.conditions.start_time.value = 560
     w = rain(st.conditions.visit_date.value)
@@ -294,7 +294,7 @@ def test_shorter_window_keeps_fitting_part_of_previous_include():
 )
 def test_all_logistics_actions_restrict_candidates(kind, key, value):
     st = PlanState.model_validate(
-        json.loads((Path(__file__).parent / "fixtures/plan59_545.json").read_text())["plan_state"]
+        json.loads((Path(__file__).parent / "fixtures/stable_545_plan.json").read_text())["plan_state"]
     )
     st.conditions.start_time.value = 560
     w = rain(st.conditions.visit_date.value)
@@ -319,7 +319,7 @@ def test_finish_back_at_start_matches_requested_label(kind, key):
     from app.usecases.planning.core.origin import resolve_place
 
     st = PlanState.model_validate(
-        json.loads((Path(__file__).parent / "fixtures/plan59_545.json").read_text())["plan_state"]
+        json.loads((Path(__file__).parent / "fixtures/stable_545_plan.json").read_text())["plan_state"]
     )
     st.conditions.start_time.value = 560
     st.destination = resolve_place("ORG-0006", get_planning_data())
@@ -340,7 +340,7 @@ def test_finish_back_at_start_matches_requested_label(kind, key):
 # 会話545の早期返却・到着地・時間短縮の回帰を防ぐ。
 def _shown_545():
     st = PlanState.model_validate(
-        json.loads((Path(__file__).parent / "fixtures/plan59_545.json").read_text())["plan_state"]
+        json.loads((Path(__file__).parent / "fixtures/stable_545_plan.json").read_text())["plan_state"]
     )
     st.conditions.start_time.value = 560
     w = rain(st.conditions.visit_date.value)

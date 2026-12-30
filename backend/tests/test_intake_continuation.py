@@ -4,7 +4,7 @@ from datetime import date, datetime
 
 import pytest
 from planning_fakes import fair
-from test_plan71_r2a import DATA, Talk
+from test_intake_remainder import DATA, Talk
 
 from app.usecases.planning.core.dates import JST
 from app.usecases.planning.run.run_plan_day import answer_pending_intake
@@ -257,7 +257,7 @@ async def test_english_date_omakase_uses_prose():
 
 @pytest.mark.parametrize("lang,text", [("ja", "なんかいい感じのプラン"), ("en", "any good day trip here")])
 def test_vague_interest_evidence_is_not_quoted(lang, text):
-    from test_plan52_edit_ops import turn
+    from test_edit_ops import turn
 
     shown = turn(lang=lang).plan_payload.model_copy(deep=True)
     # A model can infer an interest using an entire vague opening as its evidence.

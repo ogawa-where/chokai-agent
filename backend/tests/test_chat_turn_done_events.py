@@ -1,4 +1,5 @@
-"""stream_chat_turn が各経路で流すイベント列と done の全項目を固定する特性化テスト。done を作る箇所ごとに入力を用意し、イベントの種類の列・token の本文・plan の status・done の全項目を突き合わせる。LLM とネットワークは使わない"""
+"""stream_chat_turn が各経路で流すイベント列と done の全項目を固定する特性化テスト。
+done を作る箇所ごとに入力を用意し、イベントの種類の列・token の本文・plan の status・done の全項目を突き合わせる。LLM とネットワークは使わない"""
 
 from __future__ import annotations
 
@@ -9,8 +10,8 @@ from datetime import datetime
 import pytest
 from langchain_core.messages import HumanMessage
 from planning_fakes import fair
-from test_plan52_edit_ops import turn
-from test_plan71_r2b import _offered
+from test_edit_ops import turn
+from test_offer_acceptance_phrases import _offered
 from test_planning_edit_engine import run, setup
 
 from app.core.settings import Settings
@@ -118,7 +119,7 @@ async def recall_without_previous():
 
 
 async def reuse_without_previous():
-    from test_plan90_previous import DAY, NOW
+    from test_previous_plan_reuse import DAY, NOW
 
     t = PlanTurn(now=NOW, weather=fair(DAY))
     return await _run("前回と同じで", t, Settings(osrm_enabled=False, intake_questions=True))
@@ -135,7 +136,7 @@ async def why_plan():
 
 
 async def comparison():
-    from test_plan81_compare import plans
+    from test_proposal_compare import plans
 
     shown = PlanPayload(status="ok", plan_state={}, comparison_proposals=plans(), proposal_no=2)
     return await _run("案1と2の違いは？", PlanTurn(plan_payload=shown))
@@ -173,7 +174,7 @@ async def pure_acceptance():
 
 
 async def clarification():
-    from test_plan61_intake import DAY, NOW
+    from test_free_text_intake import DAY, NOW
 
     t = PlanTurn(plan_payload=_card("values"), user_text="はい", now=NOW, weather=fair(DAY), lang="ja")
     return [e async for e in stream_chat_turn([], plan_turn=t, llm=object(), settings=Settings(question_writer=False))]

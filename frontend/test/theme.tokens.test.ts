@@ -84,7 +84,7 @@ function walk(dir: string): string[] {
   });
 }
 
-describe("theme.css は計画21 の値を持つ", () => {
+describe("theme.css は設計の値を持つ", () => {
   const css = readFileSync(THEME_CSS, "utf8");
 
   it.each(Object.entries(FOREST_TOKENS))("%s は %s である", (token, value) => {

@@ -337,7 +337,7 @@ def test_ambiguous_date_scripts_confirm_coming_day(today_wd):
             assert resolve_date(answer["expect"]["plan.date"], today) == (today + timedelta(days=5)).isoformat()
 
 
-def test_plan36_auto_intake_options():
+def test_auto_intake_options():
     from eval.dialogue.predicates import JST
     from eval.dialogue_runner import intake_option
 
@@ -485,7 +485,7 @@ def _cards(*ids):
     }
 
 
-def test_plan58_options_disjoint_prev():
+def test_options_disjoint_prev():
     assert check("plan.options_disjoint_prev", True, {"prev_plan": _cards("A", "B"), "plan": _cards("C", "D")})
     assert not check("plan.options_disjoint_prev", True, {"prev_plan": _cards("A", "B"), "plan": _cards("B", "C")})
     # focus の value だけの札も体験として数える
@@ -499,7 +499,7 @@ def test_plan58_options_disjoint_prev():
     assert not check("plan.options_disjoint_prev", True, {"prev_plan": _cards("A"), "plan": _cards()})
 
 
-def test_plan58_named_reflected():
+def test_named_reflected():
     spec = {"activity": "ACT-0407", "regex": "竜ヶ原湿原[^。]*(雨|季節|期間外|休み|組めません|外し|入れていません)"}
     placed = {"plan": {"slots": [{"activity_id": "ACT-0407"}]}, "answer": ""}
     assert check("named.reflected", spec, placed)
@@ -526,7 +526,7 @@ def _peak_record(peak_first, answer, reason="", question_texts=()):
     }
 
 
-def test_plan58_peak_explained():
+def test_peak_explained():
     ok = _peak_record(True, "紅葉の見ごろは「竜ヶ原湿原 木道周回（祓川）」で楽しめます。")
     assert check("peak.explained", True, ok) and "peak_skipped" not in ok
     assert check(
@@ -556,7 +556,7 @@ def test_plan58_peak_explained():
     assert check("peak.explained", True, skipped) and skipped["peak_skipped"] is True
 
 
-def test_plan58_intake_cases():
+def test_intake_cases():
     path = Path(__file__).resolve().parents[2] / "eval/dialogue/cases.jsonl"
     cases = {c["id"]: c for c in map(json.loads, path.read_text().splitlines())}
     for cid in ("L2-JA-INTAKE-058", "L2-EN-INTAKE-058"):

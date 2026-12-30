@@ -1,7 +1,7 @@
 """種類を最後へ、プランに無い種類を外す、おまかせの返事。ja/en。"""
 
 import pytest
-from test_plan52_edit_ops import turn
+from test_edit_ops import turn
 from test_planning_edit_engine import NOW, D, run, setup
 
 from app.usecases.i18n import t
@@ -194,7 +194,7 @@ def test_area_any_texts():
 @pytest.mark.asyncio
 @pytest.mark.parametrize("lang,first,text", [("ja", "景色", "任せる"), ("en", "scenery", "up to you")])
 async def test_omakase_bubble_has_no_unspoken_place(lang, first, text):
-    from test_plan71_r2a import Talk
+    from test_intake_remainder import Talk
 
     talk = Talk(lang)
     await talk.say("なんかいい感じのプランつくって" if lang == "ja" else "any good day trip here")
@@ -209,7 +209,7 @@ async def test_omakase_bubble_has_no_unspoken_place(lang, first, text):
 def _registered_state(tags, lang_day=None):
     from datetime import date
 
-    from test_plan71_r2a import DAY
+    from test_intake_remainder import DAY
 
     from app.schemas.plan import PlanState
     from app.usecases.planning.apply.preferences import observe
@@ -226,8 +226,8 @@ def _registered_state(tags, lang_day=None):
 @pytest.mark.parametrize("lang", ["ja", "en"])
 def test_registered_interests_are_quoted(lang):
     from planning_fakes import fair
-    from test_plan71_r2a import DAY
-    from test_plan71_r2a import NOW as N
+    from test_intake_remainder import DAY
+    from test_intake_remainder import NOW as N
 
     from app.usecases.planning.write.experience import decide
 
@@ -241,8 +241,8 @@ def test_registered_interests_are_quoted(lang):
 @pytest.mark.parametrize("lang", ["ja", "en"])
 def test_registered_mountain_out_of_season_is_said(lang):
     from planning_fakes import fair
-    from test_plan71_r2a import DAY
-    from test_plan71_r2a import NOW as N
+    from test_intake_remainder import DAY
+    from test_intake_remainder import NOW as N
 
     from app.usecases.planning.write.experience import decide
 
@@ -256,8 +256,8 @@ def test_registered_mountain_out_of_season_is_said(lang):
 def test_unregistered_unspoken_interest_is_not_quoted(lang):
     """登録は滝・湧水・海だけ。言っていない山（推測・既定値）は引用しない。"""
     from planning_fakes import fair
-    from test_plan71_r2a import DAY
-    from test_plan71_r2a import NOW as N
+    from test_intake_remainder import DAY
+    from test_intake_remainder import NOW as N
 
     from app.usecases.planning.write.experience import decide
 

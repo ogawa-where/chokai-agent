@@ -547,14 +547,14 @@ def test_count_request_ignores_llm_interest_without_interest_words():
         ("お昼は中間で", "between"),
     ],
 )
-def test_plan69_lunch_phrases(text, position):
+def test_lunch_phrases(text, position):
     from app.usecases.planning.read.day_shape import day_shape_actions
 
     assert day_shape_actions(text) == [("lunch_position", position)]
 
 
 @pytest.mark.parametrize("lang", ["ja", "en"])
-def test_plan69_lunch_details_and_option_labels(lang):
+def test_lunch_details_and_option_labels(lang):
     from app.usecases.i18n import t
     from app.usecases.planning.write import render
 

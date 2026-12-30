@@ -5,7 +5,7 @@ from datetime import date
 import pytest
 from edit8_support import NOW, base_plan
 from planning_fakes import fair, unknown
-from test_fix11 import _summer_state
+from test_day_without_month_and_cancel import _summer_state
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import ConditionItem, PlanAction, PlanPayload
@@ -214,9 +214,7 @@ def _dec20_plan():
     import json
     from pathlib import Path
 
-    return PlanPayload.model_validate(
-        json.loads((Path(__file__).parent / "fixtures" / "fix12_dec20_plan.json").read_text())
-    )
+    return PlanPayload.model_validate(json.loads((Path(__file__).parent / "fixtures" / "dec20_plan.json").read_text()))
 
 
 @pytest.mark.asyncio
@@ -237,7 +235,7 @@ async def test_adding_a_hot_spring_never_offers_to_replan_in_the_area_the_plan_i
 @pytest.mark.parametrize("lang,text", [("ja", "はい"), ("ja", "それでいい"), ("en", "yes")])
 async def test_yes_to_a_which_day_question_asks_again_instead_of_confirming_the_plan(lang, text):
     from test_chat_turn_done_events import _run
-    from test_plan52_edit_ops import turn
+    from test_edit_ops import turn
 
     from app.schemas.plan import Question, QuestionOption
 

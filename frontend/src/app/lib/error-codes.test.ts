@@ -18,7 +18,7 @@ describe("ErrorCode（backend の手書きコピー）", () => {
     expect(ts).toEqual(py);
   });
 
-  it("docs/api.md §5.1 の表と同じ一覧", () => {
+  it("docs/api.md の表と同じ一覧", () => {
     const doc = readFileSync("../docs/api.md", "utf8");
     const section = (doc.split("### 5.1")[1] ?? "").split("\n### ")[0] ?? "";
     const documented = [...section.matchAll(/^\| `([a-z_]+)` \|/gm)].map((m) => m[1] ?? "").sort();

@@ -18,7 +18,7 @@ from longfn_cases import (
     three_liked_tags_case,
 )
 from planning_fakes import fair, state, warning_all
-from test_plan52_edit_ops import turn
+from test_edit_ops import turn
 from test_planning_edit_engine import DAY, NOW, D, context, run, setup
 
 from app.schemas.plan import HistoryEntry, PlanPayload, PlanTraceRow

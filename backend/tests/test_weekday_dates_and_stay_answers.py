@@ -332,7 +332,7 @@ async def _edit(text, shown, lang="ja"):
     ],
 )
 async def test_a_removal_names_the_stop_that_is_in_the_plan_and_the_reply_names_what_was_removed(text):
-    shown = _fixture("fix15_salmon_plan.json")
+    shown = _fixture("salmon_plan.json")
     before, result = await _edit(text, shown)
     assert "ACT-0905" in activities(before) and "ACT-0905" not in activities(result)
     assert (
@@ -352,7 +352,7 @@ async def test_a_removal_names_the_stop_that_is_in_the_plan_and_the_reply_names_
     ],
 )
 async def test_the_topic_before_the_removal_wording_decides_what_is_removed(text):
-    shown = _fixture("fix15_pony_plan.json")
+    shown = _fixture("pony_plan.json")
     before, result = await _edit(text, shown)
     assert "ACT-0702" in activities(before) and "ACT-0702" not in activities(result)
     assert set(activities(before)) - {"ACT-0702"} <= set(activities(result))  # 理由に出た名前（紅葉）の体験は外さない
@@ -360,7 +360,7 @@ async def test_the_topic_before_the_removal_wording_decides_what_is_removed(text
 
 @pytest.mark.asyncio
 async def test_a_removal_with_a_next_request_removes_the_named_stop_not_the_one_the_next_request_mentions():
-    shown = _fixture("fix15_cycle_plan.json")
+    shown = _fixture("cycle_plan.json")
     assert "ACT-0601" in activities(shown)
     _, result = await _edit("レンタサイクルは要らない。ドライブで行ける景色のいい所に変えて", shown)
     assert "ACT-0601" not in activities(result) and "鳥海ブルーライン" not in result.change_note
@@ -368,7 +368,7 @@ async def test_a_removal_with_a_next_request_removes_the_named_stop_not_the_one_
 
 @pytest.mark.asyncio
 async def test_skip_the_pond_walk_in_english_removes_the_pond_walk():
-    shown = _fixture("fix15_salmon_plan.json")
+    shown = _fixture("salmon_plan.json")
     shown.plan_state.day.include = dict(shown.plan_state.day.include)
     from app.usecases.planning.core.turn_args import PlanTurn as T
 
@@ -482,7 +482,7 @@ async def test_asking_to_move_lunch_in_english_answers_that_lunch_time_cannot_be
 
 @pytest.mark.asyncio
 async def test_a_partial_edit_reports_the_return_time_of_the_plan_it_returns_and_says_what_was_not_added():
-    shown = _fixture("fix15_pony_plan.json")
+    shown = _fixture("pony_plan.json")
     assert shown.return_leg.time == "14:15" and "ACT-0702" in activities(shown)
     before, result = await _edit(
         "ポニー乗馬は外して、温泉を入れて、お昼は和食にして、出発を30分遅らせてください", shown
@@ -844,7 +844,7 @@ async def test_two_parenthesized_diffs_are_told_as_two_sentences_without_stray_b
     """「（午前を…に替えました）（「ポニー乗馬（…）」を外しました）」を、括弧が残る 1 文にしない（ペット同伴で組み直したときの返事）。"""
     from app.usecases.chat_turn.plan_narration import base_chat_plan_text
 
-    shown = _fixture("fix15_pony_plan.json")
+    shown = _fixture("pony_plan.json")
     settled, result = await _edit("犬連れOKのとこだけにして", shown)
     turn = PlanTurn(
         plan_state=settled.plan_state,
@@ -886,7 +886,7 @@ async def _chat_turns(text, shown, script):
 @pytest.mark.asyncio
 async def test_a_rain_wish_with_a_date_change_in_the_same_sentence_changes_the_date_too():
     """「日付を8月21日に変えて。雨でもいいよ、外歩きたい」が、雨の組み直しだけで返り、日付の変更が黙って落ちた。"""
-    shown = _fixture("fix15_p1_plan.json")
+    shown = _fixture("p1_plan.json")
     plan_event, _ = await _chat_turns(
         "日付を8月21日に変えて。雨でもいいよ、外歩きたい",
         shown,
@@ -897,7 +897,7 @@ async def test_a_rain_wish_with_a_date_change_in_the_same_sentence_changes_the_d
 
 @pytest.mark.asyncio
 async def test_a_plain_rain_request_is_still_answered_by_the_rain_rebuild_without_the_llm():
-    shown = _fixture("fix15_p1_plan.json")
+    shown = _fixture("p1_plan.json")
     plan_event, events = await _chat_turns("雨なら屋内にして", shown, [{"content": "使われない"}])
     assert plan_event is not None and plan_event["mode"] == "rain" and plan_event["date"] == "2027-08-14"
 
