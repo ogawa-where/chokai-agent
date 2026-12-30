@@ -59,8 +59,8 @@ backend/.venv/bin/python eval/stage2/area_mention_eval.py --out results/area_men
 | `e5_retention.py` | E5 |
 | `hypotheses.py` | 例年の期間の境目・地域内の距離・季節タグ無し／タクシーだけの感度の集計 |
 | `area_mention_eval.py`・`area_mention_set.jsonl` | 発話の地名 → 地域（`area_mention`。`backend/app/usecases/planning/read/area_mentions.py`）の正解率。かな・混ぜ書き・誤記、駅、道の駅、登山口、見どころ、道路、出発地、並べた地名、地域にまたがる語・一般語・ふつうの言葉を含む |
-| `value_coverage.py` | 体験価値の被覆率（§4） |
-| `value_answer_eval.py`・`value_keyword_eval.py`・`value_set_plan35.jsonl` | 体験価値の取り出し（保留中の問いの扱い → キーワード → 分類器の流れ、キーワードだけ）の評価 |
+| `value_coverage.py` | 体験価値の被覆率 |
+| `value_answer_eval.py`・`value_keyword_eval.py`・`value_set.jsonl` | 体験価値の取り出し（保留中の問いの扱い → キーワード → 分類器の流れ、キーワードだけ）の評価 |
 | `sim_intake.py`・`writer_live.py` | 聞き取りの模擬利用者による比較（LLM なし）と、問いを選び言う LLM を実モデルで試す評価 |
 | `results/` | 実験の出力の置き場（実行時に作る。git 管理外） |
 

@@ -1,6 +1,6 @@
 """体験価値の被覆率（目的のミスマッチの代理指標）。LLM・ネットワークは使わない。
 
-    cd backend && .venv/bin/python ../eval/stage2/value_coverage.py --run-name plan32
+    cd backend && .venv/bin/python ../eval/stage2/value_coverage.py --run-name coverage
     → eval/stage2/results/value_coverage/<run-name>/{metrics.json,report.md}（32コアで1〜2分）
 
 被覆率 = 組めた（status ok の）プランのうち、どれかの枠の体験が、その価値に中心（タグ 2）を持つ割合。
@@ -253,12 +253,12 @@ def _f(x) -> str:
 
 def report(m: dict) -> str:
     L = [
-        "# 体験価値の被覆率（計画32）",
+        "# 体験価値の被覆率",
         "",
         f"日付 {len(m['dates'])}（毎月15日＋盛りの日 {', '.join(d.isoformat() for d in PEAK_DATES)}）× 条件 "
         f"{'/'.join(m['conds'])}。プラン {m['plans']} 件、判定に止められた体験の配置 {m['blocked_placed']} 件。",
         "被覆率＝組めたプランのどれかの枠がその価値のタグ 2（中心）を持つ割合。天井＝組める体験のどれかがタグ 2 を持つ日の割合。",
-        "A＝価値なし（計画31）、B＝価値を選んだ（採点）、C＝B＋最初の体験の札を選んだ。",
+        "A＝価値なし、B＝価値を選んだ（採点）、C＝B＋最初の体験の札を選んだ。",
         "",
         "## 1つの価値（全体）",
         "",
@@ -325,7 +325,7 @@ def report(m: dict) -> str:
     if "empty_ok" in m:
         L += [
             "",
-            "## 一日の形（計画33）",
+            "## 一日の形",
             "",
             f"体験0件の ok: {m['empty_ok']} 件。status: {m['statuses']}。お昼の行: {m['lunch_kinds']}"
             "（lunch＝体験に絡むお昼の場所、lunch_placeholder＝場所なし、packed＝行程の途中）",

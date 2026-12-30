@@ -1,4 +1,5 @@
-"""Seeded, offline rule-based intake comparison. All user actions use engine.plan. Run: backend/.venv/bin/python eval/stage2/sim_intake.py --run-name plan41 --n 240"""
+"""Seeded, offline rule-based intake comparison. All user actions use engine.plan.
+Run: backend/.venv/bin/python eval/stage2/sim_intake.py --run-name sim --n 240"""
 
 from __future__ import annotations
 
@@ -666,7 +667,7 @@ def run(people=None, workers=1):
 
 def report(m, people, rows):
     lines = [
-        "# 計画41 模擬利用者",
+        "# 模擬利用者",
         "",
         "seed=35、天気 seed=4135、状況の態度 seed=4235。全流れで同じ天気・希望。ネットワーク・LLMなし。",
         "",
