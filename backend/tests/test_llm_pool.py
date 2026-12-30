@@ -1,4 +1,5 @@
 import asyncio
+import logging
 
 import httpx
 import pytest
@@ -122,6 +123,42 @@ async def test_probe(monkeypatch):
     await m.pool.probe(settings())
     assert m.pool.healthy['http://qilin:8000/v1'] is False
     assert m.pool.healthy['http://vllm:8000/v1'] is True
+
+
+@pytest.mark.asyncio
+async def test_probe_logs_only_health_transitions(monkeypatch, caplog):
+    failing = True
+
+    async def fake_get_models(url, timeout, headers=None):
+        if failing and 'qilin' in url:
+            raise httpx.ConnectError('secret-body sk-secret-key')
+
+    monkeypatch.setattr(m, '_get_models', fake_get_models)
+    s = settings().model_copy(update={'vllm_api_key': 'sk-secret-key'})
+    caplog.set_level(logging.DEBUG, logger=m.logger.name)
+
+    def records(level):
+        return [r for r in caplog.records if r.name == m.logger.name and r.levelno == level]
+
+    await m.pool.probe(s)
+    warnings = records(logging.WARNING)
+    assert len(warnings) == 1
+    assert 'http://qilin:8000/v1' in warnings[0].getMessage()
+    assert 'ConnectError' in warnings[0].getMessage()
+
+    await m.pool.probe(s)
+    assert len(records(logging.WARNING)) == 1
+    assert records(logging.DEBUG)
+
+    failing = False
+    await m.pool.probe(s)
+    infos = records(logging.INFO)
+    assert len(infos) == 1
+    assert 'http://qilin:8000/v1' in infos[0].getMessage()
+    assert m.pool.healthy['http://qilin:8000/v1'] is True
+
+    assert 'sk-secret-key' not in caplog.text
+    assert 'secret-body' not in caplog.text
 
 
 @pytest.mark.asyncio
