@@ -18,7 +18,7 @@
 
 | キー | 日本語の表示 | 英語の表示 | 中身（暫定） | 目安 |
 | --- | --- | --- | --- | --- |
-| `detailed`（既定） | くわしい— 少し待つが正確さ優先 | Detailed (recommended) | `cyankiwi/Qwen3.8-27B-AWQ-INT4` | 最初の文字 約13秒、全体 約16秒（実測） |
+| `detailed`（既定） | くわしい — 少し待つが正確さ優先 | Detailed (recommended) | `cyankiwi/Qwen3.8-27B-AWQ-INT4` | 最初の文字 約13秒、全体 約16秒（実測） |
 | `fast` | はやい — 答えが早い。説明は短め | Fast | `cyankiwi/Qwen3.5-9B-AWQ-4bit` | 全体 5〜8秒（推定、§5 で実測） |
 | `fast_ja`（任意） | はやい（日本語向け） | ― | 評価で勝てば Nemotron-9B-v2-Japanese／Llama-3.1-Swallow-8B | 同上 |
 | `fast_en`（任意） | ― | Fast (English) | 評価で勝てば Llama-3.1-8B-Instruct／Gemma 4 E4B | 同上 |
