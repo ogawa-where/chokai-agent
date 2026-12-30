@@ -1,4 +1,4 @@
-# 鳥海国定公園 観光AIエージェント（Stage 1）
+# 鳥海国定公園 観光AIエージェント
 # `make` でターゲット一覧、`make up` で 全サービスを一括起動する。
 
 SHELL := /bin/bash
@@ -38,7 +38,7 @@ help: ## ターゲット一覧を表示する
 	@echo "鳥海国定公園 観光AIエージェント — make ターゲット"
 	@echo ""
 	@grep -hE '^[a-zA-Z0-9_.-]+:.*## ' $(MAKEFILE_LIST) \
-		| awk 'BEGIN{FS=":.*## "}{printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
+		| awk 'BEGIN{FS=":.*## "}{printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
 	@echo ""
 	@echo "  例: make up / make logs-backend / make eval RUN=v8"
 	@echo "  PROD=1 を付けると公開用の上書き（compose.prod.yaml）を重ねる（例: make up PROD=1）"
