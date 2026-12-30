@@ -12,7 +12,23 @@ from app.schemas.plan import Dismissed
 from app.usecases.planning.core.plan_view import activities
 from app.usecases.planning.core.turn_args import EditSpec, PlanTurn
 from app.usecases.planning.read.edit_request import PlanEditOp
+from app.usecases.planning.run import (
+    edit_apply_ops,
+    edit_build_stages,
+    edit_dropped,
+    edit_offers,
+    edit_reply_change,
+    edit_spec_offers,
+    engine,
+)
 from app.usecases.planning.run import plan_edit as pe
+
+
+def patch_evaluate(mp, fake):
+    """evaluate を使う段のすべてで差し替える。"""
+    for module in (edit_apply_ops, edit_dropped, edit_offers, edit_reply_change, edit_spec_offers, pe):
+        mp.setattr(module, "evaluate", fake)
+
 
 CASES = {}
 
@@ -121,13 +137,13 @@ def preferences_sort_facility_candidates(a, mp):
 
 @case
 def sea_closed_all_blocked(a, mp):
-    mp.setattr(pe, "evaluate", lambda *args, **kw: SimpleNamespace(block=True))
+    patch_evaluate(mp, lambda *args, **kw: SimpleNamespace(block=True))
     return edit(a, [op("add", kind="sea")])
 
 
 @case
 def sea_closed_in_english(a, mp):
-    mp.setattr(pe, "evaluate", lambda *args, **kw: SimpleNamespace(block=True))
+    patch_evaluate(mp, lambda *args, **kw: SimpleNamespace(block=True))
     return edit(a, [op("add", kind="sea")], lang="en")
 
 
@@ -192,7 +208,7 @@ def condition_action_raises_value_error(a, mp):
     def boom(*args, **kw):
         raise ValueError("boom")
 
-    mp.setattr(pe, "apply_action", boom)
+    mp.setattr(edit_apply_ops, "apply_action", boom)
     return edit(a, [op("set_start", time="11:00")])
 
 
@@ -256,7 +272,7 @@ def single_fewer_without_shorter_replacement(b, mp):
 
 @case
 def lunch_searched_again_when_first_build_loses_it(a, mp):
-    real = pe.engine.plan
+    real = engine.plan
     calls = []
 
     def first_without_lunch(*args, **kw):
@@ -267,7 +283,7 @@ def lunch_searched_again_when_first_build_loses_it(a, mp):
             plan.slots = [s for s in plan.slots if not s.lunch]
         return plan
 
-    mp.setattr(pe.engine, "plan", first_without_lunch)
+    mp.setattr(engine, "plan", first_without_lunch)
     return edit(a, [op("fewer")])
 
 
@@ -286,19 +302,19 @@ def more_twice_with_consent(b, mp):
 
 @case
 def lunch_options_stop_at_two(a, mp):
-    mp.setattr(pe, "on_route", lambda *args, **kw: True)
+    mp.setattr(edit_build_stages, "on_route", lambda *args, **kw: True)
     return edit(a, [op("set_lunch")])
 
 
 @case
 def scenic_lunch_takes_first_option(a, mp):
-    mp.setattr(pe, "on_route", lambda *args, **kw: True)
+    mp.setattr(edit_build_stages, "on_route", lambda *args, **kw: True)
     return edit(a, [op("set_lunch")], text="景色のいいお昼にして")
 
 
 @case
 def lunch_search_extra_when_plan_has_no_lunch(b, mp):
-    mp.setattr(pe, "on_route", lambda *args, **kw: True)
+    mp.setattr(edit_build_stages, "on_route", lambda *args, **kw: True)
     return edit(b, [op("set_lunch")])
 
 

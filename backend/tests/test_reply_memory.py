@@ -265,9 +265,10 @@ def test_edit_offer_reply_is_kept_even_if_repeated(monkeypatch):
         recent_assistant=[offer],
         edit=None,
     )
-    import app.usecases.planning.run.plan_edit as E
+    from app.usecases.planning.run import edit_build_stages, edit_closing
 
-    monkeypatch.setattr(E, "unchanged_time_reply", lambda *a, **k: "")
+    for module in (edit_build_stages, edit_closing, plan_narration):
+        monkeypatch.setattr(module, "unchanged_time_reply", lambda *a, **k: "")
     monkeypatch.setattr("app.usecases.planning.read.edit_request.ops_from_text", lambda *a, **k: [])
     monkeypatch.setattr(plan_narration, "raw_chat_plan_text", lambda *a, **k: offer)
     out = plan_narration.chat_plan_text(payload, turn, get_settings())

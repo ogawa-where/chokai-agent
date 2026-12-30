@@ -179,7 +179,7 @@ def test_context_restorable_evening_stop(researcher):
 @pytest.mark.parametrize("lang", ["ja", "en"])
 def test_final_chat_pipeline_guards_offered_and_unchanged(monkeypatch, researcher, lang):
     from app.usecases.chat_turn import plan_narration
-    from app.usecases.planning.run.plan_edit import distinct_edit_reply
+    from app.usecases.planning.run.edit_texts import distinct_edit_reply
 
     monkeypatch.setattr(plan_narration, "get_planning_data", lambda settings: D)
     shown, wx = researcher

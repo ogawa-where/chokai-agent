@@ -354,7 +354,7 @@ async def test_unchanged_time_acknowledges_the_condition(lang, op, route):
 
 @pytest.mark.parametrize("lang", ["ja", "en"])
 def test_time_ack_never_claims_unmet_or_changed_itinerary(lang):
-    from app.usecases.planning.run.plan_edit import unchanged_time_reply
+    from app.usecases.planning.run.edit_texts import unchanged_time_reply
 
     t = base_turn(lang=lang)
     before = t.plan_payload

@@ -9,7 +9,8 @@ from test_planning_edit_engine import run, setup
 
 from app.usecases.planning.core.plan_view import activities
 from app.usecases.planning.read.edit_request import ops_from_text
-from app.usecases.planning.run.plan_edit import run_plan_edit, short_name
+from app.usecases.planning.run.edit_texts import short_name
+from app.usecases.planning.run.plan_edit import run_plan_edit
 from app.usecases.planning.run.shown_plan_replies import (
     acceptance_edit_spec,
     proposal_reply,

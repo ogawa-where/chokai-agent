@@ -1,4 +1,4 @@
-"""編集の依頼を発話から読む（操作の型と、文から操作を取り出す関数）。実行は run/plan_edit.py。"""
+"""編集の依頼を発話から読む（操作の型と、文から操作を取り出す関数）。実行は run/plan_edit.py と edit_* の段。"""
 
 import re
 import unicodedata

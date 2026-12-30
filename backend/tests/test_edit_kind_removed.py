@@ -5,18 +5,18 @@ from datetime import date
 import pytest
 from plan_edit_support import acts, run, shown_plan
 
-from app.usecases.planning.run import plan_edit
+from app.usecases.planning.run import engine
 
 
 def test_removing_a_kind_does_not_let_the_rebuild_add_another_of_that_kind(monkeypatch):
     seen = []
-    real = plan_edit.engine.plan
+    real = engine.plan
 
     def spy(st, *a, **k):
         seen.append({d.id for d in st.dismissed})
         return real(st, *a, **k)
 
-    monkeypatch.setattr(plan_edit.engine, "plan", spy)
+    monkeypatch.setattr(engine, "plan", spy)
     _, result, _ = run("温泉を外して鮭に関するものを入れて", "ja")
     assert {"ACT-1001", "ACT-1002", "ACT-1013"} <= seen[0]  # 組み直しでは、同じ種類の別の体験を除く
     assert [d.id for d in result.plan_state.dismissed] == ["ACT-1001"]  # 「外した体験」には外した1件だけ
@@ -40,9 +40,9 @@ def test_free_time_after_removing_a_kind_is_not_filled_with_the_same_kind(text, 
 
 def test_a_kind_named_in_the_wish_is_not_excluded(monkeypatch):
     seen = []
-    real = plan_edit.engine.plan
+    real = engine.plan
     monkeypatch.setattr(
-        plan_edit.engine, "plan", lambda st, *a, **k: (seen.append({d.id for d in st.dismissed}), real(st, *a, **k))[1]
+        engine, "plan", lambda st, *a, **k: (seen.append({d.id for d in st.dismissed}), real(st, *a, **k))[1]
     )
     run("温泉を外して別の温泉を入れて", "ja")
     assert seen and "ACT-1002" not in seen[0]

@@ -547,7 +547,7 @@ def test_move_description_only_for_period_or_order_change(lang):
 
 
 def test_partial_reason_stays_a_sentence():
-    from app.usecases.planning.run.plan_edit import compact_edit_reply
+    from app.usecases.planning.run.edit_texts import compact_edit_reply
 
     assert (
         compact_edit_reply(
