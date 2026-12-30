@@ -527,6 +527,68 @@ def _set_conditions(env: _ActionEnv) -> ActionResult:
     return res
 
 
+def _set_count(
+    st: PlanState, data, current_slots: dict[str, str], key: str, value: str | int | bool | list[str] | None
+) -> None:
+    """時間帯ごと・合計の件数を、表示中の行程から決めて day.counts に入れる。範囲外は ActionError。"""
+    d = st.day
+    shown = {p: sum(k.split("#")[0] == p for k in current_slots) for p in ("morning", "afternoon")}
+    period = key[6:]
+    relative = isinstance(value, str) and value in ("+1", "-1")
+    if not relative and (type(value) is not int or not 0 <= value <= 4):
+        raise ActionError("count must be an integer 0..4 or +1/-1")
+    if period == "total":
+        target = sum(shown.values()) + int(value) if relative else value
+        if not 0 <= target <= 4:
+            raise ActionError("total count must be 0..4")
+        # 表示中の所要時間から、どちらの時間帯に余りが多いかを決める
+        free = {
+            p: (
+                max(0, 720 - max(540, st.conditions.start_time.value or 540))
+                if p == "morning"
+                else max(0, min(day_end_of(st.conditions.visit_date.value), st.conditions.end_time.value or 1020) - 780)
+            )
+            - sum(
+                (data.activities[a].dmax or 60)
+                for k, a in current_slots.items()
+                if k.split("#")[0] == p and a in data.activities
+            )
+            for p in shown
+        }
+        while sum(shown.values()) != target:
+            adding = sum(shown.values()) < target
+            p = (
+                max(shown, key=lambda p: (free[p], p == "afternoon"))
+                if adding
+                else max(shown, key=lambda p: (shown[p], p == "afternoon"))
+            )
+            shown[p] += 1 if adding else -1
+            free[p] += -60 if adding else 60
+        d.counts = shown
+    else:
+        target = shown[period] + int(value) if relative else value
+        if not 0 <= target <= 4:
+            raise ActionError("period count must be 0..4")
+        d.counts[period] = target
+
+
+def _record_lunch_choice(st: PlanState, value: str | int | bool | list[str] | None) -> None:
+    """昼の位置・店の選びを、聞いた印と履歴に残す。"""
+    d = st.day
+    source = "control"
+    if "lunch" not in st.asked:
+        st.asked.append("lunch")
+    import json
+
+    push_history(
+        st,
+        "lunch",
+        str(value) if value is not None else None,
+        source,
+        json.dumps({"position": d.lunch_position or "between", "spot_id": d.lunch_spot, "near": d.lunch_near}),
+    )
+
+
 def _day_shape(env: _ActionEnv) -> ActionResult:
     """一日の形（ペース・件数・時間帯の関心・昼の位置）。"""
     st, res, action, data, lang, current_slots = env.st, env.res, env.action, env.data, env.lang, env.current_slots
@@ -538,46 +600,7 @@ def _day_shape(env: _ActionEnv) -> ActionResult:
             raise ActionError("invalid pace")
         d.pace = value
     elif key.startswith("count_"):
-        shown = {p: sum(k.split("#")[0] == p for k in current_slots) for p in ("morning", "afternoon")}
-        period = key[6:]
-        relative = isinstance(value, str) and value in ("+1", "-1")
-        if not relative and (type(value) is not int or not 0 <= value <= 4):
-            raise ActionError("count must be an integer 0..4 or +1/-1")
-        if period == "total":
-            target = sum(shown.values()) + int(value) if relative else value
-            if not 0 <= target <= 4:
-                raise ActionError("total count must be 0..4")
-            # 表示中の所要時間から、どちらの時間帯に余りが多いかを決める
-            free = {
-                p: (
-                    max(0, 720 - max(540, st.conditions.start_time.value or 540))
-                    if p == "morning"
-                    else max(
-                        0, min(day_end_of(st.conditions.visit_date.value), st.conditions.end_time.value or 1020) - 780
-                    )
-                )
-                - sum(
-                    (data.activities[a].dmax or 60)
-                    for k, a in current_slots.items()
-                    if k.split("#")[0] == p and a in data.activities
-                )
-                for p in shown
-            }
-            while sum(shown.values()) != target:
-                adding = sum(shown.values()) < target
-                p = (
-                    max(shown, key=lambda p: (free[p], p == "afternoon"))
-                    if adding
-                    else max(shown, key=lambda p: (shown[p], p == "afternoon"))
-                )
-                shown[p] += 1 if adding else -1
-                free[p] += -60 if adding else 60
-            d.counts = shown
-        else:
-            target = shown[period] + int(value) if relative else value
-            if not 0 <= target <= 4:
-                raise ActionError("period count must be 0..4")
-            d.counts[period] = target
+        _set_count(st, data, current_slots, key, value)
     elif key == "period_tag":
         if not isinstance(value, str) or ":" not in value:
             raise ActionError("period_tag requires period:tag")
@@ -617,18 +640,7 @@ def _day_shape(env: _ActionEnv) -> ActionResult:
         res.change_note = t("change.day.count", lang, period=t("slot." + period, lang), count=d.counts[period])
     push_history(st, "set_condition", key, None, str(value))
     if key.startswith("lunch_"):
-        source = "control"
-        if "lunch" not in st.asked:
-            st.asked.append("lunch")
-        import json
-
-        push_history(
-            st,
-            "lunch",
-            str(value) if value is not None else None,
-            source,
-            json.dumps({"position": d.lunch_position or "between", "spot_id": d.lunch_spot, "near": d.lunch_near}),
-        )
+        _record_lunch_choice(st, value)
     return res
 
 
