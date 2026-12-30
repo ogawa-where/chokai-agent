@@ -100,8 +100,7 @@ def substantive(clause: str) -> bool:
 
 
 def unread_clauses(text: str, reader: Any) -> list[str]:
-    """reader.claimed(節) が真の節（既存の読み取りが読める節）は除く。"""
-    """中身があるのに、規則のどの読み取りにも使われなかった節（発話の順）。"""
+    """中身があるのに、規則のどの読み取りにも使われなかった節（発話の順）。reader.claimed(節) が真の節（既存の読み取りが読める節）は除く。"""
     out: list[str] = []
     parts = clauses(text)
     # 質問が一緒にあれば、直しの動詞の無い節（前置き）は数えない
