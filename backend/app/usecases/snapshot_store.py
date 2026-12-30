@@ -365,8 +365,8 @@ def _intake_events(
             # エンジンが答えた時点の時刻を使う（ここで時計は見ない）
             now_value = next(
                 (
-                    int(h.change)
-                    for h in reversed(payload.plan_state.history)  # pyright: ignore[reportArgumentType] - start_past 行の change は必ずある
+                    int(h.change)  # pyright: ignore[reportArgumentType] - start_past 行の change は必ずある
+                    for h in reversed(payload.plan_state.history)
                     if h.kind == "start_past" and h.target == str(stated)
                 ),
                 stated,
