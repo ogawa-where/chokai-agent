@@ -561,7 +561,7 @@ def test_intake_cases():
     cases = {c["id"]: c for c in map(json.loads, path.read_text().splitlines())}
     for cid in ("L2-JA-INTAKE-058", "L2-EN-INTAKE-058"):
         case = cases[cid]
-        assert case["tags"] == ["plan58"] and case["llm_dependent"] is True
+        assert case["tags"] == ["intake_next_cards"] and case["llm_dependent"] is True
         turns = case["turns"]
         assert turns[0]["values"] == ["move", "unique"] and turns[0]["keep_options"] and turns[1]["keep_options"]
         assert turns[1]["expect"]["plan.options_disjoint_prev"] is True

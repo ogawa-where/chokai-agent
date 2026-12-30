@@ -8,9 +8,9 @@
 | `l1_seed.jsonl` | L1 の最小の見本（15件）。`l1_cases.jsonl` が無いときだけ読む | 同上 |
 | `cases.jsonl` | L2 実 LLM（158件：ja 90・en 68、safety 8、llm_dependent 104） | `eval/dialogue_runner.py` |
 | `long_cases.jsonl` | L3 長期会話（14本・352ターン） | `eval/dialogue_runner.py` |
-| `explore61.jsonl` | 聞き取りの探索（83本・252ターン） | `eval/dialogue_runner.py` |
+| `explore.jsonl` | 聞き取りの探索（83本・252ターン） | `eval/dialogue_runner.py` |
 | `predicates.py` | 述語の実装（runner と pytest で共有） | — |
-| `validate_explore61.py` | `explore61.jsonl` の形式の検査 | — |
+| `validate_explore.py` | `explore.jsonl` の形式の検査 | — |
 
 期待値は仕様から書いており、実装の出力を写していません。仕様が黙っているところは参加者が期待する挙動を選び、`why` に「（推定）」と書いています。
 落ちたケースは、(a) システムの不具合、(b) ケースの誤り、(c) LLM の限界、のどれかに分けて扱います。
@@ -253,13 +253,13 @@ judgeは質問カード・change_noteと行程の要約1行も文脈として読
 平均は対象ターン / 隣接ペアで加重する。比較は同じ台本・回数・表示オプションで行う。
 安全上必要な反復も数えるため、数の減少だけを改善とはみなさない。
 
-## 聞き取りの探索（`explore61.jsonl`）
+## 聞き取りの探索（`explore.jsonl`）
 
 利用者として期待する動作を書いた探索用の83本（ja 56 / en 27、252ターン）です。現在の実装への合格を前提にしません。実モデルでの失敗を分類して改善するため、回帰の台本とは別に指定します。
 
 ```bash
-backend/.venv/bin/python eval/dialogue_runner.py --cases eval/dialogue/explore61.jsonl --runs 1 --run-name explore61
-backend/.venv/bin/python eval/dialogue/validate_explore61.py   # 形式の検査（LLM なし）
+backend/.venv/bin/python eval/dialogue_runner.py --cases eval/dialogue/explore.jsonl --runs 1 --run-name explore
+backend/.venv/bin/python eval/dialogue/validate_explore.py   # 形式の検査（LLM なし）
 ```
 
 - `hold: true` はそのターンの自動回答を止めます。次の台本ターンで利用者自身が答えます。

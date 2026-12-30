@@ -1,6 +1,6 @@
 """探索の台本の測定方針を検証する（モデル・アプリ起動不要）。
 
-backend/.venv/bin/python eval/dialogue/validate_explore61.py
+backend/.venv/bin/python eval/dialogue/validate_explore.py
 """
 
 import json
@@ -16,7 +16,7 @@ CLARIFICATIONS = {
 }
 
 
-def validate(path=Path(__file__).with_name("explore61.jsonl")):  # noqa: B008 - 定義時に決まる定数パス
+def validate(path=Path(__file__).with_name("explore.jsonl")):  # noqa: B008 - 定義時に決まる定数パス
     cases = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
     assert len(cases) >= 78
     assert len({c["id"] for c in cases}) == len(cases)
