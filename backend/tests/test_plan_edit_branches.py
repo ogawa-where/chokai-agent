@@ -287,7 +287,7 @@ def lunch_searched_again_when_first_build_loses_it(a, mp):
     return edit(a, [op("fewer")])
 
 
-# 案の数・同意つきの追加・お昼の案（on_route を差し替えて届かせる）
+# 案の数・同意つきの追加・お昼の案（景色のお昼だけ、on_route を差し替えて経路の確認を通す）
 
 
 @case
@@ -302,7 +302,6 @@ def more_twice_with_consent(b, mp):
 
 @case
 def lunch_options_stop_at_two(a, mp):
-    mp.setattr(edit_build_stages, "on_route", lambda *args, **kw: True)
     return edit(a, [op("set_lunch")])
 
 
@@ -314,7 +313,6 @@ def scenic_lunch_takes_first_option(a, mp):
 
 @case
 def lunch_search_extra_when_plan_has_no_lunch(b, mp):
-    mp.setattr(edit_build_stages, "on_route", lambda *args, **kw: True)
     return edit(b, [op("set_lunch")])
 
 
