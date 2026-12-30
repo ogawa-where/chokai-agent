@@ -16,7 +16,7 @@ from app.usecases.planning.apply.preferences import push_edit, push_history
 from app.usecases.planning.core.dates import SunTimes, find_date_phrases, find_period, parse_time_text
 from app.usecases.planning.core.origin import destination_phrase, same_point, stated_destination, stated_origin
 from app.usecases.planning.core.plan_view import activities
-from app.usecases.planning.core.turn_args import EditOutcome, EditSpec
+from app.usecases.planning.core.turn_args import EditOutcome, EditSpec, PlanDayArgs, PlanTurn
 from app.usecases.planning.read.condition_mentions import DAY_TRIP_ONLY, car_mention
 from app.usecases.planning.read.date_proposals import period_date_chips, proposes_date, resolve_date, turn_anchor
 from app.usecases.planning.read.day_shape import day_shape_actions
@@ -109,19 +109,9 @@ async def answer_question_on_shown(ctx: RunContext) -> PlanPayload | None:
     return None
 
 
-async def edit_shown_plan(ctx: RunContext) -> PlanPayload | None:
-    """表示中のプランへの直しの依頼を読んで操作として実行する（実行しないときは spec を決めて先へ）。"""
-    args, data, lang, now = ctx.args, ctx.data, ctx.lang, ctx.now
-    prev, s, shown, turn = ctx.prev, ctx.s, ctx.shown, ctx.turn
-    spec = None
-    condition_turn = bool(stated_destination(turn.user_text, data, lang)) or (
-        condition_only(turn.user_text, now.date()) and not is_question(turn.user_text)
-    )
-    direct_ops = [] if condition_turn else ops_from_text(turn.user_text, turn)
-    mixed_conditions = bool(direct_ops and read_conditions(turn.user_text))
-    # 表示中の場所を名指しした入れ替え・移動（「温泉の代わりに滝や湧き水を」「温泉は最後にして」）は、
-    # 関心の語を含んでも好みの経路にしない（好みとして組み直すと「多めにしました」の記録だけが残る）
-    direct_edit = any(
+def _is_direct_edit(direct_ops: list[PlanEditOp], turn: PlanTurn, data, shown: PlanPayload | None) -> bool:
+    """表示中の場所を名指しした入れ替え・移動など、好みでなく直しとして読む頼みがあるか。"""
+    return any(
         o.kind
         in (
             "sea",
@@ -151,6 +141,65 @@ async def edit_shown_plan(ctx: RunContext) -> PlanPayload | None:
         or (o.op == "fewer" and re.search(r"ゆったり|詰まっている", turn.user_text))
         for o in direct_ops
     )
+
+
+def _read_edit_spec(shown: PlanPayload, turn: PlanTurn, args: PlanDayArgs, data, lang: str, prev) -> EditSpec | None:
+    """表示中のプランへの直しの頼みを、答え・言い回し・LLM の読み・件数の言い方の順に spec へ読む。"""
+    spec = edit_answer(shown, turn.user_text)
+    if spec is None:
+        spec = parse_edit(
+            turn.user_text, edit_context(shown, turn), data, lang, llm=args.edit.model_dump() if args.edit else None
+        )
+    if (
+        spec is None
+        and ("移しましょうか？" in turn.prev_assistant or "Shall I move it to the evening?" in turn.prev_assistant)
+        and short_reply(turn.user_text) in YES
+    ):
+        target = resolve_reference(
+            "",
+            EditContext(shown_ids=list(activities(shown)), shown_titles={}, prev_assistant=turn.prev_assistant),
+            data,
+        )
+        if target:
+            spec = EditSpec(op="move", target=target, when="evening")
+    if spec is None:
+        counts = day_shape_actions(
+            turn.user_text,
+            data,
+            prev,
+            {f"{x.slot}#{i}": x.activity_id for i, x in enumerate(shown.slots) if x.activity_id},
+        )
+        more = next((key for key, value in counts if key.startswith("count_") and value == "+1"), None)
+        if more:
+            spec = EditSpec(op="add_one", when=COUNT_PERIODS.get(more[6:]))
+    return spec
+
+
+def _keep_plan_payload(shown: PlanPayload, turn: PlanTurn, lang: str) -> PlanPayload:
+    """「このままで」と答えたときの、プランを変えない応答を組んで記録する。"""
+    payload = shown.model_copy(deep=True)
+    payload.question = None
+    payload.first_ok = False
+    payload.change_note = "OK, keeping the plan as it is." if lang == "en" else "では、このままにします。"
+    push_edit(payload.plan_state, "keep:", "applied", {}, payload.change_note)
+    turn.edit = EditOutcome("applied", payload, payload.change_note, "already", [])
+    turn.payloads.append(payload)
+    return payload
+
+
+async def edit_shown_plan(ctx: RunContext) -> PlanPayload | None:
+    """表示中のプランへの直しの依頼を読んで操作として実行する（実行しないときは spec を決めて先へ）。"""
+    args, data, lang, now = ctx.args, ctx.data, ctx.lang, ctx.now
+    prev, s, shown, turn = ctx.prev, ctx.s, ctx.shown, ctx.turn
+    spec = None
+    condition_turn = bool(stated_destination(turn.user_text, data, lang)) or (
+        condition_only(turn.user_text, now.date()) and not is_question(turn.user_text)
+    )
+    direct_ops = [] if condition_turn else ops_from_text(turn.user_text, turn)
+    mixed_conditions = bool(direct_ops and read_conditions(turn.user_text))
+    # 表示中の場所を名指しした入れ替え・移動（「温泉の代わりに滝や湧き水を」「温泉は最後にして」）は、
+    # 関心の語を含んでも好みの経路にしない（好みとして組み直すと「多めにしました」の記録だけが残る）
+    direct_edit = _is_direct_edit(direct_ops, turn, data, shown)
     # 別の日の語句（発話にあり、表示中と別の日に解ける）があるときだけ直しにしない。LLM が表示中の日付を
     # date_text に写しただけの回（例：「入浴の他に自然体験を…」）は直しのまま
     if not args.date_text and proposes_date(turn.user_text, now.date(), turn_anchor(turn)):
@@ -184,41 +233,8 @@ async def edit_shown_plan(ctx: RunContext) -> PlanPayload | None:
                 turn.weather = await fetch_weather_context(settings=s)
             return run_plan_edit(edit_ops, turn, s, user_text=turn.user_text)
         if shown.question and shown.question.kind == "edit" and declined(turn.user_text):
-            payload = shown.model_copy(deep=True)
-            payload.question = None
-            payload.first_ok = False
-            payload.change_note = "OK, keeping the plan as it is." if lang == "en" else "では、このままにします。"
-            push_edit(payload.plan_state, "keep:", "applied", {}, payload.change_note)
-            turn.edit = EditOutcome("applied", payload, payload.change_note, "already", [])
-            turn.payloads.append(payload)
-            return payload
-        spec = edit_answer(shown, turn.user_text)
-        if spec is None:
-            spec = parse_edit(
-                turn.user_text, edit_context(shown, turn), data, lang, llm=args.edit.model_dump() if args.edit else None
-            )
-        if (
-            spec is None
-            and ("移しましょうか？" in turn.prev_assistant or "Shall I move it to the evening?" in turn.prev_assistant)
-            and short_reply(turn.user_text) in YES
-        ):
-            target = resolve_reference(
-                "",
-                EditContext(shown_ids=list(activities(shown)), shown_titles={}, prev_assistant=turn.prev_assistant),
-                data,
-            )
-            if target:
-                spec = EditSpec(op="move", target=target, when="evening")
-        if spec is None:
-            counts = day_shape_actions(
-                turn.user_text,
-                data,
-                prev,
-                {f"{x.slot}#{i}": x.activity_id for i, x in enumerate(shown.slots) if x.activity_id},
-            )
-            more = next((key for key, value in counts if key.startswith("count_") and value == "+1"), None)
-            if more:
-                spec = EditSpec(op="add_one", when=COUNT_PERIODS.get(more[6:]))
+            return _keep_plan_payload(shown, turn, lang)
+        spec = _read_edit_spec(shown, turn, args, data, lang, prev)
         if spec is not None:
             args = args.model_copy(update={"interest_changes": []})
     ctx.args = args

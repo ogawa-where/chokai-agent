@@ -101,6 +101,61 @@ def distinct_edit_reply(text, previous, lang="ja"):
     return text
 
 
+def _swap_same_period_text(failures: list[dict], shown, data, lang: str) -> str:
+    """同じ時間帯の 2 体験を入れ替えられない理由を答える。"""
+    en = lang == "en"
+    failure = next(f for f in failures if f.get("reason") == "swap_same_period")
+    rows = {s.activity_id: s for s in shown.slots if s.activity_id}
+    a, b = (title(rows[x], data, lang) for x in (failure.get("target"), failure.get("with")) if x in rows)
+    label = period(rows[failure["target"]], "en")
+    label = label if en else {"morning": "午前", "afternoon": "午後", "evening": "夕方"}[label]
+    return (
+        f"{a} and {b} are both in the {label}, and the order within the same part of the day is set by travel, so I cannot swap them. "
+        f"To separate them, say “Move {a} to the {'afternoon' if label == 'morning' else 'morning'}”."
+        if en
+        else f"{a}と{b}はどちらも{label}で、同じ時間帯の中の順番は移動の少ない順に決めているため、入れ替えられません。"
+        f"分けたいときは「{a}を{'午後' if label == '午前' else '午前'}に移して」と言ってください。"
+    )
+
+
+def _no_matching_place_text(failures: list[dict], shown, data, lang: str) -> str:
+    """入れる体験・代わりの体験が見つからない理由を答える。"""
+    en = lang == "en"
+    target = next((f.get("target") for f in failures if f.get("reason") == "no_matching_place"), None)
+    slot = (
+        next((s for s in shown.slots if s.activity_id == target), None) if target else None
+    )  # 対象なし（追加）で、体験でない昼食の枠を拾わない
+    if not target and any(f.get("op") == "add" for f in failures):
+        return (
+            "There is no room to add it within the current time window and travel times."
+            if en
+            else "今の時間と移動の条件では、追加できる余地がありません。"
+        )
+    if slot:
+        name = title(slot, data, lang)
+        state = shown.plan_state
+        if (
+            slot.pinned
+            or target in state.pinned.values()
+            or target in (state.day.edit_protected if state.day.edit_protected is not None else state.day.include)
+        ):
+            return (
+                f"{name} is an experience you chose. To replace it, say “Remove {name}”."
+                if en
+                else f"{name}は選んでいただいた体験なので、替えるなら「{name}を外して」と言ってください。"
+            )
+        return (
+            f"No replacement for {name} fits the current time window."
+            if en
+            else f"{name}の代わりに入る体験が、今の時間には見つかりませんでした。"
+        )
+    return (
+        "No replacement fits the current time window."
+        if en
+        else "代わりに入る体験が、今の時間には見つかりませんでした。"
+    )
+
+
 def failure_text(failures, shown, data, now, weather, lang):
     """変えられなかった理由を一節で返す（理由の無い「この直しを入れられません」を出さない）。"""
     reasons = [f.get("reason") for f in failures]
@@ -120,18 +175,7 @@ def failure_text(failures, shown, data, now, weather, lang):
             else f"{name}は今のプランに入っていないので、移せません。入れたいときは「{name}を入れて」と言ってください。"
         )
     if "swap_same_period" in reasons:
-        failure = next(f for f in failures if f.get("reason") == "swap_same_period")
-        rows = {s.activity_id: s for s in shown.slots if s.activity_id}
-        a, b = (title(rows[x], data, lang) for x in (failure.get("target"), failure.get("with")) if x in rows)
-        label = period(rows[failure["target"]], "en")
-        label = label if en else {"morning": "午前", "afternoon": "午後", "evening": "夕方"}[label]
-        return (
-            f"{a} and {b} are both in the {label}, and the order within the same part of the day is set by travel, so I cannot swap them. "
-            f"To separate them, say “Move {a} to the {'afternoon' if label == 'morning' else 'morning'}”."
-            if en
-            else f"{a}と{b}はどちらも{label}で、同じ時間帯の中の順番は移動の少ない順に決めているため、入れ替えられません。"
-            f"分けたいときは「{a}を{'午後' if label == '午前' else '午前'}に移して」と言ってください。"
-        )
+        return _swap_same_period_text(failures, shown, data, lang)
     if "swap_lunch" in reasons:
         return (
             "Lunch is set by the flow of the day, so it cannot be swapped with a stop. To change the order, say for example “Move the hot spring to the morning”."
@@ -181,39 +225,7 @@ def failure_text(failures, shown, data, now, weather, lang):
             else "今の体験より短く済む体験で、今の時間に入るものは見つかりませんでした。"
         )
     if "no_matching_place" in reasons:
-        target = next((f.get("target") for f in failures if f.get("reason") == "no_matching_place"), None)
-        slot = (
-            next((s for s in shown.slots if s.activity_id == target), None) if target else None
-        )  # 対象なし（追加）で、体験でない昼食の枠を拾わない
-        if not target and any(f.get("op") == "add" for f in failures):
-            return (
-                "There is no room to add it within the current time window and travel times."
-                if en
-                else "今の時間と移動の条件では、追加できる余地がありません。"
-            )
-        if slot:
-            name = title(slot, data, lang)
-            state = shown.plan_state
-            if (
-                slot.pinned
-                or target in state.pinned.values()
-                or target in (state.day.edit_protected if state.day.edit_protected is not None else state.day.include)
-            ):
-                return (
-                    f"{name} is an experience you chose. To replace it, say “Remove {name}”."
-                    if en
-                    else f"{name}は選んでいただいた体験なので、替えるなら「{name}を外して」と言ってください。"
-                )
-            return (
-                f"No replacement for {name} fits the current time window."
-                if en
-                else f"{name}の代わりに入る体験が、今の時間には見つかりませんでした。"
-            )
-        return (
-            "No replacement fits the current time window."
-            if en
-            else "代わりに入る体験が、今の時間には見つかりませんでした。"
-        )
+        return _no_matching_place_text(failures, shown, data, lang)
     ctx = PlanContext.build(data, shown.plan_state, now, weather)
     return (
         f"Including travel and opening hours, this change does not fit in {clock(ctx.start)}–{clock(ctx.end)}."
