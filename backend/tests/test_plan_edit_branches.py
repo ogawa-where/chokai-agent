@@ -1,4 +1,4 @@
-"""_run_plan_edit・run_edit の、ほかのテストが通らない枝を固定する特性化テスト（分ける前の出力が期待値）。
+"""_run_plan_edit・run_edit の、ほかのテストが通らない枝を固定する特性化テスト（現在の出力が期待値）。
 日付と現在時刻は固定（NOW・DAY）。set の反復順に頼る値は比べない。"""
 
 from dataclasses import replace

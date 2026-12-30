@@ -12,6 +12,7 @@
 - proposals.py      提案の比較（画面の proposals.ts と同じ畳み方）
 - conversation_titles.py  応答の後に会話の短い題を付ける
 - conversation_memory.py  通常の答えとプランの答えに共通の出力の番人
+- visit_date.py     訪問日として受ける日付の範囲と、扱えない保存済みの日付の戻し方
 - state_merge.py    会話の状態の分割（嗜好と会話の項目）と合成
 - user_preferences.py 嗜好（preferences 表）の読み出し・オンボーディングの関心の書き込み
 - event_log.py・ui_events.py  events への記録（失敗しても止めない書き方・画面操作の記録）
@@ -26,7 +27,7 @@
 - voice.py          音声入力の中継と利用制限
 
 プランを組む（中身は planning/。入口は planning/run/run_plan_day.py）
-- plan_edit_tool.py  表示中のプランの操作をエンジンへ渡す
+- plan_edit_tool.py  表示中のプランの操作をエンジンへ渡す　- edit_request.py  発話がプランの編集の依頼かの判定
 - pending_reply.py  質問待ちのとき plan_day へ回すかの判定　- one_question.py  自由文の聞き取りは最初の 1 問だけ
 - question_writer.py  問いの候補の選択と言い方の検証　- thought.py  記録にある材料だけで作る考えの要約
 - routes.py         体験の地点から区間ごとの道順と移動時間　- travel_estimate.py  移動時間の根拠の説明

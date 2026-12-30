@@ -388,6 +388,7 @@ def _corpus_sections_cached(key: tuple[tuple[str, float], ...]) -> tuple[CorpusS
         try:
             first = next((l for l in p.read_text(encoding="utf-8").splitlines() if l.startswith("# ")), "")
             sections = parse_sections(p)
+        # 読めない資料は飛ばして、読めるものだけで検索する
         except OSError:
             continue
         for sec in sections:

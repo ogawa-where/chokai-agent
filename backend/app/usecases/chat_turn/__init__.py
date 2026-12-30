@@ -4,15 +4,16 @@
 プラン編集の依頼かの判定 `edit_requested` は usecases/edit_request.py、問いを言う短い LLM `build_writer_llm` は
 usecases/llm_pool.py にある（どちらも intent_router・question_writer と共有するため、このパッケージの外に置く）。
 
-モジュールは平らに 21 個。ターンの時間順（文脈 → コードだけの経路 → グラフ → 整形）に 5 グループで並べる:
+モジュールは平らに並ぶ。ターンの時間順（文脈 → コードだけの経路 → グラフ → 整形）に 5 グループで並べる:
 
 - 入口: entry（`stream_chat_turn` と、コードだけの経路の順序表 `ROUTE`）・context（段が共有する `TurnContext`）
-- コードだけで返す経路: intent（意図の判定）・rule_answers（規則と定型の答え。履歴を読む前の段）・
+- コードだけで返す経路: intent（意図の判定）・edit_asks（プランを変えない確認・聞き返し）・plan_reference（「この温泉」を
+  プランの体験として読む）・rule_answers（規則と定型の答え。履歴を読む前の段）・
   dialogue_replies（直前のやり取りへの返事・聞き取り・雑談。履歴を読んだあとの段）
 - LangGraph のエージェントループ: agent_graph・model_choice・tool_node・graph_state・prompt_blocks・llm_factory
 - グラフのイベントを SSE（token・tool_start・tool_end・plan）にする: agent_run（`AgentRun`）・answer_stream・
   tool_trace・events（SSE の組み立て・定型文・エラーの分類）
-- 流し終えた本文の整形: finalize（段の順序表 `FINAL_STAGES`）・answer_repair・recheck・caveat_notes・sources
+- 流し終えた本文の整形: finalize（段の順序表 `FINAL_STAGES`）・answer_repair・recheck・caveat_notes・sources・unread_note（読み残しの一言）
 - 補助: plan_narration（プランの説明文）
 
 グラフ:

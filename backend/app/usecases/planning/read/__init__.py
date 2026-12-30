@@ -6,6 +6,10 @@
   day_shape・date_proposals   一日の形（件数・昼・ペース）、日付・時刻の提案と期間のチップ
   edit_parse          直しの依頼（EditSpec）と、直しの案への短い返事
   edit_request        LLM の編集操作の型（PlanEditOp）と、文から操作を取り出す関数
+  edit_remove・edit_restore・edit_swap・edit_undo   外す・戻す・入れ替える・取り消すの依頼の読み
+  kind_words・wish_kind・lunch_place   種類の語の規則、種類の語に当たる体験の探索、お昼の場所の指定
+  party_roster        続柄の語と人数から総人数を決める
+  unread              規則のどの読み取りにも使われなかった節（読み残し）の検出
 
 import してよい先: planning/core、planning/read の中（循環なし）。apply・write・run は import しない。
 """

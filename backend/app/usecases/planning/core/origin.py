@@ -79,6 +79,7 @@ def resolve_place(text, data, lang="ja"):
                     lat=lat,
                     lon=lon,
                 )
+        # 緯度経度として読めなければ、解決できないものとして None を返す
         except ValueError:
             pass
         return None

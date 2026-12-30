@@ -105,6 +105,7 @@ def _window_ok(act, d: Date) -> bool:
             try:
                 s = Date(y, sm, sd)
                 e = Date(y + (1 if (em, ed) < (sm, sd) else 0), em, ed)
+            # 存在しない日付（2/29 など）の年は飛ばす
             except ValueError:
                 continue
             if not (s <= d <= e):

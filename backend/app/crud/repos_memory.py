@@ -147,6 +147,7 @@ class MemoryRepos:
         self._tx_owners.append(asyncio.current_task())
         try:
             yield cast("Repos", _MemoryTx(self))
+        # 失敗でも取り消しでも保存前の状態へ戻すため、広く捕まえて再送出する
         except BaseException:
             (
                 self._users,
