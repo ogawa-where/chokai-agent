@@ -1,4 +1,5 @@
 """エラー応答の形（HTTP は {detail, code}＋X-Error-Code、SSE は {message, recoverable, code}）と、互換の固定。detail・ステータスは今までと同じ（古い画面が読める）。対応表は routers/_errors.py の 1 か所"""
+
 from __future__ import annotations
 
 import json
@@ -51,22 +52,52 @@ def test_http_errors_keep_status_and_detail_and_add_code(client):
     _check(client.get("/conversations/999"), 404, "会話が見つかりません", "conversation_not_found")
     _check(client.get("/conversations/latest"), 404, "会話が見つかりません", "conversation_not_found")
     _check(client.delete("/conversations/999"), 404, "会話が見つかりません", "conversation_not_found")
-    _check(client.post("/events", json={"conversation_id": 999, "kind": "timeline_tap", "data": {"kind": "pin"}}),
-           404, "会話が見つかりません", "conversation_not_found")
+    _check(
+        client.post("/events", json={"conversation_id": 999, "kind": "timeline_tap", "data": {"kind": "pin"}}),
+        404,
+        "会話が見つかりません",
+        "conversation_not_found",
+    )
     _check(client.get("/plans/saved/999"), 404, "登録したプランが見つかりません", "saved_plan_not_found")
     _check(client.delete("/plans/saved/999"), 404, "登録したプランが見つかりません", "saved_plan_not_found")
-    _check(client.patch("/saved-plans/999", json={"title": "x"}), 404, "登録したプランが見つかりません", "saved_plan_not_found")
-    _check(client.post("/plans/saved", json={"conversation_id": 999, "snapshot_id": 1}),
-           404, "プランが見つかりません", "snapshot_not_found")
+    _check(
+        client.patch("/saved-plans/999", json={"title": "x"}),
+        404,
+        "登録したプランが見つかりません",
+        "saved_plan_not_found",
+    )
+    _check(
+        client.post("/plans/saved", json={"conversation_id": 999, "snapshot_id": 1}),
+        404,
+        "プランが見つかりません",
+        "snapshot_not_found",
+    )
     # /route は会話が無いときも文面は「プランが見つかりません」
-    _check(client.post("/route", json={"conversation_id": 999, "snapshot_id": 1}),
-           404, "プランが見つかりません", "snapshot_not_found")
-    _check(client.post("/chat", json={"message": "a", "conversation_id": 999}),
-           404, "会話が見つかりません", "conversation_not_found")
+    _check(
+        client.post("/route", json={"conversation_id": 999, "snapshot_id": 1}),
+        404,
+        "プランが見つかりません",
+        "snapshot_not_found",
+    )
+    _check(
+        client.post("/chat", json={"message": "a", "conversation_id": 999}),
+        404,
+        "会話が見つかりません",
+        "conversation_not_found",
+    )
     _check(client.post("/plan", json={"conversation_id": 999}), 404, "会話が見つかりません", "conversation_not_found")
-    _check(client.get("/knowledge/section", params={"path": "x", "heading": "y"}), 404, "出典が見つかりません", "source_not_found")
-    _check(client.post("/stt", content=b"x", headers={"content-type": "text/plain"}),
-           415, "unsupported_media_type", "unsupported_media_type")
+    _check(
+        client.get("/knowledge/section", params={"path": "x", "heading": "y"}),
+        404,
+        "出典が見つかりません",
+        "source_not_found",
+    )
+    _check(
+        client.post("/stt", content=b"x", headers={"content-type": "text/plain"}),
+        415,
+        "unsupported_media_type",
+        "unsupported_media_type",
+    )
     _check(client.post("/stt", content=b"", headers={"content-type": "audio/webm"}), 400, "empty_body", "empty_body")
 
 
@@ -110,8 +141,15 @@ def test_exception_table_status_code_detail():
         (llm_profile.ProfileConflict("切り替え中"), 409, "profile_conflict", "切り替え中"),
         (admin.RoleError("user_not_found", "利用者が見つかりません"), 404, "user_not_found", "利用者が見つかりません"),
         (admin.RoleError("last_admin", "x"), 409, "last_admin", "x"),
-        (accounts.LoginFailure("password_required", "ja"), 401, "password_required",
-         {"code": "password_required", "message": accounts.LoginFailure("password_required", "ja").detail["message"]}),
+        (
+            accounts.LoginFailure("password_required", "ja"),
+            401,
+            "password_required",
+            {
+                "code": "password_required",
+                "message": accounts.LoginFailure("password_required", "ja").detail["message"],
+            },
+        ),
         (accounts.LoginFailure("too_many_attempts", "ja"), 429, "too_many_attempts", None),
     ]
     for exc, status, code, detail in cases:
@@ -125,7 +163,9 @@ def test_exception_table_status_code_detail():
 
 def test_sse_error_has_one_shape():
     assert sse_error("chat_capacity", "chat_capacity", recoverable=True) == {
-        "event": "error", "data": {"message": "chat_capacity", "recoverable": True, "code": "chat_capacity"}}
+        "event": "error",
+        "data": {"message": "chat_capacity", "recoverable": True, "code": "chat_capacity"},
+    }
     event = sse_error_for(ChatBusy())
     assert event == {"event": "error", "data": {"message": "chat_busy", "recoverable": False, "code": "chat_busy"}}
     event = sse_error_for(conversations.ConversationNotFound(1))
@@ -135,8 +175,16 @@ def test_sse_error_has_one_shape():
 
 def test_every_table_code_is_declared_and_documented():
     declared = set(get_args(ErrorCode))
-    used = {"unauthenticated", "admin_required", "validation_error", "db_unavailable", "internal_error", "not_found",
-            "method_not_allowed", "http_error"}
+    used = {
+        "unauthenticated",
+        "admin_required",
+        "validation_error",
+        "db_unavailable",
+        "internal_error",
+        "not_found",
+        "method_not_allowed",
+        "http_error",
+    }
     used |= {p.code for p in (_errors.problem_of(e) for e in [ChatBusy(), ChatCapacity()]) if p}
     used |= {code for _, code in _errors.VOICE_PROBLEMS.values()}
     assert used <= declared
@@ -151,8 +199,9 @@ def test_openapi_declares_the_error_response():
     assert spec["components"]["schemas"]["ErrorResponse"]["required"] == ["detail", "code"]
     codes = spec["components"]["schemas"]["ErrorResponse"]["properties"]["code"]["enum"]
     assert set(codes) == set(get_args(ErrorCode))
-    assert spec["paths"]["/conversations/{conversation_id}"]["get"]["responses"]["404"]["content"][
-        "application/json"]["schema"] == {"$ref": "#/components/schemas/ErrorResponse"}
+    assert spec["paths"]["/conversations/{conversation_id}"]["get"]["responses"]["404"]["content"]["application/json"][
+        "schema"
+    ] == {"$ref": "#/components/schemas/ErrorResponse"}
 
 
 def test_old_clients_still_read_detail_status_and_header(client):

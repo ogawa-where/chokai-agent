@@ -1,4 +1,5 @@
 """ツール結果から tool_end イベントの要約と citations を作る。照合の根拠にする文字列の整形もここ。"""
+
 from __future__ import annotations
 
 import json
@@ -58,8 +59,9 @@ class ToolTrace:
             self.pairs.append(key)
 
 
-def summarize_tool_output(tool: str, run_id: str, output: Any, elapsed_ms: int,
-                          trace: ToolTrace | None = None) -> ToolEndEvent:
+def summarize_tool_output(
+    tool: str, run_id: str, output: Any, elapsed_ms: int, trace: ToolTrace | None = None
+) -> ToolEndEvent:
     """ツール戻り値（JSON文字列）から tool_end のフィールドを作る。"""
     event = ToolEndEvent(id=run_id, tool=tool, elapsed_ms=elapsed_ms)
     try:
@@ -123,6 +125,6 @@ def extract_citations(answer: str, trace: ToolTrace, per_doc_limit: int = 5) -> 
         if not _doc_mentioned(answer, doc):
             continue
         named = [h for h in headings if h and any(part and part in answer for part in h)]
-        for heading in (named[:per_doc_limit] or headings[:1]):
+        for heading in named[:per_doc_limit] or headings[:1]:
             out.append(Citation(doc=doc, heading_path=list(heading)))
     return out

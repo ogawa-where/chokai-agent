@@ -2,6 +2,7 @@
 
 各テストは evaluate（1件の判定）を直接呼ぶ。気象は作り物、現在時刻は固定。
 """
+
 from __future__ import annotations
 
 import dataclasses
@@ -184,9 +185,16 @@ def test_gate_bear_2_by_month_and_bear_3_in_warning_period():
     # 10/18 は出没注意報（bear_advisory）と強化期間（bear_campaign）だけで、警報ではない → BEAR-3 は出ない
     assert "GATE-BEAR-3" not in notice_ids(ev("ACT-0205", Date(2026, 10, 18)))
     # 出没警報（bear_warning）の期間内なら出る（期間と出典を why に添える）
-    warn = {"id": "NTC-TEST", "site_ids": ["*"], "type": "bear_warning", "status": "active",
-            "title": "ツキノワグマ出没警報（テスト）", "issuer": "秋田県", "checked_at": "2026-10-12",
-            "period": {"start": "2026-10-01", "end": "2026-10-31"}}
+    warn = {
+        "id": "NTC-TEST",
+        "site_ids": ["*"],
+        "type": "bear_warning",
+        "status": "active",
+        "title": "ツキノワグマ出没警報（テスト）",
+        "issuer": "秋田県",
+        "checked_at": "2026-10-12",
+        "period": {"start": "2026-10-01", "end": "2026-10-31"},
+    }
     dw = dataclasses.replace(D, notices=[*D.notices, warn])
     e = ev("ACT-0205", Date(2026, 10, 18), data=dw)
     bear3 = [h for h in e.notices if h.rule.id == "GATE-BEAR-3"]
@@ -340,8 +348,10 @@ def test_age_gates():
     e = ev("ACT-0411", tue)
     assert e.block is None and "GATE-AGE-4" in notice_ids(e)  # 車あり → 運転者は試飲不可
     assert "GATE-AGE-4" not in notice_ids(ev("ACT-0411", tue, has_car=False))
-    raw = {**D.activities["ACT-0507"].raw,
-           "open_windows": [{"year": None, "start": "01-01", "end": "12-31", "basis": "typical"}]}
+    raw = {
+        **D.activities["ACT-0507"].raw,
+        "open_windows": [{"year": None, "start": "01-01", "end": "12-31", "basis": "typical"}],
+    }
     act = dataclasses.replace(D.activities["ACT-0507"], raw=raw)
     assert blocked_by(ev("", jan, act=act, has_75plus=True, party_size=4)) == "GATE-AGE-7"
 
@@ -364,7 +374,9 @@ def test_mobility_gates():
     assert blocked_by(ev("ACT-0205", day, pets=True)) == "GATE-MOBILITY-3"
     assert blocked_by(ev("ACT-0106", day, pets=True)) == "GATE-MOBILITY-4"
     assert blocked_by(ev("ACT-0213", day, pets=True)) is None  # リード着用で可
-    assert blocked_by(ev("ACT-0903", day, pets=True)) == "PLAN-PETS"  # 禁止（獅子ヶ鼻以外。猛禽類保護センターは出典あり）
+    assert (
+        blocked_by(ev("ACT-0903", day, pets=True)) == "PLAN-PETS"
+    )  # 禁止（獅子ヶ鼻以外。猛禽類保護センターは出典あり）
     assert blocked_by(ev("ACT-1001", day, pets=True)) == "GATE-MOBILITY-4"  # 出典が無いので不明扱い
 
 

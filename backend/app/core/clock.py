@@ -1,4 +1,5 @@
 """現在時刻（UTC）の置き場。routers と crud が同じものを使う。"""
+
 from __future__ import annotations
 
 from datetime import UTC, datetime

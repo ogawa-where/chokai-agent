@@ -6,6 +6,7 @@
 段は run_plan_day.py・shown_plan_stages.py・plan_build_stages.py の 3 ファイルにあり、各ファイルの中では
 実行順に並んでいる。ファイルをまたぐ順序は _run_plan_day の一覧が唯一の定義。
 """
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -68,20 +69,36 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     payload = await _keep_shown_when_emptied(shown, payload, turn, settings)
     _drop_stale_edit_result(shown, payload)
     # 関心を言い足しただけで何も変わらなかったターンは、決まった語の外の好みの表明が無いか意図の判定にも見てもらう
-    if (shown and shown.status == payload.status == 'ok' and not turn.ask_only
-            and not turn.question and eligible(turn.user_text) and not companion_statement(turn.user_text)  # 同行者の知らせ（祖母（80歳））を好みに取り違えない
-            and (args.interest_changes or (payload.change_note and ('More ' in payload.change_note or '多め' in payload.change_note)))
-            and [(s.activity_id, s.start, s.end) for s in shown.slots] ==
-                [(s.activity_id, s.start, s.end) for s in payload.slots]
-            and 'preference' not in [e.kind for e in payload.plan_state.history[len(shown.plan_state.history):]]):
+    if (
+        shown
+        and shown.status == payload.status == "ok"
+        and not turn.ask_only
+        and not turn.question
+        and eligible(turn.user_text)
+        and not companion_statement(turn.user_text)  # 同行者の知らせ（祖母（80歳））を好みに取り違えない
+        and (
+            args.interest_changes
+            or (payload.change_note and ("More " in payload.change_note or "多め" in payload.change_note))
+        )
+        and [(s.activity_id, s.start, s.end) for s in shown.slots]
+        == [(s.activity_id, s.start, s.end) for s in payload.slots]
+        and "preference" not in [e.kind for e in payload.plan_state.history[len(shown.plan_state.history) :]]
+    ):
         from app.usecases.intent_router import classify_intent
-        result = await classify_intent(turn.user_text, {'state': 'shown_plan', 'question': None}, settings=settings)
-        if result and result.preference != 'none' and result.confidence >= .7 and result.intent == 'feedback':
+
+        result = await classify_intent(turn.user_text, {"state": "shown_plan", "question": None}, settings=settings)
+        if result and result.preference != "none" and result.confidence >= 0.7 and result.intent == "feedback":
             turn.payloads.pop()
             return rebuild_preferences(turn, [result.preference], get_planning_data(settings))
     if first and not turn.question:
-        prefix = safety_prefix(turn.user_text, turn.now or datetime.now(JST), get_planning_data(settings),
-                               turn.lang, solo_time=True, answer=plan_answer_text(payload, lang=turn.lang))
+        prefix = safety_prefix(
+            turn.user_text,
+            turn.now or datetime.now(JST),
+            get_planning_data(settings),
+            turn.lang,
+            solo_time=True,
+            answer=plan_answer_text(payload, lang=turn.lang),
+        )
         if prefix:
             sep = " " if turn.lang == "en" else ""
             if payload.question and payload.status in ("need_question", "need_experience", "need_date", "need_time"):
@@ -93,25 +110,36 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     return payload
 
 
-_EMPTY_STATUSES = ('no_plan', 'day_over', 'need_date', 'need_time', 'need_question', 'need_experience')
-_RESET_KEYS = ('visit_date', 'party_size', 'youngest', 'has_75plus', 'pets', 'wheelchair')
+_EMPTY_STATUSES = ("no_plan", "day_over", "need_date", "need_time", "need_question", "need_experience")
+_RESET_KEYS = ("visit_date", "party_size", "youngest", "has_75plus", "pets", "wheelchair")
 
 
-async def _keep_shown_when_emptied(shown: PlanPayload | None, payload: PlanPayload, turn: PlanTurn, settings: Settings | None) -> PlanPayload:
+async def _keep_shown_when_emptied(
+    shown: PlanPayload | None, payload: PlanPayload, turn: PlanTurn, settings: Settings | None
+) -> PlanPayload:
     """表示中のプランがあるのに、このターンの結果が空（組めない・時間切れ・最初の聞き取りに戻る）になったときの最後の守り。
     編集の操作（足す・外す・替える・移す・入れ替える・絞る・昼食・時刻）や条件の言い直しのどの経路で空になっても、プランは消さず、理由と問いを返す
     （chat_turn の組み直しの守りと /plan の _keep_shown_plan と同じ決まり）。日付・人数・同行者を変えた結果は、決まりどおりそのまま置き換える。"""
-    if (shown is None or shown.status != 'ok' or not activities(shown) or payload.status not in _EMPTY_STATUSES or activities(payload)
-            or turn.question or payload.suggest_new_conversation):
+    if (
+        shown is None
+        or shown.status != "ok"
+        or not activities(shown)
+        or payload.status not in _EMPTY_STATUSES
+        or activities(payload)
+        or turn.question
+        or payload.suggest_new_conversation
+    ):
         return payload
     before, after = shown.plan_state, payload.plan_state
-    if (any(getattr(before.conditions, key).value != getattr(after.conditions, key).value for key in _RESET_KEYS)
-            or before.excluded_areas != after.excluded_areas):
+    if (
+        any(getattr(before.conditions, key).value != getattr(after.conditions, key).value for key in _RESET_KEYS)
+        or before.excluded_areas != after.excluded_areas
+    ):
         return payload  # 条件を変えた結果が組めないときは、決まりどおり置き換える
     s = settings or get_settings()
     data = get_planning_data(s)
     now = (turn.now or datetime.now(JST)).astimezone(JST)
-    if payload.status in ('no_plan', 'day_over'):
+    if payload.status in ("no_plan", "day_over"):
         weather = turn.weather if turn.weather is not None else await fetch_weather_context(settings=s)
         guarded = guard_rebuild(shown, payload, after, now, weather, data, turn.lang, timed=False)
         if guarded is not None:
@@ -133,9 +161,15 @@ def _drop_stale_edit_result(shown: PlanPayload | None, payload: PlanPayload) -> 
     変えていない記録（unchanged）に置き換える。文（change_note）と記録が食い違うと、画面が前の変更を今の変更と見る。"""
     if shown is None or not shown.edit_result or payload.edit_result != shown.edit_result:
         return
-    if (payload.change_note or '') == shown.edit_result.get('reply', ''):
+    if (payload.change_note or "") == shown.edit_result.get("reply", ""):
         return
-    payload.edit_result = {'status': 'unchanged', 'applied': [], 'not_applied': [], 'reply': payload.change_note or '', 'changed': False}
+    payload.edit_result = {
+        "status": "unchanged",
+        "applied": [],
+        "not_applied": [],
+        "reply": payload.change_note or "",
+        "changed": False,
+    }
 
 
 async def answer_pending_intake(turn: PlanTurn, settings: Settings | None = None) -> PlanPayload | None:
@@ -157,28 +191,28 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
     ctx = RunContext(args=args, turn=turn, settings=settings)
     steps: tuple[Stage | Prepare, ...] = (
         # 1. 読む：このターンの前提を決める。問い・聞き取りの答え・表示中のプランへの依頼はここで返す
-        _early_shortcuts,                # 問いの形・避けたい語・聞き取りの途中の答え
-        prepare_turn,                    # 今・データ・前の状態・表示中のプラン
-        redirect_shown_plan,             # 表示中のプランへの地域の変更・「別の案」（shown_plan_stages）
-        answer_question_on_shown,        # 表示中のプランへの質問
-        edit_shown_plan,                 # 表示中のプランへの直し
-        prepare_shown_names_and_time,    # 表示中の名前と、時刻の提案か（plan_build_stages）
-        prepare_request,                 # 引数を発話と照合して状態に当てる（apply_args）
-        destination_and_origin,          # 出発地・到着地（shown_plan_stages）
-        spec_edit,                       # 決まった直しの操作で組み直す
+        _early_shortcuts,  # 問いの形・避けたい語・聞き取りの途中の答え
+        prepare_turn,  # 今・データ・前の状態・表示中のプラン
+        redirect_shown_plan,  # 表示中のプランへの地域の変更・「別の案」（shown_plan_stages）
+        answer_question_on_shown,  # 表示中のプランへの質問
+        edit_shown_plan,  # 表示中のプランへの直し
+        prepare_shown_names_and_time,  # 表示中の名前と、時刻の提案か（plan_build_stages）
+        prepare_request,  # 引数を発話と照合して状態に当てる（apply_args）
+        destination_and_origin,  # 出発地・到着地（shown_plan_stages）
+        spec_edit,  # 決まった直しの操作で組み直す
         # 2. 決める：何を聞くか。変わらなければ表示中のプランを返す
-        prepare_diff_from_prev,          # 前の状態との差（この発話で言った関心）
-        prepare_experience_choice,       # 体験を選ぶ段への答えを記録する
-        hold_pending_card,               # 答えていない問いのカードを進めない
-        ask_experience_or_values,        # 最初のプランでの価値・体験の問い
-        ask_date_on_shown,               # 表示中のプランがあるときの日付の聞き返しは、問いだけ出す（shown_plan_stages）
-        keep_shown_plan,                 # 新しい相談・変更のない質問は表示中のプランを返す（shown_plan_stages）
+        prepare_diff_from_prev,  # 前の状態との差（この発話で言った関心）
+        prepare_experience_choice,  # 体験を選ぶ段への答えを記録する
+        hold_pending_card,  # 答えていない問いのカードを進めない
+        ask_experience_or_values,  # 最初のプランでの価値・体験の問い
+        ask_date_on_shown,  # 表示中のプランがあるときの日付の聞き返しは、問いだけ出す（shown_plan_stages）
+        keep_shown_plan,  # 新しい相談・変更のない質問は表示中のプランを返す（shown_plan_stages）
         # 3. 組む：計画エンジンで組み直して、説明を付ける
-        rebuild_plan,                    # engine.plan で組み直す
-        add_one_for_count,               # 件数を増やす依頼は 1 件追加で試す
-        prepare_question_and_notes,      # 聞き返しの文・注記
-        prepare_change_note,             # 変化の 1 行
-        describe_priority,               # 言った関心の説明と一日の形の説明を足して返す
+        rebuild_plan,  # engine.plan で組み直す
+        add_one_for_count,  # 件数を増やす依頼は 1 件追加で試す
+        prepare_question_and_notes,  # 聞き返しの文・注記
+        prepare_change_note,  # 変化の 1 行
+        describe_priority,  # 言った関心の説明と一日の形の説明を足して返す
     )
     for step in steps:
         payload = await step(ctx)
@@ -192,11 +226,26 @@ async def _early_shortcuts(ctx: RunContext) -> PlanPayload | None:
     args, settings, turn = ctx.args, ctx.settings, ctx.turn
     s = settings or get_settings()
     # 場所の情報の問い（include_place=False）は別扱い。話題の質問は聞き取りを始めない
-    if question_not_plan(turn.user_text, turn.lang, include_place=False) and not conditional_consultation(turn.user_text) and not (turn.plan_payload and turn.plan_payload.status == 'ok'):
+    if (
+        question_not_plan(turn.user_text, turn.lang, include_place=False)
+        and not conditional_consultation(turn.user_text)
+        and not (turn.plan_payload and turn.plan_payload.status == "ok")
+    ):
         turn.question = True
-        return turn.latest or turn.plan_payload or PlanPayload(status='no_plan', plan_state=turn.current_state().model_copy(deep=True))
-    if not args.avoid and aversion_request(turn.user_text) and has_negative_cue(turn.user_text) and not is_question(turn.user_text):
-        args = args.model_copy(update={'avoid': [AvoidArg(tag=tag, evidence=turn.user_text) for tag in mentioned_tags(turn.user_text)]})
+        return (
+            turn.latest
+            or turn.plan_payload
+            or PlanPayload(status="no_plan", plan_state=turn.current_state().model_copy(deep=True))
+        )
+    if (
+        not args.avoid
+        and aversion_request(turn.user_text)
+        and has_negative_cue(turn.user_text)
+        and not is_question(turn.user_text)
+    ):
+        args = args.model_copy(
+            update={"avoid": [AvoidArg(tag=tag, evidence=turn.user_text) for tag in mentioned_tags(turn.user_text)]}
+        )
     shortcut = await answer_pending_intake(turn, s)
     if shortcut is not None:
         return shortcut
@@ -216,8 +265,8 @@ async def prepare_turn(ctx: RunContext) -> None:
     prev = turn.current_state()
     if turn.plan_payload is None and not turn.payloads and turn.intake_questions:
         prev.intake = True
-        if turn.intake_agent_questions and 'agentq' not in prev.asked:
-            prev.asked.append('agentq')
+        if turn.intake_agent_questions and "agentq" not in prev.asked:
+            prev.asked.append("agentq")
         if turn.intake_voi and "voi" not in prev.asked:
             prev.asked.append("voi")  # 流れの印（intake_done と同じ）
     # 表示中のプラン（status ok）があるときは、日付・時刻は date_text・start_text（明示の語句）からだけ取る
@@ -225,7 +274,9 @@ async def prepare_turn(ctx: RunContext) -> None:
     asking = turn.plan_payload is not None and turn.plan_payload.status != "ok"
     lang = turn.lang
     shown = turn.latest if turn.latest is not None else turn.plan_payload
-    selected_areas = None if stated_destination(turn.user_text, data, lang) else area_change_request(turn.user_text, data)
+    selected_areas = (
+        None if stated_destination(turn.user_text, data, lang) else area_change_request(turn.user_text, data)
+    )
     ctx.asking = asking
     ctx.data = data
     ctx.lang = lang
@@ -235,10 +286,15 @@ async def prepare_turn(ctx: RunContext) -> None:
     ctx.shown = shown
 
 
-async def current_plan_block(state: PlanState, *, now: datetime | None = None,
-                             weather: WeatherContext | None = None,
-                             settings: Settings | None = None,
-                             payload: PlanPayload | None = None, lang: str = "ja") -> str:
+async def current_plan_block(
+    state: PlanState,
+    *,
+    now: datetime | None = None,
+    weather: WeatherContext | None = None,
+    settings: Settings | None = None,
+    payload: PlanPayload | None = None,
+    lang: str = "ja",
+) -> str:
     """今のプランの要約。payload があればそれを要約し、組み直さない（参加者が見たものと一致させる。天気の再取得で変わらない）。
     payload が無いときだけ state から組み直す（eval の抽出評価が使う。/chat は payload を渡す）。
     """

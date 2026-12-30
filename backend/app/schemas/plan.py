@@ -3,6 +3,7 @@
 依存の終点。全層から参照可、この層は何も import しない（R11）。
 サーバは状態を持たない。PlanState はクライアントが持ち、毎回送る。
 """
+
 from __future__ import annotations
 
 from datetime import date as Date
@@ -21,9 +22,7 @@ VALUE_IDS: tuple[ValueId, ...] = ("view", "learn", "move", "rest", "local", "uni
 CondStatus = Literal["confirmed", "inferred", "default", "unknown"]
 Youngest = Literal["none", "preschool", "elementary_low", "elementary_high", "junior_high_plus"]
 Effort = Literal["easy", "normal", "hard"]
-InterestTag = Literal[
-    "mountain", "wetland_forest", "water", "faith_history", "food", "onsen", "snow", "drive_cycle"
-]
+InterestTag = Literal["mountain", "wetland_forest", "water", "faith_history", "food", "onsen", "snow", "drive_cycle"]
 SlotName = Literal["morning", "lunch", "afternoon"]
 DismissReason = Literal["not_interested", "too_hard", "visited", "none", "booking"]
 Level = Literal["stop", "caution", "check"]
@@ -128,7 +127,9 @@ class DayShape(BaseModel):
     want_tags: list[InterestTag] = Field(default_factory=list, max_length=3)
     addon: str | None = None
     pace: Literal["slow", "normal", "full"] | None = None
-    counts: dict[Literal["morning", "afternoon"], Annotated[int, Field(ge=0, le=4, strict=True)]] = Field(default_factory=dict)
+    counts: dict[Literal["morning", "afternoon"], Annotated[int, Field(ge=0, le=4, strict=True)]] = Field(
+        default_factory=dict
+    )
     period_tags: dict[Literal["morning", "afternoon"], InterestTag] = Field(default_factory=dict)
     lunch_position: Literal["between", "morning", "afternoon"] | None = None
     lunch_near: str | None = None
@@ -142,7 +143,9 @@ class DayShape(BaseModel):
 
 class Origin(BaseModel):
     kind: Literal["here", "station", "place"]
-    ref: str | None = Field(default=None, max_length=40, pattern=r"^(?:(?:ORG|SITE)-[A-Za-z0-9-]+|osm:(?:node|way|relation)/[0-9]+)$")
+    ref: str | None = Field(
+        default=None, max_length=40, pattern=r"^(?:(?:ORG|SITE)-[A-Za-z0-9-]+|osm:(?:node|way|relation)/[0-9]+)$"
+    )
     label: str = Field(max_length=80)
     lat: Latitude
     lon: Longitude
@@ -158,7 +161,9 @@ class Origin(BaseModel):
 
 
 class PlanState(BaseModel):
-    preferences: list[Literal["quiet", "less_walking", "scenery", "local_food", "kids"]] = Field(default_factory=list, max_length=5, exclude_if=lambda v: not v)
+    preferences: list[Literal["quiet", "less_walking", "scenery", "local_food", "kids"]] = Field(
+        default_factory=list, max_length=5, exclude_if=lambda v: not v
+    )
 
     @field_validator("preferences")
     @classmethod
@@ -187,7 +192,9 @@ class PlanState(BaseModel):
     repeat_plan_ids: list[str] = Field(default_factory=list, exclude_if=lambda v: not v)
     repeat_plan_label: str | None = Field(default=None, exclude_if=lambda v: v is None)
     pinned: dict[SlotName, str] = Field(default_factory=dict)
-    focus: str | None = Field(default=None, max_length=200, description="日時が決まったら中心に置く体験ID（会話側の項目）")
+    focus: str | None = Field(
+        default=None, max_length=200, description="日時が決まったら中心に置く体験ID（会話側の項目）"
+    )
     difficulty_cap: Literal["L1"] | None = Field(
         default=None, description="チップ「急な道を避ける」で足す難易度の上限（体力は変えない）"
     )
@@ -201,9 +208,12 @@ class PlanState(BaseModel):
     asked: list[str] = Field(default_factory=list)
     # 状況に合わせた問いの答え（None は聞いていない＝今までどおり）
     peak_first: bool | None = Field(default=None, description="見ごろの体験を優先する（問い peak の答え）")
-    avoid_previous: bool | None = Field(default=None, description="前の会話のプランの体験を避ける（問い repeat の答え）")
-    previous_activities: list[str] = Field(default_factory=list, max_length=12,
-                                           description="前の会話の最後のプランにあった体験（会話の始めに入れる）")
+    avoid_previous: bool | None = Field(
+        default=None, description="前の会話のプランの体験を避ける（問い repeat の答え）"
+    )
+    previous_activities: list[str] = Field(
+        default_factory=list, max_length=12, description="前の会話の最後のプランにあった体験（会話の始めに入れる）"
+    )
     # 会話をまたいで覚える状況の答え（preferences。次の会話では確かめの問いになる）
     learned: dict[str, bool] = Field(default_factory=dict)
     weather_sig: str | None = Field(default=None, description="前回の計画に使った気象の要約（変化の1行用）")
@@ -225,14 +235,26 @@ class ConditionItem(BaseModel):
 
 
 class PlanAction(BaseModel):
-    kind: Literal["edit", "chip", "remove", "pin", "unpin", "set_condition", "set_conditions", "recompute", "restore", "undo", "skip_question"] = Field(
-        description="restore は外した体験（activity_id）を候補に戻す。undo は会話の1つ前のプランに戻す（§4.3）"
-    )
+    kind: Literal[
+        "edit",
+        "chip",
+        "remove",
+        "pin",
+        "unpin",
+        "set_condition",
+        "set_conditions",
+        "recompute",
+        "restore",
+        "undo",
+        "skip_question",
+    ] = Field(description="restore は外した体験（activity_id）を候補に戻す。undo は会話の1つ前のプランに戻す（§4.3）")
     chip_id: str | None = Field(default=None, max_length=200)
     activity_id: str | None = Field(default=None, max_length=200)
     reason: DismissReason | None = None
     slot: SlotName | None = None
-    key: str | None = Field(default=None, max_length=200, description="set_condition の項目（visit_date・effort・interest など）")
+    key: str | None = Field(
+        default=None, max_length=200, description="set_condition の項目（visit_date・effort・interest など）"
+    )
     value: Annotated[str, Field(max_length=200)] | int | bool | list[str] | None = None
 
     areas: list[str] | None = Field(default=None, max_length=8, exclude_if=lambda v: v is None)
@@ -245,7 +267,24 @@ class PlanAction(BaseModel):
             raise ValueError("list values require areas")
         if self.kind == "set_conditions" and self.items is None:
             raise ValueError("set_conditions requires items")
-        if self.kind == "skip_question" and self.key not in {"edit", "origin", "start_time", "party", "party_size", "youngest", "has_car", "effort", "interest", "values", "rain", "peak", "booking", "bear", "walk", "repeat"}:
+        if self.kind == "skip_question" and self.key not in {
+            "edit",
+            "origin",
+            "start_time",
+            "party",
+            "party_size",
+            "youngest",
+            "has_car",
+            "effort",
+            "interest",
+            "values",
+            "rain",
+            "peak",
+            "booking",
+            "bear",
+            "walk",
+            "repeat",
+        }:
             raise ValueError("invalid skip_question key")
         return self
 
@@ -261,9 +300,17 @@ class PlanAction(BaseModel):
         """操作に必要な欄だけを保存する。"""
         if self.kind == "chip" and self.key == "start_plan":
             return {"kind": "chip", "key": "start_plan", **({"areas": self.areas} if self.areas else {})}
-        fields = {"edit": {"value"}, "skip_question": {"key"}, "chip": {"chip_id"}, "remove": {"activity_id", "reason"},
-                  "pin": {"activity_id", "slot"}, "unpin": {"slot"},
-                  "set_condition": {"key", "value"}, "set_conditions": {"items"}, "restore": {"activity_id"}}
+        fields = {
+            "edit": {"value"},
+            "skip_question": {"key"},
+            "chip": {"chip_id"},
+            "remove": {"activity_id", "reason"},
+            "pin": {"activity_id", "slot"},
+            "unpin": {"slot"},
+            "set_condition": {"key", "value"},
+            "set_conditions": {"items"},
+            "restore": {"activity_id"},
+        }
         return self.model_dump(mode="json", include={"kind"} | fields.get(self.kind, set()), exclude_none=True)
 
 
@@ -303,7 +350,9 @@ class QuestionCandidate(BaseModel):
     key: str = Field(max_length=40)
     kind: Literal["feasibility", "preference"] = "preference"
     value: float = 0.0
-    why: str = Field(default="", description="理由の1節（利用者の言語、データに基づく）。例：10月28日は雨の予報（降水確率70%）")
+    why: str = Field(
+        default="", description="理由の1節（利用者の言語、データに基づく）。例：10月28日は雨の予報（降水確率70%）"
+    )
     topic: str = Field(default="", description="何を伺うか（考えの要約用）。例：屋内中心にするか")
     effect: str = Field(default="", description="答えでプランがどう変わるか（利用者の言語）")
     facts: list[str] = Field(default_factory=list, description="問いの文が必ず含む語（日付・体験名・季節など）")
@@ -360,7 +409,9 @@ class ReasonFit(BaseModel):
 
 
 class Reason(BaseModel):
-    code: Literal["value", "interest", "interest_inferred", "season", "effort", "variety", "rain", "pinned", "lunch", "none"]
+    code: Literal[
+        "value", "interest", "interest_inferred", "season", "effort", "variety", "rain", "pinned", "lunch", "none"
+    ]
     text: str
     codes: list[str] = Field(default_factory=list)
     clauses: list[str] = Field(default_factory=list)
@@ -588,10 +639,13 @@ class PlanPayload(BaseModel):
     comparison_proposals: list[dict] = Field(default_factory=list, exclude=True)
     other_proposals: list[dict] = Field(default_factory=list, exclude=True)
     undo_proposal_no: int | None = None
-    can_undo: bool = Field(default=False, description="このプランから「元に戻す」ができるか（サーバが保存時に立てる。§4.3）")
+    can_undo: bool = Field(
+        default=False, description="このプランから「元に戻す」ができるか（サーバが保存時に立てる。§4.3）"
+    )
     snapshot_id: int | None = Field(
         default=None, description="このプランを書いた snapshot の id（保存後にサーバが立てる。登録で使う：§5.1 C）"
     )
+
     @model_validator(mode="after")
     def visit_numbers(self) -> "PlanPayload":
         # 昼食が訪問順に含まれる前に作った snapshot も、ここで補う

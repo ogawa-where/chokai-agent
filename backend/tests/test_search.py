@@ -1,4 +1,5 @@
 """search_knowledge。モデルロードを伴うため slow。"""
+
 from __future__ import annotations
 
 import pytest

@@ -2,6 +2,7 @@
 
 依存の終点。全層から参照可、この層は何も import しない（R11）。
 """
+
 from __future__ import annotations
 
 from pydantic import BaseModel, Field
@@ -29,9 +30,7 @@ class SearchResult(BaseModel):
 
     hits: list[SearchHit] = Field(default_factory=list)
     no_hit: bool = Field(default=False, description="全ヒットが閾値未満なら true（hits は空）")
-    suggestion: str | None = Field(
-        default=None, description="no_hit 時の代替行動の提案（grep_knowledge への切替など）"
-    )
+    suggestion: str | None = Field(default=None, description="no_hit 時の代替行動の提案（grep_knowledge への切替など）")
     low_hits: list[SearchHit] = Field(
         default_factory=list,
         description="no_hit のときの閾値未満の上位（usecases 層が low_confidence として返す。LLM には直接見せない）",

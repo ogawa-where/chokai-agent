@@ -1,4 +1,5 @@
 """データ辞書と書き出しの集計対象を照合する（DBは使わない）。"""
+
 import ast
 import re
 from pathlib import Path

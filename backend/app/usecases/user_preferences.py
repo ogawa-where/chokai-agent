@@ -3,6 +3,7 @@
 嗜好は会話ごとの snapshot ではなく利用者に 1 つ（Repos の preferences）。会話の今の状態を作る側
 （snapshot_store.current_state）と、登録後のオンボーディング（routers/accounts.py）が使う。
 """
+
 from __future__ import annotations
 
 import logging
@@ -55,8 +56,15 @@ async def set_onboarding_interests(repos: Repos, user_id: int, tags: list[Intere
         observations = _observe_onboarding(state, tags)
         await save_preferences(tx, user_id, base, split_state(state)[0])
     for value in observations:
-        await add_event_quietly(repos, logger, "value event write failed: %s", user_id, None, "value_observed", {
-            "value": value, "v": 2, "w": W_VALUE_IMPLICIT, "status": "inferred", "source": "onboarding"})
+        await add_event_quietly(
+            repos,
+            logger,
+            "value event write failed: %s",
+            user_id,
+            None,
+            "value_observed",
+            {"value": value, "v": 2, "w": W_VALUE_IMPLICIT, "status": "inferred", "source": "onboarding"},
+        )
 
 
 def _observe_onboarding(state, tags: list[InterestTag]) -> list:
@@ -68,7 +76,9 @@ def _observe_onboarding(state, tags: list[InterestTag]) -> list:
         state.interests[tag] = state.interests[tag].model_copy(update={"registered": True})
         activities = [a for a in data.activities.values() if a.primary_tag == tag]
         for value in VALUE_IDS:
-            if activities and sum(data.value_tags.get(a.id, {}).get(value) == 2 for a in activities) * 2 >= len(activities):
+            if activities and sum(data.value_tags.get(a.id, {}).get(value) == 2 for a in activities) * 2 >= len(
+                activities
+            ):
                 observe_value(state, value, 2, W_VALUE_IMPLICIT, "inferred", "onboarding", record=False)
                 observations.append(value)
     return observations

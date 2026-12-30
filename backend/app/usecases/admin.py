@@ -1,4 +1,5 @@
 """管理画面の利用者一覧と役割変更。"""
+
 import asyncio
 from dataclasses import asdict
 from typing import Literal
@@ -34,5 +35,7 @@ async def change_role(repos, actor: int, target: int, role: str):
             if user.role == "admin" and role == "member" and await repos.count_admins() <= 1:
                 raise RoleError("last_admin", "管理者が1人もいなくなるため変更できません")
             await repos.set_user_role(target, role)
-            await repos.add_event(actor, None, "role_changed", {"target_user_id": target, "from": user.role, "to": role})
+            await repos.add_event(
+                actor, None, "role_changed", {"target_user_id": target, "from": user.role, "to": role}
+            )
         return next(asdict(row) for row in await repos.list_admin_users() if row.id == target)

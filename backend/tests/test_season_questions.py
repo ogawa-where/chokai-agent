@@ -1,4 +1,5 @@
 """季節・月の質問（「10月の見どころは？」）の答えの材料。LLM もモデルも使わない。"""
+
 from __future__ import annotations
 
 import json
@@ -20,8 +21,6 @@ SALMON = "サケの遡上・採捕見学（月光川水系）"  # 10/1〜12/31
 
 def _names(hint):
     return [row["name"] for row in hint["experiences"]]
-
-
 
 
 def test_season_hint_lists_what_runs_in_the_asked_month_with_its_usual_period():
@@ -56,8 +55,6 @@ def test_search_knowledge_attaches_the_season_hint_once_per_turn():
         second = json.loads(search_knowledge.invoke({"queries": ["7月 高山植物"]}))
     assert SUMMER_HIKE in [r["name"] for r in first["season"]["experiences"]]
     assert "season" not in second
-
-
 
 
 def test_season_hint_leaves_out_experiences_whose_period_is_only_last_years_dates():

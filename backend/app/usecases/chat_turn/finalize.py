@@ -5,6 +5,7 @@
 （FINAL_STAGES）は `FinalBody`（差し替え本文＋強調の除外位置）を受け取って新しい値とイベントを返し、
 最後に answer_replace 1件にして送る。
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -69,8 +70,10 @@ logger = logging.getLogger(__name__)
 
 # プランを変えていないのに「並べ直します」のように変えたと言う文（settle_plan_turn が止める）
 CLAIMS_CHANGE = re.compile(
-    r'(?:並べ直|入れ替え|入れ直|組み直|移(?:し|動)|替え|換え|変え|外し|入れ|足し|追加|更新|直し)(?:ます|ました|ますね|ておきます|ておきました)'
-    r"|\b(?:I(?:'ll| will|'ve| have)?|Let me)\s+(?:re-?order|re-?arrange|move|swap|replace|remove|add|update|change|put)\b", re.I)
+    r"(?:並べ直|入れ替え|入れ直|組み直|移(?:し|動)|替え|換え|変え|外し|入れ|足し|追加|更新|直し)(?:ます|ました|ますね|ておきます|ておきました)"
+    r"|\b(?:I(?:'ll| will|'ve| have)?|Let me)\s+(?:re-?order|re-?arrange|move|swap|replace|remove|add|update|change|put)\b",
+    re.I,
+)
 
 
 @dataclass(frozen=True)
@@ -134,23 +137,44 @@ async def settle_plan_turn(run: AgentRun) -> AsyncIterator[dict]:
         # plan_day が失敗した（プランが無い）。LLM の短いお詫びをそのまま流す
         # 行程が表示されていて、直しの記録が無いのに「並べ直します」「入れました」のように変えたと
         # 言う文は流さない（何もしていない）
-        if (llm_text and turn.plan_payload is not None and turn.plan_payload.status == 'ok'
-                and CLAIMS_CHANGE.search(llm_text)):
-            llm_text = 'The plan remains unchanged.' if lang == EN else 'プランは変えていません。'
+        if (
+            llm_text
+            and turn.plan_payload is not None
+            and turn.plan_payload.status == "ok"
+            and CLAIMS_CHANGE.search(llm_text)
+        ):
+            llm_text = "The plan remains unchanged." if lang == EN else "プランは変えていません。"
         if llm_text:
             run.answer.append(llm_text)
             yield sse_event("token", TokenEvent(text=llm_text))
         return
     fact = ""
-    if payload.status != "need_question" and llm_text.strip() and (asks_fact_beyond_plan(turn.user_text)
-                             or has_question_clause_after_request(turn.user_text)):
-        fact = await answer_repair.fact_paragraph(llm_text, run.tool_texts, turn.user_text, ctx.messages,
-                                                  rewrite_llm if rewrite_llm is not None else llm, settings, turn.lang)
+    if (
+        payload.status != "need_question"
+        and llm_text.strip()
+        and (asks_fact_beyond_plan(turn.user_text) or has_question_clause_after_request(turn.user_text))
+    ):
+        fact = await answer_repair.fact_paragraph(
+            llm_text,
+            run.tool_texts,
+            turn.user_text,
+            ctx.messages,
+            rewrite_llm if rewrite_llm is not None else llm,
+            settings,
+            turn.lang,
+        )
     elif answer_repair.keeps_fact_before_question(payload, run.tools_used, run.hold.text_before_plan):
         # 検索して答えを書いてから plan_day が日付・時刻を聞き返しただけ。答えを聞き返しの下に残す
         # （根拠の無い定型文になったら付けない）
-        fact = await answer_repair.fact_paragraph(run.hold.text_before_plan, run.tool_texts, turn.user_text, ctx.messages,
-                                                  rewrite_llm if rewrite_llm is not None else llm, settings, turn.lang)
+        fact = await answer_repair.fact_paragraph(
+            run.hold.text_before_plan,
+            run.tool_texts,
+            turn.user_text,
+            ctx.messages,
+            rewrite_llm if rewrite_llm is not None else llm,
+            settings,
+            turn.lang,
+        )
         if fact == t("answer.fact_not_grounded", turn.lang):
             fact = ""
     elif llm_text.strip():
@@ -180,8 +204,14 @@ async def salvage_empty_answer(run: AgentRun) -> AsyncIterator[dict]:
     if not run.hold.plan_mode and not "".join(run.answer).strip() and any(t.strip() for t in run.tool_texts):
         # ツール結果があるのに本文が空（思考だけ・ツールを呼ぼうとして終わった）。定型文で終えず、
         # ここまでのツール結果だけで書かせる（ツール無し・1回）
-        salvaged = await answer_repair.salvage_answer((run.final_state or {}).get("messages") or [], run.inputs.hint,
-                                                      ctx.llm, ctx.settings, run.inputs.plan_block, run.inputs.lang)
+        salvaged = await answer_repair.salvage_answer(
+            (run.final_state or {}).get("messages") or [],
+            run.inputs.hint,
+            ctx.llm,
+            ctx.settings,
+            run.inputs.plan_block,
+            run.inputs.lang,
+        )
         if salvaged:
             run.answer.append(salvaged)
             yield sse_event("token", TokenEvent(text=salvaged))
@@ -191,14 +221,21 @@ async def recheck_absence(run: AgentRun) -> AsyncIterator[dict]:
     """「手元の資料では確認できませんでした」の裏取り（1ターン1回）。"""
     ctx = run.ctx
     turn, settings = ctx.turn, ctx.settings
-    absence = (recheck.recheck_needed("".join(run.answer), turn.user_text, run.tool_texts, run.final_state, settings, run.inputs.hint)
-               if not run.hold.plan_mode and "".join(run.answer).strip() else [])
+    absence = (
+        recheck.recheck_needed(
+            "".join(run.answer), turn.user_text, run.tool_texts, run.final_state, settings, run.inputs.hint
+        )
+        if not run.hold.plan_mode and "".join(run.answer).strip()
+        else []
+    )
     if not absence:
         return
     # 「手元の資料では確認できませんでした」の裏取り（1ターン1回）
     t0 = time.monotonic()
     try:
-        rc = recheck.run_recheck(turn.user_text, absence, run.tool_texts, settings, ctx.store, search_outputs=run.search_outputs)
+        rc = recheck.run_recheck(
+            turn.user_text, absence, run.tool_texts, settings, ctx.store, search_outputs=run.search_outputs
+        )
     except asyncio.CancelledError:
         raise
     except Exception:  # 裏取りに失敗しても流した本文のまま
@@ -215,15 +252,25 @@ async def recheck_absence(run: AgentRun) -> AsyncIterator[dict]:
             run.search_outputs.append(out)
     run.notes.extra_calls = len(rc.calls)
     if rc.new_items:
-        reply = await recheck.regenerate_with((run.final_state or {}).get("messages") or [], rc,
-                                              ctx.llm, settings, run.inputs.plan_block, run.inputs.lang_block, absence)
+        reply = await recheck.regenerate_with(
+            (run.final_state or {}).get("messages") or [],
+            rc,
+            ctx.llm,
+            settings,
+            run.inputs.plan_block,
+            run.inputs.lang_block,
+            absence,
+        )
         original = "".join(run.answer)
         # 答え全体は書き直さない。「無い」と述べた文だけを差し替える
-        repaired = repair_absence(original, reply, "\n".join(rc.outputs), "\n".join(run.tool_texts)) \
-            if reply else None
+        repaired = repair_absence(original, reply, "\n".join(rc.outputs), "\n".join(run.tool_texts)) if reply else None
         if repaired and repaired.strip() != original.strip():
-            logger.info("recheck: 「無い」と述べた文を直した（%d字 → %d字・%dms）", len(original),
-                        len(repaired), int((time.monotonic() - t0) * 1000))
+            logger.info(
+                "recheck: 「無い」と述べた文を直した（%d字 → %d字・%dms）",
+                len(original),
+                len(repaired),
+                int((time.monotonic() - t0) * 1000),
+            )
             run.answer = [repaired]
             run.notes.recheck_reasons = ["absence_recheck"]
 
@@ -250,9 +297,13 @@ async def check_answer(run: AgentRun, body: FinalBody) -> Staged:
         no_grounded = NO_GROUNDED_ANSWER_EN if lang == EN else NO_GROUNDED_ANSWER
         try:
             replaced = await answer_repair.repair_turn_answer(
-                streamed, turn_sources, data=get_planning_data(settings),
-                rewrite_llm=ctx.rewrite_llm if ctx.rewrite_llm is not None else ctx.llm, settings=settings,
-                empty_text=no_grounded)
+                streamed,
+                turn_sources,
+                data=get_planning_data(settings),
+                rewrite_llm=ctx.rewrite_llm if ctx.rewrite_llm is not None else ctx.llm,
+                settings=settings,
+                empty_text=no_grounded,
+            )
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001 - 照合の失敗で会話を止めない
@@ -286,16 +337,24 @@ async def append_caveats(run: AgentRun, body: FinalBody) -> Staged:
     """問いの場所・行為に合う安全上の注意（規則の文のまま、最大2件）を末尾に足す。"""
     ctx = run.ctx
     turn, settings, lang = ctx.turn, ctx.settings, run.inputs.lang
-    if not run.hold.plan_mode and not run.notes.fallback and settings.caveats_enabled and caveat_notes.caveats_apply(
-            turn.user_text, run.tools_used, run.inputs.hint, run.tool_texts, settings):
+    if (
+        not run.hold.plan_mode
+        and not run.notes.fallback
+        and settings.caveats_enabled
+        and caveat_notes.caveats_apply(turn.user_text, run.tools_used, run.inputs.hint, run.tool_texts, settings)
+    ):
         # 問いの場所・行為に合う安全上の注意（規則の文のまま、最大2件）を末尾に足す
         current = body.text(run.answer)
         caveat_history = assistant_texts(ctx.previous_messages)
-        block = (caveat_notes.caveat_block(turn.user_text, current, turn.now, settings, lang, history=caveat_history)
-                 if caveat_history else caveat_notes.caveat_block(turn.user_text, current, turn.now, settings, lang))
+        block = (
+            caveat_notes.caveat_block(turn.user_text, current, turn.now, settings, lang, history=caveat_history)
+            if caveat_history
+            else caveat_notes.caveat_block(turn.user_text, current, turn.now, settings, lang)
+        )
         if block:
             body = body.excluding_from(len(current.rstrip())).replaced_by(
-                current.rstrip() + "\n\n" + block, sorted({*body.reasons, "caveat"}))
+                current.rstrip() + "\n\n" + block, sorted({*body.reasons, "caveat"})
+            )
     return Staged(body, [])
 
 
@@ -303,16 +362,17 @@ async def append_shown_activity_hint(run: AgentRun, body: FinalBody) -> Staged:
     """名指しの追加依頼に限り、すでに行程にあることを伝える。"""
     ctx = run.ctx
     turn, settings, lang = ctx.turn, ctx.settings, run.inputs.lang
-    if not run.hold.plan_mode and turn.plan_payload and turn.plan_payload.status == 'ok':
+    if not run.hold.plan_mode and turn.plan_payload and turn.plan_payload.status == "ok":
         current = body.text(run.answer)
-        addition = shown_activity_hint(current, turn.user_text, turn.plan_payload,
-                                                     get_planning_data(settings), turn.now, lang)
+        addition = shown_activity_hint(
+            current, turn.user_text, turn.plan_payload, get_planning_data(settings), turn.now, lang
+        )
         if addition:
             names = [title(slot, get_planning_data(settings), lang) for slot in activities(turn.plan_payload).values()]
             if activity_hint_known(addition, turn.user_text, assistant_texts(ctx.previous_messages), names):
-                addition = ''
+                addition = ""
         if addition:
-            body = body.excluding_from(len(current)).replaced_by(current + '\n\n' + addition, body.reasons)
+            body = body.excluding_from(len(current)).replaced_by(current + "\n\n" + addition, body.reasons)
     return Staged(body, [])
 
 
@@ -338,16 +398,26 @@ async def clean_final_text(run: AgentRun, body: FinalBody) -> Staged:
     # 上の照合・直しは元の日本語の名前を見る必要がある。この最後の置き換えは
     # router が保存する本文とプランの説明文にも及ぶ
     current = body.text(run.answer)
-    cleaned = dedupe_confirmation(answer_repair.dedupe_repeated_answer(strip_history_markers(clean_user_wording(clean_english_answer(current)), lang)))
+    cleaned = dedupe_confirmation(
+        answer_repair.dedupe_repeated_answer(
+            strip_history_markers(clean_user_wording(clean_english_answer(current)), lang)
+        )
+    )
     cleaned = preserve_answer_body(current, cleaned)
-    if shown and shown.status.startswith('need_') and not plan_mode:
-        cleaned = preserve_answer_body(cleaned, drop_option_bullets(cleaned, shown))  # ボタンの選択肢を本文でも箇条書きにして二重に出さない
+    if shown and shown.status.startswith("need_") and not plan_mode:
+        cleaned = preserve_answer_body(
+            cleaned, drop_option_bullets(cleaned, shown)
+        )  # ボタンの選択肢を本文でも箇条書きにして二重に出さない
         if question(turn.user_text) and not condition_change(turn.user_text):
             cleaned = drop_pending_prompt(cleaned, shown, lang)
-    if (not plan_mode and not (turn.latest and turn.latest.status == 'ok')
-            and not (shown and shown.status == 'ok') and not (turn.plan_payload and turn.plan_payload.status == 'ok')):
+    if (
+        not plan_mode
+        and not (turn.latest and turn.latest.status == "ok")
+        and not (shown and shown.status == "ok")
+        and not (turn.plan_payload and turn.plan_payload.status == "ok")
+    ):
         cleaned = drop_plan_claims(cleaned, lang)  # プランが 1 つも出ていないのに「組みました」「確定します」と言わない
-    if not turn.plan_payload and 'scope_note' in run.tools_used:
+    if not turn.plan_payload and "scope_note" in run.tools_used:
         cleaned = drop_scope_intake(cleaned, lang)
     cleaned = preserve_answer_body(cleaned, drop_repeated_confirmation(cleaned, assistant_texts(ctx.previous_messages)))
     cleaned = keep_first_question(cleaned, lang) if not plan_mode else cleaned
@@ -356,7 +426,15 @@ async def clean_final_text(run: AgentRun, body: FinalBody) -> Staged:
         # 検索して答えたターンは落とさない（聞き直しで、前と同じ事実の文まで落ちて「確認できません」だけが残った）
         cleaned = preserve_answer_body(cleaned, drop_consecutive_repeats(cleaned, turn.prev_assistant) or cleaned)
     if not plan_mode and not ctx.talk and current.strip() and not has_answer_body(cleaned):
-        cleaned = current if has_answer_body(current) else ("I could not confirm this in the available materials." if lang == EN else "手元の資料では確認できませんでした。")
+        cleaned = (
+            current
+            if has_answer_body(current)
+            else (
+                "I could not confirm this in the available materials."
+                if lang == EN
+                else "手元の資料では確認できませんでした。"
+            )
+        )
     body = replace(body, pre_cleanup=current)
     if cleaned != current:
         if body.exclude_from is not None:
@@ -375,19 +453,29 @@ async def rescue_dead_end(run: AgentRun, body: FinalBody) -> Staged:
     current = body.pre_cleanup or ""
     state = run.final_state or {}
     events: list[dict] = []
-    origin_without_plan = bool(stated_origin(turn.user_text, get_planning_data(settings), turn.lang)
-        and default_plan_request(turn.user_text, turn.lang, (turn.now or datetime.now(JST)).date()))
-    if (not shown and not turn.latest and 'plan_day' not in run.tools_used and not ctx.talk
-            and not run.notes.extra_calls and not any(name in SEARCH_TOOL_NAMES for name in run.tools_used)
-            and not state.get('forced')
-            and int(state.get('tool_call_count', run.tool_calls_seen)) < settings.loop_max_tool_calls
-            and int(state.get('context_chars_used', 0)) < settings.turn_budget_chars
-            and (answer_repair.empty_intake_promise(current) or origin_without_plan)):
+    origin_without_plan = bool(
+        stated_origin(turn.user_text, get_planning_data(settings), turn.lang)
+        and default_plan_request(turn.user_text, turn.lang, (turn.now or datetime.now(JST)).date())
+    )
+    if (
+        not shown
+        and not turn.latest
+        and "plan_day" not in run.tools_used
+        and not ctx.talk
+        and not run.notes.extra_calls
+        and not any(name in SEARCH_TOOL_NAMES for name in run.tools_used)
+        and not state.get("forced")
+        and int(state.get("tool_call_count", run.tool_calls_seen)) < settings.loop_max_tool_calls
+        and int(state.get("context_chars_used", 0)) < settings.turn_budget_chars
+        and (answer_repair.empty_intake_promise(current) or origin_without_plan)
+    ):
         payload = await run_plan_day(PlanDayArgs(), turn, settings)
-        if (payload.status.startswith('need_') and payload.question) or origin_without_plan:
+        if (payload.status.startswith("need_") and payload.question) or origin_without_plan:
             events.append({"event": "plan", "data": plan_event_data(payload)})
-            body = replace(body.replaced_by(plan_narration.chat_plan_text(payload, turn, settings), ['plan_updated']),
-                           exclude_from=None)
+            body = replace(
+                body.replaced_by(plan_narration.chat_plan_text(payload, turn, settings), ["plan_updated"]),
+                exclude_from=None,
+            )
             run.hold.plan_mode = True
             run.notes.extra_calls += 1
     return Staged(body, events)
@@ -400,7 +488,9 @@ async def append_pending_prompt(run: AgentRun, body: FinalBody) -> Staged:
     if turn.intake_question and shown:
         pending = with_pending_card(shown)
         if pending.question:
-            body = body.replaced_by(body.text(run.answer).rstrip() + '\n' + follow_on(turn.lang, pending.question.text), body.reasons)
+            body = body.replaced_by(
+                body.text(run.answer).rstrip() + "\n" + follow_on(turn.lang, pending.question.text), body.reasons
+            )
     return Staged(body, [])
 
 
@@ -411,15 +501,25 @@ async def emit_final_events(run: AgentRun, body: FinalBody) -> AsyncIterator[dic
     if body.replacement is not None:
         run.answer = [body.replacement.text]
         # 理由は照合側の文字列（schema の Literal に無い値があれば、ここで検証に落ちる）
-        yield sse_event("answer_replace", AnswerReplaceEvent.model_validate(
-            {"text": body.replacement.text, "reasons": list(body.replacement.reasons)}))
+        yield sse_event(
+            "answer_replace",
+            AnswerReplaceEvent.model_validate(
+                {"text": body.replacement.text, "reasons": list(body.replacement.reasons)}
+            ),
+        )
 
     highlights: list[Any] = []
     try:
         if not run.notes.fallback:
-            highlights = compute_highlights("".join(run.answer), turn.user_text, lang=run.inputs.lang,
-                tool_texts=run.tool_texts, exclude_from=body.exclude_from,
-                plan_mode=run.hold.plan_mode, plan_payload=turn.latest if run.hold.plan_mode else None)
+            highlights = compute_highlights(
+                "".join(run.answer),
+                turn.user_text,
+                lang=run.inputs.lang,
+                tool_texts=run.tool_texts,
+                exclude_from=body.exclude_from,
+                plan_mode=run.hold.plan_mode,
+                plan_payload=turn.latest if run.hold.plan_mode else None,
+            )
     except Exception:  # 表示用の付加情報で返事を止めない
         logger.exception("highlights: computation failed")
     logger.info("highlights: %d", len(highlights))

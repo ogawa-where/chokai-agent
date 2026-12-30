@@ -1,4 +1,5 @@
 """ターン内で共有する vLLM 接続先とプロセス内の負荷・死活。"""
+
 from __future__ import annotations
 
 import asyncio
@@ -39,14 +40,14 @@ class EndpointPool:
 
     def urls(self, settings):
         profile, primary, _ = active_profile(settings)
-        extras = settings.extra_base_urls if profile == 'detailed' else []
+        extras = settings.extra_base_urls if profile == "detailed" else []
         if not extras:
             return [primary]
-        return list(dict.fromkeys([primary.rstrip('/'), *extras]))
+        return list(dict.fromkeys([primary.rstrip("/"), *extras]))
 
     def pick(self, settings, exclude=None):
         urls = self.urls(settings)
-        available = [u for u in urls if u != exclude and self.healthy.get(u.rstrip('/'), True)]
+        available = [u for u in urls if u != exclude and self.healthy.get(u.rstrip("/"), True)]
         if not available:
             if exclude is not None:
                 return None
@@ -54,22 +55,27 @@ class EndpointPool:
         return min(available, key=lambda u: self.running.get(u, 0))
 
     async def probe(self, settings):
-        urls = list(dict.fromkeys([settings.vllm_base_url, settings.vllm_fast_base_url,
-                                  *settings.vllm_extra_base_urls.split(',')]))
+        urls = list(
+            dict.fromkeys(
+                [settings.vllm_base_url, settings.vllm_fast_base_url, *settings.vllm_extra_base_urls.split(",")]
+            )
+        )
+
         async def check(url):
-            url = url.strip().rstrip('/')
+            url = url.strip().rstrip("/")
             if not url:
                 return
             try:
-                await _get_models(url, PROBE_TIMEOUT_S, {'Authorization': f'Bearer {settings.vllm_api_key}'})
+                await _get_models(url, PROBE_TIMEOUT_S, {"Authorization": f"Bearer {settings.vllm_api_key}"})
                 if self.healthy.get(url) is False:
-                    logger.info('vLLM 疎通が復旧: %s', url)
+                    logger.info("vLLM 疎通が復旧: %s", url)
                 self.healthy[url] = True
             except Exception as exc:  # noqa: BLE001 - ヘルスチェックの失敗は非健全として記録する
                 # 健全から不健全に変わったときだけ WARNING にし、継続中は DEBUG にする
                 level = logging.DEBUG if self.healthy.get(url) is False else logging.WARNING
-                logger.log(level, 'vLLM 疎通失敗: %s (%s)', url, type(exc).__name__)
+                logger.log(level, "vLLM 疎通失敗: %s (%s)", url, type(exc).__name__)
                 self.healthy[url] = False
+
         await asyncio.gather(*(check(u) for u in urls))
 
     async def monitor(self, settings):
@@ -91,15 +97,16 @@ class TurnEndpoint:
     urls: tuple[str, ...] = ()
 
     def log(self):
-        logger.info('LLM conversation_id=%s host=%s', self.conversation_id, urlsplit(self.url).hostname)
+        logger.info("LLM conversation_id=%s host=%s", self.conversation_id, urlsplit(self.url).hostname)
 
     def retry(self, exc):
         eligible = isinstance(exc, (APIConnectionError, httpx.TransportError)) or (
-            isinstance(exc, APIStatusError) and exc.status_code >= 500)
+            isinstance(exc, APIStatusError) and exc.status_code >= 500
+        )
         if not eligible:
             return False
         pool.healthy[self.url] = False
-        available = [u for u in self.urls if u != self.url and pool.healthy.get(u.rstrip('/'), True)]
+        available = [u for u in self.urls if u != self.url and pool.healthy.get(u.rstrip("/"), True)]
         if not available:
             return False
         other = min(available, key=lambda u: pool.running.get(u, 0))
@@ -110,7 +117,7 @@ class TurnEndpoint:
         return True
 
 
-current: ContextVar[TurnEndpoint | None] = ContextVar('llm_endpoint', default=None)
+current: ContextVar[TurnEndpoint | None] = ContextVar("llm_endpoint", default=None)
 
 
 @contextmanager
@@ -157,12 +164,14 @@ def endpoint_profile(settings):
 def endpoint_turn(*, stream=False, settings_arg=None, conversation_arg=None, conversation_of=None):
     def decorate(fn):
         def context(args, kwargs):
-            settings = kwargs.get('settings') or (args[settings_arg] if settings_arg is not None else None)
-            cid = kwargs.get('conversation_id') or (args[conversation_arg] if conversation_arg is not None else None)
+            settings = kwargs.get("settings") or (args[settings_arg] if settings_arg is not None else None)
+            cid = kwargs.get("conversation_id") or (args[conversation_arg] if conversation_arg is not None else None)
             if conversation_of is not None:
                 cid = conversation_of(args)
             return pick_llm_endpoint(settings, cid)
+
         if stream:
+
             @wraps(fn)
             async def wrapped(*args, **kwargs):
                 with context(args, kwargs):
@@ -173,11 +182,14 @@ def endpoint_turn(*, stream=False, settings_arg=None, conversation_arg=None, con
                     finally:
                         await iterator.aclose()
         else:
+
             @wraps(fn)
             async def wrapped(*args, **kwargs):
                 with context(args, kwargs):
                     return await fn(*args, **kwargs)
+
         return wrapped
+
     return decorate
 
 
@@ -185,6 +197,7 @@ def build_chat_model(settings, **kwargs):
     if not settings.vllm_extra_base_urls.strip():
         # テストが langchain_openai.ChatOpenAI を差し替えるので、呼ぶ時に取り込む
         from langchain_openai import ChatOpenAI
+
         return ChatOpenAI(**kwargs)
     return PooledChatOpenAI(**kwargs)
 
@@ -208,9 +221,13 @@ def _pooled_turn() -> TurnEndpoint | None:
 
 class PooledChatOpenAI(ChatOpenAI):
     def target(self, turn):
-        client = AsyncOpenAI(base_url=turn.url, api_key=self.openai_api_key.get_secret_value(),
-                             timeout=self.request_timeout, max_retries=0)
-        return self.model_copy(update={'async_client': client.chat.completions, 'root_async_client': client})
+        client = AsyncOpenAI(
+            base_url=turn.url,
+            api_key=self.openai_api_key.get_secret_value(),
+            timeout=self.request_timeout,
+            max_retries=0,
+        )
+        return self.model_copy(update={"async_client": client.chat.completions, "root_async_client": client})
 
     async def _agenerate(self, *args, **kwargs):
         turn = _pooled_turn()
@@ -242,11 +259,11 @@ class PooledChatOpenAI(ChatOpenAI):
             target = self.target(turn)
             try:
                 async for chunk in super(PooledChatOpenAI, target)._astream(*args, **kwargs):
-                    message = getattr(chunk, 'message', None)
+                    message = getattr(chunk, "message", None)
                     emitted = emitted or bool(
-                        getattr(chunk, 'text', chunk if isinstance(chunk, str) else '')
-                        or getattr(message, 'tool_call_chunks', None)
-                        or (getattr(message, 'additional_kwargs', {}) or {}).get('reasoning_content')
+                        getattr(chunk, "text", chunk if isinstance(chunk, str) else "")
+                        or getattr(message, "tool_call_chunks", None)
+                        or (getattr(message, "additional_kwargs", {}) or {}).get("reasoning_content")
                     )
                     yield chunk
                 return
@@ -259,8 +276,11 @@ class PooledChatOpenAI(ChatOpenAI):
 
 def build_writer_llm(settings: Settings):
     """問いを選び言う短い呼び出し。思考とストリーミングは使わない。"""
-    return build_endpoint_model(settings,
+    return build_endpoint_model(
+        settings,
         temperature=settings.question_writer_temperature,
-        max_tokens=200, timeout=settings.question_writer_timeout_s, streaming=False,
+        max_tokens=200,
+        timeout=settings.question_writer_timeout_s,
+        streaming=False,
         extra_body={"chat_template_kwargs": {"enable_thinking": False}},
     )

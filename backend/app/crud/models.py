@@ -4,6 +4,7 @@
 JSON は JSONB、時刻はすべて timestamptz。
 移行は alembic/versions/ に手書きで固定する（ここを変えたら移行も足す）。
 """
+
 from __future__ import annotations
 
 from datetime import datetime

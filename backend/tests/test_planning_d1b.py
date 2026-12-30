@@ -1,4 +1,5 @@
 """1枠に2件・今日の計画（過ぎた枠・day_over）。"""
+
 from __future__ import annotations
 
 from datetime import date as Date
@@ -24,8 +25,17 @@ from app.usecases.planning.run.engine import plan
 
 D = get_planning_data()
 OCT18 = Date(2026, 10, 18)
-SEASONS = [Date(2026, 10, 18), Date(2026, 11, 21), Date(2027, 1, 16), Date(2027, 3, 20), Date(2027, 5, 15),
-           Date(2027, 6, 19), Date(2027, 7, 24), Date(2027, 8, 21), Date(2027, 9, 18)]
+SEASONS = [
+    Date(2026, 10, 18),
+    Date(2026, 11, 21),
+    Date(2027, 1, 16),
+    Date(2027, 3, 20),
+    Date(2027, 5, 15),
+    Date(2027, 6, 19),
+    Date(2027, 7, 24),
+    Date(2027, 8, 21),
+    Date(2027, 9, 18),
+]
 
 
 def _pairs(p):
@@ -50,10 +60,9 @@ def test_sample_day_has_a_pair_with_flat_backward_compatible_shape():
     assert all(s.no == 0 for s in p.slots if s.kind not in ("activity", "lunch"))
     for s in acts:
         assert 1 <= s.order_in_slot <= 6
-        assert parse_hm(s.end)-parse_hm(s.start) == required_minutes(D.activities[s.activity_id])
-    for a,b in zip(acts,acts[1:]):
-        assert parse_hm(b.start) >= parse_hm(a.end)+(b.travel_minutes or 0)
-
+        assert parse_hm(s.end) - parse_hm(s.start) == required_minutes(D.activities[s.activity_id])
+    for a, b in zip(acts, acts[1:]):
+        assert parse_hm(b.start) >= parse_hm(a.end) + (b.travel_minutes or 0)
 
 
 @pytest.mark.parametrize("day", SEASONS)
@@ -65,45 +74,44 @@ def test_pairs_follow_the_rules_across_seasons(day):
             res = assemble(ctx, {}, [], verify_plan)
             if res.plan is None:
                 continue
-            assert verify_plan(res.plan,ctx) == []
+            assert verify_plan(res.plan, ctx) == []
             tags = {}
             acts = [it for it in res.plan.items if it.act]
             assert 1 <= len(acts) <= 4
             for it in acts:
-                tags[it.act.primary_tag] = tags.get(it.act.primary_tag,0)+1
-                assert it.end-it.begin == required_minutes(it.act)
+                tags[it.act.primary_tag] = tags.get(it.act.primary_tag, 0) + 1
+                assert it.end - it.begin == required_minutes(it.act)
                 assert D.site_of(it.act).area == res.plan.area
-            for a,b in zip(acts,acts[1:]):
-                assert b.begin >= a.end+(b.travel or 0)
-            assert max(tags.values())<=2
-
+            for a, b in zip(acts, acts[1:]):
+                assert b.begin >= a.end + (b.travel or 0)
+            assert max(tags.values()) <= 2
 
 
 def test_verify_detects_bad_pairs():
     from dataclasses import replace
-    ctx = PlanContext.build(D,state(OCT18,has_car=True),NOW,fair(OCT18))
-    res = assemble(ctx,{},[],verify_plan)
+
+    ctx = PlanContext.build(D, state(OCT18, has_car=True), NOW, fair(OCT18))
+    res = assemble(ctx, {}, [], verify_plan)
     assert res.plan
     items = [replace(it) for it in res.plan.items]
     acts = [it for it in items if it.act]
-    assert len(acts)>=2
+    assert len(acts) >= 2
     acts[1].begin = acts[0].begin
-    assert "overlap or outside day" in verify_plan(replace(res.plan,items=items),ctx)
+    assert "overlap or outside day" in verify_plan(replace(res.plan, items=items), ctx)
     # Duplicate a site/activity and exceed the same-primary-tag cap independently.
-    items = [*res.plan.items,replace(acts[0]),replace(acts[0])]
-    violations = verify_plan(replace(res.plan,items=items),ctx)
+    items = [*res.plan.items, replace(acts[0]), replace(acts[0])]
+    violations = verify_plan(replace(res.plan, items=items), ctx)
     assert any("同じ主タグ" in v for v in violations)
     assert any("同じ代表点" in v for v in violations)
 
 
-
 def test_pin_keeps_slot_with_pairs():
-    st = state(OCT18,has_car=True); st.day.pace="full"
-    p = plan(st,NOW,fair(OCT18))
+    st = state(OCT18, has_car=True)
+    st.day.pace = "full"
+    p = plan(st, NOW, fair(OCT18))
     b = next(s for s in p.slots if s.activity_id)
-    p2 = plan(p.plan_state,NOW,fair(OCT18),PlanAction(kind="pin",slot=b.slot,activity_id=b.activity_id))
-    assert b.activity_id in [s.activity_id for s in p2.slots if s.slot==b.slot]
-
+    p2 = plan(p.plan_state, NOW, fair(OCT18), PlanAction(kind="pin", slot=b.slot, activity_id=b.activity_id))
+    assert b.activity_id in [s.activity_id for s in p2.slots if s.slot == b.slot]
 
 
 # 今日の計画
@@ -146,21 +154,24 @@ def test_today_after_day_end_is_day_over_with_chips_from_tomorrow():
     assert verify_payload(p, ctx) == []
     # 日付チップを押せば組める
     c = p.date_chips[0]
-    p2 = plan(p.plan_state, now, fair(c.date, now=now),
-              PlanAction(kind="set_condition", key="visit_date", value=c.date.isoformat()))
+    p2 = plan(
+        p.plan_state,
+        now,
+        fair(c.date, now=now),
+        PlanAction(kind="set_condition", key="visit_date", value=c.date.isoformat()),
+    )
     assert p2.status == "need_time"  # 明日で出発が未定なら、時刻を聞いてから組む
     p3 = plan(p2.plan_state, now, fair(c.date, now=now), PlanAction(kind="chip", chip_id="time:780"))
     assert p3.status == "ok" and p3.slots
 
 
 def test_verify_detects_item_in_passed_slot():
-    now = _at(14,20)
-    ctx = PlanContext.build(D,state(TODAY),now,fair(TODAY))
-    a = next(x for x in D.activities.values() if x.band==1)
-    items = [Item(start=0,span=1,act=a,begin=540,end=600)]
-    v=verify_plan(Assembled(area="x",mode="fair",items=items,total=0,free_slots=0),ctx)
+    now = _at(14, 20)
+    ctx = PlanContext.build(D, state(TODAY), now, fair(TODAY))
+    a = next(x for x in D.activities.values() if x.band == 1)
+    items = [Item(start=0, span=1, act=a, begin=540, end=600)]
+    v = verify_plan(Assembled(area="x", mode="fair", items=items, total=0, free_slots=0), ctx)
     assert "overlap or outside day" in v
-
 
 
 def test_same_day_sweep_has_no_violations():

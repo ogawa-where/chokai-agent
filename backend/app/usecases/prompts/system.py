@@ -17,6 +17,7 @@
 16k context がツール結果ぶんを載せきれなくなる（測り方は tests/test_prompt_budget.py。system＋tools のみで、
 利用者の発話は含めない）。プランの状態があるときは「現在のプラン」（約210トークン）が末尾に付く。
 """
+
 from __future__ import annotations
 
 # `chokai_knowledge/README.md`「収録文書」表から生成。

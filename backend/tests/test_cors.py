@@ -1,4 +1,5 @@
 """CORS の許可メソッドが、実際のルートのメソッドを漏れなく含むことを確かめる（PATCH の入れ忘れを防ぐ）。"""
+
 from __future__ import annotations
 
 from fastapi.routing import APIRoute

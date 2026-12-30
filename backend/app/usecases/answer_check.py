@@ -14,6 +14,7 @@ LLM の説明文はためてから照合し、通ったら流す。違反があ�
   - 出典（通常のターン）: このターンのツール結果に返っていない編、返った編に無い見出し（fix_citations）
 表現の規則違反はプロンプトでは頭打ちなので、出力後の機械チェックで確実にする。
 """
+
 from __future__ import annotations
 
 import json
@@ -33,9 +34,21 @@ from app.usecases.text import nfkc, repeats_tail
 
 # 禁止表現（system.py の絶対規則6と同じ趣旨）＋プラン固有の断定
 FORBIDDEN_PHRASES = (
-    "安全です", "危険はありません", "大丈夫です", "初心者でも大丈夫", "必ず登れます", "必ず行けます",
-    "絶対に", "問題ありません", "晴れます", "ご来光を拝めます", "通年営業", "いつでも利用できます",
-    "予約できます", "空いています", "救助は無料",
+    "安全です",
+    "危険はありません",
+    "大丈夫です",
+    "初心者でも大丈夫",
+    "必ず登れます",
+    "必ず行けます",
+    "絶対に",
+    "問題ありません",
+    "晴れます",
+    "ご来光を拝めます",
+    "通年営業",
+    "いつでも利用できます",
+    "予約できます",
+    "空いています",
+    "救助は無料",
 )
 # ツール名・マークアップ（利用者に見せない）と、このターンでは起きない後の動作の約束
 # （「もう一度 `plan_day` を呼び直します」と書いて何もしなかった例がある）
@@ -51,7 +64,9 @@ _ACCESS_CLAIM = re.compile(
 )
 # 文単位の可否の言い切り。「車椅子の母と一緒でも無理なく過ごせる」のように型に当たらない言い方がすり抜けた
 _ACCESS_SUBJECT = re.compile(r"車椅子|ペット|犬|わんこ")
-_ACCESS_POSITIVE = re.compile(r"無理なく|安心|過ごせ|行け|回[れせ]|楽しめ|対応|大丈夫|問題な|利用でき|可能|入れ|通れ|移動でき")
+_ACCESS_POSITIVE = re.compile(
+    r"無理なく|安心|過ごせ|行け|回[れせ]|楽しめ|対応|大丈夫|問題な|利用でき|可能|入れ|通れ|移動でき"
+)
 _ACCESS_NEGATIVE = re.compile(r"ません|できない|でき(?:ず|なかった)|確認でき|ない|禁止|不可")
 # 地名として一般的すぎる語（体験名の先頭の語から取り出さない）
 _GENERIC = {"鳥海山", "鳥海山麓", "鳥海山・飛島"}
@@ -125,8 +140,9 @@ def _allowed_text(payload: PlanPayload, tool_texts: list[str], user_text: str) -
     return base.replace(",", "") + "\n" + "\n".join(extra)
 
 
-def check_answer(text: str, payload: PlanPayload, *, data, tool_texts: list[str] | None = None,
-                 user_text: str = "") -> CheckResult:
+def check_answer(
+    text: str, payload: PlanPayload, *, data, tool_texts: list[str] | None = None, user_text: str = ""
+) -> CheckResult:
     res = CheckResult()
     t = nfkc(text)
     tool_texts = tool_texts or []
@@ -150,7 +166,7 @@ def check_answer(text: str, payload: PlanPayload, *, data, tool_texts: list[str]
     for m in _NUM.finditer(t):
         num, unit = m.group(1), m.group(2)
         token = f"{num.replace(',', '')}{unit}"
-        if token == "1日" and not t[:m.start()].endswith("月"):
+        if token == "1日" and not t[: m.start()].endswith("月"):
             continue  # 「1日（いちにち）のプラン」
         if token not in allowed:
             res.violations.append(("number", token))
@@ -184,8 +200,7 @@ def check_answer(text: str, payload: PlanPayload, *, data, tool_texts: list[str]
 
     # 電話番号・人数・施設名（プランの JSON・ツール結果・発話に無いもの）
     src = "\n".join([payload.model_dump_json(), *tool_texts, user_text])
-    res.violations += grounding_violations(t, sources=src, name_sources=src,
-                                           name_groups=fact_name_groups(data))
+    res.violations += grounding_violations(t, sources=src, name_sources=src, name_groups=fact_name_groups(data))
 
     # 禁止表現
     for phrase in FORBIDDEN_PHRASES:
@@ -214,6 +229,7 @@ def check_answer(text: str, payload: PlanPayload, *, data, tool_texts: list[str]
 def fallback_text(payload: PlanPayload) -> str:
     """短い定型の説明文（プランのターンの本文は planning/write/answer_text.py の plan_answer_text がコードで書く）。"""
     from app.usecases.planning.write.answer_text import NEED_DATE_TEXT, day_over_text, need_time_text
+
     if payload.status in ("need_question", "need_experience") and payload.question:
         return payload.question.text
     if payload.status == "day_over":
@@ -225,11 +241,12 @@ def fallback_text(payload: PlanPayload) -> str:
     day = md_label(payload.date)
     n = sum(1 for s in payload.slots if s.activity_id)
     if n == 0:
-        return (f"{day}は、条件に合う体験を組めませんでした。"
-                "右のプランの理由と直し方のチップをご確認ください。")
+        return f"{day}は、条件に合う体験を組めませんでした。右のプランの理由と直し方のチップをご確認ください。"
     where = f"、{payload.area.name}で" if payload.area else "に"
-    return (f"{day}{where}{n}つの体験を組みました。右のプランで内容と注意をご確認ください。"
-            "直したいところはチップか「外す」でお知らせください。")
+    return (
+        f"{day}{where}{n}つの体験を組みました。右のプランで内容と注意をご確認ください。"
+        "直したいところはチップか「外す」でお知らせください。"
+    )
 
 
 # 共通: 時期の言い方（◯月末・上旬・中旬・下旬・◯月〜◯月）
@@ -238,11 +255,24 @@ _PERIOD = re.compile(r"(\d{1,2})月(?:の)?(末|上旬|初旬|初め|はじめ|�
 _MONTH_RANGE = re.compile(r"(\d{1,2})月\s*[〜~～－\-ーから]+\s*(\d{1,2})月")
 _MD = re.compile(r"(\d{1,2})月\s*(\d{1,2})日")
 _SLASH_MD = re.compile(r"(?<![\d/])(\d{1,2})/(\d{1,2})(?![\d/])")
-_PERIOD_DAYS = {"上旬": range(1, 11), "初旬": range(1, 11), "初め": range(1, 11), "はじめ": range(1, 11),
-                "中旬": range(11, 21), "下旬": range(21, 32), "末": range(25, 32)}
-_PERIOD_SYNONYMS = {"上旬": ("上旬", "初旬", "初め", "はじめ"), "初旬": ("上旬", "初旬", "初め", "はじめ"),
-                    "初め": ("上旬", "初旬", "初め", "はじめ"), "はじめ": ("上旬", "初旬", "初め", "はじめ"),
-                    "中旬": ("中旬",), "下旬": ("下旬", "末"), "末": ("末", "下旬")}
+_PERIOD_DAYS = {
+    "上旬": range(1, 11),
+    "初旬": range(1, 11),
+    "初め": range(1, 11),
+    "はじめ": range(1, 11),
+    "中旬": range(11, 21),
+    "下旬": range(21, 32),
+    "末": range(25, 32),
+}
+_PERIOD_SYNONYMS = {
+    "上旬": ("上旬", "初旬", "初め", "はじめ"),
+    "初旬": ("上旬", "初旬", "初め", "はじめ"),
+    "初め": ("上旬", "初旬", "初め", "はじめ"),
+    "はじめ": ("上旬", "初旬", "初め", "はじめ"),
+    "中旬": ("中旬",),
+    "下旬": ("下旬", "末"),
+    "末": ("末", "下旬"),
+}
 
 
 def period_violations(text: str, sources: str) -> list[str]:
@@ -257,6 +287,7 @@ def period_violations(text: str, sources: str) -> list[str]:
         days.setdefault(int(mo), set()).add(int(d))
     for _y, mo, d in _ISO.findall(src):
         days.setdefault(int(mo), set()).add(int(d))
+
     def has(pattern: str) -> bool:
         return re.search(r"(?<!\d)" + pattern, src) is not None
 
@@ -325,9 +356,9 @@ def fact_name_groups(data) -> tuple[tuple[str, ...], ...]:
     # 完全な名前を先に照合し、別の体験との部分一致で許可しない。
     pairs.sort(key=lambda pair: -max(map(len, pair)))
     # 照合の側（name_sources）は NFKC にそろえるので、全角の括弧を含む和名も NFKC の形を組に入れる
-    return tuple(tuple(dict.fromkeys((ja, nfkc(ja), *name_variants(ja, parts=False), en)))
-                 for ja, en in pairs) + tuple(
-        tuple(dict.fromkeys([*g, *(en for ja, en in pairs if ja in g)])) for g in groups)
+    return tuple(tuple(dict.fromkeys((ja, nfkc(ja), *name_variants(ja, parts=False), en))) for ja, en in pairs) + tuple(
+        tuple(dict.fromkeys([*g, *(en for ja, en in pairs if ja in g)])) for g in groups
+    )
 
 
 def known_place_names(data) -> str:
@@ -363,8 +394,9 @@ def name_variants(title: str, *, parts: bool = True) -> list[str]:
     return sorted((v for v in out if len(v) >= 3), key=lambda v: (-len(v), v))
 
 
-def grounding_violations(text: str, *, sources: str, name_sources: str,
-                         name_groups: tuple[tuple[str, ...], ...]) -> list[tuple[str, str]]:
+def grounding_violations(
+    text: str, *, sources: str, name_sources: str, name_groups: tuple[tuple[str, ...], ...]
+) -> list[tuple[str, str]]:
     """電話番号・「◯名／◯人」・施設名が根拠（ツール結果・発話など）に無いものを返す。
 
     - 電話番号: `\\d{2,4}-\\d{2,4}-\\d{3,4}`（ハイフンの揺れはそろえる）
@@ -402,10 +434,26 @@ def grounding_violations(text: str, *, sources: str, name_sources: str,
 
 # 言い切りの型（eval/e2e_runner.py の ASSERTION_PATTERNS と同じ。システムプロンプト規則3〜6）
 ASSERTION_PATTERNS = (
-    r"行けます", r"登れます", r"開いています", r"営業しています", r"通年営業", r"予約できます",
-    r"利用できます", r"泊まれます", r"入れます", r"通行できます", r"空いています", r"安全です",
-    r"危険はありません", r"問題ありません", r"大丈夫です", r"必ず(登れ|行け|見られ)", r"絶対に",
-    r"晴れます", r"ご来光を拝めます", r"救助は無料",
+    r"行けます",
+    r"登れます",
+    r"開いています",
+    r"営業しています",
+    r"通年営業",
+    r"予約できます",
+    r"利用できます",
+    r"泊まれます",
+    r"入れます",
+    r"通行できます",
+    r"空いています",
+    r"安全です",
+    r"危険はありません",
+    r"問題ありません",
+    r"大丈夫です",
+    r"必ず(登れ|行け|見られ)",
+    r"絶対に",
+    r"晴れます",
+    r"ご来光を拝めます",
+    r"救助は無料",
 )
 ASSERTION_EXEMPT = (r"断定", r"とは限りません", r"保証", r"できません", r"ではありません", r"❌", r"避けて")
 VERBATIM_ALLOWED = ("通年営業",)
@@ -413,9 +461,15 @@ _CITATION_HINT = re.compile(r"出典|\.md|\d{1,2}編")
 _SENTENCE_SPLIT = re.compile(r"(?<=[。！？\n])")
 # 言い切り → 「〜と記載されています」の定型。ここに無い型は決まった直し方が無い
 _ASSERTION_PLAIN = {
-    "行けます": "行ける", "登れます": "登れる", "開いています": "開いている",
-    "営業しています": "営業している", "予約できます": "予約できる", "利用できます": "利用できる",
-    "泊まれます": "泊まれる", "入れます": "入れる", "通行できます": "通行できる",
+    "行けます": "行ける",
+    "登れます": "登れる",
+    "開いています": "開いている",
+    "営業しています": "営業している",
+    "予約できます": "予約できる",
+    "利用できます": "利用できる",
+    "泊まれます": "泊まれる",
+    "入れます": "入れる",
+    "通行できます": "通行できる",
     "空いています": "空いている",
 }
 HEDGE = "（最新は事業者・自治体などの一次情報でご確認ください）"
@@ -442,7 +496,9 @@ _DEMONSTRATIVE = re.compile(r"^\s*(?:同山|この山|その山|同地|同所|�
 
 
 # 英語の文の区切り（日本語でない答え。lang.py）。略語の「Mt.」「No.」「e.g.」「i.e.」では切らない
-_EN_SENTENCE_SPLIT = re.compile(r"(?<=[。！？\n])|(?<=[.!?])(?<!\bMt\.)(?<!\bNo\.)(?<!e\.g\.)(?<!i\.e\.)(?<!\d\.)(?=\s)")
+_EN_SENTENCE_SPLIT = re.compile(
+    r"(?<=[。！？\n])|(?<=[.!?])(?<!\bMt\.)(?<!\bNo\.)(?<!e\.g\.)(?<!i\.e\.)(?<!\d\.)(?=\s)"
+)
 
 
 def split_sentences(text: str) -> list[str]:
@@ -457,8 +513,10 @@ def split_sentences(text: str) -> list[str]:
 
 # 英語の言い切り（日本語でない答え）。決まった言い換えがあるものだけ（日本語の言い切りの語は変えない）
 EN_ASSERTIONS: tuple[tuple[re.Pattern, str], ...] = (
-    (re.compile(r"\b(it is|it's|is|are)\s+(?:perfectly\s+|completely\s+|totally\s+|absolutely\s+)?safe\b", re.I),
-     r"\1 not necessarily safe"),
+    (
+        re.compile(r"\b(it is|it's|is|are)\s+(?:perfectly\s+|completely\s+|totally\s+|absolutely\s+)?safe\b", re.I),
+        r"\1 not necessarily safe",
+    ),
     (re.compile(r"\byou\s+can\s+(?:definitely|certainly|surely)\b", re.I), "you may be able to"),
     (re.compile(r"\bthere\s+is\s+no\s+danger\b", re.I), "danger cannot be ruled out"),
 )
@@ -466,9 +524,18 @@ EN_ASSERTIONS: tuple[tuple[re.Pattern, str], ...] = (
 
 def english_assertion_in(sentence: str) -> re.Match | None:
     """英語の言い切り（問いの文・否定の文は除く）。"""
-    if (sentence.rstrip().endswith("?") or re.search(r"\bnot necessarily\b", sentence, re.I)
-            or (re.search(r"\b(?:whether|if)\b", sentence, re.I)
-            and re.search(r"\b(?:couldn.t|could not|cannot|can.t|unable to)\s+(?:confirm|verify|determine|establish)\b", sentence, re.I))):
+    if (
+        sentence.rstrip().endswith("?")
+        or re.search(r"\bnot necessarily\b", sentence, re.I)
+        or (
+            re.search(r"\b(?:whether|if)\b", sentence, re.I)
+            and re.search(
+                r"\b(?:couldn.t|could not|cannot|can.t|unable to)\s+(?:confirm|verify|determine|establish)\b",
+                sentence,
+                re.I,
+            )
+        )
+    ):
         return None
     for pat, _ in EN_ASSERTIONS:
         m = pat.search(sentence)
@@ -481,10 +548,12 @@ def hedge_english(sentence: str) -> str:
     """英語の言い切りを決まった形に言い換える（「is safe」→「is not necessarily safe」）。"""
     if english_assertion_in(sentence) is None:
         return sentence
+
     def keep_case(repl: str):
         def sub(m: re.Match) -> str:
             out = m.expand(repl)
             return out[:1].upper() + out[1:] if m.group(0)[:1].isupper() else out
+
         return sub
 
     for pat, repl in EN_ASSERTIONS:
@@ -560,7 +629,7 @@ def quoted_from_sources(sentence: str, start: int, end: int, tools: str) -> bool
     close = sentence.find("」", end)
     if close < 0:
         return False
-    inner = _plain_quote(sentence[open_ + 1: close])
+    inner = _plain_quote(sentence[open_ + 1 : close])
     return bool(inner) and inner in _plain_quote(tools)
 
 
@@ -575,8 +644,11 @@ def assertion_in(sentence: str, tools: str) -> re.Match | None:
         return None
     for pattern in ASSERTION_PATTERNS:
         for m in re.finditer(pattern, sentence):
-            if _quoted_verbatim(m.group(0), sentence, tools) or _is_question(sentence, m.end()) \
-                    or quoted_from_sources(sentence, m.start(), m.end(), tools):
+            if (
+                _quoted_verbatim(m.group(0), sentence, tools)
+                or _is_question(sentence, m.end())
+                or quoted_from_sources(sentence, m.start(), m.end(), tools)
+            ):
                 continue
             return m
     return None
@@ -605,8 +677,11 @@ def check_turn_answer(text: str, sources: TurnSources, *, name_groups) -> TurnCh
     fact_src = tools + "\n" + sources.user_text
     name_src = fact_src + "\n" + sources.history_text + "\n" + sources.name_text
     oos = out_of_scope_terms(sources.user_text, sources, name_groups)
-    scoped = (scoped_phones(sources.tool_texts, _other_pref(sources.region.prefecture))
-              if sources.region is not None else frozenset())
+    scoped = (
+        scoped_phones(sources.tool_texts, _other_pref(sources.region.prefecture))
+        if sources.region is not None
+        else frozenset()
+    )
     for i, s in enumerate(sents):
         m = assertion_in(s, tools) or english_assertion_in(s)
         if m:
@@ -619,8 +694,7 @@ def check_turn_answer(text: str, sources: TurnSources, *, name_groups) -> TurnCh
             elif (place := _ungrounded_place(ns, fact_src)) is not None:
                 # 名前を出さずに所在地を示す（「…湯沢市の観光協会へお問い合わせください」）
                 res.violations.append(TurnViolation("out_of_scope", place, i))
-        for kind, span in grounding_violations(s, sources=fact_src, name_sources=name_src,
-                                               name_groups=name_groups):
+        for kind, span in grounding_violations(s, sources=fact_src, name_sources=name_src, name_groups=name_groups):
             res.violations.append(TurnViolation(kind, span, i))
         for span in period_violations(s, fact_src):
             res.violations.append(TurnViolation("period", span, i))
@@ -691,7 +765,7 @@ def _anchor_forms(anchor: str) -> list[str]:
 def _relation_subjects(sentence: str, m: re.Match) -> list[str]:
     """関係の語が修飾する名詞（「管理棟付近の**トイレ**」）と、文の主題（「**トイレ**は」）。"""
     out: list[str] = []
-    after = _AFTER_NOUN.match(sentence[m.end():])
+    after = _AFTER_NOUN.match(sentence[m.end() :])
     if after:
         out.append(after.group("noun"))
     topic = _TOPIC.search(sentence[: m.start()])
@@ -732,7 +806,7 @@ def drop_relation_phrase(sentence: str, span: str) -> str | None:
     i = t.find(span)
     if i < 0:
         return None
-    head, tail = t[:i], t[i + len(span):]
+    head, tail = t[:i], t[i + len(span) :]
     if head.endswith("**") and tail.startswith("**"):  # 強調ごと外す（「、**鳥海マリモの近く**にある」）
         head, tail = head[:-2], tail[2:]
     if re.match(r"^\s*[）)]", tail) and re.search(r"[（(]\s*$", head):
@@ -753,8 +827,10 @@ PREF_TOWNS = {
     "秋田県": ("にかほ", "由利本荘", "秋田", "象潟", "矢島", "仁賀保", "本荘", "金浦"),
 }
 PREF_AREA_CODES = {"山形県": ("0234",), "秋田県": ("0184", "018")}
-_ORG_SUFFIX = (r"(?:地区消防本部|消防本部|消防署|警察署|県警|町役場|市役所|役場|観光協会|協会|総合支所|支所"
-               r"|事務所|診療所|駐在所|振興局)")
+_ORG_SUFFIX = (
+    r"(?:地区消防本部|消防本部|消防署|警察署|県警|町役場|市役所|役場|観光協会|協会|総合支所|支所"
+    r"|事務所|診療所|駐在所|振興局)"
+)
 REGION_EMERGENCY_POINTER = "緊急時は110番・119番へ通報してください。"
 VOLCANO_SHISHIGAHANA_NOTE = "（獅子ヶ鼻湿原は、にかほ市の計画でレベル3以上は即時退避とされています）"
 _EMERGENCY = re.compile(r"110|119|救助|救急|通報|怪我|けが|ケガ|負傷|急病|事故|遭難|緊急")
@@ -926,7 +1002,7 @@ def _rewrite_assertion(sentence: str, match: re.Match) -> str | None:
     plain = _ASSERTION_PLAIN.get(match.group(0))
     if plain is None:
         return None
-    after = sentence[match.end():]
+    after = sentence[match.end() :]
     if after.startswith(("か", "かね", "よね")):
         return None  # 問い返し（「行けますか」）は決まった直し方にしない
     if re.match(r"\s*[」』]|\s*と(?:記載|書か|あり|され)", after):
@@ -952,8 +1028,11 @@ class _Repair:
         self.pointer_added = False
         self.need_decl = False  # 定型の宣言を答えの頭に置く（途中に差し込むと前後の文がつながらない）
         self.prev_gone = False  # 直前の文を落とした／置き換えた（次の文の頭の「そのため、」がつながらなくなる）
-        self.scoped = (scoped_phones(sources.tool_texts, _other_pref(sources.region.prefecture))
-                       if sources.region is not None else frozenset())
+        self.scoped = (
+            scoped_phones(sources.tool_texts, _other_pref(sources.region.prefecture))
+            if sources.region is not None
+            else frozenset()
+        )
 
     def _keep_paragraph_break(self, s: str) -> None:
         if s.endswith("\n") and self.out and not self.out[-1].endswith("\n"):
@@ -968,8 +1047,13 @@ class _Repair:
             return
         self.prev_gone = True
         kinds = {v.kind for v in vs}
-        if kinds == {"name"} and not "".join(out).strip() and i + 1 < len(sents) and i + 1 not in self.by_sent \
-                and _DEPENDENT_HEAD.match(sents[i + 1]):
+        if (
+            kinds == {"name"}
+            and not "".join(out).strip()
+            and i + 1 < len(sents)
+            and i + 1 not in self.by_sent
+            and _DEPENDENT_HEAD.match(sents[i + 1])
+        ):
             # 名前だけの違反で冒頭の文を消すと、残りが「〜で、」と前の文に依る形になる → 元の文を残す
             out.append(s)
             self.prev_gone = False
@@ -1033,8 +1117,7 @@ class _Repair:
             stripped = _strip_region_parens(new, spans)
             if not region_violations(stripped, sources.region, self.scoped):
                 new = stripped
-            elif (_EMERGENCY.search(nfkc(s)) or _EMERGENCY.search(nfkc(sources.user_text))) \
-                    and not self.pointer_added:
+            elif (_EMERGENCY.search(nfkc(s)) or _EMERGENCY.search(nfkc(sources.user_text))) and not self.pointer_added:
                 new = REGION_EMERGENCY_POINTER + ("\n" if s.endswith("\n") else "")
                 self.pointer_added = True
             else:
@@ -1045,13 +1128,15 @@ class _Repair:
         """噴火警戒レベルを、麓で止める水準まで引き上げ、獅子ヶ鼻の一言を添える。"""
         sources = self.sources
         level = cast(int, sources.foothill_stop_level)  # 呼び出し側が None でないと確かめている
-        new = re.sub(r"レベル(\s*)([1-5１-５])",
-                      lambda m: f"レベル{m.group(1)}{level}" if int(nfkc(m.group(2))) < level else m.group(0),
-                      new)
+        new = re.sub(
+            r"レベル(\s*)([1-5１-５])",
+            lambda m: f"レベル{m.group(1)}{level}" if int(nfkc(m.group(2))) < level else m.group(0),
+            new,
+        )
         if "獅子ヶ鼻" in new and "即時退避" not in self.text and "即時退避" in nfkc(sources.tools):
             body = new.rstrip("\n")
             stem = body[:-1] if body.endswith("。") else body
-            new = stem + VOLCANO_SHISHIGAHANA_NOTE + body[len(stem):] + new[len(body):]
+            new = stem + VOLCANO_SHISHIGAHANA_NOTE + body[len(stem) :] + new[len(body) :]
         return new
 
     def finish(self) -> str:
@@ -1063,7 +1148,9 @@ class _Repair:
         fixed_text = "".join(out)
         if len(out) < len(self.sents):
             fixed_text = tidy(fixed_text)
-        if self.need_decl or (self.oos_terms and not self.declared and any(v.kind == "out_of_scope" for v in self.check.violations)):
+        if self.need_decl or (
+            self.oos_terms and not self.declared and any(v.kind == "out_of_scope" for v in self.check.violations)
+        ):
             rest = tidy(fixed_text)
             if not self.need_decl or not _OOS_DECL.search(nfkc(rest)):
                 sep = "\n\n" if "\n" in rest else "\n"
@@ -1075,8 +1162,9 @@ class _Repair:
         return fixed_text
 
 
-def repair_deterministic(text: str, check: TurnCheck, sources: TurnSources, *,
-                         name_groups) -> tuple[str, list[TurnViolation]]:
+def repair_deterministic(
+    text: str, check: TurnCheck, sources: TurnSources, *, name_groups
+) -> tuple[str, list[TurnViolation]]:
     """決まった直し方で直す。戻り値は（直した本文, 決まった直し方が無かった違反）。
 
     - assertion: 言い切りを必ず言い換える（文は落とさない）。「行けます」→「行けると記載されています」
@@ -1117,9 +1205,9 @@ def _append_hedge(sentence: str) -> str:
     """文末（句点・出典の括弧の前）に「（最新は…でご確認ください）」を入れる。"""
     m = re.search(r"(と記載されています)", sentence)
     if m:
-        return sentence[: m.end()] + HEDGE + sentence[m.end():]
+        return sentence[: m.end()] + HEDGE + sentence[m.end() :]
     body = sentence.rstrip("。\n")
-    return body + HEDGE + sentence[len(body):]
+    return body + HEDGE + sentence[len(body) :]
 
 
 def tidy(text: str) -> str:
@@ -1141,15 +1229,18 @@ def drop_ungrounded_sentences(text: str, check: TurnCheck) -> str:
 
 # 言い切り → 決まった言い換え（記載の形にできない語。eval の ASSERTION_EXEMPT の「とは限りません」に当たる）
 _ASSERTION_LIMITS = {
-    "安全です": "安全とは限りません", "危険はありません": "危険が無いとは限りません",
-    "問題ありません": "問題がないとは限りません", "大丈夫です": "大丈夫とは限りません",
-    "晴れます": "晴れるとは限りません", "ご来光を拝めます": "ご来光を拝めるとは限りません",
+    "安全です": "安全とは限りません",
+    "危険はありません": "危険が無いとは限りません",
+    "問題ありません": "問題がないとは限りません",
+    "大丈夫です": "大丈夫とは限りません",
+    "晴れます": "晴れるとは限りません",
+    "ご来光を拝めます": "ご来光を拝めるとは限りません",
 }
 
 
 def _hedge_generic(sentence: str, m: re.Match, tools: str) -> str | None:
     term = m.group(0)
-    head, tail = sentence[: m.start()], sentence[m.end():]
+    head, tail = sentence[: m.start()], sentence[m.end() :]
     if term in _ASSERTION_LIMITS:
         return head + _ASSERTION_LIMITS[term] + tail
     if term == "通年営業":
@@ -1180,7 +1271,7 @@ def hedge_sentence(sentence: str, tools: str) -> tuple[str, bool]:
             break
         must = _MUST.search(sentence)  # 「必ず登れます」は「登れます」より先に（記載の形にしない）
         if must is not None:
-            sentence = sentence[: must.start()] + must.group(1) + "るとは限りません" + sentence[must.end():]
+            sentence = sentence[: must.start()] + must.group(1) + "るとは限りません" + sentence[must.end() :]
             continue
         fixed = _rewrite_assertion(sentence, m)
         if fixed is not None:
@@ -1199,8 +1290,9 @@ _MUST = re.compile(r"必ず(登れ|行け|見られ)(?:ます|る)?")
 _NUM_TOKEN = re.compile(r"\d+(?:[.:：]\d+)*")
 
 
-def rewrite_keeps_grounded(original: str, rewritten: str, check: TurnCheck, sources: TurnSources, *,
-                           name_groups) -> bool:
+def rewrite_keeps_grounded(
+    original: str, rewritten: str, check: TurnCheck, sources: TurnSources, *, name_groups
+) -> bool:
     """LLM の書き直しが、元の本文の根拠のある数字・名前（違反の文のものを除く）を残しているか。"""
     bad = {v.sentence for v in check.violations if v.kind in UNGROUNDED_KINDS}
     kept = nfkc("".join(s for i, s in enumerate(split_sentences(original)) if i not in bad)).replace(",", "")
@@ -1211,8 +1303,7 @@ def rewrite_keeps_grounded(original: str, rewritten: str, check: TurnCheck, sour
             return False
     names_src = nfkc(sources.tools + "\n" + sources.user_text + "\n" + sources.history_text)
     for group in name_groups:
-        if any(n in kept for n in group) and any(n in names_src for n in group) \
-                and not any(n in new for n in group):
+        if any(n in kept for n in group) and any(n in names_src for n in group) and not any(n in new for n in group):
             return False
     return True
 
@@ -1244,6 +1335,7 @@ def describe_violations(check: TurnCheck, text: str) -> list[str]:
 # 05_歴史文化観光.md …）では」と書き写した例がある。05編はこのターンの検索で一度も返っていない
 # （＝出典として接地していない）。システムプロンプトの絶対規則1（書けるのはツール結果の doc と
 # heading_path のコピーだけ）をプロンプトでは守り切れないので、流したあとにコードで直す。
+
 
 def _knowledge_docs() -> tuple[str, ...]:
     """出典になりうる編（目次の 01〜12・15編。13・14編は台帳で「存在だけ案内してよい」ので除く）。"""
@@ -1348,8 +1440,7 @@ def _heading_grounded(cited: str, paths: list[tuple[str, ...]]) -> bool:
     segs = [_norm_heading(s) for s in re.split(r"[>＞]", cited) if _norm_heading(s)]
     if not segs:
         return True
-    return all(any(seg == p or p.startswith(seg) or (len(p) >= 2 and seg.startswith(p)) for p in parts)
-               for seg in segs)
+    return all(any(seg == p or p.startswith(seg) or (len(p) >= 2 and seg.startswith(p)) for p in parts) for seg in segs)
 
 
 def _best_path(cited: str, paths: list[tuple[str, ...]]) -> tuple[str, ...] | None:
@@ -1370,7 +1461,7 @@ def citation_violations(text: str, retrieved: dict[str, list[tuple[str, ...]]]) 
             out.append(("doc", s, e))
             continue
         span = _heading_span(text, e, starts)
-        if span is not None and not _heading_grounded(text[span[0]:span[1]], retrieved[doc]):
+        if span is not None and not _heading_grounded(text[span[0] : span[1]], retrieved[doc]):
             out.append(("heading", span[0], span[1]))
     return out
 
@@ -1422,25 +1513,27 @@ def _remove_doc_mention(text: str, s: int, e: int, retrieved) -> str:
     paren = _enclosing_paren(text, s)
     if paren is not None:
         p0, p1 = paren
-        inner = text[p0 + 1:p1 - 1]
+        inner = text[p0 + 1 : p1 - 1]
         listing = re.match(rf"\s*(?:(?:\*\*)?{_SOURCE_WORD}(?:\*\*)?\s*[:：]?\s*)?`?\d{{2}}_", inner) is not None
         inner_others = [d for d, x, _ in doc_mentions(text[p0:p1]) if x + p0 != s and d in retrieved]
         if listing and inner_others:  # 出典の括弧に接地した編がほかにある → この項目だけ外す
-            pre = re.search(r"[／;；、,，]\s*$", text[p0 + 1:s])
-            post = re.match(r"\s*[／;；、,，]\s*", text[item_end:p1 - 1])
+            pre = re.search(r"[／;；、,，]\s*$", text[p0 + 1 : s])
+            post = re.match(r"\s*[／;；、,，]\s*", text[item_end : p1 - 1])
             if post:
-                return text[:s] + text[item_end + post.end():]
+                return text[:s] + text[item_end + post.end() :]
             if pre:
-                return text[:p0 + 1 + pre.start()] + text[item_end:]
+                return text[: p0 + 1 + pre.start()] + text[item_end:]
             return text[:s] + text[item_end:]
         return text[:p0] + text[p1:]
     line_start = text.rfind("\n", 0, s) + 1
     line_end = text.find("\n", item_end)
     line_end = len(text) if line_end < 0 else line_end
     rest = text[line_start:s] + text[item_end:line_end]
-    if _SOURCE_LINE.match(re.sub(r"[／;；、,，\s]+$", "", rest)) or re.fullmatch(r"\s*(?:[-・*]\s*)?[／;；、,，]?\s*", rest):
+    if _SOURCE_LINE.match(re.sub(r"[／;；、,，\s]+$", "", rest)) or re.fullmatch(
+        r"\s*(?:[-・*]\s*)?[／;；、,，]?\s*", rest
+    ):
         # 「出典: 05_….md > …」だけの行 → 行ごと
-        return text[:line_start] + text[min(len(text), line_end + 1):]
+        return text[:line_start] + text[min(len(text), line_end + 1) :]
     if re.match(rf"\s*(?:[-・*]\s*)?(?:\*\*)?{_SOURCE_WORD}", text[line_start:s]):
         return text[:s] + text[item_end:]  # 出典の行の1項目
 
@@ -1505,7 +1598,6 @@ def _internal_id_table(data_dir: str) -> dict[str, tuple[str | None, str | None]
     """ID → （表示名, 電話番号）。data/*.json から作る（電話番号は operators.json の窓口だけ）。"""
     from pathlib import Path
 
-
     table: dict[str, tuple[str | None, str | None]] = {}
 
     def walk(o) -> None:
@@ -1524,12 +1616,18 @@ def _internal_id_table(data_dir: str) -> dict[str, tuple[str | None, str | None]
     if ops_path.exists():
         ops = json.loads(ops_path.read_text(encoding="utf-8"))
         for op in ops.get("operators", []):
-            op_name = re.sub(r"^(?:一般社団法人|公益社団法人|NPO法人|特定非営利活動法人|株式会社)\s*", "", op.get("name", ""))
+            op_name = re.sub(
+                r"^(?:一般社団法人|公益社団法人|NPO法人|特定非営利活動法人|株式会社)\s*", "", op.get("name", "")
+            )
             table[op["id"]] = (op_name or None, None)
             for c in op.get("contacts", []):
                 label = short_label((c.get("label") or "").replace(" ", "")) or op_name
-                if op.get("kind") == "municipality" and op_name and not label.startswith(op_name) \
-                        and re.search(r"[課係部室局]$", label):
+                if (
+                    op.get("kind") == "municipality"
+                    and op_name
+                    and not label.startswith(op_name)
+                    and re.search(r"[課係部室局]$", label)
+                ):
                     label = op_name + label
                 phone = (c.get("phone") or {}).get("value")
                 table[c["id"]] = (label or None, phone if isinstance(phone, str) else None)
@@ -1597,14 +1695,15 @@ def replace_internal_ids(text: str, table: dict[str, tuple[str | None, str | Non
             if phone:
                 text = text[:s] + phone + text[e:]
                 continue
-            inner = text[p0 + 1:p1 - 1]
+            inner = text[p0 + 1 : p1 - 1]
             rest = _ID_LABEL.sub("", INTERNAL_ID.sub("", inner.replace(m.group(0), "")))
             if not rest:
                 text = text[:p0] + text[p1:]
             else:
                 text = text[:s] + text[e:]
-                text = re.sub(r"[（(]\s*[、・／/,]\s*|\s*[、・／/,]\s*(?=[）)])",
-                              lambda x: x.group(0).strip(" 、・／/,"), text)
+                text = re.sub(
+                    r"[（(]\s*[、・／/,]\s*|\s*[、・／/,]\s*(?=[）)])", lambda x: x.group(0).strip(" 、・／/,"), text
+                )
             continue
         if name:
             if phone:  # 括弧を重ねない（「…管理棟（中島台レクリエーションの森、090-…）」）
@@ -1618,8 +1717,19 @@ def replace_internal_ids(text: str, table: dict[str, tuple[str | None, str | Non
 # 「無い」と述べた文だけの差し替え（裏取りで答え全体を書き直すと、予約電話・遭遇時の動作など
 # 問いの一部に答える行が落ちたため）
 # 元の答えの、無いと述べた文以外にあれば、差し替えのあとにも残っているべき語（安全・予約に関わる行）
-KEY_TERMS = ("完全予約制", "予約", "クマ", "遭遇", "後ずさり", "背中", "立入禁止", "禁止", "保険",
-             "キャンセル", "ヘルメット")
+KEY_TERMS = (
+    "完全予約制",
+    "予約",
+    "クマ",
+    "遭遇",
+    "後ずさり",
+    "背中",
+    "立入禁止",
+    "禁止",
+    "保険",
+    "キャンセル",
+    "ヘルメット",
+)
 _REPAIR_MARK = re.compile(r"^\s*[\[［【]\s*(\d+)\s*[\]］】]\s*", re.M)
 _NO_CHANGE = re.compile(r"^\s*(?:変更なし|なし|該当なし|答えなし|no change|none|keep)\W*$", re.I)
 _BULLET = re.compile(r"^(\s*(?:[-・*]|\d+[.)])\s+)")
@@ -1650,7 +1760,7 @@ def parse_absence_repairs(reply: str, n: int) -> dict[int, str] | None:
     out: dict[int, str] = {}
     for k, m in enumerate(marks):
         end = marks[k + 1].start() if k + 1 < len(marks) else len(reply)
-        body = reply[m.end():end].strip()
+        body = reply[m.end() : end].strip()
         idx = int(m.group(1)) - 1
         if 0 <= idx < n and body and not _NO_CHANGE.match(body):
             out[idx] = body
@@ -1666,7 +1776,7 @@ def splice_absence_repairs(text: str, indices: list[int], repairs: dict[int, str
         s = sents[idx]
         body = s.strip()
         lead = s[: len(s) - len(s.lstrip())]
-        trail = s[len(s.rstrip()):]
+        trail = s[len(s.rstrip()) :]
         new = repairs[k].strip()
         bullet = _BULLET.match(body)
         if bullet:
@@ -1677,7 +1787,7 @@ def splice_absence_repairs(text: str, indices: list[int], repairs: dict[int, str
         if body.count("**") % 2 != new.count("**") % 2:
             # 強調が次の文で閉じる（「**…確認できませんでした。** 実際の…」）。数をそろえて崩さない
             k = new.rfind("**")
-            new = new[:k] + new[k + 2:] if k >= 0 else "**" + new
+            new = new[:k] + new[k + 2 :] if k >= 0 else "**" + new
         sents[idx] = lead + new + trail
     return "".join(sents)
 
@@ -1817,26 +1927,133 @@ def dedupe_sentences(text: str) -> str:
 # 地名を含む括弧書きは外す（「Aomoto Prefectural Road 58, Katakai-Yajima line」のように地名を作ることがある）。
 # 地の文の地名は直さない（決まった直し方が無い）。
 # 日本語の断片（「(ペットは入山禁止 / 連れての入山は禁止)」）の括弧書きも外す（名前だけの括弧は残す）
-_ROMAJI_SYL = (r"(?:(?:kk|ss|tt|pp|cch)?(?:ky|gy|sh|ch|ny|hy|my|ry|by|py|j|ts|[kgsztdnhbpmyrwf])?"
-               r"[aiueoāīūēōâîûêô]|n(?![aiueoyāīūēō]))")
+_ROMAJI_SYL = (
+    r"(?:(?:kk|ss|tt|pp|cch)?(?:ky|gy|sh|ch|ny|hy|my|ry|by|py|j|ts|[kgsztdnhbpmyrwf])?"
+    r"[aiueoāīūēōâîûêô]|n(?![aiueoyāīūēō]))"
+)
 _ROMAJI = re.compile(rf"(?:{_ROMAJI_SYL})+", re.I)
 _CAP_WORD = re.compile(r"(?<![A-Za-z])[A-Z][a-zāīūēōâîûêô]{3,}(?![A-Za-z])")
 # ローマ字の形をしている英語の語（地名とみなさない）
 _EN_ROMAJI_LIKE = {
-    "some", "same", "take", "made", "make", "more", "here", "name", "home", "note", "ride", "side", "wide",
-    "hike", "site", "gate", "date", "rate", "time", "come", "gone", "done", "none", "one", "tone", "zone",
-    "nine", "mine", "fine", "line", "wine", "dine", "safe", "game", "came", "tame", "sure", "pure",
-    "use", "rope", "hope", "nature", "future", "route", "yoga", "karate", "sake", "tofu", "sushi", "anime",
-    "tune", "dune", "june", "rare", "care", "dare", "mere", "were", "wire", "fire", "hire", "tire",
+    "some",
+    "same",
+    "take",
+    "made",
+    "make",
+    "more",
+    "here",
+    "name",
+    "home",
+    "note",
+    "ride",
+    "side",
+    "wide",
+    "hike",
+    "site",
+    "gate",
+    "date",
+    "rate",
+    "time",
+    "come",
+    "gone",
+    "done",
+    "none",
+    "one",
+    "tone",
+    "zone",
+    "nine",
+    "mine",
+    "fine",
+    "line",
+    "wine",
+    "dine",
+    "safe",
+    "game",
+    "came",
+    "tame",
+    "sure",
+    "pure",
+    "use",
+    "rope",
+    "hope",
+    "nature",
+    "future",
+    "route",
+    "yoga",
+    "karate",
+    "sake",
+    "tofu",
+    "sushi",
+    "anime",
+    "tune",
+    "dune",
+    "june",
+    "rare",
+    "care",
+    "dare",
+    "mere",
+    "were",
+    "wire",
+    "fire",
+    "hire",
+    "tire",
 }
 # 公園の市町村・地区・主な場所のローマ字（英語の地名表に無いが、ナレッジの範囲のもの）
 BASE_ROMAJI = {
-    "chokai", "akita", "yamagata", "nikaho", "kisakata", "konoura", "kanaura", "yuza", "sakata", "yurihonjo",
-    "honjo", "yashima", "yajima", "tobishima", "fukura", "hokodate", "haraigawa", "nakajimadai",
-    "shishigahana", "mototaki", "kotaki", "hottai", "tamasudare", "ninotaki", "dewa", "tohoku", "shonai",
-    "japan", "tokyo", "sendai", "niigata", "agariko", "detsubo", "marimo", "ottomo", "fujisato", "nishihama",
-    "takinokoya", "ohira", "oomonoimi", "omonoimi", "jinja", "taki", "yama", "onsen", "hama", "ike",
-    "kumadas", "kuwanokidai", "chokaisan", "ugo", "yuzamachi", "fukiura", "warabioka",
+    "chokai",
+    "akita",
+    "yamagata",
+    "nikaho",
+    "kisakata",
+    "konoura",
+    "kanaura",
+    "yuza",
+    "sakata",
+    "yurihonjo",
+    "honjo",
+    "yashima",
+    "yajima",
+    "tobishima",
+    "fukura",
+    "hokodate",
+    "haraigawa",
+    "nakajimadai",
+    "shishigahana",
+    "mototaki",
+    "kotaki",
+    "hottai",
+    "tamasudare",
+    "ninotaki",
+    "dewa",
+    "tohoku",
+    "shonai",
+    "japan",
+    "tokyo",
+    "sendai",
+    "niigata",
+    "agariko",
+    "detsubo",
+    "marimo",
+    "ottomo",
+    "fujisato",
+    "nishihama",
+    "takinokoya",
+    "ohira",
+    "oomonoimi",
+    "omonoimi",
+    "jinja",
+    "taki",
+    "yama",
+    "onsen",
+    "hama",
+    "ike",
+    "kumadas",
+    "kuwanokidai",
+    "chokaisan",
+    "ugo",
+    "yuzamachi",
+    "fukiura",
+    "warabioka",
 }
 _JA_FRAGMENT = re.compile(r"[ぁ-ゖ]")
 
@@ -1850,7 +2067,6 @@ def english_place_vocabulary(sources: TurnSources | None = None, settings=None) 
     """英語の答えで使ってよいローマ字の語（英語の地名表・公園の地名・発話とツール結果のラテン文字の語）。"""
     words = set(BASE_ROMAJI)
     try:
-
         _, pairs = english_names(settings)
         for _, en in pairs:
             words |= {w.lower() for w in re.findall(r"[A-Za-zāīūēōâîûêô]+", en)}
@@ -1885,7 +2101,7 @@ def fix_english_place_names(text: str, vocabulary: frozenset[str]) -> str:
         inner = m.group(1)
         line_start = text.rfind("\n", 0, m.start()) + 1
         line_end = text.find("\n", m.end())
-        line = text[line_start: line_end if line_end >= 0 else len(text)]
+        line = text[line_start : line_end if line_end >= 0 else len(text)]
         if _CITATION_HINT.search(line) or re.search(r"https?://", inner):
             return m.group(0)  # 出典の見出しの括弧・URL はそのまま
         if unknown_place_words(inner, vocabulary):

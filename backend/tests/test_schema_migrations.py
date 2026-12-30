@@ -3,6 +3,7 @@
 PostgreSQL に流す検査は tests/test_repos_pg.py（DATABASE_URL_TEST があるとき）。ここは
 `alembic upgrade head --sql` のオフライン出力と、モデルの制約の名前・条件の照合だけを行う。
 """
+
 from __future__ import annotations
 
 import importlib.util

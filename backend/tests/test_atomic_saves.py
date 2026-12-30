@@ -1,4 +1,5 @@
 """途中で失敗したら何も残さないこと（Repos.transaction() を使う保存）を MemoryRepos で確かめる。Pg 側の契約は repo_contract.py"""
+
 from __future__ import annotations
 
 import pytest

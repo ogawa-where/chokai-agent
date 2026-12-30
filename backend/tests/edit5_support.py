@@ -1,4 +1,5 @@
 """プランの編集の試験の共通の材料（表示中のプランを組み、文を読んで直す）。"""
+
 from datetime import date, datetime
 
 from planning_fakes import fair, state
@@ -18,7 +19,7 @@ DAY = date(2026, 10, 29)
 def shown_plan(lang, include=None, day=DAY, start=540):
     weather = fair(day, now=NOW)
     st = state(day, party_size=2, start_time=start, has_car=True)
-    st.day.include = include or {'ACT-1001': 'afternoon'}
+    st.day.include = include or {"ACT-1001": "afternoon"}
     return plan(st, NOW, weather, lang=lang), weather
 
 

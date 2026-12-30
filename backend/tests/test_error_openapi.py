@@ -1,4 +1,5 @@
 """OpenAPI が宣言するエラーのステータスと、各ルートが実際に返すステータスが一致していること。全操作に、認証・管理者・保存先の停止・入力の誤り・業務の失敗を実際に起こし、返った 4xx・5xx の集合が宣言（responses=errors(...)）と等しいことを見る"""
+
 from __future__ import annotations
 
 import re
@@ -30,6 +31,7 @@ class _BrokenRepos:
             raise ConnectionError("db down")
 
         if name == "transaction":  # transaction() は非同期のコンテキストマネージャ：入る時点で接続できない
+
             @asynccontextmanager
             async def broken_tx():
                 await fail()
@@ -44,6 +46,7 @@ def _register_admin(name: str) -> None:
     from datetime import UTC, datetime
 
     from app.core.startup import get_repos
+
     asyncio.run(accounts.register(get_repos(), name, "ja", datetime.now(UTC), "secret"))
 
 
@@ -154,7 +157,9 @@ def test_openapi_declares_exactly_what_the_routes_return(env):
             break
     else:
         pytest.fail("ログインの失敗が続いても 429 にならない")
-    send(anon, "POST", "/auth/register", 429, json={"display_name": "boss", "password": "wrong"})  # 失敗の数はログインと共通
+    send(
+        anon, "POST", "/auth/register", 429, json={"display_name": "boss", "password": "wrong"}
+    )  # 失敗の数はログインと共通
 
     send(boss, "PUT", "/admin/users/{user_id}/role", 404, json={"role": "member"})
     send(boss, "PUT", "/admin/users/{user_id}/role", 409, ident=me, json={"role": "member"})  # 最後の管理者
@@ -165,13 +170,20 @@ def test_openapi_declares_exactly_what_the_routes_return(env):
     send(member, "GET", "/knowledge/section", 404, params={"path": "x", "heading": "y"})
     send(member, "POST", "/events", 404, json={"conversation_id": 999, "kind": "timeline_tap", "data": {"kind": "pin"}})
     send(member, "GET", "/conversations/latest", 404)
-    for method, path, kw in [("GET", "/conversations/{conversation_id}", {}), ("PATCH", "/conversations/{conversation_id}", {"json": {"title": "x"}}),
-                             ("DELETE", "/conversations/{conversation_id}", {}), ("POST", "/conversations/{conversation_id}/cancel", {"json": {"message_id": 1}}),
-                             ("GET", "/conversations/{conversation_id}/proposals", {})]:
+    for method, path, kw in [
+        ("GET", "/conversations/{conversation_id}", {}),
+        ("PATCH", "/conversations/{conversation_id}", {"json": {"title": "x"}}),
+        ("DELETE", "/conversations/{conversation_id}", {}),
+        ("POST", "/conversations/{conversation_id}/cancel", {"json": {"message_id": 1}}),
+        ("GET", "/conversations/{conversation_id}/proposals", {}),
+    ]:
         send(member, method, path, 404, **kw)
-    for method, path, kw in [("GET", "/plans/saved/{saved_id}", {}), ("DELETE", "/plans/saved/{saved_id}", {}),
-                             ("PATCH", "/plans/saved/{saved_id}", {"json": {"title": "x"}}),
-                             ("POST", "/plans/saved", {"json": {"conversation_id": 999, "snapshot_id": 1}})]:
+    for method, path, kw in [
+        ("GET", "/plans/saved/{saved_id}", {}),
+        ("DELETE", "/plans/saved/{saved_id}", {}),
+        ("PATCH", "/plans/saved/{saved_id}", {"json": {"title": "x"}}),
+        ("POST", "/plans/saved", {"json": {"conversation_id": 999, "snapshot_id": 1}}),
+    ]:
         send(member, method, path, 404, **kw)
     send(member, "POST", "/route", 404, json={"conversation_id": 999, "snapshot_id": 1})
     assert member.patch("/saved-plans/999", json={"title": "x"}).status_code == 404  # OpenAPI に出さない別名も同じ応答
@@ -181,6 +193,7 @@ def test_openapi_declares_exactly_what_the_routes_return(env):
     send(member, "POST", "/stt", 400, content=b"", headers={"content-type": "audio/webm"})
     send(member, "POST", "/stt", 413, content=b"x" * (voice.MAX_BYTES + 1), headers={"content-type": "audio/webm"})
     for key, status in (("too_many", 429), ("failed", 422)):
+
         async def transcribe(*args, _key=key, **kwargs):
             raise voice.VoiceError(_key)
 
@@ -205,8 +218,13 @@ def test_openapi_declares_exactly_what_the_routes_return(env):
     send(member, "POST", "/plan", 409, json={"conversation_id": 1})
     raising(ActionError("x"))
     send(member, "POST", "/plan", 422, json={"conversation_id": 1})
-    send(member, "POST", "/plan", 400, json={"conversation_id": 1, "action": {
-        "kind": "set_conditions", "items": [{"key": "party_size", "value": 4}]}})
+    send(
+        member,
+        "POST",
+        "/plan",
+        400,
+        json={"conversation_id": 1, "action": {"kind": "set_conditions", "items": [{"key": "party_size", "value": 4}]}},
+    )
 
     # 登録プラン（登録できない状態・復元の重複は usecase の例外を起こして、ルートの対応づけを見る）
     async def not_savable(*args, **kwargs):

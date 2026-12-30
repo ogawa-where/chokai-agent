@@ -1,4 +1,5 @@
 """コードが作る文の辞書：全 key に ja・en があり、空でなく {placeholder} が両方で同じ。t() は kw で埋め、知らない key は KeyError、知らない言語は日本語に落とす。データの表示名（関心・地域）と同じ日本語を持つ"""
+
 from __future__ import annotations
 
 import string

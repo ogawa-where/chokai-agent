@@ -1,4 +1,5 @@
 """利用者ごとの重複防止と、プロセス共通の FIFO 生成待ち行列。"""
+
 from __future__ import annotations
 
 import asyncio
@@ -11,7 +12,9 @@ from time import monotonic
 
 from app.core.errors import ChokaiError
 
-_user_locks: weakref.WeakValueDictionary[int, asyncio.Lock] = weakref.WeakValueDictionary()  # 使われなくなった鍵は自動で消える
+_user_locks: weakref.WeakValueDictionary[int, asyncio.Lock] = (
+    weakref.WeakValueDictionary()
+)  # 使われなくなった鍵は自動で消える
 
 
 def user_state_lock(user_id: int) -> asyncio.Lock:
@@ -135,9 +138,10 @@ class ChatLimiter:
 
 def chat_capacity(settings):
     from app.usecases.llm_pool import pool
+
     if settings.chat_max_concurrent is not None:
         return settings.chat_max_concurrent
-    return 4 * max(1, sum(pool.healthy.get(u.rstrip('/'), True) for u in pool.urls(settings)))
+    return 4 * max(1, sum(pool.healthy.get(u.rstrip("/"), True) for u in pool.urls(settings)))
 
 
 @lru_cache(maxsize=1)

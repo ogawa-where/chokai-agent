@@ -1,4 +1,5 @@
 """チャットのテスト用の偽物（台本どおりに応答する LLM・SSE イベントの補助・検索ストア）。ネットワークは使わない。"""
+
 from __future__ import annotations
 
 import json
@@ -50,30 +51,33 @@ class ScriptedChatModel(BaseChatModel):
                 yield ChatGenerationChunk(
                     message=AIMessageChunk(
                         content="",
-                        tool_call_chunks=[{
-                            "name": call["name"],
-                            "args": json.dumps(call["args"], ensure_ascii=False),
-                            "id": call.get("id", f"call_{i}"),
-                            "index": i,
-                            "type": "tool_call_chunk",
-                        }],
+                        tool_call_chunks=[
+                            {
+                                "name": call["name"],
+                                "args": json.dumps(call["args"], ensure_ascii=False),
+                                "id": call.get("id", f"call_{i}"),
+                                "index": i,
+                                "type": "tool_call_chunk",
+                            }
+                        ],
                     )
                 )
             return
         text = step.get("content", "")
         for i in range(0, len(text), 8):
-            yield ChatGenerationChunk(message=AIMessageChunk(content=text[i:i + 8]))
+            yield ChatGenerationChunk(message=AIMessageChunk(content=text[i : i + 8]))
 
-    def _stream(self, messages, stop=None, run_manager: CallbackManagerForLLMRun | None = None,
-                **kwargs) -> Iterator[ChatGenerationChunk]:
+    def _stream(
+        self, messages, stop=None, run_manager: CallbackManagerForLLMRun | None = None, **kwargs
+    ) -> Iterator[ChatGenerationChunk]:
         for chunk in self._chunks(self._next(messages, kwargs)):
             if run_manager:
                 run_manager.on_llm_new_token(chunk.text, chunk=chunk)
             yield chunk
 
-    async def _astream(self, messages, stop=None,
-                       run_manager: AsyncCallbackManagerForLLMRun | None = None,
-                       **kwargs) -> AsyncIterator[ChatGenerationChunk]:
+    async def _astream(
+        self, messages, stop=None, run_manager: AsyncCallbackManagerForLLMRun | None = None, **kwargs
+    ) -> AsyncIterator[ChatGenerationChunk]:
         for chunk in self._chunks(self._next(messages, kwargs)):
             if run_manager:
                 await run_manager.on_llm_new_token(chunk.text, chunk=chunk)
@@ -83,8 +87,9 @@ class ScriptedChatModel(BaseChatModel):
         merged: AIMessageChunk | None = None
         for chunk in self._chunks(self._next(messages, kwargs)):
             merged = chunk.message if merged is None else merged + chunk.message
-        message = AIMessage(**(merged or AIMessageChunk(content="")).model_dump(
-            exclude={"type", "id", "tool_call_chunks"}))
+        message = AIMessage(
+            **(merged or AIMessageChunk(content="")).model_dump(exclude={"type", "id", "tool_call_chunks"})
+        )
         return ChatResult(generations=[ChatGeneration(message=message)])
 
 
@@ -95,8 +100,7 @@ ANSWER = (
 )
 
 SEARCH_STEP = {
-    "tool_calls": [{"name": "search_knowledge", "args": {"queries": ["丸池様の水が青い理由"]},
-                    "id": "call_a"}]
+    "tool_calls": [{"name": "search_knowledge", "args": {"queries": ["丸池様の水が青い理由"]}, "id": "call_a"}]
 }
 
 
@@ -116,10 +120,16 @@ def only(events: list[dict], kind: str) -> list[dict]:
 def store() -> FakeStore:
     return FakeStore(
         SearchResult(hits=[hit()]),
-        GrepResult(matches=[GrepMatch(doc="09_年間カレンダーと運行営業期間.md",
-                                      heading_path=["5. 山小屋の開設期間"],
-                                      line="| 祓川ヒュッテ | 通年 |",
-                                      context="| 祓川ヒュッテ | 通年 |",
-                                      match_count_in_doc=3)],
-                   total_matches=12),
+        GrepResult(
+            matches=[
+                GrepMatch(
+                    doc="09_年間カレンダーと運行営業期間.md",
+                    heading_path=["5. 山小屋の開設期間"],
+                    line="| 祓川ヒュッテ | 通年 |",
+                    context="| 祓川ヒュッテ | 通年 |",
+                    match_count_in_doc=3,
+                )
+            ],
+            total_matches=12,
+        ),
     )

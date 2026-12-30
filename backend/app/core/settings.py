@@ -1,4 +1,5 @@
 """横断設定（core層）。環境変数 or .env で上書きする。"""
+
 from __future__ import annotations
 
 import logging
@@ -30,10 +31,12 @@ class Settings(BaseSettings):
             return None
         return value
 
-    model_display_names: dict[str, str] = Field(default_factory=lambda: {
-        "cyankiwi/Qwen3.8-27B-AWQ-INT4": "Qwen3.8 27B",
-        "cyankiwi/Qwen3.5-9B-AWQ-4bit": "Qwen3.5 9B",
-    })
+    model_display_names: dict[str, str] = Field(
+        default_factory=lambda: {
+            "cyankiwi/Qwen3.8-27B-AWQ-INT4": "Qwen3.8 27B",
+            "cyankiwi/Qwen3.5-9B-AWQ-4bit": "Qwen3.5 9B",
+        }
+    )
     model_switcher_url: str = ""
     vllm_fast_base_url: str = "http://localhost:8000/v1"
     vllm_fast_model: str = "cyankiwi/Qwen3.5-9B-AWQ-4bit"

@@ -4,6 +4,7 @@
 （再計算しない：登録後にプランを直しても登録済みの内容は変わらない）。二重登録は内容のハッシュ
 （日付＋枠の順に並べた体験 ID の列）で判定し、削除したものは再登録できる。Web フレームワークは知らない。
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -84,10 +85,12 @@ def title_of(payload: PlanPayload, lang: str = "ja") -> str:
     else:
         label = md_label(payload.date, lang)
     data = get_planning_data()
-    names = list(dict.fromkeys(
-        data.activities[s.activity_id].name(lang) if s.activity_id in data.activities else s.title
-        for s in _activities(payload)
-    ))
+    names = list(
+        dict.fromkeys(
+            data.activities[s.activity_id].name(lang) if s.activity_id in data.activities else s.title
+            for s in _activities(payload)
+        )
+    )
     axis = ""
     if payload.theme:
         narrative = data.narratives.get(payload.theme.id, {})
@@ -117,8 +120,15 @@ def slots_summary(payload: dict, lang: str = "ja") -> list[str]:
 
 async def _record_event(repos: Repos, user_id: int, conversation_id: int, kind: str, row: SavedPlanRow) -> None:
     """events に1件（save / unsave）。書けなくても登録・削除は止めない。"""
-    await add_event_quietly(repos, logger, "events の書き込みに失敗: %s", user_id, conversation_id, kind,
-                            {"saved_id": row.id, "snapshot_id": row.snapshot_id})
+    await add_event_quietly(
+        repos,
+        logger,
+        "events の書き込みに失敗: %s",
+        user_id,
+        conversation_id,
+        kind,
+        {"saved_id": row.id, "snapshot_id": row.snapshot_id},
+    )
 
 
 async def _own_snapshot(repos: Repos, user: UserRow, conversation_id: int, snapshot_id: int) -> SnapshotRow:
@@ -129,8 +139,9 @@ async def _own_snapshot(repos: Repos, user: UserRow, conversation_id: int, snaps
         raise SnapshotNotFound(snapshot_id) from e
 
 
-async def save(repos: Repos, user: UserRow, conversation_id: int, snapshot_id: int, now: datetime,
-               lang: str = "ja") -> SaveResult:
+async def save(
+    repos: Repos, user: UserRow, conversation_id: int, snapshot_id: int, now: datetime, lang: str = "ja"
+) -> SaveResult:
     """snapshot をマイプランへ登録する。同じ内容が登録済みならその行を duplicate=True で返す。
 
     他人の会話・その会話に無い snapshot は SnapshotNotFound。status が ok でなければ NotSavable。
@@ -158,16 +169,24 @@ async def save(repos: Repos, user: UserRow, conversation_id: int, snapshot_id: i
         data = get_planning_data()
         observations = []
         for slot in _activities(payload):
-            if slot.activity_id is None:  # 体験の枠では起きない。None だと value_tags に当たらず、価値は 1 つも観測されない
+            if (
+                slot.activity_id is None
+            ):  # 体験の枠では起きない。None だと value_tags に当たらず、価値は 1 つも観測されない
                 continue
             for value in central_values(data, slot.activity_id):
                 observe_value(state, value, 2, W_VALUE_SAVE, "inferred", "save", record=False)
                 observations.append(value)
         await save_preferences(tx, user.id, base, split_state(state)[0])
     for value in observations:
-        await add_event_quietly(repos, logger, "value event write failed: %s", user.id, row.conversation_id, "value_observed", {
-            "value": value, "v": 2, "w": W_VALUE_SAVE, "status": "inferred",
-            "source": "save", "snapshot_id": snap.id})
+        await add_event_quietly(
+            repos,
+            logger,
+            "value event write failed: %s",
+            user.id,
+            row.conversation_id,
+            "value_observed",
+            {"value": value, "v": 2, "w": W_VALUE_SAVE, "status": "inferred", "source": "save", "snapshot_id": snap.id},
+        )
     await _record_event(repos, user.id, row.conversation_id, "save", row)
     return SaveResult(row, False)
 

@@ -1,4 +1,5 @@
 """plan_day の引数のモデルとスキーマ、1ターン分の入出力（PlanTurn）、引数を当てた結果（Applied）。実行時には他の planning モジュールを import しない"""
+
 from __future__ import annotations
 
 import json
@@ -18,8 +19,14 @@ if TYPE_CHECKING:
 
 
 AreaId = Literal[
-    "kisakata_nakajimadai", "nikaho_north", "honjo_yurihara", "hokodate_blueline",
-    "yashima_haraigawa", "yuza", "sakata_yunodai", "tobishima",
+    "kisakata_nakajimadai",
+    "nikaho_north",
+    "honjo_yurihara",
+    "hokodate_blueline",
+    "yashima_haraigawa",
+    "yuza",
+    "sakata_yunodai",
+    "tobishima",
 ]
 
 
@@ -103,9 +110,19 @@ class PlanDayArgs(BaseModel):
     def evidence_texts(self) -> list[str]:
         """引数が根拠にした発話の語句（日付・時刻の語句と、各引数の evidence）"""
         out = [self.date_text, self.start_text, self.end_text]
-        for name in ('party_size', 'youngest', 'has_75plus', 'has_car', 'pets', 'wheelchair', 'effort', 'weather_mode', 'area_hint'):
+        for name in (
+            "party_size",
+            "youngest",
+            "has_75plus",
+            "has_car",
+            "pets",
+            "wheelchair",
+            "effort",
+            "weather_mode",
+            "area_hint",
+        ):
             arg = getattr(self, name)
-            out.append(getattr(arg, 'evidence', None))
+            out.append(getattr(arg, "evidence", None))
         for item in (*self.interest_changes, *self.avoid, *self.values):
             out.append(item.evidence)
         return [x for x in out if x]
@@ -118,8 +135,11 @@ AREA_IDS = list(AreaId.__args__)
 
 
 def _ev_obj(value: dict) -> dict:
-    return {"type": "object", "properties": {"value": value, "evidence": {"type": "string"}},
-            "required": ["value", "evidence"]}
+    return {
+        "type": "object",
+        "properties": {"value": value, "evidence": {"type": "string"}},
+        "required": ["value", "evidence"],
+    }
 
 
 # LLM に見せる引数の JSON スキーマ。pydantic の自動生成は anyOf/null/title で長くなるので手で書く。受け取った値の検査は PlanDayArgs で行う
@@ -137,38 +157,58 @@ PLAN_DAY_SCHEMA: dict = {
         "wheelchair": _ev_obj({"type": "boolean"}),
         "effort": _ev_obj({"enum": list(Effort.__args__)}),
         "interest_changes": {
-            "type": "array", "description": "最大2つ",
-            "items": {"type": "object", "properties": {
-                "tag": {"enum": TAG_IDS}, "direction": {"enum": ["like", "dislike"]},
-                "strength": {"enum": ["strong", "weak"]}, "evidence": {"type": "string"}},
-                "required": ["tag", "direction", "strength", "evidence"]},
+            "type": "array",
+            "description": "最大2つ",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "tag": {"enum": TAG_IDS},
+                    "direction": {"enum": ["like", "dislike"]},
+                    "strength": {"enum": ["strong", "weak"]},
+                    "evidence": {"type": "string"},
+                },
+                "required": ["tag", "direction", "strength", "evidence"],
+            },
         },
         "avoid": {
-            "type": "array", "description": "苦手な関心",
-            "items": {"type": "object", "properties": {"tag": {"enum": TAG_IDS}, "evidence": {"type": "string"}},
-                      "required": ["tag", "evidence"]},
+            "type": "array",
+            "description": "苦手な関心",
+            "items": {
+                "type": "object",
+                "properties": {"tag": {"enum": TAG_IDS}, "evidence": {"type": "string"}},
+                "required": ["tag", "evidence"],
+            },
         },
         "weather_mode": _ev_obj({"enum": ["rain", "fair"]}),
         "area_hint": _ev_obj({"enum": AREA_IDS}),
-        "values": {"type": "array", "items": {"type": "object", "properties": {
-            "value": {"enum": list(VALUE_IDS)}, "direction": {"enum": ["like", "dislike"]},
-            "evidence": {"type": "string"}}, "required": ["value", "direction", "evidence"]}},
+        "values": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "value": {"enum": list(VALUE_IDS)},
+                    "direction": {"enum": ["like", "dislike"]},
+                    "evidence": {"type": "string"},
+                },
+                "required": ["value", "direction", "evidence"],
+            },
+        },
     },
 }
 
 
-_FULLWIDTH_PUNCT = re.compile(r'(?<![0-9０-９])([．，])|([．，])(?![0-9０-９])')
+_FULLWIDTH_PUNCT = re.compile(r"(?<![0-9０-９])([．，])|([．，])(?![0-9０-９])")
 
 
 def normalize_punctuation(text: Any) -> Any:
     """全角のピリオド・カンマ（．，）を句点・読点に揃える。数字の間（9．5km、1，000）は触らない"""
     if not isinstance(text, str):
         return text
-    return _FULLWIDTH_PUNCT.sub(lambda m: '。' if (m[1] or m[2]) == '．' else '、', text)
+    return _FULLWIDTH_PUNCT.sub(lambda m: "。" if (m[1] or m[2]) == "．" else "、", text)
 
 
 # run_plan_day と同じ形の呼び出し。聞き取りの答えの後処理が組み直しを呼び戻すために、run_plan_day 側から渡す（循環 import を避ける）
-Replan = Callable[[PlanDayArgs, 'PlanTurn', 'Settings | None'], Awaitable[PlanPayload]]
+Replan = Callable[[PlanDayArgs, "PlanTurn", "Settings | None"], Awaitable[PlanPayload]]
 
 
 @dataclass
@@ -203,11 +243,13 @@ class PlanTurn:
     summaries: list[str] = field(default_factory=list)  # LLM に返した要約（照合に使う）
     dropped: list[str] = field(default_factory=list)  # 照合で捨てた項目（記録用）
     cards: list[dict] = field(default_factory=list)  # 答えの下のカード（天気）
-    read_evidence: list[str] = field(default_factory=list)  # LLM の引数が根拠にした発話の語句（読み残しの検出が「読まれた」と数える）
+    read_evidence: list[str] = field(
+        default_factory=list
+    )  # LLM の引数が根拠にした発話の語句（読み残しの検出が「読まれた」と数える）
 
     def __setattr__(self, name, value):
         # 規則で読む発話はここで一度だけ整える。保存・表示する本文は別の経路で原文のまま
-        if name == 'user_text':
+        if name == "user_text":
             value = normalize_punctuation(value)
         super().__setattr__(name, value)
 
@@ -237,13 +279,13 @@ class Applied:
     changed: bool = False
 
 
-EditOp = Literal['add', 'add_one', 'remove', 'replace', 'move', 'extend', 'shorten', 'keep', 'lunch']
+EditOp = Literal["add", "add_one", "remove", "replace", "move", "extend", "shorten", "keep", "lunch"]
 
 
-When = Literal['any', 'morning', 'afternoon', 'evening']
+When = Literal["any", "morning", "afternoon", "evening"]
 
 
-_KEYS = dict(op='o', target='t', with_id='x', when='w', tags='g', until='u', keep='k', short_ids='s', counts='c')
+_KEYS = dict(op="o", target="t", with_id="x", when="w", tags="g", until="u", keep="k", short_ids="s", counts="c")
 
 
 class EditSpec(BaseModel):
@@ -256,15 +298,16 @@ class EditSpec(BaseModel):
     keep: list[str] = Field(default_factory=list)
     short_ids: list[str] = Field(default_factory=list, max_length=4)
     counts: dict[Literal["morning", "afternoon"], int] = Field(default_factory=dict)
-    source: Literal['text', 'llm', 'both'] = 'text'
+    source: Literal["text", "llm", "both"] = "text"
 
     def dumps(self) -> str:
         """操作の短い JSON（出所 source は会話に再適用する情報ではないので保存しない）"""
-        payload = {_KEYS[k]: v for k, v in self.model_dump().items()
-                   if k in _KEYS and v is not None and v != [] and v != {}}
-        result = json.dumps(payload, ensure_ascii=False, separators=(',', ':'))
+        payload = {
+            _KEYS[k]: v for k, v in self.model_dump().items() if k in _KEYS and v is not None and v != [] and v != {}
+        }
+        result = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
         if len(result) > 200:
-            raise ValueError('編集指定が200字を超えています')
+            raise ValueError("編集指定が200字を超えています")
         return result
 
     @classmethod
@@ -275,7 +318,7 @@ class EditSpec(BaseModel):
 
 @dataclass
 class EditOutcome:
-    status: Literal['applied', 'offered', 'refused']
+    status: Literal["applied", "offered", "refused"]
     payload: PlanPayload
     text: str
     reason: str

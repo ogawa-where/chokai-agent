@@ -1,4 +1,5 @@
 """会話を削除したあとのマイプランと、読めない snapshot を含むマイプラン。MemoryRepos だけ。"""
+
 from datetime import UTC, date, datetime
 
 import httpx
@@ -32,7 +33,9 @@ async def test_route_of_a_saved_plan_works_after_its_conversation_is_deleted(mon
     real = routes.build_route
 
     async def mocked(payload, origin, settings, **kwargs):
-        return await real(payload, origin, settings, **kwargs, transport=httpx.MockTransport(lambda r: httpx.Response(200, json=OK)))
+        return await real(
+            payload, origin, settings, **kwargs, transport=httpx.MockTransport(lambda r: httpx.Response(200, json=OK))
+        )
 
     monkeypatch.setattr(routes, "build_route", mocked)
     await conversations.delete_conversation(repos, user, conv.id, NOW)

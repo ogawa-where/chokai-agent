@@ -1,4 +1,5 @@
 """Public model endpoint authenticates members and exposes only presentation data."""
+
 from datetime import UTC, datetime, timezone
 
 import httpx

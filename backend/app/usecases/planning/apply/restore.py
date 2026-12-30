@@ -1,4 +1,5 @@
 """外した体験を候補に戻す（restore）と、外した体験の一覧を作る。"""
+
 from __future__ import annotations
 
 from datetime import date as Date
@@ -11,8 +12,16 @@ REASON_KEYS = ("not_interested", "too_hard", "visited", "none", "booking")
 REASON_LABELS = {k: t(f"dismiss.{k}") for k in REASON_KEYS}
 
 
-def apply_restore(state: PlanState, action: PlanAction, *, today: Date, data, current_area: str | None = None,
-                  current_slots: dict[str, str] | None = None, lang: str = "ja") -> ActionResult:
+def apply_restore(
+    state: PlanState,
+    action: PlanAction,
+    *,
+    today: Date,
+    data,
+    current_area: str | None = None,
+    current_slots: dict[str, str] | None = None,
+    lang: str = "ja",
+) -> ActionResult:
     """外した体験を候補に戻す。嗜好・体力の変化は戻さない（元の state は変えない）。"""
     # apply_action と同じ呼び方にそろえるための引数
     del today, current_area, current_slots
@@ -35,8 +44,14 @@ def dismissed_items(state: PlanState, data, lang: str = "ja") -> list[DismissedI
         act = data.activities.get(d.id)
         if act is None:
             continue
-        out.append(DismissedItem(activity_id=d.id, title=act.name(lang), reason=d.reason,
-                                 reason_label=t(f"dismiss.{d.reason}", lang) if d.reason in REASON_KEYS else ""))
+        out.append(
+            DismissedItem(
+                activity_id=d.id,
+                title=act.name(lang),
+                reason=d.reason,
+                reason_label=t(f"dismiss.{d.reason}", lang) if d.reason in REASON_KEYS else "",
+            )
+        )
     return out
 
 

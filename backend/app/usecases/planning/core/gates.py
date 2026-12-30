@@ -6,6 +6,7 @@
 
 時刻つきの規則（営業時間・日没・14時入山・午後の暑さ）は、割り当てる枠の開始・終了で評価する。置ける枠が 1 つも無ければ、その理由で除外する。
 """
+
 from __future__ import annotations
 
 import re
@@ -29,11 +30,33 @@ from app.usecases.planning.core.templates import T
 
 # 体験の gating_rule_ids に無くても全体に当てる判定（対象が条件で決まるもの）
 GLOBAL_RULES = (
-    "GATE-VOL-2", "GATE-VOL-3", "GATE-VOL-4", "GATE-WX-1", "GATE-WX-2", "GATE-WX-3", "GATE-WX-4",
-    "GATE-WX-7", "GATE-BEAR-1", "GATE-BEAR-3", "GATE-ROAD-1", "GATE-FAC-1", "GATE-DAY-1", "GATE-DAY-2",
-    "GATE-LEAD-1", "GATE-LEAD-2", "GATE-CAP-1", "GATE-SOLO-4", "GATE-SOLO-2", "GATE-SOLO-3",
-    "GATE-AGE-1", "GATE-AGE-3", "GATE-AGE-7", "GATE-MOBILITY-1", "GATE-MOBILITY-2",
-    "GATE-MOBILITY-3", "GATE-MOBILITY-4",
+    "GATE-VOL-2",
+    "GATE-VOL-3",
+    "GATE-VOL-4",
+    "GATE-WX-1",
+    "GATE-WX-2",
+    "GATE-WX-3",
+    "GATE-WX-4",
+    "GATE-WX-7",
+    "GATE-BEAR-1",
+    "GATE-BEAR-3",
+    "GATE-ROAD-1",
+    "GATE-FAC-1",
+    "GATE-DAY-1",
+    "GATE-DAY-2",
+    "GATE-LEAD-1",
+    "GATE-LEAD-2",
+    "GATE-CAP-1",
+    "GATE-SOLO-4",
+    "GATE-SOLO-2",
+    "GATE-SOLO-3",
+    "GATE-AGE-1",
+    "GATE-AGE-3",
+    "GATE-AGE-7",
+    "GATE-MOBILITY-1",
+    "GATE-MOBILITY-2",
+    "GATE-MOBILITY-3",
+    "GATE-MOBILITY-4",
 )
 # 添える規則のうち、参加者の条件で文が意味を持つもの（applies_when）。条件に合わなければ添えない
 PARTICIPANT_CONDITIONS = {
@@ -59,6 +82,7 @@ TYPICAL_SHORT_DAYS = 28  # これ以下の短い例年の窓（行事など）�
 
 
 # 期間（open_windows）と営業日（closed_rule）
+
 
 def facility_closed(f: dict) -> bool:
     """施設の休止・閉鎖か。休止しても同じ場所の他の体験は成り立つので、外すのは `affects_activity_ids` の体験だけ"""
@@ -195,8 +219,9 @@ def season_out_msg(act: Activity, d: Date) -> tuple | None:
     if relevant:
         covering = [w for w, s, e in relevant if s <= d <= e]
     else:
-        covering = [w for w in windows if w.get("year") is None and not _dated(w["start"])
-                    and _typical_dates(w, d) is not None]
+        covering = [
+            w for w in windows if w.get("year") is None and not _dated(w["start"]) and _typical_dates(w, d) is not None
+        ]
     covering = [w for w in covering if d.isoformat() not in (w.get("exceptions") or [])]
     if not covering or any(_weekday_ok(w, d) for w in covering):
         return None
@@ -244,8 +269,11 @@ def closed_rule_msg(rule: dict, d: Date) -> tuple | None:
     for x in rule.get("extra") or []:
         if d.month in (x.get("months") or range(1, 13)):
             months = x.get("months")
-            pre = ("msg", "closed.months", (("months", ("msgs", tuple(str(m) for m in months), "sep.list")),)) \
-                if months else ""
+            pre = (
+                ("msg", "closed.months", (("months", ("msgs", tuple(str(m) for m in months), "sep.list")),))
+                if months
+                else ""
+            )
             if wd in (x.get("weekdays") or []):
                 return ("msg", "closed.extra_days", (("pre", pre), ("days", _days(x["weekdays"]))))
             if x.get("holidays") and is_holiday(d):
@@ -259,8 +287,14 @@ def closed_rule_msg(rule: dict, d: Date) -> tuple | None:
         return ("msg", "closed.weekdays", (("days", _days(rule["weekdays"])), ("note", note)))
     nth = [n for n in rule.get("nth_weekdays") or [] if n["weekday"] == wd and n["nth"] == _nth_weekday(d)]
     if nth:
-        alln = ("msgs", tuple(("msg", "closed.nth_item", (("n", ("ord", n["nth"])), ("wd", ("wd", n["weekday"]))))
-                              for n in rule.get("nth_weekdays") or []), "sep.list")
+        alln = (
+            "msgs",
+            tuple(
+                ("msg", "closed.nth_item", (("n", ("ord", n["nth"])), ("wd", ("wd", n["weekday"]))))
+                for n in rule.get("nth_weekdays") or []
+            ),
+            "sep.list",
+        )
         return ("msg", "closed.nth", (("alln", alln), ("note", note)))
     if shift:
         return ("t", "closed.shifted")
@@ -341,8 +375,12 @@ def rain_ok(act: Activity) -> bool:
         return True
     # W2・L1 は「荒天時は短縮で対応」の短い散策だけ（D1・D2）。3〜6時間の屋外（湧水めぐり等）は
     # 短縮できず、それだけで1日が埋まってしまう
-    return act.weather == 2 and act.difficulty <= 1 and act.band <= 2 and \
-        act.raw.get("subcategory") not in BICYCLE_SUBCATEGORIES
+    return (
+        act.weather == 2
+        and act.difficulty <= 1
+        and act.band <= 2
+        and act.raw.get("subcategory") not in BICYCLE_SUBCATEGORIES
+    )
 
 
 def lunch_ok(act: Activity) -> bool:
@@ -354,6 +392,7 @@ def lunch_ok(act: Activity) -> bool:
 
 
 # 予約の締切（LEAD-1）と受付開始（LEAD-2）
+
 
 def booking_deadline(act: Activity, d: Date) -> datetime | None:
     b = act.raw.get("booking") or {}
@@ -387,6 +426,7 @@ def _dt_label(dt: datetime) -> str:
 
 
 # 車なし
+
 
 def _in_season(svc: dict, d: Date) -> bool:
     if svc.get("year_round"):
@@ -451,30 +491,47 @@ def _svc_hit(svc: dict, act: Activity, site_id: str) -> Hit:
     do = (("text", ("msgs", tuple(parts), "sep.sentence")),) if parts else ()
     do_key = "text.plain" if parts else "do.timetable"
     fare = svc.get("fare_note") or ""
-    return Hit(T["PLAN-ACCESS"], what=msg_text(*what), what_key=what[0], what_args=what[1],
-               do=msg_text(do_key, do), do_key=do_key, do_args=do,
-               why=fare, why_key="why.fare" if fare else None, why_args=(("text", ("q", fare)),) if fare else ())
+    return Hit(
+        T["PLAN-ACCESS"],
+        what=msg_text(*what),
+        what_key=what[0],
+        what_args=what[1],
+        do=msg_text(do_key, do),
+        do_key=do_key,
+        do_args=do,
+        why=fare,
+        why_key="why.fare" if fare else None,
+        why_args=(("text", ("q", fare)),) if fare else (),
+    )
 
 
 def _taxi_hit(act: Activity, ctx: PlanContext, taxis: list[dict]) -> Hit:
     muni = {ctx.data.sites[s].municipality for s in act.site_ids if s in ctx.data.sites}
-    picked = [t for t in taxis if any(
-        w in t["name"] and set(m) & muni for w, m in TAXI_AREA_WORDS.items())] or taxis
-    phones = tuple(("msg", "taxi.item", (("name", ("q", t["name"].replace("タクシー ", ""))),
-                                         ("phone", ("tel", t["phone"]))))
-                   for t in picked if t.get("phone"))
-    fares = tuple(("msg", "fare.item", (("label", ("q", c["label"])), ("amount", f"{c['amount_jpy']:,}")))
-                  for c in act.raw.get("additional_costs") or []
-                  if "タクシー" in c.get("label", "") and c.get("amount_jpy"))
+    picked = [t for t in taxis if any(w in t["name"] and set(m) & muni for w, m in TAXI_AREA_WORDS.items())] or taxis
+    phones = tuple(
+        ("msg", "taxi.item", (("name", ("q", t["name"].replace("タクシー ", ""))), ("phone", ("tel", t["phone"]))))
+        for t in picked
+        if t.get("phone")
+    )
+    fares = tuple(
+        ("msg", "fare.item", (("label", ("q", c["label"])), ("amount", f"{c['amount_jpy']:,}")))
+        for c in act.raw.get("additional_costs") or []
+        if "タクシー" in c.get("label", "") and c.get("amount_jpy")
+    )
     # 文は辞書の key と値で持つ（render が lang で文にする）
     do_args = (("phones", ("msgs", phones, "sep.slash")),) if phones else ()
     why_args = (("fares", ("msgs", fares, "sep.clause")),) if fares else ()
     r = T["PLAN-TAXI"]
-    return Hit(r, do=msg_text("do.taxi", do_args, rule_do=r.do) if phones else None,
-               do_key="do.taxi" if phones else None, do_args=do_args,
-               # 運賃の参考が無ければ why は規則の文のまま（None：render が lang で規則の why を出す）
-               why=msg_text("why.taxi_fares", why_args, rule_why=r.why) if fares else None,
-               why_key="why.taxi_fares" if fares else None, why_args=why_args)
+    return Hit(
+        r,
+        do=msg_text("do.taxi", do_args, rule_do=r.do) if phones else None,
+        do_key="do.taxi" if phones else None,
+        do_args=do_args,
+        # 運賃の参考が無ければ why は規則の文のまま（None：render が lang で規則の why を出す）
+        why=msg_text("why.taxi_fares", why_args, rule_why=r.why) if fares else None,
+        why_key="why.taxi_fares" if fares else None,
+        why_args=why_args,
+    )
 
 
 def access_without_car(act: Activity, ctx: PlanContext) -> list[Hit] | None:
@@ -506,8 +563,14 @@ def access_without_car(act: Activity, ctx: PlanContext) -> list[Hit] | None:
         hits.append(_svc_hit(svc, act, site))
         if svc.get("operating_days_confirmed") is False:
             args = (("name", ("q", svc["name"])),)
-            hits.append(Hit(T["PLAN-ACCESS-DAYS"], what=msg_text("what.svc_days", args),
-                            what_key="what.svc_days", what_args=args))
+            hits.append(
+                Hit(
+                    T["PLAN-ACCESS-DAYS"],
+                    what=msg_text("what.svc_days", args),
+                    what_key="what.svc_days",
+                    what_args=args,
+                )
+            )
     if hits:
         return hits
     road = any(m in act.access_modes for m in ("car", "rental_car", "taxi"))
@@ -520,11 +583,11 @@ def access_without_car(act: Activity, ctx: PlanContext) -> list[Hit] | None:
 
 # 判定の本体
 
+
 def _months_ok(rule: Rule, ctx: PlanContext) -> bool:
     if rule.params.get("months_basis") == "now":
         visit = rule.params.get("visit_months")
-        return (rule.months is None or ctx.now.month in rule.months) and (
-            not visit or ctx.day.month in visit)
+        return (rule.months is None or ctx.now.month in rule.months) and (not visit or ctx.day.month in visit)
     return rule.months is None or ctx.day.month in rule.months
 
 
@@ -562,16 +625,17 @@ def ferry_operating(act: Activity, ctx: PlanContext) -> bool:
     for f in ctx.data.services:
         if f.get("mode") != "ferry" or not isl & set(f.get("serves_site_ids") or []):
             continue
-        if f.get("status") == "operating" and _in_season(f, ctx.day) and \
-                ctx.day.isoformat() not in (f.get("excluded_dates") or []):
+        if (
+            f.get("status") == "operating"
+            and _in_season(f, ctx.day)
+            and ctx.day.isoformat() not in (f.get("excluded_dates") or [])
+        ):
             return True
     return False
 
 
 def road1_applies(act: Activity, ctx: PlanContext) -> bool:
-    return any(
-        s.area == "hokodate_blueline" or any(w in s.name for w in ROAD1_SITE_WORDS) for s in _sites(act, ctx)
-    )
+    return any(s.area == "hokodate_blueline" or any(w in s.name for w in ROAD1_SITE_WORDS) for s in _sites(act, ctx))
 
 
 def _participant_rules_ok(rule_id: str, ctx: PlanContext) -> bool:
@@ -612,10 +676,20 @@ def bear_notices(act: Activity, ctx: PlanContext, outdoor: bool) -> tuple[Hit | 
             if n.get("type") == "bear_warning" and n.get("status") == "active" and p.get("start") and p.get("end"):
                 if Date.fromisoformat(p["start"]) <= ctx.day <= Date.fromisoformat(p["end"]):
                     r = data.rules["GATE-BEAR-3"]
-                    args = (("title", ("q", n["title"])), ("start", p["start"]), ("end", p["end"]),
-                            ("issuer", ("q", n.get("issuer", ""))))
-                    notices.append(Hit(r, why=msg_text("why.bear_warning", args, rule_why=r.why),
-                                       why_key="why.bear_warning", why_args=args))
+                    args = (
+                        ("title", ("q", n["title"])),
+                        ("start", p["start"]),
+                        ("end", p["end"]),
+                        ("issuer", ("q", n.get("issuer", ""))),
+                    )
+                    notices.append(
+                        Hit(
+                            r,
+                            why=msg_text("why.bear_warning", args, rule_why=r.why),
+                            why_key="why.bear_warning",
+                            why_args=args,
+                        )
+                    )
                     break
     # クマの情報の確認日が古い（既定 30 日）
     if mountainous and 4 <= ctx.day.month <= 11:
@@ -658,8 +732,13 @@ def _gate_candidate(g: _Gate) -> Hit | None:
     if act.band >= 5:
         return Hit(T["PLAN-STAY"], block=True)
     if act.valid_until and ctx.day > Date.fromisoformat(act.valid_until):
-        return Hit(T["PLAN-EXPIRED"], block=True, why=f"有効期限は{act.valid_until}です",
-                         why_key="why.expired", why_args=(("d", act.valid_until),))
+        return Hit(
+            T["PLAN-EXPIRED"],
+            block=True,
+            why=f"有効期限は{act.valid_until}です",
+            why_key="why.expired",
+            why_args=(("d", act.valid_until),),
+        )
     return None
 
 
@@ -690,14 +769,26 @@ def _gate_volcano(g: _Gate) -> Hit | None:
 
 def _gate_weather(g: _Gate) -> Hit | None:
     """④ 気象・積雪・クマ。"""
-    act, ctx, R, sites, zones, site, outdoor, rain_mode, notices = g.act, g.ctx, g.R, g.sites, g.zones, g.site, g.outdoor, g.rain_mode, g.notices
+    act, ctx, R, sites, zones, site, outdoor, rain_mode, notices = (
+        g.act,
+        g.ctx,
+        g.R,
+        g.sites,
+        g.zones,
+        g.site,
+        g.outdoor,
+        g.rain_mode,
+        g.notices,
+    )
     if ctx.warnings_apply and ctx.weather is not None:
         ws = [w for s in {x.municipality for x in sites} for w in warnings_for(ctx.weather, s)]
         if any(w.level == "special" for w in ws):
             return Hit(R["GATE-WX-1"], block=True)
         p2 = R["GATE-WX-2"].params
-        if any(w.level == "warning" and w.kind in p2["types"] for w in ws) and outdoor and (
-            act.difficulty >= 2 or act.weather >= 3 or act.category == "water"
+        if (
+            any(w.level == "warning" and w.kind in p2["types"] for w in ws)
+            and outdoor
+            and (act.difficulty >= 2 or act.weather >= 3 or act.category == "water")
         ):
             return Hit(R["GATE-WX-2"], block=True)
         adv = any(w.level in ("advisory", "warning") and w.kind in R["GATE-WX-3"].params["types"] for w in ws)
@@ -705,14 +796,19 @@ def _gate_weather(g: _Gate) -> Hit | None:
             return Hit(R["GATE-WX-3"], block=True)
         if adv and 2 <= act.difficulty <= 3:
             notices.append(Hit(R["GATE-WX-4"]))
-    if ctx.warnings_apply and not ctx.warnings_known and (
-        zones & {"summit", "mountain"} or (outdoor and act.weather >= 3)
+    if (
+        ctx.warnings_apply
+        and not ctx.warnings_known
+        and (zones & {"summit", "mountain"} or (outdoor and act.weather >= 3))
     ):
         notices.append(Hit(T["PLAN-WX-UNKNOWN"], link_id=f"jma_warning_{PREF_KEY.get(site.prefecture, '')}"))
     if rain_mode:
         if not rain_ok(act):
-            key = {"snow": "what.rain_mode_snow", "likely": "what.rain_mode_likely", "asked": "what.rain_mode_asked"}.get(
-                ctx.rain_basis(PREF_CODE.get(site.prefecture, "")))
+            key = {
+                "snow": "what.rain_mode_snow",
+                "likely": "what.rain_mode_likely",
+                "asked": "what.rain_mode_asked",
+            }.get(ctx.rain_basis(PREF_CODE.get(site.prefecture, "")))
             if key:  # 予報の文が雨でないとき（雪・くもり・利用者の指定）は、「雨の予報のため」と言わない
                 return Hit(T["PLAN-RAIN-MODE"], block=True, what=msg_text(key), what_key=key)
             return Hit(T["PLAN-RAIN-MODE"], block=True)
@@ -751,8 +847,7 @@ def _gate_road_facility(g: _Gate) -> Hit | None:
         return Hit(R["GATE-FAC-1"], block=True)
     if "GATE-FAC-2" in act.rule_ids and R["GATE-FAC-2"].params.get("facility", "") in act.title:
         for c in R["GATE-FAC-2"].params.get("closed", []):
-            if "months" in c and ctx.day.month in c["months"] and (
-                ctx.day.weekday() >= 5 or ctx.holiday):
+            if "months" in c and ctx.day.month in c["months"] and (ctx.day.weekday() >= 5 or ctx.holiday):
                 return Hit(R["GATE-FAC-2"], block=True)
             if "from" in c and _md_range_contains(_md(c["from"]), _md(c["to"]), ctx.day) and ctx.day.weekday() == 1:
                 return Hit(R["GATE-FAC-2"], block=True)
@@ -767,30 +862,42 @@ def _gate_time(g: _Gate) -> Hit | None:
     if season == "out":
         wmsg = season_out_msg(act, ctx.day)
         wtxt = msg_text(*wmsg) if wmsg else None
-        return Hit(T["PLAN-SEASON"], block=True, what=wtxt,
-                         do=msg_text("do.season_days") if wtxt else None,
-                         what_key=wmsg[0] if wmsg else None, what_args=wmsg[1] if wmsg else (),
-                         do_key="do.season_days" if wtxt else None)
+        return Hit(
+            T["PLAN-SEASON"],
+            block=True,
+            what=wtxt,
+            do=msg_text("do.season_days") if wtxt else None,
+            what_key=wmsg[0] if wmsg else None,
+            what_args=wmsg[1] if wmsg else (),
+            do_key="do.season_days" if wtxt else None,
+        )
     if season == "unknown":
         return Hit(T["PLAN-SEASON-UNKNOWN"], block=True)
     if season == "edge":
-        return Hit(T["PLAN-SEASON-EDGE"], block=True, what=msg_text(*edge), what_key=edge[0],
-                         what_args=edge[1])
+        return Hit(T["PLAN-SEASON-EDGE"], block=True, what=msg_text(*edge), what_key=edge[0], what_args=edge[1])
     if season == "typical_short":
         notices.append(Hit(T["PLAN-SEASON-TYPICAL"]))
     closed, unparsed = hours_check(act, ctx.day)
     if closed:
         cmsg = closed_msg(act, ctx.day)
-        return Hit(T["PLAN-HOURS-CLOSED"], block=True, what=arg_text(cmsg) if cmsg else None,
-                         what_key="what.closed" if cmsg else None, what_args=(("text", cmsg),) if cmsg else ())
+        return Hit(
+            T["PLAN-HOURS-CLOSED"],
+            block=True,
+            what=arg_text(cmsg) if cmsg else None,
+            what_key="what.closed" if cmsg else None,
+            what_args=(("text", cmsg),) if cmsg else (),
+        )
     if unparsed:
         rows = hours_rows(act, ctx.day)
-        txt = "／".join(dict.fromkeys(
-            (r.get("closed_rule") or {}).get("unparsed") or "、".join(r.get("closed_days") or [])
-            for r in rows if (r.get("closed_rule") or {}).get("unparsed") or (
-                r.get("closed_rule") is None and r.get("closed_days"))))
-        notices.append(Hit(T["PLAN-HOURS-UNPARSED"], why=txt, why_key="why.unparsed",
-                           why_args=(("text", ("q", txt)),)))
+        txt = "／".join(
+            dict.fromkeys(
+                (r.get("closed_rule") or {}).get("unparsed") or "、".join(r.get("closed_days") or [])
+                for r in rows
+                if (r.get("closed_rule") or {}).get("unparsed")
+                or (r.get("closed_rule") is None and r.get("closed_days"))
+            )
+        )
+        notices.append(Hit(T["PLAN-HOURS-UNPARSED"], why=txt, why_key="why.unparsed", why_args=(("text", ("q", txt)),)))
     placements = _time_placements(act, ctx)
     if isinstance(placements, Hit):
         return placements
@@ -805,8 +912,13 @@ def _gate_booking(g: _Gate) -> Hit | None:
     b = act.raw.get("booking") or {}
     dl = booking_deadline(act, ctx.day)
     if dl is not None and ctx.now > dl:
-        return Hit(R["GATE-LEAD-1"], block=True, why=f"{R['GATE-LEAD-1'].why}（締切 {_dt_label(dl)}）",
-                         why_key="why.deadline", why_args=(("d", ("dt", dl)),))
+        return Hit(
+            R["GATE-LEAD-1"],
+            block=True,
+            why=f"{R['GATE-LEAD-1'].why}（締切 {_dt_label(dl)}）",
+            why_key="why.deadline",
+            why_args=(("d", ("dt", dl)),),
+        )
     cap = act.raw.get("capacity") or {}
     if cap.get("max_participants") and ctx.party > int(cap["max_participants"]):
         return Hit(R["GATE-CAP-1"], block=True)
@@ -814,19 +926,28 @@ def _gate_booking(g: _Gate) -> Hit | None:
         return Hit(R["GATE-SOLO-4"], block=True)
     opens = booking_opens(act, ctx.day)
     if opens is not None and ctx.now < opens:
-        notices.append(Hit(R["GATE-LEAD-2"], what=f"予約の受付は{_dt_label(opens)}からです",
-                           what_key="what.booking_opens", what_args=(("d", ("dt", opens)),)))
+        notices.append(
+            Hit(
+                R["GATE-LEAD-2"],
+                what=f"予約の受付は{_dt_label(opens)}からです",
+                what_key="what.booking_opens",
+                what_args=(("d", ("dt", opens)),),
+            )
+        )
     if b.get("required"):
         # 締切の文は辞書の key で lang に合わせ、予約の注記（データの原文）は英語では引用符に入れる
         bnote = b.get("note") or ""
-        notices.append(Hit(
-            T["PLAN-BOOKING"],
-            what=f"予約が必要です。締切は{_dt_label(dl)}までです" if dl else None,
-            what_key="what.booking_deadline" if dl else None,
-            what_args=(("d", ("dt", dl)),) if dl else (),
-            why=bnote, why_key="text.plain" if bnote else None,
-            why_args=(("text", ("q", bnote)),) if bnote else (),
-        ))
+        notices.append(
+            Hit(
+                T["PLAN-BOOKING"],
+                what=f"予約が必要です。締切は{_dt_label(dl)}までです" if dl else None,
+                what_key="what.booking_deadline" if dl else None,
+                what_args=(("d", ("dt", dl)),) if dl else (),
+                why=bnote,
+                why_key="text.plain" if bnote else None,
+                why_args=(("text", ("q", bnote)),) if bnote else (),
+            )
+        )
     g.stage_attached(7)
     return None
 
@@ -861,8 +982,14 @@ def _gate_party(g: _Gate) -> Hit | None:
     if ctx.wheelchair and wc == "partial":
         # 車椅子の注記はデータの原文。英語では引用符に入れる
         wnote = (act.raw.get("accessibility") or {}).get("note") or ""
-        notices.append(Hit(T["PLAN-WHEELCHAIR-PARTIAL"], why=wnote, why_key="text.plain" if wnote else None,
-                           why_args=(("text", ("q", wnote)),) if wnote else ()))
+        notices.append(
+            Hit(
+                T["PLAN-WHEELCHAIR-PARTIAL"],
+                why=wnote,
+                why_key="text.plain" if wnote else None,
+                why_args=(("text", ("q", wnote)),) if wnote else (),
+            )
+        )
     pets = act.raw.get("pets", "unknown")
     if ctx.pets and pets == "prohibited":
         r3 = R["GATE-MOBILITY-3"]
@@ -876,8 +1003,13 @@ def _gate_party(g: _Gate) -> Hit | None:
     fcap, lcap = EFFORT_CAPS[ctx.effort]
     chosen_preference = bool(ctx.preferences) and act.id in (set(ctx.day_shape.edit_protected or []))
     if (act.fitness > fcap or act.difficulty > lcap) and not chosen_preference:
-        return Hit(T["PLAN-EFFORT"], block=True, why=f"今の目安は「{EFFORT_LABELS[ctx.effort]}」です",
-                         why_key="why.effort_now", why_args=(("label", ("t", f"effort.{ctx.effort}")),))
+        return Hit(
+            T["PLAN-EFFORT"],
+            block=True,
+            why=f"今の目安は「{EFFORT_LABELS[ctx.effort]}」です",
+            why_key="why.effort_now",
+            why_args=(("label", ("t", f"effort.{ctx.effort}")),),
+        )
     if ctx.difficulty_cap is not None and act.difficulty > ctx.difficulty_cap:
         return Hit(T["PLAN-STEEP"], block=True)
     if not ctx.has_car:
@@ -931,13 +1063,15 @@ def _time_placements(act: Activity, ctx: PlanContext) -> dict[tuple[int, int], l
     # 置く開始時刻の候補（出発・13時・日の出・各営業開始）
     starts = {ctx.start, 780, ctx.sun.sunrise}
     starts.update(parse_hm(r.get("open")) for r in hours_rows(act, ctx.day))
-    for begin in sorted(x for x in starts if x is not None and ctx.start <= x and x+need <= ctx.end):
-        result = time_check(act, ctx, begin, begin+need)
+    for begin in sorted(x for x in starts if x is not None and ctx.start <= x and x + need <= ctx.end):
+        result = time_check(act, ctx, begin, begin + need)
         if isinstance(result, Hit):
             first_fail = first_fail or result
         else:
             period = 0 if begin < 720 else 2
-            out[(period, min(3-period, 1+int(begin < 720 < begin+need)+int(begin < 780 < begin+need)))] = result
+            out[(period, min(3 - period, 1 + int(begin < 720 < begin + need) + int(begin < 780 < begin + need)))] = (
+                result
+            )
     return out or first_fail or Hit(T["PLAN-HOURS-TIME"], block=True)
 
 
@@ -951,26 +1085,34 @@ def time_check(act: Activity, ctx: PlanContext, start: int, end_slot: int) -> li
     if end_slot - start < need:
         return Hit(T["PLAN-HOURS-TIME"], block=True)
     end = start + need
-    rows = [r for r in hours_rows(act, ctx.day) if parse_hm(r.get("open")) is not None and parse_hm(r.get("close")) is not None]
+    rows = [
+        r
+        for r in hours_rows(act, ctx.day)
+        if parse_hm(r.get("open")) is not None and parse_hm(r.get("close")) is not None
+    ]
     outdoor = act.indoor_outdoor != "indoor"
     zones = {s.zone for s in _sites(act, ctx)}
     fc = ctx.forecast(PREF_CODE.get(ctx.data.site_of(act).prefecture, ""))
     heat = R["GATE-WX-7"].params
     # 気温の目安（環境省の運動に関する指針）: 31℃以上は厳重警戒、35℃以上は運動は原則中止。予報が無ければ7〜8月に31℃の文を添える
-    hot = (fc.temp_max is not None and fc.temp_max >= heat.get("tmax_c", 31)) if fc else (
-        ctx.day.month in heat.get("fallback_months", []))
+    hot = (
+        (fc.temp_max is not None and fc.temp_max >= heat.get("tmax_c", 31))
+        if fc
+        else (ctx.day.month in heat.get("fallback_months", []))
+    )
     danger = bool(fc and fc.temp_max is not None and fc.temp_max >= heat.get("tmax_c_danger", 35))
     hits: list[Hit] = []
     if rows:
-        fits = any(
-            min(end_slot, parse_hm(r["close"])) - max(start, parse_hm(r["open"]))
-            >= need
-            for r in rows
-        )
+        fits = any(min(end_slot, parse_hm(r["close"])) - max(start, parse_hm(r["open"])) >= need for r in rows)
         if not fits:
             hrs = "、".join(f"{r['open']}〜{r['close']}" for r in rows)
-            return Hit(T["PLAN-HOURS-TIME"], block=True, why=f"営業時間は{hrs}です", why_key="why.hours",
-                       why_args=(("hrs", ("hours", tuple((r["open"], r["close"]) for r in rows))),))
+            return Hit(
+                T["PLAN-HOURS-TIME"],
+                block=True,
+                why=f"営業時間は{hrs}です",
+                why_key="why.hours",
+                why_args=(("hrs", ("hours", tuple((r["open"], r["close"]) for r in rows))),),
+            )
     if "GATE-DAY-3" in act.rule_ids and start > ctx.sun.dawn:
         return Hit(R["GATE-DAY-3"], block=True)
     if "GATE-DAY-5" in act.rule_ids:
@@ -982,16 +1124,30 @@ def time_check(act: Activity, ctx: PlanContext, start: int, end_slot: int) -> li
     if outdoor and start < ctx.sun.sunrise and "GATE-DAY-3" not in act.rule_ids:
         return Hit(T["PLAN-DAYLIGHT-START"], block=True)
     if outdoor and end > ctx.sun.sunset - 60:
-        hits.append(Hit(R["GATE-DAY-1"], what=f"{R['GATE-DAY-1'].what}（日の入り {hm(ctx.sun.sunset)}）",
-                        what_key="what.sunset", what_args=(("t", hm(ctx.sun.sunset)),)))
+        hits.append(
+            Hit(
+                R["GATE-DAY-1"],
+                what=f"{R['GATE-DAY-1'].what}（日の入り {hm(ctx.sun.sunset)}）",
+                what_key="what.sunset",
+                what_args=(("t", hm(ctx.sun.sunset)),),
+            )
+        )
     if outdoor and hot and zones & set(R["GATE-WX-7"].params.get("zones", [])) and end > 13 * 60:
         dt = heat.get("danger_text") or {}
         # 35℃以上の文はデータ（params.danger_text）。英語は辞書の heat.danger_*
-        hits.append(Hit(R["GATE-WX-7"], what=dt.get("what"), do=dt.get("do"), why=dt.get("why"),
-                        what_key="heat.danger_what" if dt.get("what") else None,
-                        do_key="heat.danger_do" if dt.get("do") else None,
-                        why_key="heat.danger_why" if dt.get("why") else None) if danger
-                    else Hit(R["GATE-WX-7"]))
+        hits.append(
+            Hit(
+                R["GATE-WX-7"],
+                what=dt.get("what"),
+                do=dt.get("do"),
+                why=dt.get("why"),
+                what_key="heat.danger_what" if dt.get("what") else None,
+                do_key="heat.danger_do" if dt.get("do") else None,
+                why_key="heat.danger_why" if dt.get("why") else None,
+            )
+            if danger
+            else Hit(R["GATE-WX-7"])
+        )
     return hits
 
 
@@ -1005,7 +1161,12 @@ def evening_ok(act: Activity, ctx: PlanContext, start: int, end: int) -> bool:
         admission = parse_hm(row.get("last_admission"))
         if row.get("last_admission") and admission is None:
             continue
-        if opened is not None and closed is not None and opened <= start and end <= closed and (
-                admission is None or start <= admission):
+        if (
+            opened is not None
+            and closed is not None
+            and opened <= start
+            and end <= closed
+            and (admission is None or start <= admission)
+        ):
             return True
     return False

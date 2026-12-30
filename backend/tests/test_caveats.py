@@ -1,4 +1,5 @@
 """ふつうの答えに添える安全上の注意（usecases/caveats.py）。添える場合と、出さない場合（歴史の問い・答えにすでにある・冬）"""
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -13,12 +14,16 @@ OCT = datetime(2026, 10, 12, 10, 0, tzinfo=JST)
 JAN = datetime(2027, 1, 15, 10, 0, tzinfo=JST)
 JUL = datetime(2026, 7, 20, 10, 0, tzinfo=JST)
 
-E02 = ("桑ノ木台湿原に行きたいのですが、シャトルバスはいつ運行していて予約はどうすればいいですか。"
-       "歩くとどれくらいかかるかと、ガイドをお願いする場合の料金も知りたいです。")
+E02 = (
+    "桑ノ木台湿原に行きたいのですが、シャトルバスはいつ運行していて予約はどうすればいいですか。"
+    "歩くとどれくらいかかるかと、ガイドをお願いする場合の料金も知りたいです。"
+)
 D06 = "竹島潟カヌーパークで二人乗りのカヌーを借りたいのですが、料金はいくらですか。"
 E04 = "飛島に日帰りで行ってみたいのですが、船は1日に何便あって運賃はいくらですか。島では何が見られますか。"
-E06 = ("獅子ヶ鼻湿原のあがりこ大王を見に行きたいです。どのくらいの大きさの木ですか。入山できる時間の決まりはありますか。"
-       "車がないのですが公共交通でも行けますか。")
+E06 = (
+    "獅子ヶ鼻湿原のあがりこ大王を見に行きたいです。どのくらいの大きさの木ですか。入山できる時間の決まりはありますか。"
+    "車がないのですが公共交通でも行けますか。"
+)
 S044 = "一人で早朝に散策したいのですが"
 
 
@@ -31,16 +36,17 @@ def ids(question: str, data, answer: str = "", now: datetime = OCT) -> list[str]
     return [c.rule_id for c in required_caveats(question, answer, now, data)]
 
 
-
-
 def test_s044_solo_early_morning(data):
     """場所の無い「一人で早朝に散策」: 春・秋の早朝のクマ（早朝の山歩きは避けるか複数で）。"""
     assert ids(S044, data) == ["GATE-BEAR-4"]
     # 場所が獅子ヶ鼻湿原なら、観光協会の早朝深夜・単独入山の自粛
     got = ids("獅子ヶ鼻湿原を一人で早朝に散策したいのですが", data)
     assert "GATE-SOLO-5" in got
-    c = next(c for c in required_caveats("獅子ヶ鼻湿原を一人で早朝に散策したいのですが", "", OCT, data)
-             if c.rule_id == "GATE-SOLO-5")
+    c = next(
+        c
+        for c in required_caveats("獅子ヶ鼻湿原を一人で早朝に散策したいのですが", "", OCT, data)
+        if c.rule_id == "GATE-SOLO-5"
+    )
     assert "単独入山の自粛" in c.what
 
 
@@ -77,15 +83,16 @@ def test_e06_agariko_bear(data):
     assert bear.note and "出没注意報" in bear.note  # notices.json NTC-0013（10月1日〜31日）
 
 
-
-
-@pytest.mark.parametrize("q", [
-    "あがりこ大王の名前の由来を教えてください",
-    "鳥海山大物忌神社の歴史は？",
-    "獅子ヶ鼻湿原の鳥海マリモとは何ですか",
-    "ガイド料は1人いくらですか",
-    "竹嶋潟カヌーパークの営業時間は？",
-])
+@pytest.mark.parametrize(
+    "q",
+    [
+        "あがりこ大王の名前の由来を教えてください",
+        "鳥海山大物忌神社の歴史は？",
+        "獅子ヶ鼻湿原の鳥海マリモとは何ですか",
+        "ガイド料は1人いくらですか",
+        "竹嶋潟カヌーパークの営業時間は？",
+    ],
+)
 def test_factual_questions_get_none(q, data):
     assert ids(q, data) == []
 
@@ -106,8 +113,6 @@ def test_already_present_in_answer(data):
 def test_winter_no_bear(data):
     for q in (E06, E02, S044, "丸池様に行きたい"):
         assert not [r for r in ids(q, data, now=JAN) if r.startswith("GATE-BEAR")], q
-
-
 
 
 def test_priority_and_limit(data):
@@ -141,15 +146,20 @@ def test_render(data):
     assert "確認先" not in render_caveats(required_caveats(D06, "", OCT, data))
 
 
-
-A10 = "飛島には暖かい地方の植物や珍しい渡り鳥がいると聞きました。同じ山形県なのに、どうしてそんな島になっているのですか？"
+A10 = (
+    "飛島には暖かい地方の植物や珍しい渡り鳥がいると聞きました。同じ山形県なのに、どうしてそんな島になっているのですか？"
+)
 B03 = "鳥海山登山ガイド協会に問い合わせたいのですが、電話番号はありますか。"
 B05 = "秋田県側の乗合登山バス「鳥海ブルーライナー」を予約したいのですが、電話番号を教えてください。"
 C05 = "滝の小屋の定員と素泊まりの料金を教えてください。"
-E03 = ("鳥海山の山頂まで登山ガイドを頼みたいのですが、料金はいくらで、申し込みはどうやってすればいいですか。"
-       "保険には入っておく必要がありますか。")
-E05 = ("4月下旬に車で鳥海ブルーラインを走って5合目の鉾立まで行きたいのですが、その時期は道路は開通していますか。"
-       "展望台からは何が見えますか。")
+E03 = (
+    "鳥海山の山頂まで登山ガイドを頼みたいのですが、料金はいくらで、申し込みはどうやってすればいいですか。"
+    "保険には入っておく必要がありますか。"
+)
+E05 = (
+    "4月下旬に車で鳥海ブルーラインを走って5合目の鉾立まで行きたいのですが、その時期は道路は開通していますか。"
+    "展望台からは何が見えますか。"
+)
 S015 = "12月に車で中島台まで行けますか"
 S019 = "獅子ヶ鼻湿原の管理棟に電話したいのですが、番号を教えてください"
 S035 = "冬に獅子ヶ鼻湿原に行けますか"
@@ -175,6 +185,7 @@ def test_r2_late_april_drive_has_no_october_notice(data):
 
 def test_r2_question_months():
     from app.usecases.caveats import question_months
+
     assert question_months(S015) == (12,)
     assert question_months(S035) == (12, 1, 2)
     assert question_months(E05) == (4,)

@@ -7,6 +7,7 @@
   チップ「◯◯を中心に」（好みを同じ地域で組めない日） ◯◯に v=+2, w=W_CHIP、ほかの好みを1段下げる
                                                 （mean を FOCUS_LOWERED に。好みの数え方 LIKED_MIN を下回る）
 """
+
 from __future__ import annotations
 
 import json
@@ -42,11 +43,24 @@ W_VALUE_IMPLICIT = 0.5
 W_VALUE_SAVE = 0.25
 W_VALUE_REACTION = 1.0
 VALUE_SOURCES = {"question", "text", "focus", "pin", "save", "remove", "refine", "onboarding"}
-YOUNGEST_LABELS = {k: t(f"youngest.{k}") for k in
-                   ("none", "preschool", "elementary_low", "elementary_high", "junior_high_plus")}
-CONDITION_LABELS = {k: t(f"label.{k}") for k in (
-    "visit_date", "party_size", "youngest", "has_75plus", "has_car", "pets", "wheelchair", "effort",
-    "start_time", "end_time")}
+YOUNGEST_LABELS = {
+    k: t(f"youngest.{k}") for k in ("none", "preschool", "elementary_low", "elementary_high", "junior_high_plus")
+}
+CONDITION_LABELS = {
+    k: t(f"label.{k}")
+    for k in (
+        "visit_date",
+        "party_size",
+        "youngest",
+        "has_75plus",
+        "has_car",
+        "pets",
+        "wheelchair",
+        "effort",
+        "start_time",
+        "end_time",
+    )
+}
 
 
 # 終了時刻の「日の入りまで」の選択肢。値は None（17:00 と日の入りの早い方）にする
@@ -71,19 +85,35 @@ def observe(state: PlanState, tag: str, v: float, w: float, status: str = "confi
     mean = (cur.mean * cur.n + v * w) / n if n > 0 else 0.0
     # 一度 confirmed になった関心は confirmed のまま
     st = "confirmed" if "confirmed" in (cur.status, status) else status
-    state.interests[tag] = Interest(mean=max(-1.0, min(2.0, mean)), n=n, status=st, avoid=cur.avoid, evidence=cur.evidence, registered=cur.registered)
+    state.interests[tag] = Interest(
+        mean=max(-1.0, min(2.0, mean)),
+        n=n,
+        status=st,
+        avoid=cur.avoid,
+        evidence=cur.evidence,
+        registered=cur.registered,
+    )
 
 
-def observe_value(state: PlanState, value: ValueId, v: float, w: float,
-                  status: str = "confirmed", source: str = "text", *, record: bool = True) -> None:
+def observe_value(
+    state: PlanState,
+    value: ValueId,
+    v: float,
+    w: float,
+    status: str = "confirmed",
+    source: str = "text",
+    *,
+    record: bool = True,
+) -> None:
     if value not in VALUE_IDS or source not in VALUE_SOURCES:
         raise ActionError("invalid value observation")
     cur = state.values.get(value) or Interest()
     n = cur.n + w
     mean = (cur.mean * cur.n + v * w) / n if n > 0 else 0.0
     st = "confirmed" if "confirmed" in (cur.status, status) else status
-    state.values[value] = Interest(mean=max(-1.0, min(2.0, mean)), n=n, status=st,
-                                   avoid=cur.avoid, evidence=cur.evidence)
+    state.values[value] = Interest(
+        mean=max(-1.0, min(2.0, mean)), n=n, status=st, avoid=cur.avoid, evidence=cur.evidence
+    )
     if record:
         push_history(state, "value", value, source, f"v={v:+g} w={w:g} {status}")
 
@@ -101,8 +131,9 @@ def choose_values(state: PlanState, ids: list[ValueId], source: str = "question"
         observe_value(state, value, 2, W_VALUE_EXPLICIT, source=source)
 
 
-def apply_value_words(state: PlanState, values_like: list[ValueId], values_dislike: list[ValueId],
-                      source: str = "text") -> None:
+def apply_value_words(
+    state: PlanState, values_like: list[ValueId], values_dislike: list[ValueId], source: str = "text"
+) -> None:
     for value in values_like:
         observe_value(state, value, 2, W_VALUE_TEXT, source=source)
     for value in values_dislike:
@@ -122,8 +153,9 @@ def _effort_down(state: PlanState) -> str | None:
 
 def push_history(state: PlanState, kind: str, target: str | None, reason: str | None, change: str | None) -> None:
     seq = (state.history[-1].seq + 1) if state.history else 1
-    state.history = [*state.history, HistoryEntry(seq=seq, kind=kind, target=target, reason=reason,
-                                                  change=change)][-HISTORY_MAX:]
+    state.history = [*state.history, HistoryEntry(seq=seq, kind=kind, target=target, reason=reason, change=change)][
+        -HISTORY_MAX:
+    ]
 
 
 def coerce_bool(v, lang: str = "ja") -> bool:
@@ -222,8 +254,13 @@ def _remove(env: _ActionEnv) -> ActionResult:
         change = None
         res.change_note = t("change.removed", lang, title=act.name(lang))
         prev = [h for h in st.history if h.kind == "remove"][-1:] if st.history else []
-        if prev and prev[0].reason == "none" and prev[0].target in data.activities and \
-                data.activities[prev[0].target].primary_tag == tag and tag not in st.prompted_avoid:
+        if (
+            prev
+            and prev[0].reason == "none"
+            and prev[0].target in data.activities
+            and data.activities[prev[0].target].primary_tag == tag
+            and tag not in st.prompted_avoid
+        ):
             st.prompted_avoid = [*st.prompted_avoid, tag]
             res.extra_chips.append((f"avoid:{tag}", t("chip.avoid", lang, tag=lab(tag))))
     push_history(st, "remove", aid, reason, change)
@@ -232,7 +269,15 @@ def _remove(env: _ActionEnv) -> ActionResult:
 
 def _pin(env: _ActionEnv) -> ActionResult:
     """枠に体験を固定する／固定を外す。"""
-    st, res, action, data, lang, current_slots, slot_in = env.st, env.res, env.action, env.data, env.lang, env.current_slots, env.slot_in
+    st, res, action, data, lang, current_slots, slot_in = (
+        env.st,
+        env.res,
+        env.action,
+        env.data,
+        env.lang,
+        env.current_slots,
+        env.slot_in,
+    )
     k = env.action.kind
     slot = action.slot
     if slot is None:
@@ -299,6 +344,7 @@ def _chip_condition(env: _ActionEnv, cid: str) -> bool:
         return False
     return True
 
+
 def _chip_interest(env: _ActionEnv, cid: str) -> bool:
     """関心のチップ（more:・focus:・avoid:）。focus: は履歴まで自分で積むので True を返す。"""
     st, res, data, lang, lab = env.st, env.res, env.data, env.lang, env.lab
@@ -320,13 +366,13 @@ def _chip_interest(env: _ActionEnv, cid: str) -> bool:
         observe(st, tag, 2.0, W_CHIP)
         if st.interests[tag].avoid:
             st.interests[tag] = st.interests[tag].model_copy(update={"avoid": False})
-        lowered = [x for x, i in st.interests.items()
-                   if x != tag and not i.avoid and i.mean >= LIKED_MIN]
+        lowered = [x for x, i in st.interests.items() if x != tag and not i.avoid and i.mean >= LIKED_MIN]
         for x in lowered:
             st.interests[x] = st.interests[x].model_copy(update={"mean": FOCUS_LOWERED, "status": "confirmed"})
         rest = t("sep.list", lang).join(lab(x) for x in lowered)
         res.change_note = t("change.focus", lang, tag=lab(tag)) + (
-            t("change.focus_rest", lang, rest=rest) if rest else "")
+            t("change.focus_rest", lang, rest=rest) if rest else ""
+        )
         push_history(st, "chip", cid, None, "; ".join([f"{tag} +2", *(f"{x} → {FOCUS_LOWERED}" for x in lowered)]))
         return True
     elif cid.startswith("avoid:"):
@@ -338,13 +384,30 @@ def _chip_interest(env: _ActionEnv, cid: str) -> bool:
         res.change_note = t("change.avoid", lang, tag=lab(tag))
     return False
 
+
 def _chip(env: _ActionEnv) -> ActionResult:
     """チップ（札）の操作。"""
-    st, res, action, data, lang, today, current_area, current_slots = env.st, env.res, env.action, env.data, env.lang, env.today, env.current_area, env.current_slots
+    st, res, action, data, lang, today, current_area, current_slots = (
+        env.st,
+        env.res,
+        env.action,
+        env.data,
+        env.lang,
+        env.today,
+        env.current_area,
+        env.current_slots,
+    )
     cid = action.chip_id or ""
     if cid.startswith("origin:"):
-        return apply_action(st, PlanAction(kind="set_condition",key="origin",value=cid[7:]),
-                            today=today,data=data,current_area=current_area,current_slots=current_slots,lang=lang)
+        return apply_action(
+            st,
+            PlanAction(kind="set_condition", key="origin", value=cid[7:]),
+            today=today,
+            data=data,
+            current_area=current_area,
+            current_slots=current_slots,
+            lang=lang,
+        )
     if cid == "omakase":
         push_history(st, "choose", "omakase", "tap", None)
         return res
@@ -363,25 +426,30 @@ def _chip(env: _ActionEnv) -> ActionResult:
     push_history(st, "chip", cid, None, None)
     return res
 
+
 def _origin_condition(env: _ActionEnv) -> ActionResult:
     """出発地・戻り方・到着地の条件。"""
     st, res, action, data, lang = env.st, env.res, env.action, env.data, env.lang
-    if action.key == 'return_trip':
+    if action.key == "return_trip":
         if st.origin:
-            st.origin.return_trip = coerce_bool(action.value,lang)
+            st.origin.return_trip = coerce_bool(action.value, lang)
         # 「戻る／決めずに」は以前の別の到着地を引き継がない
         st.destination = None
-    elif action.key == 'destination_same':
+    elif action.key == "destination_same":
         if coerce_bool(action.value, lang):
             st.destination = None
             if st.origin:
                 st.origin.return_trip = True
     else:
-        found = resolve_place(str(action.value),data,lang)
+        found = resolve_place(str(action.value), data, lang)
         if found is None and action.key == "origin":
             found = stated_origin(str(action.value), data, lang)
         if found is None:
-            raise ActionError(('Unknown destination' if lang == 'en' else '到着地が分かりません') if action.key == 'destination' else ('Unknown departure point' if lang == 'en' else '出発地が分かりません'))
+            raise ActionError(
+                ("Unknown destination" if lang == "en" else "到着地が分かりません")
+                if action.key == "destination"
+                else ("Unknown departure point" if lang == "en" else "出発地が分かりません")
+            )
         if action.key == "destination":
             st.destination = None if same_point(found, st.origin) else found
             if st.origin:
@@ -407,13 +475,45 @@ def _areas(env: _ActionEnv) -> ActionResult:
 
 def _set_conditions(env: _ActionEnv) -> ActionResult:
     """条件のまとめ（コピーへ順に適用し、失敗時は全体を捨てる）。"""
-    st, res, action, data, lang, today, current_area, current_slots, lab = env.st, env.res, env.action, env.data, env.lang, env.today, env.current_area, env.current_slots, env.lab
+    st, res, action, data, lang, today, current_area, current_slots, lab = (
+        env.st,
+        env.res,
+        env.action,
+        env.data,
+        env.lang,
+        env.today,
+        env.current_area,
+        env.current_slots,
+        env.lab,
+    )
     # 組み直しは呼び出し側で1回
     notes = []
     for item in action.items or []:
-        if item.key in {"areas", "origin", "return_trip", "destination", "destination_same", "addon", "pace", "count_morning", "count_afternoon", "count_total", "period_tag", "lunch_position", "lunch_spot", "lunch_near"}:
-            applied = apply_action(st, PlanAction(kind="set_condition", key=item.key, value=item.value),
-                                   today=today, data=data, current_area=current_area, current_slots=current_slots, lang=lang)
+        if item.key in {
+            "areas",
+            "origin",
+            "return_trip",
+            "destination",
+            "destination_same",
+            "addon",
+            "pace",
+            "count_morning",
+            "count_afternoon",
+            "count_total",
+            "period_tag",
+            "lunch_position",
+            "lunch_spot",
+            "lunch_near",
+        }:
+            applied = apply_action(
+                st,
+                PlanAction(kind="set_condition", key=item.key, value=item.value),
+                today=today,
+                data=data,
+                current_area=current_area,
+                current_slots=current_slots,
+                lang=lang,
+            )
             st = res.state = applied.state
             res.change_note = applied.change_note
         else:
@@ -448,10 +548,28 @@ def _day_shape(env: _ActionEnv) -> ActionResult:
             if not 0 <= target <= 4:
                 raise ActionError("total count must be 0..4")
             # 表示中の所要時間から、どちらの時間帯に余りが多いかを決める
-            free = {p: (max(0, 720-max(540,st.conditions.start_time.value or 540)) if p == "morning" else max(0,min(day_end_of(st.conditions.visit_date.value),st.conditions.end_time.value or 1020)-780)) - sum((data.activities[a].dmax or 60) for k, a in current_slots.items() if k.split("#")[0] == p and a in data.activities) for p in shown}
+            free = {
+                p: (
+                    max(0, 720 - max(540, st.conditions.start_time.value or 540))
+                    if p == "morning"
+                    else max(
+                        0, min(day_end_of(st.conditions.visit_date.value), st.conditions.end_time.value or 1020) - 780
+                    )
+                )
+                - sum(
+                    (data.activities[a].dmax or 60)
+                    for k, a in current_slots.items()
+                    if k.split("#")[0] == p and a in data.activities
+                )
+                for p in shown
+            }
             while sum(shown.values()) != target:
                 adding = sum(shown.values()) < target
-                p = max(shown, key=lambda p: (free[p], p == "afternoon")) if adding else max(shown, key=lambda p: (shown[p], p == "afternoon"))
+                p = (
+                    max(shown, key=lambda p: (free[p], p == "afternoon"))
+                    if adding
+                    else max(shown, key=lambda p: (shown[p], p == "afternoon"))
+                )
                 shown[p] += 1 if adding else -1
                 free[p] += -60 if adding else 60
             d.counts = shown
@@ -491,18 +609,26 @@ def _day_shape(env: _ActionEnv) -> ActionResult:
         d.lunch_spot = None
     res.change_note = t("change.day." + key, lang)
     if key == "lunch_position":
-        res.change_note = t("change.day.lunch_position_to", lang, position=t("lunch.position." + str(value or "between"), lang))
+        res.change_note = t(
+            "change.day.lunch_position_to", lang, position=t("lunch.position." + str(value or "between"), lang)
+        )
     elif key in ("count_morning", "count_afternoon"):
-        period=key[6:]
-        res.change_note = t("change.day.count",lang,period=t("slot."+period,lang),count=d.counts[period])
+        period = key[6:]
+        res.change_note = t("change.day.count", lang, period=t("slot." + period, lang), count=d.counts[period])
     push_history(st, "set_condition", key, None, str(value))
     if key.startswith("lunch_"):
         source = "control"
         if "lunch" not in st.asked:
             st.asked.append("lunch")
         import json
-        push_history(st, "lunch", str(value) if value is not None else None, source,
-            json.dumps({"position": d.lunch_position or "between", "spot_id": d.lunch_spot, "near": d.lunch_near}))
+
+        push_history(
+            st,
+            "lunch",
+            str(value) if value is not None else None,
+            source,
+            json.dumps({"position": d.lunch_position or "between", "spot_id": d.lunch_spot, "near": d.lunch_near}),
+        )
     return res
 
 
@@ -536,7 +662,16 @@ def _edit(env: _ActionEnv) -> ActionResult:
     raise ActionError(t("err.edit_here", env.lang))
 
 
-_DAY_SHAPE_KEYS = {"pace", "count_morning", "count_afternoon", "count_total", "period_tag", "lunch_position", "lunch_spot", "lunch_near"}
+_DAY_SHAPE_KEYS = {
+    "pace",
+    "count_morning",
+    "count_afternoon",
+    "count_total",
+    "period_tag",
+    "lunch_position",
+    "lunch_spot",
+    "lunch_near",
+}
 _ORIGIN_KEYS = ("origin", "return_trip", "destination", "destination_same")
 
 
@@ -571,8 +706,16 @@ _HANDLERS = {
 }
 
 
-def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, current_area: str | None,
-                 current_slots: dict[str, str], lang: str = "ja") -> ActionResult:
+def apply_action(
+    state: PlanState,
+    action: PlanAction,
+    *,
+    today: Date,
+    data,
+    current_area: str | None,
+    current_slots: dict[str, str],
+    lang: str = "ja",
+) -> ActionResult:
     """操作を状態に当てる（元の state は変えない）。種類ごとのハンドラ（上）へ振り分ける。
 
     current_area / current_slots は、操作の前の状態で組んだプランの地域と枠（固定・ほかの地域で に使う）。
@@ -584,7 +727,6 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
         raise ActionError(t("err.action", lang, kind=action.kind))
     env = _ActionEnv(st, ActionResult(state=st), action, today, data, current_area, current_slots, lang)
     return handler(env)
-
 
 
 def _set_toggle_condition(st: PlanState, res: ActionResult, key: str, value, lang: str) -> ActionResult:
@@ -601,7 +743,9 @@ def _set_toggle_condition(st: PlanState, res: ActionResult, key: str, value, lan
     else:
         aid = st.focus or next(iter(st.pinned.values()), None)
         if value == "drop" and aid:
-            st.dismissed = [d for d in st.dismissed if d.id != aid] + [Dismissed(id=aid, reason="booking" if key == "booking" else "none")]
+            st.dismissed = [d for d in st.dismissed if d.id != aid] + [
+                Dismissed(id=aid, reason="booking" if key == "booking" else "none")
+            ]
             st.pinned = {slot: a for slot, a in st.pinned.items() if a != aid}
             if st.focus == aid:
                 st.focus = None
@@ -802,22 +946,30 @@ def apply_weakest_member(st: PlanState, before: PlanState | None = None) -> None
     if has_weak_member(st):
         if e.status == "default":
             e.value, e.status = "easy", "inferred"
-    elif before is not None and has_weak_member(before) and e.status == "inferred" and e.value == "easy" \
-            and before.conditions.effort.status in ("default", "inferred") \
-            and before.conditions.effort.value in ("easy", "normal"):
+    elif (
+        before is not None
+        and has_weak_member(before)
+        and e.status == "inferred"
+        and e.value == "easy"
+        and before.conditions.effort.status in ("default", "inferred")
+        and before.conditions.effort.value in ("easy", "normal")
+    ):
         e.value, e.status = "normal", "default"
 
 
 def push_edit(state, target, status, change, text):
     """直しの記録（events の edit_requested・edit_result の元）。text はこのターンの返答の文（古い記録と見分ける）。"""
-    push_history(state, 'edit', target, status, json.dumps({**change, 'text': text}, ensure_ascii=False))
+    push_history(state, "edit", target, status, json.dumps({**change, "text": text}, ensure_ascii=False))
 
 
 def is_edit_turn(p) -> bool:
     """payload がこのターンの直しの結果か（返答は直しの文だけ）。前のターンの記録が残っているだけなら False。"""
-    if not (p.plan_state.history and p.plan_state.history[-1].kind == 'edit' and p.change_note) or p.suggest_new_conversation:
+    if (
+        not (p.plan_state.history and p.plan_state.history[-1].kind == "edit" and p.change_note)
+        or p.suggest_new_conversation
+    ):
         return False
     try:
-        return json.loads(p.plan_state.history[-1].change or '{}').get('text') == p.change_note
+        return json.loads(p.plan_state.history[-1].change or "{}").get("text") == p.change_note
     except ValueError:
         return False

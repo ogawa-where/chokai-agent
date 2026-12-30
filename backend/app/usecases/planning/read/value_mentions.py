@@ -1,4 +1,5 @@
 """発話から「何を大切にしたいか」（価値）の語を読む。聞き返し・状態への反映は run/pending_answers.py"""
+
 from __future__ import annotations
 
 import re
@@ -38,15 +39,16 @@ _VALUE_STRAIN = re.compile(r"疲れ[るた]|きつ[いく]|しんど|\b(?:strenu
 
 _VALUE_NEG_AFTER = re.compile(
     r"^(?:(?:を|が|は|も|する|の|こと|したり|し|た|み|び|き|り|す|く|め|る|たい|たく|するの|したい|はしたく|はし|はする|はするの)|\s){0,8}"
-    r"(?:ない|な[いく]|ません|苦手|避けたい|嫌|いや|したくない|たくない|いらない|要らない|結構です|興味[がは]ない|ちょっと)")
+    r"(?:ない|な[いく]|ません|苦手|避けたい|嫌|いや|したくない|たくない|いらない|要らない|結構です|興味[がは]ない|ちょっと)"
+)
 
 
 _VALUE_NEG_BEFORE_EN = re.compile(
-    r"\b(?:not interested in|nothing too|not too|nothing|not|no|don't|do not|never|avoid|hate|dislike)\s+(?:(?:\w+|to)\s+){0,4}$")
+    r"\b(?:not interested in|nothing too|not too|nothing|not|no|don't|do not|never|avoid|hate|dislike)\s+(?:(?:\w+|to)\s+){0,4}$"
+)
 
 
-_VALUE_FACT_QUESTION = re.compile(
-    r"とは|意味|何ですか|どんな意味|\bwhat (?:does|is|are)\b|\bdefine\b", re.I)
+_VALUE_FACT_QUESTION = re.compile(r"とは|意味|何ですか|どんな意味|\bwhat (?:does|is|are)\b|\bdefine\b", re.I)
 
 
 OMAKASE_VALUES = re.compile(r"おまかせ|お任せ|任せ|なんでも|何でも|surprise me|up to you|leave it to you", re.I)
@@ -72,31 +74,38 @@ def value_mentions(text: str, lang: str = "ja", broad: bool = False) -> tuple[li
     text = mask_value_names(text).replace("’", "'")
     # ペースの願いは体力と一緒に別に読むので、ここでは価値にしない
     text = re.sub(r"しっかり歩(?:きたい|きたくない)?|体を動かしたい|ゆっくり歩きたい", "", text)
-    cues = ({v: f"(?:{cue})|(?:{_VALUE_BROAD_CUES[v]})"
-             for v, cue in _VALUE_STRONG_CUES.items()} if broad else _VALUE_STRONG_CUES)
+    cues = (
+        {v: f"(?:{cue})|(?:{_VALUE_BROAD_CUES[v]})" for v, cue in _VALUE_STRONG_CUES.items()}
+        if broad
+        else _VALUE_STRONG_CUES
+    )
     likes, dislikes = [], []
     # 否定は節ごとに見る（"don't relax, learn instead" の learn は好みのまま）
     for clause in re.split(r"[。.!、,;\n]|\bbut\b|けど|ですが", text):
-        if (_VALUE_FACT_QUESTION.search(clause) or is_question(clause)
-                or re.search(r"一人暮らし|ひとり暮らし", clause)) and not re.search(r"知りたい", clause):
+        if (
+            _VALUE_FACT_QUESTION.search(clause) or is_question(clause) or re.search(r"一人暮らし|ひとり暮らし", clause)
+        ) and not re.search(r"知りたい", clause):
             continue
         # "solo climber" のような名詞は旅の好みではなく人の説明
         if re.fullmatch(r"\s*solo climb(?:er|ing)?\s*", clause):
             continue
-        hits = sorted((m.start(), v, m) for v, cue in cues.items()
-                      for m in re.finditer(cue, clause, re.I))
+        hits = sorted((m.start(), v, m) for v, cue in cues.items() for m in re.finditer(cue, clause, re.I))
         for _, value, match in hits:
-            before, after = clause[:match.start()], clause[match.end():]
-            neg = (_VALUE_NEG_AFTER.search(after) or _VALUE_NEG_BEFORE_EN.search(before)
-                   or re.search(r"^.{0,18}(?:興味[がは]ない|いらない|要らない|結構です|したくない|たくない)", after)
-                   or re.search(r"^\s*(?:is |are )?(?:not for me|doesn't interest me|isn't for me)", after))
+            before, after = clause[: match.start()], clause[match.end() :]
+            neg = (
+                _VALUE_NEG_AFTER.search(after)
+                or _VALUE_NEG_BEFORE_EN.search(before)
+                or re.search(r"^.{0,18}(?:興味[がは]ない|いらない|要らない|結構です|したくない|たくない)", after)
+                or re.search(r"^\s*(?:is |are )?(?:not for me|doesn't interest me|isn't for me)", after)
+            )
             # 歩くのが嫌いは価値の否定。歩くのがきついだけなら体力の制約で、価値ではない
             dest = dislikes if neg else likes
             if value not in dest:
                 dest.append(value)
         for strain in _VALUE_STRAIN.finditer(clause):
-            if (_VALUE_NEG_BEFORE_EN.search(clause[:strain.start()])
-                    or re.search(r"^(?:の|こと|は|が|のは|のが|は |が )*(?:ちょっと|嫌|いや|苦手|避けたい|無理)", clause[strain.end():])):
+            if _VALUE_NEG_BEFORE_EN.search(clause[: strain.start()]) or re.search(
+                r"^(?:の|こと|は|が|のは|のが|は |が )*(?:ちょっと|嫌|いや|苦手|避けたい|無理)", clause[strain.end() :]
+            ):
                 if "move" not in dislikes:
                     dislikes.append("move")
         if re.search(r"歩(?:く|き)(?:の)?(?:は|が)?(?:嫌|いや|苦手|避けたい|たくない)", clause):

@@ -11,6 +11,7 @@
 ターン状態（既出チャンク・呼び出し回数・残り予算）は `ToolContext` を contextvar で渡す。
 catalog 層（知識の検索）はターンを知らず（ステートレス）、LangGraph のノードがコンテキストを張る。
 """
+
 from __future__ import annotations
 
 import contextvars
@@ -86,9 +87,7 @@ class ToolContext:
         return self.store
 
 
-_context: contextvars.ContextVar[ToolContext | None] = contextvars.ContextVar(
-    "chokai_tool_context", default=None
-)
+_context: contextvars.ContextVar[ToolContext | None] = contextvars.ContextVar("chokai_tool_context", default=None)
 
 
 @contextmanager
@@ -154,8 +153,7 @@ def _fit(payload: dict, items_key: str, limit: int) -> str:
     # 壊れた結果、tool_end には「該当なし」、出典の材料からは編が消える
     for key in ("chunk_text", "line", "context"):
         for _ in range(4):
-            if len(text) <= limit or not items or not isinstance(items[0].get(key), str) \
-                    or not items[0][key]:
+            if len(text) <= limit or not items or not isinstance(items[0].get(key), str) or not items[0][key]:
                 break
             value = items[0][key].rstrip("…")
             items[0][key] = value[: max(0, len(value) - (len(text) - limit) - 8)] + "…"
@@ -171,8 +169,11 @@ def _fit(payload: dict, items_key: str, limit: int) -> str:
 def _finalize(payload: dict, items_key: str, ctx: ToolContext) -> str:
     """上限に収めたうえで budget_remaining を実値に差し替える。"""
     limit = max(600, min(ctx.settings.tool_result_max_chars, ctx.budget_remaining))
-    if ctx.plan_turn and (ctx.plan_turn.lang == "en" or (ctx.plan_turn.user_text and answer_language(ctx.plan_turn.user_text) == EN)):
+    if ctx.plan_turn and (
+        ctx.plan_turn.lang == "en" or (ctx.plan_turn.user_text and answer_language(ctx.plan_turn.user_text) == EN)
+    ):
         from app.catalog.activity_store import get_planning_data
+
         data = get_planning_data(ctx.settings)
         # 引用本文を保ち、同じヒットにある名前の英訳を添える。予算内で送る。
         for item in payload.get(items_key, []):
@@ -196,8 +197,32 @@ def _finalize(payload: dict, items_key: str, ctx: ToolContext) -> str:
 _TERM = re.compile(r"[一-龯々〆]+(?:[ヶヵケノ][一-龯々〆]+)*|[ァ-ヺー]{2,}")
 # 問いの言い回しで、本文に無くてもよい語（これを「取りこぼし」とみなさない）
 _TERM_STOP = {
-    "施設", "場所", "有無", "方法", "情報", "設置", "周辺", "近く", "利用", "可能", "状況", "内容", "一覧",
-    "理由", "必要", "確認", "詳細", "案内", "様子", "特徴", "時期", "季節", "子供", "子連", "家族", "最新",
+    "施設",
+    "場所",
+    "有無",
+    "方法",
+    "情報",
+    "設置",
+    "周辺",
+    "近く",
+    "利用",
+    "可能",
+    "状況",
+    "内容",
+    "一覧",
+    "理由",
+    "必要",
+    "確認",
+    "詳細",
+    "案内",
+    "様子",
+    "特徴",
+    "時期",
+    "季節",
+    "子供",
+    "子連",
+    "家族",
+    "最新",
 }
 
 
@@ -292,7 +317,7 @@ _LISTING_HEADINGS = ("出典", "参考文献", "参考資料", "未確認・要�
 def _bigrams(text: str) -> set[str]:
     out: set[str] = set()
     for run in _TERM.findall(nfkc(text)):
-        out |= {run[i:i + 2] for i in range(len(run) - 1)}
+        out |= {run[i : i + 2] for i in range(len(run) - 1)}
     return out
 
 
@@ -325,8 +350,24 @@ TOPIC_SYNONYMS: tuple[tuple[str, ...], ...] = (
     ("飲み水", "飲料水", "水道"),
 )
 _WIDE_TERMS = {"円"}
-_RECHECK_STOP = _TERM_STOP | {"ナレッジ", "資料", "手元", "記載", "記述", "明確", "規定", "一律", "対象", "専用", "公園", "全域",
-                              "一次情報", "問合", "問い合", "直接"}
+_RECHECK_STOP = _TERM_STOP | {
+    "ナレッジ",
+    "資料",
+    "手元",
+    "記載",
+    "記述",
+    "明確",
+    "規定",
+    "一律",
+    "対象",
+    "専用",
+    "公園",
+    "全域",
+    "一次情報",
+    "問合",
+    "問い合",
+    "直接",
+}
 
 
 @dataclass(frozen=True)
@@ -341,7 +382,6 @@ class CorpusSection:
 def _corpus_sections_cached(key: tuple[tuple[str, float], ...]) -> tuple[CorpusSection, ...]:
     from pathlib import Path
 
-
     out: list[CorpusSection] = []
     for path, _mtime in key:
         p = Path(path)
@@ -352,8 +392,7 @@ def _corpus_sections_cached(key: tuple[tuple[str, float], ...]) -> tuple[CorpusS
             continue
         for sec in sections:
             hp = tuple(x for x in (sec.h2, sec.h3) if x)
-            out.append(CorpusSection(sec.doc, hp, first[2:].strip(), tuple(sec.lines),
-                                     nfkc("\n".join(sec.lines))))
+            out.append(CorpusSection(sec.doc, hp, first[2:].strip(), tuple(sec.lines), nfkc("\n".join(sec.lines))))
     return tuple(out)
 
 
@@ -383,9 +422,14 @@ def recheck_topic_terms(question: str, absence: list[str], place_terms: list[str
     if groups:
         terms = list(dict.fromkeys(w for g in groups for w in g))
     else:
+
         def nouns(text: str) -> list[str]:
-            return [t for t in focus_terms(text) if t not in _RECHECK_STOP
-                    and not any(p in t or t in p for p in place_terms)]
+            return [
+                t
+                for t in focus_terms(text)
+                if t not in _RECHECK_STOP and not any(p in t or t in p for p in place_terms)
+            ]
+
         qn = nouns(q)
         shared = [t for t in nouns(a) if t in qn]
         terms = (shared or qn)[:2]
@@ -406,11 +450,19 @@ def _around(text: str, terms: list[str], width: int = 280) -> str:
         return text
     pos = min((text.find(t) for t in terms if t in text), default=0)
     start = max(0, min(pos - width // 3, len(text) - width))
-    return ("…" if start else "") + text[start:start + width] + ("…" if start + width < len(text) else "")
+    return ("…" if start else "") + text[start : start + width] + ("…" if start + width < len(text) else "")
 
 
-def recheck_lines(settings: Settings, terms: list[str], place_terms: list[str], *, question: str,
-                  absence: list[str], already: str, limit: int = 6) -> list[dict[str, Any]]:
+def recheck_lines(
+    settings: Settings,
+    terms: list[str],
+    place_terms: list[str],
+    *,
+    question: str,
+    absence: list[str],
+    already: str,
+    limit: int = 6,
+) -> list[dict[str, Any]]:
     """話題の語を含む行のうち、このターンのツール結果に無いもの（場所があれば、その場所に触れた節の行だけ）。
 
     「無い」と述べた文の語を2倍、問いの語を1倍にして、語の重なりの多い順に limit 件。
@@ -422,13 +474,13 @@ def recheck_lines(settings: Settings, terms: list[str], place_terms: list[str], 
     seen = nfkc(already)
     rows: list[tuple[int, int, dict[str, Any]]] = []
     for n, sec in enumerate(corpus_sections(settings)):
-        if sec.heading_path and (sec.heading_path[0].strip() in _LISTING_HEADINGS
-                                 or any("未確認" in h for h in sec.heading_path)):
+        if sec.heading_path and (
+            sec.heading_path[0].strip() in _LISTING_HEADINGS or any("未確認" in h for h in sec.heading_path)
+        ):
             continue
         if not any(t in sec.text for t in terms):
             continue
-        if place_terms and not any(p in sec.text or p in sec.doc or p in nfkc(sec.title)
-                                   for p in place_terms):
+        if place_terms and not any(p in sec.text or p in sec.doc or p in nfkc(sec.title) for p in place_terms):
             continue
         for raw in sec.lines:
             line = nfkc(raw).strip()
@@ -437,8 +489,13 @@ def recheck_lines(settings: Settings, terms: list[str], place_terms: list[str], 
             core = line.strip("|* ")[:60]
             if core and core in seen:
                 continue  # このターンで既に返した行
-            rows.append((-_line_score(line, weights), n, {
-                "doc": sec.doc, "heading_path": list(sec.heading_path), "line": _around(raw.strip(), terms)}))
+            rows.append(
+                (
+                    -_line_score(line, weights),
+                    n,
+                    {"doc": sec.doc, "heading_path": list(sec.heading_path), "line": _around(raw.strip(), terms)},
+                )
+            )
     rows.sort(key=lambda r: (r[0], r[1]))
     out: list[dict[str, Any]] = []
     for _score, _n, item in rows:
@@ -449,8 +506,16 @@ def recheck_lines(settings: Settings, terms: list[str], place_terms: list[str], 
     return out
 
 
-def recheck_search_hits(ctx: ToolContext, question: str, terms: list[str], place_terms: list[str], *,
-                        already: str, limit: int = 2, window: int = 600) -> list[dict[str, Any]]:
+def recheck_search_hits(
+    ctx: ToolContext,
+    question: str,
+    terms: list[str],
+    place_terms: list[str],
+    *,
+    already: str,
+    limit: int = 2,
+    window: int = 600,
+) -> list[dict[str, Any]]:
     """問いそのままの意味検索のうち、話題の語を含み（場所があればその場所にも触れ）、まだ返していないもの。
 
     本文は話題の語のまわり window 字だけにする（このあとの生成の文脈を増やしすぎない）。
@@ -472,9 +537,15 @@ def recheck_search_hits(ctx: ToolContext, question: str, terms: list[str], place
             continue
         pos = min((text.find(t) for t in terms if t in text), default=0)
         start = max(0, pos - window // 3)
-        body = h.chunk_text[start:start + window]
-        out.append({"doc": h.doc, "heading_path": h.heading_path, "score": round(h.score, 4),
-                    "chunk_text": ("…" if start else "") + body + ("…" if start + window < len(h.chunk_text) else "")})
+        body = h.chunk_text[start : start + window]
+        out.append(
+            {
+                "doc": h.doc,
+                "heading_path": h.heading_path,
+                "score": round(h.score, 4),
+                "chunk_text": ("…" if start else "") + body + ("…" if start + window < len(h.chunk_text) else ""),
+            }
+        )
         if len(out) >= limit:
             break
     return out
@@ -503,9 +574,7 @@ class GrepKnowledgeArgs(BaseModel):
 
 
 class ScopeNoteArgs(BaseModel):
-    reason: str = Field(
-        description="検索しない理由を一言で（例:「挨拶」「鳥海国定公園と無関係な話題」）"
-    )
+    reason: str = Field(description="検索しない理由を一言で（例:「挨拶」「鳥海国定公園と無関係な話題」）")
 
 
 def _retrieve(ctx: ToolContext, queries: list[str], top_k: int):
@@ -536,8 +605,28 @@ _VERB_END = re.compile(r"[一-龯々〆][ぁ-ゖ]*[るうくすつむぶぬい�
 _RARE_INNER = re.compile(r"[のはがをにでへ]")  # 語の中の助詞（「森の中」は句で、語ではない）
 # 数＋助数詞（「一人」「2名」）は料金・定員の表に散らばる言い回しで、問いの主題ではない
 _COUNTER = re.compile(r"^[一二三四五六七八九十〇0-9]+[人名回日時分歳泊台枚本]?$|^[一二三四五六七八九十]+[人名]$")
-_RARE_STOP = _TERM_STOP | {"ナレッジ", "検索", "質問", "注意", "教え", "大丈夫", "禁止", "可能", "以外", "気温",
-                           "今年", "来年", "去年", "昨年", "今回", "今日", "明日", "今度", "利用時間", "注意事項"}
+_RARE_STOP = _TERM_STOP | {
+    "ナレッジ",
+    "検索",
+    "質問",
+    "注意",
+    "教え",
+    "大丈夫",
+    "禁止",
+    "可能",
+    "以外",
+    "気温",
+    "今年",
+    "来年",
+    "去年",
+    "昨年",
+    "今回",
+    "今日",
+    "明日",
+    "今度",
+    "利用時間",
+    "注意事項",
+}
 # 問いの言い回しの語（「注意点」「安全上」「〜的」）。ナレッジに少ないが主題ではない
 _RARE_PHRASING = re.compile(r"(?:点|上|的|性|面|方|際|頃|ごろ|以上|以下|以内|程度|全般|関係|関連)$")
 RARE_MAX_TERMS = 2
@@ -559,8 +648,11 @@ def _word_cut(t: str, i: int, j: int) -> bool:
         return False
     if _HIRA_CHAR.match(term[-1]) and j < len(t) and _HIRA_CHAR.match(t[j]) and t[j] not in _RARE_FOLLOW:
         return False  # 活用の途中（「吸って」の「吸っ」）
-    if _HIRA_CHAR.match(term[0]) and i > 0 and (_KANJI_RUN.match(t[i - 1]) or (
-            _HIRA_CHAR.match(t[i - 1]) and t[i - 1] not in _RARE_FOLLOW)):
+    if (
+        _HIRA_CHAR.match(term[0])
+        and i > 0
+        and (_KANJI_RUN.match(t[i - 1]) or (_HIRA_CHAR.match(t[i - 1]) and t[i - 1] not in _RARE_FOLLOW))
+    ):
         return False  # 送り仮名・活用の途中から始まる（「訪れる場合」の「れる場合」）
     if _KANJI_RUN.match(term[-1]) and j < len(t) and _HIRA_CHAR.match(t[j]) and t[j] not in _RARE_FOLLOW:
         return False  # 送り仮名の前で切れている（「訪れる」の「訪」）
@@ -590,8 +682,9 @@ def doc_frequency(term: str, settings: Settings) -> int:
     return sum(1 for text in _doc_texts(settings).values() if t in text)
 
 
-def rare_terms(texts: list[str], settings: Settings, max_docs: int | None = None,
-               limit: int = RARE_MAX_TERMS) -> list[str]:
+def rare_terms(
+    texts: list[str], settings: Settings, max_docs: int | None = None, limit: int = RARE_MAX_TERMS
+) -> list[str]:
     """問い・クエリの内容語のうち、ナレッジの 1〜max_docs 編にしか出ない語（長い語を先に。重ならない）。
 
     語の候補は2〜10字の部分文字列（漢字かカタカナを含み、語の切れ目で切れているもの）。
@@ -606,17 +699,26 @@ def rare_terms(texts: list[str], settings: Settings, max_docs: int | None = None
         taken = [False] * len(t)
         for length in range(min(10, len(t)), 1, -1):
             for i in range(len(t) - length + 1):
-                if any(taken[i:i + length]):
+                if any(taken[i : i + length]):
                     continue
-                term = t[i:i + length]
-                if not _KANJI_OR_KATA.search(term) or not re.fullmatch(r"[一-龯々〆ァ-ヺーぁ-ゖ]+", term) \
-                        or _RARE_INNER.search(term[1:-1]) or _VERB_END.search(term) \
-                        or term in _RARE_STOP or _COUNTER.match(term) or _RARE_PHRASING.search(term) \
-                        or not _word_cut(t, i, i + length):
+                term = t[i : i + length]
+                if (
+                    not _KANJI_OR_KATA.search(term)
+                    or not re.fullmatch(r"[一-龯々〆ァ-ヺーぁ-ゖ]+", term)
+                    or _RARE_INNER.search(term[1:-1])
+                    or _VERB_END.search(term)
+                    or term in _RARE_STOP
+                    or _COUNTER.match(term)
+                    or _RARE_PHRASING.search(term)
+                    or not _word_cut(t, i, i + length)
+                ):
                     continue
                 df = doc_frequency(term, settings)
-                cands = [term] if df else [w for g in TOPIC_SYNONYMS if term in g for w in g
-                                            if w != term and w not in _WIDE_TERMS]
+                cands = (
+                    [term]
+                    if df
+                    else [w for g in TOPIC_SYNONYMS if term in g for w in g if w != term and w not in _WIDE_TERMS]
+                )
                 found = False
                 for c in cands:
                     n = df if c == term else doc_frequency(c, settings)
@@ -647,12 +749,16 @@ def rare_term_hit(term: str, settings: Settings, place_terms: list[str]) -> Sear
     for n, sec in enumerate(corpus_sections(settings)):
         if term not in sec.text:
             continue
-        listing = bool(sec.heading_path) and (sec.heading_path[0].strip() in _LISTING_HEADINGS
-                                              or any("未確認" in h for h in sec.heading_path))
+        listing = bool(sec.heading_path) and (
+            sec.heading_path[0].strip() in _LISTING_HEADINGS or any("未確認" in h for h in sec.heading_path)
+        )
         head = sec.doc + nfkc(sec.title) + nfkc("".join(sec.heading_path))
         # 場所の順位: 0＝編の題・見出しがその場所（15編）、1＝節の本文が場所に触れる、2＝触れない
-        place = 0 if not place_terms or any(p in head for p in place_terms) else (
-            1 if any(p in sec.text for p in place_terms) else 2)
+        place = (
+            0
+            if not place_terms or any(p in head for p in place_terms)
+            else (1 if any(p in sec.text for p in place_terms) else 2)
+        )
         lines = list(sec.lines)
         norm = [nfkc(l) for l in lines]
         idx = next((k for k, l in enumerate(norm) if term in l and not l.startswith("#")), None)
@@ -660,7 +766,7 @@ def rare_term_hit(term: str, settings: Settings, place_terms: list[str]) -> Sear
             continue
         start, end = next(((s, e) for s, e in block_ranges(lines) if s <= idx < e), (idx, idx + 1))
         if lines[start].lstrip().startswith("|"):
-            head = lines[start:min(start + 2, idx)]
+            head = lines[start : min(start + 2, idx)]
             body = [*head, lines[idx]]
         elif re.match(r"\s*(?:[-*・]|\d+[.)])\s", lines[idx]):
             body = [lines[idx]]  # 箇条書きはその項目だけ
@@ -670,16 +776,27 @@ def rare_term_hit(term: str, settings: Settings, place_terms: list[str]) -> Sear
         if len(text) > RARE_WINDOW:
             text = _around(text, [term], RARE_WINDOW)
         key = (place, 1 if listing else 0, n)
-        hit = SearchHit(doc=sec.doc, heading_path=list(sec.heading_path), chunk_text=text,
-                        section_context="", truncated=False, score=0.0)
+        hit = SearchHit(
+            doc=sec.doc,
+            heading_path=list(sec.heading_path),
+            chunk_text=text,
+            section_context="",
+            truncated=False,
+            score=0.0,
+        )
         if best is None or key < best[0]:
             best = (key, hit)
     return best[1] if best else None
 
 
-def add_rare_term_hits(hits: list[SearchHit], k: int, queries: list[str], question: str,
-                       settings: Settings, seen_ids: set[str] | frozenset[str] = frozenset()
-                       ) -> tuple[list[SearchHit], list[str]]:
+def add_rare_term_hits(
+    hits: list[SearchHit],
+    k: int,
+    queries: list[str],
+    question: str,
+    settings: Settings,
+    seen_ids: set[str] | frozenset[str] = frozenset(),
+) -> tuple[list[SearchHit], list[str]]:
     """上位 k 件のどれにも珍しい語が無いとき、その語を含む節を末尾に入れる（k 件を超えない）。
 
     戻り値は（ヒット, 足した語）。足したヒットの score は差し替えた末尾のヒットの値（無ければ 0）。
@@ -713,8 +830,9 @@ def add_rare_term_hits(hits: list[SearchHit], k: int, queries: list[str], questi
             extra = extra.model_copy(update={"score": out[-1].score if out else 0.0})
             out.append(extra)
         added.append(term)
-        logger.info("search_knowledge: 珍しい語の節を足した term=%s doc=%s %s", term, extra.doc,
-                    " > ".join(extra.heading_path))
+        logger.info(
+            "search_knowledge: 珍しい語の節を足した term=%s doc=%s %s", term, extra.doc, " > ".join(extra.heading_path)
+        )
     return out, added
 
 
@@ -760,8 +878,7 @@ def _search_each(ctx: ToolContext, queries: list[str], k: int) -> str:
             ranked.append([])
     if failed == len(queries):
         ctx.errors.append("search_knowledge")
-        return _finalize({"queries": queries, "hits": [], "no_hit": True, "error": TOOL_ERROR_MESSAGE},
-                         "hits", ctx)
+        return _finalize({"queries": queries, "hits": [], "no_hit": True, "error": TOOL_ERROR_MESSAGE}, "hits", ctx)
     hits: list[dict] = []
     seen: set[str] = set()
     for rank in range(k):
@@ -843,10 +960,11 @@ def search_knowledge(queries: list[str], top_k: int | None = None) -> str:
         # 閾値未満の上位を low_confidence として返す
         found = list(result.low_hits)[: settings.top_k_retry]
         low = True
-    found, rare = add_rare_term_hits(found, max(top_k, len(found)), list(queries), question, settings,
-                                     seen_ids=ctx.seen_chunk_ids)
+    found, rare = add_rare_term_hits(
+        found, max(top_k, len(found)), list(queries), question, settings, seen_ids=ctx.seen_chunk_ids
+    )
     hits = [_hit_item(hit, ctx) for hit in found]
-    for item, h in zip(hits[len(hits) - len(rare):], found[len(found) - len(rare):]):
+    for item, h in zip(hits[len(hits) - len(rare) :], found[len(found) - len(rare) :]):
         item["matched_term"] = next((t for t in rare if t in nfkc(h.chunk_text)), rare[0])
     payload: dict[str, Any] = {
         "queries": list(queries),
@@ -872,6 +990,7 @@ def _season_hint_for(ctx: ToolContext, question: str) -> dict | None:
     from app.catalog.activity_store import get_planning_data
     from app.usecases.answer_cards import season_hint
     from app.usecases.planning.core.dates import JST
+
     now = getattr(ctx.plan_turn, "now", None) or datetime.now(JST)
     lang = "en" if answer_language(question) == EN else "ja"
     return season_hint(question, now.astimezone(JST).date(), get_planning_data(ctx.settings), lang)
@@ -920,8 +1039,9 @@ def grep_knowledge(pattern: str, max_matches: int | None = None) -> str:
             # （05編・10編）に届かず「料金は確認できませんでした」と答えた）。多めに取って並べ替えて切る
             pool = max(max_matches, ctx.settings.grep_max_matches_limit)
             result = ctx.get_store().grep(pattern, max_matches=pool)
-            result = result.model_copy(update={
-                "matches": rank_grep_matches(list(result.matches), pattern, question)[:max_matches]})
+            result = result.model_copy(
+                update={"matches": rank_grep_matches(list(result.matches), pattern, question)[:max_matches]}
+            )
         else:
             result = ctx.get_store().grep(pattern, max_matches=max_matches)
     except Exception:  # LLM には失敗として返し、ループは継続する
@@ -963,8 +1083,7 @@ def scope_note(reason: str) -> str:
     引数:
       reason: 検索しない理由を一言で。
     """
-    return _encode({"searched": False, "reason": reason,
-                    "instruction": SCOPE_NOTE_INSTRUCTION})
+    return _encode({"searched": False, "reason": reason, "instruction": SCOPE_NOTE_INSTRUCTION})
 
 
 PLAN_ERROR_MESSAGE = "プランを組めませんでした。もう一度お試しいただくよう短く伝えてください。"
@@ -1007,15 +1126,27 @@ async def plan_day(
     ctx = current_context()
     turn = ensure_plan_turn(ctx)
     raw = {
-        "date_text": date_text, "start_text": start_text, "end_text": end_text, "party_size": party_size, "youngest": youngest,
-        "has_75plus": has_75plus, "has_car": has_car, "pets": pets, "wheelchair": wheelchair,
-        "effort": effort, "interest_changes": interest_changes or [], "avoid": avoid or [],
-        "weather_mode": weather_mode, "area_hint": area_hint, "values": values or [],
+        "date_text": date_text,
+        "start_text": start_text,
+        "end_text": end_text,
+        "party_size": party_size,
+        "youngest": youngest,
+        "has_75plus": has_75plus,
+        "has_car": has_car,
+        "pets": pets,
+        "wheelchair": wheelchair,
+        "effort": effort,
+        "interest_changes": interest_changes or [],
+        "avoid": avoid or [],
+        "weather_mode": weather_mode,
+        "area_hint": area_hint,
+        "values": values or [],
     }
     raw = {k: _plain(v) for k, v in raw.items()}
     # 直しの引数は補助（発話の読み取りが先）。形が崩れていても plan_day 全体は落とさない
     try:
         from app.usecases.planning.core.turn_args import EditArg
+
         raw["edit"] = EditArg.model_validate(_plain(edit)).model_dump() if edit else None
     except Exception:  # noqa: BLE001
         logger.info("plan_day: 形の崩れた edit を捨てた %r", edit)
@@ -1024,13 +1155,15 @@ async def plan_day(
         args = validate_plan_args(raw)
         started = time.monotonic()
         text_ops = []
-        if turn.plan_payload is not None and turn.plan_payload.status == 'ok':
+        if turn.plan_payload is not None and turn.plan_payload.status == "ok":
             from app.usecases.plan_edit_tool import engine
+
             text_ops = engine().ops_from_text(turn.user_text, turn)
         payload = await run_plan_day(args, turn, ctx.settings)
         if payload.edit_result:
             from app.usecases.plan_edit_tool import record_edit
-            record_edit(payload, text_ops, source='text', started=started)
+
+            record_edit(payload, text_ops, source="text", started=started)
     except Exception:  # LLM には失敗として返し、ループは継続する
         logger.exception("plan_day が失敗した")
         ctx.errors.append("plan_day")
@@ -1038,7 +1171,15 @@ async def plan_day(
     # 表示中のプランへの質問（組み直していない）は、今のプランの要約と検索して答える指示を返す
     if turn.plan_payload:
         payload.other_proposals = turn.plan_payload.other_proposals
-    text = question_summary(turn.plan_payload or payload, lang=turn.lang, user_text=turn.user_text) if turn.question else summarize_payload(payload, lang=turn.lang, previous=next((p for p in reversed(turn.payloads) if p is not payload), turn.plan_payload))
+    text = (
+        question_summary(turn.plan_payload or payload, lang=turn.lang, user_text=turn.user_text)
+        if turn.question
+        else summarize_payload(
+            payload,
+            lang=turn.lang,
+            previous=next((p for p in reversed(turn.payloads) if p is not payload), turn.plan_payload),
+        )
+    )
     turn.summaries.append(text)
     return text
 
@@ -1064,6 +1205,7 @@ def _plain(v: Any) -> Any:
 async def get_forecast(when: str, area: str | None = None) -> str:
     """天気・降水確率・気温を気象庁で確認。when は日付の語句のまま、area は地名（省略で沿岸・庄内の両方）。結果だけで1〜3文で答え、発表時刻を添える。"""
     from app.usecases.forecast import forecast_result
+
     ctx = current_context()
     return _encode(await forecast_result(when, area, ensure_plan_turn(ctx), ctx.settings))
 

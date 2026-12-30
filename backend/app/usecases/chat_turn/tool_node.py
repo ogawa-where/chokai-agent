@@ -2,6 +2,7 @@
 
 `run_tools` が段を順に呼ぶ: 重複の省略（dedupe_calls）→ ツールの実行（execute_calls）→ 状態の更新。
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -55,16 +56,14 @@ def dedupe_calls(tool_calls: list[dict], batch: ToolBatch) -> None:
     seen_calls: set[tuple[str, str]] = set()
     calls = []
     for idx, call in enumerate(tool_calls):
-        key = (call["name"], json.dumps(call["args"], sort_keys=True,
-                                        ensure_ascii=False, separators=(",", ":")))
+        key = (call["name"], json.dumps(call["args"], sort_keys=True, ensure_ascii=False, separators=(",", ":")))
         reason = None
         if call["name"] in PLAN_TOOL_NAMES and batch.plan_seen:
             reason = "同じターンで plan_day は1回だけ"
         elif key in seen_calls:
             reason = "同じバッチの重複呼び出しは省略しました"
         if reason is not None:
-            batch.out_by_id[idx] = ToolMessage(
-                content=reason, tool_call_id=call["id"], name=call["name"])
+            batch.out_by_id[idx] = ToolMessage(content=reason, tool_call_id=call["id"], name=call["name"])
             continue
         seen_calls.add(key)
         batch.plan_seen = batch.plan_seen or call["name"] in PLAN_TOOL_NAMES
@@ -76,8 +75,18 @@ def dedupe_calls(tool_calls: list[dict], batch: ToolBatch) -> None:
     batch.calls = calls
 
 
-async def execute_calls(deps: GraphDeps, state: TurnState, config: RunnableConfig, ctx: ToolContext,
-                        last: Any, batch: ToolBatch, *, planning: bool, fact: bool, combo_hint: str | None) -> None:
+async def execute_calls(
+    deps: GraphDeps,
+    state: TurnState,
+    config: RunnableConfig,
+    ctx: ToolContext,
+    last: Any,
+    batch: ToolBatch,
+    *,
+    planning: bool,
+    fact: bool,
+    combo_hint: str | None,
+) -> None:
     """batch.calls を順に実行し、結果を batch.out_by_id に入れる。同一ツールが2連続で失敗したら ToolFailure。"""
     settings, tools_by_name = deps.settings, deps.tools_by_name
     with use_tool_context(ctx):
@@ -89,13 +98,15 @@ async def execute_calls(deps: GraphDeps, state: TurnState, config: RunnableConfi
                 # 質問のターン（plan_day が turn.question を立てた）も事実の問いとして検索を許す
                 if not (settings.allow_search_after_plan and (fact or getattr(ctx.plan_turn, "question", False))):
                     batch.out_by_id[idx] = ToolMessage(
-                        content='{"skipped": true}', tool_call_id=call["id"], name=call["name"])
+                        content='{"skipped": true}', tool_call_id=call["id"], name=call["name"]
+                    )
                     continue
                 if batch.post_plan_searches >= POST_PLAN_SEARCH_MAX:
                     batch.out_by_id[idx] = ToolMessage(
-                        content=json.dumps({"skipped": True, "instruction": POST_PLAN_INSTRUCTION},
-                                           ensure_ascii=False),
-                        tool_call_id=call["id"], name=call["name"])
+                        content=json.dumps({"skipped": True, "instruction": POST_PLAN_INSTRUCTION}, ensure_ascii=False),
+                        tool_call_id=call["id"],
+                        name=call["name"],
+                    )
                     continue
                 batch.post_plan_searches += 1
             tool = tools_by_name.get(call["name"])
@@ -108,11 +119,13 @@ async def execute_calls(deps: GraphDeps, state: TurnState, config: RunnableConfi
                 )
                 continue
             if call["name"] == "scope_note" and (
-                    state.get("planned") or any(c["name"] in PLAN_TOOL_NAMES for c in last.tool_calls)):
+                state.get("planned") or any(c["name"] in PLAN_TOOL_NAMES for c in last.tool_calls)
+            ):
                 # plan_day のあと（同時も含む）の scope_note は意味が無い。定義から外しても
                 # モデルが名前を出すことがあったので、実行せず閉じる
-                batch.out_by_id[idx] = ToolMessage(content='{"skipped": true}', tool_call_id=call["id"],
-                                                    name=call["name"])
+                batch.out_by_id[idx] = ToolMessage(
+                    content='{"skipped": true}', tool_call_id=call["id"], name=call["name"]
+                )
                 continue
             ctx.tool_call_count += 1  # 実行分だけ数える。2回目以降は top_k を縮小
             failures = len(ctx.errors)
@@ -154,8 +167,11 @@ async def run_tools(deps: GraphDeps, state: TurnState, config: RunnableConfig) -
         context_chars_used=state.get("context_chars_used", 0),
         plan_turn=(config.get("configurable") or {}).get("plan_turn") if config else None,
     )
-    batch = ToolBatch(error_tool=state.get("error_tool"), error_streak=state.get("error_streak", 0),
-                      post_plan_searches=state.get("post_plan_searches", 0))
+    batch = ToolBatch(
+        error_tool=state.get("error_tool"),
+        error_streak=state.get("error_streak", 0),
+        post_plan_searches=state.get("post_plan_searches", 0),
+    )
     planning = state.get("planned", False) or any(c["name"] in PLAN_TOOL_NAMES for c in last.tool_calls)
     text = getattr(ctx.plan_turn, "user_text", "") or ""
     conf = (config.get("configurable") or {}) if config else {}
@@ -163,19 +179,25 @@ async def run_tools(deps: GraphDeps, state: TurnState, config: RunnableConfig) -
     batch_names = {c["name"] for c in last.tool_calls}
     combo_hint = None
     if not planning and not ctx.tool_call_count and not batch_names >= SEARCH_TOOL_NAMES:
-        combo_hint = tool_combo_hint(
-            text, [last.tool_calls[0]["name"]], conf.get("lang", answer_language(text)))
+        combo_hint = tool_combo_hint(text, [last.tool_calls[0]["name"]], conf.get("lang", answer_language(text)))
     fact = asks_fact_beyond_plan(text) or has_question_clause_after_request(text)
     dedupe_calls(last.tool_calls, batch)
     await execute_calls(deps, state, config, ctx, last, batch, planning=planning, fact=fact, combo_hint=combo_hint)
     out = [batch.out_by_id[i] for i in range(len(last.tool_calls)) if i in batch.out_by_id]
     # プランだけのターンは LLM を呼ばずに終える（説明文はコードが書く）。事実も聞かれたターンは
     # 検索1回とその答えの段落のために LLM へ戻す。plan_day が失敗した（プランが無い）ときも戻す
-    plan_end = bool(batch.plan_seen and ctx.plan_turn is not None and ctx.plan_turn.latest is not None
-                    and not getattr(ctx.plan_turn, "question", False)
-                    and not fact)
-    if (planning and batch.post_plan_searches > state.get("post_plan_searches", 0)
-            and batch.post_plan_searches >= POST_PLAN_SEARCH_MAX):
+    plan_end = bool(
+        batch.plan_seen
+        and ctx.plan_turn is not None
+        and ctx.plan_turn.latest is not None
+        and not getattr(ctx.plan_turn, "question", False)
+        and not fact
+    )
+    if (
+        planning
+        and batch.post_plan_searches > state.get("post_plan_searches", 0)
+        and batch.post_plan_searches >= POST_PLAN_SEARCH_MAX
+    ):
         # 検索はこれで最後。ツールの無い生成でツールを呼ぼうとして本文が空になったので、
         # 書くことを明示する（force_answer と同じ形）
         out.append(HumanMessage(content=POST_PLAN_INSTRUCTION))

@@ -4,6 +4,7 @@
 最終の答え（`done` の直前に 1 件）、切断・キャンセル時の「途中までの答え」（plan があり答えが未保存のときだけ）。
 どれも 1 回の書き込みなので、ストリームの最後を 1 つのトランザクションにまとめる余地は無い（まとめる案は見送った）。
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -38,8 +39,9 @@ async def test_close_after_done_saves_the_answer_once_and_no_cancelled_anchor(re
     prep = await turn_prep.prepare_turn(repos, user, None, "plan", T0)
     payload = _payload()
     _, script = scripted
-    script.append([{"event": "plan", "data": payload.model_dump(mode="json")},
-                   {"event": "token", "data": {"text": "答え"}}, DONE])
+    script.append(
+        [{"event": "plan", "data": payload.model_dump(mode="json")}, {"event": "token", "data": {"text": "答え"}}, DONE]
+    )
     stream = chat_router._sse_stream(repos, prep, get_settings())
     names = []
     async for chunk in stream:
@@ -95,6 +97,7 @@ async def test_failed_plan_save_leaves_neither_snapshot_nor_answer(repos, script
 async def test_cancel_after_the_plan_but_before_any_text_saves_only_the_anchor(repos, scripted):
     """plan を流した後のキャンセル（本文なし）は、プランの要約文を「途中の答え」として 1 件だけ保存する。"""
     from app.usecases.planning.write.answer_text import plan_answer_text
+
     user = await _user(repos)
     prep = await turn_prep.prepare_turn(repos, user, None, "plan", T0)
     payload = _payload()
@@ -125,14 +128,19 @@ def _failing_stream(monkeypatch, events, exc):
     monkeypatch.setattr(chat_router, "stream_chat_turn", fake_stream)
 
 
-def test_unexpected_exception_mid_stream_ends_with_one_error_event_and_frees_the_lease(client, repos, monkeypatch, caplog):
+def test_unexpected_exception_mid_stream_ends_with_one_error_event_and_frees_the_lease(
+    client, repos, monkeypatch, caplog
+):
     """/chat の途中で予期しない例外が出ても、error イベント（generic）を 1 つ流してから閉じる。枠は戻り、保存済みの分は今のまま。"""
     from tests.test_conversations import _register
 
     _register(client)
     payload = _payload()
-    _failing_stream(monkeypatch, [{"event": "plan", "data": payload.model_dump(mode="json")},
-                                  {"event": "token", "data": {"text": "途中"}}], RuntimeError("boom"))
+    _failing_stream(
+        monkeypatch,
+        [{"event": "plan", "data": payload.model_dump(mode="json")}, {"event": "token", "data": {"text": "途中"}}],
+        RuntimeError("boom"),
+    )
     res = client.post("/chat", json={"message": "プランを"})
     assert res.status_code == 200
     events = parse_sse(res.text)
@@ -145,6 +153,7 @@ def test_unexpected_exception_mid_stream_ends_with_one_error_event_and_frees_the
     # 今と同じ：発話と plan の snapshot は残り、答え（assistant）は残らない
     assert [m["role"] for m in client.get(f"/conversations/{conv}").json()["messages"]] == ["user"]
     assert len(asyncio.run(repos.list_snapshots(conv))) == 1
+
     # 枠は戻っている：続けて送れる（chat_busy の 409 にならない）
     # monkeypatch.undo は他の差し替え（LLM を使わない autouse の fixture）まで戻し、本物の LLM（127.0.0.1:8000）へつないで止まる。
     # 続きの送信は、本物の流れではなく普通に答える偽の流れにする（枠が戻っていることだけを見る）
@@ -176,7 +185,9 @@ async def test_cancellation_is_not_swallowed_by_the_outer_error_guard(repos, scr
     seen: list[str] = []
 
     async def consume():
-        async for chunk in chat_router._queued_stream(lease, repos, prep, get_settings(), chat_router.ChatRequest(message="x")):
+        async for chunk in chat_router._queued_stream(
+            lease, repos, prep, get_settings(), chat_router.ChatRequest(message="x")
+        ):
             seen.append(chunk)
 
     task = asyncio.create_task(consume())

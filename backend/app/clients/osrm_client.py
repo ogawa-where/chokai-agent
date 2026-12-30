@@ -6,6 +6,7 @@
 
 依存規則: LLM・上位層・Web フレームワークを知らない（httpx のみ）。
 """
+
 from __future__ import annotations
 
 import logging
@@ -18,7 +19,9 @@ logger = logging.getLogger(__name__)
 ROUTE_PARAMS = {"overview": "full", "geometries": "geojson", "steps": "false"}
 
 
-def route_url(base_url: str, points: list[tuple[float, float]], *, profile: Literal["driving", "foot"] = "driving") -> str:
+def route_url(
+    base_url: str, points: list[tuple[float, float]], *, profile: Literal["driving", "foot"] = "driving"
+) -> str:
     """(lat, lon) の列から OSRM の route の URL を作る（OSRM の座標は lon,lat の順）。"""
     coords = ";".join(f"{lon},{lat}" for lat, lon in points)
     return f"{base_url.rstrip('/')}/route/v1/{profile}/{coords}"

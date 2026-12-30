@@ -1,4 +1,5 @@
 """会話で直すための必須体験・種類・夕方の窓（ネットワーク不要）。"""
+
 from copy import deepcopy
 from datetime import date, datetime
 
@@ -57,15 +58,17 @@ def test_nature_needs_extension():
 @pytest.mark.parametrize("lang", ["ja", "en"])
 def test_evening_nature_and_onsen(lang):
     st = setup()
-    st.day = DayShape(include={"ACT-1001": "evening"}, want_tags=NATURE,
-                      counts={"afternoon": 2}, evening_until=21*60)
+    st.day = DayShape(include={"ACT-1001": "evening"}, want_tags=NATURE, counts={"afternoon": 2}, evening_until=21 * 60)
     p = run(st, lang)
     assert p.status == "ok"
     acts = [s for s in p.slots if s.activity_id]
     bath = next(s for s in acts if s.activity_id == "ACT-1001")
     assert bath.after_sunset and parse_hm(bath.end) > context(st).sun.sunset
     nature = [s for s in acts if s.activity_id != bath.activity_id]
-    assert any(set(NATURE) & {D.activities[s.activity_id].primary_tag, D.activities[s.activity_id].secondary_tag} for s in nature)
+    assert any(
+        set(NATURE) & {D.activities[s.activity_id].primary_tag, D.activities[s.activity_id].secondary_tag}
+        for s in nature
+    )
     assert all(s.slot == "afternoon" and parse_hm(s.end) <= context(st).base_end for s in nature)
     notes = [n for n in p.day_checks if n.rule_id == "PLAN-EVENING"]
     assert len(notes) == 1 and "16:44" in notes[0].what
@@ -91,8 +94,11 @@ def test_outdoor_stays_before_base_end():
     st.day.evening_until = 1260
     p = run(st)
     assert p.status == "ok"
-    assert all(parse_hm(s.end) <= context(st).base_end for s in p.slots
-               if s.activity_id and D.activities[s.activity_id].indoor_outdoor != "indoor")
+    assert all(
+        parse_hm(s.end) <= context(st).base_end
+        for s in p.slots
+        if s.activity_id and D.activities[s.activity_id].indoor_outdoor != "indoor"
+    )
 
 
 @pytest.mark.parametrize("period", ["morning", "afternoon"])
@@ -123,16 +129,18 @@ def test_context_extension_respects_end_time():
 
 
 def test_schema_limits():
-    for values in ({"include": {str(i): "any" for i in range(5)}},
-                   {"want_tags": ["water"] * 4}, {"evening_until": 1321}):
+    for values in (
+        {"include": {str(i): "any" for i in range(5)}},
+        {"want_tags": ["water"] * 4},
+        {"evening_until": 1321},
+    ):
         with pytest.raises(ValidationError):
             DayShape(**values)
 
 
 def test_evening_include_can_wait():
     st = setup()
-    st.day = DayShape(include={"ACT-1001": "evening"}, evening_until=1260,
-                      counts={"afternoon": 1})
+    st.day = DayShape(include={"ACT-1001": "evening"}, evening_until=1260, counts={"afternoon": 1})
     p = run(st)
     assert p.status == "ok"
     assert next(s for s in p.slots if s.activity_id == "ACT-1001").after_sunset
@@ -141,10 +149,14 @@ def test_evening_include_can_wait():
 def test_includes_in_two_areas_do_not_form_a_plan():
     st = setup(540)
     from app.usecases.planning.core.gates import evaluate
+
     ctx = context(st)
-    other = next(a for a in D.activities.values()
-                 if D.site_of(a).area != D.site_of(D.activities["ACT-1001"]).area
-                 and evaluate(a, ctx, rain_mode=False).block is None)
+    other = next(
+        a
+        for a in D.activities.values()
+        if D.site_of(a).area != D.site_of(D.activities["ACT-1001"]).area
+        and evaluate(a, ctx, rain_mode=False).block is None
+    )
     st.day.include = {"ACT-1001": "any", other.id: "any"}
     ctx = context(st)
     result = assemble(ctx, {}, [], verify_plan)
@@ -160,6 +172,7 @@ def test_include_does_not_satisfy_wanted_tag_by_itself():
 
 def test_include_survives_candidate_limit(monkeypatch):
     from app.usecases.planning.core import assemble as assembly
+
     monkeypatch.setattr(assembly, "CANDIDATE_LIMIT", 0)
     st = setup()
     st.day.include = {"ACT-1001": "any"}
@@ -172,6 +185,7 @@ def test_blocked_include_is_dropped():
     ctx = context(st)
     ctx.data = deepcopy(D)
     from dataclasses import replace
+
     ctx.data.activities["ACT-1006"] = replace(D.activities["ACT-1006"], status="suspended")
     result = assemble(ctx, {}, [], verify_plan)
     assert "ACT-1006" in result.dropped_pins
@@ -179,6 +193,7 @@ def test_blocked_include_is_dropped():
 
 def test_extension_candidates_obey_evening_gate():
     from app.usecases.planning.core.assemble import Evaluator, extensions
+
     st = setup()
     st.day.evening_until = 1260
     ctx = context(st)
@@ -192,6 +207,7 @@ def test_extension_candidates_obey_evening_gate():
 def test_edit_action_is_typed_but_not_applied_here():
     from app.schemas.plan import PlanAction, Question
     from app.usecases.planning.apply.preferences import ActionError, apply_action
+
     action = PlanAction(kind="edit", value='{"op":"add_one"}')
     assert action.storage_fields() == {"kind": "edit", "value": '{"op":"add_one"}'}
     assert Question(kind="edit", key="edit", text="", options=[]).kind == "edit"

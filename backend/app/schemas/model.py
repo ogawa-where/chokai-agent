@@ -1,4 +1,5 @@
 """モデルの状態の入出力（schemas層）。利用者向け（GET /model）と管理者向け（/admin/model）で共有する。"""
+
 from __future__ import annotations
 
 from typing import Any, Literal

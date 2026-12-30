@@ -1,4 +1,5 @@
 """管理者の利用者管理・モデル切り替えの入出力（schemas層）。"""
+
 from __future__ import annotations
 
 from datetime import datetime

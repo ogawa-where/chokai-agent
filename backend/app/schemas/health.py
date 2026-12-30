@@ -3,6 +3,7 @@
 状態によって出るキーが違う（インデックス未構築・鮮度の判定失敗など）ので、
 応答では、実際に入っているキーだけを出す（routers/health.py の response_model_exclude_unset）。
 """
+
 from __future__ import annotations
 
 from typing import Literal

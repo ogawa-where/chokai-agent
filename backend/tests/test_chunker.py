@@ -1,4 +1,5 @@
 """チャンク分割の検証"""
+
 from __future__ import annotations
 
 import re
@@ -37,7 +38,7 @@ def test_all_eval_anchors_fit_in_a_single_chunk(store, eval_questions):
     for c in store.chunks:
         by_doc.setdefault(c.doc, []).append(c.text)
     missing = [
-        f'{q["id"]}:{g["doc"]}:{g["anchor"][:30]}'
+        f"{q['id']}:{g['doc']}:{g['anchor'][:30]}"
         for q in eval_questions
         for g in q["gold"]
         if not any(g["anchor"] in t for t in by_doc.get(g["doc"], []))

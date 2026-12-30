@@ -7,6 +7,7 @@
 5. 雨の日版が湧水めぐり1件にならない
 6. 午前が「自由時間」のプランより、点が同じで午前が埋まったプランを採る
 """
+
 from __future__ import annotations
 
 import dataclasses
@@ -103,8 +104,10 @@ def test_tobishima_blocked_when_ferry_not_confirmed():
 def test_tobishima_ok_when_ferry_operating_and_ferry1_attached():
     data = _with_ferry("2027-05-01", "2027-09-30")
     day = Date(2027, 9, 10)
-    act = dataclasses.replace(data.activities["ACT-0602"],
-                              rule_ids=tuple(r for r in data.activities["ACT-0602"].rule_ids if r != "GATE-FERRY-1"))
+    act = dataclasses.replace(
+        data.activities["ACT-0602"],
+        rule_ids=tuple(r for r in data.activities["ACT-0602"].rule_ids if r != "GATE-FERRY-1"),
+    )
     e = ev("ACT-0602", day, data=data, act=act)
     assert e.block is None
     assert "GATE-FERRY-1" in notice_ids(e)  # 体験の規則に無くても航路の注意は付く
@@ -158,8 +161,11 @@ def test_wheelchair_plan_has_no_unverified_outdoor():
             assert wc != "not_accessible"
             assert not (wc == "unknown" and a.indoor_outdoor != "indoor"), (day, a.id)
             if wc == "unknown":
-                ids = {n.rule_id for n in s.notices} | {i for n in s.notices for i in n.merged_rule_ids} | {
-                    n.rule_id for n in p.day_checks if s.no in n.applies_to}
+                ids = (
+                    {n.rule_id for n in s.notices}
+                    | {i for n in s.notices for i in n.merged_rule_ids}
+                    | {n.rule_id for n in p.day_checks if s.no in n.applies_to}
+                )
                 assert "GATE-MOBILITY-2" in ids, (day, a.id)
 
 

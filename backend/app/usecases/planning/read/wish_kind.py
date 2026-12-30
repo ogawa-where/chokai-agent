@@ -1,5 +1,6 @@
 """「神社を入れて」「海に関するものを入れて」の種類の語に、名前・種類で本当に当たる体験を探す
 関心のタグより狭い語だけを見る。タグだけで選ぶと、語から離れた体験（神社→旧青山本邸）が入るため。"""
+
 from __future__ import annotations
 
 from app.usecases.planning.read.edit_parse import wish_word

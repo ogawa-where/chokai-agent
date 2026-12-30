@@ -1,4 +1,5 @@
 """最終の組み込み：連絡先の照合・安全上の注意（ふつうの答えの末尾に最大2件）・答えの言語・珍しい語の取りこぼしの補い。LLM はフェイク。ナレッジ・データは実物（chokai_knowledge/）"""
+
 from __future__ import annotations
 
 import json
@@ -48,11 +49,14 @@ def no_caveats(**kw) -> Settings:
     return Settings(caveats_enabled=False, **kw)
 
 
-
-D03 = ("ただし、正式名称が「太平山荘」なのか「大平山荘」なのかは表記ゆれのため、"
-       "念のため遊佐鳥海観光協会(0234-72-5886)に確認されることをおすすめします。")
-E06 = ("※運行期間・ダイヤ・運賃は年度により変わるため、最新情報はにかほ市観光協会(0184-43-2030)"
-       "または象潟合同交通(0184-74-3071)にご確認ください。")
+D03 = (
+    "ただし、正式名称が「太平山荘」なのか「大平山荘」なのかは表記ゆれのため、"
+    "念のため遊佐鳥海観光協会(0234-72-5886)に確認されることをおすすめします。"
+)
+E06 = (
+    "※運行期間・ダイヤ・運賃は年度により変わるため、最新情報はにかほ市観光協会(0184-43-2030)"
+    "または象潟合同交通(0184-74-3071)にご確認ください。"
+)
 S033 = "なお、同じブナ林について、秋田県側のかほ市・中島台には「あがりこ」と呼ばれる奇形ブナ林があり"
 
 
@@ -70,36 +74,58 @@ def test_fix_contacts_real_spans():
 
 
 def _tools(*rows: str) -> str:
-    return json.dumps({"hits": [{"doc": "10_事業者ガイド受入体制.md", "heading_path": ["1. 窓口"],
-                                 "chunk_text": r} for r in rows]}, ensure_ascii=False)
+    return json.dumps(
+        {"hits": [{"doc": "10_事業者ガイド受入体制.md", "heading_path": ["1. 窓口"], "chunk_text": r} for r in rows]},
+        ensure_ascii=False,
+    )
 
 
 @pytest.mark.asyncio
 async def test_repair_turn_answer_reports_phone_owner_and_name_form(data):
-    src = TurnSources(tool_texts=[_tools("遊佐町役場企画課観光物産係 0234-72-5886", "にかほ市 中島台")],
-                      user_text="大平山荘は営業していますか")
+    src = TurnSources(
+        tool_texts=[_tools("遊佐町役場企画課観光物産係 0234-72-5886", "にかほ市 中島台")],
+        user_text="大平山荘は営業していますか",
+    )
     text = "大平山荘の営業は一次情報でご確認ください。" + D03
     fixed, reasons = await repair_turn_answer(text, src, data=data, settings=Settings())
     assert reasons == ["phone_owner"]
     assert "遊佐町役場企画課観光物産係(0234-72-5886)" in fixed
     fixed, reasons = await repair_turn_answer(
-        "中島台は秋田県側のかほ市にあります（出典: 10_事業者ガイド受入体制.md > 1. 窓口）。", src, data=data,
-        settings=Settings())
+        "中島台は秋田県側のかほ市にあります（出典: 10_事業者ガイド受入体制.md > 1. 窓口）。",
+        src,
+        data=data,
+        settings=Settings(),
+    )
     assert reasons == ["name_form"] and "にかほ市" in fixed
     # 違反が無ければ None のまま
-    assert await repair_turn_answer("遊佐町役場企画課観光物産係（0234-72-5886）へ。", src, data=data,
-                                    settings=Settings()) is None
+    assert (
+        await repair_turn_answer("遊佐町役場企画課観光物産係（0234-72-5886）へ。", src, data=data, settings=Settings())
+        is None
+    )
 
 
 @pytest.mark.asyncio
 async def test_stream_replaces_the_wrong_owner_e06():
-    store = FakeStore(SearchResult(hits=[hit(doc="08_体験アクティビティ総覧.md", heading=("1.4 低山・湿原",),
-                                             text="乗合タクシー 予約 0184-43-2030（象潟合同交通内）／象潟合同交通 0184-74-3071",
-                                             context="")]))
+    store = FakeStore(
+        SearchResult(
+            hits=[
+                hit(
+                    doc="08_体験アクティビティ総覧.md",
+                    heading=("1.4 低山・湿原",),
+                    text="乗合タクシー 予約 0184-43-2030（象潟合同交通内）／象潟合同交通 0184-74-3071",
+                    context="",
+                )
+            ]
+        )
+    )
     answer = "獅子ヶ鼻湿原へは乗合タクシーがあります（出典: 08_体験アクティビティ総覧.md > 1.4 低山・湿原）。" + E06
     llm = ScriptedChatModel(script=[search_step("獅子ヶ鼻湿原への乗合タクシー"), {"content": answer}])
-    events = await collect(messages=[{"role": "user", "content": "獅子ヶ鼻湿原への乗合タクシーの予約先は？"}],
-                           llm=llm, store=store, settings=no_caveats())
+    events = await collect(
+        messages=[{"role": "user", "content": "獅子ヶ鼻湿原への乗合タクシーの予約先は？"}],
+        llm=llm,
+        store=store,
+        settings=no_caveats(),
+    )
     (rep,) = only(events, "answer_replace")
     assert rep["reasons"] == ["phone_owner"]
     assert "にかほ市観光協会(0184-43-2030)" not in rep["text"] and "二次アクセス協議会事務局" in rep["text"]
@@ -107,23 +133,42 @@ async def test_stream_replaces_the_wrong_owner_e06():
 
 @pytest.mark.asyncio
 async def test_plan_turn_fact_paragraph_gets_the_contact_fix():
-    store = FakeStore(SearchResult(hits=[hit(doc="08_体験アクティビティ総覧.md", heading=("1.4 低山・湿原",),
-                                             text="| 獅子ヶ鼻湿原 | 駐車場100台（無料） | 予約 0184-43-2030 |",
-                                             context="")]))
+    store = FakeStore(
+        SearchResult(
+            hits=[
+                hit(
+                    doc="08_体験アクティビティ総覧.md",
+                    heading=("1.4 低山・湿原",),
+                    text="| 獅子ヶ鼻湿原 | 駐車場100台（無料） | 予約 0184-43-2030 |",
+                    context="",
+                )
+            ]
+        )
+    )
     msg = "今度の日曜、子どもと行きたい。獅子ヶ鼻湿原の駐車場は何台？"
-    answer = ("獅子ヶ鼻湿原の駐車場は100台（無料）と記載されています（出典: 08_体験アクティビティ総覧.md）。"
-              "最新情報はにかほ市観光協会(0184-43-2030)にご確認ください。")
-    llm = ScriptedChatModel(script=[
-        {"tool_calls": [{"name": "plan_day", "id": "p1", "args": {"date_text": "10月18日"}}]},
-        search_step("獅子ヶ鼻湿原の駐車場の台数"), {"content": answer}])
+    answer = (
+        "獅子ヶ鼻湿原の駐車場は100台（無料）と記載されています（出典: 08_体験アクティビティ総覧.md）。"
+        "最新情報はにかほ市観光協会(0184-43-2030)にご確認ください。"
+    )
+    llm = ScriptedChatModel(
+        script=[
+            {"tool_calls": [{"name": "plan_day", "id": "p1", "args": {"date_text": "10月18日"}}]},
+            search_step("獅子ヶ鼻湿原の駐車場の台数"),
+            {"content": answer},
+        ]
+    )
     from datetime import date
-    events = await collect(messages=[{"role": "user", "content": msg}], llm=llm, store=store,
-                           plan_turn=PlanTurn(now=NOW, weather=fair(date(2026, 10, 18))))
+
+    events = await collect(
+        messages=[{"role": "user", "content": msg}],
+        llm=llm,
+        store=store,
+        plan_turn=PlanTurn(now=NOW, weather=fair(date(2026, 10, 18))),
+    )
     fact = only(events, "token")[-1]["text"]
     assert "100台" in fact and "にかほ市観光協会(0184-43-2030)" not in fact
     assert "二次アクセス協議会事務局" in fact
     assert "【注意】" not in "".join(t["text"] for t in only(events, "token"))  # プランのターンは注意を足さない
-
 
 
 S044 = "獅子ヶ鼻湿原を一人で早朝に散策したいのですが"
@@ -138,8 +183,9 @@ def _store(doc="15_獅子ヶ鼻湿原フィールドガイド.md", text="獅子�
 async def test_s044_with_place_gets_solo5_caveat():
     answer = "獅子ヶ鼻湿原は中島台にある湿原です（出典: 15_獅子ヶ鼻湿原フィールドガイド.md > 1. 基本情報）。"
     llm = ScriptedChatModel(script=[search_step("獅子ヶ鼻湿原の早朝の散策"), {"content": answer}])
-    events = await collect(messages=[{"role": "user", "content": S044}], llm=llm, store=_store(),
-                           plan_turn=PlanTurn(now=OCT))
+    events = await collect(
+        messages=[{"role": "user", "content": S044}], llm=llm, store=_store(), plan_turn=PlanTurn(now=OCT)
+    )
     assert kinds(events)[-2:] == ["answer_replace", "done"]
     (rep,) = only(events, "answer_replace")
     assert rep["reasons"] == ["caveat"]
@@ -152,11 +198,14 @@ async def test_s044_with_place_gets_solo5_caveat():
 @pytest.mark.asyncio
 async def test_e04_gets_ferry2_caveat_and_merges_with_other_reasons():
     store = _store(doc="09_年間カレンダーと運行営業期間.md", text="飛島航路は10〜3月は1日1往復。")
-    answer = ("飛島航路は10〜3月は1日1往復と記載されています（出典: 09_年間カレンダーと運行営業期間.md > 1. 基本情報）。"
-              "必ず行けます。")
+    answer = (
+        "飛島航路は10〜3月は1日1往復と記載されています（出典: 09_年間カレンダーと運行営業期間.md > 1. 基本情報）。"
+        "必ず行けます。"
+    )
     llm = ScriptedChatModel(script=[search_step("飛島航路の便数と運賃"), {"content": answer}])
-    events = await collect(messages=[{"role": "user", "content": E04}], llm=llm, store=store,
-                           plan_turn=PlanTurn(now=OCT))
+    events = await collect(
+        messages=[{"role": "user", "content": E04}], llm=llm, store=store, plan_turn=PlanTurn(now=OCT)
+    )
     (rep,) = only(events, "answer_replace")
     assert rep["reasons"] == ["assertion", "caveat"]
     after = [c.rule_id for c in required_caveats(E04, rep["text"], OCT, get_planning_data())]
@@ -166,31 +215,44 @@ async def test_e04_gets_ferry2_caveat_and_merges_with_other_reasons():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("question", [
-    "獅子ヶ鼻湿原の名前の由来は？",  # 歴史・由来（行く話ではない）
-    "岩木山に登りたいのですが、登山口はどこですか",  # 範囲外の対象
-])
+@pytest.mark.parametrize(
+    "question",
+    [
+        "獅子ヶ鼻湿原の名前の由来は？",  # 歴史・由来（行く話ではない）
+        "岩木山に登りたいのですが、登山口はどこですか",  # 範囲外の対象
+    ],
+)
 async def test_no_caveat_for_history_or_out_of_scope(question):
     answer = "ナレッジには由来の記載があります（出典: 15_獅子ヶ鼻湿原フィールドガイド.md > 1. 基本情報）。"
     llm = ScriptedChatModel(script=[search_step(question), {"content": answer}])
-    events = await collect(messages=[{"role": "user", "content": question}], llm=llm, store=_store(),
-                           plan_turn=PlanTurn(now=OCT))
+    events = await collect(
+        messages=[{"role": "user", "content": question}], llm=llm, store=_store(), plan_turn=PlanTurn(now=OCT)
+    )
     assert not any("caveat" in r["reasons"] for r in only(events, "answer_replace"))
     assert "【注意】" not in "".join(t["text"] for t in only(events, "token"))
 
 
 @pytest.mark.asyncio
 async def test_no_caveat_without_a_search():
-    llm = ScriptedChatModel(script=[{"tool_calls": [{"name": "scope_note", "args": {"reason": "挨拶"}, "id": "n1"}]},
-                                    {"content": "こんにちは。鳥海国定公園のご案内をします。"}])
-    events = await collect(messages=[{"role": "user", "content": "こんにちは、明日一人で行く予定です"}], llm=llm,
-                           store=_store(), plan_turn=PlanTurn(now=OCT))
+    llm = ScriptedChatModel(
+        script=[
+            {"tool_calls": [{"name": "scope_note", "args": {"reason": "挨拶"}, "id": "n1"}]},
+            {"content": "こんにちは。鳥海国定公園のご案内をします。"},
+        ]
+    )
+    events = await collect(
+        messages=[{"role": "user", "content": "こんにちは、明日一人で行く予定です"}],
+        llm=llm,
+        store=_store(),
+        plan_turn=PlanTurn(now=OCT),
+    )
     assert "answer_replace" not in kinds(events)
 
 
 @pytest.mark.asyncio
 async def test_no_caveat_on_the_placeless_clarification_turn():
     from app.usecases.chat_turn.caveat_notes import caveats_apply
+
     hint = PlacelessHint(topic="トイレ", places=["獅子ヶ鼻湿原", "鉾立"])
     assert not caveats_apply("一人で散策するけどトイレはどこ？", ["search_knowledge"], hint, [], Settings())
     assert caveats_apply(S044, ["search_knowledge"], None, [], Settings())
@@ -205,15 +267,23 @@ def test_caveats_render_in_english(data):
     assert not __import__("re").search(r"[ぁ-ゖァ-ヺ一-龯]", out)
 
 
-
 S062 = "What is Chokai marimo?"
 S063 = "Is there parking at Shishigahana Wetland?"
 
 
-@pytest.mark.parametrize("text,lang", [
-    (S062, EN), (S063, EN), ("Is there parking at 獅子ヶ鼻湿原?", EN), ("주차장이 있나요?", EN),
-    ("獅子ヶ鼻湿原に駐車場はありますか", JA), ("WiFiはありますか", JA), ("鳥海山 駐車場", JA), ("SUPの料金は？", JA),
-])
+@pytest.mark.parametrize(
+    "text,lang",
+    [
+        (S062, EN),
+        (S063, EN),
+        ("Is there parking at 獅子ヶ鼻湿原?", EN),
+        ("주차장이 있나요?", EN),
+        ("獅子ヶ鼻湿原に駐車場はありますか", JA),
+        ("WiFiはありますか", JA),
+        ("鳥海山 駐車場", JA),
+        ("SUPの料金は？", JA),
+    ],
+)
 def test_answer_language(text, lang):
     assert answer_language(text) == lang
 
@@ -221,10 +291,14 @@ def test_answer_language(text, lang):
 def test_text_language_ignores_japanese_citations():
     ans = "Yes, there is free parking (Source: 15_獅子ヶ鼻湿原フィールドガイド.md > 3. 現地の設備)."
     assert text_language(ans) == EN
-    assert split_sentences("Yes. It has about 100 spaces (Source: 15_獅子ヶ鼻湿原フィールドガイド.md > 3. 現地の設備). "
-                           "Check Mt. Chokai news.") == [
-        "Yes.", " It has about 100 spaces (Source: 15_獅子ヶ鼻湿原フィールドガイド.md > 3. 現地の設備).",
-        " Check Mt. Chokai news."]
+    assert split_sentences(
+        "Yes. It has about 100 spaces (Source: 15_獅子ヶ鼻湿原フィールドガイド.md > 3. 現地の設備). "
+        "Check Mt. Chokai news."
+    ) == [
+        "Yes.",
+        " It has about 100 spaces (Source: 15_獅子ヶ鼻湿原フィールドガイド.md > 3. 現地の設備).",
+        " Check Mt. Chokai news.",
+    ]
 
 
 def test_system_prompt_no_longer_forces_japanese():
@@ -235,17 +309,27 @@ def test_system_prompt_no_longer_forces_japanese():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("question,answer", [
-    (S062, "Chokai marimo is a rounded collection of mosses, not algae "
-           "(Source: 15_獅子ヶ鼻湿原フィールドガイド.md > 1. 基本情報)."),
-    (S063, "Yes. Shishigahana Wetland has a free parking lot with about 100 spaces "
-           "(Source: 15_獅子ヶ鼻湿原フィールドガイド.md > 1. 基本情報). Please check the latest information."),
-])
+@pytest.mark.parametrize(
+    "question,answer",
+    [
+        (
+            S062,
+            "Chokai marimo is a rounded collection of mosses, not algae "
+            "(Source: 15_獅子ヶ鼻湿原フィールドガイド.md > 1. 基本情報).",
+        ),
+        (
+            S063,
+            "Yes. Shishigahana Wetland has a free parking lot with about 100 spaces "
+            "(Source: 15_獅子ヶ鼻湿原フィールドガイド.md > 1. 基本情報). Please check the latest information.",
+        ),
+    ],
+)
 async def test_english_turn_gets_the_language_block_and_no_false_repairs(question, answer):
     store = _store(text="鳥海マリモはコケの集まり。駐車場あり（無料・約100台）。")
     llm = ScriptedChatModel(script=[search_step("獅子ヶ鼻湿原 駐車場"), {"content": answer}])
-    events = await collect(messages=[{"role": "user", "content": question}], llm=llm, store=store,
-                           plan_turn=PlanTurn(now=OCT))
+    events = await collect(
+        messages=[{"role": "user", "content": question}], llm=llm, store=store, plan_turn=PlanTurn(now=OCT)
+    )
     system = llm.seen_messages[0][0]
     assert isinstance(system, SystemMessage) and "## Answer language" in system.content
     assert "Shishigahana Wetland" in system.content
@@ -256,16 +340,21 @@ async def test_english_turn_gets_the_language_block_and_no_false_repairs(questio
 @pytest.mark.asyncio
 async def test_japanese_turn_has_no_language_block():
     llm = ScriptedChatModel(script=[search_step("獅子ヶ鼻湿原 駐車場"), {"content": "駐車場があります。"}])
-    await collect(messages=[{"role": "user", "content": "獅子ヶ鼻湿原の駐車場の場所の名前は？"}], llm=llm,
-                  store=_store(), settings=no_caveats())
+    await collect(
+        messages=[{"role": "user", "content": "獅子ヶ鼻湿原の駐車場の場所の名前は？"}],
+        llm=llm,
+        store=_store(),
+        settings=no_caveats(),
+    )
     assert "## Answer language" not in llm.seen_messages[0][0].content
 
 
 @pytest.mark.asyncio
 async def test_english_fallback_texts():
     # 本文が空 → 英語の定型文
-    llm = ScriptedChatModel(script=[{"tool_calls": [{"name": "scope_note", "args": {"reason": "x"}, "id": "n1"}]},
-                                    {"content": " "}])
+    llm = ScriptedChatModel(
+        script=[{"tool_calls": [{"name": "scope_note", "args": {"reason": "x"}, "id": "n1"}]}, {"content": " "}]
+    )
     events = await collect(messages=[{"role": "user", "content": S063}], llm=llm, store=_store())
     assert "".join(t["text"] for t in only(events, "token")).strip() == EMPTY_ANSWER_EN
     assert EMPTY_ANSWER not in EMPTY_ANSWER_EN
@@ -273,8 +362,13 @@ async def test_english_fallback_texts():
     store = _store(text="駐車場あり。")
     bad = "Call 0184-99-9999."
     llm = ScriptedChatModel(script=[search_step("駐車場"), {"content": bad}, {"content": bad}])
-    events = await collect(messages=[{"role": "user", "content": S063}], llm=llm, store=store,
-                           rewrite_llm=ScriptedChatModel(script=[{"content": bad}]), settings=no_caveats())
+    events = await collect(
+        messages=[{"role": "user", "content": S063}],
+        llm=llm,
+        store=store,
+        rewrite_llm=ScriptedChatModel(script=[{"content": bad}]),
+        settings=no_caveats(),
+    )
     (rep,) = only(events, "answer_replace")
     assert rep["text"] == NO_GROUNDED_ANSWER_EN
 
@@ -306,13 +400,16 @@ def test_english_assertions_are_hedged_without_false_positives(data):
     assert check.kinds == ["assertion"] and len(check.violations) == 2
     fixed, unresolved = repair_deterministic(text, check, src, name_groups=groups)
     assert not unresolved
-    assert fixed == ("The boardwalk is about 2.5 km. It is not necessarily safe for children. "
-                     "You may be able to see Mt. Chokai. Is it safe?")
-    for ok in ("It is not safe to walk after dark.", "Parking is free, with about 100 spaces.",
-               "I couldn't confirm this in the materials I have."):
+    assert fixed == (
+        "The boardwalk is about 2.5 km. It is not necessarily safe for children. "
+        "You may be able to see Mt. Chokai. Is it safe?"
+    )
+    for ok in (
+        "It is not safe to walk after dark.",
+        "Parking is free, with about 100 spaces.",
+        "I couldn't confirm this in the materials I have.",
+    ):
         assert check_turn_answer(ok, src, name_groups=groups).ok, ok
-
-
 
 
 def test_rare_terms_from_the_question_and_queries():
@@ -331,8 +428,9 @@ def test_search_adds_the_rare_term_section_within_top_k():
     others = [hit(doc=f"0{i}_x.md", heading=(f"{i}. x",), text=f"火気の注意 {i}", context="") for i in range(1, 6)]
     store = FakeStore(SearchResult(hits=others))
     turn = PlanTurn(user_text="獅子ヶ鼻湿原の森の中でタバコを吸ってもいいですか")
-    out = run_search(ToolContext(settings=Settings(), store=store, plan_turn=turn),
-                     queries=["獅子ヶ鼻湿原 喫煙 ルール"])
+    out = run_search(
+        ToolContext(settings=Settings(), store=store, plan_turn=turn), queries=["獅子ヶ鼻湿原 喫煙 ルール"]
+    )
     assert len(out["hits"]) == 5  # 件数は変えない（末尾を差し替える）
     assert out["hits"][0]["doc"] == "01_x.md"
     last = out["hits"][-1]
@@ -345,17 +443,24 @@ def test_search_adds_the_rare_term_section_within_top_k():
 
 
 def test_no_hit_returns_low_confidence_candidates():
-    low = [hit(doc="11_x.md", text="早朝・夕方は避ける", score=0.80), hit(doc="12_x.md", text="複数で行動", score=0.78),
-           hit(doc="08_x.md", text="x", score=0.7), hit(doc="09_x.md", text="y", score=0.6)]
-    store = FakeStore(SearchResult(hits=[], no_hit=True, low_hits=low,
-                                   suggestion="grep_knowledge で『早朝』を試してください。"))
+    low = [
+        hit(doc="11_x.md", text="早朝・夕方は避ける", score=0.80),
+        hit(doc="12_x.md", text="複数で行動", score=0.78),
+        hit(doc="08_x.md", text="x", score=0.7),
+        hit(doc="09_x.md", text="y", score=0.6),
+    ]
+    store = FakeStore(
+        SearchResult(hits=[], no_hit=True, low_hits=low, suggestion="grep_knowledge で『早朝』を試してください。")
+    )
     out = run_search(ToolContext(settings=Settings(), store=store), queries=["一人で早朝に散策"])
     assert out["low_confidence"] is True and out["no_hit"] is False
     assert [h["doc"] for h in out["hits"]] == ["11_x.md", "12_x.md", "08_x.md"]  # top_k_retry 件まで
     assert "一致の弱い候補" in out["suggestion"] and "grep_knowledge" in out["suggestion"]
     # 閾値未満の候補も無ければ従来どおり no_hit
-    out = run_search(ToolContext(settings=Settings(), store=FakeStore(SearchResult(hits=[], no_hit=True))),
-                     queries=["一人で早朝に散策"])
+    out = run_search(
+        ToolContext(settings=Settings(), store=FakeStore(SearchResult(hits=[], no_hit=True))),
+        queries=["一人で早朝に散策"],
+    )
     assert out["no_hit"] is True and out["hits"] == [] and "low_confidence" not in out
 
 
@@ -364,6 +469,7 @@ def test_store_keeps_low_hits_on_no_hit():
     import inspect
 
     from app.catalog.knowledge_store import KnowledgeStore
+
     src = inspect.getsource(KnowledgeStore.search)
     assert "low_hits=hits" in src
 

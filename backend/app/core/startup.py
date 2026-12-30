@@ -10,6 +10,7 @@ KnowledgeStore・activity_store と crud の Repos（と db.get_repos）を impo
 
 FastAPI の lifespan は app/main.py にある（core 層は fastapi を知らない）。
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -33,9 +34,9 @@ logger = logging.getLogger(__name__)
 _store: KnowledgeStore | None = None
 
 
-def init_knowledge_store(settings: Settings | None = None,
-                         force_rebuild: bool = False,
-                         warmup: bool = True) -> KnowledgeStore:
+def init_knowledge_store(
+    settings: Settings | None = None, force_rebuild: bool = False, warmup: bool = True
+) -> KnowledgeStore:
     """チャンク分割とインデックス（密＋疎）を用意する。2回目以降は同じインスタンスを返す。
 
     キャッシュ（CACHE_DIR）があればロード、無ければ構築して保存する。
@@ -46,14 +47,19 @@ def init_knowledge_store(settings: Settings | None = None,
     if _store is None:
         t0 = time.time()
         _store = KnowledgeStore(settings)
-        logger.info("チャンク構築: %d chunks / %d sections (%.2fs)",
-                    len(_store.chunks), len(_store.sections), time.time() - t0)
+        logger.info(
+            "チャンク構築: %d chunks / %d sections (%.2fs)", len(_store.chunks), len(_store.sections), time.time() - t0
+        )
     t0 = time.time()
     _store.ensure_index(force_rebuild=force_rebuild)
     if warmup:
         _store.warmup()
-    logger.info("インデックス準備完了 (%.2fs, device=%s, rerank=%s)",
-                time.time() - t0, settings.embed_device, settings.rerank_enabled)
+    logger.info(
+        "インデックス準備完了 (%.2fs, device=%s, rerank=%s)",
+        time.time() - t0,
+        settings.embed_device,
+        settings.rerank_enabled,
+    )
     return _store
 
 
@@ -78,8 +84,12 @@ def reset_knowledge_store() -> None:
 def init_planning_data(settings: Settings | None = None) -> PlanningData:
     """計画エンジンのデータを読み込み・検査する（DataIntegrityError なら起動を止める）。"""
     data = get_planning_data(settings)
-    logger.info("計画データ: 体験 %d件（場所の無い体験 %d件は候補外）・規則 %d件",
-                len(data.activities), len(data.skipped), len(data.rules))
+    logger.info(
+        "計画データ: 体験 %d件（場所の無い体験 %d件は候補外）・規則 %d件",
+        len(data.activities),
+        len(data.skipped),
+        len(data.rules),
+    )
     log_data_freshness(data)  # 切れた・60日以内に切れるデータを警告（/health の data と同じ判定）
     return data
 

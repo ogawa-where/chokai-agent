@@ -1,4 +1,5 @@
 """OpenAPI の宣言（operationId・summary・タグ・応答モデル）と、応答モデルを足したルートの JSON の形を固定する。"""
+
 from __future__ import annotations
 
 import re
@@ -32,7 +33,9 @@ def test_every_operation_has_a_readable_unique_id_a_summary_and_a_tag():
 
 
 def test_alias_route_is_hidden_from_the_docs():
-    assert "/saved-plans/{saved_id}" not in create_app().openapi()["paths"]  # ルート自体は残る（test_error_openapi.py が応答を見る）
+    assert (
+        "/saved-plans/{saved_id}" not in create_app().openapi()["paths"]
+    )  # ルート自体は残る（test_error_openapi.py が応答を見る）
 
 
 def test_json_routes_declare_a_response_model():
@@ -60,11 +63,20 @@ def env(monkeypatch):
 
 def test_admin_times_keep_their_offset_form(env):
     import asyncio
+
     client, repos = env
     _, token = asyncio.run(accounts.register(repos, "boss", "ja", datetime.now(UTC), "pw"))
     client.cookies.set("session", token)
     user = client.get("/admin/users").json()["users"][0]
-    assert list(user) == ["id", "login_id", "display_name", "role", "created_at", "last_active_at", "conversation_count"]
+    assert list(user) == [
+        "id",
+        "login_id",
+        "display_name",
+        "role",
+        "created_at",
+        "last_active_at",
+        "conversation_count",
+    ]
     assert user["created_at"].endswith("+00:00")  # 「Z」でなく isoformat のまま
 
 

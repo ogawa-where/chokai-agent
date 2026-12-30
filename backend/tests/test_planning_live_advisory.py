@@ -2,6 +2,7 @@
 （降水 60%）」という予報が分かれた平日に、10 時出発・水辺の関心だと、
 エンジンは山形側（遊佐・酒田）の候補を雨の日扱いで落とし、「鳥海山麓の湧水めぐり」1 枠で日中を埋める。
 両県とも晴れなら 3 枠以上になる。枠の数は曜日・天気・出発時刻で変わる。"""
+
 from __future__ import annotations
 
 from datetime import date, datetime
@@ -21,10 +22,19 @@ def _split_forecast(day: date) -> WeatherContext:
     """秋田（050000）はくもり 20%、山形（060000）は朝から夕方雨 60%。"""
     akita = _fc(day, "201", "くもり昼過ぎまで時々晴れ所により夜雨", 20, 21.0)["050000"]
     yamagata = _fc(day, "203", "くもり朝から夕方雨", 60, 21.0)["060000"]
-    w = [WarningItem(municipality=m, kind=k, level="advisory", name=f"{k}注意報")
-         for m in MUNICIPALITIES for k in ("雷", "強風", "波浪")]
-    return WeatherContext(forecasts={"050000": akita, "060000": yamagata}, warnings=w,
-                          fetched_at=NOW, forecast_ok=True, warnings_ok=True, volcano_ok=True)
+    w = [
+        WarningItem(municipality=m, kind=k, level="advisory", name=f"{k}注意報")
+        for m in MUNICIPALITIES
+        for k in ("雷", "強風", "波浪")
+    ]
+    return WeatherContext(
+        forecasts={"050000": akita, "060000": yamagata},
+        warnings=w,
+        fetched_at=NOW,
+        forecast_ok=True,
+        warnings_ok=True,
+        volcano_ok=True,
+    )
 
 
 def _state():
@@ -39,7 +49,10 @@ def test_split_forecast_makes_the_spring_tour_fill_the_day():
     assert [(s.slot, s.activity_id) for s in p.slots if s.activity_id] == [("morning", "ACT-0907")]
     from app.usecases.planning.core.dates import parse_hm
     from app.usecases.planning.core.gates import required_minutes
-    assert parse_hm(p.slots[0].end)-parse_hm(p.slots[0].start)==required_minutes(get_planning_data().activities['ACT-0907'])
+
+    assert parse_hm(p.slots[0].end) - parse_hm(p.slots[0].start) == required_minutes(
+        get_planning_data().activities["ACT-0907"]
+    )
     assert any(s.lunch and s.lunch.packed for s in p.slots)
 
 
@@ -50,5 +63,6 @@ def test_fair_on_both_sides_the_same_day_has_three_or_more_slots():
 
     from app.usecases.planning.core.plan_context import PlanContext
     from app.usecases.planning.core.verify import verify_plan
-    ctx=PlanContext.build(get_planning_data(),p.plan_state,NOW,fair(DAY,now=NOW))
-    assert not verify_plan(_Plan(p,ctx),ctx)
+
+    ctx = PlanContext.build(get_planning_data(), p.plan_state, NOW, fair(DAY, now=NOW))
+    assert not verify_plan(_Plan(p, ctx), ctx)

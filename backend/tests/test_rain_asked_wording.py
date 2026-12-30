@@ -1,4 +1,5 @@
 """予報が無いまま利用者が雨の日を指定したとき、「雨の予報」と言わない。"""
+
 from datetime import date
 
 import pytest
@@ -34,7 +35,11 @@ def test_a_real_rain_forecast_is_still_called_a_forecast():
 
 def test_checked_weather_words_follow_the_basis():
     from app.usecases.thought import _checked_weather_words
+
     p = _plan(unknown(DAY))
-    assert _checked_weather_words(p) == ('ご希望の雨の日', 'a rainy day, as you asked')
-    assert _checked_weather_words(_plan(rain(DAY))) == ('雨の予報', 'rain')
-    assert _checked_weather_words(plan(state(DAY, party_size=2, has_car=True), NOW, fair(DAY))) == ('晴れの予報', 'fair weather')
+    assert _checked_weather_words(p) == ("ご希望の雨の日", "a rainy day, as you asked")
+    assert _checked_weather_words(_plan(rain(DAY))) == ("雨の予報", "rain")
+    assert _checked_weather_words(plan(state(DAY, party_size=2, has_car=True), NOW, fair(DAY))) == (
+        "晴れの予報",
+        "fair weather",
+    )

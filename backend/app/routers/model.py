@@ -1,4 +1,5 @@
 """ログイン中の利用者向けの、読み取り専用のモデル情報（入力欄に出す）。"""
+
 from fastapi import APIRouter
 
 from app.core.settings import get_settings
@@ -10,7 +11,9 @@ from app.usecases import llm_profile
 router = APIRouter(tags=["model"], responses=errors(401, 503))
 
 
-@router.get("/model", response_model=PublicModelState, operation_id="get_public_model", summary="入力欄に出すモデルの状態を取る")
+@router.get(
+    "/model", response_model=PublicModelState, operation_id="get_public_model", summary="入力欄に出すモデルの状態を取る"
+)
 async def model(user: CurrentUser) -> dict:
     settings = get_settings()
     return {

@@ -10,6 +10,7 @@
   - かな・漢字があっても、ほかの文字がその2倍以上ある（"Is there parking at 獅子ヶ鼻湿原?"）→ 日本語でない
   - それ以外（「WiFiはありますか」「鳥海山 駐車場」）→ 日本語
 """
+
 from __future__ import annotations
 
 import re
@@ -96,6 +97,8 @@ def language_block(settings=None) -> str:
         "If something is not in the knowledge, say so in the user's language."
     )
     if names:
-        out += f"\nEnglish place names ({source}): {names}. For other places, use the romanized name " \
-               "with the Japanese name in parentheses once."
+        out += (
+            f"\nEnglish place names ({source}): {names}. For other places, use the romanized name "
+            "with the Japanese name in parentheses once."
+        )
     return out

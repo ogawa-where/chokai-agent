@@ -5,6 +5,7 @@
 数・月・時刻の一致は機械で検査済み（backend の起動時の検査 app.catalog.activity_store.text_en_errors と make validate）。
 この表は、意味・言い回し・固有名詞の英語表記を人が確かめるためのもの。
 """
+
 from __future__ import annotations
 
 import json
@@ -40,7 +41,11 @@ def main() -> None:
     ]
     for r in rules:
         t, e = r["text"], r.get("text_en") or {}
-        lines.append("| " + " | ".join([r["id"]] + [_cell(x) for k in ("what", "do", "why") for x in (t[k], e.get(k, ""))]) + " |")
+        lines.append(
+            "| "
+            + " | ".join([r["id"]] + [_cell(x) for k in ("what", "do", "why") for x in (t[k], e.get(k, ""))])
+            + " |"
+        )
     lines += ["", f"## 確認先（{len(links)}件）", "", "| id | label (ja) | label (en) |", "| --- | --- | --- |"]
     for link in links:
         lines.append(f"| {link['id']} | {_cell(link['label'])} | {_cell(link.get('label_en', ''))} |")

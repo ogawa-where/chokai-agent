@@ -1,4 +1,5 @@
 """英語の問いに添える安全上の注意（usecases/caveats.py の *_EN・規則の英訳 text_en・PRESENT_EN・英語の地名）。出さない場合も日本語版と同じ"""
+
 from __future__ import annotations
 
 import re
@@ -24,16 +25,23 @@ JAN = datetime(2027, 1, 15, 10, 0, tzinfo=JST)
 JUL = datetime(2026, 7, 20, 10, 0, tzinfo=JST)
 
 # 英語の文（gate_rules.json の text_en の what＋do）
-EN_LEADS = {rid: get_planning_data().rules[rid].text_en["what"] + " " + get_planning_data().rules[rid].text_en["do"]
-            for rid, _ in CATALOG if get_planning_data().rules[rid].text_en}
+EN_LEADS = {
+    rid: get_planning_data().rules[rid].text_en["what"] + " " + get_planning_data().rules[rid].text_en["do"]
+    for rid, _ in CATALOG
+    if get_planning_data().rules[rid].text_en
+}
 
 S044 = "I'd like to walk around Shishigahana Wetland alone early in the morning."
-E02 = ("I want to go to Kuwanokidai Wetland. When does the shuttle bus run and how do I book it? "
-       "How long does the walk take, and how much is a guide?")
+E02 = (
+    "I want to go to Kuwanokidai Wetland. When does the shuttle bus run and how do I book it? "
+    "How long does the walk take, and how much is a guide?"
+)
 D06 = "Can my kids paddle a canoe at Takeshimagata Canoe Park? How much is the rental?"
 E04 = "I want to do a day trip to Tobishima. How many ferries are there per day and what is the fare?"
-E06 = ("I want to visit the Agariko-daiō at Shishigahana Wetland. Are there rules about entry times? "
-       "Can I get there by public transport?")
+E06 = (
+    "I want to visit the Agariko-daiō at Shishigahana Wetland. Are there rules about entry times? "
+    "Can I get there by public transport?"
+)
 
 
 @pytest.fixture(scope="module")
@@ -49,23 +57,24 @@ def site_names(question: str, data) -> list[str]:
     return [s.name for s in subject_sites(question, data)]
 
 
-
-
-@pytest.mark.parametrize("q,site", [
-    ("Is Shishigahana Wetland open?", "獅子ヶ鼻湿原"),
-    ("How do I get to Nakajimadai?", "獅子ヶ鼻湿原"),
-    ("Where is the Agariko-daio?", "獅子ヶ鼻湿原"),
-    ("What is Chokai marimo?", "獅子ヶ鼻湿原"),  # 英語の地名の表
-    ("Mototaki Falls", "元滝伏流水"),
-    ("Shinzan", "新山"),
-    ("Hokodate parking", "鉾立"),
-    ("ferry to Tobishima", "飛島"),
-    ("Haraigawa trailhead", "祓川"),
-    ("Takinokoya hut", "滝の小屋"),
-    ("driving the Chokai Blue Line", "鳥海ブルーライン"),
-    ("Kuwanokidai Wetland", "桑ノ木台湿原"),
-    ("Maruike-sama pond", "丸池様"),
-])
+@pytest.mark.parametrize(
+    "q,site",
+    [
+        ("Is Shishigahana Wetland open?", "獅子ヶ鼻湿原"),
+        ("How do I get to Nakajimadai?", "獅子ヶ鼻湿原"),
+        ("Where is the Agariko-daio?", "獅子ヶ鼻湿原"),
+        ("What is Chokai marimo?", "獅子ヶ鼻湿原"),  # 英語の地名の表
+        ("Mototaki Falls", "元滝伏流水"),
+        ("Shinzan", "新山"),
+        ("Hokodate parking", "鉾立"),
+        ("ferry to Tobishima", "飛島"),
+        ("Haraigawa trailhead", "祓川"),
+        ("Takinokoya hut", "滝の小屋"),
+        ("driving the Chokai Blue Line", "鳥海ブルーライン"),
+        ("Kuwanokidai Wetland", "桑ノ木台湿原"),
+        ("Maruike-sama pond", "丸池様"),
+    ],
+)
 def test_english_place_names(q, site, data):
     assert any(site in n for n in site_names(q, data)), (q, site_names(q, data))
 
@@ -84,10 +93,9 @@ def test_english_place_words_from_section12_and_aliases():
 def test_ambiguous_names_stay_unresolved_like_japanese(data):
     # 日本語でも1か所に決まらない語（象潟・遊佐・鳥海山）は英語でも場所を決めない
     for q in ("Kisakata", "Yuza town", "Mt. Chokai"):
-        assert site_names(q, data) == site_names({"Kisakata": "象潟", "Yuza town": "遊佐",
-                                                  "Mt. Chokai": "鳥海山"}[q], data)
-
-
+        assert site_names(q, data) == site_names(
+            {"Kisakata": "象潟", "Yuza town": "遊佐", "Mt. Chokai": "鳥海山"}[q], data
+        )
 
 
 def test_s044_solo_early_morning_shishigahana(data):
@@ -123,16 +131,17 @@ def test_solo_climb(data):
     assert ids("I want to climb Mt. Chokai alone and reach the summit at Shinzan.", data)[0] == "GATE-SOLO-1"
 
 
-
-
-@pytest.mark.parametrize("q", [
-    "What is the history of Shishigahana Wetland?",
-    "Why is it called Agariko-daiō?",
-    "What does the name Tobishima mean?",
-    "What is Chokai marimo?",
-    "How much is the guide fee per person?",
-    "What are the opening hours of Takeshimagata Canoe Park?",
-])
+@pytest.mark.parametrize(
+    "q",
+    [
+        "What is the history of Shishigahana Wetland?",
+        "Why is it called Agariko-daiō?",
+        "What does the name Tobishima mean?",
+        "What is Chokai marimo?",
+        "How much is the guide fee per person?",
+        "What are the opening hours of Takeshimagata Canoe Park?",
+    ],
+)
 def test_factual_questions_get_none(q, data):
     assert ids(q, data) == []
 
@@ -144,8 +153,15 @@ def test_history_with_plan_to_go_still_gets_caveat():
 
 def test_already_present_in_english_answer(data):
     assert ids(D06, data, answer="Children in 3rd grade or younger must be accompanied by a parent.") == []
-    assert ids(E04, data, answer="In winter there is one sailing a day, so you only get about 3 hours on the island. "
-                                 "Sailings may be cancelled due to weather.") == []
+    assert (
+        ids(
+            E04,
+            data,
+            answer="In winter there is one sailing a day, so you only get about 3 hours on the island. "
+            "Sailings may be cancelled due to weather.",
+        )
+        == []
+    )
     assert ids(E04, data, answer="We recommend staying overnight on the island.") == ["GATE-FERRY-1"]
     ans = "There is no cell reception in the mountains. Check Kumadas and carry a bear bell."
     assert ids(E02, data, answer=ans) == []
@@ -165,9 +181,20 @@ def test_winter_no_bear(data):
         assert not [r for r in ids(q, data, now=JAN) if r.startswith("GATE-BEAR")], q
 
 
-
-_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September",
-           "October", "November", "December"]
+_MONTHS = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+]
 
 
 def test_every_emittable_rule_has_an_english_lead(data):
@@ -206,7 +233,6 @@ def test_render_english(data):
     assert render_caveats(required_caveats(E06, "", OCT, data)).startswith("【注意】")
 
 
-
 S061 = "Can I bring my dog to Shishigahana Wetland?"
 
 
@@ -218,20 +244,26 @@ def test_r2_bring_and_get_to_are_doing_words(data):
     assert is_doing_question("What is the access to Shishigahana Wetland from Kisakata Station?")
 
 
-@pytest.mark.parametrize("q", [
-    "Can I visit Shishigahana Wetland in December?",
-    "Can I go to Shishigahana Wetland in winter?",
-])
+@pytest.mark.parametrize(
+    "q",
+    [
+        "Can I visit Shishigahana Wetland in December?",
+        "Can I go to Shishigahana Wetland in winter?",
+    ],
+)
 def test_r2_month_from_the_english_question(q, data):
     got = required_caveats(q, "", OCT, data)
     assert not [c for c in got if c.rule_id.startswith("GATE-BEAR") or c.note]
 
 
-@pytest.mark.parametrize("q", [
-    "What is the phone number of the Shishigahana management office? I want to call them.",
-    "How much does a guide cost and what is the capacity?",
-    "Why are there migratory birds on Tobishima?",
-])
+@pytest.mark.parametrize(
+    "q",
+    [
+        "What is the phone number of the Shishigahana management office? I want to call them.",
+        "How much does a guide cost and what is the capacity?",
+        "Why are there migratory birds on Tobishima?",
+    ],
+)
 def test_r2_english_admin_and_non_doing_questions(q, data):
     assert ids(q, data) == []
 

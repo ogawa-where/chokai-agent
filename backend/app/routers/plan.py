@@ -5,6 +5,7 @@
 応答は JSON、Accept: text/event-stream なら待機通知と結果を SSE で返す。
 プラン・変化の1行・会話に残す1行は利用者の言語（users.lang）。
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -31,29 +32,44 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["plan"], responses=errors(401, 503))
 
 
-@router.post("/plan", response_model=PlanResponse, responses=errors(400, 404, 409, 422, plain_422=True),
-             operation_id="update_plan", summary="プランを組み直す（Accept が text/event-stream なら SSE）")
-async def post_plan(payload: PlanRequest, background_tasks: BackgroundTasks, user: CurrentUser,
-                    request: Request) -> PlanResponse | StreamingResponse:
+@router.post(
+    "/plan",
+    response_model=PlanResponse,
+    responses=errors(400, 404, 409, 422, plain_422=True),
+    operation_id="update_plan",
+    summary="プランを組み直す（Accept が text/event-stream なら SSE）",
+)
+async def post_plan(
+    payload: PlanRequest, background_tasks: BackgroundTasks, user: CurrentUser, request: Request
+) -> PlanResponse | StreamingResponse:
     if "text/event-stream" in request.headers.get("accept", ""):
-        return StreamingResponse(_plan_stream(payload, background_tasks, user), media_type="text/event-stream", headers=SSE_HEADERS)
+        return StreamingResponse(
+            _plan_stream(payload, background_tasks, user), media_type="text/event-stream", headers=SSE_HEADERS
+        )
     lease = None
+
     async def admit() -> None:
         nonlocal lease
         if lease is None:
             lease = await configured_limiter(get_settings()).acquire(user.id)
+
     token = plan_admission.set(admit)
     try:
-        return await _post_plan(payload, background_tasks, user)  # 生成枠に入れなければ ChatBusy・ChatCapacity（routers/_errors.py が 409・503 にする）
+        return await _post_plan(
+            payload, background_tasks, user
+        )  # 生成枠に入れなければ ChatBusy・ChatCapacity（routers/_errors.py が 409・503 にする）
     finally:
         plan_admission.reset(token)
         if lease is not None:
             lease.release()
 
 
-async def _plan_stream(payload: PlanRequest, background_tasks: BackgroundTasks, user: accounts.UserRow) -> AsyncIterator[str]:
+async def _plan_stream(
+    payload: PlanRequest, background_tasks: BackgroundTasks, user: accounts.UserRow
+) -> AsyncIterator[str]:
     events = asyncio.Queue()
     lease = None
+
     async def admit() -> None:
         nonlocal lease
         if lease is not None:
@@ -64,6 +80,7 @@ async def _plan_stream(payload: PlanRequest, background_tasks: BackgroundTasks, 
                 events.put_nowait({"event": "queue", "data": {"position": position}})
         # /chat は待たされたときだけ「待ち終わり」を流すが、/plan は待たずに入れたときも 1 件流す（SSE の外から見える挙動を変えない）
         events.put_nowait({"event": "queue", "data": {"position": None}})
+
     async def run() -> None:
         token = plan_admission.set(admit)
         try:
@@ -81,6 +98,7 @@ async def _plan_stream(payload: PlanRequest, background_tasks: BackgroundTasks, 
             if lease is not None:
                 lease.release()
             events.put_nowait(None)
+
     task = asyncio.create_task(run())
     try:
         while (event := await events.get()) is not None:
@@ -96,8 +114,16 @@ async def _post_plan(payload: PlanRequest, background_tasks: BackgroundTasks, us
     try:
         with pick_llm_endpoint(get_settings(), payload.conversation_id):
             result = await plan_action.apply_plan_action(
-                get_repos(), user, payload.conversation_id, payload.action, utcnow(), get_settings(),
-                lang=user.lang, answer=payload.answer, here=payload.here)
+                get_repos(),
+                user,
+                payload.conversation_id,
+                payload.action,
+                utcnow(),
+                get_settings(),
+                lang=user.lang,
+                answer=payload.answer,
+                here=payload.here,
+            )
     except ActionError as e:
         # 複数条件の意味的な不正は400。既存操作の422は維持。
         status = 400 if payload.action is not None and payload.action.kind == "set_conditions" else 422
@@ -105,6 +131,15 @@ async def _post_plan(payload: PlanRequest, background_tasks: BackgroundTasks, us
     plan, snap = result.payload, result.snapshot  # PlanActionResult の __iter__ は型が付かないので、項目で受ける
     conversation_id = snap.conversation_id
     background_tasks.add_task(conversation_titles.retitle, get_repos(), user, conversation_id, get_settings())
-    return PlanResponse(plan=plan, snapshot_id=snap.id, conversation_id=conversation_id,
-                        request_message=result.request_message, question_message=result.question_message, reply_message=result.reply_message, reply_highlights=result.reply_highlights, trace=result.trace,
-                        thought=result.thought, elapsed_ms=result.elapsed_ms)
+    return PlanResponse(
+        plan=plan,
+        snapshot_id=snap.id,
+        conversation_id=conversation_id,
+        request_message=result.request_message,
+        question_message=result.question_message,
+        reply_message=result.reply_message,
+        reply_highlights=result.reply_highlights,
+        trace=result.trace,
+        thought=result.thought,
+        elapsed_ms=result.elapsed_ms,
+    )

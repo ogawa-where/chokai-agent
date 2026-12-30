@@ -1,4 +1,5 @@
 """grep_knowledge。モデルロード不要"""
+
 from __future__ import annotations
 
 import pytest

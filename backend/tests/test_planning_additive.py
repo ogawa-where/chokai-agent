@@ -4,6 +4,7 @@
 件数より先に「好みの種類がいくつ入っているか」（assemble.pref_coverage）で比べる。
 どの地域でも両方は入らない日（10/17 の既定の条件など）は、件数の比べ方に戻る（入れ替わることがある）。
 """
+
 from __future__ import annotations
 
 from datetime import date as Date

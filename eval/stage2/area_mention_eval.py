@@ -1,7 +1,8 @@
 """area_mention（発話の地名 → 地域）の正解率。
 
-    backend/.venv/bin/python eval/stage2/area_mention_eval.py [--out results/area_mention_<name>.json]
+backend/.venv/bin/python eval/stage2/area_mention_eval.py [--out results/area_mention_<name>.json]
 """
+
 from __future__ import annotations
 
 import json
@@ -18,6 +19,7 @@ from app.usecases.planning.read.area_mentions import area_mention
 
 if os.environ.get("AREA_MENTION_MODULE"):  # 比較用: 別のファイルの area_mention（例: 変更前の plan_day.py）
     import importlib.util
+
     _spec = importlib.util.spec_from_file_location("_am", os.environ["AREA_MENTION_MODULE"])
     _m = importlib.util.module_from_spec(_spec)
     sys.modules["_am"] = _m
@@ -46,7 +48,8 @@ def run() -> dict:
             fn += 1
     n = len(rows)
     return {
-        "n": n, "accuracy": round((n - len(errs)) / n, 3),
+        "n": n,
+        "accuracy": round((n - len(errs)) / n, 3),
         "precision_decided": round(tp / (tp + fp), 3) if tp + fp else None,
         "recall_decided": round(tp / (tp + fn), 3) if tp + fn else None,
         "wrong_area": sum(1 for e in errs if e["got"] is not None),  # 誤った地域に決めた（いちばん悪い誤り）

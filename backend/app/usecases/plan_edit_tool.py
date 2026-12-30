@@ -1,4 +1,5 @@
 """表示中のプランの操作を計画エンジンへ渡す。"""
+
 from __future__ import annotations
 
 import importlib
@@ -22,7 +23,7 @@ class EditPlanArgs(BaseModel):
 
 
 def engine():
-    return importlib.import_module('app.usecases.planning.run.plan_edit')
+    return importlib.import_module("app.usecases.planning.run.plan_edit")
 
 
 async def shown_plan_block(turn, settings):
@@ -30,21 +31,30 @@ async def shown_plan_block(turn, settings):
     from datetime import datetime
 
     from app.catalog.activity_store import get_planning_data
+
     now = (turn.now or datetime.now(JST)).astimezone(JST)
     if turn.weather is None:
         turn.weather = await fetch_weather_context(settings=settings)
-    value = engine().plan_context_block(turn.plan_payload, turn.plan_payload.plan_state, get_planning_data(settings),
-        now=now, weather=turn.weather, lang=turn.lang)
+    value = engine().plan_context_block(
+        turn.plan_payload,
+        turn.plan_payload.plan_state,
+        get_planning_data(settings),
+        now=now,
+        weather=turn.weather,
+        lang=turn.lang,
+    )
     return await value if inspect.isawaitable(value) else value
 
 
 def answered_candidate_ops(turn):
     """聞き返し（key=wish）の候補名だけを答えた発話は、その候補を入れる操作にする（LLM が別の操作を書いても、それを使わない）。"""
     from app.usecases.planning.read.edit_parse import edit_answer
+
     shown = turn.latest or turn.plan_payload
     q = shown.question if shown else None
-    spec = edit_answer(shown, turn.user_text) if q and q.key == 'wish' else None
+    spec = edit_answer(shown, turn.user_text) if q and q.key == "wish" else None
     from app.usecases.planning.read.edit_request import from_spec
+
     return [from_spec(spec)] if spec else []
 
 
@@ -54,36 +64,56 @@ def supported_ops(parsed, read_ops, turn):
     if read_ops:
         return parsed
     from app.usecases.edit_request import edit_requested
+
     if edit_requested(turn):
         return parsed
-    return [op for op in parsed if op.op not in ('remove', 'replace', 'keep_only')]
+    return [op for op in parsed if op.op not in ("remove", "replace", "keep_only")]
 
 
 async def execute_edit(ops):
     from app.usecases.prompts.plan import INSTRUCTION_OK
     from app.usecases.tools import _plain, current_context, ensure_plan_turn
+
     ctx = current_context()
     turn = ensure_plan_turn(ctx)
     started = time.monotonic()
     edit_ops = engine()
     try:
-        parsed = EditPlanArgs.model_validate({'ops': _plain(ops)}).ops
+        parsed = EditPlanArgs.model_validate({"ops": _plain(ops)}).ops
         parsed = [edit_ops.PlanEditOp.model_validate(_plain(op)) for op in parsed]
     except (ValidationError, TypeError, ValueError):
         parsed = []
     from app.usecases.planning.core.turn_args import PlanDayArgs
     from app.usecases.planning.run.plan_readers import normal_plan_readers
     from app.usecases.planning.run.run_plan_day import run_plan_day
+
     if normal_plan_readers(turn):
         payload = await run_plan_day(PlanDayArgs(), turn, ctx.settings)
-        request = {'source': 'llm', 'ops': [op.model_dump(mode='json', by_alias=True, exclude_none=True) for op in parsed], 'delegated': 'plan_day'}
-        summary = {'status': payload.status, 'applied': [], 'not_applied': []}
-        payload.__pydantic_private__ = dict(payload.__pydantic_private__ or {}, _edit_tool_log={'request': request, 'result': summary})
-        logger.info('edit_plan delegated=plan_day ops=%s status=%s', json.dumps(request, ensure_ascii=False), payload.status)
+        request = {
+            "source": "llm",
+            "ops": [op.model_dump(mode="json", by_alias=True, exclude_none=True) for op in parsed],
+            "delegated": "plan_day",
+        }
+        summary = {"status": payload.status, "applied": [], "not_applied": []}
+        payload.__pydantic_private__ = dict(
+            payload.__pydantic_private__ or {}, _edit_tool_log={"request": request, "result": summary}
+        )
+        logger.info(
+            "edit_plan delegated=plan_day ops=%s status=%s", json.dumps(request, ensure_ascii=False), payload.status
+        )
         from app.usecases.planning.write.plan_summary import question_summary, summarize_payload
+
         if turn.plan_payload:
             payload.other_proposals = turn.plan_payload.other_proposals
-        text = question_summary(turn.plan_payload or payload, lang=turn.lang, user_text=turn.user_text) if turn.question else summarize_payload(payload, lang=turn.lang, previous=next((p for p in reversed(turn.payloads) if p is not payload), turn.plan_payload))
+        text = (
+            question_summary(turn.plan_payload or payload, lang=turn.lang, user_text=turn.user_text)
+            if turn.question
+            else summarize_payload(
+                payload,
+                lang=turn.lang,
+                previous=next((p for p in reversed(turn.payloads) if p is not payload), turn.plan_payload),
+            )
+        )
         turn.summaries.append(text)
         return text
     answered = answered_candidate_ops(turn)
@@ -95,24 +125,39 @@ async def execute_edit(ops):
     # 結果の表示も SSE・snapshot も plan_day と同じ PlanTurn を使う。
     if turn.latest is not payload:
         turn.payloads.append(payload)
-    summary = record_edit(payload, effective_ops, source='text' if read_ops or not parsed else 'llm', started=started)
-    payload.__pydantic_private__['_edit_tool_log']['request']['llm_ops'] = [op.model_dump(mode='json', by_alias=True, exclude_none=True) for op in parsed]
-    text = json.dumps({**summary, 'instruction': INSTRUCTION_OK}, ensure_ascii=False)
+    summary = record_edit(payload, effective_ops, source="text" if read_ops or not parsed else "llm", started=started)
+    payload.__pydantic_private__["_edit_tool_log"]["request"]["llm_ops"] = [
+        op.model_dump(mode="json", by_alias=True, exclude_none=True) for op in parsed
+    ]
+    text = json.dumps({**summary, "instruction": INSTRUCTION_OK}, ensure_ascii=False)
     turn.summaries.append(text)
     return text
 
 
 def record_edit(payload, ops, *, source, started):
     from app.usecases.tools import _plain
-    summary = {k: _plain(payload.edit_result[k]) for k in ('status', 'applied', 'not_applied')}
-    request = {'source': source, 'ops': [op.model_dump(mode='json', by_alias=True, exclude_none=True)
-        if isinstance(op, BaseModel) else _plain(op) for op in ops]}
-    payload.__pydantic_private__ = dict(payload.__pydantic_private__ or {}, _edit_tool_log={'request': request, 'result': summary})
-    logger.info('edit_plan ops=%s status=%s ms=%d', json.dumps(request, ensure_ascii=False), summary['status'], int((time.monotonic()-started)*1000))
+
+    summary = {k: _plain(payload.edit_result[k]) for k in ("status", "applied", "not_applied")}
+    request = {
+        "source": source,
+        "ops": [
+            op.model_dump(mode="json", by_alias=True, exclude_none=True) if isinstance(op, BaseModel) else _plain(op)
+            for op in ops
+        ],
+    }
+    payload.__pydantic_private__ = dict(
+        payload.__pydantic_private__ or {}, _edit_tool_log={"request": request, "result": summary}
+    )
+    logger.info(
+        "edit_plan ops=%s status=%s ms=%d",
+        json.dumps(request, ensure_ascii=False),
+        summary["status"],
+        int((time.monotonic() - started) * 1000),
+    )
     return summary
 
 
-@tool('edit_plan', args_schema=EditPlanArgs)
+@tool("edit_plan", args_schema=EditPlanArgs)
 async def edit_plan(ops: list[PlanEditOp]) -> str:
     """1依頼1操作。対象は表示番号。
     減らして→fewer; Remove spa→remove(target="3");
@@ -132,10 +177,12 @@ class _ValidatedEditTool(StructuredTool):
         try:
             return super()._parse_input(tool_input, tool_call_id)
         except (ValidationError, TypeError, ValueError):
-            return {'ops': []}
+            return {"ops": []}
 
 
 edit_plan = _ValidatedEditTool.from_function(
-    coroutine=edit_plan.coroutine, name=edit_plan.name,
-    description=edit_plan.description, args_schema=EditPlanArgs,
+    coroutine=edit_plan.coroutine,
+    name=edit_plan.name,
+    description=edit_plan.description,
+    args_schema=EditPlanArgs,
 )

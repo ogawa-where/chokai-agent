@@ -14,6 +14,7 @@
 使い方: make validate   または   backend/.venv/bin/python tools/validate_data.py [--today YYYY-MM-DD]
 （jsonschema は backend の dev 依存。終了コード: 0=OK、1=エラーあり）
 """
+
 from __future__ import annotations
 
 import argparse
@@ -37,6 +38,7 @@ MASTERS = {  # ファイル: (スキーマ, 配列キー)
 ACTIVITIES = ("activities_seed.json", "activity_schema.json", "activities")
 sys.path.insert(0, str(ROOT.parent / "backend"))  # 英訳の検査は backend と同じ関数を使う（二重に持たない）
 from app.catalog.activity_store import interest_tag_errors, text_en_errors  # noqa: E402
+
 EXPIRY_WARN_DAYS = 60
 TOHOKU_LAT = (37.5, 41.5)
 TOHOKU_LON = (138.5, 142.5)
@@ -78,8 +80,11 @@ def check_activities(today: str, errors: list[str], warnings: list[str]) -> int:
                 errors.append(f"{name} {aid}: site_ids の {s_id} が site_geo.json に無い")
         limit = (dt.date.fromisoformat(today) + dt.timedelta(days=EXPIRY_WARN_DAYS)).isoformat()
         windows = a.get("open_windows") or []
-        ends = [] if any(w.get("year") is None for w in windows) else \
-            [w["end"] for w in windows if len(str(w.get("end") or "")) == 10]
+        ends = (
+            []
+            if any(w.get("year") is None for w in windows)
+            else [w["end"] for w in windows if len(str(w.get("end") or "")) == 10]
+        )
         for label, date in (("valid_until", a.get("valid_until")), ("年の期間の終わり", max(ends) if ends else None)):
             if date and date < today:
                 warnings.append(f"{name} {aid}: {label} {date} を過ぎている（再取得が必要）")
@@ -150,8 +155,15 @@ def check_origins(errors: list[str]) -> int:
 def known_source_ids() -> set[str]:
     ids: set[str] = set()
     for p in ROOT.glob("[0-9][0-9]_*.md"):
-        ids |= set(re.findall(r"S\d+|N\d\d-\d{2,3}", "".join(re.findall(r"^\s*[-*] ［([^］]+)］", p.read_text(encoding="utf-8"), re.M))))
-    ids |= set(re.findall(r"^\|\s*(S\d+)\s*\|", (ROOT / "14_文献サーベイと出典台帳.md").read_text(encoding="utf-8"), re.M))
+        ids |= set(
+            re.findall(
+                r"S\d+|N\d\d-\d{2,3}",
+                "".join(re.findall(r"^\s*[-*] ［([^］]+)］", p.read_text(encoding="utf-8"), re.M)),
+            )
+        )
+    ids |= set(
+        re.findall(r"^\|\s*(S\d+)\s*\|", (ROOT / "14_文献サーベイと出典台帳.md").read_text(encoding="utf-8"), re.M)
+    )
     return ids
 
 
@@ -223,7 +235,10 @@ def main() -> int:
         print("WARN ", w)
     for e in errors:
         print("ERROR", e)
-    counts = ", ".join(f"{k.split('.')[0]}={len(v)}" for k, v in docs.items()) + f", activities={n_acts}, route_origins={n_origins}"
+    counts = (
+        ", ".join(f"{k.split('.')[0]}={len(v)}" for k, v in docs.items())
+        + f", activities={n_acts}, route_origins={n_origins}"
+    )
     print(f"{'NG' if errors else 'OK'}  {counts}  （警告 {len(warnings)}）")
     return 1 if errors else 0
 

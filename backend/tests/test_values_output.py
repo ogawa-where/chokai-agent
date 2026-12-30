@@ -1,4 +1,5 @@
 """explicit values explain; feasibility remains authoritative."""
+
 import re
 from dataclasses import replace
 from datetime import date
@@ -26,7 +27,16 @@ def context(values=(), data=D):
 
 
 def result(*ids):
-    items = [Item(start=i * 2, span=1, act=D.activities[aid], begin=540+i*240, end=540+i*240+(D.activities[aid].dmax or 60)) for i, aid in enumerate(ids)]
+    items = [
+        Item(
+            start=i * 2,
+            span=1,
+            act=D.activities[aid],
+            begin=540 + i * 240,
+            end=540 + i * 240 + (D.activities[aid].dmax or 60),
+        )
+        for i, aid in enumerate(ids)
+    ]
     return AssembleResult(Assembled("kisakata", "fair", items, 0, 0), {}, False, [], {}, False)
 
 
@@ -52,19 +62,30 @@ def test_narrative_uses_time_order_and_data_phrases(lang):
     got = render.theme(res, context(["view"]), lang)
     row = D.narratives["NAR-0001"]
     first, last = (row["phrases"][aid][lang] for aid in ("ACT-0203", "ACT-0106"))
-    expected = (f'{row["title"][lang]}：{first}から、{last}へ' if lang == "ja" else
-                f'{row["title"][lang]}: from {first} to {last}')
+    expected = (
+        f"{row['title'][lang]}：{first}から、{last}へ"
+        if lang == "ja"
+        else f"{row['title'][lang]}: from {first} to {last}"
+    )
     assert got == Theme(kind="narrative", id="NAR-0001", text=expected)
     if lang == "en":
         assert not JA.search(got.text)
 
 
 # 体験価値タグ v2: ACT-0106 は rest 0 になったので、view と rest の両方を持つ ACT-0213（法体の滝・園地）で見る
-@pytest.mark.parametrize("aid,values,ja,en", [
-    ("ACT-0106", ["view"], "景色を大事にした1日", "A day built around the scenery"),
-    ("ACT-0213", ["view", "rest"], "景色と、のんびりを大事にした1日", "A day built around the scenery and taking it easy"),
-    ("ACT-0106", ["view", "local"], "景色を大事にした1日", "A day built around the scenery"),
-])
+@pytest.mark.parametrize(
+    "aid,values,ja,en",
+    [
+        ("ACT-0106", ["view"], "景色を大事にした1日", "A day built around the scenery"),
+        (
+            "ACT-0213",
+            ["view", "rest"],
+            "景色と、のんびりを大事にした1日",
+            "A day built around the scenery and taking it easy",
+        ),
+        ("ACT-0106", ["view", "local"], "景色を大事にした1日", "A day built around the scenery"),
+    ],
+)
 def test_values_theme_only_claims_carried_values(aid, values, ja, en):
     for lang, expected in [("ja", ja), ("en", en)]:
         got = render.theme(result(aid), context(values), lang)
@@ -88,6 +109,7 @@ def test_value_reason_central_only_and_pinned_priority(value, lang):
     got = render.reason_for(it, ctx, "fair", lang=lang)
     assert got.code == "value" and got.codes[0] == "value"
     from app.usecases.i18n import t
+
     assert got.clauses[0] == t("reason.value", lang, wish=t(f"value.wish.{value}", lang))
     assert got.fits[0].key == f"value:{value}"
     assert got.fits[0].label == D.value_labels[value][f"short_{lang}"]
@@ -122,8 +144,12 @@ def test_first_reply_prepends_theme_and_replans_keep_existing_text(lang, weather
     assert p.theme
     bare = p.model_copy(update={"theme": None})
     punctuation = "。" if lang == "ja" else "."
-    assert plan_answer_text(p, data=D, lang=lang) == p.theme.text + punctuation + (" " if lang == "en" else "") + plan_answer_text(bare, data=D, lang=lang)
-    assert plan_answer_text(p, data=D, lang=lang, first_ok=False) == plan_answer_text(bare, data=D, lang=lang, first_ok=False)
+    assert plan_answer_text(p, data=D, lang=lang) == p.theme.text + punctuation + (
+        " " if lang == "en" else ""
+    ) + plan_answer_text(bare, data=D, lang=lang)
+    assert plan_answer_text(p, data=D, lang=lang, first_ok=False) == plan_answer_text(
+        bare, data=D, lang=lang, first_ok=False
+    )
 
 
 @pytest.mark.parametrize("weather", [fair, rain])
@@ -133,8 +159,11 @@ def test_pillar_one_unchanged_for_same_slots(weather):
     base = plan(st, NOW, weather(DAY))
     # 選んだ価値は順位（value_cover）に効く。base のプランがすでに中心の体験を持つ価値を選べば、組は同じ
     data = get_planning_data()
-    covered = [v for v in ("view", "rest", "learn", "local", "unique", "move")
-               if any(data.value_tags.get(s.activity_id, {}).get(v) == 2 for s in base.slots if s.activity_id)]
+    covered = [
+        v
+        for v in ("view", "rest", "learn", "local", "unique", "move")
+        if any(data.value_tags.get(s.activity_id, {}).get(v) == 2 for s in base.slots if s.activity_id)
+    ]
     st.chosen_values = covered[:2]  # No observations: same scoring and slots.
     got = plan(st, NOW, weather(DAY))
     assert [s.activity_id for s in got.slots] == [s.activity_id for s in base.slots]
@@ -147,18 +176,23 @@ def test_pillar_one_unchanged_for_same_slots(weather):
         assert got.day_checks
 
 
-@pytest.mark.parametrize("day,cond", [
-    (date(2027, 1, 15), {}),
-    (date(2027, 5, 15), {}),
-    (date(2027, 5, 15), {"start_time": 15 * 60}),
-])
+@pytest.mark.parametrize(
+    "day,cond",
+    [
+        (date(2027, 1, 15), {}),
+        (date(2027, 5, 15), {}),
+        (date(2027, 5, 15), {"start_time": 15 * 60}),
+    ],
+)
 def test_best_value_match_never_overrides_gates(day, cond):
     from app.usecases.planning.core.assemble import assemble
+
     st = state(day, effort="hard", has_car=True, **cond)
     st.chosen_values = ["move", "unique"]
     st.values = {v: Interest(mean=2, n=2, status="confirmed") for v in st.chosen_values}
     ctx = PlanContext.build(D, st, NOW, fair(day))
     from app.usecases.planning.core.verify import verify_plan
+
     res = assemble(ctx, dict(st.pinned), list(st.excluded_areas), verify_plan)
     blocked = {aid for aid, ev in res.evals.items() if ev.block}
     assert blocked
@@ -177,8 +211,7 @@ def test_all_english_activity_output_is_clean():
 def test_theme_ties_prefer_coverage_then_matching_members_then_id():
     res = result("ACT-0106", "ACT-0203")
     phrases = D.narratives["NAR-0001"]["phrases"]
-    acts = {aid: replace(a, narrative_ids=("NAR-a", "NAR-b", "NAR-c"))
-            for aid, a in D.activities.items()}
+    acts = {aid: replace(a, narrative_ids=("NAR-a", "NAR-b", "NAR-c")) for aid, a in D.activities.items()}
     for it in res.plan.items:
         it.act = acts[it.act.id]
     rows = {
@@ -201,13 +234,17 @@ def test_theme_ties_prefer_coverage_then_matching_members_then_id():
     assert render.theme(res, context(["view"], data)).id == "NAR-b"
 
 
-@pytest.mark.parametrize("aid,day,rule", [
-    ("ACT-0605", date(2026, 11, 10), "GATE-ROAD-1"),
-    ("ACT-0203", date(2027, 1, 15), "PLAN-SEASON"),
-    ("ACT-0101", date(2027, 8, 20), "GATE-DAY-3"),
-])
+@pytest.mark.parametrize(
+    "aid,day,rule",
+    [
+        ("ACT-0605", date(2026, 11, 10), "GATE-ROAD-1"),
+        ("ACT-0203", date(2027, 1, 15), "PLAN-SEASON"),
+        ("ACT-0101", date(2027, 8, 20), "GATE-DAY-3"),
+    ],
+)
 def test_specific_gate_blocks_even_unique_best_value_match(aid, day, rule):
     from app.usecases.planning.core.gates import evaluate
+
     tags = {key: {"move": 2 if key == aid else 0} for key in D.activities}
     data = replace(D, value_tags=tags)
     st = state(day, effort="hard", has_car=True)
@@ -224,6 +261,7 @@ def test_sunset_gate_rejects_best_match_at_late_placement():
     from app.usecases.planning.core.assemble import assemble
     from app.usecases.planning.core.gates import time_check
     from app.usecases.planning.core.verify import verify_plan
+
     ctx = context(["move"])
     act = D.activities["ACT-0211"]
     assert act.difficulty >= 2
@@ -245,13 +283,21 @@ def test_pinned_chosen_card_also_names_the_value(lang):
     it = Item(start=0, span=1, act=D.activities["ACT-1002"], pinned=True)
     r = render.reason_for(it, context(["rest"]), "fair", lang=lang)
     assert r.code == "pinned" and len(r.clauses) == 2
-    assert r.clauses[1] == ("「のんびりしたい」というご希望に合わせて選びました" if lang == "ja" else "Chosen for your wish to slow down and catch your breath")
+    assert r.clauses[1] == (
+        "「のんびりしたい」というご希望に合わせて選びました"
+        if lang == "ja"
+        else "Chosen for your wish to slow down and catch your breath"
+    )
     assert len(render.reason_for(it, context(), "fair", lang=lang).clauses) == 1
 
 
-@pytest.mark.parametrize("lang,chosen,pinned", [("ja", "あなたが選んだ体験です", "固定した予定です"), ("en", "You chose this", "Pinned by you")])
+@pytest.mark.parametrize(
+    "lang,chosen,pinned",
+    [("ja", "あなたが選んだ体験です", "固定した予定です"), ("en", "You chose this", "Pinned by you")],
+)
 def test_card_choice_is_not_described_as_a_pin(lang, chosen, pinned):
     import dataclasses
+
     aid = next(aid for aid, tags in D.value_tags.items() if tags["view"] == 2 and aid in D.activities)
     it = Item(0, 1, D.activities[aid])
     it.pinned = True

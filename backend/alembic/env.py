@@ -4,6 +4,7 @@
 app.core.settings.Settings().database_url。asyncpg のエンジンで流す。
 アプリから呼ばれたとき（configure_logging=False）は、アプリのログ設定を壊さないよう fileConfig しない。
 """
+
 from __future__ import annotations
 
 import asyncio

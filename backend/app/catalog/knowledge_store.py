@@ -6,6 +6,7 @@ C4チャンク分割 / 密＋疎インデックス / RRF融合 / 再ランク（
 
 依存規則: LLM・LangChain を知らない。参照するのは schemas と core.settings のみ。
 """
+
 from __future__ import annotations
 
 import argparse
@@ -180,8 +181,7 @@ def build_corpus(settings: Settings) -> tuple[list[Chunk], list[Section]]:
                 text = text.strip()
                 if text:
                     chunks.append(
-                        Chunk(sec.doc, sec.h2, sec.h3, text, section_idx=sec.idx,
-                              first_line=first, last_line=last)
+                        Chunk(sec.doc, sec.h2, sec.h3, text, section_idx=sec.idx, first_line=first, last_line=last)
                     )
     for i, c in enumerate(chunks):
         c.idx = i
@@ -207,14 +207,16 @@ class DenseEmbedder:
 
     def encode_queries(self, texts: list[str]) -> np.ndarray:
         return _l2_normalize(
-            self.model.encode(texts, batch_size=self.settings.embed_batch_size,
-                              prompt=self.query_prefix, show_progress_bar=False)
+            self.model.encode(
+                texts, batch_size=self.settings.embed_batch_size, prompt=self.query_prefix, show_progress_bar=False
+            )
         )
 
     def encode_docs(self, texts: list[str]) -> np.ndarray:
         return _l2_normalize(
-            self.model.encode(texts, batch_size=self.settings.embed_batch_size,
-                              prompt=self.doc_prefix, show_progress_bar=False)
+            self.model.encode(
+                texts, batch_size=self.settings.embed_batch_size, prompt=self.doc_prefix, show_progress_bar=False
+            )
         )
 
 
@@ -352,7 +354,6 @@ class KnowledgeStore:
         """密ベクトルのインデックスを構築済みか（/health の表示用）。"""
         return self._dense_docs is not None
 
-
     def _fingerprint(self) -> str:
         h = hashlib.sha256()
         for p in corpus_files(self.settings):
@@ -403,7 +404,6 @@ class KnowledgeStore:
 
             self._dense_docs, self._lex_docs = dense, lex
 
-
     @property
     def dense(self) -> DenseEmbedder:
         if self._dense is None:
@@ -435,7 +435,6 @@ class KnowledgeStore:
         self.sparse.encode_queries_sparse(["起動確認"])
         if self.settings.rerank_enabled:
             self.reranker.score("起動確認", ["起動確認"])
-
 
     def search(self, queries: list[str] | str, top_k: int | None = None) -> SearchResult:
         """密＋疎ハイブリッド検索。
@@ -472,7 +471,7 @@ class KnowledgeStore:
         if self.settings.rerank_enabled:
             pool = order[: self.settings.rerank_pool]
             rscore = self.reranker.score(queries[0], [self.chunks[i].embed_text for i in pool])
-            order = np.concatenate([pool[np.argsort(-rscore)], order[self.settings.rerank_pool:]])
+            order = np.concatenate([pool[np.argsort(-rscore)], order[self.settings.rerank_pool :]])
 
         # 上位 k 件を返す。密コサインがどれも閾値未満なら no_hit（候補は low_hits に残す）
         hits = [self._make_hit(int(i), float(dscore[i])) for i in order[:k]]
@@ -495,9 +494,7 @@ class KnowledgeStore:
         stext = section.text
         start = section.line_offset(c.first_line)
         end = section.line_offset(c.last_line) + len(section.lines[c.last_line])
-        context, truncated = center_window(
-            stext, start, end, self.settings.section_context_max_chars
-        )
+        context, truncated = center_window(stext, start, end, self.settings.section_context_max_chars)
         return SearchHit(
             doc=c.doc,
             heading_path=c.heading_path,
@@ -506,7 +503,6 @@ class KnowledgeStore:
             truncated=truncated,
             score=score,
         )
-
 
     def _build_line_index(self) -> None:
         """01〜12編の全行に「編・見出しパス・所属ブロック」を紐づける。"""
@@ -538,9 +534,7 @@ class KnowledgeStore:
         expanded = self._expand_aliases(pattern)
         if expanded is None:
             hits = self._hit_lines(pattern)
-            return GrepResult(
-                matches=self._build_matches(hits, limit), total_matches=len(hits), expanded_from=None
-            )
+            return GrepResult(matches=self._build_matches(hits, limit), total_matches=len(hits), expanded_from=None)
 
         canon_hits = self._hit_lines(expanded)
         seen = {id(e) for e in canon_hits}
@@ -612,9 +606,7 @@ class KnowledgeStore:
             block = self._blocks[e.block_id]
             pos = block.find(e.text)
             start = pos if pos >= 0 else 0
-            context, _ = center_window(
-                block, start, start + len(e.text), self.settings.grep_context_max_chars
-            )
+            context, _ = center_window(block, start, start + len(e.text), self.settings.grep_context_max_chars)
             matches.append(
                 GrepMatch(
                     doc=e.doc,

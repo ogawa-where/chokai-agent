@@ -1,4 +1,5 @@
 """routers 層（バリデーション・SSE・ヘッダ）。LLM もモデルも起動しない"""
+
 from __future__ import annotations
 
 import json
@@ -21,14 +22,24 @@ client = TestClient(create_app())
 def fake_turn(monkeypatch):
     """usecases 層を差し替え、routers 層だけを見る。"""
     events = [
-        {"event": "tool_start", "data": {"id": "r1", "tool": "search_knowledge",
-                                         "label": "鳥海の情報を探しています: 鳥海山の標高",
-                                         "queries": ["鳥海山の標高"]}},
-        {"event": "tool_end", "data": {"id": "r1", "tool": "search_knowledge", "hit_count": 5,
-                                       "no_hit": False, "elapsed_ms": 240}},
+        {
+            "event": "tool_start",
+            "data": {
+                "id": "r1",
+                "tool": "search_knowledge",
+                "label": "鳥海の情報を探しています: 鳥海山の標高",
+                "queries": ["鳥海山の標高"],
+            },
+        },
+        {
+            "event": "tool_end",
+            "data": {"id": "r1", "tool": "search_knowledge", "hit_count": 5, "no_hit": False, "elapsed_ms": 240},
+        },
         {"event": "token", "data": {"text": "新山は2,236m"}},
-        {"event": "done", "data": {"finish_reason": "stop", "citations": [], "tool_calls": 1,
-                                   "context_chars_used": 3200}},
+        {
+            "event": "done",
+            "data": {"finish_reason": "stop", "citations": [], "tool_calls": 1, "context_chars_used": 3200},
+        },
     ]
 
     async def fake_stream(messages, **kwargs) -> AsyncIterator[dict]:
@@ -56,8 +67,6 @@ def chat_client():
     assert c.post("/auth/register", json={"display_name": "はるか"}).status_code == 201
     yield c
     set_repos(None)
-
-
 
 
 def test_chat_streams_sse_with_required_headers(fake_turn, chat_client):
@@ -131,8 +140,6 @@ def test_chat_with_unknown_or_missing_cookie_never_reaches_llm(fake_turn, monkey
         set_repos(None)
 
 
-
-
 def test_old_messages_body_is_rejected(chat_client):
     """旧形 {messages, plan_state} は受け付けない（message が無い → 422）。"""
     res = chat_client.post("/chat", json={"messages": [{"role": "user", "content": "x"}]})
@@ -154,12 +161,9 @@ def test_at_the_limit_is_accepted(fake_turn, chat_client):
     assert chat_client.post("/chat", json={"message": "あ" * 2000}).status_code == 200
 
 
-
-
 def test_health_reports_index_and_llm(monkeypatch):
     async def fake_probe(base_url, model, timeout=3.0):
-        return {"reachable": True, "model": model, "served_models": [model],
-                "model_available": True}
+        return {"reachable": True, "model": model, "served_models": [model], "model_available": True}
 
     monkeypatch.setattr(health_router, "probe_vllm", fake_probe)
     monkeypatch.setattr(health_router.startup, "is_knowledge_store_ready", lambda: False)
@@ -171,8 +175,7 @@ def test_health_reports_index_and_llm(monkeypatch):
 
 def test_health_is_503_when_vllm_is_down(monkeypatch):
     async def dead_probe(base_url, model, timeout=3.0):
-        return {"reachable": False, "model": model, "served_models": [],
-                "error": "ConnectError"}
+        return {"reachable": False, "model": model, "served_models": [], "error": "ConnectError"}
 
     monkeypatch.setattr(health_router, "probe_vllm", dead_probe)
     monkeypatch.setattr(health_router.startup, "is_knowledge_store_ready", lambda: False)
@@ -217,8 +220,11 @@ def test_health_data_freshness_failure_does_not_break_health(monkeypatch):
 
 
 def test_cors_allows_the_frontend_origin():
-    res = client.options("/chat", headers={
-        "Origin": "http://localhost:5173",
-        "Access-Control-Request-Method": "POST",
-    })
+    res = client.options(
+        "/chat",
+        headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "POST",
+        },
+    )
     assert res.headers["access-control-allow-origin"] == "http://localhost:5173"

@@ -8,6 +8,7 @@ PlanState を項目単位で2か所に分けて置く。
 読み出しは最新 snapshot の state を土台に、preferences の項目を上書きする（会話Aのチップで変わった嗜好が
 会話Bにも効く）。更新の式（preferences.observe）はそのまま使い、ここは置き場所を分けるだけ。
 """
+
 from __future__ import annotations
 
 from app.schemas.plan import Dismissed, PlanState
@@ -58,6 +59,7 @@ def rebase_preferences(base: dict, mine: dict, latest: dict) -> dict:
     「差を足す」と、置き直した値や旗を壊すため。項目ごとに片方が勝つ。ただし同じ項目を両方が観測した（どちらも n が
     増えた）ときだけは、観測を足し合わせる（_add_observations）。
     """
+
     def entries(prefs: dict, key: str) -> dict:
         raw = prefs.get(key) or ([] if key in _LIST_KEYS else {})
         if key == "dismissed":

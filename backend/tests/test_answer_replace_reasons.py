@@ -1,4 +1,5 @@
 """answer_replace の理由は schema の AnswerReplaceReason の値だけ（本文が確認の案内だけのときも SSE が落ちない）"""
+
 from __future__ import annotations
 
 from typing import get_args
@@ -17,9 +18,15 @@ from tests.chat_fakes import ScriptedChatModel, only
 @pytest.mark.asyncio
 async def test_answer_of_only_a_confirmation_note_is_replaced_without_breaking_the_stream():
     model = ScriptedChatModel(script=[{"content": "詳しくは窓口でご確認ください。"}])
-    events = [e async for e in stream_chat_turn(
-        [HumanMessage(content="こんにちは")], llm=model, plan_turn=PlanTurn(lang="ja"),
-        settings=Settings(answer_check_enabled=True))]
+    events = [
+        e
+        async for e in stream_chat_turn(
+            [HumanMessage(content="こんにちは")],
+            llm=model,
+            plan_turn=PlanTurn(lang="ja"),
+            settings=Settings(answer_check_enabled=True),
+        )
+    ]
     assert events[-1]["event"] == "done"
     (replaced,) = only(events, "answer_replace")
     assert replaced["text"] == NO_GROUNDED_ANSWER

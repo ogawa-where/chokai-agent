@@ -2,6 +2,7 @@
 
 OSRM の応答は `tests/fixtures/osrm/` に固定し、`httpx.MockTransport` で返す（ネットワークを使わない）。
 """
+
 from __future__ import annotations
 
 import json
@@ -59,8 +60,8 @@ def _slot(slot, no, *, kind="activity", point=None, order=1, aid=None) -> Slot:
         slot=slot,
         no=no,
         span=1,
-        start=f"{dict(morning=9,lunch=12,afternoon=13)[slot]+order-1}:00",
-        end=f"{dict(morning=9,lunch=12,afternoon=13)[slot]+order}:00",
+        start=f"{dict(morning=9, lunch=12, afternoon=13)[slot] + order - 1}:00",
+        end=f"{dict(morning=9, lunch=12, afternoon=13)[slot] + order}:00",
         order_in_slot=order,
         kind=kind,
         activity_id=aid if aid is not None else (f"A{no}" if kind == "activity" else None),
@@ -117,7 +118,10 @@ async def test_client_timeout_and_errors_are_none():
         return httpx.Response(500, content=b"<html>oops")
 
     for h in (timeout, broken):
-        assert await osrm_client.route([MOTOTAKI, HOKODATE], settings=_settings(), transport=httpx.MockTransport(h)) is None
+        assert (
+            await osrm_client.route([MOTOTAKI, HOKODATE], settings=_settings(), transport=httpx.MockTransport(h))
+            is None
+        )
 
 
 @pytest.mark.asyncio
@@ -359,6 +363,7 @@ def _login(api, name="はるか") -> str:
     assert res.status_code == 201, res.text
     # 新規の互換フィールドにはランダムIDではなく名前の照合キーが入る。
     from app.usecases.accounts import name_key
+
     assert res.json()["login_id"] == name_key(name)
     return res.json()["login_id"]
 
@@ -399,10 +404,17 @@ def test_post_route_happy_path_uses_only_the_snapshot_points_and_records_origin(
     assert len(events) == 1
     ev = events[0]
     assert ev.conversation_id == conv_id
-    assert ev.data == {"snapshot_id": snap_id, "origin": {"lat": ORIGIN.lat, "lon": ORIGIN.lon},
-                          "origin_mode": None, "origin_ref": None,
-                          "legs": 3, "error": None, "error_code": None,
-                          "profile": "driving", "trigger": "user"}
+    assert ev.data == {
+        "snapshot_id": snap_id,
+        "origin": {"lat": ORIGIN.lat, "lon": ORIGIN.lon},
+        "origin_mode": None,
+        "origin_ref": None,
+        "legs": 3,
+        "error": None,
+        "error_code": None,
+        "profile": "driving",
+        "trigger": "user",
+    }
 
 
 def test_post_route_without_origin_records_none(api, mrepos, osrm_calls):
@@ -444,8 +456,10 @@ def test_post_route_osrm_disabled_is_200_with_the_ruled_error(api, mrepos, osrm_
     osrm_calls["box"]["settings"] = _settings(osrm_enabled=False)
     _login(api)
     conv_id, snap_id = _conv_with_snapshot(mrepos, _me(api))
-    res = api.post("/route", json={"conversation_id": conv_id, "snapshot_id": snap_id,
-                                   "origin": {"lat": ORIGIN.lat, "lon": ORIGIN.lon}})
+    res = api.post(
+        "/route",
+        json={"conversation_id": conv_id, "snapshot_id": snap_id, "origin": {"lat": ORIGIN.lat, "lon": ORIGIN.lon}},
+    )
     assert res.status_code == 200
     out = res.json()
     assert out["legs"] == [] and out["error"] == DISABLED
@@ -500,8 +514,15 @@ def _copy_origins(tmp_path):
 
 def test_origins_outside_tohoku_fail_the_data_check(tmp_path):
     dst, p, data = _copy_origins(tmp_path)
-    data["origins"].append({"id": "ORG-X", "label": "東京駅", "kind": "facility",
-                            "point": {"lat": 35.681, "lon": 139.767}, "sources": [{"org": "テスト"}]})
+    data["origins"].append(
+        {
+            "id": "ORG-X",
+            "label": "東京駅",
+            "kind": "facility",
+            "point": {"lat": 35.681, "lon": 139.767},
+            "sources": [{"org": "テスト"}],
+        }
+    )
     p.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     with pytest.raises(DataIntegrityError, match="ORG-X"):
         load_planning_data(dst)
@@ -509,8 +530,9 @@ def test_origins_outside_tohoku_fail_the_data_check(tmp_path):
 
 def test_origins_unknown_site_id_fails_the_data_check(tmp_path):
     dst, p, data = _copy_origins(tmp_path)
-    data["origins"].append({"id": "ORG-Y", "label": "どこか", "kind": "facility", "site_id": "SITE-9999",
-                            "sources": []})
+    data["origins"].append(
+        {"id": "ORG-Y", "label": "どこか", "kind": "facility", "site_id": "SITE-9999", "sources": []}
+    )
     p.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     with pytest.raises(DataIntegrityError, match="ORG-Y"):
         load_planning_data(dst)
@@ -529,11 +551,17 @@ def test_origins_empty_label_fails_the_data_check(tmp_path):
 NO_ROUTE = "このプランの道順は出せません"
 
 
-@pytest.mark.parametrize("bad", [
-    {"lat": 91, "lon": 139.9}, {"lat": -91, "lon": 139.9},
-    {"lat": 39.2, "lon": 181}, {"lat": 39.2, "lon": -181},
-    {"lat": "NaN", "lon": 139.9}, {"lat": 39.2, "lon": "Infinity"},
-])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"lat": 91, "lon": 139.9},
+        {"lat": -91, "lon": 139.9},
+        {"lat": 39.2, "lon": 181},
+        {"lat": 39.2, "lon": -181},
+        {"lat": "NaN", "lon": 139.9},
+        {"lat": 39.2, "lon": "Infinity"},
+    ],
+)
 def test_latlon_rejects_out_of_range_and_nan(bad):
     with pytest.raises(ValueError):
         LatLon.model_validate(bad)
@@ -542,8 +570,9 @@ def test_latlon_rejects_out_of_range_and_nan(bad):
 def test_post_route_out_of_range_origin_is_422(api, mrepos, osrm_calls):
     _login(api)
     conv_id, snap_id = _conv_with_snapshot(mrepos, _me(api))
-    res = api.post("/route", json={"conversation_id": conv_id, "snapshot_id": snap_id,
-                                   "origin": {"lat": 200, "lon": 139.9}})
+    res = api.post(
+        "/route", json={"conversation_id": conv_id, "snapshot_id": snap_id, "origin": {"lat": 200, "lon": 139.9}}
+    )
     assert res.status_code == 422
     assert osrm_calls["calls"] == []
 
@@ -564,8 +593,10 @@ def test_post_route_non_ok_plan_is_200_with_message(api, mrepos, osrm_calls):
     conv = _run(mrepos.create_conversation(_me(api), "テスト"))
     payload = _three_stops().model_copy(update={"status": "need_date"})
     snap = _run(mrepos.add_snapshot(conv.id, payload.model_dump(mode="json"), {}, None, "chat", None))
-    res = api.post("/route", json={"conversation_id": conv.id, "snapshot_id": snap.id,
-                                   "origin": {"lat": ORIGIN.lat, "lon": ORIGIN.lon}})
+    res = api.post(
+        "/route",
+        json={"conversation_id": conv.id, "snapshot_id": snap.id, "origin": {"lat": ORIGIN.lat, "lon": ORIGIN.lon}},
+    )
     assert res.status_code == 200
     out = res.json()
     assert out["legs"] == [] and out["error"] == NO_ROUTE
@@ -678,8 +709,13 @@ async def test_build_route_fetches_legs_concurrently_and_keeps_order():
 def test_route_request_origin_mode_and_ref():
     req = RouteRequest(conversation_id=1, snapshot_id=2)
     assert req.origin_mode is None and req.origin_ref is None
-    req = RouteRequest(conversation_id=1, snapshot_id=2, origin={"lat": 39.2, "lon": 139.9},
-                       origin_mode="station", origin_ref="ORG-0001")
+    req = RouteRequest(
+        conversation_id=1,
+        snapshot_id=2,
+        origin={"lat": 39.2, "lon": 139.9},
+        origin_mode="station",
+        origin_ref="ORG-0001",
+    )
     assert req.origin_mode == "station" and req.origin_ref == "ORG-0001"
     with pytest.raises(ValueError):
         RouteRequest(conversation_id=1, snapshot_id=2, origin_mode="gps")
@@ -699,9 +735,16 @@ def test_route_schema_imports_no_app_modules():
 def test_post_route_records_origin_mode_and_ref(api, mrepos, osrm_calls, mode, ref):
     _login(api)
     conv_id, snap_id = _conv_with_snapshot(mrepos, _me(api))
-    res = api.post("/route", json={"conversation_id": conv_id, "snapshot_id": snap_id,
-                                   "origin": {"lat": ORIGIN.lat, "lon": ORIGIN.lon},
-                                   "origin_mode": mode, "origin_ref": ref})
+    res = api.post(
+        "/route",
+        json={
+            "conversation_id": conv_id,
+            "snapshot_id": snap_id,
+            "origin": {"lat": ORIGIN.lat, "lon": ORIGIN.lon},
+            "origin_mode": mode,
+            "origin_ref": ref,
+        },
+    )
     assert res.status_code == 200, res.text
     assert res.json()["error_code"] is None
     ev = [e for e in mrepos._events if e.kind == "route"][-1]
@@ -719,8 +762,15 @@ def test_post_route_far_origin_is_200_with_code_and_recorded(api, mrepos, monkey
     monkeypatch.setattr(route_router, "get_settings", lambda: _settings())
     _login(api)
     conv_id, snap_id = _conv_with_snapshot(mrepos, _me(api))
-    res = api.post("/route", json={"conversation_id": conv_id, "snapshot_id": snap_id,
-                                   "origin": {"lat": 35.68, "lon": 139.69}, "origin_mode": "here"})
+    res = api.post(
+        "/route",
+        json={
+            "conversation_id": conv_id,
+            "snapshot_id": snap_id,
+            "origin": {"lat": 35.68, "lon": 139.69},
+            "origin_mode": "here",
+        },
+    )
     assert res.status_code == 200
     out = res.json()
     assert out["legs"] == [] and out["error"] == ORIGIN_FAR and out["error_code"] == "origin_far"
@@ -760,7 +810,8 @@ async def test_road_profiles_foot_url_and_base():
     assert await osrm_client.route([MOTOTAKI, HOKODATE], settings, profile="foot", transport=transport)
     assert str(seen[0]).startswith("http://foot:5001/route/v1/foot/")
     assert osrm_client.route_url("http://foot/", [MOTOTAKI, HOKODATE], profile="foot").startswith(
-        "http://foot/route/v1/foot/")
+        "http://foot/route/v1/foot/"
+    )
 
 
 @pytest.mark.asyncio
@@ -768,8 +819,13 @@ async def test_road_profiles_foot_url_and_base():
 @pytest.mark.parametrize("distance", [8000, 8001])
 async def test_road_profiles_warning_boundary(monkeypatch, profile, distance):
     monkeypatch.setattr(routes, "haversine_m", lambda *a: distance)
-    out = await routes.build_route(_three_stops(), None, _settings(), profile=profile,
-                                  transport=httpx.MockTransport(lambda r: httpx.Response(200, json=OK)))
+    out = await routes.build_route(
+        _three_stops(),
+        None,
+        _settings(),
+        profile=profile,
+        transport=httpx.MockTransport(lambda r: httpx.Response(200, json=OK)),
+    )
     assert len(out.legs) == 2 and all(leg.profile == profile for leg in out.legs)
     assert out.warnings == (["walk_long"] if profile == "foot" and distance > 8000 else [])
 
@@ -779,8 +835,9 @@ async def test_road_profiles_warning_boundary(monkeypatch, profile, distance):
 @pytest.mark.asyncio
 async def test_road_profiles_walk_long_only_for_drawn_legs(monkeypatch):
     monkeypatch.setattr(routes, "haversine_m", lambda *a: 9000)
-    down = await routes.build_route(_three_stops(), None, _settings(), profile="foot",
-                                    transport=httpx.MockTransport(lambda r: httpx.Response(503)))
+    down = await routes.build_route(
+        _three_stops(), None, _settings(), profile="foot", transport=httpx.MockTransport(lambda r: httpx.Response(503))
+    )
     assert down.legs == [] and down.error_code == "failed" and down.warnings == []
     calls = []
 
@@ -788,8 +845,9 @@ async def test_road_profiles_walk_long_only_for_drawn_legs(monkeypatch):
         calls.append(r)
         return httpx.Response(200, json=OK) if len(calls) == 1 else httpx.Response(503)
 
-    partial = await routes.build_route(_three_stops(), None, _settings(), profile="foot",
-                                       transport=httpx.MockTransport(half))
+    partial = await routes.build_route(
+        _three_stops(), None, _settings(), profile="foot", transport=httpx.MockTransport(half)
+    )
     assert len(partial.legs) == 1 and partial.error_code == "partial" and partial.warnings == ["walk_long"]
 
 
@@ -803,13 +861,16 @@ async def test_road_profiles_snapshot_events_and_dedup(monkeypatch):
     real = routes.build_route
 
     async def mocked(payload, origin, settings, **kwargs):
-        return await real(payload, origin, settings, **kwargs,
-                          transport=httpx.MockTransport(lambda r: httpx.Response(200, json=OK)))
+        return await real(
+            payload, origin, settings, **kwargs, transport=httpx.MockTransport(lambda r: httpx.Response(200, json=OK))
+        )
 
     monkeypatch.setattr(routes, "build_route", mocked)
+
     async def call(profile="foot", trigger="auto", origin=None, snapshot_id=snap_id, conversation_id=conv_id):
-        return await routes.route_for_snapshot(repos, user, conversation_id, snapshot_id, origin, _settings(),
-                                               profile=profile, trigger=trigger)
+        return await routes.route_for_snapshot(
+            repos, user, conversation_id, snapshot_id, origin, _settings(), profile=profile, trigger=trigger
+        )
 
     out = await call()
     assert all(leg.profile == "foot" for leg in out.legs)
@@ -835,8 +896,7 @@ def test_road_profiles_post_route(api, mrepos, monkeypatch):
 
     monkeypatch.setattr(routes, "route_for_snapshot", mocked)
     _login(api)
-    res = api.post("/route", json={"conversation_id": 1, "snapshot_id": 1,
-                                   "profile": "foot", "trigger": "auto"})
+    res = api.post("/route", json={"conversation_id": 1, "snapshot_id": 1, "profile": "foot", "trigger": "auto"})
     assert res.status_code == 200 and res.json()["warnings"] == ["walk_long"]
 
 
@@ -849,8 +909,9 @@ async def test_road_profiles_default_snapshot_and_user_then_auto(monkeypatch):
     real = routes.build_route
 
     async def mocked(payload, origin, settings, **kwargs):
-        return await real(payload, origin, settings, **kwargs,
-                          transport=httpx.MockTransport(lambda r: httpx.Response(200, json=OK)))
+        return await real(
+            payload, origin, settings, **kwargs, transport=httpx.MockTransport(lambda r: httpx.Response(200, json=OK))
+        )
 
     monkeypatch.setattr(routes, "build_route", mocked)
     args = (repos, user, conv.id, snap.id, None, _settings())
@@ -887,41 +948,45 @@ def test_post_route_records_origin_rounded_to_about_1km(api, mrepos, osrm_calls)
 
 @pytest.mark.asyncio
 async def test_lunch_route_uses_chronological_visit_numbers_from_old_payload():
-    payload = _payload([
-        _slot("afternoon", 2, point=HOKODATE),
-        _slot("lunch", 3, kind="lunch", point=MARUIKE),
-        _slot("morning", 1, point=MOTOTAKI),
-    ])
-    out = await routes.build_route(payload, ORIGIN, _settings(),
-        transport=httpx.MockTransport(lambda r: httpx.Response(200, json=OK)))
+    payload = _payload(
+        [
+            _slot("afternoon", 2, point=HOKODATE),
+            _slot("lunch", 3, kind="lunch", point=MARUIKE),
+            _slot("morning", 1, point=MOTOTAKI),
+        ]
+    )
+    out = await routes.build_route(
+        payload, ORIGIN, _settings(), transport=httpx.MockTransport(lambda r: httpx.Response(200, json=OK))
+    )
     assert [(leg.from_no, leg.to_no) for leg in out.legs] == [(0, 1), (1, 2), (2, 3)]
     assert payload.slots[1].kind == "lunch" and payload.slots[1].no == 2
 
 
 def test_plan79_places_requires_login(api, mrepos, osrm_calls):
-    assert api.get('/route/places?q=カダーレ').status_code == 401
+    assert api.get("/route/places?q=カダーレ").status_code == 401
 
 
 def test_plan79_places_api(api, mrepos, osrm_calls):
     _login(api)
-    response = api.get('/route/places', params={'q': '本荘キャンパス', 'limit': 1})
+    response = api.get("/route/places", params={"q": "本荘キャンパス", "limit": 1})
     assert response.status_code == 200
-    assert response.json()[0]['label'] == '秋田県立大学 本荘キャンパス'
-    assert response.json()[0]['id'].startswith('osm:')
-    assert api.get('/route/places?q=か').json() == []
+    assert response.json()[0]["label"] == "秋田県立大学 本荘キャンパス"
+    assert response.json()[0]["id"].startswith("osm:")
+    assert api.get("/route/places?q=か").json() == []
 
 
 def test_plan79_osm_snapshot_routes_by_coordinates(api, mrepos, osrm_calls):
     from app.catalog.activity_store import get_planning_data
     from app.usecases.planning.core.origin import stated_origin
+
     _login(api)
-    origin = stated_origin('秋田県立大学本荘キャンパスから', get_planning_data())
+    origin = stated_origin("秋田県立大学本荘キャンパスから", get_planning_data())
     payload = _three_stops()
     payload.plan_state.origin = origin
-    conv = _run(mrepos.create_conversation(_me(api), 'OSM test'))
-    snap = _run(mrepos.add_snapshot(conv.id, payload.model_dump(mode='json'), {}, None, 'chat', None))
-    response = api.post('/route', json={'conversation_id': conv.id, 'snapshot_id': snap.id})
+    conv = _run(mrepos.create_conversation(_me(api), "OSM test"))
+    snap = _run(mrepos.add_snapshot(conv.id, payload.model_dump(mode="json"), {}, None, "chat", None))
+    response = api.post("/route", json={"conversation_id": conv.id, "snapshot_id": snap.id})
     assert response.status_code == 200
-    assert response.json()['error'] is None
-    assert response.json()['origin'] == {'lat': origin.lat, 'lon': origin.lon}
-    assert osrm_calls['calls'][0][0] == (origin.lat, origin.lon)
+    assert response.json()["error"] is None
+    assert response.json()["origin"] == {"lat": origin.lat, "lon": origin.lon}
+    assert osrm_calls["calls"][0][0] == (origin.lat, origin.lon)

@@ -1,4 +1,5 @@
 """FastAPI アプリ本体。起動時にインデックスをロードし、/health・/chat・/plan・/auth・/conversations・/plans/saved を公開する。"""
+
 from __future__ import annotations
 
 import asyncio
@@ -73,15 +74,35 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=list(settings.cors_origins),
         allow_credentials=False,
-        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],  # 使うメソッドが全部入っているかは tests/test_cors.py が見る
+        allow_methods=[
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS",
+        ],  # 使うメソッドが全部入っているかは tests/test_cors.py が見る
         allow_headers=["*"],
     )
 
     install_error_handlers(app)
 
-    routers = (areas.router, knowledge.router, stt.router, model.router, admin.router, events.router, health.router,
-               chat.router, plan.router, accounts.router, conversations.router, saved_plans.router,
-               saved_plans.alias_router, route.router)
+    routers = (
+        areas.router,
+        knowledge.router,
+        stt.router,
+        model.router,
+        admin.router,
+        events.router,
+        health.router,
+        chat.router,
+        plan.router,
+        accounts.router,
+        conversations.router,
+        saved_plans.router,
+        saved_plans.alias_router,
+        route.router,
+    )
     for router in routers:  # 先に入れたルートが優先される（順序を変えない）
         app.include_router(router)
     return app

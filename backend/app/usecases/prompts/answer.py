@@ -1,9 +1,8 @@
 """回答の生成まわりでモデルに渡す指示（検索上限・書き直し・裏取り・検索なしの注記）。"""
+
 from __future__ import annotations
 
-BUDGET_TOOL_MESSAGE = (
-    "検索の上限に達したため、この呼び出しは実行されませんでした。追加の検索はできません。"
-)
+BUDGET_TOOL_MESSAGE = "検索の上限に達したため、この呼び出しは実行されませんでした。追加の検索はできません。"
 
 # 検索上限でツールを実行しなかったときの ToolMessage。日本語だけだと、英語の答えの末尾に日本語の「検索の上限に達したため…」を
 # 写してしまう（実 LLM 確認）。英語の発話のターンは英語で、内部事情なので答えに書かないことも添える
@@ -20,7 +19,7 @@ BUDGET_INSTRUCTION = (
 
 BUDGET_INSTRUCTION_EN = (
     "No more searches are possible. Answer in the user's language using only the tool results so far, "
-    "with citations (編名 > 見出し). For unconfirmed points, say \"I couldn't confirm this in the materials I have\"; "
+    'with citations (編名 > 見出し). For unconfirmed points, say "I couldn\'t confirm this in the materials I have"; '
     "do not fill gaps with guesses. Do not mention internal search limits or budgets; start with the answer."
 )
 

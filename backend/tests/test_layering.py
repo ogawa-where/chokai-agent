@@ -1,4 +1,5 @@
 """依存規則の機械的検証"""
+
 from __future__ import annotations
 
 import ast
@@ -124,7 +125,7 @@ def _planning_edges() -> dict[str, set[str]]:
             for target in targets:
                 if not target.startswith(PLANNING_PKG + "."):
                     continue
-                rel = target[len(PLANNING_PKG) + 1:]
+                rel = target[len(PLANNING_PKG) + 1 :]
                 while rel and rel not in modules:
                     rel = rel.rpartition(".")[0]
                 if rel and rel != name:
@@ -139,7 +140,8 @@ def test_planning_subpackages_point_one_way():
         for dep in deps:
             dep_layer = dep.split(".")[0]
             assert dep_layer in PLANNING_LAYERS and PLANNING_LAYERS.index(dep_layer) <= PLANNING_LAYERS.index(layer), (
-                f"{name} -> {dep}: 下の層（{layer}）が上の層（{dep_layer}）を import している")
+                f"{name} -> {dep}: 下の層（{layer}）が上の層（{dep_layer}）を import している"
+            )
 
 
 def test_planning_every_module_is_in_a_subpackage():
@@ -167,7 +169,9 @@ def test_planning_has_no_import_cycles():
 
 def test_planning_does_not_know_its_callers():
     """planning は呼ばれる側。chat_turn・plan_action・conversations・turn_prep・snapshot_store・routers を import しない。"""
-    callers = tuple(f"app.usecases.{n}" for n in ("chat_turn", "plan_action", "conversations", "turn_prep", "snapshot_store")) + ("app.routers",)
+    callers = tuple(
+        f"app.usecases.{n}" for n in ("chat_turn", "plan_action", "conversations", "turn_prep", "snapshot_store")
+    ) + ("app.routers",)
     for path in (APP / "usecases" / "planning").rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.Import):
@@ -186,6 +190,10 @@ def test_preferences_are_written_only_through_save_preferences():
     for path in (APP / "usecases").rglob("*.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
-            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "set_preferences":
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "set_preferences"
+            ):
                 callers.append(str(path.relative_to(APP)))
     assert callers == ["usecases/user_preferences.py"], callers
