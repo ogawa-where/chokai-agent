@@ -1,7 +1,7 @@
 # 公開（デプロイ）の手順書
 
 `https://mafu.cps.akita-pu.ac.jp/` で公開する手順と、公開後に更新するときの手順です。
-研究室の手順書「NginxでWebアプリを公開する」に沿い、sudo が要る操作と要らない操作を分けて書く。
+sudo が要る操作と要らない操作を分けて書く。
 
 ## 構成
 
@@ -31,7 +31,7 @@ make up                  # 8サービス。モデルは「くわしい（Qwen3.8
 make doctor
 ```
 
-### A-2. 画面を /var/www に置く（手順書 1.1）
+### A-2. 画面を /var/www に置く
 
 ```bash
 ./deploy/publish-www.sh                                   # frontend をビルド（sudo 不要）
@@ -39,7 +39,7 @@ sudo mkdir -p /var/www/chokai-agent
 sudo rm -rf /var/www/chokai-agent/dist && sudo cp -r frontend/dist /var/www/chokai-agent/dist
 ```
 
-### A-3. nginx を入れて設定を置く（手順書 1.2・2）
+### A-3. nginx を入れて設定を置く
 
 ```bash
 sudo apt install -y nginx
