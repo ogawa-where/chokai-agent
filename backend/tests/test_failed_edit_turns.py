@@ -375,8 +375,8 @@ def test_japanese_strings_never_use_en_dash(module):
 
 
 def test_consent_extension_updates_condition_end():
-    from test_plan52_task15 import LATER, MORE, edit
-    from test_plan52_task15 import live as _live
+    from test_dead_end_edits import LATER, MORE, edit
+    from test_dead_end_edits import live as _live
 
     day = date(2026, 10, 31)
     st = state(day, start_time=540, party_size=2, has_car=True)

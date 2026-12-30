@@ -26,7 +26,8 @@ def sse_error(code: SseErrorCode, message: str, recoverable: bool = False) -> di
 
 
 def sse_error_for(exc: Exception) -> dict | None:
-    """routers/_errors.py の対応表にある例外を error イベントにする（HTTP の detail と同じ文面）。表に無い、または SSE に載せない code なら None（呼び出し側が generic にする）。"""
+    """routers/_errors.py の対応表にある例外を error イベントにする（HTTP の detail と同じ文面）。
+    表に無い、または SSE に載せない code なら None（呼び出し側が generic にする）。"""
     problem = problem_of(exc)
     if problem is None or not is_sse_code(problem.code):
         return None

@@ -4,7 +4,7 @@ import pytest
 from chat_fakes import ScriptedChatModel, collect
 from edit8_support import NOW, base_plan, chat_plan, turn_of
 from planning_fakes import fair
-from test_fix9a import route_after
+from test_date_question_and_buttons import route_after
 
 from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
@@ -647,7 +647,7 @@ async def _no_plan_for_pets(st, action=None, **kw):
 @pytest.mark.asyncio
 async def test_undoing_a_no_plan_result_names_that_change_and_goes_back_one_step(monkeypatch):
     """条件で組めなくなった直後の「取り消して」は、その変更（ペット同伴）を取り消す。その前のプランの変更の名で答えず、2つ前へも戻らない。"""
-    from test_fix12 import _world
+    from test_sheet_actions_and_english_seams import _world
 
     from app.schemas.plan import PlanAction
     from app.usecases import plan_action, turn_prep

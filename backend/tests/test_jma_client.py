@@ -1,4 +1,5 @@
-"""気象庁クライアント（clients/jma_client.py）のテスト。ネットワークは使わない。見本は tests/fixtures/jma/ の実データ。*_synthetic.xml だけは合成で、対象市町村に警報が出ている場合・鳥海山に噴火警報が出ている場合を作ったもの"""
+"""気象庁クライアント（clients/jma_client.py）のテスト。ネットワークは使わない。見本は tests/fixtures/jma/ の実データ。
+*_synthetic.xml だけは合成で、対象市町村に警報が出ている場合・鳥海山に噴火警報が出ている場合を作ったもの"""
 
 from __future__ import annotations
 

@@ -11,7 +11,8 @@ import { hasLunchDetail } from "../lib/plan";
 // ルート検索: snapshot の出発地・到着地から自動表示し、RouteControls で地点を変更する。
 // readOnly（マイプランの詳細）: 登録時の payload をそのまま描き、チップ・外す・固定・前提の切り替え・登録ボタン・地点変更の入口は出さない。
 // 枠の文（見出し・ボタン・注記）は lib/i18n の t。payload の文は組んだときの言語のまま出す。
-// 外へ出す部品（PlanPanel・PlanOverlay・PlanSummaryCard・PlanChips・NewConversationSuggest）が useLang() で購読し、中の小部品は親と一緒に描き直す（モジュールの t を読む）。
+// 外へ出す部品（PlanPanel・PlanOverlay・PlanSummaryCard・PlanChips・NewConversationSuggest）が useLang() で購読し、
+// 中の小部品は親と一緒に描き直す（モジュールの t を読む）。
 import { PLAN_ROW_STAGGER_MS, PLAN_ROW_FADE_MS, PLAN_ROWS_MAX_MS } from "../lib/revealTiming";
 import { activityImage, useImageManifest } from "../lib/images";
 import { type ReactNode, type CSSProperties, Suspense, useEffect, useRef, useState } from "react";

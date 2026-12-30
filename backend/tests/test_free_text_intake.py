@@ -1424,7 +1424,7 @@ def test_b5_rain_question_keeps_selected_shrine():
 
 
 @pytest.mark.parametrize("lang,yes", [("ja", "はい"), ("en", "yes")])
-def test_plan62_yes_reply_is_one_sentence_without_card_heading(lang, yes):
+def test_yes_reply_is_one_sentence_without_card_heading(lang, yes):
     """設問カードの最中の「はい」の返事は1文で、カードの見出し（問いの文）を繰り返さない。"""
     from app.usecases.conversation_memory import omit_repeated_pending_question
     from app.usecases.i18n import t

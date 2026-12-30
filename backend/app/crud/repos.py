@@ -201,7 +201,8 @@ class Repos(Protocol):
         ...
 
     async def lock_preferences(self, user_id: int) -> None:
-        """利用者の行を SELECT ... FOR NO KEY UPDATE でトランザクションの終わりまでロックする（嗜好を読んでから書く処理の先頭で呼ぶ。別の保存と順番に通す）。トランザクションの外では何も保持しない。無い id は何もしない。"""
+        """利用者の行を SELECT ... FOR NO KEY UPDATE でトランザクションの終わりまでロックする（嗜好を読んでから書く処理の先頭で呼ぶ。別の保存と順番に通す）。トランザクションの外では何も保持しない。
+        無い id は何もしない。"""
         ...
 
     async def create_conversation(self, user_id: int, title: str) -> ConversationRow:
@@ -225,7 +226,8 @@ class Repos(Protocol):
         ...
 
     async def update_conversation(self, conversation_id: int, **values: Any) -> None:
-        """削除していない会話の列を values で更新する。expected_source（title_source の候補の並び）を渡したときは、現在の title_source がその中のときだけ更新する。条件に合わなければ何もしない。"""
+        """削除していない会話の列を values で更新する。expected_source（title_source の候補の並び）を渡したときは、現在の title_source がその中のときだけ更新する。
+        条件に合わなければ何もしない。"""
         ...
 
     async def lock_conversation(self, conversation_id: int) -> None:
@@ -241,7 +243,8 @@ class Repos(Protocol):
         ...
 
     async def add_message(self, conversation_id: int, role: str, content: str, meta: dict) -> MessageRow:
-        """発話を追加して返す（meta は複製して保存する）。利用者の発話で meta の turn_scope と client_turn_id が両方あり、同じ組の発話がすでにあれば DuplicateTurn。会話が無ければ ForeignKeyViolation 相当の ValueError。"""
+        """発話を追加して返す（meta は複製して保存する）。利用者の発話で meta の turn_scope と client_turn_id が両方あり、同じ組の発話がすでにあれば DuplicateTurn。
+        会話が無ければ ForeignKeyViolation 相当の ValueError。"""
         ...
 
     async def find_message_by_client_turn_id(self, user_id: int, client_turn_id: str) -> MessageRow | None:

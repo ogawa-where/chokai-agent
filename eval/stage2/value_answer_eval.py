@@ -43,7 +43,7 @@ def group(id):
 
 async def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--set", default=str(ROOT / "eval/stage2/value_set_plan35.jsonl"))
+    parser.add_argument("--set", default=str(ROOT / "eval/stage2/value_set.jsonl"))
     parser.add_argument("--run-name", default=datetime.now().strftime("%Y%m%d-%H%M"))
     parser.add_argument("--no-llm", action="store_true")
     args = parser.parse_args()

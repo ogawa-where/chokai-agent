@@ -303,7 +303,7 @@ def test_aside_with_question_stays_factual(text, lang):
 )
 async def test_c2_asides_never_call_plan_with_displayed_itinerary(text, lang):
     from langchain_core.messages import HumanMessage
-    from test_plan52_edit_ops import turn
+    from test_edit_ops import turn
 
     from app.core.settings import Settings
     from app.usecases.chat_turn import stream_chat_turn

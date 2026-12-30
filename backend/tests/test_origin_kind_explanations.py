@@ -5,7 +5,7 @@ from datetime import date
 
 import pytest
 from planning_fakes import fair
-from test_plan52_edit_ops import turn
+from test_edit_ops import turn
 from test_planning_edit_engine import NOW, D, run, setup
 
 from app.usecases.i18n import t
@@ -137,7 +137,7 @@ def test_delegation_cannot_invent_hiking_interest(lang, text):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("lang,text", [("ja", "自然、静かな場所"), ("en", "nature, quiet places")])
 async def test_nature_ack_is_not_doubled(lang, text):
-    from test_plan71_r2a import Talk
+    from test_intake_remainder import Talk
 
     talk = Talk(lang)
     await talk.say("なんかいい感じのプランつくって" if lang == "ja" else "any good day trip here")

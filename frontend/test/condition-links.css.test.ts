@@ -61,7 +61,7 @@ it("行程の行に上罫を残さず、注意とタブも丸くする", () => {
   expect(rule(".plan-chip:hover:not(:disabled)")).toContain("background: var(--surface-soft)");
 });
 
-it("計画89：条件の要約と一覧の行・案の切り替えは 14px 以上の文字と 44px 以上の当たり判定", () => {
+it("条件の要約と一覧の行・案の切り替えは 14px 以上の文字と 44px 以上の当たり判定", () => {
   for (const [selector, declarations] of [
     [".condition-line", ["min-height: 44px", "font-size: 0.875rem", "border: none", "background: transparent"]],
     [".condition-row", ["min-height: 54px", "font-size: 1rem"]],

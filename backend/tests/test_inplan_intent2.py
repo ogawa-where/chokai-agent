@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
-from test_plan54_edits import turn
+from test_natural_edit_phrases import turn
 
 from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings

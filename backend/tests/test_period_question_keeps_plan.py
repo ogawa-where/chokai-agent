@@ -70,7 +70,7 @@ async def test_a_day_typed_after_the_period_question_rebuilds_for_that_day():
 @pytest.mark.asyncio
 @pytest.mark.parametrize("text", ["いいえ", "このままで"])
 async def test_declining_the_period_question_keeps_the_plan(text):
-    from test_fix9a import route_after
+    from test_date_question_and_buttons import route_after
 
     shown, weather = base_plan()
     asked = await chat_plan("1月中旬にしたい", shown, weather)

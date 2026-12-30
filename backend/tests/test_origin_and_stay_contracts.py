@@ -229,7 +229,7 @@ def test_snapshot_events_and_post_answer(monkeypatch):
 
     async def run():
         repos = MemoryRepos()
-        user = await repos.create_user("plan36", "User", "ja")
+        user = await repos.create_user("stay_user", "User", "ja")
         conv = await repos.create_conversation(user.id, "Trip")
         shown = call(initial())
         await snapshot_store.save_snapshot(repos, user.id, conv.id, shown, "chat", None, None)

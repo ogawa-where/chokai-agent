@@ -3,7 +3,7 @@
 from copy import deepcopy
 
 import pytest
-from test_plan52_edit_ops import turn
+from test_edit_ops import turn
 from test_planning_edit_engine import run, setup
 
 from app.schemas.plan import Dismissed

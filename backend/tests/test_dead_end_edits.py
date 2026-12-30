@@ -164,7 +164,7 @@ def test_lunch_alternatives_are_on_route_and_road_gated(live):
 
 
 def test_repeat_checks_third_last_assistant_and_changes_verified_option():
-    from test_plan52_edit_ops import turn
+    from test_edit_ops import turn
 
     from app.usecases.planning.read.edit_request import PlanEditOp
 

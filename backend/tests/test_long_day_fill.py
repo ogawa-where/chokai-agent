@@ -139,7 +139,7 @@ def test_addon_snapshot_events_once_and_roundtrip():
 
     async def run():
         repos = MemoryRepos()
-        user = await repos.create_user("plan37", "User", "ja")
+        user = await repos.create_user("fill_user", "User", "ja")
         conv = await repos.create_conversation(user.id, "Trip")
         p = call(initial(["rest", "view"]))
         await save_snapshot(repos, user.id, conv.id, p, "chat", None, None)
@@ -164,7 +164,7 @@ def test_broken_previous_slots_only_warn_when_saving_addon_events(caplog):
 
     async def run():
         repos = MemoryRepos()
-        user = await repos.create_user("plan37b", "User", "ja")
+        user = await repos.create_user("fill_user_b", "User", "ja")
         conv = await repos.create_conversation(user.id, "Trip")
         p = call(initial(["rest", "view"]))
         first = await save_snapshot(repos, user.id, conv.id, p, "chat", None, None)

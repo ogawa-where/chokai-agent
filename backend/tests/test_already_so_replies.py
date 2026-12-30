@@ -1,10 +1,10 @@
-"""fix13a と fix13b が重なる箇所。LLM はフェイク"""
+"""日付・時刻・出発地の修正と、返事の文の修正が重なる箇所。LLM はフェイク"""
 
 from datetime import date
 
 import pytest
 from edit8_support import turn_of
-from test_fix13b import _chat, _edit, _settled
+from test_reply_wording_and_companions import _chat, _edit, _settled
 
 from app.catalog.activity_store import get_planning_data
 from app.usecases.planning.read.day_shape import day_shape_actions
@@ -84,8 +84,8 @@ async def test_a_named_revert_works_after_a_no_plan_result_too():
 
 @pytest.mark.asyncio
 async def test_a_named_revert_of_a_value_the_no_plan_change_did_not_touch_says_so(monkeypatch):
-    from test_fix12 import _world
-    from test_fix13b import _no_plan_for_pets
+    from test_reply_wording_and_companions import _no_plan_for_pets
+    from test_sheet_actions_and_english_seams import _world
 
     from app.schemas.plan import PlanAction
     from app.usecases import plan_action, turn_prep

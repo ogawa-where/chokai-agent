@@ -1,4 +1,5 @@
-"""英語のプラン：判定の文・確認先を lang="en" で英語にする（text_en・label_en）。英訳の無い規則は日本語のまま出て、空文字や "None" にならない。lang="ja"（既定）の payload は golden で固定する"""
+"""英語のプラン：判定の文・確認先を lang="en" で英語にする（text_en・label_en）。英訳の無い規則は日本語のまま出て、空文字や "None" にならない。
+lang="ja"（既定）の payload は golden で固定する"""
 
 from __future__ import annotations
 
@@ -251,7 +252,7 @@ def test_japanese_plan_is_byte_identical(key):
     # 子どもの体験の本文とバイト単位で照合する（8件には重複した昼食文がない）
     import json
 
-    narratives = json.loads((Path(__file__).parent / "fixtures/plan52_first_narratives.json").read_text())
+    narratives = json.loads((Path(__file__).parent / "fixtures/first_narratives.json").read_text())
     assert plan_answer_text(p) == narratives[f"{day}/{cond}/{wname}"]
 
 

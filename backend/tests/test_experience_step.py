@@ -767,7 +767,7 @@ async def test_more_cards_snapshot_restores_same_options():
     from app.usecases.planning.write.experience import more_payload
 
     repos = MemoryRepos()
-    user = await repos.create_user("plan58", "User", "ja")
+    user = await repos.create_user("options_user", "User", "ja")
     conv = await repos.create_conversation(user.id, "Trip")
     st = liked("water")
     initial = decision(st)
@@ -913,7 +913,7 @@ async def test_experience_more_chip_flips_cards_and_records_answer(monkeypatch):
 
     monkeypatch.setattr(jma_client, "fetch_weather_context", no_weather)
     repos = MemoryRepos()
-    user = await repos.create_user("plan91", "User", "ja")
+    user = await repos.create_user("step_user", "User", "ja")
     conv = await repos.create_conversation(user.id, "Trip")
     st = liked("water")
     initial = decision(st)

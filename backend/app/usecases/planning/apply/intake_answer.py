@@ -140,7 +140,8 @@ def fully_read(text, today, data, lang):
                 part,
             )
         part = re.sub(r"早朝|朝早く|朝イチ|朝いち|朝一|朝から|午前中から|午前から|午後から", "", mask_place_names(part))
-        for m, _, _ in reversed(sorted(phrase_matches(part), key=lambda x: x[0].start())):  # noqa: C413 - reverse=True だと同位置の並びが変わるため reversed のまま
+        # reverse=True だと同位置の並びが変わるため reversed のまま
+        for m, _, _ in reversed(sorted(phrase_matches(part), key=lambda x: x[0].start())):  # noqa: C413
             part = part[: m.start()] + part[m.end() :]
         part = re.sub(TOPICS, "", part, flags=re.I)
         part = re.sub(r"いや|やっぱり?|じゃなくて|のほう|がいいかも|\b(?:instead|places)\b", "", part, flags=re.I)

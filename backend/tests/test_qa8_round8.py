@@ -1,7 +1,7 @@
 from unittest.mock import Mock
 
 import pytest
-from test_plan52_edit_ops import turn
+from test_edit_ops import turn
 
 from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings

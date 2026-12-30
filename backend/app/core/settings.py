@@ -54,7 +54,7 @@ class Settings(BaseSettings):
     question_writer: bool = True
     question_writer_timeout_s: float = 6.0
     question_writer_temperature: float = 0.7
-    experience_options: bool = Field(default=True, description="体験を選ぶ段（計画30）。研究の比較で切れる")
+    experience_options: bool = Field(default=True, description="体験を選ぶ段。研究の比較で切れる")
 
     # パス
     knowledge_dir: Path = _REPO_ROOT / "chokai_knowledge"

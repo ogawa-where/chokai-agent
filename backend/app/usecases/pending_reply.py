@@ -420,7 +420,8 @@ def p_fact(text):
 
 
 # 事実は委任で確定しない。選好・日程は既存の委任先を使う。
-DELEGATION = {key: "skip" for key in ("party", "party_size", "youngest", "has_car", "origin")}  # noqa: C420 - dict.fromkeys だと型が合わない
+# dict.fromkeys だと型が合わない
+DELEGATION = {key: "skip" for key in ("party", "party_size", "youngest", "has_car", "origin")}  # noqa: C420
 DELEGATION.update(
     {  # noqa: C420
         key: "choose"

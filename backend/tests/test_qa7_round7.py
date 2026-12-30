@@ -143,7 +143,7 @@ async def test_self_answers(text):
 
 
 def test_shown_rain_question_and_pinned_failure():
-    from test_plan52_edit_ops import turn as edit_turn
+    from test_edit_ops import turn as edit_turn
 
     from app.usecases.consultation_answers import rain_plan_answer
     from app.usecases.planning.run.plan_edit import failure_text

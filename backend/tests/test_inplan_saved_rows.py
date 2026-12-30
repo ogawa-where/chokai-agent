@@ -3,7 +3,7 @@
 from pathlib import Path
 
 import pytest
-from test_plan54_edits import turn
+from test_natural_edit_phrases import turn
 
 from app.core.settings import Settings
 from app.schemas.plan import PlanPayload

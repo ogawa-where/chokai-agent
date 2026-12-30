@@ -72,7 +72,7 @@ def test_action_without_reply_stays_empty(reply):
     assert normalize(200, [], payload={"plan": {}, "reply_message": reply})["answer"] == ""
 
 
-def test_plan59_cases():
+def test_regression_cases():
     cases = load_cases()
     selected = [c for c in cases if "plan59" in c.get("tags", [])]
     assert {c["id"] for c in selected} == {

@@ -6,7 +6,7 @@ const theme = readFileSync(path.join(src, "styles/theme.css"), "utf8");
 const plan = readFileSync(path.join(src, "styles/plan.css"), "utf8");
 const thought = readFileSync(path.join(src, "styles/chat-thought.css"), "utf8");
 const rule = (css: string, selector: string) => css.slice(css.indexOf(`${selector} {`)).split("}")[0];
-it("計画21の吹き出しと地の文にQ/Aやターン罫を付けない", () => {
+it("吹き出しと地の文にQ/Aやターン罫を付けない", () => {
   expect(theme + plan).not.toMatch(/content: ["'](?:Q|A)["']/);
   expect(plan).not.toContain("chat-turn-divider");
   for (const declaration of [

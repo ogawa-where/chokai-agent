@@ -1,7 +1,7 @@
 """直しの発話（ja/en）。"""
 
 import pytest
-from test_plan52_edit_ops import turn
+from test_edit_ops import turn
 from test_planning_edit_engine import D, context, setup
 
 from app.usecases.planning.core.plan_view import activities

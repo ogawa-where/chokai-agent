@@ -5,7 +5,7 @@ import pytest
 from app.usecases.conversation_memory import drop_scope_intake
 from app.usecases.pending_reply import bare_affirmative, default_plan_request, plan_intent
 from app.usecases.small_talk import small_talk_kind
-from tests.test_plan54_pending import _graph_tools
+from tests.test_pending_question_routing import _graph_tools
 
 REQUESTS = [
     "企画を立てたい",
@@ -282,7 +282,7 @@ async def test_dead_end_with_existing_card_keeps_it(key):
     from app.core.settings import Settings
     from app.usecases.chat_turn import stream_chat_turn
     from tests.chat_fakes import ScriptedChatModel
-    from tests.test_plan54_pending import card
+    from tests.test_pending_question_routing import card
 
     shown = card(key)
     events = [

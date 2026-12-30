@@ -282,7 +282,7 @@ describe("登録から関心の選択へ", () => {
   // act の外で応答が返るときの順序（/login・/ を経由しない）は test/app-routing.test.tsx。
 });
 
-describe("401 は AuthError（計画2 Task 4）", () => {
+describe("401 は AuthError", () => {
   it("sendChatStream は 401 で AuthError", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(401, { detail: "no" })));
     await expect(sendChatStream("こんにちは", null)).rejects.toBeInstanceOf(AuthError);
@@ -298,7 +298,7 @@ describe("401 は AuthError（計画2 Task 4）", () => {
   });
 });
 
-describe("App: チャットのログイン連携とログアウト（計画2 Task 4）", () => {
+describe("App: チャットのログイン連携とログアウト", () => {
   const ME = { login_id: "K7M2P9QX", display_name: "はるか", lang: "ja" };
 
   it("/chat が 401 なら /login へ戻し「もう一度ログインしてください」を出す（Review Focus 4）", async () => {

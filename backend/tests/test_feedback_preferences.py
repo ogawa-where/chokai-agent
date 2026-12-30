@@ -107,7 +107,7 @@ async def test_add_never_replaces_morning_or_lunch(name):
 async def test_feedback_then_add(lang, text, keys):
     import re
 
-    from test_plan52_edit_ops import turn
+    from test_edit_ops import turn
 
     from app.usecases.planning.run.preference_feedback import LABELS
 
@@ -149,7 +149,7 @@ def test_empty_and_duplicate_preferences():
 
 @pytest.mark.asyncio
 async def test_feedback_never_calls_llm(monkeypatch):
-    from test_plan52_edit_ops import turn
+    from test_edit_ops import turn
 
     from app.core.settings import Settings
     from app.usecases import intent_router
@@ -209,7 +209,7 @@ async def test_actual_feedback_rebuild_and_add(name, text):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("confidence,expected", [(0.7, ["quiet"]), (0.69, [])])
 async def test_llm_preference_threshold(monkeypatch, confidence, expected):
-    from test_plan52_edit_ops import turn
+    from test_edit_ops import turn
 
     from app.core.settings import Settings
     from app.usecases import intent_router
@@ -251,7 +251,7 @@ def test_snapshot_split_merge_keeps_preferences():
 @pytest.mark.asyncio
 @pytest.mark.parametrize("lang", ["ja", "en"])
 async def test_same_itinerary_is_honest(lang):
-    from test_plan52_edit_ops import turn
+    from test_edit_ops import turn
 
     t = turn(text="somewhere less touristy", lang=lang)
     p = await run_plan_day(PlanDayArgs(), t)
@@ -318,7 +318,7 @@ def test_preference_factors_use_existing_penalties():
 
 @pytest.mark.asyncio
 async def test_local_food_selects_local_lunch():
-    from test_plan52_edit_ops import turn
+    from test_edit_ops import turn
     from test_planning_edit_engine import D
 
     t = turn(text="郷土料理を食べたい", lang="ja")
@@ -353,7 +353,7 @@ def test_negative_or_quoted_feedback(text):
 async def test_preferences_survive_repository_save_and_reload():
     from datetime import timezone
 
-    from test_plan52_edit_ops import turn
+    from test_edit_ops import turn
 
     from app.crud.repos_memory import MemoryRepos
     from app.usecases import accounts, conversations, snapshot_store, turn_prep

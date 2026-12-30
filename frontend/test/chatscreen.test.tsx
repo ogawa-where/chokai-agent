@@ -478,7 +478,7 @@ describe("送信と応答", () => {
   });
 });
 
-describe("ツール実行トレース (FR-1.4)", () => {
+describe("ツール実行トレース", () => {
   it("tool_start で行が出て、tool_end で完了状態になり、done 後は畳まれて残る", async () => {
     const d = deferredSend();
     render(<ChatScreen onSend={d.onSend} />);
@@ -1121,7 +1121,7 @@ describe("会話の復元", () => {
   });
 });
 
-describe("読み込み中の入力バー（計画2 Task 4）", () => {
+describe("読み込み中の入力バー", () => {
   it("最新の会話を読み終えるまで入力欄・スターターは押せず、読み終えたら押せる", async () => {
     let resolve: ((v: ConversationDetail | null) => void) | undefined;
     const loadLatest = vi.fn(
@@ -2196,7 +2196,7 @@ it.each(["ja", "en"] as const)("keeps the streamed no_plan reply instead of the 
   setCurrentLang("ja");
 });
 
-it.each(["settle", "stop", "reduce"] as const)("計画72: tokenを畳み終わるまで保留し一括表示する (%s)", async (mode) => {
+it.each(["settle", "stop", "reduce"] as const)("tokenを畳み終わるまで保留し一括表示する (%s)", async (mode) => {
   const d = deferredSend();
   render(<ChatScreen onSend={d.onSend} />);
   vi.useFakeTimers();
@@ -2252,7 +2252,7 @@ it.each([
   setCurrentLang("ja");
 });
 
-it("計画72: /planの返事とプランの札を畳み終わるまで保留する", async () => {
+it("/planの返事とプランの札を畳み終わるまで保留する", async () => {
   const payload = {
     ...okFixture,
     trace: ["read", "weather", "compose"].map((key) => ({ key })),

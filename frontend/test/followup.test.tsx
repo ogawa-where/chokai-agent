@@ -413,7 +413,7 @@ describe("会話の画面と answer_replace", () => {
   });
 });
 
-describe("新しい相談の勧め（別の日。設計書 field-experiment-design §5.3）", () => {
+describe("新しい相談の勧め（別の日）", () => {
   it("suggest_new_conversation で「新しい相談を始める」を出し、押すと会話を作って切り替える", async () => {
     setDesktop(true);
     const NEW_ID = 21;
@@ -448,7 +448,7 @@ describe("新しい相談の勧め（別の日。設計書 field-experiment-desi
     expect(screen.queryByTestId("plan-new-conversation")).not.toBeInTheDocument();
   });
 
-  it("スマホでもチャット側のプランの塊に出る（パネルが無い。計画4 最終レビュー I4）", async () => {
+  it("スマホでもチャット側のプランの塊に出る（パネルが無い）", async () => {
     setDesktop(false);
     const newConversation = vi.fn().mockResolvedValue({
       conversation: { id: 22, title: "新しい相談" },
@@ -482,7 +482,7 @@ describe("新しい相談の勧め（別の日。設計書 field-experiment-desi
     expect(screen.queryByTestId("chat-plan-block")).not.toBeInTheDocument();
   });
 
-  it("新しい会話を作れず 401 なら onAuthError（ログインへ戻す。計画2 の流れ）", async () => {
+  it("新しい会話を作れず 401 なら onAuthError（ログインへ戻す）", async () => {
     setDesktop(false);
     const newConversation = vi.fn().mockRejectedValue(new AuthError());
     const onAuthError = vi.fn();

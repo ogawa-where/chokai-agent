@@ -962,11 +962,11 @@ async def test_lunch_route_uses_chronological_visit_numbers_from_old_payload():
     assert payload.slots[1].kind == "lunch" and payload.slots[1].no == 2
 
 
-def test_plan79_places_requires_login(api, mrepos, osrm_calls):
+def test_places_requires_login(api, mrepos, osrm_calls):
     assert api.get("/route/places?q=カダーレ").status_code == 401
 
 
-def test_plan79_places_api(api, mrepos, osrm_calls):
+def test_places_api(api, mrepos, osrm_calls):
     _login(api)
     response = api.get("/route/places", params={"q": "本荘キャンパス", "limit": 1})
     assert response.status_code == 200
@@ -975,7 +975,7 @@ def test_plan79_places_api(api, mrepos, osrm_calls):
     assert api.get("/route/places?q=か").json() == []
 
 
-def test_plan79_osm_snapshot_routes_by_coordinates(api, mrepos, osrm_calls):
+def test_osm_snapshot_routes_by_coordinates(api, mrepos, osrm_calls):
     from app.catalog.activity_store import get_planning_data
     from app.usecases.planning.core.origin import stated_origin
 

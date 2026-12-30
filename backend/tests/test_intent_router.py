@@ -136,7 +136,7 @@ def test_client_builds_without_user_warning():
 @pytest.mark.asyncio
 @pytest.mark.parametrize("text", [INCIDENT, "温泉を入れてとは？", "温泉を入れて"])
 async def test_question_route(text, monkeypatch):
-    from test_plan54_edits import turn
+    from test_natural_edit_phrases import turn
 
     from app.usecases import intent_router
     from app.usecases.chat_turn import stream_chat_turn
@@ -203,7 +203,7 @@ async def test_disagreement_persisted(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_disabled_never_calls_classifier(monkeypatch):
-    from test_plan54_edits import turn
+    from test_natural_edit_phrases import turn
 
     from app.usecases import intent_router
     from app.usecases.chat_turn import stream_chat_turn
@@ -229,7 +229,7 @@ async def test_disabled_never_calls_classifier(monkeypatch):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("state", ["shown_plan", "intake", "empty"])
 async def test_new_plan_question_override_in_every_context(state, monkeypatch):
-    from test_plan54_edits import turn
+    from test_natural_edit_phrases import turn
 
     from app.usecases import intent_router
     from app.usecases.chat_turn import stream_chat_turn

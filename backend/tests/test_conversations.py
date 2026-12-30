@@ -1,4 +1,5 @@
-"""会話・プランの保存と /chat /plan の切替。DB は使わず MemoryRepos を差し、TestClient はコンテキストマネージャで使わない（lifespan を走らせない）。/chat の stream_chat_turn は router のモジュールで差し替え、/plan の build_plan は固定の現在時刻・晴れの気象で組む"""
+"""会話・プランの保存と /chat /plan の切替。DB は使わず MemoryRepos を差し、TestClient はコンテキストマネージャで使わない（lifespan を走らせない）。
+/chat の stream_chat_turn は router のモジュールで差し替え、/plan の build_plan は固定の現在時刻・晴れの気象で組む"""
 
 from __future__ import annotations
 
