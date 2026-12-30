@@ -1070,7 +1070,6 @@ def _decisions_conditions(r: _DecisionsRun) -> Any:
         focus = lunch_areas(res.plan.items, ctx, res.search_areas)
         meal = next((it for it in res.plan.items if it.spot), None)
         if meal is not None and meal.spot is not None and ctx.data.sites[meal.spot.site_id].area not in focus:
-            site = ctx.data.sites[meal.spot.site_id]
             previous = next((it for it in reversed(res.plan.items[:res.plan.items.index(meal)]) if it.act), None)
             following = next((it for it in res.plan.items[res.plan.items.index(meal)+1:] if it.act), None)
             anchor = previous or following

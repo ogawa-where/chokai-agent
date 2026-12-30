@@ -526,8 +526,6 @@ def _pace_limits(ctx: PlanContext) -> tuple[int, int, float, bool]:
     """ペースと日の長さ・件数の指定から、件数の上限・移動の間隔・所要の下限・のんびりかを決める"""
     cap, gap, minimum = PACE_TABLE[pace_for(ctx)]
     slow = pace_for(ctx) == "slow"
-    if ctx.end - ctx.start < 240:
-        cap = min(cap, 2)
     counts = ctx.day_shape.counts
     if counts:
         cap = min(4, max(cap, sum(counts.values())))

@@ -182,7 +182,7 @@ def is_placeless_question(user_text: str, history: list[str], data) -> tuple[str
     if topic is None or names_place(user_text, data):
         return None
     # 場所の名前でなくても、ナレッジでほぼ1か所の話にしか出ない語（「管理棟」「出つぼ」）は、その場所を言ったとみなす
-    if associated_place(user_text, data, topic_label=topic[0]) is not None:
+    if associated_place(user_text, data) is not None:
         return None
     # 直前のやりとり（利用者の1つ前の発話と、それへの答え）に場所があれば、その場所の話の続き
     if any(names_place(h, data) for h in history[-2:]):
@@ -340,8 +340,7 @@ def _term_site(term: str, index) -> str | None:
     return sid if top / n >= ASSOC_SHARE else None
 
 
-def associated_place(user_text: str, data, *, topic_label: str | None = None,
-                     settings: Settings | None = None) -> str | None:
+def associated_place(user_text: str, data, *, settings: Settings | None = None) -> str | None:
     """発話の語のうち、ナレッジでほぼ1か所の話にしか出ない語（設備・見どころ）があれば、その場所の短い名前。
 
     例: 「管理棟」の行の約9割は獅子ヶ鼻湿原（中島台）の話、「出つぼ」も同じ。
