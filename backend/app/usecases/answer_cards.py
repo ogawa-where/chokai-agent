@@ -117,7 +117,8 @@ def _line(act, data, lang: str) -> str | None:
 def activity_card(act, data, lang: str, during: tuple[Date, Date] | None = None) -> dict:
     from app.usecases.planning.core.plan_context import tag_label
     from app.usecases.planning.core.turn_args import EditSpec
-    from app.usecases.planning.write.render import MAPS_URL, duration_label, source_links
+    from app.usecases.planning.write.render import MAPS_URL, source_links
+    from app.usecases.planning.write.render_reason import duration_label
 
     site = data.sites.get(act.first_site) if act.site_ids else None
     area = None

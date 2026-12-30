@@ -13,7 +13,7 @@ from app.usecases.planning.core.assemble import Item
 from app.usecases.planning.core.plan_context import PlanContext
 from app.usecases.planning.core.turn_args import InterestChange, PlanDayArgs
 from app.usecases.planning.run.engine import plan
-from app.usecases.planning.write.render import reason_for
+from app.usecases.planning.write.render_reason import reason_for
 
 D = get_planning_data()
 DAY = date(2026, 10, 18)
@@ -362,7 +362,7 @@ def test_exact_rain_clause_and_text_join(lang, expected):
         interests={"water": Interest(mean=2, status="confirmed")},
     )
     assert r.clauses[1].startswith(expected)
-    from app.usecases.planning.write.render import join_clauses
+    from app.usecases.planning.write.render_reason import join_clauses
 
     assert r.text == join_clauses(r.clauses, lang)
     if lang == "ja":  # 主句は言い切りの形（「…と伺いました」）。次の句とは句点で分ける
@@ -376,7 +376,7 @@ def test_english_evidence_is_clipped_at_a_word_boundary():
     ev = out.state.interests["water"].evidence
     assert ev == "we would like to see a waterfall with" and len(ev) <= 40
     assert out.state.interests["water"].status == "inferred"
-    from app.usecases.planning.write.render import clip_words
+    from app.usecases.text import clip_words
 
     assert (
         clip_words("I really love the waterfalls and the quiet forest walks", 40)

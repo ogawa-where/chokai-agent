@@ -23,7 +23,7 @@ from app.usecases.caveats import render_caveats, required_caveats
 from app.usecases.planning.core.plan_context import Hit, PlanContext
 from app.usecases.planning.read import date_proposals
 from app.usecases.planning.run.engine import build_plan, plan
-from app.usecases.planning.write import render
+from app.usecases.planning.write import render, render_assumptions, render_notices
 
 D = get_planning_data()
 OCT18 = Date(2026, 10, 18)
@@ -268,13 +268,13 @@ def test_japanese_caveats_are_unchanged():
 
 def test_rule_text_english_and_fallback():
     r = D.rules["GATE-DAY-5"]
-    assert render.rule_text(r, "ja") == (r.what, r.do, r.why)
-    what, do, why = render.rule_text(r, "en")
+    assert render_notices.rule_text(r, "ja") == (r.what, r.do, r.why)
+    what, do, why = render_notices.rule_text(r, "en")
     assert what == r.text_en["what"] and "14:00" in what and "16:00" in what
     assert do == r.text_en["do"] == "Do not plan to enter in the afternoon."  # 指示は do だけにある
     assert why == r.text_en["why"]
     bare = dataclasses.replace(r, text_en=None)
-    assert render.rule_text(bare, "en") == (r.what, r.do, r.why)
+    assert render_notices.rule_text(bare, "en") == (r.what, r.do, r.why)
 
 
 def test_rule_text_always_keeps_do_and_does_not_repeat_it():
@@ -282,7 +282,7 @@ def test_rule_text_always_keeps_do_and_does_not_repeat_it():
     for r in D.rules.values():
         if not r.text_en:
             continue
-        what, do, _ = render.rule_text(r, "en")
+        what, do, _ = render_notices.rule_text(r, "en")
         assert do == english_rule_text(r.text_en["do"]) and do.strip(), r.id
         assert do.rstrip(".") not in what, r.id
 
@@ -290,17 +290,17 @@ def test_rule_text_always_keeps_do_and_does_not_repeat_it():
 def test_same_japanese_merges_in_english_too():
     # SAFE-13 と GATE-FAC-4 は日本語が同じ → 英語でも同じ文にして merge_notices で1つにまとめる
     ctx = PlanContext.build(D, state(OCT18), NOW, fair(OCT18))
-    ns = [render.notice_of(Hit(D.rules[i]), ctx, None, "en") for i in ("SAFE-13", "GATE-FAC-4")]
-    merged = render.merge_notices(ns)
+    ns = [render_notices.notice_of(Hit(D.rules[i]), ctx, None, "en") for i in ("SAFE-13", "GATE-FAC-4")]
+    merged = render_notices.merge_notices(ns)
     assert len(merged) == 1 and {merged[0].rule_id, *merged[0].merged_rule_ids} == {"SAFE-13", "GATE-FAC-4"}
 
 
 def test_day5_notice_is_english():
     ctx = PlanContext.build(D, state(OCT18, **DAY5_STATE), NOW, fair(OCT18))
-    n = render.notice_of(Hit(D.rules["GATE-DAY-5"]), ctx, None, "en")
+    n = render_notices.notice_of(Hit(D.rules["GATE-DAY-5"]), ctx, None, "en")
     assert n.what.startswith("Entry to the Shishigahana Wetland") and "14:00" in n.what
     assert n.do == "Do not plan to enter in the afternoon." and n.why.startswith("The round trip")
-    ja = render.notice_of(Hit(D.rules["GATE-DAY-5"]), ctx, None)
+    ja = render_notices.notice_of(Hit(D.rules["GATE-DAY-5"]), ctx, None)
     assert ja.what == D.rules["GATE-DAY-5"].what
 
 
@@ -320,7 +320,9 @@ def test_english_plan_notices_and_links():
     for n in ns:
         r = D.rules.get(n.rule_id)
         if r is not None and r.text_en:
-            assert n.what in (render.rule_text(r, "en")[0],) or JA.search(n.what), n.rule_id  # 動的な文は日本語のまま
+            assert n.what in (render_notices.rule_text(r, "en")[0],) or JA.search(n.what), (
+                n.rule_id
+            )  # 動的な文は日本語のまま
         if n.link:
             l = D.links[next(k for k, v in D.links.items() if v["url"] == n.link.url)]
             assert n.link.label == l.get("label_en", l["label"])
@@ -330,16 +332,16 @@ def test_english_plan_notices_and_links():
 
 def test_link_label_en():
     ctx = PlanContext.build(D, state(OCT18), NOW, fair(OCT18))
-    n = render.notice_of(Hit(D.rules["GATE-BEAR-2"]), ctx, None, "en")
+    n = render_notices.notice_of(Hit(D.rules["GATE-BEAR-2"]), ctx, None, "en")
     assert n.link and n.link.label == D.links["kumadas"]["label_en"]
-    assert render.notice_of(Hit(D.rules["GATE-BEAR-2"]), ctx, None).link.label == D.links["kumadas"]["label"]
+    assert render_notices.notice_of(Hit(D.rules["GATE-BEAR-2"]), ctx, None).link.label == D.links["kumadas"]["label"]
 
 
 def test_rule_without_english_stays_japanese(monkeypatch):
     r = D.rules["GATE-DAY-5"]
     monkeypatch.setitem(D.rules, "GATE-DAY-5", dataclasses.replace(r, text_en=None))
     ctx = PlanContext.build(D, state(OCT18, **DAY5_STATE), NOW, fair(OCT18))
-    n = render.notice_of(Hit(D.rules["GATE-DAY-5"]), ctx, None, "en")
+    n = render_notices.notice_of(Hit(D.rules["GATE-DAY-5"]), ctx, None, "en")
     assert (n.what, n.do, n.why) == (r.what, r.do, r.why)
     assert all(x and x != "None" for x in (n.what, n.do, n.why))
     p = plan(state(OCT18, **DAY5_STATE), NOW, fair(OCT18), lang="en")
@@ -350,7 +352,7 @@ def test_rule_without_english_stays_japanese(monkeypatch):
 def test_dynamic_text_stays_japanese_but_not_empty():
     ctx = PlanContext.build(D, state(OCT18), NOW, fair(OCT18))
     r = D.rules["GATE-LEAD-2"]
-    n = render.notice_of(Hit(r, what="予約の受付は10/20からです"), ctx, None, "en")
+    n = render_notices.notice_of(Hit(r, what="予約の受付は10/20からです"), ctx, None, "en")
     assert n.what == "予約の受付は10/20からです"
     assert n.do and n.do != "None"
 
@@ -378,7 +380,7 @@ def test_english_caveat_uses_text_en_and_label_en():
     out = render_caveats(cs, lang="en").splitlines()
     for c, line in zip(cs, out):
         en = D.rules[c.rule_id].text_en
-        what, do, _ = render.rule_text(D.rules[c.rule_id], "en")
+        what, do, _ = render_notices.rule_text(D.rules[c.rule_id], "en")
         assert line.startswith(f"Caution: {what} {do}")
         assert "(Japanese:" not in line
         assert not __import__("re").search(r"[ぁ-ゖァ-ヺ一-龯]", line)
@@ -471,9 +473,9 @@ def test_english_reason_texts():
 
 
 def test_english_date_chips_are_weekday_and_md():
-    chips = render.date_chips(OCT18, lang="en")
+    chips = render_assumptions.date_chips(OCT18, lang="en")
     assert [c.label for c in chips] == ["Today 10/18", "Tomorrow 10/19", "Sat 10/24", "Sun 10/25"]
-    assert [c.label for c in render.date_chips(OCT18)] == [
+    assert [c.label for c in render_assumptions.date_chips(OCT18)] == [
         "今日（10/18）",
         "明日（10/19）",
         "今度の土曜（10/24）",
@@ -491,9 +493,14 @@ def test_english_period_chips():
 
 
 def test_english_time_chips():
-    assert [c.label for c in render.time_chips(False, "en")] == ["From 9 am", "From 1 pm", "From 2 pm", "From 3 pm"]
-    assert [c.label for c in render.time_chips(True, "en")][0] == "Now"
-    assert [c.label for c in render.time_chips(True)] == ["今から", "午後から", "14時", "15時"]
+    assert [c.label for c in render_assumptions.time_chips(False, "en")] == [
+        "From 9 am",
+        "From 1 pm",
+        "From 2 pm",
+        "From 3 pm",
+    ]
+    assert [c.label for c in render_assumptions.time_chips(True, "en")][0] == "Now"
+    assert [c.label for c in render_assumptions.time_chips(True)] == ["今から", "午後から", "14時", "15時"]
 
 
 def test_english_change_note_after_chip():
@@ -683,8 +690,8 @@ def test_dynamic_why_keys_round_trip_in_japanese():
     r = D.rules["GATE-LEAD-1"]
     dl = DT(2026, 10, 10, 23, 59)
     h = H(r, block=True, why=f"{r.why}（締切 10月10日）", why_key="why.deadline", why_args=(("d", ("dt", dl)),))
-    assert render.why_text(h) == h.why
-    en = render.why_text(h, "en")
+    assert render_notices.why_text(h) == h.why
+    en = render_notices.why_text(h, "en")
     assert en.startswith(r.text_en["why"]) and en.endswith("(Deadline: 10/10.)")
     h = H(
         D.rules["PLAN-HOURS-TIME"]
@@ -695,8 +702,8 @@ def test_dynamic_why_keys_round_trip_in_japanese():
         why_key="why.hours",
         why_args=(("hrs", ("hours", (("9:00", "16:00"), ("10:00", "15:00")))),),
     )
-    assert render.why_text(h) == h.why
-    assert render.why_text(h, "en") == "Opening hours: 9:00–16:00, 10:00–15:00."
+    assert render_notices.why_text(h) == h.why
+    assert render_notices.why_text(h, "en") == "Opening hours: 9:00–16:00, 10:00–15:00."
 
 
 def test_effort_exclusion_reason_is_english():
@@ -848,10 +855,14 @@ def test_newly_keyed_reasons_round_trip_in_japanese_and_are_english():
             assert h.what is None or h.what_key, (rid, h.what)
             assert h.do is None or h.do_key, (rid, h.do)
             assert h.why is None or h.why == "" or h.why_key, (rid, h.why)
-            assert render.what_text(h) == h.what and render.do_text(h) == h.do and render.why_text(h) == h.why
-            n = render.notice_of(h, ctx, a, "en")
+            assert (
+                render_notices.what_text(h) == h.what
+                and render_notices.do_text(h) == h.do
+                and render_notices.why_text(h) == h.why
+            )
+            n = render_notices.notice_of(h, ctx, a, "en")
             for s in (n.what, n.do, n.why):
-                for part in render.rule_text(h.rule, "en"):  # 規則の英訳の地名の注記「(秋田県)」
+                for part in render_notices.rule_text(h.rule, "en"):  # 規則の英訳の地名の注記「(秋田県)」
                     s = (s or "").replace(part, "")
                 assert _no_ja(s), (rid, s)
     assert seen == KEYED_T4
@@ -862,14 +873,14 @@ def test_keyed_access_texts_in_english():
     act = next(iter(D.activities.values()))
     h = G._svc_hit(svc, act, "")
     published = "The published information is only available in Japanese. Please check the official page."
-    assert render.what_text(h, "en") == published
-    assert render.do_text(h, "en") == "Book by 17:00, 1 day(s) before. Phone 0184-43-2033. " + published
-    assert render.why_text(h, "en") == published
+    assert render_notices.what_text(h, "en") == published
+    assert render_notices.do_text(h, "en") == "Book by 17:00, 1 day(s) before. Phone 0184-43-2033. " + published
+    assert render_notices.why_text(h, "en") == published
     for service_id, site_id in [("SVC-0010", "SITE-0054"), ("SVC-0009", "SITE-0055"), ("SVC-0009", "SITE-0040")]:
         service = next(s for s in D.services if s["id"] == service_id)
         hit = G._svc_hit(service, act, site_id)
-        assert render.what_text(hit, "en") == published
-        assert JA.search(render.what_text(hit, "ja"))
+        assert render_notices.what_text(hit, "en") == published
+        assert JA.search(render_notices.what_text(hit, "ja"))
 
 
 def test_taxi_hit_without_fares_uses_the_rule_why():
@@ -884,9 +895,9 @@ def test_taxi_hit_without_fares_uses_the_rule_why():
     h = G._taxi_hit(act, ctx, taxis)
     assert h.rule.id == "PLAN-TAXI"
     assert h.why is None and h.why_key is None and h.why_args == ()
-    assert render.notice_of(h, ctx, act, "en").why == "Shared transport to this place could not be confirmed."
-    assert render.notice_of(h, ctx, act).why == "乗合交通で行けることを確認できない場所のためです"
-    assert h.do_key == "do.taxi" and render.do_text(h, "en").startswith("Check the pickup time and fare")
+    assert render_notices.notice_of(h, ctx, act, "en").why == "Shared transport to this place could not be confirmed."
+    assert render_notices.notice_of(h, ctx, act).why == "乗合交通で行けることを確認できない場所のためです"
+    assert h.do_key == "do.taxi" and render_notices.do_text(h, "en").startswith("Check the pickup time and fare")
 
 
 def test_heat_danger_text_dictionary_matches_the_data():

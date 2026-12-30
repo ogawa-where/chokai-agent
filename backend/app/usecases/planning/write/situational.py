@@ -25,7 +25,7 @@ from app.usecases.planning.core.dates import md_label
 from app.usecases.planning.core.gates import bear_notices, booking_deadline
 from app.usecases.planning.core.plan_context import PlanContext
 from app.usecases.planning.core.scoring import SEASON_RANGES, base_score, days_to_range, weighted
-from app.usecases.planning.write import render, voi
+from app.usecases.planning.write import render, render_assumptions, voi
 from app.usecases.planning.write.intake_cards import fill_answers
 
 PREF_BUDGET = 1
@@ -284,7 +284,7 @@ class _Candidates:
 
             requested_changes = requested_in(rain) != requested_in(fair)
             if rain and fair and (self.preference_material(rain, fair) or concern or requested_changes):
-                summary = render.weather_summary(base[1], base[0], lang)
+                summary = render_assumptions.weather_summary(base[1], base[0], lang)
                 pop = (
                     (f" ({summary.pop}% chance)" if en else f"（降水確率{summary.pop}%）")
                     if summary.pop is not None

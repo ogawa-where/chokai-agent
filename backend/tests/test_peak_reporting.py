@@ -12,7 +12,7 @@ from app.usecases.planning.core.assemble import Item, in_peak
 from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.peak import should_announce, signature
 from app.usecases.planning.run import engine
-from app.usecases.planning.write import render, situational, voi
+from app.usecases.planning.write import render, render_reason, situational, voi
 from app.usecases.planning.write.answer_text import plan_answer_text
 
 D = get_planning_data()
@@ -61,7 +61,7 @@ def test_peak_reason_precedes_other_secondary_clauses(lang, pinned):
     st = ready()
     ctx, _ = verify.assemble_day(st, NOW, rain(DAY), D)
     act = D.activities["ACT-0106"]
-    reason = render.reason_for(Item(start=0, span=1, act=act, pinned=pinned), ctx, "rain", lang=lang)
+    reason = render_reason.reason_for(Item(start=0, span=1, act=act, pinned=pinned), ctx, "rain", lang=lang)
     assert ("紅葉の見ごろです" if lang == "ja" else "The autumn leaves are at their best") == reason.clauses[1]
     assert len(reason.clauses) <= 3
 

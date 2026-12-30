@@ -10,7 +10,7 @@ from app.usecases.planning.apply.condition_phrases import read_conditions
 from app.usecases.planning.apply.preferences import push_history
 from app.usecases.planning.core.assemble import Evaluator, mode_for
 from app.usecases.planning.core.plan_context import PlanContext
-from app.usecases.planning.write.render import unavailable_reason
+from app.usecases.planning.write.render_notices import unavailable_reason
 
 
 def reuse_requested(text):

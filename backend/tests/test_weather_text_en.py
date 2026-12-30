@@ -55,7 +55,7 @@ def test_season_edge_is_not_called_out_of_season():
     from app.usecases.planning.core.dates import JST
     from app.usecases.planning.core.gates import evaluate
     from app.usecases.planning.core.plan_context import PlanContext
-    from app.usecases.planning.write.render import unavailable_reason
+    from app.usecases.planning.write.render_notices import unavailable_reason
 
     data = get_planning_data()
     act = data.activities["ACT-0905"]  # 10/1〜12/31 の例年の窓。12/26 は終わりの境目（10日以内）

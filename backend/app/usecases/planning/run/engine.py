@@ -77,7 +77,16 @@ from app.usecases.planning.core.plan_view import describe_change
 from app.usecases.planning.core.progress import stage
 from app.usecases.planning.core.travel import round5
 from app.usecases.planning.core.verify import verify_plan
-from app.usecases.planning.write import intake_cards, render, situational
+from app.usecases.planning.write import (
+    intake_cards,
+    render,
+    render_assumptions,
+    render_decisions,
+    render_notes,
+    render_notices,
+    render_reason,
+    situational,
+)
 from app.usecases.planning.write.change_notes import (
     LOGISTICS_KEYS,
     date_swap_note,
@@ -93,7 +102,7 @@ from app.usecases.planning.write.experience import payload as experience_payload
 from app.usecases.planning.write.experience import unavailable
 from app.usecases.planning.write.intake_cards import utterance, values_question
 from app.usecases.planning.write.previous_plan import apply_repeat_note
-from app.usecases.planning.write.render import unavailable_reason
+from app.usecases.planning.write.render_notices import unavailable_reason
 
 
 def _needs_date(state: PlanState, today) -> bool:
@@ -231,7 +240,7 @@ def _no_plan_advice(payload: PlanPayload, st: PlanState, res, now: datetime, wea
         alt.excluded_areas = []
         _, retry = verify.assemble_day(alt, now, weather, data)
         if retry.plan is not None and any(it.act for it in retry.plan.items):
-            area = render.area_of(retry, PlanContext.build(data, alt, now, weather), lang).name
+            area = render_notes.area_of(retry, PlanContext.build(data, alt, now, weather), lang).name
             reason = (
                 (
                     "The selected mountain area is closed for winter."
@@ -609,8 +618,8 @@ def _plan_intake_questions(r: _PlanRun) -> Any:
         payload = PlanPayload(
             status="need_date",
             plan_state=st,
-            assumptions=render.assumptions(st, today, data, lang),
-            date_chips=render.date_chips(today, from_tomorrow=_today_over(now, data), lang=lang),
+            assumptions=render_assumptions.assumptions(st, today, data, lang),
+            date_chips=render_assumptions.date_chips(today, from_tomorrow=_today_over(now, data), lang=lang),
             notes=[warm + t("note.past_date" if past else "note.need_date", lang)],
             change_note=result.change_note,
         )
@@ -731,8 +740,8 @@ def _plan_time_questions(r: _PlanRun) -> Any:
             date=day,
             weekday_ja=weekday_ja(day),
             plan_state=st,
-            assumptions=render.assumptions(st, today, data, lang),
-            time_chips=render.time_chips(day == today, lang),
+            assumptions=render_assumptions.assumptions(st, today, data, lang),
+            time_chips=render_assumptions.time_chips(day == today, lang),
             notes=[warm + t("note.ask_time", lang)],
             change_note=result.change_note,
             sunset=render.hm(PlanContext.build(data, st, now, weather).sun.sunset),
@@ -752,8 +761,10 @@ def _plan_time_questions(r: _PlanRun) -> Any:
             date=day,
             weekday_ja=weekday_ja(day),
             plan_state=st,
-            assumptions=render.assumptions(st, today, data, lang),
-            date_chips=render.date_chips(today, from_tomorrow=is_today or _today_over(now, data), lang=lang),
+            assumptions=render_assumptions.assumptions(st, today, data, lang),
+            date_chips=render_assumptions.date_chips(
+                today, from_tomorrow=is_today or _today_over(now, data), lang=lang
+            ),
             notes=[t("note.day_over_today" if is_today else "note.day_over_late", lang)],
             change_note=stay_ack or result.change_note,
         )
@@ -974,7 +985,7 @@ def _plan_assemble(r: _PlanRun) -> Any:
         alt_ctx, alt_res = verify.assemble_day(alternative, now, weather, data)
         if alt_res.plan and any(it.act for it in alt_res.plan.items):
             st, ctx, res = alternative, alt_ctx, alt_res
-            area = render.area_of(res, ctx, lang).name
+            area = render_notes.area_of(res, ctx, lang).name
             focus_notes.append(
                 f"The mountain area is closed for winter, so I planned your day in {area}."
                 if lang == "en"
@@ -1066,13 +1077,13 @@ def _plan_payload(r: _PlanRun) -> Any:
     slots, checks, excluded = [], [], []
     if res.plan is not None:
         slots = render.build_slots(res, ctx, lang)
-        lifted = render.lift_common(slots)
-        checks = render.day_checks(res, ctx, slots, lifted, lang)
+        lifted = render_notices.lift_common(slots)
+        checks = render_notices.day_checks(res, ctx, slots, lifted, lang)
         placed = {s.activity_id for s in slots if s.activity_id}
-        excluded = render.build_excluded(res, ctx, placed, lang)
+        excluded = render_notes.build_excluded(res, ctx, placed, lang)
     else:
-        excluded = render.build_excluded(res, ctx, set(), lang)
-    weather_sum = render.weather_summary(res, ctx, lang)
+        excluded = render_notes.build_excluded(res, ctx, set(), lang)
+    weather_sum = render_assumptions.weather_summary(res, ctx, lang)
     mode = res.plan.mode if res.plan else "fair"
     if active(st):
         st.asked.append("intake_done")
@@ -1081,18 +1092,21 @@ def _plan_payload(r: _PlanRun) -> Any:
         theme=render.theme(res, ctx, lang),
         date=ctx.day,
         weekday_ja=weekday_ja(ctx.day),
-        area=render.area_of(res, ctx, lang),
-        assumptions=[*render.assumptions(st, today, data, lang), render.weather_assumption(weather_sum, mode, lang)],
+        area=render_notes.area_of(res, ctx, lang),
+        assumptions=[
+            *render_assumptions.assumptions(st, today, data, lang),
+            render_assumptions.weather_assumption(weather_sum, mode, lang),
+        ],
         slots=slots,
         excluded=excluded,
         day_checks=checks,
         weather=weather_sum,
         mode=mode,
-        date_chips=render.date_chips(today, lang=lang) if res.plan is None else [],
-        chips=render.chips(res, ctx, result.extra_chips, lang),
+        date_chips=render_assumptions.date_chips(today, lang=lang) if res.plan is None else [],
+        chips=render_assumptions.chips(res, ctx, result.extra_chips, lang),
         change_note=note,
-        notes=[*focus_notes, *render.notes(res, ctx, lang)],
-        decisions=render.decisions(res, ctx, st, weather_sum, excluded, slots, lang),
+        notes=[*focus_notes, *render_notes.notes(res, ctx, lang)],
+        decisions=render_decisions.decisions(res, ctx, st, weather_sum, excluded, slots, lang),
         question=(
             None
             if st.intake or (action is not None and action.kind in ("undo", "restore"))
@@ -1197,7 +1211,7 @@ def _plan_decorate(r: _PlanRun) -> Any:
                     if round5(travel) < 5
                     else t("addon.car" if ctx.has_car else "addon.travel", lang, n=round5(travel))
                 ),
-                duration=render.duration_label(a, lang),
+                duration=render_reason.duration_label(a, lang),
             )
             payload.addon_offer = AddonOffer(
                 activity_id=a.id,
@@ -1239,7 +1253,7 @@ def _plan_decorate(r: _PlanRun) -> Any:
 
     payload.notes = list(dict.fromkeys(payload.notes))
     if payload.status == "ok":
-        payload.travel_note = render.travel_note(ctx, lang)
+        payload.travel_note = render_notes.travel_note(ctx, lang)
     if st.origin:
         located = [it for it in res.plan.items if item_site(it)] if res.plan else []
         first = located[0] if located else None

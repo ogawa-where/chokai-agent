@@ -17,8 +17,8 @@ from app.usecases.planning.core import assemble, scoring
 from app.usecases.planning.core.dates import JST, weekday_ja
 from app.usecases.planning.core.plan_context import Evaluated, PlanContext, area_name
 from app.usecases.planning.read.preference_mentions import mask_place_names
-from app.usecases.planning.write import intake_cards, render
-from app.usecases.planning.write.render import unavailable_reason
+from app.usecases.planning.write import intake_cards, render, render_assumptions, render_reason
+from app.usecases.planning.write.render_notices import unavailable_reason
 
 
 @dataclass
@@ -271,7 +271,7 @@ def decide(
                 activity_id=act.id,
                 reason=reason,
                 area=area_name(data, act_area, lang),
-                duration=render.duration_label(act, lang),
+                duration=render_reason.duration_label(act, lang),
             )
         )
     result.kind = "options"
@@ -360,7 +360,7 @@ def payload(state, before, now, weather, data, lang="ja", *, area=None, place_la
         date=day,
         weekday_ja=weekday_ja(day) if day else None,
         plan_state=state,
-        assumptions=render.assumptions(state, now.date(), data, lang),
+        assumptions=render_assumptions.assumptions(state, now.date(), data, lang),
         question=decision.question,
     )
 
@@ -452,7 +452,7 @@ def unavailable(state, ctx, act, ev, lang="ja"):
             action=PlanAction(kind="set_condition", key="focus", value=a.id),
             reason=card_reason(a, state, ctx, lang),
             area=area_name(ctx.data, ctx.data.site_of(a).area, lang),
-            duration=render.duration_label(a, lang),
+            duration=render_reason.duration_label(a, lang),
         )
         for _, a in pool[:3]
     ]

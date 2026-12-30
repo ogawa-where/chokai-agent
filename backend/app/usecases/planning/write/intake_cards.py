@@ -24,7 +24,7 @@ from app.usecases.planning.core.origin import (
 from app.usecases.planning.core.plan_context import PlanContext, active, tag_label
 from app.usecases.planning.read.edit_parse import mentioned_activities
 from app.usecases.planning.read.preference_mentions import drop_negated
-from app.usecases.planning.write import render
+from app.usecases.planning.write import render, render_assumptions, render_reason
 from app.usecases.planning.write import voi as voi_probe
 from app.usecases.planning.write.render import build_slots
 
@@ -495,7 +495,7 @@ def _say_touch(u: _Say) -> None:
     touch = ""
     if date_changed and weather and weather.forecast_ok:
         forecast_ctx, res = verify.assemble_day(st, now, weather, data)
-        summary = render.weather_summary(res, forecast_ctx, lang)
+        summary = render_assumptions.weather_summary(res, forecast_ctx, lang)
         if summary.available:
             # 先頭の予報ではなく、選んだプランの県と雨モードに合う予報を使う
             match = re.match(r"\s*(晴れ?|くもり|曇り?|雨|雪)", summary.text or "")
@@ -533,7 +533,7 @@ def _say_touch(u: _Say) -> None:
                     touch = touch.replace(" is forecast", " are forecast")
     if not touch and st.focus in data.activities and "focus_duration" not in st.asked:
         act = data.activities[st.focus]
-        duration = render.duration_label(act, lang)
+        duration = render_reason.duration_label(act, lang)
         if (act.dmin or act.dmax) and duration and p.status != "need_date":
             dur = duration.removeprefix("about ").removeprefix("約")
             touch = t("intake.duration", lang, title=act.name(lang), duration=dur)

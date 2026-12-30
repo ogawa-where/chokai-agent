@@ -138,7 +138,7 @@ def test_excluded_reasons_keep_order_and_deduplicate(lang, expected):
     from app.usecases.planning.core.assemble import assemble
     from app.usecases.planning.core.plan_context import PlanContext
     from app.usecases.planning.core.verify import verify_plan
-    from app.usecases.planning.write import render
+    from app.usecases.planning.write import render, render_assumptions, render_decisions, render_notes
 
     st = state(DAY)
     ctx = PlanContext.build(get_planning_data(), st, NOW, fair(DAY))
@@ -148,8 +148,8 @@ def test_excluded_reasons_keep_order_and_deduplicate(lang, expected):
         Excluded(activity_id=str(i), title=str(i), reason=ExcludedReason(rule_id=str(i), level="stop", text=reason))
         for i, reason in enumerate(["first.", "first.", "second.", "third."])
     ]
-    result = render.decisions(
-        res, ctx, st, render.weather_summary(res, ctx), excluded, render.build_slots(res, ctx, lang), lang
+    result = render_decisions.decisions(
+        res, ctx, st, render_assumptions.weather_summary(res, ctx), excluded, render.build_slots(res, ctx, lang), lang
     )
     text = next(d.text for d in result if d.key == "excluded")
     assert text == expected
@@ -189,7 +189,7 @@ def decision_context(st):
     ],
 )
 def test_lunch_placeholder_clause(lang, lunch_text):
-    from app.usecases.planning.write import render
+    from app.usecases.planning.write import render, render_assumptions, render_decisions, render_notes
 
     st = state(DAY)
     ctx, res = decision_context(st)
@@ -199,7 +199,7 @@ def test_lunch_placeholder_clause(lang, lunch_text):
     lunch.kind = "lunch_placeholder"
     lunch.activity_id = None
     lunch.lunch.packed = False
-    result = render.decisions(res, ctx, st, render.weather_summary(res, ctx), [], slots, lang)
+    result = render_decisions.decisions(res, ctx, st, render_assumptions.weather_summary(res, ctx), [], slots, lang)
     text = next(d.text for d in result if d.key == "placed")
     assert text.endswith(lunch_text.replace("12:00", lunch.start))
     count = sum(s.activity_id is not None for s in slots)
@@ -209,7 +209,7 @@ def test_lunch_placeholder_clause(lang, lunch_text):
 @pytest.mark.parametrize("lang", ["ja", "en"])
 @pytest.mark.parametrize("limit", [None, 3])
 def test_exclusion_total_before_display_limit(lang, limit):
-    from app.usecases.planning.write import render
+    from app.usecases.planning.write import render, render_assumptions, render_decisions, render_notes
 
     st = state(DAY, has_car=False)
     ctx, res = decision_context(st)
@@ -227,9 +227,11 @@ def test_exclusion_total_before_display_limit(lang, limit):
     if limit:
         res.evals = {aid: res.evals[aid] for aid in eligible[:limit]}
     expected_count = limit or len(eligible)
-    excluded = render.build_excluded(res, ctx, placed, lang)
+    excluded = render_notes.build_excluded(res, ctx, placed, lang)
     assert len(excluded) == min(expected_count, 5)
-    result = render.decisions(res, ctx, st, render.weather_summary(res, ctx), excluded, slots, lang)
+    result = render_decisions.decisions(
+        res, ctx, st, render_assumptions.weather_summary(res, ctx), excluded, slots, lang
+    )
     reason_texts = list(dict.fromkeys(e.reason.text for e in excluded))[:2]
     reasons = ("／" if lang == "ja" else "; ").join(
         reason if lang == "ja" else reason.removesuffix(".") for reason in reason_texts

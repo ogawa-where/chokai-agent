@@ -16,7 +16,7 @@ from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.lunch import area_rank, food_line, spot_open
 from app.usecases.planning.core.plan_context import PlanContext
 from app.usecases.planning.core.turn_args import PlanTurn
-from app.usecases.planning.write import render
+from app.usecases.planning.write import render, render_decisions
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "chokai_knowledge/data"
@@ -120,7 +120,7 @@ def test_adjacent_lunch_has_reason_and_travel_minutes(monkeypatch, lang):
     res = assemble.AssembleResult(
         assemble.Assembled("sakata_yunodai", "fair", items, 0, 0), {}, False, [], {}, False, ["sakata_yunodai"]
     )
-    decisions = render.decisions(res, ctx, st, WeatherSummary(available=False), [], [], lang)
+    decisions = render_decisions.decisions(res, ctx, st, WeatherSummary(available=False), [], [], lang)
     text = next(d.text for d in decisions if d.key == "lunch_area")
     assert "5" in text and result[1].name[lang] in text
     assert ("No documented lunch option" if lang == "en" else "行程に合う候補がないので") in text
@@ -136,7 +136,7 @@ def test_rendered_lunch_payload_keeps_food_visible(monkeypatch):
     slot = render.build_slots(res, ctx)[0]
     assert slot.lunch.food == food_line(meal.spot, data)
     assert all(word in slot.lunch.food for word in ["酒田市", "鳥海山荘", "ヨーグルト"])
-    decisions = render.decisions(res, ctx, st, WeatherSummary(available=False), [], [])
+    decisions = render_decisions.decisions(res, ctx, st, WeatherSummary(available=False), [], [])
     assert all(d.key != "lunch_area" for d in decisions)
 
 
