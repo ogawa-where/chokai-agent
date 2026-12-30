@@ -5,7 +5,7 @@
 
 ## 1. 前日
 
-外側 nginx は `deploy/README.md` の構成で公開済み（2026-10-31）。更新のしかたも同じ文書に。
+外側 nginx は `deploy/README.md` の構成で公開しておきます。更新のしかたも同じ文書にあります。
 初回は道路網を先に準備。済んだ段は飛ばされる。
 
 ```bash
@@ -23,7 +23,7 @@ doctor の公開用3行がすべて OK か確認：
 
 スマホで HTTPS の URL を開き、次を一通し試す（英語は右上 JA | EN）。
 登録 → 関心2つ → 相談 → ルート → プランの登録 → マイプラン → ログアウト → ログイン。
-相談は §21.7 の台本の順：
+相談は次の台本の順に行います。
 「I want to go on a trip tomorrow, please make a plan.」→「From 2 pm.」→
 「Make the afternoon an onsen.」→「What time does Apon Nishihama close?」→
 「Could you also make a plan for Sunday?」。別の日は新しい相談へ案内される。
@@ -36,7 +36,7 @@ doctor の公開用3行がすべて OK か確認：
 
 初日の前だけ、試用の記録を消す。バックアップ後に確認が出るので `y`。
 
-消したあと、管理者（`haruka`）は公開 URL から**登録し直し、いったんログアウトしてパスワードでログインし直す**。管理者の権限はログインの回に付く（登録の直後の回は一般の利用者と同じ）ので、ログインし直すまでサイドバーに「管理」は出ない（2026-10-31 に確認）。
+消したあと、管理者（`ADMIN_NAMES` の呼び名）は公開 URL から**登録し直し、いったんログアウトしてパスワードでログインし直す**。管理者の権限はログインの回に付く（登録の直後の回は一般の利用者と同じ）ので、ログインし直すまでサイドバーに「管理」は出ない。
 **2日目以降は消さない。**
 
 ```bash
@@ -122,7 +122,7 @@ PROD=1 docker compose -f compose.yaml -f compose.prod.yaml exec -T postgres psql
 ```
 
 バックアップ時に控えた参加者数と件数が一致するか確認。
-記録の読み方は [21編 §21.8](21_stage2_design.md#218-実験データの書き出しと事実の答えの保持計画82026-10-18)。
+記録の列の定義は [data-dictionary.md](data-dictionary.md)、書き出しの手順は [operations.md](operations.md#記録の書き出し)。
 `participants.csv` は人、`turns.csv` は発話、`plans.csv` は提示プラン、`events.csv` は操作。
 `summary.md` は集計。CSV は BOM 付き UTF-8、時刻は JST、ID で用紙と結ぶ。
 Excel は「データ → テキストまたは CSV から」で読み込む。
