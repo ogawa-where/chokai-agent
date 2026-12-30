@@ -29,7 +29,6 @@ eval/stage2/results/
 eval/live_qa/round*.jsonl
 
 # vLLM実行環境とログ
-llm/.venv-vllm/
 llm/*.log
 
 # ルート検索（OSRM）の前処理済みグラフ（make osrm-build で再生成。数GB）

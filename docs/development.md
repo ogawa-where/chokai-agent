@@ -90,8 +90,6 @@ make dev-backend                           # http://localhost:8100（--reload）
 make dev-frontend                          # http://localhost:5173（API は 8100 へ中継）
 ```
 
-`make dev-vllm` はホストに入れた vLLM（`llm/.venv-vllm`、リポジトリには含まれません）を使う場合だけ使います。
-
 テスト：
 
 ```bash
