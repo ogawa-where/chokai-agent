@@ -140,7 +140,7 @@ def test_every_table_code_is_declared_and_documented():
     used |= {p.code for p in (_errors.problem_of(e) for e in [ChatBusy(), ChatCapacity()]) if p}
     used |= {code for _, code in _errors.VOICE_PROBLEMS.values()}
     assert used <= declared
-    doc = (Path(__file__).resolve().parents[2] / "docs" / "04_api.md").read_text(encoding="utf-8")
+    doc = (Path(__file__).resolve().parents[2] / "docs" / "api.md").read_text(encoding="utf-8")
     section = doc.split("### 5.1", 1)[1].split("\n### ", 1)[0]
     documented = set(re.findall(r"^\| `([a-z_]+)` \|", section, re.M))
     assert declared == documented, (declared - documented, documented - declared)

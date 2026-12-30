@@ -30,7 +30,7 @@
 
 ### 3. 検索せずに答える問題を、構造で塞いだ
 
-LLM が検索せずに事前知識で答え、もっともらしい出典を書く失敗は、プロンプトを強めても消えませんでした。そこで、ターン最初の呼び出しでツール使用を必須にしました（[`agent_graph.py`](../backend/app/usecases/chat_turn/agent_graph.py) の `tool_choice="required"`）。挨拶などは、何も検索しない `scope_note` を選べます。この変更で、ツールを使わない回答は 5 問から 0 問、根拠のない出典は 3 件から 0 件になりました（[`docs/08_eval_report.md`](08_eval_report.md) §4、2026-08 の 46 問評価）。
+LLM が検索せずに事前知識で答え、もっともらしい出典を書く失敗は、プロンプトを強めても消えませんでした。そこで、ターン最初の呼び出しでツール使用を必須にしました（[`agent_graph.py`](../backend/app/usecases/chat_turn/agent_graph.py) の `tool_choice="required"`）。挨拶などは、何も検索しない `scope_note` を選べます。この変更で、ツールを使わない回答は 5 問から 0 問、根拠のない出典は 3 件から 0 件になりました（[`docs/evaluation.md`](evaluation.md) の 2.3、2026-08 の 46 問評価）。
 
 ### 4. 遅さと障害への備え
 
@@ -41,7 +41,7 @@ LLM が検索せずに事前知識で答え、もっともらしい出典を書�
 ### 5. テストと検査の量
 
 - backend は 10,858 件が通過し、41 件が skip です。うち DB を使うテストは 41 件です。frontend は 1,315 件（103 ファイル）です。いずれも 2026-12-31 の実行結果です。
-- 計画エンジンの安全の不変条件は、1 年分 43,800 プランで違反 0 件です（`backend/tests/test_planning_invariants.py`、`-m slow`。[`docs/21_stage2_design.md`](21_stage2_design.md) §13）。
+- 計画エンジンの安全の不変条件は、1 年分 43,800 プランで違反 0 件です（`backend/tests/test_planning_invariants.py`、`-m slow`。[`docs/evaluation.md`](evaluation.md) の 2.7）。
 - 層の依存規則を AST で検査するテスト（`backend/tests/test_layering.py`）と、固定プロンプトとツール定義のトークン予算のテスト（`backend/tests/test_prompt_budget.py`）があります。
 - 行数は backend 本体が約 46,400 行、backend のテストが約 54,400 行です（2026-12-31 に数えた値）。
 
@@ -83,21 +83,21 @@ flowchart LR
 
 - OSRM は、地図に描く経路線と区間の所要時間の表示に使います。計画の移動時間は、OSRM で事前に計算した表（`chokai_knowledge/data/travel_times.json`、作成は [`scripts/build_travel_times.py`](../scripts/build_travel_times.py)）と、表にない組の直線距離からの見積もりです。実行時に OSRM を待ってプランを組むことはありません（[`usecases/routes.py`](../backend/app/usecases/routes.py)、[`planning/core/travel.py`](../backend/app/usecases/planning/core/travel.py)）。
 - 会話の内容は外部の AI サービスに送りません。外への通信は、気象庁の予報・警報と国土地理院の地図だけです（[`docs/development.md`](development.md)）。
-- 設計の全体は [`docs/00_design_overview.md`](00_design_overview.md)、LLM まわりは [`docs/05_llm.md`](05_llm.md) にあります。
+- 設計の全体は [`docs/architecture.md`](architecture.md)、LLM まわりは [`docs/llm.md`](llm.md) にあります。
 
 ## 数字
 
 | 項目 | 値 | 出どころ |
 |---|---|---|
-| 回答完了までの時間（Qwen3.8-27B、46 問） | 平均 25.1 秒、中央値 22.6 秒、p90 36.4 秒 | [`docs/05_llm.md`](05_llm.md) §9（2026-10-09 の測定。その後は測り直していません） |
+| 回答完了までの時間（Qwen3.8-27B、46 問） | 平均 25.1 秒、中央値 22.6 秒、p90 36.4 秒 | [`docs/evaluation.md`](evaluation.md) の 2.4（2026-10-09 の測定。その後は測り直していません） |
 | 最初のトークンまで | 平均 16.4 秒 | 同上 |
-| 獅子ヶ鼻湿原の 64 問 | 64/64、安全の問は全問正解 | [`docs/21_stage2_design.md`](21_stage2_design.md) §20.10 |
+| 獅子ヶ鼻湿原の 64 問 | 64/64、安全の問は全問正解 | [`docs/evaluation.md`](evaluation.md) の 2.6 |
 | 動作確認の 46 問（ツール選択・反復・出典・該当なし・併用） | すべて 1.00。根拠のない出典 0 件 | 同上 |
-| 回答 110 件の原文との照合 | 数字の誤り 0。1 回目の重大 2 件・中 7 件は解消、2 回目は軽微 4 件 | 同上 §20.2、§20.10 |
-| 検索（正解の目印のある 40 問、上位 5 件） | 35/40（0.875） | 同上 §20.10 |
+| 回答 110 件の原文との照合 | 数字の誤り 0。1 回目の重大 2 件・中 7 件は解消、2 回目は軽微 4 件 | [`docs/evaluation.md`](evaluation.md) の 2.5、2.6 |
+| 検索（正解の目印のある 40 問、上位 5 件） | 35/40（0.875） | 同上（2.6） |
 | 知識 | 資料 15 編、体験 76 件、検索の断片（チャンク）1,574 | `chokai_knowledge/`、`GET /health` の値（2026-12-31） |
 
-64 問と 46 問は、開発中の調整にも使った質問集です。64 問のうち 2 問は、答えを見てから採点の語を広げています（§20.10 に記載）。ほかの評価は [`eval/README.md`](../eval/README.md) を見てください。
+64 問と 46 問は、開発中の調整にも使った質問集です。64 問のうち 2 問は、答えを見てから採点の語を広げています（[`docs/evaluation.md`](evaluation.md) の 2.6 に記載）。ほかの評価は [`eval/README.md`](../eval/README.md) を見てください。
 
 ## 制約と分かっている限界
 

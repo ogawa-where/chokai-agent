@@ -1010,7 +1010,7 @@ describe("読み込み中の入力バー（計画2 Task 4）", () => {
   });
 });
 
-describe("ログイン連携（計画2 Task 4・spec §3.3）", () => {
+describe("ログイン連携", () => {
   const USER = { login_id: "K7M2P9QX", display_name: "はるか" };
 
   it("アカウントのボタンは menu ではなく開閉（aria-expanded / aria-controls）で、Escape で閉じて戻る", () => {

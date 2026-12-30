@@ -39,7 +39,7 @@ class SearchResult(BaseModel):
     budget_remaining: int | None = Field(
         default=None,
         description=(
-            "同一ターンのツール結果の残り文字数（03編 §3）。"
+            "同一ターンのツール結果の残り文字数。"
             "ターン状態を持つのは usecases 層のため、catalog 層は None のまま返す"
         ),
     )
