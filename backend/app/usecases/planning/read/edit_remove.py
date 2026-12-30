@@ -33,7 +33,8 @@ _HEDGE = (
 )
 # 「外したらどうなる？」「If I skip …?」：外す言い方でも、問いの中の仮定は外す依頼ではない
 _HYPOTHETICAL = r"たら|もし|キャンセル料|どうなる|\bif\b|\bwhat\s+happens\b"
-_THIRD_PARTY = r"\b(?:people|others?|kids?|child(?:ren)?|wife|husband|he|she|they|everyone)\b"  # 「Do people skip the hot spring?」はほかの人の話
+# 「Do people skip the hot spring?」はほかの人の話
+_THIRD_PARTY = r"\b(?:people|others?|kids?|child(?:ren)?|wife|husband|he|she|they|everyone)\b"
 _FILLER = (
     r"\b(?:i|we|let.s|i.d|rather|do|don.t|not|want|need|no|without|need\s+for|need\s+to|please|the|a|an|any|that|this|to|go|visit|see|"
     r"for|me|us|at|all|now|today|then|thanks|will|won.t)\b"

@@ -308,7 +308,8 @@ async def _edited_plan(
 
     if action.kind == "edit":
         try:
-            spec = EditSpec.loads(action.value)  # pyright: ignore[reportArgumentType] - str 以外は下の TypeError で ActionError にする
+            # str 以外は下の TypeError で ActionError にする
+            spec = EditSpec.loads(action.value)  # pyright: ignore[reportArgumentType]
         except (ValueError, KeyError, TypeError) as exc:
             raise ActionError("invalid edit") from exc
         weather = await fetch_weather_context(settings=settings or get_settings())

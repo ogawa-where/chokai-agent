@@ -294,7 +294,8 @@ class MemoryRepos:
         ]
 
     async def update_conversation(self, conversation_id: int, **values: Any) -> None:
-        """削除していない会話の列を values で更新する。expected_source（title_source の候補の並び）を渡したときは、現在の title_source がその中のときだけ更新する。条件に合わなければ何もしない（id が無いときも、削除済みと同じく何もしない）。"""
+        """削除していない会話の列を values で更新する。expected_source（title_source の候補の並び）を渡したときは、現在の title_source がその中のときだけ更新する。
+        条件に合わなければ何もしない（id が無いときも、削除済みと同じく何もしない）。"""
         expected = values.pop("expected_source", None)
         row = self._convs.get(conversation_id)
         if row is not None and row.deleted_at is None and (expected is None or row.title_source in expected):
@@ -314,7 +315,8 @@ class MemoryRepos:
         self._convs[conversation_id] = dataclasses.replace(self._convs[conversation_id], last_at=at)
 
     async def add_message(self, conversation_id: int, role: str, content: str, meta: dict) -> MessageRow:
-        """発話を追加して返す（meta は複製して保存する）。利用者の発話で meta に turn_scope と client_turn_id があり、同じ組の発話が保存済みなら DuplicateTurn。会話が無ければ IntegrityError。"""
+        """発話を追加して返す（meta は複製して保存する）。利用者の発話で meta に turn_scope と client_turn_id があり、同じ組の発話が保存済みなら DuplicateTurn。
+        会話が無ければ IntegrityError。"""
         if conversation_id not in self._convs:
             _foreign_key_violation("messages_conversation_id_fkey")
         if role not in ("user", "assistant"):
@@ -391,7 +393,8 @@ class MemoryRepos:
         trigger: str,
         undo_of: int | None,
     ) -> SnapshotRow:
-        """スナップショットを追加して返す。seq は同じ会話の前の最大+1、proposal_no は payload の proposal_no（無ければ 1）。会話・undo_of のスナップショットが無ければ IntegrityError。"""
+        """スナップショットを追加して返す。seq は同じ会話の前の最大+1、proposal_no は payload の proposal_no（無ければ 1）。
+        会話・undo_of のスナップショットが無ければ IntegrityError。"""
         if conversation_id not in self._convs:
             _foreign_key_violation("plan_snapshots_conversation_id_fkey")
         if undo_of is not None and undo_of not in self._snapshots:
