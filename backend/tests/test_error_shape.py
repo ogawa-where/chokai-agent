@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
+from types import SimpleNamespace
 from typing import get_args
 
 import pytest
@@ -13,7 +14,7 @@ from fastapi.testclient import TestClient
 from app.core.startup import set_repos
 from app.crud.repos_memory import MemoryRepos
 from app.main import create_app
-from app.routers import _errors
+from app.routers import _errors, knowledge
 from app.routers._sse import sse_error, sse_error_for
 from app.schemas.errors import ErrorCode
 from app.usecases import accounts, admin, conversations, llm_profile, saved_plans
@@ -44,7 +45,9 @@ def _check(res, status: int, detail, code: str) -> None:
     assert res.headers["X-Error-Code"] == code
 
 
-def test_http_errors_keep_status_and_detail_and_add_code(client):
+def test_http_errors_keep_status_and_detail_and_add_code(client, monkeypatch):
+    # 検索の索引と埋め込みモデルが無い環境でも 404 を確かめられるよう、資料は空の代役にする
+    monkeypatch.setattr(knowledge, "get_knowledge_store", lambda: SimpleNamespace(chunks=[], sections=[]))
     _check(client.get("/auth/me"), 401, "ログインしていません", "unauthenticated")
     _check(client.get("/admin/users"), 401, "ログインしていません", "unauthenticated")
     _login(client)

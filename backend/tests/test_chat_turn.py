@@ -275,9 +275,10 @@ async def test_two_consecutive_tool_errors_abort_with_error():
 
 class DeadModel(ScriptedChatModel):
     async def _astream(self, *a, **kw):
+        import httpx
         from openai import APIConnectionError
 
-        raise APIConnectionError(request=None)
+        raise APIConnectionError(request=httpx.Request("POST", "http://test"))
         yield  # pragma: no cover
 
     def _stream(self, *a, **kw):
