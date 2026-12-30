@@ -92,8 +92,8 @@
             {
                 "code": "reportArgumentType",
                 "range": {
-                    "startColumn": 12,
-                    "endColumn": 41,
+                    "startColumn": 8,
+                    "endColumn": 37,
                     "lineCount": 1
                 }
             },
@@ -568,32 +568,32 @@
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
-                    "startColumn": 27,
-                    "endColumn": 35,
+                    "startColumn": 19,
+                    "endColumn": 27,
                     "lineCount": 1
                 }
             },
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
-                    "startColumn": 62,
-                    "endColumn": 70,
+                    "startColumn": 54,
+                    "endColumn": 62,
                     "lineCount": 1
                 }
             },
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
-                    "startColumn": 20,
-                    "endColumn": 28,
+                    "startColumn": 12,
+                    "endColumn": 20,
                     "lineCount": 1
                 }
             },
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
-                    "startColumn": 43,
-                    "endColumn": 51,
+                    "startColumn": 35,
+                    "endColumn": 43,
                     "lineCount": 1
                 }
             }
@@ -722,96 +722,96 @@
             {
                 "code": "reportArgumentType",
                 "range": {
-                    "startColumn": 47,
-                    "endColumn": 52,
+                    "startColumn": 43,
+                    "endColumn": 48,
                     "lineCount": 1
                 }
             },
             {
                 "code": "reportArgumentType",
                 "range": {
-                    "startColumn": 47,
-                    "endColumn": 52,
+                    "startColumn": 43,
+                    "endColumn": 48,
                     "lineCount": 1
                 }
             },
             {
                 "code": "reportOperatorIssue",
                 "range": {
-                    "startColumn": 19,
-                    "endColumn": 35,
+                    "startColumn": 15,
+                    "endColumn": 31,
                     "lineCount": 1
                 }
             },
             {
                 "code": "reportOperatorIssue",
                 "range": {
-                    "startColumn": 24,
-                    "endColumn": 35,
+                    "startColumn": 20,
+                    "endColumn": 31,
                     "lineCount": 1
                 }
             },
             {
                 "code": "reportOperatorIssue",
                 "range": {
-                    "startColumn": 25,
-                    "endColumn": 53,
+                    "startColumn": 21,
+                    "endColumn": 49,
                     "lineCount": 1
                 }
             },
             {
                 "code": "reportAttributeAccessIssue",
                 "range": {
-                    "startColumn": 23,
-                    "endColumn": 28,
-                    "lineCount": 1
-                }
-            },
-            {
-                "code": "reportArgumentType",
-                "range": {
-                    "startColumn": 41,
-                    "endColumn": 46,
-                    "lineCount": 1
-                }
-            },
-            {
-                "code": "reportArgumentType",
-                "range": {
-                    "startColumn": 41,
-                    "endColumn": 46,
-                    "lineCount": 1
-                }
-            },
-            {
-                "code": "reportOperatorIssue",
-                "range": {
                     "startColumn": 19,
-                    "endColumn": 35,
+                    "endColumn": 24,
+                    "lineCount": 1
+                }
+            },
+            {
+                "code": "reportArgumentType",
+                "range": {
+                    "startColumn": 37,
+                    "endColumn": 42,
+                    "lineCount": 1
+                }
+            },
+            {
+                "code": "reportArgumentType",
+                "range": {
+                    "startColumn": 37,
+                    "endColumn": 42,
                     "lineCount": 1
                 }
             },
             {
                 "code": "reportOperatorIssue",
                 "range": {
-                    "startColumn": 24,
-                    "endColumn": 35,
+                    "startColumn": 15,
+                    "endColumn": 31,
+                    "lineCount": 1
+                }
+            },
+            {
+                "code": "reportOperatorIssue",
+                "range": {
+                    "startColumn": 20,
+                    "endColumn": 31,
                     "lineCount": 1
                 }
             },
             {
                 "code": "reportArgumentType",
                 "range": {
-                    "startColumn": 12,
-                    "endColumn": 28,
+                    "startColumn": 8,
+                    "endColumn": 24,
                     "lineCount": 1
                 }
             },
             {
                 "code": "reportArgumentType",
                 "range": {
-                    "startColumn": 12,
-                    "endColumn": 28,
+                    "startColumn": 8,
+                    "endColumn": 24,
                     "lineCount": 1
                 }
             },
@@ -1184,16 +1184,16 @@
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
-                    "startColumn": 99,
-                    "endColumn": 103,
+                    "startColumn": 43,
+                    "endColumn": 47,
                     "lineCount": 1
                 }
             },
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
-                    "startColumn": 47,
-                    "endColumn": 51,
+                    "startColumn": 99,
+                    "endColumn": 103,
                     "lineCount": 1
                 }
             },
@@ -1208,16 +1208,16 @@
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
-                    "startColumn": 56,
-                    "endColumn": 60,
+                    "startColumn": 64,
+                    "endColumn": 68,
                     "lineCount": 1
                 }
             },
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
-                    "startColumn": 21,
-                    "endColumn": 31,
+                    "startColumn": 17,
+                    "endColumn": 27,
                     "lineCount": 1
                 }
             }
@@ -1262,8 +1262,8 @@
             {
                 "code": "reportOperatorIssue",
                 "range": {
-                    "startColumn": 18,
-                    "endColumn": 36,
+                    "startColumn": 14,
+                    "endColumn": 32,
                     "lineCount": 1
                 }
             }
@@ -1330,8 +1330,8 @@
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
-                    "startColumn": 28,
-                    "endColumn": 35,
+                    "startColumn": 24,
+                    "endColumn": 31,
                     "lineCount": 1
                 }
             }
@@ -1350,40 +1350,40 @@
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
-                    "startColumn": 26,
-                    "endColumn": 31,
-                    "lineCount": 1
-                }
-            },
-            {
-                "code": "reportOptionalMemberAccess",
-                "range": {
-                    "startColumn": 54,
-                    "endColumn": 59,
+                    "startColumn": 42,
+                    "endColumn": 47,
                     "lineCount": 1
                 }
             },
             {
                 "code": "reportOptionalOperand",
                 "range": {
-                    "startColumn": 73,
-                    "endColumn": 80,
+                    "startColumn": 61,
+                    "endColumn": 68,
                     "lineCount": 1
                 }
             },
             {
                 "code": "reportOptionalOperand",
                 "range": {
-                    "startColumn": 92,
-                    "endColumn": 97,
+                    "startColumn": 80,
+                    "endColumn": 85,
                     "lineCount": 1
                 }
             },
             {
                 "code": "reportArgumentType",
                 "range": {
-                    "startColumn": 37,
-                    "endColumn": 38,
+                    "startColumn": 25,
+                    "endColumn": 26,
+                    "lineCount": 1
+                }
+            },
+            {
+                "code": "reportOptionalMemberAccess",
+                "range": {
+                    "startColumn": 26,
+                    "endColumn": 31,
                     "lineCount": 1
                 }
             },
@@ -1788,24 +1788,58 @@
             {
                 "code": "reportPossiblyUnboundVariable",
                 "range": {
-                    "startColumn": 36,
-                    "endColumn": 43,
+                    "startColumn": 32,
+                    "endColumn": 39,
+                    "lineCount": 1
+                }
+            }
+        ],
+        "./app/usecases/travel_estimate.py": [
+            {
+                "code": "reportOptionalMemberAccess",
+                "range": {
+                    "startColumn": 52,
+                    "endColumn": 55,
                     "lineCount": 1
                 }
             },
             {
-                "code": "reportCallIssue",
+                "code": "reportOptionalMemberAccess",
                 "range": {
-                    "startColumn": 17,
-                    "endColumn": 71,
-                    "lineCount": 9
+                    "startColumn": 59,
+                    "endColumn": 62,
+                    "lineCount": 1
                 }
             },
             {
-                "code": "reportArgumentType",
+                "code": "reportOptionalMemberAccess",
                 "range": {
-                    "startColumn": 14,
-                    "endColumn": 34,
+                    "startColumn": 68,
+                    "endColumn": 71,
+                    "lineCount": 1
+                }
+            },
+            {
+                "code": "reportOptionalMemberAccess",
+                "range": {
+                    "startColumn": 75,
+                    "endColumn": 78,
+                    "lineCount": 1
+                }
+            },
+            {
+                "code": "reportOptionalMemberAccess",
+                "range": {
+                    "startColumn": 27,
+                    "endColumn": 30,
+                    "lineCount": 1
+                }
+            },
+            {
+                "code": "reportOptionalMemberAccess",
+                "range": {
+                    "startColumn": 34,
+                    "endColumn": 37,
                     "lineCount": 1
                 }
             }
