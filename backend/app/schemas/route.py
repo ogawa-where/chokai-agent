@@ -35,7 +35,7 @@ RouteErrorCode = Literal["origin_far", "stop_far", "partial", "failed", "disable
 """
 
 OriginMode = Literal["here", "tap", "station", "search", "chat", "question"]
-"""出発点の選び方：現在地（here）・地図のタップ（tap）・道の駅の候補（station）・場所の検索（search）・チャットでの指定（chat）・質問カードでの回答（question）。"""
+"""出発点の選び方：現在地（here）・地図のタップ（tap）・道の駅の候補（station）・場所の検索（search）。chat・question も受け付けるが、いまの画面は送らない。"""
 
 
 class RoutePayload(BaseModel):
