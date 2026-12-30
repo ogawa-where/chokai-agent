@@ -20,6 +20,17 @@ logger = logging.getLogger(__name__)
 # 「vLLM 疎通失敗」のログは app.routers.health の logger 名で出す（運用側のログ絞り込みを変えない）
 health_logger = logging.getLogger("app.routers.health")
 
+# vLLM の /models への疎通確認の待ち時間（秒）
+PROBE_TIMEOUT_S = 3.0
+
+
+async def _get_models(base_url: str, timeout: float, headers: dict[str, str] | None = None) -> httpx.Response:
+    """vLLM（OpenAI互換）の /models を取る。HTTP の失敗は例外にする。"""
+    async with httpx.AsyncClient(timeout=timeout) as client:
+        response = await client.get(f"{base_url.rstrip('/')}/models", headers=headers)
+        response.raise_for_status()
+        return response
+
 
 class EndpointPool:
     def __init__(self):
@@ -50,9 +61,7 @@ class EndpointPool:
             if not url:
                 return
             try:
-                async with httpx.AsyncClient(timeout=3) as client:
-                    response = await client.get(url + '/models', headers={'Authorization': f'Bearer {settings.vllm_api_key}'})
-                    response.raise_for_status()
+                await _get_models(url, PROBE_TIMEOUT_S, {'Authorization': f'Bearer {settings.vllm_api_key}'})
                 self.healthy[url] = True
             except Exception:  # noqa: BLE001 - ヘルスチェックの失敗は非健全として記録する
                 self.healthy[url] = False
@@ -118,13 +127,11 @@ def pick_llm_endpoint(settings=None, conversation_id=None):
         current.reset(token)
 
 
-async def probe_vllm(base_url: str, model: str, timeout: float = 3.0) -> dict:
+async def probe_vllm(base_url: str, model: str, timeout: float = PROBE_TIMEOUT_S) -> dict:
     """vLLM（OpenAI互換）に疎通確認する。モデル名の一致もあわせて見る。"""
     try:
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            res = await client.get(f"{base_url.rstrip('/')}/models")
-            res.raise_for_status()
-            served = [m.get("id") for m in res.json().get("data", [])]
+        res = await _get_models(base_url, timeout)
+        served = [m.get("id") for m in res.json().get("data", [])]
     except Exception as exc:  # noqa: BLE001 - 死活確認なので理由は要約だけ返す
         health_logger.warning("vLLM 疎通失敗: %s", exc)
         return {"reachable": False, "model": model, "served_models": [], "error": type(exc).__name__}
@@ -171,6 +178,7 @@ def endpoint_turn(*, stream=False, settings_arg=None, conversation_arg=None):
 
 def build_chat_model(settings, **kwargs):
     if not settings.vllm_extra_base_urls.strip():
+        # テストが langchain_openai.ChatOpenAI を差し替えるので、呼ぶ時に取り込む
         from langchain_openai import ChatOpenAI
         return ChatOpenAI(**kwargs)
     return PooledChatOpenAI(**kwargs)
@@ -185,6 +193,14 @@ def build_endpoint_model(settings, **kwargs):
     return build_chat_model(settings, base_url=url, api_key=settings.vllm_api_key, model=model, **kwargs)
 
 
+def _pooled_turn() -> TurnEndpoint | None:
+    """接続先を振り分ける対象のターン。ターン外・追加の接続先なしなら None。"""
+    turn = current.get()
+    if turn is None or not turn.settings.vllm_extra_base_urls.strip():
+        return None
+    return turn
+
+
 class PooledChatOpenAI(ChatOpenAI):
     def target(self, turn):
         client = AsyncOpenAI(base_url=turn.url, api_key=self.openai_api_key.get_secret_value(),
@@ -192,9 +208,9 @@ class PooledChatOpenAI(ChatOpenAI):
         return self.model_copy(update={'async_client': client.chat.completions, 'root_async_client': client})
 
     async def _agenerate(self, *args, **kwargs):
-        if current.get() is None or not current.get().settings.vllm_extra_base_urls.strip():
+        turn = _pooled_turn()
+        if turn is None:
             return await super()._agenerate(*args, **kwargs)
-        turn = current.get()
         first = turn.calls == 0
         turn.calls += 1
         for attempt in range(2):
@@ -209,11 +225,11 @@ class PooledChatOpenAI(ChatOpenAI):
         return None
 
     async def _astream(self, *args, **kwargs):
-        if current.get() is None or not current.get().settings.vllm_extra_base_urls.strip():
+        turn = _pooled_turn()
+        if turn is None:
             async for chunk in super()._astream(*args, **kwargs):
                 yield chunk
             return
-        turn = current.get()
         first = turn.calls == 0
         turn.calls += 1
         emitted = False

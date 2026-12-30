@@ -14,6 +14,8 @@ from app.crud.repos import Repos, UserRow
 
 logger = logging.getLogger(__name__)
 MAX_BYTES = 2 * 1024 * 1024
+# 音声認識サービスの応答待ち（秒）
+STT_TIMEOUT_S = 60
 
 
 VoiceKey = Literal["too_many", "unavailable", "failed", "too_long", "too_large"]
@@ -59,7 +61,7 @@ class VoiceLimiter:
 
 async def forward_audio(url: str, body: bytes, content_type: str, lang: str) -> httpx.Response:
     """信頼したローカルサービスへ、ディスクを介さず中継する。"""
-    async with httpx.AsyncClient(timeout=60, trust_env=False) as client:
+    async with httpx.AsyncClient(timeout=STT_TIMEOUT_S, trust_env=False) as client:
         return await client.post(url.rstrip('/') + '/transcribe', params={'lang': lang},
                                  content=body, headers={'Content-Type': content_type})
 
