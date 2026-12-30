@@ -53,7 +53,7 @@ AI は、人の判断を助けるだけでなく、行為そのものを代わ�
 読み取れなかった頼みは、了解したふりをせず、どの部分が反映できていないかを伝えます。宿泊をともなう旅行と、公園の外の地域は対象にしていません。
 
 **データを外に出さない。**
-言語モデルは研究室のサーバーの中で動かしており、会話の内容を外部の AI サービスに送りません。外への通信は、気象庁の予報・警報と、国土地理院の地図だけです。現在地の情報はサーバーに送りません。
+言語モデルは研究室のサーバーの中で動かしており、会話の内容を外部の AI サービスに送りません。サーバーから外への通信は、気象庁の予報・警報だけです。地図とフォントは、ブラウザが外のサービス（OpenFreeMap、国土地理院、Google Fonts）から読みます。現在地の情報はサーバーに送りません。
 
 ## しくみ
 
@@ -113,5 +113,5 @@ flowchart LR
 ## データの出典
 
 - 天気予報・警報：気象庁
-- 地図：国土地理院
+- 地図：[OpenFreeMap](https://openfreemap.org/)（© OpenMapTiles、データは OpenStreetMap contributors）、国土地理院
 - 場所の検索と道のり：[OpenStreetMap contributors](https://www.openstreetmap.org/copyright)（[ODbL](https://opendatacommons.org/licenses/odbl/1-0/)）

@@ -53,10 +53,9 @@ LangGraph は、ツールを呼ぶ LLM とツール実行を回す 5 ノード�
 
 ```mermaid
 flowchart LR
-    U(["利用者の発話"]) --> R["規則の表 ROUTE<br>コードだけで返せるか"]
+    U(["利用者の発話"]) --> R["規則の表 ROUTE<br>意図の判定（規則 + LLM 3 秒）を含む<br>コードだけで返せるか"]
     R -->|返せる| F
-    R -->|返せない| I["意図の判定<br>規則 + LLM 3 秒"]
-    I --> G["LangGraph のループ<br>初回はツール必須"]
+    R -->|返せない| G["LangGraph のループ<br>初回はツール必須"]
     G --> T["ツール<br>search / grep / get_forecast"]
     T --> G
     G -->|plan_day / edit_plan| P["計画エンジン<br>判定・採点・組み立て"]
@@ -78,11 +77,11 @@ flowchart LR
     A --> OS["OSRM<br>車・徒歩"]
     A --> ST["音声認識<br>faster-whisper"]
     A -.-> EX["外部: 気象庁の予報・警報"]
-    B -.-> GS["外部: 国土地理院の地図"]
+    B -.-> GS["外部: 地図（OpenFreeMap・国土地理院）<br>フォント（Google Fonts）"]
 ```
 
 - OSRM は、地図に描く経路線と区間の所要時間の表示に使います。計画の移動時間は、OSRM で事前に計算した表（`chokai_knowledge/data/travel_times.json`、作成は [`scripts/build_travel_times.py`](../scripts/build_travel_times.py)）と、表にない組の直線距離からの見積もりです。実行時に OSRM を待ってプランを組むことはありません（[`usecases/routes.py`](../backend/app/usecases/routes.py)、[`planning/core/travel.py`](../backend/app/usecases/planning/core/travel.py)）。
-- 会話の内容は外部の AI サービスに送りません。外への通信は、気象庁の予報・警報と国土地理院の地図だけです（[`docs/development.md`](development.md)）。
+- 会話の内容は外部の AI サービスに送りません。サーバーから外への通信は、気象庁の予報・警報だけです。ブラウザは、地図（OpenFreeMap、読めないときは国土地理院）とフォント（Google Fonts）を外から読みます（[`docs/development.md`](development.md)）。
 - 設計の全体は [`docs/architecture.md`](architecture.md)、LLM まわりは [`docs/llm.md`](llm.md) にあります。
 
 ## 数字
@@ -148,5 +147,5 @@ flowchart LR
 ## データの出典
 
 - 天気予報・警報: 気象庁
-- 地図: 国土地理院
+- 地図: [OpenFreeMap](https://openfreemap.org/)（© OpenMapTiles、データは OpenStreetMap contributors）、国土地理院
 - 場所の検索と道のり: [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)（[ODbL](https://opendatacommons.org/licenses/odbl/1-0/)）
