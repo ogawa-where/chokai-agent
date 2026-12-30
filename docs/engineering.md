@@ -8,11 +8,6 @@
 
 商業化が進んでいない自然公園で、訪れる人と体験のミスマッチを減らせるかを検証する研究用の試作です。
 
-<p align="center">
-  <img src="images/plan51/plan-light.png" alt="チャット画面（日本語、スマートフォン）" width="260">
-  <img src="images/plan62/before-ja-map.png" alt="プランと地図の画面（日本語、スマートフォン）" width="260">
-</p>
-
 ## 触ってみる
 
 公開 URL: https://mafu.cps.akita-pu.ac.jp/
@@ -132,7 +127,7 @@ flowchart LR
 |---|---|
 | LLM | Qwen3.8-27B（AWQ 4bit）を vLLM でローカル実行 |
 | backend | Python 3.12、FastAPI、LangGraph、PostgreSQL（Alembic で移行）、SSE |
-| frontend | React、TypeScript、Tailwind CSS、Leaflet |
+| frontend | React、TypeScript、Tailwind CSS、Leaflet と MapLibre GL（地図） |
 | 検索 | 密ベクトル ruri-v3-310m と疎ベクトル bge-m3 を RRF で融合、表記どおりの全文検索（grep）を併用 |
 | 経路・音声 | OSRM、faster-whisper |
 
