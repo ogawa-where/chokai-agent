@@ -37,11 +37,13 @@ jobs:
           uvx ruff@${{ env.RUFF_VERSION }} format --config pyproject.toml --check
           app tests ../eval ../scripts ../stt ../model-switcher ../chokai_knowledge/tools
       # 型検査は依存（torch など）の型を解決するため、テストと同じ CPU 版の環境を使う
-      - name: 依存を入れる（CPU 版 torch）
+      - name: 依存を入れる（uv.lock の版・CPU 版 torch）
         working-directory: backend
         run: |
           uv venv .venv --python 3.12
-          uv pip install --python .venv/bin/python --torch-backend=cpu -r pyproject.toml --group dev
+          uv export --frozen --no-hashes --no-emit-project --no-header --group dev | grep -vE '^(nvidia-|cuda-|triton==)' > "$RUNNER_TEMP/requirements-ci.txt"
+          uv pip install --python .venv/bin/python --torch-backend=cpu --no-deps -r "$RUNNER_TEMP/requirements-ci.txt"
+          uv pip check --python .venv/bin/python
       - name: basedpyright
         working-directory: backend
         run: uvx basedpyright --pythonpath .venv/bin/python
@@ -77,12 +79,15 @@ jobs:
           version: ${{ env.UV_VERSION }}
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
-      # uv.lock のままだと Linux で CUDA 一式（数 GB）を引くので、Dockerfile と同じく CPU 版 torch を入れる
-      - name: 依存を入れる（CPU 版 torch）
+      # 版は uv.lock どおり（手元と同じ）。lock のままだと Linux で CUDA 一式（数 GB）を引くので、
+      # CUDA の行（nvidia-・cuda-・triton）を除き、torch だけ --torch-backend=cpu で同じ版の CPU 版にする
+      - name: 依存を入れる（uv.lock の版・CPU 版 torch）
         working-directory: backend
         run: |
           uv venv .venv --python 3.12
-          uv pip install --python .venv/bin/python --torch-backend=cpu -r pyproject.toml --group dev
+          uv export --frozen --no-hashes --no-emit-project --no-header --group dev | grep -vE '^(nvidia-|cuda-|triton==)' > "$RUNNER_TEMP/requirements-ci.txt"
+          uv pip install --python .venv/bin/python --torch-backend=cpu --no-deps -r "$RUNNER_TEMP/requirements-ci.txt"
+          uv pip check --python .venv/bin/python
       - name: pytest
         working-directory: backend
         run: >-
