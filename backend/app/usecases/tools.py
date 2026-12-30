@@ -1025,11 +1025,8 @@ async def plan_day(
         started = time.monotonic()
         text_ops = []
         if turn.plan_payload is not None and turn.plan_payload.status == 'ok':
-            try:
-                from app.usecases.plan_edit_tool import engine
-                text_ops = engine().ops_from_text(turn.user_text, turn)
-            except ModuleNotFoundError:
-                pass
+            from app.usecases.plan_edit_tool import engine
+            text_ops = engine().ops_from_text(turn.user_text, turn)
         payload = await run_plan_day(args, turn, ctx.settings)
         if payload.edit_result:
             from app.usecases.plan_edit_tool import record_edit
