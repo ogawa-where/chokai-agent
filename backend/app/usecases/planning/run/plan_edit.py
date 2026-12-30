@@ -327,9 +327,8 @@ def _run_plan_edit(
     return record_result(run)
 
 
-def plan_context_block(payload: PlanPayload, state: PlanState, data, *, now, weather, lang: str = "ja") -> str:
-    """表示中のプラン（番号つきの体験・お昼・足せる候補）を、LLM に渡す文脈の文章にする。"""
-    ctx = PlanContext.build(data, state, now, weather)
+def _context_header_lines(payload: PlanPayload, state: PlanState, data, ctx: PlanContext, lang: str) -> list[str]:
+    """文脈の見出し（日付・時刻・出発地・交通・降水確率）の行を組む。"""
     en = lang == "en"
     lines = ["## Current plan (edit_plan)" if en else "## 表示中のプラン（edit_plan）"]
     # 「最初の場所」「午後の散策」は前の会話のプランではなく、この番号で読む
@@ -370,6 +369,13 @@ def plan_context_block(payload: PlanPayload, state: PlanState, data, *, now, wea
             if payload.weather.pop is not None
             else ""
         )
+    return lines
+
+
+def _plan_slot_lines(payload: PlanPayload, state: PlanState, data, lang: str) -> list[str]:
+    """表示中のプランの体験・お昼を、時刻順に番号つきの行にする。"""
+    en = lang == "en"
+    lines: list[str] = []
     n = 0
     for s in sorted(payload.slots, key=lambda s: int(s.start.replace(":", ""))):
         if s.activity_id:
@@ -398,29 +404,38 @@ def plan_context_block(payload: PlanPayload, state: PlanState, data, *, now, wea
                     else ("packed lunch" if en else "お弁当")
                 )
             )
-    if not en:
-        lines.append(
-            "施設の状態は次の体験データを優先する。検索資料の別施設の状態と混同しない。駐車場・トイレの質問には、各施設について資料に明記された設備だけを短く答える。"
-        )
-        for slot in payload.slots:
-            a = data.activities.get(slot.activity_id)
-            if a:
-                hours = (
-                    "・".join(
-                        f"{h['open']}〜{h['close']}"
-                        for h in a.raw.get("operating_hours", [])
-                        if h.get("open") and h.get("close")
-                    )
-                    or "営業時間の指定なし"
+    return lines
+
+
+def _facility_status_lines(payload: PlanPayload, data) -> list[str]:
+    """日本語の文脈に付ける、各施設の状態と営業時間の行を組む。"""
+    lines: list[str] = []
+    lines.append(
+        "施設の状態は次の体験データを優先する。検索資料の別施設の状態と混同しない。駐車場・トイレの質問には、各施設について資料に明記された設備だけを短く答える。"
+    )
+    for slot in payload.slots:
+        a = data.activities.get(slot.activity_id)
+        if a:
+            hours = (
+                "・".join(
+                    f"{h['open']}〜{h['close']}"
+                    for h in a.raw.get("operating_hours", [])
+                    if h.get("open") and h.get("close")
                 )
-                status = "営業中" if a.status == "active" else a.status
-            elif slot.lunch:
-                hours = slot.lunch.hours or "営業時間の指定なし"
-                status = "営業中"
-            else:
-                continue
-            lines.append(f"{slot.title}：{status}（資料の営業時間：{hours}）")
-    candidates = []
+                or "営業時間の指定なし"
+            )
+            status = "営業中" if a.status == "active" else a.status
+        elif slot.lunch:
+            hours = slot.lunch.hours or "営業時間の指定なし"
+            status = "営業中"
+        else:
+            continue
+        lines.append(f"{slot.title}：{status}（資料の営業時間：{hours}）")
+    return lines
+
+
+def _restorable_ids(payload: PlanPayload, state: PlanState, data, now, weather, lang: str) -> set[str]:
+    """外した施設のうち、延長すれば戻せるものの id を、試し組みで確かめる。"""
     restored = set()
     # 外した施設は延長への同意があるときだけ、最大二回の試し組みで復帰可能か確かめる。
     if state.day.evening_until:
@@ -434,6 +449,19 @@ def plan_context_block(payload: PlanPayload, state: PlanState, data, *, now, wea
             candidate = engine.plan(trial, now, weather, data=data, lang=lang)
             if edit_satisfied(spec, payload, candidate, data):
                 restored.add(removed.id)
+    return restored
+
+
+def plan_context_block(payload: PlanPayload, state: PlanState, data, *, now, weather, lang: str = "ja") -> str:
+    """表示中のプラン（番号つきの体験・お昼・足せる候補）を、LLM に渡す文脈の文章にする。"""
+    ctx = PlanContext.build(data, state, now, weather)
+    en = lang == "en"
+    lines = _context_header_lines(payload, state, data, ctx, lang)
+    lines.extend(_plan_slot_lines(payload, state, data, lang))
+    if not en:
+        lines.extend(_facility_status_lines(payload, data))
+    candidates = []
+    restored = _restorable_ids(payload, state, data, now, weather, lang)
     for a in data.activities.values():
         if (
             a.id in {d.id for d in state.dismissed if not d.automatic}
