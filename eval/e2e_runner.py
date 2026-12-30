@@ -1,4 +1,4 @@
-"""Stage 1 エージェントの E2E 評価器（E1〜E5）。
+"""エージェントの E2E 評価器（E1〜E5）。
 
 `backend/app/usecases/chat_turn/`（entry.py）の `stream_chat_turn` を **in-process で直接呼ぶ**
 （HTTP を介さない）。44問の検索評価セット＋型H 2問を **1問=1会話** で逐次実行し、
@@ -782,7 +782,7 @@ def write_outputs(run_dir: Path, transcripts: Sequence[dict], metrics: dict) -> 
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description="Stage 1 エージェントの E2E 評価")
+    p = argparse.ArgumentParser(description="エージェントの E2E 評価")
     p.add_argument("--strict", action="store_true", help="実行エラー・評価未達が1件でもあれば終了コード1")
     p.add_argument("--limit", type=int, default=None, help="先頭N問だけ実行する")
     p.add_argument("--ids", type=str, default=None, help="実行する質問ID（カンマ区切り）")
