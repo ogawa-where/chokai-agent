@@ -389,25 +389,17 @@ def interest_tag_errors(tags: dict[str, Any]) -> list[str]:
     ]
 
 
-def load_planning_data(data_dir: Path) -> PlanningData:
-    """全ファイルを読み、検査してから返す。検査に落ちたら DataIntegrityError。"""
-    acts_raw = _read(data_dir / "activities_seed.json")["activities"]
-    geo = _read(data_dir / "site_geo.json")
-    tags = _read(data_dir / "interest_tags.json")
-    rules_raw = _read(data_dir / "gate_rules.json")["rules"]
-    links_raw = _read(data_dir / "check_links.json")["links"]
-    services = _read(data_dir / "access_services.json")["services"]
-    notices = _read(data_dir / "notices.json").get("notices", [])
-    facilities = _read(data_dir / "facilities.json").get("facilities", [])
-
-    errors: list[str] = []
-    links = {l["id"]: l for l in links_raw}
+def _check_links_errors(links_raw: list[dict[str, Any]], errors: list[str]) -> None:
+    """確認先リンクの url と label_en を検査し、違反を errors に足す。"""
     for l in links_raw:
         if not str(l.get("url", "")).startswith(("http://", "https://")):
             errors.append(f"check_links {l['id']}: url が無い")
         if "label_en" in l and not (isinstance(l["label_en"], str) and l["label_en"].strip()):
             errors.append(f"check_links {l['id']}: label_en が空")
 
+
+def _load_sites(geo: dict[str, Any], errors: list[str]) -> dict[str, Site]:
+    """場所の座標・地域を検査して読む。欠けた場所は外して errors に足す。"""
     sites: dict[str, Site] = {}
     for s in geo["sites"]:
         p = s.get("point") or {}
@@ -428,11 +420,11 @@ def load_planning_data(data_dir: Path) -> PlanningData:
             prefecture=s["prefecture"],
             name_en=s.get("name_en", ""),
         )
-    areas = {a["id"]: a["name_ja"] for a in geo["areas"]}
-    for s in sites.values():
-        if s.area not in areas:
-            errors.append(f"site_geo {s.id}: 地域 {s.area} が areas に無い")
+    return sites
 
+
+def _load_rules(rules_raw: list[dict[str, Any]], links: dict[str, Any], errors: list[str]) -> dict[str, Rule]:
+    """ゲート規則を読み、英文と確認先を検査して errors に足す。"""
     rules: dict[str, Rule] = {}
     for r in rules_raw:
         t = r.get("text") or {}
@@ -459,11 +451,18 @@ def load_planning_data(data_dir: Path) -> PlanningData:
         for lid in ((r.get("params") or {}).get("check_link_ids_by_pref") or {}).values():
             if lid not in links:
                 errors.append(f"gate_rules {r['id']}: 確認先 {lid} が check_links に無い")
+    return rules
 
-    errors.extend(interest_tag_errors(tags))
-    tag_labels = {t["id"]: t["label_ja"] for t in tags["tags"]}
-    tag_of = tags["activities"]
 
+def _load_activities(
+    acts_raw: list[dict[str, Any]],
+    rules: dict[str, Rule],
+    sites: dict[str, Site],
+    tag_of: dict[str, Any],
+    tag_labels: dict[str, str],
+    errors: list[str],
+) -> tuple[dict[str, Activity], list[str]]:
+    """体験を検査して読む。場所の無い体験は外し、その id と一緒に返す。"""
     activities: dict[str, Activity] = {}
     skipped: list[str] = []
     for a in acts_raw:
@@ -471,9 +470,7 @@ def load_planning_data(data_dir: Path) -> PlanningData:
         if (
             not isinstance(en, str)
             or not en.strip()
-            or re.search(
-                r"[\u3040-\u30ff\u31f0-\u31ff\u3400-\u9fff\uf900-\ufaff\uff66-\uff9f\U00020000-\U000323af々〆〇]", en
-            )
+            or re.search(r"[぀-ヿㇰ-ㇿ㐀-鿿豈-﫿ｦ-ﾟ\U00020000-\U000323af々〆〇]", en)
         ):
             errors.append(f"{a['id']}: name.en が空、または日本語を含む")
         for rid in a.get("gating_rule_ids", []):
@@ -520,11 +517,11 @@ def load_planning_data(data_dir: Path) -> PlanningData:
             valid_until=a.get("valid_until"),
             raw=a,
         )
-    for alt_src in activities.values():
-        for alt in alt_src.raw.get("alternatives", []):
-            if alt.get("activity_id") not in {x["id"] for x in acts_raw}:
-                errors.append(f"{alt_src.id}: 代わりの体験 {alt.get('activity_id')} が無い")
+    return activities, skipped
 
+
+def _check_service_sites(services: list[dict[str, Any]], sites: dict[str, Site], errors: list[str]) -> None:
+    """交通手段が指す場所が site_geo にあるかを検査し、違反を errors に足す。"""
     for svc in services:
         for sid in svc.get("serves_site_ids") or []:
             if sid not in sites:
@@ -533,28 +530,9 @@ def load_planning_data(data_dir: Path) -> PlanningData:
             if w.get("site_id") not in sites:
                 errors.append(f"access_services {svc['id']}: 徒歩の場所 {w.get('site_id')} が無い")
 
-    experience = _optional_read(data_dir / "experience_tags.json")
-    narratives = _optional_read(data_dir / "narratives.json").get("narratives", {})
-    activity_ids = {a["id"] for a in acts_raw}
-    # 体験の並びのまま（activity_ids は set なので、それで作ると value_tags の並びが PYTHONHASHSEED で変わる）
-    value_tags = {a["id"]: dict.fromkeys(VALUE_IDS, 0) for a in acts_raw} if experience else {}
-    value_why, experience_lines = {}, {}
-    for aid, row in experience.get("activities", {}).items():
-        if aid not in activity_ids:
-            errors.append(f"experience_tags: unknown activity {aid}")
-        vals = row.get("values", {})
-        if any(d not in VALUE_IDS or type(v) is not int or v not in (0, 1, 2) for d, v in vals.items()):
-            errors.append(f"experience_tags {aid}: values must be known dimensions with integers 0..2")
-        value_tags[aid] = {**dict.fromkeys(VALUE_IDS, 0), **vals}
-        value_why[aid] = row.get("why", {})
-        experience_lines[aid] = row.get("lines", {})
-    for nid, row in narratives.items():
-        for aid in row.get("phrases", {}):
-            if aid not in activity_ids:
-                errors.append(f"narratives {nid}: unknown activity {aid}")
 
-    origins = _load_origins(_read(data_dir / "route_origins.json").get("origins", []), sites, errors)
-    travel_ids = set(sites) | {o.id for o in origins}
+def _load_travel(data_dir: Path, travel_ids: set[str], errors: list[str]) -> dict[tuple[str, str], int]:
+    """移動時間の表を検査して読む（往復の両方向を入れる）。"""
     travel = {}
     for a, row in _optional_read(data_dir / "travel_times.json").get("pairs", {}).items():
         for b, value in row.items():
@@ -569,66 +547,142 @@ def load_planning_data(data_dir: Path) -> PlanningData:
                 errors.append(f"travel_times: invalid pair {a}, {b}")
                 continue
             travel[a, b] = travel[b, a] = math.ceil(value[0])
+    return travel
+
+
+def _check_lunch_spot(
+    spot: LunchSpot, lunch_spots: dict[str, LunchSpot], sites: dict[str, Site], activity_ids: set[str]
+) -> None:
+    """昼食先 1 件の中身を検査する。不正なら ValueError・KeyError・TypeError を投げる。"""
+    if spot.id in lunch_spots or spot.site_id not in sites or any(a not in activity_ids for a in spot.activity_ids):
+        raise ValueError("duplicate id or unknown site/activity")
+    if spot.kind not in {
+        "michinoeki",
+        "visitor_center",
+        "farm",
+        "lodge",
+        "onsen",
+        "food_experience",
+        "restaurant",
+    }:
+        raise ValueError("invalid kind")
+    if spot.food_status not in {"confirmed", "check"} or spot.hours_status not in {
+        "confirmed",
+        "check",
+        "unconfirmed",
+    }:
+        raise ValueError("invalid status")
+    if any(
+        not isinstance(x, dict) or not all(isinstance(x.get(l), str) and x[l] for l in ("ja", "en"))
+        for x in (spot.name, spot.food, spot.experience)
+    ):
+        raise ValueError("missing bilingual text")
+    if spot.hours is not None:
+        if not isinstance(spot.hours, list):
+            raise ValueError("hours must be rows or null")
+        for hours in spot.hours:
+            opening, closing = dt.time.fromisoformat(hours["open"]), dt.time.fromisoformat(hours["close"])
+            if opening >= closing or any(type(m) is not int or not 1 <= m <= 12 for m in hours.get("months") or []):
+                raise ValueError("invalid hours")
+    if spot.closed_rule is not None and not isinstance(spot.closed_rule, dict):
+        raise ValueError("closed_rule must be an object or null")
+    if spot.open_windows is not None:
+        if not isinstance(spot.open_windows, list):
+            raise ValueError("open_windows must be rows or null")
+        for window in spot.open_windows:
+            for edge in ("start", "end"):
+                value = window[edge]
+                dt.date.fromisoformat(value if len(value) == 10 else "2000-" + value)
+    if not isinstance(spot.value_tags, dict) or any(
+        k not in VALUE_IDS or type(v) is not int or not 0 <= v <= 2 for k, v in spot.value_tags.items()
+    ):
+        raise ValueError("invalid value tags")
+    if not isinstance(spot.sources, list) or any(not isinstance(r, dict) or not r.get("id") for r in spot.sources):
+        raise ValueError("invalid sources")
+
+
+def _load_lunch_spots(
+    data_dir: Path, sites: dict[str, Site], activity_ids: set[str], errors: list[str]
+) -> dict[str, LunchSpot]:
+    """昼食先を検査して読む。不正な行は外して errors に足す。"""
     lunch_spots = {}
     for row in _optional_read(data_dir / "lunch_spots.json").get("spots", []):
         try:
             spot = LunchSpot(**{k: row[k] for k in LunchSpot.__dataclass_fields__ if k in row or k != "named_only"})
-            if (
-                spot.id in lunch_spots
-                or spot.site_id not in sites
-                or any(a not in activity_ids for a in spot.activity_ids)
-            ):
-                raise ValueError("duplicate id or unknown site/activity")
-            if spot.kind not in {
-                "michinoeki",
-                "visitor_center",
-                "farm",
-                "lodge",
-                "onsen",
-                "food_experience",
-                "restaurant",
-            }:
-                raise ValueError("invalid kind")
-            if spot.food_status not in {"confirmed", "check"} or spot.hours_status not in {
-                "confirmed",
-                "check",
-                "unconfirmed",
-            }:
-                raise ValueError("invalid status")
-            if any(
-                not isinstance(x, dict) or not all(isinstance(x.get(l), str) and x[l] for l in ("ja", "en"))
-                for x in (spot.name, spot.food, spot.experience)
-            ):
-                raise ValueError("missing bilingual text")
-            if spot.hours is not None:
-                if not isinstance(spot.hours, list):
-                    raise ValueError("hours must be rows or null")
-                for hours in spot.hours:
-                    opening, closing = dt.time.fromisoformat(hours["open"]), dt.time.fromisoformat(hours["close"])
-                    if opening >= closing or any(
-                        type(m) is not int or not 1 <= m <= 12 for m in hours.get("months") or []
-                    ):
-                        raise ValueError("invalid hours")
-            if spot.closed_rule is not None and not isinstance(spot.closed_rule, dict):
-                raise ValueError("closed_rule must be an object or null")
-            if spot.open_windows is not None:
-                if not isinstance(spot.open_windows, list):
-                    raise ValueError("open_windows must be rows or null")
-                for window in spot.open_windows:
-                    for edge in ("start", "end"):
-                        value = window[edge]
-                        dt.date.fromisoformat(value if len(value) == 10 else "2000-" + value)
-            if not isinstance(spot.value_tags, dict) or any(
-                k not in VALUE_IDS or type(v) is not int or not 0 <= v <= 2 for k, v in spot.value_tags.items()
-            ):
-                raise ValueError("invalid value tags")
-            if not isinstance(spot.sources, list) or any(
-                not isinstance(r, dict) or not r.get("id") for r in spot.sources
-            ):
-                raise ValueError("invalid sources")
+            _check_lunch_spot(spot, lunch_spots, sites, activity_ids)
             lunch_spots[spot.id] = spot
         except (KeyError, TypeError, ValueError) as exc:
             errors.append(f"lunch_spots {row.get('id')}: {exc}")
+    return lunch_spots
+
+
+def _load_experience_values(
+    experience: dict[str, Any], acts_raw: list[dict[str, Any]], activity_ids: set[str], errors: list[str]
+) -> tuple[dict[str, dict[ValueId, int]], dict[str, dict[ValueId, str]], dict[str, dict[str, str]]]:
+    """体験価値タグ・理由・文を読み、値の範囲を検査して errors に足す。"""
+    # 体験の並びのまま（activity_ids は set なので、それで作ると value_tags の並びが PYTHONHASHSEED で変わる）
+    value_tags = {a["id"]: dict.fromkeys(VALUE_IDS, 0) for a in acts_raw} if experience else {}
+    value_why, experience_lines = {}, {}
+    for aid, row in experience.get("activities", {}).items():
+        if aid not in activity_ids:
+            errors.append(f"experience_tags: unknown activity {aid}")
+        vals = row.get("values", {})
+        if any(d not in VALUE_IDS or type(v) is not int or v not in (0, 1, 2) for d, v in vals.items()):
+            errors.append(f"experience_tags {aid}: values must be known dimensions with integers 0..2")
+        value_tags[aid] = {**dict.fromkeys(VALUE_IDS, 0), **vals}
+        value_why[aid] = row.get("why", {})
+        experience_lines[aid] = row.get("lines", {})
+    return value_tags, value_why, experience_lines
+
+
+def load_planning_data(data_dir: Path) -> PlanningData:
+    """全ファイルを読み、検査してから返す。検査に落ちたら DataIntegrityError。"""
+    acts_raw = _read(data_dir / "activities_seed.json")["activities"]
+    geo = _read(data_dir / "site_geo.json")
+    tags = _read(data_dir / "interest_tags.json")
+    rules_raw = _read(data_dir / "gate_rules.json")["rules"]
+    links_raw = _read(data_dir / "check_links.json")["links"]
+    services = _read(data_dir / "access_services.json")["services"]
+    notices = _read(data_dir / "notices.json").get("notices", [])
+    facilities = _read(data_dir / "facilities.json").get("facilities", [])
+
+    errors: list[str] = []
+    links = {l["id"]: l for l in links_raw}
+    _check_links_errors(links_raw, errors)
+
+    sites = _load_sites(geo, errors)
+    areas = {a["id"]: a["name_ja"] for a in geo["areas"]}
+    for s in sites.values():
+        if s.area not in areas:
+            errors.append(f"site_geo {s.id}: 地域 {s.area} が areas に無い")
+
+    rules = _load_rules(rules_raw, links, errors)
+
+    errors.extend(interest_tag_errors(tags))
+    tag_labels = {t["id"]: t["label_ja"] for t in tags["tags"]}
+    tag_of = tags["activities"]
+
+    activities, skipped = _load_activities(acts_raw, rules, sites, tag_of, tag_labels, errors)
+    for alt_src in activities.values():
+        for alt in alt_src.raw.get("alternatives", []):
+            if alt.get("activity_id") not in {x["id"] for x in acts_raw}:
+                errors.append(f"{alt_src.id}: 代わりの体験 {alt.get('activity_id')} が無い")
+
+    _check_service_sites(services, sites, errors)
+
+    experience = _optional_read(data_dir / "experience_tags.json")
+    narratives = _optional_read(data_dir / "narratives.json").get("narratives", {})
+    activity_ids = {a["id"] for a in acts_raw}
+    value_tags, value_why, experience_lines = _load_experience_values(experience, acts_raw, activity_ids, errors)
+    for nid, row in narratives.items():
+        for aid in row.get("phrases", {}):
+            if aid not in activity_ids:
+                errors.append(f"narratives {nid}: unknown activity {aid}")
+
+    origins = _load_origins(_read(data_dir / "route_origins.json").get("origins", []), sites, errors)
+    travel_ids = set(sites) | {o.id for o in origins}
+    travel = _load_travel(data_dir, travel_ids, errors)
+    lunch_spots = _load_lunch_spots(data_dir, sites, activity_ids, errors)
 
     if errors:
         raise DataIntegrityError("計画データの検査に失敗しました:\n  " + "\n  ".join(errors))
