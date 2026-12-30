@@ -52,7 +52,6 @@ def test_json_routes_declare_a_response_model():
 def env(monkeypatch):
     settings = Settings(admin_names="boss", admin_passphrase="pw", model_switcher_url="")
     monkeypatch.setattr(accounts, "get_settings", lambda: settings)
-    monkeypatch.setattr("app.routers.admin.get_settings", lambda: settings)
     monkeypatch.setattr(accounts, "attempts", accounts.LoginAttempts())
     monkeypatch.setattr(llm_profile, "state", llm_profile.ProfileState())
     repos = MemoryRepos()

@@ -16,6 +16,7 @@ from app.core.settings import Settings
 from app.core.startup import set_repos
 from app.crud.repos_memory import MemoryRepos
 from app.main import create_app
+from app.routers import health as health_router
 from app.routers import knowledge
 from app.usecases import accounts, conversations, llm_profile, plan_action, saved_plans, voice
 from app.usecases.chat_limit import ChatBusy
@@ -148,11 +149,16 @@ def test_openapi_declares_exactly_what_the_routes_return(env):
     # 業務の失敗
     anon = new_client()
 
+    probed: list[tuple] = []
+
     async def dead_probe(*args, **kwargs):
+        probed.append(args)
         return {"reachable": False, "model": "x"}
 
     monkeypatch.setattr("app.routers.health.probe_vllm", dead_probe)
+    health_router.reset_probe_cache()  # 前の要求で使い回された確認の結果を捨て、差し替えた確認を通す
     send(anon, "GET", "/health", 503)  # vLLM に届かないとき（本文は 200 と同じ形）
+    assert probed
     send(anon, "POST", "/auth/register", 409, json={"display_name": "member"})
     send(anon, "POST", "/auth/login", 404, json={"name": "nobody"})
     send(anon, "POST", "/auth/login", 401, json={"name": "boss"})  # パスワード無し

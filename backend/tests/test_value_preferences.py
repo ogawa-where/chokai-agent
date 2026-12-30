@@ -149,11 +149,9 @@ def test_rest_score_and_gates(data):
 
 @pytest.mark.asyncio
 async def test_onboarding_save_events(data, monkeypatch):
-    from app.catalog import activity_store
     from app.usecases import accounts, conversations, saved_plans, snapshot_store, user_preferences
 
     monkeypatch.setattr(user_preferences, "get_planning_data", lambda: data)
-    monkeypatch.setattr(activity_store, "get_planning_data", lambda: data)
     monkeypatch.setattr(saved_plans, "get_planning_data", lambda: data)
     repos = MemoryRepos()
     user = await repos.create_user("test-values", "Values", "ja")
