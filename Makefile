@@ -33,7 +33,7 @@ HF_MODELS := models--cyankiwi--Qwen3.8-27B-AWQ-INT4 \
 
 .PHONY: help up down restart ps logs logs-vllm logs-backend logs-frontend build \
         doctor test test-backend test-frontend check check-db validate eval index \
-        dev-vllm dev-backend dev-frontend db-shell osrm-build export-experiment
+        dev-backend dev-frontend db-shell osrm-build export-experiment
 
 help: ## ターゲット一覧を表示する
 	@echo "鳥海国定公園 観光AIエージェント — make ターゲット"
@@ -233,14 +233,6 @@ index: ## 検索インデックスを GPU で作り直す（ナレッジ更新�
 		exit $$status
 
 # 開発用のホスト起動
-
-dev-vllm: ## ホストの venv で vLLM を起動する（Docker を使わない）
-	VLLM_HOST_IP=127.0.0.1 VLLM_USE_FLASHINFER_SAMPLER=0 \
-		llm/.venv-vllm/bin/vllm serve $(VLLM_MODEL) \
-		--max-model-len 16384 --gpu-memory-utilization 0.95 \
-		--kv-cache-dtype fp8 --enforce-eager --max-num-seqs 4 --language-model-only \
-		--reasoning-parser qwen3 --enable-auto-tool-choice --tool-call-parser qwen3_coder \
-		--host 127.0.0.1 --port 8000
 
 dev-backend: ## ホストの venv で uvicorn を起動する（--reload）
 	cd backend && .venv/bin/uvicorn app.main:app --port 8100 --reload

@@ -251,7 +251,7 @@ E1 0.893 / E4b 3/4 / ungrounded 3件 / 平均3.68s からの改善幅がその�
 
 ### 8.1 vLLM の起動構成
 
-同じ GPU（RTX 3090 Ti 24GB）で稼働実績のある構成をそのまま採用した（`compose.yaml`・`make dev-vllm`）。
+同じ GPU（RTX 3090 Ti 24GB）で稼働実績のある構成をそのまま採用した（`compose.yaml`）。
 
 | 引数 | 値 | 理由 |
 | --- | --- | --- |
