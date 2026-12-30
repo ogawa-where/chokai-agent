@@ -12,13 +12,7 @@ import { changeSidebarItem } from "../lib/conversations";
 import { ApiError } from "../lib/api";
 import { AuthError, unavailableMessage } from "../lib/auth";
 import { getLang, t, useLang } from "../lib/i18n";
-import {
-  deleteSaved,
-  getSaved,
-  listSaved,
-  type SavedDetail,
-  type SavedSummary,
-} from "../lib/savedPlans";
+import { deleteSaved, getSaved, listSaved, type SavedDetail, type SavedSummary } from "../lib/savedPlans";
 import { useRoute } from "../lib/useRoute";
 import { PlanPanel, type PlanControls } from "./PlanPanel";
 
@@ -37,10 +31,7 @@ function isNotFound(e: unknown): boolean {
   return e instanceof ApiError && e.status === 404;
 }
 
-type Load<T> =
-  | { state: "loading" }
-  | { state: "ready"; data: T }
-  | { state: "failed"; message: string };
+type Load<T> = { state: "loading" } | { state: "ready"; data: T } | { state: "failed"; message: string };
 
 /** 失敗の1行。5xx・通信断は共通の文、ほか（404 など）はサーバの detail。 */
 function failMessage(e: unknown): string {
@@ -115,9 +106,7 @@ export function SavedPlansScreen({
   }, [attempt, fail]);
 
   const removeRow = (id: number) =>
-    setList((l) =>
-      l.state === "ready" ? { state: "ready", data: l.data.filter((r) => r.id !== id) } : l,
-    );
+    setList((l) => (l.state === "ready" ? { state: "ready", data: l.data.filter((r) => r.id !== id) } : l));
 
   const openDetail = (id: number) => {
     setNotice(null);
@@ -151,7 +140,6 @@ export function SavedPlansScreen({
     <div className="h-full flex flex-col bg-background" data-testid="saved-plans">
       <header className="flex items-center gap-2 px-2 h-14 shrink-0 border-b border-border">
         <button type="button" onClick={onBack} className="back-button">
-
           {t("saved.back_to_chat")}
         </button>
         <span className="flex-1" />
@@ -167,22 +155,24 @@ export function SavedPlansScreen({
             </p>
           )}
           {list.state === "loading" && (
-            <p
-              className="flex items-center gap-2 text-muted-foreground"
-              style={{ fontSize: "0.875rem" }}
-              role="status"
-            >
+            <p className="flex items-center gap-2 text-muted-foreground" style={{ fontSize: "0.875rem" }} role="status">
               <Loader2 size={16} className="animate-spin" aria-hidden />
               {t("app.loading")}
             </p>
           )}
-          {list.state === "failed" && (
-            <Retry message={list.message} onRetry={() => setAttempt((n) => n + 1)} />
-          )}
+          {list.state === "failed" && <Retry message={list.message} onRetry={() => setAttempt((n) => n + 1)} />}
           {list.state === "ready" && list.data.length === 0 && (
             <div>
-              <p className="text-body" style={{ fontSize: "0.875rem" }}>{t("saved.empty")}</p>
-              <button type="button" onClick={onBack} className="mt-3 min-h-11 rounded-lg border border-primary px-5 text-sm text-primary">{t("saved.start")}</button>
+              <p className="text-body" style={{ fontSize: "0.875rem" }}>
+                {t("saved.empty")}
+              </p>
+              <button
+                type="button"
+                onClick={onBack}
+                className="mt-3 min-h-11 rounded-lg border border-primary px-5 text-sm text-primary"
+              >
+                {t("saved.start")}
+              </button>
             </div>
           )}
           {list.state === "ready" && list.data.length > 0 && (
@@ -193,7 +183,7 @@ export function SavedPlansScreen({
                   row={row}
                   onOpen={() => openDetail(row.id)}
                   onDeleted={() => removeRow(row.id)}
-                  onRestored={() => setAttempt(n => n + 1)}
+                  onRestored={() => setAttempt((n) => n + 1)}
                   fail={fail}
                 />
               ))}
@@ -245,19 +235,25 @@ function SavedRow({
   const doDelete = () => {
     setBusy(true);
     setError(null);
-    deleteSaved(row.id).then(() => {
-      showDeleted(async () => { await changeSidebarItem(`/plans/saved/${row.id}`, "PATCH", { restore: true }); onRestored(); });
-      onDeleted();
-    }, (e: unknown) => {
-      // 404 は別の端末で削除済み。消えたものとして扱う。
-      if (isNotFound(e)) {
+    deleteSaved(row.id).then(
+      () => {
+        showDeleted(async () => {
+          await changeSidebarItem(`/plans/saved/${row.id}`, "PATCH", { restore: true });
+          onRestored();
+        });
         onDeleted();
-        return;
-      }
-      setBusy(false);
-      const message = fail(e);
-      if (message !== null) setError(message);
-    });
+      },
+      (e: unknown) => {
+        // 404 は別の端末で削除済み。消えたものとして扱う。
+        if (isNotFound(e)) {
+          onDeleted();
+          return;
+        }
+        setBusy(false);
+        const message = fail(e);
+        if (message !== null) setError(message);
+      },
+    );
   };
 
   return (
@@ -274,12 +270,7 @@ function SavedRow({
         </h2>
         <ul className="mt-1.5 flex flex-col gap-0.5">
           {row.slots_summary.map((line) => (
-            <li
-              key={line}
-              className="text-body"
-              style={{ fontSize: "0.875rem" }}
-              data-testid="saved-slot-line"
-            >
+            <li key={line} className="text-body" style={{ fontSize: "0.875rem" }} data-testid="saved-slot-line">
               {line}
             </li>
           ))}
@@ -289,8 +280,13 @@ function SavedRow({
         </p>
       </button>
       <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
-        <button type="button" disabled={busy} aria-busy={busy}
-          className="min-h-11 px-4 text-sm text-muted-foreground underline" onClick={doDelete}>
+        <button
+          type="button"
+          disabled={busy}
+          aria-busy={busy}
+          className="min-h-11 px-4 text-sm text-muted-foreground underline"
+          onClick={doDelete}
+        >
           {t("saved.delete")}
         </button>
       </div>
@@ -362,7 +358,6 @@ function SavedDetailView({
     <div className="saved-detail h-full flex flex-col bg-background" data-testid="saved-detail">
       <header className="flex items-center gap-2 px-2 h-14 shrink-0 border-b border-border">
         <button type="button" onClick={onClose} className="back-button">
-
           {t(backToChat ? "saved.back_to_chat" : "saved.back_to_list")}
         </button>
         <span className="flex-1" />

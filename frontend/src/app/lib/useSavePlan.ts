@@ -39,7 +39,10 @@ export function useSavePlan(
       setSave((cur) => (cur.snapshotId === snapshotId ? { snapshotId, state } : cur));
     };
     savePlan(conversationId, snapshotId).then(
-      (r) => { settle(r.duplicate ? "duplicate" : "saved"); if (mountedRef.current) setRefreshKey((k) => k + 1); },
+      (r) => {
+        settle(r.duplicate ? "duplicate" : "saved");
+        if (mountedRef.current) setRefreshKey((k) => k + 1);
+      },
       (e: unknown) => {
         if (e instanceof AuthError) {
           if (savingRef.current === snapshotId) savingRef.current = null;
@@ -52,7 +55,9 @@ export function useSavePlan(
   // 別のプランを消したときは触らない。消したものの snapshot が分からない（null）ときは戻す
   const reset = useCallback((snapshotId: number | null = null) => {
     if (snapshotId === null || savingRef.current === snapshotId) savingRef.current = null;
-    setSave((cur) => (snapshotId === null || cur.snapshotId === snapshotId ? { snapshotId: null, state: "idle" } : cur));
+    setSave((cur) =>
+      snapshotId === null || cur.snapshotId === snapshotId ? { snapshotId: null, state: "idle" } : cur,
+    );
   }, []);
   return { saveState, handleSave, reset };
 }

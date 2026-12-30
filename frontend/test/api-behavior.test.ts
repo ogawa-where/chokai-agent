@@ -38,7 +38,13 @@ it.each([
 ])("$name の本文読み取り失敗の扱いを保つ", async ({ call, wrapped }) => {
   const cause = new DOMException("timeout", "TimeoutError");
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ status: 200, ok: true, text: () => Promise.reject(cause) }));
-  if (wrapped) await expect(call()).rejects.toMatchObject({ name: "ApiError", status: 0, detail: cause, message: unavailableMessage() });
+  if (wrapped)
+    await expect(call()).rejects.toMatchObject({
+      name: "ApiError",
+      status: 0,
+      detail: cause,
+      message: unavailableMessage(),
+    });
   else await expect(call()).rejects.toBe(cause);
 });
 
@@ -51,13 +57,20 @@ it("admin は不正な JSON の例外もそのまま返す", async () => {
 it("sidebar は本文を読まず、HTTP の失敗を共通文言で返す", async () => {
   const text = vi.fn();
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ status: 500, ok: false, text }));
-  await expect(changeSidebarItem("/conversations/1", "PATCH", { pinned: true }))
-    .rejects.toMatchObject({ name: "ApiError", status: 500, detail: undefined, message: t("err.network") });
+  await expect(changeSidebarItem("/conversations/1", "PATCH", { pinned: true })).rejects.toMatchObject({
+    name: "ApiError",
+    status: 500,
+    detail: undefined,
+    message: t("err.network"),
+  });
   expect(text).not.toHaveBeenCalled();
 });
 
 it("共通版と login の 401 は ApiError、認証が必要な呼び出しは AuthError", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockImplementation(() => Promise.resolve(new Response('{"detail":"no"}', { status: 401 }))));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockImplementation(() => Promise.resolve(new Response('{"detail":"no"}', { status: 401 }))),
+  );
   await expect(login("名前")).rejects.toBeInstanceOf(ApiError);
   await expect(adminCall("/users")).rejects.toBeInstanceOf(AuthError);
 });

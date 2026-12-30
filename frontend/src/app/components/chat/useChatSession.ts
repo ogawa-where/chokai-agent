@@ -34,13 +34,21 @@ export function useChatSession(initialConversationId: number | null | undefined)
   const mountedRef = useRef(true);
 
   return {
-    messages, setMessages,
-    conversationId, setConversationId,
-    conversationTitle, setConversationTitle,
-    loadState, setLoadState,
-    loadEpoch, setLoadEpoch,
-    refreshKey, setRefreshKey,
-    selectedIdRef, reconcileRef, mountedRef,
+    messages,
+    setMessages,
+    conversationId,
+    setConversationId,
+    conversationTitle,
+    setConversationTitle,
+    loadState,
+    setLoadState,
+    loadEpoch,
+    setLoadEpoch,
+    refreshKey,
+    setRefreshKey,
+    selectedIdRef,
+    reconcileRef,
+    mountedRef,
   };
 }
 

@@ -20,8 +20,7 @@ export function Calendar({
   onSelect: (date: string) => void;
 }) {
   const { lang, t } = useLang();
-  const start = (v: string) =>
-    v >= min && v <= max ? v : initial && initial >= min && initial <= max ? initial : min;
+  const start = (v: string) => (v >= min && v <= max ? v : initial && initial >= min && initial <= max ? initial : min);
   const [month, setMonth] = useState(() => new Date(`${start(value)}T00:00:00`));
   // 近道で日を変えたら、その月へ戻す。
   useEffect(() => {
@@ -60,12 +59,19 @@ export function Calendar({
         </button>
       </div>
       {calendarDate(new Date(year, m, 1)).slice(0, 7) === max.slice(0, 7) && (
-        <p className="mb-2 text-sm text-muted-foreground">{t("conditions.last_date", {
-          date: new Date(`${max}T00:00:00`).toLocaleDateString(lang === "ja" ? "ja-JP" : "en-US", { month: "long", day: "numeric" }),
-        })}</p>
+        <p className="mb-2 text-sm text-muted-foreground">
+          {t("conditions.last_date", {
+            date: new Date(`${max}T00:00:00`).toLocaleDateString(lang === "ja" ? "ja-JP" : "en-US", {
+              month: "long",
+              day: "numeric",
+            }),
+          })}
+        </p>
       )}
-      <div data-testid="calendar-grid"
-        className="grid grid-cols-[repeat(7,minmax(44px,1fr))] gap-0.5 text-center text-sm">
+      <div
+        data-testid="calendar-grid"
+        className="grid grid-cols-[repeat(7,minmax(44px,1fr))] gap-0.5 text-center text-sm"
+      >
         {(lang === "ja"
           ? ["日", "月", "火", "水", "木", "金", "土"]
           : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
@@ -84,7 +90,10 @@ export function Calendar({
             <button
               type="button"
               key={date}
-              aria-label={new Date(`${date}T00:00:00`).toLocaleDateString(lang === "ja" ? "ja-JP" : "en-US", { month: "long", day: "numeric" })}
+              aria-label={new Date(`${date}T00:00:00`).toLocaleDateString(lang === "ja" ? "ja-JP" : "en-US", {
+                month: "long",
+                day: "numeric",
+              })}
               aria-disabled={disabled}
               disabled={disabled}
               aria-pressed={date === value}

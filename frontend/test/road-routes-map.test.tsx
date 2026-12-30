@@ -57,7 +57,7 @@ const leaflet = vi.hoisted(() => {
       return map;
     }),
     tileLayer: vi.fn(() => ({ addTo: () => undefined })),
-    layerGroup: vi.fn(() => layerCount++ === 0 ? layer : pinLayer),
+    layerGroup: vi.fn(() => (layerCount++ === 0 ? layer : pinLayer)),
     divIcon: vi.fn((o: { html: string }) => o),
     latLng: vi.fn((lat: number, lon: number) => ({ lat, lng: lon })),
     latLngBounds: vi.fn((x: unknown) => x),
@@ -104,7 +104,18 @@ vi.mock("leaflet", () => ({ ...leaflet.api, default: leaflet.api }));
 vi.mock("leaflet/dist/leaflet.css", () => ({}));
 
 const OK = okFixture as unknown as PlanPayload;
-OK.plan_state = { ...OK.plan_state, origin: { kind: "station" as const, ref: "ORG-0001", label: "道の駅象潟", lat: 39.2, lon: 139.9, status: "confirmed" as const, return_trip: true } };
+OK.plan_state = {
+  ...OK.plan_state,
+  origin: {
+    kind: "station" as const,
+    ref: "ORG-0001",
+    label: "道の駅象潟",
+    lat: 39.2,
+    lon: 139.9,
+    status: "confirmed" as const,
+    return_trip: true,
+  },
+};
 
 const ORIGINS = [
   {
@@ -221,14 +232,7 @@ it.each(["ja", "en"] as const)("%s：徒歩ラベルと長距離の注記は1行
   const { posts } = stubFetch(route);
   const plan = structuredClone(OK);
   plan.plan_state.conditions.has_car.value = false;
-  render(
-    <PlanPanel
-      controls={controls(plan)}
-      onClose={() => {}}
-      conversationId={5}
-      snapshotId={42}
-    />,
-  );
+  render(<PlanPanel controls={controls(plan)} onClose={() => {}} conversationId={5} snapshotId={42} />);
   await waitFor(() => expect(routeLines()).toHaveLength(1));
   expect(posts[0]).toMatchObject({ origin: null, profile: "foot", trigger: "auto" });
   expect(routeLines()[0]!.tooltip).toBeUndefined();
@@ -256,44 +260,25 @@ it("一部失敗は欠けた区間だけ点線", async () => {
   await waitFor(() => expect(routeLines()).toHaveLength(1));
   expect(straightLines()).toHaveLength(1);
 });
-it.each(["disabled", "failed"] as const)(
-  "%s：全区間が失敗しても点線と案内1行",
-  async (code) => {
-    stubFetch({ legs: [], origin: null, error: "fallback", error_code: code });
-    render(
-      <PlanPanel
-        controls={controls(OK)}
-        onClose={() => {}}
-        conversationId={5}
-        snapshotId={42}
-      />,
-    );
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      code === "disabled" ? "ルート検索は使えません" : "経路を取得できませんでした",
-    );
-    expect(screen.getAllByRole("alert")).toHaveLength(1);
-    expect(straightLines()).toHaveLength(1);
-    expect(routeLines()).toHaveLength(0);
-  },
-);
+it.each(["disabled", "failed"] as const)("%s：全区間が失敗しても点線と案内1行", async (code) => {
+  stubFetch({ legs: [], origin: null, error: "fallback", error_code: code });
+  render(<PlanPanel controls={controls(OK)} onClose={() => {}} conversationId={5} snapshotId={42} />);
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    code === "disabled" ? "ルート検索は使えません" : "経路を取得できませんでした",
+  );
+  expect(screen.getAllByRole("alert")).toHaveLength(1);
+  expect(straightLines()).toHaveLength(1);
+  expect(routeLines()).toHaveLength(0);
+});
 
 it.each(["ja", "en"] as const)("%s：車の既存ラベルを保つ", async (lang) => {
   setCurrentLang(lang);
   stubFetch({ ...LEGS, origin: null, legs: [{ ...LEGS.legs[1]!, profile: "driving" }] });
-  render(
-    <PlanPanel
-      controls={controls(OK)}
-      onClose={() => {}}
-      conversationId={5}
-      snapshotId={42}
-    />,
-  );
+  render(<PlanPanel controls={controls(OK)} onClose={() => {}} conversationId={5} snapshotId={42} />);
   await waitFor(() => expect(routeLines()).toHaveLength(1));
   expect(routeLines()[0]!.tooltip).toBeUndefined();
   openConditionList();
-  expect(
-    screen.getByRole("radio", { name: lang === "ja" ? "車" : "Car" }),
-  ).toHaveAttribute("aria-checked", "true");
+  expect(screen.getByRole("radio", { name: lang === "ja" ? "車" : "Car" })).toHaveAttribute("aria-checked", "true");
 });
 it("出発点つきの部分成功でも欠けた出発区間を点線で補う", async () => {
   const { default: PlanMap } = await import("../src/app/components/PlanMap");
@@ -327,7 +312,11 @@ it.each([8, 12])("出発点を含む縮尺が %i のときの範囲合わせ", a
     ...LEGS.legs[1]!,
     geometry: {
       ...LEGS.legs[1]!.geometry,
-      coordinates: [[139.88, 39.07], [140, 39.1], [139.95, 39.16]] as [number, number][],
+      coordinates: [
+        [139.88, 39.07],
+        [140, 39.1],
+        [139.95, 39.16],
+      ] as [number, number][],
     },
   };
   const pins = points.map(({ lat, lon }) => ({ lat, lng: lon }));
@@ -364,10 +353,12 @@ it("ベクトル背景の失敗なら地理院の淡色地図と出典に戻る"
   basemap.loadVectorBasemap.mockResolvedValue(null);
   leaflet.api.tileLayer.mockClear();
   render(<PlanMap points={[]} />);
-  await waitFor(() => expect(leaflet.api.tileLayer).toHaveBeenCalledWith(
-    expect.stringContaining("cyberjapandata.gsi.go.jp/xyz/pale"),
-    expect.objectContaining({ attribution: expect.stringContaining("地理院タイル") }),
-  ));
+  await waitFor(() =>
+    expect(leaflet.api.tileLayer).toHaveBeenCalledWith(
+      expect.stringContaining("cyberjapandata.gsi.go.jp/xyz/pale"),
+      expect.objectContaining({ attribution: expect.stringContaining("地理院タイル") }),
+    ),
+  );
   basemap.webglAvailable.mockReturnValue(false);
 });
 
@@ -389,7 +380,11 @@ it("言語変更時は背景だけを作り直し、古い層を先に外す", a
 it("破棄後に背景が返ってきても地図に残さない", async () => {
   basemap.webglAvailable.mockReturnValue(true);
   let resolve!: (value: { layer: object; remove: () => void }) => void;
-  basemap.loadVectorBasemap.mockReturnValue(new Promise(done => { resolve = done; }));
+  basemap.loadVectorBasemap.mockReturnValue(
+    new Promise((done) => {
+      resolve = done;
+    }),
+  );
   const remove = vi.fn();
   const view = render(<PlanMap points={[]} />);
   view.unmount();
@@ -399,34 +394,75 @@ it("破棄後に背景が返ってきても地図に残さない", async () => {
 });
 
 it("選択した区間だけ札と濃い線を出し、解除で札を消す", () => {
-  const points = [{ no: 1, lat: 39.1, lon: 140, title: "滝", label: "滝" }, { no: 2, lat: 39.2, lon: 140.1, title: "森", label: "森" }];
+  const points = [
+    { no: 1, lat: 39.1, lon: 140, title: "滝", label: "滝" },
+    { no: 2, lat: 39.2, lon: 140.1, title: "森", label: "森" },
+  ];
   const selected = { from_no: 0, to_no: 1, from: "出発", to: "滝", minutes: 45, label: "車で約45分" };
-  const legs = [{ ...LEGS.legs[0]!, from_no: 0, to_no: 1, duration_s: 2460, distance_m: 31000 }, { ...LEGS.legs[1]!, from_no: 1, to_no: 2 }];
-  const { rerender } = render(<PlanMap points={points} origin={{ lat: 39, lon: 140 }} legs={legs} planLegs={[selected]} selectedLeg={selected} />);
-  expect(leaflet.drawn.lines.filter(l => l.tooltip)).toHaveLength(1);
+  const legs = [
+    { ...LEGS.legs[0]!, from_no: 0, to_no: 1, duration_s: 2460, distance_m: 31000 },
+    { ...LEGS.legs[1]!, from_no: 1, to_no: 2 },
+  ];
+  const { rerender } = render(
+    <PlanMap points={points} origin={{ lat: 39, lon: 140 }} legs={legs} planLegs={[selected]} selectedLeg={selected} />,
+  );
+  expect(leaflet.drawn.lines.filter((l) => l.tooltip)).toHaveLength(1);
   expect(leaflet.drawn.lines[0]!.tooltip).toBe("車 約45分・31km");
-  expect(leaflet.drawn.lines[1]!.opts).toMatchObject({ opacity: .25 });
+  expect(leaflet.drawn.lines[1]!.opts).toMatchObject({ opacity: 0.25 });
   rerender(<PlanMap points={points} origin={{ lat: 39, lon: 140 }} legs={legs} />);
-  expect(leaflet.drawn.lines.every(l => !l.tooltip)).toBe(true);
+  expect(leaflet.drawn.lines.every((l) => !l.tooltip)).toBe(true);
 });
 it("帰着の経路が無いときは到着地へ点線と目安を出す", () => {
-  render(<PlanMap points={[{ no: 1, lat: 39.1, lon: 140, title: "滝", label: "滝" }]} destination={{ lat: 39.2, lon: 140.1 }} selectedLeg={{ from_no: 1, to_no: 100, from: "滝", to: "到着地", minutes: 42, label: "車で約42分" }} />);
+  render(
+    <PlanMap
+      points={[{ no: 1, lat: 39.1, lon: 140, title: "滝", label: "滝" }]}
+      destination={{ lat: 39.2, lon: 140.1 }}
+      selectedLeg={{ from_no: 1, to_no: 100, from: "滝", to: "到着地", minutes: 42, label: "車で約42分" }}
+    />,
+  );
   expect(leaflet.drawn.lines).toHaveLength(1);
-  expect(leaflet.drawn.lines[0]!.opts).toMatchObject({ dashArray: "6 6", opacity: .85, weight: 5 });
+  expect(leaflet.drawn.lines[0]!.opts).toMatchObject({ dashArray: "6 6", opacity: 0.85, weight: 5 });
   expect(leaflet.drawn.lines[0]!.tooltip).toBe("車で約42分（目安）");
 });
 it("動きを減らす設定では縮尺15への移動をアニメーションしない", () => {
-  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: true })));
-  render(<PlanMap points={[{ no: 1, lat: 39.1, lon: 140, title: "滝", label: "滝" }]} focus={{ no: 1, seq: 1 }} activeNo={1} />);
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn(() => ({ matches: true })),
+  );
+  render(
+    <PlanMap
+      points={[{ no: 1, lat: 39.1, lon: 140, title: "滝", label: "滝" }]}
+      focus={{ no: 1, seq: 1 }}
+      activeNo={1}
+    />,
+  );
   expect(leaflet.map.setView).toHaveBeenLastCalledWith(expect.anything(), 15, { animate: false });
   vi.unstubAllGlobals();
 });
 
 it("帰着の to_no=100 に道なりの線があればその形を使う", () => {
-  const geometry: { type: string; coordinates: [number, number][] } = { type: "LineString", coordinates: [[140, 39.1], [140.04, 39.15], [140.1, 39.2]] };
-  render(<PlanMap points={[{ no: 1, lat: 39.1, lon: 140, title: "滝", label: "滝" }]} destination={{ lat: 39.2, lon: 140.1 }} legs={[{ from_no: 1, to_no: 100, geometry, duration_s: 1200, distance_m: 9000 }]} selectedLeg={{ from_no: 1, to_no: 100, from: "滝", to: "祓川登山口", minutes: 42, label: "車で約42分" }} />);
+  const geometry: { type: string; coordinates: [number, number][] } = {
+    type: "LineString",
+    coordinates: [
+      [140, 39.1],
+      [140.04, 39.15],
+      [140.1, 39.2],
+    ],
+  };
+  render(
+    <PlanMap
+      points={[{ no: 1, lat: 39.1, lon: 140, title: "滝", label: "滝" }]}
+      destination={{ lat: 39.2, lon: 140.1 }}
+      legs={[{ from_no: 1, to_no: 100, geometry, duration_s: 1200, distance_m: 9000 }]}
+      selectedLeg={{ from_no: 1, to_no: 100, from: "滝", to: "祓川登山口", minutes: 42, label: "車で約42分" }}
+    />,
+  );
   expect(leaflet.drawn.lines).toHaveLength(1);
-  expect(leaflet.drawn.lines[0]!.latlngs).toEqual([[39.1, 140], [39.15, 140.04], [39.2, 140.1]]);
+  expect(leaflet.drawn.lines[0]!.latlngs).toEqual([
+    [39.1, 140],
+    [39.15, 140.04],
+    [39.2, 140.1],
+  ]);
   expect(leaflet.drawn.lines[0]!.opts.dashArray).toBeUndefined();
 });
 
@@ -445,12 +481,14 @@ it("without a start the panel shows pins without routes or fallback lines", asyn
 
 it.each(["foot", "driving"] as const)("%s rounds unmatched OSRM minutes up to five", (profile) => {
   const selected = { from_no: 1, to_no: 2, from: "a", to: "b", minutes: 60, label: "車で約60分" };
-  render(<PlanMap
-    points={[{ no: 1, lat: 39.1, lon: 140, title: "a", label: "a" }]}
-    legs={[{ ...LEGS.legs[1]!, profile, duration_s: 241, distance_m: 2400 }]}
-    planLegs={profile === "foot" ? [selected] : []}
-    selectedLeg={selected}
-  />);
+  render(
+    <PlanMap
+      points={[{ no: 1, lat: 39.1, lon: 140, title: "a", label: "a" }]}
+      legs={[{ ...LEGS.legs[1]!, profile, duration_s: 241, distance_m: 2400 }]}
+      planLegs={profile === "foot" ? [selected] : []}
+      selectedLeg={selected}
+    />,
+  );
   expect(routeLines()[0]!.tooltip).toBe(`${profile === "foot" ? "徒歩" : "車"} 約5分・2.4km`);
 });
 
@@ -479,7 +517,8 @@ it("matches every scheduled endpoint pair including lunch and return", () => {
   for (const slot of plan.slots) slot.travel_minutes = 25;
   const scheduled = timelineLegs(plan);
   expect(plan.slots.some((slot) => slot.kind === "lunch")).toBe(true);
-  const points = plan.slots.filter((slot) => slot.kind === "activity" || slot.kind === "lunch")
+  const points = plan.slots
+    .filter((slot) => slot.kind === "activity" || slot.kind === "lunch")
     .map((slot) => ({ no: slot.no, lat: 39.1, lon: 140, title: slot.title, label: slot.title }));
   const legs = scheduled.map((leg) => ({ ...LEGS.legs[0]!, from_no: leg.from_no, to_no: leg.to_no, duration_s: 2460 }));
   const view = render(<PlanMap points={points} legs={legs} planLegs={scheduled} />);
@@ -501,24 +540,33 @@ it("uses fallback for a changed drawn origin while retaining internal plan minut
 
 it("shows lunch visit numbers, including shared pins in visit order", async () => {
   setCurrentLang("ja");
-  render(<PlanMap points={[
-    { no: 3, lat: 39, lon: 140, title: "Evening", label: "Evening" },
-    { no: 2, lat: 39.1, lon: 140, title: "Lunch", label: "Lunch", lunch: true },
-    { no: 1, lat: 39, lon: 140, title: "Morning", label: "Morning" },
-  ]} activeNo={2} />);
-  await waitFor(() => expect(leaflet.drawn.markers.some(m => m.title === "2 Lunch（Lunch）")).toBe(true));
-  expect(leaflet.drawn.markers.some(m => m.title === "1 Morning、3 Evening（Morning）")).toBe(true);
+  render(
+    <PlanMap
+      points={[
+        { no: 3, lat: 39, lon: 140, title: "Evening", label: "Evening" },
+        { no: 2, lat: 39.1, lon: 140, title: "Lunch", label: "Lunch", lunch: true },
+        { no: 1, lat: 39, lon: 140, title: "Morning", label: "Morning" },
+      ]}
+      activeNo={2}
+    />,
+  );
+  await waitFor(() => expect(leaflet.drawn.markers.some((m) => m.title === "2 Lunch（Lunch）")).toBe(true));
+  expect(leaflet.drawn.markers.some((m) => m.title === "1 Morning、3 Evening（Morning）")).toBe(true);
   expect(leaflet.api.divIcon.mock.calls.some(([o]) => o.html.includes(">2</span>"))).toBe(true);
   expect(leaflet.api.divIcon.mock.calls.some(([o]) => o.html.includes(">昼</span>"))).toBe(false);
 });
 
-
 it("重なるピンのクリックと Space は最初の番号を選ぶ", () => {
   const onSelect = vi.fn();
-  render(<PlanMap points={[
-    { no: 1, lat: 39.2, lon: 140, title: "最初", label: "同じ場所" },
-    { no: 3, lat: 39.2, lon: 140, title: "次", label: "同じ場所" },
-  ]} onSelect={onSelect} />);
+  render(
+    <PlanMap
+      points={[
+        { no: 1, lat: 39.2, lon: 140, title: "最初", label: "同じ場所" },
+        { no: 3, lat: 39.2, lon: 140, title: "次", label: "同じ場所" },
+      ]}
+      onSelect={onSelect}
+    />,
+  );
   expect(leaflet.api.marker).toHaveBeenLastCalledWith([39.2, 140], expect.objectContaining({ keyboard: false }));
   const marker = leaflet.api.marker.mock.results.at(-1)!.value;
   // Enter は Leaflet が click に変換する。Space も同じ click に渡す。
@@ -534,15 +582,26 @@ it("重なるピンのクリックと Space は最初の番号を選ぶ", () => 
 });
 
 it("座標の数が同じでも経路の内容が変われば線を描き直す", async () => {
-  const props = { points: [{ no: 1, lat: 39.07, lon: 139.88, title: "a", label: "A" }, { no: 2, lat: 39.16, lon: 139.95, title: "b", label: "B" }], legs: LEGS.legs, origin: LEGS.origin, className: "map" };
+  const props = {
+    points: [
+      { no: 1, lat: 39.07, lon: 139.88, title: "a", label: "A" },
+      { no: 2, lat: 39.16, lon: 139.95, title: "b", label: "B" },
+    ],
+    legs: LEGS.legs,
+    origin: LEGS.origin,
+    className: "map",
+  };
   const view = render(<PlanMap {...props} />);
   await waitFor(() => expect(routeLines()).toHaveLength(2));
-  const legs = LEGS.legs.map(leg => ({
+  const legs = LEGS.legs.map((leg) => ({
     ...leg,
-    geometry: { ...leg.geometry, coordinates: leg.geometry.coordinates.map(([lon, lat]) => [lon + 0.01, lat] as [number, number]) },
+    geometry: {
+      ...leg.geometry,
+      coordinates: leg.geometry.coordinates.map(([lon, lat]) => [lon + 0.01, lat] as [number, number]),
+    },
   }));
   view.rerender(<PlanMap {...props} legs={legs} />);
-  await waitFor(() => expect(routeLines().at(-1)!.latlngs).toEqual(
-    legs[1]!.geometry.coordinates.map(([lon, lat]) => [lat, lon]),
-  ));
+  await waitFor(() =>
+    expect(routeLines().at(-1)!.latlngs).toEqual(legs[1]!.geometry.coordinates.map(([lon, lat]) => [lat, lon])),
+  );
 });

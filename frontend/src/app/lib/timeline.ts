@@ -21,8 +21,7 @@ export function timelineLegs(plan: PlanPayload): TimelineLeg[] {
   let previousPoint: { lat: number; lon: number } | null = null;
   for (const slot of groupSlots(plan.slots).flatMap((g) => g.items)) {
     if (slot.kind !== "activity" && slot.kind !== "lunch") continue;
-    const minutes =
-      previous?.no === 0 ? plan.departure?.travel_minutes : slot.travel_minutes;
+    const minutes = previous?.no === 0 ? plan.departure?.travel_minutes : slot.travel_minutes;
     if (previous && minutes != null && minutes > 0)
       result.push({
         from_no: previous.no,
@@ -30,12 +29,9 @@ export function timelineLegs(plan: PlanPayload): TimelineLeg[] {
         from: previous.title,
         to: slot.title,
         minutes,
-        label: t(
-          plan.plan_state.conditions.has_car.value === false
-            ? "timeline.travel"
-            : "plan.travel",
-          { n: minutes },
-        ),
+        label: t(plan.plan_state.conditions.has_car.value === false ? "timeline.travel" : "plan.travel", {
+          n: minutes,
+        }),
       });
     previous = { no: slot.no, title: slot.title };
     previousPoint = slot.point ?? null;
@@ -55,12 +51,7 @@ export function timelineLegs(plan: PlanPayload): TimelineLeg[] {
       label:
         minutes === 0
           ? t("timeline.same_place")
-          : t(
-              plan.plan_state.conditions.has_car.value === false
-                ? "timeline.travel"
-                : "plan.travel",
-              { n: minutes },
-            ),
+          : t(plan.plan_state.conditions.has_car.value === false ? "timeline.travel" : "plan.travel", { n: minutes }),
     });
   }
   return result;

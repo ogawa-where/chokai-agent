@@ -10,10 +10,16 @@ vi.mock("../lib/basemap", () => ({ webglAvailable: () => false }));
 vi.mock("../lib/mapAttribution", () => ({ installMapAttribution: () => () => {} }));
 
 const points: MapPoint[] = [1, 2, 3].map((no) => ({
-  no, lat: 39, lon: 140 + no * 0.01, title: `地点${no}`, label: "体験", lunch: no === 2,
+  no,
+  lat: 39,
+  lon: 140 + no * 0.01,
+  title: `地点${no}`,
+  label: "体験",
+  lunch: no === 2,
 }));
 const project = (xs: number[]) => (p: { lon: number }) => ({
-  x: xs[points.findIndex((point) => point.lon === p.lon)]!, y: 0,
+  x: xs[points.findIndex((point) => point.lon === p.lon)]!,
+  y: 0,
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -32,7 +38,10 @@ it("3つの連鎖をまとめ、先頭の位置と全番号の名前、lunchを�
 
 it("同一座標のまとめを保ち、横長の札の幅も判定する", () => {
   const near = { ...points[1]!, lon: points[0]!.lon };
-  const grouped = groupPixelPoints([points[0]!, near, points[2]!], (p) => ({ x: p.lon === points[2]!.lon ? 35 : 0, y: 0 }));
+  const grouped = groupPixelPoints([points[0]!, near, points[2]!], (p) => ({
+    x: p.lon === points[2]!.lon ? 35 : 0,
+    y: 0,
+  }));
   expect(grouped[0]!.nos).toEqual([1, 2, 3]);
 });
 
@@ -65,7 +74,6 @@ it("実際のLeafletで全番号のtitle/aria、先頭の選択、強調とzoome
   expect(container.querySelectorAll(".plan-pin")).toHaveLength(1);
 });
 
-
 it("同じ座標の2を縮尺16へ寄せ、番号だけ強調し、seqごとに再反応する", () => {
   const same = [points[0]!, { ...points[1]!, lat: points[0]!.lat, lon: points[0]!.lon }];
   const setView = vi.spyOn(L.Map.prototype, "setView");
@@ -88,7 +96,6 @@ it("近接する別座標の2へ、分離する縮尺まで寄せる", () => {
   render(<PlanMap points={near} showRoute={false} focus={{ no: 2, seq: 1 }} />);
   expect(setView).toHaveBeenLastCalledWith([near[1]!.lat, near[1]!.lon], 17, expect.anything());
 });
-
 
 // 見た目30pxのまま、触れる範囲を44pxにする。重ねた札は中心の真ん中で当たりを分ける。
 it("番号ピンの当たり判定を44px四方に広げ、重ねた札では隣との境で分ける", () => {
@@ -126,10 +133,14 @@ it("まとめた札は番号ごとに操作でき、縮尺の変更でフォー�
   // ズームで作り直しても、フォーカスは同じ番号の札に戻る（離れて単独になった札はピン本体）。
   scale = 10;
   numbers[1]!.focus();
-  act(() => { (spy.mock.contexts[spy.mock.contexts.length - 1] as L.Map).fire("zoomend"); });
+  act(() => {
+    (spy.mock.contexts[spy.mock.contexts.length - 1] as L.Map).fire("zoomend");
+  });
   expect(document.activeElement).toHaveAttribute("aria-label", "2 地点2");
   scale = 1;
-  act(() => { (spy.mock.contexts[spy.mock.contexts.length - 1] as L.Map).fire("resize"); });
+  act(() => {
+    (spy.mock.contexts[spy.mock.contexts.length - 1] as L.Map).fire("resize");
+  });
   expect(document.activeElement).toHaveAttribute("aria-label", "2 地点2");
   expect((document.activeElement as HTMLElement).dataset.no).toBe("2");
 });
@@ -147,9 +158,14 @@ it("代替の地図タイルも読めないとき、案内と「もう一度」�
     const { container } = render(<PlanMap points={points} showRoute={false} />);
     const tiles = layers.find((l) => l instanceof L.TileLayer) as L.TileLayer;
     const redraw = vi.spyOn(tiles, "redraw");
-    act(() => { tiles.fire("tileerror"); tiles.fire("tileerror"); });
+    act(() => {
+      tiles.fire("tileerror");
+      tiles.fire("tileerror");
+    });
     expect(screen.queryByRole("status")).toBeNull();
-    act(() => { vi.advanceTimersByTime(1600); });
+    act(() => {
+      vi.advanceTimersByTime(1600);
+    });
     const note = screen.getByRole("status");
     expect(note).toHaveTextContent("地図を読み込めません。行程の一覧は使えます");
     expect(container.querySelectorAll(".plan-pin").length).toBeGreaterThan(0);
@@ -157,7 +173,11 @@ it("代替の地図タイルも読めないとき、案内と「もう一度」�
     expect(redraw).toHaveBeenCalled();
     expect(screen.queryByRole("status")).toBeNull();
     // 1枚でも読めれば出さない。
-    act(() => { tiles.fire("tileerror"); tiles.fire("tileload"); vi.advanceTimersByTime(1600); });
+    act(() => {
+      tiles.fire("tileerror");
+      tiles.fire("tileload");
+      vi.advanceTimersByTime(1600);
+    });
     expect(screen.queryByRole("status")).toBeNull();
   } finally {
     vi.useRealTimers();

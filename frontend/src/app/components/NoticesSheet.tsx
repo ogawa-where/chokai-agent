@@ -29,22 +29,10 @@ function DayChecks({ items }: { items: Notice[] }) {
   );
 }
 
-export function NoticesSheet({
-  plan,
-  onClose,
-}: {
-  plan: PlanPayload;
-  onClose: () => void;
-}) {
+export function NoticesSheet({ plan, onClose }: { plan: PlanPayload; onClose: () => void }) {
   const { lang } = useLang();
   return (
-    <BottomSheet
-      open
-      title={
-        lang === "ja" ? "当日の注意" : "Day notices"
-      }
-      onClose={onClose}
-    >
+    <BottomSheet open title={lang === "ja" ? "当日の注意" : "Day notices"} onClose={onClose}>
       <DayChecks items={sheetDayChecks(plan)} />
     </BottomSheet>
   );

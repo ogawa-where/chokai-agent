@@ -3,13 +3,7 @@ import { useLang } from "../lib/i18n";
 import { searchPlaces, type Place } from "../lib/route";
 
 // 入力した文字列は条件にならない。条件になるのは選んだ検索結果だけ
-export function PlaceSearch({
-  onSelect,
-  disabled = false,
-}: {
-  onSelect: (place: Place) => void;
-  disabled?: boolean;
-}) {
+export function PlaceSearch({ onSelect, disabled = false }: { onSelect: (place: Place) => void; disabled?: boolean }) {
   const { lang, t } = useLang();
   const en = lang === "en";
   const id = useId();
@@ -31,9 +25,11 @@ export function PlaceSearch({
           if (!current) return;
           if (!Array.isArray(list)) {
             setResults([]);
-            setStatus(en
-              ? `${list.out_of_area} is outside the supported area (Mount Chokai area only).`
-              : `${list.out_of_area}は対象の範囲外です（鳥海山周辺のみ）`);
+            setStatus(
+              en
+                ? `${list.out_of_area} is outside the supported area (Mount Chokai area only).`
+                : `${list.out_of_area}は対象の範囲外です（鳥海山周辺のみ）`,
+            );
             return;
           }
           setResults(list);
@@ -47,11 +43,7 @@ export function PlaceSearch({
         },
         () => {
           if (current)
-            setStatus(
-              en
-                ? "Search unavailable. Please try again."
-                : "検索できませんでした。もう一度お試しください。",
-            );
+            setStatus(en ? "Search unavailable. Please try again." : "検索できませんでした。もう一度お試しください。");
         },
       );
     }, 250);
@@ -92,11 +84,7 @@ export function PlaceSearch({
           }
           if ((e.key === "ArrowDown" || e.key === "ArrowUp") && results.length) {
             e.preventDefault();
-            setActive((i) =>
-              e.key === "ArrowDown"
-                ? (i + 1) % results.length
-                : (i <= 0 ? results.length : i) - 1,
-            );
+            setActive((i) => (e.key === "ArrowDown" ? (i + 1) % results.length : (i <= 0 ? results.length : i) - 1));
           }
           if (e.key === "Escape") {
             setQuery("");
@@ -123,7 +111,11 @@ export function PlaceSearch({
           </button>
         ))}
       </div>
-      {(status || selected) && <p role="status" style={{ fontSize: "0.875rem" }}>{status || selected}</p>}
+      {(status || selected) && (
+        <p role="status" style={{ fontSize: "0.875rem" }}>
+          {status || selected}
+        </p>
+      )}
     </div>
   );
 }

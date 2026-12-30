@@ -31,7 +31,8 @@ export function BottomSheet({
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     ref.current?.focus({ preventScroll: true }); // 開いたときに後ろの会話を動かさない
-    const isTop = () => Array.from(document.querySelectorAll('[role="dialog"][aria-modal="true"]')).at(-1) === ref.current;
+    const isTop = () =>
+      Array.from(document.querySelectorAll('[role="dialog"][aria-modal="true"]')).at(-1) === ref.current;
     const key = (event: KeyboardEvent) => {
       if (!isTop()) return;
       if (event.key === "Escape") {
@@ -47,9 +48,7 @@ export function BottomSheet({
         // 閉じた details の中身は見えない（summary は自分の details の外側だけを見る）。
         (el) =>
           !el.closest("[hidden]") &&
-          !(el.tagName === "SUMMARY" ? el.parentElement?.parentElement : el)?.closest(
-            "details:not([open])",
-          ),
+          !(el.tagName === "SUMMARY" ? el.parentElement?.parentElement : el)?.closest("details:not([open])"),
       );
       const first = elements[0];
       const last = elements.at(-1);
@@ -57,16 +56,10 @@ export function BottomSheet({
         event.preventDefault();
         return;
       }
-      if (
-        event.shiftKey &&
-        (document.activeElement === first || document.activeElement === ref.current)
-      ) {
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === ref.current)) {
         event.preventDefault();
         last?.focus();
-      } else if (
-        !event.shiftKey &&
-        (document.activeElement === last || document.activeElement === ref.current)
-      ) {
+      } else if (!event.shiftKey && (document.activeElement === last || document.activeElement === ref.current)) {
         event.preventDefault();
         first.focus();
       }

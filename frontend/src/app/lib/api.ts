@@ -6,23 +6,57 @@ export const API_BASE = (import.meta.env.VITE_API_BASE ?? "").replace(/\/$/, "")
 
 /** バックエンドのエラーの code（backend/app/schemas/errors.py の ErrorCode）。HTTP の本文・X-Error-Code・SSE の error で共通。 */
 export type ErrorCode =
-  | "unauthenticated" | "admin_required"
-  | "password_required" | "password_wrong" | "too_many_attempts" | "name_taken" | "name_not_found"
-  | "validation_error" | "invalid_action" | "too_long" | "not_savable"
-  | "unsupported_media_type" | "empty_body" | "invalid_content_length"
-  | "stt_too_many" | "stt_unavailable" | "stt_failed" | "stt_too_long" | "stt_too_large"
-  | "not_found" | "conversation_not_found" | "snapshot_not_found" | "saved_plan_not_found" | "source_not_found"
-  | "user_not_found" | "last_admin" | "duplicate_saved_plan" | "profile_conflict" | "cancelled"
+  | "unauthenticated"
+  | "admin_required"
+  | "password_required"
+  | "password_wrong"
+  | "too_many_attempts"
+  | "name_taken"
+  | "name_not_found"
+  | "validation_error"
+  | "invalid_action"
+  | "too_long"
+  | "not_savable"
+  | "unsupported_media_type"
+  | "empty_body"
+  | "invalid_content_length"
+  | "stt_too_many"
+  | "stt_unavailable"
+  | "stt_failed"
+  | "stt_too_long"
+  | "stt_too_large"
+  | "not_found"
+  | "conversation_not_found"
+  | "snapshot_not_found"
+  | "saved_plan_not_found"
+  | "source_not_found"
+  | "user_not_found"
+  | "last_admin"
+  | "duplicate_saved_plan"
+  | "profile_conflict"
+  | "cancelled"
   | "turn_already_sent"
-  | "chat_busy" | "chat_capacity" | "model_switching" | "db_unavailable"
-  | "llm_unreachable" | "llm_timeout"
-  | "method_not_allowed" | "http_error" | "internal_error" | "generic";
+  | "chat_busy"
+  | "chat_capacity"
+  | "model_switching"
+  | "db_unavailable"
+  | "llm_unreachable"
+  | "llm_timeout"
+  | "method_not_allowed"
+  | "http_error"
+  | "internal_error"
+  | "generic";
 
 /**
  * エラー応答から code を読む。新しいサーバは本文の `code`（と X-Error-Code）に載せる。code が無い古いサーバ向けに、
  * 今までの判定（ヘッダー・入れ子の detail.code・503 のモデル切り替え中の文面）へ落ちる。正規表現はここだけに置く。
  */
-export function errorCodeOf(status: number, payload: unknown, message: string, header?: string | null): ErrorCode | undefined {
+export function errorCodeOf(
+  status: number,
+  payload: unknown,
+  message: string,
+  header?: string | null,
+): ErrorCode | undefined {
   const body = payload && typeof payload === "object" ? (payload as { code?: unknown; detail?: unknown }) : undefined;
   if (typeof body?.code === "string") return body.code as ErrorCode;
   if (status === 503 && /モデルを切り替え|switching.*model|model.*switch/i.test(message)) return "model_switching";
@@ -78,8 +112,10 @@ export function safeJson(text: string): unknown {
  * 日本語はサーバの文を優先）、辞書に無い code・code が無い応答は最後の手段としてサーバの detail。
  */
 export function detailMessage(status: number, payload: unknown): string {
-  const code = payload && typeof payload === "object" && typeof (payload as { code?: unknown }).code === "string"
-    ? (payload as { code: string }).code : undefined;
+  const code =
+    payload && typeof payload === "object" && typeof (payload as { code?: unknown }).code === "string"
+      ? (payload as { code: string }).code
+      : undefined;
   return errorText(code, serverDetail(status, payload));
 }
 
@@ -87,7 +123,8 @@ function serverDetail(status: number, payload: unknown): string {
   if (payload && typeof payload === "object" && "detail" in payload) {
     const detail = payload.detail;
     if (typeof detail === "string") return detail;
-    if (detail && typeof detail === "object" && "message" in detail && typeof detail.message === "string") return detail.message;
+    if (detail && typeof detail === "object" && "message" in detail && typeof detail.message === "string")
+      return detail.message;
     // 422: FastAPI の {detail: [{loc,msg,...}]}
     if (Array.isArray(detail) && detail.length > 0) {
       const first = detail[0] as { msg?: string };
@@ -112,7 +149,12 @@ interface RequestOptions {
   errorMessage?: (status: number, payload: unknown) => string;
 }
 
-export async function request<T>(method: string, path: string, body?: unknown, options: RequestOptions = {}): Promise<T> {
+export async function request<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  options: RequestOptions = {},
+): Promise<T> {
   const networkError = (cause: unknown): never => {
     throw new ApiError(0, cause, (options.networkMessage ?? (() => t("err.network")))());
   };
@@ -155,7 +197,14 @@ export async function request<T>(method: string, path: string, body?: unknown, o
 export interface PublicModelState {
   active: "detailed" | "fast";
   switching: boolean;
-  models: { id: "detailed" | "fast"; display_name: string; label_ja: string; label_en: string; description_ja: string; description_en: string }[];
+  models: {
+    id: "detailed" | "fast";
+    display_name: string;
+    label_ja: string;
+    label_en: string;
+    description_ja: string;
+    description_en: string;
+  }[];
 }
 export function getModel(): Promise<PublicModelState> {
   return request<PublicModelState>("GET", "/model");

@@ -45,7 +45,19 @@ export function Composer({ composer, locked, generating, voiceDisabled, user, mo
             onSubmit();
           }}
           disabled={locked}
-          placeholder={t(freeAnswer ? (narrow ? "chat.free_answer_placeholder_short" : "chat.free_answer_placeholder") : askMode ? (narrow ? "chat.ask_placeholder_short" : "chat.ask_placeholder") : narrow ? "chat.placeholder_short" : "chat.placeholder")}
+          placeholder={t(
+            freeAnswer
+              ? narrow
+                ? "chat.free_answer_placeholder_short"
+                : "chat.free_answer_placeholder"
+              : askMode
+                ? narrow
+                  ? "chat.ask_placeholder_short"
+                  : "chat.ask_placeholder"
+                : narrow
+                  ? "chat.placeholder_short"
+                  : "chat.placeholder",
+          )}
           aria-label={t("chat.placeholder")}
           data-testid="chat-input"
           className="composer-input disabled:opacity-60"
@@ -56,20 +68,43 @@ export function Composer({ composer, locked, generating, voiceDisabled, user, mo
           {user?.is_admin && <ModelBadge isAdmin refreshKey={modelRefresh} />}
           <VoiceInputButton disabled={voiceDisabled} inputRef={inputRef} setInput={composer.setInput} />
           <button
-            onClick={() => { if (generating) onStop(); else onSubmit(); }}
+            onClick={() => {
+              if (generating) onStop();
+              else onSubmit();
+            }}
             disabled={!generating && (locked || input.trim().length === 0 || inputChars > MAX_MESSAGE_CHARS)}
             aria-label={t(generating ? "chat.stop" : "chat.send")}
             data-testid={generating ? "chat-stop" : "chat-send"}
             className="composer-button bg-primary text-primary-foreground disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
           >
-            {generating ? <span aria-hidden className="composer-stop" /> : <ArrowUp aria-hidden size={20} strokeWidth={2.25} />}
+            {generating ? (
+              <span aria-hidden className="composer-stop" />
+            ) : (
+              <ArrowUp aria-hidden size={20} strokeWidth={2.25} />
+            )}
           </button>
         </div>
       </div>
-      {rejected && <p data-testid={rejected.long ? "chat-too-long" : "chat-rejected"} role="alert" className="text-destructive" style={{ fontSize: "0.875rem" }}>{rejected.long ? t("chat.too_long", { max: MAX_MESSAGE_CHARS }) : rejected.text}</p>}
+      {rejected && (
+        <p
+          data-testid={rejected.long ? "chat-too-long" : "chat-rejected"}
+          role="alert"
+          className="text-destructive"
+          style={{ fontSize: "0.875rem" }}
+        >
+          {rejected.long ? t("chat.too_long", { max: MAX_MESSAGE_CHARS }) : rejected.text}
+        </p>
+      )}
       {inputChars >= COUNT_SHOWN_FROM && (
-        <p data-testid="chat-count" aria-live="polite" className={inputChars > MAX_MESSAGE_CHARS ? "text-destructive" : "text-muted-foreground"} style={{ fontSize: "0.875rem" }}>
-          {inputChars > MAX_MESSAGE_CHARS ? t("chat.count_over", { n: inputChars - MAX_MESSAGE_CHARS, max: MAX_MESSAGE_CHARS }) : t("chat.count_left", { n: MAX_MESSAGE_CHARS - inputChars })}
+        <p
+          data-testid="chat-count"
+          aria-live="polite"
+          className={inputChars > MAX_MESSAGE_CHARS ? "text-destructive" : "text-muted-foreground"}
+          style={{ fontSize: "0.875rem" }}
+        >
+          {inputChars > MAX_MESSAGE_CHARS
+            ? t("chat.count_over", { n: inputChars - MAX_MESSAGE_CHARS, max: MAX_MESSAGE_CHARS })
+            : t("chat.count_left", { n: MAX_MESSAGE_CHARS - inputChars })}
         </p>
       )}
     </>

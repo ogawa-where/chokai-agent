@@ -9,10 +9,18 @@ it("親の再描画ではフォーカスを動かさず最新の閉じる処理�
   document.body.append(trigger);
   trigger.focus();
   const content = <input aria-label="入力" />;
-  const view = render(<BottomSheet open title="題" onClose={oldClose}>{content}</BottomSheet>);
+  const view = render(
+    <BottomSheet open title="題" onClose={oldClose}>
+      {content}
+    </BottomSheet>,
+  );
   const input = screen.getByRole("textbox");
   input.focus();
-  view.rerender(<BottomSheet open title="題" onClose={close}>{content}</BottomSheet>);
+  view.rerender(
+    <BottomSheet open title="題" onClose={close}>
+      {content}
+    </BottomSheet>,
+  );
   expect(input).toHaveFocus();
   fireEvent.keyDown(document, { key: "Escape" });
   expect(close).toHaveBeenCalledOnce();

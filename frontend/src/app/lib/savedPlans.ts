@@ -45,7 +45,9 @@ async function call<T>(method: "GET" | "POST" | "DELETE", path: string, body?: u
   return request<T>(method, path, body, {
     credentials: "include",
     timeoutMs: SAVED_PLANS_TIMEOUT_MS,
-    unauthorized: () => { throw new AuthError(); },
+    unauthorized: () => {
+      throw new AuthError();
+    },
     networkMessage: unavailableMessage,
     wrapBodyError: true,
     skip204: true,

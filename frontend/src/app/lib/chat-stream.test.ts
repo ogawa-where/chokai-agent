@@ -8,10 +8,16 @@ import { setCurrentLang } from "./i18n";
 const NGINX_429 = '{"detail":"いま混み合っています。少し待ってからもう一度送ってください","code":"chat_capacity"}';
 
 function stub429(): void {
-  vi.stubGlobal("fetch", vi.fn(async () => new Response(NGINX_429, {
-    status: 429,
-    headers: { "content-type": "application/json; charset=utf-8", "X-Error-Code": "chat_capacity" },
-  })));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(
+      async () =>
+        new Response(NGINX_429, {
+          status: 429,
+          headers: { "content-type": "application/json; charset=utf-8", "X-Error-Code": "chat_capacity" },
+        }),
+    ),
+  );
 }
 
 describe("sendChatStream の 429（nginx の回数制限）", () => {

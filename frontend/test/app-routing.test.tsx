@@ -167,17 +167,12 @@ describe("I1: 401・ログアウトの遷移の順序（act の外）", () => {
     await sleep(50);
     recordHistory();
     const input = document.querySelector("input") as HTMLInputElement;
-    const setter = Object.getOwnPropertyDescriptor(
-      HTMLInputElement.prototype,
-      "value",
-    )!.set!;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
     setter.call(input, "はるか");
     input.dispatchEvent(new Event("input", { bubbles: true }));
     await sleep(10);
     (
-      Array.from(document.querySelectorAll("button")).find(
-        (b) => b.textContent === "登録する",
-      ) as HTMLButtonElement
+      Array.from(document.querySelectorAll("button")).find((b) => b.textContent === "登録する") as HTMLButtonElement
     ).click();
     await sleep(100);
 
@@ -202,9 +197,7 @@ describe("I2: /auth/me の通信断・5xx は未ログインと扱わない", ()
       recordHistory();
       render(<App />);
       expect(
-        await screen.findByText(
-          "接続できませんでした。電波の良い場所でもう一度お試しください",
-        ),
+        await screen.findByText("接続できませんでした。電波の良い場所でもう一度お試しください"),
       ).toBeInTheDocument();
       const retry = screen.getByRole("button", { name: "もう一度試す" });
       expect(retry.style.minHeight).toBe("44px");
@@ -225,11 +218,7 @@ describe("I2: /auth/me の通信断・5xx は未ログインと扱わない", ()
     );
     recordHistory();
     render(<App />);
-    expect(
-      await screen.findByText(
-        "接続できませんでした。電波の良い場所でもう一度お試しください",
-      ),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("接続できませんでした。電波の良い場所でもう一度お試しください")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "もう一度試す" })).toBeInTheDocument();
     expect(navs).toEqual([]);
     expect(window.location.pathname).toBe("/");
@@ -251,9 +240,7 @@ describe("I2: /auth/me の通信断・5xx は未ログインと扱わない", ()
       vi.fn((url: string) => {
         if (url === "/auth/me") {
           meCalls += 1;
-          return meCalls === 1
-            ? Promise.reject(new TypeError("Failed to fetch"))
-            : Promise.resolve(json(200, ME));
+          return meCalls === 1 ? Promise.reject(new TypeError("Failed to fetch")) : Promise.resolve(json(200, ME));
         }
         return Promise.resolve(json(404, { detail: "no conversation" }));
       }),
@@ -272,9 +259,7 @@ describe("I2: /auth/me の通信断・5xx は未ログインと扱わない", ()
       vi.fn((url: string) => {
         if (url === "/auth/me") {
           meCalls += 1;
-          return Promise.resolve(
-            meCalls === 1 ? json(503, {}) : json(401, { detail: "no" }),
-          );
+          return Promise.resolve(meCalls === 1 ? json(503, {}) : json(401, { detail: "no" }));
         }
         return Promise.resolve(json(404, {}));
       }),
@@ -329,9 +314,7 @@ describe("I3: リダイレクトと認証まわりの移動は履歴を積まな
   it("ログイン済みで戻る（popstate で /login）→ replace で / に戻り、行き来しない", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn((url: string) =>
-        Promise.resolve(url === "/auth/me" ? json(200, ME) : json(404, { detail: "no" })),
-      ),
+      vi.fn((url: string) => Promise.resolve(url === "/auth/me" ? json(200, ME) : json(404, { detail: "no" }))),
     );
     render(<App />);
     expect(await screen.findByTestId("chat-layout")).toBeInTheDocument();
@@ -360,9 +343,7 @@ describe("I3: リダイレクトと認証まわりの移動は履歴を積まな
     window.history.replaceState(null, "", "/register");
     vi.stubGlobal(
       "fetch",
-      vi.fn((url: string) =>
-        Promise.resolve(url === "/auth/me" ? json(200, ME) : json(404, { detail: "no" })),
-      ),
+      vi.fn((url: string) => Promise.resolve(url === "/auth/me" ? json(200, ME) : json(404, { detail: "no" }))),
     );
     recordHistory();
     render(<App />);
@@ -429,15 +410,31 @@ describe("useRoute: popstate", () => {
 });
 
 it("サイドバーの登録行は /my-plans/{id} を push し、戻ると元の会話を復元する", async () => {
-  const detail = { conversation: { id: 7, title: "元の相談", started_at: "", last_at: "" }, messages: [{ id: 1, role: "user", content: "元の発話", created_at: "", meta: {} }], plan: null, snapshot_id: null };
+  const detail = {
+    conversation: { id: 7, title: "元の相談", started_at: "", last_at: "" },
+    messages: [{ id: 1, role: "user", content: "元の発話", created_at: "", meta: {} }],
+    plan: null,
+    snapshot_id: null,
+  };
   const fetched: string[] = [];
-  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-    fetched.push(url);
-    return json(200, url === "/auth/me" ? ME :
-      url === "/conversations/latest" || url === "/conversations/7" ? detail :
-      url === "/plans/saved" ? [{ id: 12, title: "保存した旅", date: null, area: null, saved_at: "", slots_summary: [] }] :
-      url === "/plans/saved/12" ? { id: 12, title: "保存した旅", saved_at: "", payload: okFixture } : []);
-  }));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      fetched.push(url);
+      return json(
+        200,
+        url === "/auth/me"
+          ? ME
+          : url === "/conversations/latest" || url === "/conversations/7"
+            ? detail
+            : url === "/plans/saved"
+              ? [{ id: 12, title: "保存した旅", date: null, area: null, saved_at: "", slots_summary: [] }]
+              : url === "/plans/saved/12"
+                ? { id: 12, title: "保存した旅", saved_at: "", payload: okFixture }
+                : [],
+      );
+    }),
+  );
   render(<App />);
   await screen.findByText("元の発話");
   fireEvent.click(screen.getByTestId("sidebar-menu"));

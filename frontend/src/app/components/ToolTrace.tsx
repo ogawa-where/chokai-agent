@@ -24,7 +24,7 @@ interface ToolTraceProps {
 
 function queryLabel(key: TKey, query: string): string {
   const hide = getLang() === "en" && /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u.test(query);
-  return t(hide ? `${key}.no_query` as TKey : key, { q: query });
+  return t(hide ? (`${key}.no_query` as TKey) : key, { q: query });
 }
 
 /** ツールごとの見出し（何を調べているか）。未知のツールは事実だけ出す。 */
@@ -52,13 +52,21 @@ function describeEntry(entry: ToolTraceEntry, planOnly = false, researched = tru
   if (entry.tool === "edit_plan") return t(done ? "trace.edit.done" : "trace.edit.running");
   if (entry.tool.includes("weather")) return t(done ? "trace.weather.done" : "trace.weather.running");
   if (entry.tool === "scope_note") return t(done ? "trace.scope.done" : "trace.scope.running");
-  if (entry.tool === "_compose" && planOnly)
-    return t(done ? "trace.compose_plan.done" : "trace.compose_plan.running");
+  if (entry.tool === "_compose" && planOnly) return t(done ? "trace.compose_plan.done" : "trace.compose_plan.running");
   if (entry.tool === "grep_knowledge") {
     const pattern = entry.pattern || stripLabel(entry.label);
     return queryLabel(done ? "trace.grep.done" : "trace.grep.running", pattern);
   }
-  if (entry.tool === "_compose") return t(!researched ? (done ? "trace.reply.done" : "trace.reply.running") : done ? "trace.compose.done" : "trace.compose.running");
+  if (entry.tool === "_compose")
+    return t(
+      !researched
+        ? done
+          ? "trace.reply.done"
+          : "trace.reply.running"
+        : done
+          ? "trace.compose.done"
+          : "trace.compose.running",
+    );
   if (entry.tool === "_revise") return t("trace.revise");
   return entry.label || t("trace.other");
 }
@@ -71,13 +79,15 @@ function stripLabel(label: string): string {
 
 /** プランだけを組んだターンは、その説明を書いていると伝える。 */
 function isPlanOnly(entries: ToolTraceEntry[]): boolean {
-  return entries.some(entry => entry.tool === "plan_day" && (entry.planStatus ?? "ok") === "ok")
-    && !entries.some(entry => entry.tool === "search_knowledge" || entry.tool === "grep_knowledge");
+  return (
+    entries.some((entry) => entry.tool === "plan_day" && (entry.planStatus ?? "ok") === "ok") &&
+    !entries.some((entry) => entry.tool === "search_knowledge" || entry.tool === "grep_knowledge")
+  );
 }
 
 /** 検索（資料・原文）をしたターンか。何も調べていないターンの最後の段は「返事を書いています」にする。 */
 function isResearched(entries: ToolTraceEntry[]): boolean {
-  return entries.some(entry => entry.tool === "search_knowledge" || entry.tool === "grep_knowledge");
+  return entries.some((entry) => entry.tool === "search_knowledge" || entry.tool === "grep_knowledge");
 }
 
 /** 見せる段：範囲外の判定をしたときだけ scope_note を出し、同じ文の段は続けて出さない。 */
@@ -105,22 +115,35 @@ export function ThoughtSummary({ entries = [], thought, elapsed_ms }: Omit<ToolT
   if (!thought && entries.length === 0) return null;
   const researched = isResearched(entries);
   const listed = visibleEntries(entries, isPlanOnly(entries));
-  const fallback = listed.map(entry => describeEntry({ ...entry, status: "done" }, isPlanOnly(entries), researched))
-    .map(text => text.replace(/[。.…]+$/u, ""));
+  const fallback = listed
+    .map((entry) => describeEntry({ ...entry, status: "done" }, isPlanOnly(entries), researched))
+    .map((text) => text.replace(/[。.…]+$/u, ""));
   const text = thought || fallback.join(getLang() === "ja" ? "、" : ", ") + (getLang() === "ja" ? "。" : ".");
-  return <details className="chat-thought" data-testid="chat-thought">
-    <summary data-testid="chat-thought-summary">{t(elapsed_ms != null ? "thought.elapsed" : "thought.title", { n: Math.max(1, Math.round((elapsed_ms ?? 0) / 1000)) })}</summary>
-    {listed.length > 0 && <ul>{listed.map(entry => <li key={entry.id}>{describeEntry({ ...entry, status: "done" }, isPlanOnly(entries), researched)}</li>)}</ul>}
-    <p data-testid="chat-thought-text">{text}</p>
-  </details>;
+  return (
+    <details className="chat-thought" data-testid="chat-thought">
+      <summary data-testid="chat-thought-summary">
+        {t(elapsed_ms != null ? "thought.elapsed" : "thought.title", {
+          n: Math.max(1, Math.round((elapsed_ms ?? 0) / 1000)),
+        })}
+      </summary>
+      {listed.length > 0 && (
+        <ul>
+          {listed.map((entry) => (
+            <li key={entry.id}>{describeEntry({ ...entry, status: "done" }, isPlanOnly(entries), researched)}</li>
+          ))}
+        </ul>
+      )}
+      <p data-testid="chat-thought-text">{text}</p>
+    </details>
+  );
 }
 
 /** 段の見せ方の間（ミリ秒）。急がせず、しかし待たせすぎない。 */
-const STEP_MS_LIVE = 1200;     // 処理中：次の段が来ていても 1 段を 1.2 秒は見せる
-const STEP_MS_SETTLE = 800;    // 処理が終わった後：残りの段を 0.8 秒ずつ
-const SUMMARY_MS = 900;        // 考えの要約の 1 文ずつ
-const MIN_TOTAL_MS = 1500;     // 全体の最短
-const STEPS_AFTER_DONE = 3;    // 終わった後に見せる段は最後の 3 つまで
+const STEP_MS_LIVE = 1200; // 処理中：次の段が来ていても 1 段を 1.2 秒は見せる
+const STEP_MS_SETTLE = 800; // 処理が終わった後：残りの段を 0.8 秒ずつ
+const SUMMARY_MS = 900; // 考えの要約の 1 文ずつ
+const MIN_TOTAL_MS = 1500; // 全体の最短
+const STEPS_AFTER_DONE = 3; // 終わった後に見せる段は最後の 3 つまで
 
 /** 過去のメッセージはすぐ開く。キューを順に流すのは今のターンだけ */
 export function ToolTrace({ collapsed = false, replay = false, ...props }: ToolTraceProps) {
@@ -137,7 +160,10 @@ export function ToolTrace({ collapsed = false, replay = false, ...props }: ToolT
   // 本文を出したあとで done の経過時間が届いても、畳んだ見出しは動かさない。
   const settledElapsed = useRef<number | undefined>(undefined);
   const beat = useRef(Date.now());
-  const lines = (props.thought?.match(/[^。.!?]+[。.!?]*/gu) ?? []).map(s => s.trim()).filter(Boolean).slice(0, 2);
+  const lines = (props.thought?.match(/[^。.!?]+[。.!?]*/gu) ?? [])
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 2);
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const complete = props.answerStarted || collapsed || props.status === "generating" || props.status === "done";
   const playback = useRef({ visible: 1, summaryCount: 0, from: 0 });
@@ -147,7 +173,10 @@ export function ToolTrace({ collapsed = false, replay = false, ...props }: ToolT
     if (finished || historical.current) onSettled?.();
   }, [finished, onSettled]);
   useEffect(() => {
-    if (props.immediate || (reduced && complete)) { setFinished(true); return; }
+    if (props.immediate || (reduced && complete)) {
+      setFinished(true);
+      return;
+    }
     if (historical.current || finished) return;
     const timer = setInterval(() => {
       const now = Date.now();
@@ -178,15 +207,35 @@ export function ToolTrace({ collapsed = false, replay = false, ...props }: ToolT
   }, [entries.length, complete, collapsed, lines.length, finished, reduced, props.immediate]);
   if (finished && props.answerStarted && settledElapsed.current === undefined)
     settledElapsed.current = props.elapsed_ms ?? Date.now() - started.current;
-  if (props.queuePosition != null) return <p role="status" aria-live="polite" className="chat-progress" data-testid="chat-queue">{t("trace.queue", { n: props.queuePosition })}</p>;
-  if (finished || historical.current) return <ThoughtSummary {...props} elapsed_ms={settledElapsed.current ?? props.elapsed_ms} />;
+  if (props.queuePosition != null)
+    return (
+      <p role="status" aria-live="polite" className="chat-progress" data-testid="chat-queue">
+        {t("trace.queue", { n: props.queuePosition })}
+      </p>
+    );
+  if (finished || historical.current)
+    return <ThoughtSummary {...props} elapsed_ms={settledElapsed.current ?? props.elapsed_ms} />;
   const shown = summaryCount >= 3 ? [] : entries.slice(from, visible).slice(-(3 - summaryCount));
   if (!shown.length && !lines.length) return null;
-  return <div className="chat-thinking" data-testid="chat-thinking">
-    <BeechThinking size="xs" status={props.status ?? statusFromTool(shown.at(-1)?.tool ?? "_read")} />
-    <div role="status" aria-live="polite" className="chat-thinking-status">
-      {shown.map((entry, i) => <span key={entry.id} className={`chat-thinking-text${i < shown.length - 1 ? " chat-thinking-previous" : ""}`} data-testid="chat-thinking-line">{describeEntry({ ...entry, status: "running" }, isPlanOnly(props.entries), isResearched(props.entries))}</span>)}
-      {lines.slice(0, summaryCount).map((line, i) => <span className="chat-thinking-text chat-thinking-summary" key={`thought-${i}`}>{line}</span>)}
+  return (
+    <div className="chat-thinking" data-testid="chat-thinking">
+      <BeechThinking size="xs" status={props.status ?? statusFromTool(shown.at(-1)?.tool ?? "_read")} />
+      <div role="status" aria-live="polite" className="chat-thinking-status">
+        {shown.map((entry, i) => (
+          <span
+            key={entry.id}
+            className={`chat-thinking-text${i < shown.length - 1 ? " chat-thinking-previous" : ""}`}
+            data-testid="chat-thinking-line"
+          >
+            {describeEntry({ ...entry, status: "running" }, isPlanOnly(props.entries), isResearched(props.entries))}
+          </span>
+        ))}
+        {lines.slice(0, summaryCount).map((line, i) => (
+          <span className="chat-thinking-text chat-thinking-summary" key={`thought-${i}`}>
+            {line}
+          </span>
+        ))}
+      </div>
     </div>
-  </div>;
+  );
 }

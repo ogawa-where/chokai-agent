@@ -55,12 +55,21 @@ export interface Highlight {
 
 export function parseHighlights(value: unknown): Highlight[] {
   if (!Array.isArray(value)) return [];
-  return value.filter((entry): entry is Highlight => {
-    if (!entry || typeof entry !== "object") return false;
-    const { start, end, kind, text } = entry;
-    return Number.isInteger(start) && start >= 0 && Number.isInteger(end) && end > start
-      && ["answer", "fact", "plan"].includes(kind) && typeof text === "string" && !!text.trim();
-  }).slice(0, 3);
+  return value
+    .filter((entry): entry is Highlight => {
+      if (!entry || typeof entry !== "object") return false;
+      const { start, end, kind, text } = entry;
+      return (
+        Number.isInteger(start) &&
+        start >= 0 &&
+        Number.isInteger(end) &&
+        end > start &&
+        ["answer", "fact", "plan"].includes(kind) &&
+        typeof text === "string" &&
+        !!text.trim()
+      );
+    })
+    .slice(0, 3);
 }
 
 /** 答えの下のカード。天気は気象庁の予報の値、場所はナレッジの体験（サーバが写したもの）。 */
@@ -101,12 +110,23 @@ export function parseCards(value: unknown): AnswerCard[] {
   const ok = (c: unknown): c is AnswerCard => {
     if (!c || typeof c !== "object") return false;
     const card = c as Record<string, unknown>;
-    if (card.kind === "weather") return typeof card.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(card.date) && typeof card.area === "string" && typeof card.weather === "string" && !!card.weather;
-    if (card.kind === "activity") return typeof card.activity_id === "string" && typeof card.title === "string" && !!card.title;
+    if (card.kind === "weather")
+      return (
+        typeof card.date === "string" &&
+        /^\d{4}-\d{2}-\d{2}$/.test(card.date) &&
+        typeof card.area === "string" &&
+        typeof card.weather === "string" &&
+        !!card.weather
+      );
+    if (card.kind === "activity")
+      return typeof card.activity_id === "string" && typeof card.title === "string" && !!card.title;
     return false;
   };
   const cards = value.filter(ok);
-  return [...cards.filter(c => c.kind === "weather").slice(0, 3), ...cards.filter(c => c.kind === "activity").slice(0, 2)];
+  return [
+    ...cards.filter((c) => c.kind === "weather").slice(0, 3),
+    ...cards.filter((c) => c.kind === "activity").slice(0, 2),
+  ];
 }
 
 /** event: done。本文は持たない（本文は token の累積が正）。 */
@@ -151,9 +171,14 @@ export function chatErrorText(code: string | null | undefined, serverText: strin
   return errorText(code, serverText);
 }
 
-export interface TurnPayload { user_message_id: number; question_message?: string | null }
+export interface TurnPayload {
+  user_message_id: number;
+  question_message?: string | null;
+}
 
-export interface QueuePayload { position: number | null }
+export interface QueuePayload {
+  position: number | null;
+}
 
 export type ChatStreamEvent =
   | ({ type: "queue" } & QueuePayload)
@@ -245,7 +270,7 @@ export async function sendChatStream(
       // セッションの Cookie で本人を確かめる。履歴・プランの状態はサーバが会話から組み立てる。
       credentials: "include",
       body: JSON.stringify({
-        ...await deviceHere(),
+        ...(await deviceHere()),
         conversation_id: conversationId,
         message: text,
         client_turn_id: handlers.clientTurnId ?? createClientTurnId(),
@@ -255,11 +280,7 @@ export async function sendChatStream(
     });
   } catch (cause) {
     if (cause instanceof Error && cause.name === "AbortError") throw cause;
-    throw new ApiError(
-      0,
-      cause,
-      t("err.network"),
-    );
+    throw new ApiError(0, cause, t("err.network"));
   }
 
   // 401（セッション切れ）は AuthError。画面はログインへ戻す。
@@ -274,11 +295,7 @@ export async function sendChatStream(
   }
   const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
   if (!contentType.includes("text/event-stream")) {
-    throw new ApiError(
-      response.status,
-      contentType,
-      t("err.stream_failed"),
-    );
+    throw new ApiError(response.status, contentType, t("err.stream_failed"));
   }
   if (!response.body) throw new DisplayError(t("err.stream_unreadable"));
 
@@ -294,17 +311,21 @@ export async function sendChatStream(
     const { name, data } = parseFrame(frame);
     if (!data) return;
     let payload: Record<string, unknown>;
-    try { payload = JSON.parse(data) as Record<string, unknown>; }
-    catch (cause) { console.error(cause); throw new ChatStreamError(t("err.stream_cut"), true); }
+    try {
+      payload = JSON.parse(data) as Record<string, unknown>;
+    } catch (cause) {
+      console.error(cause);
+      throw new ChatStreamError(t("err.stream_cut"), true);
+    }
     // event: 行があればそれが正。無ければ data 側の type を見る。
     const type = name || (typeof payload.type === "string" ? payload.type : "");
     if (type === "queue") handlers.onQueue?.(typeof payload.position === "number" ? payload.position : null);
     else if (isChatEvent(type, payload, "turn")) handlers.onTurn?.(payload);
-    else if (type === "token") { if (!donePayload) handlers.onToken?.(String(payload.text ?? "")); } // done のあとの token は捨てる
-    else if (isChatEvent(type, payload, "tool_start"))
-      handlers.onToolStart?.(payload);
-    else if (isChatEvent(type, payload, "tool_end"))
-      handlers.onToolEnd?.(payload);
+    else if (type === "token") {
+      if (!donePayload) handlers.onToken?.(String(payload.text ?? ""));
+    } // done のあとの token は捨てる
+    else if (isChatEvent(type, payload, "tool_start")) handlers.onToolStart?.(payload);
+    else if (isChatEvent(type, payload, "tool_end")) handlers.onToolEnd?.(payload);
     else if (isChatEvent(type, payload, "plan")) handlers.onPlan?.(payload);
     else if (type === "answer_replace") {
       // 本文が文字列でなければ無視する（置き換えは任意の後段。壊れた値で本文を消さない）。
@@ -313,12 +334,14 @@ export async function sendChatStream(
           text: payload.text,
           reasons: Array.isArray(payload.reasons) ? payload.reasons.map(String) : [],
         });
-    }
-    else if (isChatEvent(type, payload, "done")) {
-      donePayload = { ...payload, ...("highlights" in payload ? { highlights: parseHighlights(payload.highlights) } : {}), ...("cards" in payload ? { cards: parseCards(payload.cards) } : {}) };
+    } else if (isChatEvent(type, payload, "done")) {
+      donePayload = {
+        ...payload,
+        ...("highlights" in payload ? { highlights: parseHighlights(payload.highlights) } : {}),
+        ...("cards" in payload ? { cards: parseCards(payload.cards) } : {}),
+      };
       handlers.onDone?.(donePayload);
-    }
-    else if (type === "error")
+    } else if (type === "error")
       throw new ChatStreamError(
         chatErrorText(
           typeof payload.code === "string" ? payload.code : null,
@@ -331,10 +354,7 @@ export async function sendChatStream(
   await readSSEFrames(response.body, consume);
 
   if (!donePayload) {
-    throw new ChatStreamError(
-      t("err.stream_cut"),
-      true,
-    );
+    throw new ChatStreamError(t("err.stream_cut"), true);
   }
   return donePayload;
 }

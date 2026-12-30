@@ -23,12 +23,7 @@ export default defineConfig({
       provider: "v8",
       reporter: ["text", "html"],
       // 設定・ビルド生成物・型のみのファイルは対象外。
-      exclude: [
-        "**/*.config.*",
-        "dist/**",
-        "**/*.d.ts",
-        ...coverageConfigDefaults.exclude,
-      ],
+      exclude: ["**/*.config.*", "dist/**", "**/*.d.ts", ...coverageConfigDefaults.exclude],
     },
   },
 });

@@ -23,9 +23,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("INTEREST_TAGS", () => {
   it("interest_tags.json と同じ id・表記・順", () => {
-    expect(INTEREST_TAGS).toEqual(
-      tagsFixture.tags.map((t) => ({ id: t.id, label: t.label_ja, label_en: t.label_en })),
-    );
+    expect(INTEREST_TAGS).toEqual(tagsFixture.tags.map((t) => ({ id: t.id, label: t.label_ja, label_en: t.label_en })));
   });
 });
 
@@ -105,9 +103,7 @@ describe("OnboardingScreen", () => {
     render(<OnboardingScreen onDone={onDone} onAuthError={() => {}} />);
     fireEvent.click(chip("雪あそび"));
     fireEvent.click(screen.getByRole("button", { name: "はじめる" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "保存先に接続できません。しばらくしてからもう一度",
-    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("保存先に接続できません。しばらくしてからもう一度");
     expect(onDone).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "はじめる" })).toBeEnabled();
   });

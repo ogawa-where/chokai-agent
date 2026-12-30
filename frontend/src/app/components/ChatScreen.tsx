@@ -14,7 +14,12 @@ import type { ChatStreamHandlers, DonePayload } from "../lib/chat-stream";
 import { setLangApi, type User } from "../lib/auth";
 import { rememberLang } from "../lib/langPref";
 import { useLang, type Lang } from "../lib/i18n";
-import { createConversation, getConversationOrNull, getLatestConversation, type ConversationDetail } from "../lib/conversations";
+import {
+  createConversation,
+  getConversationOrNull,
+  getLatestConversation,
+  type ConversationDetail,
+} from "../lib/conversations";
 import { savePlan as defaultSavePlan, type SaveResult } from "../lib/savedPlans";
 import type { PlanControls } from "./PlanPanel";
 import { useIsDesktop, useIsWide } from "../lib/useIsDesktop";
@@ -105,16 +110,29 @@ export function ChatScreen({
   const composer = useComposer(JSON.stringify([conversationId, plan?.status, plan?.question]));
   const { drawerOpen, setDrawerOpen, menuRef, drawerRef } = useMobileDrawer();
   const overlay = useOverlay(anchor.scrollContainerRef, messages.length);
-  const panel = usePlanPanel({ session, plan, onAuthError, savePlan, overlayOpen: overlay.overlayOpen, openOverlay: overlay.openOverlay });
+  const panel = usePlanPanel({
+    session,
+    plan,
+    onAuthError,
+    savePlan,
+    overlayOpen: overlay.overlayOpen,
+    openOverlay: overlay.openOverlay,
+  });
   const [modelRefresh, setModelRefresh] = useState(0);
   const [areaMapOpen, setAreaMapOpen] = useState(false);
 
   const turn = useChatTurn({
-    typewriter, session, planner, anchor, composer, reveal, io,
+    typewriter,
+    session,
+    planner,
+    anchor,
+    composer,
+    reveal,
+    io,
     blocked: planner.busy || reveal.locatingOrigin || reveal.waiting,
     openPanel: () => panel.setPanelOpen(true),
     setFreeAnswer: composer.setFreeAnswer,
-    bumpModelRefresh: () => setModelRefresh(k => k + 1),
+    bumpModelRefresh: () => setModelRefresh((k) => k + 1),
   });
   const { busy, pending } = turn;
   // 送信中か、最新の会話を読み終えていない間は入力できない。
@@ -128,13 +146,26 @@ export function ChatScreen({
   // デスクトップの空状態は挨拶＋composer を画面の縦中央に in-flow で置く。会話が始まったら／モバイルでは bottom 固定。
   const desktopEmptyLayout = empty && desktop;
   const scroll = useChatScroll({
-    anchor, messages, pending, streamingText: typewriter.streamingText, toolTrace: turn.toolTrace, freeAnswer: composer.freeAnswer,
-    loadState, desktopEmptyLayout, plan, revealRequest: reveal.revealRequest, revealing: view.revealing,
+    anchor,
+    messages,
+    pending,
+    streamingText: typewriter.streamingText,
+    toolTrace: turn.toolTrace,
+    freeAnswer: composer.freeAnswer,
+    loadState,
+    desktopEmptyLayout,
+    plan,
+    revealRequest: reveal.revealRequest,
+    revealing: view.revealing,
   });
 
   useConversationLoader({ session, planner, anchor, io });
   const flow = useConversationFlow({
-    session, planner, anchor, io, busy,
+    session,
+    planner,
+    anchor,
+    io,
+    busy,
     resetForNew: () => {
       composer.setAskMode(false);
       turn.setCancelNote(false);
@@ -157,11 +188,18 @@ export function ChatScreen({
   const startPlan = useStartPlan({ session, planner, anchor, io, postPlan, inputLocked, setPending: turn.setPending });
 
   const planControls: PlanControls | null = plan
-    ? { plan, busy: busy || view.revealing, error: planner.error, onAction: actions.handlePlanAction, onNewConversation: () => void flow.startNewConversation() }
+    ? {
+        plan,
+        busy: busy || view.revealing,
+        error: planner.error,
+        onAction: actions.handlePlanAction,
+        onNewConversation: () => void flow.startNewConversation(),
+      }
     : null;
   const handleRowSettled = (index: number, message: ChatMessage) => {
     reveal.markRowSettled(index);
-    if (reveal.revealRequest && message.revealId === reveal.revealRequest.id) reveal.markPlanSettled(reveal.revealRequest.id);
+    if (reveal.revealRequest && message.revealId === reveal.revealRequest.id)
+      reveal.markPlanSettled(reveal.revealRequest.id);
     if (index === messages.length && !typewriter.isAnswerVisible()) typewriter.showAll(turn.answerRef.current);
   };
   // JA | EN（UserMenu）。PUT /auth/lang が通ったら画面の言語を替える。
@@ -171,18 +209,38 @@ export function ChatScreen({
     setLang(next);
   };
 
-  const planBlock = plan && planControls ? (
-    <PlanBlock
-      plan={plan} controls={planControls} view={view} reveal={reveal} panel={panel} planner={planner} messages={messages}
-      conversationId={conversationId} pending={pending} busy={busy} wide={wide} overlayOpen={overlay.overlayOpen}
-      showRebuilding={showRebuilding} composerInset={scroll.composerInset} planBlockRef={scroll.planBlockRef}
-      onAction={actions.handlePlanAction} onFreeAnswer={actions.handleFreeAnswer}
-    />
-  ) : null;
+  const planBlock =
+    plan && planControls ? (
+      <PlanBlock
+        plan={plan}
+        controls={planControls}
+        view={view}
+        reveal={reveal}
+        panel={panel}
+        planner={planner}
+        messages={messages}
+        conversationId={conversationId}
+        pending={pending}
+        busy={busy}
+        wide={wide}
+        overlayOpen={overlay.overlayOpen}
+        showRebuilding={showRebuilding}
+        composerInset={scroll.composerInset}
+        planBlockRef={scroll.planBlockRef}
+        onAction={actions.handlePlanAction}
+        onFreeAnswer={actions.handleFreeAnswer}
+      />
+    ) : null;
   const composerBox = (
     <Composer
-      composer={composer} locked={inputLocked} generating={pending || planner.busy} voiceDisabled={inputLocked || pending}
-      user={user} modelRefresh={modelRefresh} onSubmit={() => void turn.submit(composer.input)} onStop={() => void turn.stop()}
+      composer={composer}
+      locked={inputLocked}
+      generating={pending || planner.busy}
+      voiceDisabled={inputLocked || pending}
+      user={user}
+      modelRefresh={modelRefresh}
+      onSubmit={() => void turn.submit(composer.input)}
+      onStop={() => void turn.stop()}
     />
   );
   const greetingBlock = <GreetingBlock t={t} showRidge={empty && plan === null} />;
@@ -192,7 +250,10 @@ export function ChatScreen({
       inputLocked={inputLocked}
       askMode={composer.askMode}
       onPlanEntry={() => setAreaMapOpen(true)}
-      onAskEntry={() => { composer.setAskMode(true); composer.inputRef.current?.focus(); }}
+      onAskEntry={() => {
+        composer.setAskMode(true);
+        composer.inputRef.current?.focus();
+      }}
       onExample={(text) => void turn.submit(text)}
     />
   );
@@ -206,28 +267,73 @@ export function ChatScreen({
       }}
     />
   );
-  const sidebar = <Sidebar isAdmin={user?.is_admin} onAdmin={() => navigate("/admin")} currentId={conversationId} busy={busy || loadState === "loading"} refreshKey={session.refreshKey} onCurrentTitle={session.setConversationTitle} onAuthError={onAuthError} onSavedChanged={panel.reset}
-    onNew={() => void flow.startNewConversation()} onOpenConversation={flow.openConversation}
-    onOpenSaved={(id) => { if (busy || loadState === "loading") return; setDrawerOpen(false); onOpenPlans?.(id); }} />;
+  const sidebar = (
+    <Sidebar
+      isAdmin={user?.is_admin}
+      onAdmin={() => navigate("/admin")}
+      currentId={conversationId}
+      busy={busy || loadState === "loading"}
+      refreshKey={session.refreshKey}
+      onCurrentTitle={session.setConversationTitle}
+      onAuthError={onAuthError}
+      onSavedChanged={panel.reset}
+      onNew={() => void flow.startNewConversation()}
+      onOpenConversation={flow.openConversation}
+      onOpenSaved={(id) => {
+        if (busy || loadState === "loading") return;
+        setDrawerOpen(false);
+        onOpenPlans?.(id);
+      }}
+    />
+  );
 
   return (
     // 高さは h-full で確定させる（min-h-full だと内容で伸び、flex-1 の
     // スクロール領域が内容高さのまま＝スクロールせず、はみ出しは親の
     // overflow-hidden に切られて下端が読めなくなる）。
     <div className="h-full flex overflow-hidden bg-background" data-testid="chat-layout">
-      <AreaMapSheet open={areaMapOpen} onClose={() => setAreaMapOpen(false)} onApply={areas => { setAreaMapOpen(false); void startPlan(areas); }} />
+      <AreaMapSheet
+        open={areaMapOpen}
+        onClose={() => setAreaMapOpen(false)}
+        onApply={(areas) => {
+          setAreaMapOpen(false);
+          void startPlan(areas);
+        }}
+      />
       {desktop && sidebar}
-      {!desktop && drawerOpen && <div data-testid="sidebar-drawer" className="fixed inset-0 z-50 bg-black/30" onClick={() => setDrawerOpen(false)}>
-        <div ref={drawerRef} role="dialog" aria-modal="true" aria-label={t("side.menu")} className="h-full w-[min(78%,320px)] overflow-hidden bg-card border-r border-border [&>nav]:w-full" onClick={(event) => event.stopPropagation()}>{sidebar}</div>
-      </div>}
+      {!desktop && drawerOpen && (
+        <div
+          data-testid="sidebar-drawer"
+          className="fixed inset-0 z-50 bg-black/30"
+          onClick={() => setDrawerOpen(false)}
+        >
+          <div
+            ref={drawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("side.menu")}
+            className="h-full w-[min(78%,320px)] overflow-hidden bg-card border-r border-border [&>nav]:w-full"
+            onClick={(event) => event.stopPropagation()}
+          >
+            {sidebar}
+          </div>
+        </div>
+      )}
       <div
         className="chat-column relative h-full flex-1 min-w-0 flex flex-col overflow-hidden bg-background"
         data-testid="chat-screen"
       >
         <ChatHeader
-          desktop={desktop} menuRef={menuRef} drawerOpen={drawerOpen} onOpenDrawer={() => setDrawerOpen(true)}
-          conversationTitle={session.conversationTitle} showPlanReopen={wide && view.planReady && !panel.panelOpen}
-          onReopenPlan={() => panel.setPanelOpen(true)} user={user} onLogout={onLogout} onChangeLang={changeLang}
+          desktop={desktop}
+          menuRef={menuRef}
+          drawerOpen={drawerOpen}
+          onOpenDrawer={() => setDrawerOpen(true)}
+          conversationTitle={session.conversationTitle}
+          showPlanReopen={wide && view.planReady && !panel.panelOpen}
+          onReopenPlan={() => panel.setPanelOpen(true)}
+          user={user}
+          onLogout={onLogout}
+          onChangeLang={changeLang}
         />
 
         {desktopEmptyLayout ? (
@@ -270,16 +376,31 @@ export function ChatScreen({
 
                 <div className="flex flex-col gap-4">
                   <MessageList
-                    messages={messages} turn={turn} streamingText={typewriter.streamingText} reveal={reveal} view={view} panel={panel}
-                    plan={plan} controls={planControls} conversationId={conversationId} busy={busy} latestUserRef={scroll.latestUserRef}
-                    planBlock={planBlock} onAction={actions.handlePlanAction} onResend={(m) => void turn.submit(m.text, m)}
+                    messages={messages}
+                    turn={turn}
+                    streamingText={typewriter.streamingText}
+                    reveal={reveal}
+                    view={view}
+                    panel={panel}
+                    plan={plan}
+                    controls={planControls}
+                    conversationId={conversationId}
+                    busy={busy}
+                    latestUserRef={scroll.latestUserRef}
+                    planBlock={planBlock}
+                    onAction={actions.handlePlanAction}
+                    onResend={(m) => void turn.submit(m.text, m)}
                     onRowSettled={handleRowSettled}
                   />
 
                   {/* 進行中のターンで届いたプラン（本文より先に届く）。 */}
                   {pending && turn.planThisTurn && planBlock}
                   {loadState === "failed" && !empty && loadFailedBlock}
-                  {turn.cancelNote && <p role="status" className="text-muted-foreground text-sm">{t("chat.cancel_failed")}</p>}
+                  {turn.cancelNote && (
+                    <p role="status" className="text-muted-foreground text-sm">
+                      {t("chat.cancel_failed")}
+                    </p>
+                  )}
                   <div ref={scroll.bottomRef} data-testid="chat-tail-marker">
                     {anchor.hasSubmittedRef.current && (
                       <div
@@ -299,15 +420,14 @@ export function ChatScreen({
               data-testid="chat-composer-bar"
               className="absolute bottom-0 left-0 right-0 z-30 px-4 pt-2 pb-3 bg-background group/composer"
             >
-              {messages.length > 0 && scroll.showScrollBottom && <ScrollBottomButton t={t} scrollContainerRef={anchor.scrollContainerRef} />}
+              {messages.length > 0 && scroll.showScrollBottom && (
+                <ScrollBottomButton t={t} scrollContainerRef={anchor.scrollContainerRef} />
+              )}
               <div className="w-full max-w-[680px] mx-auto">
                 {composerBox}
                 {/* 免責は ChatGPT / Claude と同じく入力欄の下に 1 行だけ */}
                 {started && (
-                  <p
-                    className="chat-disclaimer text-muted-foreground pt-1.5"
-                    style={{ fontSize: "0.875rem" }}
-                  >
+                  <p className="chat-disclaimer text-muted-foreground pt-1.5" style={{ fontSize: "0.875rem" }}>
                     {t("chat.disclaimer")}
                   </p>
                 )}
@@ -317,9 +437,15 @@ export function ChatScreen({
         )}
       </div>
       <PlanPanels
-        panel={panel} controls={planControls} conversationId={conversationId} showPanel={view.showPanel}
+        panel={panel}
+        controls={planControls}
+        conversationId={conversationId}
+        showPanel={view.showPanel}
         showOverlay={!wide && overlay.overlayOpen && view.panelReady && planControls !== null}
-        onCloseOverlay={overlay.closeOverlay} savePlan={savePlan} onSaved={() => session.setRefreshKey(k => k + 1)} onAuthError={onAuthError}
+        onCloseOverlay={overlay.closeOverlay}
+        savePlan={savePlan}
+        onSaved={() => session.setRefreshKey((k) => k + 1)}
+        onAuthError={onAuthError}
       />
     </div>
   );

@@ -37,9 +37,7 @@ function SupportedVoiceInput({ disabled, inputRef, setInput }: Props) {
         aria-label={t(recording ? "voice.stop" : "voice.input")}
         aria-pressed={recording}
         aria-busy={voice.state === "transcribing" || voice.state === "requesting"}
-        disabled={
-          disabled || voice.state === "transcribing" || voice.state === "requesting"
-        }
+        disabled={disabled || voice.state === "transcribing" || voice.state === "requesting"}
         onClick={() => void voice.tap()}
       >
         <Mic aria-hidden size={20} strokeWidth={2.25} />
@@ -49,12 +47,7 @@ function SupportedVoiceInput({ disabled, inputRef, setInput }: Props) {
           </span>
         )}
       </button>
-      <span
-        className="voice-status"
-        data-testid="voice-status"
-        role="status"
-        aria-live="polite"
-      >
+      <span className="voice-status" data-testid="voice-status" role="status" aria-live="polite">
         {voice.status}
       </span>
     </>

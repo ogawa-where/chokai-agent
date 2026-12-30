@@ -20,15 +20,23 @@ export function localizeStyle(style: StyleSpecification, lang: Lang): StyleSpeci
     if (layer.type !== "symbol" || !layer.layout) continue;
     const field = layer.layout["text-field"];
     if (containsName(field)) {
-      layer.layout["text-field"] = ["coalesce", ...(
-        lang === "ja" ? ["name:ja", "name"] : ["name:en", "name:latin", "name"]
-      ).map(name => ["get", name])] as ExpressionSpecification;
+      layer.layout["text-field"] = [
+        "coalesce",
+        ...(lang === "ja" ? ["name:ja", "name"] : ["name:en", "name:latin", "name"]).map((name) => ["get", name]),
+      ] as ExpressionSpecification;
     } else if (JSON.stringify(field) === JSON.stringify(["to-string", ["get", "ref"]])) {
       // 同じ let の中の束縛は互いに見えないので、入れ子にする。
-      layer.layout["text-field"] = ["let", "ref", ["to-string", ["get", "ref"]],
-        ["let", "end", ["index-of", ";", ["var", "ref"]],
-          ["case", [">=", ["var", "end"], 0],
-            ["slice", ["var", "ref"], 0, ["var", "end"]], ["var", "ref"]]]];
+      layer.layout["text-field"] = [
+        "let",
+        "ref",
+        ["to-string", ["get", "ref"]],
+        [
+          "let",
+          "end",
+          ["index-of", ";", ["var", "ref"]],
+          ["case", [">=", ["var", "end"], 0], ["slice", ["var", "ref"], 0, ["var", "end"]], ["var", "ref"]],
+        ],
+      ];
     }
   }
   return result;
@@ -36,18 +44,30 @@ export function localizeStyle(style: StyleSpecification, lang: Lang): StyleSpeci
 
 export function webglAvailable(): boolean {
   // jsdom には WebGL がなく、getContext 自体が未実装。
-  if (typeof window === "undefined" ||
-      (typeof WebGLRenderingContext === "undefined" && typeof WebGL2RenderingContext === "undefined")) return false;
+  if (
+    typeof window === "undefined" ||
+    (typeof WebGLRenderingContext === "undefined" && typeof WebGL2RenderingContext === "undefined")
+  )
+    return false;
   try {
     const canvas = document.createElement("canvas");
     const gl = canvas.getContext("webgl2") || canvas.getContext("webgl");
     gl?.getExtension("WEBGL_lose_context")?.loseContext();
     return Boolean(gl);
-  } catch { return false; }
+  } catch {
+    return false;
+  }
 }
 
-export interface ObstaclePoint { lat: number; lon: number }
-export interface VectorBasemap { layer: L.Layer; remove: () => void; setObstacles: (points: ObstaclePoint[]) => void }
+export interface ObstaclePoint {
+  lat: number;
+  lon: number;
+}
+export interface VectorBasemap {
+  layer: L.Layer;
+  remove: () => void;
+  setObstacles: (points: ObstaclePoint[]) => void;
+}
 
 const OBSTACLE_SOURCE = "pin-obstacles";
 const OBSTACLE_IMAGE = "pin-obstacle";
@@ -56,7 +76,8 @@ const OBSTACLE_W = 64;
 const OBSTACLE_H = 56;
 
 export async function loadVectorBasemap(
-  map: L.Map, lang: Lang,
+  map: L.Map,
+  lang: Lang,
   options: { signal?: AbortSignal; onFailure?: () => void } = {},
 ): Promise<VectorBasemap | null> {
   let remove: (() => void) | undefined;
@@ -65,7 +86,8 @@ export async function loadVectorBasemap(
     if (!response.ok || options.signal?.aborted) return null;
     const style = localizeStyle(await response.json(), lang);
     const [gl, plugin, worker] = await Promise.all([
-      import("maplibre-gl"), import("@maplibre/maplibre-gl-leaflet"),
+      import("maplibre-gl"),
+      import("@maplibre/maplibre-gl-leaflet"),
       import("maplibre-gl/dist/maplibre-gl-worker.mjs?url"),
       import("maplibre-gl/dist/maplibre-gl.css"),
     ]);
@@ -80,8 +102,10 @@ export async function loadVectorBasemap(
       const source = libre.getSource?.(OBSTACLE_SOURCE) as { setData?: (d: unknown) => void } | undefined;
       source?.setData?.({
         type: "FeatureCollection",
-        features: obstacles.map(p => ({
-          type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [p.lon, p.lat] },
+        features: obstacles.map((p) => ({
+          type: "Feature",
+          properties: {},
+          geometry: { type: "Point", coordinates: [p.lon, p.lat] },
         })),
       });
     };
@@ -107,8 +131,12 @@ export async function loadVectorBasemap(
     layer.addTo(map);
     layer.getContainer().style.opacity = "0";
     const libre = layer.getMaplibreMap();
-    const ready = new Promise<VectorBasemap | null>(resolve => { settle = resolve; });
-    libre.on("error", () => { if (!loaded) fail(); });
+    const ready = new Promise<VectorBasemap | null>((resolve) => {
+      settle = resolve;
+    });
+    libre.on("error", () => {
+      if (!loaded) fail();
+    });
     libre.on("webglcontextlost", fail);
     libre.once("load", () => {
       if (removed) return;
@@ -116,24 +144,37 @@ export async function loadVectorBasemap(
       clearTimeout(timer);
       try {
         libre.addImage(OBSTACLE_IMAGE, {
-          width: OBSTACLE_W, height: OBSTACLE_H, data: new Uint8Array(OBSTACLE_W * OBSTACLE_H * 4),
+          width: OBSTACLE_W,
+          height: OBSTACLE_H,
+          data: new Uint8Array(OBSTACLE_W * OBSTACLE_H * 4),
         });
         libre.addSource(OBSTACLE_SOURCE, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
         // 最後に足した層は最初に配置される＝地名より優先される。自分は必ず置き、ほかを避けさせる。
         libre.addLayer({
-          id: OBSTACLE_SOURCE, type: "symbol", source: OBSTACLE_SOURCE,
+          id: OBSTACLE_SOURCE,
+          type: "symbol",
+          source: OBSTACLE_SOURCE,
           layout: {
-            "icon-image": OBSTACLE_IMAGE, "icon-allow-overlap": true, "icon-ignore-placement": false,
-            "icon-anchor": "center", "icon-offset": [0, -14],
+            "icon-image": OBSTACLE_IMAGE,
+            "icon-allow-overlap": true,
+            "icon-ignore-placement": false,
+            "icon-anchor": "center",
+            "icon-offset": [0, -14],
           },
         });
         sendObstacles();
-      } catch { /* 地名の重なり回避だけが効かなくなる。地図は出す */ }
+      } catch {
+        /* 地名の重なり回避だけが効かなくなる。地図は出す */
+      }
       layer.getContainer().style.opacity = "1";
       map.attributionControl.addAttribution(OFM_ATTRIBUTION);
       settle({
-        layer, remove: remove!,
-        setObstacles: (points) => { obstacles = points; if (loaded && !removed) sendObstacles(); },
+        layer,
+        remove: remove!,
+        setObstacles: (points) => {
+          obstacles = points;
+          if (loaded && !removed) sendObstacles();
+        },
       });
     });
     timer = setTimeout(fail, FIRST_RENDER_TIMEOUT_MS);

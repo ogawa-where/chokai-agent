@@ -22,9 +22,7 @@ describe("calculateChatTailSpacerHeight", () => {
   });
 
   it("応答が伸びて最終ターンが画面を埋めるとスペーサーは 0 まで縮む", () => {
-    const spacers = [120, 300, 404, 500].map((tail) =>
-      calculateChatTailSpacerHeight(600, 68, tail, 128),
-    );
+    const spacers = [120, 300, 404, 500].map((tail) => calculateChatTailSpacerHeight(600, 68, tail, 128));
     expect(spacers).toEqual([284, 104, 0, 0]);
     // 単調減少（応答が伸びるほど縮む＝スクロール余地を作り過ぎない）。
     expect([...spacers].sort((a, b) => b - a)).toEqual(spacers);

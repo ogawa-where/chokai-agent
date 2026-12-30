@@ -33,16 +33,17 @@ export const unavailableMessage = (): string => t("err.unavailable");
 const AUTH_TIMEOUT_MS = 10_000;
 
 /** Cookie 付きで叩き、JSON を返す。401 は AuthError、ほかの失敗（タイムアウトを含む）は ApiError。 */
-async function call<T>(
-  method: "GET" | "POST" | "PUT",
-  path: string,
-  body?: unknown,
-): Promise<T> {
+async function call<T>(method: "GET" | "POST" | "PUT", path: string, body?: unknown): Promise<T> {
   return request<T>(method, path, body, {
     credentials: "include",
     headers: { "Accept-Language": getLang(), ...(body === undefined ? {} : { "content-type": "application/json" }) },
     timeoutMs: AUTH_TIMEOUT_MS,
-    unauthorized: path !== "/auth/login" && path !== "/auth/register" ? () => { throw new AuthError(); } : undefined,
+    unauthorized:
+      path !== "/auth/login" && path !== "/auth/register"
+        ? () => {
+            throw new AuthError();
+          }
+        : undefined,
     networkMessage: unavailableMessage,
     wrapBodyError: true,
     skip204: false,
@@ -51,7 +52,10 @@ async function call<T>(
 
 /** POST /auth/register。呼び名を登録し、そのままログイン状態になる（Cookie）。 */
 export function register(displayName: string, password?: string): Promise<User> {
-  return call<User>("POST", "/auth/register", { display_name: displayName, ...(password === undefined ? {} : { password }) });
+  return call<User>("POST", "/auth/register", {
+    display_name: displayName,
+    ...(password === undefined ? {} : { password }),
+  });
 }
 
 /** POST /auth/login。呼び名をそのまま送る。無い名前は 404（ApiError）。 */
@@ -89,8 +93,7 @@ export async function me(): Promise<Me | null> {
 
 /** 登録・ログインの失敗を画面の1行にする。5xx と通信断は共通の文、それ以外はサーバの detail。 */
 export function authErrorMessage(e: unknown): string {
-  if (e instanceof ApiError && (e.status === 0 || e.status >= 500))
-    return unavailableMessage();
+  if (e instanceof ApiError && (e.status === 0 || e.status >= 500)) return unavailableMessage();
   if (e instanceof ApiError) return e.message;
   return unavailableMessage();
 }

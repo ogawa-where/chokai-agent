@@ -204,9 +204,7 @@
     }
   ],
   "change_note": null,
-  "notes": [
-    "行く日を教えてください"
-  ],
+  "notes": ["行く日を教えてください"],
   "plan_state": {
     "version": 1,
     "conditions": {

@@ -23,8 +23,9 @@ export async function readSSEFrames(
   try {
     while (true) {
       let chunk: ReadableStreamReadResult<Uint8Array>;
-      try { chunk = await reader.read(); }
-      catch (cause) {
+      try {
+        chunk = await reader.read();
+      } catch (cause) {
         // 利用者の停止（AbortError）はそのまま。それ以外の読み取りの失敗は、生のメッセージを見せず辞書の文にする
         if (cause instanceof Error && cause.name === "AbortError") throw cause;
         console.error(cause);

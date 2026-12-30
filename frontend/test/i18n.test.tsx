@@ -19,15 +19,7 @@ import { PlanPanel, PlanSummaryCard, type PlanControls } from "../src/app/compon
 import { RegisterScreen } from "../src/app/components/RegisterScreen";
 import { SavedPlansScreen } from "../src/app/components/SavedPlansScreen";
 import type { ConversationDetail } from "../src/app/lib/conversations";
-import {
-  DICTIONARY,
-  LangProvider,
-  detectLang,
-  getLang,
-  t,
-  type Lang,
-  type TKey,
-} from "../src/app/lib/i18n";
+import { DICTIONARY, LangProvider, detectLang, getLang, t, type Lang, type TKey } from "../src/app/lib/i18n";
 import type { PlanPayload, RoutePayload } from "../src/app/lib/plan";
 
 const leaflet = vi.hoisted(() => {
@@ -62,9 +54,12 @@ const leaflet = vi.hoisted(() => {
     },
   };
   const api = {
-    map: () => { layerCount = 0; return map; },
+    map: () => {
+      layerCount = 0;
+      return map;
+    },
     tileLayer: () => ({ addTo: () => undefined }),
-    layerGroup: () => layerCount++ === 0 ? layer : pinLayer,
+    layerGroup: () => (layerCount++ === 0 ? layer : pinLayer),
     divIcon: (o: { html: string }) => o,
     latLng: (lat: number, lon: number) => ({ lat, lng: lon }),
     latLngBounds: (x: unknown) => {
@@ -123,7 +118,18 @@ vi.mock("leaflet", () => ({ ...leaflet.api, default: leaflet.api }));
 vi.mock("leaflet/dist/leaflet.css", () => ({}));
 
 const OK = { ...(okFixture as unknown as PlanPayload), snapshot_id: 42 };
-OK.plan_state = { ...OK.plan_state, origin: { kind: "station" as const, ref: "ORG-0001", label: "道の駅象潟", lat: 39.2, lon: 139.9, status: "confirmed" as const, return_trip: true } };
+OK.plan_state = {
+  ...OK.plan_state,
+  origin: {
+    kind: "station" as const,
+    ref: "ORG-0001",
+    label: "道の駅象潟",
+    lat: 39.2,
+    lon: 139.9,
+    status: "confirmed" as const,
+    return_trip: true,
+  },
+};
 
 function json(status: number, body?: unknown): Response {
   return new Response(body === undefined ? null : JSON.stringify(body), {
@@ -164,7 +170,6 @@ afterEach(() => {
   window.matchMedia = originalMatchMedia;
   vi.unstubAllGlobals();
 });
-
 
 describe("辞書", () => {
   const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
@@ -215,7 +220,6 @@ describe("辞書", () => {
   });
 });
 
-
 describe("en で各画面の固定の文が英語", () => {
   it("登録", () => {
     inLang("en", <RegisterScreen onRegistered={() => {}} onLogin={() => {}} />);
@@ -227,7 +231,10 @@ describe("en で各画面の固定の文が英語", () => {
   });
 
   it("ログイン（ID が無いときの1行も）", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => json(404, { detail: "no" })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json(404, { detail: "no" })),
+    );
     inLang("en", <LoginScreen onLoggedIn={() => {}} onRegister={() => {}} />);
     expect(screen.getByRole("heading", { name: "Log in" })).toBeInTheDocument();
     expect(screen.getByText("New here? Register")).toBeInTheDocument();
@@ -268,16 +275,13 @@ describe("en で各画面の固定の文が英語", () => {
   });
 
   it("プランのパネル（見出し・前提・登録・ルート・地図の下の1行）", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => json(404, {})));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json(404, {})),
+    );
     inLang(
       "en",
-      <PlanPanel
-        controls={controls(OK)}
-        onClose={() => {}}
-        onSave={() => {}}
-        conversationId={5}
-        snapshotId={42}
-      />,
+      <PlanPanel controls={controls(OK)} onClose={() => {}} onSave={() => {}} conversationId={5} snapshotId={42} />,
     );
     await screen.findByTestId("plan-map");
     expect(screen.queryByText("Assumptions (tap to change)")).toBeNull();
@@ -301,10 +305,15 @@ describe("en で各画面の固定の文が英語", () => {
   });
 
   it("マイプラン（一覧が空）", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => json(200, [])));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json(200, [])),
+    );
     window.history.replaceState(null, "", "/my-plans");
     inLang("en", <SavedPlansScreen onBack={() => {}} onAuthError={() => {}} />);
-    expect(await screen.findByText("No saved plans yet. Build a plan in a conversation and keep it with “Save this plan”.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("No saved plans yet. Build a plan in a conversation and keep it with “Save this plan”."),
+    ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Saved plans" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Back to chat" })).toBeInTheDocument();
   });
@@ -328,7 +337,6 @@ describe("en で各画面の固定の文が英語", () => {
   });
 });
 
-
 describe("JA | EN の切り替え（UserMenu）", () => {
   const PLAN_NOTE = "（プランを更新しました：水辺を増やしました）";
   function conversation(): ConversationDetail {
@@ -336,7 +344,13 @@ describe("JA | EN の切り替え（UserMenu）", () => {
       conversation: { id: 5, title: "x", started_at: "2026-10-17T01:00:00Z", last_at: "2026-10-17T01:00:00Z" },
       messages: [
         { id: 1, role: "user", content: "明日、子どもと", created_at: "2026-10-17T01:00:00Z", meta: {} },
-        { id: 2, role: "assistant", content: "プランを組みました。", created_at: "2026-10-17T01:00:05Z", meta: { plan: true } },
+        {
+          id: 2,
+          role: "assistant",
+          content: "プランを組みました。",
+          created_at: "2026-10-17T01:00:05Z",
+          meta: { plan: true },
+        },
         { id: 3, role: "user", content: PLAN_NOTE, created_at: "2026-10-17T01:01:00Z", meta: { kind: "plan_note" } },
       ],
       plan: OK,
@@ -373,8 +387,7 @@ describe("JA | EN の切り替え（UserMenu）", () => {
   }
 
   function switchTo(label: "EN" | "JA") {
-    if (!screen.queryByTestId("chat-user-menu-panel"))
-      fireEvent.click(screen.getByTestId("chat-user-menu"));
+    if (!screen.queryByTestId("chat-user-menu-panel")) fireEvent.click(screen.getByTestId("chat-user-menu"));
     const btn = screen.getByRole("button", { name: label });
     expect(btn).toHaveStyle({ minHeight: "44px" });
     fireEvent.click(btn);
@@ -397,10 +410,7 @@ describe("JA | EN の切り替え（UserMenu）", () => {
     stubApi();
     await renderChat(true);
     const panel = screen.getByTestId("plan-panel");
-    const payloadTexts = [
-      OK.slots[0]!.title,
-      OK.slots[0]!.reason!.clauses![0],
-    ];
+    const payloadTexts = [OK.slots[0]!.title, OK.slots[0]!.reason!.clauses![0]];
     for (const s of payloadTexts) expect(within(panel).getAllByText(s!, { exact: false }).length).toBeGreaterThan(0);
     expect(screen.getByTestId("chat-plan-anchor")).toBeEmptyDOMElement();
     expect(screen.queryByText(/プランを更新しました/)).not.toBeInTheDocument();
@@ -468,13 +478,15 @@ describe("JA | EN の切り替え（UserMenu）", () => {
 
   it("App：ログイン前は navigator.language（en-US なら英語のトップ画面）", async () => {
     const spy = vi.spyOn(navigator, "language", "get").mockReturnValue("en-US");
-    vi.stubGlobal("fetch", vi.fn(async () => json(401, { detail: "no" })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json(401, { detail: "no" })),
+    );
     render(<App />);
     expect(await screen.findByRole("heading", { name: "Chokai Quasi-National Park Guide AI" })).toBeInTheDocument();
     spy.mockRestore();
   });
 });
-
 
 describe("ルート（en）", () => {
   function stubRoute(route: RoutePayload) {
@@ -499,7 +511,13 @@ describe("ルート（en）", () => {
         {
           from_no: 0,
           to_no: 1,
-          geometry: { type: "LineString", coordinates: [[139.9, 39.2], [139.88, 39.07]] },
+          geometry: {
+            type: "LineString",
+            coordinates: [
+              [139.9, 39.2],
+              [139.88, 39.07],
+            ],
+          },
           distance_m: 15000,
           duration_s: 900,
         },
@@ -508,7 +526,7 @@ describe("ルート（en）", () => {
       error: null,
     });
     await tapRoute();
-    await waitFor(() => expect(leaflet.drawn.lines.some(l => !l.opts.dashArray)).toBe(true));
+    await waitFor(() => expect(leaflet.drawn.lines.some((l) => !l.opts.dashArray)).toBe(true));
     expect(screen.queryByTestId("route-notes")).toBeNull();
     expect(leaflet.drawn.lines.find((l) => !l.opts.dashArray)?.tooltip).toBeUndefined();
     expect(leaflet.drawn.markers.some((m) => m.title === "Start")).toBe(true);
@@ -521,14 +539,26 @@ describe("ルート（en）", () => {
         {
           from_no: 0,
           to_no: 1,
-          geometry: { type: "LineString", coordinates: [[139.9, 39.2], [139.88, 39.07]] },
+          geometry: {
+            type: "LineString",
+            coordinates: [
+              [139.9, 39.2],
+              [139.88, 39.07],
+            ],
+          },
           distance_m: 15000,
           duration_s: 900,
         },
         {
           from_no: 1,
           to_no: 2,
-          geometry: { type: "LineString", coordinates: [[139.88, 39.07], [139.89, 39.06]] },
+          geometry: {
+            type: "LineString",
+            coordinates: [
+              [139.88, 39.07],
+              [139.89, 39.06],
+            ],
+          },
           distance_m: 1500,
           duration_s: 240,
         },
@@ -542,11 +572,16 @@ describe("ルート（en）", () => {
     expect(long!.tooltip).toBeUndefined();
     expect(short!.tooltip).toBeUndefined();
     // 縮尺が変わったら見直す
-    expect(leaflet.drawn.lines.every(l => !l.tooltip)).toBe(true);
+    expect(leaflet.drawn.lines.every((l) => !l.tooltip)).toBe(true);
   });
 
   it("error_code があれば辞書の文（origin_far）。出発のピンは消す", async () => {
-    stubRoute({ legs: [], origin: { lat: 39.2, lon: 139.9 }, error: "出発点が道路から離れすぎています。", error_code: "origin_far" });
+    stubRoute({
+      legs: [],
+      origin: { lat: 39.2, lon: 139.9 },
+      error: "出発点が道路から離れすぎています。",
+      error_code: "origin_far",
+    });
     await tapRoute();
     expect(
       await screen.findByText("The starting point is too far from a road. Choose a point near a road"),

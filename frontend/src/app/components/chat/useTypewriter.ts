@@ -65,7 +65,10 @@ export function useTypewriter() {
       answerVisibleRef.current = true;
     },
     /** 吐き切るまで待つ（吐き切ったとき、または halt・showAll で解決する）。 */
-    waitDrained: () => new Promise<void>((resolve) => { drainedRef.current = resolve; }),
+    waitDrained: () =>
+      new Promise<void>((resolve) => {
+        drainedRef.current = resolve;
+      }),
     /** 確定に入る：残りは一度に出せる速さで吐き出す。 */
     startFinalizing() {
       finalizingRef.current = true;

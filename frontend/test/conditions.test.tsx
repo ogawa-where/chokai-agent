@@ -33,7 +33,11 @@ function setup(lang: "ja" | "en" = "ja") {
 }
 function setupWithRerender() {
   const action = vi.fn();
-  const view = (p: PlanPayload) => <LangProvider initial="ja"><ConditionSummary plan={p} disabled={false} onAction={action} /></LangProvider>;
+  const view = (p: PlanPayload) => (
+    <LangProvider initial="ja">
+      <ConditionSummary plan={p} disabled={false} onAction={action} />
+    </LangProvider>
+  );
   const { rerender } = render(view(plan));
   // 組み直しに成功すると、新しいプランが届く
   return { action, succeed: () => rerender(view({ ...plan })) };
@@ -59,10 +63,19 @@ function apply() {
 it("一覧は日にち・時間・人数・車・体力・関心の行（出発地があれば出発・到着も）", () => {
   plan.status = "need_time";
   setup();
-  const rows = () => Array.from(openConditionList().querySelectorAll<HTMLButtonElement>("button[data-kind]")).map(b => b.dataset.kind);
+  const rows = () =>
+    Array.from(openConditionList().querySelectorAll<HTMLButtonElement>("button[data-kind]")).map((b) => b.dataset.kind);
   expect(rows()).toEqual(["areas", "date", "time", "party", "car", "effort", "interest"]);
   cleanup();
-  plan.plan_state.origin = { kind: "station", ref: "ORG-0001", label: "本荘キャンパス", lat: 39.4, lon: 140.0, status: "confirmed", return_trip: true };
+  plan.plan_state.origin = {
+    kind: "station",
+    ref: "ORG-0001",
+    label: "本荘キャンパス",
+    lat: 39.4,
+    lon: 140.0,
+    status: "confirmed",
+    return_trip: true,
+  };
   setup();
   expect(rows()).toEqual(["areas", "date", "origin", "time", "party", "car", "effort", "interest"]);
   expect(conditionRow("origin")).toHaveTextContent("本荘キャンパス発着");
@@ -81,13 +94,8 @@ it("近道とカレンダーから10/25を選び、単一の条件を送る", ()
 });
 it("過去と61日目は選べず、月送りができる", () => {
   const select = vi.fn();
-  render(
-    <Calendar value="2026-10-21" min="2026-10-20" max="2026-12-19" onSelect={select} />,
-  );
-  expect(screen.getByRole("button", { name: "10月19日" })).toHaveAttribute(
-    "aria-disabled",
-    "true",
-  );
+  render(<Calendar value="2026-10-21" min="2026-10-20" max="2026-12-19" onSelect={select} />);
+  expect(screen.getByRole("button", { name: "10月19日" })).toHaveAttribute("aria-disabled", "true");
   fireEvent.click(screen.getByRole("button", { name: "10月19日" }));
   fireEvent.click(screen.getByRole("button", { name: "次の月" }));
   expect(screen.getByRole("button", { name: "11月1日" })).toBeEnabled();
@@ -226,9 +234,7 @@ it("英語のシート", () => {
   open("party");
   expect(screen.getByRole("dialog", { name: "Party" })).toBeInTheDocument();
   expect(screen.getByRole("group", { name: "Who is coming?" })).toBeInTheDocument();
-  expect(
-    screen.getByRole("button", { name: "Done" }),
-  ).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Done" })).toBeInTheDocument();
 });
 it("fetchはset_conditionsを一回の要求にする", async () => {
   const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ plan })));
@@ -298,7 +304,9 @@ it("再構成後も条件の要約は会話末尾に1つだけ置き、更新の
   await screen.findByTestId("condition-summary");
   expect(screen.getAllByTestId("condition-summary")).toHaveLength(1);
   const block = screen.getByTestId("chat-plan-block");
-  expect(screen.getByText("新しいプラン").compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(
+    screen.getByText("新しいプラン").compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
   open("car");
   fireEvent.click(screen.getByRole("button", { name: "なし" }));
   done();
@@ -306,10 +314,12 @@ it("再構成後も条件の要約は会話末尾に1つだけ置き、更新の
   expect(chip("car")).toHaveTextContent("なし");
   rebuild();
   expect(await screen.findByTestId("chat-plan-anchor")).toBeEmptyDOMElement();
-    expect(screen.queryByText(/プランを更新しました/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/プランを更新しました/)).not.toBeInTheDocument();
   expect(screen.getAllByTestId("condition-summary")).toHaveLength(1);
   const moved = screen.getByTestId("chat-plan-block");
-  expect(screen.getByTestId("chat-plan-anchor").compareDocumentPosition(moved) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(
+    screen.getByTestId("chat-plan-anchor").compareDocumentPosition(moved) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
   expect(screen.getAllByTestId("chat-plan-block")).toHaveLength(1);
   expect(action).toHaveBeenCalledTimes(1);
 });
@@ -373,9 +383,7 @@ it.each(["ja", "en"] as const)("%s: 推定のままの関心も確定すれば�
   };
   const action = setup(lang);
   open("interest");
-  fireEvent.click(
-    screen.getByRole("button", { name: lang === "ja" ? "決定" : "Done" }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: lang === "ja" ? "決定" : "Done" }));
   rebuild();
   expect(action).toHaveBeenCalledWith({
     kind: "set_conditions",
@@ -386,9 +394,7 @@ it("組み直しのあいだは「組み直しています」を出し、終わ�
   vi.useRealTimers();
   const { ChatScreen } = await import("../src/app/components/ChatScreen");
   let finish: (v: PlanPayload) => void = () => {};
-  const action = vi.fn().mockImplementation(
-    () => new Promise<PlanPayload>((resolve) => (finish = resolve)),
-  );
+  const action = vi.fn().mockImplementation(() => new Promise<PlanPayload>((resolve) => (finish = resolve)));
   render(
     <LangProvider initial="ja">
       <ChatScreen
@@ -398,9 +404,7 @@ it("組み直しのあいだは「組み直しています」を出し、終わ�
           conversation: { id: 12, title: "相談", started_at: "2026-10-20", last_at: "2026-10-20" },
           snapshot_id: 1,
           plan,
-          messages: [
-            { id: 1, role: "assistant", content: "プラン", created_at: "2026-10-20", meta: { plan: true } },
-          ],
+          messages: [{ id: 1, role: "assistant", content: "プラン", created_at: "2026-10-20", meta: { plan: true } }],
         })}
       />
     </LangProvider>,
@@ -446,9 +450,7 @@ it("en: 組み直し中の文", async () => {
           conversation: { id: 12, title: "Chat", started_at: "2026-10-20", last_at: "2026-10-20" },
           snapshot_id: 1,
           plan,
-          messages: [
-            { id: 1, role: "assistant", content: "Plan", created_at: "2026-10-20", meta: { plan: true } },
-          ],
+          messages: [{ id: 1, role: "assistant", content: "Plan", created_at: "2026-10-20", meta: { plan: true } }],
         })}
       />
     </LangProvider>,
@@ -498,11 +500,19 @@ it.each(["sheet", "inline"])("%s: unset date has no selection and cannot be appl
   plan.plan_state.conditions.visit_date.value = null;
   const action = vi.fn();
   if (mode === "sheet") {
-    render(<LangProvider initial="ja"><ConditionSummary plan={plan} disabled={false} onAction={action} /></LangProvider>);
+    render(
+      <LangProvider initial="ja">
+        <ConditionSummary plan={plan} disabled={false} onAction={action} />
+      </LangProvider>,
+    );
     open("date");
   } else {
     const { InlineAnswer } = await import("../src/app/components/InlineAnswer");
-    render(<LangProvider initial="ja"><InlineAnswer plan={plan} disabled={false} onAction={action} /></LangProvider>);
+    render(
+      <LangProvider initial="ja">
+        <InlineAnswer plan={plan} disabled={false} onAction={action} />
+      </LangProvider>,
+    );
   }
   expect(screen.getByRole("button", { name: "今日" })).toHaveAttribute("aria-pressed", "false");
   expect(screen.queryAllByRole("button", { pressed: true })).toHaveLength(0);
@@ -512,7 +522,11 @@ it.each(["sheet", "inline"])("%s: unset date has no selection and cannot be appl
   fireEvent.click(screen.getByRole("button", { name: "明日" }));
   expect(screen.getByRole("button", { name: "決定" })).toBeEnabled();
   apply();
-  expect(action.mock.calls[0]).toEqual(mode === "inline" ? [{ kind: "set_condition", key: "visit_date", value: "2026-10-21" }, "10月21日（水）に行きます"] : [{ kind: "set_conditions", items: [{ key: "visit_date", value: "2026-10-21" }] }]);
+  expect(action.mock.calls[0]).toEqual(
+    mode === "inline"
+      ? [{ kind: "set_condition", key: "visit_date", value: "2026-10-21" }, "10月21日（水）に行きます"]
+      : [{ kind: "set_conditions", items: [{ key: "visit_date", value: "2026-10-21" }] }],
+  );
 });
 
 it.each(["sheet", "inline"])("%s: now is offered only for today's plan date", async (mode) => {
@@ -526,9 +540,15 @@ it.each(["sheet", "inline"])("%s: now is offered only for today's plan date", as
     plan.status = "need_time";
     plan.date = planDate;
     plan.plan_state.conditions.visit_date.value = visitDate;
-    render(<LangProvider initial="ja">{mode === "sheet"
-      ? <ConditionSummary plan={plan} disabled={false} onAction={vi.fn()} />
-      : <InlineAnswer plan={plan} disabled={false} onAction={vi.fn()} />}</LangProvider>);
+    render(
+      <LangProvider initial="ja">
+        {mode === "sheet" ? (
+          <ConditionSummary plan={plan} disabled={false} onAction={vi.fn()} />
+        ) : (
+          <InlineAnswer plan={plan} disabled={false} onAction={vi.fn()} />
+        )}
+      </LangProvider>,
+    );
     if (mode === "sheet") open("time");
     expect(Boolean(screen.queryByRole("button", { name: "今から" }))).toBe(visible);
     cleanup();
@@ -540,7 +560,7 @@ it.each(["ja", "en"] as const)("条件の要約と一覧の行に絵文字を出
   expect(screen.getByTestId("condition-summary").textContent).not.toMatch(/[\u2600-\u27bf\u{1f300}-\u{1faff}]/u);
   for (const button of within(openConditionList()).getAllByRole("button")) {
     expect(button.textContent).not.toMatch(/[\u2600-\u27bf\u{1f300}-\u{1faff}]/u);
-    expect((button.getAttribute("aria-label") ?? button.textContent)).not.toMatch(/[\u2600-\u27bf\u{1f300}-\u{1faff}]/u);
+    expect(button.getAttribute("aria-label") ?? button.textContent).not.toMatch(/[\u2600-\u27bf\u{1f300}-\u{1faff}]/u);
   }
 });
 
@@ -549,9 +569,11 @@ it.each(["ja", "en"] as const)("%s: 一覧は見出しと項目名・値の行",
   setup(lang);
   const list = openConditionList();
   expect(list.tagName).toBe("UL");
-  expect(screen.getByRole("dialog", { name: lang === "ja" ? "このプランの条件" : "Conditions for this plan" })).toBeInTheDocument();
+  expect(
+    screen.getByRole("dialog", { name: lang === "ja" ? "このプランの条件" : "Conditions for this plan" }),
+  ).toBeInTheDocument();
   const buttons = within(list).getAllByRole("button");
-  expect(buttons.map(b => b.dataset.kind)).toEqual(["areas", "date", "time", "party", "car", "effort", "interest"]);
+  expect(buttons.map((b) => b.dataset.kind)).toEqual(["areas", "date", "time", "party", "car", "effort", "interest"]);
   for (const button of buttons) {
     expect(button).toHaveClass("condition-row");
     expect(button.querySelector(".condition-row-label")?.textContent).toBeTruthy();
@@ -559,7 +581,13 @@ it.each(["ja", "en"] as const)("%s: 一覧は見出しと項目名・値の行",
     expect(button.getAttribute("aria-label")).toBeTruthy();
   }
   const labels = ["エリア", "日にち", "時間", "人数", "車", "体力", "関心"];
-  if (lang === "ja") buttons.forEach((button, i) => expect(button).toHaveAttribute("aria-label", `${labels[i]}：${i === 4 ? plan.assumptions.find(a => a.key === "has_car")!.value_label : button.querySelector(".condition-row-value")!.textContent}`));
+  if (lang === "ja")
+    buttons.forEach((button, i) =>
+      expect(button).toHaveAttribute(
+        "aria-label",
+        `${labels[i]}：${i === 4 ? plan.assumptions.find((a) => a.key === "has_car")!.value_label : button.querySelector(".condition-row-value")!.textContent}`,
+      ),
+    );
   // 移動手段の行はプラン画面（経路あり）だけ
   expect(screen.queryByRole("radiogroup")).toBeNull();
 });
@@ -571,10 +599,14 @@ it("空の値は —", () => {
 });
 
 it.each([
-  ["ja", "車あり", "あり"], ["ja", "車なし", "なし"],
-  ["en", "Car available", "available"], ["en", "Car unavailable", "unavailable"],
-  ["ja", "車", "車"], ["en", "Car", "Car"],
-  ["ja", "あり（車）", "あり（車）"], ["en", "No car", "No car"],
+  ["ja", "車あり", "あり"],
+  ["ja", "車なし", "なし"],
+  ["en", "Car available", "available"],
+  ["en", "Car unavailable", "unavailable"],
+  ["ja", "車", "車"],
+  ["en", "Car", "Car"],
+  ["ja", "あり（車）", "あり（車）"],
+  ["en", "No car", "No car"],
   ["ja", "車   ", "車   "],
 ] as const)("%s: 行の値の先頭の項目名だけ省き、読み上げは元の値を保つ (%s)", (lang, original, visible) => {
   plan.assumptions = [{ key: "has_car", label: "車", value_label: original, inferred: false, options: [] }];
@@ -607,10 +639,14 @@ it("drafts date and time, reopens with draft, and rebuilds once in order", () =>
   expect(screen.getByLabelText("出発")).toHaveValue("13:00");
   fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
   rebuild();
-  expect(action).toHaveBeenCalledExactlyOnceWith({ kind: "set_conditions", items: [
-    { key: "visit_date", value: "2026-10-26" },
-    { key: "start_time", value: 780 }, { key: "end_time", value: 960 },
-  ] });
+  expect(action).toHaveBeenCalledExactlyOnceWith({
+    kind: "set_conditions",
+    items: [
+      { key: "visit_date", value: "2026-10-26" },
+      { key: "start_time", value: 780 },
+      { key: "end_time", value: 960 },
+    ],
+  });
   // 組み直すとシートは閉じる。開き直すと、結果が届くまで下書きが残っている
   expect(screen.queryByRole("dialog")).toBeNull();
   openConditionList();
@@ -637,7 +673,11 @@ it("組み直しに失敗しても下書きと「この条件で組み直す」�
 
 it("新しいプランが届くと下書きを消す", () => {
   const action = vi.fn();
-  const view = (payload: PlanPayload) => <LangProvider initial="ja"><ConditionSummary plan={payload} disabled={false} onAction={action} /></LangProvider>;
+  const view = (payload: PlanPayload) => (
+    <LangProvider initial="ja">
+      <ConditionSummary plan={payload} disabled={false} onAction={action} />
+    </LangProvider>
+  );
   const { rerender } = render(view(plan));
   for (const payload of [{ ...plan }, { ...plan }]) {
     open("car");
@@ -665,9 +705,13 @@ it("interest drafts preserve multiple item semantics and can be reverted", () =>
   expect(screen.getByRole("button", { name: "滝・湧水・海" })).toHaveAttribute("aria-pressed", "false");
   done();
   rebuild();
-  expect(action).toHaveBeenCalledExactlyOnceWith({ kind: "set_conditions", items: [
-    { key: "interest", value: "onsen" }, { key: "interest", value: "water:neutral" },
-  ] });
+  expect(action).toHaveBeenCalledExactlyOnceWith({
+    kind: "set_conditions",
+    items: [
+      { key: "interest", value: "onsen" },
+      { key: "interest", value: "water:neutral" },
+    ],
+  });
   succeed();
   open("interest");
   fireEvent.click(screen.getByRole("button", { name: "温泉・ひと休み" }));
@@ -680,20 +724,54 @@ it("interest drafts preserve multiple item semantics and can be reverted", () =>
 
 it.each(["ja", "en"] as const)("%s: 1 行の要約は出発地・時間・人数・車・体力（日付は見出しにあるので省く）", (lang) => {
   plan.assumptions = [
-    { key: "visit_date", label: "", value_label: lang === "ja" ? "10月29日（木）" : "Thu, Oct 29", inferred: false, options: [] },
+    {
+      key: "visit_date",
+      label: "",
+      value_label: lang === "ja" ? "10月29日（木）" : "Thu, Oct 29",
+      inferred: false,
+      options: [],
+    },
     { key: "start_time", label: "", value_label: "9:00", inferred: false, options: [] },
-    { key: "end_time", label: "", value_label: lang === "ja" ? "16:34（日の入り）まで" : "until 16:34 (sunset)", inferred: false, options: [] },
+    {
+      key: "end_time",
+      label: "",
+      value_label: lang === "ja" ? "16:34（日の入り）まで" : "until 16:34 (sunset)",
+      inferred: false,
+      options: [],
+    },
     { key: "party_size", label: "", value_label: lang === "ja" ? "1人" : "1", inferred: false, options: [] },
-    { key: "youngest", label: "", value_label: lang === "ja" ? "大人だけ" : "Adults only", inferred: false, options: [] },
-    { key: "effort", label: "", value_label: lang === "ja" ? "ふつう（山道を3〜5時間）" : "Normal (3–5 h on trails)", inferred: false, options: [] },
+    {
+      key: "youngest",
+      label: "",
+      value_label: lang === "ja" ? "大人だけ" : "Adults only",
+      inferred: false,
+      options: [],
+    },
+    {
+      key: "effort",
+      label: "",
+      value_label: lang === "ja" ? "ふつう（山道を3〜5時間）" : "Normal (3–5 h on trails)",
+      inferred: false,
+      options: [],
+    },
   ];
-  plan.plan_state.origin = { kind: "station", ref: "ORG-0001", label: "本荘キャンパス", lat: 39.4, lon: 140.0, status: "confirmed", return_trip: true };
+  plan.plan_state.origin = {
+    kind: "station",
+    ref: "ORG-0001",
+    label: "本荘キャンパス",
+    lat: 39.4,
+    lon: 140.0,
+    status: "confirmed",
+    return_trip: true,
+  };
   plan.plan_state.conditions.has_car.value = true;
   setup(lang);
   const summary = screen.getByTestId("condition-summary");
-  expect(summary).toHaveTextContent(lang === "ja"
-    ? /^本荘キャンパス発・9:00〜16:34・1人・車あり・体力ふつう$/
-    : /^From 本荘キャンパス · 9:00–16:34 · 1 person · car · effort: Normal$/);
+  expect(summary).toHaveTextContent(
+    lang === "ja"
+      ? /^本荘キャンパス発・9:00〜16:34・1人・車あり・体力ふつう$/
+      : /^From 本荘キャンパス · 9:00–16:34 · 1 person · car · effort: Normal$/,
+  );
   expect(summary).toHaveClass("condition-line");
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.queryByTestId("conditions-rebuild")).toBeNull();
@@ -703,29 +781,53 @@ it.each(["ja", "en"] as const)("%s: 1 行の要約は出発地・時間・人数
   expect(screen.queryByTestId("conditions-rebuild")).toBeNull();
 });
 
-it.each([["en", "4人", "4 people"], ["ja", "4 people", "4人"], ["en", "1人", "1 person"]] as const)("%s: 別の言語で組んだプランの人数「%s」も画面の言語で出す（%s）", (lang, label, shown) => {
+it.each([
+  ["en", "4人", "4 people"],
+  ["ja", "4 people", "4人"],
+  ["en", "1人", "1 person"],
+] as const)("%s: 別の言語で組んだプランの人数「%s」も画面の言語で出す（%s）", (lang, label, shown) => {
   plan.assumptions = [{ key: "party_size", label: "", value_label: label, inferred: false, options: [] }];
   setup(lang);
   expect(screen.getByTestId("condition-summary")).toHaveTextContent(shown);
-  expect(screen.getByTestId("condition-summary")).not.toHaveTextContent(label === "4人" || label === "1人" ? "人" : "people");
+  expect(screen.getByTestId("condition-summary")).not.toHaveTextContent(
+    label === "4人" || label === "1人" ? "人" : "people",
+  );
 });
 
 it("onAction が無ければ（過去の案）要約は文だけで押せない", () => {
-  render(<LangProvider initial="ja"><ConditionSummary plan={plan} disabled={false} /></LangProvider>);
+  render(
+    <LangProvider initial="ja">
+      <ConditionSummary plan={plan} disabled={false} />
+    </LangProvider>,
+  );
   expect(screen.getByTestId("condition-summary").tagName).toBe("P");
 });
 
 it("出発地の候補は 登山口 → 道の駅 → その他 の順（中島台は登山口に入れない）（研究者 2026-11-01）", async () => {
   const { sortOrigins } = await import("../src/app/lib/sortOrigins");
   const list = [
-    { id: "ORG-0006", kind: "michinoeki" }, { id: "ORG-0003", kind: "facility" }, { id: "ORG-0013", kind: "trailhead" },
-    { id: "ORG-0009", kind: "office" }, { id: "ORG-0017", kind: "trailhead" }, { id: "ORG-0014", kind: "trailhead" },
-    { id: "ORG-0018", kind: "station" }, { id: "ORG-0001", kind: "michinoeki" },
+    { id: "ORG-0006", kind: "michinoeki" },
+    { id: "ORG-0003", kind: "facility" },
+    { id: "ORG-0013", kind: "trailhead" },
+    { id: "ORG-0009", kind: "office" },
+    { id: "ORG-0017", kind: "trailhead" },
+    { id: "ORG-0014", kind: "trailhead" },
+    { id: "ORG-0018", kind: "station" },
+    { id: "ORG-0001", kind: "michinoeki" },
   ];
-  expect(sortOrigins(list).map(o => o.id)).toEqual(["ORG-0013", "ORG-0014", "ORG-0006", "ORG-0001", "ORG-0003", "ORG-0017", "ORG-0009", "ORG-0018"]);
+  expect(sortOrigins(list).map((o) => o.id)).toEqual([
+    "ORG-0013",
+    "ORG-0014",
+    "ORG-0006",
+    "ORG-0001",
+    "ORG-0003",
+    "ORG-0017",
+    "ORG-0009",
+    "ORG-0018",
+  ]);
 });
 
- it("英語でも人数の増減を操作名で選べる", () => {
+it("英語でも人数の増減を操作名で選べる", () => {
   setup("en");
   open("party");
   const increase = screen.getByRole("button", { name: "Increase party size" });
@@ -753,7 +855,10 @@ it("選択可能な日がない月へは移動できない", () => {
 });
 
 it("エリアは複数選択を下書きに保存し、組み直しで送る", () => {
-  plan.areas = [{ id: "yuza", name: "遊佐" }, { id: "nikaho_north", name: "仁賀保・金浦" }];
+  plan.areas = [
+    { id: "yuza", name: "遊佐" },
+    { id: "nikaho_north", name: "仁賀保・金浦" },
+  ];
   plan.plan_state.conditions.areas = { value: ["yuza"], status: "confirmed" };
   const action = setup();
   expect(screen.getByTestId("condition-summary")).toHaveTextContent("遊佐");
@@ -764,7 +869,10 @@ it("エリアは複数選択を下書きに保存し、組み直しで送る", (
   expect(action).not.toHaveBeenCalled();
   expect(conditionRow("areas")).toHaveTextContent("仁賀保・金浦");
   rebuild();
-  expect(action).toHaveBeenCalledWith({ kind: "set_conditions", items: [{ key: "areas", value: ["yuza", "nikaho_north"] }] });
+  expect(action).toHaveBeenCalledWith({
+    kind: "set_conditions",
+    items: [{ key: "areas", value: ["yuza", "nikaho_north"] }],
+  });
 });
 it("エリアをおまかせへ戻せる", () => {
   plan.areas = [{ id: "yuza", name: "遊佐" }];
@@ -782,15 +890,23 @@ it("エリア未選択で payload.areas がなくても8チップを表示し、
   delete plan.areas;
   plan.plan_state.conditions.areas = { value: [], status: "default" };
   const action = vi.fn();
-  render(<LangProvider initial="ja"><ConditionSheet kind="areas" plan={plan} disabled={false} onClose={vi.fn()} onAction={action} /></LangProvider>);
+  render(
+    <LangProvider initial="ja">
+      <ConditionSheet kind="areas" plan={plan} disabled={false} onClose={vi.fn()} onAction={action} />
+    </LangProvider>,
+  );
   const chips = screen.getAllByRole("button", { pressed: false });
-  expect(chips.map(chip => chip.textContent)).toEqual(AREA_IDS.map(id => t(`area.${id}`)));
+  expect(chips.map((chip) => chip.textContent)).toEqual(AREA_IDS.map((id) => t(`area.${id}`)));
   expect(chips).toHaveLength(8);
   fireEvent.click(chips[0]!);
   fireEvent.click(chips[1]!);
   expect(screen.getAllByRole("button", { pressed: true })).toHaveLength(2);
   done();
-  expect(action).toHaveBeenCalledWith({ kind: "set_condition", key: "areas", value: ["kisakata_nakajimadai", "nikaho_north"] });
+  expect(action).toHaveBeenCalledWith({
+    kind: "set_condition",
+    key: "areas",
+    value: ["kisakata_nakajimadai", "nikaho_north"],
+  });
 });
 
 it("payload.areas がない状態から2エリアを選んで組み直せる", () => {
@@ -806,9 +922,11 @@ it("payload.areas がない状態から2エリアを選んで組み直せる", (
   expect(conditionRow("areas")).toHaveTextContent("仁賀保・金浦");
   expect(action).not.toHaveBeenCalled();
   rebuild();
-  expect(action).toHaveBeenCalledWith({ kind: "set_conditions", items: [{ key: "areas", value: ["kisakata_nakajimadai", "nikaho_north"] }] });
+  expect(action).toHaveBeenCalledWith({
+    kind: "set_conditions",
+    items: [{ key: "areas", value: ["kisakata_nakajimadai", "nikaho_north"] }],
+  });
 });
-
 
 it("エリアの地図で決めた範囲は下書きになり組み直すと送る", async () => {
   vi.useRealTimers();
@@ -825,7 +943,7 @@ it("エリアの地図で決めた範囲は下書きになり組み直すと送�
   expect(action).toHaveBeenCalledWith({ kind: "set_conditions", items: [{ key: "areas", value: ["tobishima"] }] });
 });
 
-it.each(["ja", "en"] as const)("伝えた好みの行 (%s)", lang => {
+it.each(["ja", "en"] as const)("伝えた好みの行 (%s)", (lang) => {
   plan.plan_state.preferences = ["quiet", "less_walking"];
   setup(lang);
   openConditionList();
@@ -842,7 +960,15 @@ it("好みが空なら行を出さない", () => {
 });
 
 it("英語の出発・到着の行は、読み上げに項目名を二重に付けない", () => {
-  plan.plan_state.origin = { kind: "station", ref: "ORG-0001", label: "本荘キャンパス", lat: 39.4, lon: 140.0, status: "confirmed", return_trip: true };
+  plan.plan_state.origin = {
+    kind: "station",
+    ref: "ORG-0001",
+    label: "本荘キャンパス",
+    lat: 39.4,
+    lon: 140.0,
+    status: "confirmed",
+    return_trip: true,
+  };
   setup("en");
   openConditionList();
   const label = conditionRow("origin")!.getAttribute("aria-label")!;
@@ -851,8 +977,15 @@ it("英語の出発・到着の行は、読み上げに項目名を二重に付�
 });
 
 it("カレンダーの日付ボタンの読み上げは画面の言語の日付（ISO 形式にしない）", () => {
-  for (const [lang, name] of [["ja", "12月1日"], ["en", "December 1"]] as const) {
-    const { unmount } = render(<LangProvider initial={lang}><Calendar value="2026-12-01" min="2026-11-20" max="2026-12-20" onSelect={() => {}} /></LangProvider>);
+  for (const [lang, name] of [
+    ["ja", "12月1日"],
+    ["en", "December 1"],
+  ] as const) {
+    const { unmount } = render(
+      <LangProvider initial={lang}>
+        <Calendar value="2026-12-01" min="2026-11-20" max="2026-12-20" onSelect={() => {}} />
+      </LangProvider>,
+    );
     expect(screen.getByRole("button", { name })).toBeInTheDocument();
     unmount();
   }

@@ -15,25 +15,15 @@ import dayOverFixture from "./fixtures/plan_day_over.json";
 
 import { LangProvider } from "../src/app/lib/i18n";
 import { ChatScreen } from "../src/app/components/ChatScreen";
-import {
-  PlanPanel,
-  PlanSummaryCard,
-  type PlanControls,
-} from "../src/app/components/PlanPanel";
+import { PlanPanel, PlanSummaryCard, type PlanControls } from "../src/app/components/PlanPanel";
 import type { ChatStreamHandlers, DonePayload } from "../src/app/lib/chat-stream";
 import { sendChatStream } from "../src/app/lib/chat-stream";
 import type { ConversationDetail } from "../src/app/lib/conversations";
-import {
-  groupSlots,
-  postPlan,
-  type PlanAction,
-  type PlanPayload,
-} from "../src/app/lib/plan";
+import { groupSlots, postPlan, type PlanAction, type PlanPayload } from "../src/app/lib/plan";
 
 // 読み込み中は composer が押せない。描画の直後に打つテストのため、
 // 「会話なし」をその場で（同期で）返す thenable にする。Promise だと解決が次の tick になる。
-const noConversationNow = () =>
-  ({ then: (ok: (v: null) => unknown) => ok(null) }) as unknown as Promise<null>;
+const noConversationNow = () => ({ then: (ok: (v: null) => unknown) => ok(null) }) as unknown as Promise<null>;
 
 // ChatScreen は loadLatest を渡されないと本物の fetch で最新の会話を取りに行く。jsdom で
 // 実ネットワークに触れないよう、指定の無い描画では「会話なし」を既定にする。
@@ -75,13 +65,16 @@ const leaflet = vi.hoisted(() => {
   const pinLayer = { addTo: () => pinLayer, clearLayers: vi.fn(), remove: vi.fn() };
   const layer = { addTo: () => layer, clearLayers: vi.fn() };
   const api = {
-    map: vi.fn(() => { layerCount = 0; return map; }),
+    map: vi.fn(() => {
+      layerCount = 0;
+      return map;
+    }),
     tileLayer: vi.fn((url: string, opts: { attribution: string }) => ({
       url,
       opts,
       addTo: () => undefined,
     })),
-    layerGroup: vi.fn(() => layerCount++ === 0 ? layer : pinLayer),
+    layerGroup: vi.fn(() => (layerCount++ === 0 ? layer : pinLayer)),
     divIcon: vi.fn((o: { html: string }) => o),
     latLng: vi.fn((lat: number, lon: number) => ({ lat, lng: lon })),
     latLngBounds: vi.fn((x: unknown) => x),
@@ -196,7 +189,6 @@ function controls(plan: PlanPayload, over: Partial<PlanControls> = {}): PlanCont
   };
 }
 
-
 describe("SSE の plan イベントと /plan", () => {
   function eventStream(chunks: string[]): Response {
     const encoder = new TextEncoder();
@@ -235,14 +227,17 @@ describe("SSE の plan イベントと /plan", () => {
   });
 
   it("postPlan は {conversation_id, action} を Cookie 付きで送り、plan を取り出す", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(
-        new Response(
-          JSON.stringify({ plan: REMOVED, snapshot_id: 2, conversation_id: CONV_ID, reply_highlights: [{ start: 0, end: 2, kind: "plan", text: "変更" }] }),
-          { status: 200 },
-        ),
-      );
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          plan: REMOVED,
+          snapshot_id: 2,
+          conversation_id: CONV_ID,
+          reply_highlights: [{ start: 0, end: 2, kind: "plan", text: "変更" }],
+        }),
+        { status: 200 },
+      ),
+    );
     vi.stubGlobal("fetch", fetchMock);
     const action: PlanAction = {
       kind: "remove",
@@ -261,27 +256,27 @@ describe("SSE の plan イベントと /plan", () => {
   it("/plan の 200 でも plan を含まない本文なら、TypeError ではなく読み取れなかった旨の Error にする", async () => {
     for (const body of ["", "null", "{}", '{"plan": 3}']) {
       vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body, { status: 200 })));
-      const error = await postPlan(CONV_ID, { kind: "remove", activity_id: "ACT-0905", reason: "visited" }).catch((e: unknown) => e);
+      const error = await postPlan(CONV_ID, { kind: "remove", activity_id: "ACT-0905", reason: "visited" }).catch(
+        (e: unknown) => e,
+      );
       expect(error).toBeInstanceOf(Error);
       expect(error).not.toBeInstanceOf(TypeError);
-      expect((error as Error).message).toBe("答えを表示できませんでした。届いた内容を読み取れなかったため、もう一度送ってください。");
+      expect((error as Error).message).toBe(
+        "答えを表示できませんでした。届いた内容を読み取れなかったため、もう一度送ってください。",
+      );
     }
   });
 
   it("/plan の 422 は ApiError の detail を出す", async () => {
     vi.stubGlobal(
       "fetch",
-      vi
-        .fn()
-        .mockResolvedValue(
-          new Response(JSON.stringify({ detail: "チップが不正です: x" }), {
-            status: 422,
-          }),
-        ),
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ detail: "チップが不正です: x" }), {
+          status: 422,
+        }),
+      ),
     );
-    await expect(postPlan(CONV_ID, { kind: "chip", chip_id: "x" })).rejects.toThrow(
-      "チップが不正です: x",
-    );
+    await expect(postPlan(CONV_ID, { kind: "chip", chip_id: "x" })).rejects.toThrow("チップが不正です: x");
   });
 });
 
@@ -311,9 +306,7 @@ describe("PlanPanel（パソコン）", () => {
   it("見出し・前提・天気・カード・地図の注記を出す", async () => {
     render(<PlanPanel controls={controls(OK)} onClose={vi.fn()} />);
     const panel = screen.getByTestId("plan-panel");
-    expect(within(panel).getByRole("heading", { level: 2 })).toHaveTextContent(
-      "10月18日（日）",
-    );
+    expect(within(panel).getByRole("heading", { level: 2 })).toHaveTextContent("10月18日（日）");
     expect(within(panel).getByText("エリア：遊佐（吹浦・丸池様）")).toBeInTheDocument();
     // 条件と詳細は行程から移す。
     expect(screen.queryByTestId("plan-assumptions")).toBeNull();
@@ -331,9 +324,7 @@ describe("PlanPanel（パソコン）", () => {
     expect(screen.queryByTestId("plan-map-caption")).toBeNull();
 
     // 見出しは 午前／昼／午後。午後は2件（order_in_slot 1・2）を同じ見出しの下に並べる。
-    expect(
-      screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent),
-    ).toEqual(["午前", "昼", "午後"]);
+    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["午前", "昼", "午後"]);
     const afternoon = screen.getAllByRole("heading", { level: 3 })[2]!.parentElement!;
     expect(
       within(afternoon)
@@ -343,25 +334,28 @@ describe("PlanPanel（パソコン）", () => {
     // 公式・地図リンクは詳細へ移る。
     fireEvent.click(within(cards[0]!).getByRole("button"));
     fireEvent.click(screen.getByRole("button", { name: "詳しく見る" }));
-    expect(within(screen.getByRole("dialog")).getByRole("link", { name: /Google マップで開く/ }))
-      .toHaveAttribute("href", OK.slots[0]!.maps_url!);
+    expect(within(screen.getByRole("dialog")).getByRole("link", { name: /Google マップで開く/ })).toHaveAttribute(
+      "href",
+      OK.slots[0]!.maps_url!,
+    );
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "閉じる" }));
     // 地図（遅延読み込み）: 番号ピン・直線・範囲合わせ・地理院と OSM の出典。
     // ①（サケの採捕場）と③（丸池様）は約60m なので1つのピン「1・3」にまとめる。
     await screen.findByTestId("plan-map");
-    expect(leaflet.calls.markers.map((m) => m.title.split("、").map((entry) => entry.split(" ")[0]).join("・"))).toEqual([
-      "1・3",
-      "2",
-      "4",
-    ]);
+    expect(
+      leaflet.calls.markers.map((m) =>
+        m.title
+          .split("、")
+          .map((entry) => entry.split(" ")[0])
+          .join("・"),
+      ),
+    ).toEqual(["1・3", "2", "4"]);
     expect(leaflet.calls.polylines).toBe(0);
     expect(leaflet.calls.fitBounds).toBe(1);
     const tile = leaflet.api.tileLayer.mock.calls[0]!;
     expect(tile[0]).toBe("https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png");
     expect(tile[1].attribution).toContain("地理院タイル");
-    expect(tile[1].attribution).toContain(
-      "https://maps.gsi.go.jp/development/ichiran.html",
-    );
+    expect(tile[1].attribution).toContain("https://maps.gsi.go.jp/development/ichiran.html");
     expect(leaflet.map.attributionControl.addAttribution).toHaveBeenCalledWith(
       expect.stringContaining("OpenStreetMap"),
     );
@@ -381,9 +375,7 @@ describe("PlanPanel（パソコン）", () => {
     expect(within(card).getByText("ほかの確認（7件）")).toBeInTheDocument();
     expect(screen.getByTestId("plan-verdict")).toHaveTextContent("注意");
     // 登山届
-    expect(
-      within(screen.getByTestId("plan-tozan")).getByText("登山届が必要です"),
-    ).toBeInTheDocument();
+    expect(within(screen.getByTestId("plan-tozan")).getByText("登山届が必要です")).toBeInTheDocument();
     expect(within(screen.getByTestId("plan-tozan")).getAllByRole("link")).toHaveLength(4);
   });
 
@@ -454,9 +446,7 @@ describe("会話の画面とプラン", () => {
     fireEvent.click(screen.getByTestId("plan-close"));
     expect(screen.queryByTestId("plan-panel")).toBeNull();
     // 閉じても会話の下には何も足さない
-    expect(
-      within(screen.getByTestId("chat-plan-block")).queryByTestId("plan-suggestions"),
-    ).toBeNull();
+    expect(within(screen.getByTestId("chat-plan-block")).queryByTestId("plan-suggestions")).toBeNull();
     for (const button of screen.getAllByRole("button", { name: /^プランを(?:開く|表示)$/ })) {
       expect(button.querySelector("svg")).toBeNull();
     }
@@ -507,9 +497,9 @@ describe("会話の画面とプラン", () => {
     expect(await screen.findByTestId("chat-plan-anchor")).toBeEmptyDOMElement();
     expect(screen.queryByText(/プランを更新しました/)).not.toBeInTheDocument();
     expect(screen.queryByTestId("plan-change-note")).toBeNull();
-    expect(
-      within(screen.getByTestId("plan-panel")).getAllByTestId("plan-slot-card")[0],
-    ).toHaveTextContent(REMOVED.slots[0]!.title);
+    expect(within(screen.getByTestId("plan-panel")).getAllByTestId("plan-slot-card")[0]).toHaveTextContent(
+      REMOVED.slots[0]!.title,
+    );
 
     // 会話の1行はサーバが保存する。次の /chat には今回の発話だけを送る。
     fireEvent.change(getChatInput(), {
@@ -522,15 +512,53 @@ describe("会話の画面とプラン", () => {
 
   it("地点変更は吹き出しを増やさず、新しい snapshot の経路と帰着先を表示する", async () => {
     setDesktop(true);
-    const candidate = { id: "trail", label: "祓川登山口", name_en: "Haraigawa Trailhead", aliases: ["はらいがわ"], kind: "trailhead", lat: 39.2, lon: 140.1 };
+    const candidate = {
+      id: "trail",
+      label: "祓川登山口",
+      name_en: "Haraigawa Trailhead",
+      aliases: ["はらいがわ"],
+      kind: "trailhead",
+      lat: 39.2,
+      lon: 140.1,
+    };
     const requests: Record<string, unknown>[] = [];
-    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
-      if (url.endsWith("/route/origins")) return new Response(JSON.stringify([candidate]));
-      if (url.endsWith("/route")) { requests.push(JSON.parse(String(init?.body))); return new Response(JSON.stringify({ legs: [], origin: null, error: null })); }
-      return new Response("{}", { status: 404 });
-    }));
-    const initial = { ...OK, plan_state: { ...OK.plan_state, origin: { kind: "station" as const, ref: "ORG-0001", label: "道の駅象潟", lat: 39.2, lon: 139.9, status: "confirmed" as const, return_trip: true } } };
-    const postPlanMock = vi.fn().mockResolvedValue({ ...initial, snapshot_id: 42, reply_message: "帰りの地点を変えました", change_note: "帰りの地点を変えました", plan_state: { ...initial.plan_state, destination: { ...candidate, kind: "place", ref: "trail", status: "confirmed", return_trip: true } }, return_leg: { time: "16:00", travel_minutes: 20, label: "祓川登山口" } });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.endsWith("/route/origins")) return new Response(JSON.stringify([candidate]));
+        if (url.endsWith("/route")) {
+          requests.push(JSON.parse(String(init?.body)));
+          return new Response(JSON.stringify({ legs: [], origin: null, error: null }));
+        }
+        return new Response("{}", { status: 404 });
+      }),
+    );
+    const initial = {
+      ...OK,
+      plan_state: {
+        ...OK.plan_state,
+        origin: {
+          kind: "station" as const,
+          ref: "ORG-0001",
+          label: "道の駅象潟",
+          lat: 39.2,
+          lon: 139.9,
+          status: "confirmed" as const,
+          return_trip: true,
+        },
+      },
+    };
+    const postPlanMock = vi.fn().mockResolvedValue({
+      ...initial,
+      snapshot_id: 42,
+      reply_message: "帰りの地点を変えました",
+      change_note: "帰りの地点を変えました",
+      plan_state: {
+        ...initial.plan_state,
+        destination: { ...candidate, kind: "place", ref: "trail", status: "confirmed", return_trip: true },
+      },
+      return_leg: { time: "16:00", travel_minutes: 20, label: "祓川登山口" },
+    });
     await startPlan({ ...initial, snapshot_id: 41 }, postPlanMock);
     const before = screen.getAllByTestId("chat-message-assistant").length;
     openConditionRow("origin", screen.getByTestId("plan-panel"));
@@ -540,8 +568,15 @@ describe("会話の画面とプラン", () => {
     fireEvent.click(screen.getByRole("button", { name: "決定" }));
     expect(postPlanMock).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "この条件で組み直す" }));
-    await waitFor(() => expect(postPlanMock).toHaveBeenCalledWith(CONV_ID, { kind: "set_conditions", items: [{ key: "destination", value: "trail" }] }));
-    await waitFor(() => expect(requests.some(request => request.snapshot_id === 42 && request.trigger === "auto")).toBe(true));
+    await waitFor(() =>
+      expect(postPlanMock).toHaveBeenCalledWith(CONV_ID, {
+        kind: "set_conditions",
+        items: [{ key: "destination", value: "trail" }],
+      }),
+    );
+    await waitFor(() =>
+      expect(requests.some((request) => request.snapshot_id === 42 && request.trigger === "auto")).toBe(true),
+    );
     expect(screen.getAllByTestId("chat-message-assistant")).toHaveLength(before);
     expect(screen.queryByText("帰りの地点を変えました")).toBeNull();
     expect(screen.queryByTestId("plan-change-bar")).toBeNull();
@@ -571,33 +606,38 @@ describe("会話の画面とプラン", () => {
 
   it("/plan が失敗したら会話を汚さずにエラーを出す", async () => {
     setDesktop(true);
-    const postPlanMock = vi
-      .fn()
-      .mockRejectedValue(new Error("サーバに接続できませんでした。"));
+    const postPlanMock = vi.fn().mockRejectedValue(new Error("サーバに接続できませんでした。"));
     await startPlan(OK, postPlanMock);
     rebuildTomorrow();
-    expect(
-      await within(screen.getByTestId("plan-panel")).findByRole("alert"),
-    ).toHaveTextContent("プランを更新できませんでした");
+    expect(await within(screen.getByTestId("plan-panel")).findByRole("alert")).toHaveTextContent(
+      "プランを更新できませんでした",
+    );
     expect(screen.queryByTestId("chat-plan-anchor")).toBeNull();
   });
 
   it("日付が無いときは会話内の日付フォームから /plan で日付を決める", async () => {
     setDesktop(true);
-    const postPlanMock = vi
-      .fn()
-      .mockResolvedValue({ ...OK, change_note: "日付を10月18日（日）にしました", reply_message: "鳥海山の自然を楽しむ一日です。", reply_highlights: [{ start: 0, end: 15, kind: "plan", text: "鳥海山の自然を楽しむ一日です" }] });
+    const postPlanMock = vi.fn().mockResolvedValue({
+      ...OK,
+      change_note: "日付を10月18日（日）にしました",
+      reply_message: "鳥海山の自然を楽しむ一日です。",
+      reply_highlights: [{ start: 0, end: 15, kind: "plan", text: "鳥海山の自然を楽しむ一日です" }],
+    });
     await startPlan(NEED_DATE, postPlanMock);
     expect(screen.queryByTestId("plan-panel")).toBeNull();
-    expect(screen.getByTestId("chat-plan-notes")).toHaveTextContent(
-      "行く日を教えてください",
-    );
+    expect(screen.getByTestId("chat-plan-notes")).toHaveTextContent("行く日を教えてください");
     // 聞き返しには会話内にフォームを出す。
-    fireEvent.click(screen.getByRole("button", { name: "明日（10/12）" }));  // サーバの候補の名前（期間の候補を優先）
+    fireEvent.click(screen.getByRole("button", { name: "明日（10/12）" })); // サーバの候補の名前（期間の候補を優先）
     fireEvent.click(screen.getByRole("button", { name: "決定" }));
-    expect(postPlanMock).toHaveBeenCalledWith(CONV_ID, {
-      kind: "set_condition", key: "visit_date", value: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-    }, "10月12日（月）に行きます");
+    expect(postPlanMock).toHaveBeenCalledWith(
+      CONV_ID,
+      {
+        kind: "set_condition",
+        key: "visit_date",
+        value: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      },
+      "10月12日（月）に行きます",
+    );
     expect(screen.getAllByTestId("chat-message-user").slice(-1)[0]).toHaveTextContent("10月12日（月）に行きます");
     const reply = await screen.findByText("鳥海山の自然を楽しむ一日です。", { selector: "mark" }, { timeout: 10000 });
     expect(reply).toBeVisible();
@@ -617,9 +657,7 @@ describe("会話の画面とプラン", () => {
       ],
       notes: ["何時ごろ出発しますか？"],
     } as unknown as PlanPayload;
-    const postPlanMock = vi
-      .fn()
-      .mockResolvedValue({ ...OK, change_note: "出発を14:00にしました" });
+    const postPlanMock = vi.fn().mockResolvedValue({ ...OK, change_note: "出発を14:00にしました" });
     await startPlan(NEED_TIME, postPlanMock);
     expect(screen.queryByTestId("plan-panel")).toBeNull();
     expect(screen.getByTestId("chat-plan-notes")).toHaveTextContent("何時ごろ出発しますか？");
@@ -627,10 +665,20 @@ describe("会話の画面とプラン", () => {
     expect(screen.queryByTestId("conditions-rebuild")).toBeNull();
     fireEvent.click(within(screen.getByTestId("inline-answer")).getByRole("button", { name: "14:00" }));
     fireEvent.click(screen.getByRole("button", { name: "決定" }));
-    expect(postPlanMock).toHaveBeenCalledWith(CONV_ID, {
-      kind: "set_conditions", items: [{ key: "start_time", value: 840 }, { key: "end_time", value: "sunset" }],
-    }, "14時に出発して、日の入りごろまで");
-    expect(screen.getAllByTestId("chat-message-user").slice(-1)[0]).toHaveTextContent("14時に出発して、日の入りごろまで");
+    expect(postPlanMock).toHaveBeenCalledWith(
+      CONV_ID,
+      {
+        kind: "set_conditions",
+        items: [
+          { key: "start_time", value: 840 },
+          { key: "end_time", value: "sunset" },
+        ],
+      },
+      "14時に出発して、日の入りごろまで",
+    );
+    expect(screen.getAllByTestId("chat-message-user").slice(-1)[0]).toHaveTextContent(
+      "14時に出発して、日の入りごろまで",
+    );
     await screen.findByTestId("plan-panel");
   });
 
@@ -659,16 +707,22 @@ describe("会話の画面とプラン", () => {
   it.each(["en", "ja"] as const)("%s の聞き返しとヒントは区画に一度ずつ出す（設計書 §4.6）", async (lang) => {
     setDesktop(false);
     const ask = lang === "en" ? "What time will you set off?" : "何時ごろ出発しますか？";
-    const hint = lang === "en"
-      ? "I couldn't read the date or time in your message. Please tap a chip or write it like 'tomorrow' or 'from 2 pm'."
-      : "日付や時刻の語句を読み取れませんでした。チップを押すか『明日』『14時から』のように書いてください";
+    const hint =
+      lang === "en"
+        ? "I couldn't read the date or time in your message. Please tap a chip or write it like 'tomorrow' or 'from 2 pm'."
+        : "日付や時刻の語句を読み取れませんでした。チップを押すか『明日』『14時から』のように書いてください";
     const payload = {
-      ...NEED_DATE, status: "need_time", date_chips: [],
+      ...NEED_DATE,
+      status: "need_time",
+      date_chips: [],
       time_chips: [{ id: "time:840", label: "2 pm", minutes: 840 }],
       notes: [ask, hint],
     } as unknown as PlanPayload;
-    render(<LangProvider initial={lang}><ChatScreen loadLatest={noConversationNow}
-      onSend={sendWithPlan(payload, `${ask}\n${hint}`)} /></LangProvider>);
+    render(
+      <LangProvider initial={lang}>
+        <ChatScreen loadLatest={noConversationNow} onSend={sendWithPlan(payload, `${ask}\n${hint}`)} />
+      </LangProvider>,
+    );
     fireEvent.change(getChatInput(), { target: { value: "2" } });
     fireEvent.click(getChatSend());
     await screen.findByTestId("chat-plan-block");
@@ -721,7 +775,7 @@ describe("会話の画面とプラン", () => {
     expect(summary).toHaveTextContent("10月18日（日）");
     expect(summary).not.toHaveTextContent(/[①-⑨]/);
     expect(summary.querySelectorAll("li")).toHaveLength(4);
-    OK.slots.forEach(slot => expect(summary).toHaveTextContent(slot.title));
+    OK.slots.forEach((slot) => expect(summary).toHaveTextContent(slot.title));
     expect(summary.querySelector(".slot-time")).toBeNull();
     expect(screen.queryByTestId("plan-summary-cautions")).toBeNull();
 
@@ -773,25 +827,23 @@ describe("会話の復元とプラン", () => {
       },
       messages: [
         { id: 1, role: "user", content: "今度の日曜、子どもと", created_at: "2026-10-17T01:00:00Z", meta: {} },
-        { id: 2, role: "assistant", content: "10月18日の日曜はどうでしょう。", created_at: "2026-10-17T01:00:05Z", meta: { plan: true } },
+        {
+          id: 2,
+          role: "assistant",
+          content: "10月18日の日曜はどうでしょう。",
+          created_at: "2026-10-17T01:00:05Z",
+          meta: { plan: true },
+        },
       ],
       plan: OK,
       snapshot_id: 1,
     };
     const postPlanMock = vi.fn().mockResolvedValue(REMOVED);
-    render(
-      <ChatScreen
-        onSend={vi.fn()}
-        postPlan={postPlanMock}
-        loadLatest={vi.fn().mockResolvedValue(restored)}
-      />,
-    );
+    render(<ChatScreen onSend={vi.fn()} postPlan={postPlanMock} loadLatest={vi.fn().mockResolvedValue(restored)} />);
     // 応答の直後に要約、パソコンでは右のパネルが出る。
     await screen.findByTestId("chat-plan-block");
     const panel = await screen.findByTestId("plan-panel");
-    expect(within(panel).getAllByTestId("plan-slot-card")[0]).toHaveTextContent(
-      OK.slots[0]!.title,
-    );
+    expect(within(panel).getAllByTestId("plan-slot-card")[0]).toHaveTextContent(OK.slots[0]!.title);
     rebuildTomorrow();
     expect(postPlanMock).toHaveBeenCalledWith(31, expect.objectContaining({ kind: "set_conditions" }));
   });
@@ -861,7 +913,9 @@ describe("プランを見るの開閉と会話のスクロール（実機 2026-1
     setDesktop(false);
     const newConversation = vi.fn().mockResolvedValue({
       conversation: { id: 9, title: "新しい相談", started_at: "", last_at: "" },
-      messages: [], plan: null, snapshot_id: null,
+      messages: [],
+      plan: null,
+      snapshot_id: null,
     });
     render(<ChatScreen onSend={sendWithPlan(OK)} postPlan={vi.fn()} newConversation={newConversation} />);
     fireEvent.change(getChatInput(), { target: { value: "今度の日曜、子どもと" } });
@@ -883,7 +937,11 @@ describe("プランを見るの開閉と会話のスクロール（実機 2026-1
 });
 
 it("要約は体験を順番に箇条書きにし、枠と開始時刻を出さない", () => {
-  render(<LangProvider initial="ja"><PlanSummaryCard plan={OK} onOpen={vi.fn()} /></LangProvider>);
+  render(
+    <LangProvider initial="ja">
+      <PlanSummaryCard plan={OK} onOpen={vi.fn()} />
+    </LangProvider>,
+  );
   const summary = screen.getByTestId("plan-summary");
   const rows = summary.querySelectorAll("li");
   expect(rows).toHaveLength(OK.slots.length);
@@ -892,7 +950,6 @@ it("要約は体験を順番に箇条書きにし、枠と開始時刻を出さ�
   expect(screen.getByTestId("plan-summary-open")).toHaveClass("self-start");
   expect(screen.getByTestId("plan-summary-open")).not.toHaveClass("w-full");
 });
-
 
 describe("プランシートの閉じ方", () => {
   it("中の操作では閉じず、幕と Esc と戻るで閉じる", async () => {
@@ -934,7 +991,7 @@ describe("プランシートの閉じ方", () => {
       fireEvent.click(screen.getByTestId("plan-summary-open"));
       const header = screen.getByTestId("plan-sheet-header");
       fireEvent.pointerDown(header, { clientY: 0 });
-      await new Promise(resolve => setTimeout(resolve, 100));
+      await new Promise((resolve) => setTimeout(resolve, 100));
       fireEvent.pointerMove(header, { clientY: 30 });
       expect(screen.getByTestId("plan-overlay")).toHaveStyle({ transform: "translateY(30px)" });
       fireEvent.pointerUp(header, { clientY: 30 });
@@ -948,7 +1005,9 @@ describe("プランシートの閉じ方", () => {
       fireEvent.pointerMove(header, { clientY: 120 });
       fireEvent.pointerUp(header, { clientY: 120 });
       expect(screen.queryByTestId("plan-overlay")).toBeNull();
-    } finally { window.PointerEvent = old; }
+    } finally {
+      window.PointerEvent = old;
+    }
   });
 });
 
@@ -958,7 +1017,11 @@ it.each([0, 1])("直しの案のボタン%dは /plan に action と answer を�
     { label: "延ばす", action: { kind: "edit", value: '{"end_time":1080}' } },
     { label: "このままで", action: { kind: "skip_question", key: "edit" } },
   ];
-  const plan: PlanPayload = { ...OK, first_ok: false, question: { kind: "edit", key: "edit", text: "", free_text: false, options } };
+  const plan: PlanPayload = {
+    ...OK,
+    first_ok: false,
+    question: { kind: "edit", key: "edit", text: "", free_text: false, options },
+  };
   const postPlanMock = vi.fn().mockResolvedValue({ ...OK, first_ok: false });
   const { onSend } = await startPlan(plan, postPlanMock);
   const option = options[index]!;
@@ -972,13 +1035,21 @@ it.each([0, 1])("直しの案のボタン%dは /plan に action と answer を�
 it("/plan の SSE は分割された待機通知と結果を読み取る", async () => {
   const onQueue = vi.fn();
   const encoder = new TextEncoder();
-  const wire = 'event: queue\ndata: {"position":2}\n\nevent: queue\ndata: {"position":null}\n\nevent: result\ndata: ' + JSON.stringify({ plan: okFixture }) + '\n\n';
-  const fetchMock = vi.fn().mockResolvedValue(new Response(new ReadableStream({
-    start(controller) {
-      for (let i = 0; i < wire.length; i += 7) controller.enqueue(encoder.encode(wire.slice(i, i + 7)));
-      controller.close();
-    },
-  }), { headers: { "content-type": "text/event-stream" } }));
+  const wire =
+    'event: queue\ndata: {"position":2}\n\nevent: queue\ndata: {"position":null}\n\nevent: result\ndata: ' +
+    JSON.stringify({ plan: okFixture }) +
+    "\n\n";
+  const fetchMock = vi.fn().mockResolvedValue(
+    new Response(
+      new ReadableStream({
+        start(controller) {
+          for (let i = 0; i < wire.length; i += 7) controller.enqueue(encoder.encode(wire.slice(i, i + 7)));
+          controller.close();
+        },
+      }),
+      { headers: { "content-type": "text/event-stream" } },
+    ),
+  );
   vi.stubGlobal("fetch", fetchMock);
   const got = await postPlan(1, { kind: "recompute" }, undefined, undefined, onQueue);
   expect(got.status).toBe(okFixture.status);
@@ -987,9 +1058,14 @@ it("/plan の SSE は分割された待機通知と結果を読み取る", async
 });
 
 it("/plan の待機期限超過は chat_capacity の文を出す", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response('event: error\ndata: {"code":"chat_capacity","message":"chat_capacity"}\n\n', {
-    headers: { "content-type": "text/event-stream" },
-  })));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(
+      new Response('event: error\ndata: {"code":"chat_capacity","message":"chat_capacity"}\n\n', {
+        headers: { "content-type": "text/event-stream" },
+      }),
+    ),
+  );
   await expect(postPlan(1, { kind: "recompute" }, undefined, undefined, vi.fn())).rejects.toThrow("混み合っています");
 });
 
@@ -1009,22 +1085,40 @@ describe("スマホのシートは地図・行程を 1 つのスクロール領�
 it("plan の SSE ハンドラ例外でも未読のストリームをキャンセルして解放する", async () => {
   const cancel = vi.fn();
   const stream = new ReadableStream<Uint8Array>({
-    start(controller) { controller.enqueue(new TextEncoder().encode('event: queue\ndata: {"position":1}\n\n')); },
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode('event: queue\ndata: {"position":1}\n\n'));
+    },
     cancel,
   });
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(stream, { headers: { "content-type": "text/event-stream" } })));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(new Response(stream, { headers: { "content-type": "text/event-stream" } })),
+  );
   const error = new Error("handler");
-  await expect(postPlan(1, { kind: "recompute" }, undefined, undefined, () => { throw error; })).rejects.toBe(error);
+  await expect(
+    postPlan(1, { kind: "recompute" }, undefined, undefined, () => {
+      throw error;
+    }),
+  ).rejects.toBe(error);
   expect(cancel).toHaveBeenCalledOnce();
   expect(stream.locked).toBe(false);
 });
 
 it("plan の SSE でも複数の data 行を一つの JSON として読む", async () => {
   const onQueue = vi.fn();
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
-    'event: queue\r\ndata: {\r\ndata: "position":2}\r\n\r\nevent: result\ndata: ' + JSON.stringify({ plan: OK }) + '\n\n',
-    { headers: { "content-type": "text/event-stream" } },
-  )));
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValue(
+        new Response(
+          'event: queue\r\ndata: {\r\ndata: "position":2}\r\n\r\nevent: result\ndata: ' +
+            JSON.stringify({ plan: OK }) +
+            "\n\n",
+          { headers: { "content-type": "text/event-stream" } },
+        ),
+      ),
+  );
   const result = await postPlan(1, { kind: "recompute" }, undefined, undefined, onQueue);
   expect(onQueue).toHaveBeenCalledWith(2);
   expect(result.status).toBe(OK.status);

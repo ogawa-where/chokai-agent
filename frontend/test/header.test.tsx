@@ -5,7 +5,13 @@ import { PlanTheme } from "../src/app/components/PlanTheme";
 import type { PlanPayload } from "../src/app/lib/plan";
 
 afterEach(cleanup);
-it.each([["100", "sun"], ["101", "cloud-sun"], ["200", "cloud"], ["300", "cloud-rain"], ["400", "cloud-snow"]])("予報コード %s を共通アイコンにする", (code, icon) => {
+it.each([
+  ["100", "sun"],
+  ["101", "cloud-sun"],
+  ["200", "cloud"],
+  ["300", "cloud-rain"],
+  ["400", "cloud-snow"],
+])("予報コード %s を共通アイコンにする", (code, icon) => {
   const { container } = render(<WeatherIcon code={code} />);
   expect(container.querySelector(`.lucide-${icon}`)).toHaveAttribute("aria-hidden", "true");
 });

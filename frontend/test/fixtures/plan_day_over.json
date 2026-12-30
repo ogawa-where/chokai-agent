@@ -199,9 +199,7 @@
     }
   ],
   "change_note": null,
-  "notes": [
-    "今日の行程の時間は過ぎています。ほかの日を選んでください"
-  ],
+  "notes": ["今日の行程の時間は過ぎています。ほかの日を選んでください"],
   "plan_state": {
     "version": 1,
     "conditions": {

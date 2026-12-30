@@ -15,10 +15,7 @@ afterEach(() => {
 it("8区画を直接選択し、名前チップと塗りを同期して確定する", async () => {
   const geoJSON = vi.spyOn(L, "geoJSON");
   const fitBounds = vi.spyOn(L.Map.prototype, "fitBounds");
-  vi.stubGlobal(
-    "fetch",
-    vi.fn().mockResolvedValue({ ok: true, json: async () => JSON.parse(boundaries) }),
-  );
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => JSON.parse(boundaries) }));
   const apply = vi.fn();
   render(
     <LangProvider initial="ja">
@@ -26,12 +23,8 @@ it("8区画を直接選択し、名前チップと塗りを同期して確定す
     </LangProvider>,
   );
   const island = await screen.findByRole("button", { name: /^飛島を/ });
-  await waitFor(() =>
-    expect(document.querySelectorAll(".area-map-label")).toHaveLength(8),
-  );
-  const areas = geoJSON.mock.results
-    .map((r) => r.value as L.GeoJSON)
-    .filter((layer) => layer.getLayers().length === 1);
+  await waitFor(() => expect(document.querySelectorAll(".area-map-label")).toHaveLength(8));
+  const areas = geoJSON.mock.results.map((r) => r.value as L.GeoJSON).filter((layer) => layer.getLayers().length === 1);
   expect(areas).toHaveLength(8);
   const polygons = areas.map((layer) => layer.getLayers()[0] as L.Polygon);
   expect(polygons[7]!.options).toMatchObject({
@@ -54,10 +47,7 @@ it("8区画を直接選択し、名前チップと塗りを同期して確定す
   act(() => {
     polygons[5]!.fire("click");
   });
-  expect(screen.getByRole("button", { name: /^遊佐（吹浦・丸池様）を/ })).toHaveAttribute(
-    "aria-pressed",
-    "false",
-  );
+  expect(screen.getByRole("button", { name: /^遊佐（吹浦・丸池様）を/ })).toHaveAttribute("aria-pressed", "false");
   for (const label of document.querySelectorAll<HTMLElement>(".area-map-label")) {
     expect(label.style.pointerEvents).toBe("none");
     expect(label.tagName).toBe("SPAN");
@@ -73,10 +63,7 @@ it("8区画を直接選択し、名前チップと塗りを同期して確定す
   expect(screen.getByRole("button", { name: "飛島へ" })).toBeInTheDocument();
 });
 it("未選択ならおまかせで確定できる", async () => {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn().mockResolvedValue({ ok: true, json: async () => JSON.parse(boundaries) }),
-  );
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => JSON.parse(boundaries) }));
   const apply = vi.fn();
   render(
     <LangProvider initial="ja">
@@ -127,7 +114,11 @@ function expectEnglishDisplay() {
 }
 it("English area map has English text, accessible labels and source titles", async () => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => JSON.parse(boundaries) }));
-  render(<LangProvider initial="en"><AreaMapSheet open onClose={() => {}} onApply={() => {}} /></LangProvider>);
+  render(
+    <LangProvider initial="en">
+      <AreaMapSheet open onClose={() => {}} onApply={() => {}} />
+    </LangProvider>,
+  );
   expectEnglishDisplay();
   const island = await screen.findByRole("button", { name: "Select Tobishima" });
   await waitFor(() => expect(document.querySelectorAll(".area-map-label")).toHaveLength(8));
@@ -139,12 +130,20 @@ it("English area map has English text, accessible labels and source titles", asy
 });
 it("English area map error contains no Japanese", async () => {
   vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
-  render(<LangProvider initial="en"><AreaMapSheet open onClose={() => {}} onApply={() => {}} /></LangProvider>);
+  render(
+    <LangProvider initial="en">
+      <AreaMapSheet open onClose={() => {}} onApply={() => {}} />
+    </LangProvider>,
+  );
   await screen.findByRole("alert");
   expectEnglishDisplay();
 });
 it("English area conditions contain no Japanese", () => {
-  render(<LangProvider initial="en"><ConditionForm kind="areas" plan={fixture as unknown as PlanPayload} disabled={false} onAction={() => {}} /></LangProvider>);
+  render(
+    <LangProvider initial="en">
+      <ConditionForm kind="areas" plan={fixture as unknown as PlanPayload} disabled={false} onAction={() => {}} />
+    </LangProvider>,
+  );
   expect(screen.getByRole("button", { name: "Choose on map" })).toBeInTheDocument();
   expectEnglishDisplay();
 });

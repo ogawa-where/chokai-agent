@@ -3,13 +3,7 @@ import { useLang } from "../lib/i18n";
 import { topIllustration } from "../lib/topContent";
 import { BeechThinking } from "./BeechThinking";
 
-export function TopScreen({
-  onRegister,
-  onLogin,
-}: {
-  onRegister: () => void;
-  onLogin: () => void;
-}) {
+export function TopScreen({ onRegister, onLogin }: { onRegister: () => void; onLogin: () => void }) {
   const { lang, setLang, t } = useLang();
   return (
     <div className="top-screen" data-testid="top-screen">
@@ -36,7 +30,10 @@ export function TopScreen({
                   key={l}
                   type="button"
                   aria-pressed={lang === l}
-                  onClick={() => { setLang(l); rememberLang(l, true); }}
+                  onClick={() => {
+                    setLang(l);
+                    rememberLang(l, true);
+                  }}
                 >
                   {t(l === "ja" ? "top.ja" : "top.en")}
                 </button>

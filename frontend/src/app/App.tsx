@@ -76,8 +76,7 @@ function AppBody() {
   useEffect(() => {
     if (user === null && path !== "/" && path !== "/register" && path !== "/login")
       navigate("/login", { replace: true });
-    else if (user && (path === "/login" || path === "/register"))
-      navigate("/", { replace: true });
+    else if (user && (path === "/login" || path === "/register")) navigate("/", { replace: true });
   }, [user, path, navigate]);
 
   useEffect(() => {
@@ -88,8 +87,7 @@ function AppBody() {
     if (path !== "/login") setNotice(null);
   }, [path]);
 
-  const handleSend = (text: string, handlers: ChatStreamHandlers) =>
-    sendChatStream(text, conversationId, handlers);
+  const handleSend = (text: string, handlers: ChatStreamHandlers) => sendChatStream(text, conversationId, handlers);
 
   // セッションを確定させてから画面を移る。navigate は同期レーン、promise の後の setUser は既定レーンなので、
   // そのままだと新しい path が古い user のまま描画され、リダイレクトが走って / と /login を行き来する。
@@ -165,14 +163,16 @@ function AppBody() {
       />
     );
   } else if (path === "/admin" && user) {
-    screen = <AdminScreen user={user} onSelfDemoted={() => setUser({ ...user, role: "member", is_admin: false })} onBack={() => navigate("/")} onAuthError={handleAuthError} />;
-  } else if (path === "/onboarding" && user) {
     screen = (
-      <OnboardingScreen
-        onDone={() => navigate("/", { replace: true })}
+      <AdminScreen
+        user={user}
+        onSelfDemoted={() => setUser({ ...user, role: "member", is_admin: false })}
+        onBack={() => navigate("/")}
         onAuthError={handleAuthError}
       />
     );
+  } else if (path === "/onboarding" && user) {
+    screen = <OnboardingScreen onDone={() => navigate("/", { replace: true })} onAuthError={handleAuthError} />;
   } else if ((path === "/my-plans" || path.startsWith("/my-plans/")) && user) {
     screen = (
       <SavedPlansScreen

@@ -14,8 +14,16 @@ function json(status: number, body: unknown, headers: Record<string, string> = {
 
 describe("errorCodeOf", () => {
   it("新しい API は本文の code を読む（detail の形に依らない）", () => {
-    expect(errorCodeOf(401, { detail: { code: "password_required", message: "x" }, code: "password_required" }, "x")).toBe("password_required");
-    expect(errorCodeOf(503, { detail: "いまモデルを切り替えています。", code: "model_switching" }, "いまモデルを切り替えています。")).toBe("model_switching");
+    expect(
+      errorCodeOf(401, { detail: { code: "password_required", message: "x" }, code: "password_required" }, "x"),
+    ).toBe("password_required");
+    expect(
+      errorCodeOf(
+        503,
+        { detail: "いまモデルを切り替えています。", code: "model_switching" },
+        "いまモデルを切り替えています。",
+      ),
+    ).toBe("model_switching");
     expect(errorCodeOf(422, { detail: [{ msg: "bad" }], code: "validation_error" }, "bad")).toBe("validation_error");
   });
   it("本文の code が新しい API では X-Error-Code より優先される", () => {
@@ -24,9 +32,15 @@ describe("errorCodeOf", () => {
   it("古い API は、入れ子の detail.code・ヘッダー・モデル切り替え中の文面から補う", () => {
     expect(errorCodeOf(401, { detail: { code: "password_required", message: "x" } }, "x")).toBe("password_required");
     expect(errorCodeOf(409, { detail: { code: "cancelled" } }, "")).toBe("cancelled");
-    expect(errorCodeOf(404, { detail: "会話が見つかりません" }, "会話が見つかりません", "conversation_not_found")).toBe("conversation_not_found");
-    expect(errorCodeOf(503, { detail: "いまモデルを切り替えています。" }, "いまモデルを切り替えています。")).toBe("model_switching");
-    expect(errorCodeOf(503, { detail: "The model is being switched." }, "The model is being switched.")).toBe("model_switching");
+    expect(errorCodeOf(404, { detail: "会話が見つかりません" }, "会話が見つかりません", "conversation_not_found")).toBe(
+      "conversation_not_found",
+    );
+    expect(errorCodeOf(503, { detail: "いまモデルを切り替えています。" }, "いまモデルを切り替えています。")).toBe(
+      "model_switching",
+    );
+    expect(errorCodeOf(503, { detail: "The model is being switched." }, "The model is being switched.")).toBe(
+      "model_switching",
+    );
   });
   it("分からないものは undefined（通常のエラー）", () => {
     expect(errorCodeOf(500, { detail: "oops" }, "oops")).toBeUndefined();
@@ -45,10 +59,17 @@ describe("SSE を開く前のエラー（/chat）", () => {
     ["古い API（ヘッダーだけ）", { detail: "会話が見つかりません" }],
   ])("%s でも code が conversation_not_found になり、文面は同じ", async (_name, body) => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(404, body, { "X-Error-Code": "conversation_not_found" })));
-    await expect(sendChatStream("hello", 1)).rejects.toMatchObject({ status: 404, code: "conversation_not_found", message: "会話が見つかりません" });
+    await expect(sendChatStream("hello", 1)).rejects.toMatchObject({
+      status: 404,
+      code: "conversation_not_found",
+      message: "会話が見つかりません",
+    });
   });
   it("新しい API の 503（モデル切り替え中）は code で分かる。古い API は文面で分かる", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(503, { detail: "いまモデルを切り替えています。", code: "model_switching" })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(json(503, { detail: "いまモデルを切り替えています。", code: "model_switching" })),
+    );
     await expect(sendChatStream("hello", 1)).rejects.toMatchObject({ code: "model_switching" });
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(503, { detail: "いまモデルを切り替えています。" })));
     await expect(sendChatStream("hello", 1)).rejects.toMatchObject({ code: "model_switching" });
@@ -57,7 +78,10 @@ describe("SSE を開く前のエラー（/chat）", () => {
 
 describe("ログイン画面のパスワード欄", () => {
   it.each([
-    ["新しい API", { detail: { code: "password_required", message: "パスワードを入力してください。" }, code: "password_required" }],
+    [
+      "新しい API",
+      { detail: { code: "password_required", message: "パスワードを入力してください。" }, code: "password_required" },
+    ],
     ["古い API", { detail: { code: "password_required", message: "パスワードを入力してください。" } }],
   ])("%s の 401 password_required で欄を出す", async (_name, body) => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(401, body)));
@@ -70,8 +94,11 @@ describe("ログイン画面のパスワード欄", () => {
 
 describe("登録画面のパスワード欄", () => {
   it("401 password_required で欄を出し、入れた合言葉を password として送り直す", async () => {
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(json(401, { detail: { code: "password_required", message: "x" }, code: "password_required" }))
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        json(401, { detail: { code: "password_required", message: "x" }, code: "password_required" }),
+      )
       .mockResolvedValueOnce(json(201, { login_id: "admin", display_name: "admin", role: "admin" }));
     vi.stubGlobal("fetch", fetchMock);
     const onRegistered = vi.fn();

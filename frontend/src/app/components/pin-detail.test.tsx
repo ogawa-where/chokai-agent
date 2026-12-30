@@ -12,7 +12,11 @@ vi.mock("../lib/useRouteSearch", () => ({ useRouteSearch: () => undefined, clear
 vi.mock("./PlanMap", () => ({
   default: ({ onSelect, activeNo }: { onSelect: (no: number) => void; activeNo: number | null }) => (
     <div data-testid="map" data-active={activeNo}>
-      {[0, 1, 2, 100].map(no => <button key={no} onClick={() => onSelect(no)}>pin {no}</button>)}
+      {[0, 1, 2, 100].map((no) => (
+        <button key={no} onClick={() => onSelect(no)}>
+          pin {no}
+        </button>
+      ))}
     </div>
   ),
 }));
@@ -22,16 +26,21 @@ beforeEach(() => {
   setCurrentLang("ja");
 });
 
-it.each([ ["PC", PlanPanel], ["スマホ", PlanOverlay] ] as const)("%s: ピンから詳細を開き、閉じても選択とフォーカスをカードに残す", async (_name, Component) => {
+it.each([
+  ["PC", PlanPanel],
+  ["スマホ", PlanOverlay],
+] as const)("%s: ピンから詳細を開き、閉じても選択とフォーカスをカードに残す", async (_name, Component) => {
   const plan = structuredClone(fixture) as unknown as PlanPayload;
-  const activity = plan.slots.find(s => s.kind === "activity")!;
+  const activity = plan.slots.find((s) => s.kind === "activity")!;
   plan.slots = [
     { ...activity, no: 1, title: "ピンの体験" },
     { ...activity, no: 2, kind: "lunch", title: "お昼", lunch: null },
   ];
-  render(<Component controls={{ plan, busy: false, error: null, onAction: vi.fn() }} onClose={vi.fn()} conversationId={5} />);
+  render(
+    <Component controls={{ plan, busy: false, error: null, onAction: vi.fn() }} onClose={vi.fn()} conversationId={5} />,
+  );
   const pin = await screen.findByRole("button", { name: "pin 1" });
-  const card = screen.getAllByTestId("plan-slot-card").find(el => el.dataset.no === "1")!;
+  const card = screen.getAllByTestId("plan-slot-card").find((el) => el.dataset.no === "1")!;
   const scroll = vi.fn();
   card.scrollIntoView = scroll;
   fireEvent.click(pin);
@@ -56,19 +65,39 @@ it.each([ ["PC", PlanPanel], ["スマホ", PlanOverlay] ] as const)("%s: ピン�
   fireEvent.click(screen.getByRole("button", { name: "pin 2" }));
   expect(screen.queryByRole("dialog", { name: "ピンの体験" })).toBeNull();
   expect(screen.getByTestId("map")).toHaveAttribute("data-active", "2");
-  expect(screen.getAllByTestId("plan-slot-card").find(el => el.dataset.no === "2")).toHaveClass("is-active");
+  expect(screen.getAllByTestId("plan-slot-card").find((el) => el.dataset.no === "2")).toHaveClass("is-active");
   for (const no of [0, 100]) {
     fireEvent.click(screen.getByRole("button", { name: `pin ${no}` }));
     expect(screen.queryByRole("dialog", { name: "ピンの体験" })).toBeNull();
   }
 });
 
-it.each([["PC", PlanPanel], ["スマホ", PlanOverlay]] as const)("%s: お昼のピンから詳細を開く", async (_name, Component) => {
+it.each([
+  ["PC", PlanPanel],
+  ["スマホ", PlanOverlay],
+] as const)("%s: お昼のピンから詳細を開く", async (_name, Component) => {
   const plan = structuredClone(fixture) as unknown as PlanPayload;
-  const activity = plan.slots.find(s => s.kind === "activity")!;
-  plan.slots = [{ ...activity, no: 2, kind: "lunch", title: "牧場のお昼", lunch: {
-    spot_id: "LUNCH-0001", name: "牧場のお昼", food: "郷土食", hours: null, checks: [], experience: "牧場を眺める", position: "between", near_label: null, packed: false, options: [],
-  }}];
+  const activity = plan.slots.find((s) => s.kind === "activity")!;
+  plan.slots = [
+    {
+      ...activity,
+      no: 2,
+      kind: "lunch",
+      title: "牧場のお昼",
+      lunch: {
+        spot_id: "LUNCH-0001",
+        name: "牧場のお昼",
+        food: "郷土食",
+        hours: null,
+        checks: [],
+        experience: "牧場を眺める",
+        position: "between",
+        near_label: null,
+        packed: false,
+        options: [],
+      },
+    },
+  ];
   render(<Component controls={{ plan, busy: false, error: null, onAction: vi.fn() }} onClose={vi.fn()} />);
   fireEvent.click(await screen.findByRole("button", { name: "pin 2" }));
   expect(screen.getByRole("dialog", { name: "牧場のお昼" })).toHaveTextContent("郷土食");

@@ -19,12 +19,20 @@ const ANCHOR_DURATION_MS = 380;
 /** アンカー対象の行：質問への自由回答なら最後の質問・回答・応答、そうでなければ最新の発話（無ければ、その後ろの最初の応答かプラン）。 */
 function resolveLatestUser(container: HTMLElement | null, row: HTMLElement | null, freeAnswerAnchor: boolean) {
   const candidates = freeAnswerAnchor
-    ? container?.querySelectorAll<HTMLElement>('[data-testid="chat-question"], [data-testid="inline-answer"], [data-testid="chat-message-assistant"]')
+    ? container?.querySelectorAll<HTMLElement>(
+        '[data-testid="chat-question"], [data-testid="inline-answer"], [data-testid="chat-message-assistant"]',
+      )
     : null;
-  return candidates?.length ? candidates[candidates.length - 1]
-    : row?.querySelector<HTMLElement>('[data-testid="chat-message-user"]')
-      ?? (row && Array.from(container!.querySelectorAll<HTMLElement>('[data-testid="chat-message-assistant"], [data-testid="chat-plan-block"]')).find(el => Boolean(row.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)))
-      ?? null;
+  return candidates?.length
+    ? candidates[candidates.length - 1]
+    : (row?.querySelector<HTMLElement>('[data-testid="chat-message-user"]') ??
+        (row &&
+          Array.from(
+            container!.querySelectorAll<HTMLElement>(
+              '[data-testid="chat-message-assistant"], [data-testid="chat-plan-block"]',
+            ),
+          ).find((el) => Boolean(row.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING))) ??
+        null);
 }
 
 interface AnimationRefs {
@@ -36,7 +44,12 @@ interface AnimationRefs {
  * ブラウザ任せの smooth はストリーミング中のレイアウト変化で途中で止まることがあるため、
  * rAF で自前に動かす（約 380ms・ease-out）。利用者が触れたら止める。終点は毎フレーム測り直す。
  */
-function animateAnchor(container: HTMLElement, target: HTMLElement, { animatingUntilRef, cancelRef }: AnimationRefs, onDone: () => void) {
+function animateAnchor(
+  container: HTMLElement,
+  target: HTMLElement,
+  { animatingUntilRef, cancelRef }: AnimationRefs,
+  onDone: () => void,
+) {
   cancelRef.current?.();
   const start = container.scrollTop;
   const startedAt = performance.now();
@@ -56,10 +69,13 @@ function animateAnchor(container: HTMLElement, target: HTMLElement, { animatingU
   const step = (now: number) => {
     if (cancelled) return;
     // 終点は毎フレーム測り直す（スペーサーや応答の伸びに追随）。
-    const dest = Math.max(0, Math.min(
-      container.scrollHeight - container.clientHeight,
-      container.scrollTop + target.getBoundingClientRect().top - container.getBoundingClientRect().top - TOP_OFFSET,
-    ));
+    const dest = Math.max(
+      0,
+      Math.min(
+        container.scrollHeight - container.clientHeight,
+        container.scrollTop + target.getBoundingClientRect().top - container.getBoundingClientRect().top - TOP_OFFSET,
+      ),
+    );
     const t = Math.min(1, (now - startedAt) / ANCHOR_DURATION_MS);
     const eased = 1 - Math.pow(1 - t, 3);
     container.scrollTop = start + (dest - start) * eased;
@@ -89,15 +105,35 @@ interface Options {
 }
 
 export function useLatestUserAnchor(o: Options) {
-  const { anchor, latestUserRef, bottomRef, messages, pending, streamingText, toolTrace, freeAnswer, composerInset, tailSpacerHeight, viewportEpoch } = o;
-  const { scrollContainerRef, hasSubmittedRef, shouldAnchorUserRef, pinnedRef, spacerAdjustRunsRef, freeAnswerAnchorRef } = anchor;
+  const {
+    anchor,
+    latestUserRef,
+    bottomRef,
+    messages,
+    pending,
+    streamingText,
+    toolTrace,
+    freeAnswer,
+    composerInset,
+    tailSpacerHeight,
+    viewportEpoch,
+  } = o;
+  const {
+    scrollContainerRef,
+    hasSubmittedRef,
+    shouldAnchorUserRef,
+    pinnedRef,
+    spacerAdjustRunsRef,
+    freeAnswerAnchorRef,
+  } = anchor;
   const preservedScrollTopRef = useRef<number | null>(null);
   const animationRefs = { animatingUntilRef: useRef(0), cancelRef: useRef<(() => void) | null>(null) };
   const { animatingUntilRef, cancelRef } = animationRefs;
 
   useEffect(() => () => cancelRef.current?.(), [cancelRef]);
 
-  const resolve = () => resolveLatestUser(scrollContainerRef.current, latestUserRef.current, freeAnswerAnchorRef.current);
+  const resolve = () =>
+    resolveLatestUser(scrollContainerRef.current, latestUserRef.current, freeAnswerAnchorRef.current);
   // 下のアンカー用の effect は messages などが変わったときだけ走らせたい。そこで呼ぶ関数（毎回作り直される）は
   // 依存に入れず、最新のものをこの ref から呼ぶ（入れると描画のたびに効果が走り、スクロールが毎回動く）。
   const pinRef = useRef<() => void>(() => {});
@@ -105,7 +141,14 @@ export function useLatestUserAnchor(o: Options) {
   pinRef.current = () => {
     const container = scrollContainerRef.current;
     const latestUser = resolve();
-    if (!pinnedRef.current || !container || !latestUser || shouldAnchorUserRef.current || Date.now() < animatingUntilRef.current) return;
+    if (
+      !pinnedRef.current ||
+      !container ||
+      !latestUser ||
+      shouldAnchorUserRef.current ||
+      Date.now() < animatingUntilRef.current
+    )
+      return;
     const delta = latestUser.getBoundingClientRect().top - container.getBoundingClientRect().top - TOP_OFFSET;
     if (Math.abs(delta) > 1) container.scrollTop += delta;
   };
@@ -126,16 +169,26 @@ export function useLatestUserAnchor(o: Options) {
 
     if (preservedScrollTopRef.current !== null) {
       // 滑らかに動かしている最中（約 0.8 秒）は位置を戻さない：戻すと動きが途中で止まる。
-      if (!pinnedRef.current && Date.now() >= animatingUntilRef.current && container.scrollTop !== preservedScrollTopRef.current) container.scrollTop = preservedScrollTopRef.current;
+      if (
+        !pinnedRef.current &&
+        Date.now() >= animatingUntilRef.current &&
+        container.scrollTop !== preservedScrollTopRef.current
+      )
+        container.scrollTop = preservedScrollTopRef.current;
       preservedScrollTopRef.current = null;
     }
     // 縮小で scrollTop が最大値に丸められないだけの余地も残す。
-    const nextSpacerHeight = Math.max(calculateChatTailSpacerHeight(
-      container.clientHeight,
-      TOP_OFFSET,
-      Math.max(0, tail.offsetTop - latestUser.offsetTop),
-      composerInset,
-    ), shouldAnchorUserRef.current || container.scrollHeight === 0 ? 0 : tailSpacerHeight + container.scrollTop + container.clientHeight - container.scrollHeight);
+    const nextSpacerHeight = Math.max(
+      calculateChatTailSpacerHeight(
+        container.clientHeight,
+        TOP_OFFSET,
+        Math.max(0, tail.offsetTop - latestUser.offsetTop),
+        composerInset,
+      ),
+      shouldAnchorUserRef.current || container.scrollHeight === 0
+        ? 0
+        : tailSpacerHeight + container.scrollTop + container.clientHeight - container.scrollHeight,
+    );
     if (
       Math.abs(nextSpacerHeight - tailSpacerHeight) > 1 &&
       // 動かしている最中はスペーサーを縮めない（終点が手前に引き戻される）。

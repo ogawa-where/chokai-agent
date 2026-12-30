@@ -45,8 +45,21 @@ export function useChatScroll(options: Options) {
   const viewportEpoch = useViewportEpoch(scrollContainerRef, desktopEmptyLayout);
 
   // アンカーが動かしたあとに最下部ボタンを測る（レイアウト効果は宣言の順に走る）。
-  useLatestUserAnchor({ ...options, latestUserRef, bottomRef, composerInset, tailSpacerHeight, setTailSpacerHeight, viewportEpoch });
-  const showScrollBottom = useScrollBottomVisible(scrollContainerRef, { messages, pending, tailSpacerHeight, relayoutKey: desktopEmptyLayout });
+  useLatestUserAnchor({
+    ...options,
+    latestUserRef,
+    bottomRef,
+    composerInset,
+    tailSpacerHeight,
+    setTailSpacerHeight,
+    viewportEpoch,
+  });
+  const showScrollBottom = useScrollBottomVisible(scrollContainerRef, {
+    messages,
+    pending,
+    tailSpacerHeight,
+    relayoutKey: desktopEmptyLayout,
+  });
 
   // 過去の会話を開いた直後（読み込み・再読み込み）は、最後の発話をヘッダーの下に合わせる。
   // 最下部より下になるときは最下部で止まる。先頭（最初の発話）に着地して最新のプランや答えが画面外になるのを防ぐ。
@@ -58,10 +71,13 @@ export function useChatScroll(options: Options) {
     restoreScrollRef.current = false;
     // アンカーと同じ発話（latestUserRef の行）。後から上の高さが変わっても、利用者が触れるまでその位置に保つ（pin）。
     const users = box.querySelectorAll<HTMLElement>('[data-testid="chat-message-user"]');
-    const latest = latestUserRef.current?.querySelector<HTMLElement>('[data-testid="chat-message-user"]') ?? users[users.length - 1];
+    const latest =
+      latestUserRef.current?.querySelector<HTMLElement>('[data-testid="chat-message-user"]') ?? users[users.length - 1];
     pinnedRef.current = Boolean(latest);
     const max = Math.max(0, box.scrollHeight - box.clientHeight);
-    const dest = latest ? box.scrollTop + latest.getBoundingClientRect().top - box.getBoundingClientRect().top - TOP_OFFSET : max;
+    const dest = latest
+      ? box.scrollTop + latest.getBoundingClientRect().top - box.getBoundingClientRect().top - TOP_OFFSET
+      : max;
     box.scrollTop = Math.max(0, Math.min(max, dest));
   }, [messages, plan, restoreScrollRef, pinnedRef, scrollContainerRef]);
 
@@ -93,12 +109,22 @@ export function useChatScroll(options: Options) {
     // 文のあとに要約カードが出たら、カードの末尾ではなく頭（日付と最初の行）まで送る。
     // 末尾まで送ると返答の文とカードの頭が上へ流れ、行がふわっと出るところが見えない（390×844）。
     const card = revealing ? null : block.querySelector('[data-testid="plan-summary"]');
-    if (card) overflow = Math.min(overflow, Math.max(0, card.getBoundingClientRect().top - box.getBoundingClientRect().top - TOP_OFFSET));
+    if (card)
+      overflow = Math.min(
+        overflow,
+        Math.max(0, card.getBoundingClientRect().top - box.getBoundingClientRect().top - TOP_OFFSET),
+      );
     if (overflow > 0) box.scrollTop += overflow;
   }, [revealing, revealRequest, plan, composerInset, hasSubmittedRef, scrollContainerRef]);
 
   return {
-    showScrollBottom, tailSpacerHeight, setTailSpacerHeight, composerInset,
-    latestUserRef, planBlockRef, bottomRef, composerBarRef,
+    showScrollBottom,
+    tailSpacerHeight,
+    setTailSpacerHeight,
+    composerInset,
+    latestUserRef,
+    planBlockRef,
+    bottomRef,
+    composerBarRef,
   };
 }

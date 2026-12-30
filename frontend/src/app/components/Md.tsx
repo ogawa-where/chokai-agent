@@ -23,15 +23,11 @@ const MARKDOWN_COMPONENTS: Components = {
   strong: ({ children: c }) => <strong className="font-bold">{k(c)}</strong>,
   em: ({ children: c }) => <em className="italic">{k(c)}</em>,
   ul: ({ children: c }) => <ul className="my-1 pl-4 list-disc space-y-0.5">{c}</ul>,
-  ol: ({ children: c }) => (
-    <ol className="my-1 pl-4 list-decimal space-y-0.5">{c}</ol>
-  ),
+  ol: ({ children: c }) => <ol className="my-1 pl-4 list-decimal space-y-0.5">{c}</ol>,
   li: ({ children: c }) => <li>{k(c)}</li>,
   mark: ({ children: c }) => <mark className="answer-mark">{k(c)}</mark>,
   blockquote: ({ children: c }) => (
-    <blockquote className="my-1 pl-3 border-l-2 border-muted-foreground/40 text-muted-foreground">
-      {c}
-    </blockquote>
+    <blockquote className="my-1 pl-3 border-l-2 border-muted-foreground/40 text-muted-foreground">{c}</blockquote>
   ),
 };
 
@@ -41,9 +37,12 @@ export function Md({ children, highlights }: MdProps): ReactNode {
     <ReactMarkdown
       remarkPlugins={[remarkGfm]}
       rehypePlugins={[[rehypeAnswerHighlights, highlights]]}
-      allowElement={(element) => ALLOWED_ELEMENTS.includes(element.tagName)
-        || (element.tagName === "mark" && Array.isArray(element.properties.className)
-          && element.properties.className.includes("answer-mark"))}
+      allowElement={(element) =>
+        ALLOWED_ELEMENTS.includes(element.tagName) ||
+        (element.tagName === "mark" &&
+          Array.isArray(element.properties.className) &&
+          element.properties.className.includes("answer-mark"))
+      }
       unwrapDisallowed
       components={MARKDOWN_COMPONENTS}
     >

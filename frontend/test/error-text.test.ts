@@ -11,13 +11,19 @@ describe("エラーの文は code から辞書で引く", () => {
     setCurrentLang("en");
     const text = detailMessage(404, { detail: "会話が見つかりません", code: "conversation_not_found" });
     expect(text).toBe("The conversation wasn't found.");
-    expect(detailMessage(409, { detail: "管理者が1人もいなくなるため変更できません", code: "last_admin" })).not.toMatch(/[぀-ヿ一-鿿]/);
+    expect(detailMessage(409, { detail: "管理者が1人もいなくなるため変更できません", code: "last_admin" })).not.toMatch(
+      /[぀-ヿ一-鿿]/,
+    );
   });
 
   it("日本語ではサーバの文を優先し、検証エラーは辞書の文にする", () => {
     setCurrentLang("ja");
-    expect(detailMessage(404, { detail: "会話が見つかりません", code: "conversation_not_found" })).toBe("会話が見つかりません");
-    expect(detailMessage(422, { detail: [{ msg: "Field required" }], code: "validation_error" })).toBe("入力の内容を確かめてください");
+    expect(detailMessage(404, { detail: "会話が見つかりません", code: "conversation_not_found" })).toBe(
+      "会話が見つかりません",
+    );
+    expect(detailMessage(422, { detail: [{ msg: "Field required" }], code: "validation_error" })).toBe(
+      "入力の内容を確かめてください",
+    );
   });
 
   it("辞書に無い code・code の無い応答はサーバの detail が最後の手段", () => {

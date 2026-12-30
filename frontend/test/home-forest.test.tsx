@@ -9,7 +9,13 @@ vi.mock("../src/app/components/BeechThinking", () => ({ BeechThinking: () => <di
 beforeEach(() => localStorage.clear());
 
 function view(showRidge = true) {
-  return render(<LangProvider initial="ja"><HomeForest showRidge={showRidge}><h1>見出し</h1></HomeForest></LangProvider>);
+  return render(
+    <LangProvider initial="ja">
+      <HomeForest showRidge={showRidge}>
+        <h1>見出し</h1>
+      </HomeForest>
+    </LangProvider>,
+  );
 }
 
 it("木を押すたびに稜線に木が植わり、端末に残る", () => {
@@ -31,7 +37,13 @@ it("12 本で山が浮かび、30 本で雪が積もる。稜線を出さない�
   expect(document.querySelector(".forest-snow")).toBeNull();
   for (let i = MOUNTAIN_AT; i < SNOW_AT; i++) fireEvent.click(screen.getByTestId("home-tree"));
   expect(document.querySelector(".forest-snow")).not.toBeNull();
-  rerender(<LangProvider initial="ja"><HomeForest showRidge={false}><h1>見出し</h1></HomeForest></LangProvider>);
+  rerender(
+    <LangProvider initial="ja">
+      <HomeForest showRidge={false}>
+        <h1>見出し</h1>
+      </HomeForest>
+    </LangProvider>,
+  );
   expect(screen.queryByTestId("empty-ridge")).toBeNull();
   // 見出しは木と稜線の間に入る
   expect(screen.getByRole("heading")).toBeInTheDocument();
@@ -39,7 +51,9 @@ it("12 本で山が浮かび、30 本で雪が積もる。稜線を出さない�
 
 it("localStorage が使えなくても木は増える", () => {
   const original = Storage.prototype.setItem;
-  Storage.prototype.setItem = () => { throw new Error("blocked"); };
+  Storage.prototype.setItem = () => {
+    throw new Error("blocked");
+  };
   try {
     view();
     fireEvent.click(screen.getByTestId("home-tree"));

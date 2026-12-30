@@ -3,13 +3,20 @@ import { messageIndices } from "../src/app/lib/messageIndices";
 
 it("ユーザー・返信・プランの最後の行を一度の走査で求める", () => {
   const rows = [
-    { role: "user" }, { role: "assistant" }, { role: "user", note: true },
-    { role: "assistant", hasPlan: true }, { role: "user" }, { role: "assistant" },
+    { role: "user" },
+    { role: "assistant" },
+    { role: "user", note: true },
+    { role: "assistant", hasPlan: true },
+    { role: "user" },
+    { role: "assistant" },
   ];
   let visits = 0;
   const messages = {
     *[Symbol.iterator]() {
-      for (const row of rows) { visits++; yield row; }
+      for (const row of rows) {
+        visits++;
+        yield row;
+      }
     },
   };
   expect(messageIndices(messages)).toEqual({ latestUser: 4, latestReply: 5, lastPlanReply: 3 });

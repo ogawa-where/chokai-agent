@@ -12,7 +12,17 @@ import type { ChatIo, ChatSession } from "./useChatSession";
 const POLL_INTERVAL_MS = 3000;
 const POLL_GIVE_UP = 40;
 
-export function useConversationLoader({ session, planner, anchor, io }: { session: ChatSession; planner: UsePlan; anchor: ChatAnchor; io: ChatIo }) {
+export function useConversationLoader({
+  session,
+  planner,
+  anchor,
+  io,
+}: {
+  session: ChatSession;
+  planner: UsePlan;
+  anchor: ChatAnchor;
+  io: ChatIo;
+}) {
   const { messages, conversationId, loadEpoch, selectedIdRef, reconcileRef, mountedRef } = session;
   const { setMessages, setConversationId, setConversationTitle, setLoadState } = session;
 
@@ -25,15 +35,16 @@ export function useConversationLoader({ session, planner, anchor, io }: { sessio
     }
     let cancelled = false;
     let fellBack = false;
-    const restoration = selectedIdRef.current != null
-      ? io.loadConversation(selectedIdRef.current).then(async (detail) => {
-        if (detail || cancelled) return detail;
-        // 古い会話 id が無い（404）ときは最新の会話へ。切り替わったときだけ、そのことを 1 行で知らせる。
-        const latest = await io.loadLatest();
-        fellBack = latest != null;
-        return latest;
-      })
-      : io.loadLatest();
+    const restoration =
+      selectedIdRef.current != null
+        ? io.loadConversation(selectedIdRef.current).then(async (detail) => {
+            if (detail || cancelled) return detail;
+            // 古い会話 id が無い（404）ときは最新の会話へ。切り替わったときだけ、そのことを 1 行で知らせる。
+            const latest = await io.loadLatest();
+            fellBack = latest != null;
+            return latest;
+          })
+        : io.loadLatest();
     restoration.then(
       (detail) => {
         if (cancelled) return;
@@ -75,14 +86,25 @@ export function useConversationLoader({ session, planner, anchor, io }: { sessio
       reading = true;
       polls += 1;
       const latest = pollLatestRef.current;
-      void latest.loadConversation(conversationId).then((detail) => {
-        if (stale || !mountedRef.current || !detail) return;
-        setMessages(restoredMessages(polls >= POLL_GIVE_UP ? { ...detail, generating: false } : detail, { offerResend: true }));
-        if (detail.plan) latest.planner.receive(detail.plan);
-      }).catch((e: unknown) => {
-        if (!stale && e instanceof AuthError) latest.onAuthError?.();
-      }).finally(() => { reading = false; });
+      void latest
+        .loadConversation(conversationId)
+        .then((detail) => {
+          if (stale || !mountedRef.current || !detail) return;
+          setMessages(
+            restoredMessages(polls >= POLL_GIVE_UP ? { ...detail, generating: false } : detail, { offerResend: true }),
+          );
+          if (detail.plan) latest.planner.receive(detail.plan);
+        })
+        .catch((e: unknown) => {
+          if (!stale && e instanceof AuthError) latest.onAuthError?.();
+        })
+        .finally(() => {
+          reading = false;
+        });
     }, POLL_INTERVAL_MS);
-    return () => { stale = true; clearInterval(timer); };
+    return () => {
+      stale = true;
+      clearInterval(timer);
+    };
   }, [working, conversationId, mountedRef, setMessages]);
 }

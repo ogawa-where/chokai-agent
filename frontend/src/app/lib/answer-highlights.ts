@@ -3,7 +3,8 @@ import type { Element, Root, Text } from "hast";
 /** 表示される文字列で照合し、元の HAST の位置へ戻す対応を残す */
 function searchable(value: string, collapse: boolean) {
   let text = "";
-  const starts: number[] = [], ends: number[] = [];
+  const starts: number[] = [],
+    ends: number[] = [];
   for (let i = 0; i < value.length; i++) {
     if (value[i] === "\u200b") continue;
     const char = collapse && /\s/u.test(value[i]!) ? " " : value[i];
@@ -40,9 +41,9 @@ export function rehypeAnswerHighlights(spans: readonly string[] = []) {
       if (!span) continue;
       // 保存した Markdown の断片には、強調の片側だけが含まれることがある
       // 語中の単独の記号（snake_case、2*3）は残す
-      const displayedSpan = span.replace(/\u200b/g, "").replace(
-        /\*\*|__|(?<![\p{L}\p{N}_])[*_]|[*_](?![\p{L}\p{N}_])/gu, "",
-      );
+      const displayedSpan = span
+        .replace(/\u200b/g, "")
+        .replace(/\*\*|__|(?<![\p{L}\p{N}_])[*_]|[*_](?![\p{L}\p{N}_])/gu, "");
       for (const collapse of [false, true]) {
         const source = searchable(plain, collapse);
         const needle = searchable(displayedSpan, collapse).text;
@@ -51,16 +52,26 @@ export function rehypeAnswerHighlights(spans: readonly string[] = []) {
         while (at !== -1) {
           let start = source.starts[at]!;
           let end = source.ends[at + needle.length - 1]!;
-          if (!ranges.some(r => start < r.end && end > r.start)) {
-            const first = nodes.find(n => n.end > start && n.start < end);
+          if (!ranges.some((r) => start < r.end && end > r.start)) {
+            const first = nodes.find((n) => n.end > start && n.start < end);
             if (first) {
-              const boundary = nodes.find(n => n.start >= first.end && n.block !== first.block);
+              const boundary = nodes.find((n) => n.start >= first.end && n.block !== first.block);
               if (boundary) end = Math.min(end, boundary.start);
               // 両端の約物はマークの外に出す。ただしマーク内に開き括弧があるときの閉じ括弧は内に残す
               while (start < end && /[\s\p{P}\u200b]/u.test(plain[start]!)) start++;
               const pairs: Record<string, string> = {
-                "(": ")", "[": "]", "{": "}", "（": "）", "［": "］", "｛": "｝",
-                "「": "」", "『": "』", "【": "】", "〈": "〉", "《": "》", "〔": "〕",
+                "(": ")",
+                "[": "]",
+                "{": "}",
+                "（": "）",
+                "［": "］",
+                "｛": "｝",
+                "「": "」",
+                "『": "』",
+                "【": "】",
+                "〈": "〉",
+                "《": "》",
+                "〔": "〕",
               };
               const stack: string[] = [];
               const balancedClosings = new Set<number>();
@@ -77,7 +88,11 @@ export function rehypeAnswerHighlights(spans: readonly string[] = []) {
               if (end > start) {
                 let at = end;
                 while (plain[at] === "\u200b") at++;
-                if (/[。！？]/u.test(plain[at] ?? "") || (/[.!?]/.test(plain[at] ?? "") && (at + 1 >= plain.length || /\s/u.test(plain[at + 1]!)))) end = at + 1;
+                if (
+                  /[。！？]/u.test(plain[at] ?? "") ||
+                  (/[.!?]/.test(plain[at] ?? "") && (at + 1 >= plain.length || /\s/u.test(plain[at + 1]!)))
+                )
+                  end = at + 1;
               }
               if (end > start) ranges.push({ start, end });
             }
@@ -97,8 +112,12 @@ export function rehypeAnswerHighlights(spans: readonly string[] = []) {
         const to = Math.min(end, range.end) - start;
         if (from >= to) continue;
         if (from > cursor) pieces.push({ type: "text", value: node.value.slice(cursor, from) });
-        pieces.push({ type: "element", tagName: "mark", properties: { className: ["answer-mark"] },
-          children: [{ type: "text", value: node.value.slice(from, to) }] });
+        pieces.push({
+          type: "element",
+          tagName: "mark",
+          properties: { className: ["answer-mark"] },
+          children: [{ type: "text", value: node.value.slice(from, to) }],
+        });
         cursor = to;
       }
       if (!pieces.length) continue;
