@@ -88,6 +88,7 @@ class ProfileState:
         original = self.active
         try:
             await repos.add_event(user_id, None, "model_changed", {"from": original, "to": target, "status": "started"})
+        # 記録の失敗でも取り消しでも「切り替え中」の予約を戻すため、広く捕まえて再送出する
         except BaseException:
             self.switching, self.target = False, None
             raise

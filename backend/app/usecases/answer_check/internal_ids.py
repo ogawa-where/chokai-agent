@@ -73,6 +73,7 @@ def _internal_id_table(data_dir: str) -> dict[str, tuple[str | None, str | None]
             continue
         try:
             walk(json.loads(p.read_text(encoding="utf-8")))
+        # 読めない・壊れた JSON は飛ばして、読めるものだけで表を作る
         except (OSError, ValueError):
             continue
     return table

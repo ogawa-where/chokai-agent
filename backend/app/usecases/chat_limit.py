@@ -131,6 +131,7 @@ class ChatLimiter:
         try:
             await lease.wait()
             return lease
+        # 待ちが取り消されても枠を返すため、取り消し（CancelledError）も捕まえて再送出する
         except BaseException:
             lease.release()
             raise

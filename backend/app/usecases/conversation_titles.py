@@ -92,6 +92,7 @@ def plan_fallback_title(payload: dict, lang: str) -> str:
         try:
             day = date.fromisoformat(payload["date"])
             suffix = f" ({day.month}/{day.day})" if lang == "en" else f"（{day.month}/{day.day}）"
+        # 日付が読めなければ、日付の添えなしで題を付ける
         except (ValueError, TypeError):
             pass
 

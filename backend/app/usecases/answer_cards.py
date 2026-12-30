@@ -93,6 +93,7 @@ def _season(act, lang: str, during: tuple[Date, Date] | None = None) -> str | No
         sm, sd, em, ed = int(s[:2]), int(s[3:]), int(e[:2]), int(e[3:])
         try:
             length = (Date(2001, em, ed) - Date(2001, sm, sd)).days % 365 + 1
+        # 存在しない日付の期間は数えずに飛ばす
         except ValueError:
             continue
         if length >= 350:
@@ -211,6 +212,7 @@ def _plan_day(turn, shown) -> Date | None:
     if raw:
         try:
             return Date.fromisoformat(str(raw))
+        # 日付として読めなければ、会話で決めた日へ進む
         except ValueError:
             pass
     state = getattr(turn, "plan_state", None)

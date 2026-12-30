@@ -274,6 +274,7 @@ def _line_index(
     for path in files:
         try:
             lines = Path(path).read_text(encoding="utf-8").splitlines()
+        # 読めない資料は飛ばして、読めるものだけで索引を作る
         except OSError:
             continue
         heads = ["", "", ""]  # #・##・### の見出し
