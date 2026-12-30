@@ -62,8 +62,13 @@ class EndpointPool:
                 return
             try:
                 await _get_models(url, PROBE_TIMEOUT_S, {'Authorization': f'Bearer {settings.vllm_api_key}'})
+                if self.healthy.get(url) is False:
+                    logger.info('vLLM 疎通が復旧: %s', url)
                 self.healthy[url] = True
-            except Exception:  # noqa: BLE001 - ヘルスチェックの失敗は非健全として記録する
+            except Exception as exc:  # noqa: BLE001 - ヘルスチェックの失敗は非健全として記録する
+                # 健全から不健全に変わったときだけ WARNING にし、継続中は DEBUG にする
+                level = logging.DEBUG if self.healthy.get(url) is False else logging.WARNING
+                logger.log(level, 'vLLM 疎通失敗: %s (%s)', url, type(exc).__name__)
                 self.healthy[url] = False
         await asyncio.gather(*(check(u) for u in urls))
 
