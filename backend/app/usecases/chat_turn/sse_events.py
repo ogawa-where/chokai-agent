@@ -47,9 +47,6 @@ NO_GROUNDED_ANSWER_EN = t("answer.no_grounded", "en")
 POST_PLAN_SEARCH_MAX = 2
 
 
-FACT_NOT_GROUNDED = t("answer.fact_not_grounded")
-
-
 PLAN_TOOL_NAMES = frozenset({"plan_day", "edit_plan"})
 
 

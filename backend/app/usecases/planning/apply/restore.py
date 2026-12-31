@@ -9,7 +9,6 @@ from app.usecases.i18n import t
 from app.usecases.planning.apply.preferences import HISTORY_MAX, ActionError, ActionResult
 
 REASON_KEYS = ("not_interested", "too_hard", "visited", "none", "booking")
-REASON_LABELS = {k: t(f"dismiss.{k}") for k in REASON_KEYS}
 
 
 def apply_restore(

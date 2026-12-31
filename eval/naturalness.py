@@ -32,7 +32,6 @@ DEFAULT_SOURCES = [
         "answer_check/english_places.py",
         "answer_check/facts.py",
         "answer_check/internal_ids.py",
-        "answer_check/plan_check.py",
         "answer_check/repair.py",
         "answer_check/scope.py",
         "answer_check/turn_check.py",

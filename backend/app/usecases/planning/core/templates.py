@@ -80,7 +80,3 @@ T: dict[str, Rule] = {
         _r("DAY-CHECK-FORECAST", 4, "check"),
     )
 }
-
-# 注記（日本語。英語は render が t(key, lang) で選ぶ）
-NOTE_WINTER_ROAD = t("note.winter_road")
-TOZAN_NOTE = t("note.tozan")

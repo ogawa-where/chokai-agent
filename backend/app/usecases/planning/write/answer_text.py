@@ -29,15 +29,6 @@ from app.usecases.planning.write.condition_text import kept_condition_reason
 SLOT_JA = {"morning": "午前", "lunch": "昼", "afternoon": "午後"}  # LLM 向けの要約（日本語のまま）
 
 
-NEED_DATE_TEXT = tr("answer.need_date")
-
-
-DAY_OVER_TEXT = tr("answer.day_over_today")
-
-
-DAY_OVER_LATE_TEXT = tr("answer.day_over_late")
-
-
 def _join_sentences(parts: list[str], lang: str = "ja") -> str:
     """文をつなぐ（日本語は詰めて、英語は空白で）。"""
     return ("" if lang != "en" else " ").join(parts)
@@ -63,12 +54,6 @@ def day_over_text(p: PlanPayload, lang: str = "ja") -> str:
     if p.change_note and p.plan_state.history and p.plan_state.history[-1].kind == "stay":
         return p.change_note + (" " if lang == "en" else "") + text
     return text
-
-
-PLAN_CLOSING = tr("answer.plan_closing")
-
-
-EMPTY_CLOSING = tr("answer.empty_closing")
 
 
 MAX_EXCLUDED_MENTIONS = 2  # 理由の文の数（同じ理由の体験はまとめる）
@@ -188,9 +173,6 @@ def _confirmed_conditions(p: PlanPayload, lang: str = "ja") -> str:
         if not a.inferred and a.key not in ("visit_date", "weather", "interest")
     ]
     return tr("answer.cond_sep", lang).join(items)
-
-
-NEW_CONVERSATION_TEXT = tr("answer.new_conversation")
 
 
 def new_conversation_text(p: PlanPayload, lang: str = "ja") -> str:

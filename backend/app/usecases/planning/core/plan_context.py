@@ -30,7 +30,6 @@ def duration_data(data: PlanningData, state: PlanState) -> PlanningData:
 
 
 SLOT_NAMES = ("morning", "lunch", "afternoon")
-SLOT_LABELS = {k: t(f"slot.{k}") for k in SLOT_NAMES}  # 日本語（英語は t(f"slot.{k}", lang)）
 DAY_START = 9 * 60
 EARLIEST_START = 6 * 60
 LUNCH_START = 12 * 60
@@ -43,7 +42,6 @@ DAY_OVER_MARGIN_MIN = 60  # 出発から終わりまでがこれより短いと�
 # 体力の段階 → (fitness の上限, difficulty の上限)。L5 はどの段階でも出さない
 EFFORT_CAPS = {"easy": (2, 1), "normal": (3, 2), "hard": (5, 4)}
 EFFORT_LABELS = {k: t(f"effort.{k}") for k in EFFORT_CAPS}  # らく・ふつう・しっかり
-EFFORT_DESC = {k: t(f"effort_desc.{k}") for k in EFFORT_CAPS}
 # 所要が無い体験の、所要の帯ごとの既定の分。D4 は 1 日を占有するので 6 時間とする
 BAND_DEFAULT_MINUTES = {1: 60, 2: 180, 3: 360, 4: 360}
 

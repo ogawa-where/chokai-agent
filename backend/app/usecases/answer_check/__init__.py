@@ -1,22 +1,22 @@
-"""LLM の文章の照合。
+"""通常のターンの答えの照合。
 
-前半はプランを返したターン、後半（check_turn_answer）は通常のターン（流し終えてから見て、
-違反があれば SSE `answer_replace` で差し替える）。
+流し終えた本文を文ごとに見て（check_turn_answer）、違反があれば直して SSE `answer_replace` で差し替える。
+プランを返したターンは、説明文をコードが書く（planning/write/answer_text.py）ので、LLM の文章の照合は無い。
 
-LLM の説明文はためてから照合し、通ったら流す。違反があればコードの定型文に差し替える。
-  - 体験名: 76件の名前・別称のうち、プラン（枠・入れなかった体験）にも発話にも無いもの
-  - 数字: 「◯時」「◯分」「◯円」「◯m」「◯km」「◯日」「◯℃」「◯%」がプランの JSON・ツール結果・発話に無い
-  - 曜日: 日付に添えた曜日が暦と合わない／プランの日と違う曜日（発話・プランに無いもの）
-  - URL: check_links.json・体験の出典・プランのリンクに無い
-  - 電話番号・「◯名／◯人」・施設名（aliases.json と場所名）がプラン・ツール結果・発話に無い
-  - 禁止表現: 「安全です」「大丈夫です」など（prompts/system.py の絶対規則6）
-  - ツール名・バッククォート・後の動作の約束（「呼び直します」）・車椅子／ペットで行けるという断定
-  - 出典（通常のターン）: このターンのツール結果に返っていない編、返った編に無い見出し（fix_citations）
-表現の規則違反はプロンプトでは頭打ちなので、出力後の機械チェックで確実にする。
+違反の種類（TurnViolation.kind）:
+  - assertion: 「安全です」「行けます」などの言い切り・断定（日本語・英語）
+  - out_of_scope: ナレッジ対象外の場所・山・温泉などについての推測と、そのとき出てくる根拠の無い市町村・県の名前
+  - phone・count・name: 電話番号・「◯名／◯人」・施設名が、ツール結果・発話に無い
+  - period: 「10月末」「11月上旬」「7月〜9月」のような時期が、根拠に無い
+  - relation: 根拠に無い位置の関係（「管理棟付近の」）
+  - region: 問いの場所と別の県（秋田・山形）の連絡先・組織
+  - volcano: 山麓のプログラムの中止を、規則より低い噴火警戒レベルで述べた
+  - citation: このターンのツール結果に返っていない編、返った編に無い見出し
+連絡先の持ち主の取り違え（phone_owner）・市町村名と部署名の字の誤り（name_form）・内部 ID・作られた英語の地名は、
+照合のあとで決定的に直す。料金・時間・距離などの数字そのものは照合しない。
 
 モジュールの分担:
-  plan_check          プランを返したターンの照合と定型文
-  turn_check・turn_types・repair   通常のターンの照合の入口・型・コードでの書き直し
+  turn_check・turn_types・repair   照合の入口・型・コードでの書き直し
   facts・scope・citations・absence   事実・範囲外・出典・「無い」の言い切りの照合
   assertions・english_places・internal_ids   断定のぼかし・作られた英語の地名・内部 ID の置き換え
   common              共有の正規表現と文の分割
@@ -45,7 +45,6 @@ from app.usecases.answer_check.facts import (
     relation_violations,
 )
 from app.usecases.answer_check.internal_ids import internal_id_table, replace_internal_ids
-from app.usecases.answer_check.plan_check import check_answer, fallback_text
 from app.usecases.answer_check.repair import (
     describe_violations,
     drop_ungrounded_sentences,
@@ -76,7 +75,6 @@ __all__ = (
     "absence_indices",
     "absence_sentences",
     "append_paragraph",
-    "check_answer",
     "check_turn_answer",
     "citation_violations",
     "dedupe_sentences",
@@ -86,7 +84,6 @@ __all__ = (
     "drop_ungrounded_sentences",
     "english_place_vocabulary",
     "fact_name_groups",
-    "fallback_text",
     "fix_citations",
     "fix_english_place_names",
     "grounding_violations",

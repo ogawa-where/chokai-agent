@@ -1,7 +1,7 @@
 """候補の判定（ゲート）。段の順に評価し、上の段で除外したら下の段は評価しない
 
 規則は2種類ある。
-  判定する規則（evaluator あり）: 条件をコードで評価し、除外・注意を出す。全体に当てるもの（GLOBAL_RULES）と、体験の gating_rule_ids に載っているものだけに当てるものがある
+  判定する規則（evaluator あり）: 条件をコードで評価し、除外・注意を出す。全体に当てるものと、体験の gating_rule_ids に載っているものだけに当てるものがある
   添える規則（evaluator なし）: gating_rule_ids に載っていて月の条件が合えば、定型文を必ず添える
 
 時刻つきの規則（営業時間・日没・14時入山・午後の暑さ）は、割り当てる枠の開始・終了で評価する。置ける枠が 1 つも無ければ、その理由で除外する。
@@ -28,36 +28,6 @@ from app.usecases.planning.core.plan_context import (
 )
 from app.usecases.planning.core.templates import T
 
-# 体験の gating_rule_ids に無くても全体に当てる判定（対象が条件で決まるもの）
-GLOBAL_RULES = (
-    "GATE-VOL-2",
-    "GATE-VOL-3",
-    "GATE-VOL-4",
-    "GATE-WX-1",
-    "GATE-WX-2",
-    "GATE-WX-3",
-    "GATE-WX-4",
-    "GATE-WX-7",
-    "GATE-BEAR-1",
-    "GATE-BEAR-3",
-    "GATE-ROAD-1",
-    "GATE-FAC-1",
-    "GATE-DAY-1",
-    "GATE-DAY-2",
-    "GATE-LEAD-1",
-    "GATE-LEAD-2",
-    "GATE-CAP-1",
-    "GATE-SOLO-4",
-    "GATE-SOLO-2",
-    "GATE-SOLO-3",
-    "GATE-AGE-1",
-    "GATE-AGE-3",
-    "GATE-AGE-7",
-    "GATE-MOBILITY-1",
-    "GATE-MOBILITY-2",
-    "GATE-MOBILITY-3",
-    "GATE-MOBILITY-4",
-)
 # 添える規則のうち、参加者の条件で文が意味を持つもの（applies_when）。条件に合わなければ添えない
 PARTICIPANT_CONDITIONS = {
     "GATE-SOLO-1": lambda c: c.party == 1,
@@ -234,14 +204,8 @@ def season_out_msg(act: Activity, d: Date) -> tuple | None:
     return "what.only_days", days
 
 
-def closed_text(act: Activity, d: Date) -> str | None:
-    """休業日の理由の文（「月曜は休みです」など）。読めなければ None（定型文を使う）"""
-    msg = closed_msg(act, d)
-    return arg_text(msg) if msg else None
-
-
 def closed_msg(act: Activity, d: Date) -> tuple | None:
-    """closed_text の本体（("msgs", (文, ...), 区切り) の組。i18n.arg_text が文にする）"""
+    """休業日の理由の文の元（("msgs", (文, ...), 区切り) の組。i18n.arg_text が文にする）"""
     msgs = []
     for row in hours_rows(act, d):
         rule = row.get("closed_rule")
@@ -381,14 +345,6 @@ def rain_ok(act: Activity) -> bool:
         and act.band <= 2
         and act.raw.get("subcategory") not in BICYCLE_SUBCATEGORIES
     )
-
-
-def lunch_ok(act: Activity) -> bool:
-    """昼の枠に入れるもの: D1 の温泉・屋内
-
-    関心タグ food は農・牧場の屋外体験（乗馬など）も含むので、食は屋内・半屋内のものだけにする。
-    """
-    return act.band == 1 and (act.primary_tag == "onsen" or act.indoor_outdoor in ("indoor", "mixed"))
 
 
 # 予約の締切（LEAD-1）と受付開始（LEAD-2）
