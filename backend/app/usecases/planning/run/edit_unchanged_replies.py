@@ -30,6 +30,7 @@ from app.usecases.planning.run.edit_check import edit_satisfied, prepare
 from app.usecases.planning.run.edit_state import record_simple_edit
 from app.usecases.planning.run.edit_texts import TAG_NAMES, failure_text
 from app.usecases.planning.run.plan_edit import run_plan_edit
+from app.usecases.planning.run.shown_plan_replies import lunch_options
 
 MAX_OPTIONS = 4
 MAX_ASK_OPTIONS = 3  # 「どれを替えますか？」の替え先のボタンの数
@@ -269,8 +270,6 @@ def lunch_place_reply(turn: PlanTurn, data, settings=None) -> PlanPayload | None
     if (
         not ids and lunch and other_lunch_place(text)
     ):  # 「お昼を別の店にして」：今のお昼を除いた、行程に入る候補を並べる
-        from app.usecases.planning.run.shown_plan_replies import lunch_options
-
         return lunch_options(
             turn, shown, data, activities(shown), text, lang, lang == "en", settings, other_than=lunch.spot_id
         )

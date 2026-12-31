@@ -32,10 +32,12 @@ from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.origin import device_origin, remember_origin
 from app.usecases.planning.core.out_of_area import outside_origin, rejected_plan
 from app.usecases.planning.core.peak import append_answer
+from app.usecases.planning.core.plan_view import activities
 from app.usecases.planning.core.progress import capture_actions, recorded_keys, stage
 from app.usecases.planning.core.turn_args import EditSpec, PlanTurn
 from app.usecases.planning.read.date_proposals import carry_period
 from app.usecases.planning.read.edit_request import PlanEditOp, PlanEditResult
+from app.usecases.planning.run.edit_unchanged_replies import keep_shown_and_ask
 from app.usecases.planning.run.engine import (
     build_plan,
     day_is_over,
@@ -44,7 +46,7 @@ from app.usecases.planning.run.engine import (
     rebuild_for_direction,
 )
 from app.usecases.planning.run.pending_answers import pending_intake_action
-from app.usecases.planning.run.plan_edit import run_edit, run_plan_edit
+from app.usecases.planning.run.plan_edit import guard_rebuild, run_edit, run_plan_edit
 from app.usecases.planning.write.answer_text import pending_question_text
 from app.usecases.planning.write.condition_text import SHEET_KEYS, condition_reply_text, condition_request_text
 from app.usecases.planning.write.experience import more_payload
@@ -534,9 +536,6 @@ async def _keep_shown_plan(
     """表示中のプランがあるのに、操作の結果が空（組めない・時間切れ・日付の聞き返し）になったときは、プランを残して理由と問いを返す。
     チャットの条件変更（plan_build_stages）と同じ決まり：日付・人数・同行者・除いた地域を変えた組めない結果だけは、そのまま置き換える。
     返す payload の plan_state は表示中のプランのもの（変えられなかった条件は残さない）。保つ必要が無ければ None。"""
-    from app.usecases.planning.core.plan_view import activities
-    from app.usecases.planning.run.edit_unchanged_replies import keep_shown_and_ask
-    from app.usecases.planning.run.plan_edit import guard_rebuild
 
     if (
         action is None

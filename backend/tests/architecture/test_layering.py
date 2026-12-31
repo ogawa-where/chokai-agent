@@ -167,21 +167,108 @@ def test_planning_has_no_import_cycles():
             visit(module, [])
 
 
+def _usecase_imports(path: Path) -> list[str]:
+    """関数の中の import も含めて、import している名前（`from m import x` は m と m.x の両方）。"""
+    names: list[str] = []
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            names += [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            names += [node.module] + [f"{node.module}.{a.name}" for a in node.names]
+    return names
+
+
+USECASES = APP / "usecases"
+USECASES_PKG = "app.usecases"
+# 直下のモジュール（i18n.py など）はパッケージではないので、サブパッケージの一覧から外す
+USECASE_PACKAGES = tuple(sorted(p.name for p in USECASES.iterdir() if p.is_dir() and (p / "__init__.py").exists()))
+
+
+def _package_of(module: str) -> str | None:
+    """`app.usecases.X...` の X（サブパッケージ名）。直下のモジュールや usecases の外は None。"""
+    parts = module.split(".")
+    if parts[:2] != ["app", "usecases"] or len(parts) < 3 or parts[2] not in USECASE_PACKAGES:
+        return None
+    return parts[2]
+
+
+def _package_edges() -> dict[str, dict[str, list[str]]]:
+    """サブパッケージ -> import 先のサブパッケージ -> import している場所（関数の中の import を含む）。"""
+    edges: dict[str, dict[str, list[str]]] = {p: {} for p in USECASE_PACKAGES}
+    for pkg in USECASE_PACKAGES:
+        for path in (USECASES / pkg).rglob("*.py"):
+            for mod in _usecase_imports(path):
+                dep = _package_of(mod)
+                if dep and dep != pkg:
+                    edges[pkg].setdefault(dep, []).append(f"{path.relative_to(APP)}: {mod}")
+    return edges
+
+
+# usecases/__init__.py の「パッケージの依存の向き」のうち、import してはいけない先。
+# 向きが変わったら、この表と usecases/__init__.py の案内を一緒に直す。
+FORBIDDEN_PACKAGE_DEPS: dict[str, tuple[str, ...]] = {
+    "accounts": tuple(p for p in USECASE_PACKAGES if p != "accounts"),
+    "backends": tuple(p for p in USECASE_PACKAGES if p != "backends"),
+    "dialogue": ("accounts", "answers", "chat_turn", "geo", "records"),
+    "answers": ("accounts", "backends", "chat_turn", "geo", "records"),
+    "geo": ("accounts", "answers", "backends", "chat_turn", "dialogue"),
+    "records": ("accounts", "geo"),
+    # planning は呼ばれる側。会話の記録・ターンの制御・認証・接続は知らない
+    "planning": ("accounts", "backends", "chat_turn", "records"),
+    "answer_check": ("accounts", "backends", "chat_turn", "geo", "records"),
+}
+
+
+def test_package_rules_name_existing_packages():
+    """規則に書いた名前が実在する（パッケージを移したのに規則を直し忘れると、効かない規則が通り続ける）。"""
+    named = set(FORBIDDEN_PACKAGE_DEPS)
+    for deps in FORBIDDEN_PACKAGE_DEPS.values():
+        named.update(deps)
+    assert named <= set(USECASE_PACKAGES), sorted(named - set(USECASE_PACKAGES))
+
+
+def test_layer_rules_name_existing_modules():
+    """`app.…` で書いた禁止先が、実在するパッケージ・モジュールを指している。"""
+    rules = (
+        FORBIDDEN_IN_LOWER,
+        FORBIDDEN_IN_USECASES,
+        FORBIDDEN_IN_ROUTERS,
+        FORBIDDEN_IN_CORE,
+        tuple(f"app.{layer}" for layer in LOWER_LAYERS),
+    )
+    for rule in rules:
+        for name in rule:
+            if name.startswith("app."):
+                target = APP.joinpath(*name.split(".")[1:])
+                assert target.is_dir() or target.with_suffix(".py").exists(), f"{name} が存在しない"
+
+
+def test_usecase_packages_follow_the_documented_direction():
+    edges = _package_edges()
+    for pkg, forbidden in FORBIDDEN_PACKAGE_DEPS.items():
+        for dep in forbidden:
+            assert dep not in edges[pkg], f"{pkg} -> {dep}: {edges[pkg][dep][:3]}"
+
+
+def test_accounts_and_backends_use_no_other_usecases_modules():
+    """accounts は i18n だけ、backends は何も、usecases の他のモジュールを import しない。"""
+    allowed = {"accounts": {"app.usecases.i18n"}, "backends": set()}
+    for pkg, ok in allowed.items():
+        for path in (USECASES / pkg).rglob("*.py"):
+            for mod in _usecase_imports(path):
+                if mod.startswith(USECASES_PKG + ".") and _package_of(mod) != pkg:
+                    assert mod in ok or any(mod.startswith(o + ".") for o in ok), f"{pkg}/{path.name}: {mod}"
+
+
 def test_planning_does_not_know_its_callers():
-    """planning は呼ばれる側。chat_turn・plan_action・conversations・turn_prep・snapshot_store・routers を import しない。"""
-    callers = tuple(
-        f"app.usecases.{n}" for n in ("chat_turn", "plan_action", "conversations", "turn_prep", "snapshot_store")
-    ) + ("app.routers",)
-    for path in (APP / "usecases" / "planning").rglob("*.py"):
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if isinstance(node, ast.Import):
-                names = [a.name for a in node.names]
-            elif isinstance(node, ast.ImportFrom) and node.module:
-                names = [node.module] + [f"{node.module}.{a.name}" for a in node.names]
-            else:
-                continue
-            for mod in names:
-                assert not any(mod == c or mod.startswith(c + ".") for c in callers), f"{path.name}: {mod}"
+    """planning は呼ばれる側。会話の記録（records）・ターンの制御（chat_turn）・routers などを import しない。"""
+    callers = tuple(f"{USECASES_PKG}.{n}" for n in FORBIDDEN_PACKAGE_DEPS["planning"]) + ("app.routers",)
+    seen = 0
+    for path in (USECASES / "planning").rglob("*.py"):
+        seen += 1
+        for mod in _usecase_imports(path):
+            assert not any(mod == c or mod.startswith(c + ".") for c in callers), f"{path.name}: {mod}"
+    assert seen > 0
 
 
 def test_preferences_are_written_only_through_save_preferences():

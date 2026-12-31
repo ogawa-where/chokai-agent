@@ -16,6 +16,8 @@ from app.usecases.backends import llm_pool
 from app.usecases.backends.chat_limit import llm_slot
 from app.usecases.dialogue.first_question_only import keep_first_question
 from app.usecases.i18n import t
+from app.usecases.planning.core.plan_context import area_name
+from app.usecases.planning.write import situational
 
 _JA = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]")
 _FORBIDDEN = re.compile(r"推定|推測|おそらく|多分|たぶん|と思われ|probably|I guess|I assume|presumably", re.I)
@@ -105,8 +107,6 @@ def _names(data):
                     values = value.values() if isinstance(value, dict) else [value]
                     result.extend(v for v in values if isinstance(v, str) and len(v) >= 3)
     if hasattr(data, "areas"):
-        from app.usecases.planning.core.plan_context import area_name
-
         for area in data.areas:
             for lang in ("ja", "en"):
                 name = area_name(data, area, lang)
@@ -224,7 +224,6 @@ async def finalize_question(payload: PlanPayload, *, settings, lang, replan, llm
     ):
         return payload, None
     from app.catalog.activity_store import get_planning_data
-    from app.usecases.planning.write import situational
 
     candidates = payload.question_candidates
     current = next(c for c in candidates if c.id == payload.question.candidate_id)

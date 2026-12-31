@@ -8,7 +8,17 @@ from __future__ import annotations
 import logging
 import re
 from datetime import date as Date
-from datetime import timedelta
+from datetime import datetime, timedelta
+
+from app.usecases.planning.core.dates import JST, question_period
+from app.usecases.planning.core.gates import season_check
+from app.usecases.planning.core.plan_context import tag_label
+from app.usecases.planning.core.scoring import SEASON_RANGES, days_to_range
+from app.usecases.planning.core.turn_args import EditSpec
+from app.usecases.planning.read.date_proposals import resolve_date
+from app.usecases.planning.read.edit_parse import mentioned_activities
+from app.usecases.planning.write.render import MAPS_URL, source_links
+from app.usecases.planning.write.render_reason import duration_label
 
 logger = logging.getLogger(__name__)
 
@@ -116,10 +126,6 @@ def _line(act, data, lang: str) -> str | None:
 
 
 def activity_card(act, data, lang: str, during: tuple[Date, Date] | None = None) -> dict:
-    from app.usecases.planning.core.plan_context import tag_label
-    from app.usecases.planning.core.turn_args import EditSpec
-    from app.usecases.planning.write.render import MAPS_URL, source_links
-    from app.usecases.planning.write.render_reason import duration_label
 
     site = data.sites.get(act.first_site) if act.site_ids else None
     area = None
@@ -147,7 +153,6 @@ def _in_season(act, day: Date, last: Date | None = None, *, known: bool = False)
     プランの候補側の判定（season_check）と期限（valid_until）をそのまま使う。known=True は、期間が資料で
     確かめられた体験だけ（期間が読めない "unknown" は、カードでは外さないが、見どころの一覧には入れない）。
     """
-    from app.usecases.planning.core.gates import season_check
 
     days = [day + timedelta(n) for n in range(((last or day) - day).days + 1)]
     return any(
@@ -160,7 +165,6 @@ def _in_season(act, day: Date, last: Date | None = None, *, known: bool = False)
 def _may_run(act, d: Date) -> bool:
     """期間外と分かっていない日か。日付つきの窓（8月29日だけの催し）が別の年を指す日は「不明」になるが、
     その催しの月日と離れた日（冬の質問に夏の催し）は期間外として扱う。"""
-    from app.usecases.planning.core.gates import season_check
 
     status = season_check(act, d)[0]
     if status != "unknown":
@@ -181,7 +185,6 @@ def activity_cards(
 
     plan_day（プランの訪問日）があり、その日に入れられない体験は、カードは出すが「プランに入れる」を付けない。
     """
-    from app.usecases.planning.read.edit_parse import mentioned_activities
 
     placed = {s.activity_id for s in (shown.slots if shown is not None else []) if s.activity_id}
     out, sites = [], set()
@@ -221,14 +224,10 @@ def _plan_day(turn, shown) -> Date | None:
 
 def _card_days(turn, shown) -> tuple[Date, Date]:
     """カードの季節判定の日（最初・最後）：発話の日付・月、表示中のプランの訪問日、会話の訪問日、無ければ今日。"""
-    from datetime import datetime
-
-    from app.usecases.planning.core.dates import JST, question_period
 
     today = (getattr(turn, "now", None) or datetime.now(JST)).astimezone(JST).date()
     text = getattr(turn, "user_text", "") or ""
     # 発話の日付・月が先（「来年の8月3日に行く予定です。象潟海水浴場は？」「10月の見どころは？」は、プランの日が冬でもその日・月で見る）
-    from app.usecases.planning.read.date_proposals import resolve_date
 
     day = resolve_date(None, text, today)
     if day is not None:
@@ -250,7 +249,6 @@ _ASKS_ABOUT_THE_PLAN = re.compile(
 
 
 def _asks_about_the_plan(text: str, shown, data) -> bool:
-    from app.usecases.planning.read.edit_parse import mentioned_activities
 
     return (
         shown is not None
@@ -297,9 +295,6 @@ def season_hint(text: str, today: Date, data, lang: str) -> dict | None:
 
     季節の判定は計画と同じ（season_check・valid_until）。見ごろのタグがある体験、期間の限られた体験を先に並べる。
     """
-    from app.usecases.planning.core.dates import question_period
-    from app.usecases.planning.core.scoring import SEASON_RANGES, days_to_range
-    from app.usecases.planning.read.edit_parse import mentioned_activities
 
     period = question_period(text, today)
     if period is None or not _ASKS_WHAT_TO_DO.search(text) or mentioned_activities(text, data):

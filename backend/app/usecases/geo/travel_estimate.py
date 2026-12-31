@@ -2,6 +2,7 @@
 
 import re
 
+from app.usecases.planning.core.origin import resolve_place
 from app.usecases.planning.core.travel import round5
 
 
@@ -30,7 +31,6 @@ def travel_estimate_answer(text: str, lang: str = "ja") -> str | None:
 
 def known_route_answer(text, data):
     """前計算済みの道路経路がある2地点に限り回答する。直線からは補わない。"""
-    from app.usecases.planning.core.origin import resolve_place
 
     match = re.fullmatch(
         r"\s*(.+?)から(.+?)まで(?:は)?車(?:で|だと)(?:約)?(?:何分|どのくらい|どれくらい)(?:くらい|ぐらい)?[？?。\s]*",
@@ -52,7 +52,6 @@ async def live_route_answer(text, data, settings):
     if not settings.osrm_enabled:
         return None
     from app.clients.osrm_client import route
-    from app.usecases.planning.core.origin import resolve_place
 
     match = re.fullmatch(
         r"\s*(.+?)から(.+?)まで(?:は)?車(?:で|だと)(?:約)?(?:何分|どのくらい|どれくらい)(?:くらい|ぐらい)?[？?。\s]*",

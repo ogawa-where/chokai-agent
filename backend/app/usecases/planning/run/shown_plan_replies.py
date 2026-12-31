@@ -392,7 +392,6 @@ def sunset_reply(turn, settings=None):
             keep=list(activities(verified)),
             counts=trial.day.counts,
         )
-        from copy import deepcopy
 
         check_turn = deepcopy(turn)
         check_turn.user_text = ""

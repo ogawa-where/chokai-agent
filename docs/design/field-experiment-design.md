@@ -148,7 +148,7 @@ ORM は SQLAlchemy、移行は Alembic です（`docs/migrations.md`）。列の
 ### 4.4 動かし方
 
 - `compose.yaml` に `postgres`（公式イメージ 16、データは名前付きボリューム）を置きます。backend は起動時（lifespan）に `alembic upgrade head` で移行します
-- テスト：crud は「リポジトリ」の口（`UserRepo`・`ConversationRepo`・`PlanRepo`）で切り、通常のテストは DB 無しのまま（in-memory の実装を差す）です。保存の統合テストだけ Docker の postgres を使い、`pytest -m db` で分けます（無ければ skip）
+- テスト：crud は 1 つの `Repos` の口（`backend/app/crud/repos.py`）で切り、通常のテストは DB 無しのまま（in-memory の `MemoryRepos` を差し、本番は `PgRepos`）です。保存の統合テストだけ Docker の postgres を使い、`pytest -m db` で分けます（無ければ skip）
 - 操作ログは `events` 表に置きます。実験の同意のもとで参加者に紐づけて残します
 
 ---

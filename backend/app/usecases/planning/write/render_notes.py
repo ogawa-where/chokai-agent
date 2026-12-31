@@ -26,6 +26,7 @@ from app.usecases.planning.core.plan_context import (
     tag_label,
 )
 from app.usecases.planning.core.scoring import interest_fit, season_fit
+from app.usecases.planning.read.preference_mentions import INTEREST_WORDS, en_word, mask_place_names
 from app.usecases.planning.write.render_notices import rule_text, unavailable_reason, what_text, why_text
 
 
@@ -101,7 +102,6 @@ def build_excluded(res: AssembleResult, ctx: PlanContext, placed: set[str], lang
 
 def _said_word(tag: str, evidence: str, lang: str) -> str:
     """利用者が言った関心の語（「滝を見に行きたい」なら「滝」）。タグ名より本人の言葉で言うために使う。"""
-    from app.usecases.planning.read.preference_mentions import INTEREST_WORDS, en_word, mask_place_names
 
     ja, en = INTEREST_WORDS[cast(Any, tag)]
     evidence = mask_place_names(evidence)  # 「鳥海の滝」の「海」を拾わない

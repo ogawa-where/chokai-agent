@@ -155,7 +155,7 @@ async def _fetch_leg(
             logger.info("route leg %s->%s stop far from the road (%.0f m, %.0f m)", a_no, b_no, d_from, d_to)
             return None, "stop_far"
         return _leg(a_no, b_no, body, profile=profile), "ok"
-    except Exception as e:  # noqa: BLE001  応答の形が想定外でもプランは止めない
+    except Exception as e:  # noqa: BLE001 - 応答の形が想定外でもプランは止めない
         logger.warning("route leg %s->%s failed: %s", a_no, b_no, e)
         return None, "failed"
 

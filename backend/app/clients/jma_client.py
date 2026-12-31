@@ -531,7 +531,7 @@ async def _load_warnings(
             items += parse_warnings_xml(await _get(client, entry["url"], timeout), munis)
         ok = not errors
         return ok, (items, errors, ok)
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:  # noqa: BLE001 - 警報の取得・解釈の失敗はどれも「取れなかった」として返す
         return False, ([], [_err("warnings", e)], False)
 
 
@@ -541,7 +541,7 @@ async def _load_volcano(
     try:
         entries = parse_feed(await _get(client, EQVOL_FEED_URL, timeout))
         return True, (parse_volcano(entries), [], True)
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:  # noqa: BLE001 - 火山情報の取得・解釈の失敗はどれも「取れなかった」として返す
         return False, (VolcanoStatus(level=None, has_warning=False), [_err("volcano", e)], False)
 
 
@@ -549,7 +549,7 @@ async def _guard(coro: Awaitable[Any], limit: float, fallback: Any, part: str) -
     """部分ごとの上限時間。超えても例外は外に出さない。"""
     try:
         return await asyncio.wait_for(coro, limit), []
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:  # noqa: BLE001 - 部分が失敗しても、ほかの部分と全体は続ける
         return fallback, [_err(part, e)]
 
 

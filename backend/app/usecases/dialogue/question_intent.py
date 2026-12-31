@@ -3,6 +3,8 @@
 import re
 import unicodedata
 
+from app.usecases.planning.read.area_mentions import area_mentions
+from app.usecases.planning.read.edit_parse import mentioned_activities, quoted_question
 from app.usecases.text import nfkc
 
 TOPICS = {
@@ -100,7 +102,6 @@ def conditional_consultation(text):
 
 def question_not_plan(text, lang="ja", *, include_place=True):
     text = nfkc(text).strip()
-    from app.usecases.planning.read.edit_parse import quoted_question
 
     if quoted_question(text):
         return True
@@ -132,7 +133,6 @@ def question_not_plan(text, lang="ja", *, include_place=True):
     if not include_place:
         return False
     from app.catalog.activity_store import get_planning_data
-    from app.usecases.planning.read.edit_parse import mentioned_activities
 
     return bool(mentioned_activities(text, get_planning_data()))
 
@@ -163,7 +163,6 @@ def place_category(text):
     ):
         return None
     from app.catalog.activity_store import get_planning_data
-    from app.usecases.planning.read.edit_parse import mentioned_activities
 
     if mentioned_activities(text, get_planning_data()):
         return None
@@ -190,13 +189,11 @@ def current_visit_question(text):
 
 
 def area_change_request(text, data):
-    from app.usecases.planning.read.area_mentions import area_mentions
 
     if re.search(
         r"エリア(?:は|を)?(?:外して|解除)|どこでもいい|anywhere|(?:clear|remove|reset).{0,15}areas?", text, re.I
     ):
         return []
-    from app.usecases.planning.read.edit_parse import mentioned_activities
 
     for clause in re.split(r"[。！？!?\n]", text):
         areas = area_mentions(clause, data)

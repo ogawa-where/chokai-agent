@@ -397,6 +397,7 @@ class KnowledgeStore:
                 np.savez_compressed(npz, dense=dense)
 
             if pkl.exists() and not force_rebuild:
+                # このキャッシュは上の else で自分が書いたものだけ（外から受け取った pickle は読まない）
                 lex = pickle.loads(pkl.read_bytes())
             else:
                 lex = self.sparse.encode_docs_sparse(texts)

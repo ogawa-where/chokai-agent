@@ -6,6 +6,7 @@ import hashlib
 import json
 import re
 from collections.abc import Callable
+from datetime import datetime
 
 from app.catalog.activity_store import PlanningData
 from app.schemas.plan import PlanPayload, PlanTraceRow
@@ -371,8 +372,6 @@ def _ok_focus(p: PlanPayload, data: PlanningData, lang: str, add: _Add) -> None:
             [f'The theme I chose is "{theme_text}".', f'I shaped the itinerary around the theme "{theme_text}".'],
         )
     if p.date:
-        from datetime import datetime
-
         ctx = PlanContext.build(data, p.plan_state, datetime.combine(p.date, datetime.min.time(), JST), None)
         evening = next(
             (

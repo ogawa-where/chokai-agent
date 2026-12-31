@@ -6,6 +6,7 @@ import re
 from functools import lru_cache
 
 from app.catalog.contact_book import phone_digits, phone_matches
+from app.catalog.knowledge_store import load_aliases
 from app.usecases.answer_check.common import ISO_DATE, PHONE_NUMBER, phone_norm
 from app.usecases.text import nfkc
 
@@ -95,7 +96,6 @@ def _fact_name_groups(site_names: tuple[str, ...]) -> tuple[tuple[str, ...], ...
     出典: catalog/aliases.json（grep の表記ゆれ辞書）の見出しと別称、data/site_geo.json の場所名
     （「・」「（）」「／」で区切った各部分）。3字未満と地名・区域の言い方は除く。
     """
-    from app.catalog.knowledge_store import load_aliases  # crud の辞書を読むだけ（LLM には触れない）
 
     groups: list[set[str]] = []
     for head, alts in load_aliases().items():

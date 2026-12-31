@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from functools import lru_cache
+from pathlib import Path
 
 from app.usecases.answer_check.contact_check import short_label
 
@@ -33,7 +34,6 @@ def _record_name(rec: dict) -> str | None:
 @lru_cache(maxsize=4)
 def _internal_id_table(data_dir: str) -> dict[str, tuple[str | None, str | None]]:
     """ID → （表示名, 電話番号）。data/*.json から作る（電話番号は operators.json の窓口だけ）。"""
-    from pathlib import Path
 
     table: dict[str, tuple[str | None, str | None]] = {}
 
