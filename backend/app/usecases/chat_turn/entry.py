@@ -15,11 +15,18 @@ from typing import Any
 from app.core.settings import Settings, get_settings
 from app.schemas.chat import TokenEvent
 from app.schemas.plan import PlanPayload, PlanState
-from app.usecases.chat_turn import dialogue_replies, edit_asks, intent, plan_reference, rule_answers, unread_note
+from app.usecases.chat_turn import (
+    dialogue_replies,
+    edit_confirm_stages,
+    intent_stage,
+    plan_reference,
+    rule_answers,
+    unread_note,
+)
 from app.usecases.chat_turn.agent_run import start_agent_run, stream_agent_events
 from app.usecases.chat_turn.context import TurnContext, history_char_count, last_user_text
-from app.usecases.chat_turn.events import sse_event
 from app.usecases.chat_turn.finalize import finish_turn
+from app.usecases.chat_turn.sse_events import sse_event
 from app.usecases.lang import EN, JA, answer_language
 from app.usecases.planning.core.turn_args import PlanTurn
 
@@ -56,25 +63,25 @@ ROUTE: tuple[Step, ...] = (
     # プランを変えない確認と、お昼の場所の指定（LLM の意図判定・自由文より前に、決まった文で返す）
     Reply(
         (
-            edit_asks.accept_date,
-            edit_asks.decline_pending,
-            edit_asks.undo_last,
-            edit_asks.answer_revert,
-            edit_asks.refuse_removal_without_plan,
-            edit_asks.confirm_removal,
-            edit_asks.leave_as_is,
-            edit_asks.refuse_lunch_time,
-            edit_asks.decline_overnight,
-            edit_asks.apply_lunch_place,
-            edit_asks.ask_what_to_change,
+            edit_confirm_stages.accept_date,
+            edit_confirm_stages.decline_pending,
+            edit_confirm_stages.undo_last,
+            edit_confirm_stages.answer_revert,
+            edit_confirm_stages.refuse_removal_without_plan,
+            edit_confirm_stages.confirm_removal,
+            edit_confirm_stages.leave_as_is,
+            edit_confirm_stages.refuse_lunch_time,
+            edit_confirm_stages.decline_overnight,
+            edit_confirm_stages.apply_lunch_place,
+            edit_confirm_stages.ask_what_to_change,
         )
     ),
     Prepare(
         rule_answers.strip_leading_reaction
     ),  # 「楽しそう、お昼は軽くして」の相づちを外して、頼みを読む（意図の判定より前）
-    Notice(intent.judge_intent),
+    Notice(intent_stage.judge_intent),
     Reply((rule_answers.adopt_preferences,)),
-    Prepare(intent.settle_question_mode),
+    Prepare(intent_stage.settle_question_mode),
     # 履歴を読む前の段（好みの採用のあと、質問か否かが決まってから走る）
     Reply(
         (

@@ -1318,7 +1318,7 @@ T: dict[str, dict[str, str]] = {
             "answer.others_end": ("{items}です。", "{items}."),
             "answer.variety": ("いつもと違うものとして選びました", "picked as something different"),
             "answer.excluded": ("「{names}」は入れていません。{text}", 'Not included: "{names}". {text}'),
-            # 場所の書かれていない質問の聞き返し（placeless.clarification）
+            # 場所の書かれていない質問の聞き返し（facility_questions.clarification）
             "clarify.from_plan": (
                 "ほかの場所のことでしたら、場所の名前を教えてください。",
                 "If you mean another place, please tell me its name.",

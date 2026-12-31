@@ -1,4 +1,4 @@
-"""質問待ち・プラン無しのとき plan_day に回すかの線（pending_reply.py）と、問いの繰り返しの抑え。
+"""質問待ち・プラン無しのとき plan_day に回すかの線（plan_day_routing.py）と、問いの繰り返しの抑え。
 
 L3-EN-NAT-003（dialogue-p54-base-long-en）：日付待ちのあと質問・相づち・雑談がすべて plan_day に
 回り、「Let's carry on. Please tell me the date you want to go.」が13ターン続いた。
@@ -12,7 +12,7 @@ import pytest
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanPayload, PlanState, Question, QuestionOption
-from app.usecases.pending_reply import pending_answer, pending_plan_allowed, plan_intent, question
+from app.usecases.plan_day_routing import pending_answer, pending_plan_allowed, plan_intent, question
 
 TODAY = date(2026, 10, 28)
 DATA = get_planning_data()
@@ -274,7 +274,7 @@ def test_existing_initial_plan_scripts():
 
 
 def test_repeated_question_only_after_a_different_bubble():
-    from app.usecases.conversation_memory import omit_repeated_pending_question
+    from app.usecases.reply_guards import omit_repeated_pending_question
 
     shown = card("visit_date")
     shown.question = None
@@ -308,7 +308,7 @@ def test_repeated_question_only_after_a_different_bubble():
     ],
 )
 def test_weather_small_talk(text, want):
-    from app.usecases.small_talk import small_talk_kind
+    from app.usecases.small_talk_reply import small_talk_kind
 
     assert small_talk_kind(text, lang(text)) == want
 

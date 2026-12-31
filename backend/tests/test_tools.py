@@ -287,7 +287,7 @@ def test_empty_queries_reach_the_store_untouched(payload):
     assert store.search_calls
 
 
-# 1本ずつの検索（場所の書かれていない質問の先の検索。placeless.py）
+# 1本ずつの検索（場所の書かれていない質問の先の検索。facility_questions.py）
 
 
 class PerQueryStore(FakeStore):

@@ -239,7 +239,7 @@ async def test_a_free_answer_to_the_stay_question_moves_on_to_the_next_question(
 
 
 def test_a_reply_without_any_plan_does_not_say_it_made_one():
-    from app.usecases.conversation_memory import drop_plan_claims
+    from app.usecases.reply_guards import drop_plan_claims
 
     assert (
         drop_plan_claims("10時からのプランにしました。温泉でゆっくり過ごせる内容です。")
@@ -641,7 +641,7 @@ def test_a_shift_request_whose_time_did_not_move_is_unmet():
 
 
 def test_an_outdoor_wish_is_read_by_the_rain_mode_reading():
-    from app.usecases.planning.run.unread_reader import Reader
+    from app.usecases.planning.run.unread_probe import Reader
 
     shown, _ = base_plan("ja")
     reader = Reader(

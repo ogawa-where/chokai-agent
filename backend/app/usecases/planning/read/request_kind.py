@@ -6,7 +6,7 @@ import re
 import unicodedata
 from datetime import date as Date
 
-from app.usecases.pending_reply import DESTINATION_ONLY, PLAN_REQUEST, STRONG_PLAN, TRIP_REFLECTION, fold_text
+from app.usecases.plan_day_routing import DESTINATION_ONLY, PLAN_REQUEST, STRONG_PLAN, TRIP_REFLECTION, fold_text
 from app.usecases.planning.core.dates import find_date_phrases, looks_like_datetime
 from app.usecases.planning.read.matching import strip_punct_lower
 from app.usecases.text import nfkc
@@ -157,7 +157,7 @@ _WEATHER_REQUEST = re.compile(r"天気|予報|雨|\b(?:weather|forecast|rain)\b"
 def wants_plan_first(user_text: str) -> bool:
     """日時付き旅行相談と、条件なしの企画依頼を初回 plan_day に送るか。
 
-    placeless.PLAN_REQUEST_HINT の日付だけの語は旅行意図に含めず、事実・天気の問いを除く。
+    facility_questions.PLAN_REQUEST_HINT の日付だけの語は旅行意図に含めず、事実・天気の問いを除く。
     日付解析の基準日は固定し、現在時刻や外部サービスに依存しない純粋判定とする。
     """
     if TRIP_REFLECTION.fullmatch(fold_text(user_text)):

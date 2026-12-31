@@ -142,7 +142,7 @@ def test_swap_something_offers_up_to_three_replacements(text):
     from shown_plan_support import D, turn_of
 
     from app.usecases.planning.core.turn_args import EditSpec
-    from app.usecases.planning.run.edit_asks import unaimed_reply
+    from app.usecases.planning.run.edit_unchanged_replies import unaimed_reply
 
     shown, weather = base_plan()
     reply = unaimed_reply(turn_of(shown, weather, text), D)
@@ -176,7 +176,7 @@ async def test_a_lunch_request_is_not_read_as_a_taste_preference(text):
 
     from app.core.settings import Settings
     from app.usecases.chat_turn.context import TurnContext
-    from app.usecases.chat_turn.intent import judge_intent
+    from app.usecases.chat_turn.intent_stage import judge_intent
 
     shown, weather = base_plan()
     turn = turn_for(shown, weather, text, "ja")

@@ -1,18 +1,18 @@
 """LangGraph によるエージェントループと SSE イベントへの変換。
 
 外から使うのは `stream_chat_turn`（1ターンを流す入口）、LLM を組み立てる `build_llm`、エラー文 `ERROR_GENERIC`。
-プラン編集の依頼かの判定 `edit_requested` は usecases/edit_request.py、問いを言う短い LLM `build_writer_llm` は
+プラン編集の依頼かの判定 `edit_requested` は usecases/edit_requested.py、問いを言う短い LLM `build_writer_llm` は
 usecases/llm_pool.py にある（どちらも intent_router・question_writer と共有するため、このパッケージの外に置く）。
 
 モジュールは平らに並ぶ。ターンの時間順（文脈 → コードだけの経路 → グラフ → 整形）に 5 グループで並べる:
 
 - 入口: entry（`stream_chat_turn` と、コードだけの経路の順序表 `ROUTE`）・context（段が共有する `TurnContext`）
-- コードだけで返す経路: intent（意図の判定）・edit_asks（プランを変えない確認・聞き返し）・plan_reference（「この温泉」を
+- コードだけで返す経路: intent_stage（意図の判定）・edit_confirm_stages（プランを変えない確認・聞き返し）・plan_reference（「この温泉」を
   プランの体験として読む）・rule_answers（規則と定型の答え。履歴を読む前の段）・
   dialogue_replies（直前のやり取りへの返事・聞き取り・雑談。履歴を読んだあとの段）
 - LangGraph のエージェントループ: agent_graph・model_choice・tool_node・graph_state・prompt_blocks・llm_factory
 - グラフのイベントを SSE（token・tool_start・tool_end・plan）にする: agent_run（`AgentRun`）・answer_stream・
-  tool_trace・events（SSE の組み立て・定型文・エラーの分類）
+  tool_trace・sse_events（SSE の組み立て・定型文・エラーの分類）
 - 流し終えた本文の整形: finalize（段の順序表 `FINAL_STAGES`）・answer_repair・recheck・caveat_notes・sources・unread_note（読み残しの一言）
 - 補助: plan_narration（プランの説明文）
 
@@ -23,7 +23,7 @@ usecases/llm_pool.py にある（どちらも intent_router・question_writer �
       │                            └──(枯渇)→ force_answer ─→ agent（ツール無しで回答）
       └─(tool_calls なし)→ END
 
-presearch（placeless.py）: 「トイレはどこ？」のように場所の無い設備・きまりの問いは、候補の場所ごとの
+presearch（facility_questions.py）: 「トイレはどこ？」のように場所の無い設備・きまりの問いは、候補の場所ごとの
 検索をコードが1回の search_knowledge（queries を1本ずつ別に検索してまとめる）として先に実行し、
 LLM はツール無しで1回だけ書く。結果が空なら従来どおり LLM に検索させる。
 
@@ -47,7 +47,7 @@ LLM にはプランの説明を書かせない（入れなかった理由の言�
 """
 
 from app.usecases.chat_turn.entry import stream_chat_turn
-from app.usecases.chat_turn.events import ERROR_GENERIC
 from app.usecases.chat_turn.llm_factory import build_llm
+from app.usecases.chat_turn.sse_events import ERROR_GENERIC
 
 __all__ = ["ERROR_GENERIC", "build_llm", "stream_chat_turn"]

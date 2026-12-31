@@ -17,7 +17,7 @@ from app.usecases.planning.core.turn_args import PartyArg, PlanDayArgs, PlanTurn
 from app.usecases.planning.read.party_roster import friends_count
 from app.usecases.planning.read.unread import clauses, substantive, unread_clauses
 from app.usecases.planning.run.run_plan_day import run_plan_day
-from app.usecases.planning.run.unread_reader import Reader
+from app.usecases.planning.run.unread_probe import Reader
 from tests.test_tools import FakeStore
 
 DATA = get_planning_data()

@@ -215,10 +215,10 @@ async def test_a_lunch_place_that_does_not_exist_is_said_without_changing_anythi
 )
 async def test_a_question_about_a_lunch_place_is_not_a_request(text):
     shown, weather = lunch_plan("LUNCH-0002")
-    from app.usecases.planning.run import edit_asks
+    from app.usecases.planning.run import edit_unchanged_replies
 
     turn = turn_for(shown, weather, text, "ja")
-    assert edit_asks.lunch_place_reply(turn, D) is None
+    assert edit_unchanged_replies.lunch_place_reply(turn, D) is None
 
 
 # 否定・昼食を外す／入れる・午後の入れ替え

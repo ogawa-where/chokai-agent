@@ -68,7 +68,7 @@ async def test_morning_only_in_english_with_a_negation_ends_at_one():
 async def test_a_named_revert_works_after_a_no_plan_result_too():
     from app.core.settings import Settings
     from app.usecases.chat_turn.context import TurnContext
-    from app.usecases.chat_turn.edit_asks import undo_last
+    from app.usecases.chat_turn.edit_confirm_stages import undo_last
 
     shown, weather = await _settled()
     empty = shown.model_copy(update={"status": "no_plan", "slots": [], "can_undo": True})

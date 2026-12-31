@@ -31,7 +31,7 @@ INCIDENT = "※ 冬期閉鎖のため、鉾立・大平（5合目）方面の体
 def test_no_operation(text):
     assert not is_edit_request(text)
     assert not explicit_operation(text)
-    from app.usecases.edit_request import edit_requested
+    from app.usecases.edit_requested import edit_requested
     from app.usecases.planning.core.turn_args import PlanTurn
 
     assert not edit_requested(PlanTurn(user_text=text))

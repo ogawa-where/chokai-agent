@@ -182,7 +182,7 @@ def test_intake_then_rebuild(api, monkeypatch):
 def test_skip_reading_and_tap(api, text, lang):
     from app.schemas.plan import PlanAction, PlanPayload, Question, QuestionOption
     from app.usecases import conversations, plan_action, snapshot_store
-    from app.usecases.pending_reply import pending_answer
+    from app.usecases.plan_day_routing import pending_answer
     from app.usecases.planning.core.turn_args import PlanTurn
     from app.usecases.planning.run.pending_answers import pending_intake_action
     from app.usecases.planning.run.run_plan_day import answer_pending_intake

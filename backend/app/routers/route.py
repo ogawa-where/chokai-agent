@@ -17,7 +17,7 @@ from app.core.startup import get_repos
 from app.routers._deps import CurrentUser
 from app.routers._errors import SNAPSHOT_NOT_FOUND, ApiError, errors
 from app.schemas.route import PlaceSearchResult, RouteOriginItem, RoutePayload, RouteRequest
-from app.usecases import conversations, place_lookup, routes
+from app.usecases import conversations, place_lookup, route_legs
 
 router = APIRouter(prefix="/route", tags=["route"], responses=errors(401, 503))
 
@@ -31,7 +31,7 @@ router = APIRouter(prefix="/route", tags=["route"], responses=errors(401, 503))
 )
 async def post_route(req: RouteRequest, user: CurrentUser) -> RoutePayload:
     try:
-        return await routes.route_for_snapshot(
+        return await route_legs.route_for_snapshot(
             get_repos(),
             user,
             req.conversation_id,
@@ -57,7 +57,7 @@ async def post_route(req: RouteRequest, user: CurrentUser) -> RoutePayload:
     "/origins", response_model=list[RouteOriginItem], operation_id="list_route_origins", summary="出発点の候補を取る"
 )
 async def get_origins(user: CurrentUser) -> list[RouteOriginItem]:
-    return routes.origin_candidates(get_settings(), lang=user.lang)
+    return route_legs.origin_candidates(get_settings(), lang=user.lang)
 
 
 @router.get(

@@ -11,9 +11,9 @@ from app.clients import jma_client
 from app.schemas.chat import TokenEvent
 from app.schemas.plan import PlanPayload
 from app.usecases.chat_turn.context import TurnContext, assistant_texts
-from app.usecases.chat_turn.events import done_event, sse_event
 from app.usecases.chat_turn.plan_narration import chat_plan_text
-from app.usecases.edit_request import edit_requested
+from app.usecases.chat_turn.sse_events import done_event, sse_event
+from app.usecases.edit_requested import edit_requested
 from app.usecases.i18n import t
 from app.usecases.planning.apply.restore import attach_dismissed
 from app.usecases.planning.core.dates import JST
@@ -22,7 +22,7 @@ from app.usecases.planning.read import edit_request as edit_read
 from app.usecases.planning.read.edit_remove import consulting_removal
 from app.usecases.planning.read.edit_undo import revert_fields, undo_request
 from app.usecases.planning.read.request_kind import YES, short_reply
-from app.usecases.planning.run import edit_asks
+from app.usecases.planning.run import edit_unchanged_replies
 from app.usecases.planning.run.engine import plan
 from app.usecases.question_writer import plan_event_data
 
@@ -105,12 +105,12 @@ async def decline_pending(ctx: TurnContext) -> AsyncIterator[dict]:
     turn = ctx.turn
     if not turn.prev_assistant:  # 履歴を読む前の段なので、直前の返答を自分で取る
         turn.prev_assistant = next(iter(reversed(assistant_texts(ctx.messages))), "")
-    payload = edit_asks.declined_pending(turn)
+    payload = edit_unchanged_replies.declined_pending(turn)
     if payload is not None:
         for event in _answer(payload, turn, "declined"):
             yield event
         return
-    asked = edit_asks.declined_date(turn)
+    asked = edit_unchanged_replies.declined_date(turn)
     if asked is not None:
         for event in _edit_log(None, "declined_date"):
             yield event
@@ -120,7 +120,7 @@ async def decline_pending(ctx: TurnContext) -> AsyncIterator[dict]:
 
 async def refuse_removal_without_plan(ctx: TurnContext) -> AsyncIterator[dict]:
     """プランがまだ無いときの「外して」に、外した・外しますと言わず、先に日付を聞く（問いのカードはそのまま残す）。"""
-    reply = edit_asks.removal_without_plan(ctx.turn, get_planning_data(ctx.settings))
+    reply = edit_unchanged_replies.removal_without_plan(ctx.turn, get_planning_data(ctx.settings))
     if reply is not None:
         for event in _edit_log(None, "removal_without_plan"):
             yield event
@@ -167,7 +167,7 @@ async def undo_last(ctx: TurnContext) -> AsyncIterator[dict]:
 
 async def answer_revert(ctx: TurnContext) -> AsyncIterator[dict]:
     """「最初の案に戻して」に、案をまるごと戻す操作は無いと言い、戻したい体験・時刻を聞く。"""
-    payload = edit_asks.revert_reply(ctx.turn)
+    payload = edit_unchanged_replies.revert_reply(ctx.turn)
     if payload is not None:
         for event in _answer(payload, ctx.turn, "revert_unsupported"):
             yield event
@@ -186,7 +186,7 @@ async def confirm_removal(ctx: TurnContext) -> AsyncIterator[dict]:
         for o in edit_read.ops_from_text(turn.user_text, turn)
     ):
         return
-    payload = edit_asks.removal_confirmation(turn, get_planning_data(ctx.settings))
+    payload = edit_unchanged_replies.removal_confirmation(turn, get_planning_data(ctx.settings))
     if payload is not None:
         for event in _answer(payload, turn, "confirm_removal"):
             yield event
@@ -195,7 +195,7 @@ async def confirm_removal(ctx: TurnContext) -> AsyncIterator[dict]:
 async def refuse_lunch_time(ctx: TurnContext) -> AsyncIterator[dict]:
     """「お昼を12時にして」に、お昼の時刻は指定できないと言う（出発を12時にしない）。"""
     turn = ctx.turn
-    payload = edit_asks.lunch_time_unsupported(turn)
+    payload = edit_unchanged_replies.lunch_time_unsupported(turn)
     if payload is not None:
         for event in _answer(payload, turn, "lunch_time_unsupported"):
             yield event
@@ -204,7 +204,7 @@ async def refuse_lunch_time(ctx: TurnContext) -> AsyncIterator[dict]:
 async def decline_overnight(ctx: TurnContext) -> AsyncIterator[dict]:
     """「2泊3日にしたい」に、日帰りだけだと言う（日付の聞き返しや体験の頼みにしない）。"""
     turn = ctx.turn
-    payload = edit_asks.overnight_declined(turn)
+    payload = edit_unchanged_replies.overnight_declined(turn)
     if payload is not None:
         for event in _answer(payload, turn, "overnight_declined"):
             yield event
@@ -213,11 +213,11 @@ async def decline_overnight(ctx: TurnContext) -> AsyncIterator[dict]:
 async def apply_lunch_place(ctx: TurnContext) -> AsyncIterator[dict]:
     """「お昼は道の駅でとりたいな」を、お昼の場所の指定として直す（地元の味の好みにしない）。"""
     turn, data = ctx.turn, get_planning_data(ctx.settings)
-    if not edit_asks.wants_lunch_place(turn, data):
+    if not edit_unchanged_replies.wants_lunch_place(turn, data):
         return
     if turn.weather is None:
         turn.weather = await jma_client.fetch_weather_context(settings=ctx.settings)
-    payload = edit_asks.lunch_place_reply(turn, data, ctx.settings)
+    payload = edit_unchanged_replies.lunch_place_reply(turn, data, ctx.settings)
     if payload is not None:
         for event in _answer(payload, turn, "lunch_place"):
             yield event
@@ -226,7 +226,7 @@ async def apply_lunch_place(ctx: TurnContext) -> AsyncIterator[dict]:
 async def leave_as_is(ctx: TurnContext) -> AsyncIterator[dict]:
     """「温泉は外さなくていいよ」に、そのままにすると返す（LLM に任せると、外す案を勧めた）。"""
     turn = ctx.turn
-    payload = edit_asks.keep_as_is(turn, get_planning_data(ctx.settings))
+    payload = edit_unchanged_replies.keep_as_is(turn, get_planning_data(ctx.settings))
     if payload is not None:
         for event in _answer(payload, turn, "keep_as_is"):
             yield event
@@ -239,12 +239,12 @@ async def ask_what_to_change(ctx: TurnContext) -> AsyncIterator[dict]:
         not turn.prev_assistant
     ):  # 履歴を読む前の段なので、直前の返答を自分で取る（「別のものにして」の対象を、直前の話題から決める）
         turn.prev_assistant = next(iter(reversed(assistant_texts(ctx.messages))), "")
-    kind = edit_asks.unaimed_kind(turn)
+    kind = edit_unchanged_replies.unaimed_kind(turn)
     if kind is None:
         return
     if kind in ("ask", "offer") and turn.weather is None:  # 替え先の候補を確かめるときだけ天気が要る
         turn.weather = await jma_client.fetch_weather_context(settings=ctx.settings)
-    payload = edit_asks.unaimed_reply(turn, get_planning_data(ctx.settings))
+    payload = edit_unchanged_replies.unaimed_reply(turn, get_planning_data(ctx.settings))
     if payload is not None:
         for event in _answer(payload, turn, "ask_what_to_change"):
             yield event

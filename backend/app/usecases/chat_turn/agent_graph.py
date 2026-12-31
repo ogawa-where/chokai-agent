@@ -29,8 +29,8 @@ from app.usecases.chat_turn.graph_state import (
 from app.usecases.chat_turn.model_choice import model_for
 from app.usecases.chat_turn.prompt_blocks import current_date_block, h_shape_head
 from app.usecases.chat_turn.tool_node import run_tools
+from app.usecases.facility_questions import PRESEARCH_TOP_K
 from app.usecases.lang import EN, JA
-from app.usecases.placeless import PRESEARCH_TOP_K
 from app.usecases.plan_edit_tool import edit_plan
 from app.usecases.prompts import SYSTEM_PROMPT
 from app.usecases.prompts.answer import BUDGET_TOOL_MESSAGE, BUDGET_TOOL_MESSAGE_EN
@@ -42,7 +42,7 @@ logger = logging.getLogger(__name__)
 def system_text(deps: GraphDeps, conf: dict, state: TurnState, may_search: bool = False) -> str:
     """システムプロンプト＋今日の日付・プランの要約・場所の書かれていない問いの指示・言語の指示。"""
     # 今のプランの要約（600字以内）をシステムプロンプトの末尾に足す
-    # 場所の書かれていない設備・きまりの問いへの指示（placeless.py）はプランの要約のあと
+    # 場所の書かれていない設備・きまりの問いへの指示（facility_questions.py）はプランの要約のあと
     hint = conf.get("placeless")
     place_hint = (
         hint.block(presearched=bool(state.get("presearched")), may_search=may_search) if hint is not None else None
@@ -98,7 +98,7 @@ def route_budget(deps: GraphDeps, state: TurnState) -> str:
 
 
 async def presearch_node(deps: GraphDeps, state: TurnState, config: RunnableConfig) -> dict:
-    """場所の書かれていない質問（placeless.py）: 候補の場所ごとの検索を、コードが1回の
+    """場所の書かれていない質問（facility_questions.py）: 候補の場所ごとの検索を、コードが1回の
     search_knowledge として先に実行する（queries を1本ずつ別に検索してまとめる）。
 
     LLM が場所ごとに検索を呼ぶと、ツール呼び出しの生成＋大きな結果を読む生成が重なり

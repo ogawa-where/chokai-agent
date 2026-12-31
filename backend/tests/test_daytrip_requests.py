@@ -2,10 +2,10 @@
 
 import pytest
 
-from app.usecases.conversation_memory import drop_scope_intake
-from app.usecases.pending_reply import pending_plan_allowed, plan_intent
+from app.usecases.plan_day_routing import pending_plan_allowed, plan_intent
 from app.usecases.planning.read.request_kind import wants_plan_first
-from app.usecases.small_talk import small_talk_kind
+from app.usecases.reply_guards import drop_scope_intake
+from app.usecases.small_talk_reply import small_talk_kind
 from tests.test_pending_question_routing import _graph_tools, card
 
 REQUESTS = [

@@ -113,7 +113,7 @@ class ToolStartEvent(BaseModel):
     label: str
     queries: list[str] | None = None
     pattern: str | None = None
-    # 場所の書かれていない質問で、LLM より先にコードが候補の場所ごとに検索した（placeless.py）。画面はこれを
+    # 場所の書かれていない質問で、LLM より先にコードが候補の場所ごとに検索した（facility_questions.py）。画面はこれを
     # 「場所が書かれていないので、候補の場所ごとに探しています」と出す
     presearch: bool = False
     # scope_note が公園と無関係な話題（範囲外）と判定したとき。画面はこのときだけ「ご案内できる範囲かを確かめています」を出す

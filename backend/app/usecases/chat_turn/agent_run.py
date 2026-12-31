@@ -23,7 +23,9 @@ from app.usecases import plan_edit_tool
 from app.usecases.chat_turn import agent_graph, plan_narration, sources
 from app.usecases.chat_turn.answer_stream import AnswerStreamer
 from app.usecases.chat_turn.context import TurnContext, last_user_text
-from app.usecases.chat_turn.events import (
+from app.usecases.chat_turn.graph_state import ToolFailure, initial_state
+from app.usecases.chat_turn.prompt_blocks import english_turn_block
+from app.usecases.chat_turn.sse_events import (
     ERROR_GENERIC,
     ERROR_UNREACHABLE,
     PLAN_TOOL_NAMES,
@@ -34,11 +36,9 @@ from app.usecases.chat_turn.events import (
     sse_event,
     tool_start_event,
 )
-from app.usecases.chat_turn.graph_state import ToolFailure, initial_state
-from app.usecases.chat_turn.prompt_blocks import english_turn_block
 from app.usecases.chat_turn.tool_trace import ToolTrace, grounding_text, summarize_tool_output, tool_output_text
+from app.usecases.facility_questions import PlacelessHint
 from app.usecases.lang import EN, answer_language
-from app.usecases.placeless import PlacelessHint
 from app.usecases.planning.read.request_kind import asks_fact_beyond_plan
 from app.usecases.planning.run.run_plan_day import current_plan_block
 from app.usecases.planning.run.shown_plan_replies import sun_note

@@ -10,10 +10,10 @@ from datetime import datetime
 
 from app.catalog.knowledge_store import load_aliases
 from app.core.settings import Settings
-from app.usecases.lang import EN, language_block
-from app.usecases.placeless import (
+from app.usecases.facility_questions import (
     PLAN_REQUEST_HINT,
 )
+from app.usecases.lang import EN, language_block
 from app.usecases.planning.core.dates import JST, weekday_ja
 
 logger = logging.getLogger(__name__)

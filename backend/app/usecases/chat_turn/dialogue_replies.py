@@ -21,25 +21,14 @@ from app.schemas.plan import PlanAction
 from app.usecases import value_answer
 from app.usecases.chat_turn import answer_repair, llm_factory, plan_narration
 from app.usecases.chat_turn.context import TurnContext, assistant_texts, message_role, message_text
-from app.usecases.chat_turn.events import NO_GROUNDED_ANSWER, NO_GROUNDED_ANSWER_EN, done_event, sse_event
 from app.usecases.chat_turn.graph_state import to_lc_messages
 from app.usecases.chat_turn.prompt_blocks import current_date_block
 from app.usecases.chat_turn.sources import turn_sources
-from app.usecases.conversation_memory import (
-    dedupe_confirmation,
-    drop_recent_sentences,
-    minimal_ack,
-    omit_repeated_pending_question,
-    plan_ack,
-    repeats_recent,
-    reply_key,
-    small_talk_retry_instruction,
-    strip_history_markers,
-)
+from app.usecases.chat_turn.sse_events import NO_GROUNDED_ANSWER, NO_GROUNDED_ANSWER_EN, done_event, sse_event
 from app.usecases.highlights import compute_highlights
 from app.usecases.i18n import t as tr
 from app.usecases.lang import EN, answer_language
-from app.usecases.pending_reply import clarification_payload, omakase_reply, proceed_reply, resume_plan_request
+from app.usecases.plan_day_routing import clarification_payload, omakase_reply, proceed_reply, resume_plan_request
 from app.usecases.planning.core.origin import remember_origin
 from app.usecases.planning.core.turn_args import PartyArg, PlanDayArgs
 from app.usecases.planning.read import edit_request as edit_read
@@ -65,7 +54,18 @@ from app.usecases.planning.run.shown_plan_replies import (
 )
 from app.usecases.prompts import SYSTEM_PROMPT
 from app.usecases.question_writer import plan_event_data
-from app.usecases.small_talk import grounded_ack, is_weather_mood, small_talk_instruction, small_talk_kind
+from app.usecases.reply_guards import (
+    dedupe_confirmation,
+    drop_recent_sentences,
+    minimal_ack,
+    omit_repeated_pending_question,
+    plan_ack,
+    repeats_recent,
+    reply_key,
+    small_talk_retry_instruction,
+    strip_history_markers,
+)
+from app.usecases.small_talk_reply import grounded_ack, is_weather_mood, small_talk_instruction, small_talk_kind
 
 logger = logging.getLogger(__name__)
 

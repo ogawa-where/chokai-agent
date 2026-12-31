@@ -29,7 +29,7 @@ class ConversationNotFound(ChokaiError, LookupError):
 
 
 class SnapshotNotFound(ChokaiError, LookupError):
-    """snapshot が無い、またはその会話のものでない（routers は 404 にする。saved_plans・routes と共通）。"""
+    """snapshot が無い、またはその会話のものでない（routers は 404 にする。saved_plans・route_legs と共通）。"""
 
 
 class TurnCancelled(ChokaiError):

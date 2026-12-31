@@ -122,7 +122,7 @@ def test_a_companion_statement_is_told_from_a_preference(text, expected):
 async def test_the_llm_intent_label_does_not_turn_a_companion_into_a_preference(monkeypatch, text):
     from app.usecases import intent_router
     from app.usecases.chat_turn.context import TurnContext
-    from app.usecases.chat_turn.intent import judge_intent
+    from app.usecases.chat_turn.intent_stage import judge_intent
 
     async def fake(*args, **kwargs):
         return intent_router.Intent(intent="feedback", preference="less_walking", confidence=0.95)
@@ -158,7 +158,7 @@ async def test_a_companion_statement_sets_the_condition_not_the_preference(text,
 async def test_a_plan_made_empty_by_a_pet_can_be_undone_with_words():
     """条件で組めなくなった（no_plan）あとの「取り消して」は、1つ前のプランへ戻す操作を実行する（言葉で戻せなかった）。"""
     from app.usecases.chat_turn.context import TurnContext
-    from app.usecases.chat_turn.edit_asks import undo_last
+    from app.usecases.chat_turn.edit_confirm_stages import undo_last
 
     shown, weather = await _settled()
     empty = shown.model_copy(update={"status": "no_plan", "slots": [], "can_undo": True})
@@ -377,7 +377,7 @@ def test_make_lunch_lighter_is_a_light_meal_request(text):
 
 def test_a_bulleted_copy_of_the_buttons_is_removed_from_the_text():
     from app.schemas.plan import PlanAction, Question, QuestionOption
-    from app.usecases.conversation_memory import drop_option_bullets
+    from app.usecases.reply_guards import drop_option_bullets
 
     shown, _ = base_plan()
     labels = ["一日（9時〜日の入り）", "午前だけ（9時〜13時）", "午後だけ（13時〜日の入り）"]

@@ -11,7 +11,7 @@
 - saved_plans.py    プランの登録・マイプラン（二重登録は内容のハッシュ）
 - proposals.py      提案の比較（画面の proposals.ts と同じ畳み方）
 - conversation_titles.py  応答の後に会話の短い題を付ける
-- conversation_memory.py  通常の答えとプランの答えに共通の出力の番人
+- reply_guards.py   通常の答えとプランの答えに共通の出力の整え（履歴との重複・繰り返しの除去）
 - visit_date.py     訪問日として受ける日付の範囲と、扱えない保存済みの日付の戻し方
 - state_merge.py    会話の状態の分割（嗜好と会話の項目）と合成
 - user_preferences.py 嗜好（preferences 表）の読み出し・オンボーディングの関心の書き込み
@@ -27,18 +27,18 @@
 - voice.py          音声入力の中継と利用制限
 
 プランを組む（中身は planning/。入口は planning/run/run_plan_day.py）
-- plan_edit_tool.py  表示中のプランの操作をエンジンへ渡す　- edit_request.py  発話がプランの編集の依頼かの判定
-- pending_reply.py  質問待ちのとき plan_day へ回すかの判定　- one_question.py  自由文の聞き取りは最初の 1 問だけ
-- question_writer.py  問いの候補の選択と言い方の検証　- thought.py  記録にある材料だけで作る考えの要約
-- routes.py         体験の地点から区間ごとの道順と移動時間　- travel_estimate.py  移動時間の根拠の説明
+- plan_edit_tool.py  edit_plan ツール（表示中のプランの操作を計画エンジンへ渡す）　- edit_requested.py  発話がプランの編集の依頼かの判定
+- plan_day_routing.py  質問待ち・プラン無しのとき plan_day へ回すかの判定（聞き返しの答えの読み分け）　- first_question_only.py  自由文の聞き取りは最初の 1 問だけ
+- question_writer.py  問いの候補の選択と言い方の検証　- thought.py  画面の「考えたこと」（meta.thought）の要約を記録の材料だけで作る
+- route_legs.py     体験の地点から区間ごとの道順と移動時間（GET /route。OSRM）　- travel_estimate.py  移動時間の根拠の説明
 - place_lookup.py・places.py  出発点・行き先の場所検索（route UI とチャットで共有）　- area_boundaries.py  区域境界の読み出し
 - planning/         計画エンジン本体（日付・条件・体験の選択・組み立て・編集・出発点など）
 
 チャットの答え（chat_turn/ がターンの流れ。ここは部品）
 - chat_turn/        1 ターンのストリーム（LangGraph）　- tools.py  LLM に渡すツールの実装　- prompts/  プロンプト
-- intent_router.py・question_intent.py・small_talk.py・lang.py  意図・言語の判定
+- intent_router.py・question_intent.py・small_talk_reply.py（相づち・お礼の認識と返し）・lang.py  意図・言語の判定
 - answer_check/・contact_check.py・highlights.py・answer_display.py  LLM の文章の照合・連絡先の照合・強調・表示の整え
-- answer_cards.py・catalog_answers.py・consultation_answers.py・placeless.py・value_answer.py  コードで作る答えとカード
+- answer_cards.py・catalog_answers.py・consultation_answers.py・facility_questions.py（場所の書かれていない設備・きまりの問い）・value_answer.py  コードで作る答えとカード
 - caveats.py・forecast.py  安全上の注意・気象庁予報
 
 共通

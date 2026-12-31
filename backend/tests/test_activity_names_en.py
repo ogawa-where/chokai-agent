@@ -24,7 +24,7 @@ from app.usecases.planning.write.change_notes import outcome_notes
 from app.usecases.planning.write.experience import decide
 from app.usecases.planning.write.intake_cards import utterance
 from app.usecases.planning.write.plan_summary import summarize_payload
-from app.usecases.routes import origin_candidates
+from app.usecases.route_legs import origin_candidates
 from app.usecases.tools import ToolContext, _finalize
 
 D = get_planning_data()

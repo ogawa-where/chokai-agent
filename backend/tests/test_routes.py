@@ -15,7 +15,7 @@ from app.clients import osrm_client
 from app.core.settings import Settings
 from app.schemas.plan import PlanPayload, PlanState, Point, Slot
 from app.schemas.route import LatLon, RouteLeg, RoutePayload, RouteRequest
-from app.usecases import routes
+from app.usecases import route_legs
 
 FIX = Path(__file__).parent / "fixtures" / "osrm"
 OK = json.loads((FIX / "route_ok.json").read_text(encoding="utf-8"))
@@ -138,7 +138,7 @@ async def test_client_disabled_makes_no_request():
     assert out is None and calls == []
 
 
-# usecases/routes.stops_from_payload
+# usecases/route_legs.stops_from_payload
 
 
 def test_stops_skip_lunch_and_free_and_follow_order_in_slot():
@@ -152,7 +152,7 @@ def test_stops_skip_lunch_and_free_and_follow_order_in_slot():
         _slot("afternoon", 5, kind="free"),
         _slot("morning", 6, point=None, order=1, aid="NOPOINT"),  # 点の無い体験も飛ばす
     ]
-    stops = routes.stops_from_payload(_payload(slots))
+    stops = route_legs.stops_from_payload(_payload(slots))
     assert [s[0] for s in stops] == [1, 3, 4, 5]
     assert stops[0] == (1, 39.01, 139.81)
 
@@ -163,10 +163,10 @@ def test_stops_lunch_slot_with_activity_is_kept_between_morning_and_afternoon():
         _slot("lunch", 2, point=(39.02, 139.82)),
         _slot("morning", 1, point=(39.01, 139.81)),
     ]
-    assert [s[0] for s in routes.stops_from_payload(_payload(slots))] == [1, 2, 3]
+    assert [s[0] for s in route_legs.stops_from_payload(_payload(slots))] == [1, 2, 3]
 
 
-# usecases/routes.build_route
+# usecases/route_legs.build_route
 
 
 def _three_stops() -> PlanPayload:
@@ -189,7 +189,7 @@ async def test_build_route_legs_from_origin_and_between_stops():
         n = len(calls)
         return httpx.Response(200, json=_ok_with(duration=600.4 * n, distance=1000.6 * n))
 
-    out = await routes.build_route(_three_stops(), ORIGIN, _settings(), transport=httpx.MockTransport(handler))
+    out = await route_legs.build_route(_three_stops(), ORIGIN, _settings(), transport=httpx.MockTransport(handler))
     assert isinstance(out, RoutePayload)
     assert out.error is None
     assert [(leg.from_no, leg.to_no) for leg in out.legs] == [(0, 1), (1, 2), (2, 3)]
@@ -207,7 +207,7 @@ async def test_build_route_legs_from_origin_and_between_stops():
 @pytest.mark.asyncio
 async def test_build_route_fixture_duration_is_used():
     transport = httpx.MockTransport(lambda r: httpx.Response(200, json=OK))
-    out = await routes.build_route(_three_stops(), None, _settings(), transport=transport)
+    out = await route_legs.build_route(_three_stops(), None, _settings(), transport=transport)
     assert [(leg.from_no, leg.to_no) for leg in out.legs] == [(1, 2), (2, 3)]  # 出発点が無ければ体験どうしだけ
     assert all(leg.duration_s == 910 and leg.distance_m == 13488 for leg in out.legs)
     assert out.origin is None and out.error is None
@@ -228,7 +228,7 @@ async def test_build_route_skips_same_place():
             _slot("afternoon", 3, point=HOKODATE),
         ]
     )
-    out = await routes.build_route(payload, None, _settings(), transport=httpx.MockTransport(handler))
+    out = await route_legs.build_route(payload, None, _settings(), transport=httpx.MockTransport(handler))
     assert [(leg.from_no, leg.to_no) for leg in out.legs] == [(2, 3)]
     assert calls == [[SAKE, HOKODATE]]
     assert out.error is None
@@ -240,7 +240,7 @@ async def test_build_route_noroute_drops_only_that_leg():
         coords = _coords(request.url)
         return httpx.Response(200, json=NOROUTE if coords[0] == MOTOTAKI else OK)
 
-    out = await routes.build_route(_three_stops(), ORIGIN, _settings(), transport=httpx.MockTransport(handler))
+    out = await route_legs.build_route(_three_stops(), ORIGIN, _settings(), transport=httpx.MockTransport(handler))
     assert [(leg.from_no, leg.to_no) for leg in out.legs] == [(0, 1), (2, 3)]
     assert out.error == PARTIAL and out.error_code == "partial"
 
@@ -250,7 +250,7 @@ async def test_build_route_timeout_gives_empty_legs_and_error():
     def handler(request):
         raise httpx.ConnectTimeout("timeout", request=request)
 
-    out = await routes.build_route(_three_stops(), ORIGIN, _settings(), transport=httpx.MockTransport(handler))
+    out = await route_legs.build_route(_three_stops(), ORIGIN, _settings(), transport=httpx.MockTransport(handler))
     assert out.legs == []
     # 全部の区間が取れなければ「一部」ではない
     assert out.error == FAILED and out.error_code == "failed"
@@ -265,7 +265,7 @@ async def test_build_route_disabled_makes_no_request():
         calls.append(str(request.url))
         return httpx.Response(200, json=OK)
 
-    out = await routes.build_route(
+    out = await route_legs.build_route(
         _three_stops(), ORIGIN, _settings(osrm_enabled=False), transport=httpx.MockTransport(handler)
     )
     assert calls == []
@@ -281,7 +281,7 @@ async def test_build_route_single_stop_without_origin_has_no_legs():
         return httpx.Response(200, json=OK)
 
     payload = _payload([_slot("morning", 1, point=MOTOTAKI)])
-    out = await routes.build_route(payload, None, _settings(), transport=httpx.MockTransport(handler))
+    out = await route_legs.build_route(payload, None, _settings(), transport=httpx.MockTransport(handler))
     assert out.legs == [] and out.error is None and calls == []
 
 
@@ -296,9 +296,9 @@ def test_schemas_shape():
 
 
 def test_haversine_same_place_threshold():
-    assert routes.SAME_PLACE_M == 100
-    assert routes.haversine_m(*MARUIKE, *SAKE) < 100
-    assert routes.haversine_m(*MOTOTAKI, *HOKODATE) > 5000
+    assert route_legs.SAME_PLACE_M == 100
+    assert route_legs.haversine_m(*MARUIKE, *SAKE) < 100
+    assert route_legs.haversine_m(*MOTOTAKI, *HOKODATE) > 5000
 
 
 # POST /route・GET /route/origins
@@ -339,19 +339,19 @@ def api(mrepos):
 
 @pytest.fixture
 def osrm_calls(monkeypatch):
-    """`routes.build_route` に MockTransport を差し込む（本番コードに試験用の口は作らない）。設定は有効な OSRM。"""
+    """`route_legs.build_route` に MockTransport を差し込む（本番コードに試験用の口は作らない）。設定は有効な OSRM。"""
     calls: list[list[tuple[float, float]]] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
         calls.append(_coords(request.url))
         return httpx.Response(200, json=_ok_with(duration=600.0, distance=1000.0))
 
-    real = routes.build_route
+    real = route_legs.build_route
 
     async def with_mock(payload, origin, settings, *, transport=None, lang="ja", **kwargs):
         return await real(payload, origin, settings, transport=httpx.MockTransport(handler), lang=lang, **kwargs)
 
-    monkeypatch.setattr(routes, "build_route", with_mock)
+    monkeypatch.setattr(route_legs, "build_route", with_mock)
     box = {"settings": _settings()}
     monkeypatch.setattr(route_router, "get_settings", lambda: box["settings"])
     calls_box = {"calls": calls, "box": box}
@@ -618,7 +618,7 @@ def _ok_snap(d_from: float, d_to: float, duration: float = 600.0) -> dict:
 def test_fixture_waypoints_are_near_the_road():
     # route_ok.json は実際の応答（道路まで 166 m・12 m）。どちらも閾値の内側
     assert [w["distance"] for w in OK["waypoints"]] == pytest.approx([166.006571068, 12.288610962])
-    assert all(w["distance"] <= routes.STOP_SNAP_MAX_M for w in OK["waypoints"])
+    assert all(w["distance"] <= route_legs.STOP_SNAP_MAX_M for w in OK["waypoints"])
 
 
 @pytest.mark.asyncio
@@ -630,7 +630,7 @@ async def test_build_route_far_origin_drops_every_leg():
             return httpx.Response(200, json=_ok_snap(31_500.0, 10.0))
         return httpx.Response(200, json=_ok_snap(10.0, 10.0))
 
-    out = await routes.build_route(_three_stops(), ORIGIN, _settings(), transport=httpx.MockTransport(handler))
+    out = await route_legs.build_route(_three_stops(), ORIGIN, _settings(), transport=httpx.MockTransport(handler))
     assert out.legs == []
     assert out.error == ORIGIN_FAR and out.error_code == "origin_far"
     assert out.origin == ORIGIN
@@ -642,7 +642,7 @@ async def test_build_route_origin_within_1000m_is_kept():
         origin_leg = _coords(request.url)[0] == (ORIGIN.lat, ORIGIN.lon)
         return httpx.Response(200, json=_ok_snap(999.0 if origin_leg else 10.0, 10.0))
 
-    out = await routes.build_route(_three_stops(), ORIGIN, _settings(), transport=httpx.MockTransport(handler))
+    out = await route_legs.build_route(_three_stops(), ORIGIN, _settings(), transport=httpx.MockTransport(handler))
     assert len(out.legs) == 3 and out.error is None and out.error_code is None
 
 
@@ -654,7 +654,7 @@ async def test_build_route_far_stop_omits_only_that_leg():
         a, b = _coords(request.url)
         return httpx.Response(200, json=_ok_snap(400.0 if a == far else 10.0, 400.0 if b == far else 10.0))
 
-    out = await routes.build_route(_three_stops(), ORIGIN, _settings(), transport=httpx.MockTransport(handler))
+    out = await route_legs.build_route(_three_stops(), ORIGIN, _settings(), transport=httpx.MockTransport(handler))
     assert [(leg.from_no, leg.to_no) for leg in out.legs] == [(0, 1), (1, 2)]
     assert out.error == STOP_FAR and out.error_code == "stop_far"
 
@@ -662,14 +662,14 @@ async def test_build_route_far_stop_omits_only_that_leg():
 @pytest.mark.asyncio
 async def test_build_route_stop_at_300m_is_kept():
     transport = httpx.MockTransport(lambda r: httpx.Response(200, json=_ok_snap(300.0, 300.0)))
-    out = await routes.build_route(_three_stops(), ORIGIN, _settings(), transport=transport)
+    out = await route_legs.build_route(_three_stops(), ORIGIN, _settings(), transport=transport)
     assert len(out.legs) == 3 and out.error is None
 
 
 @pytest.mark.asyncio
 async def test_build_route_every_leg_noroute_is_unroutable():
     transport = httpx.MockTransport(lambda r: httpx.Response(200, json=NOROUTE))
-    out = await routes.build_route(_three_stops(), ORIGIN, _settings(), transport=transport)
+    out = await route_legs.build_route(_three_stops(), ORIGIN, _settings(), transport=transport)
     assert out.legs == []
     assert out.error == UNROUTABLE and out.error_code == "unroutable"
 
@@ -681,7 +681,7 @@ async def test_build_route_noroute_and_timeout_mixed_is_failed():
             raise httpx.ReadTimeout("slow", request=request)
         return httpx.Response(200, json=NOROUTE)
 
-    out = await routes.build_route(_three_stops(), ORIGIN, _settings(), transport=httpx.MockTransport(handler))
+    out = await route_legs.build_route(_three_stops(), ORIGIN, _settings(), transport=httpx.MockTransport(handler))
     assert out.legs == [] and out.error == FAILED and out.error_code == "failed"
 
 
@@ -699,7 +699,7 @@ async def test_build_route_fetches_legs_concurrently_and_keeps_order():
         in_flight["now"] -= 1
         return httpx.Response(200, json=_ok_snap(10.0, 10.0, duration=60.0 * (1 + list(delays).index(a))))
 
-    out = await routes.build_route(_three_stops(), ORIGIN, _settings(), transport=httpx.MockTransport(handler))
+    out = await route_legs.build_route(_three_stops(), ORIGIN, _settings(), transport=httpx.MockTransport(handler))
     assert in_flight["max"] == 3
     assert [(leg.from_no, leg.to_no) for leg in out.legs] == [(0, 1), (1, 2), (2, 3)]
     assert [leg.duration_s for leg in out.legs] == [60, 120, 180]
@@ -725,7 +725,7 @@ def test_route_request_origin_mode_and_ref():
 def test_route_schema_imports_no_app_modules():
     import ast
 
-    src = (Path(routes.__file__).parents[1] / "schemas" / "route.py").read_text(encoding="utf-8")
+    src = (Path(route_legs.__file__).parents[1] / "schemas" / "route.py").read_text(encoding="utf-8")
     mods = [n.module or "" for n in ast.walk(ast.parse(src)) if isinstance(n, ast.ImportFrom)]
     mods += [a.name for n in ast.walk(ast.parse(src)) if isinstance(n, ast.Import) for a in n.names]
     assert not [m for m in mods if m.startswith("app") and not m.startswith("app.schemas.")]
@@ -752,13 +752,13 @@ def test_post_route_records_origin_mode_and_ref(api, mrepos, osrm_calls, mode, r
 
 
 def test_post_route_far_origin_is_200_with_code_and_recorded(api, mrepos, monkeypatch):
-    real = routes.build_route
+    real = route_legs.build_route
 
     async def with_mock(payload, origin, settings, *, transport=None, lang="ja"):
         t = httpx.MockTransport(lambda r: httpx.Response(200, json=_ok_snap(141_700.0, 10.0)))
         return await real(payload, origin, settings, transport=t, lang=lang)
 
-    monkeypatch.setattr(routes, "build_route", with_mock)
+    monkeypatch.setattr(route_legs, "build_route", with_mock)
     monkeypatch.setattr(route_router, "get_settings", lambda: _settings())
     _login(api)
     conv_id, snap_id = _conv_with_snapshot(mrepos, _me(api))
@@ -818,8 +818,8 @@ async def test_road_profiles_foot_url_and_base():
 @pytest.mark.parametrize("profile", ["driving", "foot"])
 @pytest.mark.parametrize("distance", [8000, 8001])
 async def test_road_profiles_warning_boundary(monkeypatch, profile, distance):
-    monkeypatch.setattr(routes, "haversine_m", lambda *a: distance)
-    out = await routes.build_route(
+    monkeypatch.setattr(route_legs, "haversine_m", lambda *a: distance)
+    out = await route_legs.build_route(
         _three_stops(),
         None,
         _settings(),
@@ -834,8 +834,8 @@ async def test_road_profiles_warning_boundary(monkeypatch, profile, distance):
 # 2行になった。注記は「線を出した長い区間」があるときだけ。
 @pytest.mark.asyncio
 async def test_road_profiles_walk_long_only_for_drawn_legs(monkeypatch):
-    monkeypatch.setattr(routes, "haversine_m", lambda *a: 9000)
-    down = await routes.build_route(
+    monkeypatch.setattr(route_legs, "haversine_m", lambda *a: 9000)
+    down = await route_legs.build_route(
         _three_stops(), None, _settings(), profile="foot", transport=httpx.MockTransport(lambda r: httpx.Response(503))
     )
     assert down.legs == [] and down.error_code == "failed" and down.warnings == []
@@ -845,7 +845,7 @@ async def test_road_profiles_walk_long_only_for_drawn_legs(monkeypatch):
         calls.append(r)
         return httpx.Response(200, json=OK) if len(calls) == 1 else httpx.Response(503)
 
-    partial = await routes.build_route(
+    partial = await route_legs.build_route(
         _three_stops(), None, _settings(), profile="foot", transport=httpx.MockTransport(half)
     )
     assert len(partial.legs) == 1 and partial.error_code == "partial" and partial.warnings == ["walk_long"]
@@ -858,17 +858,17 @@ async def test_road_profiles_snapshot_events_and_dedup(monkeypatch):
     conv = await repos.create_conversation(user.id, "テスト")
     snap = await repos.add_snapshot(conv.id, _three_stops().model_dump(mode="json"), {}, None, "chat", None)
     conv_id, snap_id = conv.id, snap.id
-    real = routes.build_route
+    real = route_legs.build_route
 
     async def mocked(payload, origin, settings, **kwargs):
         return await real(
             payload, origin, settings, **kwargs, transport=httpx.MockTransport(lambda r: httpx.Response(200, json=OK))
         )
 
-    monkeypatch.setattr(routes, "build_route", mocked)
+    monkeypatch.setattr(route_legs, "build_route", mocked)
 
     async def call(profile="foot", trigger="auto", origin=None, snapshot_id=snap_id, conversation_id=conv_id):
-        return await routes.route_for_snapshot(
+        return await route_legs.route_for_snapshot(
             repos, user, conversation_id, snapshot_id, origin, _settings(), profile=profile, trigger=trigger
         )
 
@@ -894,7 +894,7 @@ def test_road_profiles_post_route(api, mrepos, monkeypatch):
         assert kwargs["profile"] == "foot" and kwargs["trigger"] == "auto"
         return RoutePayload(legs=[], warnings=["walk_long"])
 
-    monkeypatch.setattr(routes, "route_for_snapshot", mocked)
+    monkeypatch.setattr(route_legs, "route_for_snapshot", mocked)
     _login(api)
     res = api.post("/route", json={"conversation_id": 1, "snapshot_id": 1, "profile": "foot", "trigger": "auto"})
     assert res.status_code == 200 and res.json()["warnings"] == ["walk_long"]
@@ -906,30 +906,30 @@ async def test_road_profiles_default_snapshot_and_user_then_auto(monkeypatch):
     user = await repos.create_user("road-default", "テスト", "en")
     conv = await repos.create_conversation(user.id, "テスト")
     snap = await repos.add_snapshot(conv.id, _three_stops().model_dump(mode="json"), {}, None, "chat", None)
-    real = routes.build_route
+    real = route_legs.build_route
 
     async def mocked(payload, origin, settings, **kwargs):
         return await real(
             payload, origin, settings, **kwargs, transport=httpx.MockTransport(lambda r: httpx.Response(200, json=OK))
         )
 
-    monkeypatch.setattr(routes, "build_route", mocked)
+    monkeypatch.setattr(route_legs, "build_route", mocked)
     args = (repos, user, conv.id, snap.id, None, _settings())
-    out = await routes.route_for_snapshot(*args)
+    out = await route_legs.route_for_snapshot(*args)
     assert all(leg.profile == "driving" for leg in out.legs) and out.warnings == []
     assert repos._events[0].data["profile"] == "driving" and repos._events[0].data["trigger"] == "user"
-    await routes.route_for_snapshot(*args, trigger="auto")
-    await routes.route_for_snapshot(*args, trigger="auto")
+    await route_legs.route_for_snapshot(*args, trigger="auto")
+    await route_legs.route_for_snapshot(*args, trigger="auto")
     assert len(repos._events) == 2
     snap2 = await repos.add_snapshot(conv.id, _three_stops().model_dump(mode="json"), {}, None, "chat", None)
-    await routes.route_for_snapshot(repos, user, conv.id, snap2.id, None, _settings(), trigger="auto")
+    await route_legs.route_for_snapshot(repos, user, conv.id, snap2.id, None, _settings(), trigger="auto")
     assert len(repos._events) == 3
 
 
 def test_road_profiles_warning_translations():
     from app.usecases.i18n import t
 
-    assert routes.WALK_LONG_M == 8000
+    assert route_legs.WALK_LONG_M == 8000
     assert t("route.walk_long", "ja") == "徒歩では遠い区間があります（車の利用を想定した行程です）"
     assert t("route.walk_long", "en") == "Some legs are long on foot; this plan assumes a car."
 
@@ -955,7 +955,7 @@ async def test_lunch_route_uses_chronological_visit_numbers_from_old_payload():
             _slot("morning", 1, point=MOTOTAKI),
         ]
     )
-    out = await routes.build_route(
+    out = await route_legs.build_route(
         payload, ORIGIN, _settings(), transport=httpx.MockTransport(lambda r: httpx.Response(200, json=OK))
     )
     assert [(leg.from_no, leg.to_no) for leg in out.legs] == [(0, 1), (1, 2), (2, 3)]

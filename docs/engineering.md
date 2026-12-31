@@ -80,7 +80,7 @@ flowchart LR
     B -.-> GS["外部: 地図（OpenFreeMap・国土地理院）<br>フォント（Google Fonts）"]
 ```
 
-- OSRM は、地図に描く経路線と区間の所要時間の表示に使います。計画の移動時間は、OSRM で事前に計算した表（`chokai_knowledge/data/travel_times.json`、作成は [`scripts/build_travel_times.py`](../scripts/build_travel_times.py)）と、表にない組の直線距離からの見積もりです。実行時に OSRM を待ってプランを組むことはありません（[`usecases/routes.py`](../backend/app/usecases/routes.py)、[`planning/core/travel.py`](../backend/app/usecases/planning/core/travel.py)）。
+- OSRM は、地図に描く経路線と区間の所要時間の表示に使います。計画の移動時間は、OSRM で事前に計算した表（`chokai_knowledge/data/travel_times.json`、作成は [`scripts/build_travel_times.py`](../scripts/build_travel_times.py)）と、表にない組の直線距離からの見積もりです。実行時に OSRM を待ってプランを組むことはありません（[`usecases/route_legs.py`](../backend/app/usecases/route_legs.py)、[`planning/core/travel.py`](../backend/app/usecases/planning/core/travel.py)）。
 - 会話の内容は外部の AI サービスに送りません。サーバーから外への通信は、気象庁の予報・警報だけです。ブラウザは、地図（OpenFreeMap、読めないときは国土地理院）とフォント（Google Fonts）を外から読みます（[`docs/development.md`](development.md)）。
 - 設計の全体は [`docs/architecture.md`](architecture.md)、LLM まわりは [`docs/llm.md`](llm.md) にあります。
 

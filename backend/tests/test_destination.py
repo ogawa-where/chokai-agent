@@ -10,7 +10,7 @@ from planning_fakes import fair, state
 from app.catalog.activity_store import _load_origins, get_planning_data
 from app.schemas.plan import PlanAction, PlanTraceRow
 from app.schemas.route import LatLon
-from app.usecases import routes
+from app.usecases import route_legs
 from app.usecases.planning.apply.preferences import ActionError, apply_action
 from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.origin import resolve_place, return_point, stated_destination
@@ -131,7 +131,7 @@ def test_return_leg_and_default():
 
 
 def test_aliases_and_candidates():
-    candidates = routes.origin_candidates()
+    candidates = route_legs.origin_candidates()
     assert candidates[0].id == D.origins[0].id
     assert {"office", "trailhead", "station"} <= {o.kind for o in candidates}
     for o in D.origins:
@@ -153,15 +153,15 @@ def test_route_destination(monkeypatch):
             "routes": [{"geometry": {"type": "LineString", "coordinates": []}, "distance": 100, "duration": 60}],
         }, "ok"
 
-    monkeypatch.setattr(routes.osrm_client, "route_with_reason", fake)
+    monkeypatch.setattr(route_legs.osrm_client, "route_with_reason", fake)
     end = LatLon(lat=38.92, lon=139.84)
     result = asyncio.run(
-        routes.build_route(p, LatLon(lat=39.2, lon=139.9), SimpleNamespace(osrm_enabled=True), destination=end)
+        route_legs.build_route(p, LatLon(lat=39.2, lon=139.9), SimpleNamespace(osrm_enabled=True), destination=end)
     )
     assert result.legs[-1].to_no == 100
-    last = routes.stops_from_payload(p)[-1]
+    last = route_legs.stops_from_payload(p)[-1]
     same = LatLon(lat=last[1], lon=last[2])
-    result = asyncio.run(routes.build_route(p, None, SimpleNamespace(osrm_enabled=True), destination=same))
+    result = asyncio.run(route_legs.build_route(p, None, SimpleNamespace(osrm_enabled=True), destination=same))
     assert all(x.to_no != 100 for x in result.legs)
 
     async def far(points, **kwargs):
@@ -170,8 +170,8 @@ def test_route_destination(monkeypatch):
             body["waypoints"][-1]["distance"] = 1001
         return body, why
 
-    monkeypatch.setattr(routes.osrm_client, "route_with_reason", far)
-    result = asyncio.run(routes.build_route(p, None, SimpleNamespace(osrm_enabled=True), destination=end))
+    monkeypatch.setattr(route_legs.osrm_client, "route_with_reason", far)
+    result = asyncio.run(route_legs.build_route(p, None, SimpleNamespace(osrm_enabled=True), destination=end))
     assert result.error_code == "partial" and all(x.to_no != 100 for x in result.legs)
 
 
@@ -220,7 +220,7 @@ def test_snapshot_route_and_point_events(monkeypatch):
 
         return RoutePayload(legs=[], origin=origin)
 
-    monkeypatch.setattr(routes, "build_route", fake)
+    monkeypatch.setattr(route_legs, "build_route", fake)
 
     async def run():
         repos = MemoryRepos()
@@ -230,16 +230,16 @@ def test_snapshot_route_and_point_events(monkeypatch):
         p = plan(st, NOW, fair(DAY), data=D)
         await snapshot_store.save_snapshot(repos, user.id, conv.id, p, "chat", None, None)
         first = (await repos.list_snapshots(conv.id))[-1]
-        await routes.route_for_snapshot(repos, user, conv.id, first.id, None, Settings())
+        await route_legs.route_for_snapshot(repos, user, conv.id, first.id, None, Settings())
         assert seen[-1][1].lat == st.origin.lat
         st.destination = resolve_place("象潟駅", D)
         p = plan(st, NOW, fair(DAY), data=D)
         snap = await snapshot_store.save_snapshot(repos, user.id, conv.id, p, "chat", None, None)
-        await routes.route_for_snapshot(repos, user, conv.id, snap.id, None, Settings())
+        await route_legs.route_for_snapshot(repos, user, conv.id, snap.id, None, Settings())
         assert seen[-1][0].lat == st.origin.lat
         assert seen[-1][1].lat == st.destination.lat
         override = LatLon(lat=39.123456, lon=139.876543)
-        await routes.route_for_snapshot(
+        await route_legs.route_for_snapshot(
             repos, user, conv.id, snap.id, None, Settings(), destination=override, destination_mode="tap"
         )
         assert seen[-1][1] == override

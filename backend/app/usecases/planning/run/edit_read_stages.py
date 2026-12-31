@@ -207,7 +207,7 @@ def ask_what_to_change(run: EditRun) -> PlanPayload | None:
     """文からも LLM の操作からも、変える操作が1つも読めない（条件も変わらない）ときは、どこを変えたいかを聞く（無関係な体験を外す案を出さない）。"""
     markers = bool(run.ops) and all(
         o.op == "replace" and o.kind in ("vague", "ask", "offer", "absent") for o in run.ops
-    )  # 聞き返しの段（chat_turn/edit_asks）が答えなかったときの備え
+    )  # 聞き返しの段（chat_turn/edit_confirm_stages）が答えなかったときの備え
     if (run.ops and not markers) or not run.pristine:
         return None
     return unchanged_record(run, t("edit.ask_change", run.lang))

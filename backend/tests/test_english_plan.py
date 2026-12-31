@@ -620,16 +620,16 @@ def test_late_start_warning_english():
 @pytest.mark.asyncio
 async def test_route_errors_english_by_code():
     from app.core.settings import Settings
-    from app.usecases import routes
+    from app.usecases import route_legs
 
     s = Settings(osrm_base_url="http://osrm:5000", osrm_timeout_s=1.0, osrm_enabled=False)
     p = PlanPayload(status="ok", plan_state=PlanState())
-    out = await routes.build_route(p, None, s, lang="en")
+    out = await route_legs.build_route(p, None, s, lang="en")
     assert out.error_code == "disabled" and out.error == "Route search is not available"
-    out = await routes.build_route(p, None, s)
+    out = await route_legs.build_route(p, None, s)
     assert out.error == "ルート検索は使えません"
     for code in ("origin_far", "stop_far", "partial", "failed", "disabled", "unroutable"):
-        assert _no_ja(routes.route_error(code, "en")) and JA.search(routes.route_error(code))
+        assert _no_ja(route_legs.route_error(code, "en")) and JA.search(route_legs.route_error(code))
 
 
 def test_saved_title_english():
@@ -652,7 +652,7 @@ def test_plan_note_text_english():
 
 
 def test_placeless_clarification_from_dictionary():
-    from app.usecases.placeless import PlacelessHint
+    from app.usecases.facility_questions import PlacelessHint
 
     assert tr("clarify.from_plan", "en") == "If you mean another place, please tell me its name."
     assert tr("clarify.from_plan") == "ほかの場所のことでしたら、場所の名前を教えてください。"
@@ -660,7 +660,7 @@ def test_placeless_clarification_from_dictionary():
 
 def test_chat_fallbacks_from_dictionary():
     from app.usecases import chat_turn
-    from app.usecases.chat_turn import events
+    from app.usecases.chat_turn import sse_events as events
 
     assert tr("answer.no_grounded") == events.NO_GROUNDED_ANSWER
     assert tr("answer.no_grounded", "en") == events.NO_GROUNDED_ANSWER_EN

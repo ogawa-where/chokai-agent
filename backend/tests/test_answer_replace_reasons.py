@@ -10,7 +10,7 @@ from langchain_core.messages import HumanMessage
 from app.core.settings import Settings
 from app.schemas.chat import AnswerReplaceReason
 from app.usecases.chat_turn import stream_chat_turn
-from app.usecases.chat_turn.events import NO_GROUNDED_ANSWER
+from app.usecases.chat_turn.sse_events import NO_GROUNDED_ANSWER
 from app.usecases.planning.core.turn_args import PlanTurn
 from tests.chat_fakes import ScriptedChatModel, only
 

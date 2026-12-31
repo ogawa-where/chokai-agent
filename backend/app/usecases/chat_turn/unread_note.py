@@ -1,6 +1,6 @@
 """読み残しの検出の本体（planning/read/unread.py の節の判定に、既存の読み取りと規則での試し読みを足す）。返事の最後の一言を作る。
 
-節ごとに、(1) 既存の読み取りのどれかが読める（planning/run/unread_reader.Reader）、(2) LLM の引数が根拠にした、
+節ごとに、(1) 既存の読み取りのどれかが読める（planning/run/unread_probe.Reader）、(2) LLM の引数が根拠にした、
 (3) その節だけを plan_day の規則に通すと条件・好み・行程・直しの記録が動く、のどれかなら「読まれた」。
 どれでもない節だけを返す。試し読みは状態を書かない（表示中のプランの写しに対して走らせる）。"""
 
@@ -19,7 +19,7 @@ from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
 from app.usecases.planning.read.unread import EDIT_VERB, clauses, substantive, unread_clauses
 from app.usecases.planning.run.run_plan_day import run_plan_day
-from app.usecases.planning.run.unread_reader import Reader
+from app.usecases.planning.run.unread_probe import Reader
 
 logger = logging.getLogger(__name__)
 

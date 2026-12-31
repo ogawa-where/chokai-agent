@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.usecases.one_question import keep_first_question
+from app.usecases.first_question_only import keep_first_question
 from app.usecases.question_writer import question_shape
 
 

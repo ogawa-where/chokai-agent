@@ -29,7 +29,7 @@ from app.usecases.answer_check import (
 from app.usecases.chat_turn import llm_factory
 from app.usecases.chat_turn.answer_stream import unanswered
 from app.usecases.chat_turn.sources import subject_sites
-from app.usecases.placeless import (
+from app.usecases.facility_questions import (
     PlacelessHint,
     site_terms,
 )
