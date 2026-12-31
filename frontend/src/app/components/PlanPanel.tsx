@@ -15,7 +15,7 @@ import { hasLunchDetail } from "../lib/plan";
 // 中の小部品は親と一緒に描き直す（モジュールの t を読む）。
 import { PLAN_ROW_STAGGER_MS, PLAN_ROW_FADE_MS, PLAN_ROWS_MAX_MS } from "../lib/revealTiming";
 import { activityImage, useImageManifest } from "../lib/images";
-import { type ReactNode, type CSSProperties, Suspense, useEffect, useRef, useState } from "react";
+import { type ReactNode, type CSSProperties, type RefObject, Suspense, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useBackToClose } from "../lib/useBackToClose";
 import { Loader2, X } from "lucide-react";
@@ -585,6 +585,89 @@ function usePlanWorkspace(
   return { link, route, routeOpen, routeSave, routeDraft, onOpenRoute };
 }
 
+// 計画パネルの見出しの右端（更新中の表示と閉じるボタン）。
+function PlanPanelTrailing({
+  busy,
+  readOnly,
+  onClose,
+}: {
+  busy: boolean;
+  readOnly: boolean;
+  onClose: () => void;
+}): JSX.Element {
+  return (
+    <>
+      {busy && (
+        <span
+          className="flex items-center gap-1 text-muted-foreground shrink-0"
+          style={{ fontSize: "0.875rem" }}
+          role="status"
+        >
+          <Loader2 size={14} className="animate-spin" aria-hidden />
+          {t("plan.updating")}
+        </span>
+      )}
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label={t("plan.close")}
+        className="icon-button shrink-0"
+        data-testid="plan-close"
+        hidden={readOnly}
+      >
+        <X size={18} />
+      </button>
+    </>
+  );
+}
+
+// スマホのシートの見出しの右端（更新中の表示と「会話へ戻る」）。
+function PlanOverlayTrailing({
+  busy,
+  backRef,
+  onClose,
+}: {
+  busy: boolean;
+  backRef: RefObject<HTMLButtonElement>;
+  onClose: () => void;
+}): JSX.Element {
+  return (
+    <>
+      {busy && (
+        <>
+          <Loader2 size={16} className="animate-spin shrink-0 text-muted-foreground" aria-hidden />
+          <span role="status" className="sr-only" data-testid="plan-updating-status">
+            {t("plan.updating")}
+          </span>
+        </>
+      )}
+      <button
+        ref={backRef}
+        type="button"
+        onClick={onClose}
+        className="back-button shrink-0 inline-flex items-center gap-1 min-h-[44px] min-w-[44px] border border-input-border"
+        data-testid="plan-overlay-back"
+      >
+        <X size={18} aria-hidden />
+        {t("plan.back_to_chat")}
+      </button>
+    </>
+  );
+}
+
+// シートの中でタブで行き来できる要素（閉じた details の中身は除く）。
+function overlayTabbables(root: HTMLElement | null): HTMLElement[] {
+  return Array.from(
+    root?.querySelectorAll<HTMLElement>(
+      'a[href], summary, button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]',
+    ) ?? [],
+  ).filter(
+    (el) =>
+      !el.closest("[hidden]") &&
+      !(el.tagName === "SUMMARY" ? el.parentElement?.parentElement : el)?.closest("details:not([open])"),
+  );
+}
+
 export function PlanPanel({
   controls,
   onClose,
@@ -621,30 +704,7 @@ export function PlanPanel({
           editable={!readOnly && !controls.historical}
           route={route}
           onOpenRoute={onOpenRoute}
-          trailing={
-            <>
-              {busy && (
-                <span
-                  className="flex items-center gap-1 text-muted-foreground shrink-0"
-                  style={{ fontSize: "0.875rem" }}
-                  role="status"
-                >
-                  <Loader2 size={14} className="animate-spin" aria-hidden />
-                  {t("plan.updating")}
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label={t("plan.close")}
-                className="icon-button shrink-0"
-                data-testid="plan-close"
-                hidden={readOnly}
-              >
-                <X size={18} />
-              </button>
-            </>
-          }
+          trailing={<PlanPanelTrailing busy={busy} readOnly={readOnly} onClose={onClose} />}
         />
       </header>
       {controls.error && (
@@ -735,15 +795,7 @@ export function PlanOverlay({
       if (e.defaultPrevented || target?.closest('[role="dialog"]') !== sheetRef.current) return;
       if (e.key === "Escape") closeRef.current();
       if (e.key !== "Tab") return;
-      const elements = Array.from(
-        sheetRef.current?.querySelectorAll<HTMLElement>(
-          'a[href], summary, button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]',
-        ) ?? [],
-      ).filter(
-        (el) =>
-          !el.closest("[hidden]") &&
-          !(el.tagName === "SUMMARY" ? el.parentElement?.parentElement : el)?.closest("details:not([open])"),
-      );
+      const elements = overlayTabbables(sheetRef.current);
       const first = elements[0];
       const last = elements.at(-1);
       if (e.shiftKey && document.activeElement === first) {
@@ -827,28 +879,7 @@ export function PlanOverlay({
               editable={!controls.historical}
               route={route}
               onOpenRoute={onOpenRoute}
-              trailing={
-                <>
-                  {busy && (
-                    <>
-                      <Loader2 size={16} className="animate-spin shrink-0 text-muted-foreground" aria-hidden />
-                      <span role="status" className="sr-only" data-testid="plan-updating-status">
-                        {t("plan.updating")}
-                      </span>
-                    </>
-                  )}
-                  <button
-                    ref={backRef}
-                    type="button"
-                    onClick={onClose}
-                    className="back-button shrink-0 inline-flex items-center gap-1 min-h-[44px] min-w-[44px] border border-input-border"
-                    data-testid="plan-overlay-back"
-                  >
-                    <X size={18} aria-hidden />
-                    {t("plan.back_to_chat")}
-                  </button>
-                </>
-              }
+              trailing={<PlanOverlayTrailing busy={busy} backRef={backRef} onClose={onClose} />}
             />
           </div>
         </header>
