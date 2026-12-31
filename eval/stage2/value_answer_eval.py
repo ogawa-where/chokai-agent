@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-for path in (ROOT / "backend", ROOT / "backend/tests"):
+for path in (ROOT / "backend",):
     sys.path.insert(0, str(path))
 
 from value_keyword_eval import metrics

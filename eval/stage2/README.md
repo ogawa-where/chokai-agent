@@ -36,7 +36,7 @@ backend/.venv/bin/python eval/stage2/e5_retention.py                            
 
 # E1'（実際の LLM。vLLM はホストの 127.0.0.1:8000 から届かないので、backend のイメージでコンテナの網から）
 docker run --rm --network chokai-agent_default --user "$(id -u):$(id -g)" \
-  -v "$PWD":/repo -w /repo -e PYTHONPATH=/repo/backend:/repo/backend/tests \
+  -v "$PWD":/repo -w /repo -e PYTHONPATH=/repo/backend \
   -e VLLM_BASE_URL=http://vllm:8000/v1 -e HOME=/tmp \
   chokai-backend:local python eval/stage2/extraction_eval.py --run-name e1-full
 # → eval/stage2/results/extraction/<run-name>/{raw.jsonl,metrics.json}（100件で約15分）
@@ -79,7 +79,7 @@ backend/.venv/bin/python eval/stage2/area_mention_eval.py --out results/area_men
 ```bash
 cd backend && .venv/bin/python ../eval/stage2/value_coverage.py --run-name <名前>
 # → eval/stage2/results/value_coverage/<run-name>/{metrics.json,report.md}（LLM なし。1,376 プランで数秒〜1分）
-# 小さい確認: .venv/bin/pytest -q tests/test_value_coverage_eval.py（1日×2つの価値）
+# 小さい確認: .venv/bin/pytest -q tests/evalsets/test_value_coverage_eval.py（1日×2つの価値）
 ```
 
 - 日付は 2026-11〜2027-10 の毎月15日（12日）＋盛りの4日（2027-05-03 GW・雪の回廊、07-24 高山植物、08-14 お盆・祭り・海、10-09 紅葉）。now＝前日 20:00 JST、天気 None（晴れ扱い）。大人2人・体力ふつう・出発 9:00・終了は既定、車あり／車なし。地域は全部

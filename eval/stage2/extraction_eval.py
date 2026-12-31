@@ -11,7 +11,7 @@
 vLLM にはホストから届かないので、backend のイメージでコンテナのネットワークから実行する:
 
     docker run --rm --network chokai-agent_default --user "$(id -u):$(id -g)" \\
-      -v "$PWD":/repo -w /repo -e PYTHONPATH=/repo/backend:/repo/backend/tests \\
+      -v "$PWD":/repo -w /repo -e PYTHONPATH=/repo/backend \\
       -e VLLM_BASE_URL=http://vllm:8000/v1 -e HOME=/tmp \\
       chokai-backend:local python eval/stage2/extraction_eval.py [--ids I001,F001] [--run-name NAME]
 
@@ -37,7 +37,7 @@ from datetime import datetime
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-for p in (REPO / "backend", REPO / "backend" / "tests"):
+for p in (REPO / "backend",):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
@@ -224,13 +224,13 @@ def aggregate(rows: list[dict], key: str) -> dict:
 
 async def run_one(item: dict, llm_required, settings, data, now: datetime) -> dict:
     from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
-    from planning_fakes import fair
 
     from app.usecases.planning.apply.apply_args import apply_args
     from app.usecases.planning.core.turn_args import PlanDayArgs
     from app.usecases.planning.read.matching import evidence_ok
     from app.usecases.planning.run.run_plan_day import current_plan_block
     from app.usecases.prompts.system import SYSTEM_PROMPT
+    from tests.support.planning_fakes import fair
 
     today = now.date()
     prior = build_state(item.get("prior"))
