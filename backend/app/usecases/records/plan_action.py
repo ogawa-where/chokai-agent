@@ -40,9 +40,7 @@ from app.usecases.planning.read.edit_request import PlanEditOp, PlanEditResult
 from app.usecases.planning.run.edit_unchanged_replies import keep_shown_and_ask
 from app.usecases.planning.run.engine import (
     build_plan,
-    day_is_over,
     infer_cross_area,
-    needs_date,
     rebuild_for_direction,
 )
 from app.usecases.planning.run.pending_answers import pending_intake_action
@@ -102,62 +100,6 @@ class PlanActionResult:
         """テストが (payload, snapshot) に展開するための並び。アプリ側は項目で参照する。"""
         yield self.payload
         yield self.snapshot
-
-
-def plan_action_trace(
-    payload: PlanPayload,
-    previous: PlanPayload | None,
-    action: PlanAction | None,
-    answered: bool,
-    *,
-    now: datetime | None = None,
-) -> list[PlanTraceRow]:
-    """エンジンの分岐に合わせる。体験の選択では候補を採点し直さない。
-
-    build_plan は呼ぶたびに天気を取る。日付つきの payload は PlanContext（季節・日の出入りの窓）も作る。
-    聞き取りは Evaluator・組み立ての前に返る。
-    """
-    keys = ["read"] if answered else []
-    if payload.status == "need_experience" and payload.question and payload.question.options:
-        keys.append("experience")
-    if payload.date is not None and not (payload.question and payload.question.key == "values"):
-        keys.append("weather")
-    # 完了済みのプランも、変更前後の比較のために組み立ててよい
-    compared = (
-        previous is not None
-        and previous.status == "ok"
-        and action is not None
-        and action.kind != "undo"
-        and not (action.kind == "chip" and (action.chip_id or "").startswith("time:"))
-    )
-    if compared and now is not None and previous is not None:
-        from app.catalog.activity_store import get_planning_data
-
-        before = previous.plan_state
-        local_now = now.astimezone(JST)
-        compared = (
-            not needs_date(before, local_now.date())
-            and not day_is_over(before, local_now, get_planning_data())
-            and (not before.intake or before.weather_sig is not None)
-        )
-    if payload.status == "ok" or compared:
-        keys.append("availability")
-    if payload.status == "ok":
-        # お昼への移動も含め、組み立てが記録した0分の移動も数える。
-        if (
-            payload.departure is not None
-            or sum(s.kind == "activity" for s in payload.slots) >= 2
-            or any(s.travel_minutes is not None for s in payload.slots)
-        ):
-            keys.append("travel")
-        if any(s.kind == "lunch" for s in payload.slots):
-            keys.append("lunch")
-    if payload.status in ("need_date", "need_time", "need_question"):
-        keys.append("next_question")
-    if payload.status == "ok":
-        keys.append("plan")
-    keys.append("compose")
-    return [PlanTraceRow(key=key) for key in keys]
 
 
 def _plan_highlight_meta(text: str, payload: PlanPayload, lang: str) -> dict:

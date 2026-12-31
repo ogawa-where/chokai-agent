@@ -12,7 +12,7 @@ import pytest
 from app.catalog.activity_store import DataIntegrityError, load_planning_data
 from app.core.settings import get_settings
 from app.schemas.plan import HistoryEntry, Interest, PlanAction, PlanPayload, Question
-from app.usecases.answer_check import check_answer, fact_name_groups, grounding_violations
+from app.usecases.answer_check import fact_name_groups, grounding_violations
 from app.usecases.geo.route_legs import origin_candidates
 from app.usecases.planning.apply.preferences import apply_action
 from app.usecases.planning.apply.restore import apply_restore, dismissed_items
@@ -132,11 +132,6 @@ def test_answer_names_share_identity_but_other_activities_still_fail():
     payload = plan(state(DAY), NOW, fair(DAY), data=D)
     aid = next(s.activity_id for s in payload.slots if s.activity_id)
     activity = D.activities[aid]
-    assert "name" not in check_answer(activity.title_en, payload, data=D).kinds
-    outside = next(
-        a for a in D.activities.values() if a.title not in payload.model_dump_json() and a.title_en != activity.title_en
-    )
-    assert "name" in check_answer(outside.title_en, payload, data=D).kinds
     assert not grounding_violations(
         activity.title_en, sources=activity.title, name_sources=activity.title, name_groups=fact_name_groups(D)
     )

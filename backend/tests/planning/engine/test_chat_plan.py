@@ -332,14 +332,14 @@ def test_text_explicit_excluded_mention_is_verbatim(data):
 def test_text_need_date_and_day_over(data):
     from datetime import datetime
 
+    from app.usecases.i18n import t
     from app.usecases.planning.core.dates import JST
     from app.usecases.planning.run.engine import plan
-    from app.usecases.planning.write.answer_text import DAY_OVER_TEXT, NEED_DATE_TEXT
 
-    assert plan_answer_text(_payload(state(None), fair(DAY), data), "", data) == NEED_DATE_TEXT
+    assert plan_answer_text(_payload(state(None), fair(DAY), data), "", data) == t("answer.need_date")
     late = datetime(2026, 10, 11, 18, 30, tzinfo=JST)
     p = plan(state(late.date()), late, fair(late.date()), data=data)
-    assert plan_answer_text(p, "", data) == DAY_OVER_TEXT
+    assert plan_answer_text(p, "", data) == t("answer.day_over_today")
 
 
 def test_text_change_note_comes_first(data):
@@ -371,7 +371,6 @@ TOMORROW = date(2026, 10, 12)  # NOW は 2026-10-11 10:00
 def test_text_and_summary_need_time(data):
     import json
 
-    from app.usecases.answer_check import fallback_text
     from app.usecases.planning.write.plan_summary import plan_block_text, summarize_payload
     from app.usecases.prompts.plan import INSTRUCTION_NEED_TIME
 
@@ -380,7 +379,6 @@ def test_text_and_summary_need_time(data):
     text = plan_answer_text(p, "", data)
     assert text == "何時ごろ出発しますか？"
     assert "今から" not in text
-    assert fallback_text(p) == text
     body = json.loads(summarize_payload(p))
     assert body["status"] == "need_time" and "slots" not in body
     assert body["time_chips"] == ["朝から（9時）", "午後から", "14時", "15時"]
@@ -1222,10 +1220,10 @@ async def test_ok_plan_discards_llm_text_even_after_search(store):
 async def test_not_grounded_fact_is_dropped(store, monkeypatch):
     """根拠のない事実は残さない"""
     from app.usecases.chat_turn import answer_repair
-    from app.usecases.chat_turn import sse_events as turn_events
+    from app.usecases.i18n import t as translate
 
     async def not_grounded(text, sources, **kw):
-        return turn_events.FACT_NOT_GROUNDED, ["not_grounded"]
+        return translate("answer.fact_not_grounded"), ["not_grounded"]
 
     monkeypatch.setattr(answer_repair, "repair_turn_answer", not_grounded)
     t = turn()
@@ -1239,7 +1237,7 @@ async def test_not_grounded_fact_is_dropped(store, monkeypatch):
     )
     (rep,) = only(events, "answer_replace")
     assert rep["text"] == plan_answer_text(t.latest, S044) and rep["reasons"] == ["plan_updated"]
-    assert turn_events.FACT_NOT_GROUNDED not in rep["text"]
+    assert translate("answer.fact_not_grounded") not in rep["text"]
 
 
 @pytest.mark.asyncio

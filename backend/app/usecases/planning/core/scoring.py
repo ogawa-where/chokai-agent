@@ -11,7 +11,6 @@ from datetime import date as Date
 from datetime import timedelta
 
 from app.catalog.activity_store import PREF_CODE, Activity
-from app.usecases.i18n import t as _t
 from app.usecases.planning.core.plan_context import EFFORT_CAPS, Hit, PlanContext
 
 W_INTEREST = 0.40
@@ -34,7 +33,6 @@ SEASON_RANGES: dict[str, tuple[tuple[int, int], tuple[int, int]]] = {
 }
 # fmt: on
 # 通年（sunset）・未確認（starry_sky）のタグは見ごろとして数えない（「今が見ごろ」の理由にしない）
-SEASON_LABELS = {k: _t(f"season.{k}") for k in SEASON_RANGES}  # 雪・雪どけ・新緑…（英語は t(key, "en")）
 # 季節タグ無しの f_season。低すぎるとタグ無しの体験の点が下がって 2 件目が減り、高すぎると見ごろの体験の割合が下がる。2 件目を減らさない値のうち見ごろの割合が最も高い 0.3
 NO_SEASON_TAG = 0.3
 # 車なしで乗合・鉄道が使えず、一般のタクシーだけで行く体験の乗数。「定期の手段を先に」をどれだけ強くするかの判断で、データでは決まらない

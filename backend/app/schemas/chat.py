@@ -14,11 +14,6 @@ from app.schemas.errors import SseErrorCode
 from app.schemas.highlight import Highlight
 from app.schemas.limits import INT64_MAX, UUID_PATTERN, ensure_utf8
 
-# SSE イベント種別。
-# `turn`（最初に1回）・`queue`（生成枠の順番待ち）は /chat と /plan の SSE、`result` は /plan の SSE だけ（routers/chat.py・plan.py）
-SSEEventType = Literal[
-    "turn", "queue", "tool_start", "plan", "tool_end", "token", "answer_replace", "done", "error", "result"
-]
 # answer_replace の理由（照合で見つかった違反の種類。duplicate＝同じ本文の繰り返しを1回に、
 # period＝根拠に無い時期の言い方、relation＝根拠に無い位置の関係（「管理棟付近の」）、
 # plan_updated＝同じターンでプランを組み直した・前置きが流れた、phone_owner＝電話番号に付けた組織名の

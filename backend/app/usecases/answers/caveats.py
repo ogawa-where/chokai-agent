@@ -676,11 +676,6 @@ def english_place_words(question: str) -> list[str]:
     return out
 
 
-def subject_sites(question: str, data) -> list:
-    """問いの場所（Site のリスト）。長い語から当て、重なる短い語は数えない。英語の地名は日本語の語にして引く。"""
-    return _subject_sites(question, data)[0]
-
-
 def _subject_sites(question: str, data) -> tuple[list, bool]:
     """（問いの場所, 問いの地名で決まったか）。地名が無く facility_questions.associated_place で推した場所は False。"""
 

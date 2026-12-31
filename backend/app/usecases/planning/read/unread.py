@@ -48,12 +48,6 @@ EDIT_REQUEST = re.compile(
     r"\b(?:add|remove|drop|skip|swap|replace|change|move|include|put|make|shorten|extend|start|end|finish|leave|take|want|would like|like to|prefer|rather)\b",
     re.I,
 )
-# 体験・場所の種類の語（名指しでなくても中身がある）
-_KIND = re.compile(
-    r"温泉|滝|海|湖|池|川|山|湿原|神社|寺|雪|紅葉|桜|花|景色|写真|夕日|夕陽|星|酒|蔵|そば|ラーメン|寿司|魚|肉|カフェ|喫茶|牧場|馬|カヌー|カヤック|サイクリング|自転車|登山|ハイキング|散策|散歩|博物館|美術館|ガイド|体験|施設|公園|展望|レストラン|食堂|お店|店|"
-    r"\b(?:hot springs?|onsen|waterfalls?|falls|sea|ocean|beach|lake|pond|river|mountain|hiking|hike|wetlands?|shrine|temple|snow|foliage|cherry|scenery|photos?|sunset|sake|brewery|soba|ramen|sushi|cafe|farm|horse|canoe|kayak|cycling|bike|museum|tour|guide|restaurant|park|view)\b",
-    re.I,
-)
 # 強い中身（動詞が無くても、読まれなかったら言う）：数字つきの時刻・日付・人数、出発地、昼食
 _STRONG = re.compile(
     r"\d{1,2}\s*(?:時|:\d{2})|\d{1,2}\s*月|\d{1,2}\s*日(?![間目])|来月|再来月|来週|今週|明日|あした|明後日|あさって|[月火水木金土日]曜|週末|連休|\d+\s*(?:人|名|にん)|[一二三四五六七八九十]\s*人|出発|集合|スタート|お昼|昼食|ランチ|弁当|"

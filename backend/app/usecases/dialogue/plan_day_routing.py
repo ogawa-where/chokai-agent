@@ -208,9 +208,6 @@ _CONDITION = re.compile(
     r"|出発|帰りたい|に帰|までに|まで(?:に)?(?:戻|帰)|\d{1,2}\s*時|\d{1,2}:\d{2}|午前|午後|(?:朝|昼|夕方)から"
     r"|\b(?:alone|solo|by myself|just me|my wife and i|me and my wife|couple|family|kids?|children|toddler|baby|start(?:ing)? (?:at|from|around)|leave at|back by|be back|return by|in the (?:morning|afternoon)|\d{1,2}\s*(?:am|pm|a\.m\.|p\.m\.))\b"
 )
-_REQUEST = re.compile(
-    r"\b(?:can|could|shall) (?:we|you)\b|\blet's\b|\bplease\b|にして|して(?:ください|ほしい|もらえ)|でお願い|お願いします|に変え|に変更"
-)
 
 
 def pending_answer(shown, text, lang="ja", today=date(2000, 1, 1), data=None):

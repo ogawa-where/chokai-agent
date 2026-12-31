@@ -33,7 +33,7 @@ class TurnSources:
 
 @dataclass
 class TurnViolation:
-    kind: str  # assertion | out_of_scope | phone | count | name | period | relation | citation
+    kind: str  # assertion | out_of_scope | phone | count | name | period | relation | region | volcano | citation
     span: str
     sentence: int  # split_sentences の添字
 

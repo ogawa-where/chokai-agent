@@ -31,7 +31,7 @@ from app.usecases.planning.core.plan_context import (
     PlanContext,
     tag_label,
 )
-from app.usecases.planning.core.templates import NOTE_WINTER_ROAD, TOZAN_NOTE, T  # noqa: F401
+from app.usecases.planning.core.templates import T  # noqa: F401
 from app.usecases.planning.write.render_assumptions import capitalize_first
 from app.usecases.planning.write.render_notices import link_for, merge_notices, notice_of
 from app.usecases.planning.write.render_notices import rule_text as rule_text
@@ -287,12 +287,3 @@ def theme(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> Theme | No
         id=",".join(values),
         text=t("theme.values.two" if len(labels) > 1 else "theme.values.one", lang, a=labels[0], b=labels[-1]),
     )
-
-
-def free_label(minutes: int, lang: str = "ja") -> str:
-    """自由時間の目安（30 分単位に丸める）。「約2時間」「約1時間半」「約30分」。"""
-    q = max(1, round(minutes / 30))
-    h, half = divmod(q, 2)
-    if h == 0:
-        return t("free.half_hour", lang)
-    return t("free.hours_half" if half else "free.hours", lang, h=h)

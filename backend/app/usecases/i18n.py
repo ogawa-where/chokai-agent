@@ -885,9 +885,6 @@ T: dict[str, dict[str, str]] = {
             "band.4": ("6時間以上", "6 h or more"),
             "slot.lunch_title": ("昼食・休憩（地域内で）", "Lunch & rest (in the area)"),
             "slot.free_title": ("自由時間", "Free time"),
-            "free.half_hour": ("約30分", "about 30 min"),
-            "free.hours": ("約{h}時間", "about {h} h"),
-            "free.hours_half": ("約{h}時間半", "about {h}.5 h"),
             "free.note": ("この枠は短めです（自由時間 {free}）", "This slot is short (free time {free})"),
             # 判定が組み立てた理由（gates の Hit.why_key。{rule_why} は規則の why）
             "why.effort_now": ("今の目安は「{label}」です", 'Your current level is "{label}".'),

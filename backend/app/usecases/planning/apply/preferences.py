@@ -46,21 +46,6 @@ VALUE_SOURCES = {"question", "text", "focus", "pin", "save", "remove", "refine",
 YOUNGEST_LABELS = {
     k: t(f"youngest.{k}") for k in ("none", "preschool", "elementary_low", "elementary_high", "junior_high_plus")
 }
-CONDITION_LABELS = {
-    k: t(f"label.{k}")
-    for k in (
-        "visit_date",
-        "party_size",
-        "youngest",
-        "has_75plus",
-        "has_car",
-        "pets",
-        "wheelchair",
-        "effort",
-        "start_time",
-        "end_time",
-    )
-}
 
 
 # 終了時刻の「日の入りまで」の選択肢。値は None（17:00 と日の入りの早い方）にする

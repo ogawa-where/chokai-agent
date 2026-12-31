@@ -134,13 +134,6 @@ def test_period_carry_through_values_and_cards():
     assert next_q.status == "need_date" and next_q.date_chips == p.date_chips
 
 
-def test_trace_values_does_not_search():
-    p = chat()
-    rows = plan_action.plan_action_trace(p, None, None, True, now=NOW)
-    assert "experience" not in [r.key for r in rows]
-    assert "next_question" in [r.key for r in rows]
-
-
 def test_snapshot_events_export_and_csv(tmp_path):
     from app.cli.export_experiment import parse_args, run
 

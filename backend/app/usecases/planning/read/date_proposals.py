@@ -129,9 +129,6 @@ def proposes_date(user_text: str, today: Date, anchor: Date | None = None) -> bo
     return rest_raw != raw and _BARE_DATE_TAIL_EN.fullmatch(rest_raw) is not None
 
 
-ASK_DATE_NOTE = tr("note.need_date")
-
-
 ASK_DATE_NOTES = {tr("note.need_date", x) for x in ("ja", "en")}
 
 

@@ -10,12 +10,12 @@ import pytest
 from app.catalog.activity_store import get_planning_data
 from app.usecases.answers.caveats import (
     CATALOG,
+    _subject_sites,
     english_place_words,
     is_doing_question,
     is_present,
     render_caveats,
     required_caveats,
-    subject_sites,
 )
 from app.usecases.lang import EN
 from app.usecases.planning.core.dates import JST
@@ -45,7 +45,7 @@ def ids(question: str, data, answer: str = "", now: datetime = OCT) -> list[str]
 
 
 def site_names(question: str, data) -> list[str]:
-    return [s.name for s in subject_sites(question, data)]
+    return [s.name for s in _subject_sites(question, data)[0]]
 
 
 @pytest.mark.parametrize(

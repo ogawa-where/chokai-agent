@@ -21,7 +21,6 @@ from app.usecases.answer_check import (
     ASSERTION_PATTERNS,
     HEDGE,
     TurnSources,
-    check_answer,
     check_turn_answer,
     fact_name_groups,
     out_of_scope_terms,
@@ -586,15 +585,6 @@ async def test_grep_with_plan_day_runs_and_one_more_search_is_offered(store_park
     assert [g for g, _ in store_parking.grep_calls] == ["獅子ヶ鼻湿原"]
     assert [e["tool"] for e in only(events, "tool_start")] == ["plan_day", "grep_knowledge", "search_knowledge"]
     assert [t["function"]["name"] for t in llm.seen_tools[1]] == ["search_knowledge", "grep_knowledge"]
-
-
-def test_plan_turn_check_covers_phone_count_and_facility_names(data):
-    p = plan(state(DAY), NOW, fair(DAY), data=data)
-    tool = "| 滝の小屋 | 定員30名 | 0234-72-5886 |"
-    res = check_answer("滝の小屋は0234-72-5886、定員30名です。", p, data=data, tool_texts=[tool])
-    assert res.ok, res.violations
-    bad = check_answer("大平山荘は0234-11-2222、定員40名です。", p, data=data, tool_texts=[tool])
-    assert {"phone", "count", "name"} <= set(bad.kinds)
 
 
 # 検索の語の取りこぼしの補い（獅子ヶ鼻湿原のトイレ）

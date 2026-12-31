@@ -17,7 +17,6 @@ from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
 from app.usecases.planning.read.date_proposals import apply_period_chips
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.run_plan_day import run_plan_day
-from app.usecases.planning.write.render import free_label
 from tests.support.planning_fakes import NOW, fair, state
 
 TODAY = Date(2026, 10, 12)  # 月曜
@@ -152,14 +151,6 @@ def test_period_chip_is_accepted_by_plan(data):
 
 
 # 短い枠
-
-
-@pytest.mark.parametrize(
-    "minutes,label",
-    [(120, "約2時間"), (150, "約2時間半"), (105, "約2時間"), (60, "約1時間"), (40, "約30分"), (20, "約30分")],
-)
-def test_free_label(minutes, label):
-    assert free_label(minutes) == label
 
 
 def test_short_single_item_slot_gets_free_note(data):

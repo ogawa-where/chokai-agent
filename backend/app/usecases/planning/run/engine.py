@@ -115,9 +115,6 @@ def needs_date(state: PlanState, today) -> bool:
     return bool(state.pending_date_choices) or d is None or d < today
 
 
-ASK_TIME_NOTE = t("note.ask_time")
-
-
 def _needs_time(state: PlanState, now: datetime) -> bool:
     """出発時刻を聞くか。今日・明日で出発が未定なら、聞いてからプランを出す。
 
@@ -137,10 +134,6 @@ def _needs_time(state: PlanState, now: datetime) -> bool:
 
 def _is_time_chip(action: PlanAction) -> bool:
     return action.kind == "chip" and (action.chip_id or "").startswith("time:")
-
-
-DAY_OVER_NOTE_TODAY = t("note.day_over_today")
-DAY_OVER_NOTE_LATE = t("note.day_over_late")
 
 
 def day_is_over(state: PlanState, now: datetime, data: PlanningData) -> bool:
