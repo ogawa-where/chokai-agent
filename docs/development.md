@@ -195,6 +195,33 @@ make index          # 検索インデックスを GPU で作り直す（vLLM を
 
 測定の方法と数字は [evaluation.md](evaluation.md) にあります。
 
+### 部品を外す・繰り返す・比べる
+
+`e2e_runner.py` と `shishigahana_eval.py` に共通の引数があります（LLM が要るのは流すときだけ）。
+
+| 引数 | 内容 |
+|---|---|
+| `--qa-set <jsonl>` | 質問集を選ぶ（複数回指定できる） |
+| `--repeat N` | 同じ質問をN回流す。質問ごとの合格率と、全体の安定度（N回とも同じ判定だった質問の割合）を `summary.json` に出す |
+| `--set KEY=VALUE` | backend の設定を上書きする（例 `--set answer_check_skip=phone,citation`）。使った設定は結果の `summary.json` と `metrics.json` に残る |
+
+`answer_check_skip` は通常の答えの照合・直しで外す群（カンマ区切り）です。違反の種類は `assertion`・`out_of_scope`・`phone`・`count`・`name`・`period`・`relation`・`region`・`volcano`・`citation`、決まった直し方の段は `duplicate`・`contact`・`internal_id`・`place_name` です。既定は空（全部有効）。外した群の違反と、外した直し方が何件あったかは、`summary.json` の `answer_check` に数が出ます。計画エンジンの安全の検査は外せません。
+
+```
+python eval/compare_runs.py eval/e2e_results/<基準> eval/e2e_results/<新>   # 良くなった・悪くなった質問
+```
+
+`summary.json` が無い古い結果も、`transcripts.jsonl` から作って比べます。
+
+### 照合（検査器）の成績表
+
+```
+python eval/checker_export.py eval/e2e_results/<run> -o labels.jsonl   # 人が正誤を付ける一覧（.csv も可）
+python eval/checker_score.py labels.jsonl                              # 誤検出率・見逃し率
+```
+
+一覧には、照合が落とした・直した文（`flagged`）と、通した文の無作為の標本（`passed`。既定 100 件）が、ツール結果の該当部分つきで入ります。人が `label` に、`flagged` なら `correct`（妥当）か `wrong`（正しい文を落とした）、`passed` なら `ok` か `missed`（根拠が無いのに通した）を入れます。照合の記録は評価の実行時だけ `transcripts.jsonl` の `check_trace` に残り、本番の記録には何も足しません。
+
 ## 配備と運用
 
 | 文書 | 内容 |

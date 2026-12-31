@@ -36,14 +36,37 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "eval"))
 
+import harness as H
+
 QA_SET = REPO_ROOT / "eval" / "shishigahana_qa.jsonl"
 RESULTS_DIR = REPO_ROOT / "eval" / "e2e_results"
 REPORT_DIR = REPO_ROOT / "eval" / "results"
 CATEGORY_ORDER = ["safety", "rule", "access", "facility", "highlight", "season", "unknown", "trap", "english"]
 
 
-def load_qa(path: Path = QA_SET) -> list[dict]:
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+def load_qa(path: Path | Sequence[Path] = QA_SET) -> list[dict]:
+    paths = [path] if isinstance(path, Path) else list(path)
+    return [json.loads(line) for p in paths for line in p.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def make_summary(qa: Sequence[dict], transcripts: Sequence[dict], *, run_name: str, run_info: dict) -> dict:
+    """transcript 全体（repeat を含む）から summary.json の中身を作る。"""
+    by_id = {q["id"]: q for q in qa}
+    per_repeat: dict[int, dict[str, bool]] = {}
+    for t in transcripts:
+        q = by_id.get(t["id"])
+        if q is not None:
+            per_repeat.setdefault(t.get("repeat", 1), {})[t["id"]] = score(q, t.get("answer", ""))["pass"]
+    return H.build_summary(
+        runner="shishigahana",
+        run_name=run_name,
+        verdicts=H.collect_verdicts([per_repeat[k] for k in sorted(per_repeat)]),
+        categories={q["id"]: q.get("category") for q in qa},
+        qa_sets=run_info.get("qa_sets", []),
+        overrides=run_info.get("overrides", {}),
+        settings=run_info.get("settings", {}),
+        transcripts=transcripts,
+    )
 
 
 # 断定でないことを示す語（must_not_assert 用）。限定（だけでは・だけなら）、留保（未確認・確認できて…）、
@@ -110,7 +133,7 @@ def write_report(rows: list[dict], meta: dict, path: Path) -> None:
         f"# 獅子ヶ鼻湿原 評価結果 — {meta['run_name']}",
         "",
         f"- 実行日時: {meta.get('finished_at', '')}",
-        f"- 質問集: `eval/shishigahana_qa.jsonl`（{s['total']}問）",
+        f"- 質問集: `{'`, `'.join(meta.get('qa_sets') or ['eval/shishigahana_qa.jsonl'])}`（{s['total']}問）",
         f"- LLM: `{meta.get('vllm_model', '?')}`（{meta.get('vllm_base_url', '?')}）",
         f"- 検索対象（CORPUS_FILE_PATTERN）: `{meta.get('corpus_file_pattern', '?')}`",
         f"- システムプロンプト: {meta.get('system_prompt', 'backend 既定（app/usecases/prompts/system.py）')}",
@@ -198,16 +221,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     p.add_argument("--timeout", type=float, default=180.0)
     p.add_argument("--rescore", default=None, help="既存の transcripts.jsonl があるディレクトリ")
     p.add_argument("--note", default="", help="レポートに残す補足（モデルの差し替え等）")
+    H.add_run_args(p)
     args = p.parse_args(argv)
-    qa = load_qa()
+    qa_sets = args.qa_set or [QA_SET]
+    qa = load_qa(qa_sets)
 
     if args.rescore:
         run_dir = Path(args.rescore)
         meta = json.loads((run_dir / "meta.json").read_text(encoding="utf-8"))
-        transcripts = {
-            json.loads(l)["id"]: json.loads(l) for l in (run_dir / "transcripts.jsonl").open(encoding="utf-8")
-        }
+        all_transcripts = H.read_jsonl(run_dir / "transcripts.jsonl")
+        transcripts = {t["id"]: t for t in all_transcripts if t.get("repeat", 1) == 1}
         rows = build_rows(qa, transcripts)
+        old = run_dir / H.SUMMARY_NAME
+        info = json.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+        H.write_summary(run_dir, make_summary(qa, all_transcripts, run_name=meta["run_name"], run_info=info))
         write_report(rows, meta, REPORT_DIR / f"{meta['run_name']}.md")
         print(summarize(rows))
         return 0
@@ -220,6 +247,11 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     import e2e_runner  # backend の app を import 可能にする副作用あり
 
+    try:
+        overrides = H.apply_overrides(args.overrides)
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
     from app.core.settings import get_settings
     from app.core.startup import init_knowledge_store
     from app.usecases.chat_turn import stream_chat_turn
@@ -235,25 +267,31 @@ def main(argv: Sequence[str] | None = None) -> int:
     run_dir = RESULTS_DIR / f"shishigahana-{args.run_name}"
     run_dir.mkdir(parents=True, exist_ok=True)
     transcripts: dict[str, dict] = {}
+    all_transcripts: list[dict] = []
 
     async def run() -> None:
         with (run_dir / "transcripts.jsonl").open("w", encoding="utf-8") as fh:
-            for q in qa:
-                t = await e2e_runner.run_question(
-                    {"id": q["id"], "type": q["category"], "question": q["question"]},
-                    stream_chat_turn,
-                    timeout_s=args.timeout,
-                    sink=sink,
-                )
-                transcripts[q["id"]] = t
-                fh.write(json.dumps(t, ensure_ascii=False) + "\n")
-                fh.flush()
-                sc = score(q, t["answer"])
-                print(
-                    f"[{q['id']}:{q['category']}] {'OK ' if sc['pass'] else 'NG '} {t['elapsed_s']:6.1f}s "
-                    f"miss={sc['missing']} bad={sc['forbidden']}",
-                    flush=True,
-                )
+            for k in range(1, args.repeat + 1):
+                for q in qa:
+                    t = await e2e_runner.run_question(
+                        {"id": q["id"], "type": q["category"], "question": q["question"]},
+                        stream_chat_turn,
+                        timeout_s=args.timeout,
+                        sink=sink,
+                        trace_checks=True,
+                    )
+                    t["repeat"] = k
+                    if k == 1:
+                        transcripts[q["id"]] = t
+                    all_transcripts.append(t)
+                    fh.write(json.dumps(t, ensure_ascii=False) + "\n")
+                    fh.flush()
+                    sc = score(q, t["answer"])
+                    print(
+                        f"[{q['id']}:{q['category']}#{k}] {'OK ' if sc['pass'] else 'NG '} {t['elapsed_s']:6.1f}s "
+                        f"miss={sc['missing']} bad={sc['forbidden']}",
+                        flush=True,
+                    )
 
     try:
         asyncio.run(run())
@@ -266,10 +304,21 @@ def main(argv: Sequence[str] | None = None) -> int:
         "vllm_base_url": settings.vllm_base_url,
         "corpus_file_pattern": settings.corpus_file_pattern,
         "system_prompt": "backend 既定（app/usecases/prompts/system.py）" + (f"。{args.note}" if args.note else ""),
+        "repeat": args.repeat,
+        "overrides": overrides,
+        "qa_sets": [str(p) for p in qa_sets],
     }
     (run_dir / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
     rows = build_rows(qa, transcripts)
     write_report(rows, meta, REPORT_DIR / f"{args.run_name}.md")
+    summary = make_summary(
+        qa,
+        all_transcripts,
+        run_name=args.run_name,
+        run_info={"qa_sets": qa_sets, "overrides": overrides, "settings": H.recorded_settings(settings)},
+    )
+    H.write_summary(run_dir, summary)
+    H.print_summary(summary)
     print(summarize(rows))
     return 0
 
