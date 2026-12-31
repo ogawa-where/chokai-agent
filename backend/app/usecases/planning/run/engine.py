@@ -288,21 +288,13 @@ class _PlanRun:
         self.action = action
         self.data = data
         self.lang = lang
-        self._: Any = None
-        self.a: Any = None
-        self.act: Any = None
         self.adding: Any = None
-        self.alternative: Any = None
         self.before: Any = None
-        self.choice: Any = None
         self.ctx: Any = None
         self.cur_slots: Any = None
-        self.ev: Any = None
         self.focus_notes: Any = None
-        self.h: Any = None
         self.note: Any = None
         self.original_action: Any = None
-        self.parsed_stay: Any = None
         self.payload: Any = None
         self.previous_payload: Any = None
         self.repick: Any = None
@@ -321,42 +313,13 @@ class _PlanRun:
 
 def _plan_start(r: _PlanRun) -> Any:
     """このターンの今・データ・出発の準備（操作の種類の判定）。"""
-    (
-        action,
-        data,
-        lang,
-        now,
-        original_action,
-        previous_payload,
-        repick,
-        requests,
-        special,
-        stable,
-        state,
-        today,
-        weather,
-    ) = (
-        r.action,
-        r.data,
-        r.lang,
-        r.now,
-        r.original_action,
-        r.previous_payload,
-        r.repick,
-        r.requests,
-        r.special,
-        r.stable,
-        r.state,
-        r.today,
-        r.weather,
-    )
+    action, data, lang, now, state, weather = r.action, r.data, r.lang, r.now, r.state, r.weather
     data = data or get_planning_data()
     data = duration_data(data, state)
     now = now.astimezone(JST)
     today = now.date()
     result = ActionResult(state=state.model_copy(deep=True))
     stay_ack = ""
-    parsed_stay = None
     special = action and (
         (action.kind == "chip" and (action.chip_id or "").startswith(("stay:", "origin:")))
         or (
@@ -389,7 +352,6 @@ def _plan_start(r: _PlanRun) -> Any:
     r.data = data
     r.now = now
     r.original_action = original_action
-    r.parsed_stay = parsed_stay
     r.previous_payload = previous_payload
     r.repick = repick
     r.requests = requests
@@ -467,17 +429,14 @@ def _plan_apply_action(r: _PlanRun) -> Any:
     (
         action,
         before,
-        choice,
         cur_slots,
         data,
         lang,
         now,
         original_action,
-        parsed_stay,
         repick,
         result,
         special,
-        st,
         state,
         stay_ack,
         today,
@@ -485,17 +444,14 @@ def _plan_apply_action(r: _PlanRun) -> Any:
     ) = (
         r.action,
         r.before,
-        r.choice,
         r.cur_slots,
         r.data,
         r.lang,
         r.now,
         r.original_action,
-        r.parsed_stay,
         r.repick,
         r.result,
         r.special,
-        r.st,
         r.state,
         r.stay_ack,
         r.today,
@@ -550,9 +506,7 @@ def _plan_apply_action(r: _PlanRun) -> Any:
                 return origin_question_payload
     r.action = action
     r.before = before
-    r.choice = choice
     r.cur_slots = cur_slots
-    r.parsed_stay = parsed_stay
     r.result = result
     r.st = st
     r.stay_ack = stay_ack
@@ -561,9 +515,8 @@ def _plan_apply_action(r: _PlanRun) -> Any:
 
 def _plan_intake_questions(r: _PlanRun) -> Any:
     """聞き取りの途中の問い（日付が要る・価値・体験・出発地など）。聞き返す場合は payload を返す。"""
-    action, choice, data, lang, now, payload, result, st, state, today, warm, weather = (
+    action, data, lang, now, payload, result, st, state, today, weather = (
         r.action,
-        r.choice,
         r.data,
         r.lang,
         r.now,
@@ -572,7 +525,6 @@ def _plan_intake_questions(r: _PlanRun) -> Any:
         r.st,
         r.state,
         r.today,
-        r.warm,
         r.weather,
     )
     if active(st) and "voi" in st.asked and action and action.kind == "set_conditions" and "party" in state.asked:
@@ -653,7 +605,6 @@ def _plan_intake_questions(r: _PlanRun) -> Any:
             if payload.question:
                 payload.question.text = payload.notes[0]
         return payload
-    r.choice = choice
     r.payload = payload
     r.warm = warm
     return _CONTINUE
@@ -879,14 +830,10 @@ def _plan_time_questions(r: _PlanRun) -> Any:
 
 def _plan_focus(r: _PlanRun) -> Any:
     """中心の体験が組めないときの案内。返す場合は payload。"""
-    act, action, alternative, ctx, data, ev, focus_notes, lang, now, st, state, weather = (
-        r.act,
+    action, ctx, data, lang, now, st, state, weather = (
         r.action,
-        r.alternative,
         r.ctx,
         r.data,
-        r.ev,
-        r.focus_notes,
         r.lang,
         r.now,
         r.st,
@@ -927,10 +874,7 @@ def _plan_focus(r: _PlanRun) -> Any:
                     )
                 )
         st.focus = None
-    r.act = act
-    r.alternative = alternative
     r.ctx = ctx
-    r.ev = ev
     r.focus_notes = focus_notes
     return _CONTINUE
 
@@ -1067,37 +1011,15 @@ def _note_unavailable_experiences(
 
 def _plan_assemble(r: _PlanRun) -> Any:
     """組み立て（assemble_day）と天気の変化・変化の1行の準備。"""
-    (
-        action,
-        adding,
-        before,
-        ctx,
-        cur_slots,
-        data,
-        focus_notes,
-        lang,
-        note,
-        now,
-        previous_payload,
-        res,
-        result,
-        st,
-        stable,
-        state,
-        weather,
-    ) = (
+    action, before, cur_slots, data, focus_notes, lang, now, previous_payload, result, st, stable, state, weather = (
         r.action,
-        r.adding,
         r.before,
-        r.ctx,
         r.cur_slots,
         r.data,
         r.focus_notes,
         r.lang,
-        r.note,
         r.now,
         r.previous_payload,
-        r.res,
         r.result,
         r.st,
         r.stable,
@@ -1153,7 +1075,7 @@ def _plan_assemble(r: _PlanRun) -> Any:
 
 def _plan_payload(r: _PlanRun) -> Any:
     """PlanPayload を作り、組めなかった案内を足す。"""
-    action, ctx, data, focus_notes, lang, note, now, payload, res, result, slots, st, today, weather = (
+    action, ctx, data, focus_notes, lang, note, now, res, result, st, today, weather = (
         r.action,
         r.ctx,
         r.data,
@@ -1161,10 +1083,8 @@ def _plan_payload(r: _PlanRun) -> Any:
         r.lang,
         r.note,
         r.now,
-        r.payload,
         r.res,
         r.result,
-        r.slots,
         r.st,
         r.today,
         r.weather,
@@ -1327,12 +1247,11 @@ def _add_departure(payload: PlanPayload, res, ctx: PlanContext, st: PlanState, d
 
 def _apply_outcome_notes(r: _PlanRun, payload: PlanPayload, action: PlanAction) -> list:
     """直した結果の変化の 1 行を payload に付ける。依頼の組（key, value）を返す。"""
-    before, data, lang, now, requests, res, result, st, state, weather, wnote = (
+    before, data, lang, now, res, result, st, state, weather, wnote = (
         r.before,
         r.data,
         r.lang,
         r.now,
-        r.requests,
         r.res,
         r.result,
         r.st,
@@ -1373,7 +1292,6 @@ def _apply_outcome_notes(r: _PlanRun, payload: PlanPayload, action: PlanAction) 
 def _plan_decorate(r: _PlanRun) -> Any:
     """余り時間・同行者・出発地・件数などを足して payload を返す。"""
     (
-        _,
         action,
         adding,
         ctx,
@@ -1390,7 +1308,6 @@ def _plan_decorate(r: _PlanRun) -> Any:
         stay_ack,
         wnote,
     ) = (
-        r._,
         r.action,
         r.adding,
         r.ctx,
