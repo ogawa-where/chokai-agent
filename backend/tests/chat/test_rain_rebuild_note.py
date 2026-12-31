@@ -5,7 +5,7 @@ import pytest
 from app.usecases.chat_turn import stream_chat_turn
 from app.usecases.planning.core.turn_args import PlanTurn
 from app.usecases.planning.run.engine import rebuild_for_direction
-from tests.support.plan_edit_support import DAY, NOW, fair, plan, state
+from tests.support.plan_edit_text import DAY, NOW, fair, plan, state
 from tests.support.planning_fakes import D
 
 CHOSEN = {

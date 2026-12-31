@@ -15,7 +15,7 @@ from app.usecases.planning.run.engine import plan
 from app.usecases.records import conversations, plan_action, snapshot_store
 from app.usecases.records import experiment_export as export
 from tests.support.planning_fakes import D, fair, state
-from tests.support.values_flow_support import DAY, NOW, chat
+from tests.support.values_flow_chat import DAY, NOW, chat
 
 JA = re.compile(r"[ぁ-ヺ一-龯]")
 

@@ -12,7 +12,7 @@ from app.usecases.planning.core.turn_args import EditSpec, PlanTurn
 from app.usecases.planning.read.edit_request import PlanEditOp
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.plan_edit import plan_context_block, run_edit, run_plan_edit
-from tests.support.planning_edit_engine_support import NOW
+from tests.support.edit_engine_inputs import NOW
 from tests.support.planning_fakes import D, rain, state
 
 
@@ -146,8 +146,7 @@ def test_context_rain_probability_no_fair_label_or_empty_candidates(researcher, 
 
 @pytest.mark.parametrize("lang", ["ja", "en"])
 def test_explicit_old_end_does_not_block_extension_trial(lang):
-    from tests.support.edit_ops_support import turn
-    from tests.support.planning_edit_engine_support import run, setup
+    from tests.support.edit_engine_inputs import run, setup, turn
 
     st = setup()
     st.conditions.end_time.value = 1000

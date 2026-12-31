@@ -10,8 +10,8 @@ from app.usecases.planning.apply.intake_answer import fully_read, remarks, topic
 from app.usecases.planning.core.dates import JST, parse_time_text, sun_times
 from app.usecases.planning.core.origin import stated_origin
 from app.usecases.planning.core.turn_args import PlanDayArgs
+from tests.planning.intake_talk import DAY, Talk
 from tests.support.clock import NOW
-from tests.support.intake_remainder_support import DAY, Talk
 from tests.support.planning_fakes import DATA, fair, rain
 
 # 早朝・朝早く・朝イチ

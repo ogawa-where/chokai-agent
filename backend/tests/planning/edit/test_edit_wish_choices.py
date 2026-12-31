@@ -3,7 +3,7 @@
 import pytest
 
 from app.usecases.planning.core.turn_args import EditSpec
-from tests.support.plan_edit_support import acts, run
+from tests.support.plan_edit_text import acts, run
 from tests.support.planning_fakes import D
 
 
@@ -104,7 +104,7 @@ def test_one_character_words_do_not_match_place_names_or_stray_characters(word):
     """1字の語は、種類（subcategory）に入っているときだけ候補にする。酒田・矢島・遊佐町のような地名や名前の一部では当てない。"""
     from app.usecases.planning.read.edit_parse import wish_choices
     from app.usecases.planning.read.edit_request import edit_context
-    from tests.support.plan_edit_support import shown_plan, turn_for
+    from tests.support.plan_edit_text import shown_plan, turn_for
 
     shown, weather = shown_plan("ja")
     ctx = edit_context(shown, turn_for(shown, weather, "x", "ja"))
@@ -116,7 +116,7 @@ def test_english_endings_s_and_ing_do_not_match_other_words(word):
     """語尾の s・ing は、その語そのものの変化形にだけ当てる（sing・king・spring の語の一部には当てない）。"""
     from app.usecases.planning.read.edit_parse import wish_choices
     from app.usecases.planning.read.edit_request import edit_context
-    from tests.support.plan_edit_support import shown_plan, turn_for
+    from tests.support.plan_edit_text import shown_plan, turn_for
 
     shown, weather = shown_plan("en")
     ctx = edit_context(shown, turn_for(shown, weather, "x", "en"))
@@ -141,7 +141,7 @@ def test_the_option_of_a_wish_question_adds_that_experience(text, lang):
     """ボタンを押したときの edit action（EditSpec）が、その体験を入れるか、入らない理由を言う（黙って別のものを入れない）。"""
     from app.catalog.activity_store import get_planning_data
     from app.usecases.planning.run.plan_edit import run_edit
-    from tests.support.plan_edit_support import NOW, shown_plan
+    from tests.support.plan_edit_text import NOW, shown_plan
 
     shown, weather = shown_plan(lang)
     _, asked, _ = run(text, lang, shown, weather)
@@ -169,7 +169,7 @@ def test_typing_a_candidate_name_picks_that_candidate(answer, target):
     """聞き返しのあと、候補の名前だけを打ったら、その候補を入れる選択として読む。"""
     from app.usecases.dialogue.edit_requested import edit_requested
     from app.usecases.planning.read.edit_parse import edit_answer
-    from tests.support.plan_edit_support import shown_plan, turn_for
+    from tests.support.plan_edit_text import shown_plan, turn_for
 
     shown, weather = shown_plan("ja")
     _, asked, _ = run("馬を入れて", "ja", shown, weather)
@@ -192,7 +192,7 @@ def test_typing_a_candidate_name_picks_that_candidate(answer, target):
 def test_something_else_after_the_question_is_not_taken_as_an_answer(text):
     """候補名に当たらない発話・候補の名前を挙げた問いは、聞き返しの答えにしない（聞き返しを引きずらない）。"""
     from app.usecases.planning.read.edit_parse import edit_answer
-    from tests.support.plan_edit_support import shown_plan
+    from tests.support.plan_edit_text import shown_plan
 
     shown, weather = shown_plan("ja")
     _, asked, _ = run("馬を入れて", "ja", shown, weather)
@@ -211,7 +211,7 @@ async def test_the_intent_judge_does_not_turn_a_candidate_answer_into_a_question
 
     from app.usecases.chat_turn.intent_stage import judge_intent
     from app.usecases.dialogue import intent_router
-    from tests.support.plan_edit_support import shown_plan, turn_for
+    from tests.support.plan_edit_text import shown_plan, turn_for
 
     shown, weather = shown_plan(lang)
     _, asked, _ = run(text, lang, shown, weather)
@@ -240,7 +240,7 @@ async def test_the_intent_judge_does_not_turn_a_candidate_answer_into_a_question
 def test_the_edit_tool_runs_the_named_candidate_even_if_the_llm_wrote_another_operation(text, lang, answer, target):
     """edit_plan の強制呼び出しで LLM が別の操作を書いても、聞き返しへの候補名の答えはその候補を入れる操作にする。"""
     from app.usecases.plan_edit_tool import answered_candidate_ops
-    from tests.support.plan_edit_support import shown_plan, turn_for
+    from tests.support.plan_edit_text import shown_plan, turn_for
 
     shown, weather = shown_plan(lang)
     _, asked, _ = run(text, lang, shown, weather)

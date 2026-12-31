@@ -87,7 +87,7 @@ def test_hard_allows_l4():
 def test_slots_cover_three_parts_with_times_and_maps():
     p = plan(state(OCT18), NOW, fair(OCT18))
     assert [s.slot for s in p.slots][0] == "morning"
-    from tests.support.planning_invariants_support import _Plan
+    from tests.planning.plan_verify_items import _Plan
 
     ctx = _ctx(OCT18)
     assert not verify_plan(_Plan(p, ctx), ctx)

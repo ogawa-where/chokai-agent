@@ -37,7 +37,7 @@ from app.usecases.tools import ToolContext, focus_terms, promote_covering_hit, u
 from tests.support.chat_fakes import ScriptedChatModel, collect, kinds, only
 from tests.support.clock import DAY
 from tests.support.planning_fakes import NOW, fair, state
-from tests.support.tools_support import FakeStore, hit, run_search
+from tests.support.search_store_fakes import FakeStore, hit, run_search
 
 # このターンのツール結果（山小屋の定員・電話番号の行と、獅子ヶ鼻湿原のトイレの行）
 TOOL_TEXT = json.dumps(

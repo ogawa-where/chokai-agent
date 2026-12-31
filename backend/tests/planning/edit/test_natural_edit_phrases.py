@@ -13,8 +13,8 @@ from app.usecases.planning.run.plan_edit import run_plan_edit
 from app.usecases.planning.run.plan_readers import normal_plan_readers, recognized_plan_request
 from app.usecases.planning.run.run_plan_day import run_plan_day
 from tests.support.chat_fakes import ScriptedChatModel
-from tests.support.edit_ops_support import turn as base_turn
-from tests.support.natural_edit_phrases_support import turn
+from tests.support.edit_engine_inputs import turn as base_turn
+from tests.support.edit_engine_inputs import turn_in_text_language as turn
 from tests.support.planning_fakes import D
 
 
@@ -242,7 +242,7 @@ def test_lunch_rephrase_keeps_the_reason_and_meal_alternative():
 
 @pytest.mark.asyncio
 async def test_switch_applies_when_both_periods_are_feasible():
-    from tests.support.planning_edit_engine_support import run, setup
+    from tests.support.edit_engine_inputs import run, setup
 
     st = setup(540)
     st.day.include = {"ACT-0106": "morning", "ACT-0214": "afternoon"}
@@ -316,7 +316,7 @@ async def test_relaxed_afternoon_without_afternoon_keeps_morning_duration():
 async def test_unchanged_time_acknowledges_the_condition(lang, op, route):
     from app.usecases.chat_turn.plan_narration import chat_plan_text
     from app.usecases.planning.core.plan_view import clock
-    from tests.support.planning_edit_engine_support import run, setup
+    from tests.support.edit_engine_inputs import run, setup
 
     t = base_turn(shown=run(setup(540), lang=lang), lang=lang)
     before = t.plan_payload
@@ -397,7 +397,7 @@ def test_name_origin_eval_allows_factual_uncertainty_but_rejects_edit_refusal():
 @pytest.mark.parametrize("lang", ["ja", "en"])
 def test_already_timely_edit_keeps_slots_without_replanning(monkeypatch, lang):
     from app.usecases.chat_turn.plan_narration import chat_plan_text
-    from tests.support.planning_edit_engine_support import run, setup
+    from tests.support.edit_engine_inputs import run, setup
 
     shown = run(setup(540), lang=lang)
     assert shown.return_leg and shown.return_leg.time < "16:00"

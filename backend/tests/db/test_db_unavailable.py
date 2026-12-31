@@ -130,7 +130,7 @@ async def test_real_postgres_data_errors_are_not_db_unavailable(db_url):
 def test_http_status_follows_the_sqlstate_of_a_bare_dbapi_error(sqlstate, status):
     """asyncpg の例外は素の DBAPIError で届く。ハンドラ・セッション解決・SSE 前の準備のどれでも SQLSTATE で 503 か 500 を決める。"""
     from app.core.startup import set_repos
-    from tests.support.conversations_support import _failing_client, _register
+    from tests.support.conversation_api import _failing_client, _register
 
     try:
         r, c = _failing_client(_dbapi(sqlstate))

@@ -8,9 +8,8 @@ from app.usecases.chat_turn.context import TurnContext
 from app.usecases.chat_turn.entry import route_turn
 from app.usecases.planning.core.turn_args import PlanDayArgs
 from app.usecases.planning.run.run_plan_day import run_plan_day
-from tests.support.date_question_and_buttons_support import route_after
-from tests.support.plan_edit_misreads_and_lunch_place_support import plan_of, reply_of
-from tests.support.shown_plan_support import base_plan, chat_plan, turn_of
+from tests.support.plan_edit_text import plan_of, reply_of
+from tests.support.shown_plan_scenes import base_plan, chat_plan, route_after, turn_of
 
 
 def acts_of(p):
@@ -119,7 +118,7 @@ async def test_date_change_without_a_swap_adds_no_swap_sentence():
     ],
 )
 async def test_going_back_to_an_earlier_proposal_is_answered_honestly(text, lang):
-    from tests.support.plan_edit_misreads_and_lunch_place_support import route
+    from tests.support.plan_edit_text import route
 
     shown, weather = base_plan()
     events, _ = await route(text, lang, shown, weather)
@@ -136,7 +135,7 @@ async def test_going_back_to_an_earlier_proposal_is_answered_honestly(text, lang
 
 @pytest.mark.asyncio
 async def test_restoring_a_removed_experience_still_goes_the_normal_way():
-    from tests.support.plan_edit_misreads_and_lunch_place_support import route
+    from tests.support.plan_edit_text import route
 
     shown, weather = base_plan()
     events, _ = await route("丸池様を外して", "ja", shown, weather)
@@ -164,7 +163,7 @@ async def test_extend_button_applies_the_offered_extension(text):
     from app.catalog.activity_store import get_planning_data
     from app.usecases.planning.core.turn_args import EditSpec
     from app.usecases.planning.run.plan_edit import run_edit
-    from tests.support.shown_plan_support import NOW
+    from tests.support.shown_plan_scenes import NOW
 
     shown, weather = base_plan()
     offered = await chat_plan(text, shown, weather)

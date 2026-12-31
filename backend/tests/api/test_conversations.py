@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from fastapi.testclient import TestClient
@@ -19,7 +19,7 @@ from app.usecases.accounts import accounts
 from app.usecases.records import conversations, plan_action, turn_prep, user_preferences
 from app.usecases.records.state_merge import split_state
 from tests.support.clock import DAY
-from tests.support.conversations_support import (
+from tests.support.conversation_api import (
     DONE,
     T0,
     _failing_client,
@@ -561,7 +561,7 @@ import re
 from app.core.settings import Settings
 from app.routers import route as route_router
 from tests.support.chat_fakes import ANSWER, SEARCH_STEP, ScriptedChatModel, store
-from tests.support.chat_plan_support import MSG, PLAN_STEP
+from tests.support.plan_chat_turn import MSG, PLAN_STEP
 
 JA_CHARS = re.compile(r"[ぁ-ゖァ-ヺ一-龯]")
 EN_HEADERS = {"Accept-Language": "en-US,en;q=0.9"}

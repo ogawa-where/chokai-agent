@@ -4,7 +4,7 @@ import pytest
 
 from app.usecases.dialogue.edit_requested import edit_requested
 from app.usecases.planning.read.edit_request import ops_from_text
-from tests.support.plan_edit_support import acts, run, shown_plan, turn_for
+from tests.support.plan_edit_text import acts, run, shown_plan, turn_for
 
 NOT_AN_EDIT = [
     # 質問

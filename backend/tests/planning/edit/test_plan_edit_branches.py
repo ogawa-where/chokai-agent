@@ -20,7 +20,7 @@ from app.usecases.planning.run import (
     engine,
 )
 from app.usecases.planning.run import plan_edit as pe
-from tests.support.planning_edit_engine_support import DAY, NOW, run, setup
+from tests.support.edit_engine_inputs import DAY, NOW, run, setup
 from tests.support.planning_fakes import D, fair
 
 

@@ -2,7 +2,6 @@ from datetime import date
 
 import pytest
 
-from app.catalog.activity_store import get_planning_data
 from app.usecases.planning.apply.apply_args import apply_args
 from app.usecases.planning.core.turn_args import PlanDayArgs
 from app.usecases.planning.read.day_shape import day_shape_actions, day_shape_request

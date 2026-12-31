@@ -11,8 +11,7 @@ from app.usecases.planning.read.edit_request import PlanEditOp, ops_from_text
 from app.usecases.planning.run.plan_edit import plan_context_block, run_plan_edit
 from app.usecases.planning.run.run_plan_day import run_plan_day
 from app.usecases.planning.write.answer_text import plan_answer_text, strip_change_log
-from tests.support.edit_ops_support import turn
-from tests.support.planning_edit_engine_support import DAY, NOW, run, setup
+from tests.support.edit_engine_inputs import DAY, NOW, run, setup, turn
 from tests.support.planning_fakes import D, fair
 
 

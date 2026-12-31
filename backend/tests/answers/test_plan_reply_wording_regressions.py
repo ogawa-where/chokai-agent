@@ -13,8 +13,8 @@ from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.run_plan_day import answer_pending_intake
 from app.usecases.planning.write.condition_text import condition_reply_text, natural_condition_note
 from app.usecases.planning.write.why_plan import why_plan_answer
+from tests.support.plan_payload_samples import shown
 from tests.support.planning_fakes import D
-from tests.support.why_plan_support import shown
 
 
 @pytest.mark.parametrize("lang", ["ja", "en"])

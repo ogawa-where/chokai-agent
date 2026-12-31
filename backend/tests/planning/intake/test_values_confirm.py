@@ -1,17 +1,12 @@
 """Returning users confirm persisted values through plain engine calls."""
 
-from datetime import date, datetime
-
 import pytest
 
 from app.schemas.plan import VALUE_IDS, Interest, PlanState
 from app.usecases.planning.apply.preferences import observe_value
-from app.usecases.planning.core.dates import JST
 from app.usecases.planning.run.engine import plan
 from tests.support.planning_fakes import D, fair
-
-DAY = date(2026, 10, 27)
-NOW = datetime(2026, 10, 26, 8, tzinfo=JST)
+from tests.support.values_flow_chat import DAY, NOW
 
 
 def returning():

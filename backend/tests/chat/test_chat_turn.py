@@ -19,9 +19,8 @@ from app.schemas.knowledge import GrepMatch, GrepResult, SearchResult
 from app.usecases.chat_turn import stream_chat_turn
 from app.usecases.chat_turn.answer_stream import AnswerStreamer
 from app.usecases.chat_turn.tool_trace import ToolTrace, extract_citations, summarize_tool_output
-from tests.support.chat_fakes import ANSWER, SEARCH_STEP, ScriptedChatModel, collect, kinds, only, store
-from tests.support.chat_turn_support import DeadModel
-from tests.support.tools_support import FakeStore, hit
+from tests.support.chat_fakes import ANSWER, SEARCH_STEP, DeadModel, ScriptedChatModel, collect, kinds, only, store
+from tests.support.search_store_fakes import FakeStore, hit
 
 
 @pytest.mark.asyncio

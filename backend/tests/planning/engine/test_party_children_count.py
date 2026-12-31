@@ -7,7 +7,7 @@ from app.usecases.planning.apply.apply_args import apply_args
 from app.usecases.planning.core.turn_args import PlanDayArgs
 from app.usecases.planning.read.matching import grade_specific
 from app.usecases.planning.read.party_roster import roster_total
-from tests.support.intake_questions_support import DAY, intake
+from tests.planning.intake_question_state import DAY, intake
 
 TEXT = "子ども（小学生2人）と家族で、半日あそべるところに行きたいです"
 

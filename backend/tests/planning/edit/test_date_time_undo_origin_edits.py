@@ -14,7 +14,7 @@ from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.run_plan_day import run_plan_day
 from tests.support.clock import TODAY
 from tests.support.planning_fakes import fair, unknown
-from tests.support.shown_plan_support import NOW, base_plan, chat_plan, turn_of
+from tests.support.shown_plan_scenes import NOW, base_plan, chat_plan, turn_of
 
 SUN = sun_times(date(2026, 12, 20))
 

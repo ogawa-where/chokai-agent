@@ -13,7 +13,7 @@ from app.schemas.plan import PlanAction
 from app.usecases.planning.apply.preferences import W_CHIP, observe
 from app.usecases.records import plan_action, turn_prep
 from app.usecases.records.state_merge import merge_state
-from tests.support.conversations_support import T0, _payload, _user, fixed_build_plan, repos
+from tests.support.conversation_api import T0, _payload, _user, fixed_build_plan, repos
 from tests.support.planning_fakes import NOW
 
 

@@ -15,7 +15,7 @@ from app.usecases.tools import (
     search_knowledge,
     use_tool_context,
 )
-from tests.support.tools_support import FakeStore, hit, run_search
+from tests.support.search_store_fakes import FakeStore, hit, run_search
 
 
 def run_grep(ctx: ToolContext, **kwargs) -> dict:

@@ -5,11 +5,10 @@ import pytest
 from app.core.settings import Settings
 from app.usecases.chat_turn.context import TurnContext
 from app.usecases.chat_turn.entry import route_turn
-from tests.support.plan_edit_misreads_and_lunch_place_support import plan_of, reply_of, route
-from tests.support.plan_edit_support import acts, shown_plan
+from tests.support.plan_edit_text import acts, plan_of, reply_of, route, shown_plan
 from tests.support.planning_fakes import D as D_E8
-from tests.support.shown_plan_support import NOW as NOW_E8
-from tests.support.shown_plan_support import base_plan
+from tests.support.shown_plan_scenes import NOW as NOW_E8
+from tests.support.shown_plan_scenes import base_plan
 
 
 async def second_turn(first, text, lang="ja", prev=None):
@@ -20,7 +19,7 @@ async def second_turn(first, text, lang="ja", prev=None):
     from app.schemas.plan import PlanPayload
 
     payload = PlanPayload.model_validate(asked)
-    from tests.support.plan_edit_support import turn_for
+    from tests.support.plan_edit_text import turn_for
 
     turn = turn_for(payload, weather, text, lang)
     turn.prev_assistant = reply_of(events) if prev is None else prev
@@ -64,7 +63,7 @@ async def test_declining_a_confirmation_changes_nothing_and_says_so(text, lang):
 @pytest.mark.asyncio
 async def test_declining_a_date_confirmation_asks_for_the_date_instead_of_saying_the_plan_stays():
     from app.schemas.plan import PlanAction, PlanPayload, Question, QuestionOption
-    from tests.support.plan_edit_support import turn_for
+    from tests.support.plan_edit_text import turn_for
 
     shown, weather = shown_plan("ja")
     asked = PlanPayload(
@@ -122,7 +121,7 @@ async def test_a_reply_that_takes_down_a_pending_question_still_sends_the_plan()
 @pytest.mark.parametrize("text", ["もう少し詰め込みたい", "もっと詰め込みたい", "詰め込みたい"])
 async def test_pack_more_reply_and_plan_agree(text):
     from tests.support.planning_fakes import D
-    from tests.support.shown_plan_support import chat_plan
+    from tests.support.shown_plan_scenes import chat_plan
 
     shown, weather = base_plan()
     result = await chat_plan(text, shown, weather)
@@ -142,7 +141,7 @@ def test_swap_something_offers_up_to_three_replacements(text):
     from app.usecases.planning.core.turn_args import EditSpec
     from app.usecases.planning.run.edit_unchanged_replies import unaimed_reply
     from tests.support.planning_fakes import D
-    from tests.support.shown_plan_support import turn_of
+    from tests.support.shown_plan_scenes import turn_of
 
     shown, weather = base_plan()
     reply = unaimed_reply(turn_of(shown, weather, text), D)
@@ -175,7 +174,7 @@ async def test_a_lunch_request_is_not_read_as_a_taste_preference(text):
     from app.core.settings import Settings
     from app.usecases.chat_turn.context import TurnContext
     from app.usecases.chat_turn.intent_stage import judge_intent
-    from tests.support.plan_edit_support import turn_for
+    from tests.support.plan_edit_text import turn_for
 
     shown, weather = base_plan()
     turn = turn_for(shown, weather, text, "ja")
@@ -213,7 +212,7 @@ async def test_a_lunch_request_is_not_read_as_a_taste_preference(text):
 def test_removing_a_kind_that_is_not_in_the_plan_changes_nothing(text, lang, word):
     from app.usecases.planning.read.edit_request import ops_from_text
     from app.usecases.planning.run.plan_edit import run_plan_edit
-    from tests.support.shown_plan_support import turn_of
+    from tests.support.shown_plan_scenes import turn_of
 
     shown, weather = base_plan(lang)
     turn = turn_of(shown, weather, text, lang)
@@ -227,7 +226,7 @@ def test_removing_a_kind_that_is_not_in_the_plan_changes_nothing(text, lang, wor
 def test_adding_a_waterfall_is_read_as_before():
     """入れる側は変えない（外す側だけ種類の語を足した）"""
     from app.usecases.planning.read.edit_request import ops_from_text
-    from tests.support.shown_plan_support import turn_of
+    from tests.support.shown_plan_scenes import turn_of
 
     shown, weather = base_plan()
     ops = ops_from_text("滝を入れて", turn_of(shown, weather, "滝を入れて"))
@@ -245,7 +244,7 @@ async def test_asking_whether_to_remove_a_kind_that_is_not_in_the_plan_says_it_i
 @pytest.mark.asyncio
 @pytest.mark.parametrize("text", ["子ども向けにして", "子供向けのプランにして", "キッズ向けにしたい"])
 async def test_child_friendly_request_does_not_invent_a_grade(text):
-    from tests.support.shown_plan_support import chat_plan
+    from tests.support.shown_plan_scenes import chat_plan
 
     shown, weather = base_plan()
     result = await chat_plan(text, shown, weather)
@@ -285,7 +284,7 @@ def test_another_of_a_kind_stays_in_that_kind(text):
     from app.usecases.planning.read.edit_request import ops_from_text
     from app.usecases.planning.run.plan_edit import run_plan_edit
     from tests.support.planning_fakes import D
-    from tests.support.shown_plan_support import turn_of
+    from tests.support.shown_plan_scenes import turn_of
 
     lang = "en" if text.startswith("Replace") else "ja"
     shown, weather = base_plan(lang)
@@ -308,7 +307,7 @@ async def test_the_remove_button_only_removes_like_the_sentence_does(monkeypatch
     from app.usecases.planning.read.edit_request import ops_from_text
     from app.usecases.planning.run.plan_edit import run_plan_edit
     from app.usecases.records import plan_action
-    from tests.support.shown_plan_support import turn_of
+    from tests.support.shown_plan_scenes import turn_of
 
     shown, weather = base_plan()
 
@@ -336,7 +335,7 @@ async def test_a_youngest_the_model_guessed_from_child_friendly_is_dropped(text)
     """LLM が「子ども向け」から youngest（小学1〜3年生）を渡しても、同行者の学年にしない。"""
     from app.usecases.planning.core.turn_args import PlanDayArgs
     from app.usecases.planning.run.run_plan_day import run_plan_day
-    from tests.support.shown_plan_support import turn_of
+    from tests.support.shown_plan_scenes import turn_of
 
     shown, weather = base_plan("en" if text.startswith("Make") else "ja")
     args = PlanDayArgs.model_validate(
@@ -362,7 +361,7 @@ async def test_a_youngest_the_model_guessed_from_child_friendly_is_dropped(text)
 )
 def test_english_bento_is_a_packed_lunch(text):
     from app.usecases.planning.read.edit_request import ops_from_text
-    from tests.support.shown_plan_support import turn_of
+    from tests.support.shown_plan_scenes import turn_of
 
     shown, weather = base_plan("en")
     ops = ops_from_text(text, turn_of(shown, weather, text, "en"))
@@ -371,7 +370,7 @@ def test_english_bento_is_a_packed_lunch(text):
 
 def test_adding_a_waterfall_after_removing_the_hot_spring_is_read_as_before():
     """外す側だけ種類の語（滝）を足す。入れる側の読みは変えない（外して入れる文で、入れる側に滝の候補の問いを出さない）"""
-    from tests.support.plan_edit_support import run
+    from tests.support.plan_edit_text import run
 
     _, result, _ = run("温泉を外して滝を入れて", "ja")
     assert result.question is None or all("滝" not in o.label for o in result.question.options)
@@ -381,7 +380,7 @@ def test_adding_a_waterfall_after_removing_the_hot_spring_is_read_as_before():
 async def test_asking_twice_with_an_offer_keeps_saying_the_offer():
     """案（ボタン）を添えた聞き返しを同じ頼みで繰り返しても、案を言う文のまま（「行程はこのままです」に言い換えて、ボタンの説明を消さない）。"""
     from app.usecases.chat_turn.plan_narration import chat_plan_text
-    from tests.support.shown_plan_support import chat_plan, turn_of
+    from tests.support.shown_plan_scenes import chat_plan, turn_of
 
     shown, weather = base_plan()
     first = await chat_plan("もう少し詰め込みたい", shown, weather)
@@ -424,7 +423,7 @@ async def test_yes_to_a_date_confirmation_picks_that_date(text):
     from datetime import date as Date
 
     from app.schemas.plan import PlanAction, PlanPayload, Question, QuestionOption
-    from tests.support.plan_edit_support import turn_for
+    from tests.support.plan_edit_text import turn_for
 
     shown, weather = shown_plan("ja")
     asked_text = "その日は過ぎています。来年の12月5日（日）にしますか？"
@@ -504,7 +503,7 @@ def test_the_thought_for_a_button_edit_does_not_quote_a_wish(lang):
     from app.usecases.planning.read.edit_request import ops_from_text
     from app.usecases.planning.run.plan_edit import run_plan_edit
     from tests.support.planning_fakes import D
-    from tests.support.shown_plan_support import turn_of
+    from tests.support.shown_plan_scenes import turn_of
 
     text = "あぽん西浜を外して" if lang == "ja" else "remove the hot spring"
     shown, weather = base_plan(lang)

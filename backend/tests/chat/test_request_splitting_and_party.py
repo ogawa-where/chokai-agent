@@ -16,8 +16,8 @@ from app.usecases.planning.run.run_plan_day import run_plan_day
 from app.usecases.planning.run.unread_probe import Reader
 from tests.support.chat_fakes import ScriptedChatModel, collect
 from tests.support.planning_fakes import DATA, fair, state
-from tests.support.shown_plan_support import NOW, base_plan, turn_of
-from tests.support.tools_support import FakeStore
+from tests.support.search_store_fakes import FakeStore
+from tests.support.shown_plan_scenes import NOW, base_plan, turn_of
 
 NOTE = "の部分は反映できていません。1 つずつ言ってもらえれば直します。"
 

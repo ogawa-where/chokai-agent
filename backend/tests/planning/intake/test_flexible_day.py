@@ -87,7 +87,6 @@ def test_spot_open_unknown_closed_hours_season_food():
 
 def test_real_data_if_present_loads():
     # ローダーに設定されたデータのディレクトリを使い、任意のファイルは作らない
-    from app.catalog.activity_store import get_planning_data
     from app.core.settings import get_settings
 
     data = load_planning_data(get_settings().knowledge_data_dir)

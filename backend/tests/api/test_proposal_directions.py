@@ -119,7 +119,7 @@ async def test_free_text_answer_and_english_question():
 async def test_direction_creates_numbered_proposal_with_short_note():
     from app.crud.repos_memory import MemoryRepos
     from app.usecases.records.snapshot_store import save_snapshot
-    from tests.support.conversations_support import _user
+    from tests.support.conversation_api import _user
 
     repos = MemoryRepos()
     user = await _user(repos)

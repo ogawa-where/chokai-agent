@@ -19,7 +19,7 @@ from app.usecases.answers.caveats import (
 )
 from app.usecases.lang import EN
 from app.usecases.planning.core.dates import JST
-from tests.support.caveats_en_support import E02, E04, E06, S044
+from tests.support.caveat_questions_en import E02, E04, E06, S044
 from tests.support.clock import OCT
 
 JAN = datetime(2027, 1, 15, 10, 0, tzinfo=JST)

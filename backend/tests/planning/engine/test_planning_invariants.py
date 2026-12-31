@@ -18,8 +18,8 @@ from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.plan_context import PlanContext
 from app.usecases.planning.core.verify import verify_payload, verify_plan
 from app.usecases.planning.run.engine import plan
+from tests.planning.plan_verify_items import _Plan
 from tests.support.planning_fakes import fair, rain, state, unknown, volcano, warning_all
-from tests.support.planning_invariants_support import _Plan
 
 START = Date(2026, 10, 12)
 DAYS = 365

@@ -13,8 +13,7 @@ from app.usecases.planning.read.edit_request import ops_from_text
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.plan_edit import run_plan_edit
 from app.usecases.planning.run.shown_plan_replies import acceptance_edit_spec
-from tests.support.edit_ops_support import turn
-from tests.support.planning_edit_engine_support import NOW, run, setup
+from tests.support.edit_engine_inputs import NOW, run, setup, turn
 from tests.support.planning_fakes import D, fair
 
 
@@ -137,7 +136,7 @@ def test_delegation_cannot_invent_hiking_interest(lang, text):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("lang,text", [("ja", "自然、静かな場所"), ("en", "nature, quiet places")])
 async def test_nature_ack_is_not_doubled(lang, text):
-    from tests.support.intake_remainder_support import Talk
+    from tests.planning.intake_talk import Talk
 
     talk = Talk(lang)
     await talk.say("なんかいい感じのプランつくって" if lang == "ja" else "any good day trip here")

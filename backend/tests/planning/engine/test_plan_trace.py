@@ -1,7 +1,7 @@
 """Truthful /plan action traces and durable assistant metadata."""
 
 import asyncio
-from datetime import date, datetime
+from datetime import datetime
 
 import pytest
 
@@ -10,10 +10,10 @@ from app.schemas.plan import Interest, PlanAction, PlanResponse
 from app.usecases.planning.core.dates import JST
 from app.usecases.planning.run.engine import plan
 from app.usecases.records import conversations, plan_action, snapshot_store
+from tests.planning.intake_question_state import DAY
 from tests.support.planning_fakes import fair, state
 
 NOW = datetime(2026, 10, 25, 8, tzinfo=JST)
-DAY = date(2026, 10, 26)
 
 
 def test_intake_transitions_and_persisted_trace(monkeypatch):
@@ -33,7 +33,6 @@ def test_intake_transitions_and_persisted_trace(monkeypatch):
         previous = plan(st, NOW, fair(DAY))
         await snapshot_store.save_snapshot(repos, user.id, conv.id, previous, "chat", None, None)
         # Experience selection does not re-score experience candidates.
-        from app.catalog.activity_store import get_planning_data
 
         aid = "ACT-0106"  # A feasible focus keeps this test about the ordinary intake trace.
         actions = [

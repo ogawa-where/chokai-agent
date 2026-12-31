@@ -15,8 +15,7 @@ from app.usecases.planning.run.shown_plan_replies import (
     proposal_reply,
     sunset_reply,
 )
-from tests.support.edit_ops_support import turn
-from tests.support.planning_edit_engine_support import run, setup
+from tests.support.edit_engine_inputs import run, setup, turn
 
 
 def accept(offered, lang, spec=None):

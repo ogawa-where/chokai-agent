@@ -1,18 +1,12 @@
 """本物のチャットグラフの束縛と、決まった体験の答え（LLM は台本）"""
 
-from datetime import date, datetime
-
 import pytest
 
 from app.schemas.plan import PlanState
-from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.turn_args import PlanTurn
 from tests.support.chat_fakes import ANSWER, SEARCH_STEP, ScriptedChatModel, collect, only, store
-from tests.support.experience_step_support import run_sync_payload
+from tests.support.experience_step_states import DAY, NOW, run_sync_payload
 from tests.support.planning_fakes import fair
-
-NOW = datetime(2026, 10, 24, 20, tzinfo=JST)
-DAY = date(2026, 10, 25)
 
 
 @pytest.mark.asyncio
@@ -74,7 +68,7 @@ async def test_chat_emits_experience_question_and_then_warm_reply(store):
 async def test_more_experiences_never_calls_llm(store):
     from app.schemas.plan import PlanPayload
     from app.usecases.planning.apply.preferences import push_history
-    from tests.support.experience_step_support import decision, liked
+    from tests.support.experience_step_states import decision, liked
     from tests.support.planning_fakes import D
 
     st = liked("water")

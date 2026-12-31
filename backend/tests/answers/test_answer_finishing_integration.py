@@ -30,7 +30,7 @@ from app.usecases.tools import ToolContext, rare_terms
 from tests.support.chat_fakes import ScriptedChatModel, collect, kinds, only
 from tests.support.clock import OCT
 from tests.support.planning_fakes import NOW, fair
-from tests.support.tools_support import FakeStore, hit, run_search
+from tests.support.search_store_fakes import FakeStore, hit, run_search
 
 
 @pytest.fixture(scope="module")

@@ -9,7 +9,7 @@ from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import PlanAction
 from app.usecases.accounts import accounts
 from app.usecases.records import conversations, plan_action, saved_plans
-from tests.support.conversations_support import T0, _payload, _user, fixed_build_plan, repos
+from tests.support.conversation_api import T0, _payload, _user, fixed_build_plan, repos
 
 
 async def _boom(self, *args, **kwargs):

@@ -21,9 +21,9 @@ from app.usecases.planning.core.plan_context import PlanContext
 from app.usecases.planning.core.verify import verify_payload, verify_plan
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.write.render_assumptions import assumptions
+from tests.planning.plan_verify_items import _Plan
 from tests.support.clock import DAY, T_DAY
 from tests.support.planning_fakes import NOW, fair, state
-from tests.support.planning_invariants_support import _Plan
 
 SUNSET = sun_times(DAY).sunset
 SUNSET_HM = "16:58"

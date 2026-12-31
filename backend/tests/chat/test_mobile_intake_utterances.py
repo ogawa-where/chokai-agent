@@ -1,7 +1,6 @@
 """reproduced mobile utterances, through offline readers and chat SSE."""
 
 import time
-from datetime import date
 
 import pytest
 
@@ -15,8 +14,8 @@ from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
 from app.usecases.planning.run.run_plan_day import answer_pending_intake, run_plan_day
 from tests.support.clock import NOW
 from tests.support.planning_fakes import DATA, fair
+from tests.support.scenario_days import DAY
 
-DAY = date(2026, 10, 31)
 SETTINGS = Settings(question_writer=False)
 
 

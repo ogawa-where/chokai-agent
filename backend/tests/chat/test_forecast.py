@@ -15,7 +15,7 @@ from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.turn_args import PlanTurn
 from app.usecases.tools import ToolContext, get_forecast, use_tool_context
 from tests.support.chat_fakes import ScriptedChatModel
-from tests.support.forecast_support import weather
+from tests.support.weather_fixture import weather
 
 
 def turn(text, lang="ja"):

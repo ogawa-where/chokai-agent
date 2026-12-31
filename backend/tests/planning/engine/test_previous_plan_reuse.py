@@ -13,7 +13,7 @@ from app.usecases.planning.write.previous_plan import reuse_requested, reuse_sta
 from app.usecases.records.turn_prep import previous_plan
 from tests.support.clock import DAY
 from tests.support.planning_fakes import D, fair
-from tests.support.previous_plan_reuse_support import NOW
+from tests.support.scenario_days import NOW
 
 
 def original():

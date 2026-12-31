@@ -11,7 +11,6 @@ from datetime import date as Date
 
 import pytest
 
-from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import Interest, PlanAction
 from app.usecases.planning.core.assemble import Item, pref_coverage
 from app.usecases.planning.core.gates import evaluate

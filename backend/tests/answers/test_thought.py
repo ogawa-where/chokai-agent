@@ -23,7 +23,7 @@ from app.schemas.plan import (
 from app.usecases.answers.thought import chat_thought, plan_thought
 from app.usecases.planning.core.turn_args import EditSpec
 from app.usecases.planning.run.plan_edit import run_edit
-from tests.support.planning_edit_engine_support import DAY, NOW, run, setup
+from tests.support.edit_engine_inputs import DAY, NOW, run, setup
 from tests.support.planning_fakes import D, fair
 
 TRACE = [PlanTraceRow(key="weather"), PlanTraceRow(key="plan")]

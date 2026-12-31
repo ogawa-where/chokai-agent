@@ -12,7 +12,7 @@ import pytest
 
 from app.schemas.plan import QuestionOption
 from app.usecases.dialogue.plan_day_routing import pending_answer, pending_plan_allowed, plan_intent, question
-from tests.support.pending_question_routing_support import _graph_tools, card, lang
+from tests.chat.pending_question_cards import _graph_tools, card, lang
 from tests.support.planning_fakes import DATA
 
 TODAY = date(2026, 10, 28)
