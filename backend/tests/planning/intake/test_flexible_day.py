@@ -64,7 +64,7 @@ def test_planning_has_no_network_imports(monkeypatch):
     import socket
 
     monkeypatch.setattr(socket, "create_connection", lambda *a, **k: pytest.fail("network during plan"))
-    for p in Path("app/usecases/planning").rglob("*.py"):
+    for p in (Path(__file__).resolve().parents[3] / "app" / "usecases" / "planning").rglob("*.py"):
         tree = ast.parse(p.read_text())
         assert not any(
             "osrm_client" in ast.unparse(n) for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom))
