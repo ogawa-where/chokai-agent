@@ -3,6 +3,7 @@ import { useLang } from "../lib/i18n";
 import { diffProposals, proposalItems } from "../lib/proposals";
 import type { Proposal } from "../lib/conversations";
 import type { PlanPayload, Slot } from "../lib/plan";
+import { ProposalActions, ProposalMobileView, ProposalTable } from "./ProposalComparisonParts";
 
 export function ProposalComparison({
   proposals,
@@ -45,19 +46,12 @@ export function ProposalComparison({
     }
   };
   const actions = (p: Proposal) => (
-    <div className="flex flex-wrap gap-2">
-      {p.saved || states[p.snapshot_id] === "saved" ? (
-        <p>{t("compare.saved")}</p>
-      ) : (
-        <button className="plan-chip" disabled={states[p.snapshot_id] === "saving"} onClick={() => void save(p)}>
-          {t("compare.save")}
-        </button>
-      )}
-      <button className="plan-chip" onClick={() => onOpen(p.payload)}>
-        {t("compare.open")}
-      </button>
-      {states[p.snapshot_id] === "error" && <p role="alert">{t("plan.save_failed")}</p>}
-    </div>
+    <ProposalActions
+      proposal={p}
+      state={states[p.snapshot_id]}
+      onSave={() => void save(p)}
+      onOpen={() => onOpen(p.payload)}
+    />
   );
   return (
     <section className="proposal-comparison p-4" data-testid="proposal-comparison">
@@ -80,81 +74,8 @@ export function ProposalComparison({
           ))}
         </div>
       )}
-      <div className="proposal-mobile">
-        <h3>{t("compare.differences")}</h3>
-        {diff.summary.length ? (
-          <ul>
-            {diff.summary.slice(0, 5).map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        ) : (
-          <p>{t("compare.same")}</p>
-        )}
-        {[a, b].map((p) => (
-          <section key={p.proposal_no} className="my-4">
-            <h3>{t("compare.proposal", { n: p.proposal_no })}</h3>
-            {actions(p)}
-            {rows.map((row) => (
-              <div
-                key={row.key}
-                className={`proposal-line ${row.changed && (row.key === "departure" || row.key === "return") ? "proposal-changed" : ""}`}
-              >
-                {row.key === "departure" || row.key === "return"
-                  ? `${row.label} ${p === a ? row.a : row.b}`
-                  : proposalItems(p.payload, row.key).map((s) => (
-                      <p key={s.no} className={changedSlot(p, row.key, s) ? "proposal-changed" : ""}>
-                        {s.start}　{s.title}
-                      </p>
-                    ))}
-              </div>
-            ))}
-          </section>
-        ))}
-      </div>
-      <table className="proposal-desktop">
-        <thead>
-          <tr>
-            <th />
-            {[a, b].map((p) => (
-              <th key={p.proposal_no}>
-                {t("compare.proposal", { n: p.proposal_no })}
-                {actions(p)}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.key}>
-              <th scope="row">{row.label}</th>
-              {[a, b].map((p) => (
-                <td
-                  key={p.proposal_no}
-                  className={
-                    row.changed &&
-                    (row.key === "departure" || row.key === "return" || !proposalItems(p.payload, row.key).length)
-                      ? "proposal-cell-changed"
-                      : ""
-                  }
-                >
-                  {row.key === "departure" || row.key === "return"
-                    ? (p === a ? row.a : row.b) || t("compare.none")
-                    : proposalItems(p.payload, row.key).map((s) => (
-                        <p key={s.no} className={changedSlot(p, row.key, s) ? "proposal-cell-changed" : ""}>
-                          {s.start}　{s.title}
-                        </p>
-                      ))}
-                  {!proposalItems(p.payload, row.key).length &&
-                    row.key !== "departure" &&
-                    row.key !== "return" &&
-                    t("compare.none")}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <ProposalMobileView a={a} b={b} summary={diff.summary} rows={rows} changedSlot={changedSlot} actions={actions} />
+      <ProposalTable a={a} b={b} rows={rows} changedSlot={changedSlot} actions={actions} />
     </section>
   );
 }
