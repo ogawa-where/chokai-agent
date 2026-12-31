@@ -3,12 +3,13 @@ import { keepHyphenated } from "../lib/nowrap";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 // 条件は 1 行の要約で示し、押すと設定の一覧（縦の行）で直す（検索条件の要約バー→一覧の型）。
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getOrigins } from "../lib/route";
 import { useLang, type TKey } from "../lib/i18n";
-import { INTEREST_TAGS, dateLabel, interestLabel, type PlanAction, type PlanPayload } from "../lib/plan";
+import { INTEREST_TAGS, interestLabel, type PlanAction, type PlanPayload } from "../lib/plan";
 import type { RouteSearch } from "../lib/useRouteSearch";
 import { BottomSheet } from "./BottomSheet";
 import { ConditionForm, type ConditionKind } from "./ConditionForm";
+import { draftItemLabel, placeLabel, shortValue, useOriginLabels } from "./conditionLabels";
+import { ConditionModeRow, ConditionPreferencesRow, ConditionRow } from "./ConditionListParts";
 
 export type Item = { key: string; value: string | number | boolean | string[] };
 // 人数の値の文（数だけ、または「4人」「4 people」「1 person」）。
@@ -47,63 +48,10 @@ const FLAGS = {
 // 行の値と要約は同じ作り方にする（下書きがあればその値）。
 function useConditionValues(plan: PlanPayload, draft: Item[]) {
   const { t, lang } = useLang();
-  const [originLabels, setOriginLabels] = useState<Record<string, string>>({});
-  const draftOrigin = draft.find((item) => item.key === "origin" || item.key === "destination")?.value;
-  // 候補の名前（英語は name_en）。下書きの候補 ID と、英語で地点の名前を出すときだけ読む
-  const needNames =
-    (typeof draftOrigin === "string" && draftOrigin.startsWith("ORG-")) ||
-    (lang === "en" && !!(plan.plan_state.origin?.ref || plan.plan_state.destination?.ref));
-  useEffect(() => {
-    if (!needNames) return;
-    let active = true;
-    void getOrigins().then(
-      (origins) => {
-        if (active)
-          setOriginLabels(
-            Object.fromEntries(
-              origins.map((origin) => [
-                origin.id,
-                (lang === "en" && origin.name_en) || origin.label.replace(/「.*?」|『.*?』/g, "").trim(),
-              ]),
-            ),
-          );
-      },
-      () => {},
-    );
-    return () => {
-      active = false;
-    };
-  }, [needNames, lang]);
+  const originLabels = useOriginLabels(plan, draft, lang);
   const placeName = (point: NonNullable<PlanPayload["plan_state"]["origin"]>) =>
-    point.kind === "here"
-      ? t("conditions.here")
-      : lang === "en" && point.ref
-        ? (originLabels[point.ref] ?? point.label)
-        : point.label;
-  const draftLabel = (item: Item): string => {
-    const v = item.value;
-    if (item.key === "origin" || item.key === "destination") {
-      if (String(v).startsWith("here:")) return t("conditions.here");
-      return (
-        originLabels[String(v)] ??
-        (plan.plan_state.origin?.ref === v ? plan.plan_state.origin.label : t("conditions.origin"))
-      );
-    }
-    if (item.key === "visit_date") {
-      const [y, m, d] = String(v).split("-").map(Number);
-      const wd = Number.isFinite(y) ? "日月火水木金土"[new Date(Date.UTC(y!, m! - 1, d)).getUTCDay()] : undefined;
-      return dateLabel({ date: String(v), weekday_ja: wd }) ?? String(v);
-    }
-    if (item.key === "start_time" || item.key === "end_time")
-      return typeof v === "number"
-        ? `${Math.floor(v / 60)}:${String(v % 60).padStart(2, "0")}`
-        : t("conditions.sunset");
-    if (item.key === "party_size") return t("conditions.people", { n: Number(v) });
-    if (item.key === "youngest") return t(`conditions.${v === "none" ? "adults" : v}` as Parameters<typeof t>[0]);
-    if (item.key === "has_car") return t(v ? "conditions.available" : "conditions.no_car");
-    if (item.key === "effort") return t(`conditions.${v}` as Parameters<typeof t>[0]);
-    return String(v);
-  };
+    placeLabel(point, { t, lang, originLabels });
+  const draftLabel = (item: Item): string => draftItemLabel(item, { t, plan, originLabels });
   const sep = lang === "en" ? ", " : "・";
   const originValue = () => {
     const pending = draft.find((i) => i.key === "origin");
@@ -389,91 +337,32 @@ export function ConditionList({
           <ul className="condition-rows" data-testid="condition-list">
             {rows.map((kind) => {
               const { pending, value } = valueOf(kind);
-              // 値の頭が項目名と同じなら省く（「車」の行に「車あり」→「あり」）。読み上げは元の値。ただし出発・到着の英語は「Start & finish: …」が二重になるので省く
-              const rest = value.startsWith(label(kind))
-                ? value.slice(label(kind).length).replace(/^[\s:：]+/, "")
-                : "";
-              const shown = rest || value || (kind === "origin" ? t("conditions.not_selected") : "—");
               return (
-                <li key={kind}>
-                  <button
-                    type="button"
-                    className="condition-row"
-                    data-kind={kind}
-                    disabled={disabled}
-                    aria-label={`${label(kind)}：${(kind === "origin" && rest) || value || shown}${pending.length ? t("conditions.pending_suffix") : ""}`}
-                    onClick={() => {
-                      if (kind === "origin" && onOpenRoute) {
-                        submitted.current = true;
-                        close();
-                        onOpenRoute((action) => {
-                          saveDraft(action);
-                          onResume?.();
-                        }, draft);
-                        return;
-                      }
-                      setView(kind);
-                    }}
-                  >
-                    <span className="condition-row-label">{label(kind)}</span>
-                    <span className={`condition-row-value${pending.length ? " condition-row-pending" : ""}`}>
-                      {shown}
-                    </span>
-                    <ChevronRight size={18} aria-hidden="true" className="condition-row-icon" />
-                  </button>
-                </li>
+                <ConditionRow
+                  key={kind}
+                  kind={kind}
+                  pending={pending}
+                  value={value}
+                  disabled={disabled}
+                  onPress={() => {
+                    if (kind === "origin" && onOpenRoute) {
+                      submitted.current = true;
+                      close();
+                      onOpenRoute((action) => {
+                        saveDraft(action);
+                        onResume?.();
+                      }, draft);
+                      return;
+                    }
+                    setView(kind);
+                  }}
+                />
               );
             })}
             {!!plan.plan_state.preferences?.length && (
-              <li className="condition-row condition-row-static" data-testid="condition-preferences">
-                <span className="condition-row-label">{t("preferences.heading")}</span>
-                <span className="flex flex-wrap gap-2">
-                  {plan.plan_state.preferences.map((key) => (
-                    <span key={key} className="rounded-full bg-secondary px-3 py-1 text-sm text-secondary-foreground">
-                      {t(`preferences.${key}`)}
-                    </span>
-                  ))}
-                </span>
-              </li>
+              <ConditionPreferencesRow preferences={plan.plan_state.preferences} />
             )}
-            {route?.enabled && (
-              <li className="condition-row condition-row-static">
-                <span className="condition-row-label" id="condition-mode-label">
-                  {t("conditions.row_mode")}
-                </span>
-                <span className="route-segments" role="radiogroup" aria-labelledby="condition-mode-label">
-                  {(["driving", "foot"] as const).map((mode) => (
-                    <button
-                      key={mode}
-                      type="button"
-                      role="radio"
-                      aria-checked={route.profile === mode}
-                      tabIndex={route.profile === mode ? 0 : -1}
-                      onClick={() => route.setProfile(mode)}
-                      onKeyDown={(event) => {
-                        if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key))
-                          return;
-                        event.preventDefault();
-                        const next =
-                          event.key === "Home"
-                            ? "driving"
-                            : event.key === "End"
-                              ? "foot"
-                              : mode === "driving"
-                                ? "foot"
-                                : "driving";
-                        route.setProfile(next);
-                        const radios =
-                          event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]');
-                        radios?.[next === "driving" ? 0 : 1]?.focus();
-                      }}
-                    >
-                      {t(mode === "foot" ? "route.mode_walk" : "route.mode_car")}
-                    </button>
-                  ))}
-                </span>
-              </li>
-            )}
+            {route?.enabled && <ConditionModeRow route={route} />}
           </ul>
           {draft.length > 0 && (
             <button
@@ -497,15 +386,4 @@ export function ConditionList({
       )}
     </BottomSheet>
   );
-}
-
-// 行の中では短く（「16:49（日の入り）まで」→「16:49」、「ふつう（山道を3〜5時間）」→「ふつう」）。
-function shortValue(key: string, label: string): string {
-  if (key === "end_time")
-    return label
-      .replace(/^until\s+/i, "")
-      .replace(/\s*\(sunset\)|（日の入り）/i, "")
-      .replace(/まで$/, "");
-  if (key === "effort") return label.replace(/\s*\([^)]*\)|（[^）]*）/g, "");
-  return label;
 }
