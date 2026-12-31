@@ -15,9 +15,9 @@ from typing import Any
 from langchain_core.messages import BaseMessage, HumanMessage, ToolMessage
 from langchain_core.runnables import RunnableConfig
 
-from app.usecases.chat_turn.events import PLAN_TOOL_NAMES, POST_PLAN_SEARCH_MAX
 from app.usecases.chat_turn.graph_state import GraphDeps, ToolFailure, TurnState
 from app.usecases.chat_turn.prompt_blocks import tool_combo_hint
+from app.usecases.chat_turn.sse_events import PLAN_TOOL_NAMES, POST_PLAN_SEARCH_MAX
 from app.usecases.lang import answer_language
 from app.usecases.planning.read.request_kind import asks_fact_beyond_plan, has_question_clause_after_request
 from app.usecases.prompts.answer import POST_PLAN_INSTRUCTION

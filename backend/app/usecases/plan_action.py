@@ -535,7 +535,7 @@ async def _keep_shown_plan(
     チャットの条件変更（plan_build_stages）と同じ決まり：日付・人数・同行者・除いた地域を変えた組めない結果だけは、そのまま置き換える。
     返す payload の plan_state は表示中のプランのもの（変えられなかった条件は残さない）。保つ必要が無ければ None。"""
     from app.usecases.planning.core.plan_view import activities
-    from app.usecases.planning.run.edit_asks import keep_shown_and_ask
+    from app.usecases.planning.run.edit_unchanged_replies import keep_shown_and_ask
     from app.usecases.planning.run.plan_edit import guard_rebuild
 
     if (

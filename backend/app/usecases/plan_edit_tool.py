@@ -23,6 +23,8 @@ class EditPlanArgs(BaseModel):
 
 
 def engine():
+    """計画エンジンの plan_edit モジュールを、使うときに取る。段を多数 import する重いモジュールなので読み込みを遅らせ、
+    テストはこの関数を差し替えて偽のエンジンを渡す。"""
     return importlib.import_module("app.usecases.planning.run.plan_edit")
 
 
@@ -63,7 +65,7 @@ def supported_ops(parsed, read_ops, turn):
     （「I don't need a guide」）で、LLM が外す・入れ替える・絞る操作を作っても実行しない（関係ない体験を外さない）。"""
     if read_ops:
         return parsed
-    from app.usecases.edit_request import edit_requested
+    from app.usecases.edit_requested import edit_requested
 
     if edit_requested(turn):
         return parsed

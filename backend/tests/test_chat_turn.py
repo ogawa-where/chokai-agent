@@ -360,7 +360,7 @@ async def test_empty_answer_falls_back_to_fixed_message(store):
         settings=Settings(force_first_tool_call=False),
         store=store,
     )
-    from app.usecases.chat_turn.events import EMPTY_ANSWER
+    from app.usecases.chat_turn.sse_events import EMPTY_ANSWER
 
     assert kinds(events)[-1] == "done"
     assert only(events, "token")[-1]["text"] == EMPTY_ANSWER

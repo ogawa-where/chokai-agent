@@ -1,4 +1,4 @@
-"""語彙だけの控えめな認識。知らない語は必ず事実の経路へ回す。"""
+"""相づち・お礼・感想の雑談を、語彙だけで控えめに認識して返し方を決める。知らない語は必ず事実の経路へ回す。"""
 
 import re
 import unicodedata
@@ -178,7 +178,7 @@ def small_talk_instruction(lang):
 
 def grounded_ack(text, user_text, history, data):
     """相づちだけを残す：新しい数・名前や、空き・安全の断定は足さない。"""
-    from app.usecases.conversation_memory import sentences
+    from app.usecases.reply_guards import sentences
 
     context = unicodedata.normalize("NFKC", " ".join([user_text, *history[-2:]])).casefold()
     names = set()

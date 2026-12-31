@@ -608,7 +608,7 @@ def test_period_survives_intake_omakase_tap():
     ],
 )
 def test_more_experience_request(text):
-    from app.usecases.pending_reply import more_experiences
+    from app.usecases.plan_day_routing import more_experiences
 
     assert more_experiences(text)
 
@@ -637,7 +637,7 @@ def test_more_experience_request(text):
     ],
 )
 def test_not_more_experience_request(text):
-    from app.usecases.pending_reply import more_experiences
+    from app.usecases.plan_day_routing import more_experiences
 
     assert not more_experiences(text)
 
@@ -734,7 +734,7 @@ async def test_date_answer_also_remembers_named_experience():
 
 def test_named_add_while_date_pending_routes_to_plan():
     from app.schemas.plan import PlanPayload
-    from app.usecases.pending_reply import pending_plan_allowed
+    from app.usecases.plan_day_routing import pending_plan_allowed
 
     p = PlanPayload(status="need_date", plan_state=PlanState(intake=True))
     assert pending_plan_allowed(p, "竜ヶ原湿原も入れたい", data=D)

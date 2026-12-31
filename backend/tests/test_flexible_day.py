@@ -389,7 +389,7 @@ def test_day_survives_snapshot_split_merge_and_restore(small_data):
 
 
 def test_routes_include_lunch_in_time_order(small_data):
-    from app.usecases.routes import stops_from_payload
+    from app.usecases.route_legs import stops_from_payload
 
     st = state(DAY, has_car=True)
     st.day.pace = "slow"
@@ -500,7 +500,7 @@ def test_lunch_wish_prefers_a_plan_with_a_lunch_spot_over_a_packed_lunch():
 
 def test_render_numbers_all_stays_after_time_ordering():
     from app.usecases.planning.write.render import build_slots
-    from app.usecases.routes import stops_from_payload
+    from app.usecases.route_legs import stops_from_payload
 
     ctx = context()
     res = assemble(ctx, {}, [], verify_plan)

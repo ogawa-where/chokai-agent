@@ -270,7 +270,7 @@ def test_s13_recheck_skips_a_second_search_on_a_covered_topic():
 
 
 def test_s9_only_out_of_scope_notes_are_flagged():
-    from app.usecases.chat_turn.events import tool_start_event
+    from app.usecases.chat_turn.sse_events import tool_start_event
 
     assert tool_start_event("1", "scope_note", {"reason": "鳥海国定公園と無関係な話題"}).out_of_scope
     assert not tool_start_event("2", "scope_note", {"reason": "聞き取りの答え"}).out_of_scope

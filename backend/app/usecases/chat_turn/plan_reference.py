@@ -13,7 +13,7 @@ from collections.abc import AsyncIterator
 from app.catalog.activity_store import get_planning_data
 from app.schemas.chat import TokenEvent
 from app.usecases.chat_turn.context import TurnContext
-from app.usecases.chat_turn.events import done_event, sse_event
+from app.usecases.chat_turn.sse_events import done_event, sse_event
 from app.usecases.planning.read.edit_parse import explicit_operation
 from app.usecases.planning.read.kind_words import KIND_WORDS, kind_filter
 

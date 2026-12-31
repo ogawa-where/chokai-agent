@@ -1,6 +1,6 @@
 """直前の変更を取り消す頼み（「さっきの変更を取り消して」「1つ前に戻して」「undo」）を読む
 
-何段も戻す頼み（chat_turn.edit_asks.answer_revert が扱う）と、名前・種類のある外した体験を戻す頼みは含めない。
+何段も戻す頼み（chat_turn.edit_confirm_stages.answer_revert が扱う）と、名前・種類のある外した体験を戻す頼みは含めない。
 名前も種類も無い「元に戻して」は、外した体験が無ければ取り消し、あればどちらとも取れるので聞く。"""
 
 from __future__ import annotations

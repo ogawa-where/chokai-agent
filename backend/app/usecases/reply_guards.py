@@ -1,4 +1,4 @@
-"""通常の答えとプランの答えに共通の出力の番人（純粋な関数）。"""
+"""通常の答えとプランの答えに共通の、返事の整え（履歴との重複・繰り返しの除去。純粋な関数）。"""
 
 import re
 
@@ -342,7 +342,7 @@ def drop_scope_intake(text, lang="ja"):
 
 def drop_pending_prompt(text, payload, lang="ja"):
     """事実の返答には、画面に残っている聞き取りの問いを付けない。"""
-    from app.usecases.pending_reply import with_pending_card
+    from app.usecases.plan_day_routing import with_pending_card
 
     current = with_pending_card(payload)
     q = current.question if current else None
@@ -391,7 +391,7 @@ _BULLET = re.compile(r"^\s*(?:[-*・•●]|\d+[.)）])\s*(.+?)\s*$")
 
 def drop_option_bullets(text, payload):
     """画面に出ている問いの選択肢（ボタン）を、本文の箇条書きでもう一度並べない（押せない同じ一覧が二重に出る）。"""
-    from app.usecases.pending_reply import with_pending_card
+    from app.usecases.plan_day_routing import with_pending_card
 
     current = with_pending_card(payload)
     q = current.question if current else None

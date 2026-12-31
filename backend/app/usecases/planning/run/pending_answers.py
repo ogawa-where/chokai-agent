@@ -13,7 +13,7 @@ from app.catalog.activity_store import PlanningData, get_planning_data
 from app.core.settings import Settings
 from app.schemas.plan import PlanAction, PlanPayload, PlanState, Question, QuestionOption, ValueId
 from app.usecases.i18n import t as tr
-from app.usecases.pending_reply import (
+from app.usecases.plan_day_routing import (
     DELEGATION,
     clarification_payload,
     condition_change,

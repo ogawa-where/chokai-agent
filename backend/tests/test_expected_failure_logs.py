@@ -112,7 +112,7 @@ def test_unreachable_is_narrow():
     import httpx
     import openai
 
-    from app.usecases.chat_turn.events import error_code, looks_unreachable
+    from app.usecases.chat_turn.sse_events import error_code, looks_unreachable
 
     req = httpx.Request("POST", "http://llm/v1")
     assert looks_unreachable(openai.APIConnectionError(request=req))

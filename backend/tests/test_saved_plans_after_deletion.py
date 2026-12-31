@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from app.crud.repos_memory import MemoryRepos
-from app.usecases import conversations, routes, saved_plans
+from app.usecases import conversations, route_legs, saved_plans
 from tests.test_routes import OK, _settings, _three_stops
 
 NOW = datetime(2026, 11, 3, tzinfo=UTC)
@@ -30,20 +30,20 @@ async def test_route_of_a_saved_plan_works_after_its_conversation_is_deleted(mon
     other = await repos.create_user("b1o", "B", "ja")
     conv = await repos.create_conversation(user.id, "t")
     snap, _ = await _saved(repos, user, conv)
-    real = routes.build_route
+    real = route_legs.build_route
 
     async def mocked(payload, origin, settings, **kwargs):
         return await real(
             payload, origin, settings, **kwargs, transport=httpx.MockTransport(lambda r: httpx.Response(200, json=OK))
         )
 
-    monkeypatch.setattr(routes, "build_route", mocked)
+    monkeypatch.setattr(route_legs, "build_route", mocked)
     await conversations.delete_conversation(repos, user, conv.id, NOW)
-    out = await routes.route_for_snapshot(repos, user, conv.id, snap.id, None, _settings())
+    out = await route_legs.route_for_snapshot(repos, user, conv.id, snap.id, None, _settings())
     assert out.legs and out.error is None
     # 他人は、削除済みの会話の snapshot を道順にできない
     with pytest.raises(conversations.ConversationNotFound):
-        await routes.route_for_snapshot(repos, other, conv.id, snap.id, None, _settings())
+        await route_legs.route_for_snapshot(repos, other, conv.id, snap.id, None, _settings())
 
 
 @pytest.mark.asyncio
@@ -55,11 +55,11 @@ async def test_route_of_an_unsaved_snapshot_of_a_deleted_conversation_is_still_4
     extra = await repos.add_snapshot(conv.id, _dated(), {}, None, "plan", None)
     await conversations.delete_conversation(repos, user, conv.id, NOW)
     with pytest.raises(conversations.ConversationNotFound):
-        await routes.route_for_snapshot(repos, user, conv.id, extra.id, None, _settings())
+        await route_legs.route_for_snapshot(repos, user, conv.id, extra.id, None, _settings())
     # 登録を消せば、道順も通らない
     await saved_plans.delete(repos, user, row.id, NOW)
     with pytest.raises(conversations.ConversationNotFound):
-        await routes.route_for_snapshot(repos, user, conv.id, snap.id, None, _settings())
+        await route_legs.route_for_snapshot(repos, user, conv.id, snap.id, None, _settings())
 
 
 @pytest.mark.asyncio

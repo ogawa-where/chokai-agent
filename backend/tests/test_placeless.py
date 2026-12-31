@@ -1,4 +1,4 @@
-"""場所の書かれていない設備・きまりの質問（usecases/placeless.py と chat_turn の配線）。
+"""場所の書かれていない設備・きまりの質問（usecases/facility_questions.py と chat_turn の配線）。
 
 評価 S017「トイレはどこにありますか」・S001「犬を連れて入れますか」で公園全体の一般論を返した件。
 """
@@ -11,7 +11,7 @@ import pytest
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.knowledge import SearchResult
-from app.usecases.placeless import (
+from app.usecases.facility_questions import (
     PlacelessHint,
     asks_back,
     candidate_places,
@@ -293,7 +293,7 @@ def test_hours_topic_does_not_read_booking_deadlines():
     ],
 )
 def test_words_tied_to_one_place_in_the_knowledge_name_that_place(data, text):
-    from app.usecases.placeless import associated_place
+    from app.usecases.facility_questions import associated_place
 
     assert associated_place(text, data) == "獅子ヶ鼻湿原"
     assert is_placeless_question(text, [], data) is None
@@ -310,14 +310,14 @@ def test_words_tied_to_one_place_in_the_knowledge_name_that_place(data, text):
     ],
 )
 def test_generic_words_are_not_tied_to_one_place(data, text):
-    from app.usecases.placeless import associated_place
+    from app.usecases.facility_questions import associated_place
 
     assert associated_place(text, data) is None
 
 
 def test_term_site_needs_a_strong_share():
     """語が1か所の話に偏っているか（ASSOC_SHARE 以上・ASSOC_MIN_LINES 行以上）。名前の決め打ちはしない。"""
-    from app.usecases import placeless as P
+    from app.usecases import facility_questions as P
 
     data = get_planning_data()
     index, _ = P._index_for(data)
@@ -358,7 +358,7 @@ async def test_empty_writing_after_the_presearch_falls_back_to_the_agent_with_to
     assert "足りないときだけ" in llm.seen_messages[1][0].content
     text = "".join(t["text"] for t in only(events, "token"))
     assert text.strip() == answer
-    from app.usecases.chat_turn.events import EMPTY_ANSWER
+    from app.usecases.chat_turn.sse_events import EMPTY_ANSWER
 
     assert EMPTY_ANSWER not in text
 
@@ -382,7 +382,7 @@ async def test_never_ends_with_the_empty_template_when_tool_results_exist(store_
     events = await collect(
         messages=[{"role": "user", "content": "トイレはどこにありますか"}], llm=llm, store=store_toilet
     )
-    from app.usecases.chat_turn.events import EMPTY_ANSWER
+    from app.usecases.chat_turn.sse_events import EMPTY_ANSWER
     from app.usecases.prompts.answer import BUDGET_INSTRUCTION
 
     text = "".join(t["text"] for t in only(events, "token"))

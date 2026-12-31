@@ -63,7 +63,7 @@ async def test_an_acknowledgement_that_carries_a_request_is_not_an_acknowledgeme
     from plan_edit_support import shown_plan
     from test_plan_edit_misreads_and_lunch_place import plan_of, route
 
-    from app.usecases.small_talk import small_talk_kind
+    from app.usecases.small_talk_reply import small_talk_kind
 
     assert small_talk_kind(text, lang) is None
     shown, weather = shown_plan(lang)

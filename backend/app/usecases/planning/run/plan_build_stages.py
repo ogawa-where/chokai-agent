@@ -11,7 +11,7 @@ from typing import Literal, cast
 from app.clients.jma_client import fetch_weather_context
 from app.schemas.plan import Interest, InterestTag, PlanAction, PlanPayload, Question, QuestionOption
 from app.usecases.i18n import t as tr
-from app.usecases.pending_reply import clarification_payload, with_pending_card
+from app.usecases.plan_day_routing import clarification_payload, with_pending_card
 from app.usecases.planning.apply.apply_args import apply_args, without_area
 from app.usecases.planning.apply.args_context import logger
 from app.usecases.planning.apply.condition_phrases import condition_only, read_conditions
@@ -32,7 +32,7 @@ from app.usecases.planning.read.edit_request import COUNT_PERIODS
 from app.usecases.planning.read.matching import mention_terms
 from app.usecases.planning.read.preference_mentions import INTEREST_WORDS, en_word, mask_place_names
 from app.usecases.planning.read.request_kind import FACT_WORDS, asks_fact_beyond_plan, bare_recommendation, is_question
-from app.usecases.planning.run import edit_asks
+from app.usecases.planning.run import edit_unchanged_replies
 from app.usecases.planning.run.engine import build_plan, plan
 from app.usecases.planning.run.pending_answers import finalize_turn_question, remember_intake_names
 from app.usecases.planning.run.plan_edit import guard_rebuild, run_edit
@@ -409,7 +409,7 @@ async def rebuild_plan(ctx: RunContext) -> PlanPayload | None:
         and not payload.slots
     ):
         # 今日の時間切れ・閉じた出発地の聞き返しも、プランは消さずに問いだけ出す
-        asked = edit_asks.keep_shown_and_ask(turn, shown, payload)
+        asked = edit_unchanged_replies.keep_shown_and_ask(turn, shown, payload)
         turn.payloads.append(asked)
         return asked
     # 条件変更の失敗で、利用者が見ている成立済み行程を消さない。

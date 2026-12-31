@@ -2,7 +2,7 @@
 
 LLM は使わない。文は gate_rules.json の what・do をそのまま使い、言い換えない。選び方:
   1. 問いの場所: 場所名・別称・見どころ（AREA_LANDMARKS）・読みで引く。英語の問いは英語表記と EN_PLACE_ALIASES で日本語の語にしてから引く。
-     無ければ planning の area_mention（場所が1つの地域だけ）、placeless.associated_place の順に見る
+     無ければ planning の area_mention（場所が1つの地域だけ）、facility_questions.associated_place の順に見る
   2. 問いの行為・話題: 一人・早朝・子ども・カヌー・日帰り・登山・湿原や森・雪・クマ・電波の語（英語の語は *_EN）
   3. その場所の体験の gating_rule_ids（添える規則）と、行為の語・場所の zone・今の月で規則を選ぶ（CATALOG）
   4. 行く・する話でなければ（歴史・由来・数値だけの問い）出さない
@@ -281,7 +281,7 @@ class _Ctx:
     month: int
     day: Date
     months: tuple[int, ...] = ()  # 問いの月（無ければ今日の月だけ）
-    named: bool = True  # 場所が問いの地名で決まったか（False: placeless.associated_place で推した場所）
+    named: bool = True  # 場所が問いの地名で決まったか（False: facility_questions.associated_place で推した場所）
     sites: list = field(default_factory=list)  # activity_store.Site
     site_rules: frozenset[str] = frozenset()
     solo: bool = False
@@ -681,7 +681,7 @@ def subject_sites(question: str, data) -> list:
 
 
 def _subject_sites(question: str, data) -> tuple[list, bool]:
-    """（問いの場所, 問いの地名で決まったか）。地名が無く placeless.associated_place で推した場所は False。"""
+    """（問いの場所, 問いの地名で決まったか）。地名が無く facility_questions.associated_place で推した場所は False。"""
     from app.usecases.planning.read.area_mentions import area_mention
     from app.usecases.planning.read.matching import fold
 
@@ -717,7 +717,7 @@ def _subject_sites(question: str, data) -> tuple[list, bool]:
     if not ids:
         # ナレッジでほぼ1か所の話にしか出ない語（「管理棟」）。推した場所なので、その場所の規則（入山14時・航路）は足さない
         try:
-            from app.usecases.placeless import associated_place
+            from app.usecases.facility_questions import associated_place
 
             name = associated_place(question, data)
         except Exception:  # ナレッジが読めなければ見ない

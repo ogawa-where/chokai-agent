@@ -8,7 +8,7 @@ import openai
 
 from app.catalog.activity_store import get_planning_data
 from app.core.errors import describe_failure
-from app.usecases.chat_turn.events import looks_unreachable
+from app.usecases.chat_turn.sse_events import looks_unreachable
 from app.usecases.i18n import T, t
 from app.usecases.llm_pool import build_endpoint_model, endpoint_turn
 from app.usecases.prompts.title import TITLE_SYSTEM

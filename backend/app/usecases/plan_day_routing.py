@@ -1,4 +1,4 @@
-"""質問待ち・プラン無しのときに plan_day へ回すかの純粋な判定（状態は変えない・モデルは呼ばない）。
+"""質問待ち・プラン無しのときに plan_day へ回すかの純粋な判定（聞き返しの答えの読み分けを含む）（状態は変えない・モデルは呼ばない）。
 
 線の引き方:
 - 質問待ち（need_*）では、発話がその問いへの答えらしいとき（pending_answer）か、プランの依頼・
@@ -153,7 +153,7 @@ def bare_affirmative(text):
 
 def resume_plan_request(text, previous, lang="ja"):
     """プラン無しで、相づち以外の応答への肯定なら聞き取りを再開する。"""
-    from app.usecases.small_talk import small_talk_kind
+    from app.usecases.small_talk_reply import small_talk_kind
 
     return bool(previous and bare_affirmative(text) and not small_talk_kind(previous, lang))
 
@@ -164,7 +164,7 @@ def default_plan_request(text, lang="ja", today=date(2000, 1, 1)):
 
     if question_not_plan(text):
         return False
-    from app.usecases.small_talk import small_talk_kind
+    from app.usecases.small_talk_reply import small_talk_kind
 
     t = fold_text(text)
     if not t or small_talk_kind(t, lang) or TRIP_REFLECTION.fullmatch(t):
@@ -217,7 +217,7 @@ def pending_answer(shown, text, lang="ja", today=date(2000, 1, 1), data=None):
     from app.usecases.planning.read.request_kind import FACT_WORDS, NO, YES, short_reply
     from app.usecases.planning.read.value_mentions import OMAKASE_VALUES, value_mentions
     from app.usecases.planning.run.pending_answers import SITUATIONAL_WORDS
-    from app.usecases.small_talk import small_talk_kind
+    from app.usecases.small_talk_reply import small_talk_kind
 
     t = fold_text(text)
     if not shown or not shown.status.startswith("need_") or not t:

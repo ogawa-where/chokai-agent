@@ -8,7 +8,7 @@ from typing import Any
 from app.schemas.plan import VALUE_IDS, PlanAction, PlanState, Question, QuestionOption
 from app.usecases.caveats import is_present, required_caveats
 from app.usecases.i18n import t
-from app.usecases.pending_reply import conditional_consultation
+from app.usecases.plan_day_routing import conditional_consultation
 from app.usecases.planning.apply.intake_answer import remark_ack, remarks
 from app.usecases.planning.apply.intake_answer import topic as read_topic
 from app.usecases.planning.apply.preferences import has_weak_member

@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from app.schemas.plan import InterestTag, PlanPayload
 from app.usecases.caveats import EN_PLACE_ALIASES
-from app.usecases.pending_reply import question
+from app.usecases.plan_day_routing import question
 from app.usecases.planning.core.dates import SunTimes, kanji_to_int, parse_time_text
 from app.usecases.planning.core.turn_args import EditSpec, PlanTurn, When
 from app.usecases.planning.read.edit_remove import leftover_words, negated_removal, strong_removal, weak_removal

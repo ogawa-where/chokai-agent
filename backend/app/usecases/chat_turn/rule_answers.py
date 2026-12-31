@@ -15,7 +15,7 @@ from app.catalog.activity_store import get_planning_data
 from app.schemas.chat import TokenEvent
 from app.usecases import catalog_answers
 from app.usecases.chat_turn.context import TurnContext
-from app.usecases.chat_turn.events import done_event, sse_event
+from app.usecases.chat_turn.sse_events import done_event, sse_event
 from app.usecases.consultation_answers import (
     area_help_answer,
     preference_answer,

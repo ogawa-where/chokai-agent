@@ -1261,7 +1261,7 @@ async def test_ok_plan_discards_llm_text_even_after_search(store):
 async def test_not_grounded_fact_is_dropped(store, monkeypatch):
     """根拠のない事実は残さない"""
     from app.usecases.chat_turn import answer_repair
-    from app.usecases.chat_turn import events as turn_events
+    from app.usecases.chat_turn import sse_events as turn_events
 
     async def not_grounded(text, sources, **kw):
         return turn_events.FACT_NOT_GROUNDED, ["not_grounded"]

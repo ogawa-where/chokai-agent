@@ -396,6 +396,16 @@
                 }
             }
         ],
+        "./app/usecases/first_question_only.py": [
+            {
+                "code": "reportOptionalMemberAccess",
+                "range": {
+                    "startColumn": 35,
+                    "endColumn": 40,
+                    "lineCount": 1
+                }
+            }
+        ],
         "./app/usecases/forecast.py": [
             {
                 "code": "reportOptionalMemberAccess",
@@ -488,16 +498,6 @@
                 "range": {
                     "startColumn": 14,
                     "endColumn": 24,
-                    "lineCount": 1
-                }
-            }
-        ],
-        "./app/usecases/one_question.py": [
-            {
-                "code": "reportOptionalMemberAccess",
-                "range": {
-                    "startColumn": 35,
-                    "endColumn": 40,
                     "lineCount": 1
                 }
             }
@@ -1714,7 +1714,7 @@
                 }
             }
         ],
-        "./app/usecases/routes.py": [
+        "./app/usecases/route_legs.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -1774,7 +1774,7 @@
                 }
             }
         ],
-        "./app/usecases/small_talk.py": [
+        "./app/usecases/small_talk_reply.py": [
             {
                 "code": "reportArgumentType",
                 "range": {

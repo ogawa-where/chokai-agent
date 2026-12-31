@@ -66,7 +66,7 @@ class ToolContext:
     # plan_day の入出力（受け取った状態・最新の発話・組んだプラン）。ターン全体で共有
     plan_turn: PlanTurn | None = None
     # >0 なら search_knowledge は queries を1本ずつ別に検索し、各上位この件数をまとめて返す
-    # （場所の書かれていない質問でコードが先に呼ぶとき。LLM には見せない。placeless.py）
+    # （場所の書かれていない質問でコードが先に呼ぶとき。LLM には見せない。facility_questions.py）
     per_query_top_k: int = 0
     season_given: bool = False  # その時期の体験の一覧（season_hint）を、このターンの検索結果に付けたか
 
@@ -861,7 +861,7 @@ def _hit_item(hit: SearchHit, ctx: ToolContext) -> dict[str, Any]:
 
 
 def _search_each(ctx: ToolContext, queries: list[str], k: int) -> str:
-    """クエリを**1本ずつ別に**検索し、1つの結果にまとめる（場所の書かれていない質問。placeless.py）。
+    """クエリを**1本ずつ別に**検索し、1つの結果にまとめる（場所の書かれていない質問。facility_questions.py）。
 
     通常の search_knowledge は配列内のクエリを融合する（同じ論点の言い換え用）。場所ごとの問い
     （「獅子ヶ鼻湿原のトイレ」「鉾立のトイレ」…）は論点が別なので、融合すると両方薄まる。

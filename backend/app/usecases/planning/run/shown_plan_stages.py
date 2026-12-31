@@ -48,7 +48,7 @@ from app.usecases.planning.read.request_kind import (
     short_reply,
     wants_another_plan,
 )
-from app.usecases.planning.run import edit_asks, engine
+from app.usecases.planning.run import edit_unchanged_replies, engine
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.plan_edit import run_plan_edit
 from app.usecases.planning.run.plan_readers import normal_plan_readers, only_date_changed, recognized_plan_request
@@ -349,7 +349,7 @@ async def ask_date_on_shown(ctx: RunContext) -> PlanPayload | None:
         return None
     choices = ctx.applied.state.pending_date_choices
     if choices:
-        return edit_asks.date_question(turn, shown, choices, ctx.now.date())
+        return edit_unchanged_replies.date_question(turn, shown, choices, ctx.now.date())
     if (
         shown.date is None
         or ctx.applied.state.conditions.visit_date.value is not None
@@ -359,7 +359,11 @@ async def ask_date_on_shown(ctx: RunContext) -> PlanPayload | None:
     today = ctx.now.date()
     period = find_period(turn.user_text, today) or find_period(ctx.args.date_text, today)
     chips = period_date_chips(period, today, lang=ctx.lang) if period is not None else []
-    return edit_asks.period_question(turn, shown, period.label, chips) if period is not None and chips else None
+    return (
+        edit_unchanged_replies.period_question(turn, shown, period.label, chips)
+        if period is not None and chips
+        else None
+    )
 
 
 async def keep_shown_plan(ctx: RunContext) -> PlanPayload | None:

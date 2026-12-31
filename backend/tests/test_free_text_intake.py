@@ -10,7 +10,7 @@ from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
 from app.schemas.plan import PlanAction, PlanPayload, PlanState, Question, QuestionOption
 from app.usecases.i18n import t as tr
-from app.usecases.pending_reply import (
+from app.usecases.plan_day_routing import (
     clarification_payload,
     omakase_action,
     omakase_reply,
@@ -458,7 +458,7 @@ def test_b2_youngest(text, value):
     ],
 )
 def test_b2_free_party(text, size):
-    from app.usecases.pending_reply import pending_clarification
+    from app.usecases.plan_day_routing import pending_clarification
 
     assert pending_clarification(card("party"), text) is None
     result = apply_args(PlanDayArgs(), PlanState(intake=True), text, DAY, DATA)
@@ -912,7 +912,7 @@ def test_b2_delegated_date_single_ack(lang):
 
 @pytest.mark.parametrize("text", ["はい", "yes"])
 def test_b2_bare_yes_on_effort_is_choose(text):
-    from app.usecases.pending_reply import pending_clarification
+    from app.usecases.plan_day_routing import pending_clarification
 
     assert pending_clarification(card("effort"), text) == "choose"
     assert pending_clarification(card("rain"), text) is None
@@ -1009,7 +1009,7 @@ def test_clarification_on_date_card_drops_previous_ack():
     from datetime import date
 
     from app.schemas.plan import DateChip, PlanPayload, PlanState
-    from app.usecases.pending_reply import clarification_payload
+    from app.usecases.plan_day_routing import clarification_payload
 
     shown = PlanPayload(
         status="need_date",
@@ -1061,7 +1061,7 @@ def test_b4_first_turn_keeps_named_activities_without_inferred_values(values):
     ],
 )
 def test_b4_fact_answer_drops_pending_date_prompt(lang, body, prompt):
-    from app.usecases.conversation_memory import drop_pending_prompt
+    from app.usecases.reply_guards import drop_pending_prompt
 
     shown = card("visit_date")
     assert drop_pending_prompt(body + (" " if lang == "en" else "") + prompt, shown, lang) == body
@@ -1069,7 +1069,7 @@ def test_b4_fact_answer_drops_pending_date_prompt(lang, body, prompt):
 
 
 def test_b4_fact_answer_keeps_dates_and_safety():
-    from app.usecases.conversation_memory import drop_pending_prompt
+    from app.usecases.reply_guards import drop_pending_prompt
 
     body = "The earthquake occurred in 1804. Check the closure dates before visiting."
     assert drop_pending_prompt(body, card("visit_date"), "en") == body
@@ -1122,7 +1122,7 @@ async def test_b4_pending_fact_stream_does_not_resume_date_intake():
 
 def test_b4_fact_answer_keeps_sentences_with_when():
     """日付の語（when）があっても、問いかけ・頼みでない事実の文は残す。"""
-    from app.usecases.conversation_memory import drop_pending_prompt
+    from app.usecases.reply_guards import drop_pending_prompt
 
     body = "The falls are fullest when the snow melts in May. The islands sit in rice fields."
     assert drop_pending_prompt(body, card("visit_date"), "en") == body
@@ -1203,7 +1203,7 @@ def test_b4_katakana_ke_is_not_ga():
     ],
 )
 def test_b4_more_experience_phrasings(text):
-    from app.usecases.pending_reply import more_experiences
+    from app.usecases.plan_day_routing import more_experiences
 
     assert more_experiences(text)
 
@@ -1230,7 +1230,7 @@ def test_b4_more_experience_phrasings(text):
 )
 def test_b4_more_experience_boundaries(text):
     """事実の問い・条件の変更は札をめくらない。"""
-    from app.usecases.pending_reply import more_experiences
+    from app.usecases.plan_day_routing import more_experiences
 
     assert not more_experiences(text)
 
@@ -1301,7 +1301,7 @@ def test_b4_day002_first_turn_keeps_model_view_without_values_card():
 
 
 def test_b4_fact_answer_keeps_paragraphs():
-    from app.usecases.conversation_memory import drop_pending_prompt
+    from app.usecases.reply_guards import drop_pending_prompt
 
     body = "The islands sit in rice fields.\n\n(出典: 04_主要景勝地.md)"
     text = body + "\n\nNow, back to your trip — please tell me the date you'd like to go."
@@ -1426,8 +1426,8 @@ def test_b5_rain_question_keeps_selected_shrine():
 @pytest.mark.parametrize("lang,yes", [("ja", "はい"), ("en", "yes")])
 def test_yes_reply_is_one_sentence_without_card_heading(lang, yes):
     """設問カードの最中の「はい」の返事は1文で、カードの見出し（問いの文）を繰り返さない。"""
-    from app.usecases.conversation_memory import omit_repeated_pending_question
     from app.usecases.i18n import t
+    from app.usecases.reply_guards import omit_repeated_pending_question
 
     heading = t("question.values", lang)
     shown = card("values")
