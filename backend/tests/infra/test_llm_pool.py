@@ -251,3 +251,47 @@ async def test_langchain_bound_model_uses_selected_client(monkeypatch):
         assert (await bound.ainvoke("hello")).content == "ok"
         assert (await build_writer_llm(s).ainvoke("hello")).content == "ok"
     assert hosts == ["vllm", "qilin", "qilin"]
+
+
+def many_ids(n=2000):
+    return [f"00000000-0000-4000-8000-{i:012d}" for i in range(n)]
+
+
+def test_affinity_is_stable_and_balanced():
+    s = settings()
+    picks = [m.pool.pick(s, conversation_id=c) for c in many_ids()]
+    assert picks == [m.pool.pick(s, conversation_id=c) for c in many_ids()]
+    share = picks.count(s.vllm_base_url) / len(picks)
+    assert 0.45 < share < 0.55
+
+
+def test_affinity_stable_across_new_pool():
+    s = settings()
+    first = [m.pool.pick(s, conversation_id=c) for c in many_ids(200)]
+    m.pool = m.EndpointPool()
+    assert first == [m.pool.pick(s, conversation_id=c) for c in many_ids(200)]
+
+
+def test_affinity_unhealthy_and_spill(caplog):
+    s = settings()
+    cid = next(c for c in many_ids() if m.pool.pick(s, conversation_id=c) == s.vllm_base_url)
+    m.pool.healthy[s.vllm_base_url] = False
+    assert m.pool.pick(s, conversation_id=cid) == "http://qilin:8000/v1"
+    m.pool.healthy.clear()
+    m.pool.running[s.vllm_base_url] = 1
+    assert m.pool.pick(s, conversation_id=cid) == s.vllm_base_url
+    m.pool.running[s.vllm_base_url] = 2
+    with caplog.at_level(logging.INFO):
+        assert m.pool.pick(s, conversation_id=cid) == "http://qilin:8000/v1"
+    assert "寄せを外す" in caplog.text
+
+
+def test_affinity_off_single_and_no_id():
+    s = settings()
+    cid = next(c for c in many_ids() if m.pool.pick(s, conversation_id=c) == "http://qilin:8000/v1")
+    off = Settings(
+        vllm_base_url=s.vllm_base_url, vllm_extra_base_urls=s.vllm_extra_base_urls, vllm_affinity_enabled=False
+    )
+    assert m.pool.pick(off, conversation_id=cid) == off.vllm_base_url
+    assert m.pool.pick(s) == s.vllm_base_url
+    assert m.pool.pick(settings(""), conversation_id=cid) == s.vllm_base_url

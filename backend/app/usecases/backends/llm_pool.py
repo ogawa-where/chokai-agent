@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -33,6 +34,15 @@ async def _get_models(base_url: str, timeout: float, headers: dict[str, str] | N
         return response
 
 
+def rendezvous_pick(conversation_id, urls):
+    """会話 ID と URL の組のハッシュが最大の URL を返す。台の増減で他の会話の割り当てが動かない。"""
+
+    def score(url):
+        return hashlib.sha256(f"{conversation_id}|{url.rstrip('/')}".encode()).digest()
+
+    return max(urls, key=score)
+
+
 class EndpointPool:
     def __init__(self):
         self.running: dict[str, int] = {}
@@ -45,14 +55,29 @@ class EndpointPool:
             return [primary]
         return list(dict.fromkeys([primary.rstrip("/"), *extras]))
 
-    def pick(self, settings, exclude=None):
+    def pick(self, settings, exclude=None, conversation_id=None):
         urls = self.urls(settings)
         available = [u for u in urls if u != exclude and self.healthy.get(u.rstrip("/"), True)]
         if not available:
             if exclude is not None:
                 return None
             return urls[0]  # 全滅時も従来のエラー処理へ渡す
-        return min(available, key=lambda u: self.running.get(u, 0))
+        least = min(available, key=lambda u: self.running.get(u, 0))
+        if conversation_id is None or len(available) < 2 or not settings.vllm_affinity_enabled:
+            return least
+        preferred = rendezvous_pick(conversation_id, available)
+        lead = self.running.get(preferred, 0) - self.running.get(least, 0)
+        if lead >= settings.vllm_affinity_max_lead:
+            # 寄せ先が空いている台より混んでいるときは、空いている台へ逃がす
+            logger.info(
+                "LLM 台の寄せを外す conversation_id=%s preferred=%s fallback=%s lead=%s",
+                conversation_id,
+                urlsplit(preferred).hostname,
+                urlsplit(least).hostname,
+                lead,
+            )
+            return least
+        return preferred
 
     async def probe(self, settings):
         urls = list(
@@ -127,7 +152,8 @@ def pick_llm_endpoint(settings=None, conversation_id=None):
         yield current.get()
         return
     settings = settings or get_settings()
-    turn = TurnEndpoint(settings, pool.pick(settings), conversation_id)
+    url = pool.pick(settings, conversation_id=conversation_id) or settings.vllm_base_url
+    turn = TurnEndpoint(settings, url, conversation_id)
     turn.profile = active_profile(settings)
     turn.urls = tuple(pool.urls(settings))
     pool.running[turn.url] = pool.running.get(turn.url, 0) + 1
