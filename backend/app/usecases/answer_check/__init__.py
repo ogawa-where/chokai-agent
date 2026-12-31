@@ -13,6 +13,13 @@ LLM の説明文はためてから照合し、通ったら流す。違反があ�
   - ツール名・バッククォート・後の動作の約束（「呼び直します」）・車椅子／ペットで行けるという断定
   - 出典（通常のターン）: このターンのツール結果に返っていない編、返った編に無い見出し（fix_citations）
 表現の規則違反はプロンプトでは頭打ちなので、出力後の機械チェックで確実にする。
+
+モジュールの分担:
+  plan_check          プランを返したターンの照合と定型文
+  turn_check・turn_types・repair   通常のターンの照合の入口・型・コードでの書き直し
+  facts・scope・citations・absence   事実・範囲外・出典・「無い」の言い切りの照合
+  assertions・english_places・internal_ids   断定のぼかし・作られた英語の地名・内部 ID の置き換え
+  common              共有の正規表現と文の分割
 """
 
 from __future__ import annotations

@@ -224,7 +224,7 @@ comparison_proposals と other_proposals はモデルにあってもJSON出力�
 | plan, edit, chip, remove, pin, unpin, set_condition, set_conditions, recompute, restore, undo, skip_question | snapshot_id、trigger、action_kind、undo_of。操作の詳細はsnapshot.actionを参照します | `usecases/snapshot_store.py: _record_event` |
 | start_plan | kind=chip、key=start_plan、任意のareas。開始の操作です | `usecases/plan_action.py` |
 | save, unsave | saved_id、snapshot_id。登録・解除です | `usecases/saved_plans.py` |
-| route | snapshot_id、profile、trigger、origin（lat、lonまたはnull）、origin_mode、origin_ref、legs、任意のdestination（lat、lon）・destination_mode・destination_ref、error、error_code。座標は小数2桁です | `usecases/routes.py` |
+| route | snapshot_id、profile、trigger、origin（lat、lonまたはnull）、origin_mode、origin_ref、legs、任意のdestination（lat、lon）・destination_mode・destination_ref、error、error_code。座標は小数2桁です | `usecases/route_legs.py` |
 | origin_set | kind、ref、lat、lon、mode、via。出発点の指定です（座標は小数2桁） | `usecases/snapshot_store.py` |
 | destination_set | mode、same、任意のref・lat・lon。same=trueは出発点と同じ帰着先です | `usecases/snapshot_store.py` |
 | stay_length_set | choice、start、end、capped。滞在時間の選択です | `usecases/snapshot_store.py` |
@@ -248,7 +248,7 @@ comparison_proposals と other_proposals はモデルにあってもJSON出力�
 | addon_added | activity_id。追加した体験です | `usecases/snapshot_store.py` |
 | edit_requested | source、ops（op、target、with、kind、when、time、count、proposal）。履歴由来ではintent、targetもあります | `usecases/planning/run/plan_edit.py → snapshot_store.py` |
 | edit_result | status、applied、not_applied（op、reason、target等）。履歴由来ではreason、optionsもあります。適用・不適用の結果です | `usecases/snapshot_store.py` |
-| intent_disagreement | rule、llm、confidence、selected、adopted。規則とLLMの判断の比較です | `usecases/intent_router.py、chat_turn/intent.py → routers/chat.py` |
+| intent_disagreement | rule、llm、confidence、selected、adopted。規則とLLMの判断の比較です | `usecases/intent_router.py、chat_turn/intent_stage.py → routers/chat.py` |
 | preference_adopted | keys、source。取り込んだ好みです | `usecases/chat_turn/rule_answers.py → routers/chat.py` |
 | timeline_tap | kind（activity / leg / pin）、no、from_no、to_no。行程のタップで、0は出発、100は帰着です | `routers/events.py` |
 | voice_input | duration_s、chars、lang、latency_ms。音声入力の統計のみです。音声・文字起こし本文は含みません | `usecases/voice.py` |
