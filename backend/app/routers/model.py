@@ -6,7 +6,7 @@ from app.core.settings import get_settings
 from app.routers._deps import CurrentUser
 from app.routers._errors import errors
 from app.schemas.model import PublicModelState
-from app.usecases import llm_profile
+from app.usecases.backends import llm_profile
 
 router = APIRouter(tags=["model"], responses=errors(401, 503))
 

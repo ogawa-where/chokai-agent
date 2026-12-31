@@ -13,17 +13,20 @@ from datetime import datetime
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.chat import TokenEvent
-from app.usecases import catalog_answers
-from app.usecases.chat_turn.context import TurnContext
-from app.usecases.chat_turn.sse_events import done_event, sse_event
-from app.usecases.consultation_answers import (
+from app.usecases.answers import catalog_answers
+from app.usecases.answers.consultation_answers import (
     area_help_answer,
     preference_answer,
     rain_plan_answer,
     rebuild_areas,
     shown_plan_answer,
 )
-from app.usecases.highlights import compute_highlights
+from app.usecases.answers.highlights import compute_highlights
+from app.usecases.chat_turn.context import TurnContext
+from app.usecases.chat_turn.sse_events import done_event, sse_event
+from app.usecases.dialogue.question_intent import area_change_request, explicit_plan_request, rain_change_request, topic
+from app.usecases.dialogue.question_writer import plan_event_data
+from app.usecases.geo.travel_estimate import known_route_answer, live_route_answer, travel_estimate_answer
 from app.usecases.lang import answer_language
 from app.usecases.planning.core.dates import JST, find_date_phrases
 from app.usecases.planning.read import edit_request as edit_read
@@ -37,9 +40,6 @@ from app.usecases.planning.write.answer_text import plan_answer_text
 from app.usecases.planning.write.previous_plan import recall_answer, reuse_requested, reuse_state
 from app.usecases.planning.write.why_plan import why_plan_answer
 from app.usecases.proposals import comparison_answer
-from app.usecases.question_intent import area_change_request, explicit_plan_request, rain_change_request, topic
-from app.usecases.question_writer import plan_event_data
-from app.usecases.travel_estimate import known_route_answer, live_route_answer, travel_estimate_answer
 
 
 async def adopt_preferences(ctx: TurnContext) -> AsyncIterator[dict]:

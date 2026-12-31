@@ -7,7 +7,7 @@ from datetime import date, datetime
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.knowledge import SearchResult
-from app.usecases.answer_cards import season_hint
+from app.usecases.answers.answer_cards import season_hint
 from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.turn_args import PlanTurn
 from app.usecases.tools import ToolContext, search_knowledge, use_tool_context

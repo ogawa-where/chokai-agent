@@ -8,9 +8,9 @@ from planning_fakes import fair, state
 
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import Interest, PlanAction, PlanResponse
-from app.usecases import conversations, plan_action, snapshot_store
 from app.usecases.planning.core.dates import JST
 from app.usecases.planning.run.engine import plan
+from app.usecases.records import conversations, plan_action, snapshot_store
 
 NOW = datetime(2026, 10, 25, 8, tzinfo=JST)
 DAY = date(2026, 10, 26)

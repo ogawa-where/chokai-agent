@@ -11,9 +11,9 @@ import logging
 from app.catalog.activity_store import get_planning_data
 from app.crud.repos import Repos
 from app.schemas.plan import VALUE_IDS, InterestTag
-from app.usecases.event_log import add_event_quietly
 from app.usecases.planning.apply.preferences import W_CHIP, W_VALUE_IMPLICIT, observe, observe_value
-from app.usecases.state_merge import merge_state, rebase_preferences, split_state
+from app.usecases.records.event_log import add_event_quietly
+from app.usecases.records.state_merge import merge_state, rebase_preferences, split_state
 
 logger = logging.getLogger(__name__)
 

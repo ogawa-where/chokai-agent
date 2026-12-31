@@ -16,7 +16,7 @@ from app.usecases.answer_check import (
     TurnSources,
     fact_name_groups,
 )
-from app.usecases.facility_questions import (
+from app.usecases.answers.facility_questions import (
     PlacelessHint,
     associated_place,
     placeless_hint,

@@ -9,7 +9,7 @@ from sqlalchemy.exc import OperationalError
 
 from app.cli.export_experiment import main, parse_args, run, write_csv
 from app.crud.repos_memory import MemoryRepos
-from app.usecases.experiment_export import EVENT_COLUMNS, PARTICIPANT_COLUMNS, PLAN_COLUMNS, TURN_COLUMNS
+from app.usecases.records.experiment_export import EVENT_COLUMNS, PARTICIPANT_COLUMNS, PLAN_COLUMNS, TURN_COLUMNS
 from tests.export_fixture import repos, seeded
 
 

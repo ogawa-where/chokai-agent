@@ -47,7 +47,7 @@ async def test_prepare_turn_concurrent_same_client_turn_id_keeps_one_turn(pg_rep
     """同じ client_turn_id の prepare_turn を同時に 2 本（新しい会話）：1 本だけ通り、もう 1 本は TurnAlreadySent で何も残さない。"""
     from datetime import UTC, datetime
 
-    from app.usecases import conversations, turn_prep
+    from app.usecases.records import conversations, turn_prep
 
     r = pg_repos_committing
     u = await r.create_user("dup01", "D", "ja")
@@ -64,8 +64,8 @@ async def test_prepare_turn_concurrent_same_client_turn_id_keeps_one_turn(pg_rep
 async def test_concurrent_saves_from_different_conversations_keep_every_preference(pg_repos_committing: PgRepos):
     """同じ利用者の別々の会話の保存を同時に流しても、各ターンが足した嗜好（learned の項目）が全部残る（読み直して当てる間、利用者の行で順番に通す）。"""
     from app.schemas.plan import PlanPayload
-    from app.usecases.snapshot_store import save_snapshot
-    from app.usecases.state_merge import split_state
+    from app.usecases.records.snapshot_store import save_snapshot
+    from app.usecases.records.state_merge import split_state
     from tests.test_conversations import _payload
 
     r = pg_repos_committing
@@ -88,9 +88,9 @@ async def test_every_preference_writer_mixed_concurrently_loses_nothing(pg_repos
 
     from app.core.settings import Settings
     from app.schemas.plan import PlanAction
-    from app.usecases import plan_action, saved_plans, user_preferences
-    from app.usecases.snapshot_store import save_snapshot
-    from app.usecases.state_merge import split_state
+    from app.usecases.records import plan_action, saved_plans, user_preferences
+    from app.usecases.records.snapshot_store import save_snapshot
+    from app.usecases.records.state_merge import split_state
     from tests.test_conversations import _payload
 
     r = pg_repos_committing
@@ -130,8 +130,8 @@ async def test_every_preference_writer_mixed_concurrently_loses_nothing(pg_repos
 async def test_concurrent_observations_of_the_same_interest_all_count(pg_repos_committing: PgRepos):
     """同じ嗜好（同じ土台）から別々の会話が同じ関心（水辺）を同時に観測して保存しても、観測が全部数えられる（n が回数になる）。"""
     from app.usecases.planning.apply.preferences import W_CHIP, observe
-    from app.usecases.snapshot_store import save_snapshot
-    from app.usecases.state_merge import split_state
+    from app.usecases.records.snapshot_store import save_snapshot
+    from app.usecases.records.state_merge import split_state
     from tests.test_conversations import _payload
 
     r = pg_repos_committing
@@ -157,8 +157,8 @@ async def test_plan_is_refused_while_chat_generates_in_the_same_conversation(pg_
 
     from app.core.settings import Settings
     from app.schemas.plan import PlanAction
-    from app.usecases import plan_action
-    from app.usecases.chat_limit import ChatBusy, ChatLimiter, get_chat_limiter
+    from app.usecases.backends.chat_limit import ChatBusy, ChatLimiter, get_chat_limiter
+    from app.usecases.records import plan_action
 
     r = pg_repos_committing
     u = await r.create_user("busy01", "B", "ja")
@@ -184,7 +184,7 @@ async def test_concurrent_plans_in_one_conversation_keep_both_changes(pg_repos_c
 
     from app.core.settings import Settings
     from app.schemas.plan import PlanAction
-    from app.usecases import plan_action
+    from app.usecases.records import plan_action
 
     r = pg_repos_committing
     u = await r.create_user("seq01", "Q", "ja")
@@ -210,8 +210,8 @@ async def test_chat_prepare_waits_for_a_plan_already_past_the_busy_check(pg_repo
     from app.routers import chat as chat_router
     from app.schemas.chat import ChatRequest
     from app.schemas.plan import PlanAction
-    from app.usecases import plan_action, turn_prep
-    from app.usecases.chat_limit import get_chat_limiter
+    from app.usecases.backends.chat_limit import get_chat_limiter
+    from app.usecases.records import plan_action, turn_prep
 
     r = pg_repos_committing
     u = await r.create_user("gap01", "G", "ja")

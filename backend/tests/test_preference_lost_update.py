@@ -10,9 +10,9 @@ import pytest
 
 from app.core.settings import Settings
 from app.schemas.plan import PlanAction
-from app.usecases import plan_action, turn_prep
 from app.usecases.planning.apply.preferences import W_CHIP, observe
-from app.usecases.state_merge import merge_state
+from app.usecases.records import plan_action, turn_prep
+from app.usecases.records.state_merge import merge_state
 from tests.test_conversations import NOW, T0, _payload, _user, fixed_build_plan, repos
 
 
@@ -92,7 +92,7 @@ async def test_chat_keeps_its_own_removal_and_other_lists(repos):
 
 
 def test_rebase_applies_only_what_this_turn_changed():
-    from app.usecases.state_merge import rebase_preferences
+    from app.usecases.records.state_merge import rebase_preferences
 
     base = {
         "interests": {"food": {"mean": 1}, "snow": {"mean": 1}},
@@ -124,7 +124,7 @@ def test_rebase_applies_only_what_this_turn_changed():
 
 
 def test_rebase_with_nothing_stored_gives_this_turns_result():
-    from app.usecases.state_merge import rebase_preferences, split_state
+    from app.usecases.records.state_merge import rebase_preferences, split_state
 
     empty = split_state(merge_state(None, None))[0]
     mine = {**empty, "learned": {"a": True}}
@@ -133,7 +133,7 @@ def test_rebase_with_nothing_stored_gives_this_turns_result():
 
 def test_rebase_adds_up_two_observations_of_the_same_entry():
     """同じ関心を /chat と別の保存が同時に観測したら、n と mean×n を足し合わせる（片方が消えない）。"""
-    from app.usecases.state_merge import rebase_preferences
+    from app.usecases.records.state_merge import rebase_preferences
 
     def prefs(mean: float, n: float, **flags) -> dict:
         return {
@@ -154,7 +154,7 @@ def test_rebase_adds_up_two_observations_of_the_same_entry():
 
 
 def test_rebase_lets_a_direct_overwrite_win_over_a_concurrent_observation():
-    from app.usecases.state_merge import rebase_preferences
+    from app.usecases.records.state_merge import rebase_preferences
 
     base = {"interests": {"a": {"mean": 2.0, "n": 3.0}}}
     mine = {"interests": {"a": {"mean": 0.5, "n": 3.0}}}  # n を変えずに mean を置き直した（「◯◯を中心に」の下げ）

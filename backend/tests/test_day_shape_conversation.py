@@ -140,7 +140,7 @@ def test_lunch_options_require_different_results():
 async def test_day_snapshot_events_and_sources():
     from app.crud.repos_memory import MemoryRepos
     from app.schemas.plan import PlanAction, Question, QuestionOption
-    from app.usecases.snapshot_store import save_snapshot
+    from app.usecases.records.snapshot_store import save_snapshot
 
     repos = MemoryRepos()
     user = await repos.create_user("DAYTEST1", "Day", "ja")

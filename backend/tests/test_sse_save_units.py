@@ -14,7 +14,7 @@ import pytest
 
 from app.core.settings import get_settings
 from app.routers import chat as chat_router
-from app.usecases import conversations, turn_prep
+from app.usecases.records import conversations, turn_prep
 from tests.test_conversations import (
     DONE,
     T0,
@@ -168,7 +168,7 @@ def test_unexpected_exception_mid_stream_ends_with_one_error_event_and_frees_the
 @pytest.mark.asyncio
 async def test_cancellation_is_not_swallowed_by_the_outer_error_guard(repos, scripted, monkeypatch):
     """取消・切断（CancelledError）は握りつぶさず、error イベントも流さない。枠は戻る。"""
-    from app.usecases.chat_limit import ChatLimiter
+    from app.usecases.backends.chat_limit import ChatLimiter
 
     user = await _user(repos)
     prep = await turn_prep.prepare_turn(repos, user, None, "plan", T0)

@@ -14,7 +14,7 @@
 - 27B を既定にした理由は精度です。同じコード・ナレッジで 30B-A3B（MoE、非 thinking）と比べると、64 問の合格数、ツール選択（E1）、再検索（E3）で 27B が上回りました。代償は速度です（[evaluation.md](evaluation.md) §2.4）。
 - dense 32B（AWQ）は 24GB で 12k 以上の文脈を確保できず、検索結果を載せる予算（§4.2）を満たせないため使えません。
 - 旧既定の `cpatonn/Qwen3-30B-A3B-Instruct-2507-AWQ-4bit` には `VLLM_MODEL` で戻せます。戻すときは vLLM の `--tool-call-parser` を `hermes` にし、非 thinking のモデルなので `--reasoning-parser` は外します。
-- 既定モデル以外の vLLM を足せます。`VLLM_EXTRA_BASE_URLS`（カンマ区切り）に「くわしい」と同じモデルのサーバを並べると、backend は進行中のターンが最も少ない健全なサーバへ振り分けます。接続できない・5xx のときは別のサーバで再試行します（`backend/app/usecases/llm_pool.py`）。
+- 既定モデル以外の vLLM を足せます。`VLLM_EXTRA_BASE_URLS`（カンマ区切り）に「くわしい」と同じモデルのサーバを並べると、backend は進行中のターンが最も少ない健全なサーバへ振り分けます。接続できない・5xx のときは別のサーバで再試行します（`backend/app/usecases/backends/llm_pool.py`）。
 
 ## 2. vLLM の起動構成
 

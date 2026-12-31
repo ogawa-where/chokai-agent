@@ -292,7 +292,7 @@ def test_e3_rain_three_hours_explains_single_experience(lang):
 @pytest.mark.parametrize("enabled", [False, True])
 async def test_condition_lead_survives_question_writer(lang, enabled):
     from app.core.settings import Settings
-    from app.usecases.question_writer import finalize_question
+    from app.usecases.dialogue.question_writer import finalize_question
     from tests.test_question_writer import Fake, candidate, payload
 
     c = candidate(lang)

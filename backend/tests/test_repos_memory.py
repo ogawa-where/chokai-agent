@@ -61,7 +61,7 @@ def test_outer_repos_inside_transaction_is_detected():
 
 def test_conversation_list_returns_up_to_200_newest_first():
     """会話の一覧は 50 件で切らない（上限は 200）。"""
-    from app.usecases import conversations
+    from app.usecases.records import conversations
 
     async def check():
         repos = MemoryRepos()

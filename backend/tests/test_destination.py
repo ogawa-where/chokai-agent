@@ -10,13 +10,13 @@ from planning_fakes import fair, state
 from app.catalog.activity_store import _load_origins, get_planning_data
 from app.schemas.plan import PlanAction, PlanTraceRow
 from app.schemas.route import LatLon
-from app.usecases import route_legs
+from app.usecases.answers.thought import plan_thought
+from app.usecases.geo import route_legs
 from app.usecases.planning.apply.preferences import ActionError, apply_action
 from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.origin import resolve_place, return_point, stated_destination
 from app.usecases.planning.core.travel import origin_minutes, round5
 from app.usecases.planning.run.engine import plan
-from app.usecases.thought import plan_thought
 
 D = get_planning_data()
 DAY = date(2026, 11, 5)
@@ -210,7 +210,7 @@ def test_chat_rebuild_and_short_reply(text, lang):
 def test_snapshot_route_and_point_events(monkeypatch):
     from app.core.settings import Settings
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases import conversations, snapshot_store
+    from app.usecases.records import conversations, snapshot_store
 
     seen = []
 

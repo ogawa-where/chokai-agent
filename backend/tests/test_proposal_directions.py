@@ -120,7 +120,7 @@ async def test_free_text_answer_and_english_question():
 @pytest.mark.asyncio
 async def test_direction_creates_numbered_proposal_with_short_note():
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases.snapshot_store import save_snapshot
+    from app.usecases.records.snapshot_store import save_snapshot
     from tests.test_conversations import _user
 
     repos = MemoryRepos()

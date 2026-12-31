@@ -138,7 +138,7 @@ class ChatLimiter:
 
 
 def chat_capacity(settings):
-    from app.usecases.llm_pool import pool
+    from app.usecases.backends.llm_pool import pool
 
     if settings.chat_max_concurrent is not None:
         return settings.chat_max_concurrent

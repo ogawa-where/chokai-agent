@@ -16,12 +16,12 @@ from app.schemas.plan import (
     QuestionCandidate,
     QuestionOption,
 )
+from app.usecases.answers.thought import plan_thought
+from app.usecases.dialogue.question_writer import choose_and_phrase, finalize_question, verify, writer_prompt
 from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
 from app.usecases.planning.read.request_kind import stop_questions_requested
 from app.usecases.planning.run.pending_answers import pending_intake_action
 from app.usecases.planning.run.run_plan_day import answer_pending_intake, run_plan_day
-from app.usecases.question_writer import choose_and_phrase, finalize_question, verify, writer_prompt
-from app.usecases.thought import plan_thought
 
 
 def candidate(lang="ja", **updates):
@@ -171,7 +171,7 @@ async def test_model_cannot_skip_questions():
 
 
 def test_prompt_has_no_example_and_known_words_are_allowed():
-    from app.usecases.question_writer import writer_prompt
+    from app.usecases.dialogue.question_writer import writer_prompt
 
     p = payload()
     assert p.question_candidates[0].text not in writer_prompt(p, "ja")
@@ -292,8 +292,8 @@ def test_prompt_budget():
 @pytest.mark.asyncio
 async def test_previous_conversation_activities_and_events():
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases import conversations, plan_action, snapshot_store, turn_prep
-    from app.usecases.question_writer import plan_event_data
+    from app.usecases.dialogue.question_writer import plan_event_data
+    from app.usecases.records import conversations, plan_action, snapshot_store, turn_prep
 
     repos = MemoryRepos()
     user = await repos.create_user("writer-test", "Writer", "ja")
@@ -347,8 +347,9 @@ async def test_plan_action_finalizes_before_save(monkeypatch):
     from datetime import datetime
 
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases import llm_pool, plan_action
+    from app.usecases.backends import llm_pool
     from app.usecases.planning.core.dates import JST
+    from app.usecases.records import plan_action
 
     repos = MemoryRepos()
     user = await repos.create_user("plan-writer", "Writer", "en")
@@ -386,7 +387,7 @@ async def test_plan_action_finalizes_before_save(monkeypatch):
 @pytest.mark.asyncio
 async def test_chat_answers_finalize_final_payload(monkeypatch):
     from app.schemas.plan import QuestionOption
-    from app.usecases import llm_pool
+    from app.usecases.backends import llm_pool
 
     p = payload()
     c = candidate(id="next", key="peak")
@@ -463,9 +464,9 @@ async def test_chat_save_records_log_without_exposing_it(monkeypatch):
 
     from app.crud.repos_memory import MemoryRepos
     from app.routers import chat as router
-    from app.usecases import conversations, plan_action, snapshot_store, turn_prep
+    from app.usecases.dialogue.question_writer import plan_event_data
     from app.usecases.planning.core.dates import JST
-    from app.usecases.question_writer import plan_event_data
+    from app.usecases.records import conversations, plan_action, snapshot_store, turn_prep
 
     repos = MemoryRepos()
     user = await repos.create_user("chat-writer", "Writer", "ja")
@@ -513,7 +514,7 @@ def test_explicit_key_words(key, text, index):
 @pytest.mark.asyncio
 async def test_stop_event_is_recorded_once():
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases.snapshot_store import save_snapshot
+    from app.usecases.records.snapshot_store import save_snapshot
 
     repos = MemoryRepos()
     user = await repos.create_user("stop-writer", "Writer", "ja")
@@ -539,7 +540,7 @@ async def test_stop_only_during_intake():
 @pytest.mark.parametrize("enabled", [True, False])
 @pytest.mark.parametrize("lang", ["ja", "en"])
 async def test_final_question_shape_includes_lead(enabled, lang):
-    from app.usecases.question_writer import question_shape
+    from app.usecases.dialogue.question_writer import question_shape
 
     c = candidate(lang)
     p = payload(c)
@@ -565,7 +566,7 @@ async def test_final_question_shape_includes_lead(enabled, lang):
 
 @pytest.mark.asyncio
 async def test_verbose_rain_question_falls_back():
-    from app.usecases.question_writer import question_shape
+    from app.usecases.dialogue.question_writer import question_shape
 
     c = candidate(facts=["10月31日（土）", "60%"])
     c.text = "10月31日（土）は雨の予報（降水確率60%）です。屋内中心にしますか？"

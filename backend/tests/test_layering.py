@@ -196,4 +196,4 @@ def test_preferences_are_written_only_through_save_preferences():
                 and node.func.attr == "set_preferences"
             ):
                 callers.append(str(path.relative_to(APP)))
-    assert callers == ["usecases/user_preferences.py"], callers
+    assert callers == ["usecases/records/user_preferences.py"], callers

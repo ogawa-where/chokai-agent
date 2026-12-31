@@ -22,11 +22,13 @@ from app.routers._deps import CurrentUser, utcnow
 from app.routers._errors import ApiError, errors
 from app.routers._sse import SSE_HEADERS, format_sse, sse_error, sse_error_for
 from app.schemas.plan import PlanRequest, PlanResponse
-from app.usecases import accounts, conversation_titles, llm_profile, plan_action
-from app.usecases.chat_limit import configured_limiter, plan_admission
+from app.usecases.accounts import accounts
+from app.usecases.backends import llm_profile
+from app.usecases.backends.chat_limit import configured_limiter, plan_admission
+from app.usecases.backends.llm_pool import pick_llm_endpoint
 from app.usecases.i18n import t
-from app.usecases.llm_pool import pick_llm_endpoint
 from app.usecases.planning.apply.preferences import ActionError
+from app.usecases.records import conversation_titles, plan_action
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["plan"], responses=errors(401, 503))

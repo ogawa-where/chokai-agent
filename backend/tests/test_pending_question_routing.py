@@ -12,7 +12,7 @@ import pytest
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanPayload, PlanState, Question, QuestionOption
-from app.usecases.plan_day_routing import pending_answer, pending_plan_allowed, plan_intent, question
+from app.usecases.dialogue.plan_day_routing import pending_answer, pending_plan_allowed, plan_intent, question
 
 TODAY = date(2026, 10, 28)
 DATA = get_planning_data()
@@ -274,7 +274,7 @@ def test_existing_initial_plan_scripts():
 
 
 def test_repeated_question_only_after_a_different_bubble():
-    from app.usecases.reply_guards import omit_repeated_pending_question
+    from app.usecases.dialogue.reply_guards import omit_repeated_pending_question
 
     shown = card("visit_date")
     shown.question = None
@@ -308,7 +308,7 @@ def test_repeated_question_only_after_a_different_bubble():
     ],
 )
 def test_weather_small_talk(text, want):
-    from app.usecases.small_talk_reply import small_talk_kind
+    from app.usecases.dialogue.small_talk_reply import small_talk_kind
 
     assert small_talk_kind(text, lang(text)) == want
 

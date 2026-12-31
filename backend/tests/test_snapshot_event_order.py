@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from app.schemas.plan import PlanPayload, PlanState
-from app.usecases.snapshot_store import _intake_events
+from app.usecases.records.snapshot_store import _intake_events
 
 
 def test_start_time_past_events_follow_the_order_they_were_asked():

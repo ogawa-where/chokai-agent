@@ -13,7 +13,8 @@ from app.schemas.plan import PlanPayload
 from app.usecases.chat_turn.context import TurnContext, assistant_texts
 from app.usecases.chat_turn.plan_narration import chat_plan_text
 from app.usecases.chat_turn.sse_events import done_event, sse_event
-from app.usecases.edit_requested import edit_requested
+from app.usecases.dialogue.edit_requested import edit_requested
+from app.usecases.dialogue.question_writer import plan_event_data
 from app.usecases.i18n import t
 from app.usecases.planning.apply.restore import attach_dismissed
 from app.usecases.planning.core.dates import JST
@@ -24,7 +25,6 @@ from app.usecases.planning.read.edit_undo import revert_fields, undo_request
 from app.usecases.planning.read.request_kind import YES, short_reply
 from app.usecases.planning.run import edit_unchanged_replies
 from app.usecases.planning.run.engine import plan
-from app.usecases.question_writer import plan_event_data
 
 
 def _answer(payload: PlanPayload, turn: PlanTurn, kind: str) -> list[dict]:

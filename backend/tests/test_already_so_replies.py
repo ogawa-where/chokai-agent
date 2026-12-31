@@ -88,7 +88,7 @@ async def test_a_named_revert_of_a_value_the_no_plan_change_did_not_touch_says_s
     from test_sheet_actions_and_english_seams import _world
 
     from app.schemas.plan import PlanAction
-    from app.usecases import plan_action, turn_prep
+    from app.usecases.records import plan_action, turn_prep
 
     repos, user, conv, settings, _ = await _world(
         monkeypatch, [PlanAction(kind="set_condition", key="has_75plus", value=True)]

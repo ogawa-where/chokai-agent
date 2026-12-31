@@ -9,9 +9,9 @@ from test_forecast import weather
 
 from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
-from app.usecases.catalog_answers import catalog_answer
+from app.usecases.answers.catalog_answers import catalog_answer
+from app.usecases.answers.consultation_answers import rain_plan_answer
 from app.usecases.chat_turn import stream_chat_turn
-from app.usecases.consultation_answers import rain_plan_answer
 from app.usecases.planning.core.dates import JST, parse_time_text, sun_times, weekend_choices
 from app.usecases.planning.core.plan_view import activities
 from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
@@ -94,7 +94,7 @@ def test_sunday_weekend(text):
 @pytest.mark.parametrize("text", ["今週末の天気は？", "週末の天気は？", "今度の週末は雨？"])
 @pytest.mark.asyncio
 async def test_sunday_forecast(text, weather):
-    from app.usecases.forecast import forecast_result
+    from app.usecases.answers.forecast import forecast_result
 
     t = turn(text)
     t.weather = weather
@@ -199,7 +199,7 @@ def test_open_now_does_not_swallow_plan_requests():
 
     from app.catalog.activity_store import get_planning_data
     from app.schemas.plan import PlanState
-    from app.usecases.catalog_answers import access_answer
+    from app.usecases.answers.catalog_answers import access_answer
 
     turn = SimpleNamespace(
         user_text="今日元滝に行けるプランを組んで", now=None, weather=None, current_state=lambda: PlanState()

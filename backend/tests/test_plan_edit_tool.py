@@ -11,7 +11,7 @@ from app.usecases import plan_edit_tool as edits
 from app.usecases.chat_turn import stream_chat_turn
 from app.usecases.chat_turn.agent_graph import build_graph
 from app.usecases.chat_turn.graph_state import initial_state
-from app.usecases.edit_requested import edit_requested
+from app.usecases.dialogue.edit_requested import edit_requested
 from app.usecases.planning.core.turn_args import PlanTurn
 from app.usecases.tools import TOOLS, ToolContext, use_tool_context
 from tests.chat_fakes import ScriptedChatModel

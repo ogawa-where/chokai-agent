@@ -449,7 +449,7 @@ def _norm_en(s: str) -> str:
 
 def test_en_leads_are_the_rules_english_what_and_do():
     """caveats.py の EN_LEADS は消した。12件は text_en の what＋do にそのまま入っている（指示は do だけ）。"""
-    from app.usecases import caveats
+    from app.usecases.answers import caveats
 
     rules = {r["id"]: r for r in _raw("gate_rules.json")["rules"]}
     assert not hasattr(caveats, "EN_LEADS")

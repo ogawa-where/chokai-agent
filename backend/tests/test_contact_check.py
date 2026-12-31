@@ -1,4 +1,4 @@
-"""連絡先・固有名の照合（usecases/contact_check.py・catalog/contact_book.py）。実例と、ナレッジにある正しい組み合わせで確かめる。台帳は実ナレッジから作る"""
+"""連絡先・固有名の照合（usecases/answer_check/contact_check.py・catalog/contact_book.py）。実例と、ナレッジにある正しい組み合わせで確かめる。台帳は実ナレッジから作る"""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from app.catalog.contact_book import (
     phone_mentions,
     same_org,
 )
-from app.usecases.contact_check import contact_violations
+from app.usecases.answer_check.contact_check import contact_violations
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -247,7 +247,7 @@ def test_audited_answers(book):
 def test_place_prefixed_owner_name_is_not_flagged():
     """「獅子ヶ鼻湿原の中島台管理棟」は台帳の「にかほ市 中島台管理棟」と同じ（場所を前に付けた呼び方）"""
     from app.catalog.contact_book import get_contact_book
-    from app.usecases.contact_check import contact_violations
+    from app.usecases.answer_check.contact_check import contact_violations
 
     t = "獅子ヶ鼻湿原の中島台管理棟（090-8202-2787）に問い合わせてください。"
     assert [v for v in contact_violations(t, get_contact_book()) if v.kind == "phone_owner"] == []

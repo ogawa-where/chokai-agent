@@ -14,10 +14,10 @@ for path in (ROOT / "backend", ROOT / "backend/tests"):
 from value_keyword_eval import metrics
 
 from app.core.settings import get_settings
+from app.usecases.answers.value_answer import classify_values_answer
 from app.usecases.planning.core.turn_args import PlanTurn
 from app.usecases.planning.read.value_mentions import value_mentions
 from app.usecases.planning.run.pending_answers import pending_values_action, pending_values_answer_guard
-from app.usecases.value_answer import classify_values_answer
 
 
 def score(rows, key):

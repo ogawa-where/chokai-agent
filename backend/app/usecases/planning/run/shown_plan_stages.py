@@ -9,7 +9,7 @@ import unicodedata
 
 from app.clients.jma_client import fetch_weather_context
 from app.schemas.plan import PlanAction, PlanPayload
-from app.usecases.consultation_answers import rebuild_areas
+from app.usecases.answers.consultation_answers import rebuild_areas
 from app.usecases.i18n import t as tr
 from app.usecases.planning.apply.condition_phrases import condition_only, read_conditions
 from app.usecases.planning.apply.preferences import push_edit, push_history

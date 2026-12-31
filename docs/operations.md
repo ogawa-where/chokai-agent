@@ -84,7 +84,7 @@ docker compose up -d --build model-switcher backend frontend
 
 ### ログイン失敗の接続元（X-Real-IP の引き継ぎ）
 
-管理者の呼び名のログイン・登録は、誤った合言葉を **同じ接続元から 5 回**、または **同じ呼び名に 20 回** 失敗すると 15 分止まる（`usecases/accounts.py`）。
+管理者の呼び名のログイン・登録は、誤った合言葉を **同じ接続元から 5 回**、または **同じ呼び名に 20 回** 失敗すると 15 分止まる（`usecases/accounts/accounts.py`）。
 接続元は backend が `X-Real-IP` から読む。経路は 研究室の入口（TLS 終端）→ 外側 nginx（ホスト、`chokai-proxy.conf` が `X-Real-IP $remote_addr`）→ compose の frontend nginx（`frontend/nginx-shared.conf`）→ backend。
 
 - 内側の nginx は `set_real_ip_from`（docker の橋・ホストの私的アドレス）＋ `real_ip_header X-Real-IP` で、外側が付けた値を引き継ぎます。`compose.prod.yaml` は frontend を `127.0.0.1:5173` にしか公開しないので、信頼する送り手は外側 nginx だけ。`compose.yaml` のままだと 5173 が全インターフェースに開き、直接届いた接続は X-Real-IP を偽装できる（接続元の枠を逃れられるだけで、呼び名の枠 20 回は逃れられない）。

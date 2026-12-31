@@ -1,4 +1,4 @@
-"""英語の問いに添える安全上の注意（usecases/caveats.py の *_EN・規則の英訳 text_en・PRESENT_EN・英語の地名）。出さない場合も日本語版と同じ"""
+"""英語の問いに添える安全上の注意（usecases/answers/caveats.py の *_EN・規則の英訳 text_en・PRESENT_EN・英語の地名）。出さない場合も日本語版と同じ"""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from datetime import datetime
 import pytest
 
 from app.catalog.activity_store import get_planning_data
-from app.usecases.caveats import (
+from app.usecases.answers.caveats import (
     CATALOG,
     english_place_words,
     is_doing_question,

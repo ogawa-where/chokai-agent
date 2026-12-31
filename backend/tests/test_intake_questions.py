@@ -12,12 +12,13 @@ from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import Interest, PlanAction, PlanState
-from app.usecases import accounts, conversations, plan_action, snapshot_store, turn_prep
+from app.usecases.accounts import accounts
 from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.run_plan_day import run_plan_day
 from app.usecases.planning.write.answer_text import pending_question_text, plan_answer_text
+from app.usecases.records import conversations, plan_action, snapshot_store, turn_prep
 
 NOW = datetime(2026, 10, 25, 8, tzinfo=JST)
 DAY = date(2026, 10, 26)
@@ -587,7 +588,7 @@ def test_rain_judgement_spacing_and_clock_style(lang):
 @pytest.mark.parametrize("lang", ["ja", "en"])
 def test_cloudy_rain_plan_does_not_say_rain_is_forecast(lang):
     """予報文が「くもり」で降水確率が高いだけの日を雨の日版で組んだとき、答え・考え・判断の文も「雨の予報」と言わない。"""
-    from app.usecases.thought import plan_thought
+    from app.usecases.answers.thought import plan_thought
 
     weather = rain(DAY)
     for forecasts in weather.forecasts.values():
@@ -610,7 +611,7 @@ def test_cloudy_rain_plan_does_not_say_rain_is_forecast(lang):
 
 @pytest.mark.parametrize("lang", ["ja", "en"])
 def test_snow_plan_says_snow_not_rain(lang):
-    from app.usecases.thought import plan_thought
+    from app.usecases.answers.thought import plan_thought
 
     weather = rain(DAY)
     for forecasts in weather.forecasts.values():

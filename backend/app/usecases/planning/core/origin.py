@@ -4,7 +4,7 @@ import re
 import unicodedata
 
 from app.schemas.plan import Origin, PlanAction, Question, QuestionOption
-from app.usecases.places import search_places
+from app.usecases.geo.places import search_places
 from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.gates import blueline_closed
 from app.usecases.planning.core.out_of_area import known_place, outside_origin, refusal, strip_origin_lead

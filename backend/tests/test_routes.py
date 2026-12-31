@@ -15,7 +15,7 @@ from app.clients import osrm_client
 from app.core.settings import Settings
 from app.schemas.plan import PlanPayload, PlanState, Point, Slot
 from app.schemas.route import LatLon, RouteLeg, RoutePayload, RouteRequest
-from app.usecases import route_legs
+from app.usecases.geo import route_legs
 
 FIX = Path(__file__).parent / "fixtures" / "osrm"
 OK = json.loads((FIX / "route_ok.json").read_text(encoding="utf-8"))
@@ -362,7 +362,7 @@ def _login(api, name="はるか") -> str:
     res = api.post("/auth/register", json={"display_name": name})
     assert res.status_code == 201, res.text
     # 新規の互換フィールドにはランダムIDではなく名前の照合キーが入る。
-    from app.usecases.accounts import name_key
+    from app.usecases.accounts.accounts import name_key
 
     assert res.json()["login_id"] == name_key(name)
     return res.json()["login_id"]
@@ -725,7 +725,7 @@ def test_route_request_origin_mode_and_ref():
 def test_route_schema_imports_no_app_modules():
     import ast
 
-    src = (Path(route_legs.__file__).parents[1] / "schemas" / "route.py").read_text(encoding="utf-8")
+    src = (Path(route_legs.__file__).parents[2] / "schemas" / "route.py").read_text(encoding="utf-8")
     mods = [n.module or "" for n in ast.walk(ast.parse(src)) if isinstance(n, ast.ImportFrom)]
     mods += [a.name for n in ast.walk(ast.parse(src)) if isinstance(n, ast.Import) for a in n.names]
     assert not [m for m in mods if m.startswith("app") and not m.startswith("app.schemas.")]

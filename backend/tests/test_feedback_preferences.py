@@ -152,8 +152,8 @@ async def test_feedback_never_calls_llm(monkeypatch):
     from test_edit_ops import turn
 
     from app.core.settings import Settings
-    from app.usecases import intent_router
     from app.usecases.chat_turn import stream_chat_turn
+    from app.usecases.dialogue import intent_router
 
     async def forbidden(*args, **kwargs):
         pytest.fail("rules must precede LLM")
@@ -212,9 +212,9 @@ async def test_llm_preference_threshold(monkeypatch, confidence, expected):
     from test_edit_ops import turn
 
     from app.core.settings import Settings
-    from app.usecases import intent_router
     from app.usecases.chat_turn import stream_chat_turn
-    from app.usecases.intent_router import Intent
+    from app.usecases.dialogue import intent_router
+    from app.usecases.dialogue.intent_router import Intent
     from tests.chat_fakes import ScriptedChatModel
 
     async def classify(*args, **kwargs):
@@ -241,7 +241,7 @@ async def test_llm_preference_threshold(monkeypatch, confidence, expected):
 
 def test_snapshot_split_merge_keeps_preferences():
     from app.schemas.plan import PlanState
-    from app.usecases.state_merge import merge_state, split_state
+    from app.usecases.records.state_merge import merge_state, split_state
 
     state = PlanState(preferences=["quiet", "less_walking"])
     prefs, conv = split_state(state)
@@ -356,7 +356,8 @@ async def test_preferences_survive_repository_save_and_reload():
     from test_edit_ops import turn
 
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases import accounts, conversations, snapshot_store, turn_prep
+    from app.usecases.accounts import accounts
+    from app.usecases.records import conversations, snapshot_store, turn_prep
 
     repos = MemoryRepos()
     now = datetime.now(UTC)
@@ -377,7 +378,8 @@ async def test_preference_adoption_event_is_saved(monkeypatch):
     from app.core.settings import Settings
     from app.crud.repos_memory import MemoryRepos
     from app.routers import chat
-    from app.usecases import accounts, conversations, snapshot_store, turn_prep
+    from app.usecases.accounts import accounts
+    from app.usecases.records import conversations, snapshot_store, turn_prep
 
     detail = {"keys": ["quiet"], "source": "rule"}
 
@@ -444,7 +446,7 @@ async def test_live_quiet_add_walking(name):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("confidence", [0.7, 0.69, None])
 async def test_interest_no_change_uses_intent_fallback(monkeypatch, confidence):
-    from app.usecases import intent_router
+    from app.usecases.dialogue import intent_router
 
     calls = []
 

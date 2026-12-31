@@ -135,7 +135,7 @@ def test_addon_snapshot_events_once_and_roundtrip():
     import asyncio
 
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases.snapshot_store import save_snapshot
+    from app.usecases.records.snapshot_store import save_snapshot
 
     async def run():
         repos = MemoryRepos()
@@ -160,7 +160,7 @@ def test_addon_snapshot_events_once_and_roundtrip():
 def test_broken_previous_slots_only_warn_when_saving_addon_events(caplog):
     """前の snapshot の slots が壊れていても、回数・追加のイベントの組み立ての例外は warning で捕まえて保存は成功する。"""
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases.snapshot_store import save_snapshot
+    from app.usecases.records.snapshot_store import save_snapshot
 
     async def run():
         repos = MemoryRepos()

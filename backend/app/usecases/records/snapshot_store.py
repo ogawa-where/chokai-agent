@@ -22,13 +22,13 @@ from pydantic import ValidationError
 from app.catalog.activity_store import get_planning_data
 from app.crud.repos import Repos, SnapshotRow
 from app.schemas.plan import Origin, PlanAction, PlanPayload, PlanState
-from app.usecases.event_log import add_event_quietly
 from app.usecases.planning.core.assemble import pace_for
 from app.usecases.planning.run.engine import infer_cross_area
-from app.usecases.state_merge import merge_state, split_state
+from app.usecases.records.event_log import add_event_quietly
+from app.usecases.records.state_merge import merge_state, split_state
+from app.usecases.records.user_preferences import get_preferences, save_preferences
+from app.usecases.records.visit_date import reset_unusable
 from app.usecases.text import clip_words
-from app.usecases.user_preferences import get_preferences, save_preferences
-from app.usecases.visit_date import reset_unusable
 
 UNDO_TRIGGER = "undo"
 

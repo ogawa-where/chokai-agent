@@ -28,9 +28,9 @@ from app.routers import (
     stt,
 )
 from app.routers._errors import install_error_handlers
-from app.usecases.accounts import initialize_admins
-from app.usecases.llm_pool import pool
-from app.usecases.llm_profile import state
+from app.usecases.accounts.accounts import initialize_admins
+from app.usecases.backends.llm_pool import pool
+from app.usecases.backends.llm_profile import state
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)

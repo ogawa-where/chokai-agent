@@ -29,18 +29,20 @@ from app.routers._errors import ApiError, db_unavailable, errors
 from app.routers._sse import SSE_HEADERS, format_sse, sse_error
 from app.schemas.chat import ChatRequest
 from app.schemas.plan import PlanPayload
-from app.usecases import answer_cards, llm_profile, plan_action, turn_prep
-from app.usecases.chat_limit import ChatCapacity, ChatLease, chat_capacity, get_chat_limiter, user_state_lock
+from app.usecases.answers import answer_cards
+from app.usecases.answers.thought import chat_turn_thought
+from app.usecases.backends import llm_profile
+from app.usecases.backends.chat_limit import ChatCapacity, ChatLease, chat_capacity, get_chat_limiter, user_state_lock
+from app.usecases.backends.llm_pool import endpoint_turn
 from app.usecases.chat_turn import ERROR_GENERIC, stream_chat_turn
-from app.usecases.conversation_titles import retitle
-from app.usecases.conversations import Repos
 from app.usecases.i18n import t
-from app.usecases.llm_pool import endpoint_turn
 from app.usecases.planning.core.progress import with_progress
 from app.usecases.planning.core.turn_args import PlanTurn
 from app.usecases.planning.write.answer_text import plan_answer_text
-from app.usecases.thought import chat_turn_thought
-from app.usecases.turn_record import TurnRecord
+from app.usecases.records import plan_action, turn_prep
+from app.usecases.records.conversation_titles import retitle
+from app.usecases.records.conversations import Repos
+from app.usecases.records.turn_record import TurnRecord
 
 logger = logging.getLogger(__name__)
 

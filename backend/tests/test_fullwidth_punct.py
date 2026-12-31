@@ -10,12 +10,12 @@ from test_destination import DAY, NOW, D, plan, ready
 from test_planning_edit_engine import run, setup
 
 from app.crud.repos_memory import MemoryRepos
-from app.usecases import conversations, turn_prep
 from app.usecases.planning.core.origin import destination_phrase, stated_destination, stated_origin
 from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn, normalize_punctuation
 from app.usecases.planning.read.edit_request import ops_from_text
 from app.usecases.planning.read.request_kind import is_question
 from app.usecases.planning.run.run_plan_day import run_plan_day
+from app.usecases.records import conversations, turn_prep
 
 
 @pytest.mark.parametrize("text", ["到着を羽後本荘駅にしてください．", "到着を由利本荘駅にしたいです．"])

@@ -15,7 +15,7 @@ from sqlalchemy.exc import DBAPIError
 
 from app.core.settings import get_settings
 from app.core.startup import Repos, get_repos, init_db
-from app.usecases import experiment_export as export
+from app.usecases.records import experiment_export as export
 
 JST = ZoneInfo("Asia/Tokyo")
 # 書き出しは人が動かす CLI なので、DB まわりの失敗は種類を問わず 1 行のエラーにする（API の DB_ERRORS より広い）

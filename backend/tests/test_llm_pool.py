@@ -7,8 +7,8 @@ from langchain_openai import ChatOpenAI
 from openai import APIConnectionError
 
 from app.core.settings import Settings
-from app.usecases import llm_pool as m
-from app.usecases import llm_profile
+from app.usecases.backends import llm_pool as m
+from app.usecases.backends import llm_profile
 
 
 @pytest.fixture(autouse=True)
@@ -218,8 +218,8 @@ async def test_cancel_releases_turn():
 async def test_langchain_bound_model_uses_selected_client(monkeypatch):
     from openai import AsyncOpenAI
 
+    from app.usecases.backends.llm_pool import build_writer_llm
     from app.usecases.chat_turn import build_llm
-    from app.usecases.llm_pool import build_writer_llm
 
     hosts = []
 

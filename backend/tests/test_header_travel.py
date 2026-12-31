@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from app.usecases.travel_estimate import travel_estimate_answer
+from app.usecases.geo.travel_estimate import travel_estimate_answer
 
 
 @pytest.mark.parametrize("question", ["移動時間ってどうやって出してるの？", "移動時間は正確？", "渋滞は考慮してる？"])

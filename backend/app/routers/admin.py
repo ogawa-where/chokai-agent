@@ -8,7 +8,8 @@ from app.routers._deps import CurrentAdmin, UserId
 from app.routers._errors import errors
 from app.schemas.admin import AdminUser, AdminUsers, ModelRequest, RoleRequest
 from app.schemas.model import AdminModelStatus, ModelSwitchResponse
-from app.usecases import admin, llm_profile
+from app.usecases.accounts import admin
+from app.usecases.backends import llm_profile
 
 router = APIRouter(prefix="/admin", tags=["admin"], responses=errors(401, 403, 503))
 

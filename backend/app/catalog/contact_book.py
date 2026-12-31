@@ -1,7 +1,7 @@
 """電話番号→持ち主の台帳と、組織名・部署名の語彙（catalog層。読み取り専用）。
 
 電話番号の持ち主の取り違えや、地名・部署名の字の誤りを決定的に捕まえるための資料を作る。
-照合そのものは usecases/contact_check.py。
+照合そのものは usecases/answer_check/contact_check.py。
 
 読むもの:
   chokai_knowledge/data/operators.json        事業者の窓口（label・phone.value）

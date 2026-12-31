@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.core.settings import Settings
-from app.usecases.intent_router import Intent, build_intent_llm, classify_intent, resolve_intent
+from app.usecases.dialogue.intent_router import Intent, build_intent_llm, classify_intent, resolve_intent
 from app.usecases.planning.read.edit_parse import explicit_operation, is_edit_request
 from tests.chat_fakes import ScriptedChatModel
 
@@ -31,7 +31,7 @@ INCIDENT = "※ 冬期閉鎖のため、鉾立・大平（5合目）方面の体
 def test_no_operation(text):
     assert not is_edit_request(text)
     assert not explicit_operation(text)
-    from app.usecases.edit_requested import edit_requested
+    from app.usecases.dialogue.edit_requested import edit_requested
     from app.usecases.planning.core.turn_args import PlanTurn
 
     assert not edit_requested(PlanTurn(user_text=text))
@@ -67,7 +67,7 @@ async def test_invalid(content):
 
 @pytest.mark.asyncio
 async def test_errors_and_timeout(monkeypatch):
-    from app.usecases import intent_router
+    from app.usecases.dialogue import intent_router
 
     class Broken:
         async def ainvoke(self, messages):
@@ -108,7 +108,7 @@ def test_resolution(rule, llm, confidence, selected):
 
 
 def test_client_config(monkeypatch):
-    from app.usecases import llm_pool
+    from app.usecases.backends import llm_pool
 
     captured = {}
 
@@ -138,8 +138,8 @@ def test_client_builds_without_user_warning():
 async def test_question_route(text, monkeypatch):
     from test_natural_edit_phrases import turn
 
-    from app.usecases import intent_router
     from app.usecases.chat_turn import stream_chat_turn
+    from app.usecases.dialogue import intent_router
 
     t = turn(text=text)
     before = t.plan_payload.model_dump()
@@ -181,7 +181,8 @@ async def test_disagreement_persisted(monkeypatch):
 
     from app.crud.repos_memory import MemoryRepos
     from app.routers import chat
-    from app.usecases import accounts, conversations, turn_prep
+    from app.usecases.accounts import accounts
+    from app.usecases.records import conversations, turn_prep
 
     detail = dict(rule="edit", llm="question", confidence=0.9, selected="question", adopted="llm")
 
@@ -205,8 +206,8 @@ async def test_disagreement_persisted(monkeypatch):
 async def test_disabled_never_calls_classifier(monkeypatch):
     from test_natural_edit_phrases import turn
 
-    from app.usecases import intent_router
     from app.usecases.chat_turn import stream_chat_turn
+    from app.usecases.dialogue import intent_router
 
     async def forbidden(*args, **kwargs):
         pytest.fail("disabled classifier called")
@@ -231,8 +232,8 @@ async def test_disabled_never_calls_classifier(monkeypatch):
 async def test_new_plan_question_override_in_every_context(state, monkeypatch):
     from test_natural_edit_phrases import turn
 
-    from app.usecases import intent_router
     from app.usecases.chat_turn import stream_chat_turn
+    from app.usecases.dialogue import intent_router
 
     t = turn(text="新しいプランを作って")
     if state == "intake":

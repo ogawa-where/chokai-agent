@@ -9,6 +9,7 @@ from datetime import datetime
 
 from app.catalog.activity_store import PlanningData, get_planning_data
 from app.schemas.plan import PlanState
+from app.usecases.dialogue.question_intent import explicit_plan_request, question_not_plan
 from app.usecases.planning.apply.apply_args import apply_args
 from app.usecases.planning.apply.condition_phrases import condition_only
 from app.usecases.planning.core.dates import JST, find_date_phrases
@@ -37,7 +38,6 @@ from app.usecases.planning.read.request_kind import (
 from app.usecases.planning.read.value_mentions import value_mentions
 from app.usecases.planning.write.directions import requested
 from app.usecases.planning.write.previous_plan import reuse_requested
-from app.usecases.question_intent import explicit_plan_request, question_not_plan
 
 
 def only_date_changed(args: PlanDayArgs, prev: PlanState, user_text: str, now: datetime, data: PlanningData) -> bool:

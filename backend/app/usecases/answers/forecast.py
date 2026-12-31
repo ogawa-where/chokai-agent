@@ -7,7 +7,7 @@ import re
 from datetime import date, datetime
 
 from app.clients import jma_client
-from app.usecases.answer_cards import add_weather_cards, weather_card
+from app.usecases.answers.answer_cards import add_weather_cards, weather_card
 from app.usecases.planning.core.dates import JST, weekend_choices
 from app.usecases.planning.read.date_proposals import resolve_date
 

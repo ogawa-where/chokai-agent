@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.usecases.value_answer import classify_values_answer
+from app.usecases.answers.value_answer import classify_values_answer
 
 
 class FakeLLM:
@@ -48,7 +48,8 @@ async def test_parse_error_and_normalized_evidence():
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mode", ["hit", "none", "date"])
 async def test_chat_fallback(monkeypatch, mode):
-    from app.usecases import chat_turn, value_answer
+    from app.usecases import chat_turn
+    from app.usecases.answers import value_answer
     from app.usecases.chat_turn import agent_graph
     from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
     from app.usecases.planning.run.run_plan_day import run_plan_day

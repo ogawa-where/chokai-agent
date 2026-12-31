@@ -18,8 +18,10 @@ from app.main import create_app
 from app.routers import _errors, knowledge
 from app.routers._sse import sse_error, sse_error_for
 from app.schemas.errors import ErrorCode
-from app.usecases import accounts, admin, conversations, llm_profile, saved_plans
-from app.usecases.chat_limit import ChatBusy, ChatCapacity
+from app.usecases.accounts import accounts, admin
+from app.usecases.backends import llm_profile
+from app.usecases.backends.chat_limit import ChatBusy, ChatCapacity
+from app.usecases.records import conversations, saved_plans
 
 
 @pytest.fixture

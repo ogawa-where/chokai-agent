@@ -9,8 +9,8 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 
 from app.catalog.activity_store import get_planning_data
-from app.usecases import intent_router
 from app.usecases.chat_turn.context import TurnContext
+from app.usecases.dialogue import intent_router
 from app.usecases.planning.read.condition_mentions import companion_statement
 from app.usecases.planning.read.edit_parse import edit_answer, quoted_question
 from app.usecases.planning.read.edit_request import ops_from_text

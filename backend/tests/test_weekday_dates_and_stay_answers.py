@@ -239,7 +239,7 @@ async def test_a_free_answer_to_the_stay_question_moves_on_to_the_next_question(
 
 
 def test_a_reply_without_any_plan_does_not_say_it_made_one():
-    from app.usecases.reply_guards import drop_plan_claims
+    from app.usecases.dialogue.reply_guards import drop_plan_claims
 
     assert (
         drop_plan_claims("10時からのプランにしました。温泉でゆっくり過ごせる内容です。")
@@ -516,7 +516,7 @@ async def test_a_partial_edit_reports_the_return_time_of_the_plan_it_returns_and
     ],
 )
 def test_questions_about_the_plan_are_answered_with_the_plan_day_not_today(text, expected):
-    from app.usecases.consultation_answers import plan_condition_answer
+    from app.usecases.answers.consultation_answers import plan_condition_answer
 
     shown, _ = base_plan("ja")
     answer = plan_condition_answer(shown, text, "ja")
@@ -525,7 +525,7 @@ def test_questions_about_the_plan_are_answered_with_the_plan_day_not_today(text,
 
 
 def test_the_condition_summary_names_date_party_car_times_and_effort():
-    from app.usecases.consultation_answers import plan_condition_answer
+    from app.usecases.answers.consultation_answers import plan_condition_answer
 
     shown, _ = base_plan("ja")
     answer = plan_condition_answer(shown, "今の条件を教えて", "ja")
@@ -534,7 +534,7 @@ def test_the_condition_summary_names_date_party_car_times_and_effort():
 
 @pytest.mark.parametrize("text", ["来週の日の入りは？", "明日の日の入りは？", "今日の日付は？"])
 def test_a_sunset_or_date_question_about_another_day_is_not_taken_for_the_plan_day(text):
-    from app.usecases.consultation_answers import plan_condition_answer
+    from app.usecases.answers.consultation_answers import plan_condition_answer
 
     shown, _ = base_plan("ja")
     assert plan_condition_answer(shown, text, "ja") is None
@@ -915,7 +915,7 @@ async def test_a_plain_rain_request_is_still_answered_by_the_rain_rebuild_withou
 )
 def test_a_change_request_that_mentions_rain_is_not_a_forecast_question(text, question):
     """雨の語があるだけで予報の問いにすると、get_forecast だけを渡され、同じ文の日付の変更が実行されず「変更します」と言うだけになった。"""
-    from app.usecases.forecast import forecast_question
+    from app.usecases.answers.forecast import forecast_question
 
     assert forecast_question(text) is question
 

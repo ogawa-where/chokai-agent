@@ -7,6 +7,7 @@ import re
 
 from app.catalog.activity_store import PlanningData, get_planning_data
 from app.schemas.plan import PlanPayload, PlanState
+from app.usecases.geo.travel_estimate import travel_estimate_answer
 from app.usecases.i18n import t as tr
 from app.usecases.planning.core.dates import md_label
 from app.usecases.planning.read.date_proposals import day_over_is_today
@@ -22,7 +23,6 @@ from app.usecases.prompts.plan import (
     INSTRUCTION_QUESTION,
 )
 from app.usecases.proposals import comparison_answer
-from app.usecases.travel_estimate import travel_estimate_answer
 
 SUMMARY_MAX_CHARS = 1500
 

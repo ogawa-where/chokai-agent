@@ -1,6 +1,6 @@
 # モデル切り替えの設計
 
-管理者が、システム全体の LLM を「くわしく」と「はやい」の2つの間で切り替えます。実装は `backend/app/usecases/llm_profile.py`、`model-switcher/`、`GET/POST /admin/model` です。操作の手順は `docs/operations.md`「管理画面とモデルの切り替え」にあります。
+管理者が、システム全体の LLM を「くわしく」と「はやい」の2つの間で切り替えます。実装は `backend/app/usecases/backends/llm_profile.py`、`model-switcher/`、`GET/POST /admin/model` です。操作の手順は `docs/operations.md`「管理画面とモデルの切り替え」にあります。
 
 ## 1. 目的と位置づけ
 

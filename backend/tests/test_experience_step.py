@@ -255,7 +255,7 @@ def test_interest_tap_records_choice_once():
 @pytest.mark.parametrize("target,kind", [("omakase", "option_omakase"), ("skip", "option_skipped")])
 def test_text_choice_events_are_saved_once(target, kind):
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases import conversations, plan_action, snapshot_store
+    from app.usecases.records import conversations, plan_action, snapshot_store
 
     async def check():
         repos = MemoryRepos()
@@ -287,7 +287,7 @@ def run_sync_payload():
 @pytest.mark.parametrize("lang", ["ja", "en"])
 def test_tap_events_and_answer_plan_note(monkeypatch, lang):
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases import conversations, plan_action, snapshot_store
+    from app.usecases.records import conversations, plan_action, snapshot_store
 
     async def build(st, action=None, *, now=None, settings=None, lang="ja"):
         return plan(st, NOW, fair(DAY), action, data=D, lang=lang)
@@ -392,7 +392,7 @@ def test_focus_is_conversation_state_and_request_has_answer_limit():
     from pydantic import ValidationError
 
     from app.schemas.plan import PlanRequest
-    from app.usecases.state_merge import PREFERENCE_KEYS, merge_state, split_state
+    from app.usecases.records.state_merge import PREFERENCE_KEYS, merge_state, split_state
 
     st = PlanState(focus="ACT-0106")
     prefs, conv = split_state(st)
@@ -418,7 +418,7 @@ def test_fewer_than_two_usable_candidates_skips_step():
 def test_clear_and_tap_omakase_events_and_logging_failure(monkeypatch):
     from app.crud.repos_memory import MemoryRepos
     from app.schemas.plan import PlanPayload
-    from app.usecases import conversations, plan_action, snapshot_store
+    from app.usecases.records import conversations, plan_action, snapshot_store
 
     async def check():
         repos = MemoryRepos()
@@ -536,7 +536,7 @@ def test_period_survives_text_choice():
 
 def test_period_survives_tap(monkeypatch):
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases import conversations, plan_action, snapshot_store
+    from app.usecases.records import conversations, plan_action, snapshot_store
 
     async def build(st, action=None, *, now=None, settings=None, lang="ja"):
         return plan(st, NOW, fair(DAY), action, data=D, lang=lang)
@@ -608,7 +608,7 @@ def test_period_survives_intake_omakase_tap():
     ],
 )
 def test_more_experience_request(text):
-    from app.usecases.plan_day_routing import more_experiences
+    from app.usecases.dialogue.plan_day_routing import more_experiences
 
     assert more_experiences(text)
 
@@ -637,7 +637,7 @@ def test_more_experience_request(text):
     ],
 )
 def test_not_more_experience_request(text):
-    from app.usecases.plan_day_routing import more_experiences
+    from app.usecases.dialogue.plan_day_routing import more_experiences
 
     assert not more_experiences(text)
 
@@ -734,7 +734,7 @@ async def test_date_answer_also_remembers_named_experience():
 
 def test_named_add_while_date_pending_routes_to_plan():
     from app.schemas.plan import PlanPayload
-    from app.usecases.plan_day_routing import pending_plan_allowed
+    from app.usecases.dialogue.plan_day_routing import pending_plan_allowed
 
     p = PlanPayload(status="need_date", plan_state=PlanState(intake=True))
     assert pending_plan_allowed(p, "竜ヶ原湿原も入れたい", data=D)
@@ -763,8 +763,8 @@ def test_second_named_experience_preserves_focus_and_explains_exclusion(fixed):
 async def test_more_cards_snapshot_restores_same_options():
     from app.crud.repos_memory import MemoryRepos
     from app.schemas.plan import PlanPayload
-    from app.usecases import conversations, plan_action, snapshot_store
     from app.usecases.planning.write.experience import more_payload
+    from app.usecases.records import conversations, plan_action, snapshot_store
 
     repos = MemoryRepos()
     user = await repos.create_user("options_user", "User", "ja")
@@ -906,7 +906,7 @@ async def test_experience_more_chip_flips_cards_and_records_answer(monkeypatch):
     from app.clients import jma_client
     from app.crud.repos_memory import MemoryRepos
     from app.schemas.plan import PlanAction, PlanPayload
-    from app.usecases import conversations, plan_action, snapshot_store
+    from app.usecases.records import conversations, plan_action, snapshot_store
 
     async def no_weather(settings=None):
         return None

@@ -1,7 +1,7 @@
 """routers 層の共通の依存。
 
 core 層は fastapi を import できないので、ログイン中の利用者を引く FastAPI 依存はここに置く。
-routers は crud を直接 import しないので、行の型は usecases.accounts 経由で参照する。
+routers は crud を直接 import しないので、行の型は usecases.accounts.accounts 経由で参照する。
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from app.core.errors import describe_failure, is_db_unavailable
 from app.core.startup import get_repos
 from app.routers._errors import NOT_LOGGED_IN, ApiError, db_unavailable
 from app.schemas.limits import INT64_MAX  # id の入力は 1〜この値（超えると 422）
-from app.usecases import accounts
+from app.usecases.accounts import accounts
 
 logger = logging.getLogger(__name__)
 

@@ -7,7 +7,7 @@ from test_planning_edit_engine import D
 from app.core.settings import Settings
 from app.usecases.chat_turn.agent_graph import build_graph
 from app.usecases.chat_turn.graph_state import initial_state
-from app.usecases.edit_requested import edit_requested
+from app.usecases.dialogue.edit_requested import edit_requested
 from app.usecases.planning.core.plan_view import activities
 from app.usecases.planning.core.turn_args import PlanDayArgs
 from app.usecases.planning.read.edit_request import PlanEditOp, ops_from_text
@@ -473,6 +473,6 @@ def test_compound_ops_and_return_deadline(text, required):
 )
 def test_pending_information_questions_are_not_plan_requests(text):
     from app.schemas.plan import PlanPayload, PlanState
-    from app.usecases.plan_day_routing import pending_plan_allowed
+    from app.usecases.dialogue.plan_day_routing import pending_plan_allowed
 
     assert not pending_plan_allowed(PlanPayload(status="need_date", plan_state=PlanState()), text)

@@ -66,6 +66,7 @@ flowchart LR
 - 検索（密・疎・再ランク）は backend と同じプロセスで動かします。埋め込みは既定で CPU（`EMBED_DEVICE=cpu`）です。
 - 計画エンジンのデータ（`chokai_knowledge/data/`）は起動時に読み込んで検査し、不整合があれば起動させません（`catalog/activity_store.py`）。
 - 層の依存は一方向です。`routers` → `usecases` → `crud`・`catalog`・`clients` → `schemas`・`core`。`crud`・`catalog`・`clients` は LLM も上位層も知らず、`routers` は LLM と下位層に直接触れません。向きは `backend/tests/test_layering.py` が検査します。
+- `usecases` は役割ごとのサブパッケージに分かれています（`chat_turn`＝1 ターンの制御、`planning`＝計画エンジン、`dialogue`＝発話の判定と振り分け、`answers`＝答えの部品、`answer_check`＝答えの照合、`records`＝会話・プランの保存と記録、`geo`＝場所と移動、`backends`＝LLM・音声への接続と同時実行の制御、`accounts`＝アカウントと管理）。直下に残るのは横断のモジュール（`i18n`・`text`・`lang`・`tools`・`plan_edit_tool`・`proposals`・`knowledge_section`）だけです。案内は `backend/app/usecases/__init__.py` にあります。
 
 ## 2. 1 ターンの処理
 

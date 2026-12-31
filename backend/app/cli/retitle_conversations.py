@@ -6,7 +6,7 @@ import re
 
 from app.core.settings import get_settings
 from app.core.startup import get_repos, init_db
-from app.usecases.conversation_titles import JAPANESE, retitle
+from app.usecases.records.conversation_titles import JAPANESE, retitle
 
 
 def is_fallback_title(title: str, title_source: str, lang: str) -> bool:

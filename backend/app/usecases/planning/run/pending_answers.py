@@ -12,8 +12,7 @@ from datetime import datetime
 from app.catalog.activity_store import PlanningData, get_planning_data
 from app.core.settings import Settings
 from app.schemas.plan import PlanAction, PlanPayload, PlanState, Question, QuestionOption, ValueId
-from app.usecases.i18n import t as tr
-from app.usecases.plan_day_routing import (
+from app.usecases.dialogue.plan_day_routing import (
     DELEGATION,
     clarification_payload,
     condition_change,
@@ -25,6 +24,9 @@ from app.usecases.plan_day_routing import (
     proceed_reply,
     with_pending_card,
 )
+from app.usecases.dialogue.question_intent import question_not_plan
+from app.usecases.dialogue.question_writer import write_question
+from app.usecases.i18n import t as tr
 from app.usecases.planning.apply.apply_args import apply_args
 from app.usecases.planning.apply.intake_answer import fully_read, no_plan_change, read_pending
 from app.usecases.planning.apply.preferences import apply_value_words, push_history
@@ -61,8 +63,6 @@ from app.usecases.planning.run.engine import build_plan, plan
 from app.usecases.planning.write import situational
 from app.usecases.planning.write.experience import more_payload
 from app.usecases.planning.write.intake_cards import skip_requested
-from app.usecases.question_intent import question_not_plan
-from app.usecases.question_writer import write_question
 from app.usecases.text import nfkc
 
 SITUATIONAL_WORDS = {

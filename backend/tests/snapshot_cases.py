@@ -17,7 +17,6 @@ from pydantic import ValidationError
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import DayShape, Dismissed, InterestTag, Origin, PlanTraceRow
-from app.usecases import thought
 from app.usecases.answer_check import (
     RegionScope,
     TurnSources,
@@ -25,7 +24,8 @@ from app.usecases.answer_check import (
     fact_name_groups,
     repair_deterministic,
 )
-from app.usecases.highlights import compute_highlights
+from app.usecases.answers import thought
+from app.usecases.answers.highlights import compute_highlights
 from app.usecases.planning.apply.preferences import observe
 from app.usecases.planning.core import verify as V
 from app.usecases.planning.core.dates import JST

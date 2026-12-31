@@ -7,6 +7,7 @@ from typing import Any, Literal, cast
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.json_schema import SkipJsonSchema
 
+from app.usecases.dialogue.question_intent import topic
 from app.usecases.planning.core.dates import MORNING_ONLY, MORNING_ONLY_EN, parse_time_text, sun_times
 from app.usecases.planning.core.plan_view import activities, clock, period
 from app.usecases.planning.core.turn_args import EditSpec, PlanTurn
@@ -36,7 +37,6 @@ from app.usecases.planning.read.lunch_place import lunch_spot_ids
 from app.usecases.planning.read.matching import mention_fold
 from app.usecases.planning.read.request_kind import is_question, lunch_request
 from app.usecases.planning.read.wish_kind import kind_wish
-from app.usecases.question_intent import topic
 
 # 発話を節に分ける（外して／各操作の動詞の前の読点）
 # 「and」は次に操作の語が続くときだけ切る（「add salmon and a waterfall」の「a waterfall」は入れたい物の続き）

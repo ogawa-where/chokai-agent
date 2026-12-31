@@ -2,8 +2,8 @@
 
 import pytest
 
-from app.usecases.first_question_only import keep_first_question
-from app.usecases.question_writer import question_shape
+from app.usecases.dialogue.first_question_only import keep_first_question
+from app.usecases.dialogue.question_writer import question_shape
 
 
 @pytest.mark.parametrize(

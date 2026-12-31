@@ -180,7 +180,7 @@ def test_the_cross_area_mark_is_only_set_when_the_added_experiences_span_areas()
 async def _undo_world(monkeypatch, actions):
     from app.core.settings import Settings
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases import plan_action
+    from app.usecases.records import plan_action
 
     weather = fair(date(2026, 12, 26))
 
@@ -199,7 +199,7 @@ async def _undo_world(monkeypatch, actions):
 
 
 async def _undo(repos, user, conv, s):
-    from app.usecases import plan_action, turn_prep
+    from app.usecases.records import plan_action, turn_prep
 
     prep = await turn_prep.prepare_turn(repos, user, conv.id, "1つ前に戻して", NOW)
     return await plan_action.undo_in_chat(repos, prep, NOW, s)
@@ -247,8 +247,8 @@ async def test_undoing_after_an_undo_names_the_change_it_undoes_not_the_undo_its
 @pytest.mark.asyncio
 async def test_an_undo_that_would_leave_an_empty_plan_is_not_done(monkeypatch):
     from app.routers.chat import _undo_events
-    from app.usecases import plan_action, turn_prep
-    from app.usecases.turn_record import TurnRecord
+    from app.usecases.records import plan_action, turn_prep
+    from app.usecases.records.turn_record import TurnRecord
 
     repos, user, conv, s, shown, build = await _undo_world(monkeypatch, [DAY_SET, LATE])
 
@@ -282,7 +282,7 @@ async def test_an_undo_that_would_leave_an_empty_plan_is_not_done(monkeypatch):
     ],
 )
 def test_the_total_time_of_the_plan_is_answered_from_departure_and_return(text, lang, expect):
-    from app.usecases.consultation_answers import plan_time_answer
+    from app.usecases.answers.consultation_answers import plan_time_answer
 
     shown, _ = base_plan(lang)
     assert expect in plan_time_answer(shown, text, lang)
@@ -302,7 +302,7 @@ def test_the_total_time_of_the_plan_is_answered_from_departure_and_return(text, 
     ],
 )
 def test_questions_about_cost_or_one_thing_are_not_the_total_time(text, lang):
-    from app.usecases.consultation_answers import plan_time_answer
+    from app.usecases.answers.consultation_answers import plan_time_answer
 
     shown, _ = base_plan(lang)
     assert plan_time_answer(shown, text, lang) is None
@@ -555,7 +555,7 @@ def test_a_bare_put_it_back_with_a_leading_filler_is_still_the_bare_request(text
 
 @pytest.mark.asyncio
 async def test_keeping_the_plan_or_repeating_the_same_condition_is_an_unchanged_reply(monkeypatch):
-    from app.usecases import plan_action
+    from app.usecases.records import plan_action
 
     repos, user, conv, s, shown, _ = await _undo_world(monkeypatch, [DAY_SET, LATE])
     kept = (

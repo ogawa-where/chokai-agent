@@ -314,7 +314,7 @@ async def _chat_world(texts, lang="ja"):
     """12/20 の最初の案を保存し、チャットの直し（LLM なし）を順に当てて保存する。"""
     from app.core.settings import Settings
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases import plan_action, turn_prep
+    from app.usecases.records import plan_action, turn_prep
 
     weather = unknown()
     data = get_planning_data()
@@ -368,7 +368,7 @@ def _acts(rows_payload):
 
 
 async def _undo(repos, user, conv, s, text="取り消して", fields=()):
-    from app.usecases import plan_action, turn_prep
+    from app.usecases.records import plan_action, turn_prep
 
     prep = await turn_prep.prepare_turn(repos, user, conv.id, text, NOW)
     return await plan_action.undo_in_chat(repos, prep, NOW, s, fields)
@@ -393,7 +393,7 @@ UNDO_SEQUENCES = [
 @pytest.mark.asyncio
 @pytest.mark.parametrize("texts", UNDO_SEQUENCES, ids=lambda x: ">".join(x))
 async def test_undoing_after_a_chain_of_edits_returns_the_plan_before_the_last_change(texts):
-    from app.usecases import plan_action
+    from app.usecases.records import plan_action
 
     repos, user, conv, s, shown, saved = await _chat_world(texts)
     try:
@@ -413,7 +413,7 @@ async def test_undoing_after_a_chain_of_edits_returns_the_plan_before_the_last_c
 
 @pytest.mark.asyncio
 async def test_undoing_by_naming_the_changed_value_undoes_the_last_change():
-    from app.usecases import plan_action
+    from app.usecases.records import plan_action
 
     repos, user, conv, s, shown, saved = await _chat_world(["12月27日にして"])
     try:
@@ -425,7 +425,7 @@ async def test_undoing_by_naming_the_changed_value_undoes_the_last_change():
 
 @pytest.mark.asyncio
 async def test_undoing_a_value_that_was_not_the_last_change_says_so_and_changes_nothing():
-    from app.usecases import plan_action
+    from app.usecases.records import plan_action
 
     repos, user, conv, s, shown, saved = await _chat_world(["12月27日にして", "出発を10時にして"])
     try:

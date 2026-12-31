@@ -220,7 +220,7 @@ def test_shortcuts_and_reply_language(lang):
 def test_snapshot_events_and_post_answer(monkeypatch):
     from app.core.settings import Settings
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases import conversations, plan_action, snapshot_store
+    from app.usecases.records import conversations, plan_action, snapshot_store
 
     async def build(st, action=None, **kwargs):
         return call(st, action, now=kwargs.get("now", NOW), lang=kwargs.get("lang", "ja"))
@@ -306,7 +306,7 @@ def test_final_reply_ack_and_custom_after_a_stay_answer():
 def test_device_event_and_premise_are_durable(monkeypatch):
     from app.core.settings import Settings
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases import conversations, plan_action, snapshot_store
+    from app.usecases.records import conversations, plan_action, snapshot_store
 
     async def build(st, action=None, **kwargs):
         return call(st, action)
@@ -470,8 +470,8 @@ def test_from600_event_and_export(monkeypatch, typed):
 
     from app.core.settings import Settings
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases import conversations, plan_action, snapshot_store
-    from app.usecases.experiment_export import event_rows
+    from app.usecases.records import conversations, plan_action, snapshot_store
+    from app.usecases.records.experiment_export import event_rows
 
     async def build(st, action=None, **kwargs):
         return call(st, action)

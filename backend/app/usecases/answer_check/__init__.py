@@ -20,6 +20,7 @@ LLM の説明文はためてから照合し、通ったら流す。違反があ�
   facts・scope・citations・absence   事実・範囲外・出典・「無い」の言い切りの照合
   assertions・english_places・internal_ids   断定のぼかし・作られた英語の地名・内部 ID の置き換え
   common              共有の正規表現と文の分割
+  contact_check       連絡先・固有名の照合（決定的。LLM を使わない）
 """
 
 from __future__ import annotations

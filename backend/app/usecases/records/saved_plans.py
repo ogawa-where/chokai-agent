@@ -19,14 +19,14 @@ from app.catalog.activity_store import get_planning_data
 from app.core.errors import ChokaiError
 from app.crud.repos import Repos, SavedPlanRow, SnapshotRow, UserRow
 from app.schemas.plan import PlanPayload, Slot
-from app.usecases.conversations import ConversationNotFound, SnapshotNotFound, get_own_snapshot
-from app.usecases.event_log import add_event_quietly
 from app.usecases.i18n import T as I18N
 from app.usecases.i18n import t
 from app.usecases.planning.apply.preferences import W_VALUE_SAVE, central_values, observe_value
 from app.usecases.planning.core.dates import md_label
-from app.usecases.state_merge import merge_state, split_state
-from app.usecases.user_preferences import save_preferences
+from app.usecases.records.conversations import ConversationNotFound, SnapshotNotFound, get_own_snapshot
+from app.usecases.records.event_log import add_event_quietly
+from app.usecases.records.state_merge import merge_state, split_state
+from app.usecases.records.user_preferences import save_preferences
 
 logger = logging.getLogger(__name__)
 

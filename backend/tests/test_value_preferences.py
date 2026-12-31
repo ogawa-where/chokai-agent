@@ -16,7 +16,7 @@ from app.usecases.planning.apply.preferences import (
 )
 from app.usecases.planning.core import gates, scoring
 from app.usecases.planning.core.plan_context import PlanContext
-from app.usecases.state_merge import merge_state, split_state
+from app.usecases.records.state_merge import merge_state, split_state
 from tests.planning_fakes import NOW, state
 
 DAY = date(2026, 10, 18)
@@ -149,7 +149,8 @@ def test_rest_score_and_gates(data):
 
 @pytest.mark.asyncio
 async def test_onboarding_save_events(data, monkeypatch):
-    from app.usecases import accounts, conversations, saved_plans, snapshot_store, user_preferences
+    from app.usecases.accounts import accounts
+    from app.usecases.records import conversations, saved_plans, snapshot_store, user_preferences
 
     monkeypatch.setattr(user_preferences, "get_planning_data", lambda: data)
     monkeypatch.setattr(saved_plans, "get_planning_data", lambda: data)
@@ -244,7 +245,8 @@ def test_matching_value_cannot_unblock_activity(data):
 
 @pytest.mark.asyncio
 async def test_onboarding_threshold_is_data_derived(data, monkeypatch):
-    from app.usecases import accounts, user_preferences
+    from app.usecases.accounts import accounts
+    from app.usecases.records import user_preferences
 
     activities = [a for a in data.activities.values() if a.primary_tag == "onsen"][:2]
     assert len(activities) == 2

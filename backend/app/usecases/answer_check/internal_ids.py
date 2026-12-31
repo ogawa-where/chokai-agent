@@ -6,7 +6,7 @@ import json
 import re
 from functools import lru_cache
 
-from app.usecases.contact_check import short_label
+from app.usecases.answer_check.contact_check import short_label
 
 # 内部の ID（「中島台管理棟（連絡先 CNT-0002）」など）は、名前・電話番号に置き換える
 INTERNAL_ID = re.compile(

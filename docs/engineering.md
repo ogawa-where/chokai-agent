@@ -10,7 +10,7 @@
 
 ## 使い方の例
 
-- 登録は呼び名だけです。招待や合言葉は要りません（`backend/app/usecases/accounts.py` の `register`。合言葉が要るのは管理者の呼び名だけです）。
+- 登録は呼び名だけです。招待や合言葉は要りません（`backend/app/usecases/accounts/accounts.py` の `register`。合言葉が要るのは管理者の呼び名だけです）。
 - 日本語でも英語でも使えます。次のように打つと、足りない条件だけを聞き返してプランを組みます。
   - 「来週の土曜、夫婦で、温泉に入りたい」
   - 「丸池様ってどんなところ？」（出典つきで答えます）
@@ -34,9 +34,9 @@ LLM が検索せずに事前知識で答え、もっともらしい出典を書�
 
 ### 4. 遅さと障害への備え
 
-- 意図の判定は 3 秒で時間切れにし、間に合わなければ規則の結果を使います（[`intent_router.py`](../backend/app/usecases/intent_router.py)）。
-- vLLM を 2 台に振り分けます。疎通確認で健全な方だけを選び、接続エラーや 5xx のときは別の 1 台に切り替えて再試行します（[`llm_pool.py`](../backend/app/usecases/llm_pool.py)）。
-- 同時に生成できる数に上限を設け、超えた分は最長 180 秒の順番待ちにします。待ち位置は SSE で画面に流します（[`chat_limit.py`](../backend/app/usecases/chat_limit.py)）。
+- 意図の判定は 3 秒で時間切れにし、間に合わなければ規則の結果を使います（[`intent_router.py`](../backend/app/usecases/dialogue/intent_router.py)）。
+- vLLM を 2 台に振り分けます。疎通確認で健全な方だけを選び、接続エラーや 5xx のときは別の 1 台に切り替えて再試行します（[`llm_pool.py`](../backend/app/usecases/backends/llm_pool.py)）。
+- 同時に生成できる数に上限を設け、超えた分は最長 180 秒の順番待ちにします。待ち位置は SSE で画面に流します（[`chat_limit.py`](../backend/app/usecases/backends/chat_limit.py)）。
 
 ### 5. テストと検査の量
 
@@ -80,7 +80,7 @@ flowchart LR
     B -.-> GS["外部: 地図（OpenFreeMap・国土地理院）<br>フォント（Google Fonts）"]
 ```
 
-- OSRM は、地図に描く経路線と区間の所要時間の表示に使います。計画の移動時間は、OSRM で事前に計算した表（`chokai_knowledge/data/travel_times.json`、作成は [`scripts/build_travel_times.py`](../scripts/build_travel_times.py)）と、表にない組の直線距離からの見積もりです。実行時に OSRM を待ってプランを組むことはありません（[`usecases/route_legs.py`](../backend/app/usecases/route_legs.py)、[`planning/core/travel.py`](../backend/app/usecases/planning/core/travel.py)）。
+- OSRM は、地図に描く経路線と区間の所要時間の表示に使います。計画の移動時間は、OSRM で事前に計算した表（`chokai_knowledge/data/travel_times.json`、作成は [`scripts/build_travel_times.py`](../scripts/build_travel_times.py)）と、表にない組の直線距離からの見積もりです。実行時に OSRM を待ってプランを組むことはありません（[`usecases/geo/route_legs.py`](../backend/app/usecases/geo/route_legs.py)、[`planning/core/travel.py`](../backend/app/usecases/planning/core/travel.py)）。
 - 会話の内容は外部の AI サービスに送りません。サーバーから外への通信は、気象庁の予報・警報だけです。ブラウザは、地図（OpenFreeMap、読めないときは国土地理院）とフォント（Google Fonts）を外から読みます（[`docs/development.md`](development.md)）。
 - 設計の全体は [`docs/architecture.md`](architecture.md)、LLM まわりは [`docs/llm.md`](llm.md) にあります。
 

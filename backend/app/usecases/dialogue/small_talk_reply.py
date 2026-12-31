@@ -178,7 +178,7 @@ def small_talk_instruction(lang):
 
 def grounded_ack(text, user_text, history, data):
     """相づちだけを残す：新しい数・名前や、空き・安全の断定は足さない。"""
-    from app.usecases.reply_guards import sentences
+    from app.usecases.dialogue.reply_guards import sentences
 
     context = unicodedata.normalize("NFKC", " ".join([user_text, *history[-2:]])).casefold()
     names = set()

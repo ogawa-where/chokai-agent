@@ -11,7 +11,7 @@ from fastapi import APIRouter, Response, status
 from app.core import startup
 from app.core.settings import get_settings
 from app.schemas.health import HealthResponse
-from app.usecases.llm_pool import (  # probe_vllm はテストがこのモジュール上で差し替える
+from app.usecases.backends.llm_pool import (  # probe_vllm はテストがこのモジュール上で差し替える
     endpoint_profile,
     pool,
     probe_vllm,

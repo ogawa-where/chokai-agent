@@ -16,7 +16,6 @@ from app.schemas.chat import ChatMessage, ChatRequest
 from app.schemas.plan import Dismissed, Interest, PlanAction, PlanRequest
 from app.schemas.route import RouteRequest
 from app.schemas.saved_plans import SaveRequest
-from app.usecases import conversations, turn_prep
 from app.usecases.answer_check import TurnSources, check_turn_answer
 from app.usecases.planning.apply.apply_args import apply_args
 from app.usecases.planning.core.gates import time_check
@@ -24,6 +23,7 @@ from app.usecases.planning.core.plan_context import PlanContext
 from app.usecases.planning.core.turn_args import PlanDayArgs
 from app.usecases.planning.core.verify import hours_fit
 from app.usecases.planning.run.engine import plan
+from app.usecases.records import conversations, turn_prep
 from tests.planning_fakes import NOW, fair, state
 
 DAY = date(2026, 10, 18)
@@ -62,7 +62,7 @@ def test_invalid_request(cls, kw):
 
 def test_account_normalization():
     assert RegisterRequest(display_name="  花子  ").display_name == "花子"
-    # ログインは呼び名。旧 ID の正規化は usecases.accounts.login が行う（schema は値を保つ）。
+    # ログインは呼び名。旧 ID の正規化は usecases.accounts.accounts.login が行う（schema は値を保つ）。
     assert LoginRequest(login_id=" abcd1234 ").name == " abcd1234 "
     assert LoginRequest(name="花子").name == "花子"
     assert len(ChatRequest(message="a" * 2000).message) == 2000
@@ -149,7 +149,7 @@ def test_phone_digits_canonical_and_ids_ignored():
 
 @pytest.mark.asyncio
 async def test_limiter_rejects_and_releases_on_cancel():
-    from app.usecases.chat_limit import ChatBusy, ChatCapacity, ChatLimiter
+    from app.usecases.backends.chat_limit import ChatBusy, ChatCapacity, ChatLimiter
 
     limiter = ChatLimiter(1, timeout=0.01)
     lease = await limiter.acquire(1)
@@ -242,7 +242,7 @@ async def test_snapshot_stores_only_relevant_action_fields():
 
 def test_labelled_phone_owner_uses_canonical_digits():
     from app.catalog.contact_book import get_contact_book
-    from app.usecases.contact_check import contact_violations
+    from app.usecases.answer_check.contact_check import contact_violations
 
     book = get_contact_book()
     assert book.owners_of("0234725886") is book.owners_of("0234-72-5886")
@@ -292,8 +292,8 @@ async def test_chat_router_admission_before_saving_and_release(monkeypatch):
     from app.core.settings import Settings
     from app.routers import chat as router
     from app.routers._errors import problem_of
-    from app.usecases.chat_limit import ChatBusy, ChatLimiter
-    from app.usecases.conversations import ConversationNotFound
+    from app.usecases.backends.chat_limit import ChatBusy, ChatLimiter
+    from app.usecases.records.conversations import ConversationNotFound
 
     repos = MemoryRepos()
     user = await repos.create_user("ABCDEFGH", "花子", "ja")
@@ -323,7 +323,7 @@ async def test_chat_router_admission_before_saving_and_release(monkeypatch):
 @pytest.mark.parametrize("fail", [None, "before", "during"])
 async def test_chat_response_releases_even_before_stream_starts(fail):
     from app.routers.chat import _ChatResponse
-    from app.usecases.chat_limit import ChatLimiter
+    from app.usecases.backends.chat_limit import ChatLimiter
 
     limiter = ChatLimiter(1, timeout=0.01)
     lease = await limiter.acquire(1)
@@ -376,7 +376,7 @@ def test_chat_capacity_setting_from_environment(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_capacity_allows_exactly_configured_users():
-    from app.usecases.chat_limit import ChatBusy, ChatCapacity, ChatLimiter
+    from app.usecases.backends.chat_limit import ChatBusy, ChatCapacity, ChatLimiter
 
     limiter = ChatLimiter(2, timeout=0.01)
     first, second = await asyncio.gather(limiter.acquire(1), limiter.acquire(2))
@@ -401,7 +401,7 @@ def test_phone_label_does_not_include_ids_dates_or_distant_numbers(text):
 @pytest.mark.parametrize("lengths", [(2000, 2, 2000, 2, 2000, 2, 2000), (7000,)])
 def test_default_history_limit_is_6000(lengths):
     from app.schemas.chat import ChatMessage
-    from app.usecases.turn_prep import HISTORY_MAX_CHARS, trim_history
+    from app.usecases.records.turn_prep import HISTORY_MAX_CHARS, trim_history
 
     messages = [
         ChatMessage(role="user" if i % 2 == 0 else "assistant", content="観" * n) for i, n in enumerate(lengths)

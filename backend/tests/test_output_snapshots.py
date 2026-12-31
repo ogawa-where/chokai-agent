@@ -22,7 +22,6 @@ from test_edit_ops import turn
 from test_planning_edit_engine import DAY, NOW, D, context, run, setup
 
 from app.schemas.plan import HistoryEntry, PlanPayload, PlanTraceRow
-from app.usecases import thought
 from app.usecases.answer_check import (
     RegionScope,
     TurnSources,
@@ -30,7 +29,8 @@ from app.usecases.answer_check import (
     fact_name_groups,
     repair_deterministic,
 )
-from app.usecases.highlights import compute_highlights
+from app.usecases.answers import thought
+from app.usecases.answers.highlights import compute_highlights
 from app.usecases.planning.core.assemble import assemble
 from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.plan_context import PlanContext

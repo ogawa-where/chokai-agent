@@ -18,6 +18,7 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
 
 from app.core.settings import Settings, get_settings
+from app.usecases.answers.facility_questions import PRESEARCH_TOP_K
 from app.usecases.chat_turn import llm_factory
 from app.usecases.chat_turn.answer_stream import unanswered
 from app.usecases.chat_turn.graph_state import (
@@ -29,7 +30,6 @@ from app.usecases.chat_turn.graph_state import (
 from app.usecases.chat_turn.model_choice import model_for
 from app.usecases.chat_turn.prompt_blocks import current_date_block, h_shape_head
 from app.usecases.chat_turn.tool_node import run_tools
-from app.usecases.facility_questions import PRESEARCH_TOP_K
 from app.usecases.lang import EN, JA
 from app.usecases.plan_edit_tool import edit_plan
 from app.usecases.prompts import SYSTEM_PROMPT

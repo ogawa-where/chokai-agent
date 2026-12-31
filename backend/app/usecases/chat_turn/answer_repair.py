@@ -37,17 +37,17 @@ from app.usecases.answer_check import (
     split_sentences,
     tidy,
 )
-from app.usecases.answer_display import has_answer_body
+from app.usecases.answer_check.contact_check import fix_contacts
+from app.usecases.answers.answer_display import has_answer_body
+from app.usecases.answers.facility_questions import (
+    PlacelessHint,
+)
 from app.usecases.chat_turn import llm_factory
 from app.usecases.chat_turn.answer_stream import unanswered
 from app.usecases.chat_turn.graph_state import budget_instruction
 from app.usecases.chat_turn.prompt_blocks import english_turn_block
 from app.usecases.chat_turn.sources import turn_sources
 from app.usecases.chat_turn.sse_events import NO_GROUNDED_ANSWER
-from app.usecases.contact_check import fix_contacts
-from app.usecases.facility_questions import (
-    PlacelessHint,
-)
 from app.usecases.i18n import t
 from app.usecases.lang import EN, JA
 from app.usecases.planning.read.request_kind import FACT_WORDS

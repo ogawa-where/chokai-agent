@@ -6,10 +6,10 @@ from test_edit_ops import turn
 from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
 from app.usecases.chat_turn import stream_chat_turn
+from app.usecases.dialogue.question_intent import question_not_plan
+from app.usecases.geo.travel_estimate import known_route_answer
 from app.usecases.planning.read.edit_request import ops_from_text
 from app.usecases.planning.run.plan_edit import run_plan_edit
-from app.usecases.question_intent import question_not_plan
-from app.usecases.travel_estimate import known_route_answer
 
 
 @pytest.mark.parametrize("text", ["日帰り温泉はどこがいい？", "滝はどれがいい？", "湿原はどこ？", "食事は何がいい？"])

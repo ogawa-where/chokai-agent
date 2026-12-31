@@ -224,7 +224,7 @@ async def test_going_back_several_steps_is_still_refused_with_the_one_step_hint(
 async def test_undo_in_chat_goes_back_one_plan_saves_it_and_says_what_was_undone(monkeypatch):
     from app.core.settings import Settings
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases import plan_action, turn_prep
+    from app.usecases.records import plan_action, turn_prep
 
     async def build(st, action=None, **kw):
         return plan(st, NOW, weather, action, data=get_planning_data())
@@ -272,8 +272,8 @@ async def test_the_router_turns_the_undo_into_a_plan_event_and_a_sentence(monkey
     from app.core.settings import Settings
     from app.crud.repos_memory import MemoryRepos
     from app.routers.chat import _undo_events
-    from app.usecases import plan_action, turn_prep
-    from app.usecases.turn_record import TurnRecord
+    from app.usecases.records import plan_action, turn_prep
+    from app.usecases.records.turn_record import TurnRecord
 
     shown, weather = base_plan()
 
@@ -378,7 +378,7 @@ async def test_a_request_after_a_reaction_is_not_answered_as_small_talk(text, la
 async def test_a_date_question_leaves_no_new_plan_card_in_the_saved_reply(text):
     from app.core.settings import Settings
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases import turn_prep
+    from app.usecases.records import turn_prep
 
     shown, weather = base_plan()
     asked = await chat_plan(text, shown, weather)
@@ -449,7 +449,7 @@ async def test_a_question_about_the_plans_own_times_is_answered_from_the_plan_af
 @pytest.mark.asyncio
 @pytest.mark.parametrize("text", ["丸池様は何時から？", "あぽん西浜は何時まで？", "もし温泉を入れたら何時に帰れる？"])
 async def test_other_time_questions_are_not_taken_by_the_plan_time_answer(text):
-    from app.usecases.consultation_answers import plan_time_answer
+    from app.usecases.answers.consultation_answers import plan_time_answer
 
     shown, _ = base_plan()
     assert plan_time_answer(shown, text, "ja") is None

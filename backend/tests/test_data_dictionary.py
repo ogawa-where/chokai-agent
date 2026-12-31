@@ -8,7 +8,7 @@ from pathlib import Path
 def test_export_event_kinds_match_data_dictionary():
     root = Path(__file__).resolve().parents[2]
     # 書き出し処理の import で不要な初期化をせず、定数だけを読む
-    source = (root / "backend/app/usecases/experiment_export.py").read_text(encoding="utf-8")
+    source = (root / "backend/app/usecases/records/experiment_export.py").read_text(encoding="utf-8")
     tree = ast.parse(source)
     kinds = next(
         ast.literal_eval(node.value)

@@ -4,7 +4,8 @@ from datetime import datetime
 import pytest
 
 from app.core.settings import Settings
-from app.usecases import forecast, intent_router
+from app.usecases.answers import forecast
+from app.usecases.dialogue import intent_router
 from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.turn_args import PlanTurn
 

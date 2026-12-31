@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy.exc import IntegrityError
 
 from app.crud.repos import DuplicateTurn, Repos
-from app.usecases.event_log import add_event_quietly
+from app.usecases.records.event_log import add_event_quietly
 
 T0 = dt.datetime(2026, 10, 17, 9, 0, tzinfo=dt.UTC)
 MISSING = 10**9  # どの実装でも使われない id

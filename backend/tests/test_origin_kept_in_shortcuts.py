@@ -9,13 +9,14 @@ from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import PlanAction, PlanPayload, Question, QuestionOption
-from app.usecases import accounts, conversations, plan_action
+from app.usecases.accounts import accounts
 from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.origin import resolve_place
 from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.run_plan_day import run_plan_day
 from app.usecases.planning.write.answer_text import plan_answer_text
+from app.usecases.records import conversations, plan_action
 
 NOW = datetime(2026, 10, 30, 8, tzinfo=JST)
 DATA = get_planning_data()

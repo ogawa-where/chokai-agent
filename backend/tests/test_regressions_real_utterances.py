@@ -8,14 +8,14 @@ from langchain_core.tools import tool
 from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
 from app.schemas.plan import Interest, PlanPayload, PlanState, Slot, WeatherSummary
+from app.usecases.answers.consultation_answers import rain_plan_answer
 from app.usecases.chat_turn import stream_chat_turn
 from app.usecases.chat_turn.agent_graph import build_graph
 from app.usecases.chat_turn.graph_state import initial_state
-from app.usecases.consultation_answers import rain_plan_answer
+from app.usecases.geo.travel_estimate import known_route_answer
 from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.turn_args import PlanTurn
 from app.usecases.planning.run.plan_readers import recognized_plan_request
-from app.usecases.travel_estimate import known_route_answer
 from tests.chat_fakes import ANSWER, SEARCH_STEP, ScriptedChatModel
 
 
@@ -155,7 +155,7 @@ def test_family_parser_does_not_confirm_adults():
 
 
 def test_memory_current_dislike_overrides_previous_like():
-    from app.usecases.consultation_answers import preference_answer
+    from app.usecases.answers.consultation_answers import preference_answer
 
     current = PlanState(values={"view": Interest(mean=-1, n=1, avoid=True, status="confirmed")})
     old = PlanState(values={"view": Interest(mean=2, n=1, status="confirmed")}, chosen_values=["view"])

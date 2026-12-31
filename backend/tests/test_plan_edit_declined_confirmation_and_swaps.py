@@ -185,7 +185,7 @@ async def test_a_lunch_request_is_not_read_as_a_taste_preference(text):
     )
     from types import SimpleNamespace
 
-    from app.usecases import intent_router
+    from app.usecases.dialogue import intent_router
 
     async def fake(*a, **k):
         return SimpleNamespace(intent="feedback", preference="local_food", confidence=0.9)
@@ -309,10 +309,10 @@ async def test_the_remove_button_only_removes_like_the_sentence_does(monkeypatch
 
     import app.clients.jma_client as jma
     from app.schemas.plan import PlanAction
-    from app.usecases import plan_action
     from app.usecases.planning.core.turn_args import EditSpec
     from app.usecases.planning.read.edit_request import ops_from_text
     from app.usecases.planning.run.plan_edit import run_plan_edit
+    from app.usecases.records import plan_action
 
     shown, weather = base_plan()
 
@@ -486,7 +486,7 @@ async def test_soba_for_lunch_is_not_a_soba_making_experience(text):
 async def test_an_unchanged_reply_does_not_attach_a_proposal_card_to_the_history(changed, attached):
     from types import SimpleNamespace
 
-    from app.usecases import turn_prep
+    from app.usecases.records import turn_prep
 
     saved = {}
     payload = {"status": "ok", **({} if changed is None else {"edit_result": {"changed": changed}})}
@@ -510,9 +510,9 @@ def test_the_thought_for_a_button_edit_does_not_quote_a_wish(lang):
     from shown_plan_support import D, turn_of
 
     from app.schemas.plan import PlanTraceRow
+    from app.usecases.answers.thought import plan_thought
     from app.usecases.planning.read.edit_request import ops_from_text
     from app.usecases.planning.run.plan_edit import run_plan_edit
-    from app.usecases.thought import plan_thought
 
     text = "あぽん西浜を外して" if lang == "ja" else "remove the hot spring"
     shown, weather = base_plan(lang)

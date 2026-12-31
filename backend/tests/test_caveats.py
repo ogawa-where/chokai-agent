@@ -1,4 +1,4 @@
-"""ふつうの答えに添える安全上の注意（usecases/caveats.py）。添える場合と、出さない場合（歴史の問い・答えにすでにある・冬）"""
+"""ふつうの答えに添える安全上の注意（usecases/answers/caveats.py）。添える場合と、出さない場合（歴史の問い・答えにすでにある・冬）"""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from datetime import datetime
 import pytest
 
 from app.catalog.activity_store import get_planning_data
-from app.usecases.caveats import MAX_CAVEATS, is_doing_question, render_caveats, required_caveats
+from app.usecases.answers.caveats import MAX_CAVEATS, is_doing_question, render_caveats, required_caveats
 from app.usecases.planning.core.dates import JST
 
 OCT = datetime(2026, 10, 12, 10, 0, tzinfo=JST)
@@ -184,7 +184,7 @@ def test_r2_late_april_drive_has_no_october_notice(data):
 
 
 def test_r2_question_months():
-    from app.usecases.caveats import question_months
+    from app.usecases.answers.caveats import question_months
 
     assert question_months(S015) == (12,)
     assert question_months(S035) == (12, 1, 2)

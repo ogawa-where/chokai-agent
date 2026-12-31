@@ -6,7 +6,7 @@ from app.core.startup import get_repos
 from app.routers._deps import CurrentUser
 from app.routers._errors import errors
 from app.schemas.events import EventRequest
-from app.usecases import ui_events
+from app.usecases.records import ui_events
 
 router = APIRouter(tags=["events"], responses=errors(401, 503))
 

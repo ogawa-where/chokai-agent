@@ -13,15 +13,15 @@ from app.usecases.answer_check import (
     fact_name_groups,
     out_of_scope_terms,
 )
-from app.usecases.caveats import render_caveats, required_caveats
-from app.usecases.facility_questions import (
+from app.usecases.answers.caveats import render_caveats, required_caveats
+from app.usecases.answers.facility_questions import (
     PlacelessHint,
+)
+from app.usecases.dialogue.reply_guards import (
+    novel_caveats,
 )
 from app.usecases.lang import JA
 from app.usecases.planning.core.dates import JST
-from app.usecases.reply_guards import (
-    novel_caveats,
-)
 from app.usecases.tools import (
     SEARCH_TOOL_NAMES,
 )

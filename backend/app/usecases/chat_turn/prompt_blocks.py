@@ -10,7 +10,7 @@ from datetime import datetime
 
 from app.catalog.knowledge_store import load_aliases
 from app.core.settings import Settings
-from app.usecases.facility_questions import (
+from app.usecases.answers.facility_questions import (
     PLAN_REQUEST_HINT,
 )
 from app.usecases.lang import EN, language_block

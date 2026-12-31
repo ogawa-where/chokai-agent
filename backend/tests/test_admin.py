@@ -10,7 +10,8 @@ from app.core.settings import Settings
 from app.core.startup import get_repos, set_repos
 from app.crud.repos_memory import MemoryRepos
 from app.main import create_app
-from app.usecases import accounts, llm_profile
+from app.usecases.accounts import accounts
+from app.usecases.backends import llm_profile
 from tests.test_admin_unit import FakeSwitcher
 
 
@@ -114,7 +115,7 @@ async def test_model_202_completion_and_saved_meta(setup):
     # ASGI とバックグラウンドタスクを同じループで動かす。
     import httpx
 
-    from app.usecases import conversations, turn_prep
+    from app.usecases.records import conversations, turn_prep
 
     client, repos, settings, state = setup
     user, _ = await accounts.register(repos, "haruka", "ja", datetime.now(UTC), settings.admin_passphrase)

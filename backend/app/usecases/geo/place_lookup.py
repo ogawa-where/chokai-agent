@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.usecases.places import search_places
+from app.usecases.geo.places import search_places
 from app.usecases.planning.core.out_of_area import known_place
 
 

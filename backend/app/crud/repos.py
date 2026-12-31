@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal, Protocol
 
-# プランの案内として会話に入れる発話の meta["kind"]。usecases/plan_action.py はここから import する
+# プランの案内として会話に入れる発話の meta["kind"]。usecases/records/plan_action.py はここから import する
 # （層の向きは usecases → crud）。利用者の質問ではないため、取り下げの対象にしない
 PLAN_NOTE_KIND = "plan_note"
 
@@ -23,7 +23,7 @@ PLAN_NOTE_KIND = "plan_note"
 class DuplicateTurn(Exception):
     """同じ client_turn_id・turn_scope の利用者の発話がすでに保存されている（add_message が出す）。
 
-    usecases/turn_prep.py が TurnAlreadySent（409 turn_already_sent）に変える。
+    usecases/records/turn_prep.py が TurnAlreadySent（409 turn_already_sent）に変える。
     """
 
 

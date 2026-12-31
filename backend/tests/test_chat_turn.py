@@ -513,7 +513,7 @@ async def test_answer_check_failure_marks_done_and_preserves_body(store, monkeyp
         )
     done = only(events, "done")[-1]
     assert done["answer_check_failed"] is True
-    from app.usecases.turn_record import TurnRecord
+    from app.usecases.records.turn_record import TurnRecord
 
     assert TurnRecord().meta(done)["answer_check_failed"] is True
     replacements = only(events, "answer_replace")

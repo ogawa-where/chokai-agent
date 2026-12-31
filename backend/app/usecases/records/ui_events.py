@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from app.crud.repos import Repos, UserRow
-from app.usecases import conversations
+from app.usecases.records import conversations
 
 
 async def record_ui_event(repos: Repos, user: UserRow, conversation_id: int | None, kind: str, data: dict) -> None:
