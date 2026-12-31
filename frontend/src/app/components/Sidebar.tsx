@@ -6,9 +6,7 @@ import {
   type SavedDetail,
   type SavedSummary,
 } from "../lib/savedPlans";
-import { changeSidebarItem } from "../lib/conversations";
-import { showDeleted } from "../lib/toasts";
-import { SidebarItem } from "./SidebarItem";
+import { SidebarConversationRows, SidebarSavedRows } from "./SidebarRows";
 import { useLang } from "../lib/i18n";
 
 // サイドバーは中立の面、現在の相談だけ少し濃い面で示す。
@@ -139,90 +137,27 @@ export function Sidebar({
       {loaded && !failed && saved.length === 0 && (
         <p className="p-3 text-sm text-muted-foreground">{t("side.saved_empty")}</p>
       )}
-      {saved.map((item) => (
-        <SidebarItem
-          key={item.id}
-          title={item.title}
-          busy={busy}
-          saved
-          onAuthError={onAuthError}
-          testId="sidebar-saved-row"
-          onOpen={() => onOpenSaved(item.id)}
-          onRename={async (title) => {
-            await changeSidebarItem(`/plans/saved/${item.id}`, "PATCH", { title });
-            changed();
-          }}
-          onDelete={async () => {
-            // 消す前に、どの snapshot の登録かを控える（消したあとは読めない。分からなければ null）
-            const snapshotId = await getSaved(item.id)
-              .then((d) => d.snapshot_id)
-              .catch(() => null);
-            await changeSidebarItem(`/plans/saved/${item.id}`, "DELETE");
-            onSavedChanged?.(snapshotId);
-            showDeleted(async () => {
-              await changeSidebarItem(`/plans/saved/${item.id}`, "PATCH", { restore: true });
-              onSavedChanged?.(snapshotId);
-              changed();
-            });
-            changed();
-          }}
-        >
-          {item.slots_summary.join(" → ")}
-        </SidebarItem>
-      ))}
-      {[true, false].map((pinned) => (
-        <div key={String(pinned)}>
-          {(!pinned || conversations.some((item) => item.pinned)) && (
-            <h2 className="mt-[18px] px-3 text-[0.875rem] tracking-[0] font-bold font-[family-name:var(--font-sans)]">
-              {t(pinned ? "side.pinned" : "side.past")}
-            </h2>
-          )}
-          {!pinned && loaded && !failed && conversations.length === 0 && (
-            <p className="p-3 text-sm text-muted-foreground">{t("side.past_empty")}</p>
-          )}
-          {conversations
-            .filter((item) => !!item.pinned === pinned)
-            .map((item) => (
-              <SidebarItem
-                key={item.id}
-                testId="sidebar-conv-row"
-                onAuthError={onAuthError}
-                title={item.title}
-                busy={busy}
-                active={item.id === currentId}
-                pinned={item.pinned}
-                onOpen={() => onOpenConversation(item.id)}
-                onRename={async (title) => {
-                  await changeSidebarItem(`/conversations/${item.id}`, "PATCH", { title });
-                  changed();
-                }}
-                onPin={async () => {
-                  await changeSidebarItem(`/conversations/${item.id}`, "PATCH", { pinned: !item.pinned });
-                  changed();
-                }}
-                onDelete={async () => {
-                  await changeSidebarItem(`/conversations/${item.id}`, "DELETE");
-                  showDeleted(async () => {
-                    await changeSidebarItem(`/conversations/${item.id}`, "PATCH", { restore: true });
-                    changed();
-                  });
-                  changed();
-                  if (item.id === currentId) onNew();
-                }}
-              >
-                {relativeDate(item.last_at)}
-                {item.has_plan && (
-                  <>
-                    <span aria-hidden="true" className="ml-1">
-                      ·
-                    </span>
-                    <span className="ml-1 rounded-full border border-border bg-card px-1">{t("side.has_plan")}</span>
-                  </>
-                )}
-              </SidebarItem>
-            ))}
-        </div>
-      ))}
+      <SidebarSavedRows
+        saved={saved}
+        busy={busy}
+        onAuthError={onAuthError}
+        onOpenSaved={onOpenSaved}
+        onSavedChanged={onSavedChanged}
+        getSaved={getSaved}
+        changed={changed}
+      />
+      <SidebarConversationRows
+        conversations={conversations}
+        loaded={loaded}
+        failed={failed}
+        busy={busy}
+        currentId={currentId}
+        onAuthError={onAuthError}
+        onOpenConversation={onOpenConversation}
+        onNew={onNew}
+        relativeDate={relativeDate}
+        changed={changed}
+      />
     </nav>
   );
 }
