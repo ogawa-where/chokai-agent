@@ -3,7 +3,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import type * as LeafletNS from "leaflet";
 import PlanMap from "./LazyPlanMap";
 import { areaStyle, drawAreaLayers, type Boundaries } from "./area/areaMapLayers";
-import { AreaSourcesLine, AreaToggles } from "./area/AreaMapParts";
+import { AreaIslandButton, AreaSourcesLine, AreaToggles } from "./area/AreaMapParts";
 import { BottomSheet } from "./BottomSheet";
 import { API_BASE } from "../lib/api";
 import { useLang } from "../lib/i18n";
@@ -83,9 +83,8 @@ export function AreaMapSheet({
             }}
           />
         </Suspense>
-        <button
-          type="button"
-          className="area-map-island"
+        <AreaIslandButton
+          islandView={islandView}
           onClick={() => {
             const target = islandView ? mainlandRef.current : layersRef.current.get("tobishima");
             if (target && mapRef.current) {
@@ -93,9 +92,7 @@ export function AreaMapSheet({
               setIslandView(!islandView);
             }
           }}
-        >
-          {t(islandView ? "area.whole" : "area.island")}
-        </button>
+        />
       </div>
       {error && <p role="alert">{t("area.error")}</p>}
       {!data && !error && <p role="status">{t("area.loading")}</p>}

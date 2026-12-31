@@ -67,3 +67,13 @@ export function AreaToggles({
     </div>
   );
 }
+
+// 本土と飛島の表示を切り替えるボタン。
+export function AreaIslandButton({ islandView, onClick }: { islandView: boolean; onClick: () => void }): JSX.Element {
+  const { t } = useLang();
+  return (
+    <button type="button" className="area-map-island" onClick={onClick}>
+      {t(islandView ? "area.whole" : "area.island")}
+    </button>
+  );
+}
