@@ -5,8 +5,7 @@
 #    torch は **CPU ホイール**を入れる。pyproject/uv.lock のままだと linux では
 #    cuda-toolkit 一式（数GB）を引くため、uv の `--torch-backend=cpu` で
 #    https://download.pytorch.org/whl/cpu から torch を取る。
-#    （検証: `uv pip compile --torch-backend=cpu backend/pyproject.toml` → torch==2.13.0+cpu、
-#      nvidia-* / cuda-* は 0 パッケージ）
+#    （版は uv.lock のとおり。CUDA 用の行だけ除く。）
 #  - モデル（ruri-v3-310m / bge-m3）はイメージに焼かず、ホストの HF キャッシュを
 #    読み取り専用でマウントして使う（compose.yaml）。
 FROM python:3.12-slim
@@ -30,11 +29,17 @@ RUN pip install --no-cache-dir "uv==${UV_VERSION}"
 
 WORKDIR /app
 
-# 依存だけ先に入れてレイヤをキャッシュする（アプリコードの変更で再インストールしない）
-COPY pyproject.toml ./
+# 依存だけ先に入れてレイヤをキャッシュする（pyproject.toml / uv.lock の変更でだけ再インストールする）。
+# 版は uv.lock のとおりに固定する（CI の検査と同じ版が動く）。lock の torch は CUDA 版なので、
+# CUDA 用の行（nvidia-・cuda-・triton）を除いて CPU 版の torch で入れる。
+# パイプだと export の失敗を見逃すので、いったんファイルに出してから絞る（該当行が無くても失敗しない）。
+COPY pyproject.toml uv.lock ./
 RUN uv venv "$VIRTUAL_ENV" \
- && uv pip install --python "$VIRTUAL_ENV/bin/python" --torch-backend=cpu -r pyproject.toml \
- && rm -rf /root/.cache/uv
+ && uv export --frozen --no-dev --no-hashes --no-emit-project --no-header -o /tmp/requirements-all.txt \
+ && { grep -vE '^(nvidia-|cuda-|triton==)' /tmp/requirements-all.txt > /tmp/requirements.txt || true; } \
+ && uv pip install --python "$VIRTUAL_ENV/bin/python" --torch-backend=cpu --no-deps -r /tmp/requirements.txt \
+ && uv pip check --python "$VIRTUAL_ENV/bin/python" \
+ && rm -rf /root/.cache/uv /tmp/requirements-all.txt /tmp/requirements.txt
 
 COPY app ./app
 # DB の移行（起動時に app.core.startup.init_db が alembic upgrade head を流す）

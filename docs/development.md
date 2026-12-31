@@ -90,6 +90,10 @@ make dev-backend                           # http://localhost:8100（--reload）
 make dev-frontend                          # http://localhost:5173（API は 8100 へ中継）
 ```
 
+### 依存の更新
+
+依存は `backend/pyproject.toml` を直し、`(cd backend && uv lock)` で `uv.lock` を更新してコミットします。本番のイメージは `uv.lock` の版のまま CPU 版 torch で入れる作りなので、反映は `./deploy/update.sh backend`（イメージの作り直し）です。`uv.lock` を変えた回だけ、依存の層が作り直されて時間がかかります。
+
 ### 手動起動（vLLM を含まない backend と frontend）
 
 GPU を使わずに画面と API だけ確かめるときは、postgres だけを compose で起こし、backend と frontend を venv と npm で直接起動します（`make dev-backend`・`make dev-frontend` はこの 2 行を包んだものです）。
