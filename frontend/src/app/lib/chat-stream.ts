@@ -263,7 +263,10 @@ export async function sendChatStream(
   handlers: ChatStreamHandlers = {},
 ): Promise<DonePayload> {
   const response = await postChat(text, conversationId, handlers);
-  const stream = await checkStreamResponse(response);
+  // 401（セッション切れ）は AuthError。画面はログインへ戻す。
+  if (response.status === 401) throw new AuthError();
+  if (!response.ok) throw await chatHttpError(response);
+  const stream = streamBodyOf(response);
 
   // 新しい会話ならサーバが作った id をヘッダで受け取る（SSE のイベントは増やさない）。
   if (conversationId === null) {
@@ -348,18 +351,17 @@ async function postChat(text: string, conversationId: number | null, handlers: C
   }
 }
 
-// 応答が SSE として読めるか確かめ、読める本体を返す。だめなら理由に応じた例外を投げる。
-async function checkStreamResponse(response: Response): Promise<ReadableStream<Uint8Array>> {
-  // 401（セッション切れ）は AuthError。画面はログインへ戻す。
-  if (response.status === 401) throw new AuthError();
-  // SSE を開く前のエラー（413 上限超過・422 バリデーション）は通常の JSON で来る。
-  if (!response.ok) {
-    const text = await response.text();
-    const payload = text ? safeJson(text) : undefined;
-    const serverText = detailMessage(response.status, payload);
-    const code = errorCodeOf(response.status, payload, serverText, response.headers.get(ERROR_CODE_HEADER));
-    throw new ApiError(response.status, payload, chatErrorText(code, serverText), code);
-  }
+// SSE を開く前のエラー（413 上限超過・422 バリデーション）は通常の JSON で来る。その中身から例外を作る。
+async function chatHttpError(response: Response): Promise<ApiError> {
+  const text = await response.text();
+  const payload = text ? safeJson(text) : undefined;
+  const serverText = detailMessage(response.status, payload);
+  const code = errorCodeOf(response.status, payload, serverText, response.headers.get(ERROR_CODE_HEADER));
+  return new ApiError(response.status, payload, chatErrorText(code, serverText), code);
+}
+
+// 応答が SSE として読めるか確かめ、読める本体を返す。
+function streamBodyOf(response: Response): ReadableStream<Uint8Array> {
   const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
   if (!contentType.includes("text/event-stream")) {
     throw new ApiError(response.status, contentType, t("err.stream_failed"));
