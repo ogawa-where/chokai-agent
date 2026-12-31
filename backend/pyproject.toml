@@ -25,7 +25,7 @@ dependencies = [
 ]
 
 # LangGraph / langchain 系は usecases 層だけが使う（R10）。crud・catalog・clients 層は LLM を知らない（R11。
-# tests/test_layering.py が機械的に検証している）
+# tests/architecture/test_layering.py が機械的に検証している）
 
 [dependency-groups]
 dev = [
