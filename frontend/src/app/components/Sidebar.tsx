@@ -6,12 +6,21 @@ import {
   type SavedDetail,
   type SavedSummary,
 } from "../lib/savedPlans";
-import { SidebarConversationRows, SidebarSavedRows } from "./SidebarRows";
-import { useLang } from "../lib/i18n";
+import { SidebarActions, SidebarConversationRows, SidebarSavedRows } from "./SidebarRows";
+import { useLang, type TKey } from "../lib/i18n";
 
 // サイドバーは中立の面、現在の相談だけ少し濃い面で示す。
 // 日付の境界は端末のタイムゾーンによらず日本時間に揃える。
 const jstDay = (value: string | number) => Math.floor((new Date(value).getTime() + 9 * 3600_000) / 86400_000);
+
+// 今日・昨日・それ以前（月/日）のどれで表すか。
+const relativeDateLabel = (value: string, t: (key: TKey) => string) => {
+  const difference = jstDay(Date.now()) - jstDay(value);
+  if (difference === 0) return t("side.today");
+  if (difference === 1) return t("side.yesterday");
+  const date = new Date(jstDay(value) * 86400_000);
+  return `${date.getUTCMonth() + 1}/${date.getUTCDate()}`;
+};
 
 export function Sidebar({
   isAdmin = false,
@@ -82,15 +91,8 @@ export function Sidebar({
     const current = conversations.find((item) => item.id === currentId);
     if (current) onCurrentTitle?.(current.title);
   }, [conversations, currentId, onCurrentTitle]);
-  const relativeDate = (value: string) => {
-    const difference = jstDay(Date.now()) - jstDay(value);
-    if (difference === 0) return t("side.today");
-    if (difference === 1) return t("side.yesterday");
-    const date = new Date(jstDay(value) * 86400_000);
-    return `${date.getUTCMonth() + 1}/${date.getUTCDate()}`;
-  };
+  const relativeDate = (value: string) => relativeDateLabel(value, t);
   const changed = () => setRevision((value) => value + 1);
-  const rowClass = "w-full min-w-0 rounded-lg px-3 py-3 text-left text-base disabled:opacity-50 hover:bg-surface-soft";
   return (
     <nav
       aria-label={t("side.menu")}
@@ -98,39 +100,7 @@ export function Sidebar({
       className="h-full w-[240px] max-w-full shrink-0 overflow-y-auto overflow-x-hidden bg-[var(--surface-soft)] p-3 text-foreground"
     >
       <p className="mb-5 text-sm font-bold font-sans">{t("app.name_short")}</p>
-      <button
-        type="button"
-        data-testid="sidebar-new"
-        disabled={busy}
-        onClick={onNew}
-        className={`${rowClass} sidebar-new`}
-      >
-        {t("side.new")}
-      </button>
-      {isAdmin && (
-        <a
-          href="/admin"
-          className={`${rowClass} block min-h-11`}
-          onClick={(e) => {
-            if (onAdmin) {
-              e.preventDefault();
-              onAdmin();
-            }
-          }}
-        >
-          {t("admin.title")}
-        </a>
-      )}
-      {failed && (
-        <div>
-          <p role="alert" className="p-3 text-sm">
-            {t("side.load_failed")}
-          </p>
-          <button type="button" onClick={changed} className={`${rowClass} min-h-11`}>
-            {t("side.retry")}
-          </button>
-        </div>
-      )}
+      <SidebarActions busy={busy} isAdmin={isAdmin} failed={failed} onNew={onNew} onAdmin={onAdmin} onRetry={changed} />
       <h2 className="mt-[18px] px-3 text-[0.875rem] tracking-[0] font-bold font-[family-name:var(--font-sans)]">
         {t("side.saved")}
       </h2>

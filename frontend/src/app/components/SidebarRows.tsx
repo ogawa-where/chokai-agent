@@ -142,3 +142,61 @@ export function SidebarConversationRows({
     </>
   );
 }
+
+const rowClass = "w-full min-w-0 rounded-lg px-3 py-3 text-left text-base disabled:opacity-50 hover:bg-surface-soft";
+
+// サイドバーの上の「新しい相談」「管理」と、読み込み失敗の知らせ。
+export function SidebarActions({
+  busy,
+  isAdmin,
+  failed,
+  onNew,
+  onAdmin,
+  onRetry,
+}: {
+  busy: boolean;
+  isAdmin: boolean;
+  failed: boolean;
+  onNew: () => void;
+  onAdmin?: () => void;
+  onRetry: () => void;
+}): JSX.Element {
+  const { t } = useLang();
+  return (
+    <>
+      <button
+        type="button"
+        data-testid="sidebar-new"
+        disabled={busy}
+        onClick={onNew}
+        className={`${rowClass} sidebar-new`}
+      >
+        {t("side.new")}
+      </button>
+      {isAdmin && (
+        <a
+          href="/admin"
+          className={`${rowClass} block min-h-11`}
+          onClick={(e) => {
+            if (onAdmin) {
+              e.preventDefault();
+              onAdmin();
+            }
+          }}
+        >
+          {t("admin.title")}
+        </a>
+      )}
+      {failed && (
+        <div>
+          <p role="alert" className="p-3 text-sm">
+            {t("side.load_failed")}
+          </p>
+          <button type="button" onClick={onRetry} className={`${rowClass} min-h-11`}>
+            {t("side.retry")}
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
