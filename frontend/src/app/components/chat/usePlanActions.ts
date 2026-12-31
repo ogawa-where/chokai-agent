@@ -86,6 +86,22 @@ function insertBubbleReplies(
   );
 }
 
+// 回答の吹き出しなしで出発・到着だけを変えた操作か（静かに反映する）。
+function isQuietRouteChange(action: PlanAction, answer: string | undefined): boolean {
+  return (
+    answer === undefined &&
+    action.kind === "set_condition" &&
+    ["origin", "destination", "destination_same"].includes(action.key)
+  );
+}
+
+// 返事の文（案の変更で文が無いときは空文字、何も出さないなら undefined）。
+function replyOf(payload: PlanPayload): string | undefined {
+  return (
+    payload.reply_message ?? (payload.status === "ok" && payload.proposal_no && payload.change_note ? "" : undefined)
+  );
+}
+
 export function usePlanActions({ session, planner, reveal, anchor, composer, io, busy }: Options) {
   const { t } = useLang();
   const { mountedRef, setMessages } = session;
@@ -108,10 +124,7 @@ export function usePlanActions({ session, planner, reveal, anchor, composer, io,
         if (!mountedRef.current) return;
         answer = t("origin.answer");
       }
-      const quiet =
-        answer === undefined &&
-        action.kind === "set_condition" &&
-        ["origin", "destination", "destination_same"].includes(action.key);
+      const quiet = isQuietRouteChange(action, answer);
       const bubble: ChatMessage | undefined =
         answer === undefined ? undefined : { role: "user", text: answer, hasPlan: true };
       if (bubble) {
@@ -127,9 +140,7 @@ export function usePlanActions({ session, planner, reveal, anchor, composer, io,
         .apply(action, answer, (payload) => {
           if (!mountedRef.current || (quiet && !payload.request_message)) return;
           const text = replyTextOf(payload);
-          const reply =
-            payload.reply_message ??
-            (payload.status === "ok" && payload.proposal_no && payload.change_note ? "" : undefined);
+          const reply = replyOf(payload);
           const revealId = createClientTurnId();
           // /chat のストリーミングと保存された会話は、この /plan の間合いに入れない。
           if ((answer !== undefined || payload.request_message || payload.trace?.length) && text)
