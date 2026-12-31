@@ -11,6 +11,7 @@ import inspect
 import json
 import logging
 import time
+from datetime import datetime
 
 from langchain_core.tools import StructuredTool, tool
 from pydantic import BaseModel, Field, ValidationError
@@ -34,8 +35,6 @@ def engine():
 
 async def shown_plan_block(turn, settings):
     """表示済み payload を渡し、再計画せずに構造化する。"""
-    from datetime import datetime
-
     from app.catalog.activity_store import get_planning_data
 
     now = (turn.now or datetime.now(JST)).astimezone(JST)

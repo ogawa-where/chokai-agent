@@ -9,6 +9,7 @@ import hashlib
 import logging
 import re
 from dataclasses import dataclass
+from pathlib import Path
 
 from app.catalog.knowledge_store import corpus_files, parse_sections
 from app.core.settings import Settings
@@ -192,8 +193,6 @@ class CorpusSection:
 
 
 def _corpus_sections_cached(key: tuple[tuple[str, float], ...]) -> tuple[CorpusSection, ...]:
-    from pathlib import Path
-
     out: list[CorpusSection] = []
     for path, _mtime in key:
         p = Path(path)
