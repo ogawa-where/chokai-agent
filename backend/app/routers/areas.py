@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Request, Response
 
-from app.usecases.area_boundaries import boundaries
+from app.usecases.geo.area_boundaries import boundaries
 
 router = APIRouter(tags=["areas"])
 

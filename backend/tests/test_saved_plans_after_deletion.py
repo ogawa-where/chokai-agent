@@ -6,7 +6,8 @@ import httpx
 import pytest
 
 from app.crud.repos_memory import MemoryRepos
-from app.usecases import conversations, route_legs, saved_plans
+from app.usecases.geo import route_legs
+from app.usecases.records import conversations, saved_plans
 from tests.test_routes import OK, _settings, _three_stops
 
 NOW = datetime(2026, 11, 3, tzinfo=UTC)

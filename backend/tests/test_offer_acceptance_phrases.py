@@ -245,7 +245,7 @@ def test_s10_no_car_first_reply_says_taxi_once(lang):
     "lang,forecast,word", [("ja", "くもり", "くもり"), ("ja", "晴れ", "晴れ"), ("en", "くもり", "cloudy")]
 )
 def test_s11_summary_uses_forecast_word(lang, forecast, word):
-    from app.usecases.thought import _weather
+    from app.usecases.answers.thought import _weather
 
     p = turn(lang=lang).plan_payload.model_copy(deep=True)
     p.mode = "fair" if p.mode == "rain" else p.mode

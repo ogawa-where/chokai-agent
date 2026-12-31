@@ -21,11 +21,12 @@ from app.core.settings import Settings, get_settings
 from app.crud.repos import PLAN_NOTE_KIND, Repos, SnapshotRow, UserRow
 from app.schemas.coordinates import LatLon
 from app.schemas.plan import ConditionItem, Highlight, PlanAction, PlanPayload, PlanState, PlanTraceRow
-from app.usecases.chat_limit import ChatBusy, get_chat_limiter, user_state_lock
-from app.usecases.conversations import get_own_conversation
-from app.usecases.highlights import compute_highlights
+from app.usecases.answers.highlights import compute_highlights
+from app.usecases.answers.thought import plan_thought
+from app.usecases.backends.chat_limit import ChatBusy, get_chat_limiter, user_state_lock
+from app.usecases.backends.llm_profile import message_meta
+from app.usecases.dialogue.question_writer import write_question
 from app.usecases.i18n import t
-from app.usecases.llm_profile import message_meta
 from app.usecases.planning.apply.preferences import ActionError
 from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.origin import device_origin, remember_origin
@@ -49,8 +50,8 @@ from app.usecases.planning.write.condition_text import SHEET_KEYS, condition_rep
 from app.usecases.planning.write.experience import more_payload
 from app.usecases.planning.write.intake_cards import first_premise
 from app.usecases.planning.write.render_assumptions import TIME_NOW_CHIP
-from app.usecases.question_writer import write_question
-from app.usecases.snapshot_store import (
+from app.usecases.records.conversations import get_own_conversation
+from app.usecases.records.snapshot_store import (
     UNDO_TRIGGER,
     current_plan_index,
     current_state,
@@ -58,9 +59,8 @@ from app.usecases.snapshot_store import (
     previous_state,
     save_snapshot,
 )
-from app.usecases.state_merge import merge_state
-from app.usecases.thought import plan_thought
-from app.usecases.turn_prep import (
+from app.usecases.records.state_merge import merge_state
+from app.usecases.records.turn_prep import (
     TurnPrep,
     last_thought,
     persist_pending_question,
@@ -68,8 +68,8 @@ from app.usecases.turn_prep import (
     record_plan,
     thought_meta,
 )
-from app.usecases.user_preferences import get_preferences, preferences_of
-from app.usecases.visit_date import in_range, reset_unusable, today_jst
+from app.usecases.records.user_preferences import get_preferences, preferences_of
+from app.usecases.records.visit_date import in_range, reset_unusable, today_jst
 
 logger = logging.getLogger(__name__)
 

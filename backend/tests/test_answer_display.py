@@ -7,10 +7,12 @@ from langchain_core.messages import AIMessageChunk
 from app.core.settings import Settings
 from app.crud.repos_memory import MemoryRepos
 from app.routers import chat as chat_router
-from app.usecases import accounts, chat_turn, conversations, turn_prep
-from app.usecases.answer_display import clean_english_answer
+from app.usecases import chat_turn
+from app.usecases.accounts import accounts
+from app.usecases.answers.answer_display import clean_english_answer
 from app.usecases.chat_turn import answer_repair
 from app.usecases.planning.write.answer_text import plan_answer_text
+from app.usecases.records import conversations, turn_prep
 
 
 @pytest.mark.parametrize(
@@ -93,7 +95,7 @@ def test_plan_narration_cleaned_without_changing_japanese(monkeypatch):
 
 
 def test_gloss_inside_a_japanese_name_is_kept():
-    from app.usecases.answer_display import clean_english_answer
+    from app.usecases.answers.answer_display import clean_english_answer
 
     text = "Excluded: 象潟口（鉾立）から鳥海山・新山 日帰り登山 because rain is forecast, and Maruike Shrine (丸池神社) stays open."
     assert clean_english_answer(text) == (
@@ -102,7 +104,7 @@ def test_gloss_inside_a_japanese_name_is_kept():
 
 
 def test_leading_japanese_gloss_inside_mixed_parentheses_is_dropped():
-    from app.usecases.answer_display import clean_english_answer
+    from app.usecases.answers.answer_display import clean_english_answer
 
     assert (
         clean_english_answer(
@@ -119,7 +121,7 @@ def test_leading_japanese_gloss_inside_mixed_parentheses_is_dropped():
 
 
 from app.usecases.answer_check import hedge_english
-from app.usecases.answer_display import clean_user_wording
+from app.usecases.answers.answer_display import clean_user_wording
 
 
 @pytest.mark.parametrize(
@@ -157,7 +159,7 @@ def test_uncertain_drinkability_does_not_become_double_negative(prefix):
     ],
 )
 def test_preserve_body_when_only_sources_or_cautions_remain(body, source, caution):
-    from app.usecases.answer_display import has_answer_body, preserve_answer_body
+    from app.usecases.answers.answer_display import has_answer_body, preserve_answer_body
 
     original = body + "\n" + source
     for remaining in ("", source, caution + "\n" + source):

@@ -21,8 +21,8 @@ async def _world(monkeypatch, actions, lang="ja", seed=None, empty=None):
     """12/26 の遊佐のプランを最初の案として保存してから、操作を順に /plan で適用する（LLM なし）"""
     from app.core.settings import Settings
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases import plan_action
-    from app.usecases.snapshot_store import save_snapshot
+    from app.usecases.records import plan_action
+    from app.usecases.records.snapshot_store import save_snapshot
 
     shown0, weather = base_plan(lang)
     if seed is not None:
@@ -140,8 +140,8 @@ async def _old_cross_area_world(monkeypatch):
     """夏の遊佐で「丸池様を入れて」（地域をまたぐ追加）のあとの行程を、cross_area の印が無い古い形で保存した会話。"""
     from app.core.settings import Settings
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases import plan_action
-    from app.usecases.snapshot_store import save_snapshot
+    from app.usecases.records import plan_action
+    from app.usecases.records.snapshot_store import save_snapshot
 
     weather = unknown()
     data = get_planning_data()
@@ -351,7 +351,7 @@ def test_follow_on_does_not_leave_a_capital_after_next(question, expected):
 async def test_lunch_options_say_when_the_plan_has_no_lunch_slot(lang, text):
     from shown_plan_support import chat_plan, turn_of
 
-    from app.usecases.catalog_answers import lunch_answer
+    from app.usecases.answers.catalog_answers import lunch_answer
 
     shown, weather = base_plan(lang)
     with_lunch = lunch_answer(turn_of(shown, weather, text, lang), get_planning_data())
@@ -386,7 +386,7 @@ async def test_a_winter_closed_trailhead_as_the_origin_on_the_sheet_keeps_the_sh
 def test_show_me_the_plan_is_answered_from_the_shown_plan(text):
     from shown_plan_support import turn_of
 
-    from app.usecases.consultation_answers import shown_plan_answer
+    from app.usecases.answers.consultation_answers import shown_plan_answer
 
     shown, weather = base_plan()
     reply, confirmation = shown_plan_answer(turn_of(shown, weather, text), get_planning_data())
@@ -400,7 +400,7 @@ def test_show_me_the_plan_is_answered_from_the_shown_plan(text):
 def test_other_requests_about_the_plan_are_not_taken_as_show_me_the_plan(text):
     from shown_plan_support import turn_of
 
-    from app.usecases.consultation_answers import shown_plan_answer
+    from app.usecases.answers.consultation_answers import shown_plan_answer
 
     shown, weather = base_plan()
     assert shown_plan_answer(turn_of(shown, weather, text), get_planning_data())[0] is None

@@ -7,7 +7,7 @@ import asyncio
 import pytest
 
 from app.schemas.plan import PlanAction
-from app.usecases import plan_action
+from app.usecases.records import plan_action
 from tests.test_saved_plans import (
     EASIER,
     UNDO,

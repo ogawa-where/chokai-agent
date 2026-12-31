@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 from app.schemas.plan import Dismissed, Interest, PlanState
-from app.usecases.state_merge import PREFERENCE_KEYS, merge_state, split_state
+from app.usecases.records.state_merge import PREFERENCE_KEYS, merge_state, split_state
 
 
 def _state() -> PlanState:

@@ -9,12 +9,14 @@ import pytest
 from app.catalog.activity_store import get_planning_data
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import PlanPayload
-from app.usecases import accounts, conversations, plan_edit_tool, turn_prep, user_preferences
+from app.usecases import plan_edit_tool
+from app.usecases.accounts import accounts
 from app.usecases.chat_turn import stream_chat_turn
 from app.usecases.planning.core.dates import md_label
 from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
 from app.usecases.planning.run.engine import attach_dismissed, plan
 from app.usecases.planning.run.run_plan_day import run_plan_day
+from app.usecases.records import conversations, turn_prep, user_preferences
 from tests.chat_fakes import ANSWER, SEARCH_STEP, ScriptedChatModel, only, store
 from tests.planning_fakes import NOW, fair, state
 from tests.test_chat_plan import MSG, PLAN_STEP

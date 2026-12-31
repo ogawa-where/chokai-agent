@@ -91,7 +91,7 @@ def test_e02_recheck_finds_the_guide_fee_in_place_sections(data, groups):
     settings = Settings()
     sites = subject_sites(E02_Q, data)
     assert [s.id for s in sites] == ["SITE-0009"]
-    from app.usecases.facility_questions import site_terms
+    from app.usecases.answers.facility_questions import site_terms
 
     places = sorted({t for s in sites for t in site_terms(s.name, groups)})
     terms, _ = recheck_topic_terms(E02_Q, E02_ABSENCE, places)

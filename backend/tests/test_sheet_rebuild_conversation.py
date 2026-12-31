@@ -14,7 +14,7 @@ from app.core.startup import set_repos
 from app.crud.repos_memory import MemoryRepos
 from app.main import create_app
 from app.usecases.i18n import t
-from app.usecases.state_merge import split_state
+from app.usecases.records.state_merge import split_state
 from tests.planning_fakes import NOW, fair, state
 
 DAY = date(2026, 10, 18)
@@ -32,7 +32,7 @@ def api(monkeypatch):
     async def weather(settings=None):
         return fair(DAY)
 
-    import app.usecases.conversation_titles as titles
+    import app.usecases.records.conversation_titles as titles
 
     async def no_title(*args, **kwargs):
         pass
@@ -181,12 +181,12 @@ def test_intake_then_rebuild(api, monkeypatch):
 )
 def test_skip_reading_and_tap(api, text, lang):
     from app.schemas.plan import PlanAction, PlanPayload, Question, QuestionOption
-    from app.usecases import conversations, plan_action, snapshot_store
-    from app.usecases.plan_day_routing import pending_answer
+    from app.usecases.dialogue.plan_day_routing import pending_answer
     from app.usecases.planning.core.turn_args import PlanTurn
     from app.usecases.planning.run.pending_answers import pending_intake_action
     from app.usecases.planning.run.run_plan_day import answer_pending_intake
     from app.usecases.planning.write.intake_cards import skip_requested
+    from app.usecases.records import conversations, plan_action, snapshot_store
 
     client, repos, cid = api
     initial(api, lang)
@@ -228,7 +228,7 @@ def test_skip_reading_and_tap(api, text, lang):
 @pytest.mark.parametrize("status", ["need_question", "need_date", "need_time", "no_plan"])
 def test_rebuild_non_ok(api, monkeypatch, status):
     from app.schemas.plan import PlanPayload, Question
-    from app.usecases import conversations, plan_action, snapshot_store
+    from app.usecases.records import conversations, plan_action, snapshot_store
 
     client, repos, cid = api
     before = PlanPayload.model_validate(initial(api)["plan"])

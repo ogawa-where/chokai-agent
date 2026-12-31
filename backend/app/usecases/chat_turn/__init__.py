@@ -1,8 +1,8 @@
 """LangGraph によるエージェントループと SSE イベントへの変換。
 
 外から使うのは `stream_chat_turn`（1ターンを流す入口）、LLM を組み立てる `build_llm`、エラー文 `ERROR_GENERIC`。
-プラン編集の依頼かの判定 `edit_requested` は usecases/edit_requested.py、問いを言う短い LLM `build_writer_llm` は
-usecases/llm_pool.py にある（どちらも intent_router・question_writer と共有するため、このパッケージの外に置く）。
+プラン編集の依頼かの判定 `edit_requested` は usecases/dialogue/edit_requested.py、問いを言う短い LLM `build_writer_llm` は
+usecases/backends/llm_pool.py にある（どちらも intent_router・question_writer と共有するため、このパッケージの外に置く）。
 
 モジュールは平らに並ぶ。ターンの時間順（文脈 → コードだけの経路 → グラフ → 整形）に 5 グループで並べる:
 

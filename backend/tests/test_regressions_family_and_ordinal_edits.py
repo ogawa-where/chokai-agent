@@ -103,7 +103,7 @@ async def test_family_stream_does_not_assume_adults():
 
 
 def test_named_season_answer_is_data_driven():
-    from app.usecases.catalog_answers import access_answer
+    from app.usecases.answers.catalog_answers import access_answer
 
     data = get_planning_data()
     from app.usecases.planning.core.gates import season_check

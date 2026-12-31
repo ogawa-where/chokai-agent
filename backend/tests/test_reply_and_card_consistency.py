@@ -63,7 +63,7 @@ async def test_an_acknowledgement_that_carries_a_request_is_not_an_acknowledgeme
     from plan_edit_support import shown_plan
     from test_plan_edit_misreads_and_lunch_place import plan_of, route
 
-    from app.usecases.small_talk_reply import small_talk_kind
+    from app.usecases.dialogue.small_talk_reply import small_talk_kind
 
     assert small_talk_kind(text, lang) is None
     shown, weather = shown_plan(lang)
@@ -100,7 +100,7 @@ def test_a_one_day_summer_event_is_not_a_card_for_a_winter_question():
     from datetime import date
 
     from app.catalog.activity_store import get_planning_data
-    from app.usecases.answer_cards import activity_cards
+    from app.usecases.answers.answer_cards import activity_cards
 
     data = get_planning_data()
     text = "鳥海山7合目横断トレッキング"
@@ -114,7 +114,7 @@ def test_the_season_list_tells_the_model_which_experiences_are_outdoors():
     from datetime import date
 
     from app.catalog.activity_store import get_planning_data
-    from app.usecases.answer_cards import season_hint
+    from app.usecases.answers.answer_cards import season_hint
 
     data = get_planning_data()
     for lang in ("ja", "en"):
@@ -192,7 +192,7 @@ def test_an_english_wish_cut_at_the_evidence_limit_is_not_quoted_in_the_reason()
 def test_a_question_about_the_plan_itself_gets_no_knowledge_card(question, lang, cards):
     from plan_edit_support import shown_plan, turn_for
 
-    from app.usecases.answer_cards import turn_cards
+    from app.usecases.answers.answer_cards import turn_cards
 
     shown, weather = shown_plan(lang)
     turn = turn_for(shown, weather, question, lang)
@@ -222,6 +222,6 @@ def test_a_question_about_the_plan_itself_gets_no_knowledge_card(question, lang,
     ],
 )
 def test_a_proposal_heading_is_not_cut_in_the_middle_of_a_word_or_phrase(note, heading):
-    from app.usecases.snapshot_store import proposal_heading
+    from app.usecases.records.snapshot_store import proposal_heading
 
     assert proposal_heading(note) == heading

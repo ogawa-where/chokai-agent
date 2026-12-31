@@ -18,10 +18,11 @@ from app.crud.repos_memory import MemoryRepos
 from app.main import create_app
 from app.routers import chat as chat_router
 from app.schemas.plan import PlanPayload, PlanState
-from app.usecases import accounts, conversations, plan_action, turn_prep, user_preferences
+from app.usecases.accounts import accounts
 from app.usecases.planning.apply.restore import attach_dismissed
 from app.usecases.planning.run.engine import plan
-from app.usecases.state_merge import split_state
+from app.usecases.records import conversations, plan_action, turn_prep, user_preferences
+from app.usecases.records.state_merge import split_state
 from tests.planning_fakes import NOW, fair, state
 
 DAY = date(2026, 10, 18)
@@ -1172,7 +1173,7 @@ async def test_concurrent_duplicate_leaves_nothing_behind(repos, monkeypatch, ex
     first_conv = await repos.create_conversation(user.id, "Trip")
     if existing:  # 確認の問いが立つ会話（直前のプランが日付を聞いたまま）
         from app.schemas.plan import PlanPayload, PlanState
-        from app.usecases import snapshot_store
+        from app.usecases.records import snapshot_store
 
         await snapshot_store.save_snapshot(
             repos,
@@ -1385,7 +1386,7 @@ async def test_early_cancel_consumed_by_prepare_turn_records_turn_cancelled(repo
 
 @pytest.mark.asyncio
 async def test_turn_cancelled_event_does_not_break_the_export(repos):
-    from app.usecases.experiment_export import event_rows, load_participants, participant_row
+    from app.usecases.records.experiment_export import event_rows, load_participants, participant_row
 
     user = await _user(repos)
     conv = await repos.create_conversation(user.id, "Trip")
@@ -1486,7 +1487,7 @@ async def test_precreated_conversation_title_uses_first_chat(repos, scripted, la
         text = "最初の相談として鳥海山周辺の観光について詳しく教えてください。"
         response = await client.post("/chat", json={"conversation_id": conv["id"], "message": text})
         assert response.status_code == 200
-        from app.usecases.conversation_titles import fallback_title
+        from app.usecases.records.conversation_titles import fallback_title
 
         assert (await client.get("/conversations")).json()[0]["title"] == fallback_title(text, None, lang)
         response = await client.post("/chat", json={"conversation_id": conv["id"], "message": "次の相談"})
@@ -1537,7 +1538,7 @@ def test_non_plan_history_unchanged(role, meta):
 
 
 def test_edit_events_persist_without_internal_log_leaking(client, repos, scripted):
-    from app.usecases.question_writer import plan_event_data
+    from app.usecases.dialogue.question_writer import plan_event_data
 
     _, script = scripted
     _register(client)
@@ -1712,7 +1713,7 @@ def test_undo_survives_an_unusable_visit_date_in_history(client, repos, scripted
 
 
 def test_conversation_detail_reports_whether_the_user_is_generating(client, repos):
-    from app.usecases.chat_limit import get_chat_limiter
+    from app.usecases.backends.chat_limit import get_chat_limiter
 
     _register(client)
     user_id = next(iter(repos._users))

@@ -16,7 +16,7 @@ from app.core.startup import get_repos
 from app.routers._deps import CurrentUser, SavedPlanId, utcnow
 from app.routers._errors import errors
 from app.schemas.saved_plans import SavedArea, SavedPlanDetail, SavedPlanItem, SavedPlanPatch, SaveRequest, SaveResponse
-from app.usecases import saved_plans
+from app.usecases.records import saved_plans
 
 router = APIRouter(prefix="/plans/saved", tags=["saved_plans"], responses=errors(401, 503))
 # 古い画面が呼ぶ別名。ドキュメントには出さない

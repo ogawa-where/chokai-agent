@@ -2,8 +2,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.usecases.answer_display import clean_english_answer
-from app.usecases.highlights import compute_highlights
+from app.usecases.answers.answer_display import clean_english_answer
+from app.usecases.answers.highlights import compute_highlights
 
 
 def highlights(text, question, sources=(), **kwargs):
@@ -405,7 +405,7 @@ def test_uncertain_sentence_never_provides_fact_tokens(sentence):
 
 
 def test_plan_reply_marks_the_change_sentence_not_the_acknowledgement():
-    from app.usecases.highlights import compute_highlights
+    from app.usecases.answers.highlights import compute_highlights
 
     text = "Got it — you prefer a quieter day. I slowed the pace by trimming stops. Removed Falls Walk (Mototaki). Back at 14:25."
     for payload in ({"status": "ok", "change_note": text}, None):

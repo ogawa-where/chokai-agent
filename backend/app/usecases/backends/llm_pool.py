@@ -15,7 +15,7 @@ from langchain_openai import ChatOpenAI
 from openai import APIConnectionError, APIStatusError, AsyncOpenAI
 
 from app.core.settings import Settings, get_settings
-from app.usecases.llm_profile import active_profile
+from app.usecases.backends.llm_profile import active_profile
 
 logger = logging.getLogger(__name__)
 # 「vLLM 疎通失敗」のログは app.routers.health の logger 名で出す（運用側のログ絞り込みを変えない）

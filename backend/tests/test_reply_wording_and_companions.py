@@ -120,9 +120,9 @@ def test_a_companion_statement_is_told_from_a_preference(text, expected):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("text", ["祖母（80歳）も一緒です", "子どもが小学2年生です"])
 async def test_the_llm_intent_label_does_not_turn_a_companion_into_a_preference(monkeypatch, text):
-    from app.usecases import intent_router
     from app.usecases.chat_turn.context import TurnContext
     from app.usecases.chat_turn.intent_stage import judge_intent
+    from app.usecases.dialogue import intent_router
 
     async def fake(*args, **kwargs):
         return intent_router.Intent(intent="feedback", preference="less_walking", confidence=0.95)
@@ -180,7 +180,7 @@ async def test_a_plan_made_empty_by_a_pet_can_be_undone_with_words():
 @pytest.mark.asyncio
 async def test_a_snapshot_of_a_no_plan_result_can_be_undone_when_a_plan_came_before():
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases.snapshot_store import save_snapshot
+    from app.usecases.records.snapshot_store import save_snapshot
 
     shown, _ = await _settled()
     repos = MemoryRepos()
@@ -367,7 +367,7 @@ def test_a_request_that_was_not_applied_is_named_in_the_reply():
 
 @pytest.mark.parametrize("text", ["昼食を軽くして", "お昼を軽くしたい".replace("したい", "して")])
 def test_make_lunch_lighter_is_a_light_meal_request(text):
-    from app.usecases.question_intent import topic
+    from app.usecases.dialogue.question_intent import topic
 
     assert topic(text, "light_meal")
 
@@ -377,7 +377,7 @@ def test_make_lunch_lighter_is_a_light_meal_request(text):
 
 def test_a_bulleted_copy_of_the_buttons_is_removed_from_the_text():
     from app.schemas.plan import PlanAction, Question, QuestionOption
-    from app.usecases.reply_guards import drop_option_bullets
+    from app.usecases.dialogue.reply_guards import drop_option_bullets
 
     shown, _ = base_plan()
     labels = ["一日（9時〜日の入り）", "午前だけ（9時〜13時）", "午後だけ（13時〜日の入り）"]
@@ -489,7 +489,7 @@ def test_a_refused_departure_place_does_not_keep_the_question_and_edit_reply_of_
     [("ja", "プランを見せて"), ("ja", "今のプランを見せて"), ("en", "Show me the plan"), ("en", "show me my plan")],
 )
 def test_show_me_the_plan_before_there_is_a_plan_says_there_is_none(lang, text):
-    from app.usecases.consultation_answers import shown_plan_answer
+    from app.usecases.answers.consultation_answers import shown_plan_answer
 
     turn = PlanTurn(user_text=text, now=NOW, weather=fair(NOW.date()), lang=lang)
     reply, confirmation = shown_plan_answer(turn, get_planning_data())
@@ -534,7 +534,7 @@ async def test_show_me_the_plan_during_the_questions_says_so_and_keeps_asking():
 
 
 def test_show_me_the_plan_gets_no_experience_card_for_a_place_named_in_the_summary():
-    from app.usecases import answer_cards
+    from app.usecases.answers import answer_cards
 
     shown, weather = base_plan()
     shown = shown.model_copy(
@@ -650,7 +650,7 @@ async def test_undoing_a_no_plan_result_names_that_change_and_goes_back_one_step
     from test_sheet_actions_and_english_seams import _world
 
     from app.schemas.plan import PlanAction
-    from app.usecases import plan_action, turn_prep
+    from app.usecases.records import plan_action, turn_prep
 
     repos, user, conv, settings, out = await _world(
         monkeypatch, [PlanAction(kind="set_condition", key="has_75plus", value=True)]

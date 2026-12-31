@@ -29,9 +29,9 @@ from app.clients import osrm_client
 from app.crud.repos import Repos, UserRow
 from app.schemas.plan import PlanPayload
 from app.schemas.route import LatLon, RouteLeg, RouteOriginItem, RoutePayload
-from app.usecases.conversations import ConversationNotFound, SnapshotNotFound, get_own_snapshot
 from app.usecases.i18n import t
 from app.usecases.planning.core.origin import return_point
+from app.usecases.records.conversations import ConversationNotFound, SnapshotNotFound, get_own_snapshot
 
 logger = logging.getLogger(__name__)
 

@@ -51,7 +51,7 @@ def test_blueline_children_intake(lang):
     p = step(p.question.options[1].action)
     assert p.question.key == "party_size"
     # 人数を委ねられても先頭の「1人」を選ばず、未確定のまま進む。
-    from app.usecases.plan_day_routing import omakase_action
+    from app.usecases.dialogue.plan_day_routing import omakase_action
 
     skip = omakase_action(p)
     assert skip.kind == "skip_question" and skip.key == "party_size"

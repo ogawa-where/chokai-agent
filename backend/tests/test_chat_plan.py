@@ -1004,8 +1004,9 @@ async def _english_script(*, without_llm_args: bool):
     from datetime import datetime
 
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases import accounts, conversations, turn_prep
+    from app.usecases.accounts import accounts
     from app.usecases.planning.core.dates import JST
+    from app.usecases.records import conversations, turn_prep
 
     now = datetime(2026, 10, 18, 10, 0, tzinfo=JST)
     tomorrow = date(2026, 10, 19)

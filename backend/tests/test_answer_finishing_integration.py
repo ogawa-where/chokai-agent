@@ -18,11 +18,11 @@ from app.usecases.answer_check import (
     repair_deterministic,
     split_sentences,
 )
-from app.usecases.caveats import render_caveats, required_caveats
+from app.usecases.answer_check.contact_check import fix_contacts
+from app.usecases.answers.caveats import render_caveats, required_caveats
+from app.usecases.answers.facility_questions import PlacelessHint, asks_back
 from app.usecases.chat_turn.answer_repair import repair_turn_answer
 from app.usecases.chat_turn.sse_events import EMPTY_ANSWER, EMPTY_ANSWER_EN, NO_GROUNDED_ANSWER_EN
-from app.usecases.contact_check import fix_contacts
-from app.usecases.facility_questions import PlacelessHint, asks_back
 from app.usecases.lang import EN, JA, answer_language, language_block, text_language
 from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.turn_args import PlanTurn

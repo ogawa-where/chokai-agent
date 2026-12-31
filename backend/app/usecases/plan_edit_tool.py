@@ -65,7 +65,7 @@ def supported_ops(parsed, read_ops, turn):
     （「I don't need a guide」）で、LLM が外す・入れ替える・絞る操作を作っても実行しない（関係ない体験を外さない）。"""
     if read_ops:
         return parsed
-    from app.usecases.edit_requested import edit_requested
+    from app.usecases.dialogue.edit_requested import edit_requested
 
     if edit_requested(turn):
         return parsed

@@ -10,7 +10,7 @@ from app.core.startup import get_repos
 from app.routers._deps import CurrentUser
 from app.routers._errors import VOICE_PROBLEMS, ApiError, errors
 from app.schemas.stt import SttResponse
-from app.usecases import voice
+from app.usecases.backends import voice
 from app.usecases.i18n import t
 
 router = APIRouter(tags=["stt"], responses=errors(401, 503))

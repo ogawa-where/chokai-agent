@@ -717,7 +717,7 @@ def _subject_sites(question: str, data) -> tuple[list, bool]:
     if not ids:
         # ナレッジでほぼ1か所の話にしか出ない語（「管理棟」）。推した場所なので、その場所の規則（入山14時・航路）は足さない
         try:
-            from app.usecases.facility_questions import associated_place
+            from app.usecases.answers.facility_questions import associated_place
 
             name = associated_place(question, data)
         except Exception:  # ナレッジが読めなければ見ない

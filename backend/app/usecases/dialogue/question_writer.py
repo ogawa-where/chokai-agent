@@ -12,9 +12,9 @@ from typing import Literal
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from app.schemas.plan import PlanPayload, QuestionCandidate
-from app.usecases import llm_pool
-from app.usecases.chat_limit import llm_slot
-from app.usecases.first_question_only import keep_first_question
+from app.usecases.backends import llm_pool
+from app.usecases.backends.chat_limit import llm_slot
+from app.usecases.dialogue.first_question_only import keep_first_question
 from app.usecases.i18n import t
 
 _JA = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]")

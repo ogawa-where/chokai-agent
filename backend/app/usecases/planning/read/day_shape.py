@@ -7,7 +7,7 @@ import unicodedata
 
 from app.catalog.activity_store import PlanningData
 from app.schemas.plan import PlanState
-from app.usecases.caveats import EN_PLACE_ALIASES
+from app.usecases.answers.caveats import EN_PLACE_ALIASES
 from app.usecases.planning.core.travel import travel_minutes
 from app.usecases.planning.read.matching import mention_terms, place_aliases
 from app.usecases.planning.read.preference_mentions import INTEREST_WORDS

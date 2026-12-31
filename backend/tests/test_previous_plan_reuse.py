@@ -12,7 +12,7 @@ from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.turn_args import PlanTurn
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.write.previous_plan import reuse_requested, reuse_state
-from app.usecases.turn_prep import previous_plan
+from app.usecases.records.turn_prep import previous_plan
 from tests.planning_fakes import fair
 
 NOW = datetime(2026, 10, 17, 8, tzinfo=JST)

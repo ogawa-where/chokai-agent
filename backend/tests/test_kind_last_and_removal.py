@@ -273,7 +273,7 @@ def test_unregistered_unspoken_interest_is_not_quoted(lang):
 
 
 def test_registered_flag_round_trips():
-    from app.usecases.state_merge import merge_state, split_state
+    from app.usecases.records.state_merge import merge_state, split_state
 
     st = _registered_state(["onsen"])
     prefs, _ = split_state(st)

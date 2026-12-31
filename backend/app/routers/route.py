@@ -17,7 +17,8 @@ from app.core.startup import get_repos
 from app.routers._deps import CurrentUser
 from app.routers._errors import SNAPSHOT_NOT_FOUND, ApiError, errors
 from app.schemas.route import PlaceSearchResult, RouteOriginItem, RoutePayload, RouteRequest
-from app.usecases import conversations, place_lookup, route_legs
+from app.usecases.geo import place_lookup, route_legs
+from app.usecases.records import conversations
 
 router = APIRouter(prefix="/route", tags=["route"], responses=errors(401, 503))
 

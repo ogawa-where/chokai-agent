@@ -16,7 +16,7 @@ from app.usecases.planning.run import engine
 from app.usecases.planning.write import situational as sq
 from app.usecases.planning.write import voi
 from app.usecases.planning.write.intake_cards import premise_line
-from app.usecases.state_merge import merge_state, split_state
+from app.usecases.records.state_merge import merge_state, split_state
 
 D = get_planning_data()
 NOW = datetime(2026, 1, 1, 8, tzinfo=JST)

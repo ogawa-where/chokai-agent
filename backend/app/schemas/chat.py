@@ -164,7 +164,7 @@ class DoneEvent(BaseModel):
     citations: list[Citation] = Field(default_factory=list)
     tool_calls: int = 0
     context_chars_used: int = 0
-    # 答えの下のカード（天気・本文に出た体験。usecases/answer_cards.py の dict）。作れたときだけ routers/chat.py が足す
+    # 答えの下のカード（天気・本文に出た体験。usecases/answers/answer_cards.py の dict）。作れたときだけ routers/chat.py が足す
     cards: list[dict[str, Any]] | None = None
 
 

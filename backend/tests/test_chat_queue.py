@@ -5,7 +5,7 @@ import asyncio
 import pytest
 
 from app.core.settings import Settings
-from app.usecases.chat_limit import ChatBusy, ChatCapacity, ChatLimiter, chat_capacity
+from app.usecases.backends.chat_limit import ChatBusy, ChatCapacity, ChatLimiter, chat_capacity
 
 
 @pytest.mark.asyncio
@@ -72,11 +72,13 @@ async def test_queue_events_update_and_close(monkeypatch):
 
 
 def test_pool_capacity(monkeypatch):
-    from app.usecases import llm_profile
-    from app.usecases.llm_pool import pool
+    from app.usecases.backends import llm_profile
+    from app.usecases.backends.llm_pool import pool
 
     monkeypatch.setattr(llm_profile.state, "active", "detailed", raising=False)
-    monkeypatch.setattr("app.usecases.llm_pool.active_profile", lambda s: ("detailed", s.vllm_base_url, s.vllm_model))
+    monkeypatch.setattr(
+        "app.usecases.backends.llm_pool.active_profile", lambda s: ("detailed", s.vllm_base_url, s.vllm_model)
+    )
     monkeypatch.setattr(pool, "healthy", {})
     settings = Settings(
         chat_max_concurrent=None, vllm_base_url="http://mafu/v1", vllm_extra_base_urls="http://qilin/v1"
@@ -86,7 +88,7 @@ def test_pool_capacity(monkeypatch):
     assert chat_capacity(settings) == 4
     pool.healthy.clear()
     monkeypatch.setattr(
-        "app.usecases.llm_pool.active_profile", lambda s: ("fast", s.vllm_fast_base_url, s.vllm_fast_model)
+        "app.usecases.backends.llm_pool.active_profile", lambda s: ("fast", s.vllm_fast_base_url, s.vllm_fast_model)
     )
     assert chat_capacity(settings) == 4
     assert chat_capacity(settings.model_copy(update={"chat_max_concurrent": 6})) == 6
@@ -98,7 +100,7 @@ async def test_plan_admits_only_at_llm_boundary(monkeypatch):
 
     from app.routers import plan
     from app.schemas.plan import PlanRequest
-    from app.usecases.chat_limit import llm_slot
+    from app.usecases.backends.chat_limit import llm_slot
 
     limiter = ChatLimiter(1)
     first = await limiter.acquire(1)
@@ -131,7 +133,7 @@ async def test_plan_sse_queue_and_disconnect(monkeypatch):
     from types import SimpleNamespace
 
     from app.routers import plan
-    from app.usecases.chat_limit import llm_slot
+    from app.usecases.backends.chat_limit import llm_slot
 
     limiter = ChatLimiter(1)
     first = await limiter.acquire(1)

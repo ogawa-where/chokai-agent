@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 
 from app.usecases.chat_turn.answer_repair import dedupe_repeated_answer
-from app.usecases.reply_guards import *
+from app.usecases.dialogue.reply_guards import *
 
 
 def test_reply_history():
@@ -133,7 +133,7 @@ def test_confirmation_never_drops_safety_clause():
 
 
 def test_repeats_recent_sentence_and_similarity():
-    from app.usecases.reply_guards import drop_recent_sentences, minimal_ack, repeats_recent
+    from app.usecases.dialogue.reply_guards import drop_recent_sentences, minimal_ack, repeats_recent
 
     hist = [
         "雨の日に海を眺めながら温まるのは、晴れて九十九島を歩くのとはまた違った良さがありますね。良い一日になりますように。"
@@ -171,7 +171,7 @@ async def test_small_talk_regenerates_when_it_repeats():
 
 
 def test_distinct_plan_reply_sees_through_history_marker():
-    from app.usecases.reply_guards import distinct_plan_reply
+    from app.usecases.dialogue.reply_guards import distinct_plan_reply
 
     hist = ["［前のプラン：記録済み］丸池様を午前に移し、元滝伏流水を午後に移しました（帰着 14:30）。"]
     out = distinct_plan_reply("丸池様を午前に移し、元滝伏流水を午後に移しました（帰着 14:30）。", hist, "ja")
@@ -180,7 +180,7 @@ def test_distinct_plan_reply_sees_through_history_marker():
 
 
 def test_drop_repeated_confirmation():
-    from app.usecases.reply_guards import drop_repeated_confirmation
+    from app.usecases.dialogue.reply_guards import drop_repeated_confirmation
 
     hist = [
         "…です。Opening periods and conditions change by year, so please check the latest information before planning a visit."
@@ -195,7 +195,7 @@ def test_drop_repeated_confirmation():
 
 
 def test_plan_intent_and_routing_words():
-    from app.usecases.plan_day_routing import info_request, new_plan_request, plan_intent
+    from app.usecases.dialogue.plan_day_routing import info_request, new_plan_request, plan_intent
 
     assert not plan_intent("It's so cold today I didn't feel like going out")
     assert not plan_intent("寒くて出かける気がしなかった")
@@ -208,7 +208,7 @@ def test_plan_intent_and_routing_words():
 
 
 def test_drop_consecutive_repeats():
-    from app.usecases.reply_guards import drop_consecutive_repeats
+    from app.usecases.dialogue.reply_guards import drop_consecutive_repeats
 
     prev = (
         "トイレは入口にあります。\n\nMaruike-sama Pond and Ushiwatari River Walk is already in your plan (from 12:50)."
@@ -272,7 +272,7 @@ def test_edit_offer_reply_is_kept_even_if_repeated(monkeypatch):
 
 
 def test_minimal_ack_by_kind_and_whole_reply_repeat():
-    from app.usecases.reply_guards import _MINIMAL, minimal_ack, repeats_recent
+    from app.usecases.dialogue.reply_guards import _MINIMAL, minimal_ack, repeats_recent
 
     assert minimal_ack([], "ja", "closing") in _MINIMAL["ja"]["closing"]
     assert minimal_ack([], "en", "thanks") in _MINIMAL["en"]["thanks"]

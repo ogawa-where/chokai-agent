@@ -7,7 +7,6 @@ import pytest
 
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import PlanAction, PlanPayload
-from app.usecases import conversations, snapshot_store, turn_prep
 from app.usecases.chat_turn import stream_chat_turn
 from app.usecases.planning.apply.preferences import apply_value_words
 from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
@@ -15,6 +14,7 @@ from app.usecases.planning.read.value_mentions import value_mentions
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.pending_answers import pending_values_action
 from app.usecases.planning.run.run_plan_day import run_plan_day
+from app.usecases.records import conversations, snapshot_store, turn_prep
 from tests.planning_fakes import fair
 from tests.test_values_flow import DAY, NOW, D, chat
 

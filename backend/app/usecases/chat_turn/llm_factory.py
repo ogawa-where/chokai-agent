@@ -6,7 +6,7 @@ import logging
 from typing import Any
 
 from app.core.settings import Settings
-from app.usecases.llm_pool import build_endpoint_model
+from app.usecases.backends.llm_pool import build_endpoint_model
 
 logger = logging.getLogger(__name__)
 

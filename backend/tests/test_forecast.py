@@ -9,10 +9,10 @@ from langchain_core.messages import HumanMessage, ToolMessage
 from app.clients import jma_client
 from app.core.settings import Settings
 from app.schemas.weather import DayForecast, WeatherContext
+from app.usecases.answers.forecast import forecast_question
 from app.usecases.chat_turn import stream_chat_turn
 from app.usecases.chat_turn.agent_graph import build_graph
 from app.usecases.chat_turn.graph_state import initial_state
-from app.usecases.forecast import forecast_question
 from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.turn_args import PlanTurn
 from app.usecases.tools import ToolContext, get_forecast, use_tool_context
@@ -156,7 +156,7 @@ async def test_rain_plan_stays_plan_day(weather):
 
 @pytest.mark.asyncio
 async def test_weekend_returns_both_days(weather):
-    from app.usecases.forecast import forecast_result
+    from app.usecases.answers.forecast import forecast_result
 
     t = turn("週末は雨？")
     t.now = datetime(2026, 11, 8, 12, tzinfo=JST)

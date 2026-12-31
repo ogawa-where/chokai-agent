@@ -14,6 +14,7 @@ from app.catalog.activity_store import DataIntegrityError, get_planning_data, lo
 from app.core.settings import get_settings
 from app.schemas.plan import HistoryEntry, Interest, PlanAction, PlanPayload, Question
 from app.usecases.answer_check import check_answer, fact_name_groups, grounding_violations
+from app.usecases.geo.route_legs import origin_candidates
 from app.usecases.planning.apply.preferences import apply_action
 from app.usecases.planning.apply.restore import apply_restore, dismissed_items
 from app.usecases.planning.core.origin import resolve_place
@@ -24,7 +25,6 @@ from app.usecases.planning.write.change_notes import outcome_notes
 from app.usecases.planning.write.experience import decide
 from app.usecases.planning.write.intake_cards import utterance
 from app.usecases.planning.write.plan_summary import summarize_payload
-from app.usecases.route_legs import origin_candidates
 from app.usecases.tools import ToolContext, _finalize
 
 D = get_planning_data()

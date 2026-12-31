@@ -10,8 +10,10 @@ import pytest
 from app.core.settings import Settings
 from app.crud.repos_memory import MemoryRepos
 from app.routers._errors import problem_of
-from app.usecases import accounts, admin, conversations, llm_profile, turn_prep
-from app.usecases.experiment_export import TURN_COLUMNS, load_participant, turn_rows
+from app.usecases.accounts import accounts, admin
+from app.usecases.backends import llm_profile
+from app.usecases.records import conversations, turn_prep
+from app.usecases.records.experiment_export import TURN_COLUMNS, load_participant, turn_rows
 
 NOW = datetime.now(UTC)
 
@@ -240,9 +242,9 @@ async def test_failed_switch_recovers_remote_active(configured):
 
 
 def test_all_llm_builders_use_active_profile(configured, monkeypatch):
+    from app.usecases.backends.llm_pool import build_writer_llm
     from app.usecases.chat_turn import build_llm
     from app.usecases.chat_turn.llm_factory import build_rewrite_llm
-    from app.usecases.llm_pool import build_writer_llm
 
     state = llm_profile.ProfileState()
     state.active = "fast"
@@ -285,7 +287,7 @@ async def test_admin_name_registers_without_passphrase_when_admin_is_disabled(co
 def test_failures_from_a_proxy_address_do_not_lock_the_admin_for_everyone():
     """接続元が内部のアドレス（プロキシ・docker の橋）にしか見えないとき、接続元の枠で止めない（全員が同じ値に見えるため）。
     総当たりは呼び名の枠（20 回）が止める。公開のアドレスは今までどおり 5 回で止まる。"""
-    from app.usecases.accounts import NAME_FAILURE_LIMIT, LoginAttempts
+    from app.usecases.accounts.accounts import NAME_FAILURE_LIMIT, LoginAttempts
 
     a = LoginAttempts(clock=lambda: 0.0)
     for _ in range(5):

@@ -148,7 +148,7 @@
                 }
             }
         ],
-        "./app/usecases/accounts.py": [
+        "./app/usecases/accounts/accounts.py": [
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
@@ -158,7 +158,7 @@
                 }
             }
         ],
-        "./app/usecases/chat_limit.py": [
+        "./app/usecases/backends/chat_limit.py": [
             {
                 "code": "reportGeneralTypeIssues",
                 "range": {
@@ -168,7 +168,7 @@
                 }
             }
         ],
-        "./app/usecases/conversation_titles.py": [
+        "./app/usecases/records/conversation_titles.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -202,7 +202,7 @@
                 }
             }
         ],
-        "./app/usecases/experiment_export.py": [
+        "./app/usecases/records/experiment_export.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -396,7 +396,7 @@
                 }
             }
         ],
-        "./app/usecases/first_question_only.py": [
+        "./app/usecases/dialogue/first_question_only.py": [
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
@@ -406,7 +406,7 @@
                 }
             }
         ],
-        "./app/usecases/forecast.py": [
+        "./app/usecases/answers/forecast.py": [
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
@@ -416,7 +416,7 @@
                 }
             }
         ],
-        "./app/usecases/highlights.py": [
+        "./app/usecases/answers/highlights.py": [
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
@@ -426,7 +426,7 @@
                 }
             }
         ],
-        "./app/usecases/intent_router.py": [
+        "./app/usecases/dialogue/intent_router.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -436,7 +436,7 @@
                 }
             }
         ],
-        "./app/usecases/llm_pool.py": [
+        "./app/usecases/backends/llm_pool.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -502,7 +502,7 @@
                 }
             }
         ],
-        "./app/usecases/places.py": [
+        "./app/usecases/geo/places.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -1688,7 +1688,7 @@
                 }
             }
         ],
-        "./app/usecases/question_writer.py": [
+        "./app/usecases/dialogue/question_writer.py": [
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
@@ -1714,7 +1714,7 @@
                 }
             }
         ],
-        "./app/usecases/route_legs.py": [
+        "./app/usecases/geo/route_legs.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -1756,7 +1756,7 @@
                 }
             }
         ],
-        "./app/usecases/saved_plans.py": [
+        "./app/usecases/records/saved_plans.py": [
             {
                 "code": "reportCallIssue",
                 "range": {
@@ -1774,7 +1774,7 @@
                 }
             }
         ],
-        "./app/usecases/small_talk_reply.py": [
+        "./app/usecases/dialogue/small_talk_reply.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -1784,7 +1784,7 @@
                 }
             }
         ],
-        "./app/usecases/thought.py": [
+        "./app/usecases/answers/thought.py": [
             {
                 "code": "reportPossiblyUnboundVariable",
                 "range": {

@@ -20,10 +20,10 @@ from app.crud.repos_memory import MemoryRepos
 from app.main import create_app
 from app.routers import chat as chat_router
 from app.schemas.plan import PlanAction, PlanPayload
-from app.usecases import conversations, plan_action, saved_plans, snapshot_store
 from app.usecases.planning.apply.preferences import ActionError, apply_action
 from app.usecases.planning.apply.restore import attach_dismissed
 from app.usecases.planning.run.engine import plan
+from app.usecases.records import conversations, plan_action, saved_plans, snapshot_store
 from tests.planning_fakes import NOW, fair, rain, state
 
 DAY = date(2026, 10, 18)
@@ -543,7 +543,7 @@ async def test_saved_view_repairs_legacy_lunch_numbers():
     from types import SimpleNamespace
     from unittest.mock import AsyncMock
 
-    from app.usecases.saved_plans import _view
+    from app.usecases.records.saved_plans import _view
 
     payload = plan(state(DAY), NOW, fair(DAY), data=get_planning_data()).model_dump(mode="json")
     activity = next(s for s in payload["slots"] if s["kind"] == "activity")

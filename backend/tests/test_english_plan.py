@@ -18,8 +18,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 from planning_fakes import NOW, fair, rain, state
 
 from app.catalog.activity_store import get_planning_data
-from app.usecases import caveats
-from app.usecases.caveats import render_caveats, required_caveats
+from app.usecases.answers import caveats
+from app.usecases.answers.caveats import render_caveats, required_caveats
 from app.usecases.planning.core.plan_context import Hit, PlanContext
 from app.usecases.planning.read import date_proposals
 from app.usecases.planning.run.engine import build_plan, plan
@@ -620,7 +620,7 @@ def test_late_start_warning_english():
 @pytest.mark.asyncio
 async def test_route_errors_english_by_code():
     from app.core.settings import Settings
-    from app.usecases import route_legs
+    from app.usecases.geo import route_legs
 
     s = Settings(osrm_base_url="http://osrm:5000", osrm_timeout_s=1.0, osrm_enabled=False)
     p = PlanPayload(status="ok", plan_state=PlanState())
@@ -634,7 +634,7 @@ async def test_route_errors_english_by_code():
 
 def test_saved_title_english():
     assert tr("slot.lunch", "en") == "Lunch"
-    from app.usecases.saved_plans import slots_summary, title_of
+    from app.usecases.records.saved_plans import slots_summary, title_of
 
     p = PlanPayload(status="ok", plan_state=PlanState(), date=OCT18, area=Area(id="yuza", name="遊佐（吹浦・丸池様）"))
     assert title_of(p) == "10/18（日） 遊佐（吹浦・丸池様）"
@@ -645,14 +645,14 @@ def test_saved_title_english():
 
 
 def test_plan_note_text_english():
-    from app.usecases.plan_action import plan_note_text
+    from app.usecases.records.plan_action import plan_note_text
 
     assert plan_note_text("Start set to 14:00", "en") == "(Plan updated: Start set to 14:00)"
     assert plan_note_text("出発を14:00にしました") == "（プランを更新しました：出発を14:00にしました）"
 
 
 def test_placeless_clarification_from_dictionary():
-    from app.usecases.facility_questions import PlacelessHint
+    from app.usecases.answers.facility_questions import PlacelessHint
 
     assert tr("clarify.from_plan", "en") == "If you mean another place, please tell me its name."
     assert tr("clarify.from_plan") == "ほかの場所のことでしたら、場所の名前を教えてください。"

@@ -11,11 +11,12 @@ from app.core.settings import Settings
 from app.crud.repos_memory import MemoryRepos
 from app.routers import chat as chat_router
 from app.schemas.weather import DayForecast, WarningItem, WeatherContext
-from app.usecases import accounts, conversations, turn_prep
-from app.usecases.answer_cards import activity_cards, turn_cards
-from app.usecases.forecast import forecast_result
+from app.usecases.accounts import accounts
+from app.usecases.answers.answer_cards import activity_cards, turn_cards
+from app.usecases.answers.forecast import forecast_result
 from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.turn_args import EditSpec, PlanTurn
+from app.usecases.records import conversations, turn_prep
 
 
 def _ctx(days=(date(2026, 11, 2),), warnings=()):
@@ -176,7 +177,7 @@ def test_out_of_season_activity_gets_no_card():
     from datetime import date
 
     from app.catalog.activity_store import get_planning_data
-    from app.usecases.answer_cards import activity_cards
+    from app.usecases.answers.answer_cards import activity_cards
 
     text = "象潟海水浴場で海水浴を楽しめます。"
     data = get_planning_data()
@@ -191,7 +192,7 @@ def test_card_day_uses_the_conversation_visit_date_before_a_plan_exists():
     from datetime import date
 
     from app.schemas.plan import PlanState
-    from app.usecases.answer_cards import _card_days
+    from app.usecases.answers.answer_cards import _card_days
 
     class Turn:
         now = None
@@ -205,7 +206,7 @@ def test_card_day_reads_a_date_in_the_question_itself():
     from datetime import date, datetime
 
     from app.schemas.plan import PlanState
-    from app.usecases.answer_cards import _card_days
+    from app.usecases.answers.answer_cards import _card_days
     from app.usecases.planning.core.dates import JST
 
     class Turn:
@@ -261,7 +262,7 @@ def test_cards_for_a_month_question_use_that_month_not_today():
 
 
 def test_a_one_day_period_is_written_as_one_date():
-    from app.usecases.answer_cards import _season
+    from app.usecases.answers.answer_cards import _season
 
     assert _season(get_planning_data().activities["ACT-0204"], "ja") == "3月8日・3月29日"
 

@@ -1,6 +1,6 @@
 import pytest
 
-from app.usecases.small_talk_reply import small_talk_instruction, small_talk_kind
+from app.usecases.dialogue.small_talk_reply import small_talk_instruction, small_talk_kind
 
 JA = [
     "へえ",
@@ -346,7 +346,7 @@ async def test_ack_rejects_unsupported_or_empty_output(draft):
     ]
     text = "".join(e["data"]["text"] for e in events if e["event"] == "token")
     assert text.strip()
-    from app.usecases.reply_guards import _MINIMAL
+    from app.usecases.dialogue.reply_guards import _MINIMAL
 
     assert text in _MINIMAL["ja"]["ack"]
     assert model._cursor == 2
@@ -355,7 +355,7 @@ async def test_ack_rejects_unsupported_or_empty_output(draft):
 @pytest.mark.parametrize("draft", ["料金は450円。", "元滝伏流水も楽しそうですね。"])
 def test_ack_new_numbers_and_names(draft):
     from app.catalog.activity_store import get_planning_data
-    from app.usecases.small_talk_reply import grounded_ack
+    from app.usecases.dialogue.small_talk_reply import grounded_ack
 
     assert not grounded_ack(draft, "なるほど", [], get_planning_data())
     assert grounded_ack(draft, draft, [], get_planning_data())
@@ -372,7 +372,7 @@ def test_ack_new_numbers_and_names(draft):
     ],
 )
 def test_final_cleanup_preserves_volatile_confirmation(fact):
-    from app.usecases.reply_guards import (
+    from app.usecases.dialogue.reply_guards import (
         dedupe_confirmation,
         drop_consecutive_repeats,
         drop_repeated_confirmation,
@@ -395,7 +395,7 @@ def test_final_cleanup_preserves_volatile_confirmation(fact):
     ],
 )
 def test_final_cleanup_preserves_warning(warning):
-    from app.usecases.reply_guards import (
+    from app.usecases.dialogue.reply_guards import (
         dedupe_confirmation,
         drop_consecutive_repeats,
         drop_repeated_confirmation,
@@ -494,7 +494,7 @@ async def test_short_english_ack_uses_previous_language(monkeypatch, utterance, 
 async def test_short_closing_repeat_falls_back_after_retry():
     from app.core.settings import Settings
     from app.usecases.chat_turn import stream_chat_turn
-    from app.usecases.reply_guards import _MINIMAL, minimal_ack
+    from app.usecases.dialogue.reply_guards import _MINIMAL, minimal_ack
     from tests.chat_fakes import ScriptedChatModel
 
     previous = "良い旅を。"

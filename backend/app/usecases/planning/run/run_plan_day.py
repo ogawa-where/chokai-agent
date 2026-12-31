@@ -16,6 +16,7 @@ from app.clients.jma_client import fetch_weather_context
 from app.core.settings import Settings, get_settings
 from app.schemas.plan import PlanPayload, PlanState
 from app.schemas.weather import WeatherContext
+from app.usecases.dialogue.question_intent import area_change_request, conditional_consultation, question_not_plan
 from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.origin import stated_destination
 from app.usecases.planning.core.plan_view import activities
@@ -55,7 +56,6 @@ from app.usecases.planning.run.stage_context import Prepare, RunContext, Stage
 from app.usecases.planning.write.answer_text import plan_answer_text
 from app.usecases.planning.write.intake_cards import safety_prefix
 from app.usecases.planning.write.plan_summary import plan_block_text
-from app.usecases.question_intent import area_change_request, conditional_consultation, question_not_plan
 
 
 async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | None = None) -> PlanPayload:
@@ -84,7 +84,7 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
         == [(s.activity_id, s.start, s.end) for s in payload.slots]
         and "preference" not in [e.kind for e in payload.plan_state.history[len(shown.plan_state.history) :]]
     ):
-        from app.usecases.intent_router import classify_intent
+        from app.usecases.dialogue.intent_router import classify_intent
 
         result = await classify_intent(turn.user_text, {"state": "shown_plan", "question": None}, settings=settings)
         if result and result.preference != "none" and result.confidence >= 0.7 and result.intent == "feedback":

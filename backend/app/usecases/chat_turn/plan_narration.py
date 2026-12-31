@@ -7,6 +7,15 @@ import re
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanState
+from app.usecases.dialogue.reply_guards import (
+    already_said,
+    distinct_plan_reply,
+    drop_consecutive_repeats,
+    omit_repeated_pending_question,
+    reply_key,
+    strip_history_markers,
+    strip_plan_marks,
+)
 from app.usecases.i18n import t as tr
 from app.usecases.planning.core.peak import append_answer
 from app.usecases.planning.core.plan_view import describe_change
@@ -21,15 +30,6 @@ from app.usecases.planning.write.answer_text import (
     unchanged_preference_text,
 )
 from app.usecases.planning.write.intake_cards import first_premise
-from app.usecases.reply_guards import (
-    already_said,
-    distinct_plan_reply,
-    drop_consecutive_repeats,
-    omit_repeated_pending_question,
-    reply_key,
-    strip_history_markers,
-    strip_plan_marks,
-)
 
 logger = logging.getLogger(__name__)
 

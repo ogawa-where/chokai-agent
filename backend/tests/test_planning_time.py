@@ -550,8 +550,8 @@ def test_apply_plan_action_resolves_time_now(monkeypatch):
 
     from app.crud.repos_memory import MemoryRepos
     from app.schemas.plan import PlanPayload
-    from app.usecases import conversations, plan_action
-    from app.usecases.state_merge import split_state
+    from app.usecases.records import conversations, plan_action
+    from app.usecases.records.state_merge import split_state
 
     at = datetime(2026, 10, 18, 10, 25, tzinfo=JST)
     seen: list[PlanAction | None] = []

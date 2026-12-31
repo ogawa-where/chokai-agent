@@ -8,7 +8,7 @@ from datetime import datetime
 
 from app.catalog.activity_store import PlanningData, get_planning_data
 from app.schemas.plan import InterestTag, PlanPayload, PlanState
-from app.usecases.answer_display import clean_english_answer
+from app.usecases.answers.answer_display import clean_english_answer
 from app.usecases.i18n import t as tr
 from app.usecases.planning.apply.intake_answer import has_interest_words
 from app.usecases.planning.apply.preferences import is_edit_turn

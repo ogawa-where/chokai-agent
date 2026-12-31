@@ -12,8 +12,8 @@ from app.core.errors import describe_failure
 from app.core.startup import set_repos
 from app.crud.repos_memory import MemoryRepos
 from app.main import create_app
-from app.usecases import accounts
-from app.usecases import conversation_titles as titles
+from app.usecases.accounts import accounts
+from app.usecases.records import conversation_titles as titles
 from tests.chat_fakes import collect, store
 from tests.test_chat_turn import DeadModel, ScriptedChatModel
 

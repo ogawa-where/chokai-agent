@@ -22,9 +22,9 @@ from app.schemas.plan import (
     ReturnLeg,
     Slot,
 )
+from app.usecases.answers.thought import chat_thought, plan_thought
 from app.usecases.planning.core.turn_args import EditSpec
 from app.usecases.planning.run.plan_edit import run_edit
-from app.usecases.thought import chat_thought, plan_thought
 
 TRACE = [PlanTraceRow(key="weather"), PlanTraceRow(key="plan")]
 JP = re.compile(r"[\u3040-\u30ff\u4e00-\u9fff]")
@@ -239,7 +239,7 @@ def test_minimal_payload_still_has_two_sentences():
 
 
 def test_reason_clauses_join_naturally():
-    from app.usecases.thought import _why_en, _why_ja
+    from app.usecases.answers.thought import _why_en, _why_ja
 
     assert _why_ja("乗馬体験は予約が必要です") == "乗馬体験は予約が必要なので"
     assert (

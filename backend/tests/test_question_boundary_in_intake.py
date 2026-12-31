@@ -5,12 +5,12 @@ import pytest
 
 from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
-from app.usecases.catalog_answers import catalog_answer
+from app.usecases.answers.catalog_answers import catalog_answer
+from app.usecases.dialogue.question_intent import question_not_plan
 from app.usecases.planning.core.dates import JST, weekend_choices
 from app.usecases.planning.core.turn_args import PlanTurn
 from app.usecases.planning.run.plan_readers import normal_plan_readers, recognized_plan_request
 from app.usecases.planning.run.run_plan_day import answer_pending_intake
-from app.usecases.question_intent import question_not_plan
 
 QUESTIONS = [
     "法体の滝ってまだ行ける時期？",
@@ -100,7 +100,7 @@ def test_saturday_sunday():
 @pytest.mark.asyncio
 async def test_live_route(monkeypatch):
     from app.clients import osrm_client
-    from app.usecases.travel_estimate import live_route_answer
+    from app.usecases.geo.travel_estimate import live_route_answer
 
     call = AsyncMock(return_value={"routes": [{"duration": 1800}]})
     monkeypatch.setattr(osrm_client, "route", call)
@@ -145,7 +145,7 @@ async def test_self_answers(text):
 def test_shown_rain_question_and_pinned_failure():
     from test_edit_ops import turn as edit_turn
 
-    from app.usecases.consultation_answers import rain_plan_answer
+    from app.usecases.answers.consultation_answers import rain_plan_answer
     from app.usecases.planning.run.edit_texts import failure_text
 
     turn = edit_turn(text="雨降ったらどうしよう")
@@ -191,7 +191,7 @@ async def test_pending_catalog_answer_then_original_question():
 @pytest.mark.asyncio
 async def test_disabled_live_route_never_calls_router(monkeypatch):
     from app.clients import osrm_client
-    from app.usecases.travel_estimate import live_route_answer
+    from app.usecases.geo.travel_estimate import live_route_answer
 
     call = AsyncMock(side_effect=AssertionError("disabled router must not be called"))
     monkeypatch.setattr(osrm_client, "route", call)

@@ -34,7 +34,7 @@ def test_a_real_rain_forecast_is_still_called_a_forecast():
 
 
 def test_checked_weather_words_follow_the_basis():
-    from app.usecases.thought import _checked_weather_words
+    from app.usecases.answers.thought import _checked_weather_words
 
     p = _plan(unknown(DAY))
     assert _checked_weather_words(p) == ("ご希望の雨の日", "a rainy day, as you asked")

@@ -3,7 +3,7 @@
 import pytest
 
 from app.catalog.activity_store import get_planning_data
-from app.usecases.places import search_places
+from app.usecases.geo.places import search_places
 from app.usecases.planning.core.origin import resolve_place, stated_origin
 from app.usecases.planning.core.travel import origin_minutes
 from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
@@ -59,7 +59,7 @@ def test_alias_label_survives_id_selection():
 def test_nearby_names_are_deduplicated(monkeypatch):
     from types import SimpleNamespace
 
-    from app.usecases import places
+    from app.usecases.geo import places
 
     rows = [
         dict(
@@ -127,7 +127,7 @@ async def test_chat_origin_is_saved_in_plan_state():
     ],
 )
 def test_reported_cross_source_duplicates(query, origin_id, monkeypatch):
-    from app.usecases import places
+    from app.usecases.geo import places
 
     osm, aliases = places._osm(str(places.get_settings().knowledge_data_dir))
     origin = next(o for o in get_planning_data().origins if o.id == origin_id)
@@ -151,7 +151,7 @@ def test_chokaisan_label_precedes_station_alias():
 def test_label_quality_precedes_source_priority(monkeypatch):
     from types import SimpleNamespace
 
-    from app.usecases import places
+    from app.usecases.geo import places
 
     origin = SimpleNamespace(
         id="ORG-test", label="別の施設", name_en="", kind="station", lat=39, lon=140, aliases=["試験"]
@@ -173,7 +173,7 @@ def test_label_quality_precedes_source_priority(monkeypatch):
 def test_deduplication_distance_and_normalization(monkeypatch):
     from types import SimpleNamespace
 
-    from app.usecases import places
+    from app.usecases.geo import places
 
     origin = SimpleNamespace(id="ORG-test", label="試験 駅", name_en="", kind="station", lat=39, lon=140, aliases=[])
     rows = [
@@ -195,7 +195,7 @@ def test_city_hall_query_returns_only_curated_origin():
 def test_curated_origin_wins_equal_label_quality(monkeypatch):
     from types import SimpleNamespace
 
-    from app.usecases import places
+    from app.usecases.geo import places
 
     origin = SimpleNamespace(id="ORG-test", label="試験場", name_en="", kind="station", lat=39, lon=140, aliases=[])
     row = dict(name="試験場", kind="railway=station", lat=40, lon=140, osm="node/1")

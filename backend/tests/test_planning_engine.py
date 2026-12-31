@@ -337,7 +337,7 @@ def _conversation(client, st: PlanState | None = None) -> int:
     """会話を作り、st があれば最初の snapshot（会話側の state）として置く。"""
     import asyncio
 
-    from app.usecases.state_merge import split_state
+    from app.usecases.records.state_merge import split_state
 
     conv_id = client.post("/conversations").json()["conversation"]["id"]
     if st is not None:
@@ -375,7 +375,7 @@ def test_post_plan_reply_highlights_match_saved_message(client, monkeypatch):
         payload.theme = Theme(kind="narrative", text="鳥海山の自然を楽しむ一日です。")
         return payload
 
-    from app.usecases import conversations, plan_action
+    from app.usecases.records import conversations, plan_action
 
     monkeypatch.setattr(plan_action, "build_plan", themed_plan)
     conv_id = _conversation(client, state(OCT18))

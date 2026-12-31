@@ -77,7 +77,7 @@ async def test_shown_question_never_forces_or_rebuilds(store, monkeypatch, case_
         assert not t.payloads
         return
     choice = llm.seen_tool_choice[0]
-    from app.usecases.forecast import forecast_question
+    from app.usecases.answers.forecast import forecast_question
 
     if forecast_question(text):
         assert choice == {"type": "function", "function": {"name": "get_forecast"}}

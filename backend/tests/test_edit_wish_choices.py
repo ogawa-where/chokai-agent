@@ -171,7 +171,7 @@ def test_typing_a_candidate_name_picks_that_candidate(answer, target):
     """聞き返しのあと、候補の名前だけを打ったら、その候補を入れる選択として読む。"""
     from plan_edit_support import shown_plan, turn_for
 
-    from app.usecases.edit_requested import edit_requested
+    from app.usecases.dialogue.edit_requested import edit_requested
     from app.usecases.planning.read.edit_parse import edit_answer
 
     shown, weather = shown_plan("ja")
@@ -215,8 +215,8 @@ async def test_the_intent_judge_does_not_turn_a_candidate_answer_into_a_question
 
     from plan_edit_support import shown_plan, turn_for
 
-    from app.usecases import intent_router
     from app.usecases.chat_turn.intent_stage import judge_intent
+    from app.usecases.dialogue import intent_router
 
     shown, weather = shown_plan(lang)
     _, asked, _ = run(text, lang, shown, weather)

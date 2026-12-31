@@ -240,7 +240,7 @@ def test_plan_api_returns_dismissed_items_and_accepts_restore(data, monkeypatch)
     from app.core.startup import get_repos, set_repos
     from app.crud.repos_memory import MemoryRepos
     from app.main import create_app
-    from app.usecases.state_merge import split_state
+    from app.usecases.records.state_merge import split_state
 
     async def no_weather(settings=None):
         return fair(DAY)

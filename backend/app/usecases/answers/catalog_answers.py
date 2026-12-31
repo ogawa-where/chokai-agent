@@ -3,17 +3,17 @@
 import re
 from datetime import date, datetime
 
-from app.usecases.i18n import msg_text
-from app.usecases.planning.core.dates import JST
-from app.usecases.planning.core.gates import blueline_closed, closed_msg, road1_applies, season_check
-from app.usecases.planning.core.plan_context import PlanContext
-from app.usecases.question_intent import (
+from app.usecases.dialogue.question_intent import (
     conditional_consultation,
     current_visit_question,
     explicit_plan_request,
     question_not_plan,
     topic,
 )
+from app.usecases.i18n import msg_text
+from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.gates import blueline_closed, closed_msg, road1_applies, season_check
+from app.usecases.planning.core.plan_context import PlanContext
 
 
 def available(activity, day):
@@ -49,7 +49,7 @@ def catalog_answer(turn, data):
     lunch = lunch_answer(turn, data)
     if lunch:
         return lunch
-    from app.usecases.question_intent import place_category
+    from app.usecases.dialogue.question_intent import place_category
 
     category = place_category(text)
     if category:

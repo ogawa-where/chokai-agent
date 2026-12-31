@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.routers.areas import router
-from app.usecases.area_boundaries import boundaries
+from app.usecases.geo.area_boundaries import boundaries
 
 
 def test_boundaries_content_and_cache():

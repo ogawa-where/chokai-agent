@@ -7,14 +7,14 @@ import pytest
 from app.catalog.activity_store import get_planning_data
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import Interest, PlanAction
-from app.usecases.conversations import ConversationNotFound, cancel_turn
 from app.usecases.i18n import t
 from app.usecases.planning.apply.apply_args import apply_args
 from app.usecases.planning.core.turn_args import PlanDayArgs
 from app.usecases.planning.read.date_proposals import apply_period_chips
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.write.answer_text import plan_answer_text
-from app.usecases.state_merge import merge_state, split_state
+from app.usecases.records.conversations import ConversationNotFound, cancel_turn
+from app.usecases.records.state_merge import merge_state, split_state
 from tests.planning_fakes import NOW, fair, rain, state
 
 DAY = NOW.date() + timedelta(days=2)
@@ -177,7 +177,7 @@ async def test_undo_does_not_repeat_questions(monkeypatch):
     from app.core.settings import get_settings
 
     monkeypatch.setattr(get_settings(), "intake_questions", False)
-    from app.usecases import conversations, plan_action
+    from app.usecases.records import conversations, plan_action
 
     repos = MemoryRepos()
     user = await repos.create_user("owner", "Owner", "ja")
@@ -233,8 +233,8 @@ def test_restored_plan_preserves_asked_without_asking(kind):
 @pytest.mark.asyncio
 async def test_intake_undo_only_after_plans_and_does_not_repeat_questions(monkeypatch):
     from app.core.settings import Settings
-    from app.usecases import conversations, plan_action
     from app.usecases.planning.apply.preferences import ActionError
+    from app.usecases.records import conversations, plan_action
 
     async def build(st, action=None, **kw):
         return plan(st, NOW, fair(DAY), action)

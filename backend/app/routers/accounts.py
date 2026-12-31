@@ -15,8 +15,9 @@ from app.routers._deps import SESSION_COOKIE, CurrentSession, CurrentUser, utcno
 from app.routers._errors import ApiError, errors
 from app.schemas.accounts import LangRequest, LoginRequest, MeResponse, RegisterRequest, RegisterResponse
 from app.schemas.plan import InterestTag
-from app.usecases import accounts, user_preferences
+from app.usecases.accounts import accounts
 from app.usecases.i18n import t
+from app.usecases.records import user_preferences
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 

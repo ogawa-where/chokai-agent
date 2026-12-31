@@ -21,7 +21,12 @@ from app.crud.repos import ConversationRow, DuplicateTurn, MessageRow, Repos, Sn
 from app.schemas.chat import ChatMessage
 from app.schemas.coordinates import LatLon
 from app.schemas.plan import PlanAction, PlanPayload, PlanState, PlanTraceRow
-from app.usecases.conversations import (
+from app.usecases.backends.llm_profile import message_meta
+from app.usecases.i18n import norm_lang
+from app.usecases.planning.core.origin import device_origin
+from app.usecases.planning.write.answer_text import pending_question_text
+from app.usecases.planning.write.previous_plan import recall_requested, reuse_requested
+from app.usecases.records.conversations import (
     TITLE_MAX_CHARS,
     TITLE_SOURCE_MANUAL,
     TurnAlreadySent,
@@ -32,13 +37,8 @@ from app.usecases.conversations import (
     get_own_conversation,
     list_proposals,
 )
-from app.usecases.i18n import norm_lang
-from app.usecases.llm_profile import message_meta
-from app.usecases.planning.core.origin import device_origin
-from app.usecases.planning.write.answer_text import pending_question_text
-from app.usecases.planning.write.previous_plan import recall_requested, reuse_requested
-from app.usecases.snapshot_store import current_state, latest_payload, save_snapshot
-from app.usecases.state_merge import split_state
+from app.usecases.records.snapshot_store import current_state, latest_payload, save_snapshot
+from app.usecases.records.state_merge import split_state
 
 # 履歴の往復数上限
 HISTORY_MAX_TURNS = 20

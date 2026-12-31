@@ -7,12 +7,12 @@ import pytest
 
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import PlanAction, PlanPayload, Question
-from app.usecases import conversations, plan_action, snapshot_store, turn_prep
-from app.usecases.llm_profile import message_meta
+from app.usecases.backends.llm_profile import message_meta
 from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.run_plan_day import run_plan_day
 from app.usecases.planning.write.answer_text import pending_question_text, plan_answer_text
+from app.usecases.records import conversations, plan_action, snapshot_store, turn_prep
 from tests.planning_fakes import fair, state
 from tests.test_experience_step import DAY, NOW, D, decision, liked
 

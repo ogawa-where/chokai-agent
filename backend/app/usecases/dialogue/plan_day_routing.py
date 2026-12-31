@@ -97,7 +97,7 @@ def info_request(text):
 
 def new_plan_request(text):
     """表示中でも、新しいプランの相談は plan_day へ。"""
-    from app.usecases.question_intent import question_not_plan
+    from app.usecases.dialogue.question_intent import question_not_plan
 
     if question_not_plan(text):
         return False
@@ -112,7 +112,7 @@ def new_plan_request(text):
 
 
 def conditional_consultation(text):
-    from app.usecases.question_intent import conditional_consultation as matches
+    from app.usecases.dialogue.question_intent import conditional_consultation as matches
 
     return matches(fold_text(text))
 
@@ -121,7 +121,7 @@ def plan_intent(text, today=date(2000, 1, 1)):
     """プランが無いときの行き先・過ごし方の相談。"""
     if conditional_consultation(text):
         return True
-    from app.usecases.question_intent import question_not_plan
+    from app.usecases.dialogue.question_intent import question_not_plan
 
     if question_not_plan(text):
         return False
@@ -153,18 +153,18 @@ def bare_affirmative(text):
 
 def resume_plan_request(text, previous, lang="ja"):
     """プラン無しで、相づち以外の応答への肯定なら聞き取りを再開する。"""
-    from app.usecases.small_talk_reply import small_talk_kind
+    from app.usecases.dialogue.small_talk_reply import small_talk_kind
 
     return bool(previous and bare_affirmative(text) and not small_talk_kind(previous, lang))
 
 
 def default_plan_request(text, lang="ja", today=date(2000, 1, 1)):
     """プラン無しの短い相談は聞き取りへ。"""
-    from app.usecases.question_intent import question_not_plan
+    from app.usecases.dialogue.question_intent import question_not_plan
 
     if question_not_plan(text):
         return False
-    from app.usecases.small_talk_reply import small_talk_kind
+    from app.usecases.dialogue.small_talk_reply import small_talk_kind
 
     t = fold_text(text)
     if not t or small_talk_kind(t, lang) or TRIP_REFLECTION.fullmatch(t):
@@ -212,12 +212,12 @@ _REQUEST = re.compile(
 
 def pending_answer(shown, text, lang="ja", today=date(2000, 1, 1), data=None):
     """表示中の問い（need_*）への答えらしいか（値が正しいかではない）。"""
+    from app.usecases.dialogue.small_talk_reply import small_talk_kind
     from app.usecases.planning.core.dates import find_date_phrases
     from app.usecases.planning.read.preference_mentions import INTEREST_WORDS
     from app.usecases.planning.read.request_kind import FACT_WORDS, NO, YES, short_reply
     from app.usecases.planning.read.value_mentions import OMAKASE_VALUES, value_mentions
     from app.usecases.planning.run.pending_answers import SITUATIONAL_WORDS
-    from app.usecases.small_talk_reply import small_talk_kind
 
     t = fold_text(text)
     if not shown or not shown.status.startswith("need_") or not t:

@@ -176,7 +176,7 @@ async def test_an_offered_request_is_not_reported_as_unreflected_and_the_note_ha
 
 
 def _answer_case(shown, text, lang="ja"):
-    from app.usecases.consultation_answers import plan_time_answer
+    from app.usecases.answers.consultation_answers import plan_time_answer
 
     return plan_time_answer(shown, text, lang)
 
@@ -442,7 +442,7 @@ def test_a_place_name_used_as_the_origin_is_not_an_experience_mention():
 
 
 def test_a_wrong_iso_weekday_is_corrected():
-    from app.usecases.answer_display import fix_iso_weekdays
+    from app.usecases.answers.answer_display import fix_iso_weekdays
 
     assert fix_iso_weekdays("2027-09-18（金）の予報") == "2027-09-18（土）の予報"
     assert fix_iso_weekdays("2027-09-18（土）") == "2027-09-18（土）"

@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.usecases.experiment_export import (
+from app.usecases.records.experiment_export import (
     EVENT_COLUMNS,
     PARTICIPANT_COLUMNS,
     PLAN_COLUMNS,

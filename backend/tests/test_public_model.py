@@ -8,7 +8,8 @@ import pytest
 from app.core.startup import set_repos
 from app.crud.repos_memory import MemoryRepos
 from app.main import create_app
-from app.usecases import accounts, llm_profile
+from app.usecases.accounts import accounts
+from app.usecases.backends import llm_profile
 
 
 @pytest.mark.asyncio

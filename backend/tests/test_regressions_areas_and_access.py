@@ -12,7 +12,7 @@ from test_planning_edit_engine import run, setup
 from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
 from app.schemas.plan import PlanState
-from app.usecases.catalog_answers import access_answer, seasonal_food_answer
+from app.usecases.answers.catalog_answers import access_answer, seasonal_food_answer
 from app.usecases.chat_turn import stream_chat_turn
 from app.usecases.chat_turn.graph_state import budget_instruction
 from app.usecases.planning.apply.apply_args import apply_args
@@ -151,7 +151,7 @@ async def test_same_yuza_itinerary_and_chat_persistence():
 
 @pytest.mark.asyncio
 async def test_initial_chat_keeps_all_municipalities_before_llm(monkeypatch):
-    import app.usecases.catalog_answers as catalog
+    import app.usecases.answers.catalog_answers as catalog
 
     def answer(t, data):
         assert set(t.current_state().conditions.areas.value) == {"kisakata_nakajimadai", "nikaho_north", "yuza"}

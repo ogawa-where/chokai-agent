@@ -68,7 +68,7 @@ async def test_plan_action_and_events(monkeypatch):
     import app.clients.jma_client as jma
     from app.crud.repos_memory import MemoryRepos
     from app.schemas.plan import PlanAction
-    from app.usecases import conversations, plan_action, snapshot_store, turn_prep
+    from app.usecases.records import conversations, plan_action, snapshot_store, turn_prep
 
     async def weather(**kwargs):
         return fair(DAY, now=NOW)

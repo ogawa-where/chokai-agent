@@ -8,7 +8,7 @@ import pytest
 
 from app.crud.repos_pg import PgRepos
 from app.schemas.plan import PlanPayload, PlanState
-from app.usecases import conversations, snapshot_store
+from app.usecases.records import conversations, snapshot_store
 from tests.test_routes import _slot
 
 pytestmark = [pytest.mark.db, pytest.mark.asyncio]

@@ -13,8 +13,8 @@ from app.main import create_app
 from app.routers import chat as chat_router
 from app.routers._deps import current_user
 from app.schemas.plan import Chip, PlanAction
-from app.usecases import conversations
 from app.usecases.planning.core.turn_args import EditSpec
+from app.usecases.records import conversations
 
 
 @pytest.fixture

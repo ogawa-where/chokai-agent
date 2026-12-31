@@ -989,7 +989,7 @@ def _season_hint_for(ctx: ToolContext, question: str) -> dict | None:
     from datetime import datetime
 
     from app.catalog.activity_store import get_planning_data
-    from app.usecases.answer_cards import season_hint
+    from app.usecases.answers.answer_cards import season_hint
     from app.usecases.planning.core.dates import JST
 
     now = getattr(ctx.plan_turn, "now", None) or datetime.now(JST)
@@ -1205,7 +1205,7 @@ def to_plain_data(v: Any) -> Any:
 @tool
 async def get_forecast(when: str, area: str | None = None) -> str:
     """天気・降水確率・気温を気象庁で確認。when は日付の語句のまま、area は地名（省略で沿岸・庄内の両方）。結果だけで1〜3文で答え、発表時刻を添える。"""
-    from app.usecases.forecast import forecast_result
+    from app.usecases.answers.forecast import forecast_result
 
     ctx = current_context()
     return _encode(await forecast_result(when, area, ensure_plan_turn(ctx), ctx.settings))

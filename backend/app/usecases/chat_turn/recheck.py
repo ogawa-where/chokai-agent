@@ -26,13 +26,13 @@ from app.usecases.answer_check import (
     out_of_scope_terms,
     plain_tool_strings,
 )
-from app.usecases.chat_turn import llm_factory
-from app.usecases.chat_turn.answer_stream import unanswered
-from app.usecases.chat_turn.sources import subject_sites
-from app.usecases.facility_questions import (
+from app.usecases.answers.facility_questions import (
     PlacelessHint,
     site_terms,
 )
+from app.usecases.chat_turn import llm_factory
+from app.usecases.chat_turn.answer_stream import unanswered
+from app.usecases.chat_turn.sources import subject_sites
 from app.usecases.prompts import SYSTEM_PROMPT
 from app.usecases.prompts.answer import (
     RECHECK_INSTRUCTION,

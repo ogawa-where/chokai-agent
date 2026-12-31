@@ -11,7 +11,8 @@ from app.core.startup import set_repos
 from app.crud.repos_memory import MemoryRepos
 from app.main import create_app
 from app.routers import _deps
-from app.usecases import accounts, user_preferences
+from app.usecases.accounts import accounts
+from app.usecases.records import user_preferences
 
 
 @pytest.fixture

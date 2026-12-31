@@ -12,7 +12,7 @@ from app.core.startup import set_repos
 from app.crud.repos_memory import MemoryRepos
 from app.main import create_app
 from app.routers._deps import current_user
-from app.usecases import voice
+from app.usecases.backends import voice
 
 
 @pytest.fixture

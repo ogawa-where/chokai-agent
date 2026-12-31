@@ -166,7 +166,7 @@ async def test_rain_day_request_does_not_need_the_model_to_pass_the_mode(store, 
     ],
 )
 def test_rain_day_wish_is_a_rain_change_request(text, expected):
-    from app.usecases.question_intent import rain_change_request
+    from app.usecases.dialogue.question_intent import rain_change_request
 
     assert rain_change_request(text) is expected
 

@@ -10,7 +10,7 @@ from planning_fakes import NOW, fair, state
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import WeatherSummary
-from app.usecases.catalog_answers import catalog_answer
+from app.usecases.answers.catalog_answers import catalog_answer
 from app.usecases.planning.core import assemble
 from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.lunch import area_rank, food_line, spot_open

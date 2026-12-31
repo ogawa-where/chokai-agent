@@ -11,8 +11,8 @@ from app.core.settings import get_settings
 from app.core.startup import set_repos
 from app.crud.repos_memory import MemoryRepos
 from app.main import create_app
-from app.usecases import conversation_titles as titles
-from app.usecases import conversations, turn_prep
+from app.usecases.records import conversation_titles as titles
+from app.usecases.records import conversations, turn_prep
 
 
 def run(task):
@@ -125,7 +125,7 @@ def test_failed_generation_uses_fallback_and_deleted_export(setup, monkeypatch):
     assert run(titles.retitle(repos, user, conv.id, get_settings())) == "丸池様"
     run(repos.update_conversation(conv.id, deleted_at=datetime.now(UTC)))
     run(repos.add_snapshot(conv.id, {"status": "no_plan"}, {}, None, "chat", None))
-    from app.usecases.experiment_export import load_participant, plan_rows, turn_rows
+    from app.usecases.records.experiment_export import load_participant, plan_rows, turn_rows
 
     data = run(load_participant(repos, user))
     assert turn_rows(data)[0]["deleted"] is True

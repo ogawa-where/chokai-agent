@@ -28,9 +28,9 @@ from app.usecases.answer_check import (
     replace_internal_ids,
     split_sentences,
 )
+from app.usecases.answer_check.contact_check import fix_contacts, short_label
 from app.usecases.chat_turn.prompt_blocks import EN_NAME_RULES, english_turn_block
 from app.usecases.chat_turn.recheck import recheck_instruction
-from app.usecases.contact_check import fix_contacts, short_label
 from app.usecases.prompts import SYSTEM_PROMPT
 from tests.chat_fakes import ScriptedChatModel, collect, only
 from tests.test_answer_accuracy import S005_ANSWER, S005_Q, SEARCH_STEP

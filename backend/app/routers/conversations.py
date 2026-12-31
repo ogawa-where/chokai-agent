@@ -31,8 +31,9 @@ from app.schemas.conversations import (
     MessageItem,
     ProposalItem,
 )
-from app.usecases import accounts, conversations
-from app.usecases.chat_limit import get_chat_limiter
+from app.usecases.accounts import accounts
+from app.usecases.backends.chat_limit import get_chat_limiter
+from app.usecases.records import conversations
 
 router = APIRouter(prefix="/conversations", tags=["conversations"], responses=errors(401, 503))
 

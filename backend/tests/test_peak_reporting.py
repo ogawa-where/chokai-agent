@@ -112,7 +112,7 @@ def test_announce_once_then_when_peak_places_change():
 @pytest.mark.parametrize("lang", ["ja", "en"])
 @pytest.mark.parametrize("wet", [False, True])
 def test_peak_question_examples_survive_writer(monkeypatch, lang, wet):
-    from app.usecases.question_writer import verify as verify_question
+    from app.usecases.dialogue.question_writer import verify as verify_question
 
     st = ready(None)
     st.intake = True

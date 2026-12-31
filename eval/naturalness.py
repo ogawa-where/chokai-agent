@@ -22,7 +22,7 @@ DEFAULT_SOURCES = [
     for p in (
         "i18n.py",
         "planning/core/gates.py",
-        "question_writer.py",
+        "dialogue/question_writer.py",
         "planning/write/situational.py",
         "answer_check/__init__.py",
         "answer_check/absence.py",
@@ -37,7 +37,7 @@ DEFAULT_SOURCES = [
         "answer_check/scope.py",
         "answer_check/turn_check.py",
         "answer_check/turn_types.py",
-        "caveats.py",
+        "answers/caveats.py",
         "planning/write/render.py",
         "planning/write/render_notices.py",
         "planning/write/render_reason.py",
