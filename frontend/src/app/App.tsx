@@ -126,16 +126,7 @@ function AppBody() {
     screen = <ConnectionFailed onRetry={() => setAuthAttempt((n) => n + 1)} />;
   } else if (user === undefined) {
     // /auth/me の応答待ち。ログイン画面を一瞬出さない。
-    screen = (
-      <div
-        className="flex h-full items-center justify-center text-muted-foreground"
-        style={{ fontSize: "0.875rem" }}
-        role="status"
-        aria-busy="true"
-      >
-        {t("app.loading")}
-      </div>
-    );
+    screen = <AppLoading />;
   } else if (path === "/" && !user) {
     screen = <TopScreen onRegister={() => navigate("/register")} onLogin={() => navigate("/login")} />;
   } else if (path === "/register" && !user) {
@@ -206,15 +197,7 @@ function AppBody() {
   return (
     <div className="relative h-full overflow-hidden bg-background">
       {screen}
-      {logoutFailed && user && (
-        <p
-          role="alert"
-          className="absolute inset-x-4 bottom-4 z-50 mx-auto max-w-[28rem] rounded-xl border border-border bg-card px-4 py-3 text-destructive"
-          style={{ fontSize: "0.875rem" }}
-        >
-          {t("app.logout_failed")}
-        </p>
-      )}
+      {logoutFailed && user && <LogoutFailedNotice />}
     </div>
   );
 }
@@ -236,5 +219,34 @@ function ConnectionFailed({ onRetry }: { onRetry: () => void }) {
         {t("app.retry")}
       </button>
     </div>
+  );
+}
+
+/** /auth/me の応答待ちの表示。 */
+function AppLoading() {
+  const { t } = useLang();
+  return (
+    <div
+      className="flex h-full items-center justify-center text-muted-foreground"
+      style={{ fontSize: "0.875rem" }}
+      role="status"
+      aria-busy="true"
+    >
+      {t("app.loading")}
+    </div>
+  );
+}
+
+/** ログアウトに失敗したときの知らせ。 */
+function LogoutFailedNotice() {
+  const { t } = useLang();
+  return (
+    <p
+      role="alert"
+      className="absolute inset-x-4 bottom-4 z-50 mx-auto max-w-[28rem] rounded-xl border border-border bg-card px-4 py-3 text-destructive"
+      style={{ fontSize: "0.875rem" }}
+    >
+      {t("app.logout_failed")}
+    </p>
   );
 }
