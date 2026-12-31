@@ -3,17 +3,13 @@ import type { RefObject } from "react";
 
 import { CHAT_ANCHOR_TOP_OFFSET } from "../../lib/chat-layout";
 import { useLang } from "../../lib/i18n";
-import { keepHyphenated } from "../../lib/nowrap";
 import type { PlanAction, PlanPayload } from "../../lib/plan";
 import { planTraceEntries } from "../../lib/toolTrace";
 import type { UsePlan } from "../../lib/usePlan";
 import type { ChatMessage } from "../chatMessages";
-import { ExperienceOptions } from "../ExperienceOptions";
-import { InlineAnswer } from "../InlineAnswer";
 import { NewConversationSuggest, type PlanControls } from "../PlanPanel";
-import { QuestionCard } from "../QuestionCard";
 import { ToolTrace } from "../ToolTrace";
-import { NoPlanBlock, PlanStatusBlock } from "./PlanBlockParts";
+import { GuidedQuestionBlock, NeedExperienceBlock, NoPlanBlock, PlanStatusBlock } from "./PlanBlockParts";
 import type { PlanPanelState } from "./usePlanPanel";
 import type { PlanReveal } from "./usePlanReveal";
 import type { PlanView } from "./usePlanView";
@@ -128,37 +124,27 @@ export function PlanBlock({
               onAction={onAction}
             />
           )}
-          {plan.status === "need_experience" &&
-            plan.question &&
-            !messages.some((m) => m.role === "assistant" && m.text === plan.question?.text) && (
-              <p className="bubble-assistant" aria-live="polite">
-                {keepHyphenated(plan.question.text)}
-              </p>
-            )}
-          {guidedVisible && plan.status === "need_experience" && plan.question && (
-            <ExperienceOptions
-              question={plan.question}
-              disabled={busy}
-              onAction={onAction}
-              onFreeAnswer={onFreeAnswer}
-            />
-          )}
+          <NeedExperienceBlock
+            plan={plan}
+            messages={messages}
+            guidedVisible={guidedVisible}
+            busy={busy}
+            onAction={onAction}
+            onFreeAnswer={onFreeAnswer}
+          />
           {locatingOrigin && (
             <p role="status" className="text-sm text-muted-foreground">
               {t("route.locating")}
             </p>
           )}
-          {guidedVisible && (
-            <InlineAnswer plan={plan} disabled={busy} onAction={onAction} onFreeAnswer={onFreeAnswer} />
-          )}
-          {guidedVisible && (plan.status === "ok" || plan.status === "need_question") && plan.question && (
-            <QuestionCard
-              question={cardQuestion ?? plan.question}
-              disabled={busy}
-              onAction={onAction}
-              onFreeAnswer={onFreeAnswer}
-            />
-          )}
+          <GuidedQuestionBlock
+            plan={plan}
+            guidedVisible={guidedVisible}
+            cardQuestion={cardQuestion}
+            busy={busy}
+            onAction={onAction}
+            onFreeAnswer={onFreeAnswer}
+          />
           {!historical && !showPanel && <NewConversationSuggest controls={controls} />}
           {planner.error && !showPanel && !overlayOpen && (
             <p role="alert" className="text-destructive" style={{ fontSize: "0.875rem" }}>

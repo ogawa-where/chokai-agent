@@ -1,9 +1,12 @@
 // プランの区画のうち、状態ごとの表示（プランの要約・メモ・プランなしの案内）。
 import { useLang } from "../../lib/i18n";
 import { keepHyphenated } from "../../lib/nowrap";
-import { isNewProposal, type PlanAction, type PlanPayload } from "../../lib/plan";
+import { isNewProposal, type PlanAction, type PlanPayload, type Question } from "../../lib/plan";
 import type { ChatMessage } from "../chatMessages";
 import { ConditionSummary } from "../ConditionList";
+import { ExperienceOptions } from "../ExperienceOptions";
+import { InlineAnswer } from "../InlineAnswer";
+import { QuestionCard } from "../QuestionCard";
 import { PartErrorBoundary } from "../ErrorBoundary";
 import { NoPlanDetails } from "../PlanItinerary";
 import { PlanChips, PlanSummaryCard, type PlanControls } from "../PlanPanel";
@@ -105,6 +108,69 @@ export function NoPlanBlock({
       <NoPlanDetails plan={plan} />
       {!historical && <ConditionSummary plan={plan} disabled={controls.busy} onAction={onAction} />}
       {!historical && <PlanChips plan={plan} disabled={busy} onAction={onAction} />}
+    </>
+  );
+}
+
+// 体験を聞くときの質問文の吹き出しと選択肢。
+export function NeedExperienceBlock({
+  plan,
+  messages,
+  guidedVisible,
+  busy,
+  onAction,
+  onFreeAnswer,
+}: {
+  plan: PlanPayload;
+  messages: ChatMessage[];
+  guidedVisible: boolean;
+  busy: boolean;
+  onAction: (action: PlanAction, answer?: string) => void;
+  onFreeAnswer: () => void;
+}): JSX.Element {
+  return (
+    <>
+      {plan.status === "need_experience" &&
+        plan.question &&
+        !messages.some((m) => m.role === "assistant" && m.text === plan.question?.text) && (
+          <p className="bubble-assistant" aria-live="polite">
+            {keepHyphenated(plan.question.text)}
+          </p>
+        )}
+      {guidedVisible && plan.status === "need_experience" && plan.question && (
+        <ExperienceOptions question={plan.question} disabled={busy} onAction={onAction} onFreeAnswer={onFreeAnswer} />
+      )}
+    </>
+  );
+}
+
+// 聞き返しの入力と質問カード。
+export function GuidedQuestionBlock({
+  plan,
+  guidedVisible,
+  cardQuestion,
+  busy,
+  onAction,
+  onFreeAnswer,
+}: {
+  plan: PlanPayload;
+  guidedVisible: boolean;
+  cardQuestion: Question | null | undefined;
+  busy: boolean;
+  onAction: (action: PlanAction, answer?: string) => void;
+  onFreeAnswer: () => void;
+}): JSX.Element {
+  return (
+    <>
+      {guidedVisible && <InlineAnswer plan={plan} disabled={busy} onAction={onAction} onFreeAnswer={onFreeAnswer} />}
+      {guidedVisible && (plan.status === "ok" || plan.status === "need_question") && plan.question && (
+        <QuestionCard
+          question={cardQuestion ?? plan.question}
+          disabled={busy}
+          onAction={onAction}
+          onFreeAnswer={onFreeAnswer}
+        />
+      )}
     </>
   );
 }
