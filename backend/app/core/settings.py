@@ -15,6 +15,24 @@ _REPO_ROOT = _BACKEND_DIR.parent
 
 
 KNOWN_EXAMPLE_ADMIN_PASSPHRASE = "change-me-to-a-long-random-string"
+
+# 通常の答えの照合・直しで外せる群（answer_check_skip）。前半は違反の種類、後半は決まった直し方の段
+ANSWER_CHECK_GROUPS = (
+    "assertion",
+    "out_of_scope",
+    "phone",
+    "count",
+    "name",
+    "period",
+    "relation",
+    "region",
+    "volcano",
+    "citation",
+    "duplicate",
+    "contact",
+    "internal_id",
+    "place_name",
+)
 logger = logging.getLogger(__name__)
 
 
@@ -141,6 +159,8 @@ class Settings(BaseSettings):
     stream_token_grace_chars: int = 48
     # 通常のターンの本文を流し終えてから照合し、違反があれば SSE answer_replace で差し替える
     answer_check_enabled: bool = True
+    # 照合・直しで外す群（カンマ区切り。ANSWER_CHECK_GROUPS の名前。評価で部品を外して比べる用。空なら全部有効）
+    answer_check_skip: str = ""
     # 照合に落ちた本文の LLM による書き直し（1回だけ・温度0）。出力枠は回答（2〜5文・出典つき）が入る程度
     answer_rewrite_max_tokens: int = 700
     answer_rewrite_timeout_s: float = 30.0
@@ -181,6 +201,19 @@ class Settings(BaseSettings):
     chat_max_concurrent: int | None = Field(default=None, ge=1)
     max_request_chars: int = 2000
     cors_origins: tuple[str, ...] = ("http://localhost:5173", "http://127.0.0.1:5173")
+
+    @field_validator("answer_check_skip")
+    @classmethod
+    def known_answer_check_groups(cls, value: str) -> str:
+        unknown = [g for g in (x.strip() for x in value.split(",")) if g and g not in ANSWER_CHECK_GROUPS]
+        if unknown:
+            raise ValueError(f"answer_check_skip に未知の群がある: {unknown}（使えるのは {list(ANSWER_CHECK_GROUPS)}）")
+        return value
+
+    @property
+    def answer_check_skip_groups(self) -> frozenset[str]:
+        """answer_check_skip（カンマ区切り）を群の集合にする。"""
+        return frozenset(g for g in (x.strip() for x in self.answer_check_skip.split(",")) if g)
 
     @property
     def turn_budget_chars(self) -> int:

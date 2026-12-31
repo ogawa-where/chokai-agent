@@ -20,8 +20,8 @@ from app.usecases.answer_check.turn_types import TurnCheck, TurnSources, TurnVio
 from app.usecases.text import nfkc
 
 
-def check_turn_answer(text: str, sources: TurnSources, *, name_groups) -> TurnCheck:
-    """通常のターンの本文を文ごとに照合する。"""
+def check_turn_answer(text: str, sources: TurnSources, *, name_groups, skip: frozenset[str] = frozenset()) -> TurnCheck:
+    """通常のターンの本文を文ごとに照合する。skip の種類の違反は violations から外して skipped に移す。"""
     res = TurnCheck()
     sents = split_sentences(text)
     tools = sources.tools
@@ -67,4 +67,7 @@ def check_turn_answer(text: str, sources: TurnSources, *, name_groups) -> TurnCh
     for _kind, start, end in citation_violations(text, retrieved_sources(sources.tool_texts)):
         i = next((k for k, e in enumerate(ends) if start < e), len(sents) - 1)
         res.violations.append(TurnViolation("citation", text[start:end], i))
+    if skip:
+        res.skipped = [v for v in res.violations if v.kind in skip]
+        res.violations = [v for v in res.violations if v.kind not in skip]
     return res

@@ -36,6 +36,7 @@ from app.usecases.answer_check import (
     rewrite_keeps_grounded,
     split_sentences,
     tidy,
+    trace,
 )
 from app.usecases.answer_check.contact_check import fix_contacts
 from app.usecases.answers.answer_display import has_answer_body
@@ -222,16 +223,27 @@ async def repair_turn_answer(
     name_form）。ほかの照合のあとにするのは、置き換えた名前（このターンのツール結果に無いことがある）で
     施設名の照合に落ちないため。
     """
+    settings = settings or get_settings()
+    skip = settings.answer_check_skip_groups
+    tr: dict | None = {"input": text, "fixes": []} if trace.active() else None
     result = await _repair_turn_answer(
-        text, sources, data=data, rewrite_llm=rewrite_llm, settings=settings, empty_text=empty_text
+        text, sources, data=data, rewrite_llm=rewrite_llm, settings=settings, empty_text=empty_text, tr=tr
     )
     base, reasons = result if result is not None else (text, [])
     if base == empty_text:
+        _record_turn(tr, result, text)
         return result
+
+    def accept(group: str, before: str, after: str) -> bool:
+        """決まった直し方の結果を採るか。外した群なら採らず、記録だけする。"""
+        if tr is not None and before != after:
+            tr["fixes"].append({"group": group, "before": before, "after": after, "applied": group not in skip})
+        return group not in skip
+
     extra: list[str] = []
     try:
         fixed, kinds = fix_contacts(base)
-        if kinds:
+        if kinds and accept("contact", base, fixed):
             logger.info("answer_check(turn): 連絡先・固有名を直した kinds=%s", kinds)
             base, extra = fixed, extra + kinds
     except Exception:  # 台帳が読めなくても照合の結果は返す
@@ -239,7 +251,7 @@ async def repair_turn_answer(
     try:
         # 内部の ID（「CNT-0002」）を名前・電話番号に
         fixed = replace_internal_ids(base, internal_id_table(settings))
-        if fixed != base:
+        if fixed != base and accept("internal_id", base, fixed):
             logger.info("answer_check(turn): 内部の ID を名前に置き換えた")
             base, extra = fixed, extra + ["internal_id"]
     except Exception:
@@ -247,14 +259,26 @@ async def repair_turn_answer(
     try:
         # 英語の答え: 英語の地名表にも根拠にも無いローマ字の地名の括弧書きを外す
         fixed = fix_english_place_names(base, english_place_vocabulary(sources, settings))
-        if fixed != base:
+        if fixed != base and accept("place_name", base, fixed):
             logger.info("answer_check(turn): 英語の答えの作った地名を外した")
             base, extra = fixed, extra + ["place_name"]
     except Exception:
         logger.exception("answer_check(turn): 英語の地名の照合に失敗した")
     if not extra:
+        _record_turn(tr, result, text)
         return result
-    return base, sorted(set(reasons) | set(extra))
+    final = (base, sorted(set(reasons) | set(extra)))
+    _record_turn(tr, final, text)
+    return final
+
+
+def _record_turn(tr: dict | None, result: tuple[str, list[str]] | None, text: str) -> None:
+    """評価の実行時だけ、このターンの照合の結果を記録に足す。"""
+    if tr is None:
+        return
+    tr["output"] = result[0] if result is not None else text
+    tr["reasons"] = result[1] if result is not None else []
+    trace.record(tr)
 
 
 async def _repair_turn_answer(
@@ -265,6 +289,7 @@ async def _repair_turn_answer(
     rewrite_llm=None,
     settings: Settings | None = None,
     empty_text: str = NO_GROUNDED_ANSWER,
+    tr: dict | None = None,
 ) -> tuple[str, list[str]] | None:
     """照合と直し（連絡先・固有名の照合の前まで）。
 
@@ -277,17 +302,33 @@ async def _repair_turn_answer(
     3. それ以外 → 1 の結果（空なら定型文）
     """
     settings = settings or get_settings()
+    skip = settings.answer_check_skip_groups
     groups = fact_name_groups(data)
 
     sources = replace(sources, name_text=sources.name_text + "\n" + known_place_names(data))
     deduped = dedupe_repeated_answer(text)
+    if tr is not None and deduped != text:
+        tr["fixes"].append({"group": "duplicate", "before": text, "after": deduped, "applied": "duplicate" not in skip})
+    if "duplicate" in skip:
+        deduped = text
     # 出典の接地: このターンのツール結果に無い編・見出しを外す／直す（answer_check.fix_citations）
     cited, cite_kinds = fix_citations(deduped, sources.tool_texts)
+    if tr is not None and cited != deduped:
+        tr["fixes"].append({"group": "citation", "before": deduped, "after": cited, "applied": "citation" not in skip})
+    if "citation" in skip:
+        cited, cite_kinds = deduped, []
     if cite_kinds:
         logger.info("answer_check(turn): 接地していない出典を直した kinds=%s", cite_kinds)
         if not cited.strip():
             cited = deduped  # 出典しか無い本文は、照合の残りに任せる（空にしない）
-    check = check_turn_answer(cited, sources, name_groups=groups)
+    check = check_turn_answer(cited, sources, name_groups=groups, skip=skip)
+    if tr is not None:
+        tr["check"] = {
+            "text": cited,
+            "sentences": split_sentences(cited),
+            "violations": [{"kind": v.kind, "span": v.span, "sentence": v.sentence} for v in check.violations],
+            "skipped": [{"kind": v.kind, "span": v.span, "sentence": v.sentence} for v in check.skipped],
+        }
     pre = (["duplicate"] if deduped != text else []) + (["citation"] if cited != deduped else [])
     if check.ok:
         if cited.strip() and not has_answer_body(cited):
@@ -305,7 +346,7 @@ async def _repair_turn_answer(
     method = "deterministic"
     if unresolved or not fixed.strip():
         rewritten = await _llm_rewrite(text, check, rewrite_llm, settings)
-        recheck = check_turn_answer(rewritten, sources, name_groups=groups) if rewritten else None
+        recheck = check_turn_answer(rewritten, sources, name_groups=groups, skip=skip) if rewritten else None
         if (
             rewritten
             and recheck is not None
@@ -318,7 +359,7 @@ async def _repair_turn_answer(
                 logger.info("answer_check(turn): 書き直しを採らなかった（照合の違反か、根拠のある数字・名前の欠落）")
             method = "drop"
             base = fixed if fixed.strip() else text
-            fixed = drop_ungrounded_sentences(base, check_turn_answer(base, sources, name_groups=groups))
+            fixed = drop_ungrounded_sentences(base, check_turn_answer(base, sources, name_groups=groups, skip=skip))
     if not has_answer_body(fixed):
         fixed = text if set(check.kinds) <= {"name", "citation"} and has_answer_body(text) else empty_text
     elif fixed != text and _FRAGMENT_OPENING.match(fixed) and not _FRAGMENT_OPENING.match(text):

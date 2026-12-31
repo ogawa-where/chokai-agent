@@ -41,6 +41,7 @@ class TurnViolation:
 @dataclass
 class TurnCheck:
     violations: list[TurnViolation] = field(default_factory=list)
+    skipped: list[TurnViolation] = field(default_factory=list)  # 外した群の違反（直さない。数えるだけ）
 
     @property
     def ok(self) -> bool:
