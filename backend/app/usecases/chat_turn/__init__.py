@@ -23,11 +23,11 @@ usecases/backends/llm_pool.py にある（どちらも intent_router・question_
       │                            └──(枯渇)→ force_answer ─→ agent（ツール無しで回答）
       └─(tool_calls なし)→ END
 
-presearch（facility_questions.py）: 「トイレはどこ？」のように場所の無い設備・きまりの問いは、候補の場所ごとの
+presearch（answers/facility_questions.py）: 「トイレはどこ？」のように場所の無い設備・きまりの問いは、候補の場所ごとの
 検索をコードが1回の search_knowledge（queries を1本ずつ別に検索してまとめる）として先に実行し、
 LLM はツール無しで1回だけ書く。結果が空なら従来どおり LLM に検索させる。
 
-二重予算: 同一ターンのツール呼び出し **6回** または ツール結果の累積 **12,000字**。
+二重予算: 同一ターンのツール呼び出し **6回** または ツール結果の累積が設定 `turn_context_budget_chars`（既定 **9,500字**）。
 どちらかが尽きたら force_answer で「ここまでの情報で回答」を強制する。
 残量は各ツール結果に `budget_remaining` として併記する（tools.py）。
 

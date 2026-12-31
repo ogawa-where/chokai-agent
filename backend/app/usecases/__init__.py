@@ -22,12 +22,24 @@
 パッケージの依存の向き（上が下を使う）：
 - accounts / backends は他の usecases を使わない（accounts は i18n だけ）
 - dialogue → backends、answers → dialogue、records → backends・dialogue・answers、geo → records
-- planning は dialogue・answers・geo の一部（意図の判定・注意書き・場所検索・移動時間）を呼び、それらも計画エンジンの
-  部品（planning/core・read）を使う（計画エンジンの内部の向きは tests/architecture/test_layering.py の 5 層で検査する）
+- records は計画エンジン（planning）も使い、会話の題名づけだけ chat_turn/sse_events も使う
+- chat_turn は、planning・dialogue・answers・answer_check・prompts・geo・backends を使う（逆は無い）
+- 依存の禁止先は tests/architecture/test_layering.py が、関数の中の import も含めて検査する
+
+相互に使い合うパッケージ：planning ↔ dialogue・answers・geo
+- planning は dialogue（意図の判定）・answers（注意書き）・geo（場所検索・移動時間）を呼び、それらも計画エンジンの
+  部品（planning/core・read など）を使う。パッケージの単位では循環している。
+- モジュールの読み込みは循環しない。先頭で import すると読み込みが循環してしまう所は、関数の中で import し、
+  呼ばれたときに読み込む。関数の中の import が残る理由は次の 3 つ。
+  ・読み込み時の循環を避ける
+  ・テストが定義元の名前を差し替える（関数の中の import は呼ぶたびに定義元から取り直す。先頭の
+    `from X import 名前` は読み込み時に束縛されるので、先頭へ移すと差し替えが効かなくなる）
+  ・重い依存（torch・sentence_transformers など）の読み込みを遅らせる
+- planning/__init__.py の「循環は 0」は、planning の内部の 5 層の話で、上の相互の依存は含まない。
 
 例外（core/errors.py の ChokaiError が基底。HTTP への対応は routers/_errors.py の表だけで決める）
 - records/conversations: ConversationNotFound・SnapshotNotFound・TurnCancelled　- records/saved_plans: SavedPlanNotFound・DuplicateSavedPlan・NotSavable
 - accounts/accounts: LoginFailure　- accounts/admin: RoleError　- backends/llm_profile: ProfileConflict　- backends/voice: VoiceError
 - backends/chat_limit: ChatBusy・ChatCapacity
-- planning/preferences: ActionError（操作が不正。/plan は 400・422）　- chat_turn/graph_state: ToolFailure　- catalog: DataIntegrityError
+- planning/apply/preferences: ActionError（操作が不正。/plan は 400・422）　- chat_turn/graph_state: ToolFailure　- catalog: DataIntegrityError
 """
