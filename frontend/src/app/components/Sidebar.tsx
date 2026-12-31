@@ -9,6 +9,23 @@ import {
 import { SidebarActions, SidebarConversationRows, SidebarSavedHeader, SidebarSavedRows } from "./SidebarRows";
 import { useLang, type TKey } from "../lib/i18n";
 
+// 会話の一覧を、4・12・30 秒後に取り直す（timer の番号を返す）。
+function scheduleConversationRefresh(
+  listConversations: () => Promise<ConversationItem[]>,
+  setConversations: (rows: ConversationItem[]) => void,
+  isCancelled: () => boolean,
+): number[] {
+  return [4000, 12000, 30000].map((delay) =>
+    window.setTimeout(() => {
+      void listConversations()
+        .then((rows) => {
+          if (!isCancelled()) setConversations(rows);
+        })
+        .catch(() => {});
+    }, delay),
+  );
+}
+
 // サイドバーは中立の面、現在の相談だけ少し濃い面で示す。
 // 日付の境界は端末のタイムゾーンによらず日本時間に揃える。
 const jstDay = (value: string | number) => Math.floor((new Date(value).getTime() + 9 * 3600_000) / 86400_000);
@@ -73,15 +90,7 @@ export function Sidebar({
       setFailed(c.status === "rejected" || s.status === "rejected");
       setLoaded(true);
     });
-    const timers = [4000, 12000, 30000].map((delay) =>
-      window.setTimeout(() => {
-        void listConversations()
-          .then((rows) => {
-            if (!cancelled) setConversations(rows);
-          })
-          .catch(() => {});
-      }, delay),
-    );
+    const timers = scheduleConversationRefresh(listConversations, setConversations, () => cancelled);
     return () => {
       cancelled = true;
       timers.forEach((timer) => window.clearTimeout(timer));
