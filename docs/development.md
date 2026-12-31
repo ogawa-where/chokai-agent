@@ -122,6 +122,26 @@ make check-db                                               # PostgreSQL の統�
 
 backend の `slow` はモデルのロードを伴うテスト、`db` は PostgreSQL を使うテスト（`DATABASE_URL_TEST` が無ければ skip）です（`backend/pyproject.toml`）。
 
+テストは `backend/tests/` に分野ごとのフォルダーで置いています（テストの名前は `test_<主題>.py`）。
+
+| フォルダー | 入っているもの |
+|---|---|
+| `api/` | HTTP の入口（routers）、OpenAPI の宣言、エラーの形、認証・管理者、SSE の形、保存したプランの API |
+| `chat/` | 1 回の会話ターンの制御、意図の振り分け、雑談・質問の扱い、会話の記憶、チャットのツール |
+| `planning/intake/` | 計画の聞き取り（自由文の読み取り・質問・値と体験の選び方・好みの反映） |
+| `planning/edit/` | 出したプランの編集（入れる・外す・差し替え・条件変更・やり直し） |
+| `planning/engine/` | 計画エンジン本体（日付・時刻・行き先・出発地・天気・不変条件・英語表示） |
+| `answers/` | 答えの組み立て、事実の照合、注意書き、カード、ターンの検査 |
+| `knowledge/` | 知識データの検査、検索・索引、データ辞書、表示名・翻訳辞書 |
+| `db/` | リポジトリの契約（メモリ版・PostgreSQL 版）、移行、同時更新、エクスポート |
+| `infra/` | LLM の同時実行、気象庁クライアント、設定の読み取り |
+| `architecture/` | 層の規則、プロンプトの予算、出力のスナップショット（`snapshot_cases.py`） |
+| `evalsets/` | `eval/` の評価セット・ランナーが壊れていないことの確認 |
+| `support/` | 複数のフォルダーから使う補助（`planning_fakes.py`・`chat_fakes.py` など） |
+| `fixtures/`・`snapshots/` | テストが読むデータ（JSON） |
+
+共通の fixture は `backend/tests/conftest.py` にあります。補助は `from tests.support.planning_fakes import …` のように、`tests.` から始まる絶対 import で読み込みます。
+
 ナレッジ（`chokai_knowledge/`）を変えたとき：
 
 ```bash
@@ -171,7 +191,7 @@ make index          # 検索インデックスを GPU で作り直す（vLLM を
 | 獅子ヶ鼻湿原の問題集 | `eval/README.md`、`eval/shishigahana_qa.jsonl` |
 | プラン提案（条件の取り出し・判定規則・データ監査） | `eval/stage2/README.md` |
 | 対話の台本 | `eval/dialogue/README.md` |
-| 安全の不変条件 | `backend/tests/test_planning_invariants.py`（`pytest -m slow`） |
+| 安全の不変条件 | `backend/tests/planning/engine/test_planning_invariants.py`（`pytest -m slow`） |
 
 測定の方法と数字は [evaluation.md](evaluation.md) にあります。
 

@@ -67,7 +67,7 @@ Qwen3.8 は thinking が既定で ON です。backend はリクエストごと�
 
 | 内訳 | 大きさ |
 | --- | --- |
-| システムプロンプト＋ツール定義（常に積む） | 約 6.4k トークン（`backend/tests/test_prompt_budget.py` の `PROMPT_TOKEN_BUDGET` = 6400 で守る） |
+| システムプロンプト＋ツール定義（常に積む） | 約 6.4k トークン（`backend/tests/architecture/test_prompt_budget.py` の `PROMPT_TOKEN_BUDGET` = 6400 で守る） |
 | 同一ターンのツール結果の累積 | 9500 字まで（`TURN_CONTEXT_BUDGET_CHARS`。`CONTEXT_CHAR_BUDGET` でも上書きできる）。1 回の結果は 6000 字まで |
 | 履歴 | 上の残り（約 1.7k トークン） |
 | 出力 | `LLM_MAX_TOKENS` = 1536 |

@@ -41,8 +41,8 @@ LLM が検索せずに事前知識で答え、もっともらしい出典を書�
 ### 5. テストと検査の量
 
 - backend は 10,858 件が通過し、41 件が skip です。うち DB を使うテストは 41 件です。frontend は 1,315 件（103 ファイル）です。いずれも 2026-12-31 の実行結果です。
-- 計画エンジンの安全の不変条件は、1 年分 43,800 プランで違反 0 件です（`backend/tests/test_planning_invariants.py`、`-m slow`。[`docs/evaluation.md`](evaluation.md) の 2.7）。
-- 層の依存規則を AST で検査するテスト（`backend/tests/test_layering.py`）と、固定プロンプトとツール定義のトークン予算のテスト（`backend/tests/test_prompt_budget.py`）があります。
+- 計画エンジンの安全の不変条件は、1 年分 43,800 プランで違反 0 件です（`backend/tests/planning/engine/test_planning_invariants.py`、`-m slow`。[`docs/evaluation.md`](evaluation.md) の 2.7）。
+- 層の依存規則を AST で検査するテスト（`backend/tests/architecture/test_layering.py`）と、固定プロンプトとツール定義のトークン予算のテスト（`backend/tests/architecture/test_prompt_budget.py`）があります。
 - 行数は backend 本体が約 59,900 行、backend のテスト（`tests/test_*.py`）が約 65,200 行です（コメント・空行を含む物理行。2026-12-31 に数えた値）。
 
 LangGraph は、ツールを呼ぶ LLM とツール実行を回す 5 ノードの単純なループです。コードだけで返せるターン（確認、取り消し、プランの修正、移動時間の質問など）は、先に規則の表（`ROUTE`、[`entry.py`](../backend/app/usecases/chat_turn/entry.py)）で処理し、このループを通りません。
