@@ -89,9 +89,14 @@ jobs:
           uv export --frozen --no-hashes --no-emit-project --no-header --group dev | grep -vE '^(nvidia-|cuda-|triton==)' > "$RUNNER_TEMP/requirements-ci.txt"
           uv pip install --python .venv/bin/python --torch-backend=cpu --no-deps -r "$RUNNER_TEMP/requirements-ci.txt"
           uv pip check --python .venv/bin/python
-      - name: pytest
+      # DB を使わないテストはプロセスを分けて並列で流す
+      - name: pytest（並列）
         working-directory: backend
-        run: .venv/bin/python -m pytest -q -p no:cacheprovider
+        run: .venv/bin/python -m pytest -q -p no:cacheprovider -n auto -m 'not slow and not db'
+      # db マーカーのテストは 1 つの DB を共有するので 1 プロセスで流す
+      - name: pytest（db）
+        working-directory: backend
+        run: .venv/bin/python -m pytest -q -p no:cacheprovider -m 'db and not slow'
       # backend の環境で動く（モデル・DB は使わない）
       - name: pytest（eval・model-switcher）
         run: backend/.venv/bin/python -m pytest -q -p no:cacheprovider eval/tests model-switcher
