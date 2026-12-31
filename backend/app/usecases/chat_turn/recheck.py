@@ -32,18 +32,14 @@ from app.usecases.answers.facility_questions import (
 )
 from app.usecases.chat_turn import llm_factory
 from app.usecases.chat_turn.answer_stream import unanswered
+from app.usecases.chat_turn.recheck_lookup import recheck_lines, recheck_search_hits, recheck_topic_terms
 from app.usecases.chat_turn.sources import subject_sites
 from app.usecases.prompts import SYSTEM_PROMPT
 from app.usecases.prompts.answer import (
     RECHECK_INSTRUCTION,
 )
 from app.usecases.text import nfkc
-from app.usecases.tools import (
-    ToolContext,
-    recheck_lines,
-    recheck_search_hits,
-    recheck_topic_terms,
-)
+from app.usecases.tools import ToolContext
 
 logger = logging.getLogger(__name__)
 

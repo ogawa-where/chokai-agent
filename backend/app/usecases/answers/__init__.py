@@ -4,6 +4,8 @@
 - catalog_answers.py       資料にある体験・食事の候補の短い紹介
 - consultation_answers.py  会話の状態と表示済みの根拠から答えられる質問
 - facility_questions.py    場所の書かれていない設備・きまりの質問
+- knowledge_terms.py       ナレッジの語の処理（問いの語・検索結果の語の被覆・grep の並べ替え・資料の節）
+- rare_terms.py            珍しい語の取りこぼしの補い（検索結果へ、その語を含む節を足す）
 - value_answer.py          価値の問いに自由文で答えられたときの解釈
 - caveats.py               答えに添える安全上の注意
 - forecast.py              気象庁の予報

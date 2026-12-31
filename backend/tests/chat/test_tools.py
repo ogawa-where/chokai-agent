@@ -9,6 +9,7 @@ import pytest
 from app.core.settings import Settings
 from app.schemas.knowledge import GrepMatch, GrepResult, SearchHit, SearchResult
 from app.usecases import tools as tools_mod
+from app.usecases.answers.knowledge_terms import rank_grep_matches
 from app.usecases.tools import (
     ToolContext,
     grep_knowledge,
@@ -311,7 +312,7 @@ H02_GREP = GrepResult(
 
 
 def test_rank_grep_matches_puts_lines_with_the_question_terms_first():
-    ranked = tools_mod.rank_grep_matches(list(H02_GREP.matches), "鉾立山荘", "鉾立山荘の宿泊料金を教えてください。")
+    ranked = rank_grep_matches(list(H02_GREP.matches), "鉾立山荘", "鉾立山荘の宿泊料金を教えてください。")
     assert ranked[0].doc == "10_事業者ガイド受入体制.md"
     assert ranked[-1].heading_path == ["出典"]  # 出典の一覧の行は後ろ
     assert [m.line for m in ranked[1:3]] == [H02_GREP.matches[0].line, H02_GREP.matches[2].line]  # 同点は元の順
