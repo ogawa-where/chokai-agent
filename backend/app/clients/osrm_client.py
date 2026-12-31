@@ -68,7 +68,7 @@ async def route_with_reason(
         async with httpx.AsyncClient(timeout=settings.osrm_timeout_s, transport=transport) as client:
             resp = await client.get(url, params=ROUTE_PARAMS)
         body = resp.json()
-    except Exception as e:  # noqa: BLE001  失敗は例外にしない
+    except Exception as e:  # noqa: BLE001 - 失敗は例外にしない
         logger.warning("osrm route failed: %s: %s", type(e).__name__, e)
         return None, "failed"
     if not isinstance(body, dict):

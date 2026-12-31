@@ -538,7 +538,7 @@ def _site_terms(data) -> dict[str, str]:
     # 別称（「竹島潟」「桑の木台湿原」）: 見出しの語が1か所の場所名に入るときだけ
     try:
         aliases = load_aliases()
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - 別称の表が読めなくても、見出しの語だけで続ける
         aliases = {}
     for canon, alts in aliases.items():
         c = fold(canon)
@@ -706,7 +706,7 @@ def _subject_sites(question: str, data) -> tuple[list, bool]:
         # 地域が1つに決まり、その地域の場所が1か所なら（「とびしま」）
         try:
             area = area_mention(question, data)
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001 - 地域が読み取れなければ、地域なしとして続ける
             area = None
         if area:
             in_area = [sid for sid, s in data.sites.items() if s.area == area]
