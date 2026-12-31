@@ -9,8 +9,9 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 from datetime import date, datetime, timedelta
+from enum import Enum
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, Literal
 
 from app.catalog.activity_store import PlanningData, get_planning_data
 from app.clients.jma_client import fetch_weather_context
@@ -270,7 +271,12 @@ def _no_plan_advice(payload: PlanPayload, st: PlanState, res, now: datetime, wea
         payload.decisions.append(Decision(key="no_plan_recovery", text=sentence))
 
 
-_CONTINUE = object()  # 段が結果を返さずに次の段へ進むときの印（None も正当な結果なので別に持つ）
+class _Step(Enum):
+    CONTINUE = 0  # 段が結果を返さずに次の段へ進むときの印（None も正当な結果なので別に持つ）
+
+
+_CONTINUE = _Step.CONTINUE
+_StepResult = PlanPayload | Literal[_Step.CONTINUE]
 
 
 class _PlanRun:
@@ -319,7 +325,7 @@ class _PlanRun:
         self.before: AssembleResult | None = None  # _plan_apply_action
 
 
-def _plan_start(r: _PlanRun) -> Any:
+def _plan_start(r: _PlanRun) -> _StepResult:
     """このターンの今・データ・出発の準備（操作の種類の判定）。
 
     読む値: action・data・now・state・weather
@@ -435,7 +441,7 @@ def _apply_origin_answer(
     return None
 
 
-def _plan_apply_action(r: _PlanRun) -> Any:
+def _plan_apply_action(r: _PlanRun) -> _StepResult:
     """操作（action）を状態へ当てる。
 
     読む値: action・before・cur_slots・data・now・original_action・repick・result・special・state・today・weather
@@ -528,7 +534,7 @@ def _plan_apply_action(r: _PlanRun) -> Any:
     return _CONTINUE
 
 
-def _plan_intake_questions(r: _PlanRun) -> Any:
+def _plan_intake_questions(r: _PlanRun) -> _StepResult:
     """聞き取りの途中の問い（日付が要る・価値・体験・出発地など）。聞き返す場合は payload を返す。
 
     読む値: action・data・now・result・st・state・today・weather
@@ -763,7 +769,7 @@ def _active_question_payload(r: _PlanRun, ctx: PlanContext) -> PlanPayload | Non
     return None
 
 
-def _plan_time_questions(r: _PlanRun) -> Any:
+def _plan_time_questions(r: _PlanRun) -> _StepResult:
     """出発時刻・日の入りの聞き返し、聞き取りの問い。聞き返す場合は payload を返す。
 
     読む値: action・data・now・original_action・repick・result・special・st・state・stay_ack・today・weather
@@ -843,7 +849,7 @@ def _plan_time_questions(r: _PlanRun) -> Any:
     return _CONTINUE
 
 
-def _plan_focus(r: _PlanRun) -> Any:
+def _plan_focus(r: _PlanRun) -> _StepResult:
     """中心の体験が組めないときの案内。返す場合は payload。
 
     読む値: action・data・now・st・state・weather
@@ -1026,7 +1032,7 @@ def _note_unavailable_experiences(
                     focus_notes.append(note_unavailable)
 
 
-def _plan_assemble(r: _PlanRun) -> Any:
+def _plan_assemble(r: _PlanRun) -> _StepResult:
     """組み立て（assemble_day）と天気の変化・変化の1行の準備。
 
     読む値: action・before・cur_slots・data・focus_notes・now・previous_payload・result・st・stable・state・weather
@@ -1095,7 +1101,7 @@ def _plan_assemble(r: _PlanRun) -> Any:
     return _CONTINUE
 
 
-def _plan_payload(r: _PlanRun) -> Any:
+def _plan_payload(r: _PlanRun) -> _StepResult:
     """PlanPayload を作り、組めなかった案内を足す。
 
     読む値: action・ctx・data・focus_notes・note・now・res・result・st・today・weather
@@ -1313,7 +1319,7 @@ def _apply_outcome_notes(r: _PlanRun, payload: PlanPayload, action: PlanAction, 
     return requests
 
 
-def _plan_decorate(r: _PlanRun) -> Any:
+def _plan_decorate(r: _PlanRun) -> _StepResult:
     """余り時間・同行者・出発地・件数などを足して payload を返す。
 
     読む値: action・adding・before・ctx・cur_slots・data・payload・previous_payload・requests・res・slots・st・stable・stay_ack・wnote
