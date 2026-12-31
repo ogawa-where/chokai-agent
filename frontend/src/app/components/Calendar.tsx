@@ -68,43 +68,67 @@ export function Calendar({
           })}
         </p>
       )}
-      <div
-        data-testid="calendar-grid"
-        className="grid grid-cols-[repeat(7,minmax(44px,1fr))] gap-0.5 text-center text-sm"
-      >
-        {(lang === "ja"
-          ? ["日", "月", "火", "水", "木", "金", "土"]
-          : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
-        ).map((d) => (
-          <span key={d} className="text-muted-foreground">
-            {d}
-          </span>
-        ))}
-        {Array.from({ length: new Date(year, m, 1).getDay() }, (_, i) => (
-          <span key={`empty${i}`} />
-        ))}
-        {Array.from({ length: count }, (_, i) => {
-          const date = calendarDate(new Date(year, m, i + 1));
-          const disabled = date < min || date > max;
-          return (
-            <button
-              type="button"
-              key={date}
-              aria-label={new Date(`${date}T00:00:00`).toLocaleDateString(lang === "ja" ? "ja-JP" : "en-US", {
-                month: "long",
-                day: "numeric",
-              })}
-              aria-disabled={disabled}
-              disabled={disabled}
-              aria-pressed={date === value}
-              onClick={() => onSelect(date)}
-              className="plan-chip min-h-11 min-w-11 p-0 disabled:opacity-30"
-            >
-              {i + 1}
-            </button>
-          );
-        })}
-      </div>
+      <CalendarGrid year={year} m={m} count={count} min={min} max={max} value={value} onSelect={onSelect} />
+    </div>
+  );
+}
+
+// 曜日の見出しと、月の日付の札の並び。
+function CalendarGrid({
+  year,
+  m,
+  count,
+  min,
+  max,
+  value,
+  onSelect,
+}: {
+  year: number;
+  m: number;
+  count: number;
+  min: string;
+  max: string;
+  value: string;
+  onSelect: (date: string) => void;
+}): JSX.Element {
+  const { lang } = useLang();
+  return (
+    <div
+      data-testid="calendar-grid"
+      className="grid grid-cols-[repeat(7,minmax(44px,1fr))] gap-0.5 text-center text-sm"
+    >
+      {(lang === "ja"
+        ? ["日", "月", "火", "水", "木", "金", "土"]
+        : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+      ).map((d) => (
+        <span key={d} className="text-muted-foreground">
+          {d}
+        </span>
+      ))}
+      {Array.from({ length: new Date(year, m, 1).getDay() }, (_, i) => (
+        <span key={`empty${i}`} />
+      ))}
+      {Array.from({ length: count }, (_, i) => {
+        const date = calendarDate(new Date(year, m, i + 1));
+        const disabled = date < min || date > max;
+        return (
+          <button
+            type="button"
+            key={date}
+            aria-label={new Date(`${date}T00:00:00`).toLocaleDateString(lang === "ja" ? "ja-JP" : "en-US", {
+              month: "long",
+              day: "numeric",
+            })}
+            aria-disabled={disabled}
+            disabled={disabled}
+            aria-pressed={date === value}
+            onClick={() => onSelect(date)}
+            className="plan-chip min-h-11 min-w-11 p-0 disabled:opacity-30"
+          >
+            {i + 1}
+          </button>
+        );
+      })}
     </div>
   );
 }
