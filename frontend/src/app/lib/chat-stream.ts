@@ -262,42 +262,8 @@ export async function sendChatStream(
   conversationId: number | null,
   handlers: ChatStreamHandlers = {},
 ): Promise<DonePayload> {
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE}/chat`, {
-      method: "POST",
-      headers: { "content-type": "application/json", accept: "text/event-stream" },
-      // セッションの Cookie で本人を確かめる。履歴・プランの状態はサーバが会話から組み立てる。
-      credentials: "include",
-      body: JSON.stringify({
-        ...(await deviceHere()),
-        conversation_id: conversationId,
-        message: text,
-        client_turn_id: handlers.clientTurnId ?? createClientTurnId(),
-        ...(handlers.askOnly ? { ask_only: true } : {}),
-      }),
-      signal: handlers.signal,
-    });
-  } catch (cause) {
-    if (cause instanceof Error && cause.name === "AbortError") throw cause;
-    throw new ApiError(0, cause, t("err.network"));
-  }
-
-  // 401（セッション切れ）は AuthError。画面はログインへ戻す。
-  if (response.status === 401) throw new AuthError();
-  // SSE を開く前のエラー（413 上限超過・422 バリデーション）は通常の JSON で来る。
-  if (!response.ok) {
-    const text = await response.text();
-    const payload = text ? safeJson(text) : undefined;
-    const serverText = detailMessage(response.status, payload);
-    const code = errorCodeOf(response.status, payload, serverText, response.headers.get(ERROR_CODE_HEADER));
-    throw new ApiError(response.status, payload, chatErrorText(code, serverText), code);
-  }
-  const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
-  if (!contentType.includes("text/event-stream")) {
-    throw new ApiError(response.status, contentType, t("err.stream_failed"));
-  }
-  if (!response.body) throw new DisplayError(t("err.stream_unreadable"));
+  const response = await postChat(text, conversationId, handlers);
+  const stream = await checkStreamResponse(response);
 
   // 新しい会話ならサーバが作った id をヘッダで受け取る（SSE のイベントは増やさない）。
   if (conversationId === null) {
@@ -351,10 +317,53 @@ export async function sendChatStream(
       );
   };
 
-  await readSSEFrames(response.body, consume);
+  await readSSEFrames(stream, consume);
 
   if (!donePayload) {
     throw new ChatStreamError(t("err.stream_cut"), true);
   }
   return donePayload;
+}
+
+// /chat へ発話を POST する（通信断は ApiError、中断はそのまま投げる）。
+async function postChat(text: string, conversationId: number | null, handlers: ChatStreamHandlers): Promise<Response> {
+  try {
+    return await fetch(`${API_BASE}/chat`, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "text/event-stream" },
+      // セッションの Cookie で本人を確かめる。履歴・プランの状態はサーバが会話から組み立てる。
+      credentials: "include",
+      body: JSON.stringify({
+        ...(await deviceHere()),
+        conversation_id: conversationId,
+        message: text,
+        client_turn_id: handlers.clientTurnId ?? createClientTurnId(),
+        ...(handlers.askOnly ? { ask_only: true } : {}),
+      }),
+      signal: handlers.signal,
+    });
+  } catch (cause) {
+    if (cause instanceof Error && cause.name === "AbortError") throw cause;
+    throw new ApiError(0, cause, t("err.network"));
+  }
+}
+
+// 応答が SSE として読めるか確かめ、読める本体を返す。だめなら理由に応じた例外を投げる。
+async function checkStreamResponse(response: Response): Promise<ReadableStream<Uint8Array>> {
+  // 401（セッション切れ）は AuthError。画面はログインへ戻す。
+  if (response.status === 401) throw new AuthError();
+  // SSE を開く前のエラー（413 上限超過・422 バリデーション）は通常の JSON で来る。
+  if (!response.ok) {
+    const text = await response.text();
+    const payload = text ? safeJson(text) : undefined;
+    const serverText = detailMessage(response.status, payload);
+    const code = errorCodeOf(response.status, payload, serverText, response.headers.get(ERROR_CODE_HEADER));
+    throw new ApiError(response.status, payload, chatErrorText(code, serverText), code);
+  }
+  const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
+  if (!contentType.includes("text/event-stream")) {
+    throw new ApiError(response.status, contentType, t("err.stream_failed"));
+  }
+  if (!response.body) throw new DisplayError(t("err.stream_unreadable"));
+  return response.body;
 }

@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { keepHyphenated } from "../lib/nowrap";
 import { useLang } from "../lib/i18n";
-import type { PlanAction, Question } from "../lib/plan";
+import type { PlanAction, Question, QuestionOption } from "../lib/plan";
 
 export function ValuesQuestion({
   question,
@@ -25,20 +25,7 @@ export function ValuesQuestion({
       <p className="bubble-assistant" aria-live="polite">
         {keepHyphenated(question.text)}
       </p>
-      {question.options
-        .filter((option) => !option.value_id && !("value" in option.action && option.action.value === "omakase"))
-        .map((option, index) => (
-          <div key={index} className="mt-2">
-            <button
-              type="button"
-              className="plan-chip values-done"
-              disabled={disabled}
-              onClick={() => onAction(option.action, option.answer ?? option.label)}
-            >
-              {option.label}
-            </button>
-          </div>
-        ))}
+      <ValuesLeadingOptions question={question} disabled={disabled} onAction={onAction} />
       <div
         role="group"
         aria-label={question.text}
@@ -70,42 +57,98 @@ export function ValuesQuestion({
           {t("values.limit", { n: max })}
         </p>
       )}
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button
-          type="button"
-          className="plan-chip values-done"
-          disabled={disabled || chosen.length === 0}
-          onClick={() =>
-            onAction(
-              { kind: "set_condition", key: "values", value: chosen.map((option) => option.value_id).join(",") },
-              t(chosen.length === 1 ? "values.answer_one" : "values.answer_two", {
-                a: chosen[0]!.label,
-                b: chosen[1]?.label ?? "",
-              }),
-            )
-          }
-        >
-          {t("values.done")}
-        </button>
-        {question.options
-          .filter((option) => !option.value_id && "value" in option.action && option.action.value === "omakase")
-          .map((option, index) => (
+      <ValuesFooter
+        question={question}
+        chosen={chosen}
+        disabled={disabled}
+        onAction={onAction}
+        onFreeAnswer={onFreeAnswer}
+      />
+    </div>
+  );
+}
+
+// 「選ぶ」以外の選択肢（値の札でも「おまかせ」でもないもの）を並べる。
+function ValuesLeadingOptions({
+  question,
+  disabled,
+  onAction,
+}: {
+  question: Question;
+  disabled: boolean;
+  onAction: (action: PlanAction, answer: string) => void;
+}): JSX.Element {
+  return (
+    <>
+      {question.options
+        .filter((option) => !option.value_id && !("value" in option.action && option.action.value === "omakase"))
+        .map((option, index) => (
+          <div key={index} className="mt-2">
             <button
-              key={index}
               type="button"
-              className="plan-chip is-ghost"
+              className="plan-chip values-done"
               disabled={disabled}
               onClick={() => onAction(option.action, option.answer ?? option.label)}
             >
               {option.label}
             </button>
-          ))}
-        {question.kind !== "edit" && question.free_text && (
-          <button type="button" className="plan-chip question-option" disabled={disabled} onClick={onFreeAnswer}>
-            {t("chat.free_answer")}
+          </div>
+        ))}
+    </>
+  );
+}
+
+// 「決める」「おまかせ」「自分の言葉で答える」のボタンの並び。
+function ValuesFooter({
+  question,
+  chosen,
+  disabled,
+  onAction,
+  onFreeAnswer,
+}: {
+  question: Question;
+  chosen: QuestionOption[];
+  disabled: boolean;
+  onAction: (action: PlanAction, answer: string) => void;
+  onFreeAnswer?: () => void;
+}): JSX.Element {
+  const { t } = useLang();
+  return (
+    <div className="mt-3 flex flex-wrap gap-2">
+      <button
+        type="button"
+        className="plan-chip values-done"
+        disabled={disabled || chosen.length === 0}
+        onClick={() =>
+          onAction(
+            { kind: "set_condition", key: "values", value: chosen.map((option) => option.value_id).join(",") },
+            t(chosen.length === 1 ? "values.answer_one" : "values.answer_two", {
+              a: chosen[0]!.label,
+              b: chosen[1]?.label ?? "",
+            }),
+          )
+        }
+      >
+        {t("values.done")}
+      </button>
+      {question.options
+        .filter((option) => !option.value_id && "value" in option.action && option.action.value === "omakase")
+        .map((option, index) => (
+          <button
+            key={index}
+            type="button"
+            className="plan-chip is-ghost"
+            disabled={disabled}
+            onClick={() => onAction(option.action, option.answer ?? option.label)}
+          >
+            {option.label}
           </button>
-        )}
-      </div>
+        ))}
+      {question.kind !== "edit" && question.free_text && (
+        <button type="button" className="plan-chip question-option" disabled={disabled} onClick={onFreeAnswer}>
+          {t("chat.free_answer")}
+        </button>
+      )}
     </div>
   );
 }

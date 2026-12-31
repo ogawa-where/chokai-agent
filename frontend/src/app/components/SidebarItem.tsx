@@ -155,24 +155,16 @@ export function SidebarItem({
       className={`group relative flex min-w-0 items-center rounded-lg hover:bg-surface-soft ${active ? "sidebar-current font-bold" : ""}`}
     >
       {editing ? (
-        <input
-          ref={input}
-          aria-label={t("side.rename")}
+        <SidebarRenameInput
+          inputRef={input}
+          label={t("side.rename")}
           value={draft}
-          maxLength={40}
-          className="my-3 min-w-0 w-full rounded-lg border p-2"
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={save}
-          onKeyDown={(e) => {
-            if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
-            if (e.key === "Escape") {
-              e.preventDefault();
-              e.stopPropagation();
-              cancelled.current = true;
-              setEditing(false);
-              trigger.current?.focus();
-            }
-            if (e.key === "Enter") input.current?.blur();
+          onChange={setDraft}
+          onCommit={save}
+          onCancel={() => {
+            cancelled.current = true;
+            setEditing(false);
+            trigger.current?.focus();
           }}
         />
       ) : (
@@ -208,11 +200,7 @@ export function SidebarItem({
           });
         }}
       >
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="mx-auto">
-          <circle cx="5" cy="12" r="2" />
-          <circle cx="12" cy="12" r="2" />
-          <circle cx="19" cy="12" r="2" />
-        </svg>
+        <SidebarDots />
       </button>
       {error && (
         <span role="alert" className="text-sm">
@@ -252,5 +240,54 @@ export function SidebarItem({
           document.body,
         )}
     </div>
+  );
+}
+
+// 行の名前を直す入力（Enter で確定、Esc で取りやめ、変換中の Enter は無視）。
+function SidebarRenameInput({
+  inputRef,
+  label,
+  value,
+  onChange,
+  onCommit,
+  onCancel,
+}: {
+  inputRef: RefObject<HTMLInputElement>;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  onCommit: () => void;
+  onCancel: () => void;
+}): JSX.Element {
+  return (
+    <input
+      ref={inputRef}
+      aria-label={label}
+      value={value}
+      maxLength={40}
+      className="my-3 min-w-0 w-full rounded-lg border p-2"
+      onChange={(e) => onChange(e.target.value)}
+      onBlur={onCommit}
+      onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          onCancel();
+        }
+        if (e.key === "Enter") inputRef.current?.blur();
+      }}
+    />
+  );
+}
+
+// 「…」のアイコン。
+function SidebarDots(): JSX.Element {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="mx-auto">
+      <circle cx="5" cy="12" r="2" />
+      <circle cx="12" cy="12" r="2" />
+      <circle cx="19" cy="12" r="2" />
+    </svg>
   );
 }

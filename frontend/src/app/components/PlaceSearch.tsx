@@ -23,23 +23,9 @@ export function PlaceSearch({ onSelect, disabled = false }: { onSelect: (place: 
       void searchPlaces(query).then(
         (list) => {
           if (!current) return;
-          if (!Array.isArray(list)) {
-            setResults([]);
-            setStatus(
-              en
-                ? `${list.out_of_area} is outside the supported area (Mount Chokai area only).`
-                : `${list.out_of_area}は対象の範囲外です（鳥海山周辺のみ）`,
-            );
-            return;
-          }
-          setResults(list);
-          setStatus(
-            list.length
-              ? ""
-              : en
-                ? "No places found. Try a facility, station or area name."
-                : "見つかりませんでした。別の言い方（施設名・駅名・地名）で探してください",
-          );
+          const outcome = searchOutcome(list, en);
+          setResults(outcome.results);
+          setStatus(outcome.status);
         },
         () => {
           if (current)
@@ -93,22 +79,14 @@ export function PlaceSearch({ onSelect, disabled = false }: { onSelect: (place: 
       />
       <div id={`${id}-list`} role="listbox" aria-label={en ? "Places" : "場所の候補"}>
         {results.map((p, i) => (
-          <button
+          <PlaceOption
             key={p.id}
             id={`${id}-${i}`}
-            type="button"
-            role="option"
-            aria-selected={active === i}
+            place={p}
+            active={active === i}
             disabled={disabled}
-            className={`route-choice w-full min-h-11 text-left ${active === i ? "bg-accent" : ""}`}
-            onClick={() => choose(p)}
-          >
-            <span>{p.label}</span>
-            <small>
-              {p.category}
-              {p.municipality ? ` · ${p.municipality}` : ""}
-            </small>
-          </button>
+            onChoose={() => choose(p)}
+          />
         ))}
       </div>
       {(status || selected) && (
@@ -117,5 +95,57 @@ export function PlaceSearch({ onSelect, disabled = false }: { onSelect: (place: 
         </p>
       )}
     </div>
+  );
+}
+
+// 検索結果から、出す候補と状態の文を決める（範囲外・0 件の文も）。
+function searchOutcome(list: Place[] | { out_of_area: string }, en: boolean): { results: Place[]; status: string } {
+  if (!Array.isArray(list))
+    return {
+      results: [],
+      status: en
+        ? `${list.out_of_area} is outside the supported area (Mount Chokai area only).`
+        : `${list.out_of_area}は対象の範囲外です（鳥海山周辺のみ）`,
+    };
+  return {
+    results: list,
+    status: list.length
+      ? ""
+      : en
+        ? "No places found. Try a facility, station or area name."
+        : "見つかりませんでした。別の言い方（施設名・駅名・地名）で探してください",
+  };
+}
+
+// 検索結果の 1 件。
+function PlaceOption({
+  id,
+  place,
+  active,
+  disabled,
+  onChoose,
+}: {
+  id: string;
+  place: Place;
+  active: boolean;
+  disabled: boolean;
+  onChoose: () => void;
+}): JSX.Element {
+  return (
+    <button
+      id={id}
+      type="button"
+      role="option"
+      aria-selected={active}
+      disabled={disabled}
+      className={`route-choice w-full min-h-11 text-left ${active ? "bg-accent" : ""}`}
+      onClick={onChoose}
+    >
+      <span>{place.label}</span>
+      <small>
+        {place.category}
+        {place.municipality ? ` · ${place.municipality}` : ""}
+      </small>
+    </button>
   );
 }

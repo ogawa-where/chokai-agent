@@ -4,6 +4,20 @@ import { useLang } from "../lib/i18n";
 
 // 各シートで共有する中立の面・上端12pxの角丸・細い罫。ボタンとフォーカスも共通規則に揃える。
 // 下から開き、フォーカスと閉じる操作を一枚に閉じ込める。
+// シートの中でタブで行き来できる要素（閉じた details の中身は除く）。
+function tabbableElements(root: HTMLElement | null): HTMLElement[] {
+  return Array.from(
+    root?.querySelectorAll<HTMLElement>(
+      'a[href], summary, button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [contenteditable]:not([contenteditable="false"]), [tabindex="0"]',
+    ) ?? [],
+  ).filter(
+    // 閉じた details の中身は見えない（summary は自分の details の外側だけを見る）。
+    (el) =>
+      !el.closest("[hidden]") &&
+      !(el.tagName === "SUMMARY" ? el.parentElement?.parentElement : el)?.closest("details:not([open])"),
+  );
+}
+
 export function BottomSheet({
   open,
   title,
@@ -40,16 +54,7 @@ export function BottomSheet({
         closeRef.current();
       }
       if (event.key !== "Tab") return;
-      const elements = Array.from(
-        ref.current?.querySelectorAll<HTMLElement>(
-          'a[href], summary, button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [contenteditable]:not([contenteditable="false"]), [tabindex="0"]',
-        ) ?? [],
-      ).filter(
-        // 閉じた details の中身は見えない（summary は自分の details の外側だけを見る）。
-        (el) =>
-          !el.closest("[hidden]") &&
-          !(el.tagName === "SUMMARY" ? el.parentElement?.parentElement : el)?.closest("details:not([open])"),
-      );
+      const elements = tabbableElements(ref.current);
       const first = elements[0];
       const last = elements.at(-1);
       if (!first) {

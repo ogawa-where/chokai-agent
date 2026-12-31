@@ -1,6 +1,6 @@
 // 背景だけをベクトル地図にする。ピン・経路・操作は Leaflet に任せる。
 import type * as L from "leaflet";
-import type { StyleSpecification, ExpressionSpecification } from "maplibre-gl";
+import type { StyleSpecification, ExpressionSpecification, Map as MaplibreMap } from "maplibre-gl";
 import type { Lang } from "./i18n";
 
 export const OFM_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
@@ -75,6 +75,41 @@ const OBSTACLE_IMAGE = "pin-obstacle";
 const OBSTACLE_W = 64;
 const OBSTACLE_H = 56;
 
+// 地名を避けさせたい点の GeoJSON。
+function obstacleCollection(points: ObstaclePoint[]) {
+  return {
+    type: "FeatureCollection",
+    features: points.map((p) => ({
+      type: "Feature",
+      properties: {},
+      geometry: { type: "Point", coordinates: [p.lon, p.lat] },
+    })),
+  };
+}
+
+// 地名の重なりを避けるための、透明な記号の層を足す。
+function addObstacleLayer(libre: MaplibreMap) {
+  libre.addImage(OBSTACLE_IMAGE, {
+    width: OBSTACLE_W,
+    height: OBSTACLE_H,
+    data: new Uint8Array(OBSTACLE_W * OBSTACLE_H * 4),
+  });
+  libre.addSource(OBSTACLE_SOURCE, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+  // 最後に足した層は最初に配置される＝地名より優先される。自分は必ず置き、ほかを避けさせる。
+  libre.addLayer({
+    id: OBSTACLE_SOURCE,
+    type: "symbol",
+    source: OBSTACLE_SOURCE,
+    layout: {
+      "icon-image": OBSTACLE_IMAGE,
+      "icon-allow-overlap": true,
+      "icon-ignore-placement": false,
+      "icon-anchor": "center",
+      "icon-offset": [0, -14],
+    },
+  });
+}
+
 export async function loadVectorBasemap(
   map: L.Map,
   lang: Lang,
@@ -100,14 +135,7 @@ export async function loadVectorBasemap(
     let obstacles: ObstaclePoint[] = [];
     const sendObstacles = () => {
       const source = libre.getSource?.(OBSTACLE_SOURCE) as { setData?: (d: unknown) => void } | undefined;
-      source?.setData?.({
-        type: "FeatureCollection",
-        features: obstacles.map((p) => ({
-          type: "Feature",
-          properties: {},
-          geometry: { type: "Point", coordinates: [p.lon, p.lat] },
-        })),
-      });
+      source?.setData?.(obstacleCollection(obstacles));
     };
     let settle: (value: VectorBasemap | null) => void = () => {};
     // addTo などが同期で失敗すると、タイマーを張る前に remove() が走る。const にすると未初期化の参照で落ちる。
@@ -143,25 +171,7 @@ export async function loadVectorBasemap(
       loaded = true;
       clearTimeout(timer);
       try {
-        libre.addImage(OBSTACLE_IMAGE, {
-          width: OBSTACLE_W,
-          height: OBSTACLE_H,
-          data: new Uint8Array(OBSTACLE_W * OBSTACLE_H * 4),
-        });
-        libre.addSource(OBSTACLE_SOURCE, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-        // 最後に足した層は最初に配置される＝地名より優先される。自分は必ず置き、ほかを避けさせる。
-        libre.addLayer({
-          id: OBSTACLE_SOURCE,
-          type: "symbol",
-          source: OBSTACLE_SOURCE,
-          layout: {
-            "icon-image": OBSTACLE_IMAGE,
-            "icon-allow-overlap": true,
-            "icon-ignore-placement": false,
-            "icon-anchor": "center",
-            "icon-offset": [0, -14],
-          },
-        });
+        addObstacleLayer(libre);
         sendObstacles();
       } catch {
         /* 地名の重なり回避だけが効かなくなる。地図は出す */

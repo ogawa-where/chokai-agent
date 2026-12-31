@@ -81,45 +81,77 @@ export function LoginScreen({
             style={{ fontSize: "1rem" }}
           />
         </label>
-        {passwordRequired && (
-          <label className="flex flex-col gap-2">
-            <span>{t("login.password")}</span>
-            <input
-              type="password"
-              autoComplete="current-password"
-              autoFocus
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              disabled={pending}
-              className="input-pill min-h-11"
-            />
-          </label>
-        )}
+        {passwordRequired && <LoginPasswordField password={password} onChange={setPassword} pending={pending} />}
         {error && (
           <p role="alert" className="text-destructive" style={{ fontSize: "0.875rem" }}>
             {error}
           </p>
         )}
-        <button
-          type="submit"
-          disabled={pending || !valid}
-          className="min-h-11 rounded-full bg-primary text-primary-foreground px-4 py-3 disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
-          style={{ fontSize: "1rem" }}
-        >
-          <span role={pending ? "status" : undefined}>{t(pending ? "login.pending" : "login.submit")}</span>
-        </button>
-        <a
-          href="/register"
-          onClick={(e) => {
-            e.preventDefault();
-            onRegister();
-          }}
-          className="plan-chip self-center inline-flex items-center px-4"
-          style={{ fontSize: "0.875rem", minHeight: "44px" }}
-        >
-          {t("login.to_register")}
-        </a>
+        <LoginSubmitRow pending={pending} valid={valid} onOther={onRegister} />
       </form>
     </div>
+  );
+}
+
+// 合言葉の欄（サーバに求められたときだけ出る）。
+function LoginPasswordField({
+  password,
+  onChange,
+  pending,
+}: {
+  password: string;
+  onChange: (value: string) => void;
+  pending: boolean;
+}): JSX.Element {
+  const { t } = useLang();
+  return (
+    <label className="flex flex-col gap-2">
+      <span>{t("login.password")}</span>
+      <input
+        type="password"
+        autoComplete="current-password"
+        autoFocus
+        value={password}
+        onChange={(e) => onChange(e.target.value)}
+        disabled={pending}
+        className="input-pill min-h-11"
+      />
+    </label>
+  );
+}
+
+// 送信ボタンと、もう一方の画面への行き来。
+function LoginSubmitRow({
+  pending,
+  valid,
+  onOther,
+}: {
+  pending: boolean;
+  valid: boolean;
+  onOther: () => void;
+}): JSX.Element {
+  const { t } = useLang();
+  return (
+    <>
+      <button
+        type="submit"
+        disabled={pending || !valid}
+        className="min-h-11 rounded-full bg-primary text-primary-foreground px-4 py-3 disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
+        style={{ fontSize: "1rem" }}
+      >
+        <span role={pending ? "status" : undefined}>{t(pending ? "login.pending" : "login.submit")}</span>
+      </button>
+      <a
+        href="/register"
+        onClick={(e) => {
+          e.preventDefault();
+          onOther();
+        }}
+        className="plan-chip self-center inline-flex items-center px-4"
+        style={{ fontSize: "0.875rem", minHeight: "44px" }}
+      >
+        {t("login.to_register")}
+      </a>
+    </>
   );
 }

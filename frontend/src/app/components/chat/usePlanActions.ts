@@ -42,6 +42,66 @@ export function replyMessage(payload: PlanPayload, reply: string, revealId: stri
   };
 }
 
+// /plan の返事から、会話に出す本文を選ぶ（プランがあれば返事、質問が要れば質問文、なければメモ）。
+function replyTextOf(payload: PlanPayload): string | null | undefined {
+  return payload.status === "ok"
+    ? payload.reply_message
+    : payload.status === "need_question" || payload.status === "need_experience"
+      ? payload.question?.text
+      : (payload.reply_message ?? payload.notes?.[0]);
+}
+
+// 回答の吹き出しの前に聞き返しの文、後ろに返事を差し込んだ会話を返す。
+function insertBubbleReplies(
+  messages: ChatMessage[],
+  bubble: ChatMessage,
+  {
+    payload,
+    planner,
+    reply,
+    revealId,
+    action,
+  }: { payload: PlanPayload; planner: UsePlan; reply: string | undefined; revealId: string; action: PlanAction },
+): ChatMessage[] {
+  return messages.flatMap((m, index) =>
+    m === bubble
+      ? [
+          ...(payload.question_message &&
+          !(messages[index - 1]?.role === "assistant" && messages[index - 1]?.text === payload.question_message)
+            ? [
+                {
+                  role: "assistant" as const,
+                  text: payload.question_message,
+                  hasPlan: true,
+                  thought: planner.plan?.thought,
+                  elapsed_ms: planner.plan?.elapsed_ms,
+                  toolTrace: planTraceEntries(planner.plan?.trace),
+                },
+              ]
+            : []),
+          m,
+          ...(reply !== undefined ? [replyMessage(payload, reply, revealId, action)] : []),
+        ]
+      : [m],
+  );
+}
+
+// 回答の吹き出しなしで出発・到着だけを変えた操作か（静かに反映する）。
+function isQuietRouteChange(action: PlanAction, answer: string | undefined): boolean {
+  return (
+    answer === undefined &&
+    action.kind === "set_condition" &&
+    ["origin", "destination", "destination_same"].includes(action.key)
+  );
+}
+
+// 返事の文（案の変更で文が無いときは空文字、何も出さないなら undefined）。
+function replyOf(payload: PlanPayload): string | undefined {
+  return (
+    payload.reply_message ?? (payload.status === "ok" && payload.proposal_no && payload.change_note ? "" : undefined)
+  );
+}
+
 export function usePlanActions({ session, planner, reveal, anchor, composer, io, busy }: Options) {
   const { t } = useLang();
   const { mountedRef, setMessages } = session;
@@ -64,10 +124,7 @@ export function usePlanActions({ session, planner, reveal, anchor, composer, io,
         if (!mountedRef.current) return;
         answer = t("origin.answer");
       }
-      const quiet =
-        answer === undefined &&
-        action.kind === "set_condition" &&
-        ["origin", "destination", "destination_same"].includes(action.key);
+      const quiet = isQuietRouteChange(action, answer);
       const bubble: ChatMessage | undefined =
         answer === undefined ? undefined : { role: "user", text: answer, hasPlan: true };
       if (bubble) {
@@ -82,15 +139,8 @@ export function usePlanActions({ session, planner, reveal, anchor, composer, io,
       void planner
         .apply(action, answer, (payload) => {
           if (!mountedRef.current || (quiet && !payload.request_message)) return;
-          const text =
-            payload.status === "ok"
-              ? payload.reply_message
-              : payload.status === "need_question" || payload.status === "need_experience"
-                ? payload.question?.text
-                : (payload.reply_message ?? payload.notes?.[0]);
-          const reply =
-            payload.reply_message ??
-            (payload.status === "ok" && payload.proposal_no && payload.change_note ? "" : undefined);
+          const text = replyTextOf(payload);
+          const reply = replyOf(payload);
           const revealId = createClientTurnId();
           // /chat のストリーミングと保存された会話は、この /plan の間合いに入れない。
           if ((answer !== undefined || payload.request_message || payload.trace?.length) && text)
@@ -117,30 +167,7 @@ export function usePlanActions({ session, planner, reveal, anchor, composer, io,
             return;
           }
           setMessages((messages) =>
-            messages.flatMap((m, index) =>
-              m === bubble
-                ? [
-                    ...(payload.question_message &&
-                    !(
-                      messages[index - 1]?.role === "assistant" &&
-                      messages[index - 1]?.text === payload.question_message
-                    )
-                      ? [
-                          {
-                            role: "assistant" as const,
-                            text: payload.question_message,
-                            hasPlan: true,
-                            thought: planner.plan?.thought,
-                            elapsed_ms: planner.plan?.elapsed_ms,
-                            toolTrace: planTraceEntries(planner.plan?.trace),
-                          },
-                        ]
-                      : []),
-                    m,
-                    ...(reply !== undefined ? [replyMessage(payload, reply, revealId, action)] : []),
-                  ]
-                : [m],
-            ),
+            insertBubbleReplies(messages, bubble, { payload, planner, reply, revealId, action }),
           );
         })
         .then(

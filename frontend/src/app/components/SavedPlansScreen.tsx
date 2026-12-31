@@ -7,14 +7,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 
-import { showDeleted } from "../lib/toasts";
-import { changeSidebarItem } from "../lib/conversations";
 import { ApiError } from "../lib/api";
 import { AuthError, unavailableMessage } from "../lib/auth";
-import { getLang, t, useLang } from "../lib/i18n";
-import { deleteSaved, getSaved, listSaved, type SavedDetail, type SavedSummary } from "../lib/savedPlans";
+import { t, useLang } from "../lib/i18n";
+import { getSaved, listSaved, type SavedDetail, type SavedSummary } from "../lib/savedPlans";
 import { useRoute } from "../lib/useRoute";
 import { PlanPanel, type PlanControls } from "./PlanPanel";
+import { isNotFound } from "./savedPlansHelpers";
+import { Retry, SavedListContent, SavedListHeader, type Load } from "./SavedPlansParts";
 
 const LIST_PATH = "/my-plans";
 /** 削除済みのプランを開こうとしたとき（別の端末で削除）の1行。今の言語で作る。 */
@@ -26,31 +26,11 @@ function detailIdOf(path: string): number | null {
   return m ? Number(m[1]) : null;
 }
 
-/** 404（他人の id・削除済み）。 */
-function isNotFound(e: unknown): boolean {
-  return e instanceof ApiError && e.status === 404;
-}
-
-type Load<T> = { state: "loading" } | { state: "ready"; data: T } | { state: "failed"; message: string };
-
 /** 失敗の1行。5xx・通信断は共通の文、ほか（404 など）はサーバの detail。 */
 function failMessage(e: unknown): string {
   if (e instanceof ApiError && (e.status === 0 || e.status >= 500)) return unavailableMessage();
   if (e instanceof ApiError) return e.message;
   return unavailableMessage();
-}
-
-/** 登録日時（日本時間。英語は en-US の並び）。 */
-function savedAtLabel(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleString(getLang() === "en" ? "en-US" : "ja-JP", {
-    timeZone: "Asia/Tokyo",
-    month: getLang() === "en" ? "short" : "numeric",
-    day: "numeric",
-    hour: getLang() === "en" ? "numeric" : "2-digit",
-    minute: "2-digit",
-  });
 }
 
 const noop = () => {};
@@ -66,7 +46,7 @@ export function SavedPlansScreen({
   enteredFromChat?: boolean;
   onAuthError: () => void;
 }) {
-  const { t } = useLang();
+  useLang();
   const [list, setList] = useState<Load<SavedSummary[]>>({ state: "loading" });
   const [attempt, setAttempt] = useState(0);
   const { path, navigate } = useRoute();
@@ -138,164 +118,21 @@ export function SavedPlansScreen({
 
   return (
     <div className="h-full flex flex-col bg-background" data-testid="saved-plans">
-      <header className="flex items-center gap-2 px-2 h-14 shrink-0 border-b border-border">
-        <button type="button" onClick={onBack} className="back-button">
-          {t("saved.back_to_chat")}
-        </button>
-        <span className="flex-1" />
-        <h1 className="pr-3 font-sans text-foreground" style={{ fontSize: "1rem" }}>
-          {t("saved.title")}
-        </h1>
-      </header>
+      <SavedListHeader onBack={onBack} />
       <div className="flex-1 min-h-0 overflow-y-auto">
         <div className="mx-auto w-full max-w-[640px] px-4 py-4">
-          {notice && (
-            <p role="status" className="mb-3 text-foreground" style={{ fontSize: "0.875rem" }}>
-              {notice}
-            </p>
-          )}
-          {list.state === "loading" && (
-            <p className="flex items-center gap-2 text-muted-foreground" style={{ fontSize: "0.875rem" }} role="status">
-              <Loader2 size={16} className="animate-spin" aria-hidden />
-              {t("app.loading")}
-            </p>
-          )}
-          {list.state === "failed" && <Retry message={list.message} onRetry={() => setAttempt((n) => n + 1)} />}
-          {list.state === "ready" && list.data.length === 0 && (
-            <div>
-              <p className="text-body" style={{ fontSize: "0.875rem" }}>
-                {t("saved.empty")}
-              </p>
-              <button
-                type="button"
-                onClick={onBack}
-                className="mt-3 min-h-11 rounded-lg border border-primary px-5 text-sm text-primary"
-              >
-                {t("saved.start")}
-              </button>
-            </div>
-          )}
-          {list.state === "ready" && list.data.length > 0 && (
-            <ul className="flex flex-col gap-0">
-              {list.data.map((row) => (
-                <SavedRow
-                  key={row.id}
-                  row={row}
-                  onOpen={() => openDetail(row.id)}
-                  onDeleted={() => removeRow(row.id)}
-                  onRestored={() => setAttempt((n) => n + 1)}
-                  fail={fail}
-                />
-              ))}
-            </ul>
-          )}
+          <SavedListContent
+            list={list}
+            notice={notice}
+            onBack={onBack}
+            onRetry={() => setAttempt((n) => n + 1)}
+            onOpen={openDetail}
+            onDeleted={removeRow}
+            fail={fail}
+          />
         </div>
       </div>
     </div>
-  );
-}
-
-function Retry({ message, onRetry }: { message: string; onRetry: () => void }) {
-  const { t } = useLang();
-  return (
-    <div className="flex flex-col items-start gap-3">
-      <p role="alert" className="text-foreground" style={{ fontSize: "0.875rem" }}>
-        {message}
-      </p>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="rounded-[12px] border border-primary bg-card px-5 text-primary"
-        style={{ fontSize: "0.875rem", minHeight: "44px" }}
-      >
-        {t("app.retry")}
-      </button>
-    </div>
-  );
-}
-
-/** 一覧の1行。押すと詳細、「削除」の後は通知から元に戻す。 */
-function SavedRow({
-  row,
-  onOpen,
-  onDeleted,
-  onRestored,
-  fail,
-}: {
-  row: SavedSummary;
-  onOpen: () => void;
-  onDeleted: () => void;
-  onRestored: () => void;
-  fail: (e: unknown) => string | null;
-}) {
-  const { t } = useLang();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const doDelete = () => {
-    setBusy(true);
-    setError(null);
-    deleteSaved(row.id).then(
-      () => {
-        showDeleted(async () => {
-          await changeSidebarItem(`/plans/saved/${row.id}`, "PATCH", { restore: true });
-          onRestored();
-        });
-        onDeleted();
-      },
-      (e: unknown) => {
-        // 404 は別の端末で削除済み。消えたものとして扱う。
-        if (isNotFound(e)) {
-          onDeleted();
-          return;
-        }
-        setBusy(false);
-        const message = fail(e);
-        if (message !== null) setError(message);
-      },
-    );
-  };
-
-  return (
-    <li className="summary-card" data-testid="saved-row">
-      <button
-        type="button"
-        className="block w-full text-left"
-        style={{ minHeight: "44px" }}
-        onClick={onOpen}
-        data-testid="saved-open"
-      >
-        <h2 className="plan-title" style={{ fontSize: "1rem" }}>
-          {row.title}
-        </h2>
-        <ul className="mt-1.5 flex flex-col gap-0.5">
-          {row.slots_summary.map((line) => (
-            <li key={line} className="text-body" style={{ fontSize: "0.875rem" }} data-testid="saved-slot-line">
-              {line}
-            </li>
-          ))}
-        </ul>
-        <p className="mt-1.5 text-muted-foreground" style={{ fontSize: "0.875rem" }}>
-          {t("saved.at", { at: savedAtLabel(row.saved_at) })}
-        </p>
-      </button>
-      <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
-        <button
-          type="button"
-          disabled={busy}
-          aria-busy={busy}
-          className="min-h-11 px-4 text-sm text-muted-foreground underline"
-          onClick={doDelete}
-        >
-          {t("saved.delete")}
-        </button>
-      </div>
-      {error && (
-        <p role="alert" className="mt-1 text-destructive" style={{ fontSize: "0.875rem" }}>
-          {error}
-        </p>
-      )}
-    </li>
   );
 }
 

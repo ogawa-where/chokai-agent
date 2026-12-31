@@ -179,6 +179,14 @@ export class BeechScene {
     const sway = still ? 0 : Math.sin(this.elapsed * 0.85) * Math.min(1.1, 0.45 + this.wind * 0.55);
     c.lineCap = "round";
     c.lineJoin = "round";
+    this.paintTrunk(c, p, sway);
+    this.paintCrown(c, p, sway);
+    this.paintGround(c, p);
+    this.paintLeaves(c, p, still);
+    c.restore();
+  }
+  // 幹と太い枝を描く。
+  private paintTrunk(c: CanvasRenderingContext2D, p: BeechPalette, sway: number) {
     // 上へ伸びる枝でブナの立ち上がる樹形を表す。
     const strokes: [string, number, number, number, number, number, number, number][] = [
       [p.trunkDark, 5.2, 51, 96, 55, 77, 51, 63],
@@ -202,6 +210,9 @@ export class BeechScene {
     c.quadraticCurveTo(54, 85, 61, 96);
     c.closePath();
     c.fill();
+  }
+  // 樹冠を風の揺れの分だけずらして描く。
+  private paintCrown(c: CanvasRenderingContext2D, p: BeechPalette, sway: number) {
     c.save();
     c.translate(sway, 0);
     c.fillStyle = p.crown;
@@ -240,6 +251,9 @@ export class BeechScene {
       }
     }
     c.restore();
+  }
+  // 足元の地面の線を描く。
+  private paintGround(c: CanvasRenderingContext2D, p: BeechPalette) {
     if (this.detail.ground !== false) {
       c.strokeStyle = p.crown;
       c.globalAlpha = 0.36;
@@ -249,6 +263,9 @@ export class BeechScene {
       c.quadraticCurveTo(50, 92, 91, 96);
       c.stroke();
     }
+  }
+  // 舞う葉（静止画では地面の 3 枚）を描く。
+  private paintLeaves(c: CanvasRenderingContext2D, p: BeechPalette, still: boolean) {
     c.globalAlpha = 1;
     const leaves = still
       ? [
@@ -278,6 +295,5 @@ export class BeechScene {
       }
       c.restore();
     }
-    c.restore();
   }
 }

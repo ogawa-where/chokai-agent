@@ -3,10 +3,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { adminCall, type AdminUser, type ModelStatus } from "../lib/admin";
 import { AuthError, authErrorMessage, type User } from "../lib/auth";
 import { useLang } from "../lib/i18n";
-import { ModelSection, UserFilters, UserTable, button } from "./AdminSections";
-
-type Confirmation =
-  { kind: "role"; user: AdminUser; role: "admin" | "member" } | { kind: "model"; target: "detailed" | "fast" };
+import {
+  AdminConfirmDialog,
+  AdminErrorBanner,
+  ModelSection,
+  UserFilters,
+  UserTable,
+  button,
+  type Confirmation,
+} from "./AdminSections";
 
 export function AdminScreen({
   user,
@@ -150,18 +155,13 @@ export function AdminScreen({
         ) : (
           <>
             {error && (
-              <div role="alert">
-                <p>{error}</p>
-                <button
-                  className={button}
-                  onClick={() => {
-                    setError(undefined);
-                    void Promise.all([refreshUsers(), refreshModel()]).catch(failed);
-                  }}
-                >
-                  {t("admin.retry")}
-                </button>
-              </div>
+              <AdminErrorBanner
+                error={error}
+                onRetry={() => {
+                  setError(undefined);
+                  void Promise.all([refreshUsers(), refreshModel()]).catch(failed);
+                }}
+              />
             )}
             <ModelSection
               model={model}
@@ -203,44 +203,14 @@ export function AdminScreen({
             </section>
           </>
         )}
-        <dialog
-          ref={dialog}
-          onCancel={(e) => {
-            if (pending) e.preventDefault();
-            else setConfirmation(undefined);
-          }}
-          className="admin-dialog rounded-xl border border-border bg-card p-5 text-foreground backdrop:bg-black/30"
-          aria-labelledby="admin-confirm"
-        >
-          <h2 id="admin-confirm" className="font-bold">
-            {t("admin.confirm_title")}
-          </h2>
-          <p className="mt-2">
-            {confirmation?.kind === "role"
-              ? t("admin.confirm_role", {
-                  name: confirmation.user.display_name,
-                  role: confirmation.role === "admin" ? "Admin" : "Member",
-                })
-              : confirmation
-                ? t("admin.confirm_model", { model: modelName(confirmation.target) })
-                : ""}
-          </p>
-          {confirmation?.kind === "role" && confirmation.role === "member" && (
-            <p className="mt-2">{t("admin.demote_warning")}</p>
-          )}
-          <div className="mt-4 flex flex-wrap gap-3">
-            <button className={button} disabled={pending} onClick={() => setConfirmation(undefined)}>
-              {t("admin.cancel")}
-            </button>
-            <button
-              className={`${button} border-primary bg-primary text-primary-foreground`}
-              disabled={pending}
-              onClick={() => void confirm()}
-            >
-              {t("admin.confirm")}
-            </button>
-          </div>
-        </dialog>
+        <AdminConfirmDialog
+          dialogRef={dialog}
+          confirmation={confirmation}
+          pending={pending}
+          modelName={modelName}
+          onCancel={() => setConfirmation(undefined)}
+          onConfirm={() => void confirm()}
+        />
       </div>
     </main>
   );

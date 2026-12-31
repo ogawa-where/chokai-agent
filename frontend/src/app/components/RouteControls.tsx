@@ -1,5 +1,7 @@
 import type { Item } from "./ConditionList";
 import { RouteFieldPicker } from "./RouteFieldPicker";
+import { RoutePickHint, RouteSameSwitch } from "./RouteControlsParts";
+import { routeFieldName, routePointName, trapSheetTab } from "./routeControlsHelpers";
 // 出発地・到着地を保存する小さなシート。条件の一覧の「出発・到着」の行から開く。
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
@@ -75,19 +77,7 @@ export function RouteControls({
         event.stopPropagation();
         close();
       }
-      if (event.key === "Tab") {
-        const items = Array.from(dialog.current?.querySelectorAll<HTMLElement>("button:not(:disabled), input") ?? []);
-        const first = items[0],
-          last = items.at(-1);
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault();
-          last?.focus();
-        }
-        if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first?.focus();
-        }
-      }
+      if (event.key === "Tab") trapSheetTab(event, dialog.current);
     };
     document.addEventListener("keydown", key, true);
     return () => {
@@ -113,30 +103,10 @@ export function RouteControls({
   const origin = plan?.plan_state.origin;
   const destination = plan?.plan_state.destination ?? origin;
   const same = separate === null ? !plan?.plan_state.destination : !separate;
-  const name = (key: "origin" | "destination", point?: Origin | null) => {
-    const pending = draft.find((i) => i.key === key);
-    if (pending) {
-      const found = origins.find((o) => o.id === pending.value);
-      return found
-        ? en
-          ? found.name_en || found.label
-          : found.label
-        : String(pending.value).startsWith("here:")
-          ? t("conditions.here")
-          : en
-            ? "Map location"
-            : "地図で選んだ地点";
-    }
-    if (!point) return en ? "Not selected" : "未選択";
-    if (!en) return point.label;
-    return (
-      origins.find((o) => o.id === point.ref)?.name_en ||
-      (point.kind === "here" ? "current location" : point.ref ? point.label : "Map location")
-    );
-  };
+  const name = (key: "origin" | "destination", point?: Origin | null) =>
+    routePointName({ key, point, draft, origins, en, t });
   const title = en ? "Change route" : "ルートを変更";
-  const fieldName = (key: "origin" | "destination") =>
-    key === "origin" ? (en ? "Start" : "出発地") : en ? "Destination" : "到着地";
+  const fieldName = (key: "origin" | "destination") => routeFieldName(key, en);
   const save = (key: "origin" | "destination", value: string) => {
     setDraft((old) => [
       ...old.filter((i) => i.key !== key && !(key === "destination" && i.key === "destination_same")),
@@ -150,21 +120,15 @@ export function RouteControls({
   return (
     <div className="route-controls" data-testid="route-controls">
       {picking && (
-        <p className="route-pick-hint" role="status">
-          {en
-            ? `Tap the map to select ${fieldName(picking).toLowerCase()}`
-            : `地図をタップして${fieldName(picking)}を選んでください`}{" "}
-          <button
-            className="route-button"
-            onClick={() => {
-              route.cancelPicking();
-              setPicking(null);
-              button.current?.focus();
-            }}
-          >
-            {en ? "Cancel" : "取り消し"}
-          </button>
-        </p>
+        <RoutePickHint
+          en={en}
+          fieldName={fieldName(picking)}
+          onCancel={() => {
+            route.cancelPicking();
+            setPicking(null);
+            button.current?.focus();
+          }}
+        />
       )}
       {open && (
         <div
@@ -188,28 +152,24 @@ export function RouteControls({
             >
               {fieldName("origin")}: {name("origin", origin)}
             </button>
-            <label className="route-choice">
-              <input
-                type="checkbox"
-                role="switch"
-                checked={same}
-                onChange={(e) => {
-                  if (e.target.checked) {
-                    setSeparate(false);
-                    setDraft((old) => [
-                      ...old.filter((i) => i.key !== "destination" && i.key !== "destination_same"),
-                      { key: "destination_same", value: true },
-                    ]);
-                    setField(null);
-                  } else {
-                    setSeparate(true);
-                    setDraft((old) => old.filter((i) => i.key !== "destination_same"));
-                    setField("destination");
-                  }
-                }}
-              />
-              {en ? "Same as start" : "出発地と同じ"}
-            </label>
+            <RouteSameSwitch
+              checked={same}
+              en={en}
+              onChange={(checked) => {
+                if (checked) {
+                  setSeparate(false);
+                  setDraft((old) => [
+                    ...old.filter((i) => i.key !== "destination" && i.key !== "destination_same"),
+                    { key: "destination_same", value: true },
+                  ]);
+                  setField(null);
+                } else {
+                  setSeparate(true);
+                  setDraft((old) => old.filter((i) => i.key !== "destination_same"));
+                  setField("destination");
+                }
+              }}
+            />
             {(!same || field === "destination") && (
               <button className="route-choice" onClick={() => setField("destination")}>
                 {fieldName("destination")}: {name("destination", destination)}
