@@ -161,19 +161,7 @@ def _conditions_line(ctx: PlanContext, tr: Callable[..., str], lang: str) -> str
 
 def _decisions_weather_and_safety(r: _DecisionsRun) -> Any:
     """地域・好み・天気・安全の判断の文を集める。"""
-    area_line, conditions, ctx, focus, lang, res, safety, state, uncombined, weather, weather_line = (
-        r.area_line,
-        r.conditions,
-        r.ctx,
-        r.focus,
-        r.lang,
-        r.res,
-        r.safety,
-        r.state,
-        r.uncombined,
-        r.weather,
-        r.weather_line,
-    )
+    ctx, focus, lang, res, state, uncombined, weather = r.ctx, r.focus, r.lang, r.res, r.state, r.uncombined, r.weather
 
     def tr(key: str, **args) -> str:
         return t("decision." + key, lang, **args)
