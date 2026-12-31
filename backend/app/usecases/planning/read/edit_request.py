@@ -355,18 +355,7 @@ def _ops_clauses_and_special(r: _OpsRun) -> Any:
     """文を句に分けて別々に読む再帰、境目・無い種類・昼・時間帯などの決まった言い回しを読む。"""
     from app.catalog.activity_store import get_planning_data
 
-    clause, current, data, op, shown, target, text, turn, user_text, when = (
-        r.clause,
-        r.current,
-        r.data,
-        r.op,
-        r.shown,
-        r.target,
-        r.text,
-        r.turn,
-        r.user_text,
-        r.when,
-    )
+    clause, data, op, shown, text, turn, user_text = r.clause, r.data, r.op, r.shown, r.text, r.turn, r.user_text
     shown = turn.latest or turn.plan_payload
     if not shown or shown.status != "ok":
         return []
@@ -441,13 +430,10 @@ def _ops_clauses_and_special(r: _OpsRun) -> Any:
     if re.search(r"水辺.*(?:休む|休憩).*足せ|\badd\b.*relax by the water", text):
         return [PlanEditOp(op="add", kind="water_break")]
     r.clause = clause
-    r.current = current
     r.data = data
     r.op = op
     r.shown = shown
-    r.target = target
     r.text = text
-    r.when = when
     return _CONTINUE
 
 
@@ -586,18 +572,7 @@ def _add_day_shape_ops(
 
 def _ops_conditions(r: _OpsRun) -> Any:
     """昼・ゆっくり・件数・入れ替えなど、言い回しごとの操作を読む。"""
-    clause, current, data, op, shown, target, text, turn, user_text, when = (
-        r.clause,
-        r.current,
-        r.data,
-        r.op,
-        r.shown,
-        r.target,
-        r.text,
-        r.turn,
-        r.user_text,
-        r.when,
-    )
+    data, shown, text, turn, user_text = r.data, r.shown, r.text, r.turn, r.user_text
     out = _phrase_ops(text, user_text, shown, turn, data)
     parsed = _add_time_ops(text, user_text, shown, out)
     _add_clause_ops(text, out, shown, turn, data)
