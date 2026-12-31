@@ -1,14 +1,13 @@
-import { AREA_IDS } from "../lib/areas";
 import { keepHyphenated } from "../lib/nowrap";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 // 条件は 1 行の要約で示し、押すと設定の一覧（縦の行）で直す（検索条件の要約バー→一覧の型）。
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLang, type TKey } from "../lib/i18n";
-import { INTEREST_TAGS, interestLabel, type PlanAction, type PlanPayload } from "../lib/plan";
+import type { PlanAction, PlanPayload } from "../lib/plan";
 import type { RouteSearch } from "../lib/useRouteSearch";
 import { BottomSheet } from "./BottomSheet";
 import { ConditionForm, type ConditionKind } from "./ConditionForm";
-import { draftItemLabel, placeLabel, shortValue, useOriginLabels } from "./conditionLabels";
+import { areasValue, draftItemLabel, interestValue, placeLabel, shortValue, useOriginLabels } from "./conditionLabels";
 import { ConditionModeRow, ConditionPreferencesRow, ConditionRow } from "./ConditionListParts";
 
 export type Item = { key: string; value: string | number | boolean | string[] };
@@ -80,29 +79,9 @@ function useConditionValues(plan: PlanPayload, draft: Item[]) {
   const valueOf = (kind: ConditionKind) => {
     const group = GROUPS.find((g) => g.kind === kind)!;
     const pending = draft.filter((i) => group.keys.includes(i.key));
-    if (kind === "areas") {
-      const ids = (pending[0]?.value ?? plan.plan_state.conditions.areas?.value ?? []) as string[];
-      return {
-        pending,
-        value: ids.length
-          ? ids
-              .flatMap((id) => {
-                const area = AREA_IDS.find((area) => area === id);
-                return area ? [t(`area.${area}`)] : [];
-              })
-              .join(sep)
-          : t("conditions.areas_auto"),
-      };
-    }
+    if (kind === "areas") return { pending, value: areasValue(plan, pending, t, sep) };
     if (kind === "origin") return { pending, value: originValue() };
-    if (kind === "interest") {
-      const selected = INTEREST_TAGS.filter((tag) => {
-        const item = pending.find((i) => String(i.value).split(":")[0] === tag.id);
-        const original = plan.plan_state.interests[tag.id];
-        return item ? !String(item.value).endsWith(":neutral") : original && original.mean > 0 && !original.avoid;
-      });
-      return { pending, value: selected.map((tag) => interestLabel(tag, lang)).join(sep) };
-    }
+    if (kind === "interest") return { pending, value: interestValue(plan, pending, lang, sep) };
     const labels = [
       ...plan.assumptions
         .filter((a) => group.keys.includes(a.key) && !pending.some((i) => i.key === a.key) && !(a.key in FLAGS))

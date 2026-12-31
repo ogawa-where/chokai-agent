@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getOrigins } from "../lib/route";
-import { dateLabel, type PlanPayload } from "../lib/plan";
+import { AREA_IDS } from "../lib/areas";
+import { INTEREST_TAGS, dateLabel, interestLabel, type PlanPayload } from "../lib/plan";
 import type { Lang, TKey } from "../lib/i18n";
 import type { Item } from "./ConditionList";
 
@@ -86,4 +87,27 @@ export function shortValue(key: string, label: string): string {
       .replace(/まで$/, "");
   if (key === "effort") return label.replace(/\s*\([^)]*\)|（[^）]*）/g, "");
   return label;
+}
+
+// 「エリア」の行の値（下書きがあればそれ、なければ今のプランの指定。無ければおまかせ）。
+export function areasValue(plan: PlanPayload, pending: Item[], t: Translate, sep: string): string {
+  const ids = (pending[0]?.value ?? plan.plan_state.conditions.areas?.value ?? []) as string[];
+  return ids.length
+    ? ids
+        .flatMap((id) => {
+          const area = AREA_IDS.find((area) => area === id);
+          return area ? [t(`area.${area}`)] : [];
+        })
+        .join(sep)
+    : t("conditions.areas_auto");
+}
+
+// 「関心」の行の値（下書きで「なし」にしたものは外す）。
+export function interestValue(plan: PlanPayload, pending: Item[], lang: Lang, sep: string): string {
+  const selected = INTEREST_TAGS.filter((tag) => {
+    const item = pending.find((i) => String(i.value).split(":")[0] === tag.id);
+    const original = plan.plan_state.interests[tag.id];
+    return item ? !String(item.value).endsWith(":neutral") : original && original.mean > 0 && !original.avoid;
+  });
+  return selected.map((tag) => interestLabel(tag, lang)).join(sep);
 }
