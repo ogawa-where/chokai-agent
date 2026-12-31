@@ -191,6 +191,7 @@ make index          # 検索インデックスを GPU で作り直す（vLLM を
 | 獅子ヶ鼻湿原の問題集 | `eval/README.md`、`eval/shishigahana_qa.jsonl` |
 | プラン提案（条件の取り出し・判定規則・データ監査） | `eval/stage2/README.md` |
 | 対話の台本 | `eval/dialogue/README.md` |
+| LLM の使用量（入力・キャッシュ命中・TTFT）の再生 | `eval/usage_replay.py`、使い方は [llm.md](llm.md) §4.4 |
 | 安全の不変条件 | `backend/tests/planning/engine/test_planning_invariants.py`（`pytest -m slow`） |
 
 測定の方法と数字は [evaluation.md](evaluation.md) にあります。

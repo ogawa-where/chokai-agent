@@ -38,6 +38,7 @@ def build_intent_llm(settings):
     schema["required"] = list(schema["properties"])
     return build_endpoint_model(
         settings,
+        purpose="intent",
         temperature=0,
         max_tokens=64,
         timeout=INTENT_TIMEOUT_S,

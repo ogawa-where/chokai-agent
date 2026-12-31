@@ -16,6 +16,7 @@ def build_llm(settings: Settings):
 
     return build_endpoint_model(
         settings,
+        purpose="agent",
         temperature=settings.llm_temperature,
         top_p=settings.llm_top_p,
         presence_penalty=settings.llm_presence_penalty,
@@ -31,6 +32,7 @@ def build_rewrite_llm(settings: Settings):
 
     return build_endpoint_model(
         settings,
+        purpose="rewrite",
         temperature=0.0,
         max_tokens=settings.answer_rewrite_max_tokens,
         timeout=settings.answer_rewrite_timeout_s,

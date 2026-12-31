@@ -192,6 +192,7 @@ def build_title_llm(settings):
 
     return build_endpoint_model(
         settings,
+        purpose="title",
         temperature=0.1,
         max_tokens=80,
         timeout=TITLE_TIMEOUT_S,
