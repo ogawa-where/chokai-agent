@@ -4,7 +4,7 @@
 プラン編集の依頼かの判定 `edit_requested` は usecases/dialogue/edit_requested.py、問いを言う短い LLM `build_writer_llm` は
 usecases/backends/llm_pool.py にある（どちらも intent_router・question_writer と共有するため、このパッケージの外に置く）。
 
-モジュールは平らに並ぶ。ターンの時間順（文脈 → コードだけの経路 → グラフ → 整形）に 5 グループで並べる:
+モジュールは平らに並ぶ。ターンの時間順（文脈 → コードだけの経路 → グラフ → 整形）にグループ分けして並べる:
 
 - 入口: entry（`stream_chat_turn` と、コードだけの経路の順序表 `ROUTE`）・context（段が共有する `TurnContext`）
 - コードだけで返す経路: intent_stage（意図の判定）・edit_confirm_stages（プランを変えない確認・聞き返し）・plan_reference（「この温泉」を

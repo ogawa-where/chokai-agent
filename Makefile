@@ -148,7 +148,7 @@ doctor: ## 起動に必要な前提を1つずつ診断する
 		:)
 	@echo "==> 診断おわり（NG が無ければ make up）"
 
-osrm-build: ## ルート検索用に東北の道路網を取得・前処理する（data/osrm/。PROFILE=car|foot|all（既定 all）。済んだ段は飛ばす。FORCE=1 で選んだ手段をやり直す）
+osrm-build: ## 東北の道路網を取得・前処理する（PROFILE=car|foot|all、FORCE=1 でやり直す）
 	@case "$(or $(PROFILE),all)" in car|foot|all) ;; *) echo "PROFILE= は car / foot / all"; exit 1;; esac
 	@mkdir -p $(OSRM_DIR)
 	@# FORCE=1 は選んだ手段の出力だけ消す（車は pbf も消して取り直す。徒歩の pbf は車のものへのリンク／コピー）
@@ -299,7 +299,7 @@ day-end: ## 一日の終わり：バックアップ → 書き出し（db-backup
 	$(MAKE) export-experiment
 
 .PHONY: fast-create
-fast-create: ## 「はやい」のコンテナを初回作成する（起動しない）
+fast-create: ## 軽量モデル用の vLLM（vllm-fast）のコンテナを初回作成する（起動しない）
 	$(COMPOSE) --profile fast create vllm-fast
 
 .PHONY: cert

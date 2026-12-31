@@ -62,7 +62,7 @@ async def test_shown_area_edits(text, areas):
     t.now, t.weather = (
         EDIT_NOW,
         fair(EDIT_DAY, now=EDIT_NOW),
-    )  # 表示中のプランの日（10/29）が過ぎていない今（組み直しができる日）で試す。以前は今が 11/9 で、日が過ぎて組めない結果が通っていた
+    )  # 表示中のプランの日（10/29）が過ぎていない今（組み直しができる日）で試す（日が過ぎた今だと、組めない結果が通ってしまう）
     result = await run_plan_day(PlanDayArgs(), t, Settings())
     assert result is not shown and result.plan_state.conditions.areas.value == areas
     assert result.edit_result["reply"] == result.change_note

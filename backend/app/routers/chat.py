@@ -68,9 +68,8 @@ async def _undo_events(
     """チャットでの undo を保存して、plan イベントと文のイベントにする（戻せなければ、そう言う文だけ）。"""
     try:
         done = await plan_action.undo_in_chat(repos, prep, utcnow(), settings, fields)
-    except (
-        plan_action.UndoFieldUnchanged
-    ) as exc:  # 「日付を元に戻して」で、直前の変更は日付ではなかった：戻さず、そう言う
+    # 「日付を元に戻して」で、直前の変更は日付ではなかった：戻さず、そう言う
+    except plan_action.UndoFieldUnchanged as exc:
         return [{"event": "token", "data": {"text": str(exc)}}]
     except plan_action.UndoUnavailable:  # 前の案を組み直せない：プランは変えず、そう言う
         return [{"event": "token", "data": {"text": t("undo.unavailable", prep.lang)}}]

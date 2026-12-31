@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-import unicodedata
 from collections.abc import Sequence
 from functools import cache
 
@@ -19,6 +18,7 @@ from app.usecases.planning.read.kind_words import kind_entry, kind_filter, said_
 from app.usecases.planning.read.matching import evidence_ok, kana, mention_fold, mention_terms, place_aliases
 from app.usecases.planning.read.preference_mentions import INTEREST_WORDS, mask_place_names
 from app.usecases.planning.read.request_kind import YES, declined, short_reply
+from app.usecases.text import nfkc_fold
 
 NATURE_TAGS: tuple[InterestTag, ...] = ("wetland_forest", "water", "mountain")
 
@@ -32,13 +32,9 @@ class EditContext(BaseModel):
     periods: dict[str, str] = Field(default_factory=dict)
 
 
-def _norm(text: str) -> str:
-    return unicodedata.normalize("NFKC", text).casefold()
-
-
 def mentioned_tags(text: str) -> list[InterestTag]:
     # 「hot spring」は温泉で、水（湧水の spring）ではない
-    t = re.sub(r"\bhot[ -]?springs?\b", "onsen", mask_place_names(_norm(text)))
+    t = re.sub(r"\bhot[ -]?springs?\b", "onsen", mask_place_names(nfkc_fold(text)))
     if re.search(r"自然|アウトドア|\b(?:nature|outdoors?)\b", t):
         return list(NATURE_TAGS)
     return [
@@ -190,7 +186,7 @@ def removal_requested(text: str, data=None) -> bool:
         from app.catalog.activity_store import get_planning_data
 
         data = get_planning_data()
-    t = _norm(text)
+    t = nfkc_fold(text)
     named = mentions(t, data)
     topic = _removal_topic(t)
     if not (
@@ -249,12 +245,12 @@ _MORE = r"もう\s*(?:1つ|一つ|ひとつ|いっこ|1こ|1個|一個|一か所
 
 
 def edit_clauses(text):
-    return [c.strip() for c in re.split(r"[。．!?！？;；]|(?<=\.)(?=\s)|\b(?:but|and)\b", _norm(text)) if c.strip()]
+    return [c.strip() for c in re.split(r"[。．!?！？;；]|(?<=\.)(?=\s)|\b(?:but|and)\b", nfkc_fold(text)) if c.strip()]
 
 
 def quoted_question(text: str) -> bool:
     """注記ボタン由来の説明依頼は、引用内の動詞を操作として読まない。"""
-    t = _norm(text).strip()
+    t = nfkc_fold(text).strip()
     return t.startswith("※") or bool(
         re.search(r"(?:について詳しく教えて(?:ください)?|ってどういうこと|とは|って何)[?？。!！]*$", t)
     )
@@ -285,14 +281,14 @@ def explicit_operation(text):
 
 
 def is_plan_reflection(text: str) -> bool:
-    t = _norm(text).replace("’", "'")
+    t = nfkc_fold(text).replace("’", "'")
     if explicit_operation(t) or re.search(r"[?？]|何|どう|\b(?:what|how|should|can|could)\b", t):
         return False
     return bool(re.search(r"楽しそう|しちゃう|出かけちゃう|it.d be fun to|i.ll always", t))
 
 
 def is_plan_question(text: str, *, intake: bool = False) -> bool:
-    t = _norm(text)
+    t = nfkc_fold(text)
     if quoted_question(t):
         return True
     if explicit_operation(t):
@@ -327,7 +323,7 @@ _KEEP_SCOPE = r"だけ|のみ|以外|ほか|他|\b(?:only|just|rest|else|others?
 
 def is_edit_request(text: str, lang: str = "ja") -> bool:
     """場所を探す問いや好みの表明と、操作の依頼を区別する。"""
-    t = _norm(text)
+    t = nfkc_fold(text)
     if is_plan_question(t) or is_plan_reflection(t):
         return False
     if re.search(r"どうですか|営業時間|(?:場所|ところ|温泉|滝).*はありませんか|どこか寄れる", t):
@@ -412,7 +408,7 @@ def narrow_to_kind(t: str, tags: Sequence[InterestTag], ids: list[str], data) ->
 
 def _narrow_by_kind_word(same: list[str], tags: Sequence[InterestTag], t: str, data) -> list[str]:
     """言った語が名前・種類（subcategory・別名）に入っている体験が1つだけならそれに絞る。英語は名前か、対応する日本語の語で見る。"""
-    text = _norm(t)
+    text = nfkc_fold(t)
     words = [
         m[0]
         for tag in tags
@@ -484,7 +480,7 @@ def _wish_noun(word: str) -> str:
 
 def wish_word(clause: str) -> str:
     """「鮭に関するものを入れて」「add something about salmon instead」の、入れたいものの語（読めなければ・入れたくないなら空）。"""
-    t = _WISH_LEAD.sub("", _norm(clause).strip())
+    t = _WISH_LEAD.sub("", nfkc_fold(clause).strip())
     if _WISH_NEGATED.search(t):
         return ""
     m = _WISH_JA.search(t) or _WISH_EN.search(t)
@@ -496,7 +492,7 @@ def wish_word(clause: str) -> str:
 
 def wish_noun(phrase: str) -> str:
     """「温泉を鮭に変えて」の「鮭」のように、動詞の無い名詞句から入れたいものの語（読めなければ空）。"""
-    word = _wish_noun(_norm(phrase).strip())
+    word = _wish_noun(nfkc_fold(phrase).strip())
     return "" if _WISH_VAGUE.fullmatch(word) else word
 
 
@@ -697,7 +693,7 @@ def _text_edit(t: str, ctx: EditContext, data) -> EditSpec | None:
 
 def parse_edit(text: str, ctx: EditContext, data, lang: str = "ja", llm: dict | None = None) -> EditSpec | None:
     """発話を優先し、根拠のある LLM の操作指定だけを補助として採る。"""
-    t = _norm(text)
+    t = nfkc_fold(text)
     if not is_edit_request(t, lang):
         return None
     parsed = _text_edit(operation_text(t), ctx, data)
@@ -717,7 +713,7 @@ def parse_edit(text: str, ctx: EditContext, data, lang: str = "ja", llm: dict | 
     phrase = llm.get("target")
     if not isinstance(phrase, str) or not evidence_ok(phrase, text):
         return parsed
-    target = edit_target(_norm(phrase), ctx, data)
+    target = edit_target(nfkc_fold(phrase), ctx, data)
     if not target:
         return parsed
     try:
@@ -763,7 +759,7 @@ def _named_candidate(q, text: str) -> EditSpec | None:
     """「どれを入れますか？」のあと、候補の名前だけを打ったとき、その候補を入れる選択として読む（問いの形は読まない）。"""
     from app.catalog.activity_store import get_planning_data
 
-    t = _norm(text)
+    t = nfkc_fold(text)
     if re.search(_ASKING, t):
         return None
     named = mentions(t, get_planning_data())

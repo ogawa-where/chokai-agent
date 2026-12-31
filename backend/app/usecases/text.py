@@ -12,6 +12,11 @@ def nfkc(s: str | None) -> str:
     return unicodedata.normalize("NFKC", s or "")
 
 
+def nfkc_fold(text: str) -> str:
+    """NFKC に正規化して大文字小文字を畳む（語の一致を見る前処理）。"""
+    return unicodedata.normalize("NFKC", text).casefold()
+
+
 def repeats_tail(key: str, old: str, min_len: int = 12) -> bool:
     """key（空白を除いた1文）が、前に出た文 old の読点以降の言い回しをそのまま繰り返しただけか。
 

@@ -140,7 +140,7 @@ frontend/test/       vitest（jsdom）。fixtures/ にプランの応答の例
 ## 5. テスト
 
 `frontend/test/` に vitest（jsdom、Testing Library）のテストがあります。
-画面・見た目・横断の検査は `frontend/test/`（84 ファイル）、特定の部品や lib のすぐそばで見る単体寄りのテストは `src/` の `*.test.*`（22 ファイル）にあります。どちらも vitest が拾い、分け方に厳密な決まりはありません。
+画面・見た目・横断の検査は `frontend/test/`（81 ファイル）、特定の部品や lib のすぐそばで見る単体寄りのテストは `src/` の `*.test.*`（22 ファイル）にあります。どちらも vitest が拾い、分け方に厳密な決まりはありません。
 
 - SSE のフレーム分解とイベントの配り方（`sse.test.ts`、`chat-stream.test.ts`）、ツール実行の行の組み立て（`plan-trace.test.tsx`、`tooltrace.test.tsx`）、チャット画面の送信・停止・再送・復元（`chatscreen*.test.tsx`）、プランの表示（`plan*.test.tsx`）、辞書の整合（`i18n.test.tsx`）。
 - 配色のコントラスト（`contrast.aa.test.ts`、`dark.contrast.test.ts`）、タップ領域とフォントなどの見た目の決まり（`*.styles.test.ts`）。

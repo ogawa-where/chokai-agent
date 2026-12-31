@@ -1,4 +1,4 @@
-"""apply_action の分岐の特性化テスト：種類ごとのハンドラへ分ける前の挙動を固定する。各ケースは「ActionError の文」か「状態＋変化の1行の指紋」を返す"""
+"""apply_action の分岐の特性化テスト：種類ごとの分岐の結果を固定し、挙動が変わったら気づけるようにする。各ケースは「ActionError の文」か「状態＋変化の1行の指紋」を返す"""
 
 from __future__ import annotations
 

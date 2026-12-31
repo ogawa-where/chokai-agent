@@ -24,6 +24,7 @@ import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 
 from langchain_core.tools import tool
@@ -377,8 +378,6 @@ def search_knowledge(queries: list[str], top_k: int | None = None) -> str:
 
 def _season_hint_for(ctx: ToolContext, question: str) -> dict | None:
     """「10月の見どころは？」のとき、その時期に実施できる体験の一覧（資料の期間つき）。月が読めなければ None。"""
-    from datetime import datetime
-
     from app.catalog.activity_store import get_planning_data
     from app.usecases.answers.answer_cards import season_hint
     from app.usecases.planning.core.dates import JST

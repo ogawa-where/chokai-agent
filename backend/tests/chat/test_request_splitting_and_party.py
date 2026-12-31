@@ -330,14 +330,13 @@ def test_the_party_size_does_not_depend_on_the_word_or_on_how_the_llm_filled_it(
 
 @pytest.mark.asyncio
 async def test_the_note_goes_into_the_replacement_text_or_before_done(monkeypatch):
-    from app.usecases.chat_turn import entry
-    from app.usecases.chat_turn import unread_note as unread_check
+    from app.usecases.chat_turn import entry, unread_note
     from app.usecases.chat_turn.context import TurnContext
 
     async def fake_parts(*args, **kwargs):
         return ["ヘリコプターに乗りたい"]
 
-    monkeypatch.setattr(unread_check, "unread_parts", fake_parts)
+    monkeypatch.setattr(unread_note, "unread_parts", fake_parts)
     turn = PlanTurn(user_text="ヘリコプターに乗りたい", now=NOW)
     turn.payloads.append(PlanPayload(status="ok", plan_state=state(None)))  # プランを組む・直す経路が走ったターン
     ctx = TurnContext(messages=[], settings=Settings(intent_llm_enabled=False), turn=turn)
@@ -368,14 +367,13 @@ def test_a_wish_said_as_the_lead_in_to_a_question_is_not_a_request():
 
 @pytest.mark.asyncio
 async def test_no_note_when_no_plan_path_ran_in_the_turn(monkeypatch):
-    from app.usecases.chat_turn import entry
-    from app.usecases.chat_turn import unread_note as unread_check
+    from app.usecases.chat_turn import entry, unread_note
     from app.usecases.chat_turn.context import TurnContext
 
     async def fake_parts(*args, **kwargs):
         return ["ヘリコプターに乗りたい"]
 
-    monkeypatch.setattr(unread_check, "unread_parts", fake_parts)
+    monkeypatch.setattr(unread_note, "unread_parts", fake_parts)
     turn = PlanTurn(user_text="ヘリコプターに乗りたい", now=NOW)  # plan_day も直しも走らず、LLM が文章で答えただけ
     ctx = TurnContext(messages=[], settings=Settings(intent_llm_enabled=False), turn=turn)
     ctx.said = ["ヘリコプターの遊覧飛行はありません。"]
@@ -500,8 +498,7 @@ async def test_a_request_no_applied_operation_explains_is_said_when_something_fa
 @pytest.mark.asyncio
 async def test_the_probe_uses_the_history_read_during_the_turn(monkeypatch):
     """履歴を読む段のあとの直前の返事（「学習館」のような短い名指しを決める）を、読み残しの試し読みも使う。"""
-    from app.usecases.chat_turn import entry
-    from app.usecases.chat_turn import unread_note as unread_check
+    from app.usecases.chat_turn import entry, unread_note
     from app.usecases.chat_turn.context import TurnContext
 
     seen = {}
@@ -510,10 +507,10 @@ async def test_the_probe_uses_the_history_read_during_the_turn(monkeypatch):
         seen["prev"] = pre.prev_assistant
         return []
 
-    monkeypatch.setattr(unread_check, "unread_parts", fake_parts)
+    monkeypatch.setattr(unread_note, "unread_parts", fake_parts)
     turn = PlanTurn(user_text="学習館を外して", now=NOW)
     turn.payloads.append(PlanPayload(status="ok", plan_state=state(None)))
-    pre = unread_check.snapshot(turn)
+    pre = unread_note.snapshot(turn)
     turn.prev_assistant = "遊佐町歴史民俗学習館の見学を入れています。"  # read_history が決める
     ctx = TurnContext(messages=[], settings=Settings(intent_llm_enabled=False), turn=turn)
     await entry._with_unread_note(ctx, pre, [], [{"event": "done", "data": {}}])
