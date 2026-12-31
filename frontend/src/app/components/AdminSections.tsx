@@ -1,6 +1,10 @@
 // 管理画面の部品（モデルの設定・利用者の絞り込み・利用者の表）。
+import type { RefObject } from "react";
 import type { AdminUser, ModelStatus } from "../lib/admin";
 import { useLang } from "../lib/i18n";
+
+export type Confirmation =
+  { kind: "role"; user: AdminUser; role: "admin" | "member" } | { kind: "model"; target: "detailed" | "fast" };
 
 export const button = "min-h-11 rounded-full border border-border px-4 py-2 disabled:opacity-50";
 
@@ -214,5 +218,77 @@ export function UserTable({
         })}
       </tbody>
     </table>
+  );
+}
+
+// 取得に失敗したときの 1 行と「もう一度」。
+export function AdminErrorBanner({ error, onRetry }: { error: string; onRetry: () => void }): JSX.Element {
+  const { t } = useLang();
+  return (
+    <div role="alert">
+      <p>{error}</p>
+      <button className={button} onClick={onRetry}>
+        {t("admin.retry")}
+      </button>
+    </div>
+  );
+}
+
+// 権限・モデルの切り替えの確認ダイアログ。
+export function AdminConfirmDialog({
+  dialogRef,
+  confirmation,
+  pending,
+  modelName,
+  onCancel,
+  onConfirm,
+}: {
+  dialogRef: RefObject<HTMLDialogElement>;
+  confirmation: Confirmation | undefined;
+  pending: boolean;
+  modelName: (key: "detailed" | "fast") => string;
+  onCancel: () => void;
+  onConfirm: () => void;
+}): JSX.Element {
+  const { t } = useLang();
+  return (
+    <dialog
+      ref={dialogRef}
+      onCancel={(e) => {
+        if (pending) e.preventDefault();
+        else onCancel();
+      }}
+      className="admin-dialog rounded-xl border border-border bg-card p-5 text-foreground backdrop:bg-black/30"
+      aria-labelledby="admin-confirm"
+    >
+      <h2 id="admin-confirm" className="font-bold">
+        {t("admin.confirm_title")}
+      </h2>
+      <p className="mt-2">
+        {confirmation?.kind === "role"
+          ? t("admin.confirm_role", {
+              name: confirmation.user.display_name,
+              role: confirmation.role === "admin" ? "Admin" : "Member",
+            })
+          : confirmation
+            ? t("admin.confirm_model", { model: modelName(confirmation.target) })
+            : ""}
+      </p>
+      {confirmation?.kind === "role" && confirmation.role === "member" && (
+        <p className="mt-2">{t("admin.demote_warning")}</p>
+      )}
+      <div className="mt-4 flex flex-wrap gap-3">
+        <button className={button} disabled={pending} onClick={onCancel}>
+          {t("admin.cancel")}
+        </button>
+        <button
+          className={`${button} border-primary bg-primary text-primary-foreground`}
+          disabled={pending}
+          onClick={onConfirm}
+        >
+          {t("admin.confirm")}
+        </button>
+      </div>
+    </dialog>
   );
 }
