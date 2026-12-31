@@ -10,6 +10,7 @@ from app.usecases.planning.core.dates import find_date_phrases, parse_date_text
 from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.run_plan_day import run_plan_day
+from tests.support.day_without_month_and_cancel_support import _summer_state
 from tests.support.planning_fakes import fair, state, unknown
 from tests.support.shown_plan_support import JST, NOW, base_plan, chat_plan, turn_of
 
@@ -105,17 +106,6 @@ async def test_a_past_day_without_a_month_asks_for_next_month_and_keeps_the_plan
 
 
 # 取り消しで前の案を組み直すと空になる（地域をまたいで追加した体験）
-
-
-def _summer_state():
-    import json
-    from pathlib import Path
-
-    from app.schemas.plan import PlanState
-
-    return PlanState.model_validate(
-        json.loads((Path(__file__).parents[2] / "fixtures" / "summer_state.json").read_text())
-    )
 
 
 async def _summer_snapshots(texts):
@@ -312,7 +302,7 @@ def test_questions_about_cost_or_one_thing_are_not_the_total_time(text, lang):
 
 @pytest.mark.asyncio
 async def test_the_total_time_question_is_answered_in_the_route_without_the_llm():
-    from tests.chat.test_date_question_and_buttons import route_after
+    from tests.support.date_question_and_buttons_support import route_after
 
     shown, weather = base_plan()
     events, _ = await route_after(shown, weather, "全部でどのくらいかかる？", "プランです。")
@@ -369,12 +359,12 @@ async def test_a_question_about_local_food_still_gets_the_food_list(text, lang):
 
 
 async def _route_text(text, lang="ja"):
-    from tests.chat.test_date_question_and_buttons import route_after
+    from tests.support.date_question_and_buttons_support import route_after
 
     shown, weather = base_plan(lang)
     events, _ = await route_after(shown, weather, text, "プランです。")
     assert events is not None, text
-    from tests.planning.edit.test_plan_edit_misreads_and_lunch_place import plan_of, reply_of
+    from tests.support.plan_edit_misreads_and_lunch_place_support import plan_of, reply_of
 
     return reply_of(events), plan_of(events), shown
 

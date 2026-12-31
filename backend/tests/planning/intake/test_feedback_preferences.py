@@ -108,7 +108,7 @@ async def test_feedback_then_add(lang, text, keys):
     import re
 
     from app.usecases.planning.run.preference_feedback import LABELS
-    from tests.planning.edit.test_edit_ops import turn
+    from tests.support.edit_ops_support import turn
 
     t = turn(text=text, lang=lang)
     chosen = next(iter(activities(t.plan_payload)))
@@ -151,7 +151,7 @@ async def test_feedback_never_calls_llm(monkeypatch):
     from app.core.settings import Settings
     from app.usecases.chat_turn import stream_chat_turn
     from app.usecases.dialogue import intent_router
-    from tests.planning.edit.test_edit_ops import turn
+    from tests.support.edit_ops_support import turn
 
     async def forbidden(*args, **kwargs):
         pytest.fail("rules must precede LLM")
@@ -211,8 +211,8 @@ async def test_llm_preference_threshold(monkeypatch, confidence, expected):
     from app.usecases.chat_turn import stream_chat_turn
     from app.usecases.dialogue import intent_router
     from app.usecases.dialogue.intent_router import Intent
-    from tests.planning.edit.test_edit_ops import turn
     from tests.support.chat_fakes import ScriptedChatModel
+    from tests.support.edit_ops_support import turn
 
     async def classify(*args, **kwargs):
         return Intent(intent="feedback", preference="quiet", confidence=confidence)
@@ -248,7 +248,7 @@ def test_snapshot_split_merge_keeps_preferences():
 @pytest.mark.asyncio
 @pytest.mark.parametrize("lang", ["ja", "en"])
 async def test_same_itinerary_is_honest(lang):
-    from tests.planning.edit.test_edit_ops import turn
+    from tests.support.edit_ops_support import turn
 
     t = turn(text="somewhere less touristy", lang=lang)
     p = await run_plan_day(PlanDayArgs(), t)
@@ -294,7 +294,7 @@ def test_preference_factors_use_existing_penalties():
     from app.schemas.plan import PlanState
     from app.usecases.planning.core.plan_context import PlanContext
     from app.usecases.planning.core.scoring import penalty
-    from tests.planning.edit.test_planning_edit_engine import DAY, NOW, D
+    from tests.support.planning_edit_engine_support import DAY, NOW, D
 
     st = PlanState()
     st.conditions.visit_date.value = DAY
@@ -314,8 +314,8 @@ def test_preference_factors_use_existing_penalties():
 
 @pytest.mark.asyncio
 async def test_local_food_selects_local_lunch():
-    from tests.planning.edit.test_edit_ops import turn
-    from tests.planning.edit.test_planning_edit_engine import D
+    from tests.support.edit_ops_support import turn
+    from tests.support.planning_edit_engine_support import D
 
     t = turn(text="郷土料理を食べたい", lang="ja")
     p = await run_plan_day(PlanDayArgs(), t)
@@ -352,7 +352,7 @@ async def test_preferences_survive_repository_save_and_reload():
     from app.crud.repos_memory import MemoryRepos
     from app.usecases.accounts import accounts
     from app.usecases.records import conversations, snapshot_store, turn_prep
-    from tests.planning.edit.test_edit_ops import turn
+    from tests.support.edit_ops_support import turn
 
     repos = MemoryRepos()
     now = datetime.now(UTC)
@@ -425,7 +425,7 @@ async def test_live_quiet_add_walking(name):
             assert ("materials report crowding" if lang == "en" else "混雑の資料") not in shown.change_note
         if index == 7:
             assert "ACT-0901" not in activities(shown)
-            from tests.planning.edit.test_planning_edit_engine import D
+            from tests.support.planning_edit_engine_support import D
 
             for aid in activities(before):
                 a = D.activities[aid]
@@ -499,7 +499,7 @@ async def test_recorded_added_stop_conflict_is_explained(name):
 
 def test_walking_criterion_is_on_foot_only():
     from app.usecases.planning.run.preference_feedback import duration_text, kids_conflict, walk_reason
-    from tests.planning.edit.test_planning_edit_engine import D
+    from tests.support.planning_edit_engine_support import D
 
     assert walk_reason(D.activities["ACT-0311"]) is None  # 牡蠣の体験: farm_food・120分
     assert walk_reason(D.activities["ACT-0604"]) is None  # レンタサイクル: cycling_drive
@@ -519,7 +519,7 @@ async def test_chosen_oyster_experience_is_not_a_walking_conflict(lang):
     now = datetime(2026, 11, 10, 10, tzinfo=JST)
     turn = PlanTurn(plan_payload=shown, user_text="x", lang=lang, now=now, weather=fair(shown.date, now=now))
     from app.usecases.planning.run.preference_feedback import rebuild_preferences
-    from tests.planning.edit.test_planning_edit_engine import D
+    from tests.support.planning_edit_engine_support import D
 
     result = rebuild_preferences(turn, ["less_walking"], D)
     assert "ACT-0311" in activities(result)

@@ -5,43 +5,18 @@ from datetime import date
 
 import pytest
 
-from app.schemas.plan import Origin
 from app.usecases.planning.core.lunch import spot_open
 from app.usecases.planning.core.plan_context import PlanContext
 from app.usecases.planning.core.plan_view import activities, minutes
-from app.usecases.planning.core.turn_args import EditSpec, PlanTurn
+from app.usecases.planning.core.turn_args import EditSpec
 from app.usecases.planning.read.edit_request import late_consent
 from app.usecases.planning.run.edit_state import on_route
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.plan_edit import run_edit, run_plan_edit
-from tests.planning.edit.test_planning_edit_engine import NOW, D
-from tests.support.planning_fakes import rain, state
+from tests.support.dead_end_edits_support import LATER, MORE, edit, live
+from tests.support.planning_edit_engine_support import NOW, D
 
-DAY = date(2026, 10, 31)
 FEWER = "行く場所をちょっと減らしてください"
-LATER = "もっと遅くに出発したい。11時とか"
-MORE = "帰る遅くなって良いので、もっといっぱい行きたいです。"
-
-
-@pytest.fixture
-def live():
-    st = state(DAY, start_time=540, party_size=2, has_car=True)
-    st.origin = Origin(kind="here", label="現在地", lat=39.386, lon=140.049)
-    st.chosen_values = ["view", "local"]
-    st.weather_mode = "fair"
-    st.pinned = {"morning": "ACT-0907"}
-    wx = rain(DAY, now=NOW)
-    for rows in wx.forecasts.values():
-        for row in rows:
-            row.pop = 60
-    shown = plan(st, NOW, wx, data=D)
-    assert set(activities(shown)) == {"ACT-0907"}
-    assert (activities(shown)["ACT-0907"].start, activities(shown)["ACT-0907"].end) == ("9:35", "15:35")
-    return shown, wx
-
-
-def edit(shown, wx, text, lang="ja"):
-    return run_plan_edit([], PlanTurn(plan_payload=shown, now=NOW, weather=wx, user_text=text, lang=lang))
 
 
 @pytest.mark.parametrize("lang", ["ja", "en"])
@@ -61,7 +36,7 @@ def test_single_stop_fewer_shortens_same_activity(live, lang):
     assert minutes(slot.end) - minutes(slot.start) == 120
     assert D.activities["ACT-0907"].dmax == 360
     from app.usecases.planning.core.verify import verify_payload, verify_plan
-    from tests.planning.engine.test_planning_invariants import _Plan
+    from tests.support.planning_invariants_support import _Plan
 
     ctx = PlanContext.build(D, rebuilt.plan_state, NOW, wx)
     assert not verify_plan(_Plan(rebuilt, ctx), ctx)
@@ -165,7 +140,7 @@ def test_lunch_alternatives_are_on_route_and_road_gated(live):
 
 def test_repeat_checks_third_last_assistant_and_changes_verified_option():
     from app.usecases.planning.read.edit_request import PlanEditOp
-    from tests.planning.edit.test_edit_ops import turn
+    from tests.support.edit_ops_support import turn
 
     t = turn()
     first = run_plan_edit([PlanEditOp(op="more")], t)

@@ -14,7 +14,7 @@ from app.routers._deps import current_user
 from app.schemas.plan import Chip, PlanAction
 from app.usecases.planning.core.turn_args import EditSpec
 from app.usecases.records import conversations
-from tests.planning.edit.test_planning_edit_engine import NOW, run, setup
+from tests.support.planning_edit_engine_support import NOW, run, setup
 
 
 @pytest.fixture

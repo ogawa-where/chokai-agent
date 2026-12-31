@@ -16,8 +16,8 @@ async def test_a_repeated_question_keeps_the_facts_the_previous_reply_also_had()
     """検索して答えるターンで、前の返事と同じ文（事実）を「口癖」として落とさない（落とすと「確認できません」の 1 文だけになる）。"""
     from app.schemas.knowledge import SearchResult
     from app.usecases.planning.core.turn_args import PlanTurn
-    from tests.chat.test_tools import FakeStore, hit
     from tests.support.chat_fakes import ScriptedChatModel, collect, only
+    from tests.support.tools_support import FakeStore, hit
 
     store = FakeStore(
         SearchResult(

@@ -19,8 +19,8 @@ from app.usecases.answers.caveats import (
 )
 from app.usecases.lang import EN
 from app.usecases.planning.core.dates import JST
+from tests.support.caveats_en_support import E02, E04, E06, OCT, S044
 
-OCT = datetime(2026, 10, 12, 10, 0, tzinfo=JST)
 JAN = datetime(2027, 1, 15, 10, 0, tzinfo=JST)
 JUL = datetime(2026, 7, 20, 10, 0, tzinfo=JST)
 
@@ -31,17 +31,7 @@ EN_LEADS = {
     if get_planning_data().rules[rid].text_en
 }
 
-S044 = "I'd like to walk around Shishigahana Wetland alone early in the morning."
-E02 = (
-    "I want to go to Kuwanokidai Wetland. When does the shuttle bus run and how do I book it? "
-    "How long does the walk take, and how much is a guide?"
-)
 D06 = "Can my kids paddle a canoe at Takeshimagata Canoe Park? How much is the rental?"
-E04 = "I want to do a day trip to Tobishima. How many ferries are there per day and what is the fare?"
-E06 = (
-    "I want to visit the Agariko-daiō at Shishigahana Wetland. Are there rules about entry times? "
-    "Can I get there by public transport?"
-)
 
 
 @pytest.fixture(scope="module")

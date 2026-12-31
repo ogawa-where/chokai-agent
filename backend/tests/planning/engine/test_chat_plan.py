@@ -13,36 +13,10 @@ from app.schemas.plan import PlanPayload
 from app.usecases.planning.core.turn_args import PlanTurn
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.write.answer_text import plan_answer_text
-from tests.chat.test_tools import FakeStore, hit
 from tests.support.chat_fakes import ANSWER, SEARCH_STEP, ScriptedChatModel, collect, kinds, only, store
+from tests.support.chat_plan_support import DAY, MSG, PLAN_STEP, _shown_turn, _sse, shown, turn
 from tests.support.planning_fakes import NOW, fair, state
-
-DAY = date(2026, 10, 18)
-MSG = "10月18日に車なしで、神社やお寺が好き"
-PLAN_STEP = {
-    "tool_calls": [
-        {
-            "name": "plan_day",
-            "id": "call_p",
-            "args": {
-                "date_text": "10月18日",
-                "has_car": {"value": False, "evidence": "車なしで"},
-                "interest_changes": [
-                    {"tag": "faith_history", "direction": "like", "strength": "strong", "evidence": "神社やお寺が好き"}
-                ],
-            },
-        }
-    ]
-}
-
-
-def turn(**kw) -> PlanTurn:
-    return PlanTurn(now=NOW, weather=fair(DAY), **kw)
-
-
-def shown(st) -> PlanPayload:
-    """画面に表示中のプラン（保存済み snapshot の payload に当たる）"""
-    return plan(st, NOW, fair(DAY), data=get_planning_data())
+from tests.support.tools_support import FakeStore, hit
 
 
 @pytest.mark.asyncio
@@ -494,11 +468,6 @@ def store_mototaki() -> FakeStore:
     )
 
 
-def _shown_turn():
-    st = state(DAY)
-    return st, shown(st)
-
-
 @pytest.mark.asyncio
 async def test_question_turn_with_unchanged_plan_day_emits_no_plan(store_mototaki):
     """表示中のプランがあり、空引数の plan_day＋事実の問い → plan イベント無し・検索して出典つきで答える"""
@@ -696,16 +665,6 @@ def chat_client(monkeypatch):
     assert client.post("/auth/register", json={"display_name": "はるか"}).status_code == 201
     yield client, repos, box
     set_repos(None)
-
-
-def _sse(body: str) -> list[tuple[str, dict]]:
-    import json
-
-    out = []
-    for block in body.strip().split("\n\n"):
-        lines = block.splitlines()
-        out.append((lines[0].removeprefix("event: "), json.loads(lines[1].removeprefix("data: "))))
-    return out
 
 
 def test_router_question_and_other_date_turns_add_no_snapshot(chat_client, store_mototaki):

@@ -9,8 +9,8 @@ from app.schemas.plan import PlanPayload
 from app.usecases.chat_turn import stream_chat_turn
 from app.usecases.planning.read.edit_request import ops_from_text
 from app.usecases.planning.run.plan_edit import run_plan_edit
-from tests.planning.edit.test_natural_edit_phrases import turn
 from tests.support.chat_fakes import ScriptedChatModel, store
+from tests.support.natural_edit_phrases_support import turn
 
 
 @pytest.fixture

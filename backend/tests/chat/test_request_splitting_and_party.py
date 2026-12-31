@@ -15,10 +15,10 @@ from app.usecases.planning.read.party_roster import friends_count
 from app.usecases.planning.read.unread import clauses, substantive, unread_clauses
 from app.usecases.planning.run.run_plan_day import run_plan_day
 from app.usecases.planning.run.unread_probe import Reader
-from tests.chat.test_tools import FakeStore
 from tests.support.chat_fakes import ScriptedChatModel, collect
 from tests.support.planning_fakes import fair, state
 from tests.support.shown_plan_support import NOW, base_plan, turn_of
+from tests.support.tools_support import FakeStore
 
 DATA = get_planning_data()
 NOTE = "の部分は反映できていません。1 つずつ言ってもらえれば直します。"

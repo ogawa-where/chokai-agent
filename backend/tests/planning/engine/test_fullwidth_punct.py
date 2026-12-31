@@ -5,16 +5,17 @@ from datetime import UTC, datetime, timezone
 
 import pytest
 
-import tests.planning.edit.test_edit_ops as edit_tests
+import tests.support.edit_ops_support as edit_tests
 from app.crud.repos_memory import MemoryRepos
 from app.usecases.planning.core.origin import destination_phrase, stated_destination, stated_origin
 from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn, normalize_punctuation
 from app.usecases.planning.read.edit_request import ops_from_text
 from app.usecases.planning.read.request_kind import is_question
+from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.run_plan_day import run_plan_day
 from app.usecases.records import conversations, turn_prep
-from tests.planning.edit.test_planning_edit_engine import run, setup
-from tests.planning.engine.test_destination import DAY, NOW, D, plan, ready
+from tests.support.destination_support import DAY, NOW, D, ready
+from tests.support.planning_edit_engine_support import run, setup
 from tests.support.planning_fakes import fair
 
 

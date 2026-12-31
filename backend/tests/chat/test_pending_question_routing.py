@@ -11,27 +11,15 @@ from pathlib import Path
 import pytest
 
 from app.catalog.activity_store import get_planning_data
-from app.schemas.plan import PlanPayload, PlanState, Question, QuestionOption
+from app.schemas.plan import QuestionOption
 from app.usecases.dialogue.plan_day_routing import pending_answer, pending_plan_allowed, plan_intent, question
+from tests.support.pending_question_routing_support import _graph_tools, card, lang
 
 TODAY = date(2026, 10, 28)
 DATA = get_planning_data()
 CASES = [
     json.loads(line) for line in (Path(__file__).parents[3] / "eval/dialogue/cases.jsonl").read_text().splitlines()
 ]
-
-
-def card(key, options=()):
-    status = {"visit_date": "need_date", "start_time": "need_time", "experience": "need_experience"}.get(
-        key, "need_question"
-    )
-    return PlanPayload(
-        status=status, plan_state=PlanState(), question=Question(key=key, text="question", options=list(options))
-    )
-
-
-def lang(text):
-    return "en" if text.isascii() else "ja"
 
 
 # 日付待ちのまま plan_day に回った発話（質問・相づち・雑談・感想・好み）
@@ -311,24 +299,6 @@ def test_weather_small_talk(text, want):
     from app.usecases.dialogue.small_talk_reply import small_talk_kind
 
     assert small_talk_kind(text, lang(text)) == want
-
-
-async def _graph_tools(text, shown):
-    from langchain_core.messages import HumanMessage
-
-    from app.core.settings import Settings
-    from app.usecases.chat_turn.agent_graph import build_graph
-    from app.usecases.planning.core.turn_args import PlanTurn
-    from app.usecases.tools import TOOLS
-    from tests.support.chat_fakes import ScriptedChatModel
-
-    model = ScriptedChatModel(script=[{"content": "A response."}])
-    turn = PlanTurn(plan_payload=shown, user_text=text, lang=lang(text))
-    graph = build_graph(
-        model, settings=Settings(), tools=[t for t in TOOLS if t.name in ("scope_note", "search_knowledge", "plan_day")]
-    )
-    await graph.ainvoke({"messages": [HumanMessage(content=text)]}, {"configurable": {"plan_turn": turn}})
-    return model, turn
 
 
 @pytest.mark.asyncio

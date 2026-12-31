@@ -7,51 +7,12 @@ from app.core.settings import Settings
 from app.schemas.plan import PlanPayload
 from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
 from app.usecases.planning.run.run_plan_day import run_plan_day
-from tests.chat.test_date_question_and_buttons import route_after
-from tests.chat.test_tools import FakeStore
 from tests.support.chat_fakes import ScriptedChatModel, collect
+from tests.support.date_question_and_buttons_support import route_after
 from tests.support.planning_fakes import fair
+from tests.support.reply_wording_and_companions_support import _chat, _edit, _no_plan_for_pets, _settled
 from tests.support.shown_plan_support import NOW, base_plan, chat_plan, turn_of
-
-
-async def _settled(lang="ja"):
-    """天気の記録を今の天気に合わせた表示中のプラン（天気の更新の注記が出ない）。"""
-    shown, weather = base_plan(lang)
-    payload = await run_plan_day(PlanDayArgs(), turn_of(shown, weather, "", lang))
-    payload.question = None
-    payload.edit_result = None
-    return payload, weather
-
-
-async def _chat(text, lang="ja", args=None, shown=None, weather=None, prev="プランです。"):
-    """plan_day を空の引数で呼ぶ LLM（頼みの読み取りはコードだけ）で 1 ターン流し、（本文, plan イベント）を返す。"""
-    if shown is None:
-        shown, weather = await _settled(lang)
-    turn = PlanTurn(
-        plan_state=shown.plan_state,
-        plan_payload=shown.model_copy(deep=True),
-        user_text=text,
-        now=NOW,
-        weather=weather,
-        lang=lang,
-    )
-    turn.prev_assistant = prev
-    llm = ScriptedChatModel(
-        script=[{"tool_calls": [{"name": "plan_day", "id": "p", "args": args or {}}]}, {"content": "はい。"}]
-    )
-    events = await collect(
-        messages=[{"role": "assistant", "content": prev}, {"role": "user", "content": text}],
-        llm=llm,
-        store=FakeStore(),
-        plan_turn=turn,
-        settings=Settings(intent_llm_enabled=False),
-        plan_payload=shown.model_copy(deep=True),
-        plan_state=shown.plan_state,
-    )
-    reply = "".join(e["data"].get("text", "") for e in events if e["event"] == "token")
-    plan = next((e["data"] for e in events if e["event"] == "plan"), None)
-    return reply, plan
-
+from tests.support.tools_support import FakeStore
 
 # 何も変わらないのに「この先の案に反映します」と言わない
 
@@ -307,15 +268,6 @@ async def test_a_negated_kind_on_a_shown_plan_asks_whether_to_skip_it():
 
 
 # 1 文の 2 つの頼みは両方やる（片方を黙って落とさない）
-
-
-async def _edit(text, lang="ja"):
-    from app.usecases.planning.read.edit_request import ops_from_text
-    from app.usecases.planning.run.plan_edit import run_plan_edit
-
-    shown, weather = base_plan(lang)
-    turn = turn_of(shown, weather, text, lang)
-    return shown, run_plan_edit(ops_from_text(text, turn), turn, None, user_text=text)
 
 
 @pytest.mark.parametrize(
@@ -629,27 +581,12 @@ async def test_a_free_text_answer_during_the_stay_question_does_not_list_the_but
     assert "どのくらい過ごしますか" in said
 
 
-async def _no_plan_for_pets(st, action=None, **kw):
-    from app.usecases.planning.run.engine import plan
-
-    st = st.model_copy(deep=True)
-    if action is not None and action.kind == "set_condition" and action.key == "pets":
-        st.conditions.pets.value = True
-        return PlanPayload(
-            status="no_plan",
-            plan_state=st,
-            change_note="「ペット同伴」で組み直しました",
-            notes=["組める体験が見つかりませんでした"],
-        )
-    return plan(st, NOW, fair(NOW.date()), action, data=get_planning_data(), lang=kw.get("lang", "ja"))
-
-
 @pytest.mark.asyncio
 async def test_undoing_a_no_plan_result_names_that_change_and_goes_back_one_step(monkeypatch):
     """条件で組めなくなった直後の「取り消して」は、その変更（ペット同伴）を取り消す。その前のプランの変更の名で答えず、2つ前へも戻らない。"""
     from app.schemas.plan import PlanAction
     from app.usecases.records import plan_action, turn_prep
-    from tests.planning.engine.test_sheet_actions_and_english_seams import _world
+    from tests.support.sheet_actions_and_english_seams_support import _world
 
     repos, user, conv, settings, out = await _world(
         monkeypatch, [PlanAction(kind="set_condition", key="has_75plus", value=True)]

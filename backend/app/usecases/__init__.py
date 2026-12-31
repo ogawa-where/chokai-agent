@@ -1,6 +1,6 @@
 """アプリケーションロジック（usecases層。Web フレームワークは知らない）。LangGraph ループとツール実装。
 
-依存は routers → usecases → crud の向きだけ（routers は crud を直接 import しない。tests/test_layering.py）。
+依存は routers → usecases → crud の向きだけ（routers は crud を直接 import しない。tests/architecture/test_layering.py）。
 ここは役割ごとのサブパッケージに分かれている（各 `__init__.py` に、モジュールごとの案内がある）。
 
 - chat_turn/    1 ターンの制御（LangGraph のループ・コードだけの経路・SSE への変換・流し終えた本文の整形）
@@ -23,7 +23,7 @@
 - accounts / backends は他の usecases を使わない（accounts は i18n だけ）
 - dialogue → backends、answers → dialogue、records → backends・dialogue・answers、geo → records
 - planning は dialogue・answers・geo の一部（意図の判定・注意書き・場所検索・移動時間）を呼び、それらも計画エンジンの
-  部品（planning/core・read）を使う（計画エンジンの内部の向きは tests/test_layering.py の 5 層で検査する）
+  部品（planning/core・read）を使う（計画エンジンの内部の向きは tests/architecture/test_layering.py の 5 層で検査する）
 
 例外（core/errors.py の ChokaiError が基底。HTTP への対応は routers/_errors.py の表だけで決める）
 - records/conversations: ConversationNotFound・SnapshotNotFound・TurnCancelled　- records/saved_plans: SavedPlanNotFound・DuplicateSavedPlan・NotSavable

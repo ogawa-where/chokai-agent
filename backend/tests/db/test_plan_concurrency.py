@@ -8,15 +8,7 @@ import pytest
 
 from app.schemas.plan import PlanAction
 from app.usecases.records import plan_action
-from tests.api.test_saved_plans import (
-    EASIER,
-    UNDO,
-    WATER,
-    chat_plan,
-    client,
-    repos,
-    weather,
-)
+from tests.support.saved_plans_support import EASIER, UNDO, WATER, chat_plan, client, repos, weather
 
 
 @pytest.fixture

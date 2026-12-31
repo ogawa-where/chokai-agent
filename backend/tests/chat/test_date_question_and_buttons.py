@@ -8,24 +8,13 @@ from app.usecases.chat_turn.context import TurnContext
 from app.usecases.chat_turn.entry import route_turn
 from app.usecases.planning.core.turn_args import PlanDayArgs
 from app.usecases.planning.run.run_plan_day import run_plan_day
-from tests.planning.edit.test_plan_edit_misreads_and_lunch_place import plan_of, reply_of
+from tests.support.date_question_and_buttons_support import route_after
+from tests.support.plan_edit_misreads_and_lunch_place_support import plan_of, reply_of
 from tests.support.shown_plan_support import base_plan, chat_plan, turn_of
 
 
 def acts_of(p):
     return [(s.activity_id, s.start) for s in p.slots]
-
-
-async def route_after(shown, weather, text, prev):
-    turn = turn_of(shown, weather, text)
-    turn.prev_assistant = prev
-    ctx = TurnContext(
-        messages=[{"role": "assistant", "content": prev}, {"role": "user", "content": text}],
-        settings=Settings(intent_llm_enabled=False),
-        turn=turn,
-    )
-    events = [e async for e in route_turn(ctx)]
-    return (events if ctx.answered else None), turn
 
 
 # 過ぎた日付の聞き返しは、表示中のプランと日付を変えない
@@ -130,7 +119,7 @@ async def test_date_change_without_a_swap_adds_no_swap_sentence():
     ],
 )
 async def test_going_back_to_an_earlier_proposal_is_answered_honestly(text, lang):
-    from tests.planning.edit.test_plan_edit_misreads_and_lunch_place import route
+    from tests.support.plan_edit_misreads_and_lunch_place_support import route
 
     shown, weather = base_plan()
     events, _ = await route(text, lang, shown, weather)
@@ -147,7 +136,7 @@ async def test_going_back_to_an_earlier_proposal_is_answered_honestly(text, lang
 
 @pytest.mark.asyncio
 async def test_restoring_a_removed_experience_still_goes_the_normal_way():
-    from tests.planning.edit.test_plan_edit_misreads_and_lunch_place import route
+    from tests.support.plan_edit_misreads_and_lunch_place_support import route
 
     shown, weather = base_plan()
     events, _ = await route("丸池様を外して", "ja", shown, weather)

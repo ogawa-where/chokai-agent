@@ -11,8 +11,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from app.core.settings import Settings
 from app.usecases.planning.core.turn_args import PlanTurn
-from tests.planning.engine.test_chat_plan import _shown_turn, turn
 from tests.support.chat_fakes import SEARCH_STEP, ScriptedChatModel, collect, only, store
+from tests.support.chat_plan_support import _shown_turn, turn
 
 QUESTIONS = [
     ("L2-EN-FIRST-001:4", "What time does Apon Nishihama close?"),
@@ -117,7 +117,7 @@ def test_evening_consent_phrasings(text):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("tool", ["plan_day", "edit_plan"])
 async def test_edit_reply_is_code_owned_even_with_model_preamble(store, tool):
-    from tests.planning.edit.test_planning_edit_engine import NOW, run, setup
+    from tests.support.planning_edit_engine_support import NOW, run, setup
     from tests.support.planning_fakes import fair
 
     shown = run(setup(540), "en")
@@ -157,7 +157,7 @@ def test_origin_answer_outside_chips_is_preserved():
 async def test_first_named_main_activities_survive_origin_question():
     from app.usecases.planning.core.turn_args import PlanDayArgs
     from app.usecases.planning.run.run_plan_day import run_plan_day
-    from tests.planning.edit.test_planning_edit_engine import DAY, NOW
+    from tests.support.planning_edit_engine_support import DAY, NOW
     from tests.support.planning_fakes import fair, state
 
     st = state(DAY, start_time=540, end_time=990)
@@ -198,7 +198,7 @@ async def test_modification_phrasings_use_short_verified_reply(text, op):
     from app.usecases.planning.core.turn_args import PlanDayArgs
     from app.usecases.planning.read.edit_request import ops_from_text
     from app.usecases.planning.run.run_plan_day import run_plan_day
-    from tests.planning.edit.test_planning_edit_engine import NOW, D, run, setup
+    from tests.support.planning_edit_engine_support import NOW, D, run, setup
     from tests.support.planning_fakes import fair
 
     shown = run(setup(540))
@@ -246,7 +246,7 @@ async def test_skip_horse_replaces_the_horse():
     from app.usecases.planning.core.plan_view import activities
     from app.usecases.planning.core.turn_args import PlanDayArgs
     from app.usecases.planning.run.run_plan_day import run_plan_day
-    from tests.planning.edit.test_planning_edit_engine import NOW, run, setup
+    from tests.support.planning_edit_engine_support import NOW, run, setup
     from tests.support.planning_fakes import fair
 
     st = setup(540)
@@ -274,7 +274,7 @@ def test_stay_out_late_extends_rain_plan_without_another_consent():
     from app.usecases.planning.read.edit_request import ops_from_text
     from app.usecases.planning.run.engine import plan
     from app.usecases.planning.run.plan_edit import run_plan_edit
-    from tests.planning.edit.test_planning_edit_engine import NOW, D, setup
+    from tests.support.planning_edit_engine_support import NOW, D, setup
     from tests.support.planning_fakes import rain
 
     st = setup(540)

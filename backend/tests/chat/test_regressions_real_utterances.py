@@ -7,9 +7,8 @@ from langchain_core.tools import tool
 
 from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
-from app.schemas.plan import Interest, PlanPayload, PlanState, Slot, WeatherSummary
+from app.schemas.plan import Interest, PlanState, WeatherSummary
 from app.usecases.answers.consultation_answers import rain_plan_answer
-from app.usecases.chat_turn import stream_chat_turn
 from app.usecases.chat_turn.agent_graph import build_graph
 from app.usecases.chat_turn.graph_state import initial_state
 from app.usecases.geo.travel_estimate import known_route_answer
@@ -17,19 +16,7 @@ from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.turn_args import PlanTurn
 from app.usecases.planning.run.plan_readers import recognized_plan_request
 from tests.support.chat_fakes import ANSWER, SEARCH_STEP, ScriptedChatModel
-
-
-async def answer(text, turn=None, **kwargs):
-    events = [
-        e
-        async for e in stream_chat_turn(
-            messages=[{"role": "user", "content": text}],
-            plan_turn=turn,
-            settings=Settings(answer_check_enabled=False),
-            **kwargs,
-        )
-    ]
-    return "".join(e["data"]["text"] for e in events if e["event"] == "token"), events
+from tests.support.regressions_real_utterances_support import answer, shown_plan
 
 
 @pytest.mark.asyncio
@@ -51,33 +38,6 @@ async def test_preference_empty_and_current_and_previous():
     state.learned = {}
     text, _ = await answer("私の好みは覚えてる？", PlanTurn(plan_state=state))
     assert "景色" not in text
-
-
-def shown_plan():
-    data = get_planning_data()
-    acts = [
-        next(a for a in data.activities.values() if a.indoor_outdoor == "outdoor" and a.weather >= 2),
-        next(a for a in data.activities.values() if a.indoor_outdoor == "indoor" and a.weather <= 1),
-    ]
-    return PlanPayload(
-        status="ok",
-        plan_state=PlanState(),
-        date=date(2026, 11, 9),
-        weather=WeatherSummary(available=True, text="くもり時々雨", pop=80),
-        slots=[
-            Slot(
-                no=1,
-                span=1,
-                slot="morning",
-                start="10:00",
-                end="11:00",
-                kind="activity",
-                activity_id=a.id,
-                title=a.name("ja"),
-            )
-            for a in acts
-        ],
-    )
 
 
 @pytest.mark.asyncio

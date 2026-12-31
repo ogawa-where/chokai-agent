@@ -53,8 +53,8 @@ async def test_chat_fallback(monkeypatch, mode):
     from app.usecases.chat_turn import agent_graph
     from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
     from app.usecases.planning.run.run_plan_day import run_plan_day
-    from tests.planning.intake.test_values_flow import DAY, NOW
     from tests.support.planning_fakes import fair
+    from tests.support.values_flow_support import DAY, NOW
 
     class ReachedGraph(Exception):
         pass

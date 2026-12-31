@@ -13,18 +13,11 @@ from app.usecases.planning.core.peak import should_announce, signature
 from app.usecases.planning.run import engine
 from app.usecases.planning.write import render, render_reason, situational, voi
 from app.usecases.planning.write.answer_text import plan_answer_text
+from tests.support.peak_reporting_support import DAY, ready
 from tests.support.planning_fakes import fair, rain, state
 
 D = get_planning_data()
-DAY = date(2026, 10, 30)
 NOW = datetime(2026, 10, 29, 8, tzinfo=JST)
-
-
-def ready(peak=True):
-    st = state(DAY, start_time=540, party_size=1, youngest="none", has_car=True, effort="normal")
-    st.chosen_values = ["move", "unique"]
-    st.peak_first = peak
-    return st
 
 
 @pytest.mark.parametrize("lang", ["ja", "en"])

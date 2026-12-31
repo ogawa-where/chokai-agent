@@ -16,7 +16,7 @@ from pydantic import Field, PrivateAttr
 
 from app.schemas.knowledge import GrepMatch, GrepResult, SearchResult
 from app.usecases.chat_turn import stream_chat_turn
-from tests.chat.test_tools import FakeStore, hit
+from tests.support.tools_support import FakeStore, hit
 
 
 class ScriptedChatModel(BaseChatModel):

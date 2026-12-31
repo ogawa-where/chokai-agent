@@ -7,7 +7,7 @@ import pytest
 from app.usecases.planning.core.dates import JST
 from app.usecases.planning.run.run_plan_day import answer_pending_intake
 from app.usecases.planning.write.answer_text import plan_answer_text
-from tests.planning.intake.test_intake_remainder import DATA, Talk
+from tests.support.intake_remainder_support import DATA, Talk
 from tests.support.planning_fakes import fair
 
 NOW = datetime(2026, 10, 31, 8, tzinfo=JST)
@@ -73,8 +73,8 @@ async def test_unsure_does_not_invent_mountain_season(lang, text):
     assert "季節外" not in t.bubble and "out of season" not in t.bubble
 
 
-from tests.planning.engine.test_chat_plan import _sse
 from tests.support.chat_fakes import ScriptedChatModel, store
+from tests.support.chat_plan_support import _sse
 
 
 @pytest.mark.parametrize("lang", ["ja", "en"])
@@ -256,7 +256,7 @@ async def test_english_date_omakase_uses_prose():
 
 @pytest.mark.parametrize("lang,text", [("ja", "なんかいい感じのプラン"), ("en", "any good day trip here")])
 def test_vague_interest_evidence_is_not_quoted(lang, text):
-    from tests.planning.edit.test_edit_ops import turn
+    from tests.support.edit_ops_support import turn
 
     shown = turn(lang=lang).plan_payload.model_copy(deep=True)
     # A model can infer an interest using an entire vague opening as its evidence.
@@ -291,7 +291,7 @@ def test_e3_rain_three_hours_explains_single_experience(lang):
 async def test_condition_lead_survives_question_writer(lang, enabled):
     from app.core.settings import Settings
     from app.usecases.dialogue.question_writer import finalize_question
-    from tests.chat.test_question_writer import Fake, candidate, payload
+    from tests.support.question_writer_support import Fake, candidate, payload
 
     c = candidate(lang)
     c.text = (

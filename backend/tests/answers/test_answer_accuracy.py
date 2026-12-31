@@ -23,8 +23,9 @@ from app.usecases.answer_check import (
 )
 from app.usecases.chat_turn.sources import foothill_stop_level, region_scope, subject_sites
 from app.usecases.tools import recheck_lines, recheck_topic_terms
-from tests.chat.test_tools import FakeStore, hit
+from tests.support.answer_accuracy_support import S005_ANSWER, S005_Q, SEARCH_STEP
 from tests.support.chat_fakes import ScriptedChatModel, collect, kinds, only
+from tests.support.tools_support import FakeStore, hit
 
 
 @pytest.fixture(scope="module")
@@ -37,13 +38,6 @@ def groups(data):
     return fact_name_groups(data)
 
 
-S005_Q = "森の中でタバコを吸ってもいいですか"
-S005_ANSWER = (
-    "ナレッジに「喫煙」そのものの明確な禁止規定は見つかりませんでしたが、火気に関するルールは確認できます。\n\n"
-    "- 特別保護地区では**たき火・火入れは許可制**と記載されています"
-    "（出典: 07_保全管理と防災・利用ルール.md > 来訪者が守るルール）。\n\n"
-    "ただし、タバコ（喫煙）が森林内で一律に禁止されているかどうかは、手元の資料では確認できませんでした。"
-)
 S005_REWRITTEN = (
     "獅子ヶ鼻湿原の来訪者向けのルールでは、喫煙について「森の中は禁煙」と記載されています"
     "（出典: 15_獅子ヶ鼻湿原フィールドガイド.md > 8. 利用ルール）。"
@@ -99,11 +93,6 @@ def test_e02_recheck_finds_the_guide_fee_in_place_sections(data, groups):
     assert any("7,700円" in l["line"] and "案内人の会" in l["line"] for l in lines)
     # 場所に触れていない節の行は使わない（御室参籠所の 7,700円 など）
     assert not any("御室" in l["line"] for l in lines)
-
-
-SEARCH_STEP = {
-    "tool_calls": [{"name": "search_knowledge", "args": {"queries": ["鳥海国定公園の森林での喫煙"]}, "id": "call_a"}]
-}
 
 
 @pytest.mark.asyncio

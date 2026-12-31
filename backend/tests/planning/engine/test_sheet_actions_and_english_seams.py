@@ -9,42 +9,13 @@ from app.schemas.plan import ConditionItem, PlanAction, PlanPayload
 from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.run_plan_day import run_plan_day
-from tests.planning.engine.test_day_without_month_and_cancel import _summer_state
+from tests.support.day_without_month_and_cancel_support import _summer_state
 from tests.support.planning_fakes import fair, unknown
+from tests.support.sheet_actions_and_english_seams_support import _world
 from tests.support.shown_plan_support import NOW, base_plan
 
 DAY = date(2026, 12, 26)
 DAY_SET = PlanAction(kind="set_condition", key="visit_date", value="2026-12-26")
-
-
-async def _world(monkeypatch, actions, lang="ja", seed=None, empty=None):
-    """12/26 の遊佐のプランを最初の案として保存してから、操作を順に /plan で適用する（LLM なし）"""
-    from app.core.settings import Settings
-    from app.crud.repos_memory import MemoryRepos
-    from app.usecases.records import plan_action
-    from app.usecases.records.snapshot_store import save_snapshot
-
-    shown0, weather = base_plan(lang)
-    if seed is not None:
-        shown0, weather = seed, fair(seed.date, now=NOW)
-
-    async def build(st, action=None, **kw):
-        return plan(st, NOW, weather, action, data=get_planning_data(), lang=kw.get("lang", "ja"))
-
-    async def fetch(settings=None):
-        return weather
-
-    monkeypatch.setattr(plan_action, "build_plan", empty or build)
-    monkeypatch.setattr("app.clients.jma_client.fetch_weather_context", fetch)
-    repos = MemoryRepos()
-    user = await repos.create_user("f12", "Owner", lang)
-    conv = await repos.create_conversation(user.id, "Trip")
-    s = Settings(intake_questions=False)
-    await save_snapshot(repos, user.id, conv.id, shown0.model_copy(deep=True), "plan", None, None)
-    shown = []
-    for action in actions:
-        shown.append(await plan_action.apply_plan_action(repos, user, conv.id, action, now=NOW, settings=s, lang=lang))
-    return repos, user, conv, s, shown
 
 
 def _times(start, end):
@@ -237,8 +208,8 @@ async def test_adding_a_hot_spring_never_offers_to_replan_in_the_area_the_plan_i
 @pytest.mark.parametrize("lang,text", [("ja", "はい"), ("ja", "それでいい"), ("en", "yes")])
 async def test_yes_to_a_which_day_question_asks_again_instead_of_confirming_the_plan(lang, text):
     from app.schemas.plan import Question, QuestionOption
-    from tests.chat.test_chat_turn_done_events import _run
-    from tests.planning.edit.test_edit_ops import turn
+    from tests.support.chat_turn_done_events_support import _run
+    from tests.support.edit_ops_support import turn
 
     shown, weather = base_plan(lang)
     ask = (

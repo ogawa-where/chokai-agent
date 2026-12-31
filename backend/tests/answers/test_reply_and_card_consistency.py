@@ -40,8 +40,8 @@ def test_putting_lunch_back_reads_as_a_lunch_request_in_both_languages(text, lan
     ],
 )
 async def test_an_acknowledgement_of_a_shown_plan_gets_a_fixed_reply_that_does_not_retell_the_plan(text, lang):
-    from tests.planning.edit.test_plan_edit_misreads_and_lunch_place import reply_of, route
     from tests.support.chat_fakes import ScriptedChatModel
+    from tests.support.plan_edit_misreads_and_lunch_place_support import reply_of, route
     from tests.support.plan_edit_support import shown_plan
 
     shown, weather = shown_plan(lang)
@@ -60,7 +60,7 @@ async def test_an_acknowledgement_of_a_shown_plan_gets_a_fixed_reply_that_does_n
 )
 async def test_an_acknowledgement_that_carries_a_request_is_not_an_acknowledgement(text, lang):
     from app.usecases.dialogue.small_talk_reply import small_talk_kind
-    from tests.planning.edit.test_plan_edit_misreads_and_lunch_place import plan_of, route
+    from tests.support.plan_edit_misreads_and_lunch_place_support import plan_of, route
     from tests.support.plan_edit_support import shown_plan
 
     assert small_talk_kind(text, lang) is None
@@ -133,7 +133,7 @@ def test_the_season_list_tells_the_model_which_experiences_are_outdoors():
 
 def test_a_ja_reason_does_not_stop_at_a_dangling_node():
     from app.schemas.plan import Interest
-    from tests.answers.test_reasons import render
+    from tests.support.reasons_support import render
 
     r = render("ja", interests={"water": Interest(mean=1, status="inferred")})
     assert (

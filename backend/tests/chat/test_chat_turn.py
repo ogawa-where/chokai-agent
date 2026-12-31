@@ -19,8 +19,9 @@ from app.schemas.knowledge import GrepMatch, GrepResult, SearchResult
 from app.usecases.chat_turn import stream_chat_turn
 from app.usecases.chat_turn.answer_stream import AnswerStreamer
 from app.usecases.chat_turn.tool_trace import ToolTrace, extract_citations, summarize_tool_output
-from tests.chat.test_tools import FakeStore, hit
 from tests.support.chat_fakes import ANSWER, SEARCH_STEP, ScriptedChatModel, collect, kinds, only, store
+from tests.support.chat_turn_support import DeadModel
+from tests.support.tools_support import FakeStore, hit
 
 
 @pytest.mark.asyncio
@@ -271,18 +272,6 @@ async def test_two_consecutive_tool_errors_abort_with_error():
     assert kinds(events)[-1] == "error"
     assert only(events, "error")[0]["recoverable"] is True
     assert "インデックス破損" not in json.dumps(events, ensure_ascii=False)  # 内部例外は流さない
-
-
-class DeadModel(ScriptedChatModel):
-    async def _astream(self, *a, **kw):
-        import httpx
-        from openai import APIConnectionError
-
-        raise APIConnectionError(request=httpx.Request("POST", "http://test"))
-        yield  # pragma: no cover
-
-    def _stream(self, *a, **kw):
-        raise NotImplementedError
 
 
 @pytest.mark.asyncio

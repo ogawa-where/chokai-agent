@@ -10,7 +10,7 @@ from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
 from app.usecases.planning.read.edit_undo import undo_request
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.run_plan_day import run_plan_day
-from tests.planning.edit.test_plan_edit_misreads_and_lunch_place import plan_of, reply_of
+from tests.support.plan_edit_misreads_and_lunch_place_support import plan_of, reply_of
 from tests.support.planning_fakes import fair
 from tests.support.shown_plan_support import JST, NOW, base_plan, chat_plan, turn_of
 
@@ -70,7 +70,7 @@ async def test_a_day_typed_after_the_period_question_rebuilds_for_that_day():
 @pytest.mark.asyncio
 @pytest.mark.parametrize("text", ["いいえ", "このままで"])
 async def test_declining_the_period_question_keeps_the_plan(text):
-    from tests.chat.test_date_question_and_buttons import route_after
+    from tests.support.date_question_and_buttons_support import route_after
 
     shown, weather = base_plan()
     asked = await chat_plan("1月中旬にしたい", shown, weather)
@@ -180,7 +180,7 @@ def test_a_bare_put_it_back_is_undo_unless_a_removed_stop_could_also_be_meant(te
 
 
 async def _route(text, shown, weather, lang="ja"):
-    from tests.planning.edit.test_plan_edit_misreads_and_lunch_place import route
+    from tests.support.plan_edit_misreads_and_lunch_place_support import route
 
     return await route(text, lang, shown, weather)
 
@@ -349,8 +349,8 @@ def test_a_reaction_alone_is_left_as_it_is(text):
     [("楽しそう、お昼は軽くして", "ja"), ("いいですね、出発を10時にして", "ja"), ("Sounds fun, skip lunch", "en")],
 )
 async def test_a_request_after_a_reaction_is_not_answered_as_small_talk(text, lang):
-    from tests.planning.edit.test_plan_edit_misreads_and_lunch_place import route
     from tests.support.chat_fakes import ScriptedChatModel
+    from tests.support.plan_edit_misreads_and_lunch_place_support import route
     from tests.support.plan_edit_support import shown_plan
 
     shown, weather = shown_plan(lang)

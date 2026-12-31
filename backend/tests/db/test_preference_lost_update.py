@@ -13,7 +13,8 @@ from app.schemas.plan import PlanAction
 from app.usecases.planning.apply.preferences import W_CHIP, observe
 from app.usecases.records import plan_action, turn_prep
 from app.usecases.records.state_merge import merge_state
-from tests.api.test_conversations import NOW, T0, _payload, _user, fixed_build_plan, repos
+from tests.support.conversations_support import T0, _payload, _user, fixed_build_plan, repos
+from tests.support.planning_fakes import NOW
 
 
 async def _chat_turn_that_likes(repos, user, conv_id: int, tag: str):

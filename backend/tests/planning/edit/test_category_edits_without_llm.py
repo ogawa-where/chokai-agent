@@ -9,7 +9,7 @@ from app.usecases.dialogue.question_intent import question_not_plan
 from app.usecases.geo.travel_estimate import known_route_answer
 from app.usecases.planning.read.edit_request import ops_from_text
 from app.usecases.planning.run.plan_edit import run_plan_edit
-from tests.planning.edit.test_edit_ops import turn
+from tests.support.edit_ops_support import turn
 
 
 @pytest.mark.parametrize("text", ["日帰り温泉はどこがいい？", "滝はどれがいい？", "湿原はどこ？", "食事は何がいい？"])

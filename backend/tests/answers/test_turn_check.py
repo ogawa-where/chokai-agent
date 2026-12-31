@@ -35,9 +35,9 @@ from app.usecases.planning.read.request_kind import asks_fact_beyond_plan
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.write.answer_text import plan_answer_text
 from app.usecases.tools import ToolContext, focus_terms, promote_covering_hit, use_tool_context
-from tests.chat.test_tools import FakeStore, hit, run_search
 from tests.support.chat_fakes import ScriptedChatModel, collect, kinds, only
 from tests.support.planning_fakes import NOW, fair, state
+from tests.support.tools_support import FakeStore, hit, run_search
 
 DAY = date(2026, 10, 18)
 

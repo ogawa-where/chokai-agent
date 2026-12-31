@@ -6,7 +6,6 @@ from datetime import date, datetime
 
 import pytest
 
-from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import Interest, PlanAction, PlanState
 from app.usecases.planning.apply.apply_args import apply_args
 from app.usecases.planning.apply.preferences import ActionError, apply_action, push_history
@@ -18,22 +17,10 @@ from app.usecases.planning.run.run_plan_day import run_plan_day
 from app.usecases.planning.write.answer_text import plan_answer_text
 from app.usecases.planning.write.experience import decide
 from app.usecases.planning.write.plan_summary import summarize_payload
+from tests.support.experience_step_support import DAY, NOW, D, decision, liked, run_sync_payload
 from tests.support.planning_fakes import fair, state
 
-D = get_planning_data()
-NOW = datetime(2026, 10, 24, 20, tzinfo=JST)
-DAY = date(2026, 10, 25)
 JA = re.compile(r"[ぁ-ゖァ-ヺ一-龯]")
-
-
-def liked(*tags):
-    st = state(DAY)
-    st.interests = {t: Interest(mean=2, n=1, status="confirmed") for t in tags}
-    return st
-
-
-def decision(st=None, area=None, lang="ja"):
-    return decide(st or state(DAY), NOW, None, D, lang, area=area, place_label=None)
 
 
 def test_no_interests_asks_and_never_mutates_input():
@@ -272,16 +259,6 @@ def test_text_choice_events_are_saved_once(target, kind):
         assert len(choices) == 1 and choices[0].data["via"] == "text"
 
     asyncio.run(check())
-
-
-def run_sync_payload():
-    from app.schemas.plan import PlanPayload
-
-    st = PlanState()
-    d = decision()
-    push_history(st, "experience", "ask", None, ",".join(d.option_ids))
-    st.asked = ["experience", "interest"]
-    return PlanPayload(status="need_experience", question=d.question, plan_state=st), st
 
 
 @pytest.mark.parametrize("lang", ["ja", "en"])

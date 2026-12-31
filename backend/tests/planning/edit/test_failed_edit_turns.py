@@ -26,7 +26,7 @@ from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.plan_edit import run_edit, run_plan_edit
 from app.usecases.planning.run.run_plan_day import run_plan_day
 from app.usecases.planning.write.answer_text import strip_change_log
-from tests.planning.edit.test_planning_edit_engine import NOW, D
+from tests.support.planning_edit_engine_support import NOW, D
 from tests.support.planning_fakes import rain, state, unknown
 
 CASE_DAY = date(2027, 10, 28)  # 台本の日付（予報の無い日。晴れの前提で組む）
@@ -261,8 +261,8 @@ async def test_en_pick_lunch_is_set_lunch_and_repeat_differs():
 @pytest.mark.asyncio
 async def test_en_chat_turn_routes_pick_lunch_to_code_reply():
     from app.schemas.knowledge import GrepResult, SearchResult
-    from tests.chat.test_tools import FakeStore, hit
     from tests.support.chat_fakes import ScriptedChatModel, collect, only
+    from tests.support.tools_support import FakeStore, hit
 
     day = date(2026, 10, 28)
     st = state(day, party_size=2, start_time=540, end_time=960, has_car=True)
@@ -389,8 +389,8 @@ def test_japanese_strings_never_use_en_dash(module):
 
 
 def test_consent_extension_updates_condition_end():
-    from tests.planning.edit.test_dead_end_edits import LATER, MORE, edit
-    from tests.planning.edit.test_dead_end_edits import live as _live
+    from tests.support.dead_end_edits_support import LATER, MORE, edit
+    from tests.support.dead_end_edits_support import live as _live
 
     day = date(2026, 10, 31)
     st = state(day, start_time=540, party_size=2, has_car=True)

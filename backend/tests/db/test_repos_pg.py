@@ -66,7 +66,7 @@ async def test_concurrent_saves_from_different_conversations_keep_every_preferen
     from app.schemas.plan import PlanPayload
     from app.usecases.records.snapshot_store import save_snapshot
     from app.usecases.records.state_merge import split_state
-    from tests.api.test_conversations import _payload
+    from tests.support.conversations_support import _payload
 
     r = pg_repos_committing
     u = await r.create_user("pref01", "P", "ja")
@@ -91,7 +91,7 @@ async def test_every_preference_writer_mixed_concurrently_loses_nothing(pg_repos
     from app.usecases.records import plan_action, saved_plans, user_preferences
     from app.usecases.records.snapshot_store import save_snapshot
     from app.usecases.records.state_merge import split_state
-    from tests.api.test_conversations import _payload
+    from tests.support.conversations_support import _payload
 
     r = pg_repos_committing
     u = await r.create_user("mix01", "M", "ja")
@@ -132,7 +132,7 @@ async def test_concurrent_observations_of_the_same_interest_all_count(pg_repos_c
     from app.usecases.planning.apply.preferences import W_CHIP, observe
     from app.usecases.records.snapshot_store import save_snapshot
     from app.usecases.records.state_merge import split_state
-    from tests.api.test_conversations import _payload
+    from tests.support.conversations_support import _payload
 
     r = pg_repos_committing
     u = await r.create_user("same01", "S", "ja")

@@ -2,7 +2,7 @@
 その前後で発話を読み・状態へ当て・文章にする部分。
 
 下から上へ、5 つのサブパッケージが一方向に積み重なる（上は下を import してよいが、下は上を import しない。
-planning 内の循環は 0。tests/test_layering.py が向きを検査する）:
+planning 内の循環は 0。tests/architecture/test_layering.py が向きを検査する）:
 
   core/   データの型・暦・候補の組み立て・検証（assemble・gates・verify）。発話も状態の書き換えも知らない。
   read/   発話を読む純粋な関数（地名・関心・日付・直しの依頼など）。状態を書き換えない。

@@ -14,8 +14,8 @@ from app.crud.repos_memory import MemoryRepos
 from app.main import create_app
 from app.usecases.accounts import accounts
 from app.usecases.records import conversation_titles as titles
-from tests.chat.test_chat_turn import DeadModel, ScriptedChatModel
-from tests.support.chat_fakes import collect, store
+from tests.support.chat_fakes import ScriptedChatModel, collect, store
+from tests.support.chat_turn_support import DeadModel
 
 SECRET = "ひみつの本文"
 

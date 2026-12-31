@@ -1,6 +1,5 @@
 """管理認証・権限・モデル状態の非 HTTP テスト。外部接続は行わない。"""
 
-import asyncio
 from datetime import UTC, datetime, timezone
 from types import SimpleNamespace
 
@@ -14,6 +13,7 @@ from app.usecases.accounts import accounts, admin
 from app.usecases.backends import llm_profile
 from app.usecases.records import conversations, turn_prep
 from app.usecases.records.experiment_export import TURN_COLUMNS, load_participant, turn_rows
+from tests.support.admin_unit_support import FakeSwitcher
 
 NOW = datetime.now(UTC)
 
@@ -125,40 +125,6 @@ async def test_role_changes_last_admin_noop_and_events(configured):
     with pytest.raises(admin.RoleError) as caught:
         await admin.change_role(repos, b.id, 99999, "admin")
     assert problem_of(caught.value).status == 404
-
-
-class FakeSwitcher:
-    def __init__(self, *, fail=False):
-        self.entered = asyncio.Event()
-        self.release = asyncio.Event()
-        self.fail = fail
-        self.timeouts = []
-
-    def client(self, timeout):
-        self.timeouts.append(timeout)
-        owner = self
-
-        class Client:
-            async def __aenter__(self):
-                return self
-
-            async def __aexit__(self, *args):
-                pass
-
-            async def post(self, url, json):
-                assert url == "http://fake/switch" and json == {"target": "fast"}
-                owner.entered.set()
-                await owner.release.wait()
-                return httpx.Response(
-                    500 if owner.fail else 200, json={"ok": not owner.fail}, request=httpx.Request("POST", url)
-                )
-
-            async def get(self, url):
-                return httpx.Response(
-                    200, json={"active": "detailed" if owner.fail else "fast"}, request=httpx.Request("GET", url)
-                )
-
-        return Client()
 
 
 @pytest.mark.asyncio

@@ -1,32 +1,21 @@
 """出発地と異なる到着地の契約（ネットワーク・TestClient 不使用）。"""
 
 import asyncio
-from datetime import date, datetime
 from types import SimpleNamespace
 
 import pytest
 
-from app.catalog.activity_store import _load_origins, get_planning_data
+from app.catalog.activity_store import _load_origins
 from app.schemas.plan import PlanAction, PlanTraceRow
 from app.schemas.route import LatLon
 from app.usecases.answers.thought import plan_thought
 from app.usecases.geo import route_legs
 from app.usecases.planning.apply.preferences import ActionError, apply_action
-from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.origin import resolve_place, return_point, stated_destination
 from app.usecases.planning.core.travel import origin_minutes, round5
 from app.usecases.planning.run.engine import plan
-from tests.support.planning_fakes import fair, state
-
-D = get_planning_data()
-DAY = date(2026, 11, 5)
-NOW = datetime(2026, 10, 27, 9, tzinfo=JST)
-
-
-def ready():
-    st = state(DAY, start_time=540)
-    st.origin = resolve_place("ORG-0001", D)
-    return st
+from tests.support.destination_support import DAY, NOW, D, ready
+from tests.support.planning_fakes import fair
 
 
 @pytest.mark.parametrize(

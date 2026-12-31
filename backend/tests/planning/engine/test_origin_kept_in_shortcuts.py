@@ -153,7 +153,7 @@ async def test_chat_without_previous_tool(lang, origin, label, snapshot):
     from types import SimpleNamespace
 
     from app.usecases.chat_turn import stream_chat_turn
-    from tests.chat.test_tools import FakeStore
+    from tests.support.tools_support import FakeStore
 
     turn = PlanTurn(now=NOW, weather=fair(NOW.date()), lang=lang, intake_questions=True)
 

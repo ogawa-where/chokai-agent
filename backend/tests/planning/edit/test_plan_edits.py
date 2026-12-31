@@ -5,7 +5,7 @@ import pytest
 from app.usecases.planning.core.plan_view import activities
 from app.usecases.planning.core.turn_args import EditSpec
 from app.usecases.planning.run.plan_edit import run_edit
-from tests.planning.edit.test_planning_edit_engine import DAY, NATURE, NOW, D, run, setup
+from tests.support.planning_edit_engine_support import DAY, NATURE, NOW, D, run, setup
 from tests.support.planning_fakes import fair
 
 
