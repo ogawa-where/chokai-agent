@@ -3,6 +3,7 @@
 import json
 import logging
 import re
+from datetime import date
 
 import openai
 
@@ -87,8 +88,6 @@ def plan_fallback_title(payload: dict, lang: str) -> str:
         names.append(activity.raw.get("subcategory"))
     suffix = ""
     if payload.get("date"):
-        from datetime import date
-
         try:
             day = date.fromisoformat(payload["date"])
             suffix = f" ({day.month}/{day.day})" if lang == "en" else f"（{day.month}/{day.day}）"

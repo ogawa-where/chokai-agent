@@ -4,6 +4,7 @@ import json
 import re
 import unicodedata
 from functools import lru_cache
+from pathlib import Path
 
 from app.catalog.activity_store import get_planning_data
 from app.core.settings import get_settings
@@ -39,7 +40,6 @@ def category(kind):
 
 @lru_cache(maxsize=4)
 def _osm(directory):
-    from pathlib import Path
 
     base = Path(directory)
 

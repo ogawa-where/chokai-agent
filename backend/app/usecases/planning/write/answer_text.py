@@ -10,10 +10,12 @@ from app.catalog.activity_store import PlanningData, get_planning_data
 from app.schemas.plan import InterestTag, PlanPayload, PlanState
 from app.usecases.answers.answer_display import clean_english_answer
 from app.usecases.i18n import t as tr
+from app.usecases.planning.apply.condition_phrases import read_conditions
 from app.usecases.planning.apply.intake_answer import has_interest_words
 from app.usecases.planning.apply.preferences import is_edit_turn
-from app.usecases.planning.core.dates import JST, md_label
+from app.usecases.planning.core.dates import JST, md_label, parse_date_text
 from app.usecases.planning.core.gates import evening_ok
+from app.usecases.planning.core.origin import resolve_place, stated_origin
 from app.usecases.planning.core.peak import append_answer
 from app.usecases.planning.core.plan_context import PlanContext
 from app.usecases.planning.core.plan_context import active as intake_active
@@ -21,6 +23,7 @@ from app.usecases.planning.core.plan_view import activities, rain_basis, title
 from app.usecases.planning.read.date_proposals import ASK_DATE_NOTES, ASK_TIME_NOTES, day_over_is_today
 from app.usecases.planning.read.edit_parse import mentioned_activities
 from app.usecases.planning.read.matching import kana, mention_fold, mention_terms
+from app.usecases.planning.read.preference_mentions import explicit_interest_mentions
 from app.usecases.planning.write.condition_text import kept_condition_reason
 
 SLOT_JA = {"morning": "午前", "lunch": "昼", "afternoon": "午後"}  # LLM 向けの要約（日本語のまま）
@@ -328,7 +331,6 @@ def unchanged_preference_text(
 
 def declined_chip(p: PlanPayload, user_text: str, lang: str = "ja") -> str:
     """「温泉は入りたくない」のように退けた関心に、控えるかを確かめるチップ（avoid:◯◯）があれば、そのラベル。"""
-    from app.usecases.planning.read.preference_mentions import explicit_interest_mentions
 
     tags = {tag for tag, direction in explicit_interest_mentions(user_text, lang) if direction in ("avoid", "decline")}
     return next((c.label for c in p.chips if c.id.startswith("avoid:") and c.id.removeprefix("avoid:") in tags), "")
@@ -336,11 +338,8 @@ def declined_chip(p: PlanPayload, user_text: str, lang: str = "ja") -> str:
 
 def states_current_condition(p: PlanPayload, user_text: str, data: PlanningData | None = None) -> bool:
     """発話の条件の言い方（ペットは連れていかない・車で行く・道の駅鳥海から出ます…）が、今の条件と同じ値か。"""
-    from app.usecases.planning.apply.condition_phrases import read_conditions
 
     if data is not None and p.plan_state.origin is not None:
-        from app.usecases.planning.core.origin import resolve_place, stated_origin
-
         said_origin = stated_origin(user_text, data) or resolve_place(user_text, data)
         if said_origin is not None and said_origin.ref == p.plan_state.origin.ref:
             return True
@@ -354,8 +353,6 @@ def states_current_condition(p: PlanPayload, user_text: str, data: PlanningData 
     if (
         shown_day is not None and not said
     ):  # 「やっぱり26日のまま」：言った日が今の日と同じ（日付は read_conditions が読まない）
-        from app.usecases.planning.core.dates import parse_date_text
-
         return parse_date_text(user_text, shown_day, shown_day) == shown_day
     return bool(said) and all(getattr(conditions, k).value == v for k, v in said.items() if hasattr(conditions, k))
 

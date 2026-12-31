@@ -1,10 +1,16 @@
 """会話状態と表示済みの根拠から答えられる質問。"""
 
 import re
+from copy import copy
+from datetime import datetime
 
 from app.schemas.plan import PlanAction, PlanState, Question, QuestionOption
 from app.usecases.dialogue.question_intent import rain_change_request, topic
-from app.usecases.planning.core.dates import JST
+from app.usecases.i18n import t as tr
+from app.usecases.planning.core.dates import JST, find_date_phrases, hm, sun_times
+from app.usecases.planning.core.turn_args import EditSpec
+from app.usecases.planning.read.edit_request import PlanEditOp
+from app.usecases.planning.run.plan_edit import run_plan_edit
 
 
 def preference_answer(turn, data):
@@ -67,7 +73,6 @@ def rain_plan_answer(text, shown, data, lang="ja"):
     if rain_change_request(text) or not (topic(text, "concern") or re.search(r"雨だとどうなる", text)):
         return None
     # 別の日や組み直しの依頼は、通常の経路で処理する。
-    from app.usecases.planning.core.dates import find_date_phrases
 
     if find_date_phrases(text, shown.date) or re.search(r"替え|変え|組み|して|にして", text):
         return None
@@ -123,7 +128,6 @@ def area_help_answer(text):
 
 
 def rebuild_areas(turn, areas, data):
-    from datetime import datetime
 
     from app.usecases.planning.run.engine import plan
 
@@ -321,8 +325,6 @@ def plan_condition_answer(shown, text, lang):
             else f"今のプランの体力の目安は「{label}」です。"
         )
     if key == "sunset" and shown.date:  # 今日ではなく、プランの日の日の入り
-        from app.usecases.planning.core.dates import hm, sun_times
-
         sunset = hm(sun_times(shown.date).sunset)
         return (
             f"Sunset on {shown.date.month}/{shown.date.day}, the day of your plan, is around {sunset}."
@@ -396,7 +398,6 @@ def shown_plan_answer(turn, data, settings=None):
         ), None
     if (shown is None or shown.status.startswith("need_")) and _SHOW_PLAN.fullmatch(text.strip()):
         # まだプランが無いときの「プランを見せて」は、LLM に任せると架空のプランを書く。無いと決まった文で言う
-        from app.usecases.i18n import t as tr
 
         return tr("answer.no_plan_yet", turn.lang), None
     if not shown or shown.status != "ok" or turn.lang != "ja":
@@ -411,8 +412,6 @@ def shown_plan_answer(turn, data, settings=None):
         rows += [f"{x.title}：{x.reason_label or '利用者の希望で外しています'}" for x in shown.dismissed_items]
         return "。".join(rows) or "このプランには、外した体験や入れなかった理由の記録はありません。", None
     if re.fullmatch(r"(?:ちょっと)?詰め込みすぎかな[。？?]?|疲れそう[。？?]?", text.strip()):
-        from app.usecases.planning.core.turn_args import EditSpec
-
         protected = set(shown.plan_state.pinned.values()) | set(
             shown.plan_state.day.edit_protected
             if shown.plan_state.day.edit_protected is not None
@@ -449,11 +448,6 @@ def shown_plan_answer(turn, data, settings=None):
     if re.search(r"最後の場所まで何分|移動はどれくらい", text):
         return shown_travel_answer(shown, text), None
     if re.search(r"もし温泉を入れたら.*何時.*帰", text):
-        from copy import copy
-
-        from app.usecases.planning.read.edit_request import PlanEditOp
-        from app.usecases.planning.run.plan_edit import run_plan_edit
-
         trial = copy(turn)
         trial.plan_payload = shown.model_copy(deep=True)
         trial.payloads = []

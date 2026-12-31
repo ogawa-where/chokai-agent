@@ -578,7 +578,6 @@ def _record_lunch_choice(st: PlanState, value: str | int | bool | list[str] | No
     source = "control"
     if "lunch" not in st.asked:
         st.asked.append("lunch")
-    import json
 
     push_history(
         st,

@@ -33,7 +33,10 @@ from datetime import date as Date
 from datetime import datetime
 
 from app.catalog.knowledge_store import load_aliases
+from app.usecases.answers.facility_questions import associated_place
 from app.usecases.lang import english_names
+from app.usecases.planning.read.area_mentions import AREA_GENERIC, AREA_LANDMARKS, AREA_READINGS, area_mention
+from app.usecases.planning.read.matching import fold
 from app.usecases.planning.write.render_notices import rule_text  # 規則の文の選び方は計画と同じ（1か所）
 from app.usecases.text import nfkc
 
@@ -495,8 +498,6 @@ def _site_terms(data) -> dict[str, str]:
     hit = _TERMS_CACHE.get(id(data))
     if hit is not None and hit[0] is data:
         return hit[1]
-    from app.usecases.planning.read.area_mentions import AREA_GENERIC, AREA_LANDMARKS, AREA_READINGS
-    from app.usecases.planning.read.matching import fold
 
     generic = {fold(w) for w in AREA_GENERIC} | {
         fold(w)
@@ -682,8 +683,6 @@ def subject_sites(question: str, data) -> list:
 
 def _subject_sites(question: str, data) -> tuple[list, bool]:
     """（問いの場所, 問いの地名で決まったか）。地名が無く facility_questions.associated_place で推した場所は False。"""
-    from app.usecases.planning.read.area_mentions import area_mention
-    from app.usecases.planning.read.matching import fold
 
     en_words = english_place_words(question)
     if en_words:
@@ -717,8 +716,6 @@ def _subject_sites(question: str, data) -> tuple[list, bool]:
     if not ids:
         # ナレッジでほぼ1か所の話にしか出ない語（「管理棟」）。推した場所なので、その場所の規則（入山14時・航路）は足さない
         try:
-            from app.usecases.answers.facility_questions import associated_place
-
             name = associated_place(question, data)
         except Exception:  # ナレッジが読めなければ見ない
             logger.debug("caveats: associated_place を使えなかった", exc_info=True)

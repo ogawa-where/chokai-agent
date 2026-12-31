@@ -13,6 +13,10 @@ from datetime import date
 
 from app.schemas.plan import PlanAction, Question, QuestionOption
 from app.usecases.i18n import MESSAGES, t
+from app.usecases.planning.apply.stay import parse_stay
+from app.usecases.planning.core.dates import find_date_phrases
+from app.usecases.planning.core.origin import resolve_place, stated_origin
+from app.usecases.planning.read.condition_mentions import car_mention
 from app.usecases.text import nfkc
 
 
@@ -125,7 +129,6 @@ def plan_intent(text, today=date(2000, 1, 1)):
 
     if question_not_plan(text):
         return False
-    from app.usecases.planning.core.dates import find_date_phrases
     from app.usecases.planning.read.request_kind import bare_recommendation, wants_plan_first
 
     t = fold_text(text)
@@ -213,7 +216,6 @@ _REQUEST = re.compile(
 def pending_answer(shown, text, lang="ja", today=date(2000, 1, 1), data=None):
     """表示中の問い（need_*）への答えらしいか（値が正しいかではない）。"""
     from app.usecases.dialogue.small_talk_reply import small_talk_kind
-    from app.usecases.planning.core.dates import find_date_phrases
     from app.usecases.planning.read.preference_mentions import INTEREST_WORDS
     from app.usecases.planning.read.request_kind import FACT_WORDS, NO, YES, short_reply
     from app.usecases.planning.read.value_mentions import OMAKASE_VALUES, value_mentions
@@ -251,12 +253,8 @@ def pending_answer(shown, text, lang="ja", today=date(2000, 1, 1), data=None):
     ):
         return True
     if key in ("start_time", "end_time", "start_past", "stay"):
-        from app.usecases.planning.apply.stay import parse_stay
-
         return bool(parse_stay(t, lang) or _TIME_WORDS.search(t) or _ANY_ANSWER.search(t) or OMAKASE_VALUES.search(t))
     if key == "origin":
-        from app.usecases.planning.core.origin import resolve_place, stated_origin
-
         return bool(
             (data and (resolve_place(t.rstrip("。."), data, lang) or stated_origin(t, data, lang)))
             or _ORIGIN_WORDS.search(text.strip())
@@ -284,7 +282,6 @@ def pending_answer(shown, text, lang="ja", today=date(2000, 1, 1), data=None):
 
 def condition_change(text, today=date(2000, 1, 1), *, origin_words=True):
     """プランの依頼・条件の変更（日付・時刻・人数・車・行き先）を含むか。origin_words=False なら、出発地の言い方だけでは真にしない。"""
-    from app.usecases.planning.read.condition_mentions import car_mention
     from app.usecases.planning.read.request_kind import stop_questions_requested
 
     t = fold_text(text)
@@ -300,7 +297,6 @@ def condition_change(text, today=date(2000, 1, 1), *, origin_words=True):
 
 def pending_plan_allowed(shown, text, lang="ja", today=date(2000, 1, 1), data=None):
     """質問待ちのとき plan_day に回してよいか。疑問文は、依頼の形で条件・プランを含むときだけ回す。"""
-    from app.usecases.planning.core.dates import find_date_phrases
     from app.usecases.planning.read.request_kind import wants_plan_first
 
     if shown and shown.status.startswith("need_") and proceed_reply(text):

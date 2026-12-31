@@ -16,7 +16,9 @@ from app.core.settings import Settings
 from app.schemas.plan import PlanPayload, PlanState
 from app.usecases.i18n import t
 from app.usecases.planning.core.dates import JST
+from app.usecases.planning.core.plan_view import activities
 from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
+from app.usecases.planning.read.edit_parse import mentioned_activities
 from app.usecases.planning.read.unread import EDIT_VERB, clauses, substantive, unread_clauses
 from app.usecases.planning.run.run_plan_day import run_plan_day
 from app.usecases.planning.run.unread_probe import Reader
@@ -93,8 +95,6 @@ def satisfied_by_result(
     入れる：入った体験がある（名前を言えばその体験が入っている）／外す：外れた体験がある（名前を言えばそれが無い）／だけ：言った体験だけが（言った時間帯に）残っている。"""
     if shown is None or real is None or real.status != "ok":
         return False
-    from app.usecases.planning.core.plan_view import activities
-    from app.usecases.planning.read.edit_parse import mentioned_activities
 
     before, after = activities(shown), activities(real)
     named = list(mentioned_activities(clause, data))

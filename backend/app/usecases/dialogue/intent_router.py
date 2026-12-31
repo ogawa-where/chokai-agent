@@ -11,6 +11,11 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.usecases.backends.llm_pool import build_endpoint_model
+from app.usecases.dialogue.edit_requested import edit_requested
+from app.usecases.dialogue.plan_day_routing import info_request, new_plan_request, plan_intent
+from app.usecases.dialogue.question_intent import question_not_plan
+from app.usecases.planning.read.edit_parse import is_plan_question, is_plan_reflection
+from app.usecases.planning.run.plan_readers import recognized_plan_request
 from app.usecases.prompts.intent import SYSTEM
 
 logger = logging.getLogger(__name__)
@@ -78,12 +83,7 @@ async def classify_intent(text: str, context: dict, *, llm=None, settings=None) 
 
 def rule_intent(turn) -> IntentName:
     """既存の規則が選ぶ経路を要約する（経路自体は置き換えない）。"""
-    from app.usecases.dialogue.edit_requested import edit_requested
-    from app.usecases.dialogue.plan_day_routing import info_request, new_plan_request, plan_intent
-    from app.usecases.dialogue.question_intent import question_not_plan
     from app.usecases.dialogue.small_talk_reply import small_talk_kind
-    from app.usecases.planning.read.edit_parse import is_plan_question, is_plan_reflection
-    from app.usecases.planning.run.plan_readers import recognized_plan_request
 
     shown = turn.plan_payload
     if turn.ask_only or is_plan_question(turn.user_text):

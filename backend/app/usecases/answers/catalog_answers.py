@@ -7,13 +7,16 @@ from app.usecases.dialogue.question_intent import (
     conditional_consultation,
     current_visit_question,
     explicit_plan_request,
+    place_category,
     question_not_plan,
     topic,
 )
 from app.usecases.i18n import msg_text
 from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.gates import blueline_closed, closed_msg, road1_applies, season_check
+from app.usecases.planning.core.origin import OUTSIDE_PLACES, resolve_place
 from app.usecases.planning.core.plan_context import PlanContext
+from app.usecases.planning.read.edit_parse import mentioned_activities
 
 
 def available(activity, day):
@@ -36,7 +39,6 @@ def catalog_answer(turn, data):
     direct = access_answer(turn, data)
     if direct:
         return direct
-    from app.usecases.planning.core.origin import OUTSIDE_PLACES
 
     if any(name in text for names in OUTSIDE_PLACES for name in names if not name.isascii()):
         return None
@@ -49,7 +51,6 @@ def catalog_answer(turn, data):
     lunch = lunch_answer(turn, data)
     if lunch:
         return lunch
-    from app.usecases.dialogue.question_intent import place_category
 
     category = place_category(text)
     if category:
@@ -132,7 +133,6 @@ def lunch_answer(turn, data):
         else (turn.now or datetime.now(JST)).astimezone(JST).date()
     )
     # 道路の閉鎖判定も既存の昼食チェックに委ねる。
-    from app.usecases.planning.core.plan_context import PlanContext
 
     state = turn.current_state().model_copy(deep=True)
     state.conditions.visit_date.value = day
@@ -243,7 +243,6 @@ def _outside_route_answer(text: str) -> str:
 
 def _current_visit_answer(turn, data, text: str, day: date) -> str | None:
     """今の時期に行けるかの問いに、体験の利用可否で答える。体験が分からなければ None。"""
-    from app.usecases.planning.read.edit_parse import mentioned_activities
 
     ids = mentioned_activities(text, data)
     if not ids:
@@ -357,7 +356,6 @@ def access_answer(turn, data):
     ):
         return None
     day = (turn.now or datetime.now(JST)).astimezone(JST).date()
-    from app.usecases.planning.core.origin import OUTSIDE_PLACES, resolve_place
 
     departure = re.search(r"([^。？?]+?)から", text)
     outside = departure and (

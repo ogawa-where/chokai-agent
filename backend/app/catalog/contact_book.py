@@ -18,6 +18,7 @@
 
 from __future__ import annotations
 
+import bisect
 import json
 import re
 import unicodedata
@@ -534,7 +535,6 @@ class ContactBook:
 
 
 def _scan_text(book: dict[str, ContactEntry], text: str, fname: str) -> None:
-    import bisect
 
     line_starts = [0] + [i + 1 for i, c in enumerate(text) if c == "\n"]
     for pm in phone_mentions(text):

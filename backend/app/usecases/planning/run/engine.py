@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 from datetime import date, datetime, timedelta
+from types import SimpleNamespace
 from typing import Any
 
 from app.catalog.activity_store import PlanningData, get_planning_data
@@ -1283,7 +1284,6 @@ def _apply_outcome_notes(r: _PlanRun, payload: PlanPayload, action: PlanAction, 
         r.weather,
         r.wnote,
     )
-    from types import SimpleNamespace
 
     requests = (
         [(action.key, action.value)]

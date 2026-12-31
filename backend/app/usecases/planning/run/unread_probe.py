@@ -6,6 +6,9 @@ import copy
 import re
 from datetime import date as Date
 
+from app.usecases.planning.apply.condition_phrases import phrase_matches, read_conditions
+from app.usecases.planning.apply.intake_answer import remarks, topic
+from app.usecases.planning.apply.stay import parse_stay
 from app.usecases.planning.core.dates import (
     ambiguous_date_choices,
     find_date_phrases,
@@ -13,7 +16,20 @@ from app.usecases.planning.core.dates import (
     parse_time_text,
     sun_times,
 )
+from app.usecases.planning.core.origin import explicit_origin, resolve_place, stated_origin
+from app.usecases.planning.read.area_mentions import area_mentions
+from app.usecases.planning.read.condition_mentions import car_mention, companion_statement, safety_mentions
+from app.usecases.planning.read.day_shape import day_shape_actions
+from app.usecases.planning.read.edit_parse import mentioned_activities
+from app.usecases.planning.read.party_roster import friends_count, roster_total
+from app.usecases.planning.read.preference_mentions import (
+    explicit_interest_mentions,
+    named_effort,
+    wish_interest_mentions,
+)
+from app.usecases.planning.read.request_kind import lunch_request
 from app.usecases.planning.read.unread import EDIT_REQUEST, nfkc_strip
+from app.usecases.planning.read.value_mentions import value_mentions
 
 # 人数の言い方（「4人です」「大人5人」「3 adults」）。人数は LLM の引数と、聞き取りの途中の規則が読む
 _PARTY_COUNT = re.compile(
@@ -37,22 +53,6 @@ class Reader:
 
     def claimed(self, clause: str) -> bool:
         """節のどこかを、既存の読み取りのどれかが読めるか。"""
-        from app.usecases.planning.apply.condition_phrases import phrase_matches, read_conditions
-        from app.usecases.planning.apply.intake_answer import remarks, topic
-        from app.usecases.planning.apply.stay import parse_stay
-        from app.usecases.planning.core.origin import explicit_origin, resolve_place, stated_origin
-        from app.usecases.planning.read.area_mentions import area_mentions
-        from app.usecases.planning.read.condition_mentions import car_mention, companion_statement, safety_mentions
-        from app.usecases.planning.read.day_shape import day_shape_actions
-        from app.usecases.planning.read.edit_parse import mentioned_activities
-        from app.usecases.planning.read.party_roster import friends_count, roster_total
-        from app.usecases.planning.read.preference_mentions import (
-            explicit_interest_mentions,
-            named_effort,
-            wish_interest_mentions,
-        )
-        from app.usecases.planning.read.request_kind import lunch_request
-        from app.usecases.planning.read.value_mentions import value_mentions
 
         c = nfkc_strip(clause)
         folded = c.casefold()

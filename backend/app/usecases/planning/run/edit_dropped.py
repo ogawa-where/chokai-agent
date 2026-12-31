@@ -21,6 +21,7 @@ from app.usecases.planning.run import engine
 from app.usecases.planning.run.edit_check import edit_satisfied, prepare
 from app.usecases.planning.run.edit_texts import failure_text
 from app.usecases.planning.write.compound_requests import dropped_note, dropped_requests, origin_note, pieces
+from app.usecases.planning.write.render import unavailable_reason
 
 
 def blocked_add_notes(
@@ -28,7 +29,6 @@ def blocked_add_notes(
 ) -> list[str]:
     """名指しで入れたかった体験（add の target）が入らなかったとき、その理由の文。判定で入れられないなら理由、
     「◯◯を入れて」から決めた体験（wished）なら、時間・移動の条件に収まらなかったこと。返答がもうその体験の名前を言っているなら足さない。"""
-    from app.usecases.planning.write.render import unavailable_reason
 
     ctx = PlanContext.build(data, result.plan_state, now, turn.weather)
     placed = set(activities(result))
@@ -105,7 +105,6 @@ def which_question(
 ) -> tuple[str, Question | None]:
     """複数の候補がある語（unmatched_wishes の 'ask'）の聞き返しの文と、候補を入れるボタン。
     今回は入れられない候補（季節・予約期限）と、もうプランに入っている候補は、押しても入らないので出さない。どれも入れられないときは、聞き返さず理由を言う。"""
-    from app.usecases.planning.write.render import unavailable_reason
 
     word, ids = value.split("|")
     found = [
