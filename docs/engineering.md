@@ -38,7 +38,7 @@ LLM が検索せずに事前知識で答え、もっともらしい出典を書�
 
 ### 5. テストと検査の量
 
-- backend は 10,818 件が通過し、41 件が skip です。うち DB を使うテストは 41 件です。frontend は 1,315 件（103 ファイル）です。いずれも 2026-12-31 の実行結果です。
+- backend は 10,832 件が通過し、41 件が skip です（skip は DB を使うテストで、別に流して 41 件が通過）。frontend は 1,315 件（103 ファイル）です。いずれも 2026-12-31 の実行結果です。
 - 計画エンジンの安全の不変条件は、1 年分 43,800 プランで違反 0 件です（`backend/tests/planning/engine/test_planning_invariants.py`、`-m slow`。[`docs/evaluation.md`](evaluation.md) の 2.7）。
 - 層の依存規則を AST で検査するテスト（`backend/tests/architecture/test_layering.py`）と、固定プロンプトとツール定義のトークン予算のテスト（`backend/tests/architecture/test_prompt_budget.py`）があります。
 - 行数は backend 本体（`backend/app/**/*.py`）が約 60,200 行、backend のテスト（`backend/tests/**/test_*.py`）が約 63,900 行です（コメント・空行を含む物理行。2026-12-31 に `cat` して `wc -l` で数えた値）。
