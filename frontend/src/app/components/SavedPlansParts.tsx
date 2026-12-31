@@ -190,3 +190,19 @@ function SavedRow({
     </li>
   );
 }
+
+// マイプランの一覧の見出し（チャットへ戻るボタンと題）。
+export function SavedListHeader({ onBack }: { onBack: () => void }): JSX.Element {
+  const { t } = useLang();
+  return (
+    <header className="flex items-center gap-2 px-2 h-14 shrink-0 border-b border-border">
+      <button type="button" onClick={onBack} className="back-button">
+        {t("saved.back_to_chat")}
+      </button>
+      <span className="flex-1" />
+      <h1 className="pr-3 font-sans text-foreground" style={{ fontSize: "1rem" }}>
+        {t("saved.title")}
+      </h1>
+    </header>
+  );
+}

@@ -14,7 +14,7 @@ import { getSaved, listSaved, type SavedDetail, type SavedSummary } from "../lib
 import { useRoute } from "../lib/useRoute";
 import { PlanPanel, type PlanControls } from "./PlanPanel";
 import { isNotFound } from "./savedPlansHelpers";
-import { Retry, SavedListContent, type Load } from "./SavedPlansParts";
+import { Retry, SavedListContent, SavedListHeader, type Load } from "./SavedPlansParts";
 
 const LIST_PATH = "/my-plans";
 /** 削除済みのプランを開こうとしたとき（別の端末で削除）の1行。今の言語で作る。 */
@@ -46,7 +46,7 @@ export function SavedPlansScreen({
   enteredFromChat?: boolean;
   onAuthError: () => void;
 }) {
-  const { t } = useLang();
+  useLang();
   const [list, setList] = useState<Load<SavedSummary[]>>({ state: "loading" });
   const [attempt, setAttempt] = useState(0);
   const { path, navigate } = useRoute();
@@ -118,15 +118,7 @@ export function SavedPlansScreen({
 
   return (
     <div className="h-full flex flex-col bg-background" data-testid="saved-plans">
-      <header className="flex items-center gap-2 px-2 h-14 shrink-0 border-b border-border">
-        <button type="button" onClick={onBack} className="back-button">
-          {t("saved.back_to_chat")}
-        </button>
-        <span className="flex-1" />
-        <h1 className="pr-3 font-sans text-foreground" style={{ fontSize: "1rem" }}>
-          {t("saved.title")}
-        </h1>
-      </header>
+      <SavedListHeader onBack={onBack} />
       <div className="flex-1 min-h-0 overflow-y-auto">
         <div className="mx-auto w-full max-w-[640px] px-4 py-4">
           <SavedListContent
