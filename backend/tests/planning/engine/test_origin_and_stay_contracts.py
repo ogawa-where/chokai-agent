@@ -2,11 +2,10 @@
 
 import asyncio
 import re
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 
 import pytest
 
-from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import LatLon, Origin, PlanAction, PlanState
 from app.usecases.planning.apply.stay import parse_stay
 from app.usecases.planning.core.dates import JST
@@ -15,9 +14,8 @@ from app.usecases.planning.core.travel import origin_minutes, round5
 from app.usecases.planning.core.verify import assemble_day, verify_plan
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.write.intake_cards import first_premise, premise_line
-from tests.support.planning_fakes import fair, state
+from tests.support.planning_fakes import D, fair, state
 
-D = get_planning_data()
 NOW = datetime(2026, 10, 26, 12, 1, tzinfo=JST)
 DAY = NOW.date()
 JA = re.compile(r"[ぁ-ヺ一-龯]")

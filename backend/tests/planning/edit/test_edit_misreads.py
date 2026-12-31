@@ -4,7 +4,7 @@ import pytest
 
 from app.usecases.dialogue.edit_requested import edit_requested
 from app.usecases.planning.read.edit_request import ops_from_text
-from tests.support.plan_edit_support import acts, run, shown_plan, turn_for
+from tests.support.plan_edit_text import acts, run, shown_plan, turn_for
 
 NOT_AN_EDIT = [
     # 質問
@@ -116,7 +116,7 @@ def test_other_meanings_of_going_back_do_not_restore_the_removed_experience(lang
 def test_restore_ignores_dismissals_the_user_did_not_make():
     from app.schemas.plan import Dismissed
     from app.usecases.planning.read.edit_restore import restore_request
-    from tests.support.plan_edit_support import D
+    from tests.support.planning_fakes import D
 
     shown, _ = shown_plan("ja")
     shown.plan_state.dismissed = [Dismissed(id="ACT-1001", automatic=True)]

@@ -4,12 +4,12 @@ import csv
 import json
 import re
 import shutil
-from datetime import date, timedelta
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
 
-from app.catalog.activity_store import DataIntegrityError, get_planning_data, load_planning_data
+from app.catalog.activity_store import DataIntegrityError, load_planning_data
 from app.core.settings import get_settings
 from app.schemas.plan import HistoryEntry, Interest, PlanAction, PlanPayload, Question
 from app.usecases.answer_check import check_answer, fact_name_groups, grounding_violations
@@ -25,10 +25,9 @@ from app.usecases.planning.write.experience import decide
 from app.usecases.planning.write.intake_cards import utterance
 from app.usecases.planning.write.plan_summary import summarize_payload
 from app.usecases.tools import ToolContext, _finalize
-from tests.support.planning_fakes import NOW, fair, rain, state
+from tests.support.clock import DAY
+from tests.support.planning_fakes import NOW, D, fair, rain, state
 
-D = get_planning_data()
-DAY = date(2026, 10, 18)
 JA = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uff66-\uff9d々〆〇]")
 
 

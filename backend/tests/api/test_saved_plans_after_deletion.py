@@ -8,7 +8,7 @@ import pytest
 from app.crud.repos_memory import MemoryRepos
 from app.usecases.geo import route_legs
 from app.usecases.records import conversations, saved_plans
-from tests.support.routes_support import OK, _settings, _three_stops
+from tests.support.route_payloads import OK, _settings, _three_stops
 
 NOW = datetime(2026, 11, 3, tzinfo=UTC)
 

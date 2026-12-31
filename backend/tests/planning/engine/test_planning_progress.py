@@ -8,8 +8,8 @@ import pytest
 from app.schemas.plan import PlanState
 from app.usecases.planning.core.progress import with_progress
 from app.usecases.planning.run.engine import plan
-from tests.support.planning_edit_engine_support import DAY, NOW, D, setup
-from tests.support.planning_fakes import fair
+from tests.support.edit_engine_inputs import DAY, NOW, setup
+from tests.support.planning_fakes import D, fair
 
 
 @pytest.mark.asyncio

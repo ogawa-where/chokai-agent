@@ -2,7 +2,8 @@
 
 import pytest
 
-from tests.support.plan_edit_support import D, acts, run, turn_for
+from tests.support.plan_edit_text import acts, run, turn_for
+from tests.support.planning_fakes import D
 
 
 @pytest.mark.parametrize("text,lang", [("馬を入れて", "ja"), ("温泉を外して馬を入れて", "ja")])
@@ -29,7 +30,7 @@ def test_a_wish_that_cannot_be_added_offers_what_can_be_added_today(text, lang, 
     from app.usecases.planning.core.gates import evaluate
     from app.usecases.planning.core.plan_context import PlanContext
     from app.usecases.planning.core.turn_args import EditSpec
-    from tests.support.plan_edit_support import NOW, shown_plan
+    from tests.support.plan_edit_text import NOW, shown_plan
 
     shown, weather = shown_plan(lang)
     _, result, turn = run(text, lang, shown, weather)
@@ -70,7 +71,7 @@ def test_no_offer_when_nothing_of_the_kind_can_be_added(text, lang):
 )
 def test_removing_by_a_kind_word_needs_an_experience_that_matches_the_word(text, lang, word):
     """種類の語で外すときも、入れる側と同じに語が名前か subcategory に当たる体験だけ。水のタグだけの丸池様（池）は外さない。"""
-    from tests.support.plan_edit_support import shown_plan
+    from tests.support.plan_edit_text import shown_plan
 
     shown, weather = shown_plan(lang)
     assert "ACT-0214" in acts(shown)
@@ -91,7 +92,7 @@ def test_removing_by_a_kind_word_needs_an_experience_that_matches_the_word(text,
     ],
 )
 def test_removing_by_a_kind_word_still_removes_what_matches(text, lang, gone):
-    from tests.support.plan_edit_support import shown_plan
+    from tests.support.plan_edit_text import shown_plan
 
     shown, weather = shown_plan(lang)
     _, result, _ = run(text, lang, shown, weather)
@@ -103,7 +104,7 @@ def test_removing_by_a_kind_word_still_removes_what_matches(text, lang, gone):
 )
 def test_a_single_wish_that_cannot_be_added_says_why_and_offers_what_can(text, lang, removal):
     """入れたい体験が1つに決まるが季節外のとき、「この直しが入りません」ではなく入らない理由を言い、空きがあれば同じ種類の入れられるものを案に出す。"""
-    from tests.support.plan_edit_support import shown_plan
+    from tests.support.plan_edit_text import shown_plan
 
     shown, weather = shown_plan(lang)
     name = D.activities["ACT-0302"].name(lang)

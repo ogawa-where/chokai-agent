@@ -9,9 +9,9 @@ import pytest
 from app.catalog.activity_store import get_planning_data
 from app.usecases.answers.caveats import MAX_CAVEATS, is_doing_question, render_caveats, required_caveats
 from app.usecases.planning.core.dates import JST
-from tests.support.caveats_support import E02, E03, E04, E05, E06, S044, S046
+from tests.support.caveat_questions_ja import E02, E03, E04, E05, E06, S044, S046
+from tests.support.clock import OCT
 
-OCT = datetime(2026, 10, 12, 10, 0, tzinfo=JST)
 JAN = datetime(2027, 1, 15, 10, 0, tzinfo=JST)
 JUL = datetime(2026, 7, 20, 10, 0, tzinfo=JST)
 

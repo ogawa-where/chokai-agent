@@ -138,7 +138,7 @@ def test_client_builds_without_user_warning():
 async def test_question_route(text, monkeypatch):
     from app.usecases.chat_turn import stream_chat_turn
     from app.usecases.dialogue import intent_router
-    from tests.support.natural_edit_phrases_support import turn
+    from tests.support.edit_engine_inputs import turn_in_text_language as turn
 
     t = turn(text=text)
     before = t.plan_payload.model_dump()
@@ -205,7 +205,7 @@ async def test_disagreement_persisted(monkeypatch):
 async def test_disabled_never_calls_classifier(monkeypatch):
     from app.usecases.chat_turn import stream_chat_turn
     from app.usecases.dialogue import intent_router
-    from tests.support.natural_edit_phrases_support import turn
+    from tests.support.edit_engine_inputs import turn_in_text_language as turn
 
     async def forbidden(*args, **kwargs):
         pytest.fail("disabled classifier called")
@@ -230,7 +230,7 @@ async def test_disabled_never_calls_classifier(monkeypatch):
 async def test_new_plan_question_override_in_every_context(state, monkeypatch):
     from app.usecases.chat_turn import stream_chat_turn
     from app.usecases.dialogue import intent_router
-    from tests.support.natural_edit_phrases_support import turn
+    from tests.support.edit_engine_inputs import turn_in_text_language as turn
 
     t = turn(text="新しいプランを作って")
     if state == "intake":

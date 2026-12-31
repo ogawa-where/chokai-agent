@@ -5,7 +5,7 @@ import pytest
 from app.usecases.dialogue.plan_day_routing import bare_affirmative, default_plan_request, plan_intent
 from app.usecases.dialogue.reply_guards import drop_scope_intake
 from app.usecases.dialogue.small_talk_reply import small_talk_kind
-from tests.support.pending_question_routing_support import _graph_tools
+from tests.chat.pending_question_cards import _graph_tools
 
 REQUESTS = [
     "企画を立てたい",
@@ -255,7 +255,7 @@ async def test_dead_end_after_search_does_not_plan():
     from app.core.settings import Settings
     from app.usecases.chat_turn import stream_chat_turn
     from tests.support.chat_fakes import ScriptedChatModel
-    from tests.support.tools_support import FakeStore
+    from tests.support.search_store_fakes import FakeStore
 
     model = ScriptedChatModel(
         script=[
@@ -281,8 +281,8 @@ async def test_dead_end_after_search_does_not_plan():
 async def test_dead_end_with_existing_card_keeps_it(key):
     from app.core.settings import Settings
     from app.usecases.chat_turn import stream_chat_turn
+    from tests.chat.pending_question_cards import card
     from tests.support.chat_fakes import ScriptedChatModel
-    from tests.support.pending_question_routing_support import card
 
     shown = card(key)
     events = [

@@ -13,9 +13,8 @@ from app.usecases.planning.core.plan_context import PlanContext
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.write import render, render_reason
 from app.usecases.planning.write.answer_text import plan_answer_text
-from tests.support.planning_fakes import NOW, fair, rain, state
+from tests.support.planning_fakes import NOW, D, fair, rain, state
 
-D = get_planning_data()
 DAY = date(2027, 5, 15)
 JA = re.compile(r"[ぁ-ゖァ-ヺ一-龯]")
 

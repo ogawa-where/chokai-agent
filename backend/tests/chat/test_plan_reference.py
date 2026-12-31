@@ -7,7 +7,7 @@ from app.usecases.chat_turn import stream_chat_turn
 from app.usecases.chat_turn.context import TurnContext
 from app.usecases.chat_turn.plan_reference import resolve_plan_kind
 from tests.support.chat_fakes import ScriptedChatModel
-from tests.support.plan_edit_support import shown_plan, turn_for
+from tests.support.plan_edit_text import shown_plan, turn_for
 
 APON = "鳥海温泉保養センター あぽん西浜 日帰り入浴"
 

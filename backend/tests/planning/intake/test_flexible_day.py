@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from app.catalog.activity_store import LunchSpot, get_planning_data, load_planning_data
+from app.catalog.activity_store import LunchSpot, load_planning_data
 from app.schemas.plan import DayShape, PlanAction, PlanPayload, PlanState
 from app.usecases.planning.apply.preferences import ActionError, apply_action
 from app.usecases.planning.core.assemble import Assembled, Item, assemble
@@ -17,9 +17,8 @@ from app.usecases.planning.core.travel import round5, travel_minutes
 from app.usecases.planning.core.verify import verify_plan
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.write.change_notes import slot_map
-from tests.support.planning_fakes import NOW, fair, rain, state
+from tests.support.planning_fakes import NOW, D, fair, rain, state
 
-D = get_planning_data()
 DAY = date(2027, 5, 15)
 
 
@@ -88,7 +87,6 @@ def test_spot_open_unknown_closed_hours_season_food():
 
 def test_real_data_if_present_loads():
     # ローダーに設定されたデータのディレクトリを使い、任意のファイルは作らない
-    from app.catalog.activity_store import get_planning_data
     from app.core.settings import get_settings
 
     data = load_planning_data(get_settings().knowledge_data_dir)

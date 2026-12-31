@@ -2,7 +2,7 @@ import pytest
 from langchain_core.messages import HumanMessage
 
 from app.usecases.planning.write.why_plan import why_plan_answer
-from tests.support.why_plan_support import shown
+from tests.support.plan_payload_samples import shown
 
 
 @pytest.mark.parametrize(

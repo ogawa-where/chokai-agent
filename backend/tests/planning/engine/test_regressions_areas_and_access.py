@@ -5,7 +5,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
 from app.schemas.plan import PlanState
 from app.usecases.answers.catalog_answers import access_answer, seasonal_food_answer
@@ -17,12 +16,11 @@ from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.run_plan_day import run_plan_day
 from app.usecases.planning.write import experience
-from tests.support.planning_edit_engine_support import DAY as EDIT_DAY
-from tests.support.planning_edit_engine_support import NOW as EDIT_NOW
-from tests.support.planning_edit_engine_support import run, setup
-from tests.support.planning_fakes import fair
+from tests.support.edit_engine_inputs import DAY as EDIT_DAY
+from tests.support.edit_engine_inputs import NOW as EDIT_NOW
+from tests.support.edit_engine_inputs import run, setup
+from tests.support.planning_fakes import D, fair
 
-D = get_planning_data()
 NOW = datetime(2026, 11, 9, 10, tzinfo=JST)
 
 
@@ -132,7 +130,7 @@ def test_budget_instruction_hides_internal_limits():
 
 @pytest.mark.asyncio
 async def test_same_yuza_itinerary_and_chat_persistence():
-    from tests.support.edit_ops_support import turn as edit_turn
+    from tests.support.edit_engine_inputs import turn as edit_turn
 
     st = setup(540)
     st.conditions.areas.value = ["yuza"]

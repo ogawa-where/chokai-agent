@@ -5,10 +5,13 @@ from __future__ import annotations
 from datetime import date as Date
 from datetime import datetime, timedelta
 
+from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanState
 from app.schemas.weather import DayForecast, VolcanoStatus, WarningItem, WeatherContext
 from app.usecases.planning.core.dates import JST
 
+D = get_planning_data()
+DATA = D
 NOW = datetime(2026, 10, 11, 10, 0, tzinfo=JST)
 MUNICIPALITIES = ("にかほ市", "由利本荘市", "遊佐町", "酒田市")
 PREFS = ("050000", "060000")

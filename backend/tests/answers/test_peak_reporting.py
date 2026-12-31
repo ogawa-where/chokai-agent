@@ -1,10 +1,9 @@
 """見ごろを選んだ結果を場所とともに伝える。"""
 
-from datetime import date, datetime
+from datetime import datetime
 
 import pytest
 
-from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import HistoryEntry, PlanAction
 from app.usecases.planning.core import verify
 from app.usecases.planning.core.assemble import Item, in_peak
@@ -13,10 +12,9 @@ from app.usecases.planning.core.peak import should_announce, signature
 from app.usecases.planning.run import engine
 from app.usecases.planning.write import render, render_reason, situational, voi
 from app.usecases.planning.write.answer_text import plan_answer_text
-from tests.support.peak_reporting_support import DAY, ready
-from tests.support.planning_fakes import fair, rain, state
+from tests.support.peak_reporting_states import DAY, ready
+from tests.support.planning_fakes import D, fair, rain, state
 
-D = get_planning_data()
 NOW = datetime(2026, 10, 29, 8, tzinfo=JST)
 
 

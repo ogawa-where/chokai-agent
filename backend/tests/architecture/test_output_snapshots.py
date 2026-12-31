@@ -36,9 +36,8 @@ from tests.architecture.snapshot_cases import (
     thought_with_focus_case,
     three_liked_tags_case,
 )
-from tests.support.edit_ops_support import turn
-from tests.support.planning_edit_engine_support import DAY, NOW, D, context, run, setup
-from tests.support.planning_fakes import fair, state, warning_all
+from tests.support.edit_engine_inputs import DAY, NOW, context, run, setup, turn
+from tests.support.planning_fakes import D, fair, state, warning_all
 
 # シードから作る入力：出力の全体を tests/snapshots/output_<種類>.json と比べる（UPDATE_SNAPSHOT=1 で書き直す）
 

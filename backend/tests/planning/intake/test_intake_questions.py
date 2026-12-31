@@ -18,11 +18,10 @@ from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.run_plan_day import run_plan_day
 from app.usecases.planning.write.answer_text import pending_question_text, plan_answer_text
 from app.usecases.records import conversations, plan_action, snapshot_store, turn_prep
-from tests.support.intake_questions_support import DAY, intake
-from tests.support.planning_fakes import fair, rain, state
+from tests.planning.intake_question_state import DAY, intake
+from tests.support.planning_fakes import D, fair, rain, state
 
 NOW = datetime(2026, 10, 25, 8, tzinfo=JST)
-D = get_planning_data()
 JA = re.compile(r"[ぁ-ヺ一-龯]")
 
 

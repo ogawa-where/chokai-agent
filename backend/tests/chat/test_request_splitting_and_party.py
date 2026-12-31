@@ -4,7 +4,6 @@ from datetime import date
 
 import pytest
 
-from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
 from app.schemas.plan import PlanPayload
 from app.usecases.planning.apply.apply_args import apply_args
@@ -16,11 +15,10 @@ from app.usecases.planning.read.unread import clauses, substantive, unread_claus
 from app.usecases.planning.run.run_plan_day import run_plan_day
 from app.usecases.planning.run.unread_probe import Reader
 from tests.support.chat_fakes import ScriptedChatModel, collect
-from tests.support.planning_fakes import fair, state
-from tests.support.shown_plan_support import NOW, base_plan, turn_of
-from tests.support.tools_support import FakeStore
+from tests.support.planning_fakes import DATA, fair, state
+from tests.support.search_store_fakes import FakeStore
+from tests.support.shown_plan_scenes import NOW, base_plan, turn_of
 
-DATA = get_planning_data()
 NOTE = "の部分は反映できていません。1 つずつ言ってもらえれば直します。"
 
 

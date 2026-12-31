@@ -7,7 +7,6 @@ from datetime import datetime, time, timedelta
 
 import pytest
 
-from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanAction, PlanState
 from app.usecases.planning.core.assemble import (
     Assembled,
@@ -20,11 +19,10 @@ from app.usecases.planning.core.plan_context import PlanContext
 from app.usecases.planning.core.scoring import penalty, weighted
 from app.usecases.planning.core.verify import verify_payload, verify_plan
 from app.usecases.planning.run.engine import plan
-from tests.support.planning_fakes import NOW, fair, rain, state
-from tests.support.planning_invariants_support import _Plan
+from tests.planning.plan_verify_items import _Plan
+from tests.support.clock import OCT18
+from tests.support.planning_fakes import NOW, D, fair, rain, state
 
-D = get_planning_data()
-OCT18 = Date(2026, 10, 18)
 SEASONS = [
     Date(2026, 10, 18),
     Date(2026, 11, 21),

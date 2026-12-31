@@ -6,7 +6,6 @@ from pathlib import Path
 
 import pytest
 
-from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
 from app.schemas.plan import PlanPayload
 from app.usecases.planning.core.dates import (
@@ -19,12 +18,11 @@ from app.usecases.planning.core.plan_view import activities
 from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
 from app.usecases.planning.run.run_plan_day import run_plan_day
 from tests.support.chat_fakes import ScriptedChatModel, collect
-from tests.support.planning_fakes import fair
-from tests.support.shown_plan_support import NOW, base_plan, turn_of
-from tests.support.tools_support import FakeStore
+from tests.support.clock import TODAY
+from tests.support.planning_fakes import D, fair
+from tests.support.search_store_fakes import FakeStore
+from tests.support.shown_plan_scenes import NOW, base_plan, turn_of
 
-D = get_planning_data()
-TODAY = date(2026, 12, 18)  # 金曜日
 FIXTURES = Path(__file__).parents[2] / "fixtures"
 
 
@@ -650,11 +648,11 @@ def test_an_outdoor_wish_is_read_by_the_rain_mode_reading():
     assert reader.claimed("外歩きたい")
 
 
-# 返事の帰着・出発・見出しが返すプランと合う（reply_fact_support の広げた検査が実際に拾う）
+# 返事の帰着・出発・見出しが返すプランと合う（reply_fact_checks の広げた検査が実際に拾う）
 
 
 def test_the_widened_reply_check_catches_a_stale_return_time():
-    from tests.support.reply_fact_support import leg_problems
+    from tests.planning.reply_fact_checks import leg_problems
 
     shown, _ = base_plan("ja")
     note = f"丸池様を外しました。帰着は{shown.return_leg.time}です。"
@@ -752,7 +750,7 @@ def test_a_roadside_station_said_in_the_other_order_is_the_same_place(text):
 @pytest.mark.asyncio
 async def test_the_rain_version_reason_says_snow_on_a_snowy_day():
     """雨の日版は雪の日にも使う。雪の予報の日に「雨の日は屋根のある体験に絞っている」と言わない。"""
-    from tests.support.reply_fact_support import plans, run_request
+    from tests.planning.reply_fact_checks import plans, run_request
 
     shown, weather = plans()["winter"]
     shown = shown.model_copy(deep=True)

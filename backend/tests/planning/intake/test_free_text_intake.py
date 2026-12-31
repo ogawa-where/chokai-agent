@@ -5,7 +5,6 @@ from datetime import date
 
 import pytest
 
-from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
 from app.schemas.plan import PlanAction, PlanPayload, PlanState, Question, QuestionOption
 from app.usecases.dialogue.plan_day_routing import (
@@ -26,10 +25,9 @@ from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.pending_answers import answer_pending_values
 from app.usecases.planning.run.run_plan_day import answer_pending_intake, run_plan_day
 from app.usecases.planning.write.answer_text import plan_answer_text
-from tests.support.free_text_intake_support import DAY, NOW
-from tests.support.planning_fakes import fair
-
-DATA = get_planning_data()
+from tests.support.clock import NOW
+from tests.support.planning_fakes import DATA, fair
+from tests.support.scenario_days import DAY
 
 
 def card(key):
@@ -375,7 +373,7 @@ def test_rain_concern_can_offer_existing_rain_question_in_fair_weather():
     from app.usecases.planning.core import verify
     from app.usecases.planning.run import engine
     from app.usecases.planning.write import situational
-    from tests.support.peak_reporting_support import ready
+    from tests.support.peak_reporting_states import ready
 
     st = ready(None)
     st.intake = True
@@ -1090,7 +1088,7 @@ async def test_b4_pending_fact_stream_does_not_resume_date_intake():
     from app.schemas.knowledge import SearchResult
     from app.usecases.chat_turn import stream_chat_turn
     from tests.support.chat_fakes import ScriptedChatModel
-    from tests.support.tools_support import FakeStore, hit
+    from tests.support.search_store_fakes import FakeStore, hit
 
     text = "Are the Kujukushima in Kisakata islands out at sea?"
     fact = "The Kujukushima are now islands on land."
@@ -1239,8 +1237,8 @@ async def test_b4_more_phrasings_turn_cards_without_llm():
     from app.schemas.knowledge import SearchResult
     from app.usecases.planning.apply.preferences import push_history
     from tests.support.chat_fakes import ScriptedChatModel, collect, only
-    from tests.support.experience_step_support import decision, liked
-    from tests.support.tools_support import FakeStore, hit
+    from tests.support.experience_step_states import decision, liked
+    from tests.support.search_store_fakes import FakeStore, hit
 
     st = liked("water")
     st.intake = True

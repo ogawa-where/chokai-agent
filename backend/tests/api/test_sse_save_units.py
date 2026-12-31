@@ -15,7 +15,7 @@ import pytest
 from app.core.settings import get_settings
 from app.routers import chat as chat_router
 from app.usecases.records import conversations, turn_prep
-from tests.support.conversations_support import (
+from tests.support.conversation_api import (
     DONE,
     T0,
     _payload,
@@ -132,7 +132,7 @@ def test_unexpected_exception_mid_stream_ends_with_one_error_event_and_frees_the
     client, repos, monkeypatch, caplog
 ):
     """/chat の途中で予期しない例外が出ても、error イベント（generic）を 1 つ流してから閉じる。枠は戻り、保存済みの分は今のまま。"""
-    from tests.support.conversations_support import _register
+    from tests.support.conversation_api import _register
 
     _register(client)
     payload = _payload()

@@ -3,7 +3,7 @@
 import pytest
 
 from app.usecases.planning.read.edit_request import ops_from_text
-from tests.support.shown_plan_support import base_plan, turn_of
+from tests.support.shown_plan_scenes import base_plan, turn_of
 
 
 @pytest.mark.parametrize(
@@ -41,8 +41,7 @@ def test_putting_lunch_back_reads_as_a_lunch_request_in_both_languages(text, lan
 )
 async def test_an_acknowledgement_of_a_shown_plan_gets_a_fixed_reply_that_does_not_retell_the_plan(text, lang):
     from tests.support.chat_fakes import ScriptedChatModel
-    from tests.support.plan_edit_misreads_and_lunch_place_support import reply_of, route
-    from tests.support.plan_edit_support import shown_plan
+    from tests.support.plan_edit_text import reply_of, route, shown_plan
 
     shown, weather = shown_plan(lang)
     model = ScriptedChatModel(script=[{"content": "お昼も軽くできてよかったですね。丸池様と遊楽里とあぽん西浜です。"}])
@@ -60,8 +59,7 @@ async def test_an_acknowledgement_of_a_shown_plan_gets_a_fixed_reply_that_does_n
 )
 async def test_an_acknowledgement_that_carries_a_request_is_not_an_acknowledgement(text, lang):
     from app.usecases.dialogue.small_talk_reply import small_talk_kind
-    from tests.support.plan_edit_misreads_and_lunch_place_support import plan_of, route
-    from tests.support.plan_edit_support import shown_plan
+    from tests.support.plan_edit_text import plan_of, route, shown_plan
 
     assert small_talk_kind(text, lang) is None
     shown, weather = shown_plan(lang)
@@ -77,7 +75,7 @@ async def test_an_acknowledgement_that_carries_a_request_is_not_an_acknowledgeme
 def test_a_rain_rebuild_that_changes_the_plan_says_what_was_replaced(lang):
     from app.catalog.activity_store import get_planning_data
     from app.usecases.planning.run.engine import rebuild_for_direction
-    from tests.support.plan_edit_support import NOW, shown_plan
+    from tests.support.plan_edit_text import NOW, shown_plan
 
     shown, weather = shown_plan(lang, include={"ACT-0601": "morning", "ACT-1001": "afternoon"})
     result = rebuild_for_direction(shown, "rain", NOW, weather, get_planning_data(), lang)
@@ -133,7 +131,7 @@ def test_the_season_list_tells_the_model_which_experiences_are_outdoors():
 
 def test_a_ja_reason_does_not_stop_at_a_dangling_node():
     from app.schemas.plan import Interest
-    from tests.support.reasons_support import render
+    from tests.answers.reason_render import render
 
     r = render("ja", interests={"water": Interest(mean=1, status="inferred")})
     assert (
@@ -156,7 +154,7 @@ def test_a_main_reason_clause_is_a_complete_phrase_in_ja(field):
 
 def test_an_english_wish_cut_at_the_evidence_limit_is_not_quoted_in_the_reason():
     from app.usecases.planning.read.matching import note_said
-    from tests.support.plan_edit_support import DAY
+    from tests.support.plan_edit_text import DAY
     from tests.support.planning_fakes import state
 
     st = state(DAY)
@@ -186,7 +184,7 @@ def test_an_english_wish_cut_at_the_evidence_limit_is_not_quoted_in_the_reason()
 )
 def test_a_question_about_the_plan_itself_gets_no_knowledge_card(question, lang, cards):
     from app.usecases.answers.answer_cards import turn_cards
-    from tests.support.plan_edit_support import shown_plan, turn_for
+    from tests.support.plan_edit_text import shown_plan, turn_for
 
     shown, weather = shown_plan(lang)
     turn = turn_for(shown, weather, question, lang)

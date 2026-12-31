@@ -5,8 +5,8 @@ import pytest
 from app.core.settings import Settings
 from app.usecases.chat_turn.context import TurnContext
 from app.usecases.chat_turn.entry import ROUTE, route_turn
-from tests.support.plan_edit_misreads_and_lunch_place_support import plan_of, reply_of, route
-from tests.support.plan_edit_support import NOW, D, acts, run, shown_plan, turn_for
+from tests.support.plan_edit_text import NOW, acts, plan_of, reply_of, route, run, shown_plan, turn_for
+from tests.support.planning_fakes import D
 
 
 def option_specs(plan):
@@ -95,7 +95,7 @@ async def test_general_questions_and_plain_requests_do_not_get_the_confirmation(
 
 def lunch_plan(spot, lang="ja", include=None):
     from app.usecases.planning.run.engine import plan
-    from tests.support.plan_edit_support import DAY
+    from tests.support.plan_edit_text import DAY
     from tests.support.planning_fakes import fair, state
 
     weather = fair(DAY, now=NOW)

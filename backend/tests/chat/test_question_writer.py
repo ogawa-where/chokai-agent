@@ -12,7 +12,7 @@ from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
 from app.usecases.planning.read.request_kind import stop_questions_requested
 from app.usecases.planning.run.pending_answers import pending_intake_action
 from app.usecases.planning.run.run_plan_day import answer_pending_intake, run_plan_day
-from tests.support.question_writer_support import Fake, candidate, payload
+from tests.support.plan_payload_samples import Fake, candidate, payload
 
 
 @pytest.mark.parametrize("lang", ["ja", "en"])

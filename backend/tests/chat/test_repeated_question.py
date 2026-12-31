@@ -17,7 +17,7 @@ async def test_a_repeated_question_keeps_the_facts_the_previous_reply_also_had()
     from app.schemas.knowledge import SearchResult
     from app.usecases.planning.core.turn_args import PlanTurn
     from tests.support.chat_fakes import ScriptedChatModel, collect, only
-    from tests.support.tools_support import FakeStore, hit
+    from tests.support.search_store_fakes import FakeStore, hit
 
     store = FakeStore(
         SearchResult(

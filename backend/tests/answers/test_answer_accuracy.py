@@ -23,9 +23,9 @@ from app.usecases.answer_check import (
 )
 from app.usecases.chat_turn.recheck_lookup import recheck_lines, recheck_topic_terms
 from app.usecases.chat_turn.sources import foothill_stop_level, region_scope, subject_sites
-from tests.support.answer_accuracy_support import S005_ANSWER, S005_Q, SEARCH_STEP
+from tests.answers.answer_accuracy_cases import S005_ANSWER, S005_Q, SEARCH_STEP
 from tests.support.chat_fakes import ScriptedChatModel, collect, kinds, only
-from tests.support.tools_support import FakeStore, hit
+from tests.support.search_store_fakes import FakeStore, hit
 
 
 @pytest.fixture(scope="module")

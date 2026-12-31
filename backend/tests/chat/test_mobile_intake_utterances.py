@@ -1,24 +1,21 @@
 """reproduced mobile utterances, through offline readers and chat SSE."""
 
 import time
-from datetime import date, datetime
 
 import pytest
 
-from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
 from app.schemas.plan import DateChip, PlanAction, PlanPayload, PlanState, Question, QuestionOption
 from app.usecases.planning.apply.apply_args import apply_args
 from app.usecases.planning.apply.intake_answer import fully_read
-from app.usecases.planning.core.dates import JST, parse_time_text, sun_times
+from app.usecases.planning.core.dates import parse_time_text, sun_times
 from app.usecases.planning.core.origin import stated_origin
 from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
 from app.usecases.planning.run.run_plan_day import answer_pending_intake, run_plan_day
-from tests.support.planning_fakes import fair
+from tests.support.clock import NOW
+from tests.support.planning_fakes import DATA, fair
+from tests.support.scenario_days import DAY
 
-DAY = date(2026, 10, 31)
-NOW = datetime(2026, 10, 30, 8, tzinfo=JST)
-DATA = get_planning_data()
 SETTINGS = Settings(question_writer=False)
 
 

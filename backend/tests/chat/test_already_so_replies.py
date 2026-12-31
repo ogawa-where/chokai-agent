@@ -6,8 +6,7 @@ import pytest
 
 from app.catalog.activity_store import get_planning_data
 from app.usecases.planning.read.day_shape import day_shape_actions
-from tests.support.reply_wording_and_companions_support import _chat, _edit, _settled
-from tests.support.shown_plan_support import turn_of
+from tests.support.shown_plan_scenes import _chat, _edit, _settled, turn_of
 
 
 @pytest.mark.asyncio
@@ -86,14 +85,13 @@ async def test_a_named_revert_works_after_a_no_plan_result_too():
 async def test_a_named_revert_of_a_value_the_no_plan_change_did_not_touch_says_so(monkeypatch):
     from app.schemas.plan import PlanAction
     from app.usecases.records import plan_action, turn_prep
-    from tests.support.reply_wording_and_companions_support import _no_plan_for_pets
-    from tests.support.sheet_actions_and_english_seams_support import _world
+    from tests.support.shown_plan_scenes import _no_plan_for_pets, _world
 
     repos, user, conv, settings, _ = await _world(
         monkeypatch, [PlanAction(kind="set_condition", key="has_75plus", value=True)]
     )
     monkeypatch.setattr(plan_action, "build_plan", _no_plan_for_pets)
-    from tests.support.shown_plan_support import NOW
+    from tests.support.shown_plan_scenes import NOW
 
     await plan_action.apply_plan_action(
         repos,

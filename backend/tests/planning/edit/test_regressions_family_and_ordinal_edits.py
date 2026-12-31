@@ -14,7 +14,7 @@ from app.usecases.planning.read.edit_parse import EditContext, explicit_operatio
 from app.usecases.planning.run.run_plan_day import answer_pending_intake
 from app.usecases.planning.write.answer_text import kept_reason
 from app.usecases.planning.write.condition_text import condition_reply_text, natural_condition_note
-from tests.support.regressions_real_utterances_support import answer, shown_plan
+from tests.support.chat_turn_streams import answer, shown_plan
 
 NOW = datetime(2026, 11, 8, 12, tzinfo=JST)
 

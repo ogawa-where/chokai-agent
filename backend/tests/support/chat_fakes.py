@@ -1,4 +1,4 @@
-"""チャットのテスト用の偽物（台本どおりに応答する LLM・SSE イベントの補助・検索ストア）。ネットワークは使わない。"""
+"""会話の流れのテストで使う、チャット LLM の代役（台本どおりに返す）と、知識検索の代役を差し込む fixture。"""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from pydantic import Field, PrivateAttr
 
 from app.schemas.knowledge import GrepMatch, GrepResult, SearchResult
 from app.usecases.chat_turn import stream_chat_turn
-from tests.support.tools_support import FakeStore, hit
+from tests.support.search_store_fakes import FakeStore, hit
 
 
 class ScriptedChatModel(BaseChatModel):
@@ -133,3 +133,15 @@ def store() -> FakeStore:
             total_matches=12,
         ),
     )
+
+
+class DeadModel(ScriptedChatModel):
+    async def _astream(self, *a, **kw):
+        import httpx
+        from openai import APIConnectionError
+
+        raise APIConnectionError(request=httpx.Request("POST", "http://test"))
+        yield  # pragma: no cover
+
+    def _stream(self, *a, **kw):
+        raise NotImplementedError

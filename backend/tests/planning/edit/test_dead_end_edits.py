@@ -13,8 +13,9 @@ from app.usecases.planning.read.edit_request import late_consent
 from app.usecases.planning.run.edit_state import on_route
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.plan_edit import run_edit, run_plan_edit
-from tests.support.dead_end_edits_support import LATER, MORE, edit, live
-from tests.support.planning_edit_engine_support import NOW, D
+from tests.planning.dead_end_edit_plan import LATER, MORE, edit, live
+from tests.support.edit_engine_inputs import NOW
+from tests.support.planning_fakes import D
 
 FEWER = "行く場所をちょっと減らしてください"
 
@@ -36,7 +37,7 @@ def test_single_stop_fewer_shortens_same_activity(live, lang):
     assert minutes(slot.end) - minutes(slot.start) == 120
     assert D.activities["ACT-0907"].dmax == 360
     from app.usecases.planning.core.verify import verify_payload, verify_plan
-    from tests.support.planning_invariants_support import _Plan
+    from tests.planning.plan_verify_items import _Plan
 
     ctx = PlanContext.build(D, rebuilt.plan_state, NOW, wx)
     assert not verify_plan(_Plan(rebuilt, ctx), ctx)
@@ -140,7 +141,7 @@ def test_lunch_alternatives_are_on_route_and_road_gated(live):
 
 def test_repeat_checks_third_last_assistant_and_changes_verified_option():
     from app.usecases.planning.read.edit_request import PlanEditOp
-    from tests.support.edit_ops_support import turn
+    from tests.support.edit_engine_inputs import turn
 
     t = turn()
     first = run_plan_edit([PlanEditOp(op="more")], t)

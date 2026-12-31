@@ -18,10 +18,10 @@ from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.run_plan_day import run_plan_day
 from app.usecases.planning.write.plan_summary import SUMMARY_MAX_CHARS, plan_block_text, summarize_payload
 from app.usecases.tools import ToolContext, plan_day, use_tool_context
+from tests.support.clock import DAY
 from tests.support.planning_fakes import NOW, fair, state
 
 TODAY = NOW.date()  # 日曜
-DAY = date(2026, 10, 18)
 
 
 @pytest.fixture(scope="module")

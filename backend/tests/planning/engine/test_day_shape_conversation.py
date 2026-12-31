@@ -2,15 +2,13 @@ from datetime import date
 
 import pytest
 
-from app.catalog.activity_store import get_planning_data
 from app.usecases.planning.apply.apply_args import apply_args
 from app.usecases.planning.core.turn_args import PlanDayArgs
 from app.usecases.planning.read.day_shape import day_shape_actions, day_shape_request
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.write.answer_text import slot_sentences
-from tests.support.planning_fakes import NOW, fair, state
+from tests.support.planning_fakes import NOW, D, fair, state
 
-D = get_planning_data()
 DAY = date(2027, 5, 15)
 
 

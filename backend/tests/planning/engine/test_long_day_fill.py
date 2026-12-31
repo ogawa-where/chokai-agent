@@ -6,7 +6,6 @@ from datetime import date, datetime
 
 import pytest
 
-from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanAction
 from app.usecases.planning.core.assemble import (
     FILL_TRAVEL_CAP,
@@ -22,9 +21,8 @@ from app.usecases.planning.core.origin import resolve_place
 from app.usecases.planning.core.verify import assemble_day, verify_payload, verify_plan
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.write.answer_text import plan_answer_text
-from tests.support.planning_fakes import state
+from tests.support.planning_fakes import D, state
 
-D = get_planning_data()
 NOW = datetime(2026, 10, 26, 20, tzinfo=JST)
 
 

@@ -15,11 +15,10 @@ from app.schemas.plan import PlanAction, PlanPayload, PlanState, Question, Quest
 from app.usecases.chat_turn import stream_chat_turn
 from app.usecases.planning.core.dates import JST
 from app.usecases.tools import PlanTurn
+from tests.chat.offer_turns import _offered
 from tests.support.chat_fakes import ScriptedChatModel
-from tests.support.chat_turn_done_events_support import _run
-from tests.support.edit_ops_support import turn
-from tests.support.offer_acceptance_phrases_support import _offered
-from tests.support.planning_edit_engine_support import run, setup
+from tests.support.chat_turn_streams import _run
+from tests.support.edit_engine_inputs import run, setup, turn
 from tests.support.planning_fakes import fair
 
 CATALOG_NOW = datetime(2026, 12, 7, 10, tzinfo=JST)
@@ -110,7 +109,8 @@ async def recall_without_previous():
 
 
 async def reuse_without_previous():
-    from tests.support.previous_plan_reuse_support import DAY, NOW
+    from tests.support.clock import DAY
+    from tests.support.scenario_days import NOW
 
     t = PlanTurn(now=NOW, weather=fair(DAY))
     return await _run("前回と同じで", t, Settings(osrm_enabled=False, intake_questions=True))
@@ -127,7 +127,7 @@ async def why_plan():
 
 
 async def comparison():
-    from tests.support.proposal_compare_support import plans
+    from tests.support.plan_payload_samples import plans
 
     shown = PlanPayload(status="ok", plan_state={}, comparison_proposals=plans(), proposal_no=2)
     return await _run("案1と2の違いは？", PlanTurn(plan_payload=shown))
@@ -165,7 +165,8 @@ async def pure_acceptance():
 
 
 async def clarification():
-    from tests.support.free_text_intake_support import DAY, NOW
+    from tests.support.clock import NOW
+    from tests.support.scenario_days import DAY
 
     t = PlanTurn(plan_payload=_card("values"), user_text="はい", now=NOW, weather=fair(DAY), lang="ja")
     return [e async for e in stream_chat_turn([], plan_turn=t, llm=object(), settings=Settings(question_writer=False))]
@@ -183,7 +184,7 @@ async def small_talk():
 
 async def more_experiences_payload():  # payload が出る経路（highlights を計算して返す）
     from app.usecases.planning.apply.preferences import push_history
-    from tests.support.experience_step_support import DAY, NOW, decision, liked
+    from tests.support.experience_step_states import DAY, NOW, decision, liked
 
     st = liked("water")
     st.intake = True

@@ -13,9 +13,11 @@ from pathlib import Path
 
 import pytest
 
+from tests.support.clock import OCT18
+from tests.support.planning_fakes import D
+
 sys.path.insert(0, str(Path(__file__).parent))
 
-from app.catalog.activity_store import get_planning_data
 from app.usecases.answers import caveats
 from app.usecases.answers.caveats import render_caveats, required_caveats
 from app.usecases.planning.core.plan_context import Hit, PlanContext
@@ -24,8 +26,6 @@ from app.usecases.planning.run.engine import build_plan, plan
 from app.usecases.planning.write import render, render_assumptions, render_notices
 from tests.support.planning_fakes import NOW, fair, rain, state
 
-D = get_planning_data()
-OCT18 = Date(2026, 10, 18)
 JA = re.compile(r"[ぁ-ゖァ-ヺ一-龯]")
 DAY5_STATE = dict(start_time=13 * 60)  # 13時出発 → ACT-0205 が GATE-DAY-5 で入らない
 
@@ -256,8 +256,8 @@ def test_japanese_plan_is_byte_identical(key):
 
 
 def test_japanese_caveats_are_unchanged():
-    import tests.support.caveats_en_support as E
-    import tests.support.caveats_support as J
+    import tests.support.caveat_questions_en as E
+    import tests.support.caveat_questions_ja as J
 
     qs = [J.E02, J.E04, J.E06, J.S044, J.E03, J.E05, J.S046, E.S044, E.E02, E.E04, E.E06]
     out = "\n---\n".join(render_caveats(required_caveats(q, "", E.OCT, D)) for q in qs)
@@ -373,7 +373,7 @@ def test_en_leads_table_is_gone():
 
 
 def test_english_caveat_uses_text_en_and_label_en():
-    import tests.support.caveats_en_support as E
+    import tests.support.caveat_questions_en as E
 
     cs = required_caveats(E.E06, "", E.OCT, D)
     out = render_caveats(cs, lang="en").splitlines()
@@ -387,7 +387,7 @@ def test_english_caveat_uses_text_en_and_label_en():
 
 
 def test_english_caveat_without_text_en_is_japanese(monkeypatch):
-    import tests.support.caveats_en_support as E
+    import tests.support.caveat_questions_en as E
 
     r = D.rules["GATE-DAY-5"]
     monkeypatch.setitem(D.rules, "GATE-DAY-5", dataclasses.replace(r, text_en=None))

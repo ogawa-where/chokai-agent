@@ -1,24 +1,18 @@
 """価値の問いを飛ばしても初回の注意を残す。"""
 
-from datetime import datetime
-
 import pytest
 
-from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
 from app.schemas.plan import PlanPayload, PlanState, Question
 from app.usecases.planning.apply.apply_args import apply_values
 from app.usecases.planning.apply.preferences import choose_values
-from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn, ValueArg
 from app.usecases.planning.run.run_plan_day import run_plan_day
 from app.usecases.planning.write.answer_text import plan_answer_text
 from app.usecases.planning.write.intake_cards import safety_prefix, utterance
-from tests.support.planning_fakes import fair
+from tests.support.clock import NOW
+from tests.support.planning_fakes import DATA, fair
 
-NOW = datetime(2026, 10, 30, 8, tzinfo=JST)
-
-DATA = get_planning_data()
 JA = "にかほ市観光協会は、獅子ヶ鼻湿原への早朝深夜・単独入山の自粛を求めています。"
 
 

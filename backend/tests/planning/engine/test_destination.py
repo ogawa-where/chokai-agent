@@ -14,8 +14,8 @@ from app.usecases.planning.apply.preferences import ActionError, apply_action
 from app.usecases.planning.core.origin import resolve_place, return_point, stated_destination
 from app.usecases.planning.core.travel import origin_minutes, round5
 from app.usecases.planning.run.engine import plan
-from tests.support.destination_support import DAY, NOW, D, ready
-from tests.support.planning_fakes import fair
+from tests.planning.destination_state import DAY, NOW, ready
+from tests.support.planning_fakes import D, fair
 
 
 @pytest.mark.parametrize(

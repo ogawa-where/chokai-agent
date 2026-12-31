@@ -14,7 +14,6 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import DayShape, Dismissed, InterestTag, Origin, PlanTraceRow
 from app.usecases.answer_check import (
     RegionScope,
@@ -34,9 +33,8 @@ from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.preference_feedback import rebuild_preferences
 from app.usecases.planning.run.shown_plan_replies import contextual_reply
 from app.usecases.planning.write import experience, situational
-from tests.support.planning_fakes import fair, rain, state, unknown, volcano, warning_all
+from tests.support.planning_fakes import D, fair, rain, state, unknown, volcano, warning_all
 
-D = get_planning_data()
 ACTS = sorted(D.activities)
 TAGS = list(typing.get_args(InterestTag))
 ORIGINS = list(D.origins)

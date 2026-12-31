@@ -3,7 +3,6 @@
 import asyncio
 import json
 import re
-from datetime import date
 from pathlib import Path
 
 import pytest
@@ -15,9 +14,8 @@ from app.crud.repos_memory import MemoryRepos
 from app.main import create_app
 from app.usecases.i18n import t
 from app.usecases.records.state_merge import split_state
+from tests.support.clock import DAY
 from tests.support.planning_fakes import NOW, fair, state
-
-DAY = date(2026, 10, 18)
 
 
 @pytest.fixture

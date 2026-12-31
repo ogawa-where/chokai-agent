@@ -1,6 +1,6 @@
 """プランの粗の修正の回帰：月を言わない日付・取り消し・昼食・出発地の変更など"""
 
-from datetime import date, datetime
+from datetime import date
 
 import pytest
 
@@ -10,12 +10,10 @@ from app.usecases.planning.core.dates import find_date_phrases, parse_date_text
 from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.run_plan_day import run_plan_day
-from tests.support.day_without_month_and_cancel_support import _summer_state
+from tests.planning.summer_state import _summer_state
+from tests.support.clock import TODAY
 from tests.support.planning_fakes import fair, state, unknown
-from tests.support.shown_plan_support import JST, NOW, base_plan, chat_plan, turn_of
-
-TODAY = date(2026, 12, 18)
-
+from tests.support.shown_plan_scenes import NOW, base_plan, chat_plan, turn_of
 
 # 月を言わない日付（「21日にして」）
 
@@ -302,7 +300,7 @@ def test_questions_about_cost_or_one_thing_are_not_the_total_time(text, lang):
 
 @pytest.mark.asyncio
 async def test_the_total_time_question_is_answered_in_the_route_without_the_llm():
-    from tests.support.date_question_and_buttons_support import route_after
+    from tests.support.shown_plan_scenes import route_after
 
     shown, weather = base_plan()
     events, _ = await route_after(shown, weather, "全部でどのくらいかかる？", "プランです。")
@@ -359,12 +357,12 @@ async def test_a_question_about_local_food_still_gets_the_food_list(text, lang):
 
 
 async def _route_text(text, lang="ja"):
-    from tests.support.date_question_and_buttons_support import route_after
+    from tests.support.shown_plan_scenes import route_after
 
     shown, weather = base_plan(lang)
     events, _ = await route_after(shown, weather, text, "プランです。")
     assert events is not None, text
-    from tests.support.plan_edit_misreads_and_lunch_place_support import plan_of, reply_of
+    from tests.support.plan_edit_text import plan_of, reply_of
 
     return reply_of(events), plan_of(events), shown
 

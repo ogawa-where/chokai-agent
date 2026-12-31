@@ -24,9 +24,8 @@ from app.usecases.planning.core.turn_args import PlanDayArgs
 from app.usecases.planning.core.verify import hours_fit
 from app.usecases.planning.run.engine import plan
 from app.usecases.records import conversations, turn_prep
+from tests.support.clock import DAY
 from tests.support.planning_fakes import NOW, fair, state
-
-DAY = date(2026, 10, 18)
 
 
 @pytest.mark.parametrize(

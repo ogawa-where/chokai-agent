@@ -5,7 +5,6 @@ from datetime import date, datetime
 
 import pytest
 
-from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
 from app.usecases.answers.catalog_answers import catalog_answer
 from app.usecases.answers.consultation_answers import rain_plan_answer
@@ -15,10 +14,10 @@ from app.usecases.planning.core.plan_view import activities
 from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
 from app.usecases.planning.read.edit_request import ops_from_text
 from app.usecases.planning.run.run_plan_day import run_plan_day
-from tests.support.edit_ops_support import turn as edit_turn
-from tests.support.forecast_support import weather
+from tests.support.edit_engine_inputs import turn as edit_turn
+from tests.support.planning_fakes import D
+from tests.support.weather_fixture import weather
 
-D = get_planning_data()
 NOW = datetime(2026, 11, 8, 12, tzinfo=JST)
 
 

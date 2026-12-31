@@ -9,12 +9,10 @@ from app.schemas.plan import ConditionItem, PlanAction, PlanPayload
 from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.run_plan_day import run_plan_day
-from tests.support.day_without_month_and_cancel_support import _summer_state
+from tests.planning.summer_state import _summer_state
 from tests.support.planning_fakes import fair, unknown
-from tests.support.sheet_actions_and_english_seams_support import _world
-from tests.support.shown_plan_support import NOW, base_plan
+from tests.support.shown_plan_scenes import DAY, NOW, _world, base_plan
 
-DAY = date(2026, 12, 26)
 DAY_SET = PlanAction(kind="set_condition", key="visit_date", value="2026-12-26")
 
 
@@ -193,7 +191,7 @@ def _dec20_plan():
 @pytest.mark.asyncio
 @pytest.mark.parametrize("text", ["いいね、温泉も入れて", "温泉も入れて"])
 async def test_adding_a_hot_spring_never_offers_to_replan_in_the_area_the_plan_is_already_in(text):
-    from tests.support.shown_plan_support import chat_plan
+    from tests.support.shown_plan_scenes import chat_plan
 
     shown = _dec20_plan()
     out = await chat_plan(text, shown, fair(shown.date, now=NOW))
@@ -208,8 +206,8 @@ async def test_adding_a_hot_spring_never_offers_to_replan_in_the_area_the_plan_i
 @pytest.mark.parametrize("lang,text", [("ja", "はい"), ("ja", "それでいい"), ("en", "yes")])
 async def test_yes_to_a_which_day_question_asks_again_instead_of_confirming_the_plan(lang, text):
     from app.schemas.plan import Question, QuestionOption
-    from tests.support.chat_turn_done_events_support import _run
-    from tests.support.edit_ops_support import turn
+    from tests.support.chat_turn_streams import _run
+    from tests.support.edit_engine_inputs import turn
 
     shown, weather = base_plan(lang)
     ask = (
@@ -277,7 +275,7 @@ def test_why_is_this_plan_like_this_still_gives_the_reasons_for_each_stop():
 async def test_a_change_that_keeps_the_same_stops_is_answered_with_the_change_note_only(lang, text):
     from app.core.settings import Settings
     from app.usecases.chat_turn import plan_narration
-    from tests.support.shown_plan_support import chat_plan, turn_of
+    from tests.support.shown_plan_scenes import chat_plan, turn_of
 
     shown, weather = base_plan(lang)
     out = await chat_plan(text, shown, weather, lang)
@@ -321,7 +319,7 @@ def test_follow_on_does_not_leave_a_capital_after_next(question, expected):
 @pytest.mark.parametrize("lang,text", [("ja", "お昼はどこで食べるの？")])
 async def test_lunch_options_say_when_the_plan_has_no_lunch_slot(lang, text):
     from app.usecases.answers.catalog_answers import lunch_answer
-    from tests.support.shown_plan_support import chat_plan, turn_of
+    from tests.support.shown_plan_scenes import chat_plan, turn_of
 
     shown, weather = base_plan(lang)
     with_lunch = lunch_answer(turn_of(shown, weather, text, lang), get_planning_data())
@@ -355,7 +353,7 @@ async def test_a_winter_closed_trailhead_as_the_origin_on_the_sheet_keeps_the_sh
 )
 def test_show_me_the_plan_is_answered_from_the_shown_plan(text):
     from app.usecases.answers.consultation_answers import shown_plan_answer
-    from tests.support.shown_plan_support import turn_of
+    from tests.support.shown_plan_scenes import turn_of
 
     shown, weather = base_plan()
     reply, confirmation = shown_plan_answer(turn_of(shown, weather, text), get_planning_data())
@@ -368,7 +366,7 @@ def test_show_me_the_plan_is_answered_from_the_shown_plan(text):
 )
 def test_other_requests_about_the_plan_are_not_taken_as_show_me_the_plan(text):
     from app.usecases.answers.consultation_answers import shown_plan_answer
-    from tests.support.shown_plan_support import turn_of
+    from tests.support.shown_plan_scenes import turn_of
 
     shown, weather = base_plan()
     assert shown_plan_answer(turn_of(shown, weather, text), get_planning_data())[0] is None

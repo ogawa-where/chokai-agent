@@ -15,8 +15,8 @@ from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.pending_answers import pending_values_action
 from app.usecases.planning.run.run_plan_day import run_plan_day
 from app.usecases.records import conversations, snapshot_store, turn_prep
-from tests.support.planning_fakes import fair
-from tests.support.values_flow_support import DAY, NOW, D, chat
+from tests.support.planning_fakes import D, fair
+from tests.support.values_flow_chat import DAY, NOW, chat
 
 ITEMS = [
     json.loads(line)

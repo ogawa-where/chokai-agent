@@ -5,7 +5,7 @@ from datetime import date
 import pytest
 
 from app.usecases.planning.run import engine
-from tests.support.plan_edit_support import acts, run, shown_plan
+from tests.support.plan_edit_text import acts, run, shown_plan
 
 
 def test_removing_a_kind_does_not_let_the_rebuild_add_another_of_that_kind(monkeypatch):

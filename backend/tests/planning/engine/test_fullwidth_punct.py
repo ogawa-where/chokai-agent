@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timezone
 
 import pytest
 
-import tests.support.edit_ops_support as edit_tests
+import tests.support.edit_engine_inputs as edit_tests
 from app.crud.repos_memory import MemoryRepos
 from app.usecases.planning.core.origin import destination_phrase, stated_destination, stated_origin
 from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn, normalize_punctuation
@@ -14,9 +14,9 @@ from app.usecases.planning.read.request_kind import is_question
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.run_plan_day import run_plan_day
 from app.usecases.records import conversations, turn_prep
-from tests.support.destination_support import DAY, NOW, D, ready
-from tests.support.planning_edit_engine_support import run, setup
-from tests.support.planning_fakes import fair
+from tests.planning.destination_state import DAY, NOW, ready
+from tests.support.edit_engine_inputs import run, setup
+from tests.support.planning_fakes import D, fair
 
 
 @pytest.mark.parametrize("text", ["到着を羽後本荘駅にしてください．", "到着を由利本荘駅にしたいです．"])

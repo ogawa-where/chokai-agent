@@ -10,13 +10,12 @@ from pathlib import Path
 
 import pytest
 
-from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import QuestionOption
 from app.usecases.dialogue.plan_day_routing import pending_answer, pending_plan_allowed, plan_intent, question
-from tests.support.pending_question_routing_support import _graph_tools, card, lang
+from tests.chat.pending_question_cards import _graph_tools, card, lang
+from tests.support.planning_fakes import DATA
 
 TODAY = date(2026, 10, 28)
-DATA = get_planning_data()
 CASES = [
     json.loads(line) for line in (Path(__file__).parents[3] / "eval/dialogue/cases.jsonl").read_text().splitlines()
 ]

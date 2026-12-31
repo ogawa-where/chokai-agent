@@ -16,7 +16,7 @@ from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.turn_args import PlanTurn
 from app.usecases.planning.run.plan_readers import recognized_plan_request
 from tests.support.chat_fakes import ANSWER, SEARCH_STEP, ScriptedChatModel
-from tests.support.regressions_real_utterances_support import answer, shown_plan
+from tests.support.chat_turn_streams import answer, shown_plan
 
 
 @pytest.mark.asyncio

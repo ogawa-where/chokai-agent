@@ -3,7 +3,6 @@ from datetime import date
 import pytest
 from langchain_core.messages import HumanMessage
 
-from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import PlanState
@@ -12,10 +11,9 @@ from app.usecases.planning.core.turn_args import PlanTurn
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.write.previous_plan import reuse_requested, reuse_state
 from app.usecases.records.turn_prep import previous_plan
-from tests.support.planning_fakes import fair
-from tests.support.previous_plan_reuse_support import DAY, NOW
-
-D = get_planning_data()
+from tests.support.clock import DAY
+from tests.support.planning_fakes import D, fair
+from tests.support.scenario_days import NOW
 
 
 def original():

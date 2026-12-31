@@ -5,7 +5,6 @@ from datetime import date, datetime
 
 import pytest
 
-from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanAction, PlanPayload
 from app.usecases.planning.apply import preferences
 from app.usecases.planning.core import verify
@@ -16,9 +15,8 @@ from app.usecases.planning.write import situational as sq
 from app.usecases.planning.write import voi
 from app.usecases.planning.write.intake_cards import premise_line
 from app.usecases.records.state_merge import merge_state, split_state
-from tests.support.planning_fakes import fair, rain, state
+from tests.support.planning_fakes import D, fair, rain, state
 
-D = get_planning_data()
 NOW = datetime(2026, 1, 1, 8, tzinfo=JST)
 DAY = date(2026, 10, 28)
 JA = re.compile(r"[ぁ-ヺ一-龯]")

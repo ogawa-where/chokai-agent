@@ -15,7 +15,7 @@ from app.clients import osrm_client
 from app.core.settings import Settings
 from app.schemas.route import LatLon, RouteLeg, RoutePayload, RouteRequest
 from app.usecases.geo import route_legs
-from tests.support.routes_support import FIX, HOKODATE, MOTOTAKI, OK, _payload, _settings, _slot, _three_stops
+from tests.support.route_payloads import FIX, HOKODATE, MOTOTAKI, OK, _payload, _settings, _slot, _three_stops
 
 NOROUTE = json.loads((FIX / "route_noroute.json").read_text(encoding="utf-8"))
 PARTIAL = "一部の区間の経路を取得できませんでした"

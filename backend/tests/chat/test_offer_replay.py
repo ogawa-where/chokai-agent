@@ -15,8 +15,7 @@ from app.usecases.planning.run.shown_plan_replies import (
     proposal_reply,
     sunset_reply,
 )
-from tests.support.edit_ops_support import turn
-from tests.support.planning_edit_engine_support import run, setup
+from tests.support.edit_engine_inputs import run, setup, turn
 
 
 def accept(offered, lang, spec=None):
@@ -27,7 +26,7 @@ def accept(offered, lang, spec=None):
     result = run_plan_edit([from_spec(spec)], t, user_text=text)
     # UI のボタンは plan_action.apply_plan_action から run_edit を使う。
     from app.usecases.planning.run.plan_edit import run_edit
-    from tests.support.planning_edit_engine_support import D
+    from tests.support.planning_fakes import D
 
     clicked = run_edit(spec, offered.plan_state, offered, t.now, t.weather, D, lang).payload
     assert clicked.status == result.status

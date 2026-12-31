@@ -1,7 +1,7 @@
 import pytest
 
 from app.usecases.proposals import comparison_answer, diff_proposals
-from tests.support.proposal_compare_support import plans
+from tests.support.plan_payload_samples import plans
 
 
 def test_same_replacement_add_remove_and_times():
