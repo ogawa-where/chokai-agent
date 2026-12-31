@@ -47,7 +47,7 @@ it("新しい相談は44pxの枠ボタン、現在行は選択面", () => {
   expect(rule).not.toContain("background: var(--primary)");
   expect(component("Sidebar")).not.toContain("bg-primary");
   expect(component("SidebarItem")).toContain("sidebar-current font-bold");
-  expect(component("Sidebar")).toContain("text-left text-base");
+  expect(component("SidebarRows")).toContain("text-left text-base");
 });
 
 it("日付と関心は共通の選択ボタン、選択は面・罫・太字で示す", () => {
