@@ -1,6 +1,6 @@
 // 体験の詳細シート（注意・外す理由・リンク）と、その部品
 import { activityImage, useImageManifest } from "../lib/images";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ExternalLink } from "lucide-react";
 import { t, useLang } from "../lib/i18n";
 import { REMOVE_REASONS, levelLabel, type Link, type Notice, type PlanAction, type Slot } from "../lib/plan";
@@ -76,6 +76,135 @@ function NoticeList({ notices, label }: { notices: Notice[]; label: string }) {
 
 const noticeEl = (n: Notice) => <NoticeItem key={n.rule_id} notice={n} />;
 
+// 理由に合う条件（✓ の一覧）。
+function ReasonFits({ fits }: { fits: { key: string; label: string }[] }) {
+  return (
+    <div className="mt-2">
+      <p className="text-sm text-muted-foreground">{t("plan.reason_matches")}</p>
+      <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-body" data-testid="plan-reason-fits">
+        {fits.map((fit) => (
+          <li key={fit.key} data-key={fit.key}>
+            ✓ {fit.label}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// 登山の届け出の案内。
+function TozanBox({ tozan }: { tozan: NonNullable<Slot["tozan"]> }) {
+  return (
+    <div className="tozan-box mt-2" data-testid="plan-tozan">
+      <p className="text-foreground" style={{ fontSize: "0.875rem" }}>
+        {t("plan.tozan")}
+      </p>
+      {tozan.note && (
+        <p className="text-body" style={{ fontSize: "0.875rem" }}>
+          {tozan.note}
+        </p>
+      )}
+      <ul className="mt-1 flex flex-col gap-0.5" style={{ fontSize: "0.875rem" }}>
+        {tozan.links.map((l) => (
+          <li key={l.url}>
+            <ExtLink link={l} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// 公式ページと地図へのリンク。
+function ActivityLinks({ slot }: { slot: Slot }) {
+  if (!(slot.links.length > 0 || slot.maps_url)) return null;
+  return (
+    <div className="mt-2" style={{ fontSize: "0.875rem" }}>
+      {slot.links.length > 0 && (
+        <ul className="flex flex-col gap-0.5">
+          {slot.links.map((l) => (
+            <li key={l.url}>
+              <span className="text-muted-foreground">{t("plan.official")}</span>
+              <ExtLink link={l} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {slot.maps_url && (
+        <a href={slot.maps_url} target="_blank" rel="noopener noreferrer" className="plan-link inline-block mt-1">
+          {t("plan.gmaps")}
+          <span className="sr-only">{t("plan.new_tab")}</span>
+        </a>
+      )}
+      {slot.maps_url && slot.point?.label && (
+        <span className="ml-1 text-muted-foreground">{t("paren", { x: slot.point.label })}</span>
+      )}
+    </div>
+  );
+}
+
+// 外す理由の選択。
+function RemovePicker({
+  boxRef,
+  slot,
+  disabled,
+  onAction,
+  onClose,
+}: {
+  boxRef: RefObject<HTMLDivElement>;
+  slot: Slot;
+  disabled: boolean;
+  onAction: (action: PlanAction) => void;
+  onClose: () => void;
+}) {
+  return (
+    <div
+      ref={boxRef}
+      className="remove-box mt-2"
+      role="group"
+      aria-label={t("plan.remove_reasons")}
+      data-testid="plan-remove-reasons"
+    >
+      <p className="text-body" style={{ fontSize: "0.875rem" }}>
+        {t("plan.remove_lead")}
+      </p>
+      <div className="mt-1.5 flex flex-wrap gap-1.5">
+        {REMOVE_REASONS.map((r) => (
+          <button
+            key={r.reason}
+            type="button"
+            className="min-h-11 rounded-[12px] border border-destructive bg-card px-3 py-1 text-sm text-destructive hover:bg-destructive hover:text-destructive-foreground active:bg-destructive active:text-destructive-foreground disabled:opacity-50"
+            disabled={disabled}
+            onClick={() => {
+              onClose();
+              onAction({
+                kind: "remove",
+                activity_id: slot.activity_id!,
+                reason: r.reason,
+              });
+            }}
+          >
+            {t(r.key)}
+          </button>
+        ))}
+        <button type="button" className="plan-chip is-small is-ghost" onClick={() => onClose()}>
+          {t("plan.cancel")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// 時間帯・所要・関心の見出し行。
+function activityMeta(slot: Slot) {
+  return [
+    // 答えの場所カードから開くときは時刻が無い
+    slot.start ? t("plan.range", { a: slot.start, b: slot.end }) : null,
+    slot.duration_label,
+    slot.interest_label,
+  ].filter(Boolean);
+}
+
 function ActivityDetails({
   slot,
   disabled,
@@ -99,28 +228,12 @@ function ActivityDetails({
     if (removing) removeRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [removing]);
 
-  const meta = [
-    // 答えの場所カードから開くときは時刻が無い
-    slot.start ? t("plan.range", { a: slot.start, b: slot.end }) : null,
-    slot.duration_label,
-    slot.interest_label,
-  ].filter(Boolean);
+  const meta = activityMeta(slot);
   return (
     <div className="sheet-details">
       <p className="text-muted-foreground text-sm">{meta.join(` ${t("sep")} `)}</p>
       {slot.reason && <p className="text-body text-sm mt-2">{slot.reason.text}</p>}
-      {!!slot.reason?.fits?.length && (
-        <div className="mt-2">
-          <p className="text-sm text-muted-foreground">{t("plan.reason_matches")}</p>
-          <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-body" data-testid="plan-reason-fits">
-            {slot.reason.fits.map((fit) => (
-              <li key={fit.key} data-key={fit.key}>
-                ✓ {fit.label}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {!!slot.reason?.fits?.length && <ReasonFits fits={slot.reason.fits} />}
       {slot.verdict === "check" && (
         <p className="text-body text-sm mt-2" data-testid="plan-verdict-detail">
           {t("plan.verdict_check")}
@@ -138,55 +251,10 @@ function ActivityDetails({
           </div>
         )}
 
-        {slot.tozan?.required && (
-          <div className="tozan-box mt-2" data-testid="plan-tozan">
-            <p className="text-foreground" style={{ fontSize: "0.875rem" }}>
-              {t("plan.tozan")}
-            </p>
-            {slot.tozan.note && (
-              <p className="text-body" style={{ fontSize: "0.875rem" }}>
-                {slot.tozan.note}
-              </p>
-            )}
-            <ul className="mt-1 flex flex-col gap-0.5" style={{ fontSize: "0.875rem" }}>
-              {slot.tozan.links.map((l) => (
-                <li key={l.url}>
-                  <ExtLink link={l} />
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+        {slot.tozan?.required && <TozanBox tozan={slot.tozan} />}
 
         <div className="sheet-actions">
-          {(slot.links.length > 0 || slot.maps_url) && (
-            <div className="mt-2" style={{ fontSize: "0.875rem" }}>
-              {slot.links.length > 0 && (
-                <ul className="flex flex-col gap-0.5">
-                  {slot.links.map((l) => (
-                    <li key={l.url}>
-                      <span className="text-muted-foreground">{t("plan.official")}</span>
-                      <ExtLink link={l} />
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {slot.maps_url && (
-                <a
-                  href={slot.maps_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="plan-link inline-block mt-1"
-                >
-                  {t("plan.gmaps")}
-                  <span className="sr-only">{t("plan.new_tab")}</span>
-                </a>
-              )}
-              {slot.maps_url && slot.point?.label && (
-                <span className="ml-1 text-muted-foreground">{t("paren", { x: slot.point.label })}</span>
-              )}
-            </div>
-          )}
+          <ActivityLinks slot={slot} />
 
           <div className="mt-3 flex flex-wrap items-center gap-2" hidden={readOnly}>
             <button
@@ -220,40 +288,13 @@ function ActivityDetails({
           </div>
 
           {removing && !readOnly && (
-            <div
-              ref={removeRef}
-              className="remove-box mt-2"
-              role="group"
-              aria-label={t("plan.remove_reasons")}
-              data-testid="plan-remove-reasons"
-            >
-              <p className="text-body" style={{ fontSize: "0.875rem" }}>
-                {t("plan.remove_lead")}
-              </p>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {REMOVE_REASONS.map((r) => (
-                  <button
-                    key={r.reason}
-                    type="button"
-                    className="min-h-11 rounded-[12px] border border-destructive bg-card px-3 py-1 text-sm text-destructive hover:bg-destructive hover:text-destructive-foreground active:bg-destructive active:text-destructive-foreground disabled:opacity-50"
-                    disabled={disabled}
-                    onClick={() => {
-                      setRemoving(false);
-                      onAction({
-                        kind: "remove",
-                        activity_id: slot.activity_id!,
-                        reason: r.reason,
-                      });
-                    }}
-                  >
-                    {t(r.key)}
-                  </button>
-                ))}
-                <button type="button" className="plan-chip is-small is-ghost" onClick={() => setRemoving(false)}>
-                  {t("plan.cancel")}
-                </button>
-              </div>
-            </div>
+            <RemovePicker
+              boxRef={removeRef}
+              slot={slot}
+              disabled={disabled}
+              onAction={onAction}
+              onClose={() => setRemoving(false)}
+            />
           )}
         </div>
       </div>

@@ -1,7 +1,73 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { AuthError } from "../lib/auth";
 import { useLang } from "../lib/i18n";
+
+// 項目の「…」メニュー（固定位置の一覧。矢印キーで移る）。
+function SidebarItemMenu({
+  popupRef,
+  position,
+  title,
+  pinned,
+  onClose,
+  onEscape,
+  onPin,
+  onRename,
+  onDelete,
+}: {
+  popupRef: RefObject<HTMLDivElement>;
+  position: { top: number; left: number };
+  title: string;
+  pinned?: boolean;
+  onClose: () => void;
+  onEscape: () => void;
+  onPin?: () => void;
+  onRename: () => void;
+  onDelete: () => void;
+}) {
+  const { t } = useLang();
+  return (
+    <div
+      ref={popupRef}
+      role="menu"
+      aria-label={t("side.item_menu", { name: title })}
+      className="fixed z-[100] w-48 max-h-[calc(100dvh-16px)] overflow-y-auto rounded-lg border border-border bg-card p-1"
+      style={position}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          onEscape();
+        }
+        if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Home" || e.key === "End") {
+          e.preventDefault();
+          const items = Array.from(popupRef.current!.querySelectorAll("button"));
+          const index = items.indexOf(document.activeElement as HTMLButtonElement);
+          items[
+            e.key === "Home"
+              ? 0
+              : e.key === "End"
+                ? items.length - 1
+                : (index + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length
+          ]!.focus();
+        }
+        if (e.key === "Tab") onClose();
+      }}
+    >
+      {onPin && (
+        <button role="menuitem" className="block min-h-11 w-full px-3 text-left" onClick={onPin}>
+          {t(pinned ? "side.unpin" : "side.pin")}
+        </button>
+      )}
+      <button role="menuitem" className="block min-h-11 w-full px-3 text-left" onClick={onRename}>
+        {t("side.rename")}
+      </button>
+      <button role="menuitem" className="block min-h-11 w-full px-3 text-left text-delete-text" onClick={onDelete}>
+        {t("side.delete")}
+      </button>
+    </div>
+  );
+}
 
 export function SidebarItem({
   title,
@@ -155,69 +221,34 @@ export function SidebarItem({
       )}
       {menu &&
         createPortal(
-          <div
-            ref={popup}
-            role="menu"
-            aria-label={t("side.item_menu", { name: title })}
-            className="fixed z-[100] w-48 max-h-[calc(100dvh-16px)] overflow-y-auto rounded-lg border border-border bg-card p-1"
-            style={menu}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") {
-                e.preventDefault();
-                e.stopPropagation();
-                setMenu(null);
-                trigger.current?.focus();
-              }
-              if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Home" || e.key === "End") {
-                e.preventDefault();
-                const items = Array.from(popup.current!.querySelectorAll("button"));
-                const index = items.indexOf(document.activeElement as HTMLButtonElement);
-                items[
-                  e.key === "Home"
-                    ? 0
-                    : e.key === "End"
-                      ? items.length - 1
-                      : (index + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length
-                ]!.focus();
-              }
-              if (e.key === "Tab") setMenu(null);
+          <SidebarItemMenu
+            popupRef={popup}
+            position={menu}
+            title={title}
+            pinned={pinned}
+            onClose={() => setMenu(null)}
+            onEscape={() => {
+              setMenu(null);
+              trigger.current?.focus();
             }}
-          >
-            {onPin && (
-              <button
-                role="menuitem"
-                className="block min-h-11 w-full px-3 text-left"
-                onClick={() => {
-                  setMenu(null);
-                  void run(onPin);
-                }}
-              >
-                {t(pinned ? "side.unpin" : "side.pin")}
-              </button>
-            )}
-            <button
-              role="menuitem"
-              className="block min-h-11 w-full px-3 text-left"
-              onClick={() => {
+            onPin={
+              onPin &&
+              (() => {
                 setMenu(null);
-                setDraft(title);
-                cancelled.current = false;
-                setEditing(true);
-              }}
-            >
-              {t("side.rename")}
-            </button>
-            <button
-              role="menuitem"
-              className="block min-h-11 w-full px-3 text-left text-delete-text"
-              onClick={() => {
-                setMenu(null);
-                void run(onDelete);
-              }}
-            >
-              {t("side.delete")}
-            </button>
-          </div>,
+                void run(onPin);
+              })
+            }
+            onRename={() => {
+              setMenu(null);
+              setDraft(title);
+              cancelled.current = false;
+              setEditing(true);
+            }}
+            onDelete={() => {
+              setMenu(null);
+              void run(onDelete);
+            }}
+          />,
           document.body,
         )}
     </div>
