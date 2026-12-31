@@ -50,8 +50,6 @@ export function mountMap(refs: MountMapRefs): (() => void) | undefined {
     if (pickRef.current) pickRef.current({ lat: e.latlng.lat, lon: e.latlng.lng });
     else clearRef.current?.();
   });
-  // 縮尺が変わったら区間ラベルを見直す（画面の上で小さくなった区間は閉じる）。
-
   // パネルの開閉・タブ切替で大きさが変わったら測り直す（灰色の欠けを防ぐ）。
   let observer: ResizeObserver | undefined;
   if (typeof ResizeObserver !== "undefined") {

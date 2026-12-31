@@ -1,6 +1,6 @@
 """質問待ち・プラン無しのとき plan_day に回すかの線（plan_day_routing.py）と、問いの繰り返しの抑え。
 
-L3-EN-NAT-003（dialogue-p54-base-long-en）：日付待ちのあと質問・相づち・雑談がすべて plan_day に
+日付待ちのあと質問・相づち・雑談がすべて plan_day に
 回り、「Let's carry on. Please tell me the date you want to go.」が13ターン続いた。
 """
 

@@ -60,7 +60,7 @@ class Reader:
         if any(e in folded or (len(folded) >= 4 and folded in e) for e in self.evidence):
             return True
         # 表示中のプランがあるとき、関心・地域などの語は直しの文にも出る。
-        # 読まれたかは直しの読み取りと、結果の差（run/unread_check.py）で見る
+        # 読まれたかは直しの読み取りと、結果の差（chat_turn/unread_note.py）で見る
         named = self.shown is not None
         checks = [
             lambda: phrase_matches(c),
