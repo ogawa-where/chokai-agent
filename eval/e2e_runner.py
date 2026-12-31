@@ -35,6 +35,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+import harness as H
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 BACKEND_DIR = REPO_ROOT / "backend"
 if str(BACKEND_DIR) not in sys.path:  # `app.*` を import できるようにする
@@ -276,11 +278,24 @@ def _attach_results(calls: list[dict], results: Sequence[dict]) -> None:
 
 
 async def run_question(
-    question: dict, stream: StreamFn, *, timeout_s: float = DEFAULT_TIMEOUT_S, sink: ToolResultSink | None = None
+    question: dict,
+    stream: StreamFn,
+    *,
+    timeout_s: float = DEFAULT_TIMEOUT_S,
+    sink: ToolResultSink | None = None,
+    trace_checks: bool = False,
 ) -> dict:
-    """1問=1会話で実行し、transcript（1行ぶん）を返す。例外・タイムアウトも記録して返す。"""
+    """1問=1会話で実行し、transcript（1行ぶん）を返す。例外・タイムアウトも記録して返す。
+
+    trace_checks を立てると、答えの照合の記録（違反・外した群・決まった直し）を check_trace に残す。
+    """
     if sink is not None:
         sink.clear()
+    trace_entries: list[dict] | None = None
+    if trace_checks:
+        from app.usecases.answer_check import trace
+
+        trace_entries = trace.begin()
     messages = [{"role": "user", "content": question["question"]}]
     events: list[dict] = []
     error: str | None = None
@@ -304,6 +319,10 @@ async def run_question(
     except Exception as exc:  # noqa: BLE001 - 1問の失敗で全体を止めない
         error = f"{type(exc).__name__}: {exc}"
     elapsed = time.monotonic() - started
+    if trace_checks:
+        from app.usecases.answer_check import trace
+
+        trace.end()
 
     streamed = "".join((ev.get("data") or {}).get("text", "") for ev in events if ev.get("event") == "token")
     # 照合で差し替えた本文（answer_replace）があれば、利用者が最後に見る本文はそちら
@@ -313,7 +332,7 @@ async def run_question(
     calls = _tool_calls_from_events(events)
     if sink is not None:
         _attach_results(calls, sink.take())
-    return {
+    transcript = {
         "id": question["id"],
         "type": question.get("type"),
         "question": question["question"],
@@ -334,6 +353,9 @@ async def run_question(
         "first_tool_s": round(first_at["tool_start"], 2) if "tool_start" in first_at else None,
         "first_token_s": round(first_at["token"], 2) if "token" in first_at else None,
     }
+    if trace_entries is not None:
+        transcript["check_trace"] = trace_entries
+    return transcript
 
 
 def _norm_queries(call: dict) -> tuple:
@@ -729,15 +751,58 @@ async def run_all(
     timeout_s: float = DEFAULT_TIMEOUT_S,
     sink: ToolResultSink | None = None,
     on_result: Callable[[dict], None] | None = None,
+    repeat: int = 1,
+    trace_checks: bool = False,
 ) -> list[dict]:
-    """**逐次**実行する（単一GPU。並列化しないこと）。"""
+    """**逐次**実行する（単一GPU。並列化しないこと）。質問集を repeat 回、通しで流す。"""
     out: list[dict] = []
-    for question in questions:
-        transcript = await run_question(question, stream, timeout_s=timeout_s, sink=sink)
-        out.append(transcript)
-        if on_result:
-            on_result(transcript)
+    for k in range(1, repeat + 1):
+        for question in questions:
+            transcript = await run_question(question, stream, timeout_s=timeout_s, sink=sink, trace_checks=trace_checks)
+            transcript["repeat"] = k
+            out.append(transcript)
+            if on_result:
+                on_result(transcript)
     return out
+
+
+def question_pass(transcript: dict) -> bool:
+    """1問が、E1〜E5 の適用できる判定のどれにも落ちず、実行エラーも無いか。"""
+    verdicts = [
+        e1_verdict(transcript),
+        e3_verdict(transcript),
+        e4a_verdict(transcript),
+        e4b_verdict(transcript)[0],
+        e5_verdict(transcript),
+    ]
+    failed = any(v is False for v in verdicts) or bool(e4c_violations(transcript))
+    return not failed and not transcript.get("error") and not transcript.get("timeout")
+
+
+def by_repeat(transcripts: Sequence[dict]) -> dict[int, list[dict]]:
+    """transcript を repeat（無ければ 1）ごとに分ける。"""
+    out: dict[int, list[dict]] = {}
+    for t in transcripts:
+        out.setdefault(t.get("repeat", 1), []).append(t)
+    return dict(sorted(out.items()))
+
+
+def make_summary(transcripts: Sequence[dict], *, run_name: str, run_info: dict | None = None) -> dict:
+    """transcript 全体（repeat を含む）から summary.json の中身を作る。"""
+    info = run_info or {}
+    verdicts = H.collect_verdicts(
+        [{t["id"]: question_pass(t) for t in group} for group in by_repeat(transcripts).values()]
+    )
+    return H.build_summary(
+        runner="e2e",
+        run_name=run_name,
+        verdicts=verdicts,
+        categories={t["id"]: t.get("type") for t in transcripts},
+        qa_sets=info.get("qa_sets", []),
+        overrides=info.get("overrides", {}),
+        settings=info.get("settings", {}),
+        transcripts=transcripts,
+    )
 
 
 def load_transcripts(run_dir: Path) -> list[dict]:
@@ -761,7 +826,8 @@ def rescore(run_dir: Path) -> dict:
     """
     transcripts = load_transcripts(run_dir)
     attach_gold(transcripts)
-    metrics = compute_metrics(transcripts)
+    # E1〜E5 は 1 回目の流しで数える（全体の安定度は summary.json）
+    metrics = compute_metrics(by_repeat(transcripts).get(1, []))
     previous = run_dir / "metrics.json"
     if previous.exists():
         old = json.loads(previous.read_text(encoding="utf-8"))
@@ -770,6 +836,9 @@ def rescore(run_dir: Path) -> dict:
         if not backup.exists():
             backup.write_text(previous.read_text(encoding="utf-8"), encoding="utf-8")
     previous.write_text(json.dumps(metrics, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    old_summary = run_dir / H.SUMMARY_NAME
+    info = json.loads(old_summary.read_text(encoding="utf-8")) if old_summary.exists() else {}
+    H.write_summary(run_dir, make_summary(transcripts, run_name=run_dir.name, run_info=info))
     return metrics
 
 
@@ -789,6 +858,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--run-name", type=str, default=None, help="出力先 eval/e2e_results/<run_name>/。既定は日時")
     p.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT_S, help="1問のタイムアウト秒")
     p.add_argument("--out-dir", type=Path, default=RESULTS_DIR)
+    H.add_run_args(p)
     p.add_argument(
         "--rescore",
         type=str,
@@ -838,8 +908,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     run_name = args.run_name or time.strftime("%Y%m%d-%H%M%S")
     run_dir = Path(args.out_dir) / run_name
 
+    try:
+        overrides = H.apply_overrides(args.overrides)
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    qa_sets = args.qa_set or [EVAL_SET, EXTRA_SET]
     questions = select_questions(
-        load_questions(),
+        load_questions(qa_sets),
         ids=args.ids.split(",") if args.ids else None,
         limit=args.limit,
     )
@@ -868,18 +944,31 @@ def main(argv: Sequence[str] | None = None) -> int:
     def progress(t: dict) -> None:
         tools = "→".join(c.get("tool", "?") or "?" for c in t["tool_calls"]) or "-"
         flag = "TIMEOUT " if t["timeout"] else ("ERROR " if t["error"] else "")
-        print(f"[{t['id']}:{t['type']}] {flag}{t['elapsed_s']:6.1f}s tools={tools} answer={len(t['answer'])}字")
+        print(
+            f"[{t['id']}:{t['type']}#{t['repeat']}] {flag}{t['elapsed_s']:6.1f}s tools={tools} answer={len(t['answer'])}字"
+        )
 
     try:
         transcripts = asyncio.run(
-            run_all(questions, stream_chat_turn, timeout_s=args.timeout, sink=sink, on_result=progress)
+            run_all(
+                questions,
+                stream_chat_turn,
+                timeout_s=args.timeout,
+                sink=sink,
+                on_result=progress,
+                repeat=args.repeat,
+                trace_checks=True,
+            )
         )
     finally:
         restore()
 
-    metrics = compute_metrics(transcripts)
+    metrics = compute_metrics(by_repeat(transcripts).get(1, []))
     metrics["run"] = {
         "run_name": run_name,
+        "qa_sets": [str(p) for p in qa_sets],
+        "repeat": args.repeat,
+        "overrides": overrides,
         "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "ids": [q["id"] for q in questions],
         "settings": {
@@ -893,6 +982,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "turn_budget_chars": settings.turn_budget_chars,
             "llm_temperature": settings.llm_temperature,
             "force_first_tool_call": settings.force_first_tool_call,
+            **H.recorded_settings(settings),
             "tools": [t.name for t in TOOLS],
             "timeout_s": args.timeout,
         },
@@ -903,6 +993,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         },
     }
     write_outputs(run_dir, transcripts, metrics)
+    summary = make_summary(
+        transcripts,
+        run_name=run_name,
+        run_info={
+            "qa_sets": qa_sets,
+            "overrides": overrides,
+            "settings": H.recorded_settings(settings),
+        },
+    )
+    H.write_summary(run_dir, summary)
+    H.print_summary(summary)
     _print_metrics(metrics)
     print(f"\n出力: {run_dir}")
     return evaluation_exit_code(metrics, args.strict)
