@@ -1,5 +1,5 @@
 import type { Item } from "./ConditionList";
-import { PlaceSearch } from "./PlaceSearch";
+import { RouteFieldPicker } from "./RouteFieldPicker";
 // 出発地・到着地を保存する小さなシート。条件の一覧の「出発・到着」の行から開く。
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
@@ -7,8 +7,6 @@ import { useLang } from "../lib/i18n";
 import type { RouteSearch } from "../lib/useRouteSearch";
 import type { Origin, PlanAction, PlanPayload, RouteOrigin } from "../lib/plan";
 import { getCurrentPosition, getOrigins } from "../lib/route";
-
-const kinds = ["trailhead", "michinoeki"];
 
 export function RouteControls({
   route,
@@ -148,8 +146,6 @@ export function RouteControls({
     setField(null);
     setOpen(true);
   };
-  const groupName = (kind: string) =>
-    kind === "trailhead" ? (en ? "Trailheads" : "登山口") : en ? "Roadside stations" : "道の駅";
   const filtered = origins.filter((o) => o.id !== "ORG-0017");
   return (
     <div className="route-controls" data-testid="route-controls">
@@ -220,68 +216,38 @@ export function RouteControls({
               </button>
             )}
             {field && (
-              <section aria-label={fieldName(field)}>
-                <button
-                  className="route-choice"
-                  disabled={locating}
-                  onClick={() => {
-                    void (async () => {
-                      const request = ++locatingRequest.current;
-                      setLocating(true);
-                      const point = await getCurrentPosition();
-                      if (!alive.current || request !== locatingRequest.current) return;
-                      setLocating(false);
-                      if (point) save(field, `here:${point.lat},${point.lon}`);
-                      else
-                        setError(
-                          en
-                            ? "Location unavailable. Choose a place or tap the map."
-                            : "位置情報が使えません。地点を探すか、地図をタップして選んでください。",
-                        );
-                    })();
-                  }}
-                >
-                  {en ? "current location" : "現在地"}
-                </button>
-                <div className="route-candidates">
-                  {kinds.map((kind) => {
-                    const list = filtered.filter((o) => o.kind === kind);
-                    return (
-                      list.length > 0 && (
-                        <section key={kind}>
-                          <h3>{groupName(kind)}</h3>
-                          {list.map((o) => (
-                            <button
-                              key={o.id}
-                              className="route-choice"
-                              style={{ minHeight: 44 }}
-                              onClick={() => save(field, o.id)}
-                            >
-                              <span>{en ? o.name_en || o.id : o.label}</span>
-                              <small>{groupName(kind)}</small>
-                            </button>
-                          ))}
-                        </section>
-                      )
-                    );
-                  })}
-                </div>
-                <PlaceSearch key={field} onSelect={(p) => save(field, p.id)} />
-                <button
-                  className="route-choice"
-                  onClick={() => {
-                    const key = field;
-                    route.setPickHandler((point) => {
-                      save(key, `tap:${point.lat},${point.lon}`);
-                    });
-                    route.startPicking();
-                    setPicking(key);
-                    close();
-                  }}
-                >
-                  {t("route.tap")}
-                </button>
-              </section>
+              <RouteFieldPicker
+                field={field}
+                fieldName={fieldName(field)}
+                locating={locating}
+                origins={filtered}
+                onCurrentLocation={() => {
+                  void (async () => {
+                    const request = ++locatingRequest.current;
+                    setLocating(true);
+                    const point = await getCurrentPosition();
+                    if (!alive.current || request !== locatingRequest.current) return;
+                    setLocating(false);
+                    if (point) save(field, `here:${point.lat},${point.lon}`);
+                    else
+                      setError(
+                        en
+                          ? "Location unavailable. Choose a place or tap the map."
+                          : "位置情報が使えません。地点を探すか、地図をタップして選んでください。",
+                      );
+                  })();
+                }}
+                onSave={(value) => save(field, value)}
+                onTapMap={() => {
+                  const key = field;
+                  route.setPickHandler((point) => {
+                    save(key, `tap:${point.lat},${point.lon}`);
+                  });
+                  route.startPicking();
+                  setPicking(key);
+                  close();
+                }}
+              />
             )}
             {draft.length > 0 && (
               <button
