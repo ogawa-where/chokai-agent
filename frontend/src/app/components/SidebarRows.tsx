@@ -200,3 +200,24 @@ export function SidebarActions({
     </>
   );
 }
+
+// 「登録したプラン」の見出しと、空のときの一文。
+export function SidebarSavedHeader({
+  loaded,
+  failed,
+  empty,
+}: {
+  loaded: boolean;
+  failed: boolean;
+  empty: boolean;
+}): JSX.Element {
+  const { t } = useLang();
+  return (
+    <>
+      <h2 className="mt-[18px] px-3 text-[0.875rem] tracking-[0] font-bold font-[family-name:var(--font-sans)]">
+        {t("side.saved")}
+      </h2>
+      {loaded && !failed && empty && <p className="p-3 text-sm text-muted-foreground">{t("side.saved_empty")}</p>}
+    </>
+  );
+}

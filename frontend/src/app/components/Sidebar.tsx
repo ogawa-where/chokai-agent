@@ -6,7 +6,7 @@ import {
   type SavedDetail,
   type SavedSummary,
 } from "../lib/savedPlans";
-import { SidebarActions, SidebarConversationRows, SidebarSavedRows } from "./SidebarRows";
+import { SidebarActions, SidebarConversationRows, SidebarSavedHeader, SidebarSavedRows } from "./SidebarRows";
 import { useLang, type TKey } from "../lib/i18n";
 
 // サイドバーは中立の面、現在の相談だけ少し濃い面で示す。
@@ -101,12 +101,7 @@ export function Sidebar({
     >
       <p className="mb-5 text-sm font-bold font-sans">{t("app.name_short")}</p>
       <SidebarActions busy={busy} isAdmin={isAdmin} failed={failed} onNew={onNew} onAdmin={onAdmin} onRetry={changed} />
-      <h2 className="mt-[18px] px-3 text-[0.875rem] tracking-[0] font-bold font-[family-name:var(--font-sans)]">
-        {t("side.saved")}
-      </h2>
-      {loaded && !failed && saved.length === 0 && (
-        <p className="p-3 text-sm text-muted-foreground">{t("side.saved_empty")}</p>
-      )}
+      <SidebarSavedHeader loaded={loaded} failed={failed} empty={saved.length === 0} />
       <SidebarSavedRows
         saved={saved}
         busy={busy}
