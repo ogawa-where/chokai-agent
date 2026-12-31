@@ -53,6 +53,39 @@ jobs:
   backend-test:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [1, 2, 3, 4]
+    env:
+      # GPU・モデル・検索の索引（backend/.cache）は無い。-m slow（10 本）は pyproject の既定で外れる。
+      CUDA_VISIBLE_DEVICES: ""
+      EMBED_DEVICE: cpu
+      HF_HUB_OFFLINE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      # 版は uv.lock どおり（手元と同じ）。lock のままだと Linux で CUDA 一式（数 GB）を引くので、
+      # CUDA の行（nvidia-・cuda-・triton）を除き、torch だけ --torch-backend=cpu で同じ版の CPU 版にする
+      - name: 依存を入れる（uv.lock の版・CPU 版 torch）
+        working-directory: backend
+        run: |
+          uv venv .venv --python 3.12
+          uv export --frozen --no-hashes --no-emit-project --no-header --group dev | grep -vE '^(nvidia-|cuda-|triton==)' > "$RUNNER_TEMP/requirements-ci.txt"
+          uv pip install --python .venv/bin/python --torch-backend=cpu --no-deps -r "$RUNNER_TEMP/requirements-ci.txt"
+          uv pip check --python .venv/bin/python
+      # DB を使わないテストを 4 つに分け、各ジョブの中でもプロセスを分けて並列で流す
+      - name: pytest（並列・4 分割）
+        working-directory: backend
+        run: .venv/bin/python -m pytest -q -p no:cacheprovider -n auto --splits 4 --group ${{ matrix.group }} --splitting-algorithm least_duration -m 'not slow and not db'
+
+  backend-db-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:16
@@ -89,10 +122,6 @@ jobs:
           uv export --frozen --no-hashes --no-emit-project --no-header --group dev | grep -vE '^(nvidia-|cuda-|triton==)' > "$RUNNER_TEMP/requirements-ci.txt"
           uv pip install --python .venv/bin/python --torch-backend=cpu --no-deps -r "$RUNNER_TEMP/requirements-ci.txt"
           uv pip check --python .venv/bin/python
-      # DB を使わないテストはプロセスを分けて並列で流す
-      - name: pytest（並列）
-        working-directory: backend
-        run: .venv/bin/python -m pytest -q -p no:cacheprovider -n auto -m 'not slow and not db'
       # db マーカーのテストは 1 つの DB を共有するので 1 プロセスで流す
       - name: pytest（db）
         working-directory: backend
