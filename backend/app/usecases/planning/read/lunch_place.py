@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import re
-import unicodedata
 
 from app.usecases.planning.read.request_kind import is_question
+from app.usecases.text import nfkc_fold
 
 _LUNCH_WORD = r"お昼|昼食|昼は|昼ご飯|昼ごはん|ランチ|ごはん|\b(?:lunch|meal)\b"
 # 昼食先の種類（lunch_spots の kind）を言う語
@@ -24,17 +24,13 @@ _PLACE_NOUN = re.compile(
 )
 
 
-def _fold(text: str) -> str:
-    return unicodedata.normalize("NFKC", text).casefold()
-
-
 def _terms(spot) -> set[str]:
     """昼食先の呼び名（正式名・「」の中・「」の前・先頭の語・英語の名前とハイフンの語）。短すぎる語は除く。"""
     terms: set[str] = set()
     for lang, name in spot.name.items():
-        name = _fold(name)
+        name = nfkc_fold(name)
         terms.add(name)
-        terms.update(_fold(x) for x in re.findall(r"「([^」]+)」", spot.name[lang]))
+        terms.update(nfkc_fold(x) for x in re.findall(r"「([^」]+)」", spot.name[lang]))
         terms.add(re.sub(r"[「（(].*$", "", name).strip())
         terms.add(name.split()[0])
         terms.update(re.findall(r"[a-z]+(?:-[a-z]+)+", name))
@@ -44,12 +40,12 @@ def _terms(spot) -> set[str]:
 def lunch_spot_ids(text: str, data) -> list[str]:
     """昼の語とあわせて文に出ている昼食先の ID（データ順）。名前が出ていればその昼食先、なければ種類の語（道の駅…）に当たるもの。
     問い（「道の駅は何時まで？」）では、名前の全体が出ているときだけ。"""
-    t = _fold(text)
+    t = nfkc_fold(text)
     if not re.search(_LUNCH_WORD, t):
         return []
     asking = is_question(text)
     spots = list(data.lunch_spots.values())
-    full = [s.id for s in spots if any(_fold(n) in t for n in s.name.values())]
+    full = [s.id for s in spots if any(nfkc_fold(n) in t for n in s.name.values())]
     if full or asking:
         return full
     named = [s.id for s in spots if any(term in t for term in _terms(s))]
@@ -80,7 +76,7 @@ _NOT_PLACE = re.compile(
 
 def other_lunch_place(text: str) -> bool:
     """「お昼を別の店にして」：名前を言わずに、今のお昼とは別の場所を頼む（問いは除く）。"""
-    t = _fold(text)
+    t = nfkc_fold(text)
     # 「別の店にして」は、昼の語が無くても店の話（プランで店を選ぶのはお昼だけ）。「別の場所にして」は何の場所か決まらないので含めない
     return bool(
         (re.search(_LUNCH_WORD, t) or _OTHER_SHOP.search(t))
@@ -92,9 +88,9 @@ def other_lunch_place(text: str) -> bool:
 
 def lunch_place_noun(text: str) -> str | None:
     """「お昼は寿司屋でとりたい」の「寿司屋」のように、場所の名前らしい語（問いは除く）。"""
-    if is_question(text) or _NOT_PLACE.search(_fold(text)):
+    if is_question(text) or _NOT_PLACE.search(nfkc_fold(text)):
         return None
-    t = _fold(text)
+    t = nfkc_fold(text)
     if _OTHER_PLACE.search(t):
         return None
     m = _PLACE_NOUN.search(t)

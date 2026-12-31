@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import re
-import unicodedata
+
+from app.usecases.text import nfkc_fold
 
 # 外す意味がはっきりした言い方（それだけで外す依頼）
 _STRONG = (
@@ -42,18 +43,14 @@ _FILLER = (
 _MEAL = r"お昼|昼食|ランチ|ご飯|ごはん|食事|\b(?:lunch|meal)\b"
 
 
-def _fold(text: str) -> str:
-    return unicodedata.normalize("NFKC", text).casefold()
-
-
 def negated_removal(text: str) -> bool:
     """外さないで・don't drop のように、外すことを断る言い方。"""
-    return bool(re.search(_NEGATED, _fold(text)))
+    return bool(re.search(_NEGATED, nfkc_fold(text)))
 
 
 def strong_removal(text: str) -> bool:
     """外す意味がはっきりした言い方があり、断る言い方ではない。"""
-    t = _fold(text)
+    t = nfkc_fold(text)
     if re.search(_NEGATED, t) or not re.search(_STRONG, t):
         return False
     return not (
@@ -64,13 +61,13 @@ def strong_removal(text: str) -> bool:
 
 def leftover_words(text: str, known: set[str]) -> list[str]:
     """英語の文で、外す言い方・つなぎの語・対象の語（known）を除いた残りの語。残るなら、対象に別の語が続く（no hot spring crowds）。"""
-    t = re.sub(_FILLER, " ", _fold(text))
+    t = re.sub(_FILLER, " ", nfkc_fold(text))
     return [w for w in re.findall(r"[a-z][a-z'-]*", t) if w not in known]
 
 
 def weak_removal(text: str) -> bool:
     """「いらない」「no X」のように、種類や名前が文に出ているときだけ外す依頼になる言い方（昼食の語があれば除く）。"""
-    t = _fold(text)
+    t = nfkc_fold(text)
     if re.search(_NEGATED, t) or re.search(_MEAL, t):
         return False
     sentences = re.findall(
@@ -103,7 +100,7 @@ def consulting_removal(text: str) -> bool:
     """プランの体験を外すかどうかを、質問・相談の形で聞いている文があるか（「温泉はいらないかな？」「Should I skip the hot spring?」）。
     外す依頼そのもの・外さない言い方・一般の質問（外したらどうなる・要らない人もいる）・ほかの人の話は含めない。
     文ごとに見る（「温泉はいらない。昼はどこ？」の前の文は相談ではなく外す依頼）。"""
-    t = _fold(text)
+    t = nfkc_fold(text)
     if re.search(_NEGATED, t) or re.search(_HYPOTHETICAL_ANY, t):
         return False
     sentences = [s.strip() for s in re.findall(r"[^。.!！?？\n]+[。.!！?？]*", t)]
