@@ -1,6 +1,6 @@
 """出典の節（資料名と見出し）から本文を引く。routers/knowledge.py から使う。
 
-routers は app.crud を直接 import しない決まり（tests/test_layering.py）なので、crud の節の探索をここで包んで渡す。
+routers は app.crud を直接 import しない決まり（tests/architecture/test_layering.py）なので、crud の節の探索をここで包んで渡す。
 """
 
 from __future__ import annotations

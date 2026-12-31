@@ -39,7 +39,7 @@ ERROR_CODE_HEADER = "X-Error-Code"
 
 
 # OpenAPI に出すエラー応答。ルート（認証が要るルーターは router 全体）が実際に返しうるステータスだけを
-# `responses=errors(401, 404)` のように宣言する（tests/test_error_openapi.py が実際の応答と突き合わせる）。
+# `responses=errors(401, 404)` のように宣言する（tests/api/test_error_openapi.py が実際の応答と突き合わせる）。
 # 422 は FastAPI が検証エラーの形で自動で足すが、本文に code が無いので、ここで {detail の配列, code} の形に差し替える。
 # "default" や "4XX" は使わない（自動の 422 が消えるだけで、返らない状態も並ぶ）
 _STATUS_TEXT = {

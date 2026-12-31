@@ -32,7 +32,7 @@ def preferences_of(stored: dict | None) -> dict:
 
 
 async def save_preferences(repos: Repos, user_id: int, base: dict | None, mine: dict) -> None:
-    """嗜好を書く唯一の入口（usecases から repos.set_preferences を直に呼ばない。tests/test_layering.py が見張る）。
+    """嗜好を書く唯一の入口（usecases から repos.set_preferences を直に呼ばない。tests/architecture/test_layering.py が見張る）。
 
     base は読んだ時点の嗜好、mine は自分の結果（どちらも split_state の prefs の形）。利用者の行をロックして最新を読み直し、
     base と mine で違う項目だけを最新へ当てる（rebase_preferences）。読んでから書くまでの間に別の保存が入っても消さない。

@@ -81,7 +81,7 @@ def create_app() -> FastAPI:
             "PATCH",
             "DELETE",
             "OPTIONS",
-        ],  # 使うメソッドが全部入っているかは tests/test_cors.py が見る
+        ],  # 使うメソッドが全部入っているかは tests/api/test_cors.py が見る
         allow_headers=["*"],
     )
 

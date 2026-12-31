@@ -1,6 +1,6 @@
 """出発点・行き先の場所検索（GET /route/places）。圏外の地名ならその旨を、それ以外は候補を返す。
 
-routers は app.crud を直接 import しない決まり（tests/test_layering.py）なので、places（位置データを引く）と
+routers は app.crud を直接 import しない決まり（tests/architecture/test_layering.py）なので、places（位置データを引く）と
 planning の判定をここで 1 つにまとめて routers へ渡す。
 """
 

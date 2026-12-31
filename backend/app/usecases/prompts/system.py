@@ -14,7 +14,7 @@
   6. 編名だけの出典（接地していない）→ 絶対規則1に「編名 > 見出し」を必須化
 
 文量にも制約がある。プロンプト＋ツール定義で約6.4kトークンを常に積むため、ここを増やすと
-16k context がツール結果ぶんを載せきれなくなる（測り方は tests/test_prompt_budget.py。system＋tools のみで、
+16k context がツール結果ぶんを載せきれなくなる（測り方は tests/architecture/test_prompt_budget.py。system＋tools のみで、
 利用者の発話は含めない）。プランの状態があるときは「現在のプラン」（約210トークン）が末尾に付く。
 """
 
