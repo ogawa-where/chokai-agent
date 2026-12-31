@@ -106,7 +106,7 @@ backend の接続先の既定は `postgresql+asyncpg://chokai:chokai@localhost:5
 
 ```bash
 make test                                                   # backend と frontend の両方
-cd backend && HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 .venv/bin/pytest -q   # backend だけ（既定で slow を除く）
+cd backend && HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 .venv/bin/pytest -q -n auto -m 'not slow and not db'   # backend だけ（並列。1 本だけ流すときは -n を付けない）
 cd frontend && npm run typecheck && npm test                # frontend だけ
 make check                                                  # 静的検査（ruff・typecheck・lint。テストは回さない）
 make check-db                                               # PostgreSQL の統合テスト（pytest -m db）を使い捨ての postgres:16 で流す（docker が要る。pull しない）
