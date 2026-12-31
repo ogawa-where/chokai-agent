@@ -190,8 +190,9 @@ db-shell: ## postgres に psql で入る
 
 test: test-backend test-frontend ## backend pytest（fast）と frontend vitest を実行する
 
-test-backend: ## backend の pytest（-m 'not slow'）
-	cd backend && .venv/bin/python -m pytest -q
+test-backend: ## backend の pytest（slow を除く。DB を使わないテストは並列、db は 1 プロセス）
+	cd backend && .venv/bin/python -m pytest -q -n auto -m 'not slow and not db'
+	cd backend && .venv/bin/python -m pytest -q -m 'db and not slow'
 
 test-frontend: ## frontend の vitest
 	cd frontend && npm test
