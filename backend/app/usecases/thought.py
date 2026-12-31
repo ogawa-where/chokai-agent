@@ -162,6 +162,139 @@ def _weather(p, lang, add):
         )
 
 
+def _edit_applied(
+    p: PlanPayload, previous: PlanPayload | None, data: PlanningData, lang: str, add: _Add, button: bool
+) -> None:
+    """直しが通ったときの考えの文を足す（変えた体験・帰着時刻）。"""
+    h = p.plan_state.history[-1]
+    op = (h.target or "").partition(":")[0]
+    intent = {
+        "add": ("体験を入れる", "include the experience"),
+        "add_one": ("寄り道を増やす", "add a stop"),
+        "remove": ("体験を外す", "remove the experience"),
+        "move": ("時間帯を変える", "change the timing"),
+        "extend": ("日の終わりを延ばす", "extend the day"),
+        "shorten": ("早く帰る", "finish earlier"),
+        "replace": ("体験を入れ替える", "change the experiences"),
+        "keep": ("希望の体験を残す", "keep the requested experiences"),
+    }.get(op, ("希望に合わせる", "follow the request"))
+    if previous:
+        # change_note と同じ文は使わず、差分を目的に続ける。
+        before, after = plan_view.activities(previous), plan_view.activities(p)
+        added = [x for a, x in after.items() if a not in before]
+        moved = [x for a, x in after.items() if a in before and x.start != before[a].start]
+        removed = [x for a, x in before.items() if a not in after]
+        changes = [f"{plan_view.title(x, data, lang)}を{plan_view.period(x, lang)}に配置" for x in moved + added]
+        changes += [f"{plan_view.title(x, data, lang)}を行程から除外" for x in removed]
+        en_changes = [
+            f"placed {plan_view.title(x, data, lang)} in the {plan_view.period(x, lang)}" for x in moved + added
+        ]
+        en_changes += [f"left {plan_view.title(x, data, lang)} out of the itinerary" for x in removed]
+        if changes:
+            ja, en = "し、".join(changes), " and ".join(en_changes)
+            if button:  # ボタンの操作には希望の文が無い。「◯◯という希望を受けて」と言わない
+                add(
+                    [f"選んだ操作に合わせて、{ja}しました。", f"{ja}しました。"],
+                    [f"Following the option you chose, I {en}.", f"I {en}."],
+                )
+            else:
+                add(
+                    [f"{intent[0]}ため、{ja}しました。", f"{intent[0]}という希望を受けて、{ja}しました。"],
+                    [f"To {intent[1]}, I {en}.", f"I {en} to {intent[1]}."],
+                )
+    if previous is None or not (changes if previous else []):
+        add(
+            ["希望を反映するため、行程を組み直しました。", "依頼に合わせて、成立する行程を選び直しました。"],
+            [
+                "I rebuilt the itinerary to accommodate the request.",
+                "I selected a feasible itinerary in response to the request.",
+            ],
+        )
+    if p.return_leg:
+        tm = p.return_leg.time
+        add(
+            [f"この組み方で帰着は{tm}になりました。", f"帰着は{tm}になる組み方を選びました。"],
+            [f"The resulting return time was {tm}.", f"I arranged a return at {tm}."],
+        )
+    if p.status == "ok" and not p.return_leg:
+        add(
+            ["この条件で成立する行程を選びました。", "希望を反映できる組み方を残しました。"],
+            [
+                "I selected an itinerary that worked within these conditions.",
+                "I kept the arrangement that accommodated the request.",
+            ],
+        )
+
+
+def _edit_offered(detail, add: _Add) -> None:
+    """直しの代わりに案を出したときの考えの文を足す。"""
+    # 「このままで」は案ではないので数えない。案は「延ばす」案・「◯◯に替える」案の形で言う
+    options = [o for o in detail.get("options", []) if o not in ("このままで", "Keep as is")]
+    names = "」と「".join(options)
+    # 実際に残った案の種類だけを言う（試していない案は作らない）。
+    if detail.get("reason") == "already":
+        add(
+            [
+                (
+                    f"すでに行程にある体験だったので、「{names}」の案を試して残しました。"
+                    if names
+                    else "すでに行程にある体験でした。"
+                ),
+                (
+                    f"今の行程にある体験だったため、「{names}」を案にしました。"
+                    if names
+                    else "今の行程にある体験だと確かめました。"
+                ),
+            ],
+            [
+                "I found that the experience was already included and kept the available choices.",
+                "Since the experience was already in the itinerary, I prepared the available choices.",
+            ],
+        )
+    else:
+        add(
+            [
+                f"今の条件では入らなかったので、試し組みで成り立った「{names}」の案だけを残しました。",
+                f"そのままでは入らないため、組み直して確かめた「{names}」を案にしました。",
+            ],
+            [
+                "I tried the request within the current conditions and kept only the feasible alternatives.",
+                "Since the request did not fit as it stood, I retained the alternatives that worked.",
+            ],
+        )
+    add(
+        ["次にどの案にするかを伺う形にしました。", "案を選んでいただけるようにしました。"],
+        ["I then prepared a choice of alternatives.", "I left the next choice for you to make."],
+    )
+
+
+def _edit_failed(detail, add: _Add) -> None:
+    """直しが入らなかったときの考えの文を足す。"""
+    reason = {
+        "time_window": ("時間", "the available time"),
+        "season": ("季節", "the season"),
+        "rain": ("雨", "rain"),
+        "closed": ("休業・営業時間", "opening hours"),
+        "travel": ("移動", "travel time"),
+        "not_found": ("体験を特定できないこと", "the unidentified experience"),
+        "already": ("すでに含まれていること", "the experience already being included"),
+    }.get(detail.get("reason"), ("今の条件", "the current conditions"))
+    add(
+        [
+            f"試しましたが、{reason[0]}の都合で入りませんでした。",
+            f"{reason[0]}の制約があり、試した組み方では入りませんでした。",
+        ],
+        [
+            f"I tried, but the request did not fit because of {reason[1]}.",
+            f"I could not fit the request within the constraints of {reason[1]}.",
+        ],
+    )
+    add(
+        ["成立する変更は残せませんでした。", "今の行程を保つことにしました。"],
+        ["I could not retain a feasible change.", "I kept the existing itinerary."],
+    )
+
+
 def _edit(p, previous, data, lang, add, button=False):
     h = p.plan_state.history[-1]
     try:
@@ -170,126 +303,11 @@ def _edit(p, previous, data, lang, add, button=False):
         detail = {}
     status = detail.get("status", h.reason)
     if status == "applied":
-        op = (h.target or "").partition(":")[0]
-        intent = {
-            "add": ("体験を入れる", "include the experience"),
-            "add_one": ("寄り道を増やす", "add a stop"),
-            "remove": ("体験を外す", "remove the experience"),
-            "move": ("時間帯を変える", "change the timing"),
-            "extend": ("日の終わりを延ばす", "extend the day"),
-            "shorten": ("早く帰る", "finish earlier"),
-            "replace": ("体験を入れ替える", "change the experiences"),
-            "keep": ("希望の体験を残す", "keep the requested experiences"),
-        }.get(op, ("希望に合わせる", "follow the request"))
-        if previous:
-            # change_note と同じ文は使わず、差分を目的に続ける。
-            before, after = plan_view.activities(previous), plan_view.activities(p)
-            added = [x for a, x in after.items() if a not in before]
-            moved = [x for a, x in after.items() if a in before and x.start != before[a].start]
-            removed = [x for a, x in before.items() if a not in after]
-            changes = [f"{plan_view.title(x, data, lang)}を{plan_view.period(x, lang)}に配置" for x in moved + added]
-            changes += [f"{plan_view.title(x, data, lang)}を行程から除外" for x in removed]
-            en_changes = [
-                f"placed {plan_view.title(x, data, lang)} in the {plan_view.period(x, lang)}" for x in moved + added
-            ]
-            en_changes += [f"left {plan_view.title(x, data, lang)} out of the itinerary" for x in removed]
-            if changes:
-                ja, en = "し、".join(changes), " and ".join(en_changes)
-                if button:  # ボタンの操作には希望の文が無い。「◯◯という希望を受けて」と言わない
-                    add(
-                        [f"選んだ操作に合わせて、{ja}しました。", f"{ja}しました。"],
-                        [f"Following the option you chose, I {en}.", f"I {en}."],
-                    )
-                else:
-                    add(
-                        [f"{intent[0]}ため、{ja}しました。", f"{intent[0]}という希望を受けて、{ja}しました。"],
-                        [f"To {intent[1]}, I {en}.", f"I {en} to {intent[1]}."],
-                    )
-        if previous is None or not (changes if previous else []):
-            add(
-                ["希望を反映するため、行程を組み直しました。", "依頼に合わせて、成立する行程を選び直しました。"],
-                [
-                    "I rebuilt the itinerary to accommodate the request.",
-                    "I selected a feasible itinerary in response to the request.",
-                ],
-            )
-        if p.return_leg:
-            tm = p.return_leg.time
-            add(
-                [f"この組み方で帰着は{tm}になりました。", f"帰着は{tm}になる組み方を選びました。"],
-                [f"The resulting return time was {tm}.", f"I arranged a return at {tm}."],
-            )
-        if p.status == "ok" and not p.return_leg:
-            add(
-                ["この条件で成立する行程を選びました。", "希望を反映できる組み方を残しました。"],
-                [
-                    "I selected an itinerary that worked within these conditions.",
-                    "I kept the arrangement that accommodated the request.",
-                ],
-            )
+        _edit_applied(p, previous, data, lang, add, button)
     elif status == "offered":
-        # 「このままで」は案ではないので数えない。案は「延ばす」案・「◯◯に替える」案の形で言う
-        options = [o for o in detail.get("options", []) if o not in ("このままで", "Keep as is")]
-        names = "」と「".join(options)
-        # 実際に残った案の種類だけを言う（試していない案は作らない）。
-        if detail.get("reason") == "already":
-            add(
-                [
-                    (
-                        f"すでに行程にある体験だったので、「{names}」の案を試して残しました。"
-                        if names
-                        else "すでに行程にある体験でした。"
-                    ),
-                    (
-                        f"今の行程にある体験だったため、「{names}」を案にしました。"
-                        if names
-                        else "今の行程にある体験だと確かめました。"
-                    ),
-                ],
-                [
-                    "I found that the experience was already included and kept the available choices.",
-                    "Since the experience was already in the itinerary, I prepared the available choices.",
-                ],
-            )
-        else:
-            add(
-                [
-                    f"今の条件では入らなかったので、試し組みで成り立った「{names}」の案だけを残しました。",
-                    f"そのままでは入らないため、組み直して確かめた「{names}」を案にしました。",
-                ],
-                [
-                    "I tried the request within the current conditions and kept only the feasible alternatives.",
-                    "Since the request did not fit as it stood, I retained the alternatives that worked.",
-                ],
-            )
-        add(
-            ["次にどの案にするかを伺う形にしました。", "案を選んでいただけるようにしました。"],
-            ["I then prepared a choice of alternatives.", "I left the next choice for you to make."],
-        )
+        _edit_offered(detail, add)
     else:
-        reason = {
-            "time_window": ("時間", "the available time"),
-            "season": ("季節", "the season"),
-            "rain": ("雨", "rain"),
-            "closed": ("休業・営業時間", "opening hours"),
-            "travel": ("移動", "travel time"),
-            "not_found": ("体験を特定できないこと", "the unidentified experience"),
-            "already": ("すでに含まれていること", "the experience already being included"),
-        }.get(detail.get("reason"), ("今の条件", "the current conditions"))
-        add(
-            [
-                f"試しましたが、{reason[0]}の都合で入りませんでした。",
-                f"{reason[0]}の制約があり、試した組み方では入りませんでした。",
-            ],
-            [
-                f"I tried, but the request did not fit because of {reason[1]}.",
-                f"I could not fit the request within the constraints of {reason[1]}.",
-            ],
-        )
-        add(
-            ["成立する変更は残せませんでした。", "今の行程を保つことにしました。"],
-            ["I could not retain a feasible change.", "I kept the existing itinerary."],
-        )
+        _edit_failed(detail, add)
 
 
 def _ok_opening(p: PlanPayload, previous: PlanPayload | None, data: PlanningData, lang: str, add: _Add) -> None:

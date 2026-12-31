@@ -100,6 +100,34 @@ def base_chat_plan_text(payload, turn, settings):
     return text
 
 
+def _change_note_text(payload, lang: str) -> str:
+    """変更の記録から、会話に出す変更の文を取り出す（好みの経路の記録は消し、差分は 1 文ずつにする）。"""
+    text = strip_change_log(payload.change_note or "", lang)
+    if text:
+        # 条件の文のあとに、替えた点を括弧なしの文で、同じだったときは理由を続ける
+        text = re.sub(r"、(?=[（(])", "", text)
+        # 括弧の差分が続くとき（「（午前を…に替えました）（「ポニー乗馬」を外しました）」）は、1 つずつ文にする（欲張りに 1 つにつなげて括弧が残らないように）
+        for _ in range(4):
+            text = re.sub(
+                r"[（]((?:午前|午後|昼食|お昼|プラン|「|順番|時刻).*?(?:替えました|入れました|外しました|調整しました))[）](?=（|$)",
+                r"。\1。",
+                text,
+            )
+        text = re.sub(r"^。+", "", re.sub(r"。{2,}", "。", text))  # 先頭の差分が文になったときの先頭の「。」も
+        text = re.sub(r" \(((?:Changed|Replaced|Added|Removed|Updated) .*)\)$", r". \1.", text)
+        text = kept_reason(text, payload, lang)
+    return text
+
+
+def _lead_with_hints(text: str, hints: list[str], lang: str) -> str:
+    """頼みへの返事（日帰りだけ・日付が読めない）を先に言い、天気の更新の文を添える。"""
+    lead = [h.strip() for h in hints if h.strip() not in text]
+    text = (" " if lang == "en" else "").join(
+        [*(h if h[-1:] in "。.!?！？" else h + ("." if lang == "en" else "。") for h in lead), text]
+    )
+    return text
+
+
 def raw_chat_plan_text(payload, turn, settings):
     """完了したプランの最初の返事に、価値の受け止めを足す。"""
     data = get_planning_data(settings)
@@ -147,27 +175,11 @@ def raw_chat_plan_text(payload, turn, settings):
             return tr(
                 "answer.party_restated", turn.lang
             )  # 人数の言い直しが決められなかったとき、人数は聞き直す（天気の更新の文より先）
-        text = strip_change_log(payload.change_note or "", turn.lang)
-        if text:
-            # 条件の文のあとに、替えた点を括弧なしの文で、同じだったときは理由を続ける
-            text = re.sub(r"、(?=[（(])", "", text)
-            # 括弧の差分が続くとき（「（午前を…に替えました）（「ポニー乗馬」を外しました）」）は、1 つずつ文にする（欲張りに 1 つにつなげて括弧が残らないように）
-            for _ in range(4):
-                text = re.sub(
-                    r"[（]((?:午前|午後|昼食|お昼|プラン|「|順番|時刻).*?(?:替えました|入れました|外しました|調整しました))[）](?=（|$)",
-                    r"。\1。",
-                    text,
-                )
-            text = re.sub(r"^。+", "", re.sub(r"。{2,}", "。", text))  # 先頭の差分が文になったときの先頭の「。」も
-            text = re.sub(r" \(((?:Changed|Replaced|Added|Removed|Updated) .*)\)$", r". \1.", text)
-            text = kept_reason(text, payload, turn.lang)
+        text = _change_note_text(payload, turn.lang)
         weather_said = tr("note.weather_updated", turn.lang) in text
         if weather_said and turn.hints:
             # 頼みへの返事（日帰りだけ・日付が読めない）を先に言い、天気の更新は添える。天気の文だけで答えない
-            lead = [h.strip() for h in turn.hints if h.strip() not in text]
-            text = (" " if turn.lang == "en" else "").join(
-                [*(h if h[-1:] in "。.!?！？" else h + ("." if turn.lang == "en" else "。") for h in lead), text]
-            )
+            text = _lead_with_hints(text, turn.hints, turn.lang)
         if not text:
             same = [(s.activity_id, s.start) for s in before.slots] == [(s.activity_id, s.start) for s in payload.slots]
             text = (describe_change(before, payload, data, turn.lang) if not same else "") or unchanged_preference_text(

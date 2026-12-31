@@ -253,6 +253,35 @@ def _edit_events(payload: PlanPayload, previous_seq: int) -> Iterator[EventSpec]
             )
 
 
+def _start_past_now(payload: PlanPayload, stated: int) -> int:
+    """出発時刻が過ぎていると答えた時点の時刻を、履歴から取り出す（無ければ言った時刻）。"""
+    return next(
+        (
+            int(h.change)  # pyright: ignore[reportArgumentType] - start_past 行の change は必ずある
+            for h in reversed(payload.plan_state.history)
+            if h.kind == "start_past" and h.target == str(stated)
+        ),
+        stated,
+    )
+
+
+def _origin_set_detail(origin: Origin, mode: str, trigger: str, action: PlanAction | None) -> dict:
+    """出発点を決めたイベントの中身（種類・座標・決め方・入力の経路）を組む。"""
+    return {
+        "kind": origin.kind,
+        "ref": origin.ref,
+        "lat": round(origin.lat, 2),
+        "lon": round(origin.lon, 2),
+        "mode": mode,
+        "via": "device"
+        if origin.status == "device"
+        else "text"
+        if trigger == "chat"
+        or (action and action.key == "origin" and not str(action.value).startswith(("here:", "tap:", "ORG-", "SITE-")))
+        else "tap",
+    }
+
+
 def _intake_events(
     payload: PlanPayload,
     previous: SnapshotRow | None,
@@ -326,26 +355,7 @@ def _intake_events(
     origin = payload.plan_state.origin
     old_origin = (previous.payload.get("plan_state") or {}).get("origin") if previous else None
     if origin and origin.model_dump(mode="json") != old_origin:
-        yield (
-            "origin_set",
-            {
-                "kind": origin.kind,
-                "ref": origin.ref,
-                "lat": round(origin.lat, 2),
-                "lon": round(origin.lon, 2),
-                "mode": point_mode("origin", origin),
-                "via": "device"
-                if origin.status == "device"
-                else "text"
-                if trigger == "chat"
-                or (
-                    action
-                    and action.key == "origin"
-                    and not str(action.value).startswith(("here:", "tap:", "ORG-", "SITE-"))
-                )
-                else "tap",
-            },
-        )
+        yield "origin_set", _origin_set_detail(origin, point_mode("origin", origin), trigger, action)
     for h in payload.plan_state.history:
         if h.seq > previous_seq and h.kind == "stay":
             yield (
@@ -363,14 +373,7 @@ def _intake_events(
         if marker.startswith("start_past:"):
             stated = int(marker.split(":")[1])
             # エンジンが答えた時点の時刻を使う（ここで時計は見ない）
-            now_value = next(
-                (
-                    int(h.change)  # pyright: ignore[reportArgumentType] - start_past 行の change は必ずある
-                    for h in reversed(payload.plan_state.history)
-                    if h.kind == "start_past" and h.target == str(stated)
-                ),
-                stated,
-            )
+            now_value = _start_past_now(payload, stated)
             yield "start_time_past_asked", {"stated": stated, "now": now_value}
 
 

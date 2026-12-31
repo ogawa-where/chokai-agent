@@ -178,27 +178,20 @@ def day_checks(
     return merge_notices(lifted) + out
 
 
-def unavailable_reason(ctx, act, ev, lang="ja"):
-    """判定の Hit を根拠に、札・固定解除・返答で共通に使う「組めない理由」の文を返す。"""
-    hit = ev.block
-    if hit is None:
-        return t("experience.reason.time", lang)
-    rid = hit.rule.id
+def _road_reason(ctx, lang: str) -> str:
+    """道路の閉鎖で組めない理由を答える（開通の実績日が訪問日より後なら添える）。"""
+    # 開通の実績日は、訪問日がその前（春の閉鎖中）のときだけ添える（11 月の閉鎖に春の開通日は要らない）
+    road = ctx.data.activities.get("ACT-0605")
+    for w in (road.raw.get("open_windows") or []) if road else []:
+        s = _iso_date(w.get("start"))
+        if w.get("basis") == "actual" and s and s.year == ctx.day.year and ctx.day < s:
+            return t("experience.reason.actual_open", lang, date=_md_label(s, lang))
+    return t("experience.reason.road", lang)
+
+
+def _reason_key(rid: str) -> str | None:
+    """規則の id から、組めない理由の種類（文の鍵）を選ぶ。当てはまらなければ None。"""
     key = None
-    if rid == "GATE-ROAD-1":
-        # 開通の実績日は、訪問日がその前（春の閉鎖中）のときだけ添える（11 月の閉鎖に春の開通日は要らない）
-        road = ctx.data.activities.get("ACT-0605")
-        for w in (road.raw.get("open_windows") or []) if road else []:
-            s = _iso_date(w.get("start"))
-            if w.get("basis") == "actual" and s and s.year == ctx.day.year and ctx.day < s:
-                return t("experience.reason.actual_open", lang, date=_md_label(s, lang))
-        return t("experience.reason.road", lang)
-    if rid == "GATE-LEAD-1":
-        dl = next((v[1] for k, v in (hit.why_args or ()) if k == "d" and isinstance(v, tuple) and v[0] == "dt"), None)
-        if dl is not None:
-            return t("experience.reason.deadline", lang, date=_md_label(dl, lang))
-    if rid == "PLAN-SEASON-EDGE":
-        return t("experience.reason.season_edge", lang)  # 期間の外ではなく、例年の期間の境目で今年の日程が分からない
     if "SEASON" in rid:
         key = "season_unknown" if "UNKNOWN" in rid else "season"
     elif "RAIN" in rid:
@@ -208,7 +201,7 @@ def unavailable_reason(ctx, act, ev, lang="ja"):
     elif "HOURS-CLOSED" in rid or "FAC" in rid:
         key = "closed"
     elif "EFFORT" in rid or "STEEP" in rid or rid == "PLAN-L5":
-        return t("experience.reason.effort", lang, effort=t("effort." + ctx.effort, lang))
+        key = "effort"
     elif "NOCAR" in rid or "ACCESS" in rid:
         key = "access"
     elif "BOOKING" in rid or "LEAD" in rid:
@@ -237,6 +230,43 @@ def unavailable_reason(ctx, act, ev, lang="ja"):
         key = "mobility"
     elif "PETS" in rid:
         key = "pets"
+    return key
+
+
+def _season_detail(ctx, act, lang: str) -> str | None:
+    """季節外の理由に添える、その年の開いている期間の文を組む。分からなければ None。"""
+    windows = act.raw.get("open_windows") or []
+    dated = [w for w in windows if str(w.get("start", "")).startswith(str(ctx.day.year))]
+    selected = dated or [w for w in windows if w.get("year") is None]
+    detail = None
+    spans = []
+    for w in selected:
+        if not (w.get("start") and w.get("end")):
+            continue
+        a, b = _md_label(w["start"], lang), _md_label(w["end"], lang)
+        spans.append(a if a == b else (f"{a}〜{b}" if lang != "en" else f"{a} to {b}"))
+    if spans:
+        detail = t("experience.reason.range", lang, dates=("・" if lang != "en" else ", ").join(dict.fromkeys(spans)))
+    return detail
+
+
+def unavailable_reason(ctx, act, ev, lang="ja"):
+    """判定の Hit を根拠に、札・固定解除・返答で共通に使う「組めない理由」の文を返す。"""
+    hit = ev.block
+    if hit is None:
+        return t("experience.reason.time", lang)
+    rid = hit.rule.id
+    if rid == "GATE-ROAD-1":
+        return _road_reason(ctx, lang)
+    if rid == "GATE-LEAD-1":
+        dl = next((v[1] for k, v in (hit.why_args or ()) if k == "d" and isinstance(v, tuple) and v[0] == "dt"), None)
+        if dl is not None:
+            return t("experience.reason.deadline", lang, date=_md_label(dl, lang))
+    if rid == "PLAN-SEASON-EDGE":
+        return t("experience.reason.season_edge", lang)  # 期間の外ではなく、例年の期間の境目で今年の日程が分からない
+    key = _reason_key(rid)
+    if key == "effort":
+        return t("experience.reason.effort", lang, effort=t("effort." + ctx.effort, lang))
     if key == "rain":  # 予報の文が雪・くもり、または利用者の指定のときは「雨の予報の」と言わない
         key = {"snow": "rain_snow", "likely": "rain_likely", "asked": "rain_asked"}.get(
             ctx.rain_basis(PREF_CODE.get(ctx.data.site_of(act).prefecture, "")), "rain"
@@ -260,19 +290,7 @@ def unavailable_reason(ctx, act, ev, lang="ja"):
         what, _, why = rule_text(hit.rule, lang)
         detail = what or why
     if key == "season" and not detail:
-        windows = act.raw.get("open_windows") or []
-        dated = [w for w in windows if str(w.get("start", "")).startswith(str(ctx.day.year))]
-        selected = dated or [w for w in windows if w.get("year") is None]
-        spans = []
-        for w in selected:
-            if not (w.get("start") and w.get("end")):
-                continue
-            a, b = _md_label(w["start"], lang), _md_label(w["end"], lang)
-            spans.append(a if a == b else (f"{a}〜{b}" if lang != "en" else f"{a} to {b}"))
-        if spans:
-            detail = t(
-                "experience.reason.range", lang, dates=("・" if lang != "en" else ", ").join(dict.fromkeys(spans))
-            )
+        detail = _season_detail(ctx, act, lang)
     if detail:
         detail = detail.rstrip("。.")
         if lang != "en" and reason.endswith("の"):

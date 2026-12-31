@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
-from datetime import datetime
+from datetime import date, datetime
 
 from app.clients import jma_client
 from app.usecases.answer_cards import add_weather_cards, weather_card
@@ -50,6 +50,32 @@ def _today_warnings(ctx, pref: str) -> list[str]:
     return names
 
 
+def _forecast_prefs(requested: str, en: bool) -> list[tuple[str, str]]:
+    """聞かれた地名から、予報を答える地域（県のコードと表示名）を選ぶ。地名が無ければ両方。"""
+    prefs = []
+    if re.search(r"象潟|にかほ|由利本荘|矢島|秋田|kisakata|nikaho|yurihonjo|yashima|akita", requested, re.I):
+        prefs.append(("050000", "Akita coast" if en else "秋田県沿岸"))
+    if re.search(r"遊佐|酒田|吹浦|庄内|y[uū]za|sakata|fukura|shonai", requested, re.I):
+        prefs.append(("060000", "Shonai, Yamagata" if en else "山形県庄内"))
+    prefs = prefs or [
+        ("050000", "Akita coast" if en else "秋田県沿岸"),
+        ("060000", "Shonai, Yamagata" if en else "山形県庄内"),
+    ]
+    return prefs
+
+
+def _unavailable_forecast(label: str, forecasts: list, today: date, en: bool) -> dict:
+    """その日の予報がまだ出ていないときの、地域ごとの結果を組む。"""
+    horizon = max(0, (max(f.date for f in forecasts) - today).days)
+    return {
+        "area": label,
+        "status": "unavailable",
+        "message": f"The forecast for that date is not available (JMA forecasts extend {horizon} days ahead)."
+        if en
+        else f"その日の予報はまだ出ていません（気象庁の予報は{horizon}日先まで）。",
+    }
+
+
 async def forecast_result(when, area, turn, settings, *, _day=None):
     today = (turn.now or datetime.now(JST)).date()
     text = turn.user_text or when
@@ -79,15 +105,7 @@ async def forecast_result(when, area, turn, settings, *, _day=None):
         logger.warning("予報の取得に失敗: %s", type(exc).__name__)
         ctx = None
     requested = area or text
-    prefs = []
-    if re.search(r"象潟|にかほ|由利本荘|矢島|秋田|kisakata|nikaho|yurihonjo|yashima|akita", requested, re.I):
-        prefs.append(("050000", "Akita coast" if en else "秋田県沿岸"))
-    if re.search(r"遊佐|酒田|吹浦|庄内|y[uū]za|sakata|fukura|shonai", requested, re.I):
-        prefs.append(("060000", "Shonai, Yamagata" if en else "山形県庄内"))
-    prefs = prefs or [
-        ("050000", "Akita coast" if en else "秋田県沿岸"),
-        ("060000", "Shonai, Yamagata" if en else "山形県庄内"),
-    ]
+    prefs = _forecast_prefs(requested, en)
     results, cards = [], []
     for pref, label in prefs:
         forecasts = ctx.forecasts.get(pref, []) if ctx else []
@@ -104,16 +122,7 @@ async def forecast_result(when, area, turn, settings, *, _day=None):
             continue
         forecast = next((f for f in forecasts if f.date == day and day >= today), None)
         if forecast is None:
-            horizon = max(0, (max(f.date for f in forecasts) - today).days)
-            results.append(
-                {
-                    "area": label,
-                    "status": "unavailable",
-                    "message": f"The forecast for that date is not available (JMA forecasts extend {horizon} days ahead)."
-                    if en
-                    else f"その日の予報はまだ出ていません（気象庁の予報は{horizon}日先まで）。",
-                }
-            )
+            results.append(_unavailable_forecast(label, forecasts, today, en))
             continue
         issued = ctx.forecast_issued.get(pref)
         source = "Japan Meteorological Agency weather forecast" if en else "気象庁の天気予報"

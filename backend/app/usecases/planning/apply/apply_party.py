@@ -208,10 +208,8 @@ def only_for_children(text: str) -> bool:
     return bool(_CHILD_FOR.search(nfkc(text))) and not CHILD_JA.search(rest) and not _CHILD_WORD_EN.search(rest)
 
 
-def children_from_text(ctx: ApplyContext) -> None:
-    """子どもの語・年齢・学年・人数を読み、youngest と child_count に当てる。"""
-    args, out, state, user_text = ctx.args, ctx.out, ctx.state, ctx.user_text
-    act = ctx.act
+def _guess_child_group(user_text: str, t_ja: str) -> str | None:
+    """子どもの語から、年齢の区分を推定する（否定・言い直しは推定しない）。"""
     child = re.search(r"\b(?:kids?|children|child|son|daughter)\b(?![-']|\s+friendly)", user_text, re.I)
     child_guess: str | None = None
     if (
@@ -222,7 +220,6 @@ def children_from_text(ctx: ApplyContext) -> None:
         child_guess = "elementary_low"
     # 日本語の子どもの語。LLM が年齢を渡さなくても「大人のみ」にしないよう、語から区分を推定する
     # 否定（「子ども抜きで」「子どもは留守番」「大人だけ」）は推定しない（小学生→小1〜3、中学生→中学生以上、幼児→未就学）
-    t_ja = re.sub(r"\s+", "", nfkc(user_text))
     m_ja = CHILD_JA.search(t_ja)
     if (
         m_ja
@@ -242,7 +239,11 @@ def children_from_text(ctx: ApplyContext) -> None:
     if party_restated(user_text):
         # 言い直しの発話の「子ども」から学年を推測しない
         child_guess = None
-    # 年齢・学年の明示は LLM の引数がなくても確定する
+    return child_guess
+
+
+def _stated_age_groups(user_text: str, t_ja: str) -> list[str]:
+    """年齢・学年の明示（日本語・英語）を、年齢の区分の並びにする。"""
     ages = []
     for age in re.finditer(
         r"(?<!\d)(\d{1,2})(?:歳|才|さい)|(?:中学(?:校)?|高校|高等学校)(?:[1-3一二三]年生|生)|(?:小学校|小学|小)?([1-6一二三四五六])年生|小([1-6一二三四五六])|年[少中長]",
@@ -309,6 +310,17 @@ def children_from_text(ctx: ApplyContext) -> None:
                     if n < 12
                     else "junior_high_plus"
                 )
+    return ages
+
+
+def children_from_text(ctx: ApplyContext) -> None:
+    """子どもの語・年齢・学年・人数を読み、youngest と child_count に当てる。"""
+    args, out, state, user_text = ctx.args, ctx.out, ctx.state, ctx.user_text
+    act = ctx.act
+    t_ja = re.sub(r"\s+", "", nfkc(user_text))
+    child_guess = _guess_child_group(user_text, t_ja)
+    # 年齢・学年の明示は LLM の引数がなくても確定する
+    ages = _stated_age_groups(user_text, t_ja)
     if ages and intake_active(state):
         child_guess = min(ages, key=("preschool", "elementary_low", "elementary_high", "junior_high_plus").index)
         act("youngest", child_guess)

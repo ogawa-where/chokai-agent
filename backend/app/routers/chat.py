@@ -79,15 +79,9 @@ async def _undo_events(
     return [{"event": "plan", "data": payload.model_dump(mode="json")}, {"event": "token", "data": {"text": text}}]
 
 
-@endpoint_turn(stream=True, settings_arg=2, conversation_of=lambda args: args[1].conversation.id)
-async def _sse_stream(
-    repos: Repos, prep: turn_prep.TurnPrep, settings: Settings, ask_only: bool = False, user_text: str = ""
-) -> AsyncIterator[str]:
-    started = monotonic()
-    record = TurnRecord()
-    avoid = await turn_prep.last_thought(repos, prep.conversation.id)
-    # コードが書く文（プラン・説明文）は利用者の言語（users.lang）。LLM の答えは発話の言語のまま
-    plan_turn = PlanTurn(
+def _plan_turn_of(prep: turn_prep.TurnPrep, settings: Settings, ask_only: bool, user_text: str) -> PlanTurn:
+    """この発話の PlanTurn を、設定と前のプランから組む。"""
+    return PlanTurn(
         previous_plan=prep.previous_plan,
         lang=prep.lang,
         ask_only=ask_only,
@@ -99,6 +93,47 @@ async def _sse_stream(
         # 「（◯◯を選びました）」から関心や地域を拾ってしまう）
         user_text=user_text,
     )
+
+
+def _without_nul(event: dict) -> dict:
+    """token・answer_replace の本文から NUL（U+0000）を取り除く。PostgreSQL の text は NUL を持てない。"""
+    name, data = event["event"], event["data"]
+    if name in ("token", "answer_replace") and isinstance(data.get("text"), str) and "\x00" in data["text"]:
+        data = {**data, "text": data["text"].replace("\x00", "")}
+        event = {**event, "data": data}
+    return event
+
+
+def _plan_payload_of(data: dict) -> PlanPayload:
+    """plan イベントの中身を PlanPayload にし、書いた側のログ（質問・直し）を payload の私的な値に移す。"""
+    writer_log = data.pop("_question_writer_log", None)
+    edit_log = data.pop("_edit_tool_log", None)
+    payload = PlanPayload.model_validate(data)
+    payload.__pydantic_private__ = dict(payload.__pydantic_private__ or {})
+    if writer_log:
+        payload.__pydantic_private__["_question_writer_log"] = writer_log
+    if edit_log:
+        payload.__pydantic_private__["_edit_tool_log"] = edit_log
+    return payload
+
+
+def _turn_event_data(prep: turn_prep.TurnPrep) -> dict:
+    """最初の turn イベントの中身（発話の id と、会話に残した保留中の問い）を組む。"""
+    turn_data = {"user_message_id": prep.user_message_id}
+    if prep.question_message:  # 保留中の問いを会話に残した（画面は発話の前に出す）
+        turn_data["question_message"] = prep.question_message
+    return turn_data
+
+
+@endpoint_turn(stream=True, settings_arg=2, conversation_of=lambda args: args[1].conversation.id)
+async def _sse_stream(
+    repos: Repos, prep: turn_prep.TurnPrep, settings: Settings, ask_only: bool = False, user_text: str = ""
+) -> AsyncIterator[str]:
+    started = monotonic()
+    record = TurnRecord()
+    avoid = await turn_prep.last_thought(repos, prep.conversation.id)
+    # コードが書く文（プラン・説明文）は利用者の言語（users.lang）。LLM の答えは発話の言語のまま
+    plan_turn = _plan_turn_of(prep, settings, ask_only, user_text)
     stream = stream_chat_turn(
         prep.messages,
         settings=settings,
@@ -108,17 +143,12 @@ async def _sse_stream(
     )
     stream = with_progress(stream)
     try:
-        turn_data = {"user_message_id": prep.user_message_id}
-        if prep.question_message:  # 保留中の問いを会話に残した（画面は発話の前に出す）
-            turn_data["question_message"] = prep.question_message
+        turn_data = _turn_event_data(prep)
         yield format_sse({"event": "turn", "data": turn_data})
         async with aclosing(stream):
             async for event in stream:
+                event = _without_nul(event)
                 name, data = event["event"], event["data"]
-                if name in ("token", "answer_replace") and isinstance(data.get("text"), str) and "\x00" in data["text"]:
-                    # PostgreSQL の text は NUL（U+0000）を持てない。保存・配信の前に LLM の出力から取り除く
-                    data = {**data, "text": data["text"].replace("\x00", "")}
-                    event = {**event, "data": data}
                 try:
                     if name in ("intent_disagreement", "preference_adopted"):
                         await repos.add_event(prep.conversation.user_id, prep.conversation.id, name, data)
@@ -141,14 +171,7 @@ async def _sse_stream(
                             yield format_sse(extra)
                         continue
                     if name == "plan":
-                        writer_log = data.pop("_question_writer_log", None)
-                        edit_log = data.pop("_edit_tool_log", None)
-                        payload = PlanPayload.model_validate(data)
-                        payload.__pydantic_private__ = dict(payload.__pydantic_private__ or {})
-                        if writer_log:
-                            payload.__pydantic_private__["_question_writer_log"] = writer_log
-                        if edit_log:
-                            payload.__pydantic_private__["_edit_tool_log"] = edit_log
+                        payload = _plan_payload_of(data)
                         # 別の日を言われて組み直さなかったターン（新しい相談の勧め）は、表示中のプランと
                         # 同じ payload なので保存しない（snapshot を増やさない）
                         if turn_prep.should_record_plan(prep, payload):

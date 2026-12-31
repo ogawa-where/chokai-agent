@@ -275,6 +275,82 @@ def lunch_phrase_ops(text: str, shown, data) -> list[PlanEditOp] | None:
     return None
 
 
+def _boundary_move_ops(text: str, shown, data) -> list[PlanEditOp] | None:
+    """「最初・最後に◯◯を」の頼みから、その種類の体験を前か後ろへ動かす操作を読む。読めなければ None。"""
+    req = boundary_request(text, data)
+    if req:
+        tags, first = req
+        ordered = sorted(activities(shown).values(), key=starts)
+        matching = [
+            r
+            for r in ordered
+            if r.activity_id in data.activities
+            and {data.activities[r.activity_id].primary_tag, data.activities[r.activity_id].secondary_tag} & set(tags)
+        ]
+        when = "morning" if first else "afternoon"
+        if matching:
+            edge = ordered[0 if first else -1]
+            pick = edge if edge in matching else (matching[0] if first else matching[-1])
+            return [PlanEditOp(op="move", target=pick.activity_id, when=when)]
+        # その種類がプランに無いときは、ここでは足さず、足す案を出す経路に任せる
+    return None
+
+
+def _period_swap_ops(text: str, shown) -> list[PlanEditOp] | None:
+    """午前と午後の入れ替えの頼みを、操作に読む。その頼みでなければ None。"""
+    if re.search(r"午前.*午後.*入れ替|\b(?:switch|swap)\b.*morning.*afternoon", text):
+        if not all(
+            any(row.slot == period for row in activities(shown).values()) for period in ("morning", "afternoon")
+        ):
+            return [PlanEditOp(op="move", kind="missing_pair")]
+        return [
+            PlanEditOp(op="move", target=a, when="afternoon" if row.slot == "morning" else "morning")
+            for a, row in activities(shown).items()
+            if row.slot in ("morning", "afternoon")
+        ]
+    return None
+
+
+def _afternoon_count_ops(text: str, shown) -> list[PlanEditOp] | None:
+    """午後は 1 か所だけの頼みを、増やす・減らす操作に読む。その頼みでなければ None。"""
+    if re.search(r"午後.*(?:一か所|1か所|一箇所|ひとつ|一つ|1つ).*だけ|(?:just|only) one afternoon stop", text):
+        current = sum(s.slot == "afternoon" for s in activities(shown).values())
+        if current == 0:
+            return [PlanEditOp(op="more", when="afternoon", kind="one")]
+        return [PlanEditOp(op="fewer", when="afternoon", count=min(3, max(1, current - 1)), kind="one")]
+    return None
+
+
+def _afternoon_replace_ops(text: str, shown, data) -> list[PlanEditOp] | None:
+    """午後の体験を替える頼みを、操作に読む。その頼みでなければ None。"""
+    if re.search(
+        r"午後.*(?:替え|換え|変え|入れ替え)(?:て|たい)|\b(?:swap|replace|change|switch)\b.*afternoon.*\b(?:for|with)\b|\bafternoon\b.*\b(?:swap|replace|change|switch)",
+        text,
+    ):
+        aimed = [a for a in mentioned_activities(text, data) if a in activities(shown)]
+        target = next((a for a, row in activities(shown).items() if row.slot == "afternoon"), None)
+        kind = (
+            "indoor"
+            if re.search(r"屋根|屋内|sheltered|indoor", text)
+            else "scenic"
+            if re.search(r"景色|view|scenic", text)
+            else None
+        )
+        if kind:
+            return [PlanEditOp(op="replace", target=target, kind=kind, when="afternoon")]
+        if not aimed and not mentioned_tags(
+            text
+        ):  # 行き先の指定が無い「午後を別の体験に」：午後が1つならそれ、いくつかならどれかを聞く
+            afternoon = [a for a, row in activities(shown).items() if row.slot == "afternoon"]
+            if afternoon:
+                return (
+                    [PlanEditOp(op="replace", target=afternoon[0], kind="offer")]
+                    if len(afternoon) == 1
+                    else [PlanEditOp(op="replace", kind="ask", when="afternoon")]
+                )
+    return None
+
+
 def _ops_clauses_and_special(r: _OpsRun) -> Any:
     """文を句に分けて別々に読む再帰、境目・無い種類・昼・時間帯などの決まった言い回しを読む。"""
     from app.catalog.activity_store import get_planning_data
@@ -321,22 +397,9 @@ def _ops_clauses_and_special(r: _OpsRun) -> Any:
     back = restore_request(text, shown, data)  # 「やっぱり温泉を戻して」：外した体験は、新しい追加として入れ直す
     if back:
         return [PlanEditOp(op="add", target=back)]
-    req = boundary_request(text, data)
-    if req:
-        tags, first = req
-        ordered = sorted(activities(shown).values(), key=starts)
-        matching = [
-            r
-            for r in ordered
-            if r.activity_id in data.activities
-            and {data.activities[r.activity_id].primary_tag, data.activities[r.activity_id].secondary_tag} & set(tags)
-        ]
-        when = "morning" if first else "afternoon"
-        if matching:
-            edge = ordered[0 if first else -1]
-            pick = edge if edge in matching else (matching[0] if first else matching[-1])
-            return [PlanEditOp(op="move", target=pick.activity_id, when=when)]
-        # その種類がプランに無いときは、ここでは足さず、足す案を出す経路に任せる
+    moved = _boundary_move_ops(text, shown, data)
+    if moved is not None:
+        return moved
     gone = absent_kind_removal(text, shown, data)
     if gone:
         return [PlanEditOp(op="remove", kind=",".join(gone))]
@@ -353,21 +416,12 @@ def _ops_clauses_and_special(r: _OpsRun) -> Any:
     lunch_ops = lunch_phrase_ops(text, shown, data)
     if lunch_ops:
         return lunch_ops
-    if re.search(r"午前.*午後.*入れ替|\b(?:switch|swap)\b.*morning.*afternoon", text):
-        if not all(
-            any(row.slot == period for row in activities(shown).values()) for period in ("morning", "afternoon")
-        ):
-            return [PlanEditOp(op="move", kind="missing_pair")]
-        return [
-            PlanEditOp(op="move", target=a, when="afternoon" if row.slot == "morning" else "morning")
-            for a, row in activities(shown).items()
-            if row.slot in ("morning", "afternoon")
-        ]
-    if re.search(r"午後.*(?:一か所|1か所|一箇所|ひとつ|一つ|1つ).*だけ|(?:just|only) one afternoon stop", text):
-        current = sum(s.slot == "afternoon" for s in activities(shown).values())
-        if current == 0:
-            return [PlanEditOp(op="more", when="afternoon", kind="one")]
-        return [PlanEditOp(op="fewer", when="afternoon", count=min(3, max(1, current - 1)), kind="one")]
+    swapped = _period_swap_ops(text, shown)
+    if swapped is not None:
+        return swapped
+    counted = _afternoon_count_ops(text, shown)
+    if counted is not None:
+        return counted
     if re.search(
         r"もう少しゆっくり(?!したい)|もっとゆっくり(?:め|に)|のんびり(?:に|め)|余裕を持|\b(?:slower|more relaxed|less packed)\b|歩く.*(?:少なめ|軽め|減ら)|歩くところ.*減ら|写真.*ゆっくり|休憩多め|全体.*ゆったり|ゆったりした|予定を詰めず|のんびりしたい|休む時間を取りたい|"
         r"less walking|rather not walk much|not too much walking|reduce the walking|more breaks|(?:whole day|it) more relaxed|nothing too strenuous|"
@@ -377,31 +431,9 @@ def _ops_clauses_and_special(r: _OpsRun) -> Any:
         return [
             PlanEditOp(op="fewer", kind="relaxed", when="afternoon" if re.search(r"午後|afternoon", text) else None)
         ]
-    if re.search(
-        r"午後.*(?:替え|換え|変え|入れ替え)(?:て|たい)|\b(?:swap|replace|change|switch)\b.*afternoon.*\b(?:for|with)\b|\bafternoon\b.*\b(?:swap|replace|change|switch)",
-        text,
-    ):
-        aimed = [a for a in mentioned_activities(text, data) if a in activities(shown)]
-        target = next((a for a, row in activities(shown).items() if row.slot == "afternoon"), None)
-        kind = (
-            "indoor"
-            if re.search(r"屋根|屋内|sheltered|indoor", text)
-            else "scenic"
-            if re.search(r"景色|view|scenic", text)
-            else None
-        )
-        if kind:
-            return [PlanEditOp(op="replace", target=target, kind=kind, when="afternoon")]
-        if not aimed and not mentioned_tags(
-            text
-        ):  # 行き先の指定が無い「午後を別の体験に」：午後が1つならそれ、いくつかならどれかを聞く
-            afternoon = [a for a, row in activities(shown).items() if row.slot == "afternoon"]
-            if afternoon:
-                return (
-                    [PlanEditOp(op="replace", target=afternoon[0], kind="offer")]
-                    if len(afternoon) == 1
-                    else [PlanEditOp(op="replace", kind="ask", when="afternoon")]
-                )
+    replaced = _afternoon_replace_ops(text, shown, data)
+    if replaced is not None:
+        return replaced
     if re.search(r"短い散(?:歩|策).*(?:足せ|足して|追加)|\badd\b.*short walk", text):
         return [
             PlanEditOp(op="add", kind="short_walk", when="afternoon" if re.search(r"午後|afternoon", text) else None)
@@ -419,20 +451,8 @@ def _ops_clauses_and_special(r: _OpsRun) -> Any:
     return _CONTINUE
 
 
-def _ops_conditions(r: _OpsRun) -> Any:
-    """昼・ゆっくり・件数・入れ替えなど、言い回しごとの操作を読む。"""
-    clause, current, data, op, shown, target, text, turn, user_text, when = (
-        r.clause,
-        r.current,
-        r.data,
-        r.op,
-        r.shown,
-        r.target,
-        r.text,
-        r.turn,
-        r.user_text,
-        r.when,
-    )
+def _phrase_ops(text: str, user_text: str, shown, turn: PlanTurn, data) -> list[PlanEditOp]:
+    """減らす・増やす・昼・海・見送り・短いものへの替え・序数の入れ替えの言い回しを操作に読む。"""
     out = []
     if re.search(
         r"減ら|少なく|絞って|多すぎる|ゆとりを|ゆったりにしたい|詰まっている|詰め込みすぎ|\bfewer\b|cut (?:down )?(?:the number of (?:places|stops)|a bit|back)|a bit less|drop one|trim the plan|make it (?:lighter|less packed)|too many places|scale back|remove one stop|remove the last detour",
@@ -476,6 +496,11 @@ def _ops_conditions(r: _OpsRun) -> Any:
         out.append(
             PlanEditOp(op="replace", target=str(("first", "second", "third").index(ordinal[1]) + 1), kind="indoor")
         )
+    return out
+
+
+def _add_time_ops(text: str, user_text: str, shown, out: list[PlanEditOp]) -> tuple[int | None, int | None] | None:
+    """出発・終了の時刻の指定を操作に読んで out に足す。読んだ時刻（無ければ None）を返す。"""
     # 出発・終了の時刻の指定
     parsed = parse_time_text(text, sun_times(shown.date)) if shown.date else None
     # 「もっと早く終わりたい」は時刻が無くても終わりを早める直し（今の帰着の1時間前を案にする）
@@ -507,6 +532,11 @@ def _ops_conditions(r: _OpsRun) -> Any:
         out.insert(
             0, PlanEditOp(op="set_start", time=user_text)
         )  # 「午前中だけにして、温泉は入りたくない」：午前中だけの頼みを、ほかの読みで落とさない
+    return parsed
+
+
+def _add_clause_ops(text: str, out: list[PlanEditOp], shown, turn: PlanTurn, data) -> None:
+    """複数の名指し操作を、節ごとに読んで out に足す。"""
     # 複数の名指し操作は節ごとに読む
     for clause in re.split(CLAUSES, text):
         spec = (
@@ -531,17 +561,12 @@ def _ops_conditions(r: _OpsRun) -> Any:
             op = _kind_word_op(clause, from_spec(spec), data)
             if op and op not in out:
                 out.append(op)
-    # 読めなかったときのやり直し（対象の無い頼み・プランに無い場所を外す・時刻の提案・一日の形）
-    _add_wishes(
-        re.split(CLAUSES, text), out, turn, data, shown
-    )  # 「温泉を外して鮭に関するものを入れて」の入れる側：候補から1つに決まるなら入れる（決まらないときは unmatched_wishes が言う）
-    if not out:
-        out.extend(unaimed_request(text, shown, turn, data))
-    if not out and removal_requested(text, data):
-        # プランに無い場所を外す依頼は、会話の間は入れない扱いにする。
-        absent = [a for a in mentioned_activities(text, data) if a not in activities(shown)]
-        if absent:
-            out.append(PlanEditOp(op="remove", target=absent[0]))
+
+
+def _add_day_shape_ops(
+    user_text: str, shown, data, parsed: tuple[int | None, int | None] | None, out: list[PlanEditOp]
+) -> None:
+    """何も読めなかったとき、時刻の提案と一日の形（件数）の言い方を操作に読んで out に足す。"""
     if not out:
         if parsed and looks_like_time_proposal(user_text, sun_times(shown.date)):
             out.append(PlanEditOp(op="set_start" if parsed[0] is not None else "set_end", time=user_text))
@@ -557,6 +582,37 @@ def _ops_conditions(r: _OpsRun) -> Any:
                 delta = 1 if value == "+1" else -1 if value == "-1" else int(cast(str | int, value)) - current
                 if delta:
                     out.append(PlanEditOp(op="more" if delta > 0 else "fewer", count=min(3, abs(delta)), when=when))
+
+
+def _ops_conditions(r: _OpsRun) -> Any:
+    """昼・ゆっくり・件数・入れ替えなど、言い回しごとの操作を読む。"""
+    clause, current, data, op, shown, target, text, turn, user_text, when = (
+        r.clause,
+        r.current,
+        r.data,
+        r.op,
+        r.shown,
+        r.target,
+        r.text,
+        r.turn,
+        r.user_text,
+        r.when,
+    )
+    out = _phrase_ops(text, user_text, shown, turn, data)
+    parsed = _add_time_ops(text, user_text, shown, out)
+    _add_clause_ops(text, out, shown, turn, data)
+    # 読めなかったときのやり直し（対象の無い頼み・プランに無い場所を外す・時刻の提案・一日の形）
+    _add_wishes(
+        re.split(CLAUSES, text), out, turn, data, shown
+    )  # 「温泉を外して鮭に関するものを入れて」の入れる側：候補から1つに決まるなら入れる（決まらないときは unmatched_wishes が言う）
+    if not out:
+        out.extend(unaimed_request(text, shown, turn, data))
+    if not out and removal_requested(text, data):
+        # プランに無い場所を外す依頼は、会話の間は入れない扱いにする。
+        absent = [a for a in mentioned_activities(text, data) if a not in activities(shown)]
+        if absent:
+            out.append(PlanEditOp(op="remove", target=absent[0]))
+    _add_day_shape_ops(user_text, shown, data, parsed, out)
     return out
 
 

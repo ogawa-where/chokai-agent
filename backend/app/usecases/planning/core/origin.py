@@ -61,50 +61,27 @@ def strip_origin_frame(text):
     )
 
 
-def resolve_place(text, data, lang="ja"):
-    # 範囲外と分かっている地名は解決しない
-    text = strip_origin_lead(str(text))
-    if known_place(text):
-        return None
-    # 現在地・地図で選んだ地点（here:緯度,経度 / tap:緯度,経度）
-    if text.startswith(("here:", "tap:")):
-        try:
-            lat, lon = map(float, text.split(":", 1)[1].split(","))
-            if 37.5 <= lat <= 41.5 and 138.5 <= lon <= 142.5:
-                return Origin(
-                    kind="place" if text.startswith("tap:") else "here",
-                    label=("Point chosen on the map" if lang == "en" else "地図で選んだ地点")
-                    if text.startswith("tap:")
-                    else ("your current location" if lang == "en" else "現在地"),
-                    lat=lat,
-                    lon=lon,
-                )
-        # 緯度経度として読めなければ、解決できないものとして None を返す
-        except ValueError:
-            pass
-        return None
-    # 「〜から」「from 〜」「〜の自宅」などの飾りを外して名前を取り出す
-    text = re.sub(r"^(?:starting |leaving )?from\s+", "", text, flags=re.I)
-    text = re.sub(r"(?:から(?:出発|行く)?|より|発)[。.!！]*$", "", text).strip()
-    text = strip_origin_frame(text)
-    text = re.sub(r"(?:の自宅|の家|\s+home)$", "", text, flags=re.I)
-    # 候補の出発点の名前・別名と照合する
-    n = fold_kana_drop_michinoeki(text)
-    representative = {"鳥海山荘": "ORG-0015", "chokai sanso": "ORG-0015", "にかほ市": "ORG-0010", "nikaho": "ORG-0010"}
-    representative = {fold_kana_drop_michinoeki(k): v for k, v in representative.items()}
-    if n in representative:
-        o = next((o for o in data.origins if o.id == representative[n]), None)
-        if o:
-            label = (
-                f"{text} (near {origin_label(o, lang)})"
-                if lang == "en"
-                else f"{text}付近（{origin_label(o, lang)}）"
-                if "荘" in text
-                else f"{text}（{origin_label(o, lang)}）"
+def _coordinate_origin(text: str, lang: str):
+    """現在地・地図で選んだ地点（here:緯度,経度 / tap:緯度,経度）を Origin にする。範囲外・読めなければ None。"""
+    try:
+        lat, lon = map(float, text.split(":", 1)[1].split(","))
+        if 37.5 <= lat <= 41.5 and 138.5 <= lon <= 142.5:
+            return Origin(
+                kind="place" if text.startswith("tap:") else "here",
+                label=("Point chosen on the map" if lang == "en" else "地図で選んだ地点")
+                if text.startswith("tap:")
+                else ("your current location" if lang == "en" else "現在地"),
+                lat=lat,
+                lon=lon,
             )
-            return Origin(kind="station", ref=o.id, label=label, lat=o.lat, lon=o.lon)
-    if not n:
-        return None
+    # 緯度経度として読めなければ、解決できないものとして None を返す
+    except ValueError:
+        pass
+    return None
+
+
+def _station_origin(text: str, n: str, data, lang: str):
+    """出発点の候補の名前・別名と照合する。合うものが無ければ None。"""
     for o in data.origins:
         names = [
             o.label,
@@ -135,7 +112,11 @@ def resolve_place(text, data, lang="ja"):
                 lat=o.lat,
                 lon=o.lon,
             )
-    # 場所の名前、無ければ市町村・地域の名前と照合する
+    return None
+
+
+def _site_origin(text: str, n: str, data, lang: str):
+    """場所の名前、無ければ市町村・地域の名前と照合する。合うものが無ければ None。"""
     sites = sorted(data.sites.values(), key=lambda site: site.id)
     matches = [
         site
@@ -166,6 +147,46 @@ def resolve_place(text, data, lang="ja"):
             lat=site.lat,
             lon=site.lon,
         )
+    return None
+
+
+def resolve_place(text, data, lang="ja"):
+    # 範囲外と分かっている地名は解決しない
+    text = strip_origin_lead(str(text))
+    if known_place(text):
+        return None
+    # 現在地・地図で選んだ地点（here:緯度,経度 / tap:緯度,経度）
+    if text.startswith(("here:", "tap:")):
+        return _coordinate_origin(text, lang)
+    # 「〜から」「from 〜」「〜の自宅」などの飾りを外して名前を取り出す
+    text = re.sub(r"^(?:starting |leaving )?from\s+", "", text, flags=re.I)
+    text = re.sub(r"(?:から(?:出発|行く)?|より|発)[。.!！]*$", "", text).strip()
+    text = strip_origin_frame(text)
+    text = re.sub(r"(?:の自宅|の家|\s+home)$", "", text, flags=re.I)
+    # 候補の出発点の名前・別名と照合する
+    n = fold_kana_drop_michinoeki(text)
+    representative = {"鳥海山荘": "ORG-0015", "chokai sanso": "ORG-0015", "にかほ市": "ORG-0010", "nikaho": "ORG-0010"}
+    representative = {fold_kana_drop_michinoeki(k): v for k, v in representative.items()}
+    if n in representative:
+        o = next((o for o in data.origins if o.id == representative[n]), None)
+        if o:
+            label = (
+                f"{text} (near {origin_label(o, lang)})"
+                if lang == "en"
+                else f"{text}付近（{origin_label(o, lang)}）"
+                if "荘" in text
+                else f"{text}（{origin_label(o, lang)}）"
+            )
+            return Origin(kind="station", ref=o.id, label=label, lat=o.lat, lon=o.lon)
+    if not n:
+        return None
+    station = _station_origin(text, n, data, lang)
+    if station is not None:
+        return station
+    # 場所の名前、無ければ市町村・地域の名前と照合する
+    site_origin = _site_origin(text, n, data, lang)
+    if site_origin is not None:
+        return site_origin
     matches = search_places(text, 1, lang, data)
     if matches:
         place = matches[0]

@@ -162,8 +162,8 @@ def logistics_only(before, after):
     return before != after and comparable(before) == comparable(after)
 
 
-def logistics_note(before, after, keys, data, lang="ja"):
-    """条件の変更を先に言い、表示中の行程との差を続ける。"""
+def _condition_notes(after, keys, data, lang: str) -> tuple[list[str], bool]:
+    """変えた条件（出発地・到着地・時刻）の文を集める。帰着の文を言ったかも返す。"""
     en = lang == "en"
     notes = []
     # 終わり時刻（未指定なら日の入りか 17:00 の早い方）
@@ -201,10 +201,13 @@ def logistics_note(before, after, keys, data, lang="ja"):
             notes.append(f"Departure set to {departure}." if en else f"出発を{departure}にしました。")
         elif key == "end_time":
             notes.append(f"The day ends at {finish}." if en else f"終わりを{finish}にしました。")
-    # 外れた・入った体験と昼食の変化を言う
-    lunch = lambda p: next((s for s in p.slots if s.lunch), None)
-    b, a = lunch(before), lunch(after)
-    lunch_dropped = bool(b and not a)
+    return notes, return_said
+
+
+def _stop_diff_notes(before, after, data, lang: str, lunch_dropped: bool) -> list[str]:
+    """外れた・入った・動いた体験の文を集める。"""
+    en = lang == "en"
+    notes = []
     old = {s.activity_id: s for s in before.slots if s.activity_id}
     new = {s.activity_id: s for s in after.slots if s.activity_id}
     removed = [title(s, data, lang) for aid, s in old.items() if aid not in new]
@@ -254,6 +257,18 @@ def logistics_note(before, after, keys, data, lang="ja"):
             )
         elif not removed and not added and not lunch_dropped:
             notes.append("The itinerary and times stay the same." if en else "行程も時刻もそのままです。")
+    return notes
+
+
+def logistics_note(before, after, keys, data, lang="ja"):
+    """条件の変更を先に言い、表示中の行程との差を続ける。"""
+    en = lang == "en"
+    notes, return_said = _condition_notes(after, keys, data, lang)
+    # 外れた・入った体験と昼食の変化を言う
+    lunch = lambda p: next((s for s in p.slots if s.lunch), None)
+    b, a = lunch(before), lunch(after)
+    lunch_dropped = bool(b and not a)
+    notes.extend(_stop_diff_notes(before, after, data, lang, lunch_dropped))
     if lunch_dropped and b:
         notes.append(
             f"{b.title} (lunch) no longer fits the new time window, so I removed it."

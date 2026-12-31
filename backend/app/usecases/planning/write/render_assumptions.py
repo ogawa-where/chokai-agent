@@ -33,6 +33,44 @@ def capitalize_first(s: str) -> str:
     return s[:1].upper() + s[1:]
 
 
+def _interest_assumption(ctx_state, data, lang: str) -> Assumption:
+    """関心の前提（好む・避ける）の 1 行を組む。"""
+    liked = [
+        x
+        for x, i in sorted(ctx_state.interests.items(), key=lambda y: (-y[1].mean, y[0]))
+        if i.mean > 0 and not i.avoid
+    ]
+    avoid = [x for x, i in sorted(ctx_state.interests.items()) if i.avoid]
+    sep = t("sep.list", lang)
+    val = sep.join(capitalize_first(tag_label(data, x, lang)) for x in liked) if liked else t("val.no_interest", lang)
+    if avoid:
+        val += t("val.avoid", lang, tags=sep.join(tag_label(data, x, lang) for x in avoid))
+    inferred = not liked or any(ctx_state.interests[x].status != "confirmed" for x in liked)
+    return Assumption(
+        key="interest",
+        label=t("label.interest", lang),
+        value_label=val,
+        inferred=inferred,
+        options=[OptionItem(value=k, label=capitalize_first(tag_label(data, k, lang))) for k in data.tag_labels],
+    )
+
+
+def _effort_assumption(c, lang: str) -> Assumption:
+    """体力の前提の 1 行を組む。"""
+    e = c.effort.value
+
+    def effort_label(k: str) -> str:
+        return t("val.effort", lang, label=t(f"effort.{k}", lang), desc=t(f"effort_desc.{k}", lang))
+
+    return Assumption(
+        key="effort",
+        label=t("label.effort", lang),
+        value_label=effort_label(e),
+        inferred=c.effort.status != "confirmed",
+        options=[OptionItem(value=k, label=effort_label(k)) for k in EFFORT_LABELS],
+    )
+
+
 def assumptions(ctx_state, today, data, lang: str = "ja") -> list[Assumption]:
     """前提の各語。default・inferred の語には印（inferred=True）。"""
     c = ctx_state.conditions
@@ -102,40 +140,8 @@ def assumptions(ctx_state, today, data, lang: str = "ja") -> list[Assumption]:
                     options=[OptionItem(value="true", label=yes), OptionItem(value="false", label=no)],
                 )
             )
-    e = c.effort.value
-
-    def effort_label(k: str) -> str:
-        return t("val.effort", lang, label=t(f"effort.{k}", lang), desc=t(f"effort_desc.{k}", lang))
-
-    out.append(
-        Assumption(
-            key="effort",
-            label=t("label.effort", lang),
-            value_label=effort_label(e),
-            inferred=c.effort.status != "confirmed",
-            options=[OptionItem(value=k, label=effort_label(k)) for k in EFFORT_LABELS],
-        )
-    )
-    liked = [
-        x
-        for x, i in sorted(ctx_state.interests.items(), key=lambda y: (-y[1].mean, y[0]))
-        if i.mean > 0 and not i.avoid
-    ]
-    avoid = [x for x, i in sorted(ctx_state.interests.items()) if i.avoid]
-    sep = t("sep.list", lang)
-    val = sep.join(capitalize_first(tag_label(data, x, lang)) for x in liked) if liked else t("val.no_interest", lang)
-    if avoid:
-        val += t("val.avoid", lang, tags=sep.join(tag_label(data, x, lang) for x in avoid))
-    inferred = not liked or any(ctx_state.interests[x].status != "confirmed" for x in liked)
-    out.append(
-        Assumption(
-            key="interest",
-            label=t("label.interest", lang),
-            value_label=val,
-            inferred=inferred,
-            options=[OptionItem(value=k, label=capitalize_first(tag_label(data, k, lang))) for k in data.tag_labels],
-        )
-    )
+    out.append(_effort_assumption(c, lang))
+    out.append(_interest_assumption(ctx_state, data, lang))
     return out
 
 
