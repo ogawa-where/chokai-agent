@@ -70,48 +70,22 @@ export function UserMenu({
               {user.display_name}
             </span>
           </div>
-          <div
-            role="group"
-            aria-label={t("chat.language")}
-            className="mt-2 flex items-center gap-1"
-            data-testid="chat-lang-switch"
-          >
-            {(["ja", "en"] as const).map((l, i) => (
-              <span key={l} className="contents">
-                {i > 0 && (
-                  <span aria-hidden className="text-muted-foreground">
-                    |
-                  </span>
-                )}
-                <button
-                  type="button"
-                  aria-pressed={lang === l}
-                  disabled={langBusy}
-                  onClick={() => {
-                    if (lang === l) return;
-                    setLangBusy(true);
-                    setLangFailed(false);
-                    onChangeLang(l).then(
-                      () => setLangBusy(false),
-                      () => {
-                        setLangBusy(false);
-                        setLangFailed(true);
-                      },
-                    );
-                  }}
-                  className={
-                    "flex-1 rounded-[12px] border disabled:opacity-60 " +
-                    (lang === l
-                      ? "border-primary bg-[var(--surface-cream-strong)] text-[var(--primary-active)]"
-                      : "border-input-border bg-card text-foreground")
-                  }
-                  style={{ fontSize: "0.875rem", minHeight: "44px" }}
-                >
-                  {l.toUpperCase()}
-                </button>
-              </span>
-            ))}
-          </div>
+          <LanguageSwitch
+            lang={lang}
+            busy={langBusy}
+            onPick={(l) => {
+              if (lang === l) return;
+              setLangBusy(true);
+              setLangFailed(false);
+              onChangeLang(l).then(
+                () => setLangBusy(false),
+                () => {
+                  setLangBusy(false);
+                  setLangFailed(true);
+                },
+              );
+            }}
+          />
           {langFailed && (
             <p role="alert" className="mt-1 text-destructive" style={{ fontSize: "0.875rem" }}>
               {t("chat.lang_failed")}
@@ -132,6 +106,51 @@ export function UserMenu({
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+// ID メニューの中の JA | EN の切り替え。
+function LanguageSwitch({
+  lang,
+  busy,
+  onPick,
+}: {
+  lang: Lang;
+  busy: boolean;
+  onPick: (lang: Lang) => void;
+}): JSX.Element {
+  return (
+    <div
+      role="group"
+      aria-label={t("chat.language")}
+      className="mt-2 flex items-center gap-1"
+      data-testid="chat-lang-switch"
+    >
+      {(["ja", "en"] as const).map((l, i) => (
+        <span key={l} className="contents">
+          {i > 0 && (
+            <span aria-hidden className="text-muted-foreground">
+              |
+            </span>
+          )}
+          <button
+            type="button"
+            aria-pressed={lang === l}
+            disabled={busy}
+            onClick={() => onPick(l)}
+            className={
+              "flex-1 rounded-[12px] border disabled:opacity-60 " +
+              (lang === l
+                ? "border-primary bg-[var(--surface-cream-strong)] text-[var(--primary-active)]"
+                : "border-input-border bg-card text-foreground")
+            }
+            style={{ fontSize: "0.875rem", minHeight: "44px" }}
+          >
+            {l.toUpperCase()}
+          </button>
+        </span>
+      ))}
     </div>
   );
 }
