@@ -137,10 +137,12 @@ backend の `slow` はモデルのロードを伴うテスト、`db` は Postgre
 | `infra/` | LLM の同時実行、気象庁クライアント、設定の読み取り |
 | `architecture/` | 層の規則、プロンプトの予算、出力のスナップショット（`snapshot_cases.py`） |
 | `evalsets/` | `eval/` の評価セット・ランナーが壊れていないことの確認 |
-| `support/` | 複数のフォルダーから使う補助（`planning_fakes.py`・`chat_fakes.py` など） |
+| `support/` | 複数のフォルダーから使う補助（基準の日時 `clock.py`、計画エンジンの入力と作り物の天気 `planning_fakes.py`、チャット LLM の代役 `chat_fakes.py`、会話 API の fixture `conversation_api.py` など。中身で名づけている） |
 | `fixtures/`・`snapshots/` | テストが読むデータ（JSON） |
 
-共通の fixture は `backend/tests/conftest.py` にあります。補助は `from tests.support.planning_fakes import …` のように、`tests.` から始まる絶対 import で読み込みます。
+共通の fixture は `backend/tests/conftest.py` にあります。補助は `from tests.support.planning_fakes import …` のように、`tests.` から始まる絶対 import で読み込みます。テストが別のテストを import することはなく、1 つのフォルダーだけが使う補助は、そのフォルダーの中の `test_` で始まらないモジュール（例: `planning/intake_talk.py`・`chat/offer_turns.py`）に置きます。同じ値の基準日時（`NOW`・`DAY` など）は `tests/support/clock.py` から読み込みます。
+
+`planning/edit/test_plan_edit_*.py` のうち、`unreadable_ops`・`facility_requests`・`time_changes`・`options_and_lunch`・`run_edit_buttons` は、編集の分岐ごとに「いまの出力を期待値にした」特性化テストです（意図した仕様の確認ではなく、出力が変わったことの検知が目的）。入力の組み立ては `planning/edit_branch_harness.py` にあります。
 
 ナレッジ（`chokai_knowledge/`）を変えたとき：
 
