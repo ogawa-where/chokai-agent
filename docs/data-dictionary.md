@@ -171,6 +171,7 @@ created_at・started_at・last_at・updated_at・saved_at の既定値は now()�
 | trace | 処理の配列です。計画操作は key、検索は id、tool、label、queries、pattern、presearch を持ちます |
 | tools | ツール要約の配列です。tool、hit_count、任意の queries、計画操作では planKey を持ちます |
 | replace_reasons | 回答を差し替えた理由の文字列配列です |
+| llm_calls | LLM の呼び出しごとの配列です。purpose、tools（ツール名の配列）、prompt_tokens、completion_tokens、cached_tokens（null可）、ttft_ms（null可）、total_ms、host を持ちます。本文は入れず、会話の取得では返しません（[llm.md](llm.md) §4.4） |
 | change_note | 計画変更を説明する文字列です |
 | llm_profile / llm_model | 使用したモデルの設定名とモデル名の文字列です |
 | thought / elapsed_ms | 考えの短い説明と応答に要したミリ秒（null可）です |

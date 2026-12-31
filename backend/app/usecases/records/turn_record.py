@@ -46,7 +46,7 @@ class TurnRecord:
                 summary["queries"] = self.queries[data["id"]]
             self.tools.append(summary)
 
-    def meta(self, done: dict) -> dict:
+    def meta(self, done: dict, llm_calls: list[dict] | None = None) -> dict:
         return {
             **done,
             "highlights": done.get("highlights", []),
@@ -56,5 +56,6 @@ class TurnRecord:
             "replace_reasons": self.replace_reasons,
             "tools": self.tools,
             "trace": self.trace,
+            **({"llm_calls": llm_calls} if llm_calls else {}),
             **({"change_note": self.payload.change_note} if self.payload and self.payload.change_note else {}),
         }

@@ -48,7 +48,15 @@ def _detail(
             id=conv.id, title=conv.title, started_at=conv.started_at, last_at=conv.last_at
         ),
         messages=[
-            MessageItem(id=m.id, role=m.role, content=m.content, created_at=m.created_at, meta=m.meta) for m in messages
+            MessageItem(
+                id=m.id,
+                role=m.role,
+                content=m.content,
+                created_at=m.created_at,
+                # 呼び出しごとの使用量（台の名前を含む）は画面へ返さない
+                meta={k: v for k, v in m.meta.items() if k != "llm_calls"},
+            )
+            for m in messages
         ],
         # 送り出す payload にはどれも snapshot_id を載せる（保存した payload は null）。
         # 復元した会話のプランもそのまま「このプランを登録」に使える。

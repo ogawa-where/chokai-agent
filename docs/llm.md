@@ -82,6 +82,30 @@ Qwen3.8 は thinking が既定で ON です。backend はリクエストごと�
 - 流し終えた本文は機械的に照合し、違反があれば LLM で 1 回だけ書き直して SSE の `answer_replace` で差し替えます（`ANSWER_CHECK_ENABLED`、書き直しは温度 0・出力 700 トークン・30 秒まで）。「確認できませんでした」と述べた本文は、話題の語でコードが 1 回だけ裏取りします（`ABSENCE_RECHECK_ENABLED`）。
 - 回答のほかに、短い意図判定（温度 0・出力 64 トークン・3 秒、JSON スキーマ指定。失敗したときは規則による判定のまま）と、聞き取りの質問文の生成（6 秒まで）にも同じ LLM を使います。
 
+### 4.4 呼び出しごとの使用量の記録
+
+LLM を 1 回呼ぶごとに、数字だけを記録します（発話・回答の本文は入れません）。`LLM_USAGE_LOG_ENABLED`（既定 true）で切れます。
+
+| 項目 | 意味 |
+|---|---|
+| `purpose` | 用途。`agent`（回答・雑談・書き直しの再生成など。ツールの有無は `tools` で見分ける）・`intent`・`rewrite`・`writer`・`title` |
+| `tools` | その呼び出しに束ねたツール名の並び（束ねていなければ空） |
+| `prompt_tokens`・`completion_tokens` | サーバーが返した入力・出力のトークン数 |
+| `cached_tokens` | プレフィックスキャッシュに命中した入力のトークン数。サーバーが返さないときは null |
+| `ttft_ms`・`total_ms` | 最初のチャンクまでと全体の時間（ミリ秒）。流さない呼び出しの `ttft_ms` は null |
+| `host` | 使った台のホスト名 |
+
+- 1 回ごとにログへ 1 行（`LLM call conversation_id=… purpose=… tools=…`）出し、ターンの終わりに assistant の `messages.meta.llm_calls` へ配列で残します。DB のスキーマは変わりません。
+- `meta.llm_calls` は会話の取得（`GET /conversations/{id}`）では返しません（台の名前を画面へ出さないため）。実験データの書き出しは項目を選んで出すので含まれません。
+- 流す呼び出しには `stream_options.include_usage` を付けます。`cached_tokens` は vLLM の起動引数に `--enable-prompt-tokens-details` が無いと返りません（v0.26.0 のソースで確認）。
+- 同じ会話を決めた順に流して表にするには `eval/usage_replay.py`（同時 1 本。DB は使わず、LLM だけ実サーバーへ送る）を使います。
+
+```bash
+VLLM_BASE_URL=http://HOST:8000/v1 EMBED_DEVICE=cpu backend/.venv/bin/python eval/usage_replay.py --run-name base
+```
+
+`eval/results/usage-<名前>.json`・`.md` に、呼び出しごとの表（用途・ツールの集合・入力・命中・TTFT・所要）と、命中率・TTFT の中央値、会話ごとの台が出ます。vLLM の `/metrics` に届くときは、呼び出しの前後の `vllm:prefix_cache_queries`・`vllm:prefix_cache_hits` の差分（同時 1 本ならその呼び出しの分）も添えます。`--ids` で会話を選べます（既定は 5 本）。キャッシュの刻みと `cached_tokens` の出方を確かめる短い試験は `eval/cache_probe.py HOST:8000/v1` です。
+
 ## 5. 運用の注意
 
 - 入力が長いと 400 になります（§4.2）。モデルやプロンプトを替えたときは `make eval`（例: `make eval RUN=v9`。vLLM はコンテナのものを使います）で 46 問を回し、空の応答やエラーが出ないことを確かめます。数字の読み方は [evaluation.md](evaluation.md) です。

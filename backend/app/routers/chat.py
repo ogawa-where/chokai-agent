@@ -34,6 +34,7 @@ from app.usecases.answers.thought import chat_turn_thought
 from app.usecases.backends import llm_profile
 from app.usecases.backends.chat_limit import ChatCapacity, ChatLease, chat_capacity, get_chat_limiter, user_state_lock
 from app.usecases.backends.llm_pool import endpoint_turn
+from app.usecases.backends.llm_usage import turn_llm_calls
 from app.usecases.chat_turn import ERROR_GENERIC, stream_chat_turn
 from app.usecases.i18n import t
 from app.usecases.planning.core.progress import with_progress
@@ -208,7 +209,9 @@ async def _sse_stream(
                         if cards:
                             data["cards"] = cards
                         event = {**event, "data": data}
-                        await turn_prep.record_answer(repos, prep, "".join(record.parts), record.meta(data))
+                        await turn_prep.record_answer(
+                            repos, prep, "".join(record.parts), record.meta(data, turn_llm_calls())
+                        )
                         record.answer_saved = True
                 except Exception:  # 保存の失敗は既存の error イベントで返す
                     logger.exception("会話の保存に失敗したためターンを打ち切った")
@@ -224,7 +227,12 @@ async def _sse_stream(
                     repos,
                     prep,
                     text,
-                    {**record.meta({}), "plan": True, "snapshot_id": record.snapshot_id, "cancelled": True},
+                    {
+                        **record.meta({}, turn_llm_calls()),
+                        "plan": True,
+                        "snapshot_id": record.snapshot_id,
+                        "cancelled": True,
+                    },
                 )
         raise
 

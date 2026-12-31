@@ -197,3 +197,37 @@ async def test_cancellation_is_not_swallowed_by_the_outer_error_guard(repos, scr
         await task
     assert not any("event: error" in c for c in seen)
     assert lease.released
+
+
+@pytest.mark.asyncio
+async def test_llm_calls_are_saved_in_meta_but_not_returned_to_the_screen(repos, scripted):
+    """ターンで集めた呼び出しごとの使用量は assistant の meta に残り、会話の取得では画面へ返さない。"""
+    from app.usecases.backends import llm_pool
+
+    user = await _user(repos)
+    prep = await turn_prep.prepare_turn(repos, user, None, "質問", T0)
+    call = {
+        "purpose": "agent",
+        "tools": ["search_knowledge"],
+        "prompt_tokens": 5,
+        "completion_tokens": 2,
+        "host": "mafu",
+    }
+    _, script = scripted
+    script.append([{"event": "token", "data": {"text": "答え"}}, DONE])
+    real = chat_router.stream_chat_turn
+
+    async def with_call(*args, **kwargs):
+        llm_pool.current.get().llm_calls.append(call)
+        async for event in real(*args, **kwargs):
+            yield event
+
+    with patch.object(chat_router, "stream_chat_turn", with_call):
+        async for _ in chat_router._sse_stream(repos, prep, get_settings()):
+            pass
+    rows = await repos.list_messages(prep.conversation.id)
+    assert rows[-1].meta["llm_calls"] == [call]
+    from app.routers import conversations as conversations_router
+
+    detail = conversations_router._detail(await repos.get_conversation(prep.conversation.id), rows)
+    assert all("llm_calls" not in m.meta for m in detail.messages)

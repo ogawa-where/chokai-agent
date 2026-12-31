@@ -135,6 +135,8 @@ class Settings(BaseSettings):
     llm_reasoning_effort: str | None = None  # thinking ON 時のみ: xhigh / medium / low
     llm_max_tokens: int = 1536
     llm_timeout_s: float = 120.0
+    # 呼び出しごとのトークン数・キャッシュ命中・最初の応答までの時間を記録する（本文は残さない）
+    llm_usage_log_enabled: bool = True
     # 応答トークンの猶予窓（ツール引数生成中のトークンは流さない）。
     # モデル1回の生成の先頭がこの字数に達するまでは送出を保留し、
     # その間に tool_call が現れた場合は本文を1文字も流さずに破棄する。

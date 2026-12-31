@@ -6,7 +6,7 @@ import asyncio
 import logging
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import wraps
 from urllib.parse import urlsplit
 
@@ -95,6 +95,7 @@ class TurnEndpoint:
     calls: int = 0
     profile: tuple | None = None
     urls: tuple[str, ...] = ()
+    llm_calls: list[dict] = field(default_factory=list)
 
     def log(self):
         logger.info("LLM conversation_id=%s host=%s", self.conversation_id, urlsplit(self.url).hostname)
@@ -202,12 +203,17 @@ def build_chat_model(settings, **kwargs):
     return PooledChatOpenAI(**kwargs)
 
 
-def build_endpoint_model(settings, **kwargs):
+def build_endpoint_model(settings, *, purpose=None, **kwargs):
     """今のターンの接続先（base_url・api_key・model）を足して build_chat_model を呼ぶ。
+
+    purpose は使用量の記録に付ける用途の名前。
 
     max_retries のように呼び出しごとに違う引数は kwargs で渡す（渡さなければライブラリの既定）。
     """
+    from app.usecases.backends.llm_usage import usage_kwargs
+
     _, url, model = endpoint_profile(settings)
+    kwargs = {**usage_kwargs(settings, purpose), **kwargs}
     return build_chat_model(settings, base_url=url, api_key=settings.vllm_api_key, model=model, **kwargs)
 
 
@@ -278,6 +284,7 @@ def build_writer_llm(settings: Settings):
     """問いを選び言う短い呼び出し。思考とストリーミングは使わない。"""
     return build_endpoint_model(
         settings,
+        purpose="writer",
         temperature=settings.question_writer_temperature,
         max_tokens=200,
         timeout=settings.question_writer_timeout_s,
