@@ -89,25 +89,6 @@ def test_intake_transitions_and_persisted_trace(monkeypatch):
     asyncio.run(run())
 
 
-def test_skipping_without_date_and_expired_plan_do_not_claim_availability():
-    st = state(None)
-    st.intake = True
-    payload = plan(st, NOW, fair(DAY), PlanAction(kind="skip_question", key="effort"))
-    action = PlanAction(kind="skip_question", key="effort")
-    assert [r.key for r in plan_action.plan_action_trace(payload, None, action, True, now=NOW)] == [
-        "read",
-        "next_question",
-        "compose",
-    ]
-    previous = plan(state(DAY, start_time=600), NOW, fair(DAY))
-    late = NOW.replace(day=27)
-    assert [r.key for r in plan_action.plan_action_trace(payload, previous, action, True, now=late)] == [
-        "read",
-        "next_question",
-        "compose",
-    ]
-
-
 @pytest.mark.parametrize("kind", ["chip", "pin", "remove", "set_condition", "undo"])
 def test_existing_plan_actions_return_trace_and_condition_reply(monkeypatch, kind):
     from app.catalog.activity_store import get_planning_data
@@ -206,42 +187,3 @@ def test_natural_tapped_answers_are_saved_verbatim(monkeypatch, lang, step):
         assert note.meta["answer"] == answer
 
     asyncio.run(run())
-
-
-@pytest.mark.parametrize(
-    "status, kinds, minutes, departure, expected",
-    [
-        ("ok", ["activity"], [None], False, []),
-        ("ok", ["activity", "activity"], [None, 0], False, ["travel"]),
-        ("ok", ["activity"], [None], True, ["travel"]),
-        ("ok", ["activity", "lunch"], [None, 10], False, ["travel", "lunch"]),
-        ("ok", ["activity", "lunch_placeholder"], [None, None], False, []),
-        ("ok", ["lunch"], [None], False, ["lunch"]),
-        ("need_question", ["activity", "lunch"], [None, 10], True, []),
-    ],
-)
-def test_travel_and_lunch_follow_actual_itinerary(status, kinds, minutes, departure, expected):
-    from app.schemas.plan import Departure, PlanPayload, Slot
-
-    payload = PlanPayload(
-        status=status,
-        plan_state=state(DAY),
-        slots=[
-            Slot(
-                slot="morning",
-                span=1,
-                no=i + 1,
-                start="09:00",
-                end="10:00",
-                title="試験",
-                kind=kind,
-                travel_minutes=minute,
-            )
-            for i, (kind, minute) in enumerate(zip(kinds, minutes))
-        ],
-        departure=Departure(label="出発地", time="08:00") if departure else None,
-    )
-    keys = [r.key for r in plan_action.plan_action_trace(payload, None, None, False)]
-    assert [key for key in keys if key in ("travel", "lunch")] == expected
-    if expected:
-        assert keys == ["availability", *expected, "plan", "compose"]

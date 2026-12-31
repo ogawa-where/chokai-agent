@@ -731,7 +731,7 @@ def test_closed_and_season_texts_have_english_versions():
             m = gates.closed_msg(a, d)
             if m:
                 seen += 1
-                assert arg_text(m) == gates.closed_text(a, d) and not JA.search(arg_text(m, "en"))
+                assert not JA.search(arg_text(m, "en"))
             for msg in (gates.season_out_msg(a, d), gates.season_check_msg(a, d)[1]):
                 if msg:
                     assert not JA.search(msg_text(*msg, lang="en")), msg

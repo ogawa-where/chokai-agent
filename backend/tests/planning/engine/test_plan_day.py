@@ -229,7 +229,6 @@ def test_tool_schema_is_compact():
 def test_day_over_is_summarized_like_need_date(data):
     from datetime import datetime
 
-    from app.usecases.answer_check import fallback_text
     from app.usecases.planning.core.dates import JST
 
     late = datetime(2026, 10, 11, 18, 30, tzinfo=JST)
@@ -238,7 +237,6 @@ def test_day_over_is_summarized_like_need_date(data):
     body = json.loads(summarize_payload(p))
     assert body["status"] == "day_over" and "slots" not in body
     assert "別の日" in body["instruction"]
-    assert "過ぎています" in fallback_text(p)
     assert "行程の時間は過ぎた" in plan_block_text(p, p.plan_state, data)
 
 
@@ -486,14 +484,15 @@ def test_run_plan_day_passes_now_minutes():
 def test_day_over_wording_is_date_aware(data):
     from datetime import datetime
 
-    from app.usecases.answer_check import fallback_text
+    from app.usecases.i18n import t
     from app.usecases.planning.core.dates import JST
-    from app.usecases.planning.write.answer_text import DAY_OVER_TEXT, plan_answer_text
+    from app.usecases.planning.write.answer_text import plan_answer_text
 
     late = datetime(2026, 10, 11, 18, 30, tzinfo=JST)
     p = plan(state(late.date()), late, fair(late.date()), data=data)
     assert p.status == "day_over"
-    assert plan_answer_text(p, "", data) == DAY_OVER_TEXT and DAY_OVER_TEXT.startswith("今日")
+    day_over_text = t("answer.day_over_today")
+    assert plan_answer_text(p, "", data) == day_over_text and day_over_text.startswith("今日")
 
     st = state(DAY)
     st.conditions.start_time.value, st.conditions.start_time.status = 16 * 60 + 40, "confirmed"
@@ -501,7 +500,6 @@ def test_day_over_wording_is_date_aware(data):
     assert p.status == "day_over"
     for text in (
         plan_answer_text(p, "", data),
-        fallback_text(p),
         plan_block_text(p, p.plan_state, data),
         json.loads(summarize_payload(p))["instruction"],
     ):
