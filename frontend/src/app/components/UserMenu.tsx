@@ -92,17 +92,12 @@ export function UserMenu({
             </p>
           )}
           {onLogout && (
-            <button
-              type="button"
+            <LogoutButton
               onClick={() => {
                 setOpen(false);
                 onLogout();
               }}
-              className="mt-2 min-h-[44px] w-full rounded-lg border border-input-border text-foreground"
-              style={{ fontSize: "0.875rem" }}
-            >
-              {t("chat.logout")}
-            </button>
+            />
           )}
         </div>
       )}
@@ -152,5 +147,19 @@ function LanguageSwitch({
         </span>
       ))}
     </div>
+  );
+}
+
+// メニューの中の「ログアウト」。
+function LogoutButton({ onClick }: { onClick: () => void }): JSX.Element {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="mt-2 min-h-[44px] w-full rounded-lg border border-input-border text-foreground"
+      style={{ fontSize: "0.875rem" }}
+    >
+      {t("chat.logout")}
+    </button>
   );
 }
