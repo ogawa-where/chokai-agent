@@ -477,7 +477,7 @@ def test_lunch_wish_prefers_a_plan_with_a_lunch_spot_over_a_packed_lunch():
     """行程の途中のお昼の日に「お昼は九十九島の近くで」と言われたら、お昼の場所が入る組に組み直す（「見つかりませんでした」と答えない）"""
     import sys
 
-    sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[6] / "eval" / "stage2"))
+    sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[4] / "eval" / "stage2"))
     import value_coverage as vc
 
     from app.schemas.plan import PlanAction as A
