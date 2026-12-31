@@ -136,6 +136,10 @@ class Settings(BaseSettings):
 
     # LLM（usecases 層のみが使う。crud 層は LLM を知らない）
     vllm_extra_base_urls: str = ""
+    # 同じ会話のターンを同じ台へ寄せる（プレフィックスキャッシュを効かせる）
+    vllm_affinity_enabled: bool = True
+    # 寄せ先の進行中ターン数が最も空いている台よりこの数以上多いと、空いている台へ逃がす
+    vllm_affinity_max_lead: int = 2
     vllm_base_url: str = "http://localhost:8000/v1"
     # 既定は Qwen3.8-27B（dense 27B・AWQ INT4・21GB）。旧既定の cpatonn/Qwen3-30B-A3B-Instruct-2507-AWQ-4bit は VLLM_MODEL で戻せる
     vllm_model: str = "cyankiwi/Qwen3.8-27B-AWQ-INT4"
