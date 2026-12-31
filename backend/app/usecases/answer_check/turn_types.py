@@ -25,6 +25,7 @@ class TurnSources:
     region: RegionScope | None = None  # 問いの対象の場所の県（分からなければ None）
     # 山麓のプログラムが中止になる噴火警戒レベル（gate_rules の GATE-VOL。無ければ照合しない）
     foothill_stop_level: int | None = None
+    plan_text: str = ""  # 表示中のプランの値（数字・単位の照合先）
 
     @property
     def tools(self) -> str:
@@ -33,7 +34,7 @@ class TurnSources:
 
 @dataclass
 class TurnViolation:
-    kind: str  # assertion | out_of_scope | phone | count | name | period | relation | region | volcano | citation
+    kind: str  # assertion | out_of_scope | phone | count | name | period | relation | region | volcano | citation | number
     span: str
     sentence: int  # split_sentences の添字
 

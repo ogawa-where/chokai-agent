@@ -28,6 +28,7 @@ ANSWER_CHECK_GROUPS = (
     "region",
     "volcano",
     "citation",
+    "number",
     "duplicate",
     "contact",
     "internal_id",
@@ -167,6 +168,8 @@ class Settings(BaseSettings):
     answer_check_enabled: bool = True
     # 照合・直しで外す群（カンマ区切り。ANSWER_CHECK_GROUPS の名前。評価で部品を外して比べる用。空なら全部有効）
     answer_check_skip: str = ""
+    # 答えの中の数字と単位（料金・時間・距離など）の照合（number 群）を有効にする。既定は無効
+    answer_check_number: bool = False
     # 照合に落ちた本文の LLM による書き直し（1回だけ・温度0）。出力枠は回答（2〜5文・出典つき）が入る程度
     answer_rewrite_max_tokens: int = 700
     answer_rewrite_timeout_s: float = 30.0

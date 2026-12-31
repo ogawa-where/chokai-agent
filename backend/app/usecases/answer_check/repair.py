@@ -80,7 +80,7 @@ class _Repair:
             out.append(s)
             self.prev_gone = False
             return
-        if kinds & {"count", "name", "period"} or ("out_of_scope" in kinds and not OOS_DECL.search(nfkc(s))):
+        if kinds & {"count", "name", "period", "number"} or ("out_of_scope" in kinds and not OOS_DECL.search(nfkc(s))):
             if "out_of_scope" in kinds and CONTACT_POINTER.search(s):
                 self.lost_pointer = True
             self._keep_paragraph_break(s)
@@ -196,7 +196,7 @@ def repair_deterministic(
       ツール結果にある「通年営業」→「「通年営業」と記載されています」（hedge_sentence）
     - out_of_scope: 宣言の文は定型の宣言に、それ以外の説明の文は落とす。宣言が無ければ先頭に足す
     - phone: 括弧の中の電話番号は括弧ごと消す。それ以外はその文を落とす
-    - count・name・period: その文を落とす（根拠の無い記述）
+    - count・name・period・number: その文を落とす（根拠の無い記述）
     """
     work = _Repair(text, check, sources, name_groups)
     for i, s in enumerate(work.sents):
@@ -236,7 +236,7 @@ def _append_hedge(sentence: str) -> str:
 
 # 根拠の無い記述（落としてよい違反）。言い切り（assertion）は根拠のある文の言い方の問題なので落とさない
 # 位置の関係（relation）は語句だけ外す軽い違反なので、文は落とさない
-UNGROUNDED_KINDS = frozenset({"phone", "count", "name", "out_of_scope", "period", "region"})
+UNGROUNDED_KINDS = frozenset({"phone", "count", "name", "out_of_scope", "period", "region", "number"})
 
 
 def drop_ungrounded_sentences(text: str, check: TurnCheck) -> str:
@@ -274,6 +274,7 @@ def describe_violations(check: TurnCheck, text: str) -> list[str]:
         "name": "ツール結果に無い施設名。その記述を削る",
         "period": "ツール結果に無い時期（◯月末・上旬など）。削るか、ツール結果の言い方に直す",
         "relation": "ツール結果に無い位置の関係（「◯◯付近」「◯◯の隣」など）。その語句だけ削る",
+        "number": "ツール結果・発話に無い数字と単位（料金・時間・距離・気温など）。削るか、ツール結果の数字に直す",
         "citation": "このターンの検索結果に無い編・見出しの出典。その出典だけ削る",
         "region": "問いの場所と別の県の連絡先・組織。削る（緊急時は110番・119番とだけ書く）",
         "volcano": "山麓のプログラムが中止になる噴火警戒レベルの誤り。ツール結果のレベルに直す",

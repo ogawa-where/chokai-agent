@@ -321,7 +321,7 @@ async def _repair_turn_answer(
         logger.info("answer_check(turn): 接地していない出典を直した kinds=%s", cite_kinds)
         if not cited.strip():
             cited = deduped  # 出典しか無い本文は、照合の残りに任せる（空にしない）
-    check = check_turn_answer(cited, sources, name_groups=groups, skip=skip)
+    check = check_turn_answer(cited, sources, name_groups=groups, skip=skip, number=settings.answer_check_number)
     if tr is not None:
         tr["check"] = {
             "text": cited,
@@ -346,7 +346,11 @@ async def _repair_turn_answer(
     method = "deterministic"
     if unresolved or not fixed.strip():
         rewritten = await _llm_rewrite(text, check, rewrite_llm, settings)
-        recheck = check_turn_answer(rewritten, sources, name_groups=groups, skip=skip) if rewritten else None
+        recheck = (
+            check_turn_answer(rewritten, sources, name_groups=groups, skip=skip, number=settings.answer_check_number)
+            if rewritten
+            else None
+        )
         if (
             rewritten
             and recheck is not None
@@ -359,7 +363,10 @@ async def _repair_turn_answer(
                 logger.info("answer_check(turn): 書き直しを採らなかった（照合の違反か、根拠のある数字・名前の欠落）")
             method = "drop"
             base = fixed if fixed.strip() else text
-            fixed = drop_ungrounded_sentences(base, check_turn_answer(base, sources, name_groups=groups, skip=skip))
+            fixed = drop_ungrounded_sentences(
+                base,
+                check_turn_answer(base, sources, name_groups=groups, skip=skip, number=settings.answer_check_number),
+            )
     if not has_answer_body(fixed):
         fixed = text if set(check.kinds) <= {"name", "citation"} and has_answer_body(text) else empty_text
     elif fixed != text and _FRAGMENT_OPENING.match(fixed) and not _FRAGMENT_OPENING.match(text):

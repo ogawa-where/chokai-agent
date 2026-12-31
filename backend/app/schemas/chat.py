@@ -28,6 +28,7 @@ AnswerReplaceReason = Literal[
     "period",
     "relation",
     "citation",
+    "number",
     "duplicate",
     "plan_updated",
     "region",
