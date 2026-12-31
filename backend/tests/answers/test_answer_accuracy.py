@@ -21,8 +21,8 @@ from app.usecases.answer_check import (
     repair_deterministic,
     scoped_phones,
 )
+from app.usecases.chat_turn.recheck_lookup import recheck_lines, recheck_topic_terms
 from app.usecases.chat_turn.sources import foothill_stop_level, region_scope, subject_sites
-from app.usecases.tools import recheck_lines, recheck_topic_terms
 from tests.support.answer_accuracy_support import S005_ANSWER, S005_Q, SEARCH_STEP
 from tests.support.chat_fakes import ScriptedChatModel, collect, kinds, only
 from tests.support.tools_support import FakeStore, hit

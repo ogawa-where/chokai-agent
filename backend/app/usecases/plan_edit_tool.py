@@ -1,4 +1,8 @@
-"""表示中のプランの操作を計画エンジンへ渡す。"""
+"""表示中のプランの操作を計画エンジンへ渡す。
+
+ターン状態の部品は tools.py のものを使うため、互いに関数の中で import する（tools.py の plan_day もここの `engine`・`record_edit` を使う）。
+`engine` はテストが偽のエンジンへ差し替える口。
+"""
 
 from __future__ import annotations
 

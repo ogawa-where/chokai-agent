@@ -28,13 +28,14 @@ from app.usecases.answer_check import (
     out_of_scope_terms,
     repair_deterministic,
 )
+from app.usecases.answers.knowledge_terms import focus_terms, promote_covering_hit
 from app.usecases.chat_turn.answer_repair import repair_turn_answer
 from app.usecases.chat_turn.sse_events import NO_GROUNDED_ANSWER
 from app.usecases.planning.core.turn_args import PlanTurn
 from app.usecases.planning.read.request_kind import asks_fact_beyond_plan
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.write.answer_text import plan_answer_text
-from app.usecases.tools import ToolContext, focus_terms, promote_covering_hit, use_tool_context
+from app.usecases.tools import ToolContext, use_tool_context
 from tests.support.chat_fakes import ScriptedChatModel, collect, kinds, only
 from tests.support.planning_fakes import NOW, fair, state
 from tests.support.tools_support import FakeStore, hit, run_search

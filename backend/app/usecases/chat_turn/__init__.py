@@ -13,7 +13,7 @@ usecases/backends/llm_pool.py にある（どちらも intent_router・question_
 - LangGraph のエージェントループ: agent_graph・model_choice・tool_node・graph_state・prompt_blocks・llm_factory
 - グラフのイベントを SSE（token・tool_start・tool_end・plan）にする: agent_run（`AgentRun`）・answer_stream・
   tool_trace・sse_events（SSE の組み立て・定型文・エラーの分類）
-- 流し終えた本文の整形: finalize（段の順序表 `FINAL_STAGES`）・answer_repair・recheck・caveat_notes・sources・unread_note（読み残しの一言）
+- 流し終えた本文の整形: finalize（段の順序表 `FINAL_STAGES`）・answer_repair・recheck・recheck_lookup（裏取りの語・行・意味検索）・caveat_notes・sources・unread_note（読み残しの一言）
 - 補助: plan_narration（プランの説明文）
 
 グラフ:
