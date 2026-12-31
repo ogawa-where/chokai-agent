@@ -292,6 +292,8 @@ async def check_answer(run: AgentRun, body: FinalBody) -> Staged:
         streamed = "".join(answer)
         turn_sources = sources.turn_sources(run.tool_texts, turn.user_text, ctx.messages, settings)
         turn_sources.name_text = "\n".join(run.search_outputs)
+        if turn.plan_payload is not None:
+            turn_sources.plan_text = turn.plan_payload.model_dump_json()
         if run.inputs.sun_text:
             turn_sources.tool_texts = [*turn_sources.tool_texts, run.inputs.sun_text]
         no_grounded = NO_GROUNDED_ANSWER_EN if lang == EN else NO_GROUNDED_ANSWER

@@ -206,7 +206,7 @@ make index          # 検索インデックスを GPU で作り直す（vLLM を
 | `--repeat N` | 同じ質問をN回流す。質問ごとの合格率と、全体の安定度（N回とも同じ判定だった質問の割合）を `summary.json` に出す |
 | `--set KEY=VALUE` | backend の設定を上書きする（例 `--set answer_check_skip=phone,citation`）。使った設定は結果の `summary.json` と `metrics.json` に残る |
 
-`answer_check_skip` は通常の答えの照合・直しで外す群（カンマ区切り）です。違反の種類は `assertion`・`out_of_scope`・`phone`・`count`・`name`・`period`・`relation`・`region`・`volcano`・`citation`、決まった直し方の段は `duplicate`・`contact`・`internal_id`・`place_name` です。既定は空（全部有効）。外した群の違反と、外した直し方が何件あったかは、`summary.json` の `answer_check` に数が出ます。計画エンジンの安全の検査は外せません。
+`answer_check_skip` は通常の答えの照合・直しで外す群（カンマ区切り）です。違反の種類は `assertion`・`out_of_scope`・`phone`・`count`・`name`・`period`・`relation`・`region`・`volcano`・`citation`・`number`、決まった直し方の段は `duplicate`・`contact`・`internal_id`・`place_name` です。既定は空（全部有効）。外した群の違反と、外した直し方が何件あったかは、`summary.json` の `answer_check` に数が出ます。計画エンジンの安全の検査は外せません。`number`（数字と単位の照合）だけは既定が無効で、`--set answer_check_number=true` で有効にします。
 
 ```
 python eval/compare_runs.py eval/e2e_results/<基準> eval/e2e_results/<新>   # 良くなった・悪くなった質問

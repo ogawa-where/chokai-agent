@@ -6,6 +6,7 @@ from app.usecases.answer_check.assertions import assertion_in, english_assertion
 from app.usecases.answer_check.citations import citation_violations, retrieved_sources
 from app.usecases.answer_check.common import split_sentences
 from app.usecases.answer_check.facts import grounding_violations, period_violations, relation_violations
+from app.usecases.answer_check.numbers import number_violations
 from app.usecases.answer_check.scope import (
     DEMONSTRATIVE,
     oos_speculation,
@@ -20,12 +21,18 @@ from app.usecases.answer_check.turn_types import TurnCheck, TurnSources, TurnVio
 from app.usecases.text import nfkc
 
 
-def check_turn_answer(text: str, sources: TurnSources, *, name_groups, skip: frozenset[str] = frozenset()) -> TurnCheck:
-    """通常のターンの本文を文ごとに照合する。skip の種類の違反は violations から外して skipped に移す。"""
+def check_turn_answer(
+    text: str, sources: TurnSources, *, name_groups, skip: frozenset[str] = frozenset(), number: bool = False
+) -> TurnCheck:
+    """通常のターンの本文を文ごとに照合する。skip の種類の違反は violations から外して skipped に移す。
+
+    number が真のときだけ、数字と単位の照合（number 群）を足す。
+    """
     res = TurnCheck()
     sents = split_sentences(text)
     tools = sources.tools
     fact_src = tools + "\n" + sources.user_text
+    number_src = fact_src + "\n" + sources.history_text + "\n" + sources.plan_text if number else ""
     name_src = fact_src + "\n" + sources.history_text + "\n" + sources.name_text
     oos = out_of_scope_terms(sources.user_text, sources, name_groups)
     scoped = (
@@ -49,6 +56,9 @@ def check_turn_answer(text: str, sources: TurnSources, *, name_groups, skip: fro
             res.violations.append(TurnViolation(kind, span, i))
         for span in period_violations(s, fact_src):
             res.violations.append(TurnViolation("period", span, i))
+        if number:
+            for span in number_violations(s, number_src):
+                res.violations.append(TurnViolation("number", span, i))
         if any(v.sentence == i and v.kind == "out_of_scope" for v in res.violations):
             continue  # 範囲外の説明の文は文ごと直す（位置の言い方を別に数えない）
         for span in relation_violations(s, fact_src):
