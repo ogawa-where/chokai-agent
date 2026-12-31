@@ -1,25 +1,15 @@
 // 行程の文字はゴシックで揃え、時刻の桁を揃える。
-import { keepHyphenated } from "../lib/nowrap";
 import { useImageManifest } from "../lib/images";
 import { Fragment, useState } from "react";
 import { useLang } from "../lib/i18n";
-import {
-  forecastLabel,
-  hasLunchDetail,
-  dateLabel,
-  sheetDayChecks,
-  groupSlots,
-  type PlanAction,
-  type PlanPayload,
-} from "../lib/plan";
+import { hasLunchDetail, dateLabel, sheetDayChecks, groupSlots, type PlanAction, type PlanPayload } from "../lib/plan";
 import { logEvent } from "../lib/events";
 import { timelineLegs, type TimelineLeg } from "../lib/timeline";
-import { Umbrella } from "lucide-react";
 import { TimelineSlotRow } from "./TimelineSlotRow";
+import { AddonOffer, LegButton, TerminalRow, WeatherLine } from "./PlanTimelineParts";
 import { LunchSheet } from "./LunchSheet";
 import { ActivitySheet } from "./ActivitySheet";
 import { PlanTheme, PlanPreferences } from "./PlanTheme";
-import { WeatherIcon } from "./WeatherIcon";
 import { NoticesSheet } from "./NoticesSheet";
 
 // 行程には短い理由と注意の印だけ残し、全文はシートで読む。
@@ -78,33 +68,15 @@ export function PlanItinerary({
       ...(evening.length ? [{ ...group, heading: t("timeline.evening"), items: evening }] : []),
     ];
   });
-  const legButton = (leg: TimelineLeg | undefined) =>
-    leg && (
-      <button
-        type="button"
-        className="timeline-leg"
-        style={{ minHeight: 44 }}
-        aria-pressed={selectedLeg?.from_no === leg.from_no && selectedLeg?.to_no === leg.to_no}
-        data-testid="timeline-leg"
-        data-from={leg.from_no}
-        data-to={leg.to_no}
-        aria-label={t("timeline.leg_aria", {
-          from: leg.from,
-          to: leg.to,
-          travel: leg.label,
-        })}
-        onClick={() => {
-          onFocusLeg?.(leg);
-          logEvent(conversationId, {
-            kind: "leg",
-            from_no: leg.from_no,
-            to_no: leg.to_no,
-          });
-        }}
-      >
-        {leg.label}
-      </button>
-    );
+  // 区間の札を押したら地図へ寄せ、操作を記録する。
+  const focusLeg = (leg: TimelineLeg) => {
+    onFocusLeg?.(leg);
+    logEvent(conversationId, {
+      kind: "leg",
+      from_no: leg.from_no,
+      to_no: leg.to_no,
+    });
+  };
   const [noticesOpen, setNoticesOpen] = useState(false);
   const slot =
     selected === null
@@ -129,55 +101,16 @@ export function PlanItinerary({
         )}
       </div>
       <section aria-label={t("plan.itinerary")} data-testid="plan-slots" className="itinerary-timeline flex flex-col">
-        <p
-          className="text-muted-foreground text-sm flex items-center gap-1"
-          data-testid="plan-weather"
-          role="img"
-          aria-label={
-            plan.weather.available
-              ? [
-                  forecastLabel(plan.weather, lang),
-                  plan.weather.pop != null ? t("plan.weather_pop", { pop: plan.weather.pop }) : null,
-                ]
-                  .filter(Boolean)
-                  .join(lang === "ja" ? "・" : " · ")
-              : t("plan.weather_none")
-          }
-        >
-          {plan.weather.available ? (
-            <>
-              <WeatherIcon code={plan.weather.weather_code} text={plan.weather.text} size={18} />
-              {plan.weather.pop != null && (
-                <>
-                  <Umbrella size={14} aria-hidden />
-                  <span aria-hidden>{plan.weather.pop}%</span>
-                </>
-              )}
-            </>
-          ) : (
-            t("plan.weather_none")
-          )}
-        </p>
+        <WeatherLine weather={plan.weather} />
         <div data-testid="plan-timeline">
-          {plan.departure && (
-            <div
-              className="timeline-row timeline-terminal"
-              data-testid="timeline-row"
-              data-kind="departure"
-              data-no={0}
-            >
-              <time>{plan.departure.time}</time>
-              <span>{t("timeline.departure")}</span>
-              <span>{keepHyphenated(plan.departure.label)}</span>
-            </div>
-          )}
+          {plan.departure && <TerminalRow kind="departure" no={0} point={plan.departure} />}
           {periods.map((g) => (
             <div key={`${g.slot}-${g.items[0]!.start}`}>
               <h3 className="slot-heading timeline-heading">{g.heading}</h3>
               <div className="flex flex-col">
                 {g.items.map((s) => (
                   <Fragment key={`${s.start}-${s.kind}-${s.no}`}>
-                    {legButton(legs.find((l) => l.to_no === s.no))}
+                    <LegButton leg={legs.find((l) => l.to_no === s.no)} selectedLeg={selectedLeg} onFocus={focusLeg} />
                     <TimelineSlotRow
                       s={s}
                       openNo={openNo}
@@ -194,29 +127,11 @@ export function PlanItinerary({
             </div>
           ))}
           {plan.slots.length === 0 && <p className="text-muted-foreground text-sm">{t("plan.nothing")}</p>}
-          {legButton(legs.find((l) => l.to_no === 100))}
-          {plan.return_leg && (
-            <div className="timeline-row timeline-terminal" data-testid="timeline-row" data-kind="return" data-no={100}>
-              <time>{plan.return_leg.time}</time>
-              <span>{t("timeline.return")}</span>
-              <span>{keepHyphenated(plan.return_leg.label)}</span>
-            </div>
-          )}
+          <LegButton leg={legs.find((l) => l.to_no === 100)} selectedLeg={selectedLeg} onFocus={focusLeg} />
+          {plan.return_leg && <TerminalRow kind="return" no={100} point={plan.return_leg} />}
         </div>
         {plan.addon_offer && (
-          <div className="py-2 text-sm" data-testid="addon-offer">
-            <p>{plan.addon_offer.sentence}</p>
-            {!readOnly && (
-              <button
-                type="button"
-                className="min-h-[44px] rounded-full border px-4 mt-2"
-                disabled={busy}
-                onClick={() => onAction(plan.addon_offer!.action)}
-              >
-                {lang === "ja" ? "寄る" : "Add it"}
-              </button>
-            )}
-          </div>
+          <AddonOffer offer={plan.addon_offer} busy={busy} readOnly={readOnly} onAction={onAction} />
         )}
       </section>
       <PlanNotes notes={plan.notes} />
