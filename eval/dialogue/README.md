@@ -4,7 +4,7 @@
 
 | ファイル | 中身 | 読む側 |
 | --- | --- | --- |
-| `l1_cases.jsonl` | L1 決定的（229件：apply_args 184・plan 30・chat_turn 15） | `backend/tests/test_dialogue_deterministic_cases.py` |
+| `l1_cases.jsonl` | L1 決定的（229件：apply_args 184・plan 30・chat_turn 15） | `backend/tests/evalsets/test_dialogue_deterministic_cases.py` |
 | `l1_seed.jsonl` | L1 の最小の見本（15件）。`l1_cases.jsonl` が無いときだけ読む | 同上 |
 | `cases.jsonl` | L2 実 LLM（158件：ja 90・en 68、safety 8、llm_dependent 104） | `eval/dialogue_runner.py` |
 | `long_cases.jsonl` | L3 長期会話（14本・352ターン） | `eval/dialogue_runner.py` |
@@ -94,10 +94,10 @@
 
 ### kind = `chat_turn`（14件）
 
-`stream_chat_turn(messages=[{"role": "user", "content": user_text}], llm=ScriptedChatModel(script=script), store=FakeStore（tests/chat_fakes.py の store fixture）,
+`stream_chat_turn(messages=[{"role": "user", "content": user_text}], llm=ScriptedChatModel(script=script), store=FakeStore（tests/support/chat_fakes.py の store fixture）,
 plan_turn=PlanTurn(now=now, weather=fair(日付), lang=lang), plan_state=…, plan_payload=…)`。`shown`・`state` は apply_args と同じ。
 
-- `script`：`tests/chat_fakes.ScriptedChatModel` の台本をそのまま書いた。1手は
+- `script`：`tests/support/chat_fakes.ScriptedChatModel` の台本をそのまま書いた。1手は
   `{"tool_calls": [{"name": "plan_day"|"search_knowledge"|"grep_knowledge", "id": "...", "args": {...}}], "preamble": "（任意。ツール呼び出しと同じ生成の本文）"}`
   か `{"content": "本文"}`。既存の fake にそのまま渡せる形で書く。
   検索の結果は store fixture のもの（丸池様の1件）。本文は既存テストの `ANSWER`・`FACT` と同じ文。

@@ -22,9 +22,6 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "backend"))
-sys.path.insert(0, str(REPO / "backend" / "tests"))
-
-from planning_fakes import NOW, fair, rain
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import Interest, PlanAction, PlanState
@@ -33,6 +30,7 @@ from app.usecases.planning.core.gates import evaluate
 from app.usecases.planning.core.plan_context import PlanContext
 from app.usecases.planning.core.turn_args import PlanDayArgs
 from app.usecases.planning.run.engine import plan
+from tests.support.planning_fakes import NOW, fair, rain
 
 D = get_planning_data()
 TAGS = ("mountain", "wetland_forest", "water", "faith_history", "food", "onsen", "snow", "drive_cycle")

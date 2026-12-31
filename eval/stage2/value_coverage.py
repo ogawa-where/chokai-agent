@@ -27,7 +27,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import sim  # （backend・tests を sys.path に入れる）
+import sim  # （backend を sys.path に入れる）
 
 from app.schemas.plan import VALUE_IDS, PlanAction, PlanState
 from app.usecases.planning.apply import preferences as prefs

@@ -66,7 +66,7 @@ role=user・`meta.kind == "plan_note"` の1行（「（プランを更新しま�
 成功のステータスは、資源を作る `POST /auth/register`・`POST /conversations`・`POST /plans/saved` が 201、
 本文の無い PUT・PATCH・DELETE・`POST /auth/logout`・`POST /events` が 204、ほかは 200
 （`POST /admin/model` は切り替えを始めたときだけ 202）。CORS の許可メソッドは GET・POST・PUT・PATCH・DELETE・OPTIONS
-（`backend/tests/test_cors.py` が実際のルートのメソッドとの食い違いを見張る）。
+（`backend/tests/api/test_cors.py` が実際のルートのメソッドとの食い違いを見張る）。
 
 ### 1.1 セッション（Cookie）
 
@@ -486,7 +486,7 @@ HTTP のエラーはすべて `{"detail": <文面>, "code": <code>}` で返し�
 起動時に確かめる）。OpenAPI には、各ルートが**実際に返しうるステータスだけ**を `responses=errors(401, 404)` の形で宣言し
 （認証が要るルーターは router 全体で 401・503）、本文は `ErrorResponse`（`detail`・`code`）。422 は検証エラーの配列と
 `code: "validation_error"` の `ValidationErrorResponse`（文字列の detail も返すルートだけ `ErrorResponse`）に差し替えてあり、
-宣言と実際の応答は `backend/tests/test_error_openapi.py` が全操作で突き合わせる。`/health`（503 は別の本文）と
+宣言と実際の応答は `backend/tests/api/test_error_openapi.py` が全操作で突き合わせる。`/health`（503 は別の本文）と
 `/areas/boundaries` はエラーを宣言しない。`code` の定義は `backend/app/schemas/errors.py` の `ErrorCode`。
 SSE の `error` イベントに載せる code はその部分集合 `SseErrorCode`（`generic`・`llm_unreachable`・`llm_timeout`・
 `chat_busy`・`chat_capacity`・`model_switching`・`invalid_action`・`conversation_not_found`）だけで、表にあってもこれに

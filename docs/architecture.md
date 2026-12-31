@@ -65,7 +65,7 @@ flowchart LR
 - LLM は vLLM の OpenAI 互換 API で呼びます。接続先は `VLLM_BASE_URL`、追加の接続先は `VLLM_EXTRA_BASE_URLS` で、複数あるときは疎通の健全な方へ振り分けます（[llm.md](llm.md)）。
 - 検索（密・疎・再ランク）は backend と同じプロセスで動かします。埋め込みは既定で CPU（`EMBED_DEVICE=cpu`）です。
 - 計画エンジンのデータ（`chokai_knowledge/data/`）は起動時に読み込んで検査し、不整合があれば起動させません（`catalog/activity_store.py`）。
-- 層の依存は一方向です。`routers` → `usecases` → `crud`・`catalog`・`clients` → `schemas`・`core`。`crud`・`catalog`・`clients` は LLM も上位層も知らず、`routers` は LLM と下位層に直接触れません。向きは `backend/tests/test_layering.py` が検査します。
+- 層の依存は一方向です。`routers` → `usecases` → `crud`・`catalog`・`clients` → `schemas`・`core`。`crud`・`catalog`・`clients` は LLM も上位層も知らず、`routers` は LLM と下位層に直接触れません。向きは `backend/tests/architecture/test_layering.py` が検査します。
 - `usecases` は役割ごとのサブパッケージに分かれています（`chat_turn`＝1 ターンの制御、`planning`＝計画エンジン、`dialogue`＝発話の判定と振り分け、`answers`＝答えの部品、`answer_check`＝答えの照合、`records`＝会話・プランの保存と記録、`geo`＝場所と移動、`backends`＝LLM・音声への接続と同時実行の制御、`accounts`＝アカウントと管理）。直下に残るのは横断のモジュール（`i18n`・`text`・`lang`・`tools`・`plan_edit_tool`・`proposals`・`knowledge_section`）だけです。案内は `backend/app/usecases/__init__.py` にあります。
 
 ## 2. 1 ターンの処理
@@ -205,7 +205,7 @@ flowchart TD
 
 プランは LLM ではなく、決定的な計画エンジンが組みます（`usecases/planning/`）。同じ入力には同じプランを返します。LLM の役割は、`plan_day` の引数として発話の読み取り（日付・人数・同行者・関心など）を渡すことと、事実の質問に答えることです。
 
-`planning/` は下から上へ、5 つのサブパッケージが一方向に積み重なります（上は下を import してよく、下は上を import しません。`test_layering.py` が検査します）。
+`planning/` は下から上へ、5 つのサブパッケージが一方向に積み重なります（上は下を import してよく、下は上を import しません。`backend/tests/architecture/test_layering.py` が検査します）。
 
 | サブパッケージ | 役割 |
 |---|---|
@@ -217,7 +217,7 @@ flowchart TD
 
 - **候補の判定**: 営業期間・日の入り・冬期閉鎖・気象庁の警報・体力・同行者などの規則で、体験を置けるかを段の順に判定します。上の段で除外した体験は下の段で評価しません。判定の規則は `chokai_knowledge/data/gate_rules.json` が持ちます。
 - **組み立て**: 成立するかを先に確かめ、好みは順位で比べて、1 日の行程を時刻順に探します（`assemble.py`）。時刻の見積もりは、事前に計算した移動時間の表（`chokai_knowledge/data/travel_times.json`）と、表にない組の直線距離からの見積もりです。実行時に OSRM を待ってプランを組むことはありません。
-- **検査器**: 組んだプランを、判定のコードを使わない別の検査器（`core/verify.py`）が、データと条件から直接もう一度確かめます。時刻の重なり・移動の間隔・昼、件数と重複、今日の計画の窓、入れてはいけない体験、必ず付く注意が対象です。違反があればその組を捨てて次点を採ります（`assemble.py`）。安全の不変条件は、1 年分のプランを総当たりするテスト（`backend/tests/test_planning_invariants.py`。既定は 3 日おき、`-m slow` で 365 日すべて）でも確かめます。
+- **検査器**: 組んだプランを、判定のコードを使わない別の検査器（`core/verify.py`）が、データと条件から直接もう一度確かめます。時刻の重なり・移動の間隔・昼、件数と重複、今日の計画の窓、入れてはいけない体験、必ず付く注意が対象です。違反があればその組を捨てて次点を採ります（`assemble.py`）。安全の不変条件は、1 年分のプランを総当たりするテスト（`backend/tests/planning/engine/test_planning_invariants.py`。既定は 3 日おき、`-m slow` で 365 日すべて）でも確かめます。
 - **説明文**: プランの説明文・理由・注意はコードが `PlanPayload` から組み立てます。LLM に書かせると、入れなかった理由を言い換えて誤ったためです。
 - **データ**: 体験・場所・規則・交通などの JSON（`chokai_knowledge/data/`）を起動時に読み、規則 ID や場所の参照の整合・必須項目・英訳の数字の一致を検査します。違反があれば起動しません。データの鮮度（期限切れ・60 日以内の期限切れ）は起動時に警告し、`GET /health` の `data` に載せます。
 
