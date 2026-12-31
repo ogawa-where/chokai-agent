@@ -114,6 +114,8 @@ make check-db                                               # PostgreSQL の統�
 
 型検査は `cd backend && uvx basedpyright --pythonpath .venv/bin/python`（既存の違反は `backend/.basedpyright/baseline.json` に記録済みで、新しい違反だけが出ます）。
 
+CI は DB を使わないテストを 4 つに分けて並列で流し（`pytest-split`。分け方は `backend/.test_durations` の所要時間による）、db のテストは別のジョブで流します。テストを大きく足したり重くしたりしたら `make test-durations` でこのファイルを作り直します。
+
 `REQUIRE_DB=1` を指定すると、DB テストの `DATABASE_URL_TEST` 未設定・接続失敗を skip ではなく失敗にします。
 
 backend の `slow` はモデルのロードを伴うテスト、`db` は PostgreSQL を使うテスト（`DATABASE_URL_TEST` が無ければ skip）です（`backend/pyproject.toml`）。

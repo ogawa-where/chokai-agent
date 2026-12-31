@@ -31,7 +31,7 @@ HF_MODELS := models--cyankiwi--Qwen3.8-27B-AWQ-INT4 \
              models--BAAI--bge-m3
 
 .PHONY: help up down restart ps logs logs-vllm logs-backend logs-frontend build \
-        doctor test test-backend test-frontend check check-db validate eval index \
+        doctor test test-backend test-durations test-frontend check check-db validate eval index \
         dev-backend dev-frontend db-shell osrm-build export-experiment
 
 help: ## ターゲット一覧を表示する
@@ -193,6 +193,9 @@ test: test-backend test-frontend ## backend pytest（fast）と frontend vitest 
 test-backend: ## backend の pytest（slow を除く。DB を使わないテストは並列、db は 1 プロセス）
 	cd backend && .venv/bin/python -m pytest -q -n auto -m 'not slow and not db'
 	cd backend && .venv/bin/python -m pytest -q -m 'db and not slow'
+
+test-durations: ## CI の分割に使う所要時間のファイル（backend/.test_durations）を作り直す（10 分ほど）
+	cd backend && HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 .venv/bin/python -m pytest -q -p no:cacheprovider -n 4 --store-durations --clean-durations -m 'not slow and not db'
 
 test-frontend: ## frontend の vitest
 	cd frontend && npm test
