@@ -15,11 +15,16 @@ export interface ToolTraceEntry extends ToolStartPayload {
 /** 昼を選び直す操作か。自由文の直し（edit）は中身が分からないので、昼かもしれないものとして扱う。 */
 function mayChangeLunch(action: PlanAction): boolean {
   switch (action.kind) {
-    case "edit": return true;
-    case "chip": return (action.chip_id ?? "").includes("lunch");
-    case "set_condition": return action.key.startsWith("lunch");
-    case "set_conditions": return action.items.some(item => item.key.startsWith("lunch"));
-    default: return false;
+    case "edit":
+      return true;
+    case "chip":
+      return (action.chip_id ?? "").includes("lunch");
+    case "set_condition":
+      return action.key.startsWith("lunch");
+    case "set_conditions":
+      return action.items.some((item) => item.key.startsWith("lunch"));
+    default:
+      return false;
   }
 }
 
@@ -31,14 +36,23 @@ function mayChangeLunch(action: PlanAction): boolean {
 export function planTraceEntries(rows: unknown, action?: PlanAction): ToolTraceEntry[] {
   if (!Array.isArray(rows)) return [];
   const neutral = action !== undefined && !mayChangeLunch(action);
-  const keys = new Set(["read", "experience", "weather", "availability", "travel", "lunch", "next_question", "plan", "compose"]);
+  const keys = new Set([
+    "read",
+    "experience",
+    "weather",
+    "availability",
+    "travel",
+    "lunch",
+    "next_question",
+    "plan",
+    "compose",
+  ]);
   return rows.flatMap((row, index): ToolTraceEntry[] => {
     if (!row || typeof row !== "object") return [];
     if (neutral && row.key === "lunch") return [{ id: `plan-${index}`, tool: "edit_plan", label: "", status: "done" }];
     if (typeof row.key === "string" && keys.has(row.key))
       return [{ id: `plan-${index}`, tool: "_plan_action", label: "", planKey: row.key, status: "done" }];
-    if (typeof row.tool === "string")
-      return [{ ...row, id: `saved-${index}`, label: row.label ?? "", status: "done" }];
+    if (typeof row.tool === "string") return [{ ...row, id: `saved-${index}`, label: row.label ?? "", status: "done" }];
     return [];
   });
 }

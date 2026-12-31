@@ -4,14 +4,7 @@
 import { cloneElement, isValidElement, type ReactElement } from "react";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import {
-  act,
-  fireEvent,
-  render as rtlRender,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { act, fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import okFixture from "./fixtures/plan_ok.json";
@@ -27,13 +20,7 @@ import { AuthError, unavailableMessage } from "../src/app/lib/auth";
 import type { ChatStreamHandlers, DonePayload } from "../src/app/lib/chat-stream";
 import type { ConversationDetail } from "../src/app/lib/conversations";
 import type { PlanPayload } from "../src/app/lib/plan";
-import {
-  deleteSaved,
-  getSaved,
-  listSaved,
-  savePlan,
-  type SavedSummary,
-} from "../src/app/lib/savedPlans";
+import { deleteSaved, getSaved, listSaved, savePlan, type SavedSummary } from "../src/app/lib/savedPlans";
 
 const leaflet = vi.hoisted(() => {
   const map = {
@@ -60,15 +47,18 @@ const leaflet = vi.hoisted(() => {
       addTo: () => m,
       setIcon: () => {},
       setOpacity: vi.fn(),
-        setZIndexOffset: () => {},
+      setZIndexOffset: () => {},
       getLatLng: () => ({ lat: 0, lng: 0 }),
     };
     return m;
   };
   return {
-    map: () => { layerCount = 0; return map; },
+    map: () => {
+      layerCount = 0;
+      return map;
+    },
     tileLayer: () => ({ addTo: () => undefined }),
-    layerGroup: () => layerCount++ === 0 ? layer : pinLayer,
+    layerGroup: () => (layerCount++ === 0 ? layer : pinLayer),
     divIcon: (o: unknown) => o,
     latLng: (lat: number, lon: number) => ({ lat, lng: lon }),
     latLngBounds: (x: unknown) => x,
@@ -106,15 +96,10 @@ function json(status: number, body?: unknown): Response {
   });
 }
 
-const noConversationNow = () =>
-  ({ then: (ok: (v: null) => unknown) => ok(null) }) as unknown as Promise<null>;
+const noConversationNow = () => ({ then: (ok: (v: null) => unknown) => ok(null) }) as unknown as Promise<null>;
 
 function render(ui: ReactElement) {
-  if (
-    isValidElement<{ loadLatest?: unknown }>(ui) &&
-    ui.type === ChatScreen &&
-    ui.props.loadLatest === undefined
-  ) {
+  if (isValidElement<{ loadLatest?: unknown }>(ui) && ui.type === ChatScreen && ui.props.loadLatest === undefined) {
     return rtlRender(cloneElement(ui, { loadLatest: noConversationNow }));
   }
   return rtlRender(ui);
@@ -155,8 +140,7 @@ function hangingFetch() {
   vi.stubGlobal("fetch", fetchMock);
   const fire = () =>
     act(async () => {
-      for (const c of controllers.splice(0))
-        c.abort(new DOMException("signal timed out", "TimeoutError"));
+      for (const c of controllers.splice(0)) c.abort(new DOMException("signal timed out", "TimeoutError"));
     });
   return { fetchMock, timeout, fire };
 }
@@ -169,7 +153,6 @@ function deferred<T>() {
   });
   return { promise, resolve };
 }
-
 
 describe("lib/savedPlans", () => {
   it("savePlan は {conversation_id, snapshot_id} を Cookie 付きで POST、201 は duplicate=false", async () => {
@@ -212,7 +195,7 @@ describe("lib/savedPlans", () => {
     for (const [, init] of fetchMock.mock.calls) expect(init.credentials).toBe("include");
   });
 
-  it("どの呼び出しにも 10 秒の AbortSignal が付く（計画3 最終レビュー I1）", async () => {
+  it("どの呼び出しにも 10 秒の AbortSignal が付く", async () => {
     const timeout = vi.spyOn(AbortSignal, "timeout");
     const fetchMock = vi
       .fn()
@@ -242,7 +225,6 @@ describe("lib/savedPlans", () => {
   });
 });
 
-
 describe("PlanPanel: 登録ボタンと読み取り専用", () => {
   it("status ok と snapshot_id があれば「このプランを登録」（44px 以上）、押すと onSave", () => {
     const onSave = vi.fn();
@@ -265,26 +247,12 @@ describe("PlanPanel: 登録ボタンと読み取り専用", () => {
       <PlanPanel controls={controls(OK)} onClose={vi.fn()} onSave={vi.fn()} saveState="saved" />,
     );
     expect(screen.getByTestId("plan-save")).toHaveTextContent("登録しました");
-    rerender(
-      <PlanPanel
-        controls={controls(OK)}
-        onClose={vi.fn()}
-        onSave={vi.fn()}
-        saveState="duplicate"
-      />,
-    );
+    rerender(<PlanPanel controls={controls(OK)} onClose={vi.fn()} onSave={vi.fn()} saveState="duplicate" />);
     expect(screen.getByTestId("plan-save")).toHaveTextContent("登録済みです");
   });
 
   it("readOnly はチップ・固定・外す・元に戻す・前提の切り替え・登録ボタンを出さない", () => {
-    render(
-      <PlanPanel
-        controls={controls({ ...PAST, can_undo: true })}
-        onClose={vi.fn()}
-        readOnly
-        onSave={vi.fn()}
-      />,
-    );
+    render(<PlanPanel controls={controls({ ...PAST, can_undo: true })} onClose={vi.fn()} readOnly onSave={vi.fn()} />);
     expect(screen.queryByTestId("plan-chips")).not.toBeInTheDocument();
     expect(screen.queryByTestId("plan-undo")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /固定/ })).not.toBeInTheDocument();
@@ -296,7 +264,6 @@ describe("PlanPanel: 登録ボタンと読み取り専用", () => {
     expect(screen.getByText("8月10日（日）のプラン")).toBeInTheDocument();
   });
 });
-
 
 function sendWithPlan(plan: PlanPayload) {
   return vi.fn(async (_text: string, handlers: ChatStreamHandlers) => {
@@ -382,13 +349,7 @@ describe("ChatScreen: 「このプランを登録」", () => {
       snapshot_id: 7,
     };
     const save = vi.fn().mockResolvedValue({ id: 1, duplicate: false });
-    render(
-      <ChatScreen
-        onSend={vi.fn()}
-        savePlan={save}
-        loadLatest={vi.fn().mockResolvedValue(restored)}
-      />,
-    );
+    render(<ChatScreen onSend={vi.fn()} savePlan={save} loadLatest={vi.fn().mockResolvedValue(restored)} />);
     fireEvent.click(await screen.findByTestId("plan-summary-open"));
     const overlay = await screen.findByTestId("plan-overlay");
     fireEvent.click(within(overlay).getByRole("button", { name: "このプランを登録" }));
@@ -446,7 +407,9 @@ describe("ChatScreen: 右上の「登録したプラン」とメニュー", () =
 
   it("登録したプランの旧ボタンをヘッダーから除きメニューを表示", () => {
     render(<ChatScreen onSend={vi.fn()} user={USER} onOpenPlans={vi.fn()} />);
-    expect(within(screen.getByTestId("chat-header-actions")).queryByRole("button", { name: "登録したプラン" })).not.toBeInTheDocument();
+    expect(
+      within(screen.getByTestId("chat-header-actions")).queryByRole("button", { name: "登録したプラン" }),
+    ).not.toBeInTheDocument();
     expect(screen.getByTestId("sidebar-menu")).toHaveAccessibleName("メニュー");
   });
 
@@ -467,7 +430,6 @@ describe("ChatScreen: 右上の「登録したプラン」とメニュー", () =
   });
 });
 
-
 const LIST: SavedSummary[] = [
   {
     id: 3,
@@ -475,7 +437,11 @@ const LIST: SavedSummary[] = [
     saved_at: "2026-10-17T05:00:00Z",
     date: "2026-10-18",
     area: { id: "yuza", name: "遊佐（吹浦・丸池様）" },
-    slots_summary: ["午前 サケの遡上・採捕見学", "昼 旧青山本邸の見学", "午後 丸池様・牛渡川 周辺散策、遊佐町の無料レンタサイクル"],
+    slots_summary: [
+      "午前 サケの遡上・採捕見学",
+      "昼 旧青山本邸の見学",
+      "午後 丸池様・牛渡川 周辺散策、遊佐町の無料レンタサイクル",
+    ],
   },
   {
     id: 2,
@@ -507,8 +473,7 @@ function fakeServer(
   let rows = [...LIST];
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
-    if (url === "/plans/saved" && method === "GET")
-      return over.list ? over.list() : json(200, rows);
+    if (url === "/plans/saved" && method === "GET") return over.list ? over.list() : json(200, rows);
     const m = url.match(/^\/plans\/saved\/(\d+)$/);
     if (m && method === "GET" && over.detail) return over.detail(Number(m[1]));
     if (m && method === "DELETE" && over.del) return over.del(Number(m[1]));
@@ -525,7 +490,10 @@ function fakeServer(
 }
 
 describe("SavedPlansScreen（/my-plans）", () => {
-  it.each([ ["en", "Oct 23, 7:30 AM"], ["ja", "10/23 07:30"] ] as const)("formats saved timestamps in %s", async (lang, label) => {
+  it.each([
+    ["en", "Oct 23, 7:30 AM"],
+    ["ja", "10/23 07:30"],
+  ] as const)("formats saved timestamps in %s", async (lang, label) => {
     setCurrentLang(lang);
     window.history.replaceState(null, "", "/my-plans");
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(200, [{ ...LIST[0], saved_at: "2026-10-22T22:30:00Z" }])));
@@ -578,9 +546,7 @@ describe("SavedPlansScreen（/my-plans）", () => {
     render(<SavedPlansScreen onBack={vi.fn()} onAuthError={vi.fn()} />);
     const rows = await screen.findAllByTestId("saved-row");
     expect(rows).toHaveLength(3);
-    expect(rows.map((r) => r.querySelector("h2")?.textContent)).toEqual(
-      LIST.map((x) => x.title),
-    );
+    expect(rows.map((r) => r.querySelector("h2")?.textContent)).toEqual(LIST.map((x) => x.title));
     expect(within(rows[0]!).getAllByTestId("saved-slot-line")).toHaveLength(3);
     expect(rows[0]).toHaveTextContent("丸池様・牛渡川 周辺散策");
     expect(rows[0]).toHaveTextContent("登録");
@@ -590,7 +556,9 @@ describe("SavedPlansScreen（/my-plans）", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(200, [])));
     const onBack = vi.fn();
     render(<SavedPlansScreen onBack={onBack} onAuthError={vi.fn()} />);
-    expect(await screen.findByText("まだ登録したプランはありません。相談でプランを組み、「このプランを登録」で残せます")).toBeInTheDocument();
+    expect(
+      await screen.findByText("まだ登録したプランはありません。相談でプランを組み、「このプランを登録」で残せます"),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "相談を始める" }));
     expect(onBack).toHaveBeenCalledOnce();
   });
@@ -602,9 +570,7 @@ describe("SavedPlansScreen（/my-plans）", () => {
     const panel = await screen.findByTestId("plan-panel");
     expect(fetchMock).toHaveBeenCalledWith("/plans/saved/1", expect.anything());
     expect(within(panel).getByRole("heading", { level: 2, name: "t" })).toBeInTheDocument();
-    expect(within(panel).getAllByTestId("plan-slot-card")[0]).toHaveTextContent(
-      PAST.slots[0]!.title,
-    );
+    expect(within(panel).getAllByTestId("plan-slot-card")[0]).toHaveTextContent(PAST.slots[0]!.title);
     expect(within(panel).queryByTestId("plan-chips")).not.toBeInTheDocument();
     expect(within(panel).queryByTestId("plan-undo")).not.toBeInTheDocument();
     expect(within(panel).queryByTestId("plan-change-bar")).not.toBeInTheDocument();
@@ -669,7 +635,6 @@ describe("SavedPlansScreen（/my-plans）", () => {
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 });
-
 
 describe("App: /my-plans", () => {
   const ME = { login_id: "K7M2P9QX", display_name: "はるか", lang: "ja" };

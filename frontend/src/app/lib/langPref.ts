@@ -48,7 +48,12 @@ export function reconcileLang(serverLang: unknown, send: (lang: Lang) => Promise
   const pending = readPending();
   if (pending) {
     if (pending !== server) {
-      send(pending).then(() => rememberLang(pending, false), () => { /* 通信できなければ次のログインで送る */ });
+      send(pending).then(
+        () => rememberLang(pending, false),
+        () => {
+          /* 通信できなければ次のログインで送る */
+        },
+      );
     } else {
       rememberLang(pending, false);
     }

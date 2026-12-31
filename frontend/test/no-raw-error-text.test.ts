@@ -7,22 +7,48 @@ import { postPlan } from "../src/app/lib/plan";
 import { authErrorMessage } from "../src/app/lib/auth";
 import { setCurrentLang } from "../src/app/lib/i18n";
 
-beforeEach(() => { setCurrentLang("ja"); vi.spyOn(console, "error").mockImplementation(() => {}); });
-afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+beforeEach(() => {
+  setCurrentLang("ja");
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 const enc = new TextEncoder();
-const sse = (chunks: (string | Error)[]) => new Response(new ReadableStream({
-  start(c) {
-    for (const ch of chunks) { if (ch instanceof Error) { c.error(ch); return; } c.enqueue(enc.encode(ch)); }
-    c.close();
-  },
-}), { status: 200, headers: { "content-type": "text/event-stream" } });
+const sse = (chunks: (string | Error)[]) =>
+  new Response(
+    new ReadableStream({
+      start(c) {
+        for (const ch of chunks) {
+          if (ch instanceof Error) {
+            c.error(ch);
+            return;
+          }
+          c.enqueue(enc.encode(ch));
+        }
+        c.close();
+      },
+    }),
+    { status: 200, headers: { "content-type": "text/event-stream" } },
+  );
 
 const RAW = /network error|Expected property|Unexpected token|JSON|Failed to fetch/i;
-const messageOf = async (p: Promise<unknown>) => { try { await p; } catch (e) { return displayText(e, "FALLBACK"); } return "no error"; };
+const messageOf = async (p: Promise<unknown>) => {
+  try {
+    await p;
+  } catch (e) {
+    return displayText(e, "FALLBACK");
+  }
+  return "no error";
+};
 
 it("chat: 途中の通信断（TypeError）は辞書の文になる", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(sse(['event: token\ndata: {"text":"a"}\n\n', new TypeError("network error")])));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(sse(['event: token\ndata: {"text":"a"}\n\n', new TypeError("network error")])),
+  );
   const m = await messageOf(sendChatStream("q", 1, {}));
   expect(m).not.toMatch(RAW);
   expect(m).toBe("答えが途中で途切れました。通信が不安定なときに起きます。もう一度送ってください。");
@@ -55,11 +81,18 @@ it("auth: 生の Error の message を画面の 1 行にしない", () => {
 });
 
 it("F10: done のあとに来た token は本文に足さない", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(sse([
-    'event: token\ndata: {"text":"本文"}\n\n',
-    'event: done\ndata: {"finish_reason":"stop","citations":[],"tool_calls":0,"context_chars_used":0}\n\n',
-    'event: token\ndata: {"text":"【遅れて来た追記】"}\n\n',
-  ])));
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValue(
+        sse([
+          'event: token\ndata: {"text":"本文"}\n\n',
+          'event: done\ndata: {"finish_reason":"stop","citations":[],"tool_calls":0,"context_chars_used":0}\n\n',
+          'event: token\ndata: {"text":"【遅れて来た追記】"}\n\n',
+        ]),
+      ),
+  );
   const tokens: string[] = [];
   await sendChatStream("q", 1, { onToken: (x: string) => tokens.push(x) });
   expect(tokens.join("")).toBe("本文");

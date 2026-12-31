@@ -8,16 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../src/app/App";
 import { LoginScreen } from "../src/app/components/LoginScreen";
 import { RegisterScreen } from "../src/app/components/RegisterScreen";
-import {
-  ApiError,
-} from "../src/app/lib/api";
-import {
-  AuthError,
-  login,
-  me,
-  register,
-  setInterests,
-} from "../src/app/lib/auth";
+import { ApiError } from "../src/app/lib/api";
+import { AuthError, login, me, register, setInterests } from "../src/app/lib/auth";
 import { sendChatStream } from "../src/app/lib/chat-stream";
 import { NotLoggedInError } from "../src/app/lib/conversations";
 import { postPlan } from "../src/app/lib/plan";
@@ -34,9 +26,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("auth client", () => {
   it("register は display_name を POST し、Cookie を付ける", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(json(200, { login_id: "K7M2P9QX", display_name: "はるか" }));
+    const fetchMock = vi.fn().mockResolvedValue(json(200, { login_id: "K7M2P9QX", display_name: "はるか" }));
     vi.stubGlobal("fetch", fetchMock);
     await expect(register("はるか")).resolves.toEqual({
       login_id: "K7M2P9QX",
@@ -52,9 +42,7 @@ describe("auth client", () => {
   it("login は呼び名を変換せず送る", async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValue(
-        json(200, { login_id: "K7M2P9QX", display_name: "はるか", lang: "ja" }),
-      );
+      .mockResolvedValue(json(200, { login_id: "K7M2P9QX", display_name: "はるか", lang: "ja" }));
     vi.stubGlobal("fetch", fetchMock);
     await login("　Ｔａｒｏ  山田 ");
     const [url, init] = fetchMock.mock.calls[0]!;
@@ -152,15 +140,16 @@ describe("RegisterScreen", () => {
       target: { value: "はるか" },
     });
     fireEvent.click(screen.getByRole("button", { name: "登録する" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "保存先に接続できません。しばらくしてからもう一度",
-    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("保存先に接続できません。しばらくしてからもう一度");
   });
 });
 
 it("登録の409を既存のエラー行に表示する", async () => {
   const detail = "その名前はもう使われています。ほかの名前にしてください";
-  vi.stubGlobal("fetch", vi.fn(async () => json(409, { detail })));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => json(409, { detail })),
+  );
   const onRegistered = vi.fn();
   render(<RegisterScreen onRegistered={onRegistered} onLogin={() => {}} />);
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "Taro" } });
@@ -173,9 +162,7 @@ it("登録の409を既存のエラー行に表示する", async () => {
 
 describe("LoginScreen", () => {
   it("404 で「その名前は見つかりませんでした」", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(json(404, { detail: "unknown login_id" }));
+    const fetchMock = vi.fn().mockResolvedValue(json(404, { detail: "unknown login_id" }));
     vi.stubGlobal("fetch", fetchMock);
     const onLoggedIn = vi.fn();
     render(<LoginScreen onLoggedIn={onLoggedIn} onRegister={() => {}} />);
@@ -183,9 +170,7 @@ describe("LoginScreen", () => {
       target: { value: "zzzz zzzz" },
     });
     fireEvent.click(screen.getByRole("button", { name: "ログイン" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "その名前は見つかりませんでした",
-    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("その名前は見つかりませんでした");
     expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({ name: "zzzz zzzz" });
     expect(onLoggedIn).not.toHaveBeenCalled();
   });
@@ -197,9 +182,7 @@ describe("LoginScreen", () => {
       target: { value: "K7M2P9QX" },
     });
     fireEvent.click(screen.getByRole("button", { name: "ログイン" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "保存先に接続できません。しばらくしてからもう一度",
-    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("保存先に接続できません。しばらくしてからもう一度");
   });
 
   it("「はじめての方は登録」で登録へ", () => {
@@ -290,14 +273,16 @@ describe("登録から関心の選択へ", () => {
       target: { value: "はるか" },
     });
     fireEvent.click(screen.getByRole("button", { name: "登録する" }));
-    expect(await screen.findByRole("heading", { name: "どんなことに関心がありますか？（いくつでも）" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "どんなことに関心がありますか？（いくつでも）" }),
+    ).toBeInTheDocument();
     expect(screen.queryByText("K7M2P9QX")).not.toBeInTheDocument();
     expect(window.location.pathname).toBe("/onboarding");
   });
   // act の外で応答が返るときの順序（/login・/ を経由しない）は test/app-routing.test.tsx。
 });
 
-describe("401 は AuthError（計画2 Task 4）", () => {
+describe("401 は AuthError", () => {
   it("sendChatStream は 401 で AuthError", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(401, { detail: "no" })));
     await expect(sendChatStream("こんにちは", null)).rejects.toBeInstanceOf(AuthError);
@@ -313,7 +298,7 @@ describe("401 は AuthError（計画2 Task 4）", () => {
   });
 });
 
-describe("App: チャットのログイン連携とログアウト（計画2 Task 4）", () => {
+describe("App: チャットのログイン連携とログアウト", () => {
   const ME = { login_id: "K7M2P9QX", display_name: "はるか", lang: "ja" };
 
   it("/chat が 401 なら /login へ戻し「もう一度ログインしてください」を出す（Review Focus 4）", async () => {
@@ -352,9 +337,7 @@ describe("App: チャットのログイン連携とログアウト（計画2 Tas
   it("起動時の会話の読み込みが 401 でも /login へ戻す", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn((url: string) =>
-        Promise.resolve(url === "/auth/me" ? json(200, ME) : json(401, { detail: "no" })),
-      ),
+      vi.fn((url: string) => Promise.resolve(url === "/auth/me" ? json(200, ME) : json(401, { detail: "no" }))),
     );
     render(<App />);
     expect(await screen.findByLabelText("登録した呼び名")).toBeInTheDocument();

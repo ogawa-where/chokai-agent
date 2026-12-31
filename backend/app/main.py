@@ -1,4 +1,5 @@
 """FastAPI アプリ本体。起動時にインデックスをロードし、/health・/chat・/plan・/auth・/conversations・/plans/saved を公開する。"""
+
 from __future__ import annotations
 
 import asyncio
@@ -27,9 +28,9 @@ from app.routers import (
     stt,
 )
 from app.routers._errors import install_error_handlers
-from app.usecases.accounts import initialize_admins
-from app.usecases.llm_pool import pool
-from app.usecases.llm_profile import state
+from app.usecases.accounts.accounts import initialize_admins
+from app.usecases.backends.llm_pool import pool
+from app.usecases.backends.llm_profile import state
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
@@ -73,15 +74,35 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=list(settings.cors_origins),
         allow_credentials=False,
-        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],  # 使うメソッドが全部入っているかは tests/test_cors.py が見る
+        allow_methods=[
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS",
+        ],  # 使うメソッドが全部入っているかは tests/api/test_cors.py が見る
         allow_headers=["*"],
     )
 
     install_error_handlers(app)
 
-    routers = (areas.router, knowledge.router, stt.router, model.router, admin.router, events.router, health.router,
-               chat.router, plan.router, accounts.router, conversations.router, saved_plans.router,
-               saved_plans.alias_router, route.router)
+    routers = (
+        areas.router,
+        knowledge.router,
+        stt.router,
+        model.router,
+        admin.router,
+        events.router,
+        health.router,
+        chat.router,
+        plan.router,
+        accounts.router,
+        conversations.router,
+        saved_plans.router,
+        saved_plans.alias_router,
+        route.router,
+    )
     for router in routers:  # 先に入れたルートが優先される（順序を変えない）
         app.include_router(router)
     return app

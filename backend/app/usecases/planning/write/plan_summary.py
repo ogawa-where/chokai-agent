@@ -1,4 +1,5 @@
 """LLM に返すプランの要約（1,500 字以内）と、会話に差し込む今のプランの一節を作る。"""
+
 from __future__ import annotations
 
 import json
@@ -6,6 +7,7 @@ import re
 
 from app.catalog.activity_store import PlanningData, get_planning_data
 from app.schemas.plan import PlanPayload, PlanState
+from app.usecases.geo.travel_estimate import travel_estimate_answer
 from app.usecases.i18n import t as tr
 from app.usecases.planning.core.dates import md_label
 from app.usecases.planning.read.date_proposals import day_over_is_today
@@ -21,7 +23,6 @@ from app.usecases.prompts.plan import (
     INSTRUCTION_QUESTION,
 )
 from app.usecases.proposals import comparison_answer
-from app.usecases.travel_estimate import travel_estimate_answer
 
 SUMMARY_MAX_CHARS = 1500
 
@@ -39,8 +40,9 @@ def _grouped_slots(p: PlanPayload) -> str:
     return "／".join(f"{SLOT_JA.get(k, k)}: {'・'.join(v)}" for k, v in groups.items())
 
 
-def summarize_payload(p: PlanPayload, limit: int = SUMMARY_MAX_CHARS, lang: str = "ja",
-                      previous: PlanPayload | None = None) -> str:
+def summarize_payload(
+    p: PlanPayload, limit: int = SUMMARY_MAX_CHARS, lang: str = "ja", previous: PlanPayload | None = None
+) -> str:
     """LLM に返す要約。本文はコードが書くので、日付・地域・枠の体験名・前提の骨組みだけを載せる。"""
     if previous is not None and previous.status == "ok" and p.status == "ok":
         # ツールの要約はルーターがスナップショットを保存する前に返るので、
@@ -51,8 +53,9 @@ def summarize_payload(p: PlanPayload, limit: int = SUMMARY_MAX_CHARS, lang: str 
             p.proposal_no = previous.proposal_no
         else:
             p.proposal_no = max([previous.proposal_no, *[r["proposal_no"] for r in p.other_proposals]]) + 1
-            p.other_proposals.append({"proposal_no": previous.proposal_no,
-                                      "activities": [s.title for s in previous.slots if s.activity_id]})
+            p.other_proposals.append(
+                {"proposal_no": previous.proposal_no, "activities": [s.title for s in previous.slots if s.activity_id]}
+            )
     if lang == "en":
         rows = []
         for row in sorted(p.slots, key=lambda x: tuple(map(int, x.start.split(":"))) if x.start else (99, 99)):
@@ -61,8 +64,14 @@ def summarize_payload(p: PlanPayload, limit: int = SUMMARY_MAX_CHARS, lang: str 
                 title = row.experience or row.activity_id or "Lunch and rest"
             detail = row.lunch.experience if row.lunch else None
             rows.append([row.start, row.slot, title, detail])
-        out = {"status": p.status, "proposal_no": p.proposal_no, "other_proposals": p.other_proposals, "date": str(p.date) if p.date else None, "rows": rows,
-               "instruction": "The system displays the itinerary. Answer only the requested facts."}
+        out = {
+            "status": p.status,
+            "proposal_no": p.proposal_no,
+            "other_proposals": p.other_proposals,
+            "date": str(p.date) if p.date else None,
+            "rows": rows,
+            "instruction": "The system displays the itinerary. Answer only the requested facts.",
+        }
         text = json.dumps(out, ensure_ascii=False, separators=(",", ":"))
         while len(text) > limit and any(len(r[2]) > 12 or len(r[3] or "") > 12 for r in rows):
             longest = max(((r, i) for r in rows for i in (2, 3)), key=lambda x: len(x[0][x[1]] or ""))
@@ -71,25 +80,51 @@ def summarize_payload(p: PlanPayload, limit: int = SUMMARY_MAX_CHARS, lang: str 
             text = json.dumps(out, ensure_ascii=False, separators=(",", ":"))
         return text[:limit]
     if p.status in ("need_experience", "need_question"):
-        return json.dumps({"status": p.status, "options": [o.label for o in p.question.options] if p.question else [],
-                           "instruction": INSTRUCTION_NEED_EXPERIENCE}, ensure_ascii=False)[:limit]
+        return json.dumps(
+            {
+                "status": p.status,
+                "options": [o.label for o in p.question.options] if p.question else [],
+                "instruction": INSTRUCTION_NEED_EXPERIENCE,
+            },
+            ensure_ascii=False,
+        )[:limit]
     if p.status == "need_time":
-        out = {"status": p.status, "date": md_label(p.date) if p.date else None,
-               "time_chips": [c.label for c in p.time_chips], "instruction": INSTRUCTION_NEED_TIME}
+        out = {
+            "status": p.status,
+            "date": md_label(p.date) if p.date else None,
+            "time_chips": [c.label for c in p.time_chips],
+            "instruction": INSTRUCTION_NEED_TIME,
+        }
         return json.dumps(out, ensure_ascii=False)[:limit]
     if p.status in ("need_date", "day_over"):
-        out = {"status": p.status, "date_chips": [c.label for c in p.date_chips],
-               "instruction": INSTRUCTION_NEED_DATE if p.status == "need_date"
-               else INSTRUCTION_DAY_OVER if day_over_is_today(p) else INSTRUCTION_DAY_OVER_LATE}
+        out = {
+            "status": p.status,
+            "date_chips": [c.label for c in p.date_chips],
+            "instruction": INSTRUCTION_NEED_DATE
+            if p.status == "need_date"
+            else INSTRUCTION_DAY_OVER
+            if day_over_is_today(p)
+            else INSTRUCTION_DAY_OVER_LATE,
+        }
         return json.dumps(out, ensure_ascii=False)[:limit]
-    assumptions = [f"{a.label}:{a.value_label}{'(仮)' if a.inferred else ''}"
-                   for a in p.assumptions if a.key != "visit_date"]
+    assumptions = [
+        f"{a.label}:{a.value_label}{'(仮)' if a.inferred else ''}" for a in p.assumptions if a.key != "visit_date"
+    ]
     out: dict = {
         "status": p.status,
         "date": f"{md_label(p.date)}" if p.date else None,
         "area": p.area.name if p.area else None,
         "assumptions": assumptions,
-        "slots": [{"slot": SLOT_JA.get(s.slot, s.slot), "title": s.title, "start": s.start, "kind": s.kind, **({"experience": s.lunch.experience} if s.lunch and s.lunch.experience else {})} for s in p.slots],
+        "slots": [
+            {
+                "slot": SLOT_JA.get(s.slot, s.slot),
+                "title": s.title,
+                "start": s.start,
+                "kind": s.kind,
+                **({"experience": s.lunch.experience} if s.lunch and s.lunch.experience else {}),
+            }
+            for s in p.slots
+        ],
         # 画面には出さないが、聞かれたときに理由を答えられるよう渡す
         "excluded": [{"title": e.title, "reason": e.reason.text} for e in p.excluded],
         "proposal_no": p.proposal_no,
@@ -117,20 +152,32 @@ def question_summary(p: PlanPayload, data: PlanningData | None = None, lang: str
     comparison = comparison_answer(user_text, p.comparison_proposals, p.proposal_no, lang)
     if comparison:
         return json.dumps({"status": "unchanged", "answer": comparison}, ensure_ascii=False)
-    out = {"status": "unchanged", "proposal_no": p.proposal_no, "other_proposals": p.other_proposals, "current_plan": plan_block_text(p, p.plan_state, data, lang),
-           "instruction": INSTRUCTION_QUESTION}
+    out = {
+        "status": "unchanged",
+        "proposal_no": p.proposal_no,
+        "other_proposals": p.other_proposals,
+        "current_plan": plan_block_text(p, p.plan_state, data, lang),
+        "instruction": INSTRUCTION_QUESTION,
+    }
     return json.dumps(out, ensure_ascii=False)
 
 
 def plan_block_text(p: PlanPayload, state: PlanState, data: PlanningData, lang: str = "ja") -> str:
     if p.status == "ok":
         # 会話の要約はツールを呼ぶ前にも使われる
-        context = json.dumps({"proposal_no": p.proposal_no, "other_proposals": p.other_proposals}, ensure_ascii=False, separators=(",", ":"))
+        context = json.dumps(
+            {"proposal_no": p.proposal_no, "other_proposals": p.other_proposals},
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
     else:
         context = ""
     if p.status in ("need_experience", "need_question"):
-        return tr("experience.block", lang, options=(" / " if lang == "en" else "／").join(
-            o.label for o in p.question.options) if p.question else "")
+        return tr(
+            "experience.block",
+            lang,
+            options=(" / " if lang == "en" else "／").join(o.label for o in p.question.options) if p.question else "",
+        )
     if lang == "en":
         lines = [f"Current plan: {p.status}; {p.date}", context]
         if p.change_note:
@@ -142,7 +189,9 @@ def plan_block_text(p: PlanPayload, state: PlanState, data: PlanningData, lang: 
         lines.append("- 日付: 今日（行程の時間は過ぎた。プランは無い。別の日が要る）")
     elif p.status == "day_over":
         assert p.date is not None  # day_over・ok のプランには日付がある
-        lines.append(f"- 日付: {md_label(p.date)}（その日は出発が遅く組めない。プランは無い。出発を早めるか別の日が要る）")
+        lines.append(
+            f"- 日付: {md_label(p.date)}（その日は出発が遅く組めない。プランは無い。出発を早めるか別の日が要る）"
+        )
     elif p.status == "need_time" and p.date is not None:
         lines.append(f"- 日付: {md_label(p.date)}（出発時刻を聞いている。プランはまだ無い）")
     elif p.status != "ok":
@@ -150,8 +199,11 @@ def plan_block_text(p: PlanPayload, state: PlanState, data: PlanningData, lang: 
     else:
         assert p.date is not None
         lines.append(f"- 日付: {md_label(p.date)}／地域: {p.area.name if p.area else 'なし'}")
-    pre = [f"{a.label}:{a.value_label}{'(仮)' if a.inferred else ''}"
-           for a in p.assumptions if a.key not in ("visit_date", "weather")]
+    pre = [
+        f"{a.label}:{a.value_label}{'(仮)' if a.inferred else ''}"
+        for a in p.assumptions
+        if a.key not in ("visit_date", "weather")
+    ]
     if pre:
         lines.append("- 前提: " + "・".join(pre))
     if p.slots:
@@ -164,4 +216,3 @@ def plan_block_text(p: PlanPayload, state: PlanState, data: PlanningData, lang: 
     if len(text) > PLAN_BLOCK_MAX_CHARS:
         text = text[: PLAN_BLOCK_MAX_CHARS - 1] + "…"
     return text
-

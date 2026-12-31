@@ -45,12 +45,7 @@ function Composer({ disabled = false }: { disabled?: boolean }) {
   const [input, setInput] = useState("");
   return (
     <>
-      <textarea
-        ref={ref}
-        value={input}
-        onChange={(e) => setInput(e.target.value)}
-        data-testid="input"
-      />
+      <textarea ref={ref} value={input} onChange={(e) => setInput(e.target.value)} data-testid="input" />
       <VoiceInputButton disabled={disabled} inputRef={ref} setInput={setInput} />
     </>
   );
@@ -74,11 +69,7 @@ beforeEach(() => {
   });
   vi.stubGlobal(
     "fetch",
-    vi
-      .fn()
-      .mockImplementation(() =>
-        Promise.resolve(new Response(JSON.stringify({ text: "こんにちは" }))),
-      ),
+    vi.fn().mockImplementation(() => Promise.resolve(new Response(JSON.stringify({ text: "こんにちは" })))),
   );
 });
 afterEach(() => {
@@ -136,7 +127,9 @@ it("reports permission denial and clears on next tap", async () => {
   vi.useFakeTimers();
   void act(() => vi.advanceTimersByTime(6100));
   expect(screen.getByText("マイクの使用を許可してください")).toBeInTheDocument();
-  await act(async () => { fireEvent.click(button()); });
+  await act(async () => {
+    fireEvent.click(button());
+  });
   expect(screen.queryByText("マイクの使用を許可してください")).toBeNull();
 });
 it.each([503, 500, 429, 422])("reports server %s", async (status) => {
@@ -150,12 +143,12 @@ it.each([503, 500, 429, 422])("reports server %s", async (status) => {
       : status === 429
         ? "音声入力の回数が多すぎます。少し待ってからお試しください"
         : "うまく聞き取れませんでした。もう一度お試しください";
-  await waitFor(() =>
-    expect(screen.getByTestId("voice-status")).toHaveTextContent(message),
-  );
+  await waitFor(() => expect(screen.getByTestId("voice-status")).toHaveTextContent(message));
 });
 it("shows the dictionary text for a backend code (413 stt_too_long)", async () => {
-  vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ detail: "x", code: "stt_too_long" }), { status: 413 }));
+  vi.mocked(fetch).mockResolvedValue(
+    new Response(JSON.stringify({ detail: "x", code: "stt_too_long" }), { status: 413 }),
+  );
   render(<Composer />);
   await start();
   fireEvent.click(button());
@@ -219,9 +212,7 @@ it("cleans up a permission request resolved after unmount", async () => {
   const view = render(<Composer />);
   fireEvent.click(button());
   view.unmount();
-  await act(async () =>
-    resolve({ getTracks: () => [{ stop: trackStop }] } as unknown as MediaStream),
-  );
+  await act(async () => resolve({ getTracks: () => [{ stop: trackStop }] } as unknown as MediaStream));
   expect(trackStop).toHaveBeenCalled();
   expect(fetch).not.toHaveBeenCalled();
 });
@@ -233,9 +224,7 @@ it("uses English labels and request language", async () => {
   expect(button()).toHaveAccessibleName("Stop recording");
   expect(screen.getByTestId("voice-status")).toHaveTextContent("Listening…");
   fireEvent.click(button());
-  await waitFor(() =>
-    expect(fetch).toHaveBeenCalledWith("/stt?lang=en", expect.anything()),
-  );
+  await waitFor(() => expect(fetch).toHaveBeenCalledWith("/stt?lang=en", expect.anything()));
 });
 
 it("integrates with ChatScreen without automatically sending", async () => {
@@ -247,16 +236,16 @@ it("integrates with ChatScreen without automatically sending", async () => {
   await waitFor(() => expect(getChatInput()).toHaveValue("こんにちは"));
   await waitFor(() => expect(getChatInput()).toHaveFocus());
   expect(onSend).not.toHaveBeenCalled();
-  expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes("/chat"))).toBe(
-    false,
-  );
+  expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes("/chat"))).toBe(false);
 });
 
 it("resumes Web Audio synchronously before requesting microphone permission", async () => {
   let resolve!: (stream: MediaStream) => void;
   vi.mocked(navigator.mediaDevices.getUserMedia).mockImplementation(() => {
     expect(audioResume).toHaveBeenCalledTimes(1);
-    return new Promise((done) => { resolve = done; });
+    return new Promise((done) => {
+      resolve = done;
+    });
   });
   render(<Composer />);
   fireEvent.click(button());
@@ -269,14 +258,24 @@ it.each(["suspended", "interrupted"])("keeps %s audio until manual stop or the 3
   audioState = state;
   vi.useFakeTimers();
   render(<Composer />);
-  await act(async () => { fireEvent.click(button()); });
-  await act(async () => { vi.advanceTimersByTime(8000); });
+  await act(async () => {
+    fireEvent.click(button());
+  });
+  await act(async () => {
+    vi.advanceTimersByTime(8000);
+  });
   expect(button()).toHaveAttribute("aria-pressed", "true");
   expect(trackStop).not.toHaveBeenCalled();
   expect(screen.queryByText("声が聞こえませんでした")).toBeNull();
-  await act(async () => { fireEvent.click(button()); });
+  await act(async () => {
+    fireEvent.click(button());
+  });
   expect(fetch).toHaveBeenCalledTimes(1);
-  await act(async () => { fireEvent.click(button()); });
-  await act(async () => { vi.advanceTimersByTime(30000); });
+  await act(async () => {
+    fireEvent.click(button());
+  });
+  await act(async () => {
+    vi.advanceTimersByTime(30000);
+  });
   expect(fetch).toHaveBeenCalledTimes(2);
 });

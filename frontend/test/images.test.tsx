@@ -41,11 +41,12 @@ it.each(["ja", "en"] as const)(
   "%s: arrival updates cards and summary; read-only sheet has image and caption",
   async (lang) => {
     let deliver!: (value: unknown) => void;
-    const fetcher = vi.fn(
-      (url: string) =>
-        url.includes("/lunch/") ? Promise.resolve({ ok: false }) : new Promise((resolve) => {
-          deliver = resolve;
-        }),
+    const fetcher = vi.fn((url: string) =>
+      url.includes("/lunch/")
+        ? Promise.resolve({ ok: false })
+        : new Promise((resolve) => {
+            deliver = resolve;
+          }),
     );
     vi.stubGlobal("fetch", fetcher);
     const images = await setup(lang, true);
@@ -54,8 +55,7 @@ it.each(["ja", "en"] as const)(
       deliver({ ok: true, json: async () => manifest });
       await images.loadImageManifest();
     });
-    const alt =
-      plan.slots[2]!.title;
+    const alt = plan.slots[2]!.title;
     expect(screen.getAllByRole("img", { name: alt })).toHaveLength(2);
     expect(within(screen.getByTestId("plan-summary")).getByRole("img")).toHaveAttribute(
       "src",
@@ -69,10 +69,7 @@ it.each(["ja", "en"] as const)(
     fireEvent.click(within(cards[2]!).getByRole("button"));
     fireEvent.click(screen.getByRole("button", { name: /詳しく見る|View details/ }));
     const sheet = screen.getByRole("dialog", { name: plan.slots[2]!.title });
-    expect(within(sheet).getByRole("img", { name: alt })).toHaveAttribute(
-      "loading",
-      "lazy",
-    );
+    expect(within(sheet).getByRole("img", { name: alt })).toHaveAttribute("loading", "lazy");
     expect(sheet.querySelector("figcaption")).toBeNull();
     await images.loadImageManifest();
     expect(fetcher).toHaveBeenCalledTimes(2);
@@ -97,9 +94,7 @@ it.each(["empty", "network", "http", "invalid"])(
     );
     const images = await setup();
     await act(() => images.loadImageManifest());
-    fireEvent.click(
-      within(screen.getAllByTestId("plan-slot-card")[2]!).getByRole("button"),
-    );
+    fireEvent.click(within(screen.getAllByTestId("plan-slot-card")[2]!).getByRole("button"));
     fireEvent.click(screen.getByRole("button", { name: /詳しく見る|View details/ }));
     expect(screen.getByRole("dialog", { name: plan.slots[2]!.title })).toBeInTheDocument();
     expect(screen.queryByRole("img", { name: /イメージ|Illustrative/ })).toBeNull();
@@ -107,25 +102,56 @@ it.each(["empty", "network", "http", "invalid"])(
   },
 );
 
-it.each(["ja", "en"] as const)("%s: lunch illustrations load on card and sheet", async lang => {
-  vi.stubGlobal("fetch", vi.fn(async (url: string) => ({ ok: true, json: async () => url.includes("/lunch/") ? {
-    "LUNCH-0001": { alt: "牧場" }, "LUNCH-bad": { alt: "invalid" }, "LUNCH-0002": { alt: "failed", ok: false },
-  } : {} })));
+it.each(["ja", "en"] as const)("%s: lunch illustrations load on card and sheet", async (lang) => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () =>
+        url.includes("/lunch/")
+          ? {
+              "LUNCH-0001": { alt: "牧場" },
+              "LUNCH-bad": { alt: "invalid" },
+              "LUNCH-0002": { alt: "failed", ok: false },
+            }
+          : {},
+    })),
+  );
   const { PlanItinerary } = await import("../src/app/components/PlanItinerary");
   const { LangProvider } = await import("../src/app/lib/i18n");
   const lunchPlan = structuredClone(plan);
-  lunchPlan.slots = [{ ...plan.slots[2]!, kind: "lunch", title: "Farm", lunch: {
-    spot_id: "LUNCH-0001", name: "Farm", food: null, hours: null, checks: [], experience: null, position: "between", near_label: null, packed: false, options: [],
-  }}];
-  render(<LangProvider initial={lang}><PlanItinerary plan={lunchPlan} onAction={vi.fn()} /></LangProvider>);
+  lunchPlan.slots = [
+    {
+      ...plan.slots[2]!,
+      kind: "lunch",
+      title: "Farm",
+      lunch: {
+        spot_id: "LUNCH-0001",
+        name: "Farm",
+        food: null,
+        hours: null,
+        checks: [],
+        experience: null,
+        position: "between",
+        near_label: null,
+        packed: false,
+        options: [],
+      },
+    },
+  ];
+  render(
+    <LangProvider initial={lang}>
+      <PlanItinerary plan={lunchPlan} onAction={vi.fn()} />
+    </LangProvider>,
+  );
   const images = await import("../src/app/lib/images");
   await act(() => images.loadLunchImageManifest());
   expect(screen.getByRole("img", { name: "Farm" })).toHaveAttribute("src", "/images/lunch/LUNCH-0001.jpg");
   expect(screen.getByRole("img", { name: "Farm" })).toHaveAttribute("width", "64");
   expect(images.lunchImage("LUNCH-bad")).toBeNull();
   expect(images.lunchImage("LUNCH-0002")).toBeNull();
-  fireEvent.click(screen.getByRole("button", {name: /詳しく見る|View details/}));
-  const sheet = screen.getByRole("dialog", {name: "Farm"});
+  fireEvent.click(screen.getByRole("button", { name: /詳しく見る|View details/ }));
+  const sheet = screen.getByRole("dialog", { name: "Farm" });
   expect(within(sheet).getByRole("img")).toHaveAttribute("src", "/images/lunch/LUNCH-0001.jpg");
   expect(sheet.querySelector("figcaption")).toBeNull();
 });

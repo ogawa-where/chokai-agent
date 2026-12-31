@@ -34,9 +34,7 @@ function proxiedSegments(conf: string): string[] {
   return found;
 }
 
-const nginx = new Set(
-  NGINX_FILES.flatMap((f) => proxiedSegments(readFileSync(path.join(root, f), "utf8"))),
-);
+const nginx = new Set(NGINX_FILES.flatMap((f) => proxiedSegments(readFileSync(path.join(root, f), "utf8"))));
 const vite = new Set(
   Object.keys(config.server?.proxy ?? {}).map((k) => k.replace(/^\^/, "").split("/")[1]!.replace(/\(.*$/, "")),
 );

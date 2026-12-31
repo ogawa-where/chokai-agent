@@ -1,0 +1,173 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: "0.12.1"
+  # Makefile の RUFF_VERSION と同じ版にする
+  RUFF_VERSION: "0.17.8"
+  # 型検査の版（手元の uvx basedpyright と同じ）
+  BASEDPYRIGHT_VERSION: "1.40.3"
+
+jobs:
+  backend-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: ruff
+        working-directory: backend
+        run: uvx ruff@${{ env.RUFF_VERSION }} check app tests ../eval ../scripts
+      - name: ruff format
+        working-directory: backend
+        run: >-
+          uvx ruff@${{ env.RUFF_VERSION }} format --config pyproject.toml --check
+          app tests ../eval ../scripts ../stt ../model-switcher ../chokai_knowledge/tools
+      # 型検査は依存（torch など）の型を解決するため、テストと同じ CPU 版の環境を使う
+      - name: 依存を入れる（uv.lock の版・CPU 版 torch）
+        working-directory: backend
+        run: |
+          uv venv .venv --python 3.12
+          uv export --frozen --no-hashes --no-emit-project --no-header --group dev | grep -vE '^(nvidia-|cuda-|triton==)' > "$RUNNER_TEMP/requirements-ci.txt"
+          uv pip install --python .venv/bin/python --torch-backend=cpu --no-deps -r "$RUNNER_TEMP/requirements-ci.txt"
+          uv pip check --python .venv/bin/python
+      - name: basedpyright
+        working-directory: backend
+        run: uvx basedpyright@${{ env.BASEDPYRIGHT_VERSION }} --pythonpath .venv/bin/python
+
+  backend-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [1, 2, 3, 4]
+    env:
+      # GPU・モデル・検索の索引（backend/.cache）は無い。-m slow（10 本）は pyproject の既定で外れる。
+      CUDA_VISIBLE_DEVICES: ""
+      EMBED_DEVICE: cpu
+      HF_HUB_OFFLINE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      # 版は uv.lock どおり（手元と同じ）。lock のままだと Linux で CUDA 一式（数 GB）を引くので、
+      # CUDA の行（nvidia-・cuda-・triton）を除き、torch だけ --torch-backend=cpu で同じ版の CPU 版にする
+      - name: 依存を入れる（uv.lock の版・CPU 版 torch）
+        working-directory: backend
+        run: |
+          uv venv .venv --python 3.12
+          uv export --frozen --no-hashes --no-emit-project --no-header --group dev | grep -vE '^(nvidia-|cuda-|triton==)' > "$RUNNER_TEMP/requirements-ci.txt"
+          uv pip install --python .venv/bin/python --torch-backend=cpu --no-deps -r "$RUNNER_TEMP/requirements-ci.txt"
+          uv pip check --python .venv/bin/python
+      # DB を使わないテストを 4 つに分け、各ジョブの中でもプロセスを分けて並列で流す
+      - name: pytest（並列・4 分割）
+        working-directory: backend
+        run: .venv/bin/python -m pytest -q -p no:cacheprovider -n auto --splits 4 --group ${{ matrix.group }} --splitting-algorithm least_duration -m 'not slow and not db'
+
+  backend-db-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: pw
+          POSTGRES_DB: chokai_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # GPU・モデル・検索の索引（backend/.cache）は無い。-m slow（10 本）は pyproject の既定で外れる。
+      CUDA_VISIBLE_DEVICES: ""
+      EMBED_DEVICE: cpu
+      HF_HUB_OFFLINE: "1"
+      DATABASE_URL_TEST: postgresql+asyncpg://postgres:pw@127.0.0.1:5432/chokai_test
+      REQUIRE_DB: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      # 版は uv.lock どおり（手元と同じ）。lock のままだと Linux で CUDA 一式（数 GB）を引くので、
+      # CUDA の行（nvidia-・cuda-・triton）を除き、torch だけ --torch-backend=cpu で同じ版の CPU 版にする
+      - name: 依存を入れる（uv.lock の版・CPU 版 torch）
+        working-directory: backend
+        run: |
+          uv venv .venv --python 3.12
+          uv export --frozen --no-hashes --no-emit-project --no-header --group dev | grep -vE '^(nvidia-|cuda-|triton==)' > "$RUNNER_TEMP/requirements-ci.txt"
+          uv pip install --python .venv/bin/python --torch-backend=cpu --no-deps -r "$RUNNER_TEMP/requirements-ci.txt"
+          uv pip check --python .venv/bin/python
+      # db マーカーのテストは 1 つの DB を共有するので 1 プロセスで流す
+      - name: pytest（db）
+        working-directory: backend
+        run: .venv/bin/python -m pytest -q -p no:cacheprovider -m 'db and not slow'
+      # backend の環境で動く（モデル・DB は使わない）
+      - name: pytest（eval・model-switcher）
+        run: backend/.venv/bin/python -m pytest -q -p no:cacheprovider eval/tests model-switcher
+      - name: 知識データの検証
+        run: backend/.venv/bin/python chokai_knowledge/tools/validate_data.py
+
+  # stt は自前の依存（faster-whisper・PyAV）。モデルは取得せず、テストは CPU で数秒
+  stt-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HF_HUB_OFFLINE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: 依存を入れる
+        working-directory: stt
+        run: |
+          uv venv .venv --python 3.12
+          uv pip install --python .venv/bin/python -r requirements.txt pytest==9.1.1 httpx==0.28.1
+      - name: pytest
+        working-directory: stt
+        run: .venv/bin/python -m pytest -q -p no:cacheprovider tests
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run fmt:check
+      - run: npx vitest run
+      - run: npx vite build

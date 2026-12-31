@@ -3,10 +3,8 @@ import type { Geometry } from "geojson";
 // 全ポリゴンを探し、穴を除き、境界から最も遠い点の周りでグリッドを細かくする。
 // 経度は現地の距離に合わせて縮める。
 export function interiorPoint(geometry: Geometry): [number, number] {
-  if (geometry.type !== "Polygon" && geometry.type !== "MultiPolygon")
-    throw new Error("polygon required");
-  const polygons =
-    geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
+  if (geometry.type !== "Polygon" && geometry.type !== "MultiPolygon") throw new Error("polygon required");
+  const polygons = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
   let best = { x: 0, y: 0, distance: -Infinity };
   for (const rings of polygons) {
     const scale = Math.cos((rings[0]![0]![1]! * Math.PI) / 180);
@@ -20,17 +18,10 @@ export function interiorPoint(geometry: Geometry): [number, number] {
         for (let i = 0; i < ring.length; i++) {
           const a = ring[i]!,
             b = ring[(i + 1) % ring.length]!;
-          if (
-            a[1] > y !== b[1] > y &&
-            x < a[0] + ((y - a[1]) * (b[0] - a[0])) / (b[1] - a[1])
-          )
-            inside = !inside;
+          if (a[1] > y !== b[1] > y && x < a[0] + ((y - a[1]) * (b[0] - a[0])) / (b[1] - a[1])) inside = !inside;
           const dx = b[0] - a[0],
             dy = b[1] - a[1];
-          const t = Math.max(
-            0,
-            Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)),
-          );
+          const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
           nearest = Math.min(nearest, Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy));
         }
       return inside ? nearest : -nearest;

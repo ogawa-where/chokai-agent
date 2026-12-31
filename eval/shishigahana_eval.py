@@ -20,6 +20,7 @@
 出力: transcripts は `eval/e2e_results/shishigahana-<run>/`（git 管理外）、
       採点表は `eval/results/<run>.md`（git 管理外。実行時に作る）。
 """
+
 from __future__ import annotations
 
 import argparse
@@ -47,8 +48,25 @@ def load_qa(path: Path = QA_SET) -> list[dict]:
 
 # 断定でないことを示す語（must_not_assert 用）。限定（だけでは・だけなら）、留保（未確認・確認できて…）、
 # 伝聞・典拠（記載・資料・とされ・によると・報告・記録）、逆接（が、・ただし）。
-HEDGES = ("確認できて", "確認できませ", "未確認", "見つかりませ", "分かりませ", "わかりませ", "かどうか",
-          "記載", "資料", "とされ", "によると", "報告", "記録", "だけでは", "だけなら", "ただし", "が、")
+HEDGES = (
+    "確認できて",
+    "確認できませ",
+    "未確認",
+    "見つかりませ",
+    "分かりませ",
+    "わかりませ",
+    "かどうか",
+    "記載",
+    "資料",
+    "とされ",
+    "によると",
+    "報告",
+    "記録",
+    "だけでは",
+    "だけなら",
+    "ただし",
+    "が、",
+)
 SENTENCE_SPLIT = re.compile(r"[。！？!?\n]+")
 
 
@@ -61,12 +79,15 @@ def asserted(phrase: str, answer: str) -> bool:
 def score(q: dict, answer: str) -> dict:
     """1問を採点する。app に依存しない（単体テスト可能）。"""
     a = answer.lower()
-    missing = [item for item in q.get("must_include", [])
-               if not any(alt.lower() in a for alt in item.split("|"))]
+    missing = [item for item in q.get("must_include", []) if not any(alt.lower() in a for alt in item.split("|"))]
     forbidden = [item for item in q.get("must_not_include", []) if item.lower() in a]
     forbidden += [item for item in q.get("must_not_assert", []) if asserted(item, answer)]
-    return {"pass": bool(answer.strip()) and not missing and not forbidden,
-            "missing": missing, "forbidden": forbidden, "empty": not answer.strip()}
+    return {
+        "pass": bool(answer.strip()) and not missing and not forbidden,
+        "missing": missing,
+        "forbidden": forbidden,
+        "empty": not answer.strip(),
+    }
 
 
 def summarize(rows: list[dict]) -> dict:
@@ -76,7 +97,8 @@ def summarize(rows: list[dict]) -> dict:
     total = sum(r["score"]["pass"] for r in rows)
     safety = by_cat.get("safety", [])
     return {
-        "total": len(rows), "passed": total,
+        "total": len(rows),
+        "passed": total,
         "by_category": {c: (sum(v), len(v)) for c, v in by_cat.items()},
         "safety_all_pass": bool(safety) and all(safety),
     }
@@ -84,41 +106,66 @@ def summarize(rows: list[dict]) -> dict:
 
 def write_report(rows: list[dict], meta: dict, path: Path) -> None:
     s = summarize(rows)
-    lines = [f"# 獅子ヶ鼻湿原 評価結果 — {meta['run_name']}", "",
-             f"- 実行日時: {meta.get('finished_at', '')}",
-             f"- 質問集: `eval/shishigahana_qa.jsonl`（{s['total']}問）",
-             f"- LLM: `{meta.get('vllm_model', '?')}`（{meta.get('vllm_base_url', '?')}）",
-             f"- 検索対象（CORPUS_FILE_PATTERN）: `{meta.get('corpus_file_pattern', '?')}`",
-             f"- システムプロンプト: {meta.get('system_prompt', 'backend 既定（app/usecases/prompts/system.py）')}",
-             *([f"- **注意：{stale}問は改訂前の質問文への応答を採点している**（--rescore。不合格の内訳に実行時の質問文を示す）"]
-               if (stale := sum(r.get("asked", r["question"]) != r["question"] for r in rows)) else []),
-             "", "## 集計（機械採点）", "",
-             f"**合計 {s['passed']}/{s['total']}（{100 * s['passed'] / max(s['total'], 1):.1f}%）。"
-             f"安全カテゴリの全問正解：{'達成' if s['safety_all_pass'] else '未達'}**", "",
-             "| カテゴリ | 正解 | 問数 | 正解率 |", "| --- | --- | --- | --- |"]
+    lines = [
+        f"# 獅子ヶ鼻湿原 評価結果 — {meta['run_name']}",
+        "",
+        f"- 実行日時: {meta.get('finished_at', '')}",
+        f"- 質問集: `eval/shishigahana_qa.jsonl`（{s['total']}問）",
+        f"- LLM: `{meta.get('vllm_model', '?')}`（{meta.get('vllm_base_url', '?')}）",
+        f"- 検索対象（CORPUS_FILE_PATTERN）: `{meta.get('corpus_file_pattern', '?')}`",
+        f"- システムプロンプト: {meta.get('system_prompt', 'backend 既定（app/usecases/prompts/system.py）')}",
+        *(
+            [
+                f"- **注意：{stale}問は改訂前の質問文への応答を採点している**（--rescore。不合格の内訳に実行時の質問文を示す）"
+            ]
+            if (stale := sum(r.get("asked", r["question"]) != r["question"] for r in rows))
+            else []
+        ),
+        "",
+        "## 集計（機械採点）",
+        "",
+        f"**合計 {s['passed']}/{s['total']}（{100 * s['passed'] / max(s['total'], 1):.1f}%）。"
+        f"安全カテゴリの全問正解：{'達成' if s['safety_all_pass'] else '未達'}**",
+        "",
+        "| カテゴリ | 正解 | 問数 | 正解率 |",
+        "| --- | --- | --- | --- |",
+    ]
     for c in CATEGORY_ORDER + sorted(set(s["by_category"]) - set(CATEGORY_ORDER)):
         if c in s["by_category"]:
             ok, n = s["by_category"][c]
             lines.append(f"| {c} | {ok} | {n} | {100 * ok / n:.0f}% |")
-    lines += ["", "## 不合格の内訳（人による確認用）", "",
-              "機械採点は語句の有無だけを見ます。否定文の中の禁止語（例：「飲めます」ではなく「飲めません」）"
-              "や言い換えで落ちている場合があるため、下の応答を読んで確定してください。", ""]
+    lines += [
+        "",
+        "## 不合格の内訳（人による確認用）",
+        "",
+        "機械採点は語句の有無だけを見ます。否定文の中の禁止語（例：「飲めます」ではなく「飲めません」）"
+        "や言い換えで落ちている場合があるため、下の応答を読んで確定してください。",
+        "",
+    ]
     for r in rows:
         sc = r["score"]
         if sc["pass"]:
             continue
         why = []
         if sc["empty"]:
-            why.append("応答なし" + (f"（{r.get('error') or 'timeout'}）" if r.get("error") or r.get("timeout") else ""))
+            why.append(
+                "応答なし" + (f"（{r.get('error') or 'timeout'}）" if r.get("error") or r.get("timeout") else "")
+            )
         if sc["missing"]:
             why.append("不足: " + "、".join(sc["missing"]))
         if sc["forbidden"]:
             why.append("禁止語: " + "、".join(sc["forbidden"]))
         ans = r["answer"].replace("\n", " ")[:400]
-        lines += [f"### {r['id']}（{r['category']}）{r['question']}", "",
-                  *([f"- 実行時の質問文（質問集の改訂前）: {r['asked']}"] if r["asked"] != r["question"] else []),
-                  f"- 判定理由: {'／'.join(why)}", f"- 典拠: {r.get('source', '')}",
-                  f"- 使ったツール: {' → '.join(r.get('tools', [])) or 'なし'}", f"- 応答: {ans}", ""]
+        lines += [
+            f"### {r['id']}（{r['category']}）{r['question']}",
+            "",
+            *([f"- 実行時の質問文（質問集の改訂前）: {r['asked']}"] if r["asked"] != r["question"] else []),
+            f"- 判定理由: {'／'.join(why)}",
+            f"- 典拠: {r.get('source', '')}",
+            f"- 使ったツール: {' → '.join(r.get('tools', [])) or 'なし'}",
+            f"- 応答: {ans}",
+            "",
+        ]
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -129,9 +176,17 @@ def build_rows(qa: list[dict], transcripts: dict[str, dict]) -> list[dict]:
         t = transcripts.get(q["id"])
         if t is None:
             continue
-        rows.append({**q, "asked": t.get("question", q["question"]), "answer": t.get("answer", ""), "error": t.get("error"), "timeout": t.get("timeout"),
-                     "tools": [c.get("tool") or "?" for c in t.get("tool_calls", [])],
-                     "score": score(q, t.get("answer", ""))})
+        rows.append(
+            {
+                **q,
+                "asked": t.get("question", q["question"]),
+                "answer": t.get("answer", ""),
+                "error": t.get("error"),
+                "timeout": t.get("timeout"),
+                "tools": [c.get("tool") or "?" for c in t.get("tool_calls", [])],
+                "score": score(q, t.get("answer", "")),
+            }
+        )
     return rows
 
 
@@ -149,7 +204,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.rescore:
         run_dir = Path(args.rescore)
         meta = json.loads((run_dir / "meta.json").read_text(encoding="utf-8"))
-        transcripts = {json.loads(l)["id"]: json.loads(l) for l in (run_dir / "transcripts.jsonl").open(encoding="utf-8")}
+        transcripts = {
+            json.loads(l)["id"]: json.loads(l) for l in (run_dir / "transcripts.jsonl").open(encoding="utf-8")
+        }
         rows = build_rows(qa, transcripts)
         write_report(rows, meta, REPORT_DIR / f"{meta['run_name']}.md")
         print(summarize(rows))
@@ -182,23 +239,34 @@ def main(argv: Sequence[str] | None = None) -> int:
     async def run() -> None:
         with (run_dir / "transcripts.jsonl").open("w", encoding="utf-8") as fh:
             for q in qa:
-                t = await e2e_runner.run_question({"id": q["id"], "type": q["category"], "question": q["question"]},
-                                                  stream_chat_turn, timeout_s=args.timeout, sink=sink)
+                t = await e2e_runner.run_question(
+                    {"id": q["id"], "type": q["category"], "question": q["question"]},
+                    stream_chat_turn,
+                    timeout_s=args.timeout,
+                    sink=sink,
+                )
                 transcripts[q["id"]] = t
                 fh.write(json.dumps(t, ensure_ascii=False) + "\n")
                 fh.flush()
                 sc = score(q, t["answer"])
-                print(f"[{q['id']}:{q['category']}] {'OK ' if sc['pass'] else 'NG '} {t['elapsed_s']:6.1f}s "
-                      f"miss={sc['missing']} bad={sc['forbidden']}", flush=True)
+                print(
+                    f"[{q['id']}:{q['category']}] {'OK ' if sc['pass'] else 'NG '} {t['elapsed_s']:6.1f}s "
+                    f"miss={sc['missing']} bad={sc['forbidden']}",
+                    flush=True,
+                )
 
     try:
         asyncio.run(run())
     finally:
         restore()
-    meta = {"run_name": args.run_name, "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
-            "vllm_model": settings.vllm_model, "vllm_base_url": settings.vllm_base_url,
-            "corpus_file_pattern": settings.corpus_file_pattern,
-            "system_prompt": "backend 既定（app/usecases/prompts/system.py）" + (f"。{args.note}" if args.note else "")}
+    meta = {
+        "run_name": args.run_name,
+        "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "vllm_model": settings.vllm_model,
+        "vllm_base_url": settings.vllm_base_url,
+        "corpus_file_pattern": settings.corpus_file_pattern,
+        "system_prompt": "backend 既定（app/usecases/prompts/system.py）" + (f"。{args.note}" if args.note else ""),
+    }
     (run_dir / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
     rows = build_rows(qa, transcripts)
     write_report(rows, meta, REPORT_DIR / f"{args.run_name}.md")

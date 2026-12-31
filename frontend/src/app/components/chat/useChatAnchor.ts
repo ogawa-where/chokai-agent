@@ -26,14 +26,29 @@ export function useChatAnchor() {
     revealPlanRef.current = false;
   };
   // 利用者が自分でスクロールしたら、発話を固定する追従をやめる。
-  const releasePin = () => { pinnedRef.current = false; };
+  const releasePin = () => {
+    pinnedRef.current = false;
+  };
   const releasePinByKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (["PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown", " "].includes(e.key) && !(e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement)) releasePin();
+    if (
+      ["PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown", " "].includes(e.key) &&
+      !(e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement)
+    )
+      releasePin();
   };
 
   return {
-    scrollContainerRef, hasSubmittedRef, shouldAnchorUserRef, pinnedRef, spacerAdjustRunsRef, revealPlanRef, freeAnswerAnchorRef, restoreScrollRef,
-    anchorLatestUser, releasePin, releasePinByKey,
+    scrollContainerRef,
+    hasSubmittedRef,
+    shouldAnchorUserRef,
+    pinnedRef,
+    spacerAdjustRunsRef,
+    revealPlanRef,
+    freeAnswerAnchorRef,
+    restoreScrollRef,
+    anchorLatestUser,
+    releasePin,
+    releasePinByKey,
   };
 }
 

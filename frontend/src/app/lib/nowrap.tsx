@@ -7,12 +7,20 @@ const MAX_NOWRAP = 24;
 export function keepHyphenated(text: string): ReactNode {
   if (!/[\p{L}\p{N}]-[\p{L}\p{N}]/u.test(text)) return text;
   return text.split(/([\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)+)/u).map((part, i) =>
-    i % 2 && part.length <= MAX_NOWRAP ? <span key={i} className="whitespace-nowrap">{part}</span> : part);
+    i % 2 && part.length <= MAX_NOWRAP ? (
+      <span key={i} className="whitespace-nowrap">
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  );
 }
 
 /** React の children のうち文字列だけに keepHyphenated を当てる（強調などの要素はそのまま）。 */
 export function keepHyphenatedChildren(children: ReactNode): ReactNode {
   if (typeof children === "string") return keepHyphenated(children);
-  if (Array.isArray(children)) return children.map((c, i) => typeof c === "string" ? <Fragment key={i}>{keepHyphenated(c)}</Fragment> : c);
+  if (Array.isArray(children))
+    return children.map((c, i) => (typeof c === "string" ? <Fragment key={i}>{keepHyphenated(c)}</Fragment> : c));
   return children;
 }

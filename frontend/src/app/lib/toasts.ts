@@ -3,12 +3,19 @@
 import { useSyncExternalStore } from "react";
 import type { TKey } from "./i18n";
 
-export interface Toast { id: number; undo?: () => Promise<void>; messageKey?: TKey }
+export interface Toast {
+  id: number;
+  undo?: () => Promise<void>;
+  messageKey?: TKey;
+}
 let nextId = 0;
 let toasts: Toast[] = [];
 const listeners = new Set<() => void>();
-const notify = () => listeners.forEach(fn => fn());
-export const dismissToast = (id: number) => { toasts = toasts.filter(d => d.id !== id); notify(); };
+const notify = () => listeners.forEach((fn) => fn());
+export const dismissToast = (id: number) => {
+  toasts = toasts.filter((d) => d.id !== id);
+  notify();
+};
 export function showDeleted(undo: () => Promise<void>) {
   toasts = [...toasts, { id: ++nextId, undo }];
   notify();
@@ -19,7 +26,18 @@ export function showNotice(messageKey: TKey) {
   notify();
 }
 export function useToasts(): Toast[] {
-  return useSyncExternalStore(fn => { listeners.add(fn); return () => { listeners.delete(fn); }; }, () => toasts);
+  return useSyncExternalStore(
+    (fn) => {
+      listeners.add(fn);
+      return () => {
+        listeners.delete(fn);
+      };
+    },
+    () => toasts,
+  );
 }
 /** 全部消す（テスト間で残さないため）。 */
-export function clearToasts() { toasts = []; notify(); }
+export function clearToasts() {
+  toasts = [];
+  notify();
+}

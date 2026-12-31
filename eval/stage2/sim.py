@@ -17,6 +17,7 @@
 E6: 反応を確率 flip で誤らせる（「外す」の対象を好みの体験にする／チップの関心を取り違える）。
 方式 A（規則表だけ）: 「興味がない」で即 avoid、チップで即 mean=+2（確からしさを持たない）。
 """
+
 from __future__ import annotations
 
 import os
@@ -30,9 +31,6 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "backend"))
-sys.path.insert(0, str(REPO / "backend" / "tests"))
-
-from planning_fakes import NOW, fair, rain
 
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import Interest, PlanAction, PlanState
@@ -42,6 +40,7 @@ from app.usecases.planning.core import scoring
 from app.usecases.planning.core.gates import evaluate
 from app.usecases.planning.core.plan_context import PlanContext
 from app.usecases.planning.run.engine import plan
+from tests.support.planning_fakes import NOW, fair, rain
 
 TAGS = ("mountain", "wetland_forest", "water", "faith_history", "food", "onsen", "snow", "drive_cycle")
 CAP = 10
@@ -50,8 +49,14 @@ CAP = 10
 DATES = [Date(2026, 10, 13) + timedelta(days=i) for i in range(365)]
 
 DEFAULTS = {
-    "W_CHIP": 2.0, "W_INF": 1.0, "SECONDARY_MATCH": 0.3, "PAIR_MIN_SCORE": 0.35, "PAIR_WEIGHT": 0.5,
-    "RAIN_OUTDOOR": 0.7, "MORNING_TOLERANCE": 0.02, "LIKED_MIN": 1.0,
+    "W_CHIP": 2.0,
+    "W_INF": 1.0,
+    "SECONDARY_MATCH": 0.3,
+    "PAIR_MIN_SCORE": 0.35,
+    "PAIR_WEIGHT": 0.5,
+    "RAIN_OUTDOOR": 0.7,
+    "MORNING_TOLERANCE": 0.02,
+    "LIKED_MIN": 1.0,
 }
 
 
@@ -70,6 +75,7 @@ def _picky_bad(p: Persona, aid: str) -> bool:
     if not p.picky:
         return False
     import zlib
+
     return zlib.crc32(f"{p.name}|{aid}".encode()) % p.picky == 0
 
 
@@ -83,8 +89,7 @@ PERSONAS = [
     Persona("wrong_inference", {"water": 1, "wetland_forest": -1}, (("infer", "wetland_forest", 1),)),
     Persona("two_likes_additive", {"wetland_forest": 1, "faith_history": 1}, (("chip", "wetland_forest"),)),
     Persona("food_no_mountain", {"food": 1, "mountain": -1}, (("infer", "food", 1),), chip_user=False),
-    Persona("family_onsen_water", {"onsen": 1, "water": 1},
-            (("cond", "youngest", "preschool"), ("chip", "onsen"))),
+    Persona("family_onsen_water", {"onsen": 1, "water": 1}, (("cond", "youngest", "preschool"), ("chip", "onsen"))),
     Persona("nocar_faith", {"faith_history": 1}, (("cond", "has_car", False), ("infer", "faith_history", 1))),
     Persona("hard_mountain", {"mountain": 1}, (("cond", "effort", "hard"), ("chip", "mountain"))),
     Persona("easy_wetland", {"wetland_forest": 1}, (("chip", "wetland_forest"),), max_fitness=2),
@@ -274,8 +279,7 @@ def run_session(p: Persona, day: Date, cfg: dict) -> SessionResult:
         st = payload.plan_state
         new = _items(payload)
         target_id = act.activity_id if act.kind == "remove" else None
-        unintended += sum(1 for a in ids if a != target_id and a not in new
-                          and _ua(p, a) > 0)
+        unintended += sum(1 for a in ids if a != target_id and a not in new and _ua(p, a) > 0)
         ids = new
         rounds += 1
         ok = accepted(p, ids, tgt)
@@ -283,8 +287,7 @@ def run_session(p: Persona, day: Date, cfg: dict) -> SessionResult:
     hl = _liked(p)
     jac = len(liked_now & hl) / len(liked_now | hl) if (liked_now | hl) else 1.0
     wa = sum(1 for t in hl if st.interests.get(t) and st.interests[t].avoid)
-    return SessionResult(p.name, day.isoformat(), rounds if ok else CAP + 1, ok, unintended, flips, jac, wa,
-                         first, ids)
+    return SessionResult(p.name, day.isoformat(), rounds if ok else CAP + 1, ok, unintended, flips, jac, wa, first, ids)
 
 
 def _job(args):
@@ -317,8 +320,13 @@ def summarize(rs: list[SessionResult]) -> dict:
 # プランの形の指標（雨の日版・午前の空き）
 
 STATE_VARIANTS = [
-    {}, {"youngest": "preschool"}, {"has_car": False}, {"effort": "easy"}, {"effort": "hard"},
-    {"party_size": 1}, {"has_75plus": True},
+    {},
+    {"youngest": "preschool"},
+    {"has_car": False},
+    {"effort": "easy"},
+    {"effort": "hard"},
+    {"party_size": 1},
+    {"has_75plus": True},
 ]
 
 
@@ -338,10 +346,14 @@ def _shape_job(args):
     acts = [s for s in p.slots if s.activity_id]
     by_slot = {s.slot for s in acts}
     return {
-        "mode": p.mode, "n": len(acts),
+        "mode": p.mode,
+        "n": len(acts),
         "w01": sum(1 for s in acts if D.activities[s.activity_id].weather <= 1),
-        "free_ma": int(bool(acts) and ("morning" not in by_slot or "afternoon" not in by_slot)
-                       and not any(s.span > 1 for s in acts)),
+        "free_ma": int(
+            bool(acts)
+            and ("morning" not in by_slot or "afternoon" not in by_slot)
+            and not any(s.span > 1 for s in acts)
+        ),
         "morning_empty": int(bool(acts) and "morning" not in by_slot and not any(s.span > 1 for s in acts)),
         "empty": int(not acts),
         "pairs": sum(1 for s in acts if s.order_in_slot == 2),
@@ -369,12 +381,14 @@ def shape_metrics(cfg: dict, weather_kind: str, pool, step: int = 7) -> dict:
 
 def cpu_pool():
     import multiprocessing as mp
+
     return mp.get_context("fork").Pool(max(1, (os.cpu_count() or 2) - 2))
 
 
 if __name__ == "__main__":  # 動作確認: 既定の設定で1回
     import json
     import time
+
     t = time.time()
     with cpu_pool() as pool:
         rs = run_config({}, pool)

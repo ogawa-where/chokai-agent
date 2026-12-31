@@ -14,20 +14,23 @@ export function GreetingBlock({ t, showRidge }: { t: Translate; showRidge: boole
   return (
     <div className="empty-greeting w-full text-center">
       <HomeForest showRidge={showRidge}>
-      <h1 className="text-foreground balanced-text font-bold" style={{ fontSize: "1.5rem" }}>
-        {t("app.name")}
-      </h1>
-      <p
-        className="empty-guidance mt-3 text-muted-foreground leading-[1.8] whitespace-pre-line balanced-text"
-        style={{ fontSize: "1rem" }}
-      >
-        {t("chat.greeting")}
-      </p>
-      <p data-testid="empty-scope" className="empty-scope mt-2 text-muted-foreground leading-[1.7] balanced-text" style={{ fontSize: "0.875rem" }}>
-        {t("chat.scope")}
-      </p>
+        <h1 className="text-foreground balanced-text font-bold" style={{ fontSize: "1.5rem" }}>
+          {t("app.name")}
+        </h1>
+        <p
+          className="empty-guidance mt-3 text-muted-foreground leading-[1.8] whitespace-pre-line balanced-text"
+          style={{ fontSize: "1rem" }}
+        >
+          {t("chat.greeting")}
+        </p>
+        <p
+          data-testid="empty-scope"
+          className="empty-scope mt-2 text-muted-foreground leading-[1.7] balanced-text"
+          style={{ fontSize: "0.875rem" }}
+        >
+          {t("chat.scope")}
+        </p>
       </HomeForest>
-
     </div>
   );
 }
@@ -59,9 +62,15 @@ export function StartersBlock({
           <span className="entry-description">{t("chat.ask_description")}</span>
         </button>
       </div>
-      {askMode && <div className="question-examples" role="group" aria-label={t("chat.ask_entry")}>
-        {QUESTION_EXAMPLES.map(key => <button key={key} className="starter" disabled={inputLocked} onClick={() => onExample(t(key))}>{t(key)}</button>)}
-      </div>}
+      {askMode && (
+        <div className="question-examples" role="group" aria-label={t("chat.ask_entry")}>
+          {QUESTION_EXAMPLES.map((key) => (
+            <button key={key} className="starter" disabled={inputLocked} onClick={() => onExample(t(key))}>
+              {t(key)}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -86,30 +95,36 @@ export function LoadFailedBlock({ t, onReload }: { t: Translate; onReload: () =>
 }
 
 // 入力欄の上の「最下部へ」。矢印の下地（本文の文字に矢印が重ならないよう、背景色へ溶ける帯）つき。
-export function ScrollBottomButton({ t, scrollContainerRef }: { t: Translate; scrollContainerRef: RefObject<HTMLDivElement | null> }) {
+export function ScrollBottomButton({
+  t,
+  scrollContainerRef,
+}: {
+  t: Translate;
+  scrollContainerRef: RefObject<HTMLDivElement | null>;
+}) {
   return (
     <>
-    {/* 矢印の下地：本文の文字に矢印が重ならないよう、入力欄の上に背景色へ溶ける帯を重ねる */}
-    <div
-      aria-hidden="true"
-      data-testid="chat-scroll-fade"
-      className="pointer-events-none absolute bottom-full left-0 right-0 h-[80px] max-lg:group-focus-within/composer:hidden"
-      style={{ background: "linear-gradient(to top, var(--background) 72%, transparent)" }}
-    />
-    <button
-      type="button"
-      onClick={() =>
-        scrollContainerRef.current?.scrollTo({
-          top: scrollContainerRef.current.scrollHeight,
-          behavior: "smooth",
-        })
-      }
-      aria-label={t("chat.scroll_bottom")}
-      data-testid="chat-scroll-bottom"
-      className="absolute bottom-[calc(100%+16px)] left-1/2 -translate-x-1/2 flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--input-background)] text-foreground max-lg:group-focus-within/composer:hidden"
-    >
-      <ArrowDown size={18} />
-    </button>
+      {/* 矢印の下地：本文の文字に矢印が重ならないよう、入力欄の上に背景色へ溶ける帯を重ねる */}
+      <div
+        aria-hidden="true"
+        data-testid="chat-scroll-fade"
+        className="pointer-events-none absolute bottom-full left-0 right-0 h-[80px] max-lg:group-focus-within/composer:hidden"
+        style={{ background: "linear-gradient(to top, var(--background) 72%, transparent)" }}
+      />
+      <button
+        type="button"
+        onClick={() =>
+          scrollContainerRef.current?.scrollTo({
+            top: scrollContainerRef.current.scrollHeight,
+            behavior: "smooth",
+          })
+        }
+        aria-label={t("chat.scroll_bottom")}
+        data-testid="chat-scroll-bottom"
+        className="absolute bottom-[calc(100%+16px)] left-1/2 -translate-x-1/2 flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--input-background)] text-foreground max-lg:group-focus-within/composer:hidden"
+      >
+        <ArrowDown size={18} />
+      </button>
     </>
   );
 }

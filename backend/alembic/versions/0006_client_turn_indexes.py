@@ -9,6 +9,7 @@ messages は小さい表（本番で 768 行）なので通常の CREATE INDEX�
 Revision ID: 0006
 Revises: 0005
 """
+
 from __future__ import annotations
 
 import sqlalchemy as sa

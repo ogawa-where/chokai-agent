@@ -1,4 +1,4 @@
-# 鳥海国定公園 観光AIエージェント（Stage 1）
+# 鳥海国定公園 観光AIエージェント
 # `make` でターゲット一覧、`make up` で 全サービスを一括起動する。
 
 SHELL := /bin/bash
@@ -26,24 +26,23 @@ OSRM_RUN := docker run --rm --user $(DOCKER_UID):$(DOCKER_GID) -v $(CURDIR)/$(OS
 # docker の一時ネットワークから compose のサービス名で叩く（ホストから公開ポートに届かない環境があるため）
 CURL_IMAGE := curlimages/curl:8.10.1
 
-VLLM_MODEL := cyankiwi/Qwen3.8-27B-AWQ-INT4
 HF_MODELS := models--cyankiwi--Qwen3.8-27B-AWQ-INT4 \
              models--cl-nagoya--ruri-v3-310m \
              models--BAAI--bge-m3
 
 .PHONY: help up down restart ps logs logs-vllm logs-backend logs-frontend build \
-        doctor test test-backend test-frontend check check-db validate eval index \
-        dev-vllm dev-backend dev-frontend db-shell osrm-build export-experiment
+        doctor test test-backend test-durations test-frontend check check-db validate eval index \
+        dev-backend dev-frontend db-shell osrm-build export-experiment
 
 help: ## ターゲット一覧を表示する
 	@echo "鳥海国定公園 観光AIエージェント — make ターゲット"
 	@echo ""
 	@grep -hE '^[a-zA-Z0-9_.-]+:.*## ' $(MAKEFILE_LIST) \
-		| awk 'BEGIN{FS=":.*## "}{printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
+		| awk 'BEGIN{FS=":.*## "}{printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
 	@echo ""
 	@echo "  例: make up / make logs-backend / make eval RUN=v8"
 	@echo "  PROD=1 を付けると公開用の上書き（compose.prod.yaml）を重ねる（例: make up PROD=1）"
-	@echo "  手動起動（venv 直叩き）は docs/08_eval_report.md"
+	@echo "  手動起動（venv 直叩き）は docs/development.md"
 
 # Docker 一括起動
 
@@ -149,7 +148,7 @@ doctor: ## 起動に必要な前提を1つずつ診断する
 		:)
 	@echo "==> 診断おわり（NG が無ければ make up）"
 
-osrm-build: ## ルート検索用に東北の道路網を取得・前処理する（data/osrm/。PROFILE=car|foot|all（既定 all）。済んだ段は飛ばす。FORCE=1 で選んだ手段をやり直す）
+osrm-build: ## 東北の道路網を取得・前処理する（PROFILE=car|foot|all、FORCE=1 でやり直す）
 	@case "$(or $(PROFILE),all)" in car|foot|all) ;; *) echo "PROFILE= は car / foot / all"; exit 1;; esac
 	@mkdir -p $(OSRM_DIR)
 	@# FORCE=1 は選んだ手段の出力だけ消す（車は pbf も消して取り直す。徒歩の pbf は車のものへのリンク／コピー）
@@ -191,8 +190,12 @@ db-shell: ## postgres に psql で入る
 
 test: test-backend test-frontend ## backend pytest（fast）と frontend vitest を実行する
 
-test-backend: ## backend の pytest（-m 'not slow'）
-	cd backend && .venv/bin/python -m pytest -q
+test-backend: ## backend の pytest（slow を除く。DB を使わないテストは並列、db は 1 プロセス）
+	cd backend && .venv/bin/python -m pytest -q -n auto -m 'not slow and not db'
+	cd backend && .venv/bin/python -m pytest -q -m 'db and not slow'
+
+test-durations: ## CI の分割に使う所要時間のファイル（backend/.test_durations）を作り直す（10 分ほど）
+	cd backend && HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 .venv/bin/python -m pytest -q -p no:cacheprovider -n 4 --store-durations --clean-durations -m 'not slow and not db'
 
 test-frontend: ## frontend の vitest
 	cd frontend && npm test
@@ -200,13 +203,18 @@ test-frontend: ## frontend の vitest
 check-db: ## PostgreSQL の統合テスト（pytest -m db）を使い捨ての postgres:16 で流す（docker が要る。pull しない。make check には含めない）
 	@scripts/check-db.sh
 
-check: ## 静的検査（backend の ruff、frontend の typecheck と lint。テストは含まない）
+# 整形の結果が版で変わらないよう固定する（CI の workflow と同じ版にする）
+RUFF_VERSION := 0.17.8
+
+check: ## 静的検査（backend の ruff と整形、frontend の typecheck・lint・整形。テストは含まない）
 	@command -v uvx >/dev/null 2>&1 || { echo "uvx が無い（uv を入れる: https://docs.astral.sh/uv/）"; exit 1; }
 	@test -d frontend/node_modules || { echo "frontend/node_modules が無い。cd frontend && npm ci を先に実行する"; exit 1; }
 	@rc=0; \
-	echo "==> backend: ruff"; (cd backend && uvx ruff check app tests ../eval ../scripts) || rc=1; \
+	echo "==> backend: ruff"; (cd backend && uvx ruff@$(RUFF_VERSION) check app tests ../eval ../scripts) || rc=1; \
+	echo "==> backend: ruff format"; (cd backend && uvx ruff@$(RUFF_VERSION) format --config pyproject.toml --check app tests ../eval ../scripts ../stt ../model-switcher ../chokai_knowledge/tools) || rc=1; \
 	echo "==> frontend: typecheck"; (cd frontend && npm run -s typecheck) || rc=1; \
 	echo "==> frontend: lint"; (cd frontend && npm run -s lint) || rc=1; \
+	echo "==> frontend: prettier"; (cd frontend && npm run -s fmt:check) || rc=1; \
 	exit $$rc
 
 validate: ## chokai_knowledge/data をスキーマと参照で検証する（鮮度の警告つき。TODAY=YYYY-MM-DD で基準日）
@@ -233,14 +241,6 @@ index: ## 検索インデックスを GPU で作り直す（ナレッジ更新�
 		exit $$status
 
 # 開発用のホスト起動
-
-dev-vllm: ## ホストの venv で vLLM を起動する（Docker を使わない）
-	VLLM_HOST_IP=127.0.0.1 VLLM_USE_FLASHINFER_SAMPLER=0 \
-		llm/.venv-vllm/bin/vllm serve $(VLLM_MODEL) \
-		--max-model-len 16384 --gpu-memory-utilization 0.95 \
-		--kv-cache-dtype fp8 --enforce-eager --max-num-seqs 4 --language-model-only \
-		--reasoning-parser qwen3 --enable-auto-tool-choice --tool-call-parser qwen3_coder \
-		--host 127.0.0.1 --port 8000
 
 dev-backend: ## ホストの venv で uvicorn を起動する（--reload）
 	cd backend && .venv/bin/uvicorn app.main:app --port 8100 --reload
@@ -303,7 +303,7 @@ day-end: ## 一日の終わり：バックアップ → 書き出し（db-backup
 	$(MAKE) export-experiment
 
 .PHONY: fast-create
-fast-create: ## 「はやい」のコンテナを初回作成する（起動しない）
+fast-create: ## 軽量モデル用の vLLM（vllm-fast）のコンテナを初回作成する（起動しない）
 	$(COMPOSE) --profile fast create vllm-fast
 
 .PHONY: cert

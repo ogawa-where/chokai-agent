@@ -6,6 +6,7 @@ Revision ID: 0001
 Revises:
 Create Date: 2026-10-17
 """
+
 from __future__ import annotations
 
 import sqlalchemy as sa
@@ -60,9 +61,7 @@ def upgrade() -> None:
     op.create_table(
         "messages",
         sa.Column("id", sa.BigInteger, primary_key=True),
-        sa.Column(
-            "conversation_id", sa.BigInteger, sa.ForeignKey("conversations.id"), nullable=False
-        ),
+        sa.Column("conversation_id", sa.BigInteger, sa.ForeignKey("conversations.id"), nullable=False),
         sa.Column("role", sa.String(16), nullable=False),
         sa.Column("content", sa.Text, nullable=False),
         sa.Column("created_at", TZ, nullable=False, server_default=NOW),
@@ -72,9 +71,7 @@ def upgrade() -> None:
     op.create_table(
         "plan_snapshots",
         sa.Column("id", sa.BigInteger, primary_key=True),
-        sa.Column(
-            "conversation_id", sa.BigInteger, sa.ForeignKey("conversations.id"), nullable=False
-        ),
+        sa.Column("conversation_id", sa.BigInteger, sa.ForeignKey("conversations.id"), nullable=False),
         sa.Column("seq", sa.Integer, nullable=False),
         sa.Column("created_at", TZ, nullable=False, server_default=NOW),
         sa.Column("payload", JSONB, nullable=False),
@@ -89,12 +86,8 @@ def upgrade() -> None:
         "saved_plans",
         sa.Column("id", sa.BigInteger, primary_key=True),
         sa.Column("user_id", sa.BigInteger, sa.ForeignKey("users.id"), nullable=False),
-        sa.Column(
-            "conversation_id", sa.BigInteger, sa.ForeignKey("conversations.id"), nullable=False
-        ),
-        sa.Column(
-            "snapshot_id", sa.BigInteger, sa.ForeignKey("plan_snapshots.id"), nullable=False
-        ),
+        sa.Column("conversation_id", sa.BigInteger, sa.ForeignKey("conversations.id"), nullable=False),
+        sa.Column("snapshot_id", sa.BigInteger, sa.ForeignKey("plan_snapshots.id"), nullable=False),
         sa.Column("saved_at", TZ, nullable=False, server_default=NOW),
         sa.Column("title", sa.Text, nullable=False),
         sa.Column("deleted_at", TZ, nullable=True),
@@ -111,9 +104,7 @@ def upgrade() -> None:
         "events",
         sa.Column("id", sa.BigInteger, primary_key=True),
         sa.Column("user_id", sa.BigInteger, sa.ForeignKey("users.id"), nullable=False),
-        sa.Column(
-            "conversation_id", sa.BigInteger, sa.ForeignKey("conversations.id"), nullable=True
-        ),
+        sa.Column("conversation_id", sa.BigInteger, sa.ForeignKey("conversations.id"), nullable=True),
         sa.Column("kind", sa.String(64), nullable=False),
         sa.Column("data", JSONB, nullable=False, server_default=EMPTY_JSON),
         sa.Column("created_at", TZ, nullable=False, server_default=NOW),

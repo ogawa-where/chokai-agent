@@ -1,7 +1,7 @@
 [project]
 name = "chokai-backend"
 version = "0.1.0"
-description = "鳥海国定公園 観光AIエージェント バックエンド（Stage 1）"
+description = "鳥海国定公園 観光AIエージェント バックエンド"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi>=0.115",
@@ -25,13 +25,15 @@ dependencies = [
 ]
 
 # LangGraph / langchain 系は usecases 層だけが使う（R10）。crud・catalog・clients 層は LLM を知らない（R11。
-# tests/test_layering.py が機械的に検証している）
+# tests/architecture/test_layering.py が機械的に検証している）
 
 [dependency-groups]
 dev = [
     "jsonschema>=4.26.0",
     "pytest>=8.0",
     "pytest-asyncio>=1.4.0",
+    "pytest-split>=0.10.0",
+    "pytest-xdist>=3.8.0",
 ]
 
 [tool.uv]
@@ -88,8 +90,6 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Path", "f
 "tests/**" = ["F401", "ANN"]
 # ANN（型注釈の必須）は境界の routers・schemas・crud・catalog・clients・core と app 直下だけ。usecases・tests・eval・scripts は対象外
 "app/usecases/**" = ["ANN"]
-# POST /plan の戻り値は注釈にしない（FastAPI が応答モデルとして扱い、OpenAPI と応答が変わる）。basedpyright の baseline が行に紐づくため noqa を行に足さない
-"app/routers/plan.py" = ["ANN201"]
 "../eval/**" = ["ANN"]
 "../scripts/**" = ["ANN"]
 # future annotations による文字列化と、実行時に評価する型注釈の表現を維持する
@@ -97,7 +97,7 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Path", "f
 "app/schemas/plan.py" = ["UP037"]
 "app/usecases/planning/core/plan_context.py" = ["UP037"]
 # asyncio 側の例外参照を維持し、置換による実行時の参照先の変更を避ける
-"app/usecases/question_writer.py" = ["UP041"]
+"app/usecases/dialogue/question_writer.py" = ["UP041"]
 # 実験スクリプトの既知の未束縛名（初回ループで last が未定義になりうる）。挙動を変えないため残す
 "../eval/stage2/writer_live.py" = ["F821"]
 

@@ -12,7 +12,16 @@ function stopWithPartialAnswer(deps: TurnDeps, controller: AbortController, reco
   controller.abort();
   turn.abortRef.current = null;
   typewriter.halt();
-  session.setMessages(m => [...m, { role: "assistant", text: turn.answerRef.current, toolTrace: turn.toolTraceRef.current, hasPlan: turn.planThisTurnRef.current, stopped: true }]);
+  session.setMessages((m) => [
+    ...m,
+    {
+      role: "assistant",
+      text: turn.answerRef.current,
+      toolTrace: turn.toolTraceRef.current,
+      hasPlan: turn.planThisTurnRef.current,
+      stopped: true,
+    },
+  ]);
   typewriter.setStreamingText(null);
   turn.setPending(false);
   turn.setPlanThisTurn(false);
@@ -24,15 +33,21 @@ function makeReconcile(deps: TurnDeps, record: TurnRecord): () => Promise<void> 
   const { turn, session, planner, composer, io } = deps;
   const reconcile = async () => {
     try {
-      const detail = await (record.conversationId === null ? getLatestConversation() : getConversation(record.conversationId));
+      const detail = await (record.conversationId === null
+        ? getLatestConversation()
+        : getConversation(record.conversationId));
       if (!session.mountedRef.current || session.reconcileRef.current !== reconcile) return;
       session.setMessages(detail ? restoredMessages(detail) : []);
       session.setConversationId(detail?.conversation.id ?? null);
       if (detail) io.onConversation?.(detail.conversation.id);
       if (detail?.plan) planner.receive(detail.plan);
       else planner.clear();
-      const present = detail?.messages.some((m) => m.role === "user" && !isPlanNote(m) &&
-        (record.messageId !== null ? m.id === record.messageId : m.content === record.text.trim()));
+      const present = detail?.messages.some(
+        (m) =>
+          m.role === "user" &&
+          !isPlanNote(m) &&
+          (record.messageId !== null ? m.id === record.messageId : m.content === record.text.trim()),
+      );
       composer.setInput(present ? "" : record.text);
       turn.setCancelNote(Boolean(present));
       session.reconcileRef.current = null;
@@ -55,7 +70,8 @@ function makeReconcile(deps: TurnDeps, record: TurnRecord): () => Promise<void> 
 async function stopBeforeAnswer(deps: TurnDeps, controller: AbortController, record: TurnRecord) {
   const { turn, typewriter, session, composer } = deps;
   controller.abort();
-  if (session.messages.filter((m) => m.role === "user").length === 1 && record.conversationId !== null) session.setRefreshKey((k) => k + 1);
+  if (session.messages.filter((m) => m.role === "user").length === 1 && record.conversationId !== null)
+    session.setRefreshKey((k) => k + 1);
   turn.abortRef.current = null;
   typewriter.halt();
   typewriter.setStreamingText(null);
@@ -63,7 +79,7 @@ async function stopBeforeAnswer(deps: TurnDeps, controller: AbortController, rec
   turn.toolTraceRef.current = [];
   turn.setPlanThisTurn(false);
   if (turn.planThisTurnRef.current) {
-    session.setMessages((m) => m.map((message) => message === record.user ? { ...message, hasPlan: true } : message));
+    session.setMessages((m) => m.map((message) => (message === record.user ? { ...message, hasPlan: true } : message)));
     return;
   }
   const reconcile = makeReconcile(deps, record);
@@ -72,8 +88,9 @@ async function stopBeforeAnswer(deps: TurnDeps, controller: AbortController, rec
     const result = await cancelTurn({ clientTurnId: record.clientTurnId });
     // pending なら、送信中の発話が保存された時点で削除される
     deleted = result.deleted === true || result.pending === true;
+  } catch {
+    /* Reconcile uncertain cancellation with persisted history. */
   }
-  catch { /* Reconcile uncertain cancellation with persisted history. */ }
   if (!session.mountedRef.current) return;
   if (deleted) {
     session.setMessages((m) => m.filter((message) => message !== record.user));
@@ -87,14 +104,17 @@ async function stopBeforeAnswer(deps: TurnDeps, controller: AbortController, rec
 export function useStopTurn(deps: TurnDeps) {
   const { turn, typewriter, session, planner, reveal, composer } = deps;
   return async () => {
-    if (planner.busy) { planner.cancel(); return; }
+    if (planner.busy) {
+      planner.cancel();
+      return;
+    }
     const controller = turn.abortRef.current;
     const record = turn.turnRef.current;
     if (!controller || !record) return;
     turn.setForceTrace(true);
     typewriter.markAnswerVisible();
     const rowCount = session.messages.length;
-    reveal.setSettledRows(rows => new Set([...rows, rowCount]));
+    reveal.setSettledRows((rows) => new Set([...rows, rowCount]));
     turn.setThinkingStatus("done");
     if (record.serverDone) {
       // アニメーションを終わらせる。最後の吹き出しの作成と後始末は submit 側

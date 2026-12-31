@@ -20,9 +20,7 @@ export function useRebuildingNotice(busy: boolean): boolean {
       rebuildShownAtRef.current = 0;
       setShowRebuilding(false);
     };
-    const remaining = rebuildShownAtRef.current
-      ? 500 - (Date.now() - rebuildShownAtRef.current)
-      : 0;
+    const remaining = rebuildShownAtRef.current ? 500 - (Date.now() - rebuildShownAtRef.current) : 0;
     if (remaining <= 0) {
       hide();
       return;

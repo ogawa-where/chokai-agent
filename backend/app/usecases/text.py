@@ -2,6 +2,7 @@
 
 app 内の他のモジュールを import しない（標準ライブラリだけの）下位モジュール。plan_day と planning/* の間の循環を避けるため、ここに置く。
 """
+
 import re
 import unicodedata
 
@@ -9,6 +10,11 @@ import unicodedata
 def nfkc(s: str | None) -> str:
     """NFKC に正規化する。None・空は空文字にする。"""
     return unicodedata.normalize("NFKC", s or "")
+
+
+def nfkc_fold(text: str) -> str:
+    """NFKC に正規化して大文字小文字を畳む（語の一致を見る前処理）。"""
+    return unicodedata.normalize("NFKC", text).casefold()
 
 
 def repeats_tail(key: str, old: str, min_len: int = 12) -> bool:
@@ -34,7 +40,7 @@ def clip_words(text: str, limit: int) -> str:
 
 def reply_key(text):
     """返答の「同じ文か」を見るためのキー。記号・空白・大文字小文字・全半角の差を落とす。"""
-    return re.sub(r'[\W_]+', '', unicodedata.normalize('NFKC', text).casefold())
+    return re.sub(r"[\W_]+", "", unicodedata.normalize("NFKC", text).casefold())
 
 
 _LEADING_WORDS = re.compile(r"(?:If|Please|Choose|Pick|Tell|Let)\b")
@@ -52,7 +58,9 @@ def follow_on(lang: str, question: str) -> str:
         return "続けて、" + question
     sentences = [s for s in re.split(r"(?<=[.!?])\s+", question.strip()) if s and not _ACK_EN.search(s.strip())]
     asked = next((i for i, s in enumerate(sentences) if s.rstrip().endswith("?")), None)
-    body = " ".join(sentences[asked:] if asked is not None else sentences) or question.strip()  # 問いの文から（その前の、前の発話への断り・予報の一文は繰り返さない）
+    body = (
+        " ".join(sentences[asked:] if asked is not None else sentences) or question.strip()
+    )  # 問いの文から（その前の、前の発話への断り・予報の一文は繰り返さない）
     if _CANNOT_EN.match(body):
         return body
     first = body[:1]

@@ -8,8 +8,21 @@ const base = (returnMinutes: number, lastPoint: { lat: number; lon: number }) =>
     departure: { label: "Start", time: "9:00", travel_minutes: 5, travel_estimated: false },
     return_leg: { label: "Start", time: "16:00", travel_minutes: returnMinutes, travel_estimated: false },
     slots: [
-      { slot: "morning", no: 1, span: 1, start: "9:05", end: "11:00", kind: "activity", title: "Spa",
-        travel_minutes: 5, point: { ...lastPoint, label: "Spa" }, pinned: false, notices: [], access_notes: [], links: [] },
+      {
+        slot: "morning",
+        no: 1,
+        span: 1,
+        start: "9:05",
+        end: "11:00",
+        kind: "activity",
+        title: "Spa",
+        travel_minutes: 5,
+        point: { ...lastPoint, label: "Spa" },
+        pinned: false,
+        notices: [],
+        access_notes: [],
+        links: [],
+      },
     ],
     plan_state: {
       conditions: { has_car: { value: true } },

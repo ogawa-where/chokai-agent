@@ -14,9 +14,7 @@ describe("TopScreen", () => {
           <TopScreen onRegister={vi.fn()} onLogin={vi.fn()} />
         </LangProvider>,
       );
-      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-        DICTIONARY["app.name"][lang],
-      );
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(DICTIONARY["app.name"][lang]);
       for (const key of ["top.lead", "top.research"] as const) {
         expect(screen.getByText(DICTIONARY[key][lang])).toBeVisible();
       }
@@ -31,7 +29,7 @@ describe("TopScreen", () => {
         <TopScreen onRegister={vi.fn()} onLogin={vi.fn()} />
       </LangProvider>,
     );
-    expect(error.mock.calls.filter(c => String(c[0]).includes("React does not recognize"))).toEqual([]);
+    expect(error.mock.calls.filter((c) => String(c[0]).includes("React does not recognize"))).toEqual([]);
     error.mockRestore();
   });
 
@@ -48,7 +46,10 @@ describe("TopScreen", () => {
       expect(images[0]).toHaveAttribute("fetchpriority", "high");
       expect(images[0]).not.toHaveAttribute("loading", "lazy");
       expect(images[0]).toHaveAttribute("src", "/images/top/hero-watercolor-1600.webp");
-      expect(images[0]).toHaveAttribute("srcset", "/images/top/hero-watercolor-800.webp 800w, /images/top/hero-watercolor-1600.webp 1600w");
+      expect(images[0]).toHaveAttribute(
+        "srcset",
+        "/images/top/hero-watercolor-800.webp 800w, /images/top/hero-watercolor-1600.webp 1600w",
+      );
       expect(images[0]).toHaveAttribute("width", "1600");
       expect(images[0]).toHaveAttribute("height", "2133");
       expect(screen.queryByText(/AI生成|AI-generated/)).not.toBeInTheDocument();
@@ -74,9 +75,7 @@ describe("TopScreen", () => {
       ])
         expect(screen.queryByText(heading)).not.toBeInTheDocument();
       if (lang === "en") {
-        expect(container.textContent!.replace(/らんで/g, "")).not.toMatch(
-          /[\u3040-\u30ff\u3400-\u9fff]/u,
-        );
+        expect(container.textContent!.replace(/らんで/g, "")).not.toMatch(/[\u3040-\u30ff\u3400-\u9fff]/u);
       }
     });
   }
@@ -111,10 +110,7 @@ describe("TopScreen", () => {
       ["JA", "ja"],
     ] as [string, Lang][]) {
       fireEvent.click(screen.getByRole("button", { name: label }));
-      expect(screen.getByRole("button", { name: label })).toHaveAttribute(
-        "aria-pressed",
-        "true",
-      );
+      expect(screen.getByRole("button", { name: label })).toHaveAttribute("aria-pressed", "true");
       expect(screen.getByText(DICTIONARY["top.lead"][lang])).toBeVisible();
       expect(document.documentElement.lang).toBe(lang);
     }
@@ -126,9 +122,7 @@ describe("TopScreen", () => {
   ]) {
     it(`navigates to ${path}`, async () => {
       window.history.replaceState(null, "", "/");
-      vi.spyOn(globalThis, "fetch").mockResolvedValue(
-        new Response(null, { status: 401 }),
-      );
+      vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 401 }));
       render(<App />);
       fireEvent.click((await screen.findAllByRole("button", { name: label }))[0]!);
       expect(await screen.findByLabelText(field!)).toBeVisible();

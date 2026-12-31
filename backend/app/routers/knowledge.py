@@ -1,4 +1,5 @@
 """既知の資料だけから出典の本文を返す。パスをファイル操作に使わない。"""
+
 from fastapi import APIRouter, Query
 
 from app.core.startup import get_knowledge_store
@@ -10,8 +11,16 @@ from app.usecases.knowledge_section import find_section
 router = APIRouter(tags=["knowledge"], responses=errors(401, 503))
 
 
-@router.get("/knowledge/section", response_model=KnowledgeSection, responses=errors(404, 422))
-async def section(user: CurrentUser, path: str = Query(max_length=300), heading: str = Query(max_length=500)):  # noqa: ANN201  # ルートの戻り値は注釈にしない（FastAPI が応答モデルとして扱い、OpenAPI と応答が変わる）
+@router.get(
+    "/knowledge/section",
+    response_model=KnowledgeSection,
+    responses=errors(404, 422),
+    operation_id="get_knowledge_section",
+    summary="出典の本文を取る",
+)
+async def section(
+    user: CurrentUser, path: str = Query(max_length=300), heading: str = Query(max_length=500)
+) -> KnowledgeSection:
     store = get_knowledge_store()
     source = find_section(store, path, heading)
     if source is None:

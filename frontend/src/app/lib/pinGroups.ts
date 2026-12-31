@@ -20,10 +20,7 @@ export interface PinGroup {
   label: string;
 }
 
-export function distanceMeters(
-  a: { lat: number; lon: number },
-  b: { lat: number; lon: number },
-) {
+export function distanceMeters(a: { lat: number; lon: number }, b: { lat: number; lon: number }) {
   const rad = Math.PI / 180;
   const x = (b.lon - a.lon) * rad * Math.cos(((a.lat + b.lat) / 2) * rad);
   const y = (b.lat - a.lat) * rad;
@@ -33,9 +30,7 @@ export function distanceMeters(
 function groupPoints(points: MapPoint[]): PinGroup[] {
   const groups: PinGroup[] = [];
   for (const p of [...points].sort((a, b) => a.no - b.no)) {
-    const g = groups.find(
-      (x) => distanceMeters(x, p) < SAME_PLACE_METERS,
-    );
+    const g = groups.find((x) => distanceMeters(x, p) < SAME_PLACE_METERS);
     if (g) {
       g.nos.push(p.no);
       g.titles.push(p.title);
@@ -62,14 +57,13 @@ export function groupPixelPoints(
   const groups = groupPoints(points);
   const pixels = groups.map(project);
   const parents = groups.map((_, i) => i);
-  const root = (i: number): number => parents[i] === i ? i : (parents[i] = root(parents[i]!));
+  const root = (i: number): number => (parents[i] === i ? i : (parents[i] = root(parents[i]!)));
   for (let i = 0; i < groups.length; i++) {
     for (let j = i + 1; j < groups.length; j++) {
       // 重ねて並んだ札は、増えた幅の半分ずつも判定に含める。
       const extraWidth = (groups[i]!.nos.length + groups[j]!.nos.length - 2) * ((PIN_SIZE - PIN_OVERLAP) / 2);
       const dx = Math.max(0, Math.abs(pixels[i]!.x - pixels[j]!.x) - extraWidth);
-      if (Math.hypot(dx, pixels[i]!.y - pixels[j]!.y) <= 32)
-        parents[root(j)] = root(i);
+      if (Math.hypot(dx, pixels[i]!.y - pixels[j]!.y) <= 32) parents[root(j)] = root(i);
     }
   }
   const merged = new Map<number, PinGroup>();

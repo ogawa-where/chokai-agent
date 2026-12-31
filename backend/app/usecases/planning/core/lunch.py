@@ -1,4 +1,5 @@
 """昼食の店の営業判定と、足りない根拠の確認項目"""
+
 import re
 from types import SimpleNamespace
 
@@ -12,15 +13,27 @@ def spot_open(spot: LunchSpot, ctx: PlanContext, begin: int, end: int) -> tuple[
     # 閉まっていれば False、営業時間などが不確かなら確認項目を返す
     checks = []
     site = ctx.data.sites.get(spot.site_id)
-    if site and (site.area == "hokodate_blueline" or any(w in site.name for w in gates.ROAD1_SITE_WORDS)) and gates.blueline_closed(ctx):
+    if (
+        site
+        and (site.area == "hokodate_blueline" or any(w in site.name for w in gates.ROAD1_SITE_WORDS))
+        and gates.blueline_closed(ctx)
+    ):
         return False, checks
-    if spot.open_windows and gates.season_check(SimpleNamespace(raw={"open_windows": spot.open_windows}), ctx.day)[0] in {"out", "edge"}:
+    if spot.open_windows and gates.season_check(SimpleNamespace(raw={"open_windows": spot.open_windows}), ctx.day)[
+        0
+    ] in {"out", "edge"}:
         return False, checks
-    if spot.closed_rule and gates._closed_by_rule(spot.closed_rule, ctx.day):
+    if spot.closed_rule and gates.closed_by_rule(spot.closed_rule, ctx.day):
         return False, checks
     if spot.hours:
         rows = [r for r in spot.hours if not r.get("months") or ctx.day.month in r["months"]]
-        if not any(parse_hm(r.get("open")) is not None and parse_hm(r.get("close")) is not None and parse_hm(r["open"]) <= begin and end <= parse_hm(r["close"]) for r in rows):
+        if not any(
+            parse_hm(r.get("open")) is not None
+            and parse_hm(r.get("close")) is not None
+            and parse_hm(r["open"]) <= begin
+            and end <= parse_hm(r["close"])
+            for r in rows
+        ):
             return False, checks
     if not spot.hours or spot.hours_status in {"check", "unconfirmed"}:
         checks.append("lunch.check_hours")
@@ -31,14 +44,14 @@ def spot_open(spot: LunchSpot, ctx: PlanContext, begin: int, end: int) -> tuple[
 
 # site_geo の地域どうしの隣接。飛行・船は隣の地域への昼食の寄り道に数えないので、飛島は孤立させる
 NEIGHBOURS = {
-    'kisakata_nakajimadai': {'nikaho_north', 'hokodate_blueline', 'yuza'},
-    'nikaho_north': {'kisakata_nakajimadai', 'honjo_yurihara'},
-    'honjo_yurihara': {'nikaho_north', 'yashima_haraigawa'},
-    'hokodate_blueline': {'kisakata_nakajimadai', 'yuza', 'sakata_yunodai', 'yashima_haraigawa'},
-    'yashima_haraigawa': {'honjo_yurihara', 'hokodate_blueline', 'sakata_yunodai'},
-    'yuza': {'kisakata_nakajimadai', 'hokodate_blueline', 'sakata_yunodai'},
-    'sakata_yunodai': {'yuza', 'hokodate_blueline', 'yashima_haraigawa'},
-    'tobishima': set(),
+    "kisakata_nakajimadai": {"nikaho_north", "hokodate_blueline", "yuza"},
+    "nikaho_north": {"kisakata_nakajimadai", "honjo_yurihara"},
+    "honjo_yurihara": {"nikaho_north", "yashima_haraigawa"},
+    "hokodate_blueline": {"kisakata_nakajimadai", "yuza", "sakata_yunodai", "yashima_haraigawa"},
+    "yashima_haraigawa": {"honjo_yurihara", "hokodate_blueline", "sakata_yunodai"},
+    "yuza": {"kisakata_nakajimadai", "hokodate_blueline", "sakata_yunodai"},
+    "sakata_yunodai": {"yuza", "hokodate_blueline", "yashima_haraigawa"},
+    "tobishima": set(),
 }
 
 
@@ -55,16 +68,18 @@ def area_rank(area, focus):
     return 1 if any(area in NEIGHBOURS.get(a, ()) for a in focus) else 2
 
 
-MUNICIPALITIES_EN = {'にかほ市': 'Nikaho', '由利本荘市': 'Yurihonjo', '遊佐町': 'Yuza', '酒田市': 'Sakata'}
+MUNICIPALITIES_EN = {"にかほ市": "Nikaho", "由利本荘市": "Yurihonjo", "遊佐町": "Yuza", "酒田市": "Sakata"}
 
 
-def food_line(spot, data, lang='ja'):
+def food_line(spot, data, lang="ja"):
     site = data.sites[spot.site_id]
-    municipality = MUNICIPALITIES_EN.get(site.municipality, site.municipality) if lang == 'en' else site.municipality
-    return f'{municipality} · {site.display_name(lang)} — {spot.food[lang]}'
+    municipality = MUNICIPALITIES_EN.get(site.municipality, site.municipality) if lang == "en" else site.municipality
+    return f"{municipality} · {site.display_name(lang)} — {spot.food[lang]}"
 
 
 def local_food(spot: LunchSpot) -> bool:
     # 地元タグか、食事の説明に地域の名前がある場合だけ地元の食事とみなす
-    return bool(spot.value_tags.get('local') or re.search(
-        r'地元|郷土|鳥海高原|\blocal\b|Chokai Highland', ' '.join(spot.food.values()), re.I))
+    return bool(
+        spot.value_tags.get("local")
+        or re.search(r"地元|郷土|鳥海高原|\blocal\b|Chokai Highland", " ".join(spot.food.values()), re.I)
+    )

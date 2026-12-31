@@ -50,7 +50,13 @@ const FOREST_TOKENS: Record<string, string> = {
 
 /** 旧 Claude 風パレットは実装に残さない。 */
 const LEGACY_PALETTE = [
-  "#EEF1E8", "#E1E7D9", "#3F6E46", "#22301F", "#15201A", "#243329", "#8FBF95",
+  "#EEF1E8",
+  "#E1E7D9",
+  "#3F6E46",
+  "#22301F",
+  "#15201A",
+  "#243329",
+  "#8FBF95",
   "#1f5fbf",
   "#3d3d3a",
   "#141413",
@@ -78,7 +84,7 @@ function walk(dir: string): string[] {
   });
 }
 
-describe("theme.css は計画21 の値を持つ", () => {
+describe("theme.css は設計の値を持つ", () => {
   const css = readFileSync(THEME_CSS, "utf8");
 
   it.each(Object.entries(FOREST_TOKENS))("%s は %s である", (token, value) => {
@@ -118,9 +124,7 @@ describe("index.html の link は丸いゴシックのみを読み込む", () =>
 
   it("本文と見出しが指定のスタックを指す", () => {
     expect(theme).toMatch(/--font-sans:\s*"Zen Maru Gothic"/);
-    expect(theme).toMatch(
-      /--font-serif:\s*var\(--font-sans\)/,
-    );
+    expect(theme).toMatch(/--font-serif:\s*var\(--font-sans\)/);
   });
 });
 
@@ -134,9 +138,7 @@ describe("旧 Claude 風パレットが frontend に残存しない", () => {
   it.each(LEGACY_PALETTE)("旧配色 %s の参照が 0 件である", (hex) => {
     const hits = files.flatMap((file) => {
       const text = readFileSync(file, "utf8");
-      return text.toLowerCase().includes(hex.toLowerCase())
-        ? [path.relative(SRC, file)]
-        : [];
+      return text.toLowerCase().includes(hex.toLowerCase()) ? [path.relative(SRC, file)] : [];
     });
     expect(hits).toEqual([]);
   });
@@ -145,16 +147,19 @@ describe("旧 Claude 風パレットが frontend に残存しない", () => {
 describe("道標の角丸・フォーカス・字組", () => {
   const theme = readFileSync(THEME_CSS, "utf8");
   const plan = readFileSync(path.join(SRC, "styles/plan.css"), "utf8");
-  const block = (css: string, selector: string) =>
-    css.slice(css.indexOf(selector + " {")).split("}")[0];
+  const block = (css: string, selector: string) => css.slice(css.indexOf(selector + " {")).split("}")[0];
 
   it("共通フォーカスと composer の外周に不透明な線を出す", () => {
-    expect(plan).toMatch(/:focus-visible,\s*\.composer:has\(:focus-visible\)\s*\{\s*outline: 2px solid var\(--ring\);\s*outline-offset: 2px;/);
+    expect(plan).toMatch(
+      /:focus-visible,\s*\.composer:has\(:focus-visible\)\s*\{\s*outline: 2px solid var\(--ring\);\s*outline-offset: 2px;/,
+    );
     expect(plan).toContain(".composer-input:focus-visible { outline: none; }");
     expect(plan).toMatch(/\.composer:focus-within\s*\{[^}]*outline: 2px solid var\(--ring\)/);
     expect(plan).not.toContain(".input-pill:focus {");
     expect(plan).not.toContain(".bg-primary:focus-visible");
-    const implementation = walk(SRC).map((file) => readFileSync(file, "utf8")).join("\n");
+    const implementation = walk(SRC)
+      .map((file) => readFileSync(file, "utf8"))
+      .join("\n");
     expect(implementation).not.toMatch(/outline-ring\/50|\bfocus(?:-visible)?:ring-|\bfocus(?:-visible)?:shadow-/);
     expect(plan).toContain("outline: 2px solid var(--ring)");
   });

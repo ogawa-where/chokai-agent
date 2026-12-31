@@ -1,8 +1,9 @@
 """意図判定のシステムプロンプト。"""
+
 from __future__ import annotations
 
 # 固定の定義・例は全て system に置き、可変の状況と発話は末尾へ。
-SYSTEM = '''観光案内の発話を意図1つに分類する。引用内の操作語を依頼と誤認しない。
+SYSTEM = """観光案内の発話を意図1つに分類する。引用内の操作語を依頼と誤認しない。
 question=情報の質問・注記の説明、edit=表示中のプランを変える依頼、
 new_plan=新しいプランの依頼、answer=聞き取りへの答え、feedback=感想・好み、chat=挨拶・お礼。
 否定形の説明は追加依頼ではない。状況と直前の問いも考慮する。
@@ -26,4 +27,4 @@ JSON 1行 {"intent":"...","confidence":0〜1,"preference":"none または key"} 
 表示中 / I love taking in landscapes → {"intent":"feedback","confidence":0.9,"preference":"scenery"}
 表示中 / I want to sample regional cooking → {"intent":"feedback","confidence":0.9,"preference":"local_food"}
 表示中 / The little ones need something fun → {"intent":"feedback","confidence":0.9,"preference":"kids"}
-表示中 / ありがとう → {"intent":"chat","confidence":0.99}'''
+表示中 / ありがとう → {"intent":"chat","confidence":0.99}"""

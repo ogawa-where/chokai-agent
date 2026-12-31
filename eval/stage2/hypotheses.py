@@ -1,10 +1,11 @@
 """模擬利用者では決められなかった［仮説］の値を、データと計画エンジンの集計で決める。
 
-    backend/.venv/bin/python eval/stage2/hypotheses.py season       # 例年の期間の境目: 年度の値とのずれ
-    backend/.venv/bin/python eval/stage2/hypotheses.py sensitivity  # 季節タグ無し・タクシーだけ・境目の幅の感度
-    backend/.venv/bin/python eval/stage2/hypotheses.py radius       # 地域内の2点の最大距離
-    → eval/stage2/results/hypotheses.json（sensitivity は32コアで約1.5分）
+backend/.venv/bin/python eval/stage2/hypotheses.py season       # 例年の期間の境目: 年度の値とのずれ
+backend/.venv/bin/python eval/stage2/hypotheses.py sensitivity  # 季節タグ無し・タクシーだけ・境目の幅の感度
+backend/.venv/bin/python eval/stage2/hypotheses.py radius       # 地域内の2点の最大距離
+→ eval/stage2/results/hypotheses.json（sensitivity は32コアで約1.5分）
 """
+
 from __future__ import annotations
 
 import itertools
@@ -17,12 +18,12 @@ from datetime import timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import sim  # （backend・tests を sys.path に入れる）
-from planning_fakes import NOW, fair
+import sim  # （backend を sys.path に入れる）
 
 from app.schemas.plan import Interest, PlanState
 from app.usecases.planning.core import gates, scoring
 from app.usecases.planning.run.engine import plan
+from tests.support.planning_fakes import NOW, fair
 
 OUT = Path(__file__).resolve().parent / "results" / "hypotheses.json"
 
@@ -99,8 +100,17 @@ def season() -> dict:
     rows = []
     for name, kind, typ, act, src in SEASON_OBS:
         dev, risk = _deviation(kind, typ, act)
-        rows.append({"boundary": name, "edge": kind, "typical": typ, "actual": act, "dev_days": dev,
-                     "risk_days": risk, "source": src})
+        rows.append(
+            {
+                "boundary": name,
+                "edge": kind,
+                "typical": typ,
+                "actual": act,
+                "dev_days": dev,
+                "risk_days": risk,
+                "source": src,
+            }
+        )
     risk = [r["risk_days"] for r in rows]
     absd = [abs(r["dev_days"]) for r in rows]
     # 境目の幅ごとに、覆えない（例年の期間の中で「要確認」にならないのに実際は閉じている）件数
@@ -116,10 +126,17 @@ def season() -> dict:
         edge_days[m] = n
     gates.TYPICAL_EDGE_DAYS = 10
     out = {
-        "n": len(rows), "rows": rows, "notes": SEASON_NOTES,
-        "risk_p50": _pct(risk, 0.5), "risk_p90": _pct(risk, 0.9), "risk_max": max(risk),
-        "abs_p50": _pct(absd, 0.5), "abs_p90": _pct(absd, 0.9), "abs_max": max(absd),
-        "uncovered_by_margin": cover, "edge_activity_days_by_margin": edge_days,
+        "n": len(rows),
+        "rows": rows,
+        "notes": SEASON_NOTES,
+        "risk_p50": _pct(risk, 0.5),
+        "risk_p90": _pct(risk, 0.9),
+        "risk_max": max(risk),
+        "abs_p50": _pct(absd, 0.5),
+        "abs_p90": _pct(absd, 0.9),
+        "abs_max": max(absd),
+        "uncovered_by_margin": cover,
+        "edge_activity_days_by_margin": edge_days,
     }
     print(json.dumps({k: v for k, v in out.items() if k not in ("rows", "notes")}, ensure_ascii=False))
     for r in rows:
@@ -128,16 +145,23 @@ def season() -> dict:
 
 
 # 感度: 値を動かすと1年のプランがどれだけ変わるか
-VARIANTS = [*sim.STATE_VARIANTS, {"has_car": False, "party_size": 1}, {"has_car": False, "youngest": "preschool"},
-            {"has_car": False, "effort": "easy"}]
+VARIANTS = [
+    *sim.STATE_VARIANTS,
+    {"has_car": False, "party_size": 1},
+    {"has_car": False, "youngest": "preschool"},
+    {"has_car": False, "effort": "easy"},
+]
 LIKES = [(), ("faith_history",), ("wetland_forest", "water"), ("food",), ("onsen",), ("mountain",)]
 PARAMS = {
     "NO_SEASON_TAG": (scoring, (0.2, 0.25, 0.3, 0.35, 0.4, 0.5)),
     "TAXI_ONLY": (scoring, (0.75, 0.8, 0.85, 0.9, 0.95, 1.0)),
     "TYPICAL_EDGE_DAYS": (gates, (0, 7, 10, 14)),
 }
-CURRENT = {"NO_SEASON_TAG": scoring.NO_SEASON_TAG, "TAXI_ONLY": scoring.TAXI_ONLY,
-           "TYPICAL_EDGE_DAYS": gates.TYPICAL_EDGE_DAYS}
+CURRENT = {
+    "NO_SEASON_TAG": scoring.NO_SEASON_TAG,
+    "TAXI_ONLY": scoring.TAXI_ONLY,
+    "TYPICAL_EDGE_DAYS": gates.TYPICAL_EDGE_DAYS,
+}
 
 
 def _plan_job(args):
@@ -161,8 +185,12 @@ def _plan_job(args):
         "area": p.area.id if p.area else None,
         "n": len(acts),
         "liked": sum(1 for s in acts if D.activities[s.activity_id].primary_tag in LIKES[li]),
-        "untagged": sum(1 for s in acts if scoring.season_fit(D.activities[s.activity_id], day)[1] is None
-                        and not [t for t in D.activities[s.activity_id].season_tags if t in scoring.SEASON_RANGES]),
+        "untagged": sum(
+            1
+            for s in acts
+            if scoring.season_fit(D.activities[s.activity_id], day)[1] is None
+            and not [t for t in D.activities[s.activity_id].season_tags if t in scoring.SEASON_RANGES]
+        ),
         "in_season": sum(1 for s in acts if scoring.season_fit(D.activities[s.activity_id], day)[0] >= 1.0),
         "taxi_only": sum(1 for s in acts if s.access_notes and all(n.rule_id == "PLAN-TAXI" for n in s.access_notes)),
         "no_car": int(VARIANTS[vi].get("has_car") is False),
@@ -208,6 +236,7 @@ def sensitivity() -> dict:
 
 
 # 地域内 20km
+
 
 def _km(a, b) -> float:
     r = 6371.0

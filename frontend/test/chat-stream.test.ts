@@ -105,24 +105,22 @@ describe("sendChatStream", () => {
   it("errorイベントをrejectする（recoverable を保持する）", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
-        eventStream([
-          'event: error\ndata: {"message":"AIサーバーに接続できませんでした。","recoverable":false}\n\n',
-        ]),
-      ),
+      vi
+        .fn()
+        .mockResolvedValue(
+          eventStream(['event: error\ndata: {"message":"AIサーバーに接続できませんでした。","recoverable":false}\n\n']),
+        ),
     );
 
     await expect(sendChatStream(USER, null)).rejects.toThrow("AIサーバーに接続できませんでした。");
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
-        eventStream(['event: error\ndata: {"message":"失敗","recoverable":true}\n\n']),
-      ),
+      vi.fn().mockResolvedValue(eventStream(['event: error\ndata: {"message":"失敗","recoverable":true}\n\n'])),
     );
     await expect(sendChatStream(USER, null)).rejects.toBeInstanceOf(ChatStreamError);
   });
 
-  it("error の code から利用者の言語の文を出す（英語。知らない code はサーバの文。最終レビュー I3）", async () => {
+  it("error の code から利用者の言語の文を出す（英語。知らない code はサーバの文）", async () => {
     const frame = (code: string) =>
       eventStream([
         `event: error\ndata: {"message":"AIサーバーに接続できませんでした。しばらくしてからお試しください。","recoverable":false,"code":"${code}"}\n\n`,
@@ -162,10 +160,7 @@ describe("sendChatStream", () => {
   });
 
   it("done が来ずにストリームが閉じたら失敗として扱う", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(eventStream(['event: token\ndata: {"text":"途中"}\n\n'])),
-    );
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(eventStream(['event: token\ndata: {"text":"途中"}\n\n'])));
     await expect(sendChatStream(USER, null)).rejects.toThrow(/答えが途中で途切れました/);
   });
 
@@ -210,44 +205,49 @@ describe("sendChatStream", () => {
     expect(init.method).toBe("POST");
     expect(init.credentials).toBe("include");
     // 履歴・plan_state はサーバが会話から組み立てる。
-    expect(JSON.parse(String(init.body))).toEqual({ conversation_id: 7, message: USER, client_turn_id: expect.any(String) });
+    expect(JSON.parse(String(init.body))).toEqual({
+      conversation_id: 7,
+      message: USER,
+      client_turn_id: expect.any(String),
+    });
     expect((init.headers as Record<string, string>).accept).toBe("text/event-stream");
   });
 
   it("新しい会話（null）で送ると、応答ヘッダの会話 id を onConversation で渡す", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(eventStream([DONE_FRAME], { [CONVERSATION_HEADER]: "42" }));
+    const fetchMock = vi.fn().mockResolvedValue(eventStream([DONE_FRAME], { [CONVERSATION_HEADER]: "42" }));
     vi.stubGlobal("fetch", fetchMock);
     const onConversation = vi.fn();
 
     await sendChatStream(USER, null, { onConversation });
 
     const init = fetchMock.mock.calls[0]![1] as RequestInit;
-    expect(JSON.parse(String(init.body))).toEqual({ conversation_id: null, message: USER, client_turn_id: expect.any(String) });
+    expect(JSON.parse(String(init.body))).toEqual({
+      conversation_id: null,
+      message: USER,
+      client_turn_id: expect.any(String),
+    });
     expect(onConversation).toHaveBeenCalledExactlyOnceWith(42);
   });
 
   it("会話 id を指定して送ったときは onConversation を呼ばない", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(eventStream([DONE_FRAME], { [CONVERSATION_HEADER]: "7" })),
-    );
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(eventStream([DONE_FRAME], { [CONVERSATION_HEADER]: "7" })));
     const onConversation = vi.fn();
     await sendChatStream(USER, 7, { onConversation });
     expect(onConversation).not.toHaveBeenCalled();
   });
 
-  it("data の JSON に type を持つ形（06編 §3.2 互換）も読める", async () => {
+  it("data の JSON に type を持つ形も読める", async () => {
     const onToken = vi.fn();
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
-        eventStream([
-          'data: {"type":"token","text":"互換"}\n\n',
-          'data: {"type":"done","finish_reason":"stop","citations":[],"tool_calls":0,"context_chars_used":0}\n\n',
-        ]),
-      ),
+      vi
+        .fn()
+        .mockResolvedValue(
+          eventStream([
+            'data: {"type":"token","text":"互換"}\n\n',
+            'data: {"type":"done","finish_reason":"stop","citations":[],"tool_calls":0,"context_chars_used":0}\n\n',
+          ]),
+        ),
     );
     await sendChatStream(USER, null, { onToken });
     expect(onToken).toHaveBeenCalledWith("互換");
@@ -256,11 +256,19 @@ describe("sendChatStream", () => {
 
 it("queue の人数更新と待機終了を通知する", async () => {
   const onQueue = vi.fn();
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(eventStream([
-    'event: queue\ndata: {"position":2}\n\n',
-    'event: queue\ndata: {"position":1}\n\n',
-    'event: queue\ndata: {"position":null}\n\n', DONE_FRAME,
-  ])));
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValue(
+        eventStream([
+          'event: queue\ndata: {"position":2}\n\n',
+          'event: queue\ndata: {"position":1}\n\n',
+          'event: queue\ndata: {"position":null}\n\n',
+          DONE_FRAME,
+        ]),
+      ),
+  );
   await sendChatStream(USER, 1, { onQueue });
   expect(onQueue.mock.calls).toEqual([[2], [1], [null]]);
 });
@@ -268,12 +276,23 @@ it("queue の人数更新と待機終了を通知する", async () => {
 it("ハンドラの例外でも未読のストリームをキャンセルして解放する", async () => {
   const cancel = vi.fn();
   const stream = new ReadableStream<Uint8Array>({
-    start(controller) { controller.enqueue(new TextEncoder().encode('event: token\ndata: {"text":"a"}\n\n')); },
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode('event: token\ndata: {"text":"a"}\n\n'));
+    },
     cancel,
   });
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(stream, { headers: { "content-type": "text/event-stream" } })));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(new Response(stream, { headers: { "content-type": "text/event-stream" } })),
+  );
   const error = new Error("handler");
-  await expect(sendChatStream("q", 3, { onToken: () => { throw error; } })).rejects.toBe(error);
+  await expect(
+    sendChatStream("q", 3, {
+      onToken: () => {
+        throw error;
+      },
+    }),
+  ).rejects.toBe(error);
   expect(cancel).toHaveBeenCalledOnce();
   expect(stream.locked).toBe(false);
 });

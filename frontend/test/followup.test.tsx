@@ -12,23 +12,13 @@ import needDateFixture from "./fixtures/plan_need_date.json";
 
 import { ChatScreen } from "../src/app/components/ChatScreen";
 import { AuthError } from "../src/app/lib/auth";
-import {
-  PlanOverlay,
-  PlanPanel,
-  PlanSummaryCard,
-  type PlanControls,
-} from "../src/app/components/PlanPanel";
-import {
-  sendChatStream,
-  type ChatStreamHandlers,
-  type DonePayload,
-} from "../src/app/lib/chat-stream";
+import { PlanOverlay, PlanPanel, PlanSummaryCard, type PlanControls } from "../src/app/components/PlanPanel";
+import { sendChatStream, type ChatStreamHandlers, type DonePayload } from "../src/app/lib/chat-stream";
 import { planUpdateNote, slotFreeNote, type PlanPayload } from "../src/app/lib/plan";
 
 // 読み込み中は composer が押せない。描画の直後に打つテストのため、
 // 「会話なし」をその場で（同期で）返す thenable にする。Promise だと解決が次の tick になる。
-const noConversationNow = () =>
-  ({ then: (ok: (v: null) => unknown) => ok(null) }) as unknown as Promise<null>;
+const noConversationNow = () => ({ then: (ok: (v: null) => unknown) => ok(null) }) as unknown as Promise<null>;
 
 // ChatScreen は loadLatest を渡されないと本物の fetch で最新の会話を取りに行く。jsdom で
 // 実ネットワークに触れないよう、指定の無い描画では「会話なし」を既定にする。
@@ -64,15 +54,18 @@ const leaflet = vi.hoisted(() => {
       addTo: () => m,
       setIcon: () => undefined,
       setOpacity: vi.fn(),
-        setZIndexOffset: () => undefined,
+      setZIndexOffset: () => undefined,
       getLatLng: () => ({ lat: 0, lng: 0 }),
     };
     return m;
   };
   return {
-    map: () => { layerCount = 0; return map; },
+    map: () => {
+      layerCount = 0;
+      return map;
+    },
     tileLayer: () => ({ addTo: () => undefined }),
-    layerGroup: () => layerCount++ === 0 ? layer : pinLayer,
+    layerGroup: () => (layerCount++ === 0 ? layer : pinLayer),
     divIcon: (o: unknown) => o,
     latLng: (lat: number, lng: number) => ({ lat, lng }),
     latLngBounds: (x: unknown) => x,
@@ -90,9 +83,7 @@ const FREE_NOTE = "この枠は短めです（自由時間 約2時間）";
 /** 午前の1件に「短め」の注記、外した体験2件を足したプラン。 */
 const WITH_EXTRAS: PlanPayload = {
   ...OK,
-  slots: OK.slots.map((s, i) =>
-    i === 0 ? { ...s, free_minutes: 120, free_note: FREE_NOTE } : s,
-  ),
+  slots: OK.slots.map((s, i) => (i === 0 ? { ...s, free_minutes: 120, free_note: FREE_NOTE } : s)),
   dismissed_items: [
     {
       activity_id: "ACT-0101",
@@ -142,10 +133,7 @@ function controls(plan: PlanPayload, over: Partial<PlanControls> = {}): PlanCont
 
 const CONV_ID = 8;
 
-function sendWith(
-  run: (handlers: ChatStreamHandlers) => void,
-  done: DonePayload = DONE,
-) {
+function sendWith(run: (handlers: ChatStreamHandlers) => void, done: DonePayload = DONE) {
   return vi.fn(async (_text: string, handlers: ChatStreamHandlers) => {
     // サーバが新しく作った会話の id（応答ヘッダ X-Conversation-Id の役）。
     handlers.onConversation?.(CONV_ID);
@@ -160,7 +148,6 @@ async function send(onSend: ReturnType<typeof sendWith>, text = "今度の日曜
   fireEvent.click(getChatSend());
   await screen.findByTestId("chat-message-assistant", {}, { timeout: 3000 });
 }
-
 
 describe("短い枠の注記", () => {
   it("カードに「この枠は短めです（自由時間 約◯時間）」を出す（その枠のカードだけ）", () => {
@@ -193,9 +180,7 @@ describe("外した体験", () => {
     const items = within(box).getAllByTestId("plan-dismissed-item");
     expect(items[0]).toHaveTextContent("獅子ヶ鼻湿原 散策");
     expect(items[0]).toHaveTextContent("外した理由: 興味がない");
-    fireEvent.click(
-      within(box).getByRole("button", { name: "「元滝伏流水 散策」を候補に戻す" }),
-    );
+    fireEvent.click(within(box).getByRole("button", { name: "「元滝伏流水 散策」を候補に戻す" }));
     expect(onAction).toHaveBeenCalledWith({ kind: "restore", activity_id: "ACT-0202" });
   });
 
@@ -210,23 +195,16 @@ describe("外した体験", () => {
   });
 
   it("外した体験が無ければ出さない。更新中は「戻す」を押せない", () => {
-    const { unmount } = render(
-      <PlanPanel controls={controls(OK)} onClose={vi.fn()} />,
-    );
+    const { unmount } = render(<PlanPanel controls={controls(OK)} onClose={vi.fn()} />);
     expect(screen.queryByTestId("plan-dismissed")).toBeNull();
     unmount();
-    render(
-      <PlanPanel controls={controls(WITH_EXTRAS, { busy: true })} onClose={vi.fn()} />,
-    );
-    for (const b of within(screen.getByTestId("plan-dismissed")).getAllByRole("button"))
-      expect(b).toBeDisabled();
+    render(<PlanPanel controls={controls(WITH_EXTRAS, { busy: true })} onClose={vi.fn()} />);
+    for (const b of within(screen.getByTestId("plan-dismissed")).getAllByRole("button")) expect(b).toBeDisabled();
   });
 
   it("「戻す」は /plan の restore を送り、変化の記録を非表示のアンカーとして残す", async () => {
     setDesktop(true);
-    const postPlanMock = vi
-      .fn()
-      .mockResolvedValue({ ...OK, change_note: "「元滝伏流水 散策」を候補に戻しました" });
+    const postPlanMock = vi.fn().mockResolvedValue({ ...OK, change_note: "「元滝伏流水 散策」を候補に戻しました" });
     const onSend = sendWith((h) => {
       h.onPlan?.(WITH_EXTRAS);
       h.onToken?.("どうでしょう。");
@@ -235,9 +213,7 @@ describe("外した体験", () => {
     fireEvent.change(getChatInput(), { target: { value: "日曜に" } });
     fireEvent.click(getChatSend());
     await screen.findByTestId("chat-message-assistant", {}, { timeout: 3000 });
-    fireEvent.click(
-      screen.getByRole("button", { name: "「元滝伏流水 散策」を候補に戻す" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "「元滝伏流水 散策」を候補に戻す" }));
     expect(postPlanMock).toHaveBeenCalledWith(CONV_ID, {
       kind: "restore",
       activity_id: "ACT-0202",
@@ -257,9 +233,7 @@ describe("外した体験", () => {
     fireEvent.change(getChatInput(), { target: { value: "日曜に" } });
     fireEvent.click(getChatSend());
     await screen.findByTestId("chat-message-assistant", {}, { timeout: 3000 });
-    fireEvent.click(
-      screen.getByRole("button", { name: "「元滝伏流水 散策」を候補に戻す" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "「元滝伏流水 散策」を候補に戻す" }));
     await waitFor(() => expect(postPlanMock).toHaveBeenCalledTimes(1));
     await act(async () => {});
     expect(screen.queryByTestId("chat-plan-anchor")).toBeNull();
@@ -364,11 +338,7 @@ describe("SSE の answer_replace", () => {
   it("reasons が無くても空の配列で渡す", async () => {
     vi.stubGlobal(
       "fetch",
-      vi
-        .fn()
-        .mockResolvedValue(
-          eventStream([`event: answer_replace\ndata: {"text":"本文"}\n\n`, DONE_FRAME]),
-        ),
+      vi.fn().mockResolvedValue(eventStream([`event: answer_replace\ndata: {"text":"本文"}\n\n`, DONE_FRAME])),
     );
     const onAnswerReplace = vi.fn();
     await sendChatStream(USER, null, { onAnswerReplace });
@@ -391,9 +361,7 @@ describe("会話の画面と answer_replace", () => {
     expect(msg).toHaveTextContent("獅子ヶ鼻湿原の車椅子での利用は、現地にご確認ください。");
     expect(msg).not.toHaveTextContent("回れます");
     expect(msg).not.toHaveTextContent("後から来た");
-    expect(await screen.findByTestId("chat-thought")).toHaveTextContent(
-      "資料と突き合わせて言い直しました",
-    );
+    expect(await screen.findByTestId("chat-thought")).toHaveTextContent("資料と突き合わせて言い直しました");
     expect(screen.queryByTestId("chat-citation")).toBeNull();
     expect(screen.getByTestId("chat-thought-text")).toHaveTextContent("資料と突き合わせて言い直しました");
     expect(screen.queryByTestId("chat-thinking-line")).toBeNull();
@@ -419,9 +387,7 @@ describe("会話の画面と answer_replace", () => {
     expect(bubble).toHaveTextContent("直した本文です。");
     expect(bubble).not.toHaveTextContent("元の本文");
     await act(async () => resolve!({ ...DONE, citations: [] }));
-    expect(await screen.findByTestId("chat-message-assistant")).toHaveTextContent(
-      "直した本文です。",
-    );
+    expect(await screen.findByTestId("chat-message-assistant")).toHaveTextContent("直した本文です。");
     expect(await screen.findByTestId("chat-thought")).toBeInTheDocument();
   });
 
@@ -438,15 +404,16 @@ describe("会話の画面と answer_replace", () => {
   });
 
   it("届かなければ何も変えない（注記も出さない）", async () => {
-    await send(sendWith((h) => h.onToken?.("そのままの本文です。")), "質問");
-    expect(screen.getByTestId("chat-message-assistant")).toHaveTextContent(
-      "そのままの本文です。",
+    await send(
+      sendWith((h) => h.onToken?.("そのままの本文です。")),
+      "質問",
     );
+    expect(screen.getByTestId("chat-message-assistant")).toHaveTextContent("そのままの本文です。");
     expect(document.querySelector('[data-tool="_revise"]')).toBeNull();
   });
 });
 
-describe("新しい相談の勧め（別の日。設計書 field-experiment-design §5.3）", () => {
+describe("新しい相談の勧め（別の日）", () => {
   it("suggest_new_conversation で「新しい相談を始める」を出し、押すと会話を作って切り替える", async () => {
     setDesktop(true);
     const NEW_ID = 21;
@@ -481,7 +448,7 @@ describe("新しい相談の勧め（別の日。設計書 field-experiment-desi
     expect(screen.queryByTestId("plan-new-conversation")).not.toBeInTheDocument();
   });
 
-  it("スマホでもチャット側のプランの塊に出る（パネルが無い。計画4 最終レビュー I4）", async () => {
+  it("スマホでもチャット側のプランの塊に出る（パネルが無い）", async () => {
     setDesktop(false);
     const newConversation = vi.fn().mockResolvedValue({
       conversation: { id: 22, title: "新しい相談" },
@@ -506,9 +473,7 @@ describe("新しい相談の勧め（別の日。設計書 field-experiment-desi
     await screen.findByTestId("chat-message-assistant", {}, { timeout: 3000 });
     const chatBlock = await screen.findByTestId("chat-plan-block");
     // ストリームが終わるまでボタンは無効（busy）。終わってから押す
-    await waitFor(() =>
-      expect(within(chatBlock).getByRole("button", { name: "新しい相談を始める" })).toBeEnabled(),
-    );
+    await waitFor(() => expect(within(chatBlock).getByRole("button", { name: "新しい相談を始める" })).toBeEnabled());
     const button = within(within(chatBlock).getByTestId("plan-new-conversation")).getByRole("button", {
       name: "新しい相談を始める",
     });
@@ -517,7 +482,7 @@ describe("新しい相談の勧め（別の日。設計書 field-experiment-desi
     expect(screen.queryByTestId("chat-plan-block")).not.toBeInTheDocument();
   });
 
-  it("新しい会話を作れず 401 なら onAuthError（ログインへ戻す。計画2 の流れ）", async () => {
+  it("新しい会話を作れず 401 なら onAuthError（ログインへ戻す）", async () => {
     setDesktop(false);
     const newConversation = vi.fn().mockRejectedValue(new AuthError());
     const onAuthError = vi.fn();
@@ -526,21 +491,14 @@ describe("新しい相談の勧め（別の日。設計書 field-experiment-desi
       h.onToken?.("別の日の相談は新しい相談として始めると、前の予定と混ざりません。");
     });
     render(
-      <ChatScreen
-        onSend={onSend}
-        postPlan={vi.fn()}
-        newConversation={newConversation}
-        onAuthError={onAuthError}
-      />,
+      <ChatScreen onSend={onSend} postPlan={vi.fn()} newConversation={newConversation} onAuthError={onAuthError} />,
     );
     fireEvent.change(getChatInput(), { target: { value: "別の日のプランも作って" } });
     fireEvent.click(getChatSend());
     await screen.findByTestId("chat-message-assistant", {}, { timeout: 3000 });
     const chatBlock = await screen.findByTestId("chat-plan-block");
     // ストリームが終わるまでボタンは無効（busy）。終わってから押す
-    await waitFor(() =>
-      expect(within(chatBlock).getByRole("button", { name: "新しい相談を始める" })).toBeEnabled(),
-    );
+    await waitFor(() => expect(within(chatBlock).getByRole("button", { name: "新しい相談を始める" })).toBeEnabled());
     fireEvent.click(within(chatBlock).getByRole("button", { name: "新しい相談を始める" }));
     await waitFor(() => expect(onAuthError).toHaveBeenCalledTimes(1));
     expect(screen.queryByText("通信エラーが発生しました。もう一度お試しください。")).not.toBeInTheDocument();

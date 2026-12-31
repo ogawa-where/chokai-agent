@@ -1,4 +1,5 @@
 """計画1回分の文脈（条件・天気・日の入り）と、判定の結果の型"""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
@@ -27,8 +28,8 @@ def duration_data(data: PlanningData, state: PlanState) -> PlanningData:
             acts[aid] = replace(a, dmax=a.dmin, band=1 if a.dmin <= 60 else 2 if a.dmin <= 180 else 3)
     return replace(data, activities=acts)
 
+
 SLOT_NAMES = ("morning", "lunch", "afternoon")
-SLOT_LABELS = {k: t(f"slot.{k}") for k in SLOT_NAMES}  # 日本語（英語は t(f"slot.{k}", lang)）
 DAY_START = 9 * 60
 EARLIEST_START = 6 * 60
 LUNCH_START = 12 * 60
@@ -41,7 +42,6 @@ DAY_OVER_MARGIN_MIN = 60  # 出発から終わりまでがこれより短いと�
 # 体力の段階 → (fitness の上限, difficulty の上限)。L5 はどの段階でも出さない
 EFFORT_CAPS = {"easy": (2, 1), "normal": (3, 2), "hard": (5, 4)}
 EFFORT_LABELS = {k: t(f"effort.{k}") for k in EFFORT_CAPS}  # らく・ふつう・しっかり
-EFFORT_DESC = {k: t(f"effort_desc.{k}") for k in EFFORT_CAPS}
 # 所要が無い体験の、所要の帯ごとの既定の分。D4 は 1 日を占有するので 6 時間とする
 BAND_DEFAULT_MINUTES = {1: 60, 2: 180, 3: 360, 4: 360}
 
@@ -137,8 +137,9 @@ class PlanContext:
         return m if m > EARLIEST_START else None
 
     @classmethod
-    def build(cls, data: PlanningData, state: PlanState, now: datetime,
-              weather: WeatherContext | None) -> "PlanContext":
+    def build(
+        cls, data: PlanningData, state: PlanState, now: datetime, weather: WeatherContext | None
+    ) -> "PlanContext":
         data = duration_data(data, state)
         c = state.conditions
         day = c.visit_date.value
@@ -146,26 +147,43 @@ class PlanContext:
         if weather is not None:
             stage("weather")
         return cls(
-            peak_first=state.peak_first, avoid_previous=state.avoid_previous,
+            peak_first=state.peak_first,
+            avoid_previous=state.avoid_previous,
             previous_activities=tuple(state.previous_activities),
             destination=state.destination.model_copy(deep=True) if state.destination else None,
             origin=state.origin.model_copy(deep=True) if state.origin else None,
-            selected_areas=list(c.areas.value), day_shape=state.day.model_copy(deep=True), data=data, day=day, now=now.astimezone(JST), party=c.party_size.value,
-            youngest=c.youngest.value, has_75plus=c.has_75plus.value, has_car=c.has_car.value,
-            pets=c.pets.value, wheelchair=c.wheelchair.value, effort=c.effort.value,
+            selected_areas=list(c.areas.value),
+            day_shape=state.day.model_copy(deep=True),
+            data=data,
+            day=day,
+            now=now.astimezone(JST),
+            party=c.party_size.value,
+            youngest=c.youngest.value,
+            has_75plus=c.has_75plus.value,
+            has_car=c.has_car.value,
+            pets=c.pets.value,
+            wheelchair=c.wheelchair.value,
+            effort=c.effort.value,
             difficulty_cap=1 if state.difficulty_cap == "L1" else None,
             interests=dict(state.interests),
             values={k: v.model_copy(deep=True) for k, v in state.values.items()},
-            chosen_values=list(state.chosen_values), preferences=tuple(state.preferences),
-            youngest_status=c.youngest.status, has_75plus_status=c.has_75plus.status,
-            wheelchair_status=c.wheelchair.status, effort_status=c.effort.status,
+            chosen_values=list(state.chosen_values),
+            preferences=tuple(state.preferences),
+            youngest_status=c.youngest.status,
+            has_75plus_status=c.has_75plus.status,
+            wheelchair_status=c.wheelchair.status,
+            effort_status=c.effort.status,
             avoid=frozenset(t for t, i in state.interests.items() if i.avoid),
             dismissed=frozenset(d.id for d in state.dismissed),
-            explicit_pins=frozenset(h.target for h in state.history if h.kind == 'pin' and h.target),
+            explicit_pins=frozenset(h.target for h in state.history if h.kind == "pin" and h.target),
             said=frozenset(state.said),
-            weather=weather, weather_mode=state.weather_mode, sun=sun_times(day), holiday=is_holiday(day),
+            weather=weather,
+            weather_mode=state.weather_mode,
+            sun=sun_times(day),
+            holiday=is_holiday(day),
             earliest=cls.earliest_for(day, now),
-            start_time=c.start_time.value, end_time=c.end_time.value,
+            start_time=c.start_time.value,
+            end_time=c.end_time.value,
         )
 
     @property

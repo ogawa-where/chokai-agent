@@ -5,26 +5,35 @@ import PlanMap from "./PlanMap";
 
 vi.mock("../lib/basemap", () => ({ webglAvailable: () => false }));
 vi.mock("../lib/mapAttribution", () => ({ installMapAttribution: () => () => {} }));
-afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); });
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 const points = [{ no: 1, lat: 39, lon: 140, title: "地点", label: "体験" }];
 function mockGeo() {
   let success: PositionCallback;
   let error: PositionErrorCallback;
   const watchPosition = vi.fn((ok: PositionCallback, fail: PositionErrorCallback) => {
-    success = ok; error = fail; return 42;
+    success = ok;
+    error = fail;
+    return 42;
   });
   const clearWatch = vi.fn();
   vi.stubGlobal("navigator", { geolocation: { watchPosition, clearWatch } });
   return {
-    watchPosition, clearWatch,
-    success: () => act(() => success({ coords: { latitude: 35, longitude: 135, accuracy: 30 } } as GeolocationPosition)),
+    watchPosition,
+    clearWatch,
+    success: () =>
+      act(() => success({ coords: { latitude: 35, longitude: 135, accuracy: 30 } } as GeolocationPosition)),
     fail: () => act(() => error({ code: 1 } as GeolocationPositionError)),
   };
 }
 it("トグルで点と精度円を表示し、手で押したときは最初だけ現在地へ寄せ、オフで監視を止める。位置を送信しない", () => {
   const geo = mockGeo();
   vi.spyOn(window, "matchMedia").mockReturnValue({ matches: true } as MediaQueryList);
-  const fetch = vi.fn(); vi.stubGlobal("fetch", fetch);
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
   const fit = vi.spyOn(L.Map.prototype, "setView");
   const circle = vi.spyOn(L.Circle.prototype, "onAdd");
   const dot = vi.spyOn(L.CircleMarker.prototype, "onAdd");
@@ -34,9 +43,12 @@ it("トグルで点と精度円を表示し、手で押したときは最初だ�
   expect(button).toHaveAttribute("aria-pressed", "false");
   fireEvent.click(button);
   expect(geo.watchPosition).toHaveBeenCalledWith(expect.any(Function), expect.any(Function), {
-    enableHighAccuracy: true, maximumAge: 10000, timeout: 10000,
+    enableHighAccuracy: true,
+    maximumAge: 10000,
+    timeout: 10000,
   });
-  fit.mockClear(); geo.success();
+  fit.mockClear();
+  geo.success();
   expect(circle).toHaveBeenCalled();
   expect(circle.mock.instances[0]!.options.radius).toBe(30);
   expect(dot).toHaveBeenCalled();
@@ -45,7 +57,8 @@ it("トグルで点と精度円を表示し、手で押したときは最初だ�
   expect(L.latLng(fit.mock.calls[0]![0]).equals(L.latLng(35, 135))).toBe(true);
   expect(fit.mock.calls[0]![1]).toBeGreaterThanOrEqual(15);
   expect(fit.mock.calls[0]![2]).toMatchObject({ animate: false });
-  geo.success(); expect(fit).toHaveBeenCalledTimes(1);
+  geo.success();
+  expect(fit).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole("button", { name: "現在地を隠す" }));
   expect(geo.clearWatch).toHaveBeenCalledWith(42);
   expect(container.querySelectorAll(".leaflet-overlay-pane path")).toHaveLength(0);
@@ -60,19 +73,27 @@ it("自動オン、手動オフは再描画後も維持し、アンマウント�
   rerender(<PlanMap points={[...points]} autoLocate />);
   expect(geo.watchPosition).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole("button", { name: "現在地を表示" }));
-  unmount(); expect(geo.clearWatch).toHaveBeenCalledTimes(2);
+  unmount();
+  expect(geo.clearWatch).toHaveBeenCalledTimes(2);
 });
 it("手動の拒否だけ一行通知してオフに戻し、5秒で消す", () => {
-  vi.useFakeTimers(); const geo = mockGeo();
+  vi.useFakeTimers();
+  const geo = mockGeo();
   render(<PlanMap points={points} />);
-  fireEvent.click(screen.getByRole("button", { name: "現在地を表示" })); geo.fail();
+  fireEvent.click(screen.getByRole("button", { name: "現在地を表示" }));
+  geo.fail();
   expect(screen.getByRole("status")).toHaveTextContent("現在地を取得できませんでした（位置情報の許可を確認）");
   expect(screen.getByRole("button", { name: "現在地を表示" })).toHaveAttribute("aria-pressed", "false");
   expect(geo.clearWatch).toHaveBeenCalledWith(42);
-  act(() => { vi.advanceTimersByTime(5000); }); expect(screen.queryByRole("status")).toBeNull();
+  act(() => {
+    vi.advanceTimersByTime(5000);
+  });
+  expect(screen.queryByRole("status")).toBeNull();
 });
 it("自動オンの取得失敗は静かにオフにする", () => {
-  const geo = mockGeo(); render(<PlanMap points={points} autoLocate />); geo.fail();
+  const geo = mockGeo();
+  render(<PlanMap points={points} autoLocate />);
+  geo.fail();
   expect(screen.queryByRole("status")).toBeNull();
   expect(screen.getByRole("button", { name: "現在地を表示" })).toHaveAttribute("aria-pressed", "false");
 });

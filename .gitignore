@@ -29,7 +29,6 @@ eval/stage2/results/
 eval/live_qa/round*.jsonl
 
 # vLLM実行環境とログ
-llm/.venv-vllm/
 llm/*.log
 
 # ルート検索（OSRM）の前処理済みグラフ（make osrm-build で再生成。数GB）
@@ -46,3 +45,8 @@ node_modules
 # 開発用 HTTPS の秘密鍵と証明書
 data/certs/*
 !data/certs/.gitkeep
+
+# 作業用ツールの置き場
+.agents/
+.claude/
+skills-lock.json

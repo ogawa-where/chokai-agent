@@ -40,10 +40,22 @@ describe("BottomSheet focus does not scroll the conversation behind it", () => {
     document.body.appendChild(opener);
     opener.focus();
     focus.mockClear();
-    const { rerender } = render(<LangProvider initial="ja"><BottomSheet open title="時間を選ぶ" onClose={() => {}}><p>x</p></BottomSheet></LangProvider>);
+    const { rerender } = render(
+      <LangProvider initial="ja">
+        <BottomSheet open title="時間を選ぶ" onClose={() => {}}>
+          <p>x</p>
+        </BottomSheet>
+      </LangProvider>,
+    );
     expect(focus).toHaveBeenCalledWith({ preventScroll: true });
     focus.mockClear();
-    rerender(<LangProvider initial="ja"><BottomSheet open={false} title="時間を選ぶ" onClose={() => {}}><p>x</p></BottomSheet></LangProvider>);
+    rerender(
+      <LangProvider initial="ja">
+        <BottomSheet open={false} title="時間を選ぶ" onClose={() => {}}>
+          <p>x</p>
+        </BottomSheet>
+      </LangProvider>,
+    );
     expect(focus).toHaveBeenCalledWith({ preventScroll: true });
     expect(focus.mock.instances.at(-1)).toBe(opener);
     opener.remove();

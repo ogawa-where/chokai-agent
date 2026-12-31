@@ -3,14 +3,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { AuthError } from "./auth";
 import { DICTIONARY, t, type TKey } from "./i18n";
-import type {
-  Origin,
-  LatLon,
-  RouteLeg,
-  RouteOriginMode,
-  RoutePayload,
-  RouteProfile,
-} from "./plan";
+import type { Origin, LatLon, RouteLeg, RouteOriginMode, RoutePayload, RouteProfile } from "./plan";
 import { postRoute } from "./route";
 
 // パネルを閉じて開き直しても、同じ会話・snapshot・手段の自動要求を共有する。
@@ -30,9 +23,7 @@ export function clearAutomaticRouteCache() {
 const failed = () => t("route.err.failed");
 
 /** サーバのエラーの1行：error_code が辞書にあればその文、無ければ（知らない code も）サーバの文。 */
-export function routeErrorText(
-  r: Pick<RoutePayload, "error" | "error_code">,
-): string | null {
+export function routeErrorText(r: Pick<RoutePayload, "error" | "error_code">): string | null {
   const key = `route.err.${r.error_code ?? ""}`;
   if (r.error_code && key in DICTIONARY) return t(key as TKey);
   return r.error ?? null;
@@ -77,8 +68,7 @@ export function useRouteSearch(
   } | null>(null);
   const [pickKey, setPickKey] = useState<string | null>(null);
   const handler = useRef<((point: LatLon) => void) | null>(null);
-  const autoRoute =
-    planOrigin !== null && result?.key === key && result.profile === profile ? result.route : null;
+  const autoRoute = planOrigin !== null && result?.key === key && result.profile === profile ? result.route : null;
   useEffect(() => {
     if (!enabled || planOrigin === null) return;
     let active = true;
@@ -107,7 +97,8 @@ export function useRouteSearch(
     }
     pending.then(
       (route) => {
-        if ((route.error || route.error_code) && cached.entries.get(profile) === pending) cached.entries.delete(profile);
+        if ((route.error || route.error_code) && cached.entries.get(profile) === pending)
+          cached.entries.delete(profile);
         if (active) setResult({ key, profile, route });
       },
       (e: unknown) => {
@@ -131,10 +122,7 @@ export function useRouteSearch(
     warnings: autoRoute?.warnings ?? [],
     busy: enabled && planOrigin !== null && !autoRoute,
     picking: pickKey === key,
-    origin:
-      autoRoute?.error_code === "origin_far"
-        ? null
-        : (autoRoute?.origin ?? planOrigin ?? null),
+    origin: autoRoute?.error_code === "origin_far" ? null : (autoRoute?.origin ?? planOrigin ?? null),
     legs: autoRoute?.legs ?? [],
     error: autoRoute ? routeErrorText(autoRoute) : null,
     startPicking: () => setPickKey(key),

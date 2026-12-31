@@ -1,4 +1,5 @@
 """1 日の行程を時刻順に探して組み立てる（成立するかを先に、好みは順位で比べる）"""
+
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -132,11 +133,16 @@ def _includes_fit(items, includes, ctx):
     if ctx.day_shape.keep_only is not None:
         includes = {aid: when for aid, when in includes.items() if aid not in ctx.day_shape.keep_only}
     placed = {it.act.id: it for it in items if it.act}
-    return all(aid in placed and (
-        when == "any" or (when == "evening" and placed[aid].end > ctx.base_end) or
-        (when == "morning" and placed[aid].start == 0) or
-        (when == "afternoon" and placed[aid].start == 2)
-    ) for aid, when in includes.items())
+    return all(
+        aid in placed
+        and (
+            when == "any"
+            or (when == "evening" and placed[aid].end > ctx.base_end)
+            or (when == "morning" and placed[aid].start == 0)
+            or (when == "afternoon" and placed[aid].start == 2)
+        )
+        for aid, when in includes.items()
+    )
 
 
 def _finalize(items, ctx, mode):
@@ -212,7 +218,11 @@ def rain_fullness(items: list[Item], mode: str) -> int:
     """
     if mode != "rain":
         return 24 * 60  # 晴れの日版は「埋まっている」とみなす（雨の日版の分と比べて負けないように）
-    return sum(required_minutes(it.act) for it in items if it.act and (it.act.indoor_outdoor == "indoor" or it.act.weather <= 1))
+    return sum(
+        required_minutes(it.act)
+        for it in items
+        if it.act and (it.act.indoor_outdoor == "indoor" or it.act.weather <= 1)
+    )
 
 
 def time_weight(act, ctx=None) -> float:
@@ -271,8 +281,8 @@ def lunch_choice(items, ctx, position, named=None, search_areas=None):
         return None
     stage("lunch")
     # お昼の前後の体験の場所
-    prev = next((it for it in reversed(items[:items.index(lunch)]) if it.act), None)
-    nxt = next((it for it in items[items.index(lunch)+1:] if it.act), None)
+    prev = next((it for it in reversed(items[: items.index(lunch)]) if it.act), None)
+    nxt = next((it for it in items[items.index(lunch) + 1 :] if it.act), None)
     a, b = item_site(prev) if prev else None, item_site(nxt) if nxt else None
     # お昼の場所の候補を、寄り道の長さ・営業・後ろの体験が間に合うかで絞る
     choices = []
@@ -297,23 +307,42 @@ def lunch_choice(items, ctx, position, named=None, search_areas=None):
         # お昼の場所を決めたら、その後ろの体験の時刻だけ組み直す
         suffix, clock, last = [], begin + 60, spot.site_id
         valid = True
-        for it in items[items.index(lunch)+1:]:
+        for it in items[items.index(lunch) + 1 :]:
             if not it.act:
                 continue
             m, est = travel_leg(ctx, last, it.act.first_site)
             start = max(it.begin, clock + m + (PACE_TABLE[pace_for(ctx)][1] if suffix else 0))
             need = required_minutes(it.act)
             hits = time_check(it.act, ctx, start, start + need)
-            if start + need + travel_leg(ctx, it.act.first_site, None)[0] > ctx.end or isinstance(hits, Hit) or not _evening_fits(it.act, ctx, start, start + need):
+            if (
+                start + need + travel_leg(ctx, it.act.first_site, None)[0] > ctx.end
+                or isinstance(hits, Hit)
+                or not _evening_fits(it.act, ctx, start, start + need)
+            ):
                 valid = False
                 break
-            suffix.append(replace(it, begin=start, end=start+need, travel=m, travel_est=est,
-                                  hits=[h for h in it.hits if h not in hits] + hits))
+            suffix.append(
+                replace(
+                    it,
+                    begin=start,
+                    end=start + need,
+                    travel=m,
+                    travel_est=est,
+                    hits=[h for h in it.hits if h not in hits] + hits,
+                )
+            )
             clock, last = start + need, it.act.first_site
         if not valid:
             continue
-        cost = (travel_leg(ctx, ctx.day_shape.lunch_near, spot.site_id)[0] if ctx.day_shape.lunch_near else
-                am if position == "morning" else mb if position == "afternoon" else added)
+        cost = (
+            travel_leg(ctx, ctx.day_shape.lunch_near, spot.site_id)[0]
+            if ctx.day_shape.lunch_near
+            else am
+            if position == "morning"
+            else mb
+            if position == "afternoon"
+            else added
+        )
         if ctx.day_shape.lunch_near and cost > (60 if named else 30 + ctx.day_shape.lunch_search_extra):
             continue
         value = sum(spot.value_tags.get(v, 0) for v in ctx.chosen_values)
@@ -332,19 +361,34 @@ def finish(items, ctx, search_areas=None):
         pos = ctx.day_shape.lunch_position or "between"
         i = items.index(lunch)
         has_prev = any(it.act for it in items[:i])
-        has_next = any(it.act for it in items[i + 1:])
+        has_next = any(it.act for it in items[i + 1 :])
         # 前（午前）か次（午後）の体験が無い位置は選択肢にしない（午後が自由時間の日に「午後の近く」を出さない）
-        want = [p for p, ok in (("between", has_prev and has_next), ("morning", has_prev), ("afternoon", has_next)) if ok]
-        choices = {p: lunch_choice(items, ctx, p, search_areas=search_areas) for p in ("between", "morning", "afternoon") if p in want or p == pos}
+        want = [
+            p for p, ok in (("between", has_prev and has_next), ("morning", has_prev), ("afternoon", has_next)) if ok
+        ]
+        choices = {
+            p: lunch_choice(items, ctx, p, search_areas=search_areas)
+            for p in ("between", "morning", "afternoon")
+            if p in want or p == pos
+        }
         lunch.lunch_options = {p: c[1] if c else None for p, c in choices.items()}
-        choice = lunch_choice(items, ctx, pos, ctx.day_shape.lunch_spot, search_areas) if ctx.day_shape.lunch_spot else choices[pos]
+        choice = (
+            lunch_choice(items, ctx, pos, ctx.day_shape.lunch_spot, search_areas)
+            if ctx.day_shape.lunch_spot
+            else choices[pos]
+        )
         if choice:
             _, lunch.spot, lunch.begin, lunch.lunch_checks, suffix = choice
             lunch.end = lunch.begin + 60
-            items = items[:items.index(lunch)+1] + suffix
+            items = items[: items.index(lunch) + 1] + suffix
         else:
-            lunch.lunch_checks = (["lunch.named_unavailable"] if ctx.day_shape.lunch_spot else
-                                  ["lunch.none_near"] if ctx.data.lunch_spots else [])
+            lunch.lunch_checks = (
+                ["lunch.named_unavailable"]
+                if ctx.day_shape.lunch_spot
+                else ["lunch.none_near"]
+                if ctx.data.lunch_spots
+                else []
+            )
     # 移動は、空き行をまたいで直前の場所のある行から数える
     prev = None
     for it in items:
@@ -367,7 +411,9 @@ def finish(items, ctx, search_areas=None):
         if item_site(it):
             first_located = False
         if gap_end - gap_start >= 60:
-            out.append(Item(start=0 if it.kind == "lunch" else it.start, span=1, kind="free", begin=gap_start, end=gap_end))
+            out.append(
+                Item(start=0 if it.kind == "lunch" else it.start, span=1, kind="free", begin=gap_start, end=gap_end)
+            )
         out.append(it)
         clock = it.end
     free_end = min(ctx.base_end, ctx.end - travel_leg(ctx, prev, None)[0])
@@ -405,10 +451,16 @@ def unused_minutes(items, ctx):
 
 def preference_key(plan, ctx):
     acts = [it for it in plan.items if it.act]
-    minimum = min(PACE_TABLE[pace_for(ctx)][2], (ctx.end-ctx.start)/2)
-    diff = sum(abs(sum(it.start == (0 if p == "morning" else 2) for it in acts)-n) for p,n in ctx.day_shape.counts.items())
-    return (diff, sum(required_minutes(it.act) for it in acts) < minimum,
-            -pref_coverage(plan.items, ctx), -pref_match(plan.items, ctx)-value_cover(plan.items, ctx))
+    minimum = min(PACE_TABLE[pace_for(ctx)][2], (ctx.end - ctx.start) / 2)
+    diff = sum(
+        abs(sum(it.start == (0 if p == "morning" else 2) for it in acts) - n) for p, n in ctx.day_shape.counts.items()
+    )
+    return (
+        diff,
+        sum(required_minutes(it.act) for it in acts) < minimum,
+        -pref_coverage(plan.items, ctx),
+        -pref_match(plan.items, ctx) - value_cover(plan.items, ctx),
+    )
 
 
 def extensions(plan, ctx, evaluator, *, offer=False, only=None, excluded=()):
@@ -449,16 +501,22 @@ def extensions(plan, ctx, evaluator, *, offer=False, only=None, excluded=()):
         transition = travel_leg(ctx, last.act.first_site, a.first_site)[0]
         if not offer and area != ctx.data.site_of(last.act).area and transition > FILL_TRAVEL_CAP:
             continue
-        extra = travel_leg(ctx, last.act.first_site, a.first_site)[0] + travel_leg(ctx, a.first_site, None)[0] - travel_leg(ctx, last.act.first_site, None)[0]
+        extra = (
+            travel_leg(ctx, last.act.first_site, a.first_site)[0]
+            + travel_leg(ctx, a.first_site, None)[0]
+            - travel_leg(ctx, last.act.first_site, None)[0]
+        )
         if offer and extra > 30:
             continue
         begin = end + travel + PACE_TABLE[pace_for(ctx)][1]
         if not offer:
             begin = max(begin, 720)
         need = required_minutes(a)
-        if begin+need+travel_leg(ctx, a.first_site, None)[0] > ctx.end or not _evening_fits(a, ctx, begin, begin+need):
+        if begin + need + travel_leg(ctx, a.first_site, None)[0] > ctx.end or not _evening_fits(
+            a, ctx, begin, begin + need
+        ):
             continue
-        hits = evaluator.time(a, begin, begin+need)
+        hits = evaluator.time(a, begin, begin + need)
         if isinstance(hits, Hit):
             continue
         tag = ctx.day_shape.period_tags.get("afternoon")
@@ -467,9 +525,21 @@ def extensions(plan, ctx, evaluator, *, offer=False, only=None, excluded=()):
         factors = base_score(a, ctx)
         notices = [*ev.notices, *hits]
         mult = penalty(a, ctx, notices, rain_mode=mode == "rain", access=ev.access)
-        it = Item(2, 1, a, notices, list(ev.access), factors, begin=begin, end=begin+need,
-                  travel=travel, travel_est=estimated, multiplier=mult, score=weighted(factors, 0)*mult)
-        candidate = replace(plan, items=rows+[it])
+        it = Item(
+            2,
+            1,
+            a,
+            notices,
+            list(ev.access),
+            factors,
+            begin=begin,
+            end=begin + need,
+            travel=travel,
+            travel_est=estimated,
+            multiplier=mult,
+            score=weighted(factors, 0) * mult,
+        )
+        candidate = replace(plan, items=rows + [it])
         candidate.total = _finalize(candidate.items, ctx, plan.mode)
         out.append((candidate, extra, travel))
     return out
@@ -478,6 +548,7 @@ def extensions(plan, ctx, evaluator, *, offer=False, only=None, excluded=()):
 def fill_afternoon(plan, ctx, evaluator, verify_fn, cap, excluded):
     """長い日の空きを、元の体験を保ったまま午後の近隣地域で補う"""
     best = plan
+
     def visit(current):
         nonlocal best
         if len([it for it in current.items if it.act]) >= cap:
@@ -485,9 +556,12 @@ def fill_afternoon(plan, ctx, evaluator, verify_fn, cap, excluded):
         for candidate, _, _ in extensions(current, ctx, evaluator, excluded=excluded):
             if verify_fn(candidate, ctx):
                 continue
-            if preference_key(candidate, ctx) <= preference_key(plan, ctx) and spare_minutes(candidate, ctx) < spare_minutes(best, ctx):
+            if preference_key(candidate, ctx) <= preference_key(plan, ctx) and spare_minutes(
+                candidate, ctx
+            ) < spare_minutes(best, ctx):
                 best = candidate
             visit(candidate)
+
     visit(plan)
     return best
 
@@ -503,6 +577,7 @@ class _Placed(Protocol):
 @dataclass
 class _Brief:
     """組む前に決まる条件（件数の上限・間隔・固定と追加の体験・探す地域）。探索の間は変えない"""
+
     cap: int
     gap: int
     minimum: float
@@ -526,18 +601,18 @@ def _pace_limits(ctx: PlanContext) -> tuple[int, int, float, bool]:
     """ペースと日の長さ・件数の指定から、件数の上限・移動の間隔・所要の下限・のんびりかを決める"""
     cap, gap, minimum = PACE_TABLE[pace_for(ctx)]
     slow = pace_for(ctx) == "slow"
-    if ctx.end - ctx.start < 240:
-        cap = min(cap, 2)
     counts = ctx.day_shape.counts
     if counts:
         cap = min(4, max(cap, sum(counts.values())))
-    if ctx.end-ctx.start < 240:
+    if ctx.end - ctx.start < 240:
         cap = min(cap, 2)
     minimum = min(minimum, (ctx.end - ctx.start) / 2)
     return cap, gap, minimum, slow
 
 
-def _search_areas_for(ctx: PlanContext, areas: list[str], excluded_areas: list[str], required_ids: set[str]) -> list[str]:
+def _search_areas_for(
+    ctx: PlanContext, areas: list[str], excluded_areas: list[str], required_ids: set[str]
+) -> list[str]:
     pin_areas = {ctx.data.site_of(ctx.data.activities[aid]).area for aid in required_ids}
     search_areas = sorted(pin_areas) if required_ids else ([a for a in areas if a not in excluded_areas] or areas)
     if ctx.day_shape.edit_area in ctx.data.areas:
@@ -551,7 +626,9 @@ def _search_areas_for(ctx: PlanContext, areas: list[str], excluded_areas: list[s
     return search_areas
 
 
-def _make_brief(ctx: PlanContext, evaluator: Evaluator, pinned_ids: dict[str, str], excluded_areas: list[str], areas: list[str]) -> _Brief:
+def _make_brief(
+    ctx: PlanContext, evaluator: Evaluator, pinned_ids: dict[str, str], excluded_areas: list[str], areas: list[str]
+) -> _Brief:
     cap, gap, minimum, slow = _pace_limits(ctx)
     dropped, pins = [], {}
     for period, aid in pinned_ids.items():
@@ -565,19 +642,35 @@ def _make_brief(ctx: PlanContext, evaluator: Evaluator, pinned_ids: dict[str, st
             includes[aid] = when
         else:
             dropped.append(aid)
-    required_order = list(dict.fromkeys([*pins.values(), *includes]))  # 固定→追加済みの順（set の反復順は seed で変わる）
+    required_order = list(
+        dict.fromkeys([*pins.values(), *includes])
+    )  # 固定→追加済みの順（set の反復順は seed で変わる）
     required_ids = set(required_order)
     search_areas = _search_areas_for(ctx, areas, excluded_areas, required_ids)
     keep = ctx.day_shape.keep_only
     if keep:
         cap = max(cap, len(keep))
     lunch_required = ctx.start < 720 and ctx.end >= 810 and not ctx.day_shape.lunch_skip
-    return _Brief(cap, gap, minimum, slow, pins, includes, dropped, required_order, required_ids, search_areas, keep, lunch_required)
+    return _Brief(
+        cap,
+        gap,
+        minimum,
+        slow,
+        pins,
+        includes,
+        dropped,
+        required_order,
+        required_ids,
+        search_areas,
+        keep,
+        lunch_required,
+    )
 
 
 @dataclass
 class _Area:
     """探す地域 1 つ分の入力（地域名・天気のモード・候補・体験ごとの基礎点）"""
+
     name: str
     mode: str
     cands: list[Evaluated]
@@ -587,10 +680,14 @@ class _Area:
 class _AreaSearch:
     """1 つの地域について、時刻順に体験を並べる全探索。完成した組は ranked に（順位キー, 組）で足す"""
 
-    def __init__(self, ctx: PlanContext, evaluator: Evaluator, brief: _Brief, area: _Area, ranked: list[tuple[tuple, Assembled]]):
+    def __init__(
+        self, ctx: PlanContext, evaluator: Evaluator, brief: _Brief, area: _Area, ranked: list[tuple[tuple, Assembled]]
+    ):
         self.ctx, self.evaluator, self.brief, self.ranked = ctx, evaluator, brief, ranked
         self.area, self.mode, self.cands, self.factors = area.name, area.mode, area.cands, area.factors
-        self.opens_by_id = {ev.act.id: [parse_hm(r.get("open")) for r in hours_rows(ev.act, ctx.day)] for ev in self.cands}
+        self.opens_by_id = {
+            ev.act.id: [parse_hm(r.get("open")) for r in hours_rows(ev.act, ctx.day)] for ev in self.cands
+        }
         self.duration = {ev.act.id: required_minutes(ev.act) for ev in self.cands}
         self.leg_cache: dict[tuple[str | None, str | None], tuple[int, bool]] = {}
         self.penalty_cache: dict[tuple[str, int], float] = {}
@@ -605,17 +702,36 @@ class _AreaSearch:
         """条件（固定・追加・好みのタグ）を満たす完成した組を、順位キーを付けて ranked に足す"""
         ctx, brief, counts, mode = self.ctx, self.brief, self.ctx.day_shape.counts, self.mode
         present = {it.act.id: "morning" if it.start == 0 else "afternoon" for it in acts}
-        if (all(aid in present and (p == "lunch" or present[aid] == p) for p, aid in brief.pins.items() if brief.keep is None or aid not in brief.keep)
-                and _includes_fit(items, brief.includes, ctx)
-                and (not ctx.day_shape.want_tags or any(
-                    it.act.id not in ctx.day_shape.include and
-                    set(ctx.day_shape.want_tags) & {it.act.primary_tag, it.act.secondary_tag} for it in acts))):
+        if (
+            all(
+                aid in present and (p == "lunch" or present[aid] == p)
+                for p, aid in brief.pins.items()
+                if brief.keep is None or aid not in brief.keep
+            )
+            and _includes_fit(items, brief.includes, ctx)
+            and (
+                not ctx.day_shape.want_tags
+                or any(
+                    it.act.id not in ctx.day_shape.include
+                    and set(ctx.day_shape.want_tags) & {it.act.primary_tag, it.act.secondary_tag}
+                    for it in acts
+                )
+            )
+        ):
             diff = sum(abs(sum(it.start == (0 if p == "morning" else 2) for it in acts) - n) for p, n in counts.items())
             total = _finalize(items, ctx, mode)
             occupied = sum(required_minutes(it.act) for it in acts)
-            key = (diff, occupied < brief.minimum, -pref_coverage(items, ctx), -pref_match(items, ctx) - value_cover(items, ctx),
-                   *((unused_minutes(items, ctx) >= 90,) if ctx.end-ctx.start >= 360 else ()),
-                   -rain_fullness(items, mode), -total, tuple((it.act.id, it.begin) for it in acts), self.area)
+            key = (
+                diff,
+                occupied < brief.minimum,
+                -pref_coverage(items, ctx),
+                -pref_match(items, ctx) - value_cover(items, ctx),
+                *((unused_minutes(items, ctx) >= 90,) if ctx.end - ctx.start >= 360 else ()),
+                -rain_fullness(items, mode),
+                -total,
+                tuple((it.act.id, it.begin) for it in acts),
+                self.area,
+            )
             self.ranked.append((key, Assembled(self.area, mode, list(items), total, 0)))
 
     def start_times(self, a: Activity, acts: list[_Placed], begin: int, need: int) -> list[int]:
@@ -638,19 +754,43 @@ class _AreaSearch:
         for start in self.start_times(a, acts, begin, need):
             if self.brief.includes.get(a.id) == "evening" and start + need <= ctx.base_end:
                 continue
-            if start+need + self.leg(a.first_site, None)[0] > ctx.end or not _evening_fits(a, ctx, start, start+need):
+            if start + need + self.leg(a.first_site, None)[0] > ctx.end or not _evening_fits(
+                a, ctx, start, start + need
+            ):
                 continue
-            h = self.evaluator.time(a, start, start+need)
+            h = self.evaluator.time(a, start, start + need)
             if not isinstance(h, Hit):
                 return start, h
         return None
 
-    def make_item(self, ev: Evaluated, hit: list[Hit], begin: int, need: int, packed: bool, period: str, m: int, est: bool, last_site: str | None) -> Item:
+    def make_item(
+        self,
+        ev: Evaluated,
+        hit: list[Hit],
+        begin: int,
+        need: int,
+        packed: bool,
+        period: str,
+        m: int,
+        est: bool,
+        last_site: str | None,
+    ) -> Item:
         a, ctx = ev.act, self.ctx
         start_slot = 0 if period == "morning" else 2
         span = 3 if packed else 1
-        it = Item(start_slot, min(3-start_slot, span), a, [*ev.notices, *hit], list(ev.access), self.factors[a.id],
-                  pinned=a.id in self.brief.pins.values(), begin=begin, end=begin+need, travel=m if last_site else None, travel_est=est)
+        it = Item(
+            start_slot,
+            min(3 - start_slot, span),
+            a,
+            [*ev.notices, *hit],
+            list(ev.access),
+            self.factors[a.id],
+            pinned=a.id in self.brief.pins.values(),
+            begin=begin,
+            end=begin + need,
+            travel=m if last_site else None,
+            travel_est=est,
+        )
         pk = a.id, sum(h.level == "caution" for h in it.hits)
         if pk not in self.penalty_cache:
             self.penalty_cache[pk] = penalty(a, ctx, it.hits, rain_mode=self.mode == "rain", access=it.access)
@@ -658,7 +798,16 @@ class _AreaSearch:
         it.score = weighted(it.factors, 0) * it.multiplier
         return it
 
-    def rec(self, items: list[Item], clock: int, last_site: str | None, used: set[str], sites: set[str], tags: dict[str, int], ate: bool) -> None:
+    def rec(
+        self,
+        items: list[Item],
+        clock: int,
+        last_site: str | None,
+        used: set[str],
+        sites: set[str],
+        tags: dict[str, int],
+        ate: bool,
+    ) -> None:
         ctx, brief = self.ctx, self.brief
         acts = cast("list[_Placed]", [it for it in items if it.act])
         if acts and (ate or not brief.lunch_required):
@@ -666,7 +815,15 @@ class _AreaSearch:
         if not ate and brief.lunch_required:
             begin = max(690, clock)
             if begin <= LUNCH_LATEST and begin + 60 <= ctx.end:
-                self.rec(items + [Item(1, 1, kind="lunch", begin=begin, end=begin+60)], begin+60, last_site, used, sites, tags, True)
+                self.rec(
+                    items + [Item(1, 1, kind="lunch", begin=begin, end=begin + 60)],
+                    begin + 60,
+                    last_site,
+                    used,
+                    sites,
+                    tags,
+                    True,
+                )
         if len(acts) >= brief.cap:
             return
         for ev in self.cands:
@@ -682,8 +839,10 @@ class _AreaSearch:
             if fit is None:
                 continue
             begin, hit = fit
-            packed = not ate and a.band in (3, 4) and need >= PACKED_MIN_MINUTES and begin <= 720 and begin+need >= 780
-            if brief.lunch_required and not ate and not packed and begin+need > LUNCH_LATEST:
+            packed = (
+                not ate and a.band in (3, 4) and need >= PACKED_MIN_MINUTES and begin <= 720 and begin + need >= 780
+            )
+            if brief.lunch_required and not ate and not packed and begin + need > LUNCH_LATEST:
                 continue
             period = "afternoon" if ate else "morning"
             if not brief.lunch_required:
@@ -693,11 +852,20 @@ class _AreaSearch:
                 continue
             it = self.make_item(ev, hit, begin, need, packed, period, m, est, last_site)
             extra = [Item(1, 1, kind="lunch", begin=720, end=780, packed=True)] if packed else []
-            self.rec(items+[it]+extra, begin+need, a.first_site, used|{a.id}, sites|{a.first_site},
-                     {**tags, a.primary_tag: tags.get(a.primary_tag, 0)+1}, ate or packed)
+            self.rec(
+                items + [it] + extra,
+                begin + need,
+                a.first_site,
+                used | {a.id},
+                sites | {a.first_site},
+                {**tags, a.primary_tag: tags.get(a.primary_tag, 0) + 1},
+                ate or packed,
+            )
 
 
-def _rerank_by_lunch(ranked: list[tuple[tuple, Assembled]], ctx: PlanContext, search_areas: list[str]) -> tuple[list[tuple[tuple, Assembled]], set[int]]:
+def _rerank_by_lunch(
+    ranked: list[tuple[tuple, Assembled]], ctx: PlanContext, search_areas: list[str]
+) -> tuple[list[tuple[tuple, Assembled]], set[int]]:
     """上位の組はお昼の場所まで決めてから比べ直す（体験に絡むお昼が入る組に W_LUNCH_SPOT を足す）。戻りは（並べ直した組, お昼まで決め済みの組の id）"""
     head, per_area, rest = [], {}, []
     for key, candidate in ranked:
@@ -712,19 +880,33 @@ def _rerank_by_lunch(ranked: list[tuple[tuple, Assembled]], ctx: PlanContext, se
     lunch_wish = bool(d.lunch_spot or d.lunch_near or d.lunch_position or "local_food" in ctx.preferences)
     for key, candidate in rerank:
         candidate.items = finish(candidate.items, ctx, search_areas)
-        if ctx.end-ctx.start >= 360:
+        if ctx.end - ctx.start >= 360:
             key = (*key[:4], unused_minutes(candidate.items, ctx) >= 90, *key[5:])
-        bonus = W_LUNCH_SPOT if any(it.kind == "lunch" and it.spot and ("local_food" not in ctx.preferences or local_food(it.spot)) for it in candidate.items) else 0.0
+        bonus = (
+            W_LUNCH_SPOT
+            if any(
+                it.kind == "lunch" and it.spot and ("local_food" not in ctx.preferences or local_food(it.spot))
+                for it in candidate.items
+            )
+            else 0.0
+        )
         candidate.total += bonus
         # 本人がお昼の場所・位置・近くを言ったら、お昼の場所が入る組を先にする（件数の指定・埋まった時間の段は先のまま）
         miss = int(lunch_wish and not bonus)
-        score_index = 6 if ctx.end-ctx.start >= 360 else 5
-        head.append(((*key[:2], miss, *key[2:score_index], -round(-key[score_index] + bonus, 9), *key[score_index+1:]), candidate))
+        score_index = 6 if ctx.end - ctx.start >= 360 else 5
+        head.append(
+            (
+                (*key[:2], miss, *key[2:score_index], -round(-key[score_index] + bonus, 9), *key[score_index + 1 :]),
+                candidate,
+            )
+        )
     head.sort(key=lambda x: x[0])
     return head + sorted(rest, key=lambda x: x[0]), {id(candidate) for _, candidate in head}
 
 
-def _choose(ranked: list[tuple[tuple, Assembled]], finished: set[int], brief: _Brief, ctx: PlanContext, verify_fn: Callable) -> tuple[Assembled | None, tuple | None]:
+def _choose(
+    ranked: list[tuple[tuple, Assembled]], finished: set[int], brief: _Brief, ctx: PlanContext, verify_fn: Callable
+) -> tuple[Assembled | None, tuple | None]:
     """順位の高い組から、お昼を決めて検証を通る最初の組を選ぶ。戻りは（組, その順位キー）。通る組がなければ (None, None)"""
     keep = brief.keep
     if ctx.peak_first is True and not keep:
@@ -732,7 +914,12 @@ def _choose(ranked: list[tuple[tuple, Assembled]], finished: set[int], brief: _B
         ranked.sort(key=lambda row: not any(in_peak(it.act, ctx) for it in row[1].items if it.act))
     if keep:
         # 元の順で全件入る組を先に検証し、無理なら通常の順位に戻る
-        ranked.sort(key=lambda row: ([it.act.id for it in row[1].items if it.act] != keep, -sum(bool(it.act) for it in row[1].items)))
+        ranked.sort(
+            key=lambda row: (
+                [it.act.id for it in row[1].items if it.act] != keep,
+                -sum(bool(it.act) for it in row[1].items),
+            )
+        )
     chosen, chosen_key = None, None
     for key, candidate in ranked:
         if id(candidate) not in finished:
@@ -743,18 +930,36 @@ def _choose(ranked: list[tuple[tuple, Assembled]], finished: set[int], brief: _B
             acts = [it.act for it in chosen.items if it.act]
             for it in chosen.items:
                 if it.act:
-                    it.narrative = float(any(set(it.act.narrative_ids) & set(other.narrative_ids) for other in acts if other.id != it.act.id))
+                    it.narrative = float(
+                        any(
+                            set(it.act.narrative_ids) & set(other.narrative_ids)
+                            for other in acts
+                            if other.id != it.act.id
+                        )
+                    )
                     it.score = weighted(it.factors, it.narrative) * it.multiplier
             break
     return chosen, chosen_key
 
 
-def _fill_and_add(chosen: Assembled | None, brief: _Brief, ctx: PlanContext, evaluator: Evaluator, verify_fn: Callable, excluded_areas: list[str]) -> Assembled | None:
+def _fill_and_add(
+    chosen: Assembled | None,
+    brief: _Brief,
+    ctx: PlanContext,
+    evaluator: Evaluator,
+    verify_fn: Callable,
+    excluded_areas: list[str],
+) -> Assembled | None:
     """選んだ組に、長い日の空きの補充と、本人が頼んだ追加の体験を足せれば足す"""
     keep = brief.keep
-    if chosen and not keep and ctx.end-ctx.start >= 360 and spare_minutes(chosen, ctx) >= 90:
+    if chosen and not keep and ctx.end - ctx.start >= 360 and spare_minutes(chosen, ctx) >= 90:
         chosen = fill_afternoon(chosen, ctx, evaluator, verify_fn, brief.cap, excluded_areas)
-    if chosen and not keep and ctx.day_shape.addon and ctx.day_shape.addon not in {it.act.id for it in chosen.items if it.act}:
+    if (
+        chosen
+        and not keep
+        and ctx.day_shape.addon
+        and ctx.day_shape.addon not in {it.act.id for it in chosen.items if it.act}
+    ):
         for candidate, _, _ in extensions(chosen, ctx, evaluator, offer=True, only=ctx.day_shape.addon):
             if _includes_fit(candidate.items, brief.includes, ctx) and not verify_fn(candidate, ctx):
                 chosen = candidate
@@ -772,7 +977,15 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
     usable_areas = set()
     for area in areas:
         mode = mode_for(ctx, area)
-        cands = [ev for ev in evaluator.all(mode).values() if is_usable(ev, ctx) and (ctx.data.site_of(ev.act).area == area or (ev.act.id in brief.required_ids and (ctx.day_shape.edit_area == area or ctx.day_shape.cross_area)))]
+        cands = [
+            ev
+            for ev in evaluator.all(mode).values()
+            if is_usable(ev, ctx)
+            and (
+                ctx.data.site_of(ev.act).area == area
+                or (ev.act.id in brief.required_ids and (ctx.day_shape.edit_area == area or ctx.day_shape.cross_area))
+            )
+        ]
         if keep:
             cands = [ev for ev in evaluator.all(mode).values() if ev.act.id in keep and is_usable(ev, ctx)]
         if cands:
@@ -781,9 +994,14 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
             continue
         factors = {ev.act.id: base_score(ev.act, ctx) for ev in cands}
         cands.sort(key=lambda ev: (-weighted(factors[ev.act.id], 0), ev.act.id))
-        cands = cands[:CANDIDATE_LIMIT] + [ev for ev in cands[CANDIDATE_LIMIT:]
-                  if ev.act.id in brief.required_ids or (ctx.peak_first is True and in_peak(ev.act, ctx))]
-        _AreaSearch(ctx, evaluator, brief, _Area(area, mode, cands, factors), ranked).rec([], ctx.start, None, set(), set(), {}, False)
+        cands = cands[:CANDIDATE_LIMIT] + [
+            ev
+            for ev in cands[CANDIDATE_LIMIT:]
+            if ev.act.id in brief.required_ids or (ctx.peak_first is True and in_peak(ev.act, ctx))
+        ]
+        _AreaSearch(ctx, evaluator, brief, _Area(area, mode, cands, factors), ranked).rec(
+            [], ctx.start, None, set(), set(), {}, False
+        )
     ranked.sort(key=lambda x: x[0])
     ranked, finished = _rerank_by_lunch(ranked, ctx, search_areas)
     chosen, chosen_key = _choose(ranked, finished, brief, ctx, verify_fn)
@@ -799,5 +1017,13 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
             it.order = orders[it.start]
         chosen.free_slots = sum(it.is_free for it in chosen.items)
     mode = chosen.mode if chosen else mode_for(ctx, search_areas[0]) if search_areas else "fair"
-    return AssembleResult(chosen, evaluator.all(mode), any(a != chosen.area for a in usable_areas) if chosen else bool(usable_areas), brief.dropped, rain_by_area, blueline_closed(ctx),
-                          count_unavailable=bool(chosen_key and chosen_key[0]), search_areas=search_areas)
+    return AssembleResult(
+        chosen,
+        evaluator.all(mode),
+        any(a != chosen.area for a in usable_areas) if chosen else bool(usable_areas),
+        brief.dropped,
+        rain_by_area,
+        blueline_closed(ctx),
+        count_unavailable=bool(chosen_key and chosen_key[0]),
+        search_areas=search_areas,
+    )

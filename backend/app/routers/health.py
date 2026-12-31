@@ -1,4 +1,5 @@
 """GET /health — 死活＋インデックス状態＋vLLM 疎通＋データの鮮度（routers層）。"""
+
 from __future__ import annotations
 
 import asyncio
@@ -9,7 +10,8 @@ from fastapi import APIRouter, Response, status
 
 from app.core import startup
 from app.core.settings import get_settings
-from app.usecases.llm_pool import (  # probe_vllm はテストがこのモジュール上で差し替える
+from app.schemas.health import HealthResponse
+from app.usecases.backends.llm_pool import (  # probe_vllm はテストがこのモジュール上で差し替える
     endpoint_profile,
     pool,
     probe_vllm,
@@ -54,7 +56,19 @@ async def _probe_and_store(key: tuple[str, str]) -> dict:
         _probe_running.pop(key, None)
 
 
-@router.get("/health", responses={503: {"description": "vLLM に届かない・インデックス未構築。本文は 200 と同じ形（status は degraded）"}})
+@router.get(
+    "/health",
+    response_model=HealthResponse,
+    response_model_exclude_unset=True,
+    responses={
+        503: {
+            "model": HealthResponse,
+            "description": "vLLM に届かない・インデックス未構築。本文は 200 と同じ形（status は degraded）",
+        }
+    },
+    operation_id="get_health",
+    summary="死活と知識インデックス・vLLM の状態を確かめる",
+)
 async def health(response: Response) -> dict:
     settings = get_settings()
     ready = startup.is_knowledge_store_ready()

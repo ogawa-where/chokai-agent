@@ -7,7 +7,10 @@ import { LangProvider } from "./i18n";
 
 it("ハイフンでつながった語だけを折らない span で包み、ほかの文はそのまま返す", () => {
   const { container } = render(<p>{keepHyphenated("Roadside Station Nemu-no-Oka (Nemu-no-Oka)")}</p>);
-  expect([...container.querySelectorAll("span.whitespace-nowrap")].map(s => s.textContent)).toEqual(["Nemu-no-Oka", "Nemu-no-Oka"]);
+  expect([...container.querySelectorAll("span.whitespace-nowrap")].map((s) => s.textContent)).toEqual([
+    "Nemu-no-Oka",
+    "Nemu-no-Oka",
+  ]);
   expect(container.textContent).toBe("Roadside Station Nemu-no-Oka (Nemu-no-Oka)");
   expect(keepHyphenated("象潟の道の駅")).toBe("象潟の道の駅");
   expect(keepHyphenated("9:00 - 17:00")).toBe("9:00 - 17:00");
@@ -25,7 +28,14 @@ it("長すぎる語（URL の一部など）は包まず、従来どおり折れ
   expect(container.textContent).toBe(`see ${slug}`);
 });
 it("返答本文（強調の中も）とユーザーの吹き出しで、ハイフン地名を折らない", () => {
-  const { container } = render(<LangProvider initial="en"><Md highlights={["Added Nemu-no-Oka"]}>{"Added Nemu-no-Oka. From **Nemu-no-Oka** now."}</Md></LangProvider>);
-  expect([...container.querySelectorAll("span.whitespace-nowrap")].map(s => s.textContent)).toEqual(["Nemu-no-Oka", "Nemu-no-Oka"]);
+  const { container } = render(
+    <LangProvider initial="en">
+      <Md highlights={["Added Nemu-no-Oka"]}>{"Added Nemu-no-Oka. From **Nemu-no-Oka** now."}</Md>
+    </LangProvider>,
+  );
+  expect([...container.querySelectorAll("span.whitespace-nowrap")].map((s) => s.textContent)).toEqual([
+    "Nemu-no-Oka",
+    "Nemu-no-Oka",
+  ]);
   expect(container.querySelector("mark.answer-mark")?.textContent).toBe("Added Nemu-no-Oka.");
 });

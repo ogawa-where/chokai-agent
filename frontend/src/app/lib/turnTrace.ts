@@ -15,7 +15,8 @@ const COMPOSE_ID = "compose";
 
 const isScaffold = (entry: ToolTraceEntry) => entry.tool === "_compose" || entry.tool === "_read";
 const hasCompose = (trace: Trace) => trace.some((entry) => entry.tool === "_compose");
-const readDone = (entry: ToolTraceEntry): ToolTraceEntry => (entry.tool === "_read" ? { ...entry, status: "done" } : entry);
+const readDone = (entry: ToolTraceEntry): ToolTraceEntry =>
+  entry.tool === "_read" ? { ...entry, status: "done" } : entry;
 
 /** 読み取りも同じログに積み、最初のツールか本文で完了にする。 */
 export function initialTrace(clientTurnId: string): Trace {
@@ -53,15 +54,34 @@ export function traceOnToolEnd(
   pending: PendingPlanTrace,
 ): { trace: Trace; usedPending: boolean } {
   const usedPending =
-    payload.tool === "plan_day" && Boolean(pending.decisions || pending.planStatus) && !trace.some((entry) => entry.id === payload.id);
+    payload.tool === "plan_day" &&
+    Boolean(pending.decisions || pending.planStatus) &&
+    !trace.some((entry) => entry.id === payload.id);
   const base: Trace = usedPending
-    ? [...trace, { id: payload.id, tool: payload.tool, label: "", status: "running", decisions: pending.decisions, planStatus: pending.planStatus }]
+    ? [
+        ...trace,
+        {
+          id: payload.id,
+          tool: payload.tool,
+          label: "",
+          status: "running",
+          decisions: pending.decisions,
+          planStatus: pending.planStatus,
+        },
+      ]
     : trace;
-  return { trace: base.map((entry) => (entry.id === payload.id ? { ...entry, status: "done", result: payload } : entry)), usedPending };
+  return {
+    trace: base.map((entry) => (entry.id === payload.id ? { ...entry, status: "done", result: payload } : entry)),
+    usedPending,
+  };
 }
 
 /** plan イベント：直近の plan_day の行に判断と状態を載せる。行がまだ無ければ null。 */
-export function traceOnPlan(trace: Trace, decisions: ToolTraceEntry["decisions"], planStatus: ToolTraceEntry["planStatus"]): Trace | null {
+export function traceOnPlan(
+  trace: Trace,
+  decisions: ToolTraceEntry["decisions"],
+  planStatus: ToolTraceEntry["planStatus"],
+): Trace | null {
   const planEntry = [...trace].reverse().find((entry) => entry.tool === "plan_day");
   if (!planEntry) return null;
   return trace.map((entry) => (entry.id === planEntry.id ? { ...entry, decisions, planStatus } : entry));

@@ -1,11 +1,18 @@
 """発話の種類を決める判定（質問か・追加の相談か・先にプランを出すか・昼の依頼か・短い返事か）。文面だけで決める"""
+
 from __future__ import annotations
 
 import re
 import unicodedata
 from datetime import date as Date
 
-from app.usecases.pending_reply import _DESTINATION_ONLY, _PLAN_REQUEST, _STRONG_PLAN, _TRIP_REFLECTION, _text
+from app.usecases.dialogue.plan_day_routing import (
+    DESTINATION_ONLY,
+    PLAN_REQUEST,
+    STRONG_PLAN,
+    TRIP_REFLECTION,
+    fold_text,
+)
 from app.usecases.planning.core.dates import find_date_phrases, looks_like_datetime
 from app.usecases.planning.read.matching import strip_punct_lower
 from app.usecases.text import nfkc
@@ -13,20 +20,28 @@ from app.usecases.text import nfkc
 
 def bare_number_while_asking(user_text: str, shown_status: str | None) -> bool:
     """日付・時刻の聞き返し中だけ裸の数字も案内対象にする。"""
-    return shown_status in ("need_time", "need_date", "need_question") and re.fullmatch(
-        r"\s*\d{1,2}\s*", unicodedata.normalize("NFKC", user_text)
-    ) is not None
+    return (
+        shown_status in ("need_time", "need_date", "need_question")
+        and re.fullmatch(r"\s*\d{1,2}\s*", unicodedata.normalize("NFKC", user_text)) is not None
+    )
 
 
 def has_question_clause_after_request(text: str) -> bool:
     """要望の後の独立した質問節があるか。"""
-    clauses = [m.group().strip() for m in re.finditer(r"[^。．.!！?？\n]+[。．.!！?？\n]*", text or "")
-               if m.group().strip()]
+    clauses = [
+        m.group().strip() for m in re.finditer(r"[^。．.!！?？\n]+[。．.!！?？\n]*", text or "") if m.group().strip()
+    ]
     return len(clauses) >= 2 and any(QUESTION.search(c) for c in clauses[1:])
 
 
 def aversion_request(text: str) -> bool:
-    return bool(re.search(r'嫌|いや|苦手|興味[がは]?ない|関心[がは]?ない|避けたい|人が多い|\b(?:dislike|don.t like|not into|crowds)\b', text, re.I))
+    return bool(
+        re.search(
+            r"嫌|いや|苦手|興味[がは]?ない|関心[がは]?ない|避けたい|人が多い|\b(?:dislike|don.t like|not into|crowds)\b",
+            text,
+            re.I,
+        )
+    )
 
 
 _LUNCH_REQUEST = re.compile(
@@ -34,7 +49,9 @@ _LUNCH_REQUEST = re.compile(
     r"|\b(?:pick|choose|decide on|find)\s+(?:us\s+|for us\s+)?(?:a|the|one|our)?\s*(?:lunch|place to eat|restaurant|place for lunch)"
     r"|\b(?:pick|choose|decide|find)\b[^.?!]*\b(?:lunch|place to eat|restaurant)\b[^.?!]*\b(?:for us|one)\b"
     r"|\blunch\b[^.?!]*\b(?:pick|choose|decide)\s+(?:one|for us|it)\b"
-    r"|\blunch spot please\b", re.I)
+    r"|\blunch spot please\b",
+    re.I,
+)
 
 
 def lunch_request(text: str) -> bool:
@@ -44,8 +61,10 @@ def lunch_request(text: str) -> bool:
     if _LUNCH_REQUEST.search(t):
         return True
     # 「Where should we eat lunch? Pick one for us.」：お昼の問いのあとの「1つ選んで」も依頼
-    return bool(re.search(r"\blunch\b|\beat\b", t, re.I)
-                and re.search(r"\b(?:pick|choose|decide on)\s+(?:one|a place|a spot)\b", t, re.I))
+    return bool(
+        re.search(r"\blunch\b|\beat\b", t, re.I)
+        and re.search(r"\b(?:pick|choose|decide on)\s+(?:one|a place|a spot)\b", t, re.I)
+    )
 
 
 FACT_WORDS = re.compile(
@@ -97,14 +116,18 @@ def wants_another_plan(user_text: str, date_changed: bool) -> bool:
     # 日本語の追加の合図より質問を優先する
     if re.search(r"[日曜週末]も", t) and is_question(raw):
         return False
-    return (bool(_OTHER_DAY_CUE.search(t) or _OTHER_DAY_CUE.search(raw))
-            or (date_changed and not re.search(r"\binstead\b", raw, re.I)
-                and bool(_ADDITIVE_CUE.search(t) or _ADDITIVE_CUE.search(raw))))
+    return bool(_OTHER_DAY_CUE.search(t) or _OTHER_DAY_CUE.search(raw)) or (
+        date_changed
+        and not re.search(r"\binstead\b", raw, re.I)
+        and bool(_ADDITIVE_CUE.search(t) or _ADDITIVE_CUE.search(raw))
+    )
 
 
 def safety_question(text: str) -> bool:
-    return bool(re.search(r'危な|危険|安全|クマ|熊|単独行', text) and
-                re.search(r'[？?]|ないか|大丈夫|教えて|注意|危なくない', text))
+    return bool(
+        re.search(r"危な|危険|安全|クマ|熊|単独行", text)
+        and re.search(r"[？?]|ないか|大丈夫|教えて|注意|危なくない", text)
+    )
 
 
 def is_question(user_text: str) -> bool:
@@ -129,7 +152,8 @@ def asks_fact_beyond_plan(user_text: str) -> bool:
 
 _TRIP_REQUEST = re.compile(
     r"プラン|日帰り|行きたい|行こう|行ける|行って|出かけ|過ごし|コース|組んで|予定"
-    r"|\b(?:go|going|visit|trip|travel|head|plan|itinerary|day out)\b", re.IGNORECASE,
+    r"|\b(?:go|going|visit|trip|travel|head|plan|itinerary|day out)\b",
+    re.IGNORECASE,
 )
 
 
@@ -139,55 +163,128 @@ _WEATHER_REQUEST = re.compile(r"天気|予報|雨|\b(?:weather|forecast|rain)\b"
 def wants_plan_first(user_text: str) -> bool:
     """日時付き旅行相談と、条件なしの企画依頼を初回 plan_day に送るか。
 
-    placeless._PLAN_REQUEST の日付だけの語は旅行意図に含めず、事実・天気の問いを除く。
+    facility_questions.PLAN_REQUEST_HINT の日付だけの語は旅行意図に含めず、事実・天気の問いを除く。
     日付解析の基準日は固定し、現在時刻や外部サービスに依存しない純粋判定とする。
     """
-    if _TRIP_REFLECTION.fullmatch(_text(user_text)):
+    if TRIP_REFLECTION.fullmatch(fold_text(user_text)):
         return False
-    if _PLAN_REQUEST.search(_text(user_text)) or _DESTINATION_ONLY.fullmatch(_text(user_text)):
+    if PLAN_REQUEST.search(fold_text(user_text)) or DESTINATION_ONLY.fullmatch(fold_text(user_text)):
         return True
-    if (_STRONG_PLAN.search(_text(user_text)) and not asks_fact_beyond_plan(user_text)
-            and not FACT_WORDS.search(user_text) and not _WEATHER_REQUEST.search(user_text)):
+    if (
+        STRONG_PLAN.search(fold_text(user_text))
+        and not asks_fact_beyond_plan(user_text)
+        and not FACT_WORDS.search(user_text)
+        and not _WEATHER_REQUEST.search(user_text)
+    ):
         return True
     return bool(
         _TRIP_REQUEST.search(user_text)
         and not asks_fact_beyond_plan(user_text)
         and not FACT_WORDS.search(user_text)
         and not _WEATHER_REQUEST.search(user_text)
-        and (looks_like_datetime(user_text)
-             or any(d is not None for _, d in find_date_phrases(user_text, Date(2000, 1, 1))))
+        and (
+            looks_like_datetime(user_text)
+            or any(d is not None for _, d in find_date_phrases(user_text, Date(2000, 1, 1)))
+        )
     )
 
 
 _BARE_RECOMMENDATION = re.compile(
     r"^\s*(?:何か|なにか)?(?:おすすめ|オススメ|お勧め)(?:は|って|ある|ありますか|を教えて(?:ください)?)?\s*[？?！!。]*\s*$"
     r"|^\s*(?:any\s+)?(?:recommendations?|suggestions?)\s*\??\s*$"
-    r"|^\s*what\s+(?:do|would)\s+you\s+(?:recommend|suggest)\s*\??\s*$", re.I)
+    r"|^\s*what\s+(?:do|would)\s+you\s+(?:recommend|suggest)\s*\??\s*$",
+    re.I,
+)
 
 
 def bare_recommendation(text: str) -> bool:
-    text = text.strip().rstrip('．。！!….?？').strip()
-    return bool(_BARE_RECOMMENDATION.fullmatch(text) or re.fullmatch(
-        r'(?:おすすめで(?:組んで|お願い(?:したい|します)?)?|お任せで|おまかせ(?:で)?|任せます|任せる|適当に|いい感じに)'
-        r'|(?:whatever you recommend|surprise me|up to you|your pick|just recommend something)',
-        text, re.I))
+    text = text.strip().rstrip("．。！!….?？").strip()
+    return bool(
+        _BARE_RECOMMENDATION.fullmatch(text)
+        or re.fullmatch(
+            r"(?:おすすめで(?:組んで|お願い(?:したい|します)?)?|お任せで|おまかせ(?:で)?|任せます|任せる|適当に|いい感じに)"
+            r"|(?:whatever you recommend|surprise me|up to you|your pick|just recommend something)",
+            text,
+            re.I,
+        )
+    )
 
 
 _STOP_QUESTIONS = re.compile(
-    r'(?:聞き取りを|質問を)?やめて[、。\s]*進めて|もう(?:組んで|作って|プランを)|早く(?:組|作)|とりあえず(?:組|作|プラン)|'
-    r'\bjust (?:make|build|plan)\b|\bplan it now\b|\bthat[\']?s enough questions\b|\bstop asking\b', re.I)
+    r"(?:聞き取りを|質問を)?やめて[、。\s]*進めて|もう(?:組んで|作って|プランを)|早く(?:組|作)|とりあえず(?:組|作|プラン)|"
+    r"\bjust (?:make|build|plan)\b|\bplan it now\b|\bthat[\']?s enough questions\b|\bstop asking\b",
+    re.I,
+)
 
 
 def stop_questions_requested(text: str) -> bool:
     return bool(_STOP_QUESTIONS.search(text))
 
 
-YES = ('はい', 'うん', 'ええ', '延ばして', '延ばす', '伸ばして', 'お願い', 'そうして', 'そうする', 'それで', 'それでいい', 'いいよ', 'いいです',
-        'これでいい', 'いいね', '決まり', "that's fine", 'sounds good', 'perfect', 'お願いします', 'おねがいします', 'yes', 'ok', 'okay', 'sure', 'please', 'extend', 'extend it', 'go ahead', 'yes please')
+YES = (
+    "はい",
+    "うん",
+    "ええ",
+    "延ばして",
+    "延ばす",
+    "伸ばして",
+    "お願い",
+    "そうして",
+    "そうする",
+    "それで",
+    "それでいい",
+    "いいよ",
+    "いいです",
+    "これでいい",
+    "いいね",
+    "決まり",
+    "that's fine",
+    "sounds good",
+    "perfect",
+    "お願いします",
+    "おねがいします",
+    "yes",
+    "ok",
+    "okay",
+    "sure",
+    "please",
+    "extend",
+    "extend it",
+    "go ahead",
+    "yes please",
+)
 
 
-NO = ('このままで', 'このまま', 'このままでいい', 'このままがいい', 'そのままで', 'そのままでいい', 'いいえ', 'いや', 'いやいい', 'やっぱりいい', 'やっぱりやめておく', 'やっぱりやめる', 'やめておく', 'やめて', 'やめます',
-      'いらない', '結構', '大丈夫', 'だいじょうぶ', 'no', 'nope', 'keep as is', 'keep it', 'leave it', 'no thanks', 'no thank you', 'never mind', 'nevermind')
+NO = (
+    "このままで",
+    "このまま",
+    "このままでいい",
+    "このままがいい",
+    "そのままで",
+    "そのままでいい",
+    "いいえ",
+    "いや",
+    "いやいい",
+    "やっぱりいい",
+    "やっぱりやめておく",
+    "やっぱりやめる",
+    "やめておく",
+    "やめて",
+    "やめます",
+    "いらない",
+    "結構",
+    "大丈夫",
+    "だいじょうぶ",
+    "no",
+    "nope",
+    "keep as is",
+    "keep it",
+    "leave it",
+    "no thanks",
+    "no thank you",
+    "never mind",
+    "nevermind",
+)
 
 
 def short_reply(text: str) -> str:
@@ -195,7 +292,12 @@ def short_reply(text: str) -> str:
     w = unicodedata.normalize("NFKC", text).strip().casefold()
     w = re.sub(r"[。.!！?？、,\s]+$", "", w)
     base = w
-    w = re.sub(r"(?:ください|下さい|ほしい|欲しい|もらえますか|くれますか|お願いします|おねがいします|します|です)$", "", w) or base
+    w = (
+        re.sub(
+            r"(?:ください|下さい|ほしい|欲しい|もらえますか|くれますか|お願いします|おねがいします|します|です)$", "", w
+        )
+        or base
+    )
     w = re.sub(r"^(はい|yes|ok|okay)[、,\s].*$", r"\1", w)
     return w.strip("、, ")
 

@@ -1,6 +1,6 @@
 """体験価値の被覆率（目的のミスマッチの代理指標）。LLM・ネットワークは使わない。
 
-    cd backend && .venv/bin/python ../eval/stage2/value_coverage.py --run-name plan32
+    cd backend && .venv/bin/python ../eval/stage2/value_coverage.py --run-name coverage
     → eval/stage2/results/value_coverage/<run-name>/{metrics.json,report.md}（32コアで1〜2分）
 
 被覆率 = 組めた（status ok の）プランのうち、どれかの枠の体験が、その価値に中心（タグ 2）を持つ割合。
@@ -14,6 +14,7 @@
 日付: 2026-11〜2027-10 の毎月15日（12日）＋ 盛りの4日（PEAK_DATES）。now = 前日 20:00 JST、天気 None（晴れ扱い）。
 条件: 大人2人・体力ふつう・出発 9:00・終了は既定。車あり／車なしの2組。地域は全部。
 """
+
 from __future__ import annotations
 
 import argparse
@@ -26,7 +27,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import sim  # （backend・tests を sys.path に入れる）
+import sim  # （backend を sys.path に入れる）
 
 from app.schemas.plan import VALUE_IDS, PlanAction, PlanState
 from app.usecases.planning.apply import preferences as prefs
@@ -45,8 +46,20 @@ DATES = MONTHLY + PEAK_DATES
 COND_SETS = {"car": {"has_car": True}, "no_car": {"has_car": False}}
 SINGLES = [(v,) for v in VALUE_IDS]
 PAIRS = list(itertools.combinations(VALUE_IDS, 2))
-SEASONS = {12: "DJF", 1: "DJF", 2: "DJF", 3: "MAM", 4: "MAM", 5: "MAM",
-           6: "JJA", 7: "JJA", 8: "JJA", 9: "SON", 10: "SON", 11: "SON"}
+SEASONS = {
+    12: "DJF",
+    1: "DJF",
+    2: "DJF",
+    3: "MAM",
+    4: "MAM",
+    5: "MAM",
+    6: "JJA",
+    7: "JJA",
+    8: "JJA",
+    9: "SON",
+    10: "SON",
+    11: "SON",
+}
 D = sim.D
 
 
@@ -68,8 +81,9 @@ def base_state(day: Date, cond: str) -> PlanState:
 
 
 def _act(st: PlanState, action: PlanAction, day: Date) -> PlanState:
-    return prefs.apply_action(st, action, today=day - timedelta(days=1), data=D, current_area=None,
-                              current_slots={}).state
+    return prefs.apply_action(
+        st, action, today=day - timedelta(days=1), data=D, current_area=None, current_slots={}
+    ).state
 
 
 def _usable_ids(st: PlanState, day: Date) -> tuple[set[str], object, object]:
@@ -94,8 +108,12 @@ def _plan_row(st: PlanState, day: Date) -> dict:
             e = ev.all(assemble.mode_for(ctx, D.site_of(D.activities[aid]).area))[aid]
             blocked += e.block is not None
     lunch = next((s for s in p.slots if s.kind in ("lunch", "lunch_placeholder")), None) if p.status == "ok" else None
-    return {"status": p.status, "ids": ids, "blocked": blocked,
-            "lunch": None if lunch is None else (lunch.kind, bool(lunch.lunch and lunch.lunch.packed))}
+    return {
+        "status": p.status,
+        "ids": ids,
+        "blocked": blocked,
+        "lunch": None if lunch is None else (lunch.kind, bool(lunch.lunch and lunch.lunch.packed)),
+    }
 
 
 def job(args) -> dict:
@@ -151,7 +169,8 @@ def run(dates=DATES, visitors=None, conds=tuple(COND_SETS), pool=None, progress=
     by_vis = {r["key"]: r for r in res if r["key"][2] is not None}
 
     blocked = sum(r["A"]["blocked"] for r in base.values()) + sum(
-        r[k]["blocked"] for r in by_vis.values() for k in ("B", "C"))
+        r[k]["blocked"] for r in by_vis.values() for k in ("B", "C")
+    )
     assert blocked == 0, f"gate-blocked activities placed: {blocked}"
 
     def summarise(values: tuple, keys: list[tuple]) -> dict:
@@ -166,15 +185,18 @@ def run(dates=DATES, visitors=None, conds=tuple(COND_SETS), pool=None, progress=
             for name, rows in (("A", A), ("B", B), ("C", C)):
                 out[f"{name}{sfx}"] = _cov(rows, values, m, 2)
                 out[f"{name}{sfx}_ge1"] = _cov(rows, values, m, 1)
-            out[f"ceiling{sfx}"] = round(sum(agg[m](base[k]["ceiling"][v] for v in values) for k in keys) / len(keys), 4)
+            out[f"ceiling{sfx}"] = round(
+                sum(agg[m](base[k]["ceiling"][v] for v in values) for k in keys) / len(keys), 4
+            )
         for name, rows in (("A", A), ("B", B), ("C", C)):
             out[f"not_ok_{name}"] = sum(1 for r in rows if r["status"] != "ok" or not r["ids"])
         out["changed_AB"] = round(sum(a["ids"] != b["ids"] for a, b in zip(A, B)) / len(keys), 4)
         out["changed_AC"] = round(sum(a["ids"] != c["ids"] for a, c in zip(A, C)) / len(keys), 4)
         cards = [by_vis[(*k, values)]["card"] for k in keys]
         out["card_shown"] = round(sum(c is not None for c in cards) / len(keys), 4)
-        out["card_central"] = round(sum(c is not None and any(_tag(c, v) == 2 for v in values) for c in cards)
-                                    / len(keys), 4)
+        out["card_central"] = round(
+            sum(c is not None and any(_tag(c, v) == 2 for v in values) for c in cards) / len(keys), 4
+        )
         return out
 
     keys_all = sorted(base)
@@ -196,10 +218,21 @@ def run(dates=DATES, visitors=None, conds=tuple(COND_SETS), pool=None, progress=
     statuses: dict = {}
     for r in all_rows:
         statuses[r["status"]] = statuses.get(r["status"], 0) + 1
-    metrics: dict = {"dates": [d.isoformat() for d in dates], "conds": list(conds), "blocked_placed": blocked,
-                     "plans": len(base) + 2 * len(by_vis), "seconds": round(time.time() - t0, 1),
-                     "overall": {}, "by_cond": {}, "by_season": {}, "pairs": {},
-                     "empty_ok": empty_ok, "count_hist": hist, "lunch_kinds": lunch_kinds, "statuses": statuses}
+    metrics: dict = {
+        "dates": [d.isoformat() for d in dates],
+        "conds": list(conds),
+        "blocked_placed": blocked,
+        "plans": len(base) + 2 * len(by_vis),
+        "seconds": round(time.time() - t0, 1),
+        "overall": {},
+        "by_cond": {},
+        "by_season": {},
+        "pairs": {},
+        "empty_ok": empty_ok,
+        "count_hist": hist,
+        "lunch_kinds": lunch_kinds,
+        "statuses": statuses,
+    }
     for v in visitors:
         name = ",".join(v)
         target = metrics["overall"] if len(v) == 1 else metrics["pairs"]
@@ -207,8 +240,10 @@ def run(dates=DATES, visitors=None, conds=tuple(COND_SETS), pool=None, progress=
         if len(v) == 1:
             metrics["by_cond"][name] = {c: summarise(tuple(v), [k for k in keys_all if k[1] == c]) for c in conds}
             metrics["by_season"][name] = {
-                s: summarise(tuple(v), ks) for s in ("DJF", "MAM", "JJA", "SON")
-                if (ks := [k for k in keys_all if SEASONS[Date.fromisoformat(k[0]).month] == s])}
+                s: summarise(tuple(v), ks)
+                for s in ("DJF", "MAM", "JJA", "SON")
+                if (ks := [k for k in keys_all if SEASONS[Date.fromisoformat(k[0]).month] == s])
+            }
     return metrics
 
 
@@ -217,47 +252,87 @@ def _f(x) -> str:
 
 
 def report(m: dict) -> str:
-    L = ["# 体験価値の被覆率（計画32）", "",
-         f"日付 {len(m['dates'])}（毎月15日＋盛りの日 {', '.join(d.isoformat() for d in PEAK_DATES)}）× 条件 "
-         f"{'/'.join(m['conds'])}。プラン {m['plans']} 件、判定に止められた体験の配置 {m['blocked_placed']} 件。",
-         "被覆率＝組めたプランのどれかの枠がその価値のタグ 2（中心）を持つ割合。天井＝組める体験のどれかがタグ 2 を持つ日の割合。",
-         "A＝価値なし（計画31）、B＝価値を選んだ（採点）、C＝B＋最初の体験の札を選んだ。", "",
-         "## 1つの価値（全体）", "",
-         "| 価値 | A | B | C | 天井 | A ≥1 | B ≥1 | C ≥1 | A→B 変化 | 札が中心 | 組めず A/B/C | n |",
-         "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+    L = [
+        "# 体験価値の被覆率",
+        "",
+        f"日付 {len(m['dates'])}（毎月15日＋盛りの日 {', '.join(d.isoformat() for d in PEAK_DATES)}）× 条件 "
+        f"{'/'.join(m['conds'])}。プラン {m['plans']} 件、判定に止められた体験の配置 {m['blocked_placed']} 件。",
+        "被覆率＝組めたプランのどれかの枠がその価値のタグ 2（中心）を持つ割合。天井＝組める体験のどれかがタグ 2 を持つ日の割合。",
+        "A＝価値なし、B＝価値を選んだ（採点）、C＝B＋最初の体験の札を選んだ。",
+        "",
+        "## 1つの価値（全体）",
+        "",
+        "| 価値 | A | B | C | 天井 | A ≥1 | B ≥1 | C ≥1 | A→B 変化 | 札が中心 | 組めず A/B/C | n |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
     for v, r in m["overall"].items():
-        L.append(f"| {v} | {_f(r['A'])} | {_f(r['B'])} | {_f(r['C'])} | {_f(r['ceiling'])} | {_f(r['A_ge1'])} | "
-                 f"{_f(r['B_ge1'])} | {_f(r['C_ge1'])} | {_f(r['changed_AB'])} | {_f(r['card_central'])} | "
-                 f"{r['not_ok_A']}/{r['not_ok_B']}/{r['not_ok_C']} | {r['n']} |")
-    L += ["", "## 条件別（A / B / C ／ 天井）", "", "| 価値 | " + " | ".join(m["conds"]) + " |",
-          "| --- |" + " --- |" * len(m["conds"])]
+        L.append(
+            f"| {v} | {_f(r['A'])} | {_f(r['B'])} | {_f(r['C'])} | {_f(r['ceiling'])} | {_f(r['A_ge1'])} | "
+            f"{_f(r['B_ge1'])} | {_f(r['C_ge1'])} | {_f(r['changed_AB'])} | {_f(r['card_central'])} | "
+            f"{r['not_ok_A']}/{r['not_ok_B']}/{r['not_ok_C']} | {r['n']} |"
+        )
+    L += [
+        "",
+        "## 条件別（A / B / C ／ 天井）",
+        "",
+        "| 価値 | " + " | ".join(m["conds"]) + " |",
+        "| --- |" + " --- |" * len(m["conds"]),
+    ]
     for v, rc in m["by_cond"].items():
-        L.append(f"| {v} | " + " | ".join(f"{_f(r['A'])} / {_f(r['B'])} / {_f(r['C'])} ／ {_f(r['ceiling'])}"
-                                         for r in rc.values()) + " |")
+        L.append(
+            f"| {v} | "
+            + " | ".join(f"{_f(r['A'])} / {_f(r['B'])} / {_f(r['C'])} ／ {_f(r['ceiling'])}" for r in rc.values())
+            + " |"
+        )
     seasons = ("DJF", "MAM", "JJA", "SON")
-    L += ["", "## 季節別（A / B / C ／ 天井）", "", "| 価値 | " + " | ".join(seasons) + " |",
-          "| --- |" + " --- |" * len(seasons)]
+    L += [
+        "",
+        "## 季節別（A / B / C ／ 天井）",
+        "",
+        "| 価値 | " + " | ".join(seasons) + " |",
+        "| --- |" + " --- |" * len(seasons),
+    ]
     for v, rs in m["by_season"].items():
-        L.append(f"| {v} | " + " | ".join(
-            f"{_f(rs[s]['A'])} / {_f(rs[s]['B'])} / {_f(rs[s]['C'])} ／ {_f(rs[s]['ceiling'])}" if s in rs else "—"
-            for s in seasons) + " |")
+        L.append(
+            f"| {v} | "
+            + " | ".join(
+                f"{_f(rs[s]['A'])} / {_f(rs[s]['B'])} / {_f(rs[s]['C'])} ／ {_f(rs[s]['ceiling'])}" if s in rs else "—"
+                for s in seasons
+            )
+            + " |"
+        )
     if m["pairs"]:
-        L += ["", "## 2つの価値（any＝どちらか、all＝両方）", "",
-              "| 組 | A any | B any | C any | 天井 any | A all | B all | C all | 天井 all | A→B 変化 | n |",
-              "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+        L += [
+            "",
+            "## 2つの価値（any＝どちらか、all＝両方）",
+            "",
+            "| 組 | A any | B any | C any | 天井 any | A all | B all | C all | 天井 all | A→B 変化 | n |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        ]
         for v, r in m["pairs"].items():
-            L.append(f"| {v} | {_f(r['A_any'])} | {_f(r['B_any'])} | {_f(r['C_any'])} | {_f(r['ceiling_any'])} | "
-                     f"{_f(r['A_all'])} | {_f(r['B_all'])} | {_f(r['C_all'])} | {_f(r['ceiling_all'])} | "
-                     f"{_f(r['changed_AB'])} | {r['n']} |")
+            L.append(
+                f"| {v} | {_f(r['A_any'])} | {_f(r['B_any'])} | {_f(r['C_any'])} | {_f(r['ceiling_any'])} | "
+                f"{_f(r['A_all'])} | {_f(r['B_all'])} | {_f(r['C_all'])} | {_f(r['ceiling_all'])} | "
+                f"{_f(r['changed_AB'])} | {r['n']} |"
+            )
         avg = lambda k: sum(r[k] or 0 for r in m["pairs"].values()) / len(m["pairs"])
-        L += ["", f"組の平均: any A {_f(avg('A_any'))} → B {_f(avg('B_any'))} → C {_f(avg('C_any'))}（天井 "
-                  f"{_f(avg('ceiling_any'))}）、all A {_f(avg('A_all'))} → B {_f(avg('B_all'))} → C "
-                  f"{_f(avg('C_all'))}（天井 {_f(avg('ceiling_all'))}）"]
+        L += [
+            "",
+            f"組の平均: any A {_f(avg('A_any'))} → B {_f(avg('B_any'))} → C {_f(avg('C_any'))}（天井 "
+            f"{_f(avg('ceiling_any'))}）、all A {_f(avg('A_all'))} → B {_f(avg('B_all'))} → C "
+            f"{_f(avg('C_all'))}（天井 {_f(avg('ceiling_all'))}）",
+        ]
     if "empty_ok" in m:
-        L += ["", "## 一日の形（計画33）", "",
-              f"体験0件の ok: {m['empty_ok']} 件。status: {m['statuses']}。お昼の行: {m['lunch_kinds']}"
-              "（lunch＝体験に絡むお昼の場所、lunch_placeholder＝場所なし、packed＝行程の途中）", "",
-              "| 価値 | B 体験の数（件数: プラン数） | C 体験の数 |", "| --- | --- | --- |"]
+        L += [
+            "",
+            "## 一日の形",
+            "",
+            f"体験0件の ok: {m['empty_ok']} 件。status: {m['statuses']}。お昼の行: {m['lunch_kinds']}"
+            "（lunch＝体験に絡むお昼の場所、lunch_placeholder＝場所なし、packed＝行程の途中）",
+            "",
+            "| 価値 | B 体験の数（件数: プラン数） | C 体験の数 |",
+            "| --- | --- | --- |",
+        ]
         for v in [x for x in m["count_hist"] if "," not in x]:
             h = m["count_hist"][v]
             fmt = lambda d: " ".join(f"{k}:{d[k]}" for k in sorted(d))

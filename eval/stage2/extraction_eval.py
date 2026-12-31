@@ -11,7 +11,7 @@
 vLLM にはホストから届かないので、backend のイメージでコンテナのネットワークから実行する:
 
     docker run --rm --network chokai-agent_default --user "$(id -u):$(id -g)" \\
-      -v "$PWD":/repo -w /repo -e PYTHONPATH=/repo/backend:/repo/backend/tests \\
+      -v "$PWD":/repo -w /repo -e PYTHONPATH=/repo/backend \\
       -e VLLM_BASE_URL=http://vllm:8000/v1 -e HOME=/tmp \\
       chokai-backend:local python eval/stage2/extraction_eval.py [--ids I001,F001] [--run-name NAME]
 
@@ -24,6 +24,7 @@ vLLM にはホストから届かないので、backend のイメージでコン�
   作り話: evidence が発話に無い values の項目（before）と、そのうち状態に入ったもの（after）。ほかの項目の作り話の数には足さない
 `lang` のある項目（en）は apply_args に lang を渡す。最初の発話（prior が無い）は explicit_values（会話の最初の問いと同じ）。
 """
+
 from __future__ import annotations
 
 import argparse
@@ -36,7 +37,7 @@ from datetime import datetime
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-for p in (REPO / "backend", REPO / "backend" / "tests"):
+for p in (REPO / "backend",):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
@@ -73,7 +74,7 @@ def before_values(args, today: Date) -> dict:
     if args is None:
         return out
     if args.date_text:
-        out["date"] = (parse_date_text(args.date_text, today) or "unparsed")
+        out["date"] = parse_date_text(args.date_text, today) or "unparsed"
     for k in COND_FIELDS:
         a = getattr(args, k)
         if a is not None:
@@ -223,13 +224,13 @@ def aggregate(rows: list[dict], key: str) -> dict:
 
 async def run_one(item: dict, llm_required, settings, data, now: datetime) -> dict:
     from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
-    from planning_fakes import fair
 
     from app.usecases.planning.apply.apply_args import apply_args
     from app.usecases.planning.core.turn_args import PlanDayArgs
     from app.usecases.planning.read.matching import evidence_ok
     from app.usecases.planning.run.run_plan_day import current_plan_block
     from app.usecases.prompts.system import SYSTEM_PROMPT
+    from tests.support.planning_fakes import fair
 
     today = now.date()
     prior = build_state(item.get("prior"))
@@ -256,22 +257,33 @@ async def run_one(item: dict, llm_required, settings, data, now: datetime) -> di
             args = PlanDayArgs.model_validate(raw)
         except Exception as e:  # noqa: BLE001
             err = f"{type(e).__name__}: {e}"[:300]
-    applied = (apply_args(args, prior, item["text"], today, data, lang=item.get("lang", "ja"),
-                          explicit_values=not item.get("prior")) if args is not None else None)
+    applied = (
+        apply_args(
+            args, prior, item["text"], today, data, lang=item.get("lang", "ja"), explicit_values=not item.get("prior")
+        )
+        if args is not None
+        else None
+    )
     before = before_values(args, today)
     after = after_values(prior, applied, data)
     ev = evidence_items(args)
     no_ev = [(k, e) for k, e in ev if not evidence_ok(e, item["text"])]
     no_ev_values = [(k, e) for k, e in value_evidence_items(args) if not evidence_ok(e, item["text"])]
     return {
-        "id": item["id"], "text": item["text"], "tools": [c["name"] for c in calls], "plan_day_args": pd["args"] if pd else None,
-        "parse_error": err, "elapsed_s": round(elapsed, 2),
+        "id": item["id"],
+        "text": item["text"],
+        "tools": [c["name"] for c in calls],
+        "plan_day_args": pd["args"] if pd else None,
+        "parse_error": err,
+        "elapsed_s": round(elapsed, 2),
         "before": {k: (sorted(v) if isinstance(v, set) else str(v)) for k, v in before.items()},
         "after": {k: (sorted(v) if isinstance(v, set) else str(v)) for k, v in after.items()},
         "dropped": applied.dropped if applied else [],
         "chips": [c.id for c in applied.chips] if applied else [],
-        "no_evidence_before": no_ev, "no_evidence_values_before": no_ev_values,
-        "score_before": score_item(item, before), "score_after": score_item(item, after),
+        "no_evidence_before": no_ev,
+        "no_evidence_values_before": no_ev_values,
+        "score_before": score_item(item, before),
+        "score_after": score_item(item, after),
     }
 
 
@@ -323,15 +335,24 @@ async def main() -> None:
             if k in aft or any(k == p[0] for p in aft.get("interests", [])):
                 fab_after += 1
     v_no_ev = sum(len(r.get("no_evidence_values_before", [])) for r in rows)
-    v_fab_after = sum(1 for r in rows for k, _ in r.get("no_evidence_values_before", [])
-                      if any(p[0] == k for p in r["after"].get("values", [])))
+    v_fab_after = sum(
+        1
+        for r in rows
+        for k, _ in r.get("no_evidence_values_before", [])
+        if any(p[0] == k for p in r["after"].get("values", []))
+    )
     m = {
-        "n": len(rows), "errors": len(items) - len(rows), "plan_day_called": called,
+        "n": len(rows),
+        "errors": len(items) - len(rows),
+        "plan_day_called": called,
         "parse_errors": sum(1 for r in rows if r["parse_error"]),
-        "no_evidence_items_before": no_ev, "no_evidence_items_applied_after": fab_after,
+        "no_evidence_items_before": no_ev,
+        "no_evidence_items_applied_after": fab_after,
         "values_items": sum(1 for r in rows if "value_like" in r["score_after"]),
-        "values_no_evidence_before": v_no_ev, "values_no_evidence_applied_after": v_fab_after,
-        "before": aggregate(rows, "score_before"), "after": aggregate(rows, "score_after"),
+        "values_no_evidence_before": v_no_ev,
+        "values_no_evidence_applied_after": v_fab_after,
+        "before": aggregate(rows, "score_before"),
+        "after": aggregate(rows, "score_after"),
         "mean_latency_s": round(sum(r["elapsed_s"] for r in rows) / max(1, len(rows)), 2),
         "settings": {"model": settings.vllm_model, "temperature": settings.llm_temperature, "now": a.now},
     }
@@ -339,8 +360,10 @@ async def main() -> None:
     print(json.dumps({k: v for k, v in m.items() if k not in ("before", "after")}, ensure_ascii=False))
     for f in m["after"]:
         b, af = m["before"][f], m["after"][f]
-        print(f"{f:16s} before P={b['precision']} R={b['recall']} (tp{b['tp']} fp{b['fp']} fn{b['fn']})"
-              f" | after P={af['precision']} R={af['recall']} (tp{af['tp']} fp{af['fp']} fn{af['fn']})")
+        print(
+            f"{f:16s} before P={b['precision']} R={b['recall']} (tp{b['tp']} fp{b['fp']} fn{b['fn']})"
+            f" | after P={af['precision']} R={af['recall']} (tp{af['tp']} fp{af['fp']} fn{af['fn']})"
+        )
 
 
 if __name__ == "__main__":

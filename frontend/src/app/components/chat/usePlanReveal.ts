@@ -22,13 +22,21 @@ export function usePlanReveal(conversationId: number | null) {
   // 現在地の取得中（「いまの場所」を出発地にするとき）。
   const [locatingOrigin, setLocatingOrigin] = useState(false);
 
-  useEffect(() => { setRevealRequest(null); setSettledRows(new Set()); setSettledPlan(new Set()); }, [conversationId]);
+  useEffect(() => {
+    setRevealRequest(null);
+    setSettledRows(new Set());
+    setSettledPlan(new Set());
+  }, [conversationId]);
 
   return {
-    revealRequest, setRevealRequest,
-    settledRows, setSettledRows,
-    settledPlan, setSettledPlan,
-    locatingOrigin, setLocatingOrigin,
+    revealRequest,
+    setRevealRequest,
+    settledRows,
+    setSettledRows,
+    settledPlan,
+    setSettledPlan,
+    locatingOrigin,
+    setLocatingOrigin,
     /** 段の確定を待っている /plan の返事があるか（待つあいだは入力を止める）。 */
     waiting: Boolean(revealRequest && !settledPlan.has(revealRequest.id)),
     markRowSettled: (index: number) => setSettledRows((rows) => (rows.has(index) ? rows : new Set([...rows, index]))),

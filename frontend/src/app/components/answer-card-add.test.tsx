@@ -4,9 +4,14 @@ import { ActivityCardView } from "./AnswerCards";
 import type { ActivityCard } from "../lib/chat-stream";
 
 const base: ActivityCard = {
-  kind: "activity", activity_id: "ACT-0101", title: "象潟口から日帰り登山", line: "鉾立から往復します。",
-  season: "7月1日〜10月10日", area: "鉾立", links: [],
-  action: { kind: "edit", value: "{\"o\":\"add\",\"t\":\"ACT-0101\"}" },
+  kind: "activity",
+  activity_id: "ACT-0101",
+  title: "象潟口から日帰り登山",
+  line: "鉾立から往復します。",
+  season: "7月1日〜10月10日",
+  area: "鉾立",
+  links: [],
+  action: { kind: "edit", value: '{"o":"add","t":"ACT-0101"}' },
 };
 
 it("shows the add button only when the card carries an add action", () => {

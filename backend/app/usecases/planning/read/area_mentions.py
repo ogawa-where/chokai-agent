@@ -1,4 +1,5 @@
 """発話の地名から地域を決める照合"""
+
 from __future__ import annotations
 
 import re
@@ -10,8 +11,25 @@ from app.catalog.knowledge_store import load_aliases
 from app.usecases.planning.read.matching import fold, kana
 
 # 地名の語から地域を引く表を作るときに外す語（複数の地域にまたがる・一般的すぎる）
-AREA_GENERIC = {"鳥海山", "鳥海", "鳥海高原", "山頂", "海水浴場", "神社", "牧場", "キャンプ場", "道の駅", "温泉",
-                 "湿原", "公園", "海岸", "ビジターセンター", "鳥海温泉", "大物忌神社", "鳥海山大物忌神社"}
+AREA_GENERIC = {
+    "鳥海山",
+    "鳥海",
+    "鳥海高原",
+    "山頂",
+    "海水浴場",
+    "神社",
+    "牧場",
+    "キャンプ場",
+    "道の駅",
+    "温泉",
+    "湿原",
+    "公園",
+    "海岸",
+    "ビジターセンター",
+    "鳥海温泉",
+    "大物忌神社",
+    "鳥海山大物忌神社",
+}
 
 
 _AREA_SPLIT = re.compile(r"[・（）()「」／/\s]+")
@@ -19,25 +37,40 @@ _AREA_SPLIT = re.compile(r"[・（）()「」／/\s]+")
 
 # 場所の中の見どころ・施設の名前（site_geo の場所名に出ない語）。地域は含む場所から決めた
 AREA_LANDMARKS = {
-    "あがりこ大王": "SITE-0004", "出つぼ": "SITE-0004", "出壺": "SITE-0004", "鳥海マリモ": "SITE-0004",
+    "あがりこ大王": "SITE-0004",
+    "出つぼ": "SITE-0004",
+    "出壺": "SITE-0004",
+    "鳥海マリモ": "SITE-0004",
     "末端崖": "SITE-0004",  # 獅子ヶ鼻湿原。aliases.json の末端崖の別称もここで地域が決まる
     "蚶満寺": "SITE-0008",  # 象潟・九十九島
     "鳥海湖": "SITE-0005",  # 御浜の脇
-    "大平山荘": "SITE-0058", "鳥海山荘": "SITE-0030", "河原宿小屋": "SITE-0057",  # 山小屋・宿泊施設
+    "大平山荘": "SITE-0058",
+    "鳥海山荘": "SITE-0030",
+    "河原宿小屋": "SITE-0057",  # 山小屋・宿泊施設
     "花立": "SITE-0025",  # 花立牧場・花立ゲート
     "杉沢比山": "SITE-0038",  # 杉沢熊野神社で奉納
-    "イヌワシみらい館": "SITE-0043", "ハーブワールド": "SITE-0034",  # 場所名の中の短い呼び方
+    "イヌワシみらい館": "SITE-0043",
+    "ハーブワールド": "SITE-0034",  # 場所名の中の短い呼び方
     "勝浦港": "SITE-0028",  # 飛島の港
     "胴腹": "SITE-0015",  # 「胴腹の滝」とも書く
     "南由利原": "SITE-0022",  # 南由利原青少年旅行村（矢島の場所。「由利原」だけでは決めない）
     "十里塚": "SITE-0026",  # 十里塚海水浴場（遊佐町）
     "鳥海高原ライン": "SITE-0030",  # 湯ノ台口への県道368号
     # 駅（JR羽越本線・由利高原鉄道）。駅の市町村の地域が1つに決まるものだけ。酒田駅は出発地が多いので弱い語（下）
-    "象潟駅": "SITE-0008", "金浦駅": "SITE-0023", "仁賀保駅": "SITE-0020", "遊佐駅": "SITE-0054",
-    "吹浦駅": "SITE-0058", "矢島駅": "SITE-0053", "羽後本荘駅": "SITE-0051", "西目駅": "SITE-0051",
+    "象潟駅": "SITE-0008",
+    "金浦駅": "SITE-0023",
+    "仁賀保駅": "SITE-0020",
+    "遊佐駅": "SITE-0054",
+    "吹浦駅": "SITE-0058",
+    "矢島駅": "SITE-0053",
+    "羽後本荘駅": "SITE-0051",
+    "西目駅": "SITE-0051",
     # 道の駅（場所に無いもの。所在地の地域の場所で引く）
-    "鳥海ふらっと": "SITE-0016", "道の駅鳥海": "SITE-0016",  # 道の駅鳥海「ふらっと」（遊佐町吹浦）
-    "鳥海郷": "SITE-0011", "清水の里": "SITE-0011", "道の駅鳥海郷": "SITE-0011",  # 道の駅「清水の里・鳥海郷」（由利本荘市鳥海町）
+    "鳥海ふらっと": "SITE-0016",
+    "道の駅鳥海": "SITE-0016",  # 道の駅鳥海「ふらっと」（遊佐町吹浦）
+    "鳥海郷": "SITE-0011",
+    "清水の里": "SITE-0011",
+    "道の駅鳥海郷": "SITE-0011",  # 道の駅「清水の里・鳥海郷」（由利本荘市鳥海町）
 }
 
 
@@ -49,12 +82,29 @@ _AREA_AMBIGUOUS = ("由利原",)
 # もとたき・なそのしらたき・でつぼ）と、地名の一般的な読み。ふつうの言葉と紛れる読みは入れない
 # （ふくら＝「ふくらはぎ」、ゆらり＝「ゆらりと」、やじま＝「おやじまで」）
 AREA_READINGS = {
-    "ししがはな": "獅子ヶ鼻", "きさかた": "象潟", "もとたき": "元滝",
-    "なそのしらたき": "奈曽の白滝", "でつぼ": "出つぼ", "ほこだて": "鉾立", "はらいがわ": "祓川",
-    "ゆのだい": "湯ノ台", "とびしま": "飛島", "まるいけさま": "丸池様", "ほったい": "法体",
-    "ひゃくたく": "百宅", "かまいそ": "釜磯", "にしはま": "西浜", "にかほこうげん": "仁賀保高原",
-    "くじゅうくしま": "九十九島", "ちょうかいこ": "鳥海湖", "たきのこや": "滝の小屋", "ちゅうじまだい": "中島台",
-    "なかじまだい": "中島台", "まるいけ": "丸池様", "くわのきだい": "桑ノ木台", "このうら": "金浦",
+    "ししがはな": "獅子ヶ鼻",
+    "きさかた": "象潟",
+    "もとたき": "元滝",
+    "なそのしらたき": "奈曽の白滝",
+    "でつぼ": "出つぼ",
+    "ほこだて": "鉾立",
+    "はらいがわ": "祓川",
+    "ゆのだい": "湯ノ台",
+    "とびしま": "飛島",
+    "まるいけさま": "丸池様",
+    "ほったい": "法体",
+    "ひゃくたく": "百宅",
+    "かまいそ": "釜磯",
+    "にしはま": "西浜",
+    "にかほこうげん": "仁賀保高原",
+    "くじゅうくしま": "九十九島",
+    "ちょうかいこ": "鳥海湖",
+    "たきのこや": "滝の小屋",
+    "ちゅうじまだい": "中島台",
+    "なかじまだい": "中島台",
+    "まるいけ": "丸池様",
+    "くわのきだい": "桑ノ木台",
+    "このうら": "金浦",
     "ゆのだいぐち": "湯ノ台口",
 }
 
@@ -67,8 +117,15 @@ _AREA_MUNICIPALITY_READINGS = {"ゆざまち": "遊佐町", "ゆざえき": "遊
 # にかほ市（象潟・中島台／仁賀保・金浦／鉾立）と由利本荘市（本荘・由利原／矢島・祓川）は地域が決まらないので
 # None（地域は決めないが、中の「本荘」などの短い語に拾わせないための覆いになる）
 _AREA_MUNICIPALITIES = {
-    "遊佐町": "yuza", "遊佐": "yuza", "酒田市": "sakata_yunodai", "酒田": "sakata_yunodai", "酒田駅": "sakata_yunodai",
-    "にかほ市": None, "にかほ": None, "由利本荘市": None, "由利本荘": None,
+    "遊佐町": "yuza",
+    "遊佐": "yuza",
+    "酒田市": "sakata_yunodai",
+    "酒田": "sakata_yunodai",
+    "酒田駅": "sakata_yunodai",
+    "にかほ市": None,
+    "にかほ": None,
+    "由利本荘市": None,
+    "由利本荘": None,
 }
 
 
@@ -217,7 +274,10 @@ def area_mentions(user_text: str, data: PlanningData, *, allow_origin: bool = Fa
     # site_geo.json の municipality と area に合わせる。山上の鉾立・ブルーラインと、名指し専用の飛島は市町村指定から除く
     municipalities = {
         "nikaho": (["にかほ市", "にかほ", "nikaho"], ["kisakata_nakajimadai", "nikaho_north"]),
-        "yurihonjo": (["由利本荘市", "由利本荘", "ゆりほんじょう", "yurihonjo"], ["honjo_yurihara", "yashima_haraigawa"]),
+        "yurihonjo": (
+            ["由利本荘市", "由利本荘", "ゆりほんじょう", "yurihonjo"],
+            ["honjo_yurihara", "yashima_haraigawa"],
+        ),
         "sakata": (["酒田市", "酒田", "さかた", "sakata"], ["sakata_yunodai"]),
         "yuza": (["遊佐町", "遊佐", "ゆざまち", "ゆざ", "yuza"], ["yuza"]),
     }
@@ -249,16 +309,21 @@ def _area_hits(t: str, terms: dict[str, _AreaTerm], *, allow_origin: bool = True
         if any(i < b and a < j for a, b in taken):
             continue
         taken.append((i, j))
-        after = t[j: j + 4]
+        after = t[j : j + 4]
         if term.area is None or after.startswith(_AREA_NEGATION):
             continue
-        origin = after.startswith(_AREA_ORIGIN) or bool(re.search(
-            r"(?:from|depart(?:ing)?(?: from)?|(?:start(?:ing)?|departure)(?:point|place|location)?(?:at|to|from)?"
-            r"|出発地|出発点|出発|スタート地点|スタート|すたーと地点|すたーと|始点|起点)(?:を|は|も)?$", t[:i]))
+        origin = after.startswith(_AREA_ORIGIN) or bool(
+            re.search(
+                r"(?:from|depart(?:ing)?(?: from)?|(?:start(?:ing)?|departure)(?:point|place|location)?(?:at|to|from)?"
+                r"|出発地|出発点|出発|スタート地点|スタート|すたーと地点|すたーと|始点|起点)(?:を|は|も)?$",
+                t[:i],
+            )
+        )
         if origin and not allow_origin:
             continue
         # 前の並べ方は、その前が地名で終わるときだけ（「子どもと遊佐で」の「と」は並べ方ではない）
-        listed = not origin and (after.startswith(_AREA_LIST) or any(
-            t[:i].endswith(c) and i - len(c) in ends for c in _AREA_LIST))
+        listed = not origin and (
+            after.startswith(_AREA_LIST) or any(t[:i].endswith(c) and i - len(c) in ends for c in _AREA_LIST)
+        )
         (weak if (term.weak and not listed) or origin else strong).add(term.area)
     return strong or weak, bool(found)

@@ -1,4 +1,5 @@
 """「ナレッジに無い」と答えた点の裏取り。コードが検索を1回だけやり直す。"""
+
 from __future__ import annotations
 
 import asyncio
@@ -25,24 +26,20 @@ from app.usecases.answer_check import (
     out_of_scope_terms,
     plain_tool_strings,
 )
+from app.usecases.answers.facility_questions import (
+    PlacelessHint,
+    site_terms,
+)
 from app.usecases.chat_turn import llm_factory
 from app.usecases.chat_turn.answer_stream import unanswered
+from app.usecases.chat_turn.recheck_lookup import recheck_lines, recheck_search_hits, recheck_topic_terms
 from app.usecases.chat_turn.sources import subject_sites
-from app.usecases.placeless import (
-    PlacelessHint,
-    _site_terms,
-)
 from app.usecases.prompts import SYSTEM_PROMPT
 from app.usecases.prompts.answer import (
     RECHECK_INSTRUCTION,
 )
 from app.usecases.text import nfkc
-from app.usecases.tools import (
-    ToolContext,
-    recheck_lines,
-    recheck_search_hits,
-    recheck_topic_terms,
-)
+from app.usecases.tools import ToolContext
 
 logger = logging.getLogger(__name__)
 
@@ -63,8 +60,14 @@ class Recheck:
     new_items: int = 0  # このターンのツール結果に無かった、話題に合う行・ヒットの数
 
 
-def recheck_needed(answer_text: str, user_text: str, sources_texts: list[str], state: dict | None,
-                   settings: Settings, hint: PlacelessHint | None) -> list[str]:
+def recheck_needed(
+    answer_text: str,
+    user_text: str,
+    sources_texts: list[str],
+    state: dict | None,
+    settings: Settings,
+    hint: PlacelessHint | None,
+) -> list[str]:
     """裏取りをするなら「無い」と述べた文を返す（しないなら []）。
 
     通常のターンで、「確認できませんでした」等の文があり、範囲外の問いでなく、予算が尽きていないとき。
@@ -107,8 +110,11 @@ def _topic_covered(raws: Sequence[str], place_terms: Sequence[str], terms: Seque
         if payload.get("error") or not payload.get("hits"):
             continue
         queries = _nfkc_text(" ".join(str(q) for q in payload.get("queries") or []))
-        if place_terms and any(_nfkc_text(p) in queries for p in place_terms) \
-                and any(_nfkc_text(t) in queries for t in terms):
+        if (
+            place_terms
+            and any(_nfkc_text(p) in queries for p in place_terms)
+            and any(_nfkc_text(t) in queries for t in terms)
+        ):
             return True
     return False
 
@@ -117,8 +123,15 @@ def _nfkc_text(value: str) -> str:
     return nfkc(value).casefold()
 
 
-def run_recheck(user_text: str, absence: list[str], tool_texts: list[str], settings: Settings,
-                store: Any | None, *, search_outputs: list[str] | None = None) -> Recheck | None:
+def run_recheck(
+    user_text: str,
+    absence: list[str],
+    tool_texts: list[str],
+    settings: Settings,
+    store: Any | None,
+    *,
+    search_outputs: list[str] | None = None,
+) -> Recheck | None:
     """話題の語（言い換えの組）で行を探し（場所があればその場所に触れた節だけ）、問いで意味検索する。
 
     探す語が決まらなければ None（裏取りしない）。
@@ -126,7 +139,7 @@ def run_recheck(user_text: str, absence: list[str], tool_texts: list[str], setti
     data = get_planning_data(settings)
     sites = subject_sites(user_text, data, settings)
     groups = fact_name_groups(data)
-    place_terms = sorted({t for site in sites for t in _site_terms(site.name, groups)}, key=len, reverse=True)
+    place_terms = sorted({t for site in sites for t in site_terms(site.name, groups)}, key=len, reverse=True)
     terms, grep_terms = recheck_topic_terms(user_text, absence, place_terms)
     if not terms:
         return None
@@ -138,12 +151,16 @@ def run_recheck(user_text: str, absence: list[str], tool_texts: list[str], setti
     covered = False
     try:
         searched = any(
-            isinstance(payload, dict) and not payload.get("error")
-            and user_text in payload.get("queries", []) and "hits" in payload
-            for raw in (search_outputs if search_outputs is not None else tool_texts) for payload in [_search_payload(raw)]
+            isinstance(payload, dict)
+            and not payload.get("error")
+            and user_text in payload.get("queries", [])
+            and "hits" in payload
+            for raw in (search_outputs if search_outputs is not None else tool_texts)
+            for payload in [_search_payload(raw)]
         )
         covered = not searched and _topic_covered(
-            search_outputs if search_outputs is not None else tool_texts, place_terms, terms)
+            search_outputs if search_outputs is not None else tool_texts, place_terms, terms
+        )
         searched = searched or covered
         hits = [] if searched else recheck_search_hits(ctx, user_text, terms, place_terms, already=already)
     except Exception:  # 意味検索に失敗しても行の結果で続ける
@@ -162,8 +179,7 @@ def run_recheck(user_text: str, absence: list[str], tool_texts: list[str], setti
     rc = Recheck()
     rc.calls = [
         {"name": "grep_knowledge", "args": {"pattern": pattern}, "id": "recheck_grep", "type": "tool_call"},
-        {"name": "search_knowledge", "args": {"queries": [user_text]}, "id": "recheck_search",
-         "type": "tool_call"},
+        {"name": "search_knowledge", "args": {"queries": [user_text]}, "id": "recheck_search", "type": "tool_call"},
     ]
     rc.outputs = [
         json.dumps({"pattern": pattern, "matches": lines, "total_matches": len(lines)}, ensure_ascii=False),
@@ -173,8 +189,7 @@ def run_recheck(user_text: str, absence: list[str], tool_texts: list[str], setti
         rc.calls = rc.calls[:1]
         rc.outputs = rc.outputs[:1]
     rc.new_items = len(lines) + len(hits)
-    logger.info("recheck: terms=%s places=%s new_lines=%d new_hits=%d", terms, place_terms[:3],
-                len(lines), len(hits))
+    logger.info("recheck: terms=%s places=%s new_lines=%d new_hits=%d", terms, place_terms[:3], len(lines), len(hits))
     return rc
 
 
@@ -183,9 +198,15 @@ def recheck_instruction(absence: Sequence[str]) -> str:
     return RECHECK_INSTRUCTION.format(numbered=numbered)
 
 
-async def regenerate_with(state_messages: Sequence[Any], rc: Recheck, llm, settings: Settings,
-                          plan_block: str | None = None, lang_block: str | None = None,
-                          absence: Sequence[str] = ()) -> str:
+async def regenerate_with(
+    state_messages: Sequence[Any],
+    rc: Recheck,
+    llm,
+    settings: Settings,
+    plan_block: str | None = None,
+    lang_block: str | None = None,
+    absence: Sequence[str] = (),
+) -> str:
     """これまでのツール結果＋裏取りの結果で、「無い」と述べた文の代わりの文を1回だけ書かせる（ツール無し）。
 
     返事は「[番号] 代わりの文」の行（answer_check.repair_absence が元の本文に差し込む）。失敗・空は ""。

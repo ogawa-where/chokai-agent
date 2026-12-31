@@ -1,4 +1,5 @@
 """システムプロンプトに足すブロック（日付・英語の指示）と、問いの型の判定（H 型の事前 grep・ツール併用の案内）。"""
+
 from __future__ import annotations
 
 import logging
@@ -9,10 +10,10 @@ from datetime import datetime
 
 from app.catalog.knowledge_store import load_aliases
 from app.core.settings import Settings
-from app.usecases.lang import EN, language_block
-from app.usecases.placeless import (
-    _PLAN_REQUEST,
+from app.usecases.answers.facility_questions import (
+    PLAN_REQUEST_HINT,
 )
+from app.usecases.lang import EN, language_block
 from app.usecases.planning.core.dates import JST, weekday_ja
 
 logger = logging.getLogger(__name__)
@@ -29,15 +30,17 @@ EN_NAME_RULES = (
 
 def current_date_block(turn=None) -> str:
 
-    now = getattr(turn, 'now', None) or datetime.now(JST)
+    now = getattr(turn, "now", None) or datetime.now(JST)
     day = now.astimezone(JST).date()
     return f"今日は{day.year}年{day.month}月{day.day}日（{weekday_ja(day)}）（日本時間）"
 
 
 def english_turn_block(settings: Settings | None = None) -> str:
-    return (language_block(settings)
-            + '\nFor unconfirmed points, say "I couldn\'t confirm this in the materials I have".\n'
-            + EN_NAME_RULES)
+    return (
+        language_block(settings)
+        + '\nFor unconfirmed points, say "I couldn\'t confirm this in the materials I have".\n'
+        + EN_NAME_RULES
+    )
 
 
 _DESCRIPTIVE_CUE = re.compile(
@@ -48,20 +51,24 @@ _DESCRIPTIVE_CUE = re.compile(
 
 
 _FACILITY_DETAIL_CUE = re.compile(
-    r"予約|料金|電話|営業時間|収容|定員|price|phone|hours|reservation|capacity", re.I,
+    r"予約|料金|電話|営業時間|収容|定員|price|phone|hours|reservation|capacity",
+    re.I,
 )
 
 
 def facility_alias_heads(user_text: str) -> set[str]:
     """併用案内と事前 grep で同じ施設別名を解決する。"""
     text = unicodedata.normalize("NFKC", user_text).casefold()
-    return {head for head, alts in load_aliases().items()
-            if any(unicodedata.normalize("NFKC", name).casefold() in text
-                   for name in (head, *alts))}
+    return {
+        head
+        for head, alts in load_aliases().items()
+        if any(unicodedata.normalize("NFKC", name).casefold() in text for name in (head, *alts))
+    }
 
 
 _H_DESCRIPTIVE_CUE = re.compile(
-    r"どんな|雰囲気|景色|様子|特徴|魅力|見どころ|what is it like|what's it like|atmosphere|scenery|view", re.I)
+    r"どんな|雰囲気|景色|様子|特徴|魅力|見どころ|what is it like|what's it like|atmosphere|scenery|view", re.I
+)
 
 
 _H_PLAN_CUE = re.compile(r"\b(?:plan|itinerary|trip|course)\b", re.I)
@@ -69,9 +76,12 @@ _H_PLAN_CUE = re.compile(r"\b(?:plan|itinerary|trip|course)\b", re.I)
 
 def h_shape_head(user_text: str) -> str | None:
     """単一施設の諸元と描写を聞くH型だけ事前 grep する。"""
-    if (_PLAN_REQUEST.search(user_text) or _H_PLAN_CUE.search(user_text)
-            or not _FACILITY_DETAIL_CUE.search(user_text)
-            or not _H_DESCRIPTIVE_CUE.search(user_text)):
+    if (
+        PLAN_REQUEST_HINT.search(user_text)
+        or _H_PLAN_CUE.search(user_text)
+        or not _FACILITY_DETAIL_CUE.search(user_text)
+        or not _H_DESCRIPTIVE_CUE.search(user_text)
+    ):
         return None
     heads = facility_alias_heads(user_text)
     return next(iter(heads)) if len(heads) == 1 else None
@@ -82,10 +92,16 @@ def tool_combo_hint(user_text: str, tools_so_far: Sequence[str], lang: str) -> s
     if len(tools_so_far) != 1:
         return None
     if tools_so_far[0] == "grep_knowledge" and _DESCRIPTIVE_CUE.search(user_text):
-        return ("Note: use search_knowledge for the descriptive part (atmosphere, scenery)."
-                if lang == EN else "※ 雰囲気・景色などの説明は search_knowledge で補えます。")
+        return (
+            "Note: use search_knowledge for the descriptive part (atmosphere, scenery)."
+            if lang == EN
+            else "※ 雰囲気・景色などの説明は search_knowledge で補えます。"
+        )
     if tools_so_far[0] == "search_knowledge" and _FACILITY_DETAIL_CUE.search(user_text):
         if facility_alias_heads(user_text):
-            return ("Note: use grep_knowledge for the facility details (reservation, price, phone)."
-                    if lang == EN else "※ 予約・料金・電話などの諸元は grep_knowledge で確かめられます。")
+            return (
+                "Note: use grep_knowledge for the facility details (reservation, price, phone)."
+                if lang == EN
+                else "※ 予約・料金・電話などの諸元は grep_knowledge で確かめられます。"
+            )
     return None

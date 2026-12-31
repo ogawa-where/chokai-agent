@@ -21,7 +21,9 @@ interface Options {
 export function usePlanView({ plan, messages, pending, planThisTurn, reveal, panel, wide }: Options) {
   const { revealRequest, settledRows, settledPlan } = reveal;
   const traceWaiting = revealRequest?.payload === plan && !settledPlan.has(revealRequest.id);
-  const chatTraceWaiting = pending ? planThisTurn && !settledRows.has(messages.length) : messages.at(-1)?.hasPlan && messages.at(-1)?.replayThought && !settledRows.has(messages.length - 1);
+  const chatTraceWaiting = pending
+    ? planThisTurn && !settledRows.has(messages.length)
+    : messages.at(-1)?.hasPlan && messages.at(-1)?.replayThought && !settledRows.has(messages.length - 1);
   const revealing = traceWaiting;
   const planReady = plan !== null && plan.status === "ok" && !revealing && !chatTraceWaiting;
   const panelReady = panel.displayedPlan?.status === "ok" && !revealing && !chatTraceWaiting;
@@ -33,9 +35,16 @@ export function usePlanView({ plan, messages, pending, planThisTurn, reveal, pan
   // 聞き返し（日付・出発時刻など）は、プランの区画が問いの文とチップを出す。同じ問いで始まる吹き出しは、
   // その問いの段落を除いた残り（同じターンの事実の段落。chat_turn は「説明文\n\n事実」でつなぐ）だけを出し、
   // 何も残らなければ吹き出しを出さない（スマホで同じ文が2回並ぶのを避ける。履歴の本文はそのまま）。
-  const askInBlock = plan !== null && plan.status !== "ok" ? (plan.status === "need_question" ? plan.question?.text ?? "" : plan.notes?.[0] ?? "") : "";
-  const cardQuestion = plan?.question && intake && messages[latestReply]?.text
-    ? { ...plan.question, text: questionBody(plan.question), lead: "" } : plan?.question;
+  const askInBlock =
+    plan !== null && plan.status !== "ok"
+      ? plan.status === "need_question"
+        ? (plan.question?.text ?? "")
+        : (plan.notes?.[0] ?? "")
+      : "";
+  const cardQuestion =
+    plan?.question && intake && messages[latestReply]?.text
+      ? { ...plan.question, text: questionBody(plan.question), lead: "" }
+      : plan?.question;
   const withoutAsk = (text: string): string => {
     if (intake && plan?.question && plan.status === "need_question") return intakeBubble(text, plan.question);
     if (askInBlock === "" || !text.startsWith(askInBlock)) return text;
@@ -44,7 +53,19 @@ export function usePlanView({ plan, messages, pending, planThisTurn, reveal, pan
   };
   const guidedVisible = !panel.historical && ((!pending && planAnchor === latestReply) || (pending && planThisTurn));
 
-  return { revealing, chatTraceWaiting, planReady, panelReady, showPanel, latestUser, latestReply, planAnchor, cardQuestion, withoutAsk, guidedVisible };
+  return {
+    revealing,
+    chatTraceWaiting,
+    planReady,
+    panelReady,
+    showPanel,
+    latestUser,
+    latestReply,
+    planAnchor,
+    cardQuestion,
+    withoutAsk,
+    guidedVisible,
+  };
 }
 
 export type PlanView = ReturnType<typeof usePlanView>;

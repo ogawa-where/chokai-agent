@@ -1,4 +1,5 @@
 """入力の上限・形式の共通定数（schemas 層。app.* を import しない）。"""
+
 from __future__ import annotations
 
 from typing import Annotated

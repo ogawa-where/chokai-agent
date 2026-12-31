@@ -2,6 +2,7 @@
 
 app.* は import しない（payload は snapshot に保存した dict をそのまま返す）。
 """
+
 from __future__ import annotations
 
 from datetime import date as Date
@@ -26,7 +27,7 @@ class SaveRequest(BaseModel):
 
 class SaveResponse(BaseModel):
     id: int
-    duplicate: bool | None = Field(default=None, description="同じ内容が登録済みのとき true（200。§4.3 二重登録）")
+    duplicate: bool | None = Field(default=None, description="同じ内容が登録済みのとき true（200。二重登録）")
 
 
 class SavedArea(BaseModel):

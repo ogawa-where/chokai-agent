@@ -9,13 +9,7 @@ import { useLang } from "../lib/i18n";
 
 const MAX_NAME = 40;
 
-export function RegisterScreen({
-  onRegistered,
-  onLogin,
-}: {
-  onRegistered: (user: User) => void;
-  onLogin: () => void;
-}) {
+export function RegisterScreen({ onRegistered, onLogin }: { onRegistered: (user: User) => void; onLogin: () => void }) {
   const { t } = useLang();
   const [name, setName] = useState("");
   const [passwordRequired, setPasswordRequired] = useState(false);
@@ -68,7 +62,12 @@ export function RegisterScreen({
           <input
             type="text"
             value={name}
-            onChange={(e) => { setName(e.target.value); setPasswordRequired(false); setPassword(""); setError(null); }}
+            onChange={(e) => {
+              setName(e.target.value);
+              setPasswordRequired(false);
+              setPassword("");
+              setError(null);
+            }}
             disabled={pending}
             maxLength={MAX_NAME}
             autoComplete="nickname"
@@ -76,11 +75,7 @@ export function RegisterScreen({
             style={{ fontSize: "1rem" }}
           />
         </label>
-        {passwordRequired && <label className="flex flex-col gap-2">
-          <span className="text-foreground" style={{ fontSize: "0.875rem" }}>{t("login.password")}</span>
-          <input type="password" autoComplete="current-password" autoFocus value={password}
-            onChange={(e) => setPassword(e.target.value)} disabled={pending} className="input-pill min-h-11" />
-        </label>}
+        {passwordRequired && <RegisterPasswordField password={password} onChange={setPassword} pending={pending} />}
         <p className="text-muted-foreground" style={{ fontSize: "0.875rem" }}>
           {t("register.help")}
         </p>
@@ -92,26 +87,73 @@ export function RegisterScreen({
             {error}
           </p>
         )}
-        <button
-          type="submit"
-          disabled={pending || !valid}
-          className="min-h-11 rounded-full bg-primary text-primary-foreground px-4 py-3 disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
-          style={{ fontSize: "1rem" }}
-        >
-          <span role={pending ? "status" : undefined}>{t(pending ? "register.pending" : "register.submit")}</span>
-        </button>
-        <a
-          href="/login"
-          onClick={(e) => {
-            e.preventDefault();
-            onLogin();
-          }}
-          className="plan-chip self-center inline-flex items-center px-4"
-          style={{ fontSize: "0.875rem", minHeight: "44px" }}
-        >
-          {t("register.to_login")}
-        </a>
+        <RegisterSubmitRow pending={pending} valid={valid} onOther={onLogin} />
       </form>
     </div>
+  );
+}
+
+// 合言葉の欄（サーバに求められたときだけ出る）。
+function RegisterPasswordField({
+  password,
+  onChange,
+  pending,
+}: {
+  password: string;
+  onChange: (value: string) => void;
+  pending: boolean;
+}): JSX.Element {
+  const { t } = useLang();
+  return (
+    <label className="flex flex-col gap-2">
+      <span className="text-foreground" style={{ fontSize: "0.875rem" }}>
+        {t("login.password")}
+      </span>
+      <input
+        type="password"
+        autoComplete="current-password"
+        autoFocus
+        value={password}
+        onChange={(e) => onChange(e.target.value)}
+        disabled={pending}
+        className="input-pill min-h-11"
+      />
+    </label>
+  );
+}
+
+// 送信ボタンと、もう一方の画面への行き来。
+function RegisterSubmitRow({
+  pending,
+  valid,
+  onOther,
+}: {
+  pending: boolean;
+  valid: boolean;
+  onOther: () => void;
+}): JSX.Element {
+  const { t } = useLang();
+  return (
+    <>
+      <button
+        type="submit"
+        disabled={pending || !valid}
+        className="min-h-11 rounded-full bg-primary text-primary-foreground px-4 py-3 disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
+        style={{ fontSize: "1rem" }}
+      >
+        <span role={pending ? "status" : undefined}>{t(pending ? "register.pending" : "register.submit")}</span>
+      </button>
+      <a
+        href="/login"
+        onClick={(e) => {
+          e.preventDefault();
+          onOther();
+        }}
+        className="plan-chip self-center inline-flex items-center px-4"
+        style={{ fontSize: "0.875rem", minHeight: "44px" }}
+      >
+        {t("register.to_login")}
+      </a>
+    </>
   );
 }

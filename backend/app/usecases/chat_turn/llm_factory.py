@@ -1,11 +1,12 @@
 """LLM（vLLM の OpenAI 互換）の組み立て。LLM を知るのは usecases 層だけ。"""
+
 from __future__ import annotations
 
 import logging
 from typing import Any
 
 from app.core.settings import Settings
-from app.usecases.llm_pool import build_endpoint_model
+from app.usecases.backends.llm_pool import build_endpoint_model
 
 logger = logging.getLogger(__name__)
 
@@ -13,7 +14,8 @@ logger = logging.getLogger(__name__)
 def build_llm(settings: Settings):
     """vLLM（OpenAI互換）へ接続する ChatModel。LLM を知るのは usecases 層だけ。"""
 
-    return build_endpoint_model(settings,
+    return build_endpoint_model(
+        settings,
         temperature=settings.llm_temperature,
         top_p=settings.llm_top_p,
         presence_penalty=settings.llm_presence_penalty,
@@ -27,7 +29,8 @@ def build_llm(settings: Settings):
 def build_rewrite_llm(settings: Settings):
     """照合に落ちた本文の書き直し用（温度0・短い出力枠・流さない）。"""
 
-    return build_endpoint_model(settings,
+    return build_endpoint_model(
+        settings,
         temperature=0.0,
         max_tokens=settings.answer_rewrite_max_tokens,
         timeout=settings.answer_rewrite_timeout_s,

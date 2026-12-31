@@ -7,4 +7,8 @@ import { installPreloadRecovery } from "./app/lib/preloadRecovery";
 
 installPreloadRecovery();
 
-createRoot(document.getElementById("root")!).render(<AppErrorBoundary><App /></AppErrorBoundary>);
+createRoot(document.getElementById("root")!).render(
+  <AppErrorBoundary>
+    <App />
+  </AppErrorBoundary>,
+);

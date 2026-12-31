@@ -8,14 +8,21 @@ import type { ConversationDetail } from "../src/app/lib/conversations";
 import fixture from "./fixtures/plan_ok.json";
 
 const question: Question = {
-  kind: "condition", key: "proposal_direction", text: "どんな案にしましょう？", max_choices: 1, free_text: true,
+  kind: "condition",
+  key: "proposal_direction",
+  text: "どんな案にしましょう？",
+  max_choices: 1,
+  free_text: true,
   options: [
     { label: "もっとゆったり", action: { kind: "chip", chip_id: "direction:relaxed" } },
     { label: "雨でも楽しめる", action: { kind: "chip", chip_id: "direction:rain" } },
     { label: "おまかせで別の組み合わせ", action: { kind: "chip", chip_id: "direction:surprise" } },
   ],
 };
-afterEach(() => { setCurrentLang("ja"); vi.restoreAllMocks(); });
+afterEach(() => {
+  setCurrentLang("ja");
+  vi.restoreAllMocks();
+});
 
 it("shows one direction per row and allows a free answer", () => {
   const onAction = vi.fn();
@@ -33,7 +40,9 @@ it("shows one direction per row and allows a free answer", () => {
 it("posts the direction and keeps the selected label in the conversation", async () => {
   const payload = { ...structuredClone(fixture), status: "need_question", question, notes: [] } as PlanPayload;
   const detail: ConversationDetail = {
-    conversation: { id: 12, title: "旅", started_at: "", last_at: "" }, snapshot_id: 1, plan: payload,
+    conversation: { id: 12, title: "旅", started_at: "", last_at: "" },
+    snapshot_id: 1,
+    plan: payload,
     messages: [
       { id: 1, role: "user", content: "別の案", meta: {}, created_at: "" },
       { id: 2, role: "assistant", content: question.text, meta: { plan: true }, created_at: "" },
@@ -49,7 +58,17 @@ it("posts the direction and keeps the selected label in the conversation", async
 it("uses the English labels as the answer and prevents clicks while disabled", () => {
   setCurrentLang("en");
   const onAction = vi.fn();
-  render(<QuestionCard question={{ ...question, text: "What kind of plan would you like?", options: [{ label: "More relaxed", action: question.options[0]!.action }] }} disabled onAction={onAction} />);
+  render(
+    <QuestionCard
+      question={{
+        ...question,
+        text: "What kind of plan would you like?",
+        options: [{ label: "More relaxed", action: question.options[0]!.action }],
+      }}
+      disabled
+      onAction={onAction}
+    />,
+  );
   fireEvent.click(screen.getByRole("button", { name: "More relaxed" }));
   expect(onAction).not.toHaveBeenCalled();
 });

@@ -4,6 +4,7 @@
 tools → agent …、予算が尽きたら force_answer → agent。どのツールをどう束ねるかは model_choice、
 ツールの実行は tool_node。`llm` を渡せばテストでモックに差し替えられる。
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -17,6 +18,7 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
 
 from app.core.settings import Settings, get_settings
+from app.usecases.answers.facility_questions import PRESEARCH_TOP_K
 from app.usecases.chat_turn import llm_factory
 from app.usecases.chat_turn.answer_stream import unanswered
 from app.usecases.chat_turn.graph_state import (
@@ -29,7 +31,6 @@ from app.usecases.chat_turn.model_choice import model_for
 from app.usecases.chat_turn.prompt_blocks import current_date_block, h_shape_head
 from app.usecases.chat_turn.tool_node import run_tools
 from app.usecases.lang import EN, JA
-from app.usecases.placeless import PRESEARCH_TOP_K
 from app.usecases.plan_edit_tool import edit_plan
 from app.usecases.prompts import SYSTEM_PROMPT
 from app.usecases.prompts.answer import BUDGET_TOOL_MESSAGE, BUDGET_TOOL_MESSAGE_EN
@@ -41,12 +42,17 @@ logger = logging.getLogger(__name__)
 def system_text(deps: GraphDeps, conf: dict, state: TurnState, may_search: bool = False) -> str:
     """システムプロンプト＋今日の日付・プランの要約・場所の書かれていない問いの指示・言語の指示。"""
     # 今のプランの要約（600字以内）をシステムプロンプトの末尾に足す
-    # 場所の書かれていない設備・きまりの問いへの指示（placeless.py）はプランの要約のあと
+    # 場所の書かれていない設備・きまりの問いへの指示（facility_questions.py）はプランの要約のあと
     hint = conf.get("placeless")
-    place_hint = (hint.block(presearched=bool(state.get("presearched")), may_search=may_search)
-                  if hint is not None else None)
+    place_hint = (
+        hint.block(presearched=bool(state.get("presearched")), may_search=may_search) if hint is not None else None
+    )
     # 日本語でない発話のターンは、答えの言語と地名の英語表記の指示を最後に（lang.py）
-    extra = [b for b in (current_date_block(conf.get("plan_turn")), conf.get("plan_block"), place_hint, conf.get("lang_block")) if b]
+    extra = [
+        b
+        for b in (current_date_block(conf.get("plan_turn")), conf.get("plan_block"), place_hint, conf.get("lang_block"))
+        if b
+    ]
     return "\n\n".join([deps.system_prompt, *extra])
 
 
@@ -55,8 +61,11 @@ async def agent_node(deps: GraphDeps, state: TurnState, config: RunnableConfig) 
     conf = (config.get("configurable") or {}) if config else {}
     messages = [SystemMessage(content=system_text(deps, conf, state)), *state["messages"]]
     reply = await model_for(deps, state, config).ainvoke(messages, config)
-    if state.get("presearched") and not state.get("forced") and unanswered(
-            reply, deps.settings.stream_token_grace_chars):
+    if (
+        state.get("presearched")
+        and not state.get("forced")
+        and unanswered(reply, deps.settings.stream_token_grace_chars)
+    ):
         # 先の検索のあとのツール無しの生成が空だった（Qwen がツール無しの生成で
         # 検索を呼ぼうとし、tool_call の文字列だけ・思考だけを出して本文が空になった）。
         # 通常の流れ（ツールあり）で1回だけ生成し直す。以後は presearched を外す
@@ -89,7 +98,7 @@ def route_budget(deps: GraphDeps, state: TurnState) -> str:
 
 
 async def presearch_node(deps: GraphDeps, state: TurnState, config: RunnableConfig) -> dict:
-    """場所の書かれていない質問（placeless.py）: 候補の場所ごとの検索を、コードが1回の
+    """場所の書かれていない質問（facility_questions.py）: 候補の場所ごとの検索を、コードが1回の
     search_knowledge として先に実行する（queries を1本ずつ別に検索してまとめる）。
 
     LLM が場所ごとに検索を呼ぶと、ツール呼び出しの生成＋大きな結果を読む生成が重なり
@@ -101,8 +110,7 @@ async def presearch_node(deps: GraphDeps, state: TurnState, config: RunnableConf
     tools_by_name = deps.tools_by_name
     head = h_shape_head(config_user_text(config))
     if head and "grep_knowledge" in tools_by_name and not state.get("planned"):
-        call = {"name": "grep_knowledge", "args": {"pattern": head},
-                "id": "presearch_grep_1", "type": "tool_call"}
+        call = {"name": "grep_knowledge", "args": {"pattern": head}, "id": "presearch_grep_1", "type": "tool_call"}
         request = AIMessage(content="", tool_calls=[call])
         result = await run_tools(deps, {**state, "messages": [*state["messages"], request]}, config)
         return {**result, "messages": [request, *result["messages"]]}
@@ -110,11 +118,13 @@ async def presearch_node(deps: GraphDeps, state: TurnState, config: RunnableConf
     tool = tools_by_name.get("search_knowledge")
     if not queries or tool is None:
         return {}
-    call = {"name": "search_knowledge", "args": {"queries": queries}, "id": "presearch_1",
-            "type": "tool_call"}
+    call = {"name": "search_knowledge", "args": {"queries": queries}, "id": "presearch_1", "type": "tool_call"}
     ctx = ToolContext(
-        settings=deps.settings, store=deps.store, seen_chunk_ids=set(state.get("seen_chunk_ids") or []),
-        tool_call_count=1, context_chars_used=state.get("context_chars_used", 0),
+        settings=deps.settings,
+        store=deps.store,
+        seen_chunk_ids=set(state.get("seen_chunk_ids") or []),
+        tool_call_count=1,
+        context_chars_used=state.get("context_chars_used", 0),
         plan_turn=(config.get("configurable") or {}).get("plan_turn") if config else None,
         per_query_top_k=PRESEARCH_TOP_K,
     )
@@ -151,7 +161,9 @@ async def force_answer_node(state: TurnState, config: RunnableConfig) -> dict:
     last = state["messages"][-1]
     out: list[BaseMessage] = [
         ToolMessage(
-            content=BUDGET_TOOL_MESSAGE_EN if conf.get("lang", JA) == EN else BUDGET_TOOL_MESSAGE, tool_call_id=call["id"], name=call["name"]
+            content=BUDGET_TOOL_MESSAGE_EN if conf.get("lang", JA) == EN else BUDGET_TOOL_MESSAGE,
+            tool_call_id=call["id"],
+            name=call["name"],
         )
         for call in getattr(last, "tool_calls", [])
     ]
@@ -171,18 +183,23 @@ def make_deps(llm: Any, settings: Settings, tools: Sequence[Any] | None, store: 
     # ターン最初の1回だけツール呼び出しを強制する。
     # 「検索せずに事前知識で答え、それらしい出典を書く」失敗をプロンプトでは塞げなかったため、
     # 構造で塞ぐ。挨拶・範囲外は scope_note を選べるので不自然にはならない。
-    forced_first = (
-        llm.bind_tools(tools, tool_choice="required")
-        if tools and settings.force_first_tool_call
-        else bound
-    )
+    forced_first = llm.bind_tools(tools, tool_choice="required") if tools and settings.force_first_tool_call else bound
     # プランのあとに渡すのは検索（search・grep）だけ。回数は POST_PLAN_SEARCH_MAX まで
     # （1回きりだと、grep「獅子ヶ鼻湿原」が 01〜03編の行で上限に達し駐車場の行に届かない。2回あれば言い換えられる）
     search_tools = [t for t in tools if t.name in SEARCH_TOOL_NAMES]
     post_plan = llm.bind_tools(search_tools) if search_tools else llm
-    return GraphDeps(llm=llm, bound=bound, forced_first=forced_first, post_plan=post_plan, tools=tools,
-                     tools_by_name=tools_by_name, search_tools=search_tools, settings=settings, store=store,
-                     system_prompt=system_prompt)
+    return GraphDeps(
+        llm=llm,
+        bound=bound,
+        forced_first=forced_first,
+        post_plan=post_plan,
+        tools=tools,
+        tools_by_name=tools_by_name,
+        search_tools=search_tools,
+        settings=settings,
+        store=store,
+        system_prompt=system_prompt,
+    )
 
 
 def build_graph(
@@ -215,14 +232,14 @@ def build_graph(
     graph.add_node("tools", tools_node)
     graph.add_node("force_answer", force_answer_node)
     graph.add_node("presearch", presearch)
-    graph.add_conditional_edges(START, route_start,
-                                {"presearch": "presearch", "agent": "agent"})
+    graph.add_conditional_edges(START, route_start, {"presearch": "presearch", "agent": "agent"})
     graph.add_edge("presearch", "agent")
     graph.add_conditional_edges("agent", route_agent, {"budget_check": "budget_check", END: END})
     graph.add_conditional_edges(
         "budget_check", lambda st: route_budget(deps, st), {"tools": "tools", "force_answer": "force_answer"}
     )
-    graph.add_conditional_edges("tools", lambda st: END if st.get("plan_end") else "agent",
-                                {"agent": "agent", END: END})
+    graph.add_conditional_edges(
+        "tools", lambda st: END if st.get("plan_end") else "agent", {"agent": "agent", END: END}
+    )
     graph.add_edge("force_answer", "agent")
     return graph.compile()

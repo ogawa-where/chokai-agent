@@ -1,4 +1,5 @@
 """日付・時刻の提案の判定と、日付の聞き返しに期間のチップを出す処理"""
+
 from __future__ import annotations
 
 import re
@@ -26,7 +27,7 @@ from app.usecases.text import nfkc
 def turn_anchor(turn) -> Date:
     """月を言わない日付（「21日にして」）の月を決める基準の日。表示中のプランの日、決まっている訪問日、今日の順"""
     shown = turn.latest or turn.plan_payload
-    if shown is not None and shown.status == 'ok' and shown.date is not None:
+    if shown is not None and shown.status == "ok" and shown.date is not None:
         return shown.date
     return turn.current_state().conditions.visit_date.value or (turn.now or datetime.now(JST)).date()
 
@@ -128,17 +129,15 @@ def proposes_date(user_text: str, today: Date, anchor: Date | None = None) -> bo
     return rest_raw != raw and _BARE_DATE_TAIL_EN.fullmatch(rest_raw) is not None
 
 
-ASK_DATE_NOTE = tr("note.need_date")
-
-
 ASK_DATE_NOTES = {tr("note.need_date", x) for x in ("ja", "en")}
 
 
 ASK_TIME_NOTES = {tr("note.ask_time", x) for x in ("ja", "en")}
 
 
-def apply_period_chips(payload: PlanPayload, user_text: str, date_text: str | None, today: Date,
-                       lang: str = "ja") -> None:
+def apply_period_chips(
+    payload: PlanPayload, user_text: str, date_text: str | None, today: Date, lang: str = "ja"
+) -> None:
     """日付が要るとき、発話に「1月中旬」「来月」「年末」のような期間があれば、その期間の候補日を
     日付のチップにする（既定の「明日・今度の土曜…」の代わり）。期間が無ければ何もしない。"""
     if payload.plan_state.pending_date_choices:
@@ -161,13 +160,18 @@ def apply_period_chips(payload: PlanPayload, user_text: str, date_text: str | No
 
 def carry_period(prev: PlanPayload, payload: PlanPayload, lang: str = "ja") -> None:
     """体験を選ぶ段（need_experience）の前に言われた期間（「来月上旬」）を、選んだあとの日付の聞き返しに引き継ぐ"""
-    if prev.status not in ("need_experience", "need_question") or not prev.notes or payload.status != "need_date" or not payload.notes:
+    if (
+        prev.status not in ("need_experience", "need_question")
+        or not prev.notes
+        or payload.status != "need_date"
+        or not payload.notes
+    ):
         return
     generic = tr("note.need_date", lang)
     head = payload.notes[0].rstrip("。.")  # 聞き取りの文は句点で終わる
     if head.endswith(generic):
         payload.date_chips = list(prev.date_chips)
-        payload.notes = [head[:-len(generic)] + prev.notes[0], *payload.notes[1:]]
+        payload.notes = [head[: -len(generic)] + prev.notes[0], *payload.notes[1:]]
 
 
 def day_over_is_today(p: PlanPayload) -> bool:
@@ -178,5 +182,7 @@ def day_over_is_today(p: PlanPayload) -> bool:
 def period_date_chips(period: Period, today, from_tomorrow: bool = False, lang: str = "ja") -> list[DateChip]:
     """幅のある日付の語句（「1月中旬」）の期間の候補日（土日・祝日を先に4つまで）。"""
     first = today + timedelta(days=1) if from_tomorrow else today
-    return [DateChip(id=f"date:{d.isoformat()}", label=lab, date=d)
-            for lab, d in period_chip_candidates(period, first, lang)]
+    return [
+        DateChip(id=f"date:{d.isoformat()}", label=lab, date=d)
+        for lab, d in period_chip_candidates(period, first, lang)
+    ]

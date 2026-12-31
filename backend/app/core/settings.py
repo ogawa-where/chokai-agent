@@ -1,4 +1,5 @@
 """横断設定（core層）。環境変数 or .env で上書きする。"""
+
 from __future__ import annotations
 
 import logging
@@ -30,10 +31,12 @@ class Settings(BaseSettings):
             return None
         return value
 
-    model_display_names: dict[str, str] = Field(default_factory=lambda: {
-        "cyankiwi/Qwen3.8-27B-AWQ-INT4": "Qwen3.8 27B",
-        "cyankiwi/Qwen3.5-9B-AWQ-4bit": "Qwen3.5 9B",
-    })
+    model_display_names: dict[str, str] = Field(
+        default_factory=lambda: {
+            "cyankiwi/Qwen3.8-27B-AWQ-INT4": "Qwen3.8 27B",
+            "cyankiwi/Qwen3.5-9B-AWQ-4bit": "Qwen3.5 9B",
+        }
+    )
     model_switcher_url: str = ""
     vllm_fast_base_url: str = "http://localhost:8000/v1"
     vllm_fast_model: str = "cyankiwi/Qwen3.5-9B-AWQ-4bit"
@@ -51,7 +54,7 @@ class Settings(BaseSettings):
     question_writer: bool = True
     question_writer_timeout_s: float = 6.0
     question_writer_temperature: float = 0.7
-    experience_options: bool = Field(default=True, description="体験を選ぶ段（計画30）。研究の比較で切れる")
+    experience_options: bool = Field(default=True, description="体験を選ぶ段。研究の比較で切れる")
 
     # パス
     knowledge_dir: Path = _REPO_ROOT / "chokai_knowledge"

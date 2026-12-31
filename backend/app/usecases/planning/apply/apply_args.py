@@ -1,4 +1,5 @@
 """LLM の引数を発話と照合して、条件・嗜好・日付・時刻を状態に当てる。"""
+
 from __future__ import annotations
 
 import re
@@ -74,22 +75,46 @@ W_STRONG, W_WEAK = 0.5, 0.25
 V_LIKE, V_DISLIKE = 2.0, -1.0
 
 
-def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date, data: PlanningData,
-               now_minutes: int | None = None, date_from_text: bool = True,
-               time_from_text: bool = False, lang: str = "ja",
-               shown_status: str | None = None, shown_activity_names: tuple[str, ...] = (),
-               explicit_values: bool = False, current_slots: dict | None = None,
-               values_card: bool = False, origin_answer: bool = False) -> Applied:
+def apply_args(
+    args: PlanDayArgs,
+    state: PlanState,
+    user_text: str,
+    today: Date,
+    data: PlanningData,
+    now_minutes: int | None = None,
+    date_from_text: bool = True,
+    time_from_text: bool = False,
+    lang: str = "ja",
+    shown_status: str | None = None,
+    shown_activity_names: tuple[str, ...] = (),
+    explicit_values: bool = False,
+    current_slots: dict | None = None,
+    values_card: bool = False,
+    origin_answer: bool = False,
+) -> Applied:
     """LLM の引数を発話と照合して状態に当てる（元の state は変えない）。
 
     now_minutes は今の時刻（JST の0時からの分）。「今から」を今日の出発にするのに使う。
     time_from_text は、start_text・end_text が無いとき発話の時刻の語句を読むか（「午後からで」）。
     lang は注記・チップ・警告の文の言語だけ。
     """
-    ctx = ApplyContext(args=args, state=state, user_text=user_text, today=today, data=data, now_minutes=now_minutes,
-                    date_from_text=date_from_text, time_from_text=time_from_text, lang=lang, shown_status=shown_status,
-                    shown_activity_names=shown_activity_names, explicit_values=explicit_values,
-                    current_slots=current_slots, values_card=values_card, origin_answer=origin_answer)
+    ctx = ApplyContext(
+        args=args,
+        state=state,
+        user_text=user_text,
+        today=today,
+        data=data,
+        now_minutes=now_minutes,
+        date_from_text=date_from_text,
+        time_from_text=time_from_text,
+        lang=lang,
+        shown_status=shown_status,
+        shown_activity_names=shown_activity_names,
+        explicit_values=explicit_values,
+        current_slots=current_slots,
+        values_card=values_card,
+        origin_answer=origin_answer,
+    )
     _scope_utterance(ctx)
     _apply_date(ctx)
     _apply_time(ctx)
@@ -117,19 +142,33 @@ def _scope_utterance(ctx: ApplyContext) -> None:
         state = state.model_copy(deep=True)
         state.interests.clear()
         state.focus = None
-        args = args.model_copy(update={'interest_changes': [c for c in args.interest_changes if evidence_ok(c.evidence, preference_scope)]})
+        args = args.model_copy(
+            update={"interest_changes": [c for c in args.interest_changes if evidence_ok(c.evidence, preference_scope)]}
+        )
     # 昼の句だけを除き、ほかの句の独立した希望は残す
     lunch_pattern = r"(?:お昼|昼食|\blunch\b)[^。、,.;；!！\n]*?(?=[。、,.;；!！\n]|\s+\b(?:and|but)\b|$)"
-    lunch_matches = list(re.finditer(lunch_pattern, user_text, re.I)) if any(k.startswith('lunch_') for k, _ in day_shape_actions(user_text, data, state, current_slots)) else []
+    lunch_matches = (
+        list(re.finditer(lunch_pattern, user_text, re.I))
+        if any(k.startswith("lunch_") for k, _ in day_shape_actions(user_text, data, state, current_slots))
+        else []
+    )
     preference_text = preference_scope
     if lunch_matches:
+
         def outside(item):
             return not any(item.evidence and item.evidence.lower() in m.group().lower() for m in lunch_matches)
-        args = args.model_copy(update={k: [x for x in getattr(args, k) if outside(x)] for k in ('interest_changes', 'values', 'avoid')})
-        preference_text = re.sub(lunch_pattern, '', preference_scope, flags=re.I)
+
+        args = args.model_copy(
+            update={k: [x for x in getattr(args, k) if outside(x)] for k in ("interest_changes", "values", "avoid")}
+        )
+        preference_text = re.sub(lunch_pattern, "", preference_scope, flags=re.I)
     shape = day_shape_actions(user_text, data, state, current_slots)
-    if shape and not any(k == "period_tag" for k, _ in shape) and not explicit_interest_mentions(user_text, lang) \
-            and args.interest_changes:
+    if (
+        shape
+        and not any(k == "period_tag" for k, _ in shape)
+        and not explicit_interest_mentions(user_text, lang)
+        and args.interest_changes
+    ):
         # 「午前にもう1つ入れたい」のような一日の形の言葉に LLM が関心を付けても、関心の語が無ければ関心は変えない
         out_dropped = [f"interest:{x.tag}" for x in args.interest_changes]
         args = args.model_copy(update={"interest_changes": []})
@@ -137,7 +176,9 @@ def _scope_utterance(ctx: ApplyContext) -> None:
         out_dropped = []
     out = Applied(state=state.model_copy(deep=True))
     out.dropped.extend(out_dropped)
-    if DAY_TRIP_ONLY.search(unicodedata.normalize("NFKC", user_text).lower()) and not re.search(r"泊まってる|泊まっている|ホテルから|旅館から|staying at|from (?:the |my )?(?:hotel|inn)", user_text, re.I):
+    if DAY_TRIP_ONLY.search(unicodedata.normalize("NFKC", user_text).lower()) and not re.search(
+        r"泊まってる|泊まっている|ホテルから|旅館から|staying at|from (?:the |my )?(?:hotel|inn)", user_text, re.I
+    ):
         out.hints.append(tr("answer.day_trip_only", lang))
     ctx.args = args
     ctx.out = out
@@ -155,7 +196,11 @@ def _apply_date(ctx: ApplyContext) -> None:
     # 月を言わない「21日にして」は、今の日付（決まっていなければ、聞いている期間の月、それも無ければ今日）の月の日として読む
     anchor = out.state.conditions.visit_date.value or out.state.pending_period or today
     d = resolve_date(args.date_text, user_text, today, anchor) if args.date_text or date_from_text else None
-    choices = ambiguous_date_choices(user_text, today, anchor) if (date_from_text or args.date_text or proposes_date(user_text, today, anchor)) else []
+    choices = (
+        ambiguous_date_choices(user_text, today, anchor)
+        if (date_from_text or args.date_text or proposes_date(user_text, today, anchor))
+        else []
+    )
     if choices:
         out.state.pending_date_choices = choices
         out.changed = True
@@ -169,11 +214,16 @@ def _apply_date(ctx: ApplyContext) -> None:
         # 「10月に行きたい」：日はまだ決まらないが、あとの「24日」は 10 月の日
         if period is not None:
             out.state.pending_period = period.start
-    if d is not None and (d != out.state.conditions.visit_date.value
-                          or out.state.conditions.visit_date.status != "confirmed"):
+    if d is not None and (
+        d != out.state.conditions.visit_date.value or out.state.conditions.visit_date.status != "confirmed"
+    ):
         act("visit_date", d.isoformat())
-    elif (d is None and shown_status == "ok" and out.state.conditions.visit_date.value is not None
-            and not is_question(user_text)):
+    elif (
+        d is None
+        and shown_status == "ok"
+        and out.state.conditions.visit_date.value is not None
+        and not is_question(user_text)
+    ):
         # 「やっぱり来週」「11月中旬にしたい」：表示中のプランの日付と重ならない幅のある期間が言われ、1日に解けない
         # ときは、日付を未定に戻して聞き直す。
         # 質問（「来週は雨ですか？」）は対象外
@@ -195,8 +245,7 @@ def _apply_time(ctx: ApplyContext) -> None:
     act = ctx.act
     if bare_number_while_asking(user_text, shown_status) and (args.start_text or args.end_text):
         # 聞き返しへの裸の数字（"2"）に LLM が補った時刻（"2 pm"）は発話に無いので採らない。チップで選んでもらう
-        out.dropped.extend(f"{k}:{v}" for k, v in (("start_text", args.start_text),
-                                                   ("end_text", args.end_text)) if v)
+        out.dropped.extend(f"{k}:{v}" for k, v in (("start_text", args.start_text), ("end_text", args.end_text)) if v)
         args = args.model_copy(update={"start_text": None, "end_text": None})
     # 最新発話に時刻の根拠が無ければ、LLM の補った時刻を確定しない
     parsed_utterance = parse_time_text(user_text, sun_times(out.state.conditions.visit_date.value or today))
@@ -208,8 +257,15 @@ def _apply_time(ctx: ApplyContext) -> None:
             updates[key] = None
     if updates:
         args = args.model_copy(update=updates)
-    time_resolved = apply_time_texts(args, out, today, now_minutes, act,
-                                      user_text if time_from_text or args.start_text or args.end_text else None, lang)
+    time_resolved = apply_time_texts(
+        args,
+        out,
+        today,
+        now_minutes,
+        act,
+        user_text if time_from_text or args.start_text or args.end_text else None,
+        lang,
+    )
     ctx.args = args
     ctx.time_resolved = time_resolved
 
@@ -219,12 +275,17 @@ def _hint_unparsed_datetime(ctx: ApplyContext) -> None:
     args, choices, d, date_from_text = ctx.args, ctx.choices, ctx.d, ctx.date_from_text
     lang, out, shown_status, time_from_text = ctx.lang, ctx.out, ctx.shown_status, ctx.time_from_text
     time_resolved, today, user_text = ctx.time_resolved, ctx.today, ctx.user_text
-    if ((date_from_text or time_from_text) and (looks_like_datetime(user_text)
-            or bare_number_while_asking(user_text, shown_status))
-            and d is None and not choices and not time_resolved
-            and find_period(user_text, today) is None and find_period(args.date_text, today) is None
-            # 宿泊・複数日の案内が出る手では、数字（2泊3日）の説明はその案内に任せる
-            and tr("answer.day_trip_only", lang) not in out.hints):
+    if (
+        (date_from_text or time_from_text)
+        and (looks_like_datetime(user_text) or bare_number_while_asking(user_text, shown_status))
+        and d is None
+        and not choices
+        and not time_resolved
+        and find_period(user_text, today) is None
+        and find_period(args.date_text, today) is None
+        # 宿泊・複数日の案内が出る手では、数字（2泊3日）の説明はその案内に任せる
+        and tr("answer.day_trip_only", lang) not in out.hints
+    ):
         out.hints.append(tr("answer.unparsed_datetime", lang))
 
 
@@ -243,13 +304,21 @@ def _apply_effort(ctx: ApplyContext) -> None:
             # 文の名指しが LLM の値より優先
             args = args.model_copy(update={"effort": None})
             act("effort", named)
-        elif re.search(r'(?:ゆったり|らく|楽|ふつう|普通|しっかり|\b(?:easy|normal|moderate|active|hard)\b)', pace_text) and re.search(r'じゃなく|ではなく|じゃない|ではない|でなく|\b(?:not|no|rather than|instead of)\b', pace_text):
+        elif re.search(
+            r"(?:ゆったり|らく|楽|ふつう|普通|しっかり|\b(?:easy|normal|moderate|active|hard)\b)", pace_text
+        ) and re.search(r"じゃなく|ではなく|じゃない|ではない|でなく|\b(?:not|no|rather than|instead of)\b", pace_text):
             args = args.model_copy(update={"effort": None})
-        negated = re.search(r"ない|なく|ません|ではなく|じゃなく|not\b|don't\b|do not\b|no\b", pace_text.replace("無理なく", "").replace("疲れない", ""))
+        negated = re.search(
+            r"ない|なく|ません|ではなく|じゃなく|not\b|don't\b|do not\b|no\b",
+            pace_text.replace("無理なく", "").replace("疲れない", ""),
+        )
         if not negated:
             easy = r"ゆっくり(?:したい|歩きたい|回りたい|過ごしたい|め)|のんびり(?:したい|過ごしたい|歩きたい)|楽に|らくに|無理なく|疲れない|\b(?:take it easy|slower pace|more relaxed|less walking|easier)\b"
             hard = r"しっかり歩きたい|がっつり|きつくても|\b(?:more hiking|harder|challenging)\b"
-            if re.search(easy, pace_text) or (re.search(r"少なく|減らして|少なめ|fewer|less stops", pace_text) and re.search(r"ゆっくり|のんびり", pace_text)):
+            if re.search(easy, pace_text) or (
+                re.search(r"少なく|減らして|少なめ|fewer|less stops", pace_text)
+                and re.search(r"ゆっくり|のんびり", pace_text)
+            ):
                 if args.effort is None and not named:
                     act("effort", "easy")
                 if not explicit_values:
@@ -268,20 +337,43 @@ def _apply_day_shape(ctx: ApplyContext) -> None:
     """表示中のプランがあれば一日の形（件数・お昼の位置・ペース）を、プランが無いときは温泉・弁当の言い方を当てる。"""
     current_slots, data, lang, out = ctx.current_slots, ctx.data, ctx.lang, ctx.out
     shown_status, today, user_text = ctx.shown_status, ctx.today, ctx.user_text
-    if shown_status == 'no_plan':
-        if re.search(r'温泉(?:よりたい|寄りたい)|(?:add|want).*hot spring', user_text, re.I):
-            res = apply_action(out.state, PlanAction(kind='chip', chip_id='more:onsen'), today=today, data=data, current_area=None, current_slots={}, lang=lang)
+    if shown_status == "no_plan":
+        if re.search(r"温泉(?:よりたい|寄りたい)|(?:add|want).*hot spring", user_text, re.I):
+            res = apply_action(
+                out.state,
+                PlanAction(kind="chip", chip_id="more:onsen"),
+                today=today,
+                data=data,
+                current_area=None,
+                current_slots={},
+                lang=lang,
+            )
             out.state = res.state
-        if re.search(r'弁当|\b(?:bring|take|pack)\w* (?:a |my )?(?:packed )?lunch', user_text, re.I):
+        if re.search(r"弁当|\b(?:bring|take|pack)\w* (?:a |my )?(?:packed )?lunch", user_text, re.I):
             out.state.day.lunch_packed = True
             out.state.day.lunch_skip = False
-        if re.search(r'温泉(?:なし|は要らない)|no hot springs?', user_text, re.I):
-            res = apply_action(out.state, PlanAction(kind='chip', chip_id='avoid:onsen'), today=today, data=data, current_area=None, current_slots={}, lang=lang)
+        if re.search(r"温泉(?:なし|は要らない)|no hot springs?", user_text, re.I):
+            res = apply_action(
+                out.state,
+                PlanAction(kind="chip", chip_id="avoid:onsen"),
+                today=today,
+                data=data,
+                current_area=None,
+                current_slots={},
+                lang=lang,
+            )
             out.state = res.state
     if shown_status in ("ok", "no_plan"):
         for key, value in day_shape_actions(user_text, data, out.state, current_slots):
-            result = apply_action(out.state, PlanAction(kind="set_condition", key=key, value=value),
-                today=today, data=data, current_area=None, current_slots=current_slots or {}, lang=lang)
+            result = apply_action(
+                out.state,
+                PlanAction(kind="set_condition", key=key, value=value),
+                today=today,
+                data=data,
+                current_area=None,
+                current_slots=current_slots or {},
+                lang=lang,
+            )
             out.state = result.state
             for h in out.state.history[-1:]:
                 if h.kind == "lunch":
@@ -302,7 +394,9 @@ def _apply_weather_and_areas(ctx: ApplyContext) -> None:
         if evidence_ok(args.weather_mode.evidence, user_text):
             if out.state.weather_mode != args.weather_mode.value:
                 out.state.weather_mode = args.weather_mode.value
-                out.notes.append(tr("change.rain_mode" if args.weather_mode.value == "rain" else "change.fair_mode", lang))
+                out.notes.append(
+                    tr("change.rain_mode" if args.weather_mode.value == "rain" else "change.fair_mode", lang)
+                )
         else:
             out.dropped.append(f"weather_mode:{args.weather_mode.evidence}")
 
@@ -310,8 +404,16 @@ def _apply_weather_and_areas(ctx: ApplyContext) -> None:
         # LLM の地域の指定は取り違えが多い（「象潟の方」を鉾立にした）ので、下の地名の照合で決める
         out.dropped.append(f"area_hint:{args.area_hint.value}:{args.area_hint.evidence}")
     # 到着地の言い方（「到着を〜駅に」）の地名は一日の終わりの場所で、巡りたい地域ではない
-    areas = [] if origin_answer or stated_destination(preference_text, data, lang) else area_mentions(preference_text, data)
-    clear_areas = bool(re.search(r"エリア(?:は|を)?(?:外して|解除)|どこでもいい|anywhere|(?:clear|remove|reset).{0,15}areas?", preference_text, re.I))
+    areas = (
+        [] if origin_answer or stated_destination(preference_text, data, lang) else area_mentions(preference_text, data)
+    )
+    clear_areas = bool(
+        re.search(
+            r"エリア(?:は|を)?(?:外して|解除)|どこでもいい|anywhere|(?:clear|remove|reset).{0,15}areas?",
+            preference_text,
+            re.I,
+        )
+    )
     if areas or clear_areas:
         out.state.conditions.areas.value = [] if clear_areas else areas
         out.state.conditions.areas.status = "default" if clear_areas else "confirmed"
@@ -359,8 +461,11 @@ def _apply_llm_interests(ctx: ApplyContext) -> None:
             continue
         w = W_STRONG if c.strength == "strong" else W_WEAK
         observe(out.state, c.tag, V_LIKE if c.direction == "like" else V_DISLIKE, w, status="inferred")
-        if c.direction == "like" and out.state.interests[c.tag].avoid and \
-                out.state.interests[c.tag].status != "confirmed":
+        if (
+            c.direction == "like"
+            and out.state.interests[c.tag].avoid
+            and out.state.interests[c.tag].status != "confirmed"
+        ):
             out.state.interests[c.tag] = out.state.interests[c.tag].model_copy(update={"avoid": False})
         out.state.interests[c.tag].evidence = interest_evidence(c.evidence, user_text)
         applied_tags.append(c.tag)
@@ -372,7 +477,12 @@ def _apply_llm_interests(ctx: ApplyContext) -> None:
 def _apply_explicit_interests(ctx: ApplyContext) -> None:
     """苦手の提案をチップにし、LLM の引数が空でも明示の好み・願望を発話から読んで当てる。"""
     applied_tags, args, data, lang = ctx.applied_tags, ctx.args, ctx.data, ctx.lang
-    out, preference_text, shown_activity_names, today = ctx.out, ctx.preference_text, ctx.shown_activity_names, ctx.today
+    out, preference_text, shown_activity_names, today = (
+        ctx.out,
+        ctx.preference_text,
+        ctx.shown_activity_names,
+        ctx.today,
+    )
     user_text = ctx.user_text
     lab = ctx.lab
     for a in args.avoid[:MAX_INTEREST_CHANGES]:
@@ -386,8 +496,11 @@ def _apply_explicit_interests(ctx: ApplyContext) -> None:
     stripped = mask_place_names(raw)
     for name in sorted(shown_activity_names, key=len, reverse=True):
         stripped = re.sub(re.escape(unicodedata.normalize("NFKC", name)), "", stripped, flags=re.I)
-    mentions = ([] if QUESTION.search(raw) or DAY_TRIP_ONLY.search(raw) or "日帰り" in raw
-                else explicit_interest_mentions(stripped, lang))
+    mentions = (
+        []
+        if QUESTION.search(raw) or DAY_TRIP_ONLY.search(raw) or "日帰り" in raw
+        else explicit_interest_mentions(stripped, lang)
+    )
     for tag, direction in mentions:
         if tag in applied_tags:
             # LLM が同じ関心を推定で入れた回でも、明示の好み（「温泉が好き」）は確定にして本人の言葉を残す
@@ -396,7 +509,8 @@ def _apply_explicit_interests(ctx: ApplyContext) -> None:
             cur = out.state.interests.get(tag)
             if phrase and cur is not None and not cur.avoid:
                 out.state.interests[tag] = cur.model_copy(
-                    update={"status": "confirmed", "evidence": interest_evidence(phrase, user_text)})
+                    update={"status": "confirmed", "evidence": interest_evidence(phrase, user_text)}
+                )
             continue
         if len(applied_tags) >= MAX_INTEREST_CHANGES:
             continue
@@ -405,8 +519,15 @@ def _apply_explicit_interests(ctx: ApplyContext) -> None:
                 # 「入りたくない」は、控えるかを確かめる（そのまま好みにも、そのまま外すにもしない）
                 out.chips.append(Chip(id=f"avoid:{tag}", label=tr("chip.avoid", lang, tag=lab(tag))))
             continue
-        res = apply_action(out.state, PlanAction(kind="chip", chip_id=f"{'more' if direction == 'like' else 'avoid'}:{tag}"),
-                           today=today, data=data, current_area=None, current_slots={}, lang=lang)
+        res = apply_action(
+            out.state,
+            PlanAction(kind="chip", chip_id=f"{'more' if direction == 'like' else 'avoid'}:{tag}"),
+            today=today,
+            data=data,
+            current_area=None,
+            current_slots={},
+            lang=lang,
+        )
         out.state = res.state
         if direction == "like":
             phrase = explicit_preference_phrase(tag, user_text, lang)
@@ -415,8 +536,11 @@ def _apply_explicit_interests(ctx: ApplyContext) -> None:
         if res.change_note:
             out.notes.append(res.change_note)
         applied_tags.append(tag)
-    for tag in ([] if QUESTION.search(raw) or DAY_TRIP_ONLY.search(raw) or "日帰り" in raw
-                else wish_interest_mentions(stripped, lang)):
+    for tag in (
+        []
+        if QUESTION.search(raw) or DAY_TRIP_ONLY.search(raw) or "日帰り" in raw
+        else wish_interest_mentions(stripped, lang)
+    ):
         # 願望（「子どもと滝を見たい」）は LLM が入れていなければ推定の重みで観測し、言葉は残す（確定にはしない）
         phrase = explicit_preference_phrase(tag, user_text, lang, wish=True)
         if tag not in applied_tags and len(applied_tags) < MAX_INTEREST_CHANGES:
@@ -453,8 +577,15 @@ def without_area(state: PlanState) -> dict:
     return d
 
 
-def apply_time_texts(args: PlanDayArgs, out: Applied, today: Date, now_minutes: int | None, act: Callable[[str, Any], bool],
-                      user_text: str | None = None, lang: str = "ja") -> bool:
+def apply_time_texts(
+    args: PlanDayArgs,
+    out: Applied,
+    today: Date,
+    now_minutes: int | None,
+    act: Callable[[str, Any], bool],
+    user_text: str | None = None,
+    lang: str = "ja",
+) -> bool:
     """出発・終了の語句をコードが解いて条件にする（LLM に計算させない）。
 
     start_text・end_text のどちらに書かれていても、出発は出発、終了は終了として読む
@@ -509,8 +640,9 @@ def apply_time_texts(args: PlanDayArgs, out: Applied, today: Date, now_minutes: 
     return resolved
 
 
-def apply_values(args: PlanDayArgs, out: Applied, state: PlanState, text: str, lang: str, data: PlanningData, *,
-                  explicit: bool) -> None:
+def apply_values(
+    args: PlanDayArgs, out: Applied, state: PlanState, text: str, lang: str, data: PlanningData, *, explicit: bool
+) -> None:
     """価値（rest・move など）の言い方を、LLM の引数との照合も含めて当てる。"""
     likes, dislikes = value_mentions(text, lang)
     for item in args.values:
@@ -519,7 +651,15 @@ def apply_values(args: PlanDayArgs, out: Applied, state: PlanState, text: str, l
             # 「おまかせで」から価値を推さない
             out.dropped.append("values:" + item.value)
             continue
-        if (item.value in (likes if item.direction == "like" else dislikes) or item.value in value_mentions(item.evidence, lang)[item.direction != "like"]) and evidence_ok(item.evidence, text) and evidence and evidence_ok(evidence, mask_value_names(text, data)):
+        if (
+            (
+                item.value in (likes if item.direction == "like" else dislikes)
+                or item.value in value_mentions(item.evidence, lang)[item.direction != "like"]
+            )
+            and evidence_ok(item.evidence, text)
+            and evidence
+            and evidence_ok(evidence, mask_value_names(text, data))
+        ):
             dest = likes if item.direction == "like" else dislikes
             if item.value not in dest:
                 dest.append(item.value)
@@ -535,10 +675,18 @@ def apply_values(args: PlanDayArgs, out: Applied, state: PlanState, text: str, l
         if dislikes:
             apply_value_words(out.state, [], dislikes, source="text")
     else:
-        recent = [h for h in out.state.history if h.seq > max((h.seq for h in state.history), default=0) and h.kind == "value" and h.reason == "refine"]
+        recent = [
+            h
+            for h in out.state.history
+            if h.seq > max((h.seq for h in state.history), default=0) and h.kind == "value" and h.reason == "refine"
+        ]
         observed = {h.target for h in recent}
-        apply_value_words(out.state, [v for v in likes if v not in observed],
-                          [v for v in dislikes if v not in observed], source="refine")
+        apply_value_words(
+            out.state,
+            [v for v in likes if v not in observed],
+            [v for v in dislikes if v not in observed],
+            source="refine",
+        )
         for value in likes:
             if value not in out.state.chosen_values and len(out.state.chosen_values) < 2:
                 out.state.chosen_values.append(value)

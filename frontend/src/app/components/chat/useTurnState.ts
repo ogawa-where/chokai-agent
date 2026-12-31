@@ -47,10 +47,32 @@ export function useTurnState() {
   const toolTraceRef = useRef<ToolTraceEntry[]>([]);
 
   return {
-    pending, setPending, retrying, setRetrying, thinkingStatus, setThinkingStatus, liveThought, setLiveThought,
-    queuePosition, setQueuePosition, toolTrace, setToolTrace, planThisTurn, setPlanThisTurn, forceTrace, setForceTrace,
-    cancelNote, setCancelNote,
-    planThisTurnRef, receivedPlanRef, turnRef, abortRef, answerRef, replacedRef, revisedNoteRef, toolTraceRef,
+    pending,
+    setPending,
+    retrying,
+    setRetrying,
+    thinkingStatus,
+    setThinkingStatus,
+    liveThought,
+    setLiveThought,
+    queuePosition,
+    setQueuePosition,
+    toolTrace,
+    setToolTrace,
+    planThisTurn,
+    setPlanThisTurn,
+    forceTrace,
+    setForceTrace,
+    cancelNote,
+    setCancelNote,
+    planThisTurnRef,
+    receivedPlanRef,
+    turnRef,
+    abortRef,
+    answerRef,
+    replacedRef,
+    revisedNoteRef,
+    toolTraceRef,
     /** 進行中のターンの plan イベントの旗を下ろす（会話の切り替え）。 */
     clearPlanThisTurn() {
       planThisTurnRef.current = false;

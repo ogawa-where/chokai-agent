@@ -3,6 +3,7 @@
 非同期エンジン（asyncpg）とセッションの工場を作り、PgRepos を返す。プロセスで1回だけ呼ぶ
 （app.core.startup.init_db）。
 """
+
 from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine

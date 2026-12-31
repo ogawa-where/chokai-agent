@@ -1,4 +1,5 @@
 """実験記録の引数解釈と書き出し。"""
+
 from __future__ import annotations
 
 import argparse
@@ -14,7 +15,7 @@ from sqlalchemy.exc import DBAPIError
 
 from app.core.settings import get_settings
 from app.core.startup import Repos, get_repos, init_db
-from app.usecases import experiment_export as export
+from app.usecases.records import experiment_export as export
 
 JST = ZoneInfo("Asia/Tokyo")
 # 書き出しは人が動かす CLI なので、DB まわりの失敗は種類を問わず 1 行のエラーにする（API の DB_ERRORS より広い）
@@ -33,9 +34,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     if args.until == date.max:
         parser.error("--until は 9999-12-30 以前を指定してください")
     if args.out.exists() and not args.out.is_dir():
-        parser.error('--out はディレクトリを指定してください')
+        parser.error("--out はディレクトリを指定してください")
     if args.since and args.until and args.since > args.until:
-        parser.error('--since は --until 以前を指定してください')
+        parser.error("--since は --until 以前を指定してください")
     return args
 
 
@@ -52,11 +53,16 @@ def write_csv(path: Path, columns: Sequence[str], rows: Iterable[Mapping[str, ob
         writer = csv.DictWriter(stream, fieldnames=columns, extrasaction="ignore")
         writer.writeheader()
         for row in rows:
-            writer.writerow({
-                key: ("true" if value else "false") if isinstance(value, bool)
-                else "" if value is None else safe_csv_cell(value)
-                for key, value in row.items()
-            })
+            writer.writerow(
+                {
+                    key: ("true" if value else "false")
+                    if isinstance(value, bool)
+                    else ""
+                    if value is None
+                    else safe_csv_cell(value)
+                    for key, value in row.items()
+                }
+            )
 
 
 def _db_error(error: Exception) -> int:
@@ -78,7 +84,7 @@ async def run(args: argparse.Namespace, repos: Repos, *, now: datetime | None = 
         found = {d.user.login_id for d in participants}
         missing = list(dict.fromkeys(item for item in ids if item not in found))
         if missing:
-            print('見つからないログイン ID: ' + ', '.join(missing), file=sys.stderr)
+            print("見つからないログイン ID: " + ", ".join(missing), file=sys.stderr)
     args.out.mkdir(parents=True, exist_ok=True)
     rows = [export.participant_row(d, args.with_names) for d in participants]
     write_csv(args.out / "participants.csv", export.participant_columns(args.with_names), rows)

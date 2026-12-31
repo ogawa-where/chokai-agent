@@ -35,11 +35,7 @@ def indexed_store(store) -> KnowledgeStore:
 
 @pytest.fixture(scope="session")
 def eval_questions() -> list[dict]:
-    return [
-        json.loads(line)
-        for line in EVAL_SET.read_text(encoding="utf-8").splitlines()
-        if line.strip()
-    ]
+    return [json.loads(line) for line in EVAL_SET.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
 # PostgreSQL の統合テスト（@pytest.mark.db。DB が無ければ skip）
@@ -116,9 +112,7 @@ async def pg_repos(db_url):
     try:
         async with engine.connect() as conn:
             trans = await conn.begin()
-            sm = async_sessionmaker(
-                bind=conn, expire_on_commit=False, join_transaction_mode="create_savepoint"
-            )
+            sm = async_sessionmaker(bind=conn, expire_on_commit=False, join_transaction_mode="create_savepoint")
             try:
                 yield PgRepos(sm)
             finally:
@@ -165,11 +159,14 @@ def disable_question_writer(monkeypatch):
 @pytest.fixture(autouse=True)
 def title_llm_offline(monkeypatch):
     """題の背景生成も試験では外部 LLM を呼ばない（専用試験は差し替える）。"""
-    from app.usecases import conversation_titles
+    from app.usecases.records import conversation_titles
+
     class OfflineTitle:
         async def ainvoke(self, messages):
             from types import SimpleNamespace
+
             return SimpleNamespace(content="")
+
     original = conversation_titles.build_title_llm
     monkeypatch.setattr(conversation_titles, "build_title_llm", lambda settings: OfflineTitle())
     return original
@@ -180,13 +177,13 @@ def intent_llm_offline(monkeypatch):
     """収集時に作られた Settings が有効でも、意図判定は外部へ接続しない。"""
     from types import SimpleNamespace
 
-    from app.usecases import intent_router
+    from app.usecases.dialogue import intent_router
 
     class OfflineIntent:
         async def ainvoke(self, messages):
-            return SimpleNamespace(content='')
+            return SimpleNamespace(content="")
 
-    monkeypatch.setattr(intent_router, 'build_intent_llm', lambda settings: OfflineIntent())
+    monkeypatch.setattr(intent_router, "build_intent_llm", lambda settings: OfflineIntent())
 
 
 @pytest.fixture(autouse=True)

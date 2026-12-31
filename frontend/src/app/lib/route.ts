@@ -8,13 +8,7 @@
 // 401 は AuthError、ほかの失敗（タイムアウトを含む）は ApiError（savedPlans.ts と同じ考え）。
 import { request } from "./api";
 import { AuthError, unavailableMessage } from "./auth";
-import type {
-  LatLon,
-  RouteOrigin,
-  RouteOriginMode,
-  RoutePayload,
-  RouteProfile,
-} from "./plan";
+import type { LatLon, RouteOrigin, RouteOriginMode, RoutePayload, RouteProfile } from "./plan";
 
 /** 山道の弱い電波で「出しています…」のまま止まらないよう、超えたら通信断と同じ扱い。 */
 const ROUTE_TIMEOUT_MS = 10_000;
@@ -25,7 +19,9 @@ async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Pr
   return request<T>(method, path, body, {
     credentials: "include",
     timeoutMs: ROUTE_TIMEOUT_MS,
-    unauthorized: () => { throw new AuthError(); },
+    unauthorized: () => {
+      throw new AuthError();
+    },
     networkMessage: unavailableMessage,
     wrapBodyError: true,
     skip204: false,
@@ -61,7 +57,9 @@ export function getOrigins(): Promise<RouteOrigin[]> {
   if (!originsCache) {
     const pending = call<RouteOrigin[]>("GET", "/route/origins");
     originsCache = pending;
-    pending.catch(() => { if (originsCache === pending) originsCache = null; });
+    pending.catch(() => {
+      if (originsCache === pending) originsCache = null;
+    });
   }
   return originsCache;
 }
@@ -73,8 +71,7 @@ export function resetOriginsCache(): void {
 
 /** 現在地。非対応・安全でない文脈（HTTP）・拒否・10秒で返事なし → null。 */
 export function getCurrentPosition(): Promise<LatLon | null> {
-  if (typeof window === "undefined" || !window.isSecureContext)
-    return Promise.resolve(null);
+  if (typeof window === "undefined" || !window.isSecureContext) return Promise.resolve(null);
   const geo = typeof navigator !== "undefined" ? navigator.geolocation : undefined;
   if (!geo) return Promise.resolve(null);
   return new Promise((resolve) => {
@@ -99,7 +96,16 @@ export function getCurrentPosition(): Promise<LatLon | null> {
   });
 }
 
-export type Place = { id: string; label: string; kind: string; category: string; municipality: string; lat: number; lon: number; name_en: string };
+export type Place = {
+  id: string;
+  label: string;
+  kind: string;
+  category: string;
+  municipality: string;
+  lat: number;
+  lon: number;
+  name_en: string;
+};
 export type PlaceSearchResult = Place[] | { out_of_area: string };
 export function searchPlaces(q: string): Promise<PlaceSearchResult> {
   return call<PlaceSearchResult>("GET", `/route/places?q=${encodeURIComponent(q)}&limit=10`);

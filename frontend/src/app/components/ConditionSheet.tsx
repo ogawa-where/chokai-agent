@@ -14,7 +14,9 @@ export function ConditionSheet(props: {
   onAction: (action: PlanAction) => void;
 }) {
   const { t } = useLang();
-  return <BottomSheet open title={t(`conditions.${props.kind}`)} onClose={props.onClose}>
-    <ConditionForm {...props} />
-  </BottomSheet>;
+  return (
+    <BottomSheet open title={t(`conditions.${props.kind}`)} onClose={props.onClose}>
+      <ConditionForm {...props} />
+    </BottomSheet>
+  );
 }

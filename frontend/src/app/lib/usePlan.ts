@@ -6,11 +6,7 @@ import { AuthError } from "./auth";
 import { t } from "./i18n";
 import { postPlan, type PlanAction, type PlanPayload } from "./plan";
 
-export type PostPlanFn = (
-  conversationId: number,
-  action: PlanAction | null,
-  answer?: string,
-) => Promise<PlanPayload>;
+export type PostPlanFn = (conversationId: number, action: PlanAction | null, answer?: string) => Promise<PlanPayload>;
 
 export interface UsePlan {
   queuePosition: number | null;
@@ -29,13 +25,9 @@ export interface UsePlan {
   clear: () => void;
 }
 
-
 const defaultPost: PostPlanFn = (id, action, answer) => postPlan(id, action, undefined, answer);
 
-export function usePlan(
-  conversationId: number | null,
-  post: PostPlanFn = defaultPost,
-): UsePlan {
+export function usePlan(conversationId: number | null, post: PostPlanFn = defaultPost): UsePlan {
   const [queuePosition, setQueuePosition] = useState<number | null>(null);
   const abort = useRef<AbortController | null>(null);
   useEffect(() => () => abort.current?.abort(), []);
@@ -51,7 +43,11 @@ export function usePlan(
   }, []);
 
   const apply = useCallback(
-    async (action: PlanAction, answer?: string, onMessages?: (payload: PlanPayload) => void): Promise<string | null> => {
+    async (
+      action: PlanAction,
+      answer?: string,
+      onMessages?: (payload: PlanPayload) => void,
+    ): Promise<string | null> => {
       if (busyRef.current) return null;
       const id = conversationId;
       if (id === null) {
@@ -66,7 +62,11 @@ export function usePlan(
       abort.current = controller;
       setQueuePosition(null);
       try {
-        const next = await (post === defaultPost ? postPlan(id, action, controller.signal, answer, setQueuePosition) : (answer === undefined ? post(id, action) : post(id, action, answer)));
+        const next = await (post === defaultPost
+          ? postPlan(id, action, controller.signal, answer, setQueuePosition)
+          : answer === undefined
+            ? post(id, action)
+            : post(id, action, answer));
         if (controller.signal.aborted) return null;
         onMessages?.(next);
         setPlan(next);

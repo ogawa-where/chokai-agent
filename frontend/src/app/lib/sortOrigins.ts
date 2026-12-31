@@ -8,5 +8,8 @@ export function sortOrigins<T extends { id: string; kind: string }>(list: T[]): 
     const i = ORIGIN_KIND_ORDER.indexOf(kind);
     return i < 0 ? ORIGIN_KIND_ORDER.length : i;
   };
-  return list.map((o, i) => [o, i] as const).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([o]) => o);
+  return list
+    .map((o, i) => [o, i] as const)
+    .sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1])
+    .map(([o]) => o);
 }

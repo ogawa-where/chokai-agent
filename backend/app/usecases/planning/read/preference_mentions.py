@@ -1,4 +1,5 @@
 """発話から関心（嗜好）と体力の値を読む語の照合（明示の好み・願望・名指しの体力）"""
+
 from __future__ import annotations
 
 import re
@@ -21,7 +22,9 @@ INTEREST_WORDS: dict[InterestTag, tuple[str, str]] = {
 }
 
 
-PLACE_NAMES = re.compile(r"鳥海(?:山麓|山|高原|ブルーライン)?|湯ノ台|祓川|\b(?:mt\.?|mount)\s*chokai\b|\bchokai(?:san|-san)?\b", re.I)
+PLACE_NAMES = re.compile(
+    r"鳥海(?:山麓|山|高原|ブルーライン)?|湯ノ台|祓川|\b(?:mt\.?|mount)\s*chokai\b|\bchokai(?:san|-san)?\b", re.I
+)
 
 
 def mask_place_names(text: str) -> str:
@@ -34,21 +37,31 @@ def en_word(en: str) -> str:
     return r"\b(?:" + en + r")s?\b"
 
 
-_NEGATIVE_CUE = (r"少なめ|減らし|はいらない|は要らない|は避け|抜き|なし|やめた(?:方|ほう)がいい",
-                 r"\b(?:less|fewer|no more|skip|avoid|not into|(?:don.t|do not)\s+want\s+to\s+(?:drive|ride|cycle|bike|hike|climb|swim))\b")
+_NEGATIVE_CUE = (
+    r"少なめ|減らし|はいらない|は要らない|は避け|抜き|なし|やめた(?:方|ほう)がいい",
+    r"\b(?:less|fewer|no more|skip|avoid|not into|(?:don.t|do not)\s+want\s+to\s+(?:drive|ride|cycle|bike|hike|climb|swim))\b",
+)
 
 
-_POSITIVE_CUE = (r"もっと|多め|中心|重視|メイン|好き|がいい|にして|を増や", r"\b(?:more|prefer|love|focus on|mostly|want(?:s|ed)?)\b")
+_POSITIVE_CUE = (
+    r"もっと|多め|中心|重視|メイン|好き|がいい|にして|を増や",
+    r"\b(?:more|prefer|love|focus on|mostly|want(?:s|ed)?)\b",
+)
 
 
 # 「見たい・行きたい」は願望の合図。確定ではなく推定の重み（W_STRONG）で観測し、言葉は残す
-_WISH_CUE = (r"見たい|行きたい|入りたい|食べたい|歩きたい|楽しみたい|やりたい|したい|登[りるれろ]|のぼ[りるれろ]",
-             r"\b(?:would like|'d like|hoping|hope to|looking forward|keen on|interested in)\b")
+_WISH_CUE = (
+    r"見たい|行きたい|入りたい|食べたい|歩きたい|楽しみたい|やりたい|したい|登[りるれろ]|のぼ[りるれろ]",
+    r"\b(?:would like|'d like|hoping|hope to|looking forward|keen on|interested in)\b",
+)
 
 
 # 英語の否定の言い方（「I do not want a hot spring」「no hot springs」「hot springs are not my thing」「I dislike shrines」）。
 # 日本語は matching.NEGATIVE_CUES。節の中に関心の語と並んでいるときだけ使うので、「no car」のような関心の語を含まない節には当たらない
-_NEGATED_EN = re.compile(r"\b(?:no|not|never|without|dislike|hate|skip|avoid|rather not|sick of|tired of|is out|are out|(?:don.t|do not|doesn.t|won.t|would not|wouldn.t|can.t|cannot)\s+(?:want|like|enjoy|need|care))\b", re.I)
+_NEGATED_EN = re.compile(
+    r"\b(?:no|not|never|without|dislike|hate|skip|avoid|rather not|sick of|tired of|is out|are out|(?:don.t|do not|doesn.t|won.t|would not|wouldn.t|can.t|cannot)\s+(?:want|like|enjoy|need|care))\b",
+    re.I,
+)
 _CLAUSE = re.compile(r"[。！？.!?、,\n]|けれども|けれど|けど|ですが|ところが|しかし|でも|\bbut\b|\bwhile\b", re.I)
 
 
@@ -65,13 +78,19 @@ def _en_onsen(text: str) -> str:
 # 「外して」「やめて」のような直しの動詞は含めない（「自転車を外して温泉を午前に」は、温泉を退けているのではなく、プランの直し）
 _DECLINE_JA = re.compile(
     r"たくな|たくあり|好きじゃ|好きでは|好きでな|好みじゃ|好みでは|気分じゃ|気分では|入らな|見ない|行かな|食べない|結構|遠慮|無理|いいや|余計|見飽き|飽きた|"
-    r"苦手|嫌|いらな|要らな|不要|避け|興味な|興味が(?:ない|なく)|関心な|パス|抜き|以外|なくてもいい|なくていい|(?<![a-z])ng(?![a-z])")
+    r"苦手|嫌|いらな|要らな|不要|避け|興味な|興味が(?:ない|なく)|関心な|パス|抜き|以外|なくてもいい|なくていい|(?<![a-z])ng(?![a-z])"
+)
 
 
 def negated_clause(clause: str) -> bool:
     """節が関心を退ける言い方か（「温泉は入りたくない」「海は好きじゃない」「温泉は結構です」「I do not want a hot spring」）。"""
     plain = nfkc(clause).lower()
-    return bool(_DECLINE_JA.search(plain) or re.search(_NEGATIVE_CUE[0], plain) or re.search(_NEGATIVE_CUE[1], plain) or _NEGATED_EN.search(plain))
+    return bool(
+        _DECLINE_JA.search(plain)
+        or re.search(_NEGATIVE_CUE[0], plain)
+        or re.search(_NEGATIVE_CUE[1], plain)
+        or _NEGATED_EN.search(plain)
+    )
 
 
 def drop_negated(text: str) -> str:
@@ -119,7 +138,9 @@ def explicit_interest_mentions(user_text: str, lang: str = "ja") -> list[tuple[I
             found.append((tag, kind))
     if re.search(positive, rest):
         for tag, (ja, en) in INTEREST_WORDS.items():
-            if ((lang != "en" and re.search(ja, rest)) or re.search(en_word(en), rest)) and not any(t == tag for t, _ in found):
+            if ((lang != "en" and re.search(ja, rest)) or re.search(en_word(en), rest)) and not any(
+                t == tag for t, _ in found
+            ):
                 found.append((tag, "like"))
     return found
 
@@ -136,19 +157,35 @@ def wish_interest_mentions(user_text: str, lang: str = "ja") -> list[InterestTag
 
 _NAMED_EFFORT = re.compile(
     r"体力(?:の目安)?(?:を|は|が)?\s*[「『\"]?(ゆったり|らく|楽|ふつう|普通|しっかり)"
-    r"|\b(?:activity level|fitness(?: level)?|stamina)\s*(?:to|=|:|set to|at|as|of)?\s*[\"“'']?(easy|normal|moderate|active|hard)\b")
+    r"|\b(?:activity level|fitness(?: level)?|stamina)\s*(?:to|=|:|set to|at|as|of)?\s*[\"“'']?(easy|normal|moderate|active|hard)\b"
+)
 
 
-_EFFORT_WORD = {"ゆったり": "easy", "らく": "easy", "楽": "easy", "ふつう": "normal", "普通": "normal", "しっかり": "hard",
-                "easy": "easy", "normal": "normal", "moderate": "normal", "active": "hard", "hard": "hard"}
+_EFFORT_WORD = {
+    "ゆったり": "easy",
+    "らく": "easy",
+    "楽": "easy",
+    "ふつう": "normal",
+    "普通": "normal",
+    "しっかり": "hard",
+    "easy": "easy",
+    "normal": "normal",
+    "moderate": "normal",
+    "active": "hard",
+    "hard": "hard",
+}
 
 
 # 体力の値の語。「楽しい」「楽しみ」の「楽」、「普通の」は値にしない。「しっかりめ」は「しっかり」。
-_EFFORT_VALUE = re.compile(r"(ゆったり|らく(?!しい|しく|しみ)|楽(?!し|しい|しく|しみ|天)|ふつう|普通(?!の)|しっかり)(?:め|目)?"
-                           r"|\b(easy|normal|moderate|active|hard)\b")
+_EFFORT_VALUE = re.compile(
+    r"(ゆったり|らく(?!しい|しく|しみ)|楽(?!し|しい|しく|しみ|天)|ふつう|普通(?!の)|しっかり)(?:め|目)?"
+    r"|\b(easy|normal|moderate|active|hard)\b"
+)
 
 
-_EFFORT_NEG_BEFORE = re.compile(r"\b(?:not|no|rather than|instead of)\s+(?:(?:too|very|so|that|really|super|overly)\s+)?[「『\"']?$")
+_EFFORT_NEG_BEFORE = re.compile(
+    r"\b(?:not|no|rather than|instead of)\s+(?:(?:too|very|so|that|really|super|overly)\s+)?[「『\"']?$"
+)
 
 
 _EFFORT_NEG_AFTER = re.compile(r"[」』\"'\s]*(?:に|で)?(?:は)?(?:じゃなく|ではなく|じゃない|ではない|でなく|でない)")
@@ -161,10 +198,10 @@ def named_effort(text: str) -> str | None:
     text = unicodedata.normalize("NFKC", text).lower()
     # 体力の句から後ろだけを見る（「楽しい場所で、体力は普通」の前半を拾わない）
     m0 = re.search(r"体力|\bactivity level\b|\bfitness\b|\bstamina\b", text)
-    scope = text[m0.start():] if m0 else text
+    scope = text[m0.start() :] if m0 else text
     affirmed, negated = [], False
     for m in _EFFORT_VALUE.finditer(scope):
-        if _EFFORT_NEG_BEFORE.search(scope[:m.start()]) or _EFFORT_NEG_AFTER.match(scope, m.end()):
+        if _EFFORT_NEG_BEFORE.search(scope[: m.start()]) or _EFFORT_NEG_AFTER.match(scope, m.end()):
             negated = True
             continue
         affirmed.append(_EFFORT_WORD[m.group(1) or m.group(2)])

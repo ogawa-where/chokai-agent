@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "generated_at": "2026-10-11",
-  "source": "21_stage2_design.md §2.5（17編 §3.3 の8種）。category から初期値を付け、08編・09編の記載で体験ごとに直した。why に根拠の編・節を記す。",
+  "source": "17編 §3.3 の8種。category から初期値を付け、08編・09編の記載で体験ごとに直した。why に根拠の編・節を記す。",
   "tags": [
     {
       "id": "mountain",

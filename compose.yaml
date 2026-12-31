@@ -1,4 +1,4 @@
-# 鳥海国定公園 観光AIエージェント（Stage 1）— ローカル一括起動
+# 鳥海国定公園 観光AIエージェント — ローカル一括起動
 #
 #   make up     で 8サービス（vLLM / model-switcher / postgres / stt / backend / osrm / osrm-foot / frontend）が立ち上がる。
 #
