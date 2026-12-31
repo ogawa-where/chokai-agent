@@ -38,10 +38,9 @@ def known_route_answer(text, data):
     )
     if not match:
         return None
-    points = [resolve_place(name, data) for name in match.groups()]
-    if any(p is None for p in points):
+    a, b = [resolve_place(name, data) for name in match.groups()]
+    if a is None or b is None:
         return None
-    a, b = points
     minutes = next((data.travel[key] for key in ((a.ref, b.ref), (b.ref, a.ref)) if key in data.travel), None)
     if minutes is None:
         return None
@@ -61,10 +60,10 @@ async def live_route_answer(text, data, settings):
     )
     if not match:
         return None
-    points = [resolve_place(name, data) for name in match.groups()]
-    if any(p is None for p in points):
+    a, b = [resolve_place(name, data) for name in match.groups()]
+    if a is None or b is None:
         return None
-    body = await route([(p.lat, p.lon) for p in points], settings)
+    body = await route([(a.lat, a.lon), (b.lat, b.lon)], settings)
     if not body:
         return "道路の経路を取得できず、車の所要時間は確認できませんでした。"
     duration = body["routes"][0].get("duration")
