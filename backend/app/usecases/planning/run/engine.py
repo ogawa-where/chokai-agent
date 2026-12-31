@@ -323,38 +323,30 @@ def _plan_start(r: _PlanRun) -> Any:
     """このターンの今・データ・出発の準備（操作の種類の判定）。"""
     (
         action,
-        cur_slots,
         data,
         lang,
         now,
         original_action,
-        parsed_stay,
         previous_payload,
         repick,
         requests,
-        result,
         special,
         stable,
         state,
-        stay_ack,
         today,
         weather,
     ) = (
         r.action,
-        r.cur_slots,
         r.data,
         r.lang,
         r.now,
         r.original_action,
-        r.parsed_stay,
         r.previous_payload,
         r.repick,
         r.requests,
-        r.result,
         r.special,
         r.stable,
         r.state,
-        r.stay_ack,
         r.today,
         r.weather,
     )
@@ -473,7 +465,6 @@ def _apply_origin_answer(
 def _plan_apply_action(r: _PlanRun) -> Any:
     """操作（action）を状態へ当てる。"""
     (
-        _,
         action,
         before,
         choice,
@@ -492,7 +483,6 @@ def _plan_apply_action(r: _PlanRun) -> Any:
         today,
         weather,
     ) = (
-        r._,
         r.action,
         r.before,
         r.choice,
@@ -558,7 +548,6 @@ def _plan_apply_action(r: _PlanRun) -> Any:
             origin_question_payload = _apply_origin_answer(st, action, data, lang, now, weather)
             if origin_question_payload is not None:
                 return origin_question_payload
-    r._ = _
     r.action = action
     r.before = before
     r.choice = choice
@@ -823,7 +812,6 @@ def _plan_time_questions(r: _PlanRun) -> Any:
         state,
         stay_ack,
         today,
-        warm,
         weather,
     ) = (
         r.action,
@@ -840,7 +828,6 @@ def _plan_time_questions(r: _PlanRun) -> Any:
         r.state,
         r.stay_ack,
         r.today,
-        r.warm,
         r.weather,
     )
     stated = st.conditions.start_time
@@ -1081,17 +1068,13 @@ def _note_unavailable_experiences(
 def _plan_assemble(r: _PlanRun) -> Any:
     """組み立て（assemble_day）と天気の変化・変化の1行の準備。"""
     (
-        act,
         action,
         adding,
-        alternative,
         before,
         ctx,
         cur_slots,
         data,
-        ev,
         focus_notes,
-        h,
         lang,
         note,
         now,
@@ -1102,19 +1085,14 @@ def _plan_assemble(r: _PlanRun) -> Any:
         stable,
         state,
         weather,
-        wnote,
     ) = (
-        r.act,
         r.action,
         r.adding,
-        r.alternative,
         r.before,
         r.ctx,
         r.cur_slots,
         r.data,
-        r.ev,
         r.focus_notes,
-        r.h,
         r.lang,
         r.note,
         r.now,
@@ -1125,7 +1103,6 @@ def _plan_assemble(r: _PlanRun) -> Any:
         r.stable,
         r.state,
         r.weather,
-        r.wnote,
     )
     keeping, ctx, res = _assemble_with_fallbacks(st, now, weather, data, previous_payload, stable)
     winter = _winter_alternative(st, res, now, weather, data, lang)
@@ -1165,12 +1142,8 @@ def _plan_assemble(r: _PlanRun) -> Any:
             list(cur_slots.values()), [it.act.id for it in res.plan.items if it.act], ctx, data, lang
         )  # 日付を変えて体験が入れ替わった理由
         note = join_notes([note, swap], lang, t("sep.sentence", lang))
-    r.act = act
     r.adding = adding
-    r.alternative = alternative
     r.ctx = ctx
-    r.ev = ev
-    r.h = h
     r.note = note
     r.res = res
     r.st = st
@@ -1354,9 +1327,8 @@ def _add_departure(payload: PlanPayload, res, ctx: PlanContext, st: PlanState, d
 
 def _apply_outcome_notes(r: _PlanRun, payload: PlanPayload, action: PlanAction) -> list:
     """直した結果の変化の 1 行を payload に付ける。依頼の組（key, value）を返す。"""
-    before, cur_slots, data, lang, now, requests, res, result, st, state, weather, wnote = (
+    before, data, lang, now, requests, res, result, st, state, weather, wnote = (
         r.before,
-        r.cur_slots,
         r.data,
         r.lang,
         r.now,
@@ -1402,49 +1374,37 @@ def _plan_decorate(r: _PlanRun) -> Any:
     """余り時間・同行者・出発地・件数などを足して payload を返す。"""
     (
         _,
-        a,
         action,
         adding,
-        before,
         ctx,
         cur_slots,
         data,
         lang,
-        now,
         payload,
         previous_payload,
         requests,
         res,
-        result,
         slots,
         st,
         stable,
-        state,
         stay_ack,
-        weather,
         wnote,
     ) = (
         r._,
-        r.a,
         r.action,
         r.adding,
-        r.before,
         r.ctx,
         r.cur_slots,
         r.data,
         r.lang,
-        r.now,
         r.payload,
         r.previous_payload,
         r.requests,
         r.res,
-        r.result,
         r.slots,
         r.st,
         r.stable,
-        r.state,
         r.stay_ack,
-        r.weather,
         r.wnote,
     )
     _offer_addon(payload, res, ctx, data, lang)
