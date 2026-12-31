@@ -319,7 +319,11 @@ class _PlanRun:
 
 
 def _plan_start(r: _PlanRun) -> Any:
-    """このターンの今・データ・出発の準備（操作の種類の判定）。"""
+    """このターンの今・データ・出発の準備（操作の種類の判定）。
+
+    読む値: action・data・now・state・weather
+    書く値: action・cur_slots・data・now・original_action・previous_payload・repick・requests・result・special・stable・stay_ack・today
+    """
     action, data, lang, now, state, weather = r.action, r.data, r.lang, r.now, r.state, r.weather
     data = duration_data(data, state)
     now = now.astimezone(JST)
@@ -431,7 +435,11 @@ def _apply_origin_answer(
 
 
 def _plan_apply_action(r: _PlanRun) -> Any:
-    """操作（action）を状態へ当てる。"""
+    """操作（action）を状態へ当てる。
+
+    読む値: action・before・cur_slots・data・now・original_action・repick・result・special・state・today・weather
+    書く値: action・before・cur_slots・result・st・stay_ack
+    """
     (
         action,
         before,
@@ -520,7 +528,11 @@ def _plan_apply_action(r: _PlanRun) -> Any:
 
 
 def _plan_intake_questions(r: _PlanRun) -> Any:
-    """聞き取りの途中の問い（日付が要る・価値・体験・出発地など）。聞き返す場合は payload を返す。"""
+    """聞き取りの途中の問い（日付が要る・価値・体験・出発地など）。聞き返す場合は payload を返す。
+
+    読む値: action・data・now・result・st・state・today・weather
+    書く値: warm
+    """
     action, data, lang, now, result, st, state, today, weather = (
         r.action,
         r.data,
@@ -751,7 +763,11 @@ def _active_question_payload(r: _PlanRun, ctx: PlanContext) -> PlanPayload | Non
 
 
 def _plan_time_questions(r: _PlanRun) -> Any:
-    """出発時刻・日の入りの聞き返し、聞き取りの問い。聞き返す場合は payload を返す。"""
+    """出発時刻・日の入りの聞き返し、聞き取りの問い。聞き返す場合は payload を返す。
+
+    読む値: action・data・now・original_action・repick・result・special・st・state・stay_ack・today・weather
+    書く値: なし
+    """
     (
         action,
         data,
@@ -827,7 +843,11 @@ def _plan_time_questions(r: _PlanRun) -> Any:
 
 
 def _plan_focus(r: _PlanRun) -> Any:
-    """中心の体験が組めないときの案内。返す場合は payload。"""
+    """中心の体験が組めないときの案内。返す場合は payload。
+
+    読む値: action・data・now・st・state・weather
+    書く値: focus_notes
+    """
     action, data, lang, now, st, state, weather = (
         r.action,
         r.data,
@@ -1006,7 +1026,11 @@ def _note_unavailable_experiences(
 
 
 def _plan_assemble(r: _PlanRun) -> Any:
-    """組み立て（assemble_day）と天気の変化・変化の1行の準備。"""
+    """組み立て（assemble_day）と天気の変化・変化の1行の準備。
+
+    読む値: action・before・cur_slots・data・focus_notes・now・previous_payload・result・st・stable・state・weather
+    書く値: adding・ctx・note・res・st・wnote
+    """
     action, before, cur_slots, data, focus_notes, lang, now, previous_payload, result, st, stable, state, weather = (
         r.action,
         r.before,
@@ -1071,7 +1095,11 @@ def _plan_assemble(r: _PlanRun) -> Any:
 
 
 def _plan_payload(r: _PlanRun) -> Any:
-    """PlanPayload を作り、組めなかった案内を足す。"""
+    """PlanPayload を作り、組めなかった案内を足す。
+
+    読む値: action・ctx・data・focus_notes・note・now・res・result・st・today・weather
+    書く値: payload・slots
+    """
     action, ctx, data, focus_notes, lang, note, now, res, result, st, today, weather = (
         r.action,
         r.ctx,
@@ -1286,7 +1314,11 @@ def _apply_outcome_notes(r: _PlanRun, payload: PlanPayload, action: PlanAction, 
 
 
 def _plan_decorate(r: _PlanRun) -> Any:
-    """余り時間・同行者・出発地・件数などを足して payload を返す。"""
+    """余り時間・同行者・出発地・件数などを足して payload を返す。
+
+    読む値: action・adding・before・ctx・cur_slots・data・payload・previous_payload・requests・res・slots・st・stable・stay_ack・wnote
+    書く値: なし
+    """
     (
         action,
         adding,
