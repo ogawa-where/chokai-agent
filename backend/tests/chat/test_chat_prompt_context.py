@@ -19,9 +19,9 @@ from app.usecases.planning.run.run_plan_day import run_plan_day
 from app.usecases.records import conversations, turn_prep, user_preferences
 from tests.support.chat_fakes import ANSWER, SEARCH_STEP, ScriptedChatModel, only, store
 from tests.support.chat_plan_support import MSG, PLAN_STEP
+from tests.support.clock import DAY
 from tests.support.planning_fakes import NOW, fair, state
 
-DAY = date(2026, 10, 18)
 SHOWN_DAY = date(2026, 10, 24)  # 保存した payload の日付（state から組み直すと 10月18日 になる）
 SHOWN_TITLE = "保存済みカードだけにある体験"
 T0 = datetime(2026, 10, 17, 1, 0, tzinfo=UTC)

@@ -2,12 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
-
-from app.usecases.planning.core.dates import JST
-
-OCT = datetime(2026, 10, 12, 10, 0, tzinfo=JST)
-
+from tests.support.clock import OCT
 
 S044 = "I'd like to walk around Shishigahana Wetland alone early in the morning."
 

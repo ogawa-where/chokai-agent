@@ -198,8 +198,8 @@ async def test_modification_phrasings_use_short_verified_reply(text, op):
     from app.usecases.planning.core.turn_args import PlanDayArgs
     from app.usecases.planning.read.edit_request import ops_from_text
     from app.usecases.planning.run.run_plan_day import run_plan_day
-    from tests.support.planning_edit_engine_support import NOW, D, run, setup
-    from tests.support.planning_fakes import fair
+    from tests.support.planning_edit_engine_support import NOW, run, setup
+    from tests.support.planning_fakes import D, fair
 
     shown = run(setup(540))
     t = PlanTurn(
@@ -274,8 +274,8 @@ def test_stay_out_late_extends_rain_plan_without_another_consent():
     from app.usecases.planning.read.edit_request import ops_from_text
     from app.usecases.planning.run.engine import plan
     from app.usecases.planning.run.plan_edit import run_plan_edit
-    from tests.support.planning_edit_engine_support import NOW, D, setup
-    from tests.support.planning_fakes import rain
+    from tests.support.planning_edit_engine_support import NOW, setup
+    from tests.support.planning_fakes import D, rain
 
     st = setup(540)
     st.conditions.visit_date.value = date(2026, 10, 28)

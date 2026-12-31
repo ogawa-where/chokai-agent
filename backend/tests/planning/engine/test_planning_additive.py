@@ -17,9 +17,8 @@ from app.usecases.planning.core.assemble import Item, pref_coverage
 from app.usecases.planning.core.gates import evaluate
 from app.usecases.planning.core.plan_context import PlanContext
 from app.usecases.planning.run.engine import plan
-from tests.support.planning_fakes import NOW, fair, state
+from tests.support.planning_fakes import NOW, D, fair, state
 
-D = get_planning_data()
 WET, FAITH = "wetland_forest", "faith_history"
 
 

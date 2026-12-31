@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import date
-
 import pytest
 from fastapi.testclient import TestClient
 
@@ -15,10 +13,8 @@ from app.routers import chat as chat_router
 from app.usecases.planning.apply.restore import attach_dismissed
 from app.usecases.planning.run.engine import plan
 from app.usecases.records import plan_action
+from tests.support.clock import DAY
 from tests.support.planning_fakes import NOW, fair, state
-
-DAY = date(2026, 10, 18)
-
 
 UNDO = {"kind": "undo"}
 

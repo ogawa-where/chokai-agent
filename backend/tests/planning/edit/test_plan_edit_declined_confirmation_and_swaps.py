@@ -7,8 +7,8 @@ from app.usecases.chat_turn.context import TurnContext
 from app.usecases.chat_turn.entry import route_turn
 from tests.support.plan_edit_misreads_and_lunch_place_support import plan_of, reply_of, route
 from tests.support.plan_edit_support import acts, shown_plan
+from tests.support.planning_fakes import D as D_E8
 from tests.support.shown_plan_support import NOW as NOW_E8
-from tests.support.shown_plan_support import D as D_E8
 from tests.support.shown_plan_support import base_plan
 
 
@@ -121,7 +121,8 @@ async def test_a_reply_that_takes_down_a_pending_question_still_sends_the_plan()
 @pytest.mark.asyncio
 @pytest.mark.parametrize("text", ["もう少し詰め込みたい", "もっと詰め込みたい", "詰め込みたい"])
 async def test_pack_more_reply_and_plan_agree(text):
-    from tests.support.shown_plan_support import D, chat_plan
+    from tests.support.planning_fakes import D
+    from tests.support.shown_plan_support import chat_plan
 
     shown, weather = base_plan()
     result = await chat_plan(text, shown, weather)
@@ -140,7 +141,8 @@ async def test_pack_more_reply_and_plan_agree(text):
 def test_swap_something_offers_up_to_three_replacements(text):
     from app.usecases.planning.core.turn_args import EditSpec
     from app.usecases.planning.run.edit_unchanged_replies import unaimed_reply
-    from tests.support.shown_plan_support import D, turn_of
+    from tests.support.planning_fakes import D
+    from tests.support.shown_plan_support import turn_of
 
     shown, weather = base_plan()
     reply = unaimed_reply(turn_of(shown, weather, text), D)
@@ -282,7 +284,8 @@ def test_another_of_a_kind_stays_in_that_kind(text):
     """「温泉を別のにして」は、温泉でない体験（学習館）に替えない。同じ種類で今日入るものが無ければ、替えずにそう言う。"""
     from app.usecases.planning.read.edit_request import ops_from_text
     from app.usecases.planning.run.plan_edit import run_plan_edit
-    from tests.support.shown_plan_support import D, turn_of
+    from tests.support.planning_fakes import D
+    from tests.support.shown_plan_support import turn_of
 
     lang = "en" if text.startswith("Replace") else "ja"
     shown, weather = base_plan(lang)
@@ -500,7 +503,8 @@ def test_the_thought_for_a_button_edit_does_not_quote_a_wish(lang):
     from app.usecases.answers.thought import plan_thought
     from app.usecases.planning.read.edit_request import ops_from_text
     from app.usecases.planning.run.plan_edit import run_plan_edit
-    from tests.support.shown_plan_support import D, turn_of
+    from tests.support.planning_fakes import D
+    from tests.support.shown_plan_support import turn_of
 
     text = "あぽん西浜を外して" if lang == "ja" else "remove the hot spring"
     shown, weather = base_plan(lang)

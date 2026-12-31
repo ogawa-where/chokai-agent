@@ -11,8 +11,9 @@ from app.usecases.planning.core.plan_context import PlanContext
 from app.usecases.planning.core.turn_args import InterestChange, PlanDayArgs
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.write.render_reason import reason_for
-from tests.support.planning_fakes import NOW, fair, rain, state
-from tests.support.reasons_support import DAY, D, render
+from tests.support.clock import DAY
+from tests.support.planning_fakes import NOW, D, fair, rain, state
+from tests.support.reasons_support import render
 
 MAX = {"ja": 40, "en": 60}  # 主句の長さ（カードの 1 行）
 

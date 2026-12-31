@@ -6,7 +6,6 @@ from datetime import date
 import pytest
 from langchain_core.messages import HumanMessage
 
-from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
 from app.schemas.plan import PlanAction
 from app.usecases.chat_turn import stream_chat_turn
@@ -14,9 +13,7 @@ from app.usecases.planning.core.origin import winter_closed_origin
 from app.usecases.planning.core.plan_context import PlanContext
 from app.usecases.planning.core.turn_args import PlanTurn
 from app.usecases.planning.run.engine import plan
-from tests.support.planning_fakes import NOW, fair, state
-
-D = get_planning_data()
+from tests.support.planning_fakes import NOW, D, fair, state
 
 
 def pending(day=date(2026, 11, 8), lang="ja"):

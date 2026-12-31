@@ -2,16 +2,12 @@
 
 from __future__ import annotations
 
-from datetime import date
-
 from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanPayload
 from app.usecases.planning.core.turn_args import PlanTurn
 from app.usecases.planning.run.engine import plan
+from tests.support.clock import DAY
 from tests.support.planning_fakes import NOW, fair, state
-
-DAY = date(2026, 10, 18)
-
 
 MSG = "10月18日に車なしで、神社やお寺が好き"
 

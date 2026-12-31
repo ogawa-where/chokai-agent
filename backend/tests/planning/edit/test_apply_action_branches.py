@@ -8,13 +8,11 @@ from datetime import date
 
 import pytest
 
-from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanAction
 from app.usecases.planning.apply.preferences import ActionError, apply_action
-from tests.support.planning_fakes import state
+from tests.support.planning_fakes import D, state
 
 DAY = date(2026, 10, 24)
-D = get_planning_data()
 FIRST = next(iter(D.activities))
 SLOTS = {"morning": FIRST}
 

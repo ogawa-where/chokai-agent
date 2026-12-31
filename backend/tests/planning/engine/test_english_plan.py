@@ -13,9 +13,11 @@ from pathlib import Path
 
 import pytest
 
+from tests.support.clock import OCT18
+from tests.support.planning_fakes import D
+
 sys.path.insert(0, str(Path(__file__).parent))
 
-from app.catalog.activity_store import get_planning_data
 from app.usecases.answers import caveats
 from app.usecases.answers.caveats import render_caveats, required_caveats
 from app.usecases.planning.core.plan_context import Hit, PlanContext
@@ -24,8 +26,6 @@ from app.usecases.planning.run.engine import build_plan, plan
 from app.usecases.planning.write import render, render_assumptions, render_notices
 from tests.support.planning_fakes import NOW, fair, rain, state
 
-D = get_planning_data()
-OCT18 = Date(2026, 10, 18)
 JA = re.compile(r"[ぁ-ゖァ-ヺ一-龯]")
 DAY5_STATE = dict(start_time=13 * 60)  # 13時出発 → ACT-0205 が GATE-DAY-5 で入らない
 

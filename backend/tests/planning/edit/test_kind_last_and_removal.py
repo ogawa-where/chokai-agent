@@ -8,7 +8,8 @@ from app.usecases.planning.read.edit_request import absent_kind_removal, boundar
 from app.usecases.planning.run.plan_edit import run_plan_edit
 from app.usecases.planning.run.run_plan_day import run_plan_day
 from tests.support.edit_ops_support import turn
-from tests.support.planning_edit_engine_support import NOW, D, run, setup
+from tests.support.planning_edit_engine_support import NOW, run, setup
+from tests.support.planning_fakes import D
 
 
 def with_second_bath(lang):
@@ -224,8 +225,8 @@ def _registered_state(tags, lang_day=None):
 @pytest.mark.parametrize("lang", ["ja", "en"])
 def test_registered_interests_are_quoted(lang):
     from app.usecases.planning.write.experience import decide
+    from tests.support.clock import NOW as N
     from tests.support.intake_remainder_support import DAY
-    from tests.support.intake_remainder_support import NOW as N
     from tests.support.planning_fakes import fair
 
     st = _registered_state(["food", "onsen"])
@@ -238,8 +239,8 @@ def test_registered_interests_are_quoted(lang):
 @pytest.mark.parametrize("lang", ["ja", "en"])
 def test_registered_mountain_out_of_season_is_said(lang):
     from app.usecases.planning.write.experience import decide
+    from tests.support.clock import NOW as N
     from tests.support.intake_remainder_support import DAY
-    from tests.support.intake_remainder_support import NOW as N
     from tests.support.planning_fakes import fair
 
     st = _registered_state(["mountain"])
@@ -252,8 +253,8 @@ def test_registered_mountain_out_of_season_is_said(lang):
 def test_unregistered_unspoken_interest_is_not_quoted(lang):
     """登録は滝・湧水・海だけ。言っていない山（推測・既定値）は引用しない。"""
     from app.usecases.planning.write.experience import decide
+    from tests.support.clock import NOW as N
     from tests.support.intake_remainder_support import DAY
-    from tests.support.intake_remainder_support import NOW as N
     from tests.support.planning_fakes import fair
 
     st = _registered_state(["water"])

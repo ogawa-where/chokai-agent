@@ -2,10 +2,9 @@
 
 import pytest
 
-from app.catalog.activity_store import get_planning_data
 from app.usecases.planning.read.edit_parse import EditContext, mentioned_tags, parse_edit
+from tests.support.planning_fakes import D
 
-D = get_planning_data()
 BY = {a.title: a.id for a in D.activities.values()}
 MOTO, APON, MARU = (
     BY[x] for x in ("元滝伏流水 散策", "鳥海温泉保養センター あぽん西浜 日帰り入浴", "丸池様・牛渡川 周辺散策")

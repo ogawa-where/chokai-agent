@@ -7,8 +7,8 @@ import pytest
 from app.usecases.planning.core.dates import JST
 from app.usecases.planning.run.run_plan_day import answer_pending_intake
 from app.usecases.planning.write.answer_text import plan_answer_text
-from tests.support.intake_remainder_support import DATA, Talk
-from tests.support.planning_fakes import fair
+from tests.support.intake_remainder_support import Talk
+from tests.support.planning_fakes import DATA, fair
 
 NOW = datetime(2026, 10, 31, 8, tzinfo=JST)
 

@@ -6,7 +6,6 @@ from pathlib import Path
 
 import pytest
 
-from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
 from app.schemas.plan import PlanPayload
 from app.usecases.planning.core.dates import (
@@ -19,12 +18,11 @@ from app.usecases.planning.core.plan_view import activities
 from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
 from app.usecases.planning.run.run_plan_day import run_plan_day
 from tests.support.chat_fakes import ScriptedChatModel, collect
-from tests.support.planning_fakes import fair
+from tests.support.clock import TODAY
+from tests.support.planning_fakes import D, fair
 from tests.support.shown_plan_support import NOW, base_plan, turn_of
 from tests.support.tools_support import FakeStore
 
-D = get_planning_data()
-TODAY = date(2026, 12, 18)  # 金曜日
 FIXTURES = Path(__file__).parents[2] / "fixtures"
 
 

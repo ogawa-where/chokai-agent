@@ -4,7 +4,6 @@ import re
 import unicodedata
 from datetime import date, datetime
 
-from app.catalog.activity_store import get_planning_data
 from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.plan_view import activities
 from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
@@ -12,10 +11,9 @@ from app.usecases.planning.read.edit_request import PlanEditOp
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.plan_edit import run_plan_edit
 from app.usecases.planning.run.run_plan_day import run_plan_day
-from tests.support.planning_fakes import fair, state
+from tests.support.planning_fakes import D, fair, state
 from tests.support.shown_plan_support import base_plan
 
-D = get_planning_data()
 NOW = datetime(2026, 12, 18, 10, tzinfo=JST)
 
 _DONE = re.compile(

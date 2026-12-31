@@ -15,7 +15,7 @@ from app.usecases.planning.run.run_plan_day import run_plan_day
 from tests.support.chat_fakes import ScriptedChatModel
 from tests.support.edit_ops_support import turn as base_turn
 from tests.support.natural_edit_phrases_support import turn
-from tests.support.planning_edit_engine_support import D
+from tests.support.planning_fakes import D
 
 
 @pytest.mark.parametrize(

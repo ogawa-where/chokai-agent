@@ -13,9 +13,8 @@ from app.usecases.planning.core.turn_args import PlanTurn
 from app.usecases.planning.read.party_roster import restated_party
 from app.usecases.planning.run.engine import plan
 from tests.support.chat_fakes import ScriptedChatModel, collect, only
+from tests.support.clock import DAY
 from tests.support.planning_fakes import NOW, fair, rain, state, unknown
-
-DAY = date(2026, 10, 18)
 
 
 def _shown(st, weather=None) -> PlanPayload:

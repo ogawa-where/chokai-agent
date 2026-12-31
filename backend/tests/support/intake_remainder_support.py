@@ -1,22 +1,15 @@
 """test_intake_remainder.py と、それを読む試験が共有する部品。"""
 
-from datetime import date, datetime
+from datetime import date
 
-from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
 from app.usecases.chat_turn.plan_narration import chat_plan_text
-from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
 from app.usecases.planning.run.run_plan_day import answer_pending_intake, run_plan_day
-from tests.support.planning_fakes import fair
-
-DATA = get_planning_data()
-
+from tests.support.clock import NOW
+from tests.support.planning_fakes import DATA, fair
 
 SETTINGS = Settings(question_writer=False)
-
-
-NOW = datetime(2026, 10, 30, 8, tzinfo=JST)
 
 
 DAY = date(2026, 10, 31)

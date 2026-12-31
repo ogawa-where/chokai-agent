@@ -116,7 +116,7 @@ def test_other_meanings_of_going_back_do_not_restore_the_removed_experience(lang
 def test_restore_ignores_dismissals_the_user_did_not_make():
     from app.schemas.plan import Dismissed
     from app.usecases.planning.read.edit_restore import restore_request
-    from tests.support.plan_edit_support import D
+    from tests.support.planning_fakes import D
 
     shown, _ = shown_plan("ja")
     shown.plan_state.dismissed = [Dismissed(id="ACT-1001", automatic=True)]

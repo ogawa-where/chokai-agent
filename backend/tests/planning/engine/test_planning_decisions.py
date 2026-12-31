@@ -6,9 +6,8 @@ import pytest
 
 from app.schemas.plan import Interest, PlanState
 from app.usecases.planning.run.engine import plan
+from tests.support.clock import DAY
 from tests.support.planning_fakes import NOW, fair, rain, state
-
-DAY = date(2026, 10, 18)
 
 
 def rows(payload):

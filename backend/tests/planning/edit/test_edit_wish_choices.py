@@ -3,7 +3,8 @@
 import pytest
 
 from app.usecases.planning.core.turn_args import EditSpec
-from tests.support.plan_edit_support import D, acts, run
+from tests.support.plan_edit_support import acts, run
+from tests.support.planning_fakes import D
 
 
 def test_shrine_word_adds_the_shrine_not_another_history_place():

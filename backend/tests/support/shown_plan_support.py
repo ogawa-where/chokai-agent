@@ -4,14 +4,12 @@ import json
 from datetime import date, datetime
 from pathlib import Path
 
-from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanPayload
 from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
 from app.usecases.planning.run.run_plan_day import run_plan_day
-from tests.support.planning_fakes import fair
+from tests.support.planning_fakes import D, fair
 
-D = get_planning_data()
 NOW = datetime(2026, 12, 18, 10, tzinfo=JST)
 DAY = date(2026, 12, 26)
 RAW = json.loads((Path(__file__).parents[1] / "fixtures" / "shown_plan_base.json").read_text())

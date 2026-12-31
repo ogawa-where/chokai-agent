@@ -7,11 +7,9 @@ import string
 
 import pytest
 
-from app.catalog.activity_store import get_planning_data
 from app.usecases import i18n
 from app.usecases.i18n import LANGS, T, t
-
-D = get_planning_data()
+from tests.support.planning_fakes import D
 
 
 def _fields(s: str) -> set[str]:

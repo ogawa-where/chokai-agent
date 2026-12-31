@@ -14,9 +14,9 @@ from app.usecases.planning.read.request_kind import is_question
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.run_plan_day import run_plan_day
 from app.usecases.records import conversations, turn_prep
-from tests.support.destination_support import DAY, NOW, D, ready
+from tests.support.destination_support import DAY, NOW, ready
 from tests.support.planning_edit_engine_support import run, setup
-from tests.support.planning_fakes import fair
+from tests.support.planning_fakes import D, fair
 
 
 @pytest.mark.parametrize("text", ["到着を羽後本荘駅にしてください．", "到着を由利本荘駅にしたいです．"])

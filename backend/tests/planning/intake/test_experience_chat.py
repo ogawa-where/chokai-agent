@@ -74,7 +74,8 @@ async def test_chat_emits_experience_question_and_then_warm_reply(store):
 async def test_more_experiences_never_calls_llm(store):
     from app.schemas.plan import PlanPayload
     from app.usecases.planning.apply.preferences import push_history
-    from tests.support.experience_step_support import D, decision, liked
+    from tests.support.experience_step_support import decision, liked
+    from tests.support.planning_fakes import D
 
     st = liked("water")
     st.intake = True

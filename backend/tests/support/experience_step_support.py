@@ -2,15 +2,11 @@
 
 from datetime import date, datetime
 
-from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import Interest, PlanState
 from app.usecases.planning.apply.preferences import push_history
 from app.usecases.planning.core.dates import JST
 from app.usecases.planning.write.experience import decide
-from tests.support.planning_fakes import state
-
-D = get_planning_data()
-
+from tests.support.planning_fakes import D, state
 
 NOW = datetime(2026, 10, 24, 20, tzinfo=JST)
 

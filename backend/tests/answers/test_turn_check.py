@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import json
 import sys
-from datetime import date
 from pathlib import Path
 
 import pytest
@@ -36,10 +35,9 @@ from app.usecases.planning.run.engine import plan
 from app.usecases.planning.write.answer_text import plan_answer_text
 from app.usecases.tools import ToolContext, focus_terms, promote_covering_hit, use_tool_context
 from tests.support.chat_fakes import ScriptedChatModel, collect, kinds, only
+from tests.support.clock import DAY
 from tests.support.planning_fakes import NOW, fair, state
 from tests.support.tools_support import FakeStore, hit, run_search
-
-DAY = date(2026, 10, 18)
 
 # このターンのツール結果（山小屋の定員・電話番号の行と、獅子ヶ鼻湿原のトイレの行）
 TOOL_TEXT = json.dumps(

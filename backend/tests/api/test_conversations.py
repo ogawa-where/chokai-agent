@@ -18,8 +18,8 @@ from app.schemas.plan import PlanPayload, PlanState
 from app.usecases.accounts import accounts
 from app.usecases.records import conversations, plan_action, turn_prep, user_preferences
 from app.usecases.records.state_merge import split_state
+from tests.support.clock import DAY
 from tests.support.conversations_support import (
-    DAY,
     DONE,
     T0,
     _failing_client,

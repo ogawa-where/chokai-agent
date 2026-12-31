@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime
 
 import pytest
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -24,16 +23,14 @@ from app.usecases.answers.facility_questions import PlacelessHint, asks_back
 from app.usecases.chat_turn.answer_repair import repair_turn_answer
 from app.usecases.chat_turn.sse_events import EMPTY_ANSWER, EMPTY_ANSWER_EN, NO_GROUNDED_ANSWER_EN
 from app.usecases.lang import EN, JA, answer_language, language_block, text_language
-from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.turn_args import PlanTurn
 from app.usecases.prompts import SYSTEM_PROMPT
 from app.usecases.prompts.answer import BUDGET_INSTRUCTION_EN
 from app.usecases.tools import ToolContext, rare_terms
 from tests.support.chat_fakes import ScriptedChatModel, collect, kinds, only
+from tests.support.clock import OCT
 from tests.support.planning_fakes import NOW, fair
 from tests.support.tools_support import FakeStore, hit, run_search
-
-OCT = datetime(2026, 10, 12, 10, 0, tzinfo=JST)
 
 
 @pytest.fixture(scope="module")

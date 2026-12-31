@@ -10,7 +10,8 @@ from app.usecases.planning.core.assemble import assemble
 from app.usecases.planning.core.dates import parse_hm
 from app.usecases.planning.core.gates import evening_ok
 from app.usecases.planning.core.verify import verify_plan
-from tests.support.planning_edit_engine_support import DAY, NATURE, NOW, D, context, run, setup
+from tests.support.planning_edit_engine_support import DAY, NATURE, NOW, context, run, setup
+from tests.support.planning_fakes import D
 
 
 def test_original_and_empty_constraints():

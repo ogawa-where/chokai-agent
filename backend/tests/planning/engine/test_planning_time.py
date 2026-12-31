@@ -21,10 +21,10 @@ from app.usecases.planning.core.plan_context import PlanContext
 from app.usecases.planning.core.verify import verify_payload, verify_plan
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.write.render_assumptions import assumptions
+from tests.support.clock import DAY, T_DAY
 from tests.support.planning_fakes import NOW, fair, state
 from tests.support.planning_invariants_support import _Plan
 
-DAY = Date(2026, 10, 18)  # 日の入り 16:58（10月中旬。17:00 より早いので終了の上限は日の入り）
 SUNSET = sun_times(DAY).sunset
 SUNSET_HM = "16:58"
 DAY_1703 = Date(2026, 10, 15)  # 日の入り 17:03 → 上限は 17:00（17:00 と日の入りの早い方）
@@ -435,7 +435,6 @@ def test_parse_time_text_unknown_is_none(text):
 
 # 出発時刻の聞き返し（need_time。聞いてからプランを出す）
 
-T_DAY = Date(2026, 10, 18)
 AT_0800 = datetime(2026, 10, 18, 8, 0, tzinfo=JST)
 AT_1000 = datetime(2026, 10, 18, 10, 0, tzinfo=JST)
 TOMORROW = Date(2026, 10, 19)

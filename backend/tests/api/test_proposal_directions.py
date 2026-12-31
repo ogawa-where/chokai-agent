@@ -2,17 +2,15 @@ from datetime import date
 
 import pytest
 
-from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanAction
 from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.plan_readers import recognized_plan_request
 from app.usecases.planning.run.run_plan_day import run_plan_day
 from app.usecases.planning.write.directions import question, requested
-from tests.support.planning_fakes import NOW, fair, state
+from tests.support.planning_fakes import DATA, NOW, fair, state
 
 DAY = date(2026, 10, 15)
-DATA = get_planning_data()
 
 
 def shown():

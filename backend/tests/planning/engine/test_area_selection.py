@@ -1,16 +1,11 @@
-from datetime import date
-
 import pytest
 
-from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanAction, PlanState
 from app.usecases.planning.apply.preferences import ActionError, apply_action
 from app.usecases.planning.read.area_mentions import area_mentions
 from app.usecases.planning.run.engine import plan
-from tests.support.planning_fakes import NOW, fair, state
-
-D = get_planning_data()
-DAY = date(2026, 10, 18)
+from tests.support.clock import DAY
+from tests.support.planning_fakes import NOW, D, fair, state
 
 
 def apply(st, values):

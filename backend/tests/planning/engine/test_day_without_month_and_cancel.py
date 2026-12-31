@@ -1,6 +1,6 @@
 """プランの粗の修正の回帰：月を言わない日付・取り消し・昼食・出発地の変更など"""
 
-from datetime import date, datetime
+from datetime import date
 
 import pytest
 
@@ -10,12 +10,10 @@ from app.usecases.planning.core.dates import find_date_phrases, parse_date_text
 from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.run_plan_day import run_plan_day
+from tests.support.clock import TODAY
 from tests.support.day_without_month_and_cancel_support import _summer_state
 from tests.support.planning_fakes import fair, state, unknown
-from tests.support.shown_plan_support import JST, NOW, base_plan, chat_plan, turn_of
-
-TODAY = date(2026, 12, 18)
-
+from tests.support.shown_plan_support import NOW, base_plan, chat_plan, turn_of
 
 # 月を言わない日付（「21日にして」）
 

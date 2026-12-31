@@ -1,15 +1,12 @@
 """予報が無いまま利用者が雨の日を指定したとき、「雨の予報」と言わない。"""
 
-from datetime import date
-
 import pytest
 
 from app.usecases.planning.core.plan_view import rain_basis
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.write.answer_text import plan_answer_text
+from tests.support.clock import DAY
 from tests.support.planning_fakes import NOW, fair, rain, state, unknown
-
-DAY = date(2026, 10, 18)
 
 
 def _plan(weather, lang="ja"):

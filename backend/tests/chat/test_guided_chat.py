@@ -4,7 +4,6 @@ from datetime import timedelta
 
 import pytest
 
-from app.catalog.activity_store import get_planning_data
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import Interest, PlanAction
 from app.usecases.i18n import t
@@ -15,10 +14,9 @@ from app.usecases.planning.run.engine import plan
 from app.usecases.planning.write.answer_text import plan_answer_text
 from app.usecases.records.conversations import ConversationNotFound, cancel_turn
 from app.usecases.records.state_merge import merge_state, split_state
-from tests.support.planning_fakes import NOW, fair, rain, state
+from tests.support.planning_fakes import DATA, NOW, fair, rain, state
 
 DAY = NOW.date() + timedelta(days=2)
-DATA = get_planning_data()
 
 
 @pytest.mark.parametrize("lang", ["ja", "en"])

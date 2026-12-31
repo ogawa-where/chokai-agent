@@ -7,8 +7,8 @@ from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
 from app.usecases.planning.run.plan_edit import run_edit
 from app.usecases.planning.run.run_plan_day import run_plan_day
 from app.usecases.planning.write.answer_text import plan_answer_text, shown_activity_hint
-from tests.support.planning_edit_engine_support import DAY, NATURE, NOW, D, run, setup
-from tests.support.planning_fakes import fair
+from tests.support.planning_edit_engine_support import DAY, NATURE, NOW, run, setup
+from tests.support.planning_fakes import D, fair
 
 
 @pytest.mark.asyncio

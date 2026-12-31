@@ -2,16 +2,12 @@
 
 from datetime import date, datetime
 
-from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import Origin
 from app.usecases.planning.apply.preferences import observe
 from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.plan_context import PlanContext
 from app.usecases.planning.run.engine import plan
-from tests.support.planning_fakes import fair, state
-
-D = get_planning_data()
-
+from tests.support.planning_fakes import D, fair, state
 
 DAY = date(2026, 10, 29)
 

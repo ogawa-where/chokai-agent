@@ -294,7 +294,8 @@ def test_preference_factors_use_existing_penalties():
     from app.schemas.plan import PlanState
     from app.usecases.planning.core.plan_context import PlanContext
     from app.usecases.planning.core.scoring import penalty
-    from tests.support.planning_edit_engine_support import DAY, NOW, D
+    from tests.support.planning_edit_engine_support import DAY, NOW
+    from tests.support.planning_fakes import D
 
     st = PlanState()
     st.conditions.visit_date.value = DAY
@@ -315,7 +316,7 @@ def test_preference_factors_use_existing_penalties():
 @pytest.mark.asyncio
 async def test_local_food_selects_local_lunch():
     from tests.support.edit_ops_support import turn
-    from tests.support.planning_edit_engine_support import D
+    from tests.support.planning_fakes import D
 
     t = turn(text="郷土料理を食べたい", lang="ja")
     p = await run_plan_day(PlanDayArgs(), t)
@@ -425,7 +426,7 @@ async def test_live_quiet_add_walking(name):
             assert ("materials report crowding" if lang == "en" else "混雑の資料") not in shown.change_note
         if index == 7:
             assert "ACT-0901" not in activities(shown)
-            from tests.support.planning_edit_engine_support import D
+            from tests.support.planning_fakes import D
 
             for aid in activities(before):
                 a = D.activities[aid]
@@ -499,7 +500,7 @@ async def test_recorded_added_stop_conflict_is_explained(name):
 
 def test_walking_criterion_is_on_foot_only():
     from app.usecases.planning.run.preference_feedback import duration_text, kids_conflict, walk_reason
-    from tests.support.planning_edit_engine_support import D
+    from tests.support.planning_fakes import D
 
     assert walk_reason(D.activities["ACT-0311"]) is None  # 牡蠣の体験: farm_food・120分
     assert walk_reason(D.activities["ACT-0604"]) is None  # レンタサイクル: cycling_drive
@@ -519,7 +520,7 @@ async def test_chosen_oyster_experience_is_not_a_walking_conflict(lang):
     now = datetime(2026, 11, 10, 10, tzinfo=JST)
     turn = PlanTurn(plan_payload=shown, user_text="x", lang=lang, now=now, weather=fair(shown.date, now=now))
     from app.usecases.planning.run.preference_feedback import rebuild_preferences
-    from tests.support.planning_edit_engine_support import D
+    from tests.support.planning_fakes import D
 
     result = rebuild_preferences(turn, ["less_walking"], D)
     assert "ACT-0311" in activities(result)

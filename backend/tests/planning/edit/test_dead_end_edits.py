@@ -14,7 +14,8 @@ from app.usecases.planning.run.edit_state import on_route
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.plan_edit import run_edit, run_plan_edit
 from tests.support.dead_end_edits_support import LATER, MORE, edit, live
-from tests.support.planning_edit_engine_support import NOW, D
+from tests.support.planning_edit_engine_support import NOW
+from tests.support.planning_fakes import D
 
 FEWER = "行く場所をちょっと減らしてください"
 

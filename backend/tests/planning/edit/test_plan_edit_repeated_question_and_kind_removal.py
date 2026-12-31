@@ -2,7 +2,8 @@
 
 import pytest
 
-from tests.support.plan_edit_support import D, acts, run, turn_for
+from tests.support.plan_edit_support import acts, run, turn_for
+from tests.support.planning_fakes import D
 
 
 @pytest.mark.parametrize("text,lang", [("馬を入れて", "ja"), ("温泉を外して馬を入れて", "ja")])

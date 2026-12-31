@@ -26,8 +26,8 @@ from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.plan_edit import run_edit, run_plan_edit
 from app.usecases.planning.run.run_plan_day import run_plan_day
 from app.usecases.planning.write.answer_text import strip_change_log
-from tests.support.planning_edit_engine_support import NOW, D
-from tests.support.planning_fakes import rain, state, unknown
+from tests.support.planning_edit_engine_support import NOW
+from tests.support.planning_fakes import D, rain, state, unknown
 
 CASE_DAY = date(2027, 10, 28)  # 台本の日付（予報の無い日。晴れの前提で組む）
 GENERIC = "今の時間と条件では、この直しを入れられません"

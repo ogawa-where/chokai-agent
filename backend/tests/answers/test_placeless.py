@@ -5,8 +5,6 @@
 
 from __future__ import annotations
 
-from datetime import date
-
 import pytest
 
 from app.catalog.activity_store import get_planning_data
@@ -23,10 +21,9 @@ from app.usecases.answers.facility_questions import (
 from app.usecases.planning.core.turn_args import PlanTurn
 from app.usecases.planning.run.engine import plan
 from tests.support.chat_fakes import ScriptedChatModel, collect, only
+from tests.support.clock import DAY
 from tests.support.planning_fakes import NOW, fair, state
 from tests.support.tools_support import FakeStore, hit
-
-DAY = date(2026, 10, 18)
 
 
 @pytest.fixture(scope="module")

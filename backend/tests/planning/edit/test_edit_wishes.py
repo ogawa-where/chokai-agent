@@ -4,15 +4,13 @@ from datetime import date, datetime
 
 import pytest
 
-from app.catalog.activity_store import get_planning_data
 from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.turn_args import PlanTurn
 from app.usecases.planning.read.edit_request import ops_from_text
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.plan_edit import run_plan_edit
-from tests.support.planning_fakes import fair, state
+from tests.support.planning_fakes import D, fair, state
 
-D = get_planning_data()
 NOW = datetime(2026, 10, 26, 10, tzinfo=JST)
 
 

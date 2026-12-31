@@ -20,8 +20,9 @@ from app.usecases.planning.apply.preferences import ActionError, apply_action
 from app.usecases.planning.apply.restore import attach_dismissed
 from app.usecases.planning.run.engine import plan
 from app.usecases.records import conversations, saved_plans, snapshot_store
+from tests.support.clock import DAY
 from tests.support.planning_fakes import NOW, fair, rain, state
-from tests.support.saved_plans_support import DAY, EASIER, UNDO, WATER, chat_plan, client, repos, weather
+from tests.support.saved_plans_support import EASIER, UNDO, WATER, chat_plan, client, repos, weather
 
 
 def run(coro):

@@ -5,9 +5,9 @@ import pytest
 from app.usecases.chat_turn import stream_chat_turn
 from app.usecases.planning.core.turn_args import PlanTurn
 from app.usecases.planning.run.engine import rebuild_for_direction
-from tests.support.plan_edit_support import DAY, NOW, fair, get_planning_data, plan, state
+from tests.support.plan_edit_support import DAY, NOW, fair, plan, state
+from tests.support.planning_fakes import D
 
-D = get_planning_data()
 CHOSEN = {
     "ACT-0214": "morning",
     "ACT-1001": "afternoon",

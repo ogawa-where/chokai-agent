@@ -14,8 +14,8 @@ from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.plan_edit import run_plan_edit
 from app.usecases.planning.run.shown_plan_replies import acceptance_edit_spec
 from tests.support.edit_ops_support import turn
-from tests.support.planning_edit_engine_support import NOW, D, run, setup
-from tests.support.planning_fakes import fair
+from tests.support.planning_edit_engine_support import NOW, run, setup
+from tests.support.planning_fakes import D, fair
 
 
 @pytest.mark.parametrize("text", ["6時に鉾立から", "from Hokodate", "酒田から飛島へ"])

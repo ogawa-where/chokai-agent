@@ -110,7 +110,8 @@ async def recall_without_previous():
 
 
 async def reuse_without_previous():
-    from tests.support.previous_plan_reuse_support import DAY, NOW
+    from tests.support.clock import DAY
+    from tests.support.previous_plan_reuse_support import NOW
 
     t = PlanTurn(now=NOW, weather=fair(DAY))
     return await _run("前回と同じで", t, Settings(osrm_enabled=False, intake_questions=True))
@@ -165,7 +166,8 @@ async def pure_acceptance():
 
 
 async def clarification():
-    from tests.support.free_text_intake_support import DAY, NOW
+    from tests.support.clock import NOW
+    from tests.support.free_text_intake_support import DAY
 
     t = PlanTurn(plan_payload=_card("values"), user_text="はい", now=NOW, weather=fair(DAY), lang="ja")
     return [e async for e in stream_chat_turn([], plan_turn=t, llm=object(), settings=Settings(question_writer=False))]

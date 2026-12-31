@@ -26,10 +26,9 @@ from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.pending_answers import answer_pending_values
 from app.usecases.planning.run.run_plan_day import answer_pending_intake, run_plan_day
 from app.usecases.planning.write.answer_text import plan_answer_text
-from tests.support.free_text_intake_support import DAY, NOW
-from tests.support.planning_fakes import fair
-
-DATA = get_planning_data()
+from tests.support.clock import NOW
+from tests.support.free_text_intake_support import DAY
+from tests.support.planning_fakes import DATA, fair
 
 
 def card(key):

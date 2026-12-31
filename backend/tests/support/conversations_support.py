@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from contextlib import asynccontextmanager
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
@@ -19,10 +19,8 @@ from app.usecases.accounts import accounts
 from app.usecases.planning.apply.restore import attach_dismissed
 from app.usecases.planning.run.engine import plan
 from app.usecases.records import conversations, plan_action
+from tests.support.clock import DAY
 from tests.support.planning_fakes import NOW, fair, state
-
-DAY = date(2026, 10, 18)
-
 
 T0 = datetime(2026, 10, 17, 1, 0, tzinfo=UTC)
 

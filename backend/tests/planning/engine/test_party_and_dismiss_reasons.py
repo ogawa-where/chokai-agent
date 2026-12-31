@@ -5,7 +5,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import PlanAction, PlanState
 from app.usecases.i18n import t
 from app.usecases.planning.apply.apply_args import apply_args
@@ -17,8 +16,8 @@ from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.run_plan_day import run_plan_day
 from app.usecases.planning.write.answer_text import plan_answer_text
 from app.usecases.planning.write.render_notices import unavailable_reason
+from tests.support.planning_fakes import DATA
 
-DATA = get_planning_data()
 NOW = datetime(2026, 10, 31, 8, tzinfo=JST)
 DAY = date(2026, 11, 1)
 

@@ -5,7 +5,6 @@ from datetime import date, datetime
 
 import pytest
 
-from app.catalog.activity_store import get_planning_data
 from app.core.settings import Settings
 from app.schemas.plan import Origin, PlanAction, PlanPayload, PlanState
 from app.usecases.planning.core.dates import JST
@@ -14,9 +13,8 @@ from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.run_plan_day import answer_pending_intake
 from app.usecases.planning.write.condition_text import condition_reply_text, natural_condition_note
 from app.usecases.planning.write.why_plan import why_plan_answer
+from tests.support.planning_fakes import D
 from tests.support.why_plan_support import shown
-
-D = get_planning_data()
 
 
 @pytest.mark.parametrize("lang", ["ja", "en"])

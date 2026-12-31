@@ -8,7 +8,6 @@ from datetime import timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-from app.catalog.activity_store import get_planning_data
 from app.main import create_app
 from app.schemas.plan import PlanAction, PlanState
 from app.usecases.planning.core.assemble import Assembled, Item
@@ -16,10 +15,9 @@ from app.usecases.planning.core.plan_context import Hit, PlanContext
 from app.usecases.planning.core.verify import verify_plan
 from app.usecases.planning.run import engine as engine_mod
 from app.usecases.planning.run.engine import plan
-from tests.support.planning_fakes import NOW, fair, rain, state, unknown
+from tests.support.clock import OCT18
+from tests.support.planning_fakes import NOW, D, fair, rain, state, unknown
 
-D = get_planning_data()
-OCT18 = Date(2026, 10, 18)
 SEASONS = [
     Date(2026, 10, 18),
     Date(2026, 11, 21),

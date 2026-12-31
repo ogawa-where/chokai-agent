@@ -14,16 +14,14 @@ import dataclasses
 from datetime import date as Date
 from datetime import timedelta
 
-from app.catalog.activity_store import get_planning_data
 from app.schemas.plan import Interest, PlanAction
 from app.usecases.planning.core.assemble import assemble
 from app.usecases.planning.core.gates import evaluate
 from app.usecases.planning.core.plan_context import PlanContext
 from app.usecases.planning.core.verify import verify_plan
 from app.usecases.planning.run.engine import plan
-from tests.support.planning_fakes import NOW, fair, rain, state
+from tests.support.planning_fakes import NOW, D, fair, rain, state
 
-D = get_planning_data()
 TOBISHIMA_SITES = {s.id for s in D.sites.values() if s.area == "tobishima"}
 TOBISHIMA_ACTS = [a.id for a in D.activities.values() if set(a.site_ids) & TOBISHIMA_SITES]
 

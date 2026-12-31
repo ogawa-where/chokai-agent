@@ -7,7 +7,8 @@ from app.usecases.planning.read.edit_request import ops_from_text
 from app.usecases.planning.run.plan_edit import run_plan_edit
 from app.usecases.planning.run.shown_plan_replies import information_reply, proposal_reply
 from tests.support.edit_ops_support import turn
-from tests.support.planning_edit_engine_support import D, context, setup
+from tests.support.planning_edit_engine_support import context, setup
+from tests.support.planning_fakes import D
 
 
 @pytest.mark.parametrize(

@@ -13,9 +13,7 @@ from app.catalog.activity_store import get_planning_data
 from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.gates import evaluate, season_check
 from app.usecases.planning.core.plan_context import PlanContext
-from tests.support.planning_fakes import NOW, fair, rain, state, unknown, volcano, warning_all
-
-D = get_planning_data()
+from tests.support.planning_fakes import NOW, D, fair, rain, state, unknown, volcano, warning_all
 
 
 def ev(aid: str, day: Date, w=None, now: datetime = NOW, rain_mode: bool = False, data=D, act=None, **cond):

@@ -14,9 +14,8 @@ from app.usecases.planning.run import engine
 from app.usecases.planning.write import render, render_reason, situational, voi
 from app.usecases.planning.write.answer_text import plan_answer_text
 from tests.support.peak_reporting_support import DAY, ready
-from tests.support.planning_fakes import fair, rain, state
+from tests.support.planning_fakes import D, fair, rain, state
 
-D = get_planning_data()
 NOW = datetime(2026, 10, 29, 8, tzinfo=JST)
 
 

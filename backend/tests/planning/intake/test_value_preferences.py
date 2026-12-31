@@ -17,9 +17,8 @@ from app.usecases.planning.apply.preferences import (
 from app.usecases.planning.core import gates, scoring
 from app.usecases.planning.core.plan_context import PlanContext
 from app.usecases.records.state_merge import merge_state, split_state
+from tests.support.clock import DAY
 from tests.support.planning_fakes import NOW, state
-
-DAY = date(2026, 10, 18)
 
 
 @pytest.fixture

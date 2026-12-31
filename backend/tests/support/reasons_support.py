@@ -1,18 +1,12 @@
 """test_reasons.py と、それを読む試験が共有する部品。"""
 
 from dataclasses import replace
-from datetime import date
 
-from app.catalog.activity_store import get_planning_data
 from app.usecases.planning.core.assemble import Item
 from app.usecases.planning.core.plan_context import PlanContext
 from app.usecases.planning.write.render_reason import reason_for
-from tests.support.planning_fakes import NOW, fair, state
-
-D = get_planning_data()
-
-
-DAY = date(2026, 10, 18)
+from tests.support.clock import DAY
+from tests.support.planning_fakes import NOW, D, fair, state
 
 
 def render(lang="ja", *, cond=None, interests=None, start=2, pinned=False, mode="fair", **changes):
