@@ -217,7 +217,7 @@ backend/.venv/bin/python eval/dialogue_runner.py --cases eval/dialogue/long_case
 python3 eval/naturalness.py eval/e2e_results/dialogue-long-base --name long-base
 python3 eval/naturalness.py eval/e2e_results/dialogue-long-base eval/e2e_results/dialogue-long-after --name pooled --include-plan
 # 固定文の抽出元を置き換える（空白区切り / カンマ区切り）
-python3 eval/naturalness.py eval/e2e_results/dialogue-long-base --name custom --fixed-sources backend/app/usecases/i18n.py backend/app/usecases/caveats.py
+python3 eval/naturalness.py eval/e2e_results/dialogue-long-base --name custom --fixed-sources backend/app/usecases/i18n.py backend/app/usecases/answers/caveats.py
 python3 eval/naturalness.py --compare eval/results/naturalness-long-base.json eval/results/naturalness-long-after.json --name base-vs-after
 
 # 全会話を提示して各アシスタントターンを1〜5点で採点（既定4並列）
