@@ -32,12 +32,15 @@ PEOPLE = {
 WEATHER = {"fair": fair, "rain": rain, "warning": warning_all, "volcano2": volcano, "unknown": unknown}
 
 
-def _run(days_step: int):
+def _run(days_step: int, shard: int = 0, shards: int = 1):
     data = get_planning_data()
     empty = Counter()
     total = Counter()
     violations = []
-    for i in range(0, DAYS, days_step):
+    for k, i in enumerate(range(0, DAYS, days_step)):
+        # 日の添字を shards で割った余りが shard の日だけを担当する
+        if k % shards != shard:
+            continue
         day = START + timedelta(days=i)
         # 当日の朝に組む（警報は今日・明日の計画にだけ当たる）
         now = datetime.combine(day, time(7, 0), tzinfo=JST)
@@ -66,8 +69,12 @@ def _report(empty, total):
     return {m: f"{empty[m]}/{total[m]}" for m in sorted(total)}
 
 
-def test_safety_invariants_sampled(capsys):
-    violations, empty, total = _run(days_step=3)
+SAMPLED_SHARDS = 8
+
+
+@pytest.mark.parametrize("shard", range(SAMPLED_SHARDS), ids=lambda n: f"shard{n}of{SAMPLED_SHARDS}")
+def test_safety_invariants_sampled(capsys, shard):
+    violations, empty, total = _run(days_step=3, shard=shard, shards=SAMPLED_SHARDS)
     with capsys.disabled():
         print("\n空のプラン（月: 空/全）", _report(empty, total))
     assert not violations, violations[:10]
