@@ -5,7 +5,7 @@ import pytest
 from app.core.settings import Settings
 from app.usecases.chat_turn.context import TurnContext
 from app.usecases.chat_turn.entry import route_turn
-from tests.planning.edit.test_plan_edit_misreads_and_lunch_place import plan_of, reply_of, route
+from tests.support.plan_edit_misreads_and_lunch_place_support import plan_of, reply_of, route
 from tests.support.plan_edit_support import acts, shown_plan
 from tests.support.shown_plan_support import NOW as NOW_E8
 from tests.support.shown_plan_support import D as D_E8

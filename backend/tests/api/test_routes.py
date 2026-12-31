@@ -13,12 +13,10 @@ import pytest
 
 from app.clients import osrm_client
 from app.core.settings import Settings
-from app.schemas.plan import PlanPayload, PlanState, Point, Slot
 from app.schemas.route import LatLon, RouteLeg, RoutePayload, RouteRequest
 from app.usecases.geo import route_legs
+from tests.support.routes_support import FIX, HOKODATE, MOTOTAKI, OK, _payload, _settings, _slot, _three_stops
 
-FIX = Path(__file__).parents[1] / "fixtures" / "osrm"
-OK = json.loads((FIX / "route_ok.json").read_text(encoding="utf-8"))
 NOROUTE = json.loads((FIX / "route_noroute.json").read_text(encoding="utf-8"))
 PARTIAL = "一部の区間の経路を取得できませんでした"
 FAILED = "経路を取得できませんでした"
@@ -26,16 +24,9 @@ ORIGIN_FAR = "出発点が道路から離れすぎています。道路の近く
 STOP_FAR = "一部の体験の地点が道路から離れています"
 UNROUTABLE = "このプランの道順は出せません"
 
-# 実在の地点（chokai_knowledge/data/site_geo.json）
-MOTOTAKI = (39.167419, 139.948372)  # 元滝伏流水（駐車場）
-HOKODATE = (39.122479, 139.990725)  # 鉾立（象潟口5合目）
 MARUIKE = (39.0700, 139.8800)
 SAKE = (39.0705, 139.8803)  # MARUIKE から約60m（丸池様とサケ採捕場のような「同じ場所」）
 ORIGIN = LatLon(lat=39.2000, lon=139.9000)
-
-
-def _settings(**kw) -> Settings:
-    return Settings(**{"osrm_base_url": "http://osrm:5000", "osrm_timeout_s": 1.0, "osrm_enabled": True, **kw})
 
 
 def _coords(url: httpx.URL) -> list[tuple[float, float]]:
@@ -53,25 +44,6 @@ def _ok_with(duration: float, distance: float) -> dict:
     body["routes"][0]["duration"] = duration
     body["routes"][0]["distance"] = distance
     return body
-
-
-def _slot(slot, no, *, kind="activity", point=None, order=1, aid=None) -> Slot:
-    return Slot(
-        slot=slot,
-        no=no,
-        span=1,
-        start=f"{dict(morning=9, lunch=12, afternoon=13)[slot] + order - 1}:00",
-        end=f"{dict(morning=9, lunch=12, afternoon=13)[slot] + order}:00",
-        order_in_slot=order,
-        kind=kind,
-        activity_id=aid if aid is not None else (f"A{no}" if kind == "activity" else None),
-        title=f"体験{no}",
-        point=Point(lat=point[0], lon=point[1], label=f"地点{no}") if point else None,
-    )
-
-
-def _payload(slots: list[Slot]) -> PlanPayload:
-    return PlanPayload(status="ok", plan_state=PlanState(), slots=slots)
 
 
 # clients/osrm_client.route
@@ -167,17 +139,6 @@ def test_stops_lunch_slot_with_activity_is_kept_between_morning_and_afternoon():
 
 
 # usecases/route_legs.build_route
-
-
-def _three_stops() -> PlanPayload:
-    return _payload(
-        [
-            _slot("morning", 1, point=MOTOTAKI),
-            _slot("lunch", 2, kind="lunch_placeholder"),
-            _slot("afternoon", 2, point=HOKODATE, order=1),
-            _slot("afternoon", 3, point=(39.0991, 139.9300), order=2),
-        ]
-    )
 
 
 @pytest.mark.asyncio

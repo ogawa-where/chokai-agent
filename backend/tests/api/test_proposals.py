@@ -10,7 +10,7 @@ from app.crud.repos_memory import MemoryRepos
 from app.main import create_app
 from app.usecases.planning.write.plan_summary import summarize_payload
 from app.usecases.records import conversations, snapshot_store, turn_prep
-from tests.api.test_conversations import _payload, _user
+from tests.support.conversations_support import _payload, _user
 
 
 def test_numbering_revisions_undo_and_branch():

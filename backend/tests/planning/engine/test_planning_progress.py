@@ -8,7 +8,7 @@ import pytest
 from app.schemas.plan import PlanState
 from app.usecases.planning.core.progress import with_progress
 from app.usecases.planning.run.engine import plan
-from tests.planning.edit.test_planning_edit_engine import DAY, NOW, D, setup
+from tests.support.planning_edit_engine_support import DAY, NOW, D, setup
 from tests.support.planning_fakes import fair
 
 

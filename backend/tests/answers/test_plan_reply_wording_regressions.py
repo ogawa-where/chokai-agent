@@ -14,7 +14,7 @@ from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.run_plan_day import answer_pending_intake
 from app.usecases.planning.write.condition_text import condition_reply_text, natural_condition_note
 from app.usecases.planning.write.why_plan import why_plan_answer
-from tests.planning.engine.test_why_plan import shown
+from tests.support.why_plan_support import shown
 
 D = get_planning_data()
 

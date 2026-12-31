@@ -20,8 +20,8 @@ from app.usecases.planning.core.plan_context import PlanContext
 from app.usecases.planning.core.scoring import penalty, weighted
 from app.usecases.planning.core.verify import verify_payload, verify_plan
 from app.usecases.planning.run.engine import plan
-from tests.planning.engine.test_planning_invariants import _Plan
 from tests.support.planning_fakes import NOW, fair, rain, state
+from tests.support.planning_invariants_support import _Plan
 
 D = get_planning_data()
 OCT18 = Date(2026, 10, 18)

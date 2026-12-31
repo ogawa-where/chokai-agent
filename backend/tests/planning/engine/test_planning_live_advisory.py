@@ -61,7 +61,7 @@ def test_fair_on_both_sides_the_same_day_has_three_or_more_slots():
     assert p.status == "ok" and any(s.activity_id for s in p.slots)
     from app.usecases.planning.core.plan_context import PlanContext
     from app.usecases.planning.core.verify import verify_plan
-    from tests.planning.engine.test_planning_invariants import _Plan
+    from tests.support.planning_invariants_support import _Plan
 
     ctx = PlanContext.build(get_planning_data(), p.plan_state, NOW, fair(DAY, now=NOW))
     assert not verify_plan(_Plan(p, ctx), ctx)

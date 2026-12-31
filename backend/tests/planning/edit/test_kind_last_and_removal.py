@@ -7,8 +7,8 @@ from app.usecases.planning.core.turn_args import PlanDayArgs
 from app.usecases.planning.read.edit_request import absent_kind_removal, boundary_request, ops_from_text
 from app.usecases.planning.run.plan_edit import run_plan_edit
 from app.usecases.planning.run.run_plan_day import run_plan_day
-from tests.planning.edit.test_edit_ops import turn
-from tests.planning.edit.test_planning_edit_engine import NOW, D, run, setup
+from tests.support.edit_ops_support import turn
+from tests.support.planning_edit_engine_support import NOW, D, run, setup
 
 
 def with_second_bath(lang):
@@ -193,7 +193,7 @@ def test_area_any_texts():
 @pytest.mark.asyncio
 @pytest.mark.parametrize("lang,first,text", [("ja", "景色", "任せる"), ("en", "scenery", "up to you")])
 async def test_omakase_bubble_has_no_unspoken_place(lang, first, text):
-    from tests.planning.intake.test_intake_remainder import Talk
+    from tests.support.intake_remainder_support import Talk
 
     talk = Talk(lang)
     await talk.say("なんかいい感じのプランつくって" if lang == "ja" else "any good day trip here")
@@ -210,7 +210,7 @@ def _registered_state(tags, lang_day=None):
 
     from app.schemas.plan import PlanState
     from app.usecases.planning.apply.preferences import observe
-    from tests.planning.intake.test_intake_remainder import DAY
+    from tests.support.intake_remainder_support import DAY
 
     st = PlanState(intake=True)
     st.conditions.visit_date.value = DAY
@@ -224,8 +224,8 @@ def _registered_state(tags, lang_day=None):
 @pytest.mark.parametrize("lang", ["ja", "en"])
 def test_registered_interests_are_quoted(lang):
     from app.usecases.planning.write.experience import decide
-    from tests.planning.intake.test_intake_remainder import DAY
-    from tests.planning.intake.test_intake_remainder import NOW as N
+    from tests.support.intake_remainder_support import DAY
+    from tests.support.intake_remainder_support import NOW as N
     from tests.support.planning_fakes import fair
 
     st = _registered_state(["food", "onsen"])
@@ -238,8 +238,8 @@ def test_registered_interests_are_quoted(lang):
 @pytest.mark.parametrize("lang", ["ja", "en"])
 def test_registered_mountain_out_of_season_is_said(lang):
     from app.usecases.planning.write.experience import decide
-    from tests.planning.intake.test_intake_remainder import DAY
-    from tests.planning.intake.test_intake_remainder import NOW as N
+    from tests.support.intake_remainder_support import DAY
+    from tests.support.intake_remainder_support import NOW as N
     from tests.support.planning_fakes import fair
 
     st = _registered_state(["mountain"])
@@ -252,8 +252,8 @@ def test_registered_mountain_out_of_season_is_said(lang):
 def test_unregistered_unspoken_interest_is_not_quoted(lang):
     """登録は滝・湧水・海だけ。言っていない山（推測・既定値）は引用しない。"""
     from app.usecases.planning.write.experience import decide
-    from tests.planning.intake.test_intake_remainder import DAY
-    from tests.planning.intake.test_intake_remainder import NOW as N
+    from tests.support.intake_remainder_support import DAY
+    from tests.support.intake_remainder_support import NOW as N
     from tests.support.planning_fakes import fair
 
     st = _registered_state(["water"])

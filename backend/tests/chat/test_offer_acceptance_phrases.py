@@ -11,26 +11,15 @@ from app.usecases.planning.run.edit_texts import short_name
 from app.usecases.planning.run.plan_edit import run_plan_edit
 from app.usecases.planning.run.shown_plan_replies import (
     acceptance_edit_spec,
-    proposal_reply,
     pure_acceptance,
     strip_filler,
     sun_note,
     sunset_reply,
     sunset_request,
 )
-from tests.planning.edit.test_edit_ops import turn
-from tests.planning.edit.test_planning_edit_engine import run, setup
-
-
-def _offered(lang="ja"):
-    t0 = turn(lang=lang)
-    first = list(t0.plan_payload.slots)[0].title
-    t = turn(
-        text="代わりになにがいい？" if lang == "ja" else "What would be good instead?",
-        lang=lang,
-        previous=first + ("はいかがですか" if lang == "ja" else " is nice"),
-    )
-    return proposal_reply(t)
+from tests.support.edit_ops_support import turn
+from tests.support.offer_acceptance_phrases_support import _offered
+from tests.support.planning_edit_engine_support import run, setup
 
 
 @pytest.mark.parametrize(

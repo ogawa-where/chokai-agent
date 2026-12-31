@@ -17,9 +17,9 @@ from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.run_plan_day import run_plan_day
 from app.usecases.planning.write import experience
-from tests.planning.edit.test_planning_edit_engine import DAY as EDIT_DAY
-from tests.planning.edit.test_planning_edit_engine import NOW as EDIT_NOW
-from tests.planning.edit.test_planning_edit_engine import run, setup
+from tests.support.planning_edit_engine_support import DAY as EDIT_DAY
+from tests.support.planning_edit_engine_support import NOW as EDIT_NOW
+from tests.support.planning_edit_engine_support import run, setup
 from tests.support.planning_fakes import fair
 
 D = get_planning_data()
@@ -132,7 +132,7 @@ def test_budget_instruction_hides_internal_limits():
 
 @pytest.mark.asyncio
 async def test_same_yuza_itinerary_and_chat_persistence():
-    from tests.planning.edit.test_edit_ops import turn as edit_turn
+    from tests.support.edit_ops_support import turn as edit_turn
 
     st = setup(540)
     st.conditions.areas.value = ["yuza"]

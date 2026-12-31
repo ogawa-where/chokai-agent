@@ -12,7 +12,7 @@ from app.crud.repos_memory import MemoryRepos
 from app.main import create_app
 from app.usecases.accounts import accounts
 from app.usecases.backends import llm_profile
-from tests.api.test_admin_unit import FakeSwitcher
+from tests.support.admin_unit_support import FakeSwitcher
 
 
 @pytest.fixture

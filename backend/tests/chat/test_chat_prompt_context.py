@@ -17,8 +17,8 @@ from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
 from app.usecases.planning.run.engine import attach_dismissed, plan
 from app.usecases.planning.run.run_plan_day import run_plan_day
 from app.usecases.records import conversations, turn_prep, user_preferences
-from tests.planning.engine.test_chat_plan import MSG, PLAN_STEP
 from tests.support.chat_fakes import ANSWER, SEARCH_STEP, ScriptedChatModel, only, store
+from tests.support.chat_plan_support import MSG, PLAN_STEP
 from tests.support.planning_fakes import NOW, fair, state
 
 DAY = date(2026, 10, 18)

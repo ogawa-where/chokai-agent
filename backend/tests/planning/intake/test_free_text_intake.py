@@ -1,7 +1,7 @@
 """自由文・聞き返し・おまかせの回帰試験。"""
 
 import asyncio
-from datetime import date, datetime
+from datetime import date
 
 import pytest
 
@@ -17,7 +17,7 @@ from app.usecases.dialogue.plan_day_routing import (
 )
 from app.usecases.i18n import t as tr
 from app.usecases.planning.apply.apply_args import apply_args
-from app.usecases.planning.core.dates import JST, parse_time_text, sun_times
+from app.usecases.planning.core.dates import parse_time_text, sun_times
 from app.usecases.planning.core.origin import OUTSIDE_PLACES, resolve_place, stated_origin
 from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn, ValueArg
 from app.usecases.planning.read.matching import mention_fold
@@ -26,11 +26,10 @@ from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.pending_answers import answer_pending_values
 from app.usecases.planning.run.run_plan_day import answer_pending_intake, run_plan_day
 from app.usecases.planning.write.answer_text import plan_answer_text
+from tests.support.free_text_intake_support import DAY, NOW
 from tests.support.planning_fakes import fair
 
 DATA = get_planning_data()
-DAY = date(2026, 10, 31)
-NOW = datetime(2026, 10, 30, 8, tzinfo=JST)
 
 
 def card(key):
@@ -376,7 +375,7 @@ def test_rain_concern_can_offer_existing_rain_question_in_fair_weather():
     from app.usecases.planning.core import verify
     from app.usecases.planning.run import engine
     from app.usecases.planning.write import situational
-    from tests.answers.test_peak_reporting import ready
+    from tests.support.peak_reporting_support import ready
 
     st = ready(None)
     st.intake = True
@@ -1090,8 +1089,8 @@ def test_b4_unparsed_datetime_hint_once(lang, text):
 async def test_b4_pending_fact_stream_does_not_resume_date_intake():
     from app.schemas.knowledge import SearchResult
     from app.usecases.chat_turn import stream_chat_turn
-    from tests.chat.test_tools import FakeStore, hit
     from tests.support.chat_fakes import ScriptedChatModel
+    from tests.support.tools_support import FakeStore, hit
 
     text = "Are the Kujukushima in Kisakata islands out at sea?"
     fact = "The Kujukushima are now islands on land."
@@ -1239,9 +1238,9 @@ def test_b4_more_experience_boundaries(text):
 async def test_b4_more_phrasings_turn_cards_without_llm():
     from app.schemas.knowledge import SearchResult
     from app.usecases.planning.apply.preferences import push_history
-    from tests.chat.test_tools import FakeStore, hit
-    from tests.planning.intake.test_experience_step import decision, liked
     from tests.support.chat_fakes import ScriptedChatModel, collect, only
+    from tests.support.experience_step_support import decision, liked
+    from tests.support.tools_support import FakeStore, hit
 
     st = liked("water")
     st.intake = True

@@ -306,8 +306,8 @@ async def test_c2_asides_never_call_plan_with_displayed_itinerary(text, lang):
 
     from app.core.settings import Settings
     from app.usecases.chat_turn import stream_chat_turn
-    from tests.planning.edit.test_edit_ops import turn
     from tests.support.chat_fakes import ScriptedChatModel
+    from tests.support.edit_ops_support import turn
 
     t = turn(text=text, lang=lang)
     model = ScriptedChatModel(

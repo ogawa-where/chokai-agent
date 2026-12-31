@@ -145,7 +145,7 @@ async def test_self_answers(text):
 def test_shown_rain_question_and_pinned_failure():
     from app.usecases.answers.consultation_answers import rain_plan_answer
     from app.usecases.planning.run.edit_texts import failure_text
-    from tests.planning.edit.test_edit_ops import turn as edit_turn
+    from tests.support.edit_ops_support import turn as edit_turn
 
     turn = edit_turn(text="雨降ったらどうしよう")
     shown = turn.plan_payload

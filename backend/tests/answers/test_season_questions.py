@@ -11,7 +11,7 @@ from app.usecases.answers.answer_cards import season_hint
 from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.turn_args import PlanTurn
 from app.usecases.tools import ToolContext, search_knowledge, use_tool_context
-from tests.chat.test_tools import FakeStore, hit
+from tests.support.tools_support import FakeStore, hit
 
 DEC17 = date(2026, 12, 17)
 NOW = datetime(2026, 12, 17, 12, tzinfo=JST)

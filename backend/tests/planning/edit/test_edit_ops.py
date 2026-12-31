@@ -11,19 +11,9 @@ from app.usecases.planning.read.edit_request import PlanEditOp, ops_from_text
 from app.usecases.planning.run.plan_edit import plan_context_block, run_plan_edit
 from app.usecases.planning.run.run_plan_day import run_plan_day
 from app.usecases.planning.write.answer_text import plan_answer_text, strip_change_log
-from tests.planning.edit.test_planning_edit_engine import DAY, NOW, D, run, setup
+from tests.support.edit_ops_support import turn
+from tests.support.planning_edit_engine_support import DAY, NOW, D, run, setup
 from tests.support.planning_fakes import fair
-
-
-def turn(shown=None, text="", lang="ja", previous=""):
-    return PlanTurn(
-        plan_payload=shown or run(setup(540)),
-        user_text=text,
-        lang=lang,
-        now=NOW,
-        weather=fair(DAY, now=NOW),
-        prev_assistant=previous,
-    )
 
 
 @pytest.mark.parametrize(

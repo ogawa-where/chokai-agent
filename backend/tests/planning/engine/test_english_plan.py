@@ -256,8 +256,8 @@ def test_japanese_plan_is_byte_identical(key):
 
 
 def test_japanese_caveats_are_unchanged():
-    import tests.answers.test_caveats as J
-    import tests.answers.test_caveats_en as E
+    import tests.support.caveats_en_support as E
+    import tests.support.caveats_support as J
 
     qs = [J.E02, J.E04, J.E06, J.S044, J.E03, J.E05, J.S046, E.S044, E.E02, E.E04, E.E06]
     out = "\n---\n".join(render_caveats(required_caveats(q, "", E.OCT, D)) for q in qs)
@@ -373,7 +373,7 @@ def test_en_leads_table_is_gone():
 
 
 def test_english_caveat_uses_text_en_and_label_en():
-    import tests.answers.test_caveats_en as E
+    import tests.support.caveats_en_support as E
 
     cs = required_caveats(E.E06, "", E.OCT, D)
     out = render_caveats(cs, lang="en").splitlines()
@@ -387,7 +387,7 @@ def test_english_caveat_uses_text_en_and_label_en():
 
 
 def test_english_caveat_without_text_en_is_japanese(monkeypatch):
-    import tests.answers.test_caveats_en as E
+    import tests.support.caveats_en_support as E
 
     r = D.rules["GATE-DAY-5"]
     monkeypatch.setitem(D.rules, "GATE-DAY-5", dataclasses.replace(r, text_en=None))

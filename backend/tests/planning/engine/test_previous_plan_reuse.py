@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date
 
 import pytest
 from langchain_core.messages import HumanMessage
@@ -8,15 +8,13 @@ from app.core.settings import Settings
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import PlanState
 from app.usecases.chat_turn import stream_chat_turn
-from app.usecases.planning.core.dates import JST
 from app.usecases.planning.core.turn_args import PlanTurn
 from app.usecases.planning.run.engine import plan
 from app.usecases.planning.write.previous_plan import reuse_requested, reuse_state
 from app.usecases.records.turn_prep import previous_plan
 from tests.support.planning_fakes import fair
+from tests.support.previous_plan_reuse_support import DAY, NOW
 
-NOW = datetime(2026, 10, 17, 8, tzinfo=JST)
-DAY = date(2026, 10, 18)
 D = get_planning_data()
 
 

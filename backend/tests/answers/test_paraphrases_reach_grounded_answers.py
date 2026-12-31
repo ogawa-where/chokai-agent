@@ -15,8 +15,8 @@ from app.usecases.planning.core.plan_view import activities
 from app.usecases.planning.core.turn_args import PlanDayArgs, PlanTurn
 from app.usecases.planning.read.edit_request import ops_from_text
 from app.usecases.planning.run.run_plan_day import run_plan_day
-from tests.chat.test_forecast import weather
-from tests.planning.edit.test_edit_ops import turn as edit_turn
+from tests.support.edit_ops_support import turn as edit_turn
+from tests.support.forecast_support import weather
 
 D = get_planning_data()
 NOW = datetime(2026, 11, 8, 12, tzinfo=JST)

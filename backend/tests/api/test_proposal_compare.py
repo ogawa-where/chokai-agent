@@ -1,29 +1,7 @@
 import pytest
 
 from app.usecases.proposals import comparison_answer, diff_proposals
-
-
-def plans():
-    a = {
-        "slots": [
-            {
-                "no": 1,
-                "slot": "afternoon",
-                "kind": "activity",
-                "activity_id": "a",
-                "title": "元滝伏流水",
-                "start": "13:00",
-            }
-        ],
-        "departure": {"time": "09:00"},
-    }
-    b = {
-        "slots": [
-            {"no": 1, "slot": "afternoon", "kind": "activity", "activity_id": "b", "title": "丸池様", "start": "14:00"}
-        ],
-        "departure": {"time": "13:00"},
-    }
-    return [{"proposal_no": i + 1, "payload": p} for i, p in enumerate([a, b])]
+from tests.support.proposal_compare_support import plans
 
 
 def test_same_replacement_add_remove_and_times():

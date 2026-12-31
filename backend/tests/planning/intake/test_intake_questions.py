@@ -18,23 +18,16 @@ from app.usecases.planning.run.engine import plan
 from app.usecases.planning.run.run_plan_day import run_plan_day
 from app.usecases.planning.write.answer_text import pending_question_text, plan_answer_text
 from app.usecases.records import conversations, plan_action, snapshot_store, turn_prep
+from tests.support.intake_questions_support import DAY, intake
 from tests.support.planning_fakes import fair, rain, state
 
 NOW = datetime(2026, 10, 25, 8, tzinfo=JST)
-DAY = date(2026, 10, 26)
 D = get_planning_data()
 JA = re.compile(r"[ぁ-ヺ一-龯]")
 
 
 def call(st, action=None, lang="ja", weather=None):
     return plan(st, NOW, weather or fair(DAY), action, data=D, lang=lang)
-
-
-def intake(day=DAY, **kwargs):
-    st = state(day, **kwargs)
-    st.intake = True
-    st.asked = ["values"]  # 答え済みの値。これらのテストは条件の聞き取りだけを切り出す
-    return st
 
 
 def test_order_and_skips():
